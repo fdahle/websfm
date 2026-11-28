@@ -134,8 +134,18 @@ export function createCloudLod({
     )
   }
 
-  // → the cloud's new `lod` metadata, or null (refused, failed).
-  async function buildCloudLod(cloudId, onProgress) {
+  // → the cloud's new `lod` metadata, or null (refused, failed). A second call while the
+  // cloud's build runs (an export waiting for the background build) shares that build.
+  const inflight = new WeakMap()
+  function buildCloudLod(cloudId, onProgress) {
+    const cloud = clouds.value.find((c) => c.id === cloudId)
+    if (!cloud) return Promise.resolve(null)
+    if (inflight.has(cloud)) return inflight.get(cloud)
+    const run = buildCloudLodNow(cloudId, onProgress).finally(() => inflight.delete(cloud))
+    inflight.set(cloud, run)
+    return run
+  }
+  async function buildCloudLodNow(cloudId, onProgress) {
     const cloud = clouds.value.find((c) => c.id === cloudId)
     const pid = projectId()
     if (!cloud || cloud.kind !== 'dense' || !cloud.count || !pid) return null

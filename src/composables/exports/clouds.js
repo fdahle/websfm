@@ -228,14 +228,19 @@ export function createCloudExports({
     const cell = downsampleCell > 0 ? downsampleCell : 0
     // A dense cloud too large to copy into one buffer for the export worker (a browser
     // refuses to post one over about 2 GB) is written from its octree, node by node, the
-    // georeference applied as it goes. LAS and LAZ only, without a downsample.
-    if (
+    // georeference applied as it goes. LAS and LAZ only, without a downsample. Right after
+    // Dense Cloud the octree is still being built in the background: the export waits for
+    // that build (or starts it), since the copy below would fail.
+    const octreeExport =
       cloud.kind === 'dense' &&
-      cloud.lod &&
       (format === 'las' || format === 'laz') &&
       !cell &&
       cloud.count * denseBytesPerPoint(cloud) > OCTREE_EXPORT_MIN_BYTES
-    ) {
+    if (octreeExport && !cloud.lod) {
+      log(`"${cloud.name}": waiting for its octree, to write the file from it`, 'info', 'Export')
+      await useReconstructionStore().buildCloudLod(cloud.id)
+    }
+    if (octreeExport && cloud.lod) {
       log(
         `"${cloud.name}": ${cloud.count.toLocaleString('en')} points are too many to copy at once, so they are ` +
           "written from the cloud's octree",
