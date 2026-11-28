@@ -162,22 +162,35 @@ export const WORKFLOW_BLOCKS = [
     { key: 'replaceMain', label: 'Replace the main dense cloud', type: 'boolean' },
   ]),
 
-  automated('gen-dem', 'Build DEM', 'Products', ['cloud'], ['dem'], { ...DEM_DEFAULTS }, [
-    { key: 'crs', label: 'Frame', type: 'select', options: ['local', 'project'] },
+  // Frame Auto: the project CRS on a georeferenced project, else the local frame (what
+  // the dialog opens on), decided when the block runs.
+  automated('gen-dem', 'Build DEM', 'Products', ['cloud'], ['dem'], { ...DEM_DEFAULTS, crs: 'auto' }, [
+    { key: 'crs', label: 'Frame', type: 'select', options: ['auto', 'local', 'project'] },
+    { key: 'sizeBy', label: 'Size by', type: 'select', options: ['gsd', 'px'] },
     { key: 'gsd', label: 'GSD (0 = auto)', type: 'number', min: 0 },
-    { key: 'longSide', label: 'Long side px (when GSD is 0; 0 = auto)', type: 'number', min: 0 },
+    { key: 'longSide', label: 'Long side px (0 = auto)', type: 'number', min: 0 },
     { key: 'aggregate', label: 'Surface', type: 'select', options: ['median', 'max', 'mean', 'min'] },
     { key: 'replaceMain', label: 'Replace the main DEM', type: 'boolean' },
   ]),
-  automated('gen-ortho', 'Build Orthophoto', 'Products', ['surface', 'depthMaps'], ['ortho'], { ...ORTHO_DEFAULTS }, [
-    { key: 'surface', label: 'Surface', type: 'select', options: ['dem', 'mesh', 'plane'] },
-    { key: 'gsd', label: 'GSD (0 = auto)', type: 'number', min: 0 },
-    { key: 'longSide', label: 'Long side px (when GSD is 0; 0 = auto)', type: 'number', min: 0 },
-    { key: 'blend', label: 'Blending', type: 'select', options: ['mosaic', 'best', 'average'] },
-    { key: 'seamline', label: 'Seamlines', type: 'select', options: ['graphcut', 'nadir'] },
-    { key: 'seamBlend', label: 'Seam blending', type: 'select', options: ['multiband', 'feather'] },
-    { key: 'replaceMain', label: 'Replace the main orthophoto', type: 'boolean' },
-  ]),
+  automated(
+    'gen-ortho',
+    'Build Orthophoto',
+    'Products',
+    ['surface', 'depthMaps'],
+    ['ortho'],
+    { ...ORTHO_DEFAULTS, crs: 'auto' },
+    [
+      { key: 'surface', label: 'Surface', type: 'select', options: ['dem', 'mesh', 'plane'] },
+      { key: 'crs', label: 'Frame (mesh or plane surface)', type: 'select', options: ['auto', 'local', 'project'] },
+      { key: 'sizeBy', label: 'Size by', type: 'select', options: ['gsd', 'px'] },
+      { key: 'gsd', label: 'GSD (0 = auto)', type: 'number', min: 0 },
+      { key: 'longSide', label: 'Long side px (0 = auto)', type: 'number', min: 0 },
+      { key: 'blend', label: 'Blending', type: 'select', options: ['mosaic', 'best', 'average'] },
+      { key: 'seamline', label: 'Seamlines', type: 'select', options: ['graphcut', 'nadir'] },
+      { key: 'seamBlend', label: 'Seam blending', type: 'select', options: ['multiband', 'feather'] },
+      { key: 'replaceMain', label: 'Replace the main orthophoto', type: 'boolean' },
+    ],
+  ),
   automated('gen-mesh', 'Build Mesh', 'Products', ['dense'], ['mesh'], { preset: 'medium', ...MESH_DEFAULTS }, [
     { key: 'preset', label: 'Preset', type: 'select', options: PRESETS },
     { key: 'depth', label: 'Octree depth (0 = auto)', type: 'number', min: 0, max: 12 },
@@ -512,6 +525,24 @@ export function workflowPreflight(workflow, initial = {}, { fromIndex = 0, onlyI
     return i
   }
 
+  // Number fields: a blank or out-of-range value would reach the run (a blank Bundle
+  // adjustment iterations skips bundle adjustment). Blank is valid only where the
+  // field's default is blank (an "auto").
+  blocks.forEach((b, i) => {
+    if (!active[i]) return
+    const spec = WORKFLOW_BLOCK_BY_ID.get(b.type)
+    for (const f of spec.fields) {
+      if (f.type !== 'number') continue
+      const v = b.settings?.[f.key]
+      let why = ''
+      if (v === '' || v == null) why = spec.settings[f.key] == null ? '' : 'enter a value'
+      else if (typeof v !== 'number' || !Number.isFinite(v)) why = 'enter a number'
+      else if (f.min != null && v < f.min) why = `must be at least ${f.min.toLocaleString('en')}`
+      else if (f.max != null && v > f.max) why = `must be at most ${f.max.toLocaleString('en')}`
+      if (why) items.push({ level: 'error', blockId: b.id, message: `${label(b)}: ${f.label} ${why}` })
+    }
+  })
+
   const names = new Map()
   blocks.forEach((b, i) => {
     if (!b.name) return
@@ -634,19 +665,49 @@ export function blockOutputValid(type, state = {}) {
 }
 
 // Modal-equivalent settings resolution for blocks executed without opening their
-// modal. Preset deltas are applied last; editing an individual preset-controlled
-// field makes the builder mark the block `custom`.
-const blockSizeBy = (v) => (v.gsd > 0 ? 'gsd' : v.longSide > 1 ? 'px' : 'gsd')
+// modal. A named preset's values sit under the block's explicit ones (withPresetValues);
+// editing an individual preset-controlled field makes the builder mark the block `custom`.
+// Size by: the block's choice (a Rebuild Outdated block carries the dialog's); a GSD of 0
+// with a long side set sizes by the long side, as a block saved before the choice did.
+const blockSizeBy = (v) => (v.sizeBy === 'px' || (!(v.gsd > 0) && v.longSide > 1) ? 'px' : 'gsd')
+// Frame Auto: the project CRS when the project is georeferenced (`runtime.georeferenced`).
+const blockFrame = (v, runtime) =>
+  v.crs === 'auto' || v.crs == null ? (runtime.georeferenced ? 'project' : 'local') : v.crs
+
+// A block's settings under its named preset: the builder writes a preset's values into
+// the block when it is chosen (updateWorkflowSetting), so the form shows what runs. A
+// block that names a preset but holds a default where the preset sets another value (a
+// console `run reconstruct preset=high`, a workflow saved before the builder wrote them)
+// takes the preset's; a value set explicitly wins.
+function withPresetValues(defaults, presets, value) {
+  const patch = presets?.[value.preset] ?? {}
+  const out = { ...defaults, ...value }
+  const same = (a, b) => (Array.isArray(a) ? Array.isArray(b) && JSON.stringify(a) === JSON.stringify(b) : a === b)
+  for (const [k, v] of Object.entries(patch))
+    if (!(k in value) || same(value[k], defaults[k])) out[k] = structuredCopy(v)
+  return out
+}
+
+// The preset tables and defaults a block type's `preset` field picks from.
+function presetTables(type, settings = {}) {
+  if (type === 'detect-features')
+    return {
+      defaults: DETECT_DEFAULTS_BY_DETECTOR[settings.detector] ?? DETECT_SIFT_DEFAULTS,
+      presets: DETECT_PRESETS_BY_DETECTOR[settings.detector] ?? DETECT_SIFT_PRESETS,
+    }
+  if (type === 'match-features') return { defaults: MATCH_DEFAULTS, presets: MATCH_PRESETS }
+  if (type === 'reconstruct') return { defaults: RECONSTRUCT_DEFAULTS, presets: RECONSTRUCT_PRESETS }
+  if (type === 'gen-mesh') return { defaults: MESH_DEFAULTS, presets: MESH_PRESETS }
+  if (type === 'filter-cloud') return { defaults: FILTER_CLOUD_DEFAULTS, presets: FILTER_CLOUD_PRESETS }
+  return null
+}
 
 export function resolveWorkflowSettings(type, settings = {}, runtime = {}) {
   const value = { ...settings }
   if (type === 'detect-features') {
-    const base = DETECT_DEFAULTS_BY_DETECTOR[value.detector] ?? DETECT_SIFT_DEFAULTS
-    const presets = DETECT_PRESETS_BY_DETECTOR[value.detector] ?? DETECT_SIFT_PRESETS
+    const { defaults, presets } = presetTables(type, value)
     return {
-      ...base,
-      ...value,
-      ...(presets[value.preset] || {}),
+      ...withPresetValues(defaults, presets, value),
       useGpu: runtime.useGpu,
       memBudgetBytes: runtime.memBudgetBytes,
     }
@@ -663,16 +724,28 @@ export function resolveWorkflowSettings(type, settings = {}, runtime = {}) {
             images: runtime.images ?? 0,
           })
         : value.strategy
-    return { ...MATCH_DEFAULTS, ...value, ...(MATCH_PRESETS[value.preset] || {}), strategy, useGpu: runtime.useGpu }
+    // "Replace existing matches" off: a pair that has a result keeps it (the dialog's
+    // Only new pairs), as Detect Features' "Replace existing keypoints" keeps keypoints.
+    return {
+      ...withPresetValues(MATCH_DEFAULTS, MATCH_PRESETS, value),
+      onlyNewPairs: !value.overwrite,
+      strategy,
+      useGpu: runtime.useGpu,
+    }
   }
-  if (type === 'reconstruct') return { ...RECONSTRUCT_DEFAULTS, ...value, ...(RECONSTRUCT_PRESETS[value.preset] || {}) }
+  if (type === 'reconstruct') return withPresetValues(RECONSTRUCT_DEFAULTS, RECONSTRUCT_PRESETS, value)
   // The Reconstruct blocks convert through the dialogs' own functions (core/runSettings.js).
   if (type === 'compute-depth') return depthRunSettings(value, runtime)
   if (type === 'dense') return denseRunSettings(value, runtime)
   // A block's form has GSD and "long side when GSD is 0"; the dialog's `sizeBy` picks one.
-  if (type === 'gen-dem') return demRunSettings({ ...value, sizeBy: blockSizeBy(value) }, runtime)
-  if (type === 'gen-ortho') return orthoRunSettings({ ...value, sizeBy: blockSizeBy(value) }, runtime)
-  if (type === 'gen-mesh') return meshRunSettings(value, runtime)
+  if (type === 'gen-dem')
+    return demRunSettings({ ...value, sizeBy: blockSizeBy(value), crs: blockFrame(value, runtime) }, runtime)
+  if (type === 'gen-ortho')
+    return orthoRunSettings({ ...value, sizeBy: blockSizeBy(value), crs: blockFrame(value, runtime) }, runtime)
+  if (type === 'gen-mesh') {
+    const { preset: _preset, ...mesh } = withPresetValues(MESH_DEFAULTS, MESH_PRESETS, value)
+    return meshRunSettings(mesh, runtime)
+  }
   if (type === 'texture-mesh') {
     // Decimating first is the block's own step (useWorkflowWiring.js runTextureBlock).
     const decimateTo = Math.max(0, Math.round(value.decimateTo || 0))
@@ -680,7 +753,7 @@ export function resolveWorkflowSettings(type, settings = {}, runtime = {}) {
   }
   // The tool blocks build the same request settings their dialogs emit.
   if (type === 'filter-cloud') {
-    const s = { ...FILTER_CLOUD_DEFAULTS, ...value, ...(FILTER_CLOUD_PRESETS[value.preset] || {}) }
+    const s = withPresetValues(FILTER_CLOUD_DEFAULTS, FILTER_CLOUD_PRESETS, value)
     const nz = (v) => (v != null && Number.isFinite(Number(v)) ? Number(v) : null)
     return {
       methods: [...s.methods],
@@ -733,7 +806,7 @@ export function resolveWorkflowSettings(type, settings = {}, runtime = {}) {
 // SIFT's 10k keypoint budget into a learned detector defeats its deliberately low O(N²)
 // LightGlue ceiling. Keep the selected named preset where possible; a custom set
 // has no meaningful cross-detector equivalent, so reset it to the safe default.
-export function updateWorkflowSetting(settings = {}, key, value) {
+export function updateWorkflowSetting(settings = {}, key, value, type = null) {
   if (key === 'detector' && DETECT_DEFAULTS_BY_DETECTOR[value]) {
     const preset = ['low', 'medium', 'high'].includes(settings.preset) ? settings.preset : 'medium'
     const base = DETECT_DEFAULTS_BY_DETECTOR[value]
@@ -748,6 +821,16 @@ export function updateWorkflowSetting(settings = {}, key, value) {
   }
   // A gate's comparison belongs to its metric: a px bound means nothing as a share.
   if (key === 'metric' && GATE_METRIC_BY_ID.has(value)) return { ...settings, ...gateDefaults(value) }
+  // Choosing a named preset writes its values into the block (every key some preset of
+  // the table sets, from the defaults patched by this one), so the form shows what runs.
+  const tables = key === 'preset' ? presetTables(type, settings) : null
+  if (tables?.presets?.[value]) {
+    const next = { ...settings, preset: value }
+    const owned = new Set(Object.values(tables.presets).flatMap((p) => Object.keys(p ?? {})))
+    for (const k of owned)
+      next[k] = structuredCopy(k in tables.presets[value] ? tables.presets[value][k] : tables.defaults[k])
+    return next
+  }
   const next = { ...settings, [key]: value }
   if (key !== 'preset' && 'preset' in next) next.preset = 'custom'
   return next

@@ -82,6 +82,63 @@ describe('workflow schema', () => {
     expect(resolveWorkflowSettings('gen-ortho', {}, { memBudgetBytes: 123 }).memBudgetBytes).toBe(123)
   })
 
+  it('runs what the form shows: a chosen preset is written into the block, explicit values win', () => {
+    const block = createWorkflowBlock('reconstruct').settings
+    const high = updateWorkflowSetting(block, 'preset', 'high', 'reconstruct')
+    expect(high.baIterations).toBe(60)
+    expect(resolveWorkflowSettings('reconstruct', high).baIterations).toBe(60)
+    // An edit after the preset keeps the other preset values and runs the edit.
+    const edited = updateWorkflowSetting(high, 'baIterations', 40, 'reconstruct')
+    expect(edited.preset).toBe('custom')
+    expect(resolveWorkflowSettings('reconstruct', edited)).toMatchObject({ baIterations: 40, reprjThreshold: 3 })
+    // An explicit value beside a named preset (a console `run`) wins over the preset.
+    expect(resolveWorkflowSettings('reconstruct', { ...block, preset: 'high', baIterations: 45 }).baIterations).toBe(45)
+    // Back to Medium restores the defaults the presets own.
+    expect(updateWorkflowSetting(high, 'preset', 'medium', 'reconstruct').baIterations).toBe(30)
+    // Mesh: the preset sets the triangle cap, an explicit cap wins.
+    const mesh = createWorkflowBlock('gen-mesh').settings
+    expect(resolveWorkflowSettings('gen-mesh', { ...mesh, preset: 'low' }).maxTriangles).toBe(250_000)
+    expect(resolveWorkflowSettings('gen-mesh', { ...mesh, preset: 'low', maxTriangles: 500_000 }).maxTriangles).toBe(
+      500_000,
+    )
+  })
+
+  it('builds a DEM or orthophoto in the project CRS on a georeferenced project, and by the chosen size', () => {
+    const dem = createWorkflowBlock('gen-dem').settings
+    expect(resolveWorkflowSettings('gen-dem', dem, { georeferenced: true }).crs).toBe('project')
+    expect(resolveWorkflowSettings('gen-dem', dem, { georeferenced: false }).crs).toBe('local')
+    expect(resolveWorkflowSettings('gen-dem', { ...dem, crs: 'local' }, { georeferenced: true }).crs).toBe('local')
+    const ortho = createWorkflowBlock('gen-ortho').settings
+    expect(resolveWorkflowSettings('gen-ortho', ortho, { georeferenced: true }).crs).toBe('project')
+    // Size by long side holds although a GSD is set (Rebuild Outdated carries the dialog's).
+    const px = resolveWorkflowSettings('gen-dem', { ...dem, sizeBy: 'px', gsd: 0.05, longSide: 4000 })
+    expect(px.longSide).toBe(4000)
+    expect(px.gsd).toBeUndefined()
+    expect(resolveWorkflowSettings('gen-dem', { ...dem, gsd: 0.05, longSide: 4000 }).gsd).toBe(0.05)
+    expect(resolveWorkflowSettings('gen-dem', { ...dem, gsd: 0, longSide: 4000 }).longSide).toBe(4000)
+    expect(resolveWorkflowSettings('gen-ortho', { ...ortho, sizeBy: 'px', gsd: 0.05, longSide: 3000 })).toMatchObject({
+      gsd: 0,
+      longSide: 3000,
+    })
+  })
+
+  it('refuses a blank or negative number field before the run', () => {
+    const wf = createWorkflow('t', ['reconstruct'])
+    wf.blocks[0].settings.baIterations = null
+    const items = workflowPreflight(wf, { matches: true })
+    expect(items.some((x) => x.level === 'error' && /iterations enter a value/i.test(x.message))).toBe(true)
+    wf.blocks[0].settings.baIterations = -3
+    expect(workflowPreflight(wf, { matches: true }).some((x) => /at least 1/.test(x.message))).toBe(true)
+    wf.blocks[0].settings.baIterations = 30
+    expect(workflowPreflight(wf, { matches: true }).filter((x) => x.level === 'error')).toEqual([])
+  })
+
+  it('keeps existing matches unless the block replaces them', () => {
+    const block = createWorkflowBlock('match-features').settings
+    expect(resolveWorkflowSettings('match-features', block, {}).onlyNewPairs).toBe(true)
+    expect(resolveWorkflowSettings('match-features', { ...block, overwrite: true }, {}).onlyNewPairs).toBe(false)
+  })
+
   it('resolves automatic pairing per run, as the Match Features dialog opens', () => {
     const auto = createWorkflowBlock('match-features').settings
     expect(auto.strategy).toBe('auto')

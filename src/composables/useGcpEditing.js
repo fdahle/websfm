@@ -8,7 +8,7 @@ import { useReconstructionStore } from '../stores/useReconstructionStore.js'
 import { useImageViewSettings } from './useImageViewSettings.js'
 import { useLog } from './useLog.js'
 import { heightShifter } from '../core/verticalDatum.js'
-import { ensureProjection, transform } from '../core/crs.js'
+import { ensureProjection, metresPerCrsUnit, transform } from '../core/crs.js'
 
 // Ground control in the views, lifted out of App.vue: marking GCPs in an image
 // (with the model's guides and the per-mark diagnostics), placing them on the
@@ -57,7 +57,9 @@ export function useGcpEditing({ activeTab, openImageTab, openGcpTab, closeTab })
       if (!shift || !Number.isFinite(g.x) || !Number.isFinite(g.y)) return null
       try {
         if (crs !== 'EPSG:4326') await ensureProjection(crs)
-        return shift(...(crs === 'EPSG:4326' ? [g.x, g.y] : transform([g.x, g.y], crs, 'EPSG:4326')))
+        // The geoid separation is in metres; the GCPs' Z in the project's linear unit.
+        const metres = shift(...(crs === 'EPSG:4326' ? [g.x, g.y] : transform([g.x, g.y], crs, 'EPSG:4326')))
+        return metres == null ? null : metres / (metresPerCrsUnit(crs) ?? 1)
       } catch {
         return null
       }

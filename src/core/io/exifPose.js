@@ -26,6 +26,13 @@ function localGridRotation(lon, lat, projectCrs) {
   return norm > 0 && Number.isFinite(norm) ? { c: dx / norm, s: dy / norm } : { c: 1, s: 0 }
 }
 
+// An imported pose's omega/phi/kappa given against true north and the vertical at its
+// place (`lon`, `lat`), in the project's grid axes: the meridian convergence turned out,
+// as the photos' EXIF angles are (projectExifPose). → { omega, phi, kappa }
+export function opkTrueNorthToGrid(pose, lon, lat, projectCrs) {
+  return orientationInProject(pose, localGridRotation(lon, lat, projectCrs))
+}
+
 function orientationInProject(raw, grid) {
   if (![raw.omega, raw.phi, raw.kappa].every(Number.isFinite)) return { omega: null, phi: null, kappa: null }
   const [east, north, up] = opkMatrix(raw.omega, raw.phi, raw.kappa)
@@ -57,9 +64,20 @@ export function exifPoseFromMetadata(meta = {}) {
       ? Number(meta.gpsHorizontalAccuracy)
       : null
   const positive = (v) => (finite(v) && Number(v) > 0 ? Number(v) : null)
-  const accuracyX = positive(meta.gpsAccuracyX) ?? declared ?? EXIF_GPS_DEFAULT_HORIZONTAL_ACCURACY
-  const accuracyY = positive(meta.gpsAccuracyY) ?? declared ?? EXIF_GPS_DEFAULT_HORIZONTAL_ACCURACY
-  const accuracyZ = positive(meta.gpsAccuracyZ) ?? EXIF_GPS_DEFAULT_VERTICAL_ACCURACY
+  let accuracyX = positive(meta.gpsAccuracyX) ?? declared ?? EXIF_GPS_DEFAULT_HORIZONTAL_ACCURACY
+  let accuracyY = positive(meta.gpsAccuracyY) ?? declared ?? EXIF_GPS_DEFAULT_HORIZONTAL_ACCURACY
+  let accuracyZ = positive(meta.gpsAccuracyZ) ?? EXIF_GPS_DEFAULT_VERTICAL_ACCURACY
+  // An RTK epoch that was not fixed: its declared σ is a fixed solution's, not this one's.
+  const rtk = finite(meta.gpsRtkFlag) ? Number(meta.gpsRtkFlag) : null
+  const rtkFix = rtk == null ? null : rtk === 50 ? 'fixed' : rtk === 34 ? 'float' : 'single'
+  if (rtkFix === 'float' || rtkFix === 'single') {
+    const D = REFERENCE_ACCURACY_DEFAULTS
+    const h = rtkFix === 'float' ? D.rtkFloatHorizontalM : D.rtkSingleHorizontalM
+    const v = rtkFix === 'float' ? D.rtkFloatVerticalM : D.rtkSingleVerticalM
+    accuracyX = Math.max(accuracyX, h)
+    accuracyY = Math.max(accuracyY, h)
+    accuracyZ = Math.max(accuracyZ, v)
+  }
   const hasOrientation = [meta.cameraOmega, meta.cameraPhi, meta.cameraKappa].every(finite)
   return {
     lon,
@@ -73,6 +91,7 @@ export function exifPoseFromMetadata(meta = {}) {
         ? 'exif'
         : 'default',
     verticalDatum: 'unknown',
+    ...(rtkFix ? { rtkFix } : {}),
     direction: finite(meta.gpsDirection) ? Number(meta.gpsDirection) : null,
     directionRef: meta.gpsDirectionRef ?? null,
     omega: hasOrientation ? Number(meta.cameraOmega) : null,

@@ -37,14 +37,12 @@ import {
   MATCH_PRESETS,
   RECONSTRUCT_DEFAULTS,
   RECONSTRUCT_PRESETS,
-  DEPTHMAP_DEFAULTS,
-  DENSE_FUSE_DEFAULTS,
   DEM_DEFAULTS,
   ORTHO_DEFAULTS,
-  MESH_DEFAULTS,
   DECIMATE_MESH_DEFAULTS,
   TEXTURE_DEFAULTS,
 } from '/src/core/defaults.user.js'
+import { depthRunSettings, denseRunSettings, meshRunSettings } from '/src/core/runSettings.js'
 import { learnedDetector } from '/src/core/features/learnedDetectors.js'
 import { LOD_MIN_POINTS } from '/src/core/lod/build.js'
 import { DENSE_TUNING } from '/src/core/tuning.js'
@@ -943,17 +941,13 @@ window.bench = {
   // Dense Stage A, settings resolved exactly as DepthMapsModal.run() does.
   async depth({ ...overrides } = {}) {
     const { memBudgetBytes } = useComputeSettings()
-    const { filterRelTol, maxDim, bestK, ...rest } = { ...DEPTHMAP_DEFAULTS, ...overrides }
-    // `memBudgetBytes` in the stage config overrides Settings ▸ Compute (e.g. to exercise
-    // the quality step-down); otherwise the app's own budget, as the modal passes it.
-    const settings = {
-      ...rest,
-      filterRelTol: filterRelTol / 100,
+    // The dialog's own conversion (core/runSettings.js), so a bench number is what the
+    // dialog runs. `memBudgetBytes` in the stage config overrides Settings ▸ Compute (e.g.
+    // to exercise the quality step-down); otherwise the app's own budget.
+    const settings = depthRunSettings(overrides, {
       useGpu: overrides.useGpu ?? true,
       memBudgetBytes: overrides.memBudgetBytes ?? memBudgetBytes.value,
-    }
-    if (maxDim > 0) settings.maxDim = maxDim
-    if (bestK > 0) settings.bestK = bestK
+    })
     // `filterMapsPerWorker` overrides DENSE_TUNING's for this run (the depth filter's split).
     const perWorker0 = DENSE_TUNING.filterMapsPerWorker
     if (overrides.filterMapsPerWorker > 0) DENSE_TUNING.filterMapsPerWorker = overrides.filterMapsPerWorker
@@ -1030,22 +1024,16 @@ window.bench = {
   // Dense Stage B, settings resolved exactly as DenseModal.run() does.
   async dense({ ...overrides } = {}) {
     const { memBudgetBytes, memBudgetRamBytes } = useComputeSettings()
-    const v = { ...DENSE_FUSE_DEFAULTS, ...overrides }
+    // The dialog's own conversion (core/runSettings.js).
     const settings = {
-      minViews: v.auto ? null : v.minViews,
-      maxCost: v.auto ? null : v.maxCost,
-      depthTolRel: v.depthTolPct / 100,
-      step: v.step,
-      minTriAngleDeg: v.minTriAngleDeg,
-      maxIncidenceDeg: v.maxIncidenceDeg,
-      removeIsolated: v.removeIsolated,
-      position: v.position,
-      memBudgetBytes: overrides.memBudgetBytes ?? memBudgetBytes.value,
-      // The whole limit, which fusion's wasm-held arrays may use (Settings ▸ Compute);
-      // `ramBudgetBytes` in the stage config overrides it.
-      ramBudgetBytes: overrides.ramBudgetBytes ?? Math.max(memBudgetRamBytes.value, overrides.memBudgetBytes ?? 0),
-      // `mergeCell` (world units) overrides fusion's GSD-derived merge cell.
-      ...(v.mergeCell > 0 ? { mergeCell: v.mergeCell } : {}),
+      ...denseRunSettings(overrides, {
+        memBudgetBytes: overrides.memBudgetBytes ?? memBudgetBytes.value,
+        // The whole limit, which fusion's wasm-held arrays may use (Settings ▸ Compute);
+        // `ramBudgetBytes` in the stage config overrides it.
+        ramBudgetBytes: overrides.ramBudgetBytes ?? Math.max(memBudgetRamBytes.value, overrides.memBudgetBytes ?? 0),
+      }),
+      // `mergeCell` (world units) overrides fusion's GSD-derived merge cell (a bench knob).
+      ...(overrides.mergeCell > 0 ? { mergeCell: overrides.mergeCell } : {}),
     }
     // `fuseWorkers` overrides DENSE_TUNING.fuseWorkers for this run (parallel fusion).
     const fuseWorkers0 = DENSE_TUNING.fuseWorkers
@@ -1121,11 +1109,12 @@ window.bench = {
   // Mesh, settings resolved exactly as MeshModal.run() does (source: meshSource).
   async mesh({ ...overrides } = {}) {
     const { memBudgetRamBytes } = useComputeSettings()
+    // The dialog's own conversion (core/runSettings.js): its Texture step becomes Texture
+    // Mesh's settings at the chosen card (`texture: false` in the stage for vertex colours).
+    const { sourceId = null, ...ui } = overrides
     const settings = {
-      ...MESH_DEFAULTS,
-      ramBudgetBytes: memBudgetRamBytes.value,
-      ...overrides,
-      sourceId: overrides.sourceId ?? recon.meshSource?.id ?? null,
+      ...meshRunSettings(ui, { ramBudgetBytes: memBudgetRamBytes.value }),
+      sourceId: sourceId ?? recon.meshSource?.id ?? null,
     }
     const before = new Set(recon.clouds.map((c) => c.id))
     const t0 = performance.now()

@@ -103,14 +103,22 @@ function agoText(ms) {
   return `${Math.round(h / 24)} days`
 }
 
+// The settings that describe the machine a run ran on, not the run: the memory budget
+// and the GPU switch (Settings ▸ Compute). A continued run takes today's
+// (useStoppedRuns.js), so a run stopped because it ran out of memory continues under a
+// lower budget, and a changed budget does not make it a different run.
+export const RUN_ENV_KEYS = ['useGpu', 'memBudgetBytes', 'ramBudgetBytes']
+
 /**
  * A run's settings as its journal keeps them (and as its key sees them): without the
- * test hook `_holdAt`, so a continued run neither holds again nor reads as a different run.
+ * test hook `_holdAt`, so a continued run neither holds again nor reads as a different run,
+ * and without the machine's settings (RUN_ENV_KEYS).
  * @param {object} settings plain data (a clone)
  */
 export function journalSettings(settings) {
   const out = { ...(settings ?? {}) }
   delete out._holdAt
+  for (const k of RUN_ENV_KEYS) delete out[k]
   return out
 }
 

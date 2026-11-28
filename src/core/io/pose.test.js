@@ -15,17 +15,32 @@ describe('guessMapping', () => {
     })
   })
 
-  it('recognises orientation aliases (roll/pitch/yaw)', () => {
+  it('maps roll/pitch/yaw as gimbal angles, never as omega/phi/kappa', () => {
     const m = guessMapping(['file', 'e', 'n', 'h', 'roll', 'pitch', 'yaw'], 7, true)
-    expect(m).toMatchObject({
-      image: 0,
-      x: 1,
-      y: 2,
-      z: 3,
-      omega: 4,
-      phi: 5,
-      kappa: 6,
-    })
+    expect(m).toMatchObject({ image: 0, x: 1, y: 2, z: 3, roll: 4, pitch: 5, yaw: 6 })
+    expect(m.omega).toBeNull()
+    expect(m.kappa).toBeNull()
+  })
+
+  it('turns gimbal yaw/pitch/roll into omega/phi/kappa as the EXIF path does', () => {
+    const m = guessMapping(['file', 'e', 'n', 'h', 'roll', 'pitch', 'yaw'], 7, true)
+    // Nadir, top of the photo to the east: kappa −90, phi 0 (not phi −90, kappa 90).
+    const { poses, yprLeftOut } = buildPoses([['a.jpg', '1', '2', '3', '0', '-90', '90']], m)
+    expect(yprLeftOut).toBe(false)
+    expect(poses[0].omega).toBeCloseTo(0, 6)
+    expect(poses[0].phi).toBeCloseTo(0, 6)
+    expect(poses[0].kappa).toBeCloseTo(-90, 6)
+  })
+
+  it('leaves out yaw/pitch/roll whose pitch is near 0 (not a gimbal pitch)', () => {
+    const m = guessMapping(['file', 'e', 'n', 'h', 'roll', 'pitch', 'yaw'], 7, true)
+    const rows = [
+      ['a.jpg', '1', '2', '3', '1.2', '-2.3', '85'],
+      ['b.jpg', '1', '2', '3', '0.4', '1.1', '86'],
+    ]
+    const { poses, yprLeftOut } = buildPoses(rows, m)
+    expect(yprLeftOut).toBe(true)
+    expect(poses.every((p) => p.omega == null && p.phi == null && p.kappa == null)).toBe(true)
   })
 
   it('maps accuracy columns', () => {

@@ -1,3 +1,4 @@
+import { prefRemove } from '../utils/localPrefs.js'
 import { ref } from 'vue'
 
 // Image-view toggles: the overlay switches (keypoints/mask/depth/GCPs/fiducials) and
@@ -48,7 +49,7 @@ function load() {
   try {
     const raw = sessionStorage.getItem(STORAGE_KEY)
     // Drop the pre-session-scope localStorage entry so it can't be resurrected.
-    localStorage.removeItem(STORAGE_KEY)
+    prefRemove(STORAGE_KEY)
     return normalize(raw ? JSON.parse(raw) : null)
   } catch {
     return { ...DEFAULTS }

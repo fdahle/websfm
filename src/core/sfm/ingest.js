@@ -254,6 +254,8 @@ export function gcpObservationMover(gcps) {
 export function undistortAtIngest({ imgs, Kmap, moveGcpObs, log }) {
   let undistortedImgs = 0
   let anyCalibratedDistortion = false
+  // The sensors whose lens is calibrated (a photo without a sensor: `image:<uuid>`).
+  const calibratedSensorIds = new Set()
   const undistortedUuids = new Set()
   const recordedByUuid = new Map() // uuid → { kp, marks: [[x, y], …], K, lens }
   let shiftSum = 0,
@@ -267,7 +269,10 @@ export function undistortAtIngest({ imgs, Kmap, moveGcpObs, log }) {
     // A fisheye with every k zero is the bare equidistant projection — no
     // calibration to protect, so 'auto' self-cal may still solve its focal and
     // principal point (bundleSession.js keeps radial terms off with fisheye).
-    if (!dist.fisheye || dist.k1 || dist.k2 || dist.k3 || dist.k4) anyCalibratedDistortion = true
+    if (!dist.fisheye || dist.k1 || dist.k2 || dist.k3 || dist.k4) {
+      anyCalibratedDistortion = true
+      calibratedSensorIds.add(img.sensorId ?? `image:${img.uuid}`)
+    }
     const K = Kmap.get(img.uuid)
     if (dist.fisheye) fisheyeKps += img.kp.n
     const marks = []
@@ -307,7 +312,7 @@ export function undistortAtIngest({ imgs, Kmap, moveGcpObs, log }) {
       'Sparse',
     )
   }
-  return { anyCalibratedDistortion, undistortedUuids, recordedByUuid }
+  return { anyCalibratedDistortion, calibratedSensorIds, undistortedUuids, recordedByUuid }
 }
 
 // ── Re-fit pairwise F on the moved keypoints ─────────────────────────────

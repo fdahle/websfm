@@ -70,7 +70,7 @@ export function sparseEffects(
       : v === 'auto'
         ? autoReason
           ? `This project${per}: ${autoReason}`
-          : `Staged as the model grows${per}, unless a sensor already has a calibrated model.`
+          : `Per camera group${per}: a calibrated lens is kept, the others are solved, more terms as the model grows.`
         : `Solved for each sensor${per}: ${TERMS[v] ?? v}.`
   const rollingShutter =
     s.rollingShutter !== 'on'
@@ -80,7 +80,7 @@ export function sparseEffects(
         : timedImages < 3
           ? `Nothing to estimate: ${timedImages ? `only ${plural(timedImages, 'image')} has` : 'no image has'} a capture time, which the cameras' motion is taken from.`
           : `${plural(timedImages, 'image')} with a capture time: each camera's motion is taken from the photos ` +
-            'taken just before and after it, and each camera group gets a readout time.'
+            'taken just before and after it, and each camera group gets a readout time, kept where it lowers the error.'
   const rig = rigs[0]
   const cameraRig = !rig
     ? 'No multispectral camera among the photos: every photo gets a pose of its own.'
@@ -131,7 +131,9 @@ export function sparseModeEffect(s, { modelCameras = 0, newImages = 0, hasProduc
   if (!s.addToModel)
     return modelCameras
       ? `A new model from every image replaces the one with ${plural(modelCameras, 'camera')}` +
-          (hasProducts ? '; what was built from it is kept, marked outdated.' : '.')
+          (hasProducts
+            ? '; depth maps and the georeference are retired, and what was built is kept, marked outdated.'
+            : '; its depth maps and georeference, if any, are retired.')
       : ''
   if (blocker) return `Cannot add: ${blocker}.`
   const mode = resolveExistingCameras(s.existingCameras, { hasProducts })

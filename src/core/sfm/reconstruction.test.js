@@ -1038,3 +1038,34 @@ describe('bundleAdjust far from the frame origin', () => {
     expect(Math.abs(-r.cameras[0].t[0] - offset)).toBeLessThan(1e-3)
   })
 })
+
+describe('controlOutliers', () => {
+  it('names the control past max(3, 3 × median) σ, as the crate weighs it', async () => {
+    const { controlOutliers } = await import('./reconstruction.js')
+    // Three cameras at the origin (R = I, t = 0); priors at 1 cm σ, one 1 m off.
+    const camFlat = new Float64Array(36)
+    for (let c = 0; c < 3; c++) camFlat.set([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 12 * c)
+    const W = [1e4, 0, 0, 0, 1e4, 0, 0, 0, 1e4]
+    const prior = (ci, x) => [ci, x, 0, 0, ...W, ...[1, 0, 0, 0, 1, 0, 0, 0, 1], ...Array(9).fill(0)]
+    const priorFlat = Float64Array.from([...prior(0, 0.01), ...prior(1, -0.01), ...prior(2, 1)])
+    const out = controlOutliers(camFlat, new Float64Array(0), new Float64Array(0), new Float32Array(0), priorFlat)
+    expect(out.delta).toBe(3)
+    expect(out.priors).toEqual([2])
+    expect(
+      controlOutliers(camFlat, new Float64Array(0), new Float64Array(0), new Float32Array(0), priorFlat, 0).priors,
+    ).toEqual([])
+  })
+})
+
+describe('resolveK for a photo turned by its EXIF orientation', () => {
+  it('measures the sensor width along the displayed height of a portrait photo', async () => {
+    const { resolveK } = await import('./reconstruction.js')
+    const sensor = { focal: 24, focalUnit: 'mm', sensorWidthMm: 36, width: 4000, height: 6000 }
+    // Landscape: 24 mm on 36 mm over 6,000 px across.
+    const land = resolveK({ width: 6000, height: 4000, orientation: 1 }, { ...sensor, width: 6000, height: 4000 })
+    expect(land.fx).toBeCloseTo(4000, 6)
+    // The same camera held upright: 4,000 px across, the sensor's 36 mm along the 6,000.
+    const port = resolveK({ width: 4000, height: 6000, orientation: 6 }, sensor)
+    expect(port.fx).toBeCloseTo(4000, 6)
+  })
+})

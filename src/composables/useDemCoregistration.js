@@ -47,6 +47,12 @@ export function useDemCoregistration() {
     if (!dem || !meta) throw new Error('Co-register DEM: needs a DEM and a reference DEM')
     const stable = settings.stableSetId ? footprints.sets.find((s) => s.id === settings.stableSetId) : null
     const label = `Co-register "${dem.name}" to "${meta.name}"`
+    // The project it started in: a switch while the reference loads must not put the
+    // result into the project opened since.
+    const projectId = projects.currentProjectId
+    const stillHere = () => {
+      if (projects.currentProjectId !== projectId) throw new Error(`${label}: the project changed; nothing was kept`)
+    }
     // Strict: a reference hole is missing coverage, not a neighbour's height. In the
     // DEM's vertical datum when the reference's converts to it.
     const { sample } = await external.referenceDemSampler(meta.id, dem.crs, {
@@ -54,6 +60,7 @@ export function useDemCoregistration() {
       datum: dem.verticalDatum ?? null,
     })
     const include = await demLayerTest(dem, [stable], projects.currentCrs)
+    stillHere()
     const { points, cell } = sampleDemPoints(dem, { include })
     const result = coregisterDem(points, sample, {
       cell,
@@ -118,6 +125,7 @@ export function useDemCoregistration() {
       return { result, unit: u.trim() }
     }
     const grid = coregisterDemGrid(dem, result)
+    stillHere()
     const record = await recon.addCoregisteredDem(dem, grid, summary)
     log(`${label}: added "${record.name}"`, 'info', 'Products')
     return { result, record, unit: u.trim() }

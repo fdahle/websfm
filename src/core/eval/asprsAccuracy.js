@@ -134,8 +134,9 @@ export function asprsStatement(a, fmt) {
 
 // The checkpoints of a GCP accuracy report as asprsAccuracy takes them: the enabled
 // GCPs whose role is 'check' and that have a residual, with their declared 1σ.
-// rows: [{ gcpId | id, name, role, dx, dy, dz }]; gcps: the GCP records (accuracyX/Y/Z,
-// enabled), in the same CRS as the residuals.
+// rows: [{ gcpId | id, name, role, dx, dy, dz, k? }] (horizontal residuals on the
+// ground, `k` the grid scale factor they were divided by); gcps: the GCP records
+// (accuracyX/Y/Z in grid units, enabled).
 export function checkpointResiduals(rows = [], gcps = []) {
   const byId = new Map(gcps.map((g) => [g.id, g]))
   return rows
@@ -146,8 +147,10 @@ export function checkpointResiduals(rows = [], gcps = []) {
       dx: r.dx,
       dy: r.dy,
       dz: r.dz,
-      sx: g.accuracyX,
-      sy: g.accuracyY,
+      // The residuals are on the ground (÷ the grid's point scale factor `r.k`); the
+      // declared σ are grid units, so they get the same factor.
+      sx: g.accuracyX / (r.k > 0 ? r.k : 1),
+      sy: g.accuracyY / (r.k > 0 ? r.k : 1),
       sz: g.accuracyZ,
     }))
 }

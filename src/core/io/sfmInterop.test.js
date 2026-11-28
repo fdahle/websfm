@@ -5,6 +5,8 @@ import {
   parseTransformsJson,
   parseOpenSfm,
   parseOpenMvg,
+  lensFromTransforms,
+  lensFromOpenMvg,
   buildNvmParts,
   buildOpenMvg,
   parseBundler,
@@ -243,5 +245,84 @@ describe('parseBundler', () => {
 
   it('says when list.txt is missing', () => {
     expect(parseBundler(text).warnings.join(' ')).toMatch(/No list\.txt/)
+  })
+})
+
+describe('imported lenses (transforms.json, OpenMVG, NVM)', () => {
+  it("reads a nerfstudio OPENCV and OPENCV_FISHEYE lens as WebSfM's", () => {
+    expect(lensFromTransforms({ camera_model: 'OPENCV', k1: -0.1, k2: 0.02, p1: 0.001, p2: -0.002 }).lens).toEqual({
+      k1: -0.1,
+      k2: 0.02,
+      k3: 0,
+      p1: 0.001,
+      p2: -0.002,
+    })
+    expect(lensFromTransforms({ camera_model: 'OPENCV_FISHEYE', k1: 0.05, k4: -0.001 }).lens).toEqual({
+      fisheye: true,
+      k1: 0.05,
+      k2: 0,
+      k3: 0,
+      k4: -0.001,
+    })
+    expect(lensFromTransforms({ camera_model: 'PINHOLE' }).lens).toBeNull()
+    expect(lensFromTransforms({ camera_model: 'EQUIRECTANGULAR' }).unsupported).toBe('EQUIRECTANGULAR')
+  })
+
+  it("reads OpenMVG's radial, Brown (t1, t2 = p1, p2) and fisheye intrinsics", () => {
+    expect(lensFromOpenMvg({ type: 'pinhole_radial_k3', disto_k3: [-0.2, 0.05, -0.01] }).lens).toEqual({
+      k1: -0.2,
+      k2: 0.05,
+      k3: -0.01,
+      p1: 0,
+      p2: 0,
+    })
+    expect(lensFromOpenMvg({ type: 'pinhole_brown_t2', disto_t2: [-0.2, 0.05, 0, 0.001, -0.003] }).lens).toMatchObject({
+      p1: 0.001,
+      p2: -0.003,
+    })
+    expect(lensFromOpenMvg({ type: 'spherical' }).type).toBe('spherical')
+    // In a file: the lens rides on the camera, the polymorphic name picks the model.
+    const parsed = parseOpenMvg({
+      views: [
+        {
+          key: 0,
+          value: {
+            ptr_wrapper: {
+              data: { id_view: 0, id_pose: 0, id_intrinsic: 0, filename: 'a.jpg', width: 100, height: 80 },
+            },
+          },
+        },
+      ],
+      intrinsics: [
+        {
+          key: 0,
+          value: {
+            polymorphic_name: 'pinhole_radial_k1',
+            ptr_wrapper: { data: { focal_length: 90, principal_point: [50, 40], disto_k1: [-0.15] } },
+          },
+        },
+      ],
+      extrinsics: [
+        {
+          key: 0,
+          value: {
+            rotation: [
+              [1, 0, 0],
+              [0, 1, 0],
+              [0, 0, 1],
+            ],
+            center: [0, 0, 0],
+          },
+        },
+      ],
+      structure: [],
+    })
+    expect(parsed.images[0].lens).toEqual({ k1: -0.15, k2: 0, k3: 0, p1: 0, p2: 0 })
+  })
+
+  it('warns when NVM cameras carry a radial distortion it cannot import', () => {
+    const parsed = parseNvm('NVM_V3\n1\na.jpg 1000 1 0 0 0 1 2 3 -0.05 0\n0\n0')
+    expect(parsed.warnings.some((w) => /radial distortion/.test(w))).toBe(true)
+    expect(parseNvm('NVM_V3\n1\na.jpg 1000 1 0 0 0 1 2 3 0 0\n0\n0').warnings).toHaveLength(1)
   })
 })

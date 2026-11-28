@@ -633,12 +633,35 @@ pub fn compute_depth_map(
     #[inline(always)] fn rd<T: Copy>(p: SyncPtr<T>, i: usize) -> T { unsafe { *p.at(i) } }
     #[inline(always)] fn wr<T>(p: SyncPtr<T>, i: usize, v: T) { unsafe { *p.at(i) = v } }
 
-    // A reasonable random unit normal facing the camera (nz < 0 in camera frame
-    // means facing the camera; we keep nz negative so planes face the viewer).
-    let rand_normal = |r: &mut Xorshift| -> V3 {
-        let a = randf(r) * std::f64::consts::PI - std::f64::consts::FRAC_PI_2; // ±90°
-        let b = randf(r) * std::f64::consts::PI - std::f64::consts::FRAC_PI_2;
-        normalize3(&[a.sin() * 0.5, b.sin() * 0.5, -1.0])
+    // The pixel's viewing ray (unit, camera frame). A plane faces the camera when its
+    // normal points against the ray (n·ray < 0), not merely along −z: off the image centre
+    // the two differ by the ray's angle.
+    let ray_at = |u: usize, v: usize| -> V3 { normalize3(&[(u as f64 - rcx) / rfx, (v as f64 - rcy) / rfy, 1.0]) };
+    // A random unit normal facing the camera: over the whole hemisphere n·ray < 0,
+    // cosine-weighted about −ray (density ∝ cos of the tilt). Two draws, as before.
+    // Drawing within 35° of the optical axis only left a slanted surface (a façade from a
+    // nadir block, a steep roof) without a hypothesis near its own plane; a uniform
+    // hemisphere draw reached it but halved the fill of a textureless strip under the
+    // planar prior, where the random draws near frontal do the work. Twin:
+    // patchmatch.wgsl randNormal.
+    let rand_normal = |r: &mut Xorshift, ray: &V3| -> V3 {
+        let rr = randf(r).sqrt();
+        let phi = randf(r) * std::f64::consts::TAU;
+        let z = (1.0 - rr * rr).max(0.0).sqrt();
+        let helper = if ray[0].abs() < 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+        let t1 = normalize3(&cross3(&helper, ray));
+        let t2 = cross3(ray, &t1);
+        let (x, y) = (rr * phi.cos(), rr * phi.sin());
+        [t1[0] * x + t2[0] * y - ray[0] * z, t1[1] * x + t2[1] * y - ray[1] * z, t1[2] * x + t2[2] * y - ray[2] * z]
+    };
+    // A normal perturbed from `n`, pulled towards the camera along the ray; one that
+    // would no longer face the camera by a margin keeps `n`. Three draws, as before.
+    let perturb_normal = |r: &mut Xorshift, n: &V3, ray: &V3, shrink: f64| -> V3 {
+        let ex = (randf(r) * 2.0 - 1.0) * 0.5 * shrink;
+        let ey = (randf(r) * 2.0 - 1.0) * 0.5 * shrink;
+        let pull = randf(r) * 0.3 * shrink;
+        let p = normalize3(&[n[0] + ex - pull * ray[0], n[1] + ey - pull * ray[1], n[2] - pull * ray[2]]);
+        if dot3(&p, ray) < -0.1 { p } else { *n }
     };
 
     // Init: seeded depth where the sparse cloud projected, else random in range.
@@ -649,11 +672,12 @@ pub fn compute_depth_map(
         let seeded = if have_seed { seed_depth[i] as f64 } else { 0.0 };
         let d0 = if seeded > 0.0 { seeded.clamp(dmin, dmax) }
                  else { dmin + randf(&mut rng) * (dmax - dmin) };
-        let mut n0 = rand_normal(&mut rng);
+        let ray = ray_at(u, v);
+        let mut n0 = rand_normal(&mut rng, &ray);
         if have_normals {
             // The previous pass's plane, when it is one (a hole keeps the random draw).
             let sn = [seed_normals[3 * i] as f64, seed_normals[3 * i + 1] as f64, seed_normals[3 * i + 2] as f64];
-            if sn[2] < 0.0 && dot3(&sn, &sn) > 0.5 { n0 = normalize3(&sn); }
+            if dot3(&sn, &ray) < 0.0 && dot3(&sn, &sn) > 0.5 { n0 = normalize3(&sn); }
         }
         wr(pd, i, d0); wr(pnx, i, n0[0]); wr(pny, i, n0[1]); wr(pnz, i, n0[2]);
         wr(pc, i, prior_cost(i, agg_cost(ref_gray, rw, rh, rfx, rfy, rcx, rcy, &srcs, bk, u, v, d0, &n0, patch), d0, &n0));
@@ -762,13 +786,10 @@ pub fn compute_depth_map(
                         // the 6 combinations with the current ones.
                         let dspan = best_d.min(dmax - dmin) * DEPTH_PERTURB_REL * shrink;
                         let d_rand = dmin + randf(&mut rng) * (dmax - dmin);
-                        let n_rand = rand_normal(&mut rng);
+                        let ray = ray_at(u, v);
+                        let n_rand = rand_normal(&mut rng, &ray);
                         let d_pert = (best_d + (randf(&mut rng) * 2.0 - 1.0) * dspan).clamp(dmin, dmax);
-                        let n_pert = normalize3(&[
-                            best_n[0] + (randf(&mut rng) * 2.0 - 1.0) * 0.5 * shrink,
-                            best_n[1] + (randf(&mut rng) * 2.0 - 1.0) * 0.5 * shrink,
-                            (best_n[2] - randf(&mut rng) * 0.3 * shrink).min(-0.1),
-                        ]);
+                        let n_pert = perturb_normal(&mut rng, &best_n, &ray, shrink);
                         let (d0, n0) = (best_d, best_n);
                         for (dk, nk) in [(d_rand, n0), (d0, n_rand), (d_rand, n_rand), (d_pert, n0), (d0, n_pert), (d_pert, n_pert)] {
                             let c = prior_cost(i, weighted_cost(
@@ -831,7 +852,8 @@ pub fn compute_depth_map(
                     // normal; (b) keep normal, perturb depth only.
                     let dspan = best_d.min(dmax - dmin) * DEPTH_PERTURB_REL * shrink;
                     // (a) current depth + random new normal.
-                    let rand_n = rand_normal(&mut rng);
+                    let ray = ray_at(u, v);
+                    let rand_n = rand_normal(&mut rng, &ray);
                     let c = prior_cost(i, agg_cost(ref_gray, rw, rh, rfx, rfy, rcx, rcy, &srcs, bk, u, v, best_d, &rand_n, patch), best_d, &rand_n);
                     if c < best_c { best_c = c; best_n = rand_n; }
                     // (b) current normal + perturbed depth.
@@ -840,11 +862,7 @@ pub fn compute_depth_map(
                     if c < best_c { best_c = c; best_d = pert_d_only; }
                     // (c) joint perturbation (kept — helps escape coupled local minima).
                     let pert_d = (best_d + (randf(&mut rng) * 2.0 - 1.0) * dspan).clamp(dmin, dmax);
-                    let pert_n = normalize3(&[
-                        best_n[0] + (randf(&mut rng) * 2.0 - 1.0) * 0.5 * shrink,
-                        best_n[1] + (randf(&mut rng) * 2.0 - 1.0) * 0.5 * shrink,
-                        (best_n[2] - randf(&mut rng) * 0.3 * shrink).min(-0.1),
-                    ]);
+                    let pert_n = perturb_normal(&mut rng, &best_n, &ray, shrink);
                     let c = prior_cost(i, agg_cost(ref_gray, rw, rh, rfx, rfy, rcx, rcy, &srcs, bk, u, v, pert_d, &pert_n, patch), pert_d, &pert_n);
                     if c < best_c { best_c = c; best_d = pert_d; best_n = pert_n; }
 
@@ -883,8 +901,8 @@ pub fn compute_depth_map(
 mod tests {
     use super::*;
 
-    const DEPTH_DIGEST: u64 = 0x4b86_7c84_e1da_957f;
-    const DEPTH_DIGEST_ACMH: u64 = 0x29d9_e732_9d02_906f;
+    const DEPTH_DIGEST: u64 = 0xe4f1_f875_fda8_638a;
+    const DEPTH_DIGEST_ACMH: u64 = 0x269f_6f5d_0c56_66cb;
 
     #[test]
     fn mean_best_costs_keeps_only_lowest_valid_k_without_allocation() {
@@ -967,6 +985,8 @@ mod tests {
     // threads`): every pixel draws from its own random stream, seeded by pixel and sweep,
     // and reads only the other checkerboard colour. Re-pinned 2026-10-26 when the stream
     // became per pixel; before that, a skip of already-scored planes left it unchanged.
+    // Re-pinned 2026-11-27: random and perturbed normals over the camera-facing hemisphere
+    // about each pixel's ray (patchmatchQuality.test.js holds the accuracy).
     #[test]
     fn depth_map_bits_are_pinned() {
         let (w, h) = (48usize, 36usize);
@@ -1064,11 +1084,15 @@ mod tests {
         let npix = w * h;
         let within = |o: &[f32]| (8..h - 8).flat_map(|v| (8..w - 8).map(move |u| v * w + u))
             .filter(|&i| (o[i] - 4.0).abs() < 0.04).count() as f64 / ((w - 16) * (h - 16)) as f64;
-        let (bk, ac) = (run(0), run(1));
+        let ac = run(1);
         // Measured: within 1 % after 2 / 5 / 12 sweeps, best-K 0.51 / 0.71 / 0.78, ACMH
-        // 0.71 / 0.78 / 0.91 — the 8 regions spread a good plane faster.
-        assert!(within(&ac) > 0.75, "ACMH within 1 %: {}", within(&ac));
-        assert!(within(&ac) > within(&bk), "ACMH {} vs best-K {}", within(&ac), within(&bk));
+        // 0.71 / 0.78 / 0.91 — the 8 regions spread a good plane faster. With normals drawn
+        // over the whole camera-facing hemisphere (2026-11-27) a fronto-parallel plane
+        // takes a little longer on this 48×36 map (ACMH 0.73 at 5 sweeps), the price of
+        // reaching slanted planes (patchmatchQuality.test.js: steep plane 0.86 → 0.99).
+        assert!(within(&ac) > 0.70, "ACMH within 1 %: {}", within(&ac));
+        let (ac12, bk12) = (within(&run_it(1, 12)), within(&run_it(0, 12)));
+        assert!(ac12 > bk12, "ACMH {ac12} vs best-K {bk12} after 12 sweeps");
         assert!(within(&run_it(1, 2)) > within(&run_it(0, 2)) + 0.1);
         // The reported cost is the best-K photometric cost of the final plane.
         let i = 18 * w + 24;
@@ -1119,7 +1143,8 @@ mod tests {
         let middle = |o: &[f32]| (12..24).flat_map(|v| (16..32).map(move |u| v * w + u))
             .filter(|&i| (o[i] - 4.0).abs() < 0.04).count() as f64 / (12.0 * 16.0);
         let (without, with) = (pass(&[], 0.0), pass(&prior, 0.18));
-        assert!(middle(&with) > 0.9, "with the prior: {}", middle(&with));
+        // 0.85 with hemisphere normals (0.92 when they stayed within 35° of the axis).
+        assert!(middle(&with) > 0.8, "with the prior: {}", middle(&with));
         assert!(middle(&with) > middle(&without) + 0.3, "with {} without {}", middle(&with), middle(&without));
     }
 

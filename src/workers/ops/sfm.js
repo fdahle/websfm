@@ -1,6 +1,11 @@
 import { reconstruct as sfmReconstruct } from '../../core/sfm/sfm.js'
 import { packReconstructionResult, packSparseCloud, unpackReconstructionResult } from '../../core/sfm/resultCodec.js'
-import { sparsePointMetrics, refineSparseSelection, optimizeCameras } from '../../core/sfm/gradualSelection.js'
+import {
+  sparsePointMetrics,
+  refineSparseSelection,
+  optimizeCameras,
+  anchorSparseModel,
+} from '../../core/sfm/gradualSelection.js'
 import { bundleAdjust } from '../../core/sfm/reconstruction.js'
 import { wrapPackedMatches } from '../../core/sfm/matchCodec.js'
 
@@ -90,5 +95,19 @@ export function makeSfmOps() {
     })
     return packedResult
   }
-  return { reconstruct, sparseMetrics, refineSparse, optimizeSparse }
+  // A model merged from pieces, held to its GCPs and camera positions in one solve
+  // (gradualSelection.js anchorSparseModel).
+  async function anchorSparse([packed, constraints = {}]) {
+    const model = unpackReconstructionResult(packed)
+    const refined = await anchorSparseModel(model.cameras, model.points, bundleAdjust, constraints)
+    const packedResult = packSparseCloud(refined)
+    Object.assign(packedResult.result, {
+      removed: refined.removed,
+      costBefore: refined.costBefore,
+      costAfter: refined.costAfter,
+      constraints: refined.constraints,
+    })
+    return packedResult
+  }
+  return { reconstruct, sparseMetrics, refineSparse, optimizeSparse, anchorSparse }
 }

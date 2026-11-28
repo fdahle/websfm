@@ -305,13 +305,25 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
     if (download === 'dxf') downloadBlob(`${base}.dxf`, sectionToDxf(section), 'application/dxf')
     else downloadBlob(`${base}.csv`, sectionToCsv(section), 'text/csv;charset=utf-8')
   }
-  async function onProductToolRun(fn, settings) {
+  // Contours, Terrain, Clip raster: behind the progress bar, so the run shows it is
+  // busy, keeps others from starting and can be cancelled (their work is in the worker).
+  async function onProductToolRun(fn, settings, label = 'Exporting') {
     toolModal.value = null
+    let cancelled = false
+    exportProgress.open(label, 1, () => {
+      cancelled = true
+      cancelRun(`${label.toLowerCase()} cancelled`)
+    })
     try {
       await fn(settings)
     } catch (err) {
-      log(`Export failed: ${err?.message ?? err}`, 'error', 'Export')
-      showToast('Export failed', { detail: String(err?.message ?? err), kind: 'error', ms: 6000 })
+      if (cancelled) log(`${label} cancelled`, 'info', 'Export')
+      else {
+        log(`${label} failed: ${err?.message ?? err}`, 'error', 'Export')
+        showToast(`${label} failed`, { detail: String(err?.message ?? err), kind: 'error', ms: 6000 })
+      }
+    } finally {
+      await exportProgress.close()
     }
   }
 
@@ -340,6 +352,8 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
   async function onCoregisterRun(settings) {
     toolModal.value = null
     coregisterInitial.value = null
+    // Busy while it runs (it samples the reference on this thread: no Cancel).
+    exportProgress.open('Co-registering DEM', 1, () => {})
     try {
       const { result, record, unit } = await demCoregistration.run(settings)
       const u = (v) => `${v.toFixed(2)}${unit ? ` ${unit}` : ''}`
@@ -352,6 +366,8 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
     } catch (err) {
       log(`Co-registration failed: ${err?.message ?? err}`, 'error', 'Products')
       showToast('Co-registration failed', { detail: String(err?.message ?? err), kind: 'error', ms: 6000 })
+    } finally {
+      await exportProgress.close()
     }
   }
 

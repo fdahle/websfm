@@ -1,3 +1,4 @@
+import { prefGet, prefSet } from '../utils/localPrefs.js'
 import { provide, inject, reactive, ref } from 'vue'
 import { useUiSettings } from './useUiSettings.js'
 
@@ -17,7 +18,7 @@ const OPEN_STEPS_KEY = 'websfm.ui.openSteps'
 
 function readOpenSteps() {
   try {
-    const all = JSON.parse(localStorage.getItem(OPEN_STEPS_KEY) || '{}')
+    const all = JSON.parse(prefGet(OPEN_STEPS_KEY) || '{}')
     return all && typeof all === 'object' ? all : {}
   } catch {
     return {}
@@ -28,7 +29,7 @@ function saveOpenSteps(dialogId, steps) {
   try {
     const all = readOpenSteps()
     all[dialogId] = { ...steps }
-    localStorage.setItem(OPEN_STEPS_KEY, JSON.stringify(all))
+    prefSet(OPEN_STEPS_KEY, JSON.stringify(all))
   } catch {
     // Storage blocked or full: the toggle still works for this visit.
   }

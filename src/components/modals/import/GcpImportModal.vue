@@ -58,6 +58,8 @@ const defaultAccuracyZ = ref(remembered.accuracies?.z ?? '')
 const accuracyConvention = ref(remembered.settings?.convention ?? '1sigma')
 const accuracyUnit = ref(remembered.settings?.unit ?? 'metres')
 const verticalDatum = ref(remembered.settings?.verticalDatum ?? 'unknown')
+// The file's height unit: the source CRS's linear unit unless the file says otherwise.
+const heightUnit = ref(remembered.settings?.heightUnit ?? 'crs')
 const defaultImageAccuracyX = ref(remembered.imageAccuracies?.x ?? 1)
 const defaultImageAccuracyY = ref(remembered.imageAccuracies?.y ?? 1)
 
@@ -185,6 +187,7 @@ function doImport() {
       convention: accuracyConvention.value,
       unit: accuracyUnit.value,
       verticalDatum: verticalDatum.value,
+      heightUnit: heightUnit.value,
     },
     defaultImageAccuracies: { x: Number(defaultImageAccuracyX.value), y: Number(defaultImageAccuracyY.value) },
   })
@@ -240,6 +243,15 @@ function doImport() {
             <option value="metres">Metres</option>
             <option value="project">Project CRS units</option>
             <option value="source">Source CRS units</option>
+          </select>
+        </label>
+        <label class="accuracy-ctrl">
+          <span>Height unit</span>
+          <select v-model="heightUnit">
+            <option value="crs">As the CRS's X and Y</option>
+            <option value="m">Metres</option>
+            <option value="ft">Feet</option>
+            <option value="ftUS">US survey feet</option>
           </select>
         </label>
         <label class="accuracy-ctrl">

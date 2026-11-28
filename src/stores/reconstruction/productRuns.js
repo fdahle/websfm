@@ -240,7 +240,13 @@ export function createProductRuns({
           points,
           cameras,
           frame: frameSpec,
-          settings: { ...settings, memBudgetBytes: budgetBytes, style: dem.value?.style ?? null },
+          settings: {
+            ...settings,
+            memBudgetBytes: budgetBytes,
+            style: dem.value?.style ?? null,
+            // The heights' datum, tagged in the GeoTIFF (geotiff.js geoKeysForEpsg).
+            verticalDatum: resolved.source === 'georef' ? (resolved.verticalDatum ?? null) : null,
+          },
         },
         {
           transfer: [points.pos.buffer],

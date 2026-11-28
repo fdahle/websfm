@@ -456,6 +456,129 @@ mod tests {
         assert!(cost_after < 0.2, "BA did not fit the refined focal: {cost_after}px");
     }
 
+    // Held terms per group (bundle_adjust_held): two sensors, the first seeded 10 % low
+    // and free, the second seeded at the truth with its focal held. The first must recover
+    // its focal while the second keeps its seed to the last bit; with nothing held the call
+    // is bundle_adjust_rig to the last bit.
+    #[test]
+    fn bundle_adjust_holds_one_groups_focal_while_another_moves() {
+        let (cx, cy) = (320.0_f64, 240.0_f64);
+        let (f_true, f_seed) = (880.0_f64, 800.0_f64);
+        let gt_cams: Vec<(M3, V3)> = vec![
+            (so3_exp(&[0.0, 0.0, 0.0]),      [0.0, 0.0, 6.0]),
+            (so3_exp(&[0.10, -0.14, 0.03]),  [0.8, 0.15, 6.3]),
+            (so3_exp(&[-0.12, 0.10, -0.05]), [-0.7, 0.25, 5.7]),
+            (so3_exp(&[0.05, 0.18, 0.06]),   [0.3, -0.4, 6.2]),
+        ];
+        let n_cam = gt_cams.len();
+        let mut gt_pts: Vec<V3> = Vec::new();
+        for ix in -2..=2 { for iy in -2..=2 {
+            gt_pts.push([ix as f64 * 0.6, iy as f64 * 0.6, 0.3 * ((ix + 2 * iy) as f64).sin()]);
+        } }
+        let n_pts = gt_pts.len();
+        let mut obs: Vec<f32> = Vec::new();
+        for (ci, (r, t)) in gt_cams.iter().enumerate() {
+            for (pi, x) in gt_pts.iter().enumerate() {
+                let (u, v) = project_px(r, t, f_true, f_true, cx, cy, x);
+                obs.extend_from_slice(&[ci as f32, pi as f32, u as f32, v as f32]);
+            }
+        }
+        // Sensor 0: cameras 0 and 2, seeded low. Sensor 1: cameras 1 and 3, at the truth.
+        let sensor_of_cam: Vec<i32> = vec![0, 1, 0, 1];
+        let mut k_flat: Vec<f64> = Vec::new();
+        for c in 0..n_cam {
+            let f = if sensor_of_cam[c] == 0 { f_seed } else { f_true };
+            k_flat.extend_from_slice(&[f, f, cx, cy]);
+        }
+        let mut cam_flat: Vec<f64> = Vec::new();
+        for (r, t) in &gt_cams { for row in r { cam_flat.extend_from_slice(row); } cam_flat.extend_from_slice(t); }
+        let pt_flat: Vec<f64> = gt_pts.iter().flat_map(|x| x.iter().copied()).collect();
+        let (oi, op) = split_obs(&obs);
+        let run = |hold: &[u32]| crate::bundle::bundle_adjust_held(&cam_flat, &k_flat, &pt_flat, &oi, &op, &[], &[], &[],
+            &[], 100, &sensor_of_cam, 1, &[], &[], &[], &[], &[], &[], hold);
+        let held = run(&[0, 1, 0, 0]); // 1 = the focal (bundle_adjust_held)
+        let intr = n_cam * 12 + n_pts * 3;
+        for c in 0..n_cam {
+            let fx = held[intr + c * 8];
+            if sensor_of_cam[c] == 1 {
+                assert_eq!(fx, f_true, "held focal moved: cam {c} fx {fx}");
+            } else {
+                assert!((fx - f_true).abs() / f_true < 0.01, "free focal not recovered: cam {c} fx {fx}");
+            }
+        }
+        // Nothing held: the rig entry's result, bit for bit.
+        let none = run(&[0, 0, 0, 0]);
+        let rig = crate::bundle::bundle_adjust_rig(&cam_flat, &k_flat, &pt_flat, &oi, &op, &[], &[], &[], &[], 100,
+            &sensor_of_cam, 1, &[], &[], &[], &[], &[], &[]);
+        assert_eq!(none.len(), rig.len());
+        let ms = n_cam * 12 + n_pts * 3 + n_cam * 8 + 4;
+        assert!(none[..ms].iter().zip(&rig[..ms]).all(|(a, b)| a.to_bits() == b.to_bits()), "an empty hold changed the solve");
+    }
+
+    // The control's Huber loss (solver slot 13): sixteen nadir cameras held to their
+    // positions at 3 cm, one of them typed 50 m off. With the loss no other camera moves
+    // more than its σ; with plain least squares (slot 13 = 0) the wrong one drags them.
+    #[test]
+    fn bundle_adjust_bounds_the_pull_of_one_wrong_camera_position() {
+        let (f, cx, cy) = (500.0_f64, 320.0_f64, 240.0_f64);
+        let r_down = so3_exp(&[std::f64::consts::PI, 0.0, 0.0]); // looking down −Z
+        let mut gt_cams: Vec<(M3, V3)> = Vec::new();
+        for i in 0..4 { for j in 0..4 {
+            let c = [i as f64 * 3.0, j as f64 * 3.0, 20.0];
+            let t = mat3_vec(&r_down, &c).map(|v| -v);
+            gt_cams.push((r_down, t));
+        } }
+        let n_cam = gt_cams.len();
+        let mut gt_pts: Vec<V3> = Vec::new();
+        for ix in -3..=12 { for iy in -3..=12 {
+            gt_pts.push([ix as f64, iy as f64, 0.2 * ((ix * 7 + iy * 3) as f64).sin()]);
+        } }
+        let mut obs: Vec<f32> = Vec::new();
+        for (ci, (r, t)) in gt_cams.iter().enumerate() {
+            for (pi, x) in gt_pts.iter().enumerate() {
+                let (u, v) = project_px(r, t, f, f, cx, cy, x);
+                if u > 0.0 && u < 640.0 && v > 0.0 && v < 480.0 {
+                    obs.extend_from_slice(&[ci as f32, pi as f32, u as f32, v as f32]);
+                }
+            }
+        }
+        let (oi, op) = split_obs(&obs);
+        let cam_flat: Vec<f64> = gt_cams.iter().flat_map(|(r, t)| r.iter().flatten().copied().chain(t.iter().copied())).collect();
+        let k_flat: Vec<f64> = (0..n_cam).flat_map(|_| [f, f, cx, cy]).collect();
+        let pt_flat: Vec<f64> = gt_pts.iter().flat_map(|x| x.iter().copied()).collect();
+        let centre = |c: usize| [(c / 4) as f64 * 3.0, (c % 4) as f64 * 3.0, 20.0];
+        let w = 1.0 / (0.03f64 * 0.03);
+        let mut prior: Vec<f64> = Vec::new();
+        for c in 0..n_cam {
+            let mut tgt = centre(c);
+            if c == 5 { tgt[0] += 50.0; }
+            prior.push(c as f64);
+            prior.extend_from_slice(&tgt);
+            prior.extend_from_slice(&[w, 0.0, 0.0, 0.0, w, 0.0, 0.0, 0.0, w]);
+            prior.extend_from_slice(&[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
+            prior.extend_from_slice(&[0.0; 9]);
+        }
+        let worst_other = |control: f32| {
+            let solver = [f32::NAN, f32::NAN, f32::NAN, f32::NAN, f32::NAN, f32::NAN, f32::NAN, f32::NAN, f32::NAN,
+                f32::NAN, f32::NAN, f32::NAN, f32::NAN, control];
+            let out = crate::bundle::bundle_adjust(&cam_flat, &k_flat, &pt_flat, &oi, &op, &[], &[], &[], &prior, 30,
+                &[], 0, &solver, &[], &[]);
+            (0..n_cam).filter(|&c| c != 5).map(|c| {
+                let b = c * 12;
+                let r = [[out[b], out[b+1], out[b+2]], [out[b+3], out[b+4], out[b+5]], [out[b+6], out[b+7], out[b+8]]];
+                let t = [out[b+9], out[b+10], out[b+11]];
+                // C = −Rᵀ·t
+                let cc = [0, 1, 2].map(|k| -(r[0][k] * t[0] + r[1][k] * t[1] + r[2][k] * t[2]));
+                let g = centre(c);
+                ((cc[0]-g[0]).powi(2) + (cc[1]-g[1]).powi(2) + (cc[2]-g[2]).powi(2)).sqrt()
+            }).fold(0.0f64, f64::max)
+        };
+        let robust = worst_other(f32::NAN);
+        let plain = worst_other(0.0);
+        assert!(robust < 0.03, "with the control loss a camera moved {robust} m");
+        assert!(plain > 0.03, "plain least squares should show the pull ({plain} m)");
+    }
+
     // GCP anchor: a point pulled toward a known target position via the anchor
     // residual, on top of its normal reprojection observations. The scene is the
     // same 4-camera/25-point rig as `bundle_adjust_reduces_reprojection`, but one

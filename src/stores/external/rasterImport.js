@@ -375,7 +375,11 @@ export function createRasterImport({
       setSource(meta.id, source)
       meta.planeStyleStamp = styleStamp(meta.style)
       if (isPersisting()) {
-        await opfs.saveExternalPlane(projects.currentProjectId, meta.id, plane.buffer).catch(() => {})
+        await opfs
+          .saveExternalPlane(projects.currentProjectId, meta.id, plane.buffer)
+          .catch((err) =>
+            log(`Saving the raster's pixels to project storage failed: ${err?.message ?? err}`, 'warn', 'Import'),
+          )
         await save()
       }
       return source

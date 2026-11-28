@@ -114,6 +114,7 @@ export default {
     aerialOnly: 'Nur für Luftbildprojekte — eine Objektaufnahme hat kein Koordinatensystem',
   },
   ui: {
+    tabs: 'Menüband-Reiter',
     project: 'Projekt',
     image: 'Bild',
     new: 'neu',

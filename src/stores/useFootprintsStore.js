@@ -550,7 +550,11 @@ export const useFootprintsStore = registerProjectStore(
           ...s,
           footprints: s.footprints.map((fp) => transformFeature(fp, data.crs, projectCrs)),
         }))
-        await opfs.saveFootprints(projectId, { crs: projectCrs, sets: sets.value }).catch(() => {})
+        await opfs
+          .saveFootprints(projectId, { crs: projectCrs, sets: sets.value })
+          .catch((err) =>
+            log(`Saving the footprints in the project CRS failed: ${err?.message ?? err}`, 'warn', 'Poses'),
+          )
       } else {
         sets.value = stored
       }

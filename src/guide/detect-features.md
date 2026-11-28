@@ -44,9 +44,9 @@ matching than in detection.
 <!-- param: maxDimMode  default: By project type (SIFT) · Fixed for all images (learned detectors) -->
 **Fixed for all images** detects every image at the same long side. **Scale with image
 size** detects each at a share of its own size, never below the set value: in an object
-project two thirds of the long side, up to 4,000 px, so close-range photos keep their
-fine texture. **By project type** scales in an object project and keeps one size in an
-aerial one. Choose Scale for large film scans: more detail, slower matching.
+project the whole photo, up to 8,000 px, with up to four times the keypoint limit, so
+close-range photos keep their fine texture. **By project type** scales in an object
+project and keeps one size in an aerial one, where more resolution did not help.
 
 ## Detection resolution
 <!-- param: maxDim  default: 2400 px (SIFT) · 1600 px (SuperPoint) · 1024 px (DISK, ALIKED) -->

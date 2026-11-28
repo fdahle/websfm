@@ -14,7 +14,8 @@
 // frame rows, seconds), which every projection then honours (geometry.js
 // projectRollingShutter). Pure.
 
-import { cameraCenter, jacobiEigen3 } from './geometry.js'
+import { cameraCenter, jacobiEigen3, readoutFraction } from './geometry.js'
+import { orientationNumber } from '../io/metadata.js'
 
 // Capture time in seconds (any fixed origin), or null. EXIF DateTimeOriginal holds whole
 // seconds; SubSecTimeOriginal ("45" = .45 s), where the camera writes it, adds the rest.
@@ -73,8 +74,16 @@ export function cameraVelocities(items, { half = 2, maxGap = 8 } = {}) {
 // an earlier solve, else `tau0`). A camera with no capture time or no neighbour, or a film
 // scan, gets none (it is solved as a global shutter). Changes `cameras` in place.
 //   cameras     Map uuid → { R, t, K, rs? }
-//   frameOf     uuid → { t (s) | null, h (frame rows) | null, group, film? }
+//   frameOf     uuid → { t (s) | null, h (frame rows) | null, w (columns), orientation
+//               (EXIF, 1–8 or exifr's words), group, film? }
 // → { cameras: with a record, groups: Map group → τ }
+// The sensor reads its stored rows top to bottom; the decoded photo shows them turned
+// by its EXIF orientation (1–8). → the axis in the displayed photo (geometry.js
+// readoutFraction): 0 rows, 1 rows bottom-up, 2 columns, 3 columns right-to-left.
+export function readoutAxis(orientation) {
+  return { 1: 0, 2: 0, 3: 1, 4: 1, 5: 2, 6: 3, 7: 3, 8: 2 }[orientationNumber(orientation)] ?? 0
+}
+
 export function attachRollingShutter(cameras, frameOf, { tau0 = 0 } = {}) {
   const items = []
   const taus = new Map()
@@ -94,7 +103,11 @@ export function attachRollingShutter(cameras, frameOf, { tau0 = 0 } = {}) {
       continue
     }
     const tau = taus.get(f.group) ?? tau0
-    cameras.set(uuid, { ...cam, rs: { v: vel, h: f.h, tau } })
+    // Along the displayed columns for a photo turned by 90° (portrait): their extent is
+    // the displayed width.
+    const axis = readoutAxis(f.orientation)
+    const h = axis >= 2 ? (f.w > 0 ? f.w : f.h) : f.h
+    cameras.set(uuid, { ...cam, rs: { v: vel, h, tau, ...(axis ? { axis } : {}) } })
     n++
   }
   return { cameras: n, groups: taus }
@@ -179,7 +192,7 @@ export function rollingShutterWarps(cameras, points, { minShiftPx = 0.01, maxSam
     const f = K?.fx ?? 1
     const shiftPx = (f * Math.abs(rs.tau) * 0.5 * Math.hypot(w[0], w[1])) / depth
     if (!(shiftPx >= minShiftPx)) continue
-    out.set(uuid, { w, tau: rs.tau, h: rs.h, depth, plane: fitPlane(list, zs) })
+    out.set(uuid, { w, tau: rs.tau, h: rs.h, axis: rs.axis ?? 0, depth, plane: fitPlane(list, zs) })
   }
   return out
 }
@@ -219,7 +232,7 @@ function fitPlane(list, zs) {
 // where the camera was when it read that point's row (iterated, as
 // projectRollingShutter does). Both in the camera's pinhole frame (K).
 export function rollingShutterPixel(warp, K, x, y) {
-  const { w, tau, h, depth, plane } = warp
+  const { w, tau, depth, plane } = warp
   const rx = (x - K.cx) / K.fx,
     ry = (y - K.cy) / K.fy
   // Depth of the ray's point: on the plane, unless the ray grazes it (then the median).
@@ -234,7 +247,7 @@ export function rollingShutterPixel(warp, K, x, y) {
   let u = x,
     v = y
   for (let i = 0; i < 4; i++) {
-    const k = (tau * (v - K.cy)) / h
+    const k = tau * readoutFraction(warp, K.cx, K.cy, u, v)
     const zc = z - k * w[2]
     if (!(zc > 1e-9)) return { x, y }
     u = (K.fx * (X - k * w[0])) / zc + K.cx

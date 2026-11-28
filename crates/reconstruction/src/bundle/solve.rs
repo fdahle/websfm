@@ -163,6 +163,12 @@ pub(crate) const PCG_MIN_N: usize = 600;
 //                   mismatch's pull bounded at δ), 1 ⇒ Cauchy, 2 ⇒ Geman–McClure
 //                   (redescending: a residual far past δ pulls ever less, so a gross
 //                   mismatch is released, not just bounded). Same δ; `Loss`.
+//   control         slot 13: the robust loss on the GCP anchors and camera-centre priors,
+//                   in σ units (the residual's Mahalanobis length): Huber at δ = max(3,
+//                   this × the median of those lengths at the start of the solve), so one
+//                   wrong position or GCP pulls with a bounded force while a block offset
+//                   that every position shares (a datum, a lever arm) weighs as before.
+//                   Absent / NaN ⇒ 3; 0 ⇒ plain least squares on them, the original.
 //   memory          slot 10, MiB: the most the direct solve may predict it holds at its
 //                   peak (`direct_bytes`); absent ⇒ BA_MEMORY_BUDGET. Past it the reduced
 //                   system is never stored: PCG runs on S implicitly (Ceres'
@@ -180,10 +186,12 @@ pub(crate) struct SolverOpts {
     pub sigma_units: bool,
     // Slot 12.
     pub loss: Loss,
+    // Slot 13: the control's robust threshold factor (0: none). See above.
+    pub control: f64,
 }
 
 impl SolverOpts {
-    pub(crate) const DEFAULT: SolverOpts = SolverOpts { pcg_min_n: PCG_MIN_N, rel_tol: 1e-10, max_iter: 2000, accept_partial: false, function_tol: 0.0, precond: 0, direct: 0, warm: 0, huber: None, covariance: false, memory: BA_MEMORY_BUDGET, sigma_units: false, loss: Loss::Huber };
+    pub(crate) const DEFAULT: SolverOpts = SolverOpts { pcg_min_n: PCG_MIN_N, rel_tol: 1e-10, max_iter: 2000, accept_partial: false, function_tol: 0.0, precond: 0, direct: 0, warm: 0, huber: None, covariance: false, memory: BA_MEMORY_BUDGET, sigma_units: false, loss: Loss::Huber, control: 3.0 };
 
     pub(crate) fn from_flat(f: &[f32]) -> SolverOpts {
         let d = SolverOpts::DEFAULT;
@@ -203,6 +211,7 @@ impl SolverOpts {
             memory: slot(10).map_or(d.memory, |v| (v * (1u64 << 20) as f64) as u64),
             sigma_units: slot(11).map_or(d.sigma_units, |v| v != 0.0),
             loss: slot(12).map_or(d.loss, |v| if v == 1.0 { Loss::Cauchy } else if v == 2.0 { Loss::GemanMcClure } else { Loss::Huber }),
+            control: slot(13).unwrap_or(d.control),
         }
     }
 }

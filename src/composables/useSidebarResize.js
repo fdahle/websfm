@@ -1,11 +1,12 @@
+import { prefGet, prefSet } from '../utils/localPrefs.js'
 import { ref, watch } from 'vue'
 
 // Sidebar width + drag-to-resize, persisted to localStorage. Self-contained:
 // the caller binds `sidebarWidth` to the layout and `startSidebarResize` to the
 // resize handle's mousedown.
 export function useSidebarResize() {
-  const sidebarWidth = ref(Number(localStorage.getItem('sidebarWidth')) || 220)
-  watch(sidebarWidth, (w) => localStorage.setItem('sidebarWidth', w))
+  const sidebarWidth = ref(Number(prefGet('sidebarWidth')) || 220)
+  watch(sidebarWidth, (w) => prefSet('sidebarWidth', w))
   let sidebarDrag = null
   function startSidebarResize(e) {
     sidebarDrag = { x: e.clientX, w: sidebarWidth.value }

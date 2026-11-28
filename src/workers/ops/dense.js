@@ -195,6 +195,20 @@ export function makeDenseOps({ rasterize }) {
     // so the cache can evict a raster the moment it's no longer needed — keeping the
     // resident working set small instead of holding every image's pixels at once.
     const sparseIndex = viewIndex(sparse) // image → the points it sees, once per run
+    // The flat xyz of the points a photo sees; the whole cloud when it sees fewer than
+    // OWN_SEED_MIN (a range from a handful of points is no range).
+    const OWN_SEED_MIN = 20
+    const ownSparsePositions = (pos, idx) => {
+      if (!idx || idx.length < OWN_SEED_MIN) return pos
+      const out = new Float64Array(3 * idx.length)
+      for (let j = 0; j < idx.length; j++) {
+        const i = 3 * idx[j]
+        out[3 * j] = pos[i]
+        out[3 * j + 1] = pos[i + 1]
+        out[3 * j + 2] = pos[i + 2]
+      }
+      return out
+    }
     const srcUuidsByImg = new Map(
       order.map((i) => [
         i,
@@ -354,7 +368,10 @@ export function makeDenseOps({ rasterize }) {
           img,
           ref,
           sources,
-          sparsePos: sparse.pos,
+          // The points this photo sees (its own tracks), not every point in front of
+          // it: an occluded point behind a wall widens the depth range and loosens the
+          // prior. A photo with too few falls back to the whole cloud.
+          sparsePos: ownSparsePositions(sparse.pos, sparseIndex.get(img.uuid)),
           srcUuids,
           settingsFor,
           logHooks,

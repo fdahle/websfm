@@ -72,8 +72,11 @@ const { recommendations } = useDatasetRecommendations()
 const { addToModel: prefillAdd = null, ...prefillSettings } = props.prefill ?? {}
 // The last run's settings in this project, and saved presets (useDialogSettings); a
 // prefill (Try again) wins over them.
+const existingCameras = ref(EXTEND_DEFAULTS.existingCameras)
 const dialog = useDialogSettings('sparse-reconstruction', RECONSTRUCT_DEFAULTS, {
   initial: Object.keys(prefillSettings ?? {}).length ? prefillSettings : null,
+  extra: { existingCameras },
+  extraValid: { existingCameras: (v) => ['auto', 'fixed', 'refined'].includes(v) },
 })
 const settings = dialog.settings
 // Run stays disabled while a field is blank or out of range (rules = the inputs'
@@ -88,7 +91,6 @@ const modes = [
   { id: 'add', label: 'Add to the model' },
   { id: 'rebuild', label: 'Rebuild' },
 ]
-const existingCameras = ref(EXTEND_DEFAULTS.existingCameras)
 const modeSettings = computed(() => ({
   ...settings.value,
   addToModel: mode.value === 'add',
@@ -114,22 +116,21 @@ const numbers = computed(() =>
 // they patch (BA iterations, reprojection gate). `activePreset` derives from those
 // (so editing one shows "· modified" automatically); `baseId` remembers which preset
 // the current values came from, so the "· modified" tag + Reset target the right one.
-// Every setting here is solver tuning, so a card (and Reset) restores all of them and
-// any edit reads as "· modified" — unlike Match/Mesh, whose cards leave the
-// orthogonal choices (pairing strategy, cleanup) alone.
+// A card owns only the keys the presets patch, as Match and Mesh do: self-calibration,
+// rolling shutter, the rig and the registration gate are choices about the camera and
+// the block, not the quality ladder, so a card (and Reset) leaves them alone.
 const { baseId, activePreset, selectPreset } = usePresetSettings({
   settings,
   defaults: RECONSTRUCT_DEFAULTS,
   presets: RECONSTRUCT_PRESETS,
   cards: RECONSTRUCT_PRESET_META,
-  ownedKeys: Object.keys(RECONSTRUCT_DEFAULTS),
 })
 
 // Self-calibration: short <option> labels + a hint that explains the selected mode
 // (the long prose lives here, one selection at a time, instead of overflowing the option).
 const SELF_CAL_HINTS = {
   'auto':
-    'Stages focal + radial k1 → k2 / cx,cy / k3 (then k4 on a four-term fisheye) as the model grows — unless a sensor already carries a calibrated distortion model. Best for EXIF-only cameras and film scans.',
+    'Per camera group: one with a calibrated lens keeps it; the others solve focal + k1, then k2 / principal point / k3 (k4 on a four-term fisheye) as their own photos allow. Fixed ticks in the Sensors table are always held. Best for EXIF-only cameras and film scans.',
   'none': 'Trust the sensor table as-is; bundle adjustment does not touch intrinsics.',
   'f': 'Solve one shared focal length per sensor.',
   'f,cxcy': 'Solve focal length and principal point per sensor.',

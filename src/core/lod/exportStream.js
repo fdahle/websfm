@@ -8,7 +8,7 @@
 // XYZ are written as the in-memory exporters write them. Points come in octree order,
 // not the source file's.
 
-import { encodeLasPoints, writeLasHeader, extraBytesVlr, LAS_RECORD_F2 } from '../io/las.js'
+import { encodeLasPoints, writeLasHeader, extraBytesVlr, LAS_RECORD_F2, gpsTimeIsStandard } from '../io/las.js'
 import { LASZIP_VLR_USER_ID, LASZIP_VLR_RECORD_ID } from '../io/laz.js'
 import { cloudToPlyParts, FLOAT32_EXACT_ABS } from '../products/exporters.js'
 import { cloudToXyzParts } from '../io/cloudText.js'
@@ -113,6 +113,7 @@ export function lodToLas(reader, lod, { onProgress, compressor = null } = {}) {
       compressed: !!lazVlr,
       format: plan.format,
       recordLength: plan.recordLength,
+      gpsStandard: gpsTimeIsStandard(null, lod.stats?.ranges?.gpsTime ?? null),
       pointsByReturn: lod.layout.attributes.some((a) => a.name === 'returnNumber') ? byReturn : null,
     })
   }

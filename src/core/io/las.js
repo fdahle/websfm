@@ -122,6 +122,7 @@ export function* cloudToLasParts(
     format: plan.format,
     recordLength: plan.recordLength,
     pointsByReturn: pointsByReturn(plan.native, n),
+    gpsStandard: gpsTimeIsStandard(plan.native.gpsTime),
   })
   // Point records, in the exact on-disk layout, a chunk at a time. encodeLasPoints
   // is the one definition of a record — the LAZ writer (core/io/laz.js) feeds the
@@ -222,6 +223,17 @@ export function encodeLasPoints({
 // LAS 1.2 public header block + a VLR list. `compressed` sets the LASzip high bit
 // on the point format — the ONLY header difference between a .las and a .laz, since
 // the record length field keeps describing the *uncompressed* record either way.
+// Whether GPS times are adjusted standard GPS time (GPS seconds − 10⁹: global encoding
+// bit 0) rather than seconds of the GPS week (0 … 604,800). The reader keeps the values,
+// not the bit; the values tell them apart, so a re-export says what its source said.
+export const GPS_WEEK_SECONDS = 604800
+export function gpsTimeIsStandard(times, range = null) {
+  if (range) return Math.max(Math.abs(range[0] ?? 0), Math.abs(range[1] ?? 0)) > GPS_WEEK_SECONDS
+  if (!times) return false
+  for (let i = 0; i < times.length; i++) if (Math.abs(times[i]) > GPS_WEEK_SECONDS) return true
+  return false
+}
+
 export function writeLasHeader({
   n,
   vlrs = [],
@@ -232,6 +244,7 @@ export function writeLasHeader({
   format = 2,
   recordLength = LAS_RECORD_F2,
   pointsByReturn = null,
+  gpsStandard = false,
 }) {
   const { minX, minY, minZ, maxX, maxY, maxZ } = bbox
   const vlrBytes = vlrs.reduce((sum, v) => sum + VLR_HEADER_SIZE + v.data.length, 0)
@@ -240,7 +253,8 @@ export function writeLasHeader({
   const dv = new DataView(out.buffer)
 
   asciiField(out, 0, 'LASF', 4)
-  // 4 fileSourceId u16 = 0, 6 globalEncoding u16 = 0, 8–23 GUID = 0 (already zeroed)
+  // 4 fileSourceId u16 = 0, 6 globalEncoding u16 (bit 0: standard GPS time), 8–23 GUID = 0
+  if (gpsStandard) dv.setUint16(6, 1, true)
   out[24] = 1
   out[25] = 2 // version 1.2
   asciiField(out, 26, 'WebSfM', 32) // system identifier
@@ -384,6 +398,7 @@ export function writeLas14Header({
   recordLength,
   pointsByReturn = null,
   evlrs = null,
+  gpsStandard = false,
 }) {
   const { minX, minY, minZ, maxX, maxY, maxZ } = bbox
   const vlrBytes = vlrs.reduce((sum, v) => sum + VLR_HEADER_SIZE + v.data.length, 0)
@@ -391,7 +406,7 @@ export function writeLas14Header({
   const out = new Uint8Array(offsetToPoints)
   const dv = new DataView(out.buffer)
   asciiField(out, 0, 'LASF', 4)
-  dv.setUint16(6, 1 << 4, true) // global encoding: WKT
+  dv.setUint16(6, (1 << 4) | (gpsStandard ? 1 : 0), true) // global encoding: WKT, standard GPS time
   out[24] = 1
   out[25] = 4
   asciiField(out, 26, 'WebSfM', 32)

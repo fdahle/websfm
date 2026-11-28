@@ -1,3 +1,4 @@
+import { prefGet, prefSet } from '../utils/localPrefs.js'
 import { watch } from 'vue'
 import { recalledTabs, rememberTabs, tabsToRemember } from '../core/startupMemory.js'
 
@@ -16,7 +17,7 @@ const KEY = 'websfm.ui.tabs'
 
 function readAll() {
   try {
-    return JSON.parse(localStorage.getItem(KEY) || '{}')
+    return JSON.parse(prefGet(KEY) || '{}')
   } catch {
     return {}
   }
@@ -30,7 +31,7 @@ export function useTabMemory({ tabs, activeTabId, activateTab, currentProjectId,
       if (!id || projectLoading.value) return
       try {
         const all = rememberTabs(readAll(), id, tabsToRemember(tabs.value, activeTabId.value), projectIds.value)
-        localStorage.setItem(KEY, JSON.stringify(all))
+        prefSet(KEY, JSON.stringify(all))
       } catch {
         // Storage blocked or full: the tabs are not kept this time.
       }

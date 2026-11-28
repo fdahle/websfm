@@ -103,7 +103,7 @@ test('Reduce overlap counts as the settings change and disables the photos it do
   const errors = []
   page.on('pageerror', (e) => errors.push(e.stack || e.message))
   await openFixture(page)
-  await page.getByRole('button', { name: 'Tools', exact: true }).click()
+  await page.getByRole('tab', { name: 'Tools', exact: true }).click()
   await page.locator('.ribbon').getByRole('button', { name: 'Images' }).click()
   await page.getByRole('menuitem', { name: /Reduce overlap/ }).click()
   const dialog = page.locator('.modal', { hasText: 'Reduce Overlap' })

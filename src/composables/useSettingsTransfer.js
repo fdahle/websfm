@@ -1,3 +1,4 @@
+import { prefGet, prefSet, prefRemove } from '../utils/localPrefs.js'
 import {
   PORTABLE_KEYS,
   RESET_KEYS,
@@ -20,7 +21,7 @@ import { useLog } from './useLog.js'
 
 const readJson = (key, fallback) => {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback
+    return JSON.parse(prefGet(key) ?? 'null') ?? fallback
   } catch {
     return fallback
   }
@@ -31,7 +32,7 @@ export function useSettingsTransfer() {
   const { log } = useLog()
 
   async function exportSettings() {
-    const stored = Object.fromEntries(PORTABLE_KEYS.map((k) => [k, localStorage.getItem(k)]))
+    const stored = Object.fromEntries(PORTABLE_KEYS.map((k) => [k, prefGet(k)]))
     const dialogPresets = await loadDialogPresets()
     const workflowTemplates = readJson(TEMPLATE_KEY, [])
     const file = settingsExport({ stored, dialogPresets, workflowTemplates, appVersion: APP_VERSION })
@@ -57,9 +58,9 @@ export function useSettingsTransfer() {
   // Applies what readFile returned: the preferences replace this browser's, the presets
   // and templates are merged (core/preferences.js).
   async function applyImport({ preferences, dialogPresets, workflowTemplates }, fileName) {
-    for (const [key, value] of Object.entries(preferences)) localStorage.setItem(key, value)
+    for (const [key, value] of Object.entries(preferences)) prefSet(key, value)
     await writeDialogPresets(mergeDialogPresets(await loadDialogPresets(), dialogPresets))
-    localStorage.setItem(TEMPLATE_KEY, JSON.stringify(mergeTemplates(readJson(TEMPLATE_KEY, []), workflowTemplates)))
+    prefSet(TEMPLATE_KEY, JSON.stringify(mergeTemplates(readJson(TEMPLATE_KEY, []), workflowTemplates)))
     log(
       `Settings imported from "${fileName}": ${Object.keys(preferences).length.toLocaleString('en')} preferences, ` +
         `${presetCount(dialogPresets).toLocaleString('en')} dialog presets, ` +
@@ -71,7 +72,7 @@ export function useSettingsTransfer() {
   }
 
   async function resetSettings() {
-    for (const key of RESET_KEYS) localStorage.removeItem(key)
+    for (const key of RESET_KEYS) prefRemove(key)
     log('All settings reset to their defaults; reloading to apply them', 'info', 'System')
     await flushPersistence()
   }

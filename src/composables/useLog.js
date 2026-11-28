@@ -17,7 +17,13 @@ export { stripSourcePrefix } from '../utils/logFormat.js'
 // THIS file. Without that, an edit here gave the re-mounted console a fresh, empty
 // buffer while every already-created Pinia store kept logging into the old module's
 // — the console went silent with no error until a full reload (2026-10-05).
-const shared = import.meta.hot?.data?.logState ?? { entries: shallowRef([]), pending: [], listeners: new Set(), seq: 0 }
+const shared = import.meta.hot?.data?.logState ?? {
+  entries: shallowRef([]),
+  pending: [],
+  listeners: new Set(),
+  seq: 0,
+  errors: 0, // `error` lines logged this session (errorCount: did a run fail?)
+}
 if (import.meta.hot) import.meta.hot.data.logState = shared
 const entries = shared.entries
 const NOTIFY_MS = 50
@@ -95,6 +101,7 @@ export function useLog() {
       channel,
       ...(opts.command ? { command: opts.command } : {}),
     }
+    if (level === 'error') shared.errors = (shared.errors ?? 0) + 1
     const buf = entries.value
     buf.push(entry)
     if (buf.length > MAX_BUFFER) buf.splice(0, buf.length - (MAX_BUFFER - TRIM_CHUNK))
@@ -119,5 +126,9 @@ export function useLog() {
     return pending.length ? pending.splice(0, pending.length) : []
   }
 
-  return { entries, log, clear, onLog, takePending, MAX_BUFFER }
+  // How many `error` lines this session has logged: a run compares it before and after
+  // (usePipeline.js finishRun), since a store catches its own failures and logs them.
+  const errorCount = () => shared.errors ?? 0
+
+  return { entries, log, clear, onLog, takePending, errorCount, MAX_BUFFER }
 }

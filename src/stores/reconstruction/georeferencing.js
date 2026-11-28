@@ -10,7 +10,7 @@ import {
 import { opkMatrix } from '../../core/footprint.js'
 import { coregisteredSimilarity } from '../../core/products/demCoregistration.js'
 import { describeCoregistration } from '../../core/stepEffects/coregister.js'
-import { buildMetricFrame } from '../../core/products/localFrame.js'
+import { buildMetricFrame, NON_CONFORMAL_LIMIT } from '../../core/products/localFrame.js'
 import { cameraCenter } from '../../core/sfm/geometry.js'
 import { triangulateAllGcps } from '../../core/sfm/gcpTriangulation.js'
 import { gcpGuidesForImage, gcpEstimateForImage } from '../../core/sfm/gcpGuides.js'
@@ -463,6 +463,21 @@ export function createGeoreferencing({
     }
     const local = await metricFrameFor(pairs.map((p) => p.dst))
     if (evidenceKey.value !== evidenceAtStart) return null
+    // A similarity holds only in a conformal CRS: in Web Mercator, an Albers or an
+    // equal-area projection the scale differs between directions, and the fit would
+    // stretch the model by that much without a sign of it in the residuals.
+    if (local?.anisotropy > NON_CONFORMAL_LIMIT) {
+      clearFit()
+      log(
+        `Georeference failed: ${currentCrs()} is not conformal here (its scale differs by ` +
+          `${(local.anisotropy * 100).toFixed(local.anisotropy < 0.01 ? 3 : 1)} % between directions), so a ` +
+          'similarity transform cannot place the model in it without distortion. Choose a conformal CRS such as ' +
+          'UTM or a national Transverse Mercator or Lambert conformal grid (Project Settings).',
+        'error',
+        'Georeferencing',
+      )
+      return null
+    }
     const poseFit = usingGcps ? null : fitPosePairs(local)
     const fit = usingGcps ? fitGeoreference(pairs, local) : poseFit.fit
     if (poseFit?.reason === 'strip') {
@@ -602,6 +617,7 @@ export function createGeoreferencing({
     const sim = validGeoref.value?.sim
     const cams = sparseCameras.value
     if (!sim || !cams.size) return []
+    const groundK = sim.local?.k > 0 ? sim.local.k : 1
     const imgById = new Map(images.value.map((im) => [im.id, im]))
     const leverArmFor = leverArms()
     const out = []
@@ -618,15 +634,16 @@ export function createGeoreferencing({
         ? [0, 1, 2].map((i) => C[i] + k * (cam.R[0][i] * a[0] + cam.R[1][i] * a[1] + cam.R[2][i] * a[2]))
         : C
       const fit = applySimilarity(sim, src)
-      const dx = fit[0] - p.x,
-        dy = fit[1] - p.y,
+      // On the ground: grid E/N ÷ the point scale factor (gcpAccuracyReport), σ alike.
+      const dx = (fit[0] - p.x) / groundK,
+        dy = (fit[1] - p.y) / groundK,
         dz = fit[2] - p.z
       out.push({
         uuid: im.uuid,
         name: im.name,
         source: p.source ?? 'imported',
-        accuracyX: p.accuracyX ?? p.accXYZ,
-        accuracyY: p.accuracyY ?? p.accXYZ,
+        accuracyX: (p.accuracyX ?? p.accXYZ) / groundK,
+        accuracyY: (p.accuracyY ?? p.accXYZ) / groundK,
         accuracyZ: p.accuracyZ ?? p.accXYZ,
         verticalDatum: p.verticalDatum ?? null,
         dx,
@@ -686,6 +703,9 @@ export function createGeoreferencing({
       }
       return normalizedGroundResidual(gcp, residual)
     }
+    // Residuals are reported on the ground: the grid's point scale factor at the fit's
+    // metric frame (localFrame.js; 1 in a geographic or local frame).
+    const groundK = sim?.local?.k > 0 ? sim.local.k : 1
     const rows = results.map(({ gcp, tri }) => {
       if (!tri) {
         return {
@@ -725,6 +745,12 @@ export function createGeoreferencing({
         normalized = nr?.normalized ?? null
         normalizedAxes = nr?.axes ?? null
         chi2 = nr?.chi2 ?? null
+        // On the ground: grid E/N are scaled by the projection's point scale factor k
+        // (0.04 % on a UTM edge, 2–3 % near the pole in a polar stereographic), heights
+        // are not. The normalized residual above stays in grid units, as its covariance.
+        dx /= groundK
+        dy /= groundK
+        dTotal = Math.hypot(dx, dy, dz)
       }
       return {
         gcpId: gcp.id,
@@ -744,6 +770,8 @@ export function createGeoreferencing({
         dy,
         dz,
         dTotal,
+        // The point scale factor the horizontal residuals were divided by (1: none).
+        k: groundK,
         normalized,
         normalizedAxes,
         chi2,
@@ -776,10 +804,10 @@ export function createGeoreferencing({
         const nr = normalizeResidual(withheld.gcp, src, residual, without ? { cov: without, inFit: false } : null)
         const row = rows.find((r) => r.gcpId === withheld.gcp.id)
         if (row) {
-          row.looDx = residual[0]
-          row.looDy = residual[1]
+          row.looDx = residual[0] / groundK
+          row.looDy = residual[1] / groundK
           row.looDz = residual[2]
-          row.looTotal = Math.hypot(...residual)
+          row.looTotal = Math.hypot(row.looDx, row.looDy, row.looDz)
           row.looNormalized = nr?.normalized ?? null
           row.looNormalizedAxes = nr?.axes ?? null
         }

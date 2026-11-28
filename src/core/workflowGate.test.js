@@ -33,7 +33,7 @@ describe('quality gate metrics', () => {
     })
     expect(evaluateGate({ metric: 'reprojMedianPx', op: '<', threshold: 1 }, NaN).outcome).toBe('missing')
     expect(evaluateGate({ metric: 'reprojMedianPx', op: '<', threshold: 1 }, 0.42).message).toBe(
-      'Reprojection median 0.420 px — meets < 1 px',
+      'Reprojection error, median (photo px) 0.420 px — meets < 1 px',
     )
   })
 

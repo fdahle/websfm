@@ -1,3 +1,4 @@
+import { prefGet, prefSet } from '../utils/localPrefs.js'
 import { ref } from 'vue'
 
 // UI preferences for the pipeline-stage modals. Persisted to localStorage (like
@@ -8,11 +9,11 @@ import { ref } from 'vue'
 // disclosure already expanded (all knobs visible) vs collapsed to just the preset cards.
 // Default off — most runs are "pick a preset and go".
 const STORAGE_KEY = 'advancedSettingsExpanded'
-const advancedExpanded = ref(localStorage.getItem(STORAGE_KEY) === 'true') // default off
+const advancedExpanded = ref(prefGet(STORAGE_KEY) === 'true') // default off
 
 const MOTION_KEY = 'websfm.ui.motion'
 const MOTION_VALUES = ['system', 'reduce']
-const storedMotion = localStorage.getItem(MOTION_KEY)
+const storedMotion = prefGet(MOTION_KEY)
 const motion = ref(MOTION_VALUES.includes(storedMotion) ? storedMotion : 'system')
 
 function applyUiPreferences() {
@@ -22,59 +23,57 @@ function applyUiPreferences() {
 // confirmRemoveMark: ask before removing one image mark of a control point/marker.
 // The dialog's "Don't ask again" turns it off; the Settings toggle turns it back on.
 const CONFIRM_REMOVE_MARK_KEY = 'websfm.ui.confirmRemoveMark'
-const confirmRemoveMark = ref(localStorage.getItem(CONFIRM_REMOVE_MARK_KEY) !== 'false') // default on
+const confirmRemoveMark = ref(prefGet(CONFIRM_REMOVE_MARK_KEY) !== 'false') // default on
 
 // keepAwake: hold a screen wake lock while a stage or workflow runs, so the display
 // (and with it, on most systems, the machine) does not go to sleep mid-run. Default on.
 const KEEP_AWAKE_KEY = 'websfm.ui.keepAwake'
-const keepAwake = ref(localStorage.getItem(KEEP_AWAKE_KEY) !== 'false')
+const keepAwake = ref(prefGet(KEEP_AWAKE_KEY) !== 'false')
 
 // notifyWhenDone: a desktop notification when a long run ends while the tab is hidden.
 // Default off: it needs the browser's permission, asked when the user turns it on.
 const NOTIFY_KEY = 'websfm.ui.notifyWhenDone'
 const notifySupported = typeof Notification !== 'undefined'
-const notifyWhenDone = ref(
-  notifySupported && localStorage.getItem(NOTIFY_KEY) === 'true' && Notification.permission === 'granted',
-)
+const notifyWhenDone = ref(notifySupported && prefGet(NOTIFY_KEY) === 'true' && Notification.permission === 'granted')
 
 // showBugButton: the floating "report a bug" button at the bottom right (App.vue).
 // Default on; Other ▸ About links to GitHub's issues either way.
 const BUG_BUTTON_KEY = 'websfm.ui.showBugButton'
-const showBugButton = ref(localStorage.getItem(BUG_BUTTON_KEY) !== 'false')
+const showBugButton = ref(prefGet(BUG_BUTTON_KEY) !== 'false')
 
 // openLastProject: on start, open the project that was open last instead of showing the
 // project list (useProjectLifecycle openOnStart, core/startupMemory.js). Default on.
 const OPEN_LAST_KEY = 'websfm.ui.openLastProject'
-const openLastProject = ref(localStorage.getItem(OPEN_LAST_KEY) !== 'false')
+const openLastProject = ref(prefGet(OPEN_LAST_KEY) !== 'false')
 
 applyUiPreferences()
 
 export function useUiSettings() {
   function setAdvancedExpanded(v) {
     advancedExpanded.value = !!v
-    localStorage.setItem(STORAGE_KEY, String(!!v))
+    prefSet(STORAGE_KEY, String(!!v))
   }
   function setMotion(v) {
     if (!MOTION_VALUES.includes(v)) return
     motion.value = v
-    localStorage.setItem(MOTION_KEY, v)
+    prefSet(MOTION_KEY, v)
     applyUiPreferences()
   }
   function setConfirmRemoveMark(v) {
     confirmRemoveMark.value = !!v
-    localStorage.setItem(CONFIRM_REMOVE_MARK_KEY, String(!!v))
+    prefSet(CONFIRM_REMOVE_MARK_KEY, String(!!v))
   }
   function setShowBugButton(v) {
     showBugButton.value = !!v
-    localStorage.setItem(BUG_BUTTON_KEY, String(!!v))
+    prefSet(BUG_BUTTON_KEY, String(!!v))
   }
   function setOpenLastProject(v) {
     openLastProject.value = !!v
-    localStorage.setItem(OPEN_LAST_KEY, String(!!v))
+    prefSet(OPEN_LAST_KEY, String(!!v))
   }
   function setKeepAwake(v) {
     keepAwake.value = !!v
-    localStorage.setItem(KEEP_AWAKE_KEY, String(!!v))
+    prefSet(KEEP_AWAKE_KEY, String(!!v))
   }
   // Turning it on asks for the permission; a refusal leaves it off. Returns the
   // permission state, so the caller can say why it stayed off.
@@ -88,7 +87,7 @@ export function useUiSettings() {
       }
     }
     notifyWhenDone.value = !!v && permission === 'granted'
-    localStorage.setItem(NOTIFY_KEY, String(notifyWhenDone.value))
+    prefSet(NOTIFY_KEY, String(notifyWhenDone.value))
     return permission
   }
   return {

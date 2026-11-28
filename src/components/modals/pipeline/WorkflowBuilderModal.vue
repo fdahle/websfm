@@ -1,4 +1,5 @@
 <script setup>
+import { confirmDialog } from '../../../composables/useConfirmations.js'
 import { computed, ref, watch } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
@@ -130,7 +131,7 @@ function patchSetting(key, raw, type) {
   let value = raw
   if (type === 'number') value = raw === '' ? null : Number(raw)
   if (type === 'boolean') value = !!raw
-  const settings = updateWorkflowSetting(activeBlock.value.settings, key, value)
+  const settings = updateWorkflowSetting(activeBlock.value.settings, key, value, activeBlock.value.type)
   patchBlock(activeBlock.value.id, { settings })
 }
 // A multi-choice setting keeps its options' order, which is the run order.
@@ -182,7 +183,9 @@ function setTarget(key, value) {
     if (!block.name) blocks = blocks.map((b) => (b.id === value ? { ...b, name: target } : b))
   }
   const id = activeBlock.value.id
-  blocks = blocks.map((b) => (b.id === id ? { ...b, settings: updateWorkflowSetting(b.settings, key, target) } : b))
+  blocks = blocks.map((b) =>
+    b.id === id ? { ...b, settings: updateWorkflowSetting(b.settings, key, target, b.type) } : b,
+  )
   patchWorkflow({ blocks })
 }
 function blockTitle(block) {
@@ -228,8 +231,25 @@ function addBlock(type) {
   patchWorkflow({ blocks: [...workflow.value.blocks, block] })
   activeBlockId.value = block.id
 }
-function removeBlock(id) {
-  patchWorkflow({ blocks: workflow.value.blocks.filter((b) => b.id !== id) })
+// Removing a block or a workflow throws away its settings: ask first.
+async function removeBlock(id) {
+  const block = workflow.value.blocks.find((b) => b.id === id)
+  if (!block) return
+  const ok = await confirmDialog({
+    title: 'Remove block?',
+    message: `Remove “${blockTitle(block)}” and its settings from this workflow?`,
+    confirmLabel: 'Remove',
+  })
+  if (ok) patchWorkflow({ blocks: workflow.value.blocks.filter((b) => b.id !== id) })
+}
+async function removeWorkflow() {
+  const wf = workflow.value
+  const ok = await confirmDialog({
+    title: 'Delete workflow?',
+    message: `Delete the workflow “${wf.name}” with its ${wf.blocks.length} blocks? This cannot be undone.`,
+    confirmLabel: 'Delete',
+  })
+  if (ok) emit('remove-workflow', wf.id)
 }
 function duplicateBlock(id) {
   const index = workflow.value.blocks.findIndex((b) => b.id === id)
@@ -383,7 +403,7 @@ function gateSummary(run) {
                 ? 'The project keeps at least one workflow'
                 : null
           "
-          @click="emit('remove-workflow', workflow.id)"
+          @click="removeWorkflow"
         >
           Delete
         </button>

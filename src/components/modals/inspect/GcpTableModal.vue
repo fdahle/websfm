@@ -1,8 +1,13 @@
 <script setup>
+import { computed } from 'vue'
 import GcpTable from '../../controls/GcpTable.vue'
 import ModalShell from '../ui/ModalShell.vue'
+import { gcpResidualCsv } from '../../../core/eval/gcpResidualCsv.js'
+import { linearCrsUnit } from '../../../core/crs.js'
+import { downloadBlob } from '../../../utils/download.js'
+import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 
-defineProps({
+const props = defineProps({
   gcps: { type: Array, required: true },
   crs: { type: String, default: null },
   report: { type: Array, default: () => [] },
@@ -30,6 +35,18 @@ const emit = defineEmits([
   'fill-z',
   'check-z',
 ])
+
+// Residuals CSV: the control points and checkpoints with their residuals (gcpResidualCsv).
+const recon = useReconstructionStore()
+const hasResiduals = computed(() => props.report.some((r) => Number.isFinite(r.dTotal)))
+function saveResiduals() {
+  const csv = gcpResidualCsv(props.report, props.gcps, {
+    crs: props.crs ?? '',
+    unit: props.crs && props.crs !== 'local' ? linearCrsUnit(props.crs) : '',
+    verticalDatum: recon.validGeoref?.verticalDatum ?? 'unknown',
+  })
+  downloadBlob('gcp-residuals.csv', csv, 'text/csv;charset=utf-8')
+}
 </script>
 
 <template>
@@ -42,6 +59,18 @@ const emit = defineEmits([
     @close="emit('close')"
   >
     <template #actions>
+      <button
+        class="btn btn-sm"
+        :disabled="!hasResiduals"
+        :title="
+          hasResiduals
+            ? 'Save every control point and checkpoint with its residuals as CSV'
+            : 'No residuals yet: georeference the model with GCPs first'
+        "
+        @click="saveResiduals"
+      >
+        Residuals CSV
+      </button>
       <button class="modal-refresh" title="Refresh accuracy report" @click="emit('refresh-report')">⟳</button>
     </template>
     <GcpTable

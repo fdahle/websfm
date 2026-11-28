@@ -66,7 +66,7 @@ test('the Map layers list restacks the map and fades a layer', async ({ page }) 
     ['ortho', 1],
   ])
 
-  await page.locator('.ribbon').getByRole('button', { name: 'View', exact: true }).click()
+  await page.locator('.ribbon').getByRole('tab', { name: 'View', exact: true }).click()
   const layersBtn = page.locator('.ribbon').getByRole('button', { name: 'Layers', exact: true })
   await layersBtn.click()
   await expect(layersBtn).toHaveClass(/active/)
@@ -128,7 +128,7 @@ test('View ▸ Map ▸ GCPs hides the GCP symbols', async ({ page }) => {
   await expect(page.locator('.loading-overlay')).toHaveCount(0)
   // With no GCP yet the toggle is greyed and off, like Footprints.
   await page.locator('.tab', { hasText: /^2D$/ }).click()
-  await page.locator('.ribbon').getByRole('button', { name: 'View', exact: true }).click()
+  await page.locator('.ribbon').getByRole('tab', { name: 'View', exact: true }).click()
   const gcpsBtn = page.locator('.ribbon').getByRole('button', { name: 'GCPs', exact: true })
   await expect(gcpsBtn).toBeDisabled()
   await expect(gcpsBtn).not.toHaveClass(/active/)
@@ -143,7 +143,7 @@ test('View ▸ Map ▸ GCPs hides the GCP symbols', async ({ page }) => {
   const gcpLayerVisible = () =>
     page.locator('.map-viewer').evaluate((el) => el.__vueParentComponent.setupState.ctx.gcpLayer?.getVisible())
   await expect.poll(gcpLayerVisible).toBe(true)
-  await page.locator('.ribbon').getByRole('button', { name: 'View', exact: true }).click()
+  await page.locator('.ribbon').getByRole('tab', { name: 'View', exact: true }).click()
   const gcps = page.locator('.ribbon').getByRole('button', { name: 'GCPs', exact: true })
   await expect(gcps).toHaveClass(/active/)
   await gcps.click()
@@ -197,7 +197,7 @@ test('contours are a layer in the stack; View ▸ Map ▸ Footprints hides only 
   await expect(page.locator('.legend')).toContainText('Footprint')
   await expect(page.locator('.legend')).toContainText('Contours')
 
-  await page.locator('.ribbon').getByRole('button', { name: 'View', exact: true }).click()
+  await page.locator('.ribbon').getByRole('tab', { name: 'View', exact: true }).click()
   await page.locator('.ribbon').getByRole('button', { name: 'Footprints', exact: true }).click()
   await expect.poll(state).toEqual([false, [true]])
   await expect(page.locator('.legend')).not.toContainText('Footprint')
@@ -219,7 +219,7 @@ test('View ▸ Map ▸ Photos draws the source images into their footprints, as 
   await page.getByRole('button', { name: 'Create project', exact: true }).click()
   await expect(page.locator('.loading-overlay')).toHaveCount(0)
   await page.locator('.tab', { hasText: /^2D$/ }).click()
-  await page.locator('.ribbon').getByRole('button', { name: 'View', exact: true }).click()
+  await page.locator('.ribbon').getByRole('tab', { name: 'View', exact: true }).click()
   const photos = page.locator('.ribbon').getByRole('button', { name: 'Photos', exact: true })
   // Footprints give the photos their place: none yet, the toggle is greyed.
   await expect(photos).toBeDisabled()

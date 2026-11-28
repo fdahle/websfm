@@ -103,9 +103,17 @@ export function profileDataset({ images = [], sensors = [], poses = [], gcps = [
   else if (hasGps)
     notes.push('EXIF GPS present — synchronizing project-CRS camera positions for proximity preselection.')
 
-  const hasCalibratedDistortion = (sensors ?? []).some(sensorHasDistortion)
+  // The sensors the photos use, and which carry a calibrated lens: Auto self-calibration
+  // keeps those and solves the others (core/sfm/runRecord.js autoSelfCalRule).
+  const used = new Set(images.map((im) => im?.sensorId).filter((id) => id != null))
+  const usedSensors = (sensors ?? []).filter((s) => !used.size || used.has(s.id))
+  const calibratedSensors = usedSensors.filter(sensorHasDistortion).length
+  const hasCalibratedDistortion = calibratedSensors > 0
+  const reseauCalibrated = usedSensors.some((s) => s?.reseauStitched || s?.panoramicSegments)
   if (hasCalibratedDistortion)
-    notes.push('A sensor declares non-zero lens distortion — self-cal can start from it rather than from scratch.')
+    notes.push(
+      `${calibratedSensors === usedSensors.length ? 'Every camera group declares' : `${calibratedSensors} of ${usedSensors.length} camera groups declare`} lens distortion — Auto self-calibration keeps ${calibratedSensors === 1 ? 'it' : 'them'}.`,
+    )
 
   const nGcps = gcps?.length ?? 0
   if (nGcps >= 3) notes.push(`${pluralize(nGcps, 'GCP')} — GCP-anchored BA + georeferencing available.`)
@@ -169,6 +177,9 @@ export function profileDataset({ images = [], sensors = [], poses = [], gcps = [
     hasGps,
     hasPoses,
     hasCalibratedDistortion,
+    calibratedSensors,
+    sensorCount: usedSensors.length,
+    reseauCalibrated,
     sequentialNames,
     videoFrames,
     scale,

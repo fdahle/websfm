@@ -43,7 +43,7 @@ async function openFixture(page) {
 }
 
 async function exportTiles(page, format) {
-  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await page.getByRole('tab', { name: 'Export', exact: true }).click()
   await page.locator('.ribbon').getByRole('button', { name: 'Ortho', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Export Orthophoto' })
   await dialog.getByRole('radiogroup', { name: 'Format' }).locator(`[data-id="${format}"]`).click()

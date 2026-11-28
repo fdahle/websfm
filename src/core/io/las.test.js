@@ -281,6 +281,13 @@ describe('point attributes in LAS', () => {
     expect([...out.col]).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9])
   })
 
+  it('says in the header whether GPS times are standard or week seconds', () => {
+    // Global encoding bit 0 (u16 at byte 6): adjusted standard GPS time.
+    const encoding = (las) => new DataView(las.buffer, las.byteOffset).getUint16(6, true)
+    expect(encoding(cloudToLas(flat({ gpsTime: Float64Array.from([3.2e8, 3.2e8 + 1, 3.2e8 + 2]) }))) & 1).toBe(1)
+    expect(encoding(cloudToLas(flat({ gpsTime: Float64Array.from([86400, 86401, 86402]) }))) & 1).toBe(0)
+  })
+
   it('a standard name whose values do not fit its field goes to extra bytes and wins on read', () => {
     // LAS 1.4 class 40 does not fit format 2's 5 bits; a 0–1 float intensity is not a u16.
     const classification = Uint8Array.from([2, 40, 6])

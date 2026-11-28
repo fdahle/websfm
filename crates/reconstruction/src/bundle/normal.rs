@@ -255,12 +255,14 @@ pub(crate) fn assemble(m: &Model, plan: &Plan, st: &State, dh: f64, w: &mut Work
 
     // GCP anchors: gradient/Hessian of Σ_axis w_axis·(pt−target)² touches only that
     // point's own 3×3 block — no camera coupling, so it's just added here.
+    // With the control's Huber loss (huber_control), a residual past δ σ weighs δ/m.
     for &(pi, target, precision) in &p.anchors {
         let d = [pts[pi][0]-target[0], pts[pi][1]-target[1], pts[pi][2]-target[2]];
         let pd = mat3_vec(&precision, &d);
+        let h = huber_control(d[0]*pd[0] + d[1]*pd[1] + d[2]*pd[2], m.cdelta).0;
         for a in 0..3 {
-            gpv[pi][a] += pd[a];
-            for b in 0..3 { cmat[pi][a][b] += precision[a][b]; }
+            gpv[pi][a] += h * pd[a];
+            for b in 0..3 { cmat[pi][a][b] += h * precision[a][b]; }
         }
     }
 
@@ -282,8 +284,12 @@ pub(crate) fn assemble(m: &Model, plan: &Plan, st: &State, dh: f64, w: &mut Work
         let residual = [centre[0] - target[0], centre[1] - target[1], centre[2] - target[2]];
         let off = 6 * slot[ci];
         let dc = pattern.diag_at[slot[ci]];
-        // Jᵀ·W·r and Jᵀ·W·J with the full position precision W.
-        let wr = mat3_vec(&weight, &residual);
+        // Jᵀ·W·r and Jᵀ·W·J with the full position precision W, scaled by the control's
+        // Huber weight (huber_control).
+        let wr0 = mat3_vec(&weight, &residual);
+        let h = huber_control(dot3(&residual, &wr0), m.cdelta).0;
+        let weight = weight.map(|row| row.map(|v| h * v));
+        let wr = wr0.map(|v| h * v);
         let mut wj = [[0.0f64; 6]; 3];
         for row in 0..3 { for a in 0..6 {
             wj[row][a] = (0..3).map(|k| weight[row][k] * j[k][a]).sum::<f64>();
@@ -472,16 +478,18 @@ pub(crate) fn assemble(m: &Model, plan: &Plan, st: &State, dh: f64, w: &mut Work
     if refine {
         for g in 0..l.g_count {
             let dg = pattern.diag_at[n_free + g];
-            for j in 0..4 {
-                if l.idx_k[j] >= 0 && !l.k_live(g, j) { let a = l.idx_k[j] as usize; smat[dg + a*kdim + a] += 1.0; }
-            }
-            if l.idx_p1 >= 0 && !l.p_live(g) {
-                for a in [l.idx_p1 as usize, l.idx_p2 as usize] { smat[dg + a*kdim + a] += 1.0; }
-            }
+            let mut pin = |idx: isize, on: bool| if idx >= 0 && on { let a = idx as usize; smat[dg + a*kdim + a] += 1.0; };
+            for j in 0..4 { pin(l.idx_k[j], !l.k_live(g, j) || l.held(g, HOLD_K1 << j)); }
+            pin(l.idx_p1, !l.p_live(g) || l.held(g, HOLD_P1));
+            pin(l.idx_p2, !l.p_live(g) || l.held(g, HOLD_P2));
             // Likewise ω for a group with no lens offset (the rig's reference lens).
-            if l.idx_rig >= 0 && !l.group_has_off[g] {
-                for k in 0..3 { let a = l.idx_rig as usize + k; smat[dg + a*kdim + a] += 1.0; }
-            }
+            let rig_off = !l.group_has_off[g] || l.held(g, HOLD_RIG);
+            if l.idx_rig >= 0 { for k in 0..3 { pin(l.idx_rig + k, rig_off); } }
+            // And whatever the group holds (bundle_adjust_held).
+            pin(l.idx_s, l.held(g, HOLD_F));
+            pin(l.idx_dcx, l.held(g, HOLD_CX));
+            pin(l.idx_dcy, l.held(g, HOLD_CY));
+            pin(l.idx_rs, l.held(g, HOLD_RS));
         }
     }
     Normal { gr, cmat, gpv }

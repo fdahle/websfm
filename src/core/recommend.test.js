@@ -91,9 +91,16 @@ describe('recommendSettings', () => {
   it('sfm.refineIntrinsics stays auto but reasons about calibration', () => {
     expect(recommendSettings(profile()).sfm.refineIntrinsics.value).toBe('auto')
     expect(recommendSettings(profile({ hasCalibratedDistortion: true })).sfm.refineIntrinsics.reason).toMatch(
-      /double-correct/,
+      /calibrated lens, which is kept/,
     )
-    expect(recommendSettings(profile({ hasCalibratedDistortion: false })).sfm.refineIntrinsics.reason).toMatch(/k1/)
+    // A calibrated camera beside an uncalibrated one: it keeps its lens, the other solves.
+    expect(
+      recommendSettings(profile({ hasCalibratedDistortion: true, calibratedSensors: 1, sensorCount: 2 })).sfm
+        .refineIntrinsics.reason,
+    ).toMatch(/1 of 2 camera groups .* the others solve/)
+    expect(recommendSettings(profile({ hasCalibratedDistortion: false })).sfm.refineIntrinsics.reason).toMatch(
+      /lens distortion are solved/,
+    )
   })
 
   it('depthmap quality: budget and set size drive the pick', () => {

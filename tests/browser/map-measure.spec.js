@@ -5,7 +5,7 @@ import { test, expect } from './fixtures.js'
 // here in a project left in EPSG:4326, where a grid length would be in degrees.
 
 async function measureTool(page, row) {
-  await page.getByRole('button', { name: 'Tools', exact: true }).click()
+  await page.getByRole('tab', { name: 'Tools', exact: true }).click()
   await page.locator('.ribbon').getByRole('button', { name: 'Measure', exact: true }).click()
   await page.getByRole('menuitemcheckbox', { name: row }).click()
 }

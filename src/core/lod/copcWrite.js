@@ -25,6 +25,7 @@ import {
   LAS_RECORD_F7,
   LAS_VLR_HEADER_SIZE,
   LAS_EVLR_HEADER_SIZE,
+  gpsTimeIsStandard,
 } from '../io/las.js'
 import { LASZIP_VLR_USER_ID, LASZIP_VLR_RECORD_ID } from '../io/laz.js'
 import { COPC_USER_ID, COPC_INFO_RECORD } from './copc.js'
@@ -223,6 +224,7 @@ export function lodToCopc(reader, lod, { createEncoder, wkt = null, color = true
       recordLength: plan.recordLength,
       pointsByReturn: byReturn,
       evlrs: { offset: evlrOffset, count: 1 },
+      gpsStandard: gpsTimeIsStandard(null, gps),
     })
     if (header.length !== headerLength) throw new Error('COPC: the header is not the size planned')
     return { header, first, tail, evlr }

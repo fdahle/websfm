@@ -226,3 +226,15 @@ describe('normalizeExifMetadata on a film scan', () => {
     expect(m.scan).toBeNull()
   })
 })
+
+describe('opkForOrientation', () => {
+  it('turns the gimbal angles with the decoded photo', async () => {
+    const { opkForOrientation } = await import('./metadata.js')
+    const opk = { omega: 1, phi: -2, kappa: 30 }
+    expect(opkForOrientation(opk, 1).kappa).toBe(30)
+    expect(opkForOrientation(opk, 6).kappa).toBe(120)
+    expect(opkForOrientation(opk, 'Rotate 270 CW').kappa).toBe(-60)
+    expect(opkForOrientation(opk, 3).kappa).toBe(-150)
+    expect(opkForOrientation(opk, 'Mirror horizontal')).toBeNull()
+  })
+})

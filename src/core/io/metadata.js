@@ -184,6 +184,32 @@ export function droneYprToOpk(yawDeg, pitchDeg, rollDeg) {
   return opkFromMatrix([0, 1, 2].map((i) => [photoX[i], rolledY[i], photoZ[i]]))
 }
 
+// The EXIF orientation tag as a number (exifr writes it in words unless asked not to).
+const ORIENTATION_NUMBER = {
+  'Horizontal (normal)': 1,
+  'Mirror horizontal': 2,
+  'Rotate 180': 3,
+  'Mirror vertical': 4,
+  'Mirror horizontal and rotate 270 CW': 5,
+  'Rotate 90 CW': 6,
+  'Mirror horizontal and rotate 90 CW': 7,
+  'Rotate 270 CW': 8,
+}
+export const orientationNumber = (o) => (typeof o === 'number' ? o : (ORIENTATION_NUMBER[o] ?? 1))
+
+// Omega/phi/kappa of the stored sensor frame in the decoded (displayed) photo's frame: a
+// photo turned 90° clockwise to display (Orientation 6) has its x axis along the
+// sensor's up, so kappa + 90°; 8: − 90°; 3: 180°. A mirrored orientation is no rotation,
+// so its angles are left out (null).
+export function opkForOrientation(opk, orientation) {
+  if (!opk) return opk
+  const o = orientationNumber(orientation)
+  const turn = { 1: 0, 3: 180, 6: 90, 8: -90 }[o]
+  if (turn == null) return null
+  const k = ((((opk.kappa + turn + 180) % 360) + 360) % 360) - 180
+  return { ...opk, kappa: k }
+}
+
 export function normalizeExifMetadata(e = {}, dims = null, fileSize = null) {
   const horizontalAccuracy = metadataNumber(e, ['GPSHPositioningError', 'HorizontalPositioningError', 'GPSXYAccuracy'])
   // Longitude/easting and latitude/northing standard deviations. DJI RTK XMP
@@ -211,7 +237,9 @@ export function normalizeExifMetadata(e = {}, dims = null, fileSize = null) {
   const explicitOpk = [explicitOmega, explicitPhi, explicitKappa].every(Number.isFinite)
     ? { omega: explicitOmega, phi: explicitPhi, kappa: explicitKappa }
     : null
-  const opk = explicitOpk ?? droneYprToOpk(gimbalYaw, gimbalPitch, gimbalRoll)
+  // The gimbal's angles describe the sensor as it stored the pixels; WebSfM decodes the
+  // photo turned by its EXIF orientation, so the angles are turned with it.
+  const opk = explicitOpk ?? opkForOrientation(droneYprToOpk(gimbalYaw, gimbalPitch, gimbalRoll), e.Orientation)
 
   // A film scan's tags may describe the scanner (core/io/scanners.js): its make and
   // model, its own exposure, ISO and the date of the scan. None of that is the photo,
@@ -254,6 +282,8 @@ export function normalizeExifMetadata(e = {}, dims = null, fileSize = null) {
     gpsAccuracyX: accuracyX,
     gpsAccuracyY: accuracyY,
     gpsAccuracyZ: accuracyZ,
+    // DJI RTK solution of this photo's epoch: 50 fixed, 34 float, 16 single, 0 none.
+    gpsRtkFlag: metadataNumber(e, ['RtkFlag']),
     gpsDop: e.GPSDOP ?? null,
     gpsDirection: e.GPSImgDirection ?? null,
     gpsDirectionRef: e.GPSImgDirectionRef ?? null,

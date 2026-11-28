@@ -46,7 +46,7 @@ test('imports calibration, poses and markers from a Metashape export', async ({ 
   page.on('pageerror', (e) => errors.push(e.message))
   await openFixture(page)
 
-  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('tab', { name: 'Import', exact: true }).click()
   await page.locator('.ribbon').getByRole('button', { name: 'SfM Project', exact: true }).click()
   const source = page.getByRole('dialog', { name: 'Import SfM Project' })
   await source.getByRole('button', { name: 'Metashape', exact: true }).click()
@@ -120,7 +120,7 @@ test('exports the cameras, calibration and markers for Metashape', async ({ page
   page.on('pageerror', (e) => errors.push(e.message))
   await openFixture(page)
 
-  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await page.getByRole('tab', { name: 'Export', exact: true }).click()
   await page.locator('.ribbon').getByRole('button', { name: 'SfM Project' }).click()
   const dialog = page.getByRole('dialog', { name: 'Export SfM Project' })
   await dialog.getByRole('radiogroup', { name: 'Format' }).locator('[data-id="metashape"]').click()
@@ -221,7 +221,7 @@ test('imports the tie points, sparse model and mesh of a Metashape project', asy
     )
     .toBe(6)
 
-  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('tab', { name: 'Import', exact: true }).click()
   await page.locator('.ribbon').getByRole('button', { name: 'SfM Project', exact: true }).click()
   const source = page.getByRole('dialog', { name: 'Import SfM Project' })
   await source.getByRole('button', { name: 'Metashape', exact: true }).click()

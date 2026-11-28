@@ -281,3 +281,14 @@ describe("the photo on the principal row's pose", () => {
     expect(makeSampleMap({ K })).toBeNull()
   })
 })
+
+describe('readout axis from the EXIF orientation', () => {
+  it('reads a portrait photo along its displayed columns', async () => {
+    const { readoutAxis } = await import('./rollingShutter.js')
+    expect(readoutAxis(1)).toBe(0)
+    expect(readoutAxis(3)).toBe(1)
+    expect(readoutAxis('Rotate 90 CW')).toBe(3)
+    expect(readoutAxis(8)).toBe(2)
+    expect(readoutAxis(null)).toBe(0)
+  })
+})

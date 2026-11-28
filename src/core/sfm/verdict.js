@@ -218,6 +218,23 @@ export function buildVerdict(snapshot = {}) {
     )
   }
 
+  // 8b. Control that did not hold the block: a solve held to camera positions, GCPs or a
+  //     reference DEM raised the reprojection error past the safety bound and was not
+  //     kept (bundleSession.js refusedSolves). The model is as the photos alone shaped
+  //     it at that step, whatever the control says.
+  if (s.refusedSolves?.length) {
+    const NAME = { positions: 'camera positions', gcps: 'GCPs', dem: 'reference DEM' }
+    const kinds = [...new Set(s.refusedSolves.map((r) => NAME[r.kind] ?? r.kind))]
+    const worst = s.refusedSolves.reduce((w, r) => (r.after - r.before > w.after - w.before ? r : w))
+    add(
+      'yellow',
+      'control-refused',
+      `The ${kinds.join(' and ')} did not hold the block: holding to them raised the reprojection error ` +
+        `${px(worst.before)} → ${px(worst.after)}, past the safety bound, so that solve was not kept.`,
+      'Look for a wrong value first: a GCP typed or marked in the wrong place, a camera position from another flight or datum (its residual stands out in the GCP and pose tables). Fix or disable it and run Sparse Model again.',
+    )
+  }
+
   // 9. A stage the memory preflight turned off so the run could finish (memBudget.js).
   //    Not a defect in the model, but the run is not what was asked for.
   if (s.guidedSkippedForMemory) {

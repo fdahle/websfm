@@ -1,3 +1,4 @@
+import { prefGet, prefSet } from '../utils/localPrefs.js'
 import { ref } from 'vue'
 import { TURNTABLE_DEFAULTS } from '../core/defaults.user.js'
 import { TURNTABLE_TUNING } from '../core/tuning.js'
@@ -10,15 +11,15 @@ import { TURNTABLE_TUNING } from '../core/tuning.js'
 // 'min' = bottom of the cloud, 'avg' = middle, 'max' = top.
 const GRID_Z_KEY = 'gridZ'
 const GRID_Z_VALUES = ['min', 'avg', 'max']
-const stored = localStorage.getItem(GRID_Z_KEY)
+const stored = prefGet(GRID_Z_KEY)
 const gridZ = ref(GRID_Z_VALUES.includes(stored) ? stored : 'avg') // default middle
 
 const BACKGROUND_KEY = 'viewer3dBackground'
 const BACKGROUND_VALUES = ['theme', 'dark', 'light', 'black']
-const storedBackground = localStorage.getItem(BACKGROUND_KEY)
+const storedBackground = prefGet(BACKGROUND_KEY)
 const background = ref(BACKGROUND_VALUES.includes(storedBackground) ? storedBackground : 'theme')
 const NEAR_KEY = 'viewer3dNearClip'
-const storedNear = Number(localStorage.getItem(NEAR_KEY))
+const storedNear = Number(prefGet(NEAR_KEY))
 const nearClip = ref(Number.isFinite(storedNear) && storedNear >= 0 && storedNear <= 1000 ? storedNear : 0)
 
 // Point-cloud dot size (px, no size attenuation) and the multiplier on the auto
@@ -27,7 +28,7 @@ const POINT_SIZE_KEY = 'viewer3dPointSize'
 const CAMERA_SCALE_KEY = 'viewer3dCameraScale'
 function readNumber(key, min, max, fallback) {
   try {
-    const raw = localStorage.getItem(key)
+    const raw = prefGet(key)
     if (raw == null) return fallback
     const v = Number(raw)
     return Number.isFinite(v) && v >= min && v <= max ? v : fallback
@@ -37,7 +38,7 @@ function readNumber(key, min, max, fallback) {
 }
 function writeValue(key, v) {
   try {
-    localStorage.setItem(key, String(v))
+    prefSet(key, String(v))
   } catch {
     /* private mode: session only */
   }
@@ -56,18 +57,18 @@ export function useViewerSettings() {
   function setGridZ(v) {
     if (!GRID_Z_VALUES.includes(v)) return
     gridZ.value = v
-    localStorage.setItem(GRID_Z_KEY, v)
+    prefSet(GRID_Z_KEY, v)
   }
   function setBackground(v) {
     if (!BACKGROUND_VALUES.includes(v)) return
     background.value = v
-    localStorage.setItem(BACKGROUND_KEY, v)
+    prefSet(BACKGROUND_KEY, v)
   }
   function setNearClip(value) {
     const number = Number(value)
     if (!Number.isFinite(number) || number < 0 || number > 1000) return
     nearClip.value = number === 0 ? 0 : Math.max(0.000001, number)
-    localStorage.setItem(NEAR_KEY, String(nearClip.value))
+    prefSet(NEAR_KEY, String(nearClip.value))
   }
   function setPointSize(value) {
     const v = Number(value)

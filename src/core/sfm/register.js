@@ -118,7 +118,10 @@ export async function registerImages(ctx) {
     minPnpInliers,
     minPnpInlierRatio,
     minPnpRefineInlierRatio,
+    registerWeakCorrFactor = 0,
   } = cfg
+  // A photo under this many correspondences waits while a pass registers stronger ones.
+  const weakCorr = registerWeakCorrFactor * minMatchesForRegistration
   // BA/filter knobs shared with the interleaved (R3) solves — destructured in the
   // orchestrator too (its post-registration BA reuses them); see defaults.user.js
   // (baIterations) + tuning.js (the rest).
@@ -356,6 +359,7 @@ export async function registerImages(ctx) {
     // here so exactly one retry runs loose and everything after reverts to strict.
     const passRelaxed = relaxed
     relaxed = false
+    let registeredThisPass = 0
     // P4.1: order by next-best-view score (correspondences to well-triangulated,
     // spatially-spread points). Fall back to raw inlier connectivity as a tie-break
     // (and for candidates that have no well-tri correspondences yet). Correspondences
@@ -397,6 +401,17 @@ export async function registerImages(ctx) {
         const reason = `too few correspondences (${pts3.length}/${minMatchesForRegistration})`
         deferReasons.set(img.uuid, reason)
         log(`${img.name} deferred: ${reason}`, 'debug', 'Sparse')
+        continue
+      }
+      // Best next view: a weak photo waits for a pass in which nothing stronger registers
+      // first, then it is ranked again (tuning.js registerWeakCorrFactor). The loop goes on
+      // while this pass registered something, so it is tried again.
+      if (registeredThisPass > 0 && !passRelaxed && pts3.length < weakCorr) {
+        log(
+          `${img.name} waits: ${pts3.length} correspondences, below ${weakCorr} while stronger photos register`,
+          'debug',
+          'Sparse',
+        )
         continue
       }
 
@@ -473,6 +488,7 @@ export async function registerImages(ctx) {
       registeredUuids.add(img.uuid)
       deferReasons.delete(img.uuid)
       progressed = true
+      registeredThisPass++
       // How far over the correspondence floor it came in (registrationMargin.js).
       ctx.marginPhotos?.push({ uuid: img.uuid, name: img.name, correspondences: pts3.length })
       markStale(img.uuid) // after the track extension and triangulation below, which it covers

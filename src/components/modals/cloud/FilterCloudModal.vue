@@ -1,4 +1,5 @@
 <script setup>
+import { checkNumberFields } from '../../../utils/numberFields.js'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { ref, computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
@@ -70,6 +71,33 @@ const effects = computed(() =>
     filterCloudEffects(settings.value, { mergeCell: props.mergeCell }),
     filterCloudShorts(settings.value, { mergeCell: props.mergeCell }),
   ),
+)
+
+// Run stays disabled while a field of a chosen filter is blank or out of range (the
+// inputs' own min / max / step).
+const numbers = computed(() => {
+  const s = settings.value
+  const on = (m) => s.methods.includes(m)
+  const f = (k) => ({ key: ['filterCloud', 'field', k, 'label'].join('.') })
+  return checkNumberFields(s, {
+    zMin: { label: f('zRange'), optional: true, when: on('range') },
+    zMax: { label: f('zRange'), optional: true, when: on('range') },
+    lumaMin: { label: f('lumaRange'), min: 0, max: 255, integer: true, optional: true, when: on('range') },
+    lumaMax: { label: f('lumaRange'), min: 0, max: 255, integer: true, optional: true, when: on('range') },
+    voxelCell: { label: f('voxelCell'), min: 0, when: on('voxel') },
+    isolatedCell: { label: f('isolatedCell'), min: 0, when: on('isolated') },
+    isolatedMinNeighbors: { label: f('isolatedMinNeighbors'), min: 1, max: 26, integer: true, when: on('isolated') },
+    isolatedMaxSupport: { label: f('isolatedMaxSupport'), min: 1, max: 64, integer: true, when: on('isolated') },
+    sorK: { label: f('sorK'), min: 3, max: 64, integer: true, when: on('sor') },
+    sorStdRatio: { label: f('sorStdRatio'), min: 0.1, max: 10, when: on('sor') },
+  })
+})
+const invalidNumbers = computed(() =>
+  numbers.value.valid
+    ? null
+    : t('common.invalidNumbers', {
+        fields: [...new Set(numbers.value.invalid.map((x) => x.label.key))].map((key) => ({ key })),
+      }),
 )
 
 function run() {
@@ -376,13 +404,13 @@ provideStepLayout('filter-cloud')
       <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button
         class="btn btn-primary"
-        :disabled="!source || !settings.methods.length"
+        :disabled="!source || !settings.methods.length || !numbers.valid"
         :title="
           !source
             ? t('filterCloud.disabled.noCloud')
             : !settings.methods.length
               ? t('filterCloud.disabled.noFilter')
-              : null
+              : invalidNumbers
         "
         @click="run"
       >

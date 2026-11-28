@@ -108,8 +108,12 @@ export function gaussianRadius(latDeg) {
  *   toLonLat([x, y]) → [lonDeg, latDeg]   the CRS's inverse projection
  *   metresPerUnit                           metres per CRS linear unit (1 for m)
  * k is measured from probes ±`probe` grid units east and north (chord ≈ arc at
- * that distance), averaged — equal for a conformal projection, and the average
- * is the best single scale if a CRS is mildly non-conformal.
+ * that distance), averaged — equal for a conformal projection.
+ * `anisotropy` (the full frame only) is how far the scale differs between east, north
+ * and the diagonal, relative: below 1e-7 in a conformal CRS (numerical noise), 0.2–0.7 %
+ * in Web Mercator, about 2 % in an Albers or a Lambert azimuthal away from its centre.
+ * Such a CRS is not locally a similarity, and no frame built from one k holds in it:
+ * callers refuse above NON_CONFORMAL_LIMIT.
  * Returns null when the probes do not resolve (outside the projection's domain).
  */
 export function buildMetricFrame(toLonLat, e0, n0, { metresPerUnit = 1, probe = 50, gradient = true } = {}) {
@@ -124,11 +128,16 @@ export function buildMetricFrame(toLonLat, e0, n0, { metresPerUnit = 1, probe = 
       pb = ecef(b)
     return pa && pb ? Math.hypot(pa[0] - pb[0], pa[1] - pb[1], pa[2] - pb[2]) : NaN
   }
-  const ground = (span([e0 - probe, n0], [e0 + probe, n0]) + span([e0, n0 - probe], [e0, n0 + probe])) / 2
+  const gE = span([e0 - probe, n0], [e0 + probe, n0]),
+    gN = span([e0, n0 - probe], [e0, n0 + probe])
+  const ground = (gE + gN) / 2
   const k = (2 * probe * metresPerUnit) / ground
   const R = gaussianRadius(centre[1]) / metresPerUnit
   if (!(k > 0) || !Number.isFinite(k) || !(R > 0)) return null
   if (!gradient) return { e0, n0, k, R }
+  const d = probe / Math.SQRT2
+  const gD = span([e0 - d, n0 - d], [e0 + d, n0 + d])
+  const anisotropy = Number.isFinite(gD) ? Math.max(Math.abs(gE / gN - 1), Math.abs(gD / ground - 1)) : 0
   // ∇log k by central differences over ±D grid units (k is smooth; D large enough
   // that the probe chords resolve the change, small enough to stay local).
   const D = 1000 / metresPerUnit
@@ -137,10 +146,14 @@ export function buildMetricFrame(toLonLat, e0, n0, { metresPerUnit = 1, probe = 
     kE0 = kAt(e0 - D, n0),
     kN1 = kAt(e0, n0 + D),
     kN0 = kAt(e0, n0 - D)
-  const gE = kE1 && kE0 ? (Math.log(kE1) - Math.log(kE0)) / (2 * D) : 0
-  const gN = kN1 && kN0 ? (Math.log(kN1) - Math.log(kN0)) / (2 * D) : 0
-  return { e0, n0, k, R, gE, gN }
+  const lgE = kE1 && kE0 ? (Math.log(kE1) - Math.log(kE0)) / (2 * D) : 0
+  const lgN = kN1 && kN0 ? (Math.log(kN1) - Math.log(kN0)) / (2 * D) : 0
+  return { e0, n0, k, R, gE: lgE, gN: lgN, anisotropy }
 }
+
+// A frame whose scale differs more than this between directions is not conformal
+// (relative; a conformal CRS measures below 1e-7).
+export const NON_CONFORMAL_LIMIT = 1e-5
 
 /** Point scale factor k at a grid position — grid distance / ground distance. */
 export function pointScaleFactor(toLonLat, x, y, opts = {}) {

@@ -1,3 +1,4 @@
+import { prefGet, prefSet } from '../utils/localPrefs.js'
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { createWorkflow, normalizeWorkflow } from '../core/workflow.js'
@@ -13,7 +14,7 @@ const MAX_RUNS = 30
 
 function readTemplates() {
   try {
-    const value = JSON.parse(localStorage.getItem(TEMPLATE_KEY) || '[]')
+    const value = JSON.parse(prefGet(TEMPLATE_KEY) || '[]')
     return Array.isArray(value) ? value.map(normalizeWorkflow) : []
   } catch {
     return []
@@ -106,7 +107,7 @@ export const useWorkflowsStore = registerProjectStore(
       if (!source) return
       const copy = normalizeWorkflow({ ...JSON.parse(JSON.stringify(source)), id: null, name: source.name })
       templates.value.push(copy)
-      localStorage.setItem(TEMPLATE_KEY, JSON.stringify(templates.value))
+      prefSet(TEMPLATE_KEY, JSON.stringify(templates.value))
       log(`Workflow template saved: ${copy.name}`, 'info', 'Workflow', {
         channel: 'activity',
         command: editCommand('template save', [source.name]),
@@ -122,7 +123,7 @@ export const useWorkflowsStore = registerProjectStore(
     function removeTemplate(id) {
       if (!templates.value.some((w) => w.id === id)) return false
       templates.value = templates.value.filter((w) => w.id !== id)
-      localStorage.setItem(TEMPLATE_KEY, JSON.stringify(templates.value))
+      prefSet(TEMPLATE_KEY, JSON.stringify(templates.value))
       return true
     }
 

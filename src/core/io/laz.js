@@ -25,6 +25,7 @@ import {
   sliceLasPlan,
   extraBytesVlr,
   pointsByReturn,
+  gpsTimeIsStandard,
 } from './las.js'
 import { geoKeysForEpsg } from '../products/geotiff.js'
 
@@ -136,6 +137,7 @@ export function cloudToLaz(
     format,
     recordLength,
     pointsByReturn: pointsByReturn(plan.native, n),
+    gpsStandard: gpsTimeIsStandard(plan.native.gpsTime),
   })
   // The codec writes a standalone point block; LASzip files store absolute
   // chunk-table offsets, so account for the header and VLRs when embedding it.

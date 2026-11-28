@@ -28,7 +28,7 @@ pub(crate) struct Problem {
     // Per camera: (refinable fisheye terms, seed coefficients, Brown p1/p2).
     pub lens: Vec<(usize, [f64; 4], [f64; 2])>,
     // Rolling shutter per camera: (velocity, frame height, seed readout time), or None.
-    pub rs: Vec<Option<(V3, f64, f64)>>,
+    pub rs: Vec<Option<(V3, f64, f64, u8)>>,
     pub rs_any: bool,
     // (camera, point, u, v, weight u, weight v), kept as the caller gave them (u32, f32):
     // 24 bytes an observation instead of 40 (48 natively) in f64 and usize. `ob` reads one
@@ -202,14 +202,18 @@ impl Problem {
             if !(terms >= 1.0) { return (0, [k[0], k[1], k[2], 0.0], p); }
             ((terms as usize).min(4), k, [0.0; 2])
         }).collect();
-        let rs: Vec<Option<(V3, f64, f64)>> = (0..n_cam).map(|c| {
-            let b = c * 5;
+        // Five values a camera, or six with the readout axis (0 rows, 1 rows bottom-up, 2
+        // columns, 3 columns right-to-left: the sensor's rows in the decoded photo).
+        let rs_stride = if n_cam > 0 && rs_flat.len() == n_cam * 6 { 6 } else { 5 };
+        let rs: Vec<Option<(V3, f64, f64, u8)>> = (0..n_cam).map(|c| {
+            let b = c * rs_stride;
             let h = rs_flat.get(b + 3).copied().unwrap_or(0.0);
             if !(h > 0.0) { return None; }
             let v = [0, 1, 2].map(|j| rs_flat.get(b + j).copied().unwrap_or(0.0));
             let tau0 = rs_flat.get(b + 4).copied().unwrap_or(0.0);
             if v.iter().any(|x| !x.is_finite()) || !tau0.is_finite() { return None; }
-            Some((v, h, tau0))
+            let axis = if rs_stride == 6 { rs_flat.get(b + 5).copied().unwrap_or(0.0).clamp(0.0, 3.0) as u8 } else { 0 };
+            Some((v, h, tau0, axis))
         }).collect();
         let rs_any = rs.iter().any(|r| r.is_some());
         let pts: Vec<V3> = (0..n_pts).map(|i| [pts_flat[i*3], pts_flat[i*3+1], pts_flat[i*3+2]]).collect();
@@ -248,16 +252,47 @@ impl Problem {
         let (ci, pi, u, v, wx, wy) = self.obs[o];
         (ci as usize, pi as usize, u as f64, v as f64, wx as f64, wy as f64)
     }
-
-    /// The anchors' weighted squared residual Σ dᵀ·W·d.
-    pub(crate) fn anchor_sse(&self, pts: &[V3]) -> f64 {
+    /// The anchors' cost with the control's Huber loss at δ σ (huber_control): their
+    /// weighted squared residual where it is within δ, the linear tail past it.
+    pub(crate) fn anchor_cost(&self, pts: &[V3], delta: f64) -> f64 {
         let mut sum = 0.0f64;
         for &(pi, target, precision) in &self.anchors {
             let d = [pts[pi][0]-target[0], pts[pi][1]-target[1], pts[pi][2]-target[2]];
             let pd = mat3_vec(&precision, &d);
-            sum += d[0]*pd[0] + d[1]*pd[1] + d[2]*pd[2];
+            sum += huber_control(d[0]*pd[0] + d[1]*pd[1] + d[2]*pd[2], delta).1;
         }
         sum
+    }
+
+    /// The camera priors' cost: the position term with the control's Huber loss, the
+    /// orientation term quadratic.
+    pub(crate) fn camera_prior_cost(&self, cams: &[(M3, V3)], delta: f64) -> f64 {
+        self.camera_priors.iter().map(|&(ci, target, weight, orientation)| {
+            let c = camera_center(&cams[ci]);
+            let d = [c[0] - target[0], c[1] - target[1], c[2] - target[2]];
+            let position = huber_control(dot3(&d, &mat3_vec(&weight, &d)), delta).1;
+            let rotation = orientation.map(|(target_r, precision)| {
+                let e = orientation_residual(&cams[ci].0, &target_r);
+                dot3(&e, &mat3_vec(&precision, &e))
+            }).unwrap_or(0.0);
+            position + rotation
+        }).sum()
+    }
+
+    /// Each control residual's Mahalanobis length (σ units): the anchors', then the
+    /// camera priors' positions. For the threshold (control_delta).
+    pub(crate) fn control_lengths(&self, pts: &[V3], cams: &[(M3, V3)]) -> Vec<f64> {
+        let mut out = Vec::with_capacity(self.anchors.len() + self.camera_priors.len());
+        for &(pi, target, precision) in &self.anchors {
+            let d = [pts[pi][0]-target[0], pts[pi][1]-target[1], pts[pi][2]-target[2]];
+            out.push(dot3(&d, &mat3_vec(&precision, &d)).max(0.0).sqrt());
+        }
+        for &(ci, target, weight, _) in &self.camera_priors {
+            let c = camera_center(&cams[ci]);
+            let d = [c[0] - target[0], c[1] - target[1], c[2] - target[2]];
+            out.push(dot3(&d, &mat3_vec(&weight, &d)).max(0.0).sqrt());
+        }
+        out
     }
 
     /// The anchors' RMS distance from their targets, in the caller's units.
@@ -271,21 +306,6 @@ impl Problem {
         (sse / self.anchors.len() as f64).sqrt()
     }
 
-    /// The camera priors' weighted squared residual (position and orientation).
-    pub(crate) fn camera_prior_sse(&self, cams: &[(M3, V3)]) -> f64 {
-        self.camera_priors.iter().map(|&(ci, target, weight, orientation)| {
-            let c = camera_center(&cams[ci]);
-            let d = [c[0] - target[0], c[1] - target[1], c[2] - target[2]];
-            let position = dot3(&d, &mat3_vec(&weight, &d));
-            let rotation = orientation.map(|(target_r, precision)| {
-                let e = orientation_residual(&cams[ci].0, &target_r);
-                let pe = mat3_vec(&precision, &e);
-                dot3(&e, &pe)
-            }).unwrap_or(0.0);
-            position + rotation
-        }).sum()
-    }
-
     /// The camera priors' RMS centre distance from their targets.
     pub(crate) fn camera_prior_rms(&self, cams: &[(M3, V3)]) -> f64 {
         if self.camera_priors.is_empty() { return 0.0; }
@@ -295,4 +315,23 @@ impl Problem {
         }).sum();
         (sse / self.camera_priors.len() as f64).sqrt()
     }
+}
+
+/// The control's Huber loss on a squared Mahalanobis length m² at δ (σ units): → (the
+/// IRLS weight, ρ). Within δ: (1, m²), the plain weighted square; past it (δ/m, 2δm − δ²),
+/// continuous with it at m = δ. δ = ∞: always (1, m²).
+#[inline]
+pub(crate) fn huber_control(m2: f64, delta: f64) -> (f64, f64) {
+    if !(m2 > delta * delta) { return (1.0, m2); }
+    let m = m2.sqrt();
+    (delta / m, 2.0 * delta * m - delta * delta)
+}
+
+/// The control's Huber threshold: max(3, `factor` × the median Mahalanobis length of the
+/// control residuals at the start of the solve), ∞ without control or with factor 0.
+pub(crate) fn control_delta(lengths: &mut [f64], factor: f64) -> f64 {
+    if !(factor > 0.0) || lengths.is_empty() { return f64::INFINITY; }
+    lengths.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let med = lengths[lengths.len() / 2];
+    (factor * med).max(3.0)
 }

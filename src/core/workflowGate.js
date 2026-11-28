@@ -28,7 +28,7 @@ export const GATE_METRICS = [
   },
   {
     id: 'reprojMedianPx',
-    label: 'Reprojection median',
+    label: 'Reprojection error, median (photo px)',
     unit: 'px',
     needs: 'sparse',
     health: 'reproj',
@@ -45,7 +45,7 @@ export const GATE_METRICS = [
   { id: 'sparsePoints', label: 'Sparse points', unit: '', needs: 'sparse', op: '>=', threshold: 1000 },
   {
     id: 'graphComponents',
-    label: 'Match-graph components',
+    label: 'Separate groups of matched photos',
     unit: '',
     needs: 'matches',
     health: 'graph',
@@ -53,7 +53,7 @@ export const GATE_METRICS = [
   },
   {
     id: 'selfCalFitRmsPx',
-    label: 'Self-cal warp fit RMS',
+    label: 'Lens correction fit, RMS',
     unit: 'px',
     needs: 'sparse',
     health: 'selfcal',
@@ -61,7 +61,7 @@ export const GATE_METRICS = [
   },
   {
     id: 'focalDeltaPct',
-    label: 'Focal Δ vs nominal',
+    label: 'Focal length change from the camera table',
     unit: '%',
     needs: 'sparse',
     health: 'focal',

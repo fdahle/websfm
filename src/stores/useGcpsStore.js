@@ -1,7 +1,18 @@
 import { ref, watch, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { useLog } from '../composables/useLog.js'
-import { ensureProjection, isGeographic, localMetricFrame, metresToCrsUnits, transform } from '../core/crs.js'
+import {
+  datumTransformation,
+  latitudeProblem,
+  ensureProjection,
+  importHeightFactor,
+  isGeographic,
+  localMetricFrame,
+  metresPerCrsUnit,
+  metresToCrsUnits,
+  transform,
+} from '../core/crs.js'
+import { pointScaleFactor } from '../core/products/localFrame.js'
 import {
   GCP_ACCURACY_PRESETS,
   confidenceToSigma,
@@ -160,6 +171,26 @@ export const useGcpsStore = registerProjectStore(
         )
         return 0
       }
+      // Longitude and latitude columns the other way round give latitudes beyond ±90°.
+      const latCheck = isGeographic(sourceCrs) ? latitudeProblem(rawGcps.filter((r) => r.x != null)) : null
+      if (latCheck)
+        log(
+          `${latCheck.outOfRange.toLocaleString('en')} GCP rows have a latitude beyond ±90° in ${sourceCrs}` +
+            (latCheck.swapped
+              ? ': the longitude and latitude columns look swapped; import again with them the other way round'
+              : '; those rows are left out'),
+          latCheck.swapped ? 'error' : 'warn',
+          'Georeferencing',
+        )
+      if (latCheck?.swapped) return 0
+      // The datum transformation the import goes through (core/crs.js), on the record.
+      const datum = datumTransformation(sourceCrs, projCrs)
+      if (datum)
+        log(
+          `GCP import from ${sourceCrs} to ${projCrs}: ${datum.text}`,
+          datum.kind === 'none' ? 'warn' : 'info',
+          'Georeferencing',
+        )
       if (projects.currentProjectId !== projectId) return 0
       // The CSV import dialog reopens on what was used last. Programmatic callers
       // (reviewed reference-ortho candidates) pass rememberDefaults: false so their
@@ -177,11 +208,13 @@ export const useGcpsStore = registerProjectStore(
             convention: accuracySettings.convention ?? '1sigma',
             unit: accuracySettings.unit ?? 'project',
             verticalDatum: accuracySettings.verticalDatum ?? 'unknown',
+            heightUnit: accuracySettings.heightUnit ?? 'crs',
           },
         }
 
       let added = 0,
-        unconstrained = 0
+        unconstrained = 0,
+        lost = 0
       const convention = accuracySettings.convention ?? '1sigma'
       const unit = accuracySettings.unit ?? 'project'
       const importedAccuracy = (value, fallback = null, axis = 'x') => {
@@ -212,10 +245,18 @@ export const useGcpsStore = registerProjectStore(
             const [lon, lat] = transform([raw.x, raw.y], sourceCrs, projCrs)
             return reprojectGcpWithAccuracy({ ...base, x: 0, y: 0 }, localMetricFrame(lon, lat), projCrs)
           }
+          // A σ in metres is a length on the ground; the grid's E/N are scaled by the
+          // projection's point scale factor k there (0.04 % on a UTM edge, 2–3 % near the
+          // pole in a polar stereographic), so the grid σ is k times it.
+          const [gx, gy] = transform([raw.x, raw.y], sourceCrs, projCrs)
+          const k =
+            pointScaleFactor((xy) => transform(xy, projCrs, 'EPSG:4326'), gx, gy, {
+              metresPerUnit: metresPerCrsUnit(projCrs) ?? 1,
+            }) ?? 1
           return {
             ...base,
-            accuracyX: metresToCrsUnits(values.x, projCrs),
-            accuracyY: metresToCrsUnits(values.y, projCrs),
+            accuracyX: k * metresToCrsUnits(values.x, projCrs),
+            accuracyY: k * metresToCrsUnits(values.y, projCrs),
             accuracyZ: metresToCrsUnits(values.z, projCrs),
           }
         }
@@ -268,7 +309,17 @@ export const useGcpsStore = registerProjectStore(
           }
           continue
         }
-        const [x, y, z] = transform([raw.x, raw.y, raw.z ?? 0], sourceCrs, projCrs)
+        const [x, y] = transform([raw.x, raw.y], sourceCrs, projCrs)
+        // Heights in the unit the import says (the source CRS's linear unit by default),
+        // turned into the project's (as a CRS change does).
+        const z = (raw.z ?? 0) * importHeightFactor(accuracySettings.heightUnit ?? 'crs', sourceCrs, projCrs)
+        // A CRS whose datum shift needs a grid file transforms to NaN: never store it.
+        // A latitude beyond ±90° is no place (latitudeProblem above); some projections
+        // still give it finite coordinates.
+        if (!Number.isFinite(x) || !Number.isFinite(y) || (latCheck && Math.abs(raw.y) > 90)) {
+          lost++
+          continue
+        }
         const values = {
           x: importedAccuracy(raw.accuracyX, defaults.x, 'x'),
           y: importedAccuracy(raw.accuracyY, defaults.y, 'y'),
@@ -340,6 +391,15 @@ export const useGcpsStore = registerProjectStore(
           added++
         }
       }
+      if (lost)
+        log(
+          `${pluralize(lost, 'GCP')} left out: ${lost === 1 ? 'its position does' : 'their positions do'} not ` +
+            `transform from ${sourceCrs} to ${projCrs} (a datum shift that needs a grid file WebSfM does not ` +
+            'have). Choose a CRS in a modern datum or UTM.',
+          added || markers ? 'warn' : 'error',
+          'Georeferencing',
+        )
+      if (lost && !added && !markers) return 0
       const obsCount = rawGcps.reduce((n, g) => n + (g.observations?.length || 0), 0)
       log(
         `GCPs imported: ${pluralize(added, 'point')}${markers ? ` (${pluralize(markers, 'marker')} without coordinates)` : ''}` +

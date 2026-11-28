@@ -164,3 +164,50 @@ fn without_rolling_shutter_cameras_it_is_bundle_adjust_exactly() {
     assert_eq!(&plain[head..], &off[head + n_cam..]);
     assert!(taus(&off, n_cam, n_pts).iter().all(|&t| t == 0.0));
 }
+
+// A portrait photo (EXIF Orientation 8): the decoded image shows the sensor's rows as
+// its columns, so the readout runs along x. The sixth rs value (axis 2) says so.
+fn project_rs_cols(r: &M3, t: &V3, x: &V3, tau: f64) -> Option<(f64, f64)> {
+    let (cx, cy) = (W / 2.0, H / 2.0);
+    let mut s = 0.0;
+    let mut uv = (0.0, 0.0);
+    for _ in 0..8 {
+        let xs = [x[0] - tau * s * V[0], x[1] - tau * s * V[1], x[2] - tau * s * V[2]];
+        let pc = mat3_vec(r, &xs);
+        let c = [pc[0] + t[0], pc[1] + t[1], pc[2] + t[2]];
+        if c[2] <= 0.0 { return None; }
+        uv = (F * c[0] / c[2] + cx, F * c[1] / c[2] + cy);
+        s = (uv.0 - cx) / W;
+    }
+    if uv.0 < 0.0 || uv.0 > W || uv.1 < 0.0 || uv.1 > H { None } else { Some(uv) }
+}
+
+#[test]
+fn a_readout_along_the_columns_is_recovered_with_its_axis() {
+    let mut b = block(0.0);
+    b.obs_idx.clear();
+    b.obs_px.clear();
+    for (ci, (r, t)) in b.cams.iter().enumerate() {
+        for (pi, x) in b.pts.iter().enumerate() {
+            if let Some((u, v)) = project_rs_cols(r, t, x, 0.03) {
+                b.obs_idx.extend_from_slice(&[ci as u32, pi as u32]);
+                b.obs_px.extend_from_slice(&[u as f32, v as f32]);
+            }
+        }
+    }
+    let (n_cam, n_pts) = (b.cams.len(), b.pts.len());
+    let (cf, kf, pf) = flat(&b, true);
+    let ones = vec![1.0f32; b.obs_px.len()];
+    let sensors = vec![0i32; n_cam];
+    let rs6 = |axis: f32, h: f64| -> Vec<f32> {
+        (0..n_cam).flat_map(|_| [V[0] as f32, V[1] as f32, V[2] as f32, h as f32, 0.0, axis]).collect()
+    };
+    let cols = bundle_adjust_rs(&cf, &kf, &pf, &b.obs_idx, &b.obs_px, &ones, &[], &[], &[], 60, &sensors, 64, &[], &[], &[],
+                                &rs6(2.0, W));
+    let tau = taus(&cols, n_cam, n_pts);
+    assert!((tau[0] - 0.03).abs() < 0.002, "readout time along the columns {} s, not 0.030", tau[0]);
+    // Read as rows, the same photos find no such readout.
+    let rows = bundle_adjust_rs(&cf, &kf, &pf, &b.obs_idx, &b.obs_px, &ones, &[], &[], &[], 60, &sensors, 64, &[], &[], &[],
+                                &rs6(0.0, H));
+    assert!((taus(&rows, n_cam, n_pts)[0] - 0.03).abs() > 0.005, "rows found {} s", taus(&rows, n_cam, n_pts)[0]);
+}

@@ -108,19 +108,22 @@ function recommendMatch(p) {
 
 // ── sfm ─────────────────────────────────────────────────────────────────────
 function recommendSfm(p) {
-  // `refineIntrinsics: 'auto'` (the default) already resolves correctly in
-  // core/sfm/sfm.js — 'f,k1' for EXIF-only/film, 'none' when a calibrated Brown
-  // model exists. So there is nothing to override; the reason just makes the
-  // auto-behaviour auditable in the banner. Value equals the default, so U3's
-  // diff hides it unless the user has changed it away from 'auto'.
-  return {
-    refineIntrinsics: rec(
-      'auto',
-      p.hasCalibratedDistortion
-        ? 'A sensor carries calibrated distortion — self-cal stays off ("none") to avoid double-correcting.'
-        : 'No calibrated distortion — self-cal solves one shared focal + k1 during BA.',
-    ),
-  }
+  // `refineIntrinsics: 'auto'` (the default) resolves per camera group in the run
+  // (core/sfm/runRecord.js autoSelfCalRule): a group with a calibrated lens keeps it, the
+  // others self-calibrate on the staged schedule; every group calibrated, or film
+  // corrected through its reseau, solves nothing. Nothing to override: the reason says
+  // what Auto will do here. Value equals the default, so U3's diff hides it unless the
+  // user has changed it away from 'auto'.
+  const n = p.calibratedSensors ?? (p.hasCalibratedDistortion ? 1 : 0)
+  const of = p.sensorCount ?? n
+  const reason = p.reseauCalibrated
+    ? 'film corrected through its reseau keeps its certificate: nothing is self-calibrated.'
+    : n && n >= of
+      ? 'every camera group has a calibrated lens, which is kept: nothing is self-calibrated.'
+      : n
+        ? `${n} of ${of} camera groups have a calibrated lens and keep it; the others solve focal length and lens distortion, more terms as the model grows.`
+        : 'no calibrated lens: focal length and lens distortion are solved per camera group, more terms as the model grows.'
+  return { refineIntrinsics: rec('auto', reason) }
 }
 
 // ── depthmap (dense Stage A) ──────────────────────────────────────────────────

@@ -713,7 +713,7 @@ const exportingFootprints = computed(
       v-else-if="toolModal === 'dem-contours'"
       :dem="dem"
       @close="toolModal = null"
-      @run="(s) => onProductToolRun(exportContours, s)"
+      @run="(s) => onProductToolRun(exportContours, s, 'Building Contours')"
     />
     <CoregisterDemModal
       v-else-if="toolModal === 'coregister-dem'"
@@ -737,7 +737,7 @@ const exportingFootprints = computed(
       v-else-if="toolModal === 'dem-derivatives'"
       :dem="dem"
       @close="toolModal = null"
-      @run="(s) => onProductToolRun(exportTerrain, s)"
+      @run="(s) => onProductToolRun(exportTerrain, s, 'Building Terrain Rasters')"
     />
     <OptimizeCamerasModal
       v-else-if="toolModal === 'optimize-cameras'"
@@ -772,7 +772,7 @@ const exportingFootprints = computed(
       :ortho="ortho"
       :measurements="measurementsStore.records"
       @close="toolModal = null"
-      @run="(s) => onProductToolRun(exportClipped, s)"
+      @run="(s) => onProductToolRun(exportClipped, s, 'Clipping Raster')"
     />
   </Teleport>
 

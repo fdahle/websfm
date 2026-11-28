@@ -50,7 +50,7 @@ import { useExternalStore } from '../useExternalStore.js'
 import { useFootprintsStore } from '../useFootprintsStore.js'
 import { demLayerTest } from '../../composables/demLayerTest.js'
 import { demHoldExtent, buildDemHoldGrid } from '../../core/sfm/demHoldGrid.js'
-import { localToGrid, gridToLocal } from '../../core/products/localFrame.js'
+import { localToGrid, gridToLocal, NON_CONFORMAL_LIMIT } from '../../core/products/localFrame.js'
 import { datumLabel, isConvertible, heightShifter, shiftRange } from '../../core/verticalDatum.js'
 
 // The sparse reconstruction run, split out of useReconstructionStore: packing the
@@ -110,6 +110,18 @@ export function createSparseRun({
       ],
       crs,
     )
+    // Not conformal (Web Mercator, an Albers or equal-area CRS): no one scale makes the
+    // grid Cartesian, so GCPs and camera positions would pull the model out of shape.
+    if (surveyFrame?.anisotropy > NON_CONFORMAL_LIMIT) {
+      log(
+        `Survey constraints not used: ${crs} is not conformal here (its scale differs by ` +
+          `${(surveyFrame.anisotropy * 100).toFixed(surveyFrame.anisotropy < 0.01 ? 3 : 1)} % between directions). ` +
+          'GCPs and camera positions hold the model only in a conformal CRS such as UTM (Project Settings)',
+        'warn',
+        'Sparse',
+      )
+      return { gcps: [], cameraPriors: [], surveyFrame: null }
+    }
     if (surveyFrame) {
       log(
         `Survey constraints: fitted in a local metric frame (grid scale factor k=${surveyFrame.k.toFixed(6)}, ` +
@@ -238,7 +250,9 @@ export function createSparseRun({
   // georeference places the model in it instead of refitting it to the cameras, which
   // would lift a block held onto the DEM back onto the GPS heights.
   // → { sim: { scale, R, t, local }, crs, verticalDatum } or null.
-  function heldFrameOf(record, survey, upTurn) {
+  // `request` (the hold's reference, stable ground and σ) is kept with the frame, so a
+  // re-solve of the model (Optimize cameras, Gradual selection) holds it to the DEM again.
+  function heldFrameOf(record, survey, upTurn, request = null) {
     const sim = record?.sim
     if (!sim || !survey?.surveyFrame) return null
     const U = upTurn
@@ -250,6 +264,7 @@ export function createSparseRun({
       sim: { scale: sim.scale, R, t: [...sim.t], local: { ...survey.surveyFrame } },
       crs: projects.currentCrs,
       verticalDatum: datums.size === 1 ? [...datums][0] : 'unknown',
+      ...(request ? { request: { ...request } } : {}),
     }
   }
 
@@ -333,6 +348,19 @@ export function createSparseRun({
   // building a new one (core/sfm/extendModel.js). `existingCameras` ('auto' | 'fixed' |
   // 'refined', resolveExistingCameras): fixed keeps the model's cameras and stamp, so
   // everything built from them stays current; refined then runs Optimize cameras.
+  // "; the GCPs did not hold the block (…)" for the closing line, or ''.
+  function refusedControlNote(refused) {
+    if (!refused?.length) return ''
+    const NAME = { positions: 'camera positions', gcps: 'GCPs', dem: 'reference DEM' }
+    const kinds = [...new Set(refused.map((r) => NAME[r.kind] ?? r.kind))]
+    const worst = refused.reduce((w, r) => (r.after - r.before > w.after - w.before ? r : w))
+    return (
+      `; the ${kinds.join(' and ')} did not hold the block: holding to ${kinds.length > 1 ? 'them' : 'it'} would ` +
+      `raise the reprojection RMS ${worst.before.toFixed(2)} → ${worst.after.toFixed(2)} px, past the safety bound ` +
+      '(a wrong position or GCP, or a weak network; see the Quality Report)'
+    )
+  }
+
   async function reconstruct(settings = {}, onProgress) {
     const { addToModel = false, existingCameras = 'auto', demHold: demHoldRequest = null, ...solverSettings } = settings
     // The console's session overrides of SFM_TUNING knobs (stores/tuningOverrides.js).
@@ -350,6 +378,20 @@ export function createSparseRun({
       }
     }
     const extendMode = base ? resolveExistingCameras(existingCameras, { hasProducts: hasSparseProducts() }) : null
+    // The hold to a reference DEM is asked for each run (Georeference ▸ Hold to a
+    // reference DEM): a run that replaces or extends a held model without it ends up on
+    // the camera positions' heights again.
+    // (Existing cameras ▸ Refined runs Optimize cameras afterwards, which holds it again.)
+    if (mainSparseCloud.value?.heldFrame && (base ? extendMode !== 'refined' : !demHoldRequest))
+      log(
+        base
+          ? 'Add to the model: the images are added without the hold to the reference DEM the model was solved with; ' +
+              'run Georeference ▸ Hold to a reference DEM again afterwards to keep it'
+          : 'The model being replaced was held to a reference DEM; this run is not (Georeference ▸ Hold to a ' +
+              'reference DEM runs Sparse Model with the hold)',
+        'warn',
+        'Sparse',
+      )
     liveInModelFrame = !!base
     supersedeRestore()
     reconStatus.value = 'running'
@@ -639,6 +681,9 @@ export function createSparseRun({
                   // Sparse Model ▸ Rolling shutter takes the cameras' motion from these.
                   dateTime: img.meta.dateTime,
                   subSecTime: img.meta.subSecTime,
+                  // The EXIF orientation the decoder applied: a photo turned by 90° is
+                  // read out along its displayed columns (rollingShutter.js readoutAxis).
+                  orientation: img.meta.orientation ?? null,
                   // Sparse Model ▸ Camera rig: the band, its capture and its lens offset.
                   band: img.meta.band
                     ? {
@@ -684,6 +729,9 @@ export function createSparseRun({
                   // Panoramic strip segments: exact pinholes of the certificate focal.
                   panoramicSegments: !!s.panoramicSegments,
                   fiducialCalibration: s.fiducialCalibration ? JSON.parse(JSON.stringify(s.fiducialCalibration)) : null,
+                  // Sensors table ▸ Fixed: the terms bundle adjustment holds at their value
+                  // for this sensor's photos (bundleSession.js holdOfCam).
+                  fixed: s.fixed ? Object.keys(s.fixed).filter((k) => s.fixed[k]) : [],
                 }
               : null,
           }
@@ -909,7 +957,7 @@ export function createSparseRun({
         } else {
           upsertSparseCloud(camMap, pts, {
             calibration: calibrationFor(camMap, result.summary),
-            heldFrame: heldFrameOf(result.summary?.demHold, survey, upTurn),
+            heldFrame: heldFrameOf(result.summary?.demHold, survey, upTurn, demHoldRequest),
             pairCheck: result.pairCheck ?? null,
           })
           // A secondary component that could not satisfy the conservative shared-camera
@@ -970,9 +1018,13 @@ export function createSparseRun({
         const focalNote = base ? '' : focalHeightNote(result.summary?.focalHeight)
         if (focalNote) log(focalNote, 'warn', 'Sparse')
         const saved = await save()
+        // Control that did not hold the block (bundleSession.js refusedSolves): the model
+        // was left as the photos alone shaped it at that step.
+        const refusedNote = refusedControlNote(result.summary?.refusedSolves)
         log(
           saved
-            ? `Sparse model: ${pluralize(result.summary?.nCameras ?? 0, 'camera')}, ${(result.summary?.nPoints ?? 0).toLocaleString('en')} tie points, saved`
+            ? `Sparse model: ${pluralize(result.summary?.nCameras ?? 0, 'camera')}, ${(result.summary?.nPoints ?? 0).toLocaleString('en')} tie points, saved` +
+                refusedNote
             : 'The sparse model is in memory but could not be saved to project storage',
           saved ? 'success' : 'warn',
           'Sparse',
@@ -1004,6 +1056,15 @@ export function createSparseRun({
             })
             if (summary.value && !summary.value.extensions) summary.value = { ...summary.value, extensions }
           }
+        }
+        // A model merged from pieces: each secondary piece was placed by a similarity onto
+        // the primary, so its cameras never met the GCPs or camera positions in a solve.
+        // One solve over the whole model, held to them, closes that (refused, with the
+        // model unchanged, past the same safety bound as any held solve).
+        const merged = !base && (result.summary?.secondaryMerges?.length ?? 0) > 0
+        if (merged && mainSparseCloud.value && (survey.gcps.length >= 3 || survey.cameraPriors.length >= 3)) {
+          const model = mainSparseCloud.value
+          await editClouds({ mode: 'anchor', sourceIds: [model.id], settings: { createdAt: model.createdAt } })
         }
       } else {
         reconStatus.value = result.status === 'error' ? 'error' : 'idle'
@@ -1048,6 +1109,7 @@ export function createSparseRun({
 
   return {
     surveyConstraintInput,
+    demHoldInput,
     reconstruct,
   }
 }

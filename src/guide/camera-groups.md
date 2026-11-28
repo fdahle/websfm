@@ -31,7 +31,9 @@ groups as they are and stops asking.
 A group's values are your starting point: a run never changes them. Each sparse model
 keeps the lens it was solved with, so editing a group later does not change a finished
 model or what was built from it. To start the next run from what a model solved, open
-the Sensor table, choose **Estimated** and **Use for next run** on the group.
+the Sensor table, choose **Estimated** and **Use for next run** on the group. To keep a
+value you know (a calibrated focal, a principal point) while the rest is solved, tick it
+under **Fixed**: Sparse Model and Optimize cameras hold it for that group's photos.
 
 ## See and change a photo's sensor
 In the sidebar, **Images ▸ Group by ▸ Sensors** lists the photos under their sensors.

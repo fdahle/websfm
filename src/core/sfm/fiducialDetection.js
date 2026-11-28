@@ -20,9 +20,16 @@ export const FIDUCIAL_DETECTION_TUNING = {
   refineRadiusCoarsePx: 3,
 }
 
-/** The film rectangle, measured over this policy's outer band. */
+/**
+ * The film rectangle, measured over this policy's outer band, as positions (pixel
+ * edges): estimateFrameBounds gives the first and last film column and row, so the
+ * film's right and bottom edges are one past them. A frame-derived slot and the frame
+ * itself are scaled to native pixels by plain division (workers/ops/film.js), which
+ * holds for edge positions only.
+ */
 export function estimateDetectionFrame(gray, maxFrac = 0.22) {
-  return estimateFrameBounds(gray, maxFrac)
+  const b = estimateFrameBounds(gray, maxFrac)
+  return { ...b, right: b.right + 1, bottom: b.bottom + 1 }
 }
 
 /**

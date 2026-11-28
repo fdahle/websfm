@@ -11,7 +11,7 @@ test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('con
 
 // Tools ▸ Point Cloud ▾ ▸ <row>: a selection mode is a checkable menu row.
 async function selectTool(page, row) {
-  await page.getByRole('button', { name: 'Tools', exact: true }).click()
+  await page.getByRole('tab', { name: 'Tools', exact: true }).click()
   await page
     .locator('.ribbon')
     .getByRole('button', { name: /Point\s*Cloud/ })

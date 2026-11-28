@@ -3,6 +3,9 @@ import { buildCameraPriorConstraints, qualifyingGcps, buildGcpAnchors } from './
 import { SFM_TUNING } from '../tuning.js'
 import { tieWeightOf } from './baObservations.js'
 import { distortPixel, undistortPixel } from './distortion.js'
+import { demAnchors } from './demAnchors.js'
+import { demHoldSampler } from './demHoldGrid.js'
+import { frameFromSimilarity } from '../products/georef.js'
 
 // A camera's view pixel → the pixel its lens recorded. A lens may carry `layers`, the
 // lenses its view was undistorted by, innermost last (an older run's radial correction
@@ -138,7 +141,22 @@ async function constrainedRefine(cameras, kept, bundleAdjust, constraints, { sub
     minCameras: SFM_TUNING.cameraPriorBaMinCameras,
     reference: anchorSetup ? { fit: anchorSetup.fit, frame: anchorSetup.frame, control: anchorSetup.control } : null,
   })
-  const constrained = !!(anchorSetup || priorSet)
+  // A model held to a reference DEM (constraints.demHold: its grid in the survey frame,
+  // σ, and the held SfM → survey similarity): its tie points held to the DEM again, as
+  // Sparse Model's run held them (bundleSession.js runDemAnchoredBundleAdjust, one round).
+  let demList = []
+  if (constraints.demHold?.grid && constraints.demHold.sim) {
+    const dh = constraints.demHold
+    const vcount = Uint32Array.from({ length: kept.length }, (_, i) => kept.pixelCount(i))
+    demList = demAnchors({
+      points: { pos: kept.pos, vcount },
+      frame: frameFromSimilarity(dh.sim, 'survey'),
+      sample: demHoldSampler(dh.grid),
+      sigma: dh.sigma,
+      relative: dh.absolute === false,
+    }).anchors
+  }
+  const constrained = !!(anchorSetup || priorSet || demList.length)
   const lenses = entries.map(([id]) => lensOf?.(id) ?? null)
   // A Brown lens solves in the pixels it recorded with the whole lens on K (bundle.rs
   // `fullLens`, as bundleSession.js lensFrame): a camera without one gets a zero lens.
@@ -189,8 +207,19 @@ async function constrainedRefine(cameras, kept, bundleAdjust, constraints, { sub
       ...baOpts,
       ...(fullLens ? { fullLens: true } : {}),
       flatPoints: true,
-      ...(anchorSetup ? { gcpAnchors: anchorSetup.anchors } : {}),
+      ...(anchorSetup || demList.length ? { gcpAnchors: [...(anchorSetup?.anchors ?? []), ...demList] } : {}),
       ...(priorSet ? { cameraPriors: priorSet.priors } : {}),
+      // A multispectral rig (constraints.rig: capture and lens offset per uuid): a
+      // capture's photos share one pose, as in the run (rigModel.js), offsets refined.
+      ...(constraints.rig
+        ? {
+            rig: {
+              captureOf: Int32Array.from(entries, ([id]) => constraints.rig.captureOf[id] ?? -1),
+              offsets: entries.map(([id]) => constraints.rig.offsets[id] ?? null),
+            },
+            refineRig: true,
+          }
+        : {}),
     },
   )
   // An unconstrained re-solve must not raise the residual. A constrained one may,
@@ -217,6 +246,8 @@ async function constrainedRefine(cameras, kept, bundleAdjust, constraints, { sub
     constraints: {
       gcpAnchors: anchorSetup?.anchors.length ?? 0,
       cameraPriors: priorSet?.priors.length ?? 0,
+      demAnchors: demList.length,
+      rig: !!constraints.rig,
       ...(anchorError ? { gcpError: anchorError } : {}),
     },
   }
@@ -246,6 +277,34 @@ export async function refineSparseSelection(cameras, points, settings, bundleAdj
   }
 }
 
+// One solve held to the survey evidence over the whole finished model, every point with
+// two or more stored observations kept, calibration fixed: what a model merged from
+// pieces needs (sfm.js merges a secondary piece by a similarity onto the primary, so its
+// cameras never met the GCPs or the camera positions in a solve). Refused, like every
+// constrained refine, when it would raise the residual past the survey bound.
+export async function anchorSparseModel(cameras, points, bundleAdjust, constraints = {}) {
+  if (!(constraints.gcps?.length >= 3) && !(constraints.cameraPriors?.length >= 3))
+    throw new Error('No GCPs or camera positions to hold the model to; the original model is unchanged')
+  const kept = points.select(points.indicesWhere((i) => points.pixelCount(i) >= 2))
+  if (kept.length < 6) throw new Error('The model needs at least six points with two or more observations')
+  const {
+    result,
+    entries,
+    constraints: held,
+  } = await constrainedRefine(cameras, kept, bundleAdjust, constraints, { subject: { would: 'The model would' } })
+  if (!held.gcpAnchors && !held.cameraPriors)
+    throw new Error('No GCPs or camera positions to hold the model to; the original model is unchanged')
+  return {
+    status: 'done',
+    removed: points.length - kept.length,
+    costBefore: result.costBefore,
+    costAfter: result.costAfter,
+    constraints: held,
+    cameras: new Map(entries.map(([id, c], i) => [id, { ...c, ...result.cameras[i] }])),
+    points: kept.withPositions(result.pos.slice(0, 3 * kept.length)),
+  }
+}
+
 // Optimize cameras (Tools ▸ Model ▾): re-run bundle adjustment on the finished
 // model with the focal length (and optionally the principal point, or the whole lens)
 // free, shared per sensor, every point kept. The staple step after adding GCPs or
@@ -260,6 +319,7 @@ export async function refineSparseSelection(cameras, points, settings, bundleAdj
 // dense, the GCP marks and every view of the photos use it.
 //
 // settings: { refine: 'f' | 'f,cxcy' | 'full', sensorOfUuid: { [uuid]: int },
+//   holdOfUuid: { [uuid]: hold bits } — the Sensors table's Fixed ticks (selfCalHolds.js),
 //   lensOfUuid: { [uuid]: lens } — the model's lens per camera: a fisheye's for every
 //   mode, a Brown one ({ k1, k2, k3, p1, p2 }) too for 'full', which may carry `layers`
 //   (recordedPixel) when its view was undistorted by more than one lens }
@@ -276,6 +336,7 @@ export async function optimizeCameras(cameras, points, settings, bundleAdjust, c
   if (kept.length < 6) throw new Error('The model needs at least six points with two or more observations')
   const sensorOf = settings.sensorOfUuid || {}
   const sensorOfCam = [...cameras.keys()].map((id) => (Number.isInteger(sensorOf[id]) ? sensorOf[id] : -1))
+  const holdOf = settings.holdOfUuid || {}
   const full = refine === 'full'
   const lensOfUuid = settings.lensOfUuid || {}
   const lensOf = (id) => (lensOfUuid[id]?.fisheye || (full && lensOfUuid[id]) ? lensOfUuid[id] : null)
@@ -288,7 +349,8 @@ export async function optimizeCameras(cameras, points, settings, bundleAdjust, c
     constraints: held,
   } = await constrainedRefine(cameras, kept, bundleAdjust, constraints, {
     subject: { would: 'The model would' },
-    baOpts: { refineIntrinsics: baRefine, sensorOfCam },
+    // Sensors table ▸ Fixed: those terms keep their value (bundle_adjust_held).
+    baOpts: { refineIntrinsics: baRefine, sensorOfCam, holdOfCam: [...cameras.keys()].map((id) => holdOf[id] ?? 0) },
     lensOf: full ? (id) => lensOf(id) ?? { k1: 0, k2: 0, k3: 0, p1: 0, p2: 0 } : lensOf,
   })
   if (!Array.isArray(result.intrinsics) || result.intrinsics.length !== entries.length)

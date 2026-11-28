@@ -184,8 +184,11 @@ export function usePipeline({
     pendingProgress = { current: 0, total, label: '', fraction: 0, phase: '' }
     aborted.value = false
     cancelImpl = onCancel
+    errorsAtStart = useLog().errorCount()
     progressOpen.value = true
   }
+  // The session's error-line count when the run started (finishRun).
+  let errorsAtStart = 0
 
   // Land on a filled bar, hold briefly, then close. Without the hold the modal
   // disappears mid-fill and the run never visibly finishes; with it, 100% means
@@ -199,8 +202,8 @@ export function usePipeline({
       startedAt: runStartedAt,
       endedAt: Date.now(),
     }
-    // A cancelled run did not complete — don't reward it with a full bar.
-    if (aborted.value) {
+    // A cancelled or failed run did not complete — don't reward it with a full bar.
+    if (aborted.value || !ok) {
       progressOpen.value = false
       return
     }
@@ -225,7 +228,10 @@ export function usePipeline({
 
   async function finishRun(ok = true, reason = '') {
     const cancelled = aborted.value
-    await closeProgress(ok)
+    // The stores catch their own failures and log them: a run that logged an error did
+    // not (wholly) succeed, and its bar is not filled. (What the run returns is unchanged:
+    // the workflow judges a block by its output.)
+    await closeProgress(ok && useLog().errorCount() <= errorsAtStart)
     return cancelled ? refused('Cancelled', true) : { ok, cancelled: false, ...(reason ? { reason } : {}) }
   }
 

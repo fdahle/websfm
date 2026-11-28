@@ -77,7 +77,10 @@ describe('sparseModeEffect', () => {
       'Cannot add: there is no sparse model yet.',
     )
     expect(sparseModeEffect({ addToModel: false }, { ...p, hasProducts: true })).toMatch(
-      /^A new model from every image replaces the one with 412 cameras; what was built from it is kept/,
+      /^A new model from every image replaces the one with 412 cameras; depth maps and the georeference are retired, and what was built is kept, marked outdated/,
+    )
+    expect(sparseModeEffect({ addToModel: false }, { ...p, hasProducts: false })).toMatch(
+      /georeference, if any, are retired/,
     )
   })
 })
@@ -90,7 +93,7 @@ describe('rolling shutter effect', () => {
     )
     expect(sparseEffects(on, { ...project, timedImages: 42 }).rollingShutter).toBe(
       "42 images with a capture time: each camera's motion is taken from the photos taken just before and " +
-        'after it, and each camera group gets a readout time.',
+        'after it, and each camera group gets a readout time, kept where it lowers the error.',
     )
     expect(sparseEffects(on, { ...project, timedImages: 1 }).rollingShutter).toMatch(/only 1 image has a capture time/)
     expect(sparseEffects({ ...on, baIterations: 0 }, project).rollingShutter).toMatch(/^Not used/)

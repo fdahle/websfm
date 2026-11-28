@@ -9,10 +9,12 @@ import { useLog } from './useLog.js'
 import { useProjectsStore } from '../stores/useProjectsStore.js'
 import * as opfs from '../utils/opfs.js'
 import { journalSummary } from '../core/runJournal.js'
+import { useComputeSettings } from './useComputeSettings.js'
 
 export function useStoppedRuns({ runs, isBusy = () => false }) {
   const { log } = useLog()
   const projects = useProjectsStore()
+  const compute = useComputeSettings()
 
   async function offerStoppedRuns(projectId) {
     let journals
@@ -41,7 +43,12 @@ export function useStoppedRuns({ runs, isBusy = () => false }) {
           log(`${run.label}: not continued — another run is in progress`, 'warn', 'Project')
           continue
         }
-        await run.start(journal.settings, { resume: journal })
+        // Today's memory budget and GPU choice, not the stopped run's (runJournal.js
+        // RUN_ENV_KEYS): it may have stopped for want of memory.
+        await run.start(
+          { ...journal.settings, useGpu: compute.useGpu.value, memBudgetBytes: compute.memBudgetBytes.value },
+          { resume: journal },
+        )
       } else if (answer === 'alt') {
         await opfs.deleteRunJournal(projectId, journal.stage)
         log(`${run.label}: the stopped run was discarded`, 'info', 'Project')

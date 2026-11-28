@@ -8,6 +8,7 @@
 // Project Summary, the Quality Report, the bug-report summary and the status bar show
 // them too.
 
+import { prefSet, prefRemove } from '../utils/localPrefs.js'
 import { shallowRef, computed } from 'vue'
 import {
   TUNING_GROUPS,
@@ -40,8 +41,8 @@ export function tuningOverrides(group) {
 
 function store() {
   try {
-    if (keep.value) localStorage.setItem(STORAGE_KEY, JSON.stringify({ keep: true, overrides: state.value }))
-    else localStorage.removeItem(STORAGE_KEY)
+    if (keep.value) prefSet(STORAGE_KEY, JSON.stringify({ keep: true, overrides: state.value }))
+    else prefRemove(STORAGE_KEY)
   } catch {
     /* storage blocked or full: the flags stay for this session */
   }

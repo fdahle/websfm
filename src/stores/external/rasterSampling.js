@@ -4,7 +4,15 @@
 //
 // Moved verbatim from the store: everything it shares comes in by name.
 
-import { ensureProjection, transform, transformer, isGeographic, metresToCrsUnits } from '../../core/crs.js'
+import {
+  ensureProjection,
+  heightUnitFactor,
+  metresPerCrsUnit,
+  transform,
+  transformer,
+  isGeographic,
+  metresToCrsUnits,
+} from '../../core/crs.js'
 import { rasterBounds } from '../../core/io/rasterSample.js'
 import { referencePick } from '../../core/sfm/referenceGcps.js'
 import { heightShifter } from '../../core/verticalDatum.js'
@@ -39,8 +47,12 @@ export function createRasterSampling({
     const [rx, ry] = coords
     const raw = source.sampleAt(rx, ry)
     if (raw == null) return null
+    // Heights in the raster CRS's linear unit (metres for a geographic one), turned into
+    // the project's; a geoid separation is metres.
+    const unit = await heightsInto(meta, currentCrs.value)
+    const perMetre = 1 / (metresPerCrsUnit(currentCrs.value) ?? 1)
     const hit = {
-      z: raw + (meta.vOffset || 0),
+      z: (raw + (meta.vOffset || 0)) * unit,
       accuracy: meta.verticalAccuracy ?? null,
       datum: meta.verticalDatum || 'unknown',
       rasterId: meta.id,
@@ -50,8 +62,20 @@ export function createRasterSampling({
     const shiftAt = await heightShifter(hit.datum, datum)
     const lonLat = shiftAt && toLonLat(x, y)
     if (!lonLat) return hit
-    const shift = shiftAt(...lonLat)
+    const shift = shiftAt(...lonLat) * perMetre
     return { ...hit, z: hit.z + shift, datum, shift, sourceDatum: hit.datum }
+  }
+
+  // The factor from a raster's height unit (its CRS's linear unit) to `crs`'s.
+  async function heightsInto(meta, crs) {
+    if (!meta.crs || !crs || crs === 'local' || meta.crs === crs) return 1
+    try {
+      await ensureProjection(meta.crs)
+      await ensureProjection(crs)
+      return heightUnitFactor(meta.crs, crs)
+    } catch {
+      return 1
+    }
   }
 
   // Project CRS → WGS 84 lon/lat, for the geoid grids; null when it fails.
@@ -97,6 +121,9 @@ export function createRasterSampling({
     const source = await ensureRasterLoaded(meta.id)
     if (!source) throw new Error(`The pixel data of "${meta.name}" is unavailable — re-import it`)
     const vOffset = meta.vOffset || 0
+    // Heights in `fromCrs`'s linear unit (a geoid separation is metres).
+    const unit = fromCrs && fromCrs !== 'local' ? await heightsInto(meta, fromCrs) : 1
+    const perMetre = fromCrs && fromCrs !== 'local' ? 1 / (metresPerCrsUnit(fromCrs) ?? 1) : 1
     const sampleOpts = strict ? { strict: true } : undefined
     const refDatum = meta.verticalDatum || 'unknown'
     let shiftAt = null,
@@ -129,16 +156,16 @@ export function createRasterSampling({
         }
         const raw = source.sampleAt(rx, ry, sampleOpts)
         if (raw == null) return null
-        if (!shiftAt) return raw + vOffset
+        if (!shiftAt) return (raw + vOffset) * unit
         let shift
         try {
-          shift = shiftAt(...toLonLatFrom(x, y))
+          shift = shiftAt(...toLonLatFrom(x, y)) * perMetre
         } catch {
           return null
         }
         if (shift < conversion.min) conversion.min = shift
         if (shift > conversion.max) conversion.max = shift
-        return raw + vOffset + shift
+        return (raw + vOffset) * unit + shift
       },
     }
   }

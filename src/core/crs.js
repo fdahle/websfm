@@ -152,6 +152,72 @@ export function metresToCrsUnits(value, code) {
   return Number.isFinite(value) && factor ? value / factor : value
 }
 
+// How proj4 goes from one CRS's datum to another's, for the log of an import whose
+// source CRS is not the project's (both ensured). proj4 knows a 3- or 7-parameter
+// Helmert shift (`+towgs84`, from the EPSG definition, metre-level, no epoch), a grid
+// shift (refused at the CRS picker, crsTransformProblem), or nothing: a datum without a
+// shift is taken as WGS 84, so two such datums are not shifted at all (GDA94 and
+// GDA2020 are 1.8 m apart, ITRF realisations centimetres to decimetres).
+// → { kind: 'same' | 'helmert' | 'none', text } | null (same CRS)
+export function datumTransformation(fromCrs, toCrs) {
+  if (fromCrs === toCrs) return null
+  let a, b
+  try {
+    a = new proj4.Proj(fromCrs).datum
+    b = new proj4.Proj(toCrs).datum
+  } catch {
+    return null
+  }
+  // A `+towgs84=0,0,0…` (ETRS89, NAD83, GDA94 in many EPSG definitions) shifts nothing.
+  const shift = (d) =>
+    (d?.datum_type === 1 || d?.datum_type === 2) &&
+    (d.datum_params ?? []).some((v, i) => (i === 6 ? Math.abs(v - 1) > 1e-12 : v !== 0))
+  const sameParams =
+    a?.datum_type === b?.datum_type &&
+    JSON.stringify(a?.datum_params ?? null) === JSON.stringify(b?.datum_params ?? null)
+  if (sameParams && (a?.datum_type !== 5 || (a?.a === b?.a && a?.es === b?.es)))
+    return { kind: 'same', text: 'same datum, no shift' }
+  if (shift(a) || shift(b))
+    return {
+      kind: 'helmert',
+      text: 'Helmert datum shift from the EPSG definition (metre-level accuracy, no epoch)',
+    }
+  return {
+    kind: 'none',
+    text:
+      'no datum shift: the datums are taken as identical (two realisations metres apart, as GDA94 and GDA2020, ' +
+      'are not shifted)',
+  }
+}
+
+// The heights of an imported file in the project's linear unit: `heightUnit` 'crs' (the
+// source CRS's linear unit, metres for a geographic one: heightUnitFactor), 'm', 'ft' or
+// 'ftUS' (the file says). Both CRS ensured. → the factor to multiply heights by.
+export const HEIGHT_UNITS = ['crs', 'm', 'ft', 'ftUS']
+export function importHeightFactor(heightUnit, sourceCrs, projectCrs) {
+  const metres = { m: 1, ft: 0.3048, ftUS: 1200 / 3937 }[heightUnit]
+  if (metres == null) return heightUnitFactor(sourceCrs, projectCrs)
+  return metres / (metresPerCrsUnit(projectCrs) ?? 1)
+}
+
+// Rows in a geographic CRS whose latitude (y) is beyond ±90°: never a place, and when
+// every longitude would be a valid latitude, the columns are most likely swapped.
+// rows: [{ x, y }] → { outOfRange, swapped } | null (none out of range)
+export function latitudeProblem(rows) {
+  const valid = rows.filter((r) => Number.isFinite(r?.x) && Number.isFinite(r?.y))
+  const outOfRange = valid.filter((r) => Math.abs(r.y) > 90).length
+  if (!outOfRange) return null
+  return { outOfRange, swapped: valid.every((r) => Math.abs(r.x) <= 90 && Math.abs(r.y) <= 180) }
+}
+
+// The factor that turns a height (or a σ) in `fromCrs`'s linear unit into `toCrs`'s:
+// a project in US feet keeps its heights in US feet, as its X and Y. A geographic CRS
+// has no linear unit; its heights are metres. Both CRS must already be ensured.
+export function heightUnitFactor(fromCrs, toCrs) {
+  if (fromCrs === toCrs) return 1
+  return (metresPerCrsUnit(fromCrs) ?? 1) / (metresPerCrsUnit(toCrs) ?? 1)
+}
+
 // ── Registration ──────────────────────────────────────────────────────────────
 
 // Track what proj4 already knows so we don't re-register or re-fetch.
@@ -281,7 +347,47 @@ function setProjectionExtents(code, def, { extent, worldExtent } = {}) {
   if (ext) proj.setExtent(ext)
 }
 
+// Datum shifts for definitions that need a grid file WebSfM does not have: the EPSG
+// dataset's Helmert transformation to WGS 84 for that datum (position vector, metres,
+// arc-seconds, ppm), keyed by the grid file the definition names. Metre-level where the
+// grid is centimetre-level: crsDatumFallback says so, and the CRS picker warns.
+//   OSTN15 → OSGB36 (EPSG:1314), BETA2007 → DHDN (EPSG:1777), nzgd2kgrid → NZGD49
+//   (EPSG:1564), National 84 → AGD84 (EPSG:1236), the NAD27 → NAD83 grids → NAD27,
+//   conterminous US mean (EPSG:1173).
+const HELMERT_FOR_GRID = [
+  [/OSTN15/i, 'OSGB36', '446.448,-125.157,542.06,0.15,0.247,0.842,-20.489'],
+  [/BETA2007/i, 'DHDN', '598.1,73.7,418.2,0.202,0.045,-2.455,6.7'],
+  [/nzgd2kgrid/i, 'NZGD49', '59.47,-5.04,187.44,0.47,-0.1,1.024,-4.5993'],
+  [/National_?\s?84/i, 'AGD84', '-117.763,-51.51,139.061,0.292,0.443,0.277,-0.191'],
+  [/NTv2_0|CQ77NA83|May76v20|NB7783v2|conus|ntv1_can/i, 'NAD27', '-8,160,176'],
+]
+const datumFallbacks = new Map() // code → datum name, where the Helmert shift stands in
+
+// A definition with a mandatory grid shift we have a Helmert transformation for: the grid
+// replaced by it. → { def, datum } or null.
+export function helmertForGridDef(def) {
+  const m = /\+nadgrids=("[^"]+"|\S+)/.exec(def ?? '')
+  if (!m) return null
+  const grids = m[1].replace(/"/g, '').split(',')
+  const grid = grids.find((g) => !g.startsWith('@'))
+  if (!grid) return null
+  const hit = HELMERT_FOR_GRID.find(([re]) => re.test(grid))
+  if (!hit) return null
+  return { def: def.replace(m[0], `+towgs84=${hit[2]}`), datum: hit[1] }
+}
+
+/** The datum whose Helmert shift stands in for a grid file in `code`, or null. */
+export function crsDatumFallback(code) {
+  return datumFallbacks.get(code) ?? null
+}
+
 function applyDef(code, def, opts) {
+  // A grid shift proj4 cannot read: the EPSG Helmert transformation instead, if known.
+  const fallback = helmertForGridDef(def)
+  if (fallback) {
+    def = fallback.def
+    datumFallbacks.set(code, fallback.datum)
+  }
   defStrings.set(code, def)
   proj4.defs(code, def)
   register(proj4)
@@ -355,6 +461,28 @@ export async function ensureProjection(code, supplied = null) {
   applyDef(code, def)
   onFetchedDef?.(code, def)
   return true
+}
+
+// Whether `code` (ensured) transforms at all. proj4 cannot use a definition that names
+// a mandatory grid-shift file (`+nadgrids=…gsb`: NAD27, OSGB36, DHDN, NZGD49 …): every
+// transform returns NaN, with a note on the browser console only. Tried at the centre
+// of the CRS's area of use, there and back. → null when it works, else { grid } (the
+// grid file it names, or null).
+export function crsTransformProblem(code) {
+  const def = defStrings.get(code)
+  if (!def || code === 'EPSG:4326') return null
+  const world = dynamicInfoByCode.get(code)?.worldExtent ?? catalogByCode.get(code)?.worldExtent ?? utmWorldExtent(def)
+  const lon = world ? (world[0] + world[2]) / 2 : 0
+  const lat = world ? (world[1] + world[3]) / 2 : 0
+  try {
+    const [x, y] = proj4('EPSG:4326', code, [lon, lat])
+    const [a, b] = proj4(code, 'EPSG:4326', [x, y])
+    if ([x, y, a, b].every(Number.isFinite)) return null
+  } catch {
+    // reported below
+  }
+  const grids = /\+nadgrids=(\S+)/.exec(def)?.[1]?.split(',') ?? []
+  return { grid: grids.find((g) => !g.startsWith('@')) ?? null }
 }
 
 /** The proj4 definition `ensureProjection(code)` registered, or null. */

@@ -5,6 +5,7 @@ import init, {
   bundle_adjust,
   bundle_adjust_rs,
   bundle_adjust_rig,
+  bundle_adjust_held,
   compute_depth_map,
   plane_costs,
   undistort_brown_pixels,
@@ -14,6 +15,7 @@ import { isObservationList } from './baObservations.js'
 import { SFM_TUNING } from '../tuning.js'
 import { isKnownAerialFilmWidth, scanWidthPx, usesFormatWidth } from './filmFormat.js'
 import { isFisheyeModel } from './distortion.js'
+import { orientationNumber } from '../io/metadata.js'
 
 // Re-exported: the known-width list now lives with the sensor table's format helpers.
 export { isKnownAerialFilmWidth }
@@ -144,7 +146,9 @@ function sensorWidthFromDb(meta) {
 // 3=cm, 4=mm. Returns null when nothing usable is available.
 export function sensorWidthMm(meta) {
   const res = meta?.focalPlaneXRes
-  const w = meta?.width
+  // FocalPlaneXResolution is along the sensor's width: the displayed height of a photo
+  // decoded turned by 90° (EXIF orientation 5–8).
+  const w = orientationNumber(meta?.orientation) >= 5 ? meta?.height : meta?.width
   if (res && w) {
     const unitMm = meta?.focalPlaneResUnit === 3 ? 10 : meta?.focalPlaneResUnit === 4 ? 1 : 25.4
     const mm = (w / res) * unitMm
@@ -181,6 +185,10 @@ export function resolveK(meta, sensor = null) {
 
   // A focal in mm only — px focals are handled separately in path 1.
   const sensorFocalMm = sensor?.focal != null && sensor.focalUnit !== 'px' ? sensor.focal : null
+  // The photo is decoded turned by its EXIF orientation: for 5–8 (portrait from a
+  // landscape sensor) the sensor's width runs along the displayed height.
+  const turned = orientationNumber(meta?.orientation) >= 5
+  const alongSensorWidth = turned ? h : w
 
   // 1. Sensor with an explicit pixel focal — the edited table wins outright.
   if (sensor?.focal != null && sensor.focalUnit === 'px') {
@@ -196,7 +204,7 @@ export function resolveK(meta, sensor = null) {
   //    exists — for a ~9% focal error). When both are present the certificate wins, and
   //    the pitch is then only a cross-check.
   if (usesFormatWidth(sensor)) {
-    const fx = (sensorFocalMm / sensor.sensorWidthMm) * w
+    const fx = (sensorFocalMm / sensor.sensorWidthMm) * alongSensorWidth
     return { fx, fy: fx, cx, cy, source: `sensor table (${sensorFocalMm}mm, ${sensor.sensorWidthMm}mm format)` }
   }
 
@@ -234,7 +242,7 @@ export function resolveK(meta, sensor = null) {
   if (focalMm) {
     const sw = sensorWidthMm(meta)
     if (sw) {
-      const fx = (focalMm / sw) * w
+      const fx = (focalMm / sw) * alongSensorWidth
       return { fx, fy: fx, cx, cy, source: `focal ${focalMm}mm (sensor width ${sw.toFixed(1)}mm)` }
     }
   }
@@ -485,6 +493,10 @@ export async function solvePnp(pts3d, pts2d, K, opts = {}) {
 // p1, p2) and the result's intrinsics carry `p1`, `p2` too. Without it the call is the
 // pinhole-frame one: Brown coefficients in `intrinsics` are ignored.
 const REFINE_BIT = { f: 1, cxcy: 2, k1: 4, k2: 8, k3: 16, k4: 32, p: 256 }
+// bundle.rs `bundle_adjust_held` ▸ `hold_of_cam`: the refine bits with the principal point
+// and the decentring pair split per axis, so one entered value may be held alone.
+export const HOLD_BIT = { f: 1, cx: 2, cy: 512, k1: 4, k2: 8, k3: 16, k4: 32, readout: 64, rig: 128, p1: 256, p2: 1024 }
+export const HOLD_LENS = 1 | 2 | 512 | 4 | 8 | 16 | 32 | 256 | 1024
 // Parse a refine-terms string into the crate's bitmask. Unknown / 'none' tokens
 // contribute nothing (so 'none', '', undefined → 0).
 export function refineModeMask(spec) {
@@ -546,6 +558,7 @@ export function baSolverFlat(solver = {}, { lensSigma = false } = {}) {
     memoryMb,
     sigmaUnits,
     loss,
+    controlHuber,
   } = solver ?? {}
   // pcgPreconditioner: 'jacobi' (default) | 'ic0' (block incomplete Cholesky, opt-in).
   // direct: a sparse block Cholesky wherever PCG would run (bundle.rs, sparse_chol.rs).
@@ -572,6 +585,8 @@ export function baSolverFlat(solver = {}, { lensSigma = false } = {}) {
     num(memoryMb),
     sigmaUnits === true ? 1 : sigmaUnits === false ? 0 : NaN,
     BA_LOSS_SLOT[loss] ?? NaN,
+    // Slot 13: the control's robust threshold factor (bundle/solve.rs `control`).
+    num(controlHuber),
   )
 }
 
@@ -590,17 +605,25 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
   const threaded = await threadedWasm((opts.solver ?? SFM_TUNING.baSolver)?.threads ?? 0)
   const rsCams = cameras.some((c) => c?.rs?.h > 0)
   const rig = opts.rig?.captureOf?.some((c) => c >= 0) ? opts.rig : null
-  const adjust = rig
+  // `holdOfCam`: per camera, the terms its group keeps at the seed (HOLD_BIT bits; the
+  // Sensors table's Fixed ticks, a group whose calibration Auto keeps). Only a call that
+  // holds something goes to bundle_adjust_held; the others run exactly as before.
+  const holdFlat = opts.holdOfCam?.some((h) => h > 0) ? Uint32Array.from(opts.holdOfCam, (h) => h >>> 0) : null
+  const adjust = holdFlat
     ? threaded
-      ? threaded.bundle_adjust_rig
-      : bundle_adjust_rig
-    : rsCams
+      ? threaded.bundle_adjust_held
+      : bundle_adjust_held
+    : rig
       ? threaded
-        ? threaded.bundle_adjust_rs
-        : bundle_adjust_rs
-      : threaded
-        ? threaded.bundle_adjust
-        : bundle_adjust
+        ? threaded.bundle_adjust_rig
+        : bundle_adjust_rig
+      : rsCams
+        ? threaded
+          ? threaded.bundle_adjust_rs
+          : bundle_adjust_rs
+        : threaded
+          ? threaded.bundle_adjust
+          : bundle_adjust
   const {
     maxIters = 30,
     refineIntrinsics = 'none',
@@ -769,10 +792,12 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
   for (const c of fixedCams ?? []) if (c >= 0 && c < nCam) fixedMask[c] = 1
 
   // bundle.rs `rs_flat`: [vx, vy, vz, h, τ0] per camera, h 0 for a global shutter.
-  const rsFlat = new Float64Array(rsCams ? nCam * 5 : 0)
+  // [vx, vy, vz, h, τ0, axis]: the readout axis in the decoded photo (geometry.js
+  // readoutFraction), 0 rows when it carries none.
+  const rsFlat = new Float64Array(rsCams ? nCam * 6 : 0)
   if (rsCams)
     cameras.forEach(({ rs }, c) => {
-      if (rs?.h > 0) rsFlat.set([rs.v[0], rs.v[1], rs.v[2], rs.h, rs.tau ?? 0], c * 5)
+      if (rs?.h > 0) rsFlat.set([rs.v[0], rs.v[1], rs.v[2], rs.h, rs.tau ?? 0, rs.axis ?? 0], c * 6)
     })
 
   const tCall = performance.now()
@@ -792,7 +817,18 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
     baSolverFlat(solver, { lensSigma }),
     fixedMask,
     fisheyeFlat,
-    ...(rig ? [rsFlat, rig.captureOf, rigOffsetFlat(rig.offsets, nCam)] : rsCams ? [rsFlat] : []),
+    ...(holdFlat
+      ? [
+          rsFlat,
+          rig ? Int32Array.from(rig.captureOf) : new Int32Array(0),
+          rig ? rigOffsetFlat(rig.offsets, nCam) : new Float32Array(0),
+          holdFlat,
+        ]
+      : rig
+        ? [rsFlat, rig.captureOf, rigOffsetFlat(rig.offsets, nCam)]
+        : rsCams
+          ? [rsFlat]
+          : []),
   )
   const ms = performance.now() - tCall
   // Layout: cameras(nCam×12), points(nPts×3), intrinsics(nCam×8 = fx,fy,cx,cy,k1,k2,k3,k4;
@@ -872,11 +908,19 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
     return intrinsics[c]?.fisheye ? { ...k, fisheye: true, fisheyeTerms: intrinsics[c].fisheyeTerms } : k
   })
 
+  // The control the solve weighed less (bundle/problem.rs control_delta: the same rule
+  // on the same start), for the caller's log.
+  const controlDownweighted =
+    anchorFlat.length || cameraPriorFlat.length
+      ? controlOutliers(camFlat, ptsFlat, anchorFlat, anchorWFlat, cameraPriorFlat, solver?.controlHuber ?? 3)
+      : null
+
   return {
     cameras: outCameras,
     points3d: outPoints,
     pos: outPos,
     intrinsics: outIntrinsics,
+    ...(controlDownweighted?.anchors.length || controlDownweighted?.priors.length ? { controlDownweighted } : {}),
     costBefore,
     costAfter,
     costTrace,
@@ -888,6 +932,43 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
     threads: threaded ? threadedThreads : 1,
     ...(readout ? { readout } : {}),
   }
+}
+
+// Which GCP anchors and camera-centre priors start past the control's Huber threshold
+// (bundle/problem.rs control_lengths / control_delta, replicated on the flat inputs the
+// crate gets): → { delta, anchors: [anchor index], priors: [camera index] }.
+export function controlOutliers(camFlat, ptsFlat, anchorFlat, anchorWFlat, priorFlat, factor = 3) {
+  const lengths = [],
+    who = []
+  const mahal = (d, W) => {
+    let s = 0
+    for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) s += d[a] * W[3 * a + b] * d[b]
+    return Math.sqrt(Math.max(0, s))
+  }
+  for (let i = 0; 4 * i < anchorFlat.length; i++) {
+    const pi = anchorFlat[4 * i]
+    const d = [0, 1, 2].map((k) => ptsFlat[3 * pi + k] - anchorFlat[4 * i + 1 + k])
+    lengths.push(mahal(d, anchorWFlat.subarray(9 * i, 9 * i + 9)))
+    who.push(['anchors', i])
+  }
+  for (let i = 0; 31 * i < priorFlat.length; i++) {
+    const b = 31 * i,
+      ci = priorFlat[b],
+      c = 12 * ci
+    const R = (r, k) => camFlat[c + 3 * r + k]
+    const C = [0, 1, 2].map((k) => -(R(0, k) * camFlat[c + 9] + R(1, k) * camFlat[c + 10] + R(2, k) * camFlat[c + 11]))
+    const d = [0, 1, 2].map((k) => C[k] - priorFlat[b + 1 + k])
+    lengths.push(mahal(d, priorFlat.subarray(b + 4, b + 13)))
+    who.push(['priors', ci])
+  }
+  const out = { delta: Infinity, anchors: [], priors: [] }
+  if (!(factor > 0) || !lengths.length) return out
+  const sorted = [...lengths].sort((a, b) => a - b)
+  out.delta = Math.max(3, factor * sorted[Math.floor(sorted.length / 2)])
+  lengths.forEach((m, j) => {
+    if (m > out.delta) out[who[j][0]].push(who[j][1])
+  })
+  return out
 }
 
 // The source views packed as mvs.rs (compute_depth_map, plane_costs) takes them: pixels,

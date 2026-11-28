@@ -69,7 +69,9 @@ export const useProjectsStore = defineStore('projects', () => {
     if (!p || !isPersisting.value || p.crsDefs?.[code] === def) return
     p.crsDefs = { ...p.crsDefs, [code]: def }
     const crsDefs = p.crsDefs
-    opfs.updateProject(p.id, (data) => ({ ...data, crsDefs })).catch(() => {})
+    opfs
+      .updateProject(p.id, (data) => ({ ...data, crsDefs }))
+      .catch((err) => log(`Saving the project's CRS definition failed: ${err?.message ?? err}`, 'warn', 'Project'))
   })
 
   // True when there is an open project AND OPFS is usable — the single gate every
@@ -669,7 +671,7 @@ export const useProjectsStore = defineStore('projects', () => {
     // has (Project settings shows it).
     if (res && !res.cancelled) {
       project.lastExportedAt = new Date().toISOString()
-      await saveIndex().catch(() => {})
+      await saveIndex().catch((err) => log(`Saving the export date failed: ${err?.message ?? err}`, 'warn', 'Project'))
     }
     return res
   }

@@ -1,3 +1,4 @@
+import { gridPlace, opkAtFrameOrigin } from './cameraEstimated.js'
 import { isGeographic, localMetricFrame, transform, metresPerCrsUnit } from '../crs.js'
 import { buildMetricFrame, gridToLocal } from '../products/localFrame.js'
 import { opkMatrix } from '../footprint.js'
@@ -177,7 +178,20 @@ export function buildCameraPriors(poses, images, crs, { surveyFrame = null, leve
   // unit (a ftUS state plane keeps feet). Thresholds and defaults stated in metres, and
   // the lever arm, are converted with it (surveyGradePositions, surveyConstraints.js).
   const unitsPerMetre = metricPositions != null ? 1 : 1 / (metresPerCrsUnit(crs) ?? 1)
-  return usable.map(({ pose, uuid }, i) => {
+  // Imported and EXIF angles are against grid north and the vertical at each camera; the
+  // survey frame keeps its origin's axes for the whole block (localFrame.js), so an
+  // orientation prior is turned into those (the export turns them back, opkAtCameraGrid).
+  // Tenths of a degree across a large block: it matters for INS-grade angles.
+  let toFrameAxes = (p) => p
+  if (surveyFrame && metricPositions == null && usable.some(({ pose }) => Number.isFinite(pose.omega))) {
+    const toLonLat = (xy) => transform(xy, crs, 'EPSG:4326'),
+      fromLonLat = (ll) => transform(ll, 'EPSG:4326', crs)
+    const origin = gridPlace(surveyFrame.e0, surveyFrame.n0, toLonLat, fromLonLat)
+    toFrameAxes = (p) =>
+      Number.isFinite(p.omega) ? opkAtFrameOrigin(p, gridPlace(p.x, p.y, toLonLat, fromLonLat), origin) : p
+  }
+  return usable.map(({ pose: raw, uuid }, i) => {
+    const pose = toFrameAxes(raw)
     const [gx, gy] = metricPositions?.[i] ?? [pose.x, pose.y]
     const geographic = metricPositions != null
     const gz = geographic && Number.isFinite(pose.altitudeMeters) ? pose.altitudeMeters : pose.z

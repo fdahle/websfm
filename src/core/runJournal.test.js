@@ -154,3 +154,13 @@ describe('holding a run for a test (_holdAt)', () => {
     )
   })
 })
+
+describe('journalSettings and the machine', () => {
+  it('leaves the memory budget and the GPU choice out, so a continued run takes today’s', async () => {
+    const { journalSettings, journalKey } = await import('./runJournal.js')
+    const a = journalSettings({ quality: 'high', useGpu: true, memBudgetBytes: 8e9, _holdAt: { phase: 'x' } })
+    expect(a).toEqual({ quality: 'high' })
+    const b = journalSettings({ quality: 'high', useGpu: false, memBudgetBytes: 2e9 })
+    expect(journalKey({ settings: a })).toBe(journalKey({ settings: b }))
+  })
+})

@@ -57,6 +57,7 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
     ortho,
     denseSummary,
     meshSources,
+    canGeoreference,
   } = storeToRefs(useReconstructionStore())
   // The main dense cloud / mesh when the pipeline built it: what Dense Model and Build
   // Mesh produced last (a build makes its output the main one).
@@ -113,6 +114,8 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
       memBudgetBytes: workflowMemBudgetBytes.value,
       ramBudgetBytes: workflowRamBudgetBytes.value,
       mergeCell: denseSummary.value?.mergeCell ?? 0,
+      // Build DEM / Orthophoto Frame Auto: the project CRS where the dialog would open on it.
+      georeferenced: !!canGeoreference.value,
       ...(autoPairing
         ? {
             posedImageCount: posedImageCount?.value ?? 0,

@@ -1,3 +1,4 @@
+import { prefGet, prefSet } from '../utils/localPrefs.js'
 import { ref, computed } from 'vue'
 
 // Shared state for the mobile / touch-device warning (see MobileWarning.vue).
@@ -38,7 +39,7 @@ function detectMobile() {
   return false
 }
 
-const acknowledged = ref(localStorage.getItem(STORAGE_KEY) === 'true')
+const acknowledged = ref(prefGet(STORAGE_KEY) === 'true')
 const isMobile = detectMobile()
 
 export function useMobileWarning() {
@@ -47,12 +48,12 @@ export function useMobileWarning() {
 
   function acknowledge() {
     acknowledged.value = true
-    localStorage.setItem(STORAGE_KEY, 'true')
+    prefSet(STORAGE_KEY, 'true')
   }
   // Settings toggle: "Warn on mobile devices" — on ⇒ not acknowledged.
   function setEnabled(v) {
     acknowledged.value = !v
-    localStorage.setItem(STORAGE_KEY, String(!v))
+    prefSet(STORAGE_KEY, String(!v))
   }
 
   return {

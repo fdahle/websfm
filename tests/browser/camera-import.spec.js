@@ -33,7 +33,7 @@ test('camera positions keep the height datum chosen in the import dialog', async
   await projectWithPhotos(page, ['a.jpg', 'b.jpg'])
   const csv = ['image,lon,lat,h', 'a.jpg,6.5418,46.6532,612.40', 'b.jpg,6.5421,46.6534,612.95'].join('\n')
 
-  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('tab', { name: 'Import', exact: true }).click()
   const chooser = page.waitForEvent('filechooser')
   await page
     .locator('.ribbon')
@@ -73,7 +73,7 @@ for (const { command, name, dialogName } of [
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     await projectWithPhotos(page, ['a.jpg'])
-    await page.getByRole('button', { name: 'Import', exact: true }).click()
+    await page.getByRole('tab', { name: 'Import', exact: true }).click()
     const chooser = page.waitForEvent('filechooser')
     await page.locator('.ribbon').getByRole('button', { name: command }).click()
     const csv = 'name,x,y,z\na.jpg,1,2,3'

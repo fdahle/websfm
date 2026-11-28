@@ -853,8 +853,23 @@ function* planSteps(maps, opts, onLog, hooks) {
   }
   const tiled = slabs.length > 1
   // A slab also accumulates a halo as wide as the isolated-cell search, so every
-  // neighbour of its own cells is exactly as occupied as in a single pass.
-  const halo = tiled && removeIsolated ? DENSE_TUNING.isolatedRadius : 0
+  // neighbour of its own cells is exactly as occupied as in a single pass. With Point
+  // position "mean" a point moves along its ray to the mean depth of the agreeing views,
+  // at most the depth tolerance of its depth (× 1.5 for an off-axis ray), so it may land in
+  // the next slab: that slab must check the pixel too, or the point is lost. The farthest
+  // depth is bounded by the farthest corner of the scene bounds from any camera.
+  let meanHalo = 0
+  if (tiled && gates.meanPosition && hasBounds) {
+    let far = 0
+    for (const m of maps) {
+      const c = cameraCenter(m)
+      for (const x of [bounds.minX, bounds.maxX])
+        for (const y of [bounds.minY, bounds.maxY])
+          for (const z of [bounds.minZ, bounds.maxZ]) far = Math.max(far, Math.hypot(x - c[0], y - c[1], z - c[2]))
+    }
+    meanHalo = Math.ceil((1.5 * depthTolRel * far) / mergeCell) + 1
+  }
+  const halo = tiled ? Math.max(removeIsolated ? DENSE_TUNING.isolatedRadius : 0, meanHalo) : 0
   // A slab visits only the maps with a pixel past the cost gate that lands in it or
   // its halo; a map with none is visited once, by the first slab, for the cull
   // accounting. With each map's slice corners a slab's visit list is its whole

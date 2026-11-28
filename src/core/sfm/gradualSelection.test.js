@@ -6,6 +6,7 @@ import {
   sparsePointMetrics,
   selectedSparseIndices,
   refineSparseSelection,
+  anchorSparseModel,
   optimizeCameras,
 } from './gradualSelection.js'
 import { SparsePoints } from './sparsePoints.js'
@@ -217,6 +218,42 @@ it('holds the refinement to GCP anchors and camera priors (survey frame = 2×SfM
     expect(marks.length).toBe(9)
     for (const o of marks) expect(o.weightX ?? 1).not.toBe(1 / 16)
   }
+})
+
+it('anchorSparseModel holds every camera of a finished model to its control, every point kept', async () => {
+  const cams = new Map([
+    ['a', { R, t: [0, 0, 0], K }],
+    ['b', { R, t: [-1, 0, 0], K }],
+    ['c', { R, t: [0, -1, 0], K }],
+  ])
+  const proj = (cam, [x, y, z]) => [(100 * (x + cam.t[0])) / (z + cam.t[2]), (100 * (y + cam.t[1])) / (z + cam.t[2])]
+  const world = Array.from({ length: 9 }, (_, i) => [i / 10 - 0.4, (i % 3) / 10, 10 + (i % 2)])
+  const pts = SparsePoints.fromRecords(
+    world.map((w, i) => ({
+      x: w[0],
+      y: w[1],
+      z: w[2],
+      color: [1, 2, 3],
+      views: new Map([...cams.keys()].map((id) => [id, i])),
+      viewsPx: new Map([...cams].map(([id, c]) => [id, proj(c, w)])),
+    })),
+  )
+  const cameraPriors = [...cams].map(([uuid, c]) => ({
+    uuid,
+    x: -c.t[0],
+    y: -c.t[1],
+    z: -c.t[2],
+    accuracyX: 0.05,
+    accuracyY: 0.05,
+    accuracyZ: 0.1,
+  }))
+  const solver = vi.fn(async (c, intr, p) => ({ cameras: c, pos: p.slice(), costBefore: 1, costAfter: 1.05 }))
+  const result = await anchorSparseModel(cams, pts, solver, { cameraPriors })
+  expect(solver.mock.calls[0][4].cameraPriors).toHaveLength(3)
+  expect(solver.mock.calls[0][4].refineIntrinsics).toBe('none')
+  expect(result.points).toHaveLength(9)
+  // Nothing to hold it to: refused, the model unchanged.
+  await expect(anchorSparseModel(cams, pts, solver, {})).rejects.toThrow(/No GCPs or camera positions/)
 })
 
 it('optimizeCameras frees focal per sensor, keeps every point and pins the pinhole invariant', async () => {
@@ -524,4 +561,73 @@ it('optimizeCameras with the full lens takes a view undistorted by two lenses ba
     })
   }
   expect(worst).toBeLessThan(5e-4)
+})
+
+it('a re-solve keeps the DEM hold and the camera rig the model was solved with', async () => {
+  const cams = new Map([
+    ['a', { R, t: [0, 0, 0], K }],
+    ['b', { R, t: [-1, 0, 0], K }],
+    ['c', { R, t: [0, -1, 0], K }],
+  ])
+  const proj = (cam, [x, y, z]) => [(100 * (x + cam.t[0])) / (z + cam.t[2]), (100 * (y + cam.t[1])) / (z + cam.t[2])]
+  const world = Array.from({ length: 40 }, (_, i) => [(i % 8) / 4 - 1, Math.floor(i / 8) / 4 - 0.5, 10])
+  const pts = SparsePoints.fromRecords(
+    world.map((w, i) => ({
+      x: w[0],
+      y: w[1],
+      z: w[2],
+      color: [1, 2, 3],
+      views: new Map([...cams.keys()].map((id) => [id, i])),
+      viewsPx: new Map([...cams].map(([id, c]) => [id, proj(c, w)])),
+    })),
+  )
+  // A flat reference at z = 10 in a survey frame equal to the model's.
+  const grid = { x0: -5, y0: -5, dx: 1, dy: 1, w: 11, h: 11, z: new Float32Array(121).fill(10) }
+  const demHold = {
+    grid,
+    sigma: 0.5,
+    absolute: true,
+    sim: {
+      scale: 1,
+      R: [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ],
+      t: [0, 0, 0],
+    },
+  }
+  const rig = {
+    captureOf: { a: 0, b: 0, c: 1 },
+    offsets: {
+      b: {
+        R: [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1],
+        ],
+        t: [-1, 0, 0],
+      },
+    },
+  }
+  const solver = vi.fn(async (c, intr, p) => ({ cameras: c, pos: p.slice(), costBefore: 1, costAfter: 1.05 }))
+  const result = await anchorSparseModel(cams, pts, solver, {
+    cameraPriors: [...cams].map(([uuid, c]) => ({
+      uuid,
+      x: -c.t[0],
+      y: -c.t[1],
+      z: -c.t[2],
+      accuracyX: 0.05,
+      accuracyY: 0.05,
+      accuracyZ: 0.1,
+    })),
+    demHold,
+    rig,
+  })
+  const opts = solver.mock.calls[0][4]
+  expect(opts.gcpAnchors.length).toBeGreaterThan(20)
+  expect([...opts.rig.captureOf]).toEqual([0, 0, 1])
+  expect(opts.rig.offsets[1].t).toEqual([-1, 0, 0])
+  expect(result.constraints).toMatchObject({ rig: true })
+  expect(result.constraints.demAnchors).toBeGreaterThan(20)
 })

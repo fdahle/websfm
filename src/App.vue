@@ -1,4 +1,5 @@
 <script setup>
+import { prefGet, prefSet } from './utils/localPrefs.js'
 import { useRebuildOffer } from './composables/useRebuildOutdated.js'
 import { flushPersistence, pendingPersistence, persistenceFailures } from './utils/persistence.js'
 import { ref, computed, reactive, watch, onMounted, nextTick, defineAsyncComponent } from 'vue'
@@ -580,8 +581,8 @@ const ribbonRef = ref(null)
 
 // Open until the user closes it: a new user sees what a run is doing (and the log a bug
 // report needs) without first finding the toggle.
-const consoleOpen = ref(localStorage.getItem('consoleOpen') !== 'false')
-watch(consoleOpen, (v) => localStorage.setItem('consoleOpen', v))
+const consoleOpen = ref(prefGet('consoleOpen') !== 'false')
+watch(consoleOpen, (v) => prefSet('consoleOpen', v))
 const devConsoleRef = ref(null)
 // Cmd/Ctrl-K: open the console (if closed) and put the cursor in its prompt.
 function focusConsole() {

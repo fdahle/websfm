@@ -177,7 +177,7 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
         angle = new Float64Array(agree.length),
         // Σ over the agreeing views of their surface depth on this pixel's ray, for a
         // point at the mean of the views (Point position); not allocated without it.
-        dsum = meanPosition ? new Float32Array(agree.length) : null,
+        dsum = meanPosition ? new Float64Array(agree.length) : null, // a double, as the resident sum
         nsum = meanPosition ? new Uint8Array(agree.length) : null,
         // The maps the pixel's point falls inside (in front, within the frame), for
         // the two-photo rule (fusionSlabSteps needHere).
@@ -437,6 +437,19 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
   const camCenters = cams.map((c) => cameraCenter(c))
   // The views each reference may compare with (fusionViews; null = every map).
   const viewSets = plan.views ? plan.views.map((v) => (v ? new Set(v) : null)) : null
+  // Each reference's views, nearest camera first, as the streamed path walks them
+  // (fuseDepthMapsStreamed ▸ candidatesOf): a pixel's comparisons stop once it settles,
+  // and Point position "mean" averages the views counted until then, so both paths must
+  // count them in one order to fuse the same points.
+  const viewOrder = cams.map((_, mi) => {
+    const c = camCenters[mi]
+    const d2 = (ci) =>
+      (camCenters[ci][0] - c[0]) ** 2 + (camCenters[ci][1] - c[1]) ** 2 + (camCenters[ci][2] - c[2]) ** 2
+    const list = []
+    for (let ci = 0; ci < cams.length; ci++) if (ci !== mi && !(viewSets?.[mi] && !viewSets[mi].has(ci))) list.push(ci)
+    const dist = new Map(list.map((ci) => [ci, d2(ci)]))
+    return Int32Array.from(list.sort((a, b) => dist.get(a) - dist.get(b) || a - b))
+  })
   let lastEmit = 0
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
 
@@ -554,10 +567,10 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
             maxAngle = checks ? checks.angle[idx] : 0,
             dsum = checks?.dsum ? checks.dsum[idx] : 0,
             nsum = checks?.nsum ? checks.nsum[idx] : 0
-          const allowed = viewSets?.[mi]
-          for (let ci = 0; ci < cams.length && !checks; ci++) {
+          const order = viewOrder[mi]
+          for (let oi = 0; oi < order.length && !checks; oi++) {
+            const ci = order[oi]
             const c = cams[ci]
-            if (c.m === m || (allowed && !allowed.has(ci))) continue
             const p = project(c, P.x, P.y, P.z)
             if (!p) continue
             const cu = Math.round(p.u),

@@ -45,7 +45,7 @@ test('a changed model offers Rebuild Outdated, whose workflow rebuilds the produ
   await openFixture(page)
   // The project was saved with its DEM and orthophoto outdated (built in a georeference
   // it no longer has): the command can rebuild them, but that is not news, so no offer.
-  await page.getByRole('button', { name: 'Reconstruct', exact: true }).click()
+  await page.getByRole('tab', { name: 'Reconstruct', exact: true }).click()
   const command = page.locator('.ribbon').getByRole('button', { name: /Rebuild\s*Outdated/ })
   await expect(command).toBeEnabled()
   await page.waitForTimeout(500)

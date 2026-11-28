@@ -883,25 +883,28 @@ export function crsTagInfo(source) {
   return { crs, code, geographic }
 }
 
+// VerticalCSTypeGeoKey for a height datum of core/verticalDatum.js (the codes the
+// import reads back, workers/ops/io.js readVerticalDatum); null for one without a code.
+const VERTICAL_CS = { 'ellipsoidal': 4979, 'geoid:EGM96': 5773, 'geoid:EGM2008': 3855 }
+// VerticalUnitsGeoKey: EPSG linear units by the frame's unit.
+const VERTICAL_UNITS = { 'm': 9001, 'ft': 9002, 'US-ft': 9003 }
+
 // GeoKeyDirectory entries for an EPSG code (or a bare geotransform when unknown).
 // loc=0 → value stored inline in the directory. Codes: 1024 GTModelType (1=proj,
 // 2=geographic, 32767=user-defined), 1025 GTRasterType (1=PixelIsArea), 3072
-// ProjectedCSType, 2048 GeographicType.
-export function geoKeysForEpsg(code, geographic) {
+// ProjectedCSType, 2048 GeographicType, 4096 VerticalCSType, 4099 VerticalUnits.
+// `vertical` (a DEM's): { datum, unit } — the heights' datum and linear unit, so the
+// file re-imports with its datum instead of `unknown`. Keys stay in ascending order.
+export function geoKeysForEpsg(code, geographic, vertical = null) {
   if (!code)
     return [
       [1024, 0, 1, 32767],
       [1025, 0, 1, 1],
     ]
+  const vcs = VERTICAL_CS[vertical?.datum] ?? null
+  const vunit = VERTICAL_UNITS[vertical?.unit ?? (vcs ? 'm' : '')] ?? null
+  const v = [...(vcs ? [[4096, 0, 1, vcs]] : []), ...(vcs && vunit ? [[4099, 0, 1, vunit]] : [])]
   return geographic
-    ? [
-        [1024, 0, 1, 2],
-        [1025, 0, 1, 1],
-        [2048, 0, 1, code],
-      ]
-    : [
-        [1024, 0, 1, 1],
-        [1025, 0, 1, 1],
-        [3072, 0, 1, code],
-      ]
+    ? [[1024, 0, 1, 2], [1025, 0, 1, 1], [2048, 0, 1, code], ...v]
+    : [[1024, 0, 1, 1], [1025, 0, 1, 1], [3072, 0, 1, code], ...v]
 }

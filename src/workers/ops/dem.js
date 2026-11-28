@@ -172,7 +172,11 @@ export function makeDemOps() {
         gdalNoData: 'nan',
         pixelScale: [geom.gsd, geom.gsd, 0],
         tiepoint: [0, 0, 0, geom.originX, geom.originY, 0],
-        geoKeys: geoKeysForEpsg(tags.code, tags.geographic),
+        // The heights' datum and unit (settings.verticalDatum: the georeference's).
+        geoKeys: geoKeysForEpsg(tags.code, tags.geographic, {
+          datum: settings.verticalDatum,
+          unit: tags.geographic ? 'm' : frame.unit,
+        }),
       },
       { blockSize: DEM_BLOCK, compress: deflateTile, previewMaxDim: DEM_PLANE_MAX },
     )

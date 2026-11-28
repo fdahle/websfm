@@ -53,6 +53,32 @@ describe('bounded map loading', () => {
       expect(actual.summary).toEqual(expected.summary)
     },
   )
+  // Point position "mean" averages the views counted until a pixel settles, so the order
+  // the views are walked in reaches the points. Noisy depths and cameras listed far,
+  // near, far, near: the resident and streamed paths must still fuse the same cloud.
+  it('fusion with Point position "mean" agrees on noisy maps whatever the camera order', async () => {
+    const xs = [1.25, 0, 1, 0.25, 1.5]
+    const ms = xs.map((x, j) => {
+      const m = maps()[0]
+      const noise = (i) => {
+        const v = Math.sin(12.9898 * i + 37.719 * j) * 43758.5453
+        return 2 * (v - Math.floor(v)) - 1
+      }
+      return {
+        ...m,
+        uuid: String(j),
+        t: [-x, 0, 10],
+        depth: Float32Array.from(m.depth, (d, i) => (d > 0 ? d * (1 + 0.003 * noise(i)) : 0)),
+      }
+    })
+    const opts = { position: 'mean', minViews: 2, removeIsolated: false, mergeCell: 0 }
+    const entries = files(ms),
+      expected = fuseDepthMaps(ms, opts)
+    const actual = await fuseDepthMapsStreamed(entries, (i) => readDepthFiles(entries[i]), opts)
+    expect(actual.length).toBeGreaterThan(0)
+    expect(actual.length).toBe(expected.length)
+    expect([...actual]).toEqual([...expected])
+  })
   // The plan's pre-passes split over workers (hooks.runBatch, workers/ops/dense.js
   // `mode: 'prepass'`): each share run on its own, the parts merged in map order, give
   // the plan — and so the cloud — of the single run, untiled and in slabs.
@@ -246,6 +272,27 @@ describe('bounded map loading', () => {
     joined.nrm = nrm
     expect(rows(joined)).toEqual(rows(one))
     expect({ ...streamed.summary, slabs: 1 }).toEqual(one.summary)
+  })
+  // Point position "mean" moves a point along its ray to the agreeing views' mean depth,
+  // which can carry it into the next slab; with isolated-cell removal off there is no
+  // halo of its own, so that slab must still check the pixel (fusionPlan.js meanHalo).
+  it('over budget, "mean" points that cross a slab boundary are kept', () => {
+    const noisy = (m, j) => ({
+      ...m,
+      depth: Float32Array.from(m.depth, (d, i) => {
+        const v = Math.sin(12.9898 * i + 37.719 * j) * 43758.5453
+        return d > 0 ? d * (1 + 0.006 * (2 * (v - Math.floor(v)) - 1)) : 0
+      }),
+    })
+    const ms = [...maps(), ...maps().map((m, j) => ({ ...m, uuid: `far${j}`, t: [m.t[0] - 30, 0, 10] }))].map(noisy)
+    const opts = { position: 'mean', removeIsolated: false, mergeCell: 0.02 }
+    const one = fuseDepthMaps(ms, opts)
+    const tiled = fuseDepthMaps(ms, {
+      ...opts,
+      memBudgetBytes: slabBudget(fuseDepthMaps(ms, { ...opts, memBudgetBytes: 1, autoStep: false }).refused, 5),
+    })
+    expect(tiled.summary.slabs).toBeGreaterThan(2)
+    expect(rows(tiled)).toEqual(rows(one))
   })
   it.each([{}, { removeIsolated: false, mergeCell: 0.2 }])(
     'a plan split over workers, slab by slab, fuses the identical cloud: %j',

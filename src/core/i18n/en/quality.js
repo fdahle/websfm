@@ -41,7 +41,7 @@ export default {
       '{cm, number, ::.0} cm, and the residuals do not show it. Use GCPs as control, or a calibration from a block ' +
       'flown with control (<strong>Import ▸ Calibration</strong>, or Use for next run on the group’s Estimated ' +
       'values in the Sensor table).',
-    fitRms: 'Dense warp fit RMS',
+    fitRms: 'Lens correction fit, RMS',
     fitRmsValue: '{v, number, ::.000} px',
     term: '{v, number, ::.0000}',
     termP: '{v, number, ::.00000}',
@@ -57,7 +57,7 @@ export default {
       photos: 'photos',
       tiePoints: 'Tie points',
       count: '{n, number}',
-      reprojMedian: 'Reprojection median',
+      reprojMedian: 'Reprojection median (photo px)',
       reprojP95: 'Reprojection P95',
       reprojMax: 'Reprojection max',
       observations: 'Observations',

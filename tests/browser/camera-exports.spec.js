@@ -75,7 +75,7 @@ test('camera poses and calibration export through their dialogs', async ({ page 
   })
 
   const open = async (button, title) => {
-    await page.getByRole('button', { name: 'Export', exact: true }).click()
+    await page.getByRole('tab', { name: 'Export', exact: true }).click()
     await page.locator('.ribbon').getByRole('button', { name: button }).click()
     return page.getByRole('dialog', { name: title })
   }

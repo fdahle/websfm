@@ -68,6 +68,13 @@ export function useQualityReport() {
   const nameByUuid = computed(() => new Map(imagesStore.images.map((im) => [im.uuid, im.name])))
   const projects = useProjectsStore()
   const crsUnit = computed(() => linearCrsUnit(projects.currentCrs))
+  // The georeference's height datum, in words for the report.
+  const verticalDatumLabel = () => {
+    const d = recon.validGeoref?.verticalDatum ?? 'unknown'
+    if (d === 'unknown') return 'in an undeclared vertical datum'
+    if (d === 'ellipsoidal') return 'ellipsoidal'
+    return d.startsWith('geoid:') ? `above the ${d.slice(6)} geoid` : d
+  }
 
   // Heavy per-model statistics, computed once per model and shared by every section,
   // the export and the digest (core/eval/sparseStats.js memoises on the model's
@@ -417,19 +424,34 @@ export function useQualityReport() {
           { key: 'name', label: 'Point' },
           { key: 'role', label: 'Role' },
           { key: 'views', label: 'Views', align: 'right' },
+          { key: 'dx', label: 'ΔX', align: 'right' },
+          { key: 'dy', label: 'ΔY', align: 'right' },
+          { key: 'dz', label: 'ΔZ', align: 'right' },
           { key: 'dTotal', label: 'Δ total', align: 'right' },
+          { key: 'reproj', label: 'Image RMS px', align: 'right' },
           { key: 'normalized', label: 'Normalized', align: 'right' },
           { key: 'loo', label: 'LOO Δ', align: 'right' },
         ],
-        rows: gcpReport.map((g) => ({
-          name: g.name,
-          role: ROLE_LABEL[g.role] ?? 'Control',
-          views: g.viewCount,
-          dTotal: f2(g.dTotal, 3),
-          normalized: g.normalized == null ? '—' : `${g.normalized.toFixed(2)}σ`,
-          loo: f2(g.looTotal, 3),
-        })),
-        note: `Checkpoints are independent; leave-one-out (LOO) predicts each control from the others. Normalized residuals divide by the residual's own uncertainty (${crsUnit.value}): a control's declared covariance less what the fit absorbs, a checkpoint's or a LOO prediction's declared covariance plus the fit's own.`,
+        rows: gcpReport.map((g) => {
+          const px = (g.observations ?? []).map((o) => o.reprojPx).filter(Number.isFinite)
+          return {
+            name: g.name,
+            role: ROLE_LABEL[g.role] ?? 'Control',
+            views: g.viewCount,
+            dx: f2(g.dx, 3),
+            dy: f2(g.dy, 3),
+            dz: f2(g.dz, 3),
+            dTotal: f2(g.dTotal, 3),
+            reproj: px.length ? Math.sqrt(px.reduce((a, v) => a + v * v, 0) / px.length).toFixed(2) : '—',
+            normalized: g.normalized == null ? '—' : `${g.normalized.toFixed(2)}σ`,
+            loo: f2(g.looTotal, 3),
+          }
+        }),
+        note:
+          `In ${projects.currentCrs} (${crsUnit.value}), heights ${verticalDatumLabel()}; ` +
+          `ΔX, ΔY on the ground (grid ÷ scale factor k = ${(gcpReport.find((g) => g.k)?.k ?? 1).toFixed(6)}). ` +
+          'Image RMS: the mark against the triangulated point, over its photos. ' +
+          `Checkpoints are independent; leave-one-out (LOO) predicts each control from the others. Normalized residuals divide by the residual's own uncertainty (${crsUnit.value}): a control's declared covariance less what the fit absorbs, a checkpoint's or a LOO prediction's declared covariance plus the fit's own.`,
       })
     }
 
@@ -691,6 +713,7 @@ export function useQualityReport() {
           maxKeypoints: detectConfig.value?.maxKeypoints ?? null,
           kpCapHitPct: detectConfig.value?.kpCapHitPct ?? null,
           guidedSkippedForMemory: !!recon.summary?.guidedExtension?.some?.((g) => g.skipped === 'memory'),
+          refusedSolves: recon.summary?.refusedSolves ?? [],
         })
       : null
 

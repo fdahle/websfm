@@ -99,11 +99,15 @@ export function weightFromAccuracy(accuracyM) {
 // ── Length units ─────────────────────────────────────────────────────────────
 // Metres are canonical internally. The UI accepts mm/cm/m because close-range
 // users routinely know a dimension in millimetres and converting by hand is
-// exactly the kind of silent factor-of-1000 this table exists to prevent.
+// exactly the kind of silent factor-of-1000 this table exists to prevent; and inches,
+// feet and US survey feet, which a tape or a US survey gives.
 export const LENGTH_UNITS = {
   mm: { label: 'mm', toM: 0.001 },
   cm: { label: 'cm', toM: 0.01 },
   m: { label: 'm', toM: 1 },
+  in: { label: 'in', toM: 0.0254 },
+  ft: { label: 'ft', toM: 0.3048 },
+  ftUS: { label: 'US ft', toM: 1200 / 3937 },
 }
 
 export function toMetres(value, unit) {

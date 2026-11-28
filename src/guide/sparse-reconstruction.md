@@ -56,22 +56,24 @@ from too few iterations.
 
 ## Self-calibration
 <!-- param: refineIntrinsics default: Auto -->
-**Auto** solves focal length and lens distortion (decentring too, where it clearly helps
-or RTK positions hold the block) for cameras known only from EXIF, and keeps a
-calibration you entered; **None** never solves it. A weak network (a short strip of
-wide-angle frames) can bend under Auto: keep None if checkpoint errors grow towards the
-edges under Auto only. RTK positions over nadir photos at one height leave the focal,
-and the heights, loose ([focal–height correlation](help:focal-height-correlation)): the
-log warns; add GCPs or a known calibration.
+**Auto** works per camera group: one with lens distortion entered keeps its
+calibration, the others solve focal length and distortion, more terms as their own
+photos allow. **None** solves nothing. Terms ticked **Fixed** in the Sensors table are
+always held. A weak network (a short strip of wide-angle frames) can bend under Auto:
+choose None if checkpoint errors grow towards the edges. RTK positions over nadir photos
+at one height leave the focal loose
+([focal–height correlation](help:focal-height-correlation)): add GCPs or a known
+calibration.
 
 ## Rolling shutter
 <!-- param: rollingShutter default: Estimate the readout time -->
 For drones without a mechanical shutter (most DJI Mini, Air and Mavic models): their
 sensor reads the rows one after another while the drone moves, which bends the block
-with little sign in the residuals and shows as check-point errors. **Estimate the
+and shows as check-point errors. **Estimate the
 readout time** (the default) solves it per camera group, the motion taken from the
-photos' capture times; photos without a capture time are solved as global shutter. Turn
-it **Off** for a mechanical or global shutter, or if the check points get worse with it.
+photos' capture times; photos without a capture time are solved as global shutter. The
+readout is kept only where it clearly lowers the reprojection error and stays a
+plausible time (the log says which); turn it **Off** for a mechanical or global shutter.
 
 ## Multispectral rig
 <!-- param: cameraRig default: One pose per capture -->

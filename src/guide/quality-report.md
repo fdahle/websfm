@@ -47,7 +47,10 @@ or GCPs cannot fix the focal at all; add either, or oblique photos.
 Residuals for GCPs, camera positions, scale evidence, and reference DEM checks are only
 meaningful in their stated units and frame. Look for directional or spatial patterns,
 not only the average. Independent checkpoints are stronger evidence than control used
-in the fit.
+in the fit. Horizontal residuals are ground distances: the map grid's scale factor
+(about 0.04 % at the edge of a UTM zone, a few percent far from a polar projection's
+centre) is taken out. **Control & Markers ▸ Residuals CSV** saves every control point and
+checkpoint with its residuals.
 
 With checkpoints, the GCP tab and the exported report give the
 [accuracy class](help:accuracy-class) figures a survey delivery is stated in: RMSE_H and

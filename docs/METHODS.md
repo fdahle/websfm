@@ -4,7 +4,9 @@ The *science* companion to [ARCHITECTURE.md](../ARCHITECTURE.md). ARCHITECTURE s
 the code lives; this file says **which method each step uses, and why that one**: which
 bundle adjustment, which distortion model, which P3P, how georeferencing is done. It names
 the files and functions to read, but its content is the algorithms, conventions,
-parameters and trade-offs.
+parameters and trade-offs. It names no test dataset, run or date, and gives no before-and-after numbers: say
+*why* a choice was made in general terms ("loses cameras on close-range scenes"), and put
+the measurement in [BENCHMARKS.md](BENCHMARKS.md) or the CHANGELOG entry.
 
 When a method changes (a new solver, cost function or model), update its section here in
 the same pull request. Measured results are in [BENCHMARKS.md](BENCHMARKS.md), the history
@@ -148,7 +150,7 @@ again and each later level adds only the increment σ_{i−1}·√(k²−1). The
 **Orientation assignment** (Lowe §5): the parabola-interpolated maximum of a 36-bin,
 Gaussian-weighted, smoothed gradient histogram. Other peaks reaching 80 % of it can become
 extra keypoints, up to `DETECT_TUNING.siftMaxOrientations` per extremum; the default is
-**1** (COLMAP's is 2), since a second orientation added +0.5 % ≥3-view points for ~20 % more
+**1** (COLMAP's is 2), since a second orientation adds few ≥3-view points for many more
 descriptors. Siblings count toward `maxKeypoints` and are **folded back onto the dominant
 keypoint right after matching** (`core/features/orientationSiblings.js`; a feature matched
 to two different features is dropped as ambiguous), so one point never splits into two
@@ -163,7 +165,7 @@ converted on load (`core/features/siftDescriptors.js`, `descNorm` per image).
 **Stored as bytes:** RootSIFT × 512, rounded and clamped at 255 (`rootSiftToU8`, COLMAP's
 encoding), 128 B a keypoint instead of 512; an older project's Float32 descriptors are read
 and matched as they were (`descriptors/<uuid>.u8` or `.bin`). RootSIFT values out of the
-clamped SIFT stay under ~0.29 (max 0.285 over 384 k PUTI rows, none clamped), so the
+clamped SIFT stay under ~0.29, so none is clamped and the
 rounding error is 5.6e-4 RMS a value, ~0.3 % of a nearest-neighbour distance. The matchers
 widen the bytes (÷ 512): every dot product of two such rows is then exact in Float32, so the
 WebGPU kernel and the WASM matcher agree bit for bit whatever their summation order.
@@ -173,8 +175,8 @@ quarter of the space*).
 **Which keypoints survive the cap: coarse first** (COLMAP's rule;
 `core/features/keypointCap.js`, `DETECT_TUNING.siftCapRule`). The largest scales are kept
 first, with response as the tie-break inside the octave the cap cuts through. Ranking by
-response alone fills the budget with fine texture (85 % of a response-ranked 25k set at
-native size has σ < 4 px), which is the first to stop matching under viewpoint change.
+response alone fills the budget with fine texture (most of a response-ranked set sits at
+the finest scales), which is the first to stop matching under viewpoint change.
 COLMAP keeps whole octaves, so its limit is soft; WebSfM's stays an exact budget, because
 brute-force matching is O(Na·Nb). The cap runs after masking and after the tile merge.
 
@@ -182,16 +184,15 @@ brute-force matching is O(Na·Nb). The cap runs after masking and after the tile
 to `maxDim` on the long side. *Scale with image size* takes a fraction of each image's own
 long side, clamped to a per-preset band whose floor is the fixed value (SIFT Balanced:
 0.4 × native, 2,400–4,000 px), and scales SIFT's keypoint cap with the detected area (up
-to 4×). An object project at Balanced uses a close-range band instead: 0.66 × native,
-2,400–4,000 px, with the keypoint cap as set. SIFT's default, *By project type*, is that
-close-range rule in an object project and the fixed size elsewhere. Close-range evidence
-(ETH3D, 6,048 px): at 2,400 px office registers 20 of 26 cameras and pipes 8 of 14, at
-4,000 px every camera of all six scenes, at similar pose error (median: courtyard 6.7 →
-7.5 mm, delivery_area 2.86 → 2.62 mm, pipes 3.9 → 1.6 mm); scaling the cap to
-~28k changed the error within noise at 2–4× the matching time. Aerial evidence is mixed,
-so aerial projects keep the fixed size: Iceland 1980 film scans gain (check points
-1.97/2.46 → 1.45/1.96 m), a 42 MP drone block loses height (UseGeo 1, cameras V 6.1 →
-9.6 cm), at 2.5× the time on the GPU and 3.8× on the CPU. The reprojection and RANSAC gates are in detection
+to 4×). An object project at Balanced uses a close-range band instead: the whole photo,
+up to 8,000 px, with the keypoint cap scaled by area up to 4× (40,000 at the default), as
+Metashape's High. SIFT's default, *By project type*, is that
+close-range rule in an object project and the fixed size elsewhere. On high-resolution
+close-range photos, low-texture interiors lose cameras at 2,400 px that a larger size
+registers, and the full size with the scaled cap lowers the pose error further, at 1.4–3.8×
+the time of 4,000 px with the cap as set. Aerial results are mixed (film scans gain, a high-resolution drone
+block loses height accuracy, at 2.5–4× the time), so aerial projects keep the fixed size.
+The reprojection and RANSAC gates are in detection
 pixels (`core/scaleContext.js`), so they follow whichever resolution ran.
 
 **Other details:**
@@ -232,22 +233,20 @@ over the scene: down its 200 best past the first k, a candidate is taken unless 
 similar to an extra already taken than to the image itself (the neighbour-selection rule
 of graph-based nearest-neighbour search, Malkov & Yashunin 2020, applied to the extras
 only, since the first k flank the image on every side). In a dense block the k most
-similar are all from the image's own strip; on Mill19 building (1,940 oblique photos, no
-positions) a strip of 77 then had no pair with its parallel strips, hung off one end and
-came out 105–355 m off PixSfM's poses, while with the extras it had 115 such pairs and the
-worst camera was 5.5 m off, for a third more pairs (k = 50 instead: twice the pairs, worst
-4.0 m). On 128–347-image sets the extras added 16–23 % pairs and changed neither the
-cameras nor their accuracy. The codebook's sample is drawn per image with a generator
+similar are all from the image's own strip; on a large oblique block without positions a
+strip can then have no pair with its parallel strips, hang off one end and come out far
+from its true place, while the extras tie it to its neighbours for about a third more
+pairs (a larger k ties it too, at twice the pairs). On blocks of a few hundred images the
+extras add about a fifth more pairs and change neither the cameras nor their accuracy. The codebook's sample is drawn per image with a generator
 seeded by the image's index, so the same project gives the same pairs whatever order the
-parallel loads finish in. Images with different detectors get separate codebooks. On South
-Building (128 images; COLMAP's exhaustive verification as the truth) k = 15 chose 14 % of
-the pairs and kept 88 % of all verified inliers, 75 % of the pairs with ≥ 100; a larger
-codebook (256) or query expansion moved this by < 1 point and PCA whitening, learned on so
-few images, destroyed it. Like the other prefilters it turns the subset gate off. It is
+parallel loads finish in. Images with different detectors get separate codebooks. Against exhaustive verification,
+a small k chooses a small share of the pairs and keeps most of the verified inliers; a
+larger codebook (256) or query expansion changes this little, and PCA whitening, learned on
+so few images, destroys it. Like the other prefilters it turns the subset gate off. It is
 the start for more than 200 images without positions, film scans included: the fiducials
 and data strip every scan shares are a small part of its descriptors (masked, or
-outnumbered by the scene), and on a three-camera TMA block it found the links between
-cameras that a capture-order window misses.
+outnumbered by the scene), and on a film block from several cameras it finds the links
+between cameras that a capture-order window misses.
 
 **Descriptor matching** (`core/features/bruteforce.js`, or the learned `lightglue.js`):
 mutual nearest neighbour (cross-check) and the **Lowe ratio test** `d1/d2 < ratio`, default
@@ -266,11 +265,10 @@ outer ring of the frame. An unknown lens, the usual drone case, is verified as r
    refit only if it explains at least as many points. Samples are drawn **uniformly**; the
    run stops when a clean sample is 99 % certain at the best model's inlier ratio, and is
    capped at 10,000 (COLMAP's cap). Drawing the best matches first (PROSAC, Chum & Matas
-   2005) is in the crate behind `MATCH_TUNING.prosacSampling`, off: in 0.8 it cost
-   close-range scenes cameras (ETH3D playground 38 → 19 registered; a courtyard pair kept 475
-   of the 558 inliers uniform sampling finds, its model a local optimum of the best-ranked
-   matches) and gained nothing measured on real data. Uniform: every ETH3D camera
-   registers, quarry at +5 % matching time. A homography is also fitted, for an
+   2005) is in the crate behind `MATCH_TUNING.prosacSampling`, off: it cost close-range
+   scenes cameras (a pair's model settles on a local optimum of the best-ranked matches and
+   misses inliers uniform sampling finds) and gained nothing on real data. Uniform sampling
+   registers those cameras at a few per cent more matching time. A homography is also fitted, for an
    **H-vs-F** degeneracy signal. It is logged and flags the pair (`entry.degenerate`), but
    no gate reads it: seed selection (§4.2) guards against planar and low-parallax pairs by
    its parallax floor and the calibrated five-point solve instead.
@@ -351,9 +349,9 @@ its scored pairs disagree (≥ 2 scored pairs): pairs, not matches, because each
 photo is one witness while a repeated façade gives one coincidence many matches (counted
 by matches, a strong planted false pair that lost outweighed the photo's few true pairs
 and had them named), and at most 2 of them agree: a photo with many agreeing pairs is not
-held in place by any one of them, however many false pairs it also has (photos where two
-laps past South Building's repeated façade cross have 7–14 agreeing against 10–19
-overruled pairs, and sit right). Suspects: an agreeing pair between a contested and an
+held in place by any one of them, however many false pairs it also has (where two laps
+past a repeated façade cross, a photo can have about as many overruled pairs as agreeing
+ones, and sit right). Suspects: an agreeing pair between a contested and an
 uncontested photo *holds* the contested one in place (the likely false pair, ranked by
 the contested photo's share of disagreeing pairs); a disagreeing pair
 between two uncontested photos is a false pair the model overruled. "Disagrees with the
@@ -390,9 +388,9 @@ A focal-only **pre-solve** corrects that guess right after registration. Every
 self-calibration update passes a plausibility guard (`core/sfm/selfCalGuard.js`): one pass
 may move the focal by at most 25 % and end at most 35 % from the nominal focal, which stops
 thin-block runaways. A step back towards the nominal focal is never a runaway and is not
-bounded: otherwise a focal that drifted while the model was small could not return (a DJI
-P4 RTK block drifted 31 % below its EXIF focal over the first 28 photos, and every later
-solve that moved it back was refused). A guessed focal is no measurement (a 153 mm lens on 230 mm film sits
+bounded: otherwise a focal that drifted while the model was small could not return (a
+drone block's focal can drift a third below its EXIF value over the first few dozen photos,
+and every later solve that moved it back would be refused). A guessed focal is no measurement (a 153 mm lens on 230 mm film sits
 33 % below the guess), so it gets wide bounds instead: 60 % per pass, within [0.3, 1.7] ×
 the guess. The lens may move a photo's corner by at most 25 % of its diagonal, counting the
 decentring terms with the radial ones (as `distort_norm` applies them), and p1, p2 may not
@@ -441,8 +439,8 @@ score = √cheiralKept × parallaxHealth(angle) × connectivityHealth × growthH
 - **Points enter as a square root**: twice the points is better conditioned, not twice as
   likely to grow the model.
 - **`connectivityHealth`**: the pair's match-graph degree (the lower image's) over the
-  median image's, clamped to `[initConnFloor, initConnCeil]` (0.4–2). In every measured run
-  degree separated the good seed from the bad one; point count did not.
+  median image's, clamped to `[initConnFloor, initConnCeil]` (0.4–2). Degree separates a good
+  seed from a bad one where point count does not.
 - **`growthHealth = max(1, readyViews)`**: a third image is ready when verified edges from
   either seed image observe at least `minMatchesForRegistration` distinct triangulated
   seed points in it. This proves the neighbours reuse the seed's tracks enough for PnP,
@@ -489,7 +487,13 @@ are dropped, since the extras depress the inlier ratio and feed RANSAC contradic
 
 **Order: next-best view** (COLMAP-style): by the count of correspondences to ≥2-view
 points, weighted by their spread (4×4 grid occupancy: a tight cluster is ill-conditioned);
-raw connectivity breaks ties. Correspondences are cached per pass for score and PnP.
+raw connectivity breaks ties. Correspondences are cached per pass for score and PnP. The
+order is set once per pass, so a photo ranked low could register later in the same pass from
+the few points its new neighbours just added, and the photos after it build on that weak
+pose (on repetitive facades, onto the wrong one). So, once a pass has registered a camera, a
+photo with fewer than `registerWeakCorrFactor` × `minMatchesForRegistration` correspondences
+waits for the next pass and is ranked again; it is tried as soon as nothing stronger
+registers before it, so no photo is lost (`core/sfm/register.js`).
 
 **Stalled-model rescue (one shot, `rescueStalled`).** A sweep that registers nothing while
 images still link to the model usually means a slightly wrong focal plus a structure gap,
@@ -505,8 +509,8 @@ floor (`filterMinTriAngleDeg`, 1.5°). The second covers only the keypoints of r
 photos that a stalled photo is matched to, down to `rescueMinTriAngleDeg` (0.25°). Between
 nearby photos in a close-range scene most shared points sit under 1.5°, so a photo with
 hundreds of verified inliers to the model could have fewer than
-`minMatchesForRegistration` 3D points to resect against (ETH3D playground: 537 of a
-photo's 895 matches to the model untriangulated, 11,024 points dropped under 1.5°). At
+`minMatchesForRegistration` 3D points to resect against (over half of its matches to the
+model can be untriangulated). At
 0.25° and a 0.5 px match the depth is uncertain by a few per cent, enough for PnP. The
 interim track filter drops whatever is still under 1.5° once the new photo has added its
 view. Where the rescue does not fire, nothing changes.
@@ -534,25 +538,23 @@ complement**, analytic Jacobians and **adaptive Huber** robustification (Triggs 
   `R ← exp(δω)·R`; points are 3-DOF.
 - **Precision across the call**: cameras, points, lens terms and survey targets go in and
   come out as doubles, about the cameras' centroid; only the pixels and weights are f32
-  (0.001 px spacing at 10,000 px). Rounding the state to f32 at each call moved a
-  converged model's residuals by 0.0001–0.0005 px RMS (at most 0.002 px) on 350–450
-  photo drone blocks, far below what any solve changes, and BAL's large Ladybug problems
-  start from Ceres' own start instead of its f32 rounding.
+  (0.001 px spacing at 10,000 px). Rounding the state to f32 at each call moves a
+  converged model's residuals by a few 10⁻⁴ px RMS, far below what any solve changes, but
+  doubles let a problem start exactly where another solver starts it.
 - **Schur complement**: points are eliminated, leaving a camera (+ intrinsics) system
   stored **block-sparse** (a 6×6 block per pair of cameras sharing a point), so memory
   grows with co-visibility, not cameras². Below 600 unknowns (~100 cameras) it is solved
   by dense Cholesky (in place in the dense copy, inner products in four lanes as the sparse
   factor's), above by a **sparse block Cholesky** (`sparse_chol.rs`). The sparse factor at
-  every size was measured too: its solve is faster, but its lower-triangle Schur step on
-  one range is slower than the full-matrix one over point chunks below ~100 cameras
-  (Aukerman's global solve 1.9 → 2.2 s, Casa Grande's 1.5 → 1.8 s natively). The Schur
+  every size would solve faster, but its lower-triangle Schur step on one range is slower
+  than the full-matrix one over point chunks below ~100 cameras. The Schur
   step is split over fixed contiguous camera ranges, so results are bit-identical on any
   thread count. The sparse factor orders the camera graph by minimum degree and groups
   its columns into supernodes; a supernode reads only those below it in the elimination
   tree, so disjoint subtrees factor side by side, then the supernodes above them in
   waves, and a big one in row chunks. Each still takes its updates in the same order, so
-  the bits do not depend on the schedule. An aerial block's tree is top-heavy (1,600
-  cameras: three quarters of the work on one chain), which bounds what this buys: the
+  the bits do not depend on the schedule. An aerial block's tree is top-heavy (most of
+  the work on one chain), which bounds what this buys: the
   waves overlap the big supernodes' serial parts. The ordering depends on the graph
   alone and is kept from one call to the next; a call on the same graph (the decentring
   trial's second solve, a re-solve after a filter that dropped no camera pair) reuses
@@ -566,8 +568,8 @@ complement**, analytic Jacobians and **adaptive Huber** robustification (Triggs 
   and ≤ 400 B per point, measured with a counting allocator on BAL; an observation is kept
   as the caller's u32 and f32, the step written into the tentative points). These buffers
   are allocated once per bundle adjustment, not per try: wasm32's linear memory never
-  shrinks, and per-try allocations fragmented it (BAL final-961 in Chrome: 2.2 → 1.9 GB
-  for a 1.8 GB native peak, the prediction within 5 %). Two buffers that only spare
+  shrinks, and per-try allocations fragment it, raising the browser's peak well above the
+  native one. Two buffers that only spare
   repeated work come after that decision and never sway it: each observation's residual
   terms (32 B, the accepted state's and the trial's, so an LM iteration projects every
   observation once instead of four times), and for the direct and dense solves each
@@ -589,10 +591,10 @@ complement**, analytic Jacobians and **adaptive Huber** robustification (Triggs 
   implicit S (to 10⁻⁸), the datum held in B and the preconditioner alike. An aerial block's camera graph is
   a 2-D mesh, so its reduced matrix and factor stay small (0.55 GiB of factor at 10,000
   cameras) and the direct solve holds there; a dense camera graph (thousands of photos of
-  one site) turns implicit first: BAL final-1936 holds S at 2.2 GB.
-  Memory alone decides: forced on problems the direct solve holds, the implicit solve was
-  2–3× faster on the dense "final" BAL problems but ended up to 2.7 % higher on a long
-  Ladybug sequence (docs/BENCHMARKS.md ▸ BAL).
+  one site) turns implicit first, its S alone gigabytes.
+  Memory alone decides: forced on problems the direct solve holds, the implicit solve can
+  be faster on dense camera graphs but ends at a higher cost on long sequences
+  ([BENCHMARKS](BENCHMARKS.md#bundle-adjustment-against-ceres-bal)).
   The **explicit PCG** (`{ direct: false }`, block-Jacobi, 10⁻⁶, ≤ 200 iterations) is the
   older path, kept for comparison.
 - **Robust cost**: Huber with δ = 2.5 × median residual (re-derived each iteration,
@@ -601,7 +603,7 @@ complement**, analytic Jacobians and **adaptive Huber** robustification (Triggs 
 - **Damping**: λ × 0.3 on an accepted step, × 4 on a rejected one (10⁻⁹ … 10⁸). A rejected
   step is retried until one lowers the robust cost, λ reaches its cap, or the step falls
   below 10⁻⁸ of the model's size (Ceres' `parameter_tolerance`). A fixed retry count (8) would
-  end hard problems after one iteration (BAL's large Ladybug sets); Ceres' ratio-driven
+  end hard problems after one iteration; Ceres' ratio-driven
   damping (Nielsen) ended worse on them.
 - **Stopping**: an accepted step lowering the cost by less than `functionTolerance` of that
   iteration's cost (10⁻⁶, Ceres' default; ≥ 10⁻⁵ wherever the step is exact, the sparse
@@ -655,8 +657,8 @@ thin model, so terms unlock as it grows. Registration (interim and rescue BA, on
 sensor table is held in the interim solves (`registrationTerms`, tuning
 `selfCalHoldMeasuredFocal`): nadir photos over flat ground cannot tell the focal from the
 flying height, and with `k1` the only lens term the focal also takes up the lens's `k2`, so
-on a small model it drifts (the P4 RTK block above: 3,648 → 2,505 px, DJI's own
-calibration 3,654) and bends the model. A guessed focal is still solved, since
+on a small model it drifts (by a third on a drone block, far from the maker's own
+calibration) and bends the model. A guessed focal is still solved, since
 registration needs it. The post-filter passes add `k2` at
 ≥ 8 cameras and 10k observations, principal point and decentring at ≥ 10 cameras, `k3` at
 ≥ 20 cameras and 30k observations. Never on the unfiltered model, where cx/cy drift. Results
@@ -666,8 +668,12 @@ are logged, never written to the sensor table automatically.
 the lens (the post-filter passes, and those held by camera positions, GCPs or a DEM) also
 return each group's standard deviations: σ² = σ0²·(S⁻¹)ᵢᵢ, S the reduced camera system with
 the points eliminated, assembled once more at the solution without damping (the last
-accepted step's own S can carry a large λ), σ0² the final weighted cost over the
-redundancy. So each σ is marginal over every pose and point. Without control S is singular
+accepted step's own S can carry a large λ), σ0² the final robust (Huber) weighted cost
+over the redundancy: two per tie or mark observation, three per GCP anchor and per
+position prior (six with its orientation), less the unknowns (six per free camera, three
+per point, the free lens terms). The seven gauge freedoms of a solve without control are
+not subtracted, which lowers σ0 by a negligible share on any real block
+(`bundle/sigma.rs`). So each σ is marginal over every pose and point. Without control S is singular
 along the seven similarity directions, which move no lens term; the solve holds one camera
 and the scale along one baseline, which leaves the lens marginals as they are. Unit tests
 check the σ against the spread of the solved focal over 40 noise draws, and against a
@@ -677,9 +683,9 @@ observation 1/f², with f the native size over the detection size (`baObservatio
 pixel, f native pixels), a GCP mark 1/σ² of its pixel accuracy, camera positions and GCPs
 1/σ² of their stated accuracies. Ties share f, so their own balance and the robust loss
 (on raw pixels) do not depend on it; only the pull of the survey terms does. Weighting
-ties as one native pixel had them count f² times what they measure: on Iceland's film scans
-(f 4.8) GCP checkpoints V 2.46 → 1.02 m, on quarry with RTK cameras against RTK 10.4 / 5.4
-→ 6.3 / 4.4 cm, with tie residuals unchanged. With every
+ties as one native pixel would have them count f² times what they measure, so that on
+downscaled film scans or a drone block with RTK positions they outweigh the GCPs and the
+positions, and the checkpoints worsen while the tie residuals stay the same. With every
 optical axis parallel, a z-stretch of the scene with the focal scaled alike leaves every
 image point in place: a nadir block fixes its focal only through camera positions, GCPs or
 oblique photos, and its σ then says so. The log gives fx ± σ and what it means for heights
@@ -707,11 +713,11 @@ camera positions** (at least half the priors within `selfCalDecentringHeldSigma`
 every axis, and enough of them for a prior solve; `cameraPriors.js surveyGradePositions`)
 p1, p2 stay without a trial. The positions hold the camera heights, and a decentring too
 small to lower the RMS still trades with the focal and so with the ground height under
-them: on an RTK-only block (GeoScan PUTI, 0.0 % RMS gain) keeping them gives Metashape's
-p1, p2 and checkpoints V 9.2 → 7.8 cm; on an undistorted block with ±3/5 cm positions
-(UseGeo) it is even. Positions at consumer-GNSS accuracy do not hold the block (kept there:
-PUTI checkpoints H 9 → 45 cm), and GCPs alone do not either (film blocks even or slightly
-worse), so both keep the trial.
+them: on an RTK-only block that gains nothing in RMS, keeping them gives the decentring
+Metashape solves and better checkpoint heights; on an undistorted block it is even.
+Positions at consumer-GNSS accuracy do not hold the block (keeping p1, p2 there worsens the
+checkpoints severalfold), and GCPs alone do not either (film blocks even or slightly worse),
+so both keep the trial.
 
 ### 4.7 Rolling shutter
 
@@ -1001,9 +1007,8 @@ photograph by less than 15 % of the scan's range has no frame. Scans of one size
 made consistent: a side more than 1.5 % of the scan from its group's median takes the median
 (dark ground or sky at the edge, a bright mark on the frame), as hist_sfm's per-view frame
 template does. The mask reaches an inset (default 0.5 % of the long side) inside the frame
-found, for the notches and rounded corners. On 30 TMA scans it gave 30 cameras, 12,466
-≥3-view points and a 1.13 px registration median against 12,279 and 1.23 px with the frame
-drawn from the fiducial corners (2 % in).
+found, for the notches and rounded corners. On film scans it registers as well as a frame
+drawn from the fiducial corners, with slightly more points and a lower registration error.
 
 ### 5.4 Text on the photos
 
@@ -1025,10 +1030,9 @@ one photo per worker:
   quarter turn either way), keeping the reading with the higher mean character
   probability; data strips run along a side, and frames are scanned upside down.
 - **What is masked**: a line read at ≥ 0.9 with at least three letters or digits, where it
-  was found. Buildings, field edges and crevasses are detected too; on a Casa Grande frame
-  with a town (300 boxes) every one of them read below 0.9 or as one or two characters
-  ("T" at 0.95 for a roof), while the printed "ARIZ CSR-D", "1:25,000" and "9-6-78" read at
-  0.98–1.00. With **Recurring text** on, lines read at ≥ 0.5 are clustered per camera in
+  was found. Buildings, field edges and crevasses are detected too; over a town they read
+  below 0.9 or as one or two characters (a roof as "T"), while a frame's printed project
+  code, scale and date read at 0.98 or more. With **Recurring text** on, lines read at ≥ 0.5 are clustered per camera in
   shared coordinates (film mm through the fiducial fit when every frame has one, else
   fractions of the photo; overlap ≥ 0.5 of the smaller box, areas within 4×), and a cluster
   on at least max(3, 20 %) of the frames is masked on all of them as the boxes' outer
@@ -1038,13 +1042,12 @@ one photo per worker:
 The lines read (text, score, box) are kept on the image record (`textLines`), so a second
 run with other settings only redraws the masks.
 
-Effect on a block (30 TMA scans, three cameras, footprint preselection, no pose priors):
-unmasked 27 cameras, 6,343 ≥3-view points, registration check median 17.6 px, all 250
-pairs accepted (the print and frame match between frames); text masks alone 30 cameras,
-11,582 points, 2.0 px, 239 pairs; a frame mask (inside the corner fiducials, 2 % in) 30
-cameras, 12,279 points, 1.2 px, 153 pairs. On these TMA and Casa Grande scans all printed
-text lies outside that frame mask, so text masking adds to it only where print lies inside
-the photograph.
+Effect on a film block: unmasked, the print and the frame match between frames, so every
+pair is accepted, cameras are lost and the registration check is poor; text masks alone
+register every camera with about twice the points; a frame mask (inside the corner
+fiducials) does better still and drops the pairs the print made. Printed text usually lies
+outside that frame mask, so text masking adds to it only where print lies inside the
+photograph.
 
 ---
 
@@ -1196,9 +1199,8 @@ cameras, so the error lands on the heights. With the ground fixed in the network
 error changes the cameras' height differences by ε·Δh, which the positions see: they see
 the share r = Δh / H of what the focal does to the ground. Least squares on the camera
 heights alone gives σ_ε ≈ σ_z / (NMAD_h·√N) (N photos, σ_z their vertical σ), so the focal's
-part of the ground's height error is σ_z / (r·√N). On PUTI (444 photos, σ_z 1.8 cm, NMAD 5.1
-m) that is 166 ppm, against the 170 ppm its focal profile measured (dev baselines
-B-lens-2026-11-21). The check runs at the end of Sparse Model and warns when: at least half
+part of the ground's height error is σ_z / (r·√N), which on an RTK block flown at one
+height agrees with the focal error a profile of the solved focal shows. The check runs at the end of Sparse Model and warns when: at least half
 the camera positions are survey grade (≤ 0.1 m on every axis, the decentring hold's test,
 `surveyGradePositions`); a solve held by them refined and kept a group's focal; no
 GCP-anchored or DEM-held solve was kept; at most 5 % of the photos tilt more than 20° from
@@ -1210,10 +1212,8 @@ in the SfM → survey similarity of the cameras onto their positions) is under 5
 photos, and what a second flight 7 % of H higher gives (a two-height block's NMAD is 1.48 ×
 half the step); one flying height holds 1–3 %. The log line and the Quality Report's
 Calibration section give H, the spread, r and H × 10⁻⁴, the height a focal 0.01 % off
-moves the model. Measured (Node replays, B-focal-2026-11-21): PUTI RTK 3.1 % warns (2,400 and
-4,000 px); quarry with RTK 5.5 % does not (its positions pin the focal at ±70 ppm, more than
-its heights alone would: its fixed-wing tilts help); Aukerman's consumer GPS (1.1 %) is not
-survey grade; the GCP-held film blocks carry no camera positions.
+moves the model. A fixed-wing block just above the threshold holds its focal better than
+its heights alone predict: its tilts help.
 
 **GCP anchors.** `bundle_adjust` accepts an **anchor residual** `δᵀPδ` on chosen 3D points
 with the full GCP precision matrix `P` (CRS covariance rotated and scaled into the SfM
@@ -1223,9 +1223,9 @@ point's 3×3 Schur block, so it is free to add. `runGcpAnchoredBundleAdjust` run
 *triangulate → Horn fit → inverse-transform targets → anchored BA* twice, against a poor
 seed fit. With at least four control GCPs (`gcpRefineIntrinsicsMinGcps`) the anchored solve
 also refines the intrinsics the last self-calibration pass refined: over a nadir block only
-control pins the focal, and a fixed wrong focal leaves its height error in place (Casa Grande
-1978 with 4 control GCPs: checkpoints V 24.8 m fixed, 1.14 m refined). Three GCPs fit the
-similarity exactly and leave nothing to pin it (28 → 18 m), so three keep K fixed. The
+control pins the focal, and a fixed wrong focal leaves its height error in place (on a
+film block, tens of metres at the checkpoints where the refined focal gives about one).
+Three GCPs fit the similarity exactly and leave nothing to pin it, so three keep K fixed. The
 **final** georeference for products is a fresh post-hoc fit (§6.3);
 anchoring only has to be good enough to correct the shape.
 
@@ -1235,8 +1235,7 @@ not: a drone's RTK heights are ellipsoidal, a survey's GCPs orthometric, the two
 the geoid undulation N (tens of metres). With both at centimetre σ the solve settles the
 conflict through the focal–height trade-off of a nadir block, focal error ≈ N / flying
 height with relief scaled by it, and every residual stays small (a synthetic 27-camera
-block at 60 m, `priorHeights.ba.test.js`: N = 5 m gives fx +9 % and 0.29 m height scatter;
-the review that found it reported +8 % at N = 5 m, +70 % at 43 m). So
+block at 60 m, `priorHeights.ba.test.js`: N = 5 m gives fx +9 % and 0.29 m height scatter). So
 (`surveyConstraints.js` `priorHeightRule`, `priorHeights`):
 
 - both sets declare one datum each and both convert: the store converts the camera heights
@@ -1248,8 +1247,8 @@ the review that found it reported +8 % at N = 5 m, +70 % at 43 m). So
   height above the GCPs). Above it, the heights are moved likewise, with a warning.
 
 Moving keeps what the heights still know: their differences, which hold the block against
-bending. Giving them no weight lost it: on quarry with LN02 GCPs (49.95 m below the RTK
-heights) checkpoints V 5.2 cm dropped, 3.3 cm moved, 2.9 cm in one datum. A datum offset and a focal error both
+bending. Giving them no weight loses that: checkpoint heights come out worse with the heights
+dropped than moved, and moved comes close to converting them into one datum. A datum offset and a focal error both
   shift every camera height alike over a nadir block, so only the size tells them apart:
   2 % is a large self-calibration focal error, geoid undulations are mostly far above it.
 
@@ -1301,16 +1300,13 @@ weak height observations from it constrain exactly that low-frequency mode.
 - **Datums**: the DEM sets the height only when its heights and the control's are in one
   known datum (converted, or the same ellipsoidal or global-geoid datum). Otherwise each
   target is the DEM plus the median difference (`demAnchors` `relative`), so the hold keeps
-  the shape and the control alone places the model: undeclared EXIF heights 52 m from
-  EGM2008 (ellipsoidal plus a 3 m shift) had pulled a 346-photo block 45 m and shrunk it 6 %.
-  Measured on a 444-photo RTK block with its positions loosened to ±1.3/1.8 m and the
-  Copernicus GLO-30 tile (σ 2 m): checkpoint heights in the app's georeference
-  101.6 → 17.3 cm RMS (mean +100 → −11 cm); σ 0.5 m bends the shape more (29 cm). On a
-  quarry (346 photos, heights shifted +3 m) the camera heights went +3.00 → +1.68 m:
-  Copernicus lies ~1.4 m above that ground and disagrees with the tie points by NMAD
-  6.2 m (cliffs, an active pit), and holding it at ±2 m worsened the shape (V 13.4 → 16.8
-  cm). With σ at its local scatter (5.6 m) the shape stays (13.4 cm) and the heights go
-  +3.00 → +2.37 m; PUTI (scatter 0.3 m) is unchanged.
+  the shape and the control alone places the model: undeclared EXIF heights tens of metres
+  off the DEM's datum would otherwise pull the block towards the DEM and shrink it.
+  A block held by loose positions comes to within a few decimetres of its checkpoint
+  heights when held to a global DEM at σ 2 m; a tighter σ bends the shape. Where the DEM
+  disagrees with the tie points by metres (cliffs, an active pit), a declared ±2 m would
+  worsen the shape; σ at the local scatter (the floor above) keeps it and still moves the
+  heights towards the DEM, and a DEM that agrees closely changes nothing.
 
 ### 6.6 Guided marking
 
@@ -1485,8 +1481,8 @@ random refinement. The cost is photo-consistency of the **plane-induced homograp
 into the source views. Optional `filterDepthMap` (median and speckle cleanup).
 
 - **Sources and sweeps**: up to 10 neighbours per reference and 5 sweeps at the finest level
-  (one more per coarser level); both raised F1 on every ETH3D scene against 6 and 3. An
-  11×11 window scored lower than 7×7, and averaging more of the best sources changed
+  (one more per coarser level); both score better than 6 and 3 on every close-range scene.
+  An 11×11 window scores lower than 7×7, and averaging more of the best sources changed
   nothing: the larger candidate pool is what fills the surface.
 - **Cost per source**: **bilaterally weighted ZNCC** (`1 − ncc`, in [0, 2]), as COLMAP:
   each window sample weighs `exp(−d²/2σs² − Δ²/2σc²)`, `d` its distance from the centre,
@@ -1518,8 +1514,8 @@ into the source views. Optional `filterDepthMap` (median and speckle cleanup).
 
 `method`, default **auto**: Full on the GPU, Fast on the CPU (`resolveDepthMethod`).
 **Fast** is best-K view selection in one pass. **Full** is ACMH view selection, then a
-planar-prior pass, then a geometric-consistency pass; each step raised ETH3D F1, together
-by about 4 points, for ~2–3× Fast's depth time on the GPU. ACMH on the CPU is two orders of
+planar-prior pass, then a geometric-consistency pass; each step raises the dense cloud's
+accuracy and completeness, for ~2–3× Fast's depth time on the GPU. ACMH on the CPU is two orders of
 magnitude slower than on the GPU, hence Fast without one. Results:
 [BENCHMARKS](BENCHMARKS.md#eth3d-high-res-eth3ds-own-evaluator).
 
@@ -1616,10 +1612,9 @@ ray, so in the reference camera that point lies at z_C′ + s·(d − z_C′), z
 reference-frame depth of C′. Only the views counted before the pixel settles (`minViews`
 reached with the parallax) enter the mean. 'own' keeps the pixel's own depth, and only
 the voxel merge averages. 'auto' resolves by scene type: mean for aerial (and unknown),
-own for object captures (`DENSE_POSITION_AUTO`). Measured on the same depth maps: on a
-flat aerial block the scatter about the LiDAR fell 5.1 → 4.0 cm (within 10 cm 92.9 →
-97.4 %, 16 % fewer points); on six ETH3D close-range scenes F1 @2 cm fell by 0.17 on
-average (accuracy up, completeness down), hence the split.
+own for object captures (`DENSE_POSITION_AUTO`). On the same depth maps the mean lowers a
+flat aerial block's scatter about LiDAR by about a fifth, for somewhat fewer points; on
+close-range scenes it raises accuracy but lowers completeness more, hence the split.
 
 Three **geometric outlier filters** clean the fused cloud without a segmentation model (all
 opt-out):
@@ -2091,8 +2086,16 @@ ramp sampled into 33 stops).
 
 ## 9. CRS handling
 
-Nothing assumes WGS84 or latitude/longitude. Each project has a working CRS (proj4); GCPs,
-footprints and camera positions are stored in it and reprojected when it changes. The target
+No step works in latitude/longitude. Each project has a working CRS (proj4); GCPs,
+footprints and camera positions are stored in it and reprojected when it changes. A
+datum change goes through proj4: a 3- or 7-parameter Helmert shift from the EPSG
+definition (`+towgs84`), or none at all, a datum without a shift being taken as WGS 84;
+there are no grid shifts: where a CRS names one, the EPSG Helmert transformation for its
+datum stands in (OSGB36, DHDN, NAD27, NZGD49, AGD84; metre-level, the picker says so), and a
+CRS whose datum has none is refused when picked. There are no epochs. An
+import whose CRS is not the project's logs which it was (`crs.js datumTransformation`).
+A non-conformal CRS (Web Mercator, Albers, an equal-area projection) is refused for the
+georeference: the frame below holds only where the grid is locally a similarity. The target
 domain is polar aerial survey, i.e. **polar stereographic** projections, where a lat-lon
 pipeline degenerates near the pole. Georeferencing (§6) produces CRS-tagged products
 directly. Fits and adjustments are solved in a local metric frame (scale factor divided
@@ -2175,8 +2178,8 @@ nothing, to show the user *where* a reconstruction is weak.
   from exhaustive matching, and positions or GCPs inside BA (§6.4) limit it; there is no
   global (rotation-averaging) method.
 - **Pairwise rotations from matching are unreliable**: verification fits F without
-  calibration, and rotations decomposed from it with a nominal K were wrong by a median
-  28.6° on true pairs of one run. Hence no pre-SfM graph filter (§4); rotation averaging
+  calibration, and rotations decomposed from it with a nominal K are often wrong by tens of
+  degrees on true pairs. Hence no pre-SfM graph filter (§4); rotation averaging
   would first need a five-point E at match time where K is known (the init pair already
   tries one, §4.2).
 - **Sequential matching cannot see a revisit**: a two-lap set splits into two models; it
@@ -2187,9 +2190,13 @@ nothing, to show the user *where* a reconstruction is weak.
 - **The focal of a nadir block** is fixed only by camera positions, GCPs or oblique photos
   (§4.6); without them its σ is several percent and heights scale with it. With RTK
   positions alone it is fixed to a few pixels, which still moves heights by a few
-  centimetres (PUTI: WebSfM's focal 1.8 px shorter than Metashape's, +5 cm at the
-  checkpoints, [BENCHMARKS](BENCHMARKS.md)). The solved lens is used for the run, never
+  centimetres ([BENCHMARKS](BENCHMARKS.md)). The solved lens is used for the run, never
   written to the sensor table without the user.
+- **Datums**: proj4's transformations only (§9): a Helmert shift where the EPSG
+  definition gives one, else none. Realisations of one datum (GDA94 and GDA2020, 1.8 m;
+  ITRF epochs) are not shifted, and a CRS that needs a grid-shift file goes through the
+  datum's Helmert shift instead (metre-level against the grid's centimetres), or cannot be
+  chosen where EPSG gives none (Corrêgo Alegre).
 - **Fisheye**: rays beyond 75° off-axis are dropped at ingest and depth maps use 60° (§5),
   so a 200° lens keeps fewer keypoints than COLMAP and registers a few images fewer.
 - **Panoramic satellite cameras** are split into frame segments; motion during the scan is

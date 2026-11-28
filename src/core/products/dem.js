@@ -10,6 +10,7 @@
 // otherwise left as NaN (nodata).
 
 import { requestedGsd as requestedGsdFor } from './rasterSize.js'
+import { DEM_DEFAULTS } from '../defaults.user.js'
 import { MAX_FLOAT64_XYZ_POINTS, tooManyPointsMessage } from '../bufferLimit.js'
 import { DEFAULT_BUDGET_BYTES, formatBytes } from '../dense/memBudget.js'
 
@@ -250,7 +251,7 @@ export function demGeometry(allPoints, opts = {}) {
 // Rasterise `points` ({x,y,z} in the frame) into a height grid.
 //   opts:
 //     gsd        — cell size in frame units; auto (suggestGsd) when omitted
-//     aggregate  — 'max'(default DSM) | 'min' | 'mean' | 'median'
+//     aggregate  — 'median' (the default, DEM_DEFAULTS) | 'max' | 'min' | 'mean'
 //     fillMethod — 'none' | 'nearest' | 'idw' (default)
 //     fillRadius — cells; hole-fill search radius (0 = no fill)
 //     maxGrid    — hard cap on the longer grid side; gsd is grown to respect it
@@ -265,7 +266,7 @@ export function demGeometry(allPoints, opts = {}) {
 //                  area (fillEnclosedGaps): the ground under removed buildings
 export function rasterizeDem(allPoints, opts = {}) {
   const { fillMethod = 'idw', fillRadius = 2, fillHoles = false } = opts
-  let { aggregate = 'max' } = opts
+  let { aggregate = DEM_DEFAULTS.aggregate } = opts
   const geom = demGeometry(allPoints, opts)
   if (!geom) return null
   const { points, width, height, gsd, originX, originY } = geom
@@ -368,7 +369,11 @@ export function createSupportOverview(ovWidth, ovHeight, scale) {
 // of `fillRadius` cells: aggregation is per cell and the fill reads only measured cells
 // within the radius, so the core comes out exactly as from the whole grid.
 // → { data: Float32Array (NaN = nodata), count (measured cells), filled }
-export function rasterizeWindow(points, geom, { aggregate = 'max', fillMethod = 'idw', fillRadius = 2 } = {}) {
+export function rasterizeWindow(
+  points,
+  geom,
+  { aggregate = DEM_DEFAULTS.aggregate, fillMethod = 'idw', fillRadius = 2 } = {},
+) {
   const { width, height, gsd, originX, originY } = geom
   const cells = width * height
   const data = new Float32Array(cells).fill(NaN)
@@ -453,7 +458,13 @@ export function rasterizeWindow(points, geom, { aggregate = 'max', fillMethod = 
 // gaps (fillHoles) need the whole grid and are not filled here.
 // → { width, height, gsd, originX, originY, count, filled, zMin, zMax, blocks }
 export async function rasterizeDemBlocks(pos, count, geom, opts = {}, { onBlock, onProgress = () => {} } = {}) {
-  const { aggregate = 'max', fillMethod = 'idw', fillRadius = 2, blockSize = 2048, bounds = null } = opts
+  const {
+    aggregate = DEM_DEFAULTS.aggregate,
+    fillMethod = 'idw',
+    fillRadius = 2,
+    blockSize = 2048,
+    bounds = null,
+  } = opts
   const { width: W, height: H, gsd, originX, originY } = geom
   const B = blockSize,
     halo = fillMethod !== 'none' ? Math.max(0, fillRadius) : 0

@@ -27,6 +27,9 @@ export const DETECT_SIFT_DEFAULTS = {
   // to large images, never take it away. See core/features/detectResolution.js.
   // 'scene' ⇒ By project type: 'auto' in an object project (the close-range band),
   // 'absolute' elsewhere (effectiveDimMode; the evidence is in detectResolution.js).
+  // Since 2026-11-27 (audit B5) an object project detects at full size with up to 40,000
+  // keypoints (DETECT_CLOSE_RANGE_BANDS, with the measurements); the same raise for every
+  // project made film checkpoints worse, so aerial keeps the fixed size below.
   maxDimMode: 'scene',
   // DoG response floor (lower = more, weaker keypoints). COLMAP's 0.0067 was tried and
   // reverted (2026-10-16, HANDOVER ▸ B-full-2026-10-16): with the pair-focal estimate and
@@ -239,18 +242,21 @@ export const RECONSTRUCT_DEFAULTS = {
   // filter. RECONSTRUCT_PRESETS below patch it in the same detect-px unit.
   reprjThreshold: 4.0,
   baIterations: 30, // bundle-adjustment iterations
-  // BA self-calibration: 'auto' | 'none' | 'f' | 'f,cxcy' | 'f,k1'. 'auto' (the
-  // default) resolves in core/sfm/sfm.js to 'f,k1' when no sensor carries a
-  // calibrated distortion model (EXIF-only cameras / film scans — solve one shared
-  // focal + radial k1 rather than trusting a guessed pinhole), and to 'none' when a
-  // calibrated Brown model already exists (don't double-correct).
+  // BA self-calibration: 'auto' | 'none' | 'f' | 'f,cxcy' | 'f,k1' | …. 'auto' (the
+  // default) decides per camera group (core/sfm/runRecord.js autoSelfCalRule): a group
+  // with a calibrated lens keeps it; the others solve focal + k1 during registration and
+  // more terms (k2, principal point and decentring, k3) as the model grows, each gate
+  // counted on the group's own photos (selfCalSchedule.js, selfCalHolds.js). Every
+  // group calibrated, or film corrected through its reseau: nothing is solved. The
+  // Sensors table's Fixed ticks hold their terms in every mode.
   refineIntrinsics: 'auto',
   // 'off' | 'on': estimate each camera group's rolling-shutter readout time in bundle
   // adjustment, the cameras' motion taken from their capture times (core/sfm/
   // rollingShutter.js). On: a DJI Mavic Air 2 block with 5 RTK GCPs left out in turn
   // (CHANGELOG ▸ Rolling shutter on) gained 4.5× in horizontal checkpoint error. It acts
-  // only on photos with capture times and neighbours in time; a global-shutter camera
-  // solves to a readout near 0.
+  // only on photos with capture times and neighbours in time, and the readout is kept
+  // only when it lowers the reprojection error and stays a physical time (SFM_TUNING
+  // rollingShutterMinGain, rollingShutterMaxTauS; bundleSession.js readout trial).
   rollingShutter: 'on',
   // 'on' | 'off': a multispectral camera's photos of one trigger share one pose, each
   // band at its lens offset (core/sfm/rigModel.js). Acts only on band photos (MicaSense);
@@ -398,6 +404,13 @@ export const REFERENCE_ACCURACY_DEFAULTS = {
   exifHorizontalM: 10,
   exifVerticalM: 20,
   exifOrientationDeg: 5,
+  // A DJI RTK photo whose epoch was not fixed (`RtkFlag` 34 float, 16 single; 50 fixed)
+  // still writes its RtkStd*, often centimetres: its σ is at least these (metres), so a
+  // float or single fix is neither weighted nor counted survey grade as a fixed one.
+  rtkFloatHorizontalM: 0.3,
+  rtkFloatVerticalM: 0.5,
+  rtkSingleHorizontalM: 2,
+  rtkSingleVerticalM: 4,
   // A camera position or orientation whose source gives no accuracy, such as a
   // reference file without accuracy columns (stores/usePosesStore.js); in project units.
   positionM: 5,
@@ -546,7 +559,6 @@ export const EXPORT_DEFAULTS = {
   // the source — the alternative leaves a clamped-edge smear a downstream matcher
   // reads as real content. `undistortMaxDim` 0 = native resolution.
   undistortMode: 'crop', // 'crop' | 'full'
-  undistortFormat: 'jpeg', // 'jpeg' | 'png' (png = lossless, much larger)
   undistortQuality: 0.92, // JPEG quality; above the ortho default since these feed MVS
   undistortMaxDim: 0,
   // Camera poses (Export ▸ Camera Poses): the omega/phi/kappa columns, and the
@@ -917,7 +929,6 @@ export const FIDUCIAL_SPOT_DEFAULTS = {
   tolerance: 0.5,
   overwrite: false,
   generateMasks: false,
-  maskDarkPixels: false,
 }
 
 // Auto Mask (AutoMaskModal.vue; src/guide/masks.md edges / border / linked / frameInset /

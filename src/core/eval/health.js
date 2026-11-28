@@ -133,9 +133,17 @@ export function projectHealth(snapshot = {}) {
   })
 
   // Reprojection median
-  push('reproj', 'sparse', 'Reprojection median', s.reproj?.median ?? null, 'px', EVAL_THRESHOLDS.reprojMedianPx, {
-    missingHint: 'run reconstruction first',
-  })
+  push(
+    'reproj',
+    'sparse',
+    'Reprojection error, median (photo px)',
+    s.reproj?.median ?? null,
+    'px',
+    EVAL_THRESHOLDS.reprojMedianPx,
+    {
+      missingHint: 'run reconstruction first',
+    },
+  )
 
   // ≥3-view track %
   let pct3 = null
@@ -151,7 +159,7 @@ export function projectHealth(snapshot = {}) {
   // Graph components
   const nComp = s.graph?.components?.length ?? null
   const isolated = s.graph?.isolated?.length ?? 0
-  push('graph', 'matching', 'Match-graph components', nComp, '', EVAL_THRESHOLDS.graphComponents, {
+  push('graph', 'matching', 'Separate groups of matched photos', nComp, '', EVAL_THRESHOLDS.graphComponents, {
     missingHint: 'run matching first',
     hint: nComp == null ? undefined : nComp > 1 ? `split — ${isolated} isolated` : 'connected',
   })
@@ -161,7 +169,7 @@ export function projectHealth(snapshot = {}) {
   if (s.selfCal?.length) {
     fitRms = Math.max(...s.selfCal.map((d) => d.fitRmsPx ?? 0))
   }
-  push('selfcal', 'calibration', 'Self-cal warp fit RMS', fitRms, 'px', EVAL_THRESHOLDS.selfCalFitRmsPx, {
+  push('selfcal', 'calibration', 'Lens correction fit, RMS', fitRms, 'px', EVAL_THRESHOLDS.selfCalFitRmsPx, {
     missingHint: 'self-cal was off / no summary',
   })
 
@@ -171,9 +179,17 @@ export function projectHealth(snapshot = {}) {
     const finite = s.focalDeltas.filter((v) => v != null && Number.isFinite(v))
     if (finite.length) focalPct = finite.reduce((m, v) => (Math.abs(v) > Math.abs(m) ? v : m), 0)
   }
-  push('focal', 'calibration', 'Focal Δ vs nominal', focalPct, '%', EVAL_THRESHOLDS.focalDeltaPct, {
-    missingHint: 'no registered sensors',
-  })
+  push(
+    'focal',
+    'calibration',
+    'Focal length change from the camera table',
+    focalPct,
+    '%',
+    EVAL_THRESHOLDS.focalDeltaPct,
+    {
+      missingHint: 'no registered sensors',
+    },
+  )
 
   // Prefer genuinely independent checkpoints. Fall back to control fit residuals,
   // but label that weaker quantity honestly instead of blending the two populations.

@@ -74,6 +74,30 @@ describe('writeGeoTiff', () => {
     expect(dv.getFloat32(stripOff, true)).toBeCloseTo(1.5, 5)
   })
 
+  it("tags a DEM's vertical datum and unit, which a GeoTIFF reader reads back", async () => {
+    const data = new Float32Array([1, 2, 3, 4])
+    const tif = writeGeoTiff({
+      width: 2,
+      height: 2,
+      samples: [{ bits: 32, format: 3 }],
+      photometric: 1,
+      extraSamples: null,
+      data: new Uint8Array(data.buffer),
+      pixelScale: [1, 1, 0],
+      tiepoint: [0, 0, 0, 0, 0, 0],
+      geoKeys: geoKeysForEpsg(32632, false, { datum: 'geoid:EGM2008', unit: 'm' }),
+    })
+    const image = await (
+      await fromArrayBuffer(tif.buffer.slice(tif.byteOffset, tif.byteOffset + tif.byteLength))
+    ).getImage()
+    const keys = image.getGeoKeys()
+    expect(keys.ProjectedCSTypeGeoKey).toBe(32632)
+    expect(keys.VerticalCSTypeGeoKey).toBe(3855)
+    expect(keys.VerticalUnitsGeoKey).toBe(9001)
+    // A datum without a code (orthometric, unknown) writes no vertical keys.
+    expect(geoKeysForEpsg(32632, false, { datum: 'unknown', unit: 'm' })).toHaveLength(3)
+  })
+
   it('writes an RGBA raster with 4 samples + alpha extra-sample', () => {
     const rgba = new Uint8Array([10, 20, 30, 255, 40, 50, 60, 128]) // 2×1
     const tif = writeGeoTiff({

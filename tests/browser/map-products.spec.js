@@ -61,7 +61,7 @@ const onMapButton = (page) => page.locator('.ribbon').getByRole('button', { name
 
 // Tools ▸ Measure ▾ ▸ <row>: the measuring tools are checkable menu rows.
 async function measureTool(page, row) {
-  await page.getByRole('button', { name: 'Tools', exact: true }).click()
+  await page.getByRole('tab', { name: 'Tools', exact: true }).click()
   await page.locator('.ribbon').getByRole('button', { name: 'Measure', exact: true }).click()
   await page.getByRole('menuitemcheckbox', { name: row }).click()
 }
@@ -101,7 +101,7 @@ test('a computed DEM in the project CRS goes on the map, fits, and probes cell v
   await expect(onMapButton(page)).toHaveClass(/active/)
 
   await page.locator('.tab', { hasText: /^2D$/ }).click()
-  await page.locator('.ribbon').getByRole('button', { name: 'View', exact: true }).click()
+  await page.locator('.ribbon').getByRole('tab', { name: 'View', exact: true }).click()
   await page
     .locator('.ribbon')
     .getByRole('button', { name: /Fit\s*View/ })
@@ -244,11 +244,11 @@ test('without CRS content the map shows the model frame, and a local DEM is plac
   })
 
   await page.locator('.tab', { hasText: /^2D$/ }).click()
-  await page.locator('.ribbon').getByRole('button', { name: 'View', exact: true }).click()
+  await page.locator('.ribbon').getByRole('tab', { name: 'View', exact: true }).click()
   const ribbon = page.locator('.ribbon')
   await expect(ribbon.getByRole('button', { name: /Model\s*Frame/ })).toHaveClass(/active/)
   // Edit GCPs (Reconstruct ▸ Georeferencing) needs a CRS frame on the map.
-  await page.getByRole('button', { name: 'Reconstruct', exact: true }).click()
+  await page.getByRole('tab', { name: 'Reconstruct', exact: true }).click()
   await expect(ribbon.getByRole('button', { name: /Edit\s*GCPs/ })).toHaveAttribute('aria-disabled', 'true')
   await ribbon.getByRole('button', { name: 'View', exact: true }).click()
   const note = page.locator('.map-viewer .basemap-note')

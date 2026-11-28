@@ -82,7 +82,11 @@ export function createRasterStyle({
 
     setSource(id, buildSource(meta, plane))
     if (isPersisting()) {
-      await opfs.saveExternalPlane(projects.currentProjectId, id, plane.buffer).catch(() => {})
+      await opfs
+        .saveExternalPlane(projects.currentProjectId, id, plane.buffer)
+        .catch((err) =>
+          log(`Saving the raster's pixels to project storage failed: ${err?.message ?? err}`, 'warn', 'Products'),
+        )
       await save()
     }
     log(`Reference raster "${meta.name}": now treated as ${kind.toUpperCase()}`, 'info', 'Import')

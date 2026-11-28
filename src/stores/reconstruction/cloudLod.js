@@ -420,12 +420,16 @@ export function createCloudLod({
 
   // A cloud's octree as a 3D Tiles tileset (core/lod/tiles3d.js), one tile per node:
   // placement { sim, origin, transform } from the caller. → { blob, tiles, contentTiles, points, levels }
-  async function exportCloudTiles(cloud, { sim = null, origin, transform = null, color = true } = {}, onProgress) {
+  async function exportCloudTiles(
+    cloud,
+    { sim = null, origin, transform = null, curvatureR = 0, color = true } = {},
+    onProgress,
+  ) {
     const pid = projectId()
     if (!cloud?.lod || !pid) throw new Error('the cloud has no octree')
     const { data, hierarchy } = await lodFiles(pid, cloud.lod)
     return workerExportPointTiles(
-      { lod: JSON.parse(JSON.stringify(cloud.lod)), data, hierarchy, sim, origin, transform, color },
+      { lod: JSON.parse(JSON.stringify(cloud.lod)), data, hierarchy, sim, origin, transform, curvatureR, color },
       { onLog: (m, l, c) => log(m, l, c ?? 'Products'), onProgress: (d, t, lbl, f) => onProgress?.(d, t, lbl, f) },
     )
   }

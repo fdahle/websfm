@@ -7,6 +7,11 @@ import { PANORAMIC_DEFAULTS } from '../../../core/defaults.user.js'
 import { panoramicSegments } from '../../../core/sfm/panoramic.js'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import ModalShell from '../ui/ModalShell.vue'
+import SettingsGroup from '../ui/SettingsGroup.vue'
+import SettingsStep from '../ui/SettingsStep.vue'
+import SettingsField from '../ui/SettingsField.vue'
+import { panoramicEffects } from '../../../core/stepEffects/panoramic.js'
+import { checkNumberFields } from '../../../utils/numberFields.js'
 import { showToast } from '../../../composables/useToasts.js'
 import { pluralize } from '../../../core/textFormat.js'
 
@@ -61,6 +66,15 @@ const preview = computed(() => {
   }
 })
 
+// What each step does (core/stepEffects/panoramic.js).
+const effects = computed(() => panoramicEffects(settings, { strips: strips.value.length, preview: preview.value }))
+const numbers = computed(() =>
+  checkNumberFields(settings, {
+    segments: { label: 'Segments per strip', min: 0, integer: true },
+    overlapPct: { label: 'Overlap', min: 0, max: 50 },
+  }),
+)
+
 const busy = ref(false)
 const progress = ref({ done: 0, total: 0, name: '' })
 const results = ref(null)
@@ -104,31 +118,35 @@ async function run() {
       table first.
     </p>
     <template v-else>
-      <div class="grid">
-        <label class="lbl" for="pan-sensor"><FieldHelp op="panoramic" param="sensor">Sensor</FieldHelp></label>
-        <select
-          id="pan-sensor"
-          v-model="sensorId"
-          class="field-input field-select"
-          :disabled="busy"
-          :title="busy ? 'Wait for the strips to be split' : null"
-        >
-          <option v-for="s in candidates" :key="s.id" :value="s.id">
-            {{ s.label }} — f {{ focalMmOf(s) }} mm, {{ s.pixelSize }} mm/px
-          </option>
-        </select>
+      <SettingsGroup title="Source">
+        <SettingsField label-for="pan-sensor">
+          <template #label><FieldHelp op="panoramic" param="sensor">Sensor</FieldHelp></template>
+          <select
+            id="pan-sensor"
+            v-model="sensorId"
+            class="field-input field-select"
+            :disabled="busy"
+            :title="busy ? 'Wait for the strips to be split' : null"
+          >
+            <option v-for="s in candidates" :key="s.id" :value="s.id">
+              {{ s.label }} — f {{ focalMmOf(s) }} mm, {{ s.pixelSize }} mm/px
+            </option>
+          </select>
+        </SettingsField>
+      </SettingsGroup>
 
-        <label class="lbl" for="pan-segments"
-          ><FieldHelp
-            op="panoramic"
-            param="segments"
-            :value="settings.segments || 'Auto'"
-            :default-value="PANORAMIC_DEFAULTS.segments || 'Auto'"
-            >Segments per strip</FieldHelp
-          ></label
-        >
-        <span
-          ><input
+      <SettingsStep step="1" title="Split into segments" :effect="effects.split">
+        <SettingsField label-for="pan-segments" unit="0 = Auto">
+          <template #label
+            ><FieldHelp
+              op="panoramic"
+              param="segments"
+              :value="settings.segments || 'Auto'"
+              :default-value="PANORAMIC_DEFAULTS.segments || 'Auto'"
+              >Segments per strip</FieldHelp
+            ></template
+          >
+          <input
             id="pan-segments"
             v-model.number="settings.segments"
             class="field-input short"
@@ -138,20 +156,18 @@ async function run() {
             :disabled="busy"
             :title="busy ? 'Wait for the strips to be split' : null"
           />
-          <span class="unit">0 = Auto</span></span
-        >
-
-        <label class="lbl" for="pan-overlap"
-          ><FieldHelp
-            op="panoramic"
-            param="overlapPct"
-            :value="settings.overlapPct"
-            :default-value="PANORAMIC_DEFAULTS.overlapPct"
-            >Overlap</FieldHelp
-          ></label
-        >
-        <span
-          ><input
+        </SettingsField>
+        <SettingsField label-for="pan-overlap" unit="%">
+          <template #label
+            ><FieldHelp
+              op="panoramic"
+              param="overlapPct"
+              :value="settings.overlapPct"
+              :default-value="PANORAMIC_DEFAULTS.overlapPct"
+              >Overlap</FieldHelp
+            ></template
+          >
+          <input
             id="pan-overlap"
             v-model.number="settings.overlapPct"
             class="field-input short"
@@ -162,30 +178,26 @@ async function run() {
             :disabled="busy"
             :title="busy ? 'Wait for the strips to be split' : null"
           />
-          %</span
+        </SettingsField>
+      </SettingsStep>
+
+      <SettingsStep step="2" title="Remove the strips" :effect="effects.remove">
+        <label :title="busy ? 'Wait for the strips to be split' : null" class="opt"
+          ><input
+            v-model="settings.removeStrips"
+            type="checkbox"
+            :disabled="busy"
+            :title="busy ? 'Wait for the strips to be split' : null"
+          />
+          <FieldHelp
+            op="panoramic"
+            param="removeStrips"
+            :value="settings.removeStrips"
+            :default-value="PANORAMIC_DEFAULTS.removeStrips"
+            >Remove the strips after splitting</FieldHelp
+          ></label
         >
-      </div>
-      <p v-if="preview" class="hint">
-        {{ pluralize(strips.length, 'strip') }} of {{ preview.scanDeg.toFixed(0) }}° scan each →
-        {{ pluralize(preview.n, 'segment') }} of {{ preview.w.toLocaleString() }} × {{ preview.h.toLocaleString() }} px
-        ({{ preview.segDeg.toFixed(1) }}° each).
-        <template v-if="preview.aspect < 3"> These scans are not much longer than high: are they panoramic?</template>
-      </p>
-      <label :title="busy ? 'Wait for the strips to be split' : null" class="opt"
-        ><input
-          v-model="settings.removeStrips"
-          type="checkbox"
-          :disabled="busy"
-          :title="busy ? 'Wait for the strips to be split' : null"
-        />
-        <FieldHelp
-          op="panoramic"
-          param="removeStrips"
-          :value="settings.removeStrips"
-          :default-value="PANORAMIC_DEFAULTS.removeStrips"
-          >Remove the strips after splitting</FieldHelp
-        ></label
-      >
+      </SettingsStep>
 
       <div v-if="busy" class="status" role="status">
         Strip {{ Math.min(progress.total, progress.done + 1) }} of {{ progress.total
@@ -220,7 +232,7 @@ async function run() {
       <button v-else class="btn" @click="emit('close')">Close</button>
       <button
         class="btn btn-primary"
-        :disabled="busy || !sensor || !strips.length"
+        :disabled="busy || !sensor || !strips.length || !numbers.valid"
         :title="
           busy
             ? 'Wait for the strips to be split'
@@ -228,7 +240,7 @@ async function run() {
               ? 'Choose a camera group first'
               : !strips.length
                 ? 'This camera group has no images'
-                : null
+                : numbers.reason || null
         "
         @click="run"
       >
@@ -239,21 +251,8 @@ async function run() {
 </template>
 
 <style scoped>
-.grid {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 8px 12px;
-  align-items: center;
-  font-size: 12px;
-}
-.lbl {
-  color: var(--text);
-}
 .short {
   width: 72px;
-}
-.unit {
-  color: var(--text-dim);
 }
 .opt {
   display: inline-flex;
@@ -262,7 +261,6 @@ async function run() {
   font-size: 12px;
   margin-top: 8px;
 }
-.hint,
 .status,
 .empty {
   font-size: 12px;

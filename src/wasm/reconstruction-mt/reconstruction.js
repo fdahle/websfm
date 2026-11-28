@@ -237,6 +237,81 @@ export function bundle_adjust(cameras_flat, intrinsics_flat, pts_flat, obs_index
 }
 
 /**
+ * `bundle_adjust_rig` (each of its rolling-shutter and rig inputs may be empty) with
+ * terms held per sensor group: the Sensors table's Fixed ticks, a group whose
+ * calibration the run keeps while another self-calibrates, a group too small for a term
+ * the larger one frees.
+ *
+ * - `hold_of_cam`: n_cam u32 bit sets; a group holds the OR of its cameras'. The bits are
+ *   the refine bits with the principal point and decentring pair split: 1 = focal,
+ *   2 = cx, 512 = cy, 4/8/16/32 = k1…k4, 64 = τ, 128 = ω, 256 = p1, 1024 = p2. A held
+ *   term keeps its seed (its slot has no Jacobian and is pinned, as a term the group's
+ *   lens lacks) and returns no σ. Empty (or all zero) ⇒ `bundle_adjust_rig` exactly.
+ *
+ * Output: `bundle_adjust_rig`'s.
+ * @param {Float64Array} cameras_flat
+ * @param {Float64Array} intrinsics_flat
+ * @param {Float64Array} pts_flat
+ * @param {Uint32Array} obs_index
+ * @param {Float32Array} obs_px
+ * @param {Float32Array} observation_weight
+ * @param {Float64Array} anchor_flat
+ * @param {Float32Array} anchor_weight
+ * @param {Float64Array} camera_prior_flat
+ * @param {number} max_iters
+ * @param {Int32Array} sensor_of_cam
+ * @param {number} refine_mask
+ * @param {Float32Array} solver_flat
+ * @param {Uint8Array} fixed_cam
+ * @param {Float64Array} fisheye_flat
+ * @param {Float64Array} rs_flat
+ * @param {Int32Array} capture_of_cam
+ * @param {Float32Array} offset_flat
+ * @param {Uint32Array} hold_of_cam
+ * @returns {Float64Array}
+ */
+export function bundle_adjust_held(cameras_flat, intrinsics_flat, pts_flat, obs_index, obs_px, observation_weight, anchor_flat, anchor_weight, camera_prior_flat, max_iters, sensor_of_cam, refine_mask, solver_flat, fixed_cam, fisheye_flat, rs_flat, capture_of_cam, offset_flat, hold_of_cam) {
+    const ptr0 = passArrayF64ToWasm0(cameras_flat, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ptr1 = passArrayF64ToWasm0(intrinsics_flat, wasm.__wbindgen_malloc);
+    const len1 = WASM_VECTOR_LEN;
+    const ptr2 = passArrayF64ToWasm0(pts_flat, wasm.__wbindgen_malloc);
+    const len2 = WASM_VECTOR_LEN;
+    const ptr3 = passArray32ToWasm0(obs_index, wasm.__wbindgen_malloc);
+    const len3 = WASM_VECTOR_LEN;
+    const ptr4 = passArrayF32ToWasm0(obs_px, wasm.__wbindgen_malloc);
+    const len4 = WASM_VECTOR_LEN;
+    const ptr5 = passArrayF32ToWasm0(observation_weight, wasm.__wbindgen_malloc);
+    const len5 = WASM_VECTOR_LEN;
+    const ptr6 = passArrayF64ToWasm0(anchor_flat, wasm.__wbindgen_malloc);
+    const len6 = WASM_VECTOR_LEN;
+    const ptr7 = passArrayF32ToWasm0(anchor_weight, wasm.__wbindgen_malloc);
+    const len7 = WASM_VECTOR_LEN;
+    const ptr8 = passArrayF64ToWasm0(camera_prior_flat, wasm.__wbindgen_malloc);
+    const len8 = WASM_VECTOR_LEN;
+    const ptr9 = passArray32ToWasm0(sensor_of_cam, wasm.__wbindgen_malloc);
+    const len9 = WASM_VECTOR_LEN;
+    const ptr10 = passArrayF32ToWasm0(solver_flat, wasm.__wbindgen_malloc);
+    const len10 = WASM_VECTOR_LEN;
+    const ptr11 = passArray8ToWasm0(fixed_cam, wasm.__wbindgen_malloc);
+    const len11 = WASM_VECTOR_LEN;
+    const ptr12 = passArrayF64ToWasm0(fisheye_flat, wasm.__wbindgen_malloc);
+    const len12 = WASM_VECTOR_LEN;
+    const ptr13 = passArrayF64ToWasm0(rs_flat, wasm.__wbindgen_malloc);
+    const len13 = WASM_VECTOR_LEN;
+    const ptr14 = passArray32ToWasm0(capture_of_cam, wasm.__wbindgen_malloc);
+    const len14 = WASM_VECTOR_LEN;
+    const ptr15 = passArrayF32ToWasm0(offset_flat, wasm.__wbindgen_malloc);
+    const len15 = WASM_VECTOR_LEN;
+    const ptr16 = passArray32ToWasm0(hold_of_cam, wasm.__wbindgen_malloc);
+    const len16 = WASM_VECTOR_LEN;
+    const ret = wasm.bundle_adjust_held(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, ptr8, len8, max_iters, ptr9, len9, refine_mask, ptr10, len10, ptr11, len11, ptr12, len12, ptr13, len13, ptr14, len14, ptr15, len15, ptr16, len16);
+    var v18 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v18;
+}
+
+/**
  * `bundle_adjust_rs` for the cameras of a rig (plan-after-0.7 ▸ MSP-1): a multispectral
  * camera's lenses, triggered together. The photos of one capture share one pose, the
  * capture's (its reference lens's), and each lens sees from a fixed offset to it:

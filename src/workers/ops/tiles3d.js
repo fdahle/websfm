@@ -1,5 +1,5 @@
 import { openWorkerCloudSource } from './lod.js'
-import { lodToTiles, memoryLodReader } from '../../core/lod/tiles3d.js'
+import { lodToTiles, memoryLodReader, dropForCurvature } from '../../core/lod/tiles3d.js'
 import { meshToTiles } from '../../core/products/tiles3dMesh.js'
 import { prepareMeshForExport } from '../../core/products/exporters.js'
 import { zipStream } from '../../utils/zip.js'
@@ -42,7 +42,7 @@ export function makeTiles3dOps({ lazCodec = null } = {}) {
   // input { lod?, data?, hierarchy?, cloud?, sim, origin, transform, color }
   // → { blob, tiles, contentTiles, points, levels }
   async function exportPointTiles([input], { emit }) {
-    const { sim = null, origin, transform = null, color = true } = input
+    const { sim = null, origin, transform = null, color = true, curvatureR = 0 } = input
     const t0 = performance.now()
     let reader, lod
     if (input.lod) {
@@ -59,6 +59,7 @@ export function makeTiles3dOps({ lazCodec = null } = {}) {
         origin,
         color,
         transform,
+        curvatureR,
         emit: out.emit,
         onProgress: (done, total) => emit('progress', [done, total, 'Writing tiles', done / Math.max(1, total)]),
       })
@@ -86,6 +87,8 @@ export function makeTiles3dOps({ lazCodec = null } = {}) {
     const { mesh, texture = null, sim = null, origin, transform = null, color = true, tileTriangles } = input
     const t0 = performance.now()
     const src = prepareMeshForExport(mesh, { sim })
+    // The earth's curvature the tile transform's one affine leaves out (tiles3d.js).
+    if (input.curvatureR > 0) src.pos = dropForCurvature(Float64Array.from(src.pos), origin, input.curvatureR)
     const tex =
       texture && mesh.uv
         ? {

@@ -1,4 +1,5 @@
 <script setup>
+import { checkNumberFields } from '../../../utils/numberFields.js'
 import { ref, computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsField from '../ui/SettingsField.vue'
@@ -69,6 +70,13 @@ const effects = computed(() =>
   }),
 )
 const toDisable = computed(() => (keep.value ? cameras.value.filter((c, i) => !keep.value[i]) : []))
+// A blank or out-of-range field would plan on nothing.
+const numbers = computed(() =>
+  checkNumberFields(settings.value, {
+    maxAngle: { label: 'Viewing angle', min: 10, max: 90 },
+    coverage: { label: 'Photos per point', min: 1, max: 20, integer: true },
+  }),
+)
 
 function run() {
   emit('run', {
@@ -134,8 +142,8 @@ function run() {
       <button class="btn" @click="emit('close')">Cancel</button>
       <button
         class="btn btn-primary"
-        :disabled="!toDisable.length"
-        :title="toDisable.length ? null : 'No photos to disable at this overlap'"
+        :disabled="!numbers.valid || !toDisable.length"
+        :title="!numbers.valid ? numbers.reason : toDisable.length ? null : 'No photos to disable at this overlap'"
         @click="run"
       >
         Disable {{ toDisable.length || '' }} {{ toDisable.length === 1 ? 'photo' : 'photos' }}

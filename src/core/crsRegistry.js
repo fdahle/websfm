@@ -6,6 +6,7 @@
 // CRS is an x/y system; vertical-only and geocentric CRSs cannot be used safely.
 import registryUrl from 'epsg-index/all.json?url'
 import { coreIo } from './coreIo.js'
+import { epsgToWkt } from './products/wkt.js'
 
 const HORIZONTAL_KINDS = new Set(['CRS-PROJCRS', 'CRS-GEOGCRS', 'CRS-GEOG3DCRS'])
 
@@ -25,6 +26,8 @@ export function normaliseCrsRecord(record) {
     area: record.area || '',
     unit: record.unit || '',
     def: record.proj4 || record.wkt || '',
+    // The record's OGC WKT1 (EPSG's own), for a file's CRS (crsWkt).
+    wkt: record.wkt || '',
     geographic: record.kind === 'CRS-GEOGCRS' || record.kind === 'CRS-GEOG3DCRS',
     worldExtent: worldExtent(record.bbox),
   }
@@ -94,4 +97,18 @@ export function searchCrsRecords(records, query, limit = 12) {
     .sort((a, b) => a.score - b.score || a.record.name.localeCompare(b.record.name))
     .slice(0, limit)
     .map(({ record }) => record)
+}
+
+/**
+ * OGC WKT1 for a CRS code ('EPSG:3031' or 3031), for a `.prj` sidecar or a COPC/LAS
+ * header: the built template where one exists (WGS 84, WGS 84 UTM), else the EPSG
+ * catalog's own WKT. Null when neither has it.
+ */
+export async function crsWkt(code) {
+  const n = typeof code === 'number' ? code : Number(/^EPSG:(\d+)$/i.exec(String(code ?? ''))?.[1])
+  if (!Number.isInteger(n)) return null
+  const built = epsgToWkt(n)
+  if (built) return built
+  const rec = await findCrsRecord(`EPSG:${n}`).catch(() => null)
+  return rec?.wkt || null
 }

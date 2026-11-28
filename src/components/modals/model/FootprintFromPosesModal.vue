@@ -1,4 +1,5 @@
 <script setup>
+import { checkNumberFields } from '../../../utils/numberFields.js'
 import { ref, computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsField from '../ui/SettingsField.vue'
@@ -66,6 +67,22 @@ const fallback = computed(() => {
 })
 
 // Per-reason eligibility breakdown over all poses, mirroring the store.
+// Blank or out-of-range numbers would place footprints at NaN.
+const numbers = computed(() => {
+  const s = settings.value
+  const o = ov.value
+  const ground = checkNumberFields(s, {
+    groundElev: { label: 'Ground elevation', when: s.ground === 'absolute' },
+    agl: { label: 'Height above ground', min: 1, when: s.ground === 'agl' },
+  })
+  const over = checkNumberFields(o, {
+    focal: { label: 'Focal length', min: 0.000001, when: o.enabled },
+    pixelSize: { label: 'Pixel size', min: 0.000001, when: o.enabled && o.unit === 'mm' },
+    width: { label: 'Width', min: 1, integer: true, when: o.enabled },
+    height: { label: 'Height', min: 1, integer: true, when: o.enabled },
+  })
+  return { valid: ground.valid && over.valid, reason: [ground.reason, over.reason].filter(Boolean).join('; ') }
+})
 const breakdown = computed(() => {
   const b = { ok: 0, noPose: 0, noElevation: 0, noAngles: 0, noSensor: 0, belowPlane: 0 }
   const s = settings.value
@@ -246,8 +263,10 @@ function run() {
       <button class="btn" @click="emit('close')">Cancel</button>
       <button
         class="btn btn-primary"
-        :disabled="breakdown.ok === 0"
-        :title="breakdown.ok === 0 ? 'No pose can be placed yet: step 2 says why' : null"
+        :disabled="!numbers.valid || breakdown.ok === 0"
+        :title="
+          !numbers.valid ? numbers.reason : breakdown.ok === 0 ? 'No pose can be placed yet: step 2 says why' : null
+        "
         @click="run"
       >
         Compute footprints

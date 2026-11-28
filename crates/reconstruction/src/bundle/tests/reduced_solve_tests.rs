@@ -431,7 +431,7 @@ fn bundle_adjust_timing() {
 fn elimination_tree_shape() {
     let TimingProblem { cams, intr, pts, idx, px, prior, sensors, side, views, refine_mask, .. } = timing_problem();
     let (problem, _, _) = Problem::parse(&wide(&cams), &wide(&intr), &wide(&pts), &idx, &px, &[], &[], &[], &wide(&prior), &[], &[], &[], &[]).unwrap();
-    let layout = Layout::new(&problem, &sensors, refine_mask, &[]);
+    let layout = Layout::new(&problem, &sensors, refine_mask, &[], &[]);
     let pattern = layout.pattern(&problem, true);
     let t = std::time::Instant::now();
     let mut sym = crate::sparse_chol::Symbolic::new(&pattern, usize::MAX).unwrap();

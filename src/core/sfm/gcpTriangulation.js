@@ -271,7 +271,7 @@ export async function triangulateGcp(observations, camerasByImageId, opts = {}) 
   const views = (observations || [])
     .map((o) => {
       const cam = camerasByImageId.get(o.imageId)
-      return { ...o, cam: cam && o.py != null ? rowCamera(cam, o.py) : cam }
+      return { ...o, cam: cam && o.py != null ? rowCamera(cam, o.py, o.px) : cam }
     })
     .filter((v) => v.cam && v.px != null && v.py != null)
   if (views.length < 2) return null

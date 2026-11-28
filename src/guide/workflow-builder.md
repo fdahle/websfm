@@ -62,12 +62,12 @@ jump at an unnamed block names it; renaming updates the jumps. `end` is reserved
 <!-- param: metric default: Registered images -->
 What the gate measures. Each metric needs a result from an earlier block:
 
-- **Registered images** (%), **Reprojection median** (px, the median
+- **Registered images** (%), **Reprojection error, median** (the median
   [reprojection error](help:reprojection-error)), **≥3-view tracks** (% of
-  [tracks](help:track) seen by three or more images), **Sparse points**,
-  **Self-cal warp fit RMS**, **Focal Δ vs nominal** (compared as an absolute value),
-  **GCP RMSE** and **Pose RMSE**: after Sparse Model.
-- **Match-graph components**: after Match Features.
+  [tracks](help:track) seen by three or more images), **Sparse points**, **Lens
+  correction fit**, **Focal length change** (as an absolute value), **GCP RMSE** and
+  **Pose RMSE**: after Sparse Model.
+- **Separate groups of matched photos**: after Match Features.
 - **Depth-map coverage** (mean % of each [depth map](help:depth-map) with a valid
   depth): after Depth Maps.
 - **Dense points**: after Dense Model or a cleanup block.

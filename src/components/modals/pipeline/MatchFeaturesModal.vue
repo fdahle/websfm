@@ -99,7 +99,7 @@ watch(strategy, (s) => {
 // this modal is open, select proximity automatically only while the field is still
 // pristine; never override an explicit user choice.
 watch(hasPoses, (ready) => {
-  if (ready && !strategyTouched.value && strategy.value === 'exhaustive') {
+  if (ready && !strategyTouched.value && dialog.source.value !== 'last' && strategy.value === 'exhaustive') {
     strategy.value = 'preselect'
     settings.value = { ...settings.value, preselectMethod: 'position' }
   }
@@ -132,7 +132,16 @@ const dialog = useDialogSettings(
       !props.onlyIds?.length &&
       onlyNewPairsDefault({ matchedPairs: props.matchedPairs, unpairedImages: props.unpairedImages }),
   },
-  { exclude: ['onlyNewPairs'] },
+  {
+    exclude: ['onlyNewPairs'],
+    // The pairing strategy and the matcher are kept with the run; a strategy the
+    // project can no longer use (Preselect without positions) is not brought back.
+    extra: { strategy, matcher },
+    extraValid: {
+      strategy: (v) => strategies.value.some((s) => s.id === v && !s.disabled),
+      matcher: (v) => matchers.some((m) => m.id === v),
+    },
+  },
 )
 const settings = dialog.settings
 

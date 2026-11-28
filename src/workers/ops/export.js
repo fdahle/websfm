@@ -50,11 +50,11 @@ export const objSafeName = (name) =>
 // nothing needs round-tripping back.
 export function makeExportOps({ lazCodec = null } = {}) {
   // args: [{ cloud: { count, pos, col?, nrm?, attributes? }, format, color, sim, cell,
-  //          crsCode, geographic }] → { blob, count }
+  //          crsCode, crsWkt (the page's, from the EPSG catalog), geographic }] → { blob, count }
   // Georeference + voxel downsample run here too (prepareCloudForExport), since they
   // walk every point.
   async function exportCloud(
-    [{ cloud, format, color = true, sim = null, cell = 0, crsCode = null, geographic = false }],
+    [{ cloud, format, color = true, sim = null, cell = 0, crsCode = null, crsWkt = null, geographic = false }],
     { emit },
   ) {
     const t0 = performance.now()
@@ -87,7 +87,7 @@ export function makeExportOps({ lazCodec = null } = {}) {
         attributes: src.attributes ?? {},
       }
       const { reader, lod } = memoryCopcSource(flat)
-      const wkt = crsCode ? epsgToWkt(crsCode) : null
+      const wkt = crsCode ? (crsWkt ?? epsgToWkt(crsCode)) : null
       if (crsCode && !wkt) onLog(`COPC: no WKT for EPSG:${crsCode}, so the file names no CRS`, 'warn')
       let encoder = null
       const out = lodToCopc(reader, lod, {
@@ -300,12 +300,16 @@ export function makeExportOps({ lazCodec = null } = {}) {
   // CRS definitions (core/crs.js projDefinition): this worker has no catalog of its own.
   // args: [{ kind: 'dem' | 'ortho', file?: Blob (the stored COG), plane?: { data } (a
   //   DEM's plane when it has no COG), geo: { width, height, gsd, originX, originY },
-  //   from: { code, def }, to: { code, def, epsg, geographic }, resampling }]
+  //   from: { code, def }, to: { code, def, epsg, geographic }, resampling,
+  //   vertical: a DEM's { datum, unit }, tagged as they are }]
   //   → { blob, width, height, gsd, originX, originY }
   const WARP_BLOCK = 2048,
     WARP_TILE = 512,
     WARP_MAX_WINDOW = 64 * 1024 ** 2
-  async function warpRaster([{ kind, file = null, plane = null, geo, from, to, resampling = 'bilinear' }], { emit }) {
+  async function warpRaster(
+    [{ kind, file = null, plane = null, geo, from, to, resampling = 'bilinear', vertical = null }],
+    { emit },
+  ) {
     const t0 = performance.now()
     proj4.defs(from.code, from.def)
     proj4.defs(to.code, to.def)
@@ -352,7 +356,7 @@ export function makeExportOps({ lazCodec = null } = {}) {
           : { ArrayType: Float32Array, samples: [{ bits: 32, format: 3 }], photometric: 1, gdalNoData: 'nan' }),
         pixelScale: [out.gsd, out.gsd, 0],
         tiepoint: [0, 0, 0, out.originX, out.originY, 0],
-        geoKeys: geoKeysForEpsg(to.epsg, to.geographic),
+        geoKeys: geoKeysForEpsg(to.epsg, to.geographic, ortho ? null : vertical),
       },
       { blockSize: WARP_BLOCK, compress: deflatePart },
     )

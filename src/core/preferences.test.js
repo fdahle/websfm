@@ -22,15 +22,16 @@ function sourceFiles(dir, out = []) {
   return out
 }
 
-// The keys the code keeps in localStorage: string literals handed to it, and the
-// `…KEY = '…'` constants of a file that uses it.
+// The keys the code keeps in localStorage: string literals handed to it (directly or
+// through utils/localPrefs.js), and the `…KEY = '…'` constants of a file that uses it.
 function keysInCode() {
   const keys = new Map()
   for (const file of sourceFiles(SRC)) {
     const code = readFileSync(file, 'utf8')
-    if (!/localStorage\.(get|set|remove)Item/.test(code)) continue
+    if (!/localStorage\.(get|set|remove)Item|\bpref(Get|Set|Remove)\(/.test(code)) continue
     const add = (k) => keys.set(k, file.slice(SRC.length))
-    for (const m of code.matchAll(/localStorage\.(?:get|set|remove)Item\(\s*'([^']+)'/g)) add(m[1])
+    for (const m of code.matchAll(/(?:localStorage\.(?:get|set|remove)Item|\bpref(?:Get|Set|Remove))\(\s*'([^']+)'/g))
+      add(m[1])
     for (const m of code.matchAll(/const\s+\w*KEY\w*\s*=\s*'([^']+)'/g)) add(m[1])
   }
   return keys

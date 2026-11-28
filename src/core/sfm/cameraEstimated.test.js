@@ -178,3 +178,18 @@ describe('opkAtCameraGrid', () => {
     expect(Math.abs(turned.kappa - nadir.kappa)).toBeCloseTo(0.5, 6)
   })
 })
+
+describe('opkAtFrameOrigin', () => {
+  it("undoes opkAtCameraGrid, so a prior and the export agree on a camera's angles", async () => {
+    const { opkAtCameraGrid, opkAtFrameOrigin } = await import('./cameraEstimated.js')
+    const origin = { lon: 10, lat: 60, gamma: 0 }
+    const at = { lon: 10.3, lat: 60.1, gamma: 0.0045 }
+    const pose = { omega: 1.2, phi: -0.8, kappa: 47.5 }
+    const back = opkAtCameraGrid(opkAtFrameOrigin(pose, at, origin), at, origin)
+    expect(back.omega).toBeCloseTo(pose.omega, 9)
+    expect(back.phi).toBeCloseTo(pose.phi, 9)
+    expect(back.kappa).toBeCloseTo(pose.kappa, 9)
+    // At the origin itself nothing turns.
+    expect(opkAtFrameOrigin(pose, origin, origin).kappa).toBeCloseTo(pose.kappa, 9)
+  })
+})

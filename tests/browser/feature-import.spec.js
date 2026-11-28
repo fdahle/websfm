@@ -83,7 +83,7 @@ test('matched points from a CSV become keypoints and verified matches', async ({
   for (let i = 0; i < 6; i++)
     rows.push(`left.jpg,${50 + i * 90},${60 + i * 50},right.jpg,${600 - i * 80},${40 + i * 70}`)
 
-  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('tab', { name: 'Import', exact: true }).click()
   const chooser = page.waitForEvent('filechooser')
   await page.locator('.ribbon').getByRole('button', { name: 'Matches', exact: true }).click()
   await (await chooser).setFiles({ name: 'matches.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n')) })
@@ -117,7 +117,7 @@ test('matched points from a CSV become keypoints and verified matches', async ({
   expect(state.hasF).toBe(true)
 
   // The match preview turns a photo on screen by right-click, and its points with it.
-  await page.getByRole('button', { name: 'View', exact: true }).click()
+  await page.getByRole('tab', { name: 'View', exact: true }).click()
   await page.locator('.ribbon').getByRole('button', { name: 'Matches', exact: true }).click()
   const list = page.getByRole('dialog', { name: 'Match list' })
   await list.locator('tbody tr').filter({ hasText: 'left' }).first().click()
@@ -161,7 +161,7 @@ test('a Bundler bundle.out with its list.txt imports as a sparse model', async (
     out.push(X.join(' '), '128 128 128', `2 ${views.join(' ')}`)
   }
 
-  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('tab', { name: 'Import', exact: true }).click()
   await page.locator('.ribbon').getByRole('button', { name: 'SfM Project', exact: true }).click()
   const source = page.getByRole('dialog', { name: 'Import SfM Project' })
   await source.getByRole('button', { name: 'Other SfM' }).click()

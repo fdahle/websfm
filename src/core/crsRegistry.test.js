@@ -117,3 +117,26 @@ describe('catalog fallback in ensureProjection', () => {
     expect((await registry.findCrsRecord('EPSG:999003'))?.name).toBe('Catalog-only CRS')
   })
 })
+
+describe('crsWkt', () => {
+  it("writes a built template where one exists, else the catalog's own WKT", async () => {
+    vi.resetModules()
+    const catalog = {
+      3031: {
+        code: '3031',
+        name: 'WGS 84 / Antarctic Polar Stereographic',
+        kind: 'CRS-PROJCRS',
+        proj4: '+proj=stere +lat_0=-90 +lat_ts=-71 +lon_0=0 +datum=WGS84 +units=m +no_defs',
+        wkt: 'PROJCS["WGS 84 / Antarctic Polar Stereographic",AUTHORITY["EPSG","3031"]]',
+      },
+    }
+    ;(await import('./coreIo.js')).installCoreIo({
+      fetch: vi.fn(async () => ({ ok: true, json: async () => catalog })),
+    })
+    const { crsWkt } = await import('./crsRegistry.js')
+    expect(await crsWkt('EPSG:32633')).toMatch(/UTM zone 33N/)
+    expect(await crsWkt(3031)).toBe(catalog[3031].wkt)
+    expect(await crsWkt('EPSG:999999')).toBeNull()
+    expect(await crsWkt('local')).toBeNull()
+  })
+})

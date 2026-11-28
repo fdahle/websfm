@@ -100,9 +100,17 @@ export const DETECT_RESOLUTION_BANDS = {
 // Aerial photos keep the general band: a nadir block gained nothing from 4,000 px
 // (GeoScan PUTI, 2026-11-10). The measurements are in the CHANGELOG entry.
 // Only the medium preset has a close-range band; the others use the general ones.
+//
+// Since 2026-11-27 (audit B5) the band is full size up to 8,000 px with the keypoint cap
+// scaled by area (×4 → 40,000 on a 24 MP photo), as Metashape's High. GPU gate against
+// 0.66 / 4,000 px with the cap fixed: ETH3D all six scenes 9–14 % smaller camera error
+// (courtyard 5.84 → 5.18 mm, office 2.61 → 2.29, pipes 1.61 → 1.45), South Building
+// 128/128 at 0.0050 (with register.js's weak-photo wait; without it 126 with 20 on the
+// wrong facade), at 1.4–3.8× the time. The same raise on film (Casa Grande checkpoints
+// H 1.08 → 1.20, V 1.02 → 1.25 m, 5.6× the time) is why aerial keeps the fixed size.
 export const DETECT_CLOSE_RANGE_BANDS = {
   sift: {
-    medium: { fraction: 0.66, floorPx: 2400, ceilPx: 4000, scaleKeypoints: false },
+    medium: { fraction: 1, floorPx: 2400, ceilPx: 8000, scaleKeypoints: true },
   },
 }
 

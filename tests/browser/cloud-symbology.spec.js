@@ -106,7 +106,7 @@ test('cloud layers, symbology, legend and point attributes survive project reloa
   })
   expect(closeNear).toBeGreaterThan(0)
   expect(closeNear).toBeLessThan(0.00001)
-  await page.getByRole('button', { name: 'Other', exact: true }).click()
+  await page.getByRole('tab', { name: 'Other', exact: true }).click()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
   await settings.getByRole('tab', { name: 'Map & 3D', exact: true }).click()

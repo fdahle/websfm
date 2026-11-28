@@ -201,6 +201,15 @@ export const SFM_TUNING = {
     // cores); 0 runs it on one thread. The result is identical; only the time changes.
     // Takes effect in a fresh worker.
     threads: 16,
+    // GCPs and camera positions held in bundle adjustment pull with a bounded force once
+    // their residual passes this many times the median one (and at least 3 σ), so one
+    // wrong position or mistyped GCP cannot bend the block. 0 weighs them all fully.
+    //
+    // Huber on the anchor and camera-prior residuals in σ units (bundle/problem.rs
+    // control_delta, solver slot 13). Relative to the median so an offset every position
+    // shares (a datum, a lever arm) is not cut. Audit 2026-11-27 A5: one position 50 m off
+    // among 16 at 3 cm moved no other camera by its σ (lib.rs test), without it more.
+    controlHuber: 3,
   },
   // ── Weights by keypoint scale ──
   // Above 1, an observation from a coarse keypoint weighs less in bundle adjustment, down
@@ -623,6 +632,18 @@ export const SFM_TUNING = {
   // vertical; South Building, ETH3D playground and UseGeo (undistorted photos) 0.0 %,
   // where freeing them moved the cameras 9–24 % further from the reference.
   selfCalDecentringMinGain: 0.01,
+  // The rolling-shutter readout time is kept only when estimating it lowers the
+  // reprojection error by at least this fraction. A global shutter, or photos taken at
+  // rest, have no readout to find; lower it to keep the readout more readily.
+  //
+  // Decided once a run, on the first solve after the track filter, like the decentring
+  // trial (bundleSession.js readoutTrial). Audit 2026-11-27 (A4): the readout was solved
+  // for every photo with a capture time and a neighbour within 8 s, without a trial.
+  rollingShutterMinGain: 0.01,
+  // The longest readout time accepted, in seconds. A sensor reads a frame in at most a
+  // few tens of milliseconds; a solved readout past this is the model trading the time
+  // for something else, and the readout is dropped.
+  rollingShutterMaxTauS: 0.1,
   // Under survey-grade camera positions (at least half within this σ in metres on every
   // axis) p1 and p2 are always kept: with the heights held, a small real decentring
   // trades with the focal and so with the ground height, even when it lowers no error.
@@ -674,6 +695,17 @@ export const SFM_TUNING = {
   // (tighter) reprjThreshold rather than the looser PnP gate and require the ratio
   // again — a pose that only fits at the loose gate is deferred (P4.3).
   minPnpRefineInlierRatio: 0.3,
+  // A photo with fewer correspondences than this many times Min. matches for registration
+  // waits while stronger photos register, and is tried when it is the best one left. Raise
+  // it on repetitive facades that register into the wrong place; 0 tries every photo in
+  // turn.
+  //
+  // Best next view within a pass (register.js): the pass sorts its photos once, so a photo
+  // ranked low at the start could register later in the pass from the few points its new
+  // neighbours added, and the photos after it build on that weak pose. South Building with
+  // full-size detection (audit 2026-11-27 B5): P1180143 from 24 correspondences, then a
+  // chain of 20 photos placed on the wrong facade.
+  registerWeakCorrFactor: 2,
   // ── Stalled-strip rescue ──
   // On: when a pass registers nothing but photos still link to the model, one rescue round
   // refines the focal, triangulates again and retries those photos once with a looser

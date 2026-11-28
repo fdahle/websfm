@@ -1,3 +1,4 @@
+import { prefGet, prefSet } from '../utils/localPrefs.js'
 import { ref } from 'vue'
 import { BASEMAP_VALUES as VALUES, tileUrlError } from '../core/basemaps.js'
 
@@ -5,7 +6,7 @@ import { BASEMAP_VALUES as VALUES, tileUrlError } from '../core/basemaps.js'
 // (catalogue: core/basemaps.js). "auto" keeps the CRS-aware default (OSM for
 // ordinary CRSs, NASA GIBS for the polar presets).
 const STORAGE_KEY = 'mapBasemap'
-const stored = localStorage.getItem(STORAGE_KEY)
+const stored = prefGet(STORAGE_KEY)
 const basemap = ref(VALUES.includes(stored) ? stored : 'auto')
 
 // The Satellite layer's source: '' = Esri World Imagery, else the user's own XYZ
@@ -14,7 +15,7 @@ const SAT_URL_KEY = 'mapSatelliteUrl'
 const SAT_ATTRIBUTION_KEY = 'mapSatelliteAttribution'
 const readKey = (key) => {
   try {
-    return localStorage.getItem(key) ?? ''
+    return prefGet(key) ?? ''
   } catch {
     return ''
   }
@@ -26,7 +27,7 @@ export function useMapSettings() {
   function setBasemap(value) {
     if (!VALUES.includes(value)) return
     basemap.value = value
-    localStorage.setItem(STORAGE_KEY, value)
+    prefSet(STORAGE_KEY, value)
   }
 
   // Returns why `url` was refused, or '' once both values are saved.
@@ -35,8 +36,8 @@ export function useMapSettings() {
     if (error) return error
     satelliteUrl.value = url.trim()
     satelliteAttribution.value = attribution.trim()
-    localStorage.setItem(SAT_URL_KEY, satelliteUrl.value)
-    localStorage.setItem(SAT_ATTRIBUTION_KEY, satelliteAttribution.value)
+    prefSet(SAT_URL_KEY, satelliteUrl.value)
+    prefSet(SAT_ATTRIBUTION_KEY, satelliteAttribution.value)
     return ''
   }
 

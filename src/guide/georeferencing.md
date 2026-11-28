@@ -87,10 +87,10 @@ square. **A**, **X** and **S** work through them from the keyboard.
 ## Method
 <!-- param: method  default: Adjust with GCPs when three are marked -->
 **Adjust with GCPs** re-runs bundle adjustment with the control: the stronger choice,
-but it outdates the depth maps and products. **Hold to a reference DEM** re-runs it
+but it outdates the depth maps and products. A GCP or camera position far off the others
+pulls with a bounded force, and the log names it. **Hold to a reference DEM** re-runs it
 with the tie points held to a reference DEM as well (below). **Transform only** moves,
 rotates and scales the model, keeping its shape: quick, and nothing needs rebuilding.
-A greyed-out method says on hover what it is missing.
 
 ## Hold to a reference DEM
 A block held only by drone GPS, or by a few GCPs, can bend: it domes or dishes by

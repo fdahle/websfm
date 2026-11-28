@@ -682,7 +682,7 @@ export function useImportRouting({
       await importSensors(payload.items)
       showSensors?.()
     } else {
-      await addPoses(payload.poses, payload.sourceCrs)
+      await addPoses(payload.poses, payload.sourceCrs, { heightUnit: payload.heightUnit, northRef: payload.northRef })
       activateTab('map')
       showPoses?.()
     }

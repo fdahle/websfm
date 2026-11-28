@@ -1,7 +1,17 @@
 import { ref, watch, computed } from 'vue'
 import { defineStore, storeToRefs } from 'pinia'
 import { useLog } from '../composables/useLog.js'
-import { ensureProjection, isGeographic, metresPerCrsUnit, metresToCrsUnits, transform } from '../core/crs.js'
+import {
+  datumTransformation,
+  latitudeProblem,
+  ensureProjection,
+  heightUnitFactor,
+  importHeightFactor,
+  isGeographic,
+  metresPerCrsUnit,
+  metresToCrsUnits,
+  transform,
+} from '../core/crs.js'
 import * as opfs from '../utils/opfs.js'
 import { createDocumentSaver } from '../utils/documentSaver.js'
 import { registerProjectStore } from './projectStores.js'
@@ -9,7 +19,7 @@ import { makeNameResolver, relinkImageRecord } from '../core/io/nameMatch.js'
 import { pluralize } from '../core/textFormat.js'
 import { useImagesStore } from './useImagesStore.js'
 import { useProjectsStore } from './useProjectsStore.js'
-import { exifPoseFromMetadata, projectExifPose } from '../core/io/exifPose.js'
+import { exifPoseFromMetadata, projectExifPose, opkTrueNorthToGrid } from '../core/io/exifPose.js'
 import { suggestProjectedCrs, formatLatLon } from '../core/crsSuggest.js'
 import { REFERENCE_ACCURACY_DEFAULTS } from '../core/defaults.user.js'
 
@@ -53,8 +63,22 @@ export const usePosesStore = registerProjectStore(
     }
 
     function reprojectPose(p, fromCrs, toCrs) {
-      const [x, y, z] = transform([p.x, p.y, p.z ?? 0], fromCrs, toCrs)
-      if (p.source !== 'exif') return normalizePose({ ...p, x, y, z: p.z != null ? z : null })
+      const [x, y] = transform([p.x, p.y], fromCrs, toCrs)
+      if (p.source !== 'exif') {
+        // Heights and accuracies follow the linear unit (a metre project made a US-feet one).
+        const unit = heightUnitFactor(fromCrs, toCrs)
+        const len = (v) => (Number.isFinite(v) ? v * unit : v)
+        return normalizePose({
+          ...p,
+          x,
+          y,
+          z: p.z != null ? p.z * unit : null,
+          accXYZ: len(p.accXYZ),
+          accuracyX: len(p.accuracyX),
+          accuracyY: len(p.accuracyY),
+          accuracyZ: len(p.accuracyZ),
+        })
+      }
 
       // New EXIF records retain their original WGS84 position, ENU attitude and
       // ENU uncertainties. Rebuild from those canonical values so changing CRS
@@ -163,7 +187,10 @@ export const usePosesStore = registerProjectStore(
     watch(imageSig, resolveImageMatches)
 
     // Add parsed poses (positions in `sourceCrs`), transforming into the project CRS.
-    async function addPoses(rawPoses, sourceCrs) {
+    // opts.heightUnit: the file's height unit (core/crs.js importHeightFactor; 'crs' = the
+    // source CRS's); opts.northRef: 'grid' (angles against the grid's north, as a
+    // photogrammetric export writes them) or 'true' (against true north, as a flight log).
+    async function addPoses(rawPoses, sourceCrs, { heightUnit = 'crs', northRef = 'grid' } = {}) {
       const projCrs = currentCrs.value
       // If either CRS can't be resolved, transform() below would throw mid-loop —
       // bail with a clear log instead of rejecting silently into the caller.
@@ -174,11 +201,59 @@ export const usePosesStore = registerProjectStore(
         log(`Pose import failed: could not resolve the coordinate system (${err?.message ?? err})`, 'error', 'Poses')
         return 0
       }
+      // Longitude and latitude columns the other way round give latitudes beyond ±90°.
+      const latCheck = isGeographic(sourceCrs) ? latitudeProblem(rawPoses.filter((r) => r.x != null)) : null
+      if (latCheck)
+        log(
+          `${latCheck.outOfRange.toLocaleString('en')} pose rows have a latitude beyond ±90° in ${sourceCrs}` +
+            (latCheck.swapped
+              ? ': the longitude and latitude columns look swapped; import again with them the other way round'
+              : '; those rows are left out'),
+          latCheck.swapped ? 'error' : 'warn',
+          'Poses',
+        )
+      if (latCheck?.swapped) return 0
+      // The datum transformation the import goes through (core/crs.js), on the record.
+      const datum = datumTransformation(sourceCrs, projCrs)
+      if (datum)
+        log(
+          `Pose import from ${sourceCrs} to ${projCrs}: ${datum.text}`,
+          datum.kind === 'none' ? 'warn' : 'info',
+          'Poses',
+        )
 
       let added = 0
       let matched = 0
-      for (const raw of rawPoses) {
-        const [x, y, z] = transform([raw.x, raw.y, raw.z ?? 0], sourceCrs, projCrs)
+      let lost = 0
+      // Heights and accuracies in the file's linear unit, turned into the project's; the
+      // heights and their σ in the unit the import says.
+      const unit = heightUnitFactor(sourceCrs, projCrs)
+      const zUnit = importHeightFactor(heightUnit, sourceCrs, projCrs)
+      const len = (v) => (v == null ? v : v * unit)
+      for (const raw0 of rawPoses) {
+        const raw = {
+          ...raw0,
+          accXYZ: len(raw0.accXYZ),
+          accuracyX: len(raw0.accuracyX),
+          accuracyY: len(raw0.accuracyY),
+          accuracyZ: raw0.accuracyZ == null ? raw0.accuracyZ : raw0.accuracyZ * zUnit,
+        }
+        const [x, y] = transform([raw.x, raw.y], sourceCrs, projCrs)
+        const z = raw.z != null ? raw.z * zUnit : null
+        // Angles against true north: the meridian convergence at the pose turned out.
+        if (northRef === 'true' && [raw.omega, raw.phi, raw.kappa].every(Number.isFinite)) {
+          const [lon, lat] = isGeographic(sourceCrs)
+            ? [raw.x, raw.y]
+            : transform([raw.x, raw.y], sourceCrs, 'EPSG:4326')
+          Object.assign(raw, opkTrueNorthToGrid(raw, lon, lat, projCrs))
+        }
+        // A CRS whose datum shift needs a grid file transforms to NaN: never store it.
+        // A latitude beyond ±90° is no place (latitudeProblem above); some projections
+        // still give it finite coordinates.
+        if (!Number.isFinite(x) || !Number.isFinite(y) || (latCheck && Math.abs(raw.y) > 90)) {
+          lost++
+          continue
+        }
         const imageId = resolveImageId.value(raw.imageName)
         if (imageId) matched++
         // The pose of the same photo, else of the same name: a linked pose has taken its
@@ -215,6 +290,15 @@ export const usePosesStore = registerProjectStore(
           added++
         }
       }
+      if (lost)
+        log(
+          `${lost.toLocaleString('en')} of ${rawPoses.length.toLocaleString('en')} poses left out: their position ` +
+            `does not transform from ${sourceCrs} to ${projCrs} (a datum shift that needs a grid file WebSfM ` +
+            'does not have). Choose a CRS in a modern datum or UTM.',
+          lost === rawPoses.length ? 'error' : 'warn',
+          'Poses',
+        )
+      if (lost === rawPoses.length && lost) return 0
       log(
         `Poses imported: ${added}${matched ? `, ${matched} matched to images` : ''} (from ${sourceCrs})`,
         'success',
@@ -266,11 +350,17 @@ export const usePosesStore = registerProjectStore(
         if (p.imageId != null && !byImageId.has(p.imageId)) byImageId.set(p.imageId, p)
         if (p.imageName != null && !byImageName.has(p.imageName)) byImageName.set(p.imageName, p)
       }
+      let unprojected = 0
+      const notFixed = { float: 0, single: 0 }
       for (const im of images.value) {
         const raw = exifPoseFromMetadata(im.meta)
         if (!raw) continue
+        if (raw.rtkFix === 'float' || raw.rtkFix === 'single') notFixed[raw.rtkFix]++
         const projected = projectExifPose(raw, projectCrs)
-        if (!projected) continue
+        if (!projected) {
+          unprojected++
+          continue
+        }
         const existing = byImageId.get(im.id) ?? byImageName.get(im.name)
         if (existing && existing.source !== 'exif') continue
         if (existing) {
@@ -377,8 +467,33 @@ export const usePosesStore = registerProjectStore(
       }
       if (changed) await save()
       if (added) queueExifReport(projectId, projectCrs, added)
+      // RTK photos whose epoch was not fixed: their declared σ is floored (exifPose.js).
+      const nNotFixed = notFixed.float + notFixed.single
+      if (nNotFixed && !unprojectedWarned.has(`${projectId}|rtk|${nNotFixed}`)) {
+        unprojectedWarned.add(`${projectId}|rtk|${nNotFixed}`)
+        log(
+          `${nNotFixed.toLocaleString('en')} RTK photos without a fixed solution (${notFixed.float.toLocaleString('en')} float, ` +
+            `${notFixed.single.toLocaleString('en')} single): their position accuracy is set to at least ` +
+            `${REFERENCE_ACCURACY_DEFAULTS.rtkFloatHorizontalM} m (float) or ${REFERENCE_ACCURACY_DEFAULTS.rtkSingleHorizontalM} m ` +
+            '(single) horizontally, so they are not weighted as fixed',
+          'warn',
+          'Poses',
+        )
+      }
+      // Once per project CRS: the sync runs on every metadata batch.
+      if (unprojected && !unprojectedWarned.has(`${projectId}|${projectCrs}`)) {
+        unprojectedWarned.add(`${projectId}|${projectCrs}`)
+        log(
+          `${unprojected.toLocaleString('en')} photo positions left out: their GPS position does not transform ` +
+            `into ${projectCrs} (a datum shift that needs a grid file WebSfM does not have). Choose a project ` +
+            'CRS in a modern datum or UTM (Project Settings).',
+          'warn',
+          'Poses',
+        )
+      }
       return added
     }
+    const unprojectedWarned = new Set()
 
     // Each image's metadata arrives on its own, so one dropped batch runs the sync
     // above once per image. Reporting per sync printed "1 camera position added" and
@@ -505,7 +620,11 @@ export const usePosesStore = registerProjectStore(
         await ensureProjection(data.crs).catch(() => {})
         await ensureProjection(projectCrs).catch(() => {})
         poses.value = data.poses.map((p) => reprojectPose(p, data.crs, projectCrs))
-        await opfs.savePoses(projectId, { crs: projectCrs, poses: poses.value }).catch(() => {})
+        await opfs
+          .savePoses(projectId, { crs: projectCrs, poses: poses.value })
+          .catch((err) =>
+            log(`Saving the camera positions in the project CRS failed: ${err?.message ?? err}`, 'warn', 'Poses'),
+          )
       } else {
         poses.value = data.poses.map(normalizePose)
       }

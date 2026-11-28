@@ -17,7 +17,7 @@ import { useProjectsStore } from './useProjectsStore.js'
 //   c) no line is ever lost to the buffer cap — only shifted out of view.
 export const useLogStore = registerProjectStore(
   defineStore('log', () => {
-    const { entries, onLog, takePending, MAX_BUFFER } = useLog()
+    const { entries, log, onLog, takePending, MAX_BUFFER } = useLog()
     const projects = useProjectsStore()
 
     const isPersisting = () => projects.isPersisting
@@ -58,12 +58,26 @@ export const useLogStore = registerProjectStore(
       inFlight = true
       try {
         await opfs.appendLog(pid, batch)
-      } catch {}
+      } catch (err) {
+        writeFailed(err)
+      }
       inFlight = false
       if (again) {
         again = false
         flush()
       }
+    }
+    // A log that cannot be written to project storage: said once a session, as a line of
+    // its own (which then fails to save too, silently).
+    let writeWarned = false
+    function writeFailed(err) {
+      if (writeWarned) return
+      writeWarned = true
+      log(
+        `Saving the log to project storage failed: ${err?.message ?? err}; export it from the console to keep it`,
+        'warn',
+        'System',
+      )
     }
     // Every logged line schedules a flush; the queue itself lives in useLog.
     onLog(schedule)
@@ -83,7 +97,9 @@ export const useLogStore = registerProjectStore(
       inFlight = true
       try {
         await opfs.appendLog(pid, batch)
-      } catch {}
+      } catch (err) {
+        writeFailed(err)
+      }
       inFlight = false
     }
 
@@ -123,7 +139,7 @@ export const useLogStore = registerProjectStore(
         if (isPersisting() && pid) opfs.deleteLog(pid).catch(() => {})
       } else {
         const batch = takePending()
-        if (isPersisting() && pid && batch.length) opfs.appendLog(pid, batch).catch(() => {})
+        if (isPersisting() && pid && batch.length) opfs.appendLog(pid, batch).catch(writeFailed)
       }
       entries.value = []
     }

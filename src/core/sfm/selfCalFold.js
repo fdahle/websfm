@@ -69,8 +69,9 @@ export function createSelfCalFold({
   recordedByUuid = new Map(),
 }) {
   // Self-calibration group of an image: its sensor's (BA shares one focal scale,
-  // principal-point offset and lens across a sensor), or — with no sensor — the
-  // image's own (the crate gives every `sensorOfCam` −1 camera a group of its own).
+  // principal-point offset and lens across a sensor); photos without a sensor are
+  // grouped by size and focal (singleModel.js). A −1 (a caller that gives none) is the
+  // image's own group, as the crate makes it.
   // `imgsBySelfCalGroup` lists EVERY image of a group, registered or not: a refined
   // calibration reaches all of them (fold below).
   const selfCalGroupOf = (uuid) => {
@@ -272,14 +273,21 @@ export function createSelfCalFold({
   // `selfCalDistortion` rows (runRecord.js assembleSummary documents the field). A row
   // is the group's WHOLE lens (`full`; a fisheye's also `fisheye`): it replaces the
   // sensor's for dense and the exports (displayFrame.js makeFrameModelResolver).
+  // Photos without a sensor share a group by size and focal (singleModel.js) but are
+  // read back per photo (`imageUuid`): one row for each.
   function distortionSummary() {
-    return [...refinedLensGroups].map((key) => {
-      const img = imgsBySelfCalGroup.get(key)[0],
+    return [...refinedLensGroups].flatMap((key) => {
+      const group = imgsBySelfCalGroup.get(key),
         lens = lensByGroup.get(key)
-      const who = { sensorId: img.sensorId ?? null, ...(img.sensorId == null ? { imageUuid: img.uuid } : {}) }
-      return lens.kind === 'fisheye'
-        ? { ...who, full: true, fisheye: true, k1: lens.k1, k2: lens.k2, k3: lens.k3, k4: lens.k4, fitRmsPx: 0 }
-        : { ...who, full: true, k1: lens.k1, k2: lens.k2, k3: lens.k3, p1: lens.p1, p2: lens.p2, fitRmsPx: 0 }
+      const whos =
+        group[0].sensorId != null
+          ? [{ sensorId: group[0].sensorId }]
+          : group.map((img) => ({ sensorId: null, imageUuid: img.uuid }))
+      return whos.map((who) =>
+        lens.kind === 'fisheye'
+          ? { ...who, full: true, fisheye: true, k1: lens.k1, k2: lens.k2, k3: lens.k3, k4: lens.k4, fitRmsPx: 0 }
+          : { ...who, full: true, k1: lens.k1, k2: lens.k2, k3: lens.k3, p1: lens.p1, p2: lens.p2, fitRmsPx: 0 },
+      )
     })
   }
 

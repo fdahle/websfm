@@ -97,11 +97,13 @@ pub(crate) fn lens_sigmas(m: &Model, plan: &Plan, st: &State, solver: &SolverOpt
     for g in 0..g_count {
         let sd = |idx: isize| if idx >= 0 { (s0 * var[g * kdim + idx as usize]).max(0.0).sqrt() } else { f64::NAN };
         let o = &mut out[g * LENS_SIGMA_LEN..(g + 1) * LENS_SIGMA_LEN];
-        o[0] = sd(l.idx_s) * p.ks[first_cam(g)].0;
-        o[1] = sd(l.idx_dcx);
-        o[2] = sd(l.idx_dcy);
-        for j in 0..4 { o[3 + j] = if l.k_live(g, j) { sd(l.idx_k[j]) } else { f64::NAN }; }
-        if l.p_live(g) { o[7] = sd(l.idx_p1); o[8] = sd(l.idx_p2); }
+        // A held term was not solved: no σ.
+        let sh = |idx: isize, bit: u32| if l.held(g, bit) { f64::NAN } else { sd(idx) };
+        o[0] = sh(l.idx_s, HOLD_F) * p.ks[first_cam(g)].0;
+        o[1] = sh(l.idx_dcx, HOLD_CX);
+        o[2] = sh(l.idx_dcy, HOLD_CY);
+        for j in 0..4 { o[3 + j] = if l.k_live(g, j) { sh(l.idx_k[j], HOLD_K1 << j) } else { f64::NAN }; }
+        if l.p_live(g) { o[7] = sh(l.idx_p1, HOLD_P1); o[8] = sh(l.idx_p2, HOLD_P2); }
     }
     out
 }

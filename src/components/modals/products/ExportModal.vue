@@ -1,4 +1,5 @@
 <script setup>
+import { checkNumberFields } from '../../../utils/numberFields.js'
 import { ref, computed, watch } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsField from '../ui/SettingsField.vue'
@@ -319,7 +320,41 @@ const iiifExample = computed(() =>
     : '',
 )
 // The Export button's reason when it cannot run.
-const runBlocked = computed(() => iiifProblem.value)
+// A blank or out-of-range number would reach the file (a NaN no-data value, a zero
+// triangle budget): Export waits until the shown fields hold a number in range.
+const numbers = computed(() => {
+  const s = settings.value
+  const k = (key) => ({ key })
+  return checkNumberFields(s, {
+    downsampleCell: { label: k('export.cloud.voxel.label'), min: 0, when: props.kind === 'cloud' },
+    tileTriangles: {
+      label: k('export.tiles3d.triangles'),
+      min: 1000,
+      integer: true,
+      when: tilesMesh.value && s.tiling === 'lod',
+    },
+    undistortMaxDim: {
+      label: k('export.undistorted.maxDim'),
+      min: 0,
+      integer: true,
+      when: props.kind === 'undistorted',
+    },
+    nodata: {
+      label: k('export.raster.nodata'),
+      when: props.kind === 'dem' && s.format !== 'png' && s.format !== 'support' && !reprojecting.value,
+    },
+    orthoNodata: { label: k('export.raster.nodata'), min: 0, max: 255, integer: true, when: orthoNodataApplies.value },
+  })
+})
+const runBlocked = computed(
+  () =>
+    iiifProblem.value ||
+    (numbers.value.valid
+      ? null
+      : t('common.invalidNumbers', {
+          fields: [...new Set(numbers.value.invalid.map((x) => x.label.key))].map((key) => ({ key })),
+        })),
+)
 
 const optionsTitle = computed(() => optional(`export.step.options.${props.kind}`) || t('export.step.options.other'))
 const crsShown = computed(() => isRaster.value && isTiff.value)

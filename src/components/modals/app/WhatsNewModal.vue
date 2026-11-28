@@ -1,4 +1,5 @@
 <script setup>
+import { prefGet, prefSet } from '../../../utils/localPrefs.js'
 // Help ▸ What's New: CHANGELOG.md, newest release first. Releases that shipped
 // since this browser last looked are marked New and open; the rest are folded.
 // Changes shows each entry's headline and first sentence, Full the whole entry
@@ -18,7 +19,7 @@ const emit = defineEmits(['close'])
 const MODE_KEY = 'whatsNewMode'
 function readMode() {
   try {
-    return localStorage.getItem(MODE_KEY) === 'full' ? 'full' : 'changes'
+    return prefGet(MODE_KEY) === 'full' ? 'full' : 'changes'
   } catch {
     return 'changes'
   }
@@ -26,7 +27,7 @@ function readMode() {
 const mode = ref(readMode())
 watch(mode, (m) => {
   try {
-    localStorage.setItem(MODE_KEY, m)
+    prefSet(MODE_KEY, m)
   } catch {
     // the choice just isn't remembered
   }

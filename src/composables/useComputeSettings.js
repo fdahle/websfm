@@ -1,3 +1,4 @@
+import { prefGet, prefSet, prefRemove } from '../utils/localPrefs.js'
 import { computed, ref, watch } from 'vue'
 import { DEFAULT_BUDGET_BYTES, MAX_BUDGET_BYTES, deviceBudget } from '../core/dense/memBudget.js'
 import { recommendSettings } from '../core/recommend.js'
@@ -27,7 +28,7 @@ const deviceBudgetInfo = deviceBudget({
 // and capped at 32), at least the pool's share where it reports nothing.
 export const MAX_BUDGET_GB = Math.max(POOL_BUDGET_GB, deviceBudgetInfo.deviceMemoryGB ?? 0)
 
-const storedBudgetGb = Number(localStorage.getItem(BUDGET_KEY))
+const storedBudgetGb = Number(prefGet(BUDGET_KEY))
 const hasStoredBudget = Number.isFinite(storedBudgetGb) && storedBudgetGb > 0
 const memBudgetGb = ref(hasStoredBudget ? Math.min(MAX_BUDGET_GB, storedBudgetGb) : deviceBudgetInfo.budgetBytes / GiB)
 const memBudgetAuto = ref(!hasStoredBudget)
@@ -57,19 +58,19 @@ let budgetLogged = false
 // checkbox. Both consumers fall back to CPU automatically when adapter acquisition or
 // an operation fails, and an explicit user opt-out remains persisted.
 const GPU_KEY = 'websfm.compute.useGpu'
-const storedGpu = localStorage.getItem(GPU_KEY)
+const storedGpu = prefGet(GPU_KEY)
 // Prefer WebGPU on first use when the browser exposes it. The worker still performs
 // the authoritative adapter/device probe and safely falls back to WASM, while a
 // stored true/false remains an explicit user choice on later visits.
 const gpuApiAvailable = typeof navigator !== 'undefined' && !!navigator.gpu
 const useGpu = ref(storedGpu == null ? gpuApiAvailable : storedGpu === 'true')
 
-watch(useGpu, (v) => localStorage.setItem(GPU_KEY, String(!!v)))
+watch(useGpu, (v) => prefSet(GPU_KEY, String(!!v)))
 
 // 0 means automatic (one worker per available core minus the UI thread, capped
 // at MAX_POOL_SIZE). A lower manual value is useful on memory-constrained devices.
 const WORKERS_KEY = 'websfm.compute.workerCount'
-const storedWorkers = Number(localStorage.getItem(WORKERS_KEY))
+const storedWorkers = Number(prefGet(WORKERS_KEY))
 const workerCount = ref(storedWorkers > 0 ? Math.min(MAX_POOL_SIZE, Math.round(storedWorkers)) : 0)
 
 export function useComputeSettings() {
@@ -95,11 +96,11 @@ export function useComputeSettings() {
     if (n > 0) {
       memBudgetGb.value = n
       memBudgetAuto.value = false
-      localStorage.setItem(BUDGET_KEY, String(n))
+      prefSet(BUDGET_KEY, String(n))
     }
   }
   function resetMemBudgetAuto() {
-    localStorage.removeItem(BUDGET_KEY)
+    prefRemove(BUDGET_KEY)
     memBudgetGb.value = deviceBudgetInfo.budgetBytes / GiB
     memBudgetAuto.value = true
   }
@@ -115,7 +116,7 @@ export function useComputeSettings() {
     const n = Number(v)
     const next = n > 0 ? Math.max(1, Math.min(MAX_POOL_SIZE, Math.round(n))) : 0
     workerCount.value = next
-    localStorage.setItem(WORKERS_KEY, String(next))
+    prefSet(WORKERS_KEY, String(next))
     return configureWorkerPoolSize(next)
   }
   return {

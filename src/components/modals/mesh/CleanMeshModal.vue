@@ -1,4 +1,5 @@
 <script setup>
+import { checkNumberFields } from '../../../utils/numberFields.js'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { ref, computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
@@ -28,6 +29,20 @@ const { id: sourceId, item: source } = useSourcePick(() => props.meshes, { initi
 // Steps run in this order whatever is ticked (cleanMesh fixes it), so the numbered
 // steps ARE the pipeline order.
 const has = (id) => settings.value.methods.includes(id)
+// Run stays disabled while a field of a chosen step is blank or out of range.
+const numbers = computed(() =>
+  checkNumberFields(settings.value, {
+    minFraction: { label: 'Smaller than', min: 0, max: 1, when: has('components') },
+    minTriangles: { label: 'Or fewer than', min: 0, integer: true, when: has('components') },
+    maxEdgeFactor: { label: 'Longer than', min: 1.5, when: has('longEdges') },
+    maxHoleEdges: {
+      label: 'Up to',
+      min: 3,
+      integer: true,
+      when: has('holes') && settings.value.maxHoleEdges !== 0,
+    },
+  }),
+)
 const ORDER = CLEAN_MESH_DEFAULTS.methods
 function toggle(id) {
   const on = has(id)
@@ -256,13 +271,13 @@ provideStepLayout('clean-mesh')
       <button class="btn" @click="emit('close')">Cancel</button>
       <button
         class="btn btn-primary"
-        :disabled="!source || !settings.methods.length"
+        :disabled="!source || !settings.methods.length || !numbers.valid"
         :title="
           !source
             ? 'No mesh yet: build one with Reconstruct ▸ Mesh, or import one'
             : !settings.methods.length
               ? 'Turn on at least one clean-up step'
-              : null
+              : numbers.reason || null
         "
         @click="run"
       >

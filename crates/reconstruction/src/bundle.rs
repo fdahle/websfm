@@ -186,7 +186,7 @@ pub fn bundle_adjust(
 ) -> Vec<f64> {
     bundle_adjust_impl(cameras_flat, intrinsics_flat, pts_flat, obs_index, obs_px, observation_weight, anchor_flat,
         anchor_weight, camera_prior_flat, max_iters, sensor_of_cam, refine_mask, solver_flat, fixed_cam, fisheye_flat, &[],
-        &[], &[])
+        &[], &[], &[])
 }
 
 /// `bundle_adjust` with a rolling-shutter model (rsh, plan-after-0.7 ▸ RSH). A camera
@@ -214,7 +214,7 @@ pub fn bundle_adjust_rs(
 ) -> Vec<f64> {
     bundle_adjust_impl(cameras_flat, intrinsics_flat, pts_flat, obs_index, obs_px, observation_weight, anchor_flat,
         anchor_weight, camera_prior_flat, max_iters, sensor_of_cam, refine_mask, solver_flat, fixed_cam, fisheye_flat, rs_flat,
-        &[], &[])
+        &[], &[], &[])
 }
 
 /// `bundle_adjust_rs` for the cameras of a rig (plan-after-0.7 ▸ MSP-1): a multispectral
@@ -245,7 +245,32 @@ pub fn bundle_adjust_rig(
 ) -> Vec<f64> {
     bundle_adjust_impl(cameras_flat, intrinsics_flat, pts_flat, obs_index, obs_px, observation_weight, anchor_flat,
         anchor_weight, camera_prior_flat, max_iters, sensor_of_cam, refine_mask, solver_flat, fixed_cam, fisheye_flat, rs_flat,
-        capture_of_cam, offset_flat)
+        capture_of_cam, offset_flat, &[])
+}
+
+/// `bundle_adjust_rig` (each of its rolling-shutter and rig inputs may be empty) with
+/// terms held per sensor group: the Sensors table's Fixed ticks, a group whose
+/// calibration the run keeps while another self-calibrates, a group too small for a term
+/// the larger one frees.
+///
+/// - `hold_of_cam`: n_cam u32 bit sets; a group holds the OR of its cameras'. The bits are
+///   the refine bits with the principal point and decentring pair split: 1 = focal,
+///   2 = cx, 512 = cy, 4/8/16/32 = k1…k4, 64 = τ, 128 = ω, 256 = p1, 1024 = p2. A held
+///   term keeps its seed (its slot has no Jacobian and is pinned, as a term the group's
+///   lens lacks) and returns no σ. Empty (or all zero) ⇒ `bundle_adjust_rig` exactly.
+///
+/// Output: `bundle_adjust_rig`'s.
+#[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
+pub fn bundle_adjust_held(
+    cameras_flat: &[f64], intrinsics_flat: &[f64], pts_flat: &[f64], obs_index: &[u32], obs_px: &[f32],
+    observation_weight: &[f32], anchor_flat: &[f64], anchor_weight: &[f32], camera_prior_flat: &[f64],
+    max_iters: u32, sensor_of_cam: &[i32], refine_mask: u32, solver_flat: &[f32], fixed_cam: &[u8],
+    fisheye_flat: &[f64], rs_flat: &[f64], capture_of_cam: &[i32], offset_flat: &[f32], hold_of_cam: &[u32],
+) -> Vec<f64> {
+    bundle_adjust_impl(cameras_flat, intrinsics_flat, pts_flat, obs_index, obs_px, observation_weight, anchor_flat,
+        anchor_weight, camera_prior_flat, max_iters, sensor_of_cam, refine_mask, solver_flat, fixed_cam, fisheye_flat, rs_flat,
+        capture_of_cam, offset_flat, hold_of_cam)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -268,6 +293,7 @@ fn bundle_adjust_impl(
     rs_flat: &[f64],
     capture_of_cam: &[i32],
     offset_flat: &[f32],
+    hold_of_cam: &[u32],
 ) -> Vec<f64> {
     // The parts (bundle/): the inputs parsed (problem.rs), the reduced system's variables
     // (layout.rs), the observation model (model.rs), the normal equations and their Schur
@@ -278,10 +304,15 @@ fn bundle_adjust_impl(
         offset_flat) else { return vec![] };
     prof::add(5, t0);
     let t0 = prof::now();
-    let layout = Layout::new(&problem, sensor_of_cam, refine_mask, fixed_cam);
+    let layout = Layout::new(&problem, sensor_of_cam, refine_mask, fixed_cam, hold_of_cam);
     prof::add(6, t0);
     let solver = SolverOpts::from_flat(solver_flat);
-    let m = Model { p: &problem, l: &layout, huber: solver.huber, sig: if solver.sigma_units { problem.w_ref } else { None }, loss: solver.loss };
+    // The control's robust threshold (problem.rs control_delta), fixed for the solve.
+    let cdelta = control_delta(&mut problem.control_lengths(&pts, &cams), solver.control);
+    let m = Model {
+        p: &problem, l: &layout, huber: solver.huber,
+        sig: if solver.sigma_units { problem.w_ref } else { None }, loss: solver.loss, cdelta,
+    };
     let plan = Plan::new(&m, &solver);
     // A small problem runs on this thread alone (par.rs `Inline`), see POOL_MIN_OBS.
     let pool_min = if plan.range_plan.is_some() { POOL_MIN_OBS_RANGES } else { POOL_MIN_OBS_CHUNKS };

@@ -10,6 +10,16 @@ use crate::par::{for_each_index, SyncPtr};
 
 // The slot of a pose block held fixed: it has none.
 pub(crate) const FIXED: usize = usize::MAX;
+// The bits of `hold_of_cam` (bundle_adjust_held): the refine bits, with cx and cy, p1 and
+// p2 apart (an entered principal point may be held on one axis).
+pub(crate) const HOLD_F: u32 = 1;
+pub(crate) const HOLD_CX: u32 = 2;
+pub(crate) const HOLD_CY: u32 = 512;
+pub(crate) const HOLD_K1: u32 = 4; // k1 4, k2 8, k3 16, k4 32: HOLD_K1 << j
+pub(crate) const HOLD_RS: u32 = 64;
+pub(crate) const HOLD_RIG: u32 = 128;
+pub(crate) const HOLD_P1: u32 = 256;
+pub(crate) const HOLD_P2: u32 = 1024;
 // Cameras per pool task when the pattern is built.
 const PATTERN_CAMS: usize = 32;
 
@@ -37,6 +47,9 @@ pub(crate) struct Layout {
     pub group_tau0: Vec<f64>,
     // Which groups have a lens offset to refine (the others' ω slots are pinned).
     pub group_has_off: Vec<bool>,
+    // Each group's held terms (HOLD_* bits, the OR over its cameras' `hold_of_cam`): a held
+    // slot has no Jacobian and is pinned, as a term the group's lens lacks is.
+    pub group_hold: Vec<u32>,
     // Reduced slot of each pose block (FIXED: none); with no fixed camera the slot is the
     // block index, so the system is exactly the all-free one. A block is fixed when all
     // its cameras are.
@@ -53,7 +66,8 @@ pub(crate) struct Layout {
 impl Layout {
     /// `refine_mask`: 1 = f, 2 = cx/cy, 4 = k1, 8 = k2, 16 = k3, 32 = k4, 64 = τ
     /// (bundle_adjust_rs), 128 = ω (bundle_adjust_rig), 256 = p1, p2.
-    pub(crate) fn new(p: &Problem, sensor_of_cam: &[i32], refine_mask: u32, fixed_cam: &[u8]) -> Layout {
+    /// `hold_of_cam`: per camera, HOLD_* bits its group keeps at the seed (empty: none).
+    pub(crate) fn new(p: &Problem, sensor_of_cam: &[i32], refine_mask: u32, fixed_cam: &[u8], hold_of_cam: &[u32]) -> Layout {
         let n_cam = p.n_cam;
         let has_f = refine_mask & 1 != 0;
         let has_cxcy = refine_mask & 2 != 0;
@@ -85,9 +99,11 @@ impl Layout {
           for c in 0..n_cam { if refine && !seen[grp[c]] { seen[grp[c]] = true; group_lens[grp[c]] = p.lens[c]; } } }
         let mut group_tau0 = vec![0.0f64; g_count];
         { let mut seen = vec![false; g_count];
-          for c in 0..n_cam { if refine && !seen[grp[c]] { if let Some((_, _, t0)) = p.rs[c] { seen[grp[c]] = true; group_tau0[grp[c]] = t0; } } } }
+          for c in 0..n_cam { if refine && !seen[grp[c]] { if let Some((_, _, t0, _)) = p.rs[c] { seen[grp[c]] = true; group_tau0[grp[c]] = t0; } } } }
         let mut group_has_off = vec![false; g_count];
         for c in 0..n_cam { if refine && p.off[c].is_some() { group_has_off[grp[c]] = true; } }
+        let mut group_hold = vec![0u32; g_count];
+        for c in 0..n_cam { if refine { group_hold[grp[c]] |= hold_of_cam.get(c).copied().unwrap_or(0); } }
 
         let n_pb = p.n_pb;
         let mut slot = vec![FIXED; n_pb];
@@ -103,7 +119,7 @@ impl Layout {
         let n_groups = if refine { g_count } else { 0 };
         Layout {
             kdim, idx_s, idx_dcx, idx_dcy, idx_k, idx_p1, idx_p2, idx_rs, idx_rig, grp, g_count, refine, group_lens,
-            group_tau0, group_has_off, slot, free_cams, n_free, group_off, n, n_groups,
+            group_tau0, group_has_off, group_hold, slot, free_cams, n_free, group_off, n, n_groups,
         }
     }
 
@@ -113,6 +129,10 @@ impl Layout {
         let terms = self.group_lens[g].0;
         if terms == 0 { j < 3 } else { j < terms }
     }
+
+    /// Whether group g holds the term(s) of `bit` (HOLD_*) at the seed.
+    #[inline]
+    pub(crate) fn held(&self, g: usize, bit: u32) -> bool { self.group_hold.get(g).is_some_and(|h| h & bit != 0) }
 
     /// The decentring pair is Brown's: a fisheye group has none.
     #[inline]

@@ -2,8 +2,11 @@
 //
 // A pose file is delimited text with one row per image: the image name, the
 // camera-centre position (X/Y/Z) and the orientation as omega/phi/kappa angles
-// (degrees). Optional per-row position and orientation accuracies act as
-// bundle-adjustment priors.
+// (degrees), or as a drone gimbal's yaw / pitch / roll (degrees, DJI convention: yaw
+// clockwise from north, pitch from the horizon with −90 straight down, roll about the
+// viewing axis), which become omega/phi/kappa as the photos' EXIF gimbal angles do
+// (metadata.js droneYprToOpk). Optional per-row position and orientation accuracies
+// act as bundle-adjustment priors.
 //
 // This module is CRS-agnostic: it returns numbers in the file's own
 // coordinates. The caller transforms positions from the chosen source CRS into
@@ -11,6 +14,7 @@
 
 import { sniffDelimiter, parseRows } from './gcp.js'
 import { IMAGE_COLUMN } from './nameMatch.js'
+import { droneYprToOpk } from './metadata.js'
 
 export { sniffDelimiter, parseRows }
 
@@ -22,9 +26,14 @@ const PATTERNS = {
   x: /^(x|easting|east|e|lon|long|longitude|xs|x_s|xc)$/i,
   y: /^(y|northing|north|n|lat|latitude|ys|y_s|yc)$/i,
   z: /^(z|elev|elevation|alt|altitude|height|h|zs|z_s|zc)$/i,
-  omega: /^(omega|om|roll|r|rx|rot_x)$/i,
-  phi: /^(phi|ph|pitch|p|ry|rot_y)$/i,
-  kappa: /^(kappa|ka|yaw|heading|k|rz|rot_z)$/i,
+  omega: /^(omega|om|rx|rot_x)$/i,
+  phi: /^(phi|ph|ry|rot_y)$/i,
+  kappa: /^(kappa|ka|k|rz|rot_z)$/i,
+  // Not omega/phi/kappa under another name: a nadir photo at yaw 90° has kappa −90°,
+  // and a gimbal pitch of −90° is phi 0.
+  yaw: /^(yaw|heading|gimbal_?yaw)$/i,
+  pitch: /^(pitch|gimbal_?pitch)$/i,
+  roll: /^(roll|gimbal_?roll)$/i,
   accXYZ: /^(acc|accuracy|acc_xyz|sigma|sxyz|posacc)$/i,
   accuracyX:
     /^(accuracyx|accuracy_x|accx|acc_x|sigmax|sigma_x|stdx|std_x|xaccuracy|x_accuracy|posaccx|pos_acc_x|std_?dev_?(x|e|east)|sigma_?e|std_?e|e_?(std|sigma))$/i,
@@ -49,6 +58,9 @@ export const POSE_ROLES = [
   'omega',
   'phi',
   'kappa',
+  'yaw',
+  'pitch',
+  'roll',
   'accuracyX',
   'accuracyY',
   'accuracyZ',
@@ -68,6 +80,9 @@ export const POSE_ROLE_LABELS = {
   omega: 'Omega (°)',
   phi: 'Phi (°)',
   kappa: 'Kappa (°)',
+  yaw: 'Gimbal yaw (°)',
+  pitch: 'Gimbal pitch (°, −90 = down)',
+  roll: 'Gimbal roll (°)',
   accuracyX: 'X accuracy (σ)',
   accuracyY: 'Y accuracy (σ)',
   accuracyZ: 'Z accuracy (σ)',
@@ -140,9 +155,25 @@ function num(cell) {
 // A row needs an image name and a valid X/Y position to be kept. Rows sharing an
 // image name keep the last one (a later row overrides an earlier).
 // Returns { poses, skipped }.
+// Yaw / pitch / roll columns are read as a gimbal's (pitch −90 = straight down) when the
+// file's median pitch is below −45°. A file whose pitch sits near 0 for a nadir block
+// (an aircraft's attitude, Metashape's yaw-pitch-roll) uses another convention: its
+// angles are left out (`yprLeftOut`) rather than turned into wrong priors.
+export function yprConvention(dataRows, mapping) {
+  if (mapping.yaw == null || mapping.pitch == null) return null
+  const p = dataRows
+    .map((r) => num(r[mapping.pitch]))
+    .filter((v) => v != null)
+    .sort((a, b) => a - b)
+  if (!p.length) return null
+  return p[Math.floor(p.length / 2)] < -45 ? 'gimbal' : 'other'
+}
+
 export function buildPoses(dataRows, mapping) {
   const byImage = new Map()
   let skipped = 0
+  const hasOpk = mapping.omega != null || mapping.phi != null || mapping.kappa != null
+  const ypr = hasOpk ? null : yprConvention(dataRows, mapping)
 
   for (const row of dataRows) {
     const imageName = mapping.image != null ? row[mapping.image]?.trim() : ''
@@ -153,14 +184,26 @@ export function buildPoses(dataRows, mapping) {
       continue
     }
 
+    // Omega/phi/kappa columns win; else gimbal yaw/pitch/roll turned into them.
+    let omega = mapping.omega != null ? num(row[mapping.omega]) : null
+    let phi = mapping.phi != null ? num(row[mapping.phi]) : null
+    let kappa = mapping.kappa != null ? num(row[mapping.kappa]) : null
+    if (omega == null && phi == null && kappa == null && ypr === 'gimbal') {
+      const opk = droneYprToOpk(
+        num(row[mapping.yaw]),
+        num(row[mapping.pitch]),
+        mapping.roll != null ? (num(row[mapping.roll]) ?? 0) : 0,
+      )
+      if (opk) ({ omega, phi, kappa } = opk)
+    }
     byImage.set(imageName, {
       imageName,
       x,
       y,
       z: mapping.z != null ? num(row[mapping.z]) : null,
-      omega: mapping.omega != null ? num(row[mapping.omega]) : null,
-      phi: mapping.phi != null ? num(row[mapping.phi]) : null,
-      kappa: mapping.kappa != null ? num(row[mapping.kappa]) : null,
+      omega,
+      phi,
+      kappa,
       accuracyX: mapping.accuracyX != null ? num(row[mapping.accuracyX]) : null,
       accuracyY: mapping.accuracyY != null ? num(row[mapping.accuracyY]) : null,
       accuracyZ: mapping.accuracyZ != null ? num(row[mapping.accuracyZ]) : null,
@@ -172,5 +215,5 @@ export function buildPoses(dataRows, mapping) {
     })
   }
 
-  return { poses: [...byImage.values()], skipped }
+  return { poses: [...byImage.values()], skipped, yprLeftOut: ypr === 'other' }
 }

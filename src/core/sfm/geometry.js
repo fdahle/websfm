@@ -19,23 +19,32 @@ export function cameraCenter({ R, t }) {
 // depends on that place, so take it from the global-shutter projection `first` and
 // iterate (the shift is pixels, so a few steps converge far below a pixel's
 // thousandth). `proj(x, y, z)` is the camera's own projection → { u, v } or null.
-export function projectRollingShutter(rs, cy, x, y, z, first, proj) {
+export function projectRollingShutter(rs, cy, x, y, z, first, proj, cx = cy) {
   let p = first
   for (let i = 0; i < 4 && p; i++) {
-    const k = (rs.tau * (p.v - cy)) / rs.h
+    const k = rs.tau * readoutFraction(rs, cx, cy, p.u, p.v)
     p = proj(x - k * rs.v[0], y - k * rs.v[1], z - k * rs.v[2])
   }
   return p
+}
+
+// When in its readout a pixel (u, v) was read, as a fraction of the readout from the
+// principal point: the sensor reads its own rows, which the decoded photo shows rotated
+// by its EXIF orientation (rollingShutter.js readoutAxis): `rs.axis` 0 rows, 1 rows
+// bottom-up, 2 columns, 3 columns right-to-left; `rs.h` the extent along that axis.
+export function readoutFraction(rs, cx, cy, u, v) {
+  const a = rs.axis ?? 0
+  return a === 0 ? (v - cy) / rs.h : a === 1 ? (cy - v) / rs.h : a === 2 ? (u - cx) / rs.h : (cx - u) / rs.h
 }
 
 // The global-shutter camera a rolling-shutter one (`cam.rs`) was when it read `row`:
 // moved by τ·s·v, s = (row − cy)/h, so t − τ·s·R·v. An observation at that row projects
 // through it exactly, as bundle adjustment models it (the row is the observation's own,
 // not solved for). A global-shutter camera is returned as it is.
-export function rowCamera(cam, row) {
+export function rowCamera(cam, row, col = cam.K?.cx) {
   const rs = cam.rs
   if (!(rs?.h > 0)) return cam
-  const k = (rs.tau * (row - cam.K.cy)) / rs.h
+  const k = rs.tau * readoutFraction(rs, cam.K.cx, cam.K.cy, col, row)
   const { R, t, K } = cam
   return {
     R,
@@ -51,7 +60,7 @@ export function rowCamera(cam, row) {
 export function projectPoint(cam, x, y, z) {
   const first = projectGlobal(cam, x, y, z)
   if (!first || !(cam.rs?.h > 0)) return first
-  return projectRollingShutter(cam.rs, cam.K.cy, x, y, z, first, (a, b, c) => projectGlobal(cam, a, b, c))
+  return projectRollingShutter(cam.rs, cam.K.cy, x, y, z, first, (a, b, c) => projectGlobal(cam, a, b, c), cam.K.cx)
 }
 
 function projectGlobal(cam, x, y, z) {
@@ -74,7 +83,7 @@ export function projectWithDepth(cam, x, y, z) {
   const yc = R[1][0] * x + R[1][1] * y + R[1][2] * z + t[1]
   const first = { u: K.fx * (xc / zc) + K.cx, v: K.fy * (yc / zc) + K.cy }
   if (!(cam.rs?.h > 0)) return { ...first, depth: zc }
-  const p = projectRollingShutter(cam.rs, K.cy, x, y, z, first, (a, b, c) => projectGlobal(cam, a, b, c))
+  const p = projectRollingShutter(cam.rs, K.cy, x, y, z, first, (a, b, c) => projectGlobal(cam, a, b, c), K.cx)
   return p ? { u: p.u, v: p.v, depth: zc } : null
 }
 

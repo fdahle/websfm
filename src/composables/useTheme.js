@@ -1,3 +1,4 @@
+import { prefGet, prefSet } from '../utils/localPrefs.js'
 import { computed, ref, watch } from 'vue'
 
 // Appearance. The user's *preference* is one of 'system' | 'light' | 'dark';
@@ -13,7 +14,7 @@ const media =
   typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null
 
 function storedPreference() {
-  const v = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null
+  const v = typeof localStorage !== 'undefined' ? prefGet(STORAGE_KEY) : null
   // Older builds only ever stored 'dark'/'light', both still valid. No stored
   // value ⇒ follow the OS rather than the old hardcoded dark default.
   return PREFERENCES.includes(v) ? v : 'system'
@@ -49,7 +50,7 @@ function setTheme(pref) {
   const next = PREFERENCES.includes(pref) ? pref : 'system'
   themePreference.value = next
   try {
-    localStorage.setItem(STORAGE_KEY, next)
+    prefSet(STORAGE_KEY, next)
   } catch {
     /* private mode */
   }

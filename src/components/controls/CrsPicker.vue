@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch, useId, onBeforeUnmount } from 'vue'
-import { CRS_CATALOG, crsInfo, ensureProjection } from '../../core/crs.js'
+import { CRS_CATALOG, crsInfo, ensureProjection, crsTransformProblem, crsDatumFallback } from '../../core/crs.js'
+import { showToast } from '../../composables/useToasts.js'
 import { loadCrsRegistry, searchCrsRecords } from '../../core/crsRegistry.js'
 
 const props = defineProps({
@@ -131,10 +132,28 @@ async function choose(record) {
   error.value = 'Validating coordinate system…'
   try {
     await ensureProjection(record.code, record.def ? record : null)
+    // A definition that needs a grid-shift file transforms to nothing: refuse it here,
+    // before GCPs, poses or photo positions turn into NaN.
+    const problem = crsTransformProblem(record.code)
+    if (problem)
+      throw new Error(
+        `${record.code} cannot be used: its datum shift needs ${problem.grid ? `the grid file ${problem.grid}` : 'a grid file'}, ` +
+          'which WebSfM does not have, so every coordinate would be lost. Choose the same area in a modern datum ' +
+          '(ETRS89, NAD83, GDA2020, NZGD2000) or UTM.',
+      )
     // Show the current value until the parent takes the new one (the modelValue
     // watch relabels): it may ask first, and a cancel must not leave the field
     // naming a CRS the project does not have.
     error.value = ''
+    // A grid shift stood in for by the EPSG Helmert transformation: usable, metre-level.
+    const fallback = crsDatumFallback(record.code)
+    if (fallback)
+      showToast(`${record.code}: ${fallback} datum shift approximated`, {
+        detail:
+          'Its grid-shift file is not available, so the EPSG Helmert transformation stands in: positions converted ' +
+          'from or to other datums are good to a few metres. Within this CRS nothing is lost.',
+        ms: 9000,
+      })
     open.value = false
     query.value = selectedLabel.value
     // Done with the field: a confirm dialog would hand focus back here on close,

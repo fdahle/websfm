@@ -555,8 +555,14 @@ function judgeReference(
         if (!(zc > 1e-9)) continue // behind the source camera
         const xc = pc[0] * Px + pc[1] * Py + pc[2] * Pz + pc[9]
         const yc = pc[3] * Px + pc[4] * Py + pc[5] * Pz + pc[10]
-        const cu = Math.round(pc[12] * (xc / zc) + pc[14]),
-          cv = Math.round(pc[13] * (yc / zc) + pc[15])
+        // The exact projection (fu, fv): the round trip starts there, as PatchMatch's
+        // geometric pass does (mvs.rs). From the rounded pixel's centre a view at another
+        // GSD lands up to half a source pixel off, which at 2× the reference's pixel
+        // size alone uses up the 1 px tolerance on an exact plane.
+        const fu = pc[12] * (xc / zc) + pc[14],
+          fv = pc[13] * (yc / zc) + pc[15]
+        const cu = Math.round(fu),
+          cv = Math.round(fv)
         if (cu < 0 || cu >= c.width || cv < 0 || cv >= c.height) continue
         // Parallax between the two rays to P: a view at too little of it cannot vouch.
         let lowParallax = false
@@ -569,14 +575,33 @@ function judgeReference(
           lowParallax = rx * sx + ry * sy + rz * sz > cosMinAngle * Math.sqrt(rr * ss)
         }
         if (!lowParallax) seen++
-        const od = depths[ci][cv * c.width + cu]
+        const dm = depths[ci]
+        let od = dm[cv * c.width + cu]
         if (!(od > 0)) continue // source has no depth here — no evidence either way
-        // The source's own surface point at that pixel. If the source is looking at
-        // something else entirely (occluder, or noise), the round trip lands far from
-        // (u,v) and this view simply doesn't vouch for the pixel.
-        // P2 = unprojectPixel(c, cu, cv, od)
-        const bx = ((cu - pc[14]) / pc[12]) * od - pc[9],
-          by = ((cv - pc[15]) / pc[13]) * od - pc[10],
+        // Its depth at (fu, fv): bilinear in inverse depth (linear across a plane, as
+        // fusion.js depthAt) where the four neighbours have one, else the nearest pixel's.
+        {
+          const x0 = Math.floor(fu),
+            y0 = Math.floor(fv)
+          if (x0 >= 0 && y0 >= 0 && x0 + 1 < c.width && y0 + 1 < c.height) {
+            const i0 = y0 * c.width + x0
+            const a = dm[i0],
+              b = dm[i0 + 1],
+              cc = dm[i0 + c.width],
+              d = dm[i0 + c.width + 1]
+            if (a > 0 && b > 0 && cc > 0 && d > 0) {
+              const tx = fu - x0,
+                ty = fv - y0
+              od = 1 / (((1 - tx) * (1 - ty)) / a + (tx * (1 - ty)) / b + ((1 - tx) * ty) / cc + (tx * ty) / d)
+            }
+          }
+        }
+        // The source's own surface point there. If the source is looking at something
+        // else entirely (occluder, or noise), the round trip lands far from (u,v) and
+        // this view simply doesn't vouch for the pixel.
+        // P2 = unprojectPixel(c, fu, fv, od)
+        const bx = ((fu - pc[14]) / pc[12]) * od - pc[9],
+          by = ((fv - pc[15]) / pc[13]) * od - pc[10],
           bz = od - pc[11]
         const Qx = pc[0] * bx + pc[3] * by + pc[6] * bz
         const Qy = pc[1] * bx + pc[4] * by + pc[7] * bz

@@ -1,0 +1,108 @@
+import { test, expect } from './fixtures.js'
+import { readFileSync } from 'node:fs'
+
+// The run glue end to end (audit 2026-11-27 F9): Sparse Model → Depth Maps → Dense
+// Cloud → DEM, each started from its dialog's Run button with one setting changed, and
+// that value checked in the store call the run makes (Pinia $onAction), then the run's
+// success line. The project is the format fixture (five Aukerman photos).
+const PROJECT = new URL('../fixtures/projects/v2/aukerman-5.websfm', import.meta.url)
+
+async function openFixture(page) {
+  await page.goto('/')
+  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?._instance?.setupState)
+  await page.evaluate((b64) => {
+    const bin = atob(b64)
+    const u8 = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i)
+    window.__fixture = new File([u8], 'aukerman-5.websfm')
+  }, readFileSync(PROJECT).toString('base64'))
+  await page.evaluate(() => {
+    document.querySelector('#app').__vue_app__._instance.setupState.importProjectFile(window.__fixture)
+  })
+  if (await page.evaluate(() => typeof window.showDirectoryPicker === 'function')) {
+    await page
+      .getByRole('dialog', { name: 'Open project file' })
+      .getByRole('button', { name: 'In this browser' })
+      .click()
+  }
+  await expect(page.locator('.toast', { hasText: 'Project opened' })).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('.loading-overlay')).toHaveCount(0)
+  if (await page.locator('.project-backdrop').isVisible()) await page.keyboard.press('Escape')
+  await page.evaluate(async () => {
+    const { useModalsStore } = await import('/src/stores/useModalsStore.js')
+    useModalsStore().newProjectOpen = false
+    // Every store run's first argument, by action name.
+    const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
+    window.__calls = {}
+    useReconstructionStore().$onAction(({ name, args }) => {
+      ;(window.__calls[name] ??= []).push(JSON.parse(JSON.stringify(args[0] ?? null)))
+    })
+  })
+}
+
+async function showEverything(dialog) {
+  const box = dialog.getByRole('checkbox', { name: 'Show advanced settings' })
+  if (await box.count()) await box.check()
+  const closed = dialog.locator('.step-toggle[aria-expanded="false"]')
+  while (await closed.count()) await closed.first().click()
+}
+
+async function openFromRibbon(page, command, title) {
+  await page.getByRole('tab', { name: 'Reconstruct', exact: true }).click()
+  await page.locator('.ribbon').getByRole('button', { name: command, exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: title })
+  await expect(dialog).toBeVisible()
+  await showEverything(dialog)
+  return dialog
+}
+
+const lastCall = (page, name) => page.evaluate((n) => window.__calls[n]?.at(-1) ?? null, name)
+const succeeded = (page, re) =>
+  expect
+    .poll(
+      () =>
+        page.evaluate(async (src) => {
+          const { useLog } = await import('/src/composables/useLog.js')
+          const r = new RegExp(src)
+          return useLog().entries.value.some((e) => e.level === 'success' && r.test(e.message))
+        }, re.source),
+      { timeout: 240_000 },
+    )
+    .toBe(true)
+
+test('Sparse Model, Depth Maps, Dense Cloud and DEM run from their dialogs with the values set there', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'the pipeline once is enough')
+  test.setTimeout(900_000)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await openFixture(page)
+
+  let dialog = await openFromRibbon(page, 'Sparse Model', 'Sparse Reconstruction')
+  await dialog.locator('#baIter').fill('12')
+  await dialog.getByRole('button', { name: 'Run Reconstruction' }).click()
+  await expect.poll(() => lastCall(page, 'reconstruct').then((c) => c?.baIterations)).toBe(12)
+  await succeeded(page, /^Sparse model: /)
+
+  dialog = await openFromRibbon(page, 'Depth Maps', 'Build Depth Maps')
+  await dialog.locator('#maxDim').fill('320')
+  await dialog.getByRole('button', { name: 'Build Depth Maps' }).click()
+  await expect.poll(() => lastCall(page, 'computeDepthMaps').then((c) => c?.maxDim)).toBe(320)
+  await succeeded(page, /depth maps?/i)
+
+  dialog = await openFromRibbon(page, 'Dense Model', 'Build Dense Cloud')
+  await dialog.locator('#step').fill('2')
+  await dialog.getByRole('button', { name: 'Build Dense Cloud' }).click()
+  await expect.poll(() => lastCall(page, 'densify').then((c) => c?.step)).toBe(2)
+  await succeeded(page, /^Dense cloud/)
+
+  dialog = await openFromRibbon(page, 'DEM', 'Build DEM')
+  await dialog.locator('#dem-gsd').fill('0.5')
+  await dialog.getByRole('button', { name: 'Build DEM', exact: true }).click()
+  await expect.poll(() => lastCall(page, 'generateDem').then((c) => c?.gsd)).toBe(0.5)
+  await succeeded(page, /^DEM\b|DEM:/)
+
+  expect(errors).toEqual([])
+})

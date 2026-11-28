@@ -1,3 +1,5 @@
+import { createRigModel } from '../../core/sfm/rigModel.js'
+import { fixedHoldBits } from '../../core/sfm/selfCalHolds.js'
 import { isStreamed, streamedRefusal, anyCloudBounds, STREAMED_ICP_SAMPLE_POINTS } from '../../core/lod/streamed.js'
 import { lodFileNames } from '../../core/lod/cloudSource.js'
 import { markRaw, ref, toRaw, watch } from 'vue'
@@ -10,6 +12,7 @@ import { packSparseCloud, unpackReconstructionResult } from '../../core/sfm/resu
 import {
   refineSparse as workerRefineSparse,
   optimizeSparse as workerOptimizeSparse,
+  anchorSparse as workerAnchorSparse,
   editCloud as workerEditCloud,
   POOL_SIZE,
 } from '../../workers/computeClient.js'
@@ -85,6 +88,7 @@ export function createCloudEdits({
   selectedCloudId,
   summary,
   surveyConstraintInput,
+  demHoldInput = async () => null,
   upsertSparseCloud,
   sensors,
   extractCloudPoints = null,
@@ -338,7 +342,15 @@ export function createCloudEdits({
   //   run(packed, { gcps, cameraPriors, detectScaleFactor }) → worker result (packed)
   //   describe(result) → the log line's middle part
   //   calibrationOf(result) → the edited model's calibration, or null to keep the one it had
-  async function refineMainSparse({ label, sourceId, createdAt, run, describe, calibrationOf = null }) {
+  async function refineMainSparse({
+    label,
+    sourceId,
+    createdAt,
+    run,
+    describe,
+    calibrationOf = null,
+    keepSummary = false,
+  }) {
     const original = mainSparseCloud.value
     if (!original || original.id !== sourceId || original.createdAt !== createdAt) return null
     const projectId = projects.currentProjectId
@@ -348,6 +360,26 @@ export function createCloudEdits({
       // Do not transfer: compact tracks may share the live model's buffers.
       const packed = packSparseCloud(original).result
       const survey = await surveyConstraintInput({ marks: 'pinhole' })
+      // The re-solve keeps what Sparse Model held the model to: the reference DEM (its
+      // grid sampled again from the request the model keeps, in the held frame) and a
+      // multispectral rig (its offsets as the model's cameras have them now).
+      const hold = original.heldFrame
+      let demHold = null
+      if (hold?.request) {
+        const input = await demHoldInput(hold.request, survey)
+        if (input) {
+          const { scale, R, t } = hold.sim
+          demHold = { ...input, sim: { scale, R, t } }
+        }
+      }
+      if (hold && !demHold)
+        log(
+          `${label}: the hold to the reference DEM the model was solved with cannot be rebuilt here, so this ` +
+            're-solve is held to the GCPs and camera positions only (Georeference ▸ Hold to a reference DEM runs it again)',
+          'warn',
+          'Sparse',
+        )
+      const rig = summary.value?.rig ? rigForCameras(original.cameras) : null
       if (projects.currentProjectId !== projectId || mainSparseCloud.value !== original) {
         if (reconStatus.value === 'running') reconStatus.value = statusBefore
         return null
@@ -356,6 +388,8 @@ export function createCloudEdits({
         await run(packed, {
           gcps: survey.gcps,
           cameraPriors: survey.cameraPriors,
+          ...(demHold ? { demHold } : {}),
+          ...(rig ? { rig } : {}),
           // Ties weigh one detection pixel, as in the run (core/sfm/baObservations.js).
           detectScaleFactor: summary.value?.gates?.detectScaleFactor ?? null,
         }),
@@ -375,6 +409,8 @@ export function createCloudEdits({
         imported: !!original.imported,
         secondary: !!original.secondary,
         ...(calibration ? { calibration } : {}),
+        // Still held to the DEM in the same frame: the georeference places it there.
+        ...(demHold ? { heldFrame: hold } : {}),
       })
       const edited = mainSparseCloud.value
       if (edited && original.style !== undefined) edited.style = original.style
@@ -387,10 +423,12 @@ export function createCloudEdits({
       // Calibration defines the canonical observation frame and must survive
       // a re-solve (neither tool frees a radial term). Old run statistics must not
       // masquerade as statistics of the edited cloud.
-      summary.value = {
-        selfCalDistortion: summary.value?.selfCalDistortion ?? [],
-        fiducialTransforms: summary.value?.fiducialTransforms ?? [],
-      }
+      // (`keepSummary`: a step of the run that made the model, whose statistics stay.)
+      if (!keepSummary)
+        summary.value = {
+          selfCalDistortion: summary.value?.selfCalDistortion ?? [],
+          fiducialTransforms: summary.value?.fiducialTransforms ?? [],
+        }
       healthDirty.value++
       reconStatus.value = 'done'
       if (!(await save())) {
@@ -401,15 +439,29 @@ export function createCloudEdits({
       const held = result.constraints ?? {}
       log(
         `${label}: ${describe(result)}; bundle adjustment ${result.costBefore.toFixed(3)} → ${result.costAfter.toFixed(3)} px` +
-          (held.gcpAnchors || held.cameraPriors
-            ? ` (held to ${pluralize(held.gcpAnchors || 0, 'GCP anchor')}, ${pluralize(held.cameraPriors || 0, 'camera prior')})`
-            : ' (no survey constraints)'),
+          (held.gcpAnchors || held.cameraPriors || held.demAnchors
+            ? ` (held to ${[
+                pluralize(held.gcpAnchors || 0, 'GCP anchor'),
+                pluralize(held.cameraPriors || 0, 'camera prior'),
+                held.demAnchors ? `${pluralize(held.demAnchors, 'tie point')} on the reference DEM` : '',
+              ]
+                .filter(Boolean)
+                .join(', ')}${held.rig ? '; the camera rig kept' : ''})`
+            : held.rig
+              ? ' (no survey constraints; the camera rig kept)'
+              : ' (no survey constraints)'),
         'success',
         'Sparse',
       )
       if (held.gcpError) log(`${label}: GCP anchoring skipped — ${held.gcpError}`, 'warn', 'Sparse')
       return mainSparseCloud.value
     } catch (err) {
+      // A step of a finished run (`keepSummary`): the model stands as the run left it.
+      if (keepSummary) {
+        log(`${label}: not applied, the model is as the run left it (${err?.message ?? err})`, 'warn', 'Sparse')
+        reconStatus.value = statusBefore === 'running' ? 'done' : statusBefore
+        return null
+      }
       log(`${label} stopped: ${err?.message ?? err}`, 'error', 'Sparse')
       reconStatus.value = 'error'
       return null
@@ -509,6 +561,36 @@ export function createCloudEdits({
   }
 
   // Images' sensor ids as small integers (BA groups shared intrinsics by them).
+  // A multispectral rig for a re-solve (rigModel.js): each band photo's capture and its
+  // lens offset as the model's cameras have it now, keyed by uuid (plain data).
+  function rigForCameras(cameras) {
+    const rig = createRigModel(imagesStore.images.map((im) => ({ uuid: im.uuid, meta: im.meta })))
+    if (!rig) return null
+    rig.update(cameras)
+    const captureOf = {},
+      offsets = {}
+    for (const uuid of cameras.keys()) {
+      const c = rig.captureOf(uuid)
+      if (c < 0) continue
+      captureOf[uuid] = c
+      const o = rig.offsetOf(uuid)
+      if (o) offsets[uuid] = { R: o.R.map((r) => [...r]), t: [...o.t] }
+    }
+    return Object.keys(captureOf).length ? { captureOf, offsets } : null
+  }
+
+  // Sensors table ▸ Fixed: per photo, the terms Optimize cameras holds (selfCalHolds.js).
+  function holdByUuid() {
+    const bySensor = new Map((sensors?.value ?? []).map((s) => [s.id, s]))
+    const out = {}
+    for (const img of imagesStore.images) {
+      const fixed = bySensor.get(img.sensorId)?.fixed
+      const bits = fixed ? fixedHoldBits(Object.keys(fixed).filter((k) => fixed[k])) : 0
+      if (bits) out[img.uuid] = bits
+    }
+    return out
+  }
+
   function sensorIndexByUuid() {
     const ids = new Map()
     const out = {}
@@ -867,6 +949,17 @@ export function createCloudEdits({
 
   async function editClouds({ mode, sourceIds = [], settings = {}, name, style = null } = {}, onProgress) {
     // Model edits (Tools ▸ Model ▾): one shared commit path, refineMainSparse.
+    // Sparse Model's last step for a model merged from pieces (sparseRun.js).
+    if (mode === 'anchor') {
+      return refineMainSparse({
+        label: 'Merged pieces held to the control',
+        sourceId: sourceIds[0],
+        createdAt: settings.createdAt,
+        keepSummary: true,
+        run: (packed, survey) => workerAnchorSparse(packed, survey),
+        describe: () => 'every camera, the merged ones too, held to the GCPs and camera positions in one solve',
+      })
+    }
     if (mode === 'sparse') {
       return refineMainSparse({
         label: 'Gradual selection',
@@ -901,7 +994,7 @@ export function createCloudEdits({
         run: (packed, survey) =>
           workerOptimizeSparse(
             packed,
-            { refine: settings.refine, sensorOfUuid: sensorIndexByUuid(), lensOfUuid },
+            { refine: settings.refine, sensorOfUuid: sensorIndexByUuid(), lensOfUuid, holdOfUuid: holdByUuid() },
             survey,
           ),
         describe: (r) =>

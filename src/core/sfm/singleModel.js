@@ -348,7 +348,7 @@ export async function reconstructSingleModel(input, hooks = {}) {
     const fiducialTransforms = applyFiducialFrames({ imgs, gcps, log })
     const { Kmap, defaultKCount } = resolveIntrinsics({ imgs, intrinsicsRecord, log })
     const moveGcpObs = gcpObservationMover(gcps)
-    const { anyCalibratedDistortion, undistortedUuids, recordedByUuid } = undistortAtIngest({
+    const { anyCalibratedDistortion, calibratedSensorIds, undistortedUuids, recordedByUuid } = undistortAtIngest({
       imgs,
       Kmap,
       moveGcpObs,
@@ -415,6 +415,9 @@ export async function reconstructSingleModel(input, hooks = {}) {
     resolveRefineIntrinsics({
       cfg,
       anyCalibratedDistortion,
+      calibratedSensorIds,
+      sensorIds: new Set(imgs.map((im) => im.sensorId ?? `image:${im.uuid}`)),
+      sensorLabel: (id) => imgs.find((im) => im.sensorId === id)?.sensor?.label ?? id,
       selfCalRecord,
       log,
       anyReseauCalibrated:
@@ -558,16 +561,19 @@ export async function reconstructSingleModel(input, hooks = {}) {
     // (interleaved BA), not just after it, so they are created here, before
     // registerImages, together with the sensor-group map they share.
     // Map each image's sensor to a stable integer so BA can share one focal across
-    // all cameras on the same sensor. Images without an assigned sensor get their
-    // own group (−1 sentinel); reconstruction still runs pinhole otherwise.
+    // all cameras on the same sensor. Images without an assigned sensor (one the user
+    // removed) share a group with the others of the same size and starting focal, which
+    // is what a sensor is: one photo alone would self-calibrate its own lens.
     const sensorIntByUuid = new Map()
     {
       const idToInt = new Map()
       for (const img of imgs) {
-        const sid = img.sensorId ?? null
+        let sid = img.sensorId ?? null
         if (sid == null) {
-          sensorIntByUuid.set(img.uuid, -1)
-          continue
+          const K = Kmap.get(img.uuid)
+          const w = img.meta?.width || (K ? Math.round(2 * K.cx) : 0)
+          const h = img.meta?.height || (K ? Math.round(2 * K.cy) : 0)
+          sid = `nosensor:${w}x${h}:${K ? Math.round(K.fx) : 0}`
         }
         if (!idToInt.has(sid)) idToInt.set(sid, idToInt.size)
         sensorIntByUuid.set(img.uuid, idToInt.get(sid))
@@ -896,6 +902,10 @@ export async function reconstructSingleModel(input, hooks = {}) {
     if (demHoldRecord) summary.demHold = demHoldRecord
     if (coarseRestore) summary.heldCoarseTies = coarseRestore
     if (rig) summary.rig = { bands: rig.summary(), placed: rigCompleted.length }
+    // Solves held to camera positions, GCPs or a DEM that the safety bound refused: the
+    // control did not hold the block (the closing line and the Quality Report say so).
+    const refusedSolves = bundles.refusedSolves()
+    if (refusedSolves.length) summary.refusedSolves = refusedSolves
     // Whether survey-grade positions alone held a nadir block's self-calibrated focal
     // (focalHeight.js): the store warns from it, the Quality Report shows it per group.
     if (!extension && cameraPriors.length) {

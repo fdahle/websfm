@@ -10,7 +10,7 @@ test('the reflectance map asks for multispectral photos', async ({ page, browser
   await page.goto('/')
   await page.getByRole('button', { name: 'Create project', exact: true }).click()
   await expect(page.locator('.loading-overlay')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Reconstruct', exact: true }).click()
+  await page.getByRole('tab', { name: 'Reconstruct', exact: true }).click()
   const button = page.getByRole('button', { name: /Reflect/ })
   await expect(button).toBeVisible()
   await expect(button).toBeDisabled()

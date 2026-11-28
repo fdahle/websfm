@@ -297,3 +297,16 @@ describe('buildTileTree', () => {
     expect(tileset.geometricError).toBeGreaterThanOrEqual(tileset.root.geometricError)
   })
 })
+
+describe('dropForCurvature', () => {
+  it('lowers a point by d²/(2R), about 2 m at 5 km', async () => {
+    const { dropForCurvature } = await import('./tiles3d.js')
+    const pos = Float64Array.of(1000, 2000, 50, 4000, 2000, 50)
+    dropForCurvature(pos, [1000, 2000, 0], 6.371e6)
+    expect(pos[2]).toBe(50)
+    expect(pos[5]).toBeCloseTo(50 - 3000 ** 2 / (2 * 6.371e6), 9)
+    const far = Float64Array.of(5000, 0, 0)
+    dropForCurvature(far, [0, 0, 0], 6.371e6)
+    expect(far[2]).toBeCloseTo(-1.962, 3)
+  })
+})

@@ -146,7 +146,7 @@ export const EDITS = [
     actions: {
       add: {
         args: ['gcp', 'gcp', 'number', 'choice?'],
-        options: ['m', 'cm', 'mm', 'ft', 'in'],
+        options: ['m', 'cm', 'mm', 'ft', 'ftUS', 'in'],
         help: 'Add a scale bar between two markers or GCPs: its length, in m unless a unit follows',
       },
       enable: { args: ['items'], help: 'Use scale bars in the fit again' },

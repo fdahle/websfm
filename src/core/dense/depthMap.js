@@ -58,9 +58,11 @@ export function selectSourceViews(cameras, sparse, refUuid, opts = {}, index = v
 }
 
 // Seed a depth map + depth range for a reference image from the sparse cloud:
-// project every point (`pos`, flat xyz) in front of the reference camera, splat its
-// depth to the nearest working pixel. Returns { seedDepth: Float32Array(w*h),
-// depthMin, depthMax } where the range is a padded 5–95th percentile of the seeds.
+// project every point (`pos`, flat xyz: the points the photo sees, workers/ops/dense.js)
+// in front of the reference camera, splat its depth to the nearest working pixel; where
+// several land on one pixel the nearest wins (a farther one is behind it). Returns
+// { seedDepth: Float32Array(w*h), depthMin, depthMax } where the range is a padded
+// 5–95th percentile of the seeds.
 export function seedDepthFromSparse(refCam, pos, width, height) {
   const seed = new Float32Array(width * height) // 0 ⇒ no seed
   const depths = []
@@ -70,7 +72,8 @@ export function seedDepthFromSparse(refCam, pos, width, height) {
     const u = Math.round(p.u),
       v = Math.round(p.v)
     if (u < 0 || v < 0 || u >= width || v >= height) continue
-    seed[v * width + u] = p.depth
+    const at = v * width + u
+    if (!(seed[at] > 0) || p.depth < seed[at]) seed[at] = p.depth
     depths.push(p.depth)
   }
   if (depths.length < 2) return { seedDepth: seed, depthMin: 0, depthMax: 0 }

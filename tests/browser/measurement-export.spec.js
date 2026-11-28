@@ -58,7 +58,7 @@ test('saved measurements export as CSV and GeoJSON with their units', async ({ p
   })
 
   const openDialog = async () => {
-    await page.getByRole('button', { name: 'Export', exact: true }).click()
+    await page.getByRole('tab', { name: 'Export', exact: true }).click()
     await page
       .locator('.ribbon')
       .getByRole('button', { name: /Measure-\s*ments/ })

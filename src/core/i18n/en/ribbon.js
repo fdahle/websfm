@@ -6,6 +6,7 @@ import { ribbonCatalogue } from '../../help/ribbonText.js'
 export default {
   ...ribbonCatalogue().catalogue,
   ui: {
+    tabs: 'Ribbon tabs',
     project: 'Project',
     image: 'Image',
     new: 'new',

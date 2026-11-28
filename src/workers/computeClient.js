@@ -8,14 +8,14 @@
 // mutates in place + triggerRefs rather than swapping the whole Map). The big
 // single-call ops (reconstruct/dense/products) still use one worker at a time.
 
+import { prefGet } from '../utils/localPrefs.js'
 import { isLearnedDetector } from '../core/features/learnedDetectors.js'
 import { transferList as postableTransfer } from '../core/bigArray.js'
 
 // One worker per core (minus one for the UI thread), capped so we don't spawn a
 // pile of workers that each load their own wasm copy on first use.
 export const MAX_POOL_SIZE = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1))
-const storedPoolSize =
-  typeof localStorage === 'undefined' ? 0 : Number(localStorage.getItem('websfm.compute.workerCount'))
+const storedPoolSize = typeof localStorage === 'undefined' ? 0 : Number(prefGet('websfm.compute.workerCount'))
 export let POOL_SIZE =
   storedPoolSize > 0 ? Math.max(1, Math.min(MAX_POOL_SIZE, Math.round(storedPoolSize))) : MAX_POOL_SIZE
 
@@ -483,6 +483,9 @@ export const refineSparse = (packed, settings, constraints = {}) =>
 // Tools ▸ Model ▾ ▸ Optimize cameras (core/sfm/gradualSelection.js optimizeCameras).
 export const optimizeSparse = (packed, settings, constraints = {}) =>
   call('optimizeSparse', [packed, settings, constraints])
+// A model merged from pieces, held to its control in one solve (gradualSelection.js
+// anchorSparseModel).
+export const anchorSparse = (packed, constraints = {}) => call('anchorSparse', [packed, constraints])
 export const readRasterWindow = (file, options = {}) => call('readRasterWindow', [{ file, ...options }])
 // Find GCPs ▸ Sentinel-2 (workers/ops/io.js): a scene window read over HTTP ranges,
 // back as GeoTIFF bytes.

@@ -63,7 +63,7 @@ test('Import ▸ Video plans frames, then extracts them into the project as imag
   page.on('pageerror', (e) => errors.push(e.message))
   await createProject(page)
 
-  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await page.getByRole('tab', { name: 'Import', exact: true }).click()
   const chooser = page.waitForEvent('filechooser')
   await page.locator('.ribbon').getByRole('button', { name: 'Video' }).click()
   await (await chooser).setFiles(FIXTURE)

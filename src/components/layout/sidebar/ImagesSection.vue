@@ -1,4 +1,5 @@
 <script setup>
+import { prefGet, prefSet } from '../../../utils/localPrefs.js'
 import { ref, computed, watch, watchEffect, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
@@ -95,7 +96,7 @@ const sensorKey = (id) => `sensor:${id}`
 const isSensorKey = (key) => typeof key === 'string' && key.startsWith('sensor:')
 function storedGroupBy() {
   try {
-    return localStorage.getItem(GROUP_BY_KEY) === 'sensor' ? 'sensor' : 'group'
+    return prefGet(GROUP_BY_KEY) === 'sensor' ? 'sensor' : 'group'
   } catch {
     return 'group'
   }
@@ -105,7 +106,7 @@ const bySensor = computed(() => groupBy.value === 'sensor')
 function setGroupBy(mode) {
   groupBy.value = mode
   try {
-    localStorage.setItem(GROUP_BY_KEY, mode)
+    prefSet(GROUP_BY_KEY, mode)
   } catch {
     // Storage blocked: the choice lasts for this session.
   }

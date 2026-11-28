@@ -68,7 +68,7 @@ test('plans where each GCP should be and searches there', async ({ page, browser
   expect(planned.name).toBe('DSC00306.JPG')
   expect(Math.hypot(planned.x - removed.px, planned.y - removed.py)).toBeLessThan(3)
 
-  await page.getByRole('button', { name: 'Tools', exact: true }).click()
+  await page.getByRole('tab', { name: 'Tools', exact: true }).click()
   await page.locator('.ribbon').getByRole('button', { name: 'Images', exact: true }).click()
   await page.getByRole('menuitem', { name: /Detect targets/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Detect Targets' })
@@ -143,7 +143,7 @@ test('reads AprilTags anywhere in a photo, and runs from the dialog', async ({ p
   expect(Math.hypot(at[400].x - 2199.5, at[400].y - 2299.5)).toBeLessThan(2)
   expect(at[5].score).toBe(1)
 
-  await page.getByRole('button', { name: 'Tools', exact: true }).click()
+  await page.getByRole('tab', { name: 'Tools', exact: true }).click()
   await page.locator('.ribbon').getByRole('button', { name: 'Images', exact: true }).click()
   await page.getByRole('menuitem', { name: /Detect targets/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Detect Targets' })
@@ -208,7 +208,7 @@ test('reads ArUco markers of the chosen dictionary', async ({ page, browserName 
   expect(Math.hypot(at[99].x - 2099.75, at[99].y - 1300.25)).toBeLessThan(0.3)
   expect(found.april).toEqual([])
 
-  await page.getByRole('button', { name: 'Tools', exact: true }).click()
+  await page.getByRole('tab', { name: 'Tools', exact: true }).click()
   await page.locator('.ribbon').getByRole('button', { name: 'Images', exact: true }).click()
   await page.getByRole('menuitem', { name: /Detect targets/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Detect Targets' })

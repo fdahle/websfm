@@ -40,7 +40,7 @@ async function openFixture(page) {
 }
 
 async function openDem(page) {
-  await page.getByRole('button', { name: 'Reconstruct', exact: true }).click()
+  await page.getByRole('tab', { name: 'Reconstruct', exact: true }).click()
   await page.locator('.ribbon').getByRole('button', { name: 'DEM', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Build DEM' })
   await expect(dialog).toBeVisible()
@@ -100,7 +100,7 @@ test('Detect Features saves a preset with its detector and resolution', async ({
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await openFixture(page)
-  await page.getByRole('button', { name: 'Reconstruct', exact: true }).click()
+  await page.getByRole('tab', { name: 'Reconstruct', exact: true }).click()
   await page
     .locator('.ribbon')
     .getByRole('button', { name: /Detect\s*Features/ })

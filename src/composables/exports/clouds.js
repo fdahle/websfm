@@ -1,3 +1,4 @@
+import { crsWkt } from '../../core/crsRegistry.js'
 import { toRaw } from 'vue'
 import { isStreamed } from '../../core/lod/streamed.js'
 import { useReconstructionStore } from '../../stores/useReconstructionStore.js'
@@ -27,7 +28,9 @@ import {
   defaultTiling,
   singleTileFits,
 } from '../../core/products/tiles3d.js'
-import { exportOrigin, lasEpsg } from '../../core/lod/tiles3d.js'
+import { exportOrigin, lasEpsg, dropForCurvature } from '../../core/lod/tiles3d.js'
+import { gaussianRadius } from '../../core/products/localFrame.js'
+import { heightShifter } from '../../core/verticalDatum.js'
 import { EXPORT_DEFAULTS } from '../../core/defaults.user.js'
 import { EXPORT_TUNING } from '../../core/tuning.js'
 import { estimateExportBytes } from '../../core/io/exportSize.js'
@@ -228,6 +231,8 @@ export function createCloudExports({
         sim: frame.sim,
         cell,
         crsCode,
+        // COPC names its CRS in WKT: the EPSG catalog's where no template exists.
+        crsWkt: format === 'copc' && crsCode ? await crsWkt(crsCode) : null,
         geographic: crsCode === 4326,
       },
       { onLog: (msg, l, c) => log(msg, l, c ?? 'Export') },
@@ -353,7 +358,11 @@ export function createCloudExports({
   //
   // The tile transform for a tile-local origin in the project CRS, or null (logged)
   // when the project has no georeference.
-  async function tileTransform(origin, crs) {
+  // `datum`: the heights' vertical datum (the georeference's). A 3D tileset is in ECEF,
+  // so its heights are ellipsoidal: a geoid height (EGM96, EGM2008) is converted with
+  // the geoid separation at the origin, the same over a tileset's few kilometres to a
+  // centimetre or so; a datum that does not convert is written as it is, with a warning.
+  async function tileTransform(origin, crs, datum = 'unknown') {
     if (!crs || crs === 'local') {
       log(
         '3D Tiles: no georeference — the tileset has no place on the globe. ' +
@@ -364,11 +373,21 @@ export function createCloudExports({
       return null
     }
     await ensureProjection(crs)
+    const shift = datum !== 'ellipsoidal' ? await heightShifter(datum, 'ellipsoidal').catch(() => null) : null
+    if (datum !== 'ellipsoidal' && !shift)
+      log(
+        `3D Tiles: heights written as they are (${datum === 'unknown' ? 'an undeclared datum' : datum}), not converted ` +
+          'to ellipsoidal: a globe viewer may show the tileset off by the geoid height (tens of metres)',
+        'warn',
+        'Export',
+      )
+    const [lon0, lat0] = await transformAsync([origin[0], origin[1]], crs, 'EPSG:4326')
+    const n0 = shift ? shift(lon0, lat0) : 0
     // One project-CRS unit east and north of the origin. Both round-trip through
     // proj4, so the resulting basis carries the local rotation AND scale factor.
     const geo = async ([x, y, z]) => {
       const [lon, lat] = await transformAsync([x, y], crs, 'EPSG:4326')
-      return { lon, lat, h: z * (metresPerCrsUnit(crs) ?? 1) }
+      return { lon, lat, h: z * (metresPerCrsUnit(crs) ?? 1) + n0 }
     }
     return ecefTransformFromProbes({
       origin: await geo(origin),
@@ -376,6 +395,20 @@ export function createCloudExports({
       north: await geo([origin[0], origin[1] + 1, origin[2]]),
       verticalMetresPerUnit: metresPerCrsUnit(crs) ?? 1,
     })
+  }
+
+  // The Gaussian radius at a tileset's origin, in CRS units, for the curvature drop the
+  // tile transform's one affine leaves out (core/lod/tiles3d.js dropForCurvature); 0
+  // without a CRS.
+  async function tileCurvatureR(origin, crs) {
+    if (!crs || crs === 'local') return 0
+    try {
+      await ensureProjection(crs)
+      const [, lat] = await transformAsync([origin[0], origin[1]], crs, 'EPSG:4326')
+      return gaussianRadius(lat) / (metresPerCrsUnit(crs) ?? 1)
+    } catch {
+      return 0
+    }
   }
 
   // settings { includeColor, tiling: 'lod' | 'single' | null (by size, defaultTiling),
@@ -389,7 +422,10 @@ export function createCloudExports({
     if (!subject) return
     const name = exportFileName(fileName, defaultExportName('tiles3d', { base: projectBase() }))
     const resolved = await effectiveFrameSpec?.()
-    const g = resolved?.source === 'georef' ? { sim: resolved.frameSpec, crs: resolved.crs } : null
+    const g =
+      resolved?.source === 'georef'
+        ? { sim: resolved.frameSpec, crs: resolved.crs, verticalDatum: resolved.verticalDatum ?? 'unknown' }
+        : null
     let mode = tiling ?? defaultTiling(subject)
     if (mode === 'single' && !singleTileFits(subject)) {
       log(
@@ -428,7 +464,8 @@ export function createCloudExports({
 
     const origin = cloudCentroid(src)
     const crs = g?.crs ?? null
-    const transform = await tileTransform(origin, crs)
+    const transform = await tileTransform(origin, crs, g?.verticalDatum)
+    if (transform) dropForCurvature(src.pos, origin, await tileCurvatureR(origin, crs))
 
     const glb = cloudToGlbPoints(src, { origin, color: includeColor })
     const { min, max } = localBounds(src, origin)
@@ -493,8 +530,9 @@ export function createCloudExports({
       input = { cloud: flat, bounds: localBounds(flat) }
     }
     const origin = exportOrigin(input.bounds, sim)
-    const transform = await placement(origin, crs)
-    const opts = { sim: plain(sim), origin, transform, color: includeColor }
+    const transform = await placement(origin, crs, streamed ? 'unknown' : g?.verticalDatum)
+    const curvatureR = transform ? await tileCurvatureR(origin, crs) : 0
+    const opts = { sim: plain(sim), origin, transform, curvatureR, color: includeColor }
     const res = input.cloud
       ? await workerExportPointTiles(
           { cloud: input.cloud, ...opts },
@@ -524,7 +562,8 @@ export function createCloudExports({
     const crs = g?.crs ?? null
     const vertices = { count: cloud.nVerts, pos: cloud.pos }
     const origin = exportOrigin(localBounds(vertices), g?.sim ?? null)
-    const transform = await placement(origin, crs)
+    const transform = await placement(origin, crs, g?.verticalDatum)
+    const curvatureR = transform ? await tileCurvatureR(origin, crs) : 0
     const mesh = {
       nVerts: cloud.nVerts,
       count: cloud.count,
@@ -547,6 +586,7 @@ export function createCloudExports({
         sim: g?.sim ? JSON.parse(JSON.stringify(g.sim)) : null,
         origin,
         transform,
+        curvatureR,
         color: includeColor,
         tileTriangles,
       },
@@ -571,9 +611,9 @@ export function createCloudExports({
   }
 
   // The tile transform, or null when there is no CRS or it cannot be loaded (logged).
-  async function placement(origin, crs) {
+  async function placement(origin, crs, datum) {
     try {
-      return await tileTransform(origin, crs)
+      return await tileTransform(origin, crs, datum)
     } catch (err) {
       log(
         `3D Tiles: ${crs} could not be loaded (${err?.message ?? err}) — the tileset has no place on the globe`,
@@ -599,10 +639,12 @@ export function createCloudExports({
       },
       { sim: g?.sim ?? null },
     )
-    const vertices = { count: mesh.nVerts, pos: mesh.pos }
-    const origin = cloudCentroid(vertices)
+    const origin = cloudCentroid({ count: mesh.nVerts, pos: mesh.pos })
     const crs = g?.crs ?? null
-    const transform = await tileTransform(origin, crs)
+    const transform = await tileTransform(origin, crs, g?.verticalDatum)
+    // A copy: without a georeference the prepared mesh may share the live one's positions.
+    if (transform) mesh.pos = dropForCurvature(Float64Array.from(mesh.pos), origin, await tileCurvatureR(origin, crs))
+    const vertices = { count: mesh.nVerts, pos: mesh.pos }
     const texture = textured
       ? {
           pages: cloud.texture.pages.map((p) => ({

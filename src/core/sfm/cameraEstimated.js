@@ -65,6 +65,26 @@ export function opkAtCameraGrid(pose, at, origin) {
   return opk ? { ...pose, ...opk } : pose
 }
 
+// The inverse: a pose's omega/phi/kappa against grid north and the vertical at the
+// camera (an imported pose, an EXIF one turned by the meridian convergence) in the
+// frame's axes at its origin, which bundle adjustment holds an orientation prior in.
+export function opkAtFrameOrigin(pose, at, origin) {
+  if (![pose.omega, pose.phi, pose.kappa].every(Number.isFinite)) return pose
+  const M = opkMatrix(pose.omega, pose.phi, pose.kappa)
+  const Q = mul3(gridEnu(at), transpose3(gridEnu(origin)))
+  const opk = opkFromMatrix(mul3(transpose3(Q), M))
+  return opk ? { ...pose, ...opk } : pose
+}
+
+// Where a grid position is, for opkAtCameraGrid / opkAtFrameOrigin: { lon, lat, gamma }
+// through `toLonLat` / `fromLonLat` (the CRS's inverse and forward projection).
+export function gridPlace(x, y, toLonLat, fromLonLat) {
+  const [lon, lat] = toLonLat([x, y])
+  const [x2, y2] = fromLonLat([lon, lat + 1e-5])
+  const [x1, y1] = fromLonLat([lon, lat])
+  return { lon, lat, gamma: -Math.atan2(x2 - x1, y2 - y1) }
+}
+
 // Rows: grid east, grid north and up at a place, in geocentric axes.
 function gridEnu({ lon, lat, gamma }) {
   const d = Math.PI / 180

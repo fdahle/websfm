@@ -2,6 +2,7 @@
 export default {
   off: 'aus',
   enabled: 'Aktiviert',
+  invalidNumbers: '{fields} prüfen: ein Wert fehlt oder liegt außerhalb des Bereichs',
   cancel: 'Abbrechen',
   min: 'min',
   max: 'max',

@@ -35,7 +35,7 @@ test('the turntable turns the view and records one turn', async ({ page }) => {
       return Math.atan2(s.camera.position.y - t.y, s.camera.position.x - t.x)
     })
 
-  await page.getByRole('button', { name: 'View', exact: true }).click()
+  await page.getByRole('tab', { name: 'View', exact: true }).click()
   const turntable = page.locator('.ribbon').getByRole('button', { name: 'Turntable' })
   await turntable.click()
   const toolbox = page.locator('.viewer').getByText('Seconds per turn')

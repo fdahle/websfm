@@ -600,7 +600,10 @@ export const useImagesStore = defineStore('images', () => {
     if (!quiet) log(img.depth ? `Depth map saved: ${img.name}` : `Depth map cleared: ${img.name}`, 'debug', 'Images')
     if (isPersisting()) {
       const pid = projects.currentProjectId
-      if (img.depth) opfs.saveDepth(pid, img.uuid, img.depth.blob).catch(() => {})
+      if (img.depth)
+        opfs
+          .saveDepth(pid, img.uuid, img.depth.blob)
+          .catch((err) => log(`Saving the depth map of ${img.name} failed: ${err?.message ?? err}`, 'warn', 'Images'))
       else opfs.deleteDepth(pid, img.uuid).catch(() => {})
       if (persistSync) save()
     }

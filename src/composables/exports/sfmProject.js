@@ -1,3 +1,4 @@
+import { orientationNumber } from '../../core/io/metadata.js'
 import { toRaw } from 'vue'
 import { computeSourceOf } from '../../utils/image.js'
 import { expectsFilmFrame, makeFrameModelResolver, makeScanCentreToPinhole } from '../../core/sfm/displayFrame.js'
@@ -52,6 +53,21 @@ export function createSfmProjectExports({
       log(
         `${pluralize(moving, 'camera')} ${moving === 1 ? 'was' : 'were'} solved with a rolling shutter, which this format ` +
           'cannot hold: written on the pose of the middle row. Export ▸ Undistorted images corrects the photos for it.',
+        'warn',
+        'Export',
+      )
+    // WebSfM decodes a photo turned by its EXIF orientation, so its camera and keypoints
+    // are in the turned frame; a tool that reads the original file without the turn sees
+    // the pixels the other way round.
+    const turned = [...cloud.cameras.keys()].filter((u) => {
+      const o = images.value.find((im) => im.uuid === u)?.meta?.orientation
+      return o != null && orientationNumber(o) !== 1
+    }).length
+    if (turned)
+      log(
+        `${pluralize(turned, 'photo')} ${turned === 1 ? 'carries' : 'carry'} an EXIF rotation, and ${turned === 1 ? 'its camera is' : 'their cameras are'} ` +
+          'in the photo as shown, turned. A tool that reads the original files without that rotation will not match ' +
+          'them: Export ▸ Undistorted images writes the photos as WebSfM sees them.',
         'warn',
         'Export',
       )

@@ -215,3 +215,12 @@ describe('buildVerdict', () => {
     expect(codes(v)).toEqual(['memory-degraded'])
   })
 })
+
+describe('refused control', () => {
+  it('says when GCPs or positions did not hold the block', async () => {
+    const { buildVerdict } = await import('./verdict.js')
+    const v = buildVerdict({ refusedSolves: [{ kind: 'gcps', before: 0.8, after: 2.4 }] })
+    const f = v.findings.find((x) => x.code === 'control-refused')
+    expect(f.text ?? f.message ?? JSON.stringify(f)).toMatch(/GCPs did not hold the block/)
+  })
+})

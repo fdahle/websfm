@@ -94,6 +94,8 @@ pub(crate) struct Model<'a> {
     pub sig: Option<f64>,
     // SolverOpts::loss.
     pub loss: Loss,
+    // The control's Huber threshold in σ units (control_delta; ∞: plain least squares).
+    pub cdelta: f64,
 }
 
 impl Model<'_> {
@@ -133,7 +135,7 @@ impl Model<'_> {
         let l = self.l;
         match self.p.rs[ci] {
             None => 0.0,
-            Some((_, _, t0)) => if l.idx_rs >= 0 && l.refine { l.group_tau0[l.grp[ci]] + gpar[l.grp[ci]][l.idx_rs as usize] } else { t0 },
+            Some((_, _, t0, _)) => if l.idx_rs >= 0 && l.refine { l.group_tau0[l.grp[ci]] + gpar[l.grp[ci]][l.idx_rs as usize] } else { t0 },
         }
     }
 
@@ -162,11 +164,14 @@ impl Model<'_> {
     /// The point observation o sees: X − τ·s·v (rolling shutter), or X itself, and the
     /// shift direction −s·v (for τ's Jacobian).
     pub(crate) fn seen_point(&self, o: usize, pts: &[V3], gpar: &[[f64; BLK_MAX]]) -> (V3, V3) {
-        let (ci, pi, _, oy, _, _) = self.p.ob(o);
+        let (ci, pi, ox, oy, _, _) = self.p.ob(o);
         match self.p.rs[ci] {
             None => (pts[pi], [0.0; 3]),
-            Some((v, h, _)) => {
-                let s = (oy - self.p.ks[ci].3) / h;
+            Some((v, h, _, axis)) => {
+                // The observation's time in the readout, along the sensor's rows as the
+                // decoded photo shows them (problem.rs `rs` axis).
+                let (cx, cy) = (self.p.ks[ci].2, self.p.ks[ci].3);
+                let s = match axis { 1 => (cy - oy) / h, 2 => (ox - cx) / h, 3 => (cx - ox) / h, _ => (oy - cy) / h };
                 let tau = self.tau_of(ci, gpar);
                 let x = pts[pi];
                 ([x[0] - tau * s * v[0], x[1] - tau * s * v[1], x[2] - tau * s * v[2]], [-s * v[0], -s * v[1], -s * v[2]])
@@ -238,7 +243,7 @@ impl Model<'_> {
     pub(crate) fn robust_cost_of(&self, res: &[[f64; 3]], st: &State, dh: f64) -> f64 {
         let mut sum = 0.0f64;
         for &r in res { sum += self.loss.rho(r, dh); }
-        sum + self.p.anchor_sse(&st.pts) + self.p.camera_prior_sse(&st.cams)
+        sum + self.p.anchor_cost(&st.pts, self.cdelta) + self.p.camera_prior_cost(&st.cams, self.cdelta)
     }
 
     /// `huber_threshold` from the residuals of `fill_residuals`.
@@ -283,7 +288,7 @@ impl Model<'_> {
         });
         let mut sum = 0.0f64;
         for v in terms { sum += v; }
-        sum + self.p.anchor_sse(&st.pts) + self.p.camera_prior_sse(&st.cams)
+        sum + self.p.anchor_cost(&st.pts, self.cdelta) + self.p.camera_prior_cost(&st.cams, self.cdelta)
     }
 
     /// The Huber threshold: SolverOpts::huber's fixed one, or none (a δ no residual
@@ -363,27 +368,29 @@ impl Model<'_> {
             let (fx0, fy0, _, _) = p.ks[ci];
             let (idx_s, idx_dcx, idx_dcy, idx_k, idx_p1, idx_p2, idx_rs, idx_rig) =
                 (l.idx_s, l.idx_dcx, l.idx_dcy, l.idx_k, l.idx_p1, l.idx_p2, l.idx_rs, l.idx_rig);
-            if idx_s   >= 0 { jku[idx_s   as usize] = fx0 * xd; jkv[idx_s   as usize] = fy0 * yd; }
-            if idx_dcx >= 0 { jku[idx_dcx as usize] = 1.0; }
-            if idx_dcy >= 0 { jkv[idx_dcy as usize] = 1.0; }
+            // A term the group holds (`held`, bundle_adjust_held) gets no column.
+            let g = l.grp[ci];
+            if idx_s   >= 0 && !l.held(g, HOLD_F) { jku[idx_s   as usize] = fx0 * xd; jkv[idx_s   as usize] = fy0 * yd; }
+            if idx_dcx >= 0 && !l.held(g, HOLD_CX) { jku[idx_dcx as usize] = 1.0; }
+            if idx_dcy >= 0 && !l.held(g, HOLD_CY) { jkv[idx_dcy as usize] = 1.0; }
             for j in 0..4 {
-                if idx_k[j] >= 0 && l.k_live(l.grp[ci], j) {
+                if idx_k[j] >= 0 && l.k_live(g, j) && !l.held(g, HOLD_K1 << j) {
                     jku[idx_k[j] as usize] = fx * a * dk[j]; jkv[idx_k[j] as usize] = fy * b * dk[j];
                 }
             }
             // ∂/∂p1 = (fx·2ab, fy·(r² + 2b²)), ∂/∂p2 = (fx·(r² + 2a²), fy·2ab): Brown only.
-            if idx_p1 >= 0 && l.p_live(l.grp[ci]) {
-                jku[idx_p1 as usize] = fx * dp[0][0]; jkv[idx_p1 as usize] = fy * dp[1][0];
-                jku[idx_p2 as usize] = fx * dp[0][1]; jkv[idx_p2 as usize] = fy * dp[1][1];
+            if idx_p1 >= 0 && l.p_live(g) {
+                if !l.held(g, HOLD_P1) { jku[idx_p1 as usize] = fx * dp[0][0]; jkv[idx_p1 as usize] = fy * dp[1][0]; }
+                if !l.held(g, HOLD_P2) { jku[idx_p2 as usize] = fx * dp[0][1]; jkv[idx_p2 as usize] = fy * dp[1][1]; }
             }
             // ∂/∂τ: the camera-frame point moves by R·(−s·v) per unit τ.
-            if idx_rs >= 0 && p.rs[ci].is_some() {
+            if idx_rs >= 0 && p.rs[ci].is_some() && !l.held(g, HOLD_RS) {
                 let rd = mat3_vec(r, &sdir);
                 jku[idx_rs as usize] = dqu[0]*rd[0] + dqu[1]*rd[1] + dqu[2]*rd[2];
                 jkv[idx_rs as usize] = dqv[0]*rd[0] + dqv[1]*rd[1] + dqv[2]*rd[2];
             }
             // ∂/∂ω (left perturbation of the offset rotation): −[R_o·q]_× through ∂proj/∂x_cam.
-            if idx_rig >= 0 && ro_o.is_some() {
+            if idx_rig >= 0 && ro_o.is_some() && !l.held(g, HOLD_RIG) {
                 let sq = skew(&rq);
                 for k in 0..3 {
                     let colk = [-sq[0][k], -sq[1][k], -sq[2][k]];

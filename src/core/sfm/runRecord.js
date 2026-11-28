@@ -108,23 +108,58 @@ export function resolveGates({ cfg, settings, images, log }) {
 // distortion against a short strip of wide-angle frames bowed the block instead
 // (synthetic KH-9, 28 µm: checkpoints V 5.5 m with a +20 m bowl at 125 km under 'auto',
 // 3.5 m and none held; plan-satellite ▸ SAT-5).
+// Self-calibration ▸ Auto, per sensor (the dialog's effect line words the same rule,
+// stepEffects/sparse.js): a sensor whose lens is calibrated (non-zero distortion entered
+// or imported) keeps it; the others self-calibrate on the staged schedule. Every sensor
+// calibrated, or a reseau-calibrated film camera: nothing is solved.
+//   → { mode: 'none' | 'staged', kept: Set of sensor ids held | null, why }
+//     why: 'reseau' | 'calibrated' (every sensor) | 'mixed' | 'uncalibrated'
+export function autoSelfCalRule({
+  calibratedSensorIds = null,
+  sensorIds = null,
+  anyCalibrated = false,
+  anyReseau = false,
+}) {
+  if (anyReseau) return { mode: 'none', kept: null, why: 'reseau' }
+  const calibrated = calibratedSensorIds ?? new Set()
+  if (!sensorIds)
+    return anyCalibrated
+      ? { mode: 'none', kept: null, why: 'calibrated' }
+      : { mode: 'staged', kept: null, why: 'uncalibrated' }
+  const free = [...sensorIds].filter((id) => !calibrated.has(id))
+  if (!free.length && sensorIds.size) return { mode: 'none', kept: null, why: 'calibrated' }
+  const kept = [...sensorIds].filter((id) => calibrated.has(id))
+  return kept.length
+    ? { mode: 'staged', kept: new Set(kept), why: 'mixed' }
+    : { mode: 'staged', kept: null, why: 'uncalibrated' }
+}
+
 export function resolveRefineIntrinsics({
   cfg,
   anyCalibratedDistortion,
+  calibratedSensorIds = null,
+  sensorIds = null,
+  sensorLabel = (id) => id,
   anyReseauCalibrated = false,
   selfCalRecord,
   log,
 }) {
   if (cfg.refineIntrinsics === 'auto') {
-    if (anyCalibratedDistortion) {
+    const rule = autoSelfCalRule({
+      calibratedSensorIds,
+      sensorIds,
+      anyCalibrated: anyCalibratedDistortion,
+      anyReseau: anyReseauCalibrated,
+    })
+    if (rule.why === 'calibrated') {
       cfg.refineIntrinsics = 'none'
       log(
         `RefineIntrinsics 'auto' → 'none' ` +
-          '(a calibrated distortion model exists — self-cal off to avoid double-correcting)',
+          '(every camera has a calibrated distortion model — self-calibration off to avoid double-correcting)',
         'info',
         'Sparse',
       )
-    } else if (anyReseauCalibrated) {
+    } else if (rule.why === 'reseau') {
       cfg.refineIntrinsics = 'none'
       log(
         `RefineIntrinsics 'auto' → 'none' (a reseau-calibrated film camera, half frames stitched through ` +
@@ -140,6 +175,17 @@ export function resolveRefineIntrinsics({
       // post-filter refineMode is computed per pass rather than fixed.
       cfg.refineIntrinsics = SELF_CAL_BASE_TERMS
       cfg.selfCalStaged = true
+      // A calibrated sensor beside uncalibrated ones keeps its lens (bundleSession.js
+      // holds its terms) while the others self-calibrate.
+      if (rule.kept) {
+        cfg.selfCalKeptSensors = new Set([...rule.kept].filter((id) => !String(id).startsWith('image:')))
+        log(
+          `RefineIntrinsics 'auto': ${[...rule.kept].map((id) => `"${sensorLabel(id)}"`).join(', ')} ` +
+            `${rule.kept.size === 1 ? 'keeps its' : 'keep their'} calibrated lens; the other cameras self-calibrate`,
+          'info',
+          'Sparse',
+        )
+      }
       log(
         `RefineIntrinsics 'auto' → staged (base '${SELF_CAL_BASE_TERMS}', ` +
           'escalating to cx,cy / k2 / k3, then k4 on a four-term fisheye, in post-filter passes as the model grows)',

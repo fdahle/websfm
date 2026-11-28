@@ -21,6 +21,7 @@
 // solves through it. `cfg` must already carry the resolved gates and refineIntrinsics.
 
 import { bundleAdjust } from './reconstruction.js'
+import { selfCalHolds, holdTermNames } from './selfCalHolds.js'
 import { validateSelfCalUpdate } from './selfCalGuard.js'
 import { focalSigmaNote } from './focalSigma.js'
 import { distortPixel } from './distortion.js'
@@ -169,18 +170,31 @@ export function createBundleSession(ctx) {
   // registered camera gets its velocity from its neighbours in the current model and its
   // group's readout time, which the global solves refine (bundle.rs bundle_adjust_rs).
   const rollingShutter = cfg.rollingShutter === 'on'
+  // The readout trial (readoutTrial below): null until the first solve after the track
+  // filter that estimates a readout, then 'kept' or 'dropped' for the rest of the run.
+  let readoutVerdict = null
+  const readoutOn = () => rollingShutter && readoutVerdict !== 'dropped'
+  const stripRs = (cam) => {
+    if (!cam?.rs) return cam
+    // eslint-disable-next-line no-unused-vars
+    const { rs, ...rest } = cam
+    return rest
+  }
   const rsFrame = (uuid) => {
     const img = imageByUuid(uuid)
     if (!img) return null
     return {
       t: captureSeconds(img.meta),
-      h: img.sensor?.height || img.meta?.height || null,
+      h: img.meta?.height || img.sensor?.height || null,
+      w: img.meta?.width || img.sensor?.width || null,
+      orientation: img.meta?.orientation ?? null,
       group: sensorIntByUuid.get(uuid) ?? `image:${uuid}`,
       film: !!img.sensor?.fiducialCalibration,
     }
   }
   const prepareRollingShutter = () => {
-    if (rollingShutter) attachRollingShutter(cameras, rsFrame)
+    if (readoutOn()) attachRollingShutter(cameras, rsFrame)
+    else if (rollingShutter) for (const [u, c] of cameras) if (c.rs) cameras.set(u, stripRs(c))
   }
 
   // A BA's camera index by image index (−1 = not in the solve), from its uuid → index map.
@@ -422,6 +436,34 @@ export function createBundleSession(ctx) {
   // tracks, their mark observations and the anchor residuals — so a GCP-anchored solve
   // can refine intrinsics through the same validation + fold path as every other pass.
   let lastSolve = null // see runBundleAdjust
+  // Survey-held solves refused by the bounded-increase rule: { kind: 'positions' | 'gcps'
+  // | 'dem', before, after (reprojection RMS, px) }. The control did not hold the block;
+  // the run summary carries it to the closing line and the Quality Report.
+  const refusedSolves = []
+  let demHolding = false // inside runDemAnchoredBundleAdjust
+  const noteRefused = (kind, result) => refusedSolves.push({ kind, before: result.costBefore, after: result.costAfter })
+  // Control the solve weighed less (solver slot 13, reconstruction.js controlOutliers):
+  // named once a run, a wrong position or GCP being the usual cause.
+  const controlLogged = new Set()
+  const noteControl = (label, result, uuidList) => {
+    const dw = result?.controlDownweighted
+    if (!dw) return
+    const names = dw.priors.map((ci) => imageByUuid(uuidList[ci])?.name ?? uuidList[ci])
+    const what = [
+      names.length
+        ? `${pluralize(names.length, 'camera position')} (${names.slice(0, 6).join(', ')}${names.length > 6 ? ', …' : ''})`
+        : '',
+      dw.anchors.length ? pluralize(dw.anchors.length, 'GCP') : '',
+    ]
+      .filter(Boolean)
+      .join(' and ')
+    const line =
+      `${capitalize(label)}: ${what} weighed less: their residual is past ${dw.delta.toFixed(1)} σ, far beyond ` +
+      "the others'. Check them for a wrong value (Quality Report ▸ GCP and pose tables)"
+    if (controlLogged.has(line)) return
+    controlLogged.add(line)
+    log(line, 'warn', 'Sparse')
+  }
   // Whether a solve held by GCPs (or a DEM) was kept: the ground's height is then
   // controlled, not only the cameras' (focalHeight.js).
   let controlHeld = false
@@ -431,6 +473,14 @@ export function createBundleSession(ctx) {
   // Brown's decentring terms under the auto schedule are a model-selection decision, made
   // once a run: null until the first solve that would free them, then 'kept' or 'dropped'.
   let decentring = null
+  // Each hold line once a run: interim solves repeat them.
+  const holdLogged = new Set()
+  const HOLD_WHY = {
+    'fixed': 'ticked Fixed in the Sensors table',
+    'calibrated': 'its calibrated lens is kept while other cameras self-calibrate',
+    'gates': 'too few of its own photos or observations for them yet',
+    'few cameras': 'too few of its photos in the model for its lens',
+  }
   const withoutDecentring = (mode) =>
     String(mode)
       .split(',')
@@ -567,12 +617,40 @@ export function createBundleSession(ctx) {
       const s = warm ? { ...baSolver, warm: true } : baSolver
       return loss ? { ...s, loss } : s
     }
-    const solve = (mode) =>
-      bundleAdjust(camList, kList, posBefore, observations, {
+    // The terms each group holds while the others self-calibrate (selfCalHolds.js): the
+    // Sensors table's Fixed ticks, a calibration Auto keeps, a group too small for a term.
+    const holdsFor = (mode) => {
+      const h = selfCalHolds({
+        uuidList,
+        groupOf: (u) => sensorIntByUuid.get(u) ?? `image:${u}`,
+        sensorOf: (u) => {
+          const im = imageByUuid(u)
+          return im?.sensor
+            ? { id: im.sensorId ?? null, label: im.sensor.label ?? im.sensorId, fixed: im.sensor.fixed }
+            : null
+        },
+        obsCamIdx: observations.cam?.subarray ? observations.cam.subarray(0, observations.n) : observations.cam,
+        mode,
+        staged: !!cfg.selfCalStaged,
+        keptSensorIds: cfg.selfCalKeptSensors ?? null,
+      })
+      for (const g of h.groups) {
+        const line =
+          `Self-calibration holds ${holdTermNames(g.held)} for ${g.label}` +
+          ` (${g.why.map((w) => HOLD_WHY[w]).join('; ')})`
+        if (holdLogged.has(line)) continue
+        holdLogged.add(line)
+        log(line, 'info', 'Sparse')
+      }
+      return h.holdOfCam
+    }
+    const solve = (mode, { readout = readoutOn() } = {}) =>
+      bundleAdjust(readout ? camList : camList.map(stripRs), kList, posBefore, observations, {
         maxIters: iters,
         refineIntrinsics: mode,
+        holdOfCam: holdsFor(mode),
         fullLens,
-        refineReadout: rollingShutter,
+        refineReadout: readout,
         ...(rig ? { rig: rig.attach(uuidList), refineRig: !fixedCameras?.size } : {}),
         sensorOfCam,
         solver: solverOf(),
@@ -586,6 +664,33 @@ export function createBundleSession(ctx) {
       })
     let result = await solve(refineMode)
     noteBaSolver(label, result)
+    if (constrained) noteControl(label, result, uuidList)
+    // The readout trial: the first solve after the track filter that estimates a readout
+    // also runs without one. The readout stays only if it lowers the reprojection RMS by
+    // rollingShutterMinGain and every group's |τ| is within rollingShutterMaxTauS (a
+    // physical readout); else the photos are solved as read at one instant from here on.
+    // A global shutter, or photos taken at rest, have nothing to estimate.
+    const readouts = result?.readout?.filter((t) => t != null) ?? []
+    if (readoutOn() && readoutVerdict === null && !preFilter && readouts.length && !fixedCameras?.size) {
+      const without = await solve(refineMode, { readout: false })
+      noteBaSolver(`${label} (without the readout)`, without)
+      const maxTau = Math.max(...readouts.map(Math.abs))
+      const gain = without?.costAfter > 0 && result.costAfter != null ? 1 - result.costAfter / without.costAfter : 0
+      const bounded = maxTau <= cfg.rollingShutterMaxTauS
+      readoutVerdict = bounded && gain >= cfg.rollingShutterMinGain ? 'kept' : 'dropped'
+      log(
+        `${capitalize(label)} rolling-shutter readout ${readoutVerdict}: RMS ${result.costAfter.toFixed(3)}px with, ` +
+          `${without?.costAfter?.toFixed(3) ?? '–'}px without (${(100 * gain).toFixed(1)}% better; kept from ` +
+          `${(100 * cfg.rollingShutterMinGain).toFixed(0)}%), longest readout ${(1000 * maxTau).toFixed(1)} ms` +
+          (bounded ? '' : ` (over the ${(1000 * cfg.rollingShutterMaxTauS).toFixed(0)} ms a sensor can take)`),
+        'info',
+        'Sparse',
+      )
+      if (readoutVerdict === 'dropped' && without) {
+        result = without
+        for (const [u, c] of cameras) if (c.rs) cameras.set(u, stripRs(c))
+      }
+    }
     // The decentring trial: the same solve without p1, p2. They stay only if they lower
     // the reprojection RMS by selfCalDecentringMinGain: a decentred lens does (quarry,
     // 4 %); on a centred or already undistorted one they only trade with the poses.
@@ -631,6 +736,7 @@ export function createBundleSession(ctx) {
         'warn',
         'Sparse',
       )
+      noteRefused(demHolding ? 'dem' : gcp ? 'gcps' : 'positions', result)
       return
     }
     // A correct bundle adjustment can only lower the cost; reject a worsening
@@ -943,6 +1049,7 @@ export function createBundleSession(ctx) {
         solver: baSolver,
       })
       noteBaSolver(`camera-prior bundle adjustment (round ${round + 1})`, result)
+      noteControl('camera-prior bundle adjustment', result, uuidList)
       if (!result) return
       if (!cameraPriorReprojectionAccepts(result)) {
         log(
@@ -951,6 +1058,7 @@ export function createBundleSession(ctx) {
           'warn',
           'Sparse',
         )
+        noteRefused('positions', result)
         return
       }
       uuidList.forEach((uuid, ci) => cameras.set(uuid, { ...cameras.get(uuid), ...result.cameras[ci] }))
@@ -1065,6 +1173,7 @@ export function createBundleSession(ctx) {
         solver: baSolver,
       })
       noteBaSolver(`GCP-anchored bundle adjustment (round ${round + 1})`, result)
+      noteControl('GCP-anchored bundle adjustment', result, uuidList)
       if (!result) {
         log('GCP-anchored bundle adjustment returned no result (skipped)', 'warn', 'Sparse')
         break
@@ -1081,6 +1190,7 @@ export function createBundleSession(ctx) {
           'warn',
           'Sparse',
         )
+        noteRefused('gcps', result)
         break
       }
       uuidList.forEach((uuid, ci) => {
@@ -1119,6 +1229,14 @@ export function createBundleSession(ctx) {
   //   or null when it did not run.
   async function runDemAnchoredBundleAdjust() {
     if (!demHold?.grid || fixedCameras?.size) return null
+    demHolding = true
+    try {
+      return await demAnchoredRounds()
+    } finally {
+      demHolding = false
+    }
+  }
+  async function demAnchoredRounds() {
     const sample = demHoldSampler(demHold.grid)
     const sigma = demHold.sigma
     // Both heights in one known datum (sparseRun.js demHoldInput): the DEM also sets the
@@ -1332,6 +1450,8 @@ export function createBundleSession(ctx) {
     lastSolve: () => lastSolve,
     // A GCP-anchored solve was kept (the DEM hold returns its own record).
     controlHeld: () => controlHeld,
+    // Survey-held solves the safety bound refused (see refusedSolves above).
+    refusedSolves: () => refusedSolves.slice(),
     solverTotals: baSolverTotals,
   }
 }

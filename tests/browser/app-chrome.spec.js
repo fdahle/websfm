@@ -18,7 +18,7 @@ test('Settings hides the bug-report button, and it stays hidden after a reload',
   await createProject(page)
   await expect(page.locator('.bug-report-fab')).toBeVisible()
 
-  await page.getByRole('button', { name: 'Other', exact: true }).click()
+  await page.getByRole('tab', { name: 'Other', exact: true }).click()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
   await expect(settings.locator('.group-head')).toHaveText(['Appearance', 'On start', 'Help', 'Editing', 'Notices'])
@@ -36,7 +36,7 @@ test('Settings lists languages by how far they are translated, and switches to o
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await createProject(page)
-  await page.getByRole('button', { name: 'Other', exact: true }).click()
+  await page.getByRole('tab', { name: 'Other', exact: true }).click()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
   const select = settings.getByLabel('Language')
@@ -70,7 +70,7 @@ test('Settings lists languages by how far they are translated, and switches to o
 test("Settings' advanced rows show with the footer switch", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('advancedSettingsExpanded', 'false'))
   await createProject(page)
-  await page.getByRole('button', { name: 'Other', exact: true }).click()
+  await page.getByRole('tab', { name: 'Other', exact: true }).click()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
   await settings.getByRole('tab', { name: 'Compute' }).click()
@@ -171,7 +171,7 @@ test('System info copies a summary for a bug report, with nothing about the proj
     })
   })
   await createProject(page)
-  await page.getByRole('button', { name: 'Other', exact: true }).click()
+  await page.getByRole('tab', { name: 'Other', exact: true }).click()
   await page.getByRole('button', { name: 'System info', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'System info' })
   const copy = dialog.getByRole('button', { name: 'Copy for bug report' })
@@ -190,7 +190,7 @@ test('settings export to a file, reset to their defaults, and come back from the
   page.on('pageerror', (e) => errors.push(e.message))
   await createProject(page)
   const openStorage = async () => {
-    await page.getByRole('button', { name: 'Other', exact: true }).click()
+    await page.getByRole('tab', { name: 'Other', exact: true }).click()
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
     const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
     await settings.getByRole('tab', { name: 'Storage' }).click()
@@ -283,7 +283,7 @@ test('Ctrl+S says everything is saved instead of saving the page', async ({ page
   await page.keyboard.press('ControlOrMeta+s')
   await expect(page.locator('.toast', { hasText: 'All changes are saved' })).toBeVisible()
   // In a field too: the page is never saved.
-  await page.getByRole('button', { name: 'Other', exact: true }).click()
+  await page.getByRole('tab', { name: 'Other', exact: true }).click()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page.getByRole('dialog', { name: 'Settings', exact: true }).getByLabel('Language').focus()
   await page.keyboard.press('ControlOrMeta+s')
@@ -305,7 +305,7 @@ test('Settings lists the dialog presets, renames and deletes them', async ({ pag
       ],
     })
   })
-  await page.getByRole('button', { name: 'Other', exact: true }).click()
+  await page.getByRole('tab', { name: 'Other', exact: true }).click()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
   await settings.getByRole('tab', { name: 'Storage' }).click()

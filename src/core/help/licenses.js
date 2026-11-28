@@ -169,7 +169,9 @@ export const INCLUDED = [
         name: 'EPSG Geodetic Parameter Dataset',
         license: 'EPSG Terms of Use',
         url: 'https://epsg.org',
-        use: 'The coordinate reference systems you can pick (through the epsg-index package)',
+        use:
+          'The coordinate reference systems you can pick (through the epsg-index package), and the Helmert datum ' +
+          'shifts that stand in where a CRS needs a grid file (core/crs.js)',
         notice:
           'The EPSG Geodetic Parameter Dataset is owned by IOGP (International Association of Oil & Gas Producers).',
         textFiles: ['licenses/data/EPSG-terms-of-use.txt'],

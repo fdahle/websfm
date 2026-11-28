@@ -147,7 +147,7 @@ describe('recipe text round trip', () => {
     w.blocks[2].settings.target = 'end'
     const lines = workflowRecipeText(w).split('\n')
     expect(lines[3]).toMatch(
-      /^gate metric="reprojMedianPx" op="<" threshold=1 onFail="branch" failTarget="hq" {2}# Quality Gate: Reprojection median < 1 px, else go to hq$/,
+      /^gate metric="reprojMedianPx" op="<" threshold=1 onFail="branch" failTarget="hq" {2}# Quality Gate: Reprojection error, median \(photo px\) < 1 px, else go to hq$/,
     )
     expect(lines[4]).toMatch(/^goto target="end" {2}# Go to end$/)
     expect(lines[5]).toMatch(/^hq: reconstruct @off @reuse=rerun preset="medium"/)

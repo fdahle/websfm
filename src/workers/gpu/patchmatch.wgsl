@@ -112,10 +112,30 @@ fn seedRng(i : u32, a : u32, b : u32, salt : u32) -> u32 {
   s = s ^ (s >> 16u); s = s * 2246822519u; s = s ^ (s >> 13u);
   return s;
 }
-fn randNormal(s : ptr<function, u32>) -> vec3<f32> {
-  let a = randf(s) * PI - HALF_PI;
-  let b = randf(s) * PI - HALF_PI;
-  return normalize(vec3<f32>(sin(a) * 0.5, sin(b) * 0.5, -1.0));
+// The pixel's viewing ray (unit, camera frame). A plane faces the camera when its normal
+// points against the ray (n·ray < 0), not merely along −z.
+fn rayAt(u : u32, v : u32) -> vec3<f32> {
+  return normalize(vec3<f32>((f32(u) - params.rcx) / params.rfx, (f32(v) - params.rcy) / params.rfy, 1.0));
+}
+// A random unit normal facing the camera: over the whole hemisphere n·ray < 0,
+// cosine-weighted about −ray (two draws). Twin: mvs.rs rand_normal.
+fn randNormal(s : ptr<function, u32>, ray : vec3<f32>) -> vec3<f32> {
+  let rr = sqrt(randf(s));
+  let phi = randf(s) * 2.0 * PI;
+  let z = sqrt(max(0.0, 1.0 - rr * rr));
+  let helper = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(ray.x) < 0.9);
+  let t1 = normalize(cross(helper, ray));
+  let t2 = cross(ray, t1);
+  return t1 * (rr * cos(phi)) + t2 * (rr * sin(phi)) - ray * z;
+}
+// A normal perturbed from `n`, pulled towards the camera along the ray; one that would
+// no longer face the camera by a margin keeps `n` (three draws). Twin: mvs.rs perturb_normal.
+fn perturbNormal(s : ptr<function, u32>, n : vec3<f32>, ray : vec3<f32>, shrink : f32) -> vec3<f32> {
+  let ex = (randf(s) * 2.0 - 1.0) * 0.5 * shrink;
+  let ey = (randf(s) * 2.0 - 1.0) * 0.5 * shrink;
+  let pull = randf(s) * 0.3 * shrink;
+  let p = normalize(vec3<f32>(n.x + ex, n.y + ey, n.z) - pull * ray);
+  return select(n, p, dot(p, ray) < -0.1);
 }
 
 // ZNCC cost of plane (depth at (u,v), normal n) against source `si`.
@@ -409,12 +429,10 @@ fn acmhSweep(u : u32, v : u32, i : u32) {
   let shrink = ctrl.scale;
   let dspan = min(bestD, params.depthMax - params.depthMin) * DEPTH_PERTURB_REL * shrink;
   let dRand = params.depthMin + randf(&rng) * (params.depthMax - params.depthMin);
-  let nRand = randNormal(&rng);
+  let ray = rayAt(u, v);
+  let nRand = randNormal(&rng, ray);
   let dPert = clamp(bestD + (randf(&rng) * 2.0 - 1.0) * dspan, params.depthMin, params.depthMax);
-  let nPert = normalize(vec3<f32>(
-    bestN.x + (randf(&rng) * 2.0 - 1.0) * 0.5 * shrink,
-    bestN.y + (randf(&rng) * 2.0 - 1.0) * 0.5 * shrink,
-    min(bestN.z - randf(&rng) * 0.3 * shrink, -0.1)));
+  let nPert = perturbNormal(&rng, bestN, ray, shrink);
   var pD = array<f32, 6>(dRand, bestD, dRand, dPert, bestD, dPert);
   var pN = array<vec3<f32>, 6>(bestN, nRand, nRand, bestN, nPert, nPert);
   let d0 = bestD; let n0 = bestN;
@@ -448,11 +466,12 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
     var d0 : f32;
     if (seeded > 0.0) { d0 = clamp(seeded, params.depthMin, params.depthMax); }
     else { d0 = params.depthMin + randf(&rng) * (params.depthMax - params.depthMin); }
-    var n0 = randNormal(&rng);
+    let ray = rayAt(u, v);
+    var n0 = randNormal(&rng, ray);
     if (params.hasSeedN == 1u) {
       // The previous pass's plane, when it is one (a hole keeps the random draw).
       let sn = vec3<f32>(seedNormal[i * 3u], seedNormal[i * 3u + 1u], seedNormal[i * 3u + 2u]);
-      if (sn.z < 0.0 && dot(sn, sn) > 0.5) { n0 = normalize(sn); }
+      if (dot(sn, ray) < 0.0 && dot(sn, sn) > 0.5) { n0 = normalize(sn); }
     }
     state[i]   = vec4<f32>(d0, n0.x, n0.y, n0.z);
     costBuf[i] = priorCost(i, aggCost(u, v, d0, n0, true), d0, n0);
@@ -510,7 +529,8 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
   let shrink = ctrl.scale;
   let dspan = min(bestD, params.depthMax - params.depthMin) * DEPTH_PERTURB_REL * shrink;
   // (a) current depth + random new normal.
-  let randN = randNormal(&rng);
+  let ray = rayAt(u, v);
+  let randN = randNormal(&rng, ray);
   let ca = priorCost(i, aggCost(u, v, bestD, randN, true), bestD, randN);
   if (ca < bestC) { bestC = ca; bestN = randN; }
   // (b) current normal + perturbed depth.
@@ -519,10 +539,7 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
   if (cb < bestC) { bestC = cb; bestD = pertDonly; }
   // (c) joint perturbation.
   let pertD = clamp(bestD + (randf(&rng) * 2.0 - 1.0) * dspan, params.depthMin, params.depthMax);
-  let pertN = normalize(vec3<f32>(
-    bestN.x + (randf(&rng) * 2.0 - 1.0) * 0.5 * shrink,
-    bestN.y + (randf(&rng) * 2.0 - 1.0) * 0.5 * shrink,
-    min(bestN.z - randf(&rng) * 0.3 * shrink, -0.1)));
+  let pertN = perturbNormal(&rng, bestN, ray, shrink);
   let pc = priorCost(i, aggCost(u, v, pertD, pertN, true), pertD, pertN);
   if (pc < bestC) { bestC = pc; bestD = pertD; bestN = pertN; }
 

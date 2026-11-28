@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures.js'
 
 async function openBuilder(page) {
-  await page.getByRole('button', { name: 'Reconstruct', exact: true }).click()
+  await page.getByRole('tab', { name: 'Reconstruct', exact: true }).click()
   await page.getByRole('button', { name: 'Workflow Builder', exact: true }).click()
   return page.getByRole('dialog', { name: 'Workflow Builder', exact: true })
 }

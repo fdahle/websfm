@@ -1,4 +1,5 @@
 <script setup>
+import { checkNumberFields } from '../../../utils/numberFields.js'
 import { ref, computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsField from '../ui/SettingsField.vue'
@@ -90,12 +91,33 @@ const effects = computed(() => {
 })
 const masked = computed(() => sized.value.some((img) => img.mask))
 
+// A blank or negative edge, inset or text margin would reach the masks as NaN.
+const numbers = computed(() => {
+  const s = settings.value
+  return checkNumberFields(
+    { ...s, ...Object.fromEntries(Object.entries(s.sides ?? {}).map(([k, v]) => [`side_${k}`, v])) },
+    {
+      ...Object.fromEntries(
+        Object.keys(s.sides ?? {}).map((k) => [
+          `side_${k}`,
+          { label: { key: `autoMask.edges.side.${k}` }, min: 0, integer: true, when: s.edges === 'strip' },
+        ]),
+      ),
+      frameInset: { label: { key: 'autoMask.edges.inset' }, min: 0, max: 10, when: s.edges === 'frame' },
+      textPad: { label: { key: 'autoMask.text.pad' }, min: 0, integer: true, when: !!s.text },
+    },
+  )
+})
 const runReason = computed(() =>
   !sized.value.length
     ? t('autoMask.disabled.noSizes')
     : !autoMaskDoesSomething(settings.value)
       ? t('autoMask.disabled.nothing')
-      : null,
+      : !numbers.value.valid
+        ? t('common.invalidNumbers', {
+            fields: [...new Set(numbers.value.invalid.map((x) => x.label.key))].map((key) => ({ key })),
+          })
+        : null,
 )
 
 function run() {

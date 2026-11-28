@@ -43,7 +43,16 @@ export default {
     '{names} {n, plural, one {behält} other {behalten}} keine Bilder; in der Sensortabelle entfernen, wenn nicht mehr gebraucht.',
   sensors: '{n, plural, one {# Sensor} other {# Sensoren}}',
   poses: '{n, plural, one {# Pose} other {# Posen}}',
+  heightUnit: 'Höheneinheit',
+  heightUnits: { crs: 'Wie X und Y des KBS', m: 'Meter', ft: 'Fuß', ftUS: 'US Survey Feet' },
+  north: 'Winkel ab',
+  northGrid: 'Gitternord',
+  northTrue: 'Geografisch Nord',
+  northTip:
+    'Worauf Kappa (oder Yaw) bezogen ist: Gitternord bei einem photogrammetrischen Export, geografisch Nord bei einem Flugprotokoll. Geografisch Nord wird mit der Meridiankonvergenz an jeder Kamera ins Gitter gedreht.',
   skipped: ' · {n, plural, one {# Zeile} other {# Zeilen}} übersprungen',
+  yprLeftOut:
+    'Winkel nicht übernommen: Die Pitch-Spalte liegt nahe 0, kein Gimbal-Pitch (−90 = senkrecht nach unten). Omega-, Phi- und Kappa-Spalten zuordnen, um sie zu übernehmen.',
   needIntrinsic: 'Mindestens eine Spalte der inneren Orientierung zuordnen (Brennweite, Abmessungen …).',
   needImage: 'Eine Spalte <strong>Bildname</strong> zuordnen.',
   needXY: 'Spalten <strong>Abs {x}</strong> und <strong>Abs {y}</strong> zuordnen.',

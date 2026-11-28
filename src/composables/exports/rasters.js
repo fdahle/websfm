@@ -1,4 +1,4 @@
-import { epsgToWkt } from '../../core/products/wkt.js'
+import { crsWkt } from '../../core/crsRegistry.js'
 import {
   demToCog,
   demToGeoTiff,
@@ -18,7 +18,14 @@ import {
   demAscii as workerDemAscii,
   warpRaster as workerWarpRaster,
 } from '../../workers/computeClient.js'
-import { ensureProjection, projDefinition, isGeographic, transformer, metresPerCrsUnit } from '../../core/crs.js'
+import {
+  ensureProjection,
+  projDefinition,
+  isGeographic,
+  transformer,
+  metresPerCrsUnit,
+  linearCrsUnit,
+} from '../../core/crs.js'
 import { zoomRange } from '../../core/products/webTiles.js'
 import { rasterGroundScale, rasterUnits } from '../../core/products/rasterUnits.js'
 import { productDescriptor } from '../../core/io/rasterSource.js'
@@ -38,12 +45,12 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
     return new Uint8Array(await new Response(stream).arrayBuffer())
   }
 
-  // `.prj` contents for a CRS: real OGC WKT1 when we can build a correct one for
-  // the EPSG code (WGS84 geographic / UTM zones), else the raw proj4/EPSG string.
-  function prjText(info) {
-    const wkt = epsgToWkt(info.code)
+  // `.prj` contents for a CRS: OGC WKT1 (a built template, else the EPSG catalog's own,
+  // crsRegistry.js crsWkt), else the raw EPSG string, which GIS software cannot read.
+  async function prjText(info) {
+    const wkt = await crsWkt(info.code)
     if (wkt) return wkt
-    log(`.prj: no WKT template for ${info.crs} — writing the raw proj4/EPSG string`, 'info', 'Export')
+    log(`.prj: no WKT for ${info.crs} — writing the EPSG string, which GIS software may not read`, 'warn', 'Export')
     return info.crs
   }
 
@@ -99,6 +106,11 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
         resampling,
         from: { code: info.crs, def: fromDef },
         to: { code: outputCrs, def: toDef, epsg, geographic: isGeographic(outputCrs) },
+        // A DEM's heights keep their datum and unit (they are not converted): tag them so.
+        vertical:
+          kind === 'dem'
+            ? { datum: product.verticalDatum ?? null, unit: isGeographic(info.crs) ? 'm' : linearCrsUnit(info.crs) }
+            : null,
       },
       { transfer, onLog: (m, l, c) => log(m, l, c ?? 'Export') },
     )
@@ -155,7 +167,7 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
       // The ASCII grid of the full grid, written from the COG in row bands.
       const blob = await workerDemAscii({ dem: demRef(d), nodata }, { onLog: (m, l, c) => log(m, l, c ?? 'Export') })
       downloadBlob(`${name}.asc`, blob, 'text/plain;charset=utf-8')
-      if (info.crs) downloadBlob(`${name}.prj`, prjText(info), 'text/plain;charset=utf-8')
+      if (info.crs) downloadBlob(`${name}.prj`, await prjText(info), 'text/plain;charset=utf-8')
       log(`DEM export: ASCII grid of the full ${d.fullWidth}×${d.fullHeight} grid`, 'success', 'Export')
       return
     }
@@ -192,12 +204,12 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
       }
       downloadBlob(`${name}.png`, d.previewBlob)
       downloadBlob(`${name}.wld`, rasterWorldFile(d), 'text/plain;charset=utf-8')
-      if (info.crs) downloadBlob(`${name}.prj`, prjText(info), 'text/plain;charset=utf-8')
+      if (info.crs) downloadBlob(`${name}.prj`, await prjText(info), 'text/plain;charset=utf-8')
       log('DEM export: hillshade PNG + world file', 'success', 'Export')
       return
     }
     downloadBlob(`${name}.asc`, partsToBlob(demToAsciiGridParts(d, { nodata }), 'text/plain;charset=utf-8'))
-    if (info.crs) downloadBlob(`${name}.prj`, prjText(info), 'text/plain;charset=utf-8')
+    if (info.crs) downloadBlob(`${name}.prj`, await prjText(info), 'text/plain;charset=utf-8')
   }
 
   // Ortho → COG, GeoTIFF (optional DEFLATE), or PNG/JPEG + world file (.wld) + .prj.
@@ -323,7 +335,7 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
     // World file extension mirrors the image (.wld works for both; .jgw/.pgw are the
     // strict siblings — .wld is universally accepted, so keep it simple).
     downloadBlob(`${name}.wld`, rasterWorldFile(o), 'text/plain;charset=utf-8')
-    if (info.crs) downloadBlob(`${name}.prj`, prjText(info), 'text/plain;charset=utf-8')
+    if (info.crs) downloadBlob(`${name}.prj`, await prjText(info), 'text/plain;charset=utf-8')
     log(`Ortho export: ${jpeg ? 'JPEG' : 'PNG'} + world file`, 'success', 'Export')
   }
 
@@ -388,7 +400,7 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
     const name = exportFileName(fileName, defaultExportName('contours', { base: projectBase() }))
     if (download !== 'none') {
       downloadBlob(`${name}.${dxf ? 'dxf' : 'geojson'}`, text, dxf ? 'application/dxf' : 'application/geo+json')
-      if (dxf && info.crs) downloadBlob(`${name}.prj`, prjText(info), 'text/plain;charset=utf-8')
+      if (dxf && info.crs) downloadBlob(`${name}.prj`, await prjText(info), 'text/plain;charset=utf-8')
     }
     const where = [layer && `on the map (${layer.name})`, download !== 'none' && (dxf ? 'DXF' : 'GeoJSON')]
       .filter(Boolean)

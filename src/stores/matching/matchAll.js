@@ -951,6 +951,17 @@ export function createMatchAll({
     // features, the dialog's settings and the pairs they selected.
     const projectId = projects.currentProjectId
     const saveJournal = holdingWrites((j) => opfs.saveRunJournal(projectId, j), settings._holdAt)
+    // A checkpoint that cannot be saved: said once a run (a stopped run then starts over).
+    let journalWarned = false
+    const journalFailed = (err) => {
+      if (journalWarned) return
+      journalWarned = true
+      log(
+        `Saving the matching checkpoint failed: ${err?.message ?? err}; a stopped run will start over`,
+        'warn',
+        'Matching',
+      )
+    }
     const key = journalKey({
       images: ready.map((im) => [im.uuid, im.kpCount, im.detector ?? 'sift']),
       settings: requested,
@@ -988,7 +999,7 @@ export function createMatchAll({
     }
     if (projects.isPersisting) {
       journal ??= startJournal({ stage: 'match', key, settings: requested, total: pairs.length, phase: 'pairs' })
-      await saveJournal(journal).catch(() => {})
+      await saveJournal(journal).catch(journalFailed)
     }
     if (kept.size) {
       if (kept.size > keptAsMatched)
@@ -1031,7 +1042,7 @@ export function createMatchAll({
           journal.done = held
           return saveJournal({ ...journal, updatedAt: new Date().toISOString() })
         })
-        .catch(() => {})
+        .catch(journalFailed)
         .finally(() => (checkpointing = null))
     }
 
@@ -1082,7 +1093,7 @@ export function createMatchAll({
         await save()
         journal.phase = 'post'
         journal.done = []
-        await saveJournal({ ...journal, updatedAt: new Date().toISOString() }).catch(() => {})
+        await saveJournal({ ...journal, updatedAt: new Date().toISOString() }).catch(journalFailed)
       }
       // Gate rescue. The subset gate's sample count scales with the pair's TRUE match
       // count, so a real pair with a few hundred matches reads as ~0–2 sampled

@@ -1,4 +1,5 @@
 <script setup>
+import { prefGet, prefSet } from '../../utils/localPrefs.js'
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useLog, stripSourcePrefix } from '../../composables/useLog.js'
 import { useLogStore } from '../../stores/useLogStore.js'
@@ -228,7 +229,7 @@ const HISTORY_KEY = 'consoleHistory'
 const HISTORY_MAX = 50
 function loadHistory() {
   try {
-    return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []
+    return JSON.parse(prefGet(HISTORY_KEY)) || []
   } catch {
     return []
   }
@@ -245,7 +246,7 @@ function submitCommand() {
     history.value.push(line)
     if (history.value.length > HISTORY_MAX) history.value.shift()
     try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(history.value))
+      prefSet(HISTORY_KEY, JSON.stringify(history.value))
     } catch {
       /* ignore quota */
     }

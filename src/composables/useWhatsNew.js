@@ -1,3 +1,4 @@
+import { prefGet, prefSet } from '../utils/localPrefs.js'
 import { computed, ref } from 'vue'
 import { countNewEntries, latestRelease, parseChangelog } from '../core/help/changelog.js'
 import { isNewerVersion } from '../core/appVersion.js'
@@ -11,7 +12,7 @@ const STORAGE_KEY = 'whatsNewSeen'
 
 function readSeen() {
   try {
-    return localStorage.getItem(STORAGE_KEY)
+    return prefGet(STORAGE_KEY)
   } catch {
     return null
   }
@@ -47,7 +48,7 @@ export function markSeen() {
   if (seen.value && isNewerVersion(seen.value, latest)) return
   seen.value = latest
   try {
-    localStorage.setItem(STORAGE_KEY, latest)
+    prefSet(STORAGE_KEY, latest)
   } catch {
     // private window or blocked storage: the badge just comes back next visit
   }

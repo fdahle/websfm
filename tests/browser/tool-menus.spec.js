@@ -49,7 +49,7 @@ const clouds = (page) =>
   })
 
 async function openTool(page, menu, row) {
-  await page.getByRole('button', { name: 'Tools', exact: true }).click()
+  await page.getByRole('tab', { name: 'Tools', exact: true }).click()
   await page.locator('.ribbon').getByRole('button', { name: menu }).click()
   await page.getByRole('menuitem', { name: row }).click()
 }

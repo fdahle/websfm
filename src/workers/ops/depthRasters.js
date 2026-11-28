@@ -56,7 +56,12 @@ export function undistortRaster(r, Kfull, dist, selfCal, photo = null, rs = null
   const base = makeSampleMap({ K: Kfull, dist, selfCal, rs, outScale: gridScale(r), srcScale: gridScale(r) })
   const canvas = !hasDistortion(selfCal) && photo ? fisheyeCanvas(Kfull, dist, photo.width, photo.height) : null
   if (!canvas) {
-    return { ...r, data: resampleRgba(r, base, r.width, r.height), undist: { map: base, sw: r.width, sh: r.height } }
+    // An ordinary lens on its own grid: a barrel-distorted photo's undistorted corners
+    // (and a rolling-shutter shift's edge) sample off the photo. Mark them `outside`, as
+    // the fisheye canvas does, so matching and fusion skip them instead of reading the
+    // resampler's edge fill as texture.
+    const { data, outside } = resampleRgbaMarked(r, base, r.width, r.height)
+    return { ...r, data, ...(outside ? { outside } : {}), undist: { map: base, sw: r.width, sh: r.height } }
   }
   const [sx, sy] = scaleAxes(gridScale(r))
   const ox = canvas.dx * sx,

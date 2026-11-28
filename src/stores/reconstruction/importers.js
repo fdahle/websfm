@@ -83,6 +83,29 @@ export function createImporters({
         'Import',
       )
     }
+    // A model made from the original files read without their EXIF rotation: its camera
+    // is the photo's width and height the other way round from the photo as WebSfM shows
+    // it, and its poses and points do not fit the turned photos.
+    const byUuid = new Map(images.value.map((im) => [im.uuid, im]))
+    const byName = new Map(colImages.map((ci) => [ci.name, ci]))
+    const turned = matched.filter(({ name, uuid }) => {
+      const ci = byName.get(name),
+        im = byUuid.get(uuid)
+      const w = im?.meta?.width,
+        h = im?.meta?.height
+      return ci && w && h && w !== h && ci.width === h && ci.height === w
+    })
+    if (turned.length)
+      log(
+        `COLMAP import: ${pluralize(turned.length, 'photo')} (${turned
+          .slice(0, 4)
+          .map((m) => m.name)
+          .join(', ')}${turned.length > 4 ? ', …' : ''}) ${turned.length === 1 ? 'was' : 'were'} solved unrotated: ` +
+          'the model has them as stored, WebSfM as their EXIF rotation shows them, so their cameras will not fit. ' +
+          'Rotate the files to match (or strip the rotation tag) and solve them again.',
+        'warn',
+        'Import',
+      )
     if (droppedDistortion.length) {
       log(
         `COLMAP import: ${nounFor(droppedDistortion.length, 'camera')} ${droppedDistortion.join(', ')} ` +

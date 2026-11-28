@@ -1,4 +1,5 @@
 <script setup>
+import { checkNumberFields } from '../../../utils/numberFields.js'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { ref, computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
@@ -52,6 +53,17 @@ const parsed = computed(() => {
       }
     }
     const v = p.value
+    // A blank field would reach the matrix as NaN.
+    const numbers = checkNumberFields(v, {
+      tx: { label: 'Move X' },
+      ty: { label: 'Move Y' },
+      tz: { label: 'Move Z' },
+      rx: { label: 'Rotate X' },
+      ry: { label: 'Rotate Y' },
+      rz: { label: 'Rotate Z' },
+      scale: { label: 'Scale', min: 0.000001 },
+    })
+    if (!numbers.valid) return { error: numbers.reason }
     const tf = transformFromEuler({
       translate: [v.tx, v.ty, v.tz],
       rotateDeg: [v.rx, v.ry, v.rz],

@@ -13,7 +13,6 @@ import {
   DEM_DEFAULTS,
   ORTHO_DEFAULTS,
   MESH_DEFAULTS,
-  MESH_PRESETS,
   TEXTURE_DEFAULTS,
   TEXTURE_PRESETS,
 } from './defaults.user.js'
@@ -78,11 +77,11 @@ export function orthoRunSettings(ui = {}, runtime = {}) {
   }
 }
 
-/** Build Mesh. A named preset (a workflow block's) sets its fields over the others. */
+/** Build Mesh. A workflow block's named preset is resolved before (core/workflow.js). */
 // Its Texture step becomes Texture Mesh's run settings at the chosen texture card, or
 // null for vertex colours alone.
 export function meshRunSettings(ui = {}, runtime = {}) {
-  const { texture, textureQuality, ...mesh } = { ...MESH_DEFAULTS, ...ui, ...(MESH_PRESETS[ui.preset] || {}) }
+  const { texture, textureQuality, preset: _preset, ...mesh } = { ...MESH_DEFAULTS, ...ui }
   return {
     ...mesh,
     ...ram(runtime),

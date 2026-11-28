@@ -1672,3 +1672,42 @@ describe('fuseDepthMapsStreamed — eligible-pixel buffers', () => {
     expect([...got.wp]).toEqual(want.wp)
   })
 })
+
+describe('filterDepthMapsGeometric at unequal ground sample distance', () => {
+  // An exact plane at depth 100 seen nadir by a 1000 px-focal reference and two sources
+  // with another focal (another GSD), large enough to see the reference's whole footprint.
+  // Every pixel is consistent; a round trip started from the rounded source pixel's
+  // centre lands up to half a source pixel off, which at 2× and 3× the reference's
+  // pixel size alone exceeds the 1 px tolerance.
+  const R = [
+    [1, 0, 0],
+    [0, -1, 0],
+    [0, 0, -1],
+  ]
+  const cam = (cx, cy, f, w, h) => ({
+    uuid: `${cx},${cy},${f}`,
+    name: `${cx},${cy}`,
+    width: w,
+    height: h,
+    K: { fx: f, fy: f, cx: (w - 1) / 2, cy: (h - 1) / 2 },
+    R,
+    t: [-cx, cy, 100],
+    depth: new Float32Array(w * h).fill(100),
+    cost: new Float32Array(w * h).fill(0.1),
+  })
+  it.each([1000, 667, 500, 333, 2000])('keeps an exact plane whole with sources at focal %i px', (fSrc) => {
+    const ref = cam(0, 0, 1000, 120, 90)
+    // Sources wide enough to see the reference's 12 × 9 m footprint from 13 m aside.
+    const w = Math.ceil((fSrc * 42) / 100),
+      h = Math.ceil((fSrc * 26) / 100)
+    const maps = [ref, cam(13.37, 4.21, fSrc, w, h), cam(-11.9, -6.3, fSrc, w, h)]
+    filterDepthMapsGeometric(maps, {
+      maxGeomCost: 1,
+      minConsistent: 2,
+      minNcc: 0.1,
+      minGeomAngleDeg: 3,
+      twoPhotoStereo: false,
+    })
+    expect(ref.filterStats.keptPct).toBe(100)
+  })
+})

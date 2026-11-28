@@ -41,6 +41,10 @@ describe('PatchMatch refinement on a deep scene (real WASM kernel)', () => {
   //   range steps, restart per level            single 98.8 / 44.7 / 0.229 %  3-level 99.1 / 45.7 / 0.224 %
   //   pure depth steps (±50 % of depth)         single 98.3 / 41.3 / 0.251 %  ← why the step is min(depth, range)
   //   min(depth, range) steps + continued       single 98.8 / 44.7 / 0.229 %  3-level 99.4 / 49.7 / 0.202 %
+  // Normals drawn over the camera-facing hemisphere (2026-11-27; before, within 35° of the
+  // optical axis): deep single 80.9 / 22.5 / 0.47 %, 3-level 98.5 / 70.0 / 0.12 %; shallow
+  // single 98.4 / 42.6 / 0.243 %, 3-level 99.3 / 48.7 / 0.207 % (a near-frontal plane
+  // loses a little in the 0.2 % band, a steep one gains far more).
   // The bounds sit between the old and new figures, so either half regressing fails.
   const SHALLOW = [[0.05, -0.15, -0.99], -4.0]
 
@@ -52,14 +56,14 @@ describe('PatchMatch refinement on a deep scene (real WASM kernel)', () => {
 
   it('keeps refining through the pyramid instead of restarting each level', async () => {
     const r = await run({ coarseLong: 40 })
-    expect(r.within1).toBeGreaterThan(0.88)
-    expect(r.within02).toBeGreaterThan(0.235)
-    expect(r.median).toBeLessThan(0.0045)
+    expect(r.within1).toBeGreaterThan(0.95)
+    expect(r.within02).toBeGreaterThan(0.45)
+    expect(r.median).toBeLessThan(0.0025)
   })
 
   it('loses nothing on a shallow scene', async () => {
     const single = await run({ coarseLong: 1000 }, SHALLOW)
-    expect(single.within02).toBeGreaterThan(0.44)
+    expect(single.within02).toBeGreaterThan(0.42)
     const pyramid = await run({ coarseLong: 40 }, SHALLOW)
     expect(pyramid.within02).toBeGreaterThan(0.47)
   }, 60_000) // two full kernel runs: ~5 s alone, several times that on a loaded machine

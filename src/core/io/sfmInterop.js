@@ -43,9 +43,25 @@ function angleAxisToRotation(v) {
   ]
 }
 
+// A transforms.json camera's lens (nerfstudio: `camera_model` OPENCV with k1, k2, k3,
+// p1, p2, or OPENCV_FISHEYE with k1–k4; the same models and order as WebSfM's), null for
+// none; `unsupported` names a model WebSfM has no lens for.
+export function lensFromTransforms(v) {
+  const k = (n) => (Number.isFinite(v?.[n]) ? v[n] : 0)
+  const model = String(v?.camera_model ?? '').toUpperCase()
+  if (model === 'OPENCV_FISHEYE') {
+    const lens = { fisheye: true, k1: k('k1'), k2: k('k2'), k3: k('k3'), k4: k('k4') }
+    return { lens: [lens.k1, lens.k2, lens.k3, lens.k4].some((x) => x) ? lens : null }
+  }
+  if (model && model !== 'OPENCV' && model !== 'PINHOLE') return { lens: null, unsupported: model }
+  const lens = { k1: k('k1'), k2: k('k2'), k3: k('k3'), p1: k('p1'), p2: k('p2') }
+  return { lens: Object.values(lens).some((x) => x) ? lens : null }
+}
+
 export function parseTransformsJson(data) {
   const root = typeof data === 'string' ? JSON.parse(data) : data
   if (!Array.isArray(root?.frames)) throw new Error('Not a transforms.json file (frames missing)')
+  const unsupported = new Set()
   const images = root.frames.map((frame, i) => {
     const m = frame.transform_matrix
     if (!Array.isArray(m) || m.length !== 4) throw new Error(`transforms frame ${i}: invalid transform_matrix`)
@@ -59,6 +75,8 @@ export function parseTransformsJson(data) {
       C = [m[0][3], m[1][3], m[2][3]]
     const t = mul3v(R, C).map((x) => -x)
     const v = { ...root, ...frame }
+    const { lens, unsupported: other } = lensFromTransforms(v)
+    if (other) unsupported.add(other)
     return {
       externalId: i + 1,
       imageId: i + 1,
@@ -67,6 +85,7 @@ export function parseTransformsJson(data) {
       height: v.h,
       // nerfstudio and instant-ngp put pixel centres at +½, WebSfM at 0.
       K: { fx: v.fl_x, fy: v.fl_y ?? v.fl_x, cx: v.cx - 0.5, cy: v.cy - 0.5 },
+      ...(lens ? { lens } : {}),
       R,
       t,
     }
@@ -75,7 +94,12 @@ export function parseTransformsJson(data) {
     format: 'transforms.json',
     images,
     points: [],
-    warnings: ['This format contains cameras but no sparse point tracks'],
+    warnings: [
+      'This format contains cameras but no sparse point tracks',
+      ...(unsupported.size
+        ? [`transforms.json ${[...unsupported].join(', ')} cameras have no WebSfM lens: imported as pinhole cameras`]
+        : []),
+    ],
   }
 }
 
@@ -88,11 +112,15 @@ export function parseNvm(text) {
   let p = 1
   const n = Number(lines[p++]),
     images = []
+  let distorted = 0
   for (let i = 0; i < n; i++) {
     const a = lines[p++].split(/\s+/),
       focal = Number(a[1]),
       R = quatToRotation(/** @type {[number, number, number, number]} */ (a.slice(2, 6).map(Number))),
       C = a.slice(6, 9).map(Number)
+    // `<name> <f> <qw qx qy qz> <Cx Cy Cz> <r> 0`: r, VisualSFM's radial term, is the
+    // inverse of a Brown k1 (it maps measured pixels to undistorted ones) and is not read.
+    if (Number(a[9]) !== 0 && Number.isFinite(Number(a[9]))) distorted++
     images.push({
       externalId: i,
       imageId: i,
@@ -122,7 +150,15 @@ export function parseNvm(text) {
     points,
     // NVM measurements are about the principal point (the image centre), as Bundler's.
     viewsCentered: true,
-    warnings: ['NVM principal points are inferred from the loaded image dimensions'],
+    warnings: [
+      'NVM principal points are inferred from the loaded image dimensions',
+      ...(distorted
+        ? [
+            `${distorted} of ${n} NVM cameras carry a radial distortion, which has no exact WebSfM lens and is not ` +
+              'imported: their tie points keep it; run Optimize cameras (whole lens) after the import',
+          ]
+        : []),
+    ],
   }
 }
 
@@ -130,8 +166,12 @@ export function parseOpenMvg(data) {
   const root = typeof data === 'string' ? JSON.parse(data) : data
   if (!Array.isArray(root?.views) || !Array.isArray(root?.extrinsics)) throw new Error('Not OpenMVG sfm_data.json')
   const intrinsics = new Map(
-    (root.intrinsics ?? []).map((x) => [x.key, x.value?.ptr_wrapper?.data ?? x.value?.data ?? x.value]),
+    (root.intrinsics ?? []).map((x) => [
+      x.key,
+      { ...(x.value?.ptr_wrapper?.data ?? x.value?.data ?? x.value), type: x.value?.polymorphic_name ?? null },
+    ]),
   )
+  const unsupported = new Set()
   const poses = new Map(root.extrinsics.map((x) => [x.key, x.value]))
   const images = root.views
     .map((x) => {
@@ -143,6 +183,8 @@ export function parseOpenMvg(data) {
         C = pose.center
       const pp = intr.principal_point ?? [v.width / 2, v.height / 2],
         f = intr.focal_length
+      const { lens, type } = lensFromOpenMvg(intr)
+      if (type) unsupported.add(type)
       return {
         externalId: v.id_view,
         imageId: v.id_view,
@@ -150,6 +192,7 @@ export function parseOpenMvg(data) {
         width: v.width,
         height: v.height,
         K: { fx: f, fy: f, cx: pp[0], cy: pp[1] },
+        ...(lens ? { lens } : {}),
         R,
         t: mul3v(R, C).map((n) => -n),
       }
@@ -164,7 +207,43 @@ export function parseOpenMvg(data) {
       .map((o) => ({ imageId: o.key, name: byId.get(o.key)?.name, x: o.value.x[0], y: o.value.x[1] }))
       .filter((v) => v.name),
   }))
-  return { format: 'OpenMVG sfm_data.json', images, points, warnings: [] }
+  return {
+    format: 'OpenMVG sfm_data.json',
+    images,
+    points,
+    warnings: unsupported.size
+      ? [`OpenMVG ${[...unsupported].join(', ')} cameras have no WebSfM lens: imported as pinhole cameras`]
+      : [],
+  }
+}
+
+// An OpenMVG intrinsic's lens as WebSfM's, null for none; `type` set when its model has
+// no WebSfM lens. OpenMVG's radial terms act on normalised coordinates as OpenCV's; its
+// Brown t1, t2 are OpenCV's p1, p2 (same formula); its fisheye is OpenCV's (θ, k1–k4).
+export function lensFromOpenMvg(intr) {
+  const type = intr?.type ?? 'pinhole'
+  const d = (name) => (Array.isArray(intr?.[name]) ? intr[name] : [])
+  const any = (lens) => (Object.values(lens).some((v) => v) ? lens : null)
+  switch (type) {
+    case 'pinhole':
+      return { lens: null }
+    case 'pinhole_radial_k1':
+      return { lens: any({ k1: d('disto_k1')[0] ?? 0, k2: 0, k3: 0, p1: 0, p2: 0 }) }
+    case 'pinhole_radial_k3': {
+      const [k1 = 0, k2 = 0, k3 = 0] = d('disto_k3')
+      return { lens: any({ k1, k2, k3, p1: 0, p2: 0 }) }
+    }
+    case 'pinhole_brown_t2': {
+      const [k1 = 0, k2 = 0, k3 = 0, t1 = 0, t2 = 0] = d('disto_t2')
+      return { lens: any({ k1, k2, k3, p1: t1, p2: t2 }) }
+    }
+    case 'fisheye': {
+      const [k1 = 0, k2 = 0, k3 = 0, k4 = 0] = d('fisheye')
+      return { lens: { fisheye: true, k1, k2, k3, k4 } }
+    }
+    default:
+      return { lens: null, type }
+  }
 }
 
 // An OpenSfM camera's lens as WebSfM's (core/sfm/distortion.js), null for none; `type`

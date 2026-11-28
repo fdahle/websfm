@@ -33,13 +33,13 @@ fn two_sigma_problem() -> (Problem, State, usize, usize) {
 }
 
 fn model<'a>(p: &'a Problem, l: &'a Layout, sigma_units: bool) -> Model<'a> {
-    Model { p, l, huber: None, sig: if sigma_units { p.w_ref } else { None }, loss: Loss::Huber }
+    Model { p, l, huber: None, sig: if sigma_units { p.w_ref } else { None }, loss: Loss::Huber, cdelta: f64::INFINITY }
 }
 
 #[test]
 fn the_robust_loss_reads_each_observation_in_its_own_sigma() {
     let (p, mut st, ox, oy) = two_sigma_problem();
-    let l = Layout::new(&p, &[], 0, &[]);
+    let l = Layout::new(&p, &[], 0, &[], &[]);
     assert_eq!(p.w_ref, Some(1.0), "the median weight");
     for sigma_units in [true, false] {
         let m = model(&p, &l, sigma_units);
@@ -79,7 +79,7 @@ fn the_robust_loss_reads_each_observation_in_its_own_sigma() {
 #[test]
 fn an_observation_of_the_reference_weight_reads_plain_pixels_to_the_bit() {
     let (p, mut st, ox, oy) = two_sigma_problem();
-    let l = Layout::new(&p, &[], 0, &[]);
+    let l = Layout::new(&p, &[], 0, &[], &[]);
     let (on, off) = (model(&p, &l, true), model(&p, &l, false));
     st.gpar = on.initial_gpar();
     let dh = off.huber_threshold(&st);

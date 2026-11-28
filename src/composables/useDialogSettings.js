@@ -22,6 +22,11 @@ import { dialogPresets, loadDialogPresets, writeDialogPresets } from './dialogPr
 //             over the last run's
 //   exclude   keys whose default depends on the project's state at the time (Match
 //             only new pairs): never kept, never brought back
+//   extra     { key: ref } choices the dialog holds outside `settings` (Match's pairing
+//             strategy and matcher, Sparse Model's Existing cameras): kept with the
+//             run and with a preset, always (their start value may depend on the
+//             project), and brought back when the saved value is of the ref's kind
+//             and passes `extraValid[key]` where the dialog gives one
 //   source    'last' when the dialog opened on the last run's settings, a preset's name
 //             after one was applied, null otherwise
 
@@ -52,8 +57,17 @@ export function preloadDialogSettings(projectId) {
   if (projectId) readLast(projectId).catch(() => {})
 }
 
-export function useDialogSettings(op, defaults, { initial = null, exclude = [] } = {}) {
+export function useDialogSettings(op, defaults, { initial = null, exclude = [], extra = {}, extraValid = {} } = {}) {
   const kept = Object.fromEntries(Object.entries(defaults).filter(([k]) => !exclude.includes(k)))
+  const extraStart = Object.fromEntries(Object.entries(extra).map(([k, r]) => [k, r.value]))
+  const extraValues = () => Object.fromEntries(Object.entries(extra).map(([k, r]) => [k, r.value]))
+  const applyExtra = (saved) => {
+    for (const [k, r] of Object.entries(extra)) {
+      if (!(k in (saved ?? {}))) continue
+      const v = normalizeSettings({ [k]: saved[k] }, { [k]: r.value }).settings[k]
+      if (v === saved[k] && (!extraValid[k] || extraValid[k](v))) r.value = v
+    }
+  }
   const projects = useProjectsStore()
   const { log } = useLog()
   const settings = ref({ ...defaults, ...(initial ?? {}) })
@@ -74,6 +88,7 @@ export function useDialogSettings(op, defaults, { initial = null, exclude = [] }
     const last = data?.[op]
     if (!last || touched || projects.currentProjectId !== projectId) return
     settings.value = { ...settings.value, ...normalizeSettings(last, kept).settings }
+    applyExtra(last)
     source.value = 'last'
   }
   // Preloaded: in place before the dialog's own watchers run.
@@ -90,7 +105,7 @@ export function useDialogSettings(op, defaults, { initial = null, exclude = [] }
     if (!projectId) return
     try {
       const all = { ...(await readLast(projectId)) }
-      all[op] = changedSettings(settings.value, kept)
+      all[op] = { ...changedSettings(settings.value, kept), ...extraValues() }
       lastCache = { projectId, data: all }
       await opfs.writeProjectFile(projectId, LAST, JSON.stringify(all))
     } catch (err) {
@@ -103,7 +118,7 @@ export function useDialogSettings(op, defaults, { initial = null, exclude = [] }
     if (!n) return false
     const all = await loadDialogPresets()
     source.value = n
-    await writeDialogPresets(withPreset(all, op, n, changedSettings(settings.value, kept)))
+    await writeDialogPresets(withPreset(all, op, n, { ...changedSettings(settings.value, kept), ...extraValues() }))
     return true
   }
 
@@ -111,6 +126,7 @@ export function useDialogSettings(op, defaults, { initial = null, exclude = [] }
     const p = presets.value.find((x) => x.name === name)
     if (!p) return
     settings.value = { ...settings.value, ...normalizeSettings(p.settings, kept).settings }
+    applyExtra(p.settings)
     source.value = name
   }
 
@@ -121,6 +137,7 @@ export function useDialogSettings(op, defaults, { initial = null, exclude = [] }
 
   function reset() {
     settings.value = { ...settings.value, ...kept }
+    for (const [k, r] of Object.entries(extra)) r.value = extraStart[k]
     source.value = null
   }
 

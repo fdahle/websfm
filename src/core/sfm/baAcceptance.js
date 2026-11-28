@@ -31,10 +31,19 @@ export function projectFull(cam, K, p) {
 export function projectFullXYZ(cam, K, x, y, z) {
   const first = projectFullGlobal(cam, K, x, y, z)
   if (!first || !(cam.rs?.h > 0)) return first
-  const p = projectRollingShutter(cam.rs, K.cy, x, y, z, { u: first.x, v: first.y }, (a, b, c) => {
-    const q = projectFullGlobal(cam, K, a, b, c)
-    return q && { u: q.x, v: q.y }
-  })
+  const p = projectRollingShutter(
+    cam.rs,
+    K.cy,
+    x,
+    y,
+    z,
+    { u: first.x, v: first.y },
+    (a, b, c) => {
+      const q = projectFullGlobal(cam, K, a, b, c)
+      return q && { u: q.x, v: q.y }
+    },
+    K.cx,
+  )
   return p && { x: p.u, y: p.v }
 }
 

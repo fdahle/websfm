@@ -206,10 +206,9 @@ describe('the close-range band (an object project)', () => {
   const auto = { maxDim: 2400, maxDimMode: 'auto', detector: 'sift', preset: 'medium' }
   const object = { ...auto, sceneType: 'object' }
 
-  it('detects a 6,048 px close-range photo at about 4,000 px', () => {
-    // 0.66 × 6048 = 3992: the resolution that registered every ETH3D camera.
-    expect(resolveDetectMaxDim(6048, object).maxDim).toBe(3992)
-    expect(resolveDetectMaxDim(6048, object).reason).toMatch(/close-range band/)
+  it('detects a 6,048 px close-range photo whole', () => {
+    expect(resolveDetectMaxDim(6048, object).maxDim).toBe(6048)
+    expect(resolveDetectMaxDim(6048, object).reason).toMatch(/full native resolution, close-range band/)
   })
 
   it('leaves the same photo at the general band in an aerial project', () => {
@@ -217,9 +216,9 @@ describe('the close-range band (an object project)', () => {
     expect(resolveDetectMaxDim(6048, auto).maxDim).toBe(2419)
   })
 
-  it('keeps a 3,072 px photo at the 2,400 px floor and stops at 4,000 px', () => {
-    expect(resolveDetectMaxDim(3072, object).maxDim).toBe(2400)
-    expect(resolveDetectMaxDim(11425, object).maxDim).toBe(4000)
+  it('detects a 3,072 px photo whole and stops at 8,000 px', () => {
+    expect(resolveDetectMaxDim(3072, object).maxDim).toBe(3072)
+    expect(resolveDetectMaxDim(11425, object).maxDim).toBe(8000)
     expect(resolveDetectMaxDim(2000, object).maxDim).toBe(2000)
   })
 
@@ -233,11 +232,15 @@ describe('the close-range band (an object project)', () => {
     expect(resolveDetectMaxDim(6048, { ...object, maxDimMode: 'absolute' }).maxDim).toBe(2400)
   })
 
-  it('keeps the configured keypoint cap', () => {
-    const size = detectSize(6048, 4032, resolveDetectMaxDim(6048, object).maxDim)
-    expect(resolveDetectKeypoints(size, { ...object, maxKeypoints: 10000 }).maxKeypoints).toBe(10000)
-    // The general band scales the same area's cap.
-    expect(resolveDetectKeypoints(size, { ...auto, maxKeypoints: 10000 }).maxKeypoints).toBeGreaterThan(10000)
+  it('scales the keypoint cap with the detected area, up to 4×', () => {
+    const cap = (w, h) =>
+      resolveDetectKeypoints(detectSize(w, h, resolveDetectMaxDim(Math.max(w, h), object).maxDim), {
+        ...object,
+        maxKeypoints: 10000,
+      }).maxKeypoints
+    expect(cap(6048, 4032)).toBe(40000) // 24 MP → capped at 4×
+    expect(cap(3072, 2304)).toBe(Math.round((10000 * 3072 * 2304) / (2400 * 1600))) // 7 MP ≈ 18.4 k
+    expect(cap(2000, 1500)).toBe(10000) // under the reference frame: the configured cap
   })
 
   it("pins each close-range floor to that preset's absolute default, as the general bands", () => {
@@ -255,9 +258,9 @@ describe("By project type (SIFT's default rule)", () => {
       expect(d.maxDimMode).toBe('absolute')
   })
 
-  it('scales a 6,048 px photo in an object project to the close-range 3,992 px', () => {
+  it('detects a 6,048 px photo in an object project whole (the close-range band)', () => {
     expect(effectiveDimMode(scene({ sceneType: 'object' }))).toBe('auto')
-    expect(resolveDetectMaxDim(6048, scene({ sceneType: 'object' })).maxDim).toBe(3992)
+    expect(resolveDetectMaxDim(6048, scene({ sceneType: 'object' })).maxDim).toBe(6048)
   })
 
   it('keeps the fixed size in an aerial project or one of unknown type, at any photo size', () => {
@@ -275,10 +278,10 @@ describe("By project type (SIFT's default rule)", () => {
     expect(effectiveDimMode(scene({ sceneType: 'object', detector: 'superpoint' }))).toBe('absolute')
   })
 
-  it('never scales the keypoint cap: fixed in an aerial project, the configured cap in the close-range band', () => {
-    const big = detectSize(7952, 5304, 3181)
+  it('keeps the keypoint cap fixed in an aerial project and scales it in an object one', () => {
+    const big = detectSize(7952, 5304, 7952)
     expect(resolveDetectKeypoints(big, scene({ sceneType: 'aerial' })).maxKeypoints).toBe(10000)
-    expect(resolveDetectKeypoints(big, scene({ sceneType: 'object' })).maxKeypoints).toBe(10000)
+    expect(resolveDetectKeypoints(big, scene({ sceneType: 'object' })).maxKeypoints).toBe(40000)
   })
 
   it('leaves an explicit choice alone', () => {

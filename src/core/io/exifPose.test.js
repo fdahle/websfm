@@ -153,3 +153,31 @@ describe('projectExifPose', () => {
     })
   })
 })
+
+describe('RTK fix state', () => {
+  const base = { gpsLat: 47, gpsLon: 8, gpsAlt: 500, gpsAccuracyX: 0.02, gpsAccuracyY: 0.02, gpsAccuracyZ: 0.03 }
+  it('keeps a fixed epoch’s declared σ and floors a float or single one', () => {
+    const fixed = exifPoseFromMetadata({ ...base, gpsRtkFlag: 50 })
+    expect([fixed.accuracyX, fixed.accuracyZ, fixed.rtkFix]).toEqual([0.02, 0.03, 'fixed'])
+    const float = exifPoseFromMetadata({ ...base, gpsRtkFlag: 34 })
+    expect([float.accuracyX, float.accuracyY, float.accuracyZ, float.rtkFix]).toEqual([0.3, 0.3, 0.5, 'float'])
+    const single = exifPoseFromMetadata({ ...base, gpsRtkFlag: 16 })
+    expect([single.accuracyX, single.accuracyZ, single.rtkFix]).toEqual([2, 4, 'single'])
+    // No flag (not a DJI RTK photo): as declared.
+    expect(exifPoseFromMetadata(base).accuracyX).toBe(0.02)
+  })
+})
+
+describe('opkTrueNorthToGrid', () => {
+  it('turns a true-north kappa into grid kappa by the meridian convergence', async () => {
+    const { opkTrueNorthToGrid } = await import('./exifPose.js')
+    const { ensureProjection } = await import('../crs.js')
+    await ensureProjection('EPSG:32632')
+    // 3° east of zone 32's central meridian at 60°N the convergence is about 2.6°.
+    const g = opkTrueNorthToGrid({ omega: 0, phi: 0, kappa: 0 }, 12, 60, 'EPSG:32632')
+    expect(Math.abs(g.kappa)).toBeGreaterThan(2.4)
+    expect(Math.abs(g.kappa)).toBeLessThan(2.8)
+    // On the central meridian there is nothing to turn.
+    expect(opkTrueNorthToGrid({ omega: 0, phi: 0, kappa: 10 }, 9, 60, 'EPSG:32632').kappa).toBeCloseTo(10, 6)
+  })
+})

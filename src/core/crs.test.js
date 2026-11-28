@@ -8,6 +8,10 @@ import {
   localMetricFrame,
   metresPerCrsUnit,
   metresToCrsUnits,
+  crsTransformProblem,
+  crsDatumFallback,
+  heightUnitFactor,
+  datumTransformation,
 } from './crs.js'
 
 // Catalog CRS resolve from their built-in proj4 def — no network or OPFS needed.
@@ -170,5 +174,95 @@ describe('catalog metadata', () => {
   it('labels axes per CRS', () => {
     expect(axisLabels('EPSG:4326')).toEqual(['Lon', 'Lat', 'Alt'])
     expect(axisLabels('EPSG:3031')).toEqual(['Easting', 'Northing', 'Up'])
+  })
+})
+
+describe('crsTransformProblem', () => {
+  it('names the grid file of a definition proj4 cannot transform, and passes one it can', async () => {
+    await ensureProjection('EPSG:27700', {
+      name: 'OSGB36 / British National Grid',
+      def: '+proj=tmerc +lat_0=49 +lon_0=-2 +k=0.9996012717 +x_0=400000 +y_0=-100000 +ellps=airy +nadgrids=OSTN15_NTv2_OSGBtoETRS.gsb +units=m +no_defs +type=crs',
+      worldExtent: [-9, 49.75, 2.01, 61.01],
+    })
+    // A grid we have the EPSG Helmert shift for transforms through it (metre-level).
+    expect(crsTransformProblem('EPSG:27700')).toBeNull()
+    expect(crsDatumFallback('EPSG:27700')).toBe('OSGB36')
+    // Greenwich in British National Grid: about (539,500, 177,400) with OSTN15; the
+    // Helmert shift is within a few metres of it.
+    const [e, n] = transform([-0.0014, 51.4778], 'EPSG:4326', 'EPSG:27700')
+    expect(Math.abs(e - 538890)).toBeLessThan(10)
+    expect(Math.abs(n - 177320)).toBeLessThan(10)
+    // A grid we have none for stays refused.
+    await ensureProjection('EPSG:22521', {
+      name: 'Corrego Alegre 1970-72 / UTM zone 21S',
+      def: '+proj=utm +zone=21 +south +ellps=intl +nadgrids=CA7072_003.gsb +units=m +no_defs +type=crs',
+      worldExtent: [-58, -30, -54, -20],
+    })
+    expect(crsTransformProblem('EPSG:22521')).toEqual({ grid: 'CA7072_003.gsb' })
+    await ensureProjection('EPSG:32632')
+    expect(crsTransformProblem('EPSG:32632')).toBeNull()
+  })
+})
+
+describe('heightUnitFactor', () => {
+  it('turns heights into the target CRS linear unit, metres for a geographic one', async () => {
+    await ensureProjection('EPSG:2263', {
+      name: 'NAD83 / New York Long Island (ftUS)',
+      def: '+proj=lcc +lat_0=40.1666666666667 +lon_0=-74 +lat_1=41.0333333333333 +lat_2=40.6666666666667 +x_0=300000 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=us-ft +no_defs +type=crs',
+    })
+    await ensureProjection('EPSG:32618')
+    const ftUS = 1200 / 3937
+    expect(heightUnitFactor('EPSG:32618', 'EPSG:2263')).toBeCloseTo(1 / ftUS, 12)
+    expect(heightUnitFactor('EPSG:2263', 'EPSG:4326')).toBeCloseTo(ftUS, 12)
+    expect(heightUnitFactor('EPSG:4326', 'EPSG:32618')).toBe(1)
+  })
+})
+
+describe('datumTransformation', () => {
+  it('names the shift an import goes through', async () => {
+    await ensureProjection('EPSG:31467', {
+      name: 'DHDN / 3-degree Gauss-Kruger zone 3',
+      def: '+proj=tmerc +lat_0=0 +lon_0=9 +k=1 +x_0=3500000 +y_0=0 +ellps=bessel +towgs84=598.1,73.7,418.2,0.202,0.045,-2.455,6.7 +units=m +no_defs',
+    })
+    await ensureProjection('EPSG:28355', {
+      name: 'GDA94 / MGA zone 55',
+      def: '+proj=utm +zone=55 +south +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs',
+    })
+    await ensureProjection('EPSG:32632')
+    expect(datumTransformation('EPSG:4326', 'EPSG:4326')).toBeNull()
+    expect(datumTransformation('EPSG:4326', 'EPSG:32632').kind).toBe('same')
+    expect(datumTransformation('EPSG:4326', 'EPSG:31467').kind).toBe('helmert')
+    expect(datumTransformation('EPSG:4326', 'EPSG:28355').kind).toBe('none')
+  })
+})
+
+describe('latitudeProblem', () => {
+  it('finds latitudes beyond ±90° and says when the columns look swapped', async () => {
+    const { latitudeProblem } = await import('./crs.js')
+    expect(latitudeProblem([{ x: 8.5, y: 47.4 }])).toBeNull()
+    // Latitude in x, longitude in y: every x is a valid latitude.
+    expect(
+      latitudeProblem([
+        { x: 47.4, y: 120.5 },
+        { x: 47.5, y: 120.6 },
+      ]),
+    ).toEqual({ outOfRange: 2, swapped: true })
+    // A longitude past ±90 in x cannot be a latitude: bad rows, not swapped columns.
+    expect(
+      latitudeProblem([
+        { x: 120, y: 95 },
+        { x: 121, y: 30 },
+      ]),
+    ).toEqual({ outOfRange: 1, swapped: false })
+  })
+})
+
+describe('importHeightFactor', () => {
+  it('turns a file’s heights in the unit it says into the project’s', async () => {
+    const { importHeightFactor } = await import('./crs.js')
+    await ensureProjection('EPSG:32618')
+    expect(importHeightFactor('crs', 'EPSG:4326', 'EPSG:32618')).toBe(1)
+    expect(importHeightFactor('ft', 'EPSG:4326', 'EPSG:32618')).toBeCloseTo(0.3048, 12)
+    expect(importHeightFactor('ftUS', 'EPSG:32618', 'EPSG:32618')).toBeCloseTo(1200 / 3937, 12)
   })
 })

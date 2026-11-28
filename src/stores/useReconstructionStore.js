@@ -728,6 +728,7 @@ export const useReconstructionStore = registerProjectStore(
       editStreamedCloud,
       // Created below with the sparse run; resolved when an edit runs.
       surveyConstraintInput: (opts) => surveyConstraintInput(opts),
+      demHoldInput: (request, survey) => demHoldInput(request, survey),
       carryFrameStamps,
     })
 
@@ -876,7 +877,7 @@ export const useReconstructionStore = registerProjectStore(
 
     // Reconstruct and the survey constraints it shares with gradual selection
     // (reconstruction/sparseRun.js).
-    const { surveyConstraintInput, reconstruct } = createSparseRun({
+    const { surveyConstraintInput, demHoldInput, reconstruct } = createSparseRun({
       lastModelChange,
       SUMMARY_HISTORY_MAX,
       clouds,

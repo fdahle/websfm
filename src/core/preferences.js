@@ -20,6 +20,7 @@ export const STORED_KEYS = {
   'websfm.ui.showBugButton': 'portable',
   'websfm.ui.openLastProject': 'portable',
   'browserWarningDismissed': 'portable',
+  'browserWarningDismissedFor': 'portable',
   'mobileWarningAcknowledged': 'portable',
   'mapBasemap': 'portable',
   'mapSatelliteUrl': 'portable',

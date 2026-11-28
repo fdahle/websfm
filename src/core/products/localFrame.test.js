@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { gridToLocal, localToGrid, buildMetricFrame, precisionToLocal } from './localFrame.js'
+import { gridToLocal, localToGrid, buildMetricFrame, precisionToLocal, NON_CONFORMAL_LIMIT } from './localFrame.js'
 import { fitGeoreference, fitSimilarity, applySimilarity, frameFromSimilarity } from './georef.js'
 import { geodeticToEcef } from './tiles3d.js'
 import { ensureProjection, transform } from '../crs.js'
@@ -53,6 +53,17 @@ describe('local metric frame', () => {
     const [x, y] = transform([0, -80], 'EPSG:4326', 'EPSG:3031')
     expect(buildMetricFrame(toLonLat, x, y).k).toBeCloseTo(0.98021, 4)
     expect(buildMetricFrame(toLonLat, 0, 0).k).toBeCloseTo(0.97277, 4) // the pole
+  })
+
+  it('tells a non-conformal CRS from a conformal one', async () => {
+    await ensureProjection('EPSG:3031')
+    await ensureProjection('EPSG:3857')
+    const [x, y] = transform([0, -80], 'EPSG:4326', 'EPSG:3031')
+    expect(buildMetricFrame(toLonLat, x, y).anisotropy).toBeLessThan(NON_CONFORMAL_LIMIT / 100)
+    // Web Mercator on the ellipsoid: east and north scale differ by ~0.67 % at the equator.
+    const merc = (xy) => transform(xy, 'EPSG:3857', 'EPSG:4326')
+    const [mx, my] = transform([10, 0], 'EPSG:4326', 'EPSG:3857')
+    expect(buildMetricFrame(merc, mx, my).anisotropy).toBeGreaterThan(0.005)
   })
 
   it('scales a precision matrix into the frame (σ_ground = σ_grid / k)', () => {

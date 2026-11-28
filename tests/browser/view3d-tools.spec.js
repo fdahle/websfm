@@ -63,7 +63,7 @@ test('a double-click orbits about the point under the pointer', async ({ page })
 
 test('Save Image downloads the view as a PNG', async ({ page }) => {
   await setup(page)
-  await page.getByRole('button', { name: 'View', exact: true }).click()
+  await page.getByRole('tab', { name: 'View', exact: true }).click()
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByTitle('Save the 3D view as a PNG image, as it is on screen').click(),
@@ -81,7 +81,7 @@ test('5 switches to the orthographic view, where picking and the presets still w
   const kind = () => page.locator('.viewer').evaluate((el) => el.__vueParentComponent.setupState.camera.type)
   await page.keyboard.press('5')
   await expect.poll(kind).toBe('OrthographicCamera')
-  await page.getByRole('button', { name: 'View', exact: true }).click()
+  await page.getByRole('tab', { name: 'View', exact: true }).click()
   await expect(page.locator('.ribbon .cmd.active', { hasText: 'Ortho' })).toHaveCount(1)
 
   // From the top, every point is in the frame.
@@ -137,7 +137,7 @@ test('a saved view brings the camera back, orthographic or not, and stays with t
   await setup(page)
   const kind = () => page.locator('.viewer').evaluate((el) => el.__vueParentComponent.setupState.camera.type)
   await page.keyboard.press('7')
-  await page.getByRole('button', { name: 'View', exact: true }).click()
+  await page.getByRole('tab', { name: 'View', exact: true }).click()
   await page.locator('.ribbon').getByRole('button', { name: 'Views', exact: true }).click()
   const box = page.getByRole('toolbar', { name: 'Views' })
   await box.getByLabel('Name of the new view').fill('Plan')

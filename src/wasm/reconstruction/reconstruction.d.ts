@@ -118,6 +118,22 @@ export class GuidedSearch {
 export function bundle_adjust(cameras_flat: Float64Array, intrinsics_flat: Float64Array, pts_flat: Float64Array, obs_index: Uint32Array, obs_px: Float32Array, observation_weight: Float32Array, anchor_flat: Float64Array, anchor_weight: Float32Array, camera_prior_flat: Float64Array, max_iters: number, sensor_of_cam: Int32Array, refine_mask: number, solver_flat: Float32Array, fixed_cam: Uint8Array, fisheye_flat: Float64Array): Float64Array;
 
 /**
+ * `bundle_adjust_rig` (each of its rolling-shutter and rig inputs may be empty) with
+ * terms held per sensor group: the Sensors table's Fixed ticks, a group whose
+ * calibration the run keeps while another self-calibrates, a group too small for a term
+ * the larger one frees.
+ *
+ * - `hold_of_cam`: n_cam u32 bit sets; a group holds the OR of its cameras'. The bits are
+ *   the refine bits with the principal point and decentring pair split: 1 = focal,
+ *   2 = cx, 512 = cy, 4/8/16/32 = k1…k4, 64 = τ, 128 = ω, 256 = p1, 1024 = p2. A held
+ *   term keeps its seed (its slot has no Jacobian and is pinned, as a term the group's
+ *   lens lacks) and returns no σ. Empty (or all zero) ⇒ `bundle_adjust_rig` exactly.
+ *
+ * Output: `bundle_adjust_rig`'s.
+ */
+export function bundle_adjust_held(cameras_flat: Float64Array, intrinsics_flat: Float64Array, pts_flat: Float64Array, obs_index: Uint32Array, obs_px: Float32Array, observation_weight: Float32Array, anchor_flat: Float64Array, anchor_weight: Float32Array, camera_prior_flat: Float64Array, max_iters: number, sensor_of_cam: Int32Array, refine_mask: number, solver_flat: Float32Array, fixed_cam: Uint8Array, fisheye_flat: Float64Array, rs_flat: Float64Array, capture_of_cam: Int32Array, offset_flat: Float32Array, hold_of_cam: Uint32Array): Float64Array;
+
+/**
  * `bundle_adjust_rs` for the cameras of a rig (plan-after-0.7 ▸ MSP-1): a multispectral
  * camera's lenses, triggered together. The photos of one capture share one pose, the
  * capture's (its reference lens's), and each lens sees from a fixed offset to it:
@@ -233,6 +249,7 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_guidedsearch_free: (a: number, b: number) => void;
     readonly bundle_adjust: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number, r: number, s: number, t: number, u: number, v: number, w: number, x: number, y: number, z: number, a1: number, b1: number) => [number, number];
+    readonly bundle_adjust_held: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number, r: number, s: number, t: number, u: number, v: number, w: number, x: number, y: number, z: number, a1: number, b1: number, c1: number, d1: number, e1: number, f1: number, g1: number, h1: number, i1: number, j1: number) => [number, number];
     readonly bundle_adjust_rig: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number, r: number, s: number, t: number, u: number, v: number, w: number, x: number, y: number, z: number, a1: number, b1: number, c1: number, d1: number, e1: number, f1: number, g1: number, h1: number) => [number, number];
     readonly bundle_adjust_rs: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number, r: number, s: number, t: number, u: number, v: number, w: number, x: number, y: number, z: number, a1: number, b1: number, c1: number, d1: number) => [number, number];
     readonly compute_depth_map: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number, r: number, s: number, t: number, u: number, v: number, w: number, x: number, y: number, z: number, a1: number, b1: number, c1: number, d1: number, e1: number, f1: number, g1: number, h1: number, i1: number, j1: number, k1: number, l1: number, m1: number, n1: number, o1: number) => [number, number];

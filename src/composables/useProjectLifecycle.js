@@ -1,3 +1,4 @@
+import { prefGet, prefSet, prefRemove } from '../utils/localPrefs.js'
 import { flushPersistence, pendingPersistence, retryPersistence } from '../utils/persistence.js'
 import * as opfs from '../utils/opfs.js'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -926,15 +927,15 @@ export function useProjectLifecycle({
   const OPENING_KEY = 'websfm.ui.openingProject'
   const readKey = (key) => {
     try {
-      return localStorage.getItem(key)
+      return prefGet(key)
     } catch {
       return null
     }
   }
   const writeKey = (key, value) => {
     try {
-      if (value == null) localStorage.removeItem(key)
-      else localStorage.setItem(key, value)
+      if (value == null) prefRemove(key)
+      else prefSet(key, value)
     } catch {
       // Storage blocked: the next start shows the project list.
     }

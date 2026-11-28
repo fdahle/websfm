@@ -1,3 +1,4 @@
+import { prefGet, prefSet } from '../utils/localPrefs.js'
 import { ref } from 'vue'
 import { FALLBACK, LANGUAGES, msg, render, renderAll, renderRich } from '../core/i18n/index.js'
 
@@ -13,7 +14,7 @@ const IDS = LANGUAGES.map((l) => l.id)
 
 function initial() {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY)
+    const stored = prefGet(STORAGE_KEY)
     if (IDS.includes(stored)) return stored
   } catch {
     // Storage blocked: fall through to the browser's languages.
@@ -31,7 +32,7 @@ export function setLanguage(id) {
   locale.value = id
   if (typeof document !== 'undefined') document.documentElement.lang = id
   try {
-    localStorage.setItem(STORAGE_KEY, id)
+    prefSet(STORAGE_KEY, id)
   } catch {
     // Not remembered in this browser; the choice still holds until reload.
   }

@@ -137,7 +137,7 @@ test('DEM of difference measures gain and loss against a reference DEM', async (
     external.rasters.push(meta)
     external.sources = new Map([[meta.id, createFlatRasterSource(meta, new Float32Array(30 * W).fill(99.5))]])
   })
-  await page.getByRole('button', { name: 'Tools', exact: true }).click()
+  await page.getByRole('tab', { name: 'Tools', exact: true }).click()
   await page
     .locator('.ribbon')
     .getByRole('button', { name: /^Measure/ })

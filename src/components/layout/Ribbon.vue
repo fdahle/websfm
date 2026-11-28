@@ -295,35 +295,54 @@ function step(cmd, dir) {
       <span v-else class="brand">WebSfM</span>
       <BetaBadge class="ribbon-beta" />
 
-      <button
-        v-for="tab in TABS"
-        :key="tab.id"
-        class="tab"
-        :class="{ active: tab.id === activeTab }"
-        @click="activeTab = tab.id"
-      >
-        {{ words.tab(tab.label) }}<span v-if="tabHasBadge(tab)" class="tab-dot" :aria-label="t('ribbon.ui.new')"></span>
-      </button>
-
-      <template v-if="activeImageId">
-        <div class="ctx-separator"></div>
-        <button class="tab ctx-tab" :class="{ active: activeTab === 'picture' }" @click="activeTab = 'picture'">
-          {{ activeImageName || t('ribbon.ui.image') }}
+      <!-- The tabs as a tab list for assistive technology; display: contents keeps the
+           strip's layout. -->
+      <div class="tab-list" role="tablist" :aria-label="t('ribbon.ui.tabs')">
+        <button
+          v-for="tab in TABS"
+          :key="tab.id"
+          class="tab"
+          role="tab"
+          :aria-selected="tab.id === activeTab"
+          :class="{ active: tab.id === activeTab }"
+          @click="activeTab = tab.id"
+        >
+          {{ words.tab(tab.label)
+          }}<span v-if="tabHasBadge(tab)" class="tab-dot" :aria-label="t('ribbon.ui.new')"></span>
         </button>
-      </template>
 
-      <template v-if="activeRaster">
-        <div class="ctx-separator"></div>
-        <button class="tab ctx-tab" :class="{ active: activeTab === 'raster' }" @click="activeTab = 'raster'">
-          {{ activeRaster.name || words.tab(rasterTab.label) }}
-        </button>
-      </template>
+        <template v-if="activeImageId">
+          <div class="ctx-separator" role="presentation"></div>
+          <button
+            class="tab ctx-tab"
+            role="tab"
+            :aria-selected="activeTab === 'picture'"
+            :class="{ active: activeTab === 'picture' }"
+            @click="activeTab = 'picture'"
+          >
+            {{ activeImageName || t('ribbon.ui.image') }}
+          </button>
+        </template>
+
+        <template v-if="activeRaster">
+          <div class="ctx-separator" role="presentation"></div>
+          <button
+            class="tab ctx-tab"
+            role="tab"
+            :aria-selected="activeTab === 'raster'"
+            :class="{ active: activeTab === 'raster' }"
+            @click="activeTab = 'raster'"
+          >
+            {{ activeRaster.name || words.tab(rasterTab.label) }}
+          </button>
+        </template>
+      </div>
 
       <!-- The status of Debug ▸ Flags: in sight while any internal value is changed. -->
       <FlagsMarker class="ribbon-flags" />
     </div>
 
-    <div class="ribbon-body">
+    <div class="ribbon-body" role="tabpanel">
       <template v-for="group in currentTab.groups" :key="group.label">
         <div v-if="!group.hidden" class="group">
           <div class="group-commands">
@@ -402,6 +421,9 @@ function step(cmd, dir) {
 </template>
 
 <style scoped>
+.tab-list {
+  display: contents;
+}
 .ribbon {
   flex-shrink: 0;
   background: var(--panel);

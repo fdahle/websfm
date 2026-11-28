@@ -94,7 +94,7 @@ function geoKeyEpsg(bytes) {
 export async function lodToTiles(
   reader,
   lod,
-  { sim = null, origin = [0, 0, 0], color = true, transform = null, emit, onProgress } = {},
+  { sim = null, origin = [0, 0, 0], color = true, transform = null, curvatureR = 0, emit, onProgress } = {},
 ) {
   const unit = sim?.scale ?? 1 // spacing in the octree's units → the export frame's
   const properties = (lod.layout.attributes ?? []).map((a) => a.name).filter((n) => POINT_PROPERTIES[n])
@@ -119,8 +119,11 @@ export async function lodToTiles(
       p[1] = pts.pos[3 * i + 1]
       p[2] = pts.pos[3 * i + 2]
       const q = sim ? applySimilarity(sim, p) : p
+      for (let k = 0; k < 3; k++) pos[3 * i + k] = q[k] - origin[k]
+      // The earth's curvature the one affine of the tile transform leaves out.
+      if (curvatureR > 0) pos[3 * i + 2] -= (pos[3 * i] ** 2 + pos[3 * i + 1] ** 2) / (2 * curvatureR)
       for (let k = 0; k < 3; k++) {
-        const v = (pos[3 * i + k] = q[k] - origin[k])
+        const v = pos[3 * i + k]
         if (v < min[k]) min[k] = v
         if (v > max[k]) max[k] = v
       }
@@ -206,4 +209,21 @@ export function memoryLodReader(cloud, opts = {}) {
   }
   const layout = { attributes: attributes.map(([name]) => ({ name })) }
   return { reader, lod: { root, spacing: root.size / (opts.grid ?? GRID), layout, bounds: { min, max } } }
+}
+
+/**
+ * The ground drops below the tangent plane of the tile transform by d²/(2R) at a
+ * distance d from its origin (2 m at 5 km): lower each point by that, in place, so a
+ * grid position placed by the one affine lands on the curved earth. `pos` flat xyz in
+ * the project CRS, `origin` the transform's origin, `R` the Gaussian radius in CRS
+ * units (0: nothing).
+ */
+export function dropForCurvature(pos, origin, R) {
+  if (!(R > 0)) return pos
+  for (let i = 0; i < pos.length; i += 3) {
+    const dx = pos[i] - origin[0],
+      dy = pos[i + 1] - origin[1]
+    pos[i + 2] -= (dx * dx + dy * dy) / (2 * R)
+  }
+  return pos
 }

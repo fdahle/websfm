@@ -47,7 +47,16 @@ export default {
     '{names} will have no images left; remove {n, plural, one {it} other {them}} in the sensor table if no longer needed.',
   sensors: '{n, plural, one {# sensor} other {# sensors}}',
   poses: '{n, plural, one {# pose} other {# poses}}',
+  heightUnit: 'Height unit',
+  heightUnits: { crs: "As the CRS's X and Y", m: 'Metres', ft: 'Feet', ftUS: 'US survey feet' },
+  north: 'Angles from',
+  northGrid: 'Grid north',
+  northTrue: 'True north',
+  northTip:
+    'What kappa (or yaw) is measured from: grid north for a photogrammetric export, true north for a flight log. True north is turned into the grid by the meridian convergence at each camera.',
   skipped: ' · {n, plural, one {# row} other {# rows}} skipped',
+  yprLeftOut:
+    'Angles left out: the pitch column is near 0, not a gimbal pitch (−90 = straight down). Map omega, phi and kappa columns to import them.',
   needIntrinsic: 'Assign at least one intrinsic column (focal, dimensions…).',
   needImage: 'Assign an <strong>Image name</strong> column.',
   needXY: 'Assign <strong>Abs {x}</strong> and <strong>Abs {y}</strong> columns.',

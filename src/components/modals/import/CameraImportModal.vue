@@ -23,7 +23,7 @@ import {
 } from '../../../core/io/pose.js'
 import { useDelimitedImport } from '../../../composables/useDelimitedImport.js'
 import { useI18n } from '../../../composables/useI18n.js'
-import { axisLabels } from '../../../core/crs.js'
+import { axisLabels, HEIGHT_UNITS } from '../../../core/crs.js'
 import { VERTICAL_DATUMS } from '../../../core/verticalDatum.js'
 import GlossaryTerm from '../../glossary/GlossaryTerm.vue'
 import I18nText from '../../I18nText.vue'
@@ -60,6 +60,11 @@ const mode = ref(props.detectedMode === 'sensor' ? 'sensor' : 'pose')
 // another datum, Sparse Model converts declared heights (sparseRun.js
 // posesInControlDatum) and tests undeclared ones (surveyConstraints.js priorHeights).
 const verticalDatum = ref('unknown')
+// The heights' unit (the source CRS's linear unit unless the file says otherwise), and
+// what the angles are measured from: grid north (a photogrammetric export) or true
+// north (a flight log), core/io/exifPose.js opkTrueNorthToGrid.
+const heightUnit = ref('crs')
+const northRef = ref('grid')
 const DATUM_IDS = ['unknown', ...VERTICAL_DATUMS.map((d) => d.id).filter((id) => id !== 'unknown')]
 const datumLabel = (id) => t(`gcps.datum.${id.replace(':', '')}`)
 // The positions' CRS: the project CRS unless the mapped columns are lon/lat (then
@@ -237,7 +242,13 @@ function doImport() {
     const datum = verticalDatum.value
     const poses =
       datum === 'unknown' ? built.value.poses : built.value.poses.map((p) => ({ ...p, verticalDatum: datum }))
-    emit('import', { mode: 'pose', poses, sourceCrs: sourceCrs.value })
+    emit('import', {
+      mode: 'pose',
+      poses,
+      sourceCrs: sourceCrs.value,
+      heightUnit: heightUnit.value,
+      northRef: northRef.value,
+    })
   }
 }
 </script>
@@ -283,6 +294,19 @@ function doImport() {
           >
           <select id="pose-datum" v-model="verticalDatum" class="ctrl-input">
             <option v-for="id in DATUM_IDS" :key="id" :value="id">{{ datumLabel(id) }}</option>
+          </select>
+        </div>
+        <div v-if="mode === 'pose'" class="ctrl">
+          <label class="ctrl-label" for="pose-height-unit">{{ t('importCameras.heightUnit') }}</label>
+          <select id="pose-height-unit" v-model="heightUnit" class="ctrl-input">
+            <option v-for="u in HEIGHT_UNITS" :key="u" :value="u">{{ t(`importCameras.heightUnits.${u}`) }}</option>
+          </select>
+        </div>
+        <div v-if="mode === 'pose'" class="ctrl" :title="t('importCameras.northTip')">
+          <label class="ctrl-label" for="pose-north">{{ t('importCameras.north') }}</label>
+          <select id="pose-north" v-model="northRef" class="ctrl-input">
+            <option value="grid">{{ t('importCameras.northGrid') }}</option>
+            <option value="true">{{ t('importCameras.northTrue') }}</option>
           </select>
         </div>
       </div>
@@ -348,6 +372,7 @@ function doImport() {
             >{{ t('importCameras.poses', { n: poseCount })
             }}{{ built.skipped ? t('importCameras.skipped', { n: built.skipped }) : '' }}</span
           >
+          <span v-if="built.yprLeftOut" class="warn">{{ t('importCameras.yprLeftOut') }}</span>
         </template>
       </div>
     </div>

@@ -35,7 +35,7 @@ export default {
       '{cm, number, ::.0} cm, und die Residuen zeigen es nicht. GCPs als Passpunkte verwenden oder eine Kalibrierung ' +
       'aus einem Block mit Passpunkten (<strong>Import ▸ Kalibrierung</strong>, oder „Für nächsten Lauf verwenden“ bei ' +
       'den geschätzten Werten der Gruppe in der Sensortabelle).',
-    fitRms: 'RMS der Dense-Warp-Anpassung',
+    fitRms: 'Anpassung der Objektivkorrektur, RMS',
     fitRmsValue: '{v, number, ::.000} px',
     term: '{v, number, ::.0000}',
     termP: '{v, number, ::.00000}',
@@ -50,7 +50,7 @@ export default {
       photos: 'Fotos',
       tiePoints: 'Verknüpfungspunkte',
       count: '{n, number}',
-      reprojMedian: 'Reprojektionsfehler Median',
+      reprojMedian: 'Reprojektionsfehler Median (Bild-px)',
       reprojP95: 'Reprojektionsfehler P95',
       reprojMax: 'Reprojektionsfehler max.',
       observations: 'Beobachtungen',
