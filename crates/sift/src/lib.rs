@@ -336,12 +336,15 @@ fn orientation_histogram(gauss: &[f32], w: usize, h: usize, kx: f32, ky: f32, sc
     let radius   = (3.0 * scale).round().max(1.0) as i32;
     let sigma_sq = (1.5 * scale) * (1.5 * scale);
     let mut hist = [0.0f32; 36];
+    // Pixels around the nearest one, weighed by their distance from the sub-pixel position.
+    let (cx, cy) = (kx.round() as i32, ky.round() as i32);
+    let (fx, fy) = (kx - cx as f32, ky - cy as f32);
 
     for dy in -radius..=radius {
-        let py = ky as i32 + dy;
+        let py = cy + dy;
         if py < 1 || py >= h as i32 - 1 { continue; }
         for dx in -radius..=radius {
-            let px = kx as i32 + dx;
+            let px = cx + dx;
             if px < 1 || px >= w as i32 - 1 { continue; }
 
             let gx = gauss[py as usize * w + px as usize + 1]
@@ -351,7 +354,8 @@ fn orientation_histogram(gauss: &[f32], w: usize, h: usize, kx: f32, ky: f32, sc
             let mag = (gx * gx + gy * gy).sqrt();
             let ori = gy.atan2(gx); // -π..π
 
-            let dist_sq = (dx * dx + dy * dy) as f32;
+            let (ddx, ddy) = (dx as f32 - fx, dy as f32 - fy);
+            let dist_sq = ddx * ddx + ddy * ddy;
             let weight  = (-dist_sq / (2.0 * sigma_sq)).exp();
 
             let bin_f = (ori + std::f32::consts::PI) / (2.0 * std::f32::consts::PI) * 36.0;
@@ -436,17 +440,21 @@ fn compute_descriptor(
     let sigma_sq = (half * hist_width) * (half * hist_width);
 
     let mut hist = [0.0f32; DESC_LEN];
+    // The grid is centred on the sub-pixel position: pixels around the nearest one, each
+    // placed by its offset from (kx, ky).
+    let (cx, cy) = (kx.round() as i32, ky.round() as i32);
+    let (fx, fy) = (kx - cx as f32, ky - cy as f32);
 
     for dy in -radius..=radius {
-        let py = ky as i32 + dy;
+        let py = cy + dy;
         if py < 1 || py >= h as i32 - 1 { continue; }
         for dx in -radius..=radius {
-            let px = kx as i32 + dx;
+            let px = cx + dx;
             if px < 1 || px >= w as i32 - 1 { continue; }
 
             // Rotate into the keypoint's reference frame, normalise by cell width.
-            let dx_f = dx as f32;
-            let dy_f = dy as f32;
+            let dx_f = dx as f32 - fx;
+            let dy_f = dy as f32 - fy;
             let rx = ( cos_t * dx_f + sin_t * dy_f) / hist_width;
             let ry = (-sin_t * dx_f + cos_t * dy_f) / hist_width;
 
@@ -538,8 +546,9 @@ fn solve3(a: [[f32; 3]; 3], b: [f32; 3]) -> Option<[f32; 3]> {
 /// the DoG around `(x0, y0, s0)` and solves `H · offset = -gradient` for the
 /// peak; if the offset exceeds half a sample the search re-centres on the
 /// nearest neighbour and retries. Returns the refined octave-local `(x, y)`,
-/// the fractional scale-layer index, and the interpolated DoG contrast, or
-/// `None` if it walks outside the valid interior or fails to converge.
+/// the fractional scale-layer index, the interpolated DoG contrast and the sample
+/// it converged at `(x, y, layer)`, or `None` if it walks outside the valid
+/// interior or fails to converge.
 fn refine_extremum(
     dog: &[Vec<f32>],
     w: usize,
@@ -547,7 +556,7 @@ fn refine_extremum(
     x0: usize,
     y0: usize,
     s0: usize,
-) -> Option<(f32, f32, f32, f32)> {
+) -> Option<(f32, f32, f32, f32, (usize, usize, usize))> {
     const MAX_ITERS: usize = 5;
     let s_lo = 1i32;
     let s_hi = dog.len() as i32 - 2;
@@ -588,7 +597,7 @@ fn refine_extremum(
         // Converged: peak lies within half a sample of the current point.
         if ox.abs() < 0.5 && oy.abs() < 0.5 && os.abs() < 0.5 {
             let contrast = c + 0.5 * (gx * ox + gy * oy + gs * os);
-            return Some((xi as f32 + ox, yi as f32 + oy, si as f32 + os, contrast));
+            return Some((xi as f32 + ox, yi as f32 + oy, si as f32 + os, contrast, (xi, yi, si)));
         }
 
         // Otherwise re-centre on the nearest sample and retry.
@@ -616,6 +625,10 @@ fn sift_keypoints(
     let edge_threshold = 10.0f32;
 
     let mut kps = Vec::new();
+    // The samples refinement converged at, per octave: two discrete extrema that walk to
+    // the same one would give bit-identical keypoints, which the near-duplicate pass
+    // takes for orientation siblings and the ratio test for an ambiguous match.
+    let mut converged: std::collections::HashSet<(usize, usize, usize)> = std::collections::HashSet::new();
     let mut cur = gray.to_vec();
     let mut w = width;
     let mut h = height;
@@ -624,6 +637,7 @@ fn sift_keypoints(
         if w < 16 || h < 16 { break; }
 
         let scale_factor = (1usize << octave) as f32;
+        converged.clear();
 
         // Gaussian scale-space for this octave, built INCREMENTALLY: level i is level
         // i-1 blurred by just the increment that takes σ_{i-1} → σ_i, rather than the
@@ -682,14 +696,17 @@ fn sift_keypoints(
                     // Sub-pixel / sub-scale localization: fit a 3D quadratic to
                     // the DoG around the discrete extremum and solve for the
                     // true peak offset.
-                    let (rx, ry, rs, contrast) = match refine_extremum(&dog, w, h, x, y, s) {
+                    let (rx, ry, rs, contrast, (x, y, s)) = match refine_extremum(&dog, w, h, x, y, s) {
                         Some(r) => r,
                         None    => continue, // failed to converge inside the volume
                     };
                     // Low-contrast rejection on the *interpolated* DoG value.
                     if contrast.abs() < contrast_threshold { continue; }
+                    if !converged.insert((x, y, s)) { continue; }
 
-                    // Edge-response rejection (2×2 spatial Hessian of the DoG).
+                    // Edge-response rejection (2×2 spatial Hessian of the DoG), at the
+                    // sample refinement converged at, as the orientation and descriptor
+                    // below read its layer.
                     let c   = dog[s][y * w + x];
                     let dxx = dog[s][y * w + x + 1] + dog[s][y * w + x - 1] - 2.0 * c;
                     let dyy = dog[s][(y + 1) * w + x] + dog[s][(y - 1) * w + x] - 2.0 * c;
@@ -788,6 +805,37 @@ mod tests {
                 assert!((0.0..=1.0001).contains(&d), "descriptor value out of range: {}", d);
             }
         }
+    }
+
+    /// A smooth, asymmetric pattern centred at (ax, ay): one blob and a smaller one beside it.
+    fn smooth_pattern(w: usize, h: usize, ax: f32, ay: f32) -> Vec<f32> {
+        let mut g = vec![0f32; w * h];
+        for y in 0..h { for x in 0..w {
+            let (dx, dy) = (x as f32 - ax, y as f32 - ay);
+            g[y * w + x] = (-(dx * dx + dy * dy) / 18.0).exp()
+                + 0.5 * (-((dx - 4.0).powi(2) + (dy + 2.0).powi(2)) / 8.0).exp();
+        } }
+        g
+    }
+
+    // The descriptor's grid sits on the sub-pixel position: the pattern moved by 0.45 px
+    // and described at the moved position matches the original far better than when the
+    // grid stays on the pixel (what reading only the integer part of kx did).
+    #[test]
+    fn the_descriptor_follows_a_sub_pixel_shift() {
+        let (w, h) = (64usize, 64usize);
+        let base = smooth_pattern(w, h, 30.0, 31.0);
+        let moved = smooth_pattern(w, h, 30.45, 31.3);
+        let d0 = compute_descriptor(&base, w, h, 30.0, 31.0, 2.0, 0.3);
+        let dist = |d: &[f32; DESC_LEN]| d.iter().zip(&d0).map(|(a, b)| (a - b).powi(2)).sum::<f32>().sqrt();
+        let followed = dist(&compute_descriptor(&moved, w, h, 30.45, 31.3, 2.0, 0.3));
+        let on_pixel = dist(&compute_descriptor(&moved, w, h, 30.0, 31.0, 2.0, 0.3));
+        assert!(followed < 0.5 * on_pixel, "followed {followed}, on the pixel {on_pixel}");
+        let h0 = orientation_histogram(&base, w, h, 30.0, 31.0, 2.0);
+        let hd = |hh: &[f32; 36]| hh.iter().zip(&h0).map(|(a, b)| (a - b).powi(2)).sum::<f32>().sqrt();
+        let followed = hd(&orientation_histogram(&moved, w, h, 30.45, 31.3, 2.0));
+        let on_pixel = hd(&orientation_histogram(&moved, w, h, 30.0, 31.0, 2.0));
+        assert!(followed < 0.5 * on_pixel, "orientation: followed {followed}, on the pixel {on_pixel}");
     }
 
     /// The pre-optimisation blur: naive, fully clamped, no border/interior split.
