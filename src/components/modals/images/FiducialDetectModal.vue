@@ -17,6 +17,7 @@ import { FIDUCIAL_SPOT_DEFAULTS } from '../../../core/defaults.user.js'
 import { fiducialDetectEffects, fiducialDetectShorts } from '../../../core/stepEffects/fiducialDetect.js'
 import { withShorts } from '../../../core/stepEffects/format.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
+import { t } from '../../../composables/useI18n.js'
 
 const props = defineProps({
   sensor: { type: Object, required: true },
@@ -34,34 +35,32 @@ const progress = ref({ done: 0, total: 0 })
 
 // Detection type: cards rather than a <select>, because the choice is a shape the
 // user recognises in their own scans. Each card's picture is drawn from the same
-// template math the detector correlates against (see FiducialFamilyGlyph).
-const FAMILIES = [
-  { id: 'generic', label: 'Generic', blurb: 'Dot, cross or ring' },
-  { id: 'right-angle', label: 'Right angle', blurb: 'L-shaped corner' },
-  { id: 'cut-45', label: '45° cut', blurb: 'Diagonal notch' },
-  { id: 'frame', label: 'Frame', blurb: 'Film edge corner' },
-]
+// template math the detector correlates against (see FiducialFamilyGlyph). The type's
+// id → its catalogue key.
+const FAMILY_KEYS = { 'generic': 'generic', 'right-angle': 'rightAngle', 'cut-45': 'cut45', 'frame': 'frame' }
+const FAMILIES = computed(() =>
+  Object.entries(FAMILY_KEYS).map(([id, k]) => ({
+    id,
+    label: t(`fiducialDetect.family.${k}.label`),
+    blurb: t(`fiducialDetect.family.${k}.blurb`),
+  })),
+)
 // Long prose lives here, one selection at a time, instead of overflowing the card.
-const FAMILY_HINTS = {
-  'generic':
-    'Sweeps dot, crosshair and ring templates at several sizes — the safest choice, and the one to start with when you are unsure what the marks look like.',
-  'right-angle': 'Two strokes meeting at a right angle, as on corner-notch cameras. All four orientations are tried.',
-  'cut-45': 'A 45° diagonal across the corner with a small offset dot.',
-  'frame':
-    'No mark template at all — the corner of the detected film frame is measured directly. For scans whose marks are missing, cropped or unreadable.',
-}
-const familyHint = computed(() => FAMILY_HINTS[settings.value.family] ?? '')
+const familyHint = computed(() => {
+  const k = FAMILY_KEYS[settings.value.family]
+  return k ? t(`fiducialDetect.hint.${k}`) : ''
+})
+// Generic marks are found automatically: Tolerance and Polarity apply to the other types.
+const generic = computed(() => (settings.value.family ?? 'generic') === 'generic')
 
-const POSITION_OPTIONS = [
-  { id: 'corners', label: 'Corners' },
-  { id: 'sides', label: 'Sides' },
-  { id: 'corners+sides', label: 'Corners and sides' },
-]
-const POLARITY_OPTIONS = [
-  { id: 'auto', label: 'Auto' },
-  { id: 'dark', label: 'Dark marks' },
-  { id: 'light', label: 'Light marks' },
-]
+const POSITION_OPTIONS = computed(() => [
+  { id: 'corners', label: t('fiducialDetect.positions.corners') },
+  { id: 'sides', label: t('fiducialDetect.positions.sides') },
+  { id: 'corners+sides', label: t('fiducialDetect.positions.both') },
+])
+const POLARITY_OPTIONS = computed(() =>
+  ['auto', 'dark', 'light'].map((id) => ({ id, label: t(`fiducialDetect.polarity.${id}`) })),
+)
 
 // What each step does to this sensor's images (core/stepEffects/fiducialDetect.js).
 const effects = computed(() =>
@@ -73,25 +72,12 @@ const effects = computed(() =>
 
 const existingCount = computed(() => props.images.reduce((n, i) => n + (i.fiducialDetections?.length ?? 0), 0))
 
-const pct = (v) => (v == null ? '—' : `${Math.round(v * 100)}%`)
-const SLOT_LABELS = {
-  'corner-tl': 'Top-left corner',
-  'corner-tr': 'Top-right corner',
-  'corner-br': 'Bottom-right corner',
-  'corner-bl': 'Bottom-left corner',
-  'side-top': 'Top edge',
-  'side-right': 'Right edge',
-  'side-bottom': 'Bottom edge',
-  'side-left': 'Left edge',
-}
-const REASON_LABELS = {
-  'missing-slot': 'Nothing found here',
-  'weak-peak': 'Match too weak',
-  'two-peaks': 'Two similar candidates',
-  'frame-uncertain': 'Film frame uncertain',
-  'batch-outlier': 'Disagrees with the batch',
-  'shape-inconsistent': 'Breaks the layout symmetry',
-}
+const pct = (v) => (v == null ? '—' : t('fiducialDetect.percent', { v }))
+// A slot or reason id → its catalogue key ('corner-tl' → 'cornerTl').
+const camel = (id) => String(id).replace(/-(\w)/g, (_, c) => c.toUpperCase())
+const slotLabel = (v) => t(`fiducialDetect.slot.${camel(v)}`)
+const REASONS = ['missing-slot', 'weak-peak', 'two-peaks', 'frame-uncertain', 'batch-outlier', 'shape-inconsistent']
+const reasonLabel = (v) => (REASONS.includes(v) ? t(`fiducialDetect.reason.${camel(v)}`) : v)
 
 const summary = computed(() =>
   results.value
@@ -107,41 +93,46 @@ const summaryTiles = computed(() =>
   summary.value
     ? [
         {
-          label: 'Marks accepted',
+          label: t('fiducialDetect.results.accepted'),
           value: summary.value.accepted,
-          hint: `${existingCount.value} existed before this run`,
+          hint: t('fiducialDetect.results.existed', { n: existingCount.value }),
         },
         {
-          label: 'Images complete',
+          label: t('fiducialDetect.results.complete'),
           value: `${summary.value.complete}/${results.value.length}`,
           tone: summary.value.complete === results.value.length ? 'ok' : 'warn',
         },
         {
-          label: 'Need review',
+          label: t('fiducialDetect.results.review'),
           value: summary.value.draft,
           tone: summary.value.draft ? 'warn' : 'ok',
-          hint: summary.value.draft ? 'Not stored until accepted' : undefined,
+          hint: summary.value.draft ? t('fiducialDetect.results.notStored') : undefined,
         },
-        ...(masksGenerated.value ? [{ label: 'Masks generated', value: masksGenerated.value }] : []),
+        ...(masksGenerated.value ? [{ label: t('fiducialDetect.results.masks'), value: masksGenerated.value }] : []),
       ]
     : [],
 )
 
-const RESULT_COLUMNS = [
-  { key: 'name', label: 'Image' },
+const RESULT_COLUMNS = computed(() => [
+  { key: 'name', label: t('fiducialDetect.column.image') },
   // Sorts on the completeness fraction (added in `resultRows`), reads as "3/4".
-  { key: 'found', label: 'Found', align: 'right', format: (_v, r) => `${r.accepted}/${r.requested}` },
-  { key: 'drafts', label: 'Review', align: 'right' },
-  { key: 'confidence', label: 'Confidence', align: 'right', format: pct },
-  { key: 'frameConfidence', label: 'Frame', align: 'right', format: pct },
-]
-const DRAFT_COLUMNS = [
-  { key: 'imageName', label: 'Image' },
-  { key: 'slot', label: 'Position', format: (v) => SLOT_LABELS[v] ?? v },
-  { key: 'reason', label: 'Reason', format: (v) => REASON_LABELS[v] ?? v },
-  { key: 'confidence', label: 'Confidence', align: 'right', format: pct },
+  {
+    key: 'found',
+    label: t('fiducialDetect.column.found'),
+    align: 'right',
+    format: (_v, r) => `${r.accepted}/${r.requested}`,
+  },
+  { key: 'drafts', label: t('fiducialDetect.column.review'), align: 'right' },
+  { key: 'confidence', label: t('fiducialDetect.column.confidence'), align: 'right', format: pct },
+  { key: 'frameConfidence', label: t('fiducialDetect.column.frame'), align: 'right', format: pct },
+])
+const DRAFT_COLUMNS = computed(() => [
+  { key: 'imageName', label: t('fiducialDetect.column.image') },
+  { key: 'slot', label: t('fiducialDetect.column.position'), format: slotLabel },
+  { key: 'reason', label: t('fiducialDetect.column.reason'), format: reasonLabel },
+  { key: 'confidence', label: t('fiducialDetect.column.confidence'), align: 'right', format: pct },
   { key: 'actions', label: '', align: 'right', sortable: false },
-]
+])
 const resultRows = computed(() =>
   (results.value ?? []).map((r) => ({
     ...r,
@@ -225,24 +216,29 @@ provideStepLayout('fiducial-detect')
 </script>
 
 <template>
-  <ModalShell title="Detect Fiducials" @close="emit('close')">
-    <WarnBox v-if="!images.length">No images are assigned to this film sensor.</WarnBox>
+  <ModalShell :title="t('fiducialDetect.title')" @close="emit('close')">
+    <WarnBox v-if="!images.length">{{ t('fiducialDetect.noImages') }}</WarnBox>
 
     <SettingsField :hint="familyHint">
       <template #label>
-        <FieldHelp op="film-fiducials" param="family">Detection type</FieldHelp>
+        <FieldHelp op="film-fiducials" param="family">{{ t('fiducialDetect.family.label') }}</FieldHelp>
       </template>
       <ChoiceCards v-model="settings.family" :options="FAMILIES">
         <template #visual="{ option }"><FiducialFamilyGlyph :family="option.id" /></template>
       </ChoiceCards>
     </SettingsField>
 
-    <SettingsStep step="1" title="Search the film frame" :effect="effects.search">
-      <SettingsField hint="Where marks are expected relative to the detected film frame.">
-        <template #label>Fiducial positions</template>
+    <SettingsStep step="1" :title="t('fiducialDetect.step.search')" :effect="effects.search">
+      <SettingsField :hint="t('fiducialDetect.field.positions.hint')">
+        <template #label>{{ t('fiducialDetect.field.positions.label') }}</template>
         <SegmentedControl v-model="settings.positions" :options="POSITION_OPTIONS" />
       </SettingsField>
-      <SettingsField label="Tolerance" label-for="fidTolerance" :hint="`${Math.round(settings.tolerance * 100)}%`">
+      <SettingsField
+        v-if="!generic"
+        :label="t('fiducialDetect.field.tolerance')"
+        label-for="fidTolerance"
+        :hint="pct(settings.tolerance)"
+      >
         <input
           id="fidTolerance"
           v-model.number="settings.tolerance"
@@ -252,54 +248,53 @@ provideStepLayout('fiducial-detect')
           step="0.05"
           class="field-input range"
           :disabled="running"
-          :title="running ? 'Wait for the detection to finish' : null"
+          :title="running ? t('fiducialDetect.disabled.running') : null"
         />
       </SettingsField>
     </SettingsStep>
     <SettingsStep
       step="2"
-      title="Match the template"
+      :title="t('fiducialDetect.step.match')"
       :effect="effects.match"
       :inactive="settings.family === 'frame'"
-      :more="1"
+      :more="generic ? 0 : 1"
     >
       <template #tuning>
         <SettingsField
-          label="Polarity"
-          hint="Whether marks are darker or lighter than the surrounding film. Auto tries both."
+          v-if="!generic"
+          :label="t('fiducialDetect.field.polarity.label')"
+          :hint="t('fiducialDetect.field.polarity.hint')"
         >
           <SegmentedControl v-model="settings.polarity" :options="POLARITY_OPTIONS" />
         </SettingsField>
       </template>
     </SettingsStep>
-    <SettingsStep step="3" title="Store the marks" :effect="effects.store" :more="2">
+    <SettingsStep step="3" :title="t('fiducialDetect.step.store')" :effect="effects.store" :more="2">
       <template #tuning>
         <SettingsField>
-          <template #label>Overwrite existing detections</template>
-          <label :title="running ? 'Wait for the detection to finish' : null" class="checkbox-row">
+          <template #label>{{ t('fiducialDetect.field.overwrite') }}</template>
+          <label :title="running ? t('fiducialDetect.disabled.running') : null" class="checkbox-row">
             <input
               v-model="settings.overwrite"
               type="checkbox"
               class="checkbox"
               :disabled="running"
-              :title="running ? 'Wait for the detection to finish' : null"
+              :title="running ? t('fiducialDetect.disabled.running') : null"
             />
-            Enabled
+            {{ t('common.enabled') }}
           </label>
         </SettingsField>
-        <SettingsField
-          hint="Uses the detected film frame to exclude scanner background, merging with an existing mask unless overwrite is enabled."
-        >
-          <template #label>Generate background masks</template>
-          <label :title="running ? 'Wait for the detection to finish' : null" class="checkbox-row">
+        <SettingsField :hint="t('fiducialDetect.field.masks.hint')">
+          <template #label>{{ t('fiducialDetect.field.masks.label') }}</template>
+          <label :title="running ? t('fiducialDetect.disabled.running') : null" class="checkbox-row">
             <input
               v-model="settings.generateMasks"
               type="checkbox"
               class="checkbox"
               :disabled="running"
-              :title="running ? 'Wait for the detection to finish' : null"
+              :title="running ? t('fiducialDetect.disabled.running') : null"
             />
-            Enabled
+            {{ t('common.enabled') }}
           </label>
         </SettingsField>
       </template>
@@ -312,25 +307,25 @@ provideStepLayout('fiducial-detect')
           :style="{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }"
         />
       </div>
-      <span class="field-hint">Detecting {{ progress.done }} / {{ progress.total }}…</span>
+      <span class="field-hint">{{ t('fiducialDetect.progress', progress) }}</span>
     </div>
     <WarnBox v-if="error">{{ error }}</WarnBox>
 
     <template v-if="results">
-      <SettingsGroup title="Results">
+      <SettingsGroup :title="t('fiducialDetect.results.title')">
         <StatTiles :tiles="summaryTiles" />
         <DataTable
           :columns="RESULT_COLUMNS"
           :rows="resultRows"
           sort-key="confidence"
           sort-dir="asc"
-          empty-text="No images were searched."
+          :empty-text="t('fiducialDetect.results.empty')"
           @row-click="(r) => emit('open-image', r.id)"
         />
       </SettingsGroup>
 
-      <SettingsGroup v-if="draftRows.length" title="Needs review">
-        <span class="field-hint">Uncertain candidates are not stored until you accept them.</span>
+      <SettingsGroup v-if="draftRows.length" :title="t('fiducialDetect.review.title')">
+        <span class="field-hint">{{ t('fiducialDetect.review.hint') }}</span>
         <DataTable :columns="DRAFT_COLUMNS" :rows="draftRows" sort-key="confidence" sort-dir="desc">
           <template #cell-imageName="{ row }">
             <button class="link-btn" @click.stop="emit('open-image', row.imageId)">{{ row.imageName }}</button>
@@ -340,16 +335,14 @@ provideStepLayout('fiducial-detect')
               <button
                 class="btn btn-sm"
                 :disabled="!canAccept(row.draft)"
-                :title="
-                  canAccept(row.draft)
-                    ? ''
-                    : 'Nothing was measured here — open the image and place this mark by hand (right-click ▸ Mark fiducial)'
-                "
+                :title="canAccept(row.draft) ? '' : t('fiducialDetect.review.cannotAccept')"
                 @click.stop="acceptDraft(row.draft)"
               >
-                Accept
+                {{ t('fiducialDetect.review.accept') }}
               </button>
-              <button class="btn btn-sm" @click.stop="rejectDraft(row.draft)">Reject</button>
+              <button class="btn btn-sm" @click.stop="rejectDraft(row.draft)">
+                {{ t('fiducialDetect.review.reject') }}
+              </button>
             </span>
           </template>
         </DataTable>
@@ -359,20 +352,18 @@ provideStepLayout('fiducial-detect')
     <template #footer>
       <ShowAdvancedSettings />
 
-      <button
-        class="btn"
-        :title="running ? 'Stop detecting and close — nothing from this run is stored' : ''"
-        @click="emit('close')"
-      >
-        {{ results ? 'Done' : 'Cancel' }}
+      <button class="btn" :title="running ? t('fiducialDetect.cancelTitle') : ''" @click="emit('close')">
+        {{ results ? t('fiducialDetect.done') : t('common.cancel') }}
       </button>
       <button
         class="btn btn-primary"
         :disabled="running || !images.length"
-        :title="running ? 'Wait for the detection to finish' : images.length ? null : 'This camera group has no images'"
+        :title="
+          running ? t('fiducialDetect.disabled.running') : images.length ? null : t('fiducialDetect.disabled.noImages')
+        "
         @click="run"
       >
-        {{ running ? 'Detecting…' : 'Detect Fiducials' }}
+        {{ running ? t('fiducialDetect.running') : t('fiducialDetect.run') }}
       </button>
     </template>
   </ModalShell>

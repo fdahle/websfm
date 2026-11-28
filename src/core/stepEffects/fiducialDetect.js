@@ -1,41 +1,43 @@
 // What each step of Detect Fiducials does (FiducialDetectModal.vue): search the
 // expected slots around the film frame, match the template, then store the marks
-// (core/film/ via useImagesStore.detectFiducialsForSensor).
-import { plural } from './format.js'
+// (useImagesStore.detectFiducialsForSensor). Generic marks are detected automatically
+// (core/sfm/fiducialAuto.js, fiducialFlight.js): Tolerance and Polarity don't apply.
+// Each line is a message (core/i18n); its words are in core/i18n/<lang>/fiducialDetect.js.
+import { msg } from '../i18n/msg.js'
 
-const WHERE = {
-  'corners': 'the four corners',
-  'sides': 'the four edge midpoints',
-  'corners+sides': 'the corners and edge midpoints',
-}
-const POLARITY = {
-  auto: 'dark and light marks are both tried',
-  dark: 'marks darker than the film',
-  light: 'marks lighter than the film',
-}
+const WHERE = { 'corners': 'corners', 'sides': 'sides', 'corners+sides': 'both' }
+const where = (s) => WHERE[s.positions] ?? 'corners'
+const isGeneric = (s) => (s.family ?? 'generic') === 'generic'
+const POLARITY = { auto: 'auto', dark: 'dark', light: 'light' }
+const storeKey = (s) => `${s.overwrite ? 'replace' : 'keep'}${s.generateMasks ? 'Mask' : ''}`
 
 // project: { images (searched) }
 export function fiducialDetectEffects(s, { images = 0 } = {}) {
+  const at = msg(`fiducialDetect.effect.where.${where(s)}`)
   const search = !images
-    ? 'No images are assigned to this film sensor.'
-    : `${plural(images, 'image')} are searched at ${WHERE[s.positions] ?? WHERE.corners} of the film frame; ` +
-      `at ${Math.round(s.tolerance * 100)} % tolerance, the higher the more weak candidates go to review instead of being dropped.`
+    ? msg('fiducialDetect.noImages')
+    : isGeneric(s)
+      ? msg('fiducialDetect.effect.search.generic', { images, where: at })
+      : msg('fiducialDetect.effect.search.other', { images, where: at, tolerance: Math.round(s.tolerance * 100) })
   const match =
     s.family === 'frame'
-      ? 'Not used: the Frame type measures the film corner, not a mark.'
-      : `Polarity: ${POLARITY[s.polarity] ?? POLARITY.auto}.`
-  const store =
-    `${s.overwrite ? 'Existing detections are replaced' : 'Existing accepted detections are kept'}` +
-    `${s.generateMasks ? '; a background mask outside the film frame is added' : ''}.`
+      ? msg('fiducialDetect.effect.match.frame')
+      : isGeneric(s)
+        ? msg('fiducialDetect.effect.match.generic')
+        : msg(`fiducialDetect.effect.match.${POLARITY[s.polarity] ?? 'auto'}`)
+  const store = msg(`fiducialDetect.effect.store.${storeKey(s)}`)
   return { search, match, store }
 }
 
-const WHERE_SHORT = { 'corners': 'corners', 'sides': 'edge midpoints', 'corners+sides': 'corners + edges' }
 // The steps' short facts for Detect Fiducials' step chain (≤ SHORT_MAX characters).
 export function fiducialDetectShorts(s, { images = 0 } = {}) {
   return {
-    search: !images ? 'no images' : `${plural(images, 'image')} · ${WHERE_SHORT[s.positions] ?? 'corners'}`,
-    match: s.family === 'frame' ? 'film corner' : `${s.polarity ?? 'auto'} marks`,
-    store: `${s.overwrite ? 'replace' : 'keep accepted'}${s.generateMasks ? ' · mask' : ''}`,
+    search: !images
+      ? msg('fiducialDetect.short.noImages')
+      : msg('fiducialDetect.short.search', { images, where: msg(`fiducialDetect.short.where.${where(s)}`) }),
+    match: msg(
+      `fiducialDetect.short.match.${s.family === 'frame' ? 'frame' : isGeneric(s) ? 'generic' : (POLARITY[s.polarity] ?? 'auto')}`,
+    ),
+    store: msg(`fiducialDetect.short.store.${storeKey(s)}`),
   }
 }

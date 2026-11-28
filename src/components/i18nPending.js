@@ -61,7 +61,6 @@ export const I18N_PENDING = [
   'src/components/modals/georef/Sentinel2Modal.vue',
   'src/components/modals/images/DetectTargetsModal.vue',
   'src/components/modals/images/FiducialCalibrateModal.vue',
-  'src/components/modals/images/FiducialDetectModal.vue',
   'src/components/modals/images/ImageQualityModal.vue',
   'src/components/modals/images/PanoramicModal.vue',
   'src/components/modals/images/ReduceOverlapModal.vue',

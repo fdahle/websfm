@@ -7,6 +7,7 @@ import common from './common.js'
 import consolePanel from './console.js'
 import dialog from './dialog.js'
 import exportDialog from './export.js'
+import fiducialDetect from './fiducialDetect.js'
 import filterCloud from './filterCloud.js'
 import flags from './flags.js'
 import gcps from './gcps.js'
@@ -33,6 +34,7 @@ export default {
   console: consolePanel,
   dialog,
   export: exportDialog,
+  fiducialDetect,
   filterCloud,
   flags,
   gcps,
