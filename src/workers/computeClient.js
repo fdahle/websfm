@@ -418,6 +418,23 @@ export function detectFiducialSpots(url, options = {}, { onLog } = {}) {
   })
 }
 
+// Automatic fiducials (workers/ops/film.js): one scan's first pass, the patches at
+// marks for a slot's exemplar, and the exemplar searches on one scan.
+export const detectFiducialsAuto = (url, positions) => call('detectFiducialsAuto', [url, { positions }])
+export const fiducialPatches = (url, points, h) =>
+  call('fiducialPatches', [url, points.map(({ x, y }) => ({ x, y })), h])
+export const fiducialSearch = (url, items) =>
+  call('fiducialSearch', [
+    url,
+    items.map(({ slot, exemplar, px, py, radius }) => ({
+      slot,
+      exemplar: { data: exemplar.data, size: exemplar.size },
+      px,
+      py,
+      radius,
+    })),
+  ])
+
 // Image retrieval (core/features/retrieval.js). The descriptors and samples are the
 // caller's disposable copies, so they are transferred; the vectors for top-k go shared
 // (core/bigArray.js sharedArray) or are cloned per call.

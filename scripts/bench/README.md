@@ -566,6 +566,22 @@ reference DEMs) the same way for WebSfM, COLMAP and Metashape:
 Python scripts need an interpreter with rasterio (+ Metashape for the last); the
 `hist_env3` conda env has both.
 
+## Fiducial detection against reference marks (`fiducials/`)
+
+`node scripts/bench/fiducials/eval.mjs <sets.json> [out.json] [--cache <dir>]` runs Detect
+Fiducials' Generic detection (core/sfm/fiducialAuto.js, then fiducialFlight.js, the same
+steps the store runs) on raw scans in Node and scores every mark against a reference
+CSV: good (≤ 5 px), near (≤ 20 px), wrong (accepted, further off) or missing, for the
+first pass alone and after the flight stage. `sets.json` is a list of `{ name, csv:
+[reference CSVs], images: [scans], positions }`, one set per flight (one camera); a
+reference CSV is the HistoriX / hist_sfm2 layout (`image_id`, `corner_top_left_x` …
+`midside_left_y`, pixel-edge positions). `--cache` keeps each scan's first pass for
+quicker reruns of the flight stage (delete it after a change to fiducialAuto.js). Single-
+threaded: ~30 s a 10,000 px scan for the first pass, plus reading it. Reference sets with
+printed marks: Casa Grande raw 1978 (corners + sides), 1971 and 1990 (corners), Iceland
+raw 1980 (corners); the TMA marks of `tma/*/fiducials.csv` are constructed from the frame
+edges (hist_sfm2), so Generic marks don't apply there.
+
 ## Synthetic satellite blocks (`synth/`)
 
 `synth/synth_sat.py` renders a strip of frame-camera scans of a fractal terrain on the

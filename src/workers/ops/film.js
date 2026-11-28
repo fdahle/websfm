@@ -13,6 +13,9 @@ import {
   refineDetectionSpot,
   nativeRefinePlan,
 } from '../../core/sfm/fiducialDetection.js'
+import { detectScanFiducials, paddedCrop } from '../../core/sfm/fiducialAuto.js'
+import { markPatch, searchExemplar } from '../../core/sfm/fiducialFlight.js'
+import { estimateDetectionFrame } from '../../core/sfm/fiducialDetection.js'
 import { pluralize } from '../../core/textFormat.js'
 import { centreToMarkPx, markToCentrePx } from '../../core/sfm/pixelConvention.js'
 import { upperMedian } from '../../core/stats.js'
@@ -144,6 +147,61 @@ export function makeFilmOps() {
       ])
       return {
         result: { ...coarse, accepted, drafts, frame, natW: bmp.width, natH: bmp.height, ms: performance.now() - t0 },
+      }
+    } finally {
+      bmp.close()
+    }
+  }
+
+  // ── automatic fiducials (core/sfm/fiducialAuto.js, fiducialFlight.js) ────────────
+  // A scan's exact windows: cropGray keeps a window inside the scan, paddedCrop
+  // repeats the edge pixels beyond it.
+  const exactCrop = (bmp) => (x0, y0, w, h) => paddedCrop((a, b, c, d) => cropGray(bmp, a, b, c, d), x0, y0, w, h)
+
+  // One scan's first pass: { positions } → { marks: { slot: { x, y, q } }, requested,
+  // frame (the film rectangle, native px, for frame masks), natW, natH, ms }.
+  async function detectFiducialsAuto([url, { positions = 'corners+sides' } = {}]) {
+    const t0 = performance.now()
+    const bmp = await decodeBitmap(url)
+    try {
+      const rgba = downscaleBitmap(bmp, FIDUCIAL_DETECTION_TUNING.maxDim)
+      const coarse = grayFromRgba(rgba.data, rgba.width, rgba.height)
+      const reader = { coarse, scale: rgba.scale, natW: bmp.width, natH: bmp.height, crop: exactCrop(bmp) }
+      const { marks, requested } = detectScanFiducials(reader, { positions })
+      const f = estimateDetectionFrame(coarse)
+      const frame = {
+        ...f,
+        left: f.left / rgba.scale,
+        right: f.right / rgba.scale,
+        top: f.top / rgba.scale,
+        bottom: f.bottom / rgba.scale,
+      }
+      return { result: { marks, requested, frame, natW: bmp.width, natH: bmp.height, ms: performance.now() - t0 } }
+    } finally {
+      bmp.close()
+    }
+  }
+
+  // Patches around marks for a slot's exemplar: [{ x, y }], half-size h → [Float32Array].
+  async function fiducialPatches([url, points, h]) {
+    const bmp = await decodeBitmap(url)
+    try {
+      const crop = exactCrop(bmp)
+      const patches = points.map((p) => markPatch(crop, p.x, p.y, h))
+      return { result: patches, transfer: patches.map((p) => p.buffer) }
+    } finally {
+      bmp.close()
+    }
+  }
+
+  // Exemplar searches on one scan: [{ slot, exemplar, px, py, radius }] →
+  // [{ slot, x, y, score }] (pixel-edge native px).
+  async function fiducialSearch([url, items]) {
+    const bmp = await decodeBitmap(url)
+    try {
+      const crop = exactCrop(bmp)
+      return {
+        result: items.map((it) => ({ slot: it.slot, ...searchExemplar(crop, it.exemplar, [it.px, it.py], it.radius) })),
       }
     } finally {
       bmp.close()
@@ -596,6 +654,9 @@ export function makeFilmOps() {
     prepareFiducialTemplates,
     detectFiducials,
     detectFiducialSpots,
+    detectFiducialsAuto,
+    fiducialPatches,
+    fiducialSearch,
     detectReseau,
     growReseau,
     reseauOverlapScore,

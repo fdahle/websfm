@@ -20,13 +20,21 @@ when the scan is cropped to the frame. Once fiducials are calibrated, each scan'
 is measured from its marks instead.
 
 ## Detect fiducials
-**Detect Fiducials** searches every scan of the sensor. Choose the mark type, the
-positions the camera uses (corners, sides or both) and a tolerance (lower is stricter).
-Under Advanced, **Polarity** fixes dark or light marks, and **Generate background
-masks** masks the scanner background outside the film frame ([masks](guide:masks)).
-Two checks catch wrong hits: marks must be symmetric about the frame centre, and (with
-four or more scans) sit where the same mark sits in the rest of the flight. Failing
-marks go to review.
+**Detect Fiducials** searches every scan of the sensor. Choose the mark type and the
+positions the camera uses (corners, sides or both); **Generate background masks** masks
+the scanner background outside the film frame ([masks](guide:masks)).
+
+With **Generic** marks the detection is automatic. Each scan is searched for marks that
+look the same turned a quarter turn (dots, crosses, rings) on plain film, and opposite
+marks must share a centre. Then the flight decides: every scan is fitted to the common
+layout, each mark is learned from the scans themselves and searched again, so a faint
+or dusty mark is still found. A mark not found where the layout puts it goes to review.
+Marks you placed or accepted by hand join the flight, so marking one scan helps a flight
+the search can't place on its own. Use whole flights, one camera per sensor.
+
+The other types use a **Tolerance** (lower is stricter) and, under Advanced, a
+**Polarity** (dark or light marks); their hits must be symmetric about the frame centre
+and, with four or more scans, agree with the rest of the flight.
 
 **Import ▸ Image Fiducials** reads marks measured elsewhere, one row per mark or one
 row per image with a column pair per position, and previews where each goes before
@@ -36,10 +44,10 @@ first pixel's centre at (0, 0), such as OpenCV, add 0.5 to both.
 
 ## Detection type
 <!-- param: family  default: Generic -->
-The shape of the marks. **Generic** tries dots, crosses and rings: start here.
-**Right angle** finds corner notches, **45° cut** a diagonal corner notch with a dot.
-**Frame** measures the film frame's corners, for scans with missing or unreadable
-marks. If many marks need review, try another type.
+The shape of the marks. **Generic** finds dots, crosses, rings and rings with a cross
+automatically: start here. **Right angle** finds corner notches, **45° cut** a diagonal
+corner notch with a dot. **Frame** measures the film frame's corners, for scans with
+missing or unreadable marks. If many marks need review, try another type.
 
 ## Review uncertain marks
 Weak, ambiguous or rejected marks are listed under **Needs review** and stored only once
