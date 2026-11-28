@@ -17,7 +17,7 @@
 //     E[subset putatives] ≈ (s / Na) · (s / Nb) · M
 //
 // so with s held FIXED the statistic falls as ~1/N while the threshold stays put.
-// At the shipped subset size of 200 and a threshold of 8:
+// At a fixed subset size of 200 and a threshold of 8:
 //
 //     Na = Nb =  1 000, M ≈   400  →  E ≈ 16    passes
 //     Na = Nb =  5 000, M ≈ 2 000  →  E ≈  3.2  false veto
@@ -39,7 +39,8 @@
 export const SUBSET_GATE_SIZE_DEFAULTS = {
   // Sampling fraction of √(Na·Nb). Calibrated so the historical pairing — a 200
   // subset at ~5000 keypoints/image — is reproduced exactly (200 / 5000 = 0.04),
-  // which is what keeps the shipped `subsetGateThreshold` meaningful.
+  // which is what keeps the shipped `subsetGateThreshold` meaningful. An aerial
+  // project samples subsetGateSceneScale() times as much (fraction, floor, ceiling).
   fraction: 0.04,
   // Below this the sample is too small to carry a threshold of ~8 regardless of
   // arithmetic. Overridden by the user's `subsetGateSize`, which acts as the floor.
@@ -49,6 +50,25 @@ export const SUBSET_GATE_SIZE_DEFAULTS = {
   // cap we ship (SIFT Detailed, 25 000 → exactly 1000) while still being ~600×
   // cheaper than the full match it may skip.
   maxSize: 1000,
+}
+
+// How many times the default sample a project of this type tests: 2 in an aerial
+// project, 1 in an object (close-range) one. The sample putatives of a real pair grow
+// with the square of the sample (more than a random sample's fraction²·M, since the
+// spread keeps each cell's strongest keypoint), so the side-lap pairs of an aerial
+// block, a few hundred matches, mostly miss the threshold of 8 at the default sample
+// and mostly reach it at twice the sample.
+//
+// HistoriX Iceland 1980 (125 film scans, ~10,000 keypoints each), an offline replay of
+// the gate on the run's keypoints against the 691 pairs a full match accepts
+// (2026-11-28): 0.04 passed 327 of the 488 pairs with ≥ 100 inliers, 0.08 passes 457
+// and 7 of the 7,059 pairs a full match does not accept. Without the side-lap pairs
+// the ends of two strips were too weak to register (122 → 124/125 scans, matching 29 →
+// 27 s). Not in an object project: on South Building (128 photos at full resolution)
+// it passed 1,524 more pairs, 1,145 of them rejected, for +51 % matching time and a
+// median camera error of 0.0056 against 0.0050.
+export function subsetGateSceneScale(sceneType) {
+  return sceneType === 'object' ? 1 : 2
 }
 
 // Resolve the per-pair subset size from the two images' actual keypoint counts.

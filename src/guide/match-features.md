@@ -170,7 +170,8 @@ connect stay apart.
 ## Subset size
 <!-- param: subsetGateSize  default: 200 -->
 The smallest sample per image the subset gate matches; it grows with the keypoint
-count. Larger is more reliable on images with few keypoints, and slower.
+count, and is twice as large in an aerial project, whose neighbouring strips share few
+matches. Larger is more reliable on images with few keypoints, and slower.
 
 ## Min subset matches
 <!-- param: subsetGateThreshold  default: 8 -->

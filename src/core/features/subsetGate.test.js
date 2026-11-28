@@ -3,6 +3,7 @@ import {
   pickSpreadIndices,
   sliceDescriptorRows,
   resolveSubsetGateSize,
+  subsetGateSceneScale,
   SUBSET_GATE_SIZE_DEFAULTS,
 } from './subsetGate.js'
 import { keypointsFromObjects as K } from './keypoints.js'
@@ -148,5 +149,27 @@ describe('resolveSubsetGateSize', () => {
       const s = size(n, n)
       expect((s * s) / (n * n)).toBeLessThan(0.01)
     }
+  })
+})
+
+describe('subsetGateSceneScale', () => {
+  // As pairMatch sizes a sample: fraction, floor and ceiling times the scale.
+  const sized = (n, scale) =>
+    resolveSubsetGateSize(n, n, {
+      fraction: SUBSET_GATE_SIZE_DEFAULTS.fraction * scale,
+      minSize: SUBSET_GATE_SIZE_DEFAULTS.minSize * scale,
+      maxSize: SUBSET_GATE_SIZE_DEFAULTS.maxSize * scale,
+    }).size
+
+  it('keeps the default sample in an object project and doubles it in an aerial one', () => {
+    expect(subsetGateSceneScale('object')).toBe(1)
+    expect(subsetGateSceneScale('aerial')).toBe(2)
+    expect(sized(10000, subsetGateSceneScale('object'))).toBe(400)
+    expect(sized(10000, subsetGateSceneScale('aerial'))).toBe(800)
+  })
+
+  it('treats a project without a type as aerial (the default of a new project)', () => {
+    expect(subsetGateSceneScale(null)).toBe(2)
+    expect(subsetGateSceneScale(undefined)).toBe(2)
   })
 })

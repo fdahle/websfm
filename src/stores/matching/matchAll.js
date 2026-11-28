@@ -17,6 +17,7 @@ import {
 } from '../../workers/computeClient.js'
 import { createGpuMatchRun } from './gpuMatchRun.js'
 import { createDescriptorCache } from '../../core/features/descriptorCache.js'
+import { SUBSET_GATE_SIZE_DEFAULTS, subsetGateSceneScale } from '../../core/features/subsetGate.js'
 import {
   preselectPairs,
   positionsForProximity,
@@ -566,6 +567,12 @@ export function createMatchAll({
     settings = applyTuningOverrides('match', { ...MATCH_DEFAULTS, ...MATCH_TUNING, ...settings }, (msg) =>
       log(msg, 'warn', 'Matching'),
     )
+    // The project type sizes the subset gate's sample (subsetGateSceneScale). A caller's
+    // own value wins.
+    if (settings.sceneType === undefined) settings = { ...settings, sceneType: projects.currentSceneType ?? null }
+    const gateSceneScale = subsetGateSceneScale(settings.sceneType)
+    // The rescue's sample, relative to this project's own pre-test sample.
+    const rescueScale = (settings.subsetGateRescueScale ?? 4) / gateSceneScale
     // The COUNT gates, never resident keypoints (they load per pair on demand).
     const ready = images.filter((img) => img.kpStatus === 'done' && (img.kpCount ?? 0) > 0)
     const strategy = settings.strategy ?? 'exhaustive'
@@ -790,6 +797,20 @@ export function createMatchAll({
       )
     }
     settings = { ...settings, _skipSubsetGate: skipSubsetGate }
+    if (gateApplies && !skipSubsetGate) {
+      const pct = Math.round(SUBSET_GATE_SIZE_DEFAULTS.fraction * gateSceneScale * 100)
+      log(
+        `Subset gate: each pair is first matched on ${pct} % of each photo's keypoints (at least ` +
+          `${Math.max(SUBSET_GATE_SIZE_DEFAULTS.minSize * gateSceneScale, settings.subsetGateSize ?? 0).toLocaleString('en')}, at most ` +
+          `${(SUBSET_GATE_SIZE_DEFAULTS.maxSize * gateSceneScale).toLocaleString('en')}) and matched in full with ` +
+          `${settings.subsetGateThreshold} or more matches` +
+          (gateSceneScale > 1
+            ? ': twice the sample of an object project, for the side-lap pairs of an aerial block'
+            : ''),
+        'info',
+        'Matching',
+      )
+    }
 
     // LightGlue is pinned to worker 0 and its ORT session is not reentrant (two
     // concurrent session.run() on one wasm session deadlock — the old 7-way freeze).
@@ -1137,7 +1158,7 @@ export function createMatchAll({
           stats.gated -= rescue.length // re-tallied by the rescue run
           log(
             `Gate rescue — ${pluralize(nLow, 'image')} under ${pluralize(rescueDegree, 'accepted pair')}; re-testing their ` +
-              `${pluralize(rescue.length - nNear, 'gated pair')} on a ${settings.subsetGateRescueScale}× larger sample` +
+              `${pluralize(rescue.length - nNear, 'gated pair')} on a ${rescueScale}× larger sample` +
               (nNear
                 ? `, and ${pluralize(nNear, 'near miss', 'near misses')} (≥ ${nearMin} of ${settings.subsetGateThreshold}) on a ` +
                   `${settings.subsetGateNearMissScale}× larger one`
@@ -1145,7 +1166,7 @@ export function createMatchAll({
             'info',
             'Matching',
           )
-          const rescueSettings = { ...settings, _gateScale: settings.subsetGateRescueScale ?? 4 }
+          const rescueSettings = { ...settings, _gateScale: rescueScale }
           const nearScale = settings.subsetGateNearMissScale ?? 2
           const nearSettings = {
             ...settings,

@@ -1014,9 +1014,12 @@ export const MATCH_TUNING = {
   // accepted pairs re-test their gated pairs on a subsetGateRescueScale× larger subset
   // (scale² more expected putatives). 0 = off. Iceland 1980 film: 7 images stranded.
   subsetGateRescueDegree: 6,
-  // How many times larger the sample of the rescue test is.
+  // How many times larger than the default pre-test sample the sample of the rescue test
+  // is, in every project type.
   //
-  // See subsetGateRescueDegree.
+  // See subsetGateRescueDegree. An aerial project's own pre-test sample is already
+  // subsetGateSceneScale() times the default (core/features/subsetGate.js); matchAll
+  // divides by it, so the rescue samples 16 % of each photo in both.
   subsetGateRescueScale: 4,
   // A skipped image pair whose sample reached at least this share of Min subset matches
   // is tested again on a larger sample (subsetGateNearMissScale), against a threshold

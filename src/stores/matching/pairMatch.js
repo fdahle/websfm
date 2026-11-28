@@ -13,6 +13,7 @@ import {
   pickSpreadIndices,
   sliceDescriptorRows,
   resolveSubsetGateSize,
+  subsetGateSceneScale,
   SUBSET_GATE_SIZE_DEFAULTS,
 } from '../../core/features/subsetGate.js'
 import { canonicalizeMatches } from '../../core/features/orientationSiblings.js'
@@ -212,9 +213,10 @@ export function createPairMatcher({
       // is picked and sliced once per run (gateSample) instead of once per pair: the
       // per-pair pick and slice were most of PUTI's matching time (444 images, 98k pairs:
       // 112 of 251 s on the main thread). See core/features/subsetGate.js.
+      // An aerial project tests a larger sample than an object one (subsetGateSceneScale).
       // `_gateScale` (matchAll's rescue pass): the same test on a k× larger sample —
       // k² more expected putatives on a real pair, still a few % of the full match.
-      const k = settings._gateScale > 1 ? settings._gateScale : 1
+      const k = (settings._gateScale > 1 ? settings._gateScale : 1) * subsetGateSceneScale(settings.sceneType)
       const sizing = (n) =>
         resolveSubsetGateSize(n, n, {
           floorSize: settings.subsetGateSize,
