@@ -637,6 +637,7 @@ try {
     aligncheck: 'alignCheck',
     georef: 'georef',
     findgcps: 'findGcps',
+    gcpreport: 'gcpReport',
     demref: 'demVsReference',
     coreg: 'coregisterDem',
     rastersample: 'rasterSample',

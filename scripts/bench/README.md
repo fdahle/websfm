@@ -161,6 +161,9 @@ Booleans go in a config file: on the command line `--gpu false` is the string "f
   poses it fits a georeference from them as truth: `vsPoses` gives each candidate's
   distance from where that puts its own sparse point (median, p90, max, the mean
   offset, and the scatter about it).
+- `gcpreport`: the GCPs' control and checkpoint residuals against the current georeference
+  (the rows a `recon` stage reports as `gcpResiduals`), for a georeference that moved after
+  the reconstruction (`coreg` with `applyTo: "georeference"`) or a reopened project.
 - `coreg`: Tools ▸ Products ▸ Co-register DEM… on the main DEM. Config `coreg` =
   `{ reference, stable?, horizontal?, vertical?, tilt?, applyTo? }` (a reference DEM
   and a polygon layer by name; the steps default to COREG_DEFAULTS). With `applyTo:
