@@ -475,16 +475,19 @@ export function makeLodOps({ lazCodec = null } = {}) {
   // input { lod, data: File, hierarchy: File, format: 'las' | 'laz' | 'ply' | 'ply-ascii' | 'xyz', color }
   // → { blob, count }
   async function exportLod([input], { emit }) {
-    const { lod, data, hierarchy, format, color = true } = input
+    // `sim` places the points by the georeference (LAS and LAZ; core/lod/exportStream.js).
+    const { lod, data, hierarchy, format, color = true, sim = null, crsCode = null, geographic = false } = input
     const t0 = performance.now()
     const reader = await openSource(lod, { data, hierarchy })
     try {
-      return await writeLodExport(reader, { lod, format, color, emit, t0 })
+      return await writeLodExport(reader, { lod, format, color, emit, t0, place: { sim, crsCode, geographic } })
     } finally {
       reader.close()
     }
   }
-  async function writeLodExport(reader, { lod, format, color, emit, t0 }) {
+  async function writeLodExport(reader, { lod, format, color, emit, t0, place = {} }) {
+    if (place.sim && format !== 'las' && format !== 'laz')
+      throw new Error(`a georeferenced octree export writes LAS or LAZ, not ${format}`)
     const onProgress = (done, total) => emit('progress', [done, total, 'Writing points', done / Math.max(1, total)])
     // Parts gathered into a Blob in batches (the browser keeps large Blobs on disk).
     let blob = null,
@@ -501,7 +504,7 @@ export function makeLodOps({ lazCodec = null } = {}) {
     }
     let type = 'application/octet-stream'
     if (format === 'las') {
-      const las = lodToLas(reader, lod, { onProgress })
+      const las = lodToLas(reader, lod, { onProgress, ...place })
       for await (const p of las.parts) add(p)
       blob = new Blob([las.header(), ...(blob ? [blob] : []), ...batch], { type })
     } else if (format === 'copc') {
@@ -531,7 +534,7 @@ export function makeLodOps({ lazCodec = null } = {}) {
       await lazCodec.ensure()
       const compressor = lazCodec.createCompressor(2, lasPlanFor(lod).recordLength)
       try {
-        const laz = lodToLas(reader, lod, { onProgress, compressor })
+        const laz = lodToLas(reader, lod, { onProgress, compressor, ...place })
         if (laz.dropped.length) {
           emit('log', [
             `LAZ export: ${laz.dropped.join(', ')} not written — no LAS extra-bytes type holds it`,

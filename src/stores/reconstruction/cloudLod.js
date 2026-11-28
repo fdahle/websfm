@@ -408,12 +408,26 @@ export function createCloudLod({
   }
 
   // A cloud written from its octree (a streamed cloud's export): → { blob, count }
-  async function exportCloudLod(cloud, { format, color = true } = {}, onProgress) {
+  // `sim` (a georeference) with `crsCode` places a LAS or LAZ in the project's CRS.
+  async function exportCloudLod(
+    cloud,
+    { format, color = true, sim = null, crsCode = null, geographic = false } = {},
+    onProgress,
+  ) {
     const pid = projectId()
     if (!cloud?.lod || !pid) throw new Error('the cloud has no octree')
     const { data, hierarchy } = await lodFiles(pid, cloud.lod)
     return workerExportLod(
-      { lod: JSON.parse(JSON.stringify(cloud.lod)), data, hierarchy, format, color },
+      {
+        lod: JSON.parse(JSON.stringify(cloud.lod)),
+        data,
+        hierarchy,
+        format,
+        color,
+        sim: sim ? JSON.parse(JSON.stringify(sim)) : null,
+        crsCode,
+        geographic,
+      },
       { onLog: (m, l, c) => log(m, l, c ?? 'Products'), onProgress: (d, t, lbl, f) => onProgress?.(d, t, lbl, f) },
     )
   }

@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest'
 import { buildLod } from './build.js'
 import { openLodReader } from './reader.js'
 import { lodToLas, lodToText, lasPlanFor } from './exportStream.js'
+import { applySimilarity } from '../products/georef.js'
 import { parseLas } from '../io/las.js'
 import { parseLaz } from '../io/laz.js'
 import initLaz from '../../wasm/lazcodec/lazcodec.js'
@@ -117,6 +118,55 @@ describe('streamed cloud export', () => {
     const dv = new DataView(bytes.buffer)
     expect(dv.getFloat64(131, true)).toBe(0.01) // the octree's own scale
     expect(dv.getUint32(111, true) + dv.getUint32(115, true)).toBe(n) // points by return
+  })
+
+  it('places every point by a georeference and names the project CRS', async () => {
+    // A quarter turn, ×2 and a CRS-sized shift: what a dense cloud's georeference does.
+    const n = 12_000
+    const { lod, reader, pos } = await lodOf({ n })
+    const sim = {
+      scale: 2,
+      R: [
+        [0, -1, 0],
+        [1, 0, 0],
+        [0, 0, 1],
+      ],
+      t: [-9_700_000, 1_500_000, 40],
+    }
+    const las = lodToLas(reader, lod, { sim, crsCode: 6341 })
+    const parts = []
+    for await (const p of las.parts) parts.push(p)
+    const bytes = new Uint8Array(await new Blob([las.header(), ...parts]).arrayBuffer())
+    const back = parseLas(bytes)
+    expect(back.count).toBe(n)
+    // Every placed point is in the file, to the file's quantisation (≤ 0.1 mm here).
+    const want = new Set()
+    for (let i = 0; i < n; i++) {
+      const q = applySimilarity(sim, [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]])
+      want.add(key(q[0], q[1], q[2]))
+    }
+    let found = 0
+    for (let k = 0; k < n; k++) if (want.has(key(back.pos[3 * k], back.pos[3 * k + 1], back.pos[3 * k + 2]))) found++
+    expect(found).toBe(n)
+    // The header's box is the points' own extent.
+    const dv = new DataView(bytes.buffer)
+    const [maxX, minX, maxY, minY] = [179, 187, 195, 203].map((o) => dv.getFloat64(o, true))
+    let lo = [Infinity, Infinity],
+      hi = [-Infinity, -Infinity]
+    for (let k = 0; k < n; k++)
+      for (let a = 0; a < 2; a++) {
+        lo[a] = Math.min(lo[a], back.pos[3 * k + a])
+        hi[a] = Math.max(hi[a], back.pos[3 * k + a])
+      }
+    expect(minX).toBeCloseTo(lo[0], 3)
+    expect(maxX).toBeCloseTo(hi[0], 3)
+    expect(minY).toBeCloseTo(lo[1], 3)
+    expect(maxY).toBeCloseTo(hi[1], 3)
+    // A GeoKey directory naming EPSG:6341 (ProjectedCSTypeGeoKey 3072).
+    let geoKey = false
+    for (let o = 0; o + 8 <= dv.getUint32(96, true); o++)
+      if (dv.getUint16(o, true) === 3072 && dv.getUint16(o + 6, true) === 6341) geoKey = true
+    expect(geoKey).toBe(true)
   })
 
   it('puts a class over 31 into extra bytes rather than clamping it', async () => {

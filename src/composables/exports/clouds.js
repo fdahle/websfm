@@ -42,6 +42,9 @@ import { MAX_FLOAT64_XYZ_POINTS, tooManyPointsMessage } from '../../core/bufferL
 import { pluralize } from '../../core/textFormat.js'
 import { defaultExportName, exportFileName } from '../../core/exportNames.js'
 
+// Above this, a dense cloud's export is written from its octree (doExportCloud).
+const OCTREE_EXPORT_MIN_BYTES = 1 << 30
+
 // Point cloud, mesh, model JSON and 3D Tiles exports, split out of useExports. A
 // cloud is written in the frame THE resolver gives it (exportSimilarity): the CRS
 // with a georeference, metric with scale bars only, raw SfM coordinates otherwise.
@@ -109,6 +112,15 @@ export function createCloudExports({
   // types — so the file is byte-identical to writing the store cloud directly. A
   // sparse cloud gets a colour plane when it has colour (colourless points at the
   // writers' 200 grey); it has no normals.
+  // Bytes a dense cloud's copy takes per point: positions, colours, normals, attributes.
+  function denseBytesPerPoint(cloud) {
+    let b = cloud.pos?.BYTES_PER_ELEMENT * 3 || 12
+    if (cloud.col) b += cloud.col.BYTES_PER_ELEMENT * 3
+    if (cloud.nrm) b += cloud.nrm.BYTES_PER_ELEMENT * 3
+    for (const v of Object.values(cloud.attributes ?? {})) b += v.BYTES_PER_ELEMENT ?? 4
+    return b
+  }
+
   function exportCloudCopy(cloud) {
     if (cloud.kind === 'dense') {
       const n = cloud.count
@@ -214,6 +226,39 @@ export function createCloudExports({
     const m = frame.source === 'georef' && frame.crs ? /EPSG:(\d+)/i.exec(frame.crs) : null
     const crsCode = m ? Number(m[1]) : null
     const cell = downsampleCell > 0 ? downsampleCell : 0
+    // A dense cloud too large to copy into one buffer for the export worker (a browser
+    // refuses to post one over about 2 GB) is written from its octree, node by node, the
+    // georeference applied as it goes. LAS and LAZ only, without a downsample.
+    if (
+      cloud.kind === 'dense' &&
+      cloud.lod &&
+      (format === 'las' || format === 'laz') &&
+      !cell &&
+      cloud.count * denseBytesPerPoint(cloud) > OCTREE_EXPORT_MIN_BYTES
+    ) {
+      log(
+        `"${cloud.name}": ${cloud.count.toLocaleString('en')} points are too many to copy at once, so they are ` +
+          "written from the cloud's octree",
+        'info',
+        'Export',
+      )
+      const { blob, count } = await useReconstructionStore().exportCloudLod(cloud, {
+        format,
+        color: includeColor,
+        sim: frame.sim,
+        crsCode,
+        geographic: crsCode === 4326,
+      })
+      if (count !== cloud.count)
+        log(
+          `"${cloud.name}": the octree holds ${count.toLocaleString('en')} of the cloud's ` +
+            `${cloud.count.toLocaleString('en')} points; the file has the octree's`,
+          'warn',
+          'Export',
+        )
+      await out.save(blob)
+      return
+    }
     const copy = exportCloudCopy(cloud)
     let color = includeColor
     // A sparse cloud whose FIRST point has no colour: the writers decide "has colour"

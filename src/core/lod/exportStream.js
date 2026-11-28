@@ -7,7 +7,13 @@
 // the coordinates come back exactly) and the source file's projection VLRs. PLY and
 // XYZ are written as the in-memory exporters write them. Points come in octree order,
 // not the source file's.
+//
+// With `sim` (a georeference) every point is placed by it as it is written, and the file
+// gets its own quantisation and the project's CRS: so a dense cloud too large to copy into
+// one buffer for the in-memory exporter is written from its octree.
 
+import { applySimilarity } from '../products/georef.js'
+import { geoKeysForEpsg } from '../products/geotiff.js'
 import { encodeLasPoints, writeLasHeader, extraBytesVlr, LAS_RECORD_F2, gpsTimeIsStandard } from '../io/las.js'
 import { LASZIP_VLR_USER_ID, LASZIP_VLR_RECORD_ID } from '../io/laz.js'
 import { cloudToPlyParts, FLOAT32_EXACT_ABS } from '../products/exporters.js'
@@ -60,13 +66,21 @@ async function* nodes(reader) {
  * LAS: → { header: Uint8Array, parts: async iterator of Uint8Array }; the header is
  * filled in once `parts` is exhausted (call `header()` then).
  */
-export function lodToLas(reader, lod, { onProgress, compressor = null } = {}) {
+export function lodToLas(
+  reader,
+  lod,
+  { onProgress, compressor = null, sim = null, crsCode = null, geographic = false } = {},
+) {
   const plan = lasPlanFor(lod)
-  const { scale, offset } = lod.layout
+  const placed = sim ? placedFrame(lod.bounds, sim) : null
+  const { scale, offset } = placed ?? lod.layout
   const byReturn = [0, 0, 0, 0, 0]
   let written = 0
+  // The placed points' own box, for the header (the placed octree box is larger).
+  const seen = { lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity] }
   async function* parts() {
-    for await (const pts of nodes(reader)) {
+    for await (const raw of nodes(reader)) {
+      const pts = sim ? { ...raw, pos: placePositions(raw.pos, raw.count, sim, seen) } : raw
       const native = Object.fromEntries(plan.native.map((n) => [n, pts.attributes[n]]))
       const rn = pts.attributes.returnNumber
       for (let i = 0; i < pts.count; i++) {
@@ -98,12 +112,34 @@ export function lodToLas(reader, lod, { onProgress, compressor = null } = {}) {
     }
   }
   function header(lazVlr = null) {
-    const vlrs = (lod.file?.projection ?? []).map((v) => ({ ...v, data: fromBase64(v.data) }))
+    // Placed by a georeference: the project's CRS, not the source file's projection.
+    const vlrs = sim
+      ? crsCode
+        ? [geoKeyVlr(crsCode, geographic)]
+        : []
+      : (lod.file?.projection ?? []).map((v) => ({ ...v, data: fromBase64(v.data) }))
     if (plan.extra.length) vlrs.push(extraBytesVlr(plan.extra))
     if (lazVlr)
       vlrs.push({ userId: LASZIP_VLR_USER_ID, recordId: LASZIP_VLR_RECORD_ID, description: 'lazcodec', data: lazVlr })
-    const [minX, minY, minZ] = lod.bounds.min,
-      [maxX, maxY, maxZ] = lod.bounds.max
+    const box =
+      placed && written
+        ? {
+            minX: seen.lo[0],
+            minY: seen.lo[1],
+            minZ: seen.lo[2],
+            maxX: seen.hi[0],
+            maxY: seen.hi[1],
+            maxZ: seen.hi[2],
+          }
+        : placed?.bbox
+    const { minX, minY, minZ, maxX, maxY, maxZ } = box ?? {
+      minX: lod.bounds.min[0],
+      minY: lod.bounds.min[1],
+      minZ: lod.bounds.min[2],
+      maxX: lod.bounds.max[0],
+      maxY: lod.bounds.max[1],
+      maxZ: lod.bounds.max[2],
+    }
     return writeLasHeader({
       n: written,
       vlrs,
@@ -128,6 +164,54 @@ export function lodToLas(reader, lod, { onProgress, compressor = null } = {}) {
     return { header: head, first, tail: data.subarray(8) }
   }
   return { parts: parts(), header, lazEnds, dropped: plan.dropped }
+}
+
+// A node's positions placed by the georeference, in doubles (CRS-sized coordinates);
+// `seen` grows to their box.
+function placePositions(pos, n, sim, seen) {
+  const out = new Float64Array(3 * n)
+  for (let i = 0; i < n; i++) {
+    const q = applySimilarity(sim, [pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]])
+    for (let k = 0; k < 3; k++) {
+      out[3 * i + k] = q[k]
+      if (q[k] < seen.lo[k]) seen.lo[k] = q[k]
+      if (q[k] > seen.hi[k]) seen.hi[k] = q[k]
+    }
+  }
+  return out
+}
+
+// The placed cloud's box (the octree box's corners placed: it holds every point) and a
+// quantisation for it, by the in-memory LAZ writer's rule: the span over 2³¹, at least
+// 0.1 mm in CRS units.
+export function placedFrame(bounds, sim) {
+  const lo = [Infinity, Infinity, Infinity],
+    hi = [-Infinity, -Infinity, -Infinity]
+  for (let c = 0; c < 8; c++) {
+    const corner = [0, 1, 2].map((k) => ((c >> k) & 1 ? bounds.max[k] : bounds.min[k]))
+    const q = applySimilarity(sim, corner)
+    for (let k = 0; k < 3; k++) {
+      lo[k] = Math.min(lo[k], q[k])
+      hi[k] = Math.max(hi[k], q[k])
+    }
+  }
+  const scaleFor = (span) => Math.max((span / 2 ** 31) * 1.01, 1e-4)
+  return {
+    scale: [0, 1, 2].map((k) => scaleFor(hi[k] - lo[k])),
+    offset: lo,
+    bbox: { minX: lo[0], minY: lo[1], minZ: lo[2], maxX: hi[0], maxY: hi[1], maxZ: hi[2] },
+  }
+}
+
+// The GeoKeyDirectory VLR (LASF_Projection 34735) for an EPSG code, as io/las.js writes it.
+function geoKeyVlr(code, geographic) {
+  const keys = geoKeysForEpsg(code, geographic)
+  const dir = [1, 1, 0, keys.length]
+  for (const k of keys) dir.push(k[0], k[1], k[2], k[3])
+  const body = new Uint8Array(dir.length * 2)
+  const bv = new DataView(body.buffer)
+  dir.forEach((v, i) => bv.setUint16(i * 2, v, true))
+  return { userId: 'LASF_Projection', recordId: 34735, description: 'GeoKeyDirectory', data: body }
 }
 
 /** PLY (binary or 'ply-ascii') or XYZ: async iterator of parts (strings or Uint8Arrays), header first. */
