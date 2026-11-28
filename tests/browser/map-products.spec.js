@@ -250,7 +250,7 @@ test('without CRS content the map shows the model frame, and a local DEM is plac
   // Edit GCPs (Reconstruct ▸ Georeferencing) needs a CRS frame on the map.
   await page.getByRole('tab', { name: 'Reconstruct', exact: true }).click()
   await expect(ribbon.getByRole('button', { name: /Edit\s*GCPs/ })).toHaveAttribute('aria-disabled', 'true')
-  await ribbon.getByRole('button', { name: 'View', exact: true }).click()
+  await ribbon.getByRole('tab', { name: 'View', exact: true }).click()
   const note = page.locator('.map-viewer .basemap-note')
   await expect(note).toContainText('Model frame (model units, no CRS)')
 

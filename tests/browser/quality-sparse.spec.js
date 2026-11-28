@@ -35,7 +35,7 @@ test('Quality Report ▸ Sparse shows the model in the words of the catalogue', 
   const report = page.getByRole('dialog', { name: 'Quality Report', exact: true })
   const label = (text) => report.locator('.tile-label').getByText(text, { exact: true })
   await expect(label('Tie points')).toBeVisible()
-  await expect(label('Reprojection median')).toBeVisible()
+  await expect(label('Reprojection median (photo px)')).toBeVisible()
   await expect(report.getByRole('columnheader', { name: 'Photo' })).toBeVisible()
   await expect(report.getByText('Track-length distribution')).toBeVisible()
   await expect(report).not.toContainText('Pre-BA')

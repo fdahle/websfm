@@ -109,7 +109,7 @@ test('quality gate branches to a named block and the recipe text edits the same 
   await expect(blocks.nth(4)).toContainText('reconstruct-1')
   await expect(blocks.nth(3).locator('.jump.fail')).toHaveText('fail → reconstruct-1')
   await expect(blocks.nth(4).locator('.jump.incoming')).toHaveText('← fail of Quality Gate')
-  await expect(blocks.nth(3)).toContainText('Reprojection median < 1 px · else go to reconstruct-1')
+  await expect(blocks.nth(3)).toContainText('Reprojection error, median (photo px) < 1 px · else go to reconstruct-1')
   await expect(dialog.locator('.preflight .error')).toHaveText(['Detect Features: requires images'])
 
   await dialog.getByRole('button', { name: 'Recipe', exact: true }).click()
@@ -139,7 +139,7 @@ test('quality gate branches to a named block and the recipe text edits the same 
   await expect(recipe).toHaveValue(/gate metric="reprojMedianPx" op="<" threshold=0.5 onFail="stop"/)
   await dialog.getByRole('button', { name: 'Blocks', exact: true }).click()
   await expect(blocks).toHaveCount(6)
-  await expect(blocks.nth(3)).toContainText('Reprojection median < 0.500 px · else stop')
+  await expect(blocks.nth(3)).toContainText('Reprojection error, median (photo px) < 0.500 px · else stop')
   await expect(blocks.nth(5)).toContainText('Filter Point Cloud')
   await expect(blocks.nth(5).locator('.status')).toHaveText('Disabled')
   // A backward jump is refused by preflight.

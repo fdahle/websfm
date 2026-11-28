@@ -342,7 +342,7 @@ for (const demDatum of [null, 'ellipsoidal'])
       external.sources = new Map([[meta.id, createFlatRasterSource(meta, ref)]])
     }, demDatum)
 
-    await page.getByRole('button', { name: 'Evaluate', exact: true }).click()
+    await page.getByRole('tab', { name: 'Evaluate', exact: true }).click()
     await page
       .locator('.ribbon')
       .getByRole('button', { name: /DEM vs\s*Reference/ })
