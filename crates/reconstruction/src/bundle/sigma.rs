@@ -83,11 +83,11 @@ pub(crate) fn lens_sigmas(m: &Model, plan: &Plan, st: &State, solver: &SolverOpt
             }
         }
     }
-    // σ0²: the weighted residual sum over the redundancy (observations, anchor and
-    // prior axes, less the unknowns).
+    // σ0²: the weighted residual sum over the redundancy (observations, the directions
+    // the anchors hold (one for a DEM anchor), prior axes, less the unknowns).
     let dh = m.huber_threshold(st);
     let n_valid = map_indexed(p.obs.len(), |o| m.sq_err(o, st)).iter().filter(|v| !v.is_nan()).count();
-    let mm = 2 * n_valid + 3 * p.anchors.len()
+    let mm = 2 * n_valid + p.anchor_dof()
         + p.camera_priors.iter().map(|c| if c.3.is_some() { 6 } else { 3 }).sum::<usize>();
     let unknowns = 6 * n_free + 3 * p.n_pts + n_lens;
     let s0 = if mm > unknowns { m.robust_cost(st, dh) / (mm - unknowns) as f64 } else { f64::NAN };

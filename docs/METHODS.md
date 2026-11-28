@@ -669,8 +669,9 @@ the lens (the post-filter passes, and those held by camera positions, GCPs or a 
 return each group's standard deviations: σ² = σ0²·(S⁻¹)ᵢᵢ, S the reduced camera system with
 the points eliminated, assembled once more at the solution without damping (the last
 accepted step's own S can carry a large λ), σ0² the final robust (Huber) weighted cost
-over the redundancy: two per tie or mark observation, three per GCP anchor and per
-position prior (six with its orientation), less the unknowns (six per free camera, three
+over the redundancy: two per tie or mark observation, one per direction an anchor holds
+(three for a GCP, one for a DEM anchor's height) and three per position prior (six with
+its orientation), less the unknowns (six per free camera, three
 per point, the free lens terms). The seven gauge freedoms of a solve without control are
 not subtracted, which lowers σ0 by a negligible share on any real block
 (`bundle/sigma.rs`). So each σ is marginal over every pose and point. Without control S is singular
@@ -723,8 +724,11 @@ so both keep the trial.
 
 `bundle.rs` `bundle_adjust_rs`, `core/sfm/rollingShutter.js`. A CMOS sensor without a
 mechanical shutter reads its rows over the readout time τ. Following Vautherin et al.
-(2016), the pose is taken at the principal row and row r is seen from C + τ·s·v,
-s = (r − cy)/h, v the camera centre's velocity; the angular rate is taken as zero (a gimbal
+(2016), row r is seen from C + τ·s·v, v the camera centre's velocity, with the pose taken
+at the middle of the readout, s = (r − h/2)/h along the readout axis (the sensor's rows as
+the decoded photo shows them; `geometry.js` `readoutFraction`). Vautherin et al. take the
+principal row; a fixed row keeps a pose meaning the same moment when self-calibration
+moves the principal point; the angular rate is taken as zero (a gimbal
 holds the camera). In the solver the shift goes on the point,
 x_cam = R·(X − τ·s·v) + t, with s from the **observed** row, so the pose and point
 Jacobians keep their form and τ adds one column, −s·R·v.
@@ -733,8 +737,8 @@ Unlike Vautherin et al., who solve each image's velocities, WebSfM takes v from 
 camera's neighbours and capture times (a least-squares line through the centres of up to
 five photos in capture order, not across a pause over 8 s) and solves **one τ per camera
 group** (refine bit 64) in the global solves, from 0; a common error in v is absorbed by τ.
-Local and survey-constrained solves hold τ. A camera without a capture time or neighbour
-is solved as global shutter; Add to the model forces it off. A global-shutter solve hides
+Local and survey-constrained solves hold τ. A camera without a capture time or neighbour,
+and every film scan (its file times are the scanner's), is solved as global shutter; Add to the model forces it off. A global-shutter solve hides
 the effect: every camera moves alike, so the row offsets become a consistent shear of the
 block at sub-pixel residuals.
 
@@ -1219,7 +1223,13 @@ its heights alone predict: its tilts help.
 with the full GCP precision matrix `P` (CRS covariance rotated and scaled into the SfM
 frame). Each anchored GCP is an extra 3D point with its real marks, pulled toward its CRS
 position mapped into the SfM frame by the current similarity. The anchor touches only that
-point's 3×3 Schur block, so it is free to add. `runGcpAnchoredBundleAdjust` runs
+point's 3×3 Schur block, so it is free to add. Anchors and position priors are Huber-robust
+in σ units (`baSolver.controlHuber`): δ = max(3, factor × the median Mahalanobis length at
+the start of the solve), taken **per kind of control** (GCPs, DEM anchors, position priors;
+`bundle/problem.rs` `ControlDelta`), since each kind has its own σ scale and start: pooled,
+a few survey GCPs metres off a domed block sit at tens of σ next to thousands of DEM anchors
+or GNSS positions at a fraction of theirs, and would all be weighed down as outliers.
+`runGcpAnchoredBundleAdjust` runs
 *triangulate → Horn fit → inverse-transform targets → anchored BA* twice, against a poor
 seed fit. With at least four control GCPs (`gcpRefineIntrinsicsMinGcps`) the anchored solve
 also refines the intrinsics the last self-calibration pass refined: over a nadir block only
@@ -1787,7 +1797,10 @@ feathering. The Orthophoto quality cards (`ORTHO_PRESETS`) step between them.
 matching cost is ≤ `maxCost`, and it sees the surface from above. A depth-map hole (the
 cross-view filter removes weakly matched pixels, §7.3) does not mean "not seen": the
 nearest agreeing depth within 2 map pixels stands in, never overriding a nearer (occluding)
-depth; otherwise the label map speckles.
+depth; otherwise the label map speckles. A nearer depth in the ring searched (or a closer
+one) puts the hole on an occluding edge, where the filter often empties the silhouette of
+a roof or cliff and the photo's pixel may show the occluder: such a hole stands for no
+agreement (`orthoMosaic.js` `holeMatch`).
 
 **Nearest-nadir labels** (`seamline: 'nadir'`). Every visible view is scored by its
 foreshortened footprint `depth / (f · cos² θ)`, θ the angle between the ray to the camera

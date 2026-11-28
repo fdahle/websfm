@@ -185,7 +185,9 @@ export function plane_costs(ref_gray: Uint8Array, ref_w: number, ref_h: number, 
  * - `pts_a`: flat N×2 pixel coords [x0,y0,x1,y1,…] for camera A
  * - `pts_b`: flat N×2 pixel coords for camera B
  * - `e_flat`: 9 floats, E matrix row-major
- * - `fx,fy,cx,cy`: intrinsics of camera A (used for back-projection in cheirality)
+ * - `fx,fy,cx,cy`: ONE camera's intrinsics, applied to both point sets (back-projection
+ *   for the cheirality check). Points from two different cameras must be normalised by
+ *   their own K first and passed with (1, 1, 0, 0), as reconstruction.js does.
  *
  * # Output
  * `[R00…R22, tx, ty, tz]` = 12 floats (R for camera B relative to A, t unit vector),

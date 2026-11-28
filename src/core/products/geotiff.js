@@ -119,6 +119,8 @@ export function writeGeoTiff(spec) {
     cur += b.length
   }
   const total = cur
+  // Classic TIFF offsets are 32-bit: past 4 GiB setUint32 would wrap them silently.
+  if (total > 0xffffffff) throw new Error('GeoTIFF exceeds the classic TIFF 4 GiB limit')
 
   const out = new Uint8Array(total)
   const dv = new DataView(out.buffer)
@@ -339,15 +341,25 @@ function nodataValue(gdalNoData, float) {
   return Number.isNaN(n) ? (float ? NaN : null) : n
 }
 
-function downsampleHalf(src, w, h, spp, nodata, float) {
-  return downsampleTo(src, w, h, Math.max(1, w >> 1), Math.max(1, h >> 1), spp, nodata, float)
+// The sample that holds unassociated (straight) alpha, ExtraSamples 2, or −1.
+function alphaSample(extraSamples, spp) {
+  const k = extraSamples?.indexOf?.(2) ?? -1
+  return k < 0 ? -1 : spp - extraSamples.length + k
+}
+
+function downsampleHalf(src, w, h, spp, nodata, float, alpha = -1) {
+  return downsampleTo(src, w, h, Math.max(1, w >> 1), Math.max(1, h >> 1), spp, nodata, float, alpha)
 }
 
 // downsampleHalf into explicit output dims. A window of a level halves into the
 // matching window of the next level as long as it starts on an even cell: output
 // cell x reads source cells 2x and min(2x + 1, w − 1), and a window that ends at the
 // level's edge clamps there exactly as the whole level does (createCogBuilder).
-function downsampleTo(src, w, h, w2, h2, spp, nodata, float) {
+// With straight alpha (sample `alpha`), the colour is averaged weighted by it and the
+// alpha plainly: an edge cell half over an empty (transparent black) one keeps its
+// colour at half its opacity, instead of a colour halfway to black.
+function downsampleTo(src, w, h, w2, h2, spp, nodata, float, alpha = -1) {
+  if (alpha >= 0) return downsampleAlpha(src, w, h, w2, h2, spp, float, alpha)
   const out = new src.constructor(w2 * h2 * spp)
   for (let y = 0; y < h2; y++) {
     const y0 = y * 2
@@ -369,6 +381,33 @@ function downsampleTo(src, w, h, w2, h2, spp, nodata, float) {
         }
         out[o + s] = n === 0 ? (nodata ?? 0) : float ? sum / n : Math.round(sum / n)
       }
+    }
+  }
+  return { data: out, width: w2, height: h2 }
+}
+
+function downsampleAlpha(src, w, h, w2, h2, spp, float, alpha) {
+  const out = new src.constructor(w2 * h2 * spp)
+  const round = float ? (v) => v : Math.round
+  for (let y = 0; y < h2; y++) {
+    const y0 = y * 2
+    const y1 = Math.min(y0 + 1, h - 1)
+    for (let x = 0; x < w2; x++) {
+      const x0 = x * 2
+      const x1 = Math.min(x0 + 1, w - 1)
+      const o = (y * w2 + x) * spp
+      const cells = []
+      for (const yy of y0 === y1 ? [y0] : [y0, y1])
+        for (const xx of x0 === x1 ? [x0] : [x0, x1]) cells.push((yy * w + xx) * spp)
+      let sa = 0
+      for (const c of cells) sa += src[c + alpha]
+      for (let s = 0; s < spp; s++) {
+        if (s === alpha) continue
+        let sum = 0
+        if (sa > 0) for (const c of cells) sum += src[c + s] * src[c + alpha]
+        out[o + s] = sa > 0 ? round(sum / sa) : 0
+      }
+      out[o + alpha] = round(sa / cells.length)
     }
   }
   return { data: out, width: w2, height: h2 }
@@ -457,6 +496,7 @@ export function planCog(spec) {
 
   const float = isFloatFormat(format)
   const nodata = nodataValue(gdalNoData, float)
+  const alpha = alphaSample(extraSamples, spp)
 
   // Levels: full resolution, then halvings until one tile covers the image.
   const levels = [{ data, width, height }]
@@ -464,7 +504,7 @@ export function planCog(spec) {
     const last = levels[levels.length - 1]
     if (last.width <= tileSize && last.height <= tileSize) break
     if (last.width <= 1 && last.height <= 1) break
-    levels.push(downsampleHalf(last.data, last.width, last.height, spp, nodata, float))
+    levels.push(downsampleHalf(last.data, last.width, last.height, spp, nodata, float, alpha))
   }
 
   const cut = levels.map((l) => cutTiles(l, spp, tileSize, nodata))
@@ -762,6 +802,7 @@ export function createCogBuilder(spec, { blockSize = 2048, compress = null, prev
   const { levels, across, tileCounts } = layout
   const float = isFloatFormat(format)
   const nodata = nodataValue(gdalNoData, float)
+  const alpha = alphaSample(extraSamples, spp)
 
   // Levels cut per block, then the accumulated level (if the pyramid goes that far).
   let blockLevels = 0
@@ -807,7 +848,7 @@ export function createCogBuilder(spec, { blockSize = 2048, compress = null, prev
       if (k > 0) {
         const lw = Math.min(levels[k].width - x0, blockSize / f),
           lh = Math.min(levels[k].height - y0, blockSize / f)
-        cur = downsampleTo(cur.data, cur.width, cur.height, lw, lh, spp, nodata, float)
+        cur = downsampleTo(cur.data, cur.width, cur.height, lw, lh, spp, nodata, float, alpha)
       }
       if (k === previewLevel && preview) place(preview, levels[k].width, cur, x0, y0)
       if (k === accLevel) {
@@ -824,7 +865,7 @@ export function createCogBuilder(spec, { blockSize = 2048, compress = null, prev
     if (acc) {
       let cur = { data: acc, ...levels[accLevel] }
       for (let li = accLevel; li < levels.length; li++) {
-        if (li > accLevel) cur = downsampleHalf(cur.data, cur.width, cur.height, spp, nodata, float)
+        if (li > accLevel) cur = downsampleHalf(cur.data, cur.width, cur.height, spp, nodata, float, alpha)
         if (li === previewLevel) previewOut = { data: cur.data, width: cur.width, height: cur.height }
         await pack(li, cutTiles(cur, spp, tileSize, nodata).tiles, 0, 0, across[li])
       }

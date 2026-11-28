@@ -17,6 +17,9 @@ pub(crate) struct Problem {
     pub n_pb: usize,
     // Anchors: (point, target position, 3×3 precision).
     pub anchors: Vec<(usize, V3, M3)>,
+    // Per anchor, what its precision constrains (precision_range): the number of directions
+    // (3 for a GCP, 1 for a DEM anchor's height) and the projector onto them.
+    pub anchor_range: Vec<(u8, M3)>,
     pub anchored: Vec<bool>,
     // Camera-pose priors: pose block, target centre, position precision, and an optional
     // (target rotation, orientation precision) pair.
@@ -122,6 +125,7 @@ impl Problem {
         }).collect();
         let mut anchored = vec![false; n_pts];
         for &(pi, _, _) in &anchors { anchored[pi] = true; }
+        let anchor_range = anchors.iter().map(|a| precision_range(&a.2)).collect();
 
         let n_camera_prior = camera_prior_flat.len() / 31;
         let camera_priors: Vec<(usize, V3, M3, Option<(M3, M3)>)> = (0..n_camera_prior).filter_map(|i| {
@@ -240,7 +244,7 @@ impl Problem {
 
         let w_ref = reference_weight(&obs);
         let problem = Problem {
-            n_cam, n_pts, off, pb, n_pb, anchors, anchored, camera_priors, ks, lens_stride, lens, rs, rs_any, obs,
+            n_cam, n_pts, off, pb, n_pb, anchors, anchor_range, anchored, camera_priors, ks, lens_stride, lens, rs, rs_any, obs,
             pt_start, pt_obs, pb_dup, w_ref,
         };
         Some((problem, cams, pts))
@@ -252,25 +256,26 @@ impl Problem {
         let (ci, pi, u, v, wx, wy) = self.obs[o];
         (ci as usize, pi as usize, u as f64, v as f64, wx as f64, wy as f64)
     }
-    /// The anchors' cost with the control's Huber loss at δ σ (huber_control): their
-    /// weighted squared residual where it is within δ, the linear tail past it.
-    pub(crate) fn anchor_cost(&self, pts: &[V3], delta: f64) -> f64 {
+    /// The anchors' cost with the control's Huber loss (huber_control) at each one's δ σ
+    /// (ControlDelta): their weighted squared residual where it is within δ, the linear
+    /// tail past it.
+    pub(crate) fn anchor_cost(&self, pts: &[V3], delta: &ControlDelta) -> f64 {
         let mut sum = 0.0f64;
-        for &(pi, target, precision) in &self.anchors {
+        for (i, &(pi, target, precision)) in self.anchors.iter().enumerate() {
             let d = [pts[pi][0]-target[0], pts[pi][1]-target[1], pts[pi][2]-target[2]];
             let pd = mat3_vec(&precision, &d);
-            sum += huber_control(d[0]*pd[0] + d[1]*pd[1] + d[2]*pd[2], delta).1;
+            sum += huber_control(d[0]*pd[0] + d[1]*pd[1] + d[2]*pd[2], delta.anchor(self, i)).1;
         }
         sum
     }
 
     /// The camera priors' cost: the position term with the control's Huber loss, the
     /// orientation term quadratic.
-    pub(crate) fn camera_prior_cost(&self, cams: &[(M3, V3)], delta: f64) -> f64 {
+    pub(crate) fn camera_prior_cost(&self, cams: &[(M3, V3)], delta: &ControlDelta) -> f64 {
         self.camera_priors.iter().map(|&(ci, target, weight, orientation)| {
             let c = camera_center(&cams[ci]);
             let d = [c[0] - target[0], c[1] - target[1], c[2] - target[2]];
-            let position = huber_control(dot3(&d, &mat3_vec(&weight, &d)), delta).1;
+            let position = huber_control(dot3(&d, &mat3_vec(&weight, &d)), delta.camera).1;
             let rotation = orientation.map(|(target_r, precision)| {
                 let e = orientation_residual(&cams[ci].0, &target_r);
                 dot3(&e, &mat3_vec(&precision, &e))
@@ -279,31 +284,41 @@ impl Problem {
         }).sum()
     }
 
-    /// Each control residual's Mahalanobis length (σ units): the anchors', then the
-    /// camera priors' positions. For the threshold (control_delta).
-    pub(crate) fn control_lengths(&self, pts: &[V3], cams: &[(M3, V3)]) -> Vec<f64> {
-        let mut out = Vec::with_capacity(self.anchors.len() + self.camera_priors.len());
-        for &(pi, target, precision) in &self.anchors {
+    /// Each control residual's Mahalanobis length (σ units), by kind (ControlDelta): the
+    /// full-rank anchors' (GCPs), the partial ones' (DEM anchors), the camera priors'.
+    pub(crate) fn control_lengths(&self, pts: &[V3], cams: &[(M3, V3)]) -> [Vec<f64>; 3] {
+        let mut out: [Vec<f64>; 3] = Default::default();
+        for (i, &(pi, target, precision)) in self.anchors.iter().enumerate() {
             let d = [pts[pi][0]-target[0], pts[pi][1]-target[1], pts[pi][2]-target[2]];
-            out.push(dot3(&d, &mat3_vec(&precision, &d)).max(0.0).sqrt());
+            let k = if self.anchor_range[i].0 == 3 { 0 } else { 1 };
+            out[k].push(dot3(&d, &mat3_vec(&precision, &d)).max(0.0).sqrt());
         }
         for &(ci, target, weight, _) in &self.camera_priors {
             let c = camera_center(&cams[ci]);
             let d = [c[0] - target[0], c[1] - target[1], c[2] - target[2]];
-            out.push(dot3(&d, &mat3_vec(&weight, &d)).max(0.0).sqrt());
+            out[2].push(dot3(&d, &mat3_vec(&weight, &d)).max(0.0).sqrt());
         }
         out
     }
 
-    /// The anchors' RMS distance from their targets, in the caller's units.
+    /// The anchors' RMS distance from their targets, in the caller's units, along the
+    /// directions each one holds: a DEM anchor's height offset, not how far its point
+    /// slid along the ground.
     pub(crate) fn anchor_rms(&self, pts: &[V3]) -> f64 {
         if self.anchors.is_empty() { return 0.0; }
         let mut sse = 0.0f64;
-        for &(pi, target, _) in &self.anchors {
-            let dx = pts[pi][0] - target[0]; let dy = pts[pi][1] - target[1]; let dz = pts[pi][2] - target[2];
-            sse += dx*dx + dy*dy + dz*dz;
+        for (i, &(pi, target, _)) in self.anchors.iter().enumerate() {
+            let mut d = [pts[pi][0] - target[0], pts[pi][1] - target[1], pts[pi][2] - target[2]];
+            let (rank, proj) = &self.anchor_range[i];
+            if *rank < 3 { d = mat3_vec(proj, &d); }
+            sse += d[0]*d[0] + d[1]*d[1] + d[2]*d[2];
         }
         (sse / self.anchors.len() as f64).sqrt()
+    }
+
+    /// The directions the anchors hold, summed (the redundancy they add).
+    pub(crate) fn anchor_dof(&self) -> usize {
+        self.anchor_range.iter().map(|r| r.0 as usize).sum()
     }
 
     /// The camera priors' RMS centre distance from their targets.
@@ -327,8 +342,43 @@ pub(crate) fn huber_control(m2: f64, delta: f64) -> (f64, f64) {
     (delta / m, 2.0 * delta * m - delta * delta)
 }
 
-/// The control's Huber threshold: max(3, `factor` × the median Mahalanobis length of the
-/// control residuals at the start of the solve), ∞ without control or with factor 0.
+/// What a 3×3 precision constrains: its rank (singular values past 1e-6 of the largest,
+/// so f32 rounding of a rank-one weight stays rank one) and the projector onto those
+/// directions (the identity at full rank).
+pub(crate) fn precision_range(p: &M3) -> (u8, M3) {
+    let (_, s, v) = svd3(p);
+    if !(s[0] > 0.0) { return (0, [[0.0; 3]; 3]); }
+    let rank = s.iter().filter(|&&x| x > 1e-6 * s[0]).count();
+    if rank == 3 { return (3, [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]); }
+    let mut proj = [[0.0f64; 3]; 3];
+    for k in 0..rank { for a in 0..3 { for b in 0..3 { proj[a][b] += v[a][k] * v[b][k]; } } }
+    (rank as u8, proj)
+}
+
+/// The control's Huber thresholds in σ units, one per kind of control: GCPs (full-rank
+/// anchors), DEM anchors (partial rank) and camera priors. Each kind has its own σ scale
+/// and its own start (a block that starts metres off survey GCPs sits a fraction of a
+/// GNSS σ off its camera positions), so a median pooled over them would read every
+/// survey GCP as an outlier next to many loose priors.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct ControlDelta { pub full: f64, pub partial: f64, pub camera: f64 }
+
+impl ControlDelta {
+    pub(crate) const NONE: ControlDelta = ControlDelta { full: f64::INFINITY, partial: f64::INFINITY, camera: f64::INFINITY };
+    /// Anchor i's threshold.
+    #[inline]
+    pub(crate) fn anchor(&self, p: &Problem, i: usize) -> f64 {
+        if p.anchor_range[i].0 == 3 { self.full } else { self.partial }
+    }
+    /// From the control lengths at the start of the solve (Problem::control_lengths).
+    pub(crate) fn of(lengths: &mut [Vec<f64>; 3], factor: f64) -> ControlDelta {
+        let [a, b, c] = lengths;
+        ControlDelta { full: control_delta(a, factor), partial: control_delta(b, factor), camera: control_delta(c, factor) }
+    }
+}
+
+/// One kind of control's Huber threshold: max(3, `factor` × the median Mahalanobis length
+/// of its residuals at the start of the solve), ∞ without any or with factor 0.
 pub(crate) fn control_delta(lengths: &mut [f64], factor: f64) -> f64 {
     if !(factor > 0.0) || lengths.is_empty() { return f64::INFINITY; }
     lengths.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));

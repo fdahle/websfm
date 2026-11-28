@@ -6,6 +6,7 @@ import {
   projectPoint,
   projectWithDepth,
   rowCamera,
+  readoutFraction,
   triangulationAngle,
   medianTriangulationAngle,
   scaleK,
@@ -86,6 +87,21 @@ describe('projectWithDepth', () => {
     expect(q.v).toBeCloseTo(p.v, 6)
     // Off the principal row the shift is pixels.
     expect(p.v - projectPoint({ R: I3, t: [0, 0, 5], K }, 0.7, 1.1, 0).v).not.toBeCloseTo(0, 1)
+  })
+
+  // The pose is the camera's at the middle of the readout, whatever the principal point:
+  // a refined cy does not move the camera a row was read from (bundle/model.rs reads the
+  // same fraction), and a photo turned 90° reads along its columns.
+  it('times the readout from the middle of the frame, along the readout axis', () => {
+    const rs = { v: [8, -3, 0], h: 480, tau: 0.04 }
+    const cam = { R: I3, t: [0, 0, 5], K, rs }
+    const moved = { ...cam, K: { ...K, cy: K.cy + 30 } }
+    expect(rowCamera(moved, 100).t).toEqual(rowCamera(cam, 100).t)
+    expect(rowCamera(cam, 240)).toEqual({ R: I3, t: [0, 0, 5], K })
+    expect(readoutFraction(rs, 0, 480)).toBeCloseTo(0.5, 12)
+    expect(readoutFraction({ ...rs, axis: 1 }, 0, 480)).toBeCloseTo(-0.5, 12)
+    expect(readoutFraction({ ...rs, h: 640, axis: 2 }, 640, 0)).toBeCloseTo(0.5, 12)
+    expect(readoutFraction({ ...rs, h: 640, axis: 3 }, 640, 0)).toBeCloseTo(-0.5, 12)
   })
 })
 

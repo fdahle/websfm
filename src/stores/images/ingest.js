@@ -1,7 +1,7 @@
 import { extractMetadata } from '../../core/io/metadata.js'
 import { createImage } from '../../utils/image.js'
 import * as opfs from '../../utils/opfs.js'
-import { isTiff, readTiffDimensions, canDecodeTiffNatively } from '../../utils/tiff.js'
+import { isTiff, readTiffDimensions, canUseNativeTiff } from '../../utils/tiff.js'
 import { transcodeTiff, buildPyramid } from '../../workers/computeClient.js'
 import { needsPyramid } from '../../core/io/rasterPyramid.js'
 import { pyramidSource } from '../../utils/image.js'
@@ -225,7 +225,7 @@ export function createIngest({
               await ingestPyramid(item, file, dims0, persistImport, projectId, batchWrites)
               return
             }
-            if (await canDecodeTiffNatively(file)) {
+            if (await canUseNativeTiff(file)) {
               // This engine renders the raw TIFF natively — item.url (already the
               // raw object URL) works as-is for both display and compute.
               const found = images.value.find((img) => img.id === item.id)

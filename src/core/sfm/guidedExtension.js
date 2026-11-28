@@ -173,7 +173,7 @@ function frustumCells(tracks, camList) {
 // The search in JS: the reference for the crate's (crates/reconstruction/src/guided.rs),
 // and the path when its wasm is not loaded.
 // Floats per camera in the packed poses (guided.rs CAM_STRIDE).
-const CAM_STRIDE = 21
+const CAM_STRIDE = 22
 
 function searchJs({
   camList,
@@ -248,8 +248,11 @@ function searchJs({
         // (geometry.js projectRollingShutter, the same steps; guided.rs mirrors them).
         if (P[20] > 0) {
           let seen = true
+          const m = 0.5 * P[20],
+            axis = P[21]
           for (let it = 0; it < 4; it++) {
-            const k = (P[19] * (v - P[15])) / P[20]
+            const f = axis === 0 ? v - m : axis === 1 ? m - v : axis === 2 ? u - m : m - u
+            const k = (P[19] * f) / P[20]
             const qx = px - k * P[16],
               qy = py - k * P[17],
               qz = pz - k * P[18]
@@ -486,8 +489,9 @@ export function guidedExtendTracks({
       if (x > maxX) maxX = x
       if (y > maxY) maxY = y
     }
-    // The pose, K and the rolling shutter (velocity, τ, rows; rows 0 for a global
-    // shutter) flat, for the projection inlined below (crates guided.rs CAM_STRIDE).
+    // The pose, K and the rolling shutter (velocity, τ, extent along the readout, axis;
+    // extent 0 for a global shutter) flat, for the projection inlined below (crates
+    // guided.rs CAM_STRIDE).
     const rs = cam.rs?.h > 0 ? cam.rs : null
     const P = Float64Array.of(
       cam.R[0][0],
@@ -511,6 +515,7 @@ export function guidedExtendTracks({
       rs ? rs.v[2] : 0,
       rs ? (rs.tau ?? 0) : 0,
       rs ? rs.h : 0,
+      rs ? (rs.axis ?? 0) : 0,
     )
     camList.push({ img, cam, P, grid: { xy, n: kps.n, minX, minY, maxX, maxY } })
   }

@@ -558,6 +558,32 @@ describe('planCog / assembleCog', () => {
     expect(Array.from(band)).toEqual(Array.from(spec.data))
   })
 
+  // An RGBA orthophoto stores straight alpha (ExtraSamples 2) and empty cells as
+  // transparent black: an overview cell half over the photo and half over the empty
+  // area keeps the photo's colour at half its opacity, not a grey halfway to black.
+  it('averages straight-alpha colour weighted by its alpha', () => {
+    const w = 32,
+      h = 32
+    const data = new Uint8Array(w * h * 4)
+    for (let y = 0; y < h; y++) for (let x = 0; x < 17; x++) data.set([240, 200, 40, 255], (y * w + x) * 4)
+    const spec = {
+      ...cogBase,
+      samples: [0, 1, 2, 3].map(() => ({ bits: 8, format: 1 })),
+      photometric: 2,
+      extraSamples: [2],
+      width: w,
+      height: h,
+      data,
+      tileSize: 16,
+    }
+    const { plan, tiles } = planCog(spec)
+    const k = plan.order.findIndex((o) => o.li === 1)
+    const at = (x) => Array.from(tiles[k].subarray(x * 4, x * 4 + 4))
+    expect(at(7)).toEqual([240, 200, 40, 255])
+    expect(at(8)).toEqual([240, 200, 40, 128])
+    expect(at(9)).toEqual([0, 0, 0, 0])
+  })
+
   it('rejects a tile array that does not match the plan', () => {
     const { plan, tiles } = planCog({ ...cogBase, width: 40, height: 24, data: ramp(40, 24, 1), tileSize: 16 })
     expect(() => assembleCog(plan, tiles.slice(1))).toThrow(/expected/)

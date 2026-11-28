@@ -311,6 +311,24 @@ describe('depth-map holes', () => {
     expect(label(34, 30)).toBe(0) // the hole: still map 0
     expect(label(34, 35)).toBe(1) // occluded in map 0: map 1
   })
+
+  it('a hole on the edge of a nearer surface is not seen across', async () => {
+    const s = plane(40, 20, 0.25)
+    // Map 0 has a one-pixel hole at (34, 30) between ground at (33, 30) and a nearer
+    // surface (a roof edge) at u = 35: its photo pixel there may show the roof.
+    const m0 = nadirMap(-2, [255, 0, 0]),
+      m1 = nadirMap(2, [0, 0, 255])
+    m0.depth[30 * 64 + 34] = 0
+    for (let v = 28; v < 33; v++) m0.depth[v * 64 + 35] = 5
+    const res = await run(s, [m0, m1], { blend: 'mosaic', seamWidth: 0, seamline: 'nadir' })
+    const label = (u, v) => {
+      const c = Math.floor(((u - 32) / 2 - 2 - s.originX) / s.gsd),
+        r = Math.floor((s.originY - (32 - v) / 2) / s.gsd)
+      return res.labels[r * s.width + c]
+    }
+    expect(label(34, 30)).toBe(1)
+    expect(label(31, 30)).toBe(0) // the ground beside it: still map 0
+  })
 })
 
 describe('graph-cut seamlines and multiband blending', () => {

@@ -256,10 +256,10 @@ pub(crate) fn assemble(m: &Model, plan: &Plan, st: &State, dh: f64, w: &mut Work
     // GCP anchors: gradient/Hessian of Σ_axis w_axis·(pt−target)² touches only that
     // point's own 3×3 block — no camera coupling, so it's just added here.
     // With the control's Huber loss (huber_control), a residual past δ σ weighs δ/m.
-    for &(pi, target, precision) in &p.anchors {
+    for (i, &(pi, target, precision)) in p.anchors.iter().enumerate() {
         let d = [pts[pi][0]-target[0], pts[pi][1]-target[1], pts[pi][2]-target[2]];
         let pd = mat3_vec(&precision, &d);
-        let h = huber_control(d[0]*pd[0] + d[1]*pd[1] + d[2]*pd[2], m.cdelta).0;
+        let h = huber_control(d[0]*pd[0] + d[1]*pd[1] + d[2]*pd[2], m.cdelta.anchor(p, i)).0;
         for a in 0..3 {
             gpv[pi][a] += h * pd[a];
             for b in 0..3 { cmat[pi][a][b] += h * precision[a][b]; }
@@ -287,7 +287,7 @@ pub(crate) fn assemble(m: &Model, plan: &Plan, st: &State, dh: f64, w: &mut Work
         // Jᵀ·W·r and Jᵀ·W·J with the full position precision W, scaled by the control's
         // Huber weight (huber_control).
         let wr0 = mat3_vec(&weight, &residual);
-        let h = huber_control(dot3(&residual, &wr0), m.cdelta).0;
+        let h = huber_control(dot3(&residual, &wr0), m.cdelta.camera).0;
         let weight = weight.map(|row| row.map(|v| h * v));
         let wr = wr0.map(|v| h * v);
         let mut wj = [[0.0f64; 6]; 3];

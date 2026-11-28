@@ -189,7 +189,8 @@ export function createBundleSession(ctx) {
       w: img.meta?.width || img.sensor?.width || null,
       orientation: img.meta?.orientation ?? null,
       group: sensorIntByUuid.get(uuid) ?? `image:${uuid}`,
-      film: !!img.sensor?.fiducialCalibration,
+      // A film scan has no readout, and its file times are the scanner's.
+      film: img.sensor?.kind === 'film' || !!img.sensor?.fiducialCalibration,
     }
   }
   const prepareRollingShutter = () => {
@@ -332,6 +333,7 @@ export function createBundleSession(ctx) {
         before: { cams: camList, Ks: kList, points: posBefore },
         after: { cams: result.cameras, Ks: kList, points: result.pos },
         observations,
+        sigmaUnits: !!baSolver?.sigmaUnits,
       })
       if (!robust.improved) return
     }
@@ -757,6 +759,7 @@ export function createBundleSession(ctx) {
         after: { cams: result.cameras, Ks: afterKs, points: result.pos },
         observations,
         loss: loss ?? 'huber',
+        sigmaUnits: !!baSolver?.sigmaUnits,
       })
       const verdict = solveVerdict({ rmsBefore: result.costBefore, rmsAfter: result.costAfter, robust })
       if (verdict === 'converged') {

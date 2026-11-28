@@ -247,7 +247,7 @@ export function rollingShutterPixel(warp, K, x, y) {
   let u = x,
     v = y
   for (let i = 0; i < 4; i++) {
-    const k = tau * readoutFraction(warp, K.cx, K.cy, u, v)
+    const k = tau * readoutFraction(warp, u, v)
     const zc = z - k * w[2]
     if (!(zc > 1e-9)) return { x, y }
     u = (K.fx * (X - k * w[0])) / zc + K.cx

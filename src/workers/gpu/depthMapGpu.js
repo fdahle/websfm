@@ -491,11 +491,10 @@ async function depthMapOnDevice(state, own, scopes, refGray, refW, refH, refK, s
   device.queue.submit([enc.finish()])
 
   await Promise.all([stateRead.mapAsync(GPUMapMode.READ), costRead.mapAsync(GPUMapMode.READ)])
-  const stateArr = new Float32Array(stateRead.getMappedRange().slice(0)) // [d,nx,ny,nz]×npix
+  // Unpacked straight from the mapped state ([d,nx,ny,nz]×npix), without a copy of it
+  // (16 bytes a pixel more at the peak), then unmapped.
+  const stateArr = new Float32Array(stateRead.getMappedRange())
   const cost = new Float32Array(costRead.getMappedRange().slice(0))
-  stateRead.unmap()
-  costRead.unmap()
-
   const depth = new Float32Array(npix)
   const normals = new Float32Array(npix * 3)
   for (let i = 0; i < npix; i++) {
@@ -504,6 +503,8 @@ async function depthMapOnDevice(state, own, scopes, refGray, refW, refH, refK, s
     normals[i * 3 + 1] = stateArr[i * 4 + 2]
     normals[i * 3 + 2] = stateArr[i * 4 + 3]
   }
+  stateRead.unmap()
+  costRead.unmap()
 
   return { depth, cost, width: refW, height: refH, normals }
 }

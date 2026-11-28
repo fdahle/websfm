@@ -42,6 +42,26 @@ export async function canDecodeTiffNatively(blob) {
   return nativeDecodeCache
 }
 
+// Whether this TIFF may be shown and computed on as the engine decodes it: the engine
+// decodes TIFF itself (canDecodeTiffNatively) and the file has at most 8 bits a sample.
+// A 16-bit scan goes through decodeTiffRgba and its stretch: a native decode cuts it to
+// the high byte, so a 12-bit scanner file (0–4,095) turns near black.
+export async function canUseNativeTiff(blob) {
+  if (!(await canDecodeTiffNatively(blob))) return false
+  return nativeTiffBitsOk(blob)
+}
+
+// The bit-depth half of canUseNativeTiff, for a caller that already knows the engine
+// decodes TIFF.
+export async function nativeTiffBitsOk(blob) {
+  try {
+    const image = await (await openTiff(blob)).getImage()
+    return image.getBitsPerSample(0) <= 8
+  } catch {
+    return false
+  }
+}
+
 // The session-cached native-decode result (true/false), or null if not yet
 // probed. Lets callers avoid loading an original blob just to feed the probe
 // when the answer is already known (e.g. restore's per-image cache lookup).

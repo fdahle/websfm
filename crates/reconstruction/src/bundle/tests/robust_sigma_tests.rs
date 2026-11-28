@@ -33,7 +33,7 @@ fn two_sigma_problem() -> (Problem, State, usize, usize) {
 }
 
 fn model<'a>(p: &'a Problem, l: &'a Layout, sigma_units: bool) -> Model<'a> {
-    Model { p, l, huber: None, sig: if sigma_units { p.w_ref } else { None }, loss: Loss::Huber, cdelta: f64::INFINITY }
+    Model { p, l, huber: None, sig: if sigma_units { p.w_ref } else { None }, loss: Loss::Huber, cdelta: ControlDelta::NONE }
 }
 
 #[test]
@@ -192,4 +192,52 @@ fn a_redescending_loss_releases_a_gross_mismatch() {
     assert!(huber > 2e-3, "Huber moved the point by {huber} m");
     assert!(cauchy < 0.1 * huber, "Cauchy {cauchy} m vs Huber {huber} m");
     assert!(gm < 0.01 * huber, "Geman–McClure {gm} m vs Huber {huber} m");
+}
+
+// The control's thresholds per kind (ControlDelta): four GCPs held at 2 cm, all 1.5 m off
+// their targets (75 σ, a dome the solve must take out), next to sixteen DEM anchors held
+// at 5 m along the vertical, 1.5 m off (0.3 σ). A median pooled over all twenty would sit
+// at 0.3 σ, δ = 3, and weigh each GCP 3/75; per kind the GCPs' δ is 6 × 75 σ and they
+// keep their full weight. The DEM anchors hold one direction: their redundancy is one
+// each and their reported offset the height alone.
+#[test]
+fn each_kind_of_control_has_its_own_threshold() {
+    let cams: Vec<f32> = [0.0f32, -1.0].iter().flat_map(|&tx| [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, tx, 0.0, 0.0]).collect();
+    let intr = [1000.0f32, 1000.0, 0.0, 0.0].repeat(2);
+    let (mut pts, mut idx, mut px, mut wt) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for p in 0..20u32 {
+        let x = [0.25 * p as f64, 0.5, 10.0];
+        pts.extend(x.iter().map(|&v| v as f32));
+        for c in 0..2u32 {
+            idx.extend_from_slice(&[c, p]);
+            px.extend_from_slice(&[(1000.0 * (x[0] - c as f64) / x[2]) as f32, (1000.0 * x[1] / x[2]) as f32]);
+            wt.extend_from_slice(&[1.0f32, 1.0]);
+        }
+    }
+    let (mut af, mut aw) = (Vec::new(), Vec::new());
+    for p in 0..20usize {
+        let x = [0.25 * p as f64, 0.5, 10.0];
+        if p < 4 {
+            // A GCP: 1.5 m off in x, σ 2 cm on every axis.
+            af.extend_from_slice(&[p as f64, x[0] + 1.5, x[1], x[2]]);
+            let w = 1.0 / (0.02f32 * 0.02);
+            aw.extend_from_slice(&[w, 0.0, 0.0, 0.0, w, 0.0, 0.0, 0.0, w]);
+        } else {
+            // A DEM anchor: 1.5 m off along z and 3 m along x, which it does not hold.
+            af.extend_from_slice(&[p as f64, x[0] + 3.0, x[1], x[2] + 1.5]);
+            let w = 1.0 / (5.0f32 * 5.0);
+            aw.extend_from_slice(&[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, w]);
+        }
+    }
+    let (p, cams, pts) = Problem::parse(&wide(&cams), &wide(&intr), &wide(&pts), &idx, &px, &wt, &af, &aw, &[], &[], &[], &[], &[]).unwrap();
+    assert_eq!(p.anchor_range.iter().map(|r| r.0).collect::<Vec<_>>(), [[3u8; 4].as_slice(), &[1u8; 16]].concat());
+    assert_eq!(p.anchor_dof(), 4 * 3 + 16);
+    let d = ControlDelta::of(&mut p.control_lengths(&pts, &cams), 6.0);
+    assert!((d.full - 6.0 * 75.0).abs() < 1e-3, "GCP δ {}", d.full);
+    assert!((d.partial - 3.0).abs() < 1e-9, "DEM δ {}", d.partial);
+    assert!(d.camera.is_infinite());
+    // Within its own δ a GCP's Huber weight is 1.
+    assert_eq!(huber_control(75.0f64 * 75.0, d.anchor(&p, 0)).0, 1.0);
+    // The offset along what is held: 1.5 m for each, not the DEM anchors' 3.35 m.
+    assert!((p.anchor_rms(&pts) - 1.5).abs() < 1e-6, "anchor RMS {}", p.anchor_rms(&pts));
 }

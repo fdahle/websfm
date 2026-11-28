@@ -41,6 +41,35 @@ pub(crate) fn sample_gray(img: &[u8], w: usize, h: usize, x: f64, y: f64) -> f64
 
 // One source view: its working pixels, dimensions, intrinsics, and pose relative
 // to the reference camera (x_src = R·x_ref + t, both in their camera frames).
+/// Whether a bilinear sample at (x, y) reads a masked texel: any of the four it weighs
+/// (sample_gray's, clamped alike), so a frame border one texel over cannot bleed in.
+#[inline]
+pub(crate) fn mask_hit(mask: &[u8], w: usize, h: usize, x: f64, y: f64) -> bool {
+    if mask.is_empty() || w == 0 || h == 0 { return false; }
+    let x0 = x.clamp(0.0, (w - 1) as f64).floor() as usize;
+    let y0 = y.clamp(0.0, (h - 1) as f64).floor() as usize;
+    let (x1, y1) = ((x0 + 1).min(w - 1), (y0 + 1).min(h - 1));
+    [y0 * w + x0, y0 * w + x1, y1 * w + x0, y1 * w + x1].iter().any(|&i| i < mask.len() && mask[i] != 0)
+}
+
+/// The depth plane at (x, y), inside it: bilinear in inverse depth (linear across a
+/// plane) where the four neighbours have one, else the nearest pixel's (0 = none), as
+/// geomFilter.js reads a source's depth.
+#[inline]
+pub(crate) fn depth_at(depth: &[f32], w: usize, h: usize, x: f64, y: f64) -> f64 {
+    let xi = ((x + 0.5) as usize).min(w - 1);
+    let yi = ((y + 0.5) as usize).min(h - 1);
+    let near = depth[yi * w + xi] as f64;
+    if !(near > 0.0) { return near; }
+    let (x0, y0) = (x.floor(), y.floor());
+    if x0 < 0.0 || y0 < 0.0 || x0 as usize + 1 >= w || y0 as usize + 1 >= h { return near; }
+    let i0 = y0 as usize * w + x0 as usize;
+    let (a, b, c, d) = (depth[i0] as f64, depth[i0 + 1] as f64, depth[i0 + w] as f64, depth[i0 + w + 1] as f64);
+    if !(a > 0.0 && b > 0.0 && c > 0.0 && d > 0.0) { return near; }
+    let (tx, ty) = (x - x0, y - y0);
+    1.0 / ((1.0 - tx) * (1.0 - ty) / a + tx * (1.0 - ty) / b + (1.0 - tx) * ty / c + tx * ty / d)
+}
+
 pub(crate) struct SrcView<'a> {
     gray: &'a [u8],
     // Per-pixel exclusion mask (0/1, 1 = masked frame/fiducial), same dims as `gray`.
@@ -104,9 +133,10 @@ fn geom_error(src: &SrcView, rfx: f64, rfy: f64, rcx: f64, rcy: f64, u: f64, v: 
     let su = src.fx * (xs[0] / xs[2]) + src.cx;
     let sv = src.fy * (xs[1] / xs[2]) + src.cy;
     if su < 0.0 || sv < 0.0 || su >= src.w as f64 || sv >= src.h as f64 { return max; }
-    let xi = ((su + 0.5) as usize).min(src.w - 1);
-    let yi = ((sv + 0.5) as usize).min(src.h - 1);
-    let ds = src.depth[yi * src.w + xi] as f64;
+    // The source's depth at (su, sv) itself, not at its nearest pixel: on a slanted
+    // surface the nearest pixel's depth, unprojected at the sub-pixel position, misses
+    // the round trip by up to half a pixel times the slant.
+    let ds = depth_at(src.depth, src.w, src.h, su, sv);
     if !(ds > 0.0) { return max; }
     // Back into the reference frame: X = Rᵀ(Xs − t), then projected.
     let a = [(su - src.cx) / src.fx * ds - src.t[0], (sv - src.cy) / src.fy * ds - src.t[1], ds - src.t[2]];
@@ -252,10 +282,7 @@ pub(crate) fn plane_cost(
             }
             // Masked source texel (frame/fiducial) — reject like an out-of-bounds warp
             // so the reference can't falsely correlate against a neighbour's border.
-            if !src.mask.is_empty() {
-                let mi = sv_ as usize * src.w + su as usize;
-                if mi < src.mask.len() && src.mask[mi] != 0 { return INVALID; }
-            }
+            if mask_hit(src.mask, src.w, src.h, su, sv_) { return INVALID; }
             let r0 = refimg[yi as usize * rw + xi as usize] as f64;
             let s0 = sample_gray(src.gray, src.w, src.h, su, sv_);
             if cnt == 0.0 { k_r = r0; k_s = s0; }
@@ -900,6 +927,34 @@ pub fn compute_depth_map(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // A bilinear sample reads four texels: a masked one beside the truncated position
+    // still weighs in, so it rejects the sample.
+    #[test]
+    fn a_masked_texel_beside_the_sample_rejects_it() {
+        let (w, h) = (4usize, 3usize);
+        let mut mask = vec![0u8; w * h];
+        mask[1 * w + 2] = 1;
+        assert!(mask_hit(&mask, w, h, 1.6, 1.2), "x0 + 1 masked");
+        assert!(mask_hit(&mask, w, h, 2.4, 0.7), "y0 + 1 masked");
+        assert!(!mask_hit(&mask, w, h, 0.5, 0.5));
+        assert!(!mask_hit(&[], w, h, 1.6, 1.2));
+    }
+
+    // A slanted plane's depth read at a sub-pixel position is exact (bilinear in inverse
+    // depth is linear across a plane seen in perspective); next to a pixel without depth
+    // it falls back to the nearest.
+    #[test]
+    fn depth_is_read_at_the_sub_pixel_position() {
+        let (w, h) = (5usize, 4usize);
+        // 1/d = 0.1 + 0.02 u + 0.01 v: a plane.
+        let inv = |u: f64, v: f64| 0.1 + 0.02 * u + 0.01 * v;
+        let mut depth: Vec<f32> = (0..w * h).map(|i| (1.0 / inv((i % w) as f64, (i / w) as f64)) as f32).collect();
+        let d = depth_at(&depth, w, h, 1.3, 2.6);
+        assert!((d - 1.0 / inv(1.3, 2.6)).abs() < 1e-4, "{d}");
+        depth[2 * w + 2] = 0.0;
+        assert_eq!(depth_at(&depth, w, h, 1.3, 2.6), depth[3 * w + 1] as f64);
+    }
 
     const DEPTH_DIGEST: u64 = 0xe4f1_f875_fda8_638a;
     const DEPTH_DIGEST_ACMH: u64 = 0x269f_6f5d_0c56_66cb;

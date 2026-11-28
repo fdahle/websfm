@@ -65,6 +65,28 @@ describe('compareRobustCost', () => {
     expect(judge('geman-mcclure').improved).toBe(true)
   })
 
+  // Scale-weighted ties (σ units): half the observations are fine keypoints (σ 1 px), half
+  // coarse ones (σ 4 px). The solve fits the fine ones exactly at the cost of 1.5 px on
+  // the coarse ones: worse in plain pixels, better in each observation's σ, which is the
+  // cost the solve descended.
+  it('reads each observation in its own σ when the solve did', () => {
+    const n = points.length
+    const list = { n, cam: new Int32Array(n), pt: new Int32Array(n), x: new Float64Array(n), y: new Float64Array(n) }
+    list.wx = new Float64Array(n)
+    list.wy = new Float64Array(n)
+    exact.forEach((o, i) => {
+      list.pt[i] = i
+      list.x[i] = o.x
+      list.y[i] = o.y
+      list.wx[i] = list.wy[i] = i % 2 ? 1 / 16 : 1
+    })
+    // before: the fine keypoints 0.5 px off; after: the coarse ones 1.5 px off.
+    const before = state(points.map((p, i) => (i % 2 ? p : { ...p, x: p.x + 0.0025 })))
+    const after = state(points.map((p, i) => (i % 2 ? { ...p, x: p.x + 0.0075 } : p)))
+    expect(compareRobustCost({ before, after, observations: list }).improved).toBe(false)
+    expect(compareRobustCost({ before, after, observations: list, sigmaUnits: true }).improved).toBe(true)
+  })
+
   it('rejects a solve that genuinely worsens the fit', () => {
     const before = state(points)
     const after = state(points.map((p) => ({ ...p, x: p.x + 0.02 })))

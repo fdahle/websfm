@@ -938,4 +938,7 @@ function transferList(obj) {
   return [...out]
 }
 
-export const prepareRasterCog = (file, meta) => call('prepareRasterCog', [{ file, meta }], { worker: 1 })
+// A one-shot conversion: the least busy worker but worker 0, where the GPU and learned
+// runtimes are pinned (a fixed slot wraps onto it in a one-worker pool and can land on a
+// worker holding a pinned run's state).
+export const prepareRasterCog = (file, meta) => call('prepareRasterCog', [{ file, meta }], { avoid: 0 })

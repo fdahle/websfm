@@ -1,6 +1,7 @@
 // Read-only health measures of a single-model run's current state (singleModel.js and
 // the stages it wires): residual summaries, the per-observation reprojection residuals
 // and the track-length histogram. Pure — every input is passed in; nothing is mutated.
+import { readoutFraction } from './geometry.js'
 
 // Summary statistics for an array of numbers (e.g. reprojection residuals, px).
 // Returns { mean, median, p95, max, count }; all zero when empty.
@@ -33,7 +34,7 @@ export function fmtStats(s) {
 // observation, and projectPoint's result object, were seconds a run and most of its
 // garbage). The arithmetic is projectPoint's, in the same order: the same residuals.
 // A rolling-shutter camera (`rs`) is taken at the observation's own row, as bundle
-// adjustment takes it (geometry.js rowCamera): t − τ·(row − cy)/h · R·v.
+// adjustment takes it (geometry.js rowCamera): t − τ·s·R·v, s = readoutFraction.
 export function modelResiduals({ tracks, cameras, ids, images }) {
   const residuals = []
   const camAt = new Array(images.length).fill(null)
@@ -50,8 +51,8 @@ export function modelResiduals({ tracks, cameras, ids, images }) {
       kpN[img] = set.n
     }
     const { R, t, K, rs } = cam
-    const rate = rs?.h > 0 ? rs.tau / rs.h : 0
-    const w = rate ? [0, 1, 2].map((i) => R[i][0] * rs.v[0] + R[i][1] * rs.v[1] + R[i][2] * rs.v[2]) : [0, 0, 0]
+    const rsOn = rs?.h > 0 && rs.tau ? rs : null
+    const w = rsOn ? [0, 1, 2].map((i) => R[i][0] * rs.v[0] + R[i][1] * rs.v[1] + R[i][2] * rs.v[2]) : [0, 0, 0]
     camAt[img] = [
       R[0][0],
       R[0][1],
@@ -72,7 +73,8 @@ export function modelResiduals({ tracks, cameras, ids, images }) {
       w[0],
       w[1],
       w[2],
-      rate,
+      rsOn ? rs.tau : 0,
+      rsOn,
     ]
   }
   tracks.forEachPoint((p) => {
@@ -92,7 +94,7 @@ export function modelResiduals({ tracks, cameras, ids, images }) {
       let yc = c[3] * x + c[4] * y + c[5] * z + c[10]
       let zc = c[6] * x + c[7] * y + c[8] * z + c[11]
       if (c[19]) {
-        const k = c[19] * (v - c[15])
+        const k = c[19] * readoutFraction(c[20], u, v)
         xc -= k * c[16]
         yc -= k * c[17]
         zc -= k * c[18]

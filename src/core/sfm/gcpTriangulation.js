@@ -140,9 +140,13 @@ function reprojCost(views, x, y, z, huberPx = null) {
       s += weightedSq
       continue
     }
+    // Huber's loss, the objective the IRLS weight δ/r below descends: the weighted square
+    // within δ, q·(2w − w²) past it (2δr − δ² for unit weights), continuous at r = δ.
+    // Summing w·q (δr) instead halves the outlier slope, and the step test then judges
+    // another cost than the one the step was taken on (bundle/model.rs robust_cost).
     const r = Math.hypot(ru, rv)
-    const robustWeight = r <= huberPx ? 1 : huberPx / r
-    s += robustWeight * weightedSq
+    const w = r <= huberPx ? 1 : huberPx / r
+    s += weightedSq * (2 * w - w * w)
   }
   return { cost: s, valid }
 }

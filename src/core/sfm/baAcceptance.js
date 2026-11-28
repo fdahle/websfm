@@ -31,19 +31,10 @@ export function projectFull(cam, K, p) {
 export function projectFullXYZ(cam, K, x, y, z) {
   const first = projectFullGlobal(cam, K, x, y, z)
   if (!first || !(cam.rs?.h > 0)) return first
-  const p = projectRollingShutter(
-    cam.rs,
-    K.cy,
-    x,
-    y,
-    z,
-    { u: first.x, v: first.y },
-    (a, b, c) => {
-      const q = projectFullGlobal(cam, K, a, b, c)
-      return q && { u: q.x, v: q.y }
-    },
-    K.cx,
-  )
+  const p = projectRollingShutter(cam.rs, x, y, z, { u: first.x, v: first.y }, (a, b, c) => {
+    const q = projectFullGlobal(cam, K, a, b, c)
+    return q && { u: q.x, v: q.y }
+  })
   return p && { x: p.u, y: p.v }
 }
 
@@ -81,18 +72,39 @@ function projectFullGlobal(cam, K, x, y, z) {
 
 const obsCount = (observations) => (isObservationList(observations) ? observations.n : observations.length)
 
-function residuals(state, observations) {
+// The reference weight of the error in σ units (bundle/problem.rs reference_weight): the
+// median of the observations' axis weights; null when they are all equal (the error is
+// then plain pixels, as the solve measures it too).
+function referenceWeight({ n, wx, wy }) {
+  if (!wx || !wy || !n) return null
+  const w0 = wx[0]
+  let same = true
+  for (let i = 0; i < n && same; i++) same = wx[i] === w0 && wy[i] === w0
+  if (same) return null
+  const ws = new Float64Array(2 * n)
+  ws.set(wx.subarray(0, n))
+  ws.set(wy.subarray(0, n), n)
+  ws.sort()
+  return ws[n]
+}
+
+// Each observation's error: in pixels, or with `sigmaUnits` in its own σ, √((wx/w₀)·dx² +
+// (wy/w₀)·dy²), as the solve's robust loss reads it (bundle/model.rs `sig`).
+function residuals(state, observations, sigmaUnits = false) {
   const n = obsCount(observations)
   const out = new Float64Array(n)
   if (isObservationList(observations)) {
-    const { cam, pt, x, y } = observations
+    const { cam, pt, x, y, wx, wy } = observations
+    const w0 = sigmaUnits ? referenceWeight(observations) : null
     const flat = state.points instanceof Float64Array ? state.points : null
     for (let i = 0; i < n; i++) {
       const j = pt[i]
       const q = flat
         ? projectFullXYZ(state.cams[cam[i]], state.Ks[cam[i]], flat[3 * j], flat[3 * j + 1], flat[3 * j + 2])
         : projectFull(state.cams[cam[i]], state.Ks[cam[i]], state.points[j])
-      out[i] = q ? Math.hypot(q.x - x[i], q.y - y[i]) : NaN
+      if (!q) out[i] = NaN
+      else if (w0) out[i] = Math.sqrt(((q.x - x[i]) ** 2 * wx[i] + (q.y - y[i]) ** 2 * wy[i]) / w0)
+      else out[i] = Math.hypot(q.x - x[i], q.y - y[i])
     }
     return out
   }
@@ -120,14 +132,17 @@ const LOSSES = {
  * @param {{cams:Array, Ks:Array, points:Array}} o.after
  * @param {{camIdx:number, ptIdx:number, x:number, y:number}[] | object} o.observations  records or an ObservationList
  * @param {string} [o.loss]  'huber' (default), 'cauchy' or 'geman-mcclure'
+ * @param {boolean} [o.sigmaUnits]  the error in each observation's own σ, as the solve
+ *   read it (SolverOpts sigma_units); needs an ObservationList with weights
  * @returns {{ delta:number, before:number, after:number, improved:boolean }}
- *   `before`/`after` are RMS-equivalent (sqrt of mean Huber cost), in px.
+ *   `before`/`after` are RMS-equivalent (sqrt of mean Huber cost), in px (σ units with
+ *   `sigmaUnits` and unequal weights).
  */
-export function compareRobustCost({ before, after, observations, loss = 'huber' }) {
+export function compareRobustCost({ before, after, observations, loss = 'huber', sigmaUnits = false }) {
   const rho = LOSSES[loss] ?? LOSSES.huber
   const cost = (e, d) => (Number.isNaN(e) ? d * d : rho(e, d))
-  const eb = residuals(before, observations)
-  const ea = residuals(after, observations)
+  const eb = residuals(before, observations, sigmaUnits)
+  const ea = residuals(after, observations, sigmaUnits)
   const finite = [...eb].filter((e) => Number.isFinite(e)).sort((x, y) => x - y)
   const med = finite.length ? finite[Math.floor(finite.length / 2)] : 1
   const delta = Math.max(1, 2.5 * med)

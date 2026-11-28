@@ -117,6 +117,27 @@ describe('refineGcpPoint', () => {
     expect(out.z).toBeCloseTo(X.z, 6)
   })
 
+  // With Huber's loss the fit's minimum sits where the inliers' pull balances the
+  // outlier's bounded one (2δ per unit of its error): started on the inliers' own point,
+  // the robust fit must move toward the misclick to that minimum, which no small step
+  // from it improves on.
+  it('reaches the minimum of the Huber loss it weighs the views by', () => {
+    const delta = 2
+    const views = viewsFor([camA, camB, camC, camD])
+    views[2] = { ...views[2], px: views[2].px + 40 }
+    const huber = (p) =>
+      views.reduce((s, v) => {
+        const q = project(v.cam, p)
+        const r = Math.hypot(q.px - v.px, q.py - v.py)
+        return s + (r <= delta ? r * r : 2 * delta * r - delta * delta)
+      }, 0)
+    const out = refineGcpPoint(views, X, { huberPx: delta })
+    expect(huber(out)).toBeLessThan(huber(X) - 1e-3)
+    const h = 1e-4
+    for (const k of ['x', 'y', 'z'])
+      for (const d of [-h, h]) expect(huber({ ...out, [k]: out[k] + d })).toBeGreaterThan(huber(out) - 1e-9)
+  })
+
   it('never returns worse than the seed for a degenerate single-view set', () => {
     const seed = { x: 1, y: 2, z: 3 }
     expect(refineGcpPoint(viewsFor([camA]), seed)).toEqual(seed)

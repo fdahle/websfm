@@ -94,8 +94,9 @@ pub(crate) struct Model<'a> {
     pub sig: Option<f64>,
     // SolverOpts::loss.
     pub loss: Loss,
-    // The control's Huber threshold in σ units (control_delta; ∞: plain least squares).
-    pub cdelta: f64,
+    // The control's Huber thresholds in σ units, per kind (ControlDelta; ∞: plain least
+    // squares).
+    pub cdelta: ControlDelta,
 }
 
 impl Model<'_> {
@@ -169,9 +170,11 @@ impl Model<'_> {
             None => (pts[pi], [0.0; 3]),
             Some((v, h, _, axis)) => {
                 // The observation's time in the readout, along the sensor's rows as the
-                // decoded photo shows them (problem.rs `rs` axis).
-                let (cx, cy) = (self.p.ks[ci].2, self.p.ks[ci].3);
-                let s = match axis { 1 => (cy - oy) / h, 2 => (ox - cx) / h, 3 => (cx - ox) / h, _ => (oy - cy) / h };
+                // decoded photo shows them (problem.rs `rs` axis), from the middle of the
+                // frame: a fixed row, so the pose means the same thing however the
+                // principal point is refined (geometry.js readoutFraction).
+                let m = 0.5 * h;
+                let s = match axis { 1 => (m - oy) / h, 2 => (ox - m) / h, 3 => (m - ox) / h, _ => (oy - m) / h };
                 let tau = self.tau_of(ci, gpar);
                 let x = pts[pi];
                 ([x[0] - tau * s * v[0], x[1] - tau * s * v[1], x[2] - tau * s * v[2]], [-s * v[0], -s * v[1], -s * v[2]])
@@ -243,7 +246,7 @@ impl Model<'_> {
     pub(crate) fn robust_cost_of(&self, res: &[[f64; 3]], st: &State, dh: f64) -> f64 {
         let mut sum = 0.0f64;
         for &r in res { sum += self.loss.rho(r, dh); }
-        sum + self.p.anchor_cost(&st.pts, self.cdelta) + self.p.camera_prior_cost(&st.cams, self.cdelta)
+        sum + self.p.anchor_cost(&st.pts, &self.cdelta) + self.p.camera_prior_cost(&st.cams, &self.cdelta)
     }
 
     /// `huber_threshold` from the residuals of `fill_residuals`.
@@ -288,7 +291,7 @@ impl Model<'_> {
         });
         let mut sum = 0.0f64;
         for v in terms { sum += v; }
-        sum + self.p.anchor_cost(&st.pts, self.cdelta) + self.p.camera_prior_cost(&st.cams, self.cdelta)
+        sum + self.p.anchor_cost(&st.pts, &self.cdelta) + self.p.camera_prior_cost(&st.cams, &self.cdelta)
     }
 
     /// The Huber threshold: SolverOpts::huber's fixed one, or none (a δ no residual

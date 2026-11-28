@@ -182,11 +182,12 @@ fn planeCost(si : u32, u : u32, v : u32, depth : f32, n : vec3<f32>) -> f32 {
       let su = xs.x * iz;
       let sv = xs.y * iz;
       if (su < 0.0 || sv < 0.0 || su >= sw || sv >= sh) { return INVALID; } // warp left source → no measurement
-      // Masked source texel (frame/fiducial) — reject like an out-of-bounds warp.
-      if (params.hasMask == 1u && textureLoad(srcMaskArr, vec2<i32>(i32(su), i32(sv)), layer, 0).r > 0.5) { return INVALID; }
       // Clamp to the valid region so bilinear never reaches the layer's zero pad.
       let cu = clamp(su, 0.0, sw - 1.0);
       let cv = clamp(sv, 0.0, sh - 1.0);
+      // Masked source texel (frame/fiducial) — reject like an out-of-bounds warp: any of
+      // the four the bilinear sample weighs (mvs.rs mask_hit).
+      if (params.hasMask == 1u && maskHit(layer, cu, cv, sw, sh)) { return INVALID; }
       let r0 = textureLoad(refTex, vec2<i32>(xi, yi), 0).r * 255.0;
       let s0 = textureSampleLevel(srcTexArr, samp,
                  vec2<f32>((cu + 0.5) / mw, (cv + 0.5) / mh), layer, 0.0).r * 255.0;
@@ -213,6 +214,35 @@ fn planeCost(si : u32, u : u32, v : u32, depth : f32, n : vec3<f32>) -> f32 {
   return 1.0 - clamp(cov / denom, -1.0, 1.0);
 }
 
+// Any of the four source-mask texels a bilinear sample at (cu, cv) (clamped to the
+// valid region) weighs is masked (mvs.rs mask_hit).
+fn maskHit(layer : i32, cu : f32, cv : f32, sw : f32, sh : f32) -> bool {
+  let x0 = i32(floor(cu)); let y0 = i32(floor(cv));
+  let x1 = min(x0 + 1, i32(sw) - 1); let y1 = min(y0 + 1, i32(sh) - 1);
+  return textureLoad(srcMaskArr, vec2<i32>(x0, y0), layer, 0).r > 0.5
+      || textureLoad(srcMaskArr, vec2<i32>(x1, y0), layer, 0).r > 0.5
+      || textureLoad(srcMaskArr, vec2<i32>(x0, y1), layer, 0).r > 0.5
+      || textureLoad(srcMaskArr, vec2<i32>(x1, y1), layer, 0).r > 0.5;
+}
+
+// Source si's first-pass depth at (su, sv): bilinear in inverse depth where the four
+// neighbours have one, else the nearest pixel's (mvs.rs depth_at).
+fn srcDepthAt(si : u32, w : u32, h : u32, su : f32, sv : f32) -> f32 {
+  let base = si * params.maxW * params.maxH;
+  let xi = min(u32(su + 0.5), w - 1u);
+  let yi = min(u32(sv + 0.5), h - 1u);
+  let near = srcDepth[base + yi * params.maxW + xi];
+  if (!(near > 0.0)) { return near; }
+  let x0 = floor(su); let y0 = floor(sv);
+  if (x0 < 0.0 || y0 < 0.0 || u32(x0) + 1u >= w || u32(y0) + 1u >= h) { return near; }
+  let i0 = base + u32(y0) * params.maxW + u32(x0);
+  let a = srcDepth[i0]; let b = srcDepth[i0 + 1u];
+  let c = srcDepth[i0 + params.maxW]; let d = srcDepth[i0 + params.maxW + 1u];
+  if (!(a > 0.0 && b > 0.0 && c > 0.0 && d > 0.0)) { return near; }
+  let tx = su - x0; let ty = sv - y0;
+  return 1.0 / ((1.0 - tx) * (1.0 - ty) / a + tx * (1.0 - ty) / b + (1.0 - tx) * ty / c + tx * ty / d);
+}
+
 // Forward–backward reprojection error (reference px) of the hypothesis through source
 // `si`'s first-pass depth, capped at geomMax (mvs.rs geom_error, same steps).
 fn geomError(si : u32, u : u32, v : u32, depth : f32) -> f32 {
@@ -225,9 +255,7 @@ fn geomError(si : u32, u : u32, v : u32, depth : f32) -> f32 {
   let su = s.fx * (xs.x / xs.z) + s.cx;
   let sv = s.fy * (xs.y / xs.z) + s.cy;
   if (su < 0.0 || sv < 0.0 || su >= f32(s.w) || sv >= f32(s.h)) { return gmax; }
-  let xi = min(u32(su + 0.5), s.w - 1u);
-  let yi = min(u32(sv + 0.5), s.h - 1u);
-  let ds = srcDepth[si * params.maxW * params.maxH + yi * params.maxW + xi];
+  let ds = srcDepthAt(si, s.w, s.h, su, sv);
   if (!(ds > 0.0)) { return gmax; }
   let a = vec3<f32>((su - s.cx) / s.fx * ds - T.x, (sv - s.cy) / s.fy * ds - T.y, ds - T.z);
   let x2 = vec3<f32>(R0.x * a.x + R1.x * a.y + R2.x * a.z,

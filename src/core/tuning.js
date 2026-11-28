@@ -201,12 +201,13 @@ export const SFM_TUNING = {
     // cores); 0 runs it on one thread. The result is identical; only the time changes.
     // Takes effect in a fresh worker.
     threads: 16,
-    // GCPs and camera positions held in bundle adjustment pull with a bounded force once
-    // their residual passes this many times the median one (and at least 3 σ), so one
-    // wrong position or mistyped GCP cannot bend the block. 0 weighs them all fully.
+    // GCPs, reference-DEM points and camera positions held in bundle adjustment pull with
+    // a bounded force once their residual passes this many times the median of their own
+    // kind (and at least 3 σ), so one wrong position or mistyped GCP cannot bend the
+    // block. 0 weighs them all fully.
     //
     // Huber on the anchor and camera-prior residuals in σ units (bundle/problem.rs
-    // control_delta, solver slot 13). Relative to the median so an offset every position
+    // ControlDelta, solver slot 13), one threshold per kind of control. Relative to the median so an offset every position
     // shares (a datum, a lever arm) is not cut. Audit 2026-11-27 A5: one position 50 m off
     // among 16 at 3 cm moved no other camera by its σ (lib.rs test), without it more.
     controlHuber: 3,

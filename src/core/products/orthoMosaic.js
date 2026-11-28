@@ -163,9 +163,14 @@ export function mapSight(m, up, tol, maxCost) {
 }
 
 // A hole in map m at (ui, vi): the agreeing depth nearest to it, rings outwards, first in
-// row order → its index, or −1.
+// row order → its index, or −1. A nearer depth in that ring or a closer one puts the hole
+// on an occluding edge (the filter often empties the pixels along a roof's or a cliff's
+// silhouette): the photo's pixel there may show the occluder, so the hole stands for no
+// agreement and the cell is left to another photo.
 function holeMatch(m, ui, vi, zc, tol) {
+  const near = zc * (1 - tol)
   for (let rr = 1; rr <= MOSAIC_HOLE_REACH; rr++) {
+    let found = -1
     for (let dv = -rr; dv <= rr; dv++)
       for (let du = -rr; du <= rr; du++) {
         if (Math.max(Math.abs(du), Math.abs(dv)) !== rr) continue
@@ -174,8 +179,11 @@ function holeMatch(m, ui, vi, zc, tol) {
         if (uu < 0 || vv < 0 || uu >= m.width || vv >= m.height) continue
         const j = vv * m.width + uu,
           sj = m.depth[j]
-        if (sj > 0 && Math.abs(sj - zc) <= tol * zc) return j
+        if (!(sj > 0)) continue
+        if (sj < near) return -1
+        if (found < 0 && Math.abs(sj - zc) <= tol * zc) found = j
       }
+    if (found >= 0) return found
   }
   return -1
 }

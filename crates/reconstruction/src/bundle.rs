@@ -307,8 +307,9 @@ fn bundle_adjust_impl(
     let layout = Layout::new(&problem, sensor_of_cam, refine_mask, fixed_cam, hold_of_cam);
     prof::add(6, t0);
     let solver = SolverOpts::from_flat(solver_flat);
-    // The control's robust threshold (problem.rs control_delta), fixed for the solve.
-    let cdelta = control_delta(&mut problem.control_lengths(&pts, &cams), solver.control);
+    // The control's robust thresholds, one per kind (problem.rs ControlDelta), fixed for
+    // the solve.
+    let cdelta = ControlDelta::of(&mut problem.control_lengths(&pts, &cams), solver.control);
     let m = Model {
         p: &problem, l: &layout, huber: solver.huber,
         sig: if solver.sigma_units { problem.w_ref } else { None }, loss: solver.loss, cdelta,

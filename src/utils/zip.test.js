@@ -194,6 +194,25 @@ describe('ZIP64 records and the index reader', () => {
     expect(new Uint8Array(await (await zipEntryBlob(blob, index[1])).arrayBuffer())).toEqual(json)
   })
 
+  // The import's limits read the directory's sizes: an entry must not inflate past the
+  // size it states, and a damaged or cut-short one fails rather than importing garbage.
+  it('holds a deflated entry to its stated size and CRC, and refuses a truncated one', async () => {
+    const { blob } = await forced()
+    const index = await readZipIndex(blob)
+    const m = index[1]
+    await expect(zipEntryBlob(blob, { ...m, size: 100 })).rejects.toThrow()
+    await expect(zipEntryBlob(blob, { ...m, crc: (m.crc ^ 1) >>> 0 })).rejects.toThrow()
+    const cut = blob.slice(0, m.offset + 60)
+    await expect(zipEntryBlob(cut, m)).rejects.toThrow(/cut short/)
+    // A stored archive whose directory claims more data than the file holds.
+    const stored = zipStore([{ name: 'a.txt', data: enc.encode('abcdef') }])
+    const dv = new DataView(stored.buffer)
+    let cd = stored.length - 22
+    while (dv.getUint32(cd, true) !== 0x02014b50) cd--
+    dv.setUint32(cd + 20, 4096, true)
+    expect(() => unzipStore(stored)).toThrow(/cut short/)
+  })
+
   it('reads plain archives written by zipParts', async () => {
     const parts = await zipParts([
       { name: 'x/y.bin', data: Uint8Array.of(1, 2, 3) },

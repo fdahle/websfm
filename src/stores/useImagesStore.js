@@ -9,7 +9,7 @@ import { createMaskImport } from './images/maskImport.js'
 import { createPhotoText } from './images/photoText.js'
 import { createKeypointCache } from './images/keypointCache.js'
 import { defineStore } from 'pinia'
-import { isTiff, canDecodeTiffNatively, nativeTiffDecodeResult } from '../utils/tiff.js'
+import { isTiff, canDecodeTiffNatively, nativeTiffBitsOk, nativeTiffDecodeResult } from '../utils/tiff.js'
 import { transcodeTiff, buildPyramid, POOL_SIZE, imageQuality as imageQualityWorker } from '../workers/computeClient.js'
 import { dataUrlToBlob } from '../utils/maskCanvas.js'
 import { useLog } from '../composables/useLog.js'
@@ -464,9 +464,12 @@ export const useImagesStore = defineStore('images', () => {
       URL.revokeObjectURL(img.url)
       img.url = URL.createObjectURL(displayBlob)
       return true
-    } else if (isTiff(img.sourceName ?? img.name) && nativeTiffDecodeResult() !== true) {
-      // A non-native engine can't decode the raw TIFF, so only the transcode
-      // cache is usable here. Re-transcoding is what reopening the project does;
+    } else if (
+      isTiff(img.sourceName ?? img.name) &&
+      (nativeTiffDecodeResult() !== true || (img.computeUrl && img.computeUrl !== img.url))
+    ) {
+      // A non-native engine can't decode the raw TIFF, and a 16-bit one was transcoded
+      // even where it can (canUseNativeTiff), so only the transcode cache is usable here. Re-transcoding is what reopening the project does;
       // it isn't worth running from an <img> error handler.
       ;[displayBlob, computeBlob] = await Promise.all([
         opfs.loadImageDerivedBlob(projectId, img.uuid, 'display'),
@@ -814,8 +817,8 @@ export const useImagesStore = defineStore('images', () => {
           // Native-decode probe is session-cached; only feed it the original on
           // the first TIFF, when the result isn't known yet.
           const known = nativeTiffDecodeResult()
-          const native = known !== null ? known : await canDecodeTiffNatively(await loadOriginal())
-          if (native) {
+          const engine = known !== null ? known : await canDecodeTiffNatively(await loadOriginal())
+          if (engine && (await nativeTiffBitsOk(await loadOriginal()))) {
             url = URL.createObjectURL(await loadOriginal())
             computeUrl = url
           } else {

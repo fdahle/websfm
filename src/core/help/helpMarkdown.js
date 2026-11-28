@@ -16,14 +16,16 @@ const markdown = new Marked({
     link({ href, tokens }) {
       const text = this.parser.parseInline(tokens)
       if (href && href.startsWith('help:')) {
-        return `<a href="#" class="glossary-link" data-help-id="${href.slice(5)}">${text}</a>`
+        return `<a href="#" class="glossary-link" data-help-id="${escapeAttr(href.slice(5))}">${text}</a>`
       }
       // `guide:op-id` links open (or focus) an operation tab in the Guide modal.
       // Guide docs reuse this renderer, so both schemes resolve from either place.
       if (href && href.startsWith('guide:')) {
-        return `<a href="#" class="guide-link" data-guide-id="${href.slice(6)}">${text}</a>`
+        return `<a href="#" class="guide-link" data-guide-id="${escapeAttr(href.slice(6))}">${text}</a>`
       }
-      return `<a href="${href}" target="_blank" rel="noopener">${text}</a>`
+      // Only web and mail links leave the app; anything else (javascript:, data:) is text.
+      if (!/^(https?:|mailto:)/i.test(href ?? '')) return text
+      return `<a href="${escapeAttr(href)}" target="_blank" rel="noopener">${text}</a>`
     },
     image({ href, title, text }) {
       const svg = themedSvg(href, text, title)

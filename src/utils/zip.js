@@ -298,8 +298,28 @@ export async function zipEntryBlob(blob, entry) {
   if (lh.getUint32(0, true) !== 0x04034b50) throw new Error(`ZIP entry "${entry.name}": bad local header`)
   const start = entry.offset + 30 + lh.getUint16(26, true) + lh.getUint16(28, true)
   const data = blob.slice(start, start + entry.compressedSize)
+  if (data.size !== entry.compressedSize) throw new Error(`ZIP entry "${entry.name}" is cut short (a truncated file?)`)
   if (entry.method === 0) return data
-  if (entry.method === 8) return new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob()
+  if (entry.method === 8) {
+    // Inflated no further than the size the directory states (the import's limits read
+    // that size, so a forged one cannot fill memory), then checked against it and the CRC.
+    let n = 0,
+      crc = ~0
+    const check = new TransformStream({
+      transform(chunk, ctl) {
+        n += chunk.length
+        if (n > entry.size) throw new Error(`ZIP entry "${entry.name}" inflates past its stated size`)
+        crc = crc32Update(crc, chunk)
+        ctl.enqueue(chunk)
+      },
+      flush() {
+        if (n !== entry.size) throw new Error(`ZIP entry "${entry.name}" inflates to ${n} bytes, not ${entry.size}`)
+        if (entry.crc != null && ~crc >>> 0 !== entry.crc)
+          throw new Error(`ZIP entry "${entry.name}" fails its CRC check (the file is damaged)`)
+      },
+    })
+    return new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw')).pipeThrough(check)).blob()
+  }
   throw new Error(`ZIP entry "${entry.name}" uses compression method ${entry.method}`)
 }
 
@@ -327,7 +347,9 @@ export function unzipStore(bytes) {
   const count = dv.getUint16(eocd + 10, true)
   let cd = dv.getUint32(eocd + 16, true) // central-directory start offset
   const out = []
+  const truncated = () => new Error('unzip: the archive is cut short (a truncated file?)')
   for (let n = 0; n < count; n++) {
+    if (cd + 46 > u8.length) throw truncated()
     if (dv.getUint32(cd, true) !== 0x02014b50) throw new Error('unzip: malformed central directory')
     const method = dv.getUint16(cd + 10, true)
     const compSize = dv.getUint32(cd + 20, true)
@@ -341,9 +363,11 @@ export function unzipStore(bytes) {
     }
     // Data begins after the local header, whose name/extra lengths can differ from
     // the central directory's — read them from the local header itself.
+    if (localOff + 30 > u8.length) throw truncated()
     const lNameLen = dv.getUint16(localOff + 26, true)
     const lExtraLen = dv.getUint16(localOff + 28, true)
     const dataStart = localOff + 30 + lNameLen + lExtraLen
+    if (dataStart + compSize > u8.length) throw truncated()
     out.push({ name, data: new Uint8Array(u8.subarray(dataStart, dataStart + compSize)) })
     cd += 46 + nameLen + extraLen + commentLen
   }

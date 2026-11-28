@@ -165,7 +165,9 @@ pub(crate) const PCG_MIN_N: usize = 600;
 //                   mismatch is released, not just bounded). Same δ; `Loss`.
 //   control         slot 13: the robust loss on the GCP anchors and camera-centre priors,
 //                   in σ units (the residual's Mahalanobis length): Huber at δ = max(3,
-//                   this × the median of those lengths at the start of the solve), so one
+//                   this × the median of those lengths at the start of the solve), each
+//                   kind of control on its own (GCPs, DEM anchors, camera priors:
+//                   problem.rs ControlDelta), so one
 //                   wrong position or GCP pulls with a bounded force while a block offset
 //                   that every position shares (a datum, a lever arm) weighs as before.
 //                   Absent / NaN ⇒ 3; 0 ⇒ plain least squares on them, the original.

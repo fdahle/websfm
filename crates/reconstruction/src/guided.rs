@@ -52,8 +52,9 @@ pub struct GuidedSearch {
 }
 
 /// Floats per camera in `p`: R (9, row-major), t (3), fx, fy, cx, cy, then the rolling
-/// shutter: velocity (3), readout time τ, rows h (h = 0: a global shutter).
-pub(crate) const CAM_STRIDE: usize = 21;
+/// shutter: velocity (3), readout time τ, extent h along the readout (h = 0: a global
+/// shutter), readout axis (geometry.js readoutFraction).
+pub(crate) const CAM_STRIDE: usize = 22;
 
 #[wasm_bindgen]
 impl GuidedSearch {
@@ -171,8 +172,10 @@ impl GuidedSearch {
                 // was read (geometry.js projectRollingShutter, the same steps).
                 if pm[20] > 0.0 {
                     let mut seen = true;
+                    let m = 0.5 * pm[20];
                     for _ in 0..4 {
-                        let k = (pm[19] * (v - pm[15])) / pm[20];
+                        let f = match pm[21] as u8 { 1 => m - v, 2 => u - m, 3 => m - u, _ => v - m };
+                        let k = (pm[19] * f) / pm[20];
                         let (qx, qy, qz) = (px - k * pm[16], py - k * pm[17], pz - k * pm[18]);
                         let z = pm[6] * qx + pm[7] * qy + pm[8] * qz + pm[11];
                         if !(z.is_finite() && z.abs() >= 1e-9) { seen = false; break; }
