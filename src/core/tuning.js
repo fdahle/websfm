@@ -738,6 +738,22 @@ export const SFM_TUNING = {
   // depth is still within ~3 % (enough for PnP); the interim filter drops what is still
   // under filterMinTriAngleDeg once the new photo has added its view.
   rescueMinTriAngleDeg: 0.25,
+  // On: a photo still unregistered after the rescue is placed from its relative
+  // orientation to registered photos: from two whose directions to it cross at 5° or more,
+  // or from one when at least three model points it already sees agree on its distance.
+  // Typical at strip ends; off leaves such photos out.
+  //
+  // core/sfm/relativePlacement.js; register.js placeStalled. HistoriX Iceland 1980 (125
+  // scans): four strip-end scans had up to 1,115 verified matches to registered photos and
+  // 0-12 of the 20 PnP correspondences; their second partners were weak (17 and 122
+  // inliers, the latter 12° off), so two rays could not place them. F-9412 is placed from
+  // its 12 tie points: 121 → 122/125, the 67 common control points unchanged at 1.44 /
+  // 1.02 m (H / V, left out in turn). Placing two others from their control points after
+  // the GCP-anchored solve was tried and dropped: 124/125, but the 67 common control points
+  // went from 1.44 / 1.02 m to 1.59 / 1.80 m (H / V) and the new ones were 13-22 m off: a
+  // photo held by one partner at a strip end is too weak. A placement is kept only if it
+  // triangulates at least twice minMatchesForRegistration points.
+  placeFromPairs: true,
   // A photo registered with fewer than this multiple of the minimum correspondences is
   // reported as near the limit (in the log and the summary): a small change upstream could
   // lose it. Changes no result.

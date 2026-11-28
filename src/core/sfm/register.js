@@ -31,6 +31,7 @@ import {
 import { hasKp, kpX, kpY } from './keypointSet.js'
 import { asPairList } from './matchCodec.js'
 import { pluralize } from '../textFormat.js'
+import { placeFromPartners } from './relativePlacement.js'
 
 // Skip an interim BA when fewer images than this share of the model remain to register.
 const INTERIM_SKIP_REMAINING = 0.1
@@ -314,6 +315,202 @@ export async function registerImages(ctx) {
     pts2: Array.from(c.newIdx, (idx) => ({ x: kpX(img.kp, idx), y: kpY(img.kp, idx) })),
   })
 
+  // Triangulate fresh points between a newly registered camera and each registered
+  // neighbour (its pairs in donePairs): only matches with neither keypoint in a track yet,
+  // through cheirality, the parallax floor and the reprojection gate.
+  // → { added, triTotal, lowParallax, badReproj }
+  async function triangulateWithRegistered(img, newCam) {
+    const K = newCam.K
+    const imgI = ids.img(img.uuid)
+    const Pnew = camToP34flat(newCam)
+    const Cnew = cameraCenter(newCam)
+    let added = 0
+    let triTotal = 0 // triangulated before cheirality
+    let lowParallax = 0 // rejected for too-parallel rays (P4.4)
+    let badReproj = 0 // rejected: reprojection beyond the track-filter gate
+    for (const entry of donePairsOf(img.uuid)) {
+      let regUuid = null
+      if (entry.idA === img.uuid && registeredUuids.has(entry.idB) && entry.idB !== img.uuid) regUuid = entry.idB
+      else if (entry.idB === img.uuid && registeredUuids.has(entry.idA) && entry.idA !== img.uuid) regUuid = entry.idA
+      else continue
+
+      const regCam = cameras.get(regUuid)
+      const regImg = imageByUuid(regUuid)
+      if (!regCam || !regImg) continue
+      const regI = ids.img(regUuid)
+      const Preg = camToP34flat(regCam)
+      const Creg = cameraCenter(regCam)
+      const imgIsA = entry.idA === img.uuid
+
+      // Only triangulate genuinely new structure: matches where *neither*
+      // endpoint already belongs to a track. Matches that touch an existing
+      // track were handled by the extension step above (when the pose agreed)
+      // or are PnP outliers we deliberately don't fold in — re-triangulating
+      // them would just create a duplicate point.
+      const m = asPairList(entry.matches)
+      const newKpOf = (i) => (imgIsA ? m.a(i) : m.b(i))
+      const regKpOf = (i) => (imgIsA ? m.b(i) : m.a(i))
+      const pairsToTri = [] // match indices
+      for (let i = 0; i < m.length; i++) {
+        if (tracks.pointAt(imgI, newKpOf(i)) >= 0) continue
+        if (tracks.pointAt(regI, regKpOf(i)) >= 0) continue
+        // A fisheye keypoint the self-cal re-map pushed past the ray limit is missing.
+        if (!hasKp(img.kp, newKpOf(i)) || !hasKp(regImg.kp, regKpOf(i))) continue
+        pairsToTri.push(i)
+      }
+      if (pairsToTri.length === 0) continue
+
+      // nNew ↔ Pnew (the new image), nReg ↔ Preg (the registered image).
+      const nNew = pairsToTri.map((i) => {
+        const k = newKpOf(i)
+        return toNorm(kpX(img.kp, k), kpY(img.kp, k), K)
+      })
+      const nReg = pairsToTri.map((i) => {
+        const k = regKpOf(i)
+        return toNorm(kpX(regImg.kp, k), kpY(regImg.kp, k), regCam.K)
+      })
+
+      const newTri = await triangulateDlt(nNew, nReg, Pnew, Preg)
+      triTotal += newTri.length
+      for (const { x, y, z, srcIdx } of newTri) {
+        if (projDepth(Pnew, x, y, z) > 0 && projDepth(Preg, x, y, z) > 0) {
+          // P4.4: cheirality alone admits near-parallel-ray points whose depth is
+          // wildly uncertain — those bursts poisoned interim BA (max residual
+          // >1000px on the building run). Require a real baseline angle, same
+          // floor the track filter later enforces.
+          if (triangulationAngle(Cnew, Creg, { x, y, z }) < filterMinTriAngleDeg) {
+            lowParallax++
+            continue
+          }
+          const newKp = newKpOf(pairsToTri[srcIdx])
+          const regKp = regKpOf(pairsToTri[srcIdx])
+          // Reprojection gate, as COLMAP's triangulator applies. A near-degenerate DLT
+          // solve can pass cheirality and parallax while landing hundreds or thousands
+          // of pixels off its own observations: on South Building every gross pre-solve
+          // residual of the late interim BAs (up to 112,000 px) sat on such a point.
+          const pn = projectPoint(newCam, x, y, z),
+            pr = projectPoint(regCam, x, y, z)
+          if (
+            !pn ||
+            !pr ||
+            Math.hypot(pn.u - kpX(img.kp, newKp), pn.v - kpY(img.kp, newKp)) > filterMaxReprojPx ||
+            Math.hypot(pr.u - kpX(regImg.kp, regKp), pr.v - kpY(regImg.kp, regKp)) > filterMaxReprojPx
+          ) {
+            badReproj++
+            continue
+          }
+          // A keypoint can recur across this image's pairs; guard against the
+          // live index so the same observation never lands in two different
+          // points within one pass (an earlier triangulation may have claimed it).
+          if (tracks.pointAt(imgI, newKp) >= 0 || tracks.pointAt(regI, regKp) >= 0) continue
+          const pt = tracks.addPoint(x, y, z)
+          tracks.addView(pt, imgI, newKp)
+          tracks.addView(pt, regI, regKp)
+          added++
+        }
+      }
+    }
+    return { added, triTotal, lowParallax, badReproj }
+  }
+
+  // A photo the sweeps and the rescue could not resect is placed from its relative
+  // orientation to two or more registered photos (relativePlacement.js), when the
+  // partners' rotations agree and their rays cross well; then triangulated as a resected
+  // photo is, and the sweep runs again so photos linked to it can be resected. Tried once
+  // per photo, again only when it has gained partners. Off: SFM_TUNING placeFromPairs.
+  let placedTotal = 0
+  const placeTried = new Map() // `${partners}:${anchors}` at the last attempt
+  async function placeStalled() {
+    if (cfg.placeFromPairs === false || finalSweep) return 0
+    const essThreshPx = (cfg.initEssentialThreshPx ?? 1.5) * (cfg.detectScaleFactor ?? 1)
+    let placed = 0
+    for (const img of imgs) {
+      if (registeredUuids.has(img.uuid)) continue
+      const partners = []
+      for (const e of donePairsOf(img.uuid)) {
+        const other = e.idA === img.uuid ? e.idB : e.idA
+        if (other === img.uuid || !registeredUuids.has(other)) continue
+        const cam = cameras.get(other),
+          regImg = imageByUuid(other)
+        if (!cam || !regImg) continue
+        const imgIsA = e.idA === img.uuid
+        const m = asPairList(e.matches)
+        const ptsReg = [],
+          ptsNew = []
+        for (let i = 0; i < m.length; i++) {
+          const nk = imgIsA ? m.a(i) : m.b(i),
+            rk = imgIsA ? m.b(i) : m.a(i)
+          if (!hasKp(img.kp, nk) || !hasKp(regImg.kp, rk)) continue
+          ptsNew.push({ x: kpX(img.kp, nk), y: kpY(img.kp, nk) })
+          ptsReg.push({ x: kpX(regImg.kp, rk), y: kpY(regImg.kp, rk) })
+        }
+        partners.push({ cam, ptsReg, ptsNew })
+      }
+      if (!partners.length) continue
+      // Anchors: the model's 3D points it already sees (too few to resect against).
+      const anchors = []
+      const corr = collectCorrespondences(img)
+      for (let i = 0; i < corr.pts3.length; i++) {
+        const p = corr.pts3[i]
+        anchors.push({ X: [tracks.x(p), tracks.y(p), tracks.z(p)], x: corr.pts2[i].x, y: corr.pts2[i].y })
+      }
+      const key = `${partners.length}:${anchors.length}`
+      if (placeTried.get(img.uuid) === key) continue
+      placeTried.set(img.uuid, key)
+      const K = Kmap.get(img.uuid)
+      const r = await placeFromPartners(partners, K, { thresholdPx: essThreshPx, anchorGatePx: pnpThresh }, anchors)
+      if (!r.ok) {
+        deferReasons.set(
+          img.uuid,
+          `${deferReasons.get(img.uuid) ?? 'not resected'}; not placed from its pairs: ${r.reason}`,
+        )
+        log(
+          `${img.name} not placed from its relative orientation: ${r.reason}${r.detail ? ` (${r.detail})` : ''}`,
+          'debug',
+          'Sparse',
+        )
+        continue
+      }
+      // The pose must triangulate its matches: at least twice the resection floor of
+      // points through cheirality, parallax and reprojection, or it is not kept.
+      const newCam = { R: r.R, t: r.t, K }
+      cameras.set(img.uuid, newCam)
+      registeredUuids.add(img.uuid)
+      const tri = await triangulateWithRegistered(img, newCam)
+      if (tri.added < 2 * minMatchesForRegistration) {
+        // Undo: the few points it added go with it.
+        const imgI = ids.img(img.uuid),
+          drop = []
+        tracks.forEachPoint((pt) => {
+          if (tracks.viewKp(pt, imgI) >= 0) drop.push(pt)
+        })
+        for (const pt of drop) tracks.removePoint(pt)
+        cameras.delete(img.uuid)
+        registeredUuids.delete(img.uuid)
+        refreshTracks()
+        deferReasons.set(
+          img.uuid,
+          `${deferReasons.get(img.uuid) ?? 'not resected'}; placed from its pairs, but only ${tri.added} points triangulated`,
+        )
+        continue
+      }
+      deferReasons.delete(img.uuid)
+      markStale(img.uuid)
+      ctx.marginPhotos?.push({ uuid: img.uuid, name: img.name, correspondences: 0, placedFromPairs: true })
+      placed++
+      log(
+        `Placed ${img.name} from its relative orientation to ${pluralize(r.partners, 'registered photo')} ` +
+          (r.method === 'rays'
+            ? `(rays crossing at ${r.rayAngleDeg.toFixed(1)}°, ${r.inliers.toLocaleString('en')} pair inliers)`
+            : `(${r.inliers.toLocaleString('en')} pair inliers; distance from ${pluralize(r.anchors, 'anchor')}: model points it sees)`) +
+          `: too few 3D points to resect it against; +${tri.added.toLocaleString('en')} points`,
+        'info',
+        'Sparse',
+      )
+    }
+    return placed
+  }
+
   // Repeatedly sweep the unregistered images; each newly-registered camera adds
   // points that may let previously-deferred images register on the next pass.
   // Stop when a full pass registers nothing new.
@@ -352,444 +549,364 @@ export async function registerImages(ctx) {
   // sweep the rescue triggers; `rescued` makes it a single shot.
   let relaxed = false
   let rescued = false
-  while (progressed) {
-    progressed = false
-    pass++
-    // `relaxed` is armed by the rescue block for the *next* sweep only; consume it
-    // here so exactly one retry runs loose and everything after reverts to strict.
-    const passRelaxed = relaxed
-    relaxed = false
-    let registeredThisPass = 0
-    // P4.1: order by next-best-view score (correspondences to well-triangulated,
-    // spatially-spread points). Fall back to raw inlier connectivity as a tie-break
-    // (and for candidates that have no well-tri correspondences yet). Correspondences
-    // computed here are cached (corrCache) and reused in the attempt loop below.
-    const corrCache = new Map()
-    stale.clear()
-    const remaining = imgs
-      .filter((img) => !registeredUuids.has(img.uuid))
-      .map((img) => {
-        const corr = collectCorrespondences(img)
-        corrCache.set(img.uuid, { corr: compact(corr), version: modelVersion })
-        return { img, score: nextViewScore(corr, img), links: countMatchesToRegistered(img.uuid) }
-      })
-      .sort((a, b) => b.score - a.score || b.links - a.links)
-      .map((r) => r.img)
+  for (;;) {
+    while (progressed) {
+      progressed = false
+      pass++
+      // `relaxed` is armed by the rescue block for the *next* sweep only; consume it
+      // here so exactly one retry runs loose and everything after reverts to strict.
+      const passRelaxed = relaxed
+      relaxed = false
+      let registeredThisPass = 0
+      // P4.1: order by next-best-view score (correspondences to well-triangulated,
+      // spatially-spread points). Fall back to raw inlier connectivity as a tie-break
+      // (and for candidates that have no well-tri correspondences yet). Correspondences
+      // computed here are cached (corrCache) and reused in the attempt loop below.
+      const corrCache = new Map()
+      stale.clear()
+      const remaining = imgs
+        .filter((img) => !registeredUuids.has(img.uuid))
+        .map((img) => {
+          const corr = collectCorrespondences(img)
+          corrCache.set(img.uuid, { corr: compact(corr), version: modelVersion })
+          return { img, score: nextViewScore(corr, img), links: countMatchesToRegistered(img.uuid) }
+        })
+        .sort((a, b) => b.score - a.score || b.links - a.links)
+        .map((r) => r.img)
 
-    // R2: gate is fixed (pnpThresh, set once above); log it against the model p95
-    // so a diverging model is still visible without loosening the gate to match it.
-    const modelStats = modelReprojStats()
-    log(
-      `Registration pass ${pass} — ${pluralize(remaining.length, 'image')} remaining ` +
-        `(fixed PnP gate ${pnpThresh.toFixed(1)}px, model p95 ${modelStats.p95.toFixed(1)}px)`,
-      'debug',
-      'Sparse',
-    )
+      // R2: gate is fixed (pnpThresh, set once above); log it against the model p95
+      // so a diverging model is still visible without loosening the gate to match it.
+      const modelStats = modelReprojStats()
+      log(
+        `Registration pass ${pass} — ${pluralize(remaining.length, 'image')} remaining ` +
+          `(fixed PnP gate ${pnpThresh.toFixed(1)}px, model p95 ${modelStats.p95.toFixed(1)}px)`,
+        'debug',
+        'Sparse',
+      )
 
-    for (const img of remaining) {
-      const K = Kmap.get(img.uuid)
-      // Reuse the scoring-time correspondences unless a registration next to this
-      // image or an interim BA has changed them since.
-      let fresh = null
-      if (corrCache.get(img.uuid).version !== modelVersion || stale.has(img.uuid)) {
-        fresh = collectCorrespondences(img)
-        corrCache.set(img.uuid, { corr: compact(fresh), version: modelVersion })
-        stale.delete(img.uuid)
-      }
-      const { pts3, pts2, newIdx } = fresh ?? expand(corrCache.get(img.uuid).corr, img)
-      if (pts3.length < minMatchesForRegistration) {
-        const reason = `too few correspondences (${pts3.length}/${minMatchesForRegistration})`
-        deferReasons.set(img.uuid, reason)
-        log(`${img.name} deferred: ${reason}`, 'debug', 'Sparse')
-        continue
-      }
-      // Best next view: a weak photo waits for a pass in which nothing stronger registers
-      // first, then it is ranked again (tuning.js registerWeakCorrFactor). The loop goes on
-      // while this pass registered something, so it is tried again.
-      if (registeredThisPass > 0 && !passRelaxed && pts3.length < weakCorr) {
+      for (const img of remaining) {
+        const K = Kmap.get(img.uuid)
+        // Reuse the scoring-time correspondences unless a registration next to this
+        // image or an interim BA has changed them since.
+        let fresh = null
+        if (corrCache.get(img.uuid).version !== modelVersion || stale.has(img.uuid)) {
+          fresh = collectCorrespondences(img)
+          corrCache.set(img.uuid, { corr: compact(fresh), version: modelVersion })
+          stale.delete(img.uuid)
+        }
+        const { pts3, pts2, newIdx } = fresh ?? expand(corrCache.get(img.uuid).corr, img)
+        if (pts3.length < minMatchesForRegistration) {
+          const reason = `too few correspondences (${pts3.length}/${minMatchesForRegistration})`
+          deferReasons.set(img.uuid, reason)
+          log(`${img.name} deferred: ${reason}`, 'debug', 'Sparse')
+          continue
+        }
+        // Best next view: a weak photo waits for a pass in which nothing stronger registers
+        // first, then it is ranked again (tuning.js registerWeakCorrFactor). The loop goes on
+        // while this pass registered something, so it is tried again.
+        if (registeredThisPass > 0 && !passRelaxed && pts3.length < weakCorr) {
+          log(
+            `${img.name} waits: ${pts3.length} correspondences, below ${weakCorr} while stronger photos register`,
+            'debug',
+            'Sparse',
+          )
+          continue
+        }
+
+        reportRegister(`Registering ${img.name} (${pts3.length} correspondences)`)
+        // The correspondences' current positions (solvePnp and the rechecks below).
+        const xyz = pts3.map((p) => ({ x: tracks.x(p), y: tracks.y(p), z: tracks.z(p) }))
+        const seed = pnpAttempts.get(img.uuid) ?? 0
+        pnpAttempts.set(img.uuid, seed + 1)
+        const pnp = await solvePnp(xyz, pts2, K, { ransacThreshPx: pnpThresh, maxIters: pnpSamples, seed })
+        if (!pnp) {
+          // Diagnostic: the solver returns nothing when no P3P hypothesis gathers its
+          // 4 inliers at the gate (solvePnp itself refuses fewer than 6 correspondences). Re-probe at looser thresholds — if a 2×/4× gate suddenly
+          // finds inliers, the pose is recoverable and the model points are just
+          // noisier than the gate (the interim BA should tighten it on a later pass).
+          // If even 4× finds nothing, the correspondences themselves are wrong.
+          const probe = []
+          for (const thr of [pnpThresh * 2, pnpThresh * 4]) {
+            const p = await solvePnp(xyz, pts2, K, { ransacThreshPx: thr, maxIters: pnpSamples, seed })
+            const ic = p ? p.inlierMask.filter((v) => v > 0.5).length : 0
+            probe.push(`${ic}/${pts3.length}@${thr.toFixed(0)}px`)
+          }
+          const reason =
+            `PnP solve failed (${pts3.length} correspondences, gate ${pnpThresh.toFixed(1)}px; ` +
+            `at looser gates: ${probe.join(', ')})`
+          deferReasons.set(img.uuid, reason)
+          log(`${reason} for ${img.name}`, 'warn', 'Sparse')
+          continue
+        }
+        // R1: honest acceptance. The solver only needs 4 inliers to return a pose,
+        // but a pose supported by a handful of its correspondences (IMG_4315: 6/137
+        // = 4% on baseline B1) is a coincidence fit that poisons the model. Require
+        // both an absolute floor AND a fraction of the correspondences; deferring is
+        // cheap because the sweep loop retries this image on every later pass.
+        const inlierCount = pnp.inlierMask.filter((v) => v > 0.5).length
+        const minInliersNeeded = Math.max(minPnpInliers, Math.ceil(minPnpInlierRatio * pts3.length))
+        if (inlierCount < minInliersNeeded) {
+          const reason =
+            `too few PnP inliers (${inlierCount}/${pts3.length} = ` +
+            `${((100 * inlierCount) / pts3.length).toFixed(0)}%, need ≥${minInliersNeeded} ` +
+            `[max(${minPnpInliers}, ${(100 * minPnpInlierRatio).toFixed(0)}%)], gate ${pnpThresh.toFixed(1)}px)`
+          deferReasons.set(img.uuid, reason)
+          log(`${reason} for ${img.name}`, 'warn', 'Sparse')
+          continue
+        }
+
+        // P4.3 refine-then-recheck: solvePnp already Gauss-Newton-polishes the pose,
+        // so recount how many correspondences fit at the *tight* reprjThreshold (not
+        // the looser PnP gate) and require the ratio again. A pose that only holds up
+        // at the loose gate is a weak fit; defer it — a later pass with more/tighter
+        // structure may let it register cleanly.
+        const newCam = { R: pnp.R, t: pnp.t, K }
+        // On the rescue retry (relaxed), recheck at the looser PnP gate + a lower ratio
+        // rather than the tight reprjThreshold — a strip-end pose that holds at the gate
+        // but not at 4px is admitted as a last resort (post-BA + track filter clean it).
+        const recheckPx = passRelaxed ? pnpThresh : reprjThreshold
+        const recheckRatio = passRelaxed ? rescueRefineRatio : minPnpRefineInlierRatio
+        let refineInliers = 0
+        for (let i = 0; i < pts3.length; i++) {
+          const proj = projectPoint(newCam, xyz[i].x, xyz[i].y, xyz[i].z)
+          if (proj && Math.hypot(proj.u - pts2[i].x, proj.v - pts2[i].y) <= recheckPx) refineInliers++
+        }
+        const refineNeeded = Math.max(minPnpInliers, Math.ceil(recheckRatio * pts3.length))
+        if (refineInliers < refineNeeded) {
+          const reason =
+            `pose fits loosely — only ${refineInliers}/${pts3.length} correspondences ` +
+            `within ${recheckPx.toFixed(1)}px after polish (need ≥${refineNeeded} ` +
+            `[${(100 * recheckRatio).toFixed(0)}%]); ${inlierCount} held at the ` +
+            `${pnpThresh.toFixed(1)}px gate`
+          deferReasons.set(img.uuid, reason)
+          log(`${img.name} deferred: ${reason}`, 'warn', 'Sparse')
+          continue
+        }
+        cameras.set(img.uuid, newCam)
+        registeredUuids.add(img.uuid)
+        deferReasons.delete(img.uuid)
+        progressed = true
+        registeredThisPass++
+        // How far over the correspondence floor it came in (registrationMargin.js).
+        ctx.marginPhotos?.push({ uuid: img.uuid, name: img.name, correspondences: pts3.length })
+        markStale(img.uuid) // after the track extension and triangulation below, which it covers
+
+        // Reprojection error over the PnP inliers — how well this pose fits.
+        const inlierResid = []
+        for (let i = 0; i < pts3.length; i++) {
+          if (!(pnp.inlierMask[i] > 0.5)) continue
+          const proj = projectPoint(newCam, xyz[i].x, xyz[i].y, xyz[i].z)
+          if (proj) inlierResid.push(Math.hypot(proj.u - pts2[i].x, proj.v - pts2[i].y))
+        }
+        const rs = numStats(inlierResid)
         log(
-          `${img.name} waits: ${pts3.length} correspondences, below ${weakCorr} while stronger photos register`,
+          `Registered ${img.name} (${inlierCount}/${pts3.length} PnP inliers, ` +
+            `inlier reproj mean ${rs.mean.toFixed(2)}px / median ${rs.median.toFixed(2)}px)`,
           'debug',
           'Sparse',
         )
-        continue
-      }
 
-      reportRegister(`Registering ${img.name} (${pts3.length} correspondences)`)
-      // The correspondences' current positions (solvePnp and the rechecks below).
-      const xyz = pts3.map((p) => ({ x: tracks.x(p), y: tracks.y(p), z: tracks.z(p) }))
-      const seed = pnpAttempts.get(img.uuid) ?? 0
-      pnpAttempts.set(img.uuid, seed + 1)
-      const pnp = await solvePnp(xyz, pts2, K, { ransacThreshPx: pnpThresh, maxIters: pnpSamples, seed })
-      if (!pnp) {
-        // Diagnostic: the solver returns nothing when no P3P hypothesis gathers its
-        // 4 inliers at the gate (solvePnp itself refuses fewer than 6 correspondences). Re-probe at looser thresholds — if a 2×/4× gate suddenly
-        // finds inliers, the pose is recoverable and the model points are just
-        // noisier than the gate (the interim BA should tighten it on a later pass).
-        // If even 4× finds nothing, the correspondences themselves are wrong.
-        const probe = []
-        for (const thr of [pnpThresh * 2, pnpThresh * 4]) {
-          const p = await solvePnp(xyz, pts2, K, { ransacThreshPx: thr, maxIters: pnpSamples, seed })
-          const ic = p ? p.inlierMask.filter((v) => v > 0.5).length : 0
-          probe.push(`${ic}/${pts3.length}@${thr.toFixed(0)}px`)
+        // Extend existing tracks: every inlier correspondence is this image observing
+        // a point already in the model. Recording that observation grows the track to
+        // 3+ views (a far stronger constraint for BA) instead of the triangulation
+        // step below spawning yet another fragile 2-view duplicate of the same point.
+        let extended = 0
+        const usedNewIdx = new Set()
+        const imgI = ids.img(img.uuid)
+        for (let i = 0; i < pts3.length; i++) {
+          if (!(pnp.inlierMask[i] > 0.5)) continue
+          const pt = pts3[i]
+          if (tracks.viewKp(pt, imgI) >= 0 || usedNewIdx.has(newIdx[i])) continue
+          tracks.addView(pt, imgI, newIdx[i])
+          usedNewIdx.add(newIdx[i])
+          extended++
         }
-        const reason =
-          `PnP solve failed (${pts3.length} correspondences, gate ${pnpThresh.toFixed(1)}px; ` +
-          `at looser gates: ${probe.join(', ')})`
-        deferReasons.set(img.uuid, reason)
-        log(`${reason} for ${img.name}`, 'warn', 'Sparse')
-        continue
-      }
-      // R1: honest acceptance. The solver only needs 4 inliers to return a pose,
-      // but a pose supported by a handful of its correspondences (IMG_4315: 6/137
-      // = 4% on baseline B1) is a coincidence fit that poisons the model. Require
-      // both an absolute floor AND a fraction of the correspondences; deferring is
-      // cheap because the sweep loop retries this image on every later pass.
-      const inlierCount = pnp.inlierMask.filter((v) => v > 0.5).length
-      const minInliersNeeded = Math.max(minPnpInliers, Math.ceil(minPnpInlierRatio * pts3.length))
-      if (inlierCount < minInliersNeeded) {
-        const reason =
-          `too few PnP inliers (${inlierCount}/${pts3.length} = ` +
-          `${((100 * inlierCount) / pts3.length).toFixed(0)}%, need ≥${minInliersNeeded} ` +
-          `[max(${minPnpInliers}, ${(100 * minPnpInlierRatio).toFixed(0)}%)], gate ${pnpThresh.toFixed(1)}px)`
-        deferReasons.set(img.uuid, reason)
-        log(`${reason} for ${img.name}`, 'warn', 'Sparse')
-        continue
-      }
 
-      // P4.3 refine-then-recheck: solvePnp already Gauss-Newton-polishes the pose,
-      // so recount how many correspondences fit at the *tight* reprjThreshold (not
-      // the looser PnP gate) and require the ratio again. A pose that only holds up
-      // at the loose gate is a weak fit; defer it — a later pass with more/tighter
-      // structure may let it register cleanly.
-      const newCam = { R: pnp.R, t: pnp.t, K }
-      // On the rescue retry (relaxed), recheck at the looser PnP gate + a lower ratio
-      // rather than the tight reprjThreshold — a strip-end pose that holds at the gate
-      // but not at 4px is admitted as a last resort (post-BA + track filter clean it).
-      const recheckPx = passRelaxed ? pnpThresh : reprjThreshold
-      const recheckRatio = passRelaxed ? rescueRefineRatio : minPnpRefineInlierRatio
-      let refineInliers = 0
-      for (let i = 0; i < pts3.length; i++) {
-        const proj = projectPoint(newCam, xyz[i].x, xyz[i].y, xyz[i].z)
-        if (proj && Math.hypot(proj.u - pts2[i].x, proj.v - pts2[i].y) <= recheckPx) refineInliers++
-      }
-      const refineNeeded = Math.max(minPnpInliers, Math.ceil(recheckRatio * pts3.length))
-      if (refineInliers < refineNeeded) {
-        const reason =
-          `pose fits loosely — only ${refineInliers}/${pts3.length} correspondences ` +
-          `within ${recheckPx.toFixed(1)}px after polish (need ≥${refineNeeded} ` +
-          `[${(100 * recheckRatio).toFixed(0)}%]); ${inlierCount} held at the ` +
-          `${pnpThresh.toFixed(1)}px gate`
-        deferReasons.set(img.uuid, reason)
-        log(`${img.name} deferred: ${reason}`, 'warn', 'Sparse')
-        continue
-      }
-      cameras.set(img.uuid, newCam)
-      registeredUuids.add(img.uuid)
-      deferReasons.delete(img.uuid)
-      progressed = true
-      registeredThisPass++
-      // How far over the correspondence floor it came in (registrationMargin.js).
-      ctx.marginPhotos?.push({ uuid: img.uuid, name: img.name, correspondences: pts3.length })
-      markStale(img.uuid) // after the track extension and triangulation below, which it covers
-
-      // Reprojection error over the PnP inliers — how well this pose fits.
-      const inlierResid = []
-      for (let i = 0; i < pts3.length; i++) {
-        if (!(pnp.inlierMask[i] > 0.5)) continue
-        const proj = projectPoint(newCam, xyz[i].x, xyz[i].y, xyz[i].z)
-        if (proj) inlierResid.push(Math.hypot(proj.u - pts2[i].x, proj.v - pts2[i].y))
-      }
-      const rs = numStats(inlierResid)
-      log(
-        `Registered ${img.name} (${inlierCount}/${pts3.length} PnP inliers, ` +
-          `inlier reproj mean ${rs.mean.toFixed(2)}px / median ${rs.median.toFixed(2)}px)`,
-        'debug',
-        'Sparse',
-      )
-
-      // Extend existing tracks: every inlier correspondence is this image observing
-      // a point already in the model. Recording that observation grows the track to
-      // 3+ views (a far stronger constraint for BA) instead of the triangulation
-      // step below spawning yet another fragile 2-view duplicate of the same point.
-      let extended = 0
-      const usedNewIdx = new Set()
-      const imgI = ids.img(img.uuid)
-      for (let i = 0; i < pts3.length; i++) {
-        if (!(pnp.inlierMask[i] > 0.5)) continue
-        const pt = pts3[i]
-        if (tracks.viewKp(pt, imgI) >= 0 || usedNewIdx.has(newIdx[i])) continue
-        tracks.addView(pt, imgI, newIdx[i])
-        usedNewIdx.add(newIdx[i])
-        extended++
-      }
-
-      // Triangulate fresh points between the new camera and each registered neighbour.
-      const Pnew = camToP34flat(newCam)
-      const Cnew = cameraCenter(newCam)
-      let added = 0
-      let triTotal = 0 // triangulated before cheirality
-      let lowParallax = 0 // rejected for too-parallel rays (P4.4)
-      let badReproj = 0 // rejected: reprojection beyond the track-filter gate
-      for (const entry of donePairsOf(img.uuid)) {
-        let regUuid = null
-        if (entry.idA === img.uuid && registeredUuids.has(entry.idB) && entry.idB !== img.uuid) regUuid = entry.idB
-        else if (entry.idB === img.uuid && registeredUuids.has(entry.idA) && entry.idA !== img.uuid) regUuid = entry.idA
-        else continue
-
-        const regCam = cameras.get(regUuid)
-        const regImg = imageByUuid(regUuid)
-        if (!regCam || !regImg) continue
-        const regI = ids.img(regUuid)
-        const Preg = camToP34flat(regCam)
-        const Creg = cameraCenter(regCam)
-        const imgIsA = entry.idA === img.uuid
-
-        // Only triangulate genuinely new structure: matches where *neither*
-        // endpoint already belongs to a track. Matches that touch an existing
-        // track were handled by the extension step above (when the pose agreed)
-        // or are PnP outliers we deliberately don't fold in — re-triangulating
-        // them would just create a duplicate point.
-        const m = asPairList(entry.matches)
-        const newKpOf = (i) => (imgIsA ? m.a(i) : m.b(i))
-        const regKpOf = (i) => (imgIsA ? m.b(i) : m.a(i))
-        const pairsToTri = [] // match indices
-        for (let i = 0; i < m.length; i++) {
-          if (tracks.pointAt(imgI, newKpOf(i)) >= 0) continue
-          if (tracks.pointAt(regI, regKpOf(i)) >= 0) continue
-          // A fisheye keypoint the self-cal re-map pushed past the ray limit is missing.
-          if (!hasKp(img.kp, newKpOf(i)) || !hasKp(regImg.kp, regKpOf(i))) continue
-          pairsToTri.push(i)
-        }
-        if (pairsToTri.length === 0) continue
-
-        // nNew ↔ Pnew (the new image), nReg ↔ Preg (the registered image).
-        const nNew = pairsToTri.map((i) => {
-          const k = newKpOf(i)
-          return toNorm(kpX(img.kp, k), kpY(img.kp, k), K)
-        })
-        const nReg = pairsToTri.map((i) => {
-          const k = regKpOf(i)
-          return toNorm(kpX(regImg.kp, k), kpY(regImg.kp, k), regCam.K)
-        })
-
-        const newTri = await triangulateDlt(nNew, nReg, Pnew, Preg)
-        triTotal += newTri.length
-        for (const { x, y, z, srcIdx } of newTri) {
-          if (projDepth(Pnew, x, y, z) > 0 && projDepth(Preg, x, y, z) > 0) {
-            // P4.4: cheirality alone admits near-parallel-ray points whose depth is
-            // wildly uncertain — those bursts poisoned interim BA (max residual
-            // >1000px on the building run). Require a real baseline angle, same
-            // floor the track filter later enforces.
-            if (triangulationAngle(Cnew, Creg, { x, y, z }) < filterMinTriAngleDeg) {
-              lowParallax++
-              continue
-            }
-            const newKp = newKpOf(pairsToTri[srcIdx])
-            const regKp = regKpOf(pairsToTri[srcIdx])
-            // Reprojection gate, as COLMAP's triangulator applies. A near-degenerate DLT
-            // solve can pass cheirality and parallax while landing hundreds or thousands
-            // of pixels off its own observations: on South Building every gross pre-solve
-            // residual of the late interim BAs (up to 112,000 px) sat on such a point.
-            const pn = projectPoint(newCam, x, y, z),
-              pr = projectPoint(regCam, x, y, z)
-            if (
-              !pn ||
-              !pr ||
-              Math.hypot(pn.u - kpX(img.kp, newKp), pn.v - kpY(img.kp, newKp)) > filterMaxReprojPx ||
-              Math.hypot(pr.u - kpX(regImg.kp, regKp), pr.v - kpY(regImg.kp, regKp)) > filterMaxReprojPx
-            ) {
-              badReproj++
-              continue
-            }
-            // A keypoint can recur across this image's pairs; guard against the
-            // live index so the same observation never lands in two different
-            // points within one pass (an earlier triangulation may have claimed it).
-            if (tracks.pointAt(imgI, newKp) >= 0 || tracks.pointAt(regI, regKp) >= 0) continue
-            const pt = tracks.addPoint(x, y, z)
-            tracks.addView(pt, imgI, newKp)
-            tracks.addView(pt, regI, regKp)
-            added++
-          }
-        }
-      }
-      const pct = triTotal ? ((100 * added) / triTotal).toFixed(0) : '0'
-      log(
-        `${img.name} — extended ${pluralize(extended, 'track')}, ` +
-          `+${added} new points (${added}/${triTotal} survived cheirality + parallax, ${pct}%; ` +
-          `${lowParallax} dropped for <${filterMinTriAngleDeg}° parallax, ${badReproj} for >${filterMaxReprojPx.toFixed(1)}px reprojection)`,
-        'debug',
-        'Sparse',
-      )
-
-      // R3: interleaved bundle adjustment. Registering all cameras in one sweep
-      // with zero intermediate BA lets the model drift far from the optimum before
-      // the single global solve ever runs (B1: pre-BA p95 282px, then BA stuck in a
-      // bad minimum). COLMAP-style, run a global BA + a track-filter pass after every
-      // `interimBaEvery` new cameras, then continue the sweep against the tightened
-      // model — so later PnP registers at the *tight* gate and the final BA starts
-      // near the optimum. Poses/points only here (no self-calibration on the pre-
-      // filter mess — that's deferred to the post-filter passes, R6).
-      // Local BA (localBaWindow > 0): refine the new camera's neighbourhood right away, so
-      // the global solves can be spaced further apart (interimBaGrowth) without letting
-      // fresh cameras drift until the next one.
-      if (localBaWindow > 1 && runLocalBundleAdjust) {
-        await runLocalBundleAdjust(img.uuid, localBaWindow, localBaIterations)
-        modelVersion++
-        stale.clear()
-      }
-      registeredSinceBA++
-      // With `interimBaGrowth` > 1 the solves are also spaced geometrically (COLMAP's
-      // ba_global_images_ratio): each one costs the whole model, so a fixed every-N
-      // spacing makes registration quadratic — 837 of 998 s on the 347-image quarry.
-      // Nor when nearly every image is in: the model-wide solve that follows registration
-      // is about to run anyway, and an interim one now is the same solve twice (900
-      // synthetic cameras: 9.6 s at 896 cameras, then the final BA). A tenth of the model
-      // still to register keeps it.
-      const nearlyDone = imgs.length - cameras.size < INTERIM_SKIP_REMAINING * cameras.size
-      if (
-        baIterations > 0 &&
-        interimBaEvery > 0 &&
-        registeredSinceBA >= interimBaEvery &&
-        !(interimBaGrowth > 1 && cameras.size < interimBaGrowth * camerasAtLastBA) &&
-        !nearlyDone &&
-        cameras.size >= 3 &&
-        tracks.liveCount() >= 10
-      ) {
-        reportRegister(`Bundle adjustment (${cameras.size} cameras)…`)
-        await runBundleAdjust(
-          `interim bundle adjustment (${cameras.size} cameras)`,
-          interimBaIterations,
-          distortionRefine(cameras.size),
-          { preFilter: true },
-        )
-        const ptsBeforeFilter = tracks.liveCount()
-        const f = filterTracks({ maxReprojPx: filterMaxReprojPx * 2, minTriAngleDeg: filterMinTriAngleDeg })
-        const mergedTr = mergeTracks(filterMaxReprojPx) // fold split tracks (both-endpoint case)
-        refreshTracks() // BA + filter + merge dropped points; compact + reindex first
-        const folded = foldOneEndpointMatches(filterMaxReprojPx)
+        // Triangulate fresh points between the new camera and each registered neighbour.
+        const { added, triTotal, lowParallax, badReproj } = await triangulateWithRegistered(img, newCam)
+        const pct = triTotal ? ((100 * added) / triTotal).toFixed(0) : '0'
         log(
-          `Interim cleanup: removed ${f.obsRemoved} observations and ${f.ptsRemoved} points, ` +
-            `merged ${pluralize(mergedTr, 'split track')}, folded ${pluralize(folded, 'track observation')}; ` +
-            `${tracks.liveCount()} points`,
-          // A cleanup that removes most of the model is the failure itself, not detail:
-          // with no points left, nothing further can register (St Nazaire, 2026-10-09,
-          // where every point sat under the parallax floor and this line was invisible).
-          f.ptsRemoved > 0.5 * ptsBeforeFilter ? 'warn' : 'debug',
+          `${img.name} — extended ${pluralize(extended, 'track')}, ` +
+            `+${added} new points (${added}/${triTotal} survived cheirality + parallax, ${pct}%; ` +
+            `${lowParallax} dropped for <${filterMinTriAngleDeg}° parallax, ${badReproj} for >${filterMaxReprojPx.toFixed(1)}px reprojection)`,
+          'debug',
           'Sparse',
         )
-        registeredSinceBA = 0
-        camerasAtLastBA = cameras.size
-        modelVersion++
-        stale.clear() // the cleanup re-numbered and dropped points
+
+        // R3: interleaved bundle adjustment. Registering all cameras in one sweep
+        // with zero intermediate BA lets the model drift far from the optimum before
+        // the single global solve ever runs (B1: pre-BA p95 282px, then BA stuck in a
+        // bad minimum). COLMAP-style, run a global BA + a track-filter pass after every
+        // `interimBaEvery` new cameras, then continue the sweep against the tightened
+        // model — so later PnP registers at the *tight* gate and the final BA starts
+        // near the optimum. Poses/points only here (no self-calibration on the pre-
+        // filter mess — that's deferred to the post-filter passes, R6).
+        // Local BA (localBaWindow > 0): refine the new camera's neighbourhood right away, so
+        // the global solves can be spaced further apart (interimBaGrowth) without letting
+        // fresh cameras drift until the next one.
+        if (localBaWindow > 1 && runLocalBundleAdjust) {
+          await runLocalBundleAdjust(img.uuid, localBaWindow, localBaIterations)
+          modelVersion++
+          stale.clear()
+        }
+        registeredSinceBA++
+        // With `interimBaGrowth` > 1 the solves are also spaced geometrically (COLMAP's
+        // ba_global_images_ratio): each one costs the whole model, so a fixed every-N
+        // spacing makes registration quadratic — 837 of 998 s on the 347-image quarry.
+        // Nor when nearly every image is in: the model-wide solve that follows registration
+        // is about to run anyway, and an interim one now is the same solve twice (900
+        // synthetic cameras: 9.6 s at 896 cameras, then the final BA). A tenth of the model
+        // still to register keeps it.
+        const nearlyDone = imgs.length - cameras.size < INTERIM_SKIP_REMAINING * cameras.size
+        if (
+          baIterations > 0 &&
+          interimBaEvery > 0 &&
+          registeredSinceBA >= interimBaEvery &&
+          !(interimBaGrowth > 1 && cameras.size < interimBaGrowth * camerasAtLastBA) &&
+          !nearlyDone &&
+          cameras.size >= 3 &&
+          tracks.liveCount() >= 10
+        ) {
+          reportRegister(`Bundle adjustment (${cameras.size} cameras)…`)
+          await runBundleAdjust(
+            `interim bundle adjustment (${cameras.size} cameras)`,
+            interimBaIterations,
+            distortionRefine(cameras.size),
+            { preFilter: true },
+          )
+          const ptsBeforeFilter = tracks.liveCount()
+          const f = filterTracks({ maxReprojPx: filterMaxReprojPx * 2, minTriAngleDeg: filterMinTriAngleDeg })
+          const mergedTr = mergeTracks(filterMaxReprojPx) // fold split tracks (both-endpoint case)
+          refreshTracks() // BA + filter + merge dropped points; compact + reindex first
+          const folded = foldOneEndpointMatches(filterMaxReprojPx)
+          log(
+            `Interim cleanup: removed ${f.obsRemoved} observations and ${f.ptsRemoved} points, ` +
+              `merged ${pluralize(mergedTr, 'split track')}, folded ${pluralize(folded, 'track observation')}; ` +
+              `${tracks.liveCount()} points`,
+            // A cleanup that removes most of the model is the failure itself, not detail:
+            // with no points left, nothing further can register (St Nazaire, 2026-10-09,
+            // where every point sat under the parallax floor and this line was invisible).
+            f.ptsRemoved > 0.5 * ptsBeforeFilter ? 'warn' : 'debug',
+            'Sparse',
+          )
+          registeredSinceBA = 0
+          camerasAtLastBA = cameras.size
+          modelVersion++
+          stale.clear() // the cleanup re-numbered and dropped points
+        }
       }
-    }
 
-    // R4: after each sweep, fold every one-endpoint-assigned match between two
-    // registered images into its existing track (raises the ≥3-view share).
-    const foldedPass = foldOneEndpointMatches(pnpThresh)
-    if (foldedPass)
-      log(
-        `Pass ${pass} folded ` + `${pluralize(foldedPass, 'one-endpoint observation')} into existing tracks`,
-        'debug',
-        'Sparse',
-      )
-
-    // (2)+(3) Stalled-strip rescue (one shot). A full sweep registered nothing, but
-    // images still link to the model — typically a short film strip whose end frames
-    // fail on a slightly-wrong focal + a structure gap in their overlap. Correct the
-    // focal (focal-only BA, safe pre-filter), retriangulate to grow structure into
-    // the stalled overlaps, then force ONE more sweep with a relaxed refine-recheck.
-    //
-    // The guard is `>= 2`, i.e. the seed pair itself qualifies. The 2-camera stall is
-    // not a rarity to be excluded — it is the *dominant* failure on a distorted
-    // consumer lens: the seed absorbs the radial error, every 3rd-view PnP misses the
-    // ratio gates, and the D3 in-registration self-cal above (which would fix it) never
-    // engages because the model never reaches `distortionCalMinCams`. Chicken-and-egg;
-    // the relaxed sweep is what breaks it, after which the model grows past the self-cal
-    // threshold, folds the distortion out, and continues on strict gates. This stays
-    // self-limiting: the focal-solve guard below is still `>= 3`, so a 2-camera rescue
-    // is only retriangulation + one relaxed sweep (f/k1 are not observable from 2 views),
-    // and `rescued` keeps it to a single shot.
-    if (!progressed && !rescued && rescueStalled && !finalSweep && cameras.size >= 2) {
-      const stalledLinked = imgs.filter(
-        (img) => !registeredUuids.has(img.uuid) && countMatchesToRegistered(img.uuid) > 0,
-      )
-      if (stalledLinked.length) {
-        rescued = true
-        const rescueMode = rescueRefine(cameras.size)
-        // At the 2-camera seed the focal solve is skipped (guard below), so say so
-        // rather than logging a step that never runs.
-        const focalSolve = baIterations > 0 && rescueMode !== 'none' && cameras.size >= 3 && tracks.liveCount() >= 10
+      // R4: after each sweep, fold every one-endpoint-assigned match between two
+      // registered images into its existing track (raises the ≥3-view share).
+      const foldedPass = foldOneEndpointMatches(pnpThresh)
+      if (foldedPass)
         log(
-          `Registration stalled at ${pluralize(cameras.size, 'camera')} — ` +
-            `${pluralize(stalledLinked.length, 'linked image')} still unregistered; rescue (${focalSolve ? `calibration solve '${rescueMode}' + ` : ''}` +
-            `retriangulation, then a relaxed retry${focalSolve ? '' : '; the calibration cannot be solved from 2 views'})`,
-          'info',
+          `Pass ${pass} folded ` + `${pluralize(foldedPass, 'one-endpoint observation')} into existing tracks`,
+          'debug',
           'Sparse',
         )
-        if (focalSolve) {
-          reportRegister('Rescue: focal solve…')
-          await runBundleAdjust('rescue focal solve', interimBaIterations, rescueMode)
-          refreshTracks()
-        }
-        reportRegister('Rescue: retriangulating…')
-        const { added } = await retriangulatePairs({
-          tracks,
-          ids,
-          cameras,
-          pairs: donePairs,
-          keypointsAt,
-          maxReprojPx: filterMaxReprojPx,
-          minTriAngleDeg: filterMinTriAngleDeg,
-          triangulate: triangulateDlt,
-        })
-        refreshTracks()
-        // A second pass for the stalled images alone: the keypoints of registered photos
-        // they are matched to, triangulated down to rescueMinTriAngleDeg. Between nearby
-        // photos most shared points sit under the usual floor, so a photo with hundreds
-        // of verified inliers to the model can have too few 3D points to resect against.
-        let addedForStalled = 0
-        if (rescueMinTriAngleDeg > 0 && rescueMinTriAngleDeg < filterMinTriAngleDeg) {
-          const wanted = new Set() // `${img}:${kp}` of registered photos, matched to a stalled one
-          for (const img of stalledLinked) {
-            for (const entry of corrPairsOf(img.uuid)) {
-              const imgIsA = entry.idA === img.uuid
-              const reg = imgIsA ? entry.idB : entry.idA
-              if (!registeredUuids.has(reg)) continue
-              const r = ids.img(reg)
-              const m = asPairList(entry.matches)
-              for (let i = 0; i < m.length; i++) wanted.add(`${r}:${imgIsA ? m.b(i) : m.a(i)}`)
-            }
+
+      // (2)+(3) Stalled-strip rescue (one shot). A full sweep registered nothing, but
+      // images still link to the model — typically a short film strip whose end frames
+      // fail on a slightly-wrong focal + a structure gap in their overlap. Correct the
+      // focal (focal-only BA, safe pre-filter), retriangulate to grow structure into
+      // the stalled overlaps, then force ONE more sweep with a relaxed refine-recheck.
+      //
+      // The guard is `>= 2`, i.e. the seed pair itself qualifies. The 2-camera stall is
+      // not a rarity to be excluded — it is the *dominant* failure on a distorted
+      // consumer lens: the seed absorbs the radial error, every 3rd-view PnP misses the
+      // ratio gates, and the D3 in-registration self-cal above (which would fix it) never
+      // engages because the model never reaches `distortionCalMinCams`. Chicken-and-egg;
+      // the relaxed sweep is what breaks it, after which the model grows past the self-cal
+      // threshold, folds the distortion out, and continues on strict gates. This stays
+      // self-limiting: the focal-solve guard below is still `>= 3`, so a 2-camera rescue
+      // is only retriangulation + one relaxed sweep (f/k1 are not observable from 2 views),
+      // and `rescued` keeps it to a single shot.
+      if (!progressed && !rescued && rescueStalled && !finalSweep && cameras.size >= 2) {
+        const stalledLinked = imgs.filter(
+          (img) => !registeredUuids.has(img.uuid) && countMatchesToRegistered(img.uuid) > 0,
+        )
+        if (stalledLinked.length) {
+          rescued = true
+          const rescueMode = rescueRefine(cameras.size)
+          // At the 2-camera seed the focal solve is skipped (guard below), so say so
+          // rather than logging a step that never runs.
+          const focalSolve = baIterations > 0 && rescueMode !== 'none' && cameras.size >= 3 && tracks.liveCount() >= 10
+          log(
+            `Registration stalled at ${pluralize(cameras.size, 'camera')} — ` +
+              `${pluralize(stalledLinked.length, 'linked image')} still unregistered; rescue (${focalSolve ? `calibration solve '${rescueMode}' + ` : ''}` +
+              `retriangulation, then a relaxed retry${focalSolve ? '' : '; the calibration cannot be solved from 2 views'})`,
+            'info',
+            'Sparse',
+          )
+          if (focalSolve) {
+            reportRegister('Rescue: focal solve…')
+            await runBundleAdjust('rescue focal solve', interimBaIterations, rescueMode)
+            refreshTracks()
           }
-          ;({ added: addedForStalled } = await retriangulatePairs({
+          reportRegister('Rescue: retriangulating…')
+          const { added } = await retriangulatePairs({
             tracks,
             ids,
             cameras,
             pairs: donePairs,
             keypointsAt,
             maxReprojPx: filterMaxReprojPx,
-            minTriAngleDeg: rescueMinTriAngleDeg,
+            minTriAngleDeg: filterMinTriAngleDeg,
             triangulate: triangulateDlt,
-            only: (iA, a, iB, b) => wanted.has(`${iA}:${a}`) || wanted.has(`${iB}:${b}`),
-          }))
+          })
           refreshTracks()
+          // A second pass for the stalled images alone: the keypoints of registered photos
+          // they are matched to, triangulated down to rescueMinTriAngleDeg. Between nearby
+          // photos most shared points sit under the usual floor, so a photo with hundreds
+          // of verified inliers to the model can have too few 3D points to resect against.
+          let addedForStalled = 0
+          if (rescueMinTriAngleDeg > 0 && rescueMinTriAngleDeg < filterMinTriAngleDeg) {
+            const wanted = new Set() // `${img}:${kp}` of registered photos, matched to a stalled one
+            for (const img of stalledLinked) {
+              for (const entry of corrPairsOf(img.uuid)) {
+                const imgIsA = entry.idA === img.uuid
+                const reg = imgIsA ? entry.idB : entry.idA
+                if (!registeredUuids.has(reg)) continue
+                const r = ids.img(reg)
+                const m = asPairList(entry.matches)
+                for (let i = 0; i < m.length; i++) wanted.add(`${r}:${imgIsA ? m.b(i) : m.a(i)}`)
+              }
+            }
+            ;({ added: addedForStalled } = await retriangulatePairs({
+              tracks,
+              ids,
+              cameras,
+              pairs: donePairs,
+              keypointsAt,
+              maxReprojPx: filterMaxReprojPx,
+              minTriAngleDeg: rescueMinTriAngleDeg,
+              triangulate: triangulateDlt,
+              only: (iA, a, iB, b) => wanted.has(`${iA}:${a}`) || wanted.has(`${iB}:${b}`),
+            }))
+            refreshTracks()
+          }
+          log(
+            `Rescue retriangulation +${pluralize(added, 'point')}` +
+              (addedForStalled
+                ? `, and +${pluralize(addedForStalled, 'point')} the stalled photos are matched to ` +
+                  `(down to ${rescueMinTriAngleDeg}° between views)`
+                : '') +
+              `; retrying with a relaxed recheck (${pnpThresh.toFixed(1)}px, ${(100 * rescueRefineRatio).toFixed(0)}%)`,
+            'info',
+            'Sparse',
+          )
+          relaxed = true
+          modelVersion++ // model changed → invalidate the per-pass correspondence cache
+          progressed = true // force one more sweep
         }
-        log(
-          `Rescue retriangulation +${pluralize(added, 'point')}` +
-            (addedForStalled
-              ? `, and +${pluralize(addedForStalled, 'point')} the stalled photos are matched to ` +
-                `(down to ${rescueMinTriAngleDeg}° between views)`
-              : '') +
-            `; retrying with a relaxed recheck (${pnpThresh.toFixed(1)}px, ${(100 * rescueRefineRatio).toFixed(0)}%)`,
-          'info',
-          'Sparse',
-        )
-        relaxed = true
-        modelVersion++ // model changed → invalidate the per-pass correspondence cache
-        progressed = true // force one more sweep
       }
     }
+
+    // Stalled for good: place what can be placed from its pairs, and sweep again if any.
+    if (!(await placeStalled())) break
+    progressed = true
+    modelVersion++
   }
 
   // Report any images that never registered, with the reason they last failed
@@ -830,4 +947,5 @@ export async function registerImages(ctx) {
   }
 
   log(`${cameras.size}/${imgs.length} cameras registered, ${tracks.liveCount()} points`, 'info', 'Sparse')
+  return { placed: placedTotal }
 }
