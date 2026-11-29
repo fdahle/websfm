@@ -50,21 +50,30 @@ export function makeDemOps() {
     const view = pointView(points)
     const frame = rebuildFrame(frameSpec, camMap, view)
 
-    // Project every point into the frame (z = height).
+    // Project every point into the frame (z = height), in place: `pos` is one buffer
+    // or, for a cloud past one buffer's wall, chunks (core/bufferLimit.js posChunks).
     const pos = points.pos ?? new Float64Array(view.length * 3)
-    let i = 0
+    const chunks = Array.isArray(pos) ? pos : [pos]
+    let ci = 0,
+      i = 0
     for (const p of view) {
       const projected = frame.fromSfm(p)
-      pos[i++] = projected[0]
-      pos[i++] = projected[1]
-      pos[i++] = projected[2]
+      if (i >= chunks[ci].length) {
+        ci++
+        i = 0
+      }
+      const c = chunks[ci]
+      c[i++] = projected[0]
+      c[i++] = projected[1]
+      c[i++] = projected[2]
     }
     const framed = pointView({ pos, count: view.length })
 
     emit('progress', [0, 1, 'Rasterising grid…'])
     // The staged points stay alive through the rasterise, so the grid gets what
     // the budget leaves after them.
-    const budget = settings.memBudgetBytes > 0 ? settings.memBudgetBytes - pos.byteLength : undefined
+    const posBytes = chunks.reduce((n, c) => n + c.byteLength, 0)
+    const budget = settings.memBudgetBytes > 0 ? settings.memBudgetBytes - posBytes : undefined
     const unitName = frameUnitName(frame.unit)
     // A DEM of the ground class alone is the bare-earth DTM; say so in the log.
     const label = settings.points === 'ground' ? 'DTM' : 'DEM'

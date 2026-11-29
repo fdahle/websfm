@@ -31,3 +31,8 @@ reaching the GPU*). The traps below each cost a run before they were written dow
   Any canvas the app encodes or reads must be CPU-backed (`utils/canvasReadback.test.js`).
 - ETH3D's evaluator (`eth3d_official.py`) won't build against PCL 1.13 as cloned: its
   CMakeLists forces `-std=c++11`; change it to `-std=c++17` (the conda env `eth3d-eval`).
+- A copied `"profile"` opens its project only on the port it was saved on (storage is per
+  origin, port included): a `reopen` on another port fails with "project.json missing".
+- `systemd-run --scope` runs a bench outside the unit that started it: stopping that unit
+  leaves the bench running; kill the bench's node process too. And never wait with
+  `until ! pgrep -f "<pattern>"`: the waiting shell's own command line matches, so it never ends.

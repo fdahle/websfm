@@ -11,7 +11,7 @@
 
 import { requestedGsd as requestedGsdFor } from './rasterSize.js'
 import { DEM_DEFAULTS } from '../defaults.user.js'
-import { MAX_FLOAT64_XYZ_POINTS, tooManyPointsMessage } from '../bufferLimit.js'
+import { MAX_FLOAT64_XYZ_POINTS, posChunks, tooManyPointsMessage } from '../bufferLimit.js'
 import { DEFAULT_BUDGET_BYTES, formatBytes } from '../dense/memBudget.js'
 
 // Grid coordinates for a cell centre: pixel (col,row) → frame (x,y).
@@ -40,6 +40,8 @@ export function suggestGsd(points) {
 
 // Bytes a staged point costs: one Float64 xyz.
 export const DEM_STAGE_BYTES_PER_POINT = 24
+// And what binning it by block adds in rasterizeDemBlocks: an Int32 block, a Uint32 order.
+export const DEM_BIN_BYTES_PER_POINT = 8
 
 // Copy a cloud's positions into a fresh Float64 buffer the worker can take by
 // transfer (the source cloud is never detached), keeping only the points for
@@ -119,13 +121,27 @@ export function coreExtent(
   { bins = 128, quantile = 0.001, densityFraction = 0.02, maxSamples = 200_000 } = {},
 ) {
   if (!(count >= 2)) return null
+  // `pos`: one buffer or chunks (core/bufferLimit.js posChunks); `eachXY` visits the
+  // first `count` points in order.
+  const { chunks, shift, mask } = posChunks(pos)
+  const eachXY = (fn) => {
+    let left = count
+    for (const c of chunks) {
+      const n = Math.min(left, c.length / 3)
+      for (let j = 0; j < n; j++) fn(c[3 * j], c[3 * j + 1])
+      left -= n
+      if (!left) break
+    }
+  }
   const stride = Math.max(1, Math.floor(count / maxSamples))
   const m = Math.ceil(count / stride)
   const xs = new Float64Array(m),
     ys = new Float64Array(m)
   for (let i = 0, k = 0; i < count && k < m; i += stride, k++) {
-    xs[k] = pos[i * 3]
-    ys[k] = pos[i * 3 + 1]
+    const c = chunks[i >>> shift],
+      j = (i & mask) * 3
+    xs[k] = c[j]
+    ys[k] = c[j + 1]
   }
   xs.sort()
   ys.sort()
@@ -140,12 +156,12 @@ export function coreExtent(
     const cw = (bx1 - bx0) / bins,
       ch = (by1 - by0) / bins
     const hist = new Uint32Array(bins * bins)
-    for (let i = 0; i < count; i++) {
-      const c = Math.floor((pos[i * 3] - bx0) / cw),
-        r = Math.floor((pos[i * 3 + 1] - by0) / ch)
-      if (c < 0 || r < 0 || c > bins || r > bins) continue
+    eachXY((x, y) => {
+      const c = Math.floor((x - bx0) / cw),
+        r = Math.floor((y - by0) / ch)
+      if (c < 0 || r < 0 || c > bins || r > bins) return
       hist[Math.min(r, bins - 1) * bins + Math.min(c, bins - 1)]++
-    }
+    })
     const occupied = []
     let total = 0
     for (const v of hist)
@@ -190,11 +206,9 @@ export function coreExtent(
   const box = densePass(...first) ?? first
   const [minX, maxX, minY, maxY] = box
   let inside = 0
-  for (let i = 0; i < count; i++) {
-    const x = pos[i * 3],
-      y = pos[i * 3 + 1]
+  eachXY((x, y) => {
     if (x >= minX && x <= maxX && y >= minY && y <= maxY) inside++
-  }
+  })
   return { minX, minY, maxX, maxY, inside }
 }
 
@@ -450,7 +464,8 @@ export function rasterizeWindow(
 }
 
 // A DEM too big for one plane (SAT-3), block by block. `pos` (Float64 xyz in the frame,
-// `count` points; those outside `opts.bounds` left out, as demGeometry does) is binned
+// one buffer or chunks (core/bufferLimit.js posChunks), `count` points; those outside
+// `opts.bounds` left out, as demGeometry does) is binned
 // by block once; each block's window is its core plus a halo
 // of `fillRadius` cells, rasterised by rasterizeWindow, and its core handed to
 // `onBlock({ col0, row0, width, height, data, measured })` (awaited, Float32 heights,
@@ -474,23 +489,27 @@ export async function rasterizeDemBlocks(pos, count, geom, opts = {}, { onBlock,
     nBlocks = nbx * nby
 
   // Bin the points by the block their cell is in (counting sort; outside points dropped).
+  const { chunks, shift, mask } = posChunks(pos)
   const blockOf = new Int32Array(count)
   const start = new Uint32Array(nBlocks + 1)
-  for (let i = 0; i < count; i++) {
-    const x = pos[3 * i],
-      y = pos[3 * i + 1]
-    const col = Math.floor((x - originX) / gsd),
-      row = Math.floor((originY - y) / gsd)
-    if (
-      !(col >= 0 && row >= 0 && col < W && row < H) ||
-      (bounds && !(x >= bounds.minX && x <= bounds.maxX && y >= bounds.minY && y <= bounds.maxY))
-    ) {
-      blockOf[i] = -1
-      continue
+  for (let i = 0, ci = 0; ci < chunks.length && i < count; ci++) {
+    const c = chunks[ci]
+    for (let j = 0; j < c.length && i < count; j += 3, i++) {
+      const x = c[j],
+        y = c[j + 1]
+      const col = Math.floor((x - originX) / gsd),
+        row = Math.floor((originY - y) / gsd)
+      if (
+        !(col >= 0 && row >= 0 && col < W && row < H) ||
+        (bounds && !(x >= bounds.minX && x <= bounds.maxX && y >= bounds.minY && y <= bounds.maxY))
+      ) {
+        blockOf[i] = -1
+        continue
+      }
+      const bi = Math.floor(row / B) * nbx + Math.floor(col / B)
+      blockOf[i] = bi
+      start[bi + 1]++
     }
-    const bi = Math.floor(row / B) * nbx + Math.floor(col / B)
-    blockOf[i] = bi
-    start[bi + 1]++
   }
   for (let k = 0; k < nBlocks; k++) start[k + 1] += start[k]
   const order = new Uint32Array(start[nBlocks])
@@ -528,9 +547,11 @@ export async function rasterizeDemBlocks(pos, count, geom, opts = {}, { onBlock,
           for (const k of sources)
             for (let j = start[k]; j < start[k + 1]; j++) {
               const i = order[j]
-              pt.x = pos[3 * i]
-              pt.y = pos[3 * i + 1]
-              pt.z = pos[3 * i + 2]
+              const c = chunks[i >>> shift],
+                o = (i & mask) * 3
+              pt.x = c[o]
+              pt.y = c[o + 1]
+              pt.z = c[o + 2]
               yield pt
             }
         },

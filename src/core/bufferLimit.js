@@ -8,6 +8,21 @@ export const MAX_BUFFER_BYTES = 2 ** 31 - 2 ** 21
 
 export const MAX_FLOAT64_XYZ_POINTS = Math.floor(MAX_BUFFER_BYTES / 24)
 
+// Positions past one buffer, split: Float64 xyz in chunks of the same power-of-two
+// number of points (POS_CHUNK_POINTS, 403 MB), the last one shorter. Code that takes
+// such a `pos` (an array of chunks) also takes one Float64Array, through posChunks:
+// point i is in chunks[i >>> shift] at (i & mask) * 3.
+export const POS_CHUNK_POINTS = 2 ** 24
+
+/** `pos` (one Float64Array, or an array of chunks) → { chunks, shift, mask }. */
+export function posChunks(pos) {
+  if (!Array.isArray(pos)) return { chunks: [pos], shift: 31, mask: 0x7fffffff }
+  if (pos.length < 2) return { chunks: pos, shift: 31, mask: 0x7fffffff }
+  const shift = Math.log2(pos[0].length / 3)
+  if (!Number.isInteger(shift)) throw new Error(`posChunks: a chunk of ${pos[0].length / 3} points, not a power of two`)
+  return { chunks: pos, shift, mask: 2 ** shift - 1 }
+}
+
 // The total the same process may hold in ArrayBuffers: 16 GiB, one pool shared by the
 // page and every worker of the tab (Chrome 155, Linux, 61 GB RAM, measured 2026-10-20:
 // the page got 15 × 1 GiB, a worker 9 more while the page held 6). WebAssembly memories

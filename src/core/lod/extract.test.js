@@ -121,5 +121,30 @@ describe('planExtract and the buffer wall', () => {
     expect(plan.level).toBe(1)
     expect(plan.estimate).toBe(61e6)
     expect(plan.complete).toBe(false)
+    // A caller that takes the positions in chunks is held to its budget alone.
+    const chunked = planExtract(nodes, lod, { maxPoints: 125e6, chunked: true })
+    expect(chunked.level).toBe(2)
+    expect(chunked.complete).toBe(true)
+  })
+
+  it('a chunked read holds the same points, in the same order, as the flat one', async () => {
+    const { lod, reader } = await terrainLod(200_000)
+    const box = { min: [5100, 7050, null], max: [5900, 7950, null] }
+    const plan = planExtract(reader.nodes, lod, { box })
+    const flat = await extractPoints(reader, plan, lod, { box, fields: 'xyz' })
+    const parts = await extractPoints(reader, plan, lod, { box, fields: 'xyz', chunked: true, chunkPoints: 4096 })
+    expect(parts.count).toBe(flat.count)
+    expect(Array.isArray(parts.pos)).toBe(true)
+    expect(parts.pos.length).toBe(Math.ceil(flat.count / 4096))
+    // Every chunk full but the last, which is cut to its points.
+    for (const c of parts.pos.slice(0, -1)) expect(c.length).toBe(3 * 4096)
+    expect(parts.pos.at(-1).length).toBe(3 * (flat.count - 4096 * (parts.pos.length - 1)))
+    let i = 0
+    for (const c of parts.pos)
+      for (let j = 0; j < c.length; j++, i++) if (c[j] !== flat.pos[i]) throw new Error(`differs at ${i}`)
+    expect(i).toBe(flat.pos.length)
+    // Colours and attributes still come flat beside chunked positions.
+    const withCls = await extractPoints(reader, plan, lod, { box, chunked: true, chunkPoints: 4096 })
+    expect(withCls.attributes.classification.length).toBe(flat.count)
   })
 })

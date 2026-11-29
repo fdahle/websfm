@@ -434,7 +434,8 @@ export function makeLodOps({ lazCodec = null } = {}) {
   }
 
   // Points of an octree into memory (core/lod/extract.js): a box, a budget, classes.
-  // input { lod, data: File, hierarchy: File, box?, maxPoints?, minSpacing?, classes?: [n], fields? }
+  // input { lod, data: File, hierarchy: File, box?, maxPoints?, minSpacing?, classes?: [n], fields?,
+  // chunked? (pos as an array of chunks, past one buffer's wall: core/bufferLimit.js posChunks) }
   // → { cloud: { count, pos, col?, attributes }, plan: { level, deepest, spacing, complete } }
   async function extractLod([input], { emit }) {
     const {
@@ -446,24 +447,26 @@ export function makeLodOps({ lazCodec = null } = {}) {
       minSpacing = 0,
       classes = null,
       fields = 'all',
+      chunked = false,
     } = input
     const reader = await openSource(lod, { data, hierarchy })
     // Closed on every path: a failed or cancelled read must not keep the LASzip decoder's
     // WASM memory in this worker.
     let plan, cloud
     try {
-      plan = planExtract(reader.nodes, lod, { box, maxPoints, minSpacing })
+      plan = planExtract(reader.nodes, lod, { box, maxPoints, minSpacing, chunked })
       cloud = await extractPoints(reader, plan, lod, {
         box,
         classes: classes ? new Set(classes) : null,
         fields,
+        chunked,
         onProgress: (done, total) => emit('progress', [done, total, 'Reading points', done / Math.max(1, total)]),
       })
     } finally {
       reader.close()
     }
     const transfer = [
-      cloud.pos.buffer,
+      ...(Array.isArray(cloud.pos) ? cloud.pos.map((c) => c.buffer) : [cloud.pos.buffer]),
       ...(cloud.col ? [cloud.col.buffer] : []),
       ...Object.values(cloud.attributes).map((a) => a.buffer),
     ]

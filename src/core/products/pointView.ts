@@ -7,7 +7,8 @@ export interface PointCollection extends Iterable<Point> {
   length: number
 }
 export interface PackedPoints {
-  pos: Float32Array | Float64Array
+  // One buffer, or Float64 chunks past one buffer's wall (core/bufferLimit.js posChunks).
+  pos: Float32Array | Float64Array | Float64Array[]
   count?: number
 }
 
@@ -16,16 +17,23 @@ export interface PackedPoints {
 export function pointView(points: PackedPoints | PointCollection): PointCollection {
   if (!('pos' in points)) return points
   const { pos } = points
-  const count = points.count ?? pos.length / 3
+  const chunks = Array.isArray(pos) ? pos : [pos]
+  const count = points.count ?? chunks.reduce((n, c) => n + c.length / 3, 0)
   return {
     length: count,
     *[Symbol.iterator]() {
       const p = { x: 0, y: 0, z: 0 }
-      for (let i = 0; i < count; i++) {
-        p.x = pos[i * 3]
-        p.y = pos[i * 3 + 1]
-        p.z = pos[i * 3 + 2]
-        yield p
+      let left = count
+      for (const c of chunks) {
+        const n = Math.min(left, c.length / 3)
+        for (let i = 0; i < n; i++) {
+          p.x = c[i * 3]
+          p.y = c[i * 3 + 1]
+          p.z = c[i * 3 + 2]
+          yield p
+        }
+        left -= n
+        if (!left) break
       }
     },
   }

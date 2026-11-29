@@ -1,7 +1,12 @@
 import { computeSourceOf } from '../../utils/image.js'
 import { DEFAULT_BUDGET_BYTES, formatBytes } from '../../core/dense/memBudget.js'
 import { disabledUuids } from '../../core/imageEnabled.js'
-import { stageDemPoints, coreExtent, DEM_STAGE_BYTES_PER_POINT } from '../../core/products/dem.js'
+import {
+  stageDemPoints,
+  coreExtent,
+  DEM_STAGE_BYTES_PER_POINT,
+  DEM_BIN_BYTES_PER_POINT,
+} from '../../core/products/dem.js'
 import { demGridFor, orthoGridFor, orthoDemSurface } from '../../core/products/rasterSize.js'
 import { gridGeometry } from '../../core/products/surface.js'
 import { frameFromSpec } from '../../core/products/frameSpec.js'
@@ -23,6 +28,7 @@ import {
 import { ORTHO_BLOCK } from '../../core/products/ortho.js'
 import { createBlockProgress, createStepProgress, createLogPacer } from '../../utils/blockProgress.js'
 import { pluralize } from '../../core/textFormat.js'
+import { unitName } from '../../core/products/rasterUnits.js'
 import { bufferFailureText } from '../../core/bufferLimit.js'
 import { stampOf } from '../../core/products/productSet.js'
 import { demPointClasses, demClassesLabel } from '../../core/products/cloudStyle.js'
@@ -75,7 +81,13 @@ export function createProductRuns({
   // How a DEM run reads its source cloud. A resident cloud whose full copy would be
   // large reads its octree too, when it has one: the grid needs no finer level than half
   // its cell, and a 95 M-point copy (2.3 GB) failed to allocate next to the cloud itself
-  // (quarry, 2026-10-17). From the octree it reads at most `maxPoints` (half the budget).
+  // (quarry, 2026-10-17). From the octree it reads at most `maxPoints`: three quarters of
+  // the budget at what a point costs staged and binned by block (a grid past one plane
+  // is built a 2048² block at a time, so the rest is ample), in chunks past one buffer's
+  // wall. The octree's finest level holds most of a cloud, so a read that cannot take it
+  // stops a level up at a quarter or an eighth of the points: with one Float64 buffer
+  // (89 M points) and half the budget, a 242 M-point cloud gave its 2 m DEM 31 M
+  // points and left half its cells empty, a 212 M-point one 47 M (2026-11-29).
   // `classified`: the DEM reads chosen classes (Ground only, Classes…), so an octree
   // without them cannot serve it.
   function demStagePlan(src, settings, classified) {
@@ -88,7 +100,8 @@ export function createProductRuns({
         src.kind === 'dense' &&
         src.count * DEM_STAGE_BYTES_PER_POINT > Math.min(budgetBytes / 4, 2 ** 30) &&
         (!classified || octreeHasClasses))
-    return { budgetBytes, fromOctree, maxPoints: Math.floor(budgetBytes / 2 / DEM_STAGE_BYTES_PER_POINT) }
+    const perPoint = DEM_STAGE_BYTES_PER_POINT + DEM_BIN_BYTES_PER_POINT
+    return { budgetBytes, fromOctree, maxPoints: Math.floor((budgetBytes * 3) / 4 / perPoint) }
   }
 
   // Build a DEM from the densest available cloud, in the requested frame
@@ -173,30 +186,45 @@ export function createProductRuns({
       let staged
       if (fromOctree) {
         // From the octree (core/lod): down to half the cell size when one is set (finer
-        // levels add nothing to a cell), within half the budget (the grid gets the
-        // rest), the ground class for a DTM, the region as the read box. The cell size
+        // levels add nothing to a cell), within maxPoints (demStagePlan), the ground
+        // class for a DTM, the region as the read box. The cell size
         // is in the output frame's units and the octree in the model's: a georeferenced
         // 10 m DEM of a TMA block (scale 3,339 m a unit) read 8,270 of 60 M points.
         const unitsPerModel = frameSpec?.scale > 0 ? frameSpec.scale : 1
+        const minSpacing = settings.gsd > 0 ? settings.gsd / 2 / unitsPerModel : 0
         const { cloud: flat, plan } = await extractCloudPoints(
           src,
           {
             classes,
             fields: 'xyz',
+            chunked: true,
             maxPoints,
-            minSpacing: settings.gsd > 0 ? settings.gsd / 2 / unitsPerModel : 0,
+            minSpacing,
             ...(r ? { box: { min: [...r.min], max: [...r.max] } } : {}),
           },
           (d, t, lbl, f) => onProgress?.(d, t, 'Reading the octree', f),
         )
         staged = { pos: flat.pos, count: flat.count, total: src.count }
+        const unit = unitName(resolved.unit) ?? 'model units'
+        const spacing = (v) => `${(v * unitsPerModel).toPrecision(3)} ${unit}`
         log(
           `${label}: read ${flat.count.toLocaleString('en')} ${what ? `${what} ` : ''}points ` +
             `of ${streamed ? 'the streamed cloud' : `the cloud's octree (${src.count.toLocaleString('en')} points)`} ` +
-            (plan.complete ? '(every level of its octree)' : `down to ${plan.spacing.toPrecision(3)}-unit spacing`),
+            (plan.complete ? '(every level of its octree)' : `down to ${spacing(plan.spacing)} spacing`),
           'info',
           'Products',
         )
+        // The budget stopped the read above the spacing the cell needs: many cells get
+        // no point of their own (a 2 m grid from a level at 12 m left half its cells empty).
+        if (!plan.complete && minSpacing > 0 && plan.spacing > minSpacing)
+          log(
+            `${label}: the memory budget holds ${flat.count.toLocaleString('en')} of the cloud's ` +
+              `${src.count.toLocaleString('en')} points, ${spacing(plan.spacing)} apart where the ` +
+              `${spacing(2 * minSpacing)} cell needs ${spacing(minSpacing)}: cells between them are interpolated ` +
+              'or stay empty. Raise the memory budget (Settings ▸ Compute) or build at a coarser cell size',
+            'warn',
+            'Products',
+          )
         if (!flat.count)
           throw new Error(
             classes
@@ -249,7 +277,7 @@ export function createProductRuns({
           },
         },
         {
-          transfer: [points.pos.buffer],
+          transfer: Array.isArray(points.pos) ? points.pos.map((c) => c.buffer) : [points.pos.buffer],
           onLog: (m, l, c) => log(m, l, c ?? 'Products'),
           onProgress: (d, t, lbl, f) => onProgress?.(d, t, lbl, f),
         },

@@ -110,10 +110,12 @@ GPS, GCPs, CRS products) and the **model frame**, a top-down view of the local m
 and its Local products.
 
 ## Memory
-A DEM holds a copy of the cloud's points (about 24 bytes each) and its grid within the
+A DEM holds a copy of the cloud's points (about 32 bytes each) and its grid within the
 memory budget (Settings ▸ Compute). If a build is refused, raise the budget, set a
 region, thin the cloud (Tools ▸ Point Cloud ▸ Filter) or use a coarser cell size. A
-streamed cloud is read only as finely as the cell size needs.
+cloud with an octree is read only as finely as the cell size needs; when that needs
+more than three quarters of the budget, the DEM reads an even, thinner sample, and the
+log warns that cells between its points are interpolated or left empty.
 
 ## Inspect before export
 Look for spikes, pits, extrapolated edges and bridges across gaps, and check the height

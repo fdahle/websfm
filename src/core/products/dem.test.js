@@ -11,6 +11,15 @@ import {
   createSupportOverview,
 } from './dem.js'
 import { SparsePoints } from '../sfm/sparsePoints.js'
+import { pointView } from './pointView.ts'
+
+// Float64 xyz split into chunks of k points (a power of two), the last one shorter:
+// the layout of a read past one buffer's wall (core/bufferLimit.js posChunks).
+const splitChunks = (pos, k) => {
+  const out = []
+  for (let o = 0; o < pos.length; o += 3 * k) out.push(pos.slice(o, o + 3 * k))
+  return out
+}
 
 describe('suggestGsd', () => {
   it('scales as √(area/n)', () => {
@@ -208,6 +217,14 @@ describe('coreExtent', () => {
     expect(e.inside).toBeGreaterThan(40000 * 0.99)
   })
 
+  it('finds the same core in positions split into chunks', () => {
+    const pts = []
+    for (let i = 0; i < 30000; i++) pts.push([rnd() * 20, rnd() * 20])
+    for (let i = 0; i < 3000; i++) pts.push([rnd() * 400 - 190, -20 - 2000 * rnd() ** 2])
+    const flat = pack(pts)
+    expect(coreExtent(splitChunks(flat, 1024), pts.length)).toEqual(coreExtent(flat, pts.length))
+  })
+
   it('loses nothing from a uniform cloud', () => {
     const pts = Array.from({ length: 20000 }, () => [rnd() * 100, rnd() * 50])
     const e = coreExtent(pack(pts), pts.length)
@@ -309,6 +326,40 @@ describe('rasterizeDemBlocks (a DEM past one plane, SAT-3)', () => {
     pos[3 * i + 2] = 50 + 10 * Math.sin(x / 9) + 5 * Math.cos(y / 7) + random()
   }
   const points = Array.from({ length: n }, (_, i) => ({ x: pos[3 * i], y: pos[3 * i + 1], z: pos[3 * i + 2] }))
+
+  it('reads positions split into chunks as it reads one buffer', async () => {
+    const opts = { gsd: 1.3, aggregate: 'max', fillMethod: 'idw', fillRadius: 3, maxGrid: Infinity }
+    const geom = demGeometry(points, opts)
+    const grid = async (p) => {
+      const out = new Float32Array(geom.width * geom.height)
+      const res = await rasterizeDemBlocks(
+        p,
+        n,
+        geom,
+        { ...opts, blockSize: 16 },
+        {
+          onBlock: ({ col0, row0, width, height, data }) => {
+            for (let r = 0; r < height; r++)
+              out.set(data.subarray(r * width, (r + 1) * width), (row0 + r) * geom.width + col0)
+          },
+        },
+      )
+      return { out, res }
+    }
+    const one = await grid(pos)
+    const split = await grid(splitChunks(pos, 512)) // 8 chunks, the last shorter
+    expect(split.res).toEqual(one.res)
+    expect(split.out).toEqual(one.out)
+    // A view over the chunks yields the same points in the same order.
+    const seen = [...pointView({ pos: splitChunks(pos, 512), count: n })].length
+    expect(seen).toBe(n)
+    let k = 0
+    for (const p of pointView({ pos: splitChunks(pos, 512) })) {
+      expect([p.x, p.y, p.z]).toEqual([pos[3 * k], pos[3 * k + 1], pos[3 * k + 2]])
+      k++
+    }
+    expect(k).toBe(n)
+  })
 
   it.each(['max', 'mean', 'median'])(
     'reproduces the single-plane grid exactly (%s, IDW radius 3)',
