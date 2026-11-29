@@ -36,3 +36,7 @@ reaching the GPU*). The traps below each cost a run before they were written dow
 - `systemd-run --scope` runs a bench outside the unit that started it: stopping that unit
   leaves the bench running; kill the bench's node process too. And never wait with
   `until ! pgrep -f "<pattern>"`: the waiting shell's own command line matches, so it never ends.
+- Never compare DEMs on a decimated read (rasterio `out_shape` with nearest, or overviews):
+  each raster picks a pixel up to (F−1)/2 source cells off its block's centre, so two DEMs
+  with different origins come out misregistered by metres, which fakes a horizontal shift
+  and inflates the error on slopes. Sample full-resolution windows, bilinear onto one grid.
