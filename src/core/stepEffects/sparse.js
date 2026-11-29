@@ -47,6 +47,7 @@ export function sparseEffects(
       calibration: "Off while adding images: every camera keeps the model's calibration.",
       rollingShutter: 'Off while adding images: the new cameras are solved as a global shutter.',
       cameraRig: 'Off while adding images: every new photo gets a pose of its own.',
+      refraction: "Off while adding images: the model's photos keep their correction, the new ones get none.",
     }
   }
   const register = !pairs
@@ -90,7 +91,14 @@ export function sparseEffects(
         `pose, each band at its lens offset to ${rig.reference || 'the reference band'}, refined from the photos; ` +
         "a band that matches nothing (thermal) takes its capture's pose." +
         (rigs.length > 1 ? ` (and ${plural(rigs.length - 1, 'other camera')})` : '')
-  return { register, ba, calibration, rollingShutter, cameraRig, splits: splitWarning(splits) }
+  const refraction =
+    s.atmosphericRefraction === 'off'
+      ? 'Off: every ray is taken as straight, as most software does.'
+      : !(s.baIterations > 0)
+        ? 'Not used: the correction is made inside bundle adjustment, which is off.'
+        : 'Once GCPs or camera positions place the model, each photo taken high above the ground has the bend of ' +
+          'the air removed ray by ray, oblique photos up to the horizon; drone photos are left as they are.'
+  return { register, ba, calibration, rollingShutter, cameraRig, refraction, splits: splitWarning(splits) }
 }
 
 // The steps' short facts for the dialog's step chain (≤ SHORT_MAX characters).
@@ -103,6 +111,7 @@ export function sparseShorts(s, { linkedImages = 0, pairs = 0, timedImages = 0, 
       calibration: "the model's",
       rollingShutter: 'off',
       cameraRig: 'off',
+      refraction: 'off',
     }
   const v = s.refineIntrinsics
   return {
@@ -111,6 +120,7 @@ export function sparseShorts(s, { linkedImages = 0, pairs = 0, timedImages = 0, 
     calibration: !ba ? 'not used' : v === 'none' ? 'off' : v === 'auto' ? 'auto' : v.replace(/,/g, ', '),
     rollingShutter: s.rollingShutter !== 'on' ? 'off' : timedImages < 3 ? 'no capture times' : 'readout estimated',
     cameraRig: !rigs.length ? 'no rig' : s.cameraRig === 'off' ? 'off' : `${plural(rigs[0].captures, 'capture')}`,
+    refraction: s.atmosphericRefraction === 'off' ? 'off' : !ba ? 'not used' : 'corrected',
   }
 }
 

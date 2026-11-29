@@ -148,7 +148,16 @@ async function recheckRegistrations({
 }
 
 export async function reconstructSingleModel(input, hooks = {}) {
-  const { images, pairs, settings = {}, gcps = [], cameraPriors = [], base = null, demHold = null } = input
+  const {
+    images,
+    pairs,
+    settings = {},
+    gcps = [],
+    cameraPriors = [],
+    base = null,
+    demHold = null,
+    refractionFrame = null,
+  } = input
   // What settles a planar seed twin (initPair.js, planarTwin.js): each photo's attitude
   // and position from its camera prior, in the survey frame, and the project's kind.
   const twinEvidence = () => {
@@ -656,6 +665,7 @@ export async function reconstructSingleModel(input, hooks = {}) {
       fixedCameras: extension?.fixed ?? null,
       rig,
       demHold,
+      refractionFrame: extension || cfg.atmosphericRefraction === 'off' ? null : refractionFrame,
     })
 
     // ── Incremental registration ───────────────────────────────────────────
@@ -877,6 +887,10 @@ export async function reconstructSingleModel(input, hooks = {}) {
       // An extension's lens is the model's (self-calibration is off for it).
       selfCalDistortion: extension ? (base.summary?.selfCalDistortion ?? []) : selfCal.distortionSummary(),
       fiducialTransforms,
+      // An extension keeps the model's refraction for the photos it holds fixed.
+      refraction: extension
+        ? (base.summary?.refraction ?? []).filter((r) => cameras.has(r.uuid))
+        : selfCal.refractionSummary().filter((r) => cameras.has(r.uuid)),
       initPairRecord: extension ? (base.summary?.initPair ?? null) : undefined,
     })
     // The photos still in the model, with how close to the floor each registered (the

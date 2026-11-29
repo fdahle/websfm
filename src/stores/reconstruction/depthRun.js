@@ -94,7 +94,7 @@ export function createDepthRun({
   }
   // One image's camera as the run hands it to the worker (plain arrays and objects).
   function depthCamera(uuid, cam, im, { frameModel, fidByUuid, rsWarps }) {
-    const { dist, selfCal } = frameModel(im)
+    const { dist, selfCal, refraction } = frameModel(im)
     return {
       R: cam.R.map((row) => [...row]),
       t: [...cam.t],
@@ -104,6 +104,8 @@ export function createDepthRun({
       fid: fidByUuid.get(uuid) ?? null,
       // Only when the photo has one, so a global-shutter camera's key is unchanged.
       ...(rsWarps?.get(uuid) ? { rs: structuredClone(rsWarps.get(uuid)) } : {}),
+      // Its atmospheric refraction (refraction.js), likewise only when it has one.
+      ...(refraction ? { refraction } : {}),
       // Keep valid depth maps compares the mask too (core/dense/depthReuse.js): its content
       // hash, known from the image record before the mask loads; a mask from before the
       // hash existed keys as present until it is next set.

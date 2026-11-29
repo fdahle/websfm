@@ -99,7 +99,10 @@ export function seedFromModel({ imgs, rawKp, base, Kmap, fiducialTransforms, cam
     // ingest's fit for a new one.
     const fiducial = baseCams.has(im.uuid) ? fm.fiducial : (fiducialTransforms.get(im.uuid) ?? null)
     if (fiducial) fiducialTransforms.set(im.uuid, fiducial)
-    const toPinhole = makeScanCentreToPinhole({ K, dist: fm.dist, selfCal: fm.selfCal, fiducial })
+    // The model's refraction for its own photos (the view they were solved in); a new
+    // photo is placed without one (an extension runs no survey-held solve).
+    const refraction = baseCams.has(im.uuid) ? fm.refraction : null
+    const toPinhole = makeScanCentreToPinhole({ K, dist: fm.dist, selfCal: fm.selfCal, fiducial, refraction })
     const own = saved.get(ids.img(im.uuid))
     if (own) {
       for (const kp of own.keys())

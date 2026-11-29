@@ -297,9 +297,9 @@ export function alignedPhotoGrid({ image, cam, frameModel = null, toMap, heightA
   const scanWidth = image?.meta?.width,
     scanHeight = image?.meta?.height
   if (!(scanWidth > 0) || !(scanHeight > 0)) return null
-  const { dist = null, selfCal = null, fiducial = null } = frameModel ?? {}
+  const { dist = null, selfCal = null, fiducial = null, refraction = null } = frameModel ?? {}
   const { width, height } = pinholeFrameSize({ meta: { width: scanWidth, height: scanHeight }, fiducial })
-  const toScan = makePinholeToMark({ K: cam.K, dist, selfCal, fiducial })
+  const toScan = makePinholeToMark({ K: cam.K, dist, selfCal, fiducial, refraction })
   return photoGroundGrid({ cam, width, height, toScan, scanWidth, scanHeight, toMap, heightAt, cells })
 }
 

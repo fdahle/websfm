@@ -47,6 +47,7 @@ import { capitalize, pluralize } from '../textFormat.js'
 import { demAnchors } from './demAnchors.js'
 import { demHoldSampler } from './demHoldGrid.js'
 import { frameFromSimilarity } from '../products/georef.js'
+import { refractionWarps } from './refraction.js'
 import { cameraCenter } from './geometry.js'
 import { splitCoarseTies, retriangulatePoints } from './coarseTies.js'
 import { filterTracks } from './tracks.js'
@@ -84,6 +85,9 @@ export function createBundleSession(ctx) {
     fixedCameras = null,
     rig = null,
     demHold = null,
+    // { earthRadius, metresPerUnit } of the survey frame the GCPs and camera positions
+    // are in (sparseRun.js), or null: the atmospheric refraction needs it.
+    refractionFrame = null,
   } = ctx
   const isFixed = (uuid) => !!fixedCameras?.has(uuid)
   // Defaults + rationale for these live in defaults.user.js (baIterations,
@@ -979,6 +983,87 @@ export function createBundleSession(ctx) {
     return result
   }
 
+  // ── Atmospheric refraction (refraction.js) ─────────────────────────────────────
+  // Once the model sits in the survey frame (`fit`, model → survey), each photo's
+  // height above the ground it sees and its vertical are known: its refraction warp is
+  // computed and removed from its view with the lens (selfCalFold.js setRefraction).
+  // Called at the start of every survey-held round, so the warps follow the poses; a
+  // photo whose warp hardly moved keeps its view. Returns whether any view moved (marks
+  // included: a caller holding triangulated GCPs builds them again).
+  let refractionLogged = false
+  function updateRefraction(fit) {
+    if (!refractionFrame || !fit || !(cfg.refractionMinShiftPx >= 0)) return false
+    // The datum height of the tie points each camera sees, its median their ground. A
+    // sample: a few thousand points per camera say as much as all of them.
+    const perCam = new Map()
+    for (const u of cameras.keys()) perCam.set(u, [])
+    const { scale, R: F, t: T } = fit
+    const Rearth = refractionFrame.earthRadius
+    const live = tracks.liveIds()
+    const step = Math.max(1, Math.floor(live.length / 200000))
+    for (let i = 0; i < live.length; i += step) {
+      const p = live[i]
+      const x = tracks.x(p),
+        y = tracks.y(p),
+        z = tracks.z(p)
+      const sx = scale * (F[0][0] * x + F[0][1] * y + F[0][2] * z) + T[0]
+      const sy = scale * (F[1][0] * x + F[1][1] * y + F[1][2] * z) + T[1]
+      const sz = scale * (F[2][0] * x + F[2][1] * y + F[2][2] * z) + T[2]
+      const h = sz + (sx * sx + sy * sy) / (2 * Rearth)
+      if (!Number.isFinite(h)) continue
+      tracks.forEachView(p, (vi) => {
+        const list = perCam.get(ids.uuid(vi))
+        if (list && list.length < 4000) list.push(h)
+      })
+    }
+    const groundHeights = new Map()
+    for (const [u, list] of perCam) {
+      if (list.length < 10) continue
+      list.sort((a, b) => a - b)
+      groundHeights.set(u, list[list.length >> 1])
+    }
+    const warps = refractionWarps({
+      cameras,
+      fit,
+      groundHeights,
+      earthRadius: Rearth,
+      metresPerUnit: refractionFrame.metresPerUnit ?? 1,
+      frameDims: (u) => selfCal.kFrameDims(imageByUuid(u)),
+      minShiftPx: cfg.refractionMinShiftPx,
+    })
+    const moved = selfCal.setRefraction(warps)
+    if (!moved.images) return false
+    const ws = [...warps.values()]
+    const range = (f) => {
+      const v = ws.map(f).sort((a, b) => a - b)
+      return [v[0], v[v.length - 1]]
+    }
+    const en = (v, d = 0) => v.toLocaleString('en', { maximumFractionDigits: d, minimumFractionDigits: d })
+    const [hLo, hHi] = range((w) => w.cameraM - w.groundM)
+    const [kLo, kHi] = range((w) => w.k * 1e6)
+    const [, sHi] = range((w) => w.shiftPx)
+    log(
+      `Atmospheric refraction ${refractionLogged ? 'updated' : 'removed'} on ${pluralize(ws.length, 'photo')} ` +
+        `${en(hLo)}–${en(hHi)} m above the ground they see (refraction coefficient ${en(kLo, 1)}–${en(kHi, 1)} µrad): ` +
+        `up to ${en(sHi, 2)} px at the frame edge, keypoints moved ${en(moved.shift, 2)} px on average` +
+        (ws.length < cameras.size
+          ? `; ${pluralize(cameras.size - ws.length, 'photo')} below ${cfg.refractionMinShiftPx} px left as they are`
+          : ''),
+      refractionLogged ? 'debug' : 'info',
+      'Sparse',
+    )
+    if (!refractionLogged)
+      for (const [u, w] of warps)
+        log(
+          `${imageByUuid(u)?.name ?? u}: refraction ${en(w.k * 1e6, 1)} µrad, camera ${en(w.cameraM)} m over ground ` +
+            `at ${en(w.groundM)} m, up to ${en(w.shiftPx, 2)} px`,
+          'debug',
+          'Sparse',
+        )
+    refractionLogged = true
+    return true
+  }
+
   async function runCameraPriorBundleAdjust() {
     if (!(
       cameraPriors.length >= cfg.cameraPriorBaMinCameras &&
@@ -999,6 +1084,8 @@ export function createBundleSession(ctx) {
         )
         return
       }
+      // Camera priors read no image positions: nothing to build again when views move.
+      updateRefraction(constrained.fit)
       prepareRollingShutter()
       const camList = uuidList.map((u) => cameras.get(u))
       const camIdxOf = new Map(uuidList.map((u, i) => [u, i]))
@@ -1108,10 +1195,15 @@ export function createBundleSession(ctx) {
       const sensorOfCam = uuidList.map((u) => sensorIntByUuid.get(u) ?? -1)
       const camIdxOf = new Map(uuidList.map((u, i) => [u, i]))
       const ptIds = heldIds()
-      const setup = await buildGcpAnchors({ cameras, qualifying, camIdxOf, firstPointIndex: ptIds.length })
+      let setup = await buildGcpAnchors({ cameras, qualifying, camIdxOf, firstPointIndex: ptIds.length })
       if (setup.error) {
         log(`GCP anchoring stopped (${setup.error})`, 'warn', 'Sparse')
         break
+      }
+      // The GCP marks moved with the views: triangulate them again.
+      if (updateRefraction(setup.fit)) {
+        const again = await buildGcpAnchors({ cameras, qualifying, camIdxOf, firstPointIndex: ptIds.length })
+        if (!again.error) setup = again
       }
       const { fit, frame, anchorPts, anchors } = setup
       // GCPs define the one project↔SfM similarity for all survey constraints
@@ -1300,7 +1392,9 @@ export function createBundleSession(ctx) {
       if (!(cameras.size >= 2 && tracks.liveCount() >= 10 && baIterations > 0)) return null
       const uuidList = [...cameras.keys()]
       const ptIds = heldIds()
-      const held = await frameNow(uuidList, ptIds.length)
+      let held = await frameNow(uuidList, ptIds.length)
+      // GCP marks moved with the views: place the model again.
+      if (held && updateRefraction(held.fit)) held = (await frameNow(uuidList, ptIds.length)) ?? held
       if (!held) {
         log(
           'Hold to a reference DEM skipped — the model needs three or more GCPs or camera positions to place it on the DEM',

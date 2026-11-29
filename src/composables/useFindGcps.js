@@ -308,9 +308,15 @@ export async function findGcpCandidates({
   const sourceImages = images.images.flatMap((image) => {
     const camera = cloud.cameras.get(image.uuid)
     if (!camera) return []
-    const { dist, selfCal, fiducial, filmMissing } = frameModel(image)
+    const { dist, selfCal, fiducial, refraction, filmMissing } = frameModel(image)
     if (filmMissing) return []
-    return [{ uuid: image.uuid, name: image.name, toScan: makePinholeToMark({ K: camera.K, dist, selfCal, fiducial }) }] // candidates become marks
+    return [
+      {
+        uuid: image.uuid,
+        name: image.name,
+        toScan: makePinholeToMark({ K: camera.K, dist, selfCal, fiducial, refraction }),
+      },
+    ] // candidates become marks
   })
   const toProject = (p) => transform(p, refRaster.crs, projects.currentCrs)
   let stable = null,

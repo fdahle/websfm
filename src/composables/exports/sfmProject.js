@@ -122,8 +122,14 @@ export function createSfmProjectExports({
         unmapped.push(im.name)
         continue
       }
-      if (!hasDistortion(f.dist) && !hasDistortion(f.selfCal) && !f.fiducial) continue
-      const toPinhole = makeScanCentreToPinhole({ K: im.K, dist: f.dist, selfCal: f.selfCal, fiducial: f.fiducial })
+      if (!hasDistortion(f.dist) && !hasDistortion(f.selfCal) && !f.fiducial && !f.refraction) continue
+      const toPinhole = makeScanCentreToPinhole({
+        K: im.K,
+        dist: f.dist,
+        selfCal: f.selfCal,
+        fiducial: f.fiducial,
+        refraction: f.refraction,
+      })
       const kps = asKeypoints(im.keypoints)
       const data = kps.data.slice()
       for (let k = 0; k < kps.length; k++) {
@@ -383,6 +389,7 @@ export function createSfmProjectExports({
             selfCal: frameModel(im).selfCal,
             fid,
             rs: rsWarps.get(uuid) ?? null,
+            refraction: frameModel(im).refraction ?? null,
             mode,
             maxDim,
             format,

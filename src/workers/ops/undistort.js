@@ -21,7 +21,7 @@ import {
 // core/products/undistort.js for the resampling); only pixel decode/encode is
 // worker-local, which is why `rasterize` is injected the same way dense gets it.
 export function makeUndistortOps({ rasterize }) {
-  // args: [{ url, K, dist, selfCal, fid, mode, maxDim, format, quality }]
+  // args: [{ url, K, dist, selfCal, fid, rs, refraction, mode, maxDim, format, quality }]
   //   K       — the BA-refined pinhole intrinsics for this image (native/canonical px)
   //   fid     — { A|transform, frame } for a film scan, else null
   //   mode    — 'crop' (largest all-valid rect, COLMAP blank_pixels=0) | 'full'
@@ -36,6 +36,7 @@ export function makeUndistortOps({ rasterize }) {
         selfCal = null,
         fid = null,
         rs = null,
+        refraction = null,
         mode = 'crop',
         maxDim = 0,
         format = 'jpeg',
@@ -61,7 +62,7 @@ export function makeUndistortOps({ rasterize }) {
       fiducial: fid,
       scale: outScale,
     })
-    const map = makeSampleMap({ K, dist, selfCal, fiducial: fid, rs, outScale, srcScale })
+    const map = makeSampleMap({ K, dist, selfCal, fiducial: fid, rs, refraction, outScale, srcScale })
 
     let data = resampleRgba(r, map, ow, oh)
 

@@ -360,7 +360,7 @@ export function createCloudExports({
           const im = imgByUuid.get(uuid)
           if (!im || !cam.K || !im.meta?.width || !im.meta?.height) return null
           const f = frameModel(im)
-          if (hasDistortion(f.dist) || f.selfCal || f.fiducial || f.filmMissing) warped++
+          if (hasDistortion(f.dist) || f.selfCal || f.fiducial || f.filmMissing || f.refraction) warped++
           return { name: im.name, R: cam.R, t: cam.t, K: cam.K, width: im.meta.width, height: im.meta.height }
         })
         .filter(Boolean)
@@ -368,7 +368,8 @@ export function createCloudExports({
       if (warped) {
         log(
           `transforms.json export: ${warped} of ${pluralize(transformImages.length, 'image')} ${warped === 1 ? 'is not a pinhole image' : 'are not pinhole images'} (lens ` +
-            'distortion, self-calibrated radial terms or a film scan), so their pixels would not match the cameras. ' +
+            'distortion, self-calibrated radial terms, atmospheric refraction or a film scan), so their pixels would not ' +
+            'match the cameras. ' +
             'Use Export ▸ Undistorted images, which writes the undistorted images with their own transforms.json.',
           'error',
           'Export',

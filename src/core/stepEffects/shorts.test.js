@@ -95,6 +95,7 @@ describe('step chain facts', () => {
       calibration: 'auto',
       rollingShutter: 'readout estimated',
       cameraRig: '556 captures',
+      refraction: 'corrected',
     })
     expect(SHORTS.dense.sample).toBe('every pixel')
     expect(SHORTS.dem.grid).toBe('≈ 8,452 × 6,120 px · 0.0312 m')

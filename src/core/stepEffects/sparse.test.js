@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sparseEffects, sparseModeEffect } from './sparse.js'
+import { sparseEffects, sparseShorts, sparseModeEffect } from './sparse.js'
 import { RECONSTRUCT_DEFAULTS } from '../defaults.user.js'
 
 const project = { linkedImages: 42, pairs: 300, sensors: 1, autoReason: null }
@@ -98,6 +98,22 @@ describe('rolling shutter effect', () => {
     expect(sparseEffects(on, { ...project, timedImages: 1 }).rollingShutter).toMatch(/only 1 image has a capture time/)
     expect(sparseEffects({ ...on, baIterations: 0 }, project).rollingShutter).toMatch(/^Not used/)
     expect(sparseEffects({ ...on, addToModel: true }, project).rollingShutter).toMatch(/^Off while adding images/)
+  })
+})
+
+describe('atmospheric refraction effect', () => {
+  it('says when the correction is made, or why not', () => {
+    expect(sparseEffects(RECONSTRUCT_DEFAULTS, project).refraction).toMatch(
+      /^Once GCPs or camera positions place the model, .* ray by ray, oblique photos up to the horizon; drone photos are left as they are\.$/,
+    )
+    expect(sparseShorts(RECONSTRUCT_DEFAULTS, project).refraction).toBe('corrected')
+    const off = { ...RECONSTRUCT_DEFAULTS, atmosphericRefraction: 'off' }
+    expect(sparseEffects(off, project).refraction).toMatch(/^Off: every ray is taken as straight/)
+    expect(sparseShorts(off, project).refraction).toBe('off')
+    expect(sparseEffects({ ...RECONSTRUCT_DEFAULTS, baIterations: 0 }, project).refraction).toMatch(/^Not used/)
+    expect(sparseEffects({ ...RECONSTRUCT_DEFAULTS, addToModel: true }, project).refraction).toMatch(
+      /^Off while adding images/,
+    )
   })
 })
 

@@ -12,7 +12,8 @@
 //
 // The chain is exactly the one workers/ops/dense.js applies to build its sample
 // map, and this module is where both get it from:
-//   canonical px →(self-cal bag, then any calibrated bag)→ distorted canonical
+//   canonical px →(atmospheric refraction, refraction.js, a photo high above the ground)
+//                →(self-cal bag, then any calibrated bag)→ distorted canonical
 //                →(canonicalToScan)→ scan px
 // The two distortion bags compose in that order because the self-cal fold happened
 // *after* ingest removed the calibrated one, so undoing them runs newest-first.
@@ -21,6 +22,7 @@ import { distortPixel, undistortPixel, hasDistortion, distortionOf } from './dis
 import { canonicalToScan, scanToCanonical } from './fiducials.js'
 import { toScaledPx, fromScaledPx, scaleAxes } from './geometry.js'
 import { rollingShutterPixel } from './rollingShutter.js'
+import { addRefraction, removeRefraction, hasRefraction } from './refraction.js'
 import { markToCentrePx, centreToMarkPx } from './pixelConvention.js'
 
 // Apply both distortion bags: ideal pinhole pixel → the pixel the lens recorded.
@@ -49,15 +51,16 @@ export function distortComposed(u, v, Kw, dist, selfCal) {
 //   dist     — calibrated lens bag removed at ingest (distortion.js distortionOf, or null)
 //   selfCal  — composed self-calibration bag from summary.selfCalDistortion (or null)
 //   fiducial — { A, frame } from summary.fiducialTransforms for this image (or null)
-export function makeCanonicalToScan({ K, dist = null, selfCal = null, fiducial = null } = {}) {
-  return makeSampleMap({ K, dist, selfCal, fiducial })
+//   refraction — the photo's refraction warp from summary.refraction (or null)
+export function makeCanonicalToScan({ K, dist = null, selfCal = null, fiducial = null, refraction = null } = {}) {
+  return makeSampleMap({ K, dist, selfCal, fiducial, refraction })
 }
 
 // Camera-frame (pinhole) pixel → mark pixel, for anything that produces or draws a
 // mark: GCP guides and estimates, Find-GCPs candidates. makeCanonicalToScan plus the
 // half-pixel convention shift (see markToCentrePx); always a function.
-export function makePinholeToMark({ K, dist = null, selfCal = null, fiducial = null } = {}) {
-  const toScan = makeCanonicalToScan({ K, dist, selfCal, fiducial })
+export function makePinholeToMark({ K, dist = null, selfCal = null, fiducial = null, refraction = null } = {}) {
+  const toScan = makeCanonicalToScan({ K, dist, selfCal, fiducial, refraction })
   return (u, v) => {
     const p = toScan ? toScan(u, v) : { x: u, y: v }
     return { x: centreToMarkPx(p.x), y: centreToMarkPx(p.y) }
@@ -82,6 +85,10 @@ export function makePinholeToMark({ K, dist = null, selfCal = null, fiducial = n
 // `rs`: a rolling-shutter photo's warp (rollingShutter.js rollingShutterWarps): the
 // output grid is the principal row's pose, so each pixel first moves to where the
 // photo recorded it, in the pinhole frame, before the lens.
+//
+// `refraction`: a photo's atmospheric refraction warp (refraction.js; the frame model's
+// `refraction`): each ray bends to where the photo recorded it, after the rolling
+// shutter and before the lens, as the sparse run removed it.
 export function makeSampleMap({
   K,
   dist = null,
@@ -90,15 +97,17 @@ export function makeSampleMap({
   outScale = 1,
   srcScale = 1,
   rs = null,
+  refraction = null,
 } = {}) {
   const needsDist = !!K && (hasDistortion(dist) || hasDistortion(selfCal))
   const needsRs = !!K && !!rs
+  const needsRefraction = !!K && hasRefraction(refraction)
   // Either scale may be per axis [sx, sy] (geometry.js scaleAxes): a raster resized to
   // a rounded size has slightly different factors per axis.
   const [ox, oy] = scaleAxes(outScale),
     [qx, qy] = scaleAxes(srcScale)
   const needsScale = ox !== 1 || oy !== 1 || qx !== 1 || qy !== 1
-  if (!needsDist && !fiducial && !needsScale && !needsRs) return null
+  if (!needsDist && !fiducial && !needsScale && !needsRs && !needsRefraction) return null
   return (u, v) => {
     // Into K's own (full-resolution canonical) frame — pixel-centre aligned
     // (geometry.js toScaledPx), the same convention scaleK uses.
@@ -106,6 +115,11 @@ export function makeSampleMap({
     let y = oy === 1 ? v : fromScaledPx(v, oy)
     if (needsRs) {
       const r = rollingShutterPixel(rs, K, x, y)
+      x = r.x
+      y = r.y
+    }
+    if (needsRefraction) {
+      const r = addRefraction(x, y, K, refraction)
       x = r.x
       y = r.y
     }
@@ -133,20 +147,21 @@ export { markToCentrePx, centreToMarkPx } from './pixelConvention.js'
 // the pinhole/canonical pixel the reconstructed cameras project into. Exactly the
 // steps ingest and the self-cal fold apply to keypoints, in order: mark → pixel-
 // centre convention, scan→canonical (film), remove the calibrated bag, remove the
-// composed self-cal bag. Triangulating raw marks against pinhole cameras instead is
+// composed self-cal bag, remove the atmospheric refraction. Triangulating raw marks against pinhole cameras instead is
 // off by the whole lens distortion — and on a film scan by the entire scan→canonical
 // affine. Never the identity (the half-pixel convention shift always applies).
-export function makeScanToPinhole({ K, dist = null, selfCal = null, fiducial = null } = {}) {
-  const toPinhole = makeScanCentreToPinhole({ K, dist, selfCal, fiducial })
+export function makeScanToPinhole({ K, dist = null, selfCal = null, fiducial = null, refraction = null } = {}) {
+  const toPinhole = makeScanCentreToPinhole({ K, dist, selfCal, fiducial, refraction })
   return (px, py) => toPinhole(markToCentrePx(px), markToCentrePx(py))
 }
 
 // The same chain for a position already in the pixel-centre convention: a keypoint as
 // detection stored it. Extending a saved model (extendModel.js) moves an image's
 // keypoints into the model's frame with it.
-export function makeScanCentreToPinhole({ K, dist = null, selfCal = null, fiducial = null } = {}) {
+export function makeScanCentreToPinhole({ K, dist = null, selfCal = null, fiducial = null, refraction = null } = {}) {
   const undoDist = !!K && hasDistortion(dist),
-    undoSelf = !!K && hasDistortion(selfCal)
+    undoSelf = !!K && hasDistortion(selfCal),
+    undoRefraction = !!K && hasRefraction(refraction)
   return (px, py) => {
     let x = px,
       y = py
@@ -162,6 +177,11 @@ export function makeScanCentreToPinhole({ K, dist = null, selfCal = null, fiduci
     }
     if (undoSelf) {
       const p = undistortPixel(x, y, K, selfCal)
+      x = p.x
+      y = p.y
+    }
+    if (undoRefraction) {
+      const p = removeRefraction(x, y, K, refraction)
       x = p.x
       y = p.y
     }
@@ -183,8 +203,8 @@ export function expectsFilmFrame(sensor) {
 // composed self-cal bag, the film transform.
 // Dense, exports, the GCP tools and the image overlays all need it, and copies
 // of this join had drifted (one normalised an all-zero self-cal bag, others
-// passed it raw). Returns image → { dist, selfCal, fiducial, filmMissing }.
-//   summary  — the sparse run summary ({ selfCalDistortion, fiducialTransforms })
+// passed it raw). Returns image → { dist, selfCal, fiducial, refraction, filmMissing }.
+//   summary  — the sparse run summary ({ selfCalDistortion, fiducialTransforms, refraction })
 //   sensors  — the sensor list (plain or reactive)
 // `summary` must be plain (a store passes toRaw of its reactive summary): the
 // fiducial records built here go to workers, and a Proxy cannot be posted.
@@ -211,6 +231,7 @@ function resolverFromSummary(summary, sensors) {
       { A: t.A ?? null, transform: t.transform ?? null, frame: t.frame },
     ]),
   )
+  const refractionByUuid = refractionMap(summary?.refraction)
   return (image) => {
     const sensor = image?.sensorId != null ? sensorById.get(image.sensorId) : null
     const sc =
@@ -220,6 +241,7 @@ function resolverFromSummary(summary, sensors) {
           ? selfCalByImage.get(image.uuid)
           : null
     const fiducial = image?.uuid != null ? (fidByUuid.get(image.uuid) ?? null) : null
+    const refraction = image?.uuid != null ? (refractionByUuid.get(image.uuid) ?? null) : null
     // A `full` row (and every `fisheye` row) is the run's whole solved lens
     // (selfCalFold.js): it replaces the sensor's, it does not compose on top of it.
     if (sc?.fisheye) {
@@ -227,6 +249,7 @@ function resolverFromSummary(summary, sensors) {
         dist: { fisheye: true, k1: sc.k1 || 0, k2: sc.k2 || 0, k3: sc.k3 || 0, k4: sc.k4 || 0 },
         selfCal: null,
         fiducial,
+        refraction,
         filmMissing: false,
       }
     }
@@ -236,6 +259,7 @@ function resolverFromSummary(summary, sensors) {
         dist: lens.k1 || lens.k2 || lens.k3 || lens.p1 || lens.p2 ? lens : null,
         selfCal: null,
         fiducial,
+        refraction,
         filmMissing: expectsFilmFrame(sensor) && !fiducial,
       }
     }
@@ -244,10 +268,19 @@ function resolverFromSummary(summary, sensors) {
       dist: sensor ? distortionOf(sensor) : null,
       selfCal,
       fiducial,
+      refraction,
       filmMissing: expectsFilmFrame(sensor) && !fiducial,
     }
   }
 }
+
+// The refraction rows of a summary or a calibration (refraction.js warps) by photo.
+const refractionMap = (rows) =>
+  new Map(
+    (rows ?? [])
+      .filter((r) => r?.uuid != null && hasRefraction(r))
+      .map((r) => [r.uuid, { up: [...r.up], k: r.k, cameraM: r.cameraM, groundM: r.groundM }]),
+  )
 
 // A camera group's key in a calibration snapshot: its sensor, or a sensorless image.
 const groupKeyOf = (image) => (image?.sensorId != null ? `sensor:${image.sensorId}` : `image:${image?.uuid}`)
@@ -255,7 +288,7 @@ const groupKeyOf = (image) => (image?.sensorId != null ? `sensor:${image.sensorI
 // A sparse cloud's calibration: for every camera group of `images` ([{ uuid, sensorId }],
 // the cloud's registered images), the frame model the run's join gives it now — the whole
 // lens (`dist`), an older run's radial correction on top of it (`selfCal`, null for a
-// lens solved whole) — and the film transforms of those images. The cloud keeps it, so
+// lens solved whole) — and the film transforms and refraction warps of those images. The cloud keeps it, so
 // what draws the cloud no longer depends on the sensor table or on which run wrote the
 // project summary last. Plain data (it is saved with the cloud and posted to workers).
 //   resolve  — the join to snapshot (makeFrameModelResolver over a run's summary)
@@ -263,6 +296,7 @@ const groupKeyOf = (image) => (image?.sensorId != null ? `sensor:${image.sensorI
 export function calibrationSnapshot({ resolve, images = [], source = 'run' }) {
   const groups = new Map()
   const fiducialTransforms = []
+  const refraction = []
   for (const image of images) {
     const fm = resolve(image)
     const key = groupKeyOf(image)
@@ -274,8 +308,9 @@ export function calibrationSnapshot({ resolve, images = [], source = 'run' }) {
       })
     }
     if (fm.fiducial) fiducialTransforms.push({ uuid: image.uuid, ...structuredClone(fm.fiducial) })
+    if (fm.refraction) refraction.push({ uuid: image.uuid, ...fm.refraction, up: [...fm.refraction.up] })
   }
-  return { groups: [...groups.values()], fiducialTransforms, source }
+  return { groups: [...groups.values()], fiducialTransforms, ...(refraction.length ? { refraction } : {}), source }
 }
 
 /**
@@ -326,6 +361,7 @@ function resolverFromCalibration(calibration, sensors) {
       { A: t.A ?? null, transform: t.transform ?? null, frame: t.frame },
     ]),
   )
+  const refractionByUuid = refractionMap(calibration.refraction)
   return (image) => {
     const sensor = image?.sensorId != null ? sensorById.get(image.sensorId) : null
     const fiducial = image?.uuid != null ? (fidByUuid.get(image.uuid) ?? null) : null
@@ -335,6 +371,7 @@ function resolverFromCalibration(calibration, sensors) {
       dist: g ? g.dist : sensor ? distortionOf(sensor) : null,
       selfCal: g ? g.selfCal : null,
       fiducial,
+      refraction: image?.uuid != null ? (refractionByUuid.get(image.uuid) ?? null) : null,
       filmMissing: expectsFilmFrame(sensor) && !fiducial,
     }
   }

@@ -85,6 +85,15 @@ thermal, still gets its pose from its capture. **One pose per photo** solves eac
 image on its own; use it only for cameras that are not rigidly mounted together.
 Experimental: not yet checked on a real flight.
 
+## Atmospheric refraction
+<!-- param: atmosphericRefraction default: Correct -->
+Photos taken high above the ground see every point a little farther from the vertical
+than it is ([atmospheric refraction](help:atmospheric-refraction)). **Correct** removes
+this ray by ray once GCPs or camera positions place the model, oblique photos up to the
+horizon; depth maps, orthophoto and texture follow. Drone photos are left as they are.
+Choose **Off** if a block with its lens held fixed fits its check points worse with it:
+another error may then be hiding behind the refraction.
+
 ## Check the result
 Cameras should follow the capture path, most images should register, and the points
 should have a coherent shape. The log reports the run's own checks: a focal length

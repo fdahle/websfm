@@ -34,7 +34,7 @@ const { gpuAgreeMin: GPU_AGREE_MIN, gpuCheckCoverage: GPU_CHECK_COVERAGE } = TEX
 // in shares of the views. Each per-view step is independent, and both are mostly photo
 // work (decodes, lens maps), so the shares run side by side.
 //
-// views: [{ uuid, name, url, R, t, K, width, height, dist, selfCal, fiducial, mask, exposure, weight? }]
+// views: [{ uuid, name, url, R, t, K, width, height, dist, selfCal, fiducial, rs, refraction, mask, exposure, weight? }]
 //   K — the camera's full-resolution pinhole K; width/height — the photo in scan pixels
 //   (a film scan's pinhole frame is its canonical frame, fiducial.frame).
 export function makeTextureOps({ rasterize } = {}) {
@@ -278,7 +278,17 @@ function viewHooks(views, settings, rasterize, log, { quietGpu = false } = {}) {
   const toPhotoOf = (vi) => {
     if (!maps.has(vi)) {
       const v = views[vi]
-      maps.set(vi, makeSampleMap({ K: v.K, dist: v.dist, selfCal: v.selfCal, fiducial: v.fiducial, rs: v.rs ?? null }))
+      maps.set(
+        vi,
+        makeSampleMap({
+          K: v.K,
+          dist: v.dist,
+          selfCal: v.selfCal,
+          fiducial: v.fiducial,
+          rs: v.rs ?? null,
+          refraction: v.refraction ?? null,
+        }),
+      )
     }
     return maps.get(vi)
   }
@@ -379,6 +389,7 @@ function viewHooks(views, settings, rasterize, log, { quietGpu = false } = {}) {
         selfCal: v.selfCal,
         fiducial: v.fiducial,
         rs: v.rs ?? null,
+        refraction: v.refraction ?? null,
         outScale: scale,
         srcScale: r.scaleXY ?? r.scale,
       })

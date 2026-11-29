@@ -38,7 +38,7 @@ const isOutOfMemory = (err) =>
 
 // The ortho's source photos (plan-ortho-mosaic O1). `images` comes from the store, one
 // per depth map: { uuid, name, url, K (the camera's full-resolution K), dist, selfCal,
-// fiducial }. Returns orthorectifyStreamed's loadImage(mi, map): the photo decoded at
+// fiducial, rs, refraction }. Returns orthorectifyStreamed's loadImage(mi, map): the photo decoded at
 // native resolution plus the depth-map-pixel → photo-pixel map, built exactly as dense
 // built the depth map (same makeSampleMap chain; the map's K fixes its working scale).
 // Null when there are no photos; a photo that fails to decode falls back to the
@@ -69,6 +69,7 @@ function makePhotoLoader(images, rasterize, emit) {
         selfCal: im.selfCal,
         fiducial: im.fiducial,
         rs: im.rs ?? null,
+        refraction: im.refraction ?? null,
         outScale,
         srcScale: r.scaleXY ?? r.scale,
       })

@@ -428,6 +428,7 @@ export function createCloudEdits({
         summary.value = {
           selfCalDistortion: summary.value?.selfCalDistortion ?? [],
           fiducialTransforms: summary.value?.fiducialTransforms ?? [],
+          refraction: summary.value?.refraction ?? [],
         }
       healthDirty.value++
       reconStatus.value = 'done'

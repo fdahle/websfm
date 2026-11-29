@@ -258,6 +258,14 @@ export const RECONSTRUCT_DEFAULTS = {
   // only when it lowers the reprojection error and stays a physical time (SFM_TUNING
   // rollingShutterMinGain, rollingShutterMaxTauS; bundleSession.js readout trial).
   rollingShutter: 'on',
+  // 'on' | 'off': remove the atmospheric refraction from each photo once GCPs or camera
+  // positions place the model (core/sfm/refraction.js), per ray against the vertical, so
+  // oblique photos are right to the horizon. Drone photos are left as they are
+  // (SFM_TUNING refractionMinShiftPx). A setting, not always on: on a film block with its
+  // lens held fixed it uncovered another, opposite error and bent the block further past
+  // its control (CHANGELOG ▸ Atmospheric refraction); with self-calibration it changed
+  // nothing measured.
+  atmosphericRefraction: 'on',
   // 'on' | 'off': a multispectral camera's photos of one trigger share one pose, each
   // band at its lens offset (core/sfm/rigModel.js). Acts only on band photos (MicaSense);
   // the lenses are rigidly mounted, so a pose per band photo only adds unknowns.

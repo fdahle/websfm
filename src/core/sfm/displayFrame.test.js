@@ -13,6 +13,7 @@ import {
   withFocalSigma,
 } from './displayFrame.js'
 import { fitFiducialAffine, canonicalFrame } from './fiducials.js'
+import { addRefraction } from './refraction.js'
 
 const K = { fx: 3000, fy: 3000, cx: 2000, cy: 1500 }
 const dist = { k1: -0.08, k2: 0.01, k3: 0, p1: 0.0005, p2: -0.0003 }
@@ -263,5 +264,70 @@ describe('withFocalSigma: a model keeps how well its focal was fixed', () => {
     expect('focalSigmaPx' in calibration.groups[1]).toBe(false)
     expect('focalSigmaPx' in calibration.groups[2]).toBe(false)
     expect(withFocalSigma(null, summary)).toBe(null)
+  })
+})
+
+describe('atmospheric refraction in the frame chain', () => {
+  const refraction = {
+    up: [0.1, -0.6, -0.79].map((v, _, a) => v / Math.hypot(...a)),
+    k: 3e-4,
+    cameraM: 9000,
+    groundM: 0,
+  }
+
+  it('is undone exactly by the reverse chain, with any lens and film frame', () => {
+    for (const model of [{ refraction }, { dist, refraction }, { dist, selfCal, fiducial, refraction }]) {
+      const toMark = makePinholeToMark({ K, ...model }),
+        toPin = makeScanToPinhole({ K, ...model })
+      for (const [u, v] of [
+        [100, 100],
+        [2000, 1500],
+        [3900, 2900],
+      ]) {
+        const m = toMark(u, v)
+        const p = toPin(m.x, m.y)
+        expect(p.x).toBeCloseTo(u, 6)
+        expect(p.y).toBeCloseTo(v, 6)
+      }
+    }
+  })
+
+  it('moves a sample after the rolling shutter and before the lens', () => {
+    const map = makeSampleMap({ K, dist, refraction })
+    const plain = makeSampleMap({ K, dist })
+    const bent = addRefraction(3000, 2500, K, refraction)
+    const want = plain(bent.x, bent.y)
+    const got = map(3000, 2500)
+    expect(got.x).toBeCloseTo(want.x, 9)
+    expect(got.y).toBeCloseTo(want.y, 9)
+    // Refraction alone is a real map, not the identity.
+    expect(makeSampleMap({ K, refraction })).not.toBeNull()
+  })
+
+  it("comes from the run summary and survives the cloud's calibration snapshot", () => {
+    const sensors = [{ id: 's1' }]
+    const summary = { refraction: [{ uuid: 'a', ...refraction }] }
+    const resolve = makeFrameModelResolver({ summary, sensors })
+    expect(resolve({ uuid: 'a', sensorId: 's1' }).refraction).toEqual(refraction)
+    expect(resolve({ uuid: 'b', sensorId: 's1' }).refraction).toBeNull()
+    const calibration = calibrationSnapshot({
+      resolve,
+      images: [
+        { uuid: 'a', sensorId: 's1' },
+        { uuid: 'b', sensorId: 's1' },
+      ],
+    })
+    expect(calibration.refraction).toEqual([{ uuid: 'a', ...refraction }])
+    const again = makeFrameModelResolver({ calibration, sensors })
+    expect(again({ uuid: 'a', sensorId: 's1' }).refraction).toEqual(refraction)
+    expect(again({ uuid: 'b', sensorId: 's1' }).refraction).toBeNull()
+    // A cloud without refraction keeps its snapshot as it was.
+    expect(
+      'refraction' in
+        calibrationSnapshot({
+          resolve: makeFrameModelResolver({ summary: {}, sensors }),
+          images: [{ uuid: 'a', sensorId: 's1' }],
+        }),
+    ).toBe(false)
   })
 })

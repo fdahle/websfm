@@ -467,6 +467,14 @@ export const REFERENCES = {
     venue: 'U.S. Geological Survey Professional Paper 1395',
     doi: '10.3133/pp1395',
   },
+  // ── The atmosphere ──
+  edlen1966: {
+    authors: ['Bengt Edlén'],
+    year: 1966,
+    title: 'The refractive index of air',
+    venue: 'Metrologia 2(2), 71–80',
+    doi: '10.1088/0026-1394/2/2/002',
+  },
 }
 
 // An author is "Given names Surname", or "Surname, Given names" when the surname has

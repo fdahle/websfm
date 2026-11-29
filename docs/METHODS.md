@@ -50,6 +50,7 @@ guide (`src/guide/`) and glossary (`src/glossary/`). Parameters are named as in
   - [6.8 Scale constraints](#68-scale-constraints)
   - [6.9 Control candidates from a reference orthophoto or DEM](#69-control-candidates-from-a-reference-orthophoto-or-dem)
   - [6.10 DEM co-registration to a reference DEM](#610-dem-co-registration-to-a-reference-dem)
+  - [6.11 Atmospheric refraction](#611-atmospheric-refraction)
 - [7. Dense multi-view stereo](#7-dense-multi-view-stereo)
   - [7.1 Depth maps](#71-depth-maps)
   - [7.2 Method: Fast and Full](#72-method-fast-and-full)
@@ -1474,6 +1475,54 @@ in centred, scaled position, fitted on cells within 3 NMAD (twice). Results go t
   rotation (2 mrad for 2 m/km); a quadratic surface cannot be, and is refused here. A
   sparse rebuild drops the correction.
 
+### 6.11 Atmospheric refraction
+
+`core/sfm/refraction.js`. A ray from the ground to a camera high above it bends in the
+thinning air; the camera records each point farther from the vertical than the straight
+line to it. Near the vertical the bend is the classical dα = K·tan α, with
+K = (1/(H − h))∫ₕᴴ (n(z) − n(H)) dz: flat layers, Snell's law to first order in n − 1
+(Bertram's K to within a few percent at aircraft heights, without its fitted constants).
+n(z) − 1 = 79.0·10⁻⁶·P/T (dry air at 550 nm, Edlén 1966) in the ISO 2533 standard
+atmosphere.
+
+Flat layers fall short far from the vertical (2 % at 80°, 6 % at 84°, a third at 87° for
+a camera at 6.8 km), so the bend that is applied is traced through spherical layers:
+Bouguer's invariant n·r·sin z = c along the ray, the central angle
+φ = ∫ c/(r·√(n²r² − c²)) dr (substituting r = r_g + t², which makes a grazing ray's turning
+point finite), the chord's nadir angle α = atan(r_g·sin φ / (r_c − r_g·cos φ)). Each photo
+gets a table of 129 recorded angles θ from the vertical to the ray that grazes its ground
+(denser toward it), with bend/tan interpolated over θ (recorded → true) and over α
+(true → recorded); the inverse is made exact by a secant solve on the forward table.
+Rays past the grazing ray keep its bend. A unit test checks the table against an
+independent Euler trace through spherical layers to 1 % out to 87°.
+
+The correction is per ray, in the camera frame, about the local vertical at the camera,
+so an oblique photo (nadir off its centre or off the frame) gets the right amount and
+direction everywhere, which no lens term about the principal point can give it. A warp is
+{ up (camera frame), k, cameraM, groundM }:
+- **computed** by `bundleSession.js updateRefraction` at the start of every survey-held
+  round (camera positions, GCPs, the DEM hold), from the model → survey similarity of that
+  round: the camera's height above the datum (survey z plus the tangent-plane drop
+  (x² + y²)/2R), the median datum height of the tie points it sees, and its vertical
+  (survey up leaning by (x, y)/R). A photo whose largest shift over the frame stays below
+  `refractionMinShiftPx` (0.05 px) gets none, so drone blocks are untouched;
+- **removed** last in the self-cal fold (`selfCalFold.js setRefraction`), after the lens,
+  from the keypoints and GCP marks, about the photo's K; the BA's recorded-pixel frame
+  (`lensFrame`) re-distorts that view, so a self-calibrating solve fits the lens to
+  refraction-free rays. A warp that moves by less than 10⁻³ keeps the photo's view;
+- **applied** after the rolling shutter and before the lens in `displayFrame.js
+  makeSampleMap` (depth maps, orthophoto, texture, undistorted-image export) and undone
+  in `makeScanCentreToPinhole` (GCP tools, exports of keypoints, extending a model). The
+  warps live in the run summary and the cloud's calibration (`refraction`), and in the
+  depth-map reuse key.
+
+Without control in the run there is no vertical or height, and no correction. Photos added
+to a saved model keep the model's warps for its own photos and get none of their own.
+Sparse Model ▸ Atmospheric refraction (`atmosphericRefraction`, on by default) turns it off:
+on a vertical film block with its lens held to the certificate, removing the refraction made
+the bend past the last GCP column worse (an opposite, larger radial error left uncovered);
+with the lens self-calibrated it changed nothing.
+
 ---
 
 ## 7. Dense multi-view stereo
@@ -2243,6 +2292,7 @@ Report's *Methods and references*). A unit test keeps this section in step with 
 - Chen, Y. & Medioni, G. (1992). Object modelling by registration of multiple range images. Image and Vision Computing 10(3), 145–155. https://doi.org/10.1016/0262-8856(92)90066-C
 - Chum, O. & Matas, J. (2005). Matching with PROSAC – progressive sample consensus. IEEE Conference on Computer Vision and Pattern Recognition (CVPR). https://doi.org/10.1109/CVPR.2005.221
 - DeTone, D., Malisiewicz, T. & Rabinovich, A. (2018). SuperPoint: self-supervised interest point detection and description. CVPR Workshops. https://doi.org/10.1109/CVPRW.2018.00060
+- Edlén, B. (1966). The refractive index of air. Metrologia 2(2), 71–80. https://doi.org/10.1088/0026-1394/2/2/002
 - Fischler, M. A. & Bolles, R. C. (1981). Random sample consensus: a paradigm for model fitting with applications to image analysis and automated cartography. Communications of the ACM 24(6), 381–395. https://doi.org/10.1145/358669.358692
 - Galliani, S., Lasinger, K. & Schindler, K. (2015). Massively parallel multiview stereopsis by surface normal diffusion. IEEE International Conference on Computer Vision (ICCV). https://doi.org/10.1109/ICCV.2015.106
 - Graves, A., Fernández, S., Gomez, F. & Schmidhuber, J. (2006). Connectionist temporal classification: labelling unsegmented sequence data with recurrent neural networks. International Conference on Machine Learning (ICML), 369–376. https://doi.org/10.1145/1143844.1143891

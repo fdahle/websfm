@@ -205,8 +205,8 @@ function canonicalToScanFor(img, cam) {
     summary: toRaw(reconstructionStore.summary),
     sensors: sensors.value,
   })
-  const { dist, selfCal, fiducial } = resolve(img)
-  return makeCanonicalToScan({ K: cam.K, dist, selfCal, fiducial })
+  const { dist, selfCal, fiducial, refraction } = resolve(img)
+  return makeCanonicalToScan({ K: cam.K, dist, selfCal, fiducial, refraction })
 }
 
 // Estimated scene "up" from the reconstruction's camera poses — passed to Viewer3D so

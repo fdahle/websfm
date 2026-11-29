@@ -6,6 +6,7 @@
 
 import { buildMaskLookup } from '../../utils/maskCanvas.js'
 import { hasDistortion } from '../../core/sfm/distortion.js'
+import { hasRefraction } from '../../core/sfm/refraction.js'
 import { makeSampleMap } from '../../core/sfm/displayFrame.js'
 import {
   resampleRgba,
@@ -35,10 +36,11 @@ export const gridScale = (r) => r.scaleXY ?? r.scale
 // (utils/image.js pyramidSource) — an object would stringify to one shared tag.
 export const srcKey = (u) => (typeof u === 'string' ? u : (u?.key ?? String(u)))
 
-// Any distortion to remove (calibrated OR self-calibrated), or a rolling-shutter
-// photo to move onto its principal row's pose (`rs`, RSH-4)?
-export function hasAnyDistortion(dist, selfCal, rs = null) {
-  return hasDistortion(dist) || hasDistortion(selfCal) || !!rs
+// Any distortion to remove (calibrated OR self-calibrated), a rolling-shutter
+// photo to move onto its principal row's pose (`rs`, RSH-4), or atmospheric refraction
+// (refraction.js)?
+export function hasAnyDistortion(dist, selfCal, rs = null, refraction = null) {
+  return hasDistortion(dist) || hasDistortion(selfCal) || !!rs || hasRefraction(refraction)
 }
 
 // Remove lens distortion from a working-resolution raster. Kfull is the
@@ -51,9 +53,17 @@ export function hasAnyDistortion(dist, selfCal, rs = null) {
 // (0/1 LUT of canvas pixels off the photo) and, like every undistorted raster,
 // `undist` = { map, sw, sh } to move a photo-space mask the same way (undistortedMask).
 // `photo` = { width, height } of the full-resolution photo.
-export function undistortRaster(r, Kfull, dist, selfCal, photo = null, rs = null) {
-  if (!hasAnyDistortion(dist, selfCal, rs)) return r
-  const base = makeSampleMap({ K: Kfull, dist, selfCal, rs, outScale: gridScale(r), srcScale: gridScale(r) })
+export function undistortRaster(r, Kfull, dist, selfCal, photo = null, rs = null, refraction = null) {
+  if (!hasAnyDistortion(dist, selfCal, rs, refraction)) return r
+  const base = makeSampleMap({
+    K: Kfull,
+    dist,
+    selfCal,
+    rs,
+    refraction,
+    outScale: gridScale(r),
+    srcScale: gridScale(r),
+  })
   const canvas = !hasDistortion(selfCal) && photo ? fisheyeCanvas(Kfull, dist, photo.width, photo.height) : null
   if (!canvas) {
     // An ordinary lens on its own grid: a barrel-distorted photo's undistorted corners
@@ -107,18 +117,19 @@ export async function undistortedMask(mask, r) {
 // inverted (output canonical px → sample the scan). The canonical working grid
 // is sized so its long side ≈ maxDim (matching non-film rasters). Returns a
 // raster carrying what the mask warp needs (scanDims, fid, canonK, dist).
-export function filmSampleMap(canonK, dist, fid, cScale, scanScale, selfCal) {
+export function filmSampleMap(canonK, dist, fid, cScale, scanScale, selfCal, refraction = null) {
   return makeSampleMap({
     K: canonK,
     dist,
     selfCal,
+    refraction,
     fiducial: fid,
     outScale: cScale,
     srcScale: scanScale,
   })
 }
 
-export function warpFilmRaster(r, canonK, dist, fid, maxDim, selfCal) {
+export function warpFilmRaster(r, canonK, dist, fid, maxDim, selfCal, refraction = null) {
   const { width: sw, height: sh } = r
   const scanScale = gridScale(r)
   const { frame } = fid
@@ -126,7 +137,8 @@ export function warpFilmRaster(r, canonK, dist, fid, maxDim, selfCal) {
   const { width: ow, height: oh } = pinholeFrameSize({ fiducial: fid, scale: cScale })
   const useDist = hasDistortion(dist) ? dist : null
   const useSelf = hasDistortion(selfCal) ? selfCal : null
-  const map = filmSampleMap(canonK, useDist, fid, cScale, scanScale, useSelf)
+  const useRefraction = hasRefraction(refraction) ? refraction : null
+  const map = filmSampleMap(canonK, useDist, fid, cScale, scanScale, useSelf, useRefraction)
   return {
     // The canonical grid is defined by cScale on both axes (the map above), so K
     // scales uniformly; only the scan it samples has rounded per-axis factors.
@@ -139,6 +151,7 @@ export function warpFilmRaster(r, canonK, dist, fid, maxDim, selfCal) {
     canonK,
     dist: useDist,
     selfCal: useSelf,
+    refraction: useRefraction,
     scanDims: { w: sw, h: sh, scale: scanScale },
   }
 }
@@ -148,7 +161,7 @@ export function warpFilmRaster(r, canonK, dist, fid, maxDim, selfCal) {
 export async function filmMaskLut(mask, r) {
   const sd = r.scanDims
   const scanLut = await buildMaskLookup(mask, sd.w, sd.h)
-  const map = filmSampleMap(r.canonK, r.dist, r.fid, r.scale, sd.scale, r.selfCal)
+  const map = filmSampleMap(r.canonK, r.dist, r.fid, r.scale, sd.scale, r.selfCal, r.refraction)
   return resampleMaskLut(scanLut, sd.w, sd.h, map, r.width, r.height)
 }
 
@@ -247,6 +260,7 @@ export function createRasterCache({ rasterize, images, order, srcUuidsByImg, max
         selfCal: im.selfCal || null,
         fid: im.fid || null,
         rs: im.rs || null,
+        refraction: im.refraction || null,
         photo: im.width > 0 && im.height > 0 ? { width: im.width, height: im.height } : null,
       },
     ]),
@@ -275,9 +289,9 @@ export function createRasterCache({ rasterize, images, order, srcUuidsByImg, max
     const meta = metaByUrl.get(url)
     if (meta?.fid) {
       // Film scan: warp into the canonical frame (composes calibrated + self-cal).
-      r = warpFilmRaster(r, meta.K, meta.dist, meta.fid, maxDim, meta.selfCal)
-    } else if (meta?.dist || meta?.selfCal || meta?.rs) {
-      r = undistortRaster(r, meta.K, meta.dist, meta.selfCal, meta.photo, meta.rs)
+      r = warpFilmRaster(r, meta.K, meta.dist, meta.fid, maxDim, meta.selfCal, meta.refraction)
+    } else if (meta?.dist || meta?.selfCal || meta?.rs || meta?.refraction) {
+      r = undistortRaster(r, meta.K, meta.dist, meta.selfCal, meta.photo, meta.rs, meta.refraction)
     }
     // A greyscale raster (a film scan) is held as its one channel: four bytes a
     // pixel for every raster still needed filled the tab's buffer pool on a film

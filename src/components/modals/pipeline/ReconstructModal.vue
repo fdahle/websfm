@@ -87,10 +87,10 @@ const canExtend = computed(() => props.modelCameras > 0 && !props.extendBlocker)
 const mode = ref(
   prefillAdd === false ? 'rebuild' : canExtend.value && !props.groundControlAdjustment ? 'add' : 'rebuild',
 )
-const modes = [
-  { id: 'add', label: 'Add to the model' },
-  { id: 'rebuild', label: 'Rebuild' },
-]
+const modes = computed(() => [
+  { id: 'add', label: t('sparse.modes.add') },
+  { id: 'rebuild', label: t('sparse.modes.rebuild') },
+])
 const modeSettings = computed(() => ({
   ...settings.value,
   addToModel: mode.value === 'add',
@@ -106,9 +106,9 @@ const modeEffect = computed(() =>
 )
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    minMatchesForRegistration: { label: 'Min correspondences', min: 6, max: 500, integer: true },
-    reprjThreshold: { label: 'Reprojection threshold', min: 0.5, max: 20 },
-    baIterations: { label: 'Bundle adjustment iterations', min: 0, max: 200, integer: true },
+    minMatchesForRegistration: { label: t('sparse.minMatches'), min: 6, max: 500, integer: true },
+    reprjThreshold: { label: t('sparse.reprj'), min: 0.5, max: 20 },
+    baIterations: { label: t('sparse.baIterations'), min: 0, max: 200, integer: true },
   }),
 )
 
@@ -127,18 +127,22 @@ const { baseId, activePreset, selectPreset } = usePresetSettings({
 })
 
 // Self-calibration: short <option> labels + a hint that explains the selected mode
-// (the long prose lives here, one selection at a time, instead of overflowing the option).
-const SELF_CAL_HINTS = {
-  'auto':
-    'Per camera group: one with a calibrated lens keeps it; the others solve focal + k1, then k2 / principal point / k3 (k4 on a four-term fisheye) as their own photos allow. Fixed ticks in the Sensors table are always held. Best for EXIF-only cameras and film scans.',
-  'none': 'Trust the sensor table as-is; bundle adjustment does not touch intrinsics.',
-  'f': 'Solve one shared focal length per sensor.',
-  'f,cxcy': 'Solve focal length and principal point per sensor.',
-  'f,k1': 'Solve focal length and the first radial distortion coefficient.',
-  'f,cxcy,k1,k2,k3': 'Solve focal, principal point and all three radial coefficients (needs many well-spread views).',
-  'f,cxcy,k1,k2,k3,k4':
-    'Solve focal, principal point and all four fisheye terms of a Fisheye (k1–k4) lens; on any other lens the same as k1,k2,k3.',
-}
+// (the long prose lives in sparse.selfCalHint, one selection at a time, instead of
+// overflowing the option). Each mode's catalogue key.
+const SELF_CAL_MODES = [
+  ['auto', 'auto'],
+  ['none', 'none'],
+  ['f', 'f'],
+  ['f,cxcy', 'fcxcy'],
+  ['f,k1', 'fk1'],
+  ['f,cxcy,k1,k2,k3', 'fcxcyk123'],
+  ['f,cxcy,k1,k2,k3,k4', 'fcxcyk1234'],
+]
+const selfCalKey = (v) => SELF_CAL_MODES.find(([m]) => m === v)?.[1] ?? null
+// Why a setting of the run cannot change now (its control's title), or null.
+const fixedReason = computed(() =>
+  adding.value ? t('sparse.fixedWhileAdding') : !(settings.value.baIterations > 0) ? t('sparse.needsBa') : null,
+)
 // What each step does to this project (core/stepEffects/sparse.js). U2 derives
 // nothing to override for self-calibration — `auto` resolves per project inside
 // core/sfm/sfm.js — but it knows WHICH branch this project takes, so the step says it.
@@ -182,26 +186,24 @@ provideStepLayout('sparse-reconstruction')
 </script>
 
 <template>
-  <ModalShell
-    :title="props.groundControlAdjustment ? 'Adjust with Ground Control' : 'Sparse Reconstruction'"
-    @close="emit('close')"
-  >
+  <ModalShell :title="props.groundControlAdjustment ? t('sparse.titleGcp') : t('sparse.title')" @close="emit('close')">
     <template #actions>
       <SettingsPresetsMenu :dialog="dialog" />
     </template>
-    <p v-if="props.groundControlAdjustment" class="adjust-intro">
-      Rebuild the sparse model with the eligible GCPs included in bundle adjustment. When it succeeds, the model will
-      automatically be fitted to the project CRS.
-    </p>
-    <SettingsGroup v-if="props.modelCameras > 0 && !props.groundControlAdjustment" title="Model">
+    <p v-if="props.groundControlAdjustment" class="adjust-intro">{{ t('sparse.adjustIntro') }}</p>
+    <SettingsGroup v-if="props.modelCameras > 0 && !props.groundControlAdjustment" :title="t('sparse.model')">
       <SettingsField>
-        <template #label><FieldHelp op="sparse-reconstruction" param="addToModel">Mode</FieldHelp></template>
+        <template #label
+          ><FieldHelp op="sparse-reconstruction" param="addToModel">{{ t('sparse.mode') }}</FieldHelp></template
+        >
         <SegmentedControl v-model="mode" :options="modes" />
         <template #hint>{{ modeEffect }}</template>
       </SettingsField>
       <SettingsField v-if="adding" label-for="existingCameras">
         <template #label
-          ><FieldHelp op="sparse-reconstruction" param="existingCameras">Existing cameras</FieldHelp></template
+          ><FieldHelp op="sparse-reconstruction" param="existingCameras">{{
+            t('sparse.existingCameras')
+          }}</FieldHelp></template
         >
         <select
           id="existingCameras"
@@ -210,9 +212,9 @@ provideStepLayout('sparse-reconstruction')
           :disabled="blocked"
           :title="blocked ? extendBlocker : null"
         >
-          <option value="auto">Auto (recommended)</option>
-          <option value="fixed">Fixed</option>
-          <option value="refined">Refined</option>
+          <option value="auto">{{ t('sparse.existing.auto') }}</option>
+          <option value="fixed">{{ t('sparse.existing.fixed') }}</option>
+          <option value="refined">{{ t('sparse.existing.refined') }}</option>
         </select>
       </SettingsField>
     </SettingsGroup>
@@ -235,20 +237,16 @@ provideStepLayout('sparse-reconstruction')
       @select="selectPreset"
     />
 
-    <SettingsStep step="1" title="Register images" :effect="effects.register" :more="2">
+    <SettingsStep step="1" :title="t('sparse.step.register')" :effect="effects.register" :more="2">
       <template #tuning>
-        <SettingsField
-          label-for="minMatches"
-          unit="pts"
-          hint="Minimum 3D–2D pairs required to register a new camera via PnP."
-        >
+        <SettingsField label-for="minMatches" :unit="t('sparse.pts')" :hint="t('sparse.minMatchesHint')">
           <template #label>
             <FieldHelp
               op="sparse-reconstruction"
               param="minMatchesForRegistration"
               :value="settings.minMatchesForRegistration"
               :default-value="RECONSTRUCT_DEFAULTS.minMatchesForRegistration"
-              >Min correspondences</FieldHelp
+              >{{ t('sparse.minMatches') }}</FieldHelp
             >
           </template>
           <input
@@ -263,19 +261,14 @@ provideStepLayout('sparse-reconstruction')
           />
         </SettingsField>
 
-        <SettingsField
-          label-for="reprj"
-          unit="detection px"
-          hint="Inlier threshold for camera-pose RANSAC. Lower = stricter. Measured at
-                the detection resolution, so it scales automatically on downscaled images."
-        >
+        <SettingsField label-for="reprj" :unit="t('sparse.detectionPx')" :hint="t('sparse.reprjHint')">
           <template #label>
             <FieldHelp
               op="sparse-reconstruction"
               param="reprjThreshold"
               :value="settings.reprjThreshold"
               :default-value="RECONSTRUCT_DEFAULTS.reprjThreshold"
-              >Reprojection threshold</FieldHelp
+              >{{ t('sparse.reprj') }}</FieldHelp
             >
           </template>
           <input
@@ -294,23 +287,20 @@ provideStepLayout('sparse-reconstruction')
 
     <SettingsStep
       step="2"
-      title="Bundle adjustment"
+      :title="t('sparse.step.ba')"
       :effect="effects.ba"
       :inactive="!(settings.baIterations > 0)"
       :more="1"
     >
       <template #tuning>
-        <SettingsField
-          label-for="baIter"
-          hint="Bundle-adjustment iterations per pass. 0 skips bundle adjustment — and with it self-calibration."
-        >
+        <SettingsField label-for="baIter" :hint="t('sparse.baIterationsHint')">
           <template #label>
             <FieldHelp
               op="sparse-reconstruction"
               param="baIterations"
               :value="settings.baIterations"
               :default-value="RECONSTRUCT_DEFAULTS.baIterations"
-              >Bundle adjustment iterations</FieldHelp
+              >{{ t('sparse.baIterations') }}</FieldHelp
             >
           </template>
           <input
@@ -329,7 +319,7 @@ provideStepLayout('sparse-reconstruction')
 
     <SettingsStep
       step="3"
-      title="Self-calibration"
+      :title="t('sparse.step.calibration')"
       :effect="effects.calibration"
       :inactive="adding || !(settings.baIterations > 0) || settings.refineIntrinsics === 'none'"
       :more="1"
@@ -337,7 +327,7 @@ provideStepLayout('sparse-reconstruction')
       <template #tuning>
         <SettingsField label-for="refineIntr">
           <template #label>
-            <FieldHelp op="sparse-reconstruction" param="refineIntrinsics">Self-calibration</FieldHelp>
+            <FieldHelp op="sparse-reconstruction" param="refineIntrinsics">{{ t('sparse.selfCal') }}</FieldHelp>
           </template>
           <!-- Self-calibration happens inside bundle adjustment; with 0 iterations it never runs. -->
           <select
@@ -345,83 +335,88 @@ provideStepLayout('sparse-reconstruction')
             v-model="settings.refineIntrinsics"
             class="field-input field-select"
             :disabled="adding || !(settings.baIterations > 0)"
-            :title="
-              adding
-                ? 'Fixed while adding images to the model: Rebuild to change it'
-                : !(settings.baIterations > 0)
-                  ? 'Needs bundle adjustment: set its iterations above 0'
-                  : null
-            "
+            :title="fixedReason"
           >
-            <option value="auto">Auto (recommended)</option>
-            <option value="none">Off — use sensor table</option>
-            <option value="f">Focal length</option>
-            <option value="f,cxcy">Focal + principal point</option>
-            <option value="f,k1">Focal + radial k1</option>
-            <option value="f,cxcy,k1,k2,k3">Focal + principal point + k1,k2,k3</option>
-            <option value="f,cxcy,k1,k2,k3,k4">Focal + principal point + k1–k4 (fisheye)</option>
+            <option v-for="[value, key] in SELF_CAL_MODES" :key="value" :value="value">
+              {{ t(`sparse.selfCalOption.${key}`) }}
+            </option>
           </select>
-          <template #hint>{{ SELF_CAL_HINTS[settings.refineIntrinsics] ?? '' }}</template>
+          <template #hint>{{
+            selfCalKey(settings.refineIntrinsics)
+              ? t(`sparse.selfCalHint.${selfCalKey(settings.refineIntrinsics)}`)
+              : ''
+          }}</template>
         </SettingsField>
       </template>
     </SettingsStep>
 
     <SettingsStep
       step="4"
-      title="Rolling shutter"
+      :title="t('sparse.step.rollingShutter')"
       experimental="rollingShutter"
       :effect="effects.rollingShutter"
       :inactive="adding || !(settings.baIterations > 0) || settings.rollingShutter !== 'on'"
     >
       <SettingsField label-for="rollingShutter">
         <template #label>
-          <FieldHelp op="sparse-reconstruction" param="rollingShutter">Rolling shutter</FieldHelp>
+          <FieldHelp op="sparse-reconstruction" param="rollingShutter">{{ t('sparse.rollingShutter') }}</FieldHelp>
         </template>
         <select
           id="rollingShutter"
           v-model="settings.rollingShutter"
           class="field-input field-select"
           :disabled="adding || !(settings.baIterations > 0)"
-          :title="
-            adding
-              ? 'Fixed while adding images to the model: Rebuild to change it'
-              : !(settings.baIterations > 0)
-                ? 'Needs bundle adjustment: set its iterations above 0'
-                : null
-          "
+          :title="fixedReason"
         >
-          <option value="off">Off</option>
-          <option value="on">Estimate the readout time</option>
+          <option value="off">{{ t('sparse.rollingShutterOption.off') }}</option>
+          <option value="on">{{ t('sparse.rollingShutterOption.on') }}</option>
         </select>
       </SettingsField>
     </SettingsStep>
 
     <SettingsStep
       step="5"
-      title="Camera rig"
+      :title="t('sparse.step.rig')"
       experimental="cameraRig"
       :effect="effects.cameraRig"
       :inactive="adding || !cameraRigs.length || settings.cameraRig === 'off'"
     >
       <SettingsField label-for="cameraRig">
         <template #label>
-          <FieldHelp op="sparse-reconstruction" param="cameraRig">Multispectral rig</FieldHelp>
+          <FieldHelp op="sparse-reconstruction" param="cameraRig">{{ t('sparse.rig') }}</FieldHelp>
         </template>
         <select
           id="cameraRig"
           v-model="settings.cameraRig"
           class="field-input field-select"
           :disabled="adding || !cameraRigs.length"
-          :title="
-            adding
-              ? 'Fixed while adding images to the model: Rebuild to change it'
-              : !cameraRigs.length
-                ? 'No multispectral camera rig among the images'
-                : null
-          "
+          :title="adding ? t('sparse.fixedWhileAdding') : !cameraRigs.length ? t('sparse.noRig') : null"
         >
-          <option value="on">One pose per capture</option>
-          <option value="off">One pose per photo</option>
+          <option value="on">{{ t('sparse.rigOption.on') }}</option>
+          <option value="off">{{ t('sparse.rigOption.off') }}</option>
+        </select>
+      </SettingsField>
+    </SettingsStep>
+
+    <SettingsStep
+      step="6"
+      :title="t('sparse.step.refraction')"
+      :effect="effects.refraction"
+      :inactive="adding || !(settings.baIterations > 0) || settings.atmosphericRefraction === 'off'"
+    >
+      <SettingsField label-for="atmosphericRefraction">
+        <template #label>
+          <FieldHelp op="sparse-reconstruction" param="atmosphericRefraction">{{ t('sparse.refraction') }}</FieldHelp>
+        </template>
+        <select
+          id="atmosphericRefraction"
+          v-model="settings.atmosphericRefraction"
+          class="field-input field-select"
+          :disabled="adding || !(settings.baIterations > 0)"
+          :title="fixedReason"
+        >
+          <option value="on">{{ t('sparse.refractionOption.on') }}</option>
+          <option value="off">{{ t('sparse.refractionOption.off') }}</option>
         </select>
       </SettingsField>
     </SettingsStep>
@@ -429,14 +424,16 @@ provideStepLayout('sparse-reconstruction')
     <template #footer>
       <ShowAdvancedSettings />
 
-      <button class="btn" @click="emit('close')">Cancel</button>
+      <button class="btn" @click="emit('close')">{{ t('sparse.cancel') }}</button>
       <button
         class="btn btn-primary"
         :disabled="!numbers.valid || blocked"
         :title="blocked ? modeEffect : numbers.reason"
         @click="run"
       >
-        {{ props.groundControlAdjustment ? 'Adjust & Georeference' : adding ? 'Add Images' : 'Run Reconstruction' }}
+        {{
+          props.groundControlAdjustment ? t('sparse.run.gcp') : adding ? t('sparse.run.add') : t('sparse.run.rebuild')
+        }}
       </button>
     </template>
   </ModalShell>

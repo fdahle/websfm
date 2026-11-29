@@ -12,6 +12,7 @@ import { distortPixel } from './distortion.js'
 import { packMatchPairs, Uint32PairList } from './matchCodec.js'
 import { canonicalFrame } from './fiducials.js'
 import { rigRotation } from '../sensors/rig.js'
+import { apparentDirection, refractionK } from './refraction.js'
 
 export function mulberry32(seed) {
   return () => {
@@ -97,6 +98,13 @@ const NADIR = [
  *                                        only, or with nothing (`pairs: false`, a thermal band)
  * @param {number} [o.altitudeStep]      odd strips flown this many metres higher (default 0:
  *                                        one flying height, 60 m, ±1.5 m)
+ * @param {number} [o.tiltDeg]          every camera tilted this far off the nadir about its own x
+ *                                        axis (default 0): an oblique block, the strips looking
+ *                                        in turn one way and the other
+ * @param {object} [o.refraction]         { metresPerUnit }: the keypoints and marks are recorded
+ *                                        through the standard atmosphere (refraction.js), the
+ *                                        scene's units taken as that many metres, each ray bent
+ *                                        by the K of its own point's height
  * @param {object} [o.coarse]             { frac, scale, shift }: that share of the terrain points
  *                                        is found at a coarse keypoint scale (`scale`× the fine
  *                                        1.0–1.2 px), its keypoints moved radially about the
@@ -125,6 +133,8 @@ export function aerialBlock({
   rig = null,
   coarse = null,
   altitudeStep = 0,
+  tiltDeg = 0,
+  refraction = null,
 }) {
   const rng = mulberry32(seed)
   const gauss = () => {
@@ -177,7 +187,7 @@ export function aerialBlock({
           H + (r % 2) * altitudeStep + gauss() * 1.5,
         ]
         const tilt = mul(rotZ((r % 2 ? Math.PI : 0) + gauss() * 0.05), mul(rotX(gauss() * 0.06), rotY(gauss() * 0.06)))
-        const R = mul(T(tilt), NADIR)
+        const R = tiltDeg ? mul(rotX((-tiltDeg * Math.PI) / 180), mul(T(tilt), NADIR)) : mul(T(tilt), NADIR)
         const t = mv(R, C).map((v) => -v)
         cams.push({ uuid: `${prefix}${String(cams.length).padStart(3, '0')}`, block: bi, R, t, C })
       }
@@ -203,15 +213,17 @@ export function aerialBlock({
 
   const minX = Math.min(...cams.map((c) => c.C[0])) - 40,
     maxX = Math.max(...cams.map((c) => c.C[0])) + 40
-  const minY = Math.min(...cams.map((c) => c.C[1])) - 35,
-    maxY = Math.max(...cams.map((c) => c.C[1])) + 35
+  // An oblique block sees the ground ahead of and behind its strips.
+  const reach = tiltDeg ? H * Math.tan((tiltDeg * Math.PI) / 180) : 0
+  const minY = Math.min(...cams.map((c) => c.C[1])) - 35 - reach,
+    maxY = Math.max(...cams.map((c) => c.C[1])) + 35 + reach
   const world = []
   const nTotal = nPoints * blockSpecs.length
   while (world.length < nTotal) {
     const X = minX + rng() * (maxX - minX),
       Y = minY + rng() * (maxY - minY)
     // Only keep points near some camera (blocks can be far apart).
-    if (!cams.some((c) => Math.abs(c.C[0] - X) < 50 && Math.abs(c.C[1] - Y) < 40)) continue
+    if (!cams.some((c) => Math.abs(c.C[0] - X) < 50 && Math.abs(c.C[1] - Y) < 40 + reach)) continue
     const Z = 3 * Math.sin(X / 20) * Math.cos(Y / 15) + 1.5 * Math.sin(X / 7 + Y / 9) + gauss() * 0.3
     world.push([X, Y, Z])
   }
@@ -222,6 +234,21 @@ export function aerialBlock({
     return d
   })
 
+  // With `refraction`, which points a photo sees is decided on the straight rays and
+  // the bend applied after: the scene draws the same random numbers with and without it,
+  // so the two differ by the refraction alone.
+  // Each ray bent by its own point's height, to 10 m: one bend table per camera and band.
+  const warps = new Map()
+  const refractionOf = (cam, z) => {
+    const m = refraction.metresPerUnit
+    const g = Math.round((z * m) / 10) * 10
+    const key = `${cam.uuid}|${g}`
+    if (!warps.has(key)) {
+      const up = [cam.R[0][2], cam.R[1][2], cam.R[2][2]]
+      warps.set(key, { up, k: refractionK(cam.C[2] * m, g), cameraM: cam.C[2] * m, groundM: g })
+    }
+    return warps.get(key)
+  }
   const project = (cam, X) => {
     const c = mv(cam.R, X).map((v, i) => v + cam.t[i])
     if (c[2] <= 0.5) return null
@@ -229,7 +256,9 @@ export function aerialBlock({
       v = (Ktrue.fy * c[1]) / c[2] + Ktrue.cy
     const d = distortPixel(u, v, Ktrue, dist)
     if (d.x < 8 || d.y < 8 || d.x > meta.width - 8 || d.y > meta.height - 8) return null
-    return d
+    if (!refraction) return d
+    const b = apparentDirection(c, refractionOf(cam, X[2]))
+    return distortPixel((Ktrue.fx * b[0]) / b[2] + Ktrue.cx, (Ktrue.fy * b[1]) / b[2] + Ktrue.cy, Ktrue, dist)
   }
 
   // Drawn only with `coarse`, so every other scene keeps its random sequence.
@@ -406,7 +435,10 @@ export function aerialBlock({
   for (let g = 0; g < gcps; g++) {
     // Spread the GCPs over the first block.
     const cam = cams[Math.floor(((g + 0.5) / gcps) * rows * cols)]
-    const X = [cam.C[0] + gauss() * 4, cam.C[1] + gauss() * 4, 0]
+    // Under the camera, or where an oblique one looks: its axis on the ground.
+    const ax = [cam.R[2][0], cam.R[2][1], cam.R[2][2]]
+    const at = tiltDeg ? cam.C.map((v, i) => v - (ax[i] * cam.C[2]) / ax[2]) : cam.C
+    const X = [at[0] + gauss() * 4, at[1] + gauss() * 4, 0]
     X[2] = 3 * Math.sin(X[0] / 20) * Math.cos(X[1] / 15) + 1.5 * Math.sin(X[0] / 7 + X[1] / 9)
     const observations = []
     for (const c of cams) {

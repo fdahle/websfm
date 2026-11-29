@@ -141,6 +141,7 @@ export const WORKFLOW_BLOCKS = [
         options: ['auto', 'none', 'f', 'f,cxcy', 'f,k1', 'f,cxcy,k1,k2,k3', 'f,cxcy,k1,k2,k3,k4'],
       },
       { key: 'baIterations', label: 'BA iterations', type: 'number', min: 1 },
+      { key: 'atmosphericRefraction', label: 'Atmospheric refraction', type: 'select', options: ['on', 'off'] },
     ],
   ),
   // Between Sparse and Dense, as in the ribbon: a GCP adjustment invalidates

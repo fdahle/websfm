@@ -567,7 +567,7 @@ export function createProductRuns({
         } catch {
           continue
         } // falls back to map colour
-        const { dist, selfCal, fiducial } = frameModel(im)
+        const { dist, selfCal, fiducial, refraction } = frameModel(im)
         photos.push({
           uuid: m.uuid,
           name: im.name,
@@ -577,6 +577,7 @@ export function createProductRuns({
           selfCal,
           fiducial,
           rs: rsWarps.get(m.uuid) ?? null,
+          refraction: refraction ?? null,
           exposure: exposureOf(im.meta),
         })
       }

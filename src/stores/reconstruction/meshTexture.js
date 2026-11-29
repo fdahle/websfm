@@ -111,7 +111,7 @@ export function createMeshTexture({
         unready++
         continue
       }
-      const { dist, selfCal, fiducial } = frameModel(im)
+      const { dist, selfCal, fiducial, refraction } = frameModel(im)
       views.push({
         uuid: im.uuid,
         name: im.name,
@@ -126,6 +126,7 @@ export function createMeshTexture({
         selfCal,
         fiducial,
         rs: rsWarps.get(im.uuid) ?? null,
+        refraction: refraction ?? null,
         exposure: exposureOf(im.meta),
         mask: settings.useMasks !== false ? (im.mask?.blob ?? null) : null,
       })

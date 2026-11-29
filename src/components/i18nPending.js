@@ -96,7 +96,6 @@ export const I18N_PENDING = [
   'src/components/modals/pipeline/DepthMapsModal.vue',
   'src/components/modals/pipeline/DetectFeaturesModal.vue',
   'src/components/modals/pipeline/MatchFeaturesModal.vue',
-  'src/components/modals/pipeline/ReconstructModal.vue',
   'src/components/modals/pipeline/WorkflowBuilderModal.vue',
   'src/components/modals/products/ClipRasterModal.vue',
   'src/components/modals/products/ContoursModal.vue',

@@ -11,6 +11,10 @@
 // the lens itself, Brown k1–k3 and p1/p2 or a fisheye's k1–k4, and an accepted solve
 // re-derives the view from the record (`fold`). Nothing is corrected on top of an
 // earlier correction, and the lens the summary stores is the one the solve found.
+// A photo high above the ground also has its atmospheric refraction removed, last, in
+// the pinhole frame about its K (refraction.js): `setRefraction` gives the photos their
+// warps once the model is placed in a survey frame (bundleSession.js), and every view
+// derived after that carries them.
 // A rational lens (k4–k6) is not a solver model: its group keeps the calibrated lens,
 // solves in the pinhole view, and self-calibrates its K only.
 //
@@ -24,6 +28,7 @@
 import { undistortPixel, undistortKeypoint, distortionOf, coeffsForModel } from './distortion.js'
 import { mapPositions } from './keypointSet.js'
 import { undistortBrownPixels } from './reconstruction.js'
+import { removeRefraction } from './refraction.js'
 import { capitalize, pluralize } from '../textFormat.js'
 
 const kChanged = (a, b) => a.fx !== b.fx || a.fy !== b.fy || a.cx !== b.cx || a.cy !== b.cy
@@ -85,6 +90,8 @@ export function createSelfCalFold({
     imgsBySelfCalGroup.get(key).push(img)
   }
   const imgByUuid = new Map(imgs.map((img) => [img.uuid, img]))
+  // Each photo's atmospheric refraction warp (refraction.js), removed from its view last.
+  const refractionByUuid = new Map() // uuid → { up, k, cameraM, groundM }
 
   // Each group's lens: the sensor's, replaced by every accepted solve that refines it.
   // The BA's recorded-pixel observations, the view and the summary all read it here.
@@ -140,7 +147,7 @@ export function createSelfCalFold({
   for (const img of imgs) recordOf(img)
 
   // Re-derive `entries`' ([{ img, Kc }], one group) keypoints and marks from their
-  // record through `lens` about each image's new K. Brown and rational lenses go to the
+  // record through `lens` about each image's new K, then without its refraction. Brown and rational lenses go to the
   // crate in one call (its thread pool in the threaded build); a fisheye, and the JS path
   // before the wasm has loaded, map per point. Returns the keypoints' summed shift from
   // the view they replace (px) and their count.
@@ -188,12 +195,15 @@ export function createSelfCalFold({
         }
         view = { n: rec.kp.n, xy, scale: rec.kp.scale ?? null, rgb: rec.kp.rgb, hasColor: rec.kp.hasColor }
       } else view = mapPositions(rec.kp, (x, y) => undistortKeypoint(x, y, Kc, bag))
+      const w = refractionByUuid.get(img.uuid)
+      if (w) view = mapPositions(view, (x, y) => removeRefraction(x, y, Kc, w))
       moved(img.kp, view)
       img.kp = view
       let m = 0
       moveGcpObs(img.uuid, () => {
         const p = rec.marks[m++]
-        return bag ? undistortPixel(p[0], p[1], Kc, bag) : { x: p[0], y: p[1] }
+        const q = bag ? undistortPixel(p[0], p[1], Kc, bag) : { x: p[0], y: p[1] }
+        return w ? removeRefraction(q.x, q.y, Kc, w) : q
       })
     })
     return { shift, n, images: withRecord.length }
@@ -243,9 +253,10 @@ export function createSelfCalFold({
               }
         if (!own) continue
         const Kc = { fx: own.fx, fy: own.fy, cx: own.cx, cy: own.cy }
-        // The view depends on K only through the lens: a lens-free image's view is its
-        // record whatever its K.
-        if (changedLens || (k && kChanged(k, Kc) && anyTerm(lensAfter))) rebuild.push({ img, Kc })
+        // The view depends on K only through the lens and the refraction: a photo with
+        // neither has its record for its view whatever its K.
+        if (changedLens || (k && kChanged(k, Kc) && (anyTerm(lensAfter) || refractionByUuid.has(img.uuid))))
+          rebuild.push({ img, Kc })
         if (k) Kmap.set(img.uuid, { ...k, ...Kc, k1: 0, k2: 0, k3: 0, p1: 0, p2: 0 })
       }
       if (changedLens) {
@@ -291,5 +302,55 @@ export function createSelfCalFold({
     })
   }
 
-  return { groupOf: selfCalGroupOf, kFrameDims, fold, distortionSummary, lensOf, baLensOf }
+  // ── Atmospheric refraction ──────────────────────────────────────────────────────
+  // Give the photos their refraction warps (Map uuid → { up, k, cameraM, groundM }, refraction.js
+  // refractionWarps; a photo not in it has none) and re-derive the view of every photo
+  // whose warp changed. A warp that moved by less than `tolerance` (relative in k,
+  // radians in the vertical) is kept as it was: the photo's view stays the same.
+  // Returns { images, shift (mean keypoint move, px), n }.
+  function setRefraction(warps, { tolerance = 1e-3 } = {}) {
+    const same = (a, b) =>
+      !!a &&
+      !!b &&
+      Math.abs(a.k - b.k) <= tolerance * Math.max(a.k, b.k) &&
+      Math.hypot(a.up[0] - b.up[0], a.up[1] - b.up[1], a.up[2] - b.up[2]) <= tolerance
+    const byGroup = new Map()
+    for (const img of imgs) {
+      const before = refractionByUuid.get(img.uuid) ?? null
+      const next = warps.get(img.uuid) ?? null
+      if ((!before && !next) || same(before, next)) continue
+      if (next)
+        refractionByUuid.set(img.uuid, { up: [...next.up], k: next.k, cameraM: next.cameraM, groundM: next.groundM })
+      else refractionByUuid.delete(img.uuid)
+      const K = Kmap.get(img.uuid)
+      if (!K) continue
+      const key = selfCalGroupOf(img.uuid)
+      if (!byGroup.has(key)) byGroup.set(key, [])
+      byGroup.get(key).push({ img, Kc: { fx: K.fx, fy: K.fy, cx: K.cx, cy: K.cy } })
+    }
+    let images = 0,
+      shift = 0,
+      n = 0
+    for (const [key, entries] of byGroup) {
+      const r = rebuildViews(entries, groupLens(key))
+      images += r.images
+      shift += r.shift
+      n += r.n
+    }
+    return { images, shift: shift / Math.max(1, n), n }
+  }
+  // The warps as the run summary's `refraction` rows (runRecord.js assembleSummary).
+  const refractionSummary = () =>
+    [...refractionByUuid].map(([uuid, w]) => ({ uuid, up: [...w.up], k: w.k, cameraM: w.cameraM, groundM: w.groundM }))
+
+  return {
+    groupOf: selfCalGroupOf,
+    kFrameDims,
+    fold,
+    distortionSummary,
+    lensOf,
+    baLensOf,
+    setRefraction,
+    refractionSummary,
+  }
 }

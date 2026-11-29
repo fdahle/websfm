@@ -1,4 +1,5 @@
 import { ensureProjection, isGeographic, metresPerCrsUnit, transform } from '../../core/crs.js'
+import { WGS84_A, WGS84_F } from '../../core/constants.js'
 import { isGroundControl } from '../../core/io/gcp.js'
 import { isImageEnabled, disabledUuids } from '../../core/imageEnabled.js'
 import { precisionFromGcp } from '../../core/gcpAccuracy.js'
@@ -194,7 +195,14 @@ export function createSparseRun({
         'Poses',
       )
     }
-    return { gcps, cameraPriors, surveyFrame }
+    // The frame the atmospheric refraction reads heights and the vertical from
+    // (refraction.js): the survey frame, or the geographic positions' own metric frame.
+    const refractionFrame = surveyFrame
+      ? { earthRadius: surveyFrame.R, metresPerUnit: metresPerCrsUnit(crs) ?? 1 }
+      : isGeographic(crs) && cameraPriors.length
+        ? { earthRadius: (2 * WGS84_A + WGS84_A * (1 - WGS84_F)) / 3, metresPerUnit: 1 }
+        : null
+    return { gcps, cameraPriors, surveyFrame, refractionFrame }
   }
 
   // The camera positions with their heights in the GCPs' vertical datum, when both sets
@@ -760,6 +768,7 @@ export function createSparseRun({
         // GCP anchors + camera priors in one survey frame (surveyConstraintInput).
         gcps: survey.gcps,
         cameraPriors: survey.cameraPriors,
+        refractionFrame: survey.refractionFrame ?? null,
         // An aerial project's photos look down: the planar seed twin's fallback rule.
         sceneType: projects.currentSceneType ?? null,
         ...(demHold ? { demHold } : {}),
@@ -776,6 +785,7 @@ export function createSparseRun({
                   JSON.stringify({
                     selfCalDistortion: toRaw(summary.value)?.selfCalDistortion ?? [],
                     fiducialTransforms: toRaw(summary.value)?.fiducialTransforms ?? [],
+                    refraction: toRaw(summary.value)?.refraction ?? [],
                     initPair: toRaw(summary.value)?.initPair ?? null,
                   }),
                 ),

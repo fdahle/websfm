@@ -406,6 +406,7 @@ export function assembleSummary({
   remainingComponents,
   selfCalDistortion,
   fiducialTransforms,
+  refraction = [],
   // An extension has no seed pair of its own: the model's record, as it was.
   initPairRecord,
 }) {
@@ -490,6 +491,17 @@ export function assembleSummary({
       A: t.A,
       transform: t.transform,
       frame: t.frame,
+    })),
+    // Each photo's atmospheric refraction warp (refraction.js): { uuid, up (the vertical
+    // in the camera frame), k (rad), cameraM, groundM (m above the datum) }, removed from its keypoints with the lens, and
+    // added back with it wherever a raster or a mark is mapped to the photo
+    // (displayFrame.js makeFrameModelResolver). Empty when no photo needed one.
+    refraction: refraction.map((r) => ({
+      uuid: r.uuid,
+      up: [...r.up],
+      k: r.k,
+      cameraM: r.cameraM,
+      groundM: r.groundM,
     })),
   }
 }

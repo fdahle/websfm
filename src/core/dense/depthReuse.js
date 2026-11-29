@@ -60,6 +60,8 @@ export const depthCameraKey = (c) =>
     // A rolling-shutter photo's warp (RSH-4); absent for a global shutter, so the keys
     // of maps saved before it existed still match.
     ...(c.rs ? { rs: c.rs } : {}),
+    // A photo's atmospheric refraction warp (refraction.js); absent when it has none.
+    ...(c.refraction ? { refraction: c.refraction } : {}),
   })
 
 // The saved maps a run with `key` can keep: index = the saved depth index (its `maps`,

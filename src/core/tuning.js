@@ -645,6 +645,16 @@ export const SFM_TUNING = {
   // few tens of milliseconds; a solved readout past this is the model trading the time
   // for something else, and the readout is dropped.
   rollingShutterMaxTauS: 0.1,
+  // Atmospheric refraction is removed from a photo only where it shifts the photo by at
+  // least this many pixels somewhere in the frame: photos taken high above the ground,
+  // above all oblique ones. Raise it to leave smaller corrections out (Sparse Model ▸
+  // Atmospheric refraction turns it off).
+  //
+  // The bend is computed per ray against the vertical at the camera (refraction.js), from
+  // the ISO standard atmosphere, once GCPs or camera positions place the model in the
+  // survey frame (bundleSession.js updateRefraction). Below a few hundred metres it stays
+  // under a hundredth of a pixel, so drone blocks are left exactly as they were.
+  refractionMinShiftPx: 0.05,
   // Under survey-grade camera positions (at least half within this σ in metres on every
   // axis) p1 and p2 are always kept: with the heights held, a small real decentring
   // trades with the focal and so with the ground height, even when it lowers no error.
