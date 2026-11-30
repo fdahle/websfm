@@ -102,8 +102,10 @@ export function surveyFrameFor(points, crs) {
   if (!usable.length) return null
   const e0 = usable.reduce((s, p) => s + p[0], 0) / usable.length
   const n0 = usable.reduce((s, p) => s + p[1], 0) / usable.length
+  const radius = usable.reduce((m, p) => Math.max(m, Math.hypot(p[0] - e0, p[1] - n0)), 0)
   return buildMetricFrame((xy) => transform(xy, crs, 'EPSG:4326'), e0, n0, {
     metresPerUnit: metresPerCrsUnit(crs) ?? 1,
+    radius,
   })
 }
 
@@ -171,7 +173,9 @@ export function buildCameraPriors(poses, images, crs, { surveyFrame = null, leve
     metricPositions = wgs84.map((position) => transform(position, 'EPSG:4326', metric))
     // AEQD has k ≈ 1 about its centre but is still a map: restore curvature and the
     // height lift the same way a projected CRS does (localFrame.js).
-    geographicFrame = buildMetricFrame((xy) => transform(xy, metric, 'EPSG:4326'), 0, 0)
+    geographicFrame = buildMetricFrame((xy) => transform(xy, metric, 'EPSG:4326'), 0, 0, {
+      radius: metricPositions.reduce((m, [x, y]) => Math.max(m, Math.hypot(x, y)), 0),
+    })
   }
 
   // The priors' length unit: metres in the geographic (AEQD) frame, else the CRS's own

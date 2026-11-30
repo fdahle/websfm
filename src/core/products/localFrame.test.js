@@ -101,4 +101,74 @@ describe('local metric frame', () => {
       back.forEach((v, i) => expect(v).toBeCloseTo(pairs[0].src[i], 6))
     })
   }
+
+  // A large block in UTM, off the central meridian: every point's true position from
+  // ECEF. A Cartesian frame keeps every distance; the closed form alone stretches with
+  // the cube of the distance (1 m at 50 km).
+  const utm = (xy) => transform(xy, 'EPSG:32627', 'EPSG:4326')
+  async function utmBlock(radiusM, heights) {
+    await ensureProjection('EPSG:32627')
+    const e0 = 616800,
+      n0 = 7060000,
+      pts = []
+    for (let a = -1; a <= 1; a += 0.25)
+      for (let b = -1; b <= 1; b += 0.25) {
+        const g = [e0 + a * radiusM, n0 + b * radiusM, heights[pts.length % heights.length]]
+        const [lo, la] = utm(g)
+        pts.push({ g, X: geodeticToEcef(lo, la, g[2]) })
+      }
+    return { e0, n0, pts }
+  }
+  const worstDistanceError = (pts, f) => {
+    const L = pts.map((p) => gridToLocal(p.g, f))
+    let worst = 0
+    for (let i = 0; i < pts.length; i++)
+      for (let j = i + 1; j < pts.length; j++) {
+        const a = pts[i].X,
+          b = pts[j].X
+        const dT = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+        const dL = Math.hypot(L[i][0] - L[j][0], L[i][1] - L[j][1], L[i][2] - L[j][2])
+        worst = Math.max(worst, Math.abs(dT - dL))
+      }
+    return worst
+  }
+
+  for (const radiusM of [5000, 50000, 120000]) {
+    it(`is Cartesian to the millimetre over ±${radiusM / 1000} km (UTM, heights to 7 km)`, async () => {
+      const { e0, n0, pts } = await utmBlock(radiusM, [0, 900, 6800])
+      const f = buildMetricFrame(utm, e0, n0, { radius: radiusM })
+      expect(f.fit).toBeTruthy()
+      expect(worstDistanceError(pts, f)).toBeLessThan(0.001)
+      for (const p of pts) {
+        const back = localToGrid(gridToLocal(p.g, f), f)
+        p.g.forEach((v, i) => expect(Math.abs(back[i] - v)).toBeLessThan(1e-6))
+      }
+      if (radiusM >= 50000) expect(worstDistanceError(pts, buildMetricFrame(utm, e0, n0))).toBeGreaterThan(0.5)
+    })
+  }
+
+  it('keeps a frame without a fit (no extent, or saved before) as it was', async () => {
+    await ensureProjection('EPSG:32627')
+    const f = buildMetricFrame(utm, 616800, 7060000)
+    expect(f.fit).toBeUndefined()
+    // The second-order term's imaginary part is ~1e-9: it must not cancel to zero.
+    const g = [621800, 7060001, 500]
+    const back = localToGrid(gridToLocal(g, f), f)
+    g.forEach((v, i) => expect(Math.abs(back[i] - v)).toBeLessThan(1e-8))
+  })
+
+  it('fits error-free control over a 100 km film block to centimetres', async () => {
+    const { e0, n0, pts } = await utmBlock(50000, [0, 400, 900])
+    const c = 0.01,
+      s = Math.sin(0.7),
+      co = Math.cos(0.7)
+    const pairs = pts.map(({ g, X }) => ({
+      src: [c * (co * X[0] - s * X[1]) + 3, c * (s * X[0] + co * X[1]) - 2, c * X[2] + 1],
+      dst: g,
+    }))
+    const fit = fitGeoreference(pairs, buildMetricFrame(utm, e0, n0, { radius: 50000 }))
+    expect(rms(pairs, fit)).toBeLessThan(0.01)
+    // The closed form alone leaves decimetres of model error at this size.
+    expect(rms(pairs, fitGeoreference(pairs, buildMetricFrame(utm, e0, n0)))).toBeGreaterThan(0.1)
+  })
 })

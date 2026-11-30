@@ -1154,10 +1154,20 @@ fit to grid + height leaves metres of model error over a few kilometres that per
 control cannot remove, and compresses relief by k. A conformal projection is locally a
 similarity, so the frame divides out k about the targets' centroid, corrects k's variation
 to second order (fixed by ∇log k for a conformal map), places a point h above its foot at
-ζ·(1 + h/R) along the tilted normal and restores the curvature drop |ζ|²/2R. The
-conformal part of the residual is third order (~10 µm over 10 km at 85°S); with relief,
-the height terms leave millimetres against true ENU (RMS 0.4 mm over ±5 km and ±500 m of
-relief at 80°S, 7 mm over ±10 km and ±1,000 m in UTM, 24 mm over ±20 km and ±1,500 m). The similarity carries the frame (`sim.local`)
+ζ·(1 + h/R) along the tilted normal and restores the curvature drop |ζ|²/2R. That closed
+form alone leaves a residual that grows with the cube of the distance in any CRS (the arc
+on the ground is not the chord in the tangent plane, k's curvature is not in the series,
+the ellipsoid's two radii are one R): about 1 cm at 10 km, 1 m at 50 km, 8 m at 100 km,
+and at 100 km a camera 170 km up sits 20 m too high. So when the block's extent is known
+(every caller passes it), the frame samples the CRS over twice that radius, takes each
+sample's foot and ellipsoid normal in the tangent frame at the origin (axes: the grid's
+east and north there, the normal up) and fits what the closed form misses (foot E, N, U
+and normal E, N) with a Chebyshev polynomial in ζ (`fit`), of the lowest degree (up to 8)
+that leaves under 0.05 mm, the normal's part counted at 20 km of height. A point is then
+its foot plus h along its normal, exactly as on the ellipsoid, and the inverse is a fixed
+point on that map. Against ECEF every distance in a ±120 km UTM block with heights to
+7 km holds to under 1 mm (`localFrame.test.js`). A frame saved without `fit` maps by the
+closed form, as before. The similarity carries the frame (`sim.local`)
 and every consumer maps through it back to the grid; GCP precision scales by 1/k
 horizontally. Without a projected CRS the fit is the plain grid fit.
 

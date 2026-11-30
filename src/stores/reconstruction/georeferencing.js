@@ -123,8 +123,11 @@ export function createGeoreferencing({
     }
     e0 /= dsts.length
     n0 /= dsts.length
+    let radius = 0
+    for (const d of dsts) radius = Math.max(radius, Math.hypot(d[0] - e0, d[1] - n0))
     return buildMetricFrame((xy) => transform(xy, crs, 'EPSG:4326'), e0, n0, {
       metresPerUnit: metresPerCrsUnit(crs) ?? 1,
+      radius,
     })
   }
 
@@ -524,7 +527,7 @@ export function createGeoreferencing({
         `scale ${fit.scale.toPrecision(4)}, weighted RMS ${fit.rms.toPrecision(3)}` +
         (local
           ? ` (fitted in a local metric frame: grid scale factor k=${local.k.toFixed(6)}, ` +
-            `curvature restored; ground units)`
+            `${local.fit ? 'exact to the ellipsoid' : 'curvature restored'}; ground units)`
           : ''),
       'success',
       'Georeferencing',

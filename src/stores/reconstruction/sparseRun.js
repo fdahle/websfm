@@ -126,7 +126,10 @@ export function createSparseRun({
     if (surveyFrame) {
       log(
         `Survey constraints: fitted in a local metric frame (grid scale factor k=${surveyFrame.k.toFixed(6)}, ` +
-          'curvature restored) — the project CRS is unchanged for display and export',
+          (surveyFrame.fit
+            ? `exact to the ellipsoid within ${((surveyFrame.fit.L * (metresPerCrsUnit(crs) ?? 1)) / 1000).toLocaleString('en', { maximumFractionDigits: 1 })} km of its centre`
+            : 'curvature restored') +
+          ') — the project CRS is unchanged for display and export',
         'info',
         'Sparse',
       )
