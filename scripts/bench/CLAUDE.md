@@ -12,6 +12,10 @@ reaching the GPU*). The traps below each cost a run before they were written dow
   command line matches. `pgrep` takes an extended regex (`"a|b"`, not `"a\|b"`).
 - `pkill -f <pattern>` kills the shell running it when the pattern is on its command
   line. Kill by pid, and the whole tree (node → Vite → Chrome).
+- Stop a capped bench by its own scope: `cat /proc/<pid>/cgroup` must end in
+  `run-p<pid>-….scope`, then `systemctl --user stop` that unit. Never stop the scope of a
+  `pgrep -f` match unchecked: the match can be your own shell, whose scope is VS Code's
+  (`app-org.chromium.Chromium-….scope`), and stopping it kills VS Code (2026-11-30).
 - Two runs at once need their own `"port"`. A kept `profile` reopens only on the port
   that saved it (OPFS is per origin). Avoid ports Fetch blocks (4190 is one).
 - Keep `out` and `profile` off `/tmp` (a tmpfs: runs die with QuotaExceededError). Never

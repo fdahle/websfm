@@ -341,6 +341,10 @@ try {
   // app's maximum); without it the app takes its automatic size.
   if (cfg.workers > 0)
     await page.addInitScript((n) => localStorage.setItem('websfm.compute.workerCount', String(n)), cfg.workers)
+  // `memBudgetGb: <n>`: the memory budget, as Settings ▸ Compute stores it; without it the
+  // app's default (depth-map quality is lowered to fit it).
+  if (cfg.memBudgetGb > 0)
+    await page.addInitScript((n) => localStorage.setItem('websfm.dense.memBudgetGb', String(n)), cfg.memBudgetGb)
   // Worker heap per SfM segment: closed by the solver's `stage "…" took` and
   // `memory mark "…"` debug lines (sfm.js), reported with each recon stage.
   // (DevTools protocol: Chrome only; Firefox gets an empty one.)
