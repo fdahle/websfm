@@ -16,6 +16,7 @@ import { markRaw, toRaw } from 'vue'
 import { canContinue, journalKey, journalSettings, journalWriter, startJournal } from '../../core/runJournal.js'
 import { useMatchesStore } from '../useMatchesStore.js'
 import { detectionConcurrency } from '../../core/features/detectConcurrency.js'
+import { siftNeedsTiles } from '../../core/features/detectPlan.js'
 import { pluralize } from '../../core/textFormat.js'
 
 // Feature detection on the image records, split out of useImagesStore: one image
@@ -87,10 +88,15 @@ export function createDetection({
       const capRule = learned ? null : (settings.capRule ?? DETECT_TUNING.siftCapRule)
       // Pass the per-image mask (if any) so keypoints inside masked regions are
       // dropped at detection — this propagates to matching and reconstruction.
+      // Past one SIFT pass's memory with tiling off (a console or workflow run; the
+      // dialog asks for Tiling): detect this image in tiles rather than fail.
+      const tiles = siftNeedsTiles(img.meta?.width, img.meta?.height, settings)
+      if (tiles) log(`${tag} ${img.name}: detected in tiles (too large for one pass)`, 'debug', 'Detection')
       const res = await detectKeypoints(
         computeSourceOf(img),
         {
           ...settings,
+          ...(tiles ? { tiling: 'auto' } : {}),
           maxDim: res0.maxDim,
           maxKeypoints: kp0.maxKeypoints,
           mask: img.mask?.blob ?? null,
@@ -337,6 +343,16 @@ export function createDetection({
       'info',
       'Detection',
     )
+    const tiled = pending.filter((img) => siftNeedsTiles(img.meta?.width, img.meta?.height, settings)).length
+    if (tiled) {
+      log(
+        `${pluralize(tiled, 'image')} detected in tiles: at ≤${maxDim}px ` +
+          `${tiled === 1 ? 'it is' : 'they are'} past what one SIFT pass holds in the browser's memory ` +
+          '(Detect Features ▸ Tiling turns this on for the whole run)',
+        'warn',
+        'Detection',
+      )
+    }
     let done = 0
     let cursor = 0
     let cancelled = false

@@ -15,7 +15,7 @@
 // as "detect at full resolution in pieces", which it is only when the detection
 // resolution is at least the native size.
 
-import { resolveDetectMaxDim } from './detectResolution.js'
+import { resolveDetectMaxDim, detectSize } from './detectResolution.js'
 import { planTiles, autoTileSize, SIFT_TILE_ALIGN } from './tiling.js'
 import { learnedDetector } from './learnedDetectors.js'
 import { DETECT_TUNING } from '../tuning.js'
@@ -25,6 +25,19 @@ import { PYRAMID_TUNING } from '../io/rasterPyramid.js'
 // reported binding limit allows) — unknowable from the main thread, so the plan uses
 // the ceiling and says "up to" (workers/ops/keypoints.js SP_GPU_TILE_MAX).
 export const LEARNED_AUTO_TILE_MAX = 1024
+
+/**
+ * Whether SIFT must detect this image in tiles: tiling is off but the image at its
+ * detection size is past what one pass holds in the browser's WebAssembly memory
+ * (DETECT_TUNING.siftOnePassMaxPx). The dialog asks for Tiling there; a run started
+ * elsewhere (the console, a workflow) turns it on for that image instead of failing.
+ */
+export function siftNeedsTiles(natW, natH, settings = {}) {
+  if (learnedDetector(settings.detector) || (settings.tiling ?? 'off') !== 'off') return false
+  if (!(natW > 0 && natH > 0)) return false
+  const { width, height } = detectSize(natW, natH, resolveDetectMaxDim(Math.max(natW, natH), settings).maxDim)
+  return width * height > DETECT_TUNING.siftOnePassMaxPx
+}
 
 /** The tile edge a run will use, and whether that is exact or an upper bound. */
 export function plannedTileSize({ detector = 'sift', tiling = 'off', tileSize = 0 } = {}) {

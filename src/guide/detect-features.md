@@ -83,7 +83,8 @@ Detects overlapping tiles of the **resized** image, so it saves memory but never
 resolution: raise the detection resolution for that. Use it when a learned detector's
 input is too large for one pass, or a high resolution makes one pass too large for
 memory. **Auto** picks the tile size (for learned detectors, what fits the GPU);
-**Manual** uses Max tile size.
+**Manual** uses Max tile size. With Off, an image too large for one SIFT pass is still
+detected in tiles, and the log says so.
 
 ## Max tile size
 <!-- param: tileSize  default: 1024 -->

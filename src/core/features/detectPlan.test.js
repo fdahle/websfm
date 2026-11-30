@@ -4,6 +4,7 @@ import {
   planDetection,
   plannedTileSize,
   detectionLimits,
+  siftNeedsTiles,
   LEARNED_AUTO_TILE_MAX,
 } from './detectPlan.js'
 import { autoTileSize } from './tiling.js'
@@ -104,5 +105,22 @@ describe('detectionLimits', () => {
     const plans = sizes.map((s) => planImageDetection(s.width, s.height, { maxDim: 6000 }))
     expect(detectionLimits(plans, {}, { onePassPx: 10e6 }).onePass.count).toBe(2)
     expect(detectionLimits(plans, {}, { maxSidePx: 5000 }).tooLarge.count).toBe(2)
+  })
+})
+
+describe('siftNeedsTiles', () => {
+  // A KH-9 mapping-camera frame at half its scan size.
+  const W = 33048,
+    H = 16328
+  it('tiles SIFT past one pass, at the detection size (not the native one)', () => {
+    // 12,000 px: 12,000 x 5,929 = 71 MP, past the 64 MP of one pass.
+    expect(siftNeedsTiles(W, H, { detector: 'sift', maxDim: 12000, tiling: 'off' })).toBe(true)
+    // 10,000 px: 49 MP, one pass.
+    expect(siftNeedsTiles(W, H, { detector: 'sift', maxDim: 10000, tiling: 'off' })).toBe(false)
+  })
+  it('leaves a run alone when tiling is already chosen, or the detector is learned', () => {
+    expect(siftNeedsTiles(W, H, { detector: 'sift', maxDim: 12000, tiling: 'auto' })).toBe(false)
+    expect(siftNeedsTiles(W, H, { detector: 'superpoint', maxDim: 12000, tiling: 'off' })).toBe(false)
+    expect(siftNeedsTiles(0, 0, { detector: 'sift', maxDim: 12000 })).toBe(false)
   })
 })
