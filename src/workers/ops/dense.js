@@ -59,7 +59,8 @@ export function makeDenseOps({ rasterize }) {
   // over the pool. The main thread cannot tell: headless Chrome, for one, exposes
   // navigator.gpu with no adapter, and a worker's adapter can differ from the page's.
   async function depthBackend() {
-    return { result: { gpu: isGpuAvailable() && !!(await ensureDevice()) } }
+    const device = isGpuAvailable() ? await ensureDevice() : null
+    return { result: { gpu: !!device, maxTextureDim: device?.limits?.maxTextureDimension2D ?? null } }
   }
 
   async function computeDepthMaps([input], { emit }) {

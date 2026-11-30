@@ -36,6 +36,7 @@ export {
   filterDepthMap,
   filterDepthMapChunked,
   qualityToMaxDim,
+  holdToTextureLimit,
   fitDepthQuality,
   autoBestK,
   depthMapSettings,

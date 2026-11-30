@@ -11,6 +11,7 @@ import { expectsFilmFrame, makeFrameModelResolver } from '../../core/sfm/display
 import { rollingShutterWarps } from '../../core/sfm/rollingShutter.js'
 import {
   qualityToMaxDim,
+  holdToTextureLimit,
   fitDepthQuality,
   filterConfig,
   filterSettings,
@@ -300,7 +301,8 @@ export function createDepthRun({
       }
       // The method (Full: ACMH + planar prior + geometric pass; Fast: best-K, one pass). An
       // explicit low-level choice (bench, console) still wins.
-      const onGpu = !!settings.useGpu && (await workerDepthBackend(0)).gpu
+      const backend = settings.useGpu ? await workerDepthBackend(0) : null
+      const onGpu = !!backend?.gpu
       const method = resolveDepthMethod(settings.method, onGpu)
       resolved.viewSelection = settings.viewSelection ?? (method === 'full' ? 'acmh' : 'bestk')
       resolved.planarPrior = settings.planarPrior ?? method === 'full'
@@ -344,6 +346,21 @@ export function createDepthRun({
           'info',
           'Dense',
         )
+      }
+      // On the GPU, a working size past the texture limit cannot upload (and its CPU
+      // fallback runs out of WebAssembly memory): hold it at the limit and say so.
+      if (onGpu && resolved.maxDim > 0) {
+        const nativeLong = images.value.reduce((m, im) => Math.max(m, im.meta?.width || 0, im.meta?.height || 0), 0)
+        const tex = holdToTextureLimit(resolved.maxDim, nativeLong, backend.maxTextureDim)
+        if (tex.held) {
+          log(
+            `Depth maps: working size held at ${tex.maxDim.toLocaleString('en')} px, the GPU's texture limit ` +
+              `(${resolved.maxDim.toLocaleString('en')} px asked of ${nativeLong.toLocaleString('en')} px photos)`,
+            'warn',
+            'Dense',
+          )
+          resolved.maxDim = tex.maxDim
+        }
       }
       settings = resolved
       // Keep valid depth maps (core/dense/depthReuse.js): the saved maps whose camera and

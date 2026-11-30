@@ -4,6 +4,7 @@ import {
   filterDepthMapChunked,
   depthMapForImage,
   qualityToMaxDim,
+  holdToTextureLimit,
   fitDepthQuality,
   autoBestK,
   resolveViewSelection,
@@ -229,6 +230,16 @@ describe('depthMapForImage — coarse-to-fine pyramid (Step 2)', () => {
 })
 
 describe('quality presets & derived params (Step 3)', () => {
+  it('holdToTextureLimit keeps a GPU working size within one texture', () => {
+    // High on a 33,048 px satellite frame asks 16,524 px; a 16,384 px texture limit holds it there.
+    expect(holdToTextureLimit(qualityToMaxDim('high', 33048), 33048, 16384)).toEqual({ maxDim: 16384, held: true })
+    expect(holdToTextureLimit(13000, 33048, 16384)).toEqual({ maxDim: 13000, held: false })
+    // A request above smaller photos never takes effect: nothing to hold.
+    expect(holdToTextureLimit(20000, 8000, 16384)).toEqual({ maxDim: 20000, held: false })
+    // No limit known (a CPU run): unchanged.
+    expect(holdToTextureLimit(20000, 33048, null)).toEqual({ maxDim: 20000, held: false })
+  })
+
   it('qualityToMaxDim scales the native long side by the preset fraction', () => {
     expect(qualityToMaxDim('low', 8000)).toBe(1000) // ⅛
     expect(qualityToMaxDim('medium', 8000)).toBe(2000) // ¼

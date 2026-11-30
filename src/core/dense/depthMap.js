@@ -620,6 +620,16 @@ export function qualityToMaxDim(quality, nativeLongSide) {
   return Math.max(200, Math.round((nativeLongSide || 0) * f))
 }
 
+// The working long side a GPU run can upload: a map is one texture, so a side past the
+// device's maxTextureDimension2D fails, and its CPU fallback holds the same pixels in
+// WebAssembly memory. Returns { maxDim, held }: `held` when the limit lowered it (only
+// where the images are larger than the limit; a smaller image is never scaled up).
+export function holdToTextureLimit(maxDim, nativeLongSide, texLimit) {
+  const working = Math.min(maxDim, nativeLongSide || maxDim)
+  if (!(texLimit > 0) || working <= texLimit) return { maxDim, held: false }
+  return { maxDim: texLimit, held: true }
+}
+
 // The highest depth quality at or below `quality` whose projected peak fits `budget`
 // (memBudget.js projectDensePeakBytes over the images' real working sizes) — the
 // depth stage steps down and says so rather than refusing, as fusion re-plans its
