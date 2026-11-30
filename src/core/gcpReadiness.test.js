@@ -20,7 +20,14 @@ const full = {
 }
 
 it('a control point with X, Y, Z, accuracy and two marks is ready', () => {
-  expect(gcpReadiness(full)).toEqual({ role: 'control', enabled: true, ready: true, needs: [], marks: 2 })
+  expect(gcpReadiness(full)).toEqual({
+    role: 'control',
+    enabled: true,
+    ready: true,
+    needs: [],
+    marks: 2,
+    oneMark: false,
+  })
 })
 
 it('names everything a point placed by hand still lacks, in the order it is fixed', () => {
@@ -80,4 +87,19 @@ it('asks for Georeference while usable GCPs are not in the fit', async () => {
   expect(gcpsAwaitGeoreference({ usable: true, georefMethod: 'dem-hold' })).toBe(true)
   expect(gcpsAwaitGeoreference({ usable: true, georefMethod: 'gcps' })).toBe(false)
   expect(gcpsAwaitGeoreference({ usable: false, georefMethod: null })).toBe(false)
+})
+
+it('a control point marked in one photo holds that photo, but is not in the fit', () => {
+  const one = { ...full, observations: [two[0]] }
+  const r = gcpReadiness(one)
+  expect(r.ready).toBe(false)
+  expect(r.needs).toEqual(['marks'])
+  expect(r.oneMark).toBe(true)
+  // Only a second mark is missing: a point lacking more is not one.
+  expect(gcpReadiness({ ...one, z: null }).oneMark).toBe(false)
+  // Checkpoints and markers are never in the bundle adjustment.
+  expect(gcpReadiness({ ...one, role: 'check' }).oneMark).toBe(false)
+  expect(gcpReadiness({ ...one, role: 'marker' }).oneMark).toBe(false)
+  // A mark on a photo outside the model does not count.
+  expect(gcpReadiness(one, { aligned: () => false }).oneMark).toBe(false)
 })

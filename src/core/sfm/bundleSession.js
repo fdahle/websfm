@@ -28,6 +28,7 @@ import { distortPixel } from './distortion.js'
 import {
   buildCameraPriorConstraints as buildSurveyPriorConstraints,
   qualifyingGcps,
+  singleMarkGcps,
   buildGcpAnchors,
   priorHeightResidual,
 } from './surveyConstraints.js'
@@ -1178,6 +1179,7 @@ export function createBundleSession(ctx) {
   // "good enough to help the poses converge", not final.
   async function runGcpAnchoredBundleAdjust() {
     const qualifying = qualifyingGcps(gcps, cameras)
+    const singles = singleMarkGcps(gcps, cameras)
     if (qualifying.length < 3) {
       if (gcps.length) {
         log(`GCP anchoring skipped (${qualifying.length}/3 GCPs ` + `with ≥2 registered views)`, 'debug', 'Sparse')
@@ -1195,14 +1197,14 @@ export function createBundleSession(ctx) {
       const sensorOfCam = uuidList.map((u) => sensorIntByUuid.get(u) ?? -1)
       const camIdxOf = new Map(uuidList.map((u, i) => [u, i]))
       const ptIds = heldIds()
-      let setup = await buildGcpAnchors({ cameras, qualifying, camIdxOf, firstPointIndex: ptIds.length })
+      let setup = await buildGcpAnchors({ cameras, qualifying, camIdxOf, firstPointIndex: ptIds.length, singles })
       if (setup.error) {
         log(`GCP anchoring stopped (${setup.error})`, 'warn', 'Sparse')
         break
       }
       // The GCP marks moved with the views: triangulate them again.
       if (updateRefraction(setup.fit)) {
-        const again = await buildGcpAnchors({ cameras, qualifying, camIdxOf, firstPointIndex: ptIds.length })
+        const again = await buildGcpAnchors({ cameras, qualifying, camIdxOf, firstPointIndex: ptIds.length, singles })
         if (!again.error) setup = again
       }
       const { fit, frame, anchorPts, anchors } = setup
@@ -1214,7 +1216,9 @@ export function createBundleSession(ctx) {
 
       log(
         `GCP-anchored bundle adjustment (round ${round + 1}/2) — ` +
-          `${pluralize(anchors.length, 'GCP')}, seed scale ${fit.scale.toPrecision(4)}, ` +
+          `${pluralize(anchors.length, 'GCP')}` +
+          `${setup.singleCount ? ` (${setup.singleCount.toLocaleString('en')} marked in one photo)` : ''}, ` +
+          `seed scale ${fit.scale.toPrecision(4)}, ` +
           `seed RMS ${fit.rms.toPrecision(3)}`,
         'info',
         'Sparse',
@@ -1232,7 +1236,10 @@ export function createBundleSession(ctx) {
         cfg.gcpRefineIntrinsics === 'auto'
           ? (selfCalRecord.passes.at(-1)?.mode ?? refineIntrinsics)
           : (cfg.gcpRefineIntrinsics ?? 'none')
-      if (gcpMode && gcpMode !== 'none' && anchors.length >= (cfg.gcpRefineIntrinsicsMinGcps ?? 4)) {
+      // Triangulated GCPs only: one seen in a single photo pins its ray, not the relief
+      // that separates the focal length from the flying height.
+      const triangulated = anchors.length - (setup.singleCount ?? 0)
+      if (gcpMode && gcpMode !== 'none' && triangulated >= (cfg.gcpRefineIntrinsicsMinGcps ?? 4)) {
         const r = await runBundleAdjust(
           `GCP-anchored bundle adjustment (round ${round + 1}, calibration '${gcpMode}')`,
           baIterations,
@@ -1347,7 +1354,13 @@ export function createBundleSession(ctx) {
       const qualifying = qualifyingGcps(gcps, cameras)
       let gcpSetup = null
       if (qualifying.length >= 3) {
-        const setup = await buildGcpAnchors({ cameras, qualifying, camIdxOf, firstPointIndex: ptCount })
+        const setup = await buildGcpAnchors({
+          cameras,
+          qualifying,
+          camIdxOf,
+          firstPointIndex: ptCount,
+          singles: singleMarkGcps(gcps, cameras),
+        })
         if (!setup.error) gcpSetup = setup
       }
       const priorSet = buildCameraPriorConstraints(

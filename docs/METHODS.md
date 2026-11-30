@@ -1251,7 +1251,15 @@ seed fit. With at least four control GCPs (`gcpRefineIntrinsicsMinGcps`) the anc
 also refines the intrinsics the last self-calibration pass refined: over a nadir block only
 control pins the focal, and a fixed wrong focal leaves its height error in place (on a
 film block, tens of metres at the checkpoints where the refined focal gives about one).
-Three GCPs fit the similarity exactly and leave nothing to pin it, so three keep K fixed. The
+Three GCPs fit the similarity exactly and leave nothing to pin it, so three keep K fixed.
+A GCP marked in **one** registered photo (`singleMarkGcps`) cannot be triangulated and stays
+out of the similarity, which still comes from the GCPs with two or more marks. It joins the
+anchored solve all the same: its point starts at its CRS position mapped into the SfM frame,
+its anchor holds it there to the GCP's precision, and its one mark pulls that photo's ray
+through it (as Metashape treats a marker seen in one photo). On a strip of few long frames
+these are the GCPs at its ends, which no other photo sees; without them the ends are held by
+tie points alone. They do not count toward `gcpRefineIntrinsicsMinGcps`: a single ray pins a
+photo, not the relief that separates the focal from the flying height. The
 **final** georeference for products is a fresh post-hoc fit (§6.3);
 anchoring only has to be good enough to correct the shape.
 

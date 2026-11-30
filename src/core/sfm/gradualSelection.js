@@ -1,5 +1,5 @@
 import { cameraCenter, projectWithDepth, triangulationAngle } from './geometry.js'
-import { buildCameraPriorConstraints, qualifyingGcps, buildGcpAnchors } from './surveyConstraints.js'
+import { buildCameraPriorConstraints, qualifyingGcps, singleMarkGcps, buildGcpAnchors } from './surveyConstraints.js'
 import { SFM_TUNING } from '../tuning.js'
 import { tieWeightOf } from './baObservations.js'
 import { distortPixel, undistortPixel } from './distortion.js'
@@ -130,7 +130,13 @@ async function constrainedRefine(cameras, kept, bundleAdjust, constraints, { sub
     anchorError = null
   const qualifying = qualifyingGcps(gcps, cameras)
   if (qualifying.length >= 3) {
-    const setup = await buildGcpAnchors({ cameras, qualifying, camIdxOf: cameraIndices, firstPointIndex: kept.length })
+    const setup = await buildGcpAnchors({
+      cameras,
+      qualifying,
+      camIdxOf: cameraIndices,
+      firstPointIndex: kept.length,
+      singles: singleMarkGcps(gcps, cameras),
+    })
     if (setup.error) anchorError = setup.error
     else anchorSetup = setup
   }

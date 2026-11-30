@@ -244,6 +244,23 @@ export function qualifyingGcps(gcps, cameras) {
 }
 
 /**
+ * Enabled ground control with exactly one mark on a registered camera. It cannot be
+ * triangulated, but its surveyed position still pins that photo's ray through the mark:
+ * buildGcpAnchors adds it at that position (as Metashape uses a marker seen in one
+ * photo). On a strip of few frames these are the GCPs at its ends, which no other
+ * photo sees.
+ */
+export function singleMarkGcps(gcps, cameras) {
+  return (gcps || []).filter((g) => {
+    if (!isGroundControl(g, { precision: precisionFromGcp })) return false
+    return (
+      (g.observations || []).filter((o) => cameras.has(o.uuid) && Number.isFinite(o.px) && Number.isFinite(o.py))
+        .length === 1
+    )
+  })
+}
+
+/**
  * GCP anchors for one anchored-BA pass: triangulate each qualifying GCP from its
  * marks, Horn/GLS-fit the SfM→survey similarity, and express every surveyed
  * position (and its full precision) in the SfM frame.
@@ -251,11 +268,13 @@ export function qualifyingGcps(gcps, cameras) {
  *   qualifying       from qualifyingGcps
  *   camIdxOf         Map<uuid, camIdx> of the BA's camera order
  *   firstPointIndex  where the synthetic anchor points start (after the real ones)
- * Returns { fit, frame, anchorPts, anchors, observations, control } or { error };
+ *   singles          from singleMarkGcps (optional): each joins at its surveyed position
+ *                    with its one mark; the similarity comes from the qualifying GCPs alone
+ * Returns { fit, frame, anchorPts, anchors, observations, control, singleCount } or { error };
  * `control` { datums, groundZ }: the GCPs' vertical datums and median height, which
  * decide whether camera heights may join them (buildCameraPriorConstraints).
  */
-export async function buildGcpAnchors({ cameras, qualifying, camIdxOf, firstPointIndex }) {
+export async function buildGcpAnchors({ cameras, qualifying, camIdxOf, firstPointIndex, singles = [] }) {
   const tri = []
   for (const g of qualifying) {
     // A mark with no pinhole image (a fisheye ray past 90°) comes out of ingest as NaN.
@@ -308,9 +327,34 @@ export async function buildGcpAnchors({ cameras, qualifying, camIdxOf, firstPoin
     }
   }
   if (!anchors.length) return { error: 'no GCP had a usable precision' }
+  // A GCP seen in one photo: the point starts at its surveyed position (nothing to
+  // triangulate), its anchor holds it there to the GCP's precision, and its one mark
+  // then pulls that photo's ray through it.
+  let singleCount = 0
+  for (const g of singles) {
+    const o = (g.observations || []).find((m) => cameras.has(m.uuid) && Number.isFinite(m.px) && Number.isFinite(m.py))
+    const camIdx = o && camIdxOf.get(o.uuid)
+    if (camIdx == null) continue
+    const precision = precisionInSfmFrame(g, fit)
+    if (!precision) continue
+    const target = frame.toSfm([g.x, g.y, g.z])
+    if (!target.every(Number.isFinite)) continue
+    const ptIdx = firstPointIndex + anchorPts.length
+    anchorPts.push({ x: target[0], y: target[1], z: target[2] })
+    anchors.push({ ptIdx, target, precision })
+    observations.push({
+      camIdx,
+      ptIdx,
+      x: o.px,
+      y: o.py,
+      weightX: 1 / (o.accuracyX ?? 1) ** 2,
+      weightY: 1 / (o.accuracyY ?? 1) ** 2,
+    })
+    singleCount++
+  }
   const control = {
-    datums: [...new Set(qualifying.map((g) => datumOf(g.verticalDatum)))],
+    datums: [...new Set([...qualifying, ...singles].map((g) => datumOf(g.verticalDatum)))],
     groundZ: median(pairs.map((p) => p.dst[2])),
   }
-  return { fit, frame, anchorPts, anchors, observations, control }
+  return { fit, frame, anchorPts, anchors, observations, control, singleCount }
 }

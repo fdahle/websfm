@@ -100,6 +100,10 @@ export default {
   },
   status: {
     ready: { control: '✓ verwendet', check: '✓ gemessen', marker: '✓ markiert' },
+    oneMark: '◑ hält sein Foto · zweites für Georeferenzieren markieren',
+    oneMarkTip:
+      'Auf einem Foto markiert: Sparse Model und Mit GCPs ausgleichen halten dieses Foto daran. ' +
+      'Georeferenzieren passt nur Punkte ein, die auf zwei oder mehr Fotos markiert sind.',
     off: 'deaktiviert',
   },
   datum: {

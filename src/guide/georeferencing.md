@@ -149,7 +149,9 @@ feature you can also find in your photos and choose **Add GCP here** (or **Move
 <name> here**), or turn on **Edit GCPs** on the raster's tab and click: the GCPs show as
 rings, and a click places the selected one or a new one. X/Y is the clicked point, with σ
 of one reference pixel. Z is read from a reference DEM when it declares a vertical
-accuracy. Then mark the point in at least two photos.
+accuracy. Then mark the point in at least two photos. A point marked in only one photo still
+holds that photo in Sparse Model (often the case at the ends of a strip), but Georeference
+fits only points marked in two or more.
 
 ## Height datums
 Every GCP and reference DEM declares its [vertical datum](help:vertical-datum): in the

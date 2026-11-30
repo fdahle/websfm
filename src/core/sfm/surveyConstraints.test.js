@@ -1,5 +1,15 @@
-import { describe, expect, it } from 'vitest'
-import { buildCameraPriorConstraints, priorHeightRule, priorHeightResidual } from './surveyConstraints.js'
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { beforeAll, describe, expect, it } from 'vitest'
+import initRecon from '../../wasm/reconstruction/reconstruction.js'
+import {
+  buildCameraPriorConstraints,
+  buildGcpAnchors,
+  priorHeightRule,
+  priorHeightResidual,
+  qualifyingGcps,
+  singleMarkGcps,
+} from './surveyConstraints.js'
 import { normalizeLeverArm } from './cameraPriors.js'
 import { frameFromSimilarity } from '../products/georef.js'
 
@@ -173,5 +183,84 @@ describe('camera heights against GCP heights', () => {
     expect(r.n).toBe(6)
     expect(r.offset).toBeCloseTo(0.18, 6)
     expect(r.sigmaZ).toBeCloseTo(0.03, 9)
+  })
+})
+
+describe('GCPs marked in one photo', () => {
+  beforeAll(async () => {
+    const wasmUrl = new URL('../../wasm/reconstruction/reconstruction_bg.wasm', import.meta.url)
+    await initRecon({ module_or_path: await readFile(fileURLToPath(wasmUrl)) })
+  })
+  // The block above, each camera given a pinhole K; GCP marks are exact projections of
+  // their surveyed positions (SfM = survey / 2).
+  const K = { fx: 1000, fy: 1000, cx: 500, cy: 500 }
+  const setup = () => {
+    const { cams } = block()
+    for (const c of cams.values()) c.K = K
+    const project = (uuid, P) => {
+      const { R, t } = cams.get(uuid)
+      const X = P.map((v) => v / SCALE)
+      const c = [0, 1, 2].map((r) => R[r][0] * X[0] + R[r][1] * X[1] + R[r][2] * X[2] + t[r])
+      return { uuid, px: (K.fx * c[0]) / c[2] + K.cx, py: (K.fy * c[1]) / c[2] + K.cy, accuracyX: 1, accuracyY: 1 }
+    }
+    const gcp = (name, P, uuids) => ({
+      name,
+      role: 'control',
+      x: P[0],
+      y: P[1],
+      z: P[2],
+      accuracyX: 0.05,
+      accuracyY: 0.05,
+      accuracyZ: 0.1,
+      observations: uuids.map((u) => project(u, P)),
+    })
+    const gcps = [
+      gcp('A', [20, 10, 2], ['c0', 'c1']),
+      gcp('B', [60, 12, -1], ['c1', 'c2']),
+      gcp('C', [40, 25, 3], ['c4', 'c5']),
+      gcp('end', [85, 28, 1], ['c3']), // seen by one photo only
+    ]
+    const camIdxOf = new Map([...cams.keys()].map((u, i) => [u, i]))
+    return { cams, gcps, camIdxOf }
+  }
+
+  it('are not qualifying (nothing to triangulate) but are picked out as single marks', () => {
+    const { cams, gcps } = setup()
+    expect(qualifyingGcps(gcps, cams).map((g) => g.name)).toEqual(['A', 'B', 'C'])
+    expect(singleMarkGcps(gcps, cams).map((g) => g.name)).toEqual(['end'])
+    // A mark on a photo that is not in the model does not count.
+    const without = new Map([...cams].filter(([u]) => u !== 'c3'))
+    expect(singleMarkGcps(gcps, without)).toEqual([])
+  })
+
+  it('join the anchored solve at their surveyed position, with their one mark', async () => {
+    const { cams, gcps, camIdxOf } = setup()
+    const qualifying = qualifyingGcps(gcps, cams)
+    const singles = singleMarkGcps(gcps, cams)
+    const s = await buildGcpAnchors({ cameras: cams, qualifying, camIdxOf, firstPointIndex: 10, singles })
+    expect(s.error).toBeUndefined()
+    expect(s.anchors).toHaveLength(4)
+    expect(s.singleCount).toBe(1)
+    // The similarity comes from the three triangulated GCPs: SfM = survey / 2.
+    expect(s.fit.scale).toBeCloseTo(SCALE, 6)
+    const a = s.anchors[3]
+    expect(a.ptIdx).toBe(13)
+    const want = [85, 28, 1].map((v) => v / SCALE)
+    a.target.forEach((v, k) => expect(v).toBeCloseTo(want[k], 6))
+    const p = s.anchorPts[3]
+    ;[p.x, p.y, p.z].forEach((v, k) => expect(v).toBeCloseTo(want[k], 6))
+    const obs = s.observations.filter((o) => o.ptIdx === 13)
+    expect(obs).toHaveLength(1)
+    expect(obs[0].camIdx).toBe(camIdxOf.get('c3'))
+    expect(obs[0].x).toBeCloseTo(gcps[3].observations[0].px, 9)
+  })
+
+  it('change nothing when none are given', async () => {
+    const { cams, gcps, camIdxOf } = setup()
+    const qualifying = qualifyingGcps(gcps, cams)
+    const s = await buildGcpAnchors({ cameras: cams, qualifying, camIdxOf, firstPointIndex: 0 })
+    expect(s.anchors).toHaveLength(3)
+    expect(s.singleCount).toBe(0)
+    expect(s.observations).toHaveLength(6)
   })
 })

@@ -102,6 +102,10 @@ export default {
   },
   status: {
     ready: { control: '✓ used', check: '✓ measured', marker: '✓ marked' },
+    oneMark: '◑ holds its photo · mark a second for Georeference',
+    oneMarkTip:
+      'Marked in one photo: Sparse Model and Adjust with GCPs hold that photo to it. ' +
+      'Georeference fits only points marked in two or more photos.',
     off: 'disabled',
   },
   datum: {

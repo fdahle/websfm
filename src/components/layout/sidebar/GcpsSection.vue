@@ -43,6 +43,7 @@ const needText = (r) =>
   r.needs.map((k) => (k === 'marks' ? t('gcps.need.marks', { n: r.marks }) : t(`gcps.need.${k}`))).join(' · ')
 function notReadyTitle(gcp) {
   const r = readiness.value.get(gcp.id)
+  if (r?.enabled && r.oneMark) return t('gcps.status.oneMarkTip')
   return r && r.enabled && !r.ready ? t('gcps.sidebar.notReady', { needs: needText(r) }) : ''
 }
 const { canGeoreferenceGcps, validGeoref } = storeToRefs(useReconstructionStore())

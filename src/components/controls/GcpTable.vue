@@ -115,6 +115,7 @@ function statusText(gcp) {
   const r = readiness.value.get(gcp.id)
   if (!r.enabled) return t('gcps.status.off')
   if (r.ready) return t(`gcps.status.ready.${r.role}`)
+  if (r.oneMark) return t('gcps.status.oneMark')
   return `⚠ ${needText(r)}`
 }
 const summaryText = computed(() => {
@@ -282,7 +283,9 @@ function onPositionInput(gcp, axis, e) {
                 off: !readiness.get(gcp.id).enabled,
               }"
             >
-              {{ statusText(gcp) }}
+              <span :title="readiness.get(gcp.id).oneMark ? t('gcps.status.oneMarkTip') : undefined">{{
+                statusText(gcp)
+              }}</span>
             </td>
             <td
               v-if="isMarker(gcp)"

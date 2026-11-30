@@ -31,7 +31,9 @@ against their surveyed positions to fit the
 [georeferencing](help:georeferencing) transform. They also enter
 [bundle adjustment](help:bundle-adjustment) *directly*, as anchor residuals
 pulling specific 3D points toward their surveyed positions — which corrects the
-model's shape, not just its placement.
+model's shape, not just its placement. A GCP marked in only one photo cannot be
+triangulated, so it stays out of the transform fit; in bundle adjustment it still
+sits at its surveyed position and pins that photo's ray through the mark.
 
 **Guided marking** makes the manual work tractable. Once cameras are posed, a GCP
 already marked in one other image is constrained to an

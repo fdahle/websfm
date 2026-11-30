@@ -5,6 +5,9 @@
 // each axis, and marks in two photos (core/io/gcp.js isGroundControl adds the role, and
 // stores/reconstruction/georeferencing.js qualifyingGcps that the photos are aligned).
 // A checkpoint needs the same to be measured. A marker needs only its two marks.
+// A control point complete but for a second mark (`oneMark`) is not in the fit, but
+// Sparse Model and Adjust with GCPs hold its one photo to it (core/sfm/surveyConstraints.js
+// singleMarkGcps).
 //
 // Pure: plain data in, plain data out.
 
@@ -20,8 +23,9 @@ const marked = (o) => o?.px != null && o?.py != null
  * @param {object} gcp  a useGcpsStore record
  * @param {{ aligned?: (imageId: *) => boolean }} [opts]  whether a photo is in the model;
  *   without it every marked photo counts
- * @returns {{ role: string, enabled: boolean, ready: boolean, needs: string[], marks: number }}
- *   `needs` lists what is missing (READINESS_NEEDS), `marks` the marks that count
+ * @returns {{ role: string, enabled: boolean, ready: boolean, needs: string[], marks: number, oneMark: boolean }}
+ *   `needs` lists what is missing (READINESS_NEEDS), `marks` the marks that count, `oneMark` a
+ *   control point that lacks only a second mark (it holds its one photo in the bundle adjustment)
  */
 export function gcpReadiness(gcp, { aligned = null } = {}) {
   const role = normalizeGcpRole(gcp?.role)
@@ -34,7 +38,8 @@ export function gcpReadiness(gcp, { aligned = null } = {}) {
     if (!precisionFromGcp(gcp)) needs.push('accuracy')
   }
   if (marks < 2) needs.push('marks')
-  return { role, enabled, ready: enabled && !needs.length, needs, marks }
+  const oneMark = role === 'control' && marks === 1 && needs.length === 1
+  return { role, enabled, ready: enabled && !needs.length, needs, marks, oneMark }
 }
 
 /**
