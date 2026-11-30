@@ -74,6 +74,21 @@ export function levelFor(plan, scale, { slack = 0 } = {}) {
 }
 
 /**
+ * Whether level `k` can stand in for a raster at `scale` × native as it is, without a
+ * resample: its long side within `slack` of the requested one, either way. Level 0
+ * never does (a request below native is resampled from it). Above the band the level
+ * is up to 2× the requested size, and a run sized by the request (a detector's or a
+ * depth map's memory, the GPU texture limit) would get four times its pixels.
+ */
+export function levelServesAsIs(plan, k, scale, { slack = 0 } = {}) {
+  if (!(k > 0)) return false
+  const L = plan.levels[k]
+  const want = Math.max(plan.width, plan.height) * scale
+  const have = Math.max(L.width, L.height)
+  return have >= want / (1 + slack) && have <= want * (1 + slack)
+}
+
+/**
  * Tiles of level `k` that a level-pixel rect [x0, x1) × [y0, y1) touches, each with
  * the part it supplies: { col, row, sx, sy, sw, sh } in tile pixels and { dx, dy } in
  * rect pixels.

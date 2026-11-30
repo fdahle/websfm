@@ -4,6 +4,7 @@ import {
   planPyramid,
   levelFor,
   levelScale,
+  levelServesAsIs,
   tilesForRect,
   tileSize,
   buildIndex,
@@ -50,6 +51,28 @@ describe('levelFor', () => {
     expect(levelFor(p, 4000 / 65714)).toBe(4)
     expect(levelScale(4)).toBe(1 / 16)
     expect(levelFor(p, 1e-6)).toBe(p.levels.length - 1)
+  })
+})
+
+describe('levelServesAsIs', () => {
+  // A KH-9 mapping-camera frame at half its scan size: levels 33,048 → 16,524 → 8,262 → …
+  const p = planPyramid(33048, 16328)
+  const at = (px) => px / 33048
+  it('takes a level within the slack of the requested size, either side', () => {
+    expect(levelServesAsIs(p, 1, at(16524), { slack: 0.02 })).toBe(true)
+    expect(levelServesAsIs(p, 2, at(8262 * 1.015), { slack: 0.02 })).toBe(true) // level a bit smaller
+    expect(levelServesAsIs(p, 2, at(8262 / 1.015), { slack: 0.02 })).toBe(true) // level a bit larger
+  })
+  it('never hands back a level far above the request (it must be resampled down)', () => {
+    // The level levelFor picks for a request between two levels is the one above it.
+    for (const px of [2400, 7000, 12000, 13000]) {
+      const k = levelFor(p, at(px), { slack: 0.02 })
+      expect(Math.max(p.levels[k].width, p.levels[k].height)).toBeGreaterThan(px * 1.02)
+      expect(levelServesAsIs(p, k, at(px), { slack: 0.02 })).toBe(false)
+    }
+  })
+  it('never takes level 0 (native) as a stand-in', () => {
+    expect(levelServesAsIs(p, 0, 1, { slack: 0.02 })).toBe(false)
   })
 })
 

@@ -17,6 +17,7 @@ import {
   createLevelCascade,
   levelFor,
   levelScale,
+  levelServesAsIs,
   tilesForRect,
   tileRange,
   PYRAMID_TUNING,
@@ -273,7 +274,7 @@ export function rasterizePyramid(src, maxDim) {
   // copies a resample makes — each the size of the result).
   const k = levelFor(src.index, scale, { slack: LEVEL_SLACK })
   const L = src.index.levels[k]
-  if (k > 0 && L.width >= (natW * scale) / (1 + LEVEL_SLACK)) {
+  if (levelServesAsIs(src.index, k, scale, { slack: LEVEL_SLACK })) {
     const lvl = readLevelRect(src, k, { x0: 0, y0: 0, x1: L.width, y1: L.height })
     // A level's pixel is exactly 2^k native pixels (rasterPyramid.js), whatever its
     // last partial column.
