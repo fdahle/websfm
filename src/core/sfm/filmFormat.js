@@ -19,10 +19,20 @@
 // format the table may offer as a replacement value; the 240 mm entry is the full
 // 9½-inch roll width (a scan that keeps the margins), accepted by the sanity check but
 // never proposed as a format, since a format is the image frame, not the film strip.
+// The 457 mm entry is the long side of the KH-9 mapping camera's 9 × 18-inch frame (a
+// declassified satellite camera, scanned with its long side across): accepted, never offered
+// for an aerial scan.
 export const AERIAL_FILM_WIDTHS = [
   { widthMm: 230, label: '9-inch aerial frame', suggest: true },
   { widthMm: 240, label: 'full 9½-inch roll width', suggest: false },
+  { widthMm: 457, label: '9 × 18-inch satellite frame (long side)', suggest: false },
 ]
+
+// The known widths for a message: "230, 240 or 457 mm".
+export const knownFilmWidthsText = () => {
+  const w = AERIAL_FILM_WIDTHS.map((f) => String(f.widthMm))
+  return `${w.slice(0, -1).join(', ')} or ${w.at(-1)} mm`
+}
 
 // An implied width within ±5 % of a known width is accepted silently.
 export const KNOWN_WIDTH_TOLERANCE = 0.05

@@ -20,6 +20,14 @@ describe('isKnownAerialFilmWidth', () => {
     expect(isKnownAerialFilmWidth(36)).toBe(false)
     expect(isKnownAerialFilmWidth(NaN)).toBe(false)
   })
+
+  it('accepts the long side of a 9 × 18-inch satellite frame, and never offers it for an aerial scan', () => {
+    // A KH-9 mapping-camera frame at half its scan size: 33,048 px at 14 µm.
+    expect(isKnownAerialFilmWidth(33048 * 0.014)).toBe(true)
+    expect(isKnownAerialFilmWidth(500)).toBe(false)
+    expect(suggestFilmFormat(253).widthMm).toBe(230)
+    expect(suggestFilmFormat(420)).toBeNull()
+  })
 })
 
 describe('suggestFilmFormat', () => {

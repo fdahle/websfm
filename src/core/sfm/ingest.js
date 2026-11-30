@@ -21,6 +21,7 @@ import { mapPositions, kpX, kpY } from './keypointSet.js'
 import { asPairList, Uint32PairList } from './matchCodec.js'
 import { fitFiducialTransform } from './fiducialCalibration.js'
 import { pluralize } from '../textFormat.js'
+import { knownFilmWidthsText } from './filmFormat.js'
 
 // ── Fiducial interior orientation (F4) ───────────────────────────────────
 // Scanned film: fit each image's scan→mm affine from its clicked fiducial
@@ -206,7 +207,7 @@ export function resolveIntrinsics({ imgs, intrinsicsRecord, log }) {
     if (K.impliedFilmWidthMm != null && K.filmWidthOk === false) {
       log(
         `${img.name}: the calibration implies a film width of ${K.impliedFilmWidthMm.toFixed(0)} mm, which ` +
-          `is not a standard aerial format (about 230 or 240 mm) — check the scan's pixel size, or enter the ` +
+          `is not a standard film format (about ${knownFilmWidthsText()}) — check the scan's pixel size, or enter the ` +
           `film format (mm) in the sensor table instead of the pixel size.`,
         'warn',
         'Sparse',
