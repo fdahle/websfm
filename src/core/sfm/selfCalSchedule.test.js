@@ -23,6 +23,18 @@ describe('stagedSelfCalTerms', () => {
     expect(stagedSelfCalTerms({ nCams: 10, nObs: 12_000 })).toBe('f,cxcy,p,k1,k2')
   })
 
+  it('unlocks k2 and k3 on few dense frames, never the principal point', () => {
+    // Four satellite frames, 64,600 observations: about 16,000 a frame.
+    expect(stagedSelfCalTerms({ nCams: 4, nObs: 64_600 })).toBe('f,k1,k2,k3')
+    // The observation totals still apply: 4 dense frames with 24,000 obs reach k2, not k3.
+    expect(stagedSelfCalTerms({ nCams: 4, nObs: 24_000 })).toBe('f,k1,k2')
+    // Sparse frames stay on the camera gates.
+    expect(stagedSelfCalTerms({ nCams: 6, nObs: 12_000 })).toBe('f,k1')
+    // Below the identifiability floor of three cameras nothing unlocks.
+    expect(stagedSelfCalTerms({ nCams: 2, nObs: 64_600 })).toBe('f,k1')
+    expect(stagedSelfCalDeferred({ nCams: 4, nObs: 64_600 }).join(' ')).not.toMatch(/k2|k3/)
+  })
+
   it('unlocks the full bag on a large, well-observed model', () => {
     expect(stagedSelfCalTerms({ nCams: 20, nObs: 30_000 })).toBe('f,cxcy,p,k1,k2,k3')
   })

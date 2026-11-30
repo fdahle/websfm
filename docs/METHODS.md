@@ -662,7 +662,12 @@ on a small model it drifts (by a third on a drone block, far from the maker's ow
 calibration) and bends the model. A guessed focal is still solved, since
 registration needs it. The post-filter passes add `k2` at
 ≥ 8 cameras and 10k observations, principal point and decentring at ≥ 10 cameras, `k3` at
-≥ 20 cameras and 30k observations. Never on the unfiltered model, where cx/cy drift. Results
+≥ 20 cameras and 30k observations. Few dense frames reach `k2` and `k3` from 3 cameras when the
+model holds the same observation totals at ≥ 5,000 a camera (`denseObsPerCam`): the camera
+counts stand in for points seen at many image radii, and a strip of four satellite frames
+carries more observations per frame than a block of twenty photos. The principal point keeps
+its camera gate, since over a short strip it trades with the attitude. Never on the
+unfiltered model, where cx/cy drift. Results
 are logged, never written to the sensor table automatically.
 
 **How well the lens is fixed** (`bundle.rs` lens σ, solver slot 9). The solves that settle

@@ -25,6 +25,14 @@ export const SELF_CAL_STAGE_DEFAULTS = {
   // crate pins them there).
   k3MinCams: 20,
   k3MinObs: 30_000, // add k3 only on a large, well-observed model
+  // Few dense frames: k2 and k3 also unlock from 3 cameras when the model carries their
+  // observation totals and each camera holds this many on average. The camera counts
+  // above stand in for the real condition, the same points seen at many image radii
+  // (see Distortion identifiability below); a strip of four satellite or film frames
+  // carries tens of thousands of observations per frame, more than a block of twenty
+  // photos, and was held to k1. The principal point keeps its camera gate: over a short
+  // strip it trades with the photos' attitude.
+  denseObsPerCam: 5_000,
   // k4 exists only on a four-term (Kannala–Brandt, OPENCV_FISHEYE) lens. It is the θ⁸
   // term: at 75° (θ = 1.31) θ⁸ ≈ 8.7 against θ⁶ ≈ 5.0, so on its own it trades
   // almost one for one with k3. It is added only on a pass AFTER one that already
@@ -68,14 +76,22 @@ export function stagedSelfCalTerms({ nCams, nObs, lensTerms = 0, k3Settled = fal
   const terms = ['f']
   if (nCams >= c.cxcyMinCams) terms.push('cxcy', 'p')
   terms.push('k1')
-  if (nCams >= c.k2MinCams && nObs >= c.k2MinObs) terms.push('k2')
-  const k3 = nCams >= c.k3MinCams && nObs >= c.k3MinObs
+  if (radialUnlocked(nCams, nObs, c.k2MinCams, c.k2MinObs, c)) terms.push('k2')
+  const k3 = radialUnlocked(nCams, nObs, c.k3MinCams, c.k3MinObs, c)
   if (k3) terms.push('k3')
   if (k4Applies(lensTerms) && k3 && k3Settled && nCams >= c.k4MinCams && nObs >= c.k4MinObs) terms.push('k4')
   return terms.join(',')
 }
 
 const k4Applies = (lensTerms) => lensTerms >= 4
+
+// A radial term's gate: enough cameras and observations, or (few dense frames) the same
+// observations from at least DISTORTION_IDENT_DEFAULTS.minCams cameras at denseObsPerCam each.
+function radialUnlocked(nCams, nObs, minCams, minObs, c) {
+  if (nObs < minObs) return false
+  if (nCams >= minCams) return true
+  return nCams >= DISTORTION_IDENT_DEFAULTS.minCams && nObs / nCams >= c.denseObsPerCam
+}
 
 // ── Distortion identifiability ──────────────────────────────────────────────
 // Camera count is a proxy, not the condition. What actually separates a radial
@@ -141,10 +157,11 @@ export function stagedSelfCalDeferred(
   const c = { ...SELF_CAL_STAGE_DEFAULTS, ...cfg }
   const out = []
   if (nCams < c.cxcyMinCams) out.push(`cx,cy and p1,p2 (needs ≥${c.cxcyMinCams} cams, have ${nCams})`)
-  if (!(nCams >= c.k2MinCams && nObs >= c.k2MinObs))
-    out.push(`k2 (needs ≥${c.k2MinCams} cams & ≥${c.k2MinObs} obs, have ${nCams}/${nObs})`)
-  const k3 = nCams >= c.k3MinCams && nObs >= c.k3MinObs
-  if (!k3) out.push(`k3 (needs ≥${c.k3MinCams} cams & ≥${c.k3MinObs} obs, have ${nCams}/${nObs})`)
+  const dense = `, or ≥${c.denseObsPerCam} obs a camera`
+  if (!radialUnlocked(nCams, nObs, c.k2MinCams, c.k2MinObs, c))
+    out.push(`k2 (needs ≥${c.k2MinObs} obs and ≥${c.k2MinCams} cams${dense}; have ${nCams}/${nObs})`)
+  const k3 = radialUnlocked(nCams, nObs, c.k3MinCams, c.k3MinObs, c)
+  if (!k3) out.push(`k3 (needs ≥${c.k3MinObs} obs and ≥${c.k3MinCams} cams${dense}; have ${nCams}/${nObs})`)
   if (k4Applies(lensTerms)) {
     if (!(nCams >= c.k4MinCams && nObs >= c.k4MinObs))
       out.push(`k4 (needs ≥${c.k4MinCams} cams & ≥${c.k4MinObs} obs, have ${nCams}/${nObs})`)
