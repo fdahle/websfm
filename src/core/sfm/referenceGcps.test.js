@@ -3,6 +3,9 @@ import {
   referenceGcpCandidates,
   spreadCandidates,
   candidateCoverage,
+  blockExtent,
+  coverageGaps,
+  coverageWarning,
   referenceSigma,
   pixelSizeAt,
   referencePick,
@@ -91,6 +94,75 @@ it('spreads candidates over the block before taking a second one from a cell', (
   ])
   expect(candidateCoverage(chosen, 1000, 1000)).toMatchObject({ cells: 4, of: 16 })
   expect(candidateCoverage(chosen, 1000, 1000).hull).toBeCloseTo(0.712, 9) // shoelace over the four corners
+})
+// A block of 90 × 90 ortho px with a track every 10 px (SfM y up, ortho v = 100 − y),
+// each seen in two photos.
+function gridBlock() {
+  const records = []
+  for (let y = 10; y <= 90; y += 10)
+    for (let x = 10; x <= 90; x += 10)
+      records.push({
+        x,
+        y,
+        z: 0,
+        viewsPx: new Map([
+          ['a', [x, y]],
+          ['b', [x + 1, y]],
+        ]),
+      })
+  const f = fixture()
+  return {
+    ...f,
+    points: SparsePoints.fromRecords(records),
+    tiles: [{ H: [1, 0, 0, 0, 1, 0, 0, 0, 1], inliers: 30, ratio: 1 }],
+  }
+}
+it('searches a part of the block left without control again, with the wider gate', () => {
+  const f = gridBlock()
+  // Western matches sit on a track; the eastern one 3 px from the nearest (gate 2 px).
+  f.matches = [
+    { a: [10, 10], b: [10, 10], tile: 0, residual: 0.1 },
+    { a: [10, 50], b: [10, 50], tile: 0, residual: 0.1 },
+    { a: [10, 90], b: [10, 90], tile: 0, residual: 0.1 },
+    { a: [87, 50], b: [87, 50], tile: 0, residual: 0.1 },
+  ]
+  const off = referenceGcpCandidates({ ...f, gapMaxDistance: 0 })
+  expect(off.map((c) => c.local)).toEqual(expect.not.arrayContaining([[90, 50]]))
+  expect(off).toHaveLength(3)
+  const on = referenceGcpCandidates(f)
+  const east = on.find((c) => c.local[0] === 90 && c.local[1] === 50)
+  expect(east).toMatchObject({ widened: true })
+  expect(east.offsetPx).toBeCloseTo(3, 9)
+  // The track's reference position is the match moved by its offset under the tile model.
+  expect(east.reference).toEqual([90, 50])
+  expect(on.filter((c) => c.widened)).toHaveLength(1)
+  // A part that already holds a candidate takes no widened one, however close.
+  f.matches.push({ a: [15, 10], b: [15, 10], tile: 0, residual: 0.1 })
+  expect(
+    referenceGcpCandidates(f)
+      .filter((c) => c.widened)
+      .map((c) => c.local),
+  ).toEqual([[90, 50]])
+})
+it('finds the block from its tracks and names the parts without control', () => {
+  const uv = Array.from({ length: 200 }, (_, i) => [10 + (i % 20) * 4, 10 + Math.floor(i / 20) * 8])
+  uv.push([5000, 5000]) // one stray point does not widen the block
+  const extent = blockExtent(uv)
+  expect(extent).toMatchObject({ x0: 10, y0: 10 })
+  expect(extent.x1).toBeLessThan(100)
+  expect(blockExtent(uv.slice(0, 5))).toBeNull()
+  const at = (u, v) => ({ local: [u, v] })
+  const box = { x0: 0, y0: 0, x1: 90, y1: 90 }
+  // Control in the west and the centre only.
+  const gaps = coverageGaps([at(5, 5), at(5, 45), at(5, 85), at(45, 45)], box)
+  expect(gaps.map((g) => g.name)).toEqual(['north', 'north-east', 'east', 'south', 'south-east'])
+  expect(coverageGaps([at(85, 45)], box).find((g) => g.name === 'east')).toBeUndefined()
+  expect(coverageWarning(gaps)).toMatch(/^No control in 5 of the block's 9 parts: the block may tilt/)
+  expect(
+    coverageWarning(coverageGaps([at(5, 5), at(5, 45), at(5, 85), at(45, 5), at(45, 45), at(45, 85)], box)),
+  ).toMatch(/^No control in the north-east, east and south-east of the block:/)
+  expect(coverageWarning([])).toBeNull()
+  expect(coverageGaps([at(5, 5)], null)).toEqual([])
 })
 it('takes planimetric accuracy from the pixel size unless the reference declares its own', () => {
   expect(referenceSigma({ gsd: 0.5 })).toBe(0.5)

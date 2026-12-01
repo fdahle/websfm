@@ -5,6 +5,7 @@ import { pixelToWorld } from '../io/rasterSample.js'
 import { centreToMarkPx } from './displayFrame.js'
 import { matchConfidence } from './referenceMatch.js'
 import { METRES_PER_DEGREE } from '../constants.js'
+import { FIND_GCPS_TUNING } from '../tuning.js'
 
 // The orthophoto's coordinate frame (SfM ↔ its map coordinates), from its record.
 export function orthoFrame(ortho) {
@@ -36,6 +37,10 @@ export function orthoFrame(ortho) {
  * coarser native resolution of the two rasters), `residualRefPx` the same in
  * reference pixels.
  *
+ * A part of the block (a cell of a `gapGrid` × `gapGrid` grid over its sparse
+ * tracks) that holds no candidate after that is searched again with the wider gate
+ * `gapMaxDistance`; those candidates carry `widened: true`.
+ *
  * match: { a, b, tile, residual } native pixel-edge coordinates (ortho a,
  * reference b); tiles[k]: { H, inliers, ratio }; kl/kr: native px per working px.
  * `accept(x, y)` (reference CRS), when given, keeps only candidates it accepts —
@@ -53,13 +58,15 @@ export function referenceGcpCandidates({
   maxDistance = 2,
   limit = 30,
   accept = null,
+  gapGrid = FIND_GCPS_TUNING.gapGrid,
+  gapMaxDistance = FIND_GCPS_TUNING.gapMaxDistance,
 }) {
   const frame = orthoFrame(ortho)
   const imageByUuid = new Map(images.map((image) => [image.uuid, image]))
-  const radius = maxDistance * kl,
-    cell = radius
+  const cell = Math.max(maxDistance, gapMaxDistance) * kl
   const bins = new Map(),
     key = (x, y) => `${Math.floor(x / cell)},${Math.floor(y / cell)}`
+  const inOrtho = []
   for (let index = 0; index < points.length; index++) {
     const [x, y] = frame.fromSfm(points.xyz(index))
     // Native pixel-edge position in the ortho (the GeoTIFF convention the matches use).
@@ -69,62 +76,159 @@ export function referenceGcpCandidates({
     const k = key(u, v)
     if (!bins.has(k)) bins.set(k, [])
     bins.get(k).push({ index, u, v })
+    inOrtho.push([u, v])
   }
   const pool = [],
     used = new Set()
-  for (const match of [...matches].sort((p, q) => p.residual - q.residual)) {
-    let nearest = null,
-      best = radius ** 2
-    for (let dy = -1; dy <= 1; dy++)
-      for (let dx = -1; dx <= 1; dx++) {
-        for (const p of bins.get(key(match.a[0] + dx * cell, match.a[1] + dy * cell)) || []) {
-          const d = (p.u - match.a[0]) ** 2 + (p.v - match.a[1]) ** 2
-          if (d < best && !used.has(p.index)) {
-            nearest = p
-            best = d
+  const sorted = [...matches].sort((p, q) => p.residual - q.residual)
+  // One pass: each match takes the nearest unused track within `radius` ortho px.
+  const collect = (radius, inside = () => true, widened = false) => {
+    for (const match of sorted) {
+      if (!inside(match.a)) continue
+      let nearest = null,
+        best = radius ** 2
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          for (const p of bins.get(key(match.a[0] + dx * cell, match.a[1] + dy * cell)) || []) {
+            const d = (p.u - match.a[0]) ** 2 + (p.v - match.a[1]) ** 2
+            if (d < best && !used.has(p.index)) {
+              nearest = p
+              best = d
+            }
           }
         }
-      }
-    if (!nearest) continue
-    const observations = trackObservations(points, nearest.index, imageByUuid)
-    if (observations.length < 2) continue
-    const tile = tiles[match.tile]
-    const mapped = applyHomography(tile.H, nearest.u, nearest.v),
-      base = applyHomography(tile.H, ...match.a)
-    const referencePixel = [match.b[0] + mapped[0] - base[0], match.b[1] + mapped[1] - base[1]]
-    const { width, height } = reference
-    if (
-      !referencePixel.every(Number.isFinite) ||
-      referencePixel[0] < 0 ||
-      referencePixel[1] < 0 ||
-      (width && referencePixel[0] >= width) ||
-      (height && referencePixel[1] >= height)
-    )
-      continue
-    const world = pixelToWorld(reference, ...referencePixel)
-    if (accept && !accept(world.x, world.y)) continue
-    used.add(nearest.index)
-    pool.push({
-      pointIndex: nearest.index,
-      x: world.x,
-      y: world.y,
-      z: null,
-      observations,
-      local: [nearest.u, nearest.v],
-      reference: referencePixel,
-      tile: match.tile,
-      offsetPx: Math.sqrt(best) / kl,
-      residual: match.residual,
-      residualRefPx: match.residual * kr,
-      confidence: matchConfidence({
-        ratio: tile.ratio,
-        inliers: tile.inliers,
+      if (!nearest) continue
+      const observations = trackObservations(points, nearest.index, imageByUuid)
+      if (observations.length < 2) continue
+      const tile = tiles[match.tile]
+      const mapped = applyHomography(tile.H, nearest.u, nearest.v),
+        base = applyHomography(tile.H, ...match.a)
+      const referencePixel = [match.b[0] + mapped[0] - base[0], match.b[1] + mapped[1] - base[1]]
+      const { width, height } = reference
+      if (
+        !referencePixel.every(Number.isFinite) ||
+        referencePixel[0] < 0 ||
+        referencePixel[1] < 0 ||
+        (width && referencePixel[0] >= width) ||
+        (height && referencePixel[1] >= height)
+      )
+        continue
+      const world = pixelToWorld(reference, ...referencePixel)
+      if (accept && !accept(world.x, world.y)) continue
+      used.add(nearest.index)
+      pool.push({
+        pointIndex: nearest.index,
+        x: world.x,
+        y: world.y,
+        z: null,
+        observations,
+        local: [nearest.u, nearest.v],
+        reference: referencePixel,
+        tile: match.tile,
+        offsetPx: Math.sqrt(best) / kl,
         residual: match.residual,
-        observations: observations.length,
-      }),
-    })
+        residualRefPx: match.residual * kr,
+        ...(widened ? { widened: true } : {}),
+        confidence: matchConfidence({
+          ratio: tile.ratio,
+          inliers: tile.inliers,
+          residual: match.residual,
+          observations: observations.length,
+        }),
+      })
+    }
+  }
+  collect(maxDistance * kl)
+  // A part of the block left without a candidate (sparse tracks rarely fall within a
+  // pixel or two of a match) is searched again with the wider gate: the tile's own
+  // homography carries the track's offset from the match, accurate over a few pixels.
+  if (gapMaxDistance > maxDistance) {
+    const extent = blockExtent(inOrtho)
+    for (const gap of coverageGaps(pool, extent, gapGrid))
+      collect(gapMaxDistance * kl, ([u, v]) => u >= gap.x0 && u < gap.x1 && v >= gap.y0 && v < gap.y1, true)
   }
   return spreadCandidates(pool, ortho.width, ortho.height, { limit, minSeparation: 24 * kl })
+}
+
+/**
+ * The block's extent in ortho pixels, from its sparse tracks' positions ([u, v]):
+ * the 1st to 99th percentile in each axis, so a few stray points don't widen it.
+ * Null with too few points to tell.
+ */
+export function blockExtent(uv, { trim = 0.01 } = {}) {
+  if (uv.length < 10) return null
+  const xs = uv.map((p) => p[0]).sort((a, b) => a - b),
+    ys = uv.map((p) => p[1]).sort((a, b) => a - b)
+  const at = (arr, q) => arr[Math.min(arr.length - 1, Math.max(0, Math.round(q * (arr.length - 1))))]
+  const e = { x0: at(xs, trim), x1: at(xs, 1 - trim), y0: at(ys, trim), y1: at(ys, 1 - trim) }
+  return e.x1 > e.x0 && e.y1 > e.y0 ? e : null
+}
+
+// The block's extent (blockExtent) from a sparse cloud's points, in the ortho's pixels.
+export function blockExtentOf(points, ortho) {
+  const frame = orthoFrame(ortho)
+  const uv = []
+  for (let index = 0; index < points.length; index++) {
+    const [x, y] = frame.fromSfm(points.xyz(index))
+    const u = (x - ortho.originX) / ortho.gsd,
+      v = (ortho.originY - y) / ortho.gsd
+    if (u >= 0 && v >= 0 && u < ortho.width && v < ortho.height) uv.push([u, v])
+  }
+  return blockExtent(uv)
+}
+
+/**
+ * The log's warning for parts of the block without control (coverageGaps), or null.
+ * Names the parts on a 3×3 grid ("the east and south-east"), else counts them.
+ */
+export function coverageWarning(gaps, grid = 3) {
+  if (!gaps.length) return null
+  const names = gaps.map((g) => g.name).filter(Boolean)
+  const where =
+    names.length === gaps.length && names.length <= 4
+      ? `in the ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} of the block`
+      : `in ${gaps.length} of the block's ${grid * grid} parts`
+  return (
+    `No control ${where}: the block may tilt or bend there. ` +
+    'Mark GCPs there by hand, or search a reference that covers that part'
+  )
+}
+
+// The parts of a 3×3 grid, by where they sit in a north-up orthophoto.
+const PART_NAMES = [
+  ['north-west', 'north', 'north-east'],
+  ['west', 'centre', 'east'],
+  ['south-west', 'south', 'south-east'],
+]
+
+/**
+ * The parts of the block (cells of a `grid` × `grid` grid over `extent`, ortho px)
+ * that hold no candidate (`local` [u, v]): the control there is extrapolated, and
+ * the block may tilt or bend. → [{ i, j, x0, y0, x1, y1, name }] (name on a 3×3 grid).
+ */
+export function coverageGaps(candidates, extent, grid = 3) {
+  if (!extent || grid < 2) return []
+  const w = (extent.x1 - extent.x0) / grid,
+    h = (extent.y1 - extent.y0) / grid
+  const cellOf = ([u, v]) => [
+    Math.min(grid - 1, Math.max(0, Math.floor((u - extent.x0) / w))),
+    Math.min(grid - 1, Math.max(0, Math.floor((v - extent.y0) / h))),
+  ]
+  const held = new Set(candidates.map((c) => cellOf(c.local).join(',')))
+  const gaps = []
+  for (let j = 0; j < grid; j++)
+    for (let i = 0; i < grid; i++)
+      if (!held.has(`${i},${j}`))
+        gaps.push({
+          i,
+          j,
+          x0: extent.x0 + i * w,
+          y0: extent.y0 + j * h,
+          x1: extent.x0 + (i + 1) * w,
+          y1: extent.y0 + (j + 1) * h,
+          name: grid === 3 ? PART_NAMES[j][i] : null,
+        })
+  return gaps
 }
 
 // A sparse track's photo measurements as marks ({ imageName, px, py }): back to the

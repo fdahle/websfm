@@ -1465,11 +1465,19 @@ pixels at whatever resolution either was read (`core/io/rasterWindow.js overview
    feature cannot be located better), matches gated near the coarse prediction, one
    homography per tile, kept with ≥ 10 inliers, ≥ 30 % and an inlier box spanning ≥ 20 % of
    the tile both ways (repeated texture matches itself in a tight cluster). Per-tile models
-   follow relief and doming.
+   follow relief and doming. A third of a 3×3 grid over the planned tiles that held a tile
+   but none aligned gets 2×2 more tiles of twice the size, kept from 8 inliers and 20 %
+   (`gapTiles`; `FIND_GCPS_TUNING.gap*`).
 4. **Candidates**: sparse tracks with ≥ 2 photo observations within 2 px of an accepted
    match, placed by the tile homography; spread over a √30 grid, then ≥ 24 px apart.
    Confidence = ratio × min(1, inliers/30) × e^(−r²/2) × (0.8 for a two-photo track), an
-   ordering, not an acceptance.
+   ordering, not an acceptance. Only a small share of the matches lands within 2 px of a
+   track, so which parts of a large block end with control is partly chance. A part of a
+   3×3 grid over the block's tracks (1st–99th percentile, `blockExtent`) left without a
+   candidate is searched again within 8 px (`widened`): the tile homography carries the
+   offset. Parts still empty are logged as a warning (`coverageGaps`): a GCP-held
+   adjustment extrapolates there, and a side without control lets the block roll about
+   the rest.
 5. **σ XY** (`referencePick`): the reference pixel in project units × max(1, residual in
    reference px), in quadrature with a declared horizontal accuracy. A click on a reference
    raster uses max(1, 1/zoom, preview downsampling) instead: good to one pixel as drawn.

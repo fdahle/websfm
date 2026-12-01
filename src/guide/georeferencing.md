@@ -172,6 +172,9 @@ Build an orthophoto, import a georeferenced reference raster, and open **Reconst
 ▸ Find GCPs**. It aligns your orthophoto to the reference [coarse to
 fine](help:coarse-to-fine): first the whole image within the **Search area**, then
 tile by tile, and proposes sparse points that match a reference feature as control.
+A part of the block that ends without a candidate is searched again, with larger tiles
+and a wider reach. If a part still has none, the summary and the log name it: control
+on one side only lets the block tilt about it, so mark a GCP there by hand.
 
 The result table lists each candidate with a **Confidence** (to order your review, not
 to accept blindly; **Select confidence ≥ 50 %** ticks those rows), its **Residual**

@@ -120,6 +120,8 @@ export function searchWindows(region, level) {
  * than that many tiles they sample it with gaps: the aim is control spread over
  * the block, not dense matches. Tiles whose coarse look is mostly empty are dropped.
  * `covered(x0, y0, x1, y1)` → fraction of valid ortho pixels in a native rect.
+ * `region` ({ col, row, width, height }, local native px) lays the grid over that part
+ * of the ortho instead of all of it.
  */
 export function fineTiles({
   H,
@@ -133,18 +135,27 @@ export function fineTiles({
   margin = 32,
   covered = () => 1,
   minCovered = 0.2,
+  region = null,
 }) {
   const kl = scale < 1 ? 1 / scale : 1,
     kr = scale < 1 ? 1 : scale // native px per common px
   const side = tile * kl,
-    nx = Math.min(maxPerAxis, Math.max(1, Math.ceil(localWidth / side))),
-    ny = Math.min(maxPerAxis, Math.max(1, Math.ceil(localHeight / side)))
+    r = region ?? { col: 0, row: 0, width: localWidth, height: localHeight },
+    nx = Math.min(maxPerAxis, Math.max(1, Math.ceil(r.width / side))),
+    ny = Math.min(maxPerAxis, Math.max(1, Math.ceil(r.height / side)))
   const tiles = []
   for (let j = 0; j < ny; j++)
     for (let i = 0; i < nx; i++) {
-      const cx = ((i + 0.5) * localWidth) / nx,
-        cy = ((j + 0.5) * localHeight) / ny
-      const local = clampRect(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2, localWidth, localHeight)
+      const cx = r.col + ((i + 0.5) * r.width) / nx,
+        cy = r.row + ((j + 0.5) * r.height) / ny
+      const local = clampRect(
+        Math.max(r.col, cx - side / 2),
+        Math.max(r.row, cy - side / 2),
+        Math.min(r.col + r.width, cx + side / 2),
+        Math.min(r.row + r.height, cy + side / 2),
+        localWidth,
+        localHeight,
+      )
       if (!local || covered(local.col, local.row, local.col + local.width, local.row + local.height) < minCovered)
         continue
       const corners = [
@@ -170,6 +181,39 @@ export function fineTiles({
         })
     }
   return { tiles, kl, kr }
+}
+
+/**
+ * More fine tiles where the first pass left a part of the block without an aligned
+ * tile. The planned tiles' extent (`planned`, the valid ortho) is cut into `grid` ×
+ * `grid` parts; each part that held a planned tile but no aligned one (`aligned`,
+ * local rects) gets a `perAxis` × `perAxis` grid of tiles `tileScale` times the size.
+ * `args` are fineTiles' (H, sizes, scale, tile, margin, covered …).
+ * → { tiles (fineTiles' shape, each with its part `gap: [i, j]`), parts }
+ */
+export function gapTiles({ planned, aligned, grid = 3, perAxis = 2, tileScale = 2, ...args }) {
+  if (!planned.length || grid < 2) return { tiles: [], parts: 0 }
+  const x0 = Math.min(...planned.map((t) => t.col)),
+    y0 = Math.min(...planned.map((t) => t.row)),
+    x1 = Math.max(...planned.map((t) => t.col + t.width)),
+    y1 = Math.max(...planned.map((t) => t.row + t.height))
+  const w = (x1 - x0) / grid,
+    h = (y1 - y0) / grid
+  const partOf = (t) =>
+    `${Math.min(grid - 1, Math.floor((t.col + t.width / 2 - x0) / w))},${Math.min(grid - 1, Math.floor((t.row + t.height / 2 - y0) / h))}`
+  const had = new Set(planned.map(partOf)),
+    held = new Set(aligned.map(partOf))
+  const tiles = []
+  let parts = 0
+  for (let j = 0; j < grid; j++)
+    for (let i = 0; i < grid; i++) {
+      if (!had.has(`${i},${j}`) || held.has(`${i},${j}`)) continue
+      parts++
+      const region = { col: x0 + i * w, row: y0 + j * h, width: w, height: h }
+      const plan = fineTiles({ ...args, tile: (args.tile ?? 512) * tileScale, maxPerAxis: perAxis, region })
+      for (const t of plan.tiles) tiles.push({ ...t, gap: [i, j] })
+    }
+  return { tiles, parts }
 }
 
 // Keep a tile's matches only when they are consistent AND spread out: a repeated

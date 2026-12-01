@@ -1832,6 +1832,7 @@ window.bench = {
       stable: kept,
       matcher: used,
       prior,
+      coverage,
     } = await findGcpCandidates({
       referenceId: ref.id,
       band,
@@ -1865,7 +1866,15 @@ window.bench = {
       matcher: used,
       prior: prior && { source: prior.source, rotationDeg: prior.rotationDeg, scale: prior.scale, rms: prior.rms },
       coarse: result.coarse,
-      found: candidates.map((c) => ({ local: c.local, x: c.x, y: c.y, confidence: c.confidence, tile: c.tile })),
+      found: candidates.map((c) => ({
+        local: c.local,
+        x: c.x,
+        y: c.y,
+        confidence: c.confidence,
+        tile: c.tile,
+        ...(c.widened ? { widened: true } : {}),
+      })),
+      coverage,
       terrain: result.terrain ?? null,
       // Candidate − pose-georeferenced sparse point, in project units (metres here).
       vsPoses: truthFrame && candidateTruth(candidates, recon.mainSparseCloud.points, truthFrame, truth.rms),

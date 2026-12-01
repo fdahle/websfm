@@ -6,6 +6,7 @@ import {
   footprintRect,
   searchWindows,
   fineTiles,
+  gapTiles,
   acceptTile,
   gpsSearchOutline,
   searchRegion,
@@ -111,6 +112,40 @@ it('lays fine tiles at the coarser native resolution and drops empty ones', () =
   })
 })
 
+it('lays tiles over a region only, and gap tiles where no planned tile aligned', () => {
+  // A 1:1 reference: tiles are 512 ortho px.
+  const args = { H: [1, 0, 0, 0, 1, 0, 0, 0, 1], localWidth: 6000, localHeight: 6000, refWidth: 6000, refHeight: 6000 }
+  const plan = fineTiles({ ...args, scale: 1 })
+  expect(plan.tiles).toHaveLength(36) // 6 × 6
+  const region = { col: 4000, row: 0, width: 2000, height: 2000 }
+  const inRegion = fineTiles({ ...args, scale: 1, tile: 1024, maxPerAxis: 2, region })
+  expect(inRegion.tiles).toHaveLength(4)
+  for (const t of inRegion.tiles) {
+    expect(t.local.col).toBeGreaterThanOrEqual(region.col)
+    expect(t.local.col + t.local.width).toBeLessThanOrEqual(region.col + region.width)
+    expect(t.local.row + t.local.height).toBeLessThanOrEqual(region.row + region.height)
+  }
+  // Only the western two thirds aligned: the three eastern parts get 2 × 2 tiles each,
+  // twice the size, and nothing goes where a tile already aligned.
+  const planned = plan.tiles.map((t) => t.local)
+  const aligned = planned.filter((r) => r.col + r.width / 2 < 4000)
+  const gaps = gapTiles({ ...args, scale: 1, planned, aligned })
+  expect(gaps.parts).toBe(3)
+  expect(gaps.tiles).toHaveLength(12)
+  expect(new Set(gaps.tiles.map((t) => t.gap.join(',')))).toEqual(new Set(['2,0', '2,1', '2,2']))
+  // The parts cut the planned tiles' extent in thirds; each gap tile stays in the eastern
+  // third and is larger than a first-pass tile (512 px), up to the part's half.
+  const x0 = Math.min(...planned.map((r) => r.col)),
+    x1 = Math.max(...planned.map((r) => r.col + r.width))
+  for (const t of gaps.tiles) {
+    expect(t.local.col).toBeGreaterThanOrEqual(Math.floor(x0 + (2 * (x1 - x0)) / 3))
+    expect(t.local.col + t.local.width).toBeLessThanOrEqual(Math.ceil(x1))
+    expect(t.local.width).toBeGreaterThan(512)
+  }
+  // Every part aligned, or a part that never had a planned tile: nothing more to try.
+  expect(gapTiles({ ...args, scale: 1, planned, aligned: planned }).parts).toBe(0)
+  expect(gapTiles({ ...args, scale: 1, planned: [], aligned: [] })).toEqual({ tiles: [], parts: 0 })
+})
 it('rejects a tile whose consistent matches are bunched together', () => {
   const pairs = Array.from({ length: 20 }, (_, i) => [100 + (i % 5), 100 + Math.floor(i / 5)])
   const fit = { inlierCount: 20, inlierMask: new Uint8Array(20).fill(1) }

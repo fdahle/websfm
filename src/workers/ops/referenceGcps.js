@@ -9,6 +9,7 @@ import {
   searchWindows,
   SEARCH_LEVELS,
   fineTiles,
+  gapTiles,
   acceptTile,
 } from '../../core/sfm/referenceMatch.js'
 import { readWindowFromFile } from './io.js'
@@ -481,7 +482,7 @@ export function makeReferenceGcpOps({ rasterize }) {
     let kl = 1,
       kr = coarse.refPerWorking
     if (local.cog) {
-      const plan = fineTiles({
+      const tileArgs = {
         H: coarse.H,
         localWidth: local.width,
         localHeight: local.height,
@@ -490,7 +491,8 @@ export function makeReferenceGcpOps({ rasterize }) {
         scale,
         margin: Math.max(32, Math.ceil((3 * coarse.p95) / (scale < 1 ? 1 : scale))),
         covered,
-      })
+      }
+      const plan = fineTiles(tileArgs)
       kl = plan.kl
       kr = plan.kr
       // Learned tiles: the orthophoto tile turned to the coarse rotation, as in the
@@ -516,7 +518,9 @@ export function makeReferenceGcpOps({ rasterize }) {
         return m.map(({ ia, ib }) => [fl.points[ia], fr.points[ib]])
       }
       const gate = Math.max(32 * kr, 3 * coarse.p95)
-      for (const t of plan.tiles) {
+      // One fine tile: matched inside the gate, its own homography, kept when acceptTile
+      // passes (`accept` loosens it for the gap tiles). → whether it aligned.
+      const alignTile = async (t, accept = {}) => {
         const lraw = await readWindowFromFile(local.cog, {
           rect: t.local,
           maxDim: Math.min(4096, t.localMaxDim),
@@ -551,10 +555,10 @@ export function makeReferenceGcpOps({ rasterize }) {
           !acceptTile(
             fit,
             p.map((q) => q[0]),
-            { tileSize: Math.min(t.local.width, t.local.height) },
+            { tileSize: Math.min(t.local.width, t.local.height), ...accept },
           )
         )
-          continue
+          return false
         const index = tiles.length,
           inl = p.filter((_, k) => fit.inlierMask[k])
         const [localPng, refPng] = await Promise.all([
@@ -574,10 +578,31 @@ export function makeReferenceGcpOps({ rasterize }) {
           const q = applyHomography(fit.H, ...a)
           matches.push({ a, b, tile: index, residual: Math.hypot(q[0] - b[0], q[1] - b[1]) / kr })
         }
+        return true
       }
+      for (const t of plan.tiles) await alignTile(t)
       log(
         `Fine pass: ${tiles.length}/${plan.tiles.length} tiles aligned, ${matches.length} matches at ${kr.toFixed(2)} reference px per working px`,
       )
+      // Parts of the block where no tile aligned: more and larger tiles there, accepted
+      // on fewer inliers, so control is not left to one side (core/tuning.js says why).
+      const gaps = gapTiles({
+        ...tileArgs,
+        planned: plan.tiles.map((t) => t.local),
+        aligned: tiles.map((t) => t.local),
+        grid: FIND_GCPS_TUNING.gapGrid,
+        perAxis: FIND_GCPS_TUNING.gapTilesPerAxis,
+        tileScale: FIND_GCPS_TUNING.gapTileScale,
+      })
+      if (gaps.parts) {
+        const before = tiles.length
+        for (const t of gaps.tiles)
+          await alignTile(t, { minInliers: FIND_GCPS_TUNING.gapMinInliers, minRatio: FIND_GCPS_TUNING.gapMinRatio })
+        log(
+          `Fine pass, parts of the block without an aligned tile: ${pluralize(gaps.parts, 'part')}, ` +
+            `${tiles.length - before}/${gaps.tiles.length} larger tiles aligned there`,
+        )
+      }
     }
     let fine = null
     if (matches.length >= 8) {

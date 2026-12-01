@@ -1697,6 +1697,26 @@ export const FIND_GCPS_TUNING = {
   // A learned look counts when this many matches agree on one homography (hist-sfm's
   // minimum); wrong rotations on Rachel gave at most 8.
   learnedMinInliers: 20,
+  // A part of the block without control is searched again: the block is cut into
+  // gapGrid × gapGrid parts, and one without a candidate takes a sparse track up to
+  // gapMaxDistance working px from a match (the usual gate is 2 px). Raise the distance to
+  // fill more gaps with less exact picks; 0 turns the second search off.
+  //
+  // Why: a candidate needs a sparse track within a pixel or two of a verified match, and on
+  // a block of tens of thousands of tracks over a large orthophoto only a small share of
+  // the matches lands that close. Which parts of the block end with control is then down to
+  // chance; a side without any lets the GCP-held adjustment roll the block about the rest.
+  // The tile's homography carries the offset, accurate over a few pixels.
+  gapGrid: 3,
+  gapMaxDistance: 8,
+  // A part of the block where no fine tile aligned gets gapTilesPerAxis² more tiles of
+  // gapTileScale times the size, accepted from gapMinInliers inliers making up gapMinRatio
+  // of the tile's matches (the first pass asks for 10 and 0.3). Raise the size or lower the
+  // acceptance to find control in weak texture, at the risk of a wrong tile model there.
+  gapTilesPerAxis: 2,
+  gapTileScale: 2,
+  gapMinInliers: 8,
+  gapMinRatio: 0.2,
 }
 
 // Tools ▸ Products ▸ Co-register DEM… (core/products/demCoregistration.js).

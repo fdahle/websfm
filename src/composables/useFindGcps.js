@@ -7,7 +7,17 @@ import { useProjectsStore } from '../stores/useProjectsStore.js'
 import { useFootprintsStore } from '../stores/useFootprintsStore.js'
 import { usePosesStore } from '../stores/usePosesStore.js'
 import { findReferenceMatches, alignTerrain } from '../workers/computeClient.js'
-import { referenceGcpCandidates, referencePick, orthoFrame, trackObservations } from '../core/sfm/referenceGcps.js'
+import {
+  referenceGcpCandidates,
+  referencePick,
+  orthoFrame,
+  trackObservations,
+  blockExtentOf,
+  coverageGaps,
+  coverageWarning,
+} from '../core/sfm/referenceGcps.js'
+import { FIND_GCPS_TUNING } from '../core/tuning.js'
+import { pluralize } from '../core/textFormat.js'
 import { terrainInitial, terrainCandidates } from '../core/sfm/terrainControl.js'
 import { fitSimilarity2d } from '../core/sfm/referenceLook.js'
 import { cameraCenter } from '../core/sfm/geometry.js'
@@ -245,7 +255,7 @@ async function resolveMatcher(matcher) {
  * only candidates whose reference position lies inside one of its polygons are
  * kept, before they are spread over the block. `searchSetId` names a polygon layer
  * whose extent is searched instead of the automatic area (searchAreaPlan).
- * → { candidates, result, area, stable: { name, rejected } | null }
+ * → { candidates, result, area, stable: { name, rejected } | null, coverage: { gaps, parts, widened } }
  */
 export async function findGcpCandidates({
   referenceId,
@@ -372,7 +382,20 @@ export async function findGcpCandidates({
       verticalDatum: 'unknown',
     }
   })
-  return { candidates, result: matched, area, stable, matcher: used, prior }
+  // Parts of the block the candidates leave without control: the GCP-held adjustment
+  // extrapolates there, so a side without any can tilt (core/sfm/referenceGcps.js).
+  const gaps = coverageGaps(candidates, blockExtentOf(cloud.points, ortho), FIND_GCPS_TUNING.gapGrid)
+  const widened = candidates.filter((c) => c.widened).length
+  if (widened)
+    onLog?.(
+      `${pluralize(widened, 'candidate')} from the second search, in parts of the block the first left without control`,
+      'info',
+      'Georeferencing',
+    )
+  const warning = candidates.length ? coverageWarning(gaps, FIND_GCPS_TUNING.gapGrid) : null
+  if (warning) onLog?.(warning, 'warn', 'Georeferencing')
+  const coverage = { gaps: gaps.map((g) => g.name ?? `${g.i},${g.j}`), parts: FIND_GCPS_TUNING.gapGrid ** 2, widened }
+  return { candidates, result: matched, area, stable, matcher: used, prior, coverage }
 }
 
 // Coarse matcher ▸ Terrain: the sparse cloud aligned to the reference DEM by ICP from

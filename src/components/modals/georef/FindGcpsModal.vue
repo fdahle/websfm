@@ -153,6 +153,7 @@ async function find() {
       result,
       area,
       stable,
+      coverage,
     } = await findGcpCandidates({
       referenceId: selectedReferenceId.value,
       band: band.value,
@@ -214,7 +215,12 @@ async function find() {
     if (stable) notes.push(`${stable.rejected} matches off the stable ground of "${stable.name}" left out.`)
     if (!candidates.value.length)
       notes.push('No nearby sparse tracks were suitable; try another reference band or mark control manually.')
-    else if (cover.cells < 4) notes.push('The candidates are bunched: control there fits that area only.')
+    else if (coverage.gaps.length)
+      notes.push(
+        `No candidate in ${coverage.gaps.length} of the block's ${coverage.parts} parts: the block may tilt or bend there. Mark GCPs there by hand.`,
+      )
+    if (coverage.widened)
+      notes.push(`${coverage.widened} candidates come from a second, wider search in parts the first left empty.`)
     summary.value = { tiles: stats, notes }
   } catch (err) {
     if (token === generation) error.value = err.message
