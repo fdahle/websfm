@@ -8,6 +8,7 @@ import { mergeFusionCounters, logFusionStream, finishFusion } from '../../core/d
 import {
   fusePlanAnswer as workerFusePlanAnswer,
   POOL_SIZE,
+  cancelRun,
   releaseIdleWorkers,
   densify as workerDensify,
 } from '../../workers/computeClient.js'
@@ -28,7 +29,7 @@ export function createFusionRun({
   loadDepthIndexIntoMeta,
   log,
   mainSparseCloud,
-  pageCloudBytes,
+  pageHeldBytes,
   projects,
   reconStatus,
   save,
@@ -111,20 +112,38 @@ export function createFusionRun({
     const parts = new Array(nT),
       counters = [],
       streams = []
+    // The first slab that fails ends the run: no worker takes another slab, and the ones
+    // still fusing are stopped (cancelRun gives their slots fresh workers), so their
+    // accumulators and finished slabs go back to the tab at once. Before, the other
+    // workers fused on for minutes after "Dense cloud failed" and the page kept their
+    // slabs (6 GB held into the next step).
+    let failed = false
     const runner = async (w) => {
-      while (queue.length) {
+      while (queue.length && !failed) {
         const i = queue.shift()
-        const res = await workerDensify(
-          { maps: mapsInput, streamed: true, settings: fuseSettings, mode: 'slab', plan, slab: i },
-          {
-            onLog,
-            worker: w,
-            onProgress: (d, t, lbl) => {
-              slabDone[i] = Math.min(1, Math.max(0, (d - i * nM) / nM))
-              report(lbl)
+        let res
+        try {
+          res = await workerDensify(
+            { maps: mapsInput, streamed: true, settings: fuseSettings, mode: 'slab', plan, slab: i },
+            {
+              onLog,
+              worker: w,
+              onProgress: (d, t, lbl) => {
+                slabDone[i] = Math.min(1, Math.max(0, (d - i * nM) / nM))
+                report(lbl)
+              },
             },
-          },
-        )
+          )
+        } catch (err) {
+          if (!failed) {
+            failed = true
+            queue.length = 0
+            parts.fill(undefined)
+            cancelRun('fusion stopped: another slab failed')
+          }
+          throw err
+        }
+        if (failed) return
         parts[i] = res.part
         counters.push(res.counters)
         streams.push(res.stream)
@@ -215,13 +234,19 @@ export function createFusionRun({
     // not see the merge cell, the step or the view overlap. Same budget knob as Stage A.
     const budget = settings.memBudgetBytes > 0 ? settings.memBudgetBytes : DEFAULT_BUDGET_BYTES
     // What the open project already holds in this tab (its clouds, the previous dense
-    // cloud among them until the new one replaces it): fusion plans with the rest of the
+    // cloud among them until the new one replaces it, and the reference rasters' decoded
+    // planes: unseen by the plan, 1.8 GB of Find GCPs references ran a fusion out of
+    // the tab's 16 GB): fusion plans with the rest of the
     // budget, and with the rest of the buffer pool for its plain arrays (shared ones are
     // wasm memory, outside the pool). Quarry: projected 12 GB, the renderer peaked at
     // 17.7 GB with the previous 95 M-point cloud open.
-    const { pageBytes, pagePoolBytes } = pageCloudBytes()
+    const { pageBytes, pagePoolBytes } = pageHeldBytes()
     if (pageBytes > 0)
-      log(`The open project holds ${formatBytes(pageBytes)} of point data in this tab`, 'debug', 'Dense')
+      log(
+        `The open project holds ${formatBytes(pageBytes)} of point data and reference rasters in this tab`,
+        'debug',
+        'Dense',
+      )
     // An 'auto' Point position follows the project's scene type (fusionPlan.js
     // resolveFusePosition, resolved where fusion reads it).
     const sceneType = projects.currentSceneType ?? null
@@ -287,6 +312,8 @@ export function createFusionRun({
         reconStatus.value = 'done'
         await save()
       } catch (err) {
+        // Whatever the slab workers still hold goes back to the tab before the next step.
+        releaseIdleWorkers()
         if (!stillCurrent()) return
         if (cancelled(err, 'Dense cloud', 'Dense')) return
         log(`Dense cloud failed: ${densifyErrorText(err)}`, 'error', 'Dense')

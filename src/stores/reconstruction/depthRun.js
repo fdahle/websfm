@@ -29,6 +29,7 @@ import {
   depthBackend as workerDepthBackend,
   POOL_SIZE,
   cancelRun,
+  isWorkerCrash,
   releaseIdleWorkers,
   filterDepthMaps as workerFilterDepthMaps,
 } from '../../workers/computeClient.js'
@@ -128,7 +129,9 @@ export function createDepthRun({
     return out
   }
 
-  async function computeDepthMaps(settings = {}, onProgress, { resume = null } = {}) {
+  // `continued`: this call is the one continue after a worker crash (below), so a second
+  // crash ends the run.
+  async function computeDepthMaps(settings = {}, onProgress, { resume = null, continued = false } = {}) {
     const tRun = performance.now()
     const cloud = mainSparseCloud.value
     if (!cloud || cloud.cameras.size < 2) {
@@ -142,6 +145,9 @@ export function createDepthRun({
     }
     reconStatus.value = 'running'
     let writeFailure = null // the first depth map that could not be saved (see beginStreamedDepthMaps)
+    // The streamed run and its journal once they exist: what a continue after a worker
+    // crash starts from.
+    let live = null
     try {
       // Rebuild every value as plain arrays/objects: cloud cameras + points are
       // reactive Pinia state, and Vue's Proxy wrappers can't be structured-cloned
@@ -451,6 +457,7 @@ export function createDepthRun({
           holdAt: settings._holdAt,
         })
         await writer.flush(journal)
+        live = { run, journal, writer }
       }
       const phase = journal?.phase ?? 'pass1'
       const order = ['pass1', 'pass2', 'promote', 'filter', 'promoteFilter']
@@ -621,6 +628,23 @@ export function createDepthRun({
       if (!run) await persistDepthMaps(maps, settings)
     } catch (err) {
       if (!writeFailure && cancelled(err, 'Depth maps', 'Dense')) return
+      // A compute worker crashed (a WebAssembly trap, in the worker or one of its threads:
+      // rare, and not reproducible on demand). The pool has given its slot a fresh worker;
+      // stop the run's other jobs, save the journal, and continue once from it, keeping
+      // every map already saved. A second crash ends the run as any failure does.
+      if (!writeFailure && !continued && live && isWorkerCrash(err)) {
+        cancelRun('a compute worker crashed')
+        await live.run.settled().catch(() => {})
+        await live.writer.flush(live.journal).catch(() => {})
+        const saved = live.journal.phase === 'pass1' ? live.journal.done.length : live.run.metas.length
+        log(
+          `Depth maps: a compute worker crashed (${err.message}); continuing on a fresh worker with ` +
+            `${pluralize(saved, 'saved depth map')}`,
+          'warn',
+          'Dense',
+        )
+        return computeDepthMaps(settings, onProgress, { resume: structuredClone(live.journal), continued: true })
+      }
       log(`Depth maps failed: ${(writeFailure ?? err)?.message ?? err}`, 'error', 'Dense')
       reconStatus.value = 'error'
     }

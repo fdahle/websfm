@@ -162,6 +162,59 @@ for (const [method, phase, quality] of [
   })
 }
 
+// A compute worker that crashes mid-run (a WebAssembly trap in the worker or one of its
+// rayon threads: rare, never reproduced on demand) costs the maps it was computing, not
+// the run: the run continues once on fresh workers from its journal (depthRun.js) and
+// ends with the same maps as an uninterrupted run. The crash is an uncaught
+// WebAssembly.RuntimeError thrown inside the compute workers, the path a thread's trap
+// takes to the pool (computeClient.js isWorkerCrash).
+test('a depth-map run whose worker crashes continues by itself', async ({ browser, browserName }) => {
+  test.skip(browserName !== 'chromium', 'one browser is enough for the run logic')
+  test.setTimeout(600_000)
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const id = await openFixture(page)
+
+  await startDepth(page, 'fast', 'high')
+  await page.evaluate(() => window.__depthRun)
+  const reference = await savedMaps(page, id)
+  expect(Object.keys(reference)).toHaveLength(5)
+
+  await startDepth(page, 'fast', 'high')
+  await expect
+    .poll(
+      async () => {
+        const j = await journal(page, id)
+        return j?.phase === 'pass1' ? j.done.length : -1
+      },
+      { timeout: 240_000, intervals: [100] },
+    )
+    .toBeGreaterThanOrEqual(1)
+  const computeWorkers = page.workers().filter((w) => w.url().includes('compute.worker'))
+  expect(computeWorkers.length).toBeGreaterThan(0)
+  for (const w of computeWorkers)
+    await w
+      .evaluate(() =>
+        setTimeout(() => {
+          throw new WebAssembly.RuntimeError('memory access out of bounds (test crash)')
+        }),
+      )
+      .catch(() => {}) // a worker the crash already took
+  await page.evaluate(() => window.__depthRun)
+  expect(await journal(page, id)).toBeNull()
+  expect(await savedMaps(page, id)).toEqual(reference)
+  const logged = await page.evaluate(async () => {
+    const { useLogStore } = await import('/src/stores/useLogStore.js')
+    return (await useLogStore().readAll()).map((e) => ({ m: e.message ?? e.msg ?? String(e), l: e.level }))
+  })
+  expect(logged.some(({ m, l }) => l === 'warn' && /a compute worker crashed/.test(m))).toBe(true)
+  expect(logged.some(({ m }) => /^Depth maps failed/.test(m))).toBe(false)
+  expect(errors.filter((m) => !/test crash/.test(m))).toEqual([])
+  await context.close()
+})
+
 // Every pair's outcome, as the match store holds it after the run.
 const matchOutcomes = (page) =>
   page.evaluate(async () => {

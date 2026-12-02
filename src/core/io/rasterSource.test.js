@@ -229,3 +229,12 @@ describe('productTiledMeta for a DEM past one plane (SAT-3)', () => {
     expect(productTiledMeta('dem', plane)).toBeNull()
   })
 })
+
+describe('heldBytes', () => {
+  it('counts the decoded value plane and the display pixels', () => {
+    expect(createFlatRasterSource(meta, ramp).heldBytes()).toBe(12 * 4)
+    const rgba = new Uint8Array(12 * 4)
+    expect(createFlatRasterSource(meta, ramp, { rgba }).heldBytes()).toBe(12 * 4 + 12 * 4)
+    expect(createFlatRasterSource(meta, null).heldBytes()).toBe(0)
+  })
+})

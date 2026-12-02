@@ -183,5 +183,9 @@ export function createFlatRasterSource(meta, data, { rgba = null, previewDataUrl
     // Raw plane access, deliberately named so it reads as an escape hatch at the
     // call site (the exporters and the diff need the whole plane at once).
     unsafePlane: () => data,
+    // Bytes this source keeps decoded in the page (the value plane and the display
+    // pixels): memory a run's plan must leave to the page (useExternalStore heldBytes).
+    heldBytes: () =>
+      (ArrayBuffer.isView(data) ? data.byteLength : 0) + (ArrayBuffer.isView(rgba) ? rgba.byteLength : 0),
   }
 }

@@ -35,6 +35,7 @@ import { demPointClasses, demClassesLabel } from '../../core/products/cloudStyle
 import { DEM_DEFAULTS, ORTHO_DEFAULTS } from '../../core/defaults.user.js'
 import { rollingShutterWarps } from '../../core/sfm/rollingShutter.js'
 import { exposureOf } from '../../core/products/colourGains.js'
+import { useExternalStore } from '../useExternalStore.js'
 
 // Generating the computed rasters, split out of useReconstructionStore: the DEM
 // from the densest cloud and the orthophoto over a DEM or mesh surface, each in
@@ -764,8 +765,9 @@ export function createProductRuns({
   }
 
   // ArrayBuffers the page holds for the project — clouds (and a sparse cloud's
-  // columns), the mesh, the DEM plane — which share the tab's buffer pool with every
-  // worker (core/bufferLimit.js TAB_BUFFER_POOL_BYTES).
+  // columns), the mesh, the DEM plane, the reference rasters' decoded planes — which
+  // share the tab's buffer pool with every worker (core/bufferLimit.js
+  // TAB_BUFFER_POOL_BYTES).
   const bytesOf = (o) => {
     let n = 0
     if (o) for (const v of Object.values(o)) if (ArrayBuffer.isView(v)) n += v.byteLength
@@ -774,7 +776,7 @@ export function createProductRuns({
   function pageBufferBytes() {
     let n = 0
     for (const c of clouds?.value ?? []) n += bytesOf(c) + bytesOf(c.attributes) + bytesOf(c.points)
-    return n + bytesOf(dem.value)
+    return n + bytesOf(dem.value) + useExternalStore().heldBytes()
   }
 
   // ── Size before the run (the DEM / Orthophoto dialogs' readout) ───────────────

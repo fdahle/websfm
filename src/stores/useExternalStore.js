@@ -376,11 +376,21 @@ export const useExternalStore = registerProjectStore(
       styleRequests,
     })
 
+    // Bytes the reference rasters keep decoded in this tab (their value planes and
+    // display pixels). They share the tab's buffer pool with every worker, so a run that
+    // plans its memory (fusion, Build Mesh, the orthophoto) leaves them out of its budget.
+    function heldBytes() {
+      let n = 0
+      for (const src of sources.value.values()) n += src?.heldBytes?.() ?? 0
+      return n
+    }
+
     return {
       rasters,
       pendingRasters,
       pendingWorkCount,
       sources,
+      heldBytes,
       demRasters,
       orthoRasters,
       hasReferenceDem,

@@ -47,7 +47,7 @@ export function createDense({
     reconStatus.value = 'idle'
     return true
   }
-  // Depth maps, meshing (before fusion, which takes its pageCloudBytes) and fusion,
+  // Depth maps, meshing (before fusion, which takes its pageHeldBytes) and fusion,
   // each in its own file beside this one.
   const { computeDepthMaps, depthCameraKeys, filterSavedDepthMaps } = createDepthRun({
     activeRegion,
@@ -68,7 +68,7 @@ export function createDense({
     summary,
     withRegion,
   })
-  const { generateMesh, meshDepthInputs, pageCloudBytes } = createMeshRun({
+  const { generateMesh, meshDepthInputs, pageHeldBytes } = createMeshRun({
     activeRegion,
     cancelled,
     clipToRegion,
@@ -92,7 +92,7 @@ export function createDense({
     loadDepthIndexIntoMeta,
     log,
     mainSparseCloud,
-    pageCloudBytes,
+    pageHeldBytes,
     projects,
     reconStatus,
     save,

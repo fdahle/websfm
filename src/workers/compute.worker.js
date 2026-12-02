@@ -148,3 +148,7 @@ self.onmessage = async (e) => {
     self.postMessage({ id, ok: false, error: fatal ? `${message} (WebAssembly trap in ${op})` : message, fatal })
   }
 }
+
+// The module loaded: from here on an error of this worker is a crash, not a missing or
+// broken script (computeClient.js onWorkerLoadError, which reloads the tab for that).
+self.postMessage({ ready: true })

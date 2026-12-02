@@ -20,14 +20,18 @@ export let POOL_SIZE =
   storedPoolSize > 0 ? Math.max(1, Math.min(MAX_POOL_SIZE, Math.round(storedPoolSize))) : MAX_POOL_SIZE
 
 let workers = null
-// Workers that have answered at least once (a later error is a crash, not a load failure).
+// Workers whose script loaded, or that have answered at least once (a later error is a
+// crash, not a load failure).
 const answered = new WeakSet()
 let rr = 0
 let nextId = 1
 const pending = new Map()
 
 function handleMessage(e) {
-  const { id, ok, result, error, ev, args, fatal, messageError } = e.data
+  const { id, ok, result, error, ev, args, fatal, messageError, ready } = e.data
+  // The worker's script loaded (compute.worker.js): a later error is a crash in a job or
+  // in one of its threads, even before the worker answers its first job.
+  if (ready) return void answered.add(e.target)
   // The worker could not read a message it was sent (worker-side onmessageerror): which
   // job is unknown, so every job on that worker fails rather than wait forever.
   if (messageError) return failWorkerJobs(e.target, new Error('a compute worker could not read its job'))
@@ -55,7 +59,7 @@ function handleMessage(e) {
 // A worker whose WebAssembly trapped: its other jobs fail with the same cause, and a
 // fresh worker takes its slot, so no later call runs on the broken instance.
 function retireWorker(w, error) {
-  const err = new Error(`${error} (a compute worker failed and was restarted)`)
+  const err = crashError(`${error} (a compute worker failed and was restarted)`)
   for (const [id, entry] of pending) {
     if (entry.worker !== w) continue
     pending.delete(id)
@@ -65,6 +69,16 @@ function retireWorker(w, error) {
   w.terminate()
   if (index >= 0) workers[index] = spawn(index)
 }
+
+// The error of a job whose worker crashed (its WebAssembly trapped, or the worker itself
+// failed: a trap in one of its threads ends up here), not one the job itself reported. A
+// run may continue on a fresh worker after it (depthRun.js); `isWorkerCrash` tells.
+function crashError(message) {
+  const err = new Error(message)
+  err.workerCrashed = true
+  return err
+}
+export const isWorkerCrash = (err) => err?.workerCrashed === true
 
 function failWorkerJobs(w, err) {
   for (const [id, entry] of pending) {
@@ -99,7 +113,7 @@ function spawn(index) {
     // A worker-level error has no request id. Pending entries retain their worker,
     // so only jobs on this failed slot are rejected; healthy slots keep running.
     const message = e.message || 'compute worker error'
-    failWorkerJobs(w, new Error(message))
+    failWorkerJobs(w, crashError(message))
     // An error before the worker ever answered is a load failure (its script is gone or
     // not JavaScript), not a crash in a job.
     if (!answered.has(w)) for (const fn of workerLoadListeners) fn(message)

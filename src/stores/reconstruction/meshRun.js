@@ -22,6 +22,7 @@ import { pluralize } from '../../core/textFormat.js'
 import { TEXTURE_DEFAULTS } from '../../core/defaults.user.js'
 import { isSharedArray, postableCopy } from '../../core/bigArray.js'
 import { poissonHeapBytes } from '../../core/products/mesh.js'
+import { useExternalStore } from '../useExternalStore.js'
 
 export function createMeshRun({
   activeRegion,
@@ -142,7 +143,7 @@ export function createMeshRun({
           ? await meshOnPool(input, transfer, meshSettings, onProgress, {
               // Worker 0 keeps the input until the join; a shared cloud goes as a view.
               heldBytes:
-                pageCloudBytes().pageBytes +
+                pageHeldBytes().pageBytes +
                 [posCopy, colCopy, nrmCopy].reduce((n, a) => n + (a && !isSharedArray(a) ? a.byteLength : 0), 0),
             })
           : await workerMeshify(input, {
@@ -191,11 +192,14 @@ export function createMeshRun({
     }
   }
 
-  // The point data the open project's clouds hold in this tab: all of it (pageBytes), and
-  // the part in the tab's ArrayBuffer pool (pagePoolBytes; shared arrays are wasm memory).
-  function pageCloudBytes() {
-    let pageBytes = 0,
-      pagePoolBytes = 0
+  // What the open project holds in this tab: its clouds' point data and the reference
+  // rasters' decoded planes (a Find GCPs reference can be gigabytes). All of it
+  // (pageBytes), and the part in the tab's ArrayBuffer pool (pagePoolBytes; shared
+  // arrays are wasm memory). Fusion and Build Mesh plan with what is left.
+  function pageHeldBytes() {
+    const rasterBytes = useExternalStore().heldBytes()
+    let pageBytes = rasterBytes,
+      pagePoolBytes = rasterBytes
     for (const c of clouds.value ?? [])
       for (const v of [c, c.attributes, c.points])
         for (const a of Object.values(v ?? {}))
@@ -316,5 +320,5 @@ export function createMeshRun({
     return workerMeshFinish({ runId, results }, { worker: 0, onLog })
   }
 
-  return { generateMesh, meshDepthInputs, pageCloudBytes }
+  return { generateMesh, meshDepthInputs, pageHeldBytes }
 }
