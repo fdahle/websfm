@@ -253,9 +253,10 @@ async function resolveMatcher(matcher) {
 /**
  * Find candidate controls. `stableSetId` names a polygon layer (stableAreaLayers):
  * only candidates whose reference position lies inside one of its polygons are
- * kept, before they are spread over the block. `searchSetId` names a polygon layer
+ * kept, before they are spread over the block, but for a part of the block with none
+ * inside, which keeps those outside (`stable.kept`). `searchSetId` names a polygon layer
  * whose extent is searched instead of the automatic area (searchAreaPlan).
- * → { candidates, result, area, stable: { name, rejected } | null, coverage: { gaps, parts, widened } }
+ * → { candidates, result, area, stable: { name, rejected, kept } | null, coverage: { gaps, parts, widened } }
  */
 export async function findGcpCandidates({
   referenceId,
@@ -384,7 +385,25 @@ export async function findGcpCandidates({
   })
   // Parts of the block the candidates leave without control: the GCP-held adjustment
   // extrapolates there, so a side without any can tilt (core/sfm/referenceGcps.js).
-  const gaps = coverageGaps(candidates, blockExtentOf(cloud.points, ortho), FIND_GCPS_TUNING.gapGrid)
+  const extent = blockExtentOf(cloud.points, ortho)
+  const gaps = coverageGaps(candidates, extent, FIND_GCPS_TUNING.gapGrid)
+  if (stable) {
+    // Parts with no candidate on the stable ground keep the ones off it (referenceGcps.js).
+    stable.kept = candidates.filter((c) => c.offStable).length
+    if (stable.kept) {
+      const held = new Set(gaps.map((g) => `${g.i},${g.j}`))
+      const parts = coverageGaps(
+        candidates.filter((c) => !c.offStable),
+        extent,
+        FIND_GCPS_TUNING.gapGrid,
+      ).filter((g) => !held.has(`${g.i},${g.j}`))
+      onLog?.(
+        `${pluralize(stable.kept, 'candidate')} off the stable ground of "${stable.name}" kept, in ${parts.length === 1 ? 'the part' : 'parts'} of the block with none on it (${parts.map((g) => g.name ?? `${g.i},${g.j}`).join(', ')}): check them for change since the reference`,
+        'warn',
+        'Georeferencing',
+      )
+    }
+  }
   const widened = candidates.filter((c) => c.widened).length
   if (widened)
     onLog?.(

@@ -1475,9 +1475,12 @@ pixels at whatever resolution either was read (`core/io/rasterWindow.js overview
    track, so which parts of a large block end with control is partly chance. A part of a
    3×3 grid over the block's tracks (1st–99th percentile, `blockExtent`) left without a
    candidate is searched again within 8 px (`widened`): the tile homography carries the
-   offset. Parts still empty are logged as a warning (`coverageGaps`): a GCP-held
-   adjustment extrapolates there, and a side without control lets the block roll about
-   the rest.
+   offset. A stable-ground layer keeps only candidates inside it, but a part with none
+   inside after both passes keeps the ones it turned down there (`offStable`, logged as
+   a warning): control on ground that may have changed costs a few metres at one point,
+   while a side without any lets the block roll about the rest by more. Parts still
+   empty are logged as a warning (`coverageGaps`): a GCP-held adjustment extrapolates
+   there.
 5. **σ XY** (`referencePick`): the reference pixel in project units × max(1, residual in
    reference px), in quadrature with a declared horizontal accuracy. A click on a reference
    raster uses max(1, 1/zoom, preview downsampling) instead: good to one pixel as drawn.

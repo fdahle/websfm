@@ -144,6 +144,27 @@ it('searches a part of the block left without control again, with the wider gate
       .map((c) => c.local),
   ).toEqual([[90, 50]])
 })
+it('keeps candidates off the stable ground only in a part of the block with none on it', () => {
+  const f = gridBlock()
+  f.matches = [
+    { a: [10, 10], b: [10, 10], tile: 0, residual: 0.1 },
+    { a: [10, 50], b: [10, 50], tile: 0, residual: 0.1 },
+    { a: [10, 90], b: [10, 90], tile: 0, residual: 0.1 },
+    { a: [90, 50], b: [90, 50], tile: 0, residual: 0.1 },
+  ]
+  // Reference x = 1000 + 2 px: the stable ground ends before the block's eastern third.
+  const westOnly = (x) => x < 1120
+  const kept = referenceGcpCandidates({ ...f, accept: westOnly })
+  expect(kept).toHaveLength(4)
+  const east = kept.filter((c) => c.offStable)
+  expect(east.map((c) => c.local)).toEqual([[90, 50]]) // once, though both passes turned it down
+  expect(kept.filter((c) => !c.offStable).every((c) => c.local[0] === 10)).toBe(true)
+  // Once the east holds a candidate on stable ground, the one off it stays out.
+  f.matches.push({ a: [70, 50], b: [70, 50], tile: 0, residual: 0.1 })
+  const held = referenceGcpCandidates({ ...f, accept: (x) => westOnly(x) || x === 1140 })
+  expect(held.some((c) => c.offStable)).toBe(false)
+  expect(held.map((c) => c.local)).toContainEqual([70, 50])
+})
 it('finds the block from its tracks and names the parts without control', () => {
   const uv = Array.from({ length: 200 }, (_, i) => [10 + (i % 20) * 4, 10 + Math.floor(i / 20) * 8])
   uv.push([5000, 5000]) // one stray point does not widen the block

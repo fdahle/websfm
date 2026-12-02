@@ -45,6 +45,9 @@ export function orthoFrame(ortho) {
  * reference b); tiles[k]: { H, inliers, ratio }; kl/kr: native px per working px.
  * `accept(x, y)` (reference CRS), when given, keeps only candidates it accepts —
  * stable ground — before the spread, so the grid fills from accepted candidates.
+ * A part of the block still without control after both passes takes the candidates
+ * `accept` turned down there (`offStable: true`): control on changed ground holds a
+ * side of the block better than none, which lets it tilt.
  */
 export function referenceGcpCandidates({
   points,
@@ -79,7 +82,8 @@ export function referenceGcpCandidates({
     inOrtho.push([u, v])
   }
   const pool = [],
-    used = new Set()
+    used = new Set(),
+    declined = []
   const sorted = [...matches].sort((p, q) => p.residual - q.residual)
   // One pass: each match takes the nearest unused track within `radius` ortho px.
   const collect = (radius, inside = () => true, widened = false) => {
@@ -114,9 +118,9 @@ export function referenceGcpCandidates({
       )
         continue
       const world = pixelToWorld(reference, ...referencePixel)
-      if (accept && !accept(world.x, world.y)) continue
-      used.add(nearest.index)
-      pool.push({
+      const off = accept && !accept(world.x, world.y)
+      if (!off) used.add(nearest.index)
+      ;(off ? declined : pool).push({
         pointIndex: nearest.index,
         x: world.x,
         y: world.y,
@@ -129,6 +133,7 @@ export function referenceGcpCandidates({
         residual: match.residual,
         residualRefPx: match.residual * kr,
         ...(widened ? { widened: true } : {}),
+        ...(off ? { offStable: true } : {}),
         confidence: matchConfidence({
           ratio: tile.ratio,
           inliers: tile.inliers,
@@ -142,11 +147,23 @@ export function referenceGcpCandidates({
   // A part of the block left without a candidate (sparse tracks rarely fall within a
   // pixel or two of a match) is searched again with the wider gate: the tile's own
   // homography carries the track's offset from the match, accurate over a few pixels.
-  if (gapMaxDistance > maxDistance) {
-    const extent = blockExtent(inOrtho)
+  const extent = blockExtent(inOrtho),
+    cellOf = extent && partOf(extent, gapGrid),
+    within = (gap) => (p) => {
+      const [i, j] = cellOf(p)
+      return i === gap.i && j === gap.j
+    }
+  if (gapMaxDistance > maxDistance)
+    for (const gap of coverageGaps(pool, extent, gapGrid)) collect(gapMaxDistance * kl, within(gap), true)
+  // Parts still empty take what the stable-ground test turned down there, one
+  // candidate per track (the same track may have been declined in both passes).
+  if (declined.length)
     for (const gap of coverageGaps(pool, extent, gapGrid))
-      collect(gapMaxDistance * kl, ([u, v]) => u >= gap.x0 && u < gap.x1 && v >= gap.y0 && v < gap.y1, true)
-  }
+      for (const c of declined)
+        if (within(gap)(c.local) && !used.has(c.pointIndex)) {
+          used.add(c.pointIndex)
+          pool.push(c)
+        }
   return spreadCandidates(pool, ortho.width, ortho.height, { limit, minSeparation: 24 * kl })
 }
 
@@ -201,6 +218,17 @@ const PART_NAMES = [
   ['south-west', 'south', 'south-east'],
 ]
 
+// The part ([i, j]) of a `grid` × `grid` grid over `extent` that holds ortho position
+// [u, v]; a position past the block's edge counts to the part at that edge.
+function partOf(extent, grid) {
+  const w = (extent.x1 - extent.x0) / grid,
+    h = (extent.y1 - extent.y0) / grid
+  return ([u, v]) => [
+    Math.min(grid - 1, Math.max(0, Math.floor((u - extent.x0) / w))),
+    Math.min(grid - 1, Math.max(0, Math.floor((v - extent.y0) / h))),
+  ]
+}
+
 /**
  * The parts of the block (cells of a `grid` × `grid` grid over `extent`, ortho px)
  * that hold no candidate (`local` [u, v]): the control there is extrapolated, and
@@ -210,10 +238,7 @@ export function coverageGaps(candidates, extent, grid = 3) {
   if (!extent || grid < 2) return []
   const w = (extent.x1 - extent.x0) / grid,
     h = (extent.y1 - extent.y0) / grid
-  const cellOf = ([u, v]) => [
-    Math.min(grid - 1, Math.max(0, Math.floor((u - extent.x0) / w))),
-    Math.min(grid - 1, Math.max(0, Math.floor((v - extent.y0) / h))),
-  ]
+  const cellOf = partOf(extent, grid)
   const held = new Set(candidates.map((c) => cellOf(c.local).join(',')))
   const gaps = []
   for (let j = 0; j < grid; j++)

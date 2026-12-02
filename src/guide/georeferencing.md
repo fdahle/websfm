@@ -234,7 +234,9 @@ candidates hold the model's tilt better; fewer suit a block with little stable g
 <!-- param: stableArea  default: Anywhere -->
 A polygon layer of ground unchanged between the photos and the reference (rock,
 buildings). Only candidates inside it are kept. Use it whenever the photos are older
-than the reference: points on glaciers, river banks or pits have moved since.
+than the reference: points on glaciers, river banks or pits have moved since. A part
+of the block with no candidate inside the layer keeps the ones outside it, since a side
+without control lets the block tilt; the log names them, so check them for change.
 
 ## Role
 <!-- param: role  default: Control point -->

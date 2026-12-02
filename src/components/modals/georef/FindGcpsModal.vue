@@ -213,6 +213,10 @@ async function find() {
     if (area.source) notes.push(`Searched around ${area.source}.`)
     if (!result.terrain && !result.refined && ortho.cog) notes.push('No fine tile aligned.')
     if (stable) notes.push(`${stable.rejected} matches off the stable ground of "${stable.name}" left out.`)
+    if (stable?.kept)
+      notes.push(
+        `${stable.kept} candidates off the stable ground kept, in parts of the block with none on it: check them for change since the reference.`,
+      )
     if (!candidates.value.length)
       notes.push('No nearby sparse tracks were suitable; try another reference band or mark control manually.')
     else if (coverage.gaps.length)
