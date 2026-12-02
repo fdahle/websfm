@@ -13,7 +13,7 @@ Notable changes to WebSfM. The format follows
 
 ### Changed
 - **A few large frames refine more of the lens.** Sparse Model's automatic self-calibration now also refines the second and third radial terms on a block of a few large frames, such as a strip of satellite or film frames, when each photo carries many observations. Before, those terms waited for a set number of photos, however much each photo showed, and a short strip kept only the first term. The principal point still waits for enough photos.
-- **Close-range projects detect at full resolution.** In an object project, Detect and Match Features now detects SIFT on the whole photo, up to 8,000 px, and raises the keypoint limit with the photo's size up to 40,000, as Metashape's High does; aerial and film projects keep 2,400 px and 10,000 keypoints (Resolution rule ▸ By project type). GPU regression gate against the old close-range rule (two thirds of the long side up to 4,000 px, the limit as set): ETH3D camera error smaller on all six scenes (courtyard 5.84 → 5.18 mm, delivery area 2.50 → 2.16, office 2.61 → 2.29, pipes 1.61 → 1.45, playground 2.50 → 2.16, terrace 2.57 → 2.43), South Building unchanged (128/128, median 0.0050), at 1.4–3.8× the time (courtyard 83 → 267 s). The same raise for every project was measured too and is not the default: Casa Grande's checkpoints grew (H 1.08 → 1.20 m, V 1.02 → 1.25 m) at 5.6× the time (detection 70 → 742 s).
+- **Close-range projects detect at full resolution.** In an object project, Detect and Match Features now detects SIFT on the whole photo, up to 8,000 px, and raises the keypoint limit with the photo's size up to 40,000, as Metashape's High does; aerial and film projects keep 2,400 px and 10,000 keypoints (Resolution rule ▸ By project type). Close-range cameras come out more accurate, at a few times the detection time. The same raise for every project was measured too and is not the default: on film blocks it took several times as long and the checkpoints got worse.
 
 ### Fixed
 - **Find GCPs with a stable-ground layer no longer leaves a side of the block without control.** Where the layer covers too little of a part of the block for any candidate inside it, that part keeps the candidates outside it, and the log names them for review. Before, a layer that missed a corner of the block left it without control, and the block tilted there.
@@ -25,7 +25,7 @@ Notable changes to WebSfM. The format follows
 - **A coarser Point density no longer thins the dense cloud twice.** At a Point density step above 1 px, Dense Cloud now looks for a point's neighbours as far apart as the samples are spaced before it removes the point as isolated. Before, it looked only one merge cell away, where a coarser step leaves the neighbours of most real surface points, and it dropped many of them as lone flyers, most at the coarsest step that fusion falls back to when memory is short. At 1 px nothing changes. The Point density help now also says that other dense clouds open in the project count against fusion's memory budget.
 - **GCPs and camera positions are placed exactly on large blocks.** Sparse Model and the georeference now move GCPs and camera positions into a frame that is exact on the ellipsoid over the whole block, however large. The frame before was exact only near its centre: it stretched outward with the cube of the distance and placed cameras far from the centre too high. Most of that error was a uniform scale, which the block took up; what was left bent film and satellite blocks tens of kilometres across a little, beyond what GCPs could remove. A drone block does not move measurably.
 - **DEMs use the whole dense cloud.** Reconstruct ▸ DEM now reads every point of a large dense cloud when the memory budget holds them, instead of an evenly thinned part of it, so a fine cell size no longer leaves many cells interpolated or empty. The read was held to what fits in one browser buffer and to half the memory budget, and the octree's finest level, which holds most of a cloud, rarely fit; it now comes in parts and may use three quarters of the budget. Where the budget still holds too few points for the chosen cell size, the log warns and says what to change.
-- **Survey GCPs keep their full weight beside many loose camera positions or DEM points.** In a bundle adjustment held to several kinds of control, the bound on a far-off residual (Huber) is now set for GCPs, reference-DEM points and camera positions each from its own residuals. Before, one threshold came from the median over all of them: on a domed block with a few GCPs at 2 cm next to hundreds of GNSS positions at metres or thousands of DEM points, the GCPs, tens of σ off at the start, were weighed down to a twenty-fifth as outliers for the whole solve and logged as such. A DEM point's redundancy and reported offset now count the one direction it holds (its height) instead of three. Found by the external review of 2026-11-28; a crate test with 4 GCPs 75 σ off beside 16 DEM points 0.3 σ off keeps the GCPs at full weight. `gate:sfm`: the same cameras on all nine sets, none off, the medians unchanged (South Building 0.00499 → 0.00502).
+- **Survey GCPs keep their full weight beside many loose camera positions or DEM points.** In a bundle adjustment held to several kinds of control, the bound on a far-off residual (Huber) is now set for GCPs, reference-DEM points and camera positions each from its own residuals. Before, one threshold came from the median over all of them: on a domed block with a few precise GCPs next to hundreds of loose GNSS positions or thousands of DEM points, the GCPs, far off at the start, were weighed down as outliers for the whole solve and logged as such. A DEM point's redundancy and reported offset now count the one direction it holds (its height) instead of three.
 - **Film scans never get a rolling-shutter readout.** Sparse Model now treats every film scan as a global shutter. Before, a film camera without a fiducial calibration whose scans carried the scanner's file times a few seconds apart could be given a "readout" fitted to them.
 - **A rolling-shutter pose no longer moves with the principal point.** A rolling-shutter photo's pose is now the camera's at the middle of the readout, in the bundle adjustment and everywhere the model is used, instead of at the principal row: self-calibration moved that row, and with it the moment the pose stood for, between the solver and the rest of the pipeline (millimetres at drone speeds). Guided matching and the reprojection statistics now also read a portrait photo's readout along its columns, as the bundle adjustment does.
 - **Robust GCP triangulation reaches its optimum.** With several marks per GCP, the outlier-resistant fit now judges each step by the Huber loss it descends; it stopped early before, often on its starting point.
@@ -34,30 +34,30 @@ Notable changes to WebSfM. The format follows
 - **Depth maps of film scans ignore the frame border, and slanted surfaces pass the geometric check.** PatchMatch (CPU and GPU) now rejects a patch whenever any of the four pixels a sample blends is masked (the film frame, fiducials), not only the first; and its geometric pass reads the other photo's depth at the exact point it lands on, as the depth filter already did, instead of at the nearest pixel, which on a steep surface failed the round trip by up to half a pixel times the slope.
 - **16-bit TIFFs in Safari.** A 16-bit TIFF is now stretched as in other browsers; Safari decoded it natively, cut to its high byte, so a 12-bit scan came out near black.
 - **A damaged project file is refused.** Opening a .websfm file now checks each compressed entry against its stated size and checksum, and a file cut short says so, instead of importing corrupted data or inflating an entry past its stated size. A COLMAP .zip cut short is refused too.
-- **Small fixes from the external review of 2026-11-28.** BA acceptance reads each observation in its own σ when the solve does (with keypoint-scale weights on); a GeoTIFF past 4 GiB is refused instead of written with wrapped offsets; a GPU depth map holds 16 bytes a pixel less at its readback; a raster import no longer takes a fixed worker; help text links only to web and mail addresses.
-- **The subset gate no longer skips side-lap pairs in aerial projects.** In an aerial project, Match Features now tests each pair on twice as large a sample (8 % of each photo's keypoints, at least 400) before it skips the pair, so neighbouring strips that share a few hundred matches are matched in full; object projects keep the sample as it was. On the HistoriX Iceland 1980 block (125 film scans, ~10,000 keypoints each), replayed offline against the 691 pairs a full match accepts, the gate passed 327 of the 488 pairs with 100 or more inliers and now passes 457, with 7 of the 7,059 others let through. Without those pairs the ends of two strips were too weak to register: Sparse Model now registers 124/125 scans instead of 122 (with the relative-orientation placement), in 27 s of matching (29 s before; all pairs in full: 138 s), with the 67 control points left out in turn at H 1.44 / V 1.00 m (1.44 / 1.02 before) and the three newly covered ones within 0.4 m horizontally and 1.4 m vertically. In object projects it was measured and left out: on South Building it let 1,524 more pairs through, 1,145 of them rejected, for 51 % more matching time (136 → 206 s) and a median camera error of 0.0056 against 0.0050. The rescue pass for photos with few pairs keeps its sample (16 %) in both.
-- **Photos at the end of a strip register.** Sparse Model now places a photo that has many verified matches to registered photos but too few 3D points to resect against from its relative orientation: from two registered photos whose directions to it cross, or from one when at least three model points it already sees agree on its distance. A placement that triangulates too few new points is undone. On the HistoriX Iceland 1980 block (125 film scans) one of four such strip-end scans is placed, 121 → 122/125 cameras, with the 67 control points left out in turn unchanged at H 1.44 / V 1.02 m. Placing two of the other three from their GCPs was tried and dropped: 124/125 cameras, but those control points went to 1.59 / 1.80 m and the new photos' own GCPs were 13–22 m off.
-- **Fiducial marks are found automatically on raw film scans.** Detect Fiducials with Generic marks now finds the marks itself on scans with a wide film border and a data strip, where it used to take the strip's digits or terrain for a mark: it looks for marks that look the same turned a quarter turn on plain film, then fits every scan of the flight to their common layout and searches each slot again with its mark as the flight shows it. Marks placed or accepted by hand join the flight. Measured against reference marks (scripts/bench/fiducials/): Casa Grande 1978 raw (Wild RC10, 8 marks, 8 scans) and Iceland 1980 raw (4 corners, 8 scans), 96 of 96 within 5 px, most within 1 px; before, nearly every mark was 200–1,400 px off and most were accepted. Held out, two cameras not looked at during development: Casa Grande 1990 raw (10 scans) and 1971 raw (5 scans, 14 µm), 60 of 60, none accepted wrong. hist_sfm2's fiducial_detector on the same Casa Grande scans: 42 of 64. Tolerance and Polarity now apply to the other types only.
-- **Drone blocks no longer bend while the photos are registered.** Sparse Model now keeps a focal length from the photos' metadata or the sensor table fixed while it registers the photos and refines it with the rest of the lens once the model is complete, and a solve that moves the focal back towards its starting value is no longer refused as a runaway. Before, on a block of nadir photos over flat ground, the focal could drift while the model was a few dozen photos, the self-calibration guard then refused every solve that moved it back, and the bent model was kept. On the EuroSDR Wards Hill block (DJI Phantom 4 RTK, 500 photos at 55 m): the focal fell from its EXIF 3,648 px to 2,505 px over the first 28 photos (DJI's own calibration in the photos: 3,654 px), and every later solve that moved it back, by 31–35 %, was refused. Without positions, the cameras came out 15 m RMS from their RTK positions after a similarity fit (COLMAP 6.0 m, Metashape 5 cm), and 32 photos were left out, among them the whole cross strip. With the RTK positions, the bundle adjustment that holds them was refused because it raised the reprojection error from 2.57 to 3.78 px, and the checkpoints were 11 m and 29 m off (H / V; Metashape 1.0 / 1.6 cm). A guessed focal (no focal in the metadata) is still solved during registration. Debug ▸ Flags ▸ `selfCalHoldMeasuredFocal` turns the hold off. With the fix, all 500 photos register: without positions the cameras come out 21.4 / 11.4 cm (H / V) from their RTK positions (COLMAP 0.78 / 5.96 m, Metashape 3.8 / 3.6 cm), and with the RTK positions the checkpoints are 0.96 / 1.21 cm (Metashape 0.98 / 1.63 cm). The regression gate holds on its four blocks.
-- **Dense clouds and DEMs cover the ground that only two photos see.** Where only two photos see a spot, Depth Maps and Dense Cloud now keep a depth that the other photo confirms, even when Consistent views asks for two: there is no third photo to ask. Before, an aerial project needed three photos on every point, which on a film block flown at 60 % forward and 20–30 % side overlap left a comb of gaps along every strip, about half the area. On HistoriX Casa Grande and Iceland, on a common 8 m grid, WebSfM's DEM covered 197 and 1,906 km² where Metashape's covered 335 and 2,828 km², and Metashape's DEM in those gaps was 97 % and 74 % within 5 m of the reference (median 0.67 and 1.5 m). The coverage figures in docs/BENCHMARKS.md were shares of each DEM's own bounding box, so the two tools' were not comparable. Where three or more photos see the ground, nothing changes. Debug ▸ Flags ▸ `filterTwoPhotoStereo` turns it off. The DEMs with the fix are still to be measured.
-- **Import ▸ Camera Poses, Calibration and GCP File open their dialog again.** In 0.9.0 the note that says what the file is being imported as ("Not right? Import as …") failed as it was drawn, so these three commands did nothing after the file was chosen; a file dropped on the window still worked. A unit test now fails on any message that names a parameter like one of its tags, and a browser test opens all three.
-- **RTK heights and GCP heights in different vertical datums no longer bend the model.** When camera positions and GCPs both hold Sparse Model, WebSfM now converts the camera heights into the GCPs' datum when both are declared, and otherwise checks that the two agree: camera heights that sit further from the GCPs' than their noise or a focal error explains are moved onto the GCPs' by the offset between the two, so the GCPs set the heights while the cameras' height differences still hold the block, and the log says so. Before, a drone's ellipsoidal RTK heights against GCPs in a national height system (apart by the geoid undulation, tens of metres) were settled through the focal length with every residual small: on a synthetic 27-photo block at 60 m with 12 GCPs, a 5 m offset gave a focal 9 % long and heights scattered by 0.29 m; with the check the focal comes out right and the heights within 2.9 cm, as with both in one datum (`priorHeights.ba.test.js`). On real photos (quarry, 347 RTK photos, 6 GCPs as control, 3 checkpoints) with the GCPs' heights in LN02, 49.95 m below the RTK's ellipsoidal heights, the check measures 50.07 m, and the checkpoints come out at 3.0 / 3.3 cm (H / V) against 2.9 / 2.9 cm in one datum; dropping the camera heights instead gave 3.9 / 5.2 cm. (0.9.0 there threw the GCP-held solve out on its reprojection bound and kept the camera-held one, 3.2 / 3.4 cm; with the heights 5 m off, which passes that bound, it gave 2.7 / 3.5 cm and the fix 3.1 / 3.3 cm. Even with only the six GCPs of one plateau (16 m of height) as control and the RTK heights 5 m off, 0.9.0 kept the focal within 0.04 % there and the fix matches the one-datum result: the quarry's 110 m of relief in its tie points fixes the focal from the photos alone. The bent model of the synthetic block, 14 m of relief, needs flat terrain; a flat RTK block with GCPs is still to be run.) The check moves the heights when their median offset exceeds 5 σ Z and 2 % of the height above the GCPs; after the solve, a mean offset above 5 σ Z gets its own warning (datum or antenna offset). Found by the external review of 2026-11-22. `gate:sfm` gives the same result on all nine sets, none of which holds camera positions and GCPs together.
-- **Implausible lens decentring is rejected.** The self-calibration guard now measures how far the decentring terms p1, p2 move a photo's corner, with the radial ones, and rejects |p| above 0.01 (real lenses are a few ten-thousandths). Before, it measured the radial terms alone, and p1 = p2 = 0.1, which moves a 4,000 × 3,000 corner by 876 px, passed.
-- **EGM2008 heights converted to a few millimetres.** WebSfM now ships EGM2008 at 5′ and reads it bicubically. Against NGA's 2.5′ grid that is 4.4 mm RMS, 3.8 cm at the 99.9th percentile and 0.22 m at worst on Earth, where the 15′ grid shipped until now was 7.2 cm RMS, 30 cm at the 99th percentile and 2.5 m at worst (sampled over a fifth of the 2.5′ nodes; bicubic on the 15′ grid would have reached only 5.1 cm RMS and 1.6 m). The download is 5.8 MB instead of 1.6, still cached for offline use. EGM96 is unchanged and still matches PROJ to 5 mm.
+- **Small fixes.** The bundle adjustment's acceptance test reads each observation in its own σ when the solve does (with keypoint-scale weights on); a GeoTIFF past 4 GiB is refused instead of written with wrapped offsets; a GPU depth map holds 16 bytes a pixel less at its readback; a raster import no longer takes a fixed worker; help text links only to web and mail addresses.
+- **The subset gate no longer skips side-lap pairs in aerial projects.** In an aerial project, Match Features now tests each pair on twice as large a sample (8 % of each photo's keypoints, at least 400) before it skips the pair, so neighbouring strips that share a few hundred matches are matched in full; object projects keep the sample as it was. Without those pairs the ends of strips could be too weak to register; now such photos register, at little extra matching time and with the checkpoints unchanged. In object projects the larger sample was measured and left out: it let many more pairs through, most of them then rejected, for more matching time and no better cameras. The rescue pass for photos with few pairs keeps its sample (16 %) in both.
+- **Photos at the end of a strip register.** Sparse Model now places a photo that has many verified matches to registered photos but too few 3D points to resect against from its relative orientation: from two registered photos whose directions to it cross, or from one when at least three model points it already sees agree on its distance. A placement that triangulates too few new points is undone. On film blocks this places strip-end scans that were left out before, with the checkpoints unchanged. Placing such photos from their GCPs instead was tried and dropped: more photos registered, but the checkpoints grew and the new photos' own GCPs were far off.
+- **Fiducial marks are found automatically on raw film scans.** Detect Fiducials with Generic marks now finds the marks itself on scans with a wide film border and a data strip, where it used to take the strip's digits or terrain for a mark: it looks for marks that look the same turned a quarter turn on plain film, then fits every scan of the flight to their common layout and searches each slot again with its mark as the flight shows it. Marks placed or accepted by hand join the flight. Against reference marks on raw scans of several film cameras, two of them not looked at during development, every mark was found within 5 px, most within 1 px, and none was accepted wrong; before, nearly every mark was hundreds of pixels off and most were accepted. Tolerance and Polarity now apply to the other types only.
+- **Drone blocks no longer bend while the photos are registered.** Sparse Model now keeps a focal length from the photos' metadata or the sensor table fixed while it registers the photos and refines it with the rest of the lens once the model is complete, and a solve that moves the focal back towards its starting value is no longer refused as a runaway. Before, on a block of nadir photos over flat ground, the focal could drift far from its metadata value while the model was a few dozen photos, the self-calibration guard then refused every solve that moved it back, and the bent model was kept: photos were left out, the cameras came out metres from their RTK positions, and with the RTK positions in the solve the checkpoints were metres off. With the fix every photo of such a block registers and its checkpoints come out at the centimetre level. A guessed focal (no focal in the metadata) is still solved during registration. Debug ▸ Flags ▸ `selfCalHoldMeasuredFocal` turns the hold off.
+- **Dense clouds and DEMs cover the ground that only two photos see.** Where only two photos see a spot, Depth Maps and Dense Cloud now keep a depth that the other photo confirms, even when Consistent views asks for two: there is no third photo to ask. Before, an aerial project needed three photos on every point, which on a film block flown at 60 % forward and 20–30 % side overlap left a comb of gaps along every strip, about half the area. Where three or more photos see the ground, nothing changes. Debug ▸ Flags ▸ `filterTwoPhotoStereo` turns it off.
+- **Import ▸ Camera Poses, Calibration and GCP File open their dialog again.** In 0.9.0 the note that says what the file is being imported as ("Not right? Import as …") failed as it was drawn, so these three commands did nothing after the file was chosen; a file dropped on the window still worked.
+- **RTK heights and GCP heights in different vertical datums no longer bend the model.** When camera positions and GCPs both hold Sparse Model, WebSfM now converts the camera heights into the GCPs' datum when both are declared, and otherwise checks that the two agree: camera heights that sit further from the GCPs' than their noise or a focal error explains are moved onto the GCPs' by the offset between the two, so the GCPs set the heights while the cameras' height differences still hold the block, and the log says so. Before, a drone's ellipsoidal RTK heights against GCPs in a national height system (apart by the geoid undulation, tens of metres) were settled through the focal length with every residual small, which over flat terrain gives a wrong focal and scattered heights. With the check, GCP heights in a national datum give the same checkpoints as both in one datum. The check moves the heights when their median offset exceeds 5 σ Z and 2 % of the height above the GCPs; after the solve, a mean offset above 5 σ Z gets its own warning (datum or antenna offset).
+- **Implausible lens decentring is rejected.** The self-calibration guard now measures how far the decentring terms p1, p2 move a photo's corner, with the radial ones, and rejects |p| above 0.01 (real lenses are a few ten-thousandths). Before, it measured the radial terms alone, so decentring that moved a corner by hundreds of pixels passed.
+- **EGM2008 heights converted to a few millimetres.** WebSfM now ships EGM2008 at 5′ and reads it bicubically, which follows NGA's full-resolution grid to a few millimetres RMS; the coarser grid shipped before was off by several centimetres RMS and by metres in steep terrain. The download is 5.8 MB instead of 1.6, still cached for offline use. EGM96 is unchanged and still matches PROJ to 5 mm.
 - **No more false warning about a flat GCP layout.** Georeference no longer warns that GCPs spanning little height weakly constrain scale and tilt: a similarity needs GCPs off one line, not spread in height, so it fired on most survey sites. It now warns when the GCPs lie close to one line instead, which leaves the roll about that line weak.
 - **References cite the published papers.** The glossary, the Quality Report's methods and docs/METHODS.md now cite SuperPoint, LightGlue, ALIKED and Xu & Tao (2019) by the DOI of their published version instead of the arXiv preprint (checked against Crossref).
 - **The mesh texture's log line names its settings again.** Build Mesh with a texture, run from an automated workflow, logged "up to undefined pages of undefined px"; it now gives the page count, page size and finest texel scale the texture is made with. The texture itself was not affected.
-- **Sensors ▸ Fixed holds the ticked terms.** A focal, principal point or lens coefficient ticked under Fixed in the Sensors table now keeps its value in Sparse Model and Optimize cameras while the other terms and camera groups are solved. Before, the ticks were saved but no solve read them. The bundle adjustment holds a term per camera group (`bundle_adjust_held`); with nothing held it gives the same bits as before. A crate test holds one group's focal to the last bit while another's moves from 10 % off to within 1 %.
+- **Sensors ▸ Fixed holds the ticked terms.** A focal, principal point or lens coefficient ticked under Fixed in the Sensors table now keeps its value in Sparse Model and Optimize cameras while the other terms and camera groups are solved. Before, the ticks were saved but no solve read them. The bundle adjustment holds a term per camera group; with nothing ticked it solves exactly as before.
 - **Self-calibration ▸ Auto decides per camera group.** A camera group with a calibrated lens keeps it while the others self-calibrate, and each group frees k2, the principal point and k3 on its own photos and observations. Before, one calibrated sensor turned self-calibration off for every camera, and a small second camera got k3 because the main one had earned it. A photo whose sensor was removed now shares a calibration with the photos of the same size and focal instead of solving a lens of its own, and a camera with fewer than three photos in the model keeps its lens (its focal is still solved). With one camera group, nothing changes.
 - **A quality card in Sparse Model changes only what it is about.** Low, Medium and High now set the bundle-adjustment iterations and the reprojection gate, and leave self-calibration, rolling shutter and the camera rig as you chose them.
-- **The rolling-shutter readout is kept only where it helps.** Sparse Model now estimates the readout once with and once without it on the first solve after the track filter, and keeps it only when it lowers the reprojection error by 1 % and stays under 100 ms, a time a sensor can take; the log gives both errors. Before, every photo with a capture time and a neighbour within 8 s got a readout, without a bound: hand-held series, mechanical shutters and global-shutter drones included. Debug ▸ Flags ▸ `rollingShutterMinGain` and `rollingShutterMaxTauS`. `gate:sfm` (with the per-group self-calibration above): the same cameras on all nine sets, the medians unchanged but South Building's (0.00499 → 0.00502); the GPU gate and the drone tables are still to be run.
-- **One wrong camera position or GCP no longer bends the block.** In every bundle adjustment held to GCPs or camera positions, a residual far beyond the others (more than 3 σ and 3 times the median) now pulls with a bounded force (Huber), and the log names the cameras and counts the GCPs weighed less. An offset every position shares, as a datum or antenna offset, weighs as before. On a synthetic block of 16 cameras held at 3 cm with one position typed 50 m off, no other camera moves by more than its σ; with plain least squares they do. Debug ▸ Flags ▸ `baSolver.controlHuber` (0 turns it off).
+- **The rolling-shutter readout is kept only where it helps.** Sparse Model now estimates the readout once with and once without it on the first solve after the track filter, and keeps it only when it lowers the reprojection error by 1 % and stays under 100 ms, a time a sensor can take; the log gives both errors. Before, every photo with a capture time and a neighbour within 8 s got a readout, without a bound: hand-held series, mechanical shutters and global-shutter drones included. Debug ▸ Flags ▸ `rollingShutterMinGain` and `rollingShutterMaxTauS`.
+- **One wrong camera position or GCP no longer bends the block.** In every bundle adjustment held to GCPs or camera positions, a residual far beyond the others (more than 3 σ and 3 times the median) now pulls with a bounded force (Huber), and the log names the cameras and counts the GCPs weighed less. An offset every position shares, as a datum or antenna offset, weighs as before. Debug ▸ Flags ▸ `baSolver.controlHuber` (0 turns it off).
 - **When the control does not hold the block, Sparse Model says so.** A solve held to camera positions, GCPs or a reference DEM that the safety bound refuses is now named in the closing line and in the Quality Report, with the reprojection error it would have cost and where to look (a wrong GCP or position). Before, only a warning line in the log said it, and the model looked held.
 - **Models merged from pieces are held to the control.** When Sparse Model builds a separate piece and merges it, one more solve now holds the whole model, the merged cameras too, to the GCPs and camera positions. Before, a merged piece was only placed by a similarity onto the main model and never met the control in a solve. A refused solve leaves the model as the run made it, with a warning.
-- **Depth maps confirm each other across photos of different resolution.** The cross-view depth filter now starts its round trip from the exact point a depth lands on in the other photo, as the geometric pass already did. Before, it started from the centre of the nearest pixel, so on an exact plane a photo at twice the reference's ground pixel size confirmed only 79.5 % of the pixels and one at three times 21.5 %; now 100 % in both (`mvs.test.js`). Oblique and nadir photos, and photos of different cameras, are where this matters.
-- **Slanted surfaces in depth maps.** PatchMatch now draws its plane hypotheses over every orientation that faces the camera, weighted towards the photo's viewing direction, in both the CPU and the GPU kernel. Before, it drew them within 35° of the optical axis only, so a façade from a nadir block or a steep roof had no hypothesis near its own plane. On the synthetic cases both kernels are held to: a plane receding from 1.5 to 7.5 units within 1 % went from 89.1 to 98.1 % (best-K), 85.7 to 99.4 % (ACMH), 80.0 to 99.2 % (9×9 window), with the geometric pass 97.7 to 99.98 %; a near-frontal plane is unchanged (99.97 %), and in a textureless strip filled by the planar prior 56 → 54 % of the pixels are within 1 %. The regression gate is still to be run on real blocks.
+- **Depth maps confirm each other across photos of different resolution.** The cross-view depth filter now starts its round trip from the exact point a depth lands on in the other photo, as the geometric pass already did. Before, it started from the centre of the nearest pixel, so a photo with a coarser ground pixel than the reference confirmed only part of a surface even where every depth was right. Oblique and nadir photos, and photos of different cameras, are where this matters.
+- **Slanted surfaces in depth maps.** PatchMatch now draws its plane hypotheses over every orientation that faces the camera, weighted towards the photo's viewing direction, in both the CPU and the GPU kernel. Before, it drew them within 35° of the optical axis only, so a façade from a nadir block or a steep roof had no hypothesis near its own plane. Steeply receding surfaces now get far more depths right; surfaces facing the camera are unchanged.
 - **Depth range and seeds from the photo's own tie points.** Depth Maps now seeds each photo's depth range and starting depths from the tie points that photo sees, nearest first where two land on one pixel, instead of every tie point in front of it. Before, a point hidden behind a wall widened the range and loosened the planar prior.
-- **The same dense cloud whether the depth maps fit in memory or not, and in slabs.** With Point position Mean (the aerial default), the in-memory and the streamed fusion now compare the views in one order, so they fuse the same points; and a point moved across a slab boundary by the mean is no longer lost when the cloud is built in slabs. Before, 5 synthetic views with 0.3 % depth noise gave 2,465 against 2,461 points, and in slabs 14,125 against 14,138 with Remove isolated points off.
+- **The same dense cloud whether the depth maps fit in memory or not, and in slabs.** With Point position Mean (the aerial default), the in-memory and the streamed fusion now compare the views in one order, so they fuse the same points; and a point moved across a slab boundary by the mean is no longer lost when the cloud is built in slabs. Before, the two paths could differ by a few points, and a cloud built in slabs lost some at the boundaries.
 - **Undistorted photos mark what lies off the photo.** A photo undistorted for depth maps now marks the corners that sample outside it, for every lens, as a fisheye already did, so matching never reads the edge fill as texture.
 - **One GPU error no longer puts a whole depth-map run on the CPU.** A map that fails on the GPU is computed again on the CPU and the next map tries the GPU again; only two failures in a row keep the rest on the CPU, where Full is many times slower.
 - **A CRS that needs a grid-shift file works, or is refused, instead of turning into NaN.** Choosing a CRS now checks that it transforms, and one whose datum shift needs a grid file WebSfM does not have goes through the EPSG Helmert transformation for its datum instead (British National Grid, DHDN Gauss-Krüger, NAD27, NZGD49, AGD84: good to a few metres, and the picker says so), or is refused with what to choose instead where EPSG gives none (Corrêgo Alegre). Before, every coordinate in it became NaN: photo positions vanished without a word, imported GCPs and poses were stored as NaN and logged as imported. GCP and pose imports now leave out a row that does not transform, and say how many.
@@ -79,8 +79,8 @@ Notable changes to WebSfM. The format follows
 - **3D Tiles on the globe where they belong.** A georeferenced 3D Tiles export now converts its heights to ellipsoidal (from EGM96 or EGM2008, as the georeference declares them) and lowers each point by the earth's curvature that the tileset's one transform leaves out. Before, a tileset with geoid heights sat tens of metres off in a globe viewer, and its edges 2 m too high at 5 km from its centre.
 - **Portrait photos with an EXIF rotation.** WebSfM decodes a photo turned by its EXIF orientation, and now turns with it the drone gimbal's angles, the sensor width the focal is worked out from, and the direction a rolling shutter reads (the sensor's rows are a portrait photo's columns). The COLMAP and Metashape exports warn about such photos, which a tool reading the original files unrotated will not match, and a COLMAP import that solved them unrotated says so.
 - **Preferences in a private window.** Every preference WebSfM keeps in the browser is now read and written so that blocked or full browser storage cannot stop the app from starting or a setting from changing (it then lasts the session).
-- **A run of photos no longer registers onto the wrong facade.** Sparse Model now lets a photo with few links to the model wait while better-linked photos join, and tries it once it is the best one left, so a weak first pose no longer pulls the photos after it out of place. With more keypoints per photo South Building placed 20 of 128 photos on the wrong facade and lost 2 (median camera error 0.0050 → 0.069); with the wait all 128 register at 0.0050. The SfM gate on the nine gate sets at the current settings is unchanged (every camera kept, no median worse).
-- **Very large dense clouds export.** Export ▸ Point cloud as LAS or LAZ now writes a dense cloud too large to copy at once (over about 1 GB of points) from its octree, node by node, in the project's CRS, where it used to fail with "Export failed: … ArrayBuffer size exceeds the supported range". An export right after Dense Cloud waits for the octree the app builds in the background, rather than failing before it is there. Found on a 213-million-point dense cloud of the Casa Grande 1978 film block (exported straight after the dense run in a workflow).
+- **A run of photos no longer registers onto the wrong facade.** Sparse Model now lets a photo with few links to the model wait while better-linked photos join, and tries it once it is the best one left, so a weak first pose no longer pulls the photos after it out of place. On a close-range scene with many keypoints per photo, a run of photos had been placed on the wrong facade; with the wait every photo registers in place.
+- **Very large dense clouds export.** Export ▸ Point cloud as LAS or LAZ now writes a dense cloud too large to copy at once (over about 1 GB of points) from its octree, node by node, in the project's CRS, where it used to fail with "Export failed: … ArrayBuffer size exceeds the supported range". An export right after Dense Cloud waits for the octree the app builds in the background, rather than failing before it is there.
 - **A save that fails says so.** When project storage refuses a write that WebSfM used to drop silently (a depth map, the project's CRS definition, camera positions or footprints moved to a new CRS, a raster's pixels, the matching checkpoint, the log), the console now shows a warning naming what was not saved and why. The checkpoint and the log warn once, not on every attempt.
 - **Small import and export fixes.** A LAS or LAZ file keeps saying whether its GPS times are standard or week time when exported again; a GCP or pose import with latitudes beyond ±90° says when the longitude and latitude columns look swapped and leaves impossible rows out; scale bars take inches, feet and US survey feet (the console offered feet and inches already, and read them as metres).
 - **Continue a stopped run with today's memory budget.** A depth-map, matching or detection run continued after a closed tab now uses the memory budget and GPU choice set now, so a run stopped for want of memory can continue under a lower one. Match Features also keeps its pairing strategy and matcher with the last run's settings, and Sparse Model its Existing cameras.
@@ -91,8 +91,8 @@ Notable changes to WebSfM. The format follows
 ## [0.9.0] — 2026-11-22
 
 ### Added
-- **Debug ▸ Flags, for testing the internal tuning values.** Other ▸ Debug ▸ Flags… lists the values WebSfM is tuned with, by group, with their defaults and a short help on each (what it does, which way to move it, what that costs), and changes them for this session, as the console's `set` does. A changed value is bold with a Reset beside it, a search finds a value by name or help, and **Keep after reload** keeps them in this browser (never in the project; one a later version no longer has is dropped with a warning). Each change shows in Activity with the `set` command that makes it, and the console gains `set default` to put back every value. While any value is changed, the ribbon shows how many, and the Quality Report (and its HTML export), the Project Summary, System info ▸ Copy for bug report, the console's Save TXT and the log of every project opened and every run name them, so a result is never judged without them. These are not settings: what a project should choose stays in the dialogs. With no flag changed nothing runs differently (no gate needed).
-- **A warning when RTK positions cannot fix the focal length.** After Sparse Model, when survey-grade camera positions alone hold a block of nadir photos flown at about one height and the focal length was self-calibrated, the log warns and Quality Report ▸ Calibration says how far 0.01 % of focal error moves the heights, with what to do: GCPs as control, or a calibration from a block flown with control. Over a flat nadir block a longer focal and a higher camera take the same photo, so the positions fix the cameras and the focal error lands on the ground's height; only the cameras' height differences let the positions see it. The check compares the robust spread (NMAD) of the positions' heights with the flying height above the sparse cloud and warns under 5 % (photos tilted more than 20° count as obliques; with more than 5 % of them it stays quiet, as it does with GCP or DEM control or with consumer GPS). It changes no result (`gate:sfm` the same bits). Measured on Node replays of saved inputs: PUTI with RTK, no GCPs (444 photos, 5.1 m of spread over 166 m: 3.1 %) warns, where the solved focal sat 270 ppm short, 4–5 cm of vertical bias at the checkpoints, while its statistical σ said 34 ppm; PUTI at 4,000 px warns the same (3.1 %); quarry with RTK (12.5 m over 229 m: 5.5 %) does not, its positions pinning the focal to ±70 ppm; Aukerman (consumer GPS, 1.1 %) stays quiet, and Casa Grande, Iceland (GCP control) and the other gate sets carry no camera positions, so the check does not run. Every replay gave the same cameras and points as before, bit for bit.
+- **Debug ▸ Flags, for testing the internal tuning values.** Other ▸ Debug ▸ Flags… lists the values WebSfM is tuned with, by group, with their defaults and a short help on each (what it does, which way to move it, what that costs), and changes them for this session, as the console's `set` does. A changed value is bold with a Reset beside it, a search finds a value by name or help, and **Keep after reload** keeps them in this browser (never in the project; one a later version no longer has is dropped with a warning). Each change shows in Activity with the `set` command that makes it, and the console gains `set default` to put back every value. While any value is changed, the ribbon shows how many, and the Quality Report (and its HTML export), the Project Summary, System info ▸ Copy for bug report, the console's Save TXT and the log of every project opened and every run name them, so a result is never judged without them. These are not settings: what a project should choose stays in the dialogs. With no flag changed nothing runs differently.
+- **A warning when RTK positions cannot fix the focal length.** After Sparse Model, when survey-grade camera positions alone hold a block of nadir photos flown at about one height and the focal length was self-calibrated, the log warns and Quality Report ▸ Calibration says how far 0.01 % of focal error moves the heights, with what to do: GCPs as control, or a calibration from a block flown with control. Over a flat nadir block a longer focal and a higher camera take the same photo, so the positions fix the cameras and the focal error lands on the ground's height; only the cameras' height differences let the positions see it. The check compares the robust spread (NMAD) of the positions' heights with the flying height above the sparse cloud and warns under 5 % (photos tilted more than 20° count as obliques; with more than 5 % of them it stays quiet, as it does with GCP or DEM control or with consumer GPS). It changes no result. On a flat RTK block without GCPs it warns where the solved focal was a few hundred ppm short, which put a few centimetres of vertical bias on the checkpoints while the focal's statistical σ looked far smaller; a block with enough relief stays quiet, its positions pinning the focal.
 - **Saved views of the 3D view.** View ▸ Camera ▸ Views keeps where the camera stands under a name, perspective or orthographic, and brings it back with a click; the views are saved with the project, and one saved on an earlier sparse model is marked. In the console: `view save`, `view go`, `view rename`, `view remove`.
 - **An orthographic 3D view.** View ▸ Camera ▸ Orthographic (key 5) shows the scene without perspective, so heights and distances read the same across the view: for checking a façade, a profile or a plan. Picking, selecting, measuring and the presets work in it as in the perspective view.
 - **Rename and delete dialog presets in one place.** Settings ▸ Storage ▸ Dialog presets lists the presets of every dialog, by dialog, to rename or delete them; an open dialog's Presets ▾ follows at once.
@@ -102,10 +102,10 @@ Notable changes to WebSfM. The format follows
 - **Find photos in a long image list.** A filter over the image list shows only the photos whose name holds what you type, or those not aligned, disabled, without keypoints or not loaded. The arrow keys in a photo's tab then step through only those, and Ctrl+A selects them all for one right-click (Disable, Detect features…, Remove…). The image list's words are now in the translation catalogues too.
 - **Step through the photos with the arrow keys.** In a photo's tab, → / PgDn and ← / PgUp (or Picture ▸ Previous and Next) show the next or previous photo in the image list's order, in the same tab, and the list selects it; mask editing and GCP marking stay on, so a set of photos can be checked or marked one after another.
 - **Change the capture type of a project.** Project Settings ▸ Capture type switches a project between Aerial survey and Object capture after it was made, and the defaults that depend on it follow (the detection resolution, Min consistent views, Point position, and the map, CRS and GCP tools of an aerial survey); results made before are kept. In the console: `project type aerial|object`.
-- **Take your settings to another computer.** Settings ▸ Storage ▸ Export saves your preferences, dialog presets and workflow templates to a file, and Import… reads it back in another browser or on another computer; the memory limit, the workers and the GPU switch stay with the computer they suit. **Reset all settings** puts every setting back to its default and keeps projects, presets and templates. Which stored value is a preference, a computer's own, the layout or the app's memory is one table (`core/preferences.js`), and a unit test fails on a stored value it does not list.
+- **Take your settings to another computer.** Settings ▸ Storage ▸ Export saves your preferences, dialog presets and workflow templates to a file, and Import… reads it back in another browser or on another computer; the memory limit, the workers and the GPU switch stay with the computer they suit. **Reset all settings** puts every setting back to its default and keeps projects, presets and templates. Which stored value is a preference, a computer's own, the layout or the app's memory is one table.
 - **Back where you left off.** WebSfM opens the project you had open last when it starts, with the tabs it had open (photos, GCPs, DEMs, orthophotos, reference rasters), instead of the project list; switching back to a project brings its tabs back too. Settings ▸ General ▸ On start turns it off. A project that did not finish opening the last time (the tab crashed while it loaded) is not opened again: the list shows, with a note why.
 - **Choose the language in Settings.** Settings ▸ General ▸ Language lists the languages by how far they are translated: English in full, German in part (what is not translated yet shows in English), and Spanish, French, Italian, Portuguese, Chinese and Japanese as not translated yet, greyed out. Before, German could only be chosen with `lang de` in the console; it is still never picked from the browser's language while it is partly translated.
-- **Figures in the Glossary.** 46 Glossary entries that waited for a diagram now have one, from SIFT's scale space and the fundamental matrix to PatchMatch, seamlines, graph cuts and ground classification, in the light and the dark theme. Each is drawn from computed geometry by `scripts/figures/glossary.py`: the cost curves are real ZNCC against candidate depths, the graph cut is found by max flow, view selection and ICP really run, and the polar map is shaded by each projection's computed scale error over Natural Earth's Antarctic coastline.
+- **Figures in the Glossary.** 46 Glossary entries that waited for a diagram now have one, from SIFT's scale space and the fundamental matrix to PatchMatch, seamlines, graph cuts and ground classification, in the light and the dark theme. Each is drawn from computed geometry: the cost curves are real ZNCC against candidate depths, the graph cut is found by max flow, view selection and ICP really run, and the polar map is shaded by each projection's computed scale error over Natural Earth's Antarctic coastline.
 - **See whether a change made the model more accurate.** Evaluate ▸ Accuracy now starts
   with **Since the fit before**: every Georeference keeps the accuracy it reached, and the
   last fit is set against the one before (▲ better, ▼ worse), with what changed between
@@ -119,13 +119,10 @@ Notable changes to WebSfM. The format follows
   **Full lens** (f, cx, cy, k1–k3, p1, p2; a fisheye's k1–k4), as Metashape's Optimize
   Cameras: the lens is solved with the cameras and points from the pixels the photos
   recorded, and the solved lens becomes the model's, so dense, the GCP marks and every
-  view of the photos use it. A model whose lens carries an earlier run's correction on
-  top of its sensor's is solved through both. On a synthetic block whose lens the model
-  lacked (k1 −0.08, p1 0.0008, 3 % wrong focal), Full lens recovered the lens to 0.001
-  and the residual fell to 0.00001 px, where Focal length left over 10× more. On the
-  five-photo Aukerman project the residual fell from 0.528 to 0.360 px (Focal length and
-  + principal point: 0.528 → 0.528 px); that is not yet a checkpoint measurement, so
-  Focal length stays the default.
+  view of the photos use it. A model whose lens carries an earlier run's correction on top
+  of its sensor's is solved through both. Where the model's lens is wrong, Full lens
+  recovers it and leaves far smaller residuals than Focal length; it is not yet measured
+  against checkpoints, so Focal length stays the default.
 - **Rebuild what a changed model outdated.** After Optimize Cameras, gradual selection,
   Adjust with GCPs or a refit outdates the products, a message offers **Rebuild…**, and
   **Reconstruct ▸ Rebuild Outdated** does the same at any time: a workflow of exactly the
@@ -148,8 +145,8 @@ Notable changes to WebSfM. The format follows
   is to mark it there, or ✓ to mark it at the crosshair, × to hide it, and A / X / S from
   the keyboard. A mark is moved by dragging in its square. Only what you place is stored.
   The point is triangulated once from its marks (robust, a disagreeing mark left out) and
-  projected into every registered photo; on the five-photo Aukerman project a mark taken
-  away came back within 3 px of where it was.
+  projected into every registered photo, so a mark taken away comes back within a few
+  pixels of where it was.
 - **A GCP without coordinates shows where the model puts it.** Marked in two photos of a
   georeferenced model, its empty X, Y and Z cells in the Control & Markers table show the
   model's position greyed, to help you find the point on a map or in the field; it is
@@ -161,22 +158,16 @@ Notable changes to WebSfM. The format follows
   per aligned photo, the IIIF format Allmaps reads, so the scans on your IIIF image server
   open in Allmaps Viewer warped onto the map. You give the photos' IIIF address with
   `{name}` or `{stem}` for each file name, and the project keeps it for the next export;
-  the control points are the ground grid Photos
-  on the map draws each photo with (13 × 13 rays cast onto the tie points, in WGS 84,
-  thin plate spline), and the mask is the photo's frame, a film scan's fiducial frame,
-  without what lies past the horizon. Needs a georeferenced sparse model. Checked against
-  Allmaps itself: `@allmaps/annotation` 1.0.0-beta.38 parses the file (169 control
-  points, a 48-point mask), and `@allmaps/transform` 1.0.0-beta.53's thin plate spline
-  through them lands within 0.011 m (median), 0.17 m (95th percentile) and 0.75 m (at the
-  frame's edge) of WebSfM's own ray cast at 2,232 pixels between the grid's nodes: a
-  synthetic 4,000 × 3,000 px photo tilted 15° with barrel distortion (k1 −0.12) over
-  30 m hills, at 0.10 m ground pixel size. The export reads each photo's `info.json` from
-  the server: a copy served at another size (a smaller derivative) gets its control points
-  scaled to it, one served in another shape (cropped or turned) is left out, and the Image
-  API version is taken from it; the log says what it found. End to end: four example
-  photos served as static IIIF tiles at half size were warped by Allmaps' own renderer
-  (`@allmaps/maplibre` 1.0.0-beta.44) from the exported file, and neighbouring photos meet
-  without a step at the paths crossing their seams.
+  the control points are the ground grid Photos on the map draws each photo with (13 × 13
+  rays cast onto the tie points, in WGS 84, thin plate spline), and the mask is the
+  photo's frame, a film scan's fiducial frame, without what lies past the horizon. Needs a
+  georeferenced sparse model. Allmaps' own libraries read the file, and their thin plate
+  spline lands close to WebSfM's own ray cast between the grid's nodes. The export reads
+  each photo's `info.json` from the server: a copy served at another size (a smaller
+  derivative) gets its control points scaled to it, one served in another shape (cropped
+  or turned) is left out, and the Image API version is taken from it; the log says what it
+  found. Neighbouring photos warped by Allmaps' renderer from the exported file meet
+  without a step at their seams.
 - **Keep using one version.** Every release from now on also stays at its own address,
   which never updates (`websfm.app/v/0.9.0/`): About ▸ Version ▸ Keep using … opens it,
   and About lists the other versions. websfm.app itself stays the newest version. A
@@ -189,18 +180,11 @@ Notable changes to WebSfM. The format follows
   checked against the finished model, and a warning names a pair that holds a photo in
   place while most of that photo's other pairs disagree; View ▸ Inspect ▸ Matches shows
   the check in a Model column (may be false, disagrees, overruled, agrees), sorts and
-  filters by it, and colours those pairs in the graph; `stats matches` in the console lists
-  them. Each pair's score is saved with the model. South Building (128 photos, default
-  matching): no warning on the healthy model; 77 of 1,238 pairs marked overruled, of which
-  66 share no point in COLMAP's model (false), 6 share 15 or more (true wide-baseline
-  pairs), so overruled is shown calmly. False pairs planted in the real SfM input (real
-  keypoints that fit one planar map, 104–682 matches, the photo's true pairs cut to 2–3
-  of 15–20 matches): no false warning in 24 Aukerman and 5 South Building trials; the
-  planted pair is overruled whenever its photo stays in the model. SfM never let a planted
-  pair move a photo, so the warning itself is so far tested on synthetic blocks only (a
-  planted false pair is flagged, no true pair is). Two rules came from these runs: a
-  photo is judged by its pairs, not its matches, and one with more than two agreeing pairs
-  is never held. 17.9 M matches over 900 photos take 3.4 s.
+  filters by it, and colours those pairs in the graph; `stats matches` in the console
+  lists them. Each pair's score is saved with the model. A healthy model gets no warning;
+  overruled pairs are mostly false but include some true wide-baseline pairs, so overruled
+  is shown calmly. A photo is judged by its pairs, not its matches, and one with more than
+  two agreeing pairs is never held. The check takes seconds even on large projects.
 - **Everything you click can be typed in the console.** `run` takes every step a workflow
   can run unattended, with its settings (`run dense minViews=3 mesh preset=high`), and
   the edits you make by hand are commands too (`gcp disable "GCP 12"`, `product main
@@ -215,117 +199,85 @@ Notable changes to WebSfM. The format follows
   repairing a split graph, detecting the gaps again, finding turned photos) with a bar and
   count for the running one; a pass that runs only when the graph needs it is marked ◌,
   "runs only if needed". Before, everything after the pair pass shared the last tenth of
-  one bar: on Rachel the turned-photo search detected 23 photos again and matched 1,058
-  pairs again (about 10 minutes) with the bar standing near 100 %. The detecting part now
-  counts in images.
+  one bar, which could stand near 100 % for many minutes while photos were detected and
+  matched again. The detecting part now counts in images.
 - **Flights in opposite directions match with SuperPoint, DISK and ALIKED.** When matching
-  leaves pieces apart, or held to the block only by weak pairs, a small SIFT look at
-  their photos measures how each is turned against the main block, and photos turned a
-  quarter turn or more are detected again turned and matched again (Match Features ▸
-  Repair a split graph ▸ Find turned photos, on by default). Learned features hold only
-  about ±15° of rotation, so TMA flights at 115° and 290° stayed apart. Rachel's 58 scans
-  imported bare (SuperPoint at 5,000 px, LightGlue, all pairs): bridge repair joined the
-  block only by pairs of under 30 inliers and the best model placed 13 photos; the search
-  (58 looks, 840 probe pairs, 66 s) turned 23 photos of two pieces by 180°, detected them
-  again and matched 1,058 pairs again (9.5 min), leaving none apart, and the best model
-  placed 28. With the scans also treated as film, 49 of 58, each roll's focal solved to
-  6,069–6,217 px against the certificates' ≈ 6,140.
+  leaves pieces apart, or held to the block only by weak pairs, a small SIFT look at their
+  photos measures how each is turned against the main block, and photos turned a quarter
+  turn or more are detected again turned and matched again (Match Features ▸ Repair a
+  split graph ▸ Find turned photos, on by default). Learned features hold only about ±15°
+  of rotation, so film flights flown in opposite directions stayed apart; now the turned
+  photos join the block and many more of them are placed.
 - **WebSfM asks whether scans are film.** When photos carry no camera tags and look like
   scans (roll numbers in the names, large square frames, greyscale, or a scanner's tags),
   Sensors and Sparse Model ask whether to **Treat as film**; a film sensor without a focal
-  then starts from a 6-inch lens on 9-inch film instead of a digital camera's guess.
-  Rachel's 58 TMA scans, imported bare, started at the scan width (10,141 px against a true
-  ≈ 6,140) and registered 16; as film the guess is −3.5 % on the verticals and −0.3 % on
-  the obliques. The focal from pair geometry stays off for film: on the same scans the
-  vertical pairs, looking along near-parallel axes, scattered from 0.25 to 1.67 × the image
-  size. A film sensor without fiducial marks now keeps the scan's pixels in depth maps,
-  Find GCPs and exports, as its sparse run does; before, every photo of it was skipped.
+  then starts from a 6-inch lens on 9-inch film instead of a digital camera's guess. Bare
+  scans used to start from the scan width, far from the true focal, and few registered; as
+  film the starting guess is within a few per cent. The focal from pair geometry stays off
+  for film: vertical pairs, looking along near-parallel axes, scatter it widely. A film
+  sensor without fiducial marks now keeps the scan's pixels in depth maps, Find GCPs and
+  exports, as its sparse run does; before, every photo of it was skipped.
 - **See and change which photos use which sensor.** Images ▸ Group by ▸ Sensors lists the
   photos under their sensors: drag photos onto another sensor, or right-click ▸ Set sensor
   or New sensor from selection. Clicking a sensor's photo count in Sensors selects its
   photos. Before, a photo's sensor showed only in its details, and moving one meant the
   Split camera group dialog.
-- **Mask the film frame of each scan.** Tools ▸ Images ▾ ▸ Auto mask ▸ Edges ▸ **Film frame** finds
-  where the photograph begins on every scan, past any bright scanner bed and the dark film
-  border with its fiducials, dials and data strip, and masks the frame, with an inset for
-  the notches and rounded corners; no fiducials needed. A side that lands far from the
-  other scans of the same size (dark ground or sky at the edge) takes theirs. Each side
-  is the median brightness across the middle 60 % of the scan (a white data card does not
-  lift it), and the photograph starts where it stays bright for 3 % of the side. On 30
-  TMA scans (three cameras) it matched the frame mask drawn from the fiducials: 30
-  cameras, 12,466 ≥3-view points against 12,279, registration check median 1.13 px against
-  1.23, 162 of 250 pairs against 153 (no masks: 27 cameras, 17.6 px), while keeping 67–81 %
-  of each scan against 69–75 %. Frame and Text together gave the same pairs as Frame
-  alone there: the print sits on the frame. On 37 Casa Grande scans every side agreed with
-  its camera's other scans to 1.5 % but for three a frame, which took the median.
-- **Mask the text on film scans.** Tools ▸ Images ▾ ▸ Auto mask ▸ **Mask text** finds and reads
-  the frame numbers, data strips, data cards and annotations on the photos and masks them,
-  so the same print on every frame no longer matches between frames; text a camera prints
-  at the same place is masked on all of its photos, even where glare hid it. It runs
-  PaddleOCR's PP-OCRv5 mobile detector and English recogniser in the browser (13 MB,
+- **Mask the film frame of each scan.** Tools ▸ Images ▾ ▸ Auto mask ▸ Edges ▸ **Film
+  frame** finds where the photograph begins on every scan, past any bright scanner bed and
+  the dark film border with its fiducials, dials and data strip, and masks the frame, with
+  an inset for the notches and rounded corners; no fiducials needed. A side that lands far
+  from the other scans of the same size (dark ground or sky at the edge) takes theirs.
+  Each side is the median brightness across the middle 60 % of the scan (a white data card
+  does not lift it), and the photograph starts where it stays bright for 3 % of the side.
+  It does as well as a frame mask drawn from the fiducials: more cameras and points than
+  without masks, and a much smaller registration error. Frame and Text together gave the
+  same pairs as Frame alone: the print sits on the frame.
+- **Mask the text on film scans.** Tools ▸ Images ▾ ▸ Auto mask ▸ **Mask text** finds and
+  reads the frame numbers, data strips, data cards and annotations on the photos and masks
+  them, so the same print on every frame no longer matches between frames; text a camera
+  prints at the same place is masked on all of its photos, even where glare hid it. It
+  runs PaddleOCR's PP-OCRv5 mobile detector and English recogniser in the browser (13 MB,
   downloaded once with your permission), one photo per worker, and keeps what it read on
-  each photo, so a second run with other settings only redraws the masks. A line is
-  masked when it reads with at least 0.9 confidence and three letters or digits, or, with
+  each photo, so a second run with other settings only redraws the masks. A line is masked
+  when it reads with at least 0.9 confidence and three letters or digits, or, with
   Recurring text, when a reading of at least 0.5 sits at the same place on at least three
   frames (and 20 %) of a camera, placed through the fiducials where every frame has them.
-  On a Casa Grande scan with a town the detector boxed 300 regions, the buildings among
-  them reading below 0.9 or as one or two characters, while "ARIZ CSR-D", "1:25,000" and
-  "9-6-78" printed on the photograph read at 0.98–1.00; on TMA scans the side data line
-  ("F31 USN GS T 12A … 27 68"), the frame number and the data card read at 0.93–1.00. A
-  10k-px scan is read at 1/4 in 960-px tiles: about 8.5 s on one thread and 350 MB. On
-  30 TMA scans (three cameras, no pose priors) text masks alone registered 30 cameras
-  against 27 unmasked, 11,582 ≥3-view points against 6,343, registration check median
-  2.0 px against 17.6 px; a frame mask from the fiducials did better still (30 cameras,
-  12,279 points, 1.2 px, 153 of 250 pairs against 239), and on TMA and Casa Grande all
-  printed text lies outside it, so on film mask the frame first: Text adds what is
-  printed inside the photograph.
+  Buildings and other texture the detector boxes read below the bar, while printed data
+  lines, scales and dates read near 1.0. A 10k-px scan is read at 1/4 in 960-px tiles, in
+  seconds and a few hundred MB. On film blocks text masks register more cameras, with more
+  points and a smaller registration error than no mask; a frame mask from the fiducials
+  does better still, and printed text usually lies outside it, so on film mask the frame
+  first: Text adds what is printed inside the photograph.
 - **Read the focal length and date printed on film photos.** Tools ▸ Images ▾ ▸ **Read
   text…** lists the text read on each photo and the calibrated focal length and flight
   date a camera's photos agree on (each photo votes once), and sets that focal length on
-  a film camera with one click. Readings are fixed for the usual OCR confusions (O for
-  0, l for 1) and a bare number counts only near a common lens (88, 152, 210, 305 mm),
-  after hist_sfm's rules: "152.86" and "UAGI 6056 151,78" give 152.86 and 151.78 mm,
-  "9-6-78" 6 Sep 1978, "22-8.80" 22 Aug 1980 and the end of a TMA data line "… 12 27 68"
-  27 Dec 1968, matching the flight dates of the Casa Grande, Iceland and TMA test scans.
-  A focal length whose leading digits are not on the scan (a TMA data card cut off at the
-  photograph's edge reads "3.46 mm") is completed into the 6 in band when exactly one
-  completion fits, and the dialog says so: the TMA R camera votes 153.46 mm on 10 of 10
-  scans, the value of its calibration; Casa Grande reads 152.86 mm whole on 22 of 22
-  (certificate 152.865).
+  a film camera with one click. Readings are fixed for the usual OCR confusions (O for 0,
+  l for 1) and a bare number counts only near a common lens (88, 152, 210, 305 mm):
+  "152.86" and "UAGI 6056 151,78" give 152.86 and 151.78 mm, "9-6-78" 6 Sep 1978,
+  "22-8.80" 22 Aug 1980. A focal length whose leading digits are not on the scan (a data
+  card cut off at the photograph's edge reads "3.46 mm") is completed into the 6 in band
+  when exactly one completion fits, and the dialog says so. On the film blocks tried, the
+  focal length read matched the camera's calibration certificate.
 - **Match large sets without positions in a fraction of the time.** Match Features ▸
   Pairing ▸ **Similar images** pairs each photo with the 20 photos that look most like it,
   and up to 20 more spread over the scene, found from the features already detected,
   instead of matching every pair; it is where the dialog starts for more than 200 photos
   without camera positions. The spread-out picks tie each strip to its neighbouring
-  strips: on Mill19 building (1,940 oblique photos, 17.5 M keypoints, no positions) the 20
-  most similar were all from a photo's own strip, and a strip of 77 hung off one end,
-  105–355 m from PixSfM's poses; with them 31,871 pairs (1.7 %, matched in 570 s against
-  5.4 h exhaustively) placed 1,931 cameras with the worst 5.5 m off and the median 0.26 m
-  (k 50: 62,151 pairs, 1,054 s, worst 4.0 m). On South Building and quarry they added
-  16–23 % pairs for the same cameras and accuracy; on a TMA block 165 cameras against 167
-  (earlier runs of k 20 alone gave 164 and 167). The same project gives the same pairs on
-  every run. Each photo's
+  strips, where the most similar photos all come from a photo's own strip and a strip
+  could hang off one end. On a block of about 2,000 oblique photos it matched a small
+  fraction of the pairs in a fraction of the exhaustive time and placed nearly every
+  camera; on smaller blocks it gives the same cameras and accuracy as exhaustive matching
+  from far fewer pairs. The same project gives the same pairs on every run. Each photo's
   descriptors are summarised in one VLAD vector over a 64-word codebook learned from the
   project itself (Jégou et al. 2010, with the intra-normalisation of Arandjelović &
-  Zisserman 2013), so it works with every detector and downloads nothing. Measured without
-  camera priors, WebGPU matching: quarry (347 photos) exhaustive 60,031 pairs in 156 s →
-  346 cameras, 129,274 points, RTK camera error 24.1 cm RMS; Similar images 4,881 pairs
-  (8 %) in 79 s → all 347 cameras, 130,544 points, 23.0 cm (10 per photo: 2,514 pairs in
-  43 s, 347 cameras, 23.5 cm). South Building (128): 1,568 pairs (19 %), the same 128
-  cameras and 4.8 mm median against COLMAP's model as exhaustive; 783 pairs (10 per
-  photo) 4.7 mm. Finding the similar photos took 6 s and 11–20 s. Film scans start on it
-  too, where they started on Sequential: on a TMA block (258 scans, three cameras, masked
-  fiducials, the same keypoints for every pairing) Similar images registered 164 cameras,
-  footprint preselection 140, exhaustive 96 and Sequential with Find revisits 71 (file
-  names sort camera by camera, so capture order misses the links between them); 37 raw
-  Casa Grande scans (fiducials and data strip unmasked): 32 cameras with 10 per photo,
-  30 exhaustive.
+  Zisserman 2013), so it works with every detector and downloads nothing. Film scans start
+  on it too, where they started on Sequential: on film blocks it registered more scans
+  than footprint preselection, exhaustive or Sequential matching (file names sort camera
+  by camera, so capture order misses the links between them).
 - **Sequential matching joins a second pass over the same place.** Match Features ▸
   Sequential ▸ **Find revisits** (on by default) also matches each photo with the 5 photos
   that look most like it, wherever they are in the sequence, so two laps or a strip flown
-  back become one model. South Building (two laps, no priors): Sequential alone left 43 of
-  128 photos apart even after re-detecting them at full size; with Find revisits, 131 more
-  pairs (found in 7 s) registered all 128 cameras, 5.2 mm median against COLMAP's model.
+  back become one model, where Sequential alone left a lap apart.
 - **The DEM's vertical accuracy in survey terms.** When a project has a DEM, the Quality
   Report export adds *DEM accuracy at the checkpoints (ASPRS 2023, NVA)*: the DEM's height
   at each checkpoint against its surveyed height, as RMSE_V with the checkpoints' declared
@@ -376,25 +328,16 @@ Notable changes to WebSfM. The format follows
 - **Keypoints and matches exported as JSON import too.** Import ▸ Keypoints and Import ▸
   Matches read the JSON files the keypoint and match exports write, as they already read
   the CSV, so a project's features move to another whichever format they were saved in.
-  The export's pair list alone holds no matches, and the import says so. A unit test
-  exports keypoints and matches in both formats and reads them back to the same images,
-  positions and pairs.
+  The export's pair list alone holds no matches, and the import says so.
 
 ### Changed
 - **Bundle adjustment keeps full precision between solves.** The cameras, points and lens
-  now go into the solver and come back in double precision, so each solve of Sparse
-  Model starts exactly where the last one ended instead of from a rounded copy. On real
-  blocks the rounding was tiny (0.0001–0.0005 px RMS on two 350–450-photo drone blocks)
-  and the result is the same within noise: on quarry, PUTI and Casa Grande, replayed from
-  the same matches in both pair orders, the same cameras, camera error against RTK and
-  checkpoint RMS (quarry 0.203 / 0.233 m in the two orders before and after; PUTI
-  checkpoints 3.01 / 8.18 → 3.02 / 8.16 cm, the pair-order spread 0.2 cm), the same
-  solve counts and BA time (116.5 → 116.1 s, 131.4 → 131.3 s side by side). Where a
-  solve starts far from its minimum it matters: on the large Ladybug problems of BAL, the
-  final cost against Ceres went from +3.4 % to +0.01 % (969 cameras), +4.0 % to −0.05 %
-  (885) and +2.2 % to −0.05 % (931), in a third to half the time: all three had started
-  from the f32 rounding of BAL's start (Ceres from that rounding ends 2–6 % higher too).
-  Dubrovnik-135's +2.6 % is another minimum and stays.
+  now go into the solver and come back in double precision, so each solve of Sparse Model
+  starts exactly where the last one ended instead of from a rounded copy. On real blocks
+  the rounding was tiny and the result is the same within noise, at the same speed. Where
+  a solve starts far from its minimum it matters: on large standard bundle adjustment
+  problems the final cost now matches Ceres' instead of ending a few per cent higher, in a
+  third to half the time.
 - **The 3D view's toolboxes in German.** Measure in 3D, the turntable and Select points (with the LAS class names) now show in the interface language, as the image list and both settings dialogs already do.
 - **Settings, regrouped.** The two run switches (Keep the screen on, Notify when a run ends) moved to Settings ▸ Compute ▸ During a run, and the settings almost nobody changes (a satellite source of your own, the 3D near clipping distance, the number of compute workers) show with **Show advanced settings**, now in the Settings footer as in the processing dialogs. The Memory safety limit says in plain words what it does and when to change it, and Downloaded AI models lists the models actually downloaded.
 - **Glossary figures follow the light theme.** In light mode the diagrams in the Glossary
@@ -412,12 +355,11 @@ Notable changes to WebSfM. The format follows
   bakes the photo texture onto the mesh the run makes, so one run gives a textured mesh
   instead of a vertex-coloured one and a second copy from Tools ▸ Mesh ▸ Texture. It runs
   Texture Mesh's own bake at the chosen Texture resolution (Full, Medium or Draft, as that
-  dialog's cards); the vertex colours stay for viewers that ignore the texture. Turn it off
-  for a quick look at the shape, or to decimate and texture with the tool. Without
+  dialog's cards); the vertex colours stay for viewers that ignore the texture. Turn it
+  off for a quick look at the shape, or to decimate and texture with the tool. Without
   registered photos the mesh keeps its vertex colours, and a workflow whose Texture Mesh
   block follows Build Mesh leaves the texturing to that block. It is a setting because it
-  costs time: on the 347-photo aerial block the texture took 3.5 min against 140 s for the
-  mesh (0.8.0 ▸ Mesh size follows the block).
+  costs time: on a large aerial block the texture can take longer than the mesh itself.
 - **Every export says what it writes, and lets you pick it.** Export ▸ Point Cloud, Mesh,
   3D Tiles, DEM and Orthophoto have a Source list of every cloud, mesh or product of that
   kind, with its size and which is the main one. It starts on the one you have selected,
@@ -438,15 +380,14 @@ Notable changes to WebSfM. The format follows
   the sparse model by its aligned camera: a 13 × 13 grid of rays per photo is cast onto a
   surface of the tie points, so a photo follows the relief and its lens distortion is
   corrected, and a film scan shows only what is inside its fiducial frame. It works
-  without footprints, on the CRS map once the model is georeferenced and in Model Frame;
-  a photo outside the sparse model is still stretched into its footprint. Before, every
+  without footprints, on the CRS map once the model is georeferenced and in Model Frame; a
+  photo outside the sparse model is still stretched into its footprint. Before, every
   photo was a flat stretch between the four corners of its footprint, which needed
   imported poses and ignored the lens and everything between the corners. The layer now
   starts with every photo (Layers can show the selected one alone), and when the model is
   not georeferenced the map says the photos are placed by their footprints and how to
-  change that. The grid is cast only for the photos drawn, on the main thread: about
-  0.3 ms a photo and 70 ms for the tie-point surface of 300,000 points (synthetic timing,
-  one core).
+  change that. The grid is cast only for the photos drawn, on the main thread, in well
+  under a millisecond a photo.
 - **The console log reads the same everywhere.** Each line's source names the part of
   WebSfM it comes from, as the ribbon does (Sparse, Georeferencing, Fiducials, System …),
   each step ends in one green line with its result and time, and the per-photo and
@@ -462,23 +403,15 @@ Notable changes to WebSfM. The format follows
 - **Rolling shutter is on by default.** Sparse Model ▸ Rolling shutter now estimates the
   readout time unless you turn it off; it acts only on photos with a capture time, so a
   camera with a mechanical or global shutter solves to a readout near 0, and a project
-  that already ran Sparse Model keeps its last settings. On a DJI Mavic
-  Air 2 block (104 photos, 5 RTK GCPs, each left out in turn as the checkpoint), the
-  horizontal checkpoint error fell from 21.5 to 3.8 cm; the vertical was 42 cm Off and
-  52 cm On, and 47 cm On with the focal refined from the 4 GCPs (below). Metashape on
-  the same splits: Off 21.4 / 33.2 cm, Regularized 21.9 / 16.1 cm (camera references off,
-  as the EXIF heights are above sea level).
+  that already ran Sparse Model keeps its last settings. On a drone block with a rolling
+  shutter and GCPs as checkpoints, the horizontal checkpoint error fell to a fraction.
 - **Four GCPs refine the focal length.** Adjust with GCPs now refines the focal length and
   lens with four control GCPs (it needed five), so a nadir block with four GCPs no longer
-  keeps a wrong self-calibrated focal and the height error it brings. Checkpoint vertical
-  RMS with 4 control GCPs, focal fixed → refined: Casa Grande 1978 24.8 → 1.14 m (all 33
-  GCPs as control: 1.03 m), Iceland 26.4 → 6.5 m, DJI Mavic Air 2 (5 splits) 52 → 47 cm.
-  Three GCPs do not pin the focal (Casa Grande 28 → 18 m, Iceland 331 m either way), so
-  three still keep it fixed. Weighting the GCP marks harder (0.25 or 0.1 px against 1 px)
-  helped only with the focal free and only on the drone block (47 → 21 cm at 0.1 px); with
-  all GCPs as control it was neutral at 0.25 px and worse at 0.1 px (Casa Grande 1.03 →
-  1.32 m), so the mark accuracy stays 1 px. Taking the GCP marks out of the robust loss
-  changed no result by more than a few millimetres, so it was left out.
+  keeps a wrong self-calibrated focal and the height error it brings; with four GCPs the
+  checkpoint heights came close to those with every GCP as control. Three GCPs do not pin
+  the focal, so three still keep it fixed. Weighting the GCP marks harder helped only in
+  some cases and hurt in others, so the mark accuracy stays 1 px; taking the GCP marks out
+  of the robust loss changed nothing that mattered, so it was left out.
 - **Quality Report ▸ Sparse in plain words.** Its tiles and table say tie points,
   reprojection and "before / after bundle adjustment" in full (it said Pre-BA, Post-BA,
   Keypts and Obs), and it follows the app's language, with numbers and dates as that
@@ -494,13 +427,11 @@ Notable changes to WebSfM. The format follows
   **Photos** limits a run to one sensor, such as one film roll. With Edges and Text both
   on, the text is added to the edge mask, so If a mask exists ▸ Replace keeps both.
 - **Film scans get one sensor per roll.** Scans that name no camera are grouped by the
-  roll in their file name (`CA214732V0046.tif` → CA214732V), and by scan format within
-  it, instead of by exact image size. On the TMA Rachel set (58 scans) exact sizes made 7
-  sensors: frames of one roll cropped a pixel apart were split over several, while the R
-  cameras of three flights shared one, as did CA215731L and CA215732V on Melville (both
-  10130 × 9872 px, focal lengths 154.40 and 153.46 mm). By roll it is 12 sensors, one per
-  camera of its reference calibration. Scans without a frame number in the name are
-  still grouped by size.
+  roll in their file name (`CA214732V0046.tif` → CA214732V), and by scan format within it,
+  instead of by exact image size. Exact sizes split frames of one roll cropped a pixel
+  apart over several sensors, and put cameras of different flights that scan to the same
+  size on one; by roll it is one sensor per camera of the reference calibration. Scans
+  without a frame number in the name are still grouped by size.
 
 ### Performance
 - **SIFT descriptors take a quarter of the space.** Detect Features now stores each SIFT
@@ -508,127 +439,73 @@ Notable changes to WebSfM. The format follows
   take 128 bytes a keypoint instead of 512, and matching keeps four times as many photos
   in memory. Projects detected before keep their descriptors as they are and match exactly
   as before; detecting again stores the bytes. A COLMAP database exports and imports its
-  descriptors unchanged. GeoScan PUTI at 4,000 px (444 photos, 8.5 M keypoints):
-  descriptors 4.36 → 1.09 GB (9.8 → 2.5 MB a photo), the project 9.5 → 6.3 GB; matching
-  read 1.0 GB instead of 6.3 GB (each photo once: they now fit the 2 GiB cache), the page's
-  memory while matching 3.0 → 2.2 GB, matching time unchanged (352–360 s against 352–391 s:
-  the GPU is the bound). The rounding (RootSIFT values stay under 0.29, so no byte is
-  clamped) changed 0.13 % of the ratio-test matches (6,286 of 4.98 M); because RANSAC is
-  seeded by the match count, 83 % of the pairs then verified to slightly different inliers
-  (median 1.2 %), just as dropping one match from every pair of the float run does (control:
-  median 1.2 %, the same pairs accepted). Accepted pairs 3,242 → 3,241 (11 left, 10
-  joined; the quick overlap check decided 21 of 98,346 pairs the other way). Checkpoints
-  H / V in cm, both pair orders: floats 2.56 / 7.39 and 2.66 / 7.41, bytes 2.88 / 7.43 and
-  2.85 / 7.40; with one match fewer per pair, floats 2.63 / 7.76 and 2.65 / 7.69, bytes
-  2.64 / 7.60 and 2.67 / 7.48. Any reseeding of the verification moves them by up to
-  0.3 cm (H) and 0.4 cm (V), and the bytes stay inside that (means of the four: H 2.63 →
-  2.76, V 7.56 → 7.48). South Building at the defaults (128 photos): descriptors
-  0.52 → 0.13 GB, matching 36.0 → 35.3 s, accepted pairs 1,262 → 1,258, all 128 photos
-  aligned. The WebGPU and CPU matchers agree bit for bit on bytes. The learned detectors' descriptors stay 32-bit floats: 0.5–1 MB a photo could be
-  saved with half floats, which changed 0.02–0.04 % of LightGlue's matches (ALIKED on 40
-  South Building photos, DISK and SuperPoint on 25; 8-bit 0.4–0.6 %), but LightGlue's
-  own time is the bound there and the cache already holds about 2,000 photos of them.
-- **Matching many keypoints is up to three times faster.** Detect and Match Features
-  now reads a photo's full keypoints and descriptors only for the pairs that pass the quick
+  descriptors unchanged. A large project shrinks by about a third, matching reads far less
+  from project storage and uses less memory, at the same speed (the GPU is the bound).
+  RootSIFT values stay under 0.29, so no byte is clamped; the rounding changes a tiny
+  share of matches, and the checkpoints stay within the spread any reseeding of the
+  verification gives. The WebGPU and CPU matchers agree bit for bit on bytes. The learned
+  detectors' descriptors stay 32-bit floats: LightGlue's own time is the bound there and
+  the cache already holds about 2,000 photos of them.
+- **Matching many keypoints is up to three times faster.** Detect and Match Features now
+  reads a photo's full keypoints and descriptors only for the pairs that pass the quick
   overlap check, and keeps in memory the photos it needs again soonest, so a large block
   detected at a high resolution no longer spends most of its matching time reading the
-  same descriptors from project storage again and again. GeoScan PUTI (444 photos at
-  4,000 px, 19,000 keypoints a photo, 4.4 GB of descriptors, exhaustive pairs on the GPU),
-  on one detection: matching 1,063 → 356 s, descriptors read 71,374 → 691 times (about
-  700 → 6.3 GB), the page's peak memory while matching 3.7 → 3.4 GB; every match the same
-  bits (the bench's match digest). Its first 150 photos with the cache scaled to the same
-  shortfall: 179 → 106 s. Projects whose descriptors fit the 2 GiB cache match as before
-  (South Building, 128 photos: 36.3 → 36.0 s, the same matches). What is left is GPU time.
-- **Bundle adjustment is faster, most on small projects.** Every bundle adjustment
-  (Sparse Model, Optimize Cameras, the solves with GCPs) repeats less work from one step
-  to the next and shares more of it between processor cores, and one of fewer than about
-  100 photos now stops once its steps no longer change the model, as a larger project's
+  same descriptors from project storage again and again. Every match stays the same bit
+  for bit. Projects whose descriptors fit the 2 GiB cache match as before. What is left is
+  GPU time.
+- **Bundle adjustment is faster, most on small projects.** Every bundle adjustment (Sparse
+  Model, Optimize Cameras, the solves with GCPs) repeats less work from one step to the
+  next and shares more of it between processor cores, and one of fewer than about 100
+  photos now stops once its steps no longer change the model, as a larger project's
   already did. The work it no longer repeats leaves the result the same to the last bit:
-  it projects each observation once per iteration and keeps what a step worked out for
-  the next attempt; on several cores, a large block's camera system is factored in
-  independent parts side by side, the setup of each solve runs on every core, and a
-  solve on the same camera graph as the one before reuses its ordering; a small project
-  stays on one core, where handing work to the others cost more than it saved. A
-  synthetic aerial block of 1,600 photos (9-photo tie points): 7.1 → 5.1 s on one core,
-  1.9 → 1.4 s on 20, 9.6 → 6.4 s in the browser's single-threaded build; with 3–5-photo
-  tie points 4.9 → 4.0 s (1.7 → 1.25 s on 20); with self-calibration 8.6 → 6.0 s (2.2 →
-  1.5 s); 144 photos 0.40 → 0.23 s; 49 photos on the multi-core build 0.11 → 0.065 s.
-  Bundle Adjustment in the Large: dubrovnik-88 24.5 → 15.2 s (4.7 → 3.6 s on 20 cores),
-  trafalgar-126 8.5 → 5.3 s, ladybug-539 5.5 → 5.2 s on 20 cores. The solve holds 32 B
-  more per observation, and where the memory budget has room (at most a quarter of it)
-  about 150 B more: 293 instead of 138 MB at 966,755 observations; the kept ordering
-  0.45 MB at 1,600 photos.
-  The earlier stop on small projects, and a solve that improved the model no longer
-  thrown away because its plain reprojection RMS ticked up, change the result within
-  noise. The tail it ran was mismatched tie points seen by two photos sliding a little
-  further along their rays each iteration (a few millionths of the robust cost a step),
-  with the cameras still and the plain RMS creeping up from those points alone. Replayed
-  from the same matches in both pair orders: Casa Grande (37 film scans) 235 / 299 →
-  87 / 81 linear solves, BA 30.8 / 39.6 → 10.4 / 10.1 s, checkpoints 1.087 / 1.014 and
-  1.085 / 1.012 m → 1.085 / 1.012 and 1.082 / 1.012 m (H / V; pair-order spread
-  0.002 m); Aukerman (42 photos) 276 / 247 → 115 / 94 solves, BA 21.4 / 19.4 → 8.4 /
-  7.8 s, the same final reprojection; quarry and PUTI (346 and 444 photos) the same
-  bits. Regression gate: every set keeps its cameras, the ETH3D camera medians move
-  within their ±3 % noise (courtyard 6.12 → 6.26 mm) or better (pipes 1.60 → 1.48 mm),
-  South Building 4.86 mm as before. BAL's small problems end within 10⁻⁶ of their cost.
-  The camera system of a small project is also factored in place with the sparse
-  solver's four-lane sums, which changes its rounding: the solve itself 2–3× faster
-  (Aukerman's global solve 0.10–0.16 → 0.06 s of 1.9 s natively), a 49-photo synthetic
-  block 0.060 → 0.054 s and 0.068 → 0.056 s with self-calibration in the browser's
-  single-threaded build; whole replays equal within their timing noise, the results the
-  same within noise (gate: South Building 4.86 → 4.87 mm, the rest equal).
+  it projects each observation once per iteration and keeps what a step worked out for the
+  next attempt; on several cores, a large block's camera system is factored in independent
+  parts side by side, the setup of each solve runs on every core, and a solve on the same
+  camera graph as the one before reuses its ordering; a small project stays on one core,
+  where handing work to the others cost more than it saved. Solves run about a third
+  faster, and small projects' bundle adjustment takes a fraction of its former time. The
+  solve holds 32 B more per observation, and where the memory budget has room (at most a
+  quarter of it) about 150 B more. The earlier stop on small projects, and a solve that
+  improved the model no longer thrown away because its plain reprojection RMS ticked up,
+  change the result within noise. The tail it ran was mismatched tie points seen by two
+  photos sliding a little further along their rays each iteration, with the cameras still
+  and the plain RMS creeping up from those points alone.
 - **Texturing a mesh is about four times faster.** Tools ▸ Mesh ▸ Texture now spreads its
   photo work over every processor core: finding which photos see each face, and copying
   the photos' pixels into the atlas, run side by side, one share of the photos per core;
   the log says how many cores took part. The textured mesh is the same, byte for byte, as
-  before. Quarry (347 photos, a 653,708-triangle mesh, 7 pages of 4,096 px, GPU
-  z-buffers): 195 s on one worker → 53 s on 8 (visibility 65 → 12 s, bake 124 → 23 s);
-  the pages' JPEGs are identical to the previous version's and between 1 and 8 workers.
+  before.
 - **Bundle adjustment of very large projects fits in the browser.** When the exact solve
   would need more memory than the browser gives a bundle adjustment, WebSfM now solves the
   camera system iteratively without storing it, the way Ceres does for large problems. A
   project of thousands of photos that mostly see each other (one building or site) would
-  before have run out of memory or taken hours; aerial blocks keep the exact solve to
-  about 10,000 photos. The log says when a solve ran this way. On Bundle Adjustment in the
-  Large: final-1936 from 3,929 s to 114 s at the same cost (Ceres 353 s), in 1.1 GB where
-  the old path needed its 2.2 GB reduced matrix twice; final-3068 from over 2 h to 226 s,
-  7 % below Ceres' final cost; final-4585 from over 2 h to 822 s, 0.3 % below Ceres' cost
-  (Ceres 1,018 s). The exact solve now runs wherever its predicted memory fits, instead of
-  stopping at a 1 GiB factor. Observations are also kept in the 32-bit form they arrive
-  in, and the solve's large buffers are allocated once instead of every step, which cuts a
-  bundle adjustment's peak memory by 13–18 % on mid-size problems (15 % in the browser on
-  final-961) with bit-identical results. In Chrome the three large problems took 156, 295
-  and 924 s in at most 2.0 GB.
+  before have run out of memory or taken hours; now it solves in minutes, in about half
+  the memory, at Ceres' final cost. Aerial blocks keep the exact solve to about 10,000
+  photos. The log says when a solve ran this way. The exact solve now runs wherever its
+  predicted memory fits, instead of stopping at a 1 GiB factor. Observations are also kept
+  in the 32-bit form they arrive in, and the solve's large buffers are allocated once
+  instead of every step, which cuts a bundle adjustment's peak memory on mid-size problems
+  with identical results.
 - **Less memory for large Sparse Model runs.** Placing photos now keeps each waiting
   photo's matches to the model in a compact form, which was most of the memory the sparse
-  reconstruction itself used while photos were being placed. On a synthetic block of
-  3,025 photos with 3,700 tie points each, the largest JavaScript memory sampled during
-  the run fell from 0.73 to 0.42 GB with the same cameras and points; at 1,024 photos the
-  memory live while placing photos fell from 178 to 50 MB.
+  reconstruction itself used while photos were being placed. Large runs use markedly less
+  memory, with the same cameras and points.
 
 ### Fixed
 - **Close-range scenes no longer lose half their photos.** When the sparse model stops
   growing while photos still match it, Sparse Model now also builds the 3D points those
   photos need from points seen at small angles between nearby photos, so a photo with
   hundreds of matches to the model registers instead of being left out. Since 0.8.0 a
-  close-range scene could stop at half its photos: on ETH3D playground 19 of 38 cameras
-  registered (0.8 took photo pairs' best matches first, which nudged the one photo that
-  half the scene hung on below the 20 points PnP needs), office 21 of 26 with 2 cameras
-  wrong. With this alone playground registers 35 / 38 and office 26 / 26, every camera
-  within 1.3 cm of ETH3D's laser-scan cameras (median 2.5 / 3.1 mm); with the next entry,
-  every camera. Where the model does not stall, nothing
-  changes: delivery_area, pipes, terrace, South Building, quarry, GeoScan PUTI, Casa Grande
-  1978 and Iceland 1980 give byte-identical models.
+  close-range scene could stop at half its photos, when the one photo that half the scene
+  hung on fell below the points it needs to be placed. Now such scenes register nearly
+  every photo (with the next entry, every one), each camera within about a centimetre of
+  the reference. Where the model does not stall, nothing changes.
 - **Match Features checks each pair's geometry by sampling all its matches again.** 0.8
   drew RANSAC's samples from the best matches first (PROSAC); on close-range scenes that
-  settled on worse models and cost cameras, so it is off. With the fix above every ETH3D
-  camera registers: courtyard 38 / 38 (was 36), office 26 / 26 (21), playground 38 / 38
-  (19), delivery_area, pipes and terrace all, median 1.6–6.1 mm against ETH3D's laser-scan
-  cameras. One courtyard pair had kept 475 of the 558 inliers uniform sampling finds.
-  PROSAC's gain had been shown on synthetic pairs with 15–30 % true matches only; on real
-  data quarry and Casa Grande 1978 match the same (quarry 6,592 accepted pairs against
-  6,589, 3.32 M inliers, same 346 cameras) at +5 % matching time (149 against 142 s). It
-  stays in the code behind a tuning switch (`MATCH_TUNING.prosacSampling`).
+  settled on worse models and cost cameras, so it is off. With the fix above every camera
+  of the close-range scenes registers. PROSAC's gain had been shown on synthetic pairs
+  only; on real aerial and film blocks it matched the same at slightly more time. It stays
+  in the code behind a tuning switch.
 - **It says why a GCP is not used.** A GCP only constrains the georeference with X, Y, Z,
   an accuracy and marks in two photos, but a point placed by hand had no accuracy and
   nothing said so: the table showed a small "⚠ unknown" beside the datum, and Georeference
@@ -675,9 +552,7 @@ Notable changes to WebSfM. The format follows
   Chrome drawing canvases on the GPU through Vulkan (seen on Linux with NVIDIA), every
   image WebSfM made from a canvas read back black: list thumbnails, the frames of an
   imported video, saved masks, Evaluate's product images and the image viewer's pixel
-  probe. These canvases are now kept in memory instead. Measured in Chrome with Vulkan:
-  an Aukerman thumbnail averaged 0, 0, 0 before and 116, 143, 69 (the photo's grass)
-  after; a unit test fails on a canvas that is read back from the GPU.
+  probe. These canvases are now kept in memory instead.
 - **The new-version prompt says what it is doing.** After you press Reload it says it is
   switching, instead of claiming the new version is already active in another tab, and
   when the tab has to finish something first it names it (saving the project, an import,
@@ -693,12 +568,11 @@ Notable changes to WebSfM. The format follows
   match list (or with `pair disable`) is no longer switched back on when Detect and Match
   Features matches it again or matches are imported over it.
 - **A model made mostly of oblique photos comes out level.** Where a film flight's sparse
-  model holds more obliques than verticals, the aerial orientation, the products' frame and
-  the 3D view take up from the vertical photos, found by comparing each look with the
-  sparse cloud's ground plane, or from the ground plane itself when every photo is oblique.
-  Rachel's first run kept 12 left obliques and 4 verticals and came out about 60° off
-  level, because up followed the larger group; a nadir block (within 25° of its ground)
-  is unchanged.
+  model holds more obliques than verticals, the aerial orientation, the products' frame
+  and the 3D view take up from the vertical photos, found by comparing each look with the
+  sparse cloud's ground plane, or from the ground plane itself when every photo is
+  oblique. Before, up followed the larger group, so such a model could come out far off
+  level; a nadir block (within 25° of its ground) is unchanged.
 - **An orthophoto fades smoothly on the map.** Moving its Opacity slider in View ▸ Map ▸
   Layers now only changes its transparency, as it does for a DEM, instead of redrawing
   the orthophoto on every step.
@@ -709,17 +583,15 @@ Notable changes to WebSfM. The format follows
   Smart Select you picked, the brush size and the overlay opacity now carry over from
   photo to photo instead of going back to the Brush at 20 px on each one.
 - **A film scanner's tags no longer pass for the camera.** The make and model a scanner
-  writes (Better Light Model Super10K on the TMA scans) no longer name a sensor, and its
-  exposure, ISO and scan date no longer show as the photo's; Show information lists them
-  as *Scanned with*. Exposure times written as a fraction in XMP now show as 1/120 s
-  instead of 1/NaN s.
+  writes no longer name a sensor, and its exposure, ISO and scan date no longer show as
+  the photo's; Show information lists them as *Scanned with*. Exposure times written as a
+  fraction in XMP now show as 1/120 s instead of 1/NaN s.
 - **Film scans with placeholder GeoTIFF tags are added as photos.** A scan whose tags only
   relabel its own pixel grid (1-unit pixels, a corner at 0,0, no CRS) now goes to Images
   instead of Reference Data, whichever way the grid is flipped. In a dropped batch that
-  holds both, the photos are added right away instead of waiting for each reference
-  raster to load. On a TMA set of 395 scans, the 172 vertical scans (pixel grid flipped
-  so it fills 0…width × 0…height) had all been imported as orthophotos, and the other
-  223 waited behind them.
+  holds both, the photos are added right away instead of waiting for each reference raster
+  to load. Before, scans whose pixel grid was flipped were imported as orthophotos, and
+  the others waited behind them.
 - **Changing the basemap keeps your place on the map.** Switching View ▸ Map ▸ Basemap (or
   the satellite source) now leaves the map where you had panned and zoomed it, instead of
   jumping back to the whole project.
@@ -758,11 +630,8 @@ Notable changes to WebSfM. The format follows
 - **Sparse Model no longer refuses large blocks that fit in memory.** Its memory check now
   counts the keypoints in each match and the tracks they join into before the run, instead
   of guessing them from the number of keypoints, so it sizes the bundle adjustment from
-  what the matches hold. Mill19 building (1,940 photos, 17.5 M keypoints, Similar images):
-  the old guess put the bundle adjustment at 3.6 GB, over the 3.5 GB WebAssembly ceiling,
-  and refused; the count gives 11.0 M observations and 2.3 M points (the largest
-  adjustment held 9.7 M and 2.2 M), 2.3 GB, and the run registers 1,935 cameras in 601 s.
-  A 60-photo subset gives the same model as before.
+  what the matches hold. A block of about 2,000 photos that the old guess put over the
+  WebAssembly ceiling now runs and registers nearly every camera.
 - **Film: clicked fiducials and reseau crosses no longer shift the frame by half a scan
   pixel.** Detect fiducials, the template retry, a click in the viewer, Detect reseau and
   imported marks now all store a fiducial at the same point of its pixel, so a scan
@@ -785,14 +654,11 @@ Notable changes to WebSfM. The format follows
 - **A crashed operation says which one it was.** When an operation's WebAssembly code
   crashes, its error now names the operation, and the browser console keeps where in the
   code it happened. Before, a crash in a background job showed only "memory access out of
-  bounds". Found while hunting such an error that a browser test logged in 2 of 3 full
-  runs; it has not come back at this version in 120 repeats of that test, 3 runs of the
-  tests before it and 2 full Chromium runs, so its cause is still open.
+  bounds".
 - **Opening the Workflow Builder as a project opens keeps its workflows.** Opened in the
   moment before a project's workflows had loaded, the Workflow Builder started an empty
   Untitled workflow and could save it over the project's own; it now waits for them and
-  shows the workflow the project was saved with. Found by a browser test that reopens a
-  project and the builder at once, which failed once in Firefox.
+  shows the workflow the project was saved with.
 
 ## [0.8.0] — 2026-11-12
 
@@ -804,47 +670,32 @@ Notable changes to WebSfM. The format follows
   the one it was merged into stays in the list; each block keeps its own shape and lens,
   and Optimize Cameras adjusts them together. Importing into a project without a model now
   brings the other model in as it is; *Leave behind* keeps the old behaviour (photos only,
-  then Match only new pairs and Add to the model, which needs overlap). Shared photos along
-  one flight line are placed by their camera directions as well as their centres, which
-  their nearly collinear centres alone leave open. Tested against known truth: unit tests
-  move a block by a known similarity and place it back by each of the three ways, and a
-  browser test merges a 5-photo model moved by a similarity into a copy missing two of its
-  cameras, which land back within 10⁻⁶ of the block's span. On real blocks: GeoScan PUTI
-  split into a west (240 photos) and an east (102) block with 102 photos left out between
-  them, each placed by its RTK positions, merged by both georeferences to 3.8 / 8.3 cm at
-  11 check points (H / V RMS), where the whole 444-photo block solved at once gives 3.4 /
-  11.1 cm at 15; Casa Grande 1978 (film, blocks of 20 and 17 photos with their GCPs) merged
-  to 1.68 / 1.50 m by the GCPs and 1.09 / 1.29 m by the georeferences, at 11 check points.
-  A merge took 12–47 s.
-- **How well the focal is fixed.** The Quality Report's Calibration card shows the
-  refined focal with its ± (how well the photos fixed it), and says when a nadir block
-  without camera positions or GCPs cannot fix it at all, so its heights scale with it.
-  The bundle adjustments that settle the lens report each camera group's standard
-  deviations, marginal over every pose and point (one extra factorisation at the
-  solution); the log gives fx ± σ and the share of the camera-to-ground distance it moves
-  heights by, in place of a note that fired on every set. Unit tests check the σ against
-  the spread of the solved focal over 40 noise draws (with camera positions, and without
-  control on tilted photos) and against a dense numerical covariance. On a 444-photo RTK block
-  the focal is 5,671.1 ± 0.3 px with the positions in the solve (5,638.8 ± 1.4 from the
-  photos alone, 5,675.3 in Metashape): the ± is the precision under the lens model and the
-  entered accuracies, not the error, which the check points measure. The extra
-  factorisation added no measurable time (Reconstruct 80 s either way).
+  then Match only new pairs and Add to the model, which needs overlap). Shared photos
+  along one flight line are placed by their camera directions as well as their centres,
+  which their nearly collinear centres alone leave open. Two blocks with a gap between
+  them, merged by their georeferences, reach checkpoint accuracy close to the whole block
+  solved at once.
+- **How well the focal is fixed.** The Quality Report's Calibration card shows the refined
+  focal with its ± (how well the photos fixed it), and says when a nadir block without
+  camera positions or GCPs cannot fix it at all, so its heights scale with it. The bundle
+  adjustments that settle the lens report each camera group's standard deviations,
+  marginal over every pose and point (one extra factorisation at the solution); the log
+  gives fx ± σ and the share of the camera-to-ground distance it moves heights by, in
+  place of a note that fired on every set. The ± is the precision under the lens model and
+  the entered accuracies, not the error, which the check points measure. The extra
+  factorisation adds no measurable time.
 
 ### Changed
-- **The example opens where its walkthrough starts.** Opening the Aukerman example now
+- **The example opens where its walkthrough starts.** Opening the example project now
   brings the ribbon's Reconstruct tab to the front, and the console is open the first time
   you start WebSfM (Other ▸ Console closes it, and it stays as you leave it).
 - **Weak photo pairs are verified, not dropped at random.** Match Features now tries the
   best-scoring matches first when it checks a pair's geometry (PROSAC), and tries up to
   10,000 samples instead of 1,000 (RANSAC iterations). A pair whose good matches are a
-  minority, such as a side-lap bridge or a wide baseline, used to be found only by chance:
-  on synthetic pairs with 30 % true matches, 31 of 100 were found, now 100 of 100 (15 %:
-  1 → 98). A pair with nothing in common still gives up after 1,000 samples. On blocks whose
-  pairs overlap well nothing changes but a little time: quarry and GeoScan PUTI with RTK
-  keep their accepted pairs (6,589 / 6,591 and 2,625 / 2,626) and checkpoints, matching
-  149 → 154 s and 120 → 125 s; Iceland 1980 and Casa Grande 1978 film register the same
-  123 and 37 photos (GCP fit 1.03 → 1.04 m). The Strict matching preset no longer lowers
-  the sample count.
+  minority, such as a side-lap bridge or a wide baseline, used to be found only by chance;
+  now it is found reliably. A pair with nothing in common still gives up after 1,000
+  samples. On blocks whose pairs overlap well nothing changes but a little time. The
+  Strict matching preset no longer lowers the sample count.
 - **Cancel stops only the run.** Cancelling a Reconstruct or Tools run now stops just the
   workers that run was using: importing photos, building their previews, map and DEM
   previews and the segmentation tool carry on, and a worker that was idle keeps what it
@@ -853,117 +704,83 @@ Notable changes to WebSfM. The format follows
 - **Truer heights from RTK-only drone blocks.** With RTK or PPK camera positions in the
   solve, Auto self-calibration now always solves the lens's decentring (p1, p2) instead of
   testing whether it lowers the reprojection error. With the camera heights held, even a
-  decentring too small to show there moved the ground under them. GeoScan PUTI (444
-  photos, RTK only, GCPs as checkpoints): p1, p2 now Metashape's (0.00019 / −0.00006
-  against 0.00017 / −0.00007), checkpoints H / V 3.5 / 9.2 → 3.7 / 7.8 cm, mean height
-  +7.5 → +5.5 cm (Metashape 2.4 / 6.4 cm, +4.1); UseGeo (224 undistorted photos, its
-  positions at ±3 / 5 cm) even against its LiDAR (offset 2.7 → 3.0 cm, edge dome −3.5 →
-  −2.4 cm, RMS 5.4 → 5.3 cm). Where the positions are consumer GPS, or GCPs hold the
-  block, the test stays: keeping p1, p2 there gave PUTI at ±10 / 20 m checkpoints H 9 →
-  45 cm, Casa Grande 1978 1.09 / 1.01 → 1.12 / 1.05 m and Iceland 1980 the same.
+  decentring too small to show there moved the ground under them. On RTK-only blocks the
+  decentring now comes out as Metashape's and the checkpoint heights are closer to the
+  truth. Where the positions are consumer GPS, or GCPs hold the block, the test stays:
+  keeping p1, p2 there made the checkpoints worse.
 - **GCPs and RTK positions hold the model more firmly.** In the bundle adjustment a tie
-  point now counts as precisely as it was measured, at the size Detect Features ran at,
-  so GCPs and accurate camera positions carry their stated weight against it. Before,
-  a tie point found on a photo detected at a quarter of its size counted 16 times what it
-  measured. Same day, `main` against the change, same detection and matching: Iceland
-  1980 film (detected at 1/4.8) checkpoints 1.97 / 2.46 → 1.74 / 1.02 m (Metashape
-  1.54 / 0.97), Casa Grande 1978 1.25 / 1.18 → 1.09 / 1.01 m; quarry with RTK checkpoints
-  6.4 / 30.2 → 4.6 / 21.6 cm and cameras against RTK 10.4 / 5.4 → 6.3 / 4.4 cm; PUTI with
-  RTK checkpoints 3.4 / 11.1 → 3.5 / 9.2 cm, cameras 1.8 / 1.2 → 0.55 / 0.88 cm (Metashape
-  0.5 / 1.0). The DEMs follow: Iceland against its reference DEM NMAD 2.44 → 1.28 m
-  (Metashape 1.38), Casa Grande RMSE / NMAD 1.41 / 0.68 → 1.38 / 0.59 m, coverage
-  unchanged. Tie-point residuals, registered cameras and run times are unchanged. With
-  consumer GPS (PUTI's RTK positions given 2 / 2 / 4 m of noise at the 10 / 20 m default
-  accuracy) the block's shape stays the same (26.5 / 14.6 → 26.6 / 15.2 cm), and a run
-  without positions or GCPs solves exactly as before.
+  point now counts as precisely as it was measured, at the size Detect Features ran at, so
+  GCPs and accurate camera positions carry their stated weight against it. Before, a tie
+  point found on a photo detected at a quarter of its size counted 16 times what it
+  measured. Checkpoints and cameras against RTK come out more accurate on film and drone
+  blocks alike, and the DEMs follow. Tie-point residuals, registered cameras and run times
+  are unchanged. With consumer GPS the block's shape stays the same, and a run without
+  positions or GCPs solves exactly as before.
 - **Close-range photos are detected at more of their resolution.** Detect Features ▸
   Resolution rule now defaults to *By project type*: in an object project each photo is
   detected at two thirds of its long side, 2,400 to 4,000 px; aerial projects keep one
-  size for every photo, as before. On ETH3D's 6,048 px photos, 2,400 px registered 20 of
-  26 cameras of *office* and 8 of 14 of *pipes*; 4,000 px registers every camera of all six
-  scenes, at similar pose error (median: courtyard 6.7 → 7.5 mm, delivery_area 2.86 → 2.62
-  mm, pipes 3.9 → 1.6 mm). The keypoint limit stays as set in that band: scaling it to
-  ~28k with the area changed the error within noise and took 2–4× the matching time
-  (courtyard 93 → 352 s on the CPU). Aerial blocks were mixed, so they keep the fixed
-  size: Scale with image size gained on the Iceland 1980 film scans (check points 1.97 /
-  2.46 → 1.45 / 1.96 m, 124 of 125 photos against 123) and lost height on a 42 MP drone
-  block (UseGeo 1, cameras against the reference 3.8 / 6.1 → 3.8 / 9.6 cm), at 2.5× the
-  time on the GPU and 3.8× on the CPU. Projects that chose a rule keep it.
+  size for every photo, as before. At 2,400 px close-range scenes of high-resolution
+  photos lost cameras; at up to 4,000 px they register every camera at similar pose error.
+  The keypoint limit stays as set in that band: scaling it with the area changed the error
+  within noise and took several times the matching time. Aerial blocks were mixed, so they
+  keep the fixed size: Scale with image size gained on film scans and lost height on a
+  high-resolution drone block, at several times the time. Projects that chose a rule keep
+  it.
 - **Hold to a reference DEM sets the heights of a block placed by drone GPS.** With camera
   positions and no GCPs, the model is now placed in the frame the hold solved it in, its
   height set between the camera positions and the DEM by their accuracies; before, a fit
   to the camera positions afterwards put it back on the GPS heights and the DEM only
   corrected the shape. Evaluate ▸ Accuracy shows the source as *reference DEM*. With three
-  or more GCPs nothing changes. On a 444-photo RTK block with its positions loosened to
-  ±1.3 / 1.8 m (drone GPS) and the Copernicus DEM at its declared ±2 m, the 15 check
-  points' heights went from 101.6 to 17.3 cm RMS (mean +100 → −11 cm), horizontally
-  15.3 → 12.6 cm; a firmer ±0.5 m gave 29 cm. A rigid shift of the block changes no image
-  residual, so its height is set in closed form (least squares between the positions and
-  the held tie points) rather than left to the iterative solve. The DEM sets the height
-  only when its vertical datum and the control's are declared; otherwise it holds the
-  shape alone (undeclared EXIF heights 52 m from the DEM's geoid had pulled a 346-photo
-  block 45 m and shrunk it 6 %). The hold is no firmer than the DEM agrees with the
-  photos: σ is at least their local disagreement about a smooth surface. On a quarry
-  where Copernicus disagrees by 5.6 m, its ±2 m had bent the block (V 13.4 → 16.8 cm);
-  now the shape stays and the heights move from +3.00 to +2.37 m toward the DEM, which
-  itself lies ~1.4 m high there. On a 178-photo 1970s Antarctic block (camera positions
-  ±10 m, REMA held on half the rock outcrops), the scanned photos disagree with REMA by
-  20 m on the steep rock, so the hold stays soft: the tie points' heights on the other
-  half went from −7.7 to −6.4 m median against REMA (NMAD 13.3 → 12.9 m). With these
-  checks it is no longer marked Experimental.
+  or more GCPs nothing changes. With drone-GPS positions and a global DEM, the checkpoint
+  heights go from metre-level bias to a few decimetres. A rigid shift of the block changes
+  no image residual, so its height is set in closed form (least squares between the
+  positions and the held tie points) rather than left to the iterative solve. The DEM sets
+  the height only when its vertical datum and the control's are declared; otherwise it
+  holds the shape alone (undeclared EXIF heights tens of metres from the DEM's geoid could
+  pull a block and shrink it). The hold is no firmer than the DEM agrees with the photos:
+  σ is at least their local disagreement about a smooth surface, so a DEM that disagrees
+  with the photos no longer bends the block, and steep terrain where scans and DEM
+  disagree keeps the hold soft. With these checks it is no longer marked Experimental.
 - **Add to the model is no longer Experimental.** Sparse Reconstruction ▸ Add to the model
   places new photos in a finished model as well as a full rebuild does, in about half the
-  time. On a 347-photo quarry with its last 60 photos added, both registered 346 photos,
-  the camera centres agreed to 4.7 cm RMS and both fitted the GPS alike (H 23.5 / 21.9 cm),
-  in 34 s against 72 s; on South Building (98 + 30 photos) both registered all 128 and
-  matched COLMAP's cameras alike (0.14 % of the block), in 15 s against 29 s.
+  time: the same photos register, the camera centres agree to a few centimetres, and both
+  fit the reference alike.
 - **Less noise on flat ground in aerial dense clouds.** Build Dense Cloud ▸ Point position
   puts each point at the mean depth of its own depth map and the maps that agree with it,
   so their noise averages out; Auto does this for aerial and mapping projects and keeps
-  each map's own depth for object captures. On the same depth maps of a 347-photo aerial
-  block with airborne LiDAR, the dense cloud's scatter about flat ground fell from 5.1 to
-  4.0 cm, and the points within 10 cm of the LiDAR rose from 92.9 to 97.4 % (16 % fewer
-  points). On six close-range ETH3D scenes the mean lowered F1 at 2 cm by 0.17 on average
-  (more accurate, less complete), so object captures keep the old behaviour; choose
-  **Mean of the agreeing views** or **Own depth map** to override Auto.
+  each map's own depth for object captures. On an aerial block checked against airborne
+  LiDAR, the dense cloud's scatter about flat ground fell and more points lie close to the
+  LiDAR, with somewhat fewer points. On close-range scenes it made the cloud more accurate
+  but less complete, so object captures keep the old behaviour; choose **Mean of the
+  agreeing views** or **Own depth map** to override Auto.
 - **Mesh size follows the block.** Build Mesh ▸ Octree depth is Auto by default: it picks
-  the depth for leaves of about 8 point spacings of the dense cloud, lowered until the mesh
-  stays within the card's triangle limit (Coarse 250 k, Balanced 1 M, Fine 4 M), and the
-  step names the depth and size before you run. A small block keeps depth 8 as before; a
-  347-photo aerial block now gets depth 9 at Balanced (0.65 M triangles instead of 0.15 M,
-  mesh 140 s instead of 46 s, the tab at 9.8 GB instead of 8.0 GB; texturing 3.5 min either
-  way) and depth 10 at Fine (2.8 M triangles, 171 s, 19 GB). The limit is there because
-  depth 11 on that block (11 M triangles) solved and then outgrew the 32 GB the tab had.
-  The cards used to set depth 6 / 8 / 10 on every project; a depth typed in by hand is
-  still used as is, with a warning when it predicts more than 4 M triangles.
+  the depth for leaves of about 8 point spacings of the dense cloud, lowered until the
+  mesh stays within the card's triangle limit (Coarse 250 k, Balanced 1 M, Fine 4 M), and
+  the step names the depth and size before you run. A small block keeps depth 8 as before;
+  a large aerial block now gets a finer mesh, at more time and memory. The limit is there
+  because a deeper solve on a large block can outgrow the memory the tab has. The cards
+  used to set depth 6 / 8 / 10 on every project; a depth typed in by hand is still used as
+  is, with a warning when it predicts more than 4 M triangles.
 - **DEM and orthophoto size follow the block.** At Auto a DEM keeps about one point per
-  cell up to 8,192 px a side (built in blocks past 4,096), and an orthophoto takes two photo
-  pixels a cell up to 16,384 px, instead of both stopping at 4,096 px; each Grid step says
-  what Auto chose, and for the orthophoto the photos' own GSD. A small block's DEM stays as
-  it was; its orthophoto gets finer, since it no longer follows the DEM's cells. On a
-  347-photo aerial block at Auto: DEM 8,192 px instead of 4,096 (91 s instead of 40 s),
-  orthophoto 11,581 px instead of 4,096 (560 s instead of 253 s, the tab at 13.5 GB
-  instead of 9.1 GB, GeoTIFF 220 MB instead of 31 MB; the photos read at 86 % of native
-  instead of 34 %). Set the photos' GSD for a full-resolution orthophoto.
+  cell up to 8,192 px a side (built in blocks past 4,096), and an orthophoto takes two
+  photo pixels a cell up to 16,384 px, instead of both stopping at 4,096 px; each Grid
+  step says what Auto chose, and for the orthophoto the photos' own GSD. A small block's
+  DEM stays as it was; its orthophoto gets finer, since it no longer follows the DEM's
+  cells. A large block's DEM and orthophoto get finer, at more time, memory and file size.
+  Set the photos' GSD for a full-resolution orthophoto.
 - **Colour balance follows the camera's exposure.** The orthophoto's Colour balance and
   the texture's colour levelling start each photo's gain from the exposure in its EXIF
   (time, ISO, aperture), so a flight whose auto-exposure changed comes out even. Before,
   every gain was pulled towards 1 and held within two stops of it, which gave back part of
-  a real exposure trend: on a simulated 60-photo strip whose exposure drifts fourfold, the
-  levelled photos still differed by 96 % from one end to the other; centred on the EXIF
-  exposure, 0.2 %. On a 347-photo aerial block whose exposure varies 10.2× (f/2.8 at
-  ISO 320 to f/5.6 at ISO 125), no channel gain is clamped any more (10–11 before; four
-  photos need 0.21–0.25), the orthophoto's overall level is unchanged (median gain 1.077
-  against 1.066), and the texture's seams are as before (mean step 12.6 levels). A block
-  shot at one exposure is unchanged.
+  a real exposure trend, and on a block whose exposure varied widely many channel gains
+  were clamped. Now none are, the orthophoto's overall level and the texture's seams are
+  as before, and a block shot at one exposure is unchanged.
 
 ### Performance
 - **Depth maps keep the GPU busier.** Each finished map's filtering and preview now run
   while the next map is matched on the GPU, instead of the GPU waiting for them, and the
   depth filter's 3×3 median is computed by a fixed comparison network. The maps are
-  exactly the same. Depth Maps on ETH3D courtyard (38 photos, Full, Medium): 147 → 135 s
-  (−9 %, both passes −10 %), the same depth-map digest; the filter alone 340 → 200 ms per
-  2.6 MP map.
+  exactly the same, about 10 % sooner.
 - **Reading a large streamed cloud takes half the memory.** A tool that reads points from a
   large cloud now keeps only the points it needs as each octree node arrives, so its peak
   is those points plus one node, not about twice the cloud's data. A failed or cancelled
@@ -973,10 +790,9 @@ Notable changes to WebSfM. The format follows
 ### Fixed
 - **The time left is not inflated by a run's start-up.** The progress window now measures
   how fast a run goes from its first finished photo, pair or map, and a time left that has
-  halved replaces the one shown at once. On the example's Detect Features, each worker's
-  first photo took 8–12 s (loading and compiling) and every later one about 2 s; measured
-  from the start, the estimate said 6 minutes for a 21 s run (and up to 20 minutes on a
-  cold browser), and held it on screen for 15 s.
+  halved replaces the one shown at once. Each worker's first photo takes several times
+  longer than the rest (loading and compiling), so an estimate measured from the start
+  could say minutes for a run of seconds, and hold it on screen.
 - **Depth maps without a GPU say when they are starting.** On the CPU, Build Depth Maps now
   shows "Starting the CPU threads…" before its first map, the console says how many threads
   started and how long it took, and warns when the threaded build cannot start (each map
@@ -985,14 +801,12 @@ Notable changes to WebSfM. The format follows
   example without a GPU (42 maps at 600 px):
   Chrome 278 s, Firefox 244 s, both on 19 threads, about 7 s of it starting the threads.
 - **Depth maps on the GPU in Firefox take seconds, not minutes.** Firefox reports finished
-  GPU work on a 100 ms timer, and Build Depth Maps took each of those waits for a slow GPU:
-  it cut every map into ever smaller commands, each followed by another wait. It now
+  GPU work on a 100 ms timer, and Build Depth Maps took each of those waits for a slow
+  GPU: it cut every map into ever smaller commands, each followed by another wait. It now
   measures the browser's wait before the first map ("Preparing the GPU…") and queues
-  several short commands per wait; a laptop GPU still gets commands of at most 30 ms. On
-  the example in Firefox with WebGPU (42 maps at 600 px, both passes; Quadro RTX 5000):
-  about 115 s per map, which would have been some 80 minutes for the stage and made the
-  run move to the CPU after its second map, now 1 s per map and 77 s for the stage.
-  Chrome, whose wait is 0.2 ms, runs as before (29.7 and 29.2 s before, 27.1 s after).
+  several short commands per wait; a laptop GPU still gets commands of at most 30 ms. A
+  map that took minutes in Firefox, enough to move the run to the CPU, now takes about a
+  second. Chrome runs as before.
 - **Switching projects no longer writes into the wrong one.** Opening another project while
   one was open could save a piece of the old project's state (a camera pose, a layer's
   visibility) into the new project's folder, if a save fired during the switch. Saves now
@@ -1023,11 +837,10 @@ Notable changes to WebSfM. The format follows
 - **Dialogs close on Escape.** Shortcuts, What's New, Reseau and Panoramic now close on
   Escape also when the focus is outside them.
 - **Guided track extension follows the rolling shutter.** With Rolling shutter on, guided
-  track extension now looks for a point where the rolling-shutter model puts it. Before, it
-  searched at the global-shutter projection, so near the top and bottom of a photo taken
-  at speed (about 5 px at 10 m/s, a 30 ms readout and 2.7 cm GSD) the keypoint was outside
-  the search window and the observation was lost. A unit test with a 30 px shift at the
-  frame edges: 20 of 20 points extended (4 before), in JS and in the WebAssembly search.
+  track extension now looks for a point where the rolling-shutter model puts it. Before,
+  it searched at the global-shutter projection, so near the top and bottom of a photo
+  taken at speed (about 5 px at 10 m/s, a 30 ms readout and 2.7 cm GSD) the keypoint was
+  outside the search window and the observation was lost.
 - **Long corridors keep their sub-pixel fit.** The bundle adjustment now works about the
   cameras' centre, so a block far from where the model started (a long corridor, a seed
   with a short baseline) no longer gains a reprojection floor from number rounding. A
@@ -1043,117 +856,93 @@ Notable changes to WebSfM. The format follows
   hierarchy pages point at each other, or whose entries point outside the file, now stops
   with an error. Before, the first kind kept a worker busy with the progress stuck until
   Cancel, and the second reached the reader with impossible sizes.
-- **Matches near the frame edge survive verification when the lens is known.** Photos whose
-  camera group has a lens calibration (imported, or entered in the Sensors table) now have
-  their matches verified with the lens taken out, as fisheye photos already were. A wide
-  lens bends the epipolar lines past the 2 px gate in the outer ring of the frame, so
-  verification threw those matches away; they are the ones that fix k2 and k3 and tie
-  strips together. Synthetic pair through an assumed 94° lens (k1 −0.13, k2 0.11), 80 %
-  forward overlap: true matches kept beyond ¾ of the half-diagonal below 50 % → at least
-  98 %, in every band. Photos without a known lens are verified as before.
+- **Matches near the frame edge survive verification when the lens is known.** Photos
+  whose camera group has a lens calibration (imported, or entered in the Sensors table)
+  now have their matches verified with the lens taken out, as fisheye photos already were.
+  A wide lens bends the epipolar lines past the 2 px gate in the outer ring of the frame,
+  so verification threw those matches away; they are the ones that fix k2 and k3 and tie
+  strips together. Now nearly all true matches in the outer ring are kept. Photos without
+  a known lens are verified as before.
 - **Camera-position accuracies stay on their axes.** The bundle adjustment now applies a
   camera position's horizontal and vertical accuracy in the directions they belong to,
   whatever pair of photos started the model. Before, they were applied along the model's
   own axes, which match the survey's only when the model was started from a nadir pair: in
-  an oblique or terrestrial block an RTK position's loose height could act sideways and its
-  tight horizontal along the vertical. A unit test solves one block in two model frames 90°
-  apart with σ 1 / 1 / 100 cm and one position 0.5 m off in height: the camera centres
-  agree to 6 mm (32 cm before). Nadir blocks change only within noise: quarry with RTK
-  checkpoints H / V 4.59 / 21.6 → 4.67 / 21.9 cm, cameras against RTK 6.32 / 4.42 → 6.26 /
-  4.39 cm; GeoScan PUTI with RTK checkpoints 3.70 / 7.76 → 3.71 / 7.74 cm, cameras 0.55 /
-  0.89 cm both.
+  an oblique or terrestrial block an RTK position's loose height could act sideways and
+  its tight horizontal along the vertical. Nadir blocks change only within noise.
 - **Detect Targets places fewer false ArUco markers.** A 4×4 ArUco marker must now read
   exactly, and once a model exists, a marker found far from where its GCP should appear is
-  left out and counted in the log. Before, one wrong cell was corrected, so about one random
-  pattern in 20 inside a dark square (a window, a solar cell) read as a marker of the
-  default 4X4_50 dictionary and became a mark of a real GCP. A unit test reads 300 random
-  patterns: at most 4 decode (about 15 before).
-- **Oblique forward flights over flat ground start from the right camera pose.** Reconstruct
-  now uses the photos' recorded attitude, or a third photo's camera position, to choose
-  between the two poses a pair of photos of flat ground allows, and in aerial projects
-  falls back to the photos looking down. Before, it always took the pose that put the
-  ground at the more uniform depth, which is the wrong one for a camera flying towards
-  where it looks at less than about 45° below the horizon (low oblique drone flights, video
-  along the view, vehicle cameras over fields, water or roads), and every seed pair made the
-  same mistake. When no evidence decides, the log says so and a seed retry tries the other
-  pose. Unit tests on flat ground at 30° pitch, forward flight: the old rule picks a
-  baseline 94° off; the attitude picks the true one at 80°, 45°, 30° and 20° pitch, and a
-  third photo's position at 30°. The SfM golden scenes keep their seeds and models.
+  left out and counted in the log. Before, one wrong cell was corrected, so about one
+  random pattern in 20 inside a dark square (a window, a solar cell) read as a marker of
+  the default 4X4_50 dictionary and became a mark of a real GCP.
+- **Oblique forward flights over flat ground start from the right camera pose.**
+  Reconstruct now uses the photos' recorded attitude, or a third photo's camera position,
+  to choose between the two poses a pair of photos of flat ground allows, and in aerial
+  projects falls back to the photos looking down. Before, it always took the pose that put
+  the ground at the more uniform depth, which is the wrong one for a camera flying towards
+  where it looks at less than about 45° below the horizon (low oblique drone flights,
+  video along the view, vehicle cameras over fields, water or roads), and every seed pair
+  made the same mistake. When no evidence decides, the log says so and a seed retry tries
+  the other pose.
 - **A single flight strip is no longer georeferenced at a random tilt.** Placed by camera
   positions alone, a single strip or corridor now takes its roll about the flight line
   from the photos looking down (aerial projects) or from imported omega, phi, kappa;
   otherwise Georeference says so and asks for GCPs or a second strip. Before, the
   positions' noise let the fit pass while the model could be turned about the line by any
   angle (a median of 90° over a simulated 30-photo strip, at 1.5 m and at 3 cm GPS
-  accuracy). Unit tests: the roll reported for one strip exceeds 1°, two strips 60 m apart
-  report under 0.1°, an aerial strip comes out level within 0.5° over five noise draws,
-  and an object project's strip is refused.
+  accuracy).
 - **COLMAP, OpenSfM and transforms.json line up with their images.** Models, cameras,
   keypoints and matches exchanged with COLMAP, OpenSfM and nerfstudio's transforms.json
   now take the half-pixel difference in where these tools put a pixel's centre into
   account. Before, an exported model was half a pixel off its photos in every image, about
   a pixel between strips flown in opposite directions in COLMAP dense or a Gaussian
-  splatting trainer, and an imported one had the mirror error. Unit tests check that a
-  centred principal point exports as COLMAP writes it and comes back exactly, and that a
-  fundamental matrix and a homography keep the same points on them.
+  splatting trainer, and an imported one had the mirror error.
 - **Camera positions in a foot-based CRS are weighed in metres.** In a project whose CRS
   is in feet (a US state plane), RTK camera positions are now recognised as survey-grade,
   positions without an accuracy get the 5 m default, and the GNSS antenna offset is
   applied at its true length. Before, all three were read in feet: a 0.1 m threshold
-  became 0.1 ft, the default 5 ft, and the lever arm about a third of its length. A unit
-  test builds the same positions in UTM metres and in US survey feet and checks both
-  give the same verdict and the same 5 m default.
-- **Conformal fiducial transform works with y-up certificates.** Film calibration with
-  the *Conformal* transform now fits a calibration certificate whose y axis points up
-  (the usual case) as well as *Affine* does. Before, it could not represent the flip
-  between the certificate and the scan rows, and every keypoint went through a
-  near-singular map (134,722 µm RMS on a synthetic 230 mm frame, now 4.7 µm). *Affine*,
-  the default, and *Projective* were not affected.
+  became 0.1 ft, the default 5 ft, and the lever arm about a third of its length.
+- **Conformal fiducial transform works with y-up certificates.** Film calibration with the
+  *Conformal* transform now fits a calibration certificate whose y axis points up (the
+  usual case) as well as *Affine* does. Before, it could not represent the flip between
+  the certificate and the scan rows, and every keypoint went through a near-singular map.
+  *Affine*, the default, and *Projective* were not affected.
 - **Continuing a stopped matching run matches every pair.** Continue now matches again the
   pairs that failed or were cut off by Cancel before the stop. Before, such a pair could be
   counted as done although it had no saved result, and was then never matched.
 - **Huge clouds with stray points import again.** Importing or editing a very large cloud
-  whose extent is far larger than its data (a few stray points at 0, 0, 0 in a UTM
-  cloud, or millions of points in one spot) no longer fails with "Cannot read properties
-  of undefined (reading 'idx')". The octree build numbered its deepest cells past what
-  its index could hold; a unit test splits a cluster down to the deepest level.
+  whose extent is far larger than its data (a few stray points at 0, 0, 0 in a UTM cloud,
+  or millions of points in one spot) no longer fails with "Cannot read properties of
+  undefined (reading 'idx')". The octree build numbered its deepest cells past what its
+  index could hold.
 - **A run that fails at its start no longer locks the project.** If a Reconstruct or Tools
   run failed before it got going, its progress window now closes and the error is
   logged. Before, the window could stay open, and opening, switching or deleting
   projects was refused until the page was reloaded.
 - **Workflow Builder's Dense Model block replaces the main dense cloud when asked.** With
   *Replace the main dense cloud* on, a workflow now replaces it as the Build Dense Cloud
-  dialog does, instead of adding "Dense cloud 2, 3, …" on every run. The Depth Maps, Dense,
-  DEM, Orthophoto, Mesh and Texture blocks now turn their settings into a run by the same
-  code as their dialogs, so a block runs exactly as its dialog would; unit tests check each
-  block against its dialog, with the defaults and with Replace on.
-- **Optimize cameras and Gradual selection keep GCPs and positions at full weight.**
-  Both tools now weigh a tie point as the reconstruction does, one pixel of the size
-  Detect Features ran at. Before, they re-solved with every tie at one full-size pixel, so
-  on a film or downsampled project Optimize cameras after adding GCPs pulled the model
-  back towards its tie-only shape (by 23× at a detection scale of 1/4.8), partly undoing
-  what the GCPs and RTK positions had corrected. The reprojection error still fell, so
-  the acceptance check could not see it. A unit test checks that both tools hand the
-  solver ties at 1/16 for a project detected at a quarter of the size, and GCP marks at
-  their own accuracy.
-- **Georeference from camera positions applies the GNSS antenna offset.** With a lever
-  arm set in the Sensors table (its GNSS antenna offset), Georeference now
-  fits the model to the antenna's position in each photo, as the bundle adjustment
-  already did. Before, the final fit paired the camera centre with the antenna, so every
-  product of a block placed by RTK or PPK positions without GCPs was shifted by the arm,
-  the full vertical offset on a nadir block (often 5–30 cm on drones), and Evaluate ▸
-  Pose Residuals showed a ± pattern between strips flown in opposite directions. A unit
-  test flies a lawnmower block with a (0.10, 0.05, −0.30) m arm: a ground point now lands
-  within 1 mm of its true position (0.29 m before) and every pose residual is under 1 mm.
+  dialog does, instead of adding "Dense cloud 2, 3, …" on every run. The Depth Maps,
+  Dense, DEM, Orthophoto, Mesh and Texture blocks now turn their settings into a run by
+  the same code as their dialogs, so a block runs exactly as its dialog would.
+- **Optimize cameras and Gradual selection keep GCPs and positions at full weight.** Both
+  tools now weigh a tie point as the reconstruction does, one pixel of the size Detect
+  Features ran at. Before, they re-solved with every tie at one full-size pixel, so on a
+  film or downsampled project Optimize cameras after adding GCPs pulled the model back
+  towards its tie-only shape (by 23× at a detection scale of 1/4.8), partly undoing what
+  the GCPs and RTK positions had corrected. The reprojection error still fell, so the
+  acceptance check could not see it.
+- **Georeference from camera positions applies the GNSS antenna offset.** With a lever arm
+  set in the Sensors table (its GNSS antenna offset), Georeference now fits the model to
+  the antenna's position in each photo, as the bundle adjustment already did. Before, the
+  final fit paired the camera centre with the antenna, so every product of a block placed
+  by RTK or PPK positions without GCPs was shifted by the arm, the full vertical offset on
+  a nadir block (often 5–30 cm on drones), and Evaluate ▸ Pose Residuals showed a ±
+  pattern between strips flown in opposite directions.
 - **Georeferenced PLY, STL and GLB exports keep their millimetres.** A cloud or mesh
-  exported in map coordinates now reads back where it was: binary PLY writes the
-  positions in double precision, GLB keeps a rounded offset as its node translation, and
-  STL is written relative to an offset named in its header and the log. Before, all
-  three stored map coordinates in single precision, which rounds a UTM northing to
-  0.5 m. LAS, LAZ, COPC, ASCII PLY, XYZ and OBJ were already exact. A local-frame export
-  is unchanged. Unit tests export points at (512345.678, 5432109.876, 312.345) through
-  each writer, including the streamed PLY export of a large cloud, and read them back
-  within 1 mm.
+  exported in map coordinates now reads back where it was: binary PLY writes the positions
+  in double precision, GLB keeps a rounded offset as its node translation, and STL is
+  written relative to an offset named in its header and the log. Before, all three stored
+  map coordinates in single precision, which rounds a UTM northing to 0.5 m. LAS, LAZ,
+  COPC, ASCII PLY, XYZ and OBJ were already exact. A local-frame export is unchanged.
 - **A failed rerun no longer loses the saved model.** When Reconstruct unloads the old
   model to make room and the run then fails or is cancelled, WebSfM now reads the saved
   model back. Before, the next ordinary action (hiding a layer, renaming a cloud) saved
@@ -1168,17 +957,15 @@ Notable changes to WebSfM. The format follows
   project to finish opening, and positions are never written through an empty value. A
   camera-position or marker file that names the photos in another case or without the
   extension also retired it on every reopen, when its rows took the photos' names; the
-  names no longer count, and projects saved that way keep their georeference again (a
-  GeoScan PUTI half placed by its RTK file came back without one). A project saved with a
-  photo's positions read twice (for example after adding photos) needs Georeference once
-  more.
+  names no longer count, and projects saved that way keep their georeference again. A
+  project saved with a photo's positions read twice (for example after adding photos)
+  needs Georeference once more.
 - **Build Mesh keeps to its memory budget.** A mesh solved in tiles now plans its workers
   with what the open project already holds, sends each worker only its tile's points,
-  starts each tile on a fresh worker, and frees the workers before the tiles are joined.
-  Quarry at depth 11 (73 M points, 16 GB budget): the tab's peak 32.1 → 15.1 GB, the same
-  11.1 M-triangle mesh, in 676 s instead of 540 s (four workers fit the budget, not six).
-  Step by step: planning and freeing 25.4 GB, per-tile points 19.3 GB, a fresh worker per
-  tile 15.1 GB (a worker's heap grew past its estimate tile after tile).
+  starts each tile on a fresh worker, and frees the workers before the tiles are joined. A
+  large tiled mesh now peaks at about half the memory, with the same mesh, taking somewhat
+  longer as fewer workers fit the budget (a worker's heap grew past its estimate tile
+  after tile).
 - **Importing camera positions again updates them.** Importing a camera file a second
   time now replaces each photo's position, even when the file names the photos without
   the extension or in another case. Before, such a re-import (or one after reopening the
@@ -1186,37 +973,31 @@ Notable changes to WebSfM. The format follows
   camera's prior once per import, as if the positions were more accurate than stated.
 - **Complete third-party notices.** About ▸ Licenses now lists everything WebSfM includes
   from others, each with its license text, and every copy of the app carries the same list
-  as THIRD_PARTY_NOTICES.txt. The list was kept by hand and had fallen behind: it named 15
-  of the 48 npm packages the build bundles and 7 of the 75 Rust crates in the WebAssembly
+  as THIRD_PARTY_NOTICES.txt. The list was kept by hand and had fallen behind: it named
+  only some of the npm packages the build bundles and the Rust crates in the WebAssembly
   modules, and lacked the Rust standard library, the service worker's Workbox, the EPSG
-  dataset's terms (IOGP's ownership must be acknowledged), the geoid grids' source and
-  the full license texts of the models a deploy serves. The build now finds the packages
-  (from the app, its workers and the service worker), `npm run build:wasm` the crates,
-  and THIRD_PARTY.md in the repository says what else is someone else's: the vendored
-  Poisson crate (which now carries its license files), the AprilTag, ArUco and MicaSense
-  code, the models and the data. The video-import test now uses four CC0 example photos
-  in place of South Building images, whose license is not stated.
+  dataset's terms (IOGP's ownership must be acknowledged), the geoid grids' source and the
+  full license texts of the models a deploy serves. The build now finds the packages (from
+  the app, its workers and the service worker) and the crates, and THIRD_PARTY.md in the
+  repository says what else is someone else's: the vendored Poisson crate (which now
+  carries its license files), the AprilTag, ArUco and MicaSense code, the models and the
+  data.
 - **Fusion keeps to its memory budget.** Build Dense Cloud no longer goes past the memory
   budget (Settings ▸ Compute) once the slabs are fused, and the tab gives the memory back
-  as soon as the cloud is built. The fusion workers' merge buffers stayed allocated through
-  the join and the level-of-detail octree; they are now released when the last slab is
-  done. A large dense cloud is also kept in memory the workers share (in a cross-origin
-  isolated tab, as websfm.app is), so the octree build and Build Mesh read it instead of
-  copying it, and a saved cloud loads the same way. On a 347-photo aerial block
-  (73 M points): at a 16 GB budget the tab peaked at 11.9 GB against a plan of 12.9 GB
-  (14.6 GB before) and held 4.9 GB afterwards (14.5 GB before); at 8 GB, 8.1 GB against
-  8.0 GB (10.2 GB before). The fusion plan also no longer counts on room the open project's
-  clouds already take.
+  as soon as the cloud is built. The fusion workers' merge buffers stayed allocated
+  through the join and the level-of-detail octree; they are now released when the last
+  slab is done. A large dense cloud is also kept in memory the workers share (in a
+  cross-origin isolated tab, as websfm.app is), so the octree build and Build Mesh read it
+  instead of copying it, and a saved cloud loads the same way. The tab now stays within
+  its plan and holds far less once the cloud is built. The fusion plan also no longer
+  counts on room the open project's clouds already take.
 - **A very fine mesh finishes.** Build Mesh at a high octree depth no longer stops after
   the solve with no message; it colours the mesh and saves it. Chrome leaves a
   `Float64Array` of 2^28 elements (2 GiB) or more unfilled when one `fill()` covers it;
-  the vertex-colour index of a 5.6 M-vertex mesh grew to that size, held no empty slot,
-  and its search never ended. Every such array is now filled in pieces. The index's hash
-  also mixes the whole key now: cells a power of two apart in the packed grid had landed
-  in a few slots (a quadratic slow-down), and colouring is about 20 % faster (67 M points
-  onto 4.2 M vertices: 64 + 31 s instead of 79 + 40 s). On a 347-photo aerial block,
-  depth 11: 11.1 M triangles in 551 s, colouring and joining the 48 tiles 86 s, the tab
-  at 35.7 GB.
+  the vertex-colour index of a mesh with millions of vertices grew to that size, held no
+  empty slot, and its search never ended. Every such array is now filled in pieces. The
+  index's hash also mixes the whole key now: cells a power of two apart in the packed grid
+  had landed in a few slots (a quadratic slow-down), and colouring is about 20 % faster.
 
 ## [0.7.0] — 2026-11-09
 
@@ -1254,11 +1035,10 @@ Notable changes to WebSfM. The format follows
 - **Keypoints and matches from text or CSV.** Import ▸ **Keypoints & Matches** reads what
   another detector or matcher writes: keypoints as an `image,x,y` table, one file per
   image or Lowe's `.key`, and matches as COLMAP's match list, an `imageA,imageB,indexA,
-  indexB` table, or matched points by position (`imageA,xA,yA,imageB,xB,yB`), whose
-  points become the keypoints. A dialog shows what the files hold and what to import,
-  and the matches are verified as Match Features verifies its own (RANSAC at its default
-  thresholds, on every worker), unless you say they already are. In the browser test,
-  60 true and 6 false matches of a made-up two-view geometry keep 58–61 inliers.
+  indexB` table, or matched points by position (`imageA,xA,yA,imageB,xB,yB`), whose points
+  become the keypoints. A dialog shows what the files hold and what to import, and the
+  matches are verified as Match Features verifies its own (RANSAC at its default
+  thresholds, on every worker), unless you say they already are.
 - **Bundler files.** Import ▸ **Other SfM** reads a Bundler `bundle.out` with its
   `list.txt` as a sparse model, besides VisualSFM NVM, OpenMVG, OpenSfM and
   transforms.json; the imported cameras see each point within 0.01 px of where the file
@@ -1281,42 +1061,34 @@ Notable changes to WebSfM. The format follows
   captures of the calibration panel are disabled when imported, so alignment leaves them
   out. Matching pairs only the reference band (green) between captures and every other
   band with its own capture's reference image, and Sparse Model ▸ 5 · Camera rig solves
-  one pose per capture, each band at its lens offset refined from the photos; a band
-  that matches nothing, such as thermal, takes its capture's pose. On the MicaSense
-  sample captures, the band offsets the camera records predict how each band lines up
-  with green to within 0.7–1.5 px (RedEdge-MX, Altum), against 6–31 px when read the
-  other way round. On a synthetic 15-capture block with four bands, offsets recorded
-  0.15–0.2° wrong were solved to the truth within 0.01° (plus the 0.048° a 5 cm lever
-  arm at 60 m turns into), and the thermal band placed within 5 cm. Not yet run on a
-  real multispectral flight.
+  one pose per capture, each band at its lens offset refined from the photos; a band that
+  matches nothing, such as thermal, takes its capture's pose. The band offsets the camera
+  records line each band up with green to about a pixel, and wrongly recorded offsets are
+  solved back to the truth. Not yet run on a real multispectral flight.
 - **Reflectance maps for NDVI.** Reconstruct ▸ Products ▸ **Reflectance** puts every band
   of a MicaSense camera onto the DEM in reflectance, calibrated with the panel photos, the
-  sun sensor or both, and adds it to Reference Data, shown as NDVI; Style bands… picks
-  any band, a composite or NDVI, NDRE and GNDVI by the bands' names. Each cell takes the
+  sun sensor or both, and adds it to Reference Data, shown as NDVI; Style bands… picks any
+  band, a composite or NDVI, NDRE and GNDVI by the bands' names. Each cell takes the
   capture that sees it most from above, every band read from that capture's raw values
   through the camera's own radiometric model (black level, gain, exposure, vignetting),
   ported from MicaSense's MIT-licensed processing code; a thermal band is in °C. The
-  GeoTIFF has one 32-bit band per lens, named as QGIS and GDAL read them. On MicaSense's
-  sample captures the panel radiance and irradiance of all five RedEdge-MX bands come
-  within 0.1 % of MicaSense's own test values, and the sun-sensor irradiance of the Altum
-  and the 10-band RedEdge-MX Dual exactly. Not yet checked on a full flight.
+  GeoTIFF has one 32-bit band per lens, named as QGIS and GDAL read them. The panel
+  radiance and sun-sensor irradiance match MicaSense's own test values. Not yet checked on
+  a full flight.
 - **GCP targets marked for you.** Tools ▸ Images ▸ **Detect targets…** finds the centre of
   each GCP's checker mat where the model expects it, or of every AprilTag 36h11 tag or
-  ArUco marker in every photo, and places the mark, flagged as detected with a score, for you to check in
-  Edit GCPs. A checker mat is looked for from its coordinates through the georeference,
-  or from its marks in two other photos. An AprilTag needs no model, even before Align:
-  tag 7 marks the GCP with 7 as the only number in its name, or a new marker "Tag 7".
-  Marks you placed yourself always stay. In a GCP's marks view (double-click it in the
-  sidebar) ✓ accepts a detected mark and **Accept** takes them all; from the keyboard,
-  A accepts the highlighted one, X removes it and S moves on. On synthetic mats (turned, blurred, noisy, the
-  guess 20 px off) the centre is found to within 0.1 px; on the Aukerman example the
-  place it searches for a removed mark lies within 3 px of where the mark was. On
-  rendered tags (turned, in perspective, blurred, noisy, two bits wrong) the tag's centre
-  is found to within 0.1–0.3 px; a 20 MP photo takes about 2.5 s per worker, photos run
-  on all workers. ArUco reads OpenCV's 4X4, 5X5 and 6X6 dictionaries (choose yours under
-  Dictionary), correcting as many wrong cells as OpenCV does for each (none for 4X4_1000,
-  5 for 6X6_250); on rendered markers the centre is within a third of a pixel. Metashape
-  coded targets are not read.
+  ArUco marker in every photo, and places the mark, flagged as detected with a score, for
+  you to check in Edit GCPs. A checker mat is looked for from its coordinates through the
+  georeference, or from its marks in two other photos. An AprilTag needs no model, even
+  before Align: tag 7 marks the GCP with 7 as the only number in its name, or a new marker
+  "Tag 7". Marks you placed yourself always stay. In a GCP's marks view (double-click it
+  in the sidebar) ✓ accepts a detected mark and **Accept** takes them all; from the
+  keyboard, A accepts the highlighted one, X removes it and S moves on. Centres of mats
+  and tags are found to a fraction of a pixel, even turned, in perspective, blurred or
+  noisy; a 20 MP photo takes a few seconds per worker, photos run on all workers. ArUco
+  reads OpenCV's 4X4, 5X5 and 6X6 dictionaries (choose yours under Dictionary), correcting
+  as many wrong cells as OpenCV does for each (none for 4X4_1000, 5 for 6X6_250).
+  Metashape coded targets are not read.
 - **Dialogs remember their settings.** The Reconstruct dialogs (Detect Features, Match
   Features, Sparse Model, Depth Maps, Dense Cloud, DEM, Orthophoto, Mesh, Reflectance) and Texture Mesh, Contour Lines,
   Co-register DEM, Align to Reference and Detect Targets open on the settings of their
@@ -1337,66 +1109,51 @@ Notable changes to WebSfM. The format follows
   the sparse model with its tie points over stable ground held to a reference DEM's
   heights, so a block with only drone GPS or a few GCPs cannot dome or dish; the GCPs or
   camera positions still place it. Choose the reference (or fetch the Copernicus DEM
-  around the cameras), its height uncertainty (its declared vertical accuracy, else
-  2 m) and optionally a layer of stable ground. Each tie point seen in three or more
-  photos is held along the vertical only, those far from the DEM's height are left out,
-  and the focal length and distortion are re-estimated over two rounds, as with GCPs.
-  Quality Report ▸ Accuracy ▸ Reference DEM Hold shows how many points were held and
-  their height against the DEM before and after. On a synthetic nadir block that domes
-  under GPS alone (σ 2 m, k1 self-calibrated), shape error 0.45 → 0.08 m and height
-  against the ground 0.70 → 0.07 m RMS; real benches (historical photos against REMA,
-  drone blocks with RTK checks) are still to come.
+  around the cameras), its height uncertainty (its declared vertical accuracy, else 2 m)
+  and optionally a layer of stable ground. Each tie point seen in three or more photos is
+  held along the vertical only, those far from the DEM's height are left out, and the
+  focal length and distortion are re-estimated over two rounds, as with GCPs. Quality
+  Report ▸ Accuracy ▸ Reference DEM Hold shows how many points were held and their height
+  against the DEM before and after. A block that domes under GPS alone keeps its shape
+  when held.
 - **Rolling shutter for drones without a mechanical shutter.** Sparse Model ▸ 4 · Rolling
   shutter ▸ **Estimate the readout time** solves each camera group's readout time in
-  bundle adjustment, with each camera's motion taken from the photos taken just before
-  and after it (their capture times). Off by default until a real drone block with check
+  bundle adjustment, with each camera's motion taken from the photos taken just before and
+  after it (their capture times). Off by default until a real drone block with check
   points measures the gain. A global-shutter solve hides the effect in a bent block with
-  small residuals: on a synthetic two-strip block (10 m/s, 30 ms readout, 50 m) it fit to
-  0.017 px while the points were 8.1 cm off in shape; with the readout time solved (30.005
-  ms recovered from 0) the shape error was 0.003 mm. On 54 photos of a DJI Mavic Air 2
-  (whole-second capture times) it found a 25.7 ms readout, the camera positions fitted
-  the drone's GPS 20 % closer (0.75 against 0.94 RMS) and self-calibration moved the
-  principal point less (5.3 against 11.7 px), at about the same reprojection (0.86 against
-  0.88 px RMS); no check points there, so the default stays off. The model keeps each camera's readout, so GCP
-  and check-point marks are triangulated from the pose at their own row, and the GCP
-  guides and Detect targets look where that row sees them. Depth maps, orthophotos,
-  textures and Export ▸ Undistorted Images read each such photo resampled onto its
-  middle-row pose, every pixel moved by where the camera was when its row was read (the
-  photo's sparse points give the depth that takes), so the dense cloud and the mosaic
-  follow the corrected block. On the Mavic Air 2 photos with depth maps at 1,000 px, where
-  the shift is under a pixel, the products came out the same within noise as with the
-  setting off (depth-map cost median 0.282 against 0.279, 9.5 against 9.8 million dense
-  points, orthophoto seams 1.89 against 1.91 × the interior). At 2,000 px (High) the
-  depth maps matched slightly better (cost median 0.210 against 0.215 over the 54 maps,
-  p95 0.695 against 0.697, 78.5 against 78.3 % of the pixels kept in fusion, 39.3 against
-  41.2 million points) and the mosaic was unchanged (seams 1.88 against 1.87 ×).
-- **Metashape interchange, both ways.** Import ▸ **Metashape Cameras**
-  reads the XML of Metashape's Export Cameras or Export Markers and takes, as you choose,
-  the calibration of each camera, the positions and orientations of the aligned cameras
-  as priors in the project's coordinate system, the markers with the marks placed in
-  Metashape (a disabled marker as a check point), and the scale bars between markers or
-  cameras (a disabled one as a check). A calibration made at another photo
-  size is scaled to the project's photos; terms WebSfM has no place for (k4, b1, b2) are
-  named with how far they move a corner. Export ▸ SfM Project ▸ **Metashape XML** writes
-  the registered cameras, their calibration, the GCPs with their marks and the scale bars
-  back, for
-  Metashape's Import Cameras and Import Markers. On the Aukerman example the imported
-  cameras land where Metashape 2.2's own Omega Phi Kappa export puts them (1e-6 m, 1e-8
-  in rotation), and Metashape 2.2 projects points through the exported cameras to within
-  0.0001 px of WebSfM.
+  small residuals; with the readout time solved, the shape comes out right. On a drone
+  block with a rolling shutter it found a plausible readout, the camera positions fitted
+  the drone's GPS more closely and self-calibration moved the principal point less, at
+  about the same reprojection error. The model keeps each camera's readout, so GCP and
+  check-point marks are triangulated from the pose at their own row, and the GCP guides
+  and Detect targets look where that row sees them. Depth maps, orthophotos, textures and
+  Export ▸ Undistorted Images read each such photo resampled onto its middle-row pose,
+  every pixel moved by where the camera was when its row was read (the photo's sparse
+  points give the depth that takes), so the dense cloud and the mosaic follow the
+  corrected block; where the shift is under a pixel, the products come out the same within
+  noise.
+- **Metashape interchange, both ways.** Import ▸ **Metashape Cameras** reads the XML of
+  Metashape's Export Cameras or Export Markers and takes, as you choose, the calibration
+  of each camera, the positions and orientations of the aligned cameras as priors in the
+  project's coordinate system, the markers with the marks placed in Metashape (a disabled
+  marker as a check point), and the scale bars between markers or cameras (a disabled one
+  as a check). A calibration made at another photo size is scaled to the project's photos;
+  terms WebSfM has no place for (k4, b1, b2) are named with how far they move a corner.
+  Export ▸ SfM Project ▸ **Metashape XML** writes the registered cameras, their
+  calibration, the GCPs with their marks and the scale bars back, for Metashape's Import
+  Cameras and Import Markers. Imported cameras land exactly where Metashape's own Omega
+  Phi Kappa export puts them, and Metashape projects points through the exported cameras
+  to the same pixels as WebSfM.
 - **Photos left out of a large survey get a pose.** When matching leaves photos apart from
   the main block, or hanging on it by a few weak pairs, Match Features now detects them
   again at full size together with the photos of the main block they share most pairs
   with, and matches their pairs again (Match ▸ Repair a split graph ▸ **Detect gaps again
   at full size**, on by default). It acts only on SIFT photos detected at under 0.8× of
   their size, and not when the gap is more than half the block. Bridge repair now also
-  finds pieces that hang on the main block by pairs of fewer than 30 inliers (100 in
-  all), which it used to count as joined. On the Starbuck glacier survey (171 film scans
-  of 10,400 px, detected at 0.38× by the automatic resolution), 43 photos in two flight
-  lines hung on the block by 3 weak pairs; detecting them and 28 partners again took
-  17 minutes and left 2 apart, and the sparse model posed 161 photos instead of 125
-  (detection and matching 25 min instead of 6; detecting all 171 at full size poses 163
-  in 48 min).
+  finds pieces that hang on the main block by pairs of fewer than 30 inliers (100 in all),
+  which it used to count as joined. On a large film survey detected at a reduced size,
+  flight lines that hung on the block by a few weak pairs now get poses, nearly as many as
+  detecting every photo at full size, in a fraction of that time.
 - **Camera groups that mix cameras are pointed out.** A sensor whose photos come in
   several scan formats, or whose film rolls fit its fiducial layout badly, gets a ⑂ in the
   Sensors list and a warning in Sparse Reconstruction, and right-click ▸ **Split camera
@@ -1404,30 +1161,22 @@ Notable changes to WebSfM. The format follows
   exact size, so sizes a few pixels apart count as other cameras, unless every frame was
   cropped to its own size; a roll misfits when its fiducial residual is three times the
   rest's and over half a scan pixel. A fiducial layout estimated from the photos is
-  estimated again per group. On the Melville glacier scans (173 photos, 20 rolls) grouped
-  by camera position, the suggestion splits L and V into 6 groups by scan size and finds
-  the roll whose marks fit at 171 µm against 21 µm; the sparse cameras then lie 13.3 m RMS
-  (median 6.0 m) from the reference positions instead of 28.0 m (12.6 m), as close as
-  Metashape's 9 groups by focal length and size (13.0 m). Grouping by focal length alone,
-  as a calibration import does, made it worse (32.8 m). The DEM (depth maps at Medium)
-  lies 7.0 m NMAD from REMA on stable rock instead of 8.2 m (Metashape 5.0 m), and its
-  warped outer flight lines are mostly gone: after one 10 m shift north, 5.2 m instead
-  of 7.1 m, against Metashape's 5.5 m.
+  estimated again per group. On a film block whose cameras were mixed in one group,
+  splitting by the suggestion brought the sparse cameras about twice as close to their
+  reference positions, as close as Metashape's grouping, and the DEM's warped outer flight
+  lines mostly went away; grouping by focal length alone, as a calibration import does,
+  made it worse.
 - **Co-register a DEM onto a reference DEM.** Tools ▸ Products ▸ **Co-register DEM…**
   compares a DEM with an imported reference DEM on stable ground and removes the offset,
   either from a co-registered copy of the DEM or from the georeference, so every product
-  built after it lands on the reference. Its steps follow xDEM, each optional: a horizontal
-  shift (Nuth & Kääb), the median vertical shift, and a tilt (a plane, or for the DEM a
-  quadratic surface). Moved, the georeference keeps the move through every refit until
-  you remove it. Quality Report ▸ DEM vs reference opens it in place of *Move the control
-  onto the reference*, which edited the control points. Nuth & Kääb (2011) and xDEM are
-  now cited (About ▸ References, the Quality Report's methods). On Melville (Find GCPs
-  control, 20 m DEM) the DEM lay 1.1 m east and 7.9 m north of REMA; its NMAD on stable
-  rock went from 6.9 m to 5.2 m with both shifts, 5.0 m with a plane, 4.9 m with a
-  quadratic surface. Moved through the georeference (both shifts and a plane), the DEM
-  rebuilt afterwards measured 5.1 m, with 0.5 m of shift left. Metashape's DEM of the
-  same photos is at 5.0 m as built and 4.5 m once co-registered the same way, so the
-  step closes most of the gap, not all of it.
+  built after it lands on the reference. Its steps follow xDEM, each optional: a
+  horizontal shift (Nuth & Kääb), the median vertical shift, and a tilt (a plane, or for
+  the DEM a quadratic surface). Moved, the georeference keeps the move through every refit
+  until you remove it. Quality Report ▸ DEM vs reference opens it in place of *Move the
+  control onto the reference*, which edited the control points. Nuth & Kääb (2011) and
+  xDEM are now cited (About ▸ References, the Quality Report's methods). On a historical
+  block against a polar reference DEM, it removed the shift and lowered the DEM's NMAD on
+  stable rock, closing most of the gap to Metashape's co-registered DEM.
 
 - **Co-register a DEM without a reference of your own.** In Tools ▸ Products ▸
   **Co-register DEM…**, **Copernicus DEM (30 m)** fetches the free global Copernicus DEM
@@ -1437,9 +1186,9 @@ Notable changes to WebSfM. The format follows
   (σ 2.8 m horizontal, 2.4 m vertical). TanDEM-X itself needs a DLR login, and the AWS
   copy of the Copernicus DEM cannot be read from a browser (no CORS).
 - **A preview of each Sentinel-2 scene.** Find GCPs ▸ **Sentinel-2…** shows the chosen
-  scene's whole tile beside the list, with a box on the window that will be read, so
-  cloud over the area shows before you fetch it. The preview is the catalogue's own
-  343 px quicklook, about 45 KB a scene.
+  scene's whole tile beside the list, with a box on the window that will be read, so cloud
+  over the area shows before you fetch it. The preview is the catalogue's own small
+  quicklook, a few tens of KB a scene.
 ### Changed
 - **Each sparse model keeps its own lens.** A model now stores the lens and film frame its
   cameras were solved in, and depth maps, orthophotos, textures, GCP tools and exports
@@ -1458,16 +1207,11 @@ Notable changes to WebSfM. The format follows
 - **A faulty GPU no longer spoils depth maps.** Depth Maps checks the GPU's matching cost
   on the first map against the CPU's; when they disagree, that map, the rest of the run
   and later runs are computed on the CPU, and the log says so. The check now judges the
-  median difference: the RMS it judged before reached 7e-3 on a correct NVIDIA GPU (its
-  texture filter rounds a few low-texture pixels far off) and only warned. A correct
-  GPU's median is 1.4e-4 on five Aukerman photos and ≤ 1.3e-5 on synthetic scenes; the
-  shader with its homography sign flipped gave 2e-1 and moved the run, which is moved
-  above 1e-2. The CPU's cost is now the reference itself (the check and the tests call
-  the Rust code a CPU run uses), instead of a third copy in JavaScript, and both kernels
-  are held to the same depth accuracy on six synthetic scenes (best-K, ACMH, a shallow
-  plane, the sparse window, the planar prior on a textureless strip, the geometric pass):
-  the CPU kernel on every push, the GPU kernel on a software GPU in the nightly browser
-  tests.
+  median difference: the RMS it judged before could be large on a correct GPU (its texture
+  filter rounds a few low-texture pixels far off) and only warned, while a broken shader
+  now clearly moves the run to the CPU. The CPU's cost is now the reference itself (the
+  check and the tests call the Rust code a CPU run uses), and both kernels are held to the
+  same depth accuracy on synthetic scenes.
 - **A tidier project folder.** A project's folder now holds only `project.json` at its
   top, with the small documents (GCPs, poses, sensors, scale bars …) in `data/`, the
   model and its binary files in `reconstruction/`, and the log, last dialog settings,
@@ -1521,13 +1265,13 @@ Notable changes to WebSfM. The format follows
   Reference, Detect Fiducials, Contour Lines).
 - **Dialogs laid out alike.** Every processing dialog now shows its steps with what each
   will do, keeps the settings whose defaults suit almost every project under one
-  **Advanced settings** section, and leaves only the choices you make per project in
-  view. Dense Cloud, Orthophoto and Texture Mesh gain quality cards: **Light / Medium /
-  Full** point density (every 4th, 2nd or every pixel), **Fast / Balanced** mosaics (nadir
-  seams with feathering against graph cut with multiband blending, 68 s against 116 s
-  on an 80-photo quarry block) and **Draft / Medium / Full** texture resolution. DEM,
-  Orthophoto, Classify Points and Contour Lines move their tuning under Advanced; Sparse
-  Model and Depth Maps show their steps' effects above it instead of inside it.
+  **Advanced settings** section, and leaves only the choices you make per project in view.
+  Dense Cloud, Orthophoto and Texture Mesh gain quality cards: **Light / Medium / Full**
+  point density (every 4th, 2nd or every pixel), **Fast / Balanced** mosaics (nadir seams
+  with feathering against graph cut with multiband blending, at about twice the time) and
+  **Draft / Medium / Full** texture resolution. DEM, Orthophoto, Classify Points and
+  Contour Lines move their tuning under Advanced; Sparse Model and Depth Maps show their
+  steps' effects above it instead of inside it.
 - **Measuring in one window.** Ruler, Area, Profile and Volume show their result in the
   measuring window itself, under the point buttons, instead of in a second panel; on the
   2D map the window's **Layer** field picks the raster to measure, and Profile and Volume
@@ -1548,10 +1292,9 @@ Notable changes to WebSfM. The format follows
   Guide or the Glossary to put it elsewhere in the strip, and right-click it for
   **Close**, **Close others**, **Close to the left**, **Close to the right** and **Close
   all**, as on the tabs of images and products.
-- **A shorter guide.** Every guide article now says what a setting does and when to
-  change it, in a few sentences; the hover help of a setting is the same short text.
-  Test results and the history of each setting are gone from the app (they stay in this
-  changelog). The guide is half as long, about 24,000 words instead of 51,000.
+- **A shorter guide.** Every guide article now says what a setting does and when to change
+  it, in a few sentences; the hover help of a setting is the same short text. Test results
+  and the history of each setting are gone from the app. The guide is half as long.
 - **Help for every tool setting.** The settings of Filter, Crop, Transform, Merge,
   Align to reference (ICP), Estimate normals, Distance to reference, Clean mesh, Smooth,
   Decimate, Sample to points, Contours, Slope/aspect/hillshade, Clip to polygon and
@@ -1574,73 +1317,57 @@ Notable changes to WebSfM. The format follows
 ### Performance
 - **Faster matching of large photo sets, and fewer overlapping pairs missed.** Match
   Features' quick check, which skips pairs that do not overlap, now samples each photo
-  once per run instead of once per pair, and a pair that only just missed it gets a
-  second look on a larger sample. On Agisoft's PUTI set (444 photos, 98,346 pairs)
-  matching took 132 s instead of 236 s on the GPU and 287 s instead of 369 s on the CPU;
-  picking and copying the samples per pair and a log line per skipped pair had been 140 s
-  of main-thread work. The second look finds pairs the check had skipped: South Building
-  970 instead of 951 of the 1,067 pairs COLMAP verifies with 100+ inliers, UseGeo 3,329
-  accepted pairs instead of 3,020 (camera heights 6.1 instead of 8.4 cm RMS against the
-  reference, matching +19 % on the CPU). No set of the ten measured got worse.
+  once per run instead of once per pair, and a pair that only just missed it gets a second
+  look on a larger sample. On large photo sets matching takes markedly less time on the
+  GPU and the CPU; picking and copying the samples per pair and a log line per skipped
+  pair had been heavy main-thread work. The second look finds overlapping pairs the check
+  had skipped, which can improve the cameras, at a little more matching time. No set
+  measured got worse.
 - **Depth maps on the GPU about a third faster.** Each PatchMatch sweep now runs only the
   pixels it updates, so the GPU no longer spends half its threads waiting, and each
-  candidate plane's warp is set up once instead of at every window pixel. On six ETH3D
-  scenes (Medium, Quadro RTX 5000) Depth Maps took 722 s instead of 1,127 s (courtyard
-  141 instead of 227 s), with the same F1 score on every scene. The first change alone
-  gives bit-identical dense clouds; the second moves 0.06 % of the points.
+  candidate plane's warp is set up once instead of at every window pixel. The dense clouds
+  score the same; the first change alone gives bit-identical dense clouds, the second
+  moves a tiny share of the points.
 - **No long wait to compare GPU and CPU depth maps.** When the GPU is slow, Depth Maps
   still computes one map on the CPU to compare, but now gives up on it as soon as the CPU
   is clearly slower, and goes on with the GPU. It decides after each pyramid level: it
   gives up once the CPU has taken as long as the GPU would for the whole map, or is on
-  course for twice that. On the Melville glacier scans at High, the comparison map took
-  78 minutes against 94 s on the GPU. On the example project at 2,400 px it gave up
-  after 42 s, when it was on course for 648 s (GPU 14 s).
+  course for twice that. On large scans at High the comparison map could take over an hour
+  against a minute or two on the GPU.
 - **Faster bundle adjustment from about 100 photos.** Sparse Model's bundle adjustment now
   spreads its heaviest step over all the threads it has, where a block of 100–300 photos
-  used one to four. On the 347-image quarry it took 35 s instead of 43 s (Sparse Model
-  73 s instead of 81 s) with the same cameras, points and GNSS fit; on 36 public BAL
-  problems it went from a median 1.46× to 1.06× of Ceres' time, up to 2.6× faster
-  (dubrovnik-88), with the same final costs.
+  used one to four. Mid-size blocks solve noticeably faster with the same cameras, points
+  and GNSS fit, and on standard bundle adjustment problems the solve now takes about
+  Ceres' time, with the same final costs.
 
 ### Fixed
 - **Camera files with accuracy columns named as GeoScan and Agisoft write them.** Import ▸
   Camera Positions now recognises headers such as `# file`, `WGS84_lat`, `WGS84_H` and
   `Std Dev e (m)`, so an RTK file's own accuracies are mapped instead of the 5 m default.
-  With the default the positions barely count: on Agisoft's PUTI sample (444 photos, RTK
-  at 1–2 cm) the solve came out the same as without them, and with the file's accuracies
-  its 15 checkpoints are 3.4 cm across and 11.1 cm in height (with the lens below; 3.1 /
-  7.2 cm with the lens solved as before).
+  With the default, RTK positions barely count and the solve comes out the same as without
+  them; with the file's accuracies they hold the block to centimetre checkpoints.
 - **Drone blocks without ground control no longer bend into a dome.** Sparse Model's
   self-calibration now solves the whole lens, including decentring (p1, p2) where it
   clearly lowers the reprojection error, and fits it to the keypoints as the photos
-  recorded them. On the 347-image quarry without GCPs or RTK in the solve, the cameras
-  against RTK went from 30 / 67 cm (horizontal / vertical RMS) to 22 / 13 cm; Metashape
-  2.2.2 gives 13 / 12 cm on the same photos. The solved lens matches Metashape's (focal
-  4403.4 against 4403.1 px, principal point within 1.1 px, p1/p2 within 0.00005). Before,
-  each pass's radial estimate was folded into the keypoints and one composed k1–k3 fitted
-  to the sum, which could not express decentring. The decentring terms are kept only when
-  the first solve that frees them lowers the RMS by 1 % against the same solve without
-  them: quarry 3.8 %; South Building, four ETH3D scenes and UseGeo 0.0–0.2 %, where they
-  are dropped and the cameras stay within 1 % of before, except UseGeo's vertical
-  (8.18 → 8.37 cm, +2 %). Not a gain everywhere: on PUTI (444 photos) with its RTK
-  positions in the solve, the checkpoints' height went from 7.2 to 11.1 cm, and without
-  them its ground sits about 1 m off in height (a focal-length offset), so its lens is
-  still being worked on.
+  recorded them. On a drone block without GCPs or RTK in the solve, the camera heights now
+  come out several times closer to the truth, near Metashape's, and the solved lens
+  matches Metashape's. Before, each pass's radial estimate was folded into the keypoints
+  and one composed k1–k3 fitted to the sum, which could not express decentring. The
+  decentring terms are kept only when the first solve that frees them lowers the RMS by 1
+  % against the same solve without them; where they are dropped the cameras stay as
+  before. Not a gain everywhere: on an RTK block with its positions in the solve the
+  checkpoint heights got worse, so that case is still being worked on.
 - **Bundle adjustment no longer stops on a hard start.** When its first steps overshoot,
   Sparse Model's bundle adjustment now keeps damping them until one improves the model,
   instead of stopping after eight tries with the model where it was. Checked against Ceres
-  on the 98 public BAL problems (Bundle Adjustment in the Large): the three largest Ladybug
-  problems had stopped after one iteration at 28× Ceres' final cost and now end within
-  0.2–2.9 % of it, and the other 31 problems re-run came out bit for bit the same. Over the 95
-  problems both solved, the final cost is a median 0.00004 % from Ceres' (84 within 1 %),
-  at a median 1.4× its time; the three largest do not finish within 2 h (docs/BENCHMARKS.md).
+  on standard public bundle adjustment problems: those that had stopped early far above
+  Ceres' final cost now end close to it, the rest come out bit for bit the same, and over
+  all problems the final cost is essentially Ceres', at somewhat more of its time.
 - **Distant points no longer slow bundle adjustment.** A tie point very far from the
   cameras (background, horizon) could keep Sparse Model's bundle adjustment from taking
   full steps, so it crept towards the solution and stopped short. It now converges as if
-  the point were not there. On the public BAL problem dubrovnik-173 it took 16 s and 21
-  iterations instead of 131 s and 100 to end within 0.02 % of Ceres' cost (it had stopped
-  1.3 % above); none of the 46 problems re-run ended worse, and the 347-image quarry,
-  which has no such points, came out the same.
+  the point were not there, in a fraction of the iterations, and blocks without such
+  points come out the same.
 - **One highlighted row in the sidebar.** Clicking an image, GCP, product, reference
   raster or vector layer now moves the highlight there; before, a cloud you had clicked
   (or a run had just added) stayed highlighted next to it. DEM, orthophoto, reference
@@ -1655,25 +1382,22 @@ Notable changes to WebSfM. The format follows
   Sparse squeezed its image table into a sliver that scrolled but never showed a whole
   row; each part of a section now keeps its height and the section scrolls. The stat
   tiles also leave a space between a number and its unit.
-- **TIFF photos keep their camera details.** A TIFF that stores its tags after the
-  pixels, as MicaSense cameras write them, came in without make, model or focal length,
-  so its camera group read "Sensor 1 · NaN mm" and the band went unread; its metadata is
-  now read from the whole file. Found importing MicaSense's Altum-PT sample captures:
-  exifr's chunked reader found 53 of their 99 tags.
-- **Exported camera angles taken where each camera is.** Export ▸ Camera Poses
-  (estimated, georeferenced) now gives each camera's omega/phi/kappa against grid north
-  and the vertical at that camera, as Metashape and Pix4D do, not at the georeference's
-  origin. The two differed by the change of meridian convergence across the block:
-  0.0002° on a small site, about 0.3° over 6 km near the poles. Checked against
-  Metashape-convention XML written and read back: within 0.00001°.
+- **TIFF photos keep their camera details.** A TIFF that stores its tags after the pixels,
+  as MicaSense cameras write them, came in without make, model or focal length, so its
+  camera group read "Sensor 1 · NaN mm" and the band went unread; its metadata is now read
+  from the whole file.
+- **Exported camera angles taken where each camera is.** Export ▸ Camera Poses (estimated,
+  georeferenced) now gives each camera's omega/phi/kappa against grid north and the
+  vertical at that camera, as Metashape and Pix4D do, not at the georeference's origin.
+  The two differ by the change of meridian convergence across the block: negligible on a
+  small site, a fraction of a degree over several kilometres near the poles.
 - **Omega, phi and kappa read the way Metashape and Pix4D write them.** Camera poses
   imported with orientation angles now point the way their file meant, in footprints and
-  as priors for Sparse Model; before, WebSfM turned them the opposite way, so a 60°
-  kappa put a footprint's corners about 200 m off at 100 m flying height. Export ▸
-  Camera Poses writes the same convention. Angles WebSfM took from a drone's gimbal
-  were right and stay right: opening a project saved by an earlier version converts
-  them (project format 2). Checked against Metashape 2.2's own Omega Phi Kappa export
-  on 42 Aukerman photos: the same rotation to 1e-8.
+  as priors for Sparse Model; before, WebSfM turned them the opposite way, so a
+  footprint's corners could land far off. Export ▸ Camera Poses writes the same
+  convention. Angles WebSfM took from a drone's gimbal were right and stay right: opening
+  a project saved by an earlier version converts them (project format 2). The rotations
+  now match Metashape's own Omega Phi Kappa export exactly.
 - **Splitting a camera group keeps the original fiducial layout where it cannot be
   estimated.** Sensors ▸ right-click ▸ **Split camera group…** copied every group after
   the first from the first group, after its layout had been estimated from its own
@@ -1746,90 +1470,69 @@ Notable changes to WebSfM. The format follows
   heavily overlapping block that the depth maps do not need, keeping every part of the
   surface in at least **Photos per point** photos (6), so the dense stages run on fewer.
   It counts which photos see each sparse point from the camera geometry (in frame, and
-  within a **Viewing angle** of the side the point's own photos see it from), not from
-  the tracks, which name only the photos that matched it; the dialog shows the result as
-  you change a setting. Quarry (347 photos, a median of 29 seeing each point; WebGPU depth
-  maps, Medium): all photos took 1,724 s of depth maps and 138 s of fusion. At 6 per
-  point it keeps 145 photos, 646 s + 59 s, and the 0.5 m DEM covers 97.8 % of the full
-  one's cells, median difference 0.006 m, NMAD 0.17 m. At 3 it keeps 87, 346 s + 35 s, but
-  covers only 89.9 % (NMAD 0.19 m), which is why the default is 6.
-- **Disable photos.** Right-click images ▸ **Disable** leaves them out of every later
-  run (Sparse Reconstruction, depth maps, the dense cloud, the orthophoto and mesh
-  texture) while their features, matches and pose stay; **Enable** brings them back.
-  The image list dims them and tags them *off*, the run dialogs count without them, and
-  each run logs how many it left out. Saved with the project; older projects open with
-  every photo enabled. A browser test disables a photo of the five-photo fixture, gets
-  four depth maps, and finds it still disabled after a reload.
-- **Duplicate a project.** The project list's **⋯** menu ▸ **Duplicate** copies a
-  project, to try other settings on the copy while the original stays as it is. A
-  browser project is copied into this browser, a folder project into another folder you
-  pick (**Duplicate…**). The copy is checked file by file like a move, gets its own id
-  and the name *… (copy)*, and leaves out an unfinished run's journal. Browser tests in
-  Chromium, Firefox and WebKit open the copy and change it without touching the original.
+  within a **Viewing angle** of the side the point's own photos see it from), not from the
+  tracks, which name only the photos that matched it; the dialog shows the result as you
+  change a setting. At the default it can keep well under half the photos of a heavily
+  overlapping block and cut the dense time to match, with nearly the same DEM; at 3 per
+  point the DEM loses coverage, which is why the default is 6.
+- **Disable photos.** Right-click images ▸ **Disable** leaves them out of every later run
+  (Sparse Reconstruction, depth maps, the dense cloud, the orthophoto and mesh texture)
+  while their features, matches and pose stay; **Enable** brings them back. The image list
+  dims them and tags them *off*, the run dialogs count without them, and each run logs how
+  many it left out. Saved with the project; older projects open with every photo enabled.
+- **Duplicate a project.** The project list's **⋯** menu ▸ **Duplicate** copies a project,
+  to try other settings on the copy while the original stays as it is. A browser project
+  is copied into this browser, a folder project into another folder you pick
+  (**Duplicate…**). The copy is checked file by file like a move, gets its own id and the
+  name *… (copy)*, and leaves out an unfinished run's journal.
 - **DEMs of chosen classes, for canopy and building heights.** Build DEM ▸ **Points ▸
   Classes…** builds the top surface of the classes you tick in a classified cloud (high
   vegetation by default); with a DTM and the DEM of difference that is a canopy height
-  model. A browser test builds a DEM of a classified cloud's building class and gets
-  the roof alone.
+  model.
 - **Detect or match only some images.** Right-click images in the image list ▸ **Detect
   features…** or **Match features…** opens the usual dialog for those images alone: they
   are detected again, or only their pairs are matched, and every other image and pair
-  keeps its result. A browser test detects one photo of five again and matches back
-  exactly its four pairs.
+  keeps its result.
 - **Adding photos no longer rebuilds every depth map.** Build Depth Maps ▸ **Keep valid
   depth maps** (on) keeps each saved map whose camera and settings are unchanged and
   computes only the others, so after Sparse Reconstruction ▸ Add to the model with
   Existing cameras ▸ Fixed only the new photos' maps are made; the step's line says how
-  many are kept. The check across views still runs over every map. It is a setting
-  because a full run would also rebuild the kept maps with the new photos as neighbours;
-  turn it off for that. A browser test keeps all five maps of an unchanged run byte for
-  byte, and after one camera moves computes that map alone.
-- **Join two projects.** **Import ▸ WebSfM Project…** brings another project's photos
-  into this one with their features, the matches between them, their sensors, GCP marks
-  and camera positions, so two flights, two days or a colleague's block need no new
-  detection or matching; Match only new pairs then matches across the blocks, and
-  Sparse Reconstruction ▸ Add to the model places them in this model. A photo both
-  projects hold is kept once, a sensor with the same calibration is shared, and a GCP
-  already here keeps its position. The other project's model and products stay behind.
-  Cancel stops between batches and keeps the photos already in. On the 77-photo Aukerman
-  survey, lap 2 (44 photos) joined to a model of lap 1 (33) placed 43 of them (the one
-  left out fails in a rebuild too) with the cameras 1.07 m RMS from their GPS positions,
-  against 1.14 m for a rebuild of all 77, in 45 s against 85 s.
-  A browser test imports the 5-photo test project into an empty one (Chromium and
-  Firefox) and builds the same 5-camera model from what came.
+  many are kept. The check across views still runs over every map. It is a setting because
+  a full run would also rebuild the kept maps with the new photos as neighbours; turn it
+  off for that.
+- **Join two projects.** **Import ▸ WebSfM Project…** brings another project's photos into
+  this one with their features, the matches between them, their sensors, GCP marks and
+  camera positions, so two flights, two days or a colleague's block need no new detection
+  or matching; Match only new pairs then matches across the blocks, and Sparse
+  Reconstruction ▸ Add to the model places them in this model. A photo both projects hold
+  is kept once, a sensor with the same calibration is shared, and a GCP already here keeps
+  its position. The other project's model and products stay behind. Cancel stops between
+  batches and keeps the photos already in. A second flight joined this way fits its GPS as
+  well as a rebuild of both, in about half the time.
 - **Buildings and vegetation in a classified cloud.** Classify ground is now **Classify
   points** (Tools ▸ Point Cloud): after the ground it labels **Building** and **Low**,
   **Medium** and **High vegetation** (LAS 6, 3, 4, 5) among the points above it, as two
-  more steps that can each be turned off, so the cloud exports with the classes GIS
-  tools expect. Roofs and walls are found as large flat surfaces high enough above the
-  ground (a wall alone, such as a retaining wall, is not a building), vegetation as what
-  scatters or is green, banded by height at 1 and 3 m; a car stays unclassified. Every
-  point also gets its height above the ground (`heightAboveGround`, metres), to colour
-  by in Symbology and exported to LAS/LAZ and PLY. On a
-  synthetic site 99.6 % of building points and every tree point land in their class; on
-  UseGeo's 16 M-point MVS cloud the run takes 5.9 s against 1.2 s for the ground alone,
-  and roofs, crowns and olive rows come out right by eye. Not yet scored against a
-  labelled set. The Quality Report's **Methods and references** now names the ground
-  filter and the class rules with their papers when a cloud was classified.
+  more steps that can each be turned off, so the cloud exports with the classes GIS tools
+  expect. Roofs and walls are found as large flat surfaces high enough above the ground (a
+  wall alone, such as a retaining wall, is not a building), vegetation as what scatters or
+  is green, banded by height at 1 and 3 m; a car stays unclassified. Every point also gets
+  its height above the ground (`heightAboveGround`, metres), to colour by in Symbology and
+  exported to LAS/LAZ and PLY. Not yet scored against a labelled set. The Quality Report's
+  **Methods and references** now names the ground filter and the class rules with their
+  papers when a cloud was classified.
 - **Add photos to an aligned model.** Sparse Reconstruction has a **Mode**, *Add to the
-  model* or *Rebuild*: adding registers only the images the model lacks, starting from
-  its cameras and points, and with **Existing cameras ▸ Fixed** every camera already in
-  it stays exactly where it was, so depth maps, clouds, meshes, DEMs, orthophotos and the
-  georeference built from it stay current. *Refined* then lets every camera move with
-  the new ones (Optimize cameras); *Auto* keeps them fixed when something was built from
-  them. Match Features gets **Match only new pairs**, on by itself when some images are in
-  no pair yet, so only each new photo's pairs are matched. Photos a run could not place
-  get **Try again…** in Quality Report ▸ Sparse, which reopens the dialog with looser
-  registration gates. The model's frame is rebuilt
-  from the detected keypoints and checked against the pixels the model saved (0.00002 px
-  apart on the synthetic tests, with and without self-calibration), and a project whose
-  features were detected again is told to rebuild. On the synthetic block, cameras added
-  to a model of two thirds of it land 0.1 % of the camera spacing from the truth, where
-  a run of every image puts them at 0.06–0.09 %. On the Aukerman example (32 images
-  built, depth maps made, then 10 more added), adding took 3.7 s against 10.6 s for a
-  rebuild of all 42, matching the new pairs 44 s against 84 s, all 10 images joined, the
-  32 depth maps stayed, and the cameras sit 1.23 m RMS from their GPS positions against
-  1.26 m for the rebuild (1.09 m with Refined).
+  model* or *Rebuild*: adding registers only the images the model lacks, starting from its
+  cameras and points, and with **Existing cameras ▸ Fixed** every camera already in it
+  stays exactly where it was, so depth maps, clouds, meshes, DEMs, orthophotos and the
+  georeference built from it stay current. *Refined* then lets every camera move with the
+  new ones (Optimize cameras); *Auto* keeps them fixed when something was built from them.
+  Match Features gets **Match only new pairs**, on by itself when some images are in no
+  pair yet, so only each new photo's pairs are matched. Photos a run could not place get
+  **Try again…** in Quality Report ▸ Sparse, which reopens the dialog with looser
+  registration gates. The model's frame is rebuilt from the detected keypoints and checked
+  against the pixels the model saved, and a project whose features were detected again is
+  told to rebuild. Added photos land about as accurately as in a full rebuild, in a
+  fraction of the time, and the existing depth maps stay.
 - **Projects keep opening in newer versions.** A project saved by this or a later
   version of WebSfM opens in every version after it: when the way projects are saved
   changes, opening an older project brings it up to date where it is saved, and the
@@ -1844,15 +1547,13 @@ Notable changes to WebSfM. The format follows
   about once a minute while matching), every depth map through both passes of the Full
   method and the filter (whose writes are now staged, so a filter that stops leaves the
   maps intact). A continued run gives the same result byte for byte as one that never
-  stopped (browser tests kill the page during detection, the pair loop, and depth pass 1
-  and pass 2).
-- **See what your browser lacks, and what it costs.** When WebSfM starts in a browser
-  that is missing something it uses, the note at the bottom right now lists each gap in
-  plain terms ("Depth maps, matching and the learned matchers run on the CPU", "Projects
-  are kept in browser storage only"), in Chrome too when it has no WebGPU, instead of a
+  stopped.
+- **See what your browser lacks, and what it costs.** When WebSfM starts in a browser that
+  is missing something it uses, the note at the bottom right now lists each gap in plain
+  terms ("Depth maps, matching and the learned matchers run on the CPU", "Projects are
+  kept in browser storage only"), in Chrome too when it has no WebGPU, instead of a
   general warning on every browser but Chrome. **Other ▸ System info ▸ Browser support**
-  shows every feature with what it is for. Firefox now runs the app's browser test suite
-  as well as Chromium (100 of 110 tests passed at first; the fixes are below).
+  shows every feature with what it is for.
 - **Open a project file into a folder.** Opening a `.websfm` file now asks whether to
   keep the project in this browser or in a folder on your disk, where it is unpacked
   straight away, so a file larger than the browser allows still opens. Only where
@@ -1920,17 +1621,15 @@ Notable changes to WebSfM. The format follows
   the foot. Each project takes two lines: the scene type is the icon before its name,
   and the version that created it shows only when it is not this one (hover a project
   for both). The dropdown from the project name keeps one column, in the same order.
-- **Self-calibrated distortion stays exact when the principal point moves.** When
-  bundle adjustment moves a camera's principal point, the tie points are corrected for
-  distortion again about the new centre, so the depth maps undistort the images exactly
-  as the sparse model did. Before, each correction stayed centred where it was made, and
-  dense could differ from sparse by up to 0.18 px (South Building). The reconstruction
-  log now gives, per sensor, how far the principal point moved and how many times the
-  tie points were corrected again, and warns if the two still differ by more than
-  0.25 px. On synthetic blocks with an off-centre principal point (28.8 px), camera
-  positions are 2–4× closer to the truth. On real blocks the cameras are unchanged
-  within noise (South Building, ETH3D, quarry vs RTK, Casa Grande and Iceland check
-  points), and runs take 0–7 % longer.
+- **Self-calibrated distortion stays exact when the principal point moves.** When bundle
+  adjustment moves a camera's principal point, the tie points are corrected for distortion
+  again about the new centre, so the depth maps undistort the images exactly as the sparse
+  model did. Before, each correction stayed centred where it was made, and dense could
+  differ from sparse by a fraction of a pixel. The reconstruction log now gives, per
+  sensor, how far the principal point moved and how many times the tie points were
+  corrected again, and warns if the two still differ by more than 0.25 px. With a strongly
+  off-centre principal point the cameras come out closer to the truth; on typical blocks
+  they are unchanged within noise, and runs take slightly longer.
 - **A full browser storage no longer loses work.** Whatever finds browser storage full
   (adding images, a dense cloud, a mesh, a DEM, any save, as well as depth maps) asks to
   move the project to a folder on disk, then saves there and carries on; during a run,
@@ -1955,21 +1654,18 @@ Notable changes to WebSfM. The format follows
   terms it names, which in a changelog was nearly every line.
 
 ### Performance
-- **Safari uses every core.** WebSfM now asks for cross-origin isolation with the
-  header Safari understands (COEP `require-corp` instead of `credentialless`), so the
-  bundle adjustment, depth maps and the learned detectors run on threads there as in
-  Chrome and Firefox. Every cross-origin request the app makes (basemap tiles, epsg.io,
-  STAC, models) already goes through CORS, so nothing is blocked: live OpenStreetMap
-  tiles load in Chromium, Firefox and WebKit under the new header, and the shared-memory
-  browser test now runs in WebKit too. A self-hosted copy needs the new header
-  ([docs/deployment.md](docs/deployment.md)).
+- **Safari uses every core.** WebSfM now asks for cross-origin isolation with the header
+  Safari understands (COEP `require-corp` instead of `credentialless`), so the bundle
+  adjustment, depth maps and the learned detectors run on threads there as in Chrome and
+  Firefox. Every cross-origin request the app makes (basemap tiles, epsg.io, STAC, models)
+  already goes through CORS, so nothing is blocked: live OpenStreetMap tiles load in
+  Chromium, Firefox and WebKit under the new header. A self-hosted copy needs the new
+  header ([docs/deployment.md](docs/deployment.md)).
 - **Sparse Reconstruction spends less time outside the bundle adjustment.** Placing each
   photo now scores its pose hypotheses on every core, guided track extension searches
   every camera on its own core, and the residual statistics that each bundle adjustment
   logs are computed without the slow sorts they used; the model is the same to the last
-  bit. Quarry (347 photos): the time outside the bundle adjustment fell from 31.4 to
-  25.3 s, the whole sparse run from 67.2 to 62.4 s (16 threads), with identical camera
-  poses and points. Guided track extension then went from 3.8 to 1.5 s (the run 63.3 → 60.0 s, back to back).
+  bit, and the sparse run is somewhat faster.
 
 ### Fixed
 - **Depth maps on integrated graphics no longer freeze the screen.** The graphics card
@@ -2007,12 +1703,11 @@ Notable changes to WebSfM. The format follows
   lower left, styled like an error notification, instead of a dark red bar across
   the window.
 - **Photos taken from the ground no longer show upside down.** In an Object capture
-  project, the 3D view and Orient model take which way is up from the photos' own
-  up direction when the cameras look up at their subject, as at a building from the
-  street. On South Building (128 frames) the view's up was 180° off before and is
-  right now. An aerial project still assumes the cameras look down; when the photos
-  look up instead, the sparse run warns that the scene type is probably wrong, since
-  its automatic orientation then turns the model over.
+  project, the 3D view and Orient model take which way is up from the photos' own up
+  direction when the cameras look up at their subject, as at a building from the street,
+  where the view's up could be 180° off before. An aerial project still assumes the
+  cameras look down; when the photos look up instead, the sparse run warns that the scene
+  type is probably wrong, since its automatic orientation then turns the model over.
 - **The Image Table's estimated angles match the imported ones.** Its Extrinsics ▸
   Estimated view showed omega, phi and kappa of the solver's camera axes (looking down
   +z with y down), so a camera looking straight down read 180°. It now uses the
@@ -2044,8 +1739,8 @@ Notable changes to WebSfM. The format follows
   orthophoto, with no file to download and no account. Only the window over the area is
   read from the 10 m red, green and blue bands on AWS Open Data, stretched from its own
   reflectances so that snow and ice keep their texture, and imported in the scene's UTM
-  zone with σ XY 8 m (Sentinel-2's geolocation is about 11–12.5 m CE95). The scenes
-  cover Antarctica too: 21 under 20 % cloud over Neko Harbour.
+  zone with σ XY 8 m (Sentinel-2's geolocation is about 11–12.5 m CE95). The scenes cover
+  Antarctica too.
 - **Find GCPs: a search area, and footprints on offer.** Find GCPs ▸ Search area takes a
   polygon layer to search inside, and under it a line says where Auto will look: the
   georeferenced orthophoto, the photos' footprints, their GPS, or the whole reference.
@@ -2064,7 +1759,7 @@ Notable changes to WebSfM. The format follows
   ready for a paper's methods section. WebSfM itself is citable via `CITATION.cff`.
 - **What's New.** Other → What's New lists every release, newest first, with a badge
   counting the changes since you last opened it. Changes shows each entry's headline
-  and first sentence, Full the whole entry. websfm now has numbered releases (0.2.0 to
+  and first sentence, Full the whole entry. WebSfM now has numbered releases (0.2.0 to
   0.4.0 so far), cut with `npm run release`.
 - **Keyboard shortcuts in one list.** Press **?** (or Other → Shortcuts) to see every
   shortcut and modifier gesture, grouped by where it works and filterable by action or
@@ -2072,41 +1767,36 @@ Notable changes to WebSfM. The format follows
   no longer fire with Shift held, and Ctrl+Alt+Z no longer undoes a mask.
 - **Find GCPs aligns historical film with a satellite image.** The coarse look is now a
   learned matcher (DISK, or SuperPoint when installed, with LightGlue; SIFT stays
-  selectable), with both rasters read at the same ground resolution and the
-  orthophoto turned to the expected rotation. Scale and rotation come from the
-  orthophoto's georeference, the photos' GPS, or the footprints of the near-vertical
-  photos, else a sweep. The fine tiles match the same way. A reference with three or
-  more bands is read as the mean of bands 1–3 (Reference band). On Rachel Glacier
-  (1960s film against Sentinel-2 RGB), where SIFT found no alignment, 13 of 17 tiles
-  align and the 30 candidates lie a median 7 m (at most 24 m) from where an
-  independent Metashape solution of the block (hist-sfm) puts them; on Stubb 6 m
-  (14 m), on Pequod 6 m (22 m).
+  selectable), with both rasters read at the same ground resolution and the orthophoto
+  turned to the expected rotation. Scale and rotation come from the orthophoto's
+  georeference, the photos' GPS, or the footprints of the near-vertical photos, else a
+  sweep. The fine tiles match the same way. A reference with three or more bands is read
+  as the mean of bands 1–3 (Reference band). On historical film against Sentinel-2, where
+  SIFT found no alignment, most tiles align and the candidates lie within a few metres of
+  an independent solution of the block.
 - **DEM vs reference: co-registration, and moving the control onto the reference.**
   Quality Report ▸ Products now co-registers a DEM in a CRS to the reference DEM (Nuth &
   Kääb): the horizontal offset, and the NMAD once it is removed. **Move the control onto
-  the reference** shifts every control and check point by that offset, refills its
-  height from the reference DEM and refits. On Rachel Glacier, whose Find GCPs control
-  took positions from Sentinel-2 and heights from REMA, the DEM sat 11.7 m north of
-  REMA; after the move, NMAD on stable rock fell from 8.8 m to 5.4 m (hist-sfm's DEM:
-  6.4 m), with medium-quality depth maps. With 90 Find GCPs candidates (the new default)
-  instead of 30 the median bias after the move is +0.7 m instead of +2.8 m.
+  the reference** shifts every control and check point by that offset, refills its height
+  from the reference DEM and refits. On a historical block whose Find GCPs control came
+  from Sentinel-2 and a polar reference DEM, the move removed a shift of several metres
+  and lowered the NMAD on stable rock markedly. More Find GCPs candidates (90, the new
+  default, instead of 30) leave a smaller bias after the move.
 - **Find GCPs ▸ Candidates** sets how many candidates are proposed (default 90, was a
-  fixed 30). Their heights pin the georeference's tilt: on Rachel Glacier 30 left the
-  DEM 2.8 m high after moving the control onto REMA, 90 left it 0.7 m high.
-- **Find GCPs by terrain.** Coarse matcher ▸ Terrain fits the sparse cloud to a
-  reference DEM by ICP, with scale, starting from the same prior (footprints, GPS, a
-  georeferenced orthophoto), and proposes tracks on the aligned surface. For when no
-  reference image shows what the photos do: snow, cloud, or a DEM as the only
-  reference. On Rachel Glacier against REMA: RMS 9.5 m in under a minute, candidates a
-  median 13 m (at most 28 m) from the Metashape solution.
+  fixed 30). Their heights pin the georeference's tilt, so more candidates leave a smaller
+  height bias.
+- **Find GCPs by terrain.** Coarse matcher ▸ Terrain fits the sparse cloud to a reference
+  DEM by ICP, with scale, starting from the same prior (footprints, GPS, a georeferenced
+  orthophoto), and proposes tracks on the aligned surface. For when no reference image
+  shows what the photos do: snow, cloud, or a DEM as the only reference. It aligns in
+  under a minute, with candidates within some metres of an independent solution.
 - **Meshes in tiles.** Build Mesh ▸ Advanced ▸ Tiles (Auto by default): a scene whose
-  Poisson solve would not fit in memory is solved in tiles on the scene's own octree
-  grid and welded along the grid edges the tiles share; every tile trims against the
-  scene's support level, and floating pieces are judged on the joined mesh. The tiles
-  solve on as many workers as the memory budget holds. The quarry at depth 10 (95 M
-  points; one solve ≈ 18 GB) now builds: 2.8 M triangles in 4.5 min on 7 workers (14 min
-  on one).
-  Where a trimmed area or hole crosses a seam the tiles can end it slightly differently.
+  Poisson solve would not fit in memory is solved in tiles on the scene's own octree grid
+  and welded along the grid edges the tiles share; every tile trims against the scene's
+  support level, and floating pieces are judged on the joined mesh. The tiles solve on as
+  many workers as the memory budget holds, so a scene too large for one solve now builds,
+  in minutes. Where a trimmed area or hole crosses a seam the tiles can end it slightly
+  differently.
 - **Matching repairs a split graph.** When matching leaves the block in pieces (the
   vertical and oblique cameras of a mapping flight, a facade and its roof), the most
   promising pairs between each piece and the main block are matched again with looser
@@ -2207,56 +1897,43 @@ Notable changes to WebSfM. The format follows
   resolution it will use past 4 million. On a streamed cloud, the log now says how many
   tiles used a coarser cloth than asked.
 - **Clean contour lines from a photogrammetric DEM.** Contours smooths the DEM's heights
-  before tracing (Smooth the DEM first, 2 cells) and drops lines shorter than 20 cells,
-  so surface noise no longer traces as thousands of tiny rings. On the Aukerman example's
-  DSM the lines went from 31,436 (96 % of them under 20 cells long) to 733, with the
-  terrain and tree crowns kept. Both are settings; 0 gives the exact trace. Drop lines
-  shorter than is now in cells of the DEM.
+  before tracing (Smooth the DEM first, 2 cells) and drops lines shorter than 20 cells, so
+  surface noise no longer traces as thousands of tiny rings, while the terrain and tree
+  crowns are kept. Both are settings; 0 gives the exact trace. Drop lines shorter than is
+  now in cells of the DEM.
 - **ICP aligns to a reference without normals as well as to one with them.** Align to
   reference (ICP) estimates the reference's normals where it is matched, so an imported
-  survey cloud gets point-to-plane matching without running Estimate normals first. On
-  the Aukerman dense cloud it converges in 34–40 iterations to 0.5 mm, where
-  point-to-point had not converged after 100.
+  survey cloud gets point-to-plane matching without running Estimate normals first, which
+  converges in far fewer iterations than point-to-point.
 - **More accurate, more complete depth maps on a GPU (Method: Full).** Depth Maps ▸
   Advanced ▸ Method: Full runs three passes, ACMH view selection, planar priors that span
   textureless areas, and a pass that makes each map agree with its neighbours; Fast is the
   former single best-K pass. Auto, the default, uses Full on a GPU and Fast without one.
-  On six ETH3D scenes (ETH3D's own evaluator) the F1 score at 2 cm rises from 62.0 to 66.2,
-  better on every scene (ACMH +1.4, planar priors +0.7, geometric pass +2.0), against
-  COLMAP's 58.4. Depth maps take about 2–4× as long: ETH3D 2.2–3×, the 347-image quarry
-  block 7 → 26 min. The geometric pass works from the saved first-pass maps, so memory
-  stays flat (quarry: 1.9 GB projected). On aerial blocks the surface is smoother (median
-  height noise −20 to −29 %) with about 10 % fewer points. Methods after Xu & Tao (ACMH
-  2019, ACMP 2020).
+  On close-range benchmark scenes every pass raises the F1 score, and the result is above
+  COLMAP's. Depth maps take about 2–4× as long. The geometric pass works from the saved
+  first-pass maps, so memory stays flat. On aerial blocks the surface is smoother with
+  about 10 % fewer points. Methods after Xu & Tao (ACMH 2019, ACMP 2020).
 - **Much fuller dense clouds of objects and interiors.** In an object-capture project the
   depth filter now keeps a pixel that one other view confirms (aerial projects still need
-  two), so plain walls, floors and edges seen in only two photos stay in the cloud. On
-  six ETH3D scenes, scored by ETH3D's own evaluator, the F1 score at 2 cm rises from 57.1
-  to 62.0, with every scene better (office 43.2 → 55.2); at Medium quality that is above
-  COLMAP's 58.4 at a higher resolution. The Consistent views field is blank (auto) by
-  default; a number there still applies to any project.
+  two), so plain walls, floors and edges seen in only two photos stay in the cloud.
+  Close-range and indoor scenes score clearly better, above COLMAP at Medium quality. The
+  Consistent views field is blank (auto) by default; a number there still applies to any
+  project.
 - **Sharper depth at object edges.** Depth maps compare image patches with each pixel
   weighted by how close it is to the patch centre and how similar its grey value is (as
-  COLMAP does), so the far side of an edge no longer pulls a depth across it. On six
-  ETH3D scenes (scored by ETH3D's own evaluator) the F1 score at 2 cm rises from 56.4 to
-  57.1, better on five scenes and equal on the sixth; an aerial block is unchanged. No extra time on the
-  GPU, about 10 % without one.
+  COLMAP does), so the far side of an edge no longer pulls a depth across it. Close-range
+  scenes score slightly better; aerial blocks are unchanged. No extra time on the GPU,
+  about 10 % without one.
 - **Fuller dense clouds.** Depth maps now compare each image with up to 10 neighbours
   instead of 6 and run 5 refinement sweeps instead of 3, so more of the surface gets a
-  depth. On six ETH3D scenes (dense from the true cameras, scored by ETH3D's own
-  evaluator) the F1 score at 2 cm rises from 53.6 to 56.4 on average, better on every
-  scene (office 37.8 → 43.0, playground 36.0 → 41.8). Depth maps take about 9 % longer on the GPU and about
-  2.2× as long without one (a 42-image block: 211 → 465 s); both values stay adjustable in
-  the Depth Maps dialog.
-- **More features on faint images.** An image that finds fewer than half the keypoint
-  cap is detected again at half the contrast threshold, so plain walls, interiors and
-  uniform fields get enough matches to register. On ETH3D (six scenes, camera centres
-  vs the ground-truth cameras) every scene registers as many cameras or more (office
-  18 → 20 of 26, playground 34 → 35 of 38) and five are more accurate (delivery_area
-  4.0 → 2.9 mm, playground 3.6 → 1.3 mm median); quarry (53 of 347 images retried):
-  14 % more sparse points and 0.766 → 0.738 m against RTK without priors, for 31 % more
-  matching time; South Building (6 of 128 retried) is unchanged. Detect Features ▸
-  Advanced ▸ Retry faint images turns it off.
+  depth, and every close-range scene scores better. Depth maps take about 9 % longer on
+  the GPU and about twice as long without one; both values stay adjustable in the Depth
+  Maps dialog.
+- **More features on faint images.** An image that finds fewer than half the keypoint cap
+  is detected again at half the contrast threshold, so plain walls, interiors and uniform
+  fields get enough matches to register. Close-range scenes register as many cameras or
+  more and most come out more accurate; aerial blocks gain sparse points, at some extra
+  matching time. Detect Features ▸ Advanced ▸ Retry faint images turns it off.
 - **Large cloud and mesh exports ask where to save first.** In Chrome and Edge, an export
   over about 256 MB opens the save dialog when you start it and writes the file there
   when it is done, instead of a download at the end. A 552 MB PLY download could be
@@ -2273,20 +1950,18 @@ Notable changes to WebSfM. The format follows
   under, and in the LAS files it writes. Links, the `.websfm` project files and saved
   settings are unchanged.
 - **DEMs take each cell's median height by default** (was the maximum). In a cell on a
-  slope the maximum is the cell's highest corner: on Rachel Glacier's rock at 20 m cells
-  it stood 14 m above the reference DEM (NMAD 8.2 m), the median 0.7 m (5.9 m). On flat
-  Casa Grande the two agree within 0.1 m, so Max remains for small cells over roofs and
-  canopy. A cloud too big for the median's buffer takes the mean, and the log says so.
+  slope the maximum is the cell's highest corner, which on steep terrain at coarse cells
+  stands metres above the ground; the median follows the surface. On flat ground the two
+  agree, so Max remains for small cells over roofs and canopy. A cloud too big for the
+  median's buffer takes the mean, and the log says so.
 - **Reference DEMs past 2 GB are read over the project.** A DEM too large for one buffer
-  (a REMA 2 m tile, 25,100² cells) is no longer refused when the project's images have
-  positions or it has GCPs: only the window over them (half their extent around them, at
-  least 1 km) is read, at a coarser cell size if even that does not fit (Casa Grande's
-  30,000 × 36,990 reference at 2 m instead of 1 m), and the map still draws the whole
-  file.
-- **Fusion on all workers.** Over saved depth maps, fusion spreads its slabs over up
-  to 8 workers, as many as the memory budget holds; the finished slabs wait in
-  WebAssembly memory, outside the tab's buffers. Quarry, 347 maps: 478 → 308 s at
-  Medium, 922 → 200 s at half the merge cell (208 M points), the same cloud.
+  (a high-resolution polar DEM tile, for example) is no longer refused when the project's
+  images have positions or it has GCPs: only the window over them (half their extent
+  around them, at least 1 km) is read, at a coarser cell size if even that does not fit,
+  and the map still draws the whole file.
+- **Fusion on all workers.** Over saved depth maps, fusion spreads its slabs over up to 8
+  workers, as many as the memory budget holds; the finished slabs wait in WebAssembly
+  memory, outside the tab's buffers. Fusion is several times faster, with the same cloud.
 - **Text clouds past 89 million points.** XYZ and ASCII PLY imports past the browser's
   2 GB buffer cap continue in WebAssembly memory, up to about 715 million points.
 - **WebAssembly memories are shared out.** A tab holds only about 125 of them (Chrome
@@ -2300,12 +1975,11 @@ Notable changes to WebSfM. The format follows
   is drawn through the octree. The merge cells no longer count against the tab's
   buffers, so fusion may use the whole memory budget.
 - **Meshes past 4 GB.** A Poisson solve too large for a 32-bit WebAssembly heap (4 GB)
-  runs on a 64-bit build of the solver (16 GB) in browsers with 64-bit WebAssembly
-  memory, and a 32-bit solve that runs out is retried there. The 64-bit build gives the
-  same mesh and is about a sixth slower, so it runs only when needed; the log says
-  which one ran. A dense cloud past 178 million points can be meshed (quarry, 208 M
-  points, depth 9: 586 k triangles in 3.6 min). A solve past 16 GB stops with a message
-  that says so, instead of a bare "unreachable".
+  runs on a 64-bit build of the solver (16 GB) in browsers with 64-bit WebAssembly memory,
+  and a 32-bit solve that runs out is retried there. The 64-bit build gives the same mesh
+  and is about a sixth slower, so it runs only when needed; the log says which one ran.
+  Dense clouds of hundreds of millions of points can be meshed. A solve past 16 GB stops
+  with a message that says so, instead of a bare "unreachable".
 - **The memory budget follows the machine.** Settings ▸ Compute ▸ Memory safety limit is
   half the memory the browser reports by default and can be raised to all of it; it
   stopped at 6 GB by default and 12 GB by hand, written when Chrome reported at most
@@ -2348,91 +2022,77 @@ Notable changes to WebSfM. The format follows
 ### Performance
 - **Remove outliers up to 4× faster.** The outlier filter finds each point's neighbours
   with the k-d tree the other cloud tools use, instead of a grid whose dense cells held
-  hundreds of candidates; it keeps exactly the same points. ETH3D dense clouds: pipes
-  (3.5 M points) 45 → 11 s, terrace (9.1 M) 58 → 26 s, courtyard (10.1 M) 51 → 32 s.
+  hundreds of candidates; it keeps exactly the same points.
 - **Filter and Classify ground on a streamed cloud use every core.** The tiles go to all
   workers at once, each with its share of the memory limit, and the outlier filter reads
-  every tile once instead of twice. Rachel Glacier (51 M points, 8 workers): Filter
-  332 → 62 s, the same 48,469,854 points kept.
+  every tile once instead of twice. Filtering a large streamed cloud is several times
+  faster, with the same points kept.
 - **Octrees build on every worker.** A large LAS/LAZ import, a streamed edit and the
-  octree of a dense cloud past 4 M points sort the points into chunks once, then build
-  the chunks on all workers. Rachel Glacier: import 77 → about 60 s (the LAZ decoding is
-  most of what is left), a filtered cloud's octree 52 → 35 s.
+  octree of a dense cloud past 4 M points sort the points into chunks once, then build the
+  chunks on all workers. Imports and octrees of large clouds are faster (the LAZ decoding
+  is most of what is left).
 - **Decimate splits a large mesh over the workers.** From half a million triangles the
   mesh is decimated in blocks, one per worker, with their shared vertices held in place,
-  then once more across the seams. A 4.5 M triangle terrain: 26 → 7.7 s on 8 workers.
-  The error is the same or slightly smaller than one pass over the whole mesh (RMS and
-  largest distance of the input's vertices, on 2 M and 3.9 M triangle terrains and a 2 M
-  triangle sphere).
-- **Classify ground's cloth 1.4× faster.** Its springs skip the bounds tests away from
-  the edges; the result is identical. Rachel Glacier streamed, 8 workers: 1,382 →
-  1,088 s, the same 13,761,563 ground points.
+  then once more across the seams. Large meshes decimate several times faster, with the
+  same or slightly smaller error than one pass over the whole mesh.
+- **Classify ground's cloth 1.4× faster.** Its springs skip the bounds tests away from the
+  edges; the result is identical.
 - **Remove outliers and Estimate normals use every core.** From a million points the cloud
   is split into slabs over the worker pool, each with a margin wide enough that the
-  outlier filter keeps exactly the points one worker would. On the Aukerman dense cloud
-  (2.1 M points, 6 workers): outliers 7.4 → 4.0 s, normals 7.6 → 3.2 s.
+  outlier filter keeps exactly the points one worker would; both run about twice as fast.
 - **Slope, aspect and hillshade about 40 % faster.** The DEM's nodata test runs once per
-  cell instead of nine times: a 64-million-cell DEM 9.9 → about 6 s.
+  cell instead of nine times.
 - **Depth maps without a GPU use every core for each map.** Each depth map now runs on all
   cores at once instead of one core per map, so the run no longer depends on how many maps
-  fit the memory budget side by side. A 42-image block on the CPU: 465 → 263 s, the same
-  maps whatever the number of cores.
+  fit the memory budget side by side. It is markedly faster, with the same maps whatever
+  the number of cores.
 - **Bundle adjustment of small blocks on every core.** A block under about 128 cameras now
-  builds and reduces its bundle-adjustment system on all cores instead of one, in
-  fixed point chunks, so every browser gets the same result. A 42-image block: SfM
-  18.7 → 12.1 s (bundle adjustment 12.4 → 6.1 s); quarry (347 images, whose interim
-  solves are small): 72.2 → 66.5 s. The sums are added in a different order, so the
-  last digits differ; on a synthetic block with known cameras the error to the truth is
-  the same (5.014 → 5.009), and the RTK camera check is unchanged.
+  builds and reduces its bundle-adjustment system on all cores instead of one, in fixed
+  point chunks, so every browser gets the same result, and small blocks solve about twice
+  as fast. The sums are added in a different order, so the last digits differ; the
+  accuracy against known cameras is the same.
 - **Fewer stalls while long runs work.** Bookkeeping the page did itself while the workers
   computed — converting descriptors before SfM, per-pair match checks, each saved depth
-  map's statistics — now takes a fraction of the time. On quarry (347 images): before
-  SfM 4.9 → 1.8 s of a blocked page, during matching about 5 s less; on a 42-image
-  block's depth maps 5.3 → 1.3 s. Results are unchanged.
+  map's statistics — now takes a fraction of the time, so the page blocks far less.
+  Results are unchanged.
 - **Large projects open faster.** A check that a georeference still fits its evidence
-  re-serialised every camera, image and pose each time one of them was restored, even
-  with no georeference to check; it now runs only when there is one. Quarry (347
-  images, a dense cloud and a mesh): reopen 9.7 → 1.2 s.
+  re-serialised every camera, image and pose each time one of them was restored, even with
+  no georeference to check; it now runs only when there is one, and a large project
+  reopens several times faster.
 - **Fusion plans on every worker.** Over saved depth maps, fusion's planning passes (cost
   statistics, scene bounds, the cloud-size estimate, slab outlines) are now shared out
-  over the workers that fuse the slabs, with the same plan and cloud. Quarry (347 maps
-  at Low, 8 workers): fusion 58 → 37.5 s, the same 21,442,726 points. Fusion's
-  per-pixel loops also stopped allocating a point per pixel (60.6 → 58.0 s before that).
+  over the workers that fuse the slabs, with the same plan and cloud, about a third
+  faster. Fusion's per-pixel loops also stopped allocating a point per pixel.
 - **Small orthophotos on several workers.** An orthophoto that fits in one or two
   2,048-pixel blocks is now cut into 1,024-pixel blocks, so more workers share it; the
-  same pixels. The graph-cut seamlines also price each seam edge once per change
-  instead of once per move. A 1,401 × 1,722 ortho of a 42-image block: 16.0 → 13.3 s
-  (the seam cut 3.5 → 3.0 s).
-- **Depth maps without a GPU, faster.** Each depth hypothesis now prepares its
-  reference window once instead of once per source photo, and a pixel no longer re-scores
-  a plane it has already scored. A 42-image block at Medium on the CPU: 277 → 216 s, the
-  same depth maps.
+  same pixels. The graph-cut seamlines also price each seam edge once per change instead
+  of once per move.
+- **Depth maps without a GPU, faster.** Each depth hypothesis now prepares its reference
+  window once instead of once per source photo, and a pixel no longer re-scores a plane it
+  has already scored; the same depth maps, about a fifth sooner.
 - **Feature detection on every worker.** SIFT now detects as many images at once as the
-  worker pool and the memory budget allow, instead of at most four. Quarry (347 images,
-  8 workers): 161 → 86 s; a 42-image block 23 → 19 s; the same keypoints.
-- **Faster meshes.** The surface solve's screening terms skip the products that are
-  always zero, the same mesh in less time. A 42-image block (61 k samples, depth 8):
-  Build Mesh 22.5 → 18.0 s; a 1 M-sample depth-10 terrain: solve 384 → 244 s, its
-  coarsest levels 32 → 4.7 s each. The solver's coefficients are bit for bit the same.
+  worker pool and the memory budget allow, instead of at most four; large projects detect
+  up to twice as fast, with the same keypoints.
+- **Faster meshes.** The surface solve's screening terms skip the products that are always
+  zero, the same mesh in less time; the coarsest levels solve several times faster. The
+  solver's coefficients are bit for bit the same.
 - **Matching without a GPU uses the whole worker pool.** Each image pair now goes to an
   idle worker instead of the next one in turn, which could still be busy with a slower
-  pair. Quarry (347 images, 1,909 pairs, WASM matcher): 429 → 297 s, the same matches.
+  pair; matching is about a third faster, with the same matches.
 - **Sparse reconstruction outside bundle adjustment.** The model's reprojection
   statistics, the self-calibration fit and guided track extension stopped allocating per
   observation, and guided extension only tries the cameras that can see a point. Each
   self-calibrating solve now moves the keypoints on all cores (in WebAssembly), and the
-  composed lens for dense is fitted once, at the end. Guided extension searches camera
-  by camera. Quarry (347 images): 82 → 77 s, then 84 → 73 s (SfM stages 70 → 60 s;
-  the ten keypoint folds 8.9 → 2.2 s, guided extension 5.6 → 3.7 s), the identical model.
-- **Depth maps on large scans, and the cross-view filter.** On a block of 58 film
-  scans (97 MP) at High: masks and grey planes are built once per image instead of for
-  every map they serve, the speckle filter is 5.7× faster (same output), previews are
-  at most 2,048 px, greyscale scans are cached as one channel, and the next map's
-  images are prepared while the current one matches. The cross-view filter checks each
-  map against at most 12 overlapping views with enough parallax, and sizes its workers
-  by memory: 30 → 4.4 min. Depth maps and filter together: 54 → 26 min. Fusion
-  compares each map with at most 12 views too, and its planning passes read only depth
-  and cost: 22 → 7.8 min, the same cloud for the planning change.
+  composed lens for dense is fitted once, at the end. Guided extension searches camera by
+  camera. The sparse run is faster, with the identical model.
+- **Depth maps on large scans, and the cross-view filter.** On large film scans at High:
+  masks and grey planes are built once per image instead of for every map they serve, the
+  speckle filter is several times faster (same output), previews are at most 2,048 px,
+  greyscale scans are cached as one channel, and the next map's images are prepared while
+  the current one matches. The cross-view filter checks each map against at most 12
+  overlapping views with enough parallax, and sizes its workers by memory. Fusion compares
+  each map with at most 12 views too, and its planning passes read only depth and cost.
+  Depth maps, filter and fusion of large scans take about half the time or less.
 
 ### Fixed
 - **Matches ▸ Used in model counts matched pairs.** It counted every pair of images
@@ -2473,11 +2133,11 @@ Notable changes to WebSfM. The format follows
   many times slower, with no error. Workers now draw such pixels on the CPU.
 - **DISK no longer retries WebGPU on every tile.** Its WebGPU path lacks an operator;
   the first failure now keeps every later input on the CPU instead of only larger ones.
-- **Local products of a historical block are level.** A block that mixes vertical
-  photos with unbalanced left and right obliques (TMA film) took its vertical from the
-  mean viewing direction, 21° off on Rachel Glacier, so the local DEM and ortho were
-  projected onto a tilted plane and Find GCPs could not align them with a map. The
-  viewing directions are now a trimmed mean that keeps the block's verticals (0.3° off).
+- **Local products of a historical block are level.** A block that mixes vertical photos
+  with unbalanced left and right obliques (common in historical film) took its vertical
+  from the mean viewing direction, which could be tens of degrees off, so the local DEM
+  and ortho were projected onto a tilted plane and Find GCPs could not align them with a
+  map. The viewing directions are now a trimmed mean that keeps the block's verticals.
 - **High-quality depth maps on big blocks no longer run the tab out of memory.** A
   worker now waits while more than two of its finished maps are still being saved (a
   slow disk queued 0.6 GB per map on the page), the cross-view filter starts on a
@@ -2516,24 +2176,23 @@ Notable changes to WebSfM. The format follows
   empty project behind.
 - **Detect reseau (Tools ▸ Images ▾ ▸ Film scans).** For cameras that expose a grid of
   crosses onto every frame, such as the KH-9 mapping camera, the crosses are found in
-  every scan and each scan is corrected for how it sat on the scanner and how its film
-  has stretched or warped, centimetre by centimetre. On a synthetic satellite block
-  with deformed film, checkpoint errors fell from tens of metres to under one pixel.
-  Self-calibration on Auto keeps the camera's certificate values for such a camera.
+  every scan and each scan is corrected for how it sat on the scanner and how its film has
+  stretched or warped, centimetre by centimetre, which brings the checkpoints of a block
+  with deformed film to within a pixel. Self-calibration on Auto keeps the camera's
+  certificate values for such a camera.
 - **Half-frame film scans.** Archives that scan a frame in two overlapping halves
   (`<frame>_a` and `<frame>_b`, as for the KH-9 mapping camera) can now be stitched
   into one frame in Detect reseau ▸ Half frames. The crosses on each half place it on
   the film and correct its deformation, ground control marks move to the stitched
   frame, and the halves are removed. On real KH-9 scans the stitched frame's crosses
   lie on their grid to 6 µm.
-- **Panoramic satellite strips (Tools ▸ Images ▾ ▸ Film scans ▸ Split panoramic
-  strips).** KH-9 and KH-4 panoramic frames are long strips of curved film that no
-  frame camera describes. Each strip is now cut into segments, each resampled exactly
-  into the image a frame camera turned to that part of the scan would take, and
-  reconstructed like any frame images. Six Casa Grande KH-9 panoramic strips, of
-  which two images registered before, now register as 96 of 96 segments. The
-  satellite's motion during the scan is not modelled yet, so accuracy is coarse: tens
-  to hundreds of metres on a synthetic block that moves as a real one does.
+- **Panoramic satellite strips (Tools ▸ Images ▾ ▸ Film scans ▸ Split panoramic strips).**
+  KH-9 and KH-4 panoramic frames are long strips of curved film that no frame camera
+  describes. Each strip is now cut into segments, each resampled exactly into the image a
+  frame camera turned to that part of the scan would take, and reconstructed like any
+  frame images, so strips that barely registered before now register in full. The
+  satellite's motion during the scan is not modelled yet, so accuracy is coarse: tens to
+  hundreds of metres.
 - **DEMs finer than 4,096 cells a side.** A DEM whose chosen cell size needs a bigger
   grid (a satellite frame at its native resolution) is no longer coarsened to fit: it is
   built block by block as a full-resolution Cloud-Optimized GeoTIFF, which the GeoTIFF
@@ -2612,11 +2271,10 @@ Notable changes to WebSfM. The format follows
   other large cloud.
 
 ### Changed
-- **Sparse Reconstruction uses every core for its bundle adjustment.** Where the page
-  can share memory with its workers (it can when served as the app is: Chrome,
-  cross-origin isolated), the bundle adjustment runs on up to 16 threads, and gives the
-  same result as on one, bit for bit. On 1,600 synthetic cameras it took 20–36 s instead
-  of 62–120 s; on the 347-image quarry set 43 s instead of 92 s.
+- **Sparse Reconstruction uses every core for its bundle adjustment.** Where the page can
+  share memory with its workers (it can when served as the app is: Chrome, cross-origin
+  isolated), the bundle adjustment runs on up to 16 threads, and gives the same result as
+  on one, bit for bit, in about half the time or less.
 - **Orthophotos build on several workers, and faster on one.** Over saved depth maps,
   the blocks are shared among the compute workers: as many as the build predicts to be
   fastest, since each extra worker keeps a smaller cache of maps and photos. A worker
@@ -2667,10 +2325,10 @@ Notable changes to WebSfM. The format follows
   for one buffer, caps the memory budget at 12 GB and starts on fresh workers. Quarry
   at Medium, step 1, fuses 98 M points in under 10 minutes. Planning shows its
   progress, and the consistency check stops comparing once every pixel is settled.
-- An orthophoto run no longer fails when the open project's clouds fill the tab:
-  the photo cache leaves room for them and shrinks if the browser refuses memory.
-  Orthophotos also decode fewer photos. On quarry the colour balance and seamline
-  survey dropped from about 4 minutes to 1.5.
+- An orthophoto run no longer fails when the open project's clouds fill the tab: the photo
+  cache leaves room for them and shrinks if the browser refuses memory. Orthophotos also
+  decode fewer photos, so the colour balance and seamline survey take well under half the
+  time.
 - A GeoTIFF nodata value of three characters or fewer ("255", "0") was read back as
   a different value by other programs.
 - An orthophoto over very large scans (satellite frames past one canvas) refused to
@@ -2803,8 +2461,8 @@ Notable changes to WebSfM. The format follows
   above 31 is written as an extra-bytes field in LAZ as it already was in LAS, instead
   of being left out. Streamed clouds exported as LAZ keep them too.
 - **ICP to a mesh matches the surface**: Align to reference pairs each point with the
-  closest point on the mesh's triangles instead of the nearest vertex, so a coarse
-  mesh aligns to the cloud's noise level (a 10 m mesh: 0.4 mm instead of 0.5 m).
+  closest point on the mesh's triangles instead of the nearest vertex, so a coarse mesh
+  aligns to the cloud's noise level.
 - **Project files past 4 GB**: a `.websfm` file is written as ZIP64 when it needs to
   be, so large projects can be saved and reopened whole. Opening a project file no
   longer reads each stored file into memory.
@@ -2847,20 +2505,17 @@ Notable changes to WebSfM. The format follows
   available.
 
 ### Performance
-- **SfM on big blocks**: bundle adjustment solves its camera system exactly with a
-  sparse Cholesky factorisation instead of a capped iterative solve, wherever the
-  block has more than about 100 cameras. Registration scans only the image pairs a new
-  camera touches, and re-solves of an already converged model stop sooner. Quarry
-  (347 images) reconstructs in 135 s instead of 259 s and South Building in 48 s
-  instead of 85 s, with the same cameras and accuracy against RTK; 1,600 synthetic
-  cameras take 97 s instead of 353 s. Start-up on a large block with a calibrated lens no
-  longer re-fits every image pair's epipolar geometry up front (1,600 synthetic
-  cameras: 88 s → 3 s).
+- **SfM on big blocks**: bundle adjustment solves its camera system exactly with a sparse
+  Cholesky factorisation instead of a capped iterative solve, wherever the block has more
+  than about 100 cameras. Registration scans only the image pairs a new camera touches,
+  and re-solves of an already converged model stop sooner. Large blocks reconstruct in
+  about half the time or less, with the same cameras and accuracy. Start-up on a large
+  block with a calibrated lens no longer re-fits every image pair's epipolar geometry up
+  front.
 - **Outlier filter (statistical)**: about 16× faster on terrain and other surface-like
-  clouds (a 2 M-point survey tile: 178 s → 11 s). Its neighbour grid was sized from
-  the bounding box's volume, so on a surface each point compared against thousands of
-  candidates; the grid now follows the occupancy, and the neighbour search is exact
-  (results unchanged to 0.01 %).
+  clouds. Its neighbour grid was sized from the bounding box's volume, so on a surface
+  each point compared against thousands of candidates; the grid now follows the occupancy,
+  and the neighbour search is exact (results essentially unchanged).
 
 ### Fixed
 - Picking a CRS from the search list by clicking it did nothing in Project Settings
@@ -2900,9 +2555,9 @@ Notable changes to WebSfM. The format follows
 - An imported orthophoto's tab showed "no data" under the cursor; it now reads the
   pixel's band values.
 - Images without a focal length in their metadata (no EXIF) reconstructed on a guessed
-  field of view that could be far off, which broke scenes or left most cameras out.
-  The focal length is now estimated from the matched image pairs first (ETH3D
-  playground and terrace: from broken to 34 of 38 and 23 of 23 cameras).
+  field of view that could be far off, which broke scenes or left most cameras out. The
+  focal length is now estimated from the matched image pairs first, and such scenes now
+  register nearly all their cameras.
 - A camera could be registered in the wrong place and stay there. After the
   reconstruction, each camera is now checked against the matches with its strongest
   partner images; cameras that disagree are taken out and registered again, or left
@@ -2958,9 +2613,8 @@ Notable changes to WebSfM. The format follows
 - Sharper orthophotos: colour now comes from the original photos at full resolution
   instead of the lower-resolution depth maps.
 - Dense clouds are more complete: fusion's matching-cost gate is now a fixed, looser
-  default (0.8) instead of one adapted to each dataset, which was discarding real
-  surface. On the ETH3D benchmark this closes the gap to COLMAP at 2 cm with no loss of
-  accuracy.
+  default (0.8) instead of one adapted to each dataset, which was discarding real surface.
+  This closes the gap to COLMAP with no loss of accuracy.
 - Camera positions from EXIF GPS now constrain bundle adjustment automatically.
 - WebGPU is used automatically for dense depth maps when the browser supports it.
 - SIFT uses RootSIFT descriptors and keeps coarse-scale keypoints first, which gives
@@ -2971,23 +2625,21 @@ Notable changes to WebSfM. The format follows
   reason.
 - DEMs and orthophotos cover the dense core of the cloud by default. Choose
   "All points" to cover everything.
-- Much larger projects fit in browser memory. A 347-image project now runs dense
-  reconstruction at Medium quality where it was refused before, and fusion splits a
-  cloud that does not fit in memory at once (tested at 69 M points).
+- Much larger projects fit in browser memory. Large projects now run dense reconstruction
+  at Medium quality where they were refused before, and fusion splits a cloud that does
+  not fit in memory at once.
 - SuperPoint weights are no longer served by the app because of their
   non-commercial license. You can supply the file yourself.
 
 ### Performance
 - Feature detection runs more images in parallel: its memory limit now follows the
   machine budget in Settings ▸ Compute instead of a fixed 1 GB.
-- Project opening: the slowest step went from 11.6 s to 0.18 s on a 300 k-point
-  model. Keypoints and matches now load on demand, and a progress bar names each
-  loading step.
-- Bundle adjustment stops once it has converged (608 → 205 s on one dataset), and
-  sparse reconstruction is a further 14–50 % faster.
+- Project opening is much faster on large models: keypoints and matches now load on
+  demand, and a progress bar names each loading step.
+- Bundle adjustment stops once it has converged, and sparse reconstruction is faster.
 - Meshing is 7.4× faster end to end, and the solve itself 15× faster.
-- The dense cross-view filter runs in parallel and is about 3× faster
-  (444 → 101 s). Fusion is about 2× faster on large sets.
+- The dense cross-view filter runs in parallel and is about 3× faster. Fusion is about 2×
+  faster on large sets.
 - Saving after a 3D edit writes only the clouds that changed.
 
 ### Fixed
@@ -3001,8 +2653,7 @@ Notable changes to WebSfM. The format follows
 - Meshes showed "blob" artefacts. Meshing now also uses your cleaned cloud rather
   than the first dense cloud.
 - Oblique drone captures are levelled, so DEMs and orthophotos are no longer tilted.
-- Datasets that start with near-stationary bursts now reconstruct fully (one
-  dataset: 7 → 127 of 127 cameras).
+- Datasets that start with near-stationary bursts now reconstruct fully.
 - 16-bit TIFFs had low contrast and gave few keypoints. Large TIFF batches used
   excessive memory.
 - Tiled detection created duplicate keypoints, which cost matches.

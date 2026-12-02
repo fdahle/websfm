@@ -83,7 +83,7 @@ you click.
 ## Session tuning
 `set` changes an internal tuning value that no dialog shows, for this session only:
 `set sfm.minPnpInlierRatio 0.5` prints the old and new value and applies to the next
-Sparse Model run. `sfm` holds the reconstruction knobs (`core/tuning.js` SFM_TUNING,
+Sparse Model run. `sfm` holds the reconstruction values (Debug ▸ Flags lists them all,
 including the [bundle adjustment](help:bundle-adjustment) solver under
 `sfm.baSolver.…`), `match` the matching ones. `set sfm` lists the keys and their
 values, `set` alone lists what you changed, `set sfm.minPnpInlierRatio default`

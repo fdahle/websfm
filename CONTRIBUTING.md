@@ -72,8 +72,9 @@ npm run check       # what CI checks: format:check, typecheck (with ESLint), uni
   only the bold headline and the first sentence, so write it in that order:
   - **a bold headline:** what a user can now do (`**Meshes in tiles.**`);
   - **one sentence:** how it works, in the user's terms and the app's labels;
-  - **then the detail and the evidence**, such as bench numbers, which only the Full
-    view shows.
+  - **then the detail**, in general terms, which only the Full view shows. The entry is
+    public: it names no test dataset, date, file or bench number. Put the measurements in
+    the commit message or pull request.
 
   Leave released sections alone; `npm run release` moves `[Unreleased]` under a new
   version (see [docs/development.md](docs/development.md#releases)).

@@ -22,7 +22,7 @@ not how it was tuned. A setting's guide section is a few sentences, about 80 wor
 most, because its hover box shows it whole: what it does, when to raise or lower it,
 what it costs. An article's introduction says what the operation makes and when to run
 it. Leave out the names of test datasets, bench numbers, dates and the history of a
-change: the evidence belongs in the CHANGELOG entry and
+change: the evidence belongs in the commit message and
 [docs/BENCHMARKS.md](BENCHMARKS.md), the algorithm in [docs/METHODS.md](METHODS.md),
 which leaves them out too (it may point to files and functions; the app does not). Call things by the names in
 [docs/terms.md](terms.md) (*dense cloud*, *checkpoint*, *keypoint* …), so a thing has
@@ -178,8 +178,9 @@ A change that makes a step faster or better either becomes a setting or doesn't:
 - **Trade-offs that only make sense together are one setting**, a preset such as Depth
   Maps ▸ Method (Full or Fast), not a checkbox per part.
 
-Say in the CHANGELOG entry what the measurement was, so the next person can tell which
-case it is.
+Say in the commit message what the measurement was, so the next person can tell which
+case it is; the CHANGELOG entry says in general terms which case it is (it is public, so no
+dataset names or numbers).
 
 ## Every dialog's frame
 
@@ -233,8 +234,8 @@ volume) is a workbench: it uses the same fields but no numbered steps.
    steps simply hold their fields and effects.
 6. **Quality cards:** where a dialog has a real quality-against-time ladder (resolution,
    density, the mosaic method), cards at the top set it (Fast · Balanced · Detailed, or
-   the dialog's own words); the card names say what they change, and the CHANGELOG
-   gives the measurement behind them.
+   the dialog's own words); the card names say what they change, and the commit
+   message gives the measurement behind them.
 7. **Fields:** what the source is (cloud, mesh, model) sits above the steps as a
    *Source* group. A select is `class="field-select"`: it is as wide as its longest
    option, not the dialog, like a number field is as wide as its number. A free-text

@@ -58,8 +58,10 @@ Rules that are easy to miss:
   stage with `key=value` settings); a new hand edit gets an entry in
   `core/help/consoleEdits.js` and its store call in `composables/useConsoleEnv.js`.
 - A user-visible change gets a CHANGELOG.md entry under `[Unreleased]`: a bold
-  headline, then one sentence in user terms, then any detail and evidence (Other ▸
-  What's New shows the first two alone). Never edit a released section or the version
+  headline, then one sentence in user terms, then any detail in general terms (Other ▸
+  What's New shows the first two alone). It is public text (below): the measurements go
+  in the commit message, docs/BENCHMARKS.md and, for the maintainer, under the same headline
+  in `dev/changelog-evidence.md` (private, not in the repo). Never edit a released section or the version
   by hand; `npm run release` cuts a release.
 - A saved project opens in every later version ([docs/project-format.md](docs/project-format.md)).
   A field added with a safe default changes nothing. Any other change to a saved
@@ -85,14 +87,15 @@ Rules that are easy to miss:
   COLMAP or ODM, not the maintainers. Say what a setting does and when to change it,
   briefly, in their terms. Use the names in [docs/terms.md](docs/terms.md).
 - Text the public reads stays generic: the app (guide, glossary, catalogues, tuning help),
-  README.md outside its results, docs/METHODS.md, docs/features.md. It never names a test
+  CHANGELOG.md (What's New shows it), README.md outside its results, docs/METHODS.md,
+  docs/features.md. It never names a test
   dataset or a camera block we ran ("on PUTI", "Casa Grande 1978"), a run or baseline ID, a
   date, a version's history ("before 0.9 …", "until 2026-11-27 the ticks were never sent")
   or a before-and-after number. Say the reason in general terms ("over a flat nadir block
-  the focal trades with the flying height"); a synthetic unit test may be named. The app
-  also names no file or function; METHODS.md may, as pointers. The evidence goes in the
-  CHANGELOG entry and docs/BENCHMARKS.md, which, with README's results table and
-  `scripts/bench/`, are the exceptions ([docs/conventions.md](docs/conventions.md) ▸ *Keep
+  the focal trades with the flying height"); a synthetic unit test may be named, except in
+  the CHANGELOG. The app and the CHANGELOG name no file or function; METHODS.md may, as
+  pointers. The evidence goes in the commit message and docs/BENCHMARKS.md, which, with
+  README's results table and `scripts/bench/`, are the exceptions ([docs/conventions.md](docs/conventions.md) ▸ *Keep
   the in-app help in step*).
 - The name is **WebSfM** in anything people read (UI text, messages, docs, help).
   Lowercase `websfm` stays only in identifiers: URLs, the repo and npm package, the

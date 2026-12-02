@@ -2212,8 +2212,8 @@ EGM96 at its own 15′ (1.6 MB), bilinear between nodes as PROJ reads it, which 
 differences along it), bicubic (Catmull–Rom) between nodes. Against every 2.5′ node (a
 fifth of them sampled), the 5′ bicubic read is 4.4 mm RMS, 1.8 cm at p99, 3.8 cm at p99.9
 and 0.22 m at worst (the Sierra Nevada de Santa Marta, where the geoid bends sharpest).
-The 15′ grid read bilinearly, shipped until 0.9, was 7.2 cm RMS, 30 cm at p99 and 2.5 m at
-worst there, and bicubic would not have saved it (5.1 cm, 1.6 m): the short wavelengths
+The 15′ grid read bilinearly is 7.2 cm RMS, 30 cm at p99 and 2.5 m at
+worst there, and bicubic does not save it (5.1 cm, 1.6 m): the short wavelengths
 EGM2008 adds are not in 15′ nodes. 5′ bilinear is 1.2 cm RMS, 0.45 m at worst. National and local
 height systems are recorded, never converted.
 
