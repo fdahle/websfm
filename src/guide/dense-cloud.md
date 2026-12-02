@@ -13,7 +13,8 @@ several maps agree on into a coloured [point cloud](help:point-cloud) with norma
 One point every N depth-map pixels. `1` keeps full density; a larger step gives a
 smaller cloud for previews or export. The **Light**, **Medium** and **Full** cards set
 it to 4, 2 and 1. If the cloud wouldn't fit the memory budget,
-fusion raises the step itself (up to 4 px) and says so.
+fusion raises the step itself (up to 4 px) and says so. Other dense clouds open in the
+project count against that budget: remove the ones you no longer need first.
 
 ## Auto thresholds
 <!-- param: auto default: On -->
@@ -69,7 +70,9 @@ remove walls in nadir blocks; 0 or 90 disables it.
 ## Remove isolated points
 <!-- param: removeIsolated  default: on -->
 Drops weakly supported points with almost no neighbours, typically lone flyers from
-sky or vegetation. Turn it off only if a thin structure such as a wire loses points.
+sky or vegetation. Neighbours are looked for as far apart as the points are spaced, so a
+coarser Point density doesn't thin the cloud further. Turn it off only if a thin
+structure such as a wire loses points.
 
 ## Replace the main dense cloud
 <!-- param: replaceMain default: Off -->

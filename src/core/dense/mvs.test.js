@@ -624,6 +624,86 @@ describe('createVoxelAccumulator (streaming fusion merge)', () => {
   })
 })
 
+describe('filterIsolated with a sample step (group)', () => {
+  // A surface sampled every g px lands about g merge cells apart: a real surface cell then
+  // has no occupied cell among its 26 neighbours, and the plain test drops the surface.
+  const g = 4
+  const boundsOf = (pts) => ({
+    minX: Math.min(...pts.map((p) => p.x)),
+    minY: Math.min(...pts.map((p) => p.y)),
+    minZ: Math.min(...pts.map((p) => p.z)),
+    maxX: Math.max(...pts.map((p) => p.x)),
+    maxY: Math.max(...pts.map((p) => p.y)),
+    maxZ: Math.max(...pts.map((p) => p.z)),
+  })
+  const surface = []
+  for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) surface.push({ x: g * i + 1.3, y: g * j + 2.6, z: 0.5 })
+  const lone = { x: 300.5, y: 300.5, z: 300.5 }
+  const survivors = (acc) => {
+    const flat = acc.finalizeFlat()
+    const out = new Set()
+    for (let o = 0; o < flat.length; o += 6) out.add(`${flat[o].toFixed(3)},${flat[o + 1].toFixed(3)}`)
+    return out
+  }
+
+  it('the plain test drops a surface sampled every 4 cells; grouped by 4 keeps it and still drops the lone cell', () => {
+    const pts = [...surface, lone]
+    const plain = createVoxelAccumulator(1.0, boundsOf(pts))
+    for (const p of pts) plain.add(p.x, p.y, p.z, 1, 1, 1)
+    expect(plain.filterIsolated({ radius: 1, minNeighbors: 2, maxSupport: 2 })).toBe(pts.length)
+    const grouped = createVoxelAccumulator(1.0, boundsOf(pts))
+    for (const p of pts) grouped.add(p.x, p.y, p.z, 1, 1, 1)
+    expect(grouped.filterIsolated({ radius: 1, minNeighbors: 2, maxSupport: 2, group: g })).toBe(1)
+    const kept = survivors(grouped)
+    expect(kept.size).toBe(surface.length)
+    expect(kept.has(`${lone.x.toFixed(3)},${lone.y.toFixed(3)}`)).toBe(false)
+  })
+
+  it('group 1 is the plain test', () => {
+    const block = []
+    for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) block.push({ x: x + 0.5, y: y + 0.5, z: 0.5 })
+    const pts = [...block, { x: 2.5, y: 4.5, z: 0.5 }, lone] // one cell two away from the block, one far
+    const a = createVoxelAccumulator(1.0, boundsOf(pts)),
+      b = createVoxelAccumulator(1.0, boundsOf(pts))
+    for (const p of pts) (a.add(p.x, p.y, p.z, 1, 1, 1), b.add(p.x, p.y, p.z, 1, 1, 1))
+    expect(a.filterIsolated({ radius: 1, minNeighbors: 2, maxSupport: 2, group: 1 })).toBe(2)
+    expect(b.filterIsolated({ radius: 1, minNeighbors: 2, maxSupport: 2 })).toBe(2)
+    expect(survivors(a)).toEqual(survivors(b))
+  })
+
+  it('slabs with a halo of (radius + 1)·g − 1 cells decide every cell as one pass does', () => {
+    // A sampled surface with holes, plus scattered flyers, cut into slabs along x whose
+    // edges fall at every offset from the g-cell grid.
+    let seed = 7
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648
+    const pts = surface.filter(() => rnd() > 0.3)
+    for (let k = 0; k < 60; k++) pts.push({ x: rnd() * 48, y: rnd() * 48, z: 0.5 + Math.floor(rnd() * 3) * 4 })
+    // Each slab's accumulator on its own points' bounds, as fusion builds them.
+    const fill = (keep) => {
+      const mine = pts.filter((p) => keep(Math.floor(p.x)))
+      const acc = createVoxelAccumulator(1.0, boundsOf(mine))
+      for (const p of mine) acc.add(p.x, p.y, p.z, 1, 1, 1)
+      return acc
+    }
+    const whole = fill(() => true)
+    whole.filterIsolated({ radius: 1, minNeighbors: 2, maxSupport: 2, group: g })
+    const expected = survivors(whole)
+    const halo = 2 * g - 1
+    for (const width of [5, 7, 13]) {
+      const got = new Set()
+      for (let lo = 0; lo < 50; lo += width) {
+        const hi = lo + width
+        const acc = fill((ix) => ix >= lo - halo && ix < hi + halo)
+        const within = { axis: 0, lo, hi }
+        acc.filterIsolated({ radius: 1, minNeighbors: 2, maxSupport: 2, within, group: g })
+        acc.restrict(within)
+        for (const k of survivors(acc)) got.add(k)
+      }
+      expect(got).toEqual(expected)
+    }
+  })
+})
+
 describe('createVoxelAccumulator index', () => {
   it('grows its slot arrays and hash table from a tiny capacity without losing cells', () => {
     // 50k distinct cells from capacity 16 forces many slot doublings and table rehashes;

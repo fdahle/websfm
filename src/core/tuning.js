@@ -1349,6 +1349,8 @@ export const DENSE_TUNING = {
   // Only low-support cells are tested (a ≥3-pixel cell is never a floater), so this stays
   // O(noise tail). A tested cell survives if ≥ isolatedMinNeighbors of its 26 (radius 1)
   // neighbour cells are occupied; otherwise it's a lone flyer (sky/vegetation) and dropped.
+  // At a Point density step above 1 px the cells are judged step times as large, since the
+  // samples land that far apart.
   isolatedRadius: 1, // neighbour search radius in cells (26-neighbourhood)
   isolatedMinNeighbors: 2, // min occupied neighbours to keep a low-support cell
   isolatedMaxSupport: 2, // only cells with ≤ this many contributing pixels are tested

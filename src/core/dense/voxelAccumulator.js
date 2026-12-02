@@ -211,6 +211,97 @@ export function createVoxelAccumulator(cellSize, bounds, { capacity = 1024 } = {
     const a = cellIndex(s, axis)
     return a >= lo && a < hi
   }
+  // filterIsolated with `group` g > 1: count the occupied cells per g-cell (an
+  // open-addressing table of packed g-cell keys, a Map for the rare cell outside the padded
+  // g-grid), then sum the (2r+1)³ g-cells around each tested cell. Freed before the cloud
+  // is finalized, so it stays under the accumulator's finalize peak (60 + 27 B a cell).
+  const filterIsolatedGrouped = ({ radius, minNeighbors, maxSupport, within, g }) => {
+    const pad = radius + 1
+    const cbx = Math.floor(bx / g) - pad,
+      cby = Math.floor(by / g) - pad,
+      cbz = Math.floor(bz / g) - pad
+    const cnx = Math.ceil(nx / g) + 2 * pad + 1,
+      cny = Math.ceil(ny / g) + 2 * pad + 1,
+      cnz = Math.ceil(nz / g) + 2 * pad + 1
+    // A slot's g-cell, relative to (cbx, cby, cbz).
+    const gcell = (s) => {
+      const key = keyOf[s]
+      let dix, diy, diz
+      if (key >= 0) {
+        diz = key % nz
+        diy = Math.floor(key / nz) % ny
+        dix = Math.floor(key / (nz * ny))
+      } else {
+        if (!overflowKeyOf || overflowKeyOf.size !== overflow.size)
+          overflowKeyOf = new Map([...overflow].map(([k, v]) => [v, k]))
+        ;[dix, diy, diz] = overflowKeyOf.get(s).split(',').map(Number)
+      }
+      return [Math.floor((dix + bx) / g) - cbx, Math.floor((diy + by) / g) - cby, Math.floor((diz + bz) / g) - cbz]
+    }
+    const inG = (x, y, z) => x >= 0 && x < cnx && y >= 0 && y < cny && z >= 0 && z < cnz
+    let gsize = 16
+    while (gsize < (2 * n) / g) gsize *= 2
+    let gkeys = localArray(Float64Array, gsize).fill(-1),
+      gcnt = localArray(Uint32Array, gsize),
+      gused = 0
+    const gfind = (key) => {
+      const hi = Math.floor(key / 4294967296)
+      let i = mix32(mix32(hi) ^ (key - hi * 4294967296)) & (gsize - 1)
+      while (gkeys[i] !== -1 && gkeys[i] !== key) i = (i + 1) & (gsize - 1)
+      return i
+    }
+    const gout = new Map()
+    const gadd = (key) => {
+      let i = gfind(key)
+      if (gkeys[i] === -1) {
+        if (2 * (gused + 1) > gsize) {
+          const ok = gkeys,
+            oc = gcnt
+          gsize *= 2
+          gkeys = localArray(Float64Array, gsize).fill(-1)
+          gcnt = localArray(Uint32Array, gsize)
+          for (let j = 0; j < ok.length; j++)
+            if (ok[j] !== -1) {
+              const k = gfind(ok[j])
+              gkeys[k] = ok[j]
+              gcnt[k] = oc[j]
+            }
+          i = gfind(key)
+        }
+        gkeys[i] = key
+        gused++
+      }
+      gcnt[i]++
+    }
+    const gat = (x, y, z) => {
+      if (!inG(x, y, z)) return gout.get(`${x},${y},${z}`) ?? 0
+      const i = gfind((x * cny + y) * cnz + z)
+      return gkeys[i] === -1 ? 0 : gcnt[i]
+    }
+    for (let s = 0; s < n; s++) {
+      if (cnt[s] === 0) continue
+      const [x, y, z] = gcell(s)
+      if (inG(x, y, z)) gadd((x * cny + y) * cnz + z)
+      else gout.set(`${x},${y},${z}`, (gout.get(`${x},${y},${z}`) ?? 0) + 1)
+    }
+    const drop = []
+    for (let s = 0; s < n; s++) {
+      if (cnt[s] === 0 || cnt[s] > maxSupport || (within && !inRange(s, within))) continue
+      const [x, y, z] = gcell(s)
+      let neigh = -1 // itself
+      search: for (let dx = -radius; dx <= radius; dx++)
+        for (let dy = -radius; dy <= radius; dy++)
+          for (let dz = -radius; dz <= radius; dz++) {
+            neigh += gat(x + dx, y + dy, z + dz)
+            if (neigh >= minNeighbors) break search
+          }
+      if (neigh < minNeighbors) drop.push(s)
+    }
+    gkeys = gcnt = null
+    for (const s of drop) cnt[s] = 0
+    removed += drop.length
+    return drop.length
+  }
   return {
     // Normals (nx,ny,nz) are optional (world-space, unit) — omitted callers still
     // get the exact same cells/averages for the 6-float wire format.
@@ -279,7 +370,13 @@ export function createVoxelAccumulator(cellSize, bounds, { capacity = 1024 } = {
     // cell zeroed earlier change a later cell's verdict, a chain no fixed halo bounds.
     // `within` ({ axis, lo, hi }) tests only the cells in that cell-index range; the
     // rest still count as neighbours.
-    filterIsolated({ radius = 1, minNeighbors = 2, maxSupport = 2, within = null } = {}) {
+    // `group` g > 1 judges on cells g times as large: the occupied cells in the (2·radius+1)³
+    // block of g-cells around a cell's own (origin-anchored, so slabs agree), less itself.
+    // Fusion passes its sample step: pixels sampled every g px land about g cells apart, so
+    // the one-cell neighbourhood of a real surface cell is mostly empty and the plain test
+    // drops it. g = 1 is the plain test. A slab needs a halo of (radius + 1)·g − 1 cells.
+    filterIsolated({ radius = 1, minNeighbors = 2, maxSupport = 2, within = null, group = 1 } = {}) {
+      if (group > 1) return filterIsolatedGrouped({ radius, minNeighbors, maxSupport, within, g: Math.round(group) })
       const drop = []
       for (let s = 0; s < n; s++) {
         const key = keyOf[s]

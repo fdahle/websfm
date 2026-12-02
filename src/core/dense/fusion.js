@@ -730,6 +730,8 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
         minNeighbors: DENSE_TUNING.isolatedMinNeighbors,
         maxSupport: DENSE_TUNING.isolatedMaxSupport,
         within,
+        // Judged on step-sized cells: samples every `step` px land about `step` cells apart.
+        group: step,
       })
     }
     if (within) acc.restrict(within)

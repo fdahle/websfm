@@ -869,7 +869,10 @@ function* planSteps(maps, opts, onLog, hooks) {
     }
     meanHalo = Math.ceil((1.5 * depthTolRel * far) / mergeCell) + 1
   }
-  const halo = tiled ? Math.max(removeIsolated ? DENSE_TUNING.isolatedRadius : 0, meanHalo) : 0
+  // The isolated-cell test judges on cells `step` merge cells wide (voxelAccumulator.js
+  // filterIsolated `group`): its block reaches (radius + 1)·step − 1 cells past a cell.
+  const isoHalo = removeIsolated ? (DENSE_TUNING.isolatedRadius + 1) * Math.max(1, Math.round(step)) - 1 : 0
+  const halo = tiled ? Math.max(isoHalo, meanHalo) : 0
   // A slab visits only the maps with a pixel past the cost gate that lands in it or
   // its halo; a map with none is visited once, by the first slab, for the cull
   // accounting. With each map's slice corners a slab's visit list is its whole

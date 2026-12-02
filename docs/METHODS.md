@@ -1714,10 +1714,15 @@ opt-out):
   `cos(maxIncidenceDeg)` (thins vegetation shells; view-direction fallback normals are
   inert);
 - **isolated cells**: drops lone low-support voxel cells whose 26-neighbourhood is nearly
-  empty (fusion flyers), each judged against the unfiltered occupancy.
+  empty (fusion flyers), each judged against the unfiltered occupancy. At a sample step
+  s > 1 px the samples land about s merge cells apart, so the occupancy is counted on cells
+  s times as large, anchored at the origin, and a cell needs its neighbours among the 27 of
+  those around its own (`voxelAccumulator.js` `filterIsolated` `group`); at s = 1 that is
+  the 26-neighbourhood.
 
 The result is independent of cell order, so a large cloud is fused in **slabs** along the
-long axis (one slab's accumulator resident, one-cell halo) and gives the identical cloud.
+long axis (one slab's accumulator resident, a halo of (radius + 1)·s − 1 cells: one cell at
+step 1) and gives the identical cloud.
 The accumulator and a cloud past 2 GiB live in WebAssembly memories (`core/bigArray.js`),
 outside Chrome's 2 GiB per-ArrayBuffer cap and 16 GiB per-tab pool: with Memory64 an
 accumulator holds 2³⁰ cells and a cloud ~1.4 G points. The slabs, and the cloud they are
