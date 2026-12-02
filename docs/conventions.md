@@ -22,8 +22,9 @@ not how it was tuned. A setting's guide section is a few sentences, about 80 wor
 most, because its hover box shows it whole: what it does, when to raise or lower it,
 what it costs. An article's introduction says what the operation makes and when to run
 it. Leave out the names of test datasets, bench numbers, dates and the history of a
-change: the evidence belongs in the CHANGELOG entry, the algorithm in
-[docs/METHODS.md](METHODS.md). Call things by the names in
+change: the evidence belongs in the CHANGELOG entry and
+[docs/BENCHMARKS.md](BENCHMARKS.md), the algorithm in [docs/METHODS.md](METHODS.md),
+which leaves them out too (it may point to files and functions; the app does not). Call things by the names in
 [docs/terms.md](terms.md) (*dense cloud*, *checkpoint*, *keypoint* …), so a thing has
 one name wherever a user meets it.
 

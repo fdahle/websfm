@@ -83,10 +83,17 @@ Rules that are easy to miss:
   websfm.app/v/<version>/ (CI ▸ `deploy`). Don't push, and never push a tag, unless asked.
 - Write UI text and help for the users: people who know photogrammetry from Metashape,
   COLMAP or ODM, not the maintainers. Say what a setting does and when to change it,
-  briefly, in their terms. Never name a test dataset, a bench number or a date in the
-  app; the evidence goes in CHANGELOG.md, the method detail in docs/METHODS.md
-  ([docs/conventions.md](docs/conventions.md) ▸ *Keep the in-app help in step*). Use the names
-  in [docs/terms.md](docs/terms.md).
+  briefly, in their terms. Use the names in [docs/terms.md](docs/terms.md).
+- Text the public reads stays generic: the app (guide, glossary, catalogues, tuning help),
+  README.md outside its results, docs/METHODS.md, docs/features.md. It never names a test
+  dataset or a camera block we ran ("on PUTI", "Casa Grande 1978"), a run or baseline ID, a
+  date, a version's history ("before 0.9 …", "until 2026-11-27 the ticks were never sent")
+  or a before-and-after number. Say the reason in general terms ("over a flat nadir block
+  the focal trades with the flying height"); a synthetic unit test may be named. The app
+  also names no file or function; METHODS.md may, as pointers. The evidence goes in the
+  CHANGELOG entry and docs/BENCHMARKS.md, which, with README's results table and
+  `scripts/bench/`, are the exceptions ([docs/conventions.md](docs/conventions.md) ▸ *Keep
+  the in-app help in step*).
 - The name is **WebSfM** in anything people read (UI text, messages, docs, help).
   Lowercase `websfm` stays only in identifiers: URLs, the repo and npm package, the
   `.websfm` extension, storage, cache and lock keys, file names.
