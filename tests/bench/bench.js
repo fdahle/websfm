@@ -1050,9 +1050,12 @@ window.bench = {
 
   // Remove every dense cloud and mesh but the main dense cloud (and the meshes when
   // `meshes`), so a bench project that repeated runs filled with clouds is measured as a
-  // user's would be. → { removed: [names], kept: [names] }
-  async pruneclouds({ meshes = false } = {}) {
-    const main = recon.mainDenseCloud?.id
+  // user's would be. `all`: the main dense cloud too. A reopened profile that fuses again
+  // needs it: every dense cloud open in the tab comes off fusion's memory budget, which
+  // then raises the sample step by itself (a different cloud from the same settings).
+  // → { removed: [names], kept: [names] }
+  async pruneclouds({ meshes = false, all = false } = {}) {
+    const main = all ? null : recon.mainDenseCloud?.id
     const drop = recon.clouds.filter((c) => (c.kind === 'dense' && c.id !== main) || (c.kind === 'mesh' && !meshes))
     for (const c of drop) recon.removeCloud(c.id)
     await new Promise((r) => setTimeout(r, 3000)) // the save it schedules
@@ -1361,8 +1364,12 @@ window.bench = {
         await (kind === 'keypoints' ? ex.exportKeypoints() : ex.exportMatches())
         return { seconds: (performance.now() - t0) / 1000 }
       }
+      // Unnamed: the newest computed cloud, the one this run made. A reopened profile still
+      // holds the clouds of the runs before it, first in the list.
       const target = cloud
-        ? recon.clouds.find((c) => c.kind === cloud && (cloudName ? c.name === cloudName : !c.imported && !c.derived))
+        ? recon.clouds.findLast(
+            (c) => c.kind === cloud && (cloudName ? c.name === cloudName : !c.imported && !c.derived),
+          )
         : null
       if (cloud && !target) throw new Error(`exportRun: no ${cloud} cloud`)
       // 3D Tiles writes the selected mesh or cloud: the named one is selected first.
@@ -1873,6 +1880,7 @@ window.bench = {
         confidence: c.confidence,
         tile: c.tile,
         ...(c.widened ? { widened: true } : {}),
+        ...(c.offStable ? { offStable: true } : {}),
       })),
       coverage,
       terrain: result.terrain ?? null,
@@ -1883,6 +1891,7 @@ window.bench = {
       refined: !!result.refined,
       candidates: candidates.length,
       offStable: kept?.rejected ?? null,
+      offStableKept: kept?.kept ?? null,
       chosen: chosen.length,
       heights: filled,
       added,

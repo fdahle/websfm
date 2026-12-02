@@ -37,6 +37,10 @@ reaching the GPU*). The traps below each cost a run before they were written dow
   CMakeLists forces `-std=c++11`; change it to `-std=c++17` (the conda env `eth3d-eval`).
 - A copied `"profile"` opens its project only on the port it was saved on (storage is per
   origin, port included): a `reopen` on another port fails with "project.json missing".
+- Every heavy job (a bench, Python over a dense cloud or DEM, a script that starts Docker)
+  runs in `systemd-run --user --scope -q -p MemoryMax=40G -p MemorySwapMax=0 <cmd>`, a
+  one-off background command too: in VS Code's cgroup, a job that fills RAM gets the whole of
+  VS Code (and the Claude session) killed by systemd-oomd.
 - `systemd-run --scope` runs a bench outside the unit that started it: stopping that unit
   leaves the bench running; kill the bench's node process too. And never wait with
   `until ! pgrep -f "<pattern>"`: the waiting shell's own command line matches, so it never ends.
@@ -44,3 +48,8 @@ reaching the GPU*). The traps below each cost a run before they were written dow
   each raster picks a pixel up to (F−1)/2 source cells off its block's centre, so two DEMs
   with different origins come out misregistered by metres, which fakes a horizontal shift
   and inflates the error on slopes. Sample full-resolution windows, bilinear onto one grid.
+- A `reopen` profile keeps every run's dense cloud. The next run's fusion counts them
+  against its memory and drops to a coarser step (fewer points), so runs in sequence are
+  not comparable: put `pruneclouds` after `reopen` with `"pruneclouds": { "all": true }`
+  (without it the main dense cloud stays open). `export:dense` without `cloudName` takes
+  the newest computed cloud.
