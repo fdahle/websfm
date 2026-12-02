@@ -2004,6 +2004,28 @@ window.bench = {
         (r) =>
           `${r.name} ${r.role}: dE ${r.dx.toFixed(2)} dN ${r.dy.toFixed(2)} dU ${r.dz.toFixed(2)} m (${r.viewCount} views)`,
       ),
+      // The same rows as data, with where each point is (its entered E/N/U) and, for a
+      // control point, its residual when left out of the fit: to map where a block bends.
+      table: ok.map((r) => {
+        const g = gcpsStore.gcps.find((x) => x.id === r.gcpId)
+        const f = (v) => (v == null ? null : +v.toFixed(3))
+        return {
+          name: r.name,
+          role: r.role,
+          x: g?.x ?? null,
+          y: g?.y ?? null,
+          z: g?.z ?? null,
+          views: r.viewCount,
+          dE: f(r.dx),
+          dN: f(r.dy),
+          dU: f(r.dz),
+          normalized: f(r.normalized),
+          looE: f(r.looDx),
+          looN: f(r.looDy),
+          looU: f(r.looDz),
+          looNormalized: f(r.looNormalized),
+        }
+      }),
     }
   },
   // The DEM as a GeoTIFF (NaN → -9999), base64 in chunks for the runner. A DEM past one
