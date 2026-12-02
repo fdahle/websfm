@@ -10,6 +10,8 @@ import {
   metresToCrsUnits,
   crsTransformProblem,
   crsDatumFallback,
+  crsAxisProblem,
+  crsAxisReason,
   heightUnitFactor,
   datumTransformation,
 } from './crs.js'
@@ -201,6 +203,37 @@ describe('crsTransformProblem', () => {
     expect(crsTransformProblem('EPSG:22521')).toEqual({ grid: 'CA7072_003.gsb' })
     await ensureProjection('EPSG:32632')
     expect(crsTransformProblem('EPSG:32632')).toBeNull()
+  })
+})
+
+describe('crsAxisProblem', () => {
+  it('refuses a CRS whose axes point west and south, and names the east/north twin', async () => {
+    // EPSG:2053 (Lo29) as epsg-index defines it. GDAL reads 28.5°E 26°S there as westing
+    // +50,059 m, southing +2,876,930 m (gdaltransform); proj4 without its axis order gives
+    // the same numbers negated, so a file written or read that way lands mirrored.
+    await ensureProjection('EPSG:2053', {
+      name: 'Hartebeesthoek94 / Lo29',
+      def: '+proj=tmerc +axis=wsu +lat_0=0 +lon_0=29 +k=1 +x_0=0 +y_0=0 +ellps=WGS84 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs +type=crs',
+      worldExtent: [27.99, -33.03, 30.01, -22.13],
+    })
+    const [x, y] = transform([28.5, -26], 'EPSG:4326', 'EPSG:2053')
+    expect(Math.sign(x) * Math.sign(y)).toBe(1) // both negated: −50,059, −2,876,930
+    expect(Math.abs(Math.abs(x) - 50059.25)).toBeLessThan(0.1)
+    expect(crsAxisProblem('EPSG:2053')).toEqual({ axis: 'wsu', alternative: null })
+    expect(crsAxisReason('EPSG:2053')).toMatch(/west and south.*UTM zone/)
+
+    await ensureProjection('EPSG:5513', {
+      name: 'S-JTSK / Krovak',
+      def: '+proj=krovak +axis=swu +lat_0=49.5 +lon_0=24.8333333333333 +alpha=30.2881397527778 +k=0.9999 +x_0=0 +y_0=0 +ellps=bessel +towgs84=589,76,480,0,0,0,0 +units=m +no_defs +type=crs',
+      worldExtent: [12.09, 47.73, 22.56, 51.06],
+    })
+    expect(crsAxisProblem('EPSG:5513')).toEqual({ axis: 'swu', alternative: 'EPSG:5514' })
+    expect(crsAxisReason('EPSG:5513')).toMatch(/Use EPSG:5514/)
+
+    await ensureProjection('EPSG:32632')
+    expect(crsAxisProblem('EPSG:32632')).toBeNull()
+    expect(crsAxisProblem('EPSG:4326')).toBeNull()
+    expect(crsAxisReason('EPSG:32632')).toBeNull()
   })
 })
 

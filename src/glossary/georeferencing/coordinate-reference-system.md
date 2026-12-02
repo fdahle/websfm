@@ -32,6 +32,12 @@ become unusable near the poles, and a default assumption of "WGS84 or UTM"
 silently breaks Antarctic projects. WebSfM takes an arbitrary proj4 or EPSG
 definition instead of a fixed list.
 
+**Two kinds are refused.** A CRS whose datum shift needs a grid file WebSfM does
+not have would turn every coordinate into nothing. A CRS whose axes point west and
+south (the South African Lo zones, S-JTSK in its original Krovak form) would come
+out mirrored, since WebSfM works in east and north: use the same system in east and
+north instead (S-JTSK / Krovak East North, EPSG:5514), or the area's UTM zone.
+
 **Vertical is a separate question from horizontal.** A height is only meaningful
 relative to a stated [vertical datum](help:vertical-datum) — an ellipsoid, or a geoid
 model — and the two can differ by tens of metres. Imported reference elevation data therefore

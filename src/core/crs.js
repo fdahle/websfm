@@ -485,6 +485,41 @@ export function crsTransformProblem(code) {
   return { grid: grids.find((g) => !g.startsWith('@')) ?? null }
 }
 
+// Whether `code` (ensured) counts its axes other than east, north, up: the South African
+// Lo zones (`+axis=wsu`: westing, southing) and S-JTSK / Krovak (`swu`). proj4 ignores the
+// axis order unless asked, so WebSfM computes such a CRS as easting/northing while GIS
+// software (GDAL, QGIS) reads the same numbers in the CRS's own axes: every coordinate
+// written or read would be mirrored. `swu` is also left-handed, which a georeference
+// (a similarity) cannot hold. → null, or { axis, alternative } (an EPSG code in east,
+// north order for the same system, or null when there is none).
+const ENU_TWIN = { 'EPSG:5513': 'EPSG:5514', 'EPSG:2065': 'EPSG:5221', 'EPSG:8352': 'EPSG:8353' }
+export function crsAxisProblem(code) {
+  let axis
+  try {
+    axis = proj4.defs(code)?.axis
+  } catch {
+    return null
+  }
+  if (!axis || axis === 'enu') return null
+  return { axis, alternative: ENU_TWIN[code] ?? null }
+}
+
+// The reason a CRS with another axis order cannot be used, for the place it was chosen
+// or read (crsAxisProblem). English, as the rest of the CRS picker's messages.
+export function crsAxisReason(code) {
+  const p = crsAxisProblem(code)
+  if (!p) return null
+  const dirs = { e: 'east', w: 'west', n: 'north', s: 'south' }
+  const order = [...p.axis.slice(0, 2)].map((c) => dirs[c] ?? c).join(' and ')
+  return (
+    `${code} counts its coordinates ${order}; WebSfM works in east and north only, so every coordinate ` +
+    'would come out mirrored. ' +
+    (p.alternative
+      ? `Use ${p.alternative}, the same system in east and north.`
+      : 'Choose a CRS in east and north for the same area, such as its UTM zone.')
+  )
+}
+
 /** The proj4 definition `ensureProjection(code)` registered, or null. */
 export function projDefinition(code) {
   return defStrings.get(code) ?? null

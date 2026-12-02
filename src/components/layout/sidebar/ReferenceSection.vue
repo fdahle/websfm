@@ -4,6 +4,7 @@ import { storeToRefs } from 'pinia'
 import { useExternalStore } from '../../../stores/useExternalStore.js'
 import { useFootprintsStore } from '../../../stores/useFootprintsStore.js'
 import { vectorSection } from '../../../core/products/vectorLayers.js'
+import { crsAxisReason } from '../../../core/crs.js'
 import CloudRows from './CloudRows.vue'
 import VectorRows from './VectorRows.vue'
 import { useContextMenu } from '../../../composables/useContextMenu.js'
@@ -51,7 +52,7 @@ const mapBlocker = (r) =>
   !r.crs
     ? 'No coordinate system: the map cannot place it (double-click opens it in its own tab)'
     : r.crsUnresolved
-      ? `Its coordinate system (${r.crs}) could not be resolved`
+      ? (crsAxisReason(r.crs) ?? `Its coordinate system (${r.crs}) could not be resolved`)
       : !r.previewDataUrl
         ? 'No preview image yet'
         : ''

@@ -1,6 +1,13 @@
 <script setup>
 import { ref, computed, watch, useId, onBeforeUnmount } from 'vue'
-import { CRS_CATALOG, crsInfo, ensureProjection, crsTransformProblem, crsDatumFallback } from '../../core/crs.js'
+import {
+  CRS_CATALOG,
+  crsInfo,
+  ensureProjection,
+  crsTransformProblem,
+  crsDatumFallback,
+  crsAxisReason,
+} from '../../core/crs.js'
 import { showToast } from '../../composables/useToasts.js'
 import { loadCrsRegistry, searchCrsRecords } from '../../core/crsRegistry.js'
 
@@ -141,6 +148,10 @@ async function choose(record) {
           'which WebSfM does not have, so every coordinate would be lost. Choose the same area in a modern datum ' +
           '(ETRS89, NAD83, GDA2020, NZGD2000) or UTM.',
       )
+    // Axes west/south (Lo zones, S-JTSK Krovak): computed as east/north, they would mirror
+    // every coordinate a GIS reads or writes.
+    const axisReason = crsAxisReason(record.code)
+    if (axisReason) throw new Error(axisReason)
     // Show the current value until the parent takes the new one (the modelValue
     // watch relabels): it may ask first, and a cancel must not leave the field
     // naming a CRS the project does not have.

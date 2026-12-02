@@ -1,7 +1,7 @@
 import { ref, shallowRef, computed } from 'vue'
 import { defineStore, storeToRefs } from 'pinia'
 import { useLog } from '../composables/useLog.js'
-import { ensureProjection } from '../core/crs.js'
+import { crsAxisProblem, ensureProjection } from '../core/crs.js'
 import { prepareRasterCog } from '../workers/computeClient.js'
 import * as opfs from '../utils/opfs.js'
 import { createDocumentSaver } from '../utils/documentSaver.js'
@@ -173,6 +173,12 @@ export const useExternalStore = registerProjectStore(
       }
       try {
         await ensureProjection(meta.crs)
+        // Axes west/south (crsAxisProblem): read as east/north it would land mirrored, so
+        // it stays off the map and unsampled, as an unknown CRS does.
+        if (crsAxisProblem(meta.crs)) {
+          meta.crsUnresolved = true
+          return false
+        }
         delete meta.crsUnresolved
         return true
       } catch {
