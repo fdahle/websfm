@@ -45,7 +45,7 @@ export function depthMapEffects(s, { registered = 0, nativeLong = 0, sceneType =
     : `${plural(registered, 'depth map')}, one per registered image, at up to ${fmtCount(maxDim)} px on the long ` +
       `side (${how}). Each is matched against up to ${plural(s.maxSources, 'neighbour')} sharing the most tie ` +
       `points; per pixel, ${k} are averaged. If that does not fit the memory budget (Settings ▸ Compute), the ` +
-      'run steps down a quality and says so.'
+      'run works at the largest size that does, and says so.'
 
   const d = 2 * s.window + 1
   const full = resolveDepthMethod(s.method, gpu) === 'full'

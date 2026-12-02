@@ -247,18 +247,34 @@ describe('quality presets & derived params (Step 3)', () => {
     expect(qualityToMaxDim('ultra', 8000)).toBe(8000) // full
   })
 
-  it('fitDepthQuality keeps the requested level when it fits and steps down when not', () => {
+  it('fitDepthQuality keeps the requested size when it fits, else the largest size that does', () => {
     // Four 2 : 1 KH-9-like frames of 16k × 8k native, GPU, streamed maps.
     const sizes = Array(4).fill({ width: 16000, height: 8000 })
     const GiB = 1024 ** 3
     const big = fitDepthQuality({ quality: 'high', sizes, budget: 64 * GiB, backend: 'gpu' })
-    expect(big).toMatchObject({ quality: 'high', maxDim: 8000, steps: 0 })
+    expect(big).toMatchObject({ quality: 'high', maxDim: 8000, reduced: false })
     // High needs ≈ 3.5 GB of real pixels here (the maxDim² bound said ≈ 7 GB).
     expect(big.proj.total / GiB).toBeGreaterThan(3)
     expect(big.proj.total / GiB).toBeLessThan(4)
-    const tight = fitDepthQuality({ quality: 'high', sizes, budget: 2 * GiB, backend: 'gpu' })
-    expect(tight).toMatchObject({ quality: 'medium', maxDim: 4000, steps: 1 })
-    expect(tight.proj.total).toBeLessThanOrEqual(2 * GiB)
+    // A budget High misses: the size lands between Medium's 4,000 px and High's 8,000 px,
+    // fits, and 50 px more would not.
+    const fits = (maxDim, budget) =>
+      fitDepthQuality({
+        quality: 'ultra',
+        sizes: sizes.map(() => ({ width: maxDim, height: maxDim / 2 })),
+        budget,
+        backend: 'gpu',
+      })?.reduced === false
+    const tight = fitDepthQuality({ quality: 'high', sizes, budget: 2.5 * GiB, backend: 'gpu' })
+    expect(tight.quality).toBe('high')
+    expect(tight.reduced).toBe(true)
+    expect(tight.maxDim).toBeGreaterThan(4000)
+    expect(tight.maxDim).toBeLessThan(8000)
+    expect(tight.maxDim % 50).toBe(0)
+    expect(tight.proj.total).toBeLessThanOrEqual(2.5 * GiB)
+    expect(fits(tight.maxDim, 2.5 * GiB)).toBe(true)
+    expect(fits(tight.maxDim + 50, 2.5 * GiB)).toBe(false)
+    // Below Low's size nothing is tried: the run refuses rather than make useless maps.
     expect(fitDepthQuality({ quality: 'high', sizes, budget: 1, backend: 'gpu' })).toBeNull()
   })
 

@@ -18,8 +18,8 @@ cross-view check before fusion.
 <!-- param: quality  default: Medium -->
 **Medium** works at a quarter of the native resolution and is the normal start. **Low**
 is a preview; **High** and **Ultra** keep finer detail at a steep cost in time and
-memory. If the quality doesn't fit the memory budget, the run steps down to one that
-does.
+memory. If the quality doesn't fit the memory budget, the run works at the largest size
+that does and says so in the log.
 
 ## Working resolution override
 <!-- param: maxDim  default: auto -->

@@ -335,15 +335,15 @@ export function createDepthRun({
             full: resolved.planarPrior || resolved.geomPass,
           })
         const fit = plan(resolved.quality, budget)
-        if (fit?.steps > 0) {
+        if (fit?.reduced) {
           log(
-            `Quality '${resolved.quality}' would need ≈ ${formatBytes(plan(resolved.quality, Infinity).proj.total)} ` +
-              `against the ${formatBytes(budget)} budget — using '${fit.quality}' (≤${fit.maxDim}px, ≈ ${formatBytes(fit.proj.total)}). ` +
-              'Raise the memory budget (Settings ▸ Compute) to keep the higher quality.',
+            `Quality '${resolved.quality}' at ${resolved.maxDim.toLocaleString('en')} px would need ≈ ` +
+              `${formatBytes(plan(resolved.quality, Infinity).proj.total)} against the ${formatBytes(budget)} budget — ` +
+              `working at ${fit.maxDim.toLocaleString('en')} px, the largest size that fits (≈ ${formatBytes(fit.proj.total)}). ` +
+              'Raise the memory budget (Settings ▸ Compute) to keep the full size.',
             'warn',
             'Dense',
           )
-          resolved.quality = fit.quality
           resolved.maxDim = fit.maxDim
         }
         log(

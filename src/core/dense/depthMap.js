@@ -630,13 +630,16 @@ export function holdToTextureLimit(maxDim, nativeLongSide, texLimit) {
   return { maxDim: texLimit, held: true }
 }
 
-// The highest depth quality at or below `quality` whose projected peak fits `budget`
-// (memBudget.js projectDensePeakBytes over the images' real working sizes) — the
-// depth stage steps down and says so rather than refusing, as fusion re-plans its
-// step. `sizes`: [{ width, height }] of each image's working basis (native, or the
-// film canonical frame). Returns { quality, maxDim, proj, steps } (steps = levels
-// dropped) or null when not even Low fits; `proj` is the chosen level's projection.
+// The working size a depth run takes for `quality` within `budget` (memBudget.js
+// projectDensePeakBytes over the images' real working sizes): the quality's own size
+// when it fits, else the largest size below it that does, rather than refusing, as
+// fusion re-plans its step. Not the next preset down: on very large frames that halves
+// the size when a little less would have fitted. `sizes`: [{ width, height }] of each
+// image's working basis (native, or the film canonical frame). Returns { quality,
+// maxDim, proj, reduced } (`quality` as asked; `reduced` when the size was lowered) or
+// null when not even Low's size fits; `proj` is the chosen size's projection.
 export const DEPTH_QUALITY_ORDER = ['ultra', 'high', 'medium', 'low']
+const FIT_STEP_PX = 50 // a lowered size is a multiple of this, so the log reads plainly
 export function fitDepthQuality({
   quality,
   sizes,
@@ -648,11 +651,8 @@ export function fitDepthQuality({
   full = false,
 }) {
   const nativeLong = sizes.reduce((m, s) => Math.max(m, s.width || 0, s.height || 0), 0)
-  const start = Math.max(0, DEPTH_QUALITY_ORDER.indexOf(quality))
-  for (let k = start; k < DEPTH_QUALITY_ORDER.length; k++) {
-    const q = DEPTH_QUALITY_ORDER[k]
-    const maxDim = qualityToMaxDim(q, nativeLong)
-    const proj = projectDensePeakBytes({
+  const project = (maxDim) =>
+    projectDensePeakBytes({
       nImages: sizes.length,
       maxDim,
       nSources,
@@ -664,9 +664,27 @@ export function fitDepthQuality({
       geomPass: full,
       geomCacheMaps: DENSE_TUNING.geomDepthCache,
     })
-    if (proj.total <= budget) return { quality: q, maxDim, proj, steps: k - start }
+  const asked = DEPTH_QUALITY_ORDER.includes(quality) ? quality : 'medium'
+  const top = qualityToMaxDim(asked, nativeLong)
+  const proj = project(top)
+  if (proj.total <= budget) return { quality: asked, maxDim: top, proj, reduced: false }
+  const floor = Math.min(top, qualityToMaxDim('low', nativeLong))
+  if (project(floor).total > budget) return null
+  // The peak grows with the working size, so the largest size that fits is a bisection
+  // between Low's size (fits) and the asked one (does not), in FIT_STEP_PX steps.
+  let lo = Math.ceil(floor / FIT_STEP_PX)
+  let hi = Math.ceil(top / FIT_STEP_PX) - 1
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2)
+    if (project(mid * FIT_STEP_PX).total <= budget) lo = mid
+    else hi = mid - 1
   }
-  return null
+  // Low's own size may sit between two steps; when the step above it does not fit, it is
+  // the answer.
+  let maxDim = Math.max(floor, lo * FIT_STEP_PX)
+  let fit = project(maxDim)
+  if (fit.total > budget) fit = project((maxDim = floor))
+  return { quality: asked, maxDim, proj: fit, reduced: true }
 }
 
 // The method a run uses (DEPTHMAP_DEFAULTS.method): 'full' or 'fast', 'auto' (or blank) =
