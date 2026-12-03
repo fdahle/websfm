@@ -301,3 +301,38 @@ describe('saving a mask', () => {
     expect(lines()).toEqual([['info', 'Mask saved: photo.jpg']])
   })
 })
+
+// Exports that ship the photos themselves (the COLMAP workspace's images/) read them
+// through readOriginal: a reopened project's records hold no File.
+describe('the original file of a photo', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.restoreAllMocks()
+  })
+
+  it('is read from project storage after the project was opened again', async () => {
+    const projects = useProjectsStore()
+    projects.currentProjectId = 'project-1'
+    const stored = new Blob(['jpeg bytes'], { type: 'image/jpeg' })
+    const load = vi.spyOn(opfs, 'loadImageBlob').mockResolvedValue(stored)
+    const store = useImagesStore()
+    const restored = { uuid: 'uuid-1', name: 'IMG_1.jpg', sourceName: 'IMG_1.JPG', file: null }
+    const file = await store.readOriginal(restored)
+    expect(load).toHaveBeenCalledWith('project-1', 'uuid-1')
+    expect(file).toBeInstanceOf(File)
+    expect(file.name).toBe('IMG_1.JPG')
+    expect(file.size).toBe(stored.size)
+    expect(file.type).toBe('image/jpeg')
+  })
+
+  it('is the imported File while the import still holds it, and null when neither has it', async () => {
+    const projects = useProjectsStore()
+    projects.currentProjectId = 'project-1'
+    const load = vi.spyOn(opfs, 'loadImageBlob').mockRejectedValue(new DOMException('gone', 'NotFoundError'))
+    const store = useImagesStore()
+    const picked = new File(['x'], 'a.jpg')
+    expect(await store.readOriginal({ uuid: 'u', name: 'a.jpg', file: picked })).toBe(picked)
+    expect(load).not.toHaveBeenCalled()
+    expect(await store.readOriginal({ uuid: 'u', name: 'a.jpg', file: null })).toBeNull()
+  })
+})

@@ -93,7 +93,6 @@ export function createSfmProjectExports({
           R: cam.R,
           t: cam.t,
           keypoints: null,
-          file: im.file ?? null,
         }
       })
       .filter(Boolean)
@@ -275,8 +274,26 @@ export function createSfmProjectExports({
       ]
       // Source photos go in as Blobs: the zip references the files and never reads
       // the image set into memory (only a CRC pass, a slice at a time).
+      // A reopened project's photos are read from project storage (readOriginal); one
+      // in neither place is named, never left out without a word.
+      let imagesIn = 0
       if (includeImages) {
-        for (const im of exportImages) if (im.file) entries.push({ name: `images/${im.name}`, data: im.file })
+        const missing = []
+        for (const im of exportImages) {
+          const file = await imagesStore.readOriginal(imgByUuid.get(im.uuid))
+          if (file) {
+            entries.push({ name: `images/${im.name}`, data: file })
+            imagesIn++
+          } else missing.push(im.name)
+        }
+        if (missing.length)
+          log(
+            `COLMAP workspace: ${pluralize(missing.length, 'photo')} could not be read and ${missing.length === 1 ? 'is' : 'are'} not in the zip: ` +
+              `${missing.slice(0, 8).join(', ')}${missing.length > 8 ? ', …' : ''}. Add the photos to the project again, or ` +
+              'use Export ▸ Undistorted images.',
+            'warn',
+            'Export',
+          )
         if (remapped.size)
           log(
             `COLMAP workspace: ${pluralize(remapped.size, 'photo')} ${remapped.size === 1 ? 'goes' : 'go'} in as taken, with a lens ` +
@@ -287,7 +304,12 @@ export function createSfmProjectExports({
           )
       }
       downloadBlob(`${name}.zip`, new Blob(await zipParts(entries), { type: 'application/zip' }))
-      log(`COLMAP workspace export: database + sparse model${includeImages ? ' + images' : ''}`, 'success', 'Export')
+      log(
+        `COLMAP workspace export: database + sparse model` +
+          (includeImages ? ` + ${imagesIn.toLocaleString('en')} of ${pluralize(exportImages.length, 'photo')}` : ''),
+        'success',
+        'Export',
+      )
       return
     }
     // Binary (.bin) or text (.txt) — both share the ColmapModel struct; only the

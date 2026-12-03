@@ -947,8 +947,19 @@ export const useImagesStore = defineStore('images', () => {
     return targets.length - failed
   }
 
+  // A photo's original file, as imported: the File the import still holds, or after
+  // the project was opened again (records restore with `file: null`) the copy in
+  // project storage, under the photo's own name. Null when neither is there.
+  async function readOriginal(img) {
+    if (img?.file) return img.file
+    if (!img?.uuid || projects.currentProjectId == null) return null
+    const blob = await opfs.loadImageBlob(projects.currentProjectId, img.uuid).catch(() => null)
+    return blob ? new File([blob], img.sourceName ?? img.name, { type: blob.type }) : null
+  }
+
   return {
     onImageRemoved,
+    readOriginal,
     images,
     selectedId,
     imageGroups,
