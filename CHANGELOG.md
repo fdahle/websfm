@@ -21,6 +21,7 @@ Notable changes to WebSfM. The format follows
 
 ### Performance
 - **Fiducial detection works on several scans at once.** Detect Fiducials now decodes as many full-resolution scans at a time as the memory budget in Settings ▸ Compute allows, one per worker, instead of one large scan at a time on any machine. The marks found are the same; on a machine with memory to spare, a block of large film scans no longer waits for one scan at a time.
+- **Large dense clouds fuse faster.** When Build Dense Cloud works in slabs to stay within the memory budget, each slab now looks only at the part of each depth map that can land in it, instead of every pixel of every map; the cloud is exactly the same. On very large frames fused in many slabs this saves about a third of the time.
 
 ### Fixed
 - **A greyscale orthophoto is imported as an orthophoto.** A one-band 8-bit GeoTIFF that marks its empty area with a nodata value is now recognised as imagery on import, instead of being taken for a DEM. Any 8-bit raster with one or two bands is read as imagery; the kind can still be changed after the import.

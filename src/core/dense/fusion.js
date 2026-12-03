@@ -171,6 +171,7 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
         step,
         meanPosition = false,
         slab,
+        box,
         slabIndex = 0,
         slabCount = 1,
       } = request
@@ -184,7 +185,7 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
       const cand = candByRef.get(mi)
       culled += metas.length - 1 - cand.length
       let t = now()
-      const { idx: elig, wp } = streamedEligible(m, { step, maxCost, slab })
+      const { idx: elig, wp } = streamedEligible(m, { step, maxCost, slab, box })
       eligMs += now() - t
       // Per eligible pixel, in the order the fusion pass walks them (fusionSlabSteps
       // counts them the same way): so a slab holds its own pixels' share, not a
@@ -324,10 +325,15 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
 // eligible px, two 42-Mpx maps — and boxed 8 B per element on the way there.
 // Returns { idx: Int32Array(n), wp: Float64Array(3n) } — 28 B per eligible pixel
 // (memBudget.js densifyInputBytes charges it).
-export function streamedEligible(m, { step, maxCost, slab = null }) {
+// `box` ([u0, u1, v0, v1], the slab's pixel box; null: none) limits the walk to it.
+export function streamedEligible(m, { step, maxCost, slab = null, box = undefined }) {
   const W = m.width,
     H = m.height,
     { depth, cost } = m
+  const v0 = box ? box[2] : 0,
+    v1 = box ? box[3] + 1 : box === null ? 0 : H,
+    u0 = box ? box[0] : 0,
+    u1 = box ? box[1] + 1 : W
   const unproject = pixelUnprojector(m),
     P = { x: 0, y: 0, z: 0 }
   const inSlab = (u, v, d) => {
@@ -335,8 +341,8 @@ export function streamedEligible(m, { step, maxCost, slab = null }) {
     return ca >= slab.lo && ca < slab.hi
   }
   let n = 0
-  for (let v = 0; v < H; v += step)
-    for (let u = 0; u < W; u += step) {
+  for (let v = v0; v < v1; v += step)
+    for (let u = u0; u < u1; u += step) {
       const i = v * W + u,
         d = depth[i]
       if (!(d > 0) || cost[i] > maxCost) continue
@@ -345,8 +351,8 @@ export function streamedEligible(m, { step, maxCost, slab = null }) {
   const idx = new Int32Array(n),
     wp = new Float64Array(3 * n)
   let e = 0
-  for (let v = 0; v < H && e < n; v += step)
-    for (let u = 0; u < W; u += step) {
+  for (let v = v0; v < v1 && e < n; v += step)
+    for (let u = u0; u < u1; u += step) {
       const i = v * W + u,
         d = depth[i]
       if (!(d > 0) || cost[i] > maxCost) continue
@@ -499,6 +505,7 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
             step,
             meanPosition,
             slab: tiled ? { key: axKey, inv, lo: loH, hi: hiH } : null,
+            box: tiled && plan.slabBoxes ? (plan.slabBoxes[ti]?.[mi] ?? null) : undefined,
             slabIndex: ti,
             slabCount: nT,
             plan: { visits: visits[ti], corners: plan.slabCorners?.[ti] ?? est.corners, views: plan.views },
@@ -522,7 +529,23 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
       // The streamed check's buffers hold one entry per pixel past the gates below, in
       // this walk's order (fuseDepthMapsStreamed, streamedEligible): `ek` is its position.
       let ek = 0
-      for (let v = 0; v < h; v += step) {
+      // Tiled + streamed, the pixel box of this map's pixels in this slab (fusionPlan.js
+      // slab outlines; null: none): only it can hold the slab's pixels, so a later visit
+      // walks just the box, and the first (which counts every pixel's gates) unprojects
+      // only inside it. Without boxes (undefined) every pixel is unprojected and tested.
+      const box = tiled && plan.slabBoxes ? (plan.slabBoxes[ti]?.[mi] ?? null) : undefined
+      const boxed = box !== undefined,
+        bu0 = box ? box[0] : 0,
+        bu1 = box ? box[1] : -1,
+        bv0 = box ? box[2] : 0,
+        bv1 = box ? box[3] : -1
+      const whole = !boxed || firstVisit
+      const vFrom = whole ? 0 : bv0,
+        vTo = whole ? h : bv1 + 1,
+        uFrom = whole ? 0 : bu0,
+        uTo = whole ? w : bu1 + 1
+      for (let v = vFrom; v < vTo; v += step) {
+        const rowIn = v >= bv0 && v <= bv1
         // Throttled progress: done = mapIdx + rowsDone/h, so the bar glides within a map.
         if (onProgress) {
           const t = now()
@@ -532,7 +555,7 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
             onProgress(ti * nM + mi + base + ((1 - base) * v) / h, nT * nM, m.name ?? m.uuid?.slice(0, 8) ?? '')
           }
         }
-        for (let u = 0; u < w; u += step) {
+        for (let u = uFrom; u < uTo; u += step) {
           const idx = v * w + u
           const d = depth[idx]
           if (!(d > 0)) {
@@ -551,6 +574,7 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
             }
             continue
           }
+          if (boxed && !(rowIn && u >= bu0 && u <= bu1)) continue // not in this slab
           unproject(u, v, d, P)
           let own = true
           if (tiled) {

@@ -363,8 +363,10 @@ function* fusionCostBoundsSteps(maps, refs, { stride, starts, bboxStride, gsd })
   return { refs: Int32Array.from(refs), maps: out }
 }
 
-// Each slab's frustum corners of `refs` over just the pixels that land in it (+ halo):
-// [per ref: [per slab: corners | null] | null (no pixel past the gate)].
+// Each slab's frustum corners of `refs` over just the pixels that land in it (+ halo), and
+// the pixel box they span: [per ref: [per slab: { corners, box: [u0, u1, v0, v1] } | null]
+// | null (no pixel past the gate)]. Every pixel of the slab lies in its box, so the fusion
+// pass and the streamed check walk only that box (fusion.js).
 function* fusionSlabOutlineSteps(maps, refs, { slabs, halo, step, maxCost, cell, axis, mapLo, mapHi }) {
   const inv = 1 / cell,
     k = 'xyz'[axis]
@@ -383,7 +385,16 @@ function* fusionSlabOutlineSteps(maps, refs, { slabs, halo, step, maxCost, cell,
           d = depth[idx]
         if (!(d > 0) || cost[idx] > maxCost) continue
         const ca = Math.floor(unproject(u, v, d, P)[k] * inv)
-        for (let ti = 0; ti < slabs.length; ti++) {
+        // Slabs are sorted and contiguous: the first whose far edge (+ halo) is past ca,
+        // then on while their near edge (− halo) is not.
+        let a = 0,
+          z = slabs.length
+        while (a < z) {
+          const mid = (a + z) >> 1
+          if (slabs[mid].hi + halo <= ca) a = mid + 1
+          else z = mid
+        }
+        for (let ti = a; ti < slabs.length && slabs[ti].lo - halo <= ca; ti++) {
           if (ca < slabs[ti].lo - halo || ca >= slabs[ti].hi + halo) continue
           const bx = box[ti]
           if (u < bx[0]) bx[0] = u
@@ -400,7 +411,7 @@ function* fusionSlabOutlineSteps(maps, refs, { slabs, halo, step, maxCost, cell,
       const cs = []
       for (const d of [bx[4], bx[5]])
         for (const u of [bx[0], bx[1]]) for (const v of [bx[2], bx[3]]) cs.push(unprojectPixel(m, u, v, d))
-      return cs
+      return { corners: cs, box: [bx[0], bx[1], bx[2], bx[3]] }
     })
   }
   return { refs: Int32Array.from(refs), maps: out }
@@ -1003,7 +1014,8 @@ function* planSteps(maps, opts, onLog, hooks) {
   // the map — 17 slabs on quarry did 307 k comparisons for the single pass's 56 k. Exact
   // for the same reason the whole-map cull is: the box still covers every pixel the slab
   // considers. One more read of every map, only when tiled.
-  let slabCorners = null
+  let slabCorners = null,
+    slabBoxes = null
   if (tiled && hooks.streaming) {
     const outlines = perMap(
       yield* prepass('outlines', {
@@ -1017,7 +1029,8 @@ function* planSteps(maps, opts, onLog, hooks) {
         mapHi: est.mapHi,
       }),
     )
-    slabCorners = slabs.map((_, ti) => outlines.map((o) => o?.[ti] ?? null))
+    slabCorners = slabs.map((_, ti) => outlines.map((o) => o?.[ti]?.corners ?? null))
+    slabBoxes = slabs.map((_, ti) => outlines.map((o) => o?.[ti]?.box ?? null))
   }
   return {
     nMaps: nM,
@@ -1041,6 +1054,7 @@ function* planSteps(maps, opts, onLog, hooks) {
     firstSlab,
     estCells,
     slabCorners,
+    slabBoxes,
     views,
     est: { mapLo: est.mapLo, mapHi: est.mapHi, corners: hooks.streaming ? est.corners : null },
   }
