@@ -28,6 +28,7 @@ import { readTiffTag } from '../utils/tiff.js'
 import { inflateSync } from 'fflate'
 import { RESIDENT_TUNING } from '../core/tuning.js'
 import { resizeScale } from '../core/sfm/geometry.js'
+import { MAX_BUFFER_BYTES } from '../core/bufferLimit.js'
 
 export const isPyramid = (src) => src?.kind === 'pyramid'
 
@@ -294,21 +295,19 @@ const LEVEL_SLACK = 0.02
  */
 export function rasterizePyramidTo(src, width, height) {
   const { width: natW, height: natH } = src.index
-  if (
-    width > PYRAMID_TUNING.maxSidePx ||
-    height > PYRAMID_TUNING.maxSidePx ||
-    width * height > PYRAMID_TUNING.maxAreaPx
-  ) {
+  // The result is one RGBA buffer; past one canvas it never meets a canvas (below).
+  if (4 * width * height > MAX_BUFFER_BYTES) {
     throw new Error(
-      `rasterize: ${width}×${height} px of a ${natW}×${natH} image exceeds one canvas ` +
-        `(≤ ${PYRAMID_TUNING.maxSidePx} px a side, ≤ ${PYRAMID_TUNING.maxAreaPx / 1e6} MP) — use a lower resolution`,
+      `rasterize: ${width}×${height} px of a ${natW}×${natH} image exceeds one buffer ` +
+        `(${Math.floor(MAX_BUFFER_BYTES / 4 / 1e6)} MP of RGBA) — use a lower resolution`,
     )
   }
   const k = levelFor(src.index, Math.max(width / natW, height / natH))
   const L = src.index.levels[k]
   // A level past one canvas (level 0 of a scan over ~200 MP, asked for more than half its
-  // size) cannot be drawn: average it down in bands instead, never holding it whole.
-  if (needsPyramid(L.width, L.height) && (width !== L.width || height !== L.height)) {
+  // size), or a result past one (a depth map of a large scan in tiles), cannot be drawn:
+  // average the level down in bands instead, never holding it whole.
+  if ((needsPyramid(L.width, L.height) || needsPyramid(width, height)) && (width !== L.width || height !== L.height)) {
     const s = levelScale(k)
     const data = resampleLevelBands(src, k, natW * s, natH * s, width, height)
     return { data, width, height, scale: width / natW, scaleXY: resizeScale(width, height, natW, natH), natW, natH }

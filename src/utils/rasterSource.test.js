@@ -156,4 +156,24 @@ describe('rasterizePyramidTo from a level past one canvas', () => {
     }
     expect(worst).toBeLessThanOrEqual(0.5 + 1e-3)
   })
+
+  it('serves a result itself past one canvas (a large depth map in tiles) the same way', async () => {
+    const W = 301,
+      H = 600
+    const { blob } = testImage(W, H, 3)
+    const src = await openPyramid(await buildPyramidFromTiff(blob, { tileSize: 64, minLong: 40, previews: false }))
+    const area = PYRAMID_TUNING.maxAreaPx
+    let small, big
+    try {
+      PYRAMID_TUNING.maxAreaPx = 100_000
+      small = rasterizePyramidTo(src, 200, 399)
+      // 200 × 399 = 0.08 MP is past a 0.05 MP canvas: it used to be refused.
+      PYRAMID_TUNING.maxAreaPx = 50_000
+      big = rasterizePyramidTo(src, 200, 399)
+    } finally {
+      PYRAMID_TUNING.maxAreaPx = area
+    }
+    expect([big.width, big.height]).toEqual([200, 399])
+    expect(Array.from(big.data)).toEqual(Array.from(small.data))
+  })
 })
