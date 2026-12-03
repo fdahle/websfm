@@ -386,19 +386,21 @@ export async function findGcpCandidates({
   // Parts of the block the candidates leave without control: the GCP-held adjustment
   // extrapolates there, so a side without any can tilt (core/sfm/referenceGcps.js).
   const extent = blockExtentOf(cloud.points, ortho)
-  const gaps = coverageGaps(candidates, extent, FIND_GCPS_TUNING.gapGrid)
+  const { gapGrid, gapEdge } = FIND_GCPS_TUNING
+  const gaps = coverageGaps(candidates, extent, gapGrid, gapEdge)
   if (stable) {
     // Parts with no candidate on the stable ground keep the ones off it (referenceGcps.js).
     stable.kept = candidates.filter((c) => c.offStable).length
     if (stable.kept) {
-      const held = new Set(gaps.map((g) => `${g.i},${g.j}`))
+      const held = new Set(gaps.map((g) => g.key))
       const parts = coverageGaps(
         candidates.filter((c) => !c.offStable),
         extent,
-        FIND_GCPS_TUNING.gapGrid,
-      ).filter((g) => !held.has(`${g.i},${g.j}`))
+        gapGrid,
+        gapEdge,
+      ).filter((g) => !held.has(g.key))
       onLog?.(
-        `${pluralize(stable.kept, 'candidate')} off the stable ground of "${stable.name}" kept, in ${parts.length === 1 ? 'the part' : 'parts'} of the block with none on it (${parts.map((g) => g.name ?? `${g.i},${g.j}`).join(', ')}): check them for change since the reference`,
+        `${pluralize(stable.kept, 'candidate')} off the stable ground of "${stable.name}" kept, in ${parts.length === 1 ? 'the part' : 'parts'} of the block with none on it (${parts.map((g) => g.name ?? g.key).join(', ')}): check them for change since the reference`,
         'warn',
         'Georeferencing',
       )
@@ -411,9 +413,9 @@ export async function findGcpCandidates({
       'info',
       'Georeferencing',
     )
-  const warning = candidates.length ? coverageWarning(gaps, FIND_GCPS_TUNING.gapGrid) : null
+  const warning = candidates.length ? coverageWarning(gaps, gapGrid) : null
   if (warning) onLog?.(warning, 'warn', 'Georeferencing')
-  const coverage = { gaps: gaps.map((g) => g.name ?? `${g.i},${g.j}`), parts: FIND_GCPS_TUNING.gapGrid ** 2, widened }
+  const coverage = { gaps: gaps.map((g) => g.name ?? g.key), parts: gapGrid ** 2, widened }
   return { candidates, result: matched, area, stable, matcher: used, prior, coverage }
 }
 

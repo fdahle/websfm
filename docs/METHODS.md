@@ -1465,17 +1465,22 @@ pixels at whatever resolution either was read (`core/io/rasterWindow.js overview
    feature cannot be located better), matches gated near the coarse prediction, one
    homography per tile, kept with ≥ 10 inliers, ≥ 30 % and an inlier box spanning ≥ 20 % of
    the tile both ways (repeated texture matches itself in a tight cluster). Per-tile models
-   follow relief and doming. A third of a 3×3 grid over the planned tiles that held a tile
-   but none aligned gets 2×2 more tiles of twice the size, kept from 8 inliers and 20 %
-   (`gapTiles`; `FIND_GCPS_TUNING.gap*`).
+   follow relief and doming. A part of the planned tiles' extent that held a tile but none
+   aligned gets 2×2 more tiles of twice the size, kept from 8 inliers and 20 %
+   (`gapTiles`; `FIND_GCPS_TUNING.gap*`). The parts (`blockParts`) are the cells of a 3×3
+   grid and, along each side, three bands 15 % of the extent deep (`gapEdge`); a band
+   counts only while its cell holds something, else the cell already names the gap.
 4. **Candidates**: sparse tracks with ≥ 2 photo observations within 2 px of an accepted
    match, placed by the tile homography; spread over a √30 grid, then ≥ 24 px apart.
    Confidence = ratio × min(1, inliers/30) × e^(−r²/2) × (0.8 for a two-photo track), an
    ordering, not an acceptance. Only a small share of the matches lands within 2 px of a
-   track, so which parts of a large block end with control is partly chance. A part of a
-   3×3 grid over the block's tracks (1st–99th percentile, `blockExtent`) left without a
-   candidate is searched again within 8 px (`widened`): the tile homography carries the
-   offset. A stable-ground layer keeps only candidates inside it, but a part with none
+   track, so which parts of a large block end with control is partly chance. A part over
+   the block's tracks (1st–99th percentile, `blockExtent`; the cells and edge bands above)
+   left without a candidate is searched again within 8 px (`widened`): the tile homography
+   carries the offset. The bands matter because a cell counts as held by control anywhere
+   in it: control a third of the way in leaves the block beyond it to extrapolation, and a
+   GCP-held adjustment lets that part bend, the error growing with the distance from the
+   last control. A stable-ground layer keeps only candidates inside it, but a part with none
    inside after both passes keeps the ones it turned down there (`offStable`, logged as
    a warning): control on ground that may have changed costs a few metres at one point,
    while a side without any lets the block roll about the rest by more. Parts still

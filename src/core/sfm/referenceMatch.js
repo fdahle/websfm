@@ -183,37 +183,117 @@ export function fineTiles({
   return { tiles, kl, kr }
 }
 
+// The parts of a 3×3 grid, by where they sit in a north-up orthophoto.
+const PART_NAMES = [
+  ['north-west', 'north', 'north-east'],
+  ['west', 'centre', 'east'],
+  ['south-west', 'south', 'south-east'],
+]
+
 /**
- * More fine tiles where the first pass left a part of the block without an aligned
- * tile. The planned tiles' extent (`planned`, the valid ortho) is cut into `grid` ×
- * `grid` parts; each part that held a planned tile but no aligned one (`aligned`,
- * local rects) gets a `perAxis` × `perAxis` grid of tiles `tileScale` times the size.
- * `args` are fineTiles' (H, sizes, scale, tile, margin, covered …).
- * → { tiles (fineTiles' shape, each with its part `gap: [i, j]`), parts }
+ * The parts of a block whose control the GCP search checks (`extent`: { x0, y0, x1,
+ * y1 }, ortho px): the cells of a `grid` × `grid` grid, then each side cut in `grid`
+ * thirds, a band `edge` of the block's size deep along it. A cell without control
+ * lets the block tilt; a band without, while its cell has some, leaves that much of
+ * the block to extrapolation, where it bends. Each part: { key, i, j (its cell), band
+ * (side 'n' | 'e' | 's' | 'w', or null), host (a band's cell key), x0, y0, x1, y1,
+ * name (on a 3×3 grid) }. A part at the block's edge reaches past it (partHolds).
  */
-export function gapTiles({ planned, aligned, grid = 3, perAxis = 2, tileScale = 2, ...args }) {
-  if (!planned.length || grid < 2) return { tiles: [], parts: 0 }
-  const x0 = Math.min(...planned.map((t) => t.col)),
-    y0 = Math.min(...planned.map((t) => t.row)),
-    x1 = Math.max(...planned.map((t) => t.col + t.width)),
-    y1 = Math.max(...planned.map((t) => t.row + t.height))
+export function blockParts(extent, grid = 3, edge = 0) {
+  if (!extent || grid < 2) return []
+  const { x0, y0, x1, y1 } = extent
   const w = (x1 - x0) / grid,
     h = (y1 - y0) / grid
-  const partOf = (t) =>
-    `${Math.min(grid - 1, Math.floor((t.col + t.width / 2 - x0) / w))},${Math.min(grid - 1, Math.floor((t.row + t.height / 2 - y0) / h))}`
-  const had = new Set(planned.map(partOf)),
-    held = new Set(aligned.map(partOf))
-  const tiles = []
-  let parts = 0
+  const named = grid === 3
+  const parts = []
   for (let j = 0; j < grid; j++)
-    for (let i = 0; i < grid; i++) {
-      if (!had.has(`${i},${j}`) || held.has(`${i},${j}`)) continue
-      parts++
-      const region = { col: x0 + i * w, row: y0 + j * h, width: w, height: h }
-      const plan = fineTiles({ ...args, tile: (args.tile ?? 512) * tileScale, maxPerAxis: perAxis, region })
-      for (const t of plan.tiles) tiles.push({ ...t, gap: [i, j] })
-    }
-  return { tiles, parts }
+    for (let i = 0; i < grid; i++)
+      parts.push({
+        key: `${i},${j}`,
+        i,
+        j,
+        band: null,
+        host: null,
+        x0: x0 + i * w,
+        y0: y0 + j * h,
+        x1: x0 + (i + 1) * w,
+        y1: y0 + (j + 1) * h,
+        name: named ? PART_NAMES[j][i] : null,
+      })
+  if (!(edge > 0)) return parts
+  const dx = Math.min(w, edge * (x1 - x0)),
+    dy = Math.min(h, edge * (y1 - y0))
+  for (let k = 0; k < grid; k++) {
+    const bands = [
+      ['n', k, 0, { x0: x0 + k * w, x1: x0 + (k + 1) * w, y0, y1: y0 + dy }],
+      ['e', grid - 1, k, { x0: x1 - dx, x1, y0: y0 + k * h, y1: y0 + (k + 1) * h }],
+      ['s', k, grid - 1, { x0: x0 + k * w, x1: x0 + (k + 1) * w, y0: y1 - dy, y1 }],
+      ['w', 0, k, { x0, x1: x0 + dx, y0: y0 + k * h, y1: y0 + (k + 1) * h }],
+    ]
+    for (const [band, i, j, r] of bands)
+      parts.push({
+        key: `${band}${k}`,
+        i,
+        j,
+        band,
+        host: `${i},${j}`,
+        ...r,
+        name: named ? `far ${PART_NAMES[j][i]}` : null,
+      })
+  }
+  return parts
+}
+
+/** Whether a part (blockParts) of `extent` holds ortho position [u, v]; past the block's edge counts to the part at that edge. */
+export function partHolds(part, extent, [u, v]) {
+  return (
+    (part.x0 <= extent.x0 || u >= part.x0) &&
+    (part.x1 >= extent.x1 || u < part.x1) &&
+    (part.y0 <= extent.y0 || v >= part.y0) &&
+    (part.y1 >= extent.y1 || v < part.y1)
+  )
+}
+
+/**
+ * The parts (blockParts) that hold no `points` ([u, v]) among those that should: a
+ * cell always, a band only while its cell holds some (else the cell names the gap).
+ */
+export function emptyParts(parts, extent, points) {
+  const empty = parts.filter((p) => !p.band && !points.some((q) => partHolds(p, extent, q)))
+  const emptyCells = new Set(empty.map((p) => p.key))
+  for (const p of parts)
+    if (p.band && !emptyCells.has(p.host) && !points.some((q) => partHolds(p, extent, q))) empty.push(p)
+  return empty
+}
+
+/**
+ * More fine tiles where the first pass left a part of the block without an aligned
+ * tile. The planned tiles' extent (`planned`, the valid ortho) is cut into parts
+ * (blockParts: `grid` × `grid` cells and, `edge` > 0, bands along its sides); each
+ * part that held a planned tile but no aligned one (`aligned`, local rects; by tile
+ * centre) gets a `perAxis` × `perAxis` grid of tiles `tileScale` times the size.
+ * `args` are fineTiles' (H, sizes, scale, tile, margin, covered …).
+ * → { tiles (fineTiles' shape, each with its part's key as `gap`), parts }
+ */
+export function gapTiles({ planned, aligned, grid = 3, edge = 0, perAxis = 2, tileScale = 2, ...args }) {
+  if (!planned.length || grid < 2) return { tiles: [], parts: 0 }
+  const extent = {
+    x0: Math.min(...planned.map((t) => t.col)),
+    y0: Math.min(...planned.map((t) => t.row)),
+    x1: Math.max(...planned.map((t) => t.col + t.width)),
+    y1: Math.max(...planned.map((t) => t.row + t.height)),
+  }
+  const centre = (t) => [t.col + t.width / 2, t.row + t.height / 2]
+  const all = blockParts(extent, grid, edge)
+  const had = planned.map(centre)
+  const gaps = emptyParts(all, extent, aligned.map(centre)).filter((p) => had.some((q) => partHolds(p, extent, q)))
+  const tiles = []
+  for (const p of gaps) {
+    const region = { col: p.x0, row: p.y0, width: p.x1 - p.x0, height: p.y1 - p.y0 }
+    const plan = fineTiles({ ...args, tile: (args.tile ?? 512) * tileScale, maxPerAxis: perAxis, region })
+    for (const t of plan.tiles) tiles.push({ ...t, gap: p.key })
+  }
+  return { tiles, parts: gaps.length }
 }
 
 // Keep a tile's matches only when they are consistent AND spread out: a repeated

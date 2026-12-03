@@ -591,6 +591,7 @@ export function makeReferenceGcpOps({ rasterize }) {
         planned: plan.tiles.map((t) => t.local),
         aligned: tiles.map((t) => t.local),
         grid: FIND_GCPS_TUNING.gapGrid,
+        edge: FIND_GCPS_TUNING.gapEdge,
         perAxis: FIND_GCPS_TUNING.gapTilesPerAxis,
         tileScale: FIND_GCPS_TUNING.gapTileScale,
       })

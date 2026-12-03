@@ -3,7 +3,7 @@ import { frameFromSimilarity } from '../products/georef.js'
 import { applyHomography } from '../features/guidedTiles.js'
 import { pixelToWorld } from '../io/rasterSample.js'
 import { centreToMarkPx } from './displayFrame.js'
-import { matchConfidence } from './referenceMatch.js'
+import { matchConfidence, blockParts, partHolds, emptyParts } from './referenceMatch.js'
 import { METRES_PER_DEGREE } from '../constants.js'
 import { FIND_GCPS_TUNING } from '../tuning.js'
 
@@ -38,8 +38,9 @@ export function orthoFrame(ortho) {
  * reference pixels.
  *
  * A part of the block (a cell of a `gapGrid` × `gapGrid` grid over its sparse
- * tracks) that holds no candidate after that is searched again with the wider gate
- * `gapMaxDistance`; those candidates carry `widened: true`.
+ * tracks, or a band `gapEdge` deep along a side: blockParts) that holds no candidate
+ * after that is searched again with the wider gate `gapMaxDistance`; those candidates
+ * carry `widened: true`.
  *
  * match: { a, b, tile, residual } native pixel-edge coordinates (ortho a,
  * reference b); tiles[k]: { H, inliers, ratio }; kl/kr: native px per working px.
@@ -63,6 +64,7 @@ export function referenceGcpCandidates({
   accept = null,
   gapGrid = FIND_GCPS_TUNING.gapGrid,
   gapMaxDistance = FIND_GCPS_TUNING.gapMaxDistance,
+  gapEdge = FIND_GCPS_TUNING.gapEdge,
 }) {
   const frame = orthoFrame(ortho)
   const imageByUuid = new Map(images.map((image) => [image.uuid, image]))
@@ -148,17 +150,13 @@ export function referenceGcpCandidates({
   // pixel or two of a match) is searched again with the wider gate: the tile's own
   // homography carries the track's offset from the match, accurate over a few pixels.
   const extent = blockExtent(inOrtho),
-    cellOf = extent && partOf(extent, gapGrid),
-    within = (gap) => (p) => {
-      const [i, j] = cellOf(p)
-      return i === gap.i && j === gap.j
-    }
+    within = (gap) => (p) => partHolds(gap, extent, p)
   if (gapMaxDistance > maxDistance)
-    for (const gap of coverageGaps(pool, extent, gapGrid)) collect(gapMaxDistance * kl, within(gap), true)
+    for (const gap of coverageGaps(pool, extent, gapGrid, gapEdge)) collect(gapMaxDistance * kl, within(gap), true)
   // Parts still empty take what the stable-ground test turned down there, one
   // candidate per track (the same track may have been declined in both passes).
   if (declined.length)
-    for (const gap of coverageGaps(pool, extent, gapGrid))
+    for (const gap of coverageGaps(pool, extent, gapGrid, gapEdge))
       for (const c of declined)
         if (within(gap)(c.local) && !used.has(c.pointIndex)) {
           used.add(c.pointIndex)
@@ -196,64 +194,42 @@ export function blockExtentOf(points, ortho) {
 
 /**
  * The log's warning for parts of the block without control (coverageGaps), or null.
- * Names the parts on a 3×3 grid ("the east and south-east"), else counts them.
+ * Names the parts on a 3×3 grid ("the east and far south-east"), else counts them.
  */
 export function coverageWarning(gaps, grid = 3) {
   if (!gaps.length) return null
-  const names = gaps.map((g) => g.name).filter(Boolean)
+  const named = gaps.every((g) => g.name)
+  const names = [...new Set(gaps.map((g) => g.name))]
+  const cells = gaps.filter((g) => !g.band).length,
+    bands = gaps.length - cells
+  const counted = [
+    cells ? `in ${cells} of the block's ${grid * grid} parts` : null,
+    bands ? `along ${bands} of the ${4 * grid} stretches of its edge` : null,
+  ]
+    .filter(Boolean)
+    .join(' and ')
   const where =
-    names.length === gaps.length && names.length <= 4
+    named && names.length <= 4
       ? `in the ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} of the block`
-      : `in ${gaps.length} of the block's ${grid * grid} parts`
+      : counted
   return (
     `No control ${where}: the block may tilt or bend there. ` +
     'Mark GCPs there by hand, or search a reference that covers that part'
   )
 }
 
-// The parts of a 3×3 grid, by where they sit in a north-up orthophoto.
-const PART_NAMES = [
-  ['north-west', 'north', 'north-east'],
-  ['west', 'centre', 'east'],
-  ['south-west', 'south', 'south-east'],
-]
-
-// The part ([i, j]) of a `grid` × `grid` grid over `extent` that holds ortho position
-// [u, v]; a position past the block's edge counts to the part at that edge.
-function partOf(extent, grid) {
-  const w = (extent.x1 - extent.x0) / grid,
-    h = (extent.y1 - extent.y0) / grid
-  return ([u, v]) => [
-    Math.min(grid - 1, Math.max(0, Math.floor((u - extent.x0) / w))),
-    Math.min(grid - 1, Math.max(0, Math.floor((v - extent.y0) / h))),
-  ]
-}
-
 /**
- * The parts of the block (cells of a `grid` × `grid` grid over `extent`, ortho px)
- * that hold no candidate (`local` [u, v]): the control there is extrapolated, and
- * the block may tilt or bend. → [{ i, j, x0, y0, x1, y1, name }] (name on a 3×3 grid).
+ * The parts of the block (blockParts over `extent`, ortho px: `grid` × `grid` cells,
+ * and bands `edge` deep along its sides) that hold no candidate (`local` [u, v]): the
+ * control there is extrapolated, and the block may tilt or bend.
+ * → [{ key, i, j, band, x0, y0, x1, y1, name }] (names on a 3×3 grid).
  */
-export function coverageGaps(candidates, extent, grid = 3) {
-  if (!extent || grid < 2) return []
-  const w = (extent.x1 - extent.x0) / grid,
-    h = (extent.y1 - extent.y0) / grid
-  const cellOf = partOf(extent, grid)
-  const held = new Set(candidates.map((c) => cellOf(c.local).join(',')))
-  const gaps = []
-  for (let j = 0; j < grid; j++)
-    for (let i = 0; i < grid; i++)
-      if (!held.has(`${i},${j}`))
-        gaps.push({
-          i,
-          j,
-          x0: extent.x0 + i * w,
-          y0: extent.y0 + j * h,
-          x1: extent.x0 + (i + 1) * w,
-          y1: extent.y0 + (j + 1) * h,
-          name: grid === 3 ? PART_NAMES[j][i] : null,
-        })
-  return gaps
+export function coverageGaps(candidates, extent, grid = 3, edge = 0) {
+  return emptyParts(
+    blockParts(extent, grid, edge),
+    extent,
+    candidates.map((c) => c.local),
+  )
 }
 
 // A sparse track's photo measurements as marks ({ imageName, px, py }): back to the

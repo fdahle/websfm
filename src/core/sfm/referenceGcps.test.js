@@ -144,6 +144,23 @@ it('searches a part of the block left without control again, with the wider gate
       .map((c) => c.local),
   ).toEqual([[90, 50]])
 })
+it('searches the edge of the block again where its control stops short of it', () => {
+  const f = gridBlock()
+  // Control in every part of the block, the east third's only at its inner edge (u 70 of
+  // a block 10–90); the match at the north-east corner sits 3 px from its track (gate 2 px).
+  f.matches = [10, 50, 90].flatMap((v) => [
+    { a: [10, v], b: [10, v], tile: 0, residual: 0.1 },
+    { a: [40, v], b: [40, v], tile: 0, residual: 0.1 },
+  ])
+  for (const v of [30, 50, 70]) f.matches.push({ a: [70, v], b: [70, v], tile: 0, residual: 0.1 })
+  f.matches.push({ a: [87, 10], b: [87, 10], tile: 0, residual: 0.1 })
+  // The parts alone are all held: no second search.
+  const parts = referenceGcpCandidates({ ...f, gapEdge: 0 })
+  expect(parts.some((c) => c.widened)).toBe(false)
+  // The east band (the outer 15 % of the block, u ≥ 78) holds none: searched again.
+  const banded = referenceGcpCandidates(f)
+  expect(banded.filter((c) => c.widened).map((c) => c.local)).toEqual([[90, 10]])
+})
 it('keeps candidates off the stable ground only in a part of the block with none on it', () => {
   const f = gridBlock()
   f.matches = [
@@ -184,6 +201,33 @@ it('finds the block from its tracks and names the parts without control', () => 
   ).toMatch(/^No control in the north-east, east and south-east of the block:/)
   expect(coverageWarning([])).toBeNull()
   expect(coverageGaps([at(5, 5)], null)).toEqual([])
+  // Every part held, the east third only at its inner edge: no gap among the parts, but
+  // with bands 15 % deep the east side's three stretches (u ≥ 76.5) have no control.
+  const inner = [5, 45, 85].flatMap((v) => [at(5, v), at(45, v), at(62, v)])
+  expect(coverageGaps(inner, box)).toEqual([])
+  const banded = coverageGaps(inner, box, 3, 0.15)
+  expect(banded.map((g) => [g.key, g.name])).toEqual([
+    ['e0', 'far north-east'],
+    ['e1', 'far east'],
+    ['e2', 'far south-east'],
+  ])
+  expect(coverageWarning(banded)).toMatch(
+    /^No control in the far north-east, far east and far south-east of the block:/,
+  )
+  // A point past the block's edge holds the band at that edge.
+  expect(coverageGaps([...inner, at(95, 45)], box, 3, 0.15).map((g) => g.key)).toEqual(['e0', 'e2'])
+  // A band whose part is a gap itself is not named twice.
+  expect(coverageGaps([at(5, 5), at(5, 45), at(5, 85), at(45, 45)], box, 3, 0.15).map((g) => g.name)).toEqual([
+    'north',
+    'north-east',
+    'east',
+    'south',
+    'south-east',
+  ])
+  // Unnamed (not 3×3), cells and bands are counted apart.
+  expect(coverageWarning([{ key: '0,0' }, { key: 'e1', band: 'e' }], 4)).toMatch(
+    /^No control in 1 of the block's 16 parts and along 1 of the 16 stretches of its edge:/,
+  )
 })
 it('takes planimetric accuracy from the pixel size unless the reference declares its own', () => {
   expect(referenceSigma({ gsd: 0.5 })).toBe(0.5)

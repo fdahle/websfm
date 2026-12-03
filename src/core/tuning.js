@@ -1711,6 +1711,16 @@ export const FIND_GCPS_TUNING = {
   // The tile's homography carries the offset, accurate over a few pixels.
   gapGrid: 3,
   gapMaxDistance: 8,
+  // Each side of the block is searched again too where its outermost gapEdge of the block's
+  // size holds no candidate, though the part behind it has control. Lower it to push control
+  // closer to the edges, at the cost of a longer search; 0 checks the parts only.
+  //
+  // Why: a part counts as held by a candidate anywhere in it, so control a third of the way
+  // in passed, and the block beyond it was extrapolated. HistoriX Iceland aerial GA (r4 ga2,
+  // 2026-12-03 probe il_ga_east_gcps): the 42 automatic GCPs stopped at 639.4 km E on a block
+  // to 657.8 km (21 % of its 87 km width); the checkpoints past it sagged with the distance,
+  // about −1.5 m/km, to −19 m at 652 km. The parts' east third began at 629 km.
+  gapEdge: 0.15,
   // A part of the block where no fine tile aligned gets gapTilesPerAxis² more tiles of
   // gapTileScale times the size, accepted from gapMinInliers inliers making up gapMinRatio
   // of the tile's matches (the first pass asks for 10 and 0.3). Raise the size or lower the
