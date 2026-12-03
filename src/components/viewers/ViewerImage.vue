@@ -192,6 +192,7 @@ const {
   canRedo,
   smartStatus,
   smartHasPreview,
+  smartNotAdded,
   smartPreviewCanvas,
   smartClick,
   discardSmart,
@@ -685,6 +686,7 @@ defineExpose({ fit, zoomIn, zoomOut, triggerMaskImport, clearMask, triggerDepthI
         :can-redo="canRedo"
         :smart-status="smartStatus"
         :smart-has-preview="smartHasPreview"
+        :smart-not-added="smartNotAdded"
         :paintable="editable || !largeScan"
         @set-tool="(t) => (tool = t)"
         @update:brush-radius="(r) => (brushRadius = r)"
@@ -699,7 +701,7 @@ defineExpose({ fit, zoomIn, zoomOut, triggerMaskImport, clearMask, triggerDepthI
         @redo="redoMask"
         @import="triggerMaskImport"
         @clear="clearMask"
-        @smart-commit="commitSmart"
+        @smart-commit="commitSmart()"
         @smart-discard="discardSmart"
         @close="emit('exit-mask-edit')"
       />

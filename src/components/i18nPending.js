@@ -112,7 +112,6 @@ export const I18N_PENDING = [
   'src/components/viewers/AlignPairsToolbox.vue',
   'src/components/viewers/CloudLegend.vue',
   'src/components/viewers/ImageContextMenu.vue',
-  'src/components/viewers/MaskToolbar.vue',
   'src/components/viewers/OrientToolbox.vue',
   'src/components/viewers/ProductViewer.vue',
   'src/components/viewers/RasterMeasurements.vue',

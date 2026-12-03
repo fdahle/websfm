@@ -27,11 +27,15 @@ import { createRevision } from '../utils/revision.js'
 export function useSmartSelect({ image, nativeSize, drawOverlay }) {
   const modelsStore = useModelsStore()
 
-  const smartStatus = ref('') // toolbar status line
+  // The toolbar's status line, as a state the toolbar words (MaskToolbar.vue ▸
+  // mask.smart.status.<state>): '' | 'loading' | 'notDownloaded' | 'encoding' |
+  // 'ready' | 'encodeFailed' | 'segmenting' | 'preview' | 'segmentFailed'.
+  const smartStatus = ref('')
   const smartHasPreview = ref(false) // a candidate segment is currently shown
   const smartPreviewCanvas = shallowRef(null) // cyan candidate overlay, drawn by renderOverlay
 
   let smartEnc = null // { width, height } of the encoded raster (aspect-preserved ≤ maxDim)
+  let encoding = null // the encode in flight, so a click made meanwhile waits for it
   let smartPoints = [] // [{ x, y, positive }] in encoded-raster px
   let smartResult = null // { logits:Float32Array, mw, mh } last decode (raw low-res)
   let smartBusy = false,
@@ -64,18 +68,26 @@ export function useSmartSelect({ image, nativeSize, drawOverlay }) {
 
   // Encode the current image once (heavy, ~1s; the model itself loads once for the
   // whole session). Cached per uuid in the worker; smartEnc caches the raster dims.
-  async function ensureEncoded() {
-    if (smartEnc || smartStatus.value === 'encoding') return
+  function ensureEncoded() {
+    if (smartEnc) return Promise.resolve()
+    if (encoding) return encoding
+    const p = encode().finally(() => {
+      if (encoding === p) encoding = null
+    })
+    encoding = p
+    return p
+  }
+  async function encode() {
     const img = image()
     if (!img?.uuid) return
     const rev = encodeRev.current()
     // SAM2 runs learned encoder + decoder models — fetch their weights (with
     // consent) before the first encode. Declining leaves Smart Select idle.
-    smartStatus.value = 'loading model…'
+    smartStatus.value = 'loading'
     const ready = await modelsStore.ensureReady(['sam2_encoder', 'sam2_decoder'])
     if (!encodeRev.isCurrent(rev)) return // reset meanwhile — the new image owns the status
     if (!ready) {
-      smartStatus.value = 'model not downloaded'
+      smartStatus.value = 'notDownloaded'
       return
     }
     smartStatus.value = 'encoding'
@@ -88,10 +100,10 @@ export function useSmartSelect({ image, nativeSize, drawOverlay }) {
         return
       }
       smartEnc = { width: r.width, height: r.height }
-      smartStatus.value = 'ready — click an object'
+      smartStatus.value = 'ready'
     } catch (err) {
       if (!encodeRev.isCurrent(rev)) return
-      smartStatus.value = 'encode failed'
+      smartStatus.value = 'encodeFailed'
       console.error('SAM2 encode failed:', err)
     }
   }
@@ -105,7 +117,7 @@ export function useSmartSelect({ image, nativeSize, drawOverlay }) {
       return
     }
     smartBusy = true
-    smartStatus.value = 'segmenting…'
+    smartStatus.value = 'segmenting'
     try {
       do {
         smartDirty = false
@@ -121,11 +133,11 @@ export function useSmartSelect({ image, nativeSize, drawOverlay }) {
         const pv = logitsToBinaryMask(res.logits, res.mw, res.mh, enc.width, enc.height)
         smartPreviewCanvas.value = buildMaskCanvas(pv, enc.width, enc.height, [80, 200, 255, 255])
         smartHasPreview.value = true
-        smartStatus.value = `preview · IoU ${res.iou?.toFixed?.(2) ?? '—'} — Enter to add`
+        smartStatus.value = 'preview'
         drawOverlay()
       } while (smartDirty)
     } catch (err) {
-      if (smartPoints.length) smartStatus.value = 'segment failed' // not if discarded meanwhile
+      if (smartPoints.length) smartStatus.value = 'segmentFailed' // not if discarded meanwhile
       console.error('SAM2 decode failed:', err)
     } finally {
       smartBusy = false
@@ -166,7 +178,7 @@ export function useSmartSelect({ image, nativeSize, drawOverlay }) {
     smartResult = null
     smartPreviewCanvas.value = null
     smartHasPreview.value = false
-    if (smartStatus.value !== 'encoding') smartStatus.value = smartEnc ? 'ready — click an object' : ''
+    if (smartStatus.value !== 'encoding') smartStatus.value = smartEnc ? 'ready' : ''
     drawOverlay()
   }
 
@@ -176,6 +188,7 @@ export function useSmartSelect({ image, nativeSize, drawOverlay }) {
     encodeRev.bump() // an in-flight encode is for the previous image
     discardSmart()
     smartEnc = null
+    encoding = null // an encode in flight is the previous image's; the next click starts one
     smartStatus.value = ''
     if (forgetUuid) segmentForget(forgetUuid)
   }

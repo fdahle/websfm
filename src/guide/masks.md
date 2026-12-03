@@ -100,14 +100,16 @@ the photos the same way, so one reading serves both.
 Open a photo and choose **Edit Mask** on its **Picture** tab. The toolbox has **Brush**
 (B), **Eraser** (E), **Rectangle** (R, Alt-drag erases), **Smart Select** (S),
 **Invert** (I), **Import** and **Clear**; `[` and `]` change the brush size, and undo
-goes back ten steps. The mask is saved when you leave editing. Very large scans can't
-be painted yet, but Auto mask, import, Invert and Clear work on them.
+goes back ten steps on the photo shown. Moving to the next photo (the arrow keys, or
+**Picture ▸ Next**) saves the one you leave. Very large scans can't be painted yet, but
+Auto mask, import, Invert and Clear work on them.
 
 ## Smart Select
 Click an object to cut it out with SAM2, a segmentation model that runs in the browser
 (a one-time download of about 155 MB, with your permission). Alt-click carves away
-parts; **Add to mask** (Enter) keeps the outline. Check it first: it may stop at a
-shadow or spill into a similar background.
+parts; **Add to mask** (Enter) keeps the outline. An outline not added is dropped when
+you move to another photo. Check it first: it may stop at a shadow or spill into a
+similar background.
 
 ## Masks list
 **View ▸ Masks** lists every image's mask state, grouped by size. **Import & apply to

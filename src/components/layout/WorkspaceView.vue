@@ -459,7 +459,7 @@ watch(activeTabId, (id) => {
           :scene-type="currentSceneType"
           @exit-mask-edit="patchImageView({ maskEdit: false })"
           @exit-gcp-edit="exitGcpEdit"
-          @update-mask="(blob, persist) => updateMask(tab.imageId, blob, persist)"
+          @update-mask="(blob, persist, id) => updateMask(id ?? tab.imageId, blob, persist)"
           @update-depth="(blob) => updateDepth(tab.imageId, blob)"
           :is-film="sensorForImage(tab.imageId)?.kind === 'film'"
           :show-fiducials="imageViewPrefs.showFiducials"

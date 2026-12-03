@@ -14,6 +14,7 @@ import gcps from './gcps.js'
 import importCameras from './importCameras.js'
 import importSfm from './importSfm.js'
 import mapLayers from './mapLayers.js'
+import mask from './mask.js'
 import matchList from './matchList.js'
 import optimizeCameras from './optimizeCameras.js'
 import projectSettings from './projectSettings.js'
@@ -41,6 +42,7 @@ export default {
   importCameras,
   importSfm,
   mapLayers,
+  mask,
   matchList,
   optimizeCameras,
   projectSettings,

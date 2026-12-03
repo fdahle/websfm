@@ -92,6 +92,13 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
     discardSmart,
     resetSmart,
   } = useSmartSelect({ image, nativeSize: () => frame.value, drawOverlay })
+  // The name of the photo just left with a Smart Select outline previewed but not
+  // added (it is dropped with the photo), for the toolbar to say so; null otherwise.
+  // Cleared by the next outline, a tool change or leaving edit mode.
+  const smartNotAdded = ref(null)
+  watch(smartHasPreview, (on) => {
+    if (on) smartNotAdded.value = null
+  })
 
   // Undo/redo as stacks of persisted mask Blobs (null = no mask). Snapshots are
   // the *previous* store value taken just before each committed change, so memory
@@ -99,6 +106,10 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
   const undoStack = ref([])
   const redoStack = ref([])
   let maskDirty = false // uncommitted mask edits pending a flush to the store on close
+  // Photos left in this viewer: uuid → the mask revision when it was last left. An
+  // export started before that belongs to the photo, not to the one showing now
+  // (exportMask). Revisions only grow, so a later export of the photo is never mistaken.
+  const leftAt = new Map()
 
   let rectDrag = null // { x0, y0, x1, y1, erase } image-px corners of an in-flight rectangle
   let isDrawing = false
@@ -247,8 +258,8 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
   function persistMask(blob) {
     if (maskEdit()) {
       maskDirty = true
-      emit('update-mask', blob, false)
-    } else emit('update-mask', blob, true)
+      emit('update-mask', blob, false, image().id)
+    } else emit('update-mask', blob, true, image().id)
   }
 
   // Persist the current in-memory mask once (on closing edit / unmount) if any
@@ -256,7 +267,7 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
   function flushMask() {
     if (!maskDirty) return
     maskDirty = false
-    emit('update-mask', image().mask?.blob ?? null, true)
+    emit('update-mask', image().mask?.blob ?? null, true, image().id)
   }
 
   // Restore a snapshot (a mask Blob, or null) onto the canvas and re-emit it as the
@@ -306,6 +317,10 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
   // The PNG encode is async: if the canvas changed while it ran (undo, a newer
   // stroke, a reload), this snapshot is stale and is dropped — persisting it would
   // revert the undo; a newer edit exports its own (superset) state anyway.
+  //
+  // The photo can change while it encodes (Picture ▸ Next): the export then belongs
+  // to the photo it was drawn on, and is saved there, unless an edit on that photo
+  // superseded it before it was left (`leftAt`).
   async function exportMask(checkEmpty = false) {
     if (!maskOffscreen) return
     if (checkEmpty && maskCanvasEmpty()) {
@@ -315,7 +330,15 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
       return
     }
     const rev = maskRev.current()
+    const drawnOn = image()
     const blob = await maskOffscreen.convertToBlob({ type: 'image/png' })
+    const left = leftAt.get(drawnOn.uuid)
+    if (left !== undefined && rev <= left) {
+      // Drawn before its photo was left (shown again or not): saved on that photo if
+      // no later edit of it superseded it.
+      if (rev === left) emit('update-mask', blob, true, drawnOn.id)
+      return
+    }
     if (!maskRev.isCurrent(rev)) return
     canvasSource = blob
     hasMask.value = true
@@ -453,10 +476,12 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file || !maskOffscreen) return
+    const uuid = image()?.uuid
     try {
       // The canvas is already at the mask's storage size, which maps to itself.
       // Decoded on a worker, so a TIFF mask works too.
       const blob = await maskFromFile(file, maskOffscreen.width, maskOffscreen.height)
+      if (image()?.uuid !== uuid) return // moved to another photo meanwhile
       // Superseded (undo/stroke/reload while it decoded) → nothing was drawn, so
       // nothing to snapshot or persist.
       if (!(await loadMaskBlob(blob))) return
@@ -534,6 +559,7 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
     toolArmed = on
     if (!on) {
       rectDrag = null
+      smartNotAdded.value = null
       discardSmart()
       flushMask()
     } // persist the session's edits once
@@ -541,6 +567,7 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
   })
   watch(tool, (t, prev) => {
     rectDrag = null
+    smartNotAdded.value = null
     // The tool is shared: only the viewer in front encodes ahead; a kept tab encodes
     // when editing unlocks there or on its first click.
     if (t === 'smart' && editable.value && isVisible())
@@ -549,13 +576,35 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
     drawOverlay()
   })
 
-  // Switching the viewed image invalidates the SAM2 embedding — reset + free the
-  // old one, and re-encode if Smart Select is the active tool.
+  // Another photo in this viewer (Picture ▸ Next, the arrow keys). The photo left
+  // behind is saved now, not when editing ends (which saves only the photo showing
+  // then); an edit of it still encoding is saved there when it resolves (exportMask).
+  // Its canvas and undo history go with it: the new photo's canvas is built when its
+  // full-resolution bitmap loads (initMaskCanvas), and undo starts over. The SAM2
+  // embedding is freed, and re-encoded if Smart Select is the active tool; an outline
+  // previewed but not added is dropped, and the toolbar says so.
   watch(
-    () => image()?.uuid,
-    (uuid, prev) => {
-      resetSmart(prev)
+    () => image(),
+    (img, prev) => {
+      if (img?.uuid === prev?.uuid) return
+      if (prev) {
+        if (maskDirty) emit('update-mask', prev.mask?.blob ?? null, true, prev.id)
+        maskDirty = false
+        leftAt.set(prev.uuid, maskRev.current())
+        smartNotAdded.value = smartHasPreview.value ? (prev.name ?? '') : null
+      }
+      maskRev.bump()
+      maskOffscreen = null
+      maskReduced = false
+      canvasSource = null
+      hasMask.value = !!img?.mask
+      rectDrag = null
+      isDrawing = false
+      undoStack.value = []
+      redoStack.value = []
+      resetSmart(prev?.uuid)
       if (maskEdit() && tool.value === 'smart' && editable.value) ensureEncoded()
+      drawOverlay()
     },
   )
 
@@ -593,6 +642,7 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
     canRedo,
     smartStatus,
     smartHasPreview,
+    smartNotAdded,
     smartPreviewCanvas,
     smartClick,
     discardSmart,

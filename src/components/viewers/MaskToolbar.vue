@@ -2,6 +2,7 @@
 import Icon from '../Icon.vue'
 import FloatingToolbox from './FloatingToolbox.vue'
 import { keyLabel } from '../../utils/shortcutLabels.js'
+import { t } from '../../composables/useI18n.js'
 
 // Floating mask-editing toolbar shown over the image viewport while the tab is
 // in mask-edit mode. Pure presentation: tool/brush/opacity state lives in the
@@ -15,10 +16,12 @@ const props = defineProps({
   hasMask: { type: Boolean, default: false },
   canUndo: { type: Boolean, default: false },
   canRedo: { type: Boolean, default: false },
-  // Smart Select (SAM2): a human-readable status line + whether a candidate
-  // segment is currently previewed (enables Add/Clear).
+  // Smart Select (SAM2): its state (useSmartSelect.js smartStatus, worded here as
+  // mask.smart.status.<state>) + whether an outline is previewed (enables its buttons),
+  // and the name of the photo just left with an outline not added (or null).
   smartStatus: { type: String, default: '' },
   smartHasPreview: { type: Boolean, default: false },
+  smartNotAdded: { type: String, default: null },
   // False on a very large scan (only its reduced copy is shown): the painting tools
   // are off; invert / import / clear / undo still work.
   paintable: { type: Boolean, default: true },
@@ -39,18 +42,14 @@ const emit = defineEmits([
 ])
 
 const TOOLS = [
-  { id: 'brush', icon: 'brush', title: `Brush — paint mask (${keyLabel('mask.brush')})` },
-  { id: 'erase', icon: 'eraser', title: `Eraser — unpaint mask (${keyLabel('mask.erase')})` },
+  { id: 'brush', icon: 'brush', title: () => t('mask.tool.brush', { key: keyLabel('mask.brush') }) },
+  { id: 'erase', icon: 'eraser', title: () => t('mask.tool.erase', { key: keyLabel('mask.erase') }) },
   {
     id: 'rect',
     icon: 'rect',
-    title: `Rectangle — drag to mask, ${keyLabel('mask.rectErase')} to erase (${keyLabel('mask.rect')})`,
+    title: () => t('mask.tool.rect', { key: keyLabel('mask.rect'), erase: keyLabel('mask.rectErase') }),
   },
-  {
-    id: 'smart',
-    icon: 'sparkles',
-    title: `Smart Select — click an object to segment it (SAM2) (${keyLabel('mask.smart')})`,
-  },
+  { id: 'smart', icon: 'sparkles', title: () => t('mask.tool.smart', { key: keyLabel('mask.smart') }) },
 ]
 
 // Clicking the active tool deselects it → pan/zoom without leaving edit mode.
@@ -63,28 +62,28 @@ function pickTool(id) {
 <template>
   <FloatingToolbox
     id="mask"
-    title="Mask"
+    :title="t('mask.title')"
     :width="168"
-    close-title="Exit mask editing"
+    :close-title="t('mask.close')"
     close-key="app.escape"
     @close="emit('close')"
   >
     <div class="mt-row">
       <button
-        v-for="t in TOOLS"
-        :key="t.id"
+        v-for="tl in TOOLS"
+        :key="tl.id"
         class="mt-btn"
-        :class="{ active: tool === t.id && paintable, disabled: !paintable }"
-        :title="paintable ? t.title : 'Not available on very large scans yet'"
-        @click="pickTool(t.id)"
+        :class="{ active: tool === tl.id && paintable, disabled: !paintable }"
+        :title="paintable ? tl.title() : t('mask.tool.largeScan')"
+        @click="pickTool(tl.id)"
       >
-        <Icon :name="t.icon" class="mt-icon" />
+        <Icon :name="tl.icon" class="mt-icon" />
       </button>
       <span class="mt-gap" />
       <button
         class="mt-btn"
         :class="{ disabled: !canUndo }"
-        :title="`Undo (${keyLabel('mask.undo')})`"
+        :title="canUndo ? t('mask.undo', { key: keyLabel('mask.undo') }) : t('mask.nothingToUndo')"
         @click="canUndo && emit('undo')"
       >
         <Icon name="undo" class="mt-icon" />
@@ -92,56 +91,68 @@ function pickTool(id) {
       <button
         class="mt-btn"
         :class="{ disabled: !canRedo }"
-        :title="`Redo (${keyLabel('mask.redo')})`"
+        :title="canRedo ? t('mask.redo', { key: keyLabel('mask.redo') }) : t('mask.nothingToRedo')"
         @click="canRedo && emit('redo')"
       >
         <Icon name="redo" class="mt-icon" />
       </button>
     </div>
 
-    <!-- Smart Select panel: status + commit/discard of the previewed segment. -->
+    <!-- Smart Select panel: status + what to do with the previewed outline. -->
     <div v-if="tool === 'smart'" class="mt-smart">
-      <div class="mt-smart-status">{{ smartStatus || 'click an object to segment it' }}</div>
-      <div class="mt-hint">Click = segment · drag = pan · Alt-click = refine · Enter = add</div>
+      <div v-if="smartNotAdded != null" class="mt-smart-lost">
+        {{ t('mask.smart.notAdded', { name: smartNotAdded }) }}
+      </div>
+      <div class="mt-smart-status">{{ t(`mask.smart.status.${smartStatus || 'idle'}`) }}</div>
+      <div class="mt-hint">{{ t('mask.smart.hint') }}</div>
       <div class="mt-row mt-smart-actions">
         <button
           class="mt-textbtn add"
           :class="{ disabled: !smartHasPreview }"
-          :title="`Add the previewed segment to the mask (${keyLabel('mask.smartAdd')})`"
+          :title="
+            smartHasPreview ? t('mask.smart.addTip', { key: keyLabel('mask.smartAdd') }) : t('mask.smart.noOutline')
+          "
           @click="smartHasPreview && emit('smart-commit')"
         >
-          Add to mask
+          {{ t('mask.smart.add') }}
         </button>
         <button
           class="mt-textbtn"
           :class="{ disabled: !smartHasPreview }"
-          :title="`Discard the previewed segment (${keyLabel('mask.smartDiscard')})`"
+          :title="
+            smartHasPreview
+              ? t('mask.smart.discardTip', { key: keyLabel('mask.smartDiscard') })
+              : t('mask.smart.noOutline')
+          "
           @click="smartHasPreview && emit('smart-discard')"
         >
-          Clear
+          {{ t('mask.smart.discard') }}
         </button>
       </div>
     </div>
 
     <div class="mt-row">
-      <button class="mt-btn" :title="`Invert mask (${keyLabel('mask.invert')})`" @click="emit('invert')">
+      <button class="mt-btn" :title="t('mask.invert', { key: keyLabel('mask.invert') })" @click="emit('invert')">
         <Icon name="invert" class="mt-icon" />
       </button>
-      <button class="mt-btn" title="Import an image as mask" @click="emit('import')">
+      <button class="mt-btn" :title="t('mask.import')" @click="emit('import')">
         <Icon name="download" class="mt-icon" />
       </button>
       <button
         class="mt-btn danger"
         :class="{ disabled: !hasMask }"
-        title="Clear mask (undoable)"
+        :title="hasMask ? t('mask.clear') : t('mask.noMask')"
         @click="hasMask && emit('clear')"
       >
         <Icon name="x" class="mt-icon" />
       </button>
     </div>
 
-    <label class="mt-slider" :title="`Brush size (${keyLabel('mask.smaller')} / ${keyLabel('mask.larger')})`">
-      <span class="mt-label">Size</span>
+    <label
+      class="mt-slider"
+      :title="t('mask.sizeTip', { smaller: keyLabel('mask.smaller'), larger: keyLabel('mask.larger') })"
+    >
+      <span class="mt-label">{{ t('mask.size') }}</span>
       <input
         type="range"
         min="4"
@@ -153,8 +164,8 @@ function pickTool(id) {
       <span class="mt-val">{{ brushRadius }}</span>
     </label>
 
-    <label class="mt-slider" title="Mask overlay opacity">
-      <span class="mt-label">Opacity</span>
+    <label class="mt-slider" :title="t('mask.opacityTip')">
+      <span class="mt-label">{{ t('mask.opacity') }}</span>
       <input
         type="range"
         min="0.1"
@@ -163,7 +174,7 @@ function pickTool(id) {
         :value="opacity"
         @input="emit('update:opacity', Number($event.target.value))"
       />
-      <span class="mt-val">{{ Math.round(opacity * 100) }}%</span>
+      <span class="mt-val">{{ t('mask.percent', { n: opacity }) }}</span>
     </label>
   </FloatingToolbox>
 </template>
@@ -242,11 +253,18 @@ function pickTool(id) {
   line-height: 1.3;
 }
 .mt-smart-actions {
+  flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 0;
 }
+.mt-smart-lost {
+  font-size: 10px;
+  color: var(--warn, #d9a441);
+  margin-bottom: 4px;
+  line-height: 1.3;
+}
 .mt-textbtn {
-  flex: 1;
+  flex: 1 1 auto;
   padding: 4px 6px;
   font-size: 11px;
   background: none;

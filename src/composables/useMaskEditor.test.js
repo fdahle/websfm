@@ -410,3 +410,130 @@ describe('useMaskEditor: keyboard', () => {
     expect(consumed.m.tool.value).toBe('brush')
   })
 })
+
+// ── Moving to the next photo with mask edit on (Picture ▸ Next, the arrow keys) ──
+// One viewer shows photo after photo: its `image` changes under it. The parent
+// stores a mask on the photo the editor names (the id it sends), else on the one the
+// tab shows, as WorkspaceView does; `disk` is what reached project storage.
+function setupPhotos() {
+  const a = reactive({ id: 1, uuid: 'a', name: 'a.jpg', mask: null })
+  const b = reactive({ id: 2, uuid: 'b', name: 'b.jpg', mask: null })
+  const current = shallowRef(a)
+  const frame = shallowRef({
+    width: 100,
+    height: 50,
+    naturalWidth: 100,
+    naturalHeight: 50,
+    bitmapScale: 1,
+    exact: true,
+  })
+  const editable = ref(true)
+  const disk = {}
+  const emit = vi.fn((name, blob, persist, id) => {
+    if (name !== 'update-mask') return
+    const img = id != null ? [a, b].find((p) => p.id === id) : current.value
+    img.mask = blob ? { blob } : null
+    if (persist) disk[img.id] = blob
+  })
+  const m = useMaskEditor({
+    image: () => current.value,
+    maskEdit: () => true,
+    viewport: { scale: ref(1), tx: ref(0), ty: ref(0), frame, editable },
+    drawOverlay: vi.fn(),
+    emit,
+    isVisible: () => true,
+  })
+  m.initMaskCanvas()
+  // The viewer's url watcher clears the frame at once; the new bitmap loads later.
+  async function show(photo) {
+    current.value = photo
+    frame.value = null
+    editable.value = false
+    await nextTick()
+  }
+  const next = () => show(b)
+  const back = () => show(a)
+  function loaded() {
+    frame.value = { width: 100, height: 50, naturalWidth: 100, naturalHeight: 50, bitmapScale: 1, exact: true }
+    editable.value = true
+    m.initMaskCanvas()
+  }
+  return { m, a, b, disk, next, back, loaded }
+}
+
+describe('useMaskEditor: moving to the next photo', () => {
+  it('saves the photo left behind, not only the one showing when editing ends', async () => {
+    const { m, a, disk, next } = setupPhotos()
+    const p = stroke(m)
+    exportsQ.shift()()
+    await p
+    expect(disk[1]).toBeUndefined() // deferred while editing …
+    await next()
+    expect(disk[1]).toBe(a.mask.blob) // … and written when the photo is left
+    expect(disk[1].filled).toBe(true)
+  })
+
+  it('an edit still encoding when the photo changes lands on the photo it was made on', async () => {
+    const { m, a, b, disk, next, loaded } = setupPhotos()
+    const p = stroke(m) // the PNG is still encoding …
+    await next() // … when the arrow key moves on
+    loaded()
+    exportsQ.shift()()
+    await p
+    expect(a.mask?.blob.filled).toBe(true)
+    expect(disk[1]).toBe(a.mask.blob)
+    expect(b.mask).toBeNull()
+    expect(disk[2]).toBeUndefined()
+  })
+
+  it("an edit still encoding is kept even when the next photo's bitmap is not there yet", async () => {
+    const { m, a, b, next } = setupPhotos()
+    const p = stroke(m)
+    await next()
+    exportsQ.shift()()
+    await p
+    expect(a.mask?.blob.filled).toBe(true)
+    expect(b.mask).toBeNull()
+  })
+
+  it("undo on the next photo does not bring back the last photo's mask", async () => {
+    const { m, b, next, loaded } = setupPhotos()
+    const p = stroke(m)
+    exportsQ.shift()()
+    await p
+    await next()
+    loaded()
+    expect(m.canUndo.value).toBe(false)
+    m.undoMask()
+    expect(b.mask).toBeNull()
+  })
+
+  it('a photo without a mask shows none, whatever the last one had', async () => {
+    const { m, next } = setupPhotos()
+    const p = stroke(m)
+    exportsQ.shift()()
+    await p
+    expect(m.hasMask.value).toBe(true)
+    await next()
+    expect(m.hasMask.value).toBe(false)
+  })
+})
+
+describe('useMaskEditor: back and forth between photos', () => {
+  it('an edit still encoding survives leaving its photo and coming straight back', async () => {
+    const { m, a, disk, next, back, loaded } = setupPhotos()
+    const p = stroke(m)
+    await next()
+    await back() // … and back to the first photo before the PNG is ready
+    loaded()
+    exportsQ.shift()()
+    await p
+    expect(a.mask?.blob.filled).toBe(true)
+    expect(disk[1]).toBe(a.mask.blob)
+    // a new edit there is an ordinary one again: deferred, and kept
+    const q = stroke(m)
+    exportsQ.shift()()
+    await q
+    expect(a.mask.blob).not.toBe(disk[1])
+  })
+})

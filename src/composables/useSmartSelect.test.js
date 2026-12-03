@@ -78,7 +78,7 @@ describe('useSmartSelect', () => {
     expect(s.smartHasPreview.value).toBe(false)
     expect(s.smartPreviewCanvas.value).toBeNull()
     expect(s.buildCommitCanvas(4, 3)).toBeNull() // so Enter has nothing to commit
-    expect(s.smartStatus.value).toBe('ready — click an object')
+    expect(s.smartStatus.value).toBe('ready')
   })
 
   it('a click made after the discard still gets its own segment', async () => {
@@ -97,6 +97,24 @@ describe('useSmartSelect', () => {
     await first
     expect(s.smartHasPreview.value).toBe(true)
     expect(s.buildCommitCanvas(4, 3)).not.toBeNull()
+  })
+
+  it('a click while the photo is still being encoded waits for it instead of doing nothing', async () => {
+    const { s } = setup()
+    const enc = s.ensureEncoded() // the tool armed on a newly shown photo
+    await tick()
+    expect(s.smartStatus.value).toBe('encoding')
+    const click = s.smartClick(2000, 1500, false) // clicked before it finished
+    await tick()
+    expect(pending.encode).toHaveLength(1) // one encode, not a second
+    pending.encode.shift()({ width: 1024, height: 768 })
+    await enc
+    await tick()
+    expect(segmentDecode).toHaveBeenCalledWith('u1', [{ x: 512, y: 384, positive: true }])
+    pending.decode.shift().resolve(decodeResult)
+    await click
+    expect(s.smartHasPreview.value).toBe(true)
+    expect(s.smartStatus.value).toBe('preview')
   })
 
   it('a live decode still shows its preview', async () => {
