@@ -35,6 +35,8 @@ import * as opfs from '../../utils/opfs.js'
 import { toMatchSpace, rootSiftToU8 } from '../../core/features/siftDescriptors.js'
 import { unpackReconstructionResult } from '../../core/sfm/resultCodec.js'
 import { focalHeightNote } from '../../core/sfm/focalHeight.js'
+import { leftOutPhotos, leftOutSummary, secondaryModelOf, unregisteredReason } from '../../core/eval/imageStats.js'
+import { completedMatchGraphHealth } from '../../core/eval/matchGraph.js'
 import {
   aerialUpRotation,
   camerasLookUp,
@@ -1030,6 +1032,30 @@ export function createSparseRun({
         // (focalHeight.js): the heights can be off by the flying height × the focal error.
         const focalNote = base ? '' : focalHeightNote(result.summary?.focalHeight)
         if (focalNote) log(focalNote, 'warn', 'Sparse')
+        // The photos it was given that are not in the model, and why, so a user does
+        // not have to work it out from the report (one line; each photo at debug).
+        if (!base) {
+          const given = images.value.filter((img) => isImageEnabled(img))
+          const leftOut = leftOutPhotos(given, {
+            inModel: camMap,
+            graph: completedMatchGraphHealth(
+              useMatchesStore().matchStore.values(),
+              images.value.map((img) => img.uuid),
+            ),
+            otherModel: secondaryModelOf(clouds.value),
+          })
+          for (const p of leftOut)
+            log(
+              `${p.name}: not in the sparse model (${unregisteredReason(p.facts) ?? 'reason not known'})`,
+              'debug',
+              'Sparse',
+            )
+          const line = leftOutSummary(
+            leftOut.map((p) => p.facts),
+            given.length,
+          )
+          if (line) log(line, 'warn', 'Sparse')
+        }
         const saved = await save()
         // Control that did not hold the block (bundleSession.js refusedSolves): the model
         // was left as the photos alone shaped it at that step.

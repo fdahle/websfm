@@ -1605,6 +1605,17 @@ export const IMAGE_QUALITY_TUNING = {
   maxClipped: 0.25,
 }
 
+// Quality Report ▸ Sparse ▸ Not registered, and the photos a Sparse Model run left
+// out (core/eval/imageStats.js unregisteredReasonKind).
+export const SPARSE_REPORT_TUNING = {
+  // A photo left out of the sparse model with fewer keypoints than this is said to have
+  // too few to match. Raise it to blame the keypoints sooner.
+  //
+  // Registration needs a few dozen verified matches to photos already in the model;
+  // under a few hundred keypoints a photo seldom has them.
+  fewKeypoints: 300,
+}
+
 // Find GCPs ▸ Sentinel-2 (core/sentinel2.js, workers/ops/io.js fetchSentinel2Window).
 export const SENTINEL2_TUNING = {
   searchLimit: 50, // scenes asked of the catalogue

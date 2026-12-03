@@ -6,7 +6,7 @@ import ImageNameList from './ImageNameList.vue'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import { useQualityReport } from '../../../composables/useQualityReport.js'
-import { unregisteredReasonKind } from '../../../core/eval/imageStats.js'
+import { unregisteredReasonKind, leftOutPhotos, secondaryModelOf } from '../../../core/eval/imageStats.js'
 import { EVAL_THRESHOLDS, classify, thresholdHintMsg } from '../../../core/eval/health.js'
 import { useModalsStore } from '../../../stores/useModalsStore.js'
 import { EXTEND_DEFAULTS } from '../../../core/defaults.user.js'
@@ -122,24 +122,28 @@ const rows = computed(() =>
   }),
 )
 
-const reasonText = (r) => (r ? t(`quality.sparse.reason.${r.kind}`, { n: r.component }) : '')
+const reasonText = (r) => (r ? t(`quality.sparse.reason.${r.kind}`, { n: r.n, name: r.name }) : '')
 
-const unregistered = computed(() => {
-  const g = graph.value
-  return imagesStore.images
-    .filter((im) => !cameras.value.has(im.uuid))
-    .map((im) => ({
-      key: im.uuid,
-      name: im.name,
-      imageId: im.id,
-      note: reasonText(
-        unregisteredReasonKind({
-          kpCount: im.kpCount ?? null,
-          degree: g.degrees.get(im.uuid) ?? 0,
-          componentIndex: g.componentIndex.get(im.uuid) ?? null,
-        }),
-      ),
-    }))
+// The photos not in the main model, each with why (core/eval/imageStats.js), and
+// under the list what to try for each reason it shows, in the order it first appears.
+const leftOut = computed(() =>
+  leftOutPhotos(imagesStore.images, {
+    inModel: cameras.value,
+    graph: graph.value,
+    otherModel: secondaryModelOf(recon.clouds),
+  }).map((p) => ({ ...p, reason: unregisteredReasonKind(p.facts) })),
+)
+const unregistered = computed(() =>
+  leftOut.value.map((p) => ({ key: p.uuid, name: p.name, imageId: p.id, note: reasonText(p.reason) })),
+)
+const hints = computed(() => {
+  const seen = new Map()
+  for (const { reason } of leftOut.value) {
+    if (!reason || reason.kind === 'disabled') continue
+    const key = reason.masked ? `${reason.kind}.${reason.masked}` : reason.kind
+    if (!seen.has(key)) seen.set(key, t(`quality.sparse.hint.${reason.kind}`, { masked: reason.masked ?? 'no' }))
+  }
+  return [...seen.values()]
 })
 
 const count = (v) => (v == null ? '—' : t('quality.sparse.tile.count', { n: v }))
@@ -220,12 +224,29 @@ function onRow(row) {
     <details v-if="unregistered.length" class="unreg">
       <summary>{{ t('quality.sparse.notRegistered', { n: unregistered.length }) }}</summary>
       <ImageNameList :items="unregistered" @open-image="emit('open-image', $event)" />
+      <div v-if="hints.length" class="unreg-hints">
+        <div class="unreg-hints-title">{{ t('quality.sparse.hintsTitle') }}</div>
+        <p v-for="h in hints" :key="h">{{ h }}</p>
+      </div>
     </details>
   </template>
 </template>
 
 <style scoped src="../ui/modal.css"></style>
 <style scoped>
+.unreg-hints {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.unreg-hints-title {
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+.unreg-hints p {
+  margin: 2px 0;
+}
 .eval-loading {
   padding: 24px;
   text-align: center;

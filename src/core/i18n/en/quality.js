@@ -97,11 +97,31 @@ export default {
       note: 'Click a row to open that photo with its reprojection errors drawn. Sorted worst first by RMS.',
     },
     notRegistered: 'Not registered ({n, number})',
-    // Why a photo is not in the model (core/eval/imageStats.js unregisteredReasonKind).
+    // Why a photo is not in the model (core/eval/imageStats.js unregisteredReasonKind),
+    // and, once under the list for each reason it shows, what to do about it.
     reason: {
+      disabled: 'disabled',
       noFeatures: 'no features',
+      fewFeatures: 'few features ({n, number})',
       noPairs: 'no accepted pairs',
+      otherModel: 'in "{name}"',
       disconnected: 'disconnected (component {n, number})',
+      notPlaced: 'not placed ({n, plural, one {# accepted pair} other {# accepted pairs}})',
+    },
+    hintsTitle: 'What to try',
+    hint: {
+      noFeatures:
+        '{masked, select, yes {No features: the mask covers what the photo shows. Mask less of it, or mask the background only after the sparse model (see Masks).} other {No features: the photo is blank, black or badly blurred. Check it, or remove it.}}',
+      fewFeatures:
+        '{masked, select, yes {Few features: much of the photo is masked, and the rest has little texture. Leave the background in for Detect Features and mask it before Depth Maps instead.} other {Few features: plain, shiny or blurred surfaces give few. Raise Max keypoints in Detect Features, or take sharper photos.}}',
+      noPairs:
+        '{masked, select, yes {No accepted pairs: no other photo shared enough matches with it. Its mask may leave too little to match; otherwise it overlaps too little with the others.} other {No accepted pairs: no other photo shared enough matches with it. It overlaps too little with the others, or looks too different (light, distance, angle). Add photos in between.}}',
+      otherModel:
+        'In another sparse model: the photos split into groups that did not match each other well enough to make one model. Add photos that join the groups (for a video, raise its overlap), then run Sparse Model again.',
+      disconnected:
+        'Disconnected: its matches link it only to a group of photos the main block never reached. Add photos that overlap both.',
+      notPlaced:
+        'Not placed: it matched other photos, but too few of those matches fit the solved cameras. Often a repeated pattern, reflections, or a moving background behind the object (mask it).',
     },
   },
   // Quality Report ▸ Coverage (EvalCoverageSection.vue).

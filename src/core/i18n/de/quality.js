@@ -91,9 +91,28 @@ export default {
     },
     notRegistered: 'Nicht registriert ({n, number})',
     reason: {
+      disabled: 'deaktiviert',
       noFeatures: 'keine Features',
+      fewFeatures: 'wenige Features ({n, number})',
       noPairs: 'keine akzeptierten Paare',
+      otherModel: 'in „{name}“',
       disconnected: 'nicht verbunden (Komponente {n, number})',
+      notPlaced: 'nicht platziert ({n, plural, one {# akzeptiertes Paar} other {# akzeptierte Paare}})',
+    },
+    hintsTitle: 'Was helfen kann',
+    hint: {
+      noFeatures:
+        '{masked, select, yes {Keine Features: Die Maske deckt ab, was das Foto zeigt. Weniger maskieren oder den Hintergrund erst nach dem Sparse-Modell maskieren (siehe Masken).} other {Keine Features: Das Foto ist leer, schwarz oder stark unscharf. Prüfen oder entfernen.}}',
+      fewFeatures:
+        '{masked, select, yes {Wenige Features: Ein großer Teil des Fotos ist maskiert, der Rest hat wenig Textur. Den Hintergrund für Detect Features drin lassen und erst vor den Tiefenkarten maskieren.} other {Wenige Features: Glatte, glänzende oder unscharfe Flächen geben wenige. Max keypoints in Detect Features erhöhen oder schärfere Fotos aufnehmen.}}',
+      noPairs:
+        '{masked, select, yes {Keine akzeptierten Paare: Kein anderes Foto teilte genug Matches mit ihm. Seine Maske lässt vielleicht zu wenig übrig; sonst überlappt es zu wenig mit den anderen.} other {Keine akzeptierten Paare: Kein anderes Foto teilte genug Matches mit ihm. Es überlappt zu wenig mit den anderen oder sieht zu anders aus (Licht, Abstand, Winkel). Fotos dazwischen ergänzen.}}',
+      otherModel:
+        'In einem anderen Sparse-Modell: Die Fotos zerfielen in Gruppen, die nicht gut genug zueinander passten, um ein Modell zu bilden. Fotos ergänzen, die die Gruppen verbinden (bei einem Video die Überlappung erhöhen), dann das Sparse-Modell neu rechnen.',
+      disconnected:
+        'Nicht verbunden: Seine Matches verbinden es nur mit einer Gruppe von Fotos, die der Hauptblock nie erreichte. Fotos ergänzen, die beide überlappen.',
+      notPlaced:
+        'Nicht platziert: Es hatte Matches zu anderen Fotos, aber zu wenige davon passten zu den gelösten Kameras. Oft ein sich wiederholendes Muster, Spiegelungen oder ein bewegter Hintergrund hinter dem Objekt (maskieren).',
     },
   },
   // Qualitätsbericht ▸ Abdeckung (EvalCoverageSection.vue).

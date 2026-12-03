@@ -23,6 +23,13 @@ inliers and a connected capture network matter.
 Registration rate, track length, and reprojection error describe different failure
 modes. Long tracks seen in several views are stronger than many two-view points.
 
+**Not registered** lists the photos left out of the model, each with the first reason
+that explains it: disabled, no or too few [keypoints](help:keypoint), no accepted pairs
+(no other photo shared enough matches), in a separate sparse model, matched only to a
+group the main block never reached, or matched but not placed (too few matches fit the
+solved cameras). Under the list, *What to try* says what to change for each reason.
+Sparse Model logs the same counts when it finishes.
+
 The coverage map of an aerial project shows how many photos see each patch of ground, as
 Metashape's image overlap does. Ground that only two photos see gets a dense cloud with
 one other photo to confirm each depth; ground that one photo sees gets none. A film block

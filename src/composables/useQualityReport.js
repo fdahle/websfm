@@ -19,7 +19,7 @@ import { useFootprintsStore } from '../stores/useFootprintsStore.js'
 import { demLayerTest } from './demLayerTest.js'
 import { sparseModelStats } from '../core/eval/sparseStats.js'
 import { completedMatchGraphHealth } from '../core/eval/matchGraph.js'
-import { perImageResiduals, unregisteredReason } from '../core/eval/imageStats.js'
+import { perImageResiduals, unregisteredReason, leftOutPhotos, secondaryModelOf } from '../core/eval/imageStats.js'
 import { sampleDemAtGcpsFull } from '../utils/demCogSample.js'
 import { compareDemToReference } from '../core/eval/demCompare.js'
 import { rasterUnits } from '../core/products/rasterUnits.js'
@@ -672,18 +672,12 @@ export function useQualityReport() {
       .slice(0, 10)
       .map((r) => ({ name: nameByUuid.value.get(r.uuid) ?? r.uuid, nObs: r.nObs, rmsPx: r.rmsPx }))
 
-    const g = graph.value
-    const unregistered = imagesStore.images
-      .filter((im) => !cameras.value.has(im.uuid))
-      .map((im) => ({
-        name: im.name,
-        reason:
-          unregisteredReason({
-            kpCount: im.kpCount ?? null,
-            degree: g?.degrees?.get(im.uuid) ?? 0,
-            componentIndex: g?.componentIndex?.get(im.uuid) ?? null,
-          }) ?? 'unregistered',
-      }))
+    const unregistered = leftOutPhotos(imagesStore.images, {
+      inModel: cameras.value,
+      graph: graph.value,
+      otherModel: secondaryModelOf(recon.clouds),
+    })
+      .map((p) => ({ name: p.name, reason: unregisteredReason(p.facts) ?? 'unregistered' }))
       .slice(0, 20)
 
     // U6's rule engine over the same snapshot — so the digest states what to DO, not
