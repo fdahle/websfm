@@ -64,7 +64,18 @@ export function classifyRasterKind(input = {}) {
     return decide('dem', 'high', `float${bitsPerSample} sample format, 1 band ⇒ elevation`)
   }
 
-  // 2. A nodata tag at all. Imagery masks with an alpha band; a nodata sentinel
+  // 2. One or two bands of 8 bits is imagery: panchromatic, a greyscale scan, or grey
+  //    plus alpha. Integer DEMs at 8 bits don't exist in practice; 8-bit *hillshades*
+  //    do, and those are imagery for our purposes anyway (and the kind stays editable).
+  //    Before the nodata tag: a greyscale orthophoto often marks its empty area with
+  //    nodata 0 or 255, which is no sign of elevation.
+  if (bands < 3 && bitsPerSample <= 8) {
+    const what = bands === 1 ? '1 band' : `${bands} bands`
+    const tag = nodata != null && Number.isFinite(nodata) ? `, nodata ${nodata}` : ''
+    return decide('ortho', 'high', `${what}, ${bitsPerSample}-bit${tag} ⇒ panchromatic/greyscale imagery`)
+  }
+
+  // 3. A nodata tag at all. Imagery masks with an alpha band; a nodata sentinel
   //    is an elevation-raster convention.
   if (nodata != null && Number.isFinite(nodata)) {
     const why = isClassicNodata(nodata)
@@ -76,15 +87,8 @@ export function classifyRasterKind(input = {}) {
     reasons.push(`nodata ${nodata} present, but ${bands} bands outweighs it`)
   }
 
-  // 3. Three or more bands is imagery (4 = RGB+alpha or RGB+NIR, still imagery).
+  // 4. Three or more bands is imagery (4 = RGB+alpha or RGB+NIR, still imagery).
   if (bands >= 3) return decide('ortho', 'high', `${bands} bands ⇒ imagery`)
-
-  // 4. Single-band 8-bit is imagery — panchromatic or a greyscale scan. Integer
-  //    DEMs at 8 bits don't exist in practice; 8-bit *hillshades* do, and those
-  //    are imagery for our purposes anyway (and the kind stays editable).
-  if (bands === 1 && bitsPerSample <= 8) {
-    return decide('ortho', 'high', `1 band, ${bitsPerSample}-bit ⇒ panchromatic/greyscale imagery`)
-  }
 
   // 5. VerticalCSTypeGeoKey — a raster that declares a vertical CRS is elevation.
   //    Below the cheap structural signals because it's frequently absent, but

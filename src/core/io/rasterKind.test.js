@@ -52,6 +52,25 @@ describe('classifyRasterKind', () => {
     expect(classifyRasterKind(panOrtho)).toMatchObject({ kind: 'ortho', confidence: 'high' })
   })
 
+  it('calls a greyscale orthophoto with a nodata tag imagery, not elevation', () => {
+    // Empty area marked white (255) or black (0), as a greyscale ortho export often does.
+    for (const nodata of [255, 0]) {
+      const r = classifyRasterKind({ ...panOrtho, nodata, sampledValues: [12, 80, 140, 254] })
+      expect(r).toMatchObject({ kind: 'ortho', confidence: 'high' })
+      expect(r.reasons.join(' ')).toMatch(new RegExp(`nodata ${nodata}`))
+    }
+    // Grey plus alpha.
+    expect(classifyRasterKind({ bands: 2, bitsPerSample: 8, nodata: 255, fileName: 'x.tif' })).toMatchObject({
+      kind: 'ortho',
+      confidence: 'high',
+    })
+  })
+
+  it('still calls a 1-band 16-bit raster with a nodata tag elevation', () => {
+    const r = classifyRasterKind({ bands: 1, bitsPerSample: 16, nodata: 255, fileName: 'x.tif' })
+    expect(r).toMatchObject({ kind: 'dem', confidence: 'high' })
+  })
+
   it('uses VerticalCSTypeGeoKey for a 16-bit single band', () => {
     const r = classifyRasterKind({
       bands: 1,
