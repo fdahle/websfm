@@ -58,7 +58,7 @@ In **Tools ▸ Measure ▾**:
 **Export ▸ Point Cloud** writes attributes with the points: computed distances and
 classes, and whatever an imported file brought. **PLY** stores each as a vertex
 property; **LAS/LAZ** use the standard fields where they fit and *extra bytes*
-otherwise; **XYZ** has coordinates and colour only. A voxel downsample keeps one real
+otherwise (such a file is LAS 1.4, so QGIS and PDAL show the fields); **XYZ** has coordinates and colour only. A voxel downsample keeps one real
 point per cell, so classes and timestamps stay real values. Exports and imports stream,
 so file size is not limited by memory; a cloud held in memory can have up to several
 hundred million points.

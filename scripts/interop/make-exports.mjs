@@ -192,6 +192,69 @@ expected.cloud = {
   tolerance: 0.002,
 }
 
+// ── Point cloud with attributes: intensity, GPS time, classes and a float field ───────
+// An imported LiDAR cloud re-exported (standard fields, point format 3), and a cloud
+// with a computed cloud-to-cloud distance (a float that only extra bytes hold; NaN past
+// the cutoff). Through the real LASzip codec too: LAZ of format 3 with extra bytes.
+const NA = 20_000
+const posA = pos.slice(0, NA * 3)
+const intensity = new Uint16Array(NA),
+  gpsTime = new Float64Array(NA),
+  clsA = new Uint8Array(NA),
+  distance = new Float32Array(NA)
+const CLASSES = [0, 1, 2, 7]
+for (let i = 0; i < NA; i++) {
+  intensity[i] = (i * 37) % 65536
+  gpsTime[i] = 1.5e8 + i * 0.001 // adjusted standard GPS time, ms apart
+  clsA[i] = CLASSES[i % 4]
+  distance[i] = i % 10 === 9 ? NaN : (i % 1000) * 0.001 // 0 … 0.999 m, every tenth past the cutoff
+}
+let dMin = Infinity,
+  dMax = -Infinity
+for (const d of distance) if (!Number.isNaN(d)) ((dMin = Math.min(dMin, d)), (dMax = Math.max(dMax, d)))
+const attrFiles = []
+for (const format of ['las', 'laz', 'copc']) {
+  const cloud = {
+    count: NA,
+    pos: posA.slice(),
+    col: col.slice(0, NA * 3),
+    attributes: {
+      intensity: intensity.slice(),
+      gpsTime: gpsTime.slice(),
+      classification: clsA.slice(),
+      distance: distance.slice(),
+    },
+  }
+  const logs = []
+  const { result } = await exportCloud([{ cloud, format, color: true, crsCode: EPSG, geographic: false }], {
+    emit: (kind, args) => kind === 'log' && logs.push(args),
+  })
+  const name = format === 'copc' ? 'attrs.copc.laz' : `attrs.${format}`
+  await writeFile(join(out, name), await blobBytes(result.blob))
+  attrFiles.push({ name, format, warnings: logs.filter((l) => l[1] === 'warn').map((l) => l[0]) })
+}
+expected.attrs = {
+  files: attrFiles,
+  count: NA,
+  pointFormat: 3,
+  intensity: { min: 0, max: Math.max(...intensity) },
+  gpsTime: { min: gpsTime[0], max: gpsTime[NA - 1] },
+  classes: Object.fromEntries(CLASSES.map((c) => [c, NA / 4])),
+  distance: { min: dMin, max: dMax, nan: NA / 10 },
+}
+// The source arrays, to compare WebSfM's own re-import with (check.mjs).
+await writeFile(
+  join(out, 'attrs-source.json'),
+  JSON.stringify({
+    pos: Array.from(posA),
+    col: Array.from(col.slice(0, NA * 3)),
+    intensity: Array.from(intensity),
+    gpsTime: Array.from(gpsTime),
+    classification: Array.from(clsA),
+    distance: Array.from(distance, (d) => (Number.isNaN(d) ? null : d)),
+  }),
+)
+
 // ── COLMAP: three cameras around a cube of points, observations exact projections ─────
 const K = { fx: 1200, fy: 1180, cx: 640.5, cy: 479.25 }
 const rotY = (a) => [

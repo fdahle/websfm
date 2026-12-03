@@ -15,6 +15,7 @@ then has the other tools read the files:
 | --- | --- | --- |
 | DEM COG, DEM GeoTIFF, the stored DEM product (COG builder), ortho GeoTIFF | GDAL (`check_gdal.py`) | GDAL's COG validator with its full check passes; EPSG, geotransform, nodata, values at known cells, the hole is nodata, the ortho's 4th band is alpha |
 | LAS, LAZ, COPC | PDAL (`readers.las`, and `readers.copc` for the COPC) | point count in the header and decoded, bounds, EPSG, classes, 16-bit colour |
+| LAS, LAZ, COPC with attributes | PDAL, then WebSfM's own importer | point format 3 (COPC 7) with intensity, GPS time, classes 0/1/2/7 and a float `distance` in extra bytes, NaN kept; read back by WebSfM identical to the source (LASzip on format 3 with extra bytes included) |
 | COLMAP text and binary model | COLMAP `bundle_adjuster` | it reads every observation, and its own reprojection of our points into our cameras is ~0 px (a flipped rotation gives 21 px) |
 
 CI runs it in the `interop` job (.github/workflows/verify.yml) with COLMAP 3.9 from

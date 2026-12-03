@@ -203,9 +203,9 @@ describe('point attributes in LAS', () => {
     attributes,
   })
   const vlrAt = (bytes, k = 0) => {
-    // Walk the VLR directory from the header (227) to VLR k.
+    // Walk the VLR directory from the end of the header (its size at byte 94) to VLR k.
     const dv = new DataView(bytes.buffer)
-    let p = 227
+    let p = dv.getUint16(94, true)
     for (let i = 0; i < k; i++) p += 54 + dv.getUint16(p + 20, true)
     return {
       userId: new TextDecoder().decode(bytes.slice(p + 2, p + 18)).replace(/\0+$/, ''),
@@ -219,8 +219,16 @@ describe('point attributes in LAS', () => {
     const distance = Float32Array.from([0.25, -1.5, NaN])
     const las = cloudToLas(flat({ distance }))
     const dv = new DataView(las.buffer)
+    // LAS 1.4, where the extra-bytes VLR is defined (PDAL ignores it in a 1.2 file),
+    // with the legacy point format and both point counts.
+    expect(las[25]).toBe(4)
+    expect(dv.getUint16(94, true)).toBe(375)
+    expect(dv.getUint16(6, true) & 0x10).toBe(0) // CRS as GeoTIFF keys, not WKT
     expect(las[104]).toBe(2) // still point format 2
     expect(dv.getUint16(105, true)).toBe(26 + 4) // + one float32
+    expect(dv.getUint32(107, true)).toBe(3) // legacy point count
+    expect(dv.getBigUint64(247, true)).toBe(3n) // LAS 1.4 point count
+    expect(dv.getBigUint64(255, true)).toBe(3n) // LAS 1.4 points by return[0]
     expect(dv.getUint32(100, true)).toBe(1)
     const v = vlrAt(las)
     expect(v).toMatchObject({ userId: 'LASF_Spec', recordId: 4, length: 192 })
@@ -229,7 +237,7 @@ describe('point attributes in LAS', () => {
     expect(new TextDecoder().decode(las.slice(v.body + 4, v.body + 12))).toBe('distance')
     expect(las[v.body + 12]).toBe(0) // name is NUL-padded
     const off = dv.getUint32(96, true)
-    expect(off).toBe(227 + 54 + 192)
+    expect(off).toBe(375 + 54 + 192)
     expect(dv.getFloat32(off + 26, true)).toBe(0.25) // first record, after the 26 standard bytes
     expect(dv.getFloat32(off + 30 + 26, true)).toBe(-1.5) // second record (30-byte stride)
     expect(las.length).toBe(off + 3 * 30)

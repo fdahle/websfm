@@ -51,7 +51,7 @@ export default {
     cloud: {
       'ply-binary': { label: 'PLY', blurb: 'binary (compact)' },
       'ply-ascii': { label: 'PLY', blurb: 'ASCII (text)' },
-      'las': { label: 'LAS 1.2', blurb: 'surveying standard' },
+      'las': { label: 'LAS', blurb: 'surveying standard' },
       'laz': { label: 'LAZ', blurb: 'compressed LAS (5–10× smaller)' },
       'copc': {
         label: 'COPC',

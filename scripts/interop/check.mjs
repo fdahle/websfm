@@ -94,6 +94,94 @@ for (const [file, driver] of reads) {
   console.log(`  ${tag}: ${stat.X?.count} points, read by PDAL ${info.pdal_version}`)
 }
 
+// ── PDAL: the cloud with attributes (point format, standard fields, extra bytes) ─────
+const a = exp.attrs
+for (const f of a.files) {
+  const driver = f.format === 'copc' ? 'readers.copc' : 'readers.las'
+  const tag = `${f.name} (${driver})`
+  const args = ['info', '--stats', '--metadata', '--enumerate', 'Classification', '--driver', driver]
+  const r = process.env.PDAL_BIN
+    ? run(process.env.PDAL_BIN, [...args, join(out, f.name)])
+    : docker(PDAL_IMAGE, [`${out}:/data:ro`], ['pdal', ...args, `/data/${f.name}`])
+  let info
+  try {
+    info = JSON.parse(r.stdout)
+  } catch {
+    check(false, `${tag}: PDAL could not read it: ${r.out.trim().split('\n').slice(-2).join(' | ')}`)
+    continue
+  }
+  const m = info.metadata
+  const stat = Object.fromEntries(info.stats.statistic.map((x) => [x.name, x]))
+  // LAS and LAZ: format 3 (GPS time + RGB); COPC is LAS 1.4, so its format 7.
+  const wantFormat = f.format === 'copc' ? 7 : a.pointFormat
+  check(m.dataformat_id === wantFormat, `${tag}: point format ${m.dataformat_id}, expected ${wantFormat}`)
+  check(stat.X?.count === a.count, `${tag}: ${stat.X?.count} points decoded, expected ${a.count}`)
+  check(
+    stat.Intensity?.minimum === a.intensity.min && stat.Intensity?.maximum === a.intensity.max,
+    `${tag}: intensity ${stat.Intensity?.minimum}–${stat.Intensity?.maximum}, expected ${a.intensity.min}–${a.intensity.max}`,
+  )
+  // PDAL prints its stats to 10 significant digits: 150000019.999 reads 150000020.
+  // The values themselves are compared exactly by the re-import below.
+  check(
+    Math.abs(stat.GpsTime?.minimum - a.gpsTime.min) < 0.01 && Math.abs(stat.GpsTime?.maximum - a.gpsTime.max) < 0.01,
+    `${tag}: GPS time ${stat.GpsTime?.minimum}–${stat.GpsTime?.maximum}, expected ${a.gpsTime.min}–${a.gpsTime.max}`,
+  )
+  // --enumerate lists the values present, not their counts.
+  check(
+    JSON.stringify(stat.Classification?.values ?? []) === JSON.stringify(Object.keys(a.classes).map(Number)),
+    `${tag}: classes ${JSON.stringify(stat.Classification?.values)}, expected ${Object.keys(a.classes)}`,
+  )
+  // The float field arrives as a dimension of its own (extra bytes), not dropped. PDAL
+  // reads the extra-bytes VLR only from a LAS 1.4 file, so this fails on a 1.2 header.
+  const d = stat.distance
+  check(d != null, `${tag}: no 'distance' dimension (extra bytes not written or not read)`)
+  if (d) {
+    // NaN past the cutoff is kept: PDAL counts it and its mean becomes NaN.
+    check(
+      d.count === a.count && d.average === 'NaN',
+      `${tag}: distance count ${d.count}, mean ${d.average}: NaN not kept`,
+    )
+    check(
+      Math.abs(d.minimum - a.distance.min) < 1e-6 && Math.abs(d.maximum - a.distance.max) < 1e-6,
+      `${tag}: distance ${d.minimum}–${d.maximum}, expected ${a.distance.min}–${a.distance.max}`,
+    )
+  }
+  check(!f.warnings.length, `${tag}: the export warned: ${f.warnings.join(' | ')}`)
+  console.log(
+    `  ${tag}: format ${m.dataformat_id}, ${stat.X?.count} points, intensity / GPS time / classes / distance as written`,
+  )
+}
+
+// ── WebSfM: the LAS and LAZ it wrote, read back by its own importer ─────────────────
+console.log('== WebSfM re-import')
+{
+  const { parseLas } = await import('../../src/core/io/las.js')
+  const { parseLaz } = await import('../../src/core/io/laz.js')
+  const { makeLazCodec } = await import('../../src/workers/ops/laz.js')
+  const initLaz = (await import('../../src/wasm/lazcodec/lazcodec.js')).default
+  await initLaz({ module_or_path: await readFile(join(here, '../../src/wasm/lazcodec/lazcodec_bg.wasm')) })
+  const codec = makeLazCodec()
+  const src = JSON.parse(await readFile(join(out, 'attrs-source.json'), 'utf8'))
+  for (const name of ['attrs.las', 'attrs.laz']) {
+    const bytes = new Uint8Array(await readFile(join(out, name)))
+    const c = name.endsWith('.laz') ? parseLaz(bytes, { decompress: codec.decompress }) : parseLas(bytes)
+    const at = c.attributes ?? {}
+    let posErr = 0
+    for (let i = 0; i < src.pos.length; i++) posErr = Math.max(posErr, Math.abs(c.pos[i] - src.pos[i]))
+    const same = (arr, ref) => arr && arr.length === ref.length && ref.every((v, i) => arr[i] === v)
+    const sameDist =
+      at.distance &&
+      src.distance.every((v, i) => (v === null ? Number.isNaN(at.distance[i]) : Math.abs(at.distance[i] - v) < 1e-7))
+    check(c.count === a.count, `${name} re-import: ${c.count} points, expected ${a.count}`)
+    check(posErr <= exp.cloud.tolerance, `${name} re-import: coordinates up to ${posErr} m off`)
+    check(same(c.col, src.col), `${name} re-import: colours differ from the source`)
+    for (const k of ['intensity', 'gpsTime', 'classification'])
+      check(same(at[k], src[k]), `${name} re-import: ${k} differs from the source`)
+    check(sameDist, `${name} re-import: distance differs from the source (NaN kept as NaN)`)
+    console.log(`  ${name}: coordinates within ${posErr.toExponential(1)} m, colour and every attribute identical`)
+  }
+}
+
 // ── COLMAP ──────────────────────────────────────────────────────────────────────────
 console.log('== COLMAP')
 const tmp = join(out, 'colmap-ba')

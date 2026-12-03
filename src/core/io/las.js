@@ -1,6 +1,7 @@
 // LAS point-cloud interop (ASPRS LAS 1.2/1.4), dependency-free and pure:
-// bytes ↔ plain data, no DOM/Blob/store. The writer emits LAS 1.2 point format 2
-// (xyz + intensity + RGB), or format 3 when the cloud carries a GPS time; the reader
+// bytes ↔ plain data, no DOM/Blob/store. The writer emits point format 2
+// (xyz + intensity + RGB), or format 3 when the cloud carries a GPS time, in a LAS 1.2
+// file, or in a LAS 1.4 one when it carries extra bytes (below); the reader
 // accepts formats 0–3 and 6–8 and reads xyz, RGB, the standard scalar fields and any
 // "extra bytes" attributes. Everything is little-endian per spec.
 //
@@ -9,9 +10,10 @@
 // classification, gpsTime, …) goes INTO that field when every value fits it
 // losslessly; anything else — a computed `distance`, a PLY scalar, a class id > 31 —
 // is written as an LAS 1.4 "extra bytes" field (VLR LASF_Spec/4, one 192-byte
-// descriptor each, values appended to every point record). LAS 1.2 readers that
-// know extra bytes (PDAL, CloudCompare, LAStools) read them; others skip them by
-// the record length, which is what the header is for.
+// descriptor each, values appended to every point record). The VLR is defined in
+// LAS 1.4, and PDAL (so QGIS) reads it only from a 1.4 file, so a file with extra
+// bytes is written as 1.4 (scripts/interop checks it); a reader that does not know
+// extra bytes skips them by the record length, which is what the header is for.
 //
 // Byte-exactness rules (the interop bug source — see PLAN):
 //   • On read, `headerSize` / `offsetToPointData` / `pointDataRecordLength` from
@@ -247,8 +249,14 @@ export function writeLasHeader({
   gpsStandard = false,
 }) {
   const { minX, minY, minZ, maxX, maxY, maxZ } = bbox
+  // The extra-bytes VLR is LAS 1.4's: PDAL, and QGIS through it, reads it only from a
+  // 1.4 file, and skips the fields of a 1.2 file that carries one. Such a file is
+  // written as LAS 1.4 with its legacy point format (2 or 3; formats 0–5 stay valid in
+  // 1.4, R15 §2.4) and its CRS still as GeoTIFF keys (global encoding bit 4 clear).
+  const v14 = vlrs.some((v) => v.userId === 'LASF_Spec' && v.recordId === 4)
+  const headerSize = v14 ? HEADER_SIZE_14 : HEADER_SIZE_12
   const vlrBytes = vlrs.reduce((sum, v) => sum + VLR_HEADER_SIZE + v.data.length, 0)
-  const offsetToPoints = HEADER_SIZE_12 + vlrBytes
+  const offsetToPoints = headerSize + vlrBytes
   const out = new Uint8Array(offsetToPoints)
   const dv = new DataView(out.buffer)
 
@@ -256,14 +264,14 @@ export function writeLasHeader({
   // 4 fileSourceId u16 = 0, 6 globalEncoding u16 (bit 0: standard GPS time), 8–23 GUID = 0
   if (gpsStandard) dv.setUint16(6, 1, true)
   out[24] = 1
-  out[25] = 2 // version 1.2
+  out[25] = v14 ? 4 : 2 // version 1.2, or 1.4 for extra bytes
   asciiField(out, 26, 'WebSfM', 32) // system identifier
   asciiField(out, 58, 'WebSfM', 32) // generating software
   const now = new Date()
   const dayOfYear = Math.floor((now.getTime() - new Date(now.getFullYear(), 0, 0).getTime()) / 86400000)
   dv.setUint16(90, dayOfYear, true)
   dv.setUint16(92, now.getFullYear(), true)
-  dv.setUint16(94, HEADER_SIZE_12, true) // header size
+  dv.setUint16(94, headerSize, true) // header size
   dv.setUint32(96, offsetToPoints, true) // offset to point data
   dv.setUint32(100, vlrs.length, true) // number of VLRs
   out[104] = compressed ? format | 0x80 : format // point data format (high bit = LASzip)
@@ -284,8 +292,15 @@ export function writeLasHeader({
   dv.setFloat64(203, minY, true)
   dv.setFloat64(211, maxZ, true)
   dv.setFloat64(219, minZ, true)
+  if (v14) {
+    // 227 waveform start, 235 first EVLR, 243 EVLR count: all 0. The 64-bit counts
+    // beside the legacy ones above, which a legacy format still fills.
+    dv.setBigUint64(247, BigInt(n), true)
+    const byReturn = pointsByReturn ?? [n]
+    byReturn.forEach((c, k) => dv.setBigUint64(255 + 8 * k, BigInt(c), true))
+  }
 
-  let p = HEADER_SIZE_12
+  let p = headerSize
   for (const v of vlrs) {
     // reserved u16 = 0
     asciiField(out, p + 2, v.userId, 16)
