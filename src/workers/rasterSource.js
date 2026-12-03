@@ -12,6 +12,7 @@
 //   descriptor = { kind: 'pyramid', index, blob }   (index: rasterPyramid buildIndex)
 
 import {
+  needsPyramid,
   planPyramid,
   buildIndex,
   createLevelCascade,
@@ -305,6 +306,13 @@ export function rasterizePyramidTo(src, width, height) {
   }
   const k = levelFor(src.index, Math.max(width / natW, height / natH))
   const L = src.index.levels[k]
+  // A level past one canvas (level 0 of a scan over ~200 MP, asked for more than half its
+  // size) cannot be drawn: average it down in bands instead, never holding it whole.
+  if (needsPyramid(L.width, L.height) && (width !== L.width || height !== L.height)) {
+    const s = levelScale(k)
+    const data = resampleLevelBands(src, k, natW * s, natH * s, width, height)
+    return { data, width, height, scale: width / natW, scaleXY: resizeScale(width, height, natW, natH), natW, natH }
+  }
   const lvl = readLevelRect(src, k, { x0: 0, y0: 0, x1: L.width, y1: L.height })
   let data = lvl.data
   if (width !== L.width || height !== L.height) {
@@ -319,6 +327,85 @@ export function rasterizePyramidTo(src, width, height) {
     data = ctx.getImageData(0, 0, width, height).data
   }
   return { data, width, height, scale: width / natW, scaleXY: resizeScale(width, height, natW, natH), natW, natH }
+}
+
+// Area-average taps along one axis: output pixel i covers [i·f, (i+1)·f) of a source
+// `extent` long (f = extent / n, the last source pixel may be partial), and each source
+// pixel weighs the share of that span it covers. → start index, tap offsets, weights.
+export function boxTaps(extent, n, limit) {
+  const f = extent / n
+  const start = new Int32Array(n),
+    off = new Int32Array(n + 1),
+    w = []
+  for (let i = 0; i < n; i++) {
+    const a = i * f,
+      b = Math.min((i + 1) * f, limit)
+    const j0 = Math.min(limit - 1, Math.floor(a)),
+      j1 = Math.max(j0 + 1, Math.min(limit, Math.ceil(b)))
+    start[i] = j0
+    let sum = 0
+    const k0 = w.length
+    for (let j = j0; j < j1; j++) {
+      const o = Math.max(0, Math.min(b, j + 1) - Math.max(a, j))
+      w.push(o)
+      sum += o
+    }
+    for (let t = k0; t < w.length; t++) w[t] = sum > 0 ? w[t] / sum : 1 / (w.length - k0)
+    off[i + 1] = w.length
+  }
+  return { start, off, w: Float32Array.from(w) }
+}
+
+// Level `k` averaged down to width × height (its native extent extW × extH level px), read
+// in bands of rows so the level is never held whole. RGBA, alpha 255.
+const RESAMPLE_BAND_ROWS = 128
+export function resampleLevelBands(src, k, extW, extH, width, height) {
+  const L = src.index.levels[k]
+  const tx = boxTaps(extW, width, L.width),
+    ty = boxTaps(extH, height, L.height)
+  const out = new Uint8ClampedArray(width * height * 4)
+  const acc = new Float32Array(width * 3)
+  for (let oy0 = 0; oy0 < height; oy0 += RESAMPLE_BAND_ROWS) {
+    const oy1 = Math.min(height, oy0 + RESAMPLE_BAND_ROWS)
+    const sy0 = ty.start[oy0],
+      sy1 = ty.start[oy1 - 1] + (ty.off[oy1] - ty.off[oy1 - 1])
+    const strip = readLevelRect(src, k, { x0: 0, y0: sy0, x1: L.width, y1: sy1 }).data
+    // Each source row of the band averaged across, once.
+    const hz = new Float32Array((sy1 - sy0) * width * 3)
+    for (let r = 0; r < sy1 - sy0; r++) {
+      const sb = r * L.width * 4
+      let h = r * width * 3
+      for (let ox = 0; ox < width; ox++, h += 3) {
+        let cr = 0,
+          cg = 0,
+          cb = 0
+        for (let t = tx.off[ox], p = sb + tx.start[ox] * 4; t < tx.off[ox + 1]; t++, p += 4) {
+          const wt = tx.w[t]
+          cr += wt * strip[p]
+          cg += wt * strip[p + 1]
+          cb += wt * strip[p + 2]
+        }
+        hz[h] = cr
+        hz[h + 1] = cg
+        hz[h + 2] = cb
+      }
+    }
+    for (let oy = oy0; oy < oy1; oy++) {
+      acc.fill(0)
+      for (let t = ty.off[oy], r = ty.start[oy] - sy0; t < ty.off[oy + 1]; t++, r++) {
+        const wt = ty.w[t],
+          hb = r * width * 3
+        for (let i = 0; i < width * 3; i++) acc[i] += wt * hz[hb + i]
+      }
+      for (let x = 0, d = oy * width * 4; x < width; x++, d += 4) {
+        out[d] = acc[x * 3]
+        out[d + 1] = acc[x * 3 + 1]
+        out[d + 2] = acc[x * 3 + 2]
+        out[d + 3] = 255
+      }
+    }
+  }
+  return out
 }
 
 /** RGBA of a native-pixel rect (fiducial / GCP windows), at level 0. */

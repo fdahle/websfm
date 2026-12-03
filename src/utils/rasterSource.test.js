@@ -1,7 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import { writeArrayBuffer } from 'geotiff'
-import { buildPyramidFromTiff, openPyramid, readLevelRect, readNativeRect, isPyramid } from '../workers/rasterSource.js'
-import { halveRows } from '../core/io/rasterPyramid.js'
+import {
+  buildPyramidFromTiff,
+  openPyramid,
+  readLevelRect,
+  readNativeRect,
+  isPyramid,
+  rasterizePyramidTo,
+} from '../workers/rasterSource.js'
+import { halveRows, PYRAMID_TUNING } from '../core/io/rasterPyramid.js'
 
 // A deterministic gray / RGB test image as a baseline TIFF (geotiff's writer).
 function testImage(W, H, spp) {
@@ -97,5 +104,56 @@ describe('buildPyramidFromTiff → readLevelRect', () => {
     expect([r.width, r.height]).toEqual([10, 10])
     const i = (69 * W + 129) * 3
     expect([...r.data.subarray((9 * 10 + 9) * 4, (9 * 10 + 9) * 4 + 3)]).toEqual([px[i], px[i + 1], px[i + 2]])
+  })
+})
+
+describe('rasterizePyramidTo from a level past one canvas', () => {
+  it('averages the level down in bands: every output pixel is the mean of the native area it covers', async () => {
+    const W = 301,
+      H = 600
+    const { px, blob } = testImage(W, H, 3)
+    const desc = await buildPyramidFromTiff(blob, { tileSize: 64, minLong: 40, previews: false })
+    const src = await openPyramid(desc)
+    // 200 × 399 (four bands of rows) needs level 0 (more than half the size); with a 0.1 MP canvas level 0 (0.18 MP)
+    // is past it, so no canvas is made (none exists in Node: the canvas path would throw).
+    const area = PYRAMID_TUNING.maxAreaPx
+    PYRAMID_TUNING.maxAreaPx = 100_000
+    let r
+    try {
+      r = rasterizePyramidTo(src, 200, 399)
+    } finally {
+      PYRAMID_TUNING.maxAreaPx = area
+    }
+    expect([r.width, r.height]).toEqual([200, 399])
+    expect(r.scaleXY).toEqual([200 / W, 399 / H])
+    // The exact area mean over [ox·fx, (ox+1)·fx) × [oy·fy, (oy+1)·fy), pixel by pixel.
+    const fx = W / 200,
+      fy = H / 399
+    const cover = (a, b, j) => Math.max(0, Math.min(b, j + 1) - Math.max(a, j))
+    let worst = 0
+    for (const [ox, oy] of [
+      [0, 0],
+      [199, 398],
+      [57, 3],
+      [123, 127],
+      [1, 128],
+      [198, 255],
+      [77, 256],
+      [140, 390],
+    ]) {
+      for (let c = 0; c < 3; c++) {
+        let sum = 0,
+          area = 0
+        for (let y = Math.floor(oy * fy); y < Math.ceil((oy + 1) * fy); y++)
+          for (let x = Math.floor(ox * fx); x < Math.ceil((ox + 1) * fx); x++) {
+            const a = cover(ox * fx, (ox + 1) * fx, x) * cover(oy * fy, (oy + 1) * fy, y)
+            sum += a * px[(y * W + x) * 3 + c]
+            area += a
+          }
+        worst = Math.max(worst, Math.abs(r.data[(oy * 200 + ox) * 4 + c] - sum / area))
+      }
+      expect(r.data[(oy * 200 + ox) * 4 + 3]).toBe(255)
+    }
+    expect(worst).toBeLessThanOrEqual(0.5 + 1e-3)
   })
 })
