@@ -143,9 +143,12 @@ export async function loadDepthFiles(projectId, metas) {
       }
     }
     if (['depth', 'cost', 'rgb'].every((k) => !files[k]?.size)) continue
-    for (const [key, size] of Object.entries(planeBytes(meta.width, meta.height))) {
-      if (key === 'nrm' && !files.nrm?.size) continue
-      if (files[key]?.size !== size) throw new Error(`Corrupt depth map ${meta.uuid} (${key}); recompute depth maps`)
+    const want = planeBytes(meta.width, meta.height)
+    for (const key of DEPTH_BIN_KEYS) {
+      // Normals are optional, octahedral or (in maps saved before) Float32.
+      if (key === 'nrm' && (!files.nrm?.size || files.nrm.size === want.nrmF32)) continue
+      if (files[key]?.size !== want[key])
+        throw new Error(`Corrupt depth map ${meta.uuid} (${key}); recompute depth maps`)
     }
     out.push({ ...meta, files })
   }
