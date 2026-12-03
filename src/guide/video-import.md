@@ -31,8 +31,9 @@ speed, 0.5–1 s is a good start.
 ## Overlap
 <!-- param: overlap  default: 80 -->
 **Automatic**: how much of the view consecutive frames share. At 80 % each part of the
-scene is in about five frames, which Sequential matching needs. Raise it for little
-texture or quick turns; lower it for a long, slow video.
+scene is in about five frames, which Sequential matching needs. Raise it (90–95 %) for
+little texture, quick turns, a shaky hand or poor light, or when the sparse model splits
+in two or leaves many frames out; lower it for a long, slow video.
 
 ## Max frames
 <!-- param: maxFrames  default: 200 -->
