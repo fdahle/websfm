@@ -18,6 +18,7 @@ import { fiducialDetectEffects, fiducialDetectShorts } from '../../../core/stepE
 import { withShorts } from '../../../core/stepEffects/format.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import { t } from '../../../composables/useI18n.js'
+import { useComputeSettings } from '../../../composables/useComputeSettings.js'
 
 const props = defineProps({
   sensor: { type: Object, required: true },
@@ -25,6 +26,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'open-image'])
 const imagesStore = useImagesStore()
+const { memBudgetBytes } = useComputeSettings()
 const settings = ref({ ...FIDUCIAL_SPOT_DEFAULTS })
 const running = ref(false),
   error = ref(''),
@@ -175,6 +177,7 @@ async function run() {
       sensor: props.sensor,
       settings: settings.value,
       overwrite: settings.value.overwrite,
+      memBudgetBytes: memBudgetBytes.value,
       onProgress: (done, total) => {
         progress.value = { done, total }
       },

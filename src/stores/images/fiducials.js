@@ -126,7 +126,7 @@ export function createImageFiducials({
   // layout, an exemplar per slot from the scans themselves, a search on every scan).
   // → rows as the spot detector's ({ id, name, out: { accepted, drafts, requested,
   // frame, natW, natH, ms } }), or null when cancelled.
-  async function autoRows(targets, settings, { cancelled, onProgress }) {
+  async function autoRows(targets, settings, { cancelled, onProgress, concurrency }) {
     const positions = settings.positions || 'corners'
     const slots = slotsForPositions(positions)
     const rows = targets.map((img) => ({
@@ -134,10 +134,9 @@ export function createImageFiducials({
       name: img.name,
       out: { accepted: [], drafts: [], requested: slots.length },
     }))
-    const concurrency = fiducialDetectionConcurrency(targets, POOL_SIZE, navigator.deviceMemory)
     log(
       `Fiducial detection (generic marks, ${positions}): ${pluralize(targets.length, 'image')}, ` +
-        `${concurrency} at a time (full-resolution decode budget)`,
+        `${concurrency.workers} at a time${concurrency.note}`,
       'info',
       'Fiducials',
     )
@@ -165,7 +164,7 @@ export function createImageFiducials({
         onProgress?.(++done, 2 * targets.length)
       }
     }
-    await Promise.all(Array.from({ length: concurrency }, firstPass))
+    await Promise.all(Array.from({ length: concurrency.workers }, firstPass))
     if (cancelled()) return null
     // Marks placed or accepted by hand stand in for the first pass on their slots: they
     // are certain (q 1), so they come first among each slot's exemplar donors, and one
@@ -202,7 +201,7 @@ export function createImageFiducials({
       perScan,
       slots,
       span,
-      concurrency,
+      concurrency: concurrency.workers,
       readPatches: (i, pts, h) => fiducialPatches(computeSourceOf(targets[i]), pts, h),
       search: async (i, items) => {
         if (cancelled()) return []
@@ -292,6 +291,8 @@ export function createImageFiducials({
     imageIds = null,
     settings = {},
     overwrite = false,
+    // The machine compute budget (Settings ▸ Compute): how many scans decode at once.
+    memBudgetBytes = 0,
     onProgress,
     shouldCancel,
   } = {}) {
@@ -308,6 +309,18 @@ export function createImageFiducials({
     const selected = new Set(imageIds || [])
     const targets = images.value.filter((img) => img.sensorId === sensor.id && (!selected.size || selected.has(img.id)))
     if (!targets.length) return { perImage: [], drafts: [] }
+    // Scans decoded at once: each at full resolution, in its own worker of the pool.
+    const concurrency = {
+      workers: fiducialDetectionConcurrency(targets, POOL_SIZE, {
+        memBudgetBytes,
+        deviceMemoryGB: navigator.deviceMemory,
+      }),
+      note:
+        memBudgetBytes > 0
+          ? ` on ${POOL_SIZE.toLocaleString('en')} workers (memory budget ${(memBudgetBytes / 1024 ** 3).toFixed(1)} GB, ` +
+            'full-resolution decodes)'
+          : ` on ${POOL_SIZE.toLocaleString('en')} workers (full-resolution decode budget)`,
+    }
     // Generic marks: the automatic detection (a first pass per scan, then the flight);
     // the other mark types: the spot detector, its template retry and the batch checks.
     const spotRows = async () => {
@@ -339,13 +352,12 @@ export function createImageFiducials({
           onProgress?.(++done, targets.length)
         }
       }
-      const concurrency = fiducialDetectionConcurrency(targets, POOL_SIZE, navigator.deviceMemory)
       log(
-        `Fiducial detection: ${pluralize(targets.length, 'image')}, ${concurrency} at a time (full-resolution decode budget)`,
+        `Fiducial detection: ${pluralize(targets.length, 'image')}, ${concurrency.workers} at a time${concurrency.note}`,
         'info',
         'Fiducials',
       )
-      await Promise.all(Array.from({ length: concurrency }, drain))
+      await Promise.all(Array.from({ length: concurrency.workers }, drain))
       if (cancelled()) return null
 
       // Both checks judge one unfiltered snapshot (fiducialConsensus.js invariant 1):
@@ -507,7 +519,7 @@ export function createImageFiducials({
     }
     const buffered =
       (settings.family ?? 'generic') === 'generic'
-        ? await autoRows(targets, settings, { cancelled, onProgress })
+        ? await autoRows(targets, settings, { cancelled, onProgress, concurrency })
         : await spotRows()
     if (!buffered) return abandon()
 

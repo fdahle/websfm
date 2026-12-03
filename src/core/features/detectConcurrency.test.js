@@ -22,19 +22,23 @@ it('sizes SIFT concurrency to the machine compute budget when one is given', () 
 
 describe('fiducialDetectionConcurrency', () => {
   const img = (w, h) => ({ meta: { width: w, height: h } })
-  it('runs full-resolution film scans one at a time', () => {
-    expect(fiducialDetectionConcurrency([img(11000, 8800), img(11000, 8800)], 8, 8)).toBe(1)
+  const scans = (w, h, n = 10) => Array.from({ length: n }, () => img(w, h))
+  it('runs full-resolution film scans one at a time on the 1 GB fallback', () => {
+    expect(fiducialDetectionConcurrency(scans(11000, 8800, 2), 8, { deviceMemoryGB: 8 })).toBe(1)
   })
-  it('lets small scans share the pool, capped at four', () => {
-    expect(
-      fiducialDetectionConcurrency(
-        Array.from({ length: 10 }, () => img(3000, 2400)),
-        8,
-        8,
-      ),
-    ).toBe(4)
+  it('sizes film scans to the machine compute budget when one is given', () => {
+    // 11,000 × 8,800 px at 8 B/px: 774 MB per scan.
+    const GiB = 1024 ** 3
+    expect(fiducialDetectionConcurrency(scans(11000, 8800), 8, { memBudgetBytes: 4 * GiB })).toBe(5) // 4 GiB / 774 MB
+    expect(fiducialDetectionConcurrency(scans(11000, 8800), 8, { memBudgetBytes: 24 * GiB })).toBe(8) // the pool
+    expect(fiducialDetectionConcurrency(scans(11000, 8800, 3), 8, { memBudgetBytes: 24 * GiB })).toBe(3) // the scans
+    expect(fiducialDetectionConcurrency(scans(11000, 8800), 8, { memBudgetBytes: 0.5 * GiB })).toBe(1) // never below one
+  })
+  it('lets small scans use the whole pool', () => {
+    // 3,000 × 2,400 px: 58 MB per scan, 18 in the 1 GB fallback.
+    expect(fiducialDetectionConcurrency(scans(3000, 2400), 8, { deviceMemoryGB: 8 })).toBe(8)
   })
   it('stays serial when any size is unknown', () => {
-    expect(fiducialDetectionConcurrency([img(3000, 2400), { meta: {} }], 8, 8)).toBe(1)
+    expect(fiducialDetectionConcurrency([img(3000, 2400), { meta: {} }], 8, { memBudgetBytes: 1024 ** 4 })).toBe(1)
   })
 })

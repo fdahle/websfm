@@ -31,10 +31,13 @@ export function detectionConcurrency(images, settings, poolSize, deviceMemoryGB 
 
 // Fiducial detection decodes every scan at full resolution (the native refine
 // crops from the bitmap), so its peak is the decoded RGBA plus decode transients —
-// ~8 B/px, i.e. ~780 MB for a 97 MP film scan — not the SIFT pyramid. Same budget.
-export function fiducialDetectionConcurrency(images, poolSize, deviceMemoryGB = null) {
+// ~8 B/px, i.e. ~780 MB for a 97 MP film scan — not the SIFT pyramid. Each scan runs
+// in its own worker, and the jobs together must fit the machine compute budget, as SIFT
+// batches do: on the 1 GB fallback alone, any scan over ~67 MP ran one at a time
+// however much memory the machine had.
+export function fiducialDetectionConcurrency(images, poolSize, { memBudgetBytes = 0, deviceMemoryGB = null } = {}) {
   if (!images.length) return 1
-  const budget = fallbackBudget(deviceMemoryGB)
+  const budget = memBudgetBytes > 0 ? memBudgetBytes : fallbackBudget(deviceMemoryGB)
   let largest = 1
   for (const image of images) {
     const w = image.meta?.width,
@@ -42,5 +45,5 @@ export function fiducialDetectionConcurrency(images, poolSize, deviceMemoryGB = 
     if (!(w > 0 && h > 0)) return 1
     largest = Math.max(largest, w * h * 8)
   }
-  return Math.max(1, Math.min(4, poolSize, images.length, Math.floor(budget / largest)))
+  return Math.max(1, Math.min(poolSize, images.length, Math.floor(budget / largest)))
 }
