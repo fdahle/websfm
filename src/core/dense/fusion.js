@@ -12,6 +12,7 @@ import { project, pixelProjector, pixelUnprojector, sliceMisses } from './denseG
 import { createVoxelAccumulator } from './voxelAccumulator.js'
 import { runWithMaps, fusionPlanSteps } from './fusionPlan.js'
 import { nounFor, pluralize } from '../textFormat.js'
+import { normalAt } from './octNormals.js'
 
 // Camera-frame depth (z) of world point X in map m.
 const refDepthOf = (m, X) => m.R[2][0] * X[0] + m.R[2][1] * X[1] + m.R[2][2] * X[2] + m.t[2]
@@ -463,6 +464,7 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
     return out
   }
   const NW = { x: 0, y: 0, z: 0 }
+  const NC = [0, 0, 0]
   const counters = zeroFusionCounters()
   const parts = []
   const nT = slabs.length,
@@ -633,8 +635,9 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
           // view direction (C − P) normalized — always camera-facing, never skipped.
           let nwx, nwy, nwz
           if (normals) {
-            const no = idx * 3
-            const nw = rotToWorld(m, normals[no], normals[no + 1], normals[no + 2], NW)
+            // Octahedral (octNormals.js) or, in a map saved before, Float32.
+            const nc = normalAt(normals, idx, NC)
+            const nw = rotToWorld(m, nc[0], nc[1], nc[2], NW)
             nwx = nw.x
             nwy = nw.y
             nwz = nw.z

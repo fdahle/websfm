@@ -1619,6 +1619,12 @@ into the source views. Optional `filterDepthMap` (median and speckle cleanup).
   (`planarPrior.js` `planarSupport` / `drawPlanarPrior`): a textureless area cut by a tile
   edge is still spanned from its far side. The synthetic PatchMatch cases pass the same
   bounds tiled as whole (`patchmatchQuality.test.js`).
+- **Normals** of a finished map are kept octahedral (`core/dense/octNormals.js`; Cigolle et
+  al. 2014): two Int16 per pixel instead of three Float32, within 0.01° of the kernel's
+  unit normal, so a map's planes are 15 B/px instead of 23 and a tiled map's largest plane
+  is 4 B/px. The kernels still take and return Float32 normals (a tile's seed normals are
+  decoded from its crop); maps saved with Float32 normals read as they are (told apart by
+  the plane's length).
 - **Window step** (`DENSE_TUNING.windowStep`, 1): sampling every other row and column of a
   larger window, as COLMAP and ACMM do, saves ~30 % time for 1.4–1.5 F1, so it is off.
 
@@ -2351,6 +2357,7 @@ Report's *Methods and references*). A unit test keeps this section in step with 
 - Brown, D. C. (1966). Decentering distortion of lenses. Photogrammetric Engineering 32(3), 444–462.
 - Brown, M. & Lowe, D. G. (2007). Automatic panoramic image stitching using invariant features. International Journal of Computer Vision 74(1), 59–73. https://doi.org/10.1007/s11263-006-0002-3
 - Burt, P. J. & Adelson, E. H. (1983). A multiresolution spline with application to image mosaics. ACM Transactions on Graphics 2(4), 217–236. https://doi.org/10.1145/245.247
+- Cigolle, Z. H., Donow, S., Evangelakos, D., Mara, M., McGuire, M. & Meyer, Q. (2014). A survey of efficient representations for independent unit vectors. Journal of Computer Graphics Techniques 3(2), 1–30. https://jcgt.org/published/0003/02/01/
 - Chen, Y. & Medioni, G. (1992). Object modelling by registration of multiple range images. Image and Vision Computing 10(3), 145–155. https://doi.org/10.1016/0262-8856(92)90066-C
 - Chum, O. & Matas, J. (2005). Matching with PROSAC – progressive sample consensus. IEEE Conference on Computer Vision and Pattern Recognition (CVPR). https://doi.org/10.1109/CVPR.2005.221
 - DeTone, D., Malisiewicz, T. & Rabinovich, A. (2018). SuperPoint: self-supervised interest point detection and description. CVPR Workshops. https://doi.org/10.1109/CVPRW.2018.00060

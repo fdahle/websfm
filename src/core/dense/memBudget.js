@@ -130,8 +130,8 @@ export function createMemLedger() {
 
 // Project the peak resident bytes of a Build-Depth-Maps run, so the pre-flight over-
 // rather than under-counts:
-//   • store cache — depth (f32) + cost (f32) + rgb (u8) + normals (3×f32) planes:
-//     23 B/px × `retainedMaps`. Without streaming every map is retained to the end
+//   • store cache — depth (f32) + cost (f32) + rgb (u8) + normals (2×i16, octNormals.js)
+//     planes: 15 B/px × `retainedMaps`. Without streaming every map is retained to the end
 //     (retainedMaps = nImages); a streamed run hands each map off as it finishes, so
 //     only the one in flight is resident (retainedMaps = 1).
 //   • worker raster cache — RGBA per image held for the whole batch: 4 B/px ×
@@ -154,7 +154,7 @@ export function createMemLedger() {
 //     the prior's planes, the geometric pass's per-source buffers) count one tile's crop
 //     ((tilePx + 2·overlap)², each source's crop as large again) instead of the map, and
 //     `tiles` charges the whole-map planes the tiles are written into: depth, cost and
-//     normals (20 B/px) and the next level's seed (4 B/px). A map no larger than one tile
+//     octahedral normals (12 B/px) and the next level's seed (4 B/px). A map no larger than one tile
 //     runs whole and is charged as untiled.
 // Working dims are the maxDim² upper bound (longest side = maxDim, other ≤ it).
 // Returns a byte breakdown { store, raster, gpu, filter, method, tiles, total }.
@@ -181,7 +181,7 @@ export function projectDensePeakBytes({
   const sum = px.reduce((a, v) => a + v, 0)
   // `count` maps of the largest size, or all of them when every map is held.
   const some = (count) => (count >= px.length ? sum : count * largest)
-  const store = 23 * some(retainedMaps) // depth 4 + cost 4 + rgb 3 + normals 12
+  const store = 15 * some(retainedMaps) // depth 4 + cost 4 + rgb 3 + normals 4 (octahedral)
   const raster = rasterBytesPerPx * sum
   const crop = tilePx > 0 ? (tilePx + 2 * tileOverlap) ** 2 : Infinity
   const tiled = largest > crop
@@ -192,7 +192,7 @@ export function projectDensePeakBytes({
   const method =
     (planarPrior ? (onGpu ? 32 : 16) * kernel : 0) +
     (geomPass ? 4 * largest * geomCacheMaps + (onGpu ? 4 * kernel * nSources : 0) : 0)
-  const tiles = tiled ? 24 * largest : 0
+  const tiles = tiled ? 16 * largest : 0
   return { store, raster, gpu, filter, method, tiles, total: store + raster + gpu + filter + method + tiles }
 }
 
@@ -242,7 +242,9 @@ export function densifyInputBytes(maps, { streamed = false, residency = 1 } = {}
     let peak = 0
     for (const m of maps) {
       // depth 4 + cost 4 + rgb 3 (+ normals 12), plus the check's per-pixel buffers.
-      const bytes = m.width * m.height * ((m.hasNormals ? 23 : 11) + DENSIFY_STREAMED_REF_BYTES_PER_PX)
+      // Normals octahedral (4 B/px) or, in a map saved before, Float32 (12 B/px).
+      const nrm = m.hasNormals ? (m.normalsOct ? 4 : 12) : 0
+      const bytes = m.width * m.height * (11 + nrm + DENSIFY_STREAMED_REF_BYTES_PER_PX)
       if (bytes > peak) peak = bytes
     }
     return peak

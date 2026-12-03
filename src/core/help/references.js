@@ -287,6 +287,13 @@ export const REFERENCES = {
     venue: 'AAAI Conference on Artificial Intelligence 34(07), 12516–12523',
     doi: '10.1609/aaai.v34i07.6940',
   },
+  cigolle2014: {
+    authors: ['Zina H. Cigolle', 'Sam Donow', 'Daniel Evangelakos', 'Michael Mara', 'Morgan McGuire', 'Quirin Meyer'],
+    year: 2014,
+    title: 'A survey of efficient representations for independent unit vectors',
+    venue: 'Journal of Computer Graphics Techniques 3(2), 1–30',
+    url: 'https://jcgt.org/published/0003/02/01/',
+  },
   rusu2008: {
     authors: ['Radu Bogdan Rusu', 'Zoltan Csaba Marton', 'Nico Blodow', 'Mihai Dolha', 'Michael Beetz'],
     year: 2008,

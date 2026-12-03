@@ -155,9 +155,9 @@ describe('planDepthRun', () => {
   })
 
   it('past the GPU budget, tiles keep a larger size than the whole map could, within the budget', () => {
-    const budget = 12 * GiB
+    const budget = 8 * GiB
     const whole = fitDepthQuality({ ...base, quality: 'high', budget })
-    const p = planDepthRun({ ...base, quality: 'high', budget, texLimit: 16384 })
+    const p = planDepthRun({ ...base, quality: 'high', budget, texLimit: 32768 })
     expect(whole.reduced).toBe(true)
     expect(p.tilePx).toBe(DENSE_TUNING.depthTilePx)
     expect(p.maxDim).toBeGreaterThan(whole.maxDim)
@@ -173,11 +173,17 @@ describe('planDepthRun', () => {
     expect(planDepthRun({ ...base, quality: 'high', maxDim: 16000, budget: 32 * GiB, texLimit: 16384 }).tilePx).toBe(0)
   })
 
-  it('never a size whose normals plane would pass one buffer', () => {
+  it('never a size whose largest plane would pass one buffer: 12 B/px whole, 4 B/px tiled', () => {
+    const px = (d) => Math.round(d) * Math.round((d * 16328) / 33048)
+    // Tiled, the normals are octahedral: the depth plane and the RGBA raster (4 B/px) bound
+    // it, just short of the full 33,048 px scan.
     const p = planDepthRun({ ...base, quality: 'ultra', budget: 1e15, texLimit: 16384 })
-    const px = Math.round(p.maxDim) * Math.round((p.maxDim * 16328) / 33048)
-    expect(12 * px).toBeLessThanOrEqual(MAX_BUFFER_BYTES)
-    expect(p.maxDim).toBeLessThan(33048)
     expect(p.tilePx).toBeGreaterThan(0)
+    expect(4 * px(p.maxDim)).toBeLessThanOrEqual(MAX_BUFFER_BYTES)
+    expect(4 * px(p.maxDim + 50)).toBeGreaterThan(MAX_BUFFER_BYTES)
+    // Whole, the kernel's Float32 normals (12 B/px) bound it.
+    const w = fitDepthQuality({ ...base, quality: 'ultra', budget: 1e15 })
+    expect(12 * px(w.maxDim)).toBeLessThanOrEqual(MAX_BUFFER_BYTES)
+    expect(12 * px(w.maxDim + 50)).toBeGreaterThan(MAX_BUFFER_BYTES)
   })
 })

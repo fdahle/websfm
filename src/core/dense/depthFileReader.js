@@ -2,7 +2,7 @@ import { deserializeDepthMap, planeBytes } from './depthMapCodec.js'
 
 // File/Blob handles are structured-cloned without materializing their bytes.
 // Each call owns one map; callers release it before requesting its replacement.
-// `normals: false` leaves the normal plane unread (12 of a map's 23 B/px): the
+// `normals: false` leaves the normal plane unread (4 B/px, 12 in maps saved before): the
 // orthophoto never uses it.
 export async function readDepthFiles(entry, { normals = true } = {}) {
   const buffers = {}

@@ -57,6 +57,24 @@ describe('serialize/deserializeDepthMap', () => {
     expect(Array.from(back.normals)).toEqual(Array.from(m.normals))
   })
 
+  it('round-trips octahedral normals (4 B/px) and marks them in the meta', () => {
+    const oct = Int16Array.from({ length: 12 }, (_, i) => (i - 6) * 1000)
+    const { meta, buffers } = serializeDepthMap(makeMap({ normals: oct }))
+    expect(meta.normalsOct).toBe(true)
+    expect(buffers.nrm.byteLength).toBe(6 * 4)
+    const back = deserializeDepthMap(meta, buffers)
+    expect(back.normals).toBeInstanceOf(Int16Array)
+    expect(Array.from(back.normals)).toEqual(Array.from(oct))
+  })
+
+  it('reads a map saved with Float32 normals (12 B/px) as it was', () => {
+    const { meta, buffers } = serializeDepthMap(makeMap())
+    expect(meta.normalsOct).toBeUndefined()
+    const back = deserializeDepthMap(meta, buffers)
+    expect(back.normals).toBeInstanceOf(Float32Array)
+    expect(back.normals.length).toBe(18)
+  })
+
   it('drops the display PNG (the images store owns it)', () => {
     const { meta, buffers } = serializeDepthMap(makeMap())
     expect(meta.displayBlob).toBeUndefined()
@@ -88,6 +106,7 @@ describe('serialize/deserializeDepthMap', () => {
     expect(deserializeDepthMap(meta, { ...buffers, cost: new ArrayBuffer(8) })).toBeNull()
     // Present-but-wrong-sized normals are corruption, not "no normals".
     expect(deserializeDepthMap(meta, { ...buffers, nrm: new ArrayBuffer(12) })).toBeNull()
+    expect(deserializeDepthMap(meta, { ...buffers, nrm: new ArrayBuffer(6 * 8) })).toBeNull()
     expect(deserializeDepthMap({ ...meta, width: 0 }, buffers)).toBeNull()
     expect(deserializeDepthMap(null, buffers)).toBeNull()
   })
@@ -149,6 +168,14 @@ describe('depthMapBytes', () => {
     const index = buildDepthIndex([makeMap()], { sparseCloud: { id: 'c', createdAt: 1 } })
     // 6 px: depth 24 + cost 24 + rgb 18 + nrm 72
     expect(depthMapBytes(index.maps)).toBe(138)
+  })
+
+  it('counts octahedral normals at 4 B/px', () => {
+    const index = buildDepthIndex([makeMap({ normals: new Int16Array(12) })], {
+      sparseCloud: { id: 'c', createdAt: 1 },
+    })
+    // 6 px: depth 24 + cost 24 + rgb 18 + nrm 24
+    expect(depthMapBytes(index.maps)).toBe(90)
   })
 
   it('excludes normals when the run produced none', () => {

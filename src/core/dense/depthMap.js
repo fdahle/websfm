@@ -16,6 +16,7 @@ import { projectDensePeakBytes, workingPixels } from './memBudget.js'
 import { filterSettings } from './geomFilter.js'
 import { buildPlanarPrior, planarSupport, drawPlanarPrior } from './planarPrior.js'
 import { MAX_BUFFER_BYTES } from '../bufferLimit.js'
+import { isOct, encodeOctNormals, asFloatNormals, normalAt, normalChannels } from './octNormals.js'
 import { planDepthTiles, sourceCropRect, cropK, cropPlane, pasteCore } from './depthTiles.js'
 
 // ── Stage A helpers ──────────────────────────────────────────────────────────
@@ -201,20 +202,31 @@ function tilingOf(settings, window, depthMin, depthMax) {
 const levelTiled = (L, tiling) => !!tiling && Math.max(L.w, L.h) > tiling.tilePx + 2 * tiling.overlap
 
 async function kernelOnLevel(fn, L, kopts, tiling, { perTile = null, keep = null, onTile = null } = {}) {
-  if (!levelTiled(L, tiling)) return fn(L.gray, L.w, L.h, L.K, L.srcs, kopts)
+  // The kernels take Float32 normals; a saved map's may be octahedral (octNormals.js).
+  if (!levelTiled(L, tiling))
+    return fn(
+      L.gray,
+      L.w,
+      L.h,
+      L.K,
+      L.srcs,
+      kopts.seedNormals ? { ...kopts, seedNormals: asFloatNormals(kopts.seedNormals) } : kopts,
+    )
   const tiles = planDepthTiles(L.w, L.h, tiling.tilePx, tiling.overlap)
   const npix = L.w * L.h
   const depth = new Float32Array(npix)
   // A pixel no tile computed reads as no depth at the highest cost (the kernels' range).
   const cost = new Float32Array(npix).fill(2)
+  // The whole level's normals in 4 B a pixel (octahedral): at 12 B the plane of a map
+  // large enough to need tiles would pass one buffer.
   let normals = null,
     first = null
   const pasteFrom = (dm, T) => {
     pasteCore(depth, L.w, dm.depth, T)
     pasteCore(cost, L.w, dm.cost, T)
     if (dm.normals) {
-      normals ??= new Float32Array(3 * npix)
-      pasteCore(normals, L.w, dm.normals, T, 3)
+      normals ??= new Int16Array(2 * npix)
+      pasteCore(normals, L.w, isOct(dm.normals) ? dm.normals : encodeOctNormals(dm.normals), T, 2)
     }
   }
   for (let ti = 0; ti < tiles.length; ti++) {
@@ -258,7 +270,8 @@ async function kernelOnLevel(fn, L, kopts, tiling, { perTile = null, keep = null
     if (srcs.length) {
       const o = { ...kopts, ...extra, seed: ((kopts.seed ?? 0) ^ Math.imul(ti + 1, 0x85ebca6b)) >>> 0 }
       if (kopts.seedDepth) o.seedDepth = cropPlane(kopts.seedDepth, L.w, T)
-      if (kopts.seedNormals) o.seedNormals = cropPlane(kopts.seedNormals, L.w, T, 3)
+      if (kopts.seedNormals)
+        o.seedNormals = asFloatNormals(cropPlane(kopts.seedNormals, L.w, T, normalChannels(kopts.seedNormals)))
       if (kopts.srcDepth)
         o.srcDepth = kept.map(([k, r]) => (kopts.srcDepth[k] ? cropPlane(kopts.srcDepth[k], L.srcs[k].w, r) : null))
       const gray = cropPlane(L.gray, L.w, T)
@@ -278,7 +291,7 @@ function keepCrop(dm, w, T) {
   return {
     depth: cropPlane(dm.depth, w, T),
     cost: cropPlane(dm.cost, w, T),
-    ...(dm.normals ? { normals: cropPlane(dm.normals, w, T, 3) } : {}),
+    ...(dm.normals ? { normals: cropPlane(dm.normals, w, T, normalChannels(dm.normals)) } : {}),
   }
 }
 
@@ -516,7 +529,7 @@ export async function depthMapForImage(
     const idx = []
     const hyps = []
     for (let i = 0; i < vd.depth.length; i += stride) {
-      const n = vd.normals ? [vd.normals[i * 3], vd.normals[i * 3 + 1], vd.normals[i * 3 + 2]] : [0, 0, -1]
+      const n = vd.normals ? normalAt(vd.normals, i, [0, 0, 0]) : [0, 0, -1]
       idx.push(i)
       hyps.push({ u: i % V.w, v: (i / V.w) | 0, depth: vd.depth[i], n })
     }
@@ -829,8 +842,10 @@ export function fitDepthQuality({
 }
 
 // A depth run's projected peak at `maxDim` (memBudget.js projectDensePeakBytes over the
-// images' working sizes), with `tilePx` the tiled run's. A map whose normals plane (12 B a
-// pixel, the largest) would pass one buffer cannot be held at all: its total is Infinity.
+// images' working sizes), with `tilePx` the tiled run's. A map whose largest plane would
+// pass one buffer cannot be held at all: its total is Infinity. Whole, that is the
+// kernel's normals (12 B a pixel); tiled, the normals are octahedral (4 B) and the largest
+// planes are the depth, the cost and the photo's RGBA raster (4 B each).
 function projectDepthRun({ sizes, maxDim, backend, nSources, streamMaps, geomConsistency, full, tilePx, tileOverlap }) {
   const pixels = sizes.map((s) => workingPixels(s.width, s.height, maxDim))
   const proj = projectDensePeakBytes({
@@ -847,7 +862,7 @@ function projectDepthRun({ sizes, maxDim, backend, nSources, streamMaps, geomCon
     tilePx,
     tileOverlap,
   })
-  if (12 * Math.max(0, ...pixels) > MAX_BUFFER_BYTES) proj.total = Infinity
+  if ((proj.tiles > 0 ? 4 : 12) * Math.max(0, ...pixels) > MAX_BUFFER_BYTES) proj.total = Infinity
   return proj
 }
 

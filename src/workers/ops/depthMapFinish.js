@@ -3,6 +3,7 @@
 // and its log line. Moved from workers/ops/dense.js (R2).
 
 import { filterDepthMapChunked } from '../../core/dense/mvs.js'
+import { isOct, encodeOctNormals } from '../../core/dense/octNormals.js'
 import { FISHEYE_DENSE_MAX_DEG } from '../../core/products/undistort.js'
 import { costStats } from '../../core/dense/costStats.js'
 import { rgbFromChannel, rgbFromRgba, depthToPng } from './depthRasters.js'
@@ -98,6 +99,7 @@ export async function finishDepthMap(
     'Dense',
   ])
 
+  const normals = dm.normals ? (isOct(dm.normals) ? dm.normals : encodeOctNormals(dm.normals)) : null
   const map = {
     uuid: img.uuid,
     name: img.name,
@@ -109,13 +111,14 @@ export async function finishDepthMap(
     // Per-pixel converged plane normals (camera-frame, unit, nz<0). Kept
     // alongside depth for fusion → Poisson meshing. Holes are defined by
     // depth<=0 everywhere downstream, so stale normals under a zeroed depth are
-    // harmless and deliberately NOT cleaned up.
+    // harmless and deliberately NOT cleaned up. Octahedral, 4 B/px (octNormals.js):
+    // a whole map's kernel returns Float32, a tiled one is assembled octahedral.
     depth: dm.depth,
     cost: dm.cost,
-    normals: dm.normals || null,
+    normals,
     rgb,
     displayBlob,
   }
-  const planes = [dm.depth.buffer, dm.cost.buffer, rgb.buffer, ...(dm.normals ? [dm.normals.buffer] : [])]
+  const planes = [dm.depth.buffer, dm.cost.buffer, rgb.buffer, ...(normals ? [normals.buffer] : [])]
   return { map, planes, cs }
 }

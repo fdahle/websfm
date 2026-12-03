@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { fuseDepthMaps, fuseDepthMapsStreamed } from './fusion.js'
+import { encodeOctNormals } from './octNormals.js'
 
 // Fusion against a scene whose answer is known: a tilted plane seen by cameras with full
 // rotations (aimed at it, rolled), depth maps rendered exactly from their poses. What
@@ -296,6 +297,16 @@ describe.each(Object.keys(RUNNERS))('fusion on a known plane (%s)', (runner) => 
     // Map 0 contributes none of its own pixels (a quarter of the candidates).
     expect(out.summary.cullBreakdown.highCostPct).toBeCloseTo(25, 6)
     expect(out.count).toBeGreaterThan(300)
+  })
+
+  it('octahedral normal planes (as maps are saved now) fuse to the same cloud as Float32 ones', async () => {
+    const f32 = WIDE.map((C) => render(C))
+    const oct = f32.map((m) => ({ ...m, normals: encodeOctNormals(m.normals) }))
+    const a = await fuse(f32),
+      b = await fuse(oct)
+    expect(b.count).toBe(a.count)
+    expect(Array.from(b.subarray(0, 6 * b.count))).toEqual(Array.from(a.subarray(0, 6 * a.count)))
+    for (let i = 0; i < 3 * a.count; i++) expect(Math.abs(b.nrm[i] - a.nrm[i])).toBeLessThan(1e-4)
   })
 
   it('turns normals that face away from the camera toward it', async () => {

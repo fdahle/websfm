@@ -11,9 +11,13 @@
 //   meta    → an entry in depthmaps/index.json
 //   depth   Float32  W·H     metres along the camera ray; <= 0 means "no data"
 //   cost    Float32  W·H     ZNCC matching cost (fusion's maxCost gate reads it)
-//   nrm     Float32  3·W·H   camera-frame unit plane normals (Poisson mesh input;
-//                            absent on runs that produced none — do NOT heal)
+//   nrm     Int16    2·W·H   camera-frame unit plane normals, octahedral (octNormals.js;
+//                            meta normalsOct). Maps saved before hold Float32 3·W·H here;
+//                            both read, told apart by length. Absent on runs that
+//                            produced none — do NOT heal.
 //   rgb     Uint8    3·W·H   working-resolution colour (ortho reads it)
+
+import { isOct } from './octNormals.js'
 
 export const DEPTH_BIN_KEYS = ['depth', 'cost', 'nrm', 'rgb']
 
@@ -76,6 +80,7 @@ export function serializeDepthMap(m) {
       R: m.R.map((row) => [...row]),
       t: [...m.t],
       hasNormals: !!m.normals,
+      ...(m.normals && isOct(m.normals) ? { normalsOct: true } : {}),
       validPx: cov.validPx,
       depthMin: cov.depthMin,
       depthMax: cov.depthMax,
@@ -90,10 +95,11 @@ export function serializeDepthMap(m) {
   }
 }
 
-// Expected byte length of each plane at these dimensions.
+// Expected byte length of each plane at these dimensions: `nrm` the octahedral normals
+// maps are written with, `nrmF32` the Float32 ones of maps saved before.
 export function planeBytes(width, height) {
   const px = width * height
-  return { depth: px * 4, cost: px * 4, nrm: px * 3 * 4, rgb: px * 3 }
+  return { depth: px * 4, cost: px * 4, nrm: px * 4, nrmF32: px * 3 * 4, rgb: px * 3 }
 }
 
 // Rebuild one depth map from its metadata + sidecar buffers. Returns null when a
@@ -110,7 +116,8 @@ export function deserializeDepthMap(meta, buffers) {
   }
   // Normals are optional, but a present-and-wrong-sized one is still corruption.
   const hasNrm = !!buffers.nrm && buffers.nrm.byteLength > 0
-  if (hasNrm && buffers.nrm.byteLength !== want.nrm) return null
+  const nrmOct = hasNrm && buffers.nrm.byteLength === want.nrm
+  if (hasNrm && !nrmOct && buffers.nrm.byteLength !== want.nrmF32) return null
   return {
     uuid: meta.uuid,
     width,
@@ -121,7 +128,7 @@ export function deserializeDepthMap(meta, buffers) {
     depth: new Float32Array(buffers.depth),
     cost: new Float32Array(buffers.cost),
     rgb: new Uint8Array(buffers.rgb),
-    normals: hasNrm ? new Float32Array(buffers.nrm) : null,
+    normals: hasNrm ? (nrmOct ? new Int16Array(buffers.nrm) : new Float32Array(buffers.nrm)) : null,
   }
 }
 
@@ -160,7 +167,7 @@ export function depthMapBytes(metas) {
   let total = 0
   for (const m of metas) {
     const want = planeBytes(m.width, m.height)
-    total += want.depth + want.cost + want.rgb + (m.hasNormals ? want.nrm : 0)
+    total += want.depth + want.cost + want.rgb + (m.hasNormals ? (m.normalsOct ? want.nrm : want.nrmF32) : 0)
   }
   return total
 }

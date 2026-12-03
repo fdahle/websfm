@@ -3,6 +3,7 @@ id: depth-map
 title: Depth Map
 aliases: depth maps, depthmap, depthmaps
 summary: A per-pixel array of scene depths for one image, produced by dense stereo before fusion into a point cloud.
+refs: cigolle2014
 ---
 A **depth map** is one image's worth of geometry: an array the same size as the
 photo, where each cell holds the distance from that camera to the surface seen
@@ -16,7 +17,9 @@ plane (how well the winning depth's patch matched the source views, the
 [photometric consistency](help:photometric-consistency) score) and a **normal**
 plane (the orientation of the small surface patch that won at that pixel). The
 normals are reused later as the input to meshing, so they are not a debug
-by-product.
+by-product. They are kept in a compact form, two 16-bit numbers per pixel (an
+octahedral encoding), which holds each normal to well under a hundredth of a
+degree in a third of the space.
 
 ![A photo of a box on textured ground beside its depth map, near yellow to far blue on a log scale, one pixel circled on the box in both. Below, a side view of that pixel's ray from the camera to the box face: its length, 6.5 m, is the stored depth, and an arrow at the hit point shows the surface normal.](assets/depth-map.svg)
 

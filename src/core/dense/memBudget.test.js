@@ -117,14 +117,14 @@ describe('projectDensePeakBytes', () => {
       filterMaps: 0,
       pixels: [100, 400],
     })
-    expect(mixed.store).toBe(23 * 400)
+    expect(mixed.store).toBe(15 * 400)
     expect(mixed.raster).toBe(4 * 500)
   })
 
   it('sums store + raster with no GPU term on the WASM path', () => {
     const npix = 1000 * 1000
     const p = projectDensePeakBytes({ nImages: 5, maxDim: 1000, backend: 'wasm' })
-    expect(p.store).toBe(5 * 23 * npix) // depth 4 + cost 4 + rgb 3 + normals 12
+    expect(p.store).toBe(5 * 15 * npix) // depth 4 + cost 4 + rgb 3 + octahedral normals 4
     expect(p.raster).toBe(5 * 4 * npix)
     expect(p.gpu).toBe(0)
     expect(p.total).toBe(p.store + p.raster + p.filter)
@@ -203,7 +203,7 @@ describe('densifyInputBytes', () => {
       { width: 20, height: 10, hasNormals: false },
       { width: 5, height: 5, hasNormals: true },
     ]
-    // Per map: planes (23 B/px with normals, 11 without) + agree/angle 12 B/px + the
+    // Per map: planes (23 B/px with Float32 normals, 15 with octahedral ones, 11 without) + agree/angle 12 B/px + the
     // mean position's depth sum/count 5 B/px + every pixel eligible, Int32 index +
     // Float64×3 point + Int32 open-list entry = 32 B/px. Comparison planes live in the
     // separately charged cache — no second full map is ever held.
@@ -211,6 +211,8 @@ describe('densifyInputBytes', () => {
     expect(densifyInputBytes(metas, { streamed: true })).toBe(200 * (11 + 12 + 5 + 32))
     expect(densifyInputBytes([metas[0], metas[2]], { streamed: true })).toBe(100 * (23 + 12 + 5 + 32))
     expect(DENSIFY_STREAMED_REF_BYTES_PER_PX).toBe(12 + 5 + 32)
+    // A map saved with octahedral normals holds 4 B/px of them, not 12.
+    expect(densifyInputBytes([{ ...metas[0], normalsOct: true }], { streamed: true })).toBe(100 * (15 + 12 + 5 + 32))
   })
 })
 
