@@ -18,14 +18,15 @@ cross-view check before fusion.
 <!-- param: quality  default: Medium -->
 **Medium** works at a quarter of the native resolution and is the normal start. **Low**
 is a preview; **High** and **Ultra** keep finer detail at a steep cost in time and
-memory. If the quality doesn't fit the memory budget, the run works at the largest size
-that does and says so in the log.
+memory. A photo too large for one pass (past the GPU's texture limit or its memory)
+runs in tiles, with no loss of quality. If the quality still doesn't fit the memory
+budget, the run works at the largest size that does and says so in the log.
 
 ## Working resolution override
 <!-- param: maxDim  default: auto -->
 Fixes the long side, in pixels, that PatchMatch works at instead of Quality. Leave it
-blank normally. It is never stepped down: if it doesn't fit the memory budget, the run
-stops before starting.
+blank normally. It is never stepped down: a size past the GPU's limits runs in tiles, and
+one that doesn't fit the memory budget even so stops the run before it starts.
 
 ## Source views per image
 <!-- param: maxSources  default: 10 -->

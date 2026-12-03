@@ -1605,6 +1605,20 @@ into the source views. Optional `filterDepthMap` (median and speckle cleanup).
   ended on (headroom for the upsampled seed's one-coarse-pixel error).
 - **Threads** (CPU): rows run on the threaded build's pool (`DENSE_TUNING.cpuDepthThreads`,
   one worker); per-pixel random streams make a map bit-identical on any thread count.
+- **Tiles** (`core/dense/depthTiles.js`, `depthMap.js` `kernelOnLevel`): a map past the
+  GPU's texture side or its memory share (`planDepthRun`) runs each pyramid level larger
+  than `DENSE_TUNING.depthTilePx` (4,096) as overlapping tiles; coarser levels run whole,
+  so propagation across the image is unchanged, and each tile is seeded from the whole
+  coarser level. A tile is a reference image of its own: a crop of a pinhole image is the
+  same camera with the principal point moved by the crop's origin, so the kernels are
+  unchanged. Each source is cropped to the box its view of the tile's frustum projects to
+  (eight corners at the depth range's ends, which every hypothesis is clamped to, plus a
+  margin for the window), and a source that does not see the tile is left out of it. Only
+  each tile's share, inside an overlap of `depthTileOverlap` px, is kept. The planar prior
+  triangulates the whole map's support points once and is drawn tile by tile
+  (`planarPrior.js` `planarSupport` / `drawPlanarPrior`): a textureless area cut by a tile
+  edge is still spanned from its far side. The synthetic PatchMatch cases pass the same
+  bounds tiled as whole (`patchmatchQuality.test.js`).
 - **Window step** (`DENSE_TUNING.windowStep`, 1): sampling every other row and column of a
   larger window, as COLMAP and ACMM do, saves ~30 % time for 1.4–1.5 F1, so it is off.
 

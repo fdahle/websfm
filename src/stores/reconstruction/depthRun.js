@@ -12,7 +12,7 @@ import { rollingShutterWarps } from '../../core/sfm/rollingShutter.js'
 import {
   qualityToMaxDim,
   holdToTextureLimit,
-  fitDepthQuality,
+  planDepthRun,
   filterConfig,
   filterSettings,
   autoMinConsistent,
@@ -319,53 +319,77 @@ export function createDepthRun({
         'info',
         'Dense',
       )
-      if (resolved.quality && !(resolved.maxDim > 0)) {
+      // The working size and whether the maps run in tiles (core/dense/depthMap.js
+      // planDepthRun): the quality's size when it fits whole; past the GPU's texture side
+      // or the budget, tiles when they keep more of it, else the largest size that fits.
+      {
         const nativeLong = images.value.reduce((m, im) => Math.max(m, im.meta?.width || 0, im.meta?.height || 0), 0)
-        resolved.maxDim = qualityToMaxDim(resolved.quality, nativeLong)
         const budget = settings.memBudgetBytes > 0 ? settings.memBudgetBytes : DEFAULT_BUDGET_BYTES
+        const explicit = resolved.maxDim > 0 ? resolved.maxDim : null
         const plan = (quality, cap) =>
-          fitDepthQuality({
+          planDepthRun({
             quality,
+            maxDim: explicit,
             budget: cap,
             sizes: inputImages.map((im) => ({ width: im.width, height: im.height })),
             backend: settings.useGpu ? 'gpu' : 'wasm',
+            texLimit: onGpu ? backend.maxTextureDim : null,
             nSources: Math.min(16, settings.maxSources ?? 6),
             streamMaps: isPersisting(),
             geomConsistency: settings.geomConsistency !== false,
             full: resolved.planarPrior || resolved.geomPass,
           })
-        const fit = plan(resolved.quality, budget)
-        if (fit?.reduced) {
-          log(
-            `Quality '${resolved.quality}' at ${resolved.maxDim.toLocaleString('en')} px would need ≈ ` +
-              `${formatBytes(plan(resolved.quality, Infinity).proj.total)} against the ${formatBytes(budget)} budget — ` +
-              `working at ${fit.maxDim.toLocaleString('en')} px, the largest size that fits (≈ ${formatBytes(fit.proj.total)}). ` +
-              'Raise the memory budget (Settings ▸ Compute) to keep the full size.',
-            'warn',
-            'Dense',
-          )
+        const fit = resolved.quality || explicit ? plan(resolved.quality, budget) : null
+        // Not even Low's size fits: the quality's own size, which the worker's pre-flight refuses.
+        if (!fit && resolved.quality && !explicit) resolved.maxDim = qualityToMaxDim(resolved.quality, nativeLong)
+        if (fit && !explicit) {
+          const asked = qualityToMaxDim(resolved.quality, nativeLong)
+          if (fit.reduced)
+            log(
+              `Quality '${resolved.quality}' at ${asked.toLocaleString('en')} px would need ≈ ` +
+                `${formatBytes(plan(resolved.quality, Infinity).proj.total)} against the ${formatBytes(budget)} budget — ` +
+                `working at ${fit.maxDim.toLocaleString('en')} px, the largest size that fits (≈ ${formatBytes(fit.proj.total)}). ` +
+                'Raise the memory budget (Settings ▸ Compute) to keep the full size.',
+              'warn',
+              'Dense',
+            )
           resolved.maxDim = fit.maxDim
-        }
-        log(
-          `Quality '${resolved.quality}' → working ≤${resolved.maxDim}px ` +
-            `(¼-scale presets of ${nativeLong}px native)`,
-          'info',
-          'Dense',
-        )
-      }
-      // On the GPU, a working size past the texture limit cannot upload (and its CPU
-      // fallback runs out of WebAssembly memory): hold it at the limit and say so.
-      if (onGpu && resolved.maxDim > 0) {
-        const nativeLong = images.value.reduce((m, im) => Math.max(m, im.meta?.width || 0, im.meta?.height || 0), 0)
-        const tex = holdToTextureLimit(resolved.maxDim, nativeLong, backend.maxTextureDim)
-        if (tex.held) {
           log(
-            `Depth maps: working size held at ${tex.maxDim.toLocaleString('en')} px, the GPU's texture limit ` +
-              `(${resolved.maxDim.toLocaleString('en')} px asked of ${nativeLong.toLocaleString('en')} px photos)`,
-            'warn',
+            `Quality '${resolved.quality}' → working ≤${resolved.maxDim}px ` +
+              `(¼-scale presets of ${nativeLong}px native)`,
+            'info',
             'Dense',
           )
-          resolved.maxDim = tex.maxDim
+        }
+        // An explicit tile size (bench, console) wins, as the other low-level choices do.
+        resolved.tilePx = settings.tilePx > 0 ? settings.tilePx : fit?.tilePx || 0
+        if (resolved.tilePx > 0) {
+          const why = !(fit?.tilePx > 0)
+            ? 'set to'
+            : onGpu && backend.maxTextureDim > 0 && Math.min(resolved.maxDim, nativeLong) > backend.maxTextureDim
+              ? `past the GPU's texture limit of ${backend.maxTextureDim.toLocaleString('en')} px`
+              : `too large for one pass within the ${formatBytes(budget)} budget`
+          log(
+            why === 'set to'
+              ? `Depth maps: tiles of ${resolved.tilePx.toLocaleString('en')} px, as set`
+              : `Depth maps: ${resolved.maxDim.toLocaleString('en')} px is ${why}, so each map runs in tiles of ` +
+                  `${resolved.tilePx.toLocaleString('en')} px (≈ ${formatBytes(fit.proj.total)})`,
+            'info',
+            'Dense',
+          )
+        } else if (onGpu && resolved.maxDim > 0) {
+          // A whole map past the texture side cannot upload (and its CPU fallback runs out
+          // of WebAssembly memory): hold it at the limit and say so.
+          const tex = holdToTextureLimit(resolved.maxDim, nativeLong, backend.maxTextureDim)
+          if (tex.held) {
+            log(
+              `Depth maps: working size held at ${tex.maxDim.toLocaleString('en')} px, the GPU's texture limit ` +
+                `(${resolved.maxDim.toLocaleString('en')} px asked of ${nativeLong.toLocaleString('en')} px photos)`,
+              'warn',
+              'Dense',
+            )
+            resolved.maxDim = tex.maxDim
+          }
         }
       }
       settings = resolved
@@ -692,6 +716,8 @@ export function createDepthRun({
         pixels: images.map((im) => workingPixels(im.width, im.height, settings.maxDim)),
         retainedMaps: 1,
         filterMaps: 0,
+        tilePx: settings.tilePx ?? 0,
+        tileOverlap: DENSE_TUNING.depthTileOverlap,
       }).total
       workers = depthWorkerCount({ n, poolSize: POOL_SIZE, budget, perWorkerBytes })
     }

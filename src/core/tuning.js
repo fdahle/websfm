@@ -1251,6 +1251,19 @@ export const DENSE_TUNING = {
   // small JSON write. (A run's `_journalMs` setting overrides it; the tests use 0.)
   journalIntervalMs: 5000,
   coarseLong: 600, // longest-side px at the coarsest pyramid level (sets level count)
+  // Side of a depth-map tile, in working pixels, when a map is too large for one pass on
+  // the GPU or the CPU. Larger tiles run fewer passes and share less overlap; smaller ones
+  // need less GPU memory per pass.
+  //
+  // core/dense/depthTiles.js, read by the depth run (workers/ops/dense.js) when a map
+  // passes the GPU's texture side or its memory share; coarser pyramid levels run whole.
+  depthTilePx: 4096,
+  // Pixels each tile reaches past its share on every side; only the share is kept, so the
+  // window and the propagation near a tile's edge, which see less, never reach the map.
+  // More costs a little time; less can leave seams.
+  //
+  // depthMap.js tilingOf; the window radius is at most 5 px.
+  depthTileOverlap: 64,
   // Bilateral-weighted NCC in PatchMatch (mvs.rs Bilateral), σc in grey levels; 0 = plain
   // NCC. COLMAP uses 0.2 of the range (51). ETH3D six scenes, F1 @2 cm (approximate
   // scorer): plain 52.6, 51 53.2, 25 53.5, 12 53.3, 6 52.3 (narrower: more accuracy, less

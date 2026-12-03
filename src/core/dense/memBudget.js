@@ -150,8 +150,14 @@ export function createMemLedger() {
 //     `geomCacheMaps` neighbour depth planes (4 B/px each) plus, on the GPU, one depth
 //     buffer per source (4 B/px × nSources). The two passes run one after the other;
 //     both are charged.
+//   • tiles (`tilePx` > 0, depthMap.js kernelOnLevel) — the kernel terms above (the GPU's,
+//     the prior's planes, the geometric pass's per-source buffers) count one tile's crop
+//     ((tilePx + 2·overlap)², each source's crop as large again) instead of the map, and
+//     `tiles` charges the whole-map planes the tiles are written into: depth, cost and
+//     normals (20 B/px) and the next level's seed (4 B/px). A map no larger than one tile
+//     runs whole and is charged as untiled.
 // Working dims are the maxDim² upper bound (longest side = maxDim, other ≤ it).
-// Returns a byte breakdown { store, raster, gpu, filter, method, total }.
+// Returns a byte breakdown { store, raster, gpu, filter, method, tiles, total }.
 export function projectDensePeakBytes({
   nImages,
   maxDim,
@@ -164,6 +170,8 @@ export function projectDensePeakBytes({
   planarPrior = false,
   geomPass = false,
   geomCacheMaps = 24,
+  tilePx = 0,
+  tileOverlap = 0,
 }) {
   // Per-image working pixels when the sizes are known (workingPixels); else the
   // maxDim² upper bound, which counts a 2 : 1 frame at twice its size (the KH-9
@@ -175,13 +183,17 @@ export function projectDensePeakBytes({
   const some = (count) => (count >= px.length ? sum : count * largest)
   const store = 23 * some(retainedMaps) // depth 4 + cost 4 + rgb 3 + normals 12
   const raster = rasterBytesPerPx * sum
-  const gpu = backend === 'gpu' ? 48 * largest + nSources * 4 * largest : 0
+  const crop = tilePx > 0 ? (tilePx + 2 * tileOverlap) ** 2 : Infinity
+  const tiled = largest > crop
+  const kernel = tiled ? crop : largest // the pixels one kernel call holds
+  const gpu = backend === 'gpu' ? 48 * kernel + nSources * 4 * kernel : 0
   const filter = some(filterMaps)
   const onGpu = backend === 'gpu'
   const method =
-    (planarPrior ? (onGpu ? 32 : 16) * largest : 0) +
-    (geomPass ? 4 * largest * (geomCacheMaps + (onGpu ? nSources : 0)) : 0)
-  return { store, raster, gpu, filter, method, total: store + raster + gpu + filter + method }
+    (planarPrior ? (onGpu ? 32 : 16) * kernel : 0) +
+    (geomPass ? 4 * largest * geomCacheMaps + (onGpu ? 4 * kernel * nSources : 0) : 0)
+  const tiles = tiled ? 24 * largest : 0
+  return { store, raster, gpu, filter, method, tiles, total: store + raster + gpu + filter + method + tiles }
 }
 
 // Working pixels of one image when its long side is brought to ≤ maxDim (the dense

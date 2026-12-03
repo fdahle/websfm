@@ -106,13 +106,16 @@ export function makeDenseOps({ rasterize }) {
     // Auto best-K per image (Step 3) when the user hasn't overridden it: derive from
     // that image's source count (clamp(ceil(nSources/2),1,4)) rather than a fixed 3.
     const autoBestKMode = !(bestK > 0)
+    // Tiles (core/dense/depthMap.js planDepthRun, set by the store): a map past the GPU's
+    // texture side or its share of the budget runs tile by tile.
+    const tilePx = Number.isInteger(settings.tilePx) && settings.tilePx > 0 ? settings.tilePx : 0
 
     const t0 = performance.now()
     const share = input.refs
       ? `${order.length} of ${images.length} images on this worker`
       : pluralize(images.length, 'image')
     emit('log', [
-      `Depth maps: ${share} — working ≤${maxDim}px, ` +
+      `Depth maps: ${share} — working ≤${maxDim}px${tilePx ? ` in tiles of ${tilePx} px` : ''}, ` +
         `≤${maxSources} sources (best-${autoBestKMode ? 'auto' : bestK}), window ${window} (${2 * window + 1}×${2 * window + 1}), ` +
         `${iterations} PatchMatch iters`,
       'info',
@@ -173,12 +176,15 @@ export function makeDenseOps({ rasterize }) {
       planarPrior: !!settings.planarPrior,
       geomPass: !!settings.geomPass,
       geomCacheMaps: DENSE_TUNING.geomDepthCache,
+      tilePx: tilePx,
+      tileOverlap: DENSE_TUNING.depthTileOverlap,
     })
     emit('log', [
       `Projected peak memory ≈ ${formatBytes(proj.total)} ` +
         `(store ${formatBytes(proj.store)} + raster ${formatBytes(proj.raster)}` +
         `${proj.gpu ? ` + GPU ${formatBytes(proj.gpu)}` : ''}${proj.filter ? ` + filter masks ${formatBytes(proj.filter)}` : ''}` +
-        `${proj.method ? ` + Full method ${formatBytes(proj.method)}` : ''}) vs budget ${formatBytes(budget)}`,
+        `${proj.method ? ` + Full method ${formatBytes(proj.method)}` : ''}` +
+        `${proj.tiles ? ` + tiled planes ${formatBytes(proj.tiles)}` : ''}) vs budget ${formatBytes(budget)}`,
       proj.total > budget ? 'error' : 'info',
       'Dense',
     ])
@@ -362,6 +368,7 @@ export function makeDenseOps({ rasterize }) {
           planarPrior: settings.planarPrior,
           priorMaxCost: settings.priorMaxCost,
           priorIterations: settings.priorIterations,
+          tilePx,
         })
         const { dm, imgMs } = await depthMapOnBackend(bk, {
           k,

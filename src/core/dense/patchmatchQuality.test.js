@@ -31,6 +31,39 @@ describe('PatchMatch quality on synthetic scenes (Rust kernel)', () => {
   }
 })
 
+// The same cases with the finest level cut into six tiles (depthTiles.js), each its own
+// small reference image with its sources cropped to what can match it, seeded from the
+// whole coarser level, the planar prior drawn from the whole map's support. The bounds are
+// the untiled ones: tiling must not cost the search its quality, seams included. A tile
+// must be wider than a textureless area it cuts (the strip here is 36 px; at 48 px tiles
+// the prior pass loses it), which the 4,096 px tiles of a real run are.
+describe('PatchMatch quality on synthetic scenes, tiled (Rust kernel)', () => {
+  const run = async (c, tilePx, tileOverlap) => {
+    const logs = []
+    const { score } = await runPatchmatchCase(
+      { ...c, settings: { ...c.settings, tilePx, tileOverlap } },
+      computeDepthMap,
+      { onLog: (m) => logs.push(m) },
+    )
+    if (process.env.PM_PRINT) process.stderr.write(`tiled ${tilePx} ${c.id} ${JSON.stringify(score)}\n`)
+    return { score, logs }
+  }
+  for (const c of PATCHMATCH_CASES) {
+    it(c.label, async () => {
+      const { score, logs } = await run(c, 64, 16)
+      expect(caseFailures(c, score)).toEqual([])
+      expect(logs.some((m) => /160×120 in 6 tiles/.test(m))).toBe(true)
+    })
+  }
+  it('two tiled levels, each seeded from the one above', async () => {
+    const c = PATCHMATCH_CASES.find((x) => x.id === 'acmh')
+    const { score, logs } = await run(c, 48, 12)
+    expect(caseFailures(c, score)).toEqual([])
+    expect(logs.some((m) => /80×60 in 4 tiles/.test(m))).toBe(true)
+    expect(logs.some((m) => /160×120 in 12 tiles/.test(m))).toBe(true)
+  })
+})
+
 // The run-time GPU check's verdict (depthMapForImage hooks.validate → dm.gpuCheck), on a
 // stand-in GPU kernel: the Rust one with its handed-on cost changed. Hardware rounding
 // leaves the median difference near 1e-5–1e-4; a kernel that computes something else

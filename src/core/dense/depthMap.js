@@ -14,7 +14,9 @@ import { relativePose, project } from './denseGeometry.js'
 import { numOpt, boolOpt } from './denseOptions.js'
 import { projectDensePeakBytes, workingPixels } from './memBudget.js'
 import { filterSettings } from './geomFilter.js'
-import { buildPlanarPrior } from './planarPrior.js'
+import { buildPlanarPrior, planarSupport, drawPlanarPrior } from './planarPrior.js'
+import { MAX_BUFFER_BYTES } from '../bufferLimit.js'
+import { planDepthTiles, sourceCropRect, cropK, cropPlane, pasteCore } from './depthTiles.js'
 
 // ── Stage A helpers ──────────────────────────────────────────────────────────
 
@@ -175,6 +177,111 @@ function pyramidLevelCount(w, h, coarseLong = DENSE_TUNING.coarseLong) {
   return Math.floor(Math.log2(long / coarseLong)) + 1
 }
 
+// The tiling of a run (settings.tilePx > 0), or null: a level whose crop would pass
+// `tilePx` + 2·overlap a side runs in tiles (kernelOnLevel). The overlap covers the window
+// and the few pixels propagation needs to settle near a crop's edge; the source margin the
+// window's reach through a slanted plane.
+function tilingOf(settings, window, depthMin, depthMax) {
+  const tilePx = numOpt(settings.tilePx, 0, { int: true, min: 0 })
+  if (!(tilePx > 0)) return null
+  const overlap = numOpt(settings.tileOverlap, DENSE_TUNING.depthTileOverlap, { int: true, min: 0 })
+  return { tilePx, overlap, margin: 4 * (window + 1) + 8, depthMin, depthMax }
+}
+
+// One kernel call over level `L` ({ gray, w, h, K, srcs }), or, when `tiling` says the
+// level is too large, one per tile: each tile's reference crop with its K, the sources
+// cropped to what can match it (depthTiles.js sourceCropRect; a source that cannot see
+// the tile is left out of it), and the per-pixel inputs in `kopts` (seedDepth,
+// seedNormals, prior, the geometric pass's srcDepth) cropped alike; the results are
+// written to whole-level planes on each tile's core. `perTile(tile, K)` may add inputs a
+// tile needs from its own crop (the planar prior), or return null to keep `keep`'s planes
+// there instead of running the kernel. `onTile(done, total)` follows the tiles. Returns
+// the kernel's { depth, cost, normals?, width, height }, tiled with `tiles` (their count)
+// and `first` (the first tile's inputs and result, for the GPU check).
+const levelTiled = (L, tiling) => !!tiling && Math.max(L.w, L.h) > tiling.tilePx + 2 * tiling.overlap
+
+async function kernelOnLevel(fn, L, kopts, tiling, { perTile = null, keep = null, onTile = null } = {}) {
+  if (!levelTiled(L, tiling)) return fn(L.gray, L.w, L.h, L.K, L.srcs, kopts)
+  const tiles = planDepthTiles(L.w, L.h, tiling.tilePx, tiling.overlap)
+  const npix = L.w * L.h
+  const depth = new Float32Array(npix)
+  // A pixel no tile computed reads as no depth at the highest cost (the kernels' range).
+  const cost = new Float32Array(npix).fill(2)
+  let normals = null,
+    first = null
+  const pasteFrom = (dm, T) => {
+    pasteCore(depth, L.w, dm.depth, T)
+    pasteCore(cost, L.w, dm.cost, T)
+    if (dm.normals) {
+      normals ??= new Float32Array(3 * npix)
+      pasteCore(normals, L.w, dm.normals, T, 3)
+    }
+  }
+  for (let ti = 0; ti < tiles.length; ti++) {
+    const T = tiles[ti]
+    const tw = T.x1 - T.x0,
+      th = T.y1 - T.y0
+    const K = cropK(L.K, T.x0, T.y0)
+    const extra = perTile ? perTile(T, K) : {}
+    if (extra === null) {
+      if (keep) pasteFrom(keepCrop(keep, L.w, T), T)
+      onTile?.(ti + 1, tiles.length)
+      continue
+    }
+    const srcs = [],
+      kept = []
+    L.srcs.forEach((s, k) => {
+      const r = sourceCropRect({
+        refK: L.K,
+        srcK: s.K,
+        R: s.R,
+        t: s.t,
+        rect: T,
+        dMin: tiling.depthMin,
+        dMax: tiling.depthMax,
+        srcW: s.w,
+        srcH: s.h,
+        margin: tiling.margin,
+      })
+      if (!r) return
+      srcs.push({
+        gray: cropPlane(s.gray, s.w, r),
+        w: r.x1 - r.x0,
+        h: r.y1 - r.y0,
+        K: cropK(s.K, r.x0, r.y0),
+        R: s.R,
+        t: s.t,
+        mask: s.mask ? cropPlane(s.mask, s.w, r) : null,
+      })
+      kept.push([k, r])
+    })
+    if (srcs.length) {
+      const o = { ...kopts, ...extra, seed: ((kopts.seed ?? 0) ^ Math.imul(ti + 1, 0x85ebca6b)) >>> 0 }
+      if (kopts.seedDepth) o.seedDepth = cropPlane(kopts.seedDepth, L.w, T)
+      if (kopts.seedNormals) o.seedNormals = cropPlane(kopts.seedNormals, L.w, T, 3)
+      if (kopts.srcDepth)
+        o.srcDepth = kept.map(([k, r]) => (kopts.srcDepth[k] ? cropPlane(kopts.srcDepth[k], L.srcs[k].w, r) : null))
+      const gray = cropPlane(L.gray, L.w, T)
+      const dm = await fn(gray, tw, th, K, srcs, o)
+      if (dm) {
+        pasteFrom(dm, T)
+        first ??= { gray, w: tw, h: th, K, srcs, dm }
+      }
+    }
+    onTile?.(ti + 1, tiles.length)
+  }
+  return { depth, cost, ...(normals ? { normals } : {}), width: L.w, height: L.h, tiles: tiles.length, first }
+}
+
+// `dm`'s planes over tile T's crop, as a tile's kernel result would be.
+function keepCrop(dm, w, T) {
+  return {
+    depth: cropPlane(dm.depth, w, T),
+    cost: cropPlane(dm.cost, w, T),
+    ...(dm.normals ? { normals: cropPlane(dm.normals, w, T, 3) } : {}),
+  }
+}
+
 // Run PatchMatch for one reference image given already-rasterised pixels. `ref`
 // and each `sources[i]` carry { gray, width/w, height/h }; cameras carry the
 // scaled working K.
@@ -212,6 +319,7 @@ export async function depthMapForImage(
   const seedPos = region ? positionsInRegion(pos, region) : pos
   const { depthMin, depthMax, seeded } = seedDepthFromSparse(refCamScaled, seedPos, ref.width, ref.height)
   if (!(depthMax > depthMin)) return null // no sparse support → can't bound depth
+  const tiling = tilingOf(settings, window, depthMin, depthMax)
 
   // Relative poses are resolution-independent (R,t only) — shared across levels.
   const src = sources.map((s) => {
@@ -287,22 +395,30 @@ export async function depthMapForImage(
       seedDepth = upsampleDepthNearest(prevDepth, prevW, prevH, L.w, L.h)
     }
     const levelIters = iterations + (levels.length - 1 - li) // coarsest gets the most
-    dm = await computeDepthMapFn(L.gray, L.w, L.h, L.K, L.srcs, {
-      depthMin,
-      depthMax,
-      seedDepth,
-      window,
-      iterations: levelIters,
-      bestK,
-      seed: (baseSeed ^ (li * 0x9e3779b1)) >>> 0,
-      perturbStart: perturbStarts[li],
-      sigmaSpatial,
-      sigmaColor,
-      viewSelection: settings.viewSelection === 'acmh' ? 'acmh' : 'bestk',
-      windowStep,
-      threads: numOpt(settings.threads, 0, { int: true, min: 0 }),
-    })
+    const doneBefore = doneWeight
+    dm = await kernelOnLevel(
+      computeDepthMapFn,
+      L,
+      {
+        depthMin,
+        depthMax,
+        seedDepth,
+        window,
+        iterations: levelIters,
+        bestK,
+        seed: (baseSeed ^ (li * 0x9e3779b1)) >>> 0,
+        perturbStart: perturbStarts[li],
+        sigmaSpatial,
+        sigmaColor,
+        viewSelection: settings.viewSelection === 'acmh' ? 'acmh' : 'bestk',
+        windowStep,
+        threads: numOpt(settings.threads, 0, { int: true, min: 0 }),
+      },
+      tiling,
+      { onTile: (d, n) => hooks.onProgress?.((doneBefore + (levelWeight[li] * d) / n) / totalWeight) },
+    )
     if (!dm) return null
+    if (dm.tiles) hooks.onLog?.(`Level ${L.w}×${L.h} in ${dm.tiles} tiles of ≤${tiling.tilePx} px`, 'debug', 'Dense')
     prevDepth = dm.depth
     prevW = L.w
     prevH = L.h
@@ -316,18 +432,19 @@ export async function depthMapForImage(
   // prior_cost). The paper's α 0.18, γ 0.5, σ_d = range / 64, σ_n = 5°.
   if (boolOpt(settings.planarPrior, DENSE_TUNING.planarPrior)) {
     const L = levels[levels.length - 1]
-    const pp = buildPlanarPrior({ depth: dm.depth, cost: dm.cost, width: L.w, height: L.h }, L.K, {
+    const ppOpts = {
       grid: DENSE_TUNING.priorGrid,
       maxCost: numOpt(settings.priorMaxCost, DENSE_TUNING.priorMaxCost, { positive: true }),
-    })
-    hooks.onLog?.(
-      `Planar prior: ${pp.support} support points, ${pp.triangles} triangles, ` +
-        `${((100 * pp.covered) / (L.w * L.h)).toFixed(0)} % of pixels covered`,
-      'debug',
-      'Dense',
-    )
-    if (pp.covered > 0) {
-      const npix = L.w * L.h
+    }
+    // A tiled level triangulates the support points of the whole map once and draws the
+    // prior (16 B a pixel) tile by tile, so each tile gets the prior the whole map would.
+    const pt = { support: 0, triangles: 0, covered: 0 }
+    const pack = (pp) => {
+      pt.support = pp.support
+      pt.triangles += pp.triangles
+      pt.covered += pp.covered
+      if (!(pp.covered > 0)) return null
+      const npix = pp.depth.length
       const prior = new Float32Array(4 * npix)
       for (let i = 0; i < npix; i++) {
         prior[4 * i] = pp.depth[i]
@@ -335,29 +452,49 @@ export async function depthMapForImage(
         prior[4 * i + 2] = pp.normal[3 * i + 1]
         prior[4 * i + 3] = pp.normal[3 * i + 2]
       }
-      const next = await computeDepthMapFn(L.gray, L.w, L.h, L.K, L.srcs, {
-        depthMin,
-        depthMax,
-        seedDepth: dm.depth,
-        seedNormals: dm.normals ?? null,
-        prior,
-        priorAlpha: DENSE_TUNING.priorAlpha,
-        priorGamma: DENSE_TUNING.priorGamma,
-        priorSigD: (depthMax - depthMin) / 64,
-        priorSigN: (DENSE_TUNING.priorSigNDeg * Math.PI) / 180,
-        window,
-        iterations: numOpt(settings.priorIterations, DENSE_TUNING.priorIterations, { int: true, min: 1 }),
-        bestK,
-        seed: (baseSeed ^ 0x2545f491) >>> 0,
-        perturbStart: DENSE_TUNING.priorPerturbStart,
-        sigmaSpatial,
-        sigmaColor,
-        viewSelection: settings.viewSelection === 'acmh' ? 'acmh' : 'bestk',
-        windowStep,
-        threads: numOpt(settings.threads, 0, { int: true, min: 0 }),
-      })
-      if (next) dm = next
+      return prior
     }
+    const kopts = {
+      depthMin,
+      depthMax,
+      seedDepth: dm.depth,
+      seedNormals: dm.normals ?? null,
+      priorAlpha: DENSE_TUNING.priorAlpha,
+      priorGamma: DENSE_TUNING.priorGamma,
+      priorSigD: (depthMax - depthMin) / 64,
+      priorSigN: (DENSE_TUNING.priorSigNDeg * Math.PI) / 180,
+      window,
+      iterations: numOpt(settings.priorIterations, DENSE_TUNING.priorIterations, { int: true, min: 1 }),
+      bestK,
+      seed: (baseSeed ^ 0x2545f491) >>> 0,
+      perturbStart: DENSE_TUNING.priorPerturbStart,
+      sigmaSpatial,
+      sigmaColor,
+      viewSelection: settings.viewSelection === 'acmh' ? 'acmh' : 'bestk',
+      windowStep,
+      threads: numOpt(settings.threads, 0, { int: true, min: 0 }),
+    }
+    let next = null
+    if (levelTiled(L, tiling)) {
+      const sup = planarSupport({ depth: dm.depth, cost: dm.cost, width: L.w, height: L.h }, L.K, ppOpts)
+      next = await kernelOnLevel(computeDepthMapFn, L, kopts, tiling, {
+        keep: dm,
+        perTile: (T) => {
+          const prior = pack(drawPlanarPrior(sup, T))
+          return prior ? { prior } : null
+        },
+      })
+    } else {
+      const prior = pack(buildPlanarPrior({ depth: dm.depth, cost: dm.cost, width: L.w, height: L.h }, L.K, ppOpts))
+      if (prior) next = await computeDepthMapFn(L.gray, L.w, L.h, L.K, L.srcs, { ...kopts, prior })
+    }
+    hooks.onLog?.(
+      `Planar prior: ${pt.support} support points, ${pt.triangles} triangles, ` +
+        `${((100 * pt.covered) / (L.w * L.h)).toFixed(0)} % of pixels covered`,
+      'debug',
+      'Dense',
+    )
+    if (next) dm = next
   }
 
   // GPU↔CPU validation (WebGPU port), over every source:
@@ -367,27 +504,32 @@ export async function depthMapForImage(
   //      computes something else, and the caller moves the run to the CPU.
   //   2. convergence — the median final cost; PatchMatch should pull this well
   //      below the ~1.0 of random/unmatched (the signal the sweeps actually work).
+  // A tiled map is checked on its first tile, with that tile's crops (the whole images
+  // would not fit the CPU cost's memory on the frames that need tiles).
   let gpuCheck = null
-  if (hooks.validate && src.length) {
-    const k = Math.min(Math.max(bestK, 1), src.length) // reported best-K (upper bound)
-    const stride = Math.max(1, Math.floor(dm.depth.length / 4000))
+  const { tiles, first, ...result } = dm
+  const V = first ?? { gray: ref.gray, w: ref.width, h: ref.height, K: ref.K, srcs: src, dm: result }
+  if (hooks.validate && V.srcs.length && !(tiles && !first)) {
+    const vd = V.dm
+    const k = Math.min(Math.max(bestK, 1), V.srcs.length) // reported best-K (upper bound)
+    const stride = Math.max(1, Math.floor(vd.depth.length / 4000))
     const idx = []
     const hyps = []
-    for (let i = 0; i < dm.depth.length; i += stride) {
-      const n = dm.normals ? [dm.normals[i * 3], dm.normals[i * 3 + 1], dm.normals[i * 3 + 2]] : [0, 0, -1]
+    for (let i = 0; i < vd.depth.length; i += stride) {
+      const n = vd.normals ? [vd.normals[i * 3], vd.normals[i * 3 + 1], vd.normals[i * 3 + 2]] : [0, 0, -1]
       idx.push(i)
-      hyps.push({ u: i % ref.width, v: (i / ref.width) | 0, depth: dm.depth[i], n })
+      hyps.push({ u: i % V.w, v: (i / V.w) | 0, depth: vd.depth[i], n })
     }
-    const cpu = await planeCosts(ref.gray, ref.width, ref.height, ref.K, src, hyps, {
+    const cpu = await planeCosts(V.gray, V.w, V.h, V.K, V.srcs, hyps, {
       window,
       bestK,
       sigmaSpatial,
       sigmaColor,
       windowStep,
     })
-    const costs = idx.map((i) => dm.cost[i]).sort((a, b) => a - b)
+    const costs = idx.map((i) => vd.cost[i]).sort((a, b) => a - b)
     // No reference (planeCosts refused the input): no verdict either way.
-    const diffs = cpu ? idx.map((i, j) => Math.abs(cpu[j].agg - dm.cost[i])).sort((a, b) => a - b) : []
+    const diffs = cpu ? idx.map((i, j) => Math.abs(cpu[j].agg - vd.cost[i])).sort((a, b) => a - b) : []
     const n = diffs.length
     const at = (q) => (n ? diffs[Math.min(n - 1, Math.floor(q * n))] : 0)
     gpuCheck = {
@@ -402,14 +544,14 @@ export async function depthMapForImage(
     hooks.onLog?.(
       `GPU validate: cost consistency RMS ${gpuCheck.rms.toExponential(2)} (median ${gpuCheck.median.toExponential(2)}, ` +
         `90 % ${gpuCheck.p90.toExponential(2)}, max ${gpuCheck.max.toExponential(2)}) ` +
-        `over ${n} px; median final cost ${medCost.toFixed(3)} (${src.length} src, best-${k})`,
+        `over ${n} px${first ? ' of the first tile' : ''}; median final cost ${medCost.toFixed(3)} (${V.srcs.length} src, best-${k})`,
       gpuCheck.median > DENSE_TUNING.gpuCheckWarn ? 'warn' : 'info',
       'Dense',
     )
   }
 
   // Carry the seeding diagnostics through so the caller can log them.
-  return { ...dm, depthMin, depthMax, seeded, ...(gpuCheck ? { gpuCheck } : {}) }
+  return { ...result, depthMin, depthMax, seeded, ...(gpuCheck ? { gpuCheck } : {}) }
 }
 
 // The geometric-consistency pass for one image (ACMP's last stage, Xu & Tao 2020; COLMAP's
@@ -443,26 +585,34 @@ export async function geomDepthMapForImage(
     return { gray: s.gray, w: s.w, h: s.h, K: s.K, R, t, mask: s.mask ?? null }
   })
   const sigmaColor = numOpt(settings.bilateralSigmaColor, DENSE_TUNING.bilateralSigmaColor, { min: 0 })
-  const dm = await computeDepthMapFn(ref.gray, ref.width, ref.height, ref.K, srcs, {
-    depthMin,
-    depthMax,
-    seedDepth: photo.depth,
-    seedNormals: photo.normals ?? null,
-    srcDepth,
-    geomWeight: numOpt(settings.geomWeight, DENSE_TUNING.geomWeight, { min: 0 }),
-    geomMax: numOpt(settings.geomMax, DENSE_TUNING.geomMaxPx, { positive: true }),
-    window,
-    iterations: numOpt(settings.geomIterations, DENSE_TUNING.geomIterations, { int: true, min: 1 }),
-    bestK,
-    seed: ((ref.width * 73856093) ^ (ref.height * 19349663) ^ 0x5bd1e995) >>> 0,
-    perturbStart: DENSE_TUNING.geomPerturbStart,
-    sigmaSpatial: numOpt(settings.bilateralSigmaSpatial, Math.min(5, Math.max(1, window)), { positive: true }),
-    sigmaColor,
-    viewSelection: settings.viewSelection === 'acmh' ? 'acmh' : 'bestk',
-    windowStep: numOpt(settings.windowStep, DENSE_TUNING.windowStep, { int: true, min: 1, max: 2 }),
-    threads: numOpt(settings.threads, 0, { int: true, min: 0 }),
-  })
-  return dm ? { ...dm, depthMin, depthMax, seeded } : null
+  const L = { gray: ref.gray, w: ref.width, h: ref.height, K: ref.K, srcs }
+  const dm = await kernelOnLevel(
+    computeDepthMapFn,
+    L,
+    {
+      depthMin,
+      depthMax,
+      seedDepth: photo.depth,
+      seedNormals: photo.normals ?? null,
+      srcDepth,
+      geomWeight: numOpt(settings.geomWeight, DENSE_TUNING.geomWeight, { min: 0 }),
+      geomMax: numOpt(settings.geomMax, DENSE_TUNING.geomMaxPx, { positive: true }),
+      window,
+      iterations: numOpt(settings.geomIterations, DENSE_TUNING.geomIterations, { int: true, min: 1 }),
+      bestK,
+      seed: ((ref.width * 73856093) ^ (ref.height * 19349663) ^ 0x5bd1e995) >>> 0,
+      perturbStart: DENSE_TUNING.geomPerturbStart,
+      sigmaSpatial: numOpt(settings.bilateralSigmaSpatial, Math.min(5, Math.max(1, window)), { positive: true }),
+      sigmaColor,
+      viewSelection: settings.viewSelection === 'acmh' ? 'acmh' : 'bestk',
+      windowStep: numOpt(settings.windowStep, DENSE_TUNING.windowStep, { int: true, min: 1, max: 2 }),
+      threads: numOpt(settings.threads, 0, { int: true, min: 0 }),
+    },
+    tilingOf(settings, window, depthMin, depthMax),
+  )
+  if (!dm) return null
+  const { tiles: _tiles, first: _first, ...result } = dm
+  return { ...result, depthMin, depthMax, seeded }
 }
 
 // Post-process one depth plane to suppress the noise the per-image photometric
@@ -649,21 +799,12 @@ export function fitDepthQuality({
   streamMaps = true,
   geomConsistency = true,
   full = false,
+  tilePx = 0,
+  tileOverlap = 0,
 }) {
   const nativeLong = sizes.reduce((m, s) => Math.max(m, s.width || 0, s.height || 0), 0)
   const project = (maxDim) =>
-    projectDensePeakBytes({
-      nImages: sizes.length,
-      maxDim,
-      nSources,
-      backend,
-      pixels: sizes.map((s) => workingPixels(s.width, s.height, maxDim)),
-      retainedMaps: streamMaps ? 1 : sizes.length,
-      filterMaps: geomConsistency && !streamMaps ? sizes.length : 0,
-      planarPrior: full,
-      geomPass: full,
-      geomCacheMaps: DENSE_TUNING.geomDepthCache,
-    })
+    projectDepthRun({ sizes, maxDim, backend, nSources, streamMaps, geomConsistency, full, tilePx, tileOverlap })
   const asked = DEPTH_QUALITY_ORDER.includes(quality) ? quality : 'medium'
   const top = qualityToMaxDim(asked, nativeLong)
   const proj = project(top)
@@ -685,6 +826,68 @@ export function fitDepthQuality({
   let fit = project(maxDim)
   if (fit.total > budget) fit = project((maxDim = floor))
   return { quality: asked, maxDim, proj: fit, reduced: true }
+}
+
+// A depth run's projected peak at `maxDim` (memBudget.js projectDensePeakBytes over the
+// images' working sizes), with `tilePx` the tiled run's. A map whose normals plane (12 B a
+// pixel, the largest) would pass one buffer cannot be held at all: its total is Infinity.
+function projectDepthRun({ sizes, maxDim, backend, nSources, streamMaps, geomConsistency, full, tilePx, tileOverlap }) {
+  const pixels = sizes.map((s) => workingPixels(s.width, s.height, maxDim))
+  const proj = projectDensePeakBytes({
+    nImages: sizes.length,
+    maxDim,
+    nSources,
+    backend,
+    pixels,
+    retainedMaps: streamMaps ? 1 : sizes.length,
+    filterMaps: geomConsistency && !streamMaps ? sizes.length : 0,
+    planarPrior: full,
+    geomPass: full,
+    geomCacheMaps: DENSE_TUNING.geomDepthCache,
+    tilePx,
+    tileOverlap,
+  })
+  if (12 * Math.max(0, ...pixels) > MAX_BUFFER_BYTES) proj.total = Infinity
+  return proj
+}
+
+// The working size and tiling of a depth run. A map runs whole when it fits as it is: on
+// the GPU no larger than its texture side (`texLimit`), and within `budget`. Past either,
+// it runs in tiles (DENSE_TUNING.depthTilePx, depthMap.js kernelOnLevel) when that keeps a
+// larger size: tiles hold one tile on the GPU instead of the map, so a map past the
+// texture side or the GPU's share of the budget fits. `maxDim` set: that size, tiled when
+// it passes the texture side or only fits tiled; else the size for `quality`
+// (fitDepthQuality), tiled or not, whichever is larger. Returns { maxDim, tilePx (0 =
+// whole), proj, reduced } or null when not even Low's size fits.
+export function planDepthRun({
+  quality,
+  maxDim = null,
+  sizes,
+  budget,
+  backend = 'wasm',
+  texLimit = null,
+  nSources = 6,
+  streamMaps = true,
+  geomConsistency = true,
+  full = false,
+  tilePx = DENSE_TUNING.depthTilePx,
+  tileOverlap = DENSE_TUNING.depthTileOverlap,
+}) {
+  const nativeLong = sizes.reduce((m, s) => Math.max(m, s.width || 0, s.height || 0), 0)
+  const base = { sizes, backend, nSources, streamMaps, geomConsistency, full }
+  const tiling = { tilePx, tileOverlap }
+  const overTex = (d) => backend === 'gpu' && texLimit > 0 && Math.min(d, nativeLong) > texLimit
+  if (maxDim > 0) {
+    const whole = projectDepthRun({ ...base, maxDim, tilePx: 0 })
+    const tiled = projectDepthRun({ ...base, maxDim, ...tiling })
+    const useTiles = overTex(maxDim) || (whole.total > budget && tiled.total < whole.total)
+    return { maxDim, tilePx: useTiles ? tilePx : 0, proj: useTiles ? tiled : whole, reduced: false }
+  }
+  const whole = fitDepthQuality({ quality, budget, ...base })
+  if (whole && !whole.reduced && !overTex(whole.maxDim)) return { ...whole, tilePx: 0 }
+  const tiled = fitDepthQuality({ quality, budget, ...base, ...tiling })
+  if (tiled && (!whole || overTex(whole.maxDim) || tiled.maxDim > whole.maxDim)) return { ...tiled, tilePx }
+  return whole ? { ...whole, tilePx: 0 } : null
 }
 
 // The method a run uses (DEPTHMAP_DEFAULTS.method): 'full' or 'fast', 'auto' (or blank) =

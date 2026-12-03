@@ -188,12 +188,15 @@ export const PATCHMATCH_CASES = [
 // Returns { score, check } — check: the run-time GPU check of the photometric map, the
 // kernel's final cost against the Rust cost of the same planes (depthMapForImage
 // hooks.validate: { rms, median, p90, max, n }).
-export async function runPatchmatchCase(c, computeDepthMapFn) {
+export async function runPatchmatchCase(c, computeDepthMapFn, hooks = {}) {
   const [nVec, D] = c.plane ?? []
   const scene = planeScene(nVec, D, { flatBand: c.flatBand ?? 0 })
   const pos = packSparseForDense(scene.points).pos
   const settings = { window: 3, iterations: 3, bestK: 2, coarseLong: 40, ...c.settings }
-  let dm = await depthMapForImage(scene.ref, scene.sources, pos, settings, computeDepthMapFn, { validate: true })
+  let dm = await depthMapForImage(scene.ref, scene.sources, pos, settings, computeDepthMapFn, {
+    validate: true,
+    ...hooks,
+  })
   const check = dm?.gpuCheck ?? null
   if (dm && c.geom) {
     // The sources' first-pass depth planes stand in as their true depths: the pass is
