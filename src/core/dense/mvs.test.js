@@ -253,9 +253,10 @@ describe('quality presets & derived params (Step 3)', () => {
     const GiB = 1024 ** 3
     const big = fitDepthQuality({ quality: 'high', sizes, budget: 64 * GiB, backend: 'gpu' })
     expect(big).toMatchObject({ quality: 'high', maxDim: 8000, reduced: false })
-    // High needs ≈ 3.5 GB of real pixels here (the maxDim² bound said ≈ 7 GB).
-    expect(big.proj.total / GiB).toBeGreaterThan(3)
-    expect(big.proj.total / GiB).toBeLessThan(4)
+    // High needs ≈ 4.4 GB of real pixels here, four maps in flight (the maxDim² bound
+    // would say about twice that).
+    expect(big.proj.total / GiB).toBeGreaterThan(3.5)
+    expect(big.proj.total / GiB).toBeLessThan(5)
     // A budget High misses: the size lands between Medium's 4,000 px and High's 8,000 px,
     // fits, and 50 px more would not.
     const fits = (maxDim, budget) =>

@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest'
+import { planStreamedInput } from './fusionPlan.js'
+import { DENSE_TUNING } from '../tuning.js'
 import {
   createMemLedger,
   projectDensePeakBytes,
@@ -12,7 +14,9 @@ import {
   DEFAULT_BUDGET_BYTES,
   MAX_BUDGET_BYTES,
   deviceBudget,
-  DENSIFY_STREAMED_REF_BYTES_PER_PX,
+  DENSIFY_STREAMED_ELIG_BYTES,
+  depthMapsUnsavedFor,
+  streamedRetainedMaps,
   workingPixels,
 } from './memBudget.js'
 
@@ -197,22 +201,27 @@ describe('densifyInputBytes', () => {
     expect(densifyInputBytes([mk()], { residency: 2 })).toBe(perMap * 2)
   })
 
-  it('bounds a streamed run by the largest reference: its planes, the agree/angle scratch and the eligible-pixel buffers', () => {
+  it("bounds a streamed run by the largest reference: its planes and its eligible pixels' check buffers", () => {
     const metas = [
       { width: 10, height: 10, hasNormals: true },
       { width: 20, height: 10, hasNormals: false },
       { width: 5, height: 5, hasNormals: true },
     ]
-    // Per map: planes (23 B/px with Float32 normals, 15 with octahedral ones, 11 without) + agree/angle 12 B/px + the
-    // mean position's depth sum/count 5 B/px + every pixel eligible, Int32 index +
-    // Float64×3 point + Int32 open-list entry = 32 B/px. Comparison planes live in the
-    // separately charged cache — no second full map is ever held.
-    // 100·(23+12+5+32) = 7200 vs 200·(11+12+5+32) = 12000.
-    expect(densifyInputBytes(metas, { streamed: true })).toBe(200 * (11 + 12 + 5 + 32))
-    expect(densifyInputBytes([metas[0], metas[2]], { streamed: true })).toBe(100 * (23 + 12 + 5 + 32))
-    expect(DENSIFY_STREAMED_REF_BYTES_PER_PX).toBe(12 + 5 + 32)
+    // Per map: planes (23 B/px with Float32 normals, 15 with octahedral ones, 11 without),
+    // and per eligible pixel the check's buffers: agree 4 + angle 8 + the mean position's
+    // depth sum 8 and count 1 + the two-photo count 1 + Int32 index and Float64×3 point
+    // 28 + Int32 open-list entry 4 = 54 B. Comparison planes live in the separately
+    // charged cache — no second full map is ever held.
+    expect(DENSIFY_STREAMED_ELIG_BYTES).toBe(22 + 28 + 4)
+    // Every pixel eligible: 100·(23+54) = 7700 vs 200·(11+54) = 13000.
+    expect(densifyInputBytes(metas, { streamed: true })).toBe(200 * (11 + 54))
+    expect(densifyInputBytes([metas[0], metas[2]], { streamed: true })).toBe(100 * (23 + 54))
     // A map saved with octahedral normals holds 4 B/px of them, not 12.
-    expect(densifyInputBytes([{ ...metas[0], normalsOct: true }], { streamed: true })).toBe(100 * (15 + 12 + 5 + 32))
+    expect(densifyInputBytes([{ ...metas[0], normalsOct: true }], { streamed: true })).toBe(100 * (15 + 54))
+    // Fewer eligible pixels (a slab holding part of a map): planes whole, buffers for those.
+    expect(densifyInputBytes(metas, { streamed: true, eligible: (mi) => [10, 20, 5][mi] })).toBe(
+      Math.max(100 * 23 + 10 * 54, 200 * 11 + 20 * 54, 25 * 23 + 5 * 54),
+    )
   })
 })
 
@@ -259,5 +268,47 @@ describe('limits past ArrayBuffers', () => {
     // A cloud under 64 MB stays plain either way.
     const small = { inputBytes: 0, cells: 1e6, tileCells: 5e5, accumulatorsInPool: false, slabsShared: true }
     expect(projectDensifyPoolBytes({ ...small, cloudShared: true }).assemble).toBe(27 * 1e6)
+  })
+})
+
+describe('planStreamedInput', () => {
+  // Two maps of 100 px; map 0's pixels land in cell bins 0–1 (cells 0–31), map 1's in bin 4
+  // (cells 64–79). Bins of 16 cells: [bin, count, …].
+  const maps = [
+    { width: 10, height: 10, hasNormals: true, normalsOct: true },
+    { width: 10, height: 10, hasNormals: false },
+  ]
+  const bins = [Float64Array.from([0, 60, 1, 40]), Float64Array.from([4, 90])]
+  const planes = (mi) => 100 * (mi ? 11 : 15)
+
+  it('one piece holds every eligible pixel; no slabs at all only the planes', () => {
+    expect(planStreamedInput(maps, bins, null)).toBe(Math.max(planes(0) + 100 * 54, planes(1) + 90 * 54))
+    expect(planStreamedInput(maps, bins, [])).toBe(Math.max(planes(0), planes(1)))
+  })
+
+  it('a slab plan charges each map its pixels in the slab (and halo) holding most of them', () => {
+    const slabs = [
+      { lo: 0, hi: 16 },
+      { lo: 16, hi: 64 },
+      { lo: 64, hi: 96 },
+    ]
+    // Map 0: 60 in the first slab, 40 in the second; map 1: 90 in the third.
+    expect(planStreamedInput(maps, bins, slabs)).toBe(Math.max(planes(0) + 60 * 54, planes(1) + 90 * 54))
+    // A halo of one cell reaches bin 1 from the first slab and bin 0 from the second.
+    expect(planStreamedInput(maps, bins, slabs.slice(0, 2), 1)).toBe(planes(0) + 100 * 54)
+    // Without counts a map is charged whole.
+    expect(planStreamedInput(maps, null, slabs)).toBe(planes(0) + 100 * 54)
+  })
+})
+
+describe('maps a streamed depth run holds at once', () => {
+  it('small maps may wait unsaved as many as allowed; very large ones wait for each save', () => {
+    const GiB = 1024 ** 3
+    expect(depthMapsUnsavedFor(0.1 * GiB)).toBe(DENSE_TUNING.depthMapsUnsaved)
+    expect(depthMapsUnsavedFor(DENSE_TUNING.depthUnsavedBytes / 1.5)).toBe(Math.min(1, DENSE_TUNING.depthMapsUnsaved))
+    expect(depthMapsUnsavedFor(3.6 * GiB)).toBe(0)
+    // The one being computed and the one being finished, beside those.
+    expect(streamedRetainedMaps(0)).toBe(2)
+    expect(streamedRetainedMaps(2)).toBe(4)
   })
 })

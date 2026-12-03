@@ -14,6 +14,7 @@ import { formatBytes } from '../formatBytes.js'
 import { MAX_BUFFER_BYTES, TAB_BUFFER_POOL_BYTES } from '../bufferLimit.js'
 import { LOCAL_MIN_BYTES, maxLocalArrayBytes, maxShareableArrayBytes } from '../bigArray.js'
 import { clamp } from '../stats.js'
+import { DENSE_TUNING } from '../tuning.js'
 
 // Default budget: ~2 GB. Conservative for a browser tab on unified-memory Macs
 // (the GPU competes for the same RAM Safari polices).
@@ -128,6 +129,20 @@ export function createMemLedger() {
   }
 }
 
+// The finished maps a streamed depth run holds at once: the one being computed, the one
+// being finished beside it (workers/ops/dense.js chains them), and up to `unsaved` handed
+// to the page and not yet written (DENSE_TUNING.depthMapsUnsaved). Charged as one, a run
+// of 240-MP maps planned 12 GB and ran the tab's buffers out.
+export const streamedRetainedMaps = (unsaved) => 2 + Math.max(0, unsaved | 0)
+
+// How many finished maps of `mapBytes` each may wait unsaved on the page: at most
+// DENSE_TUNING.depthMapsUnsaved, and no more than depthUnsavedBytes hold (0: each map
+// waits for its save).
+export function depthMapsUnsavedFor(mapBytes) {
+  const byBytes = Math.floor(DENSE_TUNING.depthUnsavedBytes / Math.max(1, mapBytes))
+  return Math.max(0, Math.min(DENSE_TUNING.depthMapsUnsaved, byBytes))
+}
+
 // Project the peak resident bytes of a Build-Depth-Maps run, so the pre-flight over-
 // rather than under-counts:
 //   • store cache — depth (f32) + cost (f32) + rgb (u8) + normals (2×i16, octNormals.js)
@@ -223,30 +238,35 @@ export const DENSIFY_CELL_BYTES = 87
 export const accumulatorCellLimit = (maxArrayBytes = maxLocalArrayBytes()) =>
   2 ** Math.floor(Math.log2(Math.min(maxArrayBytes / 4, 2 ** 31))) / 2
 
-// What the streamed consistency check (mvs.js fuseDepthMapsStreamed) allocates per
-// reference pixel beside the map itself: the agree (Uint32) + angle (Float64) scratch
-// planes, 12 B/px, the depth sum (Float32) + count (Uint8) of Point position 'mean',
-// 5 B/px (charged either way), and the eligible-pixel buffers (mvs.js streamedEligible)
-// — Int32 index + Float64×3 world point, 28 B, plus the Int32 list of pixels still
-// open, 4 B, per eligible pixel, charged as if every pixel were.
-export const DENSIFY_STREAMED_REF_BYTES_PER_PX = 12 + 5 + 32
+// What the streamed consistency check (fusion.js fuseDepthMapsStreamed) allocates per
+// eligible reference pixel (valid depth, past the cost gate, on the step grid, in the
+// slab or its halo) beside the map itself: agree (Uint32) 4 + angle (Float64) 8 + the
+// depth sum (Float64) 8 and count 1 of Point position 'mean' (charged either way) + the
+// two-photo count 1, the eligible index (Int32) and world point (Float64×3) 28, and the
+// Int32 list of pixels still open 4.
+export const DENSIFY_STREAMED_ELIG_BYTES = 22 + 28 + 4
+
+// A depth map's planes per pixel from its meta: depth 4 + cost 4 + rgb 3, and normals
+// octahedral (4) or, in a map saved before, Float32 (12).
+export const depthPlaneBytesPerPx = (m) => 11 + (m.hasNormals ? (m.normalsOct ? 4 : 12) : 0)
 
 // Bytes the fusion input holds resident. Resident maps (`streamed: false`) are the
 // planes themselves, transferred to the worker (×1; residency 2 models a clone).
 // Streamed maps are read from disk on demand, one reference at a time: the peak is the
-// largest reference's full map plus its check buffers (DENSIFY_STREAMED_REF_BYTES_PER_PX).
+// largest reference's planes plus its check buffers, per eligible pixel
+// (DENSIFY_STREAMED_ELIG_BYTES); `eligible(mi)` gives map mi's count in the piece that
+// holds most of them (fusionPlan.js planStreamedInput), null or absent: every pixel.
 // Comparison maps are depth planes in the comparison cache, which the caller charges
-// separately (mvs.js adds `cacheBytes`) — no second full map is ever held.
-export function densifyInputBytes(maps, { streamed = false, residency = 1 } = {}) {
+// separately (fusion.js adds `cacheBytes`) — no second full map is ever held.
+export function densifyInputBytes(maps, { streamed = false, residency = 1, eligible = null } = {}) {
   if (streamed) {
     let peak = 0
-    for (const m of maps) {
-      // depth 4 + cost 4 + rgb 3 (+ normals 12), plus the check's per-pixel buffers.
-      // Normals octahedral (4 B/px) or, in a map saved before, Float32 (12 B/px).
-      const nrm = m.hasNormals ? (m.normalsOct ? 4 : 12) : 0
-      const bytes = m.width * m.height * (11 + nrm + DENSIFY_STREAMED_REF_BYTES_PER_PX)
+    maps.forEach((m, mi) => {
+      const px = m.width * m.height
+      const elig = Math.min(px, eligible?.(mi) ?? px)
+      const bytes = px * depthPlaneBytesPerPx(m) + elig * DENSIFY_STREAMED_ELIG_BYTES
       if (bytes > peak) peak = bytes
-    }
+    })
     return peak
   }
   let bytes = 0

@@ -19,7 +19,14 @@ import { viewIndex } from '../../core/dense/sparseInput.js'
 import { hasDistortion } from '../../core/sfm/distortion.js'
 import { fisheyeCanvas } from '../../core/products/undistort.js'
 import { isGpuAvailable, ensureDevice } from '../gpu/device.js'
-import { projectDensePeakBytes, workingPixels, formatBytes, DEFAULT_BUDGET_BYTES } from '../../core/dense/memBudget.js'
+import {
+  projectDensePeakBytes,
+  workingPixels,
+  formatBytes,
+  DEFAULT_BUDGET_BYTES,
+  streamedRetainedMaps,
+  depthMapsUnsavedFor,
+} from '../../core/dense/memBudget.js'
 import { pluralize } from '../../core/textFormat.js'
 import { DENSE_TUNING } from '../../core/tuning.js'
 import { joinCloudParts } from '../../core/dense/cloudParts.js'
@@ -44,9 +51,9 @@ export function makeDenseOps({ rasterize }) {
     a.wake?.()
     return { result: a.acked }
   }
-  async function untilSaved(token, streamed) {
+  async function untilSaved(token, streamed, limit = DENSE_TUNING.depthMapsUnsaved) {
     const a = acks.get(token) ?? acks.set(token, { acked: 0, wake: null }).get(token)
-    while (streamed - a.acked > DENSE_TUNING.depthMapsUnsaved) await new Promise((r) => (a.wake = r))
+    while (streamed - a.acked > limit) await new Promise((r) => (a.wake = r))
     a.wake = null
   }
 
@@ -157,20 +164,23 @@ export function makeDenseOps({ rasterize }) {
     // tab mid-run (Safari can't be observed or intercepted). Working dims from each
     // image's own size (maxDim² when unknown); source count uses maxSources.
     const budget = settings.memBudgetBytes > 0 ? settings.memBudgetBytes : DEFAULT_BUDGET_BYTES
+    // A fisheye's widened canvas (undistortRaster) at the photo's working scale.
+    const workPixels = order
+      .map((i) => images[i])
+      .map((im) => {
+        const px = workingPixels(im.width, im.height, maxDim)
+        const c = !im.fid && !hasDistortion(im.selfCal) ? fisheyeCanvas(im.K, im.dist, im.width, im.height) : null
+        return c ? Math.round((px * (c.width * c.height)) / (im.width * im.height)) : px
+      })
+    // The finished maps that may wait unsaved on the page (a map's planes, 15 B/px).
+    const unsavedLimit = depthMapsUnsavedFor(15 * Math.max(0, ...workPixels))
     const proj = projectDensePeakBytes({
       nImages: order.length,
       maxDim,
       nSources: maxSources,
       backend: bk.backend ? 'gpu' : 'wasm',
-      // A fisheye's widened canvas (undistortRaster) at the photo's working scale.
-      pixels: order
-        .map((i) => images[i])
-        .map((im) => {
-          const px = workingPixels(im.width, im.height, maxDim)
-          const c = !im.fid && !hasDistortion(im.selfCal) ? fisheyeCanvas(im.K, im.dist, im.width, im.height) : null
-          return c ? Math.round((px * (c.width * c.height)) / (im.width * im.height)) : px
-        }),
-      retainedMaps: streamMaps ? 1 : order.length,
+      pixels: workPixels,
+      retainedMaps: streamMaps ? streamedRetainedMaps(unsavedLimit) : order.length,
       // The in-memory cross-view filter below; streamed maps are filtered by its own pass.
       filterMaps: geomConsistency && !streamMaps ? order.length : 0,
       planarPrior: !!settings.planarPrior,
@@ -424,7 +434,7 @@ export function makeDenseOps({ rasterize }) {
             emit('map', [map], planes)
             streamed++
             const tWait = performance.now()
-            if (input.settings?.ackToken) await untilSaved(input.settings.ackToken, streamed)
+            if (input.settings?.ackToken) await untilSaved(input.settings.ackToken, streamed, unsavedLimit)
             prepMs.saveWait += performance.now() - tWait
           } else {
             maps.push(map)

@@ -174,15 +174,6 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
         slabIndex = 0,
         slabCount = 1,
       } = request
-      const agree = new Uint32Array(m.width * m.height),
-        angle = new Float64Array(agree.length),
-        // Σ over the agreeing views of their surface depth on this pixel's ray, for a
-        // point at the mean of the views (Point position); not allocated without it.
-        dsum = meanPosition ? new Float64Array(agree.length) : null, // a double, as the resident sum
-        nsum = meanPosition ? new Uint8Array(agree.length) : null,
-        // The maps the pixel's point falls inside (in front, within the frame), for
-        // the two-photo rule (fusionSlabSteps needHere).
-        seen = new Uint8Array(agree.length)
       const C = cameraCenter(m),
         rad = Math.max(0, Math.round(consistencyPx))
       const loadComparison = hooks.loadDepth ?? loadMap
@@ -195,13 +186,25 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
       let t = now()
       const { idx: elig, wp } = streamedEligible(m, { step, maxCost, slab })
       eligMs += now() - t
+      // Per eligible pixel, in the order the fusion pass walks them (fusionSlabSteps
+      // counts them the same way): so a slab holds its own pixels' share, not a
+      // map-sized plane of each.
+      const agree = new Uint32Array(elig.length),
+        angle = new Float64Array(elig.length),
+        // Σ over the agreeing views of their surface depth on this pixel's ray, for a
+        // point at the mean of the views (Point position); not allocated without it.
+        dsum = meanPosition ? new Float64Array(elig.length) : null, // a double, as the resident sum
+        nsum = meanPosition ? new Uint8Array(elig.length) : null,
+        // The maps the pixel's point falls inside (in front, within the frame), for
+        // the two-photo rule (fusionSlabSteps needHere).
+        seen = new Uint8Array(elig.length)
       // The eligible pixels still open (not yet enough agreeing views, or no view with
       // the parallax), as positions in `elig`, compacted after every comparison. Once
       // none is left, the remaining views would change nothing: their planes are not read.
-      const settled = (idx) => agree[idx] >= minViews && (minTriAngleDeg <= 0 || angle[idx] >= minTriAngleDeg)
+      const settled = (e) => agree[e] >= minViews && (minTriAngleDeg <= 0 || angle[e] >= minTriAngleDeg)
       const open = new Int32Array(elig.length)
       let nOpen = 0
-      for (let e = 0; e < elig.length; e++) if (!settled(elig[e])) open[nOpen++] = e
+      for (let e = 0; e < elig.length; e++) if (!settled(e)) open[nOpen++] = e
       for (let k = 0; k < cand.length; k++) {
         if (!nOpen) {
           pos += cand.length - k
@@ -263,7 +266,7 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
           const cu = Math.round(p.u),
             cv = Math.round(p.v),
             tol = depthTolRel * p.depth
-          if (cu >= 0 && cu < other.width && cv >= 0 && cv < other.height && seen[idx] < 255) seen[idx]++
+          if (cu >= 0 && cu < other.width && cv >= 0 && cv < other.height && seen[e] < 255) seen[e]++
           let hit = false
           for (let dv = -rad; dv <= rad && !hit; dv++) {
             const y = cv + dv
@@ -279,14 +282,14 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
             }
           }
           if (hit) {
-            agree[idx]++
+            agree[e]++
             const od = meanPosition ? depthAt(other, p.u, p.v) : 0
-            if (od > 0 && Math.abs(od - p.depth) <= tol && nsum[idx] < 255) {
-              dsum[idx] += consensusDepth(m.depth[idx], zC, od / p.depth)
-              nsum[idx]++
+            if (od > 0 && Math.abs(od - p.depth) <= tol && nsum[e] < 255) {
+              dsum[e] += consensusDepth(m.depth[idx], zC, od / p.depth)
+              nsum[e]++
             }
-            if (minTriAngleDeg > 0) angle[idx] = Math.max(angle[idx], triangulationAngle(C, otherC, P))
-            if (settled(idx)) continue
+            if (minTriAngleDeg > 0) angle[e] = Math.max(angle[e], triangulationAngle(C, otherC, P))
+            if (settled(e)) continue
           }
           open[kept++] = e
         }
@@ -516,6 +519,9 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
       let lowParallax = 0,
         grazing = 0,
         outsideRegion = 0
+      // The streamed check's buffers hold one entry per pixel past the gates below, in
+      // this walk's order (fuseDepthMapsStreamed, streamedEligible): `ek` is its position.
+      let ek = 0
       for (let v = 0; v < h; v += step) {
         // Throttled progress: done = mapIdx + rowsDone/h, so the bar glides within a map.
         if (onProgress) {
@@ -564,11 +570,12 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
           // points (and `consistencyPx` was previously inert: added to a world-unit
           // depth tolerance scaled by 1e-3, i.e. ≈0).
           const rad = Math.max(0, Math.round(consistencyPx))
-          let agree = checks ? checks.agree[idx] : 0,
-            seen = checks ? checks.seen[idx] : 0,
-            maxAngle = checks ? checks.angle[idx] : 0,
-            dsum = checks?.dsum ? checks.dsum[idx] : 0,
-            nsum = checks?.nsum ? checks.nsum[idx] : 0
+          const e = ek++
+          let agree = checks ? checks.agree[e] : 0,
+            seen = checks ? checks.seen[e] : 0,
+            maxAngle = checks ? checks.angle[e] : 0,
+            dsum = checks?.dsum ? checks.dsum[e] : 0,
+            nsum = checks?.nsum ? checks.nsum[e] : 0
           const order = viewOrder[mi]
           for (let oi = 0; oi < order.length && !checks; oi++) {
             const ci = order[oi]

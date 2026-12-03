@@ -35,7 +35,14 @@ import {
 } from '../../workers/computeClient.js'
 import * as opfs from '../../utils/opfs.js'
 import { serializeDepthMap } from '../../core/dense/depthMapCodec.js'
-import { DEFAULT_BUDGET_BYTES, formatBytes, projectDensePeakBytes, workingPixels } from '../../core/dense/memBudget.js'
+import {
+  DEFAULT_BUDGET_BYTES,
+  formatBytes,
+  projectDensePeakBytes,
+  workingPixels,
+  streamedRetainedMaps,
+  depthMapsUnsavedFor,
+} from '../../core/dense/memBudget.js'
 import { contiguousChunks, depthWorkerCount, mergeDepthSummaries } from '../../core/dense/depthSplit.js'
 import { DENSE_TUNING } from '../../core/tuning.js'
 import { pluralize } from '../../core/textFormat.js'
@@ -714,7 +721,11 @@ export function createDepthRun({
         nSources,
         backend: 'wasm',
         pixels: images.map((im) => workingPixels(im.width, im.height, settings.maxDim)),
-        retainedMaps: 1,
+        retainedMaps: streamedRetainedMaps(
+          depthMapsUnsavedFor(
+            15 * Math.max(0, ...images.map((im) => workingPixels(im.width, im.height, settings.maxDim))),
+          ),
+        ),
         filterMaps: 0,
         tilePx: settings.tilePx ?? 0,
         tileOverlap: DENSE_TUNING.depthTileOverlap,

@@ -1384,8 +1384,16 @@ export const DENSE_TUNING = {
   // seconds of encode each for a picture nobody sees at that size.
   depthPreviewMaxDim: 2048,
   // A worker streaming depth maps waits while more than this many of its maps are not
-  // saved yet (each is ~23 B/px held on the page until its write lands).
+  // saved yet (each is ~15 B/px held on the page until its write lands).
   depthMapsUnsaved: 2,
+  // ... and while the unsaved maps would hold more than this many bytes, so very large
+  // maps wait for each save instead of piling up on the page. Higher keeps the GPU busier
+  // on large maps; lower leaves more of the memory budget for the map size.
+  //
+  // memBudget.js depthMapsUnsavedFor, read by the depth run's wait (workers/ops/dense.js
+  // untilSaved) and its memory plan (streamedRetainedMaps). Two 240-MP maps of a KH-9 scan
+  // waiting on the page were 7 GB.
+  depthUnsavedBytes: 2 * 1024 ** 3,
   // The parallel depth filter's comparison cache per worker (stores/reconstruction/
   // dense.js densifyParallel): a quarter of the budget split over the workers, at most
   // this. An eighth of the budget split K ways starved the cache (96 MB each on quarry).

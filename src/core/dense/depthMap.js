@@ -12,7 +12,7 @@ import { levelPerturbStarts } from './refineSchedule.js'
 import { cameraCenter, triangulationAngle, toScaledPx } from '../sfm/geometry.js'
 import { relativePose, project } from './denseGeometry.js'
 import { numOpt, boolOpt } from './denseOptions.js'
-import { projectDensePeakBytes, workingPixels } from './memBudget.js'
+import { projectDensePeakBytes, workingPixels, streamedRetainedMaps, depthMapsUnsavedFor } from './memBudget.js'
 import { filterSettings } from './geomFilter.js'
 import { buildPlanarPrior, planarSupport, drawPlanarPrior } from './planarPrior.js'
 import { MAX_BUFFER_BYTES } from '../bufferLimit.js'
@@ -854,7 +854,7 @@ function projectDepthRun({ sizes, maxDim, backend, nSources, streamMaps, geomCon
     nSources,
     backend,
     pixels,
-    retainedMaps: streamMaps ? 1 : sizes.length,
+    retainedMaps: streamMaps ? streamedRetainedMaps(depthMapsUnsavedFor(15 * Math.max(0, ...pixels))) : sizes.length,
     filterMaps: geomConsistency && !streamMaps ? sizes.length : 0,
     planarPrior: full,
     geomPass: full,
