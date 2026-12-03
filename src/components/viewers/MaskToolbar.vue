@@ -38,6 +38,7 @@ const emit = defineEmits([
   'clear',
   'close',
   'smart-commit',
+  'smart-keep',
   'smart-discard',
 ])
 
@@ -115,6 +116,16 @@ function pickTool(id) {
           @click="smartHasPreview && emit('smart-commit')"
         >
           {{ t('mask.smart.add') }}
+        </button>
+        <button
+          class="mt-textbtn add"
+          :class="{ disabled: !smartHasPreview }"
+          :title="
+            smartHasPreview ? t('mask.smart.keepTip', { key: keyLabel('mask.smartKeep') }) : t('mask.smart.noOutline')
+          "
+          @click="smartHasPreview && emit('smart-keep')"
+        >
+          {{ t('mask.smart.keep') }}
         </button>
         <button
           class="mt-textbtn"

@@ -702,6 +702,7 @@ defineExpose({ fit, zoomIn, zoomOut, triggerMaskImport, clearMask, triggerDepthI
         @import="triggerMaskImport"
         @clear="clearMask"
         @smart-commit="commitSmart()"
+        @smart-keep="commitSmart(true)"
         @smart-discard="discardSmart"
         @close="emit('exit-mask-edit')"
       />

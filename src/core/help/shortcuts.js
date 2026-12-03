@@ -130,6 +130,12 @@ const TABLE = [
     where: 'ViewerImage',
   },
   { id: 'mask.smartAdd', group: 'mask', keys: ['Enter'], does: 'Smart Select: add the preview to the mask' },
+  {
+    id: 'mask.smartKeep',
+    group: 'mask',
+    keys: ['K'],
+    does: 'Smart Select: keep only the preview, mask the rest of the photo',
+  },
   { id: 'mask.smartDiscard', group: 'mask', keys: ['Delete', 'Backspace'], does: 'Smart Select: discard the preview' },
   { id: 'mask.invert', group: 'mask', keys: ['I'], does: 'Invert the mask' },
   { id: 'mask.smaller', group: 'mask', keys: ['['], does: 'Smaller brush' },

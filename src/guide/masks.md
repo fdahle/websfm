@@ -14,6 +14,18 @@ doesn't change earlier results: rerun detection, or depth maps, to apply it.
 Mask what moves or misleads where it covers much of many images: film borders and data
 strips, sky, the operator's shadow, a turntable, passing vehicles.
 
+## Masking an object's background
+Red means *left out*. To keep an object and drop what is around it, mask the
+background, not the object: Smart Select's **Keep only this** does it in one click.
+
+When to mask the background depends on what moved. If the object turned (a turntable,
+or the object moved between shots), mask it before **Detect Features**: the background
+did not turn with it and would mislead the alignment. If the camera went around a
+still object, leave the background in for alignment: its texture ties the photos
+together, and a plain or shiny object alone often leaves many photos out of the sparse
+model. Mask it after the sparse model instead, before **Depth Maps**, so the dense
+cloud holds the object alone.
+
 ## Auto mask
 **Tools ▸ Images ▾ ▸ Auto mask…** masks the photos by rule, in two steps run in this
 order: the **Edges** (a fixed strip, or the film frame found on each scan), then the
@@ -105,11 +117,12 @@ goes back ten steps on the photo shown. Moving to the next photo (the arrow keys
 Auto mask, import, Invert and Clear work on them.
 
 ## Smart Select
-Click an object to cut it out with SAM2, a segmentation model that runs in the browser
+Click an object to outline it with SAM2, a segmentation model that runs in the browser
 (a one-time download of about 155 MB, with your permission). Alt-click carves away
-parts; **Add to mask** (Enter) keeps the outline. An outline not added is dropped when
-you move to another photo. Check it first: it may stop at a shadow or spill into a
-similar background.
+parts. The outline changes nothing until you choose: **Mask this** (Enter) masks it,
+**Keep only this** (K) masks the rest of the photo. An outline left unchosen is dropped
+when you move to another photo. Check it first: it may stop at a shadow or spill into
+a similar background.
 
 ## Masks list
 **View ▸ Masks** lists every image's mask state, grouped by size. **Import & apply to

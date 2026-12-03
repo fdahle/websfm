@@ -445,24 +445,33 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
     drawOverlay()
   }
 
-  // Commit the previewed Smart Select segment into the red mask canvas (add), then
-  // clear the preview so the next click starts fresh. Undoable like every other
-  // mask edit. (The SAM2 side lives in useSmartSelect; committing is here because
-  // it is a mask-canvas edit.)
-  async function commitSmart() {
+  // Commit the previewed Smart Select segment, then clear the preview so the next
+  // click starts fresh. Undoable like every other mask edit. Add (Enter) masks the
+  // outline; Keep only (K) masks everything outside it, replacing the mask: the
+  // object of an object scan is clicked, not its background. (The SAM2 side lives in
+  // useSmartSelect; committing is here because it is a mask-canvas edit.)
+  async function commitSmart(keep = false) {
     if (!maskOffscreen || !editable.value) return
     // The segment is upsampled to NATIVE resolution by the composable, so the red
     // canvas blits 1:1 into the (native-sized) mask.
-    const red = buildCommitCanvas(maskOffscreen.width, maskOffscreen.height)
+    const { width: w, height: h } = maskOffscreen
+    const red = buildCommitCanvas(w, h)
     if (!red) return
     snapshotForUndo()
     markMaskEdited()
     const ctx = maskOffscreen.getContext('2d', { willReadFrequently: true })
     ctx.globalCompositeOperation = 'source-over'
-    ctx.drawImage(red, 0, 0)
+    if (keep) {
+      ctx.clearRect(0, 0, w, h)
+      ctx.fillStyle = 'red'
+      ctx.fillRect(0, 0, w, h)
+      ctx.globalCompositeOperation = 'destination-out'
+      ctx.drawImage(red, 0, 0)
+      ctx.globalCompositeOperation = 'source-over'
+    } else ctx.drawImage(red, 0, 0)
     hasMask.value = true
     discardSmart()
-    await exportMask()
+    await exportMask(keep) // an outline over the whole photo leaves nothing masked
   }
 
   function triggerMaskImport() {
@@ -520,6 +529,11 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
       if (matches(e, 'mask.smartAdd')) {
         e.preventDefault()
         if (smartHasPreview.value) commitSmart()
+        return
+      }
+      if (matches(e, 'mask.smartKeep')) {
+        e.preventDefault()
+        if (smartHasPreview.value) commitSmart(true)
         return
       }
       if (matches(e, 'mask.smartDiscard')) {

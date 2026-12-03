@@ -30,7 +30,8 @@ results that already exist, so rerun detection, or the dense stages, afterwards.
 ![A drone photo with the sky and a landing leg painted red, gold keypoint circles only on the unmasked ground; beside it the photo's depth map, near ground yellow to far ground blue, with the sky and the leg left empty.](assets/image-mask.svg)
 
 **Making masks.** In the image viewer, paint with a brush, erase, draw rectangles, or
-use **Smart Select**: click an object and a segmentation model (SAM2) outlines it.
+use **Smart Select**: click an object and a segmentation model (SAM2) outlines it,
+then mask the outline or keep only it and mask the rest.
 An image file can be imported as a mask: with transparency, its opaque or bright
 pixels become excluded; without (a JPEG, a black-and-white PNG), its black pixels do,
 as in Metashape and COLMAP.
