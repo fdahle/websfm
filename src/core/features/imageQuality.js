@@ -139,7 +139,8 @@ const percentile = (values, p) => (values.length ? quantile(values, p) : null)
  *
  * @param {{ width:number, height:number, data:ArrayLike<number>, channels?:1|4, maxValue?:number }} raster
  * @param {{ analysisMaxDim?:number, mask?:ArrayLike<number>|null, tiles?:number }} [opts]
- *   `mask` is w·h at the raster's resolution, nonzero = usable. An analysis
+ *   `mask` is w·h at the raster's resolution, nonzero = usable. A transparent
+ *   pixel of an RGBA raster is never usable (a removed background). An analysis
  *   pixel is valid only if every source pixel it covers is usable.
  * @returns {{ sharpness:number|null, sharpnessP90:number|null, meanLuma:number|null,
  *   overexposed:number|null, underexposed:number|null,
@@ -153,6 +154,8 @@ export function analyzeImageQuality(raster, opts = {}) {
   if (channels !== 1 && channels !== 4) throw new Error(`analyzeImageQuality: channels must be 1 or 4, got ${channels}`)
   if (data.length < w * h * channels) throw new Error('analyzeImageQuality: data shorter than width·height·channels')
   if (mask && mask.length < w * h) throw new Error('analyzeImageQuality: mask shorter than width·height')
+
+  const usable = withAlpha(raster, mask)
 
   const scale = Math.min(1, analysisMaxDim / Math.max(w, h))
   const aw = Math.max(1, Math.round(w * scale))
@@ -171,9 +174,9 @@ export function analyzeImageQuality(raster, opts = {}) {
 
   // Validity on the analysis grid: full coverage by usable source pixels.
   let valid = null
-  if (mask) {
+  if (usable) {
     const bin = new Uint8Array(w * h)
-    for (let i = 0; i < w * h; i++) bin[i] = mask[i] ? 1 : 0
+    for (let i = 0; i < w * h; i++) bin[i] = usable[i] ? 1 : 0
     const cover = resampleArea(bin, w, h, aw, ah, 1)
     valid = new Uint8Array(aw * ah)
     for (let i = 0; i < aw * ah; i++) valid[i] = cover[i] >= 0.999 ? 1 : 0
@@ -252,6 +255,21 @@ export function analyzeImageQuality(raster, opts = {}) {
     analysisHeight: ah,
     scale,
   }
+}
+
+// The usable pixels: `mask`'s, less the transparent ones of an RGBA raster (alpha
+// ≤ 127, the test core/mask.js applies to a mask). A photo whose background a tool
+// removed is transparent there, and its colour, usually black, is no part of the
+// photo: counted, it reads as underexposed, and its edge against the object as sharp.
+// Returns `mask` itself when nothing is transparent.
+function withAlpha({ width: w, height: h, data, channels = 4 }, mask) {
+  if (channels !== 4) return mask
+  let i = 3
+  while (i < w * h * 4 && data[i] > 127) i += 4
+  if (i >= w * h * 4) return mask
+  const usable = new Uint8Array(w * h)
+  for (let p = 0; p < w * h; p++) usable[p] = data[p * 4 + 3] > 127 && (!mask || mask[p]) ? 1 : 0
+  return usable
 }
 
 /**

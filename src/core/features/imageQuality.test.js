@@ -169,6 +169,28 @@ describe('analyzeImageQuality', () => {
     expect(Math.abs(c.sharpness / a.sharpness - 1)).toBeLessThan(0.05)
   })
 
+  it('leaves a transparent background out, as a mask would (a cut-out object)', () => {
+    // An object photographed against a background a tool removed: its left half
+    // textured mid-gray, its right half transparent black.
+    const w = 120
+    const h = 80
+    const g = pattern(w, h, w)
+    for (let y = 0; y < h; y++) for (let x = w / 2; x < w; x++) g[y * w + x] = 0
+    const cutOut = toRgba(g, w, h)
+    for (let y = 0; y < h; y++) for (let x = w / 2; x < w; x++) cutOut.data[(y * w + x) * 4 + 3] = 0
+    const q = analyzeImageQuality(cutOut)
+    expect(q.underexposed).toBe(0) // the removed background is not dark photo
+    expect(q.meanLuma).toBeCloseTo(128 / 255, 1)
+    // … and scores the same as the object with the background masked
+    const half = new Uint8Array(w * h)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w / 2; x++) half[y * w + x] = 1
+    const masked = analyzeImageQuality(toRgba(g, w, h), { mask: half })
+    expect(q.sharpness).toBeCloseTo(masked.sharpness, 10)
+    expect(q.underexposed).toBe(masked.underexposed)
+    // the same pixels with the background opaque are half underexposed
+    expect(analyzeImageQuality(toRgba(g, w, h)).underexposed).toBeCloseTo(0.5, 2)
+  })
+
   it('returns nulls when nothing is valid', () => {
     const raster = toRgba(noise(32, 32), 32, 32)
     const q = analyzeImageQuality(raster, { mask: new Uint8Array(32 * 32) })

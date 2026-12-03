@@ -21,7 +21,8 @@ everything unmasked is used. A mask acts on:
   images are also kept out of the matching, so a high-contrast border cannot produce
   false matches.
 - **Image quality.** [Sharpness](help:image-sharpness) and exposure are scored on the
-  unmasked pixels only.
+  unmasked pixels only. A transparent background (a photo cut out by a background
+  remover) is left out the same way, so it does not count as underexposed.
 
 A mask takes effect the next time a stage runs. Changing a mask does not alter
 results that already exist, so rerun detection, or the dense stages, afterwards.
