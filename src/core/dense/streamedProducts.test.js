@@ -335,12 +335,20 @@ describe('bounded map loading', () => {
     expect(rows(split)).toEqual(rows(one))
     expect(logs.some((m) => m.includes('slabs along'))).toBe(true)
   })
-  it('coarsens the step, then refuses, when the cloud is past what one array can hold', () => {
+  it('coarsens the cell or the step, then refuses, when the cloud is past what one array can hold', () => {
     const ms = maps()
-    const cells = fuseDepthMaps(ms, { memBudgetBytes: 1, autoStep: false }).refused.cells
+    const { cells, mergeCell } = fuseDepthMaps(ms, { memBudgetBytes: 1, autoStep: false }).refused
     const logs = []
+    // The automatic cell grows (every pixel still counts) …
     const coarse = fuseDepthMaps(ms, { limits: { cloudPoints: cells - 1 } }, (m, l) => logs.push([m, l]))
     expect(coarse.refused).toBeUndefined()
+    expect(coarse.summary.mergeCell).toBeGreaterThan(mergeCell)
+    expect(coarse.length / 6).toBeLessThan(cells)
+    expect(logs.some(([m]) => m.includes('more than the browser can hold') && m.includes('coarser cell'))).toBe(true)
+    // … a cell set by hand stays, and the step rises.
+    const stepped = fuseDepthMaps(ms, { mergeCell, limits: { cloudPoints: cells - 1 } }, (m, l) => logs.push([m, l]))
+    expect(stepped.refused).toBeUndefined()
+    expect(stepped.summary.mergeCell).toBe(mergeCell)
     expect(
       logs.some(([m, l]) => l === 'warn' && m.includes('more than the browser can hold') && m.includes('step 2px')),
     ).toBe(true)

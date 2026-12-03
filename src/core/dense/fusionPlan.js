@@ -640,7 +640,10 @@ function* planSteps(maps, opts, onLog, hooks) {
 
   // Merge cell in world units (≈ one ground-sample-distance), clamped up if the
   // packed key would overflow float64.
-  let mergeCell = mergeOpt != null ? mergeOpt : mergeCellOf(gsds)
+  // `cellScale`: how much coarser than one ground sample an automatic cell was made to fit
+  // the budget (the re-plan below); a cell the user set is never changed.
+  const cellScale = mergeOpt != null ? 1 : (opts.cellScale ?? 1)
+  let mergeCell = mergeOpt != null ? mergeOpt : mergeCellOf(gsds) * cellScale
   if (!(mergeCell > 0)) {
     const auto = mergeCellOf(gsds)
     mergeCell = (auto > 0 ? auto : 1) * 1e-3
@@ -816,6 +819,29 @@ function* planSteps(maps, opts, onLog, hooks) {
       ? `projected peak ${formatBytes(proj.total)} exceeds the budget ${formatBytes(budget)}`
       : `projected buffer memory ${formatBytes(poolOf(proj))} exceeds the ${formatBytes(poolCap)} the tab's ` +
         'buffer pool may take'
+  // First, with the automatic merge cell, coarsen the cell 2^¼ at a time: every pixel still
+  // counts (averaged into fewer cells), so the cloud stays complete at a wider spacing; a
+  // larger step would leave cells empty and its pixels unread. Only where the cells are the
+  // problem: past the budget with no cells at all (the maps alone), only the step helps.
+  const cellStep = 2 ** 0.25,
+    cellMax = DENSE_TUNING.fuseAutoCellMax ?? 1
+  const cellsMatter = tooLarge || !budget || projectDensifyPeakBytes({ inputBytes, cells: 0 }).total < budget
+  if (
+    (overBudget || tooLarge) &&
+    opts.autoStep !== false &&
+    mergeOpt == null &&
+    mergeCell > 0 &&
+    cellsMatter &&
+    cellScale * cellStep <= cellMax * (1 + 1e-9)
+  ) {
+    onLog(
+      `Fusion: ${why} at merge cell ${mergeCell.toExponential(2)} — re-planning at a ${(cellScale * cellStep).toFixed(2)}× ` +
+        'coarser cell, keeping every pixel',
+      'info',
+      'Dense',
+    )
+    return yield* planSteps(maps, { ...opts, cellScale: cellScale * cellStep }, onLog, hooks)
+  }
   const autoStepMax = DENSE_TUNING.fuseAutoStepMax ?? 4
   if ((overBudget || tooLarge) && opts.autoStep !== false && step * 2 <= autoStepMax) {
     onLog(
@@ -851,6 +877,14 @@ function* planSteps(maps, opts, onLog, hooks) {
     )
     return { refused: { ...proj, budget, mergeCell } }
   }
+  if (cellScale > 1)
+    onLog(
+      `Fusion: the cloud at one point per ground sample would not fit the memory budget — merge cell ` +
+        `${mergeCell.toExponential(2)}, ${cellScale.toFixed(2)}× the ground sample, so the cloud is thinner ` +
+        'than the depth maps allow. Raise the memory budget (Settings ▸ Compute) to keep the full density',
+      'warn',
+      'Dense',
+    )
   const tiled = slabs.length > 1
   // A slab also accumulates a halo as wide as the isolated-cell search, so every
   // neighbour of its own cells is exactly as occupied as in a single pass. With Point

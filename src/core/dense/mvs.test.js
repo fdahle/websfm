@@ -849,6 +849,41 @@ describe('fusion pre-flight (measured cell count)', () => {
     expect(auto.length).toBe(step2.length)
     expect(logs.some(([m, l]) => l === 'warn' && m.includes('re-planning at step 2px'))).toBe(true)
   })
+
+  it('over budget with the automatic merge cell, coarsens the cell before the step and keeps every pixel', () => {
+    // Two views of a plane, 120 px at GSD 0.01: 14,400 cells at the automatic cell.
+    const o = { minTriAngleDeg: 0, maxIncidenceDeg: 0, removeIsolated: false }
+    const maps = () => [mk('a', 120, 120), mk('b', 120, 120)]
+    expect(fuseDepthMaps(maps(), o, () => {}).summary.mergeCell).toBeCloseTo(0.01, 6)
+    const fitsAt = (cell, budget) =>
+      !fuseDepthMaps(maps(), { ...o, mergeCell: cell, memBudgetBytes: budget, autoStep: false }, () => {}).refused
+    // A budget that holds the cloud in one piece at 2× the cell, not at the automatic cell.
+    const budget = Math.ceil(
+      fuseDepthMaps(maps(), { ...o, mergeCell: 0.02, memBudgetBytes: 1, autoStep: false }).refused.total * 1.01,
+    )
+    expect(fitsAt(0.01, budget)).toBe(false)
+    const logs = []
+    const auto = fuseDepthMaps(maps(), { ...o, memBudgetBytes: budget }, (m, l) => logs.push([m, l]))
+    expect(auto.refused).toBeUndefined()
+    // The first rung of the 2^¼ ladder that fits, and the one below it does not.
+    const cell = auto.summary.mergeCell
+    const k = Math.round(4 * Math.log2(cell / 0.01))
+    expect(k).toBeGreaterThanOrEqual(1)
+    expect(k).toBeLessThanOrEqual(4)
+    expect(cell).toBeCloseTo(0.01 * 2 ** (k / 4), 9)
+    expect(fitsAt(cell, budget)).toBe(true)
+    expect(fitsAt(0.01 * 2 ** ((k - 1) / 4), budget)).toBe(false)
+    // The step stayed 1: every cell of the 1.2-wide plane at that spacing is filled.
+    expect(logs.some(([m]) => m.includes('re-planning at step'))).toBe(false)
+    expect(auto.length / 6).toBeGreaterThanOrEqual(Math.floor(1.2 / cell) ** 2)
+    expect(
+      logs.filter(([m, l]) => l === 'warn' && m.includes(`${(2 ** (k / 4)).toFixed(2)}× the ground sample`)),
+    ).toHaveLength(1)
+    // A cell the user set is kept; the step rises instead.
+    const fixed = fuseDepthMaps(maps(), { ...o, mergeCell: 0.01, memBudgetBytes: budget }, () => {})
+    expect(fixed.summary.mergeCell).toBe(0.01)
+    expect(fixed.length).toBeLessThan(auto.length)
+  })
 })
 
 describe('filterDepthMapsGeometric (cross-view consistency)', () => {

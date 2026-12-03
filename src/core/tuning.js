@@ -1339,6 +1339,18 @@ export const DENSE_TUNING = {
   // Over budget at the requested sample step: re-plan at 2× (then 4×) the step before
   // refusing (fusionPlan.js). 1 = never coarsen.
   fuseAutoStepMax: 4,
+  // Over budget with the automatic merge cell: the cell grows 2^¼ at a time, up to this many
+  // ground samples, before the sample step rises. A coarser cell still uses every pixel, so
+  // the cloud stays complete at a wider spacing; 1 goes straight to a larger step.
+  //
+  // Added after IL aerial GA2 (124 maps at 4,050 px, 2026-12-03): 597 M cells at the automatic
+  // cell against a 14 GB budget went to step 4 px, 1/16 of the pixels, 91 M points, voids in the
+  // cloud's extent 0.60 (0.37 at 244 M points). The same maps re-fused with this rule: cell
+  // 1.41×, step 1, 3 slabs, 258 M points, voids 0.36; NMAD on the ground both clouds cover
+  // 4.70 → 4.69 m (stable mask), the added ground 5.37 m, so the whole cloud 4.76 → 4.95.
+  // Fusion 478 → 3,758 s (the second run shared the CPU with an unrelated 12-worker job).
+  // Read in fusionPlan.js planSteps.
+  fuseAutoCellMax: 2,
   // Most workers fusion splits over (store densifyParallel; at most POOL_SIZE, fewer when
   // the plan cannot hold their inputs in the budget and the tab's buffer pool). It was 1
   // while 8 workers ran slower (quarry 630 vs 557 s, bound by plane reads); with the view

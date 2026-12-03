@@ -13,8 +13,9 @@ several maps agree on into a coloured [point cloud](help:point-cloud) with norma
 One point every N depth-map pixels. `1` keeps full density; a larger step gives a
 smaller cloud for previews or export. The **Light**, **Medium** and **Full** cards set
 it to 4, 2 and 1. If the cloud wouldn't fit the memory budget,
-fusion raises the step itself (up to 4 px) and says so. Other dense clouds open in the
-project count against that budget: remove the ones you no longer need first.
+fusion spaces the points wider (up to two ground samples), then raises the step (up to
+4 px), and says so. Other dense clouds open in the project count against that budget:
+remove the ones you no longer need.
 
 ## Auto thresholds
 <!-- param: auto default: On -->
@@ -102,7 +103,7 @@ then.
 Fusion reads the saved depth maps a few at a time rather than holding them all. It
 first plans and logs the largest cloud it can produce and the memory that needs. If
 that exceeds the budget (Settings ▸ Compute), it builds the cloud in slabs, spread over
-several workers, with the same result; if even the finished cloud won't fit, it doubles
-the point step and warns. To fit yourself: raise **Point density**, set a Region
+several workers, with the same result; if even the finished cloud won't fit, it spaces
+the points wider, then doubles the point step, and warns. To fit yourself: raise **Point density**, set a Region
 (Tools ▸ Model), or build the depth maps at a lower Quality. The log's "Fusion timing"
 line shows where the time went.

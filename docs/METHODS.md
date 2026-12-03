@@ -1739,7 +1739,11 @@ joined into, are in shared memory where the page is cross-origin isolated (`shar
 are plain arrays up to 2 GiB. The slab workers are released once the last slab is done: an
 idle worker never collects its wasm memories, and their accumulators stayed resident
 through the join. The plan holds the peak to the RAM budget less what the open project
-holds, and its ArrayBuffers to the pool. **Streamed fusion** over saved maps
+holds, and its ArrayBuffers to the pool. When even the joined cloud would not fit, an
+automatic merge cell grows by 2^¼ at a time, up to `fuseAutoCellMax` ground samples, and the
+plan is measured again: every pixel still lands in a cell, so the cloud stays complete at a
+wider spacing. Only past that does the sample step double (`fuseAutoStepMax`), which leaves
+cells empty. A merge cell set by the caller is never changed. **Streamed fusion** over saved maps
 applies the same rules, holding one reference and one comparison map at a time (pair-major,
 source order kept); its pre-passes read only depth and cost. Tests require identical
 points, normals and summaries from both paths.
