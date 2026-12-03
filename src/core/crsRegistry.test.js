@@ -139,4 +139,25 @@ describe('crsWkt', () => {
     expect(await crsWkt('EPSG:999999')).toBeNull()
     expect(await crsWkt('local')).toBeNull()
   })
+
+  it('leaves out the grid file a datum shift names, which GDAL would need to read the CRS', async () => {
+    vi.resetModules()
+    // EPSG's OSGB36 / British National Grid as epsg-index ships it (shortened).
+    const wkt =
+      'PROJCS["OSGB36 / British National Grid",GEOGCS["OSGB36",DATUM["Ordnance_Survey_of_Great_Britain_1936",' +
+      'SPHEROID["Airy 1830",6377563.396,299.3249646],EXTENSION["PROJ4_GRIDS","OSTN15_NTv2_OSGBtoETRS.gsb"]],' +
+      'PRIMEM["Greenwich",0]],AUTHORITY["EPSG","27700"]]'
+    const catalog = {
+      27700: { code: '27700', name: 'OSGB36 / British National Grid', kind: 'CRS-PROJCRS', proj4: '+proj=tmerc', wkt },
+    }
+    ;(await import('./coreIo.js')).installCoreIo({
+      fetch: vi.fn(async () => ({ ok: true, json: async () => catalog })),
+    })
+    const { crsWkt } = await import('./crsRegistry.js')
+    const out = await crsWkt(27700)
+    expect(out).not.toMatch(/EXTENSION|gsb/)
+    // Only the extension goes: the datum, its spheroid and the rest stay as they were.
+    expect(out).toBe(wkt.replace(',EXTENSION["PROJ4_GRIDS","OSTN15_NTv2_OSGBtoETRS.gsb"]', ''))
+    expect(out).toMatch(/SPHEROID\["Airy 1830",6377563.396,299.3249646\]\],PRIMEM/)
+  })
 })

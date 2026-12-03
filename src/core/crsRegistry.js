@@ -110,5 +110,14 @@ export async function crsWkt(code) {
   const built = epsgToWkt(n)
   if (built) return built
   const rec = await findCrsRecord(`EPSG:${n}`).catch(() => null)
-  return rec?.wkt || null
+  return rec?.wkt ? withoutGridExtension(rec.wkt) : null
+}
+
+// The catalog's WKT for a datum with a grid shift (OSGB36, NAD27 and ~300 more) names the
+// grid file, EXTENSION["PROJ4_GRIDS","OSTN15_NTv2_OSGBtoETRS.gsb"]. GDAL then needs that
+// file only to read the CRS and refuses it where the grid is not installed; without
+// the extension it identifies the EPSG code and picks its own transformation, as from
+// an ESRI .prj, which never carries it. A file's CRS names the CRS, not a transformation.
+export function withoutGridExtension(wkt) {
+  return wkt.replace(/,EXTENSION\["PROJ4_GRIDS","[^"]*"\]/g, '')
 }
