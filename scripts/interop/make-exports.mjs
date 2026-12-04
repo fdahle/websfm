@@ -327,11 +327,12 @@ expected.colmap = {
     return { label: `ms_${i}`, R, t: mulv(R, C).map((v) => -v) }
   })
   const frames = metashapeCameraFrames(camsM, null, null, null)
-  const xml = buildMetashapeXml({
-    sensors: [{ id: 0, label: 'phone', type: 'frame', width: W, height: H, calibration: fit.calibration }],
-    cameras: camsM.map((c, i) => ({ id: i, label: c.label, sensorId: 0, transform: frames.transforms[i] })),
-  })
-  await writeFile(join(out, 'metashape-cameras.xml'), xml)
+  const xmlOf = (markers) =>
+    buildMetashapeXml({
+      sensors: [{ id: 0, label: 'phone', type: 'frame', width: W, height: H, calibration: fit.calibration }],
+      cameras: camsM.map((c, i) => ({ id: i, label: c.label, sensorId: 0, transform: frames.transforms[i] })),
+      markers,
+    })
   // Points across the view, near the corners too (where the lens terms matter most).
   const probes = []
   for (const X of [
@@ -349,8 +350,24 @@ expected.colmap = {
     })
     probes.push({ X, pixels })
   }
+  // The same document with a marker on each probe, marked where WebSfM sees it in every
+  // photo (a local model: marks only, no reference): Import Markers, and Metashape
+  // triangulates each from those marks back onto the probe.
+  await writeFile(join(out, 'metashape-cameras.xml'), xmlOf([]))
+  await writeFile(
+    join(out, 'metashape-markers.xml'),
+    xmlOf(
+      probes.map((pr, id) => ({
+        id,
+        label: `probe_${id}`,
+        reference: null,
+        locations: pr.pixels.map(([x, y], cameraId) => ({ cameraId, x, y })),
+      })),
+    ),
+  )
   expected.metashape = {
     file: 'metashape-cameras.xml',
+    markersFile: 'metashape-markers.xml',
     width: W,
     height: H,
     labels: camsM.map((c) => c.label),

@@ -37,8 +37,22 @@ for k, label in enumerate(exp['labels']):
         u, v = probe['pixels'][k]
         worst = max(worst, ((q.x - u) ** 2 + (q.y - v) ** 2) ** 0.5)
         n += 1
+# Markers: Import Markers on the same chunk; each is triangulated from WebSfM's marks.
+chunk.importMarkers(os.path.join(out, exp['markersFile']))
+markerWorst, markers = 0.0, 0
+for m in chunk.markers:
+    i = int(m.label.split('_')[1])
+    pos = m.position
+    if pos is None or len(m.projections.keys()) != len(exp['labels']):
+        missing.append(f'{m.label}: {len(m.projections.keys())} marks, position {pos}')
+        continue
+    X = exp['probes'][i]['X']
+    markerWorst = max(markerWorst, sum((pos[k] - X[k]) ** 2 for k in range(3)) ** 0.5)
+    markers += 1
 s = chunk.sensors[0]
 print(json.dumps({
+    'markers': markers,
+    'markerMaxM': markerWorst,
     'version': Metashape.app.version,
     'cameras': sum(1 for c in chunk.cameras if c.transform is not None),
     'projections': n,

@@ -245,6 +245,16 @@ if (process.env.METASHAPE_PYTHON) {
     // within a few times that, and far below a pixel.
     const tol = Math.max(0.01, 4 * m.fitRmsPx)
     check(ms.maxPx <= tol, `Metashape: a point projects ${ms.maxPx} px from where WebSfM sees it (tolerance ${tol} px)`)
+    // Each marker triangulated from WebSfM's marks lands on its probe (a 4.8-m-wide scene
+    // seen from 12 m: half a pixel off in every mark, a wrong convention, is about 2e-3).
+    check(
+      ms.markers === m.probes.length,
+      `Metashape: ${ms.markers} of ${m.probes.length} markers imported with every mark`,
+    )
+    check(ms.markerMaxM <= 1e-4, `Metashape: a marker triangulates ${ms.markerMaxM} from its point`)
+    console.log(
+      `  metashape-markers.xml: ${ms.markers} markers, triangulated by Metashape within ${ms.markerMaxM.toExponential(1)} of the points WebSfM marked`,
+    )
     console.log(
       `  metashape-cameras.xml: ${ms.cameras} cameras in Metashape ${ms.version}; ${ms.projections} projections within ${ms.maxPx.toExponential(1)} px of WebSfM's (lens fit ${m.fitRmsPx.toExponential(1)} px RMS)`,
     )
