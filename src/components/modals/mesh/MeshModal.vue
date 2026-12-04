@@ -421,7 +421,14 @@ provideStepLayout('mesh')
       <ShowAdvancedSettings />
 
       <button class="btn" @click="emit('close')">Cancel</button>
-      <button class="btn btn-primary" :disabled="!source || !numbers.valid" :title="numbers.reason" @click="run">
+      <button
+        class="btn btn-primary"
+        :disabled="!source || !numbers.valid"
+        :title="
+          !source ? 'No dense cloud yet: build one with Reconstruct ▸ Dense Model, or import one' : numbers.reason
+        "
+        @click="run"
+      >
         Build Mesh
       </button>
     </template>

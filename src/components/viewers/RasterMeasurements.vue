@@ -1,4 +1,5 @@
 <script setup>
+import { confirmDialog } from '../../composables/useConfirmations.js'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import Icon from '../Icon.vue'
 import FloatingToolbox from './FloatingToolbox.vue'
@@ -577,7 +578,13 @@ function mapPoints(r) {
     return r.world
   }
 }
-function deleteMeasurement() {
+async function deleteMeasurement() {
+  const ok = await confirmDialog({
+    title: 'Delete measurement?',
+    message: `Delete the saved measurement “${selected.value?.name ?? ''}”?`,
+    confirmLabel: 'Delete',
+  })
+  if (!ok) return
   saved.remove(selectedId.value)
   reset()
 }

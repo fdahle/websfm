@@ -281,6 +281,13 @@ onMounted(() => {
   refreshStorage()
   refreshModels()
 })
+
+// A number field shows what is stored: a value the setter refused (blank, out of
+// range) goes back to the stored one instead of staying in the field as if taken.
+function keepValid(e, set, stored) {
+  set(e.target.value)
+  e.target.value = stored()
+}
 </script>
 
 <template>
@@ -533,7 +540,7 @@ onMounted(() => {
             max="30"
             step="1"
             :value="pointBudget"
-            @change="setPointBudget($event.target.value)"
+            @change="keepValid($event, setPointBudget, () => pointBudget)"
           />
         </div>
 
@@ -603,7 +610,7 @@ onMounted(() => {
               max="1000"
               step="0.001"
               :value="nearClip"
-              @change="setNearClip($event.target.value)"
+              @change="keepValid($event, setNearClip, () => nearClip)"
             />
           </div>
         </template>
@@ -637,7 +644,7 @@ onMounted(() => {
                 :max="MAX_BUDGET_GB"
                 step="0.5"
                 :value="memBudgetGb"
-                @change="setMemBudgetGb($event.target.value)"
+                @change="keepValid($event, setMemBudgetGb, () => memBudgetGb)"
               />
               <span class="num-unit">{{ t('settings.memory.unit') }}</span>
             </div>

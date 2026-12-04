@@ -1,4 +1,6 @@
 <script setup>
+import { confirmDialog } from '../../../composables/useConfirmations.js'
+import { pluralize } from '../../../core/textFormat.js'
 import { ref, computed } from 'vue'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import { maskFromFile } from '../../../workers/computeClient.js'
@@ -130,11 +132,24 @@ function fileList(names, max = 3) {
   return names.slice(0, max).join(', ') + (names.length > max ? ' …' : '')
 }
 
-function clearGroup(group) {
-  for (const img of group.images) updateMask(img.id, null)
+// A mask is hand work (or a long Auto-mask run): clearing asks first.
+async function clearGroup(group) {
+  const masked = group.images.filter((img) => img.mask)
+  if (!masked.length) return
+  const ok = await confirmDialog({
+    title: 'Clear the masks?',
+    message: `Clear the masks of ${pluralize(masked.length, 'photo')} in this group? This cannot be undone.`,
+    confirmLabel: 'Clear',
+  })
+  if (ok) for (const img of masked) updateMask(img.id, null)
 }
-function clearImage(img) {
-  updateMask(img.id, null)
+async function clearImage(img) {
+  const ok = await confirmDialog({
+    title: 'Clear the mask?',
+    message: `Clear the mask of “${img.name}”? This cannot be undone.`,
+    confirmLabel: 'Clear',
+  })
+  if (ok) updateMask(img.id, null)
 }
 function edit(img) {
   emit('edit', img.id)
@@ -258,8 +273,14 @@ function edit(img) {
             </button>
             <button
               class="btn sm ghost"
-              :disabled="busy"
-              :title="busy ? 'Wait for the masks to be written' : null"
+              :disabled="busy || !group.images.some((img) => img.mask)"
+              :title="
+                busy
+                  ? 'Wait for the masks to be written'
+                  : group.images.some((img) => img.mask)
+                    ? null
+                    : 'No photo in this group has a mask'
+              "
               @click="clearGroup(group)"
             >
               Clear group

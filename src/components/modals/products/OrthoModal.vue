@@ -502,7 +502,12 @@ provideStepLayout('orthophoto')
       <ShowAdvancedSettings />
 
       <button class="btn" @click="emit('close')">Cancel</button>
-      <button class="btn btn-primary" :disabled="!canRun || !numbers.valid" :title="numbers.reason" @click="run">
+      <button
+        class="btn btn-primary"
+        :disabled="!canRun || !numbers.valid"
+        :title="!canRun ? (chosen?.hint ?? 'Build a DEM or a mesh first') : numbers.reason"
+        @click="run"
+      >
         Build Orthophoto
       </button>
     </template>

@@ -11,6 +11,7 @@ import { useGcpsStore } from '../../../stores/useGcpsStore.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import { createLatest } from '../../../utils/latestOnly.js'
 import { pluralize } from '../../../core/textFormat.js'
+import { confirmDialog } from '../../../composables/useConfirmations.js'
 
 // Scale Bars — declare known real-world distances so an up-to-scale model gets a
 // metric unit. This is the object-capture counterpart of georeferencing: same job
@@ -219,7 +220,14 @@ function toggle(bar, event) {
   scaleBars.setBarEnabled(bar.id, event.target.checked)
   refresh()
 }
-function remove(bar) {
+// Removing asks, as every other delete does (its two points stay, as markers).
+async function remove(bar) {
+  const ok = await confirmDialog({
+    title: 'Remove scale bar?',
+    message: `Remove the scale bar “${bar.name}”? Its two points stay, as markers.`,
+    confirmLabel: 'Remove',
+  })
+  if (!ok) return
   scaleBars.removeBar(bar.id)
   refresh()
 }

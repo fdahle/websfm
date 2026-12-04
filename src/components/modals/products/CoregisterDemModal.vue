@@ -49,6 +49,15 @@ const dem = computed(() => props.dems.find((d) => d.id === demId.value) ?? null)
 const reference = computed(() => props.references.find((r) => r.id === referenceId.value) ?? null)
 const stable = computed(() => props.layers.find((l) => l.id === stableSetId.value) ?? null)
 const georef = computed(() => settings.value.applyTo === 'georeference')
+// A georeference only shifts and tilts: a quadratic tilt chosen for the DEM steps down
+// to a plane, as its option is disabled now.
+watch(
+  georef,
+  (g) => {
+    if (g && settings.value.tilt === 'quadratic') settings.value.tilt = 'plane'
+  },
+  { immediate: true },
+)
 const applyOptions = [
   { id: 'dem', label: 'The DEM' },
   { id: 'georeference', label: 'The georeference' },

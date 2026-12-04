@@ -3,6 +3,7 @@
 // saved preset, save the current settings as one, or reset to the defaults.
 import { computed, ref, nextTick, onBeforeUnmount } from 'vue'
 import { t } from '../../../composables/useI18n.js'
+import { confirmDialog } from '../../../composables/useConfirmations.js'
 
 // `dialog`: what useDialogSettings returned.
 const props = defineProps({ dialog: { type: Object, required: true } })
@@ -36,6 +37,15 @@ function save() {
   emit('save', name.value)
   name.value = ''
   open.value = false
+}
+// The same question Settings ▸ Presets asks before deleting the same preset.
+async function confirmDelete(name) {
+  const ok = await confirmDialog({
+    title: t('settings.presets.deleteTitle'),
+    message: t('settings.presets.deleteMessage', { name }),
+    confirmLabel: t('settings.presets.delete'),
+  })
+  if (ok) emit('delete', name)
 }
 // Escape closes the open list; with the list closed it goes on to close the dialog.
 function onEscape(e) {
@@ -88,7 +98,7 @@ function onEscape(e) {
             type="button"
             class="presets-delete"
             :title="t('dialog.presets.delete', { name: p.name })"
-            @click="emit('delete', p.name)"
+            @click="confirmDelete(p.name)"
           >
             ×
           </button>

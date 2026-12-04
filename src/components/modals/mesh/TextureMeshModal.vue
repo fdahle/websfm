@@ -19,6 +19,7 @@ import { useComputeSettings } from '../../../composables/useComputeSettings.js'
 import { textureEffects, textureShorts } from '../../../core/stepEffects/texture.js'
 import { withShorts } from '../../../core/stepEffects/format.js'
 import { textureRunSettings } from '../../../core/runSettings.js'
+import { checkNumberFields } from '../../../utils/numberFields.js'
 
 // Texture Mesh (Tools ▸ Mesh ▾): a photo texture from the registered cameras
 // (core/products/texture/, dev/planning/plan-texture.md). Non-destructive: adds a NEW
@@ -54,7 +55,14 @@ const RESOLUTIONS = [
   { value: 0.5, label: 'Half' },
   { value: 0.25, label: 'Quarter' },
 ]
-const valid = computed(() => source.value && props.cameraCount > 0 && settings.value.maxPages >= 1)
+// The numbers as their inputs allow them (a blank Seam penalty reached the run as '').
+const numbers = computed(() =>
+  checkNumberFields(settings.value, {
+    smoothness: { label: 'Seam penalty', min: 0, max: 5 },
+    maxPages: { label: 'Maximum pages', min: 1, max: 64, integer: true },
+  }),
+)
+const valid = computed(() => source.value && props.cameraCount > 0 && numbers.value.valid)
 const textured = computed(() => !!source.value?.texture)
 // What each step does to this project (core/stepEffects/texture.js).
 const effects = computed(() =>
@@ -161,6 +169,7 @@ provideStepLayout('texture-mesh')
             <input
               id="tex-smooth"
               v-model.number="settings.smoothness"
+              :aria-invalid="numbers.bad.smoothness"
               type="number"
               min="0"
               max="5"
@@ -198,6 +207,7 @@ provideStepLayout('texture-mesh')
             <input
               id="tex-pages"
               v-model.number="settings.maxPages"
+              :aria-invalid="numbers.bad.maxPages"
               type="number"
               min="1"
               max="64"
@@ -239,7 +249,7 @@ provideStepLayout('texture-mesh')
               ? 'Needs a sparse model with cameras (Reconstruct ▸ Sparse Model)'
               : valid
                 ? null
-                : 'Allow at least one texture page'
+                : numbers.reason
         "
         @click="run"
       >

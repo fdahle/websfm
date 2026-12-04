@@ -5,6 +5,7 @@ export default {
   enabled: 'Enabled',
   // A dialog's Run button while a number field is blank or out of its range.
   invalidNumbers: 'Check {fields}: a value is blank or out of range',
+  invertedRange: '{field}: the lower value is above the upper one',
   cancel: 'Cancel',
   min: 'min',
   max: 'max',

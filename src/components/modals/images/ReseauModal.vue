@@ -9,6 +9,7 @@ import FieldHelp from '../../guide/FieldHelp.vue'
 import ModalShell from '../ui/ModalShell.vue'
 import { showToast } from '../../../composables/useToasts.js'
 import { pluralize } from '../../../core/textFormat.js'
+import { checkNumberFields } from '../../../utils/numberFields.js'
 
 // Tools ▸ Images ▾ ▸ Detect reseau (SAT-5): find the reseau crosses in every scan of a
 // sensor (useImagesStore.detectReseauForSensor) and apply the 'reseau' calibration, so
@@ -53,6 +54,16 @@ watch(
   { immediate: true },
 )
 const removeHalves = ref(true)
+// The grid's numbers, as their inputs' min attributes (a blank or 0 spacing has no lattice).
+const numbers = computed(() =>
+  checkNumberFields(settings, {
+    spacingMm: { label: 'Cross spacing', min: 0.1 },
+    filmWidthMm: { label: 'Film width', min: 1, when: mode.value === 'whole' },
+    filmHeightMm: { label: 'Film height', min: 1, when: mode.value === 'whole' },
+    armMm: { label: 'Cross arm', min: 0.05 },
+    widthMm: { label: 'Line width', min: 0.001 },
+  }),
+)
 const pairResults = ref(null)
 
 const busy = ref(false)
@@ -198,6 +209,7 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
           ><input
             id="reseau-spacing"
             v-model.number="settings.spacingMm"
+            :aria-invalid="numbers.bad.spacingMm"
             class="field-input short"
             type="number"
             min="0.1"
@@ -216,6 +228,7 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
             <input
               id="reseau-film-w"
               v-model.number="settings.filmWidthMm"
+              :aria-invalid="numbers.bad.filmWidthMm"
               class="field-input short"
               type="number"
               min="1"
@@ -227,6 +240,7 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
             ×
             <input
               v-model.number="settings.filmHeightMm"
+              :aria-invalid="numbers.bad.filmHeightMm"
               class="field-input short"
               type="number"
               min="1"
@@ -248,6 +262,7 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
           ><input
             id="reseau-arm"
             v-model.number="settings.armMm"
+            :aria-invalid="numbers.bad.armMm"
             class="field-input short"
             type="number"
             min="0.05"
@@ -267,6 +282,7 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
           ><input
             id="reseau-width"
             v-model.number="settings.widthMm"
+            :aria-invalid="numbers.bad.widthMm"
             class="field-input short"
             type="number"
             min="0.001"
@@ -357,7 +373,7 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
       <button v-else class="btn" @click="emit('close')">Close</button>
       <button
         class="btn btn-primary"
-        :disabled="busy || !sensor || !sensorImages.length || (mode === 'whole' && !crossCount)"
+        :disabled="busy || !sensor || !sensorImages.length || !numbers.valid || (mode === 'whole' && !crossCount)"
         :title="
           busy
             ? 'Wait for the reseau detection to finish'
@@ -365,9 +381,11 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
               ? 'Choose a camera group first'
               : !sensorImages.length
                 ? 'This camera group has no images'
-                : mode === 'whole' && !crossCount
-                  ? 'The grid settings give no crosses: check the spacing and size'
-                  : null
+                : !numbers.valid
+                  ? numbers.reason
+                  : mode === 'whole' && !crossCount
+                    ? 'The grid settings give no crosses: check the spacing and size'
+                    : null
         "
         @click="run"
       >

@@ -18,7 +18,7 @@ reconstructions, and it is hard to spot in thumbnails.
 the ranking within one set means anything), leaving masked areas out, and the
 transparent background of a photo whose background was removed. Images below
 **Blurry below**, or with over a quarter of their pixels black or blown out, are
-flagged. **Group flagged** groups them for review; **Remove flagged…** removes them.
+flagged. **Group flagged** groups them for review; **Remove flagged** removes them (after asking).
 Check a flagged image before removing it: shallow depth of field can trigger it.
 
 ## Blurry below

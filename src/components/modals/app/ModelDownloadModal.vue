@@ -120,18 +120,11 @@ function onDrop(item, ev) {
         v-else-if="!downloading && anySupplied"
         class="btn btn-primary"
         disabled
-        :title="downloading ? 'The model is downloading' : 'Waiting for the file you chose to be read'"
+        title="Choose the file above (or drop it on its row): the dialog goes on by itself once it is read"
       >
         Waiting for the file…
       </button>
-      <button
-        v-else
-        class="btn"
-        disabled
-        :title="downloading ? 'The model is downloading' : 'Waiting for the file you chose to be read'"
-      >
-        Downloading…
-      </button>
+      <button v-else class="btn" disabled title="The model is downloading">Downloading…</button>
     </template>
   </ModalShell>
 </template>

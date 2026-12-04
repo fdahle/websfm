@@ -1,6 +1,5 @@
 <script setup>
-import { closeUnlessDirty } from '../../../composables/useConfirmations.js'
-import { confirmDialog } from '../../../composables/useConfirmations.js'
+import { closeUnlessDirty, confirmDialog } from '../../../composables/useConfirmations.js'
 import { computed, ref, watch } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
@@ -110,6 +109,15 @@ function applyRecipe() {
   recipeDraft.value = workflowRecipeText(parsed)
 }
 // The × , Escape or a click beside the dialog: an edited recipe not applied yet asks first.
+// Removing a saved template cannot be undone: ask, as Settings asks for a preset.
+async function removeTemplate(item) {
+  const ok = await confirmDialog({
+    title: 'Remove template?',
+    message: `Remove the workflow template “${item.name}”? Workflows made from it are not affected.`,
+    confirmLabel: 'Remove',
+  })
+  if (ok) emit('remove-template', item.id)
+}
 function close() {
   closeUnlessDirty(recipeDirty.value, () => emit('close'))
 }
@@ -526,7 +534,7 @@ function gateSummary(run) {
                 class="btn icon-button"
                 :disabled="running"
                 title="Remove template"
-                @click="emit('remove-template', item.id)"
+                @click="removeTemplate(item)"
               >
                 ×
               </button>

@@ -196,9 +196,13 @@ function run() {
         :disabled="!source || liveKept === 0"
         :title="
           !source
-            ? 'No dense cloud yet: build one with Reconstruct ▸ Dense Model, or import one'
+            ? mesh
+              ? 'No mesh yet: build one with Reconstruct ▸ Mesh, or import one'
+              : 'No dense cloud yet: build one with Reconstruct ▸ Dense Model, or import one'
             : liveKept === 0
-              ? 'The crop keeps no points: move or resize the region'
+              ? settings.invert
+                ? `The box holds every one of its ${noun}: shrink it, or turn off Keep outside the box`
+                : `The crop keeps no ${noun}: move or resize the region`
               : null
         "
         @click="run"

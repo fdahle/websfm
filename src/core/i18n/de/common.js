@@ -3,6 +3,7 @@ export default {
   off: 'aus',
   enabled: 'Aktiviert',
   invalidNumbers: '{fields} prüfen: ein Wert fehlt oder liegt außerhalb des Bereichs',
+  invertedRange: '{field}: der untere Wert liegt über dem oberen',
   cancel: 'Abbrechen',
   min: 'min',
   max: 'max',

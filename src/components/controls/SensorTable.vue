@@ -57,11 +57,20 @@ const fidMarks = (s) => s.fiducialCalibration?.marks ?? []
 const fidCount = (s) => fidMarks(s).length
 
 // Emit the full updated marks array (marks are few; simplest source of truth).
-function editMark(s, idx, field, value) {
+// A cleared or unreadable coordinate is not stored (it saved as NaN): the field goes
+// back to the mark's value. `input` is the field, to put that value back.
+function editMark(s, idx, field, value, input = null) {
   const marks = fidMarks(s).map((m) => ({ ...m }))
   if (!marks[idx]) return
   if (field === 'id') marks[idx].id = String(value).trim() || marks[idx].id
-  else marks[idx][field] = value === '' ? NaN : Number(value)
+  else {
+    const v = String(value).trim() === '' ? NaN : Number(value)
+    if (!Number.isFinite(v)) {
+      if (input) input.value = marks[idx][field]
+      return
+    }
+    marks[idx][field] = v
+  }
   emit('set-fiducial-marks', { id: s.id, marks })
 }
 function addMark(s) {
@@ -764,7 +773,7 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                             type="number"
                             step="any"
                             :value="Number.isFinite(m.xMm) ? m.xMm : ''"
-                            @change="editMark(s, i, 'xMm', $event.target.value)"
+                            @change="editMark(s, i, 'xMm', $event.target.value, $event.target)"
                           />
                         </td>
                         <td>
@@ -773,7 +782,7 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                             type="number"
                             step="any"
                             :value="Number.isFinite(m.yMm) ? m.yMm : ''"
-                            @change="editMark(s, i, 'yMm', $event.target.value)"
+                            @change="editMark(s, i, 'yMm', $event.target.value, $event.target)"
                           />
                         </td>
                         <td><button class="remove" title="Remove mark" @click="removeMark(s, i)">×</button></td>

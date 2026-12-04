@@ -149,6 +149,12 @@ const blockReason = computed(() =>
     ? `Certificate mark ids must be unique — ${dupIds.value.join(', ')} ${dupIds.value.length > 1 ? 'are' : 'is'} used twice`
     : '',
 )
+// Why Validate and Apply are greyed: the warning above's words, or the block reason.
+const runReason = computed(() =>
+  !detectedImages.value.length
+    ? 'No accepted fiducial detections yet: detect fiducials first'
+    : blockReason.value || null,
+)
 </script>
 
 <template>
@@ -246,12 +252,12 @@ const blockReason = computed(() =>
     >
     <template #footer
       ><button class="btn" @click="emit('close')">Cancel</button
-      ><button class="btn" :disabled="!detectedImages.length || !!blockReason" :title="blockReason" @click="validate">
+      ><button class="btn" :disabled="!detectedImages.length || !!blockReason" :title="runReason" @click="validate">
         Validate</button
       ><button
         class="btn btn-primary"
         :disabled="!detectedImages.length || !!blockReason"
-        :title="blockReason"
+        :title="runReason"
         @click="apply"
       >
         Apply Calibration

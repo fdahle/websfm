@@ -82,8 +82,18 @@ const strategies = computed(() => [
   },
 ])
 const preselectMethods = computed(() => [
-  { id: 'position', label: 'Camera position', disabled: !hasPoses.value },
-  { id: 'footprint', label: 'Footprint overlap', disabled: !hasFootprints.value },
+  {
+    id: 'position',
+    label: 'Camera position',
+    disabled: !hasPoses.value,
+    reason: 'Needs camera positions: EXIF GPS or imported poses',
+  },
+  {
+    id: 'footprint',
+    label: 'Footprint overlap',
+    disabled: !hasFootprints.value,
+    reason: 'Needs footprints (Tools ▸ Model ▸ Footprints from poses)',
+  },
 ])
 
 // Keep the chosen preselect method on an *available* one: when the user opens

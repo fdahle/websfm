@@ -92,9 +92,17 @@ const numbers = computed(() => {
     sorStdRatio: { label: f('sorStdRatio'), min: 0.1, max: 10, when: on('sor') },
   })
 })
+// A range whose lower end is above its upper end keeps nothing.
+const invertedRange = computed(() => {
+  const s = settings.value
+  if (!s.methods.includes('range')) return null
+  const flip = (lo, hi) => Number.isFinite(lo) && Number.isFinite(hi) && lo > hi
+  const field = flip(s.zMin, s.zMax) ? 'zRange' : flip(s.lumaMin, s.lumaMax) ? 'lumaRange' : null
+  return field ? t('common.invertedRange', { field: t(`filterCloud.field.${field}.label`) }) : null
+})
 const invalidNumbers = computed(() =>
   numbers.value.valid
-    ? null
+    ? invertedRange.value
     : t('common.invalidNumbers', {
         fields: [...new Set(numbers.value.invalid.map((x) => x.label.key))].map((key) => ({ key })),
       }),
@@ -404,7 +412,7 @@ provideStepLayout('filter-cloud')
       <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button
         class="btn btn-primary"
-        :disabled="!source || !settings.methods.length || !numbers.valid"
+        :disabled="!source || !settings.methods.length || !numbers.valid || !!invertedRange"
         :title="
           !source
             ? t('filterCloud.disabled.noCloud')

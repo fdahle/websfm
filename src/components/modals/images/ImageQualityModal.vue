@@ -9,6 +9,7 @@ import FieldHelp from '../../guide/FieldHelp.vue'
 import { IMAGE_QUALITY_DEFAULTS } from '../../../core/defaults.user.js'
 import { qualityVerdicts } from '../../../core/features/imageQuality.js'
 import { pluralize } from '../../../core/textFormat.js'
+import { numberFieldError } from '../../../utils/numberFields.js'
 
 // Image Quality (Tools ▸ Images ▾) — sharpness and exposure per image, judged
 // against THIS batch's median (an absolute Laplacian variance depends on the
@@ -26,11 +27,14 @@ const props = defineProps({
 const emit = defineEmits(['close', 'estimate', 'group', 'remove'])
 
 const minRelative = ref(IMAGE_QUALITY_DEFAULTS.minRelative)
+// A blank or out-of-range threshold flags nothing until it is fixed (its input says so).
+const thresholdError = computed(() => numberFieldError(minRelative.value, { min: 0.05, max: 1 }))
+const threshold = computed(() => (thresholdError.value ? null : minRelative.value))
 const scored = computed(() => props.images.filter((img) => img.quality?.sharpness != null))
 const verdicts = computed(() => {
   const list = qualityVerdicts(
     scored.value.map((img) => ({ id: img.id, ...img.quality })),
-    { minRelative: minRelative.value },
+    { minRelative: threshold.value ?? 0 },
   )
   return new Map(list.map((v) => [v.id, v]))
 })
@@ -55,6 +59,9 @@ const columns = [
   { key: 'exposure', label: 'Dark / blown' },
   { key: 'flags', label: 'Verdict' },
 ]
+const noFlagReason = computed(() =>
+  thresholdError.value ? `Blurry below: ${thresholdError.value}` : 'No images are flagged',
+)
 const flagged = computed(() => rows.value.filter((r) => r.ok === false).map((r) => r.id))
 const unscored = computed(() => props.images.length - scored.value.length)
 
@@ -103,6 +110,7 @@ function groupFlagged() {
           <input
             id="iq-min"
             v-model.number="minRelative"
+            :aria-invalid="!!thresholdError"
             type="number"
             min="0.05"
             max="1"
@@ -128,7 +136,9 @@ function groupFlagged() {
         :title="
           grouped
             ? 'The flagged images are in the “Low image quality” image group'
-            : 'Put the flagged images in the “Low image quality” image group (display only)'
+            : !flagged.length
+              ? noFlagReason
+              : 'Put the flagged images in the “Low image quality” image group (display only)'
         "
         @click="groupFlagged"
       >
@@ -137,12 +147,12 @@ function groupFlagged() {
       <button
         class="btn btn-danger"
         :disabled="!flagged.length"
-        :title="flagged.length ? null : 'No images are flagged'"
+        :title="flagged.length ? null : noFlagReason"
         @click="emit('remove', flagged)"
       >
-        Remove flagged…
+        Remove flagged
       </button>
-      <button class="btn btn-primary" @click="emit('close')">Close</button>
+      <button class="btn" @click="emit('close')">Close</button>
     </template>
   </ModalShell>
 </template>

@@ -253,7 +253,17 @@ provideStepLayout('contours')
       <button
         class="btn btn-primary"
         :disabled="!dem || !numbers.valid || !(levelCount > 0 && levelCount <= MAX_CONTOUR_LEVELS)"
-        :title="numbers.reason"
+        :title="
+          !dem
+            ? 'Build a DEM first (Reconstruct ▸ DEM)'
+            : !numbers.valid
+              ? numbers.reason
+              : levelCount > MAX_CONTOUR_LEVELS
+                ? 'That interval gives too many levels: use a larger one'
+                : !(levelCount > 0)
+                  ? 'No contour level falls inside the DEM\'s heights: use a smaller interval'
+                  : null
+        "
         @click="run"
       >
         Create contours
