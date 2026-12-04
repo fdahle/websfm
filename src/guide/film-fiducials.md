@@ -22,7 +22,8 @@ is measured from its marks instead.
 ## Detect fiducials
 **Detect Fiducials** searches every scan of the sensor. Choose the mark type and the
 positions the camera uses (corners, sides or both); **Generate background masks** masks
-the scanner background outside the film frame ([masks](guide:masks)).
+the scanner background outside the film frame ([masks](guide:masks)). Each scan is read
+at full resolution, as many at once as the memory budget (Settings ▸ Compute) allows.
 
 With **Generic** marks the detection is automatic. Each scan is searched for marks that
 look the same turned a quarter turn (dots, crosses, rings) on plain film, and opposite
