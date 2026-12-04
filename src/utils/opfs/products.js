@@ -176,13 +176,28 @@ export async function loadProducts(projectId) {
   return out.sort((a, b) => (a.product.createdAt ?? 0) - (b.product.createdAt ?? 0))
 }
 
+// Under every saved product's lock (taken in one order, so two callers cannot deadlock),
+// so a product being saved is not removed from under its writer.
 export async function deleteProducts(projectId) {
   return trackPersistence('deleteProducts:' + String(projectId), async () => {
+    const stems = new Set()
     try {
-      const dir = await getProjectDir(projectId)
-      await dir.removeEntry('products', { recursive: true })
-    } catch (error) {
-      ignoreMissing(error)
+      const dir = await getSubDir(projectId, 'products')
+      if (dir.keys) for await (const name of dir.keys()) stems.add(name.split('.')[0])
+    } catch {
+      // No products folder: nothing to lock.
     }
+    const remove = async () => {
+      try {
+        const dir = await getProjectDir(projectId)
+        await dir.removeEntry('products', { recursive: true })
+      } catch (error) {
+        ignoreMissing(error)
+      }
+    }
+    const locked = [...stems]
+      .sort()
+      .reduceRight((inner, stem) => () => persistenceLock(`product:${projectId}:${stem}`, inner), remove)
+    await locked()
   })
 }

@@ -145,9 +145,11 @@ export function paramSpec(op, param, anchor, values = () => ({})) {
   }
 }
 
+// The values are a setting's (a typed name, a path) and go into v-html: escaped.
+const escapeHtml = (v) => (v == null ? v : String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
 function valueLine(values, defaultText) {
-  const value = shown(values.value)
-  const def = shown(values.defaultValue) ?? defaultText
+  const value = escapeHtml(shown(values.value))
+  const def = escapeHtml(shown(values.defaultValue) ?? defaultText)
   const hasDef = def !== null && def !== ''
   if (value !== null && (!hasDef || String(value) !== String(def))) {
     const suffix = hasDef ? ` · default <code>${def}</code>` : ''

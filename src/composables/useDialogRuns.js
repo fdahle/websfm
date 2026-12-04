@@ -198,12 +198,18 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
     exportProgress.open('Scoring Image Quality', total, () => cancelRun('image quality cancelled'), {
       unit: 'images',
     })
+    // The bar fills only for a run that finished (close(ok)); a failure says why.
+    let ok = false
     try {
       await imagesStore.estimateImageQuality(ids, {
         onProgress: (d, t) => exportProgress.report(d, t, 'Scoring images'),
       })
+      ok = true
+    } catch (err) {
+      log(`Scoring image quality failed: ${err?.message ?? err}`, 'error', 'Images')
+      showToast('Scoring image quality failed', { detail: String(err?.message ?? err), kind: 'error', ms: 6000 })
     } finally {
-      await exportProgress.close()
+      await exportProgress.close(ok)
     }
   }
   function onImageQualityGroup(ids) {
@@ -314,8 +320,10 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
       cancelled = true
       cancelRun(`${label.toLowerCase()} cancelled`)
     })
+    let ok = false
     try {
       await fn(settings)
+      ok = true
     } catch (err) {
       if (cancelled) log(`${label} cancelled`, 'info', 'Export')
       else {
@@ -323,7 +331,7 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
         showToast(`${label} failed`, { detail: String(err?.message ?? err), kind: 'error', ms: 6000 })
       }
     } finally {
-      await exportProgress.close()
+      await exportProgress.close(ok)
     }
   }
 
@@ -338,8 +346,11 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
       record = await reconstructionStore.generateReflectanceMap(settings, (d, t, label) =>
         exportProgress.report(d, t, label),
       )
+    } catch (err) {
+      log(`Building the reflectance map failed: ${err?.message ?? err}`, 'error', 'Products')
+      showToast('Reflectance map failed', { detail: String(err?.message ?? err), kind: 'error', ms: 6000 })
     } finally {
-      await exportProgress.close()
+      await exportProgress.close(!!record)
     }
     if (record)
       showToast(`Added "${record.name}"`, {
@@ -354,6 +365,7 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
     coregisterInitial.value = null
     // Busy while it runs (it samples the reference on this thread: no Cancel).
     exportProgress.open('Co-registering DEM', 1, () => {})
+    let ok = false
     try {
       const { result, record, unit } = await demCoregistration.run(settings)
       const u = (v) => `${v.toFixed(2)}${unit ? ` ${unit}` : ''}`
@@ -363,11 +375,12 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
           (record ? '' : '. Rebuild the DEM and orthophoto.'),
         ms: 8000,
       })
+      ok = true
     } catch (err) {
       log(`Co-registration failed: ${err?.message ?? err}`, 'error', 'Products')
       showToast('Co-registration failed', { detail: String(err?.message ?? err), kind: 'error', ms: 6000 })
     } finally {
-      await exportProgress.close()
+      await exportProgress.close(ok)
     }
   }
 

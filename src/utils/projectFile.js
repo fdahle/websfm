@@ -411,6 +411,11 @@ async function archiveIndex(file, limits) {
 async function readManifest(file, entries) {
   const e = entries.find((x) => x.name === MANIFEST_NAME)
   if (!e) return null
+  // The peek runs on a dropped file before archiveIndex's checks: the manifest is read
+  // only within the same size and ratio limits, never decompressed past them.
+  const { maxManifestBytes, maxCompressionRatio } = DEFAULT_IMPORT_LIMITS
+  if (!(e.size <= maxManifestBytes)) return null
+  if (e.method === 8 && e.compressedSize > 0 && e.size / e.compressedSize > maxCompressionRatio) return null
   try {
     return JSON.parse(await (await zipEntryBlob(file, e)).text())
   } catch {

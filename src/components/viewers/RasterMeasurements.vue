@@ -270,7 +270,12 @@ function demBounds() {
 }
 const refSampler = shallowRef(null)
 const refError = ref('')
+// The newest choice wins: a sampler that loads after the base or the product changed is
+// dropped (a kind check alone missed a CRS or datum change of the same base).
+let refSeq = 0
 watch([baseKind, () => props.product?.crs, () => props.product?.verticalDatum], async ([kind, crs]) => {
+  const seq = ++refSeq
+  const current = () => seq === refSeq
   refSampler.value = null
   refError.value = ''
   if (kind === 'terrain') {
@@ -281,9 +286,9 @@ watch([baseKind, () => props.product?.crs, () => props.product?.verticalDatum], 
         datum: props.product?.verticalDatum ?? null,
         loadTile: fetchTerrariumTile,
       })
-      if (baseKind.value === kind) refSampler.value = { name: t.name, sample: t.sample, note: t.datumNote }
+      if (current()) refSampler.value = { name: t.name, sample: t.sample, note: t.datumNote }
     } catch (err) {
-      if (baseKind.value === kind) refError.value = err?.message ?? String(err)
+      if (current()) refError.value = err?.message ?? String(err)
     }
     return
   }
@@ -297,9 +302,9 @@ watch([baseKind, () => props.product?.crs, () => props.product?.verticalDatum], 
       strict: true,
       datum: props.product?.verticalDatum ?? null,
     })
-    if (baseKind.value === kind) refSampler.value = { name: s.meta.name, sample: s.sample }
+    if (current()) refSampler.value = { name: s.meta.name, sample: s.sample }
   } catch (err) {
-    refError.value = err?.message ?? String(err)
+    if (current()) refError.value = err?.message ?? String(err)
   }
 })
 const volume = computed(() => {

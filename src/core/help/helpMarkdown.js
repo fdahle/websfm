@@ -32,7 +32,7 @@ const markdown = new Marked({
       if (svg) return svg
       const src = assetUrl(href) || href
       const t = title ? ` title="${escapeAttr(title)}"` : ''
-      return `<img class="glossary-img" src="${src}" alt="${escapeAttr(text || '')}"${t}>`
+      return `<img class="glossary-img" src="${escapeAttr(src)}" alt=""${escapeAttr(text || '')}"${t}>`
     },
   },
 })

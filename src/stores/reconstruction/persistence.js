@@ -59,6 +59,7 @@ export function createPersistence({
   summary,
   summaryHistory,
   accuracyHistory = null,
+  lastModelChange = null,
   withPreviewUrl,
 }) {
   // Bumped by anything that makes an in-flight restore stale (a new restore,
@@ -236,6 +237,8 @@ export function createPersistence({
     depthSummary.value = null
     summaryHistory.value = []
     if (accuracyHistory) accuracyHistory.value = []
+    // The edit the next accuracy entry is credited to belongs to the project left.
+    if (lastModelChange) lastModelChange.value = null
     if (purge && isPersisting()) {
       opfs.deleteReconstruction(projects.currentProjectId).catch(() => {})
       opfs.deleteProducts(projects.currentProjectId).catch(() => {})

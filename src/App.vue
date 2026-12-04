@@ -547,7 +547,22 @@ const {
   applyCrsSuggestion,
 } = useProjectLifecycle({
   resetToViewer,
-  clearViewerScene: () => viewerRef.value?.clearReconstructionData(),
+  // The scene, and every mode or draft of the project being left: a Region or
+  // Orientation draft applied after the switch would write that project's box or frame
+  // into the next one, and a selected GCP or the GCP report would name its points.
+  clearViewerScene: () => {
+    viewerRef.value?.exitTools?.()
+    viewerRef.value?.clearReconstructionData()
+    regionEdit.value = false
+    orientEdit.value = false
+    orientPicking.value = null
+    alignPairs.value = null
+    mapGcpEdit.value = false
+    rasterGcpEdit.value = false
+    scaleSetupMarkerId.value = null
+    selectedGcpId.value = null
+    gcpReport.value = []
+  },
   isBusy,
   onProjectOpened: (id) => {
     restoreTabs(id)
@@ -882,6 +897,8 @@ const {
 const workInFlight = computed(
   () =>
     progressOpen.value ||
+    // Between a workflow's stages no progress card is up, but the run is not done.
+    workflowRunning.value ||
     projectLoading.value ||
     pendingImageWork.value > 0 ||
     pendingRasterWork.value > 0 ||
@@ -892,6 +909,7 @@ useBeforeUnload(() => workInFlight.value)
 // Which of those holds the tab, as an id UpdatePrompt words ("… once the project is saved").
 const workInFlightReason = computed(() => {
   if (progressOpen.value) return 'run'
+  if (workflowRunning.value) return 'workflow'
   if (projectLoading.value) return 'opening'
   if (pendingImageWork.value > 0) return 'images'
   if (pendingRasterWork.value > 0) return 'rasters'

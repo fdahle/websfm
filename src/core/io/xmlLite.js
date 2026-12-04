@@ -11,11 +11,15 @@
 
 const ENTITIES = { lt: '<', gt: '>', amp: '&', apos: "'", quot: '"' }
 
+// An unknown name (also `&toString;`, which a plain lookup found on Object.prototype)
+// and a reference past Unicode (which made fromCodePoint throw) stay as written.
 export function decodeEntities(s) {
   return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
-    if (e[0] === '#')
-      return String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1)))
-    return ENTITIES[e] ?? m
+    if (e[0] === '#') {
+      const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))
+      return Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m
+    }
+    return Object.hasOwn(ENTITIES, e) ? ENTITIES[e] : m
   })
 }
 
@@ -58,7 +62,8 @@ export function parseXml(text) {
       const name = body.match(/^[^\s/>]+/)?.[0]
       if (!name) throw new Error('XML: tag without a name')
       const attrs = {}
-      for (const m of body.slice(name.length).matchAll(ATTR)) attrs[m[1]] = decodeEntities(m[3] ?? m[4])
+      for (const m of body.slice(name.length).matchAll(ATTR))
+        if (m[1] !== '__proto__') attrs[m[1]] = decodeEntities(m[3] ?? m[4]) // never the prototype
       const el = { name, attrs, children: [], parts: [] }
       top.children.push(el)
       if (selfClosing) finish(el)

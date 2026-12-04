@@ -101,6 +101,12 @@ export const useLogStore = registerProjectStore(
         writeFailed(err)
       }
       inFlight = false
+      // A flush asked for meanwhile waited for this write: run it now, or its lines wait
+      // for the next one logged.
+      if (again) {
+        again = false
+        flush()
+      }
     }
 
     // The complete stream for this project (export + scroll-back read from here).

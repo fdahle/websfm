@@ -28,7 +28,9 @@ export function createDocumentSaver({ label, currentProjectId, isPersisting = ()
     if (inFlight) {
       if (inFlightProject === projectId) {
         again = true
-        return inFlight
+        // The first caller's onError reports a failure; a joining caller must not get
+        // it unhandled.
+        return onError ? inFlight.catch(() => {}) : inFlight
       }
       return inFlight.then(save, save)
     }

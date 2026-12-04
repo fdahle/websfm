@@ -130,7 +130,13 @@ export function makeWebTilesOps() {
       return rgba
     }
     const r = ranges[minZoom]
-    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) await build(minZoom, x, y)
+    // A run that throws (a read, a cancel) frees the SQLite statement and database it holds.
+    try {
+      for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) await build(minZoom, x, y)
+    } catch (err) {
+      sink.abort?.()
+      throw err
+    }
 
     const blob = await sink.finish()
     emit('log', [
@@ -207,6 +213,18 @@ async function mbtilesSink(name, tileFormat, bbox, minZoom, maxZoom) {
       const bytes = sqlite.capi.sqlite3_js_db_export(db)
       db.close()
       return new Blob([bytes], { type: 'application/x-sqlite3' })
+    },
+    abort() {
+      try {
+        insert.finalize()
+      } catch {
+        // already finalized
+      }
+      try {
+        db.close()
+      } catch {
+        // already closed
+      }
     },
   }
 }

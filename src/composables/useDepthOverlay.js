@@ -55,6 +55,7 @@ export function useDepthOverlay({ frame, image, drawOverlay, emit }) {
       const ctx = canvas.getContext('2d')
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+      bmp.close() // its decoded pixels, now drawn, freed at once
       hasDepth.value = true
       drawOverlay()
     } catch {}
@@ -78,6 +79,7 @@ export function useDepthOverlay({ frame, image, drawOverlay, emit }) {
       const tmp = new OffscreenCanvas(canvas.width, canvas.height)
       const tmpCtx = tmp.getContext('2d', { willReadFrequently: true })
       tmpCtx.drawImage(bmp, 0, 0, tmp.width, tmp.height)
+      bmp.close() // its decoded pixels, now drawn, freed at once
       const id = tmpCtx.getImageData(0, 0, tmp.width, tmp.height)
       const d = id.data
 

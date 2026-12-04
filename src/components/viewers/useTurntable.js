@@ -89,10 +89,19 @@ export function useTurntable({ view, controls, alignUp, container, requestRender
     recordError.value = ''
     setTurntable(true)
     const chunks = []
-    const rec = new MediaRecorder(canvas.captureStream(), {
-      mimeType: format.mime,
-      videoBitsPerSecond: recorderBitrate(canvas.width, canvas.height),
-    })
+    const stream = canvas.captureStream()
+    let rec
+    try {
+      rec = new MediaRecorder(stream, {
+        mimeType: format.mime,
+        videoBitsPerSecond: recorderBitrate(canvas.width, canvas.height),
+      })
+    } catch (err) {
+      // A recorder the browser refuses: the capture stream's tracks are not left open.
+      for (const track of stream.getTracks()) track.stop()
+      recordError.value = msg('view3d.turntable.recordFailed', { error: err?.message ?? String(err) })
+      return
+    }
     rec.ondataavailable = (e) => {
       if (e.data.size) chunks.push(e.data)
     }
@@ -115,7 +124,14 @@ export function useTurntable({ view, controls, alignUp, container, requestRender
     recorder = rec
     recording.value = true
     recordProgress.value = 0
-    rec.start(1000)
+    try {
+      rec.start(1000)
+    } catch (err) {
+      recorder = null
+      recording.value = false
+      for (const track of stream.getTracks()) track.stop()
+      recordError.value = msg('view3d.turntable.recordFailed', { error: err?.message ?? String(err) })
+    }
   }
 
   // `keep`: save the video (a finished turn); otherwise drop it (cancel, turntable off).

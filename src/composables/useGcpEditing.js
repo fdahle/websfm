@@ -25,7 +25,8 @@ export function useGcpEditing({ activeTab, openImageTab, openGcpTab, closeTab })
   const { sparseCameras } = storeToRefs(reconstructionStore)
   const { georeference, gcpAccuracyReport, gcpGuides, gcpEstimate } = reconstructionStore
   const externalStore = useExternalStore()
-  const { currentCrs } = storeToRefs(useProjectsStore())
+  const projects = useProjectsStore()
+  const { currentCrs } = storeToRefs(projects)
   const { scaleBarsOpen } = storeToRefs(useModalsStore())
   const { imageViewPrefs, patchImageView } = useImageViewSettings()
 
@@ -73,8 +74,14 @@ export function useGcpEditing({ activeTab, openImageTab, openGcpTab, closeTab })
   // against the current sparse cloud; cheap enough to just re-run each open/refresh
   // and after every mark so the reprojection feedback stays live.
   const gcpReport = ref([])
+  // The newest request wins: an older report finishing late (or one of the project
+  // left) is dropped.
+  let reportSeq = 0
   async function refreshGcpReport() {
-    gcpReport.value = await gcpAccuracyReport()
+    const seq = ++reportSeq
+    const projectId = projects.currentProjectId
+    const report = await gcpAccuracyReport()
+    if (seq === reportSeq && projectId === projects.currentProjectId) gcpReport.value = report
   }
 
   async function changeGcpRole({ id, role }) {
@@ -267,12 +274,15 @@ export function useGcpEditing({ activeTab, openImageTab, openGcpTab, closeTab })
     let pick
     // A moved GCP keeps its declared height datum when the DEM's converts to it.
     const datum = gcpId ? gcps.value.find((g) => g.id === gcpId)?.verticalDatum : null
+    const projectId = projects.currentProjectId
     try {
       pick = await externalStore.pickGroundControl(rasterId, col, row, { displayFactor, datum })
     } catch (err) {
       log(`GCP from reference: ${err.message}`, 'warn', 'Georeferencing')
       return
     }
+    // The raster read takes a moment: a pick that lands after a project switch is dropped.
+    if (projectId !== projects.currentProjectId) return
     const id = gcpId ?? addGcp()
     if (!gcpsStore.setGcpFromReference(id, pick)) return
     selectedGcpId.value = id

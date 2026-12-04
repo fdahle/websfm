@@ -243,6 +243,16 @@ export function usePipeline({
   // message, logged (as a cancel when the user pressed Cancel) under the run's
   // console source (`opts.source`).
   async function withProgress(title, total, onCancel, opts, body) {
+    // One run at a time: a second one (typed in the console, a double click) would take
+    // over the first's progress card and its Cancel. Refused, as open and delete are.
+    if (progressOpen.value) {
+      useLog().log(
+        `${title}: not started while "${progressTitle.value}" runs — wait for it, or cancel it`,
+        'warn',
+        opts.source,
+      )
+      return refused('Another run is in progress')
+    }
     openProgress(title, total, onCancel, opts)
     try {
       return await body()

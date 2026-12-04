@@ -344,6 +344,7 @@ export const useReconstructionStore = registerProjectStore(
       summary,
       summaryHistory,
       accuracyHistory,
+      lastModelChange,
       withPreviewUrl,
     })
 

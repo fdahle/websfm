@@ -4,6 +4,7 @@ import { MODELS, MODEL_CACHE_NAME, modelUrl, toMB, isRedistributable } from '../
 import { modelBytesProblem, badModelError } from '../core/models/modelCache.js'
 import { isModelCached } from '../utils/modelCache.js'
 import { useLog } from '../composables/useLog.js'
+import { showToast } from '../composables/useToasts.js'
 
 // Main-thread owner of the on-demand model download flow.
 //
@@ -119,6 +120,10 @@ export const useModelsStore = defineStore('models', () => {
     if (pending) {
       const covered = missing.every((id) => pending.ids.includes(id))
       if (covered) return pending.promise
+      // Another request is open: wait for it, then ask for what is still missing. A
+      // second request replaced the first one's answer, and its caller waited forever.
+      await pending.promise.catch(() => false)
+      return ensureReady(ids)
     }
 
     // A non-redistributable model (registry.js) is never downloaded from this
@@ -162,6 +167,8 @@ export const useModelsStore = defineStore('models', () => {
       } catch (err) {
         errorMsg.value = String(err?.message ?? err)
         log(`Model download failed: ${errorMsg.value}`, 'error', 'Models')
+        // The dialog closes with the request: the toast is what the user sees.
+        showToast('Model download failed', { detail: errorMsg.value, kind: 'error', ms: 8000 })
         return false
       } finally {
         downloading.value = false

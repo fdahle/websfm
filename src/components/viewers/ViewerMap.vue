@@ -599,6 +599,8 @@ function onPointerMove(e) {
 function destroy() {
   mapBuild.invalidate()
   ctx.map?.setTarget(null)
+  // Frees the map's renderers, interactions and listeners; setTarget(null) only detaches it.
+  ctx.map?.dispose()
   clearMapContext(ctx)
   stackLayers.dispose()
   resetBasemapState()

@@ -14,6 +14,13 @@ try {
   execFileSync('npx', ['tsc', '--noEmit', '-p', 'tsconfig.io.json'], { encoding: 'utf8', stdio: 'pipe' })
 } catch (err) {
   out = String(err.stdout ?? '')
+  // tsc that did not run (not installed, crashed) has no exit status or printed nothing:
+  // that is a failed check, never "clean".
+  if (err.status == null || !out.trim()) {
+    console.error(String(err.stderr ?? err.message ?? err))
+    console.error('\nThe io parser type-check could not run (tsconfig.io.json).')
+    process.exit(1)
+  }
 }
 const errors = out.split('\n').filter((line) => {
   const m = /^(.+?)\(\d+,\d+\): error TS/.exec(line)

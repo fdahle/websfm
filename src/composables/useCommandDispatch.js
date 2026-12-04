@@ -154,12 +154,6 @@ export function useCommandDispatch({ tabs, viewers, view, map, tools, exports, r
   const { cycleTheme } = useTheme()
   const { imageViewPrefs, patchImageView } = useImageViewSettings()
 
-  // A picked GeoTIFF DEM arrives as `image/tiff`; addImagesRouted applies the same
-  // georeference fork as the drop path, so it lands as reference data.
-  function onRibbonPick(event) {
-    const files = [...event.target.files].filter((f) => f.type.startsWith('image/'))
-    if (files.length) addImagesRouted(files)
-  }
   // The choosers the template opens itself (Import ▸ SfM project's two buttons and
   // the project picker's "Open file…").
   function pickSfmFiles() {

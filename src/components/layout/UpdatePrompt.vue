@@ -17,7 +17,7 @@ import {
 // once its work has finished (composables/useAppUpdate.js), and says so.
 const props = defineProps({
   busy: { type: Boolean, default: false },
-  // What holds the tab (App.vue workInFlightReason): 'run' | 'opening' | 'images' |
+  // What holds the tab (App.vue workInFlightReason): 'run' | 'workflow' | 'opening' | 'images' |
   // 'rasters' | 'saving' | 'saveFailed', or ''.
   busyReason: { type: String, default: '' },
 })
@@ -32,6 +32,7 @@ watch(
 // "… once <this>", for the reason the tab is busy.
 const WAIT_FOR = {
   run: 'the current run has finished',
+  workflow: 'the workflow has finished',
   opening: 'the project has opened',
   images: 'the images are imported',
   rasters: 'the rasters are imported',

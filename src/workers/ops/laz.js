@@ -15,7 +15,12 @@ import init, {
 // cloud is ~780 MB of point records, and the arithmetic coder is not fast.
 export function makeLazCodec() {
   let initPromise = null
-  const ensure = () => (initPromise ??= init())
+  // A failed load (a network blip fetching the .wasm) is not kept: the next call tries again.
+  const ensure = () =>
+    (initPromise ??= init().catch((err) => {
+      initPromise = null
+      throw err
+    }))
 
   // Matches core/io/laz.js's injected-codec contract exactly, so the pure module
   // never learns that a wasm boundary exists.

@@ -573,14 +573,19 @@ export const useImagesStore = defineStore('images', () => {
     // dense.js depthCamera): a mask edited to the same file size is still a new mask.
     if (img.mask) {
       const blob = img.mask.blob
-      blob.arrayBuffer().then((buf) => {
-        if (img.mask?.blob !== blob) return
-        const bytes = new Uint8Array(buf)
-        let h = 2166136261
-        for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 16777619) >>> 0
-        img.maskHash = h.toString(16)
-        if (persist && isPersisting()) save()
-      })
+      blob
+        .arrayBuffer()
+        .then((buf) => {
+          if (img.mask?.blob !== blob) return
+          const bytes = new Uint8Array(buf)
+          let h = 2166136261
+          for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 16777619) >>> 0
+          img.maskHash = h.toString(16)
+          if (persist && isPersisting()) save()
+        })
+        .catch(() => {
+          // An unreadable blob keeps maskHash null: depth maps then count the mask as new.
+        })
     }
     if (!persist) return
     const set = !!img.mask

@@ -174,10 +174,14 @@ export const useProjectsStore = defineStore('projects', () => {
     }
     const previousId = currentProjectId.value
     projects.value.push(entry)
+    // Saves hold off until the caller has cleared the project being left (endSwitch),
+    // as when opening one: a saver firing now would write that project into this one.
+    if (previousId) switching.value = true
     currentProjectId.value = id
     try {
       await saveIndex()
     } catch (err) {
+      switching.value = false
       projects.value = projects.value.filter((p) => p.id !== id)
       currentProjectId.value = previousId
       discardPersistenceFailure('project-index')
@@ -314,8 +318,9 @@ export const useProjectsStore = defineStore('projects', () => {
   async function deleteProjectById(id) {
     const temporaryLease = leasedId === id ? null : await acquireProjectLease(id)
     try {
-      projects.value = projects.value.filter((p) => p.id !== id)
+      // Off the list only once its storage is gone: a failed removal leaves it listed.
       await opfs.deleteProject(id)
+      projects.value = projects.value.filter((p) => p.id !== id)
       opfs.clearProjectRoot(id)
       await deleteProjectHandle(id)
       if (currentProjectId.value === id) currentProjectId.value = null
@@ -424,12 +429,44 @@ export const useProjectsStore = defineStore('projects', () => {
       storage: STORAGE_FOLDER,
       folderName: dirHandle.name,
     }
-    opfs.setProjectRoot(id, dirHandle)
-    await saveProjectHandle(id, dirHandle)
-    await opfs.writeProject(id, { ...entry, images: [], newestAppVersion: APP_VERSION })
+    // As createProject: this tab holds the new project's lease, and a failure leaves the
+    // old project current (the files written in the user's folder are left there).
+    const newLease = await acquireProjectLease(id)
+    const undoRoot = async () => {
+      opfs.clearProjectRoot(id)
+      await deleteProjectHandle(id).catch(() => {})
+    }
+    try {
+      opfs.setProjectRoot(id, dirHandle)
+      await saveProjectHandle(id, dirHandle)
+      await opfs.writeProject(id, { ...entry, images: [], newestAppVersion: APP_VERSION })
+    } catch (error) {
+      await undoRoot()
+      newLease()
+      discardPersistenceFailure(`writeProject:${id}`)
+      throw error
+    }
+    const previousId = currentProjectId.value
     projects.value.push(entry)
+    // Saves hold off until the caller has cleared the project being left (endSwitch),
+    // as when opening one: a saver firing now would write that project into this one.
+    if (previousId) switching.value = true
     currentProjectId.value = id
-    await saveIndex()
+    try {
+      await saveIndex()
+    } catch (err) {
+      switching.value = false
+      projects.value = projects.value.filter((p) => p.id !== id)
+      currentProjectId.value = previousId
+      discardPersistenceFailure('project-index')
+      await undoRoot()
+      newLease()
+      throw err
+    }
+    releaseLease?.()
+    releaseLease = newLease
+    leasedId = id
+    requestDurableOnce()
     return { ok: true, id }
   }
 

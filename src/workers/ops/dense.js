@@ -70,7 +70,16 @@ export function makeDenseOps({ rasterize }) {
     return { result: { gpu: !!device, maxTextureDim: device?.limits?.maxTextureDimension2D ?? null } }
   }
 
-  async function computeDepthMaps([input], { emit }) {
+  // A run that throws leaves no ack entry behind (the success path deletes it too).
+  async function computeDepthMaps(args, ctx) {
+    try {
+      return await runDepthMaps(args, ctx)
+    } finally {
+      const token = args?.[0]?.settings?.ackToken
+      if (token) acks.delete(token)
+    }
+  }
+  async function runDepthMaps([input], { emit }) {
     // `sparse`: the packed sparse model (core/dense/sparseInput.js), transferred.
     // `refs`: the indices of `images` this call computes (default all). A run split over
     // the pool (core/dense/depthSplit.js) gives each worker every image, so source views

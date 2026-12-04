@@ -1,3 +1,5 @@
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
 export interface ProjectIndexEntry {
   id: string
   [key: string]: unknown
@@ -24,6 +26,9 @@ export function mergeProjectIndex(
     if (!current) continue
     const updated: ProjectIndexEntry = { ...current }
     for (const key of new Set([...Object.keys(old), ...Object.keys(value)])) {
+      // The entries come from parsed JSON, where "__proto__" can be an own key; assigned
+      // here it would set the merged entry's prototype.
+      if (UNSAFE_KEYS.has(key)) continue
       if (JSON.stringify(old[key]) !== JSON.stringify(value[key])) {
         if (key in value) updated[key] = value[key]
         else delete updated[key]

@@ -8,12 +8,25 @@ import { colResize } from './utils/resizableColumns.js'
 import { registerServiceWorker, watchForStaleCode } from './composables/useAppUpdate.js'
 import { onWorkerLoadError } from './workers/computeClient.js'
 import { restoreKeptFlags } from './stores/tuningOverrides.js'
+import { useLog } from './composables/useLog.js'
 
 installBrowserCoreIo()
 const disposeModalFocus = installModalFocus()
 if (import.meta.hot) import.meta.hot.dispose(disposeModalFocus)
 
-createApp(App).use(createPinia()).directive('col-resize', colResize).mount('#app')
+const app = createApp(App).use(createPinia()).directive('col-resize', colResize)
+// An error no code caught still reaches the console's record, where a bug report finds
+// it (the browser's devtools keep the stack), instead of the devtools alone.
+const { log } = useLog()
+const reason = (err) => String(err?.message ?? err ?? 'unknown error')
+app.config.errorHandler = (err, _instance, info) => {
+  console.error(err)
+  log(`An action in the interface failed: ${reason(err)} (${info})`, 'error', 'System')
+}
+window.addEventListener('unhandledrejection', (e) => {
+  log(`A background task failed: ${reason(e.reason)}`, 'warn', 'System')
+})
+app.mount('#app')
 // Debug ▸ Flags kept in this browser ("Keep after reload"), checked and logged.
 restoreKeptFlags()
 

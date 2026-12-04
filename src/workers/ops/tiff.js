@@ -15,7 +15,12 @@ import { buildPyramidFromTiff } from '../rasterSource.js'
 // falls back to geotiff.js — so no input regresses. See TODO ▸ TC.
 export function makeTiffOps() {
   let initPromise = null
-  const ensureWasm = () => (initPromise ??= init())
+  // A failed load (a network blip fetching the .wasm) is not kept: the next call tries again.
+  const ensureWasm = () =>
+    (initPromise ??= init().catch((err) => {
+      initPromise = null
+      throw err
+    }))
 
   // Native decode: read the blob bytes, decode to RGBA in wasm, hand the buffer
   // back. Reads `width`/`height` before `rgba()` (which consumes the wasm handle

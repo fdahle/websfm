@@ -4,6 +4,7 @@ import { pickNearestPoint } from '../../core/products/screenPick.js'
 import { screenSelectMask } from '../../core/products/screenSelect.js'
 import { keyString } from '../../core/lod/octree.js'
 import { LOD_MIN_POINTS } from '../../core/lod/build.js'
+import { releaseStyleBuffers } from './threeResources.js'
 
 // A point cloud drawn through its level-of-detail octree (dev/planning/plan-lod.md ▸
 // L3): on every frame the hierarchy is walked from the root, largest-on-screen node
@@ -100,12 +101,17 @@ export function createLodLayer(cloud, { open, material, onChange, onError = () =
     ready: false,
   }
 
-  open(cloud).then((r) => {
-    if (disposed) return
-    reader = r
-    layer.ready = !!r
-    onChange()
-  })
+  open(cloud)
+    .then((r) => {
+      if (disposed) return
+      reader = r
+      layer.ready = !!r
+      onChange()
+    })
+    .catch((err) => {
+      // An octree that cannot be opened draws nothing; the layer stays not ready.
+      console.warn('Streamed cloud could not be opened', err)
+    })
 
   function cubeBox(node) {
     const c = reader.cube(node)
@@ -133,6 +139,9 @@ export function createLodLayer(cloud, { open, material, onChange, onError = () =
       style.opts,
     )
     const g = e.object.geometry
+    // A restyle replaces the colour and index attributes: free their GPU buffers first
+    // (the positions stay uploaded).
+    releaseStyleBuffers(g, { keepColor: false, keepIndex: false })
     if (visual.colors) g.setAttribute('color', new THREE.BufferAttribute(visual.colors, 3, true))
     else g.deleteAttribute('color')
     g.setIndex(visual.indices ? new THREE.BufferAttribute(visual.indices, 1) : null)

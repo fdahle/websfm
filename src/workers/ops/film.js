@@ -28,6 +28,18 @@ import { cropGray, decodeBitmap, downscaleBitmap, scaledRgba } from './detectBit
 // decode to an ImageBitmap ONCE per op and pull only the small rectangles we
 // actually correlate over, via source-rect drawImage into a tiny canvas. Peak
 // memory is the bitmap plus a (2·half+1)² window.
+// Both halves of a frame, or neither: when B fails to decode, A is closed instead of
+// held until the worker is collected (a full scan is hundreds of MB).
+async function decodeBoth(urlA, urlB) {
+  const A = await decodeBitmap(urlA)
+  try {
+    return [A, await decodeBitmap(urlB)]
+  } catch (err) {
+    A.close?.()
+    throw err
+  }
+}
+
 export function makeFilmOps() {
   // Cut one full-resolution template per marked fiducial out of the reference
   // image. Called once per run; the templates are then reused for every target.
@@ -491,7 +503,7 @@ export function makeFilmOps() {
   // cross-correlation over a few patches. A column off by one disagrees everywhere.
   // [urlA, urlB, { candidates: [{ fitA, fitB }], geometry, xMm: [lo, hi] }] → { scores }.
   async function reseauOverlapScore([urlA, urlB, { candidates, geometry, xMm }]) {
-    const [A, B] = [await decodeBitmap(urlA), await decodeBitmap(urlB)]
+    const [A, B] = await decodeBoth(urlA, urlB)
     try {
       const size = 96,
         all = () => true
@@ -540,7 +552,7 @@ export function makeFilmOps() {
   // block by block as a tiled 8-bit TIFF (DEFLATE). → a Blob (image/tiff).
   async function stitchReseauFrame([urlA, urlB, { fitA, fitB, geometry, seamXMm }], { emit } = {}) {
     const t0 = performance.now()
-    const [A, B] = [await decodeBitmap(urlA), await decodeBitmap(urlB)]
+    const [A, B] = await decodeBoth(urlA, urlB)
     try {
       const { width: W, height: H } = geometry,
         BLOCK = 2048

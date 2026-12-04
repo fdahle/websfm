@@ -101,6 +101,26 @@ export function useProjectLifecycle({
     await nextTick() // run store watchers that schedule autosaves
     await Promise.all([flushPersistence(), logStore.flushNow()])
   }
+  // Before leaving the open project: its writes land, or, when a save failed (the
+  // "Unsaved changes" card), the user decides whether to go on and lose those changes.
+  // → true to go on. It threw before, an unhandled rejection that silently stopped
+  // the open, create or import.
+  async function flushBeforeLeaving(action) {
+    try {
+      await flushProjectWork()
+      return true
+    } catch (err) {
+      const why = String(err?.message ?? err)
+      log(`${action}: the open project has changes that could not be saved (${why})`, 'warn', 'Project')
+      return confirmDialog({
+        title: 'Some changes were not saved',
+        message:
+          `${why}. ${action} anyway? The changes that failed to save are lost; ` +
+          'Cancel keeps this project open, so you can export it first (Other ▸ Export Project).',
+        confirmLabel: 'Continue',
+      })
+    }
+  }
 
   // A run captures the open project's data and writes its result back on finish;
   // tearing that project down underneath it would land the result in the next one.
@@ -184,10 +204,22 @@ export function useProjectLifecycle({
   // ── Open ────────────────────────────────────────────────────────────────────
   // → true when the project is open, false when it was refused, failed or waits on a
   // folder prompt.
+  // One open at a time: a second click on a project (or a project file dropped while
+  // one opens) would interleave two teardowns and restores. It is refused, not queued.
+  let opening = false
   async function openProject(id) {
+    if (opening) return false
+    opening = true
+    try {
+      return await openProjectNow(id)
+    } finally {
+      opening = false
+    }
+  }
+  async function openProjectNow(id) {
     if (refuseWhileBusy('Open project')) return false
     const loadStarted = performance.now()
-    await flushProjectWork()
+    if (!(await flushBeforeLeaving('Open project'))) return false
     // A folder-backed project has to be reachable before anything reads it: the
     // stored directory handle may need a permission grant (which needs a user
     // gesture) or may be dead. `openPlan` registers the root when it can and
@@ -248,8 +280,11 @@ export function useProjectLifecycle({
         }
         // The destination is reachable and readable; only now is it safe to tear
         // down the project being left. Saves resume after (switchProject held them).
-        resetInMemoryProject()
-        endSwitch()
+        try {
+          resetInMemoryProject()
+        } finally {
+          endSwitch()
+        }
         for (const note of takeFormatNotes(id)) log(`Project upgraded: ${note}`, 'info', 'Project')
         // Let the overlay actually paint before the synchronous restore work runs.
         await nextTick()
@@ -332,13 +367,17 @@ export function useProjectLifecycle({
   async function handleCreateProject({ name, sceneType, crs, dirHandle = null }) {
     if (refuseWhileBusy('Create project')) return
     newProjectOpen.value = false
+    if (!(await flushBeforeLeaving('Create project'))) return
     return withLoadingOverlay('Creating project…', async () => {
-      await flushProjectWork()
       if (crs) await ensureProjection(crs).catch(() => {})
       if (!dirHandle) {
         try {
           await createProject(name, sceneType, crs)
-          resetInMemoryProject()
+          try {
+            resetInMemoryProject()
+          } finally {
+            endSwitch()
+          }
         } catch (err) {
           const detail = String(err?.message ?? err)
           log(`Could not create project: ${detail}`, 'error', 'Project')
@@ -375,7 +414,11 @@ export function useProjectLifecycle({
         }
       }
       if (res.ok) {
-        resetInMemoryProject()
+        try {
+          resetInMemoryProject()
+        } finally {
+          endSwitch()
+        }
         log(`Project "${name}" created in folder "${dirHandle.name}"`, 'info', 'Project')
         return
       }
@@ -645,7 +688,7 @@ export function useProjectLifecycle({
   async function duplicateProjectById(id) {
     const entry = projects.value.find((p) => p.id === id)
     if (!entry || refuseWhileBusy('Duplicate project')) return
-    if (id === currentProjectId.value) await flushProjectWork()
+    if (id === currentProjectId.value && !(await flushBeforeLeaving('Duplicate project'))) return
     const dirHandle = isFolderProject(entry) ? await pickDirectory() : null
     if (isFolderProject(entry) && !dirHandle) return
     const attempt = (confirmed) =>
@@ -740,7 +783,7 @@ export function useProjectLifecycle({
 
   async function moveCurrentProjectToBrowser(id = currentProjectId.value) {
     if (!id || refuseWhileBusy('Move project')) return
-    await flushProjectWork()
+    if (!(await flushBeforeLeaving('Move project'))) return
     if (
       !(await confirmDialog({
         title: 'Move into browser storage?',
@@ -829,7 +872,7 @@ export function useProjectLifecycle({
     if (!file || refuseWhileBusy('Open project file')) return
     const dirHandle = await pickProjectFilePlace(file)
     if (dirHandle === null) return
-    await flushProjectWork()
+    if (!(await flushBeforeLeaving('Open project file'))) return
     const id = await withLoadingOverlay('Opening project file…', async () => {
       try {
         return await importProject(file, {
@@ -993,10 +1036,19 @@ export function useProjectLifecycle({
 
   async function handleDeleteProject(id) {
     if (refuseWhileBusy('Delete project')) return
-    await flushProjectWork()
+    // A failed save of the open project does not stop a delete: that project's
+    // "Unsaved changes" card stays, and a deleted project's changes go with it.
+    await flushProjectWork().catch(() => {})
     // Capture before deleting: deleteProjectById nulls currentProjectId itself.
     const wasCurrent = id === currentProjectId.value
-    await deleteProjectById(id)
+    try {
+      await deleteProjectById(id)
+    } catch (err) {
+      const detail = String(err?.message ?? err)
+      log(`Deleting the project failed: ${detail}`, 'error', 'Project')
+      showToast('Could not delete the project', { detail, kind: 'error', ms: 6000 })
+      return
+    }
 
     // Deleting the last project leaves nothing to pick — close the picker and go
     // straight to project creation (non-cancellable), never an empty list.

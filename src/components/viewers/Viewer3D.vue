@@ -1307,6 +1307,11 @@ onBeforeUnmount(() => {
   disposeFrustums()
   for (const layer of cloudLayers.values()) disposeLayer(layer)
   cloudLayers.clear()
+  // The overlays each update function disposes when given nothing: the tool markers,
+  // the measurement drawing and the region box with its handles.
+  updateMarkers(null)
+  exitMeasure()
+  updateRegionBox(null)
   if (grid) {
     disposeObject(grid)
     grid = null

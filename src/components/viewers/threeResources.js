@@ -34,6 +34,8 @@ export function disposeMaterial(material, textures = new Set(), materials = new 
       if (value?.isTexture && !textures.has(value)) {
         textures.add(value)
         value.dispose()
+        // An ImageBitmap's decoded pixels are freed only by close(); dispose() frees the GPU copy.
+        value.image?.close?.()
       }
     }
     mat.dispose()
@@ -63,6 +65,9 @@ export function disposeLayer(layer) {
     disposeMaterial(layer.baseMaterial, textures, materials)
   if (layer.pageMaterials && layer.pageMaterials !== layer.object.material)
     disposeMaterial(layer.pageMaterials, textures, materials)
+  // A page still decoding sees it is no longer wanted (Viewer3D pageMaterials) and
+  // closes its bitmap instead of texturing a disposed material.
+  layer.pageMaterials = null
 }
 
 // Free the GPU buffers of the style-owned attributes (colour, a point cloud's

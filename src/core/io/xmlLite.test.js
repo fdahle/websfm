@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseXml, child, childrenOf, childNumber, numberList } from './xmlLite.js'
+import { decodeEntities, parseXml, child, childrenOf, childNumber, numberList } from './xmlLite.js'
 
 describe('parseXml', () => {
   it('reads elements, attributes, text and entities, and skips the prolog and comments', () => {
@@ -28,6 +28,18 @@ describe('parseXml', () => {
     const root = parseXml('<a><b id="0"/><c/><b id="1">1 2\n 3.5e-1</b></a>')
     expect(childrenOf(root, 'b').map((b) => b.attrs.id)).toEqual(['0', '1'])
     expect(numberList(childrenOf(root, 'b')[1].text)).toEqual([1, 2, 0.35])
+  })
+
+  // Untrusted files: a name on Object.prototype is not an entity, a reference past
+  // Unicode stays as written instead of throwing, and __proto__ is no attribute.
+  it('leaves odd entities as written and keeps __proto__ out of the attributes', () => {
+    expect(decodeEntities('&toString; &constructor; &#x110000; &#65; &amp;')).toBe(
+      '&toString; &constructor; &#x110000; A &',
+    )
+    const root = parseXml('<a __proto__="x" b="1"/>')
+    expect(root.attrs.b).toBe('1')
+    expect(Object.getPrototypeOf(root.attrs)).toBe(Object.prototype)
+    expect(Object.hasOwn(root.attrs, '__proto__')).toBe(false)
   })
 
   it('refuses a mismatched or unclosed tag', () => {

@@ -192,13 +192,16 @@ async function matchFileIn(dir, file) {
   return f
 }
 
+// Under the lock the match saves take, so a save in flight is not cut in half.
 export async function clearAllMatches(projectId) {
-  return trackPersistence('clearAllMatches:' + String(projectId), async () => {
-    try {
-      const dir = await getProjectDir(projectId)
-      await dir.removeEntry('matches', { recursive: true })
-    } catch (error) {
-      ignoreMissing(error)
-    }
-  })
+  return trackPersistence('clearAllMatches:' + String(projectId), () =>
+    persistenceLock(`matches:${projectId}`, async () => {
+      try {
+        const dir = await getProjectDir(projectId)
+        await dir.removeEntry('matches', { recursive: true })
+      } catch (error) {
+        ignoreMissing(error)
+      }
+    }),
+  )
 }

@@ -441,7 +441,7 @@ export function useImportRouting({
     } catch (err) {
       readFailed('the video', file, err)
     } finally {
-      await progress?.close()
+      await progress?.close(!!result && !result.cancelled)
     }
     if (!result) return
     log(

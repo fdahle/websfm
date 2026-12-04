@@ -610,6 +610,12 @@ export const usePosesStore = registerProjectStore(
     function clear({ purge = false } = {}) {
       poses.value = []
       posesReadFor = null
+      // A sync scheduled or running for the project left ends here (it also checks the
+      // project id after each wait); the next project schedules its own.
+      clearTimeout(syncTimer)
+      syncTimer = null
+      exifSyncGeneration++
+      pendingExif = null
       if (purge && isPersisting()) opfs.deletePoses(projects.currentProjectId).catch(() => {})
     }
 
