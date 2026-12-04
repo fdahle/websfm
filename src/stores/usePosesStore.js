@@ -14,7 +14,7 @@ import {
 } from '../core/crs.js'
 import * as opfs from '../utils/opfs.js'
 import { createDocumentSaver } from '../utils/documentSaver.js'
-import { registerProjectStore } from './projectStores.js'
+import { registerProjectStore, projectRestoring } from './projectStores.js'
 import { makeNameResolver, relinkImageRecord } from '../core/io/nameMatch.js'
 import { pluralize } from '../core/textFormat.js'
 import { useImagesStore } from './useImagesStore.js'
@@ -319,7 +319,7 @@ export const usePosesStore = registerProjectStore(
     }
 
     async function syncExifPosesNow() {
-      if (restoringPoses) return 0
+      if (posesNotRead()) return 0
       const generation = ++exifSyncGeneration
       const projectId = projects.currentProjectId
       const projectCrs = currentCrs.value
@@ -609,18 +609,24 @@ export const usePosesStore = registerProjectStore(
     // switch/close) leaves OPFS intact so restore can read it back.
     function clear({ purge = false } = {}) {
       poses.value = []
+      posesReadFor = null
       if (purge && isPersisting()) opfs.deletePoses(projects.currentProjectId).catch(() => {})
     }
 
-    // While restore reads poses.json the EXIF sync waits: the image list appears at
-    // once on an open and its sync would otherwise see no poses, derive EXIF ones and
-    // save them over the file before it is read (imported poses lost). restore runs the
-    // sync itself once the file is in.
+    // While an open has not read poses.json yet the EXIF sync waits: the image list
+    // appears early in an open (and the project stores' restores queue behind an earlier
+    // one), so a sync would otherwise see no poses, derive EXIF ones and save them over
+    // the file before it is read (imported poses lost). restore runs the sync itself
+    // once the file is in. A new project, which restores nothing, is never held.
     let restoringPoses = 0
+    let posesReadFor = null
+    const posesNotRead = () =>
+      restoringPoses > 0 || (projectRestoring.value && posesReadFor !== projects.currentProjectId)
     async function restore({ projectId, projectData }) {
       restoringPoses++
       try {
         await restoreNow({ projectId, projectData })
+        posesReadFor = projectId
       } finally {
         restoringPoses--
       }

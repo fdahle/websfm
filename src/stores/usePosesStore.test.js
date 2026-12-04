@@ -6,6 +6,7 @@ import { usePosesStore } from './usePosesStore.js'
 import { useProjectsStore } from './useProjectsStore.js'
 import { useLog } from '../composables/useLog.js'
 import * as opfs from '../utils/opfs.js'
+import { projectRestoring } from './projectStores.js'
 
 describe('EXIF pose synchronization', () => {
   beforeEach(() => setActivePinia(createPinia()))
@@ -313,6 +314,40 @@ describe('reopening a project with imported poses', () => {
   // short debounce. Reading poses.json can take longer while a large project loads its
   // photos and matches: a sync then saw no poses, added EXIF ones and saved them over
   // the file not yet read, and the imported poses were gone if the read landed after.
+  it('holds the EXIF sync from the start of an open, before the pose restore has begun', async () => {
+    const projects = useProjectsStore()
+    projects.persistenceAvailable = true
+    projects.projects = [{ id: 'project-1', name: 'test', sceneType: 'aerial', crs: 'EPSG:4326' }]
+    projects.currentProjectId = 'project-1'
+    const saves = []
+    vi.spyOn(opfs, 'savePoses').mockImplementation(async (_pid, doc) => {
+      saves.push(JSON.parse(JSON.stringify(doc)))
+    })
+    vi.spyOn(opfs, 'loadPoses').mockResolvedValue({
+      crs: 'EPSG:4326',
+      poses: [
+        { id: 'p-1', imageId: 'image-1', imageName: 'a.jpg', source: 'imported', x: 9, y: 48, z: 100.5, enabled: true },
+      ],
+    })
+    const images = useImagesStore()
+    const poses = usePosesStore()
+    // The project stores' restore has been asked for (it queues behind an earlier one),
+    // and the photos appear, past the sync's debounce.
+    projectRestoring.value = true
+    try {
+      images.images = [{ id: 'image-1', uuid: 'uuid-1', name: 'a.jpg', meta: { gpsLat: 48, gpsLon: 9, gpsAlt: 120 } }]
+      await new Promise((resolve) => setTimeout(resolve, 600))
+      expect(saves).toEqual([])
+      expect(poses.poses).toEqual([])
+      // Then the pose restore runs: the imported pose stays, and the sync follows it.
+      await poses.restore({ projectId: 'project-1', projectData: { crs: 'EPSG:4326' } })
+      expect(poses.poses).toHaveLength(1)
+      expect(poses.poses[0]).toMatchObject({ source: 'imported', z: 100.5 })
+    } finally {
+      projectRestoring.value = false
+    }
+  })
+
   it('writes nothing to poses.json before the restore has read it, and keeps the imported pose', async () => {
     const projects = useProjectsStore()
     projects.persistenceAvailable = true
