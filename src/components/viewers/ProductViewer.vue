@@ -105,11 +105,13 @@ const scale = ref(1)
 const tx = ref(0)
 const ty = ref(0)
 // The view's pan/zoom is in the preview grid's cells (product.width × height); a block-built
-// DEM's tiled layer is the full-resolution grid, so its scale is the view's times the ratio.
+// DEM's tiled layer is the full-resolution grid. The layer draws at (its cell) / (its scale)
+// metres per screen pixel, which must equal (preview cell) / scale: its scale is the
+// view's times its cell over the preview's (½ for an overview at twice the cell size).
 const gpuScale = computed(() => {
   const g = gpuMeta.value?.geoTransform?.scaleX,
     v = desc.value?.geoTransform?.scaleX
-  return g > 0 && v > 0 ? (scale.value * v) / g : scale.value
+  return g > 0 && v > 0 ? (scale.value * g) / v : scale.value
 })
 const dragging = ref(false)
 const hover = ref(null)

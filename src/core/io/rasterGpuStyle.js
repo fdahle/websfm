@@ -14,6 +14,15 @@ export function safeStretchRange(range, fallback = [0, 255]) {
   return fallback
 }
 
+// A number for a WebGL style expression. OpenLayers writes a number into GLSL by adding
+// ".0" when its text has no dot, so 1e30 became "1e+30.0", which does not compile: the
+// whole layer then threw on every frame and drew nothing. A value in exponent form gets
+// a mantissa with a dot (a relative change of 1e-12, far below a Float32 texel).
+export function glslNumber(v) {
+  const text = String(v)
+  return /e/i.test(text) && !text.includes('.') ? v * (1 + 1e-12) : v
+}
+
 export function gpuRasterStyle(meta) {
   if (meta.demRelief) return demReliefStyle(meta.demRelief)
   const style = resolveRasterStyle(meta.style, meta),
@@ -77,7 +86,7 @@ export function demReliefStyle({ ramp, min, max, hillshade = true, gsd = 0 }) {
   const [lo, hi] = safeStretchRange([min, max], [0, 1])
   const z = ['band', 1]
   const valid = (v) => ['<', ['abs', v], 3.4e38]
-  const t = ['clamp', ['/', ['-', z, lo], hi - lo], 0, 1]
+  const t = ['clamp', ['/', ['-', z, glslNumber(lo)], glslNumber(hi - lo)], 0, 1]
   const colour = rampByName(ramp)
   const channel = (c) => {
     const stops = []
@@ -91,7 +100,8 @@ export function demReliefStyle({ ramp, min, max, hillshade = true, gsd = 0 }) {
       const v = ['band', 1, dx, dy]
       return ['case', valid(v), v, z]
     }
-    const cell = gsd > 0 ? ['clamp', ['resolution'], gsd, 1e30] : ['resolution']
+    // The upper bound is only "no bound": 3.4e38 (Float32's largest) has a dot in its text.
+    const cell = gsd > 0 ? ['clamp', ['resolution'], glslNumber(gsd), 3.4e38] : ['resolution']
     const slope = (a, b) => [
       '/',
       ['case', ['==', a, z], ['-', z, b], ['==', b, z], ['-', a, z], ['/', ['-', a, b], 2]],

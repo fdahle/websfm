@@ -60,9 +60,32 @@ it('a block-built DEM draws its ramp over a hillshade, NaN transparent, never st
     }),
   )
   expect(json).toContain(JSON.stringify(['band', 1, 1, 0]))
-  expect(json).toContain(JSON.stringify(['clamp', ['resolution'], 1.5, 1e30]))
+  expect(json).toContain(JSON.stringify(['clamp', ['resolution'], 1.5, 3.4e38]))
   expect(json).toContain(JSON.stringify(['<', ['abs', ['band', 1]], 3.4e38]))
   expect(
     JSON.stringify(gpuRasterStyle({ bands: 1, demRelief: { ramp: 'turbo', min: 0, max: 1, hillshade: false } })),
   ).not.toContain('resolution')
+})
+
+// OpenLayers adds ".0" to a number's text without a dot: "1e+30" became "1e+30.0", a
+// GLSL syntax error that left a block-built DEM's tiled layer blank. Every number in a
+// relief style must read as a GLSL float once that is done.
+it('every number in a DEM relief style compiles as a GLSL float', () => {
+  const numbers = []
+  const walk = (x) => (Array.isArray(x) ? x.forEach(walk) : typeof x === 'number' && numbers.push(x))
+  for (const gsd of [1, 1.5, 5e-7, 2e-6, 0])
+    for (const [min, max] of [
+      [0, 300],
+      [76.02, 149.99],
+      [-1e21, 1e21],
+    ])
+      walk(
+        gpuRasterStyle({ bands: 1, kind: 'dem', demRelief: { ramp: 'turbo', min, max, hillshade: true, gsd } }).color,
+      )
+  const asOpenLayers = (n) => {
+    const t = n.toString()
+    return t.includes('.') ? t : `${t}.0`
+  }
+  const glslFloat = /^-?(\d+\.\d*|\.\d+)(e[+-]?\d+)?$/i
+  expect(numbers.map(asOpenLayers).filter((t) => !glslFloat.test(t))).toEqual([])
 })

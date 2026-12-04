@@ -1674,6 +1674,9 @@ export function allGroups() {
     MAP_GROUP,
     ...PICTURE_TAB.groups,
     ...rasterTab({ kind: 'dem', imported: true }).groups,
+    // A computed DEM's tab names its group "DEM": without it here the label had no key
+    // (ribbonText.js) and showed as "ribbon.group.dem".
+    ...rasterTab({ kind: 'dem', imported: false }).groups,
     ...rasterTab({ kind: 'ortho', imported: false }).groups,
     // The Measure menu as the map shows it, with its target rows.
     {

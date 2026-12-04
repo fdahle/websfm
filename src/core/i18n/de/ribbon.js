@@ -49,6 +49,7 @@ export default {
     toggles: 'Anzeige',
     reference: 'Referenz',
     orthophoto: 'Orthofoto',
+    dem: 'DEM',
     measureMap: 'Messen (Karte)',
   },
   section: {
