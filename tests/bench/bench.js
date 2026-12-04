@@ -1361,7 +1361,9 @@ window.bench = {
       if (kind === 'keypoints' || kind === 'matches') {
         // The sidebar's Keypoints / Matches JSON downloads (exports/tabular.js).
         const t0 = performance.now()
-        await (kind === 'keypoints' ? ex.exportKeypoints() : ex.exportMatches())
+        await (kind === 'keypoints'
+          ? ex.doExportKeypoints({ format: 'json', ...settings })
+          : ex.doExportMatches({ format: 'json', content: 'matches', ...settings }))
         return { seconds: (performance.now() - t0) / 1000 }
       }
       // Unnamed: the newest computed cloud, the one this run made. A reopened profile still
