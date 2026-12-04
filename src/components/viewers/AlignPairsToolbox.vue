@@ -65,15 +65,7 @@ const summary = computed(() => {
     <label class="tb-field">
       <span>Move</span>
       <select class="tb-input" :value="sourceId" @change="emit('update:sourceId', $event.target.value)">
-        <option
-          v-for="c in clouds"
-          :key="c.id"
-          :value="c.id"
-          :disabled="c.id === referenceId"
-          :title="c.id === referenceId ? 'This is the cloud it is aligned onto' : null"
-        >
-          {{ c.name }}
-        </option>
+        <option v-for="c in clouds" :key="c.id" :value="c.id">{{ c.name }}</option>
       </select>
       <span></span>
     </label>

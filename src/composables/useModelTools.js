@@ -145,11 +145,15 @@ export function useModelTools({ activateTab, editableClouds, meshClouds, runEdit
     alignPairs.value = { sourceId, referenceId, pairs: [], allowScale: false }
   }
   // Points picked on one cloud mean nothing on another: a new Move or Onto cloud starts over.
+  // Choosing the Onto cloud as the one to move swaps the two (a cloud is never aligned
+  // onto itself); Onto lists the moved cloud disabled.
   watch(
     () => [alignPairs.value?.sourceId, alignPairs.value?.referenceId],
     ([src, onto], [src0, onto0]) => {
-      if (alignPairs.value && (src !== src0 || onto !== onto0) && alignPairs.value.pairs.length)
-        alignPairs.value.pairs = []
+      const a = alignPairs.value
+      if (!a) return
+      if (src != null && src === onto && src !== src0 && src0 != null) a.referenceId = src0
+      if ((src !== src0 || onto !== onto0) && a.pairs.length) a.pairs = []
     },
   )
   function alignPick(position, cloudId) {
