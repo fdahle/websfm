@@ -806,7 +806,12 @@ defineExpose({ pick, active: computed(() => tool.value !== 'pan'), state, setToo
             </button>
           </template>
           <template v-else>
-            <input v-model="name" class="mb-input mp-name" aria-label="Measurement name" />
+            <input
+              v-model="name"
+              class="mb-input mp-name"
+              aria-label="Measurement name"
+              @keydown.enter.stop="name.trim() && name.trim() !== selected.name && saved.rename(selectedId, name)"
+            />
             <button
               class="btn btn-sm"
               :disabled="!name.trim() || name.trim() === selected.name"

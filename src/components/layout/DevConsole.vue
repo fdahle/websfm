@@ -1,4 +1,5 @@
 <script setup>
+import { useMenuDismiss } from '../../composables/useContextMenu.js'
 import { prefGet, prefSet } from '../../utils/localPrefs.js'
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useLog, stripSourcePrefix } from '../../composables/useLog.js'
@@ -344,6 +345,13 @@ function onClear() {
 // they never clog the exported log (the whole point of the Activity channel). These
 // are export-only and independent of the view's tab / Detail toggles.
 const exportMenuOpen = ref(false)
+// Escape or a press outside the ▾ and its menu closes it, as well as leaving it.
+const exportMenuEl = ref(null)
+useMenuDismiss(
+  () => exportMenuOpen.value,
+  () => (exportMenuOpen.value = false),
+  () => exportMenuEl.value?.parentElement,
+)
 const exportActivity = ref(false)
 const exportDebug = ref(false)
 
@@ -432,7 +440,7 @@ async function saveTxt() {
           >
             ▾
           </button>
-          <div v-if="exportMenuOpen" class="export-menu" @mouseleave="exportMenuOpen = false">
+          <div v-if="exportMenuOpen" ref="exportMenuEl" class="export-menu" @mouseleave="exportMenuOpen = false">
             <div class="export-menu-title">{{ t('console.save.include') }}</div>
             <label class="export-opt">
               <input type="checkbox" v-model="exportActivity" />

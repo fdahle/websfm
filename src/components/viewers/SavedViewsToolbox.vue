@@ -3,7 +3,7 @@
 // camera stands under a name, go back to a saved view, rename or remove one. The list
 // is the reconstruction store's (frameState.js), kept with the project; `saveCurrent`
 // and `go` are the viewer's, which owns the camera.
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import FloatingToolbox from './FloatingToolbox.vue'
 import { nextViewName } from '../../core/savedViews.js'
 import { useI18n } from '../../composables/useI18n.js'
@@ -25,6 +25,20 @@ function save() {
 
 // The view being renamed: { id, name, error }, or null.
 const renaming = ref(null)
+// Rename puts the cursor in the name, its text selected, ready to type over.
+let renameInput = null
+const setRenameInput = (el) => {
+  renameInput = el
+}
+watch(
+  () => renaming.value?.id,
+  async (id) => {
+    if (id == null) return
+    await nextTick()
+    renameInput?.focus()
+    renameInput?.select()
+  },
+)
 function commitRename() {
   const r = renaming.value
   if (!r) return
@@ -58,6 +72,7 @@ function commitRename() {
     <div v-for="v in recon.savedViews" :key="v.id" class="view-row">
       <template v-if="renaming?.id === v.id">
         <input
+          :ref="setRenameInput"
           v-model="renaming.name"
           class="tb-input views-name"
           :aria-label="t('view3d.views.renameLabel')"

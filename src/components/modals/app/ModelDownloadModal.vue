@@ -86,7 +86,14 @@ function onDrop(item, ev) {
                 from its publisher.
               </li>
               <li>
-                <label class="btn mdl-pick">
+                <!-- The input is hidden, so the label takes the focus and opens it from the keyboard. -->
+                <label
+                  class="btn mdl-pick"
+                  tabindex="0"
+                  role="button"
+                  @keydown.enter.prevent="$event.currentTarget.querySelector('input')?.click()"
+                  @keydown.space.prevent="$event.currentTarget.querySelector('input')?.click()"
+                >
                   Choose the file…
                   <input type="file" accept=".onnx" hidden @change="onPick(item, $event)" />
                 </label>

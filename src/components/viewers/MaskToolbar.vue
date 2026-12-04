@@ -76,6 +76,9 @@ function pickTool(id) {
         class="mt-btn"
         :class="{ active: tool === tl.id && paintable, disabled: !paintable }"
         :title="paintable ? tl.title() : t('mask.tool.largeScan')"
+        :aria-label="tl.title()"
+        :aria-pressed="tool === tl.id && paintable"
+        :aria-disabled="!paintable"
         @click="pickTool(tl.id)"
       >
         <Icon :name="tl.icon" class="mt-icon" />
@@ -85,6 +88,8 @@ function pickTool(id) {
         class="mt-btn"
         :class="{ disabled: !canUndo }"
         :title="canUndo ? t('mask.undo', { key: keyLabel('mask.undo') }) : t('mask.nothingToUndo')"
+        :aria-label="t('mask.undo', { key: keyLabel('mask.undo') })"
+        :aria-disabled="!canUndo"
         @click="canUndo && emit('undo')"
       >
         <Icon name="undo" class="mt-icon" />
@@ -93,6 +98,8 @@ function pickTool(id) {
         class="mt-btn"
         :class="{ disabled: !canRedo }"
         :title="canRedo ? t('mask.redo', { key: keyLabel('mask.redo') }) : t('mask.nothingToRedo')"
+        :aria-label="t('mask.redo', { key: keyLabel('mask.redo') })"
+        :aria-disabled="!canRedo"
         @click="canRedo && emit('redo')"
       >
         <Icon name="redo" class="mt-icon" />
@@ -100,7 +107,7 @@ function pickTool(id) {
     </div>
 
     <!-- Smart Select panel: status + what to do with the previewed outline. -->
-    <div v-if="tool === 'smart'" class="mt-smart">
+    <div v-if="tool === 'smart' && paintable" class="mt-smart">
       <div v-if="smartNotAdded != null" class="mt-smart-lost">
         {{ t('mask.smart.notAdded', { name: smartNotAdded }) }}
       </div>
@@ -113,6 +120,7 @@ function pickTool(id) {
           :title="
             smartHasPreview ? t('mask.smart.addTip', { key: keyLabel('mask.smartAdd') }) : t('mask.smart.noOutline')
           "
+          :aria-disabled="!smartHasPreview"
           @click="smartHasPreview && emit('smart-commit')"
         >
           {{ t('mask.smart.add') }}
@@ -123,6 +131,7 @@ function pickTool(id) {
           :title="
             smartHasPreview ? t('mask.smart.keepTip', { key: keyLabel('mask.smartKeep') }) : t('mask.smart.noOutline')
           "
+          :aria-disabled="!smartHasPreview"
           @click="smartHasPreview && emit('smart-keep')"
         >
           {{ t('mask.smart.keep') }}
@@ -135,6 +144,7 @@ function pickTool(id) {
               ? t('mask.smart.discardTip', { key: keyLabel('mask.smartDiscard') })
               : t('mask.smart.noOutline')
           "
+          :aria-disabled="!smartHasPreview"
           @click="smartHasPreview && emit('smart-discard')"
         >
           {{ t('mask.smart.discard') }}

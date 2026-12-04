@@ -180,7 +180,7 @@ const TABLE = [
   {
     id: 'gcpMarks.reject',
     group: 'gcpMarks',
-    keys: ['X', 'Delete'],
+    keys: ['X', 'Delete', 'Backspace'],
     does: 'Remove the highlighted detected mark, or hide the highlighted likely place',
   },
   { id: 'gcpMarks.skip', group: 'gcpMarks', keys: ['S'], does: 'Leave it for now: highlight the next one' },
@@ -188,7 +188,7 @@ const TABLE = [
 
   // ── Measuring on a raster or the map (RasterMeasurements.vue) ──
   { id: 'measure2d.finish', group: 'measure2d', keys: ['Enter'], does: 'Finish the line or area' },
-  { id: 'measure2d.undo', group: 'measure2d', keys: ['Backspace'], does: 'Remove the last point' },
+  { id: 'measure2d.undo', group: 'measure2d', keys: ['Backspace', 'Delete'], does: 'Remove the last point' },
   { id: 'measure2d.clear', group: 'measure2d', keys: ['Escape'], does: 'Clear the drawing; again to stop measuring' },
   {
     id: 'measure2d.pan',

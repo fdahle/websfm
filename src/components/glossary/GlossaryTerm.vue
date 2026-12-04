@@ -8,7 +8,8 @@ import { openHelp, leaveHelp, dropHelp, glossarySpec } from '../../composables/u
 // with a progress ring; once the ring fills the popup pins (stays open, becomes
 // clickable, and its own links open popups on top). The term itself is NOT a
 // click target — the only way into the full modal is the popup's "Read more".
-// Missing entries (or the feature disabled in Settings) degrade to plain text.
+// Missing entries (or the feature disabled in Settings) degrade to plain text. Like
+// FieldHelp, it takes the keyboard focus, which opens the popup as hovering does.
 const props = defineProps({ id: { type: String, required: true } })
 
 const { glossaryTermsEnabled } = useGlossarySettings()
@@ -31,8 +32,11 @@ onBeforeUnmount(() => dropHelp(anchorEl.value))
     ref="anchorEl"
     class="glossary-term"
     :class="{ 'glossary-term-plain': !active }"
+    :tabindex="active ? 0 : undefined"
     @mouseenter="onMouseEnter"
     @mouseleave="onMouseLeave"
+    @focus="onMouseEnter"
+    @blur="onMouseLeave"
   >
     <slot />
   </span>

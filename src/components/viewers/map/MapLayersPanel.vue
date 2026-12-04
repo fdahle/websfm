@@ -159,7 +159,11 @@ function onDragEnd() {
           'layer-hidden': !row.shown,
         }"
         :title="row.blocked || t('mapLayers.row', { kind: row.kind })"
+        tabindex="0"
+        :aria-selected="selected?.id === row.id"
         @click="chosenId = row.id"
+        @keydown.enter.prevent="chosenId = row.id"
+        @keydown.space.prevent="chosenId = row.id"
         @dragover="(e) => onDragOver(e, row.id)"
         @drop.prevent="onDrop(row.id)"
       >

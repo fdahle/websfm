@@ -67,7 +67,7 @@ import { useSfmInterop } from './composables/useSfmInterop.js'
 import HelpPopupStack from './components/glossary/HelpPopupStack.vue'
 import { matches } from './core/help/shortcuts.js'
 import { loadChangelog } from './composables/useWhatsNew.js'
-import { viewerMayHandleKey } from './utils/keyRouting.js'
+import { isModalOpen, viewerMayHandleKey } from './utils/keyRouting.js'
 import { showToast } from './composables/useToasts.js'
 import { t } from './composables/useI18n.js'
 
@@ -603,10 +603,11 @@ onMounted(async () => {
       // Any focus, any dialog: the browser's own Save page is never what is meant.
       e.preventDefault()
       confirmSaved()
-    } else if (matches(e, 'app.console')) {
+    } else if (matches(e, 'app.console') && !isModalOpen()) {
+      // Not behind a dialog: the console under its inert backdrop could not be used.
       e.preventDefault()
       consoleOpen.value = !consoleOpen.value
-    } else if (matches(e, 'app.consolePrompt')) {
+    } else if (matches(e, 'app.consolePrompt') && !isModalOpen()) {
       e.preventDefault()
       focusConsole()
     } else if (matches(e, 'app.shortcuts') && viewerMayHandleKey(e)) {

@@ -23,6 +23,8 @@ function compare(a, b) {
     : Number(a) - Number(b)
 }
 const {
+  sortKey,
+  sortDir,
   toggleSort,
   sortArrow: arrow,
   sorted: sortedPoses,
@@ -81,7 +83,11 @@ function show(value) {
               ]"
               :key="column[0]"
               class="sortable"
+              tabindex="0"
+              :aria-sort="sortKey === column[0] ? (sortDir === 1 ? 'ascending' : 'descending') : 'none'"
               @click="toggleSort(column[0])"
+              @keydown.enter.prevent="toggleSort(column[0])"
+              @keydown.space.prevent="toggleSort(column[0])"
             >
               {{ column[1] }} <span class="arrow">{{ arrow(column[0]) }}</span>
             </th>

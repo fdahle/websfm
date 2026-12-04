@@ -1,4 +1,5 @@
 <script setup>
+import { gesture } from '../../core/help/shortcuts.js'
 import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue'
 import { clipLineToRect } from '../../core/sfm/gcpGuides.js'
 import { segmentForget } from '../../workers/computeClient.js'
@@ -427,7 +428,7 @@ function onMouseDown(e) {
   const activeTool = props.maskEdit && editable.value ? tool.value : null
   if (activeTool === 'rect' && e.button === 0) {
     const { x, y } = getViewportCoords(e)
-    beginRect(toImagePixel(x, y), e.altKey)
+    beginRect(toImagePixel(x, y), gesture(e, 'mask.rectErase'))
     drawOverlay()
   } else if ((activeTool === 'brush' || activeTool === 'erase') && e.button === 0) {
     const { x, y } = getViewportCoords(e)
@@ -438,7 +439,7 @@ function onMouseDown(e) {
     // movement past the threshold, decided in onMouseUp) segments. So the Smart
     // tool still lets you move around without a modifier.
     const { x, y } = getViewportCoords(e)
-    smartDown = { x, y, alt: e.altKey }
+    smartDown = { x, y, alt: gesture(e, 'mask.smartCarve') }
     smartMoved = false
     dragging.value = true
     startX = e.clientX
@@ -470,7 +471,7 @@ function onMouseMove(e) {
   mousePos = { x, y }
 
   if (maskRect()) {
-    updateRect(toImagePixel(x, y), e.altKey)
+    updateRect(toImagePixel(x, y), gesture(e, 'mask.rectErase'))
   } else if (isDrawing() && tool.value) {
     continueStroke(x, y)
   } else if (dragging.value) {

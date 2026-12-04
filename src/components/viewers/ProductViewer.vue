@@ -1,4 +1,5 @@
 <script setup>
+import { gesture } from '../../core/help/shortcuts.js'
 import { defineAsyncComponent, ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { pixelToWorld, worldToPixel } from '../../core/io/rasterSample.js'
 import { productDescriptor, createProductRasterSource, productTiledMeta } from '../../core/io/rasterSource.js'
@@ -305,7 +306,7 @@ function onMouseDown(e) {
   }
   if (e.button !== 0) return
   const rect = container.value.getBoundingClientRect()
-  if (!e.shiftKey && measurements.value?.pick(e.clientX - rect.left, e.clientY - rect.top)) return
+  if (!gesture(e, 'measure2d.pan') && measurements.value?.pick(e.clientX - rect.left, e.clientY - rect.top)) return
   gcpPress = editingGcps.value && !measurements.value?.active ? { x: e.clientX, y: e.clientY } : null
   dragging.value = true
   startX = e.clientX

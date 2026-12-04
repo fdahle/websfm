@@ -310,6 +310,8 @@ watch(activeTabId, (id) => {
           'drag-over': tab.id === dragOverTabId && tab.id !== draggedTabId,
         }"
         :draggable="tab.closable"
+        :aria-keyshortcuts="tab.closable ? 'Delete' : undefined"
+        @keydown.delete="tab.closable && closeTab(tab.id)"
         @click="activateTab(tab.id)"
         @contextmenu="onTabRightClick($event, tab)"
         @dragstart="onTabDragStart($event, tab)"
