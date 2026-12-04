@@ -44,8 +44,9 @@ const hasAdvanced = computed(() => !!slots.tuning && props.more !== 0)
 // advanced settings is off) so its fields can be counted.
 const advancedEl = ref(null)
 const advancedCount = ref(0)
+// A warning about an advanced field shows with it; it is not a setting of its own.
 const countAdvanced = () => {
-  const n = advancedEl.value?.children.length ?? 0
+  const n = [...(advancedEl.value?.children ?? [])].filter((el) => !el.matches?.('.warn-box')).length
   if (n !== advancedCount.value) advancedCount.value = n
 }
 onMounted(countAdvanced)

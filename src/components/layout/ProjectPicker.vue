@@ -4,6 +4,7 @@ const sizeCache = new Map()
 </script>
 
 <script setup>
+import { useModalStackEntry } from '../../composables/useModalStack.js'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { FOLDER_BROWSERS, isFolderProject } from '../../core/io/folderProject.js'
 import { EXAMPLES } from '../../core/examples.js'
@@ -185,6 +186,10 @@ function rowTitle(project) {
   return `${kind}, ${made}`
 }
 
+// The start screen is a blocking modal: on the stack with a close that does nothing, so
+// Escape never reaches a tool mode or dialog behind it.
+useModalStackEntry(() => {}, { open: () => !props.dismissible })
+
 // Escape is consumed here: App's window handler would otherwise also close
 // whatever modal sits under the picker (or exit the active tool mode).
 function onKey(e) {
@@ -221,7 +226,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="project-picker" :class="{ centered: !dismissible }">
+  <!-- The start screen is a modal: the app behind it is inert (utils/modalFocus.js) and
+       its shortcuts wait (keyRouting.isModalOpen). The dropdown is a plain popup. -->
+  <div
+    class="project-picker"
+    :class="{ centered: !dismissible }"
+    :role="dismissible ? null : 'dialog'"
+    :aria-modal="dismissible ? null : 'true'"
+    :aria-label="dismissible ? null : 'Projects'"
+  >
     <!-- On the start screen (centered), two columns: one's own projects, and the
          ways to open or try one. As the dropdown, one column. -->
     <div class="picker-body">

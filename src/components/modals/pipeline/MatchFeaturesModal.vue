@@ -193,6 +193,10 @@ const density = computed({
   get: () => (settings.value.lgTiled ? 'full' : 'fast'),
   set: (v) => {
     settings.value.lgTiled = v === 'full'
+    // Full's fallback needs at least 256 keypoints; Fast's 0 (no cap) would disable Run
+    // through a field shown only with the advanced settings.
+    if (v === 'full' && !(settings.value.lgMaxKeypoints >= 256))
+      settings.value.lgMaxKeypoints = MATCH_DEFAULTS.lgMaxKeypoints
   },
 })
 const densityOptions = computed(() => [

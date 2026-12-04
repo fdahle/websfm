@@ -20,6 +20,11 @@ export default {
     outdated: 'veraltet',
   },
   close: 'Schließen',
+  discard: {
+    title: 'Änderungen verwerfen?',
+    message: 'Die Änderungen in diesem Dialog wurden noch nicht übernommen.',
+    confirm: 'Verwerfen',
+  },
   nothingToShow: 'Nichts anzuzeigen.',
   advanced: 'Erweitert',
   showAdvanced: 'Erweiterte Einstellungen anzeigen',

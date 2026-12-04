@@ -7,8 +7,9 @@ import { onBeforeUnmount, onMounted, watch } from 'vue'
 // `dismissible: false`, the Workflow Builder during a run) ignores it, and Escape stops
 // there rather than closing the dialog underneath.
 //
-// ProgressModal does not register (a run is cancelled with its button, never by
-// Escape), and the project picker answers Escape itself.
+// ProgressModal registers a close that does nothing: a run is cancelled with its
+// button, never by Escape, and Escape must not reach what is under the card. The
+// project picker answers Escape itself.
 
 const stack = []
 

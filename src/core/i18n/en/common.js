@@ -24,6 +24,12 @@ export default {
     outdated: 'outdated',
   },
   close: 'Close',
+  // Closing a dialog with edits not yet applied (a click beside it is easily made).
+  discard: {
+    title: 'Discard your changes?',
+    message: 'The changes in this dialog have not been applied yet.',
+    confirm: 'Discard',
+  },
   nothingToShow: 'Nothing to show.',
   advanced: 'Advanced',
   showAdvanced: 'Show advanced settings',

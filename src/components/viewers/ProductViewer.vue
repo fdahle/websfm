@@ -14,6 +14,7 @@ import { ensureProjection } from '../../core/crs.js'
 import { useExternalStore } from '../../stores/useExternalStore.js'
 import { useProjectsStore } from '../../stores/useProjectsStore.js'
 import GcpToolbar from './GcpToolbar.vue'
+import { useMenuDismiss } from '../../composables/useContextMenu.js'
 const GpuRasterCanvas = defineAsyncComponent(() => import('./raster/GpuRasterCanvas.vue'))
 const gpuReady = ref(false)
 // What the tiled canvas draws: an imported raster's own meta, or a computed ortho's
@@ -145,6 +146,7 @@ function applyZoom(factor, cx, cy) {
 
 function onWheel(e) {
   e.preventDefault()
+  closeMenu() // its readout is of the cell it was opened on
   const rect = container.value.getBoundingClientRect()
   applyZoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - rect.left, e.clientY - rect.top)
 }
@@ -193,6 +195,8 @@ function menuPickGcp(gcpId) {
 function closeMenu() {
   menu.value = null
 }
+const menuEl = ref(null)
+useMenuDismiss(() => !!menu.value, closeMenu, menuEl)
 
 // ── Edit GCPs on a reference raster ───────────────────────────────────────────
 const editingGcps = computed(() => props.gcpEdit && canPickGcp.value)
@@ -588,6 +592,7 @@ defineExpose({ fit, zoomBy, measureState, setMeasureTool, toggleSavedMeasurement
       />
       <div
         v-if="menu"
+        ref="menuEl"
         class="ctx-menu"
         :style="{ left: menu.x + 'px', top: menu.y + 'px' }"
         @mousedown.stop

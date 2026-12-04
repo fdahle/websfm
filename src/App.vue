@@ -635,10 +635,13 @@ onMounted(async () => {
         const tab = activeTab.value
         if (tab?.type === 'image' && imageViewPrefs.value.maskEdit) patchImageView({ maskEdit: false })
         else if (tab?.type === 'image' && imageViewPrefs.value.gcpEdit) exitGcpEdit()
-        else if (exitModelTool()) {
+        // A 3D tool only from the 3D view: on another tab it is out of sight.
+        else if (tab?.id === 'viewer' && exitModelTool()) {
           /* left the active 3D tool */
         } else if (mapGcpEdit.value && tab?.id === 'map') mapGcpEdit.value = false
         else if (rasterGcpEdit.value && tab?.type === 'raster') rasterGcpEdit.value = false
+        // Marking a scale bar's point shows its toolbox over every view.
+        else if (scaleSetupMarkerId.value != null) exitGcpEdit()
       }
     }
   })

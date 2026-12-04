@@ -72,8 +72,11 @@ export function installModalFocus(doc = document) {
       else if (top) focusInitial(top)
     } else if (top && !top.contains(doc.activeElement)) focusInitial(top)
   }
+  // An exempt popup over the dialog (a pinned help box, the update prompt) keeps the
+  // focus it is given, and Tab moves inside it as the browser would.
+  const exempt = (node) => !!node?.closest?.('[data-modal-exempt]')
   const onKey = (event) => {
-    if (!top || event.key !== 'Tab') return
+    if (!top || event.key !== 'Tab' || exempt(doc.activeElement)) return
     const items = focusables(top)
     const index = items.indexOf(doc.activeElement)
     if (!items.length) {
@@ -87,7 +90,8 @@ export function installModalFocus(doc = document) {
     }
   }
   const onFocus = (event) => {
-    if (top && !top.contains(event.target) && !keeps.some((k) => k.contains(event.target))) focusInitial(top)
+    if (top && !top.contains(event.target) && !keeps.some((k) => k.contains(event.target)) && !exempt(event.target))
+      focusInitial(top)
   }
   const observer = new MutationObserver(update)
   observer.observe(doc.body, {

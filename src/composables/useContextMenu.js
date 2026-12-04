@@ -1,4 +1,5 @@
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { useModalStackEntry } from './useModalStack.js'
 
 // Shared right-click context-menu behaviour for the sidebar sections. Each menu
 // owner (image / sensor / cloud rows) gets its own reactive `menu` ref but they
@@ -25,6 +26,8 @@ export function useContextMenu() {
     menu.value = { x: e.clientX, y: e.clientY, ...payload }
   }
 
+  // Escape closes the menu before anything under it.
+  useModalStackEntry(close, { open: () => !!menu.value })
   onMounted(() => {
     closers.add(close)
     if (!docBound) {
@@ -37,4 +40,21 @@ export function useContextMenu() {
   })
 
   return { menu, open, close }
+}
+
+// A viewer's own right-click menu (the image view's, a raster tab's): while it is open,
+// Escape closes it before anything else (it sits on the modal stack), and so does a
+// press anywhere outside it. `root` is the menu's element, or a getter for it.
+export function useMenuDismiss(isOpen, close, root) {
+  useModalStackEntry(close, { open: isOpen })
+  const onDown = (e) => {
+    const el = typeof root === 'function' ? root() : root?.value
+    if (!el?.contains(e.target)) close()
+  }
+  const bind = (on) =>
+    on
+      ? document.addEventListener('pointerdown', onDown, true)
+      : document.removeEventListener('pointerdown', onDown, true)
+  watch(isOpen, (on) => bind(!!on))
+  onBeforeUnmount(() => bind(false))
 }

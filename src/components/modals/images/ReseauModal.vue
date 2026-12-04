@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import { useSensorsStore } from '../../../stores/useSensorsStore.js'
@@ -59,6 +59,10 @@ const busy = ref(false)
 const progress = ref({ done: 0, total: 0, name: '' })
 const results = ref(null)
 let cancel = false
+// A run left behind by a dialog that closed anyway (the project switched) stops.
+onBeforeUnmount(() => {
+  cancel = true
+})
 
 async function run() {
   if (mode.value === 'halves') return runHalves()
@@ -133,7 +137,7 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
 </script>
 
 <template>
-  <ModalShell title="Detect Reseau" width="560px" @close="emit('close')">
+  <ModalShell title="Detect Reseau" width="560px" :dismissible="!busy" @close="emit('close')">
     <p v-if="!candidates.length" class="empty">
       No sensor has a scan pixel size. Set the <b>px size</b> (mm per pixel) of the film sensor in the sensor table
       first.

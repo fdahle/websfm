@@ -637,7 +637,7 @@ provideStepLayout('detect-features')
     </WarnBox>
     <WarnBox v-if="plan?.onePass.count">
       {{ limitPhotos(plan.onePass) }} more than one detection pass holds in one piece (about
-      {{ fmt(DETECT_TUNING.siftOnePassMaxPx / 1e6) }} MP) and would run out of memory. Set <b>Tiling</b> to On in step
+      {{ fmt(DETECT_TUNING.siftOnePassMaxPx / 1e6) }} MP) and would run out of memory. Set <b>Tiling</b> to Auto in step
       2, or lower the resolution.
     </WarnBox>
     <SettingsStep step="2" title="Split into tiles" :effect="tileStep" :inactive="!tilingOn || tilingIdle" :more="2">
@@ -656,6 +656,12 @@ provideStepLayout('detect-features')
           <option value="manual">Manual</option>
         </select>
       </SettingsField>
+      <!-- A run that would fail: shown with the everyday fields, never only under advanced. -->
+      <WarnBox v-if="oversizedSpImages.length">
+        {{ oversizedSpImages.length }} image{{ oversizedSpImages.length !== 1 ? 's' : '' }} will exceed
+        {{ learnedLabel }}'s single-pass size limit at this resolution and <strong>fail</strong>. Set
+        <strong>Tiling</strong> to Auto, or lower the detection resolution.
+      </WarnBox>
 
       <template #tuning>
         <SettingsField
@@ -710,11 +716,6 @@ provideStepLayout('detect-features')
             class="field-input"
           />
         </SettingsField>
-        <WarnBox v-if="oversizedSpImages.length">
-          {{ oversizedSpImages.length }} image{{ oversizedSpImages.length !== 1 ? 's' : '' }} will exceed
-          {{ learnedLabel }}'s single-pass size limit at this resolution and <strong>fail</strong>. Turn
-          <strong>Tiling</strong> on, or lower the detection resolution.
-        </WarnBox>
       </template>
     </SettingsStep>
     <SettingsStep step="3" :title="`Detect (${isLearned ? learnedLabel : 'SIFT'})`" :effect="detectStep" :more="2">

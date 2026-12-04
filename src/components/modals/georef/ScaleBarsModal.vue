@@ -250,7 +250,7 @@ const statusLine = computed(() => {
 </script>
 
 <template>
-  <ModalShell title="Set Real-World Scale" @close="emit('close')">
+  <ModalShell title="Set Real-World Scale" width="min(96vw, 1100px)" @close="emit('close')">
     <WarnBox v-if="!recon.sparseCameras.size">
       Build the sparse model first — a scale bar is measured <b>across the reconstruction</b>, so its endpoints need
       camera poses.
@@ -476,10 +476,6 @@ const statusLine = computed(() => {
 
 <style scoped src="../ui/modal.css"></style>
 <style scoped>
-.modal {
-  width: min(96vw, 1100px);
-}
-
 .intro {
   margin: 0 0 10px;
   font-size: 12px;

@@ -21,7 +21,7 @@ import { formatBytes } from '../../../core/io/projectArchive.js'
 import { MODELS, MODEL_CACHE_NAME, modelUrl } from '../../../core/models/registry.js'
 import { isModelCached } from '../../../utils/modelCache.js'
 import * as opfs from '../../../utils/opfs.js'
-import { confirmDialog } from '../../../composables/useConfirmations.js'
+import { confirmDialog, closeUnlessDirty } from '../../../composables/useConfirmations.js'
 import ModalShell from '../ui/ModalShell.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import ShowAdvancedSettings from '../ui/ShowAdvancedSettings.vue'
@@ -285,7 +285,7 @@ onMounted(() => {
 
 <template>
   <!-- Flush: each tab's rows carry their own padding. -->
-  <ModalShell :title="t('settings.title')" width="540px" flush @close="emit('close')">
+  <ModalShell :title="t('settings.title')" width="540px" flush @close="closeUnlessDirty(satDirty, () => emit('close'))">
     <template #tabs>
       <button
         v-for="tab in tabs"

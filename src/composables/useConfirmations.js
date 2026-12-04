@@ -9,6 +9,7 @@ import { useReconstructionStore } from '../stores/useReconstructionStore.js'
 import { useSensorsStore } from '../stores/useSensorsStore.js'
 import { useUiSettings } from './useUiSettings.js'
 import { pluralize } from '../core/textFormat.js'
+import { t } from './useI18n.js'
 
 // Confirm-before-destroy for every irreversible user action, lifted out of App.vue.
 //
@@ -42,6 +43,21 @@ export function confirmDialog(opts) {
   return new Promise((resolve) => {
     askConfirm({ ...opts, onConfirm: () => resolve(true), onCancel: () => resolve(false) })
   })
+}
+
+// A dialog with edits not applied yet asks before it closes (a click beside it, Escape
+// or ×), then calls `close`; one with none closes at once.
+export async function closeUnlessDirty(dirty, close) {
+  if (
+    dirty &&
+    !(await confirmDialog({
+      title: t('common.discard.title'),
+      message: t('common.discard.message'),
+      confirmLabel: t('common.discard.confirm'),
+    }))
+  )
+    return
+  close()
 }
 
 // A choice of two, and Cancel: → 'confirm' | 'alt' | null. `altLabel` names the second

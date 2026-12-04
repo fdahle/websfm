@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { formatClock, formatRemaining } from '../../../utils/timeFormat.js'
+import { useModalStackEntry } from '../../../composables/useModalStack.js'
 import { phaseUnit, stepStates } from '../../../core/runSteps.js'
 
 const props = defineProps({
@@ -383,6 +384,10 @@ onBeforeUnmount(() => {
   holeObserver?.disconnect()
   window.removeEventListener('resize', measureHole)
 })
+
+// On the modal stack as a blocker: Escape stops here (a run is cancelled with its
+// button), instead of closing a dialog under the card or leaving an edit mode.
+useModalStackEntry(() => {})
 </script>
 
 <template>
@@ -393,10 +398,11 @@ onBeforeUnmount(() => {
       class="modal"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="progress-title"
       :data-modal-keep="hole ? spotlightSelector() : null"
       :style="cardStyle"
     >
-      <div class="modal-title">{{ title }}</div>
+      <div id="progress-title" class="modal-title">{{ title }}</div>
       <div class="progress-row">
         <div class="progress-track">
           <div

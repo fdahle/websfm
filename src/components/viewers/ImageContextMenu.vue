@@ -4,10 +4,13 @@
 // the same popup to the 'gcp' / 'fiducial' chooser at the same anchor.
 //
 // The viewer owns the `menu` state (v-model:menu) — it opens it on right-click
-// and closes it on a press elsewhere or a wheel zoom. This component switches
+// and closes it on a press in the view or a wheel zoom; Escape and a press anywhere
+// else close it here (useMenuDismiss). This component switches
 // modes, copies the pixel coordinates, and turns every other choice into an event
 // carrying the clicked point; each choice closes the menu after acting.
+import { ref } from 'vue'
 import { copyToClipboard } from '../../composables/useToasts.js'
+import { useMenuDismiss } from '../../composables/useContextMenu.js'
 
 const props = defineProps({
   // { x, y (viewport, clamped for positioning), sx, sy (the clicked viewport
@@ -32,6 +35,9 @@ const emit = defineEmits(['update:menu', 'add-gcp', 'mark-gcp', 'mark-fiducial',
 function close() {
   emit('update:menu', null)
 }
+// Escape, or a press outside the menu, closes it (also outside the photo's viewport).
+const root = ref(null)
+useMenuDismiss(() => !!props.menu, close, root)
 function setMode(mode) {
   if (props.menu) emit('update:menu', { ...props.menu, mode })
 }
@@ -70,6 +76,7 @@ function fitView() {
 <template>
   <div
     v-if="menu"
+    ref="root"
     class="ctx-menu"
     :style="{ left: menu.x + 'px', top: menu.y + 'px' }"
     @mousedown.stop

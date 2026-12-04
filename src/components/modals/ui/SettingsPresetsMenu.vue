@@ -37,10 +37,16 @@ function save() {
   name.value = ''
   open.value = false
 }
+// Escape closes the open list; with the list closed it goes on to close the dialog.
+function onEscape(e) {
+  if (!open.value) return
+  e.stopPropagation()
+  open.value = false
+}
 </script>
 
 <template>
-  <div ref="root" class="presets" @keydown.esc.stop="open = false">
+  <div ref="root" class="presets" @keydown.esc="onEscape">
     <button
       class="presets-button"
       type="button"

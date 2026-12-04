@@ -49,7 +49,13 @@ function onDrop(item, ev) {
 </script>
 
 <template>
-  <ModalShell v-if="request" title="Download model files" aria-label="Download model files" @close="onClose">
+  <ModalShell
+    v-if="request"
+    title="Download model files"
+    aria-label="Download model files"
+    :dismissible="!downloading"
+    @close="onClose"
+  >
     <p class="mdl-intro">
       This feature runs a learned neural-network model in your browser. The model weights are
       <template v-if="anyDownload">downloaded ({{ totalMB }} MB) and</template>

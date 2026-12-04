@@ -1,4 +1,5 @@
 <script setup>
+import { closeUnlessDirty } from '../../../composables/useConfirmations.js'
 import { ref, computed, watch } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsField from '../ui/SettingsField.vue'
@@ -55,6 +56,23 @@ watch(
   { deep: true },
 )
 const detectedImages = computed(() => props.images.filter((i) => (i.fiducialDetections?.length ?? 0) > 0))
+
+// What the user typed, to ask before a close throws it away (applied, nothing is lost).
+const inputs = () =>
+  JSON.stringify([
+    source.value,
+    transform.value,
+    focalMm.value,
+    ppxMm.value,
+    ppyMm.value,
+    scanPitchMm.value,
+    marks.value,
+    slotMap.value,
+  ])
+const typed = inputs()
+function close() {
+  closeUnlessDirty(inputs() !== typed, () => emit('close'))
+}
 
 function draft() {
   if (source.value === 'batch') {
@@ -134,7 +152,7 @@ const blockReason = computed(() =>
 </script>
 
 <template>
-  <ModalShell title="Calibrate Fiducials" @close="emit('close')">
+  <ModalShell title="Calibrate Fiducials" @close="close">
     <WarnBox v-if="!detectedImages.length"
       >No accepted fiducial detections exist yet.
       <button class="link-btn" @click="emit('detect')">Detect fiducials first</button>.</WarnBox

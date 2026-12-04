@@ -63,11 +63,12 @@ const dialog = useDialogSettings('dem', {
 const settings = dialog.settings
 // A DTM has building- and tree-sized holes where non-ground points were removed,
 // so choosing Ground only turns on the enclosed-gap fill (and All points turns it
-// off again). The checkbox stays the user's after that.
+// off again). The checkbox stays the user's after that, and a preset that sets both
+// keeps its own fill.
 watch(
-  () => settings.value.points,
-  (p) => {
-    settings.value.fillHoles = p === 'ground'
+  () => [settings.value.points, settings.value.fillHoles],
+  ([p, fill], [p0, fill0]) => {
+    if (p !== p0 && fill === fill0) settings.value.fillHoles = p === 'ground'
   },
 )
 

@@ -70,10 +70,12 @@ const { baseId, activePreset, selectPreset } = usePresetSettings({
   cards: ORTHO_PRESET_META,
 })
 
-// Open on the first available surface rather than a dead default: with a mesh
-// built and no DEM, 'dem' would greet the user disabled.
+// Keep the remembered surface while it is there; otherwise open on the first available
+// one rather than a dead default (with a mesh built and no DEM, 'dem' would greet the
+// user disabled).
 const firstAvailable = props.surfaces.find((s) => s.available)
-if (firstAvailable) settings.value.surface = firstAvailable.id
+if (firstAvailable && !props.surfaces.find((s) => s.id === settings.value.surface)?.available)
+  settings.value.surface = firstAvailable.id
 
 const chosen = computed(() => props.surfaces.find((s) => s.id === settings.value.surface) ?? null)
 // A DEM surface carries the frame it was built in; only mesh/plane pick one here.

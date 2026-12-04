@@ -1,4 +1,5 @@
 <script setup>
+import { closeUnlessDirty } from '../../../composables/useConfirmations.js'
 import { confirmDialog } from '../../../composables/useConfirmations.js'
 import { computed, ref, watch } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
@@ -107,6 +108,10 @@ function applyRecipe() {
   })
   recipeDirty.value = false
   recipeDraft.value = workflowRecipeText(parsed)
+}
+// The × , Escape or a click beside the dialog: an edited recipe not applied yet asks first.
+function close() {
+  closeUnlessDirty(recipeDirty.value, () => emit('close'))
 }
 const hasEnabledBlocks = computed(() => workflow.value?.blocks.some((block) => block.enabled) ?? false)
 
@@ -337,7 +342,8 @@ function gateSummary(run) {
     height="860px"
     flush
     :scroll="false"
-    @close="emit('close')"
+    :dismissible="!running"
+    @close="close"
   >
     <div v-if="workflow" class="builder">
       <header class="builder-toolbar">
@@ -882,7 +888,7 @@ function gateSummary(run) {
       >
       <span class="footer-spacer"></span>
       <button v-if="running" type="button" class="btn danger" @click="emit('stop')">Stop workflow</button>
-      <button v-else type="button" class="btn" @click="emit('close')">Close</button>
+      <button v-else type="button" class="btn" @click="close">Close</button>
       <button
         v-if="!running && activeBlock"
         type="button"
