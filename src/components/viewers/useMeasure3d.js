@@ -10,6 +10,9 @@ import { cloudUnits, formatMeasure } from '../../core/products/cloudUnits.js'
 import { disposeObject } from './threeResources.js'
 import { msg } from '../../core/i18n/msg.js'
 
+// Two clicks on one spot within this time are a double-click.
+const DOUBLE_CLICK_MS = 500
+
 export function useMeasure3d({
   view,
   props,
@@ -134,7 +137,18 @@ export function useMeasure3d({
     return best && { pos: best.pos, cloudId: best.cloudId }
   }
 
+  // A double-click finishes the measurement (Viewer3D's dblclick → finishMeasure); its
+  // second click lands where the first did and is not a new point. Pointer events carry
+  // no click count, so it is told by place and time.
+  let lastClick = null
   function measureClick(e) {
+    const t = e.timeStamp,
+      again =
+        lastClick &&
+        t - lastClick.t < DOUBLE_CLICK_MS &&
+        Math.hypot(e.clientX - lastClick.x, e.clientY - lastClick.y) < 5
+    lastClick = again ? null : { t, x: e.clientX, y: e.clientY }
+    if (again) return
     const hit = surfaceHit(e)
     if (!hit) {
       measureNote.value = msg('view3d.measure.clickOnSurface')

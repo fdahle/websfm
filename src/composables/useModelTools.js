@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useReconstructionStore } from '../stores/useReconstructionStore.js'
 import { useProjectsStore } from '../stores/useProjectsStore.js'
@@ -132,6 +132,14 @@ export function useModelTools({ activateTab, editableClouds, meshClouds, runEdit
     const referenceId = alignReferences.value.find((c) => c.id !== sourceId)?.id ?? null
     alignPairs.value = { sourceId, referenceId, pairs: [], allowScale: false }
   }
+  // Points picked on one cloud mean nothing on another: a new Move or Onto cloud starts over.
+  watch(
+    () => [alignPairs.value?.sourceId, alignPairs.value?.referenceId],
+    ([src, onto], [src0, onto0]) => {
+      if (alignPairs.value && (src !== src0 || onto !== onto0) && alignPairs.value.pairs.length)
+        alignPairs.value.pairs = []
+    },
+  )
   function alignPick(position, cloudId) {
     const a = alignPairs.value
     const last = a.pairs[a.pairs.length - 1]

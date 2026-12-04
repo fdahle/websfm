@@ -519,6 +519,16 @@ describe('edit commands', () => {
       2.5,
       'cm',
     ])
+    // A mixed-case unit, as the Activity line writes it, in any case.
+    for (const typed of ['ftUS', 'ftus', 'FTUS']) {
+      runConsoleLine(`scalebar add "GCP 1" "Marker 1" 10 ${typed}`, env)
+      expect(env.edit).toHaveBeenLastCalledWith('scalebar', 'add', [
+        { id: 'g1', name: 'GCP 1' },
+        { id: 'm1', name: 'Marker 1' },
+        10,
+        'ftUS',
+      ])
+    }
   })
 
   it('say why a name does not resolve, and show the usage when arguments are missing', () => {

@@ -139,7 +139,8 @@ export function useCloudSelection({ view, container, cloudLayers, pointerPx, req
         : !layer ||
           layer.source.pos !== e.pos ||
           !layer.object.visible ||
-          (layer.object.geometry.index ?? null) !== e.index
+          // A LOD-drawn layer (a group, no geometry of its own) after the tool is left.
+          (layer.object.geometry?.index ?? null) !== e.index
       if (stale) {
         disposeSelectionOverlay(e)
         selections.delete(id)

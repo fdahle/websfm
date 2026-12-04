@@ -153,6 +153,14 @@ const setViewer = (el) => {
 const setMapViewer = (el) => {
   mapViewerRef.value = el
 }
+// An image tab's viewer, by the photo it shows. Picture ▸ Next swaps the photo in the
+// same viewer, so its entry under the photo it showed before goes.
+function setImageViewerRef(imageId, el) {
+  for (const id of Object.keys(imageViewerRefs))
+    if (id !== String(imageId) && el && imageViewerRefs[id] === el) delete imageViewerRefs[id]
+  if (el) imageViewerRefs[imageId] = el
+  else delete imageViewerRefs[imageId]
+}
 
 // The map is a large OpenLayers subtree. Mount it on first use, then retain it so
 // pan/zoom/layer state survives subsequent tab switches.
@@ -437,12 +445,7 @@ watch(activeTabId, (id) => {
         <ViewerImage
           v-if="tab.type === 'image' && imageById(tab.imageId)"
           v-show="activeTabId === tab.id"
-          :ref="
-            (el) => {
-              if (el) imageViewerRefs[tab.imageId] = el
-              else delete imageViewerRefs[tab.imageId]
-            }
-          "
+          :ref="(el) => setImageViewerRef(tab.imageId, el)"
           :image="imageById(tab.imageId)"
           :show-keypoints="showKeypointsFor(imageById(tab.imageId))"
           :show-mask="imageViewPrefs.showMask"

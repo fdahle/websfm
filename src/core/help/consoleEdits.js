@@ -328,9 +328,11 @@ export function parseEditArgs(edit, action, tokens, lists) {
       i += n
       out.push(n === 1 ? nums[0] : nums)
     } else if (kind === 'choice') {
-      const v = tokens[i++].toLowerCase()
-      if (!spec.options.includes(v)) return { error: `"${v}" is not one of ${spec.options.join(', ')}` }
-      out.push(v)
+      // Any case, kept as the option spells it (ftUS).
+      const v = tokens[i++]
+      const option = spec.options.find((o) => o.toLowerCase() === v.toLowerCase())
+      if (!option) return { error: `"${v}" is not one of ${spec.options.join(', ')}` }
+      out.push(option)
     } else if (kind === 'fields') {
       const fields = {}
       for (; i < tokens.length; i++) {

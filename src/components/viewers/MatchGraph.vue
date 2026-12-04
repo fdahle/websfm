@@ -118,6 +118,7 @@ function build() {
 // nodes with a known camera position at their (y-flipped, screen-space normalised)
 // location and seeds the rest near their pinned neighbours; force mode scatters all
 // nodes on a golden-angle spiral so the spring layout unfolds cleanly.
+const GEO_BOX = 1000
 function seedPositions() {
   const cx = W / 2,
     cy = H / 2
@@ -138,14 +139,17 @@ function seedPositions() {
     }
     const spanX = maxx - minx || 1,
       spanY = maxy - miny || 1
-    // Fit the position cloud into 80% of the world box (fitView zooms it further).
-    const s = Math.min((W * 0.8) / spanX, (H * 0.8) / spanY)
+    // Fit the position cloud into 80% of the world box (fitView zooms it further). A
+    // hidden tab has no size yet: lay out in a box of its own, fitView frames it later.
+    const bw = W || GEO_BOX,
+      bh = H || GEO_BOX
+    const s = Math.min((bw * 0.8) / spanX, (bh * 0.8) / spanY)
     for (const p of nodes) {
       const pos = props.nodePositions[p.uuid]
       if (pos) {
         // Flip northing so north is up (canvas y grows downward).
-        p.x = (pos.x - minx) * s + W * 0.1
-        p.y = (maxy - pos.y) * s + H * 0.1
+        p.x = (pos.x - minx) * s + bw * 0.1
+        p.y = (maxy - pos.y) * s + bh * 0.1
         p.pinned = true
       } else {
         p.pinned = false
@@ -227,6 +231,7 @@ function sync() {
 // across animation frames (see the RAF loop) so the main thread never blocks — the
 // graph visibly unfolds instead of freezing the whole page.
 function applyLayout() {
+  invalidate()
   build()
   if (nodes.length > GRID_THRESHOLD) {
     settleFrames = 200 // budget of ticks; the loop early-exits once it reaches rest
@@ -435,18 +440,20 @@ function zoomButton(factor) {
 // graph (captured on the wrapper), a data or selection change, a resize. Drawing every
 // frame cost ~0.3–1 s per frame at 200 k edges, for as long as the graph was open.
 let dirty = true
+// The loop runs only while there is something to draw or settle; a change restarts it.
 const invalidate = () => {
   dirty = true
+  if (!raf && ctx) raf = requestAnimationFrame(loop)
 }
 function loop() {
+  raf = null
   if (settleFrames > 0) {
     advanceSettle()
     dirty = true
   }
-  if (dirty) {
-    dirty = false
-    draw()
-  }
+  if (!dirty) return
+  dirty = false
+  draw()
   raf = requestAnimationFrame(loop)
 }
 
@@ -560,6 +567,8 @@ function edgeAt(x, y) {
 
 // ── Interaction ─────────────────────────────────────────────────────────────────
 function onDown(e) {
+  // Only the main button drags or pans: a right-click's mouseup goes to the context menu.
+  if (e.button !== 0) return
   const { x, y } = pos(e)
   const node = nodeAt(x, y)
   if (node) {
@@ -620,6 +629,7 @@ function onMove(e) {
 }
 
 function onUp(e) {
+  if (e.button !== 0) return
   if (dragNode) {
     dragNode = null
     if (dragMoved) return
@@ -687,7 +697,7 @@ onMounted(() => {
     invalidate()
   })
   ro.observe(wrapEl.value)
-  loop()
+  invalidate()
 })
 
 onBeforeUnmount(() => {
@@ -715,6 +725,20 @@ watch(
   },
 )
 watch([() => props.selectedPairId, () => props.hasSparse], invalidate)
+// New positions (an import, a restore) move a geographic layout with them.
+// The object is rebuilt on any photo change (useWorkspaceState), so only a moved position
+// counts: a drag made meanwhile stays.
+const samePositions = (a = {}, b = {}) => {
+  const ka = Object.keys(a)
+  if (ka.length !== Object.keys(b).length) return false
+  return ka.every((k) => b[k] && a[k].x === b[k].x && a[k].y === b[k].y)
+}
+watch(
+  () => props.nodePositions,
+  (now, before) => {
+    if (layoutMode.value === 'geo' && hasPositions.value && !samePositions(now, before)) applyLayout()
+  },
+)
 // Positions may arrive after the modal opens (poses import / restore); adopt a geo
 // layout the first time they show up.
 watch(hasPositions, (has) => {

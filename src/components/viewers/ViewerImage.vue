@@ -252,6 +252,11 @@ watch(
   drawOverlay,
 )
 watch([() => props.gcps, () => props.fiducialObs, () => props.fiducialMarks], drawOverlay, { deep: true })
+// Picture ▸ Next swaps the photo in this viewer: a menu opened on the last photo goes.
+watch(
+  () => props.image?.uuid,
+  () => closeMenu(),
+)
 
 // ── Overlay canvas ────────────────────────────────────────────────────────────
 

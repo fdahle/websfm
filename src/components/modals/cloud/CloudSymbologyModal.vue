@@ -26,7 +26,7 @@ const entries = computed(() => classEntries(props.cloud))
 for (const entry of entries.value) {
   draft.classes[entry.value] = { colour: entry.colour, visible: true, ...draft.classes[entry.value] }
 }
-const isScalar = computed(() => !['rgb', 'single', 'attribute:classification'].includes(draft.field))
+const isScalar = computed(() => !['rgb', 'single', 'texture', 'attribute:classification'].includes(draft.field))
 const automaticRange = computed(() => {
   if (!isScalar.value) return null
   if (draft.field === 'elevation' && draft.range === 'auto') {

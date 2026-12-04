@@ -102,6 +102,13 @@ const measurements = ref(null)
 const scale = ref(1)
 const tx = ref(0)
 const ty = ref(0)
+// The view's pan/zoom is in the preview grid's cells (product.width × height); a block-built
+// DEM's tiled layer is the full-resolution grid, so its scale is the view's times the ratio.
+const gpuScale = computed(() => {
+  const g = gpuMeta.value?.geoTransform?.scaleX,
+    v = desc.value?.geoTransform?.scaleX
+  return g > 0 && v > 0 ? (scale.value * v) / g : scale.value
+})
 const dragging = ref(false)
 const hover = ref(null)
 
@@ -261,8 +268,13 @@ function menuCopyPixel() {
 }
 function menuCopyWorld() {
   const r = menu.value?.read
-  // The ortho readout doesn't carry world coords, so recompute from the cell centre.
-  const w = r ? pixelToWorld(desc.value, r.px + 0.5, r.py + 0.5) : null
+  // A DEM readout carries its cell centre (in the full-resolution grid for a block-built
+  // DEM); the ortho readout doesn't, so recompute it from the preview cell.
+  const w = !r
+    ? null
+    : r.fx != null && r.fy != null
+      ? { x: r.fx, y: r.fy }
+      : pixelToWorld(desc.value, r.px + 0.5, r.py + 0.5)
   if (w) copyToClipboard(`${w.x}, ${w.y}`, 'coordinate')
   closeMenu()
 }
@@ -569,7 +581,7 @@ defineExpose({ fit, zoomBy, measureState, setMeasureTool, toggleSavedMeasurement
         v-if="gpuCapable"
         :product="gpuMeta"
         :file="gpuFile"
-        :scale="scale"
+        :scale="gpuScale"
         :tx="tx"
         :ty="ty"
         @ready="gpuReady = $event"
