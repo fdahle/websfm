@@ -216,6 +216,10 @@ export const useImagesStore = defineStore('images', () => {
     })
   }
 
+  // A restored photo whose files are still loading (restoreImages): its mask and depth
+  // preview are not on the record yet, only the saved flags.
+  const restoringRecord = (img) => img.loading && img.file == null
+
   function projectDocument(pid) {
     const proj = projects.projects.find((p) => p.id === pid)
     if (!proj) return null
@@ -245,10 +249,13 @@ export const useImagesStore = defineStore('images', () => {
           detectSettings: img.detectSettings ?? null,
           // Tools ▸ Images ▾ ▸ Image quality; absent ⇒ never measured.
           quality: img.quality ?? null,
-          hasMask: !!img.mask,
+          // A photo still restoring has not loaded its mask or depth preview yet; a save
+          // then (sensor auto-grouping during an open) keeps what its record said, or
+          // the next open would never load them.
+          hasMask: img.mask ? true : restoringRecord(img) ? !!img.hasMaskRecord : false,
           // The mask's content hash (Keep valid depth maps keys on it); absent ⇒ not known.
-          maskHash: img.mask ? (img.maskHash ?? null) : null,
-          hasDepth: !!img.depth,
+          maskHash: img.mask || (restoringRecord(img) && img.hasMaskRecord) ? (img.maskHash ?? null) : null,
+          hasDepth: img.depth ? true : restoringRecord(img) ? !!img.hasDepthRecord : false,
           sensorId: img.sensorId ?? null,
           groupId: img.groupId ?? null,
           // Disabled: left out of every later run (core/imageEnabled.js); absent ⇒ on.
@@ -727,6 +734,7 @@ export const useImagesStore = defineStore('images', () => {
       // Known before the mask itself loads: what a depth run keys the mask by.
       hasMaskRecord: !!record.hasMask,
       maskHash: record.maskHash ?? null,
+      hasDepthRecord: !!record.hasDepth,
       depth: null,
       // Filled on demand (a row in view) from images-derived/{uuid}.thumb — never at open.
       thumb: null,
