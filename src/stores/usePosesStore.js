@@ -319,6 +319,7 @@ export const usePosesStore = registerProjectStore(
     }
 
     async function syncExifPosesNow() {
+      if (restoringPoses) return 0
       const generation = ++exifSyncGeneration
       const projectId = projects.currentProjectId
       const projectCrs = currentCrs.value
@@ -611,7 +612,22 @@ export const usePosesStore = registerProjectStore(
       if (purge && isPersisting()) opfs.deletePoses(projects.currentProjectId).catch(() => {})
     }
 
+    // While restore reads poses.json the EXIF sync waits: the image list appears at
+    // once on an open and its sync would otherwise see no poses, derive EXIF ones and
+    // save them over the file before it is read (imported poses lost). restore runs the
+    // sync itself once the file is in.
+    let restoringPoses = 0
     async function restore({ projectId, projectData }) {
+      restoringPoses++
+      try {
+        await restoreNow({ projectId, projectData })
+      } finally {
+        restoringPoses--
+      }
+      if (projectId === projects.currentProjectId) await syncExifPoses()
+    }
+
+    async function restoreNow({ projectId, projectData }) {
       const projectCrs = projectData?.crs
       poses.value = []
       const data = await opfs.loadPoses(projectId)
@@ -629,7 +645,6 @@ export const usePosesStore = registerProjectStore(
         poses.value = data.poses.map(normalizePose)
       }
       resolveImageMatches()
-      await syncExifPoses()
       log(`Poses restored: ${poses.value.length}`, 'info', 'Poses')
     }
 

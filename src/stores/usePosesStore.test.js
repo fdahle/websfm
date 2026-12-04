@@ -5,6 +5,7 @@ import { useImagesStore } from './useImagesStore.js'
 import { usePosesStore } from './usePosesStore.js'
 import { useProjectsStore } from './useProjectsStore.js'
 import { useLog } from '../composables/useLog.js'
+import * as opfs from '../utils/opfs.js'
 
 describe('EXIF pose synchronization', () => {
   beforeEach(() => setActivePinia(createPinia()))
@@ -299,5 +300,64 @@ describe('EXIF pose synchronization', () => {
       accuracyPhi: 1.5,
       accuracyKappa: 1.5,
     })
+  })
+})
+
+describe('reopening a project with imported poses', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.restoreAllMocks()
+  })
+
+  // The image list appears at once on an open, and the EXIF sync follows it after a
+  // short debounce. Reading poses.json can take longer while a large project loads its
+  // photos and matches: a sync then saw no poses, added EXIF ones and saved them over
+  // the file not yet read, and the imported poses were gone if the read landed after.
+  it('writes nothing to poses.json before the restore has read it, and keeps the imported pose', async () => {
+    const projects = useProjectsStore()
+    projects.persistenceAvailable = true
+    projects.projects = [{ id: 'project-1', name: 'test', sceneType: 'aerial', crs: 'EPSG:4326' }]
+    projects.currentProjectId = 'project-1'
+    let finishRead
+    const read = new Promise((resolve) => (finishRead = resolve))
+    vi.spyOn(opfs, 'loadPoses').mockReturnValue(read)
+    const saves = []
+    vi.spyOn(opfs, 'savePoses').mockImplementation(async (_pid, doc) => {
+      saves.push(JSON.parse(JSON.stringify(doc)))
+    })
+    const images = useImagesStore()
+    const poses = usePosesStore()
+    const restoring = poses.restore({ projectId: 'project-1', projectData: { crs: 'EPSG:4326' } })
+    images.images = [
+      { id: 'image-1', uuid: 'uuid-1', name: 'a.jpg', meta: { gpsLat: 48, gpsLon: 9, gpsAlt: 120 } },
+      { id: 'image-2', uuid: 'uuid-2', name: 'b.jpg', meta: { gpsLat: 48.001, gpsLon: 9, gpsAlt: 120 } },
+    ]
+    // Past the EXIF sync's debounce, with poses.json still being read.
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(saves).toEqual([])
+
+    // The file holds an imported (RTK) pose for a.jpg.
+    finishRead({
+      crs: 'EPSG:4326',
+      poses: [
+        {
+          id: 'p-1',
+          imageId: 'image-1',
+          imageName: 'a.jpg',
+          source: 'imported',
+          x: 9.00001,
+          y: 48.00001,
+          z: 100.5,
+          enabled: true,
+        },
+      ],
+    })
+    await restoring
+    await vi.waitFor(() => expect(poses.poses).toHaveLength(2))
+    const a = poses.poses.find((p) => p.imageId === 'image-1')
+    expect(a).toMatchObject({ source: 'imported', z: 100.5 })
+    expect(poses.poses.find((p) => p.imageId === 'image-2')).toMatchObject({ source: 'exif' })
+    await vi.waitFor(() => expect(saves.length).toBeGreaterThan(0))
+    expect(saves.at(-1).poses.find((p) => p.imageId === 'image-1')).toMatchObject({ source: 'imported', z: 100.5 })
   })
 })
