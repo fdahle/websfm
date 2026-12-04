@@ -50,7 +50,7 @@ export async function chooseDepthBackend(settings, emit) {
       emit('log', [
         `Depth maps: backend = WebGPU${id ? ` (${id})` : ''}` +
           `${state.isFallback ? ' [software adapter]' : ''} — multi-source PatchMatch (experimental)`,
-        'warn',
+        'info',
         'Dense',
       ])
     } else {
