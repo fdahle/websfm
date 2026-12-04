@@ -4,6 +4,7 @@
 // and helpers, and `beginBatch` / `endBatch` / `bumpGeneration` its counters.
 import { toRaw } from 'vue'
 import * as opfs from '../../utils/opfs.js'
+import { matchRunClosing } from '../../core/features/matchSummary.js'
 import { canContinue, holdingWrites, journalKey, journalSettings, startJournal } from '../../core/runJournal.js'
 import {
   matchDescriptors,
@@ -1287,23 +1288,14 @@ export function createMatchAll({
       return
     }
     const meanRatio = stats.ratios.length ? stats.ratios.reduce((s, r) => s + r, 0) / stats.ratios.length : 0
-    log(
-      `${en(pairs.length)} pairs matched in ${((performance.now() - tRun) / 1000).toFixed(1)} s: ` +
-        `${en(stats.matched)} accepted` +
-        `${stats.weak ? `, ${en(stats.weak)} weak (PnP bridges)` : ''}` +
-        `, ${en(stats.rejected)} rejected, ${en(stats.skipped)} skipped` +
-        `${stats.gated ? `, ${en(stats.gated)} gated (subset pre-test)` : ''}` +
-        `${settings.filterStationary ? `; ${en(stats.stationary)} stationary putatives dropped` : ''}` +
-        `; ${en(stats.inliers)} inliers in all, mean inlier ratio ${meanRatio.toFixed(2)}` +
-        `${
-          stats.matched
-            ? `, ${stats.degenerate}/${pluralize(stats.matched, 'accepted pair')} H/F-degenerate ` +
-              `(${((100 * stats.degenerate) / stats.matched).toFixed(0)}% planar / pure-rotation)`
-            : ''
-        }`,
-      'success',
-      'Matching',
-    )
+    let failed = 0
+    for (const [a, b] of pairs) if (matchStore.value.get(pairId(a.uuid, b.uuid))?.status === 'error') failed++
+    const closing = matchRunClosing(pairs.length, stats, {
+      failed,
+      seconds: (performance.now() - tRun) / 1000,
+      filterStationary: !!settings.filterStationary,
+    })
+    log(closing.message, closing.level, 'Matching')
     if (stats.siblingMerged || stats.siblingAmbiguous) {
       log(
         `SIFT orientation siblings: ${pluralize(stats.siblingMerged, 'duplicate putative')} merged onto their dominant ` +
