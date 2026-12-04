@@ -180,6 +180,20 @@ export async function loadMatchIndex(projectId, indexKeys) {
   })
 }
 
+// A project saved before the packed document (format 1) kept one JSON file per pair,
+// matches/<idA>--<idB>.json. This version no longer reads them; the count lets the
+// match restore say so instead of opening the project without its matches in silence.
+export async function countLegacyPairFiles(projectId) {
+  try {
+    const dir = await getSubDir(projectId, 'matches')
+    let n = 0
+    for await (const name of dir.keys()) if (/--.+\.json$/.test(name)) n++
+    return n
+  } catch {
+    return 0
+  }
+}
+
 // The committed matches column of one generation, as a File (see loadMatchIndex).
 export async function loadMatchesFile(projectId, file) {
   return matchFileIn(await getSubDir(projectId, 'matches'), file)

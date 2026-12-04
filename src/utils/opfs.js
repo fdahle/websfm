@@ -49,6 +49,7 @@ export {
 } from './opfs/images.js'
 export {
   clearAllMatches,
+  countLegacyPairFiles,
   deleteDescriptors,
   deleteKeypoints,
   listKeypointFiles,

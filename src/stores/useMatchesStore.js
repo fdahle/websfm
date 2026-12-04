@@ -626,6 +626,19 @@ export const useMatchesStore = registerProjectStore(
           restored = []
           log(`The saved matches cannot be read (${err.message}) — run Match Features again`, 'error', 'Matching')
         }
+      } else {
+        // No match document: a project saved before it (format 1) may still hold one
+        // file per pair, which this version does not read. Say so rather than open the
+        // project as if it had never been matched.
+        const legacy = await opfs.countLegacyPairFiles(projectId)
+        if (generation !== restoreGeneration || projectId !== projects.currentProjectId) return
+        if (legacy > 0) {
+          log(
+            `The matches of ${legacy.toLocaleString('en')} ${legacy === 1 ? 'pair' : 'pairs'} were saved in an older layout this version no longer reads — run Match Features again`,
+            'warn',
+            'Matching',
+          )
+        }
       }
       matchStore.value = new Map(restored)
       if (restored.length > 0) log(`Matches restored: ${pluralize(restored.length, 'pair')}`, 'info', 'Matching')

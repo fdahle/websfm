@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useProjectsStore } from './useProjectsStore.js'
 import { useMatchesStore } from './useMatchesStore.js'
 import * as opfs from '../utils/opfs.js'
+import { useLog } from '../composables/useLog.js'
 import * as workers from '../workers/computeClient.js'
 import { packMatchDocument, toMatchArray } from '../core/features/matchStorage.js'
 import { keypointsFromObjects as K } from '../core/features/keypoints.js'
@@ -369,6 +370,36 @@ it('refuses an unreadable document instead of opening an empty graph silently', 
   const store = useMatchesStore()
   await store.restore({ projectId: 'match-test' })
   expect(store.matchStore.size).toBe(0)
+})
+
+// PRJ-20: a project from before the packed document (format 1) keeps one file per pair,
+// which this version no longer reads. It opens, and the log says to match again.
+it('says so when a project holds only per-pair match files of the old layout', async () => {
+  vi.spyOn(opfs, 'loadMatchIndex').mockResolvedValue(null)
+  vi.spyOn(opfs, 'countLegacyPairFiles').mockResolvedValue(1234)
+  const { entries } = useLog()
+  const store = useMatchesStore()
+  await store.restore({ projectId: 'match-test' })
+  expect(store.matchStore.size).toBe(0)
+  expect(entries.value.at(-1)).toMatchObject({
+    level: 'warn',
+    source: 'Matching',
+    message:
+      'The matches of 1,234 pairs were saved in an older layout this version no longer reads — run Match Features again',
+  })
+})
+
+it('says nothing of an old layout for a project never matched, or one with a match document', async () => {
+  const count = vi.spyOn(opfs, 'countLegacyPairFiles').mockResolvedValue(0)
+  const { entries } = useLog()
+  const before = entries.value.length
+  const store = useMatchesStore()
+  vi.spyOn(opfs, 'loadMatchIndex').mockResolvedValue(null)
+  await store.restore({ projectId: 'match-test' })
+  vi.spyOn(opfs, 'loadMatchIndex').mockResolvedValue(asIndex(commit(new Map())))
+  await store.restore({ projectId: 'match-test' })
+  expect(count).toHaveBeenCalledTimes(1) // not asked when the document is there
+  expect(entries.value.slice(before).some((e) => /older layout/.test(e.message))).toBe(false)
 })
 
 it('re-points at the copy when the file it read from went away (a storage move)', async () => {

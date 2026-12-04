@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import * as opfs from './opfs.js'
+import { getSubDir } from './opfs/base.js'
 
 // A minimal in-memory File System Access backend that reproduces the behaviour
 // this module's write queue exists for: Chromium stages a createWritable() in a
@@ -223,6 +224,17 @@ describe('write serialization', () => {
 })
 
 // The .websfm save archives each binary document under the lock its saves hold.
+describe('match files of the old layout', () => {
+  it('counts the per-pair files of a format-1 project, not the packed document', async () => {
+    const dir = await getSubDir('old', 'matches')
+    for (const name of ['a--b.json', 'a--c.json', 'matches.json', 'matches.json.0f3a.counts.bin']) {
+      await dir.getFileHandle(name, { create: true })
+    }
+    expect(await opfs.countLegacyPairFiles('old')).toBe(2)
+    expect(await opfs.countLegacyPairFiles('new')).toBe(0)
+  })
+})
+
 describe('binary documents as one unit', () => {
   it("names each document by its metadata path and its saves' lock", () => {
     expect(opfs.binaryDocumentLockKey('p', 'reconstruction.json')).toBe('reconstruction:p')
