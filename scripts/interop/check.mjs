@@ -221,6 +221,36 @@ for (const dir of exp.colmap.dirs) {
 }
 await rm(tmp, { recursive: true, force: true })
 
+// ── Metashape (local only: set METASHAPE_PYTHON to a python that imports Metashape) ──
+if (process.env.METASHAPE_PYTHON) {
+  console.log('== Metashape')
+  const r = spawnSync(process.env.METASHAPE_PYTHON, [join(here, 'check_metashape.py'), out], {
+    encoding: 'utf8',
+    env: { ...process.env, QT_QPA_PLATFORM: 'offscreen' },
+  })
+  const line = (r.stdout ?? '')
+    .trim()
+    .split('\n')
+    .filter((l) => l.startsWith('{'))
+    .at(-1)
+  const ms = line ? JSON.parse(line) : null
+  const m = exp.metashape
+  check(
+    ms && r.status === 0,
+    `Metashape: could not import the cameras: ${(r.stderr ?? '').trim().split('\n').slice(-2).join(' | ')} ${ms ? JSON.stringify(ms.missing) : ''}`,
+  )
+  if (ms) {
+    check(ms.cameras === m.labels.length, `Metashape: ${ms.cameras} cameras placed, expected ${m.labels.length}`)
+    // The lens is fitted to Metashape's model (fitRmsPx over the photo); a probe agrees
+    // within a few times that, and far below a pixel.
+    const tol = Math.max(0.01, 4 * m.fitRmsPx)
+    check(ms.maxPx <= tol, `Metashape: a point projects ${ms.maxPx} px from where WebSfM sees it (tolerance ${tol} px)`)
+    console.log(
+      `  metashape-cameras.xml: ${ms.cameras} cameras in Metashape ${ms.version}; ${ms.projections} projections within ${ms.maxPx.toExponential(1)} px of WebSfM's (lens fit ${m.fitRmsPx.toExponential(1)} px RMS)`,
+    )
+  }
+}
+
 if (fails.length) {
   console.log(`\nInterop check FAILED:\n  ${fails.join('\n  ')}`)
   process.exit(1)

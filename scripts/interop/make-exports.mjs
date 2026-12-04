@@ -27,6 +27,8 @@ import {
   serializeColmapModelBinParts,
 } from '../../src/core/io/colmapModel.js'
 import { deflateTile } from '../../src/workers/deflateTile.js'
+import { makePinholeToMark } from '../../src/core/sfm/displayFrame.js'
+import { fitMetashapeFrame, metashapeCameraFrames, buildMetashapeXml } from '../../src/core/io/metashapeXml.js'
 
 const repo = fileURLToPath(new URL('../../', import.meta.url))
 const out = resolve(process.argv[2] ?? 'interop-out')
@@ -307,6 +309,54 @@ expected.colmap = {
   observations: pts.length * cams.length,
   // One point and where each camera sees it: COLMAP's own projection must land there.
   probe: { xyz: pts[17].xyz, pixels: pts[17].views.map((v) => [v.x, v.y]) },
+}
+
+// ── Metashape XML: a Brown lens and three cameras, as Export ▸ SfM Project ▸ Metashape
+// XML writes them (composables/exports/metashape.js: the lens fitted to Metashape's
+// frame model, the camera frames, the document), and where WebSfM sees a few points ──
+{
+  const W = 4032,
+    H = 3024
+  const Km = { fx: 3000, fy: 3000, cx: 2015.5 + 12.3, cy: 1511.5 - 8.7 }
+  const dist = { k1: -0.08, k2: 0.05, k3: -0.01, p1: 0.0005, p2: -0.0003 }
+  const toMark = makePinholeToMark({ K: Km, dist })
+  const fit = fitMetashapeFrame(toMark, Km, W, H)
+  const camsM = [-0.25, 0.05, 0.3].map((a, i) => {
+    const R = rotY(a)
+    const C = [Math.sin(a) * -12, 0.3 * i - 0.3, -12 * Math.cos(a)]
+    return { label: `ms_${i}`, R, t: mulv(R, C).map((v) => -v) }
+  })
+  const frames = metashapeCameraFrames(camsM, null, null, null)
+  const xml = buildMetashapeXml({
+    sensors: [{ id: 0, label: 'phone', type: 'frame', width: W, height: H, calibration: fit.calibration }],
+    cameras: camsM.map((c, i) => ({ id: i, label: c.label, sensorId: 0, transform: frames.transforms[i] })),
+  })
+  await writeFile(join(out, 'metashape-cameras.xml'), xml)
+  // Points across the view, near the corners too (where the lens terms matter most).
+  const probes = []
+  for (const X of [
+    [0, 0, 0],
+    [2.5, 1.8, -0.5],
+    [-2.6, -1.9, 0.4],
+    [2.4, -1.7, 1],
+    [-2.2, 1.6, -1],
+    [0.8, -0.3, 2],
+  ]) {
+    const pixels = camsM.map((c) => {
+      const p = mulv(c.R, X).map((v, k) => v + c.t[k])
+      const m = toMark(Km.fx * (p[0] / p[2]) + Km.cx, Km.fy * (p[1] / p[2]) + Km.cy)
+      return [m.x, m.y]
+    })
+    probes.push({ X, pixels })
+  }
+  expected.metashape = {
+    file: 'metashape-cameras.xml',
+    width: W,
+    height: H,
+    labels: camsM.map((c) => c.label),
+    probes,
+    fitRmsPx: fit.rmsPx,
+  }
 }
 
 await writeFile(join(out, 'expected.json'), JSON.stringify(expected, null, 2))
