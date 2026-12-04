@@ -24,6 +24,7 @@ export default {
     saveTitle: 'Diese Messung im Projekt behalten',
     saveFirst: 'Schließen Sie die Messung zuerst ab',
     finish: 'Abschließen',
+    finishNeeds: 'Zuerst mindestens {n} Punkte setzen',
     clear: 'Leeren',
     clearTitle: 'Neu beginnen ({key})',
     saved: 'Gespeichert',

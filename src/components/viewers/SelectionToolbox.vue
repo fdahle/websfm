@@ -102,7 +102,7 @@ const recon = useReconstructionStore()
     </div>
     <div v-if="!sel.selectionCount" class="tb-hint">
       {{
-        sel.selectableLayers().length
+        sel.selectableCount
           ? t('view3d.select.hint', {
               shape: sel.selectTool === 'lasso' ? 'lasso' : 'rectangle',
               add: keyLabel('select3d.add'),

@@ -104,6 +104,7 @@ let perspCamera = null,
 
 // Independent cloud layers and shared camera frustums
 const cloudLayers = new Map()
+const selectableCount = ref(0)
 const legendLayers = ref([])
 let lastCameraMaps = []
 let knownCloudIds = new Set()
@@ -313,6 +314,7 @@ const measureBox = reactive({
   measureNote,
   measureResult,
   measureDone,
+  measurePts,
   saved3d,
   measurementsStore,
   fmt,
@@ -342,7 +344,7 @@ const selectionBox = reactive({
   assignClass,
   setAssignClass,
   ASSIGN_CLASSES,
-  selectableLayers,
+  selectableCount,
   exitSelection,
   clearSelection,
   commitSelection,
@@ -693,6 +695,8 @@ function setCloudLayers(clouds, { follow = false } = {}) {
   }
   updateClipping()
   pruneSelections()
+  // The layer map is not reactive: the Select toolbox reads this count instead.
+  selectableCount.value = selectableLayers().length
   requestRender()
 }
 
@@ -1040,6 +1044,12 @@ function setViewsOpen(on) {
 }
 const toggleViews = () => setViewsOpen(!viewsOpen.value)
 
+// Select and Measure take the same clicks: starting Select leaves Measure (starting
+// Measure leaves Select, useMeasure3d.toggleMeasureTool).
+watch(selectTool, (t) => {
+  if (t && measureTool.value) exitMeasure()
+})
+
 // Leave selecting and measuring (a run's live view keeps orbit and zoom only).
 function exitTools() {
   exitSelection()
@@ -1337,7 +1347,7 @@ onBeforeUnmount(() => {
     @pointercancel="
       (e) => {
         onRegionPointerUp(e)
-        onSelectPointerUp(e)
+        abortStroke(e)
       }
     "
   >

@@ -14,6 +14,7 @@ import { useLog } from './useLog.js'
 import { useProjectsStore } from '../stores/useProjectsStore.js'
 import { downloadBlob } from '../utils/download.js'
 import { fileSafe } from '../core/exportNames.js'
+import { render } from '../core/i18n/index.js'
 
 // The one command dispatch, lifted out of App.vue: every ribbon button, console
 // verb, viewer menu and interactive workflow block arrives here as a command id
@@ -64,6 +65,7 @@ export function useCommandDispatch({ tabs, viewers, view, map, tools, exports, r
     showMapGcps,
     mapLayersPanel,
     selectTool3d,
+    measureTool3d,
     mapGcpEdit,
     rasterGcpEdit,
     setPointSize,
@@ -348,9 +350,13 @@ export function useCommandDispatch({ tabs, viewers, view, map, tools, exports, r
       return
     }
     // Measure in 3D: the 3D view's own tool (before the raster measure-* prefix).
+    // Like Select: from another view it brings the 3D view forward still measuring;
+    // in the 3D view it leaves whichever measure tool is on, or starts with Distance.
     if (id === 'measure-3d') {
+      const fromElsewhere = activeView.value !== 'viewer'
       activateTab('viewer')
-      viewerRef.value?.toggleMeasureTool('distance')
+      if (fromElsewhere && measureTool3d.value) return
+      viewerRef.value?.toggleMeasureTool(measureTool3d.value ?? 'distance')
       return
     }
     const measureHost = activeView.value === 'map' ? mapViewerRef.value : activeProductViewer()
@@ -621,6 +627,11 @@ export function useCommandDispatch({ tabs, viewers, view, map, tools, exports, r
         const r = activeRasterTab.value
         const id = r?.rasterId ?? (r?.productId ? `product:${r.productId}` : null)
         if (!id) break
+        // The ribbon greys it with this reason; typed in the console it says it too.
+        if (!r.visible && r.mapBlocked) {
+          log(`"${r.name}" cannot go on the map: ${render(r.mapBlocked)}`, 'warn', 'Viewer')
+          break
+        }
         if (!r.visible) setMapLayerHidden(id, false)
         if (r.rasterId) setRasterVisible(r.rasterId, !r.visible)
         else setProductVisible(r.productId, !r.visible)

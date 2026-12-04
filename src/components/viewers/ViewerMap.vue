@@ -270,7 +270,9 @@ function onCtxSelect(id) {
     emit('add-gcp-at', { x: coord[0], y: coord[1] })
   } else if (id === 'copy-coords' && coord) {
     // Coordinates are in the project CRS (the map view projection).
-    copyToClipboard(`${coord[0].toFixed(3)}, ${coord[1].toFixed(3)}`, 'coordinate')
+    // Degrees to 6 decimals (about 0.1 m), metres and model units to 3.
+    const d = !isModel.value && crsInfo(props.crs).geographic ? 6 : 3
+    copyToClipboard(`${coord[0].toFixed(d)}, ${coord[1].toFixed(d)}`, 'coordinate')
   }
 }
 
@@ -547,7 +549,7 @@ async function build(keepView = null) {
   // Drag GCP markers to set their ground position (edit mode only). On drop, read
   // the new project-CRS coordinate straight off the geometry.
   ctx.gcpTranslate = new Translate({ layers: [ctx.gcpLayer] })
-  ctx.gcpTranslate.setActive(editMode.value)
+  ctx.gcpTranslate.setActive(editMode.value && !measuring.value)
   ctx.gcpTranslate.on('translateend', (e) => {
     e.features.forEach((f) => {
       const id = f.get('gcpId')
@@ -678,7 +680,8 @@ watch(
 )
 
 // Enable/disable marker dragging with edit mode.
-watch(editMode, (on) => ctx.gcpTranslate?.setActive(on))
+// A measuring tool owns the drag too: a GCP under a vertex must not move.
+watch([editMode, measuring], ([on, m]) => ctx.gcpTranslate?.setActive(on && !m))
 
 // While measuring, a quick second click adds a vertex — it must not zoom. Also
 // applied by build(): a rebuilt map comes with a fresh, active DoubleClickZoom.
@@ -803,8 +806,17 @@ defineExpose({
 </script>
 
 <template>
-  <div class="map-viewer" @contextmenu.prevent="onContextMenu">
-    <div class="map-body" @pointerleave="cursor = null">
+  <div class="map-viewer">
+    <div
+      class="map-body"
+      @contextmenu.prevent="onContextMenu"
+      @pointerleave="
+        () => {
+          cursor = null
+          hover = null
+        }
+      "
+    >
       <div ref="mapEl" class="ol-map" />
       <ViewerContextMenu :menu="ctxMenu" :items="ctxItems" @select="onCtxSelect" />
       <!-- Keyed by layer: a new target starts a fresh drawing (the tab does the same

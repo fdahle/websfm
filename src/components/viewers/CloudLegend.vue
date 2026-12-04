@@ -6,7 +6,14 @@ const groups = computed(() => groupCloudLegends(props.layers))
 const number = (value) => Number(value).toLocaleString(undefined, { maximumFractionDigits: 3 })
 </script>
 <template>
-  <aside v-if="groups.length" class="cloud-legend" aria-label="Point cloud legend" @pointerdown.stop @wheel.stop>
+  <aside
+    v-if="groups.length"
+    class="cloud-legend"
+    aria-label="Point cloud legend"
+    @pointerdown.stop
+    @wheel.stop
+    @dblclick.stop
+  >
     <h3>Legend</h3>
     <section v-for="layer in groups" :key="layer.id">
       <strong>{{ layer.legend.label }}</strong>

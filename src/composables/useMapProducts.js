@@ -307,13 +307,19 @@ export function useMapProducts() {
   }
 
   // Sync probe for the map status bar at a point in the MAP's coordinates: the
-  // topmost layer whose extent covers it — same contract as
-  // useExternalStore.probeRasterAt, which it falls through to on the CRS map. A
-  // computed product's planes are always in memory.
+  // topmost layer whose extent covers it, in the order View ▸ Map ▸ Layers stacks them
+  // (a reference raster may sit above the DEM) — same contract as
+  // useExternalStore.probeRasterAt, which reads a reference raster. A computed
+  // product's planes are always in memory.
   function probeAt(x, y) {
-    const layers = productMapLayers.value
+    const layers = rasterMapLayers.value
     for (let i = layers.length - 1; i >= 0; i--) {
       const layer = layers[i]
+      if (!layer.productId) {
+        const hit = external.probeRasterAt(x, y, hidden.value, layer.id)
+        if (hit) return hit
+        continue
+      }
       let rx = x,
         ry = y
       if (layer.offset) {
@@ -340,7 +346,7 @@ export function useMapProducts() {
       if (layer.kind === 'dem' && product.cog) return fullResolutionProbe(hit, product, rx, ry)
       return hit
     }
-    return mode.value === 'crs' ? external.probeRasterAt(x, y, hidden.value) : null
+    return null
   }
 
   // ── Measuring on the map ─────────────────────────────────────────────

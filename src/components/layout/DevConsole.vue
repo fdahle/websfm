@@ -242,6 +242,9 @@ const histCursor = ref(-1)
 function submitCommand() {
   const line = command.value.trim()
   if (!line) return
+  // A command answers on the pipeline channel (and an edit on Activity): show both,
+  // or a command typed while Activity is shown looks ignored.
+  if (activeTab.value === 'activity') activeTab.value = 'all'
   runLine(line)
   if (history.value[history.value.length - 1] !== line) {
     history.value.push(line)

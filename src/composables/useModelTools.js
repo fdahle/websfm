@@ -41,7 +41,17 @@ export function useModelTools({ activateTab, editableClouds, meshClouds, runEdit
     const box = positions ? regionFromPositions(positions) : null
     if (box) regionDraft.value = box
   }
+  // One 3D tool at a time: opening one closes the others (their picks would compete
+  // for the same click). WorkspaceView does the same between these and the 3D view's
+  // own Select and Measure.
+  function closeModelTools() {
+    regionEdit.value = false
+    orientEdit.value = false
+    orientPicking.value = null
+    alignPairs.value = null
+  }
   function openRegionTool() {
+    closeModelTools()
     activateTab('viewer')
     const saved = normalizeRegion(reconstructionStore.region)
     if (saved && reconstructionStore.regionState.active)
@@ -84,6 +94,7 @@ export function useModelTools({ activateTab, editableClouds, meshClouds, runEdit
     }) ?? [0, 0, 1]),
   ]
   function openOrientTool() {
+    closeModelTools()
     activateTab('viewer')
     const saved = normalizeOrientation(reconstructionStore.orientation)
     orientDraft.value =
@@ -126,6 +137,7 @@ export function useModelTools({ activateTab, editableClouds, meshClouds, runEdit
   const alignPairs = ref(null)
   const alignReferences = computed(() => [...editableClouds.value, ...meshClouds.value])
   function openAlignPairs() {
+    closeModelTools()
     activateTab('viewer')
     const sourceId =
       editableClouds.value.find((c) => c.id === selectedCloudId.value)?.id ?? editableClouds.value[0]?.id ?? null

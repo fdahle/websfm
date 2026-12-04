@@ -161,7 +161,8 @@ export function measureMenu() {
       guide: 'point-cloud-tools',
       label: 'Measure in 3D',
       icon: 'ruler',
-      needs: ['cloud'],
+      needs: ['cloudOrMesh'],
+      activeKey: 'measure3d',
       blurb: 'Distance, height and surface area picked on clouds and meshes',
     },
     {
@@ -169,7 +170,7 @@ export function measureMenu() {
       guide: 'cloud-distance',
       label: 'Distance to reference…',
       icon: 'distance',
-      needs: ['dense'],
+      needs: ['dense', 'residentCloud'],
       blurb: 'Per-point distance to another cloud or a mesh (change detection)',
     },
     {
@@ -177,7 +178,7 @@ export function measureMenu() {
       guide: 'point-cloud-tools',
       label: 'Section…',
       icon: 'section',
-      needs: ['dense'],
+      needs: ['dense', 'residentCloud'],
       blurb: 'Cut a thin slice and export it as a 2D profile',
     },
     {
@@ -807,7 +808,7 @@ export const TABS = [
                 guide: 'transform-cloud',
                 label: 'Align by point pairs…',
                 icon: 'align',
-                needs: ['dense'],
+                needs: ['dense', 'residentCloud'],
                 blurb: 'Pick ≥3 matching points in both clouds',
               },
               {
@@ -824,7 +825,7 @@ export const TABS = [
                 guide: 'estimate-normals',
                 label: 'Estimate normals…',
                 icon: 'normals',
-                needs: ['dense'],
+                needs: ['dense', 'residentCloud'],
                 blurb: 'Per-point normals, e.g. to mesh an imported cloud',
               },
               {
@@ -1212,7 +1213,7 @@ export const TABS = [
             tip: 'A point cloud or mesh as Cesium 3D Tiles',
             label: '3D Tiles',
             icon: 'layers',
-            needs: ['cloud'],
+            needs: ['cloudOrMesh'],
           },
           // Each aligned photo as a Georeference Annotation (core/io/allmaps.js).
           {
@@ -1484,87 +1485,110 @@ export const MAP_GROUP = {
 
 // ── Contextual tabs ───────────────────────────────────────────────────────────
 
+// A contextual tab's own commands act on the view in front: from the console (where
+// every command can be typed) they say so, instead of doing nothing elsewhere.
+function inView(groups, prefix, need) {
+  const tag = (c) =>
+    c.id?.startsWith(prefix) && !c.needs?.includes(need) ? { ...c, needs: [need, ...(c.needs ?? [])] } : c
+  return groups.map((g) => ({
+    ...g,
+    commands: g.commands.map((c) =>
+      c.pair ? { ...c, pair: c.pair.map(tag) } : c.menu ? { ...c, menu: c.menu.map(tag) } : tag(c),
+    ),
+  }))
+}
+
 export const PICTURE_TAB = {
   id: 'picture',
   label: 'Picture',
   contextual: true,
-  groups: [
-    {
-      label: 'Image',
-      commands: [
-        {
-          id: 'img-prev',
-          label: 'Previous',
-          icon: 'chevron-left',
-          tip: 'Show the previous photo in the image list',
-          shortcut: 'picture.prev',
-          disableKey: 'firstImage',
-        },
-        {
-          id: 'img-next',
-          label: 'Next',
-          icon: 'chevron-right',
-          tip: 'Show the next photo in the image list',
-          shortcut: 'picture.next',
-          disableKey: 'lastImage',
-        },
-        { id: 'img-show-info', label: 'Image\nInfo', icon: 'info' },
-        { id: 'img-remove', label: 'Remove', icon: 'remove', danger: true },
-      ],
-    },
-    {
-      label: 'View',
-      commands: [
-        { id: 'img-fit', label: 'Fit\nView', icon: 'fit-view' },
-        { id: 'img-zoom-in', label: 'Zoom\nIn', icon: 'zoom-in' },
-        { id: 'img-zoom-out', label: 'Zoom\nOut', icon: 'zoom-out' },
-      ],
-    },
-    {
-      label: 'Toggles',
-      commands: [
-        {
-          id: 'img-toggle-keypoints',
-          label: 'Keypoints',
-          // With keypoints detected, the button counts them (`countKey` of the image view).
-          countLabel: 'KP\n{n}',
-          countKey: 'kpCount',
-          icon: 'keypoints',
-          activeKey: 'showKeypoints',
-          disableKey: 'kpNotDone',
-        },
-        { id: 'img-toggle-mask', label: 'Mask', icon: 'mask', activeKey: 'showMask', disableKey: 'noMask' },
-        { id: 'img-toggle-depth', label: 'Depth', icon: 'depth', activeKey: 'showDepth', disableKey: 'noDepth' },
-        { id: 'img-toggle-gcps', label: 'GCPs', icon: 'map-pin', activeKey: 'showGcps', disableKey: 'noGcps' },
-        {
-          id: 'img-toggle-residuals',
-          label: 'Residuals',
-          icon: 'target',
-          activeKey: 'showResiduals',
-          needs: ['sparse'],
-        },
-        { id: 'img-toggle-fiducials', label: 'Fiducials', icon: 'target', activeKey: 'showFiducials', filmOnly: true },
-      ],
-    },
-    // A mode on the photo in front, beside its Mask toggle (ONE HOME PER TOOL);
-    // brush/eraser/rect/invert/undo live in the floating MaskToolbar over the image.
-    // Edit GCPs is Reconstruct ▸ Georeferencing's own command, offered here too.
-    {
-      label: 'Edit',
-      commands: [
-        {
-          id: 'img-mask-edit',
-          guide: 'masks',
-          tip: 'Paint the mask of this photo',
-          label: 'Edit\nMask',
-          icon: 'pencil',
-          activeKey: 'maskEdit',
-          needs: ['imageView'],
-        },
-        EDIT_GCPS_TAB,
-      ],
-    },
-  ],
+  groups: inView(
+    [
+      {
+        label: 'Image',
+        commands: [
+          {
+            id: 'img-prev',
+            label: 'Previous',
+            icon: 'chevron-left',
+            tip: 'Show the previous photo in the image list',
+            shortcut: 'picture.prev',
+            disableKey: 'firstImage',
+          },
+          {
+            id: 'img-next',
+            label: 'Next',
+            icon: 'chevron-right',
+            tip: 'Show the next photo in the image list',
+            shortcut: 'picture.next',
+            disableKey: 'lastImage',
+          },
+          { id: 'img-show-info', label: 'Image\nInfo', icon: 'info' },
+          { id: 'img-remove', label: 'Remove', icon: 'remove', danger: true },
+        ],
+      },
+      {
+        label: 'View',
+        commands: [
+          { id: 'img-fit', label: 'Fit\nView', icon: 'fit-view' },
+          { id: 'img-zoom-in', label: 'Zoom\nIn', icon: 'zoom-in' },
+          { id: 'img-zoom-out', label: 'Zoom\nOut', icon: 'zoom-out' },
+        ],
+      },
+      {
+        label: 'Toggles',
+        commands: [
+          {
+            id: 'img-toggle-keypoints',
+            label: 'Keypoints',
+            // With keypoints detected, the button counts them (`countKey` of the image view).
+            countLabel: 'KP\n{n}',
+            countKey: 'kpCount',
+            icon: 'keypoints',
+            activeKey: 'showKeypoints',
+            disableKey: 'kpNotDone',
+          },
+          { id: 'img-toggle-mask', label: 'Mask', icon: 'mask', activeKey: 'showMask', disableKey: 'noMask' },
+          { id: 'img-toggle-depth', label: 'Depth', icon: 'depth', activeKey: 'showDepth', disableKey: 'noDepth' },
+          { id: 'img-toggle-gcps', label: 'GCPs', icon: 'map-pin', activeKey: 'showGcps', disableKey: 'noGcps' },
+          {
+            id: 'img-toggle-residuals',
+            label: 'Residuals',
+            icon: 'target',
+            activeKey: 'showResiduals',
+            needs: ['sparse'],
+          },
+          {
+            id: 'img-toggle-fiducials',
+            label: 'Fiducials',
+            icon: 'target',
+            activeKey: 'showFiducials',
+            filmOnly: true,
+          },
+        ],
+      },
+      // A mode on the photo in front, beside its Mask toggle (ONE HOME PER TOOL);
+      // brush/eraser/rect/invert/undo live in the floating MaskToolbar over the image.
+      // Edit GCPs is Reconstruct ▸ Georeferencing's own command, offered here too.
+      {
+        label: 'Edit',
+        commands: [
+          {
+            id: 'img-mask-edit',
+            guide: 'masks',
+            tip: 'Paint the mask of this photo',
+            label: 'Edit\nMask',
+            icon: 'pencil',
+            activeKey: 'maskEdit',
+            needs: ['imageView'],
+          },
+          EDIT_GCPS_TAB,
+        ],
+      },
+    ],
+    'img-',
+    'imageView',
+  ),
 }
 
 // The raster counterpart of PICTURE_TAB. Both provenances offer the same object
@@ -1581,41 +1605,50 @@ export function rasterTab(r) {
     id: 'raster',
     label: isOrtho ? 'Orthophoto' : 'DEM',
     contextual: true,
-    groups: [
-      {
-        label: 'View',
-        commands: [
-          { id: 'raster-fit', label: 'Fit\nView', icon: 'fit-view' },
-          { id: 'raster-zoom-in', label: 'Zoom\nIn', icon: 'zoom-in' },
-          { id: 'raster-zoom-out', label: 'Zoom\nOut', icon: 'zoom-out' },
-        ],
-      },
-      r?.imported
-        ? {
-            label: 'Reference',
-            commands: [
-              { id: 'raster-download', label: 'Download', icon: 'download' },
-              { id: 'raster-style', label: 'Style…', icon: 'settings' },
-              { id: 'raster-toggle-map', label: 'In\nLayers', icon: 'layers', activeKey: 'rasterVisible' },
-              { id: 'raster-remove', label: 'Remove', icon: 'remove', danger: true },
-              // Place GCPs off the reference (A-5). Not on a computed product: control
-              // read off a product of the same photos would be circular.
-              EDIT_GCPS_TAB,
-            ],
-          }
-        : {
-            label: isOrtho ? 'Orthophoto' : 'DEM',
-            commands: [
-              // The Reconstruct / Export commands themselves, relabelled.
-              // `labelId`: the relabel's own catalogue key (core/help/ribbonText.js).
-              { ...(isOrtho ? GEN_ORTHO : GEN_DEM), label: 'Rebuild', labelId: 'raster-rebuild' },
-              { ...(isOrtho ? EXPORT_ORTHO : EXPORT_DEM), label: 'Export', labelId: 'raster-export', icon: 'download' },
-              { id: 'raster-symbology', label: 'Symbology…', icon: 'settings' },
-              { id: 'raster-toggle-map', label: 'In\nLayers', icon: 'layers', activeKey: 'rasterVisible' },
-              { id: 'raster-remove', label: 'Remove', icon: 'remove', danger: true },
-            ],
-          },
-    ],
+    groups: inView(
+      [
+        {
+          label: 'View',
+          commands: [
+            { id: 'raster-fit', label: 'Fit\nView', icon: 'fit-view' },
+            { id: 'raster-zoom-in', label: 'Zoom\nIn', icon: 'zoom-in' },
+            { id: 'raster-zoom-out', label: 'Zoom\nOut', icon: 'zoom-out' },
+          ],
+        },
+        r?.imported
+          ? {
+              label: 'Reference',
+              commands: [
+                { id: 'raster-download', label: 'Download', icon: 'download' },
+                { id: 'raster-style', label: 'Style…', icon: 'settings' },
+                { id: 'raster-toggle-map', label: 'In\nLayers', icon: 'layers', activeKey: 'rasterVisible' },
+                { id: 'raster-remove', label: 'Remove', icon: 'remove', danger: true },
+                // Place GCPs off the reference (A-5). Not on a computed product: control
+                // read off a product of the same photos would be circular.
+                EDIT_GCPS_TAB,
+              ],
+            }
+          : {
+              label: isOrtho ? 'Orthophoto' : 'DEM',
+              commands: [
+                // The Reconstruct / Export commands themselves, relabelled.
+                // `labelId`: the relabel's own catalogue key (core/help/ribbonText.js).
+                { ...(isOrtho ? GEN_ORTHO : GEN_DEM), label: 'Rebuild', labelId: 'raster-rebuild' },
+                {
+                  ...(isOrtho ? EXPORT_ORTHO : EXPORT_DEM),
+                  label: 'Export',
+                  labelId: 'raster-export',
+                  icon: 'download',
+                },
+                { id: 'raster-symbology', label: 'Symbology…', icon: 'settings' },
+                { id: 'raster-toggle-map', label: 'In\nLayers', icon: 'layers', activeKey: 'rasterVisible' },
+                { id: 'raster-remove', label: 'Remove', icon: 'remove', danger: true },
+              ],
+            },
+      ],
+      'raster-',
+      'rasterView',
+    ),
   }
 }
 

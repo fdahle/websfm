@@ -40,7 +40,13 @@ export const NEED_CHECKS = {
   sparseGeoref: { ok: (s) => !!s.sparseGeoreferenced, reason: 'Georeference the sparse model first' },
   depthMaps: { ok: (s) => s.depthMapCount > 0, reason: 'Compute depth maps first' },
   cloud: { ok: (s) => s.cloudReady, reason: 'Build a point cloud first' },
+  cloudOrMesh: { ok: (s) => s.cloudReady || s.meshReady, reason: 'Build a point cloud or a mesh first' },
   dense: { ok: (s) => s.denseReady, reason: 'Build a dense cloud first' },
+  // The tools that need every point in memory; a streamed cloud works through a crop.
+  residentCloud: {
+    ok: (s) => s.editableCloudCount > 0,
+    reason: 'Needs a dense cloud in memory: crop the streamed cloud first',
+  },
   twoClouds: { ok: (s) => s.editableCloudCount >= 2, reason: 'Needs at least two dense clouds' },
   mesh: { ok: (s) => s.meshReady, reason: 'Build a mesh first' },
   dem: { ok: (s) => s.demReady, reason: 'Build a DEM first' },
@@ -94,6 +100,7 @@ export const NEED_CHECKS = {
   // Tools that act on the view in front (`frontView`: 'image' | 'map' | 'viewer' |
   // 'raster' | ''). A mode belongs to one view, so the tool says which one it needs.
   imageView: { ok: (s) => s.frontView === 'image', reason: 'Open an image first' },
+  rasterView: { ok: (s) => s.frontView === 'raster', reason: 'Open a DEM, an orthophoto or a reference raster first' },
   outdated: {
     ok: (s) => s.outdatedCount > 0,
     reason: 'Nothing is outdated: every product is built on the current model',

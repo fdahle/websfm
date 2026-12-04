@@ -38,6 +38,8 @@ export function useViewState({ mapMode, mapFrame }) {
   // toolbox: the 3D selection tool and the turntable (both reported up by Viewer3D),
   // and map GCP editing.
   const selectTool3d = ref(null) // null | 'rect' | 'lasso'
+  // Measure in 3D's tool, reported up the same way: null | 'distance' | 'polyline' | 'area'.
+  const measureTool3d = ref(null)
   const turntable3d = ref(false)
   // The 3D view's orthographic camera (View ▸ Camera ▸ Orthographic), reported up too.
   const ortho3d = ref(false)
@@ -70,6 +72,7 @@ export function useViewState({ mapMode, mapFrame }) {
     cameraScale: cameraScale.value,
     selectRect: selectTool3d.value === 'rect',
     selectLasso: selectTool3d.value === 'lasso',
+    measure3d: !!measureTool3d.value,
     turntable: turntable3d.value,
     ortho: ortho3d.value,
     savedViews: savedViews3d.value,
@@ -89,6 +92,7 @@ export function useViewState({ mapMode, mapFrame }) {
     showMapGcps,
     mapLayersPanel,
     selectTool3d,
+    measureTool3d,
     turntable3d,
     ortho3d,
     savedViews3d,

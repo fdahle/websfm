@@ -25,6 +25,7 @@ export default {
     saveTitle: 'Keep this measurement with the project',
     saveFirst: 'Finish the measurement first',
     finish: 'Finish',
+    finishNeeds: 'Place at least {n} points first',
     clear: 'Clear',
     clearTitle: 'Start again ({key})',
     saved: 'Saved',

@@ -94,7 +94,17 @@ const KINDS = ['distance', 'polyline', 'area']
       >
         {{ t('view3d.measure.save') }}
       </button>
-      <button v-if="!m.measureDone && m.measureTool !== 'distance'" class="tb-textbtn" @click="m.finishMeasure()">
+      <button
+        v-if="!m.measureDone && m.measureTool !== 'distance'"
+        class="tb-textbtn"
+        :disabled="m.measurePts.length < (m.measureTool === 'area' ? 3 : 2)"
+        :title="
+          m.measurePts.length < (m.measureTool === 'area' ? 3 : 2)
+            ? t('view3d.measure.finishNeeds', { n: m.measureTool === 'area' ? 3 : 2 })
+            : null
+        "
+        @click="m.finishMeasure()"
+      >
         {{ t('view3d.measure.finish') }}
       </button>
       <button

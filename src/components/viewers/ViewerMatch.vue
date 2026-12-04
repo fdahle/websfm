@@ -257,7 +257,9 @@ function drawOverlay() {
   const kpsB = props.keypointsB
   const pairs = pairList.value
 
-  if (!li?.naturalWidth || !ri?.naturalWidth || !pairs.length || !kpsA?.length || !kpsB?.length) return
+  // A pair with no direct matches can still share tie points through other photos.
+  if (!li?.naturalWidth || !ri?.naturalWidth || (!pairs.length && !indirectPairs.value.length)) return
+  if (!kpsA?.length || !kpsB?.length) return
 
   const lNW = li.naturalWidth,
     lNH = li.naturalHeight

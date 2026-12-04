@@ -9,6 +9,7 @@ import { productMapBlocker } from '../core/products/productLayers.js'
 import * as opfs from '../utils/opfs.js'
 import { askConfirm } from './useConfirmations.js'
 import { useLog } from './useLog.js'
+import { msg } from '../core/i18n/msg.js'
 
 // Raster tabs, lifted out of App.vue: the computed DEM / orthophoto and imported
 // reference rasters as tabs (open, rename, remove, style), the raster in front for
@@ -223,6 +224,9 @@ export function useRasterTabs({ tabs, openRasterImport }) {
         // Band math has something to choose (>3 bands or deeper than 8-bit).
         styleable: !!r?.styleable,
         measure,
+        // In Layers: a raster without a CRS or a preview has no place on the map (the
+        // Layers panel's reason). An unresolved CRS is tried again on each click.
+        mapBlocked: r && !r.visible && (!r.crs || !r.previewDataUrl) ? msg('mapLayers.unplaced') : null,
       }
     }
     return null

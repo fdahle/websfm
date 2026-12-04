@@ -206,11 +206,12 @@ export function createRasterSampling({
   // `loaded:false` and the caller offers to load it.
   // → { id, name, kind, loaded, value } | null
   // `skip`: ids not to answer for (layers the Layers panel hides), or null.
-  function probeRasterAt(x, y, skip = null) {
+  // `only`: probe that one raster (the map's own stack decides which is on top).
+  function probeRasterAt(x, y, skip = null, only = null) {
     const list = mapRasters.value
     for (let i = list.length - 1; i >= 0; i--) {
       const meta = list[i]
-      if (skip?.has(meta.id)) continue
+      if (skip?.has(meta.id) || (only != null && meta.id !== only)) continue
       const coords = toRasterCoords(meta, x, y)
       if (!coords) continue
       const [rx, ry] = coords

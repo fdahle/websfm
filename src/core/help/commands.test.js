@@ -92,6 +92,34 @@ describe('guardReason', () => {
   })
 })
 
+describe('what each tool needs', () => {
+  const reason = (id, state) => consoleReason(getCommand(id), state)
+  // Measure in 3D and 3D Tiles take a mesh as well as a cloud.
+  it('lets a mesh-only project measure in 3D and export 3D Tiles', () => {
+    const meshOnly = { ...READY, projectReady: true, cloudReady: false, meshReady: true, frontView: 'viewer' }
+    expect(reason('measure-3d', meshOnly)).toBe('')
+    expect(reason('export-tiles3d', meshOnly)).toBe('')
+    expect(reason('measure-3d', { ...meshOnly, meshReady: false })).toBe('Build a point cloud or a mesh first')
+  })
+  // A streamed dense cloud has no points in memory for these.
+  it('asks for a crop when the only dense cloud is streamed', () => {
+    const streamed = { ...READY, projectReady: true, denseReady: true, editableCloudCount: 0 }
+    for (const id of ['cloud-distance', 'cloud-section', 'align-points', 'estimate-normals']) {
+      expect(reason(id, streamed)).toBe('Needs a dense cloud in memory: crop the streamed cloud first')
+      expect(reason(id, { ...streamed, editableCloudCount: 1 })).toBe('')
+      expect(reason(id, { ...streamed, denseReady: false })).toBe('Build a dense cloud first')
+    }
+  })
+  // The Picture and raster tabs' own commands act on the tab in front.
+  it('names the view a contextual command needs', () => {
+    const map = { ...READY, projectReady: true, frontView: 'map' }
+    expect(reason('img-fit', map)).toBe('Open an image first')
+    expect(reason('img-fit', { ...map, frontView: 'image' })).toBe('')
+    expect(reason('raster-fit', map)).toBe('Open a DEM, an orthophoto or a reference raster first')
+    expect(reason('raster-toggle-map', { ...map, frontView: 'raster' })).toBe('')
+  })
+})
+
 describe('completions', () => {
   it('returns invocations sharing the prefix, sorted', () => {
     const c = completions('de')

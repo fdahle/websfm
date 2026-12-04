@@ -285,10 +285,13 @@ export function useCloudSelection({ view, container, cloudLayers, pointerPx, req
   }
 
   // Esc during a stroke: drop it; the pointerup that follows finds nothing.
-  function abortStroke() {
+  // Escape, or a cancelled pointer (`e`: a touch taken over by the browser), drops the
+  // shape being drawn without selecting.
+  function abortStroke(e) {
     if (!drawing) return false
     drawing = null
     drawShape.value = null
+    if (e) container.value?.releasePointerCapture?.(e.pointerId)
     return true
   }
 

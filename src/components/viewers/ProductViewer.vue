@@ -544,13 +544,13 @@ defineExpose({ fit, zoomBy, measureState, setMeasureTool, toggleSavedMeasurement
     <div
       ref="container"
       class="viewport"
-      :class="{ grabbing: dragging, checker: kind === 'ortho', measuring: measurements?.active }"
+      :class="{ grabbing: dragging, checker: kind === 'ortho', measuring: measurements?.active, placing: editingGcps }"
       @wheel="onWheel"
       @mousedown="onMouseDown"
       @mousemove="onMouseMove"
       @mouseup="onMouseUp"
       @mouseleave="onMouseLeave"
-      @dblclick="!measurements?.active && fit()"
+      @dblclick="!measurements?.active && !editingGcps && fit()"
       @contextmenu="onContextMenu"
     >
       <!-- The preview PNG is downsampled (≤1024 px) for a large imported raster, so
@@ -727,7 +727,8 @@ defineExpose({ fit, zoomBy, measureState, setMeasureTool, toggleSavedMeasurement
 .viewport.grabbing {
   cursor: grabbing;
 }
-.viewport.measuring:not(.grabbing) {
+.viewport.measuring:not(.grabbing),
+.viewport.placing:not(.grabbing) {
   cursor: crosshair;
 }
 .viewport.checker {

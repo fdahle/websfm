@@ -145,6 +145,7 @@ function isHidden(cmd) {
 
 // Keys answered by the View tab's display state rather than the image view.
 const VIEW_KEYS = new Set([
+  'measure3d',
   'showCameras',
   'showGrid',
   'showLegend',

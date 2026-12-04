@@ -6,7 +6,7 @@ const positions = new Map()
 </script>
 
 <script setup>
-import { ref, computed, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { keyLabel } from '../../utils/shortcutLabels.js'
 
 // The shell every interactive tool's floating toolbox uses (mask editing, point
@@ -79,7 +79,10 @@ function startDrag(e) {
   window.addEventListener('mouseup', onDragUp)
 }
 function onHeaderDown(e) {
-  if (e.button === 0) startDrag(e)
+  // The × and any control in the header's slot are clicked, not dragged.
+  if (e.button !== 0 || e.target.closest?.('button,input,select,a,label')) return
+  e.preventDefault()
+  startDrag(e)
 }
 function onCardDown(e) {
   if (e.button !== 1) return
@@ -98,7 +101,28 @@ function onDragUp() {
   window.removeEventListener('mousemove', onDragMove)
   window.removeEventListener('mouseup', onDragUp)
 }
-onBeforeUnmount(onDragUp)
+// A remembered place may lie outside a view that has since grown smaller (a smaller
+// window, the console opened): keep at least the title bar in reach.
+function keepInView() {
+  const parent = card.value?.offsetParent
+  if (!pos.value || !parent) return
+  const x = Math.min(Math.max(0, parent.clientWidth - 40), pos.value.x)
+  const y = Math.min(Math.max(0, parent.clientHeight - 24), pos.value.y)
+  if (x !== pos.value.x || y !== pos.value.y) pos.value = { x, y }
+}
+let resizeObserver = null
+onMounted(() => {
+  keepInView()
+  const parent = card.value?.offsetParent
+  if (parent && typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(keepInView)
+    resizeObserver.observe(parent)
+  }
+})
+onBeforeUnmount(() => {
+  onDragUp()
+  resizeObserver?.disconnect()
+})
 </script>
 
 <template>
@@ -114,7 +138,7 @@ onBeforeUnmount(onDragUp)
     @dblclick.stop
     @contextmenu.stop.prevent
   >
-    <div class="ft-header" @mousedown.prevent="onHeaderDown">
+    <div class="ft-header" @mousedown="onHeaderDown">
       <span class="ft-title">{{ title }}</span>
       <slot name="header" />
       <button v-if="closable" class="ft-close" :title="closeHint" :aria-label="closeHint" @click="emit('close')">

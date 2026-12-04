@@ -74,6 +74,7 @@ const {
   showMapGcps,
   mapLayersPanel,
   selectTool3d,
+  measureTool3d,
   turntable3d,
   ortho3d,
   savedViews3d,
@@ -266,6 +267,21 @@ watch(viewerRef, () => {
   scenePending = true
   if (activeTabId.value === 'viewer') flushScene()
 })
+// One 3D tool at a time (useModelTools closes Region, Orient and Align by point pairs
+// among themselves): opening one of those leaves the 3D view's Select and Measure,
+// and starting Select or Measure closes them (the Viewer3D handlers in the template).
+function closeModelTools() {
+  regionEdit.value = false
+  orientEdit.value = false
+  orientPicking.value = null
+  alignPairs.value = null
+}
+watch(
+  () => regionEdit.value || orientEdit.value || !!alignPairs.value,
+  (open) => {
+    if (open) viewerRef.value?.exitTools?.()
+  },
+)
 // The live view stays usable during the run (ProgressModal's spotlight), for looking
 // only: a tool left open would put its toolbox, and its Delete or Export, within reach.
 watch(
@@ -273,10 +289,7 @@ watch(
   (live) => {
     if (!live) return
     viewerRef.value?.exitTools?.()
-    regionEdit.value = false
-    orientEdit.value = false
-    orientPicking.value = null
-    alignPairs.value = null
+    closeModelTools()
   },
 )
 watch(activeTabId, (id) => {
@@ -326,6 +339,13 @@ watch(activeTabId, (id) => {
         @select-tool="
           (t) => {
             selectTool3d = t
+            if (t) closeModelTools()
+          }
+        "
+        @measure-tool="
+          (t) => {
+            measureTool3d = t
+            if (t) closeModelTools()
           }
         "
         @turntable="

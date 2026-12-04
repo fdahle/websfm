@@ -79,7 +79,9 @@ export default {
     sparse: 'Zuerst das Sparse-Modell erstellen',
     depthMaps: 'Zuerst Tiefenkarten berechnen',
     cloud: 'Zuerst eine Punktwolke erstellen',
+    cloudOrMesh: 'Zuerst eine Punktwolke oder ein Mesh erstellen',
     dense: 'Zuerst eine dichte Punktwolke erstellen',
+    residentCloud: 'Braucht eine dichte Punktwolke im Speicher: die gestreamte Punktwolke zuerst zuschneiden',
     twoClouds: 'Braucht mindestens zwei dichte Punktwolken',
     mesh: 'Zuerst ein Mesh erstellen',
     dem: 'Zuerst ein DEM erstellen',
@@ -104,6 +106,7 @@ export default {
     fiducialMarks: 'Noch keine Fiducials der Kamera — in der Sensortabelle eingeben oder die Fiducials kalibrieren',
     crsMap: 'Die Karte zeigt den Modellrahmen, der keine CRS-Positionen hat — Modellrahmen ausschalten',
     imageView: 'Zuerst ein Bild öffnen',
+    rasterView: 'Zuerst ein DEM, ein Orthofoto oder ein Referenzraster öffnen',
     outdated: 'Nichts ist veraltet: Alle Produkte sind auf dem aktuellen Modell gebaut',
     gcpView: 'Ein Foto, ein Referenzraster oder die Karte in einem CRS-Rahmen öffnen (nicht im Modellrahmen)',
     measureHost:

@@ -503,8 +503,10 @@ function toggleSaved() {
   showSaved.value = !showSaved.value
 }
 function pick(x, y) {
-  if (tool.value === 'pan' || unavailable.value || stale.value) return false
+  if (tool.value === 'pan' || unavailable.value) return false
+  // A finished measurement, a stale saved one too, gives way to a new one (the hint says so).
   if (finished.value) reset()
+  if (stale.value) return false
   const w = props.view.fromScreen(x, y)
   if (onMap.value) {
     if (w && lonLatOf(w)) vertices.value.push({ x: w.x, y: w.y })
@@ -822,7 +824,10 @@ defineExpose({ pick, active: computed(() => tool.value !== 'pan'), state, setToo
       class="measure-panel saved-panel"
       aria-label="Saved measurements"
       @mousedown.stop
+      @pointerdown.stop
       @dblclick.stop
+      @wheel.stop
+      @contextmenu.stop
     >
       <header class="mp-head">
         <span class="mp-title">Saved measurements</span>

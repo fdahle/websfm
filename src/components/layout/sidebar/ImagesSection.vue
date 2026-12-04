@@ -570,7 +570,8 @@ function ctxRemove() {
 const ROW_PX = 24
 const DETAIL_ROW_PX = 20
 function detailLines(img) {
-  return 4 + (filmSensor(img) ? 1 : 0) + (sidebar.hasSparse ? 1 : 0)
+  // One per detail-row in the card below.
+  return 4 + (footprintSet.value ? 1 : 0) + (filmSensor(img) ? 1 : 0) + (sidebar.hasSparse ? 1 : 0)
 }
 function rowHeight(row) {
   return row.kind === 'details' ? 8 + DETAIL_ROW_PX * detailLines(row.img) + 4 : ROW_PX
