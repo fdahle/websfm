@@ -1,4 +1,5 @@
 <script setup>
+import { uiLocale } from '../../../composables/useI18n.js'
 import { prefGet, prefSet } from '../../../utils/localPrefs.js'
 // Help ▸ What's New: CHANGELOG.md, newest release first. Releases that shipped
 // since this browser last looked are marked New and open; the rest are folded.
@@ -84,7 +85,7 @@ function entriesHtml(r) {
 
 function formatDate(iso) {
   if (!iso) return ''
-  return new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+  return new Date(`${iso}T12:00:00`).toLocaleDateString(uiLocale(), { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 function onBodyClick(e) {
@@ -141,7 +142,7 @@ function onBodyClick(e) {
         class="link-btn wn-source"
         href="https://github.com/fdahle/websfm/blob/main/CHANGELOG.md"
         target="_blank"
-        rel="noopener"
+        rel="noopener noreferrer"
         >CHANGELOG.md on GitHub</a
       >
       <button class="btn" @click="emit('close')">Close</button>

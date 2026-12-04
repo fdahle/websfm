@@ -160,7 +160,7 @@ function onBodyClick(e) {
               <ol>
                 <li v-for="r in activeRefs" :key="r.key">
                   {{ r.text }}
-                  <a v-if="r.url" :href="r.url" target="_blank" rel="noopener">{{
+                  <a v-if="r.url" :href="r.url" target="_blank" rel="noopener noreferrer">{{
                     r.url.replace(/^https:\/\//, '')
                   }}</a>
                 </li>

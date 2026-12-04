@@ -76,7 +76,9 @@ const gpsUrl = computed(() => {
       </template>
     </dl>
 
-    <a v-if="gpsUrl" class="map-link" :href="gpsUrl" target="_blank" rel="noopener"> Open location in map ↗ </a>
+    <a v-if="gpsUrl" class="map-link" :href="gpsUrl" target="_blank" rel="noopener noreferrer">
+      Open location in map ↗
+    </a>
   </ModalShell>
 </template>
 

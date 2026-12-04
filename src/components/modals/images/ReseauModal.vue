@@ -97,7 +97,7 @@ async function run() {
     if (usable && calibration) {
       sensorsStore.setFiducialCalibration(sensor.value.id, calibration)
       showToast('Reseau calibration applied', {
-        detail: `${usable} of ${pluralize(perImage.length, 'scan')} — run Sparse Reconstruction again`,
+        detail: `${usable} of ${pluralize(perImage.length, 'scan')} — run Sparse Model again`,
       })
     } else {
       showToast('No reseau found', {

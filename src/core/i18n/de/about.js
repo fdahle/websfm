@@ -10,7 +10,7 @@ export default {
     licenses: 'Lizenzen',
   },
   lede:
-    'Eine vollständige Photogrammetrie-Pipeline — Detektion, Matching, dünne und dichte Rekonstruktion, Mesh ' +
+    'Eine vollständige Photogrammetrie-Pipeline — Detektion, Matching, Sparse-Modell und dichte Punktwolke, Mesh ' +
     'und Orthophotos —, die ganz in Ihrem Browser läuft. Kein Server, kein Upload: Ihre Bilder verlassen Ihren ' +
     'Rechner nie.',
   github: 'GitHub',

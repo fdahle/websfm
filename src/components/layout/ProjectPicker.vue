@@ -4,6 +4,7 @@ const sizeCache = new Map()
 </script>
 
 <script setup>
+import { uiLocale } from '../../composables/useI18n.js'
 import { useModalStackEntry } from '../../composables/useModalStack.js'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { FOLDER_BROWSERS, isFolderProject } from '../../core/io/folderProject.js'
@@ -173,7 +174,7 @@ function formatDate(iso) {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
   const sameYear = d.getFullYear() === new Date().getFullYear()
-  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
+  return d.toLocaleDateString(uiLocale(), { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
 }
 
 // The version that made a project is worth a glance only when it is not this one.
@@ -283,7 +284,7 @@ onBeforeUnmount(() => {
           </li>
           <li v-if="!projects.length" class="project-empty">No projects yet.</li>
         </ul>
-        <button class="primary-btn" @click="emit('new')">+ New project</button>
+        <button class="primary-btn" @click="emit('new')">+ New project…</button>
       </section>
 
       <section class="picker-open">

@@ -9,7 +9,7 @@ import { useReconstructionStore } from '../stores/useReconstructionStore.js'
 import { useSensorsStore } from '../stores/useSensorsStore.js'
 import { useUiSettings } from './useUiSettings.js'
 import { pluralize } from '../core/textFormat.js'
-import { t } from './useI18n.js'
+import { t, uiLocale } from './useI18n.js'
 
 // Confirm-before-destroy for every irreversible user action, lifted out of App.vue.
 //
@@ -233,7 +233,7 @@ export function useConfirmations({ closeTabForImage, closeTabForRaster, removeGc
     if (!count) return
     askConfirm({
       title: 'Remove matches?',
-      message: `Remove all ${count.toLocaleString()} match pair${count === 1 ? '' : 's'}? Existing sparse clouds are kept, but reconstruction cannot be rerun until the images are matched again. This can't be undone.`,
+      message: `Remove all ${count.toLocaleString(uiLocale())} match pair${count === 1 ? '' : 's'}? Existing sparse clouds are kept, but reconstruction cannot be rerun until the images are matched again. This can't be undone.`,
       confirmLabel: 'Remove',
       onConfirm: () => matchesStore.clear({ purge: true }),
     })

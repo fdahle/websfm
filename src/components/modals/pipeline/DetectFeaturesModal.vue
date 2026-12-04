@@ -524,9 +524,9 @@ provideStepLayout('detect-features')
         keypoints and the matches on them are replaced.
       </p>
       <WarnBox v-if="selectionMix">
-        The other images were detected with <strong>{{ selectionMix }}</strong>: with
-        <strong>{{ detector }}</strong> these would not match them (descriptors of different kinds). Choose
-        {{ selectionMix }}, or detect every image again.
+        The other images were detected with <strong>{{ detectorLabel(selectionMix) }}</strong>: with
+        <strong>{{ detectorLabel(detector) }}</strong> these would not match them (descriptors of different kinds).
+        Choose {{ detectorLabel(selectionMix) }}, or detect every image again.
       </WarnBox>
       <WarnBox v-if="inModel">
         {{ inModel }} of them {{ inModel === 1 ? 'is' : 'are' }} in the sparse model. New features no longer match what
@@ -559,8 +559,8 @@ provideStepLayout('detect-features')
     <WarnBox v-if="restrictedModel">
       {{ learnedLabel }}'s pretrained weights are licensed for
       <strong>non-commercial research only</strong>
-      (<a :href="restrictedModel.licenseUrl" target="_blank" rel="noopener">license</a>), so WebSfM does not ship them —
-      you supply the file once when you first run it. ALIKED and DISK are freely licensed alternatives.
+      (<a :href="restrictedModel.licenseUrl" target="_blank" rel="noopener noreferrer">license</a>), so WebSfM does not
+      ship them — you supply the file once when you first run it. ALIKED and DISK are freely licensed alternatives.
     </WarnBox>
 
     <WarnBox v-if="isLearned && !isChromium">

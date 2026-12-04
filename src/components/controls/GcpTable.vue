@@ -507,8 +507,8 @@ function onPositionInput(gcp, axis, e) {
     </table>
 
     <div v-else class="empty">
-      No ground control points — click "Add GCP" above, or import a GCP file. Mark image positions by right-clicking in
-      an image tab.
+      No ground control points — click "+ Add control" or "+ Add marker" above, or import a GCP file. Mark image
+      positions by right-clicking in an image tab.
     </div>
   </div>
 </template>

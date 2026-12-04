@@ -110,7 +110,7 @@ export default {
     outdated: 'Nichts ist veraltet: Alle Produkte sind auf dem aktuellen Modell gebaut',
     gcpView: 'Ein Foto, ein Referenzraster oder die Karte in einem CRS-Rahmen öffnen (nicht im Modellrahmen)',
     measureHost:
-      'Die Karte, ein DEM oder ein Orthofoto öffnen (im Model Frame ein DEM oder Orthofoto auf der Karte zeigen)',
+      'Die Karte, ein DEM oder ein Orthofoto öffnen (im Modellrahmen ein DEM oder Orthofoto auf der Karte zeigen)',
   },
   reason: {
     comingSoon: 'Demnächst',

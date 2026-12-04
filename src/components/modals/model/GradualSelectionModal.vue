@@ -1,4 +1,5 @@
 <script setup>
+import { uiLocale } from '../../../composables/useI18n.js'
 import { computed, onMounted, ref } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import WarnBox from '../ui/WarnBox.vue'
@@ -50,7 +51,7 @@ function run() {
   <ModalShell title="Gradual Selection" @close="emit('close')">
     <SettingsGroup title="Source">
       <p class="source-line">
-        <strong>{{ cloud.name }}</strong> · {{ cloud.points.length.toLocaleString() }} points
+        <strong>{{ cloud.name }}</strong> · {{ cloud.points.length.toLocaleString(uiLocale()) }} points
       </p>
     </SettingsGroup>
     <SettingsStep step="1" title="Select tie points" :effect="effects.select">

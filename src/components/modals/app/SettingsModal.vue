@@ -552,7 +552,7 @@ function keepValid(e, set, stored) {
               <span class="setting-desc">
                 <I18nText k="settings.satellite.desc">
                   <template #terms="{ text }">
-                    <a :href="SATELLITE.terms" target="_blank" rel="noopener">{{ text }}</a>
+                    <a :href="SATELLITE.terms" target="_blank" rel="noopener noreferrer">{{ text }}</a>
                   </template>
                 </I18nText>
               </span>

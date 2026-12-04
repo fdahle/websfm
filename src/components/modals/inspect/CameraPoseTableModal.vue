@@ -1,4 +1,5 @@
 <script setup>
+import { uiLocale } from '../../../composables/useI18n.js'
 import { computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import { useTableSort } from '../../../composables/useTableSort.js'
@@ -39,7 +40,7 @@ const subtitle = computed(
 
 function show(value) {
   if (!Number.isFinite(value)) return '—'
-  return Number(value).toLocaleString(undefined, {
+  return Number(value).toLocaleString(uiLocale(), {
     useGrouping: false,
     maximumSignificantDigits: 12,
   })

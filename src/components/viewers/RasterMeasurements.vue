@@ -1,4 +1,5 @@
 <script setup>
+import { uiLocale } from '../../composables/useI18n.js'
 import { confirmDialog } from '../../composables/useConfirmations.js'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import Icon from '../Icon.vue'
@@ -336,8 +337,8 @@ const VOLUME_ERRORS = {
   'polygon': 'Add at least three vertices.',
 }
 const num = (v, digits = 2) =>
-  v.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits })
-const fmtVolume = (v) => `${v.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${volumeUnit.value}`
+  v.toLocaleString(uiLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
+const fmtVolume = (v) => `${v.toLocaleString(uiLocale(), { maximumFractionDigits: 2 })} ${volumeUnit.value}`
 
 const zRange = computed(() => {
   let lo = Infinity,
@@ -431,7 +432,7 @@ const baseResult = computed(() => {
         [diff ? 'Loss (below the reference)' : 'Fill (below base)', fmtVolume(v.fill)],
         ['Base', base],
         ['Area', `${num(area.value ?? 0)} ${unit.value}²`],
-        ['DEM coverage', `${(v.coverage * 100).toFixed(1)}% of ${v.insideCells.toLocaleString()} cells`],
+        ['DEM coverage', `${(v.coverage * 100).toFixed(1)}% of ${v.insideCells.toLocaleString(uiLocale())} cells`],
         ...(v.sampleStep > 1 ? [['Sampled', `1 cell in ${v.sampleStep}×${v.sampleStep} (an estimate)`]] : []),
       ],
       warn: [
@@ -594,7 +595,7 @@ function recordValue(r) {
   if (r.kind === 'volume') {
     if (!r.volume || r.volume.error) return '—'
     const v = volumeUnitLabel({ horizontal: u, vertical: r.verticalUnit || u })
-    return `${r.volume.net.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${v}`
+    return `${r.volume.net.toLocaleString(uiLocale(), { maximumFractionDigits: 2 })} ${v}`
   }
   return `${num(r.distance)} ${u}`
 }

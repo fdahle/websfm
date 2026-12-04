@@ -104,12 +104,12 @@ const tabs = ['about', 'credits', 'references', 'licenses']
     <div v-show="tab === 'about'" class="pane">
       <p class="lede">{{ t('about.lede') }}</p>
       <div class="chips">
-        <a class="chip" href="https://github.com/fdahle/websfm" target="_blank" rel="noopener">
+        <a class="chip" href="https://github.com/fdahle/websfm" target="_blank" rel="noopener noreferrer">
           <Icon name="link" /> {{ t('about.github') }}
         </a>
         <!-- Report a problem, as the bottom-right bug button (which Settings can hide). -->
         <button class="chip" @click="reportProblem"><Icon name="bug" /> {{ t('about.reportBug') }}</button>
-        <a class="chip" :href="licenseUrl" target="_blank" rel="noopener">
+        <a class="chip" :href="licenseUrl" target="_blank" rel="noopener noreferrer">
           <Icon name="file" /> {{ t('about.mitLicense') }}
         </a>
       </div>
@@ -121,7 +121,7 @@ const tabs = ['about', 'credits', 'references', 'licenses']
       <p class="lede">{{ t('about.creditsLede') }}</p>
       <ul class="ack-list">
         <li v-for="a in ACKNOWLEDGMENTS" :key="a.name" class="ack-item">
-          <a :href="a.url" target="_blank" rel="noopener" class="ack-name">{{ a.name }}</a>
+          <a :href="a.url" target="_blank" rel="noopener noreferrer" class="ack-name">{{ a.name }}</a>
           <span class="ack-note">{{ a.note }}</span>
         </li>
       </ul>
@@ -133,7 +133,9 @@ const tabs = ['about', 'credits', 'references', 'licenses']
       <ol class="ref-list" @click="onReferencesClick">
         <li v-for="r in references" :key="r.key">
           {{ r.text }}
-          <a v-if="r.url" :href="r.url" target="_blank" rel="noopener">{{ r.url.replace(/^https:\/\//, '') }}</a>
+          <a v-if="r.url" :href="r.url" target="_blank" rel="noopener noreferrer">{{
+            r.url.replace(/^https:\/\//, '')
+          }}</a>
           <div v-if="r.usedFor.length" class="ref-use">
             {{ t('about.usedFor') }}
             <template v-for="(g, i) in r.usedFor" :key="g.id"
@@ -148,7 +150,7 @@ const tabs = ['about', 'credits', 'references', 'licenses']
     <div v-show="tab === 'licenses'" class="pane">
       <p class="lede">
         {{ t('about.licensesLede') }}
-        <a :href="noticesTxtUrl" target="_blank" rel="noopener">{{ noticesTxtName }}</a>
+        <a :href="noticesTxtUrl" target="_blank" rel="noopener noreferrer">{{ noticesTxtName }}</a>
       </p>
       <p v-if="noticesFailed" class="lic-note">
         {{ t('about.noticesFailed') }}
@@ -160,7 +162,7 @@ const tabs = ['about', 'credits', 'references', 'licenses']
         <div v-if="g.note" class="lic-note">{{ g.note }}</div>
         <div v-for="it in g.items" :key="`${it.name}@${it.version}`" class="lic-item">
           <div class="lic-row">
-            <a :href="it.url" target="_blank" rel="noopener" class="lic-name">{{ it.name }}</a>
+            <a :href="it.url" target="_blank" rel="noopener noreferrer" class="lic-name">{{ it.name }}</a>
             <span v-if="it.version" class="lic-ver">{{ it.version }}</span>
             <span class="lic-badge">{{ it.license }}</span>
           </div>

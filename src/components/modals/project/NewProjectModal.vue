@@ -131,7 +131,7 @@ function submit() {
       <span class="crs-hint">{{
         sceneType === 'object'
           ? 'Object-capture projects have no coordinate system — scale is set manually.'
-          : 'Working CRS for the map, GCPs and cameras. You can change it later in Settings.'
+          : 'Working CRS for the map, GCPs and cameras. You can change it later in Project Settings.'
       }}</span>
     </div>
 

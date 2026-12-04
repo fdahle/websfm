@@ -1,4 +1,5 @@
 <script setup>
+import { uiLocale } from '../../../composables/useI18n.js'
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
@@ -66,7 +67,7 @@ const countLabel = (cloud) => (cloud.kind === 'mesh' ? 'Triangles' : 'Points')
 
 function fmtCreated(ts) {
   if (!ts) return '—'
-  return new Date(ts).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })
+  return new Date(ts).toLocaleString(uiLocale(), { dateStyle: 'short', timeStyle: 'short' })
 }
 
 // Inline rename. Only one cloud edits at a time.
@@ -169,15 +170,15 @@ function fromMenu(fn) {
       </div>
       <div class="detail-row">
         <span class="detail-label">{{ countLabel(cloud) }}</span>
-        <span class="detail-value">{{ pointCount(cloud).toLocaleString() }}</span>
+        <span class="detail-value">{{ pointCount(cloud).toLocaleString(uiLocale()) }}</span>
       </div>
       <div v-if="cloud.kind === 'mesh'" class="detail-row">
         <span class="detail-label">Vertices</span>
-        <span class="detail-value">{{ (cloud.nVerts ?? 0).toLocaleString() }}</span>
+        <span class="detail-value">{{ (cloud.nVerts ?? 0).toLocaleString(uiLocale()) }}</span>
       </div>
       <div v-if="cloud.kind === 'sparse'" class="detail-row">
         <span class="detail-label">Tie-points</span>
-        <span class="detail-value">{{ tiePointCount(cloud).toLocaleString() }}</span>
+        <span class="detail-value">{{ tiePointCount(cloud).toLocaleString(uiLocale()) }}</span>
       </div>
       <div class="detail-row">
         <span class="detail-label">Created</span>

@@ -25,7 +25,7 @@ const markdown = new Marked({
       }
       // Only web and mail links leave the app; anything else (javascript:, data:) is text.
       if (!/^(https?:|mailto:)/i.test(href ?? '')) return text
-      return `<a href="${escapeAttr(href)}" target="_blank" rel="noopener">${text}</a>`
+      return `<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer">${text}</a>`
     },
     image({ href, title, text }) {
       const svg = themedSvg(href, text, title)

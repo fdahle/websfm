@@ -1,4 +1,5 @@
 <script setup>
+import { uiLocale } from '../../../composables/useI18n.js'
 import { computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'
@@ -47,7 +48,7 @@ const dialog = useDialogSettings('mesh', MESH_DEFAULTS)
 const settings = dialog.settings
 const { id: sourceId, item: source } = useSourcePick(() => props.sources, { initialId: props.defaultSourceId })
 const sourceLabel = (s) =>
-  `${s.name} — ${s.count.toLocaleString()} points` +
+  `${s.name} — ${s.count.toLocaleString(uiLocale())} points` +
   (s.derived ? ' · edited' : '') +
   (s.imported ? ' · imported' : '') +
   statusTags(s)

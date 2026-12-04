@@ -41,7 +41,7 @@ brings them back.
 
 ## 3 · Reconstruct
 Run [Detect Features](guide:detect-features), [Match Features](guide:match-features),
-then [Sparse Reconstruction](guide:sparse-reconstruction). Check the sparse model: the
+then [Sparse Model](guide:sparse-reconstruction). Check the sparse model: the
 cameras should follow the expected path and the points resemble the scene without
 detached clusters. Open the [Quality Report](guide:quality-report) and fix missing
 images, weak links or poor calibration now. The
@@ -55,7 +55,7 @@ products are marked [outdated](help:main-product). **Tools ▸ Model ▾ ▸ Ori
 levels an object and sets its origin.
 
 ## 5 · Make the result
-Build [Depth Maps](guide:depth-maps) and a [Dense Cloud](guide:dense-cloud), then:
+Build [Depth Maps](guide:depth-maps) and a [dense cloud](guide:dense-cloud), then:
 - a [Mesh](guide:mesh) for a continuous 3D surface;
 - a [DEM](guide:dem) for a gridded elevation surface;
 - an [Orthophoto](guide:orthophoto) for scale-correct overhead imagery (needs depth maps

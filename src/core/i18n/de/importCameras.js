@@ -5,7 +5,7 @@ export default {
   header: 'Erste Zeile ist eine Kopfzeile',
   focalUnit: 'Brennweite in',
   unit: { mm: 'mm', px: 'Pixel' },
-  sourceCrs: 'Quell-KBS dieser Positionen',
+  sourceCrs: 'Quell-CRS dieser Positionen',
   datum: 'Höhenbezug',
   datumTip:
     'Worauf sich die Höhen beziehen. RTK- und GNSS-Empfänger liefern ellipsoidische Höhen, sofern kein ' +
@@ -44,7 +44,7 @@ export default {
   sensors: '{n, plural, one {# Sensor} other {# Sensoren}}',
   poses: '{n, plural, one {# Pose} other {# Posen}}',
   heightUnit: 'Höheneinheit',
-  heightUnits: { crs: 'Wie X und Y des KBS', m: 'Meter', ft: 'Fuß', ftUS: 'US Survey Feet' },
+  heightUnits: { crs: 'Wie X und Y des CRS', m: 'Meter', ft: 'Fuß', ftUS: 'US Survey Feet' },
   north: 'Winkel ab',
   northGrid: 'Gitternord',
   northTrue: 'Geografisch Nord',

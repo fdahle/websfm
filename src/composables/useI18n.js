@@ -39,6 +39,9 @@ export function setLanguage(id) {
 }
 
 export const t = (key, params) => render(msg(key, params), locale.value)
+// The UI language as a locale for toLocaleString / toLocaleDateString: numbers and dates
+// on screen follow the app's language, not the operating system's.
+export const uiLocale = () => locale.value
 export const tx = (m) => render(m, locale.value)
 export const txAll = (obj) => renderAll(obj, locale.value)
 export const txRich = (m, extraTags) => renderRich(m, locale.value, undefined, extraTags)

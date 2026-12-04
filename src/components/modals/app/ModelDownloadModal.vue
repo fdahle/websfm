@@ -70,7 +70,9 @@ function onDrop(item, ev) {
         </div>
         <div v-if="item.license" class="mdl-license">
           License:
-          <a v-if="item.licenseUrl" :href="item.licenseUrl" target="_blank" rel="noopener">{{ item.license }}</a>
+          <a v-if="item.licenseUrl" :href="item.licenseUrl" target="_blank" rel="noopener noreferrer">{{
+            item.license
+          }}</a>
           <template v-else>{{ item.license }}</template>
         </div>
         <div v-if="item.userSupplied" class="mdl-byo" @dragover.prevent.stop @drop.prevent.stop="onDrop(item, $event)">
@@ -82,7 +84,7 @@ function onDrop(item, ev) {
             </p>
             <ol class="mdl-steps">
               <li>
-                <a :href="item.sourceUrl" target="_blank" rel="noopener">Download {{ item.sourceFile }}</a>
+                <a :href="item.sourceUrl" target="_blank" rel="noopener noreferrer">Download {{ item.sourceFile }}</a>
                 from its publisher.
               </li>
               <li>

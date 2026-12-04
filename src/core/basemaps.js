@@ -40,7 +40,7 @@ export const SATELLITE = {
   // placeholder tiles, so OL upsamples level 19 instead.
   maxZoom: 19,
   attributions:
-    'Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> — Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community',
+    'Tiles © <a href="https://www.esri.com" target="_blank" rel="noopener noreferrer">Esri</a> — Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community',
   // World Imagery is under the Esri Master License Agreement, not an open
   // licence, so Settings lets a user swap in a provider they hold a licence or
   // API key for (custom tile source below).
@@ -82,7 +82,7 @@ export const TERRAIN = {
   // OL upsamples the level-13 hillshade instead.
   maxZoom: 13,
   attributions:
-    'Elevation: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Mapzen Terrain Tiles</a> (USGS, NASA SRTM, NOAA ETOPO1 and others)',
+    'Elevation: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener noreferrer">Mapzen Terrain Tiles</a> (USGS, NASA SRTM, NOAA ETOPO1 and others)',
 }
 
 // True when the CRS's area reaches a pole without crossing the equator — a polar

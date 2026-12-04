@@ -73,7 +73,7 @@ async function analyse() {
         `Video analysis: ${props.file.name} — ${result.length} samples every ${step.toFixed(3)} s in ` +
           `${((performance.now() - t0) / 1000).toFixed(1)} s; travel ${result.at(-1)?.travel.toFixed(2) ?? 0} frame widths` +
           `${fast ? `, ${pluralize(fast, 'sample')} moving faster than the tracker follows` : ''}` +
-          `${lost ? `, ${pluralize(pluralize(lost, 'cut'), 'or lost view')}` : ''}`,
+          `${lost ? `, ${pluralize(lost, 'cut or lost view')}` : ''}`,
         'info',
         'Import',
       )
@@ -459,7 +459,7 @@ function run() {
     <template #footer>
       <button class="btn" @click="emit('close')">Cancel</button>
       <button class="btn btn-primary" :disabled="!canRun" :title="runTitle" @click="run">
-        Extract {{ times.length || '' }} frame{{ times.length === 1 ? '' : 's' }}
+        {{ times.length ? `Extract ${pluralize(times.length, 'frame')}` : 'Extract frames' }}
       </button>
     </template>
   </ModalShell>

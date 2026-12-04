@@ -120,7 +120,7 @@ async function copy() {
 // Copy first, then open the page: the clipboard needs the dialog's window in focus.
 async function copyAndOpen(url) {
   if (!(await copy())) return
-  window.open(url, '_blank', 'noopener')
+  window.open(url, '_blank', 'noopener,noreferrer')
   pasteNow.value = true
 }
 function save() {
@@ -150,7 +150,9 @@ function save() {
       <div v-else-if="issuesFailed" class="issues-failed">
         <span class="field-hint">{{ t('report.issues.failed') }}</span>
         <button class="link-btn" @click="loadIssues">{{ t('report.issues.retry') }}</button>
-        <a class="link-btn" :href="ISSUES_URL" target="_blank" rel="noopener">{{ t('report.issues.openList') }}</a>
+        <a class="link-btn" :href="ISSUES_URL" target="_blank" rel="noopener noreferrer">{{
+          t('report.issues.openList')
+        }}</a>
       </div>
       <div v-else-if="!ranked.length" class="field-hint">{{ t('report.issues.none') }}</div>
       <template v-else>
@@ -164,7 +166,7 @@ function save() {
               class="issue-title"
               :href="i.url"
               target="_blank"
-              rel="noopener"
+              rel="noopener noreferrer"
               :title="t('report.issues.openTitle', { n: i.number })"
             >
               <span class="issue-number">{{ t('report.issues.number', { n: i.number }) }}</span> {{ i.title }}

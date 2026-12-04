@@ -22,8 +22,9 @@ model holds one of them, rebuild the model afterwards.
 Detection runs four steps, in the order of the dialog's numbered steps: **Resize**
 each image to the detection resolution (never enlarged), **Tile** the resized image if
 tiling is on, **Detect**, and **Keep** the strongest keypoints up to the limit. The line
-under the quality cards shows them for the largest image; click a step there (or
-**⚙ more** on a step) for its settings and what it does to your images.
+under the quality cards shows them for the largest image; click a step's header for
+its settings and what it does to your images (its rarely changed fields show with
+**Show advanced settings**).
 
 ## Detector
 <!-- param: detector  default: SIFT -->

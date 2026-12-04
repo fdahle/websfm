@@ -13,7 +13,7 @@ export default {
   titleGcp: 'Mit Passpunkten ausgleichen',
   adjustIntro:
     'Das Sparse-Modell wird neu berechnet, die geeigneten GCPs in der Bündelblockausgleichung. Gelingt das, wird ' +
-    'das Modell automatisch in das Projekt-KBS eingepasst.',
+    'das Modell automatisch in das Projekt-CRS eingepasst.',
   model: 'Modell',
   mode: 'Modus',
   modes: { add: 'Zum Modell hinzufügen', rebuild: 'Neu berechnen' },

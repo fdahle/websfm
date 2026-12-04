@@ -218,7 +218,7 @@ function run() {
     <template #footer>
       <button class="btn" @click="emit('close')">Cancel</button>
       <button class="btn btn-primary" :disabled="!canRun" :title="blocked" @click="run">
-        {{ mode === 'transform' ? 'Georeference' : 'Continue to adjustment' }}
+        {{ mode === 'transform' ? 'Georeference' : 'Continue to adjustment…' }}
       </button>
     </template>
   </ModalShell>
