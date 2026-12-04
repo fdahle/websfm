@@ -718,3 +718,22 @@ describe('rasterAuxXml', () => {
     expect(rasterAuxXml('EPSG:2056')).toContain('>EPSG:2056</SRS>')
   })
 })
+
+describe('PLY position type in ASCII', () => {
+  const text = (parts) => parts.map((p) => (typeof p === 'string' ? p : new TextDecoder().decode(p))).join('')
+  it('declares double for CRS-sized positions, as the binary writer does, and float for small ones', () => {
+    const utm = { count: 1, pos: new Float64Array([512345.678, 4400000.123, 812.345]) }
+    const asc = text([...cloudToPlyParts(utm, { binary: false, color: false })])
+    expect(asc).toContain('property double x\nproperty double y\nproperty double z\n')
+    expect(asc).toContain('512345.678 4400000.123 812.345')
+    const small = { count: 1, pos: new Float64Array([1.5, -2.25, 3]) }
+    expect(text([...cloudToPlyParts(small, { binary: false, color: false })])).toContain('property float x')
+    const mesh = {
+      nVerts: 3,
+      count: 1,
+      pos: new Float64Array([512345.6, 4400000.1, 1, 512346, 4400000.1, 1, 512345.6, 4400001, 1]),
+      idx: new Uint32Array([0, 1, 2]),
+    }
+    expect(text([...meshToPlyParts(mesh, { binary: false, color: false })])).toContain('property double x')
+  })
+})

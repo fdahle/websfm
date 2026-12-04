@@ -331,7 +331,9 @@ export function* cloudToPlyParts(
     ? (i) => [flat.nrm[i * 3], flat.nrm[i * 3 + 1], flat.nrm[i * 3 + 2]]
     : (i) => points[i].normal || [0, 0, 0]
   const fields = attributes && flat ? plyAttributeFields(flat.attributes, n) : []
-  const dbl = binary && doublePositions(positions, n, getX, getY, getZ)
+  // ASCII too: its text holds every digit, and a reader that keeps the declared type
+  // (MeshLab, Open3D) would round a `float` UTM northing to half a metre.
+  const dbl = doublePositions(positions, n, getX, getY, getZ)
   const xyzType = dbl ? 'double' : 'float'
   const props =
     `property ${xyzType} x\nproperty ${xyzType} y\nproperty ${xyzType} z\n` +
@@ -476,7 +478,7 @@ export function* meshToPlyParts(
   const nF = mesh.count ?? mesh.idx.length / 3
   const hasCol = color && !!mesh.col
   const [getX, getY, getZ] = flatAxes(mesh)
-  const dbl = binary && doublePositions(positions, nV, getX, getY, getZ)
+  const dbl = doublePositions(positions, nV, getX, getY, getZ) // ASCII too (cloudToPlyParts)
   const xyzType = dbl ? 'double' : 'float'
   const vprops =
     `property ${xyzType} x\nproperty ${xyzType} y\nproperty ${xyzType} z\n` +

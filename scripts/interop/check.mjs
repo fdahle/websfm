@@ -97,7 +97,8 @@ for (const [file, driver] of reads) {
 // ── PDAL: the cloud with attributes (point format, standard fields, extra bytes) ─────
 const a = exp.attrs
 for (const f of a.files) {
-  const driver = f.format === 'copc' ? 'readers.copc' : 'readers.las'
+  const driver = f.format === 'copc' ? 'readers.copc' : f.format.startsWith('ply') ? 'readers.ply' : 'readers.las'
+  const ply = f.format.startsWith('ply')
   const tag = `${f.name} (${driver})`
   const args = ['info', '--stats', '--metadata', '--enumerate', 'Classification', '--driver', driver]
   const r = process.env.PDAL_BIN
@@ -114,7 +115,15 @@ for (const f of a.files) {
   const stat = Object.fromEntries(info.stats.statistic.map((x) => [x.name, x]))
   // LAS and LAZ: format 3 (GPS time + RGB); COPC is LAS 1.4, so its format 7.
   const wantFormat = f.format === 'copc' ? 7 : a.pointFormat
-  check(m.dataformat_id === wantFormat, `${tag}: point format ${m.dataformat_id}, expected ${wantFormat}`)
+  if (!ply) check(m.dataformat_id === wantFormat, `${tag}: point format ${m.dataformat_id}, expected ${wantFormat}`)
+  // PLY names its properties as WebSfM's attributes are named (PDAL keeps the case).
+  if (ply)
+    for (const [from, to] of [
+      ['intensity', 'Intensity'],
+      ['gpsTime', 'GpsTime'],
+      ['classification', 'Classification'],
+    ])
+      if (stat[from] && !stat[to]) stat[to] = stat[from]
   check(stat.X?.count === a.count, `${tag}: ${stat.X?.count} points decoded, expected ${a.count}`)
   check(
     stat.Intensity?.minimum === a.intensity.min && stat.Intensity?.maximum === a.intensity.max,
@@ -136,10 +145,11 @@ for (const f of a.files) {
   const d = stat.distance
   check(d != null, `${tag}: no 'distance' dimension (extra bytes not written or not read)`)
   if (d) {
-    // NaN past the cutoff is kept: PDAL counts it and its mean becomes NaN.
+    // NaN past the cutoff is kept: PDAL counts it and its mean becomes NaN (not in the
+    // ASCII PLY, which carries none: make-exports.mjs).
     check(
-      d.count === a.count && d.average === 'NaN',
-      `${tag}: distance count ${d.count}, mean ${d.average}: NaN not kept`,
+      d.count === a.count && (d.average === 'NaN') === f.nan,
+      `${tag}: distance count ${d.count}, mean ${d.average}: ${f.nan ? 'NaN not kept' : 'unexpected NaN'}`,
     )
     check(
       Math.abs(d.minimum - a.distance.min) < 1e-6 && Math.abs(d.maximum - a.distance.max) < 1e-6,
@@ -148,7 +158,7 @@ for (const f of a.files) {
   }
   check(!f.warnings.length, `${tag}: the export warned: ${f.warnings.join(' | ')}`)
   console.log(
-    `  ${tag}: format ${m.dataformat_id}, ${stat.X?.count} points, intensity / GPS time / classes / distance as written`,
+    `  ${tag}: ${ply ? 'PLY' : `format ${m.dataformat_id}`}, ${stat.X?.count} points, intensity / GPS time / classes / distance as written`,
   )
 }
 

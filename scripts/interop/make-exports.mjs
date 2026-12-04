@@ -213,7 +213,7 @@ let dMin = Infinity,
   dMax = -Infinity
 for (const d of distance) if (!Number.isNaN(d)) ((dMin = Math.min(dMin, d)), (dMax = Math.max(dMax, d)))
 const attrFiles = []
-for (const format of ['las', 'laz', 'copc']) {
+for (const format of ['las', 'laz', 'copc', 'ply-binary', 'ply-ascii']) {
   const cloud = {
     count: NA,
     pos: posA.slice(),
@@ -222,16 +222,24 @@ for (const format of ['las', 'laz', 'copc']) {
       intensity: intensity.slice(),
       gpsTime: gpsTime.slice(),
       classification: clsA.slice(),
-      distance: distance.slice(),
+      // ASCII PLY has no portable NaN: PDAL reads no spelling of it in text (CloudCompare
+      // and MeshLab read "NaN"), so the text file carries the distances without the cutoff.
+      distance: format === 'ply-ascii' ? distance.map((d) => (Number.isNaN(d) ? 0 : d)) : distance.slice(),
     },
   }
   const logs = []
   const { result } = await exportCloud([{ cloud, format, color: true, crsCode: EPSG, geographic: false }], {
     emit: (kind, args) => kind === 'log' && logs.push(args),
   })
-  const name = format === 'copc' ? 'attrs.copc.laz' : `attrs.${format}`
+  const name =
+    format === 'copc' ? 'attrs.copc.laz' : format.startsWith('ply') ? `attrs-${format.slice(4)}.ply` : `attrs.${format}`
   await writeFile(join(out, name), await blobBytes(result.blob))
-  attrFiles.push({ name, format, warnings: logs.filter((l) => l[1] === 'warn').map((l) => l[0]) })
+  attrFiles.push({
+    name,
+    format,
+    nan: format !== 'ply-ascii',
+    warnings: logs.filter((l) => l[1] === 'warn').map((l) => l[0]),
+  })
 }
 expected.attrs = {
   files: attrFiles,
