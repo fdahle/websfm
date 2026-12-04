@@ -90,6 +90,7 @@ function setup(input) {
 
 const centreOf = ({ R, t }) => [0, 1, 2].map((i) => -(R[0][i] * t[0] + R[1][i] * t[1] + R[2][i] * t[2]))
 
+// Each op returns `{ result }`, as compute.worker.js reads every op's answer.
 export function makeReflectanceOps() {
   // The calibration panel's radiance per band: [{ key, url, band, model, corners }] →
   // { [key]: { radiance (mean over the band's panel photos), photos } }.
@@ -115,7 +116,7 @@ export function makeReflectanceOps() {
       }
     }
     for (const o of Object.values(out)) o.radiance = o.sum / o.photos
-    return out
+    return { result: out }
   }
 
   // The writer, on one worker: opens the GeoTIFF and returns the grid's plan.
@@ -153,24 +154,27 @@ export function makeReflectanceOps() {
       { blockSize: REFLECTANCE_BLOCK, compress: deflateTile },
     )
     return {
-      width: s.geom.width,
-      height: s.geom.height,
-      gsd: s.geom.gsd,
-      blocks: s.nBlocks,
-      captures: s.captures.length,
-      crs: s.frame.crs ?? null,
-      unit: s.frame.unit ?? null,
+      result: {
+        width: s.geom.width,
+        height: s.geom.height,
+        gsd: s.geom.gsd,
+        blocks: s.nBlocks,
+        captures: s.captures.length,
+        crs: s.frame.crs ?? null,
+        unit: s.frame.unit ?? null,
+      },
     }
   }
   async function reflectanceAdd([b]) {
     if (!writer) throw new Error('reflectanceAdd: no reflectance map in progress on this worker')
     await writer.addBlock(b)
+    return { result: null }
   }
   async function reflectanceFinish() {
     if (!writer) throw new Error('reflectanceFinish: no reflectance map in progress on this worker')
     const { parts } = await writer.finish()
     writer = null
-    return { cog: new Blob(parts, { type: 'image/tiff' }) }
+    return { result: { cog: new Blob(parts, { type: 'image/tiff' }) } }
   }
 
   // Render blocks `ids`, each sent back as a 'block' event (its data transferred). Photos
@@ -213,7 +217,7 @@ export function makeReflectanceOps() {
       emit('block', [{ ...block, data: res.data }], [res.data.buffer])
       emit('progress', [k + 1, ids.length])
     }
-    return { covered, loads }
+    return { result: { covered, loads } }
   }
 
   return { reflectancePanels, reflectanceBegin, reflectanceAdd, reflectanceFinish, reflectanceShare }

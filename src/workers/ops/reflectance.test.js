@@ -21,6 +21,21 @@ function photoTiff(w, h, valueAt) {
 
 afterEach(() => vi.unstubAllGlobals())
 
+// Call the ops as compute.worker.js does: it reads `{ result }` from every op's answer.
+function workerOps() {
+  const ops = makeReflectanceOps()
+  return Object.fromEntries(
+    Object.entries(ops).map(([name, op]) => [
+      name,
+      async (...args) => {
+        const answer = await op(...args)
+        expect(answer, `${name} must answer { result }`).toHaveProperty('result')
+        return answer.result
+      },
+    ]),
+  )
+}
+
 // The photos are fetched by URL: serve them from memory.
 function serve(files) {
   vi.stubGlobal('fetch', async (url) => {
@@ -65,7 +80,7 @@ describe('reflectance map ops', () => {
         ['b0', photoTiff(100, 100, () => 3000)],
       ]),
     )
-    const ops = makeReflectanceOps()
+    const ops = workerOps()
     const logs = []
     const emit = (ev, args) => ev === 'log' && logs.push(args[0])
     const panels = await ops.reflectancePanels(
@@ -149,7 +164,7 @@ describe('reflectance map ops', () => {
 
   it('takes the reference band’s ground pixel when no cell size is given', async () => {
     serve(new Map())
-    const ops = makeReflectanceOps()
+    const ops = workerOps()
     const logs = []
     const dem = {
       width: 20,
