@@ -598,9 +598,10 @@ function onPointerMove(e) {
 
 function destroy() {
   mapBuild.invalidate()
+  // Detaching frees the map's renderer and its DOM. Not map.dispose(): in WebKit a later
+  // font-load redraw then walked layer states the stack's dispose had emptied
+  // ("null is not an object (evaluating 'layer.hasRenderer')", map-products.spec.js).
   ctx.map?.setTarget(null)
-  // Frees the map's renderers, interactions and listeners; setTarget(null) only detaches it.
-  ctx.map?.dispose()
   clearMapContext(ctx)
   stackLayers.dispose()
   resetBasemapState()
