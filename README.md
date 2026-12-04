@@ -180,10 +180,12 @@ Not yet verified:
 
 ## Roadmap
 
-Recently shipped: automatic ground control from a reference orthophoto, bare-earth
-DTMs, fisheye lenses, textured meshes, 3D measurement and DEM-of-difference volumes,
-ALIKED and LightGlue, Workflow Builder gates, satellite film cameras (reseau grids,
-half-frame scans), and multi-threaded bundle adjustment.
+Recently shipped: dense clouds fused from the saved depth maps when they don't fit in
+memory, meshes built in tiles, bundle adjustment held to a reference DEM, automatic
+ground control from a reference orthophoto, bare-earth DTMs, fisheye lenses, textured
+meshes, 3D measurement and DEM-of-difference volumes, ALIKED and LightGlue, Workflow
+Builder gates, satellite film cameras (reseau grids, half-frame scans), and
+multi-threaded bundle adjustment.
 
 **Now**
 - Checking recent features in real browsers on real datasets, so "shipped" also
@@ -192,17 +194,15 @@ half-frame scans), and multi-threaded bundle adjustment.
   measured for accuracy, robustness and speed
 
 **Next**
-- Dense reconstruction of large projects beyond one browser tab's memory
-  (out-of-core fusion, tiled meshing)
-- Projects past the 4 GB WebAssembly memory limit, once 64-bit WebAssembly is
-  available in the toolchain
+- Sparse models past the 4 GB WebAssembly memory limit (roughly 10,000 photos):
+  reconstructed in overlapping parts and merged, or in 64-bit WebAssembly once the
+  toolchain has it
 - Denser depth maps on weakly textured surfaces (snow, ice, water edges)
 
 **Later**
-- Bundle adjustment constrained by a reference DEM, to correct long strips without
-  ground control
 - The motion of panoramic satellite cameras during the scan
-- Content-based automatic masking (film frames, colour keys, low-texture areas)
+- Content-based automatic masking beyond film frames and text (colour keys,
+  low-texture areas)
 
 Priorities follow real use: the [roadmap board](https://github.com/users/fdahle/projects/1)
 has an issue for each item, so comment on the one that matters to you, or open an
