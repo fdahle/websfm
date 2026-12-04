@@ -234,6 +234,7 @@ export const CONSOLE_NAMES = {
   'open-guide': ['guide'],
   'open-about': ['about'],
   'open-system-info': ['system info', 'diagnostics'],
+  'open-report-problem': ['report problem', 'bug', 'bug report'],
   'open-flags': ['flags'],
 }
 

@@ -16,10 +16,16 @@ import { getAllGlossaryEntries } from '../../../core/help/glossary.js'
 import { followLink, helpLinkFrom } from '../../../composables/useHelpStack.js'
 import { useI18n } from '../../../composables/useI18n.js'
 import { APP_VERSION } from '../../../utils/appBuild.js'
+import { useModalsStore } from '../../../stores/useModalsStore.js'
 
 const emit = defineEmits(['close'])
 const { t } = useI18n()
 const licenseUrl = `${import.meta.env.BASE_URL}LICENSE`
+const modals = useModalsStore()
+function reportProblem() {
+  modals.reportProblemOpen = true
+  emit('close')
+}
 
 // Every published method WebSfM implements (core/help/references.js), by first author,
 // with what it is used for: the glossary entries that cite it (their `refs:`).
@@ -101,10 +107,8 @@ const tabs = ['about', 'credits', 'references', 'licenses']
         <a class="chip" href="https://github.com/fdahle/websfm" target="_blank" rel="noopener">
           <Icon name="link" /> {{ t('about.github') }}
         </a>
-        <!-- Also the bottom-right bug button's target, which Settings can hide. -->
-        <a class="chip" href="https://github.com/fdahle/websfm/issues/new" target="_blank" rel="noopener">
-          <Icon name="bug" /> {{ t('about.reportBug') }}
-        </a>
+        <!-- Report a problem, as the bottom-right bug button (which Settings can hide). -->
+        <button class="chip" @click="reportProblem"><Icon name="bug" /> {{ t('about.reportBug') }}</button>
         <a class="chip" :href="licenseUrl" target="_blank" rel="noopener">
           <Icon name="file" /> {{ t('about.mitLicense') }}
         </a>
@@ -294,6 +298,9 @@ const tabs = ['about', 'credits', 'references', 'licenses']
 }
 .chip {
   display: inline-flex;
+  background: none;
+  font: inherit;
+  cursor: pointer;
   align-items: center;
   gap: 6px;
   padding: 6px 11px;

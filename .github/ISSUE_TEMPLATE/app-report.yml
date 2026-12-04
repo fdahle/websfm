@@ -1,0 +1,16 @@
+name: Report from the app
+description: Paste the report that WebSfM's Report a problem copied for you (the bug button, or Other ▸ Report a problem).
+labels: [bug]
+body:
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: Paste the report here. Attach the saved log file too if the report says the log was cut.
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Steps to reproduce, the dataset (number of photos, camera, aerial or close range), screenshots.

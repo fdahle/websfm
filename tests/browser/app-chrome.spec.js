@@ -341,3 +341,75 @@ test('Settings lists the dialog presets, renames and deletes them', async ({ pag
   })
   expect(errors).toEqual([])
 })
+
+test('The bug button opens Report a problem: open issues ranked by the words typed, the report copied for the one chosen', async ({
+  page,
+  context,
+}) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  // What the app writes to the clipboard, kept (only Chromium lets a test grant the permissions).
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (t) => void (window.__copied = t), readText: async () => window.__copied ?? '' },
+    })
+  })
+  // GitHub stands in: the issue list, and the pages the dialog opens.
+  await context.route('https://api.github.com/repos/fdahle/websfm/issues**', (route) =>
+    route.fulfill({
+      json: [
+        {
+          number: 11,
+          title: 'Viewer is slow on large clouds',
+          body: '',
+          html_url: 'https://github.com/fdahle/websfm/issues/11',
+          comments: 0,
+          labels: [],
+        },
+        {
+          number: 12,
+          title: 'Fix the mesh',
+          body: '',
+          html_url: 'https://github.com/fdahle/websfm/pull/12',
+          pull_request: {},
+        },
+        {
+          number: 13,
+          title: 'Crash when building the mesh',
+          body: 'Out of memory',
+          html_url: 'https://github.com/fdahle/websfm/issues/13',
+          comments: 2,
+          labels: [{ name: 'bug' }],
+        },
+      ],
+    }),
+  )
+  await context.route('https://github.com/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<title>GitHub</title>' }),
+  )
+  await createProject(page)
+
+  await page.locator('.bug-report-fab').click()
+  const dialog = page.getByRole('dialog', { name: 'Report a problem', exact: true })
+  await expect(dialog).toBeVisible()
+  // The pull request is left out; with nothing typed, GitHub's order.
+  await expect(dialog.locator('.issue-title')).toHaveText([/#11 Viewer/, /#13 Crash/])
+
+  await dialog.getByLabel('What happened?').fill('Build Mesh crashes')
+  await expect(dialog.locator('.issue-title').first()).toContainText('#13 Crash')
+  await expect(dialog.locator('.issue.hit')).toHaveCount(1)
+  // System info is in by default, the log is not.
+  await expect(dialog.locator('.preview')).toContainText('### What happened')
+  await expect(dialog.locator('.preview')).toContainText('### System')
+  await expect(dialog.locator('.preview')).not.toContainText('Log (')
+
+  const popup = page.waitForEvent('popup')
+  await dialog.locator('.issue').first().getByRole('button', { name: 'Add to this issue' }).click()
+  expect((await popup).url()).toBe('https://github.com/fdahle/websfm/issues/13')
+  const copied = await page.evaluate(() => window.__copied ?? '')
+  expect(copied).toMatch(/^### What happened\n\nBuild Mesh crashes\n\n### System\n/)
+  await expect(dialog.locator('.paste-now')).toBeVisible()
+  await dialog.screenshot({ path: test.info().outputPath('report-problem.png') })
+  expect(errors).toEqual([])
+})

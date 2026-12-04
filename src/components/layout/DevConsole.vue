@@ -9,6 +9,7 @@ import { useProjectsStore } from '../../stores/useProjectsStore.js'
 import { useCommands } from '../../composables/useCommands.js'
 import { commonPrefix } from '../../core/help/commands.js'
 import { collectSystemInfo } from '../../utils/systemInfo.js'
+import { formatLogLines } from '../../utils/logFormat.js'
 import { systemSummaryLines } from '../../core/systemSummary.js'
 import { LOG_SOURCE_IDS, logSourceId, logSourceColor } from '../../core/logRules.js'
 import { useI18n } from '../../composables/useI18n.js'
@@ -348,15 +349,8 @@ const exportDebug = ref(false)
 // source toggles). The source-name prefix is stripped so the column isn't doubled.
 // Falls back to what's in memory if the stream can't be read.
 async function saveTxt() {
-  const fmt = (e) =>
-    `${e.time}  ${(logSourceId(e.source) ?? '').padEnd(14)}  ${e.level.padEnd(7)}  ${stripSourcePrefix(e.source, e.message)}`
   let src = await logStore.readAll()
   if (!src || src.length === 0) src = [...earlier.value, ...entries.value]
-  src = src.filter((e) => {
-    if (!exportActivity.value && e.channel === 'activity') return false
-    if (!exportDebug.value && e.level === 'debug') return false
-    return true
-  })
   // The file starts with the machine it ran on (core/systemSummary.js): what a bug
   // report asks for first, and nothing about the project the log does not already say.
   let head = []
@@ -365,7 +359,7 @@ async function saveTxt() {
   } catch {
     /* the log alone */
   }
-  const lines = [...head, ...src.map(fmt)]
+  const lines = [...head, ...formatLogLines(src, { activity: exportActivity.value, debug: exportDebug.value })]
   const blob = new Blob([lines.join('\n')], { type: 'text/plain' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')

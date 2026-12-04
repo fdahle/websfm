@@ -493,6 +493,10 @@ export default {
       label: 'Systeminfo',
       tip: 'Was dieser Browser und dieser Rechner können: GPU, Speicher, Ablage',
     },
+    'open-report-problem': {
+      label: 'Problem\nmelden…',
+      tip: 'Ein Problem beschreiben, prüfen, ob es schon gemeldet ist, und dort ergänzen oder ein neues eröffnen',
+    },
     'open-about': { label: 'Über', tip: 'Version, Lizenz und Lizenzen von Drittanbietern' },
     'open-flags': {
       label: 'Flags…',

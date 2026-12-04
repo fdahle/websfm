@@ -65,7 +65,9 @@ export default {
   },
   bugButton: {
     label: 'Bug report button',
-    desc: 'Show the round button at the bottom right that opens a new GitHub issue. Other ▸ About links there too.',
+    desc:
+      'Show the round button at the bottom right that opens Report a problem: check the open issues, then copy a ' +
+      'report for GitHub. Other ▸ Report a problem opens it too.',
   },
   browserWarning: {
     label: 'Warn on unsupported browser',

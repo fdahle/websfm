@@ -61,8 +61,10 @@ export default {
     desc: 'Nachfragen, bevor eine einzelne Bildmarkierung eines GCPs oder Markers gelöscht wird.',
   },
   bugButton: {
-    label: 'Schaltfläche „Fehler melden“',
-    desc: 'Die runde Schaltfläche unten rechts zeigen, die ein neues GitHub-Issue öffnet. Auch Weiteres ▸ Über verlinkt dorthin.',
+    label: 'Schaltfläche „Problem melden“',
+    desc:
+      'Die runde Schaltfläche unten rechts zeigen, die „Problem melden“ öffnet: die offenen Issues prüfen, dann einen ' +
+      'Bericht für GitHub kopieren. Auch Weiteres ▸ Problem melden öffnet es.',
   },
   browserWarning: {
     label: 'Bei nicht unterstütztem Browser warnen',

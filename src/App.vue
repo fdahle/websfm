@@ -286,6 +286,7 @@ const {
   qualityOpen,
   qualitySection,
   shortcutsOpen,
+  reportProblemOpen,
 } = storeToRefs(useModalsStore())
 
 const glossaryStore = useGlossaryStore()
@@ -1313,15 +1314,13 @@ provideSidebar(sidebarContext)
          store's `request` state whenever a learned backend needs uncached weights. -->
     <ModelDownloadModal />
 
-    <!-- Floating "report a bug" button → opens a new GitHub issue in a new tab. -->
-    <a
+    <!-- Floating "report a bug" button → Report a problem (it opens no issue by itself). -->
+    <button
       v-if="showBugButton"
       class="bug-report-fab"
-      href="https://github.com/fdahle/websfm/issues/new"
-      target="_blank"
-      rel="noopener noreferrer"
-      title="Report a bug or give feedback on GitHub"
-      aria-label="Report a bug on GitHub"
+      :title="t('report.title')"
+      :aria-label="t('report.title')"
+      @click="reportProblemOpen = true"
     >
       <svg
         viewBox="0 0 24 24"
@@ -1340,7 +1339,7 @@ provideSidebar(sidebarContext)
         <line x1="12" y1="10" x2="12" y2="18" />
         <path d="M6 13H3M21 13h-3M6 9l-2.5-1M20.5 8L18 9M6 17l-2.5 1M20.5 18L18 17" />
       </svg>
-    </a>
+    </button>
 
     <DevConsole v-if="consoleOpen" ref="devConsoleRef" :env="consoleEnv" />
   </div>
@@ -1364,6 +1363,7 @@ provideSidebar(sidebarContext)
   color: var(--text, #e6e6e6);
   border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.15));
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+  padding: 0;
   cursor: pointer;
   transition:
     transform 0.12s ease,

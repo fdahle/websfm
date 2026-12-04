@@ -169,6 +169,7 @@ product or an imported raster is open in front.
 | Other ▸ App | What's New | What changed in each release. |  |
 | Other ▸ App | Settings | Settings for the app, in every project. |  |
 | Other ▸ App | System info | What this browser and machine support: GPU, memory, storage. |  |
+| Other ▸ App | Report a problem… | Describe a problem, check whether it is already reported, and add to that issue or open one. |  |
 | Other ▸ App | About | Version, license and third-party licenses. |  |
 | Other ▸ Debug | Project Summary | A technical summary of the project's data, for a bug report. |  |
 | Other ▸ Debug | Flags… | The internal tuning values, for testing: look at them and change them for this session. | [Command Console](../src/guide/command-console.md) |

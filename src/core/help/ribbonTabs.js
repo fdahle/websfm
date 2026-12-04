@@ -1297,6 +1297,13 @@ export const TABS = [
             label: 'System info',
             icon: 'cpu',
           },
+          // Also the bug button (Settings ▸ General can hide it) and About's link.
+          {
+            id: 'open-report-problem',
+            tip: 'Describe a problem, check whether it is already reported, and add to that issue or open one',
+            label: 'Report a\nproblem…',
+            icon: 'bug',
+          },
           { id: 'open-about', tip: 'Version, license and third-party licenses', label: 'About', icon: 'info' },
         ],
       },

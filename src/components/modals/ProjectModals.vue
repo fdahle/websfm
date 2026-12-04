@@ -21,6 +21,7 @@ import SettingsModal from './app/SettingsModal.vue'
 const DebugSummaryModal = defineAsyncComponent(() => import('./app/DebugSummaryModal.vue'))
 const FlagsModal = defineAsyncComponent(() => import('./app/FlagsModal.vue'))
 const SystemInfoModal = defineAsyncComponent(() => import('./app/SystemInfoModal.vue'))
+const ReportProblemModal = defineAsyncComponent(() => import('./app/ReportProblemModal.vue'))
 const WhatsNewModal = defineAsyncComponent(() => import('./app/WhatsNewModal.vue'))
 const WorkflowBuilderModal = defineAsyncComponent(() => import('./pipeline/WorkflowBuilderModal.vue'))
 
@@ -58,6 +59,7 @@ const {
   settingsOpen,
   shortcutsOpen,
   systemInfoOpen,
+  reportProblemOpen,
   whatsNewOpen,
   workflowBuilderOpen,
 } = storeToRefs(useModalsStore())
@@ -327,6 +329,7 @@ const progressSpotlight = computed(() =>
   <Teleport to="body">
     <AboutModal v-if="aboutOpen" @close="aboutOpen = false" />
     <SystemInfoModal v-if="systemInfoOpen" @close="systemInfoOpen = false" />
+    <ReportProblemModal v-if="reportProblemOpen" @close="reportProblemOpen = false" />
     <ShortcutsModal v-if="shortcutsOpen" @close="shortcutsOpen = false" />
     <WhatsNewModal v-if="whatsNewOpen" @close="whatsNewOpen = false" />
   </Teleport>

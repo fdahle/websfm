@@ -13,7 +13,7 @@ export default {
     'A complete photogrammetry pipeline — detection, matching, sparse & dense reconstruction, meshing and ' +
     'orthophotos — that runs entirely in your browser. No server, no upload: your images never leave your machine.',
   github: 'GitHub',
-  reportBug: 'Report a bug',
+  reportBug: 'Report a problem',
   mitLicense: 'MIT License',
   creditsLede: 'WebSfM stands on decades of open research and software. Its methods draw on:',
   referencesLede:

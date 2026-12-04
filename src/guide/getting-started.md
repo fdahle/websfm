@@ -108,6 +108,11 @@ records skipped images, thresholds, memory decisions and the failing stage. Then
 the Quality Report. Change one setting at a time, rerun the earliest affected stage, and
 compare.
 
-To report a bug, **Other ▸ System info ▸ Copy for bug report** copies your browser, OS,
-GPU, memory and storage as text to paste into the report; it holds nothing about the
-project. The console's **Save TXT** starts with the same lines.
+To report a problem, use the round button at the bottom right or **Other ▸ Report a
+problem**. Describe what happened, and the dialog lists the open issues on GitHub, those
+that share your words first: if one is your problem, **Add to this issue** copies your
+report and opens it to paste as a comment; if none is, **New issue** does the same for a
+new one. Tick what to include (system info, the log, the project summary) and read the
+preview first: nothing leaves WebSfM until you paste it. **Save as file** keeps the whole
+log, to attach. **Other ▸ System info ▸ Copy for bug report** copies the system lines
+alone, and the console's **Save TXT** starts with them.

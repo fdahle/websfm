@@ -14,7 +14,7 @@ export default {
     'und Orthophotos —, die ganz in Ihrem Browser läuft. Kein Server, kein Upload: Ihre Bilder verlassen Ihren ' +
     'Rechner nie.',
   github: 'GitHub',
-  reportBug: 'Fehler melden',
+  reportBug: 'Problem melden',
   mitLicense: 'MIT-Lizenz',
   creditsLede: 'WebSfM baut auf Jahrzehnten offener Forschung und Software auf. Seine Methoden stützen sich auf:',
   referencesLede:

@@ -21,6 +21,7 @@ import projectSettings from './projectSettings.js'
 import quality from './quality.js'
 import readText from './readText.js'
 import rebuild from './rebuild.js'
+import report from './report.js'
 import ribbon from './ribbon.js'
 import settings from './settings.js'
 import sidebar from './sidebar.js'
@@ -49,6 +50,7 @@ export default {
   quality,
   readText,
   rebuild,
+  report,
   ribbon,
   settings,
   sidebar,
