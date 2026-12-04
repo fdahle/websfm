@@ -17,6 +17,7 @@ import { DENSE_TUNING } from '../../core/tuning.js'
 // carries over from a coarse pyramid level to the full one, and from map to map.
 const workCost = new WeakMap() // GPUDevice → Map(mode → ms per workgroup per source)
 import shaderSrc from './patchmatch.wgsl?raw'
+import { maskTexels } from './maskTexels.js'
 
 const pipelineCache = new WeakMap() // GPUDevice → Promise<{ pipeline, sampler }>
 
@@ -77,10 +78,20 @@ function uploadGray(device, gray, w, h) {
   return tex
 }
 
-// Pack one Src struct (96 bytes, std430) at byte offset `o` of DataView `dv`.
-function writeSrc(dv, o, s) {
+// A source mask as the kernel reads it (maskTexels.js, ~50 ms for a 1.2 MP mask), kept
+// with the mask: a source serves the maps of several photos, and each map's passes.
+const maskTexelCache = new WeakMap()
+
+// A source without a mask: every tap inside its clear rectangle.
+const NO_MASK = [0, 0, 0xffff, 0xffff]
+
+// Pack one Src struct (96 bytes, std430) at byte offset `o` of DataView `dv`; `clear`
+// is the source's mask-free rectangle [x0, y0, x1, y1], 16 bits each (maskTexels.js).
+function writeSrc(dv, o, s, clear = NO_MASK) {
   dv.setUint32(o + 0, s.w, true)
   dv.setUint32(o + 4, s.h, true)
+  dv.setUint32(o + 8, (clear[0] & 0xffff) | ((clear[2] & 0xffff) << 16), true)
+  dv.setUint32(o + 12, (clear[1] & 0xffff) | ((clear[3] & 0xffff) << 16), true)
   dv.setFloat32(o + 16, s.K.fx, true)
   dv.setFloat32(o + 20, s.K.fy, true)
   dv.setFloat32(o + 24, s.K.cx, true)
@@ -222,13 +233,18 @@ async function depthMapOnDevice(state, own, scopes, refGray, refW, refH, refK, s
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     }),
   )
+  // Each layer holds the mask as the kernel reads it, one texel for the four a bilinear
+  // sample weighs, and the source's mask-free rectangle goes in its Src (maskTexels.js).
+  const clear = srcList.map(() => NO_MASK)
   srcList.forEach((s, layer) => {
     if (!s.mask) return
-    const bytes = new Uint8Array(s.w * s.h)
-    for (let k = 0; k < bytes.length; k++) bytes[k] = s.mask[k] ? 255 : 0
+    let mt = maskTexelCache.get(s.mask)
+    if (!mt) maskTexelCache.set(s.mask, (mt = maskTexels(s.mask, s.w, s.h)))
+    const { texels, clear: rect } = mt
+    clear[layer] = rect
     device.queue.writeTexture(
       { texture: srcMaskTex, origin: [0, 0, layer] },
-      bytes,
+      texels,
       { bytesPerRow: s.w, rowsPerImage: s.h },
       { width: s.w, height: s.h, depthOrArrayLayers: 1 },
     )
@@ -307,7 +323,7 @@ async function depthMapOnDevice(state, own, scopes, refGray, refW, refH, refK, s
   // ── Per-source pose storage buffer (array<Src>, 96 bytes each) ─────────────
   const sbuf = new ArrayBuffer(96 * nSrc)
   const sv = new DataView(sbuf)
-  srcList.forEach((s, idx) => writeSrc(sv, idx * 96, s))
+  srcList.forEach((s, idx) => writeSrc(sv, idx * 96, s, clear[idx]))
   const srcBuf = own(device.createBuffer({ size: 96 * nSrc, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }))
   device.queue.writeBuffer(srcBuf, 0, sbuf)
 

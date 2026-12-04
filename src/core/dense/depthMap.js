@@ -116,6 +116,16 @@ function downsampleGray2x(gray, w, h) {
   return { gray: out, w: nw, h: nh }
 }
 
+// A source's coarser mask, kept with its mask: a source serves the maps of several
+// photos, and a mask object that stays the same lets the GPU keep what it derives from it
+// (depthMapGpu.js maskTexels).
+const halfMasks = new WeakMap()
+function halfMask(mask, w, h) {
+  let half = halfMasks.get(mask)
+  if (!half) halfMasks.set(mask, (half = downsampleMaskMax2x(mask, w, h)))
+  return half
+}
+
 // 2× max-pool a 0/1 exclusion mask: a downsampled texel is masked if ANY of its
 // (up to) four contributors is masked (so a coarse warp can't sample near a
 // frame/fiducial edge that the fine mask would have rejected).
@@ -369,7 +379,7 @@ export async function depthMapForImage(
           K: scaleKxy(s.K, halfScale(s.w), halfScale(s.h)),
           R: s.R,
           t: s.t,
-          mask: s.mask ? downsampleMaskMax2x(s.mask, s.w, s.h) : null,
+          mask: s.mask ? halfMask(s.mask, s.w, s.h) : null,
         }
       }),
     }

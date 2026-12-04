@@ -49,7 +49,8 @@ struct Params {
 };
 
 struct Src {
-  w : u32, h : u32, _p0 : u32, _p1 : u32,
+  // clearX / clearY: the mask-free rectangle's x0 | x1 << 16 and y0 | y1 << 16 (maskHit).
+  w : u32, h : u32, clearX : u32, clearY : u32,
   fx : f32, fy : f32, cx : f32, cy : f32,
   r0 : vec4<f32>, r1 : vec4<f32>, r2 : vec4<f32>, t : vec4<f32>,
 };
@@ -187,7 +188,7 @@ fn planeCost(si : u32, u : u32, v : u32, depth : f32, n : vec3<f32>) -> f32 {
       let cv = clamp(sv, 0.0, sh - 1.0);
       // Masked source texel (frame/fiducial) — reject like an out-of-bounds warp: any of
       // the four the bilinear sample weighs (mvs.rs mask_hit).
-      if (params.hasMask == 1u && maskHit(layer, cu, cv, sw, sh)) { return INVALID; }
+      if (params.hasMask == 1u && maskHit(s, layer, cu, cv)) { return INVALID; }
       let r0 = textureLoad(refTex, vec2<i32>(xi, yi), 0).r * 255.0;
       let s0 = textureSampleLevel(srcTexArr, samp,
                  vec2<f32>((cu + 0.5) / mw, (cv + 0.5) / mh), layer, 0.0).r * 255.0;
@@ -215,14 +216,15 @@ fn planeCost(si : u32, u : u32, v : u32, depth : f32, n : vec3<f32>) -> f32 {
 }
 
 // Any of the four source-mask texels a bilinear sample at (cu, cv) (clamped to the
-// valid region) weighs is masked (mvs.rs mask_hit).
-fn maskHit(layer : i32, cu : f32, cv : f32, sw : f32, sh : f32) -> bool {
-  let x0 = i32(floor(cu)); let y0 = i32(floor(cv));
-  let x1 = min(x0 + 1, i32(sw) - 1); let y1 = min(y0 + 1, i32(sh) - 1);
-  return textureLoad(srcMaskArr, vec2<i32>(x0, y0), layer, 0).r > 0.5
-      || textureLoad(srcMaskArr, vec2<i32>(x1, y0), layer, 0).r > 0.5
-      || textureLoad(srcMaskArr, vec2<i32>(x0, y1), layer, 0).r > 0.5
-      || textureLoad(srcMaskArr, vec2<i32>(x1, y1), layer, 0).r > 0.5;
+// valid region) weighs is masked (mvs.rs mask_hit). The layer holds that test already
+// made per texel, so one load at the floor answers it, and none inside the source's
+// mask-free rectangle (depthMapGpu.js maskTexels).
+fn maskHit(s : Src, layer : i32, cu : f32, cv : f32) -> bool {
+  let x = u32(cu); let y = u32(cv);
+  if (x >= (s.clearX & 0xffffu) && x <= (s.clearX >> 16u) && y >= (s.clearY & 0xffffu) && y <= (s.clearY >> 16u)) {
+    return false;
+  }
+  return textureLoad(srcMaskArr, vec2<i32>(i32(x), i32(y)), layer, 0).r > 0.5;
 }
 
 // Source si's first-pass depth at (su, sv): bilinear in inverse depth where the four
