@@ -83,7 +83,7 @@ with the original settings, or **Discard**. A cancelled run is offered the same 
 Exports go to the browser's downloads folder; large point cloud and mesh exports in
 Chrome and Edge ask where to save first. Each export dialog has an optional **File
 name**; left empty, the file is named after the project and its contents. Sidecar files
-(.wld, .prj) take the same name.
+(.wld, .prj, .aux.xml) take the same name.
 
 ## Safe backup routine
 At milestones, export a project file and copy it outside the browser; back up a folder

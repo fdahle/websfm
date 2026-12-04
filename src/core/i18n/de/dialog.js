@@ -108,6 +108,6 @@ export default {
   fileName: {
     label: 'Dateiname',
     savedAs: 'Gespeichert als {name}; die Endung wird ergänzt.',
-    hint: 'Optional. Die Endung wird ergänzt; eine World-Datei oder .prj daneben erhält denselben Namen.',
+    hint: 'Optional. Die Endung wird ergänzt; eine World-Datei oder andere Begleitdatei daneben erhält denselben Namen.',
   },
 }

@@ -1123,6 +1123,15 @@ export async function orthoToGeoTiff(ortho, geo, { crs = {}, deflate = null } = 
 // hold it whole, ~256 MB of RGBA). Larger ones export as a GeoTIFF.
 export const MAX_ORTHO_IMAGE_CELLS = 8192 * 8192
 
+// ── CRS sidecar of a PNG / JPEG: <image>.aux.xml (GDAL's PAM file) ─────────────
+// GDAL, and QGIS through it, read a world file beside a PNG or JPEG but never a .prj
+// there; the CRS comes from <image>.aux.xml, which ArcGIS writes and reads too. `srs`
+// is the WKT, or an "EPSG:n" string where no WKT is known (GDAL takes either).
+export function rasterAuxXml(srs) {
+  const esc = String(srs).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  return `<PAMDataset>\n  <SRS dataAxisToSRSAxisMapping="1,2">${esc}</SRS>\n</PAMDataset>\n`
+}
+
 // ── Raster world file (.wld / .pgw) for a georeferenced image ─────────────────
 // geo: { gsd, originX (left corner), originY (top corner) }. Six lines; lines 5–6
 // are the CENTRE of the upper-left pixel (world-file convention).

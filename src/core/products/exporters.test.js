@@ -11,6 +11,7 @@ import {
   reconstructionToJson,
   demToAsciiGridParts,
   rasterWorldFile,
+  rasterAuxXml,
   prepareCloudForExport,
   prepareMeshForExport,
   objMaterialLibrary,
@@ -693,5 +694,27 @@ describe('CRS-sized coordinates in binary exports', () => {
 
   it('a small mesh needs no shift', () => {
     expect(meshExportShift({ nVerts: 1, pos: new Float64Array([1, 2, 3]) })).toBeNull()
+  })
+})
+
+describe('rasterAuxXml', () => {
+  it('holds the CRS as GDAL reads it beside a PNG or JPEG, the WKT escaped', () => {
+    const wkt = 'PROJCS["WGS 84 / Antarctic Polar Stereographic",UNIT["metre",1],AUTHORITY["EPSG","3031"]]'
+    const xml = rasterAuxXml(wkt)
+    expect(xml).toBe(
+      '<PAMDataset>\n  <SRS dataAxisToSRSAxisMapping="1,2">' +
+        'PROJCS[&quot;WGS 84 / Antarctic Polar Stereographic&quot;,UNIT[&quot;metre&quot;,1],AUTHORITY[&quot;EPSG&quot;,&quot;3031&quot;]]' +
+        '</SRS>\n</PAMDataset>\n',
+    )
+    // The escaped text reads back as the WKT.
+    const inner = /<SRS[^>]*>(.*)<\/SRS>/.exec(xml)[1]
+    expect(
+      inner
+        .replace(/&quot;/g, '"')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&'),
+    ).toBe(wkt)
+    expect(rasterAuxXml('EPSG:2056')).toContain('>EPSG:2056</SRS>')
   })
 })

@@ -4,6 +4,7 @@ import {
   demToGeoTiff,
   demSupportToGeoTiff,
   rasterWorldFile,
+  rasterAuxXml,
   demToAsciiGridParts,
   orthoToGeoTiff,
 } from '../../core/products/exporters.js'
@@ -45,8 +46,9 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
     return new Uint8Array(await new Response(stream).arrayBuffer())
   }
 
-  // `.prj` contents for a CRS: OGC WKT1 (a built template, else the EPSG catalog's own,
-  // crsRegistry.js crsWkt), else the raw EPSG string, which GIS software cannot read.
+  // The CRS of a `.prj` (ASCII grid) or a PNG/JPEG's `.aux.xml`: OGC WKT1 (a built
+  // template, else the EPSG catalog's own, crsRegistry.js crsWkt), else the raw EPSG
+  // string, which a .prj reader cannot read (GDAL reads it in an .aux.xml).
   async function prjText(info) {
     const wkt = await crsWkt(info.code)
     if (wkt) return wkt
@@ -204,7 +206,8 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
       }
       downloadBlob(`${name}.png`, d.previewBlob)
       downloadBlob(`${name}.wld`, rasterWorldFile(d), 'text/plain;charset=utf-8')
-      if (info.crs) downloadBlob(`${name}.prj`, await prjText(info), 'text/plain;charset=utf-8')
+      // GDAL reads no .prj beside a PNG: the CRS goes in its .aux.xml (rasterAuxXml).
+      if (info.crs) downloadBlob(`${name}.png.aux.xml`, rasterAuxXml(await prjText(info)), 'application/xml')
       log('DEM export: hillshade PNG + world file', 'success', 'Export')
       return
     }
@@ -335,7 +338,7 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
     // World file extension mirrors the image (.wld works for both; .jgw/.pgw are the
     // strict siblings — .wld is universally accepted, so keep it simple).
     downloadBlob(`${name}.wld`, rasterWorldFile(o), 'text/plain;charset=utf-8')
-    if (info.crs) downloadBlob(`${name}.prj`, await prjText(info), 'text/plain;charset=utf-8')
+    if (info.crs) downloadBlob(`${name}.${ext}.aux.xml`, rasterAuxXml(await prjText(info)), 'application/xml')
     log(`Ortho export: ${jpeg ? 'JPEG' : 'PNG'} + world file`, 'success', 'Export')
   }
 

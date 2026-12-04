@@ -108,6 +108,6 @@ export default {
   fileName: {
     label: 'File name',
     savedAs: 'Saved as {name}; the extension is added.',
-    hint: 'Optional. The extension is added; a world file or .prj beside it takes the same name.',
+    hint: 'Optional. The extension is added; a world file or other sidecar beside it takes the same name.',
   },
 }

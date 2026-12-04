@@ -125,8 +125,8 @@ way, products built on the old one are kept and marked outdated.
 ## Export
 The orthophoto is stored as a Cloud-Optimized GeoTIFF, so the **COG** export is that
 file. **GeoTIFF** is one plain file; uncompressed it is limited to 4 GiB. **PNG** and
-**JPEG** (up to 8,192 pixels a side) come with a world file and `.prj`; keep them beside
-the image. **MBTiles** and **XYZ tiles** cut it into Web Mercator map tiles, from the
+**JPEG** (up to 8,192 pixels a side) come with a world file and an `.aux.xml` holding
+the coordinate system, which QGIS and ArcGIS read; keep them beside the image. **MBTiles** and **XYZ tiles** cut it into Web Mercator map tiles, from the
 zoom that shows the whole area to the first one as fine as its pixels: MBTiles is one
 file for QGIS, QField or MapLibre (an offline field map), XYZ a zip of `{z}/{x}/{y}`
 files for a web server. Inspect seams, leaning objects, ghosting and holes at full
