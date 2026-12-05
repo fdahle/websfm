@@ -5,8 +5,10 @@ type: software
 authors:
   - family-names: Dahle
     given-names: Felix
-version: 0.9.0
-date-released: '2026-11-22'
+    orcid: 'https://orcid.org/0000-0001-6706-7099'
+    affiliation: 'Delft University of Technology'
+version: 1.0.0
+date-released: '2026-12-05'
 license: MIT
 repository-code: 'https://github.com/fdahle/websfm'
 url: 'https://websfm.app'

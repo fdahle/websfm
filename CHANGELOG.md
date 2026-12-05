@@ -5,6 +5,8 @@ Notable changes to WebSfM. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] — 2026-12-05
+
 The first stable release. Most of the work since the last one went into results that hold: GCPs and camera positions that hold the block, film and satellite scans from fiducials to orthophoto, and dense clouds that keep their detail within the memory budget.
 
 ### Added
