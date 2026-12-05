@@ -744,7 +744,14 @@ camera's neighbours and capture times (a least-squares line through the centres 
 five photos in capture order, not across a pause over 8 s) and solves **one τ per camera
 group** (refine bit 64) in the global solves, from 0; a common error in v is absorbed by τ.
 Local and survey-constrained solves hold τ. A camera without a capture time or neighbour,
-and every film scan (its file times are the scanner's), is solved as global shutter; Add to the model forces it off. A global-shutter solve hides
+and every film scan (its file times are the scanner's), is solved as global shutter; Add to the model forces it off. The
+first global solve after the track filter also runs without τ, and τ is dropped when it
+raises the reprojection RMS or passes 100 ms (`SFM_TUNING.rollingShutterMinGain`,
+`rollingShutterMaxTauS`). The reprojection error is a weak judge of τ: with a camera fixed
+to a fixed-wing airframe, v is the same in every image, τ·s·v is a constant stretch along
+the flight, and it moves the heights of a camera-position block by a decimetre at a
+fraction of a percent of RMS, also on a global shutter, where it stands in for an
+affinity of the image axes that the calibration lacks. A global-shutter solve hides
 the effect: every camera moves alike, so the row offsets become a consistent shear of the
 block at sub-pixel residuals.
 

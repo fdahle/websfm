@@ -633,14 +633,21 @@ export const SFM_TUNING = {
   // vertical; South Building, ETH3D playground and UseGeo (undistorted photos) 0.0 %,
   // where freeing them moved the cameras 9–24 % further from the reference.
   selfCalDecentringMinGain: 0.01,
-  // The rolling-shutter readout time is kept only when estimating it lowers the
-  // reprojection error by at least this fraction. A global shutter, or photos taken at
-  // rest, have no readout to find; lower it to keep the readout more readily.
+  // How much the rolling-shutter readout must lower the reprojection error to be kept.
+  // At 0 it is kept unless it makes the fit worse: its effect shows in the heights more
+  // than in the reprojection error. Raise it to drop small readouts.
   //
   // Decided once a run, on the first solve after the track filter, like the decentring
-  // trial (bundleSession.js readoutTrial). Audit 2026-11-27 (A4): the readout was solved
-  // for every photo with a capture time and a neighbour within 8 s, without a trial.
-  rollingShutterMinGain: 0.01,
+  // trial (bundleSession.js readoutTrial); the bound below still drops an unphysical τ.
+  // Audit 2026-11-27 (A4) set 1 %. The 1.0 release run (2026-12-05) showed the gain is
+  // 0.0-0.3 % on every drone block, so 1 % dropped every readout: quarry with RTK (a
+  // senseFly S.O.D.A. on a fixed-wing, τ -5 ms) lost 10 cm of height, checkpoints
+  // 3.68 / 11.7 cm with the readout against 4.60 / 22.1 without (mean height +11.4 / +21.8);
+  // EuroSDR P4 RTK level (0.95 / 1.09 against 0.97 / 1.04, τ 0.3 ms). The S.O.D.A. has a
+  // global shutter: with the camera fixed to the airframe the readout acts as an image
+  // affinity along the flight, which the calibration has no term for (TODO: b1).
+  // exp 2026-12-05-rs-readout-trial.
+  rollingShutterMinGain: 0,
   // The longest readout time accepted, in seconds. A sensor reads a frame in at most a
   // few tens of milliseconds; a solved readout past this is the model trading the time
   // for something else, and the readout is dropped.

@@ -977,7 +977,10 @@ export async function reconstructSingleModel(input, hooks = {}) {
       const without = cameras.size - summary.rollingShutter.reduce((n, g) => n + g.cameras, 0)
       if (without)
         log(
-          `Rolling shutter: ${pluralize(without, 'camera')} solved as a global shutter (no capture time, or no photo taken close before or after)`,
+          `Rolling shutter: ${pluralize(without, 'camera')} solved as a global shutter` +
+            (bundles.readoutVerdict() === 'dropped'
+              ? ' (the readout made the fit worse or passed a time a sensor can take)'
+              : ' (no capture time, or no photo taken close before or after)'),
           'info',
           'Sparse',
         )

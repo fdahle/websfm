@@ -72,8 +72,9 @@ sensor reads the rows one after another while the drone moves, which bends the b
 and shows as check-point errors. **Estimate the
 readout time** (the default) solves it per camera group, the motion taken from the
 photos' capture times; photos without a capture time are solved as global shutter. The
-readout is kept only where it clearly lowers the reprojection error and stays a
-plausible time (the log says which); turn it **Off** for a mechanical or global shutter.
+readout is kept unless it worsens the fit or solves to an implausible time (the log says
+which). With a mechanical or global shutter it stays small; compare **Off** on your
+checkpoints.
 
 ## Multispectral rig
 <!-- param: cameraRig default: One pose per capture -->

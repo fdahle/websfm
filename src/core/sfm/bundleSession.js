@@ -674,9 +674,9 @@ export function createBundleSession(ctx) {
     if (constrained) noteControl(label, result, uuidList)
     // The readout trial: the first solve after the track filter that estimates a readout
     // also runs without one. The readout stays only if it lowers the reprojection RMS by
-    // rollingShutterMinGain and every group's |τ| is within rollingShutterMaxTauS (a
-    // physical readout); else the photos are solved as read at one instant from here on.
-    // A global shutter, or photos taken at rest, have nothing to estimate.
+    // at least rollingShutterMinGain (0: it may not raise it) and every group's |τ| is
+    // within rollingShutterMaxTauS (a physical readout); else the photos are solved as
+    // read at one instant from here on.
     const readouts = result?.readout?.filter((t) => t != null) ?? []
     if (readoutOn() && readoutVerdict === null && !preFilter && readouts.length && !fixedCameras?.size) {
       const without = await solve(refineMode, { readout: false })
@@ -687,8 +687,11 @@ export function createBundleSession(ctx) {
       readoutVerdict = bounded && gain >= cfg.rollingShutterMinGain ? 'kept' : 'dropped'
       log(
         `${capitalize(label)} rolling-shutter readout ${readoutVerdict}: RMS ${result.costAfter.toFixed(3)}px with, ` +
-          `${without?.costAfter?.toFixed(3) ?? '–'}px without (${(100 * gain).toFixed(1)}% better; kept from ` +
-          `${(100 * cfg.rollingShutterMinGain).toFixed(0)}%), longest readout ${(1000 * maxTau).toFixed(1)} ms` +
+          `${without?.costAfter?.toFixed(3) ?? '–'}px without (${(100 * gain).toFixed(1)}% better; ` +
+          (cfg.rollingShutterMinGain > 0
+            ? `kept from ${(100 * cfg.rollingShutterMinGain).toFixed(1)}%`
+            : 'kept unless it fits worse') +
+          `), longest readout ${(1000 * maxTau).toFixed(1)} ms` +
           (bounded ? '' : ` (over the ${(1000 * cfg.rollingShutterMaxTauS).toFixed(0)} ms a sensor can take)`),
         'info',
         'Sparse',
@@ -1563,5 +1566,7 @@ export function createBundleSession(ctx) {
     // Survey-held solves the safety bound refused (see refusedSolves above).
     refusedSolves: () => refusedSolves.slice(),
     solverTotals: baSolverTotals,
+    // The readout trial's verdict: 'kept', 'dropped', or null (not run).
+    readoutVerdict: () => readoutVerdict,
   }
 }
