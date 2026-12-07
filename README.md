@@ -143,17 +143,17 @@ Results, each from the run dated in [docs/BENCHMARKS.md](docs/BENCHMARKS.md):
 <!-- results:start: made by `npm run docs:readme` from docs/BENCHMARKS.md -->
 | Dataset | Images registered | Result | Compared against |
 | --- | --- | --- | --- |
-| Aerial survey block with RTK and 15 GCPs (GeoScan PUTI): RTK positions in the solve, every GCP a checkpoint | 444 / 444 | Checkpoints 3.07 / 7.93 cm (H / V); cameras vs RTK 0.54 / 0.87 cm | Metashape, same positions and marks: checkpoints 2.43 / 6.44 cm, cameras 0.52 / 0.96 cm |
-| Drone block with RTK in the photos (EuroSDR Wards Hill, 500 photos): RTK positions in the solve, 58 checkpoints | 500 / 500 | Checkpoints 0.96 / 1.21 cm (H / V) | Metashape: 0.98 / 1.63 cm |
-| GeoScan PUTI, pure SfM (no GCPs, no RTK) | 444 / 444 | Cameras vs RTK 24.7 / 22.8 cm (H / V) | Metashape: 9.54 / 29.1 cm; COLMAP: 24.4 / 61.8 cm; ODM: 33.0 / 85.3 cm |
-| Quarry, Pix4D example (RTK in EXIF), pure SfM | 346 / 347 | Cameras vs RTK 20.0 / 11.3 cm (H / V) | Metashape: 13.3 / 11.8 cm; COLMAP: 49.5 / 85.3 cm; ODM: 441 / 76.4 cm |
-| Three drone blocks (224–444 photos), whole pipeline at defaults: dense cloud, DSM, ortho, textured mesh | all | 38–55 min, 13–14 GiB (a smaller mesh and a coarser orthophoto than Metashape makes by default) | Metashape: 47–64 min, 10–14 GiB; ODM: 50–82 min, 35–49 GiB |
-| ETH3D high-res (6 training scenes) and COLMAP South Building, sparse, five runs per tool | 311 / 311 | Every camera in every run; median error 1.6–5.8 mm, lower than Metashape's on South Building | Metashape: 0.05–1.1 mm lower on ETH3D, but a wrong camera arrangement in 4 of its 30 runs there; COLMAP: median errors 1.7–11× WebSfM's |
-| ETH3D high-res, dense from the ground-truth cameras | – | Mean F1 69.5 at 2 cm (ETH3D's evaluator) in 794 s | Metashape Medium: 69.6 in 456 s; High: 69.3 in 1,681 s; COLMAP: 58.4 |
+| Aerial survey block with RTK and 15 GCPs (GeoScan PUTI): RTK positions in the solve, every GCP a checkpoint | 444 / 444 | Checkpoints 3.18 / 7.95 cm (H / V); cameras vs RTK 0.56 / 0.91 cm | Metashape, same positions and marks: checkpoints 2.43 / 6.44 cm, cameras 0.52 / 0.96 cm |
+| Drone block with RTK in the photos (EuroSDR Wards Hill, 500 photos): RTK positions in the solve, 58 checkpoints | 500 / 500 | Checkpoints 0.95 / 1.09 cm (H / V) | Metashape: 0.98 / 1.63 cm |
+| GeoScan PUTI, pure SfM (no GCPs, no RTK) | 444 / 444 | Cameras vs RTK 25.9 / 22.4 cm (H / V) | Metashape: 9.54 / 29.1 cm; COLMAP: 24.4 / 61.8 cm; ODM: 33.0 / 85.3 cm |
+| Quarry, Pix4D example (RTK in EXIF), pure SfM | 346 / 347 | Cameras vs RTK 19.0 / 11.6 cm (H / V) | Metashape: 13.3 / 11.8 cm; COLMAP: 49.5 / 85.3 cm; ODM: 441 / 76.4 cm |
+| Three drone blocks (224–444 photos), whole pipeline at defaults: dense cloud, DSM, ortho, textured mesh | all | 39–57 min, 14–15 GiB (a smaller mesh and a coarser orthophoto than Metashape makes by default) | Metashape: 47–64 min, 10–14 GiB; ODM: 50–82 min, 35–49 GiB |
+| ETH3D high-res (6 training scenes) and COLMAP South Building, sparse, repeated runs per tool | 311 / 311 | Every camera in every run; median error 1.4–5.2 mm, lower than Metashape's on office and South Building | Metashape: 0.12–0.76 mm lower on 5 of 6 ETH3D scenes, but a wrong camera arrangement in 4 of its 30 runs there; COLMAP: median errors 2.0–13× WebSfM's |
+| ETH3D high-res, dense from the ground-truth cameras | – | Mean F1 74.0 at 2 cm (ETH3D's evaluator) in 802 s | Metashape Medium: 69.6 in 456 s; High: 69.3 in 1,681 s; COLMAP: 58.4 |
 | Bundle Adjustment in the Large: 98 problems, 16–13,682 cameras (bundle adjustment alone) | – | Final cost a median +0.00004 % from Ceres' on 95 of 98 problems, at 1.40× its time | Ceres 2.2 |
-| Casa Grande 1978 aerial film (37 scans, GCPs in the solve, every fourth a checkpoint) | 37 / 37 | Checkpoints 1.08 / 1.02 m (H / V); DEM vs 1 m reference RMSE / NMAD 4.87 / 0.71 m, covering 58 % | Metashape defaults: 37/37, checkpoints 1.08 / 0.88 m, DEM 11.3 / 0.78 m, covering 65 % |
-| Iceland 1980 aerial film (125 scans, GCPs in the solve) | 121 / 125 | Checkpoints 1.80 / 1.03 m; DEM RMSE / NMAD 29.4 / 1.50 m, covering 36 % | Metashape defaults: 125/125, checkpoints 1.55 / 0.98 m, DEM 40.7 / 1.38 m, covering 66 % |
-| Strecha's six multi-view sets, held out (never used to tune WebSfM) | 103 / 103 | Lowest median camera error of the three tools on 3 of 6 | Metashape: 3 of 6; COLMAP: 103 / 103, median errors 0.9–4.6× WebSfM's |
+| Casa Grande 1978 aerial film (37 scans, GCPs in the solve, every fourth a checkpoint) | 37 / 37 | Checkpoints 1.08 / 1.02 m (H / V); DEM vs 1 m reference RMSE / NMAD 5.03 / 0.73 m, covering 62 % | Metashape defaults: 37/37, checkpoints 1.08 / 0.88 m, DEM 11.3 / 0.78 m, covering 65 % |
+| Iceland 1980 aerial film (125 scans, GCPs in the solve) | 124 / 125 | Checkpoints 1.74 / 1.03 m; DEM RMSE / NMAD 20.7 / 1.41 m, covering 64 % | Metashape defaults: 125/125, checkpoints 1.55 / 0.98 m, DEM 40.7 / 1.38 m, covering 66 % |
+| Strecha's six multi-view sets, held out (never used to tune WebSfM) | 103 / 103 | Lowest median camera error of the three tools on 3 of 6 | Metashape: 3 of 6; COLMAP: 103 / 103, median errors 1.0–4.8× WebSfM's |
 <!-- results:end -->
 
 Every table, with its date, method and the weak results, is in

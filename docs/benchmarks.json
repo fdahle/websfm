@@ -1,7 +1,7 @@
 {
  "about": "Scores of the published scoreboard run (scripts/bench/suites/publish.mjs); edit published.json, not this.",
- "run": "results/2026-11-26-62712b2",
- "commit": "62712b2b",
+ "run": "results/1.0",
+ "commit": "c5c57169",
  "repeats": [
   {
    "dir": "results/eth3d-repeat-2026-11-24/r2",
@@ -84,7 +84,7 @@
    "label": "WebSfM",
    "tool": "websfm",
    "unit": "mm",
-   "runs": 5,
+   "runs": 3,
    "failed": [],
    "score": {
     "cameras": [
@@ -94,10 +94,10 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 53.06441500020027,
+    "sfmSeconds": 237.57006999997793,
     "truth": {
      "registered": "38/38",
-     "median": 0.00584,
+     "median": 0.00518,
      "off": 0
     },
     "dense": null,
@@ -174,7 +174,7 @@
    "label": "WebSfM",
    "tool": "websfm",
    "unit": "mm",
-   "runs": 5,
+   "runs": 3,
    "failed": [],
    "score": {
     "cameras": [
@@ -184,10 +184,10 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 43.82593499994278,
+    "sfmSeconds": 117.46684499999881,
     "truth": {
      "registered": "44/44",
-     "median": 0.0025,
+     "median": 0.00216,
      "off": 0
     },
     "dense": null,
@@ -264,7 +264,7 @@
    "label": "WebSfM",
    "tool": "websfm",
    "unit": "mm",
-   "runs": 5,
+   "runs": 3,
    "failed": [],
    "score": {
     "cameras": [
@@ -274,10 +274,10 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 20.528370000123978,
+    "sfmSeconds": 47.21279499998689,
     "truth": {
      "registered": "26/26",
-     "median": 0.00261,
+     "median": 0.00229,
      "off": 0
     },
     "dense": null,
@@ -357,7 +357,7 @@
    "label": "WebSfM",
    "tool": "websfm",
    "unit": "mm",
-   "runs": 5,
+   "runs": 3,
    "failed": [],
    "score": {
     "cameras": [
@@ -367,10 +367,10 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 17.284830000162124,
+    "sfmSeconds": 33.6653599999994,
     "truth": {
      "registered": "14/14",
-     "median": 0.00161,
+     "median": 0.00145,
      "off": 0
     },
     "dense": null,
@@ -447,7 +447,7 @@
    "label": "WebSfM",
    "tool": "websfm",
    "unit": "mm",
-   "runs": 5,
+   "runs": 3,
    "failed": [],
    "score": {
     "cameras": [
@@ -457,10 +457,10 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 40.67810500001908,
+    "sfmSeconds": 226.88463499999045,
     "truth": {
      "registered": "38/38",
-     "median": 0.00251,
+     "median": 0.00218,
      "off": 0
     },
     "dense": null,
@@ -539,7 +539,7 @@
    "label": "WebSfM",
    "tool": "websfm",
    "unit": "mm",
-   "runs": 5,
+   "runs": 3,
    "failed": [],
    "score": {
     "cameras": [
@@ -549,10 +549,10 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 30.443149999856946,
+    "sfmSeconds": 106.28850500001013,
     "truth": {
      "registered": "23/23",
-     "median": 0.00257,
+     "median": 0.00243,
      "off": 0
     },
     "dense": null,
@@ -631,7 +631,7 @@
    "label": "WebSfM",
    "tool": "websfm",
    "unit": "model",
-   "runs": 5,
+   "runs": 3,
    "failed": [],
    "score": {
     "cameras": [
@@ -641,10 +641,10 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 103.23450500011444,
+    "sfmSeconds": 253.9329850000143,
     "truth": {
      "registered": "128/128",
-     "median": 0.00499,
+     "median": 0.00503,
      "off": 0
     },
     "dense": null,
@@ -698,19 +698,19 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 5.484,
+    "sfmSeconds": 6.503,
     "truth": null,
     "dense": {
-     "f1": 73.89,
-     "accuracy": 74.44,
-     "completeness": 73.35
+     "f1": 75.65,
+     "accuracy": 77.93,
+     "completeness": 73.5
     },
     "denseOfficial": {
-     "f1": 77.98,
-     "accuracy": 78.56,
-     "completeness": 77.41
+     "f1": 80.5,
+     "accuracy": 82.92,
+     "completeness": 78.23
     },
-    "denseSeconds": 156.6469400000572,
+    "denseSeconds": 159.53836999998987,
     "pipe": null,
     "lidar": null
    }
@@ -823,19 +823,19 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 4.815,
+    "sfmSeconds": 5.013,
     "truth": null,
     "dense": {
-     "f1": 80.03,
-     "accuracy": 77.92,
-     "completeness": 82.26
+     "f1": 83.13,
+     "accuracy": 81.91,
+     "completeness": 84.4
     },
     "denseOfficial": {
-     "f1": 73.91,
-     "accuracy": 69.99,
-     "completeness": 78.3
+     "f1": 82.09,
+     "accuracy": 83.3,
+     "completeness": 80.9
     },
-    "denseSeconds": 181.71883999991417,
+    "denseSeconds": 181.42300500001014,
     "pipe": null,
     "lidar": null
    }
@@ -948,19 +948,19 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 2.769,
+    "sfmSeconds": 3.212,
     "truth": null,
     "dense": {
-     "f1": 65.86,
-     "accuracy": 76.93,
-     "completeness": 57.58
+     "f1": 65.81,
+     "accuracy": 78.16,
+     "completeness": 56.82
     },
     "denseOfficial": {
-     "f1": 64.32,
-     "accuracy": 72.42,
-     "completeness": 57.85
+     "f1": 63.97,
+     "accuracy": 72.53,
+     "completeness": 57.23
     },
-    "denseSeconds": 108.34347500014306,
+    "denseSeconds": 108.19995000000299,
     "pipe": null,
     "lidar": null
    }
@@ -1073,19 +1073,19 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 1.751,
+    "sfmSeconds": 1.851,
     "truth": null,
     "dense": {
-     "f1": 63.28,
-     "accuracy": 88.46,
-     "completeness": 49.25
+     "f1": 70.76,
+     "accuracy": 89.48,
+     "completeness": 58.52
     },
     "denseOfficial": {
-     "f1": 58.74,
-     "accuracy": 89.27,
-     "completeness": 43.77
+     "f1": 67.35,
+     "accuracy": 92.03,
+     "completeness": 53.1
     },
-    "denseSeconds": 81.08127500009536,
+    "denseSeconds": 83.13171500000358,
     "pipe": null,
     "lidar": null
    }
@@ -1198,19 +1198,19 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 6.333,
+    "sfmSeconds": 6.675,
     "truth": null,
     "dense": {
-     "f1": 73.12,
-     "accuracy": 93.32,
-     "completeness": 60.12
+     "f1": 74.65,
+     "accuracy": 93.55,
+     "completeness": 62.11
     },
     "denseOfficial": {
-     "f1": 61.07,
-     "accuracy": 82.71,
-     "completeness": 48.41
+     "f1": 62.93,
+     "accuracy": 85.3,
+     "completeness": 49.85
     },
-    "denseSeconds": 157.06450500011442,
+    "denseSeconds": 159.65001500001551,
     "pipe": null,
     "lidar": null
    }
@@ -1323,19 +1323,19 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 2.663,
+    "sfmSeconds": 2.922,
     "truth": null,
     "dense": {
-     "f1": 85.95,
-     "accuracy": 85.85,
-     "completeness": 86.05
+     "f1": 89.84,
+     "accuracy": 88.87,
+     "completeness": 90.83
     },
     "denseOfficial": {
-     "f1": 80.92,
-     "accuracy": 84.4,
-     "completeness": 77.72
+     "f1": 87.46,
+     "accuracy": 92.11,
+     "completeness": 83.25
     },
-    "denseSeconds": 109.02275,
+    "denseSeconds": 109.63082999999821,
     "pipe": null,
     "lidar": null
    }
@@ -1449,12 +1449,12 @@
      347
     ],
     "position": {
-     "h": 0.1999,
-     "v": 0.1133
+     "h": 0.1904,
+     "v": 0.1156
     },
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 342.2602149999141,
+    "sfmSeconds": 382.9481899999977,
     "truth": null,
     "dense": null,
     "denseOfficial": null,
@@ -1594,17 +1594,17 @@
      444
     ],
     "position": {
-     "h": 0.2469,
-     "v": 0.2279
+     "h": 0.2587,
+     "v": 0.2241
     },
     "checkpoints": {
-     "h": 0.2747,
-     "v": 0.9978,
-     "meanU": 0.9819,
+     "h": 0.2691,
+     "v": 1.0524,
+     "meanU": 1.0381,
      "n": 15
     },
     "dem": null,
-    "sfmSeconds": 431.33549499988555,
+    "sfmSeconds": 408.97846000000834,
     "truth": null,
     "dense": null,
     "denseOfficial": null,
@@ -1744,12 +1744,12 @@
      500
     ],
     "position": {
-     "h": 0.2143,
-     "v": 0.1143
+     "h": 0.2125,
+     "v": 0.1344
     },
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 659.1475150001049,
+    "sfmSeconds": 697.2079650000035,
     "truth": null,
     "dense": null,
     "denseOfficial": null,
@@ -1889,12 +1889,12 @@
      224
     ],
     "position": {
-     "h": 0.0377,
-     "v": 0.0466
+     "h": 0.0375,
+     "v": 0.0742
     },
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 419.0157049996853,
+    "sfmSeconds": 426.9755350000113,
     "truth": null,
     "dense": null,
     "denseOfficial": null,
@@ -2034,17 +2034,17 @@
      347
     ],
     "position": {
-     "h": 0.0543,
-     "v": 0.037
+     "h": 0.0545,
+     "v": 0.0371
     },
     "checkpoints": {
-     "h": 0.0365,
-     "v": 0.116,
-     "meanU": 0.1132,
+     "h": 0.0368,
+     "v": 0.1172,
+     "meanU": 0.1144,
      "n": 9
     },
     "dem": null,
-    "sfmSeconds": 352.819649999857,
+    "sfmSeconds": 388.7772549999952,
     "truth": null,
     "dense": null,
     "denseOfficial": null,
@@ -2136,17 +2136,17 @@
      444
     ],
     "position": {
-     "h": 0.0054,
-     "v": 0.0087
+     "h": 0.0056,
+     "v": 0.0091
     },
     "checkpoints": {
-     "h": 0.0307,
-     "v": 0.0793,
-     "meanU": 0.0595,
+     "h": 0.0318,
+     "v": 0.0795,
+     "meanU": 0.0601,
      "n": 15
     },
     "dem": null,
-    "sfmSeconds": 412.9280499999523,
+    "sfmSeconds": 414.36159999999404,
     "truth": null,
     "dense": null,
     "denseOfficial": null,
@@ -2238,17 +2238,17 @@
      500
     ],
     "position": {
-     "h": 0.009,
+     "h": 0.0093,
      "v": 0.0066
     },
     "checkpoints": {
-     "h": 0.0096,
-     "v": 0.0121,
-     "meanU": -0.0089,
+     "h": 0.0095,
+     "v": 0.0109,
+     "meanU": -0.007,
      "n": 58
     },
     "dem": null,
-    "sfmSeconds": 650.6870850002766,
+    "sfmSeconds": 696.2749699999988,
     "truth": null,
     "dense": null,
     "denseOfficial": null,
@@ -2341,21 +2341,21 @@
     ],
     "position": null,
     "checkpoints": {
-     "h": 1.0840598918736237,
-     "v": 1.0230179037843825,
-     "meanU": 0.3386795831430928,
+     "h": 1.0825773840386443,
+     "v": 1.023661893640273,
+     "meanU": 0.29008810565374626,
      "n": 11
     },
     "dem": {
-     "rmse": 4.866554973426289,
-     "nmad": 0.7087233398437499,
-     "coverage": 0.5774
+     "rmse": 5.02870390457953,
+     "nmad": 0.7273191833496093,
+     "coverage": 0.617
     },
-    "sfmSeconds": 174.32523500037195,
+    "sfmSeconds": 201.77515999998153,
     "truth": null,
     "dense": null,
     "denseOfficial": null,
-    "denseSeconds": 2077.949364999771,
+    "denseSeconds": 2411.038199999988,
     "pipe": null,
     "lidar": null
    }
@@ -2476,26 +2476,26 @@
    "failed": [],
    "score": {
     "cameras": [
-     121,
+     124,
      125
     ],
     "position": null,
     "checkpoints": {
-     "h": 1.8006148493674465,
-     "v": 1.0269898006322515,
-     "meanU": 0.0862406187884709,
-     "n": 17
+     "h": 1.7436195338623954,
+     "v": 1.0323910280160284,
+     "meanU": -0.04980906927924167,
+     "n": 18
     },
     "dem": {
-     "rmse": 29.439862334549375,
-     "nmad": 1.4999402847290038,
-     "coverage": 0.3619
+     "rmse": 20.702374243355454,
+     "nmad": 1.4081374465942382,
+     "coverage": 0.6392
     },
-    "sfmSeconds": 1023.039095000267,
+    "sfmSeconds": 1094.2183049999921,
     "truth": null,
     "dense": null,
     "denseOfficial": null,
-    "denseSeconds": 2931.9753350000383,
+    "denseSeconds": 6179.458484999999,
     "pipe": null,
     "lidar": null
    }
@@ -2587,10 +2587,10 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 16.385134999990463,
+    "sfmSeconds": 31.14116500000656,
     "truth": {
      "registered": "11/11",
-     "median": 0.00276,
+     "median": 0.00268,
      "off": 0
     },
     "dense": null,
@@ -2677,10 +2677,10 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 16.50054000020027,
+    "sfmSeconds": 28.347809999987483,
     "truth": {
      "registered": "8/8",
-     "median": 0.01059,
+     "median": 0.00951,
      "off": 0
     },
     "dense": null,
@@ -2767,10 +2767,10 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 30.792615000247956,
+    "sfmSeconds": 50.3091550000012,
     "truth": {
      "registered": "25/25",
-     "median": 0.0049,
+     "median": 0.00507,
      "off": 0
     },
     "dense": null,
@@ -2857,10 +2857,10 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 16.823705000162125,
+    "sfmSeconds": 25.790515000000592,
     "truth": {
      "registered": "10/10",
-     "median": 0.01141,
+     "median": 0.01191,
      "off": 0
     },
     "dense": null,
@@ -2947,11 +2947,11 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 20.46460999965668,
+    "sfmSeconds": 26.722159999996425,
     "truth": {
      "registered": "19/19",
-     "median": 0.03716,
-     "off": 1
+     "median": 0.03136,
+     "off": 0
     },
     "dense": null,
     "denseOfficial": null,
@@ -3037,10 +3037,10 @@
     "position": null,
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 27.242325000047682,
+    "sfmSeconds": 39.77006000001728,
     "truth": {
      "registered": "30/30",
-     "median": 0.02706,
+     "median": 0.02582,
      "off": 0
     },
     "dense": null,
@@ -3126,21 +3126,21 @@
     ],
     "position": null,
     "checkpoints": {
-     "h": 7.404723272199667,
-     "v": 6.220664207437835,
-     "meanU": 0.8872415440911311,
+     "h": 7.829965257225983,
+     "v": 8.190261417626616,
+     "meanU": 0.8807043519755553,
      "n": 5
     },
     "dem": {
-     "rmse": 69.65949301385685,
-     "nmad": 11.46230148010254,
-     "coverage": 0.3931
+     "rmse": 70.96251291221995,
+     "nmad": 12.343398335266112,
+     "coverage": 0.4373
     },
-    "sfmSeconds": 29.660950000286107,
+    "sfmSeconds": 31.265090000003575,
     "truth": null,
     "dense": null,
     "denseOfficial": null,
-    "denseSeconds": 277.4989299998283,
+    "denseSeconds": 326.9981200000197,
     "pipe": null,
     "lidar": null
    }
@@ -3230,17 +3230,17 @@
      176
     ],
     "position": {
-     "h": 0.0334,
+     "h": 0.0341,
      "v": 0.0256
     },
     "checkpoints": {
-     "h": 0.04262041174634193,
-     "v": 0.08821001901846151,
-     "meanU": 0.05469895452441733,
+     "h": 0.04420416294021744,
+     "v": 0.0855860325023298,
+     "meanU": 0.0475884861563145,
      "n": 5
     },
     "dem": null,
-    "sfmSeconds": 166.5020799999237,
+    "sfmSeconds": 189.85629000000654,
     "truth": null,
     "dense": null,
     "denseOfficial": null,
@@ -3324,7 +3324,7 @@
    "label": "WebSfM",
    "tool": "websfm",
    "unit": "m",
-   "runs": 1,
+   "runs": 3,
    "failed": [],
    "score": {
     "cameras": [
@@ -3332,26 +3332,26 @@
      347
     ],
     "position": {
-     "h": 0.0543,
-     "v": 0.037
+     "h": 0.0545,
+     "v": 0.0371
     },
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 380.32183000016215,
+    "sfmSeconds": 388.6681250000298,
     "truth": null,
     "dense": null,
     "denseOfficial": null,
-    "denseSeconds": 1196.545995000124,
+    "denseSeconds": 1275.1970700000227,
     "pipe": {
-     "total": 2308.78628000021,
-     "sfm": 380.32183000016215,
-     "dense": 1196.545995000124,
-     "mesh": 190.84255500006677,
+     "total": 2323.8852549999956,
+     "sfm": 388.6681250000298,
+     "dense": 1275.1970700000227,
+     "mesh": 181.20430499997735,
      "texture": null,
      "textureInMesh": true,
-     "dsmOrtho": 541.0743199999332,
-     "peakGB": 13.546722412109375,
-     "densePoints": 63687102
+     "dsmOrtho": 480.19013499999045,
+     "peakGB": 14.181804656982422,
+     "densePoints": 64206720
     },
     "lidar": null
    }
@@ -3439,7 +3439,7 @@
    "label": "WebSfM",
    "tool": "websfm",
    "unit": "m",
-   "runs": 1,
+   "runs": 3,
    "failed": [],
    "score": {
     "cameras": [
@@ -3447,31 +3447,31 @@
      444
     ],
     "position": {
-     "h": 0.0054,
-     "v": 0.0087
+     "h": 0.0056,
+     "v": 0.0091
     },
     "checkpoints": {
-     "h": 0.0307,
-     "v": 0.0793,
-     "meanU": 0.0595,
+     "h": 0.0318,
+     "v": 0.0795,
+     "meanU": 0.0601,
      "n": 15
     },
     "dem": null,
-    "sfmSeconds": 461.11876500010493,
+    "sfmSeconds": 442.76582499995834,
     "truth": null,
     "dense": null,
     "denseOfficial": null,
-    "denseSeconds": 1849.1351449997426,
+    "denseSeconds": 1551.153574999988,
     "pipe": {
-     "total": 2989.9034349994663,
-     "sfm": 461.11876500010493,
-     "dense": 1849.1351449997426,
-     "mesh": 191.88111500000954,
+     "total": 2755.542549999953,
+     "sfm": 442.76582499995834,
+     "dense": 1551.153574999988,
+     "mesh": 217.46239999997616,
      "texture": null,
      "textureInMesh": true,
-     "dsmOrtho": 487.76699999976154,
-     "peakGB": 12.744823455810547,
-     "densePoints": 109466304
+     "dsmOrtho": 543.1794400000274,
+     "peakGB": 14.545265197753906,
+     "densePoints": 109660416
     },
     "lidar": null
    }
@@ -3559,7 +3559,7 @@
    "label": "WebSfM",
    "tool": "websfm",
    "unit": "m",
-   "runs": 1,
+   "runs": 3,
    "failed": [],
    "score": {
     "cameras": [
@@ -3567,52 +3567,52 @@
      224
     ],
     "position": {
-     "h": 0.0377,
-     "v": 0.0468
+     "h": 0.0375,
+     "v": 0.0742
     },
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 404.48160000014303,
+    "sfmSeconds": 424.0368700000048,
     "truth": null,
     "dense": null,
     "denseOfficial": null,
-    "denseSeconds": 1577.5330199997425,
+    "denseSeconds": 1620.2893999999762,
     "pipe": {
-     "total": 3296.8533449997904,
-     "sfm": 404.48160000014303,
-     "dense": 1577.5330199997425,
-     "mesh": 220.82978999996186,
+     "total": 3418.2820699999925,
+     "sfm": 424.0368700000048,
+     "dense": 1620.2893999999762,
+     "mesh": 229.60049000000953,
      "texture": null,
      "textureInMesh": true,
-     "dsmOrtho": 1094.0074000000952,
-     "peakGB": 14.22262191772461,
-     "densePoints": 88500926
+     "dsmOrtho": 1144.353719999999,
+     "peakGB": 14.010986328125,
+     "densePoints": 89027815
     },
     "lidar": {
-     "points": 994393,
-     "onFlat": 153162,
-     "inlierShare": 0.9019,
+     "points": 989198,
+     "onFlat": 152202,
+     "inlierShare": 0.9293,
      "shiftM": [
       0.2,
       -0.2
      ],
-     "offsetM": 0.0607,
+     "offsetM": 0.0457,
      "tiltPer100m": [
-      -0.0035,
-      -0.0089
+      -0.0003,
+      -0.0162
      ],
-     "domeAtEdgeM": -0.2709,
-     "edgeRadiusM": 234,
-     "rmsM": 0.1029,
-     "medianAbsM": 0.0649,
-     "p90AbsM": 0.1708,
-     "within10cm": 0.7355,
-     "domeInlierShare": 0.8464,
-     "domeRmsM": 0.0489,
-     "domeMedianAbsM": 0.0262,
-     "domeWithin10cm": 0.9331,
-     "denseCount": 88500926,
-     "stride": 89
+     "domeAtEdgeM": -0.4059,
+     "edgeRadiusM": 236,
+     "rmsM": 0.1481,
+     "medianAbsM": 0.098,
+     "p90AbsM": 0.2389,
+     "within10cm": 0.5091,
+     "domeInlierShare": 0.8432,
+     "domeRmsM": 0.048,
+     "domeMedianAbsM": 0.0256,
+     "domeWithin10cm": 0.9369,
+     "denseCount": 89027815,
+     "stride": 90
     }
    }
   },
@@ -3759,26 +3759,26 @@
      1940
     ],
     "position": {
-     "h": 0.4867,
-     "v": 0.4613
+     "h": 0.4652,
+     "v": 0.442
     },
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 2144.9985250003338,
+    "sfmSeconds": 2141.8924950000346,
     "truth": null,
     "dense": null,
     "denseOfficial": null,
-    "denseSeconds": 6820.628940000057,
+    "denseSeconds": 6873.055859999985,
     "pipe": {
-     "total": 13090.166190000295,
-     "sfm": 2144.9985250003338,
-     "dense": 6820.628940000057,
-     "mesh": 417.36826999998095,
+     "total": 13720.170320000052,
+     "sfm": 2141.8924950000346,
+     "dense": 6873.055859999985,
+     "mesh": 510.03522000002863,
      "texture": null,
      "textureInMesh": true,
-     "dsmOrtho": 3695.211940000057,
-     "peakGB": 13.334972381591797,
-     "densePoints": 167919989
+     "dsmOrtho": 4167.6131349999905,
+     "peakGB": 17.039379119873047,
+     "densePoints": 159759456
     },
     "lidar": null
    }

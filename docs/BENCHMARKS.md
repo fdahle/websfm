@@ -5,8 +5,8 @@ public datasets. Every number is a measured run; the weak results stand beside t
 ones. [METHODS.md](METHODS.md) explains the methods.
 
 **Where the numbers come from.** The tables of the sparse, dense, film and held-out
-sections are written from one scoreboard run, `results/2026-11-26-62712b2` (commit
-62712b2b, WebSfM 0.9.0 with the fixes after it), by `npm run bench -- publish` from
+sections are written from one scoreboard run, `results/1.0` (WebSfM 1.0.0, commit
+11114dca; the reference tools' runs reused from earlier dates, their versions as stated), by `npm run bench -- publish` from
 `scripts/bench/published.json`; the scores are in [benchmarks.json](benchmarks.json). Don't
 edit those tables by hand: a unit test fails when they differ from the data. The README's
 results table and the paper's tables are made from the same run. The sections with a date
@@ -42,27 +42,29 @@ holds ETH3D, South Building and Casa Grande, and quarry and PUTI were studied in
 
 Registered cameras · median camera-centre error: against ETH3D's laser-scanned ground
 truth (mm), and against COLMAP's South Building model (model units). The ETH3D images
-carry no EXIF focal length. Five runs per tool and scene.
+carry no EXIF focal length. Three runs of WebSfM and five of each other tool per scene.
 
 <!-- table:eth3d-sparse -->
 | scene | WebSfM | COLMAP | Metashape | SfM time, s (in tool order) |
 | --- | --- | --- | --- | --- |
-| courtyard | 38/38 · 5.84 | 38/38 · 32.9 | **38/38 · 5.06** | 53 · 80 · 36 |
-| delivery_area | 44/44 · 2.50 | 44/44 · 27.1 | **44/44 · 1.40** | 44 · 76 · 32 |
-| office | 26/26 · 2.61 | 26/26 · 10.4 | **26/26 · 2.56 · 2 of 5 runs failed** | 21 · 33 · 19 |
-| pipes | 14/14 · 1.61 | 14/14 · 4.73 | **14/14 · 1.08** | 17 · 18 · 10 |
-| playground | 38/38 · 2.51 | 38/38 · 4.36 | **38/38 · 1.49 · 1 of 5 runs failed** | 41 · 54 · 35 |
-| terrace | 23/23 · 2.57 | 23/23 · 5.80 · 1 off | **23/23 · 2.11 · 1 of 5 runs failed** | 30 · 35 · 21 |
-| South Building | **128/128 · 0.0050** | reference | 128/128 · 0.0055 | 103 · – · 90 |
+| courtyard | 38/38 · 5.18 | 38/38 · 32.9 | **38/38 · 5.06** | 238 · 80 · 36 |
+| delivery_area | 44/44 · 2.16 | 44/44 · 27.1 | **44/44 · 1.40** | 117 · 76 · 32 |
+| office | **26/26 · 2.29** | 26/26 · 10.4 | 26/26 · 2.56 · 2 of 5 runs failed | 47 · 33 · 19 |
+| pipes | 14/14 · 1.45 | 14/14 · 4.73 | **14/14 · 1.08** | 34 · 18 · 10 |
+| playground | 38/38 · 2.18 | 38/38 · 4.36 | **38/38 · 1.49 · 1 of 5 runs failed** | 227 · 54 · 35 |
+| terrace | 23/23 · 2.43 | 23/23 · 5.80 · 1 off | **23/23 · 2.11 · 1 of 5 runs failed** | 106 · 35 · 21 |
+| South Building | **128/128 · 0.0050** | reference | 128/128 · 0.0055 | 254 · – · 90 |
 <!-- /table -->
 
-- **Every camera registers** in every WebSfM run, and its five runs agree to 0.03 mm.
-- **Metashape is the more accurate on ETH3D**, by 0.05 mm (office) to 1.1 mm (delivery_area),
-  but some of its runs fail with a wrong camera arrangement, 100 to 1,000 times off: office
-  in two of five runs, playground and terrace in one. WebSfM leads on South Building.
-  COLMAP's median errors are 1.7 to 11 times WebSfM's.
-- **Time**: WebSfM takes 1.1 to 1.7 times Metashape's time and is faster than COLMAP on all
-  six scenes.
+- **Every camera registers** in every WebSfM run, and its three runs agree to 0.02 mm.
+- **Metashape is the more accurate on five of the six ETH3D scenes**, by 0.12 mm (courtyard)
+  to 0.76 mm (delivery_area), but some of its runs fail with a wrong camera arrangement, 100
+  to 1,000 times off: office in two of five runs, playground and terrace in one. WebSfM leads
+  on office and South Building. COLMAP's median errors are 2.0 to 13 times WebSfM's.
+- **Time**: WebSfM takes 2.5 to 6.6 times Metashape's time and longer than COLMAP on every
+  scene. A close-range project detects on the full photo with up to 40,000 keypoints (since
+  1.0); the earlier rule (two thirds of the long side, at most 4,000 px) took 1.1 to 1.7
+  times Metashape's time with every ETH3D camera error larger.
 
 ### Drone blocks, no positions in the solve
 
@@ -74,14 +76,14 @@ when not all.
 <!-- table:drone-free -->
 | block | WebSfM | COLMAP | COLMAP GLOMAP | Metashape | ODM |
 | --- | --- | --- | --- | --- | --- |
-| quarry | 20.0 / 11.3 (346/347) | 49.5 / 85.3 | 48.6 / 86.5 | **13.3 / 11.8** | 441 / 76.4 (346/347) |
-| GeoScan PUTI | 24.7 / 22.8 | 24.4 / 61.8 | 104 / 63.3 | **9.54 / 29.1** | 33.0 / 85.3 |
-| EuroSDR Wards Hill | 21.4 / 11.4 | 78.0 / 596 | 82.2 / 701 | **3.79 / 3.56** | 3.76 / 3.61 |
-| UseGeo dataset 1 | 3.77 / 4.66 | 3.75 / 3.33 | **3.78 / 2.97** | 3.33 / 8.65 | 4.55 / 16.5 |
+| quarry | 19.0 / 11.6 (346/347) | 49.5 / 85.3 | 48.6 / 86.5 | **13.3 / 11.8** | 441 / 76.4 (346/347) |
+| GeoScan PUTI | 25.9 / 22.4 | 24.4 / 61.8 | 104 / 63.3 | **9.54 / 29.1** | 33.0 / 85.3 |
+| EuroSDR Wards Hill | 21.3 / 13.4 | 78.0 / 596 | 82.2 / 701 | **3.79 / 3.56** | 3.76 / 3.61 |
+| UseGeo dataset 1 | 3.75 / 7.42 | 3.75 / 3.33 | **3.78 / 2.97** | 3.33 / 8.65 | 4.55 / 16.5 |
 <!-- /table -->
 
 - **Metashape is the most accurate on three of the four blocks.** On EuroSDR, ODM matches it
-  (3.8 / 3.6 cm) and WebSfM is about five times behind (21.4 / 11.4 cm).
+  (3.8 / 3.6 cm) and WebSfM is about five times behind (21.3 / 13.4 cm).
 - **Heights without control:** COLMAP's blocks bend on quarry, PUTI and EuroSDR (62 to 701 cm
   vertical); WebSfM stays within 23 cm on every block.
 - **PUTI and EuroSDR trade off:** WebSfM now holds a measured focal while it registers the
@@ -96,10 +98,10 @@ Time for detection, matching and SfM (s; WebSfM's includes copying the photos in
 <!-- table:drone-free-time -->
 | block | WebSfM | COLMAP | COLMAP GLOMAP | Metashape | ODM |
 | --- | --- | --- | --- | --- | --- |
-| quarry | 342 | 1,551 | 1,079 | **299** | 11,255 |
-| GeoScan PUTI | 431 | 2,002 | 2,185 | **417** | 20,982 |
-| EuroSDR Wards Hill | 659 | 5,335 | 3,261 | **498** | 24,765 |
-| UseGeo dataset 1 | 419 | 931 | 738 | **221** | 5,407 |
+| quarry | 383 | 1,551 | 1,079 | **299** | 11,255 |
+| GeoScan PUTI | **409** | 2,002 | 2,185 | 417 | 20,982 |
+| EuroSDR Wards Hill | 697 | 5,335 | 3,261 | **498** | 24,765 |
+| UseGeo dataset 1 | 427 | 931 | 738 | **221** | 5,407 |
 <!-- /table -->
 
 ### Drone blocks, RTK positions in the solve
@@ -112,20 +114,20 @@ accuracies (`prep/quarry_marks.py`, `ref/metashape_checkpoints.py`).
 <!-- table:drone-rtk -->
 | block | run | checkpoints (cm) | mean height error (cm) | cameras vs RTK (cm) | SfM time (s) |
 | --- | --- | --- | --- | --- | --- |
-| quarry | WebSfM | 3.65 / 11.6 (9) | +11.3 | 5.43 / 3.70 | 353 |
+| quarry | WebSfM | 3.68 / 11.7 (9) | +11.4 | 5.45 / 3.71 | 389 |
 |  | Metashape | 3.76 / 18.1 (9) | +17.9 | 4.50 / 3.21 | 314 |
 |  | Metashape + Optimize Cameras | 3.80 / 17.9 (9) | +17.6 | 4.39 / 3.17 | 313 |
-| GeoScan PUTI | WebSfM | 3.07 / 7.93 (15) | +5.95 | 0.54 / 0.87 | 413 |
+| GeoScan PUTI | WebSfM | 3.18 / 7.95 (15) | +6.01 | 0.56 / 0.91 | 414 |
 |  | Metashape | 2.43 / 6.44 (15) | +4.19 | 0.52 / 0.96 | 410 |
 |  | Metashape + Optimize Cameras | 2.43 / 6.28 (15) | +4.06 | 0.51 / 0.96 | 413 |
-| EuroSDR Wards Hill | WebSfM | 0.96 / 1.21 (58) | -0.89 | 0.90 / 0.66 | 651 |
+| EuroSDR Wards Hill | WebSfM | 0.95 / 1.09 (58) | -0.70 | 0.93 / 0.66 | 696 |
 |  | Metashape | 0.98 / 1.63 (58) | -1.48 | 0.54 / 0.60 | 710 |
 |  | Metashape + Optimize Cameras | 0.98 / 1.60 (58) | -1.44 | 0.53 / 0.59 | 486 |
 <!-- /table -->
 
-- **EuroSDR:** level horizontally, WebSfM closer in height (1.2 against 1.6 cm).
-- **PUTI:** Metashape is ahead by 0.6 cm horizontally and 1.5 cm in height.
-- **Quarry:** WebSfM's checkpoint heights are the closer (11.6 against 18.1 cm). Both tools
+- **EuroSDR:** level horizontally, WebSfM closer in height (1.1 against 1.6 cm).
+- **PUTI:** Metashape is ahead by 0.8 cm horizontally and 1.5 cm in height.
+- **Quarry:** WebSfM's checkpoint heights are the closer (11.7 against 18.1 cm). Both tools
   put the ground too high (+11 and +18 cm). The GCPs come in LV03 / LN02 and are converted to
   ETRS89 with swisstopo's CHENyx06 and CHGeo2004 grids, the camera heights are the drone's
   ellipsoidal RTK heights: a datum offset between the two would show the same in both tools.
@@ -143,13 +145,13 @@ in GiB.
 <!-- table:pipeline -->
 | block | tool | total | import + SfM | depth + dense | mesh | texture | DSM + ortho | peak | dense points |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| quarry (347) | WebSfM | **2,309** | 380 | 1,197 | 191 | in mesh | 541 | 14 | 64 M |
+| quarry (347) | WebSfM | **2,324** | 389 | 1,275 | 181 | in mesh | 480 | 14 | 64 M |
 |  | Metashape | 2,791 | 283 | 1,010 | 705 | 308 | 485 | **10** | 27 M |
 |  | ODM | 3,011 | 1,267 | 269 | 367 | 806 | 263 | 35 | 22 M |
-| GeoScan PUTI (444) | WebSfM | **2,990** | 461 | 1,849 | 192 | in mesh | 488 | 13 | 109 M |
+| GeoScan PUTI (444) | WebSfM | **2,756** | 443 | 1,551 | 217 | in mesh | 543 | 15 | 110 M |
 |  | Metashape | 3,658 | 351 | 1,122 | 1,152 | 299 | 734 | **12** | 77 M |
 |  | ODM | 4,896 | 2,301 | 453 | 277 | 1,515 | 298 | 49 | 34 M |
-| UseGeo dataset 1 (224) | WebSfM | **3,297** | 404 | 1,578 | 221 | in mesh | 1,094 | **14** | 89 M |
+| UseGeo dataset 1 (224) | WebSfM | **3,418** | 424 | 1,620 | 230 | in mesh | 1,144 | **14** | 89 M |
 |  | Metashape | 3,830 | 212 | 1,553 | 936 | 404 | 726 | **14** | 50 M |
 |  | ODM | 3,913 | 1,409 | 389 | 367 | 1,562 | 149 | 36 | 29 M |
 <!-- /table -->
@@ -180,18 +182,18 @@ positions are RMS against the reference.
 <!-- table:mill19 -->
 | block | run | cameras | cameras vs reference (m) | total (s) | import + SfM | depth + dense | DSM + ortho | mesh | peak (GiB) | dense points |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Mill19 building (1,940) | WebSfM | 1940/1940 | 0.49 / 0.46 | 13,090 | 2,145 | 6,821 | 3,695 | 417 | 13 | 168 M |
+| Mill19 building (1,940) | WebSfM | 1940/1940 | 0.47 / 0.44 | 13,720 | 2,142 | 6,873 | 4,168 | 510 | 17 | 160 M |
 <!-- /table -->
 
-- **The stages:** import 336 s, detection 618 s (17.5 M keypoints), matching 614 s
-  (31,874 pairs), sparse model 577 s (1.36 M points), depth maps 5,914 s (at up to
-  1,152 px), dense cloud 906 s, DSM 38 s (8,066 × 4,075 px), orthophoto 3,657 s
-  (12,215 × 6,172 px), mesh with its texture 417 s (609 k triangles).
-- **Camera positions:** median 0.25 m horizontal and 0.17 m vertical, p95 1.1 m; the
-  largest errors (up to 2.5 m) are at one strip's end.
+- **The stages:** import 350 s, detection 567 s (17.5 M keypoints), matching 624 s
+  (31,874 pairs), sparse model 602 s (1.36 M points), depth maps 5,905 s (at up to
+  1,152 px), dense cloud 969 s (160 M points), DSM 172 s (8,192 × 4,062 px), orthophoto
+  3,995 s (12,142 × 6,021 px), mesh with its texture 510 s (601 k triangles).
+- **Camera positions:** median 0.24 m horizontal and 0.15 m vertical.
 - **No limit reached:** the next limits are the bundle adjustment's 32-bit WebAssembly
   memory (about 9,500 cameras) and the dense cloud's 16 GB fusion budget.
-- Depth maps are 45 % of the time, the orthophoto 28 %.
+- Depth maps are 43 % of the time, the orthophoto 29 %. Part of this run shared the machine
+  with another job, so its times may be somewhat high.
 
 ---
 
@@ -286,19 +288,19 @@ maps at Medium (a quarter of the photo size) and High (half).
 <!-- table:eth3d-dense -->
 | scene | WebSfM | COLMAP | Metashape Medium | Metashape High |
 | --- | --- | --- | --- | --- |
-| courtyard | 78.0 · 157 s | 66.7 · 1,422 s | 83.4 · 108 s | **85.4 · 394 s** |
-| delivery_area | 73.9 · 182 s | 69.5 · 1,908 s | **82.6 · 96 s** | 82.3 · 363 s |
-| office | **64.3 · 108 s** | 39.0 · 1,186 s | 55.9 · 62 s | 54.1 · 217 s |
-| pipes | **58.7 · 81 s** | 39.2 · 455 s | 44.7 · 49 s | 44.0 · 167 s |
-| playground | 61.1 · 157 s | 57.2 · 1,343 s | 67.2 · 83 s | **67.5 · 326 s** |
-| terrace | 80.9 · 109 s | 78.9 · 792 s | **84.0 · 58 s** | 82.7 · 214 s |
-| **mean / total** | 69.5 · 794 s | 58.4 · 7,106 s | 69.6 · 456 s | 69.3 · 1,681 s |
+| courtyard | 80.5 · 160 s | 66.7 · 1,422 s | 83.4 · 108 s | **85.4 · 394 s** |
+| delivery_area | 82.1 · 181 s | 69.5 · 1,908 s | **82.6 · 96 s** | 82.3 · 363 s |
+| office | **64.0 · 108 s** | 39.0 · 1,186 s | 55.9 · 62 s | 54.1 · 217 s |
+| pipes | **67.3 · 83 s** | 39.2 · 455 s | 44.7 · 49 s | 44.0 · 167 s |
+| playground | 62.9 · 160 s | 57.2 · 1,343 s | 67.2 · 83 s | **67.5 · 326 s** |
+| terrace | **87.5 · 110 s** | 78.9 · 792 s | 84.0 · 58 s | 82.7 · 214 s |
+| **mean / total** | 74.0 · 802 s | 58.4 · 7,106 s | 69.6 · 456 s | 69.3 · 1,681 s |
 <!-- /table -->
 
-- **Level on average:** mean F1 69.5 (WebSfM), 69.6 and 69.3 (Metashape Medium and High),
-  58.4 (COLMAP). WebSfM leads on the low-texture interiors (office, pipes), Metashape on the
-  open outdoor scenes.
-- **Time:** WebSfM takes 1.7 times Metashape Medium's time, half of High's and a ninth of
+- **WebSfM ahead on average:** mean F1 74.0 (WebSfM), 69.6 and 69.3 (Metashape Medium and
+  High), 58.4 (COLMAP). WebSfM leads on the low-texture interiors (office, pipes) and on
+  terrace, Metashape on courtyard and playground; delivery_area is level.
+- **Time:** WebSfM takes 1.8 times Metashape Medium's time, half of High's and a ninth of
   COLMAP's.
 
 ### UseGeo dataset 1 against airborne LiDAR
@@ -311,15 +313,16 @@ above.
 <!-- table:lidar -->
 | block | run | dense points | median / within 10 cm | without the bowl | bowl at the edge (m) |
 | --- | --- | --- | --- | --- | --- |
-| UseGeo dataset 1 (224) | WebSfM | 89 M | 6.5 cm · 74 % | 2.6 cm · 93 % | -0.27 |
+| UseGeo dataset 1 (224) | WebSfM | 89 M | 9.8 cm · 51 % | 2.6 cm · 94 % | -0.41 |
 |  | Metashape | 50 M | 12.7 cm · 40 % | 1.9 cm · 97 % | -0.51 |
 |  | ODM | 29 M | 9.4 cm · 54 % | 2.5 cm · 96 % | -0.44 |
 <!-- /table -->
 
 All three clouds bend into a bowl, which points at what they share (the reference positions
-or the LiDAR heights) rather than at any one SfM. WebSfM's bowl is the shallowest, so its
-cloud is the closest overall; without the bowl, Metashape's is the closest on flat ground and
-ODM's and WebSfM's are about level. WebSfM's Method Fast, measured on an earlier version (2026-10-28), came
+or the LiDAR heights) rather than at any one SfM. WebSfM's bowl is the shallowest
+(−0.41 m at the edge against −0.44 and −0.51 m), and its cloud and ODM's are about level
+overall (median 9.8 and 9.4 cm); without the bowl, Metashape's is the closest on flat ground
+and ODM's and WebSfM's are about level. WebSfM's Method Fast, measured on an earlier version (2026-10-28), came
 to 10 cm, and 5.1 cm / 78 % without the bowl.
 
 ---
@@ -344,30 +347,34 @@ area a DEM covers.
 <!-- table:film-cg -->
 | block | run | cameras | checkpoints (m) | DEM vs reference RMSE / NMAD (m) | DEM coverage |
 | --- | --- | --- | --- | --- | --- |
-| Casa Grande 1978 | WebSfM | 37/37 | 1.08 / 1.02 (11) | 4.87 / 0.71 | 58 % |
+| Casa Grande 1978 | WebSfM | 37/37 | 1.08 / 1.02 (11) | 5.03 / 0.73 | 62 % |
 |  | COLMAP (GCP similarity fit) | 37/37 | 1.17 / 13.2 (40) | 12.2 / 12.6 | 14 % |
 |  | Metashape defaults | 37/37 | 1.08 / 0.88 (11) | 11.3 / 0.78 | 65 % |
 |  | Metashape, 80,000 points + guided | 37/37 | 1.20 / 1.31 (11) | 6.53 / 0.90 | 65 % |
 <!-- /table -->
 
 Every tool aligns all 37 scans. The checkpoints of WebSfM and Metashape are level
-horizontally, Metashape's 0.14 m closer in height. WebSfM's DEM is the more accurate on its
-own cells (NMAD 0.71 against 0.78 m) and covers less (58 against 65 %): where matching finds
-no texture, WebSfM leaves the cell empty rather than interpolating.
+horizontally, Metashape's 0.14 m closer in height. WebSfM's DEM covers less (62 against
+65 %): where matching finds no texture, WebSfM leaves the cell empty rather than
+interpolating. Each DEM is scored on its own cells, so Metashape's RMSE includes the ground
+it interpolated. On the same ground (Metashape's DEM covers all but 0.03 % of WebSfM's
+cells) the typical error is level (NMAD 0.73 against 0.76 m), but WebSfM's RMSE is about
+twice Metashape's (5.02 against 2.31 m): its DEM holds more large errors.
 
 ### Iceland 1980: 125 scans of 11425² px, 70 GCPs
 
 <!-- table:film-il -->
 | block | run | cameras | checkpoints (m) | DEM vs reference RMSE / NMAD (m) | DEM coverage |
 | --- | --- | --- | --- | --- | --- |
-| Iceland 1980 | WebSfM | 121/125 | 1.80 / 1.03 (17) | 29.4 / 1.50 | 36 % |
+| Iceland 1980 | WebSfM | 124/125 | 1.74 / 1.03 (18) | 20.7 / 1.41 | 64 % |
 |  | COLMAP (GCP similarity fit) | 125/125 | 4.63 / 156 (67) | 156 / 142 | 8 % |
 |  | Metashape defaults | 125/125 | 1.55 / 0.98 (18) | 40.7 / 1.38 | 66 % |
 <!-- /table -->
 
-Metashape leads: it aligns all 125 scans against WebSfM's 121 (four at the block's ends have
-too few correspondences), its checkpoints are 0.25 m closer horizontally and level in height,
-and its DEM covers 66 against 36 % with a lower NMAD (1.38 against 1.50 m).
+Metashape leads: it aligns all 125 scans against WebSfM's 124, its checkpoints are 0.19 m
+closer horizontally and level in height, and its DEM covers 66 against 64 % with a lower
+NMAD (1.38 against 1.41 m). On the same ground Metashape's DEM is the better too (RMSE /
+NMAD 14.57 / 1.29 against 20.36 / 1.41 m).
 
 ### Antarctic trimetrogon film (TMA), no ground control
 
@@ -397,12 +404,12 @@ Sets never used to choose a default or tune a method, run only at a release
 <!-- table:strecha -->
 | set | WebSfM | COLMAP | Metashape | SfM time, s (in tool order) |
 | --- | --- | --- | --- | --- |
-| fountain-P11 | 11/11 · 2.76 | 11/11 · 6.18 | **11/11 · 2.53** | 16 · 18 · 11 |
-| Herz-Jesu-P8 | 8/8 · 10.6 | 8/8 · 9.19 | **8/8 · 4.66** | 17 · 8 · 7 |
-| Herz-Jesu-P25 | **25/25 · 4.90** | 25/25 · 16.2 | 25/25 · 5.50 | 31 · 39 · 41 |
-| entry-P10 | **10/10 · 11.4** | 10/10 · 23.7 | 10/10 · 12.8 | 17 · 11 · 28 |
-| castle-P19 | 19/19 · 37.2 · 1 off | 19/19 · 117 | **19/19 · 24.4** | 20 · 22 · 41 |
-| castle-P30 | **30/30 · 27.1** | 30/30 · 124 | 30/30 · 27.4 | 27 · 52 · 24 |
+| fountain-P11 | 11/11 · 2.68 | 11/11 · 6.18 | **11/11 · 2.53** | 31 · 18 · 11 |
+| Herz-Jesu-P8 | 8/8 · 9.51 | 8/8 · 9.19 | **8/8 · 4.66** | 28 · 8 · 7 |
+| Herz-Jesu-P25 | **25/25 · 5.07** | 25/25 · 16.2 | 25/25 · 5.50 | 50 · 39 · 41 |
+| entry-P10 | **10/10 · 11.9** | 10/10 · 23.7 | 10/10 · 12.8 | 26 · 11 · 28 |
+| castle-P19 | 19/19 · 31.4 | 19/19 · 117 | **19/19 · 24.4** | 27 · 22 · 41 |
+| castle-P30 | **30/30 · 25.8** | 30/30 · 124 | 30/30 · 27.4 | 40 · 52 · 24 |
 <!-- /table -->
 
 Strecha et al.'s multi-view sets, cameras against the ground truth fitted to a laser scan,
@@ -414,32 +421,36 @@ other three; COLMAP is far behind on the castle sets.
 <!-- table:film-heldout -->
 | block | run | cameras | checkpoints (m) | DEM vs reference RMSE / NMAD (m) | DEM coverage |
 | --- | --- | --- | --- | --- | --- |
-| Iceland 1980 KH-9 | WebSfM | 4/4 | 7.40 / 6.22 (5) | 69.7 / 11.5 | 39 % |
+| Iceland 1980 KH-9 | WebSfM | 4/4 | 7.83 / 8.19 (5) | 71.0 / 12.3 | 44 % |
 |  | COLMAP (GCP similarity fit) | 4/4 | 13.5 / 554 (28) | 380 / 255 | 2 % |
 |  | Metashape defaults | 4/4 | 9.58 / 9.82 (5) | 22.2 / 9.98 | 64 % |
 <!-- /table -->
 
 Four KH-9 mapping-camera frames, scanned and used at a quarter of their size, 28 GCPs (every
 fourth a checkpoint for WebSfM and Metashape); every tool's DEM at 30 m. WebSfM's checkpoints
-are the closer (7.4 / 6.2 against 9.6 / 9.8 m), Metashape's DEM covers more and is more
-accurate (NMAD 10.0 against 11.5 m).
+are the closer (7.8 / 8.2 against 9.6 / 9.8 m), Metashape's DEM covers more (64 against
+44 %) and is more accurate (RMSE / NMAD 22.2 / 10.0 against 71.0 / 12.3 m).
 
 ### Drone block with RTK positions: helenenschacht
 
 <!-- table:drone-heldout -->
 | block | run | cameras | checkpoints (cm) | mean height error (cm) | SfM time (s) |
 | --- | --- | --- | --- | --- | --- |
-| helenenschacht (176) | WebSfM | 176/176 | 4.26 / 8.82 (5) | +5.47 | 167 |
+| helenenschacht (176) | WebSfM | 176/176 | 4.42 / 8.56 (5) | +4.76 | 190 |
 |  | Metashape | 176/176 | 12.5 / 235 (5) | -235 | 152 |
 |  | Metashape + Optimize Cameras | 176/176 | 12.1 / 260 (5) | -260 | 156 |
 <!-- /table -->
 
 176 photos from an Autel EVO II Pro RTK, their RTK positions and accuracies in the photos'
 metadata, used in the solve by both tools; all five GCPs are checkpoints. Metashape puts the
-ground 2.35 m too low: over this flat nadir block its self-calibrated focal stays near the
-drone's stated one (4,372 against 4,404 px), while the checkpoints confirm WebSfM's
-(4,199 px). From 50 m, a 4 % longer focal lowers the ground by about 2 m: the focal–height
-ambiguity of a flat block held by camera positions alone.
+ground 2.35 m too low. Its self-calibration stays near the drone's stated focal (4,372
+against 4,404 px; 4,392 px from the images alone, without the positions), while WebSfM's
+comes to 4,197 px from the same photos (nadir and oblique, from a constant 50 m), and the
+checkpoints confirm it: from 50 m, a 4 % longer focal lowers the ground by about 2 m.
+Fixing Metashape's focal at the stated value makes it worse (2.76 m), at WebSfM's better
+(1.23 m); with WebSfM's whole calibration fixed (focal, principal point, distortion)
+Metashape's checkpoints are 4.7 / 15.2 cm. The difference is in the self-calibration, not in
+the adjustment or the setup.
 
 ---
 

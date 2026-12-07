@@ -112,10 +112,15 @@ export function readmeResultsTable(benchmarks) {
   const err = (section, tool, s) => num(cell(section, [s], tool).split('·')[1])
   const failed = (section, tool, list) =>
     list.reduce((a, s) => a + Number(/(\d+) of \d+ runs failed/.exec(cell(section, [s], tool))?.[1] ?? 0), 0)
+  // Where each tool's median camera error is the lower, so the row reads right whichever
+  // way a scene goes.
+  const webAhead = scenes.filter((s) => err(sparse, 'WebSfM', s) < err(sparse, 'Metashape', s))
+  const metaAhead = ETH3D.filter((s) => err(sparse, 'Metashape', s) < err(sparse, 'WebSfM', s))
   const gap = range(
-    ETH3D.map((s) => err(sparse, 'WebSfM', s) - err(sparse, 'Metashape', s)),
+    metaAhead.map((s) => err(sparse, 'WebSfM', s) - err(sparse, 'Metashape', s)),
     (v) => v.toFixed(2).replace(/0$/, ''),
   )
+  const and = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`)
   const colmapRatio = range(
     ETH3D.map((s) => err(sparse, 'COLMAP', s) / err(sparse, 'WebSfM', s)),
     (v) => (v < 10 ? v.toFixed(1) : Math.round(v)),
@@ -185,13 +190,14 @@ export function readmeResultsTable(benchmarks) {
       `Metashape: ${total('Metashape')} min, ${peak('Metashape')} GiB; ODM: ${total('ODM')} min, ${peak('ODM')} GiB`,
     ],
     [
-      'ETH3D high-res (6 training scenes) and COLMAP South Building, sparse, five runs per tool',
+      'ETH3D high-res (6 training scenes) and COLMAP South Building, sparse, repeated runs per tool',
       regSum(sparse, 'WebSfM', scenes),
       `Every camera in every run; median error ${range(
         ETH3D.map((s) => err(sparse, 'WebSfM', s)),
         (v) => v.toFixed(1),
-      )} mm, ` + "lower than Metashape's on South Building",
-      `Metashape: ${gap} mm lower on ETH3D, but a wrong camera arrangement in ` +
+      )} mm` + (webAhead.length ? `, lower than Metashape's on ${and(webAhead)}` : ''),
+      `Metashape: ${gap} mm lower on ` +
+        `${metaAhead.length === ETH3D.length ? 'ETH3D' : `${metaAhead.length} of ${ETH3D.length} ETH3D scenes`}, but a wrong camera arrangement in ` +
         `${failed(sparse, 'Metashape', ETH3D)} of its 30 runs there; COLMAP: median errors ${colmapRatio}× WebSfM's`,
     ],
     [

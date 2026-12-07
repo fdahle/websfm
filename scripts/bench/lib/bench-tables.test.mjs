@@ -23,7 +23,8 @@ describe('BENCHMARKS.md tables', () => {
   })
 
   it('bold the best of a row and report failed runs', () => {
-    expect(md).toContain('**26/26 · 2.56 · 2 of 5 runs failed**')
+    expect(md).toContain('**38/38 · 1.49 · 1 of 5 runs failed**')
+    expect(md).toContain('| office | **26/26 · 2.29** |')
     expect(md).toMatch(/\| South Building \| \*\*128\/128 · 0\.0050\*\* \| reference \|/)
   })
 
