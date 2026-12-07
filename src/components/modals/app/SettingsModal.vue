@@ -122,7 +122,7 @@ const currentIsPartial = computed(() => partialLanguages.some((l) => l.id === lo
 const memorySource = { 'navigator.deviceMemory': 'device', 'performance.memory': 'heap' }[deviceBudgetInfo.source]
 
 // Each tab's advanced rows, counted for the note shown while they are hidden.
-const ADVANCED_COUNT = { general: 0, visualization: 2, compute: 1, storage: 0, assistant: 0 }
+const ADVANCED_COUNT = { general: 1, visualization: 2, compute: 1, storage: 0, assistant: 0 }
 const tabs = [
   { id: 'general', label: 'settings.tab.general' },
   { id: 'visualization', label: 'settings.tab.view' },
@@ -374,22 +374,6 @@ function keepValid(e, set, stored) {
 
         <div class="setting-row">
           <div class="setting-info">
-            <span class="setting-label">{{ t('settings.motion.label') }}</span>
-            <span class="setting-desc">{{ t('settings.motion.desc') }}</span>
-          </div>
-          <select
-            class="field-select"
-            :aria-label="t('settings.motion.label')"
-            :value="motion"
-            @change="setMotion($event.target.value)"
-          >
-            <option value="system">{{ t('settings.motion.system') }}</option>
-            <option value="reduce">{{ t('settings.motion.reduce') }}</option>
-          </select>
-        </div>
-
-        <div class="setting-row">
-          <div class="setting-info">
             <label class="setting-label" for="settings-language">{{ t('settings.language.label') }}</label>
             <span class="setting-desc">{{
               t(currentIsPartial ? 'settings.language.descPartial' : 'settings.language.descFull')
@@ -519,6 +503,24 @@ function keepValid(e, set, stored) {
             <span class="slider"></span>
           </label>
         </div>
+
+        <h3 class="group-head">{{ t('settings.group.advanced') }}</h3>
+        <div v-if="showAdvanced" class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">{{ t('settings.motion.label') }}</span>
+            <span class="setting-desc">{{ t('settings.motion.desc') }}</span>
+          </div>
+          <select
+            class="field-select"
+            :aria-label="t('settings.motion.label')"
+            :value="motion"
+            @change="setMotion($event.target.value)"
+          >
+            <option value="system">{{ t('settings.motion.system') }}</option>
+            <option value="reduce">{{ t('settings.motion.reduce') }}</option>
+          </select>
+        </div>
+        <p v-else class="advanced-note">{{ t('settings.advancedHidden', { n: ADVANCED_COUNT.general }) }}</p>
       </template>
 
       <template v-else-if="activeTab === 'visualization'">
