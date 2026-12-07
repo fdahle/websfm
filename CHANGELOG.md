@@ -5,6 +5,9 @@ Notable changes to WebSfM. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **The license opens as text.** About ▸ MIT License and the third-party notices link in About ▸ Licenses now open the text in a new tab. Once WebSfM was installed for offline use, the new tab got a second copy of the app instead, which then reported that the project was already open. The license also opens offline.
+
 ## [1.0.0] — 2026-12-05
 
 The first stable release. Most of the work since the last one went into results that hold: GCPs and camera positions that hold the block, film and satellite scans from fiducials to orthophoto, and dense clouds that keep their detail within the memory budget.

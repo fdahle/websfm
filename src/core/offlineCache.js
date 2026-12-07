@@ -71,3 +71,16 @@ export const ORT_RUNTIME = {
 export function tileCacheFor(url) {
   return TILE_CACHES.find((cache) => cache.pattern.test(url)) ?? null
 }
+
+/**
+ * The one address the service worker answers with the cached app: the app's own page
+ * under `base` (vite's base path, '/' or '/v/1.0.0/'), with any query. Workbox tests it
+ * against the path and query of each page load. Every other address on the origin goes
+ * to the network: the files a link opens in a new tab (LICENSE, the third-party
+ * notices), which would otherwise start a second copy of the app there, and the pinned
+ * versions under /v/, which are other apps.
+ */
+export function appPagePattern(base) {
+  const escaped = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`^${escaped}(?:index\\.html)?(?:\\?.*)?$`)
+}

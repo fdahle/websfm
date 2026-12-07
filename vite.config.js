@@ -5,7 +5,7 @@ import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
 import { VitePWA } from 'vite-plugin-pwa'
-import { GIBS_CAPABILITIES, ORT_RUNTIME, TILE_CACHES } from './src/core/offlineCache.js'
+import { GIBS_CAPABILITIES, ORT_RUNTIME, TILE_CACHES, appPagePattern } from './src/core/offlineCache.js'
 import { MODELS, isRedistributable } from './src/core/models/registry.js'
 import { NOTICES_JSON, thirdPartyNotices } from './scripts/licenses/vite-plugin.mjs'
 import packageJson from './package.json' with { type: 'json' }
@@ -136,16 +136,19 @@ export default defineConfig(({ mode }) => {
           // never go through here.
           // The geoid grids (core/verticalDatum.js: EGM96 1.6 MB, EGM2008 5.8 MB) convert
           // heights offline.
-          globPatterns: ['**/*.{html,js,css,wasm,json,svg,png,woff2}', 'geoid/*.z'],
+          // LICENSE, so About's license link opens offline too.
+          globPatterns: ['**/*.{html,js,css,wasm,json,svg,png,woff2}', 'geoid/*.z', 'LICENSE'],
           // The third-party notices (~3 MB, mostly license texts) load when About ▸
           // Licenses opens.
           globIgnores: ['models/**', 'examples/**', 'ort/**', '**/ort-wasm-*', NOTICES_JSON],
           // The entry chunk (~2 MB) and the EPSG catalog (~8 MB) exceed the 2 MB default.
           maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
           cleanupOutdatedCaches: true,
-          // The pinned versions below this one (/v/0.9.0/, docs/deployment.md) are other
-          // apps: opening one must not get this version's index.html from the cache.
-          navigateFallbackDenylist: [new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}v/`)],
+          // Only the app's own page comes from the cache. A file a link opens in a new
+          // tab (LICENSE, the third-party notices) must reach the network, or the tab
+          // gets index.html and starts a second app that finds the project locked; the
+          // pinned versions under /v/ (docs/deployment.md) are other apps.
+          navigateFallbackAllowlist: [appPagePattern(base)],
           runtimeCaching: [
             cacheRule(ORT_RUNTIME),
             ...TILE_CACHES.map((cache) => cacheRule(cache)),

@@ -240,9 +240,9 @@ installed. About lists the versions the site holds.
   (`newestAppVersion` in project.json), and an older version refuses to open it: it
   would write the project from what it knows and drop what the newer one added
   ([project-format.md](project-format.md)).
-- **The service worker** of the newest version leaves `/v/` alone
-  (`navigateFallbackDenylist` in `vite.config.js`); each pinned version has its own,
-  scoped to its path, which never sees an update.
+- **The service worker** of the newest version answers only its own page from the
+  cache and leaves `/v/` alone (`navigateFallbackAllowlist` in `vite.config.js`); each
+  pinned version has its own, scoped to its path, which never sees an update.
 - **No fixes.** A pinned version is frozen: a bug in 0.7.0 is fixed in a later
   release, not in `/v/0.7.0/`. A future browser change may eventually break an old one.
 - **Not bit-identical.** The same version runs the same algorithms with the same

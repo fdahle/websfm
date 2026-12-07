@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GIBS_CAPABILITIES, ORT_RUNTIME, TILE_CACHE_MAX_ZOOM, tileCacheFor } from './offlineCache.js'
+import { GIBS_CAPABILITIES, ORT_RUNTIME, TILE_CACHE_MAX_ZOOM, appPagePattern, tileCacheFor } from './offlineCache.js'
 import { SATELLITE, TERRAIN } from './basemaps.js'
 
 const esri = (z, x, y) => SATELLITE.url.replace('{z}', z).replace('{y}', y).replace('{x}', x)
@@ -49,5 +49,41 @@ describe('ORT_RUNTIME', () => {
       true,
     )
     expect(ORT_RUNTIME.pattern.test('https://example.org/assets/sqlite3-BVKGSWc-.wasm')).toBe(false)
+  })
+})
+
+describe('appPagePattern', () => {
+  // What Workbox tests: the path and query of a page load.
+  it("answers the app's own page, with or without a query", () => {
+    const root = appPagePattern('/')
+    expect(root.test('/')).toBe(true)
+    expect(root.test('/index.html')).toBe(true)
+    expect(root.test('/?example=1')).toBe(true)
+    expect(root.test('/index.html?source=pwa')).toBe(true)
+  })
+
+  it('leaves the files a link opens in a new tab to the network', () => {
+    const root = appPagePattern('/')
+    expect(root.test('/LICENSE')).toBe(false)
+    expect(root.test('/THIRD_PARTY_NOTICES.txt')).toBe(false)
+    expect(root.test('/third-party-licenses.json')).toBe(false)
+    expect(root.test('/examples/index.html')).toBe(false)
+  })
+
+  it('leaves the pinned versions to their own service workers', () => {
+    const root = appPagePattern('/')
+    expect(root.test('/v/0.9.0/')).toBe(false)
+    expect(root.test('/v/0.9.0/LICENSE')).toBe(false)
+  })
+
+  it('takes a base path literally', () => {
+    const pinned = appPagePattern('/v/1.0.0/')
+    expect(pinned.test('/v/1.0.0/')).toBe(true)
+    expect(pinned.test('/v/1.0.0/?x=1')).toBe(true)
+    expect(pinned.test('/v/1.0.0/LICENSE')).toBe(false)
+    expect(pinned.test('/')).toBe(false)
+    // The dots of the version are dots, not "any character".
+    expect(pinned.test('/v/1x0y0/')).toBe(false)
+    expect(pinned.test('/v/1.0.0/v/0.9.0/')).toBe(false)
   })
 })
