@@ -33,7 +33,11 @@ export default {
   },
   nothingToShow: 'Nothing to show.',
   advanced: 'Advanced',
+  // A panel's edge that can be dragged.
+  dragResize: 'Drag to resize',
   showAdvanced: 'Show advanced settings',
+  // Settings: the footer's switch on a tab whose rows all show.
+  noAdvanced: 'This tab has no advanced settings',
   advancedHidden: '{n, plural, one {# advanced setting hidden} other {# advanced settings hidden}}',
   // Ctrl+S (app.save): WebSfM saves as you work, so the key waits for the writes and says so.
   save: {

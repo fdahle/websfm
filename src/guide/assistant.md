@@ -1,7 +1,7 @@
 ---
 id: assistant
 title: Assistant
-summary: Ask about your project, a run, a warning or a setting in a chat. It reads the log, the project summary and the help, with your own Anthropic API key, and changes nothing.
+summary: Ask about your project, a run, a warning or a setting in a chat. It reads the log, the project summary and the help, with your own API key from an AI provider, and changes nothing.
 category: Check and troubleshoot
 order: 111
 ---
@@ -13,26 +13,37 @@ methods WebSfM uses and the internal tuning values (Debug ▸ Flags), and it sho
 thing it read as a line in its answer. It can only read: it never changes the project,
 runs a step or changes a setting, but tells you where to do so.
 
-It is off until you turn it on, and it uses your own Anthropic API key: Anthropic bills
-you for what it uses. Open it with **Other ▸ Assistant**. Answers can be wrong; check
-them against this guide and the Quality Report before you act on them.
+It is off until you turn it on, and it uses your own API key: the provider bills you for
+what it uses. Open it with **Other ▸ Assistant**; drag its left edge to make it wider.
+Answers can be wrong; check them against this guide and the Quality Report before you
+act on them.
 
 ## Turning it on
-In **Settings ▸ Assistant**, paste an API key (create one at console.anthropic.com) and
-**Save** it, then switch the assistant on. The key stays in this browser: it is never
-saved in a project, a settings export or a bug report. **Forget key** removes it and
-turns the assistant off.
+In **Settings ▸ Assistant**, switch the assistant on first; the rest of the tab waits
+for it. Then choose a provider, paste its API key and **Save** it, and choose a model. The
+key stays in this browser: it is never saved in a project, a settings export or a bug
+report. **Forget key** removes it; switching the assistant off keeps it.
+
+## Provider
+Who runs the model that answers: Anthropic, OpenAI, Google Gemini, Mistral AI or
+OpenRouter (the models of many companies with one key), each with its own key. **Other
+(OpenAI-compatible)** takes any server with an OpenAI-compatible API, such as Ollama or
+LM Studio on your own computer: enter its address (for Ollama
+`http://localhost:11434/v1`). Such a server must allow requests from this page (for
+Ollama, set `OLLAMA_ORIGINS`), and needs a key only if it asks for one.
 
 ## Model
-The model that answers. **Claude Opus 5.5** explains best and costs the most per
-question; **Claude Sonnet 5.5** is nearly as good, faster and cheaper; **Claude Haiku
-5.5** is the cheapest, for simple questions. A follow-up question in the same chat
-costs less than the first, since what was already sent is reused.
+The model that answers. For Anthropic, **Claude Opus 5.5** explains best and costs the
+most; **Claude Sonnet 5.5** is nearly as good and cheaper; **Claude Haiku 5.5** is the
+cheapest, for simple questions. For the other providers, pick one from the list the
+provider gives for your key, or type its name. It must take tool calls, as the
+assistant reads through them; a small local model may answer poorly.
 
 ## What is sent
-Each question goes from this browser straight to Anthropic; WebSfM has no server in
-between. With it go the conversation so far and what the assistant reads: lines of the
-log (which can name photos, products and control points and hold coordinates), the
-project summary, help and methods text, and the internal tuning values with any you
-changed. Photos, point clouds, meshes, rasters and other files are
-never sent. **New chat** starts over, and opening another project starts a new chat.
+Each question goes from this browser straight to the provider, or to the server you
+named; WebSfM has no server in between. With it go the conversation so far and what the
+assistant reads: lines of the log (which can name photos, products and control points
+and hold coordinates), the project summary, help and methods text, and the internal
+tuning values with any you changed. Photos, point clouds, meshes, rasters and other
+files are never sent. **New chat** starts over, and opening another project or choosing
+another provider starts a new chat.

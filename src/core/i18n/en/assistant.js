@@ -1,5 +1,5 @@
 // The assistant: its chat panel (components/layout/AssistantPanel.vue, Other ▸ Panels ▸
-// Assistant), its tab in Settings (components/modals/app/AssistantSettings.vue) and the
+// Assistant), its tab in Settings (components/modals/app/SettingsModal.vue) and the
 // lines its look-ups show in the chat (core/assistant/tools.js).
 export default {
   title: 'Assistant',
@@ -14,6 +14,10 @@ export default {
     readMethods: 'Read the methods: {title}',
     readTuning: 'Read the internal tuning values',
     failed: 'A look-up failed ({tool})',
+  },
+  // A provider's name in the list, when it is not a company's name.
+  provider: {
+    custom: 'Other (OpenAI-compatible)',
   },
   model: {
     opus: 'The best explanations; costs the most per question.',
@@ -57,7 +61,12 @@ export default {
         'provider. Turn it on in <strong>Settings ▸ Assistant</strong>.',
       open: 'Open Settings',
     },
-    noKey: 'Add your {provider} API key in <strong>Settings ▸ Assistant</strong>.',
+    // On, but not set up yet (composables/useAssistant.js setupNeed).
+    need: {
+      key: 'Add your {provider} API key in <strong>Settings ▸ Assistant</strong>.',
+      model: 'Choose a model in <strong>Settings ▸ Assistant</strong>.',
+      endpoint: 'Enter the address of your server in <strong>Settings ▸ Assistant</strong>.',
+    },
   },
   error: {
     key: 'The API key was not accepted. Check it in Settings ▸ Assistant.',
@@ -66,6 +75,9 @@ export default {
     rate: 'Too many requests for now: wait a minute and ask again.',
     busy: 'The model is overloaded right now: ask again in a moment.',
     offline: '{provider} could not be reached: check your connection.',
+    offlineCustom:
+      'The server at {url} could not be reached. Check the address, that the server runs, and that it allows ' +
+      'requests from this page (CORS).',
     request: 'The request was refused: {detail}',
     other: 'The request failed: {detail}',
   },
@@ -79,12 +91,22 @@ export default {
       label: 'Assistant',
       desc:
         'A chat that answers questions about your project and WebSfM (Other ▸ Assistant). Off until you turn ' +
-        'it on.',
-      needsKey: 'Save an API key first',
+        'it on; nothing is sent while it is off.',
     },
+    offReason: 'Turn the assistant on first',
     provider: {
       label: 'Provider',
-      desc: 'The company whose models answer. Each provider has its own API key, kept separately.',
+      desc:
+        'Who runs the model that answers. Each has its own API key, kept separately. OpenRouter offers many ' +
+        'companies’ models with one key; Other takes any server with an OpenAI-compatible API, such as Ollama or ' +
+        'LM Studio on this computer.',
+    },
+    endpoint: {
+      label: 'Server address',
+      desc:
+        'The base URL of the API, ending before /chat/completions. The server must allow requests from this ' +
+        'page (CORS; for Ollama, set OLLAMA_ORIGINS).',
+      placeholder: 'http://localhost:11434/v1',
     },
     key: {
       label: '{provider} API key',
@@ -98,10 +120,31 @@ export default {
       saved: 'Saved: {masked}',
       none: 'No key saved',
       create: 'Create a key',
+      labelCustom: 'API key',
+      descCustom:
+        'Only if the server asks for one; a server on this computer usually does not. The key stays in this ' +
+        'browser: never in a project, a settings export or a bug report.',
     },
     model: {
       label: 'Model',
       desc: 'The model that answers.',
+      descList:
+        'The model that answers: pick one from {provider}’s list, or type its name. It must take tool calls, ' +
+        'as the assistant reads through them. Larger models explain better and cost more.',
+      descListCustom:
+        'The model that answers: pick one from the server’s list, or type its name. It must take tool calls, ' +
+        'as the assistant reads through them; a small model may answer poorly.',
+      placeholder: 'Choose or type a model',
+      loading: 'Loading the list of models…',
+      listed:
+        '{n, plural, =0 {The list holds no model that can chat.} one {# model in the list.} other {# models in the list.}}',
+      listFailed: 'The list could not be loaded: {error}',
+      needs: {
+        key: 'Save an API key first to load the list of models',
+        endpoint: 'Enter the server address first to load the list of models',
+      },
+      reload: 'Reload list',
+      reloadTitle: 'Ask the provider again which models your key may use',
     },
     sent: {
       intro:
@@ -113,6 +156,10 @@ export default {
       help: 'WebSfM’s help and methods text, and its internal tuning values with those you changed (Debug ▸ Flags).',
       never: 'Never photos, point clouds, meshes, rasters or other files.',
       privacy: '{provider}’s <privacy>privacy policy</privacy> applies to what is sent.',
+      introCustom:
+        'Each question goes from this browser straight to the server at {url}; WebSfM has no server in ' +
+        'between. To answer, the assistant may send:',
+      customTerms: 'The terms of whoever runs that server apply to what is sent.',
     },
   },
 }

@@ -2,7 +2,8 @@
 // The assistant's chat (Other ▸ Panels ▸ Assistant), docked at the right of the
 // workspace. It answers from the log, the project summary and the help, and shows each
 // look-up as a line, so the user sees what was sent (composables/useAssistant.js). Off,
-// or without a key, it says where to turn it on.
+// or on but not set up (no key, model or server), it says what is missing and where.
+// App gives it its width (the handle on its left edge).
 import { computed, nextTick, ref, watch } from 'vue'
 import { useAssistant } from '../../composables/useAssistant.js'
 import { useI18n } from '../../composables/useI18n.js'
@@ -24,7 +25,7 @@ const glossaryStore = useGlossaryStore()
 
 const draft = ref('')
 const scroller = ref(null)
-const modelLabel = computed(() => assistantModel(assistant.provider.value, assistant.model.value).label)
+const modelLabel = computed(() => assistantModel(assistant.provider.value, assistant.model.value)?.label ?? '')
 const SUGGESTIONS = ['lastRun', 'warnings', 'settings']
 
 function send(text = draft.value) {
@@ -111,7 +112,12 @@ const sendReason = computed(() => (busy.value ? '' : draft.value.trim() ? '' : t
         <p class="setup-title">{{ t('assistant.panel.off.title') }}</p>
         <p><I18nText k="assistant.panel.off.body" /></p>
       </template>
-      <p v-else><I18nText k="assistant.panel.noKey" :params="{ provider: assistant.provider.value.label }" /></p>
+      <p v-else>
+        <I18nText
+          :k="`assistant.panel.need.${assistant.setupNeed.value}`"
+          :params="{ provider: assistant.provider.value.label }"
+        />
+      </p>
       <button class="btn btn-primary" @click="openSettings">{{ t('assistant.panel.off.open') }}</button>
     </div>
 

@@ -36,6 +36,7 @@ export const STORED_KEYS = {
   'whatsNewMode': 'portable',
   'websfm.assistant.provider': 'portable',
   'websfm.assistant.model': 'portable',
+  'websfm.assistant.models': 'portable',
 
   'websfm.dense.memBudgetGb': 'machine',
   'websfm.compute.useGpu': 'machine',
@@ -47,8 +48,11 @@ export const STORED_KEYS = {
   // and switching it on sends project data, so another computer starts with it off.
   'websfm.assistant.enabled': 'machine',
   'websfm.assistant.keys': 'machine',
+  // The address of the server of Other (OpenAI-compatible): often one on this computer.
+  'websfm.assistant.endpoint': 'machine',
 
   'sidebarWidth': 'layout',
+  'assistantWidth': 'layout',
   'consoleOpen': 'layout',
   'websfm.ui.openSteps': 'layout',
   'websfm.assistant.open': 'layout',

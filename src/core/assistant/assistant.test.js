@@ -5,6 +5,7 @@ import { TOOLS, checkToolInput, runTool } from './tools.js'
 import { runTurn, MAX_STEPS } from './conversation.js'
 import { requestParams, FALLBACK_BETA, anthropic } from './providers/anthropic.js'
 import { PROVIDERS, assistantProvider, assistantModel } from './providers/index.js'
+import { openai, custom, openrouter, ApiError } from './providers/openaiCompatible.js'
 import { answerHtml } from './answerMarkdown.js'
 import { systemPrompt } from './prompt.js'
 import { parseGuideDoc, getAllGuideDocs } from '../help/guide.js'
@@ -143,6 +144,10 @@ describe('tools', () => {
     }
   })
 
+  it('takes an optional field sent as null as left out', () => {
+    expect(checkToolInput('read_log', { source: null, last: 20 })).toEqual({ value: { last: 20 } })
+  })
+
   it('checks inputs against the schema', () => {
     expect(checkToolInput('read_log', {}).value).toEqual({})
     expect(checkToolInput('read_log', { levels: ['warn'], source: 'Dense', last: 50 }).value).toBeTruthy()
@@ -209,17 +214,31 @@ describe('providers', () => {
     for (const p of PROVIDERS) {
       expect(p.id).toMatch(/^[a-z][a-z0-9-]*$/)
       expect(p.label).toBeTruthy()
-      for (const url of [p.keysUrl, p.privacyUrl]) expect(url).toMatch(/^https:\/\//)
-      expect(p.keysSite).toBeTruthy()
-      expect(p.models.length).toBeGreaterThan(0)
-      for (const m of p.models) {
-        expect(m.id && m.label).toBeTruthy()
-        expect(render(msg(m.desc))).not.toBe(m.desc) // a catalogue key that resolves
+      if (p.labelKey) expect(render(msg(p.labelKey))).not.toBe(p.labelKey)
+      // A hosted provider says where to make a key and whose policy applies; a server
+      // the user names has neither.
+      if (p.custom) expect([p.keysUrl, p.privacyUrl, p.needsKey]).toEqual([null, null, false])
+      else {
+        for (const url of [p.keysUrl, p.privacyUrl]) expect(url).toMatch(/^https:\/\//)
+        expect(p.keysSite).toBeTruthy()
+        expect(p.needsKey).toBe(true)
       }
+      if (p.models) {
+        expect(p.models.length).toBeGreaterThan(0)
+        for (const m of p.models) {
+          expect(m.id && m.label).toBeTruthy()
+          expect(render(msg(m.desc))).not.toBe(m.desc) // a catalogue key that resolves
+        }
+      } else expect(typeof p.listModels).toBe('function')
       for (const fn of ['createClient', 'userMessage', 'toolResultsMessage', 'step', 'errorKind', 'errorDetail'])
         expect(typeof p[fn]).toBe('function')
-      expect(new Set(PROVIDERS.map((x) => x.id)).size).toBe(PROVIDERS.length)
     }
+    expect(new Set(PROVIDERS.map((x) => x.id)).size).toBe(PROVIDERS.length)
+  })
+
+  it('take any model the user chose where the list comes from the API, and none before', () => {
+    expect(assistantModel(openai, 'gpt-x')).toEqual({ id: 'gpt-x', label: 'gpt-x' })
+    expect(assistantModel(openai, '')).toBeNull()
   })
 
   it('reads an error it cannot place as "other", and a user abort as "abort"', () => {
@@ -298,6 +317,211 @@ describe('runTurn through any provider', () => {
     expect(r.history).toHaveLength(4)
     expect(r.usage.output).toBe(2)
     expect(events.some((e) => e.type === 'text')).toBe(true)
+  })
+})
+
+// A fetch that answers each request from a script, as a server-sent event stream cut into
+// uneven pieces (a chunk can end mid-line, as on the network).
+function fakeFetch(replies) {
+  const requests = []
+  const f = async (url, init) => {
+    requests.push({ url, init, body: init?.body ? JSON.parse(init.body) : null })
+    const r = replies.shift()
+    if (r instanceof Error) throw r
+    if (r.status) return { ok: false, status: r.status, text: async () => JSON.stringify(r.body ?? {}) }
+    if (r.json) return { ok: true, status: 200, json: async () => r.json }
+    const wire = r.chunks.map((c) => `data: ${typeof c === 'string' ? c : JSON.stringify(c)}\n\n`).join('')
+    const bytes = new TextEncoder().encode(wire)
+    let at = 0
+    return {
+      ok: true,
+      status: 200,
+      body: {
+        getReader: () => ({
+          read: async () => {
+            if (at >= bytes.length) return { done: true }
+            const piece = bytes.slice(at, at + 7)
+            at += 7
+            return { value: piece, done: false }
+          },
+        }),
+      },
+    }
+  }
+  f.requests = requests
+  return f
+}
+const delta = (d, finish = null) => ({ choices: [{ index: 0, delta: d, finish_reason: finish }] })
+
+describe('OpenAI-compatible providers', () => {
+  it('stream a tool call given in pieces, run it, and send its result as a tool message', async () => {
+    const f = fakeFetch([
+      {
+        chunks: [
+          delta({
+            role: 'assistant',
+            tool_calls: [{ index: 0, id: 'call_a', function: { name: 'search_', arguments: '' } }],
+          }),
+          delta({ tool_calls: [{ index: 0, function: { name: 'help', arguments: '{"que' } }] }),
+          delta({ tool_calls: [{ index: 0, function: { arguments: 'ry":"dense"}' } }] }),
+          delta({}, 'tool_calls'),
+          '[DONE]',
+        ],
+      },
+      {
+        chunks: [
+          delta({ content: 'Read the ' }),
+          delta({ content: 'Dense Cloud guide.' }, 'stop'),
+          { choices: [], usage: { prompt_tokens: 50, completion_tokens: 7 } },
+          '[DONE]',
+        ],
+      },
+    ])
+    const client = openai.createClient(undefined, 'sk-test', { fetch: f })
+    const events = []
+    const r = await runTurn({
+      provider: openai,
+      client,
+      model: 'gpt-x',
+      system: 'the prompt',
+      question: 'q',
+      sources,
+      onEvent: (e) => events.push(e),
+    })
+    expect(r.stop).toBe('end')
+    expect(f.requests[0].url).toBe('https://api.openai.com/v1/chat/completions')
+    expect(f.requests[0].init.headers.Authorization).toBe('Bearer sk-test')
+    const first = f.requests[0].body
+    expect(first).toMatchObject({ model: 'gpt-x', stream: true })
+    expect(first.messages[0]).toEqual({ role: 'system', content: 'the prompt' })
+    expect(first.tools[0]).toEqual({
+      type: 'function',
+      function: { name: TOOLS[0].name, description: TOOLS[0].description, parameters: TOOLS[0].parameters },
+    })
+    // Only what every such server takes.
+    for (const k of ['max_tokens', 'stream_options', 'temperature']) expect(first).not.toHaveProperty(k)
+    const second = f.requests[1].body.messages
+    expect(second[2]).toMatchObject({
+      role: 'assistant',
+      content: null,
+      tool_calls: [
+        { id: 'call_a', type: 'function', function: { name: 'search_help', arguments: '{"query":"dense"}' } },
+      ],
+    })
+    expect(second[3]).toMatchObject({ role: 'tool', tool_call_id: 'call_a' })
+    expect(
+      events
+        .filter((e) => e.type === 'text')
+        .map((e) => e.text)
+        .join(''),
+    ).toBe('Read the Dense Cloud guide.')
+    expect(events.find((e) => e.type === 'tool').isError).toBe(false)
+    expect(r.history.at(-1)).toEqual({ role: 'assistant', content: 'Read the Dense Cloud guide.' })
+    expect(r.usage).toMatchObject({ input: 50, output: 7 })
+  })
+
+  it('take tool calls sent whole without an index or id, and a step of them that ends in "stop"', async () => {
+    const f = fakeFetch([
+      {
+        chunks: [
+          delta(
+            {
+              tool_calls: [
+                { function: { name: 'project_summary', arguments: '{}' } },
+                { function: { name: 'read_log', arguments: 'not json' } },
+              ],
+            },
+            'stop',
+          ),
+          '[DONE]',
+        ],
+      },
+      { chunks: [delta({ content: 'ok' }, 'stop'), '[DONE]'] },
+    ])
+    const events = []
+    const r = await runTurn({
+      provider: openai,
+      client: openai.createClient(undefined, 'k', { fetch: f }),
+      model: 'm',
+      system: 's',
+      question: 'q',
+      sources,
+      onEvent: (e) => events.push(e),
+    })
+    expect(r.stop).toBe('end')
+    const msgs = f.requests[1].body.messages
+    expect(msgs[2].tool_calls.map((c) => c.id)).toEqual(['call_0', 'call_1'])
+    // Arguments that are not JSON reach the model as a failed look-up, not a crash.
+    expect(msgs[4]).toMatchObject({ role: 'tool', tool_call_id: 'call_1' })
+    expect(msgs[4].content).toMatch(/^Error: /)
+    expect(events.filter((e) => e.type === 'tool').map((e) => e.isError)).toEqual([false, true])
+  })
+
+  it('send to the server the user named, without a key when there is none', async () => {
+    const f = fakeFetch([{ chunks: [delta({ content: 'hi' }, 'stop'), '[DONE]'] }])
+    const client = custom.createClient(undefined, '', { baseUrl: 'http://localhost:11434/v1/', fetch: f })
+    await custom.step(client, { model: 'llama', system: 's', tools: TOOLS, messages: [], onText: () => {} })
+    expect(f.requests[0].url).toBe('http://localhost:11434/v1/chat/completions')
+    expect(f.requests[0].init.headers).not.toHaveProperty('Authorization')
+  })
+
+  it('read the API’s error and place it', async () => {
+    const f = fakeFetch([{ status: 401, body: { error: { message: 'Incorrect API key provided' } } }])
+    const err = await openai
+      .step(openai.createClient(undefined, 'bad', { fetch: f }), {
+        model: 'm',
+        system: 's',
+        tools: [],
+        messages: [],
+        onText: () => {},
+      })
+      .catch((e) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(openai.errorKind(err)).toBe('key')
+    expect(openai.errorDetail(err)).toBe('Incorrect API key provided')
+    const kind = (status) => openai.errorKind(new ApiError(status, ''))
+    expect([403, 404, 429, 400, 422, 500, 503].map(kind)).toEqual([
+      'permission',
+      'permission',
+      'rate',
+      'request',
+      'request',
+      'busy',
+      'busy',
+    ])
+    // fetch() rejects with a TypeError when the server is down or refuses this page (CORS).
+    expect(openai.errorKind(new TypeError('Failed to fetch'))).toBe('offline')
+  })
+
+  it('list the models that can chat and take tools, sorted', async () => {
+    const f = fakeFetch([
+      {
+        json: {
+          data: [
+            { id: 'gpt-b' },
+            { id: 'text-embedding-3' },
+            { id: 'whisper-1' },
+            { id: 'gpt-a' },
+            { id: 'models/gemini-x' },
+          ],
+        },
+      },
+      {
+        json: {
+          data: [
+            { id: 'vendor/with-tools', supported_parameters: ['tools', 'temperature'] },
+            { id: 'vendor/no-tools', supported_parameters: ['temperature'] },
+          ],
+        },
+      },
+    ])
+    expect((await openai.listModels({ apiKey: 'k', fetch: f })).map((m) => m.id)).toEqual([
+      'gemini-x',
+      'gpt-a',
+      'gpt-b',
+    ])
+    expect(f.requests[0].url).toBe('https://api.openai.com/v1/models')
+    expect((await openrouter.listModels({ apiKey: 'k', fetch: f })).map((m) => m.id)).toEqual(['vendor/with-tools'])
   })
 })
 
@@ -547,6 +771,7 @@ describe('where the assistant keeps its settings', () => {
     expect(STORED_KEYS['websfm.assistant.enabled']).toBe('machine')
     expect(PORTABLE_KEYS).not.toContain('websfm.assistant.keys')
     expect(PORTABLE_KEYS).not.toContain('websfm.assistant.enabled')
+    expect(STORED_KEYS['websfm.assistant.endpoint']).toBe('machine')
   })
 
   it('is off by default', () => {
