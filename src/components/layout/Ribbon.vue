@@ -10,6 +10,7 @@ import { commandReasonKey } from '../../core/help/commands.js'
 import { cmdKey, slug } from '../../core/help/ribbonText.js'
 import { useI18n } from '../../composables/useI18n.js'
 import { keyLabel } from '../../utils/shortcutLabels.js'
+import { assistantOpen } from '../../composables/useAssistant.js'
 import {
   TABS,
   CAMERA_GROUP,
@@ -175,6 +176,7 @@ function isActive(cmd) {
   // user can't click it to find out otherwise.
   if (isDisabled(cmd)) return false
   if (cmd.activeKey === 'consoleOpen') return props.consoleOpen
+  if (cmd.activeKey === 'assistantOpen') return assistantOpen.value
   if (VIEW_KEYS.has(cmd.activeKey)) return !!props.viewState[cmd.activeKey]
   if (cmd.activeKey === 'rasterVisible') return !!props.activeRaster?.visible
   if (cmd.basemap) return props.viewState.mapBasemap === cmd.basemap

@@ -14,6 +14,7 @@ import PipelineModals from './components/modals/PipelineModals.vue'
 import DataModals from './components/modals/DataModals.vue'
 import ModelDownloadModal from './components/modals/app/ModelDownloadModal.vue'
 import DevConsole from './components/layout/DevConsole.vue'
+import { assistantOpen } from './composables/useAssistant.js'
 import BrowserWarning from './components/layout/BrowserWarning.vue'
 import { useStoppedRuns } from './composables/useStoppedRuns.js'
 import MobileWarning from './components/layout/MobileWarning.vue'
@@ -76,6 +77,8 @@ import { t } from './composables/useI18n.js'
 // every optional tool in the entry chunk.
 const GlossaryModal = defineAsyncComponent(() => import('./components/glossary/GlossaryModal.vue'))
 const GuideModal = defineAsyncComponent(() => import('./components/guide/GuideModal.vue'))
+// The assistant's panel loads with its first opening: it is off for most users.
+const AssistantPanel = defineAsyncComponent(() => import('./components/layout/AssistantPanel.vue'))
 
 // ── Projects ──────────────────────────────────────────────────────────────────
 const projectsStore = useProjectsStore()
@@ -1333,6 +1336,7 @@ provideSidebar(sidebarContext)
       <Sidebar :style="{ width: sidebarWidth + 'px' }" />
       <div class="sidebar-resizer" title="Drag to resize" @mousedown.prevent="startSidebarResize" />
       <WorkspaceView />
+      <AssistantPanel v-if="assistantOpen" />
     </div>
 
     <!-- On-demand ONNX model download (consent + progress). Self-mounts from its

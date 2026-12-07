@@ -25,6 +25,10 @@ import { confirmDialog, closeUnlessDirty } from '../../../composables/useConfirm
 import ModalShell from '../ui/ModalShell.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import ShowAdvancedSettings from '../ui/ShowAdvancedSettings.vue'
+import ExperimentalBadge from '../../layout/ExperimentalBadge.vue'
+import { useAssistant, maskKey } from '../../../composables/useAssistant.js'
+import { PROVIDERS, assistantModel } from '../../../core/assistant/providers/index.js'
+import { useModalsStore } from '../../../stores/useModalsStore.js'
 
 // The preferences of this browser, by tab and group. A row whose default suits almost
 // everyone (a custom satellite source, the near clipping distance, the worker count)
@@ -118,14 +122,30 @@ const currentIsPartial = computed(() => partialLanguages.some((l) => l.id === lo
 const memorySource = { 'navigator.deviceMemory': 'device', 'performance.memory': 'heap' }[deviceBudgetInfo.source]
 
 // Each tab's advanced rows, counted for the note shown while they are hidden.
-const ADVANCED_COUNT = { general: 0, visualization: 2, compute: 1, storage: 0 }
+const ADVANCED_COUNT = { general: 0, visualization: 2, compute: 1, storage: 0, assistant: 0 }
 const tabs = [
   { id: 'general', label: 'settings.tab.general' },
   { id: 'visualization', label: 'settings.tab.view' },
   { id: 'compute', label: 'settings.tab.compute' },
   { id: 'storage', label: 'settings.tab.storage' },
+  { id: 'assistant', label: 'assistant.settings.tab' },
 ]
-const activeTab = ref('general')
+// A caller may open a given tab (the assistant's panel opens Assistant); taken once.
+const modals = useModalsStore()
+const activeTab = ref(tabs.some((x) => x.id === modals.settingsTab) ? modals.settingsTab : 'general')
+modals.settingsTab = null
+
+// Settings ▸ Assistant (composables/useAssistant.js): on/off, the API key, the model.
+const assistant = useAssistant()
+const keyDraft = ref('')
+function saveAssistantKey() {
+  assistant.saveKey(keyDraft.value)
+  keyDraft.value = ''
+}
+// The provider's own data: its name, where to make a key, its models and policy.
+const aiProvider = computed(() => assistant.provider.value)
+const providerName = computed(() => ({ provider: aiProvider.value.label }))
+const assistantModelDesc = computed(() => assistantModel(aiProvider.value, assistant.model.value).desc)
 
 const storageUsage = ref(null)
 const storageQuota = ref(null)
@@ -876,6 +896,128 @@ function keepValid(e, set, stored) {
 
         <div v-if="storageMessage" class="status-message" aria-live="polite">{{ tx(storageMessage) }}</div>
       </template>
+      <template v-else-if="activeTab === 'assistant'">
+        <h3 class="group-head">{{ t('assistant.settings.group.assistant') }}<ExperimentalBadge id="assistant" /></h3>
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">{{ t('assistant.settings.enable.label') }}</span>
+            <span class="setting-desc">{{ t('assistant.settings.enable.desc') }}</span>
+          </div>
+          <label class="switch" :title="assistant.hasKey.value ? null : t('assistant.settings.enable.needsKey')">
+            <input
+              type="checkbox"
+              :checked="assistant.enabled.value"
+              :disabled="!assistant.hasKey.value"
+              :title="assistant.hasKey.value ? null : t('assistant.settings.enable.needsKey')"
+              :aria-label="t('assistant.settings.enable.label')"
+              @change="assistant.setEnabled($event.target.checked)"
+            />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div v-if="PROVIDERS.length > 1" class="setting-row">
+          <div class="setting-info">
+            <label class="setting-label" for="settings-assistant-provider">{{
+              t('assistant.settings.provider.label')
+            }}</label>
+            <span class="setting-desc">{{ t('assistant.settings.provider.desc') }}</span>
+          </div>
+          <select
+            id="settings-assistant-provider"
+            class="field-select"
+            :value="aiProvider.id"
+            @change="assistant.setProvider($event.target.value)"
+          >
+            <option v-for="p in PROVIDERS" :key="p.id" :value="p.id">{{ p.label }}</option>
+          </select>
+        </div>
+
+        <div class="setting-row setting-row-stacked">
+          <div class="setting-info">
+            <label class="setting-label" for="settings-assistant-key">{{
+              t('assistant.settings.key.label', providerName)
+            }}</label>
+            <span class="setting-desc">{{
+              t('assistant.settings.key.desc', { provider: aiProvider.label, site: aiProvider.keysSite })
+            }}</span>
+            <span class="setting-desc">{{
+              assistant.hasKey.value
+                ? t('assistant.settings.key.saved', { masked: maskKey(assistant.apiKey.value) })
+                : t('assistant.settings.key.none')
+            }}</span>
+          </div>
+          <div class="setting-actions wrap">
+            <input
+              id="settings-assistant-key"
+              v-model="keyDraft"
+              class="field-input wide"
+              type="password"
+              autocomplete="off"
+              spellcheck="false"
+              :placeholder="aiProvider.keyPlaceholder"
+              @keydown.enter="saveAssistantKey"
+            />
+            <button
+              class="btn"
+              :disabled="!keyDraft.trim()"
+              :title="keyDraft.trim() ? null : t('assistant.settings.key.saveNeedsKey')"
+              @click="saveAssistantKey"
+            >
+              {{ t('assistant.settings.key.save') }}
+            </button>
+            <button
+              class="btn"
+              :disabled="!assistant.hasKey.value"
+              :title="assistant.hasKey.value ? null : t('assistant.settings.key.forgetNone')"
+              @click="assistant.forgetKey()"
+            >
+              {{ t('assistant.settings.key.forget') }}
+            </button>
+            <a class="btn" :href="aiProvider.keysUrl" target="_blank" rel="noopener noreferrer">{{
+              t('assistant.settings.key.create')
+            }}</a>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <label class="setting-label" for="settings-assistant-model">{{
+              t('assistant.settings.model.label')
+            }}</label>
+            <span class="setting-desc">{{ t('assistant.settings.model.desc') }} {{ t(assistantModelDesc) }}</span>
+          </div>
+          <select
+            id="settings-assistant-model"
+            class="field-select"
+            :value="assistant.model.value"
+            @change="assistant.setModel($event.target.value)"
+          >
+            <option v-for="m in aiProvider.models" :key="m.id" :value="m.id">{{ m.label }}</option>
+          </select>
+        </div>
+
+        <h3 class="group-head">{{ t('assistant.settings.group.sent') }}</h3>
+        <div class="setting-row setting-row-stacked">
+          <div class="setting-info">
+            <span class="setting-desc">{{ t('assistant.settings.sent.intro', providerName) }}</span>
+            <ul class="sent-list setting-desc">
+              <li>{{ t('assistant.settings.sent.question') }}</li>
+              <li>{{ t('assistant.settings.sent.log') }}</li>
+              <li>{{ t('assistant.settings.sent.summary') }}</li>
+              <li>{{ t('assistant.settings.sent.help') }}</li>
+            </ul>
+            <span class="setting-desc">{{ t('assistant.settings.sent.never') }}</span>
+            <span class="setting-desc">
+              <I18nText k="assistant.settings.sent.privacy" :params="providerName">
+                <template #privacy="{ text }">
+                  <a :href="aiProvider.privacyUrl" target="_blank" rel="noopener noreferrer">{{ text }}</a>
+                </template>
+              </I18nText>
+            </span>
+          </div>
+        </div>
+      </template>
     </div>
 
     <template #footer>
@@ -954,6 +1096,10 @@ function keepValid(e, set, stored) {
   font-size: 11px;
   color: var(--text-dim);
 }
+.sent-list {
+  margin: 2px 0;
+  padding-left: 18px;
+}
 .setting-row-stacked {
   flex-direction: column;
   align-items: stretch;
@@ -1027,6 +1173,12 @@ function keepValid(e, set, stored) {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+.setting-actions.wrap {
+  flex-wrap: wrap;
+}
+a.btn {
+  text-decoration: none;
 }
 .num-input {
   display: flex;

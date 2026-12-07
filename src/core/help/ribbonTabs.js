@@ -1268,6 +1268,14 @@ export const TABS = [
             icon: 'console',
             activeKey: 'consoleOpen',
           },
+          {
+            id: 'toggle-assistant',
+            guide: 'assistant',
+            tip: 'Ask about your project, a run or a setting, in a chat (with your own API key)',
+            label: 'Assistant',
+            icon: 'chat',
+            activeKey: 'assistantOpen',
+          },
         ],
       },
       {

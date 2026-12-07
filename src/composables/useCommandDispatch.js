@@ -11,6 +11,7 @@ import { useImageViewSettings } from './useImageViewSettings.js'
 import { useTheme } from './useTheme.js'
 import { useFeatureImport } from './useFeatureImport.js'
 import { useLog } from './useLog.js'
+import { assistantOpen } from './useAssistant.js'
 import { useProjectsStore } from '../stores/useProjectsStore.js'
 import { downloadBlob } from '../utils/download.js'
 import { fileSafe } from '../core/exportNames.js'
@@ -600,6 +601,9 @@ export function useCommandDispatch({ tabs, viewers, view, map, tools, exports, r
         break
       case 'toggle-console':
         consoleOpen.value = !consoleOpen.value
+        break
+      case 'toggle-assistant':
+        assistantOpen.value = !assistantOpen.value
         break
       case 'toggle-theme':
         cycleTheme()

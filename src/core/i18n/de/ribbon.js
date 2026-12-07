@@ -488,6 +488,10 @@ export default {
       tip: 'Das ganze Projekt als eine .websfm-Datei speichern, zum Sichern oder Umziehen',
     },
     'toggle-console': { label: 'Konsole', tip: 'Das Protokoll jedes Laufs und eine Befehlszeile' },
+    'toggle-assistant': {
+      label: 'Assistent',
+      tip: 'Fragen zu Ihrem Projekt, einem Lauf oder einer Einstellung, in einem Chat (mit Ihrem eigenen API-Schlüssel)',
+    },
     'open-glossary': { label: 'Glossar', tip: 'Die Verfahren und Begriffe, erklärt' },
     'open-guide': { label: 'Anleitung', tip: 'Wie jeder Schritt arbeitet und wie man seine Einstellungen wählt' },
     'open-shortcuts': { label: 'Tastenkürzel', tip: 'Alle Tastenkürzel' },

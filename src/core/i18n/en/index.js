@@ -2,6 +2,7 @@
 // reference: every other language has a subset of these keys with the same arguments.
 import about from './about.js'
 import accuracy from './accuracy.js'
+import assistant from './assistant.js'
 import autoMask from './autoMask.js'
 import common from './common.js'
 import consolePanel from './console.js'
@@ -31,6 +32,7 @@ import sparse from './sparse.js'
 export default {
   about,
   accuracy,
+  assistant,
   autoMask,
   common,
   console: consolePanel,

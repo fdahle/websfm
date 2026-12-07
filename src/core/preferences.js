@@ -34,6 +34,8 @@ export const STORED_KEYS = {
   'viewer3dTurntableSeconds': 'portable',
   'websfm.images.groupBy': 'portable',
   'whatsNewMode': 'portable',
+  'websfm.assistant.provider': 'portable',
+  'websfm.assistant.model': 'portable',
 
   'websfm.dense.memBudgetGb': 'machine',
   'websfm.compute.useGpu': 'machine',
@@ -41,10 +43,15 @@ export const STORED_KEYS = {
   // Debug ▸ Flags kept after reload: an experiment in this browser, so reset with the
   // settings and never carried to another computer.
   'websfm.flags.v1': 'machine',
+  // The assistant: its API keys (one per provider) never leave this browser (no export),
+  // and switching it on sends project data, so another computer starts with it off.
+  'websfm.assistant.enabled': 'machine',
+  'websfm.assistant.keys': 'machine',
 
   'sidebarWidth': 'layout',
   'consoleOpen': 'layout',
   'websfm.ui.openSteps': 'layout',
+  'websfm.assistant.open': 'layout',
 
   'consoleHistory': 'state',
   'whatsNewSeen': 'state',

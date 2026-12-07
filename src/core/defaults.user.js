@@ -966,3 +966,13 @@ export const MASK_IMPORT_DEFAULTS = {
 export const TURNTABLE_DEFAULTS = {
   secondsPerTurn: 24, // one full turn; also the length of a recorded video
 }
+
+// The assistant (Settings ▸ Assistant; src/guide/assistant.md): a chat that reads the
+// log, the project summary and the help to answer questions. Off until the user turns it
+// on with their own API key. `provider` and `model`: ids of core/assistant/providers/
+// (a model id another provider lacks falls back to that provider's first).
+export const ASSISTANT_DEFAULTS = {
+  enabled: false,
+  provider: 'anthropic',
+  model: 'claude-opus-5-5',
+}

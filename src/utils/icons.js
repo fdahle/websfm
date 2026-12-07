@@ -68,6 +68,10 @@ export const icons = {
     <circle cx="11" cy="11" r="6" />
     <path d="M15.5 15.5L21 21" />
     <path d="M8.5 11h5" />`,
+  // The assistant: a speech bubble with a spark (Other ▸ Panels ▸ Assistant).
+  'chat': `
+    <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4 4v-4H5.5A1.5 1.5 0 0 1 4 14.5z" />
+    <path d="M12 7.2l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" />`,
   'console': `
     <rect x="3" y="5" width="18" height="14" rx="2" />
     <path d="M7 10l3 2.5L7 15" />
