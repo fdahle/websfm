@@ -5,6 +5,7 @@
 [![Try it](https://img.shields.io/badge/try_it-websfm.app-2b7de9)](https://websfm.app)
 [![Verify](https://github.com/fdahle/websfm/actions/workflows/verify.yml/badge.svg)](https://github.com/fdahle/websfm/actions/workflows/verify.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24905980.svg)](https://doi.org/10.5281/zenodo.24905980)
 
 [Why WebSfM](#why-websfm) · [A tour](#a-tour) · [First project](#your-first-project) ·
 [What works](#what-works-today) · [Browsers](#browser-requirements) ·
