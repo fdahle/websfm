@@ -21,7 +21,7 @@ test('Settings hides the bug-report button, and it stays hidden after a reload',
   await page.getByRole('tab', { name: 'Other', exact: true }).click()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
-  await expect(settings.locator('.group-head')).toHaveText(['Appearance', 'Behaviour', 'Notices'])
+  await expect(settings.locator('.group-head')).toHaveText(['Appearance', 'Behaviour', 'Notices', 'Advanced'])
   const row = settings.locator('.setting-row').filter({ hasText: 'Bug report button' })
   await row.locator('.slider').click()
   await expect(page.locator('.bug-report-fab')).toHaveCount(0)
@@ -73,7 +73,8 @@ test("Settings' advanced rows show with the footer switch", async ({ page }) => 
   await page.getByRole('tab', { name: 'Other', exact: true }).click()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
-  // General has no advanced rows: the switch is greyed out there.
+  // Storage has no advanced rows: the switch is greyed out there.
+  await settings.getByRole('tab', { name: 'Storage' }).click()
   await expect(settings.getByLabel('Show advanced settings')).toBeDisabled()
   await settings.getByRole('tab', { name: 'Compute' }).click()
   await expect(settings.getByLabel('Show advanced settings')).toBeEnabled()

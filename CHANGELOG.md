@@ -9,7 +9,7 @@ Notable changes to WebSfM. The format follows
 - **Ask an assistant about your project.** Other ▸ Assistant opens a chat that explains how a run went, what a warning means or which settings suit the project, with your own API key from Anthropic, OpenAI, Google Gemini, Mistral or OpenRouter, or a server you run yourself (any OpenAI-compatible API, such as Ollama); it is off until you turn it on in Settings ▸ Assistant. To answer, it reads the log, the project summary, the in-app help, the description of the methods and the internal tuning values, and shows each thing it read; it can only read, never change the project. Questions go from the browser straight to the provider, with no server in between, and photos, clouds and other files are never sent. The key stays in the browser, out of projects, settings exports and bug reports. The panel sits at the right of the window and is resized by dragging its edge. Experimental.
 
 ### Changed
-- **A tidier Settings ▸ General.** Its rows sit in three groups, Appearance, Behaviour and Notices, and Show advanced settings is greyed out on a tab that has no advanced settings, so it no longer seems to do nothing.
+- **A tidier Settings ▸ General.** Its rows sit in three groups, Appearance, Behaviour and Notices, Motion moves under Advanced, and Show advanced settings is greyed out on a tab that has no advanced settings, so it no longer seems to do nothing.
 
 ### Fixed
 - **The 3D view draws a cloud that arrives while it opens.** A cloud or mesh loaded while the 3D view was still starting up could stay missing from it until something else changed in the scene; it now shows at once.
