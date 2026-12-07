@@ -29,6 +29,10 @@ export const EXPERIMENTAL = {
     feature: 'AprilTag and ArUco detection',
     unchecked: 'detection on real photos of printed tags',
   },
+  assistant: {
+    feature: 'Assistant',
+    unchecked: 'whether its explanations hold on real projects of every kind',
+  },
 }
 
 /** The hover text of a badge: what is experimental and what to do about it. */

@@ -5,6 +5,9 @@ Notable changes to WebSfM. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Ask an assistant about your project.** Other ▸ Assistant opens a chat that explains how a run went, what a warning means or which settings suit the project, with your own Anthropic API key; it is off until you turn it on in Settings ▸ Assistant. To answer, it reads the log, the project summary, the in-app help, the description of the methods and the internal tuning values, and shows each thing it read; it can only read, never change the project. Questions go from the browser straight to Anthropic, with no server in between, and photos, clouds and other files are never sent. The key stays in the browser, out of projects, settings exports and bug reports. Experimental.
+
 ### Fixed
 - **The license opens as text.** About ▸ MIT License and the third-party notices link in About ▸ Licenses now open the text in a new tab. Once WebSfM was installed for offline use, the new tab got a second copy of the app instead, which then reported that the project was already open. The license also opens offline.
 

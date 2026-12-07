@@ -1,0 +1,613 @@
+import { describe, it, expect } from 'vitest'
+import { logDigest } from './logDigest.js'
+import { searchHelp, readHelp } from './helpSearch.js'
+import { TOOLS, checkToolInput, runTool } from './tools.js'
+import { runTurn, MAX_STEPS } from './conversation.js'
+import { requestParams, FALLBACK_BETA, anthropic } from './providers/anthropic.js'
+import { PROVIDERS, assistantProvider, assistantModel } from './providers/index.js'
+import { answerHtml } from './answerMarkdown.js'
+import { systemPrompt } from './prompt.js'
+import { parseGuideDoc, getAllGuideDocs } from '../help/guide.js'
+import { getAllGlossaryEntries } from '../help/glossary.js'
+import { ASSISTANT_DEFAULTS } from '../defaults.user.js'
+import { render, msg } from '../i18n/index.js'
+import { STORED_KEYS, PORTABLE_KEYS } from '../preferences.js'
+import { readFileSync } from 'node:fs'
+import { methodSections } from './methods.js'
+import { tuningDigest } from './tuningDigest.js'
+import { parseTuningHelp } from '../tuningHelp.js'
+import { tuningEntries, TUNING_GROUPS } from '../help/consoleSettings.js'
+
+const REPO = new URL('../../../', import.meta.url)
+const read = (path) => readFileSync(new URL(path, REPO), 'utf8')
+const TUNING_HELP = parseTuningHelp(read('src/core/tuning.js'))
+const tuningSource = (overrides = {}) => ({
+  entries: tuningEntries(),
+  help: TUNING_HELP,
+  groups: TUNING_GROUPS,
+  overrides,
+})
+
+const line = (level, source, message, extra = {}) => ({
+  time: '10:00:00.000',
+  level,
+  source,
+  message,
+  channel: 'pipeline',
+  ...extra,
+})
+
+describe('logDigest', () => {
+  const entries = [
+    line('info', 'Sparse', 'Sparse model: 40 of 42 cameras'),
+    line('debug', 'Matching', 'pair a-b: 120 inliers'),
+    line('warn', 'Matching', '3 pairs left out: too few inliers'),
+    line('error', 'Dense', 'Depth maps failed: out of memory'),
+    line('success', 'Sparse', 'Sparse model "Model 1" built'),
+    line('info', 'Reconstruction', 'old line under a legacy source name'),
+  ]
+
+  it('leaves out debug lines unless asked, and keeps the order', () => {
+    const r = logDigest(entries)
+    expect(r.matched).toBe(5)
+    expect(r.text).not.toContain('pair a-b')
+    expect(r.text.indexOf('40 of 42')).toBeLessThan(r.text.indexOf('out of memory'))
+    expect(logDigest(entries, { levels: ['debug'] }).text).toContain('pair a-b')
+  })
+
+  it('filters by source (today’s name covers legacy names), text and level', () => {
+    expect(logDigest(entries, { source: 'sparse' }).matched).toBe(3)
+    expect(logDigest(entries, { contains: 'MEMORY' }).matched).toBe(1)
+    expect(logDigest(entries, { levels: ['warn', 'error'] }).matched).toBe(2)
+    expect(logDigest(entries, { levels: ['nonsense'] }).matched).toBe(5) // unknown levels: the default
+  })
+
+  it('keeps the newest lines when cut by count or size', () => {
+    const many = Array.from({ length: 500 }, (_, i) => line('info', 'Sparse', `line ${i}`))
+    const r = logDigest(many, { last: 10 })
+    expect(r.shown).toBe(10)
+    expect(r.text).toContain('line 499')
+    expect(r.text).not.toContain('line 489\n')
+    const small = logDigest(many, { maxChars: 400 })
+    expect(small.shown).toBeLessThan(500)
+    expect(small.text).toContain('line 499')
+    expect(small.text.length).toBeLessThan(600)
+  })
+
+  it('says so when nothing matches', () => {
+    expect(logDigest([]).text).toMatch(/No log lines match/)
+  })
+})
+
+const doc = (id, title, body, params = '') =>
+  parseGuideDoc(`---\nid: ${id}\ntitle: ${title}\nsummary: About ${title}.\n---\n${body}\n${params}`)
+const guide = [
+  doc(
+    'sparse',
+    'Sparse Model',
+    'Registers the cameras.',
+    '## Min track length\n<!-- param: minTrack  default: 3 -->\nRaise it for cleaner points.',
+  ),
+  doc('dense', 'Dense Cloud', 'Fuses depth maps into a dense cloud.'),
+]
+const glossary = [
+  {
+    id: 'ransac',
+    title: 'RANSAC',
+    aliases: ['RANSAC', 'robust estimation'],
+    summary: 'Robust fitting.',
+    body: 'Samples minimal sets.',
+  },
+]
+
+describe('searchHelp and readHelp', () => {
+  it('ranks a title match over a body match, and finds aliases', () => {
+    const hits = searchHelp('dense cloud', { guide, glossary })
+    expect(hits[0].id).toBe('dense')
+    expect(searchHelp('robust estimation', { guide, glossary })[0].id).toBe('ransac')
+    expect(searchHelp('track length', { guide, glossary })[0].id).toBe('sparse')
+    expect(searchHelp('', { guide, glossary })).toEqual([])
+    expect(searchHelp('zzz', { guide, glossary })).toEqual([])
+  })
+
+  it('reads a Guide article with each setting and its default', () => {
+    const r = readHelp('sparse', { guide, glossary })
+    expect(r.kind).toBe('guide')
+    expect(r.text).toContain('## Min track length (default: 3)')
+    expect(r.text).toContain('Raise it for cleaner points.')
+    expect(readHelp('ransac', { guide, glossary }).text).toContain('Samples minimal sets.')
+    expect(readHelp('nope', { guide, glossary })).toBeNull()
+  })
+
+  it('cuts a long document and says so', () => {
+    const long = [doc('long', 'Long', 'word '.repeat(5000))]
+    const r = readHelp('long', { guide: long }, 1000)
+    expect(r.text.length).toBeLessThan(1100)
+    expect(r.text).toContain('cut here')
+  })
+
+  it('finds the real help for common questions', () => {
+    const help = { guide: getAllGuideDocs(), glossary: getAllGlossaryEntries() }
+    const ids = searchHelp('depth maps', help).map((h) => h.id)
+    expect(ids).toContain('depth-maps')
+    expect(searchHelp('bundle adjustment', help).length).toBeGreaterThan(0)
+  })
+})
+
+describe('tools', () => {
+  it('every tool has a description and an object schema that admits no other fields', () => {
+    for (const t of TOOLS) {
+      expect(t.description.length).toBeGreaterThan(20)
+      expect(t.parameters.type).toBe('object')
+      expect(t.parameters.additionalProperties).toBe(false)
+    }
+  })
+
+  it('checks inputs against the schema', () => {
+    expect(checkToolInput('read_log', {}).value).toEqual({})
+    expect(checkToolInput('read_log', { levels: ['warn'], source: 'Dense', last: 50 }).value).toBeTruthy()
+    expect(checkToolInput('read_log', { source: 'Nowhere' }).error).toBeTruthy()
+    expect(checkToolInput('read_log', { levels: ['loud'] }).error).toBeTruthy()
+    expect(checkToolInput('read_log', { last: 0 }).error).toBeTruthy()
+    expect(checkToolInput('read_log', { last: 2.5 }).error).toBeTruthy()
+    expect(checkToolInput('read_log', { extra: 1 }).error).toBeTruthy()
+    expect(checkToolInput('search_help', {}).error).toBeTruthy()
+    expect(checkToolInput('search_help', { query: 7 }).error).toBeTruthy()
+    expect(checkToolInput('delete_project', {}).error).toBeTruthy()
+    expect(checkToolInput('read_help', null).error).toBeTruthy()
+  })
+
+  const sources = {
+    log: () => [line('warn', 'Matching', '3 pairs left out')],
+    summary: async () => '# Summary\n42 photos',
+    help: async () => ({ guide, glossary }),
+    tuning: async () => tuningSource(),
+  }
+
+  it('runs each tool on the sources and labels the call for the chat', async () => {
+    const log = await runTool('read_log', {}, sources)
+    expect(log.content).toContain('3 pairs left out')
+    expect(render(log.label)).toBe('Read 1 log line')
+    const sum = await runTool('project_summary', {}, sources)
+    expect(sum.content).toContain('42 photos')
+    const found = await runTool('search_help', { query: 'dense' }, sources)
+    expect(found.content).toContain('dense (guide)')
+    const read = await runTool('read_help', { id: 'dense' }, sources)
+    expect(read.content).toContain('Fuses depth maps')
+    expect(render(read.label)).toBe('Read the help: Dense Cloud')
+  })
+
+  it('returns an error to the model rather than throwing', async () => {
+    const bad = await runTool('read_help', { id: 'nope' }, sources)
+    expect(bad.isError).toBe(true)
+    const failing = await runTool(
+      'project_summary',
+      {},
+      {
+        ...sources,
+        summary: async () => {
+          throw new Error('no project')
+        },
+      },
+    )
+    expect(failing.isError).toBe(true)
+    expect(failing.content).toContain('no project')
+    expect((await runTool('read_log', { last: -1 }, sources)).isError).toBe(true)
+  })
+})
+
+describe('providers', () => {
+  it('default to a provider and model they have, and fall back on an unknown id', () => {
+    const p = assistantProvider(ASSISTANT_DEFAULTS.provider)
+    expect(p.id).toBe(ASSISTANT_DEFAULTS.provider)
+    expect(assistantModel(p, ASSISTANT_DEFAULTS.model).id).toBe(ASSISTANT_DEFAULTS.model)
+    expect(assistantModel(p, 'gone-model').id).toBe(p.models[0].id)
+    expect(assistantProvider('gone-provider')).toBe(PROVIDERS[0])
+  })
+
+  it('each have everything the assistant reads of a provider', () => {
+    for (const p of PROVIDERS) {
+      expect(p.id).toMatch(/^[a-z][a-z0-9-]*$/)
+      expect(p.label).toBeTruthy()
+      for (const url of [p.keysUrl, p.privacyUrl]) expect(url).toMatch(/^https:\/\//)
+      expect(p.keysSite).toBeTruthy()
+      expect(p.models.length).toBeGreaterThan(0)
+      for (const m of p.models) {
+        expect(m.id && m.label).toBeTruthy()
+        expect(render(msg(m.desc))).not.toBe(m.desc) // a catalogue key that resolves
+      }
+      for (const fn of ['createClient', 'userMessage', 'toolResultsMessage', 'step', 'errorKind', 'errorDetail'])
+        expect(typeof p[fn]).toBe('function')
+      expect(new Set(PROVIDERS.map((x) => x.id)).size).toBe(PROVIDERS.length)
+    }
+  })
+
+  it('reads an error it cannot place as "other", and a user abort as "abort"', () => {
+    for (const p of PROVIDERS) {
+      expect(p.errorKind(new Error('x'), null)).toBe('other')
+      expect(p.errorKind(Object.assign(new Error('x'), { name: 'AbortError' }), null)).toBe('abort')
+      expect(p.errorDetail(new Error('boom'))).toContain('boom')
+    }
+  })
+})
+
+describe('Anthropic requests', () => {
+  it('write the tools in Anthropic’s form', () => {
+    const p = requestParams({ model: 'claude-opus-5-5', system: 's', tools: TOOLS, messages: [] })
+    expect(p.tools[0]).toMatchObject({ name: TOOLS[0].name, input_schema: TOOLS[0].parameters })
+  })
+
+  it('ask every model with adaptive thinking, an effort and caching, and never a thinking budget', () => {
+    for (const m of anthropic.models) {
+      const p = requestParams({ model: m.id, system: 's', tools: TOOLS, messages: [] })
+      expect(p.thinking).toEqual({ type: 'adaptive' })
+      expect(p.output_config.effort).toBeTruthy()
+      expect(p.cache_control).toEqual({ type: 'ephemeral' })
+      expect(p).not.toHaveProperty('temperature')
+      expect(p).not.toHaveProperty('tool_choice') // forced tool use is refused by these models
+    }
+  })
+
+  it('asks for a fallback on a declined request where the model has one', () => {
+    const opus = requestParams({ model: 'claude-opus-5-5', system: 's', tools: [], messages: [] })
+    expect(opus.betas).toEqual([FALLBACK_BETA])
+    expect(opus.fallbacks).toBe('default')
+    const haiku = requestParams({ model: 'claude-haiku-5-5', system: 's', tools: [], messages: [] })
+    expect(haiku).not.toHaveProperty('fallbacks')
+    expect(haiku).not.toHaveProperty('betas')
+  })
+})
+
+// A provider that is not Anthropic, with its own message format: the turn must work the
+// same through it (conversation.js names no provider).
+function fakeProvider(steps) {
+  const sent = []
+  return {
+    sent,
+    userMessage: (text) => ({ who: 'person', text }),
+    toolResultsMessage: (rs) => ({ who: 'tools', rs }),
+    async step(_client, { messages, onText }) {
+      sent.push(messages.slice())
+      const s = steps.shift()
+      if (s.text) onText(s.text)
+      return { assistant: { who: 'model', s }, toolCalls: s.calls ?? [], stop: s.stop, usage: { output: 1 } }
+    },
+  }
+}
+
+describe('runTurn through any provider', () => {
+  it('runs a tool call, sends its result in the provider’s format and keeps the turn', async () => {
+    const provider = fakeProvider([
+      { stop: 'tool_use', calls: [{ id: 'c1', name: 'search_help', input: { query: 'dense' } }] },
+      { stop: 'end', text: 'Read the Dense Cloud guide.' },
+    ])
+    const events = []
+    const r = await runTurn({
+      provider,
+      client: null,
+      model: 'm',
+      system: 's',
+      question: 'q',
+      sources,
+      onEvent: (e) => events.push(e),
+    })
+    expect(r.stop).toBe('end')
+    expect(provider.sent[1][0]).toEqual({ who: 'person', text: 'q' })
+    expect(provider.sent[1][2].who).toBe('tools')
+    expect(provider.sent[1][2].rs[0]).toMatchObject({ id: 'c1', isError: false })
+    expect(r.history).toHaveLength(4)
+    expect(r.usage.output).toBe(2)
+    expect(events.some((e) => e.type === 'text')).toBe(true)
+  })
+})
+
+// A client that answers from a script: each request gets the next reply in turn.
+function fakeClient(replies) {
+  const requests = []
+  return {
+    requests,
+    beta: {
+      messages: {
+        stream(params, opts) {
+          requests.push({ params: structuredClone(params), opts })
+          const reply = replies.shift()
+          const handlers = []
+          return {
+            on(ev, fn) {
+              if (ev === 'text') handlers.push(fn)
+            },
+            async finalMessage() {
+              if (reply instanceof Error) throw reply
+              for (const b of reply.content) if (b.type === 'text') handlers.forEach((fn) => fn(b.text))
+              return { usage: { input_tokens: 10, output_tokens: 5 }, ...reply }
+            },
+          }
+        },
+      },
+    },
+  }
+}
+const toolUse = (id, name, input = {}) => ({ type: 'tool_use', id, name, input })
+const text = (t) => ({ type: 'text', text: t })
+const sources = {
+  log: () => [line('error', 'Dense', 'Depth maps failed: out of memory')],
+  summary: async () => 'summary',
+  help: async () => ({ guide, glossary }),
+  tuning: async () => tuningSource(),
+}
+
+describe('runTurn', () => {
+  it('runs the tools the model asks for, then streams its answer', async () => {
+    const client = fakeClient([
+      {
+        stop_reason: 'tool_use',
+        content: [
+          { type: 'thinking', thinking: '', signature: 'sig' },
+          toolUse('t1', 'read_log', { levels: ['error'] }),
+        ],
+      },
+      { stop_reason: 'end_turn', content: [text('The depth maps ran out of memory.')] },
+    ])
+    const events = []
+    const r = await runTurn({
+      provider: anthropic,
+      client,
+      model: 'claude-opus-5-5',
+      system: 's',
+      question: 'What failed?',
+      sources,
+      onEvent: (e) => events.push(e),
+    })
+    expect(r.stop).toBe('end')
+    expect(events.filter((e) => e.type === 'tool')).toHaveLength(1)
+    expect(
+      events
+        .filter((e) => e.type === 'text')
+        .map((e) => e.text)
+        .join(''),
+    ).toContain('out of memory')
+    // The second request carries the first reply unchanged (thinking included) and the
+    // tool's result, in one user message.
+    const second = client.requests[1].params.messages
+    expect(second[1]).toEqual({
+      role: 'assistant',
+      content: [{ type: 'thinking', thinking: '', signature: 'sig' }, toolUse('t1', 'read_log', { levels: ['error'] })],
+    })
+    expect(second[2].role).toBe('user')
+    expect(second[2].content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 't1' })
+    expect(second[2].content[0].content).toContain('out of memory')
+    expect(r.history).toHaveLength(4)
+    expect(r.usage.output).toBe(10)
+  })
+
+  it('sends every request with the same system prompt and tools, so they cache', async () => {
+    const client = fakeClient([
+      { stop_reason: 'tool_use', content: [toolUse('t1', 'project_summary')] },
+      { stop_reason: 'end_turn', content: [text('ok')] },
+    ])
+    await runTurn({ provider: anthropic, client, model: 'claude-opus-5-5', system: 'S', question: 'q', sources })
+    const [a, b] = client.requests.map((r) => r.params)
+    expect(a.system).toBe(b.system)
+    expect(a.tools).toEqual(b.tools)
+  })
+
+  it('answers a bad tool input with an error result instead of running it', async () => {
+    const client = fakeClient([
+      { stop_reason: 'tool_use', content: [toolUse('t1', 'read_log', { source: 'Nowhere' })] },
+      { stop_reason: 'end_turn', content: [text('ok')] },
+    ])
+    const events = []
+    await runTurn({
+      provider: anthropic,
+      client,
+      model: 'claude-opus-5-5',
+      system: 's',
+      question: 'q',
+      sources,
+      onEvent: (e) => events.push(e),
+    })
+    expect(client.requests[1].params.messages[2].content[0].is_error).toBe(true)
+    expect(events.find((e) => e.type === 'tool').isError).toBe(true)
+  })
+
+  it('keeps the history unchanged when the turn is declined, fails or is cut mid tool call', async () => {
+    const history = [
+      { role: 'user', content: 'hi' },
+      { role: 'assistant', content: [text('hello')] },
+    ]
+    const refused = await runTurn({
+      provider: anthropic,
+      client: fakeClient([{ stop_reason: 'refusal', content: [] }]),
+      model: 'claude-opus-5-5',
+      system: 's',
+      history,
+      question: 'q',
+      sources,
+    })
+    expect(refused.stop).toBe('refusal')
+    expect(refused.history).toBe(history)
+    await expect(
+      runTurn({
+        provider: anthropic,
+        client: fakeClient([new Error('offline')]),
+        model: 'claude-opus-5-5',
+        system: 's',
+        history,
+        question: 'q',
+        sources,
+      }),
+    ).rejects.toThrow('offline')
+    const cut = await runTurn({
+      provider: anthropic,
+      client: fakeClient([{ stop_reason: 'max_tokens', content: [toolUse('t1', 'read_log')] }]),
+      model: 'claude-opus-5-5',
+      system: 's',
+      history,
+      question: 'q',
+      sources,
+    })
+    expect(cut.history).toBe(history)
+    const cutAnswer = await runTurn({
+      provider: anthropic,
+      client: fakeClient([{ stop_reason: 'max_tokens', content: [text('long…')] }]),
+      model: 'claude-opus-5-5',
+      system: 's',
+      history,
+      question: 'q',
+      sources,
+    })
+    expect(cutAnswer.history).toHaveLength(4)
+  })
+
+  it('stops a model that keeps reading after MAX_STEPS requests', async () => {
+    const replies = Array.from({ length: MAX_STEPS + 2 }, (_, i) => ({
+      stop_reason: 'tool_use',
+      content: [toolUse(`t${i}`, 'project_summary')],
+    }))
+    const client = fakeClient(replies)
+    const r = await runTurn({
+      provider: anthropic,
+      client,
+      model: 'claude-opus-5-5',
+      system: 's',
+      question: 'q',
+      sources,
+    })
+    expect(r.stop).toBe('max_steps')
+    expect(client.requests).toHaveLength(MAX_STEPS)
+  })
+
+  it('reports a fallback to another model', async () => {
+    const client = fakeClient([
+      {
+        stop_reason: 'end_turn',
+        content: [{ type: 'fallback', from: { model: 'a' }, to: { model: 'b' } }, text('ok')],
+      },
+    ])
+    const events = []
+    await runTurn({
+      provider: anthropic,
+      client,
+      model: 'claude-opus-5-5',
+      system: 's',
+      question: 'q',
+      sources,
+      onEvent: (e) => events.push(e),
+    })
+    expect(events).toContainEqual({ type: 'fallback', from: 'a', to: 'b' })
+  })
+})
+
+describe('answerHtml', () => {
+  it('renders Markdown', () => {
+    expect(answerHtml('**bold** and `code`')).toContain('<strong>bold</strong>')
+    expect(answerHtml('- a\n- b')).toContain('<li>a</li>')
+  })
+
+  it('shows raw HTML as text', () => {
+    const html = answerHtml('<script>alert(1)</script> <img src=x onerror=alert(1)>')
+    expect(html).not.toMatch(/<script|<img/i)
+    expect(html).toContain('&lt;script&gt;')
+  })
+
+  it('never loads an image', () => {
+    const html = answerHtml('![secret](https://evil.example/x.png?q=data)')
+    expect(html).not.toContain('<img')
+    expect(html).not.toContain('evil.example')
+    expect(html).toContain('secret')
+  })
+
+  it('keeps web links and help links, and drops any other scheme', () => {
+    expect(answerHtml('[site](https://websfm.app)')).toContain('href="https://websfm.app"')
+    expect(answerHtml('[Sparse](guide:sparse-reconstruction)')).toContain('data-guide-id="sparse-reconstruction"')
+    expect(answerHtml('[RANSAC](help:ransac)')).toContain('data-help-id="ransac"')
+    const bad = answerHtml('[click](javascript:alert(1))')
+    expect(bad).not.toContain('javascript:')
+    expect(bad).toContain('click')
+    expect(answerHtml('[x](guide:"><b>)')).not.toContain('<b>')
+  })
+})
+
+describe('systemPrompt', () => {
+  it('names the language to answer in, and is otherwise the same text', () => {
+    expect(systemPrompt({ lang: 'de' })).toContain('Answer in German')
+    expect(systemPrompt({ lang: 'xx' })).toContain('Answer in English')
+    expect(systemPrompt({ lang: 'en' }).replace('English', 'German')).toBe(systemPrompt({ lang: 'de' }))
+  })
+
+  it('names only tools that exist', () => {
+    const named = systemPrompt().match(/\b[a-z]+_[a-z]+\b/g)
+    for (const n of named) expect(TOOLS.map((t) => t.name)).toContain(n)
+  })
+})
+
+describe('where the assistant keeps its settings', () => {
+  it('never carries the API key or the switch in a settings export', () => {
+    expect(STORED_KEYS['websfm.assistant.keys']).toBe('machine')
+    expect(STORED_KEYS['websfm.assistant.enabled']).toBe('machine')
+    expect(PORTABLE_KEYS).not.toContain('websfm.assistant.keys')
+    expect(PORTABLE_KEYS).not.toContain('websfm.assistant.enabled')
+  })
+
+  it('is off by default', () => {
+    expect(ASSISTANT_DEFAULTS.enabled).toBe(false)
+  })
+})
+
+describe('methodSections', () => {
+  const md =
+    '# Title\nintro\n## Contents\n- a\n## 1. Pipeline\nOverview text.\n### 1.1 Detail\nDetail text.\n## 2. Empty\n### 2.1 Only\nOnly text.\n'
+  it('makes a section of each ### and of a ## chapter’s own text, without the contents', () => {
+    const s = methodSections(md)
+    expect(s.map((x) => x.id)).toEqual(['methods-1-pipeline', 'methods-1-1-detail', 'methods-2-1-only'])
+    expect(s[1].title).toBe('1.1 Detail (1. Pipeline)')
+    expect(s[1].body).toBe('Detail text.')
+  })
+
+  it('splits the real methods document, and the search finds its sections', () => {
+    const methods = methodSections(read('docs/METHODS.md'))
+    expect(methods.length).toBeGreaterThan(40)
+    expect(new Set(methods.map((m) => m.id)).size).toBe(methods.length)
+    expect(methods.find((m) => /Bundle adjustment/.test(m.title))).toBeTruthy()
+    const hits = searchHelp('bundle adjustment', { methods })
+    expect(hits[0].kind).toBe('methods')
+    const doc = readHelp(hits[0].id, { methods })
+    expect(doc.text).toMatch(/^# .*\(Methods\)/)
+  })
+})
+
+describe('tuningDigest', () => {
+  it('says when every value is at its default, and finds values by their words', () => {
+    const all = tuningDigest(tuningSource())
+    expect(all).toMatch(/All \d+ internal values are at their defaults/)
+    const e = tuningEntries()[0]
+    const found = tuningDigest({ ...tuningSource(), query: e.path[e.path.length - 1] })
+    expect(found).toContain(`- ${e.key} = `)
+  })
+
+  it('lists a changed value with its default, whatever the query', () => {
+    const e = tuningEntries().find((x) => typeof x.def === 'number' && x.path.length === 1)
+    expect(e).toBeTruthy()
+    const overrides = { [e.group]: { [e.path[0]]: e.def + 1 } }
+    const text = tuningDigest({ ...tuningSource(overrides), query: 'zzzz-nothing' })
+    expect(text).toContain(`${e.key} = ${e.def + 1} (CHANGED; default ${e.def})`)
+    expect(text).toContain('No internal value matches')
+    // Set back to its default: not changed.
+    expect(tuningDigest(tuningSource({ [e.group]: { [e.path[0]]: e.def } }))).toMatch(/at their defaults/)
+  })
+
+  it('runs as a tool, and checks its input', async () => {
+    const r = await runTool('read_tuning', { query: 'ratio' }, { tuning: async () => tuningSource() })
+    expect(r.isError).toBe(false)
+    expect(render(r.label)).toBe('Read the internal tuning values')
+    expect((await runTool('read_tuning', { changed_only: 'yes' }, {})).isError).toBe(true)
+  })
+})
+
+describe('systemPrompt with the word list', () => {
+  it('appends docs/terms.md when given, and stays the same without it', () => {
+    const terms = read('docs/terms.md')
+    expect(systemPrompt({ terms })).toContain('**Sensor**')
+    expect(systemPrompt()).not.toContain('**Sensor**')
+  })
+})

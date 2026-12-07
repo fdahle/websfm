@@ -10,6 +10,8 @@ import { defineStore } from 'pinia'
 // a store, that computed can move in and read useImagesStore() directly.
 export const useModalsStore = defineStore('modals', () => {
   const settingsOpen = ref(false)
+  // The Settings tab to open on (the assistant's panel opens Assistant); Settings takes it once.
+  const settingsTab = ref(null)
   const projectSettingsOpen = ref(false)
   const aboutOpen = ref(false)
   const systemInfoOpen = ref(false)
@@ -143,6 +145,7 @@ export const useModalsStore = defineStore('modals', () => {
 
   return {
     settingsOpen,
+    settingsTab,
     projectSettingsOpen,
     aboutOpen,
     systemInfoOpen,

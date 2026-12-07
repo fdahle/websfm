@@ -236,6 +236,7 @@ export const CONSOLE_NAMES = {
   'open-project-settings': ['project settings', 'project properties'],
   'save-project-file': ['export project', 'project file', 'save copy'],
   'toggle-console': ['console'],
+  'toggle-assistant': ['assistant'],
   'open-settings': ['settings'],
   'open-glossary': ['glossary'],
   'open-guide': ['guide'],

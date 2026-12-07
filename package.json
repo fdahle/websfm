@@ -50,6 +50,7 @@
     "hooks": "git config core.hooksPath .githooks"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@sqlite.org/sqlite-wasm": "^3.53.0-build1",
     "delaunator": "5.1.0",
     "epsg-index": "^2.0.0",

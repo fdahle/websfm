@@ -163,6 +163,7 @@ product or an imported raster is open in front.
 | Other ▸ Project | Project Settings | This project's name, coordinate system and other settings. | [Projects & Storage](../src/guide/projects-storage.md) |
 | Other ▸ Project | Export Project | Save the whole project as one .websfm file, to back it up or move it. | [Projects & Storage](../src/guide/projects-storage.md) |
 | Other ▸ Panels | Console | The log of every run, and a command line. | [Command Console](../src/guide/command-console.md) |
+| Other ▸ Panels | Assistant | Ask about your project, a run or a setting, in a chat (with your own API key). | [Assistant](../src/guide/assistant.md) |
 | Other ▸ App | Glossary | The methods and terms, explained. |  |
 | Other ▸ App | Guide | How each operation works and how to choose its settings. |  |
 | Other ▸ App | Shortcuts | All keyboard shortcuts. |  |
