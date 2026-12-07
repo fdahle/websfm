@@ -441,6 +441,10 @@ function init() {
   resizeObserver = new ResizeObserver(onResize)
   resizeObserver.observe(el)
 
+  // Clouds handed over before the scene existed (WorkspaceView flushes them as soon as
+  // it has this component, which can be before this runs) were kept, not drawn.
+  if (lastClouds.length) setCloudLayers(lastClouds)
+
   requestRender()
 }
 

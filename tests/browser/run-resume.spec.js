@@ -1,6 +1,10 @@
 import { test, expect } from './fixtures.js'
 import { readFileSync } from 'node:fs'
 
+// The slowest file (about 5 min): each test opens its own context and project, so its
+// tests may run on several workers at once.
+test.describe.configure({ mode: 'parallel' })
+
 // Every step of a processing dialog open, its advanced settings shown.
 async function showEverything(dialog) {
   await dialog.getByRole('checkbox', { name: 'Show advanced settings' }).check()
