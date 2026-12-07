@@ -28,7 +28,9 @@ export default {
   },
   nothingToShow: 'Nichts anzuzeigen.',
   advanced: 'Erweitert',
+  dragResize: 'Ziehen, um die Größe zu ändern',
   showAdvanced: 'Erweiterte Einstellungen anzeigen',
+  noAdvanced: 'Hier gibt es keine erweiterten Einstellungen',
   advancedHidden:
     '{n, plural, one {# erweiterte Einstellung ausgeblendet} other {# erweiterte Einstellungen ausgeblendet}}',
   save: {

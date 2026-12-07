@@ -10,9 +10,7 @@ export default {
   },
   group: {
     appearance: 'Appearance',
-    startup: 'On start',
-    help: 'Help',
-    editing: 'Editing',
+    behaviour: 'Behaviour',
     notices: 'Notices',
     map: 'Map',
     view3d: '3D view',

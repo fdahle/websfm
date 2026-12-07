@@ -86,6 +86,8 @@ export const anthropic = {
   keysSite: 'console.anthropic.com',
   privacyUrl: 'https://www.anthropic.com/legal/privacy',
   keyPlaceholder: 'sk-ant-…',
+  needsKey: true,
+  custom: false,
   models: MODELS,
 
   /** A client from the loaded SDK module. In the browser on purpose: the user's own key, sent from their machine. */

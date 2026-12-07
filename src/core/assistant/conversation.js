@@ -70,7 +70,8 @@ export async function runTurn({
       onEvent({ type: 'tool', label: t.label, isError: t.isError })
       results.push({ id: call.id, content: t.content, isError: t.isError })
     }
-    messages.push(provider.toolResultsMessage(results))
+    // One message, or one per result (Chat Completions).
+    messages.push(...[provider.toolResultsMessage(results)].flat())
   }
   // Still reading after MAX_STEPS: keep what it read, so "go on" continues from there.
   return { history: messages, stop: 'max_steps', usage }

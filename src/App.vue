@@ -36,7 +36,7 @@ import { useGlossaryStore } from './stores/useGlossaryStore.js'
 import { useGuideStore } from './stores/useGuideStore.js'
 import { usePipeline } from './composables/usePipeline.js'
 import { useMapProducts } from './composables/useMapProducts.js'
-import { useSidebarResize } from './composables/useSidebarResize.js'
+import { useSidebarResize, useAssistantResize } from './composables/useSidebarResize.js'
 import { useImportRouting } from './composables/useImportRouting.js'
 import { useExports } from './composables/useExports.js'
 import { useConfirmations } from './composables/useConfirmations.js'
@@ -135,6 +135,7 @@ const { showBugButton, openLastProject } = useUiSettings()
 
 // ── Sidebar resize ──────────────────────────────────────────────────────────────
 const { sidebarWidth, startSidebarResize } = useSidebarResize()
+const { width: assistantWidth, start: startAssistantResize } = useAssistantResize()
 
 // ── Reconstruction ────────────────────────────────────────────────────────────
 // Project-scoped store; restore/clear run through the project-store registry.
@@ -1334,9 +1335,16 @@ provideSidebar(sidebarContext)
 
     <div class="layout">
       <Sidebar :style="{ width: sidebarWidth + 'px' }" />
-      <div class="sidebar-resizer" title="Drag to resize" @mousedown.prevent="startSidebarResize" />
+      <div class="sidebar-resizer" :title="t('common.dragResize')" @mousedown.prevent="startSidebarResize" />
       <WorkspaceView />
-      <AssistantPanel v-if="assistantOpen" />
+      <template v-if="assistantOpen">
+        <div
+          class="sidebar-resizer assistant-resizer"
+          :title="t('common.dragResize')"
+          @mousedown.prevent="startAssistantResize"
+        />
+        <AssistantPanel :style="{ width: assistantWidth + 'px', flexBasis: assistantWidth + 'px' }" />
+      </template>
     </div>
 
     <!-- On-demand ONNX model download (consent + progress). Self-mounts from its
@@ -1440,5 +1448,10 @@ provideSidebar(sidebarContext)
 }
 .sidebar-resizer:hover {
   background: var(--accent);
+}
+/* The assistant's handle, on the panel's left edge: its border-left is the seam. */
+.assistant-resizer {
+  margin-right: 0;
+  margin-left: -1px;
 }
 </style>

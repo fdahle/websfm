@@ -1,5 +1,5 @@
 // Der Assistent: Chat-Fenster (components/layout/AssistantPanel.vue), sein Reiter in den
-// Einstellungen (components/modals/app/AssistantSettings.vue) und die Zeilen seiner
+// Einstellungen (components/modals/app/SettingsModal.vue) und die Zeilen seiner
 // Nachschlagen im Chat (core/assistant/tools.js). en/assistant.js ist die Referenz.
 export default {
   title: 'Assistent',
@@ -12,6 +12,9 @@ export default {
     readMethods: 'Methoden gelesen: {title}',
     readTuning: 'Interne Tuning-Werte gelesen',
     failed: 'Ein Nachschlagen ist fehlgeschlagen ({tool})',
+  },
+  provider: {
+    custom: 'Andere (OpenAI-kompatibel)',
   },
   model: {
     opus: 'Die besten Erklärungen; kostet am meisten pro Frage.',
@@ -55,7 +58,11 @@ export default {
         'KI-Anbieters. Schalten Sie ihn unter <strong>Einstellungen ▸ Assistent</strong> ein.',
       open: 'Einstellungen öffnen',
     },
-    noKey: 'Tragen Sie Ihren API-Schlüssel von {provider} unter <strong>Einstellungen ▸ Assistent</strong> ein.',
+    need: {
+      key: 'Tragen Sie Ihren API-Schlüssel von {provider} unter <strong>Einstellungen ▸ Assistent</strong> ein.',
+      model: 'Wählen Sie unter <strong>Einstellungen ▸ Assistent</strong> ein Modell.',
+      endpoint: 'Tragen Sie unter <strong>Einstellungen ▸ Assistent</strong> die Adresse Ihres Servers ein.',
+    },
   },
   error: {
     key: 'Der API-Schlüssel wurde nicht angenommen. Prüfen Sie ihn unter Einstellungen ▸ Assistent.',
@@ -64,6 +71,9 @@ export default {
     rate: 'Gerade zu viele Anfragen: warten Sie eine Minute und fragen Sie erneut.',
     busy: 'Das Modell ist gerade überlastet: fragen Sie gleich noch einmal.',
     offline: '{provider} ist nicht erreichbar: prüfen Sie Ihre Verbindung.',
+    offlineCustom:
+      'Der Server unter {url} ist nicht erreichbar. Prüfen Sie die Adresse, ob der Server läuft und ob er ' +
+      'Anfragen von dieser Seite erlaubt (CORS).',
     request: 'Die Anfrage wurde abgelehnt: {detail}',
     other: 'Die Anfrage ist fehlgeschlagen: {detail}',
   },
@@ -77,12 +87,22 @@ export default {
       label: 'Assistent',
       desc:
         'Ein Chat, der Fragen zu Ihrem Projekt und zu WebSfM beantwortet (Weiteres ▸ Assistent). Aus, bis Sie ihn ' +
-        'einschalten.',
-      needsKey: 'Erst einen API-Schlüssel speichern',
+        'einschalten; solange er aus ist, wird nichts gesendet.',
     },
+    offReason: 'Schalten Sie den Assistenten zuerst ein',
     provider: {
       label: 'Anbieter',
-      desc: 'Die Firma, deren Modelle antworten. Jeder Anbieter hat seinen eigenen API-Schlüssel, getrennt gespeichert.',
+      desc:
+        'Wer das Modell betreibt, das antwortet. Jeder hat seinen eigenen API-Schlüssel, getrennt gespeichert. ' +
+        'OpenRouter bietet die Modelle vieler Firmen mit einem Schlüssel; Andere nimmt jeden Server mit einer ' +
+        'OpenAI-kompatiblen API, etwa Ollama oder LM Studio auf diesem Rechner.',
+    },
+    endpoint: {
+      label: 'Serveradresse',
+      desc:
+        'Die Basis-URL der API, ohne /chat/completions. Der Server muss Anfragen von dieser Seite erlauben ' +
+        '(CORS; bei Ollama OLLAMA_ORIGINS setzen).',
+      placeholder: 'http://localhost:11434/v1',
     },
     key: {
       label: 'API-Schlüssel von {provider}',
@@ -97,10 +117,32 @@ export default {
       saved: 'Gespeichert: {masked}',
       none: 'Kein Schlüssel gespeichert',
       create: 'Schlüssel erstellen',
+      labelCustom: 'API-Schlüssel',
+      descCustom:
+        'Nur, wenn der Server einen verlangt; ein Server auf diesem Rechner meist nicht. Der Schlüssel bleibt in ' +
+        'diesem Browser: nie in einem Projekt, einem Export der Einstellungen oder einem Fehlerbericht.',
     },
     model: {
       label: 'Modell',
       desc: 'Das Modell, das antwortet.',
+      descList:
+        'Das Modell, das antwortet: wählen Sie eines aus der Liste von {provider} oder tippen Sie seinen Namen. ' +
+        'Es muss Tool-Aufrufe können, denn über sie liest der Assistent. Größere Modelle erklären besser und ' +
+        'kosten mehr.',
+      descListCustom:
+        'Das Modell, das antwortet: wählen Sie eines aus der Liste des Servers oder tippen Sie seinen Namen. ' +
+        'Es muss Tool-Aufrufe können, denn über sie liest der Assistent; ein kleines Modell antwortet oft schwach.',
+      placeholder: 'Modell wählen oder eintippen',
+      loading: 'Die Liste der Modelle wird geladen…',
+      listed:
+        '{n, plural, =0 {Die Liste enthält kein Modell, das chatten kann.} one {# Modell in der Liste.} other {# Modelle in der Liste.}}',
+      listFailed: 'Die Liste konnte nicht geladen werden: {error}',
+      needs: {
+        key: 'Erst einen API-Schlüssel speichern, um die Liste der Modelle zu laden',
+        endpoint: 'Erst die Serveradresse eintragen, um die Liste der Modelle zu laden',
+      },
+      reload: 'Liste neu laden',
+      reloadTitle: 'Den Anbieter erneut fragen, welche Modelle Ihr Schlüssel nutzen darf',
     },
     sent: {
       intro:
@@ -112,6 +154,10 @@ export default {
       help: 'die Hilfe- und Methodentexte von WebSfM und seine internen Tuning-Werte mit denen, die Sie geändert haben (Debug ▸ Flags).',
       never: 'Nie Fotos, Punktwolken, Meshes, Raster oder andere Dateien.',
       privacy: 'Für das Gesendete gilt die <privacy>Datenschutzerklärung</privacy> von {provider}.',
+      introCustom:
+        'Jede Frage geht von diesem Browser direkt an den Server unter {url}; WebSfM hat keinen Server ' +
+        'dazwischen. Für die Antwort kann der Assistent senden:',
+      customTerms: 'Für das Gesendete gelten die Bedingungen dessen, der diesen Server betreibt.',
     },
   },
 }

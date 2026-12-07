@@ -9,9 +9,7 @@ export default {
   },
   group: {
     appearance: 'Darstellung',
-    startup: 'Beim Start',
-    help: 'Hilfe',
-    editing: 'Bearbeiten',
+    behaviour: 'Verhalten',
     notices: 'Hinweise',
     map: 'Karte',
     view3d: '3D-Ansicht',

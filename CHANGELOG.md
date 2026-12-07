@@ -6,7 +6,10 @@ Notable changes to WebSfM. The format follows
 ## [Unreleased]
 
 ### Added
-- **Ask an assistant about your project.** Other ▸ Assistant opens a chat that explains how a run went, what a warning means or which settings suit the project, with your own Anthropic API key; it is off until you turn it on in Settings ▸ Assistant. To answer, it reads the log, the project summary, the in-app help, the description of the methods and the internal tuning values, and shows each thing it read; it can only read, never change the project. Questions go from the browser straight to Anthropic, with no server in between, and photos, clouds and other files are never sent. The key stays in the browser, out of projects, settings exports and bug reports. Experimental.
+- **Ask an assistant about your project.** Other ▸ Assistant opens a chat that explains how a run went, what a warning means or which settings suit the project, with your own API key from Anthropic, OpenAI, Google Gemini, Mistral or OpenRouter, or a server you run yourself (any OpenAI-compatible API, such as Ollama); it is off until you turn it on in Settings ▸ Assistant. To answer, it reads the log, the project summary, the in-app help, the description of the methods and the internal tuning values, and shows each thing it read; it can only read, never change the project. Questions go from the browser straight to the provider, with no server in between, and photos, clouds and other files are never sent. The key stays in the browser, out of projects, settings exports and bug reports. The panel sits at the right of the window and is resized by dragging its edge. Experimental.
+
+### Changed
+- **A tidier Settings ▸ General.** Its rows sit in three groups, Appearance, Behaviour and Notices, and Show advanced settings is greyed out on a tab that has no advanced settings, so it no longer seems to do nothing.
 
 ### Fixed
 - **The license opens as text.** About ▸ MIT License and the third-party notices link in About ▸ Licenses now open the text in a new tab. Once WebSfM was installed for offline use, the new tab got a second copy of the app instead, which then reported that the project was already open. The license also opens offline.

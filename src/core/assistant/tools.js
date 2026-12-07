@@ -96,6 +96,8 @@ export function checkToolInput(name, input) {
   if (!tool) return { error: `Unknown tool "${name}".` }
   if (!input || typeof input !== 'object' || Array.isArray(input)) return { error: 'The input must be an object.' }
   const { properties, required = [] } = tool.parameters
+  // Some models send an optional field they leave empty as null: the same as leaving it out.
+  input = Object.fromEntries(Object.entries(input).filter(([k, v]) => v != null || required.includes(k)))
   for (const key of Object.keys(input)) if (!properties[key]) return { error: `Unknown field "${key}".` }
   for (const key of required) if (input[key] == null) return { error: `"${key}" is required.` }
   for (const [key, v] of Object.entries(input)) {
