@@ -12,6 +12,7 @@ Notable changes to WebSfM. The format follows
 - **A tidier Settings ▸ General.** Its rows sit in three groups, Appearance, Behaviour and Notices, and Show advanced settings is greyed out on a tab that has no advanced settings, so it no longer seems to do nothing.
 
 ### Fixed
+- **The 3D view draws a cloud that arrives while it opens.** A cloud or mesh loaded while the 3D view was still starting up could stay missing from it until something else changed in the scene; it now shows at once.
 - **The license opens as text.** About ▸ MIT License and the third-party notices link in About ▸ Licenses now open the text in a new tab. Once WebSfM was installed for offline use, the new tab got a second copy of the app instead, which then reported that the project was already open. The license also opens offline.
 
 ## [1.0.0] — 2026-12-05

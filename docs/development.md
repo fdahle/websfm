@@ -38,7 +38,9 @@ npm run test:wasm       # real LAZ WASM round-trip across compressor chunks
 npm run check:wasm      # Rust source / committed WASM freshness
 npm run check:interop   # exports read by GDAL, PDAL and COLMAP (Docker, or set GDAL_PYTHON / PDAL_BIN / COLMAP_BIN)
 npx playwright install chromium firefox webkit
-npm run test:browser    # browser storage, keyboard, import/export and multi-tab tests (Chromium)
+npm run test:browser    # browser storage, keyboard, import/export and multi-tab tests (Chromium;
+                        # files side by side, one worker per 3 cores up to 6: ~10 min on 20 cores;
+                        # PW_WORKERS=1 runs them one by one)
 npm run test:browser:firefox  # the same suite in Firefox (~20 min); Chromium-only tests skip
 npm run test:browser:webkit   # and in WebKit, Safari's engine (~15 min)
 cargo test --manifest-path crates/Cargo.toml --workspace --release

@@ -1,12 +1,23 @@
 import { defineConfig } from '@playwright/test'
+import { availableParallelism } from 'node:os'
 // PW_PORT gives each checkout its own dev server: with the default reuse, two worktrees
 // on one port would test whichever server started first.
 const port = Number(process.env.PW_PORT || 4179)
+// Files run side by side on a machine with the cores for it: one worker per three cores,
+// at most six (a 20-core machine: six, about 9 min instead of 24 one by one). CI runs one
+// per shard (verify.yml splits the suite over runners). PW_WORKERS sets it; --workers too.
+// Each page then gets its share of the cores as compute workers (fixtures.js), and the
+// waits are longer: under load a cloud takes past 5 s to load into the 3D view.
+const workers = Number(
+  process.env.PW_WORKERS || (process.env.CI ? 1 : Math.max(1, Math.min(6, Math.floor(availableParallelism() / 3)))),
+)
+const parallel = workers > 1
 export default defineConfig({
   testDir: './tests/browser',
   fullyParallel: false,
-  workers: 1,
-  timeout: 30_000,
+  workers,
+  timeout: parallel ? 60_000 : 30_000,
+  expect: { timeout: parallel ? 15_000 : 5_000 },
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
