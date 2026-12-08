@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 
 // A device lost mid-run: ensureDevice finds none when the next map asks.
-vi.mock('./device.js', () => ({ ensureDevice: async () => null }))
+vi.mock('./device.js', () => ({ ensureDevice: async () => null, lossDetail: () => '', lossDetailSoon: async () => '' }))
 
 const { computeDepthMapGPU } = await import('./depthMapGpu.js')
 

@@ -8,7 +8,8 @@
 // a per-source pose storage buffer. `normals` is returned so depthMapForImage can
 // A/B the final cost against the CPU reference at the GPU's own (depth, normal).
 
-import { ensureDevice } from './device.js'
+import { ensureDevice, lossDetail, lossDetailSoon } from './device.js'
+import { writeBufferChunked, writeR8TextureLayerChunked } from './upload.js'
 import { refineScale } from '../../core/dense/refineSchedule.js'
 import { DENSE_TUNING } from '../../core/tuning.js'
 
@@ -20,6 +21,7 @@ import shaderSrc from './patchmatch.wgsl?raw'
 import { maskTexels } from './maskTexels.js'
 
 const pipelineCache = new WeakMap() // GPUDevice → Promise<{ pipeline, sampler }>
+const needsDrain = new WeakSet() // GPUDevice whose previous map threw before settling its queue
 
 // The shader is compiled once per device, asynchronously, and awaited before the first
 // map, so its compile never counts as map time in the band timing below. With it, the
@@ -74,7 +76,7 @@ function uploadGray(device, gray, w, h) {
     format: 'r8unorm',
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   })
-  device.queue.writeTexture({ texture: tex }, gray, { bytesPerRow: w, rowsPerImage: h }, { width: w, height: h })
+  writeR8TextureLayerChunked(device, tex, gray, w, h, 0)
   return tex
 }
 
@@ -117,7 +119,7 @@ export async function computeDepthMapGPU(refGray, refW, refH, refK, sources, opt
   // This backend runs only once a device was found, so none now means it was lost and
   // not acquired again. A throw, not null: null reads as "no depth range" and the map
   // would be skipped; an error computes it on the CPU (workers/ops/depthBackend.js).
-  if (!state) throw new Error('the WebGPU device was lost and could not be acquired again')
+  if (!state) throw new Error(`the WebGPU device was lost and could not be acquired again${lossDetail()}`)
   // Every buffer and texture the map makes is destroyed however the run ends: a failed
   // GPU run falls back to the CPU (workers/ops/dense.js), and its state and cost buffers
   // (20 bytes a pixel) would otherwise hold GPU memory until a garbage collection. An
@@ -125,7 +127,17 @@ export async function computeDepthMapGPU(refGray, refW, refH, refK, sources, opt
   const owned = []
   const scopes = { open: 0 }
   try {
+    if (needsDrain.has(state.device)) {
+      needsDrain.delete(state.device)
+      await state.device.queue.onSubmittedWorkDone().catch(() => {})
+    }
     return await depthMapOnDevice(state, (r) => (owned.push(r), r), scopes, refGray, refW, refH, refK, sources, opts)
+  } catch (err) {
+    needsDrain.add(state.device)
+    // Name why the browser dropped the device, when it did, in the error the log shows.
+    const lost = await lossDetailSoon()
+    if (lost && err instanceof Error && !err.message.includes('device lost')) err.message += lost
+    throw err
   } finally {
     for (const r of owned) r.destroy()
     for (; scopes.open > 0; scopes.open--) state.device.popErrorScope().catch(() => {})
@@ -217,12 +229,7 @@ async function depthMapOnDevice(state, own, scopes, refGray, refW, refH, refK, s
     }),
   )
   srcList.forEach((s, layer) => {
-    device.queue.writeTexture(
-      { texture: srcArrTex, origin: [0, 0, layer] },
-      s.gray,
-      { bytesPerRow: s.w, rowsPerImage: s.h },
-      { width: s.w, height: s.h, depthOrArrayLayers: 1 },
-    )
+    writeR8TextureLayerChunked(device, srcArrTex, s.gray, s.w, s.h, layer)
   })
 
   // ── Source exclusion masks (frame/fiducials), same layer layout ────────────
@@ -245,12 +252,7 @@ async function depthMapOnDevice(state, own, scopes, refGray, refW, refH, refK, s
     if (!mt) maskTexelCache.set(s.mask, (mt = maskTexels(s.mask, s.w, s.h)))
     const { texels, clear: rect } = mt
     clear[layer] = rect
-    device.queue.writeTexture(
-      { texture: srcMaskTex, origin: [0, 0, layer] },
-      texels,
-      { bytesPerRow: s.w, rowsPerImage: s.h },
-      { width: s.w, height: s.h, depthOrArrayLayers: 1 },
-    )
+    writeR8TextureLayerChunked(device, srcMaskTex, texels, s.w, s.h, layer)
   })
 
   const bilOn = sigmaColor > 0 && sigmaSpatial > 0
@@ -298,7 +300,7 @@ async function depthMapOnDevice(state, own, scopes, refGray, refW, refH, refK, s
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
       }),
     )
-    device.queue.writeBuffer(b, 0, arr)
+    writeBufferChunked(device, b, arr)
     return b
   }
   const seedNBuf = storageOf(hasSeedN ? seedNormals : new Float32Array(4))
@@ -353,7 +355,7 @@ async function depthMapOnDevice(state, own, scopes, refGray, refW, refH, refK, s
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     }),
   )
-  device.queue.writeBuffer(seedBuf, 0, seedArr)
+  writeBufferChunked(device, seedBuf, seedArr)
 
   // ── Persistent state (depth+normal as vec4) + cost ─────────────────────────
   const stateBytes = npix * 16

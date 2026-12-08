@@ -15,3 +15,9 @@ Read [README.md](README.md) ▸ *Invariants* before touching the maths.
 - Firefox answers `onSubmittedWorkDone()` and `mapAsync` on a 100 ms timer. A loop that
   waits once per item, or times work by those waits, is 100 ms per item slower there;
   the depth-map band timing subtracts the wait.
+- Firefox's `wgpu` stages `queue.writeBuffer` and `queue.writeTexture` in the Vulkan
+  BAR1 heap without falling back to host RAM, and loses the device with `Out of memory`
+  when live staging crosses `VK_EXT_memory_budget` (~25 MiB on a 256 MiB non-ReBAR
+  NVIDIA card). Send large uploads through `upload.js` (`writeBufferChunked`,
+  `writeR8TextureLayerChunked`) while the GPU queue is idle, never queued behind an
+  in-flight compute dispatch.

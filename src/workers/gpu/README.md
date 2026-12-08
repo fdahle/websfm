@@ -58,9 +58,10 @@ Drop-in for the WASM `match_descriptors`, selected by the same "Use GPU" setting
   index as f32 bits is a denormal, and drivers may flush denormals to zero.
 - **One pinned worker** (`GPU_MATCH_WORKER`): each worker would otherwise get its
   own device and its own copy of the per-run descriptor cache (LRU by image uuid;
-  a miss answers `{ needs }` and the caller resends). Calls interleave safely
-  because everything from cache lookup to the last `submit` is synchronous and
-  per-call buffers are private.
+  a miss answers `{ needs }` and the caller resends). Cached calls interleave
+  without awaiting from cache lookup to the last `submit`, and per-call buffers
+  are private; uncached uploads larger than one 4 MiB staging slice drain the
+  queue first (`upload.js`).
 - Pairs are split into row-block chunks of ≤ 2³³ multiply-adds per dispatch to
   stay far from the OS GPU watchdog.
 - The store-side router (`stores/matching/gpuMatchRun.js`) validates the first

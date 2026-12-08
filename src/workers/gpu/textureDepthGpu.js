@@ -11,6 +11,7 @@
 // The worker A/B-checks this against the CPU pass on the first view of every run.
 
 import { ensureDevice } from './device.js'
+import { writeBufferChunked } from './upload.js'
 
 const SHADER = /* wgsl */ `
 struct View {
@@ -83,12 +84,12 @@ export async function createTextureDepthGpu(P, idx, { onNull = () => {} } = {}) 
     return null
   }
   const vbuf = device.createBuffer({ size: pos.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST })
-  device.queue.writeBuffer(vbuf, 0, pos)
+  writeBufferChunked(device, vbuf, pos)
   const ibuf = device.createBuffer({
     size: Math.ceil(idx.byteLength / 4) * 4,
     usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
   })
-  device.queue.writeBuffer(ibuf, 0, idx)
+  writeBufferChunked(device, ibuf, idx)
   const ubuf = device.createBuffer({ size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
   const pipes = pipelinesFor(device)
   const bindTris = device.createBindGroup({

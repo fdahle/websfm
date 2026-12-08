@@ -6,6 +6,26 @@
 // back to the WASM path.
 
 let devicePromise = null
+// The browser's reason for the last device it lost ({ reason, message }), kept after the
+// device itself is dropped, so a later error can say why the GPU went away.
+let lastLoss = null
+
+let lossWaiters = []
+
+/** "; device lost (<reason>: <message>)" for an error message, or '' if none was lost. */
+export function lossDetail() {
+  if (!lastLoss) return ''
+  return `; device lost (${lastLoss.reason || 'unknown'}${lastLoss.message ? `: ${lastLoss.message}` : ''})`
+}
+
+/**
+ * lossDetail() once the browser has said why, waiting up to `ms`: a failed readback can
+ * reject before the device's `lost` promise settles.
+ */
+export async function lossDetailSoon(ms = 250) {
+  if (!lastLoss) await new Promise((done) => (lossWaiters.push(done), setTimeout(done, ms)))
+  return lossDetail()
+}
 
 // Cheap synchronous probe — is the WebGPU API even present?
 export function isGpuAvailable() {
@@ -42,6 +62,7 @@ async function initDevice() {
       if (typeof v === 'number') requiredLimits[k] = v
     }
     const device = await adapter.requestDevice({ requiredLimits })
+    lastLoss = null // a new device: an earlier loss no longer explains its errors
 
     // Drop the cached promise if this device is lost, so ensureDevice() re-inits.
     // (Ignore the 'destroyed' reason — that's our own teardown, not a failure.)
@@ -55,6 +76,10 @@ async function initDevice() {
     }
     device.lost.then((info) => {
       state.lossInfo = info ?? { reason: 'unknown', message: 'WebGPU device lost without details' }
+      if (info?.reason !== 'destroyed') {
+        lastLoss = state.lossInfo
+        for (const done of lossWaiters.splice(0)) done()
+      }
       if (info?.reason !== 'destroyed') devicePromise = null
     })
 
