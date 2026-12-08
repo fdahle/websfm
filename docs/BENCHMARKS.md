@@ -6,7 +6,10 @@ ones. [METHODS.md](METHODS.md) explains the methods.
 
 **Where the numbers come from.** The tables of the sparse, dense, film and held-out
 sections are written from one scoreboard run, `results/1.0` (WebSfM 1.0.0, commit
-11114dca; the reference tools' runs reused from earlier dates, their versions as stated), by `npm run bench -- publish` from
+11114dca: its jobs ran on two cuts of the release, 218af2fa with the tag's code and, for
+ETH3D, PUTI, UseGeo and Casa Grande, c5c57169 from before the rolling-shutter fix, which
+gives the same results on those jobs, as `published.json` ▸ `equivalent` explains; the
+reference tools' runs reused from earlier dates, their versions as stated), by `npm run bench -- publish` from
 `scripts/bench/published.json`; the scores are in [benchmarks.json](benchmarks.json). Don't
 edit those tables by hand: a unit test fails when they differ from the data. The README's
 results table and the paper's tables are made from the same run. The sections with a date
