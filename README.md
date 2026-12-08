@@ -117,8 +117,9 @@ listed in [docs/features.md](docs/features.md).
 
 - A **Chromium-based browser** (Chrome, Edge, Brave, …) is recommended. The app
   uses [OPFS](https://developer.mozilla.org/docs/Web/API/File_System_API/Origin_private_file_system)
-  for local project storage; folder-backed projects and WebGPU acceleration are
-  Chromium-only. **Firefox** runs the whole pipeline on the CPU, and the browser test
+  for local project storage; folder-backed projects and the learned backends on the
+  GPU are Chromium-only. **Firefox** runs the whole pipeline, with matching, depth maps
+  and texturing on the graphics card where it offers WebGPU, and the browser test
   suite runs in it as well as in Chromium. The suite also runs in WebKit, Safari's
   engine; **Safari** itself has not been tried on real data. The app lists what a
   browser lacks, and what it costs, when it starts.

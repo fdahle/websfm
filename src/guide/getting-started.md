@@ -96,9 +96,11 @@ Dialog presets** lists every saved preset, to rename or delete it.
 
 ## Supported browsers
 **Chrome and Edge** support everything; WebGPU (depth maps and matching on the graphics
-card) depends on the driver. **Firefox** runs the whole pipeline, but on the CPU only,
-with a 2 GB starting memory limit (raise it in Settings ▸ Compute), browser storage
-only, and large exports downloaded rather than written where you choose. **Safari**
+card) depends on the driver. **Firefox** runs the whole pipeline: matching, depth maps
+and texturing use the graphics card where Firefox offers WebGPU, the learned detectors
+and matchers run on the CPU. It starts with a 2 GB memory limit (raise it in Settings ▸
+Compute), keeps projects in browser storage only, and downloads large exports rather
+than writing them where you choose. **Safari**
 passes the browser tests but hasn't been tried on real data. **Other ▸ System info ▸
 Browser support** shows what this browser offers.
 
