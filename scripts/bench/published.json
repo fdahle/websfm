@@ -44,8 +44,8 @@
     }
   ],
   "separate": {
-    "about": "Runs the paper's tables read that are not scoreboard jobs yet (separate runs, older code): Bundle Adjustment in the Large and the browser-cost ablation.",
-    "bal": "exp/2026-11-23-bal/results.jsonl",
-    "ablation": ["exp/2026-11-25-eurosdr/ablation", "exp/2026-11-23-paper-ablation"]
+    "about": "Runs the paper's tables read that are not scoreboard jobs: Bundle Adjustment in the Large and the browser-cost ablation, both at v1.0.0 on an otherwise idle machine (2026-12-07/08).",
+    "bal": "exp/2026-12-07-bal-1-0-idle/results.jsonl",
+    "ablation": ["exp/2026-12-07-paper-ablation-1-0"]
   }
 }
