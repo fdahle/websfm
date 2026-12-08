@@ -135,7 +135,26 @@ accuracies (`prep/quarry_marks.py`, `ref/metashape_checkpoints.py`).
   ETRS89 with swisstopo's CHENyx06 and CHGeo2004 grids, the camera heights are the drone's
   ellipsoidal RTK heights: a datum offset between the two would show the same in both tools.
 
+### Fisheye: FIORD MeetingRoom (200° lens)
 
+106 images of 3264² px from one lens of a 200° camera (FIORD, CC BY 4.0). WebSfM
+self-calibrates from the bare equidistant projection with the focal 5 % short, and also runs
+from FIORD's calibration; COLMAP (OPENCV_FISHEYE) and Metashape (Fisheye) self-calibrate as
+they do by default. Camera centres against FIORD's own model after a similarity
+fit, in % of the scene span (the largest distance between two cameras, 10.6 units):
+median / p90 / max. WebSfM 1.0.0, three runs, identical (2026-12-08); COLMAP 4.0.3 and
+Metashape 2.2.2 from 2026-10-15.
+
+| run | registered | centre error | self-calibrated f · cx · cy (px) |
+| --- | --- | --- | --- |
+| WebSfM, FIORD's calibration | 104/106 | 0.164 / 0.291 / 1.035 % | — |
+| WebSfM, self-calibrated | 104/106 | 0.160 / 0.370 / 0.687 % | 995.0 · 1610.5 · 1616.6 |
+| COLMAP, self-calibrated | 106/106 | 0.180 / — / 0.631 % | 995.7 · 1610.9 · 1616.9 |
+| Metashape, self-calibrated | 106/106 | 0.175 / — / 0.629 % | 996.1 · 1610.9 · 1617.0 |
+
+The self-calibrations agree to about 1 px (the principal point in COLMAP's convention, from
+the pixel's edge). WebSfM registers two images fewer: it drops rays more than 75° off-axis,
+which leaves the two with too few correspondences.
 
 ---
 
