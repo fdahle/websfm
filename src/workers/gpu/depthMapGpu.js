@@ -114,7 +114,10 @@ function writeSrc(dv, o, s, clear = NO_MASK) {
 
 export async function computeDepthMapGPU(refGray, refW, refH, refK, sources, opts = {}) {
   const state = await ensureDevice()
-  if (!state) return null
+  // This backend runs only once a device was found, so none now means it was lost and
+  // not acquired again. A throw, not null: null reads as "no depth range" and the map
+  // would be skipped; an error computes it on the CPU (workers/ops/depthBackend.js).
+  if (!state) throw new Error('the WebGPU device was lost and could not be acquired again')
   // Every buffer and texture the map makes is destroyed however the run ends: a failed
   // GPU run falls back to the CPU (workers/ops/dense.js), and its state and cost buffers
   // (20 bytes a pixel) would otherwise hold GPU memory until a garbage collection. An
