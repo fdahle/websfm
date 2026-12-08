@@ -46,10 +46,15 @@ export function makeKeypointOps({ rasterize }) {
   // UNCAPPED: the cap is a selection rule (core/features/keypointCap.js) applied by
   // the caller after masking and, when tiled, after the seam merge. The crate builds
   // every descriptor before truncating anyway, so this costs only the copy out.
-  async function runSift(data, width, height, { contrastThreshold, maxOrientations }) {
+  async function runSift(data, width, height, { contrastThreshold, maxOrientations, subpixel }) {
     // wasm init + detect_sift now live in core/features/sift.js; the STRIDE parse
     // into the shared feature bundle (below) stays worker-side.
-    const { flat, ms } = await detectSift(data, width, height, { contrastThreshold, maxKeypoints: 0, maxOrientations })
+    const { flat, ms } = await detectSift(data, width, height, {
+      contrastThreshold,
+      maxKeypoints: 0,
+      maxOrientations,
+      subpixel,
+    })
 
     // Layout: STRIDE floats per keypoint [x,y,scale,response,angle,d0..d127], then two
     // trailing scalars — rawFound (survivors of near-duplicate suppression) and
@@ -118,14 +123,14 @@ export function makeKeypointOps({ rasterize }) {
     data,
     width,
     height,
-    { contrastThreshold, maxOrientations, faintRetry: enabled, ...cap },
+    { contrastThreshold, maxOrientations, subpixel, faintRetry: enabled, ...cap },
   ) {
     const opts = { ...cap, width, height }
-    const first = capSift(await runSift(data, width, height, { contrastThreshold, maxOrientations }), opts)
+    const first = capSift(await runSift(data, width, height, { contrastThreshold, maxOrientations, subpixel }), opts)
     const retry = faintRetry(first.count, { contrastThreshold, maxKeypoints: cap.maxKeypoints, enabled })
     if (!retry) return first
     const second = capSift(
-      await runSift(data, width, height, { contrastThreshold: retry.contrast, maxOrientations }),
+      await runSift(data, width, height, { contrastThreshold: retry.contrast, maxOrientations, subpixel }),
       opts,
     )
     if (second.count <= first.count) return first
@@ -204,7 +209,7 @@ export function makeKeypointOps({ rasterize }) {
     raster,
     detector,
     tileSize,
-    { contrastThreshold, maxKeypoints, maxOrientations, capRule, overlap, maskLut, onLog },
+    { contrastThreshold, maxKeypoints, maxOrientations, subpixel, capRule, overlap, maskLut, onLog },
   ) {
     const { data, width, height } = raster
     const spec = learnedDetector(detector)
@@ -231,7 +236,7 @@ export function makeKeypointOps({ rasterize }) {
       const sub = sliceRaster(data, width, height, tile)
       const bundle = spec
         ? await runLearned(spec, sub, tile.w, tile.h, { maxKeypoints, onLog })
-        : await runSift(sub, tile.w, tile.h, { contrastThreshold, maxOrientations })
+        : await runSift(sub, tile.w, tile.h, { contrastThreshold, maxOrientations, subpixel })
       descLen = bundle.descLen
       totalMs += bundle.ms
       const owned = []
@@ -334,6 +339,8 @@ export function makeKeypointOps({ rasterize }) {
       maxKeypoints = 5000,
       mask = null,
       maxOrientations = 1,
+      // Descriptors at the sub-pixel position (tuning.js siftSubpixel).
+      subpixel = false,
       capRule = 'response',
       tiling = 'off',
       tileSize = 0,
@@ -372,6 +379,7 @@ export function makeKeypointOps({ rasterize }) {
           contrastThreshold,
           maxKeypoints,
           maxOrientations,
+          subpixel,
           capRule,
           overlap,
           maskLut,
@@ -382,6 +390,7 @@ export function makeKeypointOps({ rasterize }) {
         : await siftWithRetry(data, width, height, {
             contrastThreshold,
             maxOrientations,
+            subpixel,
             maxKeypoints,
             capRule,
             maskLut,

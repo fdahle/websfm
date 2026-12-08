@@ -26,12 +26,22 @@ function ensureWasm() {
  * @param {number} [options.maxKeypoints]
  * @param {number} [options.maxOrientations] - keypoints per extremum (1 = dominant
  *   orientation only; 2 = COLMAP's default). See crates/sift `detect_sift`.
+ * @param {boolean} [options.subpixel] - describe each keypoint at its sub-pixel position
+ *   (tuning.js siftSubpixel); off: on the whole pixel, as before.
  * @returns {Promise<{ flat: Float32Array, ms: number }>}
  */
 export async function detectSift(data, width, height, options = {}) {
-  const { contrastThreshold = 0.01, maxKeypoints = 5000, maxOrientations = 1 } = options
+  const { contrastThreshold = 0.01, maxKeypoints = 5000, maxOrientations = 1, subpixel = false } = options
   await ensureWasm()
   const t0 = performance.now()
-  const flat = detect_sift(new Uint8Array(data.buffer), width, height, contrastThreshold, maxKeypoints, maxOrientations)
+  const flat = detect_sift(
+    new Uint8Array(data.buffer),
+    width,
+    height,
+    contrastThreshold,
+    maxKeypoints,
+    maxOrientations,
+    subpixel,
+  )
   return { flat, ms: performance.now() - t0 }
 }

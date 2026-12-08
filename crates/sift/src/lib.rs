@@ -38,6 +38,11 @@ const MAX_ORIENTATIONS: usize = 4;
 /// (zero-size / short buffer) returns an empty vec; a valid image with no extrema
 /// returns `[0.0, 0.0]`. Parse as `kept = floor((len - 2) / STRIDE)`,
 /// `raw = flat[len-2]`, `suppressed = flat[len-1]`.
+///
+/// `subpixel`: describe each keypoint at its refined sub-pixel position, test it for an
+/// edge at the sample refinement converged at, and keep one keypoint per converged sample
+/// (`window_anchor`). Off: the windows on the truncated pixel and the discrete extremum's
+/// sample, as before; the app's `siftSubpixel` tuning flag picks it while it is measured.
 #[wasm_bindgen]
 pub fn detect_sift(
     rgba: &[u8],
@@ -46,6 +51,7 @@ pub fn detect_sift(
     contrast_threshold: f32,
     max_keypoints: usize,
     max_orientations: usize,
+    subpixel: bool,
 ) -> Vec<f32> {
     if width == 0 || height == 0 || rgba.len() < width * height * 4 {
         return Vec::new();
@@ -53,7 +59,7 @@ pub fn detect_sift(
 
     let gray = to_gray(rgba, width, height);
     let max_orientations = max_orientations.clamp(1, MAX_ORIENTATIONS);
-    let kps = sift_keypoints(&gray, width, height, contrast_threshold, max_orientations);
+    let kps = sift_keypoints(&gray, width, height, contrast_threshold, max_orientations, subpixel);
     let detected = kps.len(); // total extrema, before dedup and before the cap
 
     // Response-desc first so near-duplicate suppression keeps the strongest at each
@@ -326,19 +332,32 @@ fn downsample(src: &[f32], w: usize, h: usize) -> (Vec<f32>, usize, usize) {
 /// Orientations at (kx, ky) in `gauss`: the dominant one first, then up to
 /// `max_n - 1` further peaks (see `orientation_peaks`).
 fn compute_orientations(
-    gauss: &[f32], w: usize, h: usize, kx: f32, ky: f32, scale: f32, max_n: usize,
+    gauss: &[f32], w: usize, h: usize, kx: f32, ky: f32, scale: f32, max_n: usize, subpixel: bool,
 ) -> Vec<f32> {
-    orientation_peaks(&orientation_histogram(gauss, w, h, kx, ky, scale), max_n)
+    orientation_peaks(&orientation_histogram(gauss, w, h, kx, ky, scale, subpixel), max_n)
+}
+
+/// Where the orientation and descriptor windows sit for a keypoint at (kx, ky): the pixel
+/// they are walked around and the keypoint's offset from it, by which each pixel is placed.
+/// `subpixel`: around the nearest pixel, at the sub-pixel position. Off: around the
+/// truncated pixel, the offset ignored (the detector before the fix; kept behind the
+/// `siftSubpixel` tuning flag while it is measured).
+fn window_anchor(kx: f32, ky: f32, subpixel: bool) -> (i32, i32, f32, f32) {
+    if subpixel {
+        let (cx, cy) = (kx.round() as i32, ky.round() as i32);
+        (cx, cy, kx - cx as f32, ky - cy as f32)
+    } else {
+        (kx as i32, ky as i32, 0.0, 0.0)
+    }
 }
 
 /// 36-bin, Gaussian-weighted, 6x-smoothed gradient-orientation histogram.
-fn orientation_histogram(gauss: &[f32], w: usize, h: usize, kx: f32, ky: f32, scale: f32) -> [f32; 36] {
+fn orientation_histogram(gauss: &[f32], w: usize, h: usize, kx: f32, ky: f32, scale: f32, subpixel: bool) -> [f32; 36] {
     let radius   = (3.0 * scale).round().max(1.0) as i32;
     let sigma_sq = (1.5 * scale) * (1.5 * scale);
     let mut hist = [0.0f32; 36];
-    // Pixels around the nearest one, weighed by their distance from the sub-pixel position.
-    let (cx, cy) = (kx.round() as i32, ky.round() as i32);
-    let (fx, fy) = (kx - cx as f32, ky - cy as f32);
+    // Pixels around the anchor, weighed by their distance from the keypoint.
+    let (cx, cy, fx, fy) = window_anchor(kx, ky, subpixel);
 
     for dy in -radius..=radius {
         let py = cy + dy;
@@ -428,6 +447,7 @@ fn compute_descriptor(
     ky: f32,
     scale: f32,
     angle: f32,
+    subpixel: bool,
 ) -> [f32; DESC_LEN] {
     let hist_width = 3.0 * scale;           // pixels per histogram cell
     let half       = N_HIST as f32 / 2.0;  // 2.0
@@ -440,10 +460,9 @@ fn compute_descriptor(
     let sigma_sq = (half * hist_width) * (half * hist_width);
 
     let mut hist = [0.0f32; DESC_LEN];
-    // The grid is centred on the sub-pixel position: pixels around the nearest one, each
-    // placed by its offset from (kx, ky).
-    let (cx, cy) = (kx.round() as i32, ky.round() as i32);
-    let (fx, fy) = (kx - cx as f32, ky - cy as f32);
+    // The grid is centred on the keypoint: pixels around the anchor, each placed by its
+    // offset from (kx, ky) (window_anchor).
+    let (cx, cy, fx, fy) = window_anchor(kx, ky, subpixel);
 
     for dy in -radius..=radius {
         let py = cy + dy;
@@ -616,6 +635,7 @@ fn refine_extremum(
 
 fn sift_keypoints(
     gray: &[f32], width: usize, height: usize, contrast_threshold: f32, max_orientations: usize,
+    subpixel: bool,
 ) -> Vec<Kp> {
     let scales_per_octave = 3usize;
     let k        = 2f32.powf(1.0 / scales_per_octave as f32);
@@ -696,17 +716,23 @@ fn sift_keypoints(
                     // Sub-pixel / sub-scale localization: fit a 3D quadratic to
                     // the DoG around the discrete extremum and solve for the
                     // true peak offset.
-                    let (rx, ry, rs, contrast, (x, y, s)) = match refine_extremum(&dog, w, h, x, y, s) {
+                    let (rx, ry, rs, contrast, at) = match refine_extremum(&dog, w, h, x, y, s) {
                         Some(r) => r,
                         None    => continue, // failed to converge inside the volume
                     };
                     // Low-contrast rejection on the *interpolated* DoG value.
                     if contrast.abs() < contrast_threshold { continue; }
-                    if !converged.insert((x, y, s)) { continue; }
+                    // `subpixel`: one keypoint per converged sample, and the edge test,
+                    // orientation and descriptor at it. Off: the discrete extremum's.
+                    let (x, y, s) = if subpixel {
+                        if !converged.insert(at) { continue; }
+                        at
+                    } else {
+                        (x, y, s)
+                    };
 
                     // Edge-response rejection (2×2 spatial Hessian of the DoG), at the
-                    // sample refinement converged at, as the orientation and descriptor
-                    // below read its layer.
+                    // sample above, as the orientation and descriptor below read its layer.
                     let c   = dog[s][y * w + x];
                     let dxx = dog[s][y * w + x + 1] + dog[s][y * w + x - 1] - 2.0 * c;
                     let dyy = dog[s][(y + 1) * w + x] + dog[s][(y - 1) * w + x] - 2.0 * c;
@@ -725,9 +751,9 @@ fn sift_keypoints(
                     let kscale = sigma0 * k.powf(rs);
 
                     // One keypoint per orientation; siblings share x/y/scale/response.
-                    let angles = compute_orientations(&gauss[s], w, h, kx, ky, kscale, max_orientations);
+                    let angles = compute_orientations(&gauss[s], w, h, kx, ky, kscale, max_orientations, subpixel);
                     for angle in angles {
-                        let desc = compute_descriptor(&gauss[s], w, h, kx, ky, kscale, angle);
+                        let desc = compute_descriptor(&gauss[s], w, h, kx, ky, kscale, angle, subpixel);
                         kps.push(Kp {
                             x:        kx * scale_factor,
                             y:        ky * scale_factor,
@@ -772,7 +798,7 @@ mod tests {
             }
         }
 
-        let out = detect_sift(&rgba, w, h, 0.02, 1000, 2);
+        let out = detect_sift(&rgba, w, h, 0.02, 1000, 2, false);
         // Two trailing sentinels (raw_found, suppressed) ⇒ (len - 2) is a STRIDE multiple.
         assert_eq!((out.len() - 2) % STRIDE, 0, "output must be groups of {} + 2", STRIDE);
         let kept = (out.len() - 2) / STRIDE;
@@ -826,16 +852,36 @@ mod tests {
         let (w, h) = (64usize, 64usize);
         let base = smooth_pattern(w, h, 30.0, 31.0);
         let moved = smooth_pattern(w, h, 30.45, 31.3);
-        let d0 = compute_descriptor(&base, w, h, 30.0, 31.0, 2.0, 0.3);
+        let d0 = compute_descriptor(&base, w, h, 30.0, 31.0, 2.0, 0.3, true);
         let dist = |d: &[f32; DESC_LEN]| d.iter().zip(&d0).map(|(a, b)| (a - b).powi(2)).sum::<f32>().sqrt();
-        let followed = dist(&compute_descriptor(&moved, w, h, 30.45, 31.3, 2.0, 0.3));
-        let on_pixel = dist(&compute_descriptor(&moved, w, h, 30.0, 31.0, 2.0, 0.3));
+        let followed = dist(&compute_descriptor(&moved, w, h, 30.45, 31.3, 2.0, 0.3, true));
+        let on_pixel = dist(&compute_descriptor(&moved, w, h, 30.0, 31.0, 2.0, 0.3, true));
         assert!(followed < 0.5 * on_pixel, "followed {followed}, on the pixel {on_pixel}");
-        let h0 = orientation_histogram(&base, w, h, 30.0, 31.0, 2.0);
+        let h0 = orientation_histogram(&base, w, h, 30.0, 31.0, 2.0, true);
         let hd = |hh: &[f32; 36]| hh.iter().zip(&h0).map(|(a, b)| (a - b).powi(2)).sum::<f32>().sqrt();
-        let followed = hd(&orientation_histogram(&moved, w, h, 30.45, 31.3, 2.0));
-        let on_pixel = hd(&orientation_histogram(&moved, w, h, 30.0, 31.0, 2.0));
+        let followed = hd(&orientation_histogram(&moved, w, h, 30.45, 31.3, 2.0, true));
+        let on_pixel = hd(&orientation_histogram(&moved, w, h, 30.0, 31.0, 2.0, true));
         assert!(followed < 0.5 * on_pixel, "orientation: followed {followed}, on the pixel {on_pixel}");
+    }
+
+    // With the flag off, the windows sit on the truncated pixel as before the fix: the
+    // keypoint at (30.45, 31.3) is described exactly as one at (30, 31).
+    #[test]
+    fn without_subpixel_the_windows_stay_on_the_truncated_pixel() {
+        let (w, h) = (64usize, 64usize);
+        let g = smooth_pattern(w, h, 30.45, 31.3);
+        assert_eq!(
+            compute_descriptor(&g, w, h, 30.45, 31.3, 2.0, 0.3, false),
+            compute_descriptor(&g, w, h, 30.0, 31.0, 2.0, 0.3, true),
+        );
+        assert_eq!(
+            orientation_histogram(&g, w, h, 30.45, 31.3, 2.0, false),
+            orientation_histogram(&g, w, h, 30.0, 31.0, 2.0, true),
+        );
+        assert_ne!(
+            compute_descriptor(&g, w, h, 30.45, 31.3, 2.0, 0.3, false),
+            compute_descriptor(&g, w, h, 30.45, 31.3, 2.0, 0.3, true),
+        );
     }
 
     /// The pre-optimisation blur: naive, fully clamped, no border/interior split.
@@ -1024,7 +1070,7 @@ mod tests {
     fn parity_digest() {
         // Not a multiple of 4: exercises the f32x4 tail and the border/interior split.
         let (w, h) = (157usize, 113usize);
-        let out = detect_sift(&parity_image(w, h), w, h, 0.02, 1000, 2);
+        let out = detect_sift(&parity_image(w, h), w, h, 0.02, 1000, 2, false);
         let kept = (out.len() - 2) / STRIDE;
         let sx: f64 = out[..out.len() - 2].chunks(STRIDE).map(|c| c[0] as f64).sum();
         let sy: f64 = out[..out.len() - 2].chunks(STRIDE).map(|c| c[1] as f64).sum();
@@ -1042,7 +1088,7 @@ mod tests {
     fn empty_on_flat_image() {
         let (w, h) = (48usize, 48usize);
         let rgba = vec![128u8; w * h * 4];
-        let out = detect_sift(&rgba, w, h, 0.03, 1000, 2);
+        let out = detect_sift(&rgba, w, h, 0.03, 1000, 2, false);
         // No extrema ⇒ just the two trailing sentinels (raw_found, suppressed), both 0.
         assert_eq!(out.len(), 2, "a flat image yields only the trailing sentinels");
         assert_eq!(out[0], 0.0, "raw-found count should be 0 on a flat image");
@@ -1085,8 +1131,8 @@ mod tests {
         // must still be there (cap not binding), identical in every value.
         let (w, h) = (157usize, 113usize);
         let img = parity_image(w, h);
-        let one = detect_sift(&img, w, h, 0.02, 0, 1);
-        let two = detect_sift(&img, w, h, 0.02, 0, 2);
+        let one = detect_sift(&img, w, h, 0.02, 0, 1, false);
+        let two = detect_sift(&img, w, h, 0.02, 0, 2, false);
         let rows = |o: &Vec<f32>| -> Vec<Vec<u32>> {
             o[..o.len() - 2].chunks(STRIDE).map(|c| c.iter().map(|v| v.to_bits()).collect()).collect()
         };
@@ -1097,13 +1143,13 @@ mod tests {
             assert!(set2.contains(r), "a single-orientation keypoint is missing from the multi output");
         }
         // 0 is treated as 1.
-        assert_eq!(detect_sift(&img, w, h, 0.02, 0, 0), one);
+        assert_eq!(detect_sift(&img, w, h, 0.02, 0, 0, false), one);
     }
 
     #[test]
     fn siblings_share_position_and_differ_in_angle() {
         let (w, h) = (157usize, 113usize);
-        let out = detect_sift(&parity_image(w, h), w, h, 0.02, 0, 2);
+        let out = detect_sift(&parity_image(w, h), w, h, 0.02, 0, 2, false);
         let rows: Vec<&[f32]> = out[..out.len() - 2].chunks(STRIDE).collect();
         let mut groups: std::collections::HashMap<(u32, u32, u32), Vec<&[f32]>> = Default::default();
         for r in &rows { groups.entry((r[0].to_bits(), r[1].to_bits(), r[2].to_bits())).or_default().push(r); }

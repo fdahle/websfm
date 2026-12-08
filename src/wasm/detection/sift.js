@@ -20,18 +20,24 @@
  * (zero-size / short buffer) returns an empty vec; a valid image with no extrema
  * returns `[0.0, 0.0]`. Parse as `kept = floor((len - 2) / STRIDE)`,
  * `raw = flat[len-2]`, `suppressed = flat[len-1]`.
+ *
+ * `subpixel`: describe each keypoint at its refined sub-pixel position, test it for an
+ * edge at the sample refinement converged at, and keep one keypoint per converged sample
+ * (`window_anchor`). Off: the windows on the truncated pixel and the discrete extremum's
+ * sample, as before; the app's `siftSubpixel` tuning flag picks it while it is measured.
  * @param {Uint8Array} rgba
  * @param {number} width
  * @param {number} height
  * @param {number} contrast_threshold
  * @param {number} max_keypoints
  * @param {number} max_orientations
+ * @param {boolean} subpixel
  * @returns {Float32Array}
  */
-export function detect_sift(rgba, width, height, contrast_threshold, max_keypoints, max_orientations) {
+export function detect_sift(rgba, width, height, contrast_threshold, max_keypoints, max_orientations, subpixel) {
     const ptr0 = passArray8ToWasm0(rgba, wasm.__wbindgen_malloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.detect_sift(ptr0, len0, width, height, contrast_threshold, max_keypoints, max_orientations);
+    const ret = wasm.detect_sift(ptr0, len0, width, height, contrast_threshold, max_keypoints, max_orientations, subpixel);
     var v2 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
     return v2;

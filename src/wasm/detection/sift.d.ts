@@ -21,14 +21,19 @@
  * (zero-size / short buffer) returns an empty vec; a valid image with no extrema
  * returns `[0.0, 0.0]`. Parse as `kept = floor((len - 2) / STRIDE)`,
  * `raw = flat[len-2]`, `suppressed = flat[len-1]`.
+ *
+ * `subpixel`: describe each keypoint at its refined sub-pixel position, test it for an
+ * edge at the sample refinement converged at, and keep one keypoint per converged sample
+ * (`window_anchor`). Off: the windows on the truncated pixel and the discrete extremum's
+ * sample, as before; the app's `siftSubpixel` tuning flag picks it while it is measured.
  */
-export function detect_sift(rgba: Uint8Array, width: number, height: number, contrast_threshold: number, max_keypoints: number, max_orientations: number): Float32Array;
+export function detect_sift(rgba: Uint8Array, width: number, height: number, contrast_threshold: number, max_keypoints: number, max_orientations: number, subpixel: boolean): Float32Array;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
-    readonly detect_sift: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
+    readonly detect_sift: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
