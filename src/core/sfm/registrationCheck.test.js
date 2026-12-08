@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { registrationOutliers, deregisterCamera, fundamentalFromPoses } from './registrationCheck.js'
+import { registrationOutliers, deregisterCamera, fundamentalFromPoses, recheckVerdicts } from './registrationCheck.js'
 import { createTrackStore } from './trackStore.js'
 
 // A ring of cameras looking at a cloud of points; every pair matches every shared point.
@@ -49,6 +49,8 @@ function scene(perturb = null) {
   return { cams, kp, pairs, ids: { img: (u) => index.get(u) }, keypointsAt: (i) => kp.get(ids[i]), order: ids }
 }
 
+const base = (s) => ({ cameras: s.cams, pairs: s.pairs, keypointsAt: s.keypointsAt, ids: s.ids })
+
 describe('registrationCheck', () => {
   it('implied F is satisfied by the true matches', () => {
     const s = scene()
@@ -71,6 +73,60 @@ describe('registrationCheck', () => {
     expect(
       registrationOutliers({ cameras: s.cams, pairs: s.pairs, keypointsAt: s.keypointsAt, ids: s.ids }).flagged,
     ).toEqual([])
+  })
+
+  // The pair check's inputs; every camera's keypoint k observes model point k, but those of
+  // `apart`, whose keypoints sit on other points: all its pairs split, its poses exact.
+  const agreement = (apart = null) => ({
+    pointsOf: (u) => (u === apart ? (kp) => kp + 1000 : (kp) => kp),
+    epiTolPx: 4,
+    agreeFrac: 0.5,
+    minSplit: 5,
+    minMatches: 15,
+  })
+
+  it('flags a camera most of whose strongest pairs the model overrules, though its epipolar error is small', () => {
+    const s = scene()
+    const r = registrationOutliers({ ...base(s), agreement: agreement('c2') })
+    expect(r.flagged).toEqual([{ uuid: 'c2', px: expect.any(Number), reason: 'overruled', overruled: 5, scored: 5 }])
+    expect(r.flagged[0].px).toBeLessThan(r.limit)
+  })
+
+  it('does not flag a camera with one overruled pair among its strongest', () => {
+    const s = scene()
+    // Each partner of c2 has one overruled pair (with c2) among its five.
+    const r = registrationOutliers({ ...base(s), agreement: agreement('c2') })
+    expect(r.flagged.map((f) => f.uuid)).not.toContain('c0')
+    expect(r.flagged.map((f) => f.uuid)).toEqual(['c2'])
+  })
+
+  it('lists an epipolar outlier once, as epipolar', () => {
+    const s = scene('c4')
+    const r = registrationOutliers({ ...base(s), agreement: agreement('c4') })
+    expect(r.flagged.map((f) => [f.uuid, f.reason])).toEqual([['c4', 'epipolar']])
+  })
+
+  it('without the pair check, flags only by the epipolar error', () => {
+    const s = scene()
+    expect(registrationOutliers(base(s)).flagged).toEqual([])
+  })
+
+  it('after re-placing: keeps an overruled camera wherever it lands, leaves out one still off or not placed', () => {
+    const first = [
+      { uuid: 'a', reason: 'overruled' },
+      { uuid: 'b', reason: 'epipolar' },
+      { uuid: 'c', reason: 'epipolar' },
+      { uuid: 'd', reason: 'overruled' },
+      { uuid: 'e', reason: 'overruled' },
+    ]
+    const second = [
+      { uuid: 'a', reason: 'overruled' }, // still overruled: stays
+      { uuid: 'b', reason: 'epipolar' }, // still off: out
+      { uuid: 'd', reason: 'epipolar' }, // now off: out
+    ]
+    const v = recheckVerdicts(first, second, (u) => u !== 'e')
+    expect(v.readmitted).toEqual(['a', 'c'])
+    expect(v.dropped).toEqual(['b', 'd', 'e'])
   })
 
   it('deregistering drops the camera, its views and points left under two views', () => {

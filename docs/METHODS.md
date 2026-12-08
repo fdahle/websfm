@@ -496,6 +496,22 @@ photo with fewer than `registerWeakCorrFactor` × `minMatchesForRegistration` co
 waits for the next pass and is ranked again; it is tried as soon as nothing stronger
 registers before it, so no photo is lost (`core/sfm/register.js`).
 
+**Registration check** (`core/sfm/registrationCheck.js`). A photo can register in a wrong
+place and stay there self-consistently: it triangulates its own points, so the residuals,
+the track filter and every bundle adjustment are satisfied. Once registration is done, each
+camera is scored against its five strongest verified pairs: the median Sampson error of
+each pair's matches under the two solved poses, then the median over the pairs. A camera
+above ten times the model's median (and at least 5 detection px) is taken out of the model,
+placed again by a final registration sweep against the finished model, and left out if it
+still disagrees: an unregistered photo is better than a misplaced one. A camera placed
+early from few correspondences can pass that test while most of its strongest pairs
+disagree with the model by the pair check's test (§4, above: the epipolar error, or matches
+split over different points). Such a camera is taken out and placed again too, but stays
+where it lands: a correctly placed photo beside a repeated façade can have strong false
+pairs, and placing it again puts it back where it was. The bundle adjustment after the
+check frees the calibration terms the last solve freed, since the calibration was solved
+with those cameras where they sat.
+
 **Stalled-model rescue (one shot, `rescueStalled`).** A sweep that registers nothing while
 images still link to the model usually means a slightly wrong focal plus a structure gap,
 or a **distortion deadlock at the seed** (a 2-view model absorbs radial distortion into its
