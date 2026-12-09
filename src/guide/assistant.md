@@ -1,7 +1,7 @@
 ---
 id: assistant
 title: Assistant
-summary: Ask about your project, a run, a warning or a setting in a chat. It reads the log, the project's figures, the dialogs' settings and the help, with your own API key from an AI provider, and changes nothing.
+summary: Ask about your project, a run, a warning or a setting in a chat. It reads the log, the project's figures, the dialogs' settings and the help, with your own API key from an AI provider. It changes nothing itself; a command it proposes runs when you click Run.
 category: Check and troubleshoot
 order: 111
 ---
@@ -12,13 +12,22 @@ and the tables behind it (the [Quality Report](guide:quality-report)'s figures f
 photo, sensor and GCP), a dialog's settings with their defaults and the values its last
 run in this project used, this help, the console's commands, the description of the
 methods WebSfM uses, the internal tuning values (Debug ▸ Flags) and System info. It
-shows each thing it read as a line in its answer. It can only read: it never changes the project,
-runs a step or changes a setting, but tells you where to do so.
+shows each thing it read as a line in its answer. It never changes the project, runs a step
+or changes a setting by itself: it tells you where to do so, and can propose the command.
 
 It is off until you turn it on, and it uses your own API key: the provider bills you for
 what it uses. Open it with **Other ▸ Assistant**; drag its left edge to make it wider.
 Answers can be wrong; check them against this guide and the Quality Report before you
 act on them.
+
+## Proposed commands
+When you ask for something to be done, or a step is the clear next one, the assistant
+can propose a [command line](guide:command-console) command: a card in its answer shows
+the command and why. **Run** types it into the console, which runs it as if you had,
+with the same checks, and shows the console; its result is in the log. **Dismiss**
+leaves it. Either way the assistant hears what you did with your next question. A menu
+command opens its dialog for you to review; `run <stage> key=value …` runs a step with
+those settings at once, so read the card before you click.
 
 ## Turning it on
 In **Settings ▸ Assistant**, switch the assistant on first; the rest of the tab waits

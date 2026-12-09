@@ -20,6 +20,16 @@ export default {
     consoleHelpTopic: 'Konsolenhilfe zu „{topic}“ gelesen',
     systemInfo: 'Systeminformationen gelesen',
     failed: 'Ein Nachschlagen ist fehlgeschlagen ({tool})',
+    proposalRefused: 'Ein vorgeschlagener Befehl war ungültig',
+  },
+  proposal: {
+    title: 'Vorgeschlagener Befehl',
+    run: 'Ausführen',
+    runTitle: 'In der Konsole ausführen, als hätten Sie ihn eingegeben',
+    dismiss: 'Verwerfen',
+    dismissTitle: 'Nicht ausführen; der Assistent erfährt es mit Ihrer nächsten Frage',
+    ran: 'In der Konsole ausgeführt: das Ergebnis steht im Protokoll.',
+    dismissed: 'Verworfen.',
   },
   provider: {
     custom: 'Andere (OpenAI-kompatibel)',
@@ -46,7 +56,8 @@ export default {
     disclaimer: 'Antworten können falsch sein: prüfen Sie sie mit dem Leitfaden und dem Qualitätsbericht.',
     empty:
       'Fragen Sie zu Ihrem Projekt, einem Lauf, einer Warnung im Protokoll oder einer Einstellung. Der Assistent ' +
-      'liest das Protokoll, die Projektübersicht und die Hilfe; ändern kann er nichts.',
+      'liest das Protokoll, die Werte des Projekts und die Hilfe. Selbst ändert er nichts: Ein Befehl, den er ' +
+      'vorschlägt, läuft erst, wenn Sie auf Ausführen klicken.',
     suggestion: {
       lastRun: 'Ist mein letzter Lauf gut gegangen?',
       warnings: 'Was bedeuten die Warnungen im Protokoll?',

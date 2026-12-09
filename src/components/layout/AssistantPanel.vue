@@ -1,7 +1,8 @@
 <script setup>
 // The assistant's chat (Other ▸ Panels ▸ Assistant), docked at the right of the
 // workspace. It answers from the log, the project summary and the help, and shows each
-// look-up as a line, so the user sees what was sent (composables/useAssistant.js). The
+// look-up as a line, so the user sees what was sent (composables/useAssistant.js). A
+// command it proposes is a card the user runs or dismisses. The
 // picker beside Send chooses the model, among those of every provider with a key; a change applies to
 // the next question, and the conversation goes on. Off, or on but not set up (no key or
 // no model), it says what is missing and where.
@@ -155,6 +156,29 @@ const sendReason = computed(() => (busy.value ? '' : draft.value.trim() ? '' : t
             <span class="who">{{ item.by }}</span>
             <template v-for="(part, j) in item.parts" :key="j">
               <p v-if="part.type === 'tool'" class="tool" :class="{ failed: part.isError }">{{ tx(part.label) }}</p>
+              <!-- A proposed command: it runs only when the user clicks Run, as a typed line. -->
+              <div v-else-if="part.type === 'proposal'" class="proposal" :class="part.status">
+                <span class="proposal-head">{{ t('assistant.proposal.title') }}</span>
+                <code class="proposal-command">{{ part.command }}</code>
+                <p v-if="part.reason" class="proposal-reason">{{ part.reason }}</p>
+                <div v-if="part.status === 'pending'" class="proposal-actions">
+                  <button
+                    class="btn btn-primary"
+                    :title="t('assistant.proposal.runTitle')"
+                    @click="assistant.runProposal(part)"
+                  >
+                    {{ t('assistant.proposal.run') }}
+                  </button>
+                  <button
+                    class="btn"
+                    :title="t('assistant.proposal.dismissTitle')"
+                    @click="assistant.dismissProposal(part)"
+                  >
+                    {{ t('assistant.proposal.dismiss') }}
+                  </button>
+                </div>
+                <p v-else class="proposal-status">{{ t(`assistant.proposal.${part.status}`) }}</p>
+              </div>
               <!-- answerHtml lets no markup of the answer through (core/assistant/answerMarkdown.js). -->
               <div v-else class="answer-text" v-html="answerHtml(part.text)" />
             </template>
@@ -392,6 +416,43 @@ const sendReason = computed(() => (busy.value ? '' : draft.value.trim() ? '' : t
 }
 .retry {
   margin-top: 4px;
+}
+.proposal {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--panel-border);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+}
+.proposal.dismissed {
+  border-left-color: var(--panel-border);
+  opacity: 0.7;
+}
+.proposal-head {
+  display: block;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+.proposal-command {
+  display: block;
+  margin: 4px 0;
+  font-family: 'Consolas', 'Menlo', 'Monaco', monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.proposal-reason {
+  margin: 4px 0 0;
+}
+.proposal-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.proposal-status {
+  margin: 6px 0 0;
+  color: var(--text-dim);
+  font-size: 11px;
 }
 .compose {
   padding: 8px 12px 10px;

@@ -53,6 +53,7 @@ import { useViewState } from './composables/useViewState.js'
 import { useCommandDispatch } from './composables/useCommandDispatch.js'
 import { useRibbonState } from './composables/useRibbonState.js'
 import { useConsoleEnv } from './composables/useConsoleEnv.js'
+import { bindConsole } from './composables/useCommands.js'
 import { useSidebarActions } from './composables/useSidebarActions.js'
 import { useBeforeUnload } from './composables/useBeforeUnload.js'
 import { useRunAttention } from './composables/useRunAttention.js'
@@ -1016,6 +1017,8 @@ const { handleCommand, pickSfmFiles, pickSfmFolder, pickInteropSource, pickProje
 // the ribbon, plus the workflow runner and the stores its verbs read (run, stats, set,
 // pair, select).
 const consoleEnv = useConsoleEnv({ dispatch: handleCommand, commandState, workflowRunner, matchStats })
+// The assistant's proposals run through it too, as typed lines (useAssistant.js).
+bindConsole({ env: consoleEnv, show: () => (consoleOpen.value = true) })
 
 // ── Dialog hosts ──────────────────────────────────────────────────────────────
 // WorkspaceView and the dialog hosts (ProjectModals / PipelineModals / DataModals)

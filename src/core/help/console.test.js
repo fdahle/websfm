@@ -1,5 +1,13 @@
 import { describe, it, expect, vi } from 'vitest'
-import { runConsoleLine, splitArgs, findImage, statsLines, matchStatsLines, argCompletionsFor } from './console.js'
+import {
+  runConsoleLine,
+  checkConsoleLine,
+  splitArgs,
+  findImage,
+  statsLines,
+  matchStatsLines,
+  argCompletionsFor,
+} from './console.js'
 import { completions } from './commands.js'
 import {
   parseTuningKey,
@@ -555,5 +563,32 @@ describe('edit commands', () => {
     const args = argCompletionsFor(fakeEnv())
     expect(completions('gcp disable "GCP 1" ma', args)).toEqual(['gcp disable "GCP 1" "Marker 1"'])
     expect(completions('image enable oth', args)).toEqual(['image enable "Other photo.jpg"'])
+  })
+})
+
+describe('checkConsoleLine: whether a line would run, without running it', () => {
+  it('accepts what runs and acts on nothing', () => {
+    const env = fakeEnv()
+    for (const line of ['run dense minViews=3', 'run workflow full', 'point size 4', 'gcp disable "GCP 1"', 'stats'])
+      expect(checkConsoleLine(line, env).error, line).toBeUndefined()
+    expect(env.lines).toEqual([])
+    expect(env.dispatch).not.toHaveBeenCalled()
+    expect(env.startWorkflow).not.toHaveBeenCalled()
+    expect(env.edit).not.toHaveBeenCalled()
+  })
+
+  it('says why a line would not run', () => {
+    const env = fakeEnv()
+    expect(checkConsoleLine('fly away', env).error).toMatch(/^Unknown command: fly/)
+    expect(checkConsoleLine('', env).error).toBeTruthy()
+    expect(checkConsoleLine('stats\nstats', env).error).toMatch(/one line/)
+    expect(checkConsoleLine('run dense minviews=x', env).error).toMatch(/minViews is a number/)
+    expect(checkConsoleLine('run dense wings=2', env).error).toMatch(/has no setting "wings"/)
+    expect(checkConsoleLine('run workflow nothing', env).error).toMatch(/No workflow named/)
+    expect(checkConsoleLine('run', env).error).toMatch(/^Usage: run/)
+    expect(checkConsoleLine('gcp disable "GCP 9"', env).error).toBeTruthy()
+    expect(checkConsoleLine('point size 40', env).error).toMatch(/Usage: point size/)
+    // The guard, as the console applies it: no project, no run.
+    expect(checkConsoleLine('run dense', fakeEnv({ state: () => ({}) })).error).toBeTruthy()
   })
 })

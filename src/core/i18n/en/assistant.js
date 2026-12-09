@@ -22,6 +22,17 @@ export default {
     consoleHelpTopic: 'Read the console’s help on “{topic}”',
     systemInfo: 'Read the system info',
     failed: 'A look-up failed ({tool})',
+    proposalRefused: 'A proposed command was not valid',
+  },
+  // A console command the assistant proposes, as a card in its answer.
+  proposal: {
+    title: 'Proposed command',
+    run: 'Run',
+    runTitle: 'Run it in the console, as if you had typed it',
+    dismiss: 'Dismiss',
+    dismissTitle: 'Leave it; the assistant hears so with your next question',
+    ran: 'Ran in the console: its result is in the log.',
+    dismissed: 'Dismissed.',
   },
   // A provider's name in the list, when it is not a company's name.
   provider: {
@@ -49,7 +60,7 @@ export default {
     disclaimer: 'Answers can be wrong: check them against the Guide and the Quality Report.',
     empty:
       'Ask about your project, a run, a warning in the log or a setting. The assistant reads the log, the ' +
-      'project summary and the help; it cannot change anything.',
+      'project’s figures and the help. It changes nothing itself: a command it proposes runs only when you click Run.',
     suggestion: {
       lastRun: 'Did my last run go well?',
       warnings: 'What do the warnings in the log mean?',

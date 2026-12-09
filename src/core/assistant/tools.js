@@ -1,5 +1,6 @@
-// What the assistant can look at: its tools, all of them reads. It cannot change the
-// project or run anything; it tells the user what to do instead. Each call shows in the
+// What the assistant can look at, and the one thing it can do: propose a console
+// command, which the chat shows as a card the user runs or dismisses
+// (core/assistant/proposals.js). It never runs anything itself. Each read shows in the
 // chat as a line ("Read 120 log lines"), so the user sees what was sent.
 //
 // Pure: `runTool` reaches the project only through `sources`, which the composable
@@ -13,6 +14,8 @@
 //                          or null without a project, async
 //   sources.projectData(table)  the rows core/assistant/projectTables.js reads, async
 //   sources.system()       the System info text (Other ▸ System Info), async
+//   sources.console()      the console's environment (core/help/console.js), to check a
+//                          proposed command against; null when there is none
 import { msg } from '../i18n/msg.js'
 import { LOG_LEVEL_IDS, LOG_SOURCE_IDS } from '../logRules.js'
 import { logDigest, DEFAULT_LEVELS, DEFAULT_LAST } from './logDigest.js'
@@ -21,6 +24,7 @@ import { tuningDigest } from './tuningDigest.js'
 import { settingsDigest } from './settingsDigest.js'
 import { projectTable, TABLES, PHOTO_FILTERS, PHOTO_SORTS, DEFAULT_ROWS, MAX_ROWS } from './projectTables.js'
 import { consoleHelpLines } from '../help/console.js'
+import { checkProposal } from './proposals.js'
 
 // The tools, provider-neutral: { name, description, parameters (JSON Schema) }; each
 // provider writes them in its API's form (core/assistant/providers/). The descriptions
@@ -158,6 +162,23 @@ export const TOOLS = [
       "This computer and browser as WebSfM sees them (Other ▸ System Info): the app's version, the browser and system, the GPU and whether WebGPU works, the processor cores and memory, the storage used and free, and missing browser features. Read it when a question is about speed, memory, the GPU, storage or a browser problem.",
     parameters: { type: 'object', properties: {}, additionalProperties: false },
   },
+  {
+    name: 'propose_command',
+    description:
+      'Propose a console command for the user to run: the chat shows it as a card with your reason, and runs it only if the user clicks Run; they may dismiss it. It has not run when this returns, and you will hear what the user did with their next message. The command is checked: it must exist and be able to run now (check it with console_help first). A menu command opens its dialog for the user to review; `run <stage> key=value …` runs a processing step with those settings at once, without a dialog. Propose when the user wants something done or a step is the clear next one; one command per call, and only a few in an answer.',
+    parameters: {
+      type: 'object',
+      properties: {
+        command: { type: 'string', description: 'The line, exactly as it would be typed in the console.' },
+        reason: {
+          type: 'string',
+          description: "Why, in a sentence, in the user's language: what it does and why it helps here.",
+        },
+      },
+      required: ['command', 'reason'],
+      additionalProperties: false,
+    },
+  },
 ]
 
 const BY_NAME = new Map(TOOLS.map((t) => [t.name, t]))
@@ -238,6 +259,17 @@ export async function runTool(name, input, sources) {
         }
       const label = topic ? msg('assistant.tool.consoleHelpTopic', { topic }) : msg('assistant.tool.consoleHelp')
       return { content: lines.join('\n'), isError: false, label }
+    }
+    if (name === 'propose_command') {
+      const r = checkProposal(args.command, sources.console?.() ?? null)
+      if (r.error) return { content: r.error, isError: true, label: msg('assistant.tool.proposalRefused') }
+      return {
+        content:
+          'Shown to the user as a card with Run and Dismiss. It has not run: the user decides, and their choice comes with their next message.',
+        isError: false,
+        label: null,
+        proposal: { command: r.command, reason: args.reason.trim() },
+      }
     }
     if (name === 'system_info') {
       return { content: await sources.system(), isError: false, label: msg('assistant.tool.systemInfo') }

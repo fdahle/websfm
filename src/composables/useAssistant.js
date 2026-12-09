@@ -44,6 +44,8 @@ import { useQualityReport } from './useQualityReport.js'
 import { useProjectsStore } from '../stores/useProjectsStore.js'
 import { savedDialogSettings } from './useDialogSettings.js'
 import { assistantProjectData } from './assistantProjectData.js'
+import { boundConsoleEnv, runAsTyped } from './useCommands.js'
+import { outcomeNote } from '../core/assistant/proposals.js'
 import { collectSystemInfo } from '../utils/systemInfo.js'
 import { systemSummaryText } from '../core/systemSummary.js'
 
@@ -308,7 +310,14 @@ export function useAssistant() {
     async system() {
       return systemSummaryText(await collectSystemInfo({ project: projects.currentProject ?? null }))
     },
+    console: () => boundConsoleEnv(),
   }
+
+  // The proposals the user ran or dismissed that the assistant has not heard of yet.
+  const unreported = () =>
+    items.value.flatMap((i) =>
+      (i.parts ?? []).filter((p) => p.type === 'proposal' && !p.reported && p.status !== 'pending'),
+    )
 
   async function ask(question) {
     const q = String(question ?? '').trim()
@@ -323,6 +332,10 @@ export function useAssistant() {
     ]
     // The answer as the list holds it (reactive), so the panel redraws as it streams.
     const a = items.value[items.value.length - 1]
+    // What the user did with earlier proposals goes before the question, for the model
+    // alone; the chat shows the question as typed.
+    const told = unreported()
+    const note = outcomeNote(told)
     busy.value = true
     controller = new AbortController()
     try {
@@ -333,7 +346,7 @@ export function useAssistant() {
         model: c.model.id,
         system: systemPrompt({ lang: locale.value, terms: docs.terms }),
         history: history.value,
-        question: q,
+        question: note ? `${note}\n\n${q}` : q,
         sources,
         signal: controller.signal,
         onEvent(e) {
@@ -341,11 +354,15 @@ export function useAssistant() {
             const last = a.parts[a.parts.length - 1]
             if (last?.type === 'text') last.text += e.text
             else a.parts.push({ type: 'text', text: e.text })
-          } else if (e.type === 'tool') a.parts.push({ type: 'tool', label: e.label, isError: e.isError })
+          } else if (e.type === 'tool' && e.proposal)
+            a.parts.push({ type: 'proposal', ...e.proposal, status: 'pending', reported: false })
+          else if (e.type === 'tool') a.parts.push({ type: 'tool', label: e.label, isError: e.isError })
           else if (e.type === 'fallback') a.note = msg('assistant.panel.fallback', { model: e.to ?? '' })
         },
       })
       history.value = r.history
+      // Heard of, unless the turn was declined and the history did not take it in.
+      if (r.stop !== 'refusal') for (const p of told) p.reported = true
       a.status = 'done'
       if (r.stop === 'refusal') a.error = msg('assistant.panel.declined')
       else if (r.stop === 'max_steps') a.note = msg('assistant.panel.maxSteps')
@@ -366,6 +383,16 @@ export function useAssistant() {
 
   function stop() {
     controller?.abort()
+  }
+  // A proposal's card: Run types the line into the console, which runs, guards and logs
+  // it as if the user had typed it; Dismiss leaves it. Either is told to the assistant
+  // with the next question.
+  function runProposal(part) {
+    if (part?.status !== 'pending') return
+    if (runAsTyped(part.command)) part.status = 'ran'
+  }
+  function dismissProposal(part) {
+    if (part?.status === 'pending') part.status = 'dismissed'
   }
   function clearChat() {
     stop()
@@ -405,6 +432,8 @@ export function useAssistant() {
     loadModels,
     ask,
     stop,
+    runProposal,
+    dismissProposal,
     clearChat,
     retry,
   }
