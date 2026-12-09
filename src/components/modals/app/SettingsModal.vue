@@ -27,7 +27,7 @@ import SegmentedControl from '../ui/SegmentedControl.vue'
 import ShowAdvancedSettings from '../ui/ShowAdvancedSettings.vue'
 import ExperimentalBadge from '../../layout/ExperimentalBadge.vue'
 import { useAssistant, maskKey, providerLabel } from '../../../composables/useAssistant.js'
-import { PROVIDERS, assistantModel } from '../../../core/assistant/providers/index.js'
+import { PROVIDERS, providerConfigured } from '../../../core/assistant/providers/index.js'
 import { useModalsStore } from '../../../stores/useModalsStore.js'
 
 // The preferences of this browser, by tab and group. A row whose default suits almost
@@ -135,43 +135,72 @@ const modals = useModalsStore()
 const activeTab = ref(tabs.some((x) => x.id === modals.settingsTab) ? modals.settingsTab : 'general')
 modals.settingsTab = null
 
-// Settings ▸ Assistant (composables/useAssistant.js): on/off first, then the provider,
-// its key and the model, which wait for the switch (greyed out while it is off).
+// Settings ▸ Assistant (composables/useAssistant.js): on/off first, then a row per
+// provider, which wait for the switch (greyed out while it is off). A provider row opens
+// to its key, its server (Other) and, where its models come from its API, the models the
+// chat's picker offers; the model itself is chosen in the chat.
 const assistant = useAssistant()
 const aiOn = computed(() => assistant.enabled.value)
 const aiOffReason = computed(() => t('assistant.settings.offReason'))
-const keyDraft = ref('')
-function saveAssistantKey() {
-  if (!aiOn.value) return
-  assistant.saveKey(keyDraft.value)
-  keyDraft.value = ''
+const configured = (p) => providerConfigured(p, { keys: assistant.keys.value, endpoint: assistant.endpoint.value })
+// Open at first: a provider set up but with no model for the chat, or Anthropic when none is set up.
+const openProviders = ref(
+  new Set(
+    PROVIDERS.some(configured)
+      ? PROVIDERS.filter((p) => configured(p) && !p.models && !assistant.offered.value[p.id]?.length).map((p) => p.id)
+      : [PROVIDERS[0].id],
+  ),
+)
+function toggleProvider(p) {
+  const next = new Set(openProviders.value)
+  if (!next.delete(p.id)) next.add(p.id)
+  openProviders.value = next
 }
-// The provider's own data: its name, where to make a key, its models and policy.
-const aiProvider = computed(() => assistant.provider.value)
-const providerName = computed(() => ({ provider: aiProvider.value.label }))
-const assistantModelDesc = computed(() => assistantModel(aiProvider.value, assistant.model.value)?.desc)
-// A provider whose models come from its API: its list, asked while this tab shows it.
+const keyDrafts = ref({})
+const modelDrafts = ref({})
+function saveAssistantKey(p) {
+  if (!aiOn.value) return
+  assistant.saveKey(p.id, keyDrafts.value[p.id])
+  keyDrafts.value = { ...keyDrafts.value, [p.id]: '' }
+}
+function addAssistantModel(p) {
+  if (!aiOn.value) return
+  assistant.addModel(p.id, modelDrafts.value[p.id])
+  modelDrafts.value = { ...modelDrafts.value, [p.id]: '' }
+}
+// A provider's state in its closed row.
+function providerStatus(p) {
+  const key = assistant.keys.value[p.id]
+  if (p.custom && !assistant.endpoint.value) return t('assistant.settings.status.noServer')
+  if (p.needsKey && !key) return t('assistant.settings.status.noKey')
+  if (!p.models && !assistant.offered.value[p.id]?.length) return t('assistant.settings.status.noModel')
+  if (p.custom) return t('assistant.settings.status.server', { url: assistant.endpoint.value })
+  return t('assistant.settings.status.ready', { masked: maskKey(key) })
+}
+// The models of each open provider whose list comes from its API: asked while this tab shows it.
 watch(
-  () => [activeTab.value, aiOn.value, aiProvider.value.id, assistant.apiKey.value, assistant.endpoint.value],
-  ([tab, on]) => {
-    if (tab === 'assistant' && on && !aiProvider.value.models) assistant.loadModels()
+  () => [activeTab.value, aiOn.value, [...openProviders.value], assistant.keys.value, assistant.endpoint.value],
+  ([tab, on, ids]) => {
+    if (tab !== 'assistant' || !on) return
+    for (const id of ids) if (!PROVIDERS.find((p) => p.id === id)?.models) assistant.loadModels(id)
   },
   { immediate: true },
 )
-const modelListStatus = computed(() => {
-  const l = assistant.modelList.value
-  if (l.status === 'loading') return t('assistant.settings.model.loading')
-  if (l.status === 'error') return t('assistant.settings.model.listFailed', { error: tx(l.error) })
-  if (l.status === 'done') return t('assistant.settings.model.listed', { n: l.list.length })
-  return t(`assistant.settings.model.needs.${assistant.setupNeed.value === 'endpoint' ? 'endpoint' : 'key'}`)
-})
-const modelListReason = computed(() => {
+const needsFor = (p) =>
+  t(`assistant.settings.model.needs.${p.custom && !assistant.endpoint.value ? 'endpoint' : 'key'}`)
+function modelListStatus(p) {
+  const l = assistant.modelLists.value[p.id]
+  if (l?.status === 'loading') return t('assistant.settings.model.loading')
+  if (l?.status === 'error') return t('assistant.settings.model.listFailed', { error: tx(l.error) })
+  if (l?.status === 'done') return t('assistant.settings.model.listed', { n: l.list.length })
+  return needsFor(p)
+}
+function modelListReason(p) {
   if (!aiOn.value) return aiOffReason.value
-  if (assistant.modelList.value.status === 'loading') return t('assistant.settings.model.loading')
-  const need = assistant.setupNeed.value
-  if (need === 'endpoint' || need === 'key') return t(`assistant.settings.model.needs.${need}`)
+  if (assistant.modelLists.value[p.id]?.status === 'loading') return t('assistant.settings.model.loading')
+  if (!configured(p)) return needsFor(p)
   return ''
-})
+}
 
 const storageUsage = ref(null)
 const storageQuota = ref(null)
@@ -941,163 +970,188 @@ function keepValid(e, set, stored) {
         </div>
 
         <!-- Everything below waits for the switch: greyed out while the assistant is off. -->
-        <div class="setting-row" :class="{ dimmed: !aiOn }">
-          <div class="setting-info">
-            <label class="setting-label" for="settings-assistant-provider">{{
-              t('assistant.settings.provider.label')
-            }}</label>
-            <span class="setting-desc">{{ t('assistant.settings.provider.desc') }}</span>
-          </div>
-          <select
-            id="settings-assistant-provider"
-            class="field-select"
-            :value="aiProvider.id"
-            :disabled="!aiOn"
-            :title="aiOn ? null : aiOffReason"
-            @change="assistant.setProvider($event.target.value)"
-          >
-            <option v-for="p in PROVIDERS" :key="p.id" :value="p.id">{{ providerLabel(p) }}</option>
-          </select>
-        </div>
-
-        <div v-if="aiProvider.custom" class="setting-row setting-row-stacked" :class="{ dimmed: !aiOn }">
-          <div class="setting-info">
-            <label class="setting-label" for="settings-assistant-endpoint">{{
-              t('assistant.settings.endpoint.label')
-            }}</label>
-            <span class="setting-desc">{{ t('assistant.settings.endpoint.desc') }}</span>
-          </div>
-          <input
-            id="settings-assistant-endpoint"
-            class="field-input wide"
-            type="url"
-            spellcheck="false"
-            :value="assistant.endpoint.value"
-            :placeholder="t('assistant.settings.endpoint.placeholder')"
-            :disabled="!aiOn"
-            :title="aiOn ? null : aiOffReason"
-            @change="assistant.setEndpoint($event.target.value)"
-          />
-        </div>
-
+        <h3 class="group-head">{{ t('assistant.settings.group.providers') }}</h3>
         <div class="setting-row setting-row-stacked" :class="{ dimmed: !aiOn }">
           <div class="setting-info">
-            <label class="setting-label" for="settings-assistant-key">{{
-              aiProvider.custom
-                ? t('assistant.settings.key.labelCustom')
-                : t('assistant.settings.key.label', providerName)
-            }}</label>
-            <span class="setting-desc">{{
-              aiProvider.custom
-                ? t('assistant.settings.key.descCustom')
-                : t('assistant.settings.key.desc', { provider: aiProvider.label, site: aiProvider.keysSite })
-            }}</span>
-            <span class="setting-desc">{{
-              assistant.hasKey.value
-                ? t('assistant.settings.key.saved', { masked: maskKey(assistant.apiKey.value) })
-                : t('assistant.settings.key.none')
-            }}</span>
-          </div>
-          <div class="setting-actions wrap">
-            <input
-              id="settings-assistant-key"
-              v-model="keyDraft"
-              class="field-input wide"
-              type="password"
-              autocomplete="off"
-              spellcheck="false"
-              :placeholder="aiProvider.keyPlaceholder"
-              :disabled="!aiOn"
-              :title="aiOn ? null : aiOffReason"
-              @keydown.enter="saveAssistantKey"
-            />
-            <button
-              class="btn"
-              :disabled="!aiOn || !keyDraft.trim()"
-              :title="!aiOn ? aiOffReason : keyDraft.trim() ? null : t('assistant.settings.key.saveNeedsKey')"
-              @click="saveAssistantKey"
-            >
-              {{ t('assistant.settings.key.save') }}
-            </button>
-            <button
-              class="btn"
-              :disabled="!aiOn || !assistant.hasKey.value"
-              :title="!aiOn ? aiOffReason : assistant.hasKey.value ? null : t('assistant.settings.key.forgetNone')"
-              @click="assistant.forgetKey()"
-            >
-              {{ t('assistant.settings.key.forget') }}
-            </button>
-            <template v-if="aiProvider.keysUrl">
-              <a v-if="aiOn" class="btn" :href="aiProvider.keysUrl" target="_blank" rel="noopener noreferrer">{{
-                t('assistant.settings.key.create')
-              }}</a>
-              <button v-else class="btn" disabled :title="aiOffReason">{{ t('assistant.settings.key.create') }}</button>
-            </template>
+            <span class="setting-desc">{{ t('assistant.settings.providers') }}</span>
           </div>
         </div>
-
-        <div class="setting-row" :class="{ 'dimmed': !aiOn, 'setting-row-stacked': !aiProvider.models }">
-          <div class="setting-info">
-            <label class="setting-label" for="settings-assistant-model">{{
-              t('assistant.settings.model.label')
-            }}</label>
-            <span v-if="aiProvider.models" class="setting-desc"
-              >{{ t('assistant.settings.model.desc') }} {{ t(assistantModelDesc) }}</span
-            >
-            <span v-else class="setting-desc">{{
-              aiProvider.custom
-                ? t('assistant.settings.model.descListCustom')
-                : t('assistant.settings.model.descList', providerName)
-            }}</span>
-            <span v-if="!aiProvider.models && aiOn" class="setting-desc">{{ modelListStatus }}</span>
-          </div>
-          <select
-            v-if="aiProvider.models"
-            id="settings-assistant-model"
-            class="field-select"
-            :value="assistant.model.value"
-            :disabled="!aiOn"
-            :title="aiOn ? null : aiOffReason"
-            @change="assistant.setModel($event.target.value)"
-          >
-            <option v-for="m in aiProvider.models" :key="m.id" :value="m.id">{{ m.label }}</option>
-          </select>
-          <div v-else class="setting-actions wrap">
-            <!-- Any model id: the list only offers what the API named. -->
-            <input
-              id="settings-assistant-model"
-              class="field-input wide"
-              list="settings-assistant-models"
-              spellcheck="false"
-              autocomplete="off"
-              :value="assistant.model.value ?? ''"
-              :placeholder="t('assistant.settings.model.placeholder')"
-              :disabled="!aiOn"
-              :title="aiOn ? null : aiOffReason"
-              @change="assistant.setModel($event.target.value)"
-            />
-            <datalist id="settings-assistant-models">
-              <option v-for="m in assistant.modelList.value.list" :key="m.id" :value="m.id" />
-            </datalist>
+        <div
+          v-for="p in PROVIDERS"
+          :key="p.id"
+          class="setting-row setting-row-stacked provider-row"
+          :class="{ dimmed: !aiOn }"
+        >
+          <div class="provider-head">
+            <div class="setting-info">
+              <span class="setting-label">{{ providerLabel(p) }}</span>
+              <span class="setting-desc">{{ providerStatus(p) }}</span>
+            </div>
             <button
               class="btn"
-              :disabled="!!modelListReason"
-              :title="modelListReason || t('assistant.settings.model.reloadTitle')"
-              @click="assistant.loadModels({ force: true })"
+              :disabled="!aiOn"
+              :aria-expanded="openProviders.has(p.id)"
+              :title="aiOn ? null : aiOffReason"
+              @click="toggleProvider(p)"
             >
-              {{ t('assistant.settings.model.reload') }}
+              {{
+                openProviders.has(p.id)
+                  ? t('assistant.settings.close')
+                  : configured(p)
+                    ? t('assistant.settings.edit')
+                    : t('assistant.settings.setUp')
+              }}
             </button>
           </div>
+
+          <template v-if="openProviders.has(p.id) && aiOn">
+            <div v-if="p.custom" class="provider-field">
+              <div class="setting-info">
+                <label class="setting-label" :for="`settings-assistant-endpoint-${p.id}`">{{
+                  t('assistant.settings.endpoint.label')
+                }}</label>
+                <span class="setting-desc">{{ t('assistant.settings.endpoint.desc') }}</span>
+              </div>
+              <input
+                :id="`settings-assistant-endpoint-${p.id}`"
+                class="field-input wide"
+                type="url"
+                spellcheck="false"
+                :value="assistant.endpoint.value"
+                :placeholder="t('assistant.settings.endpoint.placeholder')"
+                @change="assistant.setEndpoint($event.target.value)"
+              />
+            </div>
+
+            <div class="provider-field">
+              <div class="setting-info">
+                <label class="setting-label" :for="`settings-assistant-key-${p.id}`">{{
+                  t('assistant.settings.key.label')
+                }}</label>
+                <span class="setting-desc">{{
+                  p.custom
+                    ? t('assistant.settings.key.descCustom')
+                    : t('assistant.settings.key.desc', { provider: p.label, site: p.keysSite })
+                }}</span>
+              </div>
+              <div class="setting-actions wrap">
+                <input
+                  :id="`settings-assistant-key-${p.id}`"
+                  v-model="keyDrafts[p.id]"
+                  class="field-input wide"
+                  type="password"
+                  autocomplete="off"
+                  spellcheck="false"
+                  :placeholder="
+                    assistant.keys.value[p.id]
+                      ? t('assistant.settings.key.saved', { masked: maskKey(assistant.keys.value[p.id]) })
+                      : p.keyPlaceholder
+                  "
+                  @keydown.enter="saveAssistantKey(p)"
+                />
+                <button
+                  class="btn"
+                  :disabled="!keyDrafts[p.id]?.trim()"
+                  :title="keyDrafts[p.id]?.trim() ? null : t('assistant.settings.key.saveNeedsKey')"
+                  @click="saveAssistantKey(p)"
+                >
+                  {{ t('assistant.settings.key.save') }}
+                </button>
+                <button
+                  class="btn"
+                  :disabled="!assistant.keys.value[p.id]"
+                  :title="assistant.keys.value[p.id] ? null : t('assistant.settings.key.forgetNone')"
+                  @click="assistant.forgetKey(p.id)"
+                >
+                  {{ t('assistant.settings.key.forget') }}
+                </button>
+                <a v-if="p.keysUrl" class="btn" :href="p.keysUrl" target="_blank" rel="noopener noreferrer">{{
+                  t('assistant.settings.key.create')
+                }}</a>
+              </div>
+            </div>
+
+            <div class="provider-field">
+              <div class="setting-info">
+                <span class="setting-label">{{ t('assistant.settings.model.label') }}</span>
+                <span v-if="p.models" class="setting-desc">{{ t('assistant.settings.model.desc') }}</span>
+                <span v-else class="setting-desc">{{
+                  p.custom
+                    ? t('assistant.settings.model.descListCustom')
+                    : t('assistant.settings.model.descList', { provider: p.label })
+                }}</span>
+              </div>
+              <ul v-if="p.models" class="model-list setting-desc">
+                <li v-for="m in p.models" :key="m.id">
+                  <strong>{{ m.label }}</strong>: {{ t(m.desc) }}
+                </li>
+              </ul>
+              <template v-else>
+                <ul v-if="assistant.offered.value[p.id]?.length" class="model-chips">
+                  <li v-for="m in assistant.offered.value[p.id]" :key="m" class="model-chip">
+                    <span>{{ m }}</span>
+                    <button
+                      class="chip-remove"
+                      :title="t('assistant.settings.model.remove', { model: m })"
+                      :aria-label="t('assistant.settings.model.remove', { model: m })"
+                      @click="assistant.removeModel(p.id, m)"
+                    >
+                      ×
+                    </button>
+                  </li>
+                </ul>
+                <span v-else class="setting-desc">{{ t('assistant.settings.model.none') }}</span>
+                <div class="setting-actions wrap">
+                  <!-- Any model id: the list only offers what the API named. -->
+                  <input
+                    v-model="modelDrafts[p.id]"
+                    class="field-input wide"
+                    :list="`settings-assistant-models-${p.id}`"
+                    spellcheck="false"
+                    autocomplete="off"
+                    :aria-label="t('assistant.settings.model.placeholder')"
+                    :placeholder="t('assistant.settings.model.placeholder')"
+                    @keydown.enter="addAssistantModel(p)"
+                  />
+                  <datalist :id="`settings-assistant-models-${p.id}`">
+                    <option v-for="m in assistant.modelLists.value[p.id]?.list ?? []" :key="m.id" :value="m.id" />
+                  </datalist>
+                  <button
+                    class="btn"
+                    :disabled="!modelDrafts[p.id]?.trim()"
+                    :title="modelDrafts[p.id]?.trim() ? null : t('assistant.settings.model.addNeedsModel')"
+                    @click="addAssistantModel(p)"
+                  >
+                    {{ t('assistant.settings.model.add') }}
+                  </button>
+                  <button
+                    class="btn"
+                    :disabled="!!modelListReason(p)"
+                    :title="modelListReason(p) || t('assistant.settings.model.reloadTitle')"
+                    @click="assistant.loadModels(p.id, { force: true })"
+                  >
+                    {{ t('assistant.settings.model.reload') }}
+                  </button>
+                </div>
+                <span class="setting-desc">{{ modelListStatus(p) }}</span>
+              </template>
+            </div>
+
+            <span v-if="p.privacyUrl" class="setting-desc">
+              <I18nText k="assistant.settings.sent.privacy" :params="{ provider: p.label }">
+                <template #privacy="{ text }">
+                  <a :href="p.privacyUrl" target="_blank" rel="noopener noreferrer">{{ text }}</a>
+                </template>
+              </I18nText>
+            </span>
+            <span v-else class="setting-desc">{{ t('assistant.settings.sent.customTerms') }}</span>
+          </template>
         </div>
 
         <h3 class="group-head">{{ t('assistant.settings.group.sent') }}</h3>
         <div class="setting-row setting-row-stacked">
           <div class="setting-info">
-            <span class="setting-desc">{{
-              aiProvider.custom
-                ? t('assistant.settings.sent.introCustom', { url: assistant.endpoint.value || '…' })
-                : t('assistant.settings.sent.intro', providerName)
-            }}</span>
+            <span class="setting-desc">{{ t('assistant.settings.sent.intro') }}</span>
             <ul class="sent-list setting-desc">
               <li>{{ t('assistant.settings.sent.question') }}</li>
               <li>{{ t('assistant.settings.sent.log') }}</li>
@@ -1105,14 +1159,6 @@ function keepValid(e, set, stored) {
               <li>{{ t('assistant.settings.sent.help') }}</li>
             </ul>
             <span class="setting-desc">{{ t('assistant.settings.sent.never') }}</span>
-            <span v-if="aiProvider.privacyUrl" class="setting-desc">
-              <I18nText k="assistant.settings.sent.privacy" :params="providerName">
-                <template #privacy="{ text }">
-                  <a :href="aiProvider.privacyUrl" target="_blank" rel="noopener noreferrer">{{ text }}</a>
-                </template>
-              </I18nText>
-            </span>
-            <span v-else class="setting-desc">{{ t('assistant.settings.sent.customTerms') }}</span>
           </div>
         </div>
       </template>
@@ -1201,6 +1247,52 @@ function keepValid(e, set, stored) {
 .sent-list {
   margin: 2px 0;
   padding-left: 18px;
+}
+/* Settings ▸ Assistant: a provider's row, its name and state, then its fields when open. */
+.provider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+.provider-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.model-list {
+  margin: 0;
+  padding-left: 18px;
+}
+.model-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.model-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 2px 1px 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  font-size: 12px;
+}
+.chip-remove {
+  padding: 0 5px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  cursor: pointer;
+}
+.chip-remove:hover {
+  background: var(--hover-bg);
+  color: var(--text);
 }
 .setting-row-stacked {
   flex-direction: column;

@@ -26,6 +26,8 @@ export default {
   },
   panel: {
     close: 'Close the assistant',
+    model: 'Model',
+    modelTitle: 'The model that answers: {model}. A change applies from the next question; the conversation goes on.',
     newChat: 'New chat',
     newChatTitle: 'Start over: the assistant forgets this conversation',
     newChatEmpty: 'Nothing to clear yet',
@@ -63,15 +65,13 @@ export default {
     },
     // On, but not set up yet (composables/useAssistant.js setupNeed).
     need: {
-      key: 'Add your {provider} API key in <strong>Settings ▸ Assistant</strong>.',
-      model: 'Choose a model in <strong>Settings ▸ Assistant</strong>.',
-      endpoint: 'Enter the address of your server in <strong>Settings ▸ Assistant</strong>.',
+      key: 'Add the API key of an AI provider in <strong>Settings ▸ Assistant</strong>.',
+      model: 'Add a model for the chat in <strong>Settings ▸ Assistant</strong>.',
     },
   },
   error: {
-    key: 'The API key was not accepted. Check it in Settings ▸ Assistant.',
-    permission:
-      'This API key may not use {model}. Choose another model in Settings ▸ Assistant, or check the key’s workspace.',
+    key: 'The {provider} API key was not accepted. Check it in Settings ▸ Assistant.',
+    permission: 'This API key may not use {model}. Choose another model beside Send, or check the key’s workspace.',
     rate: 'Too many requests for now: wait a minute and ask again.',
     busy: 'The model is overloaded right now: ask again in a moment.',
     offline: '{provider} could not be reached: check your connection.',
@@ -85,6 +85,7 @@ export default {
     tab: 'Assistant',
     group: {
       assistant: 'Assistant',
+      providers: 'Providers',
       sent: 'What is sent',
     },
     enable: {
@@ -94,13 +95,21 @@ export default {
         'it on; nothing is sent while it is off.',
     },
     offReason: 'Turn the assistant on first',
-    provider: {
-      label: 'Provider',
-      desc:
-        'Who runs the model that answers. Each has its own API key, kept separately. OpenRouter offers many ' +
-        'companies’ models with one key; Other takes any server with an OpenAI-compatible API, such as Ollama or ' +
-        'LM Studio on this computer.',
+    providers:
+      'Add a key for each provider whose models you want to use; the model menu beside the chat’s Send picks the ' +
+      'model, and with it the provider, for each question. OpenRouter offers many companies’ models with one key; Other takes any ' +
+      'server with an OpenAI-compatible API, such as Ollama or LM Studio on this computer.',
+    // A provider's row while it is closed.
+    status: {
+      noKey: 'No key',
+      noServer: 'No server address',
+      noModel: 'No model for the chat yet',
+      ready: 'Key saved: {masked}',
+      server: 'Server: {url}',
     },
+    setUp: 'Set up',
+    edit: 'Edit',
+    close: 'Close',
     endpoint: {
       label: 'Server address',
       desc:
@@ -109,7 +118,7 @@ export default {
       placeholder: 'http://localhost:11434/v1',
     },
     key: {
-      label: '{provider} API key',
+      label: 'API key',
       desc:
         'Create one at {site}. {provider} bills you for what the assistant uses. The key stays in this browser: ' +
         'never in a project, a settings export or a bug report.',
@@ -118,22 +127,24 @@ export default {
       forget: 'Forget key',
       forgetNone: 'No key is saved',
       saved: 'Saved: {masked}',
-      none: 'No key saved',
       create: 'Create a key',
-      labelCustom: 'API key',
       descCustom:
         'Only if the server asks for one; a server on this computer usually does not. The key stays in this ' +
         'browser: never in a project, a settings export or a bug report.',
     },
     model: {
-      label: 'Model',
-      desc: 'The model that answers.',
+      label: 'Models',
+      desc: 'The chat’s model menu offers each of these:',
       descList:
-        'The model that answers: pick one from {provider}’s list, or type its name. It must take tool calls, ' +
-        'as the assistant reads through them. Larger models explain better and cost more.',
+        'The models the chat’s model menu offers: add one from {provider}’s list, or type its name. It must take ' +
+        'tool calls, as the assistant reads through them. Larger models explain better and cost more.',
       descListCustom:
-        'The model that answers: pick one from the server’s list, or type its name. It must take tool calls, ' +
-        'as the assistant reads through them; a small model may answer poorly.',
+        'The models the chat’s model menu offers: add one from the server’s list, or type its name. It must take ' +
+        'tool calls, as the assistant reads through them; a small model may answer poorly.',
+      none: 'None yet: add one below.',
+      add: 'Add',
+      addNeedsModel: 'Choose or type a model first',
+      remove: 'Remove {model} from the chat’s list',
       placeholder: 'Choose or type a model',
       loading: 'Loading the list of models…',
       listed:
@@ -148,17 +159,14 @@ export default {
     },
     sent: {
       intro:
-        'Each question goes from this browser straight to {provider}; WebSfM has no server in between. To answer, ' +
-        'the assistant may send:',
+        'Each question goes from this browser straight to the provider of the model chosen in the chat, or to the ' +
+        'server you named; WebSfM has no server in between. To answer, the assistant may send:',
       question: 'your questions and the conversation so far;',
       log: 'lines of the log, which can name photos, products and control points, and hold coordinates;',
       summary: 'the project summary: counts, settings, accuracy figures and the photos it flags;',
       help: 'WebSfM’s help and methods text, and its internal tuning values with those you changed (Debug ▸ Flags).',
       never: 'Never photos, point clouds, meshes, rasters or other files.',
-      privacy: '{provider}’s <privacy>privacy policy</privacy> applies to what is sent.',
-      introCustom:
-        'Each question goes from this browser straight to the server at {url}; WebSfM has no server in ' +
-        'between. To answer, the assistant may send:',
+      privacy: '{provider}’s <privacy>privacy policy</privacy> applies to what is sent to it.',
       customTerms: 'The terms of whoever runs that server apply to what is sent.',
     },
   },

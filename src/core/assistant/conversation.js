@@ -6,14 +6,52 @@
 //
 // The history only ever grows by whole, finished turns: a turn that fails, is stopped or
 // is declined leaves it as it was, so the next question is sent on a valid conversation.
+//
+// The history is provider-neutral, so the user can change the model, and the provider,
+// in the middle of a conversation:
+//   { role: 'user', text }
+//   { role: 'assistant', text, toolCalls: [{ id, name, input }], native: { provider, message } }
+//   { role: 'tool', results: [{ id, content, isError }] }
+// `native` is the reply exactly as the provider gave it. Sent back to the same provider it
+// goes unchanged, whatever the model: Anthropic wants its thinking blocks back as they came
+// (it drops those another model cannot read) and refuses an edited history. To another
+// provider the reply is rebuilt from its text and tool calls, the same way every time, so
+// the conversation it sees never changes behind it (and its cache holds).
 import { TOOLS, runTool } from './tools.js'
+
+/**
+ * The neutral history as `provider`'s messages. A tool call another provider made gets
+ * an id this one takes (`h<entry>_<call>`: letters, digits and _ only), and its result
+ * the same id.
+ */
+export function providerMessages(provider, history) {
+  const out = []
+  let ids = null // the ids of the last assistant entry's calls, as this provider gets them
+  history.forEach((h, i) => {
+    if (h.role === 'user') out.push(provider.userMessage(h.text))
+    else if (h.role === 'assistant') {
+      if (h.native?.provider === provider.id) {
+        ids = null
+        out.push(h.native.message)
+      } else {
+        ids = new Map((h.toolCalls ?? []).map((c, j) => [c.id, `h${i}_${j}`]))
+        const toolCalls = (h.toolCalls ?? []).map((c) => ({ ...c, id: ids.get(c.id), input: c.input ?? {} }))
+        out.push(provider.assistantMessage({ text: h.text ?? '', toolCalls }))
+      }
+    } else if (h.role === 'tool') {
+      const results = ids ? h.results.map((r) => ({ ...r, id: ids.get(r.id) ?? r.id })) : h.results
+      out.push(...[provider.toolResultsMessage(results)].flat())
+    }
+  })
+  return out
+}
 
 // Requests in one turn, at most: a few reads and the answer. A model that keeps reading
 // past this is stopped, and the user can ask it to go on.
 export const MAX_STEPS = 8
 
 /**
- * Run one turn. `history`: the messages of the finished turns, in the provider's format;
+ * Run one turn. `history`: the finished turns, neutral (above);
  * `onEvent` receives
  *   { type: 'text', text }           a piece of the answer as it streams
  *   { type: 'tool', label, isError } a tool call, after it ran
@@ -34,7 +72,16 @@ export async function runTurn({
   signal,
   maxSteps = MAX_STEPS,
 }) {
-  const messages = [...history, provider.userMessage(question)]
+  const messages = [...providerMessages(provider, history), provider.userMessage(question)]
+  // This turn, neutral: added to the history when it finishes.
+  const turn = [{ role: 'user', text: question }]
+  const keep = (r) =>
+    turn.push({
+      role: 'assistant',
+      text: r.text ?? '',
+      toolCalls: r.toolCalls,
+      native: { provider: provider.id, message: r.assistant },
+    })
   const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
   for (let step = 0; step < maxSteps; step++) {
     const r = await provider.step(client, {
@@ -53,17 +100,19 @@ export async function runTurn({
     // Paused by the API mid-turn: send it back as it is to go on.
     if (r.stop === 'pause') {
       messages.push(r.assistant)
+      keep(r)
       continue
     }
     if (r.stop !== 'tool_use' || r.toolCalls.length === 0) {
       // A tool call cut off by the length limit has no result and would make the
       // conversation invalid: drop the turn. A cut-off answer is kept as it is.
       if (r.toolCalls.length) return { history, stop: r.stop, usage }
-      messages.push(r.assistant)
-      return { history: messages, stop: r.stop, usage }
+      keep(r)
+      return { history: [...history, ...turn], stop: r.stop, usage }
     }
 
     messages.push(r.assistant)
+    keep(r)
     const results = []
     for (const call of r.toolCalls) {
       const t = await runTool(call.name, call.input, sources)
@@ -72,7 +121,8 @@ export async function runTurn({
     }
     // One message, or one per result (Chat Completions).
     messages.push(...[provider.toolResultsMessage(results)].flat())
+    turn.push({ role: 'tool', results })
   }
   // Still reading after MAX_STEPS: keep what it read, so "go on" continues from there.
-  return { history: messages, stop: 'max_steps', usage }
+  return { history: [...history, ...turn], stop: 'max_steps', usage }
 }

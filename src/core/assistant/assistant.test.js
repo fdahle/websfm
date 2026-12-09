@@ -2,9 +2,16 @@ import { describe, it, expect } from 'vitest'
 import { logDigest } from './logDigest.js'
 import { searchHelp, readHelp } from './helpSearch.js'
 import { TOOLS, checkToolInput, runTool } from './tools.js'
-import { runTurn, MAX_STEPS } from './conversation.js'
+import { runTurn, providerMessages, MAX_STEPS } from './conversation.js'
 import { requestParams, FALLBACK_BETA, anthropic } from './providers/anthropic.js'
-import { PROVIDERS, assistantProvider, assistantModel } from './providers/index.js'
+import {
+  PROVIDERS,
+  assistantProvider,
+  assistantModel,
+  modelChoices,
+  pickChoice,
+  providerConfigured,
+} from './providers/index.js'
 import { openai, custom, openrouter, ApiError } from './providers/openaiCompatible.js'
 import { answerHtml } from './answerMarkdown.js'
 import { systemPrompt } from './prompt.js'
@@ -230,7 +237,15 @@ describe('providers', () => {
           expect(render(msg(m.desc))).not.toBe(m.desc) // a catalogue key that resolves
         }
       } else expect(typeof p.listModels).toBe('function')
-      for (const fn of ['createClient', 'userMessage', 'toolResultsMessage', 'step', 'errorKind', 'errorDetail'])
+      for (const fn of [
+        'createClient',
+        'userMessage',
+        'assistantMessage',
+        'toolResultsMessage',
+        'step',
+        'errorKind',
+        'errorDetail',
+      ])
         expect(typeof p[fn]).toBe('function')
     }
     expect(new Set(PROVIDERS.map((x) => x.id)).size).toBe(PROVIDERS.length)
@@ -282,14 +297,22 @@ describe('Anthropic requests', () => {
 function fakeProvider(steps) {
   const sent = []
   return {
+    id: 'fake',
     sent,
     userMessage: (text) => ({ who: 'person', text }),
+    assistantMessage: ({ text, toolCalls }) => ({ who: 'model', rebuilt: true, text, toolCalls }),
     toolResultsMessage: (rs) => ({ who: 'tools', rs }),
     async step(_client, { messages, onText }) {
       sent.push(messages.slice())
       const s = steps.shift()
       if (s.text) onText(s.text)
-      return { assistant: { who: 'model', s }, toolCalls: s.calls ?? [], stop: s.stop, usage: { output: 1 } }
+      return {
+        assistant: { who: 'model', s },
+        text: s.text ?? '',
+        toolCalls: s.calls ?? [],
+        stop: s.stop,
+        usage: { output: 1 },
+      }
     },
   }
 }
@@ -416,7 +439,12 @@ describe('OpenAI-compatible providers', () => {
         .join(''),
     ).toBe('Read the Dense Cloud guide.')
     expect(events.find((e) => e.type === 'tool').isError).toBe(false)
-    expect(r.history.at(-1)).toEqual({ role: 'assistant', content: 'Read the Dense Cloud guide.' })
+    expect(r.history.at(-1)).toEqual({
+      role: 'assistant',
+      text: 'Read the Dense Cloud guide.',
+      toolCalls: [],
+      native: { provider: 'openai', message: { role: 'assistant', content: 'Read the Dense Cloud guide.' } },
+    })
     expect(r.usage).toMatchObject({ input: 50, output: 7 })
   })
 
@@ -636,8 +664,13 @@ describe('runTurn', () => {
 
   it('keeps the history unchanged when the turn is declined, fails or is cut mid tool call', async () => {
     const history = [
-      { role: 'user', content: 'hi' },
-      { role: 'assistant', content: [text('hello')] },
+      { role: 'user', text: 'hi' },
+      {
+        role: 'assistant',
+        text: 'hello',
+        toolCalls: [],
+        native: { provider: 'anthropic', message: { role: 'assistant', content: [text('hello')] } },
+      },
     ]
     const refused = await runTurn({
       provider: anthropic,
@@ -719,6 +752,142 @@ describe('runTurn', () => {
       onEvent: (e) => events.push(e),
     })
     expect(events).toContainEqual({ type: 'fallback', from: 'a', to: 'b' })
+  })
+})
+
+// The user changes the model, and the provider, in the middle of a conversation
+// (conversation.js): each provider is sent the replies it gave as they came, and the
+// others' rebuilt, the same way every time.
+describe('a conversation across models and providers', () => {
+  const opusTurn = () =>
+    fakeClient([
+      {
+        stop_reason: 'tool_use',
+        content: [{ type: 'thinking', thinking: '', signature: 'sig-1' }, toolUse('toolu_1', 'project_summary')],
+      },
+      { stop_reason: 'end_turn', content: [text('The model looks good.')] },
+    ])
+
+  it('keeps every reply as its provider gave it, and sends it unchanged to another model of that provider', async () => {
+    const first = await runTurn({
+      provider: anthropic,
+      client: opusTurn(),
+      model: 'claude-opus-5-5',
+      system: 's',
+      question: 'How did it go?',
+      sources,
+    })
+    expect(first.history.map((h) => h.role)).toEqual(['user', 'assistant', 'tool', 'assistant'])
+    expect(first.history[1]).toMatchObject({ text: '', toolCalls: [{ id: 'toolu_1', name: 'project_summary' }] })
+    expect(first.history[3].text).toBe('The model looks good.')
+
+    const client = fakeClient([{ stop_reason: 'end_turn', content: [text('ok')] }])
+    await runTurn({
+      provider: anthropic,
+      client,
+      model: 'claude-haiku-5-5',
+      system: 's',
+      history: first.history,
+      question: 'And now?',
+      sources,
+    })
+    const sent = client.requests[0].params.messages
+    expect(sent[1]).toEqual(first.history[1].native.message) // thinking block and signature included
+    expect(sent[1].content[0]).toEqual({ type: 'thinking', thinking: '', signature: 'sig-1' })
+    expect(sent[2].content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'toolu_1' })
+    expect(sent.at(-1)).toEqual({ role: 'user', content: 'And now?' })
+  })
+
+  it('rebuilds another provider’s replies, with tool call ids it takes, and back again', async () => {
+    const first = await runTurn({
+      provider: anthropic,
+      client: opusTurn(),
+      model: 'claude-opus-5-5',
+      system: 's',
+      question: 'How did it go?',
+      sources,
+    })
+    const f = fakeFetch([
+      {
+        chunks: [
+          delta({ tool_calls: [{ index: 0, id: 'call:odd/id', function: { name: 'read_log', arguments: '{}' } }] }),
+          delta({}, 'tool_calls'),
+          '[DONE]',
+        ],
+      },
+      { chunks: [delta({ content: 'No warnings.' }, 'stop'), '[DONE]'] },
+    ])
+    const second = await runTurn({
+      provider: openai,
+      client: openai.createClient(undefined, 'k', { fetch: f }),
+      model: 'gpt-x',
+      system: 's',
+      history: first.history,
+      question: 'Any warnings?',
+      sources,
+    })
+    // Anthropic's turn, as OpenAI takes it: no thinking, its call under a new id, and the
+    // result under the same id.
+    const toOpenAI = f.requests[0].body.messages.slice(1)
+    expect(toOpenAI[0]).toEqual({ role: 'user', content: 'How did it go?' })
+    expect(toOpenAI[1]).toEqual({
+      role: 'assistant',
+      content: null,
+      tool_calls: [{ id: 'h1_0', type: 'function', function: { name: 'project_summary', arguments: '{}' } }],
+    })
+    expect(toOpenAI[2]).toMatchObject({ role: 'tool', tool_call_id: 'h1_0' })
+    expect(toOpenAI[3]).toEqual({ role: 'assistant', content: 'The model looks good.' })
+
+    // Back to Anthropic: its own replies unchanged, OpenAI's rebuilt as text and tool_use.
+    const msgs = providerMessages(anthropic, second.history)
+    expect(msgs[1]).toEqual(first.history[1].native.message)
+    const rebuilt = msgs[5]
+    expect(rebuilt).toEqual({ role: 'assistant', content: [toolUse('h5_0', 'read_log', {})] })
+    expect(msgs[6].content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'h5_0' })
+    expect(msgs[7]).toEqual({ role: 'assistant', content: [text('No warnings.')] })
+    for (const m of msgs)
+      for (const b of Array.isArray(m.content) ? m.content : [])
+        if (b.type === 'tool_use') expect(b.id).toMatch(/^[a-zA-Z0-9_-]+$/)
+    // The same every time, so the provider's cache of the conversation holds.
+    expect(providerMessages(anthropic, second.history)).toEqual(msgs)
+  })
+
+  it('never sends Anthropic an empty text block', () => {
+    expect(anthropic.assistantMessage({ text: '', toolCalls: [] }).content).toEqual([text('…')])
+    expect(anthropic.assistantMessage({ text: '', toolCalls: [{ id: 'a', name: 'n', input: {} }] }).content).toEqual([
+      toolUse('a', 'n', {}),
+    ])
+  })
+})
+
+describe('the chat’s model picker', () => {
+  const anthropicIds = anthropic.models.map((m) => m.id)
+
+  it('offers the models of every provider that is set up, and nothing before', () => {
+    expect(modelChoices({})).toEqual([])
+    const both = modelChoices({ keys: { anthropic: 'a', openai: 'o' }, offered: { openai: ['gpt-x', 'gpt-y'] } })
+    expect(both.map((c) => `${c.provider.id}:${c.model.id}`)).toEqual([
+      ...anthropicIds.map((id) => `anthropic:${id}`),
+      'openai:gpt-x',
+      'openai:gpt-y',
+    ])
+    // A provider with a key but no model added offers none.
+    expect(modelChoices({ keys: { mistral: 'm' } })).toEqual([])
+  })
+
+  it('takes a server without a key, but not without its address', () => {
+    expect(providerConfigured(custom, {})).toBe(false)
+    expect(providerConfigured(custom, { endpoint: 'http://localhost:11434/v1' })).toBe(true)
+    expect(providerConfigured(openai, { endpoint: 'x' })).toBe(false)
+  })
+
+  it('keeps the choice while it is offered, and falls back when its key is gone', () => {
+    const choices = modelChoices({ keys: { anthropic: 'a', openai: 'o' }, offered: { openai: ['gpt-x'] } })
+    expect(pickChoice(choices, { provider: 'openai', model: 'gpt-x' }).model.id).toBe('gpt-x')
+    expect(pickChoice(choices, { provider: 'anthropic', model: 'gone' }).model.id).toBe(anthropicIds[0])
+    const onlyAnthropic = modelChoices({ keys: { anthropic: 'a' } })
+    expect(pickChoice(onlyAnthropic, { provider: 'openai', model: 'gpt-x' }).provider.id).toBe('anthropic')
+    expect(pickChoice([], { provider: 'openai' })).toBeNull()
   })
 })
 

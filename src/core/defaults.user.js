@@ -969,8 +969,9 @@ export const TURNTABLE_DEFAULTS = {
 
 // The assistant (Settings ▸ Assistant; src/guide/assistant.md): a chat that reads the
 // log, the project summary and the help to answer questions. Off until the user turns it
-// on with their own API key. `provider`: an id of core/assistant/providers/; `model`:
-// Anthropic's model (each other provider's list comes from its API, and the user picks).
+// on with their own API keys, one per provider. `provider` and `model`: the chat's model
+// until the user picks another beside the chat's Send (an id of core/assistant/providers/
+// and one of its models; each other provider's list comes from its API).
 export const ASSISTANT_DEFAULTS = {
   enabled: false,
   provider: 'anthropic',
