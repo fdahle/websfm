@@ -458,7 +458,7 @@ function onImgLoad(side) {
 
     <!-- Status bar -->
     <div class="status-bar">
-      <span class="panel-label">{{ imageA.name }}</span>
+      <span class="panel-label" :title="imageA.name">{{ imageA.name }}</span>
       <span v-if="usedStats" class="match-legend">
         <span class="swatch used" /> {{ t('matchList.preview.aligned', { n: usedStats.used }) }}
         <span class="swatch unused" /> {{ t('matchList.preview.unused', { n: usedStats.unused }) }}
@@ -480,7 +480,7 @@ function onImgLoad(side) {
         <input v-model="spillPoints" type="checkbox" />
         {{ t('matchList.preview.spill') }}
       </label>
-      <span class="panel-label">{{ imageB.name }}</span>
+      <span class="panel-label right" :title="imageB.name">{{ imageB.name }}</span>
     </div>
     <ViewerContextMenu :menu="ctxMenu" :items="ctxItems" @select="onCtxSelect" />
   </div>
@@ -542,8 +542,9 @@ function onImgLoad(side) {
   height: 24px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
   padding: 0 12px;
+  white-space: nowrap;
   font-size: 11px;
   font-family: ui-monospace, 'Cascadia Code', 'Fira Mono', monospace;
   color: var(--text-dim);
@@ -552,11 +553,13 @@ function onImgLoad(side) {
 }
 
 .match-count {
+  flex-shrink: 0;
   color: #4c9;
   font-variant-numeric: tabular-nums;
 }
 
 .match-legend {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -608,6 +611,7 @@ function onImgLoad(side) {
 }
 
 .spill-toggle {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -622,10 +626,15 @@ function onImgLoad(side) {
   color: var(--text);
 }
 
+/* The two photo names share what the legend leaves and are cut short, with the whole
+   name on hover: a long file name must not push the legend out of the bar. */
 .panel-label {
-  max-width: 40%;
+  flex: 1 1 0;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.panel-label.right {
+  text-align: right;
 }
 </style>

@@ -75,7 +75,7 @@ const rows = computed(() =>
   })),
 )
 const columns = [
-  { key: 'name', label: 'Image' },
+  { key: 'name', label: 'Image', truncate: true },
   { key: 'degree', label: 'Accepted edges', align: 'right' },
   { key: 'component', label: 'Component', align: 'right' },
 ]
@@ -180,9 +180,12 @@ const bridges = computed(() => health.value.bridges.map((b, i) => ({ id: i, ...b
   font-size: 12px;
 }
 .bridge-pair {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--text);
 }
 .bridge-inl {
+  flex-shrink: 0;
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }

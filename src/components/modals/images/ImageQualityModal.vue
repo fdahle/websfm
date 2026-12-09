@@ -54,7 +54,7 @@ const rows = computed(() =>
   }),
 )
 const columns = [
-  { key: 'name', label: 'Image' },
+  { key: 'name', label: 'Image', truncate: true },
   { key: 'relative', label: 'Sharpness vs median', align: 'right' },
   { key: 'exposure', label: 'Dark / blown' },
   { key: 'flags', label: 'Verdict' },

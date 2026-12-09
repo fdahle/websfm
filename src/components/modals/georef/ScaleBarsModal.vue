@@ -627,6 +627,11 @@ table.bars td {
   border-bottom: 1px solid var(--panel-border);
   vertical-align: middle;
 }
+/* An endpoint select is as wide as its longest point name: cap it, so long names
+   keep Point 2 and the distance in the dialog. */
+table.bars .field-select:not(.unit) {
+  max-width: 220px;
+}
 table.bars tr.off {
   opacity: 0.5;
 }

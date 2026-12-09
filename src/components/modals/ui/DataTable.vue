@@ -7,7 +7,9 @@ import { useTableSort } from '../../../composables/useTableSort.js'
 // Shared sortable table for the Evaluate views (step 0 of PLAN-eval-views). A row
 // of headline StatTiles over one of these is the shape six of the eight views take.
 //
-// Columns: [{ key, label, align?, format?: (v, row) => string, sortable?: bool }].
+// Columns: [{ key, label, align?, format?: (v, row) => string, sortable?: bool,
+// truncate?: bool }]. `truncate` cuts a long cell (a photo's file name) short with an
+// ellipsis and shows it whole on hover, so it cannot push the other columns away.
 // Rows: object[] — each needs a stable `id`. Cell text is `format(row[key], row)`
 // (default: the raw value, '—' when null). Opt into a custom cell with a
 // `cell-<key>` slot, or a per-row detail panel with the `expanded` slot.
@@ -122,7 +124,12 @@ function fmt(col, row) {
             :class="[{ expandable: !!slots.expanded }, rowClass?.(row)]"
             @click="slots.expanded ? toggleExpand(row) : emit('row-click', row)"
           >
-            <td v-for="col in columns" :key="col.key" :class="col.align ? `align-${col.align}` : ''">
+            <td
+              v-for="col in columns"
+              :key="col.key"
+              :class="[col.align ? `align-${col.align}` : '', { 'dt-truncate': col.truncate }]"
+              :title="col.truncate ? String(fmt(col, row)) : undefined"
+            >
               <slot :name="`cell-${col.key}`" :row="row" :value="row[col.key]">
                 {{ fmt(col, row) }}
               </slot>

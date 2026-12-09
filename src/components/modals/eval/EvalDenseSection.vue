@@ -94,7 +94,7 @@ const cullTiles = computed(() => {
 })
 
 const columns = [
-  { key: 'name', label: 'Image' },
+  { key: 'name', label: 'Image', truncate: true },
   { key: 'dims', label: 'Dims', sortable: false },
   { key: 'pctValid', label: 'Valid %', align: 'right', format: (v) => (v == null ? '—' : v.toFixed(1) + '%') },
   { key: 'depthMedian', label: 'Depth med', align: 'right', format: (v) => num(v, 2) },

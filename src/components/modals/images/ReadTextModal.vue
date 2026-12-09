@@ -154,7 +154,7 @@ const rows = computed(() =>
         </thead>
         <tbody>
           <tr v-for="r in rows" :key="r.img.id">
-            <td class="name">{{ r.img.name }}</td>
+            <td class="name" :title="r.img.name">{{ r.img.name }}</td>
             <td>
               <span v-if="!r.lines" class="dim">{{ t('readText.unread') }}</span>
               <span v-else-if="!r.lines.length" class="dim">{{ t('readText.noText') }}</span>
@@ -253,8 +253,12 @@ td {
   vertical-align: top;
   color: var(--text);
 }
+/* A long file name is cut short (whole on hover), so the text column stays in view. */
 .name {
+  max-width: 280px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .line {
   display: inline-block;

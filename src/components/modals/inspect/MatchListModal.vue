@@ -327,11 +327,11 @@ const selectedUsedKeys = computed(() =>
                   :title="m.enabled ? verdictText(m.check) : t('matchList.excluded')"
                   @click="selectMatch(m.pairId)"
                 >
-                  <td class="name-cell">
+                  <td class="name-cell" :title="m.nameA">
                     <span v-if="!m.enabled" class="excluded-tag" :title="t('matchList.excluded')">⦸</span>
                     {{ trimExt(m.nameA) }}
                   </td>
-                  <td class="name-cell">{{ trimExt(m.nameB) }}</td>
+                  <td class="name-cell" :title="m.nameB">{{ trimExt(m.nameB) }}</td>
                   <td class="num-col">{{ m.inlierCount }}</td>
                   <td v-if="hasSparse" class="num-col" :class="{ dim: !m.usedCount }">{{ m.usedCount }}</td>
                   <td v-if="hasCheck" class="check-cell" :class="m.check ? `verdict-${m.check.verdict}` : ''">
@@ -354,9 +354,11 @@ const selectedUsedKeys = computed(() =>
       <div class="preview-panel">
         <div v-if="selectedSummary" class="preview-bar">
           <div class="preview-text">
-            <span class="preview-name"
-              >{{ trimExt(selectedSummary.nameA) }} ↔ {{ trimExt(selectedSummary.nameB) }}</span
-            >
+            <span class="preview-name">
+              <span class="preview-photo" :title="selectedSummary.nameA">{{ trimExt(selectedSummary.nameA) }}</span>
+              <span class="preview-sep">↔</span>
+              <span class="preview-photo" :title="selectedSummary.nameB">{{ trimExt(selectedSummary.nameB) }}</span>
+            </span>
             <span
               v-if="selectedSummary.check"
               class="preview-check"
@@ -454,6 +456,8 @@ const selectedUsedKeys = computed(() =>
 
 .filter-input {
   flex: 1;
+  /* A select is as wide as its longest option: let it shrink to the panel. */
+  min-width: 0;
   background: var(--bg);
   border: 1px solid var(--panel-border);
   border-radius: 4px;
@@ -618,13 +622,23 @@ const selectedUsedKeys = computed(() =>
   border-bottom: 1px solid var(--panel-border);
 }
 
+/* Each photo name is cut short on its own, so both stay in view however long. */
 .preview-name {
-  flex: 1;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
   font-size: 12px;
   color: var(--text);
   white-space: nowrap;
+}
+.preview-photo {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.preview-sep {
+  flex-shrink: 0;
+  color: var(--text-dim);
 }
 
 .exclude-btn {

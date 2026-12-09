@@ -310,7 +310,7 @@ const estimateText = computed(() => {
   <div class="gcp-view">
     <div class="gcp-hd">
       <div class="gcp-hd-main">
-        <span class="gcp-title">{{ gcp?.name ?? t('gcps.view.fallbackName') }}</span>
+        <span class="gcp-title" :title="gcp?.name">{{ gcp?.name ?? t('gcps.view.fallbackName') }}</span>
         <span class="gcp-coords">{{ coordsText }}</span>
         <span v-if="estimateText" class="gcp-coords gcp-estimate" :title="t('gcps.table.estimateTip')">{{
           estimateText
@@ -499,7 +499,12 @@ const estimateText = computed(() => {
   min-width: 0;
   flex-wrap: wrap;
 }
+/* A long name is cut short (whole on hover) so the zoom buttons stay in the header. */
 .gcp-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 14px;
   font-weight: 600;
 }

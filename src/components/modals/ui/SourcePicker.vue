@@ -45,6 +45,8 @@ const model = defineModel({ default: null })
   gap: 8px;
 }
 .source-value {
+  /* Shrinks to the row, so a long cloud name wraps instead of running out. */
+  min-width: 0;
   color: var(--text);
 }
 .source-select {
