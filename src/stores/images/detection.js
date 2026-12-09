@@ -8,7 +8,8 @@ import {
   detectBand,
   effectiveDimMode,
 } from '../../core/features/detectResolution.js'
-import { DETECT_TUNING } from '../../core/tuning.js'
+import { DETECT_TUNING, SIFT_TUNING } from '../../core/tuning.js'
+import { applyTuningOverrides, tuningOverrides } from '../tuningOverrides.js'
 import { detectKeypoints, POOL_SIZE } from '../../workers/computeClient.js'
 import { Keypoints, fillNormalized, asKeypoints } from '../../core/features/keypoints.js'
 import * as opfs from '../../utils/opfs.js'
@@ -38,6 +39,8 @@ export function createDetection({
 }) {
   // The project's scene type rides along: auto resolution picks its band by it
   // (core/features/detectResolution.js detectBand). A caller's own value wins.
+  // The SIFT knobs a run reads, with this session's Debug ▸ Flags over tuning.js.
+  const siftTuning = () => ({ ...SIFT_TUNING, ...tuningOverrides('detect') })
   const withScene = (settings) =>
     settings.sceneType !== undefined ? settings : { ...settings, sceneType: projects.currentSceneType ?? null }
 
@@ -82,10 +85,15 @@ export function createDetection({
         log(`${tag} ${img.name} — detect at ${res0.reason}; keypoint cap ${kp0.reason}`, 'debug', 'Detection')
       }
       // SIFT keypoints per extremum (dominant + secondary orientations, tuning.js
-      // DETECT_TUNING). Null for a learned detector: no orientation histogram.
-      const maxOrientations = learned ? null : (settings.maxOrientations ?? DETECT_TUNING.siftMaxOrientations)
+      // SIFT_TUNING, or its Debug ▸ Flags override). Null for a learned detector: no
+      // orientation histogram.
+      const tun = siftTuning()
+      const maxOrientations = learned ? null : (settings.maxOrientations ?? tun.siftMaxOrientations)
       // Which keypoints the SIFT cap keeps (keypointCap.js). Learned ones rank by score.
-      const capRule = learned ? null : (settings.capRule ?? DETECT_TUNING.siftCapRule)
+      const capRule = learned ? null : (settings.capRule ?? tun.siftCapRule)
+      // Descriptors at the sub-pixel position (crates/sift window_anchor); off only to compare.
+      // Recorded when on, so a project's features say which detector made them.
+      const subpixel = learned ? null : (settings.subpixel ?? tun.siftSubpixel)
       // Pass the per-image mask (if any) so keypoints inside masked regions are
       // dropped at detection — this propagates to matching and reconstruction.
       // Past one SIFT pass's memory with tiling off (a console or workflow run; the
@@ -102,6 +110,7 @@ export function createDetection({
           mask: img.mask?.blob ?? null,
           ...(maxOrientations != null ? { maxOrientations } : {}),
           ...(capRule != null ? { capRule } : {}),
+          ...(subpixel != null ? { subpixel } : {}),
         },
         { onLog: (msg, l = 'info') => log(msg, l, 'Detection') },
       )
@@ -173,6 +182,8 @@ export function createDetection({
           maxOrientations,
           // Absent before 2026-10 ⇒ unknown (they ran with 'response').
           capRule,
+          // Absent ⇒ off (described on the whole pixel).
+          ...(subpixel ? { subpixel } : {}),
           // Clockwise quarter turns the raster was detected at (core/features/turn.js):
           // LightGlue reads this photo's keypoints turned. Absent ⇒ 0.
           turn: settings.turn || 0,
@@ -259,6 +270,8 @@ export function createDetection({
   // open). The images it lists keep their features; only the rest are detected.
   async function detectAll(settings = {}, onDetected, onProgress, shouldCancel, { resume = null } = {}) {
     settings = withScene(settings)
+    // Debug ▸ Flags in effect for this run, logged once (each image reads them, siftTuning).
+    applyTuningOverrides('detect', {}, (msg) => log(msg, 'warn', 'Detection'))
     const requested = journalSettings(structuredClone(toRaw(settings)))
     const key = journalKey({ images: images.value.map((im) => im.uuid), settings: requested })
     let journal = null
@@ -337,8 +350,10 @@ export function createDetection({
         `${
           learnedSpec
             ? ''
-            : `, ≤${pluralize(settings.maxOrientations ?? DETECT_TUNING.siftMaxOrientations, 'orientation')} per extremum` +
-              `, cap rule ${settings.capRule ?? DETECT_TUNING.siftCapRule}, RootSIFT descriptors stored as bytes (128 B a keypoint)`
+            : `, ≤${pluralize(settings.maxOrientations ?? siftTuning().siftMaxOrientations, 'orientation')} per extremum` +
+              `, cap rule ${settings.capRule ?? siftTuning().siftCapRule}` +
+              `${(settings.subpixel ?? siftTuning().siftSubpixel) ? ', descriptors at the sub-pixel position' : ', descriptors at the whole pixel (older detector)'}` +
+              `, RootSIFT descriptors stored as bytes (128 B a keypoint)`
         }`,
       'info',
       'Detection',

@@ -8,8 +8,8 @@
 // dialog lie about what runs. Each group lists where its overrides take effect: the
 // settings of that run are merged with them on the main thread, before the worker.
 
-import { SFM_TUNING, MATCH_TUNING } from '../tuning.js'
-import { RECONSTRUCT_DEFAULTS, MATCH_DEFAULTS } from '../defaults.user.js'
+import { SFM_TUNING, MATCH_TUNING, SIFT_TUNING } from '../tuning.js'
+import { RECONSTRUCT_DEFAULTS, MATCH_DEFAULTS, DETECT_SIFT_DEFAULTS } from '../defaults.user.js'
 
 // `exportName`: the object's name in tuning.js, where core/tuningHelp.js finds each
 // knob's comment; `logSource`: the area a flag edited by hand is logged under.
@@ -21,6 +21,14 @@ export const TUNING_GROUPS = {
     dialogName: 'Sparse Model',
     appliesTo: 'the next Sparse Model run',
     logSource: 'Sparse',
+  },
+  detect: {
+    defaults: SIFT_TUNING,
+    exportName: 'SIFT_TUNING',
+    dialog: DETECT_SIFT_DEFAULTS,
+    dialogName: 'Detect Features',
+    appliesTo: 'the next detection run',
+    logSource: 'Detection',
   },
   match: {
     defaults: MATCH_TUNING,
@@ -36,6 +44,7 @@ export const TUNING_GROUPS = {
 // as a list, and `set` refuses anything else. A knob whose text is free (a comma list of
 // calibration terms) is not here. Each list holds its default (consoleSettings.test.js).
 export const TUNING_CHOICES = {
+  'detect.siftCapRule': ['coarse-first', 'response'], // core/features/keypointCap.js
   'sfm.baPreFilterLoss': ['huber', 'cauchy', 'geman-mcclure'], // bundleSession.js
   'sfm.trackStore': ['typed', 'map'], // singleModel.js
   'sfm.baSolver.direct': [true, false, 'implicit'], // reconstruction.js solver options

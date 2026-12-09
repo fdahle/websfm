@@ -265,7 +265,7 @@ describe('set', () => {
     runConsoleLine('set sfm.minPnpRatio 2', env)
     expect(last(env)[1]).toMatch(/^Unknown key sfm.minPnpRatio/)
     runConsoleLine('set dense.x 1', env)
-    expect(last(env)[1]).toMatch(/settable groups: sfm, match/)
+    expect(last(env)[1]).toMatch(/settable groups: sfm, detect, match/)
     runConsoleLine('set sfm.baSolver 3', env)
     expect(last(env)[1]).toMatch(/is a group of settings/)
   })
@@ -425,9 +425,12 @@ describe('consoleSettings', () => {
     expect(parseTuningValue('{"a":1}', [1, 2]).error).toMatch(/list/)
   })
 
+  const byKeyOf = (entries, key) => entries.find((e) => e.key === key)
   it('lists every knob with its type, and what was changed', () => {
     const entries = tuningEntries()
-    expect(entries.length).toBe(tuningKeys('sfm').length + tuningKeys('match').length)
+    expect(entries.length).toBe(tuningKeys('sfm').length + tuningKeys('detect').length + tuningKeys('match').length)
+    expect(byKeyOf(entries, 'detect.siftSubpixel')).toMatchObject({ type: 'boolean', def: true, group: 'detect' })
+    expect(byKeyOf(entries, 'detect.siftCapRule').type).toBe('choice')
     const byKey = Object.fromEntries(entries.map((e) => [e.key, e]))
     expect(byKey['sfm.minPnpInlierRatio']).toMatchObject({ type: 'number', def: 0.3, group: 'sfm' })
     expect(byKey['sfm.rescueStalled'].type).toBe('boolean')
