@@ -265,7 +265,8 @@ const sendReason = computed(() => (busy.value ? '' : draft.value.trim() ? '' : t
   border-bottom: 1px solid var(--panel-border);
 }
 .title {
-  font-weight: 600;
+  /* As the workspace tabs' captions (3D, Map …) it sits beside. */
+  font-weight: 400;
 }
 .model-select {
   flex: 0 1 auto;
