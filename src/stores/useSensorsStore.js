@@ -2,7 +2,7 @@ import { ref, watch, computed, toRaw } from 'vue'
 import { defineStore, storeToRefs } from 'pinia'
 import { useLog } from '../composables/useLog.js'
 import { sensorFromExif, sensorGroupOf } from '../core/io/sensor.js'
-import { planExifSensors } from '../core/sensors/exifGroups.js'
+import { planExifSensors, rollFormatUpdates } from '../core/sensors/exifGroups.js'
 import { SENSOR_TUNING } from '../core/tuning.js'
 import { DISTORTION_MODELS, DISTORTION_COEFFS, inferDistortionModel } from '../core/sfm/distortion.js'
 import * as opfs from '../utils/opfs.js'
@@ -95,6 +95,16 @@ export const useSensorsStore = defineStore('sensors', () => {
     if (!assign.length) return
     const byId = new Map(pending.map((img) => [img.id, img]))
     for (const [imageId, sensorId] of assign) byId.get(imageId).sensorId = sensorId
+    // A roll's sensor takes its photos' median size, whatever order their tags came in.
+    const joined = new Set(assign.map(([, sensorId]) => sensorId))
+    for (const { id, ...size } of rollFormatUpdates(
+      sensors.value.filter((s) => joined.has(s.id)),
+      images.value,
+    ))
+      Object.assign(
+        sensors.value.find((s) => s.id === id),
+        size,
+      )
     save()
     if (isPersisting()) imagesStore.save()
   }

@@ -38,7 +38,9 @@ A sensor definition carries:
 WebSfM auto-groups images into sensors from EXIF (camera make, model, focal
 length, image dimensions), which is right for most digital projects. Scanned film
 names no camera, so scans are grouped by roll, the file name without its frame
-number; the make and model a film scanner writes are not taken as the camera. It
+number; the make and model a film scanner writes are not taken as the camera.
+Frames of a roll cropped a few pixels apart share its sensor, which takes their
+median width and height, with the principal point at its centre. It
 has to be corrected by hand when that is still misleading — a zoom lens used at
 different settings, two physically different cameras that report the same model
 string, or one camera spread over several rolls (Images ▸ Group by ▸ Sensors

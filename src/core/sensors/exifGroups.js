@@ -49,3 +49,35 @@ function groupLabel(meta, group, sameRoll, nextNumber) {
   const name = group.roll ? (sameRoll ? `${group.roll} (${sameRoll + 1})` : group.roll) : `Sensor ${nextNumber()}`
   return label.replace('Unknown camera', name)
 }
+
+// The size a roll's sensor takes: the median width and height of its photos (the lower
+// middle one), not the size of the photo whose tags were read first. Frames cropped one
+// by one differ by a few pixels, and the tags arrive in whatever order the photos
+// decode, so the first photo's size, and with it the principal point every K starts
+// from, changed from one import of the same photos to the next.
+// Only a sensor still on what the tags gave it moves: one made from them for a roll
+// (`source` 'exif', a `roll:` signature), centred, with no fiducials marked.
+// sensors: those to look at; images: [{ meta, sensorId }].
+// → [{ id, width, height, cx, cy }] for each sensor whose size changes.
+export function rollFormatUpdates(sensors, images) {
+  const out = []
+  for (const s of sensors) {
+    if (s.source !== 'exif' || !String(s.signature ?? '').startsWith('roll:')) continue
+    if (s.fiducialCalibration?.marks?.length) continue
+    if (!(s.width > 0 && s.height > 0) || s.cx !== s.width / 2 || s.cy !== s.height / 2) continue
+    const ws = [],
+      hs = []
+    for (const img of images) {
+      if (img.sensorId !== s.id || !(img.meta?.width > 0 && img.meta?.height > 0)) continue
+      ws.push(img.meta.width)
+      hs.push(img.meta.height)
+    }
+    if (!ws.length) continue
+    const mid = (v) => v.sort((a, b) => a - b)[(v.length - 1) >> 1]
+    const width = mid(ws),
+      height = mid(hs)
+    if (width === s.width && height === s.height) continue
+    out.push({ id: s.id, width, height, cx: width / 2, cy: height / 2 })
+  }
+  return out
+}

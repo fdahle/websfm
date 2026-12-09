@@ -2728,6 +2728,22 @@ window.bench = {
       md = Math.imul(md ^ (v & 0xffff), 16777619) >>> 0
       md = Math.imul(md ^ (v >>> 16), 16777619) >>> 0
     }
+    // fDigest: every pair's fundamental matrix, bit for bit (turned to name order), which
+    // the match digest does not see: two runs with the same matches can still differ in
+    // F, and Sparse Model's focal from pair geometry starts from it.
+    let fd = 2166136261
+    const fBits = new Uint32Array(2)
+    const fView = new Float64Array(fBits.buffer)
+    for (const { e, key, swap } of withMatches) {
+      for (const c of key) fd = Math.imul(fd ^ c.charCodeAt(0), 16777619) >>> 0
+      if (!e.F) continue
+      for (let r = 0; r < 3; r++)
+        for (let c = 0; c < 3; c++) {
+          fView[0] = swap ? e.F[c][r] : e.F[r][c]
+          fd = Math.imul(fd ^ fBits[0], 16777619) >>> 0
+          fd = Math.imul(fd ^ fBits[1], 16777619) >>> 0
+        }
+    }
     for (const { id, e, key, swap } of withMatches) {
       for (const c of key) mix(c.charCodeAt(0))
       mix(e.rawCount ?? 0)
@@ -2746,6 +2762,7 @@ window.bench = {
       inliers,
       pairDigest: h.toString(16),
       matchDigest: md.toString(16),
+      fDigest: fd.toString(16),
       perPair,
       rawPerPair,
       gateScores,

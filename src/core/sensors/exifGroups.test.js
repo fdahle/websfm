@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { planExifSensors } from './exifGroups.js'
+import { planExifSensors, rollFormatUpdates } from './exifGroups.js'
 import { sensorGroupOf, sameScanFormat } from '../io/sensor.js'
 import { SENSOR_TUNING } from '../tuning.js'
 
@@ -129,5 +129,61 @@ describe('sameScanFormat', () => {
     const s = { width: 10140, height: 9872 }
     expect(sameScanFormat(s, { width: 10141, height: 9872 }, 0.01)).toBe(true)
     expect(sameScanFormat(s, { width: 10200, height: 10772 }, 0.01)).toBe(false)
+  })
+})
+
+describe('rollFormatUpdates', () => {
+  // Frames of one roll cropped a few pixels apart, as their tags might arrive.
+  const sizes = [
+    [6221, 4146],
+    [6209, 4137],
+    [6215, 4141],
+    [6214, 4139],
+    [6215, 4140],
+  ]
+  const imported = (order) => {
+    let id = 0
+    const images = order.map((i) => scan(`DSC_00${i}.JPG`, ...sizes[i]))
+    // One photo at a time, the way ensureExifSensors sees them land.
+    let sensors = []
+    for (const img of images) {
+      const { created, assign } = planExifSensors([img], sensors, {
+        tolFrac: SENSOR_TUNING.formatTolFrac,
+        newId: () => `s${++id}`,
+        nextNumber: () => 1,
+      })
+      sensors = [...sensors, ...created]
+      for (const [, sensorId] of assign) img.sensorId = sensorId
+      for (const { id: sid, ...size } of rollFormatUpdates(sensors, images))
+        Object.assign(
+          sensors.find((s) => s.id === sid),
+          size,
+        )
+    }
+    return sensors
+  }
+
+  it('gives a roll the same size whatever order its photos arrive in', () => {
+    const a = imported([0, 1, 2, 3, 4])
+    const b = imported([4, 2, 1, 0, 3])
+    expect(a).toHaveLength(1)
+    // The median of each dimension: 6209, 6214, 6215, 6215, 6221 and 4137 … 4146.
+    expect(a[0]).toMatchObject({ width: 6215, height: 4140, cx: 3107.5, cy: 2070 })
+    expect(b[0]).toMatchObject({ width: 6215, height: 4140, cx: 3107.5, cy: 2070 })
+  })
+
+  it('leaves a sensor alone once its values are not the ones the tags gave', () => {
+    const images = [
+      { ...scan('roll7-001.tif', 10000, 10000), sensorId: 's1' },
+      { ...scan('roll7-002.tif', 10010, 10010), sensorId: 's1' },
+      { ...scan('roll7-003.tif', 10010, 10010), sensorId: 's1' },
+    ]
+    const base = { id: 's1', source: 'exif', signature: 'roll:roll7', width: 10000, height: 10000, cx: 5000, cy: 5000 }
+    expect(rollFormatUpdates([base], images)).toEqual([{ id: 's1', width: 10010, height: 10010, cx: 5005, cy: 5005 }])
+    // A principal point of its own, fiducials marked, a camera's sensor, an imported one.
+    expect(rollFormatUpdates([{ ...base, cx: 5012 }], images)).toEqual([])
+    expect(rollFormatUpdates([{ ...base, fiducialCalibration: { marks: [{}] } }], images)).toEqual([])
+    expect(rollFormatUpdates([{ ...base, signature: 'Canon|EOS|f24|10000x10000' }], images)).toEqual([])
+    expect(rollFormatUpdates([{ ...base, source: 'imported' }], images)).toEqual([])
   })
 })
