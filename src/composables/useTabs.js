@@ -77,22 +77,6 @@ export function useTabs(imageById, showMap) {
     activeTabId.value = target
   }
 
-  function openMatchTab(pairId, imgIdA, imgIdB, nameA, nameB) {
-    const tabId = `match:${pairId}`
-    if (!tabs.value.some((t) => t.id === tabId)) {
-      tabs.value.push({
-        id: tabId,
-        type: 'match',
-        title: `${nameA.replace(/\.[^.]+$/, '')} ↔ ${nameB.replace(/\.[^.]+$/, '')}`,
-        pairId,
-        imageIdA: imgIdA,
-        imageIdB: imgIdB,
-        closable: true,
-      })
-    }
-    activeTabId.value = tabId
-  }
-
   // Open a multi-image GCP inspector (one panel per observation, zoomed to the
   // marked pixel). One tab per GCP; re-opening focuses the existing tab.
   function openGcpTab(gcpId, gcpName) {
@@ -244,7 +228,6 @@ export function useTabs(imageById, showMap) {
     activateTab,
     openImageTab,
     showImageInTab,
-    openMatchTab,
     openGcpTab,
     openMetadataTab,
     openProductTab,

@@ -17,7 +17,7 @@ import { vectorLayerId } from '../core/products/vectorLayers.js'
 // Injected: `tabs` (useTabs), `viewers` (the 3D / map viewer refs), `state` (App-level
 // state the sections read), `actions` (handlers from the other composables).
 export function useSidebarActions({ tabs, viewers, state, actions }) {
-  const { tabs: tabList, activateTab, openImageTab, setTabTitle } = tabs
+  const { activateTab, openImageTab, setTabTitle } = tabs
   const { viewerRef, mapViewerRef } = viewers
   const {
     addImagesRouted,
@@ -115,13 +115,6 @@ export function useSidebarActions({ tabs, viewers, state, actions }) {
   function renameImageFromSidebar({ id, name }) {
     if (!renameImage(id, name)) return
     setTabTitle(`img:${id}`, imageById(id).name)
-    // Match tabs cache their pair label, so refresh any that mention this image.
-    for (const tab of tabList.value) {
-      if (tab.type !== 'match' || (tab.imageIdA !== id && tab.imageIdB !== id)) continue
-      const nameA = imageById(tab.imageIdA)?.name ?? tab.imageIdA
-      const nameB = imageById(tab.imageIdB)?.name ?? tab.imageIdB
-      tab.title = `${nameA.replace(/\.[^.]+$/, '')} ↔ ${nameB.replace(/\.[^.]+$/, '')}`
-    }
   }
 
   // Sidebar image-group edits (ImagesSection's 'image-group' event). Display-only:
