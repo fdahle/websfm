@@ -10,11 +10,10 @@ import {
   sceneWindow,
   windowOnTile,
   lonLatBbox,
-  bboxCentre,
-  bboxSizeKm,
   s2RasterName,
   s2Attribution,
 } from '../core/sentinel2.js'
+import { bboxCentre, bboxSizeKm } from '../core/areaBox.js'
 import { SENTINEL2_DEFAULTS } from '../core/defaults.user.js'
 import { SENTINEL2_TUNING } from '../core/tuning.js'
 import { formatLatLon } from '../core/crsSuggest.js'

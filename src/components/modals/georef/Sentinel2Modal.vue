@@ -6,6 +6,8 @@ import SettingsField from '../ui/SettingsField.vue'
 import SettingsGroup from '../ui/SettingsGroup.vue'
 import DataTable from '../ui/DataTable.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
+import SearchAreaMapModal from './SearchAreaMapModal.vue'
+import { useFootprintsStore } from '../../../stores/useFootprintsStore.js'
 import { useLog } from '../../../composables/useLog.js'
 import { t } from '../../../composables/useI18n.js'
 import {
@@ -14,7 +16,8 @@ import {
   fetchSentinel2Scene,
   sentinel2Outline,
 } from '../../../composables/useSentinel2.js'
-import { bboxCentre, bboxSizeKm, windowAcrossKm } from '../../../core/sentinel2.js'
+import { windowAcrossKm } from '../../../core/sentinel2.js'
+import { bboxFacts } from '../../../core/areaBox.js'
 import { SENTINEL2_DEFAULTS } from '../../../core/defaults.user.js'
 import { SENTINEL2_TUNING } from '../../../core/tuning.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
@@ -22,8 +25,10 @@ import { checkNumberFields } from '../../../utils/numberFields.js'
 // Find GCPs ▸ Sentinel-2…: list the Sentinel-2 L2A scenes over the search area (the
 // Earth Search catalogue), and fetch the chosen one's window as a reference
 // orthophoto (composables/useSentinel2.js). A workbench: a search and a result table.
+// Mark on a map… draws the area by hand (SearchAreaMapModal): it becomes a polygon
+// layer, and `area` tells Find GCPs to search within it too.
 const props = defineProps({ searchSetId: { type: String, default: '' } })
-const emit = defineEmits(['close', 'fetched'])
+const emit = defineEmits(['close', 'fetched', 'area'])
 const { log } = useLog()
 
 const settings = ref({
@@ -38,31 +43,38 @@ const area = ref(null),
   busy = ref(''),
   error = ref('')
 const scenes = computed(() => result.value?.scenes ?? null)
-onMounted(async () => {
+const setId = ref(props.searchSetId || ''),
+  mapOpen = ref(false)
+async function loadArea() {
+  areaReady.value = false
+  error.value = ''
+  area.value = null
   try {
-    area.value = await sentinel2Area(props.searchSetId || null)
+    area.value = await sentinel2Area(setId.value || null)
   } catch (err) {
     error.value = err?.message || String(err)
   }
   areaReady.value = true
-})
+}
+onMounted(loadArea)
+
+// A box marked on the map: a new polygon layer, now the search area here and in Find GCPs.
+async function useMarked(bbox) {
+  mapOpen.value = false
+  const id = await useFootprintsStore().addSearchArea(bbox)
+  if (!id) return
+  setId.value = id
+  emit('area', id)
+  result.value = null
+  chosenId.value = ''
+  await loadArea()
+}
 
 // Where the area is and how large, so an area in the wrong place shows before a search.
 const areaLine = computed(() => {
   const a = area.value
   if (!a) return ''
-  const [lon, lat] = bboxCentre(a.bbox),
-    { width, height } = bboxSizeKm(a.bbox)
-  return t('sentinel2.area.line', {
-    kind: a.kind ?? 'gps',
-    name: a.name ?? '',
-    width,
-    height,
-    lat: Math.abs(lat),
-    ns: lat < 0 ? 's' : 'n',
-    lon: Math.abs(lon),
-    ew: lon < 0 ? 'w' : 'e',
-  })
+  return t('sentinel2.area.line', { kind: a.kind ?? 'gps', name: a.name ?? '', ...bboxFacts(a.bbox) })
 })
 // The widest window a fetch reads (SENTINEL2_TUNING.maxPx 10 m pixels), against this
 // area's with its margin: a wider one cannot be fetched, whatever the scene.
@@ -155,11 +167,29 @@ const rowClass = (row) => ({ 's2-chosen': row.id === chosenId.value })
 <template>
   <ModalShell :title="t('sentinel2.title')" width="820px" @close="emit('close')">
     <p class="s2-intro">{{ t('sentinel2.intro') }}</p>
-    <WarnBox v-if="areaReady && !area && !error">{{ t('sentinel2.noArea') }}</WarnBox>
-    <SettingsGroup v-else-if="!areaReady || area" :title="t('sentinel2.area.group')">
-      <p class="s2-line">{{ area ? areaLine : t('sentinel2.area.finding') }}</p>
+    <SettingsGroup :title="t('sentinel2.area.group')">
+      <WarnBox v-if="areaReady && !area && !error">{{ t('sentinel2.noArea') }}</WarnBox>
+      <p v-else-if="area || !areaReady" class="s2-line">{{ area ? areaLine : t('sentinel2.area.finding') }}</p>
       <WarnBox v-if="tooWide">{{ t('sentinel2.area.tooWide', tooWide) }}</WarnBox>
+      <div>
+        <button
+          class="link-btn"
+          :disabled="!areaReady || !!busy"
+          :title="busy ? t('sentinel2.disabled.busy') : !areaReady ? t('sentinel2.disabled.finding') : null"
+          @click="mapOpen = true"
+        >
+          {{ area ? t('sentinel2.area.change') : t('sentinel2.area.mark') }}
+        </button>
+      </div>
     </SettingsGroup>
+    <Teleport to="body">
+      <SearchAreaMapModal
+        v-if="mapOpen"
+        :initial-bbox="area?.bbox ?? null"
+        @close="mapOpen = false"
+        @picked="useMarked"
+      />
+    </Teleport>
 
     <SettingsGroup :title="t('sentinel2.scenes.group')">
       <div class="s2-row">

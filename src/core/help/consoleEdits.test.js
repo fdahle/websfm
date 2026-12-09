@@ -52,6 +52,16 @@ describe('consoleEdits', () => {
       { x: 12.5, z: '' },
     ])
     expect(parseEditArgs(edit('gcp'), 'add', ['New'], lists).args).toEqual(['New', null])
+    // A marked search area's command, as its Activity line writes it, reads back as the box.
+    const box = editCommand('layer box', ['-70.65', '-33.45', '-70.6', '-33.4', 'Search area'])
+    expect(parseEditArgs(edit('layer'), 'box', splitArgs(box).slice(2), lists).args).toEqual([
+      -70.65,
+      -33.45,
+      -70.6,
+      -33.4,
+      'Search area',
+    ])
+    expect(parseEditArgs(edit('layer'), 'box', ['1', '2', '3', '4'], lists).args).toEqual([1, 2, 3, 4, null])
     expect(parseEditArgs(edit('gcp'), 'add', ['New', 'check', 'more'], lists).error).toMatch(/^Too many arguments/)
   })
 

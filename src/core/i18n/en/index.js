@@ -1,6 +1,7 @@
 // The English catalogue, one file per area; a key is `<area>.<path>`. English is the
 // reference: every other language has a subset of these keys with the same arguments.
 import about from './about.js'
+import areaMap from './areaMap.js'
 import accuracy from './accuracy.js'
 import assistant from './assistant.js'
 import autoMask from './autoMask.js'
@@ -32,6 +33,7 @@ import sparse from './sparse.js'
 
 export default {
   about,
+  areaMap,
   accuracy,
   assistant,
   autoMask,

@@ -5,7 +5,7 @@
 // product made from them must say "Contains modified Copernicus Sentinel data [year]".
 // Pure: plain data in, plain data out.
 
-import { METRES_PER_DEGREE } from './constants.js'
+import { bboxSizeKm } from './areaBox.js'
 
 export const S2_SEARCH_URL = 'https://earth-search.aws.element84.com/v1/search'
 export const S2_COLLECTION = 'sentinel-2-l2a'
@@ -43,16 +43,6 @@ export function lonLatBbox(points) {
     n = Math.max(n, lat)
   }
   return Number.isFinite(w) ? [w, s, e, n] : null
-}
-
-// A lon/lat box's centre, [lon, lat], and its size on the ground in km, { width, height }.
-export const bboxCentre = ([w, s, e, n]) => [(w + e) / 2, (s + n) / 2]
-export function bboxSizeKm([w, s, e, n]) {
-  const midLat = ((s + n) / 2) * (Math.PI / 180)
-  return {
-    width: ((e - w) * METRES_PER_DEGREE * Math.cos(midLat)) / 1000,
-    height: ((n - s) * METRES_PER_DEGREE) / 1000,
-  }
 }
 
 // How wide, in km, the window a fetch reads over a lon/lat box would be: its larger

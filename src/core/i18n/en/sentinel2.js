@@ -6,10 +6,12 @@ export default {
     'programme, free and open, read straight from AWS Open Data.',
   noArea:
     'Nothing says where the photos are: no GPS positions, footprints, georeferenced orthophoto or search area. ' +
-    'Choose a Search area in Find GCPs, or compute the photos’ footprints first.',
+    'Mark the area on a map, choose a Search area in Find GCPs, or compute the photos’ footprints first.',
   area: {
     group: 'Area',
     finding: 'Finding the search area…',
+    mark: 'Mark on a map…',
+    change: 'Mark another area on a map…',
     line:
       'Around {kind, select, manual {the polygons of “{name}”} ortho {the georeferenced orthophoto} footprints ' +
       '{the photos’ footprints} other {the photos’ GPS positions}}: {width, number, ::.#} × {height, number, ::.#} km, ' +
@@ -17,7 +19,7 @@ export default {
       '{ew, select, w {W} other {E}}, with a margin of a quarter.',
     tooWide:
       'With its margin the area is {across, number, integer} km across, and a fetch reads at most ' +
-      '{max, number, integer} km. Choose a smaller Search area in Find GCPs.',
+      '{max, number, integer} km. Mark a smaller area on a map, or choose a smaller Search area in Find GCPs.',
   },
   scenes: {
     group: 'Scenes',
@@ -30,7 +32,7 @@ export default {
       'The area has scenes with more cloud or from other dates: raise Max cloud or widen the dates.',
     noneAnywhere:
       'The catalogue holds no Sentinel-2 scene of this area at any date. Sentinel-2 images land and coastal ' +
-      'waters, not the open sea: check that the area above is where the photos are.',
+      'waters, not the open sea: check that the area above is where the photos are, or mark it on a map.',
     partial: 'This scene covers {share} of the area: the rest of the window will be empty.',
   },
   field: { maxCloud: 'Max cloud', from: 'From', to: 'To' },
@@ -49,8 +51,9 @@ export default {
   fetch: 'Fetch {date}',
   disabled: {
     noArea: 'Nothing says where the photos are: see the note above',
-    tooWide: 'The area is wider than a fetch can read: choose a smaller Search area in Find GCPs',
+    tooWide: 'The area is wider than a fetch can read: mark a smaller one on a map',
     busy: 'Wait for the search or download to finish',
+    finding: 'Wait until the search area is found',
     choose: 'Choose a scene in the list first',
   },
 }

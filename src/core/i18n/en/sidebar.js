@@ -117,6 +117,37 @@ export default {
     // The menu of a sensor's header in Group by ▸ Sensors.
     sensorInfo: 'Show sensor information',
   },
+  // Vector layers (VectorRows.vue): contour lines in Products, polygons in Reference Data.
+  layers: {
+    rowTitle: '{name} — double-click to zoom',
+    collapse: 'Collapse',
+    expand: 'Expand',
+    onMap: "Add {name} to the map's layers",
+    onMapTitle: 'On the 2D map, listed in View ▸ Map ▸ Layers',
+    kind: { lines: 'Lines', polygons: 'Polygons' },
+    count:
+      '{lines, select, yes {{n, plural, one {# line} other {# lines}}} other {{n, plural, one {# polygon} other {# polygons}}}}',
+    source: {
+      label: 'Source',
+      imported: 'Imported',
+      drawn: 'Marked on a map',
+      contours: 'Contours from the DEM',
+    },
+    linked: 'Linked to images',
+    linkedValue: '{linked, number} / {total, number}',
+    number: '{n, number}',
+    opacity: 'Opacity',
+    opacityValue: '{v, number, ::percent}',
+    menu: {
+      zoomTo: 'Zoom to',
+      addToLayers: 'Add to Layers',
+      removeFromLayers: 'Remove from Layers',
+      showInfo: 'Show information',
+      download: 'Download…',
+      rename: 'Rename',
+      remove: 'Remove',
+    },
+  },
   sensors: {
     title: 'Sensors',
     collapse: 'Collapse',

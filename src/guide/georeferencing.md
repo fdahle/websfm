@@ -204,6 +204,15 @@ none of it at all, which means the area is in the wrong place (Sentinel-2 images
 and coastal waters, not the open sea). A GPS tag of 0, 0, which a camera writes without
 a fix, does not count as a position.
 
+## Mark the search area on a map
+When the project doesn't know where the photos are, or knows it wrongly, **Mark on a
+map…** (under Search area, and in the Sentinel-2 dialog) lets you show it. Type a place
+and press **Find**, or type coordinates ("52.0116, 4.3571", latitude first, as map
+sites copy them), then click two opposite corners of the area on the satellite or street
+map. The box becomes a polygon layer in Reference Data, chosen as the search area. Only
+a place name leaves WebSfM: it is looked up on OpenStreetMap's Nominatim when you press
+Find.
+
 ## Max cloud
 <!-- param: sentinel2Cloud  default: 20 -->
 The most cloud a scene may have to be listed, in percent of its whole 110 km tile.
@@ -217,7 +226,7 @@ orthophoto's georeferenced footprint, the photos' footprints, their GPS position
 else the whole reference; the line under the field says which. Footprints work best;
 **Compute footprints…** makes them from poses ([Footprints from
 poses](guide:footprints-from-poses)). A polygon layer limits the search to its
-polygons.
+polygons; **Mark on a map…** draws one.
 
 ## Coarse matcher
 <!-- param: coarseMatcher  default: Auto -->

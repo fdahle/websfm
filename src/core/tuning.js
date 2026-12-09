@@ -1658,6 +1658,17 @@ export const SENTINEL2_TUNING = {
   hiQ: 0.995,
 }
 
+// Find GCPs ▸ Mark on a map (SearchAreaMapModal.vue, core/areaBox.js).
+export const SEARCH_AREA_TUNING = {
+  // The side of the box drawn around typed coordinates, km. Raise it when the
+  // photos cover more ground than this around the point; the box can be redrawn by
+  // hand either way.
+  //
+  // A drone block is usually under a kilometre across, and Find GCPs pads the area
+  // by a quarter on top.
+  pointBoxKm: 2,
+}
+
 // Co-register DEM ▸ Copernicus DEM (core/copernicusDem.js, workers/ops/io.js
 // fetchCopDemMosaic). The box read around the DEM: a tenth of its larger side, at least
 // `minPadDeg` (about 1 km), so a DEM that is shifted still lies on the reference; at most

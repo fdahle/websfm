@@ -1,6 +1,7 @@
 // Der deutsche Katalog (Vorschau): ein Teil der englischen Schlüssel mit denselben
 // Argumenten; was fehlt, zeigt die App englisch.
 import about from './about.js'
+import areaMap from './areaMap.js'
 import accuracy from './accuracy.js'
 import assistant from './assistant.js'
 import autoMask from './autoMask.js'
@@ -32,6 +33,7 @@ import sparse from './sparse.js'
 
 export default {
   about,
+  areaMap,
   accuracy,
   assistant,
   autoMask,

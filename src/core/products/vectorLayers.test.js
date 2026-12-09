@@ -29,6 +29,9 @@ describe('vector layers', () => {
   it('tells the footprint overlay from the layer sets', () => {
     expect([footprints, contours, imported].map(isFootprintSet)).toEqual([true, false, false])
     expect([footprints, contours, imported].map(vectorSection)).toEqual([null, 'products', 'reference'])
+    // A search area marked on a map is reference data, like an imported file.
+    expect(vectorSection({ ...imported, source: 'drawn' })).toBe('reference')
+    expect(isFootprintSet({ ...imported, source: 'drawn' })).toBe(false)
   })
 
   it('stacks every shown layer set, never the footprints', () => {

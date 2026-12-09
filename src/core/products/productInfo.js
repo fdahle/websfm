@@ -259,7 +259,14 @@ export function vectorSetInfo(set, ctx = {}) {
     { label: 'Type', value: lines ? 'Lines' : 'Polygons' },
     {
       label: 'Source',
-      value: set.source === 'imported' ? 'Imported file' : lines ? 'Contours from the DEM' : 'Computed',
+      value:
+        set.source === 'imported'
+          ? 'Imported file'
+          : set.source === 'drawn'
+            ? 'Marked on a map'
+            : lines
+              ? 'Contours from the DEM'
+              : 'Computed',
     },
     { label: lines ? 'Lines' : 'Polygons', value: num(features.length) },
     { label: 'Vertices', value: num(vertices) },

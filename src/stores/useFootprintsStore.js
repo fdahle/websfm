@@ -25,6 +25,8 @@ import { usePosesStore } from './usePosesStore.js'
 import { useProjectsStore } from './useProjectsStore.js'
 import { useExternalStore } from './useExternalStore.js'
 import { pluralize } from '../core/textFormat.js'
+import { boxRing, bboxCentre, bboxSizeKm } from '../core/areaBox.js'
+import { formatLatLon } from '../core/crsSuggest.js'
 import { isFootprintSet } from '../core/products/vectorLayers.js'
 import { editCommand } from '../core/help/consoleEdits.js'
 
@@ -47,7 +49,8 @@ export const useFootprintsStore = registerProjectStore(
     const { poses } = storeToRefs(usePosesStore())
     const { currentCrs } = storeToRefs(projects)
 
-    // [{ id, name, source: 'computed' | 'imported', visible, opacity, footprints: [
+    // [{ id, name, source: 'computed' | 'imported' | 'drawn' (a search area marked on a
+    //     map, addSearchArea), visible, opacity, footprints: [
     //     { id, imageId, imageName, rings: [[ [x,y], ... ], ...] } ] }]
     // rings are stored in the project CRS. A line layer (contours: kind 'lines') holds
     //     { id, name, level, index, lines: [[ [x,y], ... ]] }
@@ -162,6 +165,52 @@ export const useFootprintsStore = registerProjectStore(
       )
       await save()
       return footprints.length
+    }
+
+    // A search area marked by hand (Find GCPs ▸ Mark on a map, or `layer box`): a lon/lat
+    // box `bbox` [west, south, east, north] as ONE new polygon layer in the project
+    // CRS, listed in Reference Data. → the layer's id, or null when the project CRS
+    // cannot be resolved.
+    async function addSearchArea(bbox, name = 'Search area') {
+      const projCrs = currentCrs.value
+      try {
+        await ensureProjection(projCrs)
+      } catch (err) {
+        log(
+          `Marking the search area failed: could not resolve ${projCrs} (${err?.message ?? err})`,
+          'error',
+          'Georeferencing',
+        )
+        return null
+      }
+      const set = {
+        id: crypto.randomUUID(),
+        name: uniqueSetName(String(name ?? '').trim() || 'Search area'),
+        source: 'drawn',
+        sourceCrs: 'EPSG:4326',
+        createdAt: Date.now(),
+        visible: true,
+        footprints: [
+          {
+            id: crypto.randomUUID(),
+            imageId: null,
+            imageName: null,
+            rings: transformRings([boxRing(bbox)], 'EPSG:4326', projCrs),
+          },
+        ],
+      }
+      sets.value.push(set)
+      const [lon, lat] = bboxCentre(bbox),
+        { width, height } = bboxSizeKm(bbox)
+      const deg = (v) => String(Math.round(v * 1e6) / 1e6)
+      log(
+        `Search area "${set.name}": ${width.toFixed(1)} × ${height.toFixed(1)} km around ${formatLatLon(lat, lon)}`,
+        'info',
+        'Georeferencing',
+        { channel: 'activity', command: editCommand('layer box', [...bbox.map(deg), set.name]) },
+      )
+      await save()
+      return set.id
     }
 
     // Contour lines (Tools ▸ Products ▾ ▸ Contours) as ONE new line layer. `lines`:
@@ -588,6 +637,7 @@ export const useFootprintsStore = registerProjectStore(
       footprintSet,
       footprintPolygons,
       addFootprints,
+      addSearchArea,
       addLineSet,
       computeFootprints,
       resolveIntrinsics,

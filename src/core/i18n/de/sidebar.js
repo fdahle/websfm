@@ -113,6 +113,37 @@ export default {
     newSensorTitle: 'Diesen Bildern einen eigenen Sensor geben, eine Kopie des bisherigen',
     sensorInfo: 'Sensorinformationen anzeigen',
   },
+  // Vektorebenen (VectorRows.vue): Höhenlinien unter Produkte, Polygone unter Referenzdaten.
+  layers: {
+    rowTitle: '{name} — Doppelklick zoomt hin',
+    collapse: 'Zuklappen',
+    expand: 'Aufklappen',
+    onMap: '{name} zu den Ebenen der Karte hinzufügen',
+    onMapTitle: 'Auf der 2D-Karte, aufgeführt unter Ansicht ▸ Karte ▸ Ebenen',
+    kind: { lines: 'Linien', polygons: 'Polygone' },
+    count:
+      '{lines, select, yes {{n, plural, one {# Linie} other {# Linien}}} other {{n, plural, one {# Polygon} other {# Polygone}}}}',
+    source: {
+      label: 'Quelle',
+      imported: 'Importiert',
+      drawn: 'Auf der Karte markiert',
+      contours: 'Höhenlinien aus dem DEM',
+    },
+    linked: 'Mit Bildern verknüpft',
+    linkedValue: '{linked, number} / {total, number}',
+    number: '{n, number}',
+    opacity: 'Deckkraft',
+    opacityValue: '{v, number, ::percent}',
+    menu: {
+      zoomTo: 'Hinzoomen',
+      addToLayers: 'Zu den Ebenen hinzufügen',
+      removeFromLayers: 'Aus den Ebenen entfernen',
+      showInfo: 'Informationen anzeigen',
+      download: 'Herunterladen…',
+      rename: 'Umbenennen',
+      remove: 'Entfernen',
+    },
+  },
   sensors: {
     title: 'Sensoren',
     collapse: 'Zuklappen',
