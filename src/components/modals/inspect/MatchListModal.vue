@@ -8,6 +8,9 @@ import { useVirtualList } from '../../../composables/useVirtualList.js'
 import { useTableSort, compareRaw } from '../../../composables/useTableSort.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import { useMatchesStore } from '../../../stores/useMatchesStore.js'
+import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
+import { useModelFrame } from '../../../composables/useModelFrame.js'
+import { cameraCenter } from '../../../core/sfm/geometry.js'
 import { useLog } from '../../../composables/useLog.js'
 import { useI18n } from '../../../composables/useI18n.js'
 import { VERDICT_RANK } from '../../../core/sfm/pairAgreement.js'
@@ -31,6 +34,23 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close', 'set-pair-enabled'])
+
+// The sparse model's camera centres seen from above, in the frame View ▸ Map ▸ Model
+// Frame shows, keyed by image uuid: the graph's Model layout (which turns them to the
+// camera positions where the photos have any).
+const recon = useReconstructionStore()
+const modelFrame = useModelFrame()
+const modelPositions = computed(() => {
+  const frame = modelFrame.value?.frame
+  const cameras = recon.mainSparseCloud?.cameras
+  if (!frame || !cameras) return {}
+  const out = {}
+  for (const [uuid, cam] of cameras) {
+    const [x, y] = frame.fromSfm(cameraCenter(cam))
+    if (Number.isFinite(x) && Number.isFinite(y)) out[uuid] = { x, y }
+  }
+  return out
+})
 const { t } = useI18n()
 
 // List ⇄ Graph toggle.
@@ -254,6 +274,7 @@ const selectedUsedKeys = computed(() =>
           :aligned-uuids="alignedUuids"
           :has-sparse="hasSparse"
           :node-positions="nodePositions"
+          :model-positions="modelPositions"
           :selected-pair-id="selectedPairId"
           @select="selectMatch"
           @toggle-pair="togglePair"

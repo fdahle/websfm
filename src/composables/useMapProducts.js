@@ -8,7 +8,8 @@ import { useGcpsStore } from '../stores/useGcpsStore.js'
 import { useFootprintsStore } from '../stores/useFootprintsStore.js'
 import { placeProductLayer, productLabel } from '../core/products/productLayers.js'
 import { MODEL_MAP_CRS, modelMapCameras, modelMapExtent } from '../core/products/modelMap.js'
-import { frameFromSpec, georefFrameOf } from '../core/products/frameSpec.js'
+import { georefFrameOf } from '../core/products/frameSpec.js'
+import { useModelFrame } from './useModelFrame.js'
 import { createProductRasterSource } from '../core/io/rasterSource.js'
 import { transform } from '../core/crs.js'
 import { demRef } from '../core/products/demWindow.js'
@@ -70,31 +71,8 @@ export function useMapProducts() {
     frameChoice.value = mode.value === 'model' ? 'crs' : 'model'
   }
 
-  // The map's local frame, resolved through THE resolver (effectiveFrameSpec, as
-  // every product is) and rebuilt exactly as the products worker would build it
-  // (frameSpec.js). Async because the resolver is; a token drops stale answers.
-  const modelFrame = shallowRef(null) // { frame, unit } | null
-  let token = 0
-  watch(
-    [() => recon.mainSparseCloud, () => recon.currentFrameSignature, () => recon.orientation],
-    async () => {
-      const t = ++token
-      const cloud = recon.mainSparseCloud
-      if (!cloud?.cameras?.size) {
-        modelFrame.value = null
-        return
-      }
-      try {
-        const resolved = await recon.effectiveFrameSpec({ crs: 'local' })
-        if (t !== token) return
-        const frame = frameFromSpec(resolved.frameSpec, [...cloud.cameras.values()], cloud.points ?? [])
-        modelFrame.value = { frame, unit: resolved.unit === 'm' ? 'm' : 'model units' }
-      } catch {
-        if (t === token) modelFrame.value = null
-      }
-    },
-    { immediate: true },
-  )
+  // The map's local frame (useModelFrame): the frame local products are built in.
+  const modelFrame = useModelFrame()
 
   // The georeferenced model in the project CRS, for the Photos layer's ground grids:
   // the georeference already fitted for the current CRS, as the frame signature

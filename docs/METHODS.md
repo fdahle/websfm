@@ -2314,6 +2314,18 @@ nothing, to show the user *where* a reconstruction is weak.
   accepted-pair graph, by iterative Tarjan low-link. A bridge is the single link holding two
   sub-blocks together; a false match there would split the block. Shown as "fragile links",
   fewest inliers first.
+- **Match-graph layout** (`core/matchGraphLayout.js`), for the match list's graph view. Only
+  each photo's strongest pairs shape it: its 8 strongest with at least 15 % of its best pair's
+  inliers, plus a maximum spanning forest, so the kept pairs connect what all pairs connect.
+  A pair's target length is √(median inliers / its inliers), within 0.6–2.5. *Force*: per
+  connected group, Pivot MDS (Brandes & Pich 2007) on shortest-path lengths to up to 50
+  max-min pivots, then 120 capped spring passes (target lengths, short-range repulsion);
+  groups packed in rows, largest first. *Geographic* and *Model* pin the photos with a position
+  (camera positions, or the sparse model's camera centres in the model-map frame, turned by a 2D
+  similarity fitted to the camera positions of the photos that have both), place the
+  rest breadth-first at their placed neighbours' mean and refine them with the same springs;
+  a group with no position is laid out as in Force, below. Seeded, so a layout is the same
+  every time.
 - **Coverage** (`core/eval/coverage.js` `coverageGrid`): tie points binned into a top-down
   grid, each cell with its point count and **max view count** (2 = the triangulation
   minimum, ≥ 3 comfortable): the "where is my overlap thin" map, read off the oriented
@@ -2385,6 +2397,7 @@ Report's *Methods and references*). A unit test keeps this section in step with 
 - Bleyer, M., Rhemann, C. & Rother, C. (2011). PatchMatch stereo — stereo matching with slanted support windows. British Machine Vision Conference (BMVC). https://doi.org/10.5244/C.25.14
 - Boykov, Y. & Kolmogorov, V. (2004). An experimental comparison of min-cut/max-flow algorithms for energy minimization in vision. IEEE Transactions on Pattern Analysis and Machine Intelligence 26(9), 1124–1137. https://doi.org/10.1109/TPAMI.2004.60
 - Boykov, Y., Veksler, O. & Zabih, R. (2001). Fast approximate energy minimization via graph cuts. IEEE Transactions on Pattern Analysis and Machine Intelligence 23(11), 1222–1239. https://doi.org/10.1109/34.969114
+- Brandes, U. & Pich, C. (2007). Eigensolver methods for progressive multidimensional scaling of large data. Graph Drawing (GD 2006), Lecture Notes in Computer Science 4372, 42–53. https://doi.org/10.1007/978-3-540-70904-6_6
 - Brown, D. C. (1966). Decentering distortion of lenses. Photogrammetric Engineering 32(3), 444–462.
 - Brown, M. & Lowe, D. G. (2007). Automatic panoramic image stitching using invariant features. International Journal of Computer Vision 74(1), 59–73. https://doi.org/10.1007/s11263-006-0002-3
 - Burt, P. J. & Adelson, E. H. (1983). A multiresolution spline with application to image mosaics. ACM Transactions on Graphics 2(4), 217–236. https://doi.org/10.1145/245.247
