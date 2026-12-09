@@ -1,4 +1,5 @@
 import init, { detect_sift } from '../../wasm/detection/sift.js'
+import { SIFT_TUNING } from '../tuning.js'
 
 // SIFT detector wasm wrapper — the classic counterpart of learnedDetect.js. Pure:
 // takes an RGBA raster (pixel decoding is the caller's job — OffscreenCanvas in
@@ -27,11 +28,16 @@ function ensureWasm() {
  * @param {number} [options.maxOrientations] - keypoints per extremum (1 = dominant
  *   orientation only; 2 = COLMAP's default). See crates/sift `detect_sift`.
  * @param {boolean} [options.subpixel] - describe each keypoint at its sub-pixel position
- *   (tuning.js siftSubpixel); off: on the whole pixel, as before.
+ *   (default tuning.js siftSubpixel); off: on the whole pixel, the older detector.
  * @returns {Promise<{ flat: Float32Array, ms: number }>}
  */
 export async function detectSift(data, width, height, options = {}) {
-  const { contrastThreshold = 0.01, maxKeypoints = 5000, maxOrientations = 1, subpixel = false } = options
+  const {
+    contrastThreshold = 0.01,
+    maxKeypoints = 5000,
+    maxOrientations = 1,
+    subpixel = SIFT_TUNING.siftSubpixel,
+  } = options
   await ensureWasm()
   const t0 = performance.now()
   const flat = detect_sift(

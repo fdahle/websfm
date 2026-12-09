@@ -429,7 +429,7 @@ describe('consoleSettings', () => {
   it('lists every knob with its type, and what was changed', () => {
     const entries = tuningEntries()
     expect(entries.length).toBe(tuningKeys('sfm').length + tuningKeys('detect').length + tuningKeys('match').length)
-    expect(byKeyOf(entries, 'detect.siftSubpixel')).toMatchObject({ type: 'boolean', def: false, group: 'detect' })
+    expect(byKeyOf(entries, 'detect.siftSubpixel')).toMatchObject({ type: 'boolean', def: true, group: 'detect' })
     expect(byKeyOf(entries, 'detect.siftCapRule').type).toBe('choice')
     const byKey = Object.fromEntries(entries.map((e) => [e.key, e]))
     expect(byKey['sfm.minPnpInlierRatio']).toMatchObject({ type: 'number', def: 0.3, group: 'sfm' })

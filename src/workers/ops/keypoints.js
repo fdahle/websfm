@@ -3,6 +3,7 @@
 // STRIDE parse + shared feature-bundle shape live here next to the two detector runners.
 
 import { detectSift } from '../../core/features/sift.js'
+import { SIFT_TUNING } from '../../core/tuning.js'
 import { detectLearned, rgbaToPlanar } from '../../core/features/learnedDetect.js'
 import { learnedDetector, detectorLabel } from '../../core/features/learnedDetectors.js'
 import {
@@ -340,7 +341,7 @@ export function makeKeypointOps({ rasterize }) {
       mask = null,
       maxOrientations = 1,
       // Descriptors at the sub-pixel position (tuning.js siftSubpixel).
-      subpixel = false,
+      subpixel = SIFT_TUNING.siftSubpixel,
       capRule = 'response',
       tiling = 'off',
       tileSize = 0,

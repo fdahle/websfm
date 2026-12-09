@@ -148,9 +148,17 @@ later octaves from halving the previous octave's 2σ0 level), so level 0 is not 
 again and each later level adds only the increment σ_{i−1}·√(k²−1). The
 `DETECT_SIFT_DEFAULTS` presets are calibrated against this pyramid.
 
+**Where a keypoint is described.** An extremum is refined to sub-pixel position and scale by
+a quadratic fit (Lowe §4). The edge test is made at the sample the fit converged to, and the
+orientation histogram and the descriptor grid are centred on the refined position
+(`window_anchor` in `crates/sift`), not on the pixel the search started from, which in a coarse
+octave is several input pixels away. Two candidates that converge to the same sample keep one
+keypoint, not an identical pair that would fail the ratio test against itself.
+`SIFT_TUNING.siftSubpixel` off restores the whole-pixel windows, for comparison only.
+
 **Orientation assignment** (Lowe §5): the parabola-interpolated maximum of a 36-bin,
 Gaussian-weighted, smoothed gradient histogram. Other peaks reaching 80 % of it can become
-extra keypoints, up to `DETECT_TUNING.siftMaxOrientations` per extremum; the default is
+extra keypoints, up to `SIFT_TUNING.siftMaxOrientations` per extremum; the default is
 **1** (COLMAP's is 2), since a second orientation adds few ≥3-view points for many more
 descriptors. Siblings count toward `maxKeypoints` and are **folded back onto the dominant
 keypoint right after matching** (`core/features/orientationSiblings.js`; a feature matched

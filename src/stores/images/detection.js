@@ -91,7 +91,8 @@ export function createDetection({
       const maxOrientations = learned ? null : (settings.maxOrientations ?? tun.siftMaxOrientations)
       // Which keypoints the SIFT cap keeps (keypointCap.js). Learned ones rank by score.
       const capRule = learned ? null : (settings.capRule ?? tun.siftCapRule)
-      // Descriptors at the sub-pixel position (crates/sift window_anchor; being measured).
+      // Descriptors at the sub-pixel position (crates/sift window_anchor); off only to compare.
+      // Recorded when on, so a project's features say which detector made them.
       const subpixel = learned ? null : (settings.subpixel ?? tun.siftSubpixel)
       // Pass the per-image mask (if any) so keypoints inside masked regions are
       // dropped at detection — this propagates to matching and reconstruction.
@@ -109,7 +110,7 @@ export function createDetection({
           mask: img.mask?.blob ?? null,
           ...(maxOrientations != null ? { maxOrientations } : {}),
           ...(capRule != null ? { capRule } : {}),
-          ...(subpixel ? { subpixel } : {}),
+          ...(subpixel != null ? { subpixel } : {}),
         },
         { onLog: (msg, l = 'info') => log(msg, l, 'Detection') },
       )
@@ -351,7 +352,7 @@ export function createDetection({
             ? ''
             : `, ≤${pluralize(settings.maxOrientations ?? siftTuning().siftMaxOrientations, 'orientation')} per extremum` +
               `, cap rule ${settings.capRule ?? siftTuning().siftCapRule}` +
-              `${(settings.subpixel ?? siftTuning().siftSubpixel) ? ', descriptors at the sub-pixel position' : ''}` +
+              `${(settings.subpixel ?? siftTuning().siftSubpixel) ? ', descriptors at the sub-pixel position' : ', descriptors at the whole pixel (older detector)'}` +
               `, RootSIFT descriptors stored as bytes (128 B a keypoint)`
         }`,
       'info',

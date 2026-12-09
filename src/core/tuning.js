@@ -102,15 +102,20 @@ export const SIFT_TUNING = {
   siftMaxOrientations: 1,
   // Describe each SIFT keypoint at its refined sub-pixel position instead of the whole
   // pixel the search started from, and keep one keypoint where two candidates refine to
-  // the same spot. Off is the detector as it has always been; on is being measured.
+  // the same spot. Turn off only to compare with the older detector.
   //
   // crates/sift `detect_sift(…, subpixel)`, window_anchor. External review 2026-11-28 item
   // 2. GPU gate 2026-12-08 (46bd74a vs main 276ab21), on: courtyard 5.18 → 5.07 mm,
   // delivery 2.16 → 2.28, office 2.29 → 1.72, pipes 1.45 → 1.33, playground 2.16 → 2.29,
   // terrace 2.43 → 2.57, South Building 0.0050 → 0.0054; detection +5 %, 3 % more
-  // keypoints. Mixed, so a flag while film and drone blocks are measured (dev/TODO); then
-  // it becomes the only behaviour or goes. Bench: "detect": { "subpixel": true }.
-  siftSubpixel: false,
+  // keypoints. Film and drone off/on 2026-12-09 (exp 2026-12-08-sift-subpixel): no
+  // positions in the solve, EuroSDR P4 21.3/13.4 → 5.57/7.69 cm, quarry 19.0/11.6 →
+  // 14.9/11.0 cm and 347/347 cameras, PUTI 25.9/22.4 → 25.2/19.9, UseGeo 3.75/7.42 →
+  // 4.11/5.61; RTK EuroSDR within the noise floor (keypoint cap ±1 %), quarry +0.1 cm, PUTI
+  // vertical 7.95 → 8.87 cm (16 % more pairs, focal 0.35 px shorter: the flat block's
+  // focal–height trade); film CG 1.08/1.02 → 1.07/0.98 m, Iceland 1.74/1.03 → 1.81/1.10 m
+  // and 125/125 cameras. On by default from then (Felix). Bench off: "detect": { "subpixel": false }.
+  siftSubpixel: true,
   // Which SIFT keypoints are kept when a photo has more than the keypoint limit:
   // 'coarse-first' keeps the largest scales (COLMAP's rule), 'response' the strongest
   // contrast, which lets fine texture fill the budget. It matters most where the limit
