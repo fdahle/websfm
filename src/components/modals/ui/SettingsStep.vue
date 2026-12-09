@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUpdated, ref, useSlots } from 'vue'
+import { computed, onMounted, onUnmounted, onUpdated, ref, useSlots, watchEffect } from 'vue'
 import { useStepLayout } from '../../../composables/useStepLayout.js'
 import ExperimentalBadge from '../../layout/ExperimentalBadge.vue'
 import { isMsg } from '../../../core/i18n/index.js'
@@ -15,9 +15,11 @@ import { t, tx } from '../../../composables/useI18n.js'
 // long }) opens and closes it. Open, it shows the long effect, its everyday fields (the
 // default slot) and, while the footer's Show advanced settings is on, its advanced
 // fields (the `tuning` slot, counted as they render: a field its own v-if leaves out
-// is not counted; `more` 0 drops the slot). With the switch off, a gray note says how
-// many are hidden (a note, not a link: the footer switch shows them). A step that is
-// inactive dims only its fact: its fields stay as usable as any other. A step with
+// is not counted; `more` 0 drops the slot). They are counted in a closed step too, kept
+// in the page but hidden, so the footer's switch knows whether the dialog has any. With
+// the switch off, a gray note says how many are hidden (a note, not a link: the footer
+// switch shows them). A step that is inactive dims only its fact: its fields stay as
+// usable as any other. A step with
 // everyday fields starts open. Without a layout it is drawn as before: always open, the
 // effect line under the title, an inactive step dimmed. `experimental` (an id of
 // core/help/experimental.js) puts an Experimental badge after the title.
@@ -51,6 +53,12 @@ const countAdvanced = () => {
 }
 onMounted(countAdvanced)
 onUpdated(countAdvanced)
+// Whether the footer's Show advanced settings has anything of this step's to show, open
+// or closed: the fields that render now.
+if (layout) {
+  watchEffect(() => layout.reportAdvanced(props.step, hasAdvanced.value && advancedCount.value > 0))
+  onUnmounted(() => layout.forgetStep(props.step))
+}
 </script>
 
 <template>
@@ -85,14 +93,16 @@ onUpdated(countAdvanced)
         <slot name="effect">{{ long }}</slot>
       </div>
       <div v-if="$slots.default" class="step-fields"><slot /></div>
-      <div v-if="hasAdvanced" v-show="layout.showAdvanced.value && advancedCount" class="step-advanced">
-        <div class="step-advanced-label">{{ t('common.advanced') }}</div>
-        <div ref="advancedEl" class="step-fields"><slot name="tuning" /></div>
-      </div>
-      <div v-if="hasAdvanced && advancedCount && !layout.showAdvanced.value" class="step-advanced-hidden">
-        {{ t('common.advancedHidden', { n: advancedCount }) }}
-      </div>
     </template>
+    <!-- Kept in the page, hidden, while the step is closed too: so its fields are counted
+         (the footer's switch asks whether any step has some), never shown. -->
+    <div v-if="hasAdvanced" v-show="open && layout.showAdvanced.value && advancedCount" class="step-advanced">
+      <div class="step-advanced-label">{{ t('common.advanced') }}</div>
+      <div ref="advancedEl" class="step-fields"><slot name="tuning" /></div>
+    </div>
+    <div v-if="open && hasAdvanced && advancedCount && !layout.showAdvanced.value" class="step-advanced-hidden">
+      {{ t('common.advancedHidden', { n: advancedCount }) }}
+    </div>
   </div>
 </template>
 
