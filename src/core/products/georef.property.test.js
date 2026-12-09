@@ -89,8 +89,14 @@ describe('fitSimilarity (3D)', () => {
   })
 
   it('refuses collinear points, which leave the rotation about their line open', () => {
+    // The points spread at least 1 unit along the line. Spread over 1e-10, rounding
+    // 2u + 1 (and the 10⁶ m offset after the transform) puts them measurably off the
+    // line, so they are no longer collinear and a fit is right.
+    const along = fc
+      .array(num(-50, 50), { minLength: 3, maxLength: 20 })
+      .filter((ts) => Math.max(...ts) - Math.min(...ts) > 1)
     fc.assert(
-      fc.property(similarity, fc.array(num(-50, 50), { minLength: 3, maxLength: 20 }), (S, ts) => {
+      fc.property(similarity, along, (S, ts) => {
         const ps = ts.map((u) => [u, 2 * u + 1, -u])
         expect(fitSimilarity(ps.map((p) => ({ src: p, dst: apply(S, p) })))).toBeNull()
       }),
