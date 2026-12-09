@@ -17,6 +17,7 @@ import { answerHtml } from '../../core/assistant/answerMarkdown.js'
 import I18nText from '../I18nText.vue'
 import Icon from '../Icon.vue'
 import ExperimentalBadge from './ExperimentalBadge.vue'
+import AssistantSuggestionCard from './AssistantSuggestionCard.vue'
 
 const { t, tx } = useI18n()
 const assistant = useAssistant()
@@ -156,6 +157,7 @@ const sendReason = computed(() => (busy.value ? '' : draft.value.trim() ? '' : t
             <span class="who">{{ item.by }}</span>
             <template v-for="(part, j) in item.parts" :key="j">
               <p v-if="part.type === 'tool'" class="tool" :class="{ failed: part.isError }">{{ tx(part.label) }}</p>
+              <AssistantSuggestionCard v-else-if="part.type === 'suggestion'" :part="part" />
               <!-- A proposed command: it runs only when the user clicks Run, as a typed line. -->
               <div v-else-if="part.type === 'proposal'" class="proposal" :class="part.status">
                 <span class="proposal-head">{{ t('assistant.proposal.title') }}</span>

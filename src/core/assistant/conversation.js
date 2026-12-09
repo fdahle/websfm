@@ -116,7 +116,13 @@ export async function runTurn({
     const results = []
     for (const call of r.toolCalls) {
       const t = await runTool(call.name, call.input, sources)
-      onEvent({ type: 'tool', label: t.label, isError: t.isError, proposal: t.proposal ?? null })
+      onEvent({
+        type: 'tool',
+        label: t.label,
+        isError: t.isError,
+        proposal: t.proposal ?? null,
+        suggestion: t.suggestion ?? null,
+      })
       results.push({ id: call.id, content: t.content, isError: t.isError })
     }
     // One message, or one per result (Chat Completions).

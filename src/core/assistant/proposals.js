@@ -28,16 +28,17 @@ export function checkProposal(command, env) {
 
 /**
  * What the user did with proposals since the assistant last heard from them, as a note
- * that goes before their next question: [{ command, status: 'ran' | 'dismissed' }].
+ * that goes before their next question: [{ command, status: 'ran' | 'dismissed' }], and
+ * `more`, lines of the same kind (suggestions.js suggestionOutcomes).
  * → text, or '' when there is nothing to say
  */
-export function outcomeNote(outcomes = []) {
+export function outcomeNote(outcomes = [], more = []) {
   const done = outcomes.filter((o) => o.status === 'ran' || o.status === 'dismissed')
-  if (!done.length) return ''
+  if (!done.length && !more.length) return ''
   const lines = done.map((o) =>
     o.status === 'ran'
       ? `- The user ran \`${o.command}\`; its result is in the log.`
       : `- The user dismissed \`${o.command}\`; it did not run.`,
   )
-  return `[Since your last answer, about your proposed commands:\n${lines.join('\n')}]`
+  return `[Since your last answer, about what you proposed:\n${[...lines, ...more].join('\n')}]`
 }

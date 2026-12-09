@@ -16,6 +16,8 @@
 //   sources.system()       the System info text (Other ▸ System Info), async
 //   sources.console()      the console's environment (core/help/console.js), to check a
 //                          proposed command against; null when there is none
+//   sources.openDialog(op) the processing dialog open now with that id: { op, title,
+//                          settings, defaults, labels, effects: [{ title, long }] }, or null
 import { msg } from '../i18n/msg.js'
 import { LOG_LEVEL_IDS, LOG_SOURCE_IDS } from '../logRules.js'
 import { logDigest, DEFAULT_LEVELS, DEFAULT_LAST } from './logDigest.js'
@@ -25,6 +27,7 @@ import { settingsDigest } from './settingsDigest.js'
 import { projectTable, TABLES, PHOTO_FILTERS, PHOTO_SORTS, DEFAULT_ROWS, MAX_ROWS } from './projectTables.js'
 import { consoleHelpLines } from '../help/console.js'
 import { checkProposal } from './proposals.js'
+import { checkSuggestion } from './suggestions.js'
 
 // The tools, provider-neutral: { name, description, parameters (JSON Schema) }; each
 // provider writes them in its API's form (core/assistant/providers/). The descriptions
@@ -179,9 +182,59 @@ export const TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'suggest_settings',
+    description:
+      "Suggest settings for a processing dialog the user has open: the dialog shows each change with its old and new value and your reason, ticked, and the user applies them to the dialog's fields or discards them; nothing runs until they press the dialog's Run. Call it once per request, with only the settings the project's own data gives a reason to change from what the dialog holds (read_settings shows that); leave the rest. The dialog must be open. You will hear what the user did with their next message.",
+    parameters: {
+      type: 'object',
+      properties: {
+        operation: { type: 'string', description: "The dialog's id, as read_settings names it (e.g. depth-maps)." },
+        changes: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 12,
+          description: 'The settings to change.',
+          items: {
+            type: 'object',
+            properties: {
+              key: { type: 'string', description: 'The setting\u2019s key, as read_settings gives it in [brackets].' },
+              value: {
+                type: 'string',
+                description:
+                  'The new value as typed in the console: a number, true or false, an option id, Auto, or a comma list.',
+              },
+              reason: {
+                type: 'string',
+                description: "Why, in a sentence in the user's language, naming what in the project calls for it.",
+              },
+            },
+            required: ['key', 'value', 'reason'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['operation', 'changes'],
+      additionalProperties: false,
+    },
+  },
 ]
 
 const BY_NAME = new Map(TOOLS.map((t) => [t.name, t]))
+
+const validString = (x, p) => typeof x === 'string' && (!p.enum || p.enum.includes(x))
+// A field of an object in a list: a string, or what a model sends for one (a number, true
+// or false, a list of strings), which the tool reads as typed text.
+const scalar = (v) =>
+  ['string', 'number', 'boolean'].includes(typeof v) && (typeof v !== 'number' || Number.isFinite(v))
+const validField = (v) => scalar(v) || (Array.isArray(v) && v.every(scalar))
+// An object of such fields: every required one there, none unknown.
+const validObject = (x, p) =>
+  !!x &&
+  typeof x === 'object' &&
+  !Array.isArray(x) &&
+  (p.required ?? []).every((k) => x[k] != null) &&
+  Object.entries(x).every(([k, v]) => p.properties[k] && (v == null || validField(v)))
 
 /**
  * A tool call's input checked against its schema (an API may not check it, and a
@@ -203,7 +256,10 @@ export function checkToolInput(name, input) {
       (p.type === 'integer' && (!Number.isInteger(v) || v < p.minimum || v > p.maximum)) ||
       (p.type === 'boolean' && typeof v !== 'boolean') ||
       (p.type === 'array' &&
-        (!Array.isArray(v) || v.some((x) => typeof x !== 'string' || (p.items.enum && !p.items.enum.includes(x)))))
+        (!Array.isArray(v) ||
+          v.length < (p.minItems ?? 0) ||
+          v.length > (p.maxItems ?? Infinity) ||
+          v.some((x) => (p.items.type === 'object' ? !validObject(x, p.items) : !validString(x, p.items)))))
     if (bad) return { error: `"${key}" is not valid.` }
   }
   return { value: input }
@@ -236,7 +292,8 @@ export async function runTool(name, input, sources) {
     }
     if (name === 'read_settings') {
       const help = await sources.help()
-      const r = settingsDigest({ op: args.operation ?? '', guide: help.guide, last: await sources.dialogs() })
+      const open = args.operation ? ((await sources.openDialog?.(args.operation)) ?? null) : null
+      const r = settingsDigest({ op: args.operation ?? '', guide: help.guide, last: await sources.dialogs(), open })
       if (r.error) return { content: r.error, isError: true, label: msg('assistant.tool.failed', { tool: name }) }
       const label = r.title
         ? msg('assistant.tool.readSettings', { title: r.title })
@@ -269,6 +326,23 @@ export async function runTool(name, input, sources) {
         isError: false,
         label: null,
         proposal: { command: r.command, reason: args.reason.trim() },
+      }
+    }
+    if (name === 'suggest_settings') {
+      const dialog = (await sources.openDialog?.(args.operation)) ?? null
+      if (!dialog)
+        return {
+          content: `No dialog "${args.operation}" is open. Give the settings in your answer, and tell the user that the dialog's Suggest… button fills them in when it is open.`,
+          isError: true,
+          label: msg('assistant.tool.suggestionRefused'),
+        }
+      const r = checkSuggestion(args.changes, dialog)
+      if (r.error) return { content: r.error, isError: true, label: msg('assistant.tool.suggestionRefused') }
+      return {
+        content: `Shown to the user in the dialog, ${r.rows.length} ${r.rows.length === 1 ? 'change' : 'changes'}${r.unchanged.length ? ` (left out, already so: ${r.unchanged.join(', ')})` : ''}. Nothing is applied until they choose; their choice comes with their next message.`,
+        isError: false,
+        label: null,
+        suggestion: { op: dialog.op, title: dialog.title, rows: r.rows },
       }
     }
     if (name === 'system_info') {

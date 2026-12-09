@@ -1,10 +1,11 @@
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { DIALOGS_PATH } from '../core/projectLayout.js'
 import * as opfs from '../utils/opfs.js'
 import { useProjectsStore } from '../stores/useProjectsStore.js'
 import { useLog } from './useLog.js'
 import { normalizeSettings, changedSettings, presetName, withPreset, withoutPreset } from '../core/dialogSettings.js'
 import { dialogPresets, loadDialogPresets, writeDialogPresets } from './dialogPresets.js'
+import { registerOpenDialog } from './openDialogs.js'
 
 // A processing dialog's settings, kept between runs (plan-after-0.7 ▸ PRE):
 // - the last run's settings per project (`dialogs.json` in the project folder, so they
@@ -29,6 +30,9 @@ import { dialogPresets, loadDialogPresets, writeDialogPresets } from './dialogPr
 //             and passes `extraValid[key]` where the dialog gives one
 //   source    'last' when the dialog opened on the last run's settings, a preset's name
 //             after one was applied, null otherwise
+//   op        the dialog's id, for the header's Presets ▾ and Suggest…
+// While the dialog is open it is entered in openDialogs.js, so the assistant can read what
+// it holds and fill in the settings it suggests (apply).
 
 // internal/dialogs.json (core/projectLayout.js); at the folder's top before format version 3.
 const LAST = DIALOGS_PATH
@@ -141,7 +145,18 @@ export function useDialogSettings(op, defaults, { initial = null, exclude = [], 
     source.value = null
   }
 
-  return { settings, presets, source, remember, savePreset, applyPreset, deletePreset, reset }
+  // Settings the assistant suggested and the user applied: only keys the dialog keeps,
+  // each of its kind (the same rule as a preset's), into the fields. Nothing runs.
+  function apply(patch) {
+    const { settings: checked, dropped } = normalizeSettings(patch, kept)
+    const keys = Object.keys(patch ?? {}).filter((k) => !dropped.includes(k))
+    settings.value = { ...settings.value, ...Object.fromEntries(keys.map((k) => [k, checked[k]])) }
+    return keys
+  }
+  const { remove } = registerOpenDialog({ op, settings, defaults: kept, apply })
+  onUnmounted(remove)
+
+  return { op, settings, presets, source, remember, savePreset, applyPreset, deletePreset, reset }
 }
 
 // A dialog's last-run settings in the open project, over `defaults`, for a run started

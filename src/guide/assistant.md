@@ -29,6 +29,17 @@ leaves it. Either way the assistant hears what you did with your next question. 
 command opens its dialog for you to review; `run <stage> key=value …` runs a step with
 those settings at once, so read the card before you click.
 
+## Suggested settings
+With the assistant on, the Reconstruct dialogs and the Tools that keep their settings
+have **Suggest…** beside **Presets ▾**. It asks the assistant which settings suit this
+project: it reads what the dialog holds and what its steps will do, the project summary
+and, where they matter, the photos, sensors, GCPs and the log. Its answer opens under the
+button: each change with the value now, the value it suggests and why, ticked. **Apply**
+fills the ticked ones into the dialog; nothing runs until you press the dialog's own run
+button. **Discard** leaves the dialog as it is. It leaves the defaults alone unless your
+project gives a reason, so it may suggest nothing. The exchange is in the chat too, to
+ask about after the dialog closes.
+
 ## Turning it on
 In **Settings ▸ Assistant**, switch the assistant on first; the rest of the tab waits
 for it. Then open a provider's row with **Set up**, paste its API key and **Save** it. Add

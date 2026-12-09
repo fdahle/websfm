@@ -46,6 +46,9 @@ import { savedDialogSettings } from './useDialogSettings.js'
 import { assistantProjectData } from './assistantProjectData.js'
 import { boundConsoleEnv, runAsTyped } from './useCommands.js'
 import { outcomeNote } from '../core/assistant/proposals.js'
+import { suggestionOutcomes, suggestionPatch } from '../core/assistant/suggestions.js'
+import { openDialog } from './openDialogs.js'
+import { getGuideDoc } from '../core/help/guide.js'
 import { collectSystemInfo } from '../utils/systemInfo.js'
 import { systemSummaryText } from '../core/systemSummary.js'
 
@@ -311,15 +314,33 @@ export function useAssistant() {
       return systemSummaryText(await collectSystemInfo({ project: projects.currentProject ?? null }))
     },
     console: () => boundConsoleEnv(),
+    // A processing dialog open now (openDialogs.js), as suggestions.js and read_settings
+    // read it: what it holds, its defaults, its settings' labels and its steps' effects.
+    openDialog(op) {
+      const d = openDialog(op)
+      if (!d) return null
+      const doc = getGuideDoc(op)
+      return {
+        op,
+        title: doc?.title ?? op,
+        settings: { ...d.settings.value },
+        defaults: d.defaults,
+        labels: Object.fromEntries([...(doc?.params.values() ?? [])].map((p) => [p.key, p.label])),
+        effects: [...d.effects.values()],
+      }
+    },
   }
 
-  // The proposals the user ran or dismissed that the assistant has not heard of yet.
+  // The proposals and suggestions the user acted on that the assistant has not heard of.
   const unreported = () =>
     items.value.flatMap((i) =>
-      (i.parts ?? []).filter((p) => p.type === 'proposal' && !p.reported && p.status !== 'pending'),
+      (i.parts ?? []).filter(
+        (p) => (p.type === 'proposal' || p.type === 'suggestion') && !p.reported && p.status !== 'pending',
+      ),
     )
 
-  async function ask(question) {
+  // `onItem`: called with the answer's chat item as soon as it exists (Suggest… shows it).
+  async function ask(question, { onItem } = {}) {
     const q = String(question ?? '').trim()
     if (!q || busy.value || !ready.value) return
     // The model of this answer, held for the whole turn: the picker may change meanwhile.
@@ -334,8 +355,12 @@ export function useAssistant() {
     const a = items.value[items.value.length - 1]
     // What the user did with earlier proposals goes before the question, for the model
     // alone; the chat shows the question as typed.
+    onItem?.(a)
     const told = unreported()
-    const note = outcomeNote(told)
+    const note = outcomeNote(
+      told.filter((p) => p.type === 'proposal'),
+      suggestionOutcomes(told.filter((p) => p.type === 'suggestion')),
+    )
     busy.value = true
     controller = new AbortController()
     try {
@@ -356,6 +381,15 @@ export function useAssistant() {
             else a.parts.push({ type: 'text', text: e.text })
           } else if (e.type === 'tool' && e.proposal)
             a.parts.push({ type: 'proposal', ...e.proposal, status: 'pending', reported: false })
+          else if (e.type === 'tool' && e.suggestion)
+            a.parts.push({
+              type: 'suggestion',
+              ...e.suggestion,
+              rows: e.suggestion.rows.map((r) => ({ ...r, checked: true })),
+              status: 'pending',
+              applied: [],
+              reported: false,
+            })
           else if (e.type === 'tool') a.parts.push({ type: 'tool', label: e.label, isError: e.isError })
           else if (e.type === 'fallback') a.note = msg('assistant.panel.fallback', { model: e.to ?? '' })
         },
@@ -394,10 +428,34 @@ export function useAssistant() {
   function dismissProposal(part) {
     if (part?.status === 'pending') part.status = 'dismissed'
   }
+  // A dialog's Suggest…: the question goes into the chat like any other (so the user can
+  // go on with it there), and the dialog shows its answer (suggestionItems).
+  const suggestionItems = ref({}) // op → the answer's chat item
+  function suggest(op, title) {
+    open.value = true
+    return ask(t('assistant.suggest.question', { title, op }), {
+      onItem: (item) => (suggestionItems.value = { ...suggestionItems.value, [op]: item }),
+    })
+  }
+  // A suggestion's card: Apply fills the ticked settings into the open dialog; nothing
+  // runs. Either choice is told to the assistant with the next question.
+  function applySuggestion(part) {
+    if (part?.status !== 'pending') return
+    const d = openDialog(part.op)
+    const rows = part.rows.filter((r) => r.checked)
+    if (!d || !rows.length) return
+    d.apply(suggestionPatch(rows))
+    part.applied = rows.map((r) => r.key)
+    part.status = 'applied'
+  }
+  function discardSuggestion(part) {
+    if (part?.status === 'pending') part.status = 'discarded'
+  }
   function clearChat() {
     stop()
     items.value = []
     history.value = []
+    suggestionItems.value = {}
   }
   // Ask a failed or stopped question again: the history never took it in (conversation.js).
   function retry(item) {
@@ -434,6 +492,10 @@ export function useAssistant() {
     stop,
     runProposal,
     dismissProposal,
+    suggest,
+    suggestionItems,
+    applySuggestion,
+    discardSuggestion,
     clearChat,
     retry,
   }

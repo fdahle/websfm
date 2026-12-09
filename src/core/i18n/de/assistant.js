@@ -21,6 +21,7 @@ export default {
     systemInfo: 'Systeminformationen gelesen',
     failed: 'Ein Nachschlagen ist fehlgeschlagen ({tool})',
     proposalRefused: 'Ein vorgeschlagener Befehl war ungültig',
+    suggestionRefused: 'Vorgeschlagene Einstellungen waren ungültig',
   },
   proposal: {
     title: 'Vorgeschlagener Befehl',
@@ -30,6 +31,32 @@ export default {
     dismissTitle: 'Nicht ausführen; der Assistent erfährt es mit Ihrer nächsten Frage',
     ran: 'In der Konsole ausgeführt: das Ergebnis steht im Protokoll.',
     dismissed: 'Verworfen.',
+  },
+  suggest: {
+    button: 'Vorschlagen…',
+    buttonTitle:
+      'Den Assistenten fragen, welche Einstellungen zu diesem Projekt passen. Er trägt nichts ein, bevor Sie übernehmen.',
+    needSetup: 'Richten Sie zuerst den Assistenten ein: Einstellungen ▸ Assistent',
+    busy: 'Der Assistent antwortet gerade im Chat; warten Sie darauf',
+    question: 'Schlage Einstellungen für {title} ({op}) für dieses Projekt vor.',
+    heading: 'Vorgeschlagene Einstellungen für {title}',
+    apply: 'Übernehmen',
+    applyTitle:
+      'Die angehakten Einstellungen in den Dialog eintragen. Es läuft nichts, bevor Sie dort auf Ausführen klicken.',
+    discard: 'Verwerfen',
+    discardTitle: 'Den Dialog lassen, wie er ist; der Assistent erfährt es mit Ihrer nächsten Frage',
+    applied:
+      '{n, plural, one {# Einstellung in den Dialog eingetragen.} other {# Einstellungen in den Dialog eingetragen.}}',
+    discarded: 'Verworfen.',
+    done: 'Schon übernommen oder verworfen',
+    openFirst: 'Öffnen Sie {title}, um sie zu übernehmen',
+    noneTicked: 'Haken Sie eine Einstellung an',
+    again: 'Erneut fragen',
+    againTitle: 'Neue Vorschläge erfragen, für die Einstellungen, die der Dialog jetzt hat',
+    inChat: 'Das Gespräch geht im Chat weiter (Weiteres ▸ Assistent).',
+    auto: 'Auto',
+    on: 'An',
+    off: 'Aus',
   },
   provider: {
     custom: 'Andere (OpenAI-kompatibel)',

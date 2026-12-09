@@ -2,7 +2,8 @@
 import { computed, onMounted, onUnmounted, onUpdated, ref, useSlots, watchEffect } from 'vue'
 import { useStepLayout } from '../../../composables/useStepLayout.js'
 import ExperimentalBadge from '../../layout/ExperimentalBadge.vue'
-import { isMsg } from '../../../core/i18n/index.js'
+import { isMsg, render } from '../../../core/i18n/index.js'
+import { useOpenDialog } from '../../../composables/openDialogs.js'
 import { t, tx } from '../../../composables/useI18n.js'
 
 // One numbered stage of a pipeline modal: "① Resize → ② Tile → ③ Detect → ④ Keep".
@@ -58,6 +59,19 @@ onUpdated(countAdvanced)
 if (layout) {
   watchEffect(() => layout.reportAdvanced(props.step, hasAdvanced.value && advancedCount.value > 0))
   onUnmounted(() => layout.forgetStep(props.step))
+}
+// What this step says it will do, for the assistant reading the open dialog
+// (openDialogs.js), in English as it reads everything.
+const dialog = useOpenDialog()
+if (dialog) {
+  const english = (m) => (isMsg(m) ? render(m) : String(m ?? ''))
+  watchEffect(() =>
+    dialog.effects.set(String(props.step), {
+      title: props.title,
+      long: english(pair.value ? pair.value.long : props.effect) + (props.inactive ? ' (inactive)' : ''),
+    }),
+  )
+  onUnmounted(() => dialog.effects.delete(String(props.step)))
 }
 </script>
 

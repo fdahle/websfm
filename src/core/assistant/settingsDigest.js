@@ -66,6 +66,15 @@ export const DIALOG_SETTINGS = {
   'estimate-normals': { defaults: NORMALS_DEFAULTS, stage: 'normals' },
 }
 
+/**
+ * A setting's key as the dialog keeps it: Detect Features' per-detector settings under
+ * the detector it has (`settings`, else its default). Others as they are.
+ */
+export function dialogKey(defaults, settings, k) {
+  const detector = settings?.detector ?? defaults.detector
+  return k in defaults || !detector || !(`${detector}.${k}` in defaults) ? k : `${detector}.${k}`
+}
+
 const show = (v) =>
   v === null ? 'Auto' : Array.isArray(v) ? `[${v.map(show).join(', ')}]` : typeof v === 'string' ? v : JSON.stringify(v)
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
@@ -77,7 +86,7 @@ const flat = (s) => String(s ?? '').replace(/\s+/g, ' ')
  * without a project. No `op`: the dialogs that have settings, those with a saved last
  * run marked. With one: its settings. → { text, title } | { error }
  */
-export function settingsDigest({ op = '', guide = [], last = null } = {}) {
+export function settingsDigest({ op = '', guide = [], last = null, open = null } = {}) {
   const settingKeys = (d) => (d.order ?? []).filter((k) => d.params.get(k)?.bound)
   const withParams = guide.filter((d) => settingKeys(d).length)
   if (!op) {
@@ -98,9 +107,9 @@ export function settingsDigest({ op = '', guide = [], last = null } = {}) {
   const table = DIALOG_SETTINGS[op] ?? null
   const defaults = table?.defaults ?? {}
   const saved = last?.[op] ?? {}
-  const detector = saved.detector ?? defaults.detector
   // A key as the dialog keeps it: Detect Features' per-detector settings by its detector.
-  const keyOf = (k) => (k in defaults || !detector || !(`${detector}.${k}` in defaults) ? k : `${detector}.${k}`)
+  const keyOf = (k) => dialogKey(defaults, open?.settings ?? saved, k)
+  const now = open?.settings ?? null
 
   const lines = []
   const notes = []
@@ -121,7 +130,8 @@ export function settingsDigest({ op = '', guide = [], last = null } = {}) {
           ? `default ${p.defaultText}`
           : 'no fixed default'
     const was = key in saved && !same(saved[key], defaults[key]) ? `; last run ${show(saved[key])}` : ''
-    lines.push(`- ${p.label} [${k}]: ${def}${was}. ${flat(p.body)}`)
+    const held = now && key in now && !same(now[key], defaults[key]) ? `; the open dialog holds ${show(now[key])}` : ''
+    lines.push(`- ${p.label} [${k}]: ${def}${was}${held}. ${flat(p.body)}`)
   }
   // What the last run changed that no guide section explains (the pairing strategy,
   // a detector's own setting …).
@@ -134,6 +144,12 @@ export function settingsDigest({ op = '', guide = [], last = null } = {}) {
     `Its settings in the dialog's order, each with the default the app runs with${last ? ', the value this project’s last run of it used where it differed,' : ''} and the guide's advice:`,
     lines.join('\n'),
   ]
+  if (open) {
+    const effects = (open.effects ?? []).filter((e) => e.long)
+    parts.push(
+      `The dialog is open now.${effects.length ? ` What its steps say they will do with what it holds:\n${effects.map((e) => `- ${e.title}: ${flat(e.long)}`).join('\n')}` : ''}`,
+    )
+  }
   if (notes.length) parts.push(`The guide's notes on it:\n${notes.join('\n')}`)
   if (other.length) parts.push(`Other values this project's last run used:\n${other.map((o) => `- ${o}`).join('\n')}`)
   if (!last) parts.push('No project is open, so there is no last run.')

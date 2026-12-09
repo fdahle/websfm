@@ -23,6 +23,7 @@ export default {
     systemInfo: 'Read the system info',
     failed: 'A look-up failed ({tool})',
     proposalRefused: 'A proposed command was not valid',
+    suggestionRefused: 'Suggested settings were not valid',
   },
   // A console command the assistant proposes, as a card in its answer.
   proposal: {
@@ -33,6 +34,30 @@ export default {
     dismissTitle: 'Leave it; the assistant hears so with your next question',
     ran: 'Ran in the console: its result is in the log.',
     dismissed: 'Dismissed.',
+  },
+  // A processing dialog's Suggest… (beside Presets ▾) and the card of settings it suggests.
+  suggest: {
+    button: 'Suggest…',
+    buttonTitle: 'Ask the assistant which settings suit this project. It fills in nothing until you apply them.',
+    needSetup: 'Set up the assistant first: Settings ▸ Assistant',
+    busy: 'The assistant is answering in the chat; wait for it',
+    question: 'Suggest settings for {title} ({op}) for this project.',
+    heading: 'Suggested settings for {title}',
+    apply: 'Apply',
+    applyTitle: 'Fill the ticked settings into the dialog. Nothing runs until you press its Run.',
+    discard: 'Discard',
+    discardTitle: 'Keep the dialog as it is; the assistant hears so with your next question',
+    applied: '{n, plural, one {# setting filled into the dialog.} other {# settings filled into the dialog.}}',
+    discarded: 'Discarded.',
+    done: 'Already applied or discarded',
+    openFirst: 'Open {title} to apply them',
+    noneTicked: 'Tick a setting to apply',
+    again: 'Ask again',
+    againTitle: 'Ask for new suggestions, for the settings the dialog holds now',
+    inChat: 'The conversation goes on in the chat (Other ▸ Assistant).',
+    auto: 'Auto',
+    on: 'On',
+    off: 'Off',
   },
   // A provider's name in the list, when it is not a company's name.
   provider: {

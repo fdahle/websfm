@@ -1,9 +1,11 @@
 <script setup>
 // The dialog header's Presets ▾ (composables/useDialogSettings.js): apply or delete a
-// saved preset, save the current settings as one, or reset to the defaults.
+// saved preset, save the current settings as one, or reset to the defaults. Beside it,
+// while the assistant is on, Suggest… asks it for settings that suit the project.
 import { computed, ref, nextTick, onBeforeUnmount } from 'vue'
 import { t } from '../../../composables/useI18n.js'
 import { confirmDialog } from '../../../composables/useConfirmations.js'
+import SuggestSettings from './SuggestSettings.vue'
 
 // `dialog`: what useDialogSettings returned.
 const props = defineProps({ dialog: { type: Object, required: true } })
@@ -56,94 +58,102 @@ function onEscape(e) {
 </script>
 
 <template>
-  <div ref="root" class="presets" @keydown.esc="onEscape">
-    <button
-      class="presets-button"
-      type="button"
-      :aria-expanded="open"
-      :title="
-        source === 'last'
-          ? t('dialog.presets.titleLast')
-          : source
-            ? t('dialog.presets.titleNamed', { name: source })
-            : t('dialog.presets.title')
-      "
-      @click="toggle"
-    >
-      {{
-        source === 'last'
-          ? t('dialog.presets.buttonLast')
-          : source
-            ? t('dialog.presets.buttonNamed', { name: source })
-            : t('dialog.presets.button')
-      }}
-    </button>
-    <div v-if="open" class="presets-panel" role="menu">
-      <ul v-if="presets.length" class="presets-list">
-        <li v-for="p in presets" :key="p.name">
-          <button
-            type="button"
-            role="menuitem"
-            class="presets-item"
-            @click="
-              () => {
-                emit('apply', p.name)
-                open = false
-              }
-            "
-          >
-            {{ p.name }}
-          </button>
-          <button
-            type="button"
-            class="presets-delete"
-            :title="t('dialog.presets.delete', { name: p.name })"
-            @click="confirmDelete(p.name)"
-          >
-            ×
-          </button>
-        </li>
-      </ul>
-      <p v-else class="presets-empty">{{ t('dialog.presets.none') }}</p>
-      <form class="presets-save" @submit.prevent="save">
-        <input
-          ref="input"
-          v-model="name"
-          type="text"
-          maxlength="60"
-          :placeholder="t('dialog.presets.namePlaceholder')"
-        />
-        <button
-          type="submit"
-          class="btn"
-          :disabled="!name.trim()"
-          :title="name.trim() ? null : t('dialog.presets.typeName')"
-        >
-          {{ t('dialog.presets.save') }}
-        </button>
-      </form>
+  <div class="presets-bar">
+    <SuggestSettings v-if="dialog.op" :op="dialog.op" />
+    <div ref="root" class="presets" @keydown.esc="onEscape">
       <button
+        class="presets-button"
         type="button"
-        role="menuitem"
-        class="presets-item"
-        @click="
-          () => {
-            emit('reset')
-            open = false
-          }
+        :aria-expanded="open"
+        :title="
+          source === 'last'
+            ? t('dialog.presets.titleLast')
+            : source
+              ? t('dialog.presets.titleNamed', { name: source })
+              : t('dialog.presets.title')
         "
+        @click="toggle"
       >
-        {{ t('dialog.presets.reset') }}
+        {{
+          source === 'last'
+            ? t('dialog.presets.buttonLast')
+            : source
+              ? t('dialog.presets.buttonNamed', { name: source })
+              : t('dialog.presets.button')
+        }}
       </button>
+      <div v-if="open" class="presets-panel" role="menu">
+        <ul v-if="presets.length" class="presets-list">
+          <li v-for="p in presets" :key="p.name">
+            <button
+              type="button"
+              role="menuitem"
+              class="presets-item"
+              @click="
+                () => {
+                  emit('apply', p.name)
+                  open = false
+                }
+              "
+            >
+              {{ p.name }}
+            </button>
+            <button
+              type="button"
+              class="presets-delete"
+              :title="t('dialog.presets.delete', { name: p.name })"
+              @click="confirmDelete(p.name)"
+            >
+              ×
+            </button>
+          </li>
+        </ul>
+        <p v-else class="presets-empty">{{ t('dialog.presets.none') }}</p>
+        <form class="presets-save" @submit.prevent="save">
+          <input
+            ref="input"
+            v-model="name"
+            type="text"
+            maxlength="60"
+            :placeholder="t('dialog.presets.namePlaceholder')"
+          />
+          <button
+            type="submit"
+            class="btn"
+            :disabled="!name.trim()"
+            :title="name.trim() ? null : t('dialog.presets.typeName')"
+          >
+            {{ t('dialog.presets.save') }}
+          </button>
+        </form>
+        <button
+          type="button"
+          role="menuitem"
+          class="presets-item"
+          @click="
+            () => {
+              emit('reset')
+              open = false
+            }
+          "
+        >
+          {{ t('dialog.presets.reset') }}
+        </button>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.presets {
-  position: relative;
+.presets-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-left: auto;
   margin-right: 8px;
+}
+.presets {
+  position: relative;
 }
 .presets-button {
   font-size: 12px;
