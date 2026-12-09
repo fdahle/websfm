@@ -6,8 +6,9 @@
 // The turn itself is core/assistant/conversation.js; this module holds the settings, the
 // chat, the provider's SDK client (loaded on the first question, so it stays out of the
 // app's entry chunk) and the sources the tools read: the console's lines, the project
-// summary (Other ▸ Project Summary), the help, the methods document and the internal
-// tuning values (Debug ▸ Flags). The requests go from this browser straight to the
+// summary (Other ▸ Project Summary), the help, the methods document, the internal
+// tuning values (Debug ▸ Flags), the dialogs' last-run settings, the tables of photos,
+// sensors and GCPs (assistantProjectData.js) and System info. The requests go from this browser straight to the
 // provider's API; WebSfM has no server in between.
 //
 // The keys live in this browser's localStorage only, one per provider ('machine' in
@@ -41,6 +42,10 @@ import { useLog } from './useLog.js'
 import { t, useI18n } from './useI18n.js'
 import { useQualityReport } from './useQualityReport.js'
 import { useProjectsStore } from '../stores/useProjectsStore.js'
+import { savedDialogSettings } from './useDialogSettings.js'
+import { assistantProjectData } from './assistantProjectData.js'
+import { collectSystemInfo } from '../utils/systemInfo.js'
+import { systemSummaryText } from '../core/systemSummary.js'
 
 // Each provider's SDK, loaded on its first question. Written out one by one: the bundler
 // makes a chunk only of an import it can read.
@@ -293,6 +298,15 @@ export function useAssistant() {
       const docs = await loadDocs()
       const overrides = Object.fromEntries(Object.keys(TUNING_GROUPS).map((g) => [g, tuningOverrides(g)]))
       return { entries: tuningEntries(), help: docs.tuningHelp, groups: TUNING_GROUPS, overrides }
+    },
+    async dialogs() {
+      return projects.currentProjectId ? savedDialogSettings() : null
+    },
+    async projectData(table) {
+      return projects.currentProjectId ? assistantProjectData(table) : {}
+    },
+    async system() {
+      return systemSummaryText(await collectSystemInfo({ project: projects.currentProject ?? null }))
     },
   }
 

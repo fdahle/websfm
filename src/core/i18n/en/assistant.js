@@ -13,6 +13,14 @@ export default {
     readHelp: 'Read the help: {title}',
     readMethods: 'Read the methods: {title}',
     readTuning: 'Read the internal tuning values',
+    readSettings: 'Read the settings: {title}',
+    listSettings: 'Listed the dialogs with settings',
+    readPhotos: '{n, plural, one {Read # photo row} other {Read # photo rows}}',
+    readSensors: '{n, plural, one {Read # sensor row} other {Read # sensor rows}}',
+    readGcps: '{n, plural, one {Read # GCP row} other {Read # GCP rows}}',
+    consoleHelp: 'Read the console’s command list',
+    consoleHelpTopic: 'Read the console’s help on “{topic}”',
+    systemInfo: 'Read the system info',
     failed: 'A look-up failed ({tool})',
   },
   // A provider's name in the list, when it is not a company's name.
@@ -162,8 +170,12 @@ export default {
         'Each question goes from this browser straight to the provider of the model chosen in the chat, or to the ' +
         'server you named; WebSfM has no server in between. To answer, the assistant may send:',
       question: 'your questions and the conversation so far;',
-      log: 'lines of the log, which can name photos, products and control points, and hold coordinates;',
+      log: 'lines of the log, which can name photos, products and GCPs, and hold coordinates;',
       summary: 'the project summary: counts, settings, accuracy figures and the photos it flags;',
+      tables:
+        'tables of the photos, sensors and GCPs: names, sizes, counts, calibration and residuals, whether a photo has GPS (not its position);',
+      settings: 'the settings of a dialog and those its last run in this project used;',
+      system: 'this computer’s system info: browser, system, GPU, cores, memory and storage;',
       help: 'WebSfM’s help and methods text, and its internal tuning values with those you changed (Debug ▸ Flags).',
       never: 'Never photos, point clouds, meshes, rasters or other files.',
       privacy: '{provider}’s <privacy>privacy policy</privacy> applies to what is sent to it.',

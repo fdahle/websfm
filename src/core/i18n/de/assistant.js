@@ -11,6 +11,14 @@ export default {
     readHelp: 'Hilfe gelesen: {title}',
     readMethods: 'Methoden gelesen: {title}',
     readTuning: 'Interne Tuning-Werte gelesen',
+    readSettings: 'Einstellungen gelesen: {title}',
+    listSettings: 'Dialoge mit Einstellungen aufgelistet',
+    readPhotos: '{n, plural, one {# Fotozeile gelesen} other {# Fotozeilen gelesen}}',
+    readSensors: '{n, plural, one {# Sensorzeile gelesen} other {# Sensorzeilen gelesen}}',
+    readGcps: '{n, plural, one {# GCP-Zeile gelesen} other {# GCP-Zeilen gelesen}}',
+    consoleHelp: 'Befehlsliste der Konsole gelesen',
+    consoleHelpTopic: 'Konsolenhilfe zu „{topic}“ gelesen',
+    systemInfo: 'Systeminformationen gelesen',
     failed: 'Ein Nachschlagen ist fehlgeschlagen ({tool})',
   },
   provider: {
@@ -163,8 +171,12 @@ export default {
         'Server, den Sie eingetragen haben; WebSfM hat keinen Server dazwischen. Für die Antwort kann der ' +
         'Assistent senden:',
       question: 'Ihre Fragen und das bisherige Gespräch;',
-      log: 'Zeilen des Protokolls, die Fotos, Produkte und Passpunkte nennen und Koordinaten enthalten können;',
+      log: 'Zeilen des Protokolls, die Fotos, Produkte und GCPs nennen und Koordinaten enthalten können;',
       summary: 'die Projektübersicht: Anzahlen, Einstellungen, Genauigkeitswerte und die Fotos, die sie hervorhebt;',
+      tables:
+        'Tabellen der Fotos, Sensoren und GCPs: Namen, Größen, Anzahlen, Kalibrierung und Residuen, ob ein Foto GPS hat (nicht seine Position);',
+      settings: 'die Einstellungen eines Dialogs und die, mit denen sein letzter Lauf in diesem Projekt lief;',
+      system: 'die Systeminformationen dieses Rechners: Browser, System, GPU, Kerne, Speicher und Ablage;',
       help: 'die Hilfe- und Methodentexte von WebSfM und seine internen Tuning-Werte mit denen, die Sie geändert haben (Debug ▸ Flags).',
       never: 'Nie Fotos, Punktwolken, Meshes, Raster oder andere Dateien.',
       privacy: 'Für das an {provider} Gesendete gilt dessen <privacy>Datenschutzerklärung</privacy>.',

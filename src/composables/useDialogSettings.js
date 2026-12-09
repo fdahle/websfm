@@ -152,3 +152,11 @@ export async function lastDialogSettings(op, defaults) {
   const data = await readLast(projectId).catch(() => ({}))
   return normalizeSettings(data?.[op] ?? {}, defaults).settings
 }
+
+// The open project's saved dialog settings, { op: { key: value } } (only what differed
+// from the defaults), for the assistant's read_settings; {} when there are none.
+export async function savedDialogSettings() {
+  const projectId = useProjectsStore().currentProjectId
+  if (!projectId) return {}
+  return { ...(await readLast(projectId).catch(() => ({}))) }
+}

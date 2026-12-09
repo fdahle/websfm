@@ -1,16 +1,18 @@
 ---
 id: assistant
 title: Assistant
-summary: Ask about your project, a run, a warning or a setting in a chat. It reads the log, the project summary and the help, with your own API key from an AI provider, and changes nothing.
+summary: Ask about your project, a run, a warning or a setting in a chat. It reads the log, the project's figures, the dialogs' settings and the help, with your own API key from an AI provider, and changes nothing.
 category: Check and troubleshoot
 order: 111
 ---
 The assistant answers questions in a chat at the right of the window: did the last run
 go well, why were photos left out of the sparse model, what a warning means, which
 settings suit the project. To answer, it reads the console's log, the project summary
-(the [Quality Report](guide:quality-report)'s figures), this help, the description of the
-methods WebSfM uses and the internal tuning values (Debug ▸ Flags), and it shows each
-thing it read as a line in its answer. It can only read: it never changes the project,
+and the tables behind it (the [Quality Report](guide:quality-report)'s figures for each
+photo, sensor and GCP), a dialog's settings with their defaults and the values its last
+run in this project used, this help, the console's commands, the description of the
+methods WebSfM uses, the internal tuning values (Debug ▸ Flags) and System info. It
+shows each thing it read as a line in its answer. It can only read: it never changes the project,
 runs a step or changes a setting, but tells you where to do so.
 
 It is off until you turn it on, and it uses your own API key: the provider bills you for
@@ -47,9 +49,11 @@ poorly.
 ## What is sent
 Each question goes from this browser straight to the provider of the model chosen in the
 chat, or to the server you named; WebSfM has no server in between. With it go the conversation so far and what the
-assistant reads: lines of the log (which can name photos, products and control points
-and hold coordinates), the project summary, help and methods text, and the internal
-tuning values with any you changed. Photos, point clouds, meshes, rasters and other
+assistant reads: lines of the log (which can name photos, products and GCPs and hold
+coordinates), the project summary, tables of the photos, sensors and GCPs (names, sizes,
+counts, calibration and residuals; whether a photo has GPS, not its position), a dialog's
+settings, help and methods text, the internal tuning values with any you changed, and
+System info (browser, system, GPU, cores, memory and storage). Photos, point clouds, meshes, rasters and other
 files are never sent. **New chat** starts over, and opening another project starts a new chat. When you switch
 to another provider in the middle of a conversation, the conversation so far goes to that
 provider with the next question.

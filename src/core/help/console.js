@@ -224,16 +224,22 @@ function usage(cmd, log) {
   for (const u of cmd.usage ?? [cmd.name]) log(`Usage: ${u}`, 'warn')
 }
 
+/**
+ * What `help <topic>` prints, for the console and the assistant's console_help: no topic,
+ * the overview; `run <stage>`, the stage's settings; a command, its usage; a tab or an
+ * Edit noun, its commands. → lines, or null for an unknown topic.
+ */
+export function consoleHelpLines(topic = '') {
+  const t = String(topic ?? '').trim()
+  if (!t) return ['Commands (type "help <command>" for its usage):', ...helpLines()]
+  const stage = t.match(/^run\s+(\S+)$/i)
+  return stage ? runStageHelp(stage[1]) : getCommand(t) ? helpFor(t) : helpLines(t)
+}
+
 const VERB_HANDLERS = {
   help(rest, env, log) {
     const topic = rest.trim()
-    if (!topic) {
-      log('Commands (type "help <command>" for its usage):')
-      for (const l of helpLines()) log(l)
-      return
-    }
-    const stage = topic.match(/^run\s+(\S+)$/i)
-    const lines = stage ? runStageHelp(stage[1]) : getCommand(topic) ? helpFor(topic) : helpLines(topic)
+    const lines = consoleHelpLines(topic)
     if (!lines) {
       log(`No such command or tab: ${topic}`, 'error')
       return

@@ -1156,6 +1156,9 @@ function keepValid(e, set, stored) {
               <li>{{ t('assistant.settings.sent.question') }}</li>
               <li>{{ t('assistant.settings.sent.log') }}</li>
               <li>{{ t('assistant.settings.sent.summary') }}</li>
+              <li>{{ t('assistant.settings.sent.tables') }}</li>
+              <li>{{ t('assistant.settings.sent.settings') }}</li>
+              <li>{{ t('assistant.settings.sent.system') }}</li>
               <li>{{ t('assistant.settings.sent.help') }}</li>
             </ul>
             <span class="setting-desc">{{ t('assistant.settings.sent.never') }}</span>
