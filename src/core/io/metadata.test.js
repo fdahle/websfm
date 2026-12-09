@@ -100,6 +100,17 @@ describe('normalizeExifMetadata', () => {
       cameraOrientationSource: 'exif-opk',
     })
   })
+
+  // A camera without a fix writes 0, 0; read as a position, it puts the photos in the
+  // Gulf of Guinea, and every search for them there comes back empty.
+  it('reads a GPS position, and none from 0, 0', () => {
+    expect(normalizeExifMetadata({ latitude: 48, longitude: 9 })).toMatchObject({ gpsLat: 48, gpsLon: 9 })
+    expect(normalizeExifMetadata({ latitude: 0, longitude: 9 })).toMatchObject({ gpsLat: 0, gpsLon: 9 })
+    expect(normalizeExifMetadata({ latitude: 0, longitude: 0, GPSAltitude: 0 })).toMatchObject({
+      gpsLat: null,
+      gpsLon: null,
+    })
+  })
 })
 
 describe('bandMetadata', () => {

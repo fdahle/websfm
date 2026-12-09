@@ -4,6 +4,7 @@
 import { isGeographic, metresToCrsUnits, transform } from '../crs.js'
 import { opkMatrix, opkFromMatrix } from '../footprint.js'
 import { REFERENCE_ACCURACY_DEFAULTS } from '../defaults.user.js'
+import { exifLonLat } from './gpsTag.js'
 
 export const EXIF_GPS_DEFAULT_HORIZONTAL_ACCURACY = REFERENCE_ACCURACY_DEFAULTS.exifHorizontalM
 export const EXIF_GPS_DEFAULT_VERTICAL_ACCURACY = REFERENCE_ACCURACY_DEFAULTS.exifVerticalM
@@ -49,10 +50,9 @@ function orientationInProject(raw, grid) {
 export function exifPoseFromMetadata(meta = {}) {
   // An image carries `meta: null` from createImage until extraction resolves,
   // and a default parameter only fills in for `undefined` — so guard explicitly.
-  if (!meta || !finite(meta.gpsLat) || !finite(meta.gpsLon)) return null
-  const lat = Number(meta.gpsLat),
-    lon = Number(meta.gpsLon)
-  if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null
+  const lonLat = exifLonLat(meta)
+  if (!lonLat) return null
+  const [lon, lat] = lonLat
 
   let altitude = finite(meta.gpsAlt) ? Number(meta.gpsAlt) : null
   // EXIF GPSAltitudeRef: 0 = above sea level, 1 = below. Some decoders already

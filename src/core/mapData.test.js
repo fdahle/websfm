@@ -30,11 +30,12 @@ describe('gpsImagesOf', () => {
     { id: 'a', meta: { gpsLat: 1, gpsLon: 2 } },
     { id: 'b', meta: { gpsLat: 1 } },
     { id: 'c' },
-    { id: 'd', meta: { gpsLat: 0, gpsLon: 0 } },
+    { id: 'd', meta: { gpsLat: 0, gpsLon: 5 } },
     { id: 'e', meta: { gpsLat: 3, gpsLon: 4 } },
+    { id: 'f', meta: { gpsLat: 0, gpsLon: 0 } },
   ]
 
-  it('keeps images with both GPS coordinates (0 counts)', () => {
+  it('keeps images with both GPS coordinates (one at 0 counts; 0, 0 is a camera without a fix)', () => {
     expect(gpsImagesOf(images, []).map((i) => i.id)).toEqual(['a', 'd', 'e'])
   })
 

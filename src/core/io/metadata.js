@@ -1,5 +1,6 @@
 import exifr from 'exifr'
 import { filmScannerOf } from './scanners.js'
+import { exifLonLat } from './gpsTag.js'
 
 const normalizedTag = (key) =>
   String(key)
@@ -211,6 +212,10 @@ export function opkForOrientation(opk, orientation) {
 }
 
 export function normalizeExifMetadata(e = {}, dims = null, fileSize = null) {
+  const gps = exifLonLat({
+    gpsLat: e.latitude ?? metadataNumber(e, ['GPSLatitude']),
+    gpsLon: e.longitude ?? metadataNumber(e, ['GPSLongitude']),
+  })
   const horizontalAccuracy = metadataNumber(e, ['GPSHPositioningError', 'HorizontalPositioningError', 'GPSXYAccuracy'])
   // Longitude/easting and latitude/northing standard deviations. DJI RTK XMP
   // uses RtkStdLon/RtkStdLat/RtkStdHgt; other vendors use the longer aliases.
@@ -273,8 +278,9 @@ export function normalizeExifMetadata(e = {}, dims = null, fileSize = null) {
     // Colour channels (TIFF SamplesPerPixel; null when the file does not say): a
     // greyscale scan has one, a sign of film (core/sensors/filmGuess.js).
     channels: tagNumber(e.SamplesPerPixel) ?? null,
-    gpsLat: e.latitude ?? metadataNumber(e, ['GPSLatitude']) ?? null,
-    gpsLon: e.longitude ?? metadataNumber(e, ['GPSLongitude']) ?? null,
+    // null without a usable fix (exifLonLat): a camera without one writes 0, 0.
+    gpsLat: gps?.[1] ?? null,
+    gpsLon: gps?.[0] ?? null,
     gpsAlt: e.GPSAltitude ?? metadataNumber(e, ['AbsoluteAltitude']) ?? null,
     // exifr hands this byte back as a 1-element Uint8Array view (see below).
     gpsAltRef: scalarTag(e.GPSAltitudeRef),

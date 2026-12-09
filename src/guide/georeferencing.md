@@ -197,6 +197,13 @@ Click one to see its whole tile with a box on the part that will be read; **Fetc
 imports that part as a reference orthophoto with σ XY 8 m. Prefer a scene from the
 same season as the photos.
 
+The **Area** line says what the search area comes from, its size and where its centre
+is: check it when nothing is found. A search that lists no scene says why: either the
+area has scenes, only none under **Max cloud** or between the dates, or Sentinel-2 has
+none of it at all, which means the area is in the wrong place (Sentinel-2 images land
+and coastal waters, not the open sea). A GPS tag of 0, 0, which a camera writes without
+a fix, does not count as a position.
+
 ## Max cloud
 <!-- param: sentinel2Cloud  default: 20 -->
 The most cloud a scene may have to be listed, in percent of its whole 110 km tile.

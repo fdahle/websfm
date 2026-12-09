@@ -10,6 +10,9 @@ import {
   s2RasterName,
   s2Attribution,
   windowOnTile,
+  bboxCentre,
+  bboxSizeKm,
+  windowAcrossKm,
 } from './sentinel2.js'
 
 // The shape of an Earth Search v1 item (trimmed from a real answer over Neko Harbour).
@@ -58,6 +61,31 @@ describe('s2SearchBody', () => {
     expect(s2SearchBody({ bbox: [], from: '2020-01-01', to: '2021-02-03' }).datetime).toBe(
       '2020-01-01T00:00:00Z/2021-02-03T23:59:59Z',
     )
+  })
+
+  it('asks for every scene over the box without a cloud limit', () => {
+    const b = s2SearchBody({ bbox: [1, 2, 3, 4], maxCloud: null, limit: 1 })
+    expect(b.query).toBeUndefined()
+    expect(b.limit).toBe(1)
+  })
+})
+
+describe('the area on the ground', () => {
+  it('has its centre and its size in km, narrower east-west away from the equator', () => {
+    expect(bboxCentre([4, 52, 5, 53])).toEqual([4.5, 52.5])
+    const eq = bboxSizeKm([0, -0.5, 1, 0.5])
+    expect(eq.width).toBeCloseTo(111.32, 1)
+    expect(eq.height).toBeCloseTo(111.32, 1)
+    // At 60° a degree of longitude is half as long.
+    expect(bboxSizeKm([0, 59.99, 1, 60.01]).width).toBeCloseTo(55.66, 1)
+  })
+
+  it('reads a window as wide as the larger side plus its margin on both sides', () => {
+    // About 11.1 km × 1.1 km: a quarter of 11.1 km each side, above the 1 km floor.
+    const box = [0, 0, 0.1, 0.01]
+    expect(windowAcrossKm(box)).toBeCloseTo(1.5 * 11.132, 2)
+    // A small area gets the 1 km floor on each side.
+    expect(windowAcrossKm([0, 0, 0.001, 0.001])).toBeCloseTo(0.111 + 2, 2)
   })
 })
 

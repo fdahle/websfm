@@ -24,6 +24,7 @@ import readText from './readText.js'
 import rebuild from './rebuild.js'
 import report from './report.js'
 import ribbon from './ribbon.js'
+import sentinel2 from './sentinel2.js'
 import settings from './settings.js'
 import sidebar from './sidebar.js'
 import view3d from './view3d.js'
@@ -54,6 +55,7 @@ export default {
   rebuild,
   report,
   ribbon,
+  sentinel2,
   settings,
   sidebar,
   sparse,

@@ -24,6 +24,7 @@ describe('exifPoseFromMetadata', () => {
     expect(exifPoseFromMetadata({ gpsLat: 1, gpsLon: 2 }).altitude).toBeNull()
     expect(exifPoseFromMetadata({ gpsLat: 91, gpsLon: 2 })).toBeNull()
     expect(exifPoseFromMetadata({ gpsLat: null, gpsLon: 2 })).toBeNull()
+    expect(exifPoseFromMetadata({ gpsLat: 0, gpsLon: 0 })).toBeNull()
   })
 
   // A freshly added image carries meta: null until extraction resolves, and the

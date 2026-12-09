@@ -19,6 +19,7 @@ import { vectorMapLayers } from '../core/products/vectorLayers.js'
 import { IMAGE_LAYER_ID, imageOverlayItems } from '../core/products/imageOverlay.js'
 import { photoGridBuilder } from '../core/products/photoGrid.js'
 import { MAP_TARGET_ID, mapMeasureRecord } from '../core/products/measurementRecord.js'
+import { hasExifGps } from '../core/io/gpsTag.js'
 
 // What the 2D map shows, in which frame (CLAUDE.md ▸ map raster layers).
 //
@@ -56,7 +57,7 @@ export function useMapProducts() {
   const hasCrsContent = computed(
     () =>
       recon.currentFrameSignature?.source === 'georef' ||
-      imagesStore.images.some((img) => img.meta?.gpsLat != null) ||
+      imagesStore.images.some((img) => hasExifGps(img.meta)) ||
       posesStore.poses.some((p) => p.enabled !== false) ||
       gcpsStore.gcps.some((g) => Number.isFinite(g.x) && Number.isFinite(g.y)) ||
       external.mapRasters.length > 0,

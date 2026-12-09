@@ -35,6 +35,7 @@ import {
   polygonSetPoints,
 } from '../core/sfm/referenceMatch.js'
 import { worldToPixel } from '../core/io/rasterSample.js'
+import { exifLonLat, hasExifGps } from '../core/io/gpsTag.js'
 import { makePinholeToMark, makeFrameModelResolver } from '../core/sfm/displayFrame.js'
 import { ensureProjection, transform, isGeographic, metresToCrsUnits } from '../core/crs.js'
 
@@ -67,9 +68,7 @@ export function searchAreaPlan(searchSetId = null) {
     if (fs.kind !== 'lines')
       for (const fp of fs.footprints || [])
         if (ids.has(fp.imageId) && fp.rings?.[0]?.length) withFootprint.add(fp.imageId)
-  const gps = registered.filter(
-    (im) => Number.isFinite(Number(im.meta?.gpsLon)) && Number.isFinite(Number(im.meta?.gpsLat)),
-  )
+  const gps = registered.filter((im) => hasExifGps(im.meta))
   const crs = projects.currentCrs
   const counts = {
     footprintImages: withFootprint.size,
@@ -86,7 +85,10 @@ export function searchAreaPlan(searchSetId = null) {
 }
 
 // The search area's outline as searchAreaPlan says, in world coordinates:
-// → { points, crs, source } (source words it for the log), or null (no area known).
+// → { points, crs, source, kind, name } (source words it for the log; kind is
+// searchAreaPlan's source, name the polygon layer's), or null (no area known).
+// Throws when the chosen polygon layer is in a project without a CRS: its
+// coordinates say nothing about where on the ground it lies.
 export async function searchAreaPoints(searchSetId = null) {
   const crs = useProjectsStore().currentCrs,
     ortho = useReconstructionStore().ortho
@@ -94,6 +96,11 @@ export async function searchAreaPoints(searchSetId = null) {
   let out = null
   switch (plan.source) {
     case 'manual':
+      if (!crs || crs === 'local')
+        throw new Error(
+          `The polygons of "${plan.set.name}" are in local coordinates, which do not say where on the ground ` +
+            'they lie. Set the project CRS first, or choose Auto as the search area.',
+        )
       out = { points: polygonSetPoints(plan.set), crs, source: `the polygons of "${plan.set.name}"` }
       break
     case 'ortho': {
@@ -117,13 +124,14 @@ export async function searchAreaPoints(searchSetId = null) {
       break
     case 'gps':
       out = {
-        points: gpsSearchOutline(plan.gps.map((im) => [Number(im.meta.gpsLon), Number(im.meta.gpsLat)])),
+        points: gpsSearchOutline(plan.gps.map((im) => exifLonLat(im.meta))),
         crs: 'EPSG:4326',
         source: "the photos' GPS positions",
       }
   }
-  if (out) await ensureProjection(out.crs)
-  return out
+  if (!out) return null
+  await ensureProjection(out.crs)
+  return { ...out, kind: plan.source, name: plan.set?.name ?? '' }
 }
 
 // Where in the reference to look, in reference pixels: → { region, source } (region
@@ -186,12 +194,10 @@ async function orthoPrior(ortho, cloud, refRaster) {
     const [x, y] = frame.fromSfm(cameraCenter(cam))
     return [(x - ortho.originX) / ortho.gsd, (ortho.originY - y) / ortho.gsd]
   }
-  const withGps = registered.filter(
-    (im) => Number.isFinite(Number(im.meta?.gpsLon)) && Number.isFinite(Number(im.meta?.gpsLat)),
-  )
+  const withGps = registered.filter((im) => hasExifGps(im.meta))
   if (withGps.length >= 3) {
     const q = await toRef(
-      withGps.map((im) => [Number(im.meta.gpsLon), Number(im.meta.gpsLat)]),
+      withGps.map((im) => exifLonLat(im.meta)),
       'EPSG:4326',
     )
     const m = fit(
