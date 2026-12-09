@@ -33,7 +33,7 @@ import { createTrackStore, makeImageIds } from './trackStore.js'
 import { scorePairAgreement, PAIR_UNSCORED } from './pairAgreement.js'
 import { resolveScaledPx } from '../scaleContext.js'
 import { hasKp, kpX, kpY } from './keypointSet.js'
-import { registrationOutliers, deregisterCamera } from './registrationCheck.js'
+import { registrationOutliers, deregisterCamera, recheckVerdicts } from './registrationCheck.js'
 import { estimateFocalsFromPairs } from './focalFromPairs.js'
 import { isFisheyeModel } from './distortion.js'
 import { numStats, fmtStats, modelResiduals as residualsOf, trackHist } from './modelStats.js'
@@ -69,7 +69,7 @@ function projDepth(P, x, y, z) {
 }
 
 // Score, take out, re-register, re-check (see the call site). Returns the run record:
-// { median, limit, flagged: [{ name, px }], readmitted: [name], dropped: [name] }.
+// { median, limit, flagged: [{ name, px, overruled?, scored? }], readmitted: [name], dropped: [name] }.
 async function recheckRegistrations({
   protect = null,
   cfg,
@@ -83,6 +83,7 @@ async function recheckRegistrations({
   imageByUuid,
   log,
   runBundleAdjust,
+  lastSolve,
   reregister,
 }) {
   const check = () =>
@@ -93,6 +94,17 @@ async function recheckRegistrations({
       ids,
       scale: cfg.detectScaleFactor ?? 1,
       cfg: cfg.registrationCheck,
+      // The pair check's own test (pairAgreement.js), on each camera's strongest pairs.
+      agreement: {
+        pointsOf: (u) => {
+          const img = ids.img(u)
+          return (kp) => tracks.pointAt(img, kp)
+        },
+        epiTolPx: resolveScaledPx(cfg.pairCheckEpiPx, { factor: cfg.detectScaleFactor }),
+        agreeFrac: cfg.pairCheckAgreeFrac,
+        minSplit: cfg.pairCheckMinSplit,
+        minMatches: cfg.pairCheckMinMatches,
+      },
     })
   const nameOf = (u) => imageByUuid(u)?.name ?? u
   const scored = check()
@@ -101,38 +113,53 @@ async function recheckRegistrations({
   const record = {
     median: first.median,
     limit: first.limit,
-    flagged: first.flagged.map((f) => ({ name: nameOf(f.uuid), px: f.px })),
+    flagged: first.flagged.map((f) => ({
+      name: nameOf(f.uuid),
+      px: f.px,
+      ...(f.reason === 'overruled' ? { overruled: f.overruled, scored: f.scored } : {}),
+    })),
     readmitted: [],
     dropped: [],
   }
+  const off = first.flagged.filter((f) => f.reason === 'epipolar').length
+  const overruled = first.flagged.length - off
   log(
     `Registration check — ${pluralize(first.scores.size, 'camera')} against their strongest verified pairs: median ` +
-      `${first.median.toFixed(2)}px, limit ${first.limit.toFixed(1)}px, ${pluralize(first.flagged.length, 'outlier')}`,
+      `${first.median.toFixed(2)}px, limit ${first.limit.toFixed(1)}px, ${pluralize(off, 'outlier')}` +
+      (overruled ? `, ${pluralize(overruled, 'camera')} whose strongest pairs the model overrules` : ''),
     first.flagged.length ? 'warn' : 'info',
     'Sparse',
   )
   if (!first.flagged.length || cameras.size - first.flagged.length < 2) return record
-  for (const { uuid, px } of first.flagged) {
-    const gone = deregisterCamera({ uuid, cameras, registeredUuids, tracks, ids })
+  for (const f of first.flagged) {
+    const gone = deregisterCamera({ uuid: f.uuid, cameras, registeredUuids, tracks, ids })
+    const why =
+      f.reason === 'overruled'
+        ? `${f.overruled} of its ${f.scored} strongest pairs disagree with the model`
+        : `disagrees with its pairs by ${f.px.toFixed(1)}px`
     log(
-      `  ${nameOf(uuid)} disagrees with its pairs by ${px.toFixed(1)}px — taken out of the model ` +
+      `  ${nameOf(f.uuid)} ${why} — taken out of the model ` +
         `(${pluralize(gone, 'point')} only it supported) for re-registration`,
       'warn',
       'Sparse',
     )
   }
+  // The calibration was solved with these cameras where they sat: solve it again with them
+  // placed anew, freeing the terms the last solve freed (South Building, P1180308 re-placed:
+  // median camera error 0.00577 → 0.00545 with the calibration solved, 0.00537 → 0.0051
+  // in the reversed pair order; 12-08).
+  const calMode = lastSolve?.()?.mode ?? 'none'
   refreshTracks()
   await reregister()
-  await runBundleAdjust('post-check bundle adjustment', cfg.baIterations, 'none', { warm: true })
-  const second = check()
-  const stillBad = new Set(second.flagged.map((f) => f.uuid))
-  for (const { uuid } of first.flagged) {
-    if (!cameras.has(uuid)) record.dropped.push(nameOf(uuid))
-    else if (stillBad.has(uuid)) {
-      deregisterCamera({ uuid, cameras, registeredUuids, tracks, ids })
-      record.dropped.push(nameOf(uuid))
-    } else record.readmitted.push(nameOf(uuid))
-  }
+  await runBundleAdjust('post-check bundle adjustment', cfg.baIterations, calMode, {
+    warm: true,
+    lensSigma: calMode !== 'none',
+  })
+  const verdicts = recheckVerdicts(first.flagged, check().flagged, (u) => cameras.has(u))
+  for (const uuid of verdicts.dropped)
+    if (cameras.has(uuid)) deregisterCamera({ uuid, cameras, registeredUuids, tracks, ids })
+  record.readmitted = verdicts.readmitted.map(nameOf)
+  record.dropped = verdicts.dropped.map(nameOf)
   if (record.dropped.length) {
     refreshTracks()
     await runBundleAdjust('post-check bundle adjustment (outliers left out)', cfg.baIterations, 'none', { warm: true })
@@ -756,6 +783,7 @@ export async function reconstructSingleModel(input, hooks = {}) {
       imageByUuid,
       log,
       runBundleAdjust: bundles.runBundleAdjust,
+      lastSolve: bundles.lastSolve,
       reregister: () => registerImages({ ...registrationCtx, finalSweep: true }),
     })
 

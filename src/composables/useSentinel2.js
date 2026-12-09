@@ -13,29 +13,70 @@ import {
   s2RasterName,
   s2Attribution,
 } from '../core/sentinel2.js'
+import { bboxCentre, bboxSizeKm } from '../core/areaBox.js'
 import { SENTINEL2_DEFAULTS } from '../core/defaults.user.js'
 import { SENTINEL2_TUNING } from '../core/tuning.js'
+import { formatLatLon } from '../core/crsSuggest.js'
+import { pluralize } from '../core/textFormat.js'
 
 // Find GCPs ▸ Sentinel-2 (Sentinel2Modal.vue): the Sentinel-2 L2A scenes over the
 // search area, and one of them fetched as a reference orthophoto (core/sentinel2.js).
 
-// The search area in lon/lat: → { points, bbox, source } or null.
+// The search area in lon/lat: → { points, bbox, source, kind, name } (searchAreaPoints)
+// or null.
 export async function sentinel2Area(searchSetId = null) {
   const area = await searchAreaPoints(searchSetId)
   if (!area?.points.length) return null
   const points = area.crs === 'EPSG:4326' ? area.points : area.points.map((p) => transform(p, area.crs, 'EPSG:4326'))
-  return { points, bbox: lonLatBbox(points), source: area.source }
+  const bbox = lonLatBbox(points)
+  return bbox ? { points, bbox, source: area.source, kind: area.kind, name: area.name } : null
 }
 
-// The scenes over `area` (sentinel2Area), best first (rankScenes).
-export async function searchSentinel2(area, { maxCloud = SENTINEL2_DEFAULTS.maxCloud, from = '', to = '' } = {}) {
+async function askCatalogue(body) {
   const res = await fetch(S2_SEARCH_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(s2SearchBody({ bbox: area.bbox, maxCloud, from, to, limit: SENTINEL2_TUNING.searchLimit })),
+    body: JSON.stringify(body),
   })
   if (!res.ok) throw new Error(`The Sentinel-2 catalogue answered ${res.status} ${res.statusText}`.trim())
-  return rankScenes(s2Scenes(await res.json(), area.bbox))
+  return res.json()
+}
+
+// The scenes over `area` (sentinel2Area), best first (rankScenes): → { scenes, anyScene }.
+// When none match, `anyScene` says whether the catalogue holds any scene over the area
+// at all, whatever its cloud and date (one more query): no means the area is where
+// Sentinel-2 does not image (the open sea), so the area is wrong, not the filters.
+export async function searchSentinel2(
+  area,
+  { maxCloud = SENTINEL2_DEFAULTS.maxCloud, from = '', to = '' } = {},
+  { onLog } = {},
+) {
+  const { bbox } = area
+  const found = await askCatalogue(s2SearchBody({ bbox, maxCloud, from, to, limit: SENTINEL2_TUNING.searchLimit }))
+  const scenes = rankScenes(s2Scenes(found, bbox))
+  let anyScene = true
+  if (!scenes.length) {
+    const filtered = maxCloud < 100 || !!from || !!to
+    const any = filtered ? await askCatalogue(s2SearchBody({ bbox, maxCloud: null, limit: 1 })) : found
+    anyScene = (any?.features?.length ?? 0) > 0
+  }
+  // Where it looked, so a log shows an area in the wrong place (a search with none found).
+  const [lon, lat] = bboxCentre(bbox),
+    { width, height } = bboxSizeKm(bbox)
+  const where =
+    `Sentinel-2 search around ${area.source} (${formatLatLon(lat, lon)}, ${width.toFixed(1)} × ` +
+    `${height.toFixed(1)} km), less than ${maxCloud} % cloud${from || to ? `, ${from || '…'} to ${to || '…'}` : ''}`
+  if (scenes.length) onLog?.(`${where}: ${pluralize(scenes.length, 'scene')}`, 'info', 'Import')
+  else if (anyScene)
+    onLog?.(`${where}: no scene; the area has scenes with more cloud or from other dates`, 'info', 'Import')
+  else
+    onLog?.(
+      `${where}: the catalogue holds no scene of the area at any date. Sentinel-2 images land and coastal ` +
+        'waters, not the open sea: check where the search area is.',
+      'warn',
+      'Import',
+    )
+  return { scenes, anyScene }
 }
 
 // The pixel window of `scene` that a fetch reads over `area` (sceneWindow; throws as it does).

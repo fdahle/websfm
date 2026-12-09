@@ -226,8 +226,11 @@ const drAtEdge = (curve) => (curve.length ? curve[curve.length - 1].dr : null)
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  gap: 12px;
 }
 .sensor-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
@@ -237,6 +240,7 @@ const drAtEdge = (curve) => (curve.length ? curve[curve.length - 1].dr : null)
   color: var(--text-dim);
 }
 .sensor-cams {
+  flex-shrink: 0;
   font-size: 11px;
   color: var(--text-dim);
 }

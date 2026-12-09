@@ -1,20 +1,23 @@
 <script setup>
 // The assistant's chat (Other ▸ Panels ▸ Assistant), docked at the right of the
 // workspace. It answers from the log, the project summary and the help, and shows each
-// look-up as a line, so the user sees what was sent (composables/useAssistant.js). Off,
-// or on but not set up (no key, model or server), it says what is missing and where.
+// look-up as a line, so the user sees what was sent (composables/useAssistant.js). A
+// command it proposes is a card the user runs or dismisses. The
+// picker beside Send chooses the model, among those of every provider with a key; a change applies to
+// the next question, and the conversation goes on. Off, or on but not set up (no key or
+// no model), it says what is missing and where.
 // App gives it its width (the handle on its left edge).
 import { computed, nextTick, ref, watch } from 'vue'
-import { useAssistant } from '../../composables/useAssistant.js'
+import { useAssistant, choiceLabel, providerLabel } from '../../composables/useAssistant.js'
 import { useI18n } from '../../composables/useI18n.js'
 import { useModalsStore } from '../../stores/useModalsStore.js'
 import { useGuideStore } from '../../stores/useGuideStore.js'
 import { useGlossaryStore } from '../../stores/useGlossaryStore.js'
 import { answerHtml } from '../../core/assistant/answerMarkdown.js'
-import { assistantModel } from '../../core/assistant/providers/index.js'
 import I18nText from '../I18nText.vue'
 import Icon from '../Icon.vue'
 import ExperimentalBadge from './ExperimentalBadge.vue'
+import AssistantSuggestionCard from './AssistantSuggestionCard.vue'
 
 const { t, tx } = useI18n()
 const assistant = useAssistant()
@@ -25,7 +28,21 @@ const glossaryStore = useGlossaryStore()
 
 const draft = ref('')
 const scroller = ref(null)
-const modelLabel = computed(() => assistantModel(assistant.provider.value, assistant.model.value)?.label ?? '')
+// The picker's options, grouped by provider; an option's value is its place in the list.
+const groups = computed(() => {
+  const out = []
+  assistant.choices.value.forEach((c, i) => {
+    let g = out[out.length - 1]
+    if (g?.provider !== c.provider) out.push((g = { provider: c.provider, options: [] }))
+    g.options.push({ i, c })
+  })
+  return out
+})
+const chosenIndex = computed(() => assistant.choices.value.indexOf(assistant.choice.value))
+function pick(i) {
+  const c = assistant.choices.value[Number(i)]
+  if (c) assistant.setChoice(c.provider.id, c.model.id)
+}
 const SUGGESTIONS = ['lastRun', 'warnings', 'settings']
 
 function send(text = draft.value) {
@@ -86,7 +103,6 @@ const sendReason = computed(() => (busy.value ? '' : draft.value.trim() ? '' : t
     <header class="head">
       <span class="title">{{ t('assistant.title') }}</span>
       <ExperimentalBadge id="assistant" />
-      <span v-if="ready" class="model" :title="modelLabel">{{ modelLabel }}</span>
       <span class="spacer" />
       <button
         v-if="ready"
@@ -113,10 +129,7 @@ const sendReason = computed(() => (busy.value ? '' : draft.value.trim() ? '' : t
         <p><I18nText k="assistant.panel.off.body" /></p>
       </template>
       <p v-else>
-        <I18nText
-          :k="`assistant.panel.need.${assistant.setupNeed.value}`"
-          :params="{ provider: assistant.provider.value.label }"
-        />
+        <I18nText :k="`assistant.panel.need.${assistant.setupNeed.value}`" />
       </p>
       <button class="btn btn-primary" @click="openSettings">{{ t('assistant.panel.off.open') }}</button>
     </div>
@@ -141,8 +154,33 @@ const sendReason = computed(() => (busy.value ? '' : draft.value.trim() ? '' : t
             <p class="user-text">{{ item.text }}</p>
           </div>
           <div v-else class="msg answer">
+            <span class="who">{{ item.by }}</span>
             <template v-for="(part, j) in item.parts" :key="j">
               <p v-if="part.type === 'tool'" class="tool" :class="{ failed: part.isError }">{{ tx(part.label) }}</p>
+              <AssistantSuggestionCard v-else-if="part.type === 'suggestion'" :part="part" />
+              <!-- A proposed command: it runs only when the user clicks Run, as a typed line. -->
+              <div v-else-if="part.type === 'proposal'" class="proposal" :class="part.status">
+                <span class="proposal-head">{{ t('assistant.proposal.title') }}</span>
+                <code class="proposal-command">{{ part.command }}</code>
+                <p v-if="part.reason" class="proposal-reason">{{ part.reason }}</p>
+                <div v-if="part.status === 'pending'" class="proposal-actions">
+                  <button
+                    class="btn btn-primary"
+                    :title="t('assistant.proposal.runTitle')"
+                    @click="assistant.runProposal(part)"
+                  >
+                    {{ t('assistant.proposal.run') }}
+                  </button>
+                  <button
+                    class="btn"
+                    :title="t('assistant.proposal.dismissTitle')"
+                    @click="assistant.dismissProposal(part)"
+                  >
+                    {{ t('assistant.proposal.dismiss') }}
+                  </button>
+                </div>
+                <p v-else class="proposal-status">{{ t(`assistant.proposal.${part.status}`) }}</p>
+              </div>
               <!-- answerHtml lets no markup of the answer through (core/assistant/answerMarkdown.js). -->
               <div v-else class="answer-text" v-html="answerHtml(part.text)" />
             </template>
@@ -175,7 +213,19 @@ const sendReason = computed(() => (busy.value ? '' : draft.value.trim() ? '' : t
           @keydown="onKey"
         />
         <div class="compose-row">
-          <span class="disclaimer">{{ t('assistant.panel.disclaimer') }}</span>
+          <select
+            class="model-select"
+            :value="chosenIndex"
+            :title="t('assistant.panel.modelTitle', { model: choiceLabel(assistant.choice.value) })"
+            :aria-label="t('assistant.panel.model')"
+            @change="pick($event.target.value)"
+          >
+            <optgroup v-for="g in groups" :key="g.provider.id" :label="providerLabel(g.provider)">
+              <option v-for="o in g.options" :key="o.i" :value="o.i" :title="o.c.model.desc ? t(o.c.model.desc) : null">
+                {{ o.c.model.label }}
+              </option>
+            </optgroup>
+          </select>
           <button v-if="busy" class="btn" :title="t('assistant.panel.stopTitle')" @click="assistant.stop()">
             {{ t('assistant.panel.stop') }}
           </button>
@@ -189,6 +239,7 @@ const sendReason = computed(() => (busy.value ? '' : draft.value.trim() ? '' : t
             {{ t('assistant.panel.send') }}
           </button>
         </div>
+        <p class="disclaimer">{{ t('assistant.panel.disclaimer') }}</p>
       </footer>
     </template>
   </aside>
@@ -214,14 +265,32 @@ const sendReason = computed(() => (busy.value ? '' : draft.value.trim() ? '' : t
   border-bottom: 1px solid var(--panel-border);
 }
 .title {
-  font-weight: 600;
+  /* As the workspace tabs' captions (3D, Map …) it sits beside. */
+  font-weight: 400;
 }
-.model {
-  overflow: hidden;
+.model-select {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: auto;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
   color: var(--text-dim);
-  font-size: 11px;
-  white-space: nowrap;
+  font: inherit;
+  font-size: 12px;
   text-overflow: ellipsis;
+  cursor: pointer;
+}
+.model-select:hover,
+.model-select:focus-visible {
+  border-color: var(--panel-border);
+  color: var(--text);
+}
+.model-select option,
+.model-select optgroup {
+  background: var(--panel);
+  color: var(--text);
 }
 .spacer {
   flex: 1;
@@ -351,6 +420,43 @@ const sendReason = computed(() => (busy.value ? '' : draft.value.trim() ? '' : t
 .retry {
   margin-top: 4px;
 }
+.proposal {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--panel-border);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+}
+.proposal.dismissed {
+  border-left-color: var(--panel-border);
+  opacity: 0.7;
+}
+.proposal-head {
+  display: block;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+.proposal-command {
+  display: block;
+  margin: 4px 0;
+  font-family: 'Consolas', 'Menlo', 'Monaco', monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.proposal-reason {
+  margin: 4px 0 0;
+}
+.proposal-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.proposal-status {
+  margin: 6px 0 0;
+  color: var(--text-dim);
+  font-size: 11px;
+}
 .compose {
   padding: 8px 12px 10px;
   border-top: 1px solid var(--panel-border);
@@ -373,7 +479,7 @@ const sendReason = computed(() => (busy.value ? '' : draft.value.trim() ? '' : t
   margin-top: 6px;
 }
 .disclaimer {
-  flex: 1;
+  margin: 6px 0 0;
   color: var(--text-dim);
   font-size: 11px;
   line-height: 1.35;

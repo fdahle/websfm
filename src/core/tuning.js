@@ -50,30 +50,6 @@ export const DETECT_TUNING = {
   // How often a detection run's journal (core/runJournal.js) is rewritten while images
   // finish. `_journalMs` in a run's settings overrides it; the tests use 0.
   journalIntervalMs: 5000,
-  // SIFT keypoints per scale-space extremum: 2 adds a second keypoint for a secondary
-  // orientation peak within 80 % of the strongest, as COLMAP does, so a feature with two
-  // near-equal peaks still matches. It costs about a fifth more descriptors to match.
-  //
-  // Dominant orientation plus secondary histogram peaks within 80 % of it (Lowe 2004 §5;
-  // COLMAP max_num_orientations = 2). A feature with two near-equal peaks otherwise gets
-  // a different orientation in different images and stops matching — the short-track
-  // failure the 2026-10-05 SB runs pointed at (38.7k two-view points with no third
-  // correspondence). Siblings count toward maxKeypoints, as in COLMAP. 1 = the
-  // pre-2026-10 detector exactly. Default 1, measured: on South Building with identical
-  // matching settings, 2 gave 60,480 vs 60,189 >=3-view points (+0.5 %, MAT-08 vs MAT-10)
-  // for ~20 % more descriptors to match. Set 2 to reproduce COLMAP's detector.
-  siftMaxOrientations: 1,
-  // Which SIFT keypoints are kept when a photo has more than the keypoint limit:
-  // 'coarse-first' keeps the largest scales (COLMAP's rule), 'response' the strongest
-  // contrast, which lets fine texture fill the budget. It matters most where the limit
-  // is tight.
-  //
-  // core/features/keypointCap.js. 'response' ranks by |DoG| (the pre-2026-10 rule).
-  // Measured on an 8-image SB strip (node bench, ≥3-image tracks): +1.4 % at 2400 px /
-  // 10k, where the cap barely binds, and +10 % at native 3072 px / 10k, where it binds
-  // hard. Response-ranked native 10k scored BELOW 2400 px 10k: fine-scale texture filled
-  // the budget. It matters most where the cap binds.
-  siftCapRule: 'coarse-first',
   // With the faint-photo retry on, a photo that yields fewer keypoints than this share of
   // the keypoint limit is detected again at a lower contrast threshold
   // (siftFaintRetryContrast). Untiled SIFT only.
@@ -106,6 +82,51 @@ export const DETECT_TUNING = {
   // ALIKED: the same 128 full-resolution channels (its concatenated feature map),
   // so the same derived ceiling.
   alikedMaxUntiledInputPx: 4_000_000,
+}
+
+// The SIFT detector's knobs a detection run reads for each photo (stores/images/detection.js),
+// so Debug ▸ Flags and the console's `set detect.…` reach the next detection run.
+export const SIFT_TUNING = {
+  // SIFT keypoints per scale-space extremum: 2 adds a second keypoint for a secondary
+  // orientation peak within 80 % of the strongest, as COLMAP does, so a feature with two
+  // near-equal peaks still matches. It costs about a fifth more descriptors to match.
+  //
+  // Dominant orientation plus secondary histogram peaks within 80 % of it (Lowe 2004 §5;
+  // COLMAP max_num_orientations = 2). A feature with two near-equal peaks otherwise gets
+  // a different orientation in different images and stops matching — the short-track
+  // failure the 2026-10-05 SB runs pointed at (38.7k two-view points with no third
+  // correspondence). Siblings count toward maxKeypoints, as in COLMAP. 1 = the
+  // pre-2026-10 detector exactly. Default 1, measured: on South Building with identical
+  // matching settings, 2 gave 60,480 vs 60,189 >=3-view points (+0.5 %, MAT-08 vs MAT-10)
+  // for ~20 % more descriptors to match. Set 2 to reproduce COLMAP's detector.
+  siftMaxOrientations: 1,
+  // Describe each SIFT keypoint at its refined sub-pixel position instead of the whole
+  // pixel the search started from, and keep one keypoint where two candidates refine to
+  // the same spot. Turn off only to compare with the older detector.
+  //
+  // crates/sift `detect_sift(…, subpixel)`, window_anchor. External review 2026-11-28 item
+  // 2. GPU gate 2026-12-08 (46bd74a vs main 276ab21), on: courtyard 5.18 → 5.07 mm,
+  // delivery 2.16 → 2.28, office 2.29 → 1.72, pipes 1.45 → 1.33, playground 2.16 → 2.29,
+  // terrace 2.43 → 2.57, South Building 0.0050 → 0.0054; detection +5 %, 3 % more
+  // keypoints. Film and drone off/on 2026-12-09 (exp 2026-12-08-sift-subpixel): no
+  // positions in the solve, EuroSDR P4 21.3/13.4 → 5.57/7.69 cm, quarry 19.0/11.6 →
+  // 14.9/11.0 cm and 347/347 cameras, PUTI 25.9/22.4 → 25.2/19.9, UseGeo 3.75/7.42 →
+  // 4.11/5.61; RTK EuroSDR within the noise floor (keypoint cap ±1 %), quarry +0.1 cm, PUTI
+  // vertical 7.95 → 8.87 cm (16 % more pairs, focal 0.35 px shorter: the flat block's
+  // focal–height trade); film CG 1.08/1.02 → 1.07/0.98 m, Iceland 1.74/1.03 → 1.81/1.10 m
+  // and 125/125 cameras. On by default from then (Felix). Bench off: "detect": { "subpixel": false }.
+  siftSubpixel: true,
+  // Which SIFT keypoints are kept when a photo has more than the keypoint limit:
+  // 'coarse-first' keeps the largest scales (COLMAP's rule), 'response' the strongest
+  // contrast, which lets fine texture fill the budget. It matters most where the limit
+  // is tight.
+  //
+  // core/features/keypointCap.js. 'response' ranks by |DoG| (the pre-2026-10 rule).
+  // Measured on an 8-image SB strip (node bench, ≥3-image tracks): +1.4 % at 2400 px /
+  // 10k, where the cap barely binds, and +10 % at native 3072 px / 10k, where it binds
+  // hard. Response-ranked native 10k scored BELOW 2400 px 10k: fine-scale texture filled
+  // the budget. It matters most where the cap binds.
+  siftCapRule: 'coarse-first',
 }
 
 // Sparse SfM knobs read directly in core/sfm/sfm.js (PnP registration + interleaved
@@ -1635,6 +1656,17 @@ export const SENTINEL2_TUNING = {
   // The stretch to 8 bits: these quantiles of the valid reflectances.
   loQ: 0.005,
   hiQ: 0.995,
+}
+
+// Find GCPs ▸ Mark on a map (SearchAreaMapModal.vue, core/areaBox.js).
+export const SEARCH_AREA_TUNING = {
+  // The side of the box drawn around typed coordinates, km. Raise it when the
+  // photos cover more ground than this around the point; the box can be redrawn by
+  // hand either way.
+  //
+  // A drone block is usually under a kilometre across, and Find GCPs pads the area
+  // by a quarter on top.
+  pointBoxKm: 2,
 }
 
 // Co-register DEM ▸ Copernicus DEM (core/copernicusDem.js, workers/ops/io.js

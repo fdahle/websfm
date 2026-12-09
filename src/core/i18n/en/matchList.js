@@ -72,7 +72,12 @@ export default {
   graph: {
     force: 'Force',
     geographic: 'Geographic',
-    modeTip: 'Force: spring layout · Geographic: camera positions',
+    model: 'Model',
+    forceTip: 'Place the photos by their matches alone: photos that match well sit together',
+    geoTip: 'Place the photos where they were taken (EXIF GPS or imported camera positions)',
+    modelTip: 'Place the photos where the sparse model put their cameras, seen from above',
+    geoNeeds: 'Needs camera positions: EXIF GPS or imported camera positions',
+    modelNeeds: 'Needs a sparse model: Reconstruct ▸ Sparse Model',
     reset: 'Reset layout',
     resetTip: 'Reset the layout (discard the nodes you moved)',
     zoomIn: 'Zoom in',

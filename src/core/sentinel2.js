@@ -5,6 +5,8 @@
 // product made from them must say "Contains modified Copernicus Sentinel data [year]".
 // Pure: plain data in, plain data out.
 
+import { bboxSizeKm } from './areaBox.js'
+
 export const S2_SEARCH_URL = 'https://earth-search.aws.element84.com/v1/search'
 export const S2_COLLECTION = 'sentinel-2-l2a'
 // The 10 m visible bands, in RGB order (Earth Search asset keys).
@@ -13,15 +15,16 @@ export const S2_RGB_ASSETS = ['red', 'green', 'blue']
 export const s2Attribution = (year) => `Contains modified Copernicus Sentinel data ${year}`
 
 // The catalogue query: scenes over `bbox` [west, south, east, north] (degrees) with
-// less than `maxCloud` % cloud, optionally between two ISO dates, least cloudy first.
+// less than `maxCloud` % cloud (null: any), optionally between two ISO dates, least
+// cloudy first.
 export function s2SearchBody({ bbox, from = '', to = '', maxCloud = 20, limit = 50 }) {
   const body = {
     collections: [S2_COLLECTION],
     bbox,
     limit,
-    query: { 'eo:cloud_cover': { lt: maxCloud } },
     sortby: [{ field: 'properties.eo:cloud_cover', direction: 'asc' }],
   }
+  if (maxCloud != null) body.query = { 'eo:cloud_cover': { lt: maxCloud } }
   if (from || to) body.datetime = `${from ? `${from}T00:00:00Z` : '..'}/${to ? `${to}T23:59:59Z` : '..'}`
   return body
 }
@@ -40,6 +43,15 @@ export function lonLatBbox(points) {
     n = Math.max(n, lat)
   }
   return Number.isFinite(w) ? [w, s, e, n] : null
+}
+
+// How wide, in km, the window a fetch reads over a lon/lat box would be: its larger
+// side with the margin on both sides that sceneWindow adds. Wider than `maxPx` 10 m
+// pixels and no fetch can read it, so the dialog says so before a search.
+export function windowAcrossKm(bbox, { padFraction = 0.25, minPad = 1000 } = {}) {
+  const { width, height } = bboxSizeKm(bbox)
+  const side = Math.max(width, height)
+  return side + 2 * Math.max(minPad / 1000, padFraction * side)
 }
 
 function inRing(ring, x, y) {

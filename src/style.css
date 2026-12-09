@@ -92,6 +92,9 @@ body {
   background: var(--bg);
   color: var(--text);
   overflow: hidden;
+  /* A name the user typed, with no space to wrap at (a file name, a GCP), breaks
+     rather than running out of its box. Only a word too long for its line breaks. */
+  overflow-wrap: break-word;
 }
 
 /* Explicit accessibility override. The default continues to follow the user's

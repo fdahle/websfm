@@ -3,7 +3,7 @@
 // overlay above everything (View ▸ Map ▸ Footprints), with no sidebar row. Every
 // other set is a map layer in the one stack the rasters use (core/products/mapOrder.js,
 // View ▸ Map ▸ Layers): contour lines from the DEM sit in Products, an imported
-// polygon file in Reference Data.
+// polygon file and a search area marked on a map in Reference Data.
 
 /** True for the computed image footprints (the overlay), false for a layer. */
 export const isFootprintSet = (set) => set?.source === 'computed' && set?.kind !== 'lines'
@@ -11,7 +11,7 @@ export const isFootprintSet = (set) => set?.source === 'computed' && set?.kind !
 /** The sidebar section a layer set belongs to: 'products' | 'reference', or null for the footprints. */
 export function vectorSection(set) {
   if (isFootprintSet(set)) return null
-  return set.source === 'imported' ? 'reference' : 'products'
+  return set.source === 'imported' || set.source === 'drawn' ? 'reference' : 'products'
 }
 
 /** A set's id in the map's layer stack (mapOrder.js), beside `product:<product id>` and raster ids. */

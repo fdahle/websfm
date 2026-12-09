@@ -9,6 +9,10 @@ import SegmentedControl from '../ui/SegmentedControl.vue'
 import StatTiles from '../ui/StatTiles.vue'
 import DataTable from '../ui/DataTable.vue'
 import Sentinel2Modal from './Sentinel2Modal.vue'
+import SearchAreaMapModal from './SearchAreaMapModal.vue'
+import { useFootprintsStore } from '../../../stores/useFootprintsStore.js'
+import { sentinel2Area } from '../../../composables/useSentinel2.js'
+import { t } from '../../../composables/useI18n.js'
 import { useExternalStore } from '../../../stores/useExternalStore.js'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
@@ -44,6 +48,22 @@ const selectedReferenceId = ref(props.referenceOrthos[0]?.id ?? ''),
   searchSetId = ref('')
 const stableLayers = computed(() => stableAreaLayers())
 const s2Open = ref(false)
+// Mark on a map…: a box the user draws becomes a polygon layer and the search area.
+const areaMap = ref(null) // { bbox } while the map is open
+async function openAreaMap() {
+  let bbox = null
+  try {
+    bbox = (await sentinel2Area(searchSetId.value || null))?.bbox ?? null
+  } catch {
+    // No area to start from: the map opens on the whole world.
+  }
+  areaMap.value = { bbox }
+}
+async function useMarkedArea(bbox) {
+  areaMap.value = null
+  const id = await useFootprintsStore().addSearchArea(bbox)
+  if (id) searchSetId.value = id
+}
 // Where the reference will be searched, and what is known about where the photos are.
 const plan = computed(() => searchAreaPlan(searchSetId.value || null))
 const reference = computed(() => external.rasterById(selectedReferenceId.value))
@@ -468,6 +488,15 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
             @click="emit('compute-footprints')"
           >
             Compute footprints…
+          </button>
+          <button
+            v-if="matcher !== 'terrain'"
+            class="link-btn fg-footprints"
+            :disabled="busy"
+            :title="busy ? 'Wait for Find GCPs to finish' : null"
+            @click="openAreaMap"
+          >
+            {{ t('areaMap.open') }}
           </button></template
         >
       </SettingsField>
@@ -481,6 +510,14 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
           @click="emit('compute-footprints')"
         >
           Compute footprints…
+        </button>
+        <button
+          class="link-btn fg-footprints"
+          :disabled="busy"
+          :title="busy ? 'Wait for Find GCPs to finish' : null"
+          @click="openAreaMap"
+        >
+          {{ t('areaMap.open') }}
         </button></WarnBox
       >
     </SettingsGroup>
@@ -829,6 +866,7 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
         v-if="s2Open"
         :search-set-id="searchSetId"
         @close="s2Open = false"
+        @area="(id) => (searchSetId = id)"
         @fetched="
           (meta) => {
             s2Open = false
@@ -836,6 +874,7 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
           }
         "
       />
+      <SearchAreaMapModal v-if="areaMap" :initial-bbox="areaMap.bbox" @close="areaMap = null" @picked="useMarkedArea" />
     </Teleport>
 
     <template #footer>

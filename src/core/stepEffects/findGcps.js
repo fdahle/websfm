@@ -94,6 +94,6 @@ function searchAreaLine({ source = null, name = '', polygons = 0, footprintImage
       )
   }
   return poses
-    ? `Nothing yet says where the photos are, so the whole reference is searched. Compute the footprints from the ${plural(poses, 'camera pose')}, or choose a polygon layer as the search area.`
-    : 'Nothing says where the photos are, so the whole reference is searched. Import a polygon layer (GeoJSON) around them and choose it as the search area.'
+    ? `Nothing yet says where the photos are, so the whole reference is searched. Compute the footprints from the ${plural(poses, 'camera pose')}, or mark the area on a map.`
+    : 'Nothing says where the photos are, so the whole reference is searched. Mark the area on a map, or import a polygon layer (GeoJSON) around them and choose it as the search area.'
 }

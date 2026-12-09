@@ -1,6 +1,7 @@
 // Der deutsche Katalog (Vorschau): ein Teil der englischen Schlüssel mit denselben
 // Argumenten; was fehlt, zeigt die App englisch.
 import about from './about.js'
+import areaMap from './areaMap.js'
 import accuracy from './accuracy.js'
 import assistant from './assistant.js'
 import autoMask from './autoMask.js'
@@ -24,6 +25,7 @@ import readText from './readText.js'
 import rebuild from './rebuild.js'
 import report from './report.js'
 import ribbon from './ribbon.js'
+import sentinel2 from './sentinel2.js'
 import settings from './settings.js'
 import sidebar from './sidebar.js'
 import view3d from './view3d.js'
@@ -31,6 +33,7 @@ import sparse from './sparse.js'
 
 export default {
   about,
+  areaMap,
   accuracy,
   assistant,
   autoMask,
@@ -54,6 +57,7 @@ export default {
   rebuild,
   report,
   ribbon,
+  sentinel2,
   settings,
   sidebar,
   sparse,

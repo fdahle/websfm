@@ -10,14 +10,17 @@
 // as `{ needs: [ids] }` so the caller resends — eviction can never corrupt a match.
 // Subset-gate calls pass `id: null` and use throw-away buffers.
 //
-// Concurrency: several calls may be in flight on this worker at once. Everything
-// from cache lookup to the last queue.submit is synchronous (no await), and every
-// per-call buffer is private to that call, so interleaved calls cannot see each
-// other's state; the GPU queue orders their work.
+// Concurrency: several calls may be in flight on this worker at once. Cached calls
+// (and small subset-gate uploads within GPU_UPLOAD_CHUNK_BYTES) enter the synchronous
+// resolve → encode → submit section without awaiting so they pipeline onto the GPU
+// queue together; a call whose uncached descriptor upload would push live BAR1 staging
+// past GPU_UPLOAD_CHUNK_BYTES drains the queue first and uploads in 4 MiB slices
+// (upload.js). Every per-call scratch buffer is private to that call.
 //
 // Worker-only (touches navigator.gpu) — never import from core/*.
 
-import { ensureDevice } from './device.js'
+import { ensureDevice, lossDetailSoon } from './device.js'
+import { GPU_UPLOAD_CHUNK_BYTES, writeBufferChunked } from './upload.js'
 import shaderSrc from './match.wgsl?raw'
 import { descriptorNorms, selectMatches } from '../../core/features/nnSelect.js'
 import { descriptorsAsFloat } from '../../core/features/siftDescriptors.js'
@@ -82,7 +85,18 @@ export async function beginGpuMatchRun({ runId, cacheBudgetBytes }) {
   if (run) releaseEntries(run)
   const lim = device.limits
   const budgetBytes = Math.max(16 * 2 ** 20, Math.min(cacheBudgetBytes, lim.maxBufferSize ?? Infinity))
-  run = { runId, device, entries: new Map(), bytes: 0, budgetBytes, stats: freshStats() }
+  run = {
+    runId,
+    device,
+    entries: new Map(),
+    bytes: 0,
+    budgetBytes,
+    stats: freshStats(),
+    seq: 0,
+    settledSeq: 0,
+    stagedBytes: 0,
+    gate: null,
+  }
   return {
     ok: true,
     adapter: adapterLabel(state),
@@ -119,19 +133,49 @@ function destroyEntry(e) {
 // Stored uint8 RootSIFT is widened here, once per image per run (the bytes travel from
 // the page, a quarter of the floats): the kernel then sees the same floats as the WASM
 // matcher, whose dot products on them are exact (core/features/siftDescriptors.js).
-function createEntry(device, stored, dim) {
+function createEntry(r, stored, dim) {
+  const { device } = r
   const desc = descriptorsAsFloat(stored)
   const n = Math.floor(desc.length / dim)
   const descBytes = Math.max(RECORD, n * dim * 4)
   const buf = device.createBuffer({ size: descBytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST })
-  if (n) device.queue.writeBuffer(buf, 0, desc.buffer, desc.byteOffset, n * dim * 4)
+  if (n) {
+    r.seq += writeBufferChunked(device, buf, desc.subarray(0, n * dim))
+    r.stagedBytes += n * dim * 4
+  }
   const norms = descriptorNorms(desc, dim)
+  const normBytes = Math.max(RECORD, n * 4)
   const normBuf = device.createBuffer({
-    size: Math.max(RECORD, n * 4),
+    size: normBytes,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   })
-  if (n) device.queue.writeBuffer(normBuf, 0, norms)
-  return { buf, normBuf, norms, n, dim, bytes: descBytes + Math.max(RECORD, n * 4) }
+  if (n) {
+    r.seq += writeBufferChunked(device, normBuf, norms)
+    r.stagedBytes += norms.byteLength
+  }
+  return { buf, normBuf, norms, n, dim, bytes: descBytes + normBytes }
+}
+
+function isCached(r, id, dim) {
+  return id != null && r.entries.get(id)?.dim === dim
+}
+
+function willMiss(r, id, desc, dim) {
+  return !isCached(r, id, dim) && !desc
+}
+
+function neededUploadBytes(r, idA, descA, idB, descB, dim) {
+  if (willMiss(r, idA, descA, dim) || willMiss(r, idB, descB, dim)) return 0
+  let bytes = 0
+  if (!isCached(r, idA, dim) && descA) {
+    const n = Math.floor(descA.length / dim)
+    bytes += n * (dim + 1) * 4
+  }
+  if (!(idA != null && idB === idA && descA) && !isCached(r, idB, dim) && descB) {
+    const n = Math.floor(descB.length / dim)
+    bytes += n * (dim + 1) * 4
+  }
+  return bytes
 }
 
 // Resolve one side to a GPU entry: cached (LRU touch), uploaded now (cached when it
@@ -153,7 +197,7 @@ function resolveSide(r, id, desc, dim, keep) {
     r.stats.misses++
     return { miss: true }
   }
-  const e = createEntry(r.device, desc, dim)
+  const e = createEntry(r, desc, dim)
   r.stats.uploads++
   r.stats.uploadBytes += e.bytes
   if (id == null) return { entry: e, ephemeral: true }
@@ -200,22 +244,64 @@ export async function matchDescriptorsGpu({ runId, idA, idB, descA, descB, dim, 
   const { device } = r
   const lim = device.limits
   const bindCap = Math.min(lim.maxStorageBufferBindingSize ?? Infinity, lim.maxBufferSize ?? Infinity)
-
-  // ── Synchronous section: resolve → allocate → encode → submit ─────────────
-  const keep = new Set([idA, idB].filter((x) => x != null))
-  const pre = [descA, descB].map((d) => (d ? d.length * 4 : 0))
+  const pre = [descA, descB].map((d) => (d ? Math.floor(d.length / dim) * dim * 4 : 0))
   if (Math.max(...pre) > bindCap) {
     throw new Error(
       `descriptor buffer ${Math.round(Math.max(...pre) / 2 ** 20)} MB exceeds GPU binding limit ` +
         `${Math.round(bindCap / 2 ** 20)} MB`,
     )
   }
+
+  // Wait behind any active upload drain, and drain the GPU queue ourselves before
+  // uploading descriptors that would push live BAR1 staging past GPU_UPLOAD_CHUNK_BYTES
+  // (upload.js): copies queued behind a running compute dispatch cannot release their
+  // staging blocks until that dispatch finishes. Cached pairs (needed === 0) skip this.
+  let needed = neededUploadBytes(r, idA, descA, idB, descB, dim)
+  while (r.gate || (needed > 0 && needed + r.stagedBytes > GPU_UPLOAD_CHUNK_BYTES)) {
+    if (r.gate) {
+      await r.gate
+      if (run !== r) throw new Error('GPU match run ended (call beginGpuMatchRun)')
+      needed = neededUploadBytes(r, idA, descA, idB, descB, dim)
+      continue
+    }
+    let releaseGate
+    r.gate = new Promise((res) => (releaseGate = res))
+    try {
+      if (r.seq > r.settledSeq || r.stagedBytes > 0) {
+        const targetSeq = r.seq
+        await device.queue.onSubmittedWorkDone().catch(() => {})
+        if (targetSeq > r.settledSeq) r.settledSeq = targetSeq
+        if (r.settledSeq === r.seq) r.stagedBytes = 0
+      }
+    } finally {
+      r.gate = null
+      releaseGate()
+    }
+    if (run !== r) throw new Error('GPU match run ended (call beginGpuMatchRun)')
+    break
+  }
+
+  // ── Synchronous section: resolve → allocate → encode → submit ─────────────
+  if (willMiss(r, idA, descA, dim) || willMiss(r, idB, descB, dim)) {
+    const missA = willMiss(r, idA, descA, dim)
+    const missB = willMiss(r, idB, descB, dim)
+    for (const [miss, id] of [
+      [missA, idA],
+      [missB, idB],
+    ]) {
+      if (miss) r.stats.misses++
+      else if (isCached(r, id, dim)) {
+        const e = r.entries.get(id)
+        r.entries.delete(id)
+        r.entries.set(id, e)
+        r.stats.hits++
+      }
+    }
+    return { needs: [missA ? idA : null, missB ? idB : null].filter((x) => x != null) }
+  }
+  const keep = new Set([idA, idB].filter((x) => x != null))
   const sa = resolveSide(r, idA, descA, dim, keep)
   const sb = resolveSide(r, idB, descB, dim, keep)
-  if (sa.miss || sb.miss) {
-    for (const s of [sa, sb]) if (s.ephemeral) destroyEntry(s.entry)
-    return { needs: [sa.miss ? idA : null, sb.miss ? idB : null].filter((x) => x != null) }
-  }
   const A = sa.entry
   const B = sb.entry
   const nA = A.n
@@ -275,6 +361,7 @@ export async function matchDescriptorsGpu({ runId, idA, idB, descA, descB, dim, 
   }
   const paramBuf = device.createBuffer({ size: params.byteLength, usage: S.UNIFORM | S.COPY_DST })
   device.queue.writeBuffer(paramBuf, 0, params)
+  r.stagedBytes += params.byteLength
 
   const t0 = performance.now()
   for (let c = 0; c < nChunks; c++) {
@@ -317,7 +404,9 @@ export async function matchDescriptorsGpu({ runId, idA, idB, descA, descB, dim, 
     }
     // One submit per chunk: the watchdog bound is per submission on some drivers.
     device.queue.submit([enc.finish()])
+    r.seq++
   }
+  const callSeq = r.seq
   const valP = device.popErrorScope()
   const oomP = device.popErrorScope()
   // ── End of synchronous section ─────────────────────────────────────────────
@@ -339,7 +428,7 @@ export async function matchDescriptorsGpu({ runId, idA, idB, descA, descB, dim, 
     // later pair re-uploads rather than failing on the same broken entry forever.
     evict(r, idA)
     evict(r, idB)
-    throw new Error(`GPU match failed: ${gpuErr.message ?? gpuErr}`)
+    throw new Error(`GPU match failed: ${gpuErr.message ?? gpuErr}${await lossDetailSoon()}`)
   }
   try {
     await readBuf.mapAsync(GPUMapMode.READ)
@@ -347,8 +436,10 @@ export async function matchDescriptorsGpu({ runId, idA, idB, descA, descB, dim, 
     destroyScratch()
     evict(r, idA)
     evict(r, idB)
-    throw new Error(`GPU match readback failed: ${err?.message ?? err}`)
+    throw new Error(`GPU match readback failed: ${err?.message ?? err}${await lossDetailSoon()}`)
   }
+  if (callSeq > r.settledSeq) r.settledSeq = callSeq
+  if (r.settledSeq === r.seq) r.stagedBytes = 0
   const gpuMs = performance.now() - t0
   const raw = readBuf.getMappedRange().slice(0)
   readBuf.unmap()

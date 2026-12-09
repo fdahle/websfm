@@ -1,5 +1,5 @@
 import { prefGet, prefSet } from '../utils/localPrefs.js'
-import { provide, inject, reactive, ref } from 'vue'
+import { computed, provide, inject, reactive, ref } from 'vue'
 import { useUiSettings } from './useUiSettings.js'
 
 // The steps of a processing dialog as groups (dev/planning/plan-dialog-layout.md): each
@@ -42,6 +42,9 @@ export function provideStepLayout(dialogId = null) {
   // follows its default.
   const chosen = reactive(stored && typeof stored === 'object' ? { ...stored } : {})
   const byDefault = reactive(new Set())
+  // Each step's word on whether it has advanced fields (SettingsStep): the footer's
+  // switch is greyed out when none has. Without steps (Settings) it says nothing: null.
+  const advanced = reactive(new Map())
   const showAdvanced = ref(!!advancedSettingsExpanded.value)
   const isOpen = (step) => {
     const k = String(step)
@@ -62,6 +65,9 @@ export function provideStepLayout(dialogId = null) {
     open: (step) => choose(step, true),
     // A step with everyday fields starts open unless the user closed it.
     startOpen: (step) => byDefault.add(String(step)),
+    reportAdvanced: (step, has) => advanced.set(String(step), !!has),
+    forgetStep: (step) => advanced.delete(String(step)),
+    hasAdvanced: computed(() => (advanced.size ? [...advanced.values()].some(Boolean) : null)),
   }
   provide(KEY, layout)
   return layout

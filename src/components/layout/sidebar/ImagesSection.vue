@@ -25,6 +25,7 @@ import { imageListOrder } from '../../../composables/useImageOrder.js'
 import ContextMenu from './ContextMenu.vue'
 import { useI18n } from '../../../composables/useI18n.js'
 import { useSidebar } from './sidebarContext.js'
+import { hasExifGps } from '../../../core/io/gpsTag.js'
 
 defineProps({
   open: { type: Boolean, default: true },
@@ -314,7 +315,7 @@ function poseFor(img) {
 // Pose status shown on the image row: an imported pose, an EXIF GPS prior, or none.
 function poseStatus(img) {
   if (poseFor(img)) return t('sidebar.images.detail.poseImported')
-  if (img.meta?.gpsLat != null && img.meta?.gpsLon != null) return t('sidebar.images.detail.poseGps')
+  if (hasExifGps(img.meta)) return t('sidebar.images.detail.poseGps')
   return '—'
 }
 // The images with a computed footprint (the footprints have no sidebar row of their own).
@@ -445,7 +446,7 @@ const ctxHasKp = computed(() => ctxTargets.value.some((i) => i.kpStatus === 'don
 // Can we point at this image on the map? True if it has a pose or an EXIF GPS fix.
 const ctxHasPosition = computed(() => {
   const img = ctxMenu.value?.img
-  return !!img && (!!poseFor(img) || (img.meta?.gpsLat != null && img.meta?.gpsLon != null))
+  return !!img && (!!poseFor(img) || hasExifGps(img.meta))
 })
 
 // Only a TIFF can carry GeoTIFF geolocation tags, so only a TIFF is worth

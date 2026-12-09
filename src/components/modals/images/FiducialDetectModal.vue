@@ -116,7 +116,7 @@ const summaryTiles = computed(() =>
 )
 
 const RESULT_COLUMNS = computed(() => [
-  { key: 'name', label: t('fiducialDetect.column.image') },
+  { key: 'name', label: t('fiducialDetect.column.image'), truncate: true },
   // Sorts on the completeness fraction (added in `resultRows`), reads as "3/4".
   {
     key: 'found',
@@ -129,7 +129,7 @@ const RESULT_COLUMNS = computed(() => [
   { key: 'frameConfidence', label: t('fiducialDetect.column.frame'), align: 'right', format: pct },
 ])
 const DRAFT_COLUMNS = computed(() => [
-  { key: 'imageName', label: t('fiducialDetect.column.image') },
+  { key: 'imageName', label: t('fiducialDetect.column.image'), truncate: true },
   { key: 'slot', label: t('fiducialDetect.column.position'), format: slotLabel },
   { key: 'reason', label: t('fiducialDetect.column.reason'), format: reasonLabel },
   { key: 'confidence', label: t('fiducialDetect.column.confidence'), align: 'right', format: pct },

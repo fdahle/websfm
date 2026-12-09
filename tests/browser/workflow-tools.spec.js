@@ -1528,7 +1528,9 @@ test('Find GCPs fetches a Sentinel-2 window over the search area as a reference 
   await page.getByRole('button', { name: 'Find GCPs', exact: true }).click()
   await page.getByRole('combobox', { name: /Search area/ }).selectOption({ label: 'Neko box' })
   await page.getByRole('button', { name: 'Sentinel-2…' }).click()
-  await expect(page.getByText(/Around the polygons of "Neko box": 4\.0 × 4\.0 km/)).toBeVisible()
+  await expect(
+    page.getByText(/Around the polygons of “Neko box”: 4 × 4 km, centred on 64\.\d+° S, 62\.\d+° W/),
+  ).toBeVisible()
   await page.getByRole('button', { name: 'Search scenes' }).click()
   // The clearer scene first, and chosen.
   await expect(page.getByRole('button', { name: 'Fetch 2025-03-23' })).toBeEnabled()

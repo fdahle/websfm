@@ -42,8 +42,9 @@ const BY_ID = new Map(RUN_BLOCKS.map((b) => [b.id, b]))
 
 const BOOLEAN = { true: true, on: true, yes: true, false: false, off: false, no: false }
 
-// A typed value for one of a block's fields → { value } | { error }.
-function fieldValue(field, raw) {
+// A typed value for one of a block's fields → { value } | { error }. Also how the
+// assistant's suggested settings are read (core/assistant/suggestions.js).
+export function readFieldValue(field, raw) {
   const r = String(raw).trim()
   if (field.type === 'boolean') {
     const v = BOOLEAN[r.toLowerCase()]
@@ -95,7 +96,7 @@ export function parseRunArgs(tokens) {
         error: `${stageName(stage.id)} has no setting "${kv[1]}". Its settings: ${fields.map((f) => f.key).join(', ') || 'none'}`,
       }
     }
-    const v = fieldValue(field, kv[2])
+    const v = readFieldValue(field, kv[2])
     if (v.error) return { error: `${stageName(stage.id)}: ${v.error}` }
     stage.settings[field.key] = v.value
   }

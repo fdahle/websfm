@@ -2,6 +2,7 @@
 id: match-graph
 title: Match Graph
 aliases: match graphs, image graph, view graph, connectivity graph
+refs: brandes2007
 summary: The graph whose nodes are images and whose edges are verified matched pairs — the connectivity that determines what can be reconstructed at all.
 ---
 The **match graph** has one node per image and one edge per verified image pair,
@@ -46,3 +47,14 @@ contributing everywhere the reconstruction reads the graph. The match list's
 **Model** column shows the check: *may be false* for a pair that holds a photo where
 most of that photo's pairs disagree (the one to exclude), *overruled* for a likely
 false pair the model already ignored, *disagrees* for a pair whose photo sits wrong.
+
+**The graph view** (View ▸ Inspect ▸ Matches ▸ Graph) places the photos in one of three
+layouts. **Model** puts each photo where the sparse model put its camera, seen from
+above, turned to the camera positions when the photos have any; **Geographic** where it was taken (EXIF GPS or imported camera positions);
+**Force** by the matches alone. In the first two, a photo without a position sits
+among the photos it matches, and a group with no link to the rest sits apart: both
+are worth a look. Force spaces the photos so that distances on screen follow
+distances through the graph, read from each photo's strongest pairs (Pivot MDS),
+which brings out the shape of a flight grid, a strip or a ring of photos; weak pairs
+are drawn but do not pull. A layout comes out the same each time, so **Reset layout**
+only undoes the photos you dragged.

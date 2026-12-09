@@ -37,6 +37,7 @@ export const STORED_KEYS = {
   'websfm.assistant.provider': 'portable',
   'websfm.assistant.model': 'portable',
   'websfm.assistant.models': 'portable',
+  'websfm.assistant.offered': 'portable',
 
   'websfm.dense.memBudgetGb': 'machine',
   'websfm.compute.useGpu': 'machine',

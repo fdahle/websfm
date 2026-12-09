@@ -68,7 +68,8 @@ too, as `<what> <action> <names>`:
 - `sensor set <sensor> kind=film focalMm=153.2`, `sensor film`, `sensor assign`, `sensor new`
 - `product main|rename|remove|show|hide`, and `product style "DEM 1" hillshade=true` for a
   DEM or orthophoto
-- `layer rename|remove|show|hide` for vector layers
+- `layer rename|remove|show|hide` for vector layers, and `layer box west south east north`
+  to add a search area of a box in degrees
 - `gcp add|set|role|enable|disable|remove`, `scalebar add|enable|disable|remove`
 - `region set|clear`, `orientation clear`, `matches remove`, `template save`
 

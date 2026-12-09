@@ -218,7 +218,7 @@ const gcpTiles = computed(() => {
 })
 const gcpColumns = [
   { key: 'enabled', label: 'On', sortable: false },
-  { key: 'name', label: 'Name' },
+  { key: 'name', label: 'Name', truncate: true },
   { key: 'role', label: 'Role', format: (v) => ROLE_LABEL[v] ?? 'Control' },
   { key: 'viewCount', label: 'Views', align: 'right' },
   { key: 'dx', label: 'ΔX', align: 'right', format: fmtM },
@@ -254,7 +254,7 @@ const poseTiles = computed(() => [
   { label: 'Poses compared', value: poseStats.value.n },
 ])
 const poseColumns = [
-  { key: 'name', label: 'Image' },
+  { key: 'name', label: 'Image', truncate: true },
   { key: 'source', label: 'Source', format: (v) => (v === 'exif' ? 'EXIF GPS' : 'Imported') },
   { key: 'dx', label: 'ΔX', align: 'right', format: fmtM },
   { key: 'dy', label: 'ΔY', align: 'right', format: fmtM },
@@ -321,7 +321,7 @@ const scaleTiles = computed(() => {
   ]
 })
 const scaleColumns = [
-  { key: 'name', label: 'Bar' },
+  { key: 'name', label: 'Bar', truncate: true },
   { key: 'enabled', label: 'In fit', format: (v) => (v ? 'yes' : 'no') },
   { key: 'knownDistanceM', label: 'Known', align: 'right', format: (v) => (v == null ? '—' : `${v.toPrecision(6)} m`) },
   {
@@ -438,7 +438,7 @@ const holdColumns = [
   { key: 'nmad', label: 'NMAD', align: 'right', format: fmtM },
 ]
 const demColumns = [
-  { key: 'name', label: 'GCP' },
+  { key: 'name', label: 'GCP', truncate: true },
   { key: 'demZ', label: 'DEM Z', align: 'right', format: fmtM },
   { key: 'gcpZ', label: 'GCP Z', align: 'right', format: fmtM },
   { key: 'dz', label: 'ΔZ', align: 'right', format: (v, r) => (r.dz == null ? 'outside' : fmtM(v)) },

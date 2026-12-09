@@ -7,14 +7,11 @@
 // inputs: ViewerMap's computeds call the one for the current frame, so a change
 // to the other frame's data never re-runs them.
 
+import { hasExifGps } from './io/gpsTag.js'
+
 /** Images with EXIF GPS and no enabled imported pose (a pose supersedes the GPS). */
 export function gpsImagesOf(images, poses) {
-  return images.filter(
-    (img) =>
-      img.meta?.gpsLat != null &&
-      img.meta?.gpsLon != null &&
-      !poses.some((p) => p.imageId === img.id && p.enabled !== false),
-  )
+  return images.filter((img) => hasExifGps(img.meta) && !poses.some((p) => p.imageId === img.id && p.enabled !== false))
 }
 
 // Copied to what a marker draws, so a computed over these also tracks name and

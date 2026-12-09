@@ -52,7 +52,8 @@ test('Depth Maps: each step a group, its advanced settings behind one switch', a
   await expect(head(1)).toContainText('300 px · 10 views')
   await expect(head(1)).toHaveAttribute('aria-expanded', 'false')
   await expect(head(4)).toHaveAttribute('aria-expanded', 'true')
-  await expect(dialog.locator('#maxSources')).toHaveCount(0)
+  await expect(dialog.locator('#maxSources')).toBeHidden()
+  await expect(advanced).toBeEnabled()
 
   // Opening a group shows what it does; its advanced fields wait for the switch.
   await head(1).click()
@@ -64,14 +65,15 @@ test('Depth Maps: each step a group, its advanced settings behind one switch', a
   await expect(dialog.locator('#maxSources')).toBeVisible()
   await expect(dialog.locator('#minNcc')).toBeVisible()
   // A closed group stays closed with the switch on.
-  await expect(dialog.locator('#window')).toHaveCount(0)
+  await expect(dialog.locator('#window')).toBeHidden()
   await head(1).click()
-  await expect(dialog.locator('#maxSources')).toHaveCount(0)
+  await expect(dialog.locator('#maxSources')).toBeHidden()
 
   // A step switched off reads "off", and its switch stays usable.
-  await dialog.getByLabel('Enabled').nth(1).uncheck()
+  const step4On = dialog.locator('[data-step-id="4"] .step-fields').first().getByLabel('Enabled')
+  await step4On.uncheck()
   await expect(head(4)).toContainText('off')
-  await dialog.getByLabel('Enabled').nth(1).check()
+  await step4On.check()
   await advanced.uncheck()
   await expect(dialog.locator('#minNcc')).toBeHidden()
 
@@ -95,4 +97,20 @@ test('Depth Maps: each step a group, its advanced settings behind one switch', a
   await expect(head(4)).toHaveAttribute('aria-expanded', 'false')
   await expect(head(3)).toHaveAttribute('aria-expanded', 'true')
   expect(errors).toEqual([])
+})
+
+test('Show advanced settings is greyed out where no step has advanced fields', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'layout logic: one browser is enough')
+  test.setTimeout(120_000)
+  await openFixture(page)
+  // Auto Mask on its defaults: each step's advanced fields belong to an option that is off.
+  await page.evaluate(async () => {
+    const { useModalsStore } = await import('/src/stores/useModalsStore.js')
+    useModalsStore().autoMaskOpen = true
+  })
+  const dialog = page.getByRole('dialog', { name: 'Auto Mask' })
+  const advanced = dialog.getByRole('checkbox', { name: 'Show advanced settings' })
+  await expect(advanced).toBeDisabled()
+  await expect(advanced).not.toBeChecked()
+  await expect(advanced).toHaveAttribute('title', 'There are no advanced settings here')
 })

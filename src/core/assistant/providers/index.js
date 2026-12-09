@@ -18,16 +18,19 @@
 //                             useAssistant.js SDK_LOADERS: a bundler needs each import
 //                             written out), or none (sdk undefined) for a fetch adapter
 //   userMessage(text)         the user's question as a message of the provider's format
+//   assistantMessage({ text, toolCalls })
+//                             another provider's reply in this one's format
 //   toolResultsMessage(rs)    [{ id, content, isError }] as one message, or a list of them
 //   step(client, { model, system, tools, messages, signal, onText })
-//                             one streamed request → { assistant, toolCalls: [{ id, name,
-//                             input }], stop: 'end'|'tool_use'|'pause'|'refusal'|'max_tokens',
+//                             one streamed request → { assistant: the reply in the
+//                             provider's format, text, toolCalls: [{ id, name, input }],
+//                             stop: 'end'|'tool_use'|'pause'|'refusal'|'max_tokens',
 //                             usage: { input, output, cacheRead, cacheWrite }, fallbacks }
 //   errorKind(err, sdk)       'abort'|'key'|'permission'|'rate'|'busy'|'offline'|'request'|'other'
 //   errorDetail(err)          the API's own words, shown for 'request' and 'other'
 //
-// The history is in the provider's own format and only its adapter reads it, so a
-// conversation is not carried over when the user switches provider. A new provider is a
+// The history is neutral (conversation.js), each reply kept as its provider gave it too,
+// so the user can switch provider or model in the middle of a conversation. A new provider is a
 // file beside anthropic.js, its entry here and, if it has one, its SDK loader in the
 // composable; a provider on OpenAI's Chat Completions API is one call of
 // openAICompatible(). assistant.test.js (providers) holds every entry to this interface.
@@ -49,4 +52,35 @@ export function assistantProvider(id) {
 export function assistantModel(provider, id) {
   if (!provider.models) return id ? { id, label: id } : null
   return provider.models.find((m) => m.id === id) ?? provider.models[0]
+}
+
+/**
+ * Whether a provider can be asked: its server's address (Other) and its key, where it
+ * needs one. `keys`: { providerId: key }.
+ */
+export function providerConfigured(p, { keys = {}, endpoint = '' } = {}) {
+  if (p.custom && !endpoint) return false
+  return !p.needsKey || !!keys[p.id]
+}
+
+/**
+ * The models the chat's picker offers: every model of each provider that is set up, in
+ * PROVIDERS order; for a provider whose list comes from its API, the models the user
+ * added to the picker (`offered`: { providerId: [modelId] }).
+ * → [{ provider, model: { id, label, desc? } }]
+ */
+export function modelChoices({ keys = {}, endpoint = '', offered = {} } = {}) {
+  return PROVIDERS.filter((p) => providerConfigured(p, { keys, endpoint })).flatMap((p) =>
+    (p.models ?? (offered[p.id] ?? []).map((id) => ({ id, label: id }))).map((model) => ({ provider: p, model })),
+  )
+}
+
+/** The choice `{ provider, model }` (ids) among `choices`, or the first when it is not one; null when there is none. */
+export function pickChoice(choices, { provider, model } = {}) {
+  return (
+    choices.find((c) => c.provider.id === provider && c.model.id === model) ??
+    choices.find((c) => c.provider.id === provider) ??
+    choices[0] ??
+    null
+  )
 }

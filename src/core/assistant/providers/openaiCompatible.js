@@ -131,6 +131,21 @@ export function openAICompatible(def) {
 
     userMessage: (text) => ({ role: 'user', content: text }),
 
+    // Another provider's reply, rebuilt (conversation.js): its text and tool calls.
+    assistantMessage: ({ text, toolCalls }) => ({
+      role: 'assistant',
+      content: text || null,
+      ...(toolCalls.length
+        ? {
+            tool_calls: toolCalls.map((c) => ({
+              id: c.id,
+              type: 'function',
+              function: { name: c.name, arguments: JSON.stringify(c.input) },
+            })),
+          }
+        : {}),
+    }),
+
     // One message per result, as Chat Completions expects; a failed look-up says so.
     toolResultsMessage: (results) =>
       results.map((r) => ({
@@ -190,6 +205,7 @@ export function openAICompatible(def) {
       // Some servers end a step of tool calls with 'stop'.
       if (list.length && stop === 'end') stop = 'tool_use'
       return {
+        text,
         assistant: {
           role: 'assistant',
           content: text || null,

@@ -602,6 +602,7 @@ watch(activeTabId, (id) => {
   border: none;
   border-right: 1px solid var(--panel-border);
   color: var(--text-dim);
+  font: inherit;
   font-size: 13px;
   cursor: pointer;
   white-space: nowrap;

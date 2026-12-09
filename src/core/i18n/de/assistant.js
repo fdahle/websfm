@@ -11,7 +11,52 @@ export default {
     readHelp: 'Hilfe gelesen: {title}',
     readMethods: 'Methoden gelesen: {title}',
     readTuning: 'Interne Tuning-Werte gelesen',
+    readSettings: 'Einstellungen gelesen: {title}',
+    listSettings: 'Dialoge mit Einstellungen aufgelistet',
+    readPhotos: '{n, plural, one {# Fotozeile gelesen} other {# Fotozeilen gelesen}}',
+    readSensors: '{n, plural, one {# Sensorzeile gelesen} other {# Sensorzeilen gelesen}}',
+    readGcps: '{n, plural, one {# GCP-Zeile gelesen} other {# GCP-Zeilen gelesen}}',
+    consoleHelp: 'Befehlsliste der Konsole gelesen',
+    consoleHelpTopic: 'Konsolenhilfe zu „{topic}“ gelesen',
+    systemInfo: 'Systeminformationen gelesen',
     failed: 'Ein Nachschlagen ist fehlgeschlagen ({tool})',
+    proposalRefused: 'Ein vorgeschlagener Befehl war ungültig',
+    suggestionRefused: 'Vorgeschlagene Einstellungen waren ungültig',
+  },
+  proposal: {
+    title: 'Vorgeschlagener Befehl',
+    run: 'Ausführen',
+    runTitle: 'In der Konsole ausführen, als hätten Sie ihn eingegeben',
+    dismiss: 'Verwerfen',
+    dismissTitle: 'Nicht ausführen; der Assistent erfährt es mit Ihrer nächsten Frage',
+    ran: 'In der Konsole ausgeführt: das Ergebnis steht im Protokoll.',
+    dismissed: 'Verworfen.',
+  },
+  suggest: {
+    button: 'Vorschlagen…',
+    buttonTitle:
+      'Den Assistenten fragen, welche Einstellungen zu diesem Projekt passen. Er trägt nichts ein, bevor Sie übernehmen.',
+    needSetup: 'Richten Sie zuerst den Assistenten ein: Einstellungen ▸ Assistent',
+    busy: 'Der Assistent antwortet gerade im Chat; warten Sie darauf',
+    question: 'Schlage Einstellungen für {title} ({op}) für dieses Projekt vor.',
+    heading: 'Vorgeschlagene Einstellungen für {title}',
+    apply: 'Übernehmen',
+    applyTitle:
+      'Die angehakten Einstellungen in den Dialog eintragen. Es läuft nichts, bevor Sie dort auf Ausführen klicken.',
+    discard: 'Verwerfen',
+    discardTitle: 'Den Dialog lassen, wie er ist; der Assistent erfährt es mit Ihrer nächsten Frage',
+    applied:
+      '{n, plural, one {# Einstellung in den Dialog eingetragen.} other {# Einstellungen in den Dialog eingetragen.}}',
+    discarded: 'Verworfen.',
+    done: 'Schon übernommen oder verworfen',
+    openFirst: 'Öffnen Sie {title}, um sie zu übernehmen',
+    noneTicked: 'Haken Sie eine Einstellung an',
+    again: 'Erneut fragen',
+    againTitle: 'Neue Vorschläge erfragen, für die Einstellungen, die der Dialog jetzt hat',
+    inChat: 'Das Gespräch geht im Chat weiter (Weiteres ▸ Assistent).',
+    auto: 'Auto',
+    on: 'An',
+    off: 'Aus',
   },
   provider: {
     custom: 'Andere (OpenAI-kompatibel)',
@@ -23,6 +68,8 @@ export default {
   },
   panel: {
     close: 'Den Assistenten schließen',
+    model: 'Modell',
+    modelTitle: 'Das Modell, das antwortet: {model}. Ein Wechsel gilt ab der nächsten Frage; das Gespräch geht weiter.',
     newChat: 'Neuer Chat',
     newChatTitle: 'Neu beginnen: der Assistent vergisst dieses Gespräch',
     newChatEmpty: 'Noch nichts zu löschen',
@@ -36,7 +83,8 @@ export default {
     disclaimer: 'Antworten können falsch sein: prüfen Sie sie mit dem Leitfaden und dem Qualitätsbericht.',
     empty:
       'Fragen Sie zu Ihrem Projekt, einem Lauf, einer Warnung im Protokoll oder einer Einstellung. Der Assistent ' +
-      'liest das Protokoll, die Projektübersicht und die Hilfe; ändern kann er nichts.',
+      'liest das Protokoll, die Werte des Projekts und die Hilfe. Selbst ändert er nichts: Ein Befehl, den er ' +
+      'vorschlägt, läuft erst, wenn Sie auf Ausführen klicken.',
     suggestion: {
       lastRun: 'Ist mein letzter Lauf gut gegangen?',
       warnings: 'Was bedeuten die Warnungen im Protokoll?',
@@ -59,15 +107,14 @@ export default {
       open: 'Einstellungen öffnen',
     },
     need: {
-      key: 'Tragen Sie Ihren API-Schlüssel von {provider} unter <strong>Einstellungen ▸ Assistent</strong> ein.',
-      model: 'Wählen Sie unter <strong>Einstellungen ▸ Assistent</strong> ein Modell.',
-      endpoint: 'Tragen Sie unter <strong>Einstellungen ▸ Assistent</strong> die Adresse Ihres Servers ein.',
+      key: 'Tragen Sie unter <strong>Einstellungen ▸ Assistent</strong> den API-Schlüssel eines KI-Anbieters ein.',
+      model: 'Fügen Sie unter <strong>Einstellungen ▸ Assistent</strong> ein Modell für den Chat hinzu.',
     },
   },
   error: {
-    key: 'Der API-Schlüssel wurde nicht angenommen. Prüfen Sie ihn unter Einstellungen ▸ Assistent.',
+    key: 'Der API-Schlüssel von {provider} wurde nicht angenommen. Prüfen Sie ihn unter Einstellungen ▸ Assistent.',
     permission:
-      'Dieser API-Schlüssel darf {model} nicht nutzen. Wählen Sie unter Einstellungen ▸ Assistent ein anderes Modell, oder prüfen Sie den Workspace des Schlüssels.',
+      'Dieser API-Schlüssel darf {model} nicht nutzen. Wählen Sie neben „Senden“ ein anderes Modell, oder prüfen Sie den Workspace des Schlüssels.',
     rate: 'Gerade zu viele Anfragen: warten Sie eine Minute und fragen Sie erneut.',
     busy: 'Das Modell ist gerade überlastet: fragen Sie gleich noch einmal.',
     offline: '{provider} ist nicht erreichbar: prüfen Sie Ihre Verbindung.',
@@ -81,6 +128,7 @@ export default {
     tab: 'Assistent',
     group: {
       assistant: 'Assistent',
+      providers: 'Anbieter',
       sent: 'Was gesendet wird',
     },
     enable: {
@@ -90,13 +138,21 @@ export default {
         'einschalten; solange er aus ist, wird nichts gesendet.',
     },
     offReason: 'Schalten Sie den Assistenten zuerst ein',
-    provider: {
-      label: 'Anbieter',
-      desc:
-        'Wer das Modell betreibt, das antwortet. Jeder hat seinen eigenen API-Schlüssel, getrennt gespeichert. ' +
-        'OpenRouter bietet die Modelle vieler Firmen mit einem Schlüssel; Andere nimmt jeden Server mit einer ' +
-        'OpenAI-kompatiblen API, etwa Ollama oder LM Studio auf diesem Rechner.',
+    providers:
+      'Tragen Sie einen Schlüssel für jeden Anbieter ein, dessen Modelle Sie nutzen wollen; im Menü neben „Senden“ ' +
+      'wählen Sie für jede Frage das Modell und damit den Anbieter. OpenRouter bietet die Modelle vieler Firmen mit einem ' +
+      'Schlüssel; Andere nimmt jeden Server mit einer OpenAI-kompatiblen API, etwa Ollama oder LM Studio auf diesem ' +
+      'Rechner.',
+    status: {
+      noKey: 'Kein Schlüssel',
+      noServer: 'Keine Serveradresse',
+      noModel: 'Noch kein Modell für den Chat',
+      ready: 'Schlüssel gespeichert: {masked}',
+      server: 'Server: {url}',
     },
+    setUp: 'Einrichten',
+    edit: 'Bearbeiten',
+    close: 'Schließen',
     endpoint: {
       label: 'Serveradresse',
       desc:
@@ -105,7 +161,7 @@ export default {
       placeholder: 'http://localhost:11434/v1',
     },
     key: {
-      label: 'API-Schlüssel von {provider}',
+      label: 'API-Schlüssel',
       desc:
         'Erstellen Sie einen auf {site}. {provider} berechnet Ihnen, was der Assistent verbraucht. ' +
         'Der Schlüssel bleibt in diesem Browser: nie in einem Projekt, einem Export der Einstellungen oder einem ' +
@@ -115,23 +171,26 @@ export default {
       forget: 'Schlüssel vergessen',
       forgetNone: 'Kein Schlüssel gespeichert',
       saved: 'Gespeichert: {masked}',
-      none: 'Kein Schlüssel gespeichert',
       create: 'Schlüssel erstellen',
-      labelCustom: 'API-Schlüssel',
       descCustom:
         'Nur, wenn der Server einen verlangt; ein Server auf diesem Rechner meist nicht. Der Schlüssel bleibt in ' +
         'diesem Browser: nie in einem Projekt, einem Export der Einstellungen oder einem Fehlerbericht.',
     },
     model: {
-      label: 'Modell',
-      desc: 'Das Modell, das antwortet.',
+      label: 'Modelle',
+      desc: 'Im Modellmenü des Chats stehen diese zur Wahl:',
       descList:
-        'Das Modell, das antwortet: wählen Sie eines aus der Liste von {provider} oder tippen Sie seinen Namen. ' +
-        'Es muss Tool-Aufrufe können, denn über sie liest der Assistent. Größere Modelle erklären besser und ' +
-        'kosten mehr.',
+        'Die Modelle, die im Modellmenü des Chats zur Wahl stehen: fügen Sie eines aus der Liste von {provider} hinzu oder ' +
+        'tippen Sie seinen Namen. Es muss Tool-Aufrufe können, denn über sie liest der Assistent. Größere Modelle ' +
+        'erklären besser und kosten mehr.',
       descListCustom:
-        'Das Modell, das antwortet: wählen Sie eines aus der Liste des Servers oder tippen Sie seinen Namen. ' +
-        'Es muss Tool-Aufrufe können, denn über sie liest der Assistent; ein kleines Modell antwortet oft schwach.',
+        'Die Modelle, die im Modellmenü des Chats zur Wahl stehen: fügen Sie eines aus der Liste des Servers hinzu oder ' +
+        'tippen Sie seinen Namen. Es muss Tool-Aufrufe können, denn über sie liest der Assistent; ein kleines ' +
+        'Modell antwortet oft schwach.',
+      none: 'Noch keines: fügen Sie unten eines hinzu.',
+      add: 'Hinzufügen',
+      addNeedsModel: 'Erst ein Modell wählen oder eintippen',
+      remove: '{model} aus der Liste des Chats entfernen',
       placeholder: 'Modell wählen oder eintippen',
       loading: 'Die Liste der Modelle wird geladen…',
       listed:
@@ -146,17 +205,19 @@ export default {
     },
     sent: {
       intro:
-        'Jede Frage geht von diesem Browser direkt an {provider}; WebSfM hat keinen Server dazwischen. Für die ' +
-        'Antwort kann der Assistent senden:',
+        'Jede Frage geht von diesem Browser direkt an den Anbieter des im Chat gewählten Modells oder an den ' +
+        'Server, den Sie eingetragen haben; WebSfM hat keinen Server dazwischen. Für die Antwort kann der ' +
+        'Assistent senden:',
       question: 'Ihre Fragen und das bisherige Gespräch;',
-      log: 'Zeilen des Protokolls, die Fotos, Produkte und Passpunkte nennen und Koordinaten enthalten können;',
+      log: 'Zeilen des Protokolls, die Fotos, Produkte und GCPs nennen und Koordinaten enthalten können;',
       summary: 'die Projektübersicht: Anzahlen, Einstellungen, Genauigkeitswerte und die Fotos, die sie hervorhebt;',
+      tables:
+        'Tabellen der Fotos, Sensoren und GCPs: Namen, Größen, Anzahlen, Kalibrierung und Residuen, ob ein Foto GPS hat (nicht seine Position);',
+      settings: 'die Einstellungen eines Dialogs und die, mit denen sein letzter Lauf in diesem Projekt lief;',
+      system: 'die Systeminformationen dieses Rechners: Browser, System, GPU, Kerne, Speicher und Ablage;',
       help: 'die Hilfe- und Methodentexte von WebSfM und seine internen Tuning-Werte mit denen, die Sie geändert haben (Debug ▸ Flags).',
       never: 'Nie Fotos, Punktwolken, Meshes, Raster oder andere Dateien.',
-      privacy: 'Für das Gesendete gilt die <privacy>Datenschutzerklärung</privacy> von {provider}.',
-      introCustom:
-        'Jede Frage geht von diesem Browser direkt an den Server unter {url}; WebSfM hat keinen Server ' +
-        'dazwischen. Für die Antwort kann der Assistent senden:',
+      privacy: 'Für das an {provider} Gesendete gilt dessen <privacy>Datenschutzerklärung</privacy>.',
       customTerms: 'Für das Gesendete gelten die Bedingungen dessen, der diesen Server betreibt.',
     },
   },

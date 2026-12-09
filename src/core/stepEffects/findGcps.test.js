@@ -56,7 +56,7 @@ describe('findGcpsEffects', () => {
     expect(area({ source: null, poses: 40 })).toMatch(
       /whole reference .* Compute the footprints from the 40 camera poses/,
     )
-    expect(area({})).toMatch(/whole reference .* Import a polygon layer/)
+    expect(area({})).toMatch(/whole reference .* Mark the area on a map, or import a polygon layer/)
     expect(area({ source: 'gps' }, { ...S, matcher: 'terrain' })).toMatch(/search area is not used/)
   })
 })

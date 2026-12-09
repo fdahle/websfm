@@ -1,5 +1,6 @@
 import { pluralize } from './textFormat.js'
 import { median } from './stats.js'
+import { hasExifGps } from './io/gpsTag.js'
 // Dataset profiler (usability track U1).
 //
 // Classify an image set from METADATA ONLY — no pixel reads. Everything here is
@@ -94,7 +95,7 @@ export function profileDataset({ images = [], sensors = [], poses = [], gcps = [
   }
   if (medianMP != null) notes.push(`Median ${medianMP.toFixed(1)} MP across ${pluralize(nImages, 'image')}.`)
 
-  const hasGps = images.some((i) => isFiniteNum(i.meta?.gpsLat) && isFiniteNum(i.meta?.gpsLon))
+  const hasGps = images.some((i) => hasExifGps(i.meta))
   const hasPoses = (poses?.length ?? 0) > 0
   if (hasPoses)
     notes.push(

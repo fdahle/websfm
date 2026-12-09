@@ -97,6 +97,16 @@ export const anthropic = {
 
   userMessage: (text) => ({ role: 'user', content: text }),
 
+  // Another provider's reply, rebuilt (conversation.js): its text and tool calls. An empty
+  // text block is refused, so a reply of tool calls alone has none.
+  assistantMessage: ({ text, toolCalls }) => {
+    const content = [
+      ...(text ? [{ type: 'text', text }] : []),
+      ...toolCalls.map((c) => ({ type: 'tool_use', id: c.id, name: c.name, input: c.input })),
+    ]
+    return { role: 'assistant', content: content.length ? content : [{ type: 'text', text: '…' }] }
+  },
+
   // All of a step's results in one message, as the API expects for parallel calls.
   toolResultsMessage: (results) => ({
     role: 'user',
@@ -120,6 +130,10 @@ export const anthropic = {
     const u = message.usage ?? {}
     return {
       assistant: { role: 'assistant', content: message.content },
+      text: message.content
+        .filter((b) => b.type === 'text')
+        .map((b) => b.text)
+        .join(''),
       toolCalls: message.content
         .filter((b) => b.type === 'tool_use')
         .map((b) => ({ id: b.id, name: b.name, input: b.input })),

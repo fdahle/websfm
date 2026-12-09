@@ -179,6 +179,68 @@ export function argCompletionsFor(env) {
   }
 }
 
+// A saved workflow by its name, or a unique start of it. → { workflow } | { error }
+function findWorkflow(all, name) {
+  const q = name.toLowerCase()
+  const exact = all.filter((w) => w.name.toLowerCase() === q)
+  const hits = exact.length ? exact : all.filter((w) => w.name.toLowerCase().startsWith(q))
+  if (hits.length === 1) return { workflow: hits[0] }
+  return {
+    error: hits.length
+      ? `"${name}" matches ${hits.map((w) => w.name).join(', ')}`
+      : `No workflow named "${name}" — saved: ${all.map((w) => w.name).join(', ') || 'none'}`,
+  }
+}
+
+/**
+ * Whether a line would run, without running it: the command exists, its guard passes
+ * now, and its arguments read (a run's stages and settings or its workflow, an edit's
+ * names, a stepper's value). What only the act can tell (a file, a running workflow) is
+ * left to the run. For the assistant's proposals (core/assistant/proposals.js). `env`
+ * as runConsoleLine's; state, items and workflows are read when present.
+ * → { cmd, name, line } | { error }
+ */
+export function checkConsoleLine(raw, env = {}) {
+  const line = String(raw ?? '').trim()
+  if (/[\r\n]/.test(line)) return { error: 'One command, on one line.' }
+  const res = resolveCommand(line)
+  if (res.error === 'empty') return { error: 'The command is empty.' }
+  if (res.error) {
+    const hint = res.suggestions?.length ? ` Did you mean: ${res.suggestions.join(', ')}?` : ''
+    return { error: `Unknown command: ${res.name}.${hint}` }
+  }
+  const { cmd } = res
+  const reason = consoleReason(cmd, env.state?.() ?? {})
+  if (reason) return { error: reason }
+  const rest = restAfter(line, res.name.split(' ').length)
+  const usageError = () => ({ error: `Usage: ${(cmd.usage ?? [cmd.name]).join(' | ')}` })
+  if (cmd.verb === 'run') {
+    const args = splitArgs(rest)
+    if (!args.length) return usageError()
+    if (args[0].toLowerCase() === 'workflow') {
+      const name = restAfter(rest, 1)
+        .replace(/^(["'])(.*)\1$/, '$2')
+        .trim()
+      if (!name) return usageError()
+      if (env.workflows) {
+        const found = findWorkflow(env.workflows(), name)
+        if (found.error) return found
+      }
+    } else {
+      const parsed = parseRunArgs(args)
+      if (parsed.error) return parsed
+    }
+  } else if (cmd.verb === 'edit' && env.items) {
+    const e = EDITS.find((x) => x.noun === cmd.edit.noun)
+    const parsed = parseEditArgs(e, cmd.edit.action, splitArgs(rest), (list) => env.items(list))
+    if (parsed.error) return parsed.error === 'usage' ? usageError() : parsed
+  } else if (cmd.stepper) {
+    const v = Number(splitArgs(rest)[0])
+    if (!rest || !Number.isFinite(v) || v < cmd.stepper.min || v > cmd.stepper.max) return usageError()
+  }
+  return { cmd, name: res.name, line }
+}
+
 export function runConsoleLine(raw, env) {
   const line = String(raw ?? '').trim()
   if (!line) return
@@ -224,16 +286,22 @@ function usage(cmd, log) {
   for (const u of cmd.usage ?? [cmd.name]) log(`Usage: ${u}`, 'warn')
 }
 
+/**
+ * What `help <topic>` prints, for the console and the assistant's console_help: no topic,
+ * the overview; `run <stage>`, the stage's settings; a command, its usage; a tab or an
+ * Edit noun, its commands. → lines, or null for an unknown topic.
+ */
+export function consoleHelpLines(topic = '') {
+  const t = String(topic ?? '').trim()
+  if (!t) return ['Commands (type "help <command>" for its usage):', ...helpLines()]
+  const stage = t.match(/^run\s+(\S+)$/i)
+  return stage ? runStageHelp(stage[1]) : getCommand(t) ? helpFor(t) : helpLines(t)
+}
+
 const VERB_HANDLERS = {
   help(rest, env, log) {
     const topic = rest.trim()
-    if (!topic) {
-      log('Commands (type "help <command>" for its usage):')
-      for (const l of helpLines()) log(l)
-      return
-    }
-    const stage = topic.match(/^run\s+(\S+)$/i)
-    const lines = stage ? runStageHelp(stage[1]) : getCommand(topic) ? helpFor(topic) : helpLines(topic)
+    const lines = consoleHelpLines(topic)
     if (!lines) {
       log(`No such command or tab: ${topic}`, 'error')
       return
@@ -280,19 +348,12 @@ const VERB_HANDLERS = {
         log(`Usage: run workflow <name>   (${all.map((w) => w.name).join(', ') || 'no saved workflows'})`, 'warn')
         return
       }
-      const q = name.toLowerCase()
-      const exact = all.filter((w) => w.name.toLowerCase() === q)
-      const hits = exact.length ? exact : all.filter((w) => w.name.toLowerCase().startsWith(q))
-      if (hits.length !== 1) {
-        log(
-          hits.length
-            ? `"${name}" matches ${hits.map((w) => w.name).join(', ')}`
-            : `No workflow named "${name}" — saved: ${all.map((w) => w.name).join(', ') || 'none'}`,
-          'error',
-        )
+      const found = findWorkflow(all, name)
+      if (found.error) {
+        log(found.error, 'error')
         return
       }
-      workflow = hits[0]
+      workflow = found.workflow
     } else {
       const parsed = parseRunArgs(args)
       if (parsed.error) {

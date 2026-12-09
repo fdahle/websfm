@@ -148,9 +148,17 @@ later octaves from halving the previous octave's 2σ0 level), so level 0 is not 
 again and each later level adds only the increment σ_{i−1}·√(k²−1). The
 `DETECT_SIFT_DEFAULTS` presets are calibrated against this pyramid.
 
+**Where a keypoint is described.** An extremum is refined to sub-pixel position and scale by
+a quadratic fit (Lowe §4). The edge test is made at the sample the fit converged to, and the
+orientation histogram and the descriptor grid are centred on the refined position
+(`window_anchor` in `crates/sift`), not on the pixel the search started from, which in a coarse
+octave is several input pixels away. Two candidates that converge to the same sample keep one
+keypoint, not an identical pair that would fail the ratio test against itself.
+`SIFT_TUNING.siftSubpixel` off restores the whole-pixel windows, for comparison only.
+
 **Orientation assignment** (Lowe §5): the parabola-interpolated maximum of a 36-bin,
 Gaussian-weighted, smoothed gradient histogram. Other peaks reaching 80 % of it can become
-extra keypoints, up to `DETECT_TUNING.siftMaxOrientations` per extremum; the default is
+extra keypoints, up to `SIFT_TUNING.siftMaxOrientations` per extremum; the default is
 **1** (COLMAP's is 2), since a second orientation adds few ≥3-view points for many more
 descriptors. Siblings count toward `maxKeypoints` and are **folded back onto the dominant
 keypoint right after matching** (`core/features/orientationSiblings.js`; a feature matched
@@ -495,6 +503,22 @@ pose (on repetitive facades, onto the wrong one). So, once a pass has registered
 photo with fewer than `registerWeakCorrFactor` × `minMatchesForRegistration` correspondences
 waits for the next pass and is ranked again; it is tried as soon as nothing stronger
 registers before it, so no photo is lost (`core/sfm/register.js`).
+
+**Registration check** (`core/sfm/registrationCheck.js`). A photo can register in a wrong
+place and stay there self-consistently: it triangulates its own points, so the residuals,
+the track filter and every bundle adjustment are satisfied. Once registration is done, each
+camera is scored against its five strongest verified pairs: the median Sampson error of
+each pair's matches under the two solved poses, then the median over the pairs. A camera
+above ten times the model's median (and at least 5 detection px) is taken out of the model,
+placed again by a final registration sweep against the finished model, and left out if it
+still disagrees: an unregistered photo is better than a misplaced one. A camera placed
+early from few correspondences can pass that test while most of its strongest pairs
+disagree with the model by the pair check's test (§4, above: the epipolar error, or matches
+split over different points). Such a camera is taken out and placed again too, but stays
+where it lands: a correctly placed photo beside a repeated façade can have strong false
+pairs, and placing it again puts it back where it was. The bundle adjustment after the
+check frees the calibration terms the last solve freed, since the calibration was solved
+with those cameras where they sat.
 
 **Stalled-model rescue (one shot, `rescueStalled`).** A sweep that registers nothing while
 images still link to the model usually means a slightly wrong focal plus a structure gap,
@@ -2290,6 +2314,18 @@ nothing, to show the user *where* a reconstruction is weak.
   accepted-pair graph, by iterative Tarjan low-link. A bridge is the single link holding two
   sub-blocks together; a false match there would split the block. Shown as "fragile links",
   fewest inliers first.
+- **Match-graph layout** (`core/matchGraphLayout.js`), for the match list's graph view. Only
+  each photo's strongest pairs shape it: its 8 strongest with at least 15 % of its best pair's
+  inliers, plus a maximum spanning forest, so the kept pairs connect what all pairs connect.
+  A pair's target length is √(median inliers / its inliers), within 0.6–2.5. *Force*: per
+  connected group, Pivot MDS (Brandes & Pich 2007) on shortest-path lengths to up to 50
+  max-min pivots, then 120 capped spring passes (target lengths, short-range repulsion);
+  groups packed in rows, largest first. *Geographic* and *Model* pin the photos with a position
+  (camera positions, or the sparse model's camera centres in the model-map frame, turned by a 2D
+  similarity fitted to the camera positions of the photos that have both), place the
+  rest breadth-first at their placed neighbours' mean and refine them with the same springs;
+  a group with no position is laid out as in Force, below. Seeded, so a layout is the same
+  every time.
 - **Coverage** (`core/eval/coverage.js` `coverageGrid`): tie points binned into a top-down
   grid, each cell with its point count and **max view count** (2 = the triangulation
   minimum, ≥ 3 comfortable): the "where is my overlap thin" map, read off the oriented
@@ -2361,6 +2397,7 @@ Report's *Methods and references*). A unit test keeps this section in step with 
 - Bleyer, M., Rhemann, C. & Rother, C. (2011). PatchMatch stereo — stereo matching with slanted support windows. British Machine Vision Conference (BMVC). https://doi.org/10.5244/C.25.14
 - Boykov, Y. & Kolmogorov, V. (2004). An experimental comparison of min-cut/max-flow algorithms for energy minimization in vision. IEEE Transactions on Pattern Analysis and Machine Intelligence 26(9), 1124–1137. https://doi.org/10.1109/TPAMI.2004.60
 - Boykov, Y., Veksler, O. & Zabih, R. (2001). Fast approximate energy minimization via graph cuts. IEEE Transactions on Pattern Analysis and Machine Intelligence 23(11), 1222–1239. https://doi.org/10.1109/34.969114
+- Brandes, U. & Pich, C. (2007). Eigensolver methods for progressive multidimensional scaling of large data. Graph Drawing (GD 2006), Lecture Notes in Computer Science 4372, 42–53. https://doi.org/10.1007/978-3-540-70904-6_6
 - Brown, D. C. (1966). Decentering distortion of lenses. Photogrammetric Engineering 32(3), 444–462.
 - Brown, M. & Lowe, D. G. (2007). Automatic panoramic image stitching using invariant features. International Journal of Computer Vision 74(1), 59–73. https://doi.org/10.1007/s11263-006-0002-3
 - Burt, P. J. & Adelson, E. H. (1983). A multiresolution spline with application to image mosaics. ACM Transactions on Graphics 2(4), 217–236. https://doi.org/10.1145/245.247

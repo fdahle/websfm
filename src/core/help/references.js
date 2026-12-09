@@ -100,6 +100,15 @@ export const REFERENCES = {
     url: 'https://arxiv.org/abs/1912.05909',
   },
 
+  // ── The match graph view ──
+  brandes2007: {
+    authors: ['Ulrik Brandes', 'Christian Pich'],
+    year: 2007,
+    title: 'Eigensolver methods for progressive multidimensional scaling of large data',
+    venue: 'Graph Drawing (GD 2006), Lecture Notes in Computer Science 4372, 42–53',
+    doi: '10.1007/978-3-540-70904-6_6',
+  },
+
   // ── Two-view geometry, pose, bundle adjustment ──
   hartley1997: {
     authors: ['Richard I. Hartley'],

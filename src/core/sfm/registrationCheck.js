@@ -16,15 +16,29 @@
 // to registered partners: on that run the two misplaced cameras scored 19–21 px and every
 // other camera ≤ 1.05 px (model median 0.42 px).
 //
+// A camera can also sit wrong with a small median: placed early from a few correspondences
+// (South Building with sub-pixel SIFT, 11-28: P1180308 on 39/86 PnP inliers), it scored
+// 3.4 px against its five strongest pairs, under the limit, while four of the five
+// disagreed with the model (two at 10–12 px, two with most matches on different model
+// points); re-placed against the finished model it took 3,839/3,874 inliers and sat
+// right. So a camera is also taken out when more than half of its strongest pairs disagree
+// with the model by the pair check's own test (pairAgreement.js), and placed again. On
+// the gate's nine sets no correctly placed camera had even one such pair among its five
+// strongest (12-08). A repeated façade can give a correctly placed photo strong false
+// pairs, so this test only re-places: a camera it flags stays in where it lands again,
+// and is left out only if the epipolar test then flags it.
+//
 // Pure apart from `deregisterCamera`, which edits the track store in place.
 
 import { asPairList } from './matchCodec.js'
+import { scorePairAgreement, PAIR_CONFLICTS, PAIR_UNSCORED } from './pairAgreement.js'
 
 export const REGISTRATION_CHECK_DEFAULTS = {
   topPairs: 5, // a camera's strongest pairs to registered partners that are scored
   samplesPerPair: 200, // matches sampled per pair (evenly spaced)
   factor: 10, // flagged above factor × the model's median score …
   minPx: 5, // … and above this floor (detection px, × the run's scale factor)
+  overruledMinScored: 3, // of the strongest pairs, at least this many scored to judge "overruled"
 }
 
 const mul3 = (A, B) => A.map((r) => [0, 1, 2].map((j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]))
@@ -79,12 +93,19 @@ export function pairSampsonMedianPx(F, kpA, kpB, matches, samples = REGISTRATION
   return errs[errs.length >> 1]
 }
 
-// Score every registered camera; flag the ones far off the model's norm.
+// Score every registered camera; flag the ones far off the model's norm, and (with
+// `agreement`) the ones most of whose strongest pairs the model overrules.
 //   cameras      Map uuid → { R, t, K }        pairs  [{ idA, idB, matches, inlierCount, weak? }]
 //   keypointsAt  img index → KeypointSet       ids    { img(uuid) }
 //   scale        the run's detection-scale factor (px gates follow detection resolution)
-// Returns { scores: Map uuid → px, median, limit, flagged: [{ uuid, px }] } (worst first).
-export function registrationOutliers({ cameras, pairs, keypointsAt, ids, scale = 1, cfg = {} }) {
+//   agreement    { pointsOf, epiTolPx, agreeFrac, minSplit, minMatches }: the pair check's
+//                inputs (pairAgreement.js scorePairAgreement); without it only the
+//                epipolar test runs
+// Returns { scores: Map uuid → px, median, limit, flagged: [{ uuid, px, reason, overruled?, scored? }] }
+// (epipolar outliers first, worst first; then the overruled, most overruled first).
+// reason 'epipolar': its median Sampson error is over the limit; 'overruled': more than
+// half of its scored strongest pairs disagree with the model, the error under the limit.
+export function registrationOutliers({ cameras, pairs, keypointsAt, ids, scale = 1, cfg = {}, agreement = null }) {
   const c = { ...REGISTRATION_CHECK_DEFAULTS, ...cfg }
   const byCam = new Map()
   for (const e of pairs) {
@@ -95,8 +116,10 @@ export function registrationOutliers({ cameras, pairs, keypointsAt, ids, scale =
     }
   }
   const scores = new Map()
+  const tops = new Map()
   for (const [u, es] of byCam) {
     const top = es.sort((p, q) => q.inlierCount - p.inlierCount).slice(0, c.topPairs)
+    tops.set(u, top)
     const v = []
     for (const e of top) {
       const F = fundamentalFromPoses(cameras.get(e.idA), cameras.get(e.idB))
@@ -118,9 +141,63 @@ export function registrationOutliers({ cameras, pairs, keypointsAt, ids, scale =
   const limit = Math.max(c.factor * median, c.minPx * scale)
   const flagged = [...scores]
     .filter(([, px]) => px > limit)
-    .map(([uuid, px]) => ({ uuid, px }))
+    .map(([uuid, px]) => ({ uuid, px, reason: 'epipolar' }))
     .sort((p, q) => q.px - p.px)
+  if (agreement) {
+    const status = pairStatuses([...tops.values()].flat(), cameras, ids, keypointsAt, agreement)
+    const over = []
+    for (const [u, top] of tops) {
+      if (!scores.has(u) || scores.get(u) > limit) continue
+      let scored = 0,
+        overruled = 0
+      for (const e of top) {
+        const st = status.get(e)
+        if (st === PAIR_UNSCORED) continue
+        scored++
+        if (st === PAIR_CONFLICTS) overruled++
+      }
+      if (scored >= c.overruledMinScored && 2 * overruled > scored)
+        over.push({ uuid: u, px: scores.get(u), reason: 'overruled', overruled, scored })
+    }
+    over.sort((p, q) => q.overruled / q.scored - p.overruled / p.scored || q.px - p.px)
+    flagged.push(...over)
+  }
   return { scores, median, limit, flagged }
+}
+
+// Each pair (once, however many cameras list it among their strongest) scored against the
+// model as the pair check scores it. → Map pair → PAIR_* status.
+function pairStatuses(pairs, cameras, ids, keypointsAt, { pointsOf, epiTolPx, agreeFrac, minSplit, minMatches }) {
+  const unique = [...new Set(pairs)]
+  const scored = scorePairAgreement({
+    pairs: unique,
+    cameraOf: (u) => cameras.get(u) ?? null,
+    keypointsOf: (u) => keypointsAt(ids.img(u)),
+    pointsOf,
+    epiTolPx,
+    agreeFrac,
+    minSplit,
+    minMatches,
+  })
+  return new Map(unique.map((e, i) => [e, scored[i].status]))
+}
+
+// After the flagged cameras were taken out and placed again: which stay and which are
+// left out. A camera that did not register again is left out; one the epipolar test
+// flags again is left out (an unregistered camera is better than a misplaced one); one
+// flagged only as overruled stays where it landed, whatever the second check says of its
+// pairs (a correctly placed photo can have strong false pairs; see the top of the file).
+//   first   the flagged list that took them out    second  registrationOutliers after
+// → { readmitted: [uuid], dropped: [uuid] }
+export function recheckVerdicts(first, second, isRegistered) {
+  const stillOff = new Set(second.filter((f) => f.reason === 'epipolar').map((f) => f.uuid))
+  const readmitted = [],
+    dropped = []
+  for (const { uuid } of first) {
+    if (!isRegistered(uuid) || stillOff.has(uuid)) dropped.push(uuid)
+    else readmitted.push(uuid)
+  }
+  return { readmitted, dropped }
 }
 
 // Take a camera out of the model: its views leave every track, points left with fewer

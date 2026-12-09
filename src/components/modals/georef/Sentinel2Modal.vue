@@ -6,21 +6,29 @@ import SettingsField from '../ui/SettingsField.vue'
 import SettingsGroup from '../ui/SettingsGroup.vue'
 import DataTable from '../ui/DataTable.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
+import SearchAreaMapModal from './SearchAreaMapModal.vue'
+import { useFootprintsStore } from '../../../stores/useFootprintsStore.js'
 import { useLog } from '../../../composables/useLog.js'
+import { t } from '../../../composables/useI18n.js'
 import {
   sentinel2Area,
   searchSentinel2,
   fetchSentinel2Scene,
   sentinel2Outline,
 } from '../../../composables/useSentinel2.js'
+import { windowAcrossKm } from '../../../core/sentinel2.js'
+import { bboxFacts } from '../../../core/areaBox.js'
 import { SENTINEL2_DEFAULTS } from '../../../core/defaults.user.js'
+import { SENTINEL2_TUNING } from '../../../core/tuning.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 
 // Find GCPs ▸ Sentinel-2…: list the Sentinel-2 L2A scenes over the search area (the
 // Earth Search catalogue), and fetch the chosen one's window as a reference
 // orthophoto (composables/useSentinel2.js). A workbench: a search and a result table.
+// Mark on a map… draws the area by hand (SearchAreaMapModal): it becomes a polygon
+// layer, and `area` tells Find GCPs to search within it too.
 const props = defineProps({ searchSetId: { type: String, default: '' } })
-const emit = defineEmits(['close', 'fetched'])
+const emit = defineEmits(['close', 'fetched', 'area'])
 const { log } = useLog()
 
 const settings = ref({
@@ -30,30 +38,69 @@ const settings = ref({
 })
 const area = ref(null),
   areaReady = ref(false),
-  scenes = ref(null),
+  result = ref(null), // { scenes, anyScene, maxCloud, dated } of the last search
   chosenId = ref(''),
   busy = ref(''),
   error = ref('')
-onMounted(async () => {
+const scenes = computed(() => result.value?.scenes ?? null)
+const setId = ref(props.searchSetId || ''),
+  mapOpen = ref(false)
+async function loadArea() {
+  areaReady.value = false
+  error.value = ''
+  area.value = null
   try {
-    area.value = await sentinel2Area(props.searchSetId || null)
+    area.value = await sentinel2Area(setId.value || null)
   } catch (err) {
-    error.value = err.message
+    error.value = err?.message || String(err)
   }
   areaReady.value = true
-})
+}
+onMounted(loadArea)
 
-// The area's size on the ground, for the line under it.
-const areaSize = computed(() => {
-  const b = area.value?.bbox
-  if (!b) return ''
-  const km = (v) => (v < 10 ? v.toFixed(1) : v.toFixed(0))
-  const w = (b[2] - b[0]) * 111.32 * Math.cos((((b[1] + b[3]) / 2) * Math.PI) / 180),
-    h = (b[3] - b[1]) * 110.57
-  return `${km(w)} × ${km(h)} km`
+// A box marked on the map: a new polygon layer, now the search area here and in Find GCPs.
+async function useMarked(bbox) {
+  mapOpen.value = false
+  const id = await useFootprintsStore().addSearchArea(bbox)
+  if (!id) return
+  setId.value = id
+  emit('area', id)
+  result.value = null
+  chosenId.value = ''
+  await loadArea()
+}
+
+// Where the area is and how large, so an area in the wrong place shows before a search.
+const areaLine = computed(() => {
+  const a = area.value
+  if (!a) return ''
+  return t('sentinel2.area.line', { kind: a.kind ?? 'gps', name: a.name ?? '', ...bboxFacts(a.bbox) })
+})
+// The widest window a fetch reads (SENTINEL2_TUNING.maxPx 10 m pixels), against this
+// area's with its margin: a wider one cannot be fetched, whatever the scene.
+const tooWide = computed(() => {
+  if (!area.value) return null
+  const { padFraction, minPad, maxPx } = SENTINEL2_TUNING
+  const across = windowAcrossKm(area.value.bbox, { padFraction, minPad }),
+    max = (maxPx * 10) / 1000
+  return across > max ? { across, max } : null
 })
 const numbers = computed(() =>
-  checkNumberFields({ maxCloud: settings.value.maxCloud }, { maxCloud: { label: 'Max cloud', min: 0, max: 100 } }),
+  checkNumberFields(
+    { maxCloud: settings.value.maxCloud },
+    { maxCloud: { label: { key: 'sentinel2.field.maxCloud' }, min: 0, max: 100 } },
+  ),
+)
+const searchReason = computed(() =>
+  !area.value
+    ? t('sentinel2.disabled.noArea')
+    : tooWide.value
+      ? t('sentinel2.disabled.tooWide')
+      : busy.value
+        ? t('sentinel2.disabled.busy')
+        : !numbers.value.valid
+          ? t('common.invalidNumbers', { fields: [{ key: 'sentinel2.field.maxCloud' }] })
+          : null,
 )
 const chosen = computed(() => scenes.value?.find((s) => s.id === chosenId.value) ?? null)
 
@@ -78,9 +125,11 @@ const outlineStyle = computed(() => {
 async function search() {
   busy.value = 'search'
   error.value = ''
+  const { maxCloud, from, to } = settings.value
   try {
-    scenes.value = await searchSentinel2(area.value, settings.value)
-    chosenId.value = scenes.value[0]?.id ?? ''
+    const found = await searchSentinel2(area.value, settings.value, { onLog: log })
+    result.value = { ...found, maxCloud, dated: from || to ? 'yes' : 'no' }
+    chosenId.value = found.scenes[0]?.id ?? ''
   } catch (err) {
     error.value = err.message
   } finally {
@@ -99,35 +148,50 @@ async function fetchScene() {
   }
 }
 
-const pct = (v) => (v == null ? '—' : `${v < 10 ? v.toFixed(1) : v.toFixed(0)} %`)
-const COLUMNS = [
-  { key: 'date', label: 'Date' },
-  { key: 'tile', label: 'Tile' },
-  { key: 'cloud', label: 'Cloud', align: 'right', format: pct },
-  { key: 'snow', label: 'Snow & ice', align: 'right', format: pct },
-  { key: 'coverage', label: 'Covers area', align: 'right', format: (v) => pct(v == null ? null : 100 * v) },
-]
+const pct = (v) => (v == null ? '—' : t('sentinel2.percent', { v: v < 10 ? Math.round(10 * v) / 10 : Math.round(v) }))
+const COLUMNS = computed(() => [
+  { key: 'date', label: t('sentinel2.column.date') },
+  { key: 'tile', label: t('sentinel2.column.tile') },
+  { key: 'cloud', label: t('sentinel2.column.cloud'), align: 'right', format: pct },
+  { key: 'snow', label: t('sentinel2.column.snow'), align: 'right', format: pct },
+  {
+    key: 'coverage',
+    label: t('sentinel2.column.covers'),
+    align: 'right',
+    format: (v) => pct(v == null ? null : 100 * v),
+  },
+])
 const rowClass = (row) => ({ 's2-chosen': row.id === chosenId.value })
 </script>
 
 <template>
-  <ModalShell title="Sentinel-2 Reference" width="820px" @close="emit('close')">
-    <p class="s2-intro">
-      Fetch a Sentinel-2 image of the search area as a reference orthophoto: 10 m true colour from the Copernicus
-      programme, free and open, read straight from AWS Open Data.
-    </p>
-    <WarnBox v-if="areaReady && !area"
-      >Nothing says where the photos are. Choose a Search area in Find GCPs, or compute the photos' footprints
-      first.</WarnBox
-    >
-    <SettingsGroup v-else title="Area">
-      <p class="s2-line">
-        <template v-if="area">Around {{ area.source }}: {{ areaSize }}, with a margin of a quarter.</template>
-        <template v-else>Finding the search area…</template>
-      </p>
+  <ModalShell :title="t('sentinel2.title')" width="820px" @close="emit('close')">
+    <p class="s2-intro">{{ t('sentinel2.intro') }}</p>
+    <SettingsGroup :title="t('sentinel2.area.group')">
+      <WarnBox v-if="areaReady && !area && !error">{{ t('sentinel2.noArea') }}</WarnBox>
+      <p v-else-if="area || !areaReady" class="s2-line">{{ area ? areaLine : t('sentinel2.area.finding') }}</p>
+      <WarnBox v-if="tooWide">{{ t('sentinel2.area.tooWide', tooWide) }}</WarnBox>
+      <div>
+        <button
+          class="link-btn"
+          :disabled="!areaReady || !!busy"
+          :title="busy ? t('sentinel2.disabled.busy') : !areaReady ? t('sentinel2.disabled.finding') : null"
+          @click="mapOpen = true"
+        >
+          {{ area ? t('sentinel2.area.change') : t('sentinel2.area.mark') }}
+        </button>
+      </div>
     </SettingsGroup>
+    <Teleport to="body">
+      <SearchAreaMapModal
+        v-if="mapOpen"
+        :initial-bbox="area?.bbox ?? null"
+        @close="mapOpen = false"
+        @picked="useMarked"
+      />
+    </Teleport>
 
-    <SettingsGroup title="Scenes">
+    <SettingsGroup :title="t('sentinel2.scenes.group')">
       <div class="s2-row">
         <SettingsField label-for="s2-cloud" unit="%">
           <template #label
@@ -136,7 +200,7 @@ const rowClass = (row) => ({ 's2-chosen': row.id === chosenId.value })
               param="sentinel2Cloud"
               :value="settings.maxCloud"
               :default-value="SENTINEL2_DEFAULTS.maxCloud"
-              >Max cloud</FieldHelp
+              >{{ t('sentinel2.field.maxCloud') }}</FieldHelp
             ></template
           >
           <input
@@ -150,22 +214,20 @@ const rowClass = (row) => ({ 's2-chosen': row.id === chosenId.value })
             step="5"
           />
         </SettingsField>
-        <SettingsField label="From" label-for="s2-from">
+        <SettingsField :label="t('sentinel2.field.from')" label-for="s2-from">
           <input id="s2-from" v-model="settings.from" class="field-input" type="date" />
         </SettingsField>
-        <SettingsField label="To" label-for="s2-to">
+        <SettingsField :label="t('sentinel2.field.to')" label-for="s2-to">
           <input id="s2-to" v-model="settings.to" class="field-input" type="date" />
         </SettingsField>
       </div>
-      <p v-if="busy === 'search'" class="s2-line" role="status">Asking the catalogue…</p>
-      <template v-else-if="scenes">
-        <p class="s2-line">
-          {{
-            scenes.length
-              ? `${scenes.length} scenes, best first: covering the whole area, then the least cloud. Click one to choose it.`
-              : 'No scene matches. Allow more cloud or a wider date range.'
-          }}
+      <p v-if="busy === 'search'" class="s2-line" role="status">{{ t('sentinel2.scenes.asking') }}</p>
+      <template v-else-if="result">
+        <p v-if="scenes.length" class="s2-line">{{ t('sentinel2.scenes.found', { n: scenes.length }) }}</p>
+        <p v-else-if="result.anyScene" class="s2-line">
+          {{ t('sentinel2.scenes.noneFiltered', { maxCloud: result.maxCloud, dated: result.dated }) }}
         </p>
+        <WarnBox v-else>{{ t('sentinel2.scenes.noneAnywhere') }}</WarnBox>
         <div v-if="scenes.length" class="s2-results">
           <DataTable
             class="s2-table"
@@ -183,51 +245,43 @@ const rowClass = (row) => ({ 's2-chosen': row.id === chosenId.value })
                 :key="chosen.id"
                 :src="chosen.thumbnail"
                 crossorigin="anonymous"
-                :alt="`Sentinel-2 tile ${chosen.tile} on ${chosen.date}`"
+                :alt="t('sentinel2.preview.alt', { tile: chosen.tile, date: chosen.date })"
                 @error="thumbFailed = true"
               />
-              <span v-else class="s2-thumb-none">No preview</span>
+              <span v-else class="s2-thumb-none">{{ t('sentinel2.preview.none') }}</span>
               <span v-if="outlineStyle" class="s2-outline" :style="outlineStyle"></span>
             </div>
-            <figcaption>Tile {{ chosen.tile }}, {{ chosen.date }}. The box is what will be read.</figcaption>
+            <figcaption>{{ t('sentinel2.preview.caption', { tile: chosen.tile, date: chosen.date }) }}</figcaption>
           </figure>
         </div>
-        <WarnBox v-if="chosen && chosen.coverage != null && chosen.coverage < 0.99"
-          >This scene covers {{ pct(100 * chosen.coverage) }} of the area: the rest of the window will be
-          empty.</WarnBox
-        >
+        <WarnBox v-if="chosen && chosen.coverage != null && chosen.coverage < 0.99">{{
+          t('sentinel2.scenes.partial', { share: pct(100 * chosen.coverage) })
+        }}</WarnBox>
       </template>
     </SettingsGroup>
-    <p v-if="busy === 'fetch'" class="s2-line" role="status">
-      Reading the red, green and blue bands of {{ chosen?.date }} over the area…
-    </p>
+    <p v-if="busy === 'fetch'" class="s2-line" role="status">{{ t('sentinel2.reading', { date: chosen?.date }) }}</p>
     <p v-if="error" class="s2-error" role="alert">{{ error }}</p>
-    <p class="field-hint">
-      The image is stretched from its own reflectances, so snow and ice keep their texture, and its σ XY is set to
-      {{ SENTINEL2_DEFAULTS.horizontalAccuracy }} m. Contains modified Copernicus Sentinel data.
-    </p>
+    <p class="field-hint">{{ t('sentinel2.note', { sigma: SENTINEL2_DEFAULTS.horizontalAccuracy }) }}</p>
 
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button
         class="btn"
         :class="{ 'btn-primary': !scenes?.length }"
-        :disabled="!area || !!busy || !numbers.valid"
-        :title="numbers.reason"
+        :disabled="!!searchReason"
+        :title="searchReason"
         @click="search"
       >
-        {{ scenes ? 'Search again' : 'Search scenes' }}
+        {{ t('sentinel2.search', { again: result ? 'yes' : 'no' }) }}
       </button>
       <button
         v-if="scenes?.length"
         class="btn btn-primary"
         :disabled="!chosen || !!busy"
-        :title="
-          busy ? 'Wait for the search or download to finish' : !chosen ? 'Choose a scene in the list first' : null
-        "
+        :title="busy ? t('sentinel2.disabled.busy') : !chosen ? t('sentinel2.disabled.choose') : null"
         @click="fetchScene"
       >
-        Fetch {{ chosen?.date ?? '' }}
+        {{ t('sentinel2.fetch', { date: chosen?.date ?? '' }) }}
       </button>
     </template>
   </ModalShell>

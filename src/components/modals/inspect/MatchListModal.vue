@@ -8,6 +8,9 @@ import { useVirtualList } from '../../../composables/useVirtualList.js'
 import { useTableSort, compareRaw } from '../../../composables/useTableSort.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import { useMatchesStore } from '../../../stores/useMatchesStore.js'
+import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
+import { useModelFrame } from '../../../composables/useModelFrame.js'
+import { cameraCenter } from '../../../core/sfm/geometry.js'
 import { useLog } from '../../../composables/useLog.js'
 import { useI18n } from '../../../composables/useI18n.js'
 import { VERDICT_RANK } from '../../../core/sfm/pairAgreement.js'
@@ -31,6 +34,23 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close', 'set-pair-enabled'])
+
+// The sparse model's camera centres seen from above, in the frame View ▸ Map ▸ Model
+// Frame shows, keyed by image uuid: the graph's Model layout (which turns them to the
+// camera positions where the photos have any).
+const recon = useReconstructionStore()
+const modelFrame = useModelFrame()
+const modelPositions = computed(() => {
+  const frame = modelFrame.value?.frame
+  const cameras = recon.mainSparseCloud?.cameras
+  if (!frame || !cameras) return {}
+  const out = {}
+  for (const [uuid, cam] of cameras) {
+    const [x, y] = frame.fromSfm(cameraCenter(cam))
+    if (Number.isFinite(x) && Number.isFinite(y)) out[uuid] = { x, y }
+  }
+  return out
+})
 const { t } = useI18n()
 
 // List ⇄ Graph toggle.
@@ -254,6 +274,7 @@ const selectedUsedKeys = computed(() =>
           :aligned-uuids="alignedUuids"
           :has-sparse="hasSparse"
           :node-positions="nodePositions"
+          :model-positions="modelPositions"
           :selected-pair-id="selectedPairId"
           @select="selectMatch"
           @toggle-pair="togglePair"
@@ -327,11 +348,11 @@ const selectedUsedKeys = computed(() =>
                   :title="m.enabled ? verdictText(m.check) : t('matchList.excluded')"
                   @click="selectMatch(m.pairId)"
                 >
-                  <td class="name-cell">
+                  <td class="name-cell" :title="m.nameA">
                     <span v-if="!m.enabled" class="excluded-tag" :title="t('matchList.excluded')">⦸</span>
                     {{ trimExt(m.nameA) }}
                   </td>
-                  <td class="name-cell">{{ trimExt(m.nameB) }}</td>
+                  <td class="name-cell" :title="m.nameB">{{ trimExt(m.nameB) }}</td>
                   <td class="num-col">{{ m.inlierCount }}</td>
                   <td v-if="hasSparse" class="num-col" :class="{ dim: !m.usedCount }">{{ m.usedCount }}</td>
                   <td v-if="hasCheck" class="check-cell" :class="m.check ? `verdict-${m.check.verdict}` : ''">
@@ -354,9 +375,11 @@ const selectedUsedKeys = computed(() =>
       <div class="preview-panel">
         <div v-if="selectedSummary" class="preview-bar">
           <div class="preview-text">
-            <span class="preview-name"
-              >{{ trimExt(selectedSummary.nameA) }} ↔ {{ trimExt(selectedSummary.nameB) }}</span
-            >
+            <span class="preview-name">
+              <span class="preview-photo" :title="selectedSummary.nameA">{{ trimExt(selectedSummary.nameA) }}</span>
+              <span class="preview-sep">↔</span>
+              <span class="preview-photo" :title="selectedSummary.nameB">{{ trimExt(selectedSummary.nameB) }}</span>
+            </span>
             <span
               v-if="selectedSummary.check"
               class="preview-check"
@@ -454,6 +477,8 @@ const selectedUsedKeys = computed(() =>
 
 .filter-input {
   flex: 1;
+  /* A select is as wide as its longest option: let it shrink to the panel. */
+  min-width: 0;
   background: var(--bg);
   border: 1px solid var(--panel-border);
   border-radius: 4px;
@@ -618,13 +643,23 @@ const selectedUsedKeys = computed(() =>
   border-bottom: 1px solid var(--panel-border);
 }
 
+/* Each photo name is cut short on its own, so both stay in view however long. */
 .preview-name {
-  flex: 1;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
   font-size: 12px;
   color: var(--text);
   white-space: nowrap;
+}
+.preview-photo {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.preview-sep {
+  flex-shrink: 0;
+  color: var(--text-dim);
 }
 
 .exclude-btn {

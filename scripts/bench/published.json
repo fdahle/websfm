@@ -43,9 +43,15 @@
       "tables": ["eth3d-sparse"]
     }
   ],
+  "equivalent": {
+    "c5c57169": "The first cut of v1.0.0, before d14ac246 (the rolling-shutter readout is kept unless it fits worse); it ran the 1.0 run's ETH3D, PUTI, UseGeo, RTK-PUTI and Casa Grande jobs. The code differs only in that rule and its log lines: in each of those runs the readout trial either did not run (every camera solved as a global shutter) or ran with a negative gain (PUTI, RTK-PUTI), which drops the readout under both rules, so the results are v1.0.0's. Checked on courtyard: v1.0.0 on another machine gives a byte-identical sparse model (exp/2026-12-08-mac-courtyard)."
+  },
   "separate": {
-    "about": "Runs the paper's tables read that are not scoreboard jobs yet (separate runs, older code): Bundle Adjustment in the Large and the browser-cost ablation.",
-    "bal": "exp/2026-11-23-bal/results.jsonl",
-    "ablation": ["exp/2026-11-25-eurosdr/ablation", "exp/2026-11-23-paper-ablation"]
+    "about": "Runs the paper's tables read that are not scoreboard jobs: Bundle Adjustment in the Large and the browser-cost ablation, both at v1.0.0 on an otherwise idle machine (2026-12-07/08); and the other-hardware check, courtyard's sparse and dense jobs at v1.0.0 on an M1 Pro laptop in Chrome (2026-12-08); and the film DEMs of the 1.0 run scored on the cells every DEM of the block covers, with the Casa Grande difference figure's statistics; and FIORD MeetingRoom cam1, the 200° fisheye, three runs at v1.0.0 scored against FIORD's model (2026-12-08).",
+    "bal": "exp/2026-12-07-bal-1-0-idle/results.jsonl",
+    "ablation": ["exp/2026-12-07-paper-ablation-1-0"],
+    "laptop": "exp/2026-12-08-mac-courtyard",
+    "filmCommon": "exp/2026-12-07-film-common",
+    "fiord": "exp/2026-12-08-fiord-1-0"
   }
 }

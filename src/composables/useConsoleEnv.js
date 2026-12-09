@@ -117,6 +117,11 @@ export function useConsoleEnv({ dispatch, commandState, workflowRunner, matchSta
       remove: ([l]) => void footprints.removeSet(l.id),
       show: ([l]) => void footprints.setSetVisible(l.id, true),
       hide: ([l]) => void footprints.setSetVisible(l.id, false),
+      box([w, s, e, n, name]) {
+        if (!(w < e && s < n) || s < -90 || n > 90 || w < -180 || e > 180)
+          return { text: 'Give west < east and south < north, in degrees', level: 'error' }
+        void footprints.addSearchArea([w, s, e, n], name ?? undefined)
+      },
     },
     gcp: {
       add: ([name, role]) => void gcps.addPoint({ name, role: role ?? 'control' }),

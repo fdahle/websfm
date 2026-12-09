@@ -111,6 +111,10 @@ export const EDITS = [
       remove: { args: ['item'], help: 'Remove a vector layer' },
       show: { args: ['item'], help: 'Show a vector layer on the map' },
       hide: { args: ['item'], help: 'Hide a vector layer on the map' },
+      box: {
+        args: ['number', 'number', 'number', 'number', 'name?'],
+        help: 'Add a polygon layer of a box, west south east north in degrees: a search area for Find GCPs',
+      },
     },
   },
   {

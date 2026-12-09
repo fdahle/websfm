@@ -72,7 +72,12 @@ export default {
   graph: {
     force: 'Kräfte',
     geographic: 'Geografisch',
-    modeTip: 'Kräfte: Feder-Layout · Geografisch: Kamerapositionen',
+    model: 'Modell',
+    forceTip: 'Die Fotos nur nach ihren Matches anordnen: gut passende Fotos liegen beieinander',
+    geoTip: 'Die Fotos dort anordnen, wo sie aufgenommen wurden (EXIF-GPS oder importierte Kamerapositionen)',
+    modelTip: 'Die Fotos dort anordnen, wo das Sparse-Modell ihre Kameras platziert hat, von oben gesehen',
+    geoNeeds: 'Braucht Kamerapositionen: EXIF-GPS oder importierte Kamerapositionen',
+    modelNeeds: 'Braucht ein Sparse-Modell: Rekonstruktion ▸ Sparse-Modell',
     reset: 'Layout zurücksetzen',
     resetTip: 'Das Layout zurücksetzen (verschobene Knoten verwerfen)',
     zoomIn: 'Vergrößern',

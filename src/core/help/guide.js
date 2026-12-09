@@ -43,7 +43,7 @@ export function parseGuideDoc(raw, sourcePath = '<string>') {
   // operation intro; each subsequent chunk documents one parameter.
   const chunks = body.split(/^## /m)
   const intro = chunks.shift().trim()
-  const params = new Map() // key -> { key, label, defaultText, body }
+  const params = new Map() // key -> { key, label, defaultText, body, bound }
   const order = [] // param keys in document order
   for (const chunk of chunks) {
     const nl = chunk.indexOf('\n')
@@ -53,7 +53,8 @@ export function parseGuideDoc(raw, sourcePath = '<string>') {
     // Fall back to a slug of the heading if no explicit param marker is present.
     const key = pm?.[1] ?? label.toLowerCase().replace(/\s+/g, '-')
     secBody = secBody.replace(PARAM_RE, '').trim()
-    const entry = { key, label, defaultText: pm?.[2]?.trim() || null, body: secBody }
+    // `bound`: the section explains a setting (it has a param marker), not a topic.
+    const entry = { key, label, defaultText: pm?.[2]?.trim() || null, body: secBody, bound: !!pm }
     params.set(key, entry)
     order.push(key)
   }

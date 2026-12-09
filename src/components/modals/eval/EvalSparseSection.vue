@@ -148,7 +148,7 @@ const hints = computed(() => {
 
 const count = (v) => (v == null ? '—' : t('quality.sparse.tile.count', { n: v }))
 const columns = computed(() => [
-  { key: 'name', label: t('quality.sparse.table.photo') },
+  { key: 'name', label: t('quality.sparse.table.photo'), truncate: true },
   { key: 'kp', label: t('quality.sparse.table.keypoints'), align: 'right', format: count },
   { key: 'deg', label: t('quality.sparse.table.pairs'), align: 'right', format: count },
   { key: 'nObs', label: t('quality.sparse.table.observations'), align: 'right', format: count },

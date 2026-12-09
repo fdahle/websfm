@@ -392,6 +392,19 @@ select.field-input:hover:not(:disabled):not(:focus) {
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
+.dt td.dt-truncate {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A cell drawn by a slot (a link button) is cut short the same way. */
+.dt td.dt-truncate > * {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
 .dt .align-right {
   text-align: right;
 }

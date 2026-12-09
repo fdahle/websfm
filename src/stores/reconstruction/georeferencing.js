@@ -28,6 +28,7 @@ import {
 import { isGroundControl } from '../../core/io/gcp.js'
 import { georefEvidenceKey, evidenceChanges, evidenceChangeText } from '../../core/sfm/georefEvidence.js'
 import { suggestProjectedCrs, formatLatLon } from '../../core/crsSuggest.js'
+import { exifLonLat } from '../../core/io/gpsTag.js'
 
 // One spelling of "may this point constrain the solve" (core/io/gcp.js), shared
 // with the anchored-BA gate. Never re-derive it from finite coordinates alone.
@@ -373,7 +374,10 @@ export function createGeoreferencing({
     let positions = fromXy(poses())
     if (!positions.length) positions = fromXy(gcps().filter(groundControl))
     if (!positions.length) {
-      positions = images.value.map((im) => ({ lat: im.meta?.gpsLat, lon: im.meta?.gpsLon }))
+      positions = images.value
+        .map((im) => exifLonLat(im.meta))
+        .filter(Boolean)
+        .map(([lon, lat]) => ({ lon, lat }))
     }
     return suggestProjectedCrs(positions)
   })
