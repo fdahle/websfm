@@ -267,6 +267,9 @@ onMounted(measure)
         <div v-if="error" class="error" aria-live="polite">{{ tx(error) }}</div>
       </section>
     </div>
+    <template #footer>
+      <button class="btn" @click="emit('close')">{{ t('common.close') }}</button>
+    </template>
   </ModalShell>
 </template>
 

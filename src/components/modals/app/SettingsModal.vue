@@ -1182,6 +1182,7 @@ function keepValid(e, set, stored, key) {
 
     <template #footer>
       <ShowAdvancedSettings :none="!ADVANCED_COUNT[activeTab]" />
+      <button class="btn" @click="closeUnlessDirty(satDirty, () => emit('close'))">{{ t('common.close') }}</button>
     </template>
   </ModalShell>
 </template>
