@@ -27,10 +27,9 @@ import { useGcpsStore } from '../useGcpsStore.js'
 import { useSensorsStore } from '../useSensorsStore.js'
 import { fiducialDetectionConcurrency } from '../../core/features/detectConcurrency.js'
 import { refineSpotBatch } from '../../core/sfm/fiducialBatch.js'
-import { runFlight } from '../../core/sfm/fiducialFlight.js'
+import { refineAutoBatch } from '../../core/sfm/fiducialAutoBatch.js'
 import { slotsForPositions } from '../../core/sfm/fiducialModel.js'
 import { FIDUCIAL_DETECT_TUNING } from '../../core/sfm/fiducialDetect.js'
-import { detectionConfidence } from '../../core/sfm/fiducialDetection.js'
 import { buildBorderMask } from '../../utils/maskCanvas.js'
 import { pluralize } from '../../core/textFormat.js'
 import { editCommand } from '../../core/help/consoleEdits.js'
@@ -241,42 +240,14 @@ export function createImageFiducials({
     }
     await Promise.all(Array.from({ length: concurrency.workers }, firstPass))
     if (cancelled()) return null
-    // Marks placed or accepted by hand stand in for the first pass on their slots: they
-    // are certain (q 1), so they come first among each slot's exemplar donors, and one
-    // scan marked by hand seeds the layout of a flight the first pass can't place.
-    let byHand = 0
-    const perScan = rows.map((r, i) => {
-      const marks = { ...(r.out.marks ?? {}) }
-      for (const d of targets[i].fiducialDetections ?? [])
-        if (slots.includes(d.slot) && (d.source === 'manual' || d.reviewed === true)) {
-          marks[d.slot] = { x: d.px, y: d.py, q: 1 }
-          byHand++
-        }
-      return { marks }
-    })
-    if (byHand)
-      log(
-        `Fiducial detection: ${pluralize(byHand, 'mark')} placed or accepted by hand join the flight`,
-        'info',
-        'Fiducials',
-      )
-    const span = Math.max(...rows.map((r) => Math.max(r.out.natW || 0, r.out.natH || 0)))
-    const asDetection = (slot, m, source, score) => ({
-      slot,
-      px: m.x,
-      py: m.y,
-      family: 'generic',
-      source,
-      confidence: detectionConfidence(score),
-      score,
-      reviewed: false,
-    })
+    // The batch half (core/sfm/fiducialAutoBatch.js): hand marks, the flight, review.
     let searched = 0
-    const flight = await runFlight({
-      perScan,
+    return refineAutoBatch(rows, {
       slots,
-      span,
+      kept: targets.map((img) => img.fiducialDetections ?? []),
       concurrency: concurrency.workers,
+      cancelled,
+      onLog: (m, l) => log(m, l, 'Fiducials'),
       readPatches: (i, pts, h) => fiducialPatches(computeSourceOf(targets[i]), pts, h),
       search: async (i, items) => {
         if (cancelled()) return []
@@ -285,75 +256,6 @@ export function createImageFiducials({
         return hits
       },
     })
-    if (cancelled()) return null
-    if (flight.error) {
-      // Too few marks for a layout: the first pass's marks go to review.
-      log(
-        `Fiducial detection: no scan had three marks that agree, so there is no flight layout; ` +
-          'the marks found go to review. Check Positions, or place three marks by hand on one scan',
-        'warn',
-        'Fiducials',
-      )
-      for (const r of rows)
-        r.out.drafts = Object.entries(r.out.marks ?? {}).map(([slot, m]) => ({
-          ...asDetection(slot, m, 'shape', m.q),
-          reason: 'weak-peak',
-        }))
-      return rows
-    }
-    const fitted = flight.layout.fits.filter(Boolean).length
-    log(
-      `Fiducial layout: ${Object.keys(flight.layout.canon).length} marks, fitted on ${fitted} of ${pluralize(rows.length, 'scan')} ` +
-        `(tolerance ${flight.layout.tol.toFixed(1)} px); exemplars from ` +
-        Object.entries(flight.exemplars)
-          .map(([slot, n]) => `${slot} ${n}`)
-          .join(', '),
-      'info',
-      'Fiducials',
-    )
-    let missingTotal = 0
-    rows.forEach((r, i) => {
-      r.out.accepted = Object.entries(flight.marks[i] ?? {}).map(([slot, m]) =>
-        asDetection(slot, m, 'template', m.score),
-      )
-      r.out.drafts = Object.entries(flight.missing[i] ?? {}).map(([slot, p]) => ({
-        slot,
-        px: p.px,
-        py: p.py,
-        family: 'generic',
-        source: 'layout',
-        confidence: 0,
-        reviewed: false,
-        reason: 'missing-slot',
-      }))
-      missingTotal += r.out.drafts.length
-      // The film frame for background masks: the rectangle through the marks, a little
-      // inside (they sit at the photograph's edges); far better than the first edge seen
-      // from the scan's border, which takes in the film border and its data strip.
-      const pts = r.out.accepted
-      const hasX = pts.some((d) => /-(tl|bl|left)$/.test(d.slot)) && pts.some((d) => /-(tr|br|right)$/.test(d.slot))
-      const hasY = pts.some((d) => /-(tl|tr|top)$/.test(d.slot)) && pts.some((d) => /-(bl|br|bottom)$/.test(d.slot))
-      if (hasX && hasY) {
-        const inset = 0.005 * span
-        const xs = pts.map((d) => d.px),
-          ys = pts.map((d) => d.py)
-        r.out.frame = {
-          left: Math.min(...xs) + inset,
-          right: Math.max(...xs) - inset,
-          top: Math.min(...ys) + inset,
-          bottom: Math.max(...ys) - inset,
-          confidence: 1,
-        }
-      }
-    })
-    if (missingTotal)
-      log(
-        `Fiducial detection: ${pluralize(missingTotal, 'mark')} not found where the flight's layout puts them; ` +
-          'they are listed for review (place them by hand)',
-        'warn',
-        'Fiducials',
-      )
-    return rows
   }
 
   // `shouldCancel` (as detectAll's) is polled between images and between the
