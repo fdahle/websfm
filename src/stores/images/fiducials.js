@@ -26,14 +26,13 @@ import { panoramicSegments, stripToSegment, segmentName } from '../../core/sfm/p
 import { useGcpsStore } from '../useGcpsStore.js'
 import { useSensorsStore } from '../useSensorsStore.js'
 import { fiducialDetectionConcurrency } from '../../core/features/detectConcurrency.js'
-import { fiducialBatchConsensus, fiducialShapeCheck } from '../../core/sfm/fiducialConsensus.js'
+import { refineSpotBatch } from '../../core/sfm/fiducialBatch.js'
 import { runFlight } from '../../core/sfm/fiducialFlight.js'
 import { slotsForPositions } from '../../core/sfm/fiducialModel.js'
 import { FIDUCIAL_DETECT_TUNING } from '../../core/sfm/fiducialDetect.js'
 import { detectionConfidence } from '../../core/sfm/fiducialDetection.js'
 import { buildBorderMask } from '../../utils/maskCanvas.js'
 import { pluralize } from '../../core/textFormat.js'
-import { median } from '../../core/stats.js'
 
 // Film-scan fiducials on the image records, split out of useImagesStore: detector
 // results and hand-placed marks per slot (F4), imported observations, and the
@@ -360,162 +359,30 @@ export function createImageFiducials({
       await Promise.all(Array.from({ length: concurrency.workers }, drain))
       if (cancelled()) return null
 
-      // Both checks judge one unfiltered snapshot (fiducialConsensus.js invariant 1):
-      // batch consensus across images, and the per-image opposite-pair shape gate.
-      const suspectsOf = () => {
-        const consensus = fiducialBatchConsensus(
-          buffered.map((r) => ({
-            id: r.id,
-            name: r.name,
-            accepted: r.out.accepted || [],
-            frame: r.out.frame,
-            natW: r.out.natW,
-            natH: r.out.natH,
-          })),
-        )
-        const shape = buffered.map((r) => ({ row: r, check: fiducialShapeCheck(r.out.accepted || []) }))
-        const keys = new Set([
-          ...consensus.outliers.map((o) => `${o.imageId}|${o.slot}`),
-          ...shape.flatMap(({ row, check }) => check.outliers.map((o) => `${row.id}|${o.slot}`)),
-        ])
-        return { consensus, shape, keys }
-      }
-
-      // Learn real scan templates from the strongest anonymous detection per slot,
-      // then retry incomplete images at the batch-median raster-relative position.
-      // This remains detection-only: slots and image geometry, never metric marks.
-      // A donor must already agree with the batch and its own image: a confident hit
-      // on a data-strip blob would otherwise become the template every retry matches.
-      const preliminary = suspectsOf().keys
-      const donors = new Map(),
-        normBySlot = new Map()
-      for (const row of buffered)
-        for (const d of row.out.accepted || []) {
-          if (preliminary.has(`${row.id}|${d.slot}`)) continue
-          if (!donors.has(d.slot) || d.confidence > donors.get(d.slot).d.confidence) donors.set(d.slot, { row, d })
-          if (!normBySlot.has(d.slot)) normBySlot.set(d.slot, [])
-          normBySlot.get(d.slot).push({ x: d.px / row.out.natW, y: d.py / row.out.natH })
-        }
-      const templates = []
-      for (const { row, d } of donors.values()) {
-        if (cancelled()) return null
-        const img = imageById(row.id)
-        if (!img) continue
-        try {
+      // The batch half: templates from the flight's best marks, a retry where a scan
+      // lacks a slot, then the cross-image checks (core/sfm/fiducialBatch.js).
+      return refineSpotBatch(buffered, {
+        family: settings.family,
+        cancelled,
+        onLog: (m, l) => log(m, l, 'Fiducials'),
+        cropTemplates: async (row, d) => {
+          const img = imageById(row.id)
+          if (!img) return []
           const p = await prepareFiducialTemplates(computeSourceOf(img), [{ fidId: d.slot, px: d.px, py: d.py }], {
             templateHalf: FIDUCIAL_DETECT_TUNING.templateHalf,
           })
-          templates.push(...p.templates)
-        } catch (err) {
-          log(`${img.name}: donor crop failed: ${err.message}`, 'warn', 'Fiducials')
-        }
-      }
-      if (templates.length)
-        for (const row of buffered) {
-          if (cancelled()) return null
-          if ((row.out.accepted?.length ?? 0) >= (row.out.requested ?? 0)) continue
+          return p.templates
+        },
+        retry: async (row, templates, predictions) => {
           const img = imageById(row.id)
-          if (!img) continue
-          const have = new Set((row.out.accepted || []).map((d) => d.slot))
-          const predictions = templates.flatMap((t) => {
-            if (have.has(t.fidId)) return []
-            const pts = normBySlot.get(t.fidId)
-            if (!pts?.length) return []
-            return [
-              {
-                fidId: t.fidId,
-                px: median(pts.map((p) => p.x)) * row.out.natW,
-                py: median(pts.map((p) => p.y)) * row.out.natH,
-                radius: 0.06 * Math.max(row.out.natW, row.out.natH),
-              },
-            ]
+          if (!img) return []
+          const out = await detectFiducials(computeSourceOf(img), templates, predictions, {
+            ...FIDUCIAL_DETECT_TUNING,
+            tryRotations: false,
           })
-          if (!predictions.length) continue
-          try {
-            const retry = await detectFiducials(computeSourceOf(img), templates, predictions, {
-              ...FIDUCIAL_DETECT_TUNING,
-              tryRotations: false,
-            })
-            for (const d of retry.results.filter((x) => x.score >= 0.7)) {
-              row.out.accepted.push({
-                slot: d.fidId,
-                px: d.px,
-                py: d.py,
-                family: settings.family,
-                source: 'template',
-                confidence: detectionConfidence(d.score),
-                score: d.score,
-                peakMargin: null,
-                reviewed: false,
-              })
-              row.out.drafts = (row.out.drafts || []).filter((x) => x.slot !== d.fidId)
-            }
-          } catch (err) {
-            log(`${img.name}: anonymous template retry failed: ${err.message}`, 'warn', 'Fiducials')
-          }
-        }
-      // Cross-image agreement, once the whole batch (including the template retry)
-      // is in. A mark that disagrees with the rest of the flight is demoted to the
-      // review queue — the case a per-image score cannot catch is a wrong-but-confident
-      // hit on something else near the slot (a data-strip annotation block).
-      const { consensus, shape } = suspectsOf()
-      for (const s of consensus.perSlot) {
-        if (!s.checked) {
-          log(`Batch consensus: ${s.slot} skipped — only ${pluralize(s.n, 'image')}`, 'debug', 'Fiducials')
-          continue
-        }
-        log(
-          `Batch consensus (${consensus.basis}-relative): ${s.slot} over ${pluralize(s.n, 'image')}, ` +
-            `spread ${(s.spreadFrac * 100).toFixed(2)}% of frame width, tolerance ${(s.tolFrac * 100).toFixed(2)}%`,
-          'debug',
-          'Fiducials',
-        )
-      }
-      // slot → reason, per image. Batch disagreement wins the label when both fire.
-      const dropById = new Map()
-      const drop = (id, slot, reason) => {
-        if (!dropById.has(id)) dropById.set(id, new Map())
-        if (!dropById.get(id).has(slot)) dropById.get(id).set(slot, reason)
-      }
-      for (const o of consensus.outliers) {
-        drop(o.imageId, o.slot, 'batch-outlier')
-        log(
-          `${o.imageName ?? o.imageId}: ${o.slot} disagrees with the batch — ` +
-            `${o.distPx.toFixed(1)} px from the batch position (tolerance ${o.tolPx.toFixed(1)} px); sent to review`,
-          'warn',
-          'Fiducials',
-        )
-      }
-      for (const { row, check } of shape) {
-        if (!check.checked) continue
-        log(
-          `${row.name}: opposite-mark centres agree within ${check.centreSpreadPx.toFixed(1)} px ` +
-            `(tolerance ${check.tolPx.toFixed(1)} px)`,
-          'debug',
-          'Fiducials',
-        )
-        if (!check.outliers.length) continue
-        for (const o of check.outliers) drop(row.id, o.slot, 'shape-inconsistent')
-        log(
-          `${row.name}: ${[...new Set(check.outliers.map((o) => o.slot))].join(', ')} break the layout's symmetry — ` +
-            `opposite-mark centres ${check.outliers[0].distPx.toFixed(1)} px apart (tolerance ${check.tolPx.toFixed(1)} px); sent to review`,
-          'warn',
-          'Fiducials',
-        )
-      }
-      for (const row of buffered) {
-        const reasons = dropById.get(row.id)
-        if (!reasons) continue
-        row.out.drafts = [
-          ...(row.out.drafts || []),
-          ...(row.out.accepted || [])
-            .filter((d) => reasons.has(d.slot))
-            .map((d) => ({ ...d, reason: reasons.get(d.slot) })),
-        ]
-        row.out.accepted = (row.out.accepted || []).filter((d) => !reasons.has(d.slot))
-      }
-
-      return buffered
+          return out.results
+        },
+      })
     }
     const buffered =
       (settings.family ?? 'generic') === 'generic'
