@@ -23,6 +23,7 @@ Notable changes to WebSfM. The format follows
 - **A tidier Settings ▸ General.** Its rows sit in three groups, Appearance, Behaviour and Notices, Motion moves under Advanced, and Show advanced settings is greyed out on a tab that has no advanced settings, so it no longer seems to do nothing.
 
 ### Fixed
+- **Ctrl+` opens the console on every keyboard.** The shortcut now answers to the key left of 1 whatever that key types, so it works on German, French and other layouts where ` is a dead key or sits elsewhere.
 - **A number typed in Settings is kept.** The 3D point budget, 3D near clipping distance and Memory budget fields no longer lose what you are typing when the dialog refreshes its storage and model figures, which it does shortly after it opens; on a busy machine the typed value could go back to the old one before you left the field.
 
 - **The same photos give the same sparse model.** A sensor made for a film roll, or for photos whose metadata names no camera, now takes the median width and height of its frames, so its principal point no longer depends on which photo's metadata was read first. Frames cropped a few pixels apart used to give the sensor a slightly different size, and with it a different focal length estimate and sparse model, each time the same photos were added to a new project. A sensor whose size or principal point you entered keeps it.

@@ -113,6 +113,15 @@ describe('matches', () => {
     expect(matches(key('?', { shiftKey: true }), 'app.shortcuts')).toBe(true)
     expect(matches(key('k', { ctrlKey: true, shiftKey: true }), 'app.consolePrompt')).toBe(false)
   })
+  it('takes the key left of 1 for ` on any layout, where ` is a dead key', () => {
+    // US: the key types `. German: the same key types ^ (a dead key), ` is Shift+´.
+    expect(matches(key('`', { ctrlKey: true, code: 'Backquote' }), 'app.console')).toBe(true)
+    expect(matches(key('Dead', { ctrlKey: true, code: 'Backquote' }), 'app.console')).toBe(true)
+    expect(matches(key('Dead', { ctrlKey: true, code: 'Equal' }), 'app.console')).toBe(false)
+    expect(matches(key('Dead', { code: 'Backquote' }), 'app.console')).toBe(false)
+    // A letter still goes by the character, not the place (Z and Y swap on QWERTZ).
+    expect(matches(key('y', { ctrlKey: true, code: 'KeyZ' }), 'mask.undo')).toBe(false)
+  })
   it('matches any of several combos, and never a mouse gesture', () => {
     expect(matches(key('Delete'), 'select3d.delete')).toBe(true)
     expect(matches(key('Backspace'), 'select3d.delete')).toBe(true)

@@ -233,9 +233,20 @@ export function shortcut(id) {
 
 const isLetter = (k) => /^[a-z]$/i.test(k)
 
+// Keys that also match by their place on the keyboard: on many layouts the key a combo
+// names is a dead key or sits elsewhere (` on a German keyboard is Shift+´, a dead key,
+// and the key left of 1 types ^), so its KeyboardEvent.key never arrives. The physical
+// key (KeyboardEvent.code) is the same on every layout.
+const CODE_OF = { '`': 'Backquote' }
+
+function keyMatches(e, c) {
+  if (isLetter(c.key)) return e.key.toLowerCase() === c.key.toLowerCase()
+  return e.key === c.key || (CODE_OF[c.key] != null && e.code === CODE_OF[c.key])
+}
+
 function comboMatches(e, c) {
   if (c.mouse || typeof e.key !== 'string') return false
-  if (isLetter(c.key) ? e.key.toLowerCase() !== c.key.toLowerCase() : e.key !== c.key) return false
+  if (!keyMatches(e, c)) return false
   if (!!(e.ctrlKey || e.metaKey) !== c.mod || !!e.altKey !== c.alt) return false
   // Shift tells a letter's combos apart (Mod+Z / Mod+Shift+Z). A symbol is typed
   // with whatever its layout needs ('?' is Shift+/ or Shift+ß), so Shift is not

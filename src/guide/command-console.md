@@ -7,7 +7,8 @@ order: 6
 ---
 The console at the bottom of the window shows the log and has a command line. It is open
 when you first start WebSfM, and stays as you leave it. Open or close it with
-**Other ▸ Console** or **Ctrl+`**; **Ctrl+K** (**⌘K** on a Mac) opens it and puts the
+**Other ▸ Console** or **Ctrl+`** (Ctrl and the key left of 1, whatever it types on
+your keyboard); **Ctrl+K** (**⌘K** on a Mac) opens it and puts the
 cursor in the prompt. **↑** and **↓** recall earlier commands, and **Tab** completes
 a command, a setting name, a stage or a name (an image, a GCP, a product …); when
 several fit, it completes as far as they agree and lists them.
