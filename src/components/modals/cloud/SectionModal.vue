@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, shallowRef } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsField from '../ui/SettingsField.vue'
 import SettingsGroup from '../ui/SettingsGroup.vue'
@@ -7,38 +7,85 @@ import NoSourceWarn from '../ui/NoSourceWarn.vue'
 import SourcePicker from '../ui/SourcePicker.vue'
 import { useSourcePick } from '../../../composables/useSourcePick.js'
 import { SECTION_DEFAULTS } from '../../../core/defaults.user.js'
-import { cloudBounds, estimateSurfaceSpacing } from '../../../core/products/cloudEdit.js'
-import { cloudUnits } from '../../../core/products/cloudUnits.js'
+import { estimateSurfaceSpacing } from '../../../core/products/cloudEdit.js'
+import { sectionBounds } from '../../../core/products/cloudSection.js'
 import FileNameField from '../ui/FileNameField.vue'
 import { defaultExportName } from '../../../core/exportNames.js'
 import { useProjectsStore } from '../../../stores/useProjectsStore.js'
+import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
+import { resolveModelFrame } from '../../../composables/useModelFrame.js'
+import { t } from '../../../composables/useI18n.js'
 
-// Section (Tools ▸ Point Cloud ▾) — a vertical slice along a line A→B, `thickness`
+// Section (Tools ▸ Measure) — a vertical slice along a line A→B, `thickness`
 // wide (core/products/cloudSection.js). Adds the slice as a NEW cloud and, if asked,
 // downloads it as a 2D profile (station along A→B, height) for CAD/GIS.
-// Coordinates are the cloud's own; heights are its Z.
+// A computed cloud is cut in the project's frame (useModelFrame.js resolveModelFrame:
+// the project CRS when a georeference is fitted, else the model's local frame, Z up),
+// so A, B and the thickness are eastings, northings and lengths in that frame's unit.
+// An imported cloud is cut in its own coordinates (its z is up), as Classify does.
 const props = defineProps({
   clouds: { type: Array, default: () => [] },
   initialId: { type: String, default: null },
+  // Re-resolves the frame when what defines it changes (a georeference, scale bars).
   frameSignature: { type: Object, default: null },
 })
 const emit = defineEmits(['close', 'run'])
 
 const settings = ref({ ...SECTION_DEFAULTS, ax: 0, ay: 0, bx: 1, by: 0, format: 'csv' })
 const { id: sourceId, item: source } = useSourcePick(() => props.clouds, { initialId: props.initialId })
-const units = computed(() => cloudUnits(source.value, props.frameSignature))
-// A typed coordinate/length is in the cloud's own frame: model units for a computed
-// cloud even when the project has metres (those come from the frame's scale, shown
-// alongside), the file's units for an imported one.
-const unitLabel = computed(() => (source.value?.imported ? 'file units' : 'model units'))
-const inMetres = (v) => (units.value.unit === 'm' ? ` ≈ ${(v * units.value.scale).toPrecision(3)} m` : '')
+
+// The project frame: null until resolved, or when there is no sparse model to resolve
+// it from (then a computed cloud is cut in its own coordinates, like an imported one).
+const recon = useReconstructionStore()
+const projectFrame = shallowRef(null)
+const frameReady = ref(false)
+let token = 0
+watch(
+  () => props.frameSignature,
+  async () => {
+    const tk = ++token
+    frameReady.value = false
+    let resolved = null
+    try {
+      resolved = await resolveModelFrame(recon, { georef: true })
+    } catch {
+      resolved = null
+    }
+    if (tk !== token) return
+    projectFrame.value = resolved
+    frameReady.value = true
+  },
+  { immediate: true },
+)
+// The frame this source is cut in (null: its own coordinates).
+const frame = computed(() => (source.value?.imported ? null : projectFrame.value))
+const unitLabel = computed(() =>
+  frame.value
+    ? frame.value.unit === 'model units'
+      ? t('cloudSection.unit.model')
+      : frame.value.unit
+    : source.value?.imported
+      ? t('cloudSection.unit.file')
+      : t('cloudSection.unit.model'),
+)
+const axes = computed(() => t(frame.value?.georef ? 'cloudSection.axes.grid' : 'cloudSection.axes.local'))
+const frameNote = computed(() =>
+  source.value?.imported
+    ? t('cloudSection.frame.imported')
+    : frame.value?.georef
+      ? t('cloudSection.frame.georef', { crs: frame.value.crs })
+      : frame.value
+        ? t('cloudSection.frame.local')
+        : t('cloudSection.frame.own'),
+)
 const spacing = ref(0)
 
 // Default line: through the middle of the cloud along its longer horizontal axis.
 function fillDefaultLine() {
   const c = source.value
   if (!c) return
-  const b = cloudBounds(c)
+  const b = sectionBounds(c, frame.value?.frame ?? null)
+  if (!b) return
   const r = (v) => Number(v.toFixed(3))
   const midX = (b.minX + b.maxX) / 2,
     midY = (b.minY + b.maxY) / 2
@@ -53,7 +100,7 @@ function fillDefaultLine() {
   // times too large on terrain).
   spacing.value = estimateSurfaceSpacing(b, c.count)
 }
-watch(source, fillDefaultLine, { immediate: true })
+watch([source, frame], fillDefaultLine, { immediate: true })
 
 const thicknessAuto = computed(() => 3 * spacing.value)
 const length = computed(() => Math.hypot(settings.value.bx - settings.value.ax, settings.value.by - settings.value.ay))
@@ -63,13 +110,28 @@ const fileName = ref('')
 const projects = useProjectsStore()
 const defaultName = computed(() => defaultExportName('section', { base: projects.currentProjectName || 'project' }))
 
+const disabledReason = computed(() => {
+  if (!source.value) return t('cloudSection.disabled.noCloud')
+  if (!source.value.imported && !frameReady.value) return t('cloudSection.disabled.frame')
+  if (!(length.value > 0)) return t('cloudSection.disabled.sameEnds')
+  return null
+})
+
 function run() {
   const s = settings.value
   const thickness = s.thickness > 0 ? s.thickness : thicknessAuto.value
   emit('run', {
     sourceIds: [sourceId.value],
-    settings: { a: [s.ax, s.ay], b: [s.bx, s.by], thickness, extend: !!s.extend },
-    name: `${source.value?.name ?? 'Cloud'} (section)`,
+    settings: {
+      a: [s.ax, s.ay],
+      b: [s.bx, s.by],
+      thickness,
+      extend: !!s.extend,
+      frame: frame.value?.spec ?? null,
+      // For the log line (English, as logs stay).
+      unitLabel: frame.value ? frame.value.unit : source.value?.imported ? 'file units' : 'model units',
+    },
+    name: t('cloudSection.resultName', { name: source.value?.name ?? t('common.cloud') }),
     download: s.format,
     fileName: fileName.value,
   })
@@ -77,33 +139,57 @@ function run() {
 </script>
 
 <template>
-  <ModalShell title="Cloud Section" @close="emit('close')">
+  <ModalShell :title="t('cloudSection.title')" @close="emit('close')">
     <NoSourceWarn v-if="!clouds.length" kind="cloud" />
     <template v-else>
-      <SettingsGroup title="Source">
-        <SourcePicker id="sec-src" v-model="sourceId" label="Cloud" :items="clouds" />
+      <SettingsGroup :title="t('common.source')">
+        <SourcePicker id="sec-src" v-model="sourceId" :label="t('common.cloud')" :items="clouds" />
       </SettingsGroup>
-      <SettingsGroup title="Section line">
-        <SettingsField label="Start A (X, Y)">
+      <SettingsGroup :title="t('cloudSection.group.line')">
+        <SettingsField :label="t('cloudSection.field.a', { axes })" :hint="frameNote">
           <div class="input-row">
-            <input v-model.number="settings.ax" type="number" step="any" class="field-input" aria-label="A x" />
-            <input v-model.number="settings.ay" type="number" step="any" class="field-input" aria-label="A y" />
+            <input
+              v-model.number="settings.ax"
+              type="number"
+              step="any"
+              class="field-input"
+              :aria-label="t('cloudSection.aria.ax')"
+            />
+            <input
+              v-model.number="settings.ay"
+              type="number"
+              step="any"
+              class="field-input"
+              :aria-label="t('cloudSection.aria.ay')"
+            />
           </div>
         </SettingsField>
-        <SettingsField label="End B (X, Y)">
+        <SettingsField :label="t('cloudSection.field.b', { axes })">
           <div class="input-row">
-            <input v-model.number="settings.bx" type="number" step="any" class="field-input" aria-label="B x" />
-            <input v-model.number="settings.by" type="number" step="any" class="field-input" aria-label="B y" />
+            <input
+              v-model.number="settings.bx"
+              type="number"
+              step="any"
+              class="field-input"
+              :aria-label="t('cloudSection.aria.bx')"
+            />
+            <input
+              v-model.number="settings.by"
+              type="number"
+              step="any"
+              class="field-input"
+              :aria-label="t('cloudSection.aria.by')"
+            />
           </div>
         </SettingsField>
-        <SettingsField :hint="`Line length ${length.toPrecision(4)} ${unitLabel}${inMetres(length)}.`">
-          <button type="button" class="btn" @click="fillDefaultLine">Across the middle</button>
+        <SettingsField :hint="t('cloudSection.field.lengthHint', { v: length, unit: unitLabel })">
+          <button type="button" class="btn" @click="fillDefaultLine">{{ t('cloudSection.field.middle') }}</button>
         </SettingsField>
         <SettingsField
-          label="Slice thickness"
+          :label="t('cloudSection.field.thickness')"
           label-for="sec-thick"
           :unit="unitLabel"
-          :hint="`0 = auto (${thicknessAuto.toPrecision(3)} ${unitLabel}${inMetres(thicknessAuto)}, about three point spacings).`"
+          :hint="t('cloudSection.field.thicknessHint', { v: thicknessAuto, unit: unitLabel })"
         >
           <input
             id="sec-thick"
@@ -114,42 +200,32 @@ function run() {
             class="field-input"
           />
         </SettingsField>
-        <SettingsField hint="Also keep points beyond A and B along the same line.">
+        <SettingsField :hint="t('cloudSection.field.extendHint')">
           <label class="checkbox-row"
-            ><input v-model="settings.extend" type="checkbox" class="checkbox" /> Extend past the ends</label
+            ><input v-model="settings.extend" type="checkbox" class="checkbox" />
+            {{ t('cloudSection.field.extend') }}</label
           >
         </SettingsField>
       </SettingsGroup>
-      <SettingsGroup title="Profile download">
+      <SettingsGroup :title="t('cloudSection.group.download')">
         <SettingsField
-          label="Format"
+          :label="t('cloudSection.field.format')"
           label-for="sec-fmt"
-          hint="Station (distance from A) and height, plus the original X/Y in CSV."
+          :hint="t('cloudSection.field.formatHint', { axes })"
         >
           <select id="sec-fmt" v-model="settings.format" class="field-select">
-            <option value="csv">CSV</option>
-            <option value="dxf">DXF (points)</option>
-            <option value="none">No download — just add the slice</option>
+            <option value="csv">{{ t('cloudSection.format.csv') }}</option>
+            <option value="dxf">{{ t('cloudSection.format.dxf') }}</option>
+            <option value="none">{{ t('cloudSection.format.none') }}</option>
           </select>
         </SettingsField>
         <FileNameField v-if="settings.format !== 'none'" v-model="fileName" :default-name="defaultName" />
       </SettingsGroup>
     </template>
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button
-        class="btn btn-primary"
-        :disabled="!source || !(length > 0)"
-        :title="
-          !source
-            ? 'No dense cloud yet: build one with Reconstruct ▸ Dense Model, or import one'
-            : !(length > 0)
-              ? 'Set two different end points for the section line'
-              : null
-        "
-        @click="run"
-      >
-        Cut section
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!!disabledReason" :title="disabledReason" @click="run">
+        {{ t('cloudSection.run') }}
       </button>
     </template>
   </ModalShell>

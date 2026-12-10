@@ -6,6 +6,7 @@ import accuracy from './accuracy.js'
 import assistant from './assistant.js'
 import autoMask from './autoMask.js'
 import common from './common.js'
+import cloudSection from './cloudSection.js'
 import consolePanel from './console.js'
 import dialog from './dialog.js'
 import exportDialog from './export.js'
@@ -38,6 +39,7 @@ export default {
   assistant,
   autoMask,
   common,
+  cloudSection,
   console: consolePanel,
   dialog,
   export: exportDialog,

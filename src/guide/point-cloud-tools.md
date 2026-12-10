@@ -46,7 +46,9 @@ In **Tools ▸ Measure ▾**:
   The distance is kept as an attribute and exported with the cloud
   ([Distance to Reference](guide:cloud-distance)).
 - **Section…** cuts a vertical slice along a line and exports it as a CSV profile or
-  DXF.
+  DXF. The line and the slice thickness are in the project's coordinates: easting and
+  northing once the model is georeferenced, otherwise the model's level frame (Z up, in
+  metres once scale bars are applied). An imported cloud is cut in its own coordinates.
 
 ## Attributes
 - **Estimate normals…** for clouds without them; [meshing](guide:mesh) needs normals

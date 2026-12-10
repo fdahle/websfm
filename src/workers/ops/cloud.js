@@ -189,8 +189,10 @@ export function makeCloudOps() {
       const { nrm } = estimateNormals(c, s, null, (f) => progress(f, 'Estimating normals…'))
       return { out: { count: c.count, pos: c.pos, nrm } }
     },
+    // `frame` is a resolved frame descriptor (describeFrame): the line is in the project
+    // CRS or the model's local frame; null for an imported cloud (its own coordinates).
     'section': ([c], s, log) => {
-      const { cloud } = sectionCloud(c, s, log)
+      const { cloud } = sectionCloud(c, { ...s, frame: s.frame ? frameFromSpec(s.frame) : null }, log)
       return { out: cloud }
     },
     'mesh-clean': ([m], s, log) => ({ out: cleanMesh(m, s, log).mesh }),

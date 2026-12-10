@@ -45,7 +45,6 @@ export const I18N_PENDING = [
   'src/components/modals/cloud/CropCloudModal.vue',
   'src/components/modals/cloud/MergeCloudsModal.vue',
   'src/components/modals/cloud/NormalsModal.vue',
-  'src/components/modals/cloud/SectionModal.vue',
   'src/components/modals/cloud/TransformCloudModal.vue',
   'src/components/modals/eval/EvalAccuracySection.vue',
   'src/components/modals/eval/EvalDenseSection.vue',

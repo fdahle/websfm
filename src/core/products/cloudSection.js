@@ -10,15 +10,90 @@
 // `extend` the station bound is dropped (the infinite line, so station may be
 // negative or past b). Output is sorted by station (ties by input order, so the
 // result is deterministic) and the cloud and profile share that order.
-// Coordinates are in the cloud's own frame — the caller decides what unit that is
-// (Scale & units: never print a bare number).
+// With a `frame` (a projection frame, frameSpec.js frameFromSpec: the project CRS of a
+// georeferenced model, or the model's local frame, Z up), the line, the thickness
+// and the profile are in that frame's coordinates (E/N/H); without one, in the
+// cloud's own (an imported cloud, whose z is up). The kept points keep their own
+// coordinates either way: the slice is a cloud of the project like its source.
+// The caller decides what unit that is (Scale & units: never print a bare number).
 
 import { writeDxf } from './dxf.js'
 
-// sectionCloud(cloud, { a:[x,y], b:[x,y], thickness, extend = false }, onLog)
+// A frame's map as x' = M·x + c when it is affine (every local, scaled-local and plain
+// similarity frame; not a georeference fitted in a local frame of a projected CRS,
+// whose grid step is a map projection): one multiply per point instead of a closure
+// call and three arrays. Probed at the unit vectors, so exact for an affine map.
+function affineOf(frame) {
+  if (!frame || frame.local) return null
+  const c = frame.fromSfm([0, 0, 0])
+  const cols = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ].map((e) => frame.fromSfm(e).map((v, k) => v - c[k]))
+  // Row-major M: M[r][k] = cols[k][r].
+  return { M: [0, 1, 2].map((r) => cols.map((col) => col[r])), c }
+}
+
+// (x, y, z) → frame coordinates, into `out`. Identity without a frame.
+function frameMapper(frame) {
+  if (!frame) {
+    return (x, y, z, out) => {
+      out[0] = x
+      out[1] = y
+      out[2] = z
+    }
+  }
+  const aff = affineOf(frame)
+  if (aff) {
+    const [[m00, m01, m02], [m10, m11, m12], [m20, m21, m22]] = aff.M
+    const [c0, c1, c2] = aff.c
+    return (x, y, z, out) => {
+      out[0] = m00 * x + m01 * y + m02 * z + c0
+      out[1] = m10 * x + m11 * y + m12 * z + c1
+      out[2] = m20 * x + m21 * y + m22 * z + c2
+    }
+  }
+  return (x, y, z, out) => {
+    const q = frame.fromSfm([x, y, z])
+    out[0] = q[0]
+    out[1] = q[1]
+    out[2] = q[2]
+  }
+}
+
+// The cloud's box in frame coordinates ({ minX … maxZ }, null for an empty cloud), for
+// a default line and an auto thickness. A large cloud is sampled at an even stride
+// (`maxSamples` points): enough for a box, and the dialog stays responsive.
+export function sectionBounds(cloud, frame = null, maxSamples = 200_000) {
+  const pos = cloud?.pos
+  const n = pos ? (cloud.count ?? pos.length / 3) : 0
+  if (!n) return null
+  const map = frameMapper(frame)
+  const step = Math.max(1, Math.ceil(n / maxSamples))
+  const q = [0, 0, 0]
+  const b = { minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity }
+  for (let i = 0; i < n; i += step) {
+    const x = pos[3 * i],
+      y = pos[3 * i + 1],
+      z = pos[3 * i + 2]
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue
+    map(x, y, z, q)
+    if (q[0] < b.minX) b.minX = q[0]
+    if (q[0] > b.maxX) b.maxX = q[0]
+    if (q[1] < b.minY) b.minY = q[1]
+    if (q[1] > b.maxY) b.maxY = q[1]
+    if (q[2] < b.minZ) b.minZ = q[2]
+    if (q[2] > b.maxZ) b.maxZ = q[2]
+  }
+  return Number.isFinite(b.minX) ? b : null
+}
+
+// sectionCloud(cloud, { a:[x,y], b:[x,y], thickness, extend = false, frame = null, unitLabel }, onLog)
 //   → { cloud: { count, pos:Float64Array(3M), col:Uint8Array(3M)|null, nrm?, attributes? },
-//       profile: { station, z, offset: Float64Array(M) }, length }
-export function sectionCloud(cloud, { a, b, thickness, extend = false } = {}, onLog) {
+//       profile: { station, z, offset, x, y: Float64Array(M) }, length }
+// profile.x / y / z are the kept points in frame coordinates (the cloud's own without one).
+export function sectionCloud(cloud, { a, b, thickness, extend = false, frame = null, unitLabel = '' } = {}, onLog) {
   if (!a || !b) throw new Error('Section needs two line points a and b')
   if (!(Number.isFinite(thickness) && thickness > 0))
     throw new Error(`Section thickness must be a positive number (got ${thickness})`)
@@ -40,14 +115,18 @@ export function sectionCloud(cloud, { a, b, thickness, extend = false } = {}, on
   const keep = new Uint32Array(n)
   const st = new Float64Array(n)
   const of = new Float64Array(n)
+  const fz = new Float64Array(n)
+  const map = frameMapper(frame)
+  const q = [0, 0, 0]
   let m = 0
   for (let i = 0; i < n; i++) {
     const x = pos[3 * i],
       y = pos[3 * i + 1],
       z = pos[3 * i + 2]
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue
-    const px = x - ax,
-      py = y - ay
+    map(x, y, z, q)
+    const px = q[0] - ax,
+      py = q[1] - ay
     const s = px * ux + py * uy
     if (!extend && (s < 0 || s > length)) continue
     const o = px * nx + py * ny
@@ -55,6 +134,7 @@ export function sectionCloud(cloud, { a, b, thickness, extend = false } = {}, on
     keep[m] = i
     st[m] = s
     of[m] = o
+    fz[m] = q[2]
     m++
   }
 
@@ -70,7 +150,9 @@ export function sectionCloud(cloud, { a, b, thickness, extend = false } = {}, on
   const fields = Object.entries(cloud?.attributes ?? {}).map(([name, a]) => [name, a, new a.constructor(m)])
   const station = new Float64Array(m),
     z = new Float64Array(m),
-    offset = new Float64Array(m)
+    offset = new Float64Array(m),
+    px = new Float64Array(m),
+    py = new Float64Array(m)
   for (let k = 0; k < m; k++) {
     const slot = order[k],
       i = keep[slot]
@@ -89,13 +171,19 @@ export function sectionCloud(cloud, { a, b, thickness, extend = false } = {}, on
     }
     for (const [, src, dst] of fields) dst[k] = src[i]
     station[k] = st[slot]
-    z[k] = pos[3 * i + 2]
+    z[k] = fz[slot]
     offset[k] = of[slot]
+    // The frame position back from station and offset: exact, and no second map.
+    px[k] = ax + st[slot] * ux + of[slot] * nx
+    py[k] = ay + st[slot] * uy + of[slot] * ny
   }
 
+  const num = (v) => v.toLocaleString('en', { maximumFractionDigits: 6, useGrouping: false })
+  const unit = unitLabel ? ` ${unitLabel}` : ''
   onLog?.(
-    `Section: ${m} of ${n} points within ±${half} of ${extend ? 'the line through' : 'the segment'} ` +
-      `(${ax}, ${ay}) → (${b[0]}, ${b[1]}), length ${length.toFixed(3)}`,
+    `Section: ${m.toLocaleString('en')} of ${n.toLocaleString('en')} points within ±${num(half)}${unit} of ` +
+      `${extend ? 'the line through' : 'the segment'} (${num(ax)}, ${num(ay)}) → (${num(b[0])}, ${num(b[1])}), ` +
+      `length ${num(length)}${unit}`,
     m ? 'info' : 'warn',
     'Products',
   )
@@ -108,20 +196,20 @@ export function sectionCloud(cloud, { a, b, thickness, extend = false } = {}, on
       ...(outNrm ? { nrm: outNrm } : {}),
       ...(fields.length ? { attributes } : {}),
     },
-    profile: { station, z, offset },
+    profile: { station, z, offset, x: px, y: py },
     length,
   }
 }
 
-// CSV: header `station,z,offset,x,y`, one row per point in station order.
+// CSV: header `station,z,offset,x,y`, one row per point in station order; x / y in
+// the section's frame (easting / northing in a georeferenced project).
 export function sectionToCsv(section, { decimals = 3 } = {}) {
-  const { station, z, offset } = section.profile
-  const pos = section.cloud.pos
+  const { station, z, offset, x, y } = section.profile
   const rows = ['station,z,offset,x,y']
   for (let k = 0; k < station.length; k++) {
     rows.push(
       `${station[k].toFixed(decimals)},${z[k].toFixed(decimals)},${offset[k].toFixed(decimals)},` +
-        `${pos[3 * k].toFixed(decimals)},${pos[3 * k + 1].toFixed(decimals)}`,
+        `${x[k].toFixed(decimals)},${y[k].toFixed(decimals)}`,
     )
   }
   return rows.join('\n') + '\n'

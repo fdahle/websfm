@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { sectionCloud, sectionToCsv, sectionToDxf } from './cloudSection.js'
+import { sectionCloud, sectionBounds, sectionToCsv, sectionToDxf } from './cloudSection.js'
+import { makeFrame, frameFromScaledLocal } from './projection.js'
 
 function flatCloud(points, withColor = true) {
   const pos = new Float64Array(points.length * 3)
@@ -179,5 +180,92 @@ describe('sectionToDxf', () => {
     expect(entities(text, 'POLYLINE')).toBe(1)
     expect(entities(text, 'VERTEX')).toBe(21)
     expect(entities(text, 'POINT')).toBe(0)
+  })
+})
+
+// A model whose SfM frame has +Y up (as a photo-based model often has): the local
+// frame maps SfM (x, y, z) to E = x − 10, N = −(z − 20), H = y − 30.
+function yUpFrame() {
+  return makeFrame({ origin: [10, 30, 20], east: [1, 0, 0], north: [0, 0, -1], up: [0, 1, 0] })
+}
+// The plane cloud placed in that SfM frame: frame coordinates (E, N, H) → SfM.
+function inSfm(cloud, frame) {
+  const pos = new Float64Array(cloud.pos.length)
+  for (let i = 0; i < cloud.count; i++) {
+    const p = frame.toSfm([cloud.pos[3 * i], cloud.pos[3 * i + 1], cloud.pos[3 * i + 2]])
+    pos.set(p, 3 * i)
+  }
+  return { ...cloud, pos }
+}
+
+describe('sectionCloud in a frame', () => {
+  it('cuts in frame coordinates and keeps the points in their own', () => {
+    const frame = yUpFrame()
+    const flat = planeCloud()
+    const sfm = inSfm(flat, frame)
+    const opts = { a: [1002, 2000], b: [1015, 2000], thickness: 0.5 }
+    const ref = sectionCloud(flat, opts)
+    const s = sectionCloud(sfm, { ...opts, frame })
+    expect(s.cloud.count).toBe(ref.cloud.count)
+    for (let k = 0; k < s.cloud.count; k++) {
+      expect(s.profile.station[k]).toBeCloseTo(ref.profile.station[k], 9)
+      expect(s.profile.z[k]).toBeCloseTo(ref.profile.z[k], 9)
+      expect(s.profile.x[k]).toBeCloseTo(ref.profile.x[k], 9)
+      expect(s.profile.y[k]).toBeCloseTo(ref.profile.y[k], 9)
+      // The slice point is the SfM point, untouched.
+      const back = frame.fromSfm([s.cloud.pos[3 * k], s.cloud.pos[3 * k + 1], s.cloud.pos[3 * k + 2]])
+      expect(back[0]).toBeCloseTo(s.profile.x[k], 9)
+      expect(back[2]).toBeCloseTo(s.profile.z[k], 9)
+    }
+    // Without the frame the same SfM cloud is cut in its own (Y-up) axes: nothing on that line.
+    expect(sectionCloud(sfm, opts).cloud.count).toBe(0)
+  })
+
+  it("a non-affine frame (fromSfm alone) gives the affine path's result", () => {
+    const frame = yUpFrame()
+    const sfm = inSfm(planeCloud(), frame)
+    // `local` marks a frame whose map is not affine: the per-point path runs.
+    const viaClosure = { fromSfm: frame.fromSfm, local: { any: true } }
+    const opts = { a: [1000, 1995], b: [1020, 2005], thickness: 1.2 }
+    const a = sectionCloud(sfm, { ...opts, frame })
+    const b = sectionCloud(sfm, { ...opts, frame: viaClosure })
+    expect(b.cloud.count).toBe(a.cloud.count)
+    expect(a.cloud.count).toBeGreaterThan(0)
+    for (let k = 0; k < a.cloud.count; k++) expect(b.profile.station[k]).toBeCloseTo(a.profile.station[k], 9)
+  })
+
+  it("takes the line and thickness in the frame's scaled units", () => {
+    const base = yUpFrame()
+    const frame = frameFromScaledLocal(base, 2) // 1 model unit = 2 m
+    const sfm = inSfm(planeCloud(), base)
+    // x = 1002 … 1015 model units is 2004 … 2030 m; the y = 2000 row is N = 4000 m.
+    const s = sectionCloud(sfm, { a: [2004, 4000], b: [2030, 4000], thickness: 1, frame })
+    expect(s.cloud.count).toBe(14)
+    expect(s.length).toBeCloseTo(26)
+    expect(s.profile.station[13]).toBeCloseTo(26, 9)
+    expect(s.profile.z[0]).toBeCloseTo(2 * 0.5 * 2, 9) // x = 1002: H = 1 model unit = 2 m
+  })
+
+  it('writes the CSV x, y in frame coordinates', () => {
+    const frame = yUpFrame()
+    const s = sectionCloud(inSfm(planeCloud(), frame), { a: [1002, 2000], b: [1003, 2000], thickness: 0.5, frame })
+    expect(sectionToCsv(s, { decimals: 1 }).split('\n')[1]).toBe('0.0,1.0,0.0,1002.0,2000.0')
+  })
+})
+
+describe('sectionBounds', () => {
+  it('is the box in frame coordinates, sampled on a large cloud', () => {
+    const frame = yUpFrame()
+    const flat = planeCloud()
+    const b = sectionBounds(inSfm(flat, frame), frame)
+    expect(b.minX).toBeCloseTo(1000, 9)
+    expect(b.maxX).toBeCloseTo(1020, 9)
+    expect(b.minY).toBeCloseTo(1995, 9)
+    expect(b.maxY).toBeCloseTo(2005, 9)
+    expect(b.maxZ).toBeCloseTo(10, 9)
+    const sampled = sectionBounds(flat, null, 20)
+    expect(sampled.minX).toBeGreaterThanOrEqual(1000)
+    expect(sampled.maxX).toBeLessThanOrEqual(1020)
+    expect(sectionBounds({ count: 0, pos: new Float64Array(0) })).toBeNull()
   })
 })

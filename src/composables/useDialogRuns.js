@@ -5,6 +5,7 @@ import { useModalsStore } from '../stores/useModalsStore.js'
 import { useProjectsStore } from '../stores/useProjectsStore.js'
 import { useReconstructionStore } from '../stores/useReconstructionStore.js'
 import { sectionCloud, sectionToCsv, sectionToDxf } from '../core/products/cloudSection.js'
+import { frameFromSpec } from '../core/products/frameSpec.js'
 import { downloadBlob } from '../utils/download.js'
 import { cancelRun, isAbort } from '../workers/computeClient.js'
 import { useImageViewSettings } from './useImageViewSettings.js'
@@ -306,7 +307,12 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
     if (!result.ok || download === 'none') return
     const slice = reconstructionStore.selectedCloud
     if (!slice?.count) return
-    const section = sectionCloud(slice, { ...req.settings, thickness: req.settings.thickness * 1.000001 })
+    const { frame, ...rest } = req.settings
+    const section = sectionCloud(slice, {
+      ...rest,
+      frame: frame ? frameFromSpec(frame) : null,
+      thickness: rest.thickness * 1.000001,
+    })
     const base = exportFileName(fileName, defaultExportName('section', { base: currentProjectName.value || 'project' }))
     if (download === 'dxf') downloadBlob(`${base}.dxf`, sectionToDxf(section), 'application/dxf')
     else downloadBlob(`${base}.csv`, sectionToCsv(section), 'text/csv;charset=utf-8')
