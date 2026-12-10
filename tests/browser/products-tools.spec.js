@@ -324,6 +324,54 @@ test('run section and run classify work on an imported cloud', async ({ page }) 
   expect(errors).toEqual([])
 })
 
+// The exported Quality Report embeds the main DEM's preview (scaled down to a JPEG data
+// URL on the page) and lists the DEM under Runs.
+test('the exported Quality Report shows the DEM preview and the run strip', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await createProject(page)
+  const html = await page.evaluate(async () => {
+    const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
+    const { useQualityReport } = await import('/src/composables/useQualityReport.js')
+    const canvas = new OffscreenCanvas(1600, 800)
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#3a7'
+    ctx.fillRect(0, 0, 800, 800)
+    const previewBlob = await canvas.convertToBlob({ type: 'image/png' })
+    const W = 4
+    useReconstructionStore().dem = {
+      width: W,
+      height: W,
+      gsd: 0.05,
+      originX: 0,
+      originY: 0,
+      data: new Float32Array(W * W),
+      mask: new Uint8Array(W * W).fill(1),
+      zMin: 0,
+      zMax: 0,
+      unit: 'm',
+      crs: 'local',
+      name: 'Main DEM',
+      createdAt: 1,
+      previewBlob,
+    }
+    return useQualityReport().buildExportReport('Report test')
+  })
+  const img = html.match(/<img src="(data:image\/jpeg;base64,[^"]+)" alt="DEM &quot;Main DEM&quot;"/)
+  expect(img).not.toBeNull()
+  // Scaled to at most 900 px a side, so a few KB here, never the full preview.
+  expect(img[1].length).toBeLessThan(200_000)
+  const size = await page.evaluate(async (src) => {
+    const bmp = await createImageBitmap(await (await fetch(src)).blob())
+    return [bmp.width, bmp.height]
+  }, img[1])
+  expect(size).toEqual([900, 450])
+  expect(html).toContain('<h2>Runs</h2>')
+  expect(html).toContain('size=4×4 px · gsd=0.05')
+  expect(html).not.toMatch(/<script/i)
+  expect(errors).toEqual([])
+})
+
 // Unknown DEM datum: compared as is. An ellipsoidal DEM (control in ellipsoidal
 // heights): the EGM2008 reference is converted to it, moving ΔZ by −N there.
 for (const demDatum of [null, 'ellipsoidal'])

@@ -39,6 +39,55 @@ describe('buildReportHtml', () => {
     expect(html).toContain('&lt;img onerror=x&gt;')
   })
 
+  it('draws a chart as inline SVG, one bar per bin, the tallest bar for the largest count', () => {
+    const html = buildReportHtml({
+      sections: [
+        {
+          title: 'Sparse',
+          chart: {
+            xLabel: 'Photos per tie point',
+            yLabel: 'Tie points',
+            bars: [
+              { label: '2', value: 300, pct: 75 },
+              { label: '3', value: 100, pct: 25 },
+              { label: '4', value: 0, pct: 0 },
+            ],
+          },
+        },
+      ],
+    })
+    const heights = [...html.matchAll(/<rect [^>]*height="([\d.]+)"/g)].map((m) => Number(m[1]))
+    expect(heights).toHaveLength(3)
+    expect(heights[0]).toBeCloseTo(3 * heights[1], 0)
+    expect(heights[2]).toBe(0)
+    expect(html).toContain('2: 300 (75.0 %)')
+    expect(html).not.toMatch(/<script/i)
+    expect(
+      buildReportHtml({ sections: [{ title: 'x', chart: { xLabel: 'a', yLabel: 'b', bars: [] } }] }),
+    ).not.toContain('<svg')
+  })
+
+  it('embeds only data-URL raster images', () => {
+    const png = 'data:image/png;base64,iVBORw0KGgo='
+    const html = buildReportHtml({
+      sections: [
+        {
+          title: 'Products',
+          figures: [
+            { src: png, caption: 'DEM "a<b"' },
+            { src: 'https://example.com/x.png', caption: 'remote' },
+            { src: 'data:image/svg+xml;base64,PHN2Zz4=', caption: 'svg' },
+            { src: 'javascript:alert(1)', caption: 'script' },
+          ],
+        },
+      ],
+    })
+    expect(html).toContain(`<img src="${png}"`)
+    expect(html).toContain('DEM &quot;a&lt;b&quot;')
+    expect(html.match(/<img /g)).toHaveLength(1)
+    expect(html).not.toMatch(/https?:\/\/|javascript:|svg\+xml/)
+  })
+
   it('tolerates an empty report', () => {
     const html = buildReportHtml({})
     expect(html).toContain('Quality Report')

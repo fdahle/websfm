@@ -308,7 +308,8 @@ export function createFusionRun({
           return
         }
         closing(upsertDenseCloud(done.cloud, { replace: !!settings.replaceMain }), maps.length)
-        denseSummary.value = done.summary
+        // The wall clock of the whole run (the Quality Report's run strip).
+        denseSummary.value = { ...done.summary, wallMs: performance.now() - tRun }
         reconStatus.value = 'done'
         await save()
       } catch (err) {

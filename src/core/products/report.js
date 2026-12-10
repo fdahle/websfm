@@ -10,8 +10,10 @@
 //   sections: [{
 //     title,
 //     tiles?:   [{ label, value, unit, tone, hint }],
-//     columns?: [{ key, label, align }],
+//     columns?: [{ key, label, align, small }],   // small: a long text cell in a smaller type
 //     rows?:    [ { <key>: string|number } ],          // pre-formatted cells
+//     chart?:   { xLabel, yLabel, bars: [{ label, value, pct? }] },   // inline SVG bars
+//     figures?: [{ src, caption }],   // src a data:image/png|jpeg|webp URL; others are dropped
 //     note?: string,
 //   }],
 // }
@@ -65,17 +67,68 @@ function dataTable(columns, rows) {
     .map(
       (row) =>
         `<tr>${columns
-          .map((c) => `<td class="${c.align === 'right' ? 'num' : ''}">${esc(row[c.key] ?? '—')}</td>`)
+          .map(
+            (c) => `<td class="${c.align === 'right' ? 'num' : c.small ? 'small' : ''}">${esc(row[c.key] ?? '—')}</td>`,
+          )
           .join('')}</tr>`,
     )
     .join('')
   return `<table class="dt"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`
 }
 
+// A bar chart as inline SVG (the document has no scripts and loads nothing): one bar
+// per bin, its count above it, the bin's label under it.
+function barChart(chart) {
+  const bars = chart?.bars ?? []
+  if (!bars.length) return ''
+  const max = Math.max(...bars.map((b) => b.value), 0)
+  if (!(max > 0)) return ''
+  const W = 640,
+    H = 200,
+    top = 18,
+    bottom = 34,
+    left = 8
+  const slot = (W - 2 * left) / bars.length
+  const bw = Math.max(4, slot * 0.7)
+  const plotH = H - top - bottom
+  const cells = bars
+    .map((b, i) => {
+      const h = Math.max(b.value > 0 ? 1 : 0, (b.value / max) * plotH)
+      const x = left + i * slot + (slot - bw) / 2
+      const y = top + plotH - h
+      const pct = Number.isFinite(b.pct) ? ` (${b.pct.toFixed(1)} %)` : ''
+      return `<g><title>${esc(b.label)}: ${esc(b.value.toLocaleString('en'))}${esc(pct)}</title>
+      <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="#4a7fc1"/>
+      <text x="${(x + bw / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" class="bv">${esc(b.value.toLocaleString('en'))}</text>
+      <text x="${(x + bw / 2).toFixed(1)}" y="${(top + plotH + 14).toFixed(1)}" text-anchor="middle" class="bl">${esc(b.label)}</text></g>`
+    })
+    .join('')
+  return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(chart.yLabel)} by ${esc(chart.xLabel)}">
+    <line x1="${left}" x2="${W - left}" y1="${top + plotH}" y2="${top + plotH}" stroke="#bbb"/>
+    ${cells}
+    <text x="${W / 2}" y="${H - 4}" text-anchor="middle" class="ax">${esc(chart.xLabel)}</text>
+  </svg><figcaption>${esc(chart.yLabel)} by ${esc(chart.xLabel.toLowerCase())}</figcaption></figure>`
+}
+
+// Embedded images: only data URLs of raster images, so the file stays self-contained
+// and nothing in it can load or run anything.
+const IMAGE_SRC = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/
+function figures(list) {
+  const ok = (list ?? []).filter((f) => IMAGE_SRC.test(f?.src ?? ''))
+  if (!ok.length) return ''
+  return `<div class="figs">${ok
+    .map(
+      (f) => `<figure><img src="${f.src}" alt="${esc(f.caption)}"><figcaption>${esc(f.caption)}</figcaption></figure>`,
+    )
+    .join('')}</div>`
+}
+
 function section(s) {
   return `<section>
     <h2>${esc(s.title)}</h2>
     ${tiles(s.tiles)}
+    ${barChart(s.chart)}
+    ${figures(s.figures)}
     ${dataTable(s.columns, s.rows)}
     ${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}
   </section>`
@@ -107,6 +160,12 @@ const STYLE = `
   .tl { font-size: 11px; color: #666; margin-top: 2px; } .th { font-size: 10px; color: #999; margin-top: 3px; }
   .tone-ok .tv { color: #2e9e5b; } .tone-warn .tv { color: #b9791a; } .tone-bad .tv { color: #c23a26; }
   .note { color: #777; font-size: 11px; margin: 4px 0 0; }
+  figure { margin: 8px 0; } figcaption { color: #666; font-size: 11px; margin-top: 3px; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .chart .bv { font-size: 10px; fill: #444; } .chart .bl { font-size: 11px; fill: #444; } .chart .ax { font-size: 11px; fill: #666; }
+  .figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .figs img { width: 100%; height: auto; border: 1px solid #e2e2e2; border-radius: 4px; background: #fafafa; }
+  .dt td.small { font-size: 11px; color: #444; }
   @media print { body { padding: 0; } h2 { break-after: avoid; } section { break-inside: avoid; } }
 `
 

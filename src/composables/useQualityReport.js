@@ -28,6 +28,7 @@ import { projectHealth } from '../core/eval/health.js'
 import { estimatedIntrinsics } from '../core/sfm/cameraEstimated.js'
 import { resolveK } from '../core/sfm/reconstruction.js'
 import { buildReportHtml } from '../core/products/report.js'
+import { runStripRows, trackLengthChart } from '../core/eval/reportExtras.js'
 import { asprsDemSection, asprsReportSection, checkpointResiduals } from '../core/eval/asprsAccuracy.js'
 import { methodsUsed } from '../core/help/methodsUsed.js'
 import { citeShort, formatReference } from '../core/help/references.js'
@@ -53,6 +54,27 @@ const ROLE_LABEL = { control: 'Control', check: 'Check', marker: 'Marker' }
 let demRefCache = null // { key, promise }
 let demRefLastRasterId = null
 let demRefLastFilters = {} // { stableSetId, areaSetId }: the hub's last choice, for the export
+
+// A product preview as a JPEG data URL at most `maxSide` px, on white (a DEM's no-data
+// is transparent), so the exported report stays a few hundred KB per picture.
+async function previewDataUrl(blob, maxSide = 900) {
+  const bmp = await createImageBitmap(blob)
+  const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height))
+  const w = Math.max(1, Math.round(bmp.width * k)),
+    h = Math.max(1, Math.round(bmp.height * k))
+  const canvas = new OffscreenCanvas(w, h)
+  // Read back (convertToBlob): a CPU-backed canvas, so a lost GPU never yields black.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, w, h)
+  ctx.drawImage(bmp, 0, 0, w, h)
+  bmp.close?.()
+  const out = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 })
+  const bytes = new Uint8Array(await out.arrayBuffer())
+  let bin = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return `data:image/jpeg;base64,${btoa(bin)}`
+}
 
 export function useQualityReport() {
   const recon = useReconstructionStore()
@@ -370,6 +392,30 @@ export function useQualityReport() {
       })
     }
 
+    // The runs: what each stage ran with and how long it took (core/eval/reportExtras.js).
+    const strip = runStripRows({
+      detect: detectConfig.value,
+      matchRun: matchesStore.matchRun ?? null,
+      summary: recon.summary ?? null,
+      depthSummary: recon.depthMapCount ? (recon.depthSummary ?? null) : null,
+      denseSummary: recon.denseSummary ?? null,
+      dem: recon.dem ?? null,
+      ortho: recon.ortho ?? null,
+      unit: crsUnit.value,
+    })
+    if (strip.length) {
+      sections.push({
+        title: 'Runs',
+        columns: [
+          { key: 'stage', label: 'Stage' },
+          { key: 'settings', label: 'Settings', small: true },
+          { key: 'time', label: 'Time', align: 'right' },
+        ],
+        rows: strip,
+        note: 'The settings each stage last ran with, as recorded with its result; a time is the wall clock of that run, where the run recorded it.',
+      })
+    }
+
     // Sparse
     const d = reproj.value
     sections.push({
@@ -392,8 +438,20 @@ export function useQualityReport() {
         .sort((a, b) => b.rmsPx - a.rmsPx)
         .slice(0, 20)
         .map((r) => ({ name: nameByUuid.value.get(r.uuid) ?? r.uuid, nObs: r.nObs, rms: f2(r.rmsPx) })),
-      note: 'Top 20 images by reprojection RMS.',
+      chart: trackLengthChart(points.value.length ? histogram.value : null),
+      note: 'Top 20 images by reprojection RMS. The chart counts tie points by how many photos see them: longer tracks tie the block together more firmly.',
     })
+
+    // The main DEM and orthophoto as small pictures (their previews, scaled down).
+    const figs = []
+    for (const [p, caption] of [
+      [recon.dem, 'DEM'],
+      [recon.ortho, 'Orthophoto'],
+    ]) {
+      const src = p?.previewBlob ? await previewDataUrl(p.previewBlob).catch(() => null) : null
+      if (src) figs.push({ src, caption: `${caption} "${p.name ?? caption}"` })
+    }
+    if (figs.length) sections.push({ title: 'Products', figures: figs })
 
     // Calibration
     if (sensorRows.value.length) {
