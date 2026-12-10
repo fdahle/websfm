@@ -28,7 +28,7 @@ describe('runStripRows', () => {
       summary: { config: { reprjThreshold: 4 }, timings: { totalMs: 61_000 } },
       depthSummary: { settings: { maxDim: 1500 }, backend: 'gpu', totalMs: 90_000 },
       denseSummary: { mergeCell: 0.02 },
-      dem: { width: 100, height: 50, gsd: 0.05123, crs: 'EPSG:32633' },
+      dem: { width: 100, height: 50, gsd: 0.05123, crs: 'EPSG:32633', buildMs: 4_200 },
       ortho: null,
       unit: 'm',
     })
@@ -46,7 +46,21 @@ describe('runStripRows', () => {
     expect(rows[3].settings).toBe('maxDim=1500 · backend=gpu')
     expect(rows[4].time).toBe('—')
     expect(rows[5].settings).toBe('size=100×50 px · gsd=0.0512 m · crs=EPSG:32633')
+    expect(rows[5].time).toBe('4.2 s')
+    expect(rows[0].time).toBe('—')
     expect(runStripRows({})).toEqual([])
+  })
+
+  it("gives Detect the last run's wall time, and says when that run covered fewer photos", () => {
+    const detect = { maxDim: 2400 }
+    const at = (detectRun, detected) => runStripRows({ detect, detectRun, detected })[0].time
+    expect(at({ wallMs: 95_000, images: 212 }, 212)).toBe('1 min 35 s')
+    expect(at({ wallMs: 8_000, images: 12 }, 212)).toBe('8.0 s (last run: 12 photos)')
+    expect(at(null, 212)).toBe('—')
+    expect(runStripRows({ ortho: { width: 10, height: 10, buildMs: 61_000 } })[0]).toMatchObject({
+      stage: 'Orthophoto',
+      time: '1 min 01 s',
+    })
   })
 })
 

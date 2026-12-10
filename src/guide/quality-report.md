@@ -114,7 +114,8 @@ it in a browser and print to PDF if needed. It captures the current state, so ex
 after the final reconstruction and alignment.
 
 Under **Runs** it lists each stage the project ran, with the settings it last ran with
-and its wall time where the run recorded one. The sparse section has a chart of the tie
+and its wall time where the run recorded one (for Detect Features, the last run's, with
+how many photos it covered when that is fewer than all). The sparse section has a chart of the tie
 points by how many photos see each: a block with many two-photo points and few long
 tracks is held together loosely. **Products** shows small pictures of the main DEM and
 orthophoto.

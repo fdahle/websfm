@@ -27,6 +27,7 @@ import { pluralize } from '../../core/textFormat.js'
 //
 // Deps are the store's own refs and helpers; the store keeps the state.
 export function createDetection({
+  detectRun = null,
   holdKeypoints,
   imageById,
   images,
@@ -394,6 +395,11 @@ export function createDetection({
       else await opfs.deleteRunJournal(projects.currentProjectId, 'detect').catch(() => {})
     }
     const seconds = (performance.now() - started) / 1000
+    // The Quality Report's Runs show the last finished run's wall time.
+    if (!stop() && done && detectRun) {
+      detectRun.value = { wallMs: Math.round(seconds * 1000), images: done, workers: concurrency }
+      if (isPersisting()) save()
+    }
     log(
       stop()
         ? `${batchTag} cancelled: ${done.toLocaleString('en')} of ${total.toLocaleString('en')} images done, kept to continue`

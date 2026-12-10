@@ -234,6 +234,27 @@ describe('image groups', () => {
     expect(doc.imageGroups.map((g) => g.name)).toEqual(['First', 'North'])
     expect(doc.images.map((i) => i.groupId)).toEqual([null, group.id, null])
   })
+
+  it("keeps the last Detect run's wall time and each photo's marks to review across a save and a reopen", async () => {
+    const projects = openProject()
+    const store = useImagesStore()
+    const drafts = [{ slot: 'corner-tl', px: 1, py: 2, confidence: 0.6, reason: 'weak-peak' }]
+    await store.restoreImages([{ ...records[0], fiducialDrafts: drafts }, records[1]], 'project-1', undefined, {
+      detectRun: { wallMs: 95_000, images: 2, workers: 4 },
+    })
+    expect(store.detectRun).toEqual({ wallMs: 95_000, images: 2, workers: 4 })
+    projects.persistenceAvailable = true
+    const write = vi.spyOn(opfs, 'writeProject').mockResolvedValue(undefined)
+    await store.save('project-1')
+    const doc = write.mock.calls.at(-1)[1]
+    expect(doc.detectRun).toEqual({ wallMs: 95_000, images: 2, workers: 4 })
+    expect(doc.images[0].fiducialDrafts).toEqual(drafts)
+    // A photo with none, and a project saved before either existed, save and restore without them.
+    expect(doc.images[1]).not.toHaveProperty('fiducialDrafts')
+    await store.restoreImages(records, 'project-1')
+    expect(store.detectRun).toBe(null)
+    expect(store.images.every((i) => i.fiducialDrafts.length === 0)).toBe(true)
+  })
 })
 
 describe('saving a mask', () => {

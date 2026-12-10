@@ -76,6 +76,9 @@ export const useImagesStore = defineStore('images', () => {
   // User-named folders for the sidebar list — display only, never read by the
   // pipeline (see utils/imageGroups.js). Membership is `img.groupId`.
   const imageGroups = ref([])
+  // The last finished Detect Features run over the photos: { wallMs, images, workers }
+  // (images/detection.js), for the Quality Report's Runs; absent ⇒ not recorded.
+  const detectRun = ref(null)
   // Gates read the COUNT, never the buffer: keypoints are loaded per image on demand
   // (below), so "not resident" says nothing about "not detected". A restore whose
   // keypoint file is missing sets kpStatus 'error' / kpCount 0 (restoreImages).
@@ -231,6 +234,7 @@ export const useImagesStore = defineStore('images', () => {
       newestAppVersion: APP_VERSION,
       lastModified: new Date().toISOString(),
       imageGroups: imageGroups.value.map((g) => ({ id: g.id, name: g.name, collapsed: !!g.collapsed })),
+      ...(detectRun.value ? { detectRun: { ...detectRun.value } } : {}),
       images: images.value.map((img) => {
         // eslint-disable-next-line no-unused-vars
         const { raw: _raw, ...metaToSave } = img.meta ?? {}
@@ -658,6 +662,7 @@ export const useImagesStore = defineStore('images', () => {
 
   // Keypoint detection and feature import (images/detection.js).
   const { detectOne, detectAll, importFeatures, clearKeypoints } = createDetection({
+    detectRun,
     holdKeypoints,
     imageById,
     images,
@@ -681,6 +686,7 @@ export const useImagesStore = defineStore('images', () => {
     resetKeypointCache()
     images.value = []
     imageGroups.value = []
+    detectRun.value = null
     selectedId.value = null
     urlHeal.clear()
     if (n > 0) log(`Session cleared (${n} image${n !== 1 ? 's' : ''} removed)`, 'warn', 'Images')
@@ -693,12 +699,13 @@ export const useImagesStore = defineStore('images', () => {
   // resolve until hydration finishes: project open uses that contract to keep its
   // loading overlay up, so command guards and viewers never observe a nominally
   // open project whose required image state is still empty.
-  async function restoreImages(records, projectId, onProgress, { groups } = {}) {
+  async function restoreImages(records, projectId, onProgress, { groups, detectRun: lastDetect } = {}) {
     for (const img of images.value) releaseImageUrls(img)
     thumbnails.reset()
     resetKeypointCache()
     images.value = []
     imageGroups.value = normalizeImageGroups(groups)
+    detectRun.value = lastDetect?.wallMs > 0 ? { ...lastDetect } : null
     const groupIds = new Set(imageGroups.value.map((g) => g.id))
     selectedId.value = null
     // Fresh URLs from fresh handles — a previous session's heal attempts say
@@ -1033,5 +1040,6 @@ export const useImagesStore = defineStore('images', () => {
     clearKeypoints,
     clearAll,
     restoreImages,
+    detectRun,
   }
 })

@@ -199,14 +199,18 @@ describe('the DEM closing line', () => {
       fullGsd: 0.00465,
       unit: 'model',
     })
+    let put = null
     const { runs, log } = setup({
       source: { cloud: { ...flatCloud(30), kind: 'dense' }, kind: 'dense', count: 30, name: 'Dense cloud' },
       overrides: {
         effectiveFrameSpec: vi.fn(async () => local),
-        putRasterProduct: (r) => ({ ...r, name: 'DEM' }),
+        putRasterProduct: (r) => (put = { ...r, name: 'DEM' }),
       },
     })
     await runs.generateDem({})
+    // The run's wall time rides on the record, for the Quality Report's Runs.
+    expect(put.buildMs).toBeGreaterThanOrEqual(0)
+    expect(Number.isInteger(put.buildMs)).toBe(true)
     expect(log).toHaveBeenCalledWith(
       expect.stringMatching(/^DEM "DEM": 2,111 × 4,998 cells at 0\.00465 model units in [\d.]+ s$/),
       'success',

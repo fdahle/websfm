@@ -290,6 +290,8 @@ export function createProductRuns({
           ...grid,
           kind: 'dem',
           createdAt: Date.now(),
+          // The run's wall time, for the Quality Report's Runs.
+          buildMs: Math.round(performance.now() - tRun),
           points: groundOnly ? 'ground' : classes ? 'classes' : 'all',
           ...(classes && !groundOnly ? { classes } : {}),
           // The cloud it was built from: Show information, and what makes it outdated.
@@ -618,6 +620,7 @@ export function createProductRuns({
           ...res,
           kind: 'ortho',
           createdAt: Date.now(),
+          buildMs: Math.round(performance.now() - tRun),
           basedOn,
           // The mosaic's method, for the Quality Report (core/help/methodsUsed.js).
           method: {

@@ -325,7 +325,7 @@ export function useProjectLifecycle({
               imagesState = { done, total, label }
               queueProgress()
             },
-            { groups: projectData.imageGroups },
+            { groups: projectData.imageGroups, detectRun: projectData.detectRun },
           ),
         ).then(() => {
           imagesState = null

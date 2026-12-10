@@ -29,6 +29,8 @@ export function formatDuration(ms) {
  * not record is '—'.
  * @param {object} r
  * @param {object|null} r.detect       the Quality Report's detection config (one row of the images' records)
+ * @param {object|null} [r.detectRun]  the last finished Detect run: { wallMs, images }
+ * @param {number} [r.detected]        how many photos have keypoints (a last run over fewer says so)
  * @param {object|null} r.matchRun     the matches store's run record
  * @param {object|null} r.summary      Sparse Model's run summary
  * @param {object|null} r.depthSummary Depth Maps' summary (null once its maps are gone)
@@ -38,7 +40,18 @@ export function formatDuration(ms) {
  * @param {string} [r.unit]            the products' length unit
  * @returns {{ stage: string, settings: string, time: string }[]}
  */
-export function runStripRows({ detect, matchRun, summary, depthSummary, denseSummary, dem, ortho, unit = '' } = {}) {
+export function runStripRows({
+  detect,
+  detectRun = null,
+  detected = 0,
+  matchRun,
+  summary,
+  depthSummary,
+  denseSummary,
+  dem,
+  ortho,
+  unit = '',
+} = {}) {
   const rows = []
   if (detect) {
     rows.push({
@@ -46,7 +59,10 @@ export function runStripRows({ detect, matchRun, summary, depthSummary, denseSum
       settings:
         settingsText(detect, { skip: ['mixed', 'kpCapHitPct', 'medianKeypoints', 'medianDetectScale'] }) +
         (detect.mixed ? ' (photos detected with different settings)' : ''),
-      time: '—',
+      // A last run over only some of the photos (new photos added later) says how many.
+      time:
+        formatDuration(detectRun?.wallMs) +
+        (detectRun?.wallMs > 0 && detectRun.images < detected ? ` (last run: ${detectRun.images} photos)` : ''),
     })
   }
   if (matchRun) {
@@ -91,7 +107,7 @@ export function runStripRows({ detect, matchRun, summary, depthSummary, denseSum
         gsd: p.gsd > 0 ? `${+p.gsd.toPrecision(3)}${unit ? ' ' + unit : ''}` : null,
         crs: p.crs ?? null,
       }),
-      time: '—',
+      time: formatDuration(p.buildMs),
     }
   for (const row of [raster('DEM', dem), raster('Orthophoto', ortho)]) if (row) rows.push(row)
   return rows

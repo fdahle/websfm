@@ -395,6 +395,8 @@ export function useQualityReport() {
     // The runs: what each stage ran with and how long it took (core/eval/reportExtras.js).
     const strip = runStripRows({
       detect: detectConfig.value,
+      detectRun: imagesStore.detectRun ?? null,
+      detected: imagesStore.images.filter((im) => im.kpStatus === 'done').length,
       matchRun: matchesStore.matchRun ?? null,
       summary: recon.summary ?? null,
       depthSummary: recon.depthMapCount ? (recon.depthSummary ?? null) : null,
