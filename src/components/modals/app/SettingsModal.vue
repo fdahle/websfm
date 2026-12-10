@@ -359,8 +359,18 @@ onMounted(() => {
 
 // A number field shows what is stored: a value the setter refused (blank, out of
 // range) goes back to the stored one instead of staying in the field as if taken.
-function keepValid(e, set, stored) {
+// Until it is committed (change: Enter or leaving the field), what is typed is a draft
+// the field binds to: a redraw of the dialog (the storage and model checks it starts
+// on opening land later) writes the bound value back into the field, and with the
+// stored value bound it wiped what was being typed.
+const drafts = ref({})
+function keepDraft(key, e) {
+  drafts.value = { ...drafts.value, [key]: e.target.value }
+}
+function keepValid(e, set, stored, key) {
   set(e.target.value)
+  const { [key]: _, ...rest } = drafts.value
+  drafts.value = rest
   e.target.value = stored()
 }
 </script>
@@ -614,8 +624,9 @@ function keepValid(e, set, stored) {
             min="1"
             max="30"
             step="1"
-            :value="pointBudget"
-            @change="keepValid($event, setPointBudget, () => pointBudget)"
+            :value="drafts.pointBudget ?? pointBudget"
+            @input="keepDraft('pointBudget', $event)"
+            @change="keepValid($event, setPointBudget, () => pointBudget, 'pointBudget')"
           />
         </div>
 
@@ -684,8 +695,9 @@ function keepValid(e, set, stored) {
               min="0"
               max="1000"
               step="0.001"
-              :value="nearClip"
-              @change="keepValid($event, setNearClip, () => nearClip)"
+              :value="drafts.nearClip ?? nearClip"
+              @input="keepDraft('nearClip', $event)"
+              @change="keepValid($event, setNearClip, () => nearClip, 'nearClip')"
             />
           </div>
         </template>
@@ -718,8 +730,9 @@ function keepValid(e, set, stored) {
                 min="0.25"
                 :max="MAX_BUDGET_GB"
                 step="0.5"
-                :value="memBudgetGb"
-                @change="keepValid($event, setMemBudgetGb, () => memBudgetGb)"
+                :value="drafts.memBudgetGb ?? memBudgetGb"
+                @input="keepDraft('memBudgetGb', $event)"
+                @change="keepValid($event, setMemBudgetGb, () => memBudgetGb, 'memBudgetGb')"
               />
               <span class="num-unit">{{ t('settings.memory.unit') }}</span>
             </div>
