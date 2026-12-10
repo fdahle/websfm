@@ -27,5 +27,10 @@ export default {
     noGcps: 'No GCPs on this image',
     firstImage: 'This is the first photo in the image list',
     lastImage: 'This is the last photo in the image list',
+    search: {
+      placeholder: 'Search commands',
+      label: 'Find a command in the ribbon by its name, place or tip, and run it',
+      none: 'No command matches “{query}”',
+    },
   },
 }

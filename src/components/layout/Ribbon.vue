@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue'
 import Icon from '../Icon.vue'
 import FlagsMarker from './FlagsMarker.vue'
 import RibbonMenu from './RibbonMenu.vue'
+import RibbonSearch from './RibbonSearch.vue'
 import BetaBadge from './BetaBadge.vue'
 import { newCount } from '../../composables/useWhatsNew.js'
 import { flagCount } from '../../stores/tuningOverrides.js'
@@ -11,6 +12,7 @@ import { cmdKey, slug } from '../../core/help/ribbonText.js'
 import { useI18n } from '../../composables/useI18n.js'
 import { keyLabel } from '../../utils/shortcutLabels.js'
 import { assistantOpen } from '../../composables/useAssistant.js'
+import { ribbonPlaces, searchRibbon } from '../../core/help/ribbonSearch.js'
 import {
   TABS,
   CAMERA_GROUP,
@@ -119,18 +121,37 @@ const allTabs = computed(() => {
   if (props.activeRaster) extra.push(rasterTab.value)
   return extra.length ? [...TABS, ...extra] : TABS
 })
-const currentTab = computed(() => {
-  const tab = allTabs.value.find((t) => t.id === activeTab.value) || TABS[0]
+// A tab with the groups it shows now.
+function withContext(tab) {
   if (tab.id === 'view') {
     // The contextual groups track the *active viewer*, not merely "not map": while
     // an image detail tab is open activeView is neither, so no 3D/2D group applies.
     // Display only — the tools these views run are in the Tools tab.
     if (props.activeView === 'map') return { ...tab, groups: [...tab.groups, MAP_GROUP] }
     if (props.activeView === 'viewer') return { ...tab, groups: [...tab.groups, CAMERA_GROUP, SCENE_GROUP] }
-    return tab
   }
   return tab
-})
+}
+const currentTab = computed(() => withContext(allTabs.value.find((t) => t.id === activeTab.value) || TABS[0]))
+
+// Search commands: every command the ribbon shows now, the contextual tabs included, in
+// the user's words. A pick brings its tab to the front, so the user sees where it lives,
+// and runs it as its button would; a greyed one only shows its tab.
+const searchPlaces = computed(() => ribbonPlaces(allTabs.value.map(withContext), words, isHidden))
+function findCommands(query) {
+  return searchRibbon(searchPlaces.value, query).map((p) => ({
+    id: p.cmd.id,
+    tabId: p.tabId,
+    label: p.label,
+    path: p.path,
+    icon: p.cmd.icon,
+    reason: disabledReason(p.cmd),
+  }))
+}
+function onSearchPick(row) {
+  activeTab.value = row.tabId
+  if (!row.reason) emit('command', row.id)
+}
 
 function isHidden(cmd) {
   // `aerialOnly` deliberately does NOT hide: an object-capture project greys the
@@ -341,8 +362,11 @@ function step(cmd, dir) {
         </template>
       </div>
 
-      <!-- The status of Debug ▸ Flags: in sight while any internal value is changed. -->
-      <FlagsMarker class="ribbon-flags" />
+      <div class="ribbon-end">
+        <!-- The status of Debug ▸ Flags: in sight while any internal value is changed. -->
+        <FlagsMarker />
+        <RibbonSearch :find="findCommands" @pick="onSearchPick" />
+      </div>
     </div>
 
     <div class="ribbon-body" role="tabpanel">
@@ -446,8 +470,12 @@ function step(cmd, dir) {
   margin-right: 10px;
 }
 
-.ribbon-flags {
+.ribbon-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-left: auto;
+  padding-left: 10px;
 }
 
 .brand {

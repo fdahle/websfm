@@ -139,6 +139,11 @@ export default {
     noGcps: 'Keine GCPs auf diesem Bild',
     firstImage: 'Dies ist das erste Foto in der Bildliste',
     lastImage: 'Dies ist das letzte Foto in der Bildliste',
+    search: {
+      placeholder: 'Befehle suchen',
+      label: 'Einen Befehl im Menüband nach Name, Ort oder Tipp finden und ausführen',
+      none: 'Kein Befehl passt zu „{query}“',
+    },
   },
   cmd: {
     'open-image-table': { label: 'Bilder', tip: 'EXIF, Kamera und Pose jedes Fotos, wie gelesen und wie geschätzt' },

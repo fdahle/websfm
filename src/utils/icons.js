@@ -68,6 +68,10 @@ export const icons = {
     <circle cx="11" cy="11" r="6" />
     <path d="M15.5 15.5L21 21" />
     <path d="M8.5 11h5" />`,
+  // The ribbon's command search (Ribbon ▸ Search commands).
+  'search': `
+    <circle cx="11" cy="11" r="6" />
+    <path d="M15.5 15.5L21 21" />`,
   // The assistant: a speech bubble with a spark (Other ▸ Panels ▸ Assistant).
   'chat': `
     <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4 4v-4H5.5A1.5 1.5 0 0 1 4 14.5z" />

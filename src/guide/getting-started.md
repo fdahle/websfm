@@ -10,6 +10,11 @@ uploaded. Start with the defaults, check the result after each major stage, and 
 a setting only when the result tells you why. The [Tutorial](guide:tutorial) walks
 through an example drone survey.
 
+Every command is in the ribbon at the top. To find one without knowing its tab, type
+part of its name in **Search commands** at the right of the tabs: the list shows where
+each match lives, and a click (or Enter) runs it and brings its tab to the front. A
+greyed match says what it still needs.
+
 ## 1 · Create a project
 Choose **Aerial survey** for maps, real-world coordinates, DEMs and orthophotos, and
 **Object capture** for an object or local scene (scale it later with a known distance).

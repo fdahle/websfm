@@ -2,8 +2,9 @@ import { test, expect } from './fixtures.js'
 
 // The app's own chrome: Settings ▸ General ▸ Notices hides the bug-report button,
 // Settings ▸ General ▸ Language lists the languages by how far they are translated,
-// Settings' advanced rows show with its footer switch, the Guide's tab strip keeps to one row however many operations are open, and
-// What's New leaves glossary terms unlinked.
+// Settings' advanced rows show with its footer switch, the Guide's tab strip keeps to one row however many operations are open,
+// What's New leaves glossary terms unlinked, the ribbon's search runs a command and shows a greyed one's place and reason, and
+// the assistant's header lines up with the workspace's tab bar.
 
 async function createProject(page) {
   await page.addInitScript(() => localStorage.setItem('consoleOpen', 'false'))
@@ -416,4 +417,47 @@ test('The bug button opens Report a problem: open issues ranked by the words typ
   await expect(dialog.locator('.paste-now')).toBeVisible()
   await dialog.screenshot({ path: test.info().outputPath('report-problem.png') })
   expect(errors).toEqual([])
+})
+
+test("the ribbon's search runs the command picked, and shows a greyed one's place and reason", async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await createProject(page)
+  const search = page.getByRole('combobox', { name: /Find a command/ })
+
+  // An empty project: Depth Maps is found, greyed, with where it lives and why.
+  await search.fill('depth maps')
+  const list = page.getByRole('listbox')
+  const depth = list.getByRole('option').filter({ hasText: 'Depth Maps' }).first()
+  await expect(depth).toHaveAttribute('aria-disabled', 'true')
+  await expect(depth).toContainText('Reconstruct ▸ Dense')
+  await expect(depth).toContainText('Build the sparse model first')
+  await expect(depth).toHaveAttribute('title', 'Build the sparse model first')
+
+  // Enter runs the first match as its button would, and brings its tab to the front.
+  await search.fill('glossary')
+  await search.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Glossary' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Other', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(search).toHaveValue('')
+  await page.keyboard.press('Escape')
+
+  // A click on a row runs it too; a query that matches nothing says so.
+  await search.fill('zzqq')
+  await expect(list).toContainText('No command matches “zzqq”')
+  await search.fill('shortcuts')
+  await list.getByRole('option').filter({ hasText: 'Shortcuts' }).first().click()
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test("the assistant's header is as tall as the workspace's tab bar beside it", async ({ page }) => {
+  await createProject(page)
+  await page.getByRole('tab', { name: 'Other', exact: true }).click()
+  await page.getByRole('button', { name: 'Assistant', exact: true }).click()
+  const head = page.locator('aside.assistant .head')
+  await expect(head).toBeVisible()
+  const [a, b] = await Promise.all([head.boundingBox(), page.locator('.tabstrip').boundingBox()])
+  expect(a.y).toBe(b.y)
+  expect(a.height).toBe(b.height)
 })
