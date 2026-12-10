@@ -10,14 +10,14 @@ import { getGlossaryEntry, getGlossaryEntriesByTopic, searchGlossary } from '../
 import { renderHelpMarkdown } from '../../core/help/helpMarkdown.js'
 import { formatReference, referenceUrl } from '../../core/help/references.js'
 import HelpTabStrip from './HelpTabStrip.vue'
-import { useModalStackEntry } from '../../composables/useModalStack.js'
+import ModalShell from '../modals/ui/ModalShell.vue'
+import { t } from '../../composables/useI18n.js'
 
 // Single centered modal holding the glossary. A Home/index tab plus one tab per
 // opened term (unlimited, closeable). Cross-links inside a term open more tabs.
 const glossary = useGlossaryStore()
 const { isOpen, tabs, activeId } = storeToRefs(glossary)
-// Escape closes it while it is the top-most modal (it can open on top of any dialog).
-useModalStackEntry(() => glossary.close(), { open: isOpen })
+// ModalShell puts it on the modal stack: Escape closes it while it is the top-most modal.
 
 const query = ref('')
 
@@ -64,59 +64,52 @@ function onBodyClick(e) {
 
 <template>
   <Teleport to="body">
-    <div v-if="isOpen" class="overlay" @click.self="glossary.close()" @keydown.esc.stop="glossary.close()">
-      <div class="modal" role="dialog" aria-modal="true" aria-label="Glossary">
-        <div class="modal-header">
-          <span class="modal-title">Glossary</span>
-          <input v-model="query" class="search" type="search" placeholder="Search terms…" @input="onSearch" />
-          <button class="modal-close" title="Close" @click="glossary.close()">×</button>
-        </div>
-
-        <HelpTabStrip
-          :tabs="stripTabs"
-          :active-id="activeId"
-          @activate="glossary.setActive"
-          @close="glossary.closeTab"
-          @move="glossary.moveTab"
-          @close-others="glossary.closeOtherTabs"
-          @close-left="glossary.closeTabsToLeft"
-          @close-right="glossary.closeTabsToRight"
-          @close-all="glossary.closeAllTabs"
+    <ModalShell
+      v-if="isOpen"
+      over
+      :title="t('glossary.title')"
+      width="640px"
+      height="560px"
+      flush
+      :scroll="false"
+      @close="glossary.close()"
+    >
+      <template #actions>
+        <input
+          v-model="query"
+          class="search"
+          type="search"
+          :placeholder="t('glossary.search')"
+          :aria-label="t('glossary.search')"
+          @input="onSearch"
         />
+      </template>
 
-        <div class="modal-body">
-          <!-- Home / index + search results -->
-          <template v-if="activeId === 'home'">
-            <!-- Browsing: the SfM pipeline as connected stage cards -->
-            <template v-if="sections">
-              <p class="map-intro">The photogrammetry pipeline, stage by stage — click a term to read about it.</p>
-              <template v-for="(s, i) in pipelineSections" :key="s.topic">
-                <section class="stage">
-                  <div class="stage-head">
-                    <span class="stage-icon" aria-hidden="true">{{ s.icon }}</span>
-                    <div class="stage-text">
-                      <h3 class="stage-title">{{ s.label }}</h3>
-                      <p class="stage-blurb">{{ s.blurb }}</p>
-                    </div>
-                  </div>
-                  <div class="chips">
-                    <button
-                      v-for="e in s.entries"
-                      :key="e.id"
-                      class="chip"
-                      :title="e.summary"
-                      @click="glossary.openTerm(e.id)"
-                    >
-                      {{ e.title }}
-                    </button>
-                  </div>
-                </section>
-                <div v-if="i < pipelineSections.length - 1" class="connector" aria-hidden="true"></div>
-              </template>
-              <section v-for="s in extraSections" :key="s.topic" class="stage stage-extra">
+      <HelpTabStrip
+        :tabs="stripTabs"
+        :active-id="activeId"
+        @activate="glossary.setActive"
+        @close="glossary.closeTab"
+        @move="glossary.moveTab"
+        @close-others="glossary.closeOtherTabs"
+        @close-left="glossary.closeTabsToLeft"
+        @close-right="glossary.closeTabsToRight"
+        @close-all="glossary.closeAllTabs"
+      />
+
+      <div class="help-body">
+        <!-- Home / index + search results -->
+        <template v-if="activeId === 'home'">
+          <!-- Browsing: the SfM pipeline as connected stage cards -->
+          <template v-if="sections">
+            <p class="map-intro">{{ t('glossary.intro') }}</p>
+            <template v-for="(s, i) in pipelineSections" :key="s.topic">
+              <section class="stage">
                 <div class="stage-head">
+                  <span class="stage-icon" aria-hidden="true">{{ s.icon }}</span>
                   <div class="stage-text">
                     <h3 class="stage-title">{{ s.label }}</h3>
+                    <p class="stage-blurb">{{ s.blurb }}</p>
                   </div>
                 </div>
                 <div class="chips">
@@ -131,85 +124,69 @@ function onBodyClick(e) {
                   </button>
                 </div>
               </section>
+              <div v-if="i < pipelineSections.length - 1" class="connector" aria-hidden="true"></div>
             </template>
-            <!-- Searching: flat ranked list -->
-            <p v-else-if="!results.length" class="empty">No terms match “{{ query }}”.</p>
-            <ul v-else class="index-list">
-              <li v-for="e in results" :key="e.id">
-                <button class="index-item" @click="glossary.openTerm(e.id)">
-                  <span class="index-title">{{ e.title }}</span>
-                  <span class="index-summary">{{ e.summary }}</span>
+            <section v-for="s in extraSections" :key="s.topic" class="stage stage-extra">
+              <div class="stage-head">
+                <div class="stage-text">
+                  <h3 class="stage-title">{{ s.label }}</h3>
+                </div>
+              </div>
+              <div class="chips">
+                <button
+                  v-for="e in s.entries"
+                  :key="e.id"
+                  class="chip"
+                  :title="e.summary"
+                  @click="glossary.openTerm(e.id)"
+                >
+                  {{ e.title }}
                 </button>
-              </li>
-            </ul>
+              </div>
+            </section>
           </template>
+          <!-- Searching: flat ranked list -->
+          <p v-else-if="!results.length" class="empty">{{ t('glossary.noMatch', { query }) }}</p>
+          <ul v-else class="index-list">
+            <li v-for="e in results" :key="e.id">
+              <button class="index-item" @click="glossary.openTerm(e.id)">
+                <span class="index-title">{{ e.title }}</span>
+                <span class="index-summary">{{ e.summary }}</span>
+              </button>
+            </li>
+          </ul>
+        </template>
 
-          <!-- A term -->
-          <template v-else>
-            <div
-              v-if="activeEntry"
-              v-help-figures
-              class="term-body"
-              v-html="activeHtml"
-              @click="onBodyClick"
-              @mouseover="onPreviewOver"
-              @mouseout="onPreviewOut"
-            ></div>
-            <div v-if="activeEntry && activeRefs.length" class="term-sources">
-              <div class="term-sources-title">Sources</div>
-              <ol>
-                <li v-for="r in activeRefs" :key="r.key">
-                  {{ r.text }}
-                  <a v-if="r.url" :href="r.url" target="_blank" rel="noopener noreferrer">{{
-                    r.url.replace(/^https:\/\//, '')
-                  }}</a>
-                </li>
-              </ol>
-            </div>
-            <p v-else-if="!activeEntry" class="empty">No glossary entry found for “{{ activeId }}”.</p>
-          </template>
-        </div>
+        <!-- A term -->
+        <template v-else>
+          <div
+            v-if="activeEntry"
+            v-help-figures
+            class="term-body"
+            v-html="activeHtml"
+            @click="onBodyClick"
+            @mouseover="onPreviewOver"
+            @mouseout="onPreviewOut"
+          ></div>
+          <div v-if="activeEntry && activeRefs.length" class="term-sources">
+            <div class="term-sources-title">{{ t('glossary.sources') }}</div>
+            <ol>
+              <li v-for="r in activeRefs" :key="r.key">
+                {{ r.text }}
+                <a v-if="r.url" :href="r.url" target="_blank" rel="noopener noreferrer">{{
+                  r.url.replace(/^https:\/\//, '')
+                }}</a>
+              </li>
+            </ol>
+          </div>
+          <p v-else-if="!activeEntry" class="empty">{{ t('glossary.notFound', { id: activeId }) }}</p>
+        </template>
       </div>
-    </div>
+    </ModalShell>
   </Teleport>
 </template>
 
 <style scoped>
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 400;
-}
-.modal {
-  background: var(--panel);
-  border: 1px solid var(--panel-border);
-  border-radius: 8px;
-  width: 640px;
-  max-width: 92vw;
-  height: 560px;
-  max-height: 88vh;
-  display: flex;
-  flex-direction: column;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
-  overflow: hidden;
-}
-.modal-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 14px;
-  border-bottom: 1px solid var(--panel-border);
-  flex-shrink: 0;
-}
-.modal-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text);
-}
 .search {
   margin-left: auto;
   width: 220px;
@@ -221,22 +198,9 @@ function onBodyClick(e) {
   font-size: 12px;
   padding: 5px 9px;
 }
-.modal-close {
-  background: none;
-  border: none;
-  color: var(--text-dim);
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 1px 6px;
-  border-radius: 4px;
-}
-.modal-close:hover {
-  background: var(--hover-bg);
-  color: var(--text);
-}
 
-.modal-body {
+.help-body {
+  min-height: 0;
   flex: 1;
   overflow-y: auto;
   padding: 14px 18px;

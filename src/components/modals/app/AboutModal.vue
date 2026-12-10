@@ -85,6 +85,19 @@ const tabs = ['about', 'credits', 'references', 'licenses']
 
 <template>
   <ModalShell :title="t('about.title')" :aria-label="t('about.title')" @close="emit('close')">
+    <template #tabs>
+      <button
+        v-for="id in tabs"
+        :key="id"
+        class="modal-tab"
+        role="tab"
+        :class="{ active: tab === id }"
+        :aria-selected="tab === id"
+        @click="tab = id"
+      >
+        {{ t(`about.tab.${id}`) }}
+      </button>
+    </template>
     <!-- Brand hero -->
     <div class="hero">
       <div class="hero-mark"><Icon name="cube" /></div>
@@ -92,12 +105,6 @@ const tabs = ['about', 'credits', 'references', 'licenses']
         <div class="hero-name">WebSfM <BetaBadge /></div>
         <div class="hero-tag">{{ t('about.tagline', { version: APP_VERSION }) }}</div>
       </div>
-    </div>
-
-    <div class="tabs">
-      <button v-for="id in tabs" :key="id" class="tab" :class="{ active: tab === id }" @click="tab = id">
-        {{ t(`about.tab.${id}`) }}
-      </button>
     </div>
 
     <!-- Identity -->
@@ -216,7 +223,7 @@ const tabs = ['about', 'credits', 'references', 'licenses']
   align-items: center;
   gap: 14px;
   padding-bottom: 16px;
-  margin-bottom: 4px;
+  margin-bottom: 16px;
   border-bottom: 1px solid var(--panel-border);
 }
 .hero-mark {
@@ -245,38 +252,6 @@ const tabs = ['about', 'credits', 'references', 'licenses']
   font-size: 12px;
   color: var(--text-dim);
   margin-top: 3px;
-}
-
-/* Tabs */
-.tabs {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  margin: 16px 0 16px;
-  background: var(--panel-border);
-  border-radius: 8px;
-}
-.tab {
-  flex: 1;
-  background: none;
-  border: none;
-  border-radius: 6px;
-  color: var(--text-dim);
-  font-size: 12px;
-  font-weight: 500;
-  padding: 6px 8px;
-  cursor: pointer;
-  transition:
-    background 0.12s,
-    color 0.12s;
-}
-.tab:hover {
-  color: var(--text);
-}
-.tab.active {
-  color: var(--text);
-  background: var(--panel);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
 }
 
 .pane {

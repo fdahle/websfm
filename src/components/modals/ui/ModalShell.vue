@@ -14,6 +14,7 @@ import { t } from '../../../composables/useI18n.js'
 //   flush           no body padding or gap — for split panes, tables and graphs
 //   scroll          false: the body does not scroll — an inner list does
 //   dismissible     false: backdrop, Escape and × do nothing (a blocking dialog)
+//   over            a help window (Glossary, Guide) that opens over any other dialog
 //   subtitle        a dim line under the title (counts, the CRS a table is in)
 //   #badge          after the title text (an Experimental badge)
 //   #actions        the header's controls, between the title and × (the presets
@@ -33,6 +34,7 @@ const props = defineProps({
   flush: { type: Boolean, default: false },
   scroll: { type: Boolean, default: true },
   dismissible: { type: Boolean, default: true },
+  over: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close'])
 const modal = ref(null)
@@ -47,7 +49,7 @@ useModalStackEntry(close)
 </script>
 
 <template>
-  <div class="overlay" @click.self="close" @keydown.esc.stop="close">
+  <div class="overlay" :class="{ over }" @click.self="close" @keydown.esc.stop="close">
     <div
       ref="modal"
       class="modal"
@@ -151,6 +153,9 @@ useModalStackEntry(close)
 .modal-tabs :slotted(.modal-tab.active) {
   color: var(--text);
   border-bottom-color: var(--accent);
+}
+.overlay.over {
+  z-index: 400;
 }
 .modal.sized {
   overflow: hidden;

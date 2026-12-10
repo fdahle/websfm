@@ -14,6 +14,8 @@ import fiducialDetect from './fiducialDetect.js'
 import filterCloud from './filterCloud.js'
 import flags from './flags.js'
 import gcps from './gcps.js'
+import glossary from './glossary.js'
+import guide from './guide.js'
 import importCameras from './importCameras.js'
 import importSfm from './importSfm.js'
 import mapLayers from './mapLayers.js'
@@ -47,6 +49,8 @@ export default {
   filterCloud,
   flags,
   gcps,
+  glossary,
+  guide,
   importCameras,
   importSfm,
   mapLayers,

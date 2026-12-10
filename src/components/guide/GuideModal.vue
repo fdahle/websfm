@@ -9,7 +9,8 @@ import { helpLinkFrom, followLink } from '../../composables/useHelpStack.js'
 import { getGuideDoc, getAllGuideDocs, searchGuide } from '../../core/help/guide.js'
 import { renderGuide } from '../../core/help/helpMarkdown.js'
 import HelpTabStrip from '../glossary/HelpTabStrip.vue'
-import { useModalStackEntry } from '../../composables/useModalStack.js'
+import ModalShell from '../modals/ui/ModalShell.vue'
+import { t } from '../../composables/useI18n.js'
 
 // Single centered modal holding the Guide. A Home/index tab lists every pipeline
 // operation; each opened operation gets a closeable tab showing its intro plus one
@@ -17,8 +18,7 @@ import { useModalStackEntry } from '../../composables/useModalStack.js'
 // it). Mirrors GlossaryModal; cross-links reach the glossary or another operation.
 const guide = useGuideStore()
 const { isOpen, tabs, activeId, focusParam } = storeToRefs(guide)
-// Escape closes it while it is the top-most modal (it can open on top of any dialog).
-useModalStackEntry(() => guide.close(), { open: isOpen })
+// ModalShell puts it on the modal stack: Escape closes it while it is the top-most modal.
 
 const query = ref('')
 function onSearch() {
@@ -82,112 +82,91 @@ function onBodyClick(e) {
 
 <template>
   <Teleport to="body">
-    <div v-if="isOpen" class="overlay" @click.self="guide.close()" @keydown.esc.stop="guide.close()">
-      <div class="modal" role="dialog" aria-modal="true" aria-label="Guide">
-        <div class="modal-header">
-          <span class="modal-title">Guide</span>
-          <input v-model="query" class="search" type="search" placeholder="Search operations…" @input="onSearch" />
-          <button class="modal-close" title="Close" @click="guide.close()">×</button>
-        </div>
-
-        <HelpTabStrip
-          :tabs="stripTabs"
-          :active-id="activeId"
-          @activate="guide.setActive"
-          @close="guide.closeTab"
-          @move="guide.moveTab"
-          @close-others="guide.closeOtherTabs"
-          @close-left="guide.closeTabsToLeft"
-          @close-right="guide.closeTabsToRight"
-          @close-all="guide.closeAllTabs"
+    <ModalShell
+      v-if="isOpen"
+      over
+      :title="t('guide.title')"
+      width="760px"
+      height="650px"
+      flush
+      :scroll="false"
+      @close="guide.close()"
+    >
+      <template #actions>
+        <input
+          v-model="query"
+          class="search"
+          type="search"
+          :placeholder="t('guide.search')"
+          :aria-label="t('guide.search')"
+          @input="onSearch"
         />
+      </template>
 
-        <div ref="bodyEl" class="modal-body">
-          <!-- Home / index + search -->
-          <template v-if="activeId === 'home'">
-            <div v-if="!query.trim()" class="guide-hero">
-              <div>
-                <span class="hero-kicker">FROM PHOTOS TO PRODUCTS</span>
-                <h2>What would you like to make?</h2>
-                <p>Follow the complete reconstruction path, or jump straight to the step you are working on.</p>
-              </div>
-              <button class="hero-action" @click="guide.openOp('getting-started')">Start here <span>→</span></button>
+      <HelpTabStrip
+        :tabs="stripTabs"
+        :active-id="activeId"
+        @activate="guide.setActive"
+        @close="guide.closeTab"
+        @move="guide.moveTab"
+        @close-others="guide.closeOtherTabs"
+        @close-left="guide.closeTabsToLeft"
+        @close-right="guide.closeTabsToRight"
+        @close-all="guide.closeAllTabs"
+      />
+
+      <div ref="bodyEl" class="help-body">
+        <!-- Home / index + search -->
+        <template v-if="activeId === 'home'">
+          <div v-if="!query.trim()" class="guide-hero">
+            <div>
+              <span class="hero-kicker">{{ t('guide.hero.kicker') }}</span>
+              <h2>{{ t('guide.hero.title') }}</h2>
+              <p>{{ t('guide.hero.text') }}</p>
             </div>
-            <p v-if="!results.length" class="empty">No operations match “{{ query }}”.</p>
-            <section v-for="group in groupedResults" v-else :key="group.name" class="guide-group">
-              <h3 class="group-title">{{ group.name }}</h3>
-              <div class="index-grid">
-                <button v-for="d in group.docs" :key="d.id" class="index-item" @click="guide.openOp(d.id)">
-                  <span class="index-title">{{ d.title }} <span class="card-arrow">→</span></span>
-                  <span class="index-summary">{{ d.summary }}</span>
-                </button>
-              </div>
+            <button class="hero-action" @click="guide.openOp('getting-started')">
+              {{ t('guide.hero.start') }} <span aria-hidden="true">→</span>
+            </button>
+          </div>
+          <p v-if="!results.length" class="empty">{{ t('guide.noMatch', { query }) }}</p>
+          <section v-for="group in groupedResults" v-else :key="group.name" class="guide-group">
+            <h3 class="group-title">{{ group.name }}</h3>
+            <div class="index-grid">
+              <button v-for="d in group.docs" :key="d.id" class="index-item" @click="guide.openOp(d.id)">
+                <span class="index-title">{{ d.title }} <span class="card-arrow">→</span></span>
+                <span class="index-summary">{{ d.summary }}</span>
+              </button>
+            </div>
+          </section>
+        </template>
+
+        <!-- An operation -->
+        <template v-else-if="activeDoc">
+          <div
+            v-help-figures
+            class="guide-body"
+            @click="onBodyClick"
+            @mouseover="onPreviewOver"
+            @mouseout="onPreviewOut"
+          >
+            <div v-if="introHtml" class="guide-intro" v-html="introHtml"></div>
+            <section v-for="s in sections" :key="s.key" :data-param="s.key" class="guide-param">
+              <h3 class="param-label">{{ s.label }}</h3>
+              <div v-html="s.html"></div>
+              <p v-if="s.defaultText" class="param-default">
+                {{ t('guide.default') }} <code>{{ s.defaultText }}</code>
+              </p>
             </section>
-          </template>
+          </div>
+        </template>
 
-          <!-- An operation -->
-          <template v-else-if="activeDoc">
-            <div
-              v-help-figures
-              class="guide-body"
-              @click="onBodyClick"
-              @mouseover="onPreviewOver"
-              @mouseout="onPreviewOut"
-            >
-              <div v-if="introHtml" class="guide-intro" v-html="introHtml"></div>
-              <section v-for="s in sections" :key="s.key" :data-param="s.key" class="guide-param">
-                <h3 class="param-label">{{ s.label }}</h3>
-                <div v-html="s.html"></div>
-                <p v-if="s.defaultText" class="param-default">
-                  Default: <code>{{ s.defaultText }}</code>
-                </p>
-              </section>
-            </div>
-          </template>
-
-          <p v-else class="empty">No guide found for “{{ activeId }}”.</p>
-        </div>
+        <p v-else class="empty">{{ t('guide.notFound', { id: activeId }) }}</p>
       </div>
-    </div>
+    </ModalShell>
   </Teleport>
 </template>
 
 <style scoped>
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 400;
-}
-.modal {
-  background: var(--panel);
-  border: 1px solid var(--panel-border);
-  border-radius: 8px;
-  width: 760px;
-  max-width: 92vw;
-  height: 650px;
-  max-height: 88vh;
-  display: flex;
-  flex-direction: column;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
-  overflow: hidden;
-}
-.modal-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 14px;
-  border-bottom: 1px solid var(--panel-border);
-  flex-shrink: 0;
-}
-.modal-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text);
-}
 .search {
   margin-left: auto;
   width: 220px;
@@ -199,22 +178,9 @@ function onBodyClick(e) {
   font-size: 12px;
   padding: 5px 9px;
 }
-.modal-close {
-  background: none;
-  border: none;
-  color: var(--text-dim);
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 1px 6px;
-  border-radius: 4px;
-}
-.modal-close:hover {
-  background: var(--hover-bg);
-  color: var(--text);
-}
 
-.modal-body {
+.help-body {
+  min-height: 0;
   flex: 1;
   overflow-y: auto;
   padding: 14px 18px;

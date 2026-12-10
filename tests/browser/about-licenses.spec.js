@@ -13,7 +13,7 @@ test('About ▸ Licenses lists the third-party notices with their texts', async 
   await expect(page.locator('.loading-overlay')).toHaveCount(0)
   await page.getByText('Other', { exact: true }).first().click()
   await page.getByRole('button', { name: /About/ }).first().click()
-  await page.getByRole('button', { name: 'Licenses', exact: true }).click()
+  await page.getByRole('tab', { name: 'Licenses', exact: true }).click()
 
   const heads = page.locator('.group-head')
   await expect(heads.first()).toContainText('JavaScript packages')

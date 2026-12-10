@@ -21,7 +21,7 @@ test('glossary sources and About references render', async ({ page }) => {
   await page.evaluate(async () => (await import('/src/stores/useGlossaryStore.js')).useGlossaryStore().close())
   await page.getByText('Other', { exact: true }).first().click()
   await page.getByRole('button', { name: /About/ }).first().click()
-  await page.getByRole('button', { name: 'References', exact: true }).click()
+  await page.getByRole('tab', { name: 'References', exact: true }).click()
   await expect(page.locator('.ref-list li')).toHaveCount(
     Object.keys((await import('../../src/core/help/references.js')).REFERENCES).length,
   )

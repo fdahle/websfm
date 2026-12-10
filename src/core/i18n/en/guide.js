@@ -1,0 +1,16 @@
+// The Guide window (components/guide/GuideModal.vue). The articles themselves are the
+// help's markdown (src/guide/).
+export default {
+  title: 'Guide',
+  search: 'Search operations…',
+  hero: {
+    kicker: 'FROM PHOTOS TO PRODUCTS',
+    title: 'What would you like to make?',
+    text: 'Follow the complete reconstruction path, or jump straight to the step you are working on.',
+    start: 'Start here',
+  },
+  noMatch: 'No operations match “{query}”.',
+  // Before a setting's default value, under its section.
+  default: 'Default:',
+  notFound: 'No guide found for “{id}”.',
+}
