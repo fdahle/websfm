@@ -173,8 +173,10 @@ Not yet verified:
 - Safari on real data. Firefox and WebKit (Safari's engine) run the browser test
   suite; real datasets have only been run in Chromium.
 - WebGPU on other GPUs. Every GPU number above comes from one NVIDIA GPU.
-- Exported meshes and 3D Tiles in external tools. (DEMs and orthophotos as COG, LAS,
-  LAZ, COPC and the COLMAP model are read back by GDAL, PDAL and COLMAP in CI.)
+- Exported meshes and 3D Tiles opened in viewers (Blender, MeshLab, Cesium). (In CI,
+  GDAL, PDAL and COLMAP read back the DEMs and orthophotos as COG, LAS, LAZ, COPC, the
+  COLMAP model and the COLMAP database, and Khronos's and Cesium's validators pass the
+  GLB meshes and the 3D Tiles.)
 - Interactive workflows end to end in a browser: GCP marking and georeferencing,
   scale bars, film fiducial calibration, meshing, and the learned detectors.
 - Folder-backed projects. (A saved `.websfm` reopened in a fresh browser profile has

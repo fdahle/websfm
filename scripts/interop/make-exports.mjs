@@ -12,9 +12,13 @@
 //   Ortho    exporters.js orthoToGeoTiff (Export ▸ Orthophoto ▸ GeoTIFF)
 //   Cloud    workers/ops/export.js exportCloud: LAS, LAZ, COPC (Export ▸ Point Cloud)
 //   COLMAP   core/io/colmapModel.js buildColmapModel + text / binary serializers
-//            (Export ▸ SfM Project ▸ COLMAP)
+//            (Export ▸ SfM Project ▸ COLMAP), and core/io/colmapDatabase.js
+//            writeColmapDatabase with the workspace model it goes with (COLMAP database)
+//   Mesh     exporters.js meshToGlbParts with the CRS shift (Export ▸ Mesh ▸ GLB)
+//   3D Tiles core/lod/tiles3d.js lodToTiles (point cloud), core/products/tiles3dMesh.js
+//            meshToTiles (mesh, untextured and textured) (Export ▸ 3D Tiles)
 import { mkdir, writeFile, readFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { demToCog, demToGeoTiff, orthoToGeoTiff } from '../../src/core/products/exporters.js'
 import { createCogBuilder, geoKeysForEpsg } from '../../src/core/products/geotiff.js'
@@ -29,6 +33,13 @@ import {
 import { deflateTile } from '../../src/workers/deflateTile.js'
 import { makePinholeToMark } from '../../src/core/sfm/displayFrame.js'
 import { fitMetashapeFrame, metashapeCameraFrames, buildMetashapeXml } from '../../src/core/io/metashapeXml.js'
+import { writeColmapDatabase, imageIdsToPairId } from '../../src/core/io/colmapDatabase.js'
+import { meshToGlbParts, meshExportShift } from '../../src/core/products/exporters.js'
+import { memoryLodReader, lodToTiles, exportOrigin } from '../../src/core/lod/tiles3d.js'
+import { meshToTiles } from '../../src/core/products/tiles3dMesh.js'
+import { geodeticToEcef } from '../../src/core/products/tiles3d.js'
+import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
+import { deflateSync } from 'node:zlib'
 
 const repo = fileURLToPath(new URL('../../', import.meta.url))
 const out = resolve(process.argv[2] ?? 'interop-out')
@@ -302,6 +313,36 @@ for (const [dir, files] of [
     await writeFile(join(out, dir, name), Buffer.concat(chunks))
   }
 }
+// ── COLMAP database: the same scene with every point a keypoint of each photo, as the
+// database + workspace export writes them (composables/exports/sfmProject.js): the
+// model's points2D are the database's keypoints, index for index, and each photo pair's
+// matches join the keypoints of one point.
+{
+  const kp = cams.map((c) => pts.map((p) => p.views.find((v) => v.uuid === c.uuid)))
+  const wsModel = buildColmapModel({
+    images: cams.map((c, i) => ({ ...c, keypoints: kp[i].map((v) => ({ x: v.x, y: v.y })) })),
+    points: pts.map((p, j) => ({ ...p, views: p.views.map((v) => ({ ...v, featureIdx: j })) })),
+  })
+  await mkdir(join(out, 'colmap-ws'), { recursive: true })
+  for (const [name, parts] of Object.entries(serializeColmapModelParts(wsModel)))
+    await writeFile(join(out, 'colmap-ws', name), [...parts].join(''))
+  const same = Uint32Array.from(pts.flatMap((_, j) => [j, j]))
+  const sqlite3 = await sqlite3InitModule({ print: () => {}, printErr: () => {} })
+  const db = writeColmapDatabase(sqlite3, {
+    cameras: wsModel.cameras,
+    images: wsModel.images,
+    features: wsModel.images.map((im, i) => ({ imageId: im.imageId, keypoints: kp[i], descriptors: null })),
+    pairs: [
+      [1, 2],
+      [1, 3],
+      [2, 3],
+    ].map(([a, b]) => ({ pairId: imageIdsToPairId(a, b), matches: same, F: null, E: null, H: null })),
+  })
+  await writeFile(join(out, 'colmap.db'), db)
+}
+
+expected.colmapDb = { file: 'colmap.db', model: 'colmap-ws', points: pts.length, trackLength: cams.length }
+
 expected.colmap = {
   dirs: ['colmap-txt', 'colmap-bin'],
   cameras: cams.map((c) => ({ name: c.name, width: c.width, height: c.height, K: c.K, R: c.R, t: c.t })),
@@ -374,6 +415,181 @@ expected.colmap = {
     probes,
     fitRmsPx: fit.rmsPx,
   }
+}
+
+// ── Meshes and 3D Tiles: a terrain in UTM, as GLB and as tilesets ─────────────────────
+// A minimal RGB PNG (a texture page).
+function png(w, h, rgb) {
+  const T = Array.from({ length: 256 }, (_, n) => {
+    let c = n
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+    return c >>> 0
+  })
+  const crc = (b) => {
+    let c = 0xffffffff
+    for (const x of b) c = T[(c ^ x) & 255] ^ (c >>> 8)
+    return (c ^ 0xffffffff) >>> 0
+  }
+  const chunk = (t, d) => {
+    const l = Buffer.alloc(4)
+    l.writeUInt32BE(d.length)
+    const td = Buffer.concat([Buffer.from(t), d]),
+      c = Buffer.alloc(4)
+    c.writeUInt32BE(crc(td))
+    return Buffer.concat([l, td, c])
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(w, 0)
+  ihdr.writeUInt32BE(h, 4)
+  ihdr[8] = 8
+  ihdr[9] = 2
+  const raw = Buffer.alloc((3 * w + 1) * h)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) raw.set(rgb(x, y), y * (3 * w + 1) + 1 + 3 * x)
+  const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+  return new Uint8Array(
+    Buffer.concat([sig, chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]),
+  )
+}
+// n × n cells of 1 m from (X0, Y0), a gentle wave; textured: the right half's triangles
+// on a second atlas page, their vertices copied (a chart seam, as the texturer makes).
+function terrain(n, textured) {
+  const nV = (n + 1) * (n + 1)
+  const pos = new Float64Array(3 * nV),
+    col = new Uint8Array(3 * nV),
+    uv = new Float32Array(2 * nV)
+  for (let y = 0; y <= n; y++)
+    for (let x = 0; x <= n; x++) {
+      const v = y * (n + 1) + x
+      pos.set([X0 + x, Y0 + y, 100 + 4 * Math.sin(x / 9) * Math.cos(y / 7)], 3 * v)
+      col.set([(x * 2) & 255, (y * 2) & 255, 99], 3 * v)
+      uv.set([(x / n) * 0.98 + 0.01, (y / n) * 0.98 + 0.01], 2 * v)
+    }
+  const tris = []
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const a = y * (n + 1) + x
+      tris.push([a, a + 1, a + n + 2], [a, a + n + 2, a + n + 1])
+    }
+  const plain = { nVerts: nV, count: tris.length, pos, idx: Uint32Array.from(tris.flat()), col }
+  if (!textured) return { mesh: plain, texture: null }
+  const P = Array.from(pos),
+    U = Array.from(uv),
+    copy = new Map(),
+    left = [],
+    right = []
+  for (const tri of tris) {
+    if (!tri.every((v) => pos[3 * v] - X0 >= n / 2)) {
+      left.push(tri)
+      continue
+    }
+    right.push(
+      tri.map((v) => {
+        if (!copy.has(v)) {
+          copy.set(v, P.length / 3)
+          P.push(pos[3 * v], pos[3 * v + 1], pos[3 * v + 2])
+          U.push(uv[2 * v], uv[2 * v + 1])
+        }
+        return copy.get(v)
+      }),
+    )
+  }
+  const m = P.length / 3
+  return {
+    mesh: {
+      nVerts: m,
+      count: left.length + right.length,
+      pos: Float64Array.from(P),
+      idx: Uint32Array.from([...left, ...right].flat()),
+      col: new Uint8Array(3 * m).fill(128),
+      uv: Float32Array.from(U),
+    },
+    texture: {
+      pages: [
+        { type: 'image/png', bytes: png(64, 64, (x, y) => [x * 4, y * 4, 0]) },
+        { type: 'image/png', bytes: png(64, 64, (x, y) => [0, x * 4, y * 4]) },
+      ],
+      groups: [
+        { page: 0, start: 0, count: left.length },
+        { page: 1, start: left.length, count: right.length },
+      ],
+    },
+  }
+}
+// The tiles' placement: east-north-up at 9° E 48° N, column-major (the app composes its
+// own from the project's CRS; the validators check the tileset, not where it stands).
+function enuTransform(lonDeg, latDeg, h) {
+  const lon = (lonDeg * Math.PI) / 180,
+    lat = (latDeg * Math.PI) / 180
+  const E = [-Math.sin(lon), Math.cos(lon), 0]
+  const N = [-Math.sin(lat) * Math.cos(lon), -Math.sin(lat) * Math.sin(lon), Math.cos(lat)]
+  const U = [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)]
+  return [...E, 0, ...N, 0, ...U, 0, ...geodeticToEcef(lonDeg, latDeg, h), 1]
+}
+const writeAt = async (dir, name, bytes) => {
+  await mkdir(dirname(join(dir, name)), { recursive: true })
+  await writeFile(join(dir, name), bytes)
+}
+{
+  const glbs = []
+  for (const [name, textured, opts] of [
+    ['mesh-coloured.glb', false, { color: true }],
+    ['mesh-plain.glb', false, { color: false }],
+    ['mesh-textured.glb', true, {}],
+  ]) {
+    const { mesh, texture } = terrain(60, textured)
+    const shift = meshExportShift(mesh)
+    const parts = [...meshToGlbParts(mesh, { ...opts, texture, origin: shift, translation: shift })]
+    await writeFile(join(out, name), Buffer.concat(parts.map((p) => Buffer.from(p))))
+    glbs.push(name)
+  }
+  const tilesets = []
+  // Point cloud: random points over the terrain, coloured, with classes and intensity.
+  {
+    let seed = 7
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+    const n = 60_000
+    const pos = new Float64Array(3 * n),
+      col = new Uint8Array(3 * n),
+      cls = new Uint8Array(n),
+      intensity = new Uint16Array(n)
+    for (let i = 0; i < n; i++) {
+      const x = X0 + rnd() * 300,
+        y = Y0 + rnd() * 200
+      pos.set([x, y, 100 + 4 * Math.sin(x / 40) + rnd() * 0.1], 3 * i)
+      col.set([i & 255, (i >> 8) & 255, 128], 3 * i)
+      cls[i] = i % 3 ? 2 : 6
+      intensity[i] = i % 65536
+    }
+    const { reader, lod } = memoryLodReader({ count: n, pos, col, attributes: { classification: cls, intensity } })
+    const dir = join(out, 'tiles-points')
+    const res = await lodToTiles(reader, lod, {
+      origin: exportOrigin(lod.bounds, null),
+      transform: enuTransform(9, 48, 100),
+      color: true,
+      curvatureR: 6371000,
+      emit: (name, bytes) => writeAt(dir, name, bytes),
+    })
+    await writeFile(join(dir, 'tileset.json'), JSON.stringify(res.tileset))
+    for (const e of res.external) await writeAt(dir, e.name, JSON.stringify(e.json))
+    tilesets.push({ dir: 'tiles-points', tiles: res.contentTiles })
+  }
+  // Meshes: small tiles, so the hierarchy has levels even on a small terrain.
+  for (const textured of [false, true]) {
+    const dir = join(out, textured ? 'tiles-mesh-textured' : 'tiles-mesh')
+    const { mesh, texture } = terrain(160, textured)
+    const res = await meshToTiles(mesh, texture, {
+      origin: [X0 + 80, Y0 + 80, 100],
+      transform: enuTransform(9, 48, 100),
+      color: true,
+      tileTriangles: 8000,
+      emit: (name, bytes) => writeAt(dir, name, bytes),
+    })
+    await writeFile(join(dir, 'tileset.json'), JSON.stringify(res.tileset))
+    for (const e of res.external ?? []) await writeAt(dir, e.name, JSON.stringify(e.json))
+    tilesets.push({ dir: dir.split('/').at(-1), tiles: res.tiles, levels: res.levels })
+  }
+  expected.gltf = { files: glbs }
+  expected.tiles3d = { tilesets }
 }
 
 await writeFile(join(out, 'expected.json'), JSON.stringify(expected, null, 2))

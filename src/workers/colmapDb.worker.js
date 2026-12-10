@@ -2,14 +2,7 @@
 // not join the compute pool: the review modal holds one read-only DB session and
 // later fetches only the components the user selected.
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
-import { asKeypoints } from '../core/features/keypoints.js'
-import {
-  toColmapPx,
-  fundamentalFromColmapPx,
-  fundamentalToColmapPx,
-  homographyFromColmapPx,
-  homographyToColmapPx,
-} from '../core/io/colmapModel.js'
+import { fundamentalFromColmapPx, homographyFromColmapPx } from '../core/io/colmapModel.js'
 import {
   decodeColmapCamera,
   decodeColmapDescriptors,
@@ -17,6 +10,7 @@ import {
   decodeColmapMatches,
   decodeColmapMatrix,
   pairIdToImageIds,
+  writeColmapDatabase,
 } from '../core/io/colmapDatabase.js'
 
 let sqlitePromise
@@ -180,101 +174,11 @@ function transferOf(result) {
   return transfer
 }
 
-function f64Blob(values) {
-  const a = new Float64Array(values)
-  return new Uint8Array(a.buffer)
-}
-function f32Blob(values) {
-  const a = values instanceof Float32Array ? values : new Float32Array(values)
-  return new Uint8Array(a.buffer, a.byteOffset, a.byteLength)
-}
-// Matches arrive flat ([a0, b0, a1, b1, …] Uint32Array, the store's shape) or, from
-// older callers, as [[a, b], …].
-function u32Blob(pairs) {
-  if (pairs instanceof Uint32Array) return new Uint8Array(pairs.buffer, pairs.byteOffset, pairs.byteLength)
-  const a = new Uint32Array(pairs.length * 2)
-  pairs.forEach(([x, y], i) => {
-    a[i * 2] = x
-    a[i * 2 + 1] = y
-  })
-  return new Uint8Array(a.buffer)
-}
-const matchRows = (pairs) => (pairs instanceof Uint32Array ? pairs.length / 2 : pairs.length)
-
+// The writer is core/io/colmapDatabase.js writeColmapDatabase (the interop check runs
+// it in Node with the same SQLite build).
 async function exportDatabase(bundle) {
   closeDb()
-  const s = await sqlite()
-  const outDb = new s.oo1.DB(':memory:', 'ct')
-  try {
-    outDb.exec(`
-      PRAGMA foreign_keys=OFF;
-      CREATE TABLE cameras(camera_id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, model INTEGER NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL, params BLOB, prior_focal_length INTEGER NOT NULL);
-      CREATE TABLE images(image_id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL UNIQUE, camera_id INTEGER NOT NULL, prior_qw REAL, prior_qx REAL, prior_qy REAL, prior_qz REAL, prior_tx REAL, prior_ty REAL, prior_tz REAL);
-      CREATE TABLE keypoints(image_id INTEGER PRIMARY KEY NOT NULL, rows INTEGER NOT NULL, cols INTEGER NOT NULL, data BLOB);
-      CREATE TABLE descriptors(image_id INTEGER PRIMARY KEY NOT NULL, rows INTEGER NOT NULL, cols INTEGER NOT NULL, data BLOB);
-      CREATE TABLE matches(pair_id INTEGER PRIMARY KEY NOT NULL, rows INTEGER NOT NULL, cols INTEGER NOT NULL, data BLOB);
-      CREATE TABLE two_view_geometries(pair_id INTEGER PRIMARY KEY NOT NULL, rows INTEGER NOT NULL, cols INTEGER NOT NULL, data BLOB, config INTEGER NOT NULL, F BLOB, E BLOB, H BLOB, qvec BLOB, tvec BLOB);
-    `)
-    outDb.exec('BEGIN')
-    for (const c of bundle.cameras)
-      outDb.exec({
-        sql: 'INSERT INTO cameras(camera_id,model,width,height,params,prior_focal_length) VALUES(?,?,?,?,?,1)',
-        bind: [c.cameraId, 1, c.width, c.height, f64Blob(c.params)],
-      })
-    for (const im of bundle.images)
-      outDb.exec({
-        sql: 'INSERT INTO images(image_id,name,camera_id) VALUES(?,?,?)',
-        bind: [im.imageId, im.name, im.cameraId],
-      })
-    for (const f of bundle.features) {
-      // Typed keypoints arrive structured-cloned ({ data, rgb }); rewrap to read them.
-      const kps = asKeypoints(f.keypoints)
-      const xy = new Float32Array(kps.length * 2)
-      for (let i = 0; i < kps.length; i++) {
-        xy[i * 2] = toColmapPx(kps.x(i))
-        xy[i * 2 + 1] = toColmapPx(kps.y(i))
-      }
-      outDb.exec({
-        sql: 'INSERT INTO keypoints(image_id,rows,cols,data) VALUES(?,?,2,?)',
-        bind: [f.imageId, kps.length, f32Blob(xy)],
-      })
-      if (f.descriptors)
-        outDb.exec({
-          sql: 'INSERT INTO descriptors(image_id,rows,cols,data) VALUES(?,?,128,?)',
-          bind: [f.imageId, kps.length, f.descriptors],
-        })
-    }
-    for (const p of bundle.pairs) {
-      const pairId = p.pairId
-      const data = u32Blob(p.matches)
-      outDb.exec({
-        sql: 'INSERT INTO matches(pair_id,rows,cols,data) VALUES(?,?,2,?)',
-        bind: [pairId, matchRows(p.matches), data],
-      })
-      outDb.exec({
-        sql: 'INSERT INTO two_view_geometries(pair_id,rows,cols,data,config,F,E,H) VALUES(?,?,2,?,2,?,?,?)',
-        bind: [
-          pairId,
-          matchRows(p.matches),
-          data,
-          p.F ? f64Blob(fundamentalToColmapPx(p.F).flat()) : null,
-          p.E ? f64Blob(p.E.flat()) : null,
-          p.H ? f64Blob(homographyToColmapPx(p.H).flat()) : null,
-        ],
-      })
-    }
-    outDb.exec('COMMIT')
-    return s.capi.sqlite3_js_db_export(outDb)
-  } catch (err) {
-    try {
-      outDb.exec('ROLLBACK')
-    } catch {
-      /* no active transaction */
-    }
-    throw err
-  } finally {
-    outDb.close()
-  }
+  return writeColmapDatabase(await sqlite(), bundle)
 }
 
 self.onmessage = async ({ data }) => {

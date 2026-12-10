@@ -86,7 +86,9 @@ jobs:
 
   # The exports opened by the tools users open them in (scripts/interop/check.mjs): GDAL's
   # COG validator on the DEM and ortho, PDAL on the LAS / LAZ / COPC, COLMAP's bundle
-  # adjuster on the COLMAP model. GDAL and PDAL run from pinned Docker images.
+  # adjuster on the COLMAP model and its triangulation on the database, Khronos's glTF and
+  # Cesium's 3D Tiles validators on the GLB meshes and tilesets. GDAL and PDAL run from
+  # pinned Docker images; the validators are pinned npm packages the check installs.
   interop:
     # 24.04: Ubuntu 26.04's colmap package (3.12.6-4) is missing libPoseLib.so and cannot
     # start (ubuntu-latest moved to 26.04 on 2026-11-13). Lift once it is fixed there.

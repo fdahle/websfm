@@ -10,7 +10,10 @@ import {
   decodeColmapMatrix,
   COLMAP_CAMERA_MODELS,
   COLMAP_MAX_IMAGE_ID,
+  writeColmapDatabase,
 } from './colmapDatabase.js'
+import { fundamentalFromColmapPx } from './colmapModel.js'
+import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
 
 const blob = (Typed, values) => new Uint8Array(new Typed(values).buffer)
 
@@ -178,5 +181,83 @@ describe('COLMAP database adapters', () => {
       /expected 16 bytes/,
     )
     expect(() => pairIdToImageIds(0)).toThrow()
+  })
+})
+
+describe('writeColmapDatabase', () => {
+  it('writes a database that its own readers give back as written', async () => {
+    const sqlite3 = await sqlite3InitModule({ print: () => {}, printErr: () => {} })
+    const F = [
+      [0, -0.001, 0.2],
+      [0.001, 0, -0.3],
+      [-0.2, 0.3, 1],
+    ]
+    const desc = Uint8Array.from({ length: 2 * 128 }, (_, i) => i % 256)
+    const bytes = writeColmapDatabase(sqlite3, {
+      cameras: [{ cameraId: 1, width: 640, height: 480, params: [500, 510, 320.5, 240.5] }],
+      images: [
+        { imageId: 1, name: 'a.jpg', cameraId: 1 },
+        { imageId: 2, name: 'b.jpg', cameraId: 1 },
+      ],
+      features: [
+        {
+          imageId: 1,
+          keypoints: [
+            { x: 10, y: 20 },
+            { x: 30.25, y: 40 },
+          ],
+          descriptors: desc,
+        },
+        {
+          imageId: 2,
+          keypoints: [
+            { x: 11, y: 21 },
+            { x: 31, y: 41.5 },
+          ],
+          descriptors: null,
+        },
+      ],
+      pairs: [{ pairId: imageIdsToPairId(1, 2), matches: new Uint32Array([0, 1, 1, 0]), F, E: null, H: null }],
+    })
+    // Read back through SQLite, as the import does.
+    const db = new sqlite3.oo1.DB()
+    const p = sqlite3.wasm.allocFromTypedArray(bytes)
+    db.checkRc(
+      sqlite3.capi.sqlite3_deserialize(
+        db.pointer,
+        'main',
+        p,
+        bytes.byteLength,
+        bytes.byteLength,
+        sqlite3.capi.SQLITE_DESERIALIZE_FREEONCLOSE,
+      ),
+    )
+    const rows = (sql) => db.exec({ sql, rowMode: 'object', returnValue: 'resultRows' })
+    const [cam] = rows('SELECT * FROM cameras')
+    expect(decodeColmapCamera(cam)).toMatchObject({ cameraId: 1, model: 'PINHOLE', width: 640, height: 480 })
+    expect(rows('SELECT image_id, name, camera_id FROM images')).toEqual([
+      { image_id: 1, name: 'a.jpg', camera_id: 1 },
+      { image_id: 2, name: 'b.jpg', camera_id: 1 },
+    ])
+    const kp = rows('SELECT * FROM keypoints ORDER BY image_id').map(decodeColmapKeypoints)
+    expect(kp[0].map((k) => [k.x, k.y])).toEqual([
+      [10, 20],
+      [30.25, 40],
+    ])
+    const ds = rows('SELECT * FROM descriptors')
+    expect(ds).toHaveLength(1)
+    expect(decodeColmapDescriptors(ds[0]).descriptors).toEqual(desc)
+    const [m] = rows('SELECT * FROM matches')
+    expect(pairIdToImageIds(m.pair_id)).toEqual([1, 2])
+    expect(decodeColmapMatches(m)).toEqual([
+      [0, 1],
+      [1, 0],
+    ])
+    const [g] = rows('SELECT * FROM two_view_geometries')
+    expect(g.config).toBe(2)
+    const back = fundamentalFromColmapPx(decodeColmapMatrix(g.F))
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) expect(back[r][c]).toBeCloseTo(F[r][c], 12)
+    expect(g.E).toBe(null)
+    db.close()
   })
 })

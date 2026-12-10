@@ -3,7 +3,7 @@
 Do the tools people open WebSfM's exports in read them as WebSfM wrote them?
 
 ```bash
-npm run check:interop            # Docker for GDAL, PDAL and COLMAP
+npm run check:interop            # Docker for GDAL, PDAL and COLMAP, npm for the validators
 COLMAP_BIN=colmap npm run check:interop   # a local COLMAP instead of its image
 ```
 
@@ -17,6 +17,9 @@ then has the other tools read the files:
 | LAS, LAZ, COPC | PDAL (`readers.las`, and `readers.copc` for the COPC) | point count in the header and decoded, bounds, EPSG, classes, 16-bit colour |
 | LAS, LAZ, COPC, binary and ASCII PLY with attributes | PDAL, then WebSfM's own importer (LAS, LAZ) | point format 3 (COPC 7) with intensity, GPS time, classes 0/1/2/7 and a float `distance` in extra bytes, NaN kept; read back by WebSfM identical to the source (LASzip on format 3 with extra bytes included). The ASCII PLY carries no NaN: PDAL reads no spelling of it in text |
 | COLMAP text and binary model | COLMAP `bundle_adjuster` | it reads every observation, and its own reprojection of our points into our cameras is ~0 px (a flipped rotation gives 21 px) |
+| COLMAP database (`writeColmapDatabase`, the same SQLite build as the app) with its workspace model | COLMAP `point_triangulator` | with the model's poses and its points cleared, COLMAP triangulates every point again from the database's keypoints and matches: each lands on the scene's grid within 1e-5 m, reprojects within 1e-3 px, and is seen by every photo at one keypoint index (keypoints without COLMAP's half-pixel shift are 4 mm and 0.1 px off) |
+| GLB meshes (coloured, plain, textured with two atlas pages; the export's CRS shift) | Khronos's glTF validator (npm `gltf-validator`) | no errors or warnings |
+| 3D Tiles: a point tileset (`lodToTiles`) and mesh tilesets, untextured and textured (`meshToTiles`) | Cesium's 3D Tiles validator (npm `3d-tiles-validator`), which also validates each tile's GLB | no errors or warnings (infos: EXT_structural_metadata, which it does not validate; atlas pages shared by URI) |
 
 | Metashape XML (cameras, a Brown lens, markers) | Metashape 2.x, locally (`METASHAPE_PYTHON`, `check_metashape.py`) | Import Cameras places every camera, and Metashape's own `camera.project` of six points lands where WebSfM projects them (within 4× the lens fit's RMS, at least 0.01 px; swapping p1 and p2 is 7.8 px). Import Markers: each marker, marked where WebSfM sees its point, triangulates back onto it within 0.1 mm (half a pixel off is 3 mm) |
 
@@ -27,5 +30,9 @@ CI runs it in the `interop` job (.github/workflows/verify.yml) with COLMAP 3.9 f
 Ubuntu's packages; locally it ran with COLMAP 4.0. GDAL and PDAL images are pinned in
 `check.mjs`.
 
-Not covered yet: meshes (OBJ / PLY / GLB in Blender or MeshLab), 3D Tiles (Cesium's
-validator), the COLMAP database, Metashape marker references (a georeferenced chunk).
+The two validators are npm packages pinned in `check.mjs` and installed with npm into
+`VALIDATORS_DIR` (default `<outDir>/.validators`, reused when the versions match); they
+are not project dependencies.
+
+Not covered yet: meshes opened in Blender or MeshLab (OBJ / PLY), Metashape marker
+references (a georeferenced chunk).

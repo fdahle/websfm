@@ -25,6 +25,7 @@ Notable changes to WebSfM. The format follows
 - **A tidier Settings ▸ General.** Its rows sit in three groups, Appearance, Behaviour and Notices, Motion moves under Advanced, and Show advanced settings is greyed out on a tab that has no advanced settings, so it no longer seems to do nothing.
 
 ### Fixed
+- **A quieter COLMAP database export.** Exporting a COLMAP database no longer writes a line to the browser's developer console for every row it stores, which slowed the export of a large project.
 - **Ctrl+` opens the console on every keyboard.** The shortcut now answers to the key left of 1 whatever that key types, so it works on German, French and other layouts where ` is a dead key or sits elsewhere.
 - **A number typed in Settings is kept.** The 3D point budget, 3D near clipping distance and Memory budget fields no longer lose what you are typing when the dialog refreshes its storage and model figures, which it does shortly after it opens; on a busy machine the typed value could go back to the old one before you left the field.
 

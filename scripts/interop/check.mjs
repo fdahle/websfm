@@ -5,16 +5,24 @@
 //          point count, bounds, CRS, classes, 16-bit colour
 //   COLMAP bundle_adjuster on the text and binary models: its initial cost is COLMAP's own
 //          reprojection of our points into our cameras, so it is ~0 only when poses,
-//          intrinsics and observations mean in COLMAP what they mean in WebSfM
+//          intrinsics and observations mean in COLMAP what they mean in WebSfM;
+//          point_triangulator on the database with its workspace model: COLMAP's own
+//          triangulation of our keypoints and matches lands back on the points
+//   glTF   Khronos's glTF validator on the GLB meshes
+//   Tiles  Cesium's 3D Tiles validator on the point and mesh tilesets (and their GLBs)
 // and fails (exit 1) on any difference from expected.json.
 //
 //   node scripts/interop/check.mjs [outDir]
 //
 // Tools: Docker images by default (pinned below); set GDAL_PYTHON (a python3 with the GDAL
 // bindings), PDAL_BIN or COLMAP_BIN to use local installs instead. Docker needs no network
-// inside the containers.
+// inside the containers. The two validators are npm packages, pinned below and installed
+// with npm into VALIDATORS_DIR (default <outDir>/.validators; reused when present), not
+// project dependencies.
 import { spawnSync } from 'node:child_process'
 import { readFile, mkdir, rm } from 'node:fs/promises'
+import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -24,6 +32,7 @@ const GDAL_IMAGE = 'ghcr.io/osgeo/gdal:ubuntu-small-3.13.0'
 // PDAL publishes no version tags: the digest of pdal/pdal:latest when this was written (2.10.2).
 const PDAL_IMAGE = 'pdal/pdal@sha256:3e38c3feaa100878a285a8dba721dea3995f335f2b70e930382586279e32e064'
 const COLMAP_IMAGE = 'colmap/colmap:latest'
+const VALIDATORS = { 'gltf-validator': '2.0.0-dev.3.10', '3d-tiles-validator': '0.6.1' }
 
 const run = (cmd, args) => {
   const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: 1 << 28 })
@@ -221,6 +230,144 @@ for (const dir of exp.colmap.dirs) {
 }
 await rm(tmp, { recursive: true, force: true })
 
+// ── COLMAP: the database, read by its own triangulation ──────────────────────────────
+// point_triangulator keeps the workspace model's poses, drops its points and triangulates
+// again from the database's keypoints and matches: every point must come back on the
+// scene's 0.5 m grid, seen by every photo at the same keypoint index (the model's points2D
+// are the database's keypoints, index for index).
+{
+  const d = exp.colmapDb
+  const tri = join(out, 'colmap-tri')
+  await rm(tri, { recursive: true, force: true })
+  await mkdir(tri, { recursive: true })
+  const colmap = (args, mounts = [`${out}:/data`]) =>
+    process.env.COLMAP_BIN
+      ? run(process.env.COLMAP_BIN, args)
+      : docker(COLMAP_IMAGE, mounts, [
+          'colmap',
+          ...args.map((a) => (a.startsWith(out) ? `/data${a.slice(out.length)}` : a)),
+        ])
+  const r = colmap([
+    'point_triangulator',
+    '--database_path',
+    join(out, d.file),
+    '--image_path',
+    out,
+    '--input_path',
+    join(out, d.model),
+    '--output_path',
+    tri,
+    '--clear_points',
+    '1',
+  ])
+  check(
+    r.code === 0,
+    `${d.file}: COLMAP could not triangulate from it: ${r.out.trim().split('\n').slice(-3).join(' | ')}`,
+  )
+  const conv = colmap(['model_converter', '--input_path', tri, '--output_path', tri, '--output_type', 'TXT'])
+  check(conv.code === 0, `${d.file}: COLMAP could not write the triangulated model as text`)
+  const lines = existsSync(join(tri, 'points3D.txt'))
+    ? readFileSync(join(tri, 'points3D.txt'), 'utf8')
+        .split('\n')
+        .filter((l) => l && !l.startsWith('#'))
+    : []
+  let worstM = 0,
+    worstPx = 0,
+    badTracks = 0
+  for (const l of lines) {
+    const v = l.trim().split(/\s+/).map(Number)
+    for (const c of v.slice(1, 4)) worstM = Math.max(worstM, Math.abs(2 * c - Math.round(2 * c)) / 2)
+    worstPx = Math.max(worstPx, v[7])
+    const track = v.slice(8)
+    const idx = track.filter((_, k) => k % 2 === 1)
+    if (idx.length !== d.trackLength || idx.some((j) => j !== idx[0])) badTracks++
+  }
+  check(lines.length === d.points, `${d.file}: COLMAP triangulated ${lines.length} points, expected ${d.points}`)
+  check(badTracks === 0, `${d.file}: ${badTracks} points not seen by every photo at one keypoint index`)
+  // Keypoints are float32 in the database (a few 1e-5 px at 1,280 px).
+  check(worstM < 1e-5, `${d.file}: a triangulated point lies ${worstM} m off the scene's grid`)
+  check(worstPx < 1e-3, `${d.file}: COLMAP's reprojection error reaches ${worstPx} px`)
+  console.log(
+    `  ${d.file}: ${lines.length} points triangulated by COLMAP from its keypoints and matches, within ${worstM.toExponential(1)} m of the scene (reprojection ≤ ${worstPx.toExponential(1)} px)`,
+  )
+  await rm(tri, { recursive: true, force: true })
+}
+
+// ── glTF and 3D Tiles: Khronos's and Cesium's validators ─────────────────────────────
+console.log('== glTF and 3D Tiles validators')
+{
+  const vdir = resolve(process.env.VALIDATORS_DIR ?? join(out, '.validators'))
+  const installed = (name) => {
+    try {
+      return JSON.parse(readFileSync(join(vdir, 'node_modules', name, 'package.json'), 'utf8')).version
+    } catch {
+      return null
+    }
+  }
+  if (Object.entries(VALIDATORS).some(([n, v]) => installed(n) !== v)) {
+    await mkdir(vdir, { recursive: true })
+    const specs = Object.entries(VALIDATORS).map(([n, v]) => `${n}@${v}`)
+    const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+    const r = run(npm, [
+      'install',
+      '--prefix',
+      vdir,
+      '--no-save',
+      '--no-audit',
+      '--no-fund',
+      '--loglevel=error',
+      ...specs,
+    ])
+    if (r.code !== 0) throw new Error(`Installing the validators failed: ${r.out}`)
+  }
+  // glTF: errors and warnings fail; infos and hints are reported.
+  const gltf = createRequire(join(vdir, 'package.json'))('gltf-validator')
+  for (const name of exp.gltf.files) {
+    const bytes = new Uint8Array(await readFile(join(out, name)))
+    const rep = await gltf.validateBytes(bytes, { uri: name })
+    const i = rep.issues
+    const first = i.messages.find((m) => m.severity <= 1)
+    check(
+      i.numErrors === 0 && i.numWarnings === 0,
+      `${name}: glTF validator ${i.numErrors} errors, ${i.numWarnings} warnings${first ? ` (${first.code}: ${first.message})` : ''}`,
+    )
+    console.log(
+      `  ${name}: glTF validator ${rep.validatorVersion}: ${i.numErrors} errors, ${i.numWarnings} warnings, ${i.numInfos} infos, ${i.numHints} hints`,
+    )
+  }
+  // 3D Tiles: the tileset JSON, every external tileset and every tile's content
+  // (its GLB through the validator's own glTF check). Infos are reported: an extension
+  // the validator does not support (EXT_structural_metadata), atlas pages shared by URI.
+  const tv = join(
+    vdir,
+    'node_modules',
+    '.bin',
+    process.platform === 'win32' ? '3d-tiles-validator.cmd' : '3d-tiles-validator',
+  )
+  for (const t of exp.tiles3d.tilesets) {
+    const report = join(out, `${t.dir}.report.json`)
+    const r = run(tv, ['--tilesetFile', join(out, t.dir, 'tileset.json'), '--reportFile', report])
+    let rep = null
+    try {
+      rep = JSON.parse(readFileSync(report, 'utf8'))
+    } catch {
+      check(
+        false,
+        `${t.dir}: the 3D Tiles validator wrote no report: ${r.out.trim().split('\n').slice(-2).join(' | ')}`,
+      )
+      continue
+    }
+    const bad = (rep.issues ?? []).filter((x) => x.severity === 'ERROR' || x.severity === 'WARNING')
+    check(
+      rep.numErrors === 0 && rep.numWarnings === 0,
+      `${t.dir}: 3D Tiles validator ${rep.numErrors} errors, ${rep.numWarnings} warnings${bad[0] ? ` (${bad[0].type}: ${bad[0].message})` : ''}`,
+    )
+    console.log(
+      `  ${t.dir}: ${t.tiles} tiles; 3D Tiles validator ${VALIDATORS['3d-tiles-validator']}: ${rep.numErrors} errors, ${rep.numWarnings} warnings, ${rep.numInfos} infos`,
+    )
+  }
+}
+
 // ── Metashape (local only: set METASHAPE_PYTHON to a python that imports Metashape) ──
 if (process.env.METASHAPE_PYTHON) {
   console.log('== Metashape')
@@ -265,4 +412,6 @@ if (fails.length) {
   console.log(`\nInterop check FAILED:\n  ${fails.join('\n  ')}`)
   process.exit(1)
 }
-console.log('\nInterop check passed: GDAL, PDAL and COLMAP read every export as written')
+console.log(
+  '\nInterop check passed: GDAL, PDAL, COLMAP and the glTF and 3D Tiles validators read every export as written',
+)
