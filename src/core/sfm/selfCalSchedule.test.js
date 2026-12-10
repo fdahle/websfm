@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import {
   focalIsMeasured,
+  registrationRadialTerms,
   registrationTerms,
   stagedSelfCalTerms,
   stagedSelfCalDeferred,
   SELF_CAL_BASE_TERMS,
+  SELF_CAL_STAGE_DEFAULTS,
   distortionIdentifiable,
   withoutDistortionTerms,
 } from './selfCalSchedule.js'
@@ -127,5 +129,38 @@ describe('registrationTerms', () => {
   it('leaves the terms alone when the focal is not held', () => {
     expect(registrationTerms('f,k1')).toBe('f,k1')
     expect(registrationTerms('f,k1', { holdFocal: false })).toBe('f,k1')
+  })
+})
+
+describe('registrationRadialTerms', () => {
+  const big = { nCams: 50, nObs: 100_000 }
+  it('adds k2, then k3, only up to the limit asked for', () => {
+    expect(registrationRadialTerms('f,k1', big, 'k1')).toBe('f,k1')
+    expect(registrationRadialTerms('f,k1', big, 'k2')).toBe('f,k1,k2')
+    expect(registrationRadialTerms('f,k1', big, 'k3')).toBe('f,k1,k2,k3')
+  })
+  it('adds each term at the gates the post-filter passes use, never ahead of them', () => {
+    const c = SELF_CAL_STAGE_DEFAULTS
+    // Under the k2 gate: k1 alone, whatever the limit.
+    expect(registrationRadialTerms('f,k1', { nCams: c.k2MinCams - 1, nObs: 5_000 }, 'k3')).toBe('f,k1')
+    // Past k2's gate, short of k3's: k2 only.
+    expect(registrationRadialTerms('f,k1', { nCams: c.k3MinCams - 1, nObs: c.k2MinObs }, 'k3')).toBe('f,k1,k2')
+    // The same counts give the same radial terms as the post-filter schedule.
+    for (const n of [
+      { nCams: 6, nObs: 3_000 },
+      { nCams: 12, nObs: 20_000 },
+      { nCams: 40, nObs: 60_000 },
+    ]) {
+      const radial = (m) => m.split(',').filter((t) => /^k[1-3]$/.test(t))
+      expect(radial(registrationRadialTerms('f,k1', n, 'k3'))).toEqual(radial(stagedSelfCalTerms(n)))
+    }
+  })
+  it('leaves a mode without k1 alone', () => {
+    expect(registrationRadialTerms('f', big, 'k3')).toBe('f')
+    expect(registrationRadialTerms('none', big, 'k3')).toBe('none')
+  })
+  it('works on a held-focal mode and adds no principal point or decentring', () => {
+    expect(registrationRadialTerms('k1', big, 'k3')).toBe('k1,k2,k3')
+    expect(registrationRadialTerms('f,k1', big, 'k3')).not.toMatch(/cxcy|(^|,)p(,|$)/)
   })
 })

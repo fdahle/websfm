@@ -25,6 +25,7 @@ import { toNorm, camToP34flat, retriangulatePairs } from './tracks.js'
 import {
   distortionIdentifiable,
   focalIsMeasured,
+  registrationRadialTerms,
   registrationTerms,
   withoutDistortionTerms,
 } from './selfCalSchedule.js'
@@ -201,12 +202,28 @@ export async function registerImages(ctx) {
   // model. A guessed focal is still solved here: registration needs it to get anywhere.
   const holdFocal =
     cfg.selfCalHoldMeasuredFocal !== false && [...Kmap.values()].every((K) => focalIsMeasured(K?.source))
-  const distortionRefine = (n) =>
-    registrationTerms(selfCalOn && n >= distortionCalMinCams ? identifiableRefine(cfg.refineIntrinsics) : 'none', {
-      holdFocal,
+  // Under the Auto schedule, k2 and k3 join k1 here once the model clears the gates the
+  // post-filter passes use (selfCalSchedule.js registrationRadialTerms), up to
+  // `registrationLensTerms`. An explicit refine string is used as given.
+  const withRadial = (mode) => {
+    if (!cfg.selfCalStaged || mode === 'none') return mode
+    let nObs = 0
+    tracks.forEachPoint((p) => {
+      nObs += tracks.viewCount(p)
     })
+    return registrationRadialTerms(mode, { nCams: cameras.size, nObs }, cfg.registrationLensTerms ?? 'k1')
+  }
+  const distortionRefine = (n) =>
+    registrationTerms(
+      selfCalOn && n >= distortionCalMinCams ? withRadial(identifiableRefine(cfg.refineIntrinsics)) : 'none',
+      { holdFocal },
+    )
   const rescueRefine = (n) =>
-    !selfCalOn ? 'none' : identifiableRefine(n >= distortionCalMinCams ? cfg.refineIntrinsics : 'f')
+    !selfCalOn
+      ? 'none'
+      : n >= distortionCalMinCams
+        ? withRadial(identifiableRefine(cfg.refineIntrinsics))
+        : identifiableRefine('f')
 
   // Total inliers linking `uuid` to the already-registered set (cheap fallback
   // heuristic — used only to break ties when the model has no points yet).

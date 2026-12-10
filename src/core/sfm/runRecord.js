@@ -169,8 +169,8 @@ export function resolveRefineIntrinsics({
         'Sparse',
       )
     } else {
-      // Staged self-cal (WS2): registration + rescue solve the base 'f,k1'; the
-      // post-filter passes escalate to k2 / principal-point / k3 as the camera and
+      // Staged self-cal (WS2): registration + rescue solve the base 'f,k1', adding k2 / k3
+      // as the model grows (registrationLensTerms); the post-filter passes escalate to k2 / principal-point / k3 as the camera and
       // observation counts allow (selfCalSchedule.js). `selfCalStaged` flags that the
       // post-filter refineMode is computed per pass rather than fixed.
       cfg.refineIntrinsics = SELF_CAL_BASE_TERMS
@@ -187,8 +187,11 @@ export function resolveRefineIntrinsics({
         )
       }
       log(
-        `RefineIntrinsics 'auto' → staged (base '${SELF_CAL_BASE_TERMS}', ` +
-          'escalating to cx,cy / k2 / k3, then k4 on a four-term fisheye, in post-filter passes as the model grows)',
+        `RefineIntrinsics 'auto' → staged (base '${SELF_CAL_BASE_TERMS}'` +
+          (cfg.registrationLensTerms && cfg.registrationLensTerms !== 'k1'
+            ? `, radial terms up to ${cfg.registrationLensTerms} also during registration as the model grows; `
+            : '; ') +
+          'the post-filter passes escalate to cx,cy / k2 / k3, then k4 on a four-term fisheye)',
         'info',
         'Sparse',
       )

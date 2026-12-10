@@ -39,7 +39,10 @@ flying height separate the two.
 WebSfM's default is therefore a **staged schedule** rather than all-parameters-at-once:
 refine $f, k_1$ during registration, then escalate to $k_2$, then the principal
 point and the decentring terms $p_1, p_2$, then $k_3$ — each unlocked only once the
-camera and observation counts justify it. A four-term fisheye's $k_4$ comes last, on
+camera and observation counts justify it. The radial terms $k_2$ and $k_3$ join while
+the photos are still being registered: fitted with $k_1$ alone, a strongly distorted
+lens is placed with a radial term well short of its own, and a nadir block keeps the
+bend this leaves, a dome in its heights, after the lens is corrected. A four-term fisheye's $k_4$ comes last, on
 the pass after $k_3$ was first refined. The decentring terms are also tested: the
 first solve that frees them runs with and without them, and they stay only where they
 clearly lower the reprojection error, as they do for a decentred drone lens. Under

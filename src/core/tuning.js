@@ -586,6 +586,13 @@ export const SFM_TUNING = {
   // held back. Only active when refineIntrinsics self-calibrates (no calibrated model at
   // ingest).
   distortionCalMinCams: 6,
+  // The highest radial term the bundle adjustments during registration solve, under the
+  // Auto self-calibration: 'k1', 'k2' or 'k3'. k2 and k3 join once the model is large
+  // enough for the passes after registration to solve them too. Lower it if a lens's
+  // higher terms run away on small models.
+  //
+  // registrationRadialTerms in selfCalSchedule.js; register.js.
+  registrationLensTerms: 'k3',
   // A focal from the photos' metadata or the sensor table stays fixed while the photos are
   // registered, and is refined with the rest of the lens once the model is complete. Turn it
   // off to refine the focal from the first few photos on, which only helps when the metadata

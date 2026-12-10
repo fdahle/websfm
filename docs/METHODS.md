@@ -684,7 +684,12 @@ sensor table is held in the interim solves (`registrationTerms`, tuning
 flying height, and with `k1` the only lens term the focal also takes up the lens's `k2`, so
 on a small model it drifts (by a third on a drone block, far from the maker's own
 calibration) and bends the model. A guessed focal is still solved, since
-registration needs it. The post-filter passes add `k2` at
+registration needs it. Registration also adds `k2` and `k3` at the gates below
+(`registrationRadialTerms`, tuning `registrationLensTerms`): with `k1` alone, a lens with a
+strong `k2` of the opposite sign is fitted with a `k1` well short of its own, the photos are
+placed with that lens, and a nadir block keeps the bend this leaves (a dome in its heights)
+after the post-filter passes correct the lens. The principal point and decentring stay with
+the post-filter passes, which add `k2` at
 ≥ 8 cameras and 10k observations, principal point and decentring at ≥ 10 cameras, `k3` at
 ≥ 20 cameras and 30k observations. Few dense frames reach `k2` and `k3` from 3 cameras when the
 model holds the same observation totals at ≥ 5,000 a camera (`denseObsPerCam`): the camera

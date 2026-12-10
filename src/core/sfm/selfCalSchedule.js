@@ -6,10 +6,11 @@ import { pluralize } from '../textFormat.js'
 // terms are unlocked as the model grows.
 //
 // This is the schedule for the `auto` self-cal mode only. During incremental
-// registration the interim/rescue BA stays at the base 'f,k1' (distortion just barely
-// identifiable once a few cameras are in — see register.js distortionCalMinCams); the
-// *post-filter* passes escalate via `stagedSelfCalTerms` below as the camera and
-// observation counts clear each gate. An explicit user refine string (anything other
+// registration the interim/rescue BA solves the base 'f,k1' (distortion just barely
+// identifiable once a few cameras are in — see register.js distortionCalMinCams) and
+// adds the radial k2 / k3 at their gates (`registrationRadialTerms`); the *post-filter*
+// passes escalate via `stagedSelfCalTerms` below as the camera and observation counts
+// clear each gate, adding the principal point and decentring. An explicit user refine string (anything other
 // than 'auto') bypasses staging entirely and is used verbatim.
 //
 // Co-located defaults (tuning.js points here rather than duplicating them): the gates
@@ -64,6 +65,28 @@ export function registrationTerms(mode, { holdFocal = false } = {}) {
     .map((t) => t.trim())
     .filter((t) => t && t !== 'f')
   return kept.length ? kept.join(',') : 'none'
+}
+
+// The radial terms the bundle adjustments during registration add to a mode that solves
+// k1, under the Auto schedule: k2, then k3, at the same gates as the post-filter passes,
+// up to `upTo` ('k1' adds none). With k1 alone, a lens with a strong k2 of the opposite
+// sign is fitted with a k1 well short of its own, and the photos are placed with that
+// lens; the passes after registration correct the lens but not the shape the block took.
+// The principal point and decentring stay with the post-filter passes: over a growing
+// strip they trade with the photos' attitude.
+export function registrationRadialTerms(mode, { nCams, nObs }, upTo = 'k1', cfg = SELF_CAL_STAGE_DEFAULTS) {
+  const terms = String(mode)
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean)
+  if (!terms.includes('k1')) return mode
+  const c = { ...SELF_CAL_STAGE_DEFAULTS, ...cfg }
+  const want = upTo === 'k3' ? 2 : upTo === 'k2' ? 1 : 0
+  if (want >= 1 && !terms.includes('k2') && radialUnlocked(nCams, nObs, c.k2MinCams, c.k2MinObs, c)) {
+    terms.push('k2')
+    if (want >= 2 && !terms.includes('k3') && radialUnlocked(nCams, nObs, c.k3MinCams, c.k3MinObs, c)) terms.push('k3')
+  }
+  return terms.join(',')
 }
 
 // Resolve the refine-terms string for a post-filter BA pass under the `auto` schedule.
