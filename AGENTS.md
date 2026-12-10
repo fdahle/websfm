@@ -57,6 +57,10 @@ Rules that are easy to miss:
   itself; a new processing step gets an automated workflow block (then it is a `run`
   stage with `key=value` settings); a new hand edit gets an entry in
   `core/help/consoleEdits.js` and its store call in `composables/useConsoleEnv.js`.
+- A change that makes README.md, ARCHITECTURE.md or a hand-written `docs/*.md` untrue
+  (a feature area, a browser's support, a folder, a script, a check passed) updates it
+  in the same commit; before a release, read the documents `npm run release -- --dry-run`
+  lists ([docs/conventions.md](docs/conventions.md) ▸ *Keep the documents in step*).
 - A user-visible change gets a CHANGELOG.md entry under `[Unreleased]`: a bold
   headline, then one sentence in user terms, then any detail in general terms (Other ▸
   What's New shows the first two alone). It is public text (below): the measurements go

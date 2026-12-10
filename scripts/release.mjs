@@ -11,6 +11,9 @@
 //
 // It first lists the feat / fix / perf commits since the last tag, as a checklist:
 // a user-visible change among them without a changelog entry should get one first.
+// Then the hand-written documents, each with how often it changed since that tag: read
+// them against the new version's CHANGELOG section before the tag (a script cannot tell
+// whether prose is still true). The dry run is for both lists.
 import { execFileSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { bumpVersion, cutRelease, stampCitation } from '../src/core/help/changelog.js'
@@ -21,6 +24,22 @@ const kind = args.find((a) => !a.startsWith('--')) ?? 'minor'
 
 const root = new URL('../', import.meta.url)
 const FILES = ['CHANGELOG.md', 'package.json', 'package-lock.json', 'CITATION.cff']
+// The documents written by hand that describe the app or the code. Left out: the generated
+// ones (docs/features.md, README's results table), the record (CHANGELOG.md,
+// docs/BENCHMARKS.md) and the notes for agents (AGENTS.md, CLAUDE.md).
+const DOCS = [
+  'README.md',
+  'ARCHITECTURE.md',
+  'CONTRIBUTING.md',
+  'THIRD_PARTY.md',
+  'SECURITY.md',
+  'docs/METHODS.md',
+  'docs/conventions.md',
+  'docs/deployment.md',
+  'docs/development.md',
+  'docs/project-format.md',
+  'docs/terms.md',
+]
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trimEnd()
 
 function fail(message) {
@@ -54,6 +73,16 @@ if (since) {
   const log = git('log', `${since}..HEAD`, '--format=%h %s', '-E', '--grep', '^(feat|fix|perf)(\\(|!|:)')
   console.log(`feat / fix / perf commits since ${since}: is each one in the changelog, if a user would notice it?`)
   console.log(log ? log.replace(/^/gm, '  ') : '  (none)')
+  console.log()
+
+  console.log(`Documents to read against this release's CHANGELOG section (docs/development.md ▸ Releases):`)
+  const width = Math.max(...DOCS.map((d) => d.length))
+  for (const doc of DOCS) {
+    const n = git('rev-list', '--count', `${since}..HEAD`, '--', doc)
+    const last = git('log', '-1', '--format=%cs', '--', doc)
+    const changed = n === '0' ? `not changed since ${since}` : `${n} commit${n === '1' ? '' : 's'} since ${since}`
+    console.log(`  ${doc.padEnd(width)}  last changed ${last}, ${changed}`)
+  }
   console.log()
 }
 

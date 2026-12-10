@@ -74,6 +74,28 @@ adds, removes or renames a setting, operation or user-visible feature:
    in the user's words too. `tuningHelp.test.js` fails on shown help with a date, a test
    set's name, a before/after number, a plan or note reference or a file name.
 
+## Keep the documents in step
+
+The repository's own documents describe the app and the code: [README.md](../README.md) (what WebSfM
+does, what it needs, what has been checked), [ARCHITECTURE.md](../ARCHITECTURE.md) (the
+layers, the folders and where to change what), [docs/development.md](development.md),
+[docs/deployment.md](deployment.md), [docs/project-format.md](project-format.md),
+[docs/terms.md](terms.md) and [docs/METHODS.md](METHODS.md). Only
+[docs/features.md](features.md) and README's results table are generated and checked by
+the tests; the rest goes stale unless the change that makes it untrue fixes it.
+
+- A change that makes a sentence in one of them untrue updates it in the same commit:
+  a feature area added or dropped (README ▸ *What works today*), what a browser
+  supports (README ▸ *Browser requirements*), a check passed on real data (README ▸
+  *Not yet verified*), a new folder or a module moved (ARCHITECTURE.md's tables), a new
+  script, test command or CI job ([docs/development.md](development.md)). README is
+  public text: it stays generic outside its results ([Keep the in-app help in
+  step](#keep-the-in-app-help-in-step)).
+- At a release, `npm run release -- --dry-run` lists these documents with how often each
+  changed since the last tag: read them against the new version's CHANGELOG section
+  before the tag ([docs/development.md](development.md#releases)). A document that did
+  not change while the app did is the first to read.
+
 ## Third-party code and data
 
 Every build ships `THIRD_PARTY_NOTICES.txt` and About ▸ Licenses, made by

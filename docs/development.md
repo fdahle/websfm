@@ -196,7 +196,11 @@ main`), or `npm run test:browser` locally. A tag whose browser tests fail does n
 deploy.
 
 It lists the `feat` / `fix` / `perf` commits since the last tag (add an entry for any
-user-visible one it is missing first), moves `[Unreleased]` under the new version with
+user-visible one it is missing first), then the hand-written documents (README.md,
+ARCHITECTURE.md, docs/METHODS.md …) with how often each changed since that tag: read
+them against the new `[Unreleased]` section in the dry run and fix what it made untrue
+before you cut the release ([conventions](conventions.md#keep-the-documents-in-step)).
+Then it moves `[Unreleased]` under the new version with
 today's date, sets the version in `package.json` and `CITATION.cff`, commits and tags
 `v<version>`.
 Once websfm.app is live, the same CI run publishes the tag's GitHub release, with the

@@ -99,6 +99,7 @@ Read the section your change touches:
 | Your change | Read |
 | --- | --- |
 | a setting, an operation or anything else a user sees | [Keep the in-app help in step](docs/conventions.md#keep-the-in-app-help-in-step) |
+| a feature area, a browser's support, a folder or a script the README or ARCHITECTURE describes | [Keep the documents in step](docs/conventions.md#keep-the-documents-in-step) |
 | code, a model or data from somewhere else | [Third-party code and data](docs/conventions.md#third-party-code-and-data) |
 | a control that can be disabled | [Disabled controls say why](docs/conventions.md#disabled-controls-say-why) |
 | words a user reads | [Text in the UI](docs/conventions.md#text-in-the-ui), [Menu labels](docs/conventions.md#menu-labels) |

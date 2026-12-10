@@ -15,7 +15,10 @@ TIFF and LAZ codecs) or in WGSL on WebGPU, and the rest of the computation in pl
 JavaScript from `src/core/` (track building, the depth-map filter and fusion, DEMs,
 orthophotos, georeferencing, exporters).
 Projects are stored in the browser's Origin Private File System (OPFS) or, in
-Chromium, in a folder on disk that the user picks.
+Chromium, in a folder on disk that the user picks. The assistant is optional, off until
+the user turns it on, and nothing else depends on it; it is the one part that talks to a
+server: the browser sends the user's questions straight to the AI provider whose key the
+user gave, with no server of ours in between.
 
 ```
 components/*.vue ──► stores/*.js ──► workers/computeClient.js ──► compute.worker.js
@@ -53,9 +56,11 @@ components/*.vue ──► stores/*.js ──► workers/computeClient.js ──
   | `core/eval/` | the statistics behind the Quality Report |
   | `core/help/` | glossary, user guide, ribbon command tables, shortcuts, references, Experimental features |
   | `core/i18n/` | the UI's words by language: `<lang>/<area>.js` catalogues (ICU MessageFormat), `msg()` and `render()` |
+  | `core/assistant/` | the opt-in assistant: one conversation turn, the provider adapters (`providers/`), the tools it reads the project through, and its proposed console commands and suggested settings |
 
   Modules several stages share sit at the top of `core/`: CRS, defaults and tuning, the
-  project format and its migrations.
+  project format and its migrations (a step that needs old code keeps a frozen copy in
+  `core/migrations/`).
 
 - **`crates/`**: six Rust crates compiled to WASM: `sift`, `matching`,
   `reconstruction` (PnP, bundle adjustment, PatchMatch), `mesh` (screened Poisson),
@@ -130,6 +135,7 @@ to the algorithm; the other steps differ only in file names.
 | explain a concept | a new entry in `src/glossary/<category>/` | aliases auto-link it in all help text |
 | take in third-party code, a model or data | an entry in `core/help/licenses.js` | its license text under `licenses/`, a line in [THIRD_PARTY.md](THIRD_PARTY.md) ([conventions](docs/conventions.md#third-party-code-and-data)) |
 | publish a benchmark result | its table in [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | `npm run docs:readme` rewrites the README's results table from those tables (`core/help/readmeResults.js` picks the cells); never type a number into the README |
+| let the assistant read something new | a tool in `core/assistant/tools.js`, reaching the project only through `sources` | the source in `composables/useAssistant.js`; its test in `core/assistant/readTools.test.js`; the guide article `src/guide/assistant.md` lists what it reads |
 | add an example dataset | `core/examples.js` | `scripts/examples/make-example.py`, `scripts/fetch-examples.mjs`, a walkthrough in `src/guide/` |
 
 ## Conventions worth knowing
@@ -168,7 +174,8 @@ to the algorithm; the other steps differ only in file names.
   (`core/help/commands.js`), every automated workflow block with its settings
   (`core/help/consoleRun.js`) and every hand edit (`core/help/consoleEdits.js`).
 - **User-visible changes update the user guide** in `src/guide/` and get a CHANGELOG
-  entry, in the same change.
+  entry, in the same change, and fix any sentence of the README, this file or
+  `docs/` they make untrue.
 
 ## Tests
 
@@ -177,7 +184,7 @@ npm test             # Vitest: src/core, utils, stores, composables, components,
 npm run typecheck    # tsc on the few .ts files and the io parsers in tsconfig.io.json, vue-tsc
                      # on .vue templates (checkJs off), the template-binding check, ESLint
                      # on .js and .vue
-npm run test:browser # Playwright, Chromium (test:browser:firefox for Firefox)
+npm run test:browser # Playwright, Chromium (test:browser:firefox, test:browser:webkit for the others)
 cargo test --manifest-path crates/Cargo.toml --workspace --release
 ```
 

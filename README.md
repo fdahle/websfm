@@ -23,9 +23,9 @@ and **without uploading your images anywhere**.
 **Try it at [websfm.app](https://websfm.app).**
 
 > [!NOTE]
-> **Beta.** WebSfM is at version 0.x: the pipeline is complete, but not every path has
-> been checked on real data yet ([what has been](#how-its-tested)); those features carry an
-> **Experimental** badge in the app. Please report
+> **Version 1.** The pipeline is complete and measured against established tools, but
+> not every path has been checked on real data yet ([what has been](#how-its-tested));
+> those features carry an **Experimental** badge in the app. Please report
 > anything that breaks or looks wrong with the **🐞 button** in the app, or as an
 > [issue](https://github.com/fdahle/websfm/issues). What changed in each release is
 > under **Other ▸ What's New** in the app and in [CHANGELOG.md](CHANGELOG.md).
@@ -33,7 +33,8 @@ and **without uploading your images anywhere**.
 ## Why WebSfM
 
 - **Private.** All the computing runs on your machine, in background workers. Your
-  photos never leave it.
+  photos never leave it. The assistant is optional and off until you turn it on; then
+  it sends your questions, never photos or files, to the provider whose key you give it.
 - **Nothing to install.** Open the page and start; projects are kept in your browser,
   or in a folder you choose (Chromium).
 - **Measured.** Results are scored against RTK positions, surveyed checkpoints, ETH3D
@@ -100,7 +101,7 @@ methods behind each stage.
 | --- | --- |
 | **Import** | Photos, video (frames picked by camera motion and sharpness), masks, camera poses and calibration, GCP files, reference DEMs and orthophotos, point clouds and meshes; projects from COLMAP, Metashape, OpenSfM, OpenMVG, NVM and Bundler |
 | **Alignment** | SIFT or learned detectors (ALIKED, DISK, SuperPoint); brute-force or LightGlue matching with RANSAC verification; incremental reconstruction with bundle adjustment and self-calibration, fisheye lenses included; the Workflow Builder runs the stages in one go, with quality gates between them |
-| **Georeferencing** | GCPs marked in the photos or on the map, or found automatically against a reference orthophoto; RTK and EXIF camera positions; scale bars; any CRS (proj4); DEM co-registration |
+| **Georeferencing** | GCPs marked in the photos or on the map, or found automatically against a reference orthophoto or a free Sentinel-2 image; RTK and EXIF camera positions; scale bars; any CRS (proj4); DEM co-registration |
 | **Dense** | PatchMatch depth maps on the graphics card (WebGPU) or the CPU, fused into a dense point cloud |
 | **Products** | DSM and bare-earth DTM, true orthophoto, screened-Poisson mesh with texture, reflectance maps from multispectral cameras, contours, slope, aspect and hillshade |
 | **Clouds and meshes** | Filter, remove outliers, subsample, crop, merge, transform, align by point pairs or ICP, classify ground, estimate normals; clean, smooth, decimate and texture meshes |
@@ -108,7 +109,7 @@ methods behind each stage.
 | **Historical imagery** | Film scans: fiducial detection and calibration, reseau grids, half-frame scans, panoramic satellite strips |
 | **Quality** | The Quality Report: matching, sparse model, calibration, checkpoint accuracy, coverage, depth coverage, DEM against a reference |
 | **Export** | Point clouds as PLY, LAS, LAZ, COPC or XYZ; meshes as PLY, glTF, OBJ or STL; Cesium 3D Tiles; DEMs as GeoTIFF, Cloud-Optimized GeoTIFF or ESRI ASCII; orthophotos as GeoTIFF, Cloud-Optimized GeoTIFF, PNG or JPEG with a world file, MBTiles or XYZ tiles; camera poses and calibration; projects for COLMAP, OpenMVG, VisualSFM, Metashape and NeRF tools (transforms.json); undistorted images |
-| **Help** | A guide article for every operation, a glossary of the methods with their references, and What's New |
+| **Help** | A guide article for every operation, a glossary of the methods with their references, What's New, and an optional assistant that explains a run and suggests settings: off until you turn it on in Settings ▸ Assistant with your own API key, never changing the project by itself, and needed by nothing else in the app |
 
 Every command, with its place in the ribbon and the guide article that explains it, is
 listed in [docs/features.md](docs/features.md).
@@ -176,22 +177,23 @@ Not yet verified:
   LAZ, COPC and the COLMAP model are read back by GDAL, PDAL and COLMAP in CI.)
 - Interactive workflows end to end in a browser: GCP marking and georeferencing,
   scale bars, film fiducial calibration, meshing, and the learned detectors.
-- Project portability: reopening a saved `.websfm` in a fresh browser profile, and
-  folder-backed projects.
+- Folder-backed projects. (A saved `.websfm` reopened in a fresh browser profile has
+  been checked.)
 - Volume measurements against an independent tool.
 
 ## Roadmap
 
-Recently shipped: dense clouds fused from the saved depth maps when they don't fit in
-memory, meshes built in tiles, bundle adjustment held to a reference DEM, automatic
-ground control from a reference orthophoto, bare-earth DTMs, fisheye lenses, textured
-meshes, 3D measurement and DEM-of-difference volumes, ALIKED and LightGlue, Workflow
-Builder gates, satellite film cameras (reseau grids, half-frame scans), and
-multi-threaded bundle adjustment.
+Recently shipped: an opt-in assistant that explains a run and suggests settings,
+search areas for automatic ground control marked on a map, atmospheric refraction
+corrected for high-altitude and oblique photos, depth maps of very large scans in tiles,
+an image-overlap map, dense clouds fused from the saved depth maps when they don't fit
+in memory, meshes built in tiles, bundle adjustment held to a reference DEM, automatic
+ground control from a reference orthophoto, bare-earth DTMs, fisheye lenses, and
+satellite film cameras (reseau grids, half-frame scans).
 
 **Now**
 - Checking recent features in real browsers on real datasets, so "shipped" also
-  means "verified", then the next beta
+  means "verified"
 - Parity with established SfM tools (COLMAP, Metashape) on standard benchmarks,
   measured for accuracy, robustness and speed
 
@@ -291,15 +293,16 @@ In practice:
 
 Bug reports are especially valuable while not every code path has met real data.
 
-1. Click the **🐞 button** in the app's corner (or open
-   [an issue](https://github.com/fdahle/websfm/issues/new)) and say what you did, what
-   happened, and what kind of photos they were: how many, which camera, aerial or
-   close-range.
-2. Attach the log: open the console (**Other ▸ Console**, or Ctrl+\`, ⌘+\` on a Mac)
-   and click **Save TXT**. The file starts with your browser, GPU and memory, then lists every
-   step that ran, with its settings, timings and warnings. It is plain text you can
-   read before you share it; it holds no photos, and nothing is sent anywhere unless
-   you attach it.
+1. Click the **🐞 button** in the app's corner (or **Other ▸ Report a problem**) and say
+   what you did, what happened, and what kind of photos they were: how many, which
+   camera, aerial or close-range. The dialog lists the open
+   [issues](https://github.com/fdahle/websfm/issues) that share your words, so you can
+   add to one that is already there or open a new one.
+2. Tick what to include: system info (browser, GPU, memory), the log (every step that
+   ran, with its settings, timings and warnings) and the project summary. You read the
+   whole report before it is copied or saved as a file; it holds no photos, and nothing
+   leaves WebSfM until you paste it. The console's **Save TXT** (**Other ▸ Console**,
+   or Ctrl+\`, ⌘+\` on a Mac) saves the whole log on its own.
 
 Results on your own data, good or bad, are just as welcome in
 [Discussions](https://github.com/fdahle/websfm/discussions). To contribute code, see
