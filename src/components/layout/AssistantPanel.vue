@@ -261,7 +261,11 @@ const sendReason = computed(() => (busy.value ? '' : draft.value.trim() ? '' : t
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 8px 6px 12px;
+  /* As tall as the workspace's tab bar beside it, so their borders line up. */
+  box-sizing: border-box;
+  flex-shrink: 0;
+  height: var(--workspace-bar-height);
+  padding: 0 8px 0 12px;
   border-bottom: 1px solid var(--panel-border);
 }
 .title {

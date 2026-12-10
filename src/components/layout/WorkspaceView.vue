@@ -597,7 +597,10 @@ watch(activeTabId, (id) => {
   align-items: center;
   gap: 8px;
   max-width: 200px;
-  padding: 8px 12px;
+  /* The strip's bottom border makes up the rest of --workspace-bar-height. */
+  box-sizing: border-box;
+  height: calc(var(--workspace-bar-height) - 1px);
+  padding: 0 12px;
   background: var(--panel);
   border: none;
   border-right: 1px solid var(--panel-border);

@@ -11,6 +11,9 @@
   --detail-bg: rgba(255, 255, 255, 0.05);
   --detail-border: #444;
   --danger: #e06767;
+  /* The workspace's tab bar (3D, Map …) and the assistant's header beside it, border
+     included, so the two line up whatever the font. */
+  --workspace-bar-height: 35px;
 
   --console-bg: #1a1a1a;
   --console-border: #333;
