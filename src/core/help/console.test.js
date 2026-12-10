@@ -523,6 +523,10 @@ describe('edit commands', () => {
     ])
     runConsoleLine('image rename dji_0001 "North 1"', env)
     expect(env.edit).toHaveBeenLastCalledWith('image', 'rename', [IMAGES[0], 'North 1'])
+    runConsoleLine('fiducial accept dji_0001 corner-br', env)
+    expect(env.edit).toHaveBeenLastCalledWith('fiducial', 'accept', [IMAGES[0], 'corner-br'])
+    runConsoleLine('fiducial accept-above 80 dji_0001', env)
+    expect(env.edit).toHaveBeenLastCalledWith('fiducial', 'accept-above', [80, [IMAGES[0]]])
     runConsoleLine('scalebar add "GCP 1" "Marker 1" 2.5 cm', env)
     expect(env.edit).toHaveBeenLastCalledWith('scalebar', 'add', [
       { id: 'g1', name: 'GCP 1' },

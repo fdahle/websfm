@@ -51,9 +51,11 @@ corner notch with a dot. **Frame** measures the film frame's corners, for scans 
 missing or unreadable marks. If many marks need review, try another type.
 
 ## Review uncertain marks
-Weak, ambiguous or rejected marks are listed under **Needs review** and stored only once
-accepted; open the image to check. *Nothing found here* can't be accepted: place that
-mark by hand.
+Weak, ambiguous or rejected marks are listed under **Needs review** and become marks only
+once accepted; open the image to check. They wait there after you close the dialog, until
+you accept or reject them or detect that image again. **Accept all** takes every waiting
+mark at or above the confidence you set. *Nothing found here* can't be accepted: place
+that mark by hand.
 
 ## Place or correct a mark by hand
 In the image view, right-click the mark's centre ▸ **Mark fiducial…** and choose the

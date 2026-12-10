@@ -265,6 +265,8 @@ export const useImagesStore = defineStore('images', () => {
           // Fiducial detections (F4) are spots on the raster — tiny, and persisted
           // inline (independent of keypoint indices).
           fiducialDetections: img.fiducialDetections?.length ? img.fiducialDetections.map((d) => ({ ...d })) : [],
+          // The marks a detection run left for review (core/sfm/fiducialReview.js); absent ⇒ none.
+          ...(img.fiducialDrafts?.length ? { fiducialDrafts: img.fiducialDrafts.map((d) => ({ ...d })) } : {}),
           // The tiled pyramid's index for an image past the canvas limit (its tiles
           // are the images-derived/{uuid}.pyramid file).
           ...(img.pyramidIndex ? { pyramidIndex: img.pyramidIndex } : {}),
@@ -629,6 +631,9 @@ export const useImagesStore = defineStore('images', () => {
     addFiducialObservations,
     setFiducialDetection,
     removeFiducialDetection,
+    acceptFiducialDraft,
+    rejectFiducialDraft,
+    acceptFiducialDraftsAbove,
     detectFiducialsForSensor,
     detectReseauForSensor,
     stitchReseauHalvesForSensor,
@@ -746,6 +751,7 @@ export const useImagesStore = defineStore('images', () => {
       fiducialDetections: Array.isArray(record.fiducialDetections)
         ? record.fiducialDetections.map((d) => ({ ...d }))
         : [],
+      fiducialDrafts: Array.isArray(record.fiducialDrafts) ? record.fiducialDrafts.map((d) => ({ ...d })) : [],
       textLines: record.textLines ?? null,
       pyramidIndex: record.pyramidIndex ? markRaw(record.pyramidIndex) : null,
       computePyramid: null,
@@ -1012,6 +1018,9 @@ export const useImagesStore = defineStore('images', () => {
     addFiducialObservations,
     setFiducialDetection,
     removeFiducialDetection,
+    acceptFiducialDraft,
+    rejectFiducialDraft,
+    acceptFiducialDraftsAbove,
     detectFiducialsForSensor,
     detectReseauForSensor,
     stitchReseauHalvesForSensor,

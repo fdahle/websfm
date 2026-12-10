@@ -19,6 +19,9 @@
 //   numbers6 six numbers
 //   choice   one of `options`
 //   fields   key=value pairs (a value is a number, true/false, or text)
+// The fiducial slots a waiting mark may sit on (core/sfm/fiducialModel.js).
+const SLOTS = ['corner-tl', 'corner-tr', 'corner-br', 'corner-bl', 'side-top', 'side-right', 'side-bottom', 'side-left']
+
 export const EDITS = [
   {
     noun: 'view',
@@ -84,6 +87,23 @@ export const EDITS = [
       film: { args: ['item', 'number'], help: 'Set the film format of a film sensor, width in mm' },
       assign: { args: ['item', 'images'], help: 'Move photos to a sensor' },
       new: { args: ['images'], help: 'Put photos on a new sensor of their own' },
+    },
+  },
+  {
+    noun: 'fiducial',
+    list: 'images',
+    needs: ['images'],
+    actions: {
+      'accept': {
+        args: ['item', 'choice'],
+        options: SLOTS,
+        help: 'Accept a fiducial mark waiting for review (Detect Fiducials ▸ Needs review)',
+      },
+      'reject': { args: ['item', 'choice'], options: SLOTS, help: 'Reject a fiducial mark waiting for review' },
+      'accept-above': {
+        args: ['number', 'images?'],
+        help: 'Accept every fiducial mark waiting for review at this confidence (%) or more, on these photos or all',
+      },
     },
   },
   {

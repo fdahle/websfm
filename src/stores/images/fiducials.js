@@ -33,6 +33,8 @@ import { FIDUCIAL_DETECT_TUNING } from '../../core/sfm/fiducialDetect.js'
 import { detectionConfidence } from '../../core/sfm/fiducialDetection.js'
 import { buildBorderMask } from '../../utils/maskCanvas.js'
 import { pluralize } from '../../core/textFormat.js'
+import { editCommand } from '../../core/help/consoleEdits.js'
+import { canAcceptDraft, draftsAtOrAbove, reviewedDetection, runDrafts } from '../../core/sfm/fiducialReview.js'
 
 // Film-scan fiducials on the image records, split out of useImagesStore: detector
 // results and hand-placed marks per slot (F4), imported observations, and the
@@ -108,7 +110,81 @@ export function createImageFiducials({
     const existing = img.fiducialDetections.find((d) => d.slot === clean.slot)
     if (existing) Object.assign(existing, clean)
     else img.fiducialDetections.push(clean)
+    // A mark placed on a slot settles it: a draft still waiting there goes.
+    if (img.fiducialDrafts?.length) img.fiducialDrafts = img.fiducialDrafts.filter((d) => d.slot !== clean.slot)
     if (isPersisting()) save()
+  }
+
+  // The marks waiting for review (core/sfm/fiducialReview.js), kept on the image record
+  // until accepted, rejected or replaced by the next run on that image.
+  function takeDraft(img, slot) {
+    const i = img?.fiducialDrafts?.findIndex((d) => d.slot === slot) ?? -1
+    if (i < 0) return null
+    const [d] = img.fiducialDrafts.splice(i, 1)
+    return d
+  }
+
+  /** Accept one waiting mark: it becomes a reviewed fiducial mark. → whether it did. */
+  function acceptFiducialDraft(imageId, slot) {
+    const img = imageById(imageId)
+    const d = img?.fiducialDrafts?.find((x) => x.slot === slot)
+    if (!canAcceptDraft(d)) return false
+    takeDraft(img, slot)
+    setFiducialDetection(img.id, reviewedDetection(d))
+    log(`${img.name}: fiducial mark ${slot} accepted`, 'info', 'Fiducials', {
+      channel: 'activity',
+      command: editCommand('fiducial accept', [img.name, slot]),
+    })
+    return true
+  }
+
+  /** Reject one waiting mark: it is dropped, and the slot stays as it was. → whether it did. */
+  function rejectFiducialDraft(imageId, slot) {
+    const img = imageById(imageId)
+    if (!takeDraft(img, slot)) return false
+    if (isPersisting()) save()
+    log(`${img.name}: fiducial mark ${slot} rejected`, 'info', 'Fiducials', {
+      channel: 'activity',
+      command: editCommand('fiducial reject', [img.name, slot]),
+    })
+    return true
+  }
+
+  /**
+   * Accept every waiting mark at or above a confidence (0–1) on these photos (all when
+   * `imageIds` is null). → the number accepted.
+   */
+  function acceptFiducialDraftsAbove(minConfidence, imageIds = null) {
+    const pool = imageIds ? imageIds.map(imageById).filter(Boolean) : images.value
+    let accepted = 0,
+      onImages = 0
+    for (const img of pool) {
+      const picked = draftsAtOrAbove(img.fiducialDrafts, minConfidence)
+      if (!picked.length) continue
+      if (!Array.isArray(img.fiducialDetections)) img.fiducialDetections = []
+      for (const d of picked) {
+        takeDraft(img, d.slot)
+        const mark = reviewedDetection(d)
+        const existing = img.fiducialDetections.find((x) => x.slot === mark.slot)
+        if (existing) Object.assign(existing, mark)
+        else img.fiducialDetections.push(mark)
+      }
+      accepted += picked.length
+      onImages++
+    }
+    if (!accepted) return 0
+    if (isPersisting()) save()
+    const pct = Math.round(minConfidence * 100)
+    log(
+      `Accepted ${pluralize(accepted, 'fiducial mark')} at ${pct} % or more on ${pluralize(onImages, 'image')}`,
+      'info',
+      'Fiducials',
+      {
+        channel: 'activity',
+        command: editCommand('fiducial accept-above', [pct, imageIds ? pool.map((i) => i.name) : []]),
+      },
+    )
+    return accepted
   }
 
   function removeFiducialDetection(imageId, slot) {
@@ -422,11 +498,17 @@ export function createImageFiducials({
     if (cancelled()) return abandon()
 
     let applied = 0,
-      masksGenerated = 0
+      masksGenerated = 0,
+      draftsChanged = false
     for (const row of buffered) {
       const img = imageById(row.id)
       if (!img) continue
       if (!Array.isArray(img.fiducialDetections)) img.fiducialDetections = []
+      // This run's drafts replace the image's earlier ones (taken before the marks
+      // below, so a slot it keeps by not overwriting is told apart).
+      const before = img.fiducialDrafts?.length ?? 0
+      img.fiducialDrafts = runDrafts(row.out.drafts, img.fiducialDetections, overwrite)
+      if (before || img.fiducialDrafts.length) draftsChanged = true
       for (const d of row.out.accepted || []) {
         const old = img.fiducialDetections.find((x) => x.slot === d.slot)
         if (old && !overwrite) continue
@@ -448,8 +530,8 @@ export function createImageFiducials({
         masksGenerated++
       }
     }
-    if (applied && isPersisting()) save()
-    const draftCount = buffered.reduce((s, r) => s + (r.out.drafts?.length ?? 0), 0)
+    if ((applied || draftsChanged) && isPersisting()) save()
+    const draftCount = buffered.reduce((n, r) => n + (imageById(r.id)?.fiducialDrafts?.length ?? 0), 0)
     log(
       `Fiducial detection: ${pluralize(applied, 'mark')} on ${pluralize(buffered.length, 'image')}` +
         `${draftCount ? `, ${pluralize(draftCount, 'mark')} to review` : ''}` +
@@ -902,6 +984,9 @@ export function createImageFiducials({
     addFiducialObservations,
     setFiducialDetection,
     removeFiducialDetection,
+    acceptFiducialDraft,
+    rejectFiducialDraft,
+    acceptFiducialDraftsAbove,
     detectFiducialsForSensor,
     detectReseauForSensor,
     stitchReseauHalvesForSensor,

@@ -246,3 +246,66 @@ it('generic marks: writes nothing once cancelled after the first pass', async ()
   expect(images.value.some((img) => img.fiducialDetections?.length)).toBe(false)
   expect(deps.save).not.toHaveBeenCalled()
 })
+
+it('keeps the marks to review on the images, until accepted, rejected or replaced by the next run', async () => {
+  const { images, deps, api } = setup(2)
+  const run = () =>
+    api.detectFiducialsForSensor({ sensor: SENSOR, settings: { family: 'right-angle' }, shouldCancel: () => false })
+  await run()
+  expect(images.value.map((img) => img.fiducialDrafts.map((d) => d.slot))).toEqual([['corner-br'], ['corner-br']])
+  expect(images.value[0].fiducialDrafts[0]).not.toHaveProperty('imageId')
+
+  // Rejecting drops it; the slot stays empty.
+  expect(api.rejectFiducialDraft('i0', 'corner-br')).toBe(true)
+  expect(images.value[0].fiducialDrafts).toEqual([])
+  expect(images.value[0].fiducialDetections.map((d) => d.slot)).toEqual(['corner-tl'])
+  expect(api.rejectFiducialDraft('i0', 'corner-br')).toBe(false)
+
+  // Accepting makes it a reviewed mark, and logs the edit with its command.
+  deps.log.mockClear()
+  expect(api.acceptFiducialDraft('i1', 'corner-br')).toBe(true)
+  const br = images.value[1].fiducialDetections.find((d) => d.slot === 'corner-br')
+  expect(br).toMatchObject({ px: 90, py: 88, reviewed: true, source: 'shape-review' })
+  expect(images.value[1].fiducialDrafts).toEqual([])
+  expect(deps.log.mock.calls.at(-1)[3]).toEqual({ channel: 'activity', command: 'fiducial accept 1.tif corner-br' })
+
+  // A new run replaces each image's drafts with its own.
+  await run()
+  expect(images.value.map((img) => img.fiducialDrafts.length)).toEqual([1, 0])
+})
+
+it('leaves no draft on a slot whose earlier mark the run does not overwrite', async () => {
+  const { images, api } = setup(1)
+  images.value[0].fiducialDetections = [{ slot: 'corner-br', px: 1, py: 1, reviewed: true }]
+  await api.detectFiducialsForSensor({ sensor: SENSOR, settings: { family: 'right-angle' }, shouldCancel: () => false })
+  expect(images.value[0].fiducialDrafts).toEqual([])
+})
+
+it('accepts every waiting mark at or above a confidence, and never a slot where nothing was found', () => {
+  const { images, deps, api } = setup(2)
+  images.value[0].fiducialDrafts = [
+    { slot: 'corner-tl', px: 1, py: 1, confidence: 0.85, reason: 'two-peaks' },
+    { slot: 'corner-tr', px: 2, py: 1, confidence: 0.6, reason: 'weak-peak' },
+  ]
+  images.value[1].fiducialDrafts = [
+    { slot: 'corner-tl', px: 1, py: 1, confidence: 0.95, reason: 'missing-slot' },
+    { slot: 'corner-bl', px: 1, py: 9, confidence: 0.8, reason: 'batch-outlier' },
+  ]
+  expect(api.acceptFiducialDraftsAbove(0.8)).toBe(2)
+  expect(images.value[0].fiducialDetections.map((d) => d.slot)).toEqual(['corner-tl'])
+  expect(images.value[0].fiducialDrafts.map((d) => d.slot)).toEqual(['corner-tr'])
+  expect(images.value[1].fiducialDetections.map((d) => d.slot)).toEqual(['corner-bl'])
+  expect(images.value[1].fiducialDrafts.map((d) => d.slot)).toEqual(['corner-tl'])
+  expect(deps.log.mock.calls.at(-1)[3].command).toBe('fiducial accept-above 80')
+  // Only the photos named.
+  expect(api.acceptFiducialDraftsAbove(0.5, ['i1'])).toBe(0)
+  expect(api.acceptFiducialDraftsAbove(0.5, ['i0'])).toBe(1)
+  expect(deps.log.mock.calls.at(-1)[3].command).toBe('fiducial accept-above 50 0.tif')
+})
+
+it('drops a waiting draft when a mark is placed on its slot by hand', () => {
+  const { images, api } = setup(1)
+  images.value[0].fiducialDrafts = [{ slot: 'corner-tl', px: 1, py: 1, confidence: 0.5, reason: 'weak-peak' }]
+  api.setFiducialDetection('i0', { slot: 'corner-tl', px: 3, py: 4 })
+  expect(images.value[0].fiducialDrafts).toEqual([])
+})

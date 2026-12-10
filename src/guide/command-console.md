@@ -74,6 +74,8 @@ too, as `<what> <action> <names>`:
   to add a search area of a box in degrees
 - `gcp add|set|role|enable|disable|remove`, `scalebar add|enable|disable|remove`
 - `region set|clear`, `orientation clear`, `matches remove`, `template save`
+- `fiducial accept|reject <image> <slot>` for a mark waiting for review, and
+  `fiducial accept-above 80` to accept every waiting mark at 80 % confidence or more
 
 `pair disable IMG_0012 IMG_0013` excludes a verified pair from reconstruction, as the
 Matches list does, and `pair enable …` restores it; the change applies to the next

@@ -19,6 +19,7 @@ import { withShorts } from '../../../core/stepEffects/format.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import { t } from '../../../composables/useI18n.js'
 import { useComputeSettings } from '../../../composables/useComputeSettings.js'
+import { canAcceptDraft, draftsAtOrAbove } from '../../../core/sfm/fiducialReview.js'
 
 const props = defineProps({
   sensor: { type: Object, required: true },
@@ -30,8 +31,7 @@ const { memBudgetBytes } = useComputeSettings()
 const settings = ref({ ...FIDUCIAL_SPOT_DEFAULTS })
 const running = ref(false),
   error = ref(''),
-  results = ref(null),
-  drafts = ref([])
+  results = ref(null)
 const masksGenerated = ref(0)
 const progress = ref({ done: 0, total: 0 })
 
@@ -80,6 +80,26 @@ const camel = (id) => String(id).replace(/-(\w)/g, (_, c) => c.toUpperCase())
 const slotLabel = (v) => t(`fiducialDetect.slot.${camel(v)}`)
 const REASONS = ['missing-slot', 'weak-peak', 'two-peaks', 'frame-uncertain', 'batch-outlier', 'shape-inconsistent']
 const reasonLabel = (v) => (REASONS.includes(v) ? t(`fiducialDetect.reason.${camel(v)}`) : v)
+
+// The marks waiting for review stay on the image records (core/sfm/fiducialReview.js),
+// so they are listed whenever the dialog opens, until accepted, rejected or replaced by
+// the next run on that image.
+const drafts = computed(() =>
+  props.images.flatMap((img) =>
+    (img.fiducialDrafts ?? []).map((d) => ({ ...d, imageId: img.id, imageName: img.name })),
+  ),
+)
+
+// Accept all ≥ x: the confidence in %, and the waiting marks it would accept here.
+const minConfidence = ref(80)
+const aboveCount = computed(() => draftsAtOrAbove(drafts.value, minConfidence.value / 100).length)
+const acceptAllReason = computed(() =>
+  running.value
+    ? t('fiducialDetect.disabled.running')
+    : aboveCount.value
+      ? null
+      : t('fiducialDetect.review.noneAbove', { pct: minConfidence.value }),
+)
 
 const summary = computed(() =>
   results.value
@@ -169,7 +189,6 @@ async function run() {
   running.value = true
   error.value = ''
   results.value = null
-  drafts.value = []
   masksGenerated.value = 0
   progress.value = { done: 0, total: props.images.length }
   try {
@@ -185,7 +204,6 @@ async function run() {
     })
     if (out.cancelled) return
     results.value = out.perImage
-    drafts.value = out.drafts
     masksGenerated.value = out.masksGenerated ?? 0
   } catch (err) {
     error.value = err.message
@@ -194,24 +212,16 @@ async function run() {
   }
 }
 
-// A missing-slot draft's position is only where the slot was expected — nothing
-// was measured there, so accepting it would hand calibration and SfM a guess
-// dressed as a mark. Place it by hand instead (image view ▸ right-click).
-const canAccept = (draft) => draft.reason !== 'missing-slot'
-
-function acceptDraft(draft) {
-  if (!canAccept(draft)) return
-  imagesStore.setFiducialDetection(draft.imageId, {
-    ...draft,
-    reviewed: true,
-    source: `${draft.source || 'shape'}-review`,
-  })
-  drafts.value = drafts.value.filter((d) => d !== draft)
-}
-
-function rejectDraft(draft) {
-  drafts.value = drafts.value.filter((d) => d !== draft)
-}
+// A missing-slot draft can't be accepted: nothing was measured there, so it is
+// placed by hand instead (image view ▸ right-click).
+const canAccept = canAcceptDraft
+const acceptDraft = (draft) => imagesStore.acceptFiducialDraft(draft.imageId, draft.slot)
+const rejectDraft = (draft) => imagesStore.rejectFiducialDraft(draft.imageId, draft.slot)
+const acceptAll = () =>
+  imagesStore.acceptFiducialDraftsAbove(
+    minConfidence.value / 100,
+    props.images.map((i) => i.id),
+  )
 
 // One list of steps (useStepLayout.js): each registers for the step chain, its tuning
 // folded in place.
@@ -326,31 +336,47 @@ provideStepLayout('fiducial-detect')
           @row-click="(r) => emit('open-image', r.id)"
         />
       </SettingsGroup>
-
-      <SettingsGroup v-if="draftRows.length" :title="t('fiducialDetect.review.title')">
-        <span class="field-hint">{{ t('fiducialDetect.review.hint') }}</span>
-        <DataTable :columns="DRAFT_COLUMNS" :rows="draftRows" sort-key="confidence" sort-dir="desc">
-          <template #cell-imageName="{ row }">
-            <button class="link-btn" @click.stop="emit('open-image', row.imageId)">{{ row.imageName }}</button>
-          </template>
-          <template #cell-actions="{ row }">
-            <span class="fid-actions">
-              <button
-                class="btn btn-sm"
-                :disabled="!canAccept(row.draft)"
-                :title="canAccept(row.draft) ? '' : t('fiducialDetect.review.cannotAccept')"
-                @click.stop="acceptDraft(row.draft)"
-              >
-                {{ t('fiducialDetect.review.accept') }}
-              </button>
-              <button class="btn btn-sm" @click.stop="rejectDraft(row.draft)">
-                {{ t('fiducialDetect.review.reject') }}
-              </button>
-            </span>
-          </template>
-        </DataTable>
-      </SettingsGroup>
     </template>
+
+    <SettingsGroup v-if="draftRows.length" :title="t('fiducialDetect.review.title')">
+      <span class="field-hint">{{ t('fiducialDetect.review.hint') }}</span>
+      <div class="fid-accept-all">
+        <label for="fidMinConfidence" class="field-hint">{{ t('fiducialDetect.review.minConfidence') }}</label>
+        <input
+          id="fidMinConfidence"
+          v-model.number="minConfidence"
+          type="number"
+          min="0"
+          max="100"
+          step="5"
+          class="field-input"
+        />
+        <span class="field-hint">%</span>
+        <button class="btn btn-sm" :disabled="!!acceptAllReason" :title="acceptAllReason" @click="acceptAll">
+          {{ t('fiducialDetect.review.acceptAll', { n: aboveCount }) }}
+        </button>
+      </div>
+      <DataTable :columns="DRAFT_COLUMNS" :rows="draftRows" sort-key="confidence" sort-dir="desc">
+        <template #cell-imageName="{ row }">
+          <button class="link-btn" @click.stop="emit('open-image', row.imageId)">{{ row.imageName }}</button>
+        </template>
+        <template #cell-actions="{ row }">
+          <span class="fid-actions">
+            <button
+              class="btn btn-sm"
+              :disabled="!canAccept(row.draft)"
+              :title="canAccept(row.draft) ? '' : t('fiducialDetect.review.cannotAccept')"
+              @click.stop="acceptDraft(row.draft)"
+            >
+              {{ t('fiducialDetect.review.accept') }}
+            </button>
+            <button class="btn btn-sm" @click.stop="rejectDraft(row.draft)">
+              {{ t('fiducialDetect.review.reject') }}
+            </button>
+          </span>
+        </template>
+      </DataTable>
+    </SettingsGroup>
 
     <template #footer>
       <ShowAdvancedSettings />
@@ -397,6 +423,11 @@ provideStepLayout('fiducial-detect')
 .fid-actions {
   display: inline-flex;
   gap: 4px;
+}
+.fid-accept-all {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .btn-sm {
   padding: 2px 6px;

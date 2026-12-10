@@ -95,6 +95,16 @@ export function useConsoleEnv({ dispatch, commandState, workflowRunner, matchSta
       assign: ([sensor, list]) => void sensors.assignImagesToSensor(ids(list), sensor.id),
       new: ([list]) => void sensors.newSensorForImages(ids(list)),
     },
+    fiducial: {
+      'accept': ([img, slot]) =>
+        imagesStore.acceptFiducialDraft(img.id, slot) ? undefined : `"${img.name}" has no mark to accept at ${slot}`,
+      'reject': ([img, slot]) =>
+        imagesStore.rejectFiducialDraft(img.id, slot) ? undefined : `"${img.name}" has no mark waiting at ${slot}`,
+      'accept-above': ([pct, list]) =>
+        imagesStore.acceptFiducialDraftsAbove(pct / 100, list?.length ? ids(list) : null)
+          ? undefined
+          : `No fiducial mark waits at ${pct} % or more`,
+    },
     product: {
       main: ([p]) => (recon.setMainProduct(p.id) === false ? `"${p.name}" is already the main one` : undefined),
       rename: ([p, name]) => void (isRaster(p) ? recon.renameProduct(p.id, name) : recon.renameCloud(p.id, name)),
