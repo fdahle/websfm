@@ -274,9 +274,21 @@ export async function refineModel(ctx) {
         done: cameras.size,
         total: imgs.length,
       })
-      // Complete first (against the poses + folded keypoints the previous BA left),
-      // so the threshold, filter and BA below treat the added observations like any
-      // other.
+      // Merge the tracks still split in two points first. A long track is triangulated in
+      // pieces as its photos register, and a piece that failed the merge test on the bent
+      // model of the registration passes it on the solved one; left split, its pieces
+      // stop tying their photos together, and over a free nadir block the heights keep a
+      // dome. Then complete (against the poses + folded keypoints the previous BA left),
+      // so the threshold, filter and BA below treat the added observations like any other.
+      const merged = mergeSplitTracks({
+        tracks,
+        ids,
+        cameras,
+        pairs: donePairs,
+        keypointsAt,
+        maxReprojPx: filterMaxReprojPx,
+      }).merged
+      if (merged) log(`Post-filter pass ${round}: merged ${pluralize(merged, 'split track')}`, 'info', 'Sparse')
       const completedObs = completeTracksFinal(`pre-filter pass ${round}`)
       let guidedObs = 0
       memoryMark(`track completion ${round}`)
@@ -419,7 +431,7 @@ export async function refineModel(ctx) {
       // solve converged with the same terms: no observation added or removed, no point
       // gone. Re-solving it re-ran a full BA for nothing (1,600 cameras: 7 s a pass).
       const prev = lastSolve()
-      const unchanged = !completedObs && !guidedObs && !obsRemoved && !ptsRemoved
+      const unchanged = !merged && !completedObs && !guidedObs && !obsRemoved && !ptsRemoved
       if (unchanged && prev?.converged && prev.mode === refineMode) {
         selfCalRecord.passes.push({ pass: round, mode: refineMode, reducedReason, skipped: 'unchanged' })
         log(

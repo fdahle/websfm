@@ -23,9 +23,12 @@ heavily constrained, and pins the cameras that see it.
 
 Tracks fail in two characteristic ways, and WebSfM repairs both:
 
-- **Split tracks** — the same feature ends up as two separate chains because a
-  linking match was missed. Two nearly-coincident tie points result, each with
-  half the support. A merge pass rejoins them after bundle adjustment.
+- **Split tracks** — the same feature ends up as two tie points. A long track is
+  triangulated in pieces as its photos are added, and a piece placed while the
+  model was still settling may not line up with the rest. Each piece has part of
+  the support, and the photos on either side are no longer tied together through
+  it. Merge passes rejoin them while photos are added, after the first bundle
+  adjustment, and again before each final filter pass, once the model is solved.
 - **Corrupt tracks** — a single bad match welds two *different* world points into
   one chain, so the triangulation lands between them and pulls on every camera
   involved. These show up as large residuals and are removed by the track filter.

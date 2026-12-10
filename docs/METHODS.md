@@ -825,7 +825,11 @@ After BA settles: **retriangulate** pairs with the improved poses (`retriangulat
 parallax floor applied first), **merge split tracks** (`mergeSplitTracks`), and run a
 **2-pass track filter** removing observations and points with reprojection error above
 `filterMaxReprojPx` or triangulation angle below `filterMinTriAngleDeg`. BA runs again after
-filtering.
+filtering. The merge runs again at the start of each filter pass: a long track triangulated in
+pieces during registration can fail the merge test (every added observation within
+`filterMaxReprojPx` of the kept piece's point) while the model is still bent, and pass it once
+the model is solved. Left split, its pieces stop tying their photos together; over a free nadir
+block that leaves a dome in the heights.
 
 **Track completion** (`completeTracks`, COLMAP's *CompleteTracks*). A verified match with
 one keypoint on a point and the other free adds the free keypoint to that point when it
