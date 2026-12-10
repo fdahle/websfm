@@ -41,7 +41,8 @@ the ribbon and what it needs. The display steppers take a value:
 [workflow runner](guide:workflow-builder). An explicit run always runs: stages whose
 output exists are run again. Every step a workflow can run unattended is a stage:
 `detect`, `match`, `sparse`, `depth`, `dense`, `dem`, `ortho`, `mesh`, `texture`, and the
-Tools edits `filter`, `normals`, `icp`, `clean`, `smooth` and `decimate`. A stage takes
+Tools edits `filter`, `normals`, `icp`, `classify`, `section`, `clean`, `smooth` and
+`decimate`. A stage takes
 its settings after it as `key=value`, the same settings the Workflow Builder shows:
 `run dense minViews=3 mesh preset=high trim=strong`. A setting left out keeps its
 default. **help run dense** lists a stage's settings, their values and defaults.

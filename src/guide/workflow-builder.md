@@ -38,11 +38,14 @@ override both.
 ## Cleanup tool blocks
 The Tools edits that need no clicking are blocks too: **Filter Point Cloud**
 ([statistical outlier removal](help:statistical-outlier-removal) and more),
-**Estimate Normals**, **Align to Reference (ICP)**, **Clean Mesh**, **Smooth Mesh** and
-**Decimate Mesh**. Each works on the previous block's result, and Build Mesh and
-Texture Mesh use the cleaned cloud and mesh. ICP needs the reference's exact name, and
-the clouds must already roughly overlap ([ICP](help:icp)). Crop and Merge stay
-interactive.
+**Estimate Normals**, **Align to Reference (ICP)**, **Classify Points**, **Cloud
+Section**, **Clean Mesh**, **Smooth Mesh** and **Decimate Mesh**. Each works on the
+previous block's result, and Build Mesh and Texture Mesh use the cleaned cloud and mesh.
+ICP needs the reference's exact name, and the clouds must already roughly overlap
+([ICP](help:icp)). Classify Points needs metres: a georeference or scale bars. Cloud
+Section adds its slice beside the chain, so the next block still works on the cloud it
+was cut from; a line left at 0, 0 → 0, 0 runs across the middle of the cloud, and it can
+download its profile. Crop and Merge stay interactive.
 
 ## Quality gates and branching
 A **Quality Gate** (under **Control**) measures one of the

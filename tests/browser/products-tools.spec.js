@@ -271,6 +271,59 @@ test('Point Cloud ▾ transforms and ICP-aligns a cloud, and Measure ▾ section
   expect(errors).toEqual([])
 })
 
+// The same tools as workflow stages, typed in the console: Section across the middle with
+// a CSV profile, and Classify Points on an imported cloud (its own z up, in metres).
+test('run section and run classify work on an imported cloud', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await createProject(page)
+  await page.evaluate(async () => {
+    const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
+    // Flat ground 60 × 40 m at 0.5 m, with a 6 × 6 m box 4 m high in the middle.
+    const pts = []
+    for (let y = 0; y <= 40; y += 0.5)
+      for (let x = 0; x <= 60; x += 0.5) pts.push([x, y, Math.abs(x - 30) <= 3 && Math.abs(y - 20) <= 3 ? 4 : 0])
+    const pos = new Float64Array(pts.flat())
+    useReconstructionStore().importCloud(
+      { count: pts.length, pos, col: new Uint8Array(pts.length * 3).fill(120) },
+      'ground.ply',
+    )
+  })
+  await page.locator('body').click({ position: { x: 5, y: 300 } })
+  await page.keyboard.press('Control+k')
+  const prompt = page.locator('.prompt-input')
+  await expect(prompt).toBeFocused()
+  const log = page.locator('.console-body')
+  const csv = await download(page, async () => {
+    await prompt.fill('run section download=csv')
+    await prompt.press('Enter')
+  })
+  const rows = csv.bytes.toString('utf8').trim().split('\n')
+  expect(rows[0]).toBe('station,z,offset,x,y')
+  // Across the middle along the longer (x) side: y ≈ 20, through the box.
+  const ys = rows.slice(1).map((r) => Number(r.split(',')[4]))
+  expect(Math.min(...ys)).toBeGreaterThan(18.5)
+  expect(Math.max(...ys)).toBeLessThan(21.5)
+  expect(rows.slice(1).some((r) => Number(r.split(',')[1]) === 4)).toBe(true)
+  await expect(log).toContainText('Workflow complete')
+
+  await prompt.fill('run classify extent=all')
+  await prompt.press('Enter')
+  const classes = async () =>
+    page.evaluate(async () => {
+      const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
+      const c = useReconstructionStore().clouds.find((x) => /\((classified|ground)\)$/.test(x.name ?? ''))
+      const k = c?.attributes?.classification
+      return k ? { name: c.name, ground: k.filter((v) => v === 2).length, n: k.length } : null
+    })
+  await expect.poll(classes, { timeout: 60_000 }).not.toBeNull()
+  const got = await classes()
+  // The section ran beside the chain: Classify worked on the imported cloud, not the slice.
+  expect(got.name).toBe('Imported (ground.ply) (classified)')
+  expect(got.ground / got.n).toBeGreaterThan(0.9)
+  expect(errors).toEqual([])
+})
+
 // Unknown DEM datum: compared as is. An ellipsoidal DEM (control in ellipsoidal
 // heights): the EGM2008 reference is converted to it, moving ΔZ by −N there.
 for (const demDatum of [null, 'ellipsoidal'])

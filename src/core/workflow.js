@@ -18,6 +18,9 @@ import {
   FILTER_CLOUD_PRESETS,
   NORMALS_DEFAULTS,
   ICP_DEFAULTS,
+  GROUND_DEFAULTS,
+  CLASSIFY_DEFAULTS,
+  SECTION_DEFAULTS,
   CLEAN_MESH_DEFAULTS,
   SMOOTH_MESH_DEFAULTS,
   DECIMATE_MESH_DEFAULTS,
@@ -269,6 +272,48 @@ export const WORKFLOW_BLOCKS = [
     { key: 'pointToPlane', label: 'Point-to-plane', type: 'boolean' },
     { key: 'estimateScale', label: 'Estimate scale', type: 'boolean' },
   ]),
+  // Classify Points: in the frame a DEM is built in (useCloudToolRequests.js), so a
+  // computed cloud needs metres (a georeference or scale bars).
+  tool(
+    'classify-ground',
+    'Classify Points',
+    'Post-processing',
+    'cloud',
+    'classify-ground',
+    { ...GROUND_DEFAULTS, ...CLASSIFY_DEFAULTS },
+    [
+      { key: 'clothResolution', label: 'Cloth resolution (m)', type: 'number', min: 0.05 },
+      { key: 'rigidness', label: 'Terrain (1 steep, 2 rolling, 3 flat)', type: 'select', options: [1, 2, 3] },
+      { key: 'classThreshold', label: 'Ground distance (m)', type: 'number', min: 0.01 },
+      { key: 'slopeSmoothing', label: 'Slope smoothing', type: 'boolean' },
+      { key: 'extent', label: 'Extent', type: 'select', options: ['core', 'all'] },
+      { key: 'vegetation', label: 'Vegetation', type: 'boolean' },
+      { key: 'lowVegetationMax', label: 'Low vegetation up to (m)', type: 'number', min: 0.1, max: 50 },
+      { key: 'mediumVegetationMax', label: 'Medium vegetation up to (m)', type: 'number', min: 0.2, max: 100 },
+      { key: 'buildings', label: 'Buildings', type: 'boolean' },
+      { key: 'minBuildingHeight', label: 'Smallest building: height (m)', type: 'number', min: 0 },
+      { key: 'minBuildingArea', label: 'Smallest building: area (m²)', type: 'number', min: 0 },
+    ],
+  ),
+  // Section: the slice is a side product, so the next block keeps the cloud it was cut
+  // from. A line left at 0, 0 → 0, 0 runs across the middle of the cloud.
+  tool(
+    'cloud-section',
+    'Cloud Section',
+    'Post-processing',
+    'cloud',
+    'section',
+    { ax: 0, ay: 0, bx: 0, by: 0, ...SECTION_DEFAULTS, download: 'none' },
+    [
+      { key: 'ax', label: 'Start A: E or X (all four 0 = across the middle)', type: 'number' },
+      { key: 'ay', label: 'Start A: N or Y', type: 'number' },
+      { key: 'bx', label: 'End B: E or X', type: 'number' },
+      { key: 'by', label: 'End B: N or Y', type: 'number' },
+      { key: 'thickness', label: 'Slice thickness (0 = auto)', type: 'number', min: 0 },
+      { key: 'extend', label: 'Extend past the ends', type: 'boolean' },
+      { key: 'download', label: 'Profile download', type: 'select', options: ['none', 'csv', 'dxf'] },
+    ],
+  ),
   interactive('crop-cloud', 'Crop Point Cloud', 'Post-processing', ['dense']),
   interactive('merge-clouds', 'Merge Point Clouds', 'Post-processing', ['dense']),
 
@@ -777,6 +822,37 @@ export function resolveWorkflowSettings(type, settings = {}, runtime = {}) {
       sampleCount: s.sampleCount,
       pointToPlane: !!s.pointToPlane,
       estimateScale: !!s.estimateScale,
+    }
+  }
+  if (type === 'classify-ground') {
+    const s = { ...GROUND_DEFAULTS, ...CLASSIFY_DEFAULTS, ...value }
+    return {
+      clothResolution: s.clothResolution,
+      rigidness: Number(s.rigidness),
+      classThreshold: s.classThreshold,
+      slopeSmoothing: !!s.slopeSmoothing,
+      extent: s.extent,
+      aboveGround: {
+        vegetation: !!s.vegetation,
+        buildings: !!s.buildings,
+        lowVegetationMax: s.lowVegetationMax,
+        mediumVegetationMax: s.mediumVegetationMax,
+        minBuildingHeight: s.minBuildingHeight,
+        minBuildingArea: s.minBuildingArea,
+      },
+      memBudgetBytes: runtime.memBudgetBytes,
+    }
+  }
+  // The frame, the auto line and thickness are the project's: resolved at Run
+  // (useCloudToolRequests.js sectionRequest).
+  if (type === 'cloud-section') {
+    const s = { ...SECTION_DEFAULTS, ...value }
+    const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0)
+    return {
+      line: [n(s.ax), n(s.ay), n(s.bx), n(s.by)],
+      thickness: n(s.thickness),
+      extend: !!s.extend,
+      download: s.download ?? 'none',
     }
   }
   if (type === 'clean-mesh') {

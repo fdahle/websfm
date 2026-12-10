@@ -14,6 +14,7 @@ import { useDatasetRecommendations } from './useDatasetRecommendations.js'
 import { useLog } from './useLog.js'
 import { useQualityReport } from './useQualityReport.js'
 import { useWorkflowRunner } from './useWorkflowRunner.js'
+import { useCloudToolRequests } from './useCloudToolRequests.js'
 import { pluralize } from '../core/textFormat.js'
 
 // Workflow execution wired to the app, lifted out of App.vue: the state the runner
@@ -26,6 +27,7 @@ import { pluralize } from '../core/textFormat.js'
 // block opens its command's own dialog).
 export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
   const { log } = useLog()
+  const cloudToolRequests = useCloudToolRequests()
   const { kpImageCount, sparseReady, cloudReady, denseReady, meshReady, demReady, orthoReady, posedImageCount } = ready
   // Lazy: the profile is only computed when a Match block resolves 'auto' pairing.
   const { profile: datasetProfile } = useDatasetRecommendations()
@@ -181,7 +183,11 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
     const list = clouds.value.filter((c) => c.kind === kind && c.count > 0)
     const id = kind === 'mesh' ? context.meshId : context.cloudId
     const main = (kind === 'mesh' ? mainMeshCloud : mainDenseCloud).value
-    return list.find((c) => c.id === id) ?? list.find((c) => c.id === main?.id) ?? list[list.length - 1] ?? null
+    // A section's slice is never the fallback: it is a side product, not the chain's cloud.
+    const unsliced = list.filter((c) => !c.section)
+    return (
+      list.find((c) => c.id === id) ?? unsliced.find((c) => c.id === main?.id) ?? unsliced[unsliced.length - 1] ?? null
+    )
   }
   // Build Mesh meshes the chain's cloud when a cleanup block produced one (and it
   // still has normals); otherwise the dialog's own default source.
@@ -227,6 +233,19 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
         settings: { ...rest, unitLabel: source.imported ? 'file units' : 'model units' },
       }
     }
+    if (type === 'classify-ground') {
+      const r = await cloudToolRequests.groundRequest(request)
+      if (r.reason) return { ok: false, cancelled: false, reason: `${spec.label}: ${r.reason}` }
+      if (r.note) log(r.note, 'info', 'Products')
+      request = r.request
+    }
+    let download = 'none'
+    if (type === 'cloud-section') {
+      download = settings.download
+      const r = await cloudToolRequests.sectionRequest(source, settings)
+      if (r.reason) return { ok: false, cancelled: false, reason: `${spec.label}: ${r.reason}` }
+      request = { ...request, settings: r.settings }
+    }
     if (type === 'decimate-mesh') {
       const target = settings.targetTriangles ?? Math.round(source.count * settings.targetRatio)
       if (!(target >= 4 && target < source.count)) {
@@ -241,6 +260,8 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
       'filter': 'filtered',
       'normals': 'normals',
       'icp': 'aligned',
+      'classify-ground': settings.aboveGround?.vegetation || settings.aboveGround?.buildings ? 'classified' : 'ground',
+      'section': 'section',
       'mesh-clean': 'cleaned',
       'mesh-smooth': 'smoothed',
       'mesh-decimate': 'decimated',
@@ -259,7 +280,9 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
     const made = clouds.value.find((c) => !before.has(c.id) && c.kind === source.kind)
     if (!made) return { ok: false, cancelled: false, reason: `${spec.label} produced no result (see the log)` }
     if (kind === 'mesh') context.meshId = made.id
-    else context.cloudId = made.id
+    else if (mode !== 'section') context.cloudId = made.id
+    // The slice is a side product: the chain keeps the cloud it was cut from.
+    if (mode === 'section') cloudToolRequests.downloadSectionProfile(made, request.settings, download)
     return {
       ok: true,
       cancelled: false,

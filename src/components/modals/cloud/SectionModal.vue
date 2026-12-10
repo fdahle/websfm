@@ -7,8 +7,7 @@ import NoSourceWarn from '../ui/NoSourceWarn.vue'
 import SourcePicker from '../ui/SourcePicker.vue'
 import { useSourcePick } from '../../../composables/useSourcePick.js'
 import { SECTION_DEFAULTS } from '../../../core/defaults.user.js'
-import { estimateSurfaceSpacing } from '../../../core/products/cloudEdit.js'
-import { sectionBounds } from '../../../core/products/cloudSection.js'
+import { sectionBounds, defaultSectionLine } from '../../../core/products/cloudSection.js'
 import FileNameField from '../ui/FileNameField.vue'
 import { defaultExportName } from '../../../core/exportNames.js'
 import { useProjectsStore } from '../../../stores/useProjectsStore.js'
@@ -84,21 +83,10 @@ const spacing = ref(0)
 function fillDefaultLine() {
   const c = source.value
   if (!c) return
-  const b = sectionBounds(c, frame.value?.frame ?? null)
-  if (!b) return
-  const r = (v) => Number(v.toFixed(3))
-  const midX = (b.minX + b.maxX) / 2,
-    midY = (b.minY + b.maxY) / 2
-  const alongX = b.maxX - b.minX >= b.maxY - b.minY
-  Object.assign(
-    settings.value,
-    alongX
-      ? { ax: r(b.minX), ay: r(midY), bx: r(b.maxX), by: r(midY) }
-      : { ax: r(midX), ay: r(b.minY), bx: r(midX), by: r(b.maxY) },
-  )
-  // A section cuts a surface: its spacing from the area, not the box's volume (several
-  // times too large on terrain).
-  spacing.value = estimateSurfaceSpacing(b, c.count)
+  const line = defaultSectionLine(sectionBounds(c, frame.value?.frame ?? null), c.count)
+  if (!line) return
+  Object.assign(settings.value, { ax: line.a[0], ay: line.a[1], bx: line.b[0], by: line.b[1] })
+  spacing.value = line.spacing
 }
 watch([source, frame], fillDefaultLine, { immediate: true })
 

@@ -2,17 +2,13 @@ import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useImagesStore } from '../stores/useImagesStore.js'
 import { useModalsStore } from '../stores/useModalsStore.js'
-import { useProjectsStore } from '../stores/useProjectsStore.js'
 import { useReconstructionStore } from '../stores/useReconstructionStore.js'
-import { sectionCloud, sectionToCsv, sectionToDxf } from '../core/products/cloudSection.js'
-import { frameFromSpec } from '../core/products/frameSpec.js'
-import { downloadBlob } from '../utils/download.js'
+import { useCloudToolRequests } from './useCloudToolRequests.js'
 import { cancelRun, isAbort } from '../workers/computeClient.js'
 import { useImageViewSettings } from './useImageViewSettings.js'
 import { useLog } from './useLog.js'
 import { useDemCoregistration } from './useDemCoregistration.js'
 import { showToast } from './useToasts.js'
-import { defaultExportName, exportFileName } from '../core/exportNames.js'
 import { useProjectMerge } from './useProjectMerge.js'
 import { useDetectTargets } from './useDetectTargets.js'
 import { useAutoMaskRun } from './useAutoMaskRun.js'
@@ -40,12 +36,12 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
     exportProgress,
   } = pipeline
   const { log } = useLog()
+  const cloudToolRequests = useCloudToolRequests()
   const imagesStore = useImagesStore()
   const { images } = storeToRefs(imagesStore)
   const reconstructionStore = useReconstructionStore()
   const { reconStatus } = storeToRefs(reconstructionStore)
   const { georeference } = reconstructionStore
-  const { currentProjectName } = storeToRefs(useProjectsStore())
   const {
     detectFeaturesOpen,
     matchFeaturesOpen,
@@ -248,44 +244,17 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
     if (mode === 'classify-ground') req = await groundRequest(req)
     if (mode && req) await runEditClouds({ ...req, mode })
   }
-  // Classify points works in metres along the product vertical, so it needs the
-  // frame a DEM would be built in (THE resolver: georeference > scale bars). A
-  // computed cloud in model units is refused: the cloth's lengths would mean
-  // nothing. An imported cloud is classified as it is (its own z is up, in its
-  // file units, taken as metres). The result opens coloured by class.
+  // Classify points' frame (useCloudToolRequests.js): refused for a model in model
+  // units, with the reason in the log and a toast.
   async function groundRequest(req) {
-    const source = reconstructionStore.clouds.find((c) => c.id === req.sourceIds?.[0])
-    if (!source) return null
-    let frame = null,
-      metresPerUnit = 1,
-      unitLabel = 'm'
-    if (source.imported) {
-      log(
-        'Ground filter: an imported cloud is classified in its own coordinates (z up, lengths taken as metres)',
-        'info',
-        'Products',
-      )
-    } else {
-      const resolved = await reconstructionStore.effectiveFrameSpec({})
-      if (resolved.unit === 'model') {
-        const why = 'the model has no real-world scale — georeference it or add scale bars first'
-        log(`Ground filter: ${why}`, 'error', 'Products')
-        showToast('Classify points needs metres', { detail: why, kind: 'error', ms: 6000 })
-        return null
-      }
-      frame = resolved.frameSpec
-      metresPerUnit = resolved.frameSpec.metresPerUnit ?? 1
-      unitLabel = resolved.unit
+    const r = await cloudToolRequests.groundRequest(req)
+    if (r.reason) {
+      log(`Ground filter: ${r.reason}`, 'error', 'Products')
+      showToast(r.title, { detail: r.reason, kind: 'error', ms: 6000 })
+      return null
     }
-    const cameras = [...(reconstructionStore.mainSparseCloud?.cameras ?? new Map()).values()].map((cam) => ({
-      R: cam.R.map((r) => [...r]),
-      t: [...cam.t],
-    }))
-    return {
-      ...req,
-      settings: { ...req.settings, frame, metresPerUnit, unitLabel, cameras },
-      style: { field: 'attribute:classification' },
-    }
+    if (r.note) log(r.note, 'info', 'Products')
+    return r.request
   }
   // A distance result opens coloured by distance: a signed one on the diverging ramp
   // with a symmetric range (white = no change), an unsigned one sequential from 0.
@@ -298,24 +267,12 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
         : { field: 'attribute:distance', ramp: 'viridis', range: 'manual', min: 0, max: m }
     }
   }
-  // Section: the slice is added as a cloud, then its 2D profile downloaded. The
-  // profile is recomputed from the (small) slice itself, so the worker result stays
-  // a plain cloud like every other edit.
+  // Section: the slice is added as a cloud, then its 2D profile downloaded.
   async function onSectionRun({ download, fileName, ...req }) {
     toolModal.value = null
     const result = await runEditClouds({ ...req, mode: 'section' })
     if (!result.ok || download === 'none') return
-    const slice = reconstructionStore.selectedCloud
-    if (!slice?.count) return
-    const { frame, ...rest } = req.settings
-    const section = sectionCloud(slice, {
-      ...rest,
-      frame: frame ? frameFromSpec(frame) : null,
-      thickness: rest.thickness * 1.000001,
-    })
-    const base = exportFileName(fileName, defaultExportName('section', { base: currentProjectName.value || 'project' }))
-    if (download === 'dxf') downloadBlob(`${base}.dxf`, sectionToDxf(section), 'application/dxf')
-    else downloadBlob(`${base}.csv`, sectionToCsv(section), 'text/csv;charset=utf-8')
+    cloudToolRequests.downloadSectionProfile(reconstructionStore.selectedCloud, req.settings, download, fileName)
   }
   // Contours, Terrain, Clip raster: behind the progress bar, so the run shows it is
   // busy, keeps others from starting and can be cancelled (their work is in the worker).

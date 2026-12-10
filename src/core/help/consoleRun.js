@@ -22,6 +22,8 @@ const STAGE_WORDS = {
   'filter-cloud': ['filter'],
   'estimate-normals': ['normals'],
   'align-icp': ['icp'],
+  'classify-ground': ['classify'],
+  'cloud-section': ['section'],
   'clean-mesh': ['clean'],
   'smooth-mesh': ['smooth'],
   'decimate-mesh': ['decimate'],

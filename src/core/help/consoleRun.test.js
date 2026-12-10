@@ -18,6 +18,13 @@ describe('consoleRun', () => {
     expect(stages[1].settings).toEqual({ maxScale: 0.5, levelColours: false })
   })
 
+  it('runs Classify Points and Section as stages', () => {
+    const { stages } = parseRunArgs(['classify', 'rigidness=3', 'buildings=off', 'section', 'ax=10', 'download=csv'])
+    expect(stages.map((s) => s.type ?? s.id ?? s.block)).toEqual(['classify-ground', 'cloud-section'])
+    expect(stages[0].settings).toEqual({ rigidness: 3, buildings: false })
+    expect(stages[1].settings).toEqual({ ax: 10, download: 'csv' })
+  })
+
   it('lists a stage’s settings with their defaults', () => {
     const lines = runStageHelp('dem')
     expect(lines[0]).toMatch(/^run dem — /)

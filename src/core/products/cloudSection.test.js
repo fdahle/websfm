@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sectionCloud, sectionBounds, sectionToCsv, sectionToDxf } from './cloudSection.js'
+import { sectionCloud, sectionBounds, defaultSectionLine, sectionToCsv, sectionToDxf } from './cloudSection.js'
 import { makeFrame, frameFromScaledLocal } from './projection.js'
 
 function flatCloud(points, withColor = true) {
@@ -267,5 +267,19 @@ describe('sectionBounds', () => {
     expect(sampled.minX).toBeGreaterThanOrEqual(1000)
     expect(sampled.maxX).toBeLessThanOrEqual(1020)
     expect(sectionBounds({ count: 0, pos: new Float64Array(0) })).toBeNull()
+  })
+})
+
+describe('defaultSectionLine', () => {
+  it('runs through the middle along the longer horizontal side', () => {
+    const wide = defaultSectionLine({ minX: 0, maxX: 20, minY: -5, maxY: 5, minZ: 0, maxZ: 1 }, 231)
+    expect(wide.a).toEqual([0, 0])
+    expect(wide.b).toEqual([20, 0])
+    // 20 × 10 surface with 231 points: about 0.93 apart.
+    expect(wide.spacing).toBeCloseTo(Math.sqrt(200 / 231), 9)
+    const tall = defaultSectionLine({ minX: 0, maxX: 2, minY: 10, maxY: 30, minZ: 0, maxZ: 1 }, 100)
+    expect(tall.a).toEqual([1, 10])
+    expect(tall.b).toEqual([1, 30])
+    expect(defaultSectionLine(null, 10)).toBeNull()
   })
 })

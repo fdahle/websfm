@@ -1311,6 +1311,8 @@ export function createCloudEdits({
               : style
         if (startStyle) cloud.style = startStyle
         if (mode === 'classify-ground') cloud.classifiedBy = classifiedBy(settings)
+        // A section's slice is a side product: a workflow's tool chain never picks it up.
+        if (mode === 'section') cloud.section = true
         // Show the edit in place of its source; the source stays one visibility
         // toggle away for comparison or to start over.
         if (mode === 'mask' || mode === 'classify' || REPLACES_SOURCE_VIEW.has(mode)) sources[0].visible = false

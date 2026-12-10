@@ -18,6 +18,7 @@
 // The caller decides what unit that is (Scale & units: never print a bare number).
 
 import { writeDxf } from './dxf.js'
+import { estimateSurfaceSpacing } from './cloudEdit.js'
 
 // A frame's map as x' = M·x + c when it is affine (every local, scaled-local and plain
 // similarity frame; not a georeference fitted in a local frame of a projected CRS,
@@ -87,6 +88,22 @@ export function sectionBounds(cloud, frame = null, maxSamples = 200_000) {
     if (q[2] > b.maxZ) b.maxZ = q[2]
   }
   return Number.isFinite(b.minX) ? b : null
+}
+
+// The line a section opens on: through the middle of the box, along its longer
+// horizontal side, with the surface's point spacing for an auto thickness (3×). A
+// section cuts a surface, so the spacing comes from its area, not the box's volume
+// (several times too large on terrain). → { a, b, spacing } | null for no box.
+export function defaultSectionLine(bounds, count) {
+  if (!bounds) return null
+  const r = (v) => Number(v.toFixed(3))
+  const midX = (bounds.minX + bounds.maxX) / 2,
+    midY = (bounds.minY + bounds.maxY) / 2
+  const alongX = bounds.maxX - bounds.minX >= bounds.maxY - bounds.minY
+  const line = alongX
+    ? { a: [r(bounds.minX), r(midY)], b: [r(bounds.maxX), r(midY)] }
+    : { a: [r(midX), r(bounds.minY)], b: [r(midX), r(bounds.maxY)] }
+  return { ...line, spacing: estimateSurfaceSpacing(bounds, count) }
 }
 
 // sectionCloud(cloud, { a:[x,y], b:[x,y], thickness, extend = false, frame = null, unitLabel }, onLog)

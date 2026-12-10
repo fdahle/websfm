@@ -10,6 +10,7 @@ import {
   workflowPreflight,
 } from './workflow.js'
 import { workflowRecipeText } from './workflowRecipe.js'
+import { GROUND_DEFAULTS, CLASSIFY_DEFAULTS } from './defaults.user.js'
 
 // A workflow from [type, name?, settings?] rows.
 function graph(rows, initialName = 'g') {
@@ -345,6 +346,23 @@ describe('tool blocks', () => {
       reference: 'scan',
       maxDistance: 0,
     })
+  })
+
+  it('Classify Points and Section build the requests their dialogs emit', () => {
+    const c = resolveWorkflowSettings('classify-ground', createWorkflowBlock('classify-ground').settings, {
+      memBudgetBytes: 1e9,
+    })
+    expect(c).toEqual({ ...GROUND_DEFAULTS, aboveGround: { ...CLASSIFY_DEFAULTS }, memBudgetBytes: 1e9 })
+    expect(resolveWorkflowSettings('classify-ground', { rigidness: '3', vegetation: false }).rigidness).toBe(3)
+    expect(resolveWorkflowSettings('cloud-section', createWorkflowBlock('cloud-section').settings)).toEqual({
+      line: [0, 0, 0, 0],
+      thickness: 0,
+      extend: false,
+      download: 'none',
+    })
+    expect(
+      resolveWorkflowSettings('cloud-section', { ax: 1, ay: 2, bx: 3, by: 'x', thickness: 0.5, download: 'csv' }),
+    ).toEqual({ line: [1, 2, 3, 0], thickness: 0.5, extend: false, download: 'csv' })
   })
 
   it('ICP needs a named reference', () => {
