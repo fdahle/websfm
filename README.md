@@ -176,7 +176,8 @@ Not yet verified:
 - Exported meshes and 3D Tiles opened in viewers (Blender, MeshLab, Cesium). (In CI,
   GDAL, PDAL and COLMAP read back the DEMs and orthophotos as COG, LAS, LAZ, COPC, E57,
   the vector layers as GeoPackage, Shapefile and DXF, the COLMAP model and the COLMAP
-  database, and Khronos's and Cesium's validators pass the GLB meshes and the 3D Tiles.)
+  database, MeshLab's readers load the PLY, OBJ and STL meshes vertex for vertex, and
+  Khronos's and Cesium's validators pass the GLB meshes and the 3D Tiles.)
 - Interactive workflows end to end in a browser: GCP marking and georeferencing,
   scale bars, film fiducial calibration, meshing, and the learned detectors.
 - Folder-backed projects. (A saved `.websfm` reopened in a fresh browser profile has

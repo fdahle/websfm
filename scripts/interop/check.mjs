@@ -13,6 +13,8 @@
 //          triangulation of our keypoints and matches lands back on the points
 //   glTF   Khronos's glTF validator on the GLB meshes
 //   Tiles  Cesium's 3D Tiles validator on the point and mesh tilesets (and their GLBs)
+//   MeshLab PLY (binary, ASCII), OBJ (coloured, textured with its MTL) and STL through
+//          MeshLab's readers (pymeshlab, MESHLAB_PYTHON): every vertex, face, colour, UV
 // and fails (exit 1) on any difference from expected.json.
 //
 //   node scripts/interop/check.mjs [outDir]
@@ -422,6 +424,40 @@ console.log('== glTF and 3D Tiles validators')
   }
 }
 
+// ── MeshLab: the PLY, OBJ and STL meshes through MeshLab's own readers (pymeshlab).
+// MESHLAB_PYTHON is a python that imports pymeshlab (CI installs it with pip). ──
+if (process.env.MESHLAB_PYTHON) {
+  console.log('== MeshLab')
+  const r = spawnSync(process.env.MESHLAB_PYTHON, [join(here, 'check_meshlab.py'), out], { encoding: 'utf8' })
+  const line = (r.stdout ?? '')
+    .trim()
+    .split('\n')
+    .filter((l) => l.startsWith('{'))
+    .at(-1)
+  const ml = line ? JSON.parse(line) : null
+  check(
+    ml && r.status === 0,
+    `MeshLab: ${ml ? ml.problems.join('; ') : (r.stderr ?? '').trim().split('\n').slice(-2).join(' | ')}`,
+  )
+  for (const x of ml?.results ?? []) {
+    // PLY and OBJ carry the coordinates as written (PLY in doubles at this size), STL in
+    // Float32 after its shift; OBJ's colours are 0–1 with three decimals.
+    const posTol = x.file.endsWith('.stl') ? 1e-4 : 1e-6
+    check(x.maxPosM <= posTol, `MeshLab: ${x.file}: a vertex is ${x.maxPosM} m off (tolerance ${posTol} m)`)
+    if (x.maxColour != null) {
+      const colTol = x.file.endsWith('.obj') ? 1 : 0
+      check(x.maxColour <= colTol, `MeshLab: ${x.file}: a colour is ${x.maxColour} levels off`)
+    }
+    if (x.maxUv != null) check(x.maxUv <= 1e-5, `MeshLab: ${x.file}: a UV is ${x.maxUv} off`)
+    console.log(
+      `  ${x.file}: ${x.vertices.toLocaleString('en')} vertices, ${x.faces.toLocaleString('en')} faces; positions within ` +
+        `${x.maxPosM.toExponential(1)} m` +
+        (x.maxColour != null ? `, colours within ${x.maxColour}` : '') +
+        (x.maxUv != null ? `, UVs within ${x.maxUv.toExponential(1)}, ${x.textures.length} pages` : ''),
+    )
+  }
+}
+
 // ── Metashape (local only: set METASHAPE_PYTHON to a python that imports Metashape) ──
 if (process.env.METASHAPE_PYTHON) {
   console.log('== Metashape')
@@ -520,5 +556,5 @@ if (fails.length) {
   process.exit(1)
 }
 console.log(
-  '\nInterop check passed: GDAL, PDAL, COLMAP and the glTF and 3D Tiles validators read every export as written',
+  '\nInterop check passed: GDAL, PDAL, COLMAP, MeshLab and the glTF and 3D Tiles validators read every export as written',
 )

@@ -14,7 +14,9 @@
 //   COLMAP   core/io/colmapModel.js buildColmapModel + text / binary serializers
 //            (Export ▸ SfM Project ▸ COLMAP), and core/io/colmapDatabase.js
 //            writeColmapDatabase with the workspace model it goes with (COLMAP database)
-//   Mesh     exporters.js meshToGlbParts with the CRS shift (Export ▸ Mesh ▸ GLB)
+//   Mesh     exporters.js meshToGlbParts with the CRS shift (Export ▸ Mesh ▸ GLB), and
+//            meshToPlyParts / meshToObjParts / objMaterialLibrary / meshToStlParts as
+//            workers/ops/export.js calls them (Export ▸ Mesh ▸ PLY, OBJ, STL)
 //   3D Tiles core/lod/tiles3d.js lodToTiles (point cloud), core/products/tiles3dMesh.js
 //            meshToTiles (mesh, untextured and textured) (Export ▸ 3D Tiles)
 import { mkdir, writeFile, readFile } from 'node:fs/promises'
@@ -47,7 +49,14 @@ import { buildMetricFrame } from '../../src/core/products/localFrame.js'
 import { applySimilarity } from '../../src/core/products/georef.js'
 import proj4 from 'proj4'
 import { writeColmapDatabase, imageIdsToPairId } from '../../src/core/io/colmapDatabase.js'
-import { meshToGlbParts, meshExportShift } from '../../src/core/products/exporters.js'
+import {
+  meshToGlbParts,
+  meshExportShift,
+  meshToPlyParts,
+  meshToObjParts,
+  meshToStlParts,
+  objMaterialLibrary,
+} from '../../src/core/products/exporters.js'
 import { memoryLodReader, lodToTiles, exportOrigin } from '../../src/core/lod/tiles3d.js'
 import { meshToTiles } from '../../src/core/products/tiles3dMesh.js'
 import { lodToCopc, memoryCopcSource } from '../../src/core/lod/copcWrite.js'
@@ -900,6 +909,48 @@ const writeAt = async (dir, name, bytes) => {
   }
   expected.gltf = { files: glbs }
   expected.tiles3d = { tilesets }
+
+  // The same terrain as PLY, OBJ and STL, as the export worker writes them (MeshLab reads
+  // them: check_meshlab.py). Each file with what a reader must find: counts, every
+  // vertex (the STL's shift added back), the faces, the colours, a textured OBJ's UVs
+  // and pages.
+  const join8 = (parts) => Buffer.concat([...parts].map((p) => Buffer.from(p)))
+  const { mesh: plain } = terrain(60, false)
+  const { mesh: tmesh, texture } = terrain(60, true)
+  const shift = meshExportShift(plain)
+  const meshFiles = [
+    ['mesh-binary.ply', join8(meshToPlyParts(plain, { binary: true, color: true })), { color: true }],
+    ['mesh-ascii.ply', join8(meshToPlyParts(plain, { binary: false, color: true })), { color: true }],
+    ['mesh-coloured.obj', join8(meshToObjParts(plain, { color: true })), { color: true }],
+    ['mesh.stl', join8(meshToStlParts(plain, { shift })), { shift }],
+  ]
+  for (const [name, bytes] of meshFiles) await writeFile(join(out, name), bytes)
+  const pageFiles = texture.pages.map((_, k) => `mesh-textured_atlas${k}.png`)
+  await writeFile(
+    join(out, 'mesh-textured.obj'),
+    join8(meshToObjParts(tmesh, { texture: { mtl: 'mesh-textured.mtl', groups: texture.groups } })),
+  )
+  await writeFile(join(out, 'mesh-textured.mtl'), objMaterialLibrary(pageFiles))
+  for (const [k, page] of texture.pages.entries()) await writeFile(join(out, pageFiles[k]), page.bytes)
+  const meshTruth = (m) => ({
+    vertices: m.nVerts,
+    faces: m.count,
+    pos: Array.from(m.pos),
+    idx: Array.from(m.idx),
+    col: m.col ? Array.from(m.col) : null,
+  })
+  expected.meshes = {
+    plain: meshTruth(plain),
+    files: meshFiles.map(([file, , o]) => ({ file, mesh: 'plain', color: !!o.color, shift: o.shift ?? null })),
+    textured: {
+      file: 'mesh-textured.obj',
+      ...meshTruth(tmesh),
+      col: null,
+      uv: Array.from(tmesh.uv),
+      pages: pageFiles,
+      groups: texture.groups,
+    },
+  }
 }
 
 // ── A vector layer: GeoPackage, Shapefile and DXF (core/io/vectorFormats.js) ─────────

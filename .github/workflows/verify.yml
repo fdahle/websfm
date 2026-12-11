@@ -102,9 +102,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends colmap
+      # MeshLab's readers for the PLY / OBJ / STL meshes (check_meshlab.py), pinned.
+      - run: python3 -m venv "$RUNNER_TEMP/meshlab" && "$RUNNER_TEMP/meshlab/bin/pip" install -q pymeshlab==2025.7.post1
       - run: node scripts/interop/check.mjs interop-out
         env:
           COLMAP_BIN: colmap
+          MESHLAB_PYTHON: ${{ runner.temp }}/meshlab/bin/python
           QT_QPA_PLATFORM: offscreen
 
   # The nightly run tests only a main that changed since the night before.
