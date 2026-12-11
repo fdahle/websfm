@@ -80,6 +80,8 @@ const props = defineProps({
   cloudClasses: { type: Array, default: () => [] },
   regionState: { type: String, default: '' },
   cloudStreamed: { type: Boolean, default: false },
+  // A mesh export: the mesh's triangle count, for the Triangles step.
+  meshTriangles: { type: Number, default: 0 },
 })
 
 const hasFrame = computed(() => props.hasGeoref || props.hasScale || props.hasOrientation)
@@ -185,6 +187,20 @@ const pointsEffect = computed(() => {
   if (n) return t('export.points.classes', { n })
   return t(regionOn.value ? 'export.points.region' : 'export.points.all')
 })
+// Triangles (a mesh): reduced for the file when the target is below the mesh's count.
+const meshShown = computed(() => props.kind === 'mesh' && props.meshTriangles > 0)
+const reducing = computed(() => {
+  const n = settings.value.meshTriangles
+  return meshShown.value && Number.isFinite(n) && n > 0 && n < props.meshTriangles
+})
+const trianglesEffect = computed(() => {
+  if (!meshShown.value) return ''
+  if (!reducing.value) return t('export.mesh.keepAll', { n: props.meshTriangles })
+  return t(props.textured ? 'export.mesh.reduceTextured' : 'export.mesh.reduce', {
+    n: props.meshTriangles,
+    target: Math.round(settings.value.meshTriangles),
+  })
+})
 const estimatedPoses = computed(() => props.kind === 'poses' && settings.value.poseSource === 'estimated')
 // Estimated poses are in the export frame (georeferenced, scaled or oriented) with
 // Apply ticked, else in the model frame; imported ones in the project CRS.
@@ -210,6 +226,12 @@ const tilesMesh = computed(() => props.tilesSubject?.kind === 'mesh')
 // One tile cannot hold a streamed cloud or one past the buffer wall.
 const singleTileOk = computed(() => !props.tilesSubject || singleTileFits(props.tilesSubject))
 const textureFormat = computed(() => settings.value.format === 'glb' || settings.value.format === 'obj')
+// Why the texture cannot be written ('' when it can): a reduced mesh's triangles are
+// merged, and only GLB and OBJ carry one.
+const textureWhy = computed(() =>
+  reducing.value ? t('export.mesh.reducedNoTexture') : textureFormat.value ? '' : t('export.mesh.textureFormats'),
+)
+const textureWritten = computed(() => props.textured && !textureWhy.value && settings.value.includeTexture)
 
 // The compression selector applies to both TIFF flavours. A COG defaults to
 // DEFLATE — an uncompressed tiled file is larger than the baseline one and gains
@@ -446,6 +468,7 @@ const numbers = computed(() => {
   const k = (key) => ({ key })
   return checkNumberFields(s, {
     downsampleCell: { label: k('export.cloud.voxel.label'), min: 0, when: props.kind === 'cloud' },
+    meshTriangles: { label: k('export.mesh.triangles'), min: 0, integer: true, when: meshShown.value },
     tileTriangles: {
       label: k('export.tiles3d.triangles'),
       min: 1000,
@@ -490,9 +513,10 @@ const optionsTitle = computed(() => optional(`export.step.options.${props.kind}`
 const stepNo = computed(() => {
   let n = 1
   const points = pointsShown.value ? ++n : 0
+  const triangles = meshShown.value ? ++n : 0
   const options = optionsShown.value ? ++n : 0
   const grid = gridShown.value ? ++n : 0
-  return { points, options, grid, file: n + 1 }
+  return { points, triangles, options, grid, file: n + 1 }
 })
 const hasSource = computed(
   () => hasChoices.value || !!props.subject || props.kind === 'poses' || props.kind === 'sensors',
@@ -670,6 +694,24 @@ watch(
       </label>
     </SettingsStep>
 
+    <SettingsStep
+      v-if="meshShown"
+      :step="stepNo.triangles"
+      :title="t('export.step.triangles')"
+      :effect="trianglesEffect"
+    >
+      <SettingsField :label="t('export.mesh.triangles')" label-for="mtris" :hint="t('export.mesh.trianglesHint')">
+        <input
+          id="mtris"
+          v-model.number="settings.meshTriangles"
+          type="number"
+          min="0"
+          step="1000"
+          class="field-input"
+        />
+      </SettingsField>
+    </SettingsStep>
+
     <SettingsStep v-if="optionsShown" :step="stepNo.options" :title="optionsTitle">
       <!-- Point cloud -->
       <template v-if="kind === 'cloud'">
@@ -714,23 +756,23 @@ watch(
       <!-- Mesh -->
       <template v-else-if="kind === 'mesh'">
         <template v-if="textured">
-          <label :title="textureFormat ? null : t('export.mesh.textureFormats')" class="checkbox-row">
+          <label :title="textureWhy || null" class="checkbox-row">
             <input
               type="checkbox"
               v-model="settings.includeTexture"
-              :disabled="!textureFormat"
-              :title="textureFormat ? null : t('export.mesh.textureFormats')"
+              :disabled="!!textureWhy"
+              :title="textureWhy || null"
               class="checkbox"
             />
             {{ t(textureFormat ? 'export.mesh.texture' : 'export.mesh.textureOnly') }}
           </label>
-          <p v-if="textureFormat && settings.includeTexture" class="field-hint">
+          <p v-if="textureWritten" class="field-hint">
             {{ t(settings.format === 'glb' ? 'export.mesh.glbTexture' : 'export.mesh.objTexture') }}
           </p>
         </template>
         <label
           :title="settings.format === 'stl' ? t('export.mesh.stlNoColour') : null"
-          v-if="!(textured && textureFormat && settings.includeTexture)"
+          v-if="!textureWritten"
           class="checkbox-row"
         >
           <input

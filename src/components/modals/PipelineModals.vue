@@ -527,6 +527,7 @@ const exportingFootprints = computed(
       :cloud-classes="exportCloudClasses"
       :region-state="exportRegionState"
       :cloud-streamed="!!exportPointCloud && isStreamed(exportPointCloud)"
+      :mesh-triangles="exportKind === 'mesh' ? (exportMeshCloud?.count ?? 0) : 0"
       @target="setExportTarget"
       @close="exportKind = null"
       @run="onExportRun"

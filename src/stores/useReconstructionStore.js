@@ -709,29 +709,30 @@ export const useReconstructionStore = registerProjectStore(
     })
 
     // Crop / filter / merge / select and the other Tools-tab edits (reconstruction/cloudEdits.js).
-    const { editClouds, addDerivedMesh, cloudHistory, undoCloudEdit, redoCloudEdit, heldLodFiles } = createCloudEdits({
-      lastModelChange,
-      clouds,
-      healthDirty,
-      imagesStore,
-      invalidateSparseDependents,
-      log,
-      mainSparseCloud,
-      makeCloudId,
-      save,
-      projects,
-      reconStatus,
-      selectedCloudId,
-      summary,
-      upsertSparseCloud,
-      sensors,
-      extractCloudPoints,
-      editStreamedCloud,
-      // Created below with the sparse run; resolved when an edit runs.
-      surveyConstraintInput: (opts) => surveyConstraintInput(opts),
-      demHoldInput: (request, survey) => demHoldInput(request, survey),
-      carryFrameStamps,
-    })
+    const { editClouds, decimatedMesh, addDerivedMesh, cloudHistory, undoCloudEdit, redoCloudEdit, heldLodFiles } =
+      createCloudEdits({
+        lastModelChange,
+        clouds,
+        healthDirty,
+        imagesStore,
+        invalidateSparseDependents,
+        log,
+        mainSparseCloud,
+        makeCloudId,
+        save,
+        projects,
+        reconStatus,
+        selectedCloudId,
+        summary,
+        upsertSparseCloud,
+        sensors,
+        extractCloudPoints,
+        editStreamedCloud,
+        // Created below with the sparse run; resolved when an edit runs.
+        surveyConstraintInput: (opts) => surveyConstraintInput(opts),
+        demHoldInput: (request, survey) => demHoldInput(request, survey),
+        carryFrameStamps,
+      })
 
     // ── Georeferencing + products (DEM / orthophoto) ─────────────────────────────
 
@@ -995,6 +996,8 @@ export const useReconstructionStore = registerProjectStore(
       addMergedModel,
       importCloud,
       editClouds,
+      // A mesh decimated for an export, not added to the project.
+      decimatedMesh,
       // Undo and redo of point edits in the 3D view (reconstruction/cloudEdits.js).
       cloudHistory,
       undoCloudEdit,

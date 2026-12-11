@@ -357,10 +357,18 @@ export function createCloudExports({
 
   // Mesh (screened Poisson) → PLY (faces) / GLB / OBJ / STL, in the export worker.
   // Uses the selected mesh cloud, else the first mesh cloud.
-  async function doExportMesh({ format, includeColor, includeTexture = true, applyGeoref, fileName }, target = null) {
+  async function doExportMesh(
+    { format, includeColor, includeTexture = true, applyGeoref, fileName, meshTriangles = 0 },
+    target = null,
+  ) {
     const cloud = exportMeshOf(target)
     if (!cloud) return
-    const textured = includeTexture && !!(cloud.uv && cloud.texture)
+    // Triangles: a mesh reduced for the file (core/products/meshDecimate.js), not in the
+    // project. Its triangles are merged, so a texture cannot follow.
+    const reduce = meshTriangles > 0 && meshTriangles < cloud.count ? Math.round(meshTriangles) : 0
+    const textured = !reduce && includeTexture && !!(cloud.uv && cloud.texture)
+    if (reduce && includeTexture && cloud.uv && cloud.texture)
+      log(`"${cloud.name}": the reduced mesh is written without its texture, which cannot follow`, 'info', 'Export')
     // The worker's extension rule (workers/ops/export.js exportMesh): a textured OBJ is a
     // zip of the .obj, its .mtl and the atlas pages.
     const ext =
@@ -372,21 +380,35 @@ export function createCloudExports({
     const base = exportFileName(fileName, cloudExportBase('mesh', target))
     const out = await saveTarget(
       `${base}.${ext}`,
-      { kind: 'mesh', format, vertices: cloud.nVerts, triangles: cloud.count },
+      reduce
+        ? { kind: 'mesh', format, vertices: Math.ceil(reduce / 2), triangles: reduce }
+        : { kind: 'mesh', format, vertices: cloud.nVerts, triangles: cloud.count },
       { zip: 'application/zip', glb: 'model/gltf-binary', stl: 'model/stl' }[ext] ??
         (format === 'obj' || format === 'ply-ascii' ? 'text/plain' : 'application/octet-stream'),
     )
     if (!out) return
     const frame = applyGeoref ? await exportSimilarity() : { sim: null, unit: 'model', crs: null, source: null }
     logExportFrame('Mesh', frame)
-    const mesh = {
-      nVerts: cloud.nVerts,
-      count: cloud.count,
-      pos: cloud.pos.slice(),
-      idx: cloud.idx.slice(),
-      ...(cloud.col ? { col: cloud.col.slice() } : {}),
-      ...(textured ? { uv: cloud.uv.slice() } : {}),
-    }
+    let mesh
+    if (reduce) {
+      const reduced = await useReconstructionStore().decimatedMesh(cloud, reduce)
+      if (!reduced) throw new Error(`reducing "${cloud.name}" to ${reduce.toLocaleString('en')} triangles left none`)
+      mesh = {
+        nVerts: reduced.nVerts,
+        count: reduced.count,
+        pos: reduced.pos,
+        idx: reduced.idx,
+        ...(reduced.col ? { col: reduced.col } : {}),
+      }
+    } else
+      mesh = {
+        nVerts: cloud.nVerts,
+        count: cloud.count,
+        pos: cloud.pos.slice(),
+        idx: cloud.idx.slice(),
+        ...(cloud.col ? { col: cloud.col.slice() } : {}),
+        ...(textured ? { uv: cloud.uv.slice() } : {}),
+      }
     const texture = textured
       ? {
           data: cloud.texture.data.slice(),

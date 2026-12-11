@@ -9,6 +9,10 @@ order: 132
 them where it bends, by [edge collapse](help:mesh-decimation). A new mesh is added. Use
 it to make a mesh light enough to share, view on the web or load into CAD.
 
+To reduce a mesh only for one file, without adding a mesh to the project, give
+**Export ▸ Mesh** a number under **Reduce to triangles**: the export decimates the
+same way, with the outline preserved. A reduced mesh is written without its texture.
+
 ## Reduce to
 <!-- param: targetMode  default: Share -->
 **Share** keeps a fraction of the source's triangles; **Triangle count** reduces to a

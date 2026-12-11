@@ -205,6 +205,7 @@ export default {
     format: 'Format',
     file: 'File',
     points: 'Points',
+    triangles: 'Triangles',
     grid: 'Grid',
     // The kind's own settings.
     options: {
@@ -273,6 +274,13 @@ export default {
       'keeps only the standard LAS fields; XYZ keeps none.',
   },
   mesh: {
+    triangles: 'Reduce to triangles',
+    trianglesHint: '0 = keep every triangle. The mesh in the project stays as it is.',
+    keepAll: 'Writes all {n, number} triangles.',
+    reduce: 'Reduces {n, number} triangles to about {target, number}, keeping the shape where it matters most.',
+    reduceTextured:
+      'Reduces {n, number} triangles to about {target, number}; the texture is not written, as merged triangles cannot keep it.',
+    reducedNoTexture: 'A reduced mesh cannot keep its texture: its triangles are merged',
     texture: 'Include the photo texture',
     textureOnly: 'Include the photo texture (GLB or OBJ only)',
     textureFormats: 'Only GLB and OBJ carry a texture',

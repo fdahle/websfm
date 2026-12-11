@@ -202,6 +202,7 @@ export default {
     format: 'Format',
     file: 'Datei',
     points: 'Punkte',
+    triangles: 'Dreiecke',
     grid: 'Raster',
     options: {
       allmaps: 'IIIF-Bilder',
@@ -270,6 +271,13 @@ export default {
       'geschrieben. LAZ behält nur die Standard-LAS-Felder, XYZ keine.',
   },
   mesh: {
+    triangles: 'Reduzieren auf Dreiecke',
+    trianglesHint: '0 = jedes Dreieck behalten. Das Mesh im Projekt bleibt, wie es ist.',
+    keepAll: 'Schreibt alle {n, number} Dreiecke.',
+    reduce: 'Reduziert {n, number} Dreiecke auf etwa {target, number} und erhält die Form, wo sie am meisten zählt.',
+    reduceTextured:
+      'Reduziert {n, number} Dreiecke auf etwa {target, number}; die Textur wird nicht geschrieben, da zusammengelegte Dreiecke sie nicht behalten können.',
+    reducedNoTexture: 'Ein reduziertes Mesh kann seine Textur nicht behalten: seine Dreiecke werden zusammengelegt',
     texture: 'Die Fototextur mitschreiben',
     textureOnly: 'Die Fototextur mitschreiben (nur GLB oder OBJ)',
     textureFormats: 'Nur GLB und OBJ tragen eine Textur',

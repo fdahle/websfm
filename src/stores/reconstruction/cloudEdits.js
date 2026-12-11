@@ -3,6 +3,7 @@ import { fixedHoldBits } from '../../core/sfm/selfCalHolds.js'
 import { isStreamed, streamedRefusal, anyCloudBounds, STREAMED_ICP_SAMPLE_POINTS } from '../../core/lod/streamed.js'
 import { lodFileNames } from '../../core/lod/cloudSource.js'
 import { markRaw, ref, toRaw, watch } from 'vue'
+import { DECIMATE_MESH_DEFAULTS } from '../../core/defaults.user.js'
 import { createEditHistory } from '../../core/editHistory.js'
 import { rawTexture } from './meshTexture.js'
 import { facePages, regroupByPage } from '../../core/products/texture/carry.js'
@@ -856,9 +857,9 @@ export function createCloudEdits({
   // Decimate of a large untextured mesh over the pool (core/products/meshBlocks.js): the
   // blocks decimated apart with their shared vertices locked, to BLOCK_HEADROOM above
   // the target, then one pass over the joined mesh to the target, across the seams.
-  // → the new mesh, or undefined where one worker does it (`settings.split === false`,
-  // a small or textured mesh, one worker).
-  async function splitDecimate(source, settings, name, onProgress) {
+  // → the decimated flat mesh (null when empty), or undefined where one worker does it
+  // (`settings.split === false`, a small or textured mesh, one worker).
+  async function decimateOnPool(source, settings, onProgress) {
     if (settings.split === false || POOL_SIZE < 2 || source.uv || source.count < DECIMATE_SPLIT_MIN_TRIANGLES)
       return undefined
     const t0 = performance.now()
@@ -939,6 +940,14 @@ export function createCloudEdits({
       'info',
       'Products',
     )
+    return out
+  }
+
+  // The Decimate tool on a large untextured mesh: decimateOnPool, its result added to the
+  // project. → the new mesh, null when empty, undefined where one worker does it.
+  async function splitDecimate(source, settings, name, onProgress) {
+    const out = await decimateOnPool(source, settings, onProgress)
+    if (!out) return out
     const mesh = addDerivedMesh(out, {
       name: name || `${source.name} (mesh-decimate)`,
       imported: !!source.imported,
@@ -946,6 +955,52 @@ export function createCloudEdits({
     })
     if (REPLACES_SOURCE_VIEW.has('mesh-decimate')) source.visible = false
     return mesh
+  }
+
+  // A mesh decimated to `targetTriangles` without adding it to the project (Export Mesh
+  // ▸ Triangles): over the pool where the Decimate tool would split it, else on one
+  // worker. A textured mesh's copies are joined and the surface decimated untextured
+  // (core/products/meshDecimate.js), so the result has no texture.
+  // → { nVerts, count, pos, idx, col } or null when empty.
+  async function decimatedMesh(source, targetTriangles, onProgress) {
+    const settings = { targetTriangles, preserveBoundary: DECIMATE_MESH_DEFAULTS.preserveBoundary }
+    const pooled = await decimateOnPool(source, settings, onProgress)
+    if (pooled !== undefined) return pooled
+    const t0 = performance.now()
+    const raw = toRaw(source)
+    const m = {
+      id: 'export',
+      kind: 'mesh',
+      nVerts: raw.nVerts,
+      count: raw.count,
+      pos: raw.pos.slice(0, raw.nVerts * 3),
+      idx: raw.idx.slice(0, raw.count * 3),
+      ...(raw.col ? { col: raw.col.slice(0, raw.nVerts * 3) } : {}),
+      ...(raw.uv ? { uv: raw.uv.slice() } : {}),
+    }
+    const transfer = [m.pos.buffer, m.idx.buffer, ...(m.col ? [m.col.buffer] : []), ...(m.uv ? [m.uv.buffer] : [])]
+    const {
+      cloud: out,
+      error,
+      extra: stats,
+    } = await workerEditCloud(
+      { mode: 'part-decimate', clouds: [m], settings },
+      {
+        transfer,
+        onLog: (msg, l, c) => log(msg, l, c ?? 'Products'),
+        onProgress: (d, t, lbl, f) => onProgress?.(d, t, 'Decimating', f),
+      },
+    )
+    if (error) throw new Error(error)
+    if (!out?.count) return null
+    log(
+      `Decimate: ${out.count.toLocaleString('en')} triangles from ${raw.count.toLocaleString('en')} on one ` +
+        `worker, largest error ${(stats?.maxError ?? 0).toPrecision(3)}, in ` +
+        `${((performance.now() - t0) / 1000).toFixed(1)}s`,
+      'info',
+      'Products',
+    )
+    return out
   }
 
   async function editClouds({ mode, sourceIds = [], settings = {}, name, style = null } = {}, onProgress) {
@@ -1346,6 +1401,7 @@ export function createCloudEdits({
   }
 
   return {
+    decimatedMesh,
     heldLodFiles,
     cloudHistory,
     undoCloudEdit,

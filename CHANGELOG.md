@@ -28,6 +28,8 @@ Notable changes to WebSfM. The format follows
 
 - **Point clouds as E57.** Export Point Cloud writes E57, the exchange format of laser scanning, with the coordinates and colours, for CloudCompare, Metashape, PDAL and scanner software. The project's coordinate system is named in the file when the cloud is georeferenced. Attributes such as classes are not written, as E57 has no standard place for them, and a streamed cloud cannot be written as E57.
 
+- **Lighter mesh files without a new mesh.** Export Mesh has **Reduce to triangles**: give a number and the file is written with about that many triangles, decimated as Tools ▸ Mesh ▾ ▸ Decimate… does, while the mesh in the project stays as it is. A reduced mesh is written without its texture, which cannot follow merged triangles.
+
 - **Fiducial marks to review are kept.** Marks that Detect Fiducials leaves under Needs review now wait there after you close the dialog, until you accept or reject them, and **Accept all** accepts every waiting mark at or above a confidence you choose. Detecting an image again replaces its waiting marks; a mark you place by hand on the same position takes the place of the waiting one. The console accepts and rejects them too (`fiducial accept`, `fiducial reject`, `fiducial accept-above`).
 
 ### Changed
