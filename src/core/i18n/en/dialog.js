@@ -225,4 +225,123 @@ export default {
     stillMeasuring: 'Still measuring the project',
     run: 'Export…',
   },
+
+  // Control & Markers (modals/inspect/GcpTableModal.vue).
+  gcpTable: {
+    title: 'Control & Markers',
+    label: 'Control and Markers Table',
+    residualsCsv: 'Residuals CSV',
+    residualsTip: 'Save every control point and checkpoint with its residuals as CSV',
+    noResiduals: 'No residuals yet: georeference the model with GCPs first',
+    refresh: 'Refresh accuracy report',
+  },
+  // Debug ▸ Project Summary (modals/app/DebugSummaryModal.vue).
+  debugSummary: {
+    title: 'Project Summary',
+    label: 'Project summary',
+    lede: "A compact, classified digest of this project's reconstruction health: copy it to share a run's outcome without the full log. Same numbers as the Quality Report.",
+    format: { markdown: 'Markdown', json: 'JSON' },
+    computing: 'Computing summary…',
+    failed: 'Could not build the summary: {error}',
+    copy: 'Copy',
+    // The toast after Copy: "Copied <this>".
+    copied: '{format} summary',
+    stillCollecting: 'Still collecting the summary',
+    notCollected: 'The summary could not be collected',
+  },
+  // Import a point cloud or mesh file (modals/import/ImportCloudModal.vue).
+  importCloud: {
+    titleMesh: 'Import Mesh',
+    titleCloud: 'Import Point Cloud',
+    vertices: '{n, plural, one {# vertex} other {# vertices}}',
+    points: '{n, plural, one {# point} other {# points}}',
+    triangles: '{n, plural, one {# triangle} other {# triangles}}',
+    color: 'colour',
+    noColor: 'no colour',
+    normals: 'normals',
+    noNormals: 'no normals',
+    // {x} × {y} × {z}: the file's extent along its axes, in its own units.
+    extent: 'extent {x, number, ::@@@@} × {y, number, ::@@@@} × {z, number, ::@@@@}',
+    units: 'Source units',
+    unit: { m: 'metres (×1)', cm: 'centimetres (×0.01)', mm: 'millimetres (×0.001)' },
+    swapYZ: 'Y-up source → Z-up (rotate about X)',
+    subsample: 'Voxel subsample cell',
+    subsampleHint: 'World units after scaling; 0 = keep every point.',
+    asIs: 'Coordinates import as they are into the current project frame, with no CRS reprojection.',
+    run: 'Import',
+  },
+  // Help ▸ Shortcuts (modals/app/ShortcutsModal.vue).
+  shortcuts: {
+    title: 'Keyboard shortcuts',
+    filter: 'Filter by action or key…',
+    filterLabel: 'Filter shortcuts',
+    macNote: '⌘ is Command, ⌥ Option, ⇧ Shift.',
+    // Between two key combinations that do the same.
+    or: 'or',
+    none: 'No shortcut matches “{query}”.',
+  },
+  // Sensors ▸ Split camera group… (modals/inspect/SplitSensorModal.vue). {kind} is film or digital.
+  splitSensor: {
+    title: 'Split Camera Group',
+    intro:
+      'The photos of <strong>{name}</strong> share one focal length, principal point{kind, select, film {, lens distortion and fiducial layout} other { and lens distortion}}. Photos of another camera in it bend the model; a group of each camera keeps it true.',
+    formats: '{kind, select, film {Scan formats} other {Image sizes}}: {list}.',
+    format: '{format} ({n, plural, one {# photo} other {# photos}})',
+    misfit:
+      '{roll}: {n, plural, one {# photo fits} other {# photos fit}} the fiducial layout at {fit, number, ::.} µm, the others at {others, number, ::.} µm.',
+    nothing:
+      'Nothing here suggests another camera; you can still split by {kind, select, film {scan format} other {image size}} or roll.',
+    splitBy: 'Split by',
+    option: {
+      suggested: 'Suggested',
+      format: '{kind, select, film {Scan format} other {Image size}}',
+      roll: 'Roll',
+    },
+    col: { group: 'Group', photos: 'Photos', examples: 'For example' },
+    fewerTerms: 'Fewer self-calibration terms',
+    oneGroup: 'This keeps every photo in one group: there is nothing to split.',
+    small:
+      'A group of fewer than {n, number} photos gets fewer self-calibration terms: the principal point stays where it is.',
+    oneGroupTip: 'This split gives only one group: choose another way to split',
+    run: 'Split into {n, number} groups',
+  },
+  // Tools ▸ Images ▾ ▸ Image quality (modals/images/ImageQualityModal.vue).
+  imageQuality: {
+    title: 'Image Quality',
+    noImages: 'Import images first.',
+    score: 'Score',
+    unscored: '{n, number} of {total, plural, one {# image} other {# images}} not scored yet.',
+    allScored: 'All images scored. Rescore after changing masks.',
+    rescore: 'Rescore all images',
+    scoreAll: 'Score all images',
+    minRelative: {
+      label: 'Blurry below',
+      unit: '× median sharpness',
+      hint: 'Relative to this batch: 0.5 flags images half as sharp as the typical one.',
+    },
+    col: { image: 'Image', relative: 'Sharpness vs median', exposure: 'Dark / blown', verdict: 'Verdict' },
+    relative: '{v, number, ::.00}',
+    exposure: '{dark, number, ::percent} / {blown, number, ::percent}',
+    ok: 'ok',
+    notScored: 'not scored',
+    flagged: '{n, number} of {total, plural, one {# scored image} other {# scored images}} flagged.',
+    blurryBelow: 'Blurry below: {error}',
+    noneFlagged: 'No images are flagged',
+    groupedTip: 'The flagged images are in the “Low image quality” image group',
+    groupTip: 'Put the flagged images in the “Low image quality” image group (display only)',
+    grouped: 'Grouped ✓',
+    group: 'Group flagged',
+    remove: 'Remove flagged',
+  },
+  // A photo's details (modals/inspect/ImageInfoModal.vue).
+  imageInfo: {
+    decoding: 'Decoding image…',
+    keypoints: '{n, plural, one {# keypoint} other {# keypoints}} · {ms, number} ms',
+    detecting: 'Detecting features…',
+    failed: 'Feature detection failed',
+    none: 'No features detected yet',
+    reading: 'Reading metadata…',
+    missing: 'missing',
+    openMap: 'Open location in map ↗',
+  },
 }

@@ -155,4 +155,37 @@ export default {
       'Top-down tie-point density, cells coloured by the longest track in them. Thin (red, amber) regions are where ' +
       'the matching is weakest.',
   },
+
+  decimal3: '{v, number, ::.000}',
+  decimal4: '{v, number, ::.0000}',
+  // Quality Report ▸ Dense (EvalDenseSection.vue).
+  dense: {
+    none: 'No depth maps.',
+    coverage: 'Per-map coverage',
+    maps: '({n, plural, one {# map} other {# maps}})',
+    note: 'Sorted lowest coverage first. GSD = median depth ÷ fx; “~” marks an estimate from the middle of the depth range, for depth maps saved without their median.',
+    cull: 'Fusion cull breakdown',
+    cullNote: 'Why fusion dropped pixels.',
+    tile: {
+      costMedian: 'Cost median',
+      kept: 'Kept',
+      mergeCell: 'Merge cell',
+      noDepth: 'No depth',
+      highCost: 'High cost',
+      lowViews: 'Low views',
+      lowParallax: 'Low parallax',
+      grazing: 'Grazing',
+    },
+    col: {
+      image: 'Image',
+      size: 'Size',
+      valid: 'Valid %',
+      depthMedian: 'Median depth',
+      min: 'Min',
+      max: 'Max',
+      gsd: 'GSD',
+    },
+    percent: '{v, number, ::.0}%',
+    approx: '~{v}',
+  },
 }

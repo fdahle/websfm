@@ -9,6 +9,7 @@ import {
   postponeUpdate,
   setUpdateBusy,
 } from '../../composables/useAppUpdate.js'
+import { t } from '../../composables/useI18n.js'
 
 // "A new version is available": shown once a newly deployed service worker is
 // installed and waiting. Reloading is disabled while work is in flight (the same
@@ -29,29 +30,20 @@ watch(
   { immediate: true },
 )
 
-// "… once <this>", for the reason the tab is busy.
-const WAIT_FOR = {
-  run: 'the current run has finished',
-  workflow: 'the workflow has finished',
-  opening: 'the project has opened',
-  images: 'the images are imported',
-  rasters: 'the rasters are imported',
-  saving: 'the project is saved',
-  saveFailed: 'the failed save is resolved (see the console)',
-}
-const waitFor = computed(() => WAIT_FOR[props.busyReason] ?? 'the current task has finished')
-
+// "… once <this>", for the reason the tab is busy (common.update.waitFor).
+const WAIT_FOR = ['run', 'workflow', 'opening', 'images', 'rasters', 'saving', 'saveFailed']
+const waitFor = computed(() =>
+  t(`common.update.waitFor.${WAIT_FOR.includes(props.busyReason) ? props.busyReason : 'other'}`),
+)
 const detail = computed(() => {
-  if (updateStale.value)
-    return props.busy
-      ? `Part of this tab could not be loaded because it is on an old version: it reloads once ${waitFor.value}.`
-      : 'Part of this tab could not be loaded because it is on an old version: reload to switch to the new one.'
+  const p = { waitFor: waitFor.value }
+  if (updateStale.value) return props.busy ? t('common.update.staleBusy', p) : t('common.update.stale')
   // Reload was pressed here: the new version is taking over this tab.
   if (updateRequested.value && updateActive.value)
-    return props.busy ? `Switching to it once ${waitFor.value}.` : 'Switching to it…'
-  if (updateActive.value) return `It is already active in another tab, so this tab reloads once ${waitFor.value}.`
-  if (updateRequested.value) return 'Switching to it…'
-  return props.busy ? `You can reload once ${waitFor.value}.` : 'Reload to switch to it.'
+    return props.busy ? t('common.update.switchingOnce', p) : t('common.update.switching')
+  if (updateActive.value) return t('common.update.otherTab', p)
+  if (updateRequested.value) return t('common.update.switching')
+  return props.busy ? t('common.update.reloadOnce', p) : t('common.update.reloadTo')
 })
 </script>
 
@@ -62,18 +54,18 @@ const detail = computed(() => {
   <Teleport to="body">
     <div v-if="updateReady" class="update-prompt" role="status" data-modal-exempt>
       <div class="up-text">
-        <span class="up-title">A new version of WebSfM is available</span>
+        <span class="up-title">{{ t('common.update.title') }}</span>
         <span class="up-detail">{{ detail }}</span>
       </div>
       <div class="up-actions">
-        <button v-if="!updateActive" class="up-later" @click="postponeUpdate">Later</button>
+        <button v-if="!updateActive" class="up-later" @click="postponeUpdate">{{ t('common.update.later') }}</button>
         <button
           class="up-reload"
           :disabled="busy"
-          :title="busy ? `You can reload once ${waitFor}` : null"
+          :title="busy ? t('common.update.reloadTip', { waitFor }) : null"
           @click="reloadIntoUpdate"
         >
-          Reload
+          {{ t('common.update.reload') }}
         </button>
       </div>
     </div>

@@ -12,7 +12,7 @@ import { clearStorageFullDecline } from '../../utils/storageFull.js'
 import { isFolderProject } from '../../core/io/folderProject.js'
 import { useProjectsStore } from '../../stores/useProjectsStore.js'
 import { confirmDialog } from '../../composables/useConfirmations.js'
-import { pluralize } from '../../core/textFormat.js'
+import { t } from '../../composables/useI18n.js'
 
 // Saves that failed (utils/persistence.js), until they succeed or are dismissed. A
 // full browser storage says so and offers the way out — a folder on disk, where the
@@ -40,11 +40,9 @@ function move() {
 
 async function dismiss() {
   const ok = await confirmDialog({
-    title: 'Dismiss the unsaved changes?',
-    message:
-      `${pluralize(count.value, 'change')} could not be saved. They stay in this session, and are lost when ` +
-      'the page closes or the project is switched.',
-    confirmLabel: 'Dismiss',
+    title: t('common.unsaved.dismissTitle'),
+    message: t('common.unsaved.dismissMessage', { n: count.value }),
+    confirmLabel: t('common.dismiss'),
   })
   if (ok) discardAllPersistenceFailures()
 }
@@ -53,42 +51,42 @@ async function dismiss() {
 <template>
   <div v-if="count" role="alert" class="persistence-error">
     <template v-if="full">
-      <span class="persistence-title">Browser storage is full</span>
+      <span class="persistence-title">{{ t('common.unsaved.fullTitle') }}</span>
       <span class="persistence-detail">
-        {{ pluralize(count, 'change') }} could not be saved.
-        <template v-if="canMove">Move the project to a folder on your disk, and they are saved there.</template>
-        <template v-else-if="!isFolderProject(currentProject)">
-          Free space, then retry: delete another project, or clear the recomputable data in Project settings.
-        </template>
-        <template v-else>The disk holding the project folder is full: free space on it, then retry.</template>
+        {{ t('common.unsaved.notSaved', { n: count }) }}
+        <template v-if="canMove">{{ t('common.unsaved.moveHint') }}</template>
+        <template v-else-if="!isFolderProject(currentProject)">{{ t('common.unsaved.freeHint') }}</template>
+        <template v-else>{{ t('common.unsaved.diskFull') }}</template>
       </span>
     </template>
     <template v-else>
-      <span class="persistence-title">Unsaved changes</span>
-      <span class="persistence-detail">{{ persistenceFailures[0].error?.message || 'Storage write failed' }}</span>
+      <span class="persistence-title">{{ t('common.unsaved.title') }}</span>
+      <span class="persistence-detail">{{
+        persistenceFailures[0].error?.message || t('common.unsaved.writeFailed')
+      }}</span>
     </template>
     <div class="persistence-actions">
       <button
         v-if="canMove"
         class="btn btn-primary"
         :disabled="pendingPersistence > 0"
-        :title="pendingPersistence > 0 ? 'Wait for the saves in progress to finish' : null"
+        :title="pendingPersistence > 0 ? t('common.unsaved.waitSaves') : null"
         @click="move"
       >
-        Move to folder…
+        {{ t('common.unsaved.move') }}
       </button>
       <button v-else-if="full && !isFolderProject(currentProject)" class="btn" @click="openProjectSettings">
-        Project settings…
+        {{ t('common.unsaved.projectSettings') }}
       </button>
       <button
         class="btn"
         :disabled="pendingPersistence > 0"
-        :title="pendingPersistence > 0 ? 'Wait for the saves in progress to finish' : null"
+        :title="pendingPersistence > 0 ? t('common.unsaved.waitSaves') : null"
         @click="retryPersistence().catch(() => {})"
       >
-        Retry saving
+        {{ t('common.unsaved.retry') }}
       </button>
-      <button class="btn" @click="dismiss">Dismiss</button>
+      <button class="btn" @click="dismiss">{{ t('common.dismiss') }}</button>
     </div>
   </div>
 </template>

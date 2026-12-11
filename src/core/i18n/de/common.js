@@ -76,4 +76,47 @@ export default {
     noRight: 'Keine Tabs rechts davon',
     all: 'Alle schließen',
   },
+
+  unsaved: {
+    title: 'Nicht gespeicherte Änderungen',
+    fullTitle: 'Der Browserspeicher ist voll',
+    notSaved: '{n, plural, one {# Änderung konnte} other {# Änderungen konnten}} nicht gespeichert werden.',
+    moveHint: 'Verschieben Sie das Projekt in einen Ordner auf Ihrer Festplatte, dann werden sie dort gespeichert.',
+    freeHint:
+      'Platz schaffen, dann erneut versuchen: ein anderes Projekt löschen oder die neu berechenbaren Daten in den Projekteinstellungen leeren.',
+    diskFull: 'Die Festplatte mit dem Projektordner ist voll: dort Platz schaffen, dann erneut versuchen.',
+    writeFailed: 'Schreiben in den Speicher fehlgeschlagen',
+    waitSaves: 'Warten, bis die laufenden Speichervorgänge fertig sind',
+    move: 'In einen Ordner verschieben…',
+    projectSettings: 'Projekteinstellungen…',
+    retry: 'Erneut speichern',
+    dismissTitle: 'Nicht gespeicherte Änderungen verwerfen?',
+    dismissMessage:
+      '{n, plural, one {# Änderung konnte} other {# Änderungen konnten}} nicht gespeichert werden. Sie bleiben in dieser Sitzung und gehen verloren, wenn die Seite geschlossen oder das Projekt gewechselt wird.',
+  },
+  update: {
+    title: 'Eine neue Version von WebSfM ist verfügbar',
+    later: 'Später',
+    reload: 'Neu laden',
+    waitFor: {
+      run: 'der aktuelle Lauf beendet ist',
+      workflow: 'der Workflow beendet ist',
+      opening: 'das Projekt geöffnet ist',
+      images: 'die Bilder importiert sind',
+      rasters: 'die Raster importiert sind',
+      saving: 'das Projekt gespeichert ist',
+      saveFailed: 'das fehlgeschlagene Speichern geklärt ist (siehe Konsole)',
+      other: 'die aktuelle Aufgabe beendet ist',
+    },
+    staleBusy:
+      'Ein Teil dieses Tabs ließ sich nicht laden, weil er auf einer alten Version ist: er lädt neu, sobald {waitFor}.',
+    stale:
+      'Ein Teil dieses Tabs ließ sich nicht laden, weil er auf einer alten Version ist: neu laden, um zur neuen zu wechseln.',
+    switchingOnce: 'Wechsel zur neuen Version, sobald {waitFor}.',
+    switching: 'Wechsel zur neuen Version…',
+    otherTab: 'Sie ist in einem anderen Tab schon aktiv, daher lädt dieser Tab neu, sobald {waitFor}.',
+    reloadOnce: 'Sie können neu laden, sobald {waitFor}.',
+    reloadTo: 'Neu laden, um zu ihr zu wechseln.',
+    reloadTip: 'Sie können neu laden, sobald {waitFor}',
+  },
 }

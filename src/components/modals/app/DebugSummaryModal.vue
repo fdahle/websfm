@@ -7,6 +7,7 @@
 // open (async, for the GCP report) from useQualityReport().computeDigest.
 import { ref, computed, onMounted } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
+import { t } from '../../../composables/useI18n.js'
 import FlagsNote from '../../layout/FlagsNote.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import { useQualityReport } from '../../../composables/useQualityReport.js'
@@ -21,10 +22,9 @@ const projects = useProjectsStore()
 const { log } = useLog()
 
 const format = ref('markdown')
-const formatOptions = [
-  { id: 'markdown', label: 'Markdown' },
-  { id: 'json', label: 'JSON' },
-]
+const formatOptions = computed(() =>
+  ['markdown', 'json'].map((id) => ({ id, label: t(`dialog.debugSummary.format.${id}`) })),
+)
 
 const loading = ref(true)
 const error = ref(null)
@@ -52,35 +52,41 @@ onMounted(async () => {
 })
 
 function copy() {
-  copyToClipboard(text.value, `${format.value} summary`)
+  copyToClipboard(
+    text.value,
+    t('dialog.debugSummary.copied', { format: t(`dialog.debugSummary.format.${format.value}`) }),
+  )
 }
 </script>
 
 <template>
-  <ModalShell title="Project Summary" aria-label="Project summary" @close="emit('close')">
-    <p class="lede">
-      A compact, classified digest of this project's reconstruction health — copy it to share a run's outcome without
-      the full log. Same numbers as the Quality Report.
-    </p>
+  <ModalShell
+    :title="t('dialog.debugSummary.title')"
+    :aria-label="t('dialog.debugSummary.label')"
+    @close="emit('close')"
+  >
+    <p class="lede">{{ t('dialog.debugSummary.lede') }}</p>
     <FlagsNote class="flags" />
 
     <div class="toolbar">
       <SegmentedControl v-model="format" :options="formatOptions" />
     </div>
 
-    <div v-if="loading" class="state">Computing summary…</div>
-    <div v-else-if="error" class="state err">Could not build summary: {{ error }}</div>
+    <div v-if="loading" class="state">{{ t('dialog.debugSummary.computing') }}</div>
+    <div v-else-if="error" class="state err">{{ t('dialog.debugSummary.failed', { error }) }}</div>
     <pre v-else class="digest">{{ text }}</pre>
 
     <template #footer>
-      <button class="btn" @click="emit('close')">Close</button>
+      <button class="btn" @click="emit('close')">{{ t('common.close') }}</button>
       <button
         class="btn btn-primary"
         :disabled="loading || !!error"
-        :title="loading ? 'Still collecting the summary' : error ? 'The summary could not be collected' : null"
+        :title="
+          loading ? t('dialog.debugSummary.stillCollecting') : error ? t('dialog.debugSummary.notCollected') : null
+        "
         @click="copy"
       >
-        Copy
+        {{ t('dialog.debugSummary.copy') }}
       </button>
     </template>
   </ModalShell>

@@ -145,4 +145,36 @@ export default {
       'Dichte der Verknüpfungspunkte von oben, jede Zelle gefärbt nach der längsten Spur darin. Dünne (rote, gelbe) ' +
       'Bereiche sind dort, wo das Matching am schwächsten ist.',
   },
+
+  decimal3: '{v, number, ::.000}',
+  decimal4: '{v, number, ::.0000}',
+  dense: {
+    none: 'Keine Tiefenkarten.',
+    coverage: 'Abdeckung je Karte',
+    maps: '({n, plural, one {# Karte} other {# Karten}})',
+    note: 'Geringste Abdeckung zuerst. GSD = mittlere Tiefe ÷ fx; „~“ markiert eine Schätzung aus der Mitte des Tiefenbereichs, für Tiefenkarten, die ohne ihren Median gespeichert wurden.',
+    cull: 'Verworfene Pixel der Fusion',
+    cullNote: 'Warum die Fusion Pixel verworfen hat.',
+    tile: {
+      costMedian: 'Median der Kosten',
+      kept: 'Behalten',
+      mergeCell: 'Zusammenführungszelle',
+      noDepth: 'Keine Tiefe',
+      highCost: 'Hohe Kosten',
+      lowViews: 'Wenige Ansichten',
+      lowParallax: 'Geringe Parallaxe',
+      grazing: 'Streifend',
+    },
+    col: {
+      image: 'Bild',
+      size: 'Größe',
+      valid: 'Gültig %',
+      depthMedian: 'Mittlere Tiefe',
+      min: 'Min',
+      max: 'Max',
+      gsd: 'GSD',
+    },
+    percent: '{v, number, ::.0} %',
+    approx: '~{v}',
+  },
 }

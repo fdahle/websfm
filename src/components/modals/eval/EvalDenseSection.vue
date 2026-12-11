@@ -4,6 +4,7 @@ import StatTiles from '../ui/StatTiles.vue'
 import DataTable from '../ui/DataTable.vue'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
+import { t } from '../../../composables/useI18n.js'
 
 // Quality Report ▸ Dense (WS2.4): split into two clearly-labelled groups — "Per-map
 // coverage" (a table) and "Fusion cull breakdown" (tiles, only when a dense summary
@@ -74,51 +75,68 @@ const rows = computed(() => {
 })
 
 const ds = computed(() => recon.denseSummary)
-const pct = (v) => (v == null ? '—' : v.toFixed(1))
-const num = (v, d = 3) => (v == null ? '—' : v.toFixed(d))
+const DECIMALS = { 1: 'quality.decimal1', 2: 'quality.decimal2', 3: 'quality.decimal3', 4: 'quality.decimal4' }
+const num = (v, d = 3) => (v == null ? '—' : t(DECIMALS[d], { v }))
+const pct = (v) => num(v, 1)
 
 const cullTiles = computed(() => {
   const d = ds.value
   if (!d) return null
   const cb = d.cullBreakdown ?? {}
   return [
-    { label: 'Cost median', value: num(d.costMedian) },
-    { label: 'Kept', value: pct(d.keptPct), unit: '%' },
-    { label: 'Merge cell', value: num(d.mergeCell) },
-    { label: 'No depth', value: pct(cb.noDepthPct), unit: '%' },
-    { label: 'High cost', value: pct(cb.highCostPct), unit: '%' },
-    { label: 'Low views', value: pct(cb.lowViewsPct), unit: '%' },
-    { label: 'Low parallax', value: pct(cb.lowParallaxPct), unit: '%' },
-    { label: 'Grazing', value: pct(cb.grazingPct), unit: '%' },
+    { label: t('quality.dense.tile.costMedian'), value: num(d.costMedian) },
+    { label: t('quality.dense.tile.kept'), value: pct(d.keptPct), unit: '%' },
+    { label: t('quality.dense.tile.mergeCell'), value: num(d.mergeCell) },
+    { label: t('quality.dense.tile.noDepth'), value: pct(cb.noDepthPct), unit: '%' },
+    { label: t('quality.dense.tile.highCost'), value: pct(cb.highCostPct), unit: '%' },
+    { label: t('quality.dense.tile.lowViews'), value: pct(cb.lowViewsPct), unit: '%' },
+    { label: t('quality.dense.tile.lowParallax'), value: pct(cb.lowParallaxPct), unit: '%' },
+    { label: t('quality.dense.tile.grazing'), value: pct(cb.grazingPct), unit: '%' },
   ]
 })
 
-const columns = [
-  { key: 'name', label: 'Image', truncate: true },
-  { key: 'dims', label: 'Dims', sortable: false },
-  { key: 'pctValid', label: 'Valid %', align: 'right', format: (v) => (v == null ? '—' : v.toFixed(1) + '%') },
-  { key: 'depthMedian', label: 'Depth med', align: 'right', format: (v) => num(v, 2) },
-  { key: 'depthMin', label: 'Min', align: 'right', format: (v) => num(v, 2) },
-  { key: 'depthMax', label: 'Max', align: 'right', format: (v) => num(v, 2) },
-  { key: 'gsd', label: 'GSD', align: 'right', format: (v, r) => (v == null ? '—' : (r.approx ? '~' : '') + num(v, 4)) },
-]
+const col = (k) => t(`quality.dense.col.${k}`)
+const columns = computed(() => [
+  { key: 'name', label: col('image'), truncate: true },
+  { key: 'dims', label: col('size'), sortable: false },
+  {
+    key: 'pctValid',
+    label: col('valid'),
+    align: 'right',
+    format: (v) => (v == null ? '—' : t('quality.dense.percent', { v })),
+  },
+  { key: 'depthMedian', label: col('depthMedian'), align: 'right', format: (v) => num(v, 2) },
+  { key: 'depthMin', label: col('min'), align: 'right', format: (v) => num(v, 2) },
+  { key: 'depthMax', label: col('max'), align: 'right', format: (v) => num(v, 2) },
+  {
+    key: 'gsd',
+    label: col('gsd'),
+    align: 'right',
+    format: (v, r) => (v == null ? '—' : r.approx ? t('quality.dense.approx', { v: num(v, 4) }) : num(v, 4)),
+  },
+])
 </script>
 
 <template>
-  <div v-if="!rows.length" class="eval-loading">No depth maps.</div>
+  <div v-if="!rows.length" class="eval-loading">{{ t('quality.dense.none') }}</div>
   <template v-else>
     <div class="grp-label">
-      Per-map coverage <span class="grp-note">({{ recon.depthMapCount }} maps)</span>
+      {{ t('quality.dense.coverage') }}
+      <span class="grp-note">{{ t('quality.dense.maps', { n: recon.depthMapCount }) }}</span>
     </div>
-    <DataTable :columns="columns" :rows="rows" sort-key="pctValid" sort-dir="asc" empty-text="No depth maps." />
-    <p class="eval-note">
-      Sorted lowest-coverage first. GSD = median depth ÷ fx; "~" marks a pre-v3 midpoint estimate.
-    </p>
+    <DataTable
+      :columns="columns"
+      :rows="rows"
+      sort-key="pctValid"
+      sort-dir="asc"
+      :empty-text="t('quality.dense.none')"
+    />
+    <p class="eval-note">{{ t('quality.dense.note') }}</p>
 
     <template v-if="cullTiles">
-      <div class="grp-label">Fusion cull breakdown</div>
+      <div class="grp-label">{{ t('quality.dense.cull') }}</div>
       <StatTiles :tiles="cullTiles" />
-      <p class="eval-note">Why Stage B dropped pixels during fusion.</p>
+      <p class="eval-note">{{ t('quality.dense.cullNote') }}</p>
     </template>
   </template>
 </template>

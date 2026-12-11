@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue'
 import { IMPORT_CLOUD_DEFAULTS } from '../../../core/defaults.user.js'
 import ModalShell from '../ui/ModalShell.vue'
+import { t } from '../../../composables/useI18n.js'
 
 // Import settings for an already-parsed point cloud / mesh (the parseCloud worker
 // op ran before this opens): shows what the file contains and offers the few
@@ -19,7 +20,6 @@ const span = computed(() => {
   const { min, max } = stats.value.bbox
   return [0, 1, 2].map((i) => max[i] - min[i])
 })
-const fmt = (v) => (Math.abs(v) >= 1000 ? v.toFixed(0) : v.toPrecision(4))
 
 function run() {
   emit('run', { ...settings.value })
@@ -28,38 +28,40 @@ function run() {
 
 <template>
   <ModalShell
-    :title="isMesh ? 'Import Mesh' : 'Import Point Cloud'"
-    aria-label="Import Point Cloud"
+    :title="isMesh ? t('dialog.importCloud.titleMesh') : t('dialog.importCloud.titleCloud')"
+    :aria-label="t('dialog.importCloud.titleCloud')"
     width="400px"
     @close="emit('close')"
   >
     <div class="filename">{{ data.fileName }}</div>
     <div class="stats">
-      <span>{{ stats.points.toLocaleString() }} {{ isMesh ? 'vertices' : 'points' }}</span>
-      <span v-if="stats.faces">{{ stats.faces.toLocaleString() }} triangles</span>
-      <span>{{ stats.hasColor ? 'color' : 'no color' }}</span>
-      <span v-if="!isMesh">{{ stats.hasNormals ? 'normals' : 'no normals' }}</span>
+      <span>{{ t(isMesh ? 'dialog.importCloud.vertices' : 'dialog.importCloud.points', { n: stats.points }) }}</span>
+      <span v-if="stats.faces">{{ t('dialog.importCloud.triangles', { n: stats.faces }) }}</span>
+      <span>{{ stats.hasColor ? t('dialog.importCloud.color') : t('dialog.importCloud.noColor') }}</span>
+      <span v-if="!isMesh">{{
+        stats.hasNormals ? t('dialog.importCloud.normals') : t('dialog.importCloud.noNormals')
+      }}</span>
     </div>
     <div class="stats dim">
-      <span>extent {{ span.map(fmt).join(' × ') }}</span>
+      <span>{{ t('dialog.importCloud.extent', { x: span[0], y: span[1], z: span[2] }) }}</span>
     </div>
 
     <div class="field">
-      <label class="field-label" for="unit">Source units</label>
+      <label class="field-label" for="unit">{{ t('dialog.importCloud.units') }}</label>
       <select id="unit" v-model.number="settings.unitScale" class="field-input">
-        <option :value="1">metres (×1)</option>
-        <option :value="0.01">centimetres (×0.01)</option>
-        <option :value="0.001">millimetres (×0.001)</option>
+        <option :value="1">{{ t('dialog.importCloud.unit.m') }}</option>
+        <option :value="0.01">{{ t('dialog.importCloud.unit.cm') }}</option>
+        <option :value="0.001">{{ t('dialog.importCloud.unit.mm') }}</option>
       </select>
     </div>
 
     <label class="check-row">
       <input type="checkbox" v-model="settings.swapYZ" />
-      <span>Y-up source → Z-up (rotate about X)</span>
+      <span>{{ t('dialog.importCloud.swapYZ') }}</span>
     </label>
 
     <div v-if="!isMesh" class="field">
-      <label class="field-label" for="subcell">Voxel subsample cell</label>
+      <label class="field-label" for="subcell">{{ t('dialog.importCloud.subsample') }}</label>
       <input
         id="subcell"
         v-model.number="settings.subsampleCell"
@@ -68,14 +70,14 @@ function run() {
         step="any"
         class="field-input short"
       />
-      <span class="field-hint">World units after scaling; 0 = keep every point.</span>
+      <span class="field-hint">{{ t('dialog.importCloud.subsampleHint') }}</span>
     </div>
 
-    <p class="field-hint">Coordinates import as-is into the current project frame — no CRS reprojection.</p>
+    <p class="field-hint">{{ t('dialog.importCloud.asIs') }}</p>
 
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button class="btn btn-primary" @click="run">Import</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" @click="run">{{ t('dialog.importCloud.run') }}</button>
     </template>
   </ModalShell>
 </template>

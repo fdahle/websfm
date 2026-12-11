@@ -89,4 +89,46 @@ export default {
     noRight: 'No tabs to the right',
     all: 'Close all',
   },
+
+  // Saves that failed (layout/UnsavedChangesCard.vue).
+  unsaved: {
+    title: 'Unsaved changes',
+    fullTitle: 'Browser storage is full',
+    notSaved: '{n, plural, one {# change} other {# changes}} could not be saved.',
+    moveHint: 'Move the project to a folder on your disk, and they are saved there.',
+    freeHint: 'Free space, then retry: delete another project, or clear the recomputable data in Project settings.',
+    diskFull: 'The disk holding the project folder is full: free space on it, then retry.',
+    writeFailed: 'Storage write failed',
+    waitSaves: 'Wait for the saves in progress to finish',
+    move: 'Move to folder…',
+    projectSettings: 'Project settings…',
+    retry: 'Retry saving',
+    dismissTitle: 'Dismiss the unsaved changes?',
+    dismissMessage:
+      '{n, plural, one {# change} other {# changes}} could not be saved. They stay in this session, and are lost when the page closes or the project is switched.',
+  },
+  // A new version deployed (layout/UpdatePrompt.vue). {waitFor} is one of waitFor.*.
+  update: {
+    title: 'A new version of WebSfM is available',
+    later: 'Later',
+    reload: 'Reload',
+    waitFor: {
+      run: 'the current run has finished',
+      workflow: 'the workflow has finished',
+      opening: 'the project has opened',
+      images: 'the images are imported',
+      rasters: 'the rasters are imported',
+      saving: 'the project is saved',
+      saveFailed: 'the failed save is resolved (see the console)',
+      other: 'the current task has finished',
+    },
+    staleBusy: 'Part of this tab could not be loaded because it is on an old version: it reloads once {waitFor}.',
+    stale: 'Part of this tab could not be loaded because it is on an old version: reload to switch to the new one.',
+    switchingOnce: 'Switching to it once {waitFor}.',
+    switching: 'Switching to it…',
+    otherTab: 'It is already active in another tab, so this tab reloads once {waitFor}.',
+    reloadOnce: 'You can reload once {waitFor}.',
+    reloadTo: 'Reload to switch to it.',
+    reloadTip: 'You can reload once {waitFor}',
+  },
 }

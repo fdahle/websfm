@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import GcpTable from '../../controls/GcpTable.vue'
 import ModalShell from '../ui/ModalShell.vue'
+import { t } from '../../../composables/useI18n.js'
 import { gcpResidualCsv } from '../../../core/eval/gcpResidualCsv.js'
 import { linearCrsUnit } from '../../../core/crs.js'
 import { downloadBlob } from '../../../utils/download.js'
@@ -51,8 +52,8 @@ function saveResiduals() {
 
 <template>
   <ModalShell
-    title="Control &amp; Markers"
-    aria-label="Control and Markers Table"
+    :title="t('dialog.gcpTable.title')"
+    :aria-label="t('dialog.gcpTable.label')"
     width="min(90vw, 900px)"
     height="80vh"
     flush
@@ -62,16 +63,12 @@ function saveResiduals() {
       <button
         class="btn btn-sm"
         :disabled="!hasResiduals"
-        :title="
-          hasResiduals
-            ? 'Save every control point and checkpoint with its residuals as CSV'
-            : 'No residuals yet: georeference the model with GCPs first'
-        "
+        :title="hasResiduals ? t('dialog.gcpTable.residualsTip') : t('dialog.gcpTable.noResiduals')"
         @click="saveResiduals"
       >
-        Residuals CSV
+        {{ t('dialog.gcpTable.residualsCsv') }}
       </button>
-      <button class="modal-refresh" title="Refresh accuracy report" @click="emit('refresh-report')">⟳</button>
+      <button class="modal-refresh" :title="t('dialog.gcpTable.refresh')" @click="emit('refresh-report')">⟳</button>
     </template>
     <GcpTable
       :gcps="gcps"

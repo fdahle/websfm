@@ -8,7 +8,7 @@ import DataTable from '../ui/DataTable.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { IMAGE_QUALITY_DEFAULTS } from '../../../core/defaults.user.js'
 import { qualityVerdicts } from '../../../core/features/imageQuality.js'
-import { pluralize } from '../../../core/textFormat.js'
+import { t } from '../../../composables/useI18n.js'
 import { numberFieldError } from '../../../utils/numberFields.js'
 
 // Image Quality (Tools ▸ Images ▾) — sharpness and exposure per image, judged
@@ -47,20 +47,26 @@ const rows = computed(() =>
       name: img.name,
       relative: v?.relative ?? null,
       sharpness: q?.sharpness ?? null,
-      exposure: q ? `${Math.round((q.underexposed ?? 0) * 100)}% / ${Math.round((q.overexposed ?? 0) * 100)}%` : '—',
-      flags: v ? (v.flags.length ? v.flags.join(', ') : 'ok') : 'not scored',
+      exposure: q ? t('dialog.imageQuality.exposure', { dark: q.underexposed ?? 0, blown: q.overexposed ?? 0 }) : '—',
+      flags: v
+        ? v.flags.length
+          ? v.flags.join(', ')
+          : t('dialog.imageQuality.ok')
+        : t('dialog.imageQuality.notScored'),
       ok: v?.ok ?? null,
     }
   }),
 )
-const columns = [
-  { key: 'name', label: 'Image', truncate: true },
-  { key: 'relative', label: 'Sharpness vs median', align: 'right' },
-  { key: 'exposure', label: 'Dark / blown' },
-  { key: 'flags', label: 'Verdict' },
-]
+const columns = computed(() => [
+  { key: 'name', label: t('dialog.imageQuality.col.image'), truncate: true },
+  { key: 'relative', label: t('dialog.imageQuality.col.relative'), align: 'right' },
+  { key: 'exposure', label: t('dialog.imageQuality.col.exposure') },
+  { key: 'flags', label: t('dialog.imageQuality.col.verdict') },
+])
 const noFlagReason = computed(() =>
-  thresholdError.value ? `Blurry below: ${thresholdError.value}` : 'No images are flagged',
+  thresholdError.value
+    ? t('dialog.imageQuality.blurryBelow', { error: thresholdError.value })
+    : t('dialog.imageQuality.noneFlagged'),
 )
 const flagged = computed(() => rows.value.filter((r) => r.ok === false).map((r) => r.id))
 const unscored = computed(() => props.images.length - scored.value.length)
@@ -78,25 +84,25 @@ function groupFlagged() {
 </script>
 
 <template>
-  <ModalShell title="Image Quality" width="760px" @close="emit('close')">
-    <WarnBox v-if="!images.length">Import images first.</WarnBox>
+  <ModalShell :title="t('dialog.imageQuality.title')" width="760px" @close="emit('close')">
+    <WarnBox v-if="!images.length">{{ t('dialog.imageQuality.noImages') }}</WarnBox>
     <template v-else>
-      <SettingsGroup title="Score">
+      <SettingsGroup :title="t('dialog.imageQuality.score')">
         <SettingsField
           :hint="
             unscored
-              ? `${unscored} of ${images.length} images not scored yet.`
-              : 'All images scored. Rescore after changing masks.'
+              ? t('dialog.imageQuality.unscored', { n: unscored, total: images.length })
+              : t('dialog.imageQuality.allScored')
           "
         >
           <button type="button" class="btn" @click="emit('estimate', null)">
-            {{ scored.length ? 'Rescore all images' : 'Score all images' }}
+            {{ scored.length ? t('dialog.imageQuality.rescore') : t('dialog.imageQuality.scoreAll') }}
           </button>
         </SettingsField>
         <SettingsField
           label-for="iq-min"
-          unit="× median sharpness"
-          hint="Relative to this batch: 0.5 flags images half as sharp as the typical one."
+          :unit="t('dialog.imageQuality.minRelative.unit')"
+          :hint="t('dialog.imageQuality.minRelative.hint')"
         >
           <template #label
             ><FieldHelp
@@ -104,7 +110,7 @@ function groupFlagged() {
               param="minRelative"
               :value="minRelative"
               :default-value="IMAGE_QUALITY_DEFAULTS.minRelative"
-              >Blurry below</FieldHelp
+              >{{ t('dialog.imageQuality.minRelative.label') }}</FieldHelp
             ></template
           >
           <input
@@ -120,13 +126,15 @@ function groupFlagged() {
         </SettingsField>
       </SettingsGroup>
       <DataTable v-if="scored.length" :rows="rows" :columns="columns" sort-key="relative" sort-dir="asc">
-        <template #cell-relative="{ row }">{{ row.relative == null ? '—' : row.relative.toFixed(2) }}</template>
+        <template #cell-relative="{ row }">{{
+          row.relative == null ? '—' : t('dialog.imageQuality.relative', { v: row.relative })
+        }}</template>
         <template #cell-flags="{ row }"
           ><span :class="{ bad: row.ok === false }">{{ row.flags }}</span></template
         >
       </DataTable>
       <p v-if="scored.length" class="field-hint">
-        {{ flagged.length }} of {{ pluralize(scored.length, 'scored image') }} flagged.
+        {{ t('dialog.imageQuality.flagged', { n: flagged.length, total: scored.length }) }}
       </p>
     </template>
     <template #footer>
@@ -135,14 +143,14 @@ function groupFlagged() {
         :disabled="!flagged.length || grouped"
         :title="
           grouped
-            ? 'The flagged images are in the “Low image quality” image group'
+            ? t('dialog.imageQuality.groupedTip')
             : !flagged.length
               ? noFlagReason
-              : 'Put the flagged images in the “Low image quality” image group (display only)'
+              : t('dialog.imageQuality.groupTip')
         "
         @click="groupFlagged"
       >
-        {{ grouped ? 'Grouped ✓' : 'Group flagged' }}
+        {{ grouped ? t('dialog.imageQuality.grouped') : t('dialog.imageQuality.group') }}
       </button>
       <button
         class="btn btn-danger"
@@ -150,9 +158,9 @@ function groupFlagged() {
         :title="flagged.length ? null : noFlagReason"
         @click="emit('remove', flagged)"
       >
-        Remove flagged
+        {{ t('dialog.imageQuality.remove') }}
       </button>
-      <button class="btn" @click="emit('close')">Close</button>
+      <button class="btn" @click="emit('close')">{{ t('common.close') }}</button>
     </template>
   </ModalShell>
 </template>

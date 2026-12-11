@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { FIELD_DEFS } from '../../../core/io/metadata.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import ModalShell from '../ui/ModalShell.vue'
+import { t } from '../../../composables/useI18n.js'
 
 const props = defineProps({
   image: { type: Object, required: true },
@@ -47,37 +48,33 @@ const gpsUrl = computed(() => {
         @error="imagesStore.reportImageLoadError(image.id)"
       />
       <div v-else-if="image.previewFailed" class="preview-img preview-pending">
-        {{
-          image.previewFailReason === 'source-lost'
-            ? 'Image file no longer available — re-add the file'
-            : 'Preview unavailable — decode failed'
-        }}
+        {{ image.previewFailReason === 'source-lost' ? t('common.thumb.sourceLost') : t('common.thumb.decodeFailed') }}
       </div>
-      <div v-else class="preview-img preview-pending">Decoding image…</div>
+      <div v-else class="preview-img preview-pending">{{ t('dialog.imageInfo.decoding') }}</div>
     </div>
 
     <div v-if="image.kpStatus !== null" class="kp-bar">
       <span v-if="image.kpStatus === 'done'" class="kp-info">
-        {{ image.kpCount }} keypoints · {{ image.kpMs }} ms
+        {{ t('dialog.imageInfo.keypoints', { n: image.kpCount, ms: image.kpMs }) }}
       </span>
-      <span v-else-if="image.kpStatus === 'running'" class="kp-running">Detecting features…</span>
-      <span v-else-if="image.kpStatus === 'error'" class="kp-error">Feature detection failed</span>
-      <span v-else class="kp-none">No features detected yet</span>
+      <span v-else-if="image.kpStatus === 'running'" class="kp-running">{{ t('dialog.imageInfo.detecting') }}</span>
+      <span v-else-if="image.kpStatus === 'error'" class="kp-error">{{ t('dialog.imageInfo.failed') }}</span>
+      <span v-else class="kp-none">{{ t('dialog.imageInfo.none') }}</span>
     </div>
 
-    <div v-if="image.loading" class="loading">Reading metadata…</div>
+    <div v-if="image.loading" class="loading">{{ t('dialog.imageInfo.reading') }}</div>
 
     <dl v-else class="meta">
       <template v-for="row in rows" :key="row.key">
         <dt>{{ row.label }}</dt>
         <dd v-if="row.value">{{ row.value }}</dd>
-        <dd v-else-if="row.important" class="missing">missing</dd>
+        <dd v-else-if="row.important" class="missing">{{ t('dialog.imageInfo.missing') }}</dd>
         <dd v-else class="na">—</dd>
       </template>
     </dl>
 
     <a v-if="gpsUrl" class="map-link" :href="gpsUrl" target="_blank" rel="noopener noreferrer">
-      Open location in map ↗
+      {{ t('dialog.imageInfo.openMap') }}
     </a>
   </ModalShell>
 </template>

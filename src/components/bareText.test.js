@@ -9,7 +9,7 @@ import { I18N_PENDING } from './i18nPending.js'
 // looks where it cannot: string literals in template expressions
 // ({{ ok ? 'Choose a projected CRS' : '' }}, :hint="`Saved as ${x}`") and in the
 // script. A literal reads as words when it has a capitalised word and a space, or three
-// words; an id ('local'), a class list ('field-input wide') or a CSS value does not.
+// words; an id ('local'), a class list ('field-input wide'), a CSS value or a URL does not.
 // The files: every component but those still waiting (i18nPending.js), as for the lint.
 const ALL = execFileSync('git', ['ls-files', '-co', '--exclude-standard', 'src/*.vue'], { encoding: 'utf8' })
   .trim()
@@ -48,6 +48,8 @@ function wordyLiterals(code) {
     const words = text.match(/[A-Za-z]{2,}/g) ?? []
     const capitalised = /\b[A-Z][a-z]+\b/.test(text) && /[a-z]\s+[A-Za-z]/.test(text)
     if (/^(calc|var|rgba?|url|translate|scale|rotate|matrix)\(/.test(text)) continue
+    // A link's address, its query words included.
+    if (/^https?:\/\//.test(m[2])) continue
     if (capitalised || (words.length >= 3 && /\s/.test(text.trim()))) out.push(m[0])
   }
   return out

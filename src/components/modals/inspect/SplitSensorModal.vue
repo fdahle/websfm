@@ -8,7 +8,8 @@ import SegmentedControl from '../ui/SegmentedControl.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { splitBy } from '../../../core/sensors/splitSuggestions.js'
 import { SENSOR_TUNING } from '../../../core/tuning.js'
-import { pluralize } from '../../../core/textFormat.js'
+import I18nText from '../../I18nText.vue'
+import { t } from '../../../composables/useI18n.js'
 
 const props = defineProps({
   sensor: { type: Object, required: true },
@@ -20,13 +21,13 @@ const props = defineProps({
 const emit = defineEmits(['close', 'split'])
 
 const film = computed(() => props.sensor.kind === 'film')
-// A film camera's image size is its scan format.
-const sizeWord = computed(() => (film.value ? 'scan format' : 'image size'))
+// A film camera's image size is its scan format (the catalogue's {kind}).
+const kind = computed(() => (film.value ? 'film' : 'digital'))
 const by = ref(props.suggestion ? 'suggested' : 'format')
 const options = computed(() => [
-  { id: 'suggested', label: 'Suggested', disabled: !props.suggestion },
-  { id: 'format', label: film.value ? 'Scan format' : 'Image size' },
-  { id: 'roll', label: 'Roll' },
+  { id: 'suggested', label: t('dialog.splitSensor.option.suggested'), disabled: !props.suggestion },
+  { id: 'format', label: t('dialog.splitSensor.option.format', { kind: kind.value }) },
+  { id: 'roll', label: t('dialog.splitSensor.option.roll') },
 ])
 const groups = computed(() =>
   by.value === 'suggested' ? (props.suggestion?.groups ?? []) : splitBy(props.sensor, props.images, by.value),
@@ -37,67 +38,69 @@ function examples(ids) {
   const names = ids.slice(0, 3).map((id) => nameOf.value.get(id))
   return ids.length > 3 ? `${names.join(', ')} …` : names.join(', ')
 }
-const um = (v) => `${Math.round(v)} µm`
 </script>
 
 <template>
-  <ModalShell title="Split Camera Group" width="min(94vw, 680px)" @close="emit('close')">
-    <p class="intro">
-      The photos of <strong>{{ sensor.label }}</strong> share one focal length, principal point{{
-        film ? ', lens distortion and fiducial layout' : ' and lens distortion'
-      }}. Photos of another camera in it bend the model; a group of each camera keeps it true.
-    </p>
+  <ModalShell :title="t('dialog.splitSensor.title')" width="min(94vw, 680px)" @close="emit('close')">
+    <p class="intro"><I18nText k="dialog.splitSensor.intro" :params="{ name: sensor.label, kind }" /></p>
 
     <ul v-if="suggestion" class="evidence">
       <li v-if="suggestion.formats.length">
-        {{ film ? 'Scan formats' : 'Image sizes' }}:
-        {{ suggestion.formats.map((f) => `${f.key} (${pluralize(f.images, 'photo')})`).join(', ') }}.
+        {{
+          t('dialog.splitSensor.formats', {
+            kind,
+            list: suggestion.formats.map((f) => ({
+              key: 'dialog.splitSensor.format',
+              params: { format: f.key, n: f.images },
+            })),
+          })
+        }}
       </li>
       <li v-for="m in suggestion.misfits" :key="m.roll">
-        {{ m.roll }}: {{ pluralize(m.images, 'photo') }} fit the fiducial layout at {{ um(m.medianUm) }}, the others at
-        {{ um(m.othersUm) }}.
+        {{ t('dialog.splitSensor.misfit', { roll: m.roll, n: m.images, fit: m.medianUm, others: m.othersUm }) }}
       </li>
     </ul>
-    <p v-else class="hint">Nothing here suggests another camera; you can still split by {{ sizeWord }} or roll.</p>
+    <p v-else class="hint">{{ t('dialog.splitSensor.nothing', { kind }) }}</p>
 
     <div class="row">
-      <span class="lbl"><FieldHelp op="camera-groups" param="splitBy">Split by</FieldHelp></span>
+      <span class="lbl"
+        ><FieldHelp op="camera-groups" param="splitBy">{{ t('dialog.splitSensor.splitBy') }}</FieldHelp></span
+      >
       <SegmentedControl v-model="by" :options="options" />
     </div>
 
     <table class="groups">
       <thead>
         <tr>
-          <th>Group</th>
-          <th>Photos</th>
-          <th>For example</th>
+          <th>{{ t('dialog.splitSensor.col.group') }}</th>
+          <th>{{ t('dialog.splitSensor.col.photos') }}</th>
+          <th>{{ t('dialog.splitSensor.col.examples') }}</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="g in groups" :key="g.label">
           <td>{{ g.label }}</td>
-          <td :class="{ small: g.small }" :title="g.small ? 'Fewer self-calibration terms' : ''">
+          <td :class="{ small: g.small }" :title="g.small ? t('dialog.splitSensor.fewerTerms') : ''">
             {{ g.imageIds.length }}
           </td>
           <td class="names">{{ examples(g.imageIds) }}</td>
         </tr>
       </tbody>
     </table>
-    <p v-if="groups.length < 2" class="hint">This keeps every photo in one group: there is nothing to split.</p>
+    <p v-if="groups.length < 2" class="hint">{{ t('dialog.splitSensor.oneGroup') }}</p>
     <p v-else-if="groups.some((g) => g.small)" class="hint">
-      A group of fewer than {{ SENSOR_TUNING.splitMinImages }} photos gets fewer self-calibration terms: the principal
-      point stays where it is.
+      {{ t('dialog.splitSensor.small', { n: SENSOR_TUNING.splitMinImages }) }}
     </p>
 
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button
         class="btn btn-primary"
         :disabled="groups.length < 2"
-        :title="groups.length < 2 ? 'This split gives only one group: choose another way to split' : null"
+        :title="groups.length < 2 ? t('dialog.splitSensor.oneGroupTip') : null"
         @click="emit('split', groups)"
       >
-        Split into {{ groups.length }} groups
+        {{ t('dialog.splitSensor.run', { n: groups.length }) }}
       </button>
     </template>
   </ModalShell>

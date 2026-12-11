@@ -5,6 +5,7 @@
 // this platform (⌘ on a Mac).
 import { computed, nextTick, onMounted, ref } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
+import { t } from '../../../composables/useI18n.js'
 import { shortcutSections } from '../../../core/help/shortcuts.js'
 import { IS_MAC } from '../../../utils/shortcutLabels.js'
 
@@ -17,17 +18,17 @@ onMounted(() => nextTick(() => search.value?.focus()))
 </script>
 
 <template>
-  <ModalShell title="Keyboard shortcuts" width="760px" @close="emit('close')">
+  <ModalShell :title="t('dialog.shortcuts.title')" width="760px" @close="emit('close')">
     <div class="sc-top">
       <input
         ref="search"
         v-model="query"
         class="field-input sc-search"
         type="search"
-        placeholder="Filter by action or key…"
-        aria-label="Filter shortcuts"
+        :placeholder="t('dialog.shortcuts.filter')"
+        :aria-label="t('dialog.shortcuts.filterLabel')"
       />
-      <span v-if="IS_MAC" class="sc-note">⌘ is Command, ⌥ Option, ⇧ Shift.</span>
+      <span v-if="IS_MAC" class="sc-note">{{ t('dialog.shortcuts.macNote') }}</span>
     </div>
 
     <div v-if="sections.length" class="sc-groups">
@@ -37,7 +38,7 @@ onMounted(() => nextTick(() => search.value?.focus()))
           <div v-for="s in g.shortcuts" :key="s.id" class="sc-row">
             <span class="sc-keys">
               <template v-for="(c, i) in s.combos" :key="i">
-                <span v-if="i" class="sc-or">or</span>
+                <span v-if="i" class="sc-or">{{ t('dialog.shortcuts.or') }}</span>
                 <span class="sc-combo">
                   <kbd v-for="(k, j) in c.keys" :key="j" :class="{ mouse: c.mouse && j === c.keys.length - 1 }">{{
                     k
@@ -50,10 +51,10 @@ onMounted(() => nextTick(() => search.value?.focus()))
         </div>
       </section>
     </div>
-    <p v-else class="sc-empty">No shortcut matches “{{ query }}”.</p>
+    <p v-else class="sc-empty">{{ t('dialog.shortcuts.none', { query }) }}</p>
 
     <template #footer>
-      <button class="btn" @click="emit('close')">Close</button>
+      <button class="btn" @click="emit('close')">{{ t('common.close') }}</button>
     </template>
   </ModalShell>
 </template>
