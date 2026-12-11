@@ -1,7 +1,7 @@
 // Film-scan ops: fiducial template matching and spot detection, réseau detection,
 // growth and stitching, and splitting a panoramic strip (F4 auto-measurement).
 
-import { crossInWindow, fitLatticeAffine, nominalScanPosition } from '../../core/sfm/reseauDetect.js'
+import { crossInWindow, fitLatticeAffine, growReseauLattice, nominalScanPosition } from '../../core/sfm/reseauDetect.js'
 import { invertFiducialTransform } from '../../core/sfm/fiducialCalibration.js'
 import { segmentToStrip } from '../../core/sfm/panoramic.js'
 import { createCogBuilder, geoKeysForEpsg } from '../../core/products/geotiff.js'
@@ -18,7 +18,6 @@ import { markPatch, searchExemplar } from '../../core/sfm/fiducialFlight.js'
 import { estimateDetectionFrame } from '../../core/sfm/fiducialDetection.js'
 import { pluralize } from '../../core/textFormat.js'
 import { centreToMarkPx, markToCentrePx } from '../../core/sfm/pixelConvention.js'
-import { upperMedian } from '../../core/stats.js'
 import { cropGray, decodeBitmap, downscaleBitmap, scaledRgba } from './detectBitmaps.js'
 
 // ── fiducial template matching (F4 auto-measurement) ─────────────────────
@@ -304,11 +303,8 @@ export function makeFilmOps() {
     }
   }
 
-  // Reseau crosses of a half-frame scan (SAT-5), grown from one: no frame centre to
-  // place the lattice from. A seed cross near `start` (scan px) whose lattice neighbours
-  // are there too, then breadth first: each next cross is predicted from an affine of
-  // its found neighbours (the film's deformation bends the grid slowly) and searched
-  // within `refinePx`. A weak peak (texture, the dark border) stops the growth there.
+  // Reseau crosses of a half-frame scan (SAT-5), grown from one (reseauDetect.js
+  // growReseauLattice; this op crops the windows).
   // opts: { pitchMm, spacingMm, armPx, widthPx, refinePx, start: { px, py } }.
   // → { found: [{ di, dj, px, py, score }] (grid steps from the seed: di right, dj
   // down), seed, ms }.
@@ -329,87 +325,9 @@ export function makeFilmOps() {
           y = win.originY + hit.y
         return Math.hypot(x - px, y - py) <= radius + 0.5 ? { px: x, py: y, score: hit.score } : null
       }
-      // 1. A seed with its neighbours (axis-aligned lattice: the scan is rotated < 2°).
       const start = opts.start ?? { px: bmp.width / 2, py: bmp.height / 2 }
-      let seed = null
-      const tries = [
-        [0, 0],
-        [0.5, 0],
-        [-0.5, 0],
-        [0, 0.5],
-        [0, -0.5],
-        [1.5, 0],
-        [-1.5, 0],
-        [0, 1.5],
-        [0, -1.5],
-      ]
-      for (const [ox, oy] of tries) {
-        const c = find(start.px + ox * cell, start.py + oy * cell, 0.6 * cell)
-        if (!c) continue
-        const r = Math.max(refinePx, 0.03 * cell)
-        const near = [
-          [cell, 0],
-          [-cell, 0],
-          [0, cell],
-          [0, -cell],
-        ]
-          .map(([dx, dy]) => find(c.px + dx, c.py + dy, r))
-          .filter(Boolean)
-        if (near.length >= 3) {
-          seed = c
-          break
-        }
-      }
+      const { found: list, seed } = growReseauLattice(find, { cell, refinePx, start })
       if (!seed) return { result: { found: [], seed: null, ms: performance.now() - t0 } }
-      // 2. Breadth first from the seed.
-      const key = (di, dj) => `${di},${dj}`
-      const found = new Map([[key(0, 0), { di: 0, dj: 0, ...seed }]])
-      const queue = [[0, 0]]
-      const scores = [seed.score]
-      const predict = (di, dj) => {
-        const near = []
-        for (let b = -2; b <= 2; b++)
-          for (let a = -2; a <= 2; a++) {
-            const f = found.get(key(di + a, dj + b))
-            if (f) near.push({ xMm: f.di, yMm: f.dj, px: f.px, py: f.py })
-          }
-        const fit = near.length >= 3 ? fitLatticeAffine(near) : null
-        if (fit) return fit.predict(di, dj)
-        for (const [a, b] of [
-          [-1, 0],
-          [1, 0],
-          [0, -1],
-          [0, 1],
-        ]) {
-          const f = found.get(key(di + a, dj + b))
-          if (f) return { px: f.px - a * cell, py: f.py - b * cell }
-        }
-        return null
-      }
-      while (queue.length) {
-        const [di, dj] = queue.shift()
-        for (const [a, b] of [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ]) {
-          const ni = di + a,
-            nj = dj + b
-          if (found.has(key(ni, nj))) continue
-          const p = predict(ni, nj)
-          if (!p) continue
-          const hit = find(p.px, p.py, refinePx)
-          if (!hit || hit.score < 0.35 * upperMedian(scores)) {
-            found.set(key(ni, nj), null)
-            continue
-          }
-          found.set(key(ni, nj), { di: ni, dj: nj, ...hit })
-          if (scores.length < 200) scores.push(hit.score)
-          queue.push([ni, nj])
-        }
-      }
-      const list = [...found.values()].filter(Boolean)
       emit?.('log', [
         `Reseau: grew ${pluralize(list.length, 'cross', 'crosses')} from (${seed.px.toFixed(0)}, ${seed.py.toFixed(0)}) on ${bmp.width}×${bmp.height}`,
         'debug',

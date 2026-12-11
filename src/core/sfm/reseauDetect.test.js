@@ -7,6 +7,7 @@ import {
   assignReseauIndices,
   pairReseauHalves,
   stitchedFrameGeometry,
+  growReseauLattice,
 } from './reseauDetect.js'
 
 let seed = 5
@@ -125,5 +126,58 @@ describe('half-frame scans', () => {
     expect(g.x0Mm).toBeCloseTo((-g.width / 2) * 0.028)
     expect(g.cx).toBeCloseTo(g.width / 2 + 0.02 / 0.028 - 0.5)
     expect(g.cy).toBeCloseTo(g.height / 2 + 0.03 / 0.028 - 0.5)
+  })
+})
+
+describe('growing the lattice of a half-frame scan', () => {
+  // A half-frame scan's crosses: 12 columns × 23 rows a cell apart (10 mm at 0.02 mm a
+  // pixel = 500 px), the scan turned by `deg`. `find` returns the cross nearest the
+  // window's centre within its radius, as crossInWindow on a clean scan would.
+  function halfScan(deg) {
+    const cell = 500,
+      th = (deg * Math.PI) / 180
+    const crosses = []
+    for (let j = 0; j < 23; j++)
+      for (let i = 0; i < 12; i++) {
+        const x = (i - 5.5) * cell,
+          y = (j - 11) * cell
+        crosses.push({
+          i,
+          j,
+          px: 3200 + Math.cos(th) * x - Math.sin(th) * y,
+          py: 6000 + Math.sin(th) * x + Math.cos(th) * y,
+        })
+      }
+    const find = (px, py, radius) => {
+      let best = null,
+        d = Infinity
+      for (const c of crosses) {
+        const e = Math.hypot(c.px - px, c.py - py)
+        if (e < d) [best, d] = [c, e]
+      }
+      return d <= radius ? { px: best.px, py: best.py, score: 1 } : null
+    }
+    return { cell, crosses, find }
+  }
+
+  for (const deg of [0, 0.5, 1.5, 2.5, -2.5]) {
+    it(`finds every cross of a scan turned ${deg}°, each at its grid step`, () => {
+      const { cell, crosses, find } = halfScan(deg)
+      // 0.15 mm at 0.02 mm a pixel, as the store searches.
+      const { found, seed } = growReseauLattice(find, { cell, refinePx: 8, start: { px: 3200, py: 6000 } })
+      expect(seed).not.toBeNull()
+      expect(found).toHaveLength(crosses.length)
+      const at = (f) => crosses.find((c) => Math.hypot(c.px - f.px, c.py - f.py) < 1e-6)
+      const s = at(seed)
+      for (const f of found) {
+        const c = at(f)
+        expect([c.i - s.i, c.j - s.j]).toEqual([f.di, f.dj])
+      }
+    })
+  }
+
+  it('finds no seed where there are no crosses', () => {
+    const r = growReseauLattice(() => null, { cell: 500, refinePx: 8, start: { px: 0, py: 0 } })
+    expect(r).toEqual({ found: [], seed: null })
   })
 })

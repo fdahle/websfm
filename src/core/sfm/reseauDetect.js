@@ -6,6 +6,8 @@
 // (fiducialCalibration.js 'reseau' model). This module finds one cross in a window and
 // plans the lattice; workers/ops/film.js reads the windows and drives the search.
 
+import { upperMedian } from '../stats.js'
+
 // The nominal lattice: crosses every `spacingMm` over the film, centred on the frame
 // centre (the principal point is a separate calibration value). Node ids `r:i:j` are
 // the slots the detections and the calibration marks share.
@@ -152,6 +154,89 @@ export function fitLatticeAffine(found) {
         predict: (xMm, yMm) => ({ px: ax[0] * xMm + ax[1] * yMm + ax[2], py: ay[0] * xMm + ay[1] * yMm + ay[2] }),
       }
     : null
+}
+
+// The crosses of a scan with no frame centre to place the lattice from (a half-frame
+// scan), grown from one. `find(px, py, radius)` → { px, py, score } | null searches one
+// window (workers/ops/film.js crops it). A seed cross near `start` whose lattice
+// neighbours a cell away are there too, found within a wider radius (the scan may be
+// turned a little); the seed and those neighbours start the growth, so the first
+// predictions already carry the turn. Then breadth first: each next cross predicted
+// from an affine of its found neighbours (the film's deformation bends the grid
+// slowly) and searched within `refinePx`; a weak peak (texture, the dark border) stops
+// the growth there. → { found: [{ di, dj, px, py, score }] (grid steps from the seed:
+// di right, dj down), seed }.
+export function growReseauLattice(find, { cell, refinePx, start, seedRadiusFrac = 0.06 }) {
+  const tries = [
+    [0, 0],
+    [0.5, 0],
+    [-0.5, 0],
+    [0, 0.5],
+    [0, -0.5],
+    [1.5, 0],
+    [-1.5, 0],
+    [0, 1.5],
+    [0, -1.5],
+  ]
+  const steps = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ]
+  const key = (di, dj) => `${di},${dj}`
+  const found = new Map()
+  let seed = null
+  for (const [ox, oy] of tries) {
+    const c = find(start.px + ox * cell, start.py + oy * cell, 0.6 * cell)
+    if (!c) continue
+    // A turn of θ puts a neighbour θ·cell off the axis: the radius allows ~3°.
+    const r = Math.max(refinePx, seedRadiusFrac * cell)
+    const near = steps.map(([a, b]) => [a, b, find(c.px + a * cell, c.py + b * cell, r)]).filter((n) => n[2])
+    if (near.length >= 3) {
+      seed = c
+      found.set(key(0, 0), { di: 0, dj: 0, ...c })
+      for (const [a, b, n] of near) found.set(key(a, b), { di: a, dj: b, ...n })
+      break
+    }
+  }
+  if (!seed) return { found: [], seed: null }
+  const queue = [...found.values()].map((f) => [f.di, f.dj])
+  const scores = [...found.values()].map((f) => f.score)
+  const predict = (di, dj) => {
+    const near = []
+    for (let b = -2; b <= 2; b++)
+      for (let a = -2; a <= 2; a++) {
+        const f = found.get(key(di + a, dj + b))
+        if (f) near.push({ xMm: f.di, yMm: f.dj, px: f.px, py: f.py })
+      }
+    const fit = near.length >= 3 ? fitLatticeAffine(near) : null
+    if (fit) return fit.predict(di, dj)
+    for (const [a, b] of steps) {
+      const f = found.get(key(di + a, dj + b))
+      if (f) return { px: f.px - a * cell, py: f.py - b * cell }
+    }
+    return null
+  }
+  while (queue.length) {
+    const [di, dj] = queue.shift()
+    for (const [a, b] of steps) {
+      const ni = di + a,
+        nj = dj + b
+      if (found.has(key(ni, nj))) continue
+      const p = predict(ni, nj)
+      if (!p) continue
+      const hit = find(p.px, p.py, refinePx)
+      if (!hit || hit.score < 0.35 * upperMedian(scores)) {
+        found.set(key(ni, nj), null)
+        continue
+      }
+      found.set(key(ni, nj), { di: ni, dj: nj, ...hit })
+      if (scores.length < 200) scores.push(hit.score)
+      queue.push([ni, nj])
+    }
+  }
+  return { found: [...found.values()].filter(Boolean), seed }
 }
 
 // ── Half-frame scans ─────────────────────────────────────────────────────
