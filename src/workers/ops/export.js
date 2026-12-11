@@ -30,6 +30,7 @@ import {
   sampleRgbaFiltered,
   sampleHeightsFiltered,
   boxPad,
+  latticeAt,
 } from '../../core/products/warp.js'
 import { fromBlob } from 'geotiff'
 import proj4 from 'proj4'
@@ -313,7 +314,8 @@ export function makeExportOps({ lazCodec = null } = {}) {
   // args: [{ kind: 'dem' | 'ortho', file?: Blob (the stored COG), plane?: { data } (a
   //   DEM's plane when it has no COG), geo: { width, height, gsd, originX, originY },
   //   gsd: the output cell size in the target CRS's units (0 = as built), snap: its
-  //   corner on whole multiples of the cell (warp.js snapTo),
+  //   corner on whole multiples of the cell (warp.js snapTo), shift: a DEM's height
+  //   datum change, added to every height (a latticeAt lattice over the level-0 grid),
   //   from: { code, def }, to: { code, def, epsg, geographic } (both null = its own CRS),
   //   tags: { epsg, geographic } (the output's CRS when `to` is null), resampling,
   //   vertical: a DEM's { datum, unit }, tagged as they are }]
@@ -331,6 +333,7 @@ export function makeExportOps({ lazCodec = null } = {}) {
         geo,
         gsd = 0,
         snap = false,
+        shift = null,
         from = null,
         to = null,
         tags = null,
@@ -474,6 +477,12 @@ export function makeExportOps({ lazCodec = null } = {}) {
         else sampleHeightsFiltered(buf, ww, wh, x0, y0, sx, sy, foot.fu, foot.fv, part)
       } else if (ortho) sampleRgbaWarp(buf, ww, wh, x0, y0, sx, sy, part, { nearest })
       else sampleHeightsWarp(buf, ww, wh, x0, y0, sx, sy, part, { nearest })
+      if (shift && !ortho) {
+        // The lattice is over level 0: a position on the level read, in level-0 pixels.
+        const k = src.gsd / geo.gsd
+        for (let i = 0; i < part.length; i++)
+          if (Number.isFinite(part[i])) part[i] += latticeAt(shift, (sx[i] + 0.5) * k - 0.5, (sy[i] + 0.5) * k - 0.5)
+      }
       return true
     }
     const label = reproject ? `Reprojecting to ${to.code}…` : 'Resampling…'
@@ -509,6 +518,7 @@ export function makeExportOps({ lazCodec = null } = {}) {
       level > 0 && `read from overview ${level}`,
       finest > 1 && `positions interpolated every ${finest} px`,
       snap && 'snapped to whole cells',
+      shift && 'heights shifted to the new datum',
     ].filter(Boolean)
     emit('log', [
       `${ortho ? 'Ortho' : 'DEM'} export: ${reproject ? `reprojected to ${to.code}, ` : 'resampled, '}` +
@@ -516,7 +526,7 @@ export function makeExportOps({ lazCodec = null } = {}) {
         `at ${out.gsd.toPrecision(4)} per px from ${geo.width.toLocaleString('en')} × ${geo.height.toLocaleString('en')} px ` +
         `at ${geo.gsd.toPrecision(4)} (${how.join(', ')}), ` +
         `${(blob.size / 1024 ** 2).toFixed(1)} MB in ${((performance.now() - t0) / 1000).toFixed(1)} s` +
-        (ortho || !reproject ? '' : '; heights keep their vertical datum'),
+        (ortho || !reproject || shift ? '' : '; heights keep their vertical datum'),
       'info',
       'Export',
     ])

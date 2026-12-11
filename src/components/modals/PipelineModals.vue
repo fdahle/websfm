@@ -486,6 +486,7 @@ const exportingFootprints = computed(
       :has-scale="scaleFitValid || georef?.crs === currentCrs"
       :has-orientation="reconstructionStore.orientationState.active"
       :raster-grid="exportRasterGrid"
+      :vertical-datum="exportKind === 'dem' ? (exportRaster?.verticalDatum ?? '') : ''"
       :subject="
         exportTargetCloud?.name ??
         exportTargetProduct?.name ??

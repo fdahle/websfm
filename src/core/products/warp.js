@@ -191,6 +191,26 @@ export function regridGeometry(src, gsd = 0, { snap = false } = {}) {
   }
 }
 
+/** A smooth field sampled on a lattice over a grid, read between its nodes: `lattice` =
+ *  { step, cols, rows, data } with node (i, j) at the grid's pixel (i·step, j·step) (pixel
+ *  units, integers at cell centres, as the positions above); bilinear, held at the edge
+ *  nodes. A height datum's shift is such a field: the geoid changes over kilometres. */
+export function latticeAt(lattice, u, v) {
+  const { step, cols, rows, data } = lattice
+  const fu = Math.min(cols - 1, Math.max(0, u / step)),
+    fv = Math.min(rows - 1, Math.max(0, v / step))
+  const i = Math.min(cols - 2, Math.floor(fu)),
+    j = Math.min(rows - 2, Math.floor(fv))
+  if (i < 0 || j < 0) return data[Math.max(0, j) * cols + Math.max(0, i)] ?? 0
+  const tx = fu - i,
+    ty = fv - j
+  const a = data[j * cols + i],
+    b = data[j * cols + i + 1],
+    c = data[(j + 1) * cols + i],
+    d = data[(j + 1) * cols + i + 1]
+  return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty
+}
+
 /** Which of a COG's levels to read for output cells `ratio` times the size of level 0's:
  *  the coarsest whose cells are no larger than the output's, so every output cell still
  *  covers at least one of them. `levels`: each level's { width, height }, level 0 first.

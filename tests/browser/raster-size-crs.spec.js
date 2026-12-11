@@ -14,11 +14,11 @@ async function download(page, click) {
 
 // A project in UTM 32 with a 300 × 200 DEM at 1 m near the zone 32 / 33 border, z = x/100
 // (a ramp).
-async function rampProject(page) {
+async function rampProject(page, extra = {}) {
   await page.goto('/')
   await page.getByRole('button', { name: 'Create project', exact: true }).click()
   await expect(page.locator('.loading-overlay')).toHaveCount(0)
-  await page.evaluate(async () => {
+  await page.evaluate(async (extra) => {
     const { useProjectsStore } = await import('/src/stores/useProjectsStore.js')
     const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
     const projects = useProjectsStore()
@@ -41,8 +41,9 @@ async function rampProject(page) {
       zMax: 3,
       name: 'DEM',
       createdAt: 1,
+      ...extra,
     }
-  })
+  }, extra)
 }
 
 async function openDemExport(page) {
@@ -141,5 +142,36 @@ test('Snap to whole cells moves the corner onto multiples of the cell size', asy
   const asc = await download(page, () => dlg.getByRole('button', { name: 'Export', exact: true }).click())
   const lines = asc.bytes.toString('utf8').trim().split('\n')
   expect(lines.slice(0, 5)).toEqual(['ncols 100', 'nrows 67', 'xllcorner 690000', 'yllcorner 5340000', 'cellsize 3'])
+  expect(errors).toEqual([])
+})
+
+test('a DEM in ellipsoidal heights exported in EGM2008', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await rampProject(page, { verticalDatum: 'ellipsoidal' })
+  const dlg = await openDemExport(page)
+  await dlg.getByRole('radiogroup', { name: 'Format' }).locator('[data-id="cog"]').click()
+  await expect(dlg.getByLabel('Heights')).toContainText('As built (Ellipsoidal (WGS 84))')
+  await dlg.getByLabel('Heights').selectOption('geoid:EGM2008')
+  const tif = await download(page, () => dlg.getByRole('button', { name: 'Export', exact: true }).click())
+  const image = await (
+    await fromArrayBuffer(tif.bytes.buffer.slice(tif.bytes.byteOffset, tif.bytes.byteOffset + tif.bytes.byteLength))
+  ).getImage(0)
+  expect(image.getWidth()).toBe(300)
+  expect(image.getGeoKeys().VerticalCSTypeGeoKey).toBe(3855)
+  const [z] = await image.readRasters({ samples: [0], interleave: false })
+  // The app's own geoid at a cell centre: h − N.
+  const [c, r] = [150, 100]
+  const n = await page.evaluate(
+    async ([x, y]) => {
+      const { heightShifter } = await import('/src/core/verticalDatum.js')
+      const { transformer } = await import('/src/core/crs.js')
+      const [lon, lat] = transformer('EPSG:32632', 'EPSG:4326')(x, y)
+      return -(await heightShifter('ellipsoidal', 'geoid:EGM2008'))(lon, lat)
+    },
+    [690000 + c + 0.5, 5340200 - r - 0.5],
+  )
+  expect(n).toBeGreaterThan(40)
+  expect(z[r * 300 + c]).toBeCloseTo(c / 100 - n, 2)
   expect(errors).toEqual([])
 })

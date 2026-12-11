@@ -19,6 +19,7 @@ import { t } from '../../../composables/useI18n.js'
 import { CATALOGS } from '../../../core/i18n/index.js'
 import I18nText from '../../I18nText.vue'
 import { iiifImageUri, iiifTemplateProblem } from '../../../core/io/allmaps.js'
+import { isConvertible } from '../../../core/verticalDatum.js'
 
 // One reusable export dialog, parameterised by `kind`. It collects a format + a
 // few settings and emits them on run; App.vue maps the result to the right
@@ -38,6 +39,9 @@ const props = defineProps({
   // originY, unit } (unit: its CRS's, for the Cell size field), or null. An orthophoto PNG/JPEG is made
   // whole through a canvas, so one beyond MAX_ORTHO_IMAGE_CELLS needs a coarser cell size.
   rasterGrid: { type: Object, default: null },
+  // A DEM's height datum (core/verticalDatum.js id; '' = not recorded): the export can
+  // convert ellipsoidal and global-geoid heights into another of those.
+  verticalDatum: { type: String, default: '' },
   // The one cloud a sidebar "Download…" aimed the dialog at (its name), or '' for
   // the ribbon's "the selected cloud, else the first".
   subject: { type: String, default: '' },
@@ -236,6 +240,7 @@ function run() {
     ...settings.value,
     outputCrs: reproject ? outputCrs.value : null,
     cellSize: cellChanged.value ? settings.value.cellSize : null,
+    heightDatum: datumChanged.value ? settings.value.heightDatum : null,
   })
 }
 
@@ -253,13 +258,31 @@ const cellChanged = computed(() => {
   if (!gridShown.value || !(typeof c === 'number' && c > 0)) return false
   return reprojecting.value || !(g > 0) || Math.abs(c - g) > 1e-9 * g
 })
+// A DEM's heights in another datum: the ones a conversion can reach, and why none can.
+const HEIGHT_DATUMS = ['ellipsoidal', 'geoid:EGM2008', 'geoid:EGM96']
+const datumName = (id) => t(`gcps.datum.${(id || 'unknown').replace(':', '')}`)
+const datumBlocked = computed(() => {
+  if (!props.rasterCrs) return t('export.raster.datumNoCrs')
+  if (!props.verticalDatum || props.verticalDatum === 'unknown') return t('export.raster.datumUnknown')
+  if (!isConvertible(props.verticalDatum))
+    return t('export.raster.datumFixed', { datum: datumName(props.verticalDatum) })
+  return ''
+})
+const datumChanged = computed(
+  () =>
+    props.kind === 'dem' &&
+    gridShown.value &&
+    !datumBlocked.value &&
+    settings.value.heightDatum !== 'product' &&
+    settings.value.heightDatum !== props.verticalDatum,
+)
 // Snapping moves the grid when it is resampled anyway, or its corner is not on whole cells.
 const snapMoves = computed(() => {
   if (!gridShown.value || !settings.value.snapGrid) return false
   if (reprojecting.value || cellChanged.value || !props.rasterGrid) return true
   return !gridAligned(props.rasterGrid)
 })
-const regridding = computed(() => reprojecting.value || cellChanged.value || snapMoves.value)
+const regridding = computed(() => reprojecting.value || cellChanged.value || snapMoves.value || datumChanged.value)
 // A copy on another grid is resampled into a COG: a TIFF of it is always a DEFLATE COG
 // with NaN nodata (or an alpha band), so those fields don't apply.
 const regriddedTiff = computed(() => isTiff.value && regridding.value)
@@ -949,6 +972,25 @@ watch(
         </select>
       </SettingsField>
       <div v-if="rasterCrs && settings.rasterCrs === 'other'" class="field"><CrsPicker v-model="outputCrs" /></div>
+      <SettingsField v-if="kind === 'dem'" label-for="rdatum" :hint="datumBlocked || t('export.raster.datumHint')">
+        <template #label
+          ><FieldHelp op="dem" param="heightDatum">{{ t('export.raster.heightDatum') }}</FieldHelp></template
+        >
+        <select
+          id="rdatum"
+          v-model="settings.heightDatum"
+          :disabled="!!datumBlocked"
+          :title="datumBlocked || null"
+          class="field-input field-select"
+        >
+          <option value="product">{{ t('export.raster.asBuilt', { crs: datumName(verticalDatum) }) }}</option>
+          <template v-if="!datumBlocked">
+            <option v-for="d in HEIGHT_DATUMS.filter((x) => x !== verticalDatum)" :key="d" :value="d">
+              {{ datumName(d) }}
+            </option>
+          </template>
+        </select>
+      </SettingsField>
       <SettingsField
         label-for="rcell"
         :hint="

@@ -267,6 +267,29 @@ describe('warpRaster (export a DEM or orthophoto at another cell size)', () => {
     }
   })
 
+  it('adds a height datum shift at each cell, from the lattice over level 0', async () => {
+    // A shift of 40 m + 1 cm per column, on nodes every 100 cells.
+    const cols = 7,
+      rows = 5
+    const data = Float32Array.from({ length: cols * rows }, (_, k) => 40 + 0.01 * (k % cols) * 100)
+    const shift = { step: 100, cols, rows, data }
+    // At the DEM's own grid, from a COG, and at 4× (read from an overview).
+    for (const gsd of [0, 20]) {
+      const { result } = await ops.warpRaster(sameCrs({ file: await demCog(planeData()), gsd, shift }), { emit })
+      const { z } = await read(result.blob)
+      const g = result.gsd
+      for (const [c, r] of [
+        [5, 5],
+        [Math.floor(result.width / 2), Math.floor(result.height / 3)],
+      ]) {
+        const x = geo.originX + (c + 0.5) * g,
+          y = geo.originY - (r + 0.5) * g
+        const u = (x - geo.originX) / geo.gsd - 0.5
+        expect(z[r * result.width + c]).toBeCloseTo(zAt(x, y) + 40 + 0.01 * u, 3)
+      }
+    }
+  })
+
   it('interpolates a finer grid', async () => {
     const { result } = await ops.warpRaster(sameCrs({ plane: { data: planeData() }, gsd: 2.5 }), { emit })
     const { z } = await read(result.blob)

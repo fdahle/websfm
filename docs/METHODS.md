@@ -2204,7 +2204,11 @@ nothing feeds back into the solve.
   Empty source cells count as uncovered, and an output cell is empty when they hold half
   its weight, which keeps the outline in place. A coarse output reads the stored COG's
   overview whose cells are the largest no larger than its own (2 × 2 box means); Nearest
-  always reads level 0, so it keeps every value as measured.
+  always reads level 0, so it keeps every value as measured. A DEM written in another
+  height datum gets N_from − N_to (§9.1) added to each height: computed on a lattice of at
+  most 257 × 257 nodes over the source grid (`exports/rasters.js` `datumShiftLattice`) and
+  read bilinearly (`latticeAt`), which the 5′ and 15′ geoid grids allow to well under a
+  millimetre.
 - **Image quality** (`core/features/imageQuality.js`): variance of the 3×3 Laplacian of luma
   on a fixed-size downsampled grid (longest side 1024), judged against the batch median.
 - **Region** (`region.js`): an axis-aligned box in the model frame. Depth maps seed their

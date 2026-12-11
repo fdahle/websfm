@@ -34,6 +34,7 @@ import { pluralize } from '../../core/textFormat.js'
 import { demRef } from '../../core/products/demWindow.js'
 import { METRES_PER_DEGREE } from '../../core/constants.js'
 import { gridAligned } from '../../core/products/warp.js'
+import { heightShifter, datumLabel, shiftRange } from '../../core/verticalDatum.js'
 
 // The raster exports, split out of useExports: DEM and orthophoto (GeoTIFF / COG,
 // ASCII grid, world files) and the Tools ▸ Products ▾ derivatives — contours,
@@ -71,6 +72,7 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
       outputCrs = null,
       cellSize = null,
       snapGrid = false,
+      heightDatum = null,
       resampling,
       fileName,
       nodata,
@@ -124,6 +126,15 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
       transfer = [data.buffer]
     }
     const onLog = (m, l, c) => log(m, l, c ?? 'Export')
+    const fromDatum = product.verticalDatum ?? null
+    const shift = heightDatum ? await datumShiftLattice(info, geo, fromDatum, heightDatum) : null
+    if (shift)
+      log(
+        `DEM export: heights from ${datumLabel(fromDatum)} to ${datumLabel(heightDatum)}, ${shiftRange(shift)} ` +
+          `(the geoid read every ${shift.step.toLocaleString('en')} cells)`,
+        'info',
+        'Export',
+      )
     const out = await workerWarpRaster(
       {
         kind,
@@ -132,6 +143,7 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
         geo,
         gsd: cellSize > 0 ? cellSize : 0,
         snap: !!snapGrid,
+        shift,
         resampling,
         from,
         to,
@@ -140,7 +152,7 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
         vertical:
           kind === 'dem'
             ? {
-                datum: product.verticalDatum ?? null,
+                datum: heightDatum ?? fromDatum,
                 unit: !info.crs ? null : isGeographic(info.crs) ? 'm' : linearCrsUnit(info.crs),
               }
             : null,
@@ -157,7 +169,8 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
     const grid = `${width.toLocaleString('en')}×${height.toLocaleString('en')} at ${gsd.toPrecision(4)} per px`
     const where =
       (reproject ? `in ${outputCrs}, reprojected from ${info.crs}` : 'resampled') +
-      (snapGrid ? ', snapped to whole cells' : '')
+      (snapGrid ? ', snapped to whole cells' : '') +
+      (shift ? `, heights in ${datumLabel(heightDatum)}` : '')
     if (kind === 'dem' && format === 'asc') {
       const asc = await workerDemAscii(
         {
@@ -194,7 +207,7 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
     downloadBlob(`${name}.tif`, blob, 'image/tiff')
     log(
       `${label} export: Cloud-Optimized GeoTIFF, ${grid}, ${where}` +
-        (kind === 'dem' ? ' (nodata NaN; heights keep their vertical datum)' : ''),
+        (kind === 'dem' ? ` (nodata NaN${shift ? '' : '; heights keep their vertical datum'})` : ''),
       'success',
       'Export',
     )
@@ -203,11 +216,43 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
   // The formats written on a grid of their own (exportRegridded); the others (a DEM's
   // hillshade PNG and support layer, an orthophoto's web map tiles) only as built.
   const REGRID_FORMATS = { dem: ['geotiff', 'cog', 'asc'], ortho: ['geotiff', 'cog', 'png', 'jpeg'] }
+  // A DEM's height datum change over its grid (level 0, `geo`), as warpRaster adds it:
+  // N_from − N_to on a lattice of at most 257 × 257 nodes (core/products/warp.js
+  // latticeAt), in the DEM's height unit. The geoid models are 5′ and 15′ grids, so a
+  // node every few hundred cells reads them to well under a millimetre.
+  async function datumShiftLattice(info, geo, from, to) {
+    const shiftAt = info.crs ? await heightShifter(from ?? 'unknown', to) : null
+    if (!shiftAt)
+      throw new Error(
+        info.crs
+          ? `heights in ${datumLabel(from)} cannot be converted to ${datumLabel(to)}`
+          : 'a DEM in the local frame has no position on the geoid',
+      )
+    await ensureProjection(info.crs)
+    const toLonLat = transformer(info.crs, 'EPSG:4326')
+    const perUnit = isGeographic(info.crs) ? 1 : 1 / (metresPerCrsUnit(info.crs) || 1)
+    const step = Math.max(1, Math.ceil(Math.max(geo.width, geo.height) / 256))
+    const cols = Math.ceil((geo.width - 1) / step) + 1,
+      rows = Math.ceil((geo.height - 1) / step) + 1
+    const data = new Float32Array(cols * rows)
+    let min = Infinity,
+      max = -Infinity
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < cols; i++) {
+        const [lon, lat] = toLonLat(geo.originX + (i * step + 0.5) * geo.gsd, geo.originY - (j * step + 0.5) * geo.gsd)
+        const s = shiftAt(lon, lat) * perUnit
+        data[j * cols + i] = s
+        if (s < min) min = s
+        if (s > max) max = s
+      }
+    return { step, cols, rows, data, min, max }
+  }
+
   // Whether an export needs a grid other than the product's: another CRS, another cell
-  // size, or snapping a corner that is not on whole cells yet.
-  function needsRegrid(kind, product, { format, outputCrs, cellSize, snapGrid }) {
+  // size, a height datum, or snapping a corner that is not on whole cells yet.
+  function needsRegrid(kind, product, { format, outputCrs, cellSize, snapGrid, heightDatum }) {
     if (!REGRID_FORMATS[kind].includes(format)) return false
-    if (outputCrs || cellSize > 0) return true
+    if (outputCrs || cellSize > 0 || (kind === 'dem' && heightDatum)) return true
     if (!snapGrid) return false
     const full = kind === 'dem' && product.cog
     return !gridAligned({
@@ -228,6 +273,7 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
       outputCrs = null,
       cellSize = null,
       snapGrid = false,
+      heightDatum = null,
       resampling = 'bilinear',
       fileName,
     },
@@ -235,8 +281,17 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
   ) {
     const d = product ?? dem.value
     if (!d) return
-    if (needsRegrid('dem', d, { format, outputCrs, cellSize, snapGrid }))
-      return exportRegridded('dem', d, { format, outputCrs, cellSize, snapGrid, resampling, fileName, nodata })
+    if (needsRegrid('dem', d, { format, outputCrs, cellSize, snapGrid, heightDatum }))
+      return exportRegridded('dem', d, {
+        format,
+        outputCrs,
+        cellSize,
+        snapGrid,
+        heightDatum,
+        resampling,
+        fileName,
+        nodata,
+      })
     const info = crsInfo(d)
     const name = exportFileName(fileName, defaultExportName('dem', { format, base: projectBase() }))
     if (format === 'support') {

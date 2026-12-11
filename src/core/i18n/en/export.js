@@ -322,6 +322,13 @@ export default {
       'pixel as it was.',
     cellSize: 'Cell size',
     snapGrid: 'Snap to whole cells',
+    heightDatum: 'Heights',
+    datumHint: 'Another height datum adds the geoid separation at each cell; the DEM itself stays as built.',
+    datumNoCrs: 'A DEM in the local frame has no position on the geoid to convert its heights',
+    datumUnknown:
+      "The DEM's height datum is not known: set the datum of the GCPs or camera positions it is georeferenced with, " +
+      'then build it again',
+    datumFixed: 'Heights in {datum} cannot be converted: only ellipsoidal and EGM2008 / EGM96 heights can',
     cellHint: '0 keeps the cells as built ({cell, number, ::@###} {unit}). Larger cells make a smaller file.',
     cellHintReprojected: 'In the units of {crs}; 0 keeps the ground size of the cells as built.',
     gridSize: '{w, number} × {h, number} px at {cell, number, ::@###} {unit}',

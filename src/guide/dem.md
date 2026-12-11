@@ -164,6 +164,14 @@ volume is too small: fill holes first or redraw.
 same ground cell size unless you set one. Heights keep their
 [vertical datum](help:vertical-datum). A Local DEM cannot be reprojected.
 
+## Export heights
+<!-- param: heightDatum default: As built -->
+The [vertical datum](help:vertical-datum) of the exported heights. **As built** keeps
+the DEM's own; **Ellipsoidal (WGS 84)**, **Geoid EGM2008** or **Geoid EGM96** add the
+difference between the two at each cell, for software or a survey that wants the other
+kind (a GIS layer in sea-level heights from an RTK-georeferenced DEM). Only ellipsoidal
+and these geoid heights can be converted, and only for a DEM with a CRS.
+
 ## Export cell size
 <!-- param: cellSize default: 0 -->
 The cell size of the exported file, in the units of its CRS; *0* keeps the cells as

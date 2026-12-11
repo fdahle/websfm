@@ -319,6 +319,13 @@ export default {
       'Pixel, wie es war.',
     cellSize: 'Zellgröße',
     snapGrid: 'An ganzen Zellen ausrichten',
+    heightDatum: 'Höhen',
+    datumHint: 'Ein anderes Höhendatum addiert an jeder Zelle den Geoidabstand; das DEM selbst bleibt wie erstellt.',
+    datumNoCrs: 'Ein DEM im lokalen Rahmen hat keine Lage auf dem Geoid, um seine Höhen umzurechnen',
+    datumUnknown:
+      'Das Höhendatum des DEM ist nicht bekannt: legen Sie das Datum der GCPs oder Kamerapositionen fest, mit denen ' +
+      'es georeferenziert ist, und erstellen Sie es neu',
+    datumFixed: 'Höhen in {datum} können nicht umgerechnet werden: nur ellipsoidische und EGM2008- / EGM96-Höhen',
     cellHint:
       '0 behält die Zellen wie erstellt ({cell, number, ::@###} {unit}). Größere Zellen ergeben eine kleinere Datei.',
     cellHintReprojected: 'In den Einheiten von {crs}; 0 behält die Bodengröße der Zellen wie erstellt.',

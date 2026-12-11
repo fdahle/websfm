@@ -9,6 +9,7 @@ import {
   regridGeometry,
   snapTo,
   gridAligned,
+  latticeAt,
   overviewForRatio,
   warpFootprints,
   sampleHeightsFiltered,
@@ -290,5 +291,28 @@ describe('snapping a grid to whole cells', () => {
     expect(g.originX).toBeLessThanOrEqual(loose.originX)
     expect(g.originY).toBeGreaterThanOrEqual(loose.originY)
     expect(g.originX + g.width * 10).toBeGreaterThanOrEqual(loose.originX + loose.width * 10 - 10)
+  })
+})
+
+describe('latticeAt (a datum shift between lattice nodes)', () => {
+  // f = 2 + 0.01·u − 0.02·v on nodes every 8 cells: bilinear reads a plane exactly.
+  const step = 8,
+    cols = 5,
+    rows = 4
+  const data = Float32Array.from(
+    { length: cols * rows },
+    (_, k) => 2 + 0.01 * (k % cols) * step - 0.02 * Math.floor(k / cols) * step,
+  )
+  const lattice = { step, cols, rows, data }
+  it('interpolates between nodes and holds at the edges', () => {
+    for (const [u, v] of [
+      [0, 0],
+      [5.5, 3.25],
+      [31, 23],
+      [17, 9],
+    ])
+      expect(latticeAt(lattice, u, v)).toBeCloseTo(2 + 0.01 * u - 0.02 * v, 5)
+    expect(latticeAt(lattice, -10, 0)).toBeCloseTo(2, 5)
+    expect(latticeAt(lattice, 100, 0)).toBeCloseTo(2 + 0.01 * 32, 5)
   })
 })
