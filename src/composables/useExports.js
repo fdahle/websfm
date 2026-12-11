@@ -283,10 +283,11 @@ export function useExports({
     const toLonLat = wgs84 ? (c) => transform(c, crs, 'EPSG:4326') : null
     const name = exportFileName(fileName, fileSafe(set.name) || 'polygons')
     // Shapefile and GeoPackage name their CRS by its WKT (the EPSG catalog's); DXF has none.
-    const epsg = crs ? Number(/^EPSG:(\d+)$/i.exec(crs)?.[1]) || null : null
+    const outCrs = wgs84 ? 'EPSG:4326' : crs
+    const epsg = outCrs ? Number(/^EPSG:(\d+)$/i.exec(outCrs)?.[1]) || null : null
     const wkt = epsg && (format === 'shp' || format === 'gpkg') ? await crsWkt(epsg) : null
-    if (crs && (format === 'shp' || format === 'gpkg') && !wkt)
-      log(`"${set.name}": no definition found for ${crs}, so the file names no CRS`, 'warn', 'Export')
+    if (outCrs && (format === 'shp' || format === 'gpkg') && !wkt)
+      log(`"${set.name}": no definition found for ${outCrs}, so the file names no CRS`, 'warn', 'Export')
     if (format === 'kml') {
       downloadBlob(`${name}.kml`, vectorSetToKml(set, { toLonLat }), 'application/vnd.google-earth.kml+xml')
     } else {

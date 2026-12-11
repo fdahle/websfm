@@ -210,9 +210,12 @@ const posesFrameHint = computed(() => {
     return t(props.hasScale ? 'export.poses.metres' : 'export.poses.oriented')
   return t('export.poses.modelFrame')
 })
-// GeoJSON can be written in WGS 84 when the coordinates are in a CRS.
-const wgs84Offered = computed(
-  () => settings.value.format === 'geojson' && (props.kind === 'vectors' ? !!props.projectCrs : !!posesCrs.value),
+// GeoJSON (and a vector layer's GeoPackage or Shapefile) can be written in WGS 84 when
+// the coordinates are in a CRS.
+const wgs84Offered = computed(() =>
+  props.kind === 'vectors'
+    ? ['geojson', 'gpkg', 'shp'].includes(settings.value.format) && !!props.projectCrs
+    : settings.value.format === 'geojson' && !!posesCrs.value,
 )
 const formatHint = computed(() => {
   const f = cfg.value.formats.find((x) => x.value === settings.value.format)
@@ -1074,7 +1077,9 @@ watch(
         <SettingsField v-if="wgs84Offered" :label="t('export.vectors.coordinates')" label-for="vcoords">
           <select id="vcoords" v-model="settings.geoJsonCoords" class="field-input field-select">
             <option value="project">{{ t('export.vectors.project', { crs: projectCrs }) }}</option>
-            <option value="wgs84">{{ t('export.vectors.wgs84') }}</option>
+            <option value="wgs84">
+              {{ t(settings.format === 'geojson' ? 'export.vectors.wgs84' : 'export.vectors.wgs84Crs') }}
+            </option>
           </select>
         </SettingsField>
         <p v-if="!projectCrs" class="field-hint">{{ t('export.vectors.noCrs') }}</p>

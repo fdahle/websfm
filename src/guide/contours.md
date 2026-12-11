@@ -41,4 +41,5 @@ noise. **0** keeps every line.
 <!-- param: format  default: No download -->
 **GeoJSON** for GIS, **DXF R12** for CAD, with index and other contours on separate
 layers. **No download** only puts the lines on the map; its right-click **Download…**
-writes them later, also as GeoPackage or Shapefile with each line's elevation.
+writes them later, also as GeoPackage or Shapefile with each line's elevation, in the
+project CRS or in WGS 84 longitude and latitude.

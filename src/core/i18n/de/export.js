@@ -445,6 +445,7 @@ export default {
     coordinates: 'Koordinaten',
     project: 'Projekt-CRS ({crs})',
     wgs84: 'WGS 84 Länge/Breite (RFC 7946)',
+    wgs84Crs: 'WGS 84 Länge/Breite (EPSG:4326)',
     noCrs: 'Das Projekt hat kein CRS, daher wird die Ebene in ihren eigenen Koordinaten geschrieben.',
   },
   run: 'Exportieren',

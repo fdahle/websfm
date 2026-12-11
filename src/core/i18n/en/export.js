@@ -446,6 +446,7 @@ export default {
     coordinates: 'Coordinates',
     project: 'Project CRS ({crs})',
     wgs84: 'WGS 84 longitude/latitude (RFC 7946)',
+    wgs84Crs: 'WGS 84 longitude/latitude (EPSG:4326)',
     noCrs: 'The project has no CRS, so the layer is written in its own coordinates.',
   },
   run: 'Export',

@@ -1,9 +1,13 @@
 import { test, expect } from './fixtures.js'
 import { readFile } from 'node:fs/promises'
+import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
+import { unzipSync } from 'fflate'
+import { readGeoPackage, readShapefile, shapefileParts } from '../../src/core/io/vectorRead.js'
 
 // Export Vector Layer as GeoPackage (SQLite, written in the export worker), Shapefile
 // (a zip of .shp, .shx, .dbf, .cpg, .prj) and DXF, from image footprints in a project
-// CRS. The files are kept in the test's output folder for an outside reader (GDAL).
+// CRS. The files are kept in the test's output folder for an outside reader (GDAL). The
+// GeoPackage and Shapefile in WGS 84 are read back by the app's own import.
 
 async function download(page, click, testInfo) {
   const pending = page.waitForEvent('download')
@@ -61,6 +65,36 @@ test('a vector layer exports as GeoPackage, Shapefile and DXF', async ({ page },
   expect(shp.name).toBe('Footprints.zip')
   for (const ext of ['shp', 'shx', 'dbf', 'cpg', 'prj'])
     expect(shp.bytes.includes(Buffer.from(`Footprints.${ext}`))).toBe(true)
+
+  // The same two in WGS 84: longitude and latitude, and the file says so. UTM 32N's
+  // central meridian is 9° E; 7,000 km north is about 63° N.
+  const lonLat = (coords) => coords.every(([x, y]) => Math.abs(x - 9) < 0.01 && Math.abs(y - 63.1) < 0.1)
+  const sqlite3 = await sqlite3InitModule({ print: () => {}, printErr: () => {} })
+  dialog = await open()
+  await dialog.getByRole('radiogroup', { name: 'Format' }).locator('[data-id="gpkg"]').click()
+  await dialog.getByLabel('Coordinates').selectOption('wgs84')
+  await expect(dialog.getByLabel('Coordinates')).toContainText('EPSG:4326')
+  const gpkgWgs = await download(
+    page,
+    () => dialog.getByRole('button', { name: 'Export', exact: true }).click(),
+    testInfo,
+  )
+  const [layer] = readGeoPackage(sqlite3, new Uint8Array(gpkgWgs.bytes))
+  expect(layer.crs).toBe('EPSG:4326')
+  expect(layer.features.every((f) => lonLat(f.geometry.coordinates[0]))).toBe(true)
+
+  dialog = await open()
+  await dialog.getByRole('radiogroup', { name: 'Format' }).locator('[data-id="shp"]').click()
+  await dialog.getByLabel('Coordinates').selectOption('wgs84')
+  const shpWgs = await download(
+    page,
+    () => dialog.getByRole('button', { name: 'Export', exact: true }).click(),
+    testInfo,
+  )
+  const read = readShapefile(shapefileParts(unzipSync(new Uint8Array(shpWgs.bytes))))
+  expect(read.crs).toBe('EPSG:4326')
+  expect(read.features.map((f) => f.properties.name).sort()).toEqual(['Bild_ä.jpg', 'IMG_1.jpg'])
+  expect(read.features.every((f) => lonLat(f.geometry.coordinates[0]))).toBe(true)
 
   dialog = await open()
   await dialog.getByRole('radiogroup', { name: 'Format' }).locator('[data-id="dxf"]').click()
