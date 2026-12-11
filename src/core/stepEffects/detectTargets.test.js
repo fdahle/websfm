@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { detectTargetsEffects } from './detectTargets.js'
+import { detectTargetsEffects as effects } from './detectTargets.js'
+import { renderAll } from '../i18n/index.js'
+
+// In English, as the dialog shows them.
+const detectTargetsEffects = (s, project) => renderAll(effects(s, project))
 
 const s = { sizeM: 0.6, searchPx: 30, minScore: 0.4, replaceDetected: true }
 
@@ -42,5 +46,10 @@ describe('detectTargetsEffects', () => {
       'ArUco 5X5_100 markers: a GCP stands for the tag with the number in its name (2 of 2 GCPs have one).',
     )
     expect(e.search).toMatch(/^Every tag in each of 4 photos/)
+    const one = detectTargetsEffects({ ...s, kind: 'aruco', arucoDict: '4x4_50' }, { photos: 1, gcps: 1, tagged: 1 })
+    expect(one.targets).toBe(
+      'ArUco 4X4_50 markers: a GCP stands for the tag with the number in its name (1 of 1 GCP has one).',
+    )
+    expect(one.search).toBe('Every tag in each of 1 photo, the whole frame at full resolution; no model needed.')
   })
 })

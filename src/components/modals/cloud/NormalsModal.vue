@@ -11,6 +11,7 @@ import { useSourcePick, cloudOptionLabel } from '../../../composables/useSourceP
 import { NORMALS_DEFAULTS } from '../../../core/defaults.user.js'
 import { normalsEffects } from '../../../core/stepEffects/normals.js'
 import { cameraCenter } from '../../../core/sfm/geometry.js'
+import { t } from '../../../composables/useI18n.js'
 
 // Estimate Normals (Tools ▸ Point Cloud ▾) — per-point normals from a local plane
 // fit (core/products/cloudNormals.js). The point of it: an imported cloud usually
@@ -26,7 +27,8 @@ const emit = defineEmits(['close', 'run'])
 
 const settings = ref({ ...NORMALS_DEFAULTS })
 const { id: sourceId, item: source } = useSourcePick(() => props.clouds, { initialId: props.initialId })
-const normalsOptionLabel = (c) => `${cloudOptionLabel(c)}${c.nrm ? ' · has normals' : ''}`
+const normalsOptionLabel = (c) =>
+  c.nrm ? t('normals.hasNormals', { label: cloudOptionLabel(c) }) : cloudOptionLabel(c)
 const hasCameras = computed(() => (props.cameras?.size ?? 0) > 0)
 
 // 'auto': a computed cloud shares the model frame with the cameras, so "towards the
@@ -40,6 +42,10 @@ const resolvedOrient = computed(() => {
 // What each step does to this cloud (core/stepEffects/normals.js).
 const effects = computed(() =>
   normalsEffects(settings.value, { count: source.value?.count ?? 0, orient: resolvedOrient.value }),
+)
+// Why Estimate is greyed out.
+const blocked = computed(() =>
+  !source.value ? t('normals.disabled.noSource') : !(settings.value.k >= 6) ? t('normals.disabled.k') : '',
 )
 
 function run() {
@@ -55,74 +61,65 @@ function run() {
   emit('run', {
     sourceIds: [sourceId.value],
     settings: { k: settings.value.k, orient },
-    name: `${source.value?.name ?? 'Cloud'} (normals)`,
+    name: t('normals.resultName', { name: source.value?.name ?? t('common.cloud') }),
   })
 }
 </script>
 
 <template>
-  <ModalShell title="Estimate Normals" @close="emit('close')">
+  <ModalShell :title="t('normals.title')" @close="emit('close')">
     <NoSourceWarn v-if="!clouds.length" kind="cloud" />
     <template v-else>
-      <SettingsGroup title="Source">
+      <SettingsGroup :title="t('common.source')">
         <SourcePicker
           id="nrm-src"
           v-model="sourceId"
-          label="Cloud"
+          :label="t('common.cloud')"
           :items="clouds"
           :option-label="normalsOptionLabel"
-          hint="Adds a new cloud with normals; this one is left untouched."
+          :hint="t('normals.sourceHint')"
         />
       </SettingsGroup>
-      <SettingsStep step="1" title="Fit local planes" :effect="effects.fit">
-        <SettingsField label-for="nrm-k" hint="More is smoother and slower; fewer keeps sharp edges.">
+      <SettingsStep step="1" :title="t('normals.step.fit')" :effect="effects.fit">
+        <SettingsField label-for="nrm-k" :hint="t('normals.field.k.hint')">
           <template #label
-            ><FieldHelp op="estimate-normals" param="k" :value="settings.k" :default-value="NORMALS_DEFAULTS.k"
-              >Neighbours</FieldHelp
-            ></template
+            ><FieldHelp op="estimate-normals" param="k" :value="settings.k" :default-value="NORMALS_DEFAULTS.k">{{
+              t('normals.field.k.label')
+            }}</FieldHelp></template
           >
           <input id="nrm-k" v-model.number="settings.k" type="number" min="6" max="64" step="1" class="field-input" />
         </SettingsField>
       </SettingsStep>
-      <SettingsStep step="2" title="Orient" :effect="effects.orient">
+      <SettingsStep step="2" :title="t('normals.step.orient')" :effect="effects.orient">
         <SettingsField label-for="nrm-orient">
-          <template #label><FieldHelp op="estimate-normals" param="orient">Point normals face</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="estimate-normals" param="orient">{{ t('normals.field.orient.label') }}</FieldHelp></template
+          >
           <select id="nrm-orient" v-model="settings.orient" class="field-select">
-            <option value="auto">Automatic</option>
+            <option value="auto">{{ t('normals.field.orient.option.auto') }}</option>
             <option
               value="cameras"
               :disabled="!hasCameras"
-              :title="hasCameras ? null : 'Needs a sparse model (Reconstruct ▸ Sparse Model)'"
+              :title="hasCameras ? null : t('normals.field.orient.noCameras')"
             >
-              Towards the cameras
+              {{ t('normals.field.orient.option.cameras') }}
             </option>
-            <option value="up">Upwards (+Z)</option>
+            <option value="up">{{ t('normals.field.orient.option.up') }}</option>
             <option
               value="existing"
               :disabled="!source?.nrm"
-              :title="source?.nrm ? null : 'This cloud has no normals yet'"
+              :title="source?.nrm ? null : t('normals.field.orient.noNormals')"
             >
-              Keep existing side
+              {{ t('normals.field.orient.option.existing') }}
             </option>
           </select>
         </SettingsField>
       </SettingsStep>
     </template>
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button
-        class="btn btn-primary"
-        :disabled="!source || !(settings.k >= 6)"
-        :title="
-          !source
-            ? 'No dense cloud yet: build one with Reconstruct ▸ Dense Model, or import one'
-            : !(settings.k >= 6)
-              ? 'Use at least 6 neighbours'
-              : null
-        "
-        @click="run"
-      >
-        Estimate
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!!blocked" :title="blocked || null" @click="run">
+        {{ t('normals.run') }}
       </button>
     </template>
   </ModalShell>

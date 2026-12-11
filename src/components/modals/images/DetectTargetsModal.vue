@@ -10,6 +10,8 @@ import { TARGET_DEFAULTS } from '../../../core/defaults.user.js'
 import { detectTargetsEffects } from '../../../core/stepEffects/detectTargets.js'
 import { useDetectTargets, isTagKind } from '../../../composables/useDetectTargets.js'
 import { ARUCO_DICTIONARIES } from '../../../core/sfm/tags/aruco.js'
+import { t } from '../../../composables/useI18n.js'
+import I18nText from '../../I18nText.vue'
 
 // Detect Targets (Tools ▸ Images ▾): place the marks of GCPs with checkerboard mats where
 // the model expects them, or of AprilTags or ArUco markers anywhere (composables/useDetectTargets.js). The
@@ -43,6 +45,14 @@ const valid = computed(
       settings.value.minScore <= 1),
 )
 const runnable = computed(() => (tags.value ? planned.value?.counts.photos : planned.value?.counts.predictions) > 0)
+// Why Detect is greyed out.
+const blocked = computed(() =>
+  !valid.value
+    ? t('detectTargets.disabled.invalid')
+    : !runnable.value
+      ? t(tags.value ? 'detectTargets.disabled.noPhotos' : 'detectTargets.disabled.nothing')
+      : '',
+)
 
 function run() {
   dialog.remember()
@@ -51,33 +61,45 @@ function run() {
 </script>
 
 <template>
-  <ModalShell title="Detect Targets" @close="emit('close')">
+  <ModalShell :title="t('detectTargets.title')" @close="emit('close')">
     <template #actions>
       <SettingsPresetsMenu :dialog="dialog" />
     </template>
-    <p class="field-hint">
-      Finds the centre of each GCP's target in the photos and places the GCP's mark there, marked as detected. Check
-      them in <b>Edit GCPs</b>, then georeference again.
-    </p>
-    <SettingsStep step="1" title="Targets" :effect="effects.targets" :experimental="tags ? 'targetTags' : null">
+    <p class="field-hint"><I18nText k="detectTargets.intro" /></p>
+    <SettingsStep
+      step="1"
+      :title="t('detectTargets.step.targets')"
+      :effect="effects.targets"
+      :experimental="tags ? 'targetTags' : null"
+    >
       <SettingsField label-for="dt-kind">
-        <template #label><FieldHelp op="detect-targets" param="kind">Target type</FieldHelp></template>
+        <template #label
+          ><FieldHelp op="detect-targets" param="kind">{{ t('detectTargets.field.kind.label') }}</FieldHelp></template
+        >
         <select id="dt-kind" v-model="settings.kind" class="field-select">
-          <option value="checker">Checker mat</option>
-          <option value="apriltag">AprilTag 36h11</option>
-          <option value="aruco">ArUco</option>
+          <option value="checker">{{ t('detectTargets.field.kind.option.checker') }}</option>
+          <option value="apriltag">{{ t('detectTargets.field.kind.option.apriltag') }}</option>
+          <option value="aruco">{{ t('detectTargets.field.kind.option.aruco') }}</option>
         </select>
       </SettingsField>
       <SettingsField v-if="settings.kind === 'aruco'" label-for="dt-dict">
-        <template #label><FieldHelp op="detect-targets" param="arucoDict">Dictionary</FieldHelp></template>
+        <template #label
+          ><FieldHelp op="detect-targets" param="arucoDict">{{
+            t('detectTargets.field.arucoDict.label')
+          }}</FieldHelp></template
+        >
         <select id="dt-dict" v-model="settings.arucoDict" class="field-select">
           <option v-for="d in ARUCO_DICTIONARIES" :key="d" :value="d">{{ d.toUpperCase() }}</option>
         </select>
       </SettingsField>
       <SettingsField v-if="!tags" label-for="dt-size" unit="m">
         <template #label
-          ><FieldHelp op="detect-targets" param="sizeM" :value="settings.sizeM" :default-value="TARGET_DEFAULTS.sizeM"
-            >Target size</FieldHelp
+          ><FieldHelp
+            op="detect-targets"
+            param="sizeM"
+            :value="settings.sizeM"
+            :default-value="TARGET_DEFAULTS.sizeM"
+            >{{ t('detectTargets.field.sizeM.label') }}</FieldHelp
           ></template
         >
         <input
@@ -91,7 +113,7 @@ function run() {
         />
       </SettingsField>
     </SettingsStep>
-    <SettingsStep step="2" title="Where to look" :effect="effects.search">
+    <SettingsStep step="2" :title="t('detectTargets.step.search')" :effect="effects.search">
       <SettingsField v-if="!tags" label-for="dt-search" unit="px">
         <template #label
           ><FieldHelp
@@ -99,7 +121,7 @@ function run() {
             param="searchPx"
             :value="settings.searchPx"
             :default-value="TARGET_DEFAULTS.searchPx"
-            >Search radius</FieldHelp
+            >{{ t('detectTargets.field.searchPx.label') }}</FieldHelp
           ></template
         >
         <input
@@ -113,7 +135,7 @@ function run() {
         />
       </SettingsField>
     </SettingsStep>
-    <SettingsStep step="3" title="Marks" :effect="effects.marks">
+    <SettingsStep step="3" :title="t('detectTargets.step.marks')" :effect="effects.marks">
       <SettingsField v-if="!tags" label-for="dt-score">
         <template #label
           ><FieldHelp
@@ -121,7 +143,7 @@ function run() {
             param="minScore"
             :value="settings.minScore"
             :default-value="TARGET_DEFAULTS.minScore"
-            >Minimum score</FieldHelp
+            >{{ t('detectTargets.field.minScore.label') }}</FieldHelp
           ></template
         >
         <input
@@ -136,30 +158,19 @@ function run() {
       </SettingsField>
       <label v-if="tags" class="checkbox-row">
         <input v-model="settings.addMarkers" type="checkbox" class="checkbox" />
-        <FieldHelp op="detect-targets" param="addMarkers">Add markers for other tags</FieldHelp>
+        <FieldHelp op="detect-targets" param="addMarkers">{{ t('detectTargets.field.addMarkers.label') }}</FieldHelp>
       </label>
       <label class="checkbox-row">
         <input v-model="settings.replaceDetected" type="checkbox" class="checkbox" />
-        <FieldHelp op="detect-targets" param="replaceDetected">Replace earlier detections</FieldHelp>
+        <FieldHelp op="detect-targets" param="replaceDetected">{{
+          t('detectTargets.field.replaceDetected.label')
+        }}</FieldHelp>
       </label>
     </SettingsStep>
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button
-        class="btn btn-primary"
-        :disabled="!valid || !runnable"
-        :title="
-          !valid
-            ? 'Enter a target size above 0, a search radius of at least 5 px and a minimum score between 0 and 1'
-            : !runnable
-              ? tags
-                ? 'No photos to search'
-                : 'Nothing to look for: a GCP needs coordinates and a georeference, or marks in two photos'
-              : null
-        "
-        @click="run"
-      >
-        Detect targets
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!!blocked" :title="blocked || null" @click="run">
+        {{ t('detectTargets.run') }}
       </button>
     </template>
   </ModalShell>

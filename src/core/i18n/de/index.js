@@ -36,6 +36,13 @@ import settings from './settings.js'
 import sidebar from './sidebar.js'
 import view3d from './view3d.js'
 import sparse from './sparse.js'
+import gradualSelection from './gradualSelection.js'
+import normals from './normals.js'
+import cloudDistance from './cloudDistance.js'
+import decimateMesh from './decimateMesh.js'
+import reduceOverlap from './reduceOverlap.js'
+import smoothMesh from './smoothMesh.js'
+import detectTargets from './detectTargets.js'
 
 export default {
   about,
@@ -74,4 +81,11 @@ export default {
   sidebar,
   sparse,
   view3d,
+  gradualSelection,
+  normals,
+  cloudDistance,
+  decimateMesh,
+  reduceOverlap,
+  smoothMesh,
+  detectTargets,
 }

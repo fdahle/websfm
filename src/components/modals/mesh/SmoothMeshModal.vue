@@ -15,6 +15,7 @@ import { useSourcePick, meshOptionLabel } from '../../../composables/useSourcePi
 import { SMOOTH_MESH_DEFAULTS } from '../../../core/defaults.user.js'
 import { smoothMeshEffects, smoothMeshShorts } from '../../../core/stepEffects/smoothMesh.js'
 import { withShorts } from '../../../core/stepEffects/format.js'
+import { t } from '../../../composables/useI18n.js'
 
 // Smooth Mesh (Tools ▸ Mesh ▾) — Taubin λ/μ smoothing (core/products/meshEdit.js
 // `taubinSmooth`). Unlike repeated Laplacian smoothing it does not shrink the
@@ -40,6 +41,10 @@ const effects = computed(() =>
     smoothMeshShorts(settings.value, { triangles: source.value?.count ?? 0 }),
   ),
 )
+// Why Smooth is greyed out.
+const blocked = computed(() =>
+  !source.value ? t('smoothMesh.disabled.noSource') : !valid.value ? t('smoothMesh.disabled.invalid') : '',
+)
 
 function run() {
   const s = settings.value
@@ -47,7 +52,7 @@ function run() {
   emit('run', {
     sourceIds: [sourceId.value],
     settings: { iterations: s.iterations, lambda: s.lambda, mu: s.mu, fixBoundary: !!s.fixBoundary },
-    name: `${source.value?.name ?? 'Mesh'} (smoothed)`,
+    name: t('smoothMesh.resultName', { name: source.value?.name ?? t('smoothMesh.mesh') }),
   })
 }
 
@@ -57,32 +62,32 @@ provideStepLayout('smooth-mesh')
 </script>
 
 <template>
-  <ModalShell title="Smooth Mesh" @close="emit('close')">
+  <ModalShell :title="t('smoothMesh.title')" @close="emit('close')">
     <template #actions>
       <SettingsPresetsMenu :dialog="dialog" />
     </template>
     <NoSourceWarn v-if="!meshes.length" kind="mesh" />
     <template v-else>
-      <SettingsGroup title="Source">
+      <SettingsGroup :title="t('common.source')">
         <SourcePicker
           id="smooth-src"
           v-model="sourceId"
-          label="Mesh"
+          :label="t('smoothMesh.mesh')"
           :items="meshes"
           :option-label="meshOptionLabel"
-          hint="The result is a new mesh; this one is left untouched."
+          :hint="t('smoothMesh.sourceHint')"
         />
       </SettingsGroup>
 
-      <SettingsStep step="1" title="Smooth" :effect="effects.smooth" :more="2">
-        <SettingsField label-for="smooth-it" hint="Each pass removes finer noise; more passes also soften real edges.">
+      <SettingsStep step="1" :title="t('smoothMesh.step.smooth')" :effect="effects.smooth" :more="2">
+        <SettingsField label-for="smooth-it" :hint="t('smoothMesh.field.iterations.hint')">
           <template #label
             ><FieldHelp
               op="smooth-mesh"
               param="iterations"
               :value="settings.iterations"
               :default-value="SMOOTH_MESH_DEFAULTS.iterations"
-              >Iterations</FieldHelp
+              >{{ t('smoothMesh.field.iterations.label') }}</FieldHelp
             ></template
           >
           <input
@@ -95,7 +100,7 @@ provideStepLayout('smooth-mesh')
             class="field-input"
           />
         </SettingsField>
-        <SettingsField hint="Keeps the outline of an open surface (a terrain edge) where it is.">
+        <SettingsField :hint="t('smoothMesh.field.fixBoundary.hint')">
           <label class="checkbox-row"
             ><input v-model="settings.fixBoundary" type="checkbox" class="checkbox" />
             <FieldHelp
@@ -103,7 +108,7 @@ provideStepLayout('smooth-mesh')
               param="fixBoundary"
               :value="settings.fixBoundary"
               :default-value="SMOOTH_MESH_DEFAULTS.fixBoundary"
-              >Keep the boundary fixed</FieldHelp
+              >{{ t('smoothMesh.field.fixBoundary.label') }}</FieldHelp
             ></label
           >
         </SettingsField>
@@ -116,7 +121,7 @@ provideStepLayout('smooth-mesh')
                 param="lambda"
                 :value="settings.lambda"
                 :default-value="SMOOTH_MESH_DEFAULTS.lambda"
-                >λ (smooth)</FieldHelp
+                >{{ t('smoothMesh.field.lambda.label') }}</FieldHelp
               ></template
             >
             <input
@@ -129,11 +134,11 @@ provideStepLayout('smooth-mesh')
               class="field-input"
             />
           </SettingsField>
-          <SettingsField label-for="smooth-m" hint="Must be more negative than −λ, or the mesh shrinks.">
+          <SettingsField label-for="smooth-m" :hint="t('smoothMesh.field.mu.hint')">
             <template #label
-              ><FieldHelp op="smooth-mesh" param="mu" :value="settings.mu" :default-value="SMOOTH_MESH_DEFAULTS.mu"
-                >μ (inflate)</FieldHelp
-              ></template
+              ><FieldHelp op="smooth-mesh" param="mu" :value="settings.mu" :default-value="SMOOTH_MESH_DEFAULTS.mu">{{
+                t('smoothMesh.field.mu.label')
+              }}</FieldHelp></template
             >
             <input id="smooth-m" v-model.number="settings.mu" type="number" max="0" step="0.01" class="field-input" />
           </SettingsField>
@@ -143,20 +148,9 @@ provideStepLayout('smooth-mesh')
     <template #footer>
       <ShowAdvancedSettings />
 
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button
-        class="btn btn-primary"
-        :disabled="!source || !valid"
-        :title="
-          !source
-            ? 'No mesh yet: build one with Reconstruct ▸ Mesh, or import one'
-            : !valid
-              ? 'Needs at least 1 iteration, a smoothing weight above 0, and shrink compensation below minus that weight'
-              : null
-        "
-        @click="run"
-      >
-        Smooth
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!!blocked" :title="blocked || null" @click="run">
+        {{ t('smoothMesh.run') }}
       </button>
     </template>
   </ModalShell>

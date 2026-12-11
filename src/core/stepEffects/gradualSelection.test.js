@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { gradualSelectionEffects } from './gradualSelection.js'
+import { gradualSelectionEffects as effects } from './gradualSelection.js'
+import { renderAll } from '../i18n/index.js'
+
+// In English, as the dialog shows them.
+const gradualSelectionEffects = (s, project) => renderAll(effects(s, project))
 
 describe('gradualSelectionEffects', () => {
   it('words the selection while statistics load and after', () => {
@@ -11,6 +15,12 @@ describe('gradualSelectionEffects', () => {
     )
     expect(gradualSelectionEffects({ metric: 'angle', threshold: 2 }, { selected: 998, total: 1000 }).refine).toMatch(
       /^Too few points/,
+    )
+    expect(gradualSelectionEffects({ metric: 'angle', threshold: 1.5 }, { selected: 2, total: 1000 }).select).toBe(
+      '2 points with a triangulation angle below 1.5° are selected; 998 remain.',
+    )
+    expect(gradualSelectionEffects({ metric: 'error', threshold: 3 }, { error: 'worker failed' }).select).toBe(
+      'worker failed',
     )
   })
 })

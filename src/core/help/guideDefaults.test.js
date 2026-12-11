@@ -49,7 +49,8 @@ for (const file of vueFiles) {
 }
 
 // The labels a dialog gives option `id`: <option value="id">Label<, { id|value: 'id', label: 'Label' },
-// and a label from the catalogue, <option value="id">{{ t('area.key') }}<, as English words it.
+// and a label from the catalogue, <option value="id">{{ t('area.key') }}< or { id: 'id', label:
+// t('area.key') }, as English words it.
 function optionLabels(src, id) {
   const s = String(id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const q = typeof id === 'number' ? `'?${s}'?` : `'${s}'`
@@ -58,8 +59,14 @@ function optionLabels(src, id) {
     new RegExp(`(?:id|value):\\s*${q}\\s*,[^}]*?label:\\s*'([^']+)'`, 'g'),
     new RegExp(`label:\\s*'([^']+)'[^}]*?(?:id|value):\\s*${q}\\s*[,}]`, 'g'),
   ]
-  const keyed = new RegExp(`<option[^>]*\\bvalue="'?${s}'?"[^>]*>\\s*\\{\\{\\s*t\\('([^']+)'\\)\\s*\\}\\}\\s*<`, 'g')
-  const fromCatalog = [...src.matchAll(keyed)].map((m) => CATALOGS.en[m[1]]).filter((l) => typeof l === 'string')
+  const keyed = [
+    new RegExp(`<option[^>]*\\bvalue="'?${s}'?"[^>]*>\\s*\\{\\{\\s*t\\('([^']+)'\\)\\s*\\}\\}\\s*<`, 'g'),
+    new RegExp(`(?:id|value):\\s*${q}\\s*,[^}]*?label:\\s*t\\('([^']+)'\\)`, 'g'),
+  ]
+  const fromCatalog = keyed
+    .flatMap((re) => [...src.matchAll(re)])
+    .map((m) => CATALOGS.en[m[1]])
+    .filter((l) => typeof l === 'string')
   return [...res.flatMap((re) => [...src.matchAll(re)].map((m) => m[1].trim())), ...fromCatalog]
 }
 

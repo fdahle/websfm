@@ -9,6 +9,8 @@ import { REDUCE_OVERLAP_DEFAULTS } from '../../../core/defaults.user.js'
 import { isImageEnabled } from '../../../core/imageEnabled.js'
 import { overlapVisibility, chooseOverlapSubset } from '../../../core/sfm/reduceOverlap.js'
 import { reduceOverlapEffects } from '../../../core/stepEffects/reduceOverlap.js'
+import { t } from '../../../composables/useI18n.js'
+import I18nText from '../../I18nText.vue'
 
 // Reduce Overlap (Tools ▸ Images ▾): disable the photos of the main model that a
 // heavily overlapping block does not need for depth maps (core/sfm/reduceOverlap.js).
@@ -73,9 +75,17 @@ const toDisable = computed(() => (keep.value ? cameras.value.filter((c, i) => !k
 // A blank or out-of-range field would plan on nothing.
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    maxAngle: { label: 'Viewing angle', min: 10, max: 90 },
-    coverage: { label: 'Photos per point', min: 1, max: 20, integer: true },
+    maxAngle: { label: { key: 'reduceOverlap.field.maxAngle.label' }, min: 10, max: 90 },
+    coverage: { label: { key: 'reduceOverlap.field.coverage.label' }, min: 1, max: 20, integer: true },
   }),
+)
+// Why the run button is greyed out.
+const blocked = computed(() =>
+  !numbers.value.valid
+    ? t('common.invalidNumbers', { fields: numbers.value.invalid.map((f) => f.label) })
+    : toDisable.value.length
+      ? ''
+      : t('reduceOverlap.disabled.none'),
 )
 
 function run() {
@@ -89,12 +99,9 @@ function run() {
 </script>
 
 <template>
-  <ModalShell title="Reduce Overlap" @close="emit('close')">
-    <p class="field-hint">
-      Disables the photos of the main model that the depth maps do not need, keeping enough to see every part of the
-      surface. Their features, matches and poses stay; <b>Enable</b> in the image list brings any back.
-    </p>
-    <SettingsStep step="1" title="Which photos see each point" :effect="effects.visibility">
+  <ModalShell :title="t('reduceOverlap.title')" @close="emit('close')">
+    <p class="field-hint"><I18nText k="reduceOverlap.intro" /></p>
+    <SettingsStep step="1" :title="t('reduceOverlap.step.visibility')" :effect="effects.visibility">
       <SettingsField label-for="ro-angle" unit="°">
         <template #label
           ><FieldHelp
@@ -102,7 +109,7 @@ function run() {
             param="maxAngle"
             :value="settings.maxAngle"
             :default-value="REDUCE_OVERLAP_DEFAULTS.maxAngle"
-            >Viewing angle</FieldHelp
+            >{{ t('reduceOverlap.field.maxAngle.label') }}</FieldHelp
           ></template
         >
         <input
@@ -116,7 +123,7 @@ function run() {
         />
       </SettingsField>
     </SettingsStep>
-    <SettingsStep step="2" title="Photos kept per point" :effect="effects.coverage">
+    <SettingsStep step="2" :title="t('reduceOverlap.step.coverage')" :effect="effects.coverage">
       <SettingsField label-for="ro-coverage">
         <template #label
           ><FieldHelp
@@ -124,7 +131,7 @@ function run() {
             param="coverage"
             :value="settings.coverage"
             :default-value="REDUCE_OVERLAP_DEFAULTS.coverage"
-            >Photos per point</FieldHelp
+            >{{ t('reduceOverlap.field.coverage.label') }}</FieldHelp
           ></template
         >
         <input
@@ -139,14 +146,9 @@ function run() {
       </SettingsField>
     </SettingsStep>
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button
-        class="btn btn-primary"
-        :disabled="!numbers.valid || !toDisable.length"
-        :title="!numbers.valid ? numbers.reason : toDisable.length ? null : 'No photos to disable at this overlap'"
-        @click="run"
-      >
-        Disable {{ toDisable.length || '' }} {{ toDisable.length === 1 ? 'photo' : 'photos' }}
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!!blocked" :title="blocked || null" @click="run">
+        {{ t('reduceOverlap.run', { n: toDisable.length }) }}
       </button>
     </template>
   </ModalShell>

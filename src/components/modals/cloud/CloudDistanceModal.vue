@@ -10,6 +10,7 @@ import SourcePicker from '../ui/SourcePicker.vue'
 import { useSourcePick, referenceOptionLabel } from '../../../composables/useSourcePick.js'
 import { DISTANCE_DEFAULTS } from '../../../core/defaults.user.js'
 import { cloudDistanceEffects } from '../../../core/stepEffects/cloudDistance.js'
+import { t } from '../../../composables/useI18n.js'
 
 // Distance to Reference (Tools ▸ Point Cloud ▾) — per-point distance from a cloud to
 // another cloud (nearest point) or to a mesh (exact, to the nearest triangle)
@@ -32,7 +33,7 @@ const {
   item: reference,
   options: refChoices,
 } = useSourcePick(() => props.references, { exclude: sourceId })
-const unitLabel = computed(() => (source.value?.imported ? 'file units' : 'model units'))
+const unitLabel = computed(() => t(source.value?.imported ? 'cloudDistance.unit.file' : 'cloudDistance.unit.model'))
 const signable = computed(() => reference.value && (reference.value.kind === 'mesh' || !!reference.value.nrm))
 // What each step does (core/stepEffects/cloudDistance.js).
 const effects = computed(() =>
@@ -43,49 +44,55 @@ const effects = computed(() =>
     unit: unitLabel.value,
   }),
 )
+// Why Compute is greyed out.
+const blocked = computed(() =>
+  !source.value
+    ? t('cloudDistance.disabled.noSource')
+    : !reference.value
+      ? t('cloudDistance.disabled.noReference')
+      : '',
+)
 
 function run() {
   const s = settings.value
   emit('run', {
     sourceIds: [sourceId.value, referenceId.value],
     settings: { maxDistance: s.maxDistance > 0 ? s.maxDistance : 0, signed: !!s.signed && signable.value },
-    name: `${source.value?.name ?? 'Cloud'} (distance)`,
+    name: t('cloudDistance.resultName', { name: source.value?.name ?? t('common.cloud') }),
   })
 }
 </script>
 
 <template>
-  <ModalShell title="Distance to Reference" @close="emit('close')">
-    <WarnBox v-if="!clouds.length || !refChoices.length"
-      >Needs a dense cloud and another cloud or a mesh to measure against.</WarnBox
-    >
+  <ModalShell :title="t('cloudDistance.title')" @close="emit('close')">
+    <WarnBox v-if="!clouds.length || !refChoices.length">{{ t('cloudDistance.noSource') }}</WarnBox>
     <template v-else>
-      <SettingsGroup title="Source">
+      <SettingsGroup :title="t('common.source')">
         <SourcePicker
           id="dist-src"
           v-model="sourceId"
-          label="Measure"
+          :label="t('cloudDistance.source.measure')"
           :items="clouds"
-          hint="Every point of this cloud gets a distance."
+          :hint="t('cloudDistance.source.measureHint')"
         />
         <SourcePicker
           id="dist-ref"
           v-model="referenceId"
-          label="To"
+          :label="t('cloudDistance.source.to')"
           :items="refChoices"
           :option-label="referenceOptionLabel"
-          hint="A mesh gives exact surface distances; a cloud gives distance to its nearest point."
+          :hint="t('cloudDistance.source.toHint')"
         />
       </SettingsGroup>
-      <SettingsStep step="1" title="Find the nearest" :effect="effects.nearest">
-        <SettingsField label-for="dist-max" :unit="unitLabel" hint="0 = no limit.">
+      <SettingsStep step="1" :title="t('cloudDistance.step.nearest')" :effect="effects.nearest">
+        <SettingsField label-for="dist-max" :unit="unitLabel" :hint="t('cloudDistance.field.maxDistance.hint')">
           <template #label
             ><FieldHelp
               op="cloud-distance"
               param="maxDistance"
               :value="settings.maxDistance"
               :default-value="DISTANCE_DEFAULTS.maxDistance"
-              >Ignore beyond</FieldHelp
+              >{{ t('cloudDistance.field.maxDistance.label') }}</FieldHelp
             ></template
           >
           <input
@@ -98,50 +105,29 @@ function run() {
           />
         </SettingsField>
       </SettingsStep>
-      <SettingsStep step="2" title="Sign" :effect="effects.sign" :inactive="!signable">
-        <label
-          class="checkbox-row"
-          :title="
-            signable
-              ? null
-              : 'Needs a reference with normals: a mesh, or a cloud with normals (Tools ▸ Point Cloud ▸ Normals)'
-          "
+      <SettingsStep step="2" :title="t('cloudDistance.step.sign')" :effect="effects.sign" :inactive="!signable">
+        <label class="checkbox-row" :title="signable ? null : t('cloudDistance.field.signed.disabled')"
           ><input
             v-model="settings.signed"
             type="checkbox"
             class="checkbox"
             :disabled="!signable"
-            :title="
-              signable
-                ? null
-                : 'Needs a reference with normals: a mesh, or a cloud with normals (Tools ▸ Point Cloud ▸ Normals)'
-            "
+            :title="signable ? null : t('cloudDistance.field.signed.disabled')"
           />
           <FieldHelp
             op="cloud-distance"
             param="signed"
             :value="settings.signed"
             :default-value="DISTANCE_DEFAULTS.signed"
-            >Signed (above / below)</FieldHelp
+            >{{ t('cloudDistance.field.signed.label') }}</FieldHelp
           ></label
         >
       </SettingsStep>
     </template>
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button
-        class="btn btn-primary"
-        :disabled="!source || !reference"
-        :title="
-          !source
-            ? 'No dense cloud yet: build one with Reconstruct ▸ Dense Model, or import one'
-            : !reference
-              ? 'Choose a reference to measure against'
-              : null
-        "
-        @click="run"
-      >
-        Compute
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!!blocked" :title="blocked || null" @click="run">
+        {{ t('cloudDistance.run') }}
       </button>
     </template>
   </ModalShell>

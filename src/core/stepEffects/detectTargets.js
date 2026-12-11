@@ -1,6 +1,9 @@
 // What each step of Detect Targets does to this project (DetectTargetsModal.vue):
 // the target's size in these photos, where the search runs, and which marks it keeps.
-import { plural } from './format.js'
+// Each line is a message (core/i18n); its words are in core/i18n/<lang>/detectTargets.js.
+import { msg } from '../i18n/msg.js'
+
+const E = 'detectTargets.effect'
 
 // project: { halfPx (median half-size of the target in the photos, null without a
 // scale), predictions, photos, gcps (how many places, in how many photos, for how many
@@ -11,35 +14,28 @@ export function detectTargetsEffects(s, project = {}) {
   if (s.kind === 'apriltag' || s.kind === 'aruco') return tagEffects(s, project)
   const { halfPx = null, predictions = 0, photos = 0, gcps = 0, unplaced = 0 } = project
   const targets =
-    halfPx > 0
-      ? `Checker mats of ${s.sizeM} m, about ${Math.round(2 * halfPx)} px across in these photos.`
-      : 'Checker mats: the model has no scale, so a middle size is assumed; a georeference or scale bars size them.'
+    halfPx > 0 ? msg(`${E}.checker`, { size: s.sizeM, px: Math.round(2 * halfPx) }) : msg(`${E}.checkerUnscaled`)
   const search = !predictions
-    ? 'Nothing to look for: a GCP needs coordinates and a georeference, or marks in two photos.'
-    : `${plural(predictions, 'place')} in ${plural(photos, 'photo')} for ${plural(gcps, 'GCP')}, each searched ` +
-      `within ${s.searchPx} px of where the model puts it` +
-      (unplaced ? `; ${plural(unplaced, 'GCP')} without coordinates or two marks left out.` : '.')
-  const marks =
-    `A detection needs a score of ${s.minScore} or more; marks you placed stay` +
-    (s.replaceDetected ? ', earlier detections are replaced.' : ', and so do earlier detections.')
+    ? msg(`${E}.nothing`)
+    : msg(`${E}.search`, {
+        places: predictions,
+        photos,
+        gcps,
+        radius: s.searchPx,
+        unplaced: unplaced ? msg(`${E}.unplaced`, { n: unplaced }) : '',
+      })
+  const marks = msg(`${E}.marks`, { score: s.minScore, replace: replaceText(s) })
   return { targets, search, marks }
 }
 
+const replaceText = (s) => msg(s.replaceDetected ? `${E}.replace` : `${E}.keep`)
+
 function tagEffects(s, { photos = 0, gcps = 0, tagged = 0 }) {
-  const what = s.kind === 'aruco' ? `ArUco ${String(s.arucoDict).toUpperCase()} markers` : 'AprilTag 36h11 tags'
+  const what = s.kind === 'aruco' ? msg(`${E}.aruco`, { dict: String(s.arucoDict).toUpperCase() }) : msg(`${E}.april`)
   const targets = !gcps
-    ? `${what}; no GCPs yet, ` +
-      (s.addMarkers ? 'so each tag found becomes a marker.' : 'and new markers are off: nothing will be placed.')
-    : `${what}: a GCP stands for the tag with the number in its name ` +
-      `(${tagged} of ${plural(gcps, 'GCP')} ${tagged === 1 ? 'has' : 'have'} one).`
-  const search = photos
-    ? `Every tag in each of ${plural(photos, 'photo')}, the whole frame at full resolution; no model needed.`
-    : 'No photos to search.'
-  const marks =
-    'Marks you placed stay' +
-    (s.replaceDetected ? ', earlier detections are replaced' : ', and so do earlier detections') +
-    (s.addMarkers
-      ? '; a tag no GCP is named after becomes a marker "Tag N".'
-      : '; a tag no GCP is named after is left out.')
+    ? msg(s.addMarkers ? `${E}.tagsNoGcps` : `${E}.tagsNoGcpsOff`, { what })
+    : msg(`${E}.tagsGcps`, { what, tagged, gcps })
+  const search = photos ? msg(`${E}.tagsSearch`, { photos }) : msg(`${E}.noPhotos`)
+  const marks = msg(s.addMarkers ? `${E}.tagMarksAdd` : `${E}.tagMarksSkip`, { replace: replaceText(s) })
   return { targets, search, marks }
 }
