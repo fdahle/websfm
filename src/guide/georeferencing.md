@@ -67,8 +67,9 @@ Keep some as checkpoints for an honest accuracy test.
 
 **Import ▸ GCP File** reads a table of point names and coordinates, optionally with
 image marks (image name, pixel x/y). Check the columns it guessed before importing. It also
-reads GeoJSON, GeoPackage and Shapefile: points become GCPs, with their heights, and
-polygons a polygon layer in Reference Data; lines are left out. Pick a shapefile with its
+reads GeoJSON, GeoPackage and Shapefile: points become GCPs, with their heights,
+polygons a polygon layer and lines a line layer in Reference Data (roads, breaklines or
+contours from elsewhere, to compare with the model on the map). Pick a shapefile with its
 .dbf and .prj beside it, or as a .zip. The file's coordinate system is taken when it names
 one; otherwise pick it in the import dialog. To
 mark points, open an image and choose **Reconstruct ▸ Georeferencing ▸ Edit GCPs** (or **Edit

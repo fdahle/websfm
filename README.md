@@ -99,7 +99,7 @@ methods behind each stage.
 
 | Area | Highlights |
 | --- | --- |
-| **Import** | Photos, video (frames picked by camera motion and sharpness), masks, camera poses and calibration, GCPs and polygon layers (CSV, GeoJSON, GeoPackage, Shapefile), reference DEMs and orthophotos, point clouds and meshes; projects from COLMAP, Metashape, OpenSfM, OpenMVG, NVM and Bundler |
+| **Import** | Photos, video (frames picked by camera motion and sharpness), masks, camera poses and calibration, GCPs, polygon and line layers (CSV, GeoJSON, GeoPackage, Shapefile), reference DEMs and orthophotos, point clouds and meshes; projects from COLMAP, Metashape, OpenSfM, OpenMVG, NVM and Bundler |
 | **Alignment** | SIFT or learned detectors (ALIKED, DISK, SuperPoint); brute-force or LightGlue matching with RANSAC verification; incremental reconstruction with bundle adjustment and self-calibration, fisheye lenses included; the Workflow Builder runs the stages in one go, with quality gates between them |
 | **Georeferencing** | GCPs marked in the photos or on the map, or found automatically against a reference orthophoto or a free Sentinel-2 image; RTK and EXIF camera positions; scale bars; any CRS (proj4); DEM co-registration |
 | **Dense** | PatchMatch depth maps on the graphics card (WebGPU) or the CPU, fused into a dense point cloud |

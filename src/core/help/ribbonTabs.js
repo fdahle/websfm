@@ -361,7 +361,7 @@ export const TABS = [
           {
             id: 'import-gcps',
             guide: 'georeferencing',
-            tip: 'Ground control points or polygons, from a CSV, GeoJSON, GeoPackage or Shapefile',
+            tip: 'Ground control points, polygons or lines, from a CSV, GeoJSON, GeoPackage or Shapefile',
             label: 'GCP\nFile',
             icon: 'map-pin',
             aerialOnly: true,

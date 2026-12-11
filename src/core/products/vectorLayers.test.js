@@ -45,6 +45,14 @@ describe('vector layers', () => {
     expect(vectorMapLayers([{ ...imported, footprints: [...imported.footprints] }])[0].rev).not.toBe(layers[1].rev)
     const relinked = { ...imported, footprints: imported.footprints.map((fp) => ({ ...fp, imageId: 'img-1' })) }
     expect(vectorMapLayers([relinked])[0].rev.endsWith(':2')).toBe(true)
-    expect(layers[1].features()[0]).toMatchObject({ id: 'p', setId: 'i', setName: 'Site' })
+    expect(layers[1].features()[0]).toMatchObject({ id: 'p', setId: 'i', setName: 'Site', setSource: 'imported' })
+    expect(layers.map((l) => l.source)).toEqual(['computed', 'imported'])
+    // An imported line file is a line layer in Reference Data, not the footprint overlay.
+    const roads = { id: 'r', source: 'imported', kind: 'lines', footprints: [] }
+    expect([isFootprintSet(roads), vectorSection(roads), vectorMapLayers([roads])[0].kind]).toEqual([
+      false,
+      'reference',
+      'lines',
+    ])
   })
 })

@@ -17,7 +17,7 @@ export function vectorSection(set) {
 /** A set's id in the map's layer stack (mapOrder.js), beside `product:<product id>` and raster ids. */
 export const vectorLayerId = (setId) => `vector:${setId}`
 
-/** 'lines' (contours) or 'polygons' (an imported file). */
+/** 'lines' (contours, an imported line file) or 'polygons' (an imported polygon file, a search area). */
 export const vectorKind = (set) => (set.kind === 'lines' ? 'lines' : 'polygons')
 
 // A number per feature list, so `rev` names the list without holding it.
@@ -30,7 +30,7 @@ function listId(list) {
 
 /**
  * The layer sets that are on the map, as stack entries (bottom first, in list order):
- * { id, vector: true, kind, name, setId, opacity, rev, features() }. `features` is a
+ * { id, vector: true, kind, source, name, setId, opacity, rev, features() }. `features` is a
  * function so a deep watch on the entries never walks every coordinate; `rev` changes
  * when the feature list is replaced (a re-projection) or its image links change (an
  * imported polygon file links up later), and only then.
@@ -42,11 +42,12 @@ export function vectorMapLayers(sets) {
       id: vectorLayerId(s.id),
       vector: true,
       kind: vectorKind(s),
+      source: s.source,
       name: s.name,
       setId: s.id,
       opacity: s.opacity ?? 1,
       rev: `${listId(s.footprints)}:${s.footprints.reduce((n, fp) => n + (fp.imageId ? 1 : 0), 0)}`,
-      features: () => s.footprints.map((fp) => ({ ...fp, setId: s.id, setName: s.name })),
+      features: () => s.footprints.map((fp) => ({ ...fp, setId: s.id, setName: s.name, setSource: s.source })),
     }))
 }
 

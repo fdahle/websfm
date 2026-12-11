@@ -32,14 +32,15 @@ export function makeGcpFeature(g) {
 }
 
 export function makeFootprintFeature(fp) {
-  // A line layer's feature (a contour) is open paths, not a polygon.
+  // A line layer's feature (a contour, an imported line) is open paths, not a polygon.
   const f = new Feature({ geometry: fp.lines ? new MultiLineString(fp.lines) : new Polygon(fp.rings) })
   if (fp.lines) f.set('lineIndex', !!fp.index)
-  // Hover label: the image the polygon belongs to, else the layer name; a contour
-  // adds its height.
+  // Hover label: the image the polygon belongs to, else the layer name; a line its
+  // layer's name (an imported line its own), with its height when it has one.
+  const lineName = fp.setSource === 'imported' ? (fp.name ?? fp.setName) : (fp.setName ?? 'Contours')
   f.set(
     'footprintName',
-    fp.lines ? `${fp.setName ?? 'Contours'} · ${fp.level}` : (fp.imageName ?? fp.setName ?? fp.name),
+    fp.lines ? (fp.level != null ? `${lineName} · ${fp.level}` : lineName) : (fp.imageName ?? fp.setName ?? fp.name),
   )
   if (fp.imageId) f.set('imgId', fp.imageId)
   return f

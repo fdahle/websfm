@@ -245,6 +245,48 @@ export const useFootprintsStore = registerProjectStore(
       return set
     }
 
+    // Import a line file as ONE new line layer (given in `sourceCrs`). `lines`: core/io/
+    // geojson.js geoJsonToLines' [{ name, level, paths }], each path carried into the
+    // project CRS. `closing`: false when a polygon layer from the same file follows,
+    // which writes the import's closing line. → the number of lines added.
+    async function addLines(lines, sourceCrs, name = 'Imported lines', { closing = true } = {}) {
+      const projCrs = currentCrs.value
+      try {
+        await ensureProjection(sourceCrs)
+        await ensureProjection(projCrs)
+      } catch (err) {
+        log(`Line import failed: could not resolve the coordinate system (${err?.message ?? err})`, 'error', 'Import')
+        return 0
+      }
+      const footprints = lines.map((l) => ({
+        id: crypto.randomUUID(),
+        name: l.name ?? null,
+        level: l.level ?? null,
+        index: false,
+        lines: sourceCrs === projCrs ? l.paths : transformRings(l.paths, sourceCrs, projCrs),
+      }))
+      if (!footprints.length) return 0
+      sets.value.push({
+        id: crypto.randomUUID(),
+        name: uniqueSetName(name),
+        source: 'imported',
+        kind: 'lines',
+        sourceCrs,
+        createdAt: Date.now(),
+        visible: true,
+        footprints,
+      })
+      const count = (n, one, many) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`
+      const vertices = footprints.reduce((n, fp) => n + fp.lines.reduce((m, p) => m + p.length, 0), 0)
+      log(
+        `Lines imported: ${count(footprints.length, 'line', 'lines')}, ${count(vertices, 'vertex', 'vertices')} (from ${sourceCrs})`,
+        closing ? 'success' : 'info',
+        'Import',
+      )
+      await save()
+      return footprints.length
+    }
+
     // Resolve usable intrinsics for a pose, preferring its matched image's sensor
     // and falling back to a sole sensor, then to a caller-supplied manual override
     // { focal(px), width, height }. Returns { focal(px), cx, cy, width, height } or
@@ -639,6 +681,7 @@ export const useFootprintsStore = registerProjectStore(
       addFootprints,
       addSearchArea,
       addLineSet,
+      addLines,
       computeFootprints,
       resolveIntrinsics,
       removeSet,

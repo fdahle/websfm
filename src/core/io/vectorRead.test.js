@@ -3,6 +3,7 @@ import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { groupRings, prjEpsg, readDbf, readGeoPackage, readShapefile, readWkb, shapefileParts } from './vectorRead.js'
 import { vectorsToShapefiles, writeGeoPackage } from './vectorFormats.js'
+import { classifyFeatures, geoJsonToLines } from './geojson.js'
 
 // fixtures/: written by GDAL 3.13 (ogr2ogr, ghcr.io/osgeo/gdal:ubuntu-small-3.13.0) from
 // two small GeoJSON files made for these tests, in EPSG:25832:
@@ -11,7 +12,10 @@ import { vectorsToShapefiles, writeGeoPackage } from './vectorFormats.js'
 //               at 500010.5 5400020.25 101.75 and "Größe" at 500030 5400040 99.5);
 //   areas.*     the same polygons as a shapefile: ESRI WKT .prj without an EPSG code,
 //               a Latin-1 table named only by its language driver byte (no .cpg);
-//   gcps.*      the points as a PointZ shapefile, its table ISO-8859-1 by its .cpg.
+//   gcps.*      the points as a PointZ shapefile, its table ISO-8859-1 by its .cpg;
+//   roads.*     lines as a PolyLineZ shapefile, UTF-8 by its .cpg, fields `name` and
+//               `ELEV`: "Hauptstraße" (3 vertices, Z 0, no ELEV), "Höhenlinie 412" (two
+//               parts, Z and ELEV 412.5), "Bruchkante" (Z 98.25, no ELEV).
 const fixture = (name) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)))
 const text = (name) => new TextDecoder().decode(fixture(name))
 
@@ -236,5 +240,30 @@ describe('prjEpsg', () => {
   it('names no CRS for a projection it does not know, not even its geographic one', () => {
     expect(prjEpsg('PROJCS["Local_Grid",GEOGCS["GCS_WGS_1984"],PROJECTION["Transverse_Mercator"]]')).toBe(null)
     expect(prjEpsg('')).toBe(null)
+  })
+})
+
+describe('a line shapefile from GDAL', () => {
+  it('imports as lines with their names, parts and heights', () => {
+    const read = readShapefile({
+      shp: fixture('roads.shp'),
+      dbf: fixture('roads.dbf'),
+      prj: text('roads.prj'),
+      cpg: text('roads.cpg'),
+    })
+    expect(read.crs).toBe('EPSG:25832')
+    const parsed = classifyFeatures(read.features, read.crs)
+    expect(parsed).toMatchObject({ kind: 'lines', hasLines: true })
+    const lines = geoJsonToLines(parsed.features, 'name')
+    expect(lines.map((l) => [l.name, l.level, l.paths.map((p) => p.length)])).toEqual([
+      ['Hauptstraße', null, [3]],
+      ['Höhenlinie 412', 412.5, [2, 3]],
+      ['Bruchkante', 98.25, [2]],
+    ])
+    expect(lines[0].paths[0]).toEqual([
+      [X, Y],
+      [X + 50.5, Y + 20],
+      [X + 80, Y + 60.25],
+    ])
   })
 })

@@ -71,7 +71,9 @@ export function hoverText(feature, unaligned) {
   return gcpName
     ? `${feature.get('gcpRole') === 'marker' ? 'Marker' : 'GCP'}: ${gcpName}`
     : fpName
-      ? `Footprint: ${fpName}`
+      ? feature.get('lineIndex') != null
+        ? fpName // a line (contour, imported line): its own label
+        : `Footprint: ${fpName}`
       : poseName
         ? `Camera: ${poseName}`
         : unaligned
@@ -96,7 +98,8 @@ export function linkedImageOf(feature, images) {
  * (blue), imported (purple), or the sparse model on the model map (purple). Image
  * GPS circles are drawn only for images without a camera position. A layer switched
  * off in the ribbon leaves the legend too. `footprints` is the footprint overlay;
- * `vectorLayers` the vector layers in the stack ([{ kind: 'lines' | 'polygons' }]).
+ * `vectorLayers` the vector layers in the stack ([{ kind: 'lines' | 'polygons', source }]):
+ * contours from the DEM read "Contours", an imported line file "Lines".
  */
 export function mapLegend({
   gpsImages = [],
@@ -124,6 +127,8 @@ export function mapLegend({
   }
   if (showFootprints && footprints.length) out.push({ kind: 'footprint', label: 'Footprint' })
   if (vectorLayers.some((l) => l.kind === 'polygons')) out.push({ kind: 'footprint', label: 'Polygons' })
-  if (vectorLayers.some((l) => l.kind === 'lines')) out.push({ kind: 'contour', label: 'Contours' })
+  const lines = vectorLayers.filter((l) => l.kind === 'lines')
+  if (lines.some((l) => l.source !== 'imported')) out.push({ kind: 'contour', label: 'Contours' })
+  if (lines.some((l) => l.source === 'imported')) out.push({ kind: 'contour', label: 'Lines' })
   return out
 }

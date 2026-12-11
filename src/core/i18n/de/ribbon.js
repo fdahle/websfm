@@ -190,7 +190,7 @@ export default {
     },
     'import-gcps': {
       label: 'GCP-\nDatei',
-      tip: 'GCPs oder Polygone aus einer CSV-, GeoJSON-, GeoPackage- oder Shapefile-Datei',
+      tip: 'GCPs, Polygone oder Linien aus einer CSV-, GeoJSON-, GeoPackage- oder Shapefile-Datei',
     },
     'import-raster': {
       label: 'Referenz-\nDEM / Ortho',

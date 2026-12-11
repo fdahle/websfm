@@ -23,6 +23,14 @@ describe('detectFileKind', () => {
     expect(detectFileKind(text, 'fp.geojson')).toEqual({ kind: 'footprint', confidence: 'high' })
   })
 
+  it('routes a GeoJSON of lines to the layer import, and lines with points to the GCP one', () => {
+    const line = '{"type":"Feature","geometry":{"type":"LineString","coordinates":[[0,0],[1,1]]},"properties":{}}'
+    const point = '{"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]},"properties":{}}'
+    const fc = (...f) => `{"type":"FeatureCollection","features":[${f.join(',')}]}`
+    expect(detectFileKind(fc(line), 'roads.geojson')).toEqual({ kind: 'footprint', confidence: 'high' })
+    expect(detectFileKind(fc(line, point), 'both.geojson')).toEqual({ kind: 'gcp', confidence: 'high' })
+  })
+
   it('detects a GCP file by pixel-observation columns', () => {
     const text = 'name,x,y,z,image,col,row\nA,1,2,3,img.jpg,100,200'
     expect(detectFileKind(text)).toEqual({ kind: 'gcp', confidence: 'high' })

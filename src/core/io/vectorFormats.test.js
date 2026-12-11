@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
 import { gpkgGeometry, gpkgTableName, vectorsToDxf, vectorsToShapefiles, writeGeoPackage } from './vectorFormats.js'
+import { geoJsonToLines, polygonSetToGeoJson } from './geojson.js'
+import { readGeoPackage, readShapefile } from './vectorRead.js'
 
 // The files read back by their specifications: the Shapefile's records and index, its
 // dBASE table, the GeoPackage's tables and geometry blobs, the DXF's entities.
@@ -303,5 +305,63 @@ describe('GeoPackage', () => {
     } finally {
       db.close()
     }
+  })
+})
+
+describe('an imported line layer', () => {
+  // Written as the export writes it, read back by the import (core/io/vectorRead.js):
+  // the names, heights and vertices of the lines come back as they went out.
+  const set = {
+    name: 'roads',
+    source: 'imported',
+    kind: 'lines',
+    footprints: [
+      {
+        name: 'B 27',
+        level: null,
+        lines: [
+          [
+            [X, Y],
+            [X + 50, Y + 20],
+            [X + 80, Y + 60],
+          ],
+        ],
+      },
+      {
+        name: 'Höhenweg',
+        level: 412.5,
+        lines: [
+          [
+            [X + 10, Y + 10],
+            [X + 20, Y + 30],
+          ],
+        ],
+      },
+    ],
+  }
+  const want = set.footprints.map((fp) => [fp.name, fp.level, fp.lines])
+  const got = (features) => geoJsonToLines(features, 'name').map((l) => [l.name, l.level, l.paths])
+
+  it('comes back from a Shapefile with its names and heights', () => {
+    const files = vectorsToShapefiles(polygonSetToGeoJson(set), { base: 'roads' })
+    const part = (ext) => files.find((f) => f.name === `roads.${ext}`).data
+    const { features } = readShapefile({ shp: part('shp'), dbf: part('dbf'), cpg: 'UTF-8' })
+    expect(got(features)).toEqual(want)
+  })
+
+  it('comes back from a GeoPackage with its names and heights', async () => {
+    const sqlite3 = await sqlite3InitModule({ print: () => {}, printErr: () => {} })
+    const bytes = writeGeoPackage(sqlite3, polygonSetToGeoJson(set), { table: 'roads' })
+    const [layer] = readGeoPackage(sqlite3, bytes)
+    expect(got(layer.features)).toEqual(want)
+  })
+
+  it('leaves contours without a name column', () => {
+    const contours = { ...set, source: 'computed', footprints: set.footprints.map((fp) => ({ ...fp, level: 400 })) }
+    const files = vectorsToShapefiles(polygonSetToGeoJson(contours), { base: 'c' })
+    expect(readDbf(files.find((f) => f.name === 'c.dbf').data).fields.map((f) => f.name)).toEqual([
+      'elevation',
+      'index',
+    ])
   })
 })

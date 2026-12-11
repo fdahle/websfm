@@ -35,13 +35,14 @@ import { pluralize } from '../core/textFormat.js'
 // The dropped/picked-file import funnel, lifted out of App.vue. It drives the
 // import-related modals (all state lives in useModalsStore, pulled in here) and
 // commits parsed data through the injected store actions. Injected deps:
-//   addGcps, addFootprints, importSensors, addPoses — store actions
+//   addGcps, addFootprints, addLines, importSensors, addPoses — store actions
 //   activateTab(id) — switch the active tab (to 'map' after a spatial import)
 // `cameraPickMode` is returned so the Ribbon command dispatch (still in App.vue)
 // can hint the file-picker mode before opening the hidden <input>.
 export function useImportRouting({
   addGcps,
   addFootprints,
+  addLines,
   importSensors,
   addPoses,
   addFiducialObs,
@@ -103,9 +104,9 @@ export function useImportRouting({
   // sensor | pose | null, set before opening the file picker (by the command dispatch).
   const cameraPickMode = ref(null)
 
-  // ── Import (GCPs / footprints) ──────────────────────────────────────────────────
+  // ── Import (GCPs / vector layers) ───────────────────────────────────────────────
   // A delimited text file is always GCPs. A GeoJSON file is routed by geometry:
-  // point features → GCP import, polygon features → footprint import.
+  // point features → GCP import, polygon and line features → the layer import.
   // `declared` = the user already said this is a GCP file (a Ribbon command or
   // the kind chooser), so the modal shows a correction link instead of asking.
   // `siblings`: the files picked or dropped with it (a shapefile's .dbf, .prj and .cpg).
@@ -135,21 +136,15 @@ export function useImportRouting({
   }
 
   // Features classified by geometry (core/io/geojson.js classifyFeatures): polygons
-  // open the polygon-layer import, points the GCP import, both for a mixed file.
+  // and lines open the layer import, points the GCP import, both for a mixed file.
   // `sourceCrs` null: the file names none we know, so the dialog starts from the
   // project CRS.
   function routeFeatures(parsed, fileName) {
-    if (parsed.lines)
-      log(
-        `${fileName}: ${pluralize(parsed.lines, 'line feature')} left out: only points (as GCPs) and polygons are imported`,
-        'warn',
-        'Import',
-      )
     if (parsed.kind === 'empty') {
-      log(`${fileName}: no point or polygon features to import`, 'warn', 'Import')
+      log(`${fileName}: no point, line or polygon features to import`, 'warn', 'Import')
       return
     }
-    if (parsed.kind === 'polygons' || parsed.kind === 'mixed') {
+    if (parsed.hasPolygons || parsed.hasLines) {
       footprintImportData.value = {
         features: parsed.features,
         propertyKeys: parsed.propertyKeys,
@@ -158,7 +153,7 @@ export function useImportRouting({
       }
       footprintImportOpen.value = true
     }
-    if (parsed.kind === 'points' || parsed.kind === 'mixed') {
+    if (parsed.hasPoints) {
       const nameKey = guessNameKey(parsed.propertyKeys)
       gcpImportGeojson.value = geoJsonToGcps(parsed.features, nameKey)
       gcpImportCrs.value = parsed.sourceCrs
@@ -750,13 +745,17 @@ export function useImportRouting({
     showGcps?.()
   }
 
-  async function onFootprintImport({ footprints: parsed, sourceCrs, name }) {
+  // The layer import (FootprintImportModal): a polygon layer and a line layer, as the
+  // file holds them, named after the file; with both, the line layer says so.
+  async function onFootprintImport({ footprints: parsed, lines = [], sourceCrs, name }) {
     footprintImportOpen.value = false
     footprintImportData.value = null
     // Name the imported set after the file (strip extension) so the sidebar row
     // is recognisable; the store falls back to a generic label if absent.
     const setName = name ? name.replace(/\.[^.]+$/, '') : undefined
-    await addFootprints(parsed, sourceCrs, setName)
+    const lineName = setName && parsed.length ? `${setName} (lines)` : setName
+    if (lines.length) await addLines(lines, sourceCrs, lineName, { closing: !parsed.length })
+    if (parsed.length) await addFootprints(parsed, sourceCrs, setName)
     activateTab('map')
   }
 

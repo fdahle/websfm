@@ -212,10 +212,13 @@ export function vectorsToShapefiles(fc, { base = 'vectors', prj = null } = {}) {
   }
   if (lines.length) {
     const path = (f) => [f.geometry.coordinates.map((c) => [c[0], c[1]])]
+    // Imported lines carry a name; contours have none, and get no name column.
+    const named = lines.some((f) => f.properties?.name != null)
     add(
       polygons.length ? `${base}_lines` : base,
       shpFiles(lines, SHP_POLYLINE, path),
       dbfFile(lines, [
+        ...(named ? [{ name: 'name', type: 'C', length: 254, value: (f) => f.properties?.name ?? null }] : []),
         { name: 'elevation', type: 'N', length: 20, decimals: 6, value: (f) => f.properties?.elevation ?? null },
         { name: 'index', type: 'L', length: 1, value: (f) => f.properties?.index ?? null },
       ]),
@@ -374,16 +377,16 @@ export function writeGeoPackage(sqlite3, fc, { table = 'vectors', srs = null, de
     }
     if (polygons.length || !lines.length)
       layer(table, 'POLYGON', polygons, [['name', 'TEXT']], (f) => [f.properties?.name ?? null])
+    // Imported lines carry a name; contours have none, and get no name column.
+    const named = lines.some((f) => f.properties?.name != null)
     if (lines.length)
       layer(
         polygons.length ? `${table}_lines` : table,
         'LINESTRING',
         lines,
-        [
-          ['elevation', 'DOUBLE'],
-          ['index', 'BOOLEAN'],
-        ],
+        [...(named ? [['name', 'TEXT']] : []), ['elevation', 'DOUBLE'], ['index', 'BOOLEAN']],
         (f) => [
+          ...(named ? [f.properties?.name ?? null] : []),
           Number.isFinite(f.properties?.elevation) ? f.properties.elevation : null,
           f.properties?.index == null ? null : f.properties.index ? 1 : 0,
         ],

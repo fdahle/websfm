@@ -7,6 +7,8 @@ import {
   guessNameKey,
   geoJsonToGcps,
   geoJsonToFootprints,
+  geoJsonToLines,
+  classifyFeatures,
 } from './geojson.js'
 
 const pointFeature = (coords, props = {}) => ({
@@ -192,6 +194,13 @@ describe('geoJsonToGcps', () => {
   it('sets z to null when there is no third coordinate', () => {
     const gcps = geoJsonToGcps([pointFeature([1, 2])], null)
     expect(gcps[0].z).toBeNull()
+  })
+})
+
+describe('geoJsonToGcps reads no value as none', () => {
+  it('keeps a null or empty accuracy empty, not 0', () => {
+    const [g] = geoJsonToGcps([pointFeature([1, 2, null], { name: 'A', accuracyZ: null, accuracyX: '' })], 'name')
+    expect([g.z, g.accuracyZ, g.accuracyX]).toEqual([null, null, null])
   })
 })
 
@@ -399,5 +408,222 @@ describe('posesToGeoJson', () => {
     const parsed = parseGeoJson(JSON.stringify(posesToGeoJson(poses, { crs: 'EPSG:32632' })))
     expect(parsed.sourceCrs).toBe('EPSG:32632')
     expect(guessNameKey(Object.keys(parsed.features[0].properties))).toBe('name')
+  })
+})
+
+const lineFeature = (coords, props = {}) => ({
+  type: 'Feature',
+  geometry: { type: 'LineString', coordinates: coords },
+  properties: props,
+})
+
+describe('classifyFeatures with lines', () => {
+  const poly = polyFeature([
+    [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 0],
+    ],
+  ])
+  const line = lineFeature([
+    [0, 0],
+    [5, 5],
+  ])
+
+  it('names a file of lines alone "lines"', () => {
+    const r = classifyFeatures([line, line], 'EPSG:25832')
+    expect(r).toMatchObject({ kind: 'lines', hasLines: true, hasPoints: false, hasPolygons: false })
+  })
+
+  it('names lines with points or polygons "mixed", and says which it holds', () => {
+    expect(classifyFeatures([line, pointFeature([1, 2])], null)).toMatchObject({
+      kind: 'mixed',
+      hasPoints: true,
+      hasLines: true,
+      hasPolygons: false,
+    })
+    expect(classifyFeatures([line, poly], null)).toMatchObject({ kind: 'mixed', hasPolygons: true, hasLines: true })
+  })
+
+  it('finds a GeoJSON of lines by its content', () => {
+    expect(looksLikeGeoJson('roads.txt', JSON.stringify(line))).toBe(true)
+  })
+})
+
+describe('geoJsonToLines', () => {
+  it('keeps a MultiLineString as one line with its parts, named by the name field', () => {
+    const f = {
+      type: 'Feature',
+      properties: { name: 'Weg' },
+      geometry: {
+        type: 'MultiLineString',
+        coordinates: [
+          [
+            [0, 0],
+            [1, 1],
+          ],
+          [
+            [2, 2],
+            [3, 3],
+            [4, 2],
+          ],
+        ],
+      },
+    }
+    const [l] = geoJsonToLines([f, pointFeature([9, 9])], 'name')
+    expect(l.name).toBe('Weg')
+    expect(l.paths).toEqual([
+      [
+        [0, 0],
+        [1, 1],
+      ],
+      [
+        [2, 2],
+        [3, 3],
+        [4, 2],
+      ],
+    ])
+  })
+
+  it('takes the height from a height property, whatever its case', () => {
+    const [a, b] = geoJsonToLines(
+      [
+        lineFeature(
+          [
+            [0, 0],
+            [1, 1],
+          ],
+          { ELEV: 120 },
+        ),
+        lineFeature(
+          [
+            [0, 0],
+            [1, 1],
+          ],
+          { Elevation: '125.5' },
+        ),
+      ],
+      null,
+    )
+    expect([a.level, b.level]).toEqual([120, 125.5])
+  })
+
+  it('takes the height from the Z all vertices share, and none when they differ', () => {
+    const [flat, sloped] = geoJsonToLines(
+      [
+        lineFeature([
+          [0, 0, 340],
+          [1, 1, 340],
+        ]),
+        lineFeature([
+          [0, 0, 340],
+          [1, 1, 341],
+        ]),
+      ],
+      null,
+    )
+    expect(flat.level).toBe(340)
+    expect(sloped.level).toBeNull()
+    const [zero] = geoJsonToLines(
+      [
+        lineFeature([
+          [0, 0, 0],
+          [1, 1, 0],
+        ]),
+      ],
+      null,
+    )
+    expect(zero.level).toBeNull() // 2D lines written as 3D
+    expect(flat.paths[0]).toEqual([
+      [0, 0],
+      [1, 1],
+    ])
+  })
+
+  it('reads an empty height property as no height, not 0', () => {
+    const line = (props) =>
+      lineFeature(
+        [
+          [0, 0, 7],
+          [1, 1, 7],
+        ],
+        props,
+      )
+    const [a, b] = geoJsonToLines([line({ elev: null }), line({ elev: '' })], null)
+    expect([a.level, b.level]).toEqual([7, 7])
+    const [c] = geoJsonToLines(
+      [
+        lineFeature(
+          [
+            [0, 0],
+            [1, 1],
+          ],
+          { elev: null },
+        ),
+      ],
+      null,
+    )
+    expect(c.level).toBeNull()
+  })
+
+  it('drops a part of fewer than two vertices, and a line with no part left', () => {
+    const lines = geoJsonToLines(
+      [
+        lineFeature([[0, 0]]),
+        lineFeature([
+          [0, 0],
+          [null, 1],
+          [2, 2],
+        ]),
+      ],
+      null,
+    )
+    expect(lines).toHaveLength(1)
+    expect(lines[0].name).toBe('Line 1')
+    expect(lines[0].paths).toEqual([
+      [
+        [0, 0],
+        [2, 2],
+      ],
+    ])
+  })
+
+  it('round-trips an imported line layer through the GeoJSON export', () => {
+    const set = {
+      name: 'roads',
+      source: 'imported',
+      kind: 'lines',
+      footprints: [
+        {
+          id: 'a',
+          name: 'B 27',
+          level: null,
+          lines: [
+            [
+              [0, 0],
+              [10, 5],
+            ],
+          ],
+        },
+        {
+          id: 'b',
+          name: 'Contour',
+          level: 350,
+          lines: [
+            [
+              [1, 1],
+              [2, 2],
+            ],
+          ],
+        },
+      ],
+    }
+    const parsed = parseGeoJson(JSON.stringify(polygonSetToGeoJson(set, { crs: 'EPSG:25832' })))
+    expect(parsed).toMatchObject({ kind: 'lines', sourceCrs: 'EPSG:25832' })
+    const back = geoJsonToLines(parsed.features, 'name')
+    expect(back.map((l) => [l.name, l.level, l.paths])).toEqual(
+      set.footprints.map((fp) => [fp.name, fp.level, fp.lines]),
+    )
   })
 })

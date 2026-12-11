@@ -192,6 +192,41 @@ describe('feature factories ↔ readers', () => {
     expect(hoverText(loose, false)).toBe('Footprint: Blocks')
   })
 
+  it('a line is named by its layer (an imported one by itself), with its height when it has one', () => {
+    const path = [
+      [
+        [0, 0],
+        [1, 1],
+      ],
+    ]
+    const contour = makeFootprintFeature({ lines: path, level: 350, name: '350', setName: 'Contours 1 m' })
+    expect(hoverText(contour, false)).toBe('Contours 1 m · 350')
+    const road = makeFootprintFeature({
+      lines: path,
+      level: null,
+      name: 'B 27',
+      setName: 'roads',
+      setSource: 'imported',
+    })
+    expect(hoverText(road, false)).toBe('B 27')
+    const elev = makeFootprintFeature({
+      lines: path,
+      level: 120,
+      name: 'Höhe',
+      setName: 'roads',
+      setSource: 'imported',
+    })
+    expect(hoverText(elev, false)).toBe('Höhe · 120')
+    const unnamed = makeFootprintFeature({
+      lines: path,
+      level: null,
+      name: null,
+      setName: 'roads',
+      setSource: 'imported',
+    })
+    expect(hoverText(unnamed, false)).toBe('roads')
+  })
+
   it('a pose links its image and keeps its source (imported by default)', () => {
     const f = makePoseFeature({ x: 1, y: 2, imageId: 'a', imageName: 'A.jpg' })
     expect(f.get('imgId')).toBe('a')
@@ -267,6 +302,18 @@ describe('mapLegend', () => {
     })
     expect(legend.map((e) => e.label)).toEqual(['Image GPS', 'Camera (EXIF)', 'GCP', 'Check point', 'Contours'])
     expect(legend.find((e) => e.label === 'Camera (EXIF)').kind).toBe('pose-exif')
+  })
+
+  it('names contours and imported lines apart', () => {
+    const labels = (vectorLayers) => mapLegend({ vectorLayers }).map((e) => e.label)
+    expect(labels([{ kind: 'lines', source: 'imported' }])).toEqual(['Lines'])
+    expect(labels([{ kind: 'lines', source: 'computed' }])).toEqual(['Contours'])
+    expect(
+      labels([
+        { kind: 'lines', source: 'computed' },
+        { kind: 'lines', source: 'imported' },
+      ]),
+    ).toEqual(['Contours', 'Lines'])
   })
 
   it('leaves out what a ribbon toggle hides, and what is not there', () => {

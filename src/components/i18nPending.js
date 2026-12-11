@@ -47,7 +47,6 @@ export const I18N_PENDING = [
   'src/components/modals/images/ReseauModal.vue',
   'src/components/modals/import/FeatureImportModal.vue',
   'src/components/modals/import/FiducialImportModal.vue',
-  'src/components/modals/import/FootprintImportModal.vue',
   'src/components/modals/import/GcpImportModal.vue',
   'src/components/modals/import/ImportCloudModal.vue',
   'src/components/modals/import/ImportKindModal.vue',

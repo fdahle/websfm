@@ -268,7 +268,7 @@ function openImageWithResiduals(imageId) {
 
 // ── Vector sets (image footprints, contour lines, imported polygon files) ──────────
 const footprintsStore = useFootprintsStore()
-const { addFootprints, computeFootprints } = footprintsStore
+const { addFootprints, addLines, computeFootprints } = footprintsStore
 // ── Sensors (shared intrinsics) ───────────────────────────────────────────────────
 // Project-scoped, but restored/cleared manually (must precede images — its EXIF
 // auto-grouping watcher reacts to the image list).
@@ -724,6 +724,7 @@ const {
 } = useImportRouting({
   addGcps,
   addFootprints,
+  addLines,
   importSensors,
   addPoses,
   addFiducialObs: addFiducialObservations,

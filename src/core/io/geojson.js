@@ -1,9 +1,10 @@
 // GeoJSON import parsing (and the polygon-layer export, its inverse).
 //
 // A GeoJSON file can carry Point/MultiPoint features (which we import as Ground
-// Control Points) or Polygon/MultiPolygon features (which we import as image
-// footprints). This module classifies a file by geometry type and converts
-// features into the raw shapes the GCP / footprint importers consume.
+// Control Points), Polygon/MultiPolygon features (a polygon layer, linked to images
+// by name when it holds footprints) and LineString/MultiLineString features (a line
+// layer). This module classifies a file by geometry type and converts features into
+// the raw shapes the GCP and layer importers consume.
 //
 // Like gcp.js, this module is CRS-agnostic: it returns numbers in the file's own
 // coordinates. The caller transforms them from the chosen source CRS into the
@@ -12,6 +13,7 @@
 
 const POINT_TYPES = new Set(['Point', 'MultiPoint'])
 const POLY_TYPES = new Set(['Polygon', 'MultiPolygon'])
+const LINE_TYPES = new Set(['LineString', 'MultiLineString'])
 
 // Property keys we prefer when guessing the name / image-name field.
 const NAME_KEYS = ['name', 'id', 'image', 'img', 'photo', 'file', 'filename', 'label', 'title']
@@ -35,13 +37,13 @@ function featuresOf(geojson) {
 }
 
 // Parse + classify a GeoJSON file.
-// Returns { kind: 'points'|'polygons'|'mixed'|'empty', features, sourceCrs, propertyKeys, lines }.
+// Returns classifyFeatures' result.
 export function parseGeoJson(text) {
   let data
   try {
     data = JSON.parse(text)
   } catch {
-    return { kind: 'empty', features: [], sourceCrs: 'EPSG:4326', propertyKeys: [], lines: 0 }
+    return classifyFeatures([], 'EPSG:4326')
   }
   return classifyFeatures(featuresOf(data), readCrs(data) || 'EPSG:4326')
 }
@@ -49,30 +51,29 @@ export function parseGeoJson(text) {
 /**
  * Features of any vector file (GeoJSON, or a GeoPackage or Shapefile read by
  * core/io/vectorRead.js) classified by geometry: points go to the GCP import, polygons
- * to a polygon layer. `lines` counts the line features, which neither takes.
- * → { kind: 'points'|'polygons'|'mixed'|'empty', features, sourceCrs, propertyKeys, lines }
+ * and lines to the layer import (a polygon layer, a line layer). `kind` names the one
+ * geometry the file holds, or 'mixed' for more than one.
+ * → { kind: 'points'|'polygons'|'lines'|'mixed'|'empty', hasPoints, hasPolygons,
+ *     hasLines, features, sourceCrs, propertyKeys }
  */
 export function classifyFeatures(all, sourceCrs) {
   const features = all.filter((f) => f?.geometry?.type)
   let hasPoints = false
-  let hasPolys = false
-  let lines = 0
+  let hasPolygons = false
+  let hasLines = false
   const keys = new Set()
 
   for (const f of features) {
     const t = f.geometry.type
     if (POINT_TYPES.has(t)) hasPoints = true
-    else if (POLY_TYPES.has(t)) hasPolys = true
-    else if (t === 'LineString' || t === 'MultiLineString') lines++
+    else if (POLY_TYPES.has(t)) hasPolygons = true
+    else if (LINE_TYPES.has(t)) hasLines = true
     for (const k of Object.keys(f.properties || {})) keys.add(k)
   }
 
-  let kind = 'empty'
-  if (hasPoints && hasPolys) kind = 'mixed'
-  else if (hasPoints) kind = 'points'
-  else if (hasPolys) kind = 'polygons'
-
-  return { kind, features, sourceCrs, propertyKeys: [...keys], lines }
+  const held = [hasPoints && 'points', hasPolygons && 'polygons', hasLines && 'lines'].filter(Boolean)
+  const kind = held.length > 1 ? 'mixed' : (held[0] ?? 'empty')
+  return { kind, hasPoints, hasPolygons, hasLines, features, sourceCrs, propertyKeys: [...keys] }
 }
 
 // Quick check used by the import router to decide whether a file is GeoJSON
@@ -80,7 +81,9 @@ export function classifyFeatures(all, sourceCrs) {
 export function looksLikeGeoJson(fileName, text) {
   if (/\.(geojson|json)$/i.test(fileName || '')) return true
   const head = text.slice(0, 2000)
-  return /"type"\s*:\s*"(FeatureCollection|Feature|Point|MultiPoint|Polygon|MultiPolygon)"/.test(head)
+  return /"type"\s*:\s*"(FeatureCollection|Feature|Point|MultiPoint|Polygon|MultiPolygon|LineString|MultiLineString)"/.test(
+    head,
+  )
 }
 
 // Pick the best name property from the available keys (case-insensitive).
@@ -98,7 +101,9 @@ function nameFrom(props, nameKey, fallback) {
   return v != null && v !== '' ? String(v) : fallback
 }
 
+// A finite number, or null: null, '' and booleans are no value (Number() reads them as 0 or 1).
 function num(v) {
+  if (v == null || v === '' || typeof v === 'boolean') return null
   const n = Number(v)
   return Number.isFinite(n) ? n : null
 }
@@ -164,11 +169,51 @@ export function geoJsonToFootprints(features, nameKey) {
   return footprints
 }
 
+// Property names a line's height goes by (contours from GDAL, QGIS, ArcGIS), compared
+// as propertyCI compares them.
+const LEVEL_KEYS = ['elevation', 'elev', 'level', 'height', 'contour', 'z', 'hoehe', 'höhe']
+
+// Convert LineString/MultiLineString features into raw lines (file's own coords).
+// Shape: { name, level, paths: [[ [x,y], ... ], ...] }, one entry per feature (a
+// MultiLineString keeps its parts together). `level` is the feature's height: a
+// height property, else the Z all its vertices share (a 3D contour), else null. A
+// shared Z of 0 is no height: tools that write 2D lines as 3D fill Z with 0.
+export function geoJsonToLines(features, nameKey) {
+  const lines = []
+  let i = 0
+  for (const f of features) {
+    const t = f.geometry?.type
+    if (!LINE_TYPES.has(t)) continue
+    const parts = t === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates
+    const zs = new Set()
+    const paths = (parts || [])
+      .map((part) =>
+        (part || []).flatMap((c) => {
+          const x = num(c?.[0]),
+            y = num(c?.[1])
+          if (x == null || y == null) return []
+          zs.add(num(c?.[2]))
+          return [[x, y]]
+        }),
+      )
+      .filter((path) => path.length >= 2)
+    if (!paths.length) continue
+    i++
+    const [z] = zs.size === 1 && !zs.has(0) ? [...zs] : [null]
+    lines.push({
+      name: nameFrom(f.properties, nameKey, `Line ${i}`),
+      level: num(propertyCI(f.properties, LEVEL_KEYS)) ?? z,
+      paths,
+    })
+  }
+  return lines
+}
+
 // A polygon layer (useFootprintsStore set) → a GeoJSON FeatureCollection, one
 // Polygon feature per footprint (outer ring + holes, each ring closed), named by its
 // image so a re-import links the polygons back up (geoJsonToFootprints reads `name`).
-// A line layer (contours) writes LineStrings with their `elevation` and `index`, as
-// the contour download does.
+// A line layer writes LineStrings: contours with their `elevation` and `index`, as
+// the contour download does; imported lines with their `name` and `elevation`.
 // Coordinates are the stored ones (the project CRS), named in the legacy `crs`
 // member as the contour export does — the import reads it to seed its CRS picker.
 // With `reproject` ([x, y] → [longitude, latitude]) they are WGS 84 instead, as
@@ -184,7 +229,10 @@ export function polygonSetToGeoJson(set, { crs = null, reproject = null } = {}) 
     .flatMap((fp) =>
       fp.lines.map((path) => ({
         type: 'Feature',
-        properties: { elevation: fp.level ?? null, index: !!fp.index },
+        properties:
+          set.source === 'imported'
+            ? { name: fp.name ?? null, elevation: fp.level ?? null }
+            : { elevation: fp.level ?? null, index: !!fp.index },
         geometry: { type: 'LineString', coordinates: path.map(xy) },
       })),
     )

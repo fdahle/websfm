@@ -44,7 +44,7 @@ product or an imported raster is open in front.
 | Import ▸ Features | Image Fiducials | Fiducial marks measured on each film scan, from a CSV or text file. | [Film Scans & Fiducials](../src/guide/film-fiducials.md) |
 | Import ▸ Features | Keypoints | Keypoints from text or CSV files: another detector's, or the CSV this project's export writes. | [Import Keypoints & Matches](../src/guide/import-features.md) |
 | Import ▸ Features | Matches | Matches from text or CSV files: another matcher's, or the CSV this project's export writes. | [Import Keypoints & Matches](../src/guide/import-features.md) |
-| Import ▸ Ground Control | GCP File | Ground control points or polygons, from a CSV, GeoJSON, GeoPackage or Shapefile. Aerial projects only. | [Georeferencing & Scale](../src/guide/georeferencing.md) |
+| Import ▸ Ground Control | GCP File | Ground control points, polygons or lines, from a CSV, GeoJSON, GeoPackage or Shapefile. Aerial projects only. | [Georeferencing & Scale](../src/guide/georeferencing.md) |
 | Import ▸ Reference Data | Reference DEM / Ortho | A DEM or orthophoto to compare with, find GCPs in, or co-register to. | [Co-register DEM](../src/guide/coregister-dem.md) |
 | Import ▸ Reference Data | Point Cloud / Mesh | A point cloud or mesh from another tool, to edit, mesh, compare or align with. | [Distance to Reference](../src/guide/cloud-distance.md) |
 | Import ▸ Interoperability | WebSfM Project | Another WebSfM project's photos, features and matches, into this one. | [Import Project](../src/guide/import-project.md) |

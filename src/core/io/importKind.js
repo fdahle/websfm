@@ -53,8 +53,9 @@ export function detectFileKind(text, fileName = '') {
   if (looksLikeXyzText(text)) return { kind: 'cloud', confidence: 'low' }
   if (looksLikeGeoJson(fileName, text)) {
     const parsed = parseGeoJson(text)
-    // points/mixed are handled by the GCP importer, polygons by the footprint one.
-    return { kind: parsed.kind === 'polygons' ? 'footprint' : 'gcp', confidence: 'high' }
+    // points (alone or with more) are handled by the GCP importer, polygons and lines
+    // by the layer one.
+    return { kind: parsed.kind === 'polygons' || parsed.kind === 'lines' ? 'footprint' : 'gcp', confidence: 'high' }
   }
 
   const rows = parseRows(text, sniffDelimiter(text))
