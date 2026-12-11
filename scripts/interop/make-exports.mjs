@@ -32,7 +32,16 @@ import {
 } from '../../src/core/io/colmapModel.js'
 import { deflateTile } from '../../src/workers/deflateTile.js'
 import { makePinholeToMark } from '../../src/core/sfm/displayFrame.js'
-import { fitMetashapeFrame, metashapeCameraFrames, buildMetashapeXml } from '../../src/core/io/metashapeXml.js'
+import {
+  fitMetashapeFrame,
+  metashapeCameraFrames,
+  buildMetashapeXml,
+  metashapeGeoFrame,
+  WGS84_WKT,
+} from '../../src/core/io/metashapeXml.js'
+import { buildMetricFrame } from '../../src/core/products/localFrame.js'
+import { applySimilarity } from '../../src/core/products/georef.js'
+import proj4 from 'proj4'
 import { writeColmapDatabase, imageIdsToPairId } from '../../src/core/io/colmapDatabase.js'
 import { meshToGlbParts, meshExportShift } from '../../src/core/products/exporters.js'
 import { memoryLodReader, lodToTiles, exportOrigin } from '../../src/core/lod/tiles3d.js'
@@ -483,6 +492,142 @@ expected.colmap = {
     height: H,
     labels: camsM.map((c) => c.label),
     probes,
+    fitRmsPx: fit.rmsPx,
+  }
+}
+
+// ── Metashape XML, georeferenced: a nadir block in UTM 32N with GCPs, as the export
+// writes a project in a projected CRS (composables/exports/metashape.js): the model in
+// the local metric frame the georeference is fitted in (core/products/localFrame.js,
+// `sim.local`), the chunk in WGS 84 geocentric (metashapeGeoFrame), the GCPs' surveyed
+// coordinates as marker references in longitude, latitude and ellipsoidal height. West
+// of the central meridian, where the grid's scale (0.99964) and convergence (about
+// −0.6°) would show in every check if the frame were wrong. The surveyed coordinates
+// are a few cm off the true points: that is WebSfM's residual. Two GCPs are control,
+// three checkpoints, written with their reference off as the export writes them (a
+// control marker's estimate in Metashape leans on its reference, by the accuracies); a
+// checkpoint's error in Metashape must be WebSfM's residual. ──
+{
+  const W = 4032,
+    H = 3024
+  const Km = { fx: 3000, fy: 3000, cx: 2015.5 + 12.3, cy: 1511.5 - 8.7 }
+  const dist = { k1: -0.08, k2: 0.05, k3: -0.01, p1: 0.0005, p2: -0.0003 }
+  const toMark = makePinholeToMark({ K: Km, dist })
+  const fit = fitMetashapeFrame(toMark, Km, W, H)
+  const utm = '+proj=utm +zone=32 +datum=WGS84 +units=m +no_defs'
+  const toLonLat = (xy) => proj4(utm, 'EPSG:4326', xy)
+  const fromLonLat = (ll) => proj4('EPSG:4326', utm, ll)
+  const local = buildMetricFrame(toLonLat, 440000, 5400000, { radius: 100 })
+  const sim = {
+    scale: 1,
+    R: [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ],
+    t: [0, 0, 0],
+    local,
+  }
+  const toGrid = (p) => applySimilarity(sim, p)
+  const geo = metashapeGeoFrame({ toLonLat, fromLonLat, sim }) // heights ellipsoidal: none shifted
+  const lonLatH = (p) => geo.toGeodetic(toGrid(p))
+  const ground = 200
+  // Nadir cameras (x east, y south, z down), tilted a little, 120 m above the ground.
+  const rot = (ax, a) => {
+    const c = Math.cos(a),
+      s = Math.sin(a)
+    return ax === 'x'
+      ? [
+          [1, 0, 0],
+          [0, c, -s],
+          [0, s, c],
+        ]
+      : [
+          [c, -s, 0],
+          [s, c, 0],
+          [0, 0, 1],
+        ]
+  }
+  const mul3 = (A, B) => A.map((r) => [0, 1, 2].map((j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]))
+  const nadir = [
+    [1, 0, 0],
+    [0, -1, 0],
+    [0, 0, -1],
+  ]
+  const camsG = [
+    [-30, -20, 0.02, 0.1],
+    [30, -20, -0.03, 0.05],
+    [-30, 20, 0.01, -0.08],
+    [30, 20, -0.02, 0],
+  ].map(([dx, dy, tilt, kappa], i) => {
+    const R = mul3(rot('x', tilt), mul3(rot('z', kappa), nadir))
+    const C = [dx, dy, ground + 120 + i * 0.5]
+    return { label: `geo_${i}`, R, t: mulv(R, C).map((v) => -v), C }
+  })
+  const frames = metashapeCameraFrames(camsG, sim, applySimilarity, geo)
+  const project = (X) =>
+    camsG.map((c) => {
+      const p = mulv(c.R, X).map((v, k) => v + c.t[k])
+      const m = toMark(Km.fx * (p[0] / p[2]) + Km.cx, Km.fy * (p[1] / p[2]) + Km.cy)
+      return [m.x, m.y]
+    })
+  // Ground points every camera sees, and the survey's offsets in the frame (m).
+  const points = [
+    [-25, -15, ground + 1.2],
+    [24, -16, ground - 0.8],
+    [-22, 17, ground + 2.5],
+    [26, 14, ground],
+    [1, -2, ground + 0.4],
+  ]
+  const offsets = [
+    [0.03, -0.02, 0.05],
+    [-0.015, 0.01, -0.04],
+    [0.0, 0.025, 0.02],
+    [0.02, 0.02, -0.01],
+    [0, 0, 0],
+  ]
+  const gcps = points.map((X, i) => ({
+    label: `gcp_${i}`,
+    X,
+    pixels: project(X),
+    surveyed: X.map((v, k) => v + offsets[i][k]),
+  }))
+  const markers = gcps.map((g, id) => {
+    const [x, y, z] = lonLatH(g.surveyed)
+    return {
+      id,
+      label: g.label,
+      reference: { x, y, z, sxy: 0.02, sz: 0.03, enabled: id < 2 },
+      locations: g.pixels.map(([px, py], cameraId) => ({ cameraId, x: px, y: py })),
+    }
+  })
+  await writeFile(
+    join(out, 'metashape-georef.xml'),
+    buildMetashapeXml({
+      sensors: [{ id: 0, label: 'drone', type: 'frame', width: W, height: H, calibration: fit.calibration }],
+      cameras: camsG.map((c, i) => ({ id: i, label: c.label, sensorId: 0, transform: frames.transforms[i] })),
+      markers,
+      chunk: frames.chunk,
+      wkt: WGS84_WKT,
+      label: 'georef',
+    }),
+  )
+  expected.metashapeGeo = {
+    file: 'metashape-georef.xml',
+    width: W,
+    height: H,
+    labels: camsG.map((c) => c.label),
+    // Where each camera is, and where WebSfM sees each GCP's true point in every photo.
+    centres: camsG.map((c) => lonLatH(c.C)),
+    gcps: gcps.map((g, i) => ({
+      label: g.label,
+      check: i >= 2,
+      true: lonLatH(g.X),
+      surveyed: lonLatH(g.surveyed),
+      pixels: g.pixels,
+    })),
+    // The grid's scale at the block: what a wrong frame would leave in the checks.
+    gridScale: local.k,
     fitRmsPx: fit.rmsPx,
   }
 }

@@ -14,8 +14,12 @@ import {
   metashapeCameraFrames,
   buildMetashapeXml,
   WGS84_WKT,
+  metashapeGeoFrame,
+  geodeticToGeocentric,
 } from './metashapeXml.js'
 import { opkMatrix } from '../footprint.js'
+import { buildMetricFrame } from '../products/localFrame.js'
+import { applySimilarity } from '../products/georef.js'
 import { makePinholeToMark } from '../sfm/displayFrame.js'
 import { distortionOf } from '../sfm/distortion.js'
 
@@ -356,5 +360,81 @@ describe('writing Metashape XML', () => {
     const back = readMetashapeXml(xml).chunks[0]
     expect(back.crs.local).toBe(true)
     expect(back.cameras[0]).toMatchObject({ label: 'a&b', transform: transforms[0] })
+  })
+})
+
+describe('metashapeGeoFrame', () => {
+  // A vector in the export frame, turned into geocentric axes as metashapeCameraFrames
+  // turns a camera (ENU at the place, then enuToFrame), must be the geocentric
+  // difference of its two ends: a camera's axes are then where its rays really go.
+  // West of UTM 32N's central meridian the grid's convergence is about −0.6° and its
+  // scale 0.99964, so a frame that took grid axes or grid metres would be centimetres off.
+  const utm = '+proj=utm +zone=32 +datum=WGS84 +units=m +no_defs'
+  const toLonLat = (xy) => proj4(utm, 'EPSG:4326', xy)
+  const fromLonLat = (ll) => proj4('EPSG:4326', utm, ll)
+  const WGS = { a: 6378137, f: 1 / 298.257223563 }
+  const I = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ]
+  const enu = (lon, lat) => {
+    const r = Math.PI / 180,
+      so = Math.sin(lon * r),
+      co = Math.cos(lon * r),
+      sa = Math.sin(lat * r),
+      ca = Math.cos(lat * r)
+    return [
+      [-so, co, 0],
+      [-sa * co, -sa * so, ca],
+      [ca * co, ca * so, sa],
+    ]
+  }
+  const mulv = (A, v) => A.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2])
+  const Tm = (A) => A[0].map((_, j) => A.map((r) => r[j]))
+
+  function worstMiss(sim, toGrid, points, rays) {
+    const geo = metashapeGeoFrame({ toLonLat, fromLonLat, sim })
+    const ecef = (p) => geodeticToGeocentric(geo.toGeodetic(toGrid(p)), WGS)
+    let worst = 0
+    for (const p of points)
+      for (const d of rays) {
+        const [lon, lat] = geo.toGeodetic(toGrid(p))
+        // export-frame axes → ENU (enuToFrame transposed) → geocentric (ENU rows transposed)
+        const turned = mulv(Tm(enu(lon, lat)), mulv(Tm(geo.enuToFrame(lon, lat)), d))
+        const q = p.map((v, k) => v + d[k])
+        const want = ecef(q).map((v, k) => v - ecef(p)[k])
+        worst = Math.max(worst, Math.hypot(...turned.map((v, k) => v - want[k])))
+      }
+    return worst
+  }
+  const rays = [
+    [25, 15, -120],
+    [-30, 20, -118],
+    [0, 0, -120],
+  ]
+
+  it('turns a local metric frame (sim.local) to the ground within 0.1 mm over 120 m', () => {
+    const local = buildMetricFrame(toLonLat, 440000, 5400000, { radius: 200 })
+    const sim = { scale: 1, R: I, t: [0, 0, 0], local }
+    const cams = [
+      [-30, -20, 320],
+      [40, 25, 321],
+    ]
+    expect(worstMiss(sim, (p) => applySimilarity(sim, p), cams, rays)).toBeLessThan(1e-4)
+  })
+
+  it('turns grid axes by the convergence at each place, so a grid frame holds in direction', () => {
+    // Without a local frame the export frame is the grid itself: its axes are the grid's
+    // (convergence), its metres the grid's (scale k horizontally only), so a ray misses
+    // by its horizontal length times (1/k − 1) — about 1 cm at 30 m here — but not by
+    // the convergence, which would be 0.3 m.
+    const cams = [
+      [440000 - 30, 5400000 - 20, 320],
+      [440000 + 40, 5400000 + 25, 321],
+    ]
+    const miss = worstMiss(null, (p) => p, cams, rays)
+    expect(miss).toBeLessThan(0.03)
+    expect(miss).toBeGreaterThan(0.005) // the grid's scale is there, as the frame says
   })
 })

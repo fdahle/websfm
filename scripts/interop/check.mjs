@@ -459,6 +459,41 @@ if (process.env.METASHAPE_PYTHON) {
     console.log(
       `  metashape-cameras.xml: ${ms.cameras} cameras in Metashape ${ms.version}; ${ms.projections} projections within ${ms.maxPx.toExponential(1)} px of WebSfM's (lens fit ${m.fitRmsPx.toExponential(1)} px RMS)`,
     )
+    // Georeferenced: a wrong frame (grid metres taken for ground metres, the convergence
+    // left out or turned the wrong way) moves the cameras or the points by centimetres
+    // and the projections by tenths of a pixel to pixels.
+    const g = exp.metashapeGeo,
+      mg = ms.geo
+    check(mg, 'Metashape: the georeferenced document was not checked')
+    if (g && mg) {
+      check(mg.crs === 'WGS 84', `Metashape: the georeferenced chunk is in ${mg.crs}, expected WGS 84`)
+      check(
+        mg.cameras === g.labels.length,
+        `Metashape: ${mg.cameras} of ${g.labels.length} georeferenced cameras placed`,
+      )
+      check(mg.centreMaxM <= 1e-4, `Metashape: a camera sits ${mg.centreMaxM} m from where WebSfM puts it`)
+      const gtol = Math.max(0.01, 4 * g.fitRmsPx)
+      check(
+        mg.maxPx <= gtol,
+        `Metashape: a GCP projects ${mg.maxPx} px from where WebSfM sees it (tolerance ${gtol} px)`,
+      )
+      check(
+        mg.control + mg.checks === g.gcps.length && mg.checks === g.gcps.filter((x) => x.check).length,
+        `Metashape: ${mg.control} control and ${mg.checks} check markers, expected ${g.gcps.length} with ${g.gcps.filter((x) => x.check).length} checks`,
+      )
+      check(
+        mg.referenceMaxM <= 1e-4,
+        `Metashape: a marker's reference is ${mg.referenceMaxM} m from the surveyed point`,
+      )
+      check(
+        mg.errorVsResidualMaxM <= 1e-3,
+        `Metashape: a checkpoint's error differs from WebSfM's residual by ${mg.errorVsResidualMaxM} m`,
+      )
+      console.log(
+        `  ${g.file}: WGS 84, ${mg.cameras} cameras within ${mg.centreMaxM.toExponential(1)} m, ${mg.projections} GCP projections within ${mg.maxPx.toExponential(1)} px; ` +
+          `${mg.checks} checkpoint errors equal WebSfM's residuals within ${mg.errorVsResidualMaxM.toExponential(1)} m (grid scale ${g.gridScale.toFixed(5)})`,
+      )
+    }
   }
 }
 

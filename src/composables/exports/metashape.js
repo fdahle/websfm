@@ -9,6 +9,7 @@ import { isGroundControl } from '../../core/io/gcp.js'
 import {
   fitMetashapeFrame,
   metashapeCameraFrames,
+  metashapeGeoFrame,
   buildMetashapeXml,
   WGS84_WKT,
   LOCAL_WKT,
@@ -38,8 +39,6 @@ export function createMetashapeExport({
   log,
   projectBase,
 }) {
-  const rad = Math.PI / 180
-
   async function doExportMetashape({ fileName } = {}) {
     const cloud = sparseCloud()
     const cameras = cloud?.cameras
@@ -130,31 +129,16 @@ export function createMetashapeExport({
       const datum = resolved?.verticalDatum ?? 'unknown'
       const shift = await heightShifter(datum, 'ellipsoidal').catch(() => null)
       if (!shift) notes.push(`heights written as they are (${datum}), not converted to ellipsoidal`)
-      toWgs = ([x, y, z], shiftOf = shift) => {
-        const [lon, lat] = transform([x, y], crs, 'EPSG:4326')
-        return [lon, lat, z * unit + (shiftOf ? shiftOf(lon, lat) : 0)]
-      }
       // East/north/up at a place → the export frame's axes: the grid's convergence
       // there, or, in a local tangent frame, the convergence at its origin.
-      const gridRotation = (lon, lat) => {
-        const [x, y] = transform([lon, lat], 'EPSG:4326', crs)
-        const [x2, y2] = transform([lon, lat + 1e-5], 'EPSG:4326', crs)
-        const g = -Math.atan2(x2 - x, y2 - y)
-        return [
-          [Math.cos(g), -Math.sin(g), 0],
-          [Math.sin(g), Math.cos(g), 0],
-          [0, 0, 1],
-        ]
-      }
-      let enuToFrame = gridRotation
-      if (sim.local) {
-        const [lon0, lat0] = transform([sim.local.e0, sim.local.n0], crs, 'EPSG:4326')
-        const G0 = gridRotation(lon0, lat0)
-        const E0 = enuRows(lon0, lat0)
-        const fixed = mul(G0, E0) // geocentric → local frame axes
-        enuToFrame = (lon, lat) => mul(fixed, T(enuRows(lon, lat)))
-      }
-      geo = { toGeodetic: (p) => toWgs(p), enuToFrame, metresPerUnit: unit }
+      geo = metashapeGeoFrame({
+        toLonLat: (xy) => transform(xy, crs, 'EPSG:4326'),
+        fromLonLat: (ll) => transform(ll, 'EPSG:4326', crs),
+        sim,
+        metresPerUnit: unit,
+        heightShift: shift,
+      })
+      toWgs = geo.toWgs
     }
     const frames = metashapeCameraFrames(
       out.map((o) => o.cam),
@@ -232,21 +216,5 @@ export function createMetashapeExport({
     )
   }
 
-  // Rows: east, north, up at (lon°, lat°) in geocentric axes.
-  function enuRows(lon, lat) {
-    const so = Math.sin(lon * rad),
-      co = Math.cos(lon * rad),
-      sa = Math.sin(lat * rad),
-      ca = Math.cos(lat * rad)
-    return [
-      [-so, co, 0],
-      [-sa * co, -sa * so, ca],
-      [ca * co, ca * so, sa],
-    ]
-  }
-
   return { doExportMetashape }
 }
-
-const mul = (A, B) => A.map((r) => B[0].map((_, j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]))
-const T = (A) => A[0].map((_, j) => A.map((r) => r[j]))

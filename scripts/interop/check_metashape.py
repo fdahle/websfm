@@ -50,7 +50,80 @@ for m in chunk.markers:
     markerWorst = max(markerWorst, sum((pos[k] - X[k]) ** 2 for k in range(3)) ** 0.5)
     markers += 1
 s = chunk.sensors[0]
+
+# The georeferenced document (expected.json ▸ metashapeGeo): a chunk in WGS 84 with
+# GCPs as markers with references. Each camera's centre against where WebSfM puts it,
+# each GCP's true point through Metashape's camera.project against WebSfM's pixel, each
+# marker's reference against the surveyed point, and each checkpoint's error
+# (reference minus estimate, east/north/up) against WebSfM's residual (reference minus
+# the true point). A control marker's estimate leans on its reference, so only its
+# reference is compared.
+geo = None
+g = json.load(open(os.path.join(out, 'expected.json'))).get('metashapeGeo')
+if g:
+    gpaths = []
+    for label in g['labels']:
+        p = os.path.join(work, label + '.jpg')
+        Image.new('L', (g['width'], g['height']), 128).save(p, quality=50)
+        gpaths.append(p)
+    gc = doc.addChunk()
+    gc.addPhotos(gpaths)
+    gfile = os.path.join(out, g['file'])
+    gc.importCameras(gfile, format=Metashape.CamerasFormatXML)
+    gc.importMarkers(gfile)
+    crs, M = gc.crs, gc.transform.matrix
+    to_ecef = lambda lonlath: crs.unproject(Metashape.Vector(lonlath))
+    gbyLabel = {c.label: c for c in gc.cameras}
+    centreWorst, gcams, gworst, gn = 0.0, 0, 0.0, 0
+    for k, label in enumerate(g['labels']):
+        cam = gbyLabel.get(label)
+        if cam is None or cam.transform is None:
+            missing.append(f'georef {label}')
+            continue
+        gcams += 1
+        centreWorst = max(centreWorst, (M.mulp(cam.center) - to_ecef(g['centres'][k])).norm())
+        for gp in g['gcps']:
+            q = cam.project(M.inv().mulp(to_ecef(gp['true'])))
+            u, v = gp['pixels'][k]
+            gworst = max(gworst, ((q.x - u) ** 2 + (q.y - v) ** 2) ** 0.5)
+            gn += 1
+    byName = {m.label: m for m in gc.markers}
+    errWorst, refWorst, control, checks, errors = 0.0, 0.0, 0, 0, []
+    for gp in g['gcps']:
+        m = byName.get(gp['label'])
+        if m is None or m.position is None or m.reference.location is None:
+            missing.append(f"georef marker {gp['label']}")
+            continue
+        if m.reference.enabled == gp['check']:
+            missing.append(f"georef marker {gp['label']}: reference {'on' if m.reference.enabled else 'off'}")
+        ref = to_ecef(m.reference.location)
+        refWorst = max(refWorst, (ref - to_ecef(gp['surveyed'])).norm())
+        if not gp['check']:
+            control += 1
+            continue
+        checks += 1
+        est = M.mulp(m.position)
+        true = to_ecef(gp['true'])
+        enu = crs.localframe(true)
+        err = enu.mulv(ref - est)  # Metashape's marker error, east/north/up
+        residual = enu.mulv(ref - true)  # WebSfM's: the survey against the true point
+        errors.append({'error': [err.x, err.y, err.z], 'residual': [residual.x, residual.y, residual.z]})
+        errWorst = max(errWorst, max(abs(err[i] - residual[i]) for i in range(3)))
+    geo = {
+        'crs': crs.name,
+        'cameras': gcams,
+        'centreMaxM': centreWorst,
+        'projections': gn,
+        'maxPx': gworst,
+        'control': control,
+        'checks': checks,
+        'referenceMaxM': refWorst,
+        'errors': errors,
+        'errorVsResidualMaxM': errWorst,
+    }
+
 print(json.dumps({
+    'geo': geo,
     'markers': markers,
     'markerMaxM': markerWorst,
     'version': Metashape.app.version,

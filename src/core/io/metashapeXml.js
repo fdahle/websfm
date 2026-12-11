@@ -690,6 +690,41 @@ export const WGS84_WKT =
 export const LOCAL_WKT =
   'LOCAL_CS["Local Coordinates (m)",LOCAL_DATUM["Local Datum",0],UNIT["metre",1,AUTHORITY["EPSG","9001"]]]'
 
+/**
+ * What metashapeCameraFrames needs to place a georeferenced project in WGS 84: grid
+ * coordinates to longitude, latitude and ellipsoidal height, and east/north/up at a
+ * place into the export frame's axes (the grid's convergence there; in a local metric
+ * frame, `sim.local`, the fixed rotation of its origin's tangent plane).
+ *   toLonLat([x, y]) / fromLonLat([lon, lat])  the project CRS ↔ WGS 84
+ *   sim               the export similarity (its `local` frame, when it has one)
+ *   metresPerUnit     of the project CRS
+ *   heightShift       (lon, lat) → metres to add for ellipsoidal heights, or null
+ * → { toGeodetic(p), toWgs(p, shiftOf), enuToFrame(lon, lat), metresPerUnit }
+ */
+export function metashapeGeoFrame({ toLonLat, fromLonLat, sim = null, metresPerUnit = 1, heightShift = null }) {
+  const toWgs = ([x, y, z], shiftOf = heightShift) => {
+    const [lon, lat] = toLonLat([x, y])
+    return [lon, lat, z * metresPerUnit + (shiftOf ? shiftOf(lon, lat) : 0)]
+  }
+  const gridRotation = (lon, lat) => {
+    const [x, y] = fromLonLat([lon, lat])
+    const [x2, y2] = fromLonLat([lon, lat + 1e-5])
+    const g = -Math.atan2(x2 - x, y2 - y)
+    return [
+      [Math.cos(g), -Math.sin(g), 0],
+      [Math.sin(g), Math.cos(g), 0],
+      [0, 0, 1],
+    ]
+  }
+  let enuToFrame = gridRotation
+  if (sim?.local) {
+    const [lon0, lat0] = toLonLat([sim.local.e0, sim.local.n0])
+    const fixed = mul(gridRotation(lon0, lat0), enuBasis(lon0, lat0)) // geocentric → local frame axes
+    enuToFrame = (lon, lat) => mul(fixed, T(enuBasis(lon, lat)))
+  }
+  return { toGeodetic: (p) => toWgs(p), toWgs, enuToFrame, metresPerUnit }
+}
+
 // The 4×4 camera → chunk transforms (row-major) of solver cameras { R, t } (world →
 // camera, pixel axes), and the chunk transform. Without `geo` the chunk is the export
 // frame itself (sim applied, a local frame). With `geo` the chunk is WGS 84 geocentric

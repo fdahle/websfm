@@ -24,7 +24,7 @@ then has the other tools read the files:
 | GLB meshes (coloured, plain, textured with two atlas pages; the export's CRS shift) | Khronos's glTF validator (npm `gltf-validator`) | no errors or warnings |
 | 3D Tiles: a point tileset (`lodToTiles`) and mesh tilesets, untextured and textured (`meshToTiles`) | Cesium's 3D Tiles validator (npm `3d-tiles-validator`), which also validates each tile's GLB | no errors or warnings (infos: EXT_structural_metadata, which it does not validate; atlas pages shared by URI) |
 
-| Metashape XML (cameras, a Brown lens, markers) | Metashape 2.x, locally (`METASHAPE_PYTHON`, `check_metashape.py`) | Import Cameras places every camera, and Metashape's own `camera.project` of six points lands where WebSfM projects them (within 4× the lens fit's RMS, at least 0.01 px; swapping p1 and p2 is 7.8 px). Import Markers: each marker, marked where WebSfM sees its point, triangulates back onto it within 0.1 mm (half a pixel off is 3 mm) |
+| Metashape XML (cameras, a Brown lens, markers) | Metashape 2.x, locally (`METASHAPE_PYTHON`, `check_metashape.py`) | Import Cameras places every camera, and Metashape's own `camera.project` of six points lands where WebSfM projects them (within 4× the lens fit's RMS, at least 0.01 px; swapping p1 and p2 is 7.8 px). Import Markers: each marker, marked where WebSfM sees its point, triangulates back onto it within 0.1 mm (half a pixel off is 3 mm). Georeferenced (`metashape-georef.xml`, a nadir block in UTM 32N west of its central meridian, modelled in the local metric frame): the chunk is WGS 84, every camera within 0.1 mm of where WebSfM puts it, each GCP projects within the same tolerance, every marker reference is the surveyed point, and each checkpoint's error in Metashape equals WebSfM's residual within 1 mm (leaving out the local frame's rotation is 2.6 mm, the convergence the wrong way 0.56 m) |
 
 `METASHAPE_PYTHON` is a Python that imports Metashape (here
 `~/miniconda3/envs/hist_env3/bin/python`); without it the Metashape row is skipped, as in CI.
@@ -37,5 +37,4 @@ The two validators are npm packages pinned in `check.mjs` and installed with npm
 `VALIDATORS_DIR` (default `<outDir>/.validators`, reused when the versions match); they
 are not project dependencies.
 
-Not covered yet: meshes opened in Blender or MeshLab (OBJ / PLY), Metashape marker
-references (a georeferenced chunk).
+Not covered yet: meshes opened in Blender or MeshLab (OBJ / PLY).
