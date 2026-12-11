@@ -75,7 +75,6 @@ export const I18N_PENDING = [
   'src/components/modals/products/OrthoModal.vue',
   'src/components/modals/products/ProductSymbologyModal.vue',
   'src/components/modals/products/RasterStyleModal.vue',
-  'src/components/modals/products/ReflectanceMapModal.vue',
   'src/components/modals/products/TerrainModal.vue',
   'src/components/modals/project/NewProjectModal.vue',
   'src/components/viewers/AlignPairsToolbox.vue',

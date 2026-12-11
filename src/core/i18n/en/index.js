@@ -28,6 +28,7 @@ import projectSettings from './projectSettings.js'
 import quality from './quality.js'
 import readText from './readText.js'
 import rebuild from './rebuild.js'
+import reflectance from './reflectance.js'
 import report from './report.js'
 import ribbon from './ribbon.js'
 import sentinel2 from './sentinel2.js'
@@ -65,6 +66,7 @@ export default {
   quality,
   readText,
   rebuild,
+  reflectance,
   report,
   ribbon,
   sentinel2,

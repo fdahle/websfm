@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { reflectanceEffects } from './reflectance.js'
+import { reflectanceEffects as effects } from './reflectance.js'
+import { renderAll } from '../i18n/index.js'
 import { REFLECTANCE_DEFAULTS } from '../defaults.user.js'
+
+// In English, as the dialog shows them.
+const reflectanceEffects = (s, project) => renderAll(effects(s, project))
 
 const rig = { label: 'MicaSense Altum-PT', bands: 7, captures: 556, panelCaptures: 2, dls: true, thermal: true }
 const dem = { width: 1000, height: 800, gsd: 0.1, unit: 'm' }
@@ -22,6 +26,14 @@ describe('reflectance map effects', () => {
       /radiance \(W/,
     )
     expect(reflectanceEffects(REFLECTANCE_DEFAULTS, {}).calibration).toMatch(/^No multispectral photos/)
+    // What the chosen calibration lacks comes first, the thermal note last.
+    expect(
+      reflectanceEffects({ ...REFLECTANCE_DEFAULTS, calibration: 'dls' }, { rig: { ...rig, dls: false }, dem })
+        .calibration,
+    ).toBe(
+      "No photo has a sun-sensor reading. reflectance from the sun sensor's reading at each photo. " +
+        'The thermal band is in °C.',
+    )
   })
   it('says how large the map gets', () => {
     expect(reflectanceEffects(REFLECTANCE_DEFAULTS, { rig, dem }).grid).toMatch(
@@ -31,5 +43,11 @@ describe('reflectance map effects', () => {
       '2,000 × 1,600 cells at 0.05 m, 7 bands: about 85 MB before compression.',
     )
     expect(reflectanceEffects(REFLECTANCE_DEFAULTS, { rig }).grid).toMatch(/^Build a DEM first/)
+    expect(
+      reflectanceEffects(
+        { ...REFLECTANCE_DEFAULTS, gsd: 0.2 },
+        { rig: { ...rig, bands: 1 }, dem: { ...dem, unit: 'model' } },
+      ).grid,
+    ).toBe('500 × 400 cells at 0.2 model units, 1 band: about 1 MB before compression.')
   })
 })
