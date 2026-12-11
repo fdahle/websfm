@@ -35,6 +35,7 @@ import {
   textureRunSettings,
 } from './runSettings.js'
 import { initialMatchStrategy } from './recommend.js'
+import { normalizeSettings } from './dialogSettings.js'
 import {
   END_TARGET,
   GATE_FAIL_ACTIONS,
@@ -911,6 +912,56 @@ export function updateWorkflowSetting(settings = {}, key, value, type = null) {
   const next = { ...settings, [key]: value }
   if (key !== 'preset' && 'preset' in next) next.preset = 'custom'
   return next
+}
+
+// The dialog whose saved presets (its Presets ▾, kept per browser) a block can start from:
+// the block's settings use the dialog's keys and units (a dialog's extras, such as Match
+// Features' pairing and matcher, are block settings too).
+export const BLOCK_PRESET_OP = {
+  'detect-features': 'detect-features',
+  'match-features': 'match-features',
+  'reconstruct': 'sparse-reconstruction',
+  'compute-depth': 'depth-maps',
+  'dense': 'dense-cloud',
+  'gen-dem': 'dem',
+  'gen-ortho': 'orthophoto',
+  'gen-mesh': 'mesh',
+  'texture-mesh': 'texture-mesh',
+  'filter-cloud': 'filter-cloud',
+  'align-icp': 'align-icp',
+  'classify-ground': 'classify-ground',
+  'clean-mesh': 'clean-mesh',
+  'smooth-mesh': 'smooth-mesh',
+}
+// A block's own settings, which no dialog preset holds: they stay as the block has them.
+const BLOCK_OWN_KEYS = ['overwrite', 'reference', 'decimateTo']
+
+/**
+ * A block's settings started from a dialog's saved preset ({ name, settings }): the
+ * block's defaults with the preset over them (a preset keeps only what differs from the
+ * dialog's defaults), each value only when it is of the default's kind, the block's own
+ * settings (Replace existing …, the reference) kept. A quality preset field becomes
+ * Custom, so the values run as the preset has them.
+ * → { settings, applied (the preset's keys taken), dropped (its keys left out) }
+ */
+export function applyDialogPreset(type, settings = {}, preset = null) {
+  const spec = WORKFLOW_BLOCK_BY_ID.get(type)
+  if (!spec || !BLOCK_PRESET_OP[type]) return { settings, applied: [], dropped: [] }
+  let saved = { ...(preset?.settings ?? {}) }
+  let base = structuredCopy(spec.settings)
+  if (type === 'detect-features') {
+    // Detect Features keeps every detector's settings under its id ('sift.maxDim'): the
+    // preset's detector, with its own.
+    const detector = DETECT_DEFAULTS_BY_DETECTOR[saved.detector] ? saved.detector : base.detector
+    const own = Object.entries(saved).filter(([k]) => k.startsWith(`${detector}.`))
+    saved = Object.fromEntries(own.map(([k, v]) => [k.slice(detector.length + 1), v]))
+    if (detector !== base.detector) base = updateWorkflowSetting(base, 'detector', detector, type)
+  }
+  const { settings: merged, dropped } = normalizeSettings(saved, base)
+  for (const k of BLOCK_OWN_KEYS) if (k in settings && k in merged) merged[k] = settings[k]
+  const applied = Object.keys(saved).filter((k) => !dropped.includes(k))
+  if ('preset' in merged && !('preset' in saved) && applied.length) merged.preset = 'custom'
+  return { settings: merged, applied, dropped }
 }
 
 function makeId(prefix) {

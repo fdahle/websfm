@@ -43,6 +43,7 @@ import decimateMesh from './decimateMesh.js'
 import reduceOverlap from './reduceOverlap.js'
 import smoothMesh from './smoothMesh.js'
 import detectTargets from './detectTargets.js'
+import workflowBuilder from './workflowBuilder.js'
 
 export default {
   about,
@@ -88,4 +89,5 @@ export default {
   reduceOverlap,
   smoothMesh,
   detectTargets,
+  workflowBuilder,
 }

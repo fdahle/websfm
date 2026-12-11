@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyDialogPreset,
   blockOutputValid,
   createWorkflow,
   createWorkflowBlock,
@@ -376,5 +377,64 @@ describe('tool blocks', () => {
     })
     expect(w.blocks[0].settings).toMatchObject({ iterations: 3, lambda: null })
     expect('bogus' in w.blocks[0].settings).toBe(false)
+  })
+})
+
+describe('a block from a dialog preset', () => {
+  it('takes the preset over the defaults and runs it as Custom', () => {
+    const block = createWorkflowBlock('reconstruct')
+    const { settings, applied } = applyDialogPreset('reconstruct', block.settings, {
+      name: 'tight',
+      settings: { reprjThreshold: 2.5 },
+    })
+    expect(applied).toEqual(['reprjThreshold'])
+    expect(settings.preset).toBe('custom')
+    expect(resolveWorkflowSettings('reconstruct', settings).reprjThreshold).toBe(2.5)
+  })
+
+  it('starts from the defaults, not from what the block held', () => {
+    const block = createWorkflowBlock('dense')
+    const edited = { ...block.settings, minViews: 7 }
+    const { settings } = applyDialogPreset('dense', edited, { name: 'p', settings: {} })
+    expect(settings.minViews).toBe(block.settings.minViews)
+  })
+
+  it("keeps the block's own settings", () => {
+    const block = createWorkflowBlock('match-features')
+    const own = { ...block.settings, overwrite: !block.settings.overwrite }
+    const { settings } = applyDialogPreset('match-features', own, { name: 'p', settings: { ratioThreshold: 0.7 } })
+    expect(settings.overwrite).toBe(own.overwrite)
+    expect(settings.ratioThreshold).toBe(0.7)
+  })
+
+  it('leaves out a value of the wrong kind or an unknown key', () => {
+    const block = createWorkflowBlock('reconstruct')
+    const { settings, applied, dropped } = applyDialogPreset('reconstruct', block.settings, {
+      name: 'p',
+      settings: { reprjThreshold: 'two', noSuchKey: 1 },
+    })
+    expect(applied).toEqual([])
+    expect(dropped.sort()).toEqual(['noSuchKey', 'reprjThreshold'])
+    expect(settings.reprjThreshold).toBe(block.settings.reprjThreshold)
+    expect(settings.preset).toBe(block.settings.preset)
+  })
+
+  it("takes Detect Features' detector and that detector's own settings", () => {
+    const block = createWorkflowBlock('detect-features')
+    const { settings, applied } = applyDialogPreset('detect-features', block.settings, {
+      name: 'learned',
+      settings: { 'detector': 'aliked', 'aliked.maxKeypoints': 1234, 'sift.maxDim': 999 },
+    })
+    expect(settings.detector).toBe('aliked')
+    expect(settings.maxKeypoints).toBe(1234)
+    expect(applied).toEqual(['maxKeypoints'])
+    expect(resolveWorkflowSettings('detect-features', settings).maxKeypoints).toBe(1234)
+  })
+
+  it('changes nothing for a block no dialog presets', () => {
+    const block = createWorkflowBlock('estimate-normals')
+    const out = applyDialogPreset('estimate-normals', block.settings, { name: 'p', settings: { a: 1 } })
+    expect(out.settings).toBe(block.settings)
+    expect(out.applied).toEqual([])
   })
 })

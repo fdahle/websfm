@@ -4,10 +4,12 @@ import { computed, ref, watch } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import {
+  BLOCK_PRESET_OP,
   WORKFLOW_BLOCK_BY_ID,
   WORKFLOW_BLOCKS,
   WORKFLOW_CATEGORIES,
   BLOCK_NAME_RE,
+  applyDialogPreset,
   blockOutputValid,
   blockTargets,
   createWorkflowBlock,
@@ -18,6 +20,8 @@ import {
 } from '../../../core/workflow.js'
 import { END_TARGET, GATE_METRIC_BY_ID, formatGateNumber, gateDefaults } from '../../../core/workflowGate.js'
 import { parseWorkflowRecipe, workflowRecipeText } from '../../../core/workflowRecipe.js'
+import { dialogPresets, loadDialogPresets } from '../../../composables/dialogPresets.js'
+import { t } from '../../../composables/useI18n.js'
 
 const props = defineProps({
   workflows: { type: Array, default: () => [] },
@@ -138,6 +142,26 @@ function patchWorkflow(patch) {
 function patchBlock(id, patch) {
   const blocks = workflow.value.blocks.map((b) => (b.id === id ? { ...b, ...patch } : b))
   patchWorkflow({ blocks })
+}
+// The presets saved in the step's own dialog (Save preset… there), to start a block from.
+loadDialogPresets()
+const blockPresets = computed(() => {
+  const op = activeBlock.value ? BLOCK_PRESET_OP[activeBlock.value.type] : null
+  const list = op ? dialogPresets.value?.[op] : null
+  return Array.isArray(list) ? list.filter((p) => p?.name) : []
+})
+const presetNote = ref('')
+watch(activeBlockId, () => (presetNote.value = ''))
+function startFromPreset(event) {
+  const name = event.target.value
+  event.target.value = ''
+  const preset = blockPresets.value.find((p) => p.name === name)
+  if (!activeBlock.value || !preset || props.running) return
+  const { settings, applied, dropped } = applyDialogPreset(activeBlock.value.type, activeBlock.value.settings, preset)
+  patchBlock(activeBlock.value.id, { settings })
+  presetNote.value = applied.length
+    ? t('workflowBuilder.fromPreset.applied', { n: applied.length, name, left: dropped.length })
+    : t('workflowBuilder.fromPreset.defaults', { name })
 }
 function patchSetting(key, raw, type) {
   if (!activeBlock.value) return
@@ -704,6 +728,25 @@ function gateSummary(run) {
                 @change="renameBlock($event.target.value)"
               />
               <small v-if="nameError" class="field-error">{{ nameError }}</small>
+            </label>
+            <label v-if="blockPresets.length" class="field">
+              <span class="field-label">
+                <FieldHelp op="workflow-builder" param="fromPreset">{{
+                  t('workflowBuilder.fromPreset.label')
+                }}</FieldHelp>
+              </span>
+              <select
+                class="field-select"
+                value=""
+                :disabled="running"
+                :title="running ? t('workflowBuilder.waitForRun') : t('workflowBuilder.fromPreset.hint')"
+                :aria-label="t('workflowBuilder.fromPreset.label')"
+                @change="startFromPreset"
+              >
+                <option value="" hidden>{{ t('workflowBuilder.fromPreset.choose') }}</option>
+                <option v-for="p in blockPresets" :key="p.name" :value="p.name">{{ p.name }}</option>
+              </select>
+              <small v-if="presetNote" class="field-hint">{{ presetNote }}</small>
             </label>
             <template v-if="activeSpec.fields.length">
               <template v-for="field in inspectorFields" :key="field.key">

@@ -61,6 +61,14 @@ has a target; each run records the gates it passed and the values measured.
 An optional unique name (letters, digits, `-`, `_`) that jumps refer to. Pointing a
 jump at an unnamed block names it; renaming updates the jumps. `end` is reserved.
 
+## Start from preset
+<!-- param: fromPreset default: none -->
+Fills a block with a preset saved in its step's own dialog (**Save preset…** there), so
+settings worked out by hand on one project run unattended on the next. It replaces the
+block's settings, starting from the defaults; Replace existing matches and an ICP
+reference stay as the block has them. A block with a quality preset shows it as Custom.
+Shown only when the step's dialog has saved presets in this browser.
+
 ## Metric
 <!-- param: metric default: Registered images -->
 What the gate measures. Each metric needs a result from an earlier block:

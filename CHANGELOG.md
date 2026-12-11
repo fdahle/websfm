@@ -12,6 +12,8 @@ Notable changes to WebSfM. The format follows
 
 - **Find any command by typing.** **Search commands**, at the right of the ribbon's tabs, lists the commands whose name, place or tip matches what you type, with the tab and group each one lives in; a click or Enter runs it and brings its tab to the front. Commands inside the ribbon's menus are found too, and one that cannot run yet is shown greyed with what it still needs.
 
+- **Workflow blocks from your dialog presets.** In the Workflow Builder, a step's block has **Start from preset**, which fills it with a preset saved in that step's dialog, so settings worked out by hand run unattended. It lists the presets saved in this browser; values a block does not have are left out, and the block's own choices, such as Replace existing matches, stay as they were.
+
 - **Classify Points and Section in workflows.** The Workflow Builder has Classify Points and Cloud Section blocks, and the console runs them as `run classify` and `run section` with their settings as `key=value`. Each works as its dialog does: Classify Points in the frame a DEM is built in, so a computed cloud needs a georeference or scale bars; Section in the project's coordinates. A Section block whose line is left at zero cuts across the middle of the cloud, can download the profile as CSV or DXF, and leaves the next block working on the cloud it was cut from.
 
 - **More in the exported Quality Report.** The HTML report now lists each stage's settings and wall time under Runs, charts the tie points by how many photos see them, and shows small pictures of the main DEM and orthophoto. It stays one file with no scripts and nothing loaded from elsewhere.
