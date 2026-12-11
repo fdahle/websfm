@@ -206,7 +206,10 @@ Booleans go in a config file: on the command line `--gpu false` is the string "f
   and `timings`.
 - `recon.posePriors: false`: disable every camera pose for that run. That includes the
   EXIF GNSS positions the app imports automatically, which otherwise constrain bundle
-  adjustment as camera priors.
+  adjustment as camera priors. The recon result's `positionsInSolve` says which positions
+  the solve held to: `EXIF`, `reference file` (`reference.importPoses`), both with their
+  counts, or `none`. Metashape's and ODM's summaries carry the same field, and the
+  scoreboard's full-pipeline table shows it as *positions in the solve*.
 - `recon.priorShift: [dx, dy, dz]` (project units), `recon.priorNoise: [σx, σy, σz]`
   (project units, seeded per photo name), `recon.priorSigma` (m, or `[x, y, z]`) and
   `recon.priorDatum` (a vertical datum id): every camera position shifted and given its own

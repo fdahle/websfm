@@ -2872,6 +2872,11 @@ window.bench = {
       Object.assign(s, base, sensor ?? {})
     }
     const priors = poses.poses.filter((p) => p.enabled !== false).length
+    // Which positions the solve holds to, by where they came from: the photos' EXIF, or an
+    // imported file (the config's reference cameras through importReferencePoses).
+    const priorSources = {}
+    for (const p of poses.poses)
+      if (p.enabled !== false) priorSources[p.source ?? 'imported'] = (priorSources[p.source ?? 'imported'] ?? 0) + 1
     const t0 = performance.now()
     const truePoses = poses.poses.map((p) => ({
       p,
@@ -3011,6 +3016,7 @@ window.bench = {
       checkpointOffsets,
       gcpResiduals,
       posePriors: priors,
+      positionsInSolve: positionsLabel(priorSources),
       leverArm: arm,
       sensor,
       pointsEnu,
@@ -3022,5 +3028,15 @@ window.bench = {
     }
   },
 }
+// The positions a solve held to, in the bench tables' words: 'EXIF', 'reference file',
+// both with their counts, or 'none' (scripts/bench/suites/scoreboard.mjs ▸ positions).
+function positionsLabel(sources) {
+  const words = { exif: 'EXIF', imported: 'reference file' }
+  const parts = Object.entries(sources).filter(([, n]) => n > 0)
+  if (!parts.length) return 'none'
+  if (parts.length === 1) return words[parts[0][0]] ?? parts[0][0]
+  return parts.map(([k, n]) => `${words[k] ?? k} ${n}`).join(' + ')
+}
+
 document.getElementById('status').textContent = 'ready'
 window.benchReady = true

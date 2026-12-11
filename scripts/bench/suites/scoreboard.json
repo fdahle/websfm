@@ -959,6 +959,7 @@
         "pipeDsmOrtho",
         "peak",
         "densePoints",
+        "positions",
         "lidar",
         "lidarDome",
         "bowl"

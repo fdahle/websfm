@@ -261,6 +261,10 @@ const out = {
   peakMemMiB: Math.round(peakMiB),
   positionCheck: pc,
   positionSource,
+  // The positions in the solve (the scoreboard's positions column): sfm mode strips them;
+  // otherwise ODM takes the photos' EXIF GPS, or geo.txt from the reference file.
+  positionsInSolve:
+    mode === 'sfm' ? 'none' : exif0.GPSLatitude ? 'EXIF' : extra.includes('--geo') ? 'reference file' : 'none',
   stages: { recon: { model: benchModel(model) } },
 }
 await writeFile(join(ws, 'summary.json'), JSON.stringify(out, null, 2))

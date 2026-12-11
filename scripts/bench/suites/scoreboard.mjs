@@ -130,6 +130,7 @@ function pipeOf(tool, s) {
       dsmOrtho: sum(sec, ['dem', 'ortho']),
       peakGB: s.procPeakGB ?? null,
       densePoints: st.dense?.points ?? null,
+      positions: st.recon?.positionsInSolve ?? null,
     }
   }
   if (tool === 'metashape' && s.seconds?.orthomosaic != null) {
@@ -143,6 +144,7 @@ function pipeOf(tool, s) {
       dsmOrtho: sum(t, ['dem', 'orthomosaic']),
       peakGB: s.peakRssMiB != null ? s.peakRssMiB / 1024 : null,
       densePoints: s.densePoints ?? null,
+      positions: s.positionsInSolve ?? null,
     }
   }
   if (tool === 'odm' && s.odm?.mode === 'full') {
@@ -156,6 +158,7 @@ function pipeOf(tool, s) {
       dsmOrtho: sum(t, ['odm_georeferencing', 'odm_dem', 'odm_orthophoto']),
       peakGB: s.peakMemMiB != null ? s.peakMemMiB / 1024 : null,
       densePoints: s.densePoints ?? null,
+      positions: s.positionsInSolve ?? null,
     }
   }
   return null
@@ -258,6 +261,9 @@ export const COLUMNS = {
     head: 'dense points',
     cell: (x) => (x.pipe?.densePoints ? `${Math.round(x.pipe.densePoints / 1e6)} M` : '–'),
   },
+  // The camera positions the solve held to (EXIF, reference file, none): a run's summary
+  // from before this was recorded shows a dash.
+  positions: { head: 'positions in the solve', cell: (x) => x.pipe?.positions ?? '–' },
   lidar: {
     head: 'vs LiDAR: median · within 10 cm',
     cell: (x) =>

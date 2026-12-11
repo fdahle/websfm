@@ -173,6 +173,9 @@ const out = {
   peakRssMiB: ms.peakRssMiB,
   positionCheck: pc,
   positionSource,
+  // The positions in the solve (the scoreboard's positions column): Metashape reads the
+  // photos' EXIF positions itself unless they are switched off or a reference replaces them.
+  positionsInSolve: noPriors ? 'none' : ref?.positions ? 'reference file' : 'EXIF',
   stages: { recon: { model: benchModel(model) } },
 }
 await writeFile(join(ws, 'summary.json'), JSON.stringify(out, null, 2))

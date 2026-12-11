@@ -72,3 +72,24 @@ describe('scoreOf time', () => {
     expect(scoreOf('websfm', { stages }).sfmSeconds).toBe(100)
   })
 })
+
+describe('scoreOf positions', () => {
+  it('says which positions each full run held to, and a dash for a summary without them', async () => {
+    const { COLUMNS } = await import('./scoreboard.mjs')
+    const websfm = scoreOf('websfm', {
+      stages: { recon: { seconds: 1, positionsInSolve: 'EXIF' }, ortho: { seconds: 1 } },
+    })
+    const metashape = scoreOf('metashape', {
+      seconds: { orthomosaic: 1, total: 2 },
+      positionsInSolve: 'reference file',
+    })
+    const odm = scoreOf('odm', { odm: { mode: 'full' }, seconds: 3, positionsInSolve: 'none' })
+    const old = scoreOf('websfm', { stages: { recon: { seconds: 1 }, ortho: { seconds: 1 } } })
+    expect([websfm, metashape, odm, old].map((x) => COLUMNS.positions.cell(x))).toEqual([
+      'EXIF',
+      'reference file',
+      'none',
+      '–',
+    ])
+  })
+})
