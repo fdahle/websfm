@@ -9,6 +9,9 @@ import {
 } from './fiducialOrientation.js'
 import { rotatePoint90 } from './fiducialDetect.js'
 import { CORNER_SLOTS, SIDE_SLOTS, classifyDetectionSlot, calibratedFiducialPairs } from './fiducialModel.js'
+import { applyFiducialFrames } from './ingest.js'
+import { applyFiducialTransform } from './fiducialCalibration.js'
+import { batchFiducialOrientations } from './fiducialOrientation.js'
 
 const ALL = [...CORNER_SLOTS, ...SIDE_SLOTS]
 
@@ -134,5 +137,63 @@ describe('fiducial slots on a turned or mirrored scan', () => {
     const r = bestFiducialOrientation(scan(ASYM, { rotationK: 0 }).slice(0, 2), cal)
     expect(r.source).toBe('none')
     expect(r.rmsMm).toBeNull()
+  })
+})
+
+describe('a batch with turned and mirrored scans at ingest', () => {
+  const cal = { ...calOf(ASYM), focalMm: 152, ppxMm: 0, ppyMm: 0, transform: 'affine' }
+  const layout = Object.values(ASYM)
+  const truth = [
+    { rotationK: 0 },
+    { rotationK: 0 },
+    { rotationK: 2 },
+    { rotationK: 0, mirrored: true },
+    { rotationK: 1 },
+  ]
+  const imgs = truth.map((o, i) => ({
+    uuid: `u${i}`,
+    name: `scan${i}.tif`,
+    sensorId: 's1',
+    sensor: { kind: 'film', label: 'RC10', fiducialCalibration: cal },
+    fiducialDetections: scan(ASYM, { mirrored: false, ...o }, { noisePx: 0.05, seed: 3 + i }),
+  }))
+
+  it('finds the scans that lay other than the slot map assumes', () => {
+    const turned = batchFiducialOrientations(
+      imgs.map((img) => ({ ...img, id: img.uuid })),
+      cal,
+    )
+    expect([...turned.keys()].sort()).toEqual(['u2', 'u3', 'u4'])
+    expect(turned.get('u2').orientation).toEqual({ rotationK: 2, mirrored: false })
+    expect(turned.get('u3').orientation).toEqual({ rotationK: 0, mirrored: true })
+    // An orientation the scan already has is kept.
+    const kept = batchFiducialOrientations(
+      imgs.map((img, i) => ({ ...img, id: img.uuid, fiducialOrientation: i === 2 ? { rotationK: 0 } : undefined })),
+      cal,
+    )
+    expect(kept.has('u2')).toBe(false)
+  })
+
+  it("fits every scan's marks onto the certificate", () => {
+    const lines = []
+    const tf = applyFiducialFrames({ imgs: imgs.map((i) => ({ ...i })), gcps: [], log: (m, l) => lines.push([l, m]) })
+    expect(tf.size).toBe(5)
+    for (const [i, img] of imgs.entries()) {
+      const { A, transform } = tf.get(img.uuid)
+      const toMm = (x, y) =>
+        transform
+          ? applyFiducialTransform({ x, y }, transform)
+          : { x: A[0] * x + A[1] * y + A[2], y: A[3] * x + A[4] * y + A[5] }
+      // Each detection, read in the scan's true orientation, lands on its mark's mm.
+      for (const [k, d] of img.fiducialDetections.entries()) {
+        const [x, y] = layout[k]
+        const px = d.px - 0.5,
+          py = d.py - 0.5 // marks are pixel edges; the fit is on pixel centres
+        const mm = toMm(px, py)
+        expect(Math.hypot(mm.x - x, mm.y - y), `scan ${i}, mark ${k}`).toBeLessThan(0.01)
+      }
+    }
+    expect(lines.some(([l, m]) => l === 'info' && /3 film scans of RC10 lay turned or mirrored/.test(m))).toBe(true)
+    expect(lines.some(([l]) => l === 'warn')).toBe(false)
   })
 })

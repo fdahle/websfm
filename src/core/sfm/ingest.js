@@ -17,6 +17,7 @@ import { undistortPixel, undistortKeypoint, distortionOf, FISHEYE_MAX_RAY_DEG } 
 import { fitFundamental } from './fundamental.js'
 import { canonicalFrame, scanToCanonical } from './fiducials.js'
 import { calibratedFiducialPairs } from './fiducialModel.js'
+import { batchFiducialOrientations } from './fiducialOrientation.js'
 import { mapPositions, kpX, kpY } from './keypointSet.js'
 import { asPairList, Uint32PairList } from './matchCodec.js'
 import { fitFiducialTransform } from './fiducialCalibration.js'
@@ -36,12 +37,50 @@ import { knownFilmWidthsText } from './filmFormat.js'
 export function applyFiducialFrames({ imgs, gcps, log }) {
   const fiducialTransforms = new Map() // uuid → { A, frame }
   {
+    // A scan turned or mirrored on the scanner names its marks by where they landed:
+    // per sensor, the reading of each scan that fits the certificate clearly best
+    // (fiducialOrientation.js), so its marks pair with the right certificate marks.
+    // Grouped by sensor id: each image record carries its own copy of the sensor.
+    const orientationOf = new Map() // image uuid → { rotationK, mirrored }
+    const bySensor = new Map()
+    for (const img of imgs) {
+      const s = img.sensor
+      if (s?.kind !== 'film' || !s.fiducialCalibration?.marks?.length || img.sensorId == null) continue
+      if (!bySensor.has(img.sensorId)) bySensor.set(img.sensorId, [])
+      bySensor.get(img.sensorId).push(img)
+    }
+    for (const group of bySensor.values()) {
+      const s = group[0].sensor
+      const turned = batchFiducialOrientations(
+        group.map((img) => ({ ...img, id: img.uuid })),
+        s.fiducialCalibration,
+      )
+      if (!turned.size) continue
+      for (const img of group) {
+        const r = turned.get(img.uuid)
+        if (!r) continue
+        orientationOf.set(img.uuid, r.orientation)
+        log(
+          `${img.name}: fiducial marks read ${r.orientation.mirrored ? 'mirrored and ' : ''}turned ` +
+            `${90 * r.orientation.rotationK}° on the scanner (certificate fit ${(r.rmsMm * 1000).toFixed(1)} µm RMS)`,
+          'debug',
+          'Sparse',
+        )
+      }
+      log(
+        `${pluralize(turned.size, 'film scan')} of ${s.label ?? 'a film camera'} lay turned or mirrored on the scanner; ` +
+          'their fiducial marks are paired with the certificate as they lie',
+        'info',
+        'Sparse',
+      )
+    }
     const filmGroups = new Map() // sensorId → [{ img, fit }]
     for (const img of imgs) {
       const s = img.sensor
       const cal = s?.fiducialCalibration
       if (s?.kind !== 'film' || !cal?.marks?.length) continue
-      const obs = calibratedFiducialPairs(img, s)
+      const oriented = orientationOf.get(img.uuid)
+      const obs = calibratedFiducialPairs(oriented ? { ...img, fiducialOrientation: oriented } : img, s)
       const fit = fitFiducialTransform(obs, cal.transform || 'affine', { spacingMm: cal.reseau?.spacingMm })
       if (!fit) {
         log(

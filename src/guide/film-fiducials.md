@@ -68,6 +68,12 @@ slot to a mark, or estimates a layout from the scans at a given pitch. Enter the
 length and principal point and choose the transform (affine suits most scans). Each
 scan is then fitted to the certificate and works in one camera frame per sensor.
 
+A scan fed through the scanner turned or flipped names its marks by where they landed.
+When the certificate's marks are not laid out symmetrically, Sparse Model sees which way
+each scan lay and pairs its marks with the certificate as they lie; the log names the
+scans it turned. With a symmetric layout (four corners of a square) a turn cannot be
+seen, and such a scan is taken as lying like the others: scan a flight one way round.
+
 ## Import the certificate
 **Import ▸ Calibration** reads a certificate table, one row per camera: focal length,
 pitch, principal point and an x/y column in mm per mark, named by position. The sensor

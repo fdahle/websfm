@@ -147,3 +147,28 @@ export function bestFiducialOrientation(detections, cal, { sign = 1, hint = null
   if (unturned) return { ...unturned, decided: false, source: 'unturned', tied }
   return { ...fits[0], decided: false, source: 'layout', tied }
 }
+
+/**
+ * Every scan's orientation for one film sensor's batch: the batch's handedness from all
+ * scans, then each scan's best reading. A scan that already has an orientation
+ * (image.fiducialOrientation) keeps it; a scan whose reading is not decided stays as
+ * the slot map assumes. Réseau lattices (slots off the ring) are left alone.
+ * @param {Array<{ id, name?, fiducialDetections?, fiducialOrientation? }>} images
+ * @returns {Map<id, { orientation, decided, source, rmsMm }>} only the scans read
+ *   other than unturned
+ */
+export function batchFiducialOrientations(images, cal, opts = {}) {
+  const out = new Map()
+  if (!cal?.slotMap || !cal?.marks?.length) return out
+  if (!Object.keys(cal.slotMap).some((s) => RING.includes(s))) return out
+  const sign = batchHandedness(
+    images.map((img) => img.fiducialDetections ?? []),
+    cal,
+  )
+  for (const img of images) {
+    if (img.fiducialOrientation) continue
+    const r = bestFiducialOrientation(img.fiducialDetections ?? [], cal, { sign, ...opts })
+    if (r.decided && !isIdentity(r.orientation)) out.set(img.id, r)
+  }
+  return out
+}

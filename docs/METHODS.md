@@ -1001,6 +1001,14 @@ Scan geometry is **removed once at ingest**; the dense stage reuses the recorded
   make a mirrored, left-handed camera that no proper similarity can georeference, so when
   a sensor's fits are reflections the canonical frame flips y (`ySign: −1`). A frame
   without `ySign` keeps the plain mapping.
+- **Scan orientation** (`core/sfm/fiducialOrientation.js`): detections are named by
+  where they sit in the scan, so a scan turned or mirrored on the scanner pairs its marks
+  with the wrong certificate marks. Before the fits, each sensor's batch handedness is
+  the majority sign of a least-squares similarity scan → mm over the scans as they are;
+  each scan then tries the eight readings (quarter-turns, with and without a mirror,
+  the mirrored ones at the opposite handedness) and takes one only when it fits at least
+  three times better than every other (with a 2 µm floor); otherwise the slot map is read
+  as it is. A layout that maps onto itself ties and stays as it is.
 - **Distortion order**: the certificate's radial distortion is defined in camera mm about
   the principal point: `scan px →(affine)→ mm →(lens undistort)→ ideal mm → canonical px`.
   The canonical frame is a scale and offset of mm, so the Brown `undistortPixel` in
