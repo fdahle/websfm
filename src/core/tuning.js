@@ -23,8 +23,8 @@
 // A comment on the key's own line is help too. A key without a comment shares the help
 // of the key above it (or of its sub-group). A `// ── Title ──` line names a section of
 // the dialog's tree, in the user's words. tuningHelp.test.js holds the help and the
-// section titles of every value the dialog shows (SFM_TUNING, MATCH_TUNING) and of
-// DETECT_TUNING to this; the other groups follow the same rule.
+// section titles of every group to this, those the dialog shows (SFM_TUNING,
+// SIFT_TUNING, MATCH_TUNING) and the rest, so any of them can become settable.
 
 // Tie-point detection — SuperPoint safety ceiling. Read by core/features/learnedDetect.js
 // (backstop error on OrtRun) AND DetectFeaturesModal.vue (pre-flight tiling prompt), so
@@ -1228,13 +1228,17 @@ export const RETRIEVAL_TUNING = {
   // Sequential ▸ Find revisits: each image's most similar images added to its window.
   revisitNeighbors: 5,
   // Match Features opens on Similar images for more images than this without camera
-  // positions (core/recommend.js initialMatchStrategy). Quarry 347 without priors: 347/347
+  // positions; below it, exhaustive pairs cost little and miss nothing.
+  //
+  // core/recommend.js initialMatchStrategy. Quarry 347 without priors: 347/347
   // cameras at 8 % of the pairs in half the match time, against 346/347 exhaustively;
   // South Building 128: the same cameras and accuracy either way, so exhaustive stays below.
   autoAboveImages: 200,
   // Similar images: besides its k most similar, each image takes up to k × spreadOut more
-  // that spread over the scene (retrieval.js diverseSimilar), from its `diversePool`
-  // best. Without them a 1,940-image oblique block (Mill19 building) matched every photo
+  // that spread over the scene, from its `diversePool` best, so a large oblique block is
+  // tied across its strips and not only along them. More costs pairs.
+  //
+  // retrieval.js diverseSimilar. Without them a 1,940-image oblique block (Mill19 building) matched every photo
   // only with its own strip, and a strip of 77 hung off one end, 105–355 m out; with them
   // it is tied to its neighbours (worst camera 5.5 m against PixSfM) for a third more
   // pairs. 128–347-image sets: the same cameras and accuracy, +16–23 % pairs. Few
@@ -1259,13 +1263,16 @@ export const DENSE_TUNING = {
   // A fixed wait shorter than this (ms) is left out of the band timing.
   gpuWaitMinMs: 1,
   // A first GPU map slower than this (ms) has the second map computed on the CPU to
-  // compare, and the run continues on the faster of the two (workers/ops/dense.js).
+  // compare, and the run continues on the faster of the two.
+  //
+  // workers/ops/dense.js.
   gpuProbeMs: 8000,
-  // The GPU check on a run's first map (depthMap.js hooks.validate): the median difference
-  // between the GPU's final cost and the Rust cost of the same planes (mvs.rs plane_costs).
-  // Over gpuCheckWarn the log warns (more than this GPU's rounding explains); over
-  // gpuCheckMax the run, and later runs in the session, move to the CPU
-  // (workers/ops/dense.js): the GPU computes something else, a broken kernel or driver.
+  // The GPU check on a run's first map: the median difference between the GPU's matching
+  // cost and the CPU's for the same planes. Over gpuCheckWarn the log warns (more than the
+  // GPU's rounding explains); over gpuCheckMax the run, and later runs in the session, move
+  // to the CPU, since the GPU computes something else (a broken kernel or driver).
+  //
+  // depthMap.js hooks.validate against mvs.rs plane_costs; the move in workers/ops/dense.js.
   // Smaller drift between the kernels is the nightly browser suite's to catch
   // (tests/browser/gpu-depth.spec.js, exact f32 on SwiftShader), not a user's run.
   // The median, not the RMS: a hardware sampler's 8-bit filter weights leave a few
@@ -1278,12 +1285,15 @@ export const DENSE_TUNING = {
   gpuCheckWarn: 1e-3,
   gpuCheckMax: 1e-2,
   // The CPU map of that comparison gives up after a pyramid level once it is on course
-  // to take gpuProbeGiveUp× the GPU's time for it (core/dense/gpuProbe.js). Melville,
-  // 10,500 px film scans at High: the GPU map 94 s, the CPU map 78 min.
+  // to take this many times the GPU's time for it.
+  //
+  // core/dense/gpuProbe.js. Melville, 10,500 px film scans at High: the GPU map 94 s,
+  // the CPU map 78 min.
   gpuProbeGiveUp: 2,
-  // How often a depth-map run's journal (core/runJournal.js) is rewritten while maps
-  // finish: what a dead tab's run can lose and recompute on Continue, against one
-  // small JSON write. (A run's `_journalMs` setting overrides it; the tests use 0.)
+  // How often (ms) a depth-map run's journal is rewritten while maps finish: what a closed
+  // tab's run can lose and recompute on Continue, against one small write each time.
+  //
+  // core/runJournal.js. (A run's `_journalMs` setting overrides it; the tests use 0.)
   journalIntervalMs: 5000,
   coarseLong: 600, // longest-side px at the coarsest pyramid level (sets level count)
   // Side of a depth-map tile, in working pixels, when a map is too large for one pass on
@@ -1299,22 +1309,28 @@ export const DENSE_TUNING = {
   //
   // depthMap.js tilingOf; the window radius is at most 5 px.
   depthTileOverlap: 64,
-  // Bilateral-weighted NCC in PatchMatch (mvs.rs Bilateral), σc in grey levels; 0 = plain
-  // NCC. COLMAP uses 0.2 of the range (51). ETH3D six scenes, F1 @2 cm (approximate
+  // Bilateral-weighted NCC in PatchMatch, σc in grey levels; 0 = plain NCC. COLMAP uses 0.2
+  // of the range (51). Narrower weights favour accuracy over completeness.
+  //
+  // mvs.rs Bilateral. ETH3D six scenes, F1 @2 cm (approximate
   // scorer): plain 52.6, 51 53.2, 25 53.5, 12 53.3, 6 52.3 (narrower: more accuracy, less
   // completeness); official evaluator plain 56.4 → 25 57.1. 25 better than
   // plain on every scene. Aukerman 42 unchanged (roughness, points −0.4 %); GPU time
   // unchanged, CPU +10 % (2026-10-26, docs/METHODS.md §7.1).
   bilateralSigmaColor: 25,
-  // Depth maps on the CPU: each map on the threaded build's pool, one worker for the run
-  // (mvs.rs sweeps over rows; the same bits as one thread). 640×480, 6 sources, natively:
+  // Depth maps on the CPU: each map on the threaded build's pool, one worker for the run,
+  // with the same result as one thread. Off computes each map on one thread.
+  //
+  // mvs.rs sweeps over rows. 640×480, 6 sources, natively:
   // best-K 91.8 → 8.9 s, ACMH 246 → 22.1 s on 20 cores (2026-10-26).
   cpuDepthThreads: true,
-  // ACMP planar priors (core/dense/planarPrior.js, depthMapForImage): support points one
-  // per priorGrid² cell below priorMaxCost, then priorIterations sweeps from the finished
-  // map with the prior in the cost (the paper's α, γ, σ_n; σ_d = range / 64). ETH3D +0.7
-  // F1 (3 sweeps; 5 gave +0.8). On or off is the Method's (DEPTHMAP_DEFAULTS.method, the
-  // store resolves it); `planarPrior` here is only the fallback of a call that names none.
+  // ACMP planar priors: support points, one per priorGrid² cell below priorMaxCost, then
+  // priorIterations sweeps from the finished map with the prior in the cost (the paper's
+  // α, γ, σ_n; σ_d = depth range / 64). On or off is Depth Maps ▸ Method's; this is only
+  // the fallback of a run that names none.
+  //
+  // core/dense/planarPrior.js, depthMapForImage. ETH3D +0.7 F1 (3 sweeps; 5 gave +0.8).
+  // The store resolves DEPTHMAP_DEFAULTS.method.
   planarPrior: false,
   priorGrid: 5,
   priorMaxCost: 0.1,
@@ -1323,25 +1339,31 @@ export const DENSE_TUNING = {
   priorSigNDeg: 5,
   priorIterations: 3,
   priorPerturbStart: 0.125,
-  // The geometric-consistency pass (depthMap.js geomDepthMapForImage; mvs.rs Geom): ACMP's
-  // λ 0.1, cap 5 px, 2 sweeps from the saved first-pass maps (ETH3D +2.0 F1 on ACMH +
-  // prior maps); the worker keeps the last geomDepthCache neighbour depth planes it read.
+  // The geometric-consistency pass: ACMP's λ 0.1, cap 5 px, 2 sweeps from the saved
+  // first-pass maps; the worker keeps the last geomDepthCache neighbour depth planes it
+  // read, so fewer reads at more memory.
+  //
+  // depthMap.js geomDepthMapForImage; mvs.rs Geom. ETH3D +2.0 F1 on ACMH + prior maps.
   geomDepthCache: 24,
   geomWeight: 0.1,
   geomMaxPx: 5,
   geomIterations: 2,
   geomPerturbStart: 0.0625,
-  // Step between PatchMatch window samples (mvs.rs Patch): 1 = every pixel, 2 = every other
-  // row and column (COLMAP / ACMM). Measured 2026-10-26 (ETH3D six scenes, official
+  // Step between PatchMatch window samples: 1 = every pixel, 2 = every other row and
+  // column (COLMAP, ACMM), about 30 % faster at a small loss of accuracy.
+  //
+  // mvs.rs Patch. Measured 2026-10-26 (ETH3D six scenes, official
   // evaluator, GPU, ACMH): 7×7 step 1 63.4; radius 5 step 2 61.9, radius 4 step 2 62.1,
   // both ~30 % faster — a speed knob, not a default.
   windowStep: 1,
   minAngleDeg: 3, // source-view triangulation angle floor (too small = degenerate)
   maxAngleDeg: 60, // …and ceiling (too wide = poor photo-consistency)
   consistencyPx: 2, // fusion reprojection agreement threshold (px)
-  // Stage A progress split (workers/ops/dense.js): the cross-view filter's expected
-  // cost per depth-map pixel, weighed against the measured per-image loop time to give
-  // the filter its share of the bar. 0.3–0.5 µs/px measured on synthetic 1.25 MP nadir
+  // The cross-view filter's expected cost per depth-map pixel (µs), weighed against the
+  // measured time per map to give the filter its share of the progress bar. The run logs
+  // the measured value.
+  //
+  // workers/ops/dense.js (Stage A progress split). 0.3–0.5 µs/px measured on synthetic 1.25 MP nadir
   // sets of 24–60 maps (Node/V8, dev machine, 2026-10-07); it rises slowly with map
   // count and sky share. The run logs the measured value — retune from those.
   geomFilterUsPerPx: 0.4,
@@ -1363,17 +1385,23 @@ export const DENSE_TUNING = {
   filterTwoPhotoStereo: true,
   // The cross-view filter over saved maps takes at most one worker per this many maps
   // (and no more than the pool or the memory budget holds): contiguous chunks keep each
-  // worker's candidate planes warm. It hardly matters on the sets where it binds: 48 quarry
+  // worker's candidate planes warm.
+  //
+  // It hardly matters on the sets where it binds: 48 quarry
   // maps at Medium, 3 workers, filter 16.8 s of a 1,872 s depth run (2026-10-24).
   filterMapsPerWorker: 16,
-  // Fusion's consistency check, likewise (core/dense/fusionPlan.js fusionViews): at most
-  // this many overlapping views per map, those with enough parallax first (0 = all).
+  // Fusion's consistency check, likewise: at most this many overlapping views per map,
+  // those with enough parallax first (0 = all).
+  //
+  // core/dense/fusionPlan.js fusionViews.
   fuseMaxViews: 12,
-  // ── Stage B streaming fusion (core/dense/mvs.js fuseDepthMaps) ──
-  // Fusion accumulates kept pixels directly into a voxel-merge structure (never a
-  // raw per-pixel point list — that was the OOM). The scene bbox that sizes the
-  // packed cell keys is estimated from a coarse pixel grid: every Nth row/col of
-  // each depth map (~few k unprojections/map, negligible vs the full fuse).
+  // ── Fusion ──
+  // The scene's extent, which sizes the merge cells, is estimated from every Nth row and
+  // column of each depth map: a larger stride is quicker and rougher.
+  //
+  // core/dense/mvs.js fuseDepthMaps. Fusion accumulates kept pixels directly into a
+  // voxel-merge structure (never a raw per-pixel point list — that was the OOM); the
+  // coarse grid is a few thousand unprojections a map, negligible against the full fuse.
   fuseBboxStride: 16, // coarse-grid stride for the scene-bbox estimate
   fuseProgressMs: 250, // min ms between fusion progress emits (~4/s; no postMessage spam)
   fuseCostMaxSamples: 2_000_000, // cost-histogram sample budget (stride-subsampled, sorted once)
@@ -1384,8 +1412,10 @@ export const DENSE_TUNING = {
   // the estimate rarely has to grow.
   fuseEstimateSampleCap: 65536,
   fuseEstimateMargin: 1.05,
-  // Over budget at the requested sample step: re-plan at 2× (then 4×) the step before
-  // refusing (fusionPlan.js). 1 = never coarsen.
+  // Over budget at the requested sample step, fusion plans again at 2× (then up to this
+  // many times) the step before it refuses. 1 = never coarsen.
+  //
+  // fusionPlan.js.
   fuseAutoStepMax: 4,
   // Over budget with the automatic merge cell: the cell grows 2^¼ at a time, up to this many
   // ground samples, before the sample step rises. A coarser cell still uses every pixel, so
@@ -1399,18 +1429,23 @@ export const DENSE_TUNING = {
   // Fusion 478 → 3,758 s (the second run shared the CPU with an unrelated 12-worker job).
   // Read in fusionPlan.js planSteps.
   fuseAutoCellMax: 2,
-  // Most workers fusion splits over (store densifyParallel; at most POOL_SIZE, fewer when
-  // the plan cannot hold their inputs in the budget and the tab's buffer pool). It was 1
+  // Most workers fusion splits over (fewer when the memory budget cannot hold their
+  // inputs).
+  //
+  // Store densifyParallel; at most POOL_SIZE, fewer when the plan cannot hold their inputs
+  // in the budget and the tab's buffer pool. It was 1
   // while 8 workers ran slower (quarry 630 vs 557 s, bound by plane reads); with the view
   // cap, light pre-passes and slabs in shared memory, quarry at Medium (347 maps, 95 M
   // points) 478 → 308 s, at half the merge cell (208 M points) 922 → 200 s, the same cloud.
   fuseWorkers: 8,
-  // ── Post-fusion isolated-cell removal (WS4, gated by removeIsolated) ──
-  // Only low-support cells are tested (a ≥3-pixel cell is never a floater), so this stays
-  // O(noise tail). A tested cell survives if ≥ isolatedMinNeighbors of its 26 (radius 1)
-  // neighbour cells are occupied; otherwise it's a lone flyer (sky/vegetation) and dropped.
-  // At a Point density step above 1 px the cells are judged step times as large, since the
-  // samples land that far apart.
+  // ── Lone points after fusion ──
+  // Only cells with few contributing pixels are tested. One stays if at least
+  // isolatedMinNeighbors of its neighbour cells are occupied; otherwise it is dropped as a
+  // lone point (sky, vegetation). Above a Point density step of 1 px the cells are judged
+  // that many times as large, since the samples land that far apart.
+  //
+  // WS4, run when removeIsolated is on. A ≥3-pixel cell is never a floater, so this stays
+  // O(noise tail); radius 1 is the 26-neighbourhood.
   isolatedRadius: 1, // neighbour search radius in cells (26-neighbourhood)
   isolatedMinNeighbors: 2, // min occupied neighbours to keep a low-support cell
   isolatedMaxSupport: 2, // only cells with ≤ this many contributing pixels are tested
@@ -1429,9 +1464,11 @@ export const DENSE_TUNING = {
   // untilSaved) and its memory plan (streamedRetainedMaps). Two 240-MP maps of a KH-9 scan
   // waiting on the page were 7 GB.
   depthUnsavedBytes: 2 * 1024 ** 3,
-  // The parallel depth filter's comparison cache per worker (stores/reconstruction/
-  // dense.js densifyParallel): a quarter of the budget split over the workers, at most
-  // this. An eighth of the budget split K ways starved the cache (96 MB each on quarry).
+  // The parallel depth filter's comparison cache per worker (MiB): a quarter of the memory
+  // budget split over the workers, at most this.
+  //
+  // stores/reconstruction/dense.js densifyParallel. An eighth of the budget split K ways
+  // starved the cache (96 MB each on quarry).
   densifyCacheMaxMiB: 512,
 }
 
@@ -1439,23 +1476,28 @@ export const DENSE_TUNING = {
 // MeshModal — the user-facing knobs (depth/screening/trim/fillHoles/removeFloaters/
 // colorize) live in defaults.user.js (MESH_DEFAULTS). `settings` from the caller override.
 export const MESH_TUNING = {
-  // Octree depth Auto (products/mesh.js autoMeshDepth): the depths it picks from, and the
-  // one it uses when the cloud's spacing or extent is unknown.
+  // Octree depth Auto: the depths it picks from, and the one it uses when the cloud's
+  // spacing or extent is unknown.
+  //
+  // products/mesh.js autoMeshDepth.
   autoDepthRange: [6, 11],
   autoDepthFallback: 8,
   // Triangles per covered leaf in predictMeshTriangles, fitted on six meshes (aerial
   // blocks, subsets, a close-range object): the prediction is 0.9–1.4× the real count.
   trianglesPerLeaf: 1.6,
-  // A depth set by hand that predicts more triangles than this gets a warning: an 11 M
-  // triangle mesh outgrew the 32 GB a tab had after its solve (2026-11-09).
+  // A depth set by hand that predicts more triangles than this gets a warning: a mesh much
+  // larger can outgrow the tab's memory after its solve.
+  //
+  // An 11 M triangle mesh outgrew the 32 GB a tab had after its solve (2026-11-09).
   warnTriangles: 4_000_000,
   colorSearchRadius: 1, // vertex-colour transfer: search ±N voxel cells (3³ nhood)
-  // Tiled Poisson (meshTiles.js, MESH_DEFAULTS.tiles 'auto'): a scene whose solve would
-  // pass what one solve holds (the worker's `oneSolveBytes`: ~12 GiB with Memory64, the
-  // 32-bit heap otherwise) is solved in tiles of at most `tileHeapBytes` each, which the
-  // faster 32-bit build holds, with at least `tileOverlapCells` leaves of overlap: the
-  // density trim's support cell is 4 leaves and reaches 2 cells, plus a cell of lattice
-  // rounding. Where a trimmed border (a hole) crosses a seam, the tiles can still decide
+  // Tiled meshing (Tiles: Auto): a scene whose solve would pass what one solve holds is
+  // solved in tiles of at most tileHeapBytes each, with at least tileOverlapCells leaves
+  // of overlap. More overlap leaves fewer open edges at the seams, at more time.
+  //
+  // meshTiles.js; one solve holds the worker's `oneSolveBytes` (~12 GiB with Memory64, the
+  // 32-bit heap otherwise), and the faster 32-bit build holds a tile. The density trim's
+  // support cell is 4 leaves and reaches 2 cells, plus a cell of lattice rounding. Where a trimmed border (a hole) crosses a seam, the tiles can still decide
   // the refill differently and leave short open edges there (synthetic terrain with holes:
   // +1.7 % open seam-band edges at 8 leaves, +0.6 % at 12; none without holes).
   tileHeapBytes: 3 * 2 ** 30,
@@ -1509,8 +1551,14 @@ export const MESH_TUNING = {
 // photos (2026-11-09): DEM 4,096 → 6,305 px 40 → 78 s; ortho 4,096 → 12,600 px
 // 253 → 469 s, the tab at 9.1 → 13.2 GB, GeoTIFF 31 → 260 MB.
 export const RASTER_TUNING = {
+  // The longest side, in cells, a DEM gets at Auto. It keeps about one point per cell and
+  // past one plane is built in blocks; a larger cap is finer and slower.
   demAutoMaxSide: 8192,
+  // Photo pixels per orthophoto cell at Auto: 2 reads the photos at about their native
+  // resolution; 1 is twice as fine each way, at four times the cells.
   orthoAutoPhotoPx: 2,
+  // The longest side, in cells, an orthophoto gets at Auto (never coarser than its
+  // surface).
   orthoAutoMaxSide: 16384,
 }
 
@@ -1523,9 +1571,16 @@ export const RASTER_TUNING = {
 //                 so a lone stray point never sets a height
 //   heightMaxSide longest side of the height surface in cells
 export const PHOTO_GRID_TUNING = {
+  // Cells a side of the grid each aligned photo is cast on the ground with: its mesh
+  // follows relief and lens at this spacing (12 is 169 rays a photo).
   gridCells: 12,
+  // Tie points the height surface wants per cell on average, so a median of several
+  // decides each cell; more gives a smoother, coarser surface.
   heightCellPts: 8,
+  // A cell with fewer tie points than this is filled from its neighbours, so a lone
+  // stray point never sets a height.
   heightMinPts: 3,
+  // The longest side of the height surface, in cells.
   heightMaxSide: 512,
 }
 
@@ -1552,10 +1607,11 @@ export const TEXTURE_TUNING = {
   minSplitTexels: 1024,
   gainSamples: 65536, // faces sampled for the colour-levelling fit
   consistencyMinTol: 0.25, // photo consistency never rejects within ±28 % (log colour)
-  // Seam levelling (texture/seamLevel.js): weight of keeping a chart's offset smooth
-  // along its edges, relative to a seam's two sides meeting; seams far beyond the
-  // model's median seam difference count as misaligned detail and pull less; a small
-  // pull to 0.
+  // Seam levelling: how much a chart's colour offset is kept smooth along its edges,
+  // against a seam's two sides meeting; seams far beyond the model's median seam
+  // difference count as misaligned detail and pull less.
+  //
+  // texture/seamLevel.js; seamEpsilon is a small pull to 0.
   seamLevelling: true,
   seamSmoothWeight: 1,
   seamDelta: 2, // Cauchy scale, × the model's median seam difference
@@ -1573,9 +1629,11 @@ export const TEXTURE_TUNING = {
   // face its own corners) and welded first; without shared vertices every face would
   // be a chart of its own.
   weldOpenShare: 0.5,
-  // GPU vs CPU depth on the first view the mesh covers enough of to judge (at least
-  // gpuCheckCoverage of its grid): below gpuAgreeMin of the covered pixels agreeing, the
-  // run falls back to the CPU pass (workers/ops/texture.js). Rasterisers differ by a
+  // GPU against CPU visibility on the first view the mesh covers enough of to judge (at
+  // least gpuCheckCoverage of its grid): below gpuAgreeMin of the covered pixels agreeing,
+  // the run falls back to the CPU.
+  //
+  // workers/ops/texture.js. Rasterisers differ by a
   // pixel along occluder edges, which weigh more among covered pixels than among all of
   // them. A view that covers less is not judged: it takes the CPU pass, and the next
   // view is checked.
@@ -1591,14 +1649,22 @@ export const TEXTURE_TUNING = {
 // fingerprints) streams past the cache rather than through it. 256 MiB is ~470 images
 // of 20 k keypoints, or ~33 M matches.
 export const RESIDENT_TUNING = {
+  // Keypoints kept in memory for re-use (MiB), read back from project storage when they
+  // were let go; unsaved results never count. 256 MiB holds about 470 photos of 20,000
+  // keypoints.
   keypointCacheMiB: 256,
+  // Matches kept in memory for re-use (MiB), likewise; 256 MiB holds about 33 million
+  // matches.
   matchCacheMiB: 256,
-  // Decoded tiles of tiled-pyramid photos (a native scan past the canvas limit; the
-  // fiducial and GCP windows revisit the same tiles), kept in EACH compute worker
-  // (workers/rasterSource.js): the pool may hold this many times its size.
+  // Decoded tiles of very large scans kept in each compute worker (MiB), for the windows
+  // that revisit the same tiles; the pool may hold this many times its size.
+  //
+  // workers/rasterSource.js.
   rasterTileCacheMiB: 256,
-  // One read of the matches file serves every consecutive pair inside this window
-  // (core/features/matchStorage.js planMatchReads).
+  // One read of the matches file serves every consecutive pair inside this window (MiB):
+  // larger is fewer reads, at more memory per read.
+  //
+  // core/features/matchStorage.js planMatchReads.
   matchReadWindowMiB: 32,
 }
 
@@ -1606,9 +1672,13 @@ export const RESIDENT_TUNING = {
 // the canvas size. Point clouds are all fine detail, which a low bitrate smears into
 // blocks; 4 bits per pixel and second is ~8 Mbit/s for a 1920×1080 view.
 export const TURNTABLE_TUNING = {
+  // The video's bitrate per pixel of the view and second: point clouds are all fine
+  // detail, which a low bitrate smears into blocks.
   bitsPerPixel: 4,
+  // The bitrate's floor and ceiling (bit/s), whatever the view's size.
   minBitrate: 4e6,
   maxBitrate: 25e6,
+  // The shortest and longest turn the recorder accepts (s).
   minSecondsPerTurn: 5,
   maxSecondsPerTurn: 600,
 }
@@ -1617,6 +1687,9 @@ export const TURNTABLE_TUNING = {
 // Chrome and Edge ask where to save before the export runs and write the file there
 // (core/io/exportSize.js), instead of a download of the finished file.
 export const EXPORT_TUNING = {
+  // From this estimated size on (MiB), Chrome and Edge ask where to save before a cloud or
+  // mesh export runs and write the file there, instead of a download of the finished
+  // file held in memory.
   savePickerMinMiB: 256,
   // Export ▸ Allmaps reads each photo's IIIF info.json for its served size; a server
   // that has not answered in this long counts as not reached (the photo keeps its size).
@@ -1628,7 +1701,10 @@ export const EXPORT_TUNING = {
 // cameras), over a `tiles`×`tiles` grid. The blur threshold is a user setting
 // (defaults.user.js IMAGE_QUALITY_DEFAULTS.minRelative).
 export const IMAGE_QUALITY_TUNING = {
+  // The sharpness score is measured on each photo resampled to this long side (px), the
+  // same unit across cameras.
   analysisMaxDim: 1024,
+  // …over a grid of this many tiles a side, so a photo sharp only in part still scores.
   tiles: 4,
   // Luma at or above this (of 255) counts as clipped highlight, at or below
   // `underexposedLevel` as crushed shadow.
@@ -1681,8 +1757,12 @@ export const SEARCH_AREA_TUNING = {
 // `minPadDeg` (about 1 km), so a DEM that is shifted still lies on the reference; at most
 // `maxPx` 1″ cells a side (about 180 km, a 140 MB Float32 grid).
 export const COP_DEM_TUNING = {
+  // The Copernicus box reaches this share of the DEM's larger side past it on each side,
+  // so a DEM that is shifted still lies on the reference.
   pad: 0.1,
+  // …and at least this many degrees (about 1 km).
   minPadDeg: 0.01,
+  // At most this many 1″ cells a side (about 180 km, a 140 MB grid).
   maxPx: 6000,
 }
 
@@ -1691,7 +1771,11 @@ export const COP_DEM_TUNING = {
 // dense cloud's points collapse to a few per voxel), `radius` the neighbourhood the
 // covariance sees (a roof plane is flat over a metre; a canopy is not).
 export const CLASSIFY_TUNING = {
+  // The voxel the features are computed on (m): larger is quicker and blurs small
+  // objects.
   voxel: 0.25,
+  // The neighbourhood each voxel's shape is measured over (m): a roof plane is flat over
+  // a metre, a canopy is not.
   radius: 1,
   // A plane: (λ2 − λ3)/λ1 at least this, λ3/λ1 at most `maxScatter`. Above that
   // scatter a voxel reads as vegetation.
@@ -1712,6 +1796,9 @@ export const CLASSIFY_TUNING = {
 // matches, depth maps and products come to several times the photos, and a browser may
 // cap or clear its storage; a folder is bounded by the disk alone.
 export const FOLDER_OFFER_TUNING = {
+  // From this many GiB of photos in a project in browser storage, the ones being added
+  // counted, WebSfM offers to move it to a folder on disk first (once per project and
+  // page): the project's other data comes to several times the photos.
   photosGiB: 3,
 }
 
@@ -1727,17 +1814,20 @@ export const IMPORT_TUNING = {
   // Photos whose stored copies are looked up at a time after an import: the lookups are
   // storage round trips (~5 ms each, measured on 300 images).
   readBackConcurrency: 16,
-  // TIFF transcodes in flight, bounded by pixels rather than by count. Each holds the
-  // decoded RGBA, its canvas and the JPEG + PNG encodes (~12 bytes per pixel), all in
-  // the renderer process (the workers share it). A batch used to transcode all its
-  // files at once: 32 Iceland 1980 scans (130 MP each) killed the renderer, and with
-  // GPU canvas the overlapping readbacks failed 31 of 125 images. A file larger than
-  // the budget still runs, alone.
+  // TIFF transcodes in flight, bounded by pixels rather than by count. Each holds about
+  // 12 bytes per pixel in the tab's own process; a file larger than the budget still
+  // runs, alone. Lower it if importing large scans closes the tab.
+  //
+  // The decoded RGBA, its canvas and the JPEG + PNG encodes, all in the renderer process
+  // (the workers share it). A batch used to transcode all its files at once: 32 Iceland 1980 scans (130 MP each) killed the renderer, and with
+  // GPU canvas the overlapping readbacks failed 31 of 125 images.
   tiffTranscodePixels: 400e6,
   // The share of the tab's buffer pool a mask import may hold; image transcodes of the
   // same folder may still be running beside it.
   maskPoolShare: 0.25,
-  // Thumbnails generated at a time, in their own worker (workers/thumbnail.worker.js).
+  // Thumbnails generated at a time, in their own worker.
+  //
+  // workers/thumbnail.worker.js.
   thumbnailConcurrency: 2,
   // Import ▸ Reference raster: the memory a conversion to a tiled COG may decode the
   // source into; a source needing more is used as it is.
@@ -1747,15 +1837,18 @@ export const IMPORT_TUNING = {
 // File ▸ Save project file (utils/projectFile.js): archived files up to this size are
 // read into memory once, so the archive holds the version they had when it started.
 export const PROJECT_FILE_TUNING = {
+  // Files up to this size (MiB) are read into memory once when a project file is saved,
+  // so the archive holds the version they had when it started.
   snapshotInMemoryMiB: 64,
 }
 
 // Tools ▸ Cloud and Mesh edits (stores/reconstruction/cloudEdits.js).
 export const CLOUD_EDIT_TUNING = {
-  // Undo of point edits in the 3D view (core/editHistory.js): at most this many steps
-  // back, holding at most this many bytes of replaced points between them (the last step
-  // is always kept). A step of a 25 M-point cloud holds ~400 MB, so the bytes bind first
-  // on dense clouds and the steps on small ones.
+  // Undo of point edits in the 3D view: at most this many steps back, holding at most
+  // this many bytes of replaced points between them (the last step is always kept). On a
+  // dense cloud the bytes bind first, on a small one the steps.
+  //
+  // core/editHistory.js. A step of a 25 M-point cloud holds ~400 MB.
   undoSteps: 10,
   undoBytes: 2 ** 30,
   // Steps of a streamed cloud keep its old octree files on disk (gigabytes for a big
@@ -1767,8 +1860,10 @@ export const CLOUD_EDIT_TUNING = {
   // the worker pool (each slab with a margin); below it one worker is as quick.
   splitMinPoints: 1_000_000,
   splitPointsPerWorker: 400_000,
-  // From this many triangles Decimate splits an untextured mesh into blocks over the pool
-  // (core/products/meshBlocks.js), each worker taking at least splitTrianglesPerWorker.
+  // From this many triangles Decimate splits an untextured mesh into blocks over the
+  // workers, each taking at least splitTrianglesPerWorker.
+  //
+  // core/products/meshBlocks.js.
   decimateSplitMinTriangles: 500_000,
   splitTrianglesPerWorker: 250_000,
   // A streamed REFERENCE (alignment, distance) is read where the source is, at full
@@ -1786,8 +1881,10 @@ export const FIND_GCPS_TUNING = {
   learnedDim: 2000,
   learnedTile: 1024,
   lightglueKeypoints: 2048,
-  // A learned look counts when this many matches agree on one homography (hist-sfm's
-  // minimum); wrong rotations on Rachel gave at most 8.
+  // A learned look counts when this many matches agree on one homography; lower finds
+  // more and risks a wrong rotation.
+  //
+  // hist-sfm's minimum; wrong rotations on Rachel gave at most 8.
   learnedMinInliers: 20,
   // A part of the block without control is searched again: the block is cut into
   // gapGrid × gapGrid parts, and one without a candidate takes a sparse track up to
@@ -1844,17 +1941,23 @@ export const COREG_TUNING = {
 // (core/sensors/splitSuggestions.js).
 export const SENSOR_TUNING = {
   // A new group with fewer photos than this is marked small: self-calibration frees the
-  // principal point only from 10 cameras on (core/sfm/selfCalSchedule.js cxcyMinCams).
+  // principal point only from 10 cameras on.
+  //
+  // core/sfm/selfCalSchedule.js cxcyMinCams.
   splitMinImages: 10,
-  // A scan batch has one exact size (Melville: 10137, 10140 and 10141 px wide were three
-  // cameras). Exact sizes count when at least exactShare of the photos share theirs with
+  // A scan batch has one exact size, so sizes a few pixels apart can be different cameras.
+  // Exact sizes count when at least exactShare of the photos share theirs with
   // exactMinPhotos or more; otherwise the frames were cropped one by one, and sizes that
   // differ by less than formatTolFrac in both dimensions are one format.
+  //
+  // Melville: 10137, 10140 and 10141 px wide were three cameras.
   exactMinPhotos: 3,
   exactShare: 0.9,
   formatTolFrac: 0.01,
   // A roll whose median fiducial residual is this many times the rest's, and over half a
-  // scan pixel, fits the group's mark layout badly (Melville: 171 µm against about 30).
+  // scan pixel, fits the group's mark layout badly.
+  //
+  // Melville: 171 µm against about 30.
   fiducialMisfitFactor: 3,
 }
 
@@ -1869,11 +1972,15 @@ export const TAG_DETECT_TUNING = {
   // Larger tags are found in the photo downscaled to `tile` px.
   minSide: 16,
   // Wrong bits a tag may have (tag36h11 tells codes apart by 11; 2 keeps false tags out).
-  // A 4×4 ArUco dictionary reads exactly (tagDetect.js): with one bit corrected, 5 % of
-  // random patterns inside a dark ring decode to some id of 4x4_50.
+  // A 4×4 ArUco dictionary reads exactly: with one bit corrected, 5 % of random patterns
+  // inside a dark ring decode to some id of 4x4_50.
+  //
+  // tagDetect.js.
   maxHamming: 2,
   // With a model, a tag farther than max(gateMinPx, gateFrac × the photo's long side)
-  // from its GCP's predicted place is not placed (useDetectTargets.js runTags).
+  // from its GCP's predicted place is not placed.
+  //
+  // useDetectTargets.js runTags.
   gateMinPx: 40,
   gateFrac: 0.02,
 }

@@ -182,8 +182,15 @@ describe('tuning.js as it is', () => {
     })
   }
 
-  // Groups the dialog does not show (yet), whose comments are written to the same rule.
-  for (const exportName of ['DETECT_TUNING']) {
+  // Every group the dialog does not show (yet): its comments are written to the same rule,
+  // so it can become settable without rewriting them.
+  const shown = new Set(Object.values(TUNING_GROUPS).map((g) => g.exportName))
+  const unshown = Object.keys(parsed).filter((name) => !shown.has(name))
+  it('reads the groups the dialog does not show', () => {
+    expect(unshown).toContain('DENSE_TUNING')
+    expect(unshown).toContain('MESH_TUNING')
+  })
+  for (const exportName of unshown) {
     it(`keeps the help of ${exportName} free of evidence too`, () => {
       const keys = parsed[exportName]?.keys ?? {}
       expect(Object.keys(keys).length).toBeGreaterThan(0)
