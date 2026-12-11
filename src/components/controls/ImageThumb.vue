@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../composables/useI18n.js'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useImagesStore } from '../../stores/useImagesStore.js'
 
@@ -51,9 +52,7 @@ watch(
 
 const src = computed(() => (props.image.previewFailed ? null : (props.image.thumb?.url ?? null)))
 const failTitle = computed(() =>
-  props.image.previewFailReason === 'source-lost'
-    ? 'Image file no longer available — re-add the file'
-    : 'Preview unavailable — decode failed',
+  props.image.previewFailReason === 'source-lost' ? t('common.thumb.sourceLost') : t('common.thumb.decodeFailed'),
 )
 </script>
 

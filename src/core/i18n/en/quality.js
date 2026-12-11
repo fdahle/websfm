@@ -1,6 +1,15 @@
 // The Quality Report (components/modals/eval/): its sections' labels. Numbers come in
 // as parameters, so they get the language's decimal sign.
 export default {
+  // Evaluate ▸ Project Health's overview (components/modals/eval/EvalOverviewSection.vue).
+  overview: {
+    loading: 'Computing project health…',
+    ok: '{n, number} OK',
+    warn: '{n, number} warn',
+    bad: '{n, number} bad',
+    missing: '{n, number} n/a',
+    vsPrevious: 'vs previous run',
+  },
   // A value with one or two decimals.
   decimal1: '{v, number, ::.0}',
   decimal2: '{v, number, ::.00}',

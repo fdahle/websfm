@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../composables/useI18n.js'
 import { computed, defineAsyncComponent, ref, toRaw, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useExternalStore } from '../../stores/useExternalStore.js'
@@ -320,7 +321,7 @@ watch(activeTabId, (id) => {
         @dragend="onTabDragEnd"
       >
         <span class="tab-title">{{ tab.title }}</span>
-        <span v-if="tab.closable" class="tab-close" title="Close" @click.stop="closeTab(tab.id)">×</span>
+        <span v-if="tab.closable" class="tab-close" :title="t('common.close')" @click.stop="closeTab(tab.id)">×</span>
       </button>
     </div>
 

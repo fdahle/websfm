@@ -25,6 +25,24 @@ export default {
     outdated: 'outdated',
   },
   close: 'Close',
+  closeTab: 'Close tab',
+  dismiss: 'Dismiss',
+  dontShowAgain: "Don't show this again",
+  showAll: 'Show all {n, number}',
+  // A step's progress after its label: "(3/12)".
+  progress: '({done, number}/{total, number})',
+  zoom: { label: 'Zoom (%)', edit: 'Zoom — click to type a value' },
+  tiledRaster: 'Tiled raster',
+  thumb: {
+    sourceLost: 'Image file no longer available — re-add the file',
+    decodeFailed: 'Preview unavailable — decode failed',
+  },
+  browserWarning: {
+    title: 'In this browser',
+    systemInfo: '<strong>Other ▸ System info</strong> shows what this browser offers.',
+    otherBrowser:
+      'Chrome and Edge have all of these (WebGPU where the graphics driver allows it). <strong>Other ▸ System info</strong> shows what this browser offers.',
+  },
   // Closing a dialog with edits not yet applied (a click beside it is easily made).
   discard: {
     title: 'Discard your changes?',

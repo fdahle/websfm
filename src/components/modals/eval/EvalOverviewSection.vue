@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../../composables/useI18n.js'
 import { ref, watch, computed } from 'vue'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 import { useQualityReport } from '../../../composables/useQualityReport.js'
@@ -62,13 +63,13 @@ function fmtDelta(d) {
 </script>
 
 <template>
-  <div v-if="loading" class="eval-loading">Computing project health…</div>
+  <div v-if="loading" class="eval-loading">{{ t('quality.overview.loading') }}</div>
   <template v-else>
     <div class="ov-summary">
-      <span class="chip chip-ok">{{ counts.ok }} OK</span>
-      <span class="chip chip-warn">{{ counts.warn }} warn</span>
-      <span class="chip chip-bad">{{ counts.bad }} bad</span>
-      <span class="chip chip-missing">{{ counts.missing }} n/a</span>
+      <span class="chip chip-ok">{{ t('quality.overview.ok', { n: counts.ok }) }}</span>
+      <span class="chip chip-warn">{{ t('quality.overview.warn', { n: counts.warn }) }}</span>
+      <span class="chip chip-bad">{{ t('quality.overview.bad', { n: counts.bad }) }}</span>
+      <span class="chip chip-missing">{{ t('quality.overview.missing', { n: counts.missing }) }}</span>
     </div>
 
     <div class="health-list">
@@ -84,7 +85,7 @@ function fmtDelta(d) {
     </div>
 
     <div v-if="runDiff" class="run-strip">
-      <div class="run-title">vs previous run</div>
+      <div class="run-title">{{ t('quality.overview.vsPrevious') }}</div>
       <div class="run-metrics">
         <div v-for="d in runDiff" :key="d.key" class="run-metric" :class="`v-${d.verdict}`">
           <span class="rm-arrow">{{ arrow(d.verdict) }}</span>

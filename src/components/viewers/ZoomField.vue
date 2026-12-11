@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../composables/useI18n.js'
 import { nextTick, ref } from 'vue'
 
 // The zoom readout of a viewer's status bar (ViewerImage, ProductViewer): "150%",
@@ -46,11 +47,11 @@ function onKeydown(e) {
     class="zoom-input"
     type="text"
     inputmode="decimal"
-    aria-label="Zoom (%)"
+    :aria-label="t('common.zoom.label')"
     @keydown="onKeydown"
     @blur="commit"
   />
-  <button v-else type="button" class="zoom-level" title="Zoom — click to type a value" @click="startEdit">
+  <button v-else type="button" class="zoom-level" :title="t('common.zoom.edit')" @click="startEdit">
     {{ Math.round(scale * 100) }}%
   </button>
 </template>

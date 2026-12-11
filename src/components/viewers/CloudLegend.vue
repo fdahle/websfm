@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../composables/useI18n.js'
 import { computed } from 'vue'
 import { rampCss, groupCloudLegends } from '../../core/products/cloudStyle.js'
 const props = defineProps({ layers: { type: Array, default: () => [] } })
@@ -9,16 +10,16 @@ const number = (value) => Number(value).toLocaleString(undefined, { maximumFract
   <aside
     v-if="groups.length"
     class="cloud-legend"
-    aria-label="Point cloud legend"
+    :aria-label="t('view3d.legend.label')"
     @pointerdown.stop
     @wheel.stop
     @dblclick.stop
   >
-    <h3>Legend</h3>
+    <h3>{{ t('view3d.legend.title') }}</h3>
     <section v-for="layer in groups" :key="layer.id">
       <strong>{{ layer.legend.label }}</strong>
       <div class="legend-label" :title="layer.names.join('\n')">
-        {{ layer.names.length === 1 ? layer.names[0] : `${layer.names.length} clouds` }}
+        {{ layer.names.length === 1 ? layer.names[0] : t('view3d.legend.clouds', { n: layer.names.length }) }}
       </div>
       <template v-if="layer.legend.entries">
         <div v-for="entry in layer.legend.entries.filter((e) => e.visible)" :key="entry.value" class="legend-entry">
@@ -32,7 +33,7 @@ const number = (value) => Number(value).toLocaleString(undefined, { maximumFract
         </div>
       </template>
       <div v-else-if="layer.legend.field === 'single'" class="legend-entry">
-        <i :style="{ background: layer.legend.colour }"></i><span>All points</span>
+        <i :style="{ background: layer.legend.colour }"></i><span>{{ t('view3d.legend.allPoints') }}</span>
       </div>
     </section>
   </aside>

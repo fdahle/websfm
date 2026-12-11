@@ -1,5 +1,11 @@
 // Deutsch: die 3D-Ansicht und ihre Werkzeugkästen (en/view3d.js ist die Referenz).
 export default {
+  legend: {
+    label: 'Legende der Punktwolken',
+    title: 'Legende',
+    allPoints: 'Alle Punkte',
+    clouds: '{n, plural, one {# Punktwolke} other {# Punktwolken}}',
+  },
   glError:
     'Die 3D-Ansicht ist nicht verfügbar: Dieser Browser oder diese Umgebung konnte keinen WebGL-Kontext erstellen. Das passiert oft über Remotedesktop oder wenn die Hardwarebeschleunigung in den Browsereinstellungen ausgeschaltet ist. Der Rest der App ist nicht betroffen.',
   measure: {

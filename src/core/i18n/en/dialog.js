@@ -111,6 +111,7 @@ export default {
     hint: 'Optional. The extension is added; a world file or other sidecar beside it takes the same name.',
   },
   sensorTable: { title: 'Sensors', label: 'Sensor Table' },
+  removeImages: { title: '{n, plural, one {Remove image?} other {Remove images?}}', ok: 'Remove' },
   // A folder-backed project whose folder the browser may no longer read.
   folderReconnect: {
     titleReconnect: 'Reconnect project folder',

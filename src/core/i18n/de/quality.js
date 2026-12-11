@@ -1,5 +1,13 @@
 // Der Qualitätsbericht (components/modals/eval/): die Beschriftungen seiner Abschnitte.
 export default {
+  overview: {
+    loading: 'Projektzustand wird berechnet…',
+    ok: '{n, number} OK',
+    warn: '{n, number} Warnung',
+    bad: '{n, number} schlecht',
+    missing: '{n, number} k. A.',
+    vsPrevious: 'gegenüber dem letzten Lauf',
+  },
   decimal1: '{v, number, ::.0}',
   decimal2: '{v, number, ::.00}',
   threshold: {

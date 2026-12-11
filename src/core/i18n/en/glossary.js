@@ -7,4 +7,6 @@ export default {
   noMatch: 'No terms match “{query}”.',
   sources: 'Sources',
   notFound: 'No glossary entry found for “{id}”.',
+  readMore: 'Read more →',
+  home: 'Home',
 }

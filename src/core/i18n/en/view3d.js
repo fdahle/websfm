@@ -2,6 +2,12 @@
 // (Measure3dToolbox.vue), the turntable (TurntableToolbox.vue), Select points
 // (SelectionToolbox.vue). {key} parameters are a shortcut's key, as keyLabel names it.
 export default {
+  legend: {
+    label: 'Point cloud legend',
+    title: 'Legend',
+    allPoints: 'All points',
+    clouds: '{n, plural, one {# cloud} other {# clouds}}',
+  },
   glError:
     'The 3D view is unavailable: this browser or environment could not create a WebGL context. This often happens over Remote Desktop, or when hardware acceleration is turned off in the browser settings. The rest of the app is unaffected.',
   measure: {

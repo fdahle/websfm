@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../composables/useI18n.js'
 import { computed, defineAsyncComponent } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProjectsStore } from '../../stores/useProjectsStore.js'
@@ -141,7 +142,9 @@ const progressSpotlight = computed(() =>
           <span class="loading-detail">
             {{ projectLoadingProgress.label
             }}<template v-if="projectLoadingProgress.total">
-              ({{ projectLoadingProgress.done }}/{{ projectLoadingProgress.total }})</template
+              {{
+                t('common.progress', { done: projectLoadingProgress.done, total: projectLoadingProgress.total })
+              }}</template
             >
           </span>
           <progress
@@ -238,9 +241,9 @@ const progressSpotlight = computed(() =>
   <Teleport to="body">
     <ConfirmModal
       v-if="pendingImageDelete"
-      :title="pendingImageDelete.ids.length > 1 ? 'Remove images?' : 'Remove image?'"
+      :title="t('dialog.removeImages.title', { n: pendingImageDelete.ids.length })"
       :message="deleteMessage"
-      confirm-label="Remove"
+      :confirm-label="t('dialog.removeImages.ok')"
       danger
       @confirm="confirmRemoveImages"
       @cancel="pendingImageDelete = null"
@@ -347,7 +350,7 @@ const progressSpotlight = computed(() =>
   <Teleport to="body">
     <FolderReconnectModal
       v-if="folderPrompt"
-      :project-name="folderPromptProject?.name || 'This project'"
+      :project-name="folderPromptProject?.name || ''"
       :folder-name="folderPromptProject?.folderName || ''"
       :mode="folderPrompt.action === 'repick' ? 'repick' : 'prompt'"
       :error="folderPrompt.error"

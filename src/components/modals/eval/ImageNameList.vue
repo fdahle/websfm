@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../../composables/useI18n.js'
 import { computed, ref } from 'vue'
 
 // A list of images in the Quality Report (a match component, the images an extension
@@ -36,7 +37,7 @@ const withNotes = computed(() => props.items.some((it) => it.note))
     </li>
   </ul>
   <button v-if="hiddenCount > 0" type="button" class="img-more" @click="all = true">
-    Show all {{ items.length.toLocaleString() }}
+    {{ t('common.showAll', { n: items.length }) }}
   </button>
 </template>
 

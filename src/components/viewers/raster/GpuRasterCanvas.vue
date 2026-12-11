@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../../composables/useI18n.js'
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import OlMap from 'ol/Map.js'
 import View from 'ol/View.js'
@@ -115,7 +116,7 @@ onBeforeUnmount(() => {
   map?.dispose()
 })
 </script>
-<template><div ref="target" class="gpu-raster-canvas" aria-label="Tiled raster" /></template>
+<template><div ref="target" class="gpu-raster-canvas" :aria-label="t('common.tiledRaster')" /></template>
 <style scoped>
 .gpu-raster-canvas {
   position: absolute;

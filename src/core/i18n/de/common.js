@@ -21,6 +21,23 @@ export default {
     outdated: 'veraltet',
   },
   close: 'Schließen',
+  closeTab: 'Tab schließen',
+  dismiss: 'Schließen',
+  dontShowAgain: 'Nicht mehr anzeigen',
+  showAll: 'Alle {n, number} anzeigen',
+  progress: '({done, number}/{total, number})',
+  zoom: { label: 'Zoom (%)', edit: 'Zoom — klicken, um einen Wert einzugeben' },
+  tiledRaster: 'Gekacheltes Raster',
+  thumb: {
+    sourceLost: 'Bilddatei nicht mehr verfügbar — die Datei erneut hinzufügen',
+    decodeFailed: 'Keine Vorschau — das Bild ließ sich nicht dekodieren',
+  },
+  browserWarning: {
+    title: 'In diesem Browser',
+    systemInfo: '<strong>Weiteres ▸ Systeminfo</strong> zeigt, was dieser Browser bietet.',
+    otherBrowser:
+      'Chrome und Edge bieten all das (WebGPU, wo der Grafiktreiber es zulässt). <strong>Weiteres ▸ Systeminfo</strong> zeigt, was dieser Browser bietet.',
+  },
   discard: {
     title: 'Änderungen verwerfen?',
     message: 'Die Änderungen in diesem Dialog wurden noch nicht übernommen.',

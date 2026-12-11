@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../composables/useI18n.js'
 import { vHelpFigures } from '../../composables/helpFigures.js'
 import { ref, watch, nextTick, onMounted } from 'vue'
 
@@ -64,7 +65,7 @@ watch(
       @click="emit('body-click', $event)"
       v-html="summaryHtml"
     ></div>
-    <button class="tt-more" @click="emit('read-more')">Read more →</button>
+    <button class="tt-more" @click="emit('read-more')">{{ t('glossary.readMore') }}</button>
   </div>
 </template>
 

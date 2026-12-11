@@ -1,6 +1,8 @@
 <script setup>
+import { t } from '../../composables/useI18n.js'
 import { ref } from 'vue'
 import { useBrowserWarning } from '../../composables/useBrowserWarning.js'
+import I18nText from '../I18nText.vue'
 
 // What this browser lacks and what each gap costs (core/browserSupport.js), as a
 // dismissible warning. Detection + the persisted dismissal flag live in the shared
@@ -22,23 +24,19 @@ function close() {
   <div v-if="shouldWarn && !hidden" class="browser-warning" role="alert">
     <div class="bw-icon">⚠️</div>
     <div class="bw-body">
-      <div class="bw-title">In this browser</div>
+      <div class="bw-title">{{ t('common.browserWarning.title') }}</div>
       <ul class="bw-list">
         <li v-for="g in gaps" :key="g.id">{{ g.without }}</li>
       </ul>
       <p class="bw-text">
-        {{
-          isChromium
-            ? 'Other ▸ System info shows what this browser offers.'
-            : 'Chrome and Edge have all of these (WebGPU where the graphics driver allows it). Other ▸ System info shows what this browser offers.'
-        }}
+        <I18nText :k="isChromium ? 'common.browserWarning.systemInfo' : 'common.browserWarning.otherBrowser'" />
       </p>
       <label class="bw-check">
         <input type="checkbox" v-model="dontShowAgain" />
-        Don't show this again
+        {{ t('common.dontShowAgain') }}
       </label>
     </div>
-    <button class="bw-close" title="Dismiss" @click="close">✕</button>
+    <button class="bw-close" :title="t('common.dismiss')" @click="close">✕</button>
   </div>
 </template>
 

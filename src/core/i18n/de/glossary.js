@@ -6,4 +6,6 @@ export default {
   noMatch: 'Keine Begriffe zu „{query}“.',
   sources: 'Quellen',
   notFound: 'Kein Glossareintrag zu „{id}“.',
+  readMore: 'Weiterlesen →',
+  home: 'Start',
 }

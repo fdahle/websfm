@@ -1,4 +1,5 @@
 <script setup>
+import { t } from '../../composables/useI18n.js'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useTabDrag } from '../../composables/useTabDrag.js'
 import TabContextMenu from '../layout/TabContextMenu.vue'
@@ -56,31 +57,31 @@ watch(
       role="tab"
       @click="emit('activate', 'home')"
     >
-      Home
+      {{ t('glossary.home') }}
     </button>
     <div ref="tabScroll" class="tab-scroll">
       <button
-        v-for="t in tabList"
-        :key="t.id"
+        v-for="tab in tabList"
+        :key="tab.id"
         class="gtab"
         :class="{
-          'active': activeId === t.id,
-          'dragging': t.id === draggedTabId,
-          'drag-over': t.id === dragOverTabId && t.id !== draggedTabId,
+          'active': activeId === tab.id,
+          'dragging': tab.id === draggedTabId,
+          'drag-over': tab.id === dragOverTabId && tab.id !== draggedTabId,
         }"
         role="tab"
         draggable="true"
         aria-keyshortcuts="Delete"
-        @click="emit('activate', t.id)"
-        @keydown.delete="emit('close', t.id)"
-        @contextmenu="onTabRightClick($event, t)"
-        @dragstart="onTabDragStart($event, t)"
-        @dragover="onTabDragOver($event, t)"
-        @drop="onTabDrop(t)"
+        @click="emit('activate', tab.id)"
+        @keydown.delete="emit('close', tab.id)"
+        @contextmenu="onTabRightClick($event, tab)"
+        @dragstart="onTabDragStart($event, tab)"
+        @dragover="onTabDragOver($event, tab)"
+        @drop="onTabDrop(tab)"
         @dragend="onTabDragEnd"
       >
-        {{ t.title }}
-        <span class="gtab-close" title="Close tab" @click.stop="emit('close', t.id)">×</span>
+        {{ tab.title }}
+        <span class="gtab-close" :title="t('common.closeTab')" @click.stop="emit('close', tab.id)">×</span>
       </button>
     </div>
   </div>

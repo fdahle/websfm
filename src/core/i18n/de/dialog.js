@@ -111,6 +111,7 @@ export default {
     hint: 'Optional. Die Endung wird ergänzt; eine World-Datei oder andere Begleitdatei daneben erhält denselben Namen.',
   },
   sensorTable: { title: 'Sensoren', label: 'Sensortabelle' },
+  removeImages: { title: '{n, plural, one {Bild entfernen?} other {Bilder entfernen?}}', ok: 'Entfernen' },
   folderReconnect: {
     titleReconnect: 'Projektordner wieder verbinden',
     titleFind: 'Projektordner suchen',
