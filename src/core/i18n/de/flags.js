@@ -11,7 +11,7 @@ export default {
   search: { placeholder: 'Namen und Hilfe durchsuchen…', label: 'Flags durchsuchen' },
   tree: {
     label: 'Gruppen',
-    group: { sfm: 'Sparse-Modell', match: 'Feature-Matching' },
+    group: { sfm: 'Sparse-Modell', detect: 'Feature-Erkennung', match: 'Feature-Matching', mesh: 'Mesh' },
     other: 'Sonstige',
     changedTip: '{n, plural, one {# Flag geändert} other {# Flags geändert}}',
   },

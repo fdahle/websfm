@@ -98,6 +98,25 @@ test('Point Cloud ▾ and Mesh ▾ tools add derived results through the worker'
   await expect(measure.getByText(/open edges \(holes\)/)).toBeVisible()
   await measure.getByRole('button', { name: 'Close', exact: true }).last().click()
 
+  // A Mesh flag (Debug ▸ Flags / `set mesh.…`) reaches the Mesh run's worker, and the run
+  // logs it: the spacing estimate of a cloud with no merge cell says its sample size.
+  const meshLog = await page.evaluate(async () => {
+    const { setTuningOverride } = await import('/src/stores/tuningOverrides.js')
+    const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
+    const { useLog } = await import('/src/composables/useLog.js')
+    setTuningOverride('mesh', ['spacingSampleMax'], 1234)
+    const store = useReconstructionStore()
+    const src = store.clouds.find((c) => c.name.endsWith('(normals)'))
+    try {
+      await store.generateMesh({ sourceId: src.id, depth: 6 })
+    } finally {
+      setTuningOverride('mesh', ['spacingSampleMax'], undefined)
+    }
+    return useLog().entries.value.map((e) => e.message ?? e.msg ?? String(e))
+  })
+  expect(meshLog.some((m) => /Changed flags in effect \(mesh\): spacingSampleMax=1234/.test(m))).toBe(true)
+  expect(meshLog.some((m) => /over ≤ 1,234 points/.test(m))).toBe(true)
+
   expect(errors).toEqual([])
 })
 

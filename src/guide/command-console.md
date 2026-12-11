@@ -90,7 +90,9 @@ you click.
 `set sfm.minPnpInlierRatio 0.5` prints the old and new value and applies to the next
 Sparse Model run. `sfm` holds the reconstruction values (Debug ▸ Flags lists them all,
 including the [bundle adjustment](help:bundle-adjustment) solver under
-`sfm.baSolver.…`), `match` the matching ones. `set sfm` lists the keys and their
+`sfm.baSolver.…`), `detect` the feature detection values, `match` the matching ones and
+`mesh` the Mesh values the run takes from its settings (the tile size, the input thinning,
+hole refill and stray points), applied to the next Mesh run. `set sfm` lists the keys and their
 values, `set` alone lists what you changed, `set sfm.minPnpInlierRatio default`
 puts one back and `set default` puts back all of them. The value must have the
 default's type (a number, true or false, or text), and a value with a fixed set of

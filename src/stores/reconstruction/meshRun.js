@@ -20,6 +20,7 @@ import {
 import { DEFAULT_BUDGET_BYTES, formatBytes } from '../../core/dense/memBudget.js'
 import { pluralize } from '../../core/textFormat.js'
 import { TEXTURE_DEFAULTS } from '../../core/defaults.user.js'
+import { applyTuningOverrides } from '../tuningOverrides.js'
 import { isSharedArray, postableCopy } from '../../core/bigArray.js'
 import { poissonHeapBytes } from '../../core/products/mesh.js'
 import { useExternalStore } from '../useExternalStore.js'
@@ -128,7 +129,8 @@ export function createMeshRun({
     const nrmCopy = clipped ? clipped.nrm : postableCopy(dense.nrm)
     const input = {
       dense: { count: clipped ? clipped.count : dense.count, pos: posCopy, col: colCopy, nrm: nrmCopy },
-      settings: { ...meshSettings, mergeCell },
+      // Debug ▸ Flags / `set mesh.…` (stores/tuningOverrides.js).
+      settings: applyTuningOverrides('mesh', { ...meshSettings, mergeCell }, (m) => log(m, 'warn', 'Products')),
     }
     const transfer = [posCopy.buffer]
     if (colCopy) transfer.push(colCopy.buffer)

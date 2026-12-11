@@ -8,11 +8,15 @@
 // dialog lie about what runs. Each group lists where its overrides take effect: the
 // settings of that run are merged with them on the main thread, before the worker.
 
-import { SFM_TUNING, MATCH_TUNING, SIFT_TUNING } from '../tuning.js'
-import { RECONSTRUCT_DEFAULTS, MATCH_DEFAULTS, DETECT_SIFT_DEFAULTS } from '../defaults.user.js'
+import { SFM_TUNING, MATCH_TUNING, SIFT_TUNING, MESH_TUNING } from '../tuning.js'
+import { RECONSTRUCT_DEFAULTS, MATCH_DEFAULTS, DETECT_SIFT_DEFAULTS, MESH_DEFAULTS } from '../defaults.user.js'
 
 // `exportName`: the object's name in tuning.js, where core/tuningHelp.js finds each
-// knob's comment; `logSource`: the area a flag edited by hand is logged under.
+// knob's comment; `logSource`: the area a flag edited by hand is logged under; `keys`:
+// where only some of the object's knobs reach the run through its settings, those
+// (top-level names). A knob the run reads straight from tuning.js, or that the dialog's
+// own preview reads too, is left out: setting it would change nothing, or make the
+// dialog's prediction disagree with the run.
 export const TUNING_GROUPS = {
   sfm: {
     defaults: SFM_TUNING,
@@ -38,7 +42,30 @@ export const TUNING_GROUPS = {
     appliesTo: 'the next matching run',
     logSource: 'Matching',
   },
+  mesh: {
+    defaults: MESH_TUNING,
+    exportName: 'MESH_TUNING',
+    dialog: MESH_DEFAULTS,
+    dialogName: 'Mesh',
+    appliesTo: 'the next Mesh run',
+    logSource: 'Products',
+    // core/products/mesh.js prepareMesh reads these from `cfg`, the run's settings over
+    // MESH_TUNING (stores/reconstruction/meshRun.js applies the overrides). The octree
+    // depth knobs are previewed by the dialog (stepEffects/mesh.js), oneSolveBytes is the
+    // worker's own (workers/ops/mesh.js), trimRatio is what the dialog's Trim levels mean.
+    keys: [
+      'inputLeafCellsPerPoint',
+      'holeAreaRatio',
+      'isolatedCellLeaves',
+      'spacingSampleMax',
+      'tileHeapBytes',
+      'tileOverlapCells',
+    ],
+  },
 }
+
+// Whether a top-level knob of `group` can be set (every one, unless the group lists `keys`).
+const settable = (group, name) => !TUNING_GROUPS[group].keys || TUNING_GROUPS[group].keys.includes(name)
 
 // The values a knob takes where the code reads a fixed set: the Flags dialog offers them
 // as a list, and `set` refuses anything else. A knob whose text is free (a comma list of
@@ -85,7 +112,7 @@ export function tuningKeys(group) {
     }
   }
   if (TUNING_GROUPS[group]) walk(TUNING_GROUPS[group].defaults, group)
-  return out
+  return out.filter((k) => settable(group, k.split('.')[1]))
 }
 
 /**
@@ -105,6 +132,11 @@ export function parseTuningKey(key) {
     return { error: `${parts[0]}.${path[0]} is a ${group.dialogName} dialog setting — set it there` }
   }
   const def = getPath(group.defaults, path)
+  if (def !== undefined && !settable(parts[0], path[0])) {
+    return {
+      error: `${parts[0]}.${path[0]} cannot be set here: the ${group.dialogName} run does not take it from its settings — "set ${parts[0]}" lists the keys`,
+    }
+  }
   if (def === undefined) {
     const near = tuningKeys(parts[0]).filter((k) =>
       k.toLowerCase().includes(path[path.length - 1].toLowerCase().slice(0, 6)),

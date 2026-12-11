@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
 import {
   runConsoleLine,
   checkConsoleLine,
@@ -16,6 +17,7 @@ import {
   setPath,
   describeOverrides,
   tuningKeys,
+  TUNING_GROUPS,
   TUNING_CHOICES,
   checkTuningValue,
   tuningEntries,
@@ -273,9 +275,39 @@ describe('set', () => {
     runConsoleLine('set sfm.minPnpRatio 2', env)
     expect(last(env)[1]).toMatch(/^Unknown key sfm.minPnpRatio/)
     runConsoleLine('set dense.x 1', env)
-    expect(last(env)[1]).toMatch(/settable groups: sfm, detect, match/)
+    expect(last(env)[1]).toMatch(/settable groups: sfm, detect, match, mesh/)
     runConsoleLine('set sfm.baSolver 3', env)
     expect(last(env)[1]).toMatch(/is a group of settings/)
+  })
+
+  it('sets only the mesh knobs the Mesh run takes from its settings', () => {
+    expect(tuningKeys('mesh')).toEqual([
+      'mesh.tileHeapBytes',
+      'mesh.tileOverlapCells',
+      'mesh.inputLeafCellsPerPoint',
+      'mesh.holeAreaRatio',
+      'mesh.isolatedCellLeaves',
+      'mesh.spacingSampleMax',
+    ])
+    expect(parseTuningKey('mesh.holeAreaRatio')).toMatchObject({ group: 'mesh', path: ['holeAreaRatio'], def: 0.05 })
+    // Read straight from tuning.js, or previewed by the dialog: refused, not silently ignored.
+    expect(parseTuningKey('mesh.autoDepthRange').error).toMatch(/cannot be set here: the Mesh run does not take it/)
+    expect(parseTuningKey('mesh.oneSolveBytes').error).toMatch(/cannot be set here/)
+    // A Mesh dialog setting is the dialog's.
+    expect(parseTuningKey('mesh.screening').error).toMatch(/is a Mesh dialog setting/)
+    const env = fakeEnv()
+    runConsoleLine('set mesh.isolatedCellLeaves 0', env)
+    expect(last(env)[0]).not.toBe('error')
+  })
+
+  it('lists mesh knobs that the Mesh run reads from its settings, which the run merges the flags into', () => {
+    // prepareMesh reads each from `cfg`, the run's settings over MESH_TUNING; the store
+    // merges the flags into those settings. Either side changing fails here.
+    const mesh = readFileSync(new URL('../products/mesh.js', import.meta.url), 'utf8')
+    expect(mesh).toMatch(/const cfg = \{ \.\.\.MESH_DEFAULTS, \.\.\.MESH_TUNING, \.\.\.settings \}/)
+    for (const k of TUNING_GROUPS.mesh.keys) expect(mesh, k).toMatch(new RegExp(`cfg\\.${k}\\b`))
+    const run = readFileSync(new URL('../../stores/reconstruction/meshRun.js', import.meta.url), 'utf8')
+    expect(run).toMatch(/applyTuningOverrides\('mesh'/)
   })
 })
 
@@ -436,7 +468,9 @@ describe('consoleSettings', () => {
   const byKeyOf = (entries, key) => entries.find((e) => e.key === key)
   it('lists every knob with its type, and what was changed', () => {
     const entries = tuningEntries()
-    expect(entries.length).toBe(tuningKeys('sfm').length + tuningKeys('detect').length + tuningKeys('match').length)
+    expect(entries.length).toBe(
+      tuningKeys('sfm').length + tuningKeys('detect').length + tuningKeys('match').length + tuningKeys('mesh').length,
+    )
     expect(byKeyOf(entries, 'detect.siftSubpixel')).toMatchObject({ type: 'boolean', def: true, group: 'detect' })
     expect(byKeyOf(entries, 'detect.siftCapRule').type).toBe('choice')
     const byKey = Object.fromEntries(entries.map((e) => [e.key, e]))

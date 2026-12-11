@@ -169,7 +169,8 @@ describe('tuning.js as it is', () => {
   for (const [group, g] of Object.entries(TUNING_GROUPS)) {
     it(`gives every ${group} knob the console can set its comment as help`, () => {
       const keys = parsed[g.exportName]?.keys ?? {}
-      const leaves = Object.keys(keys).filter((k) => !keys[k].group)
+      // A group that lists its settable `keys` shows only those.
+      const leaves = Object.keys(keys).filter((k) => !keys[k].group && (!g.keys || g.keys.includes(k.split('.')[0])))
       // The parser and the module agree on what the knobs are, so a change to how
       // tuning.js is written fails here, not silently in the dialog.
       expect(leaves.map((k) => `${group}.${k}`)).toEqual(tuningKeys(group))
@@ -188,7 +189,7 @@ describe('tuning.js as it is', () => {
   const unshown = Object.keys(parsed).filter((name) => !shown.has(name))
   it('reads the groups the dialog does not show', () => {
     expect(unshown).toContain('DENSE_TUNING')
-    expect(unshown).toContain('MESH_TUNING')
+    expect(unshown).toContain('TEXTURE_TUNING')
   })
   for (const exportName of unshown) {
     it(`keeps the help of ${exportName} free of evidence too`, () => {
