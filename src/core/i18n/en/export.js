@@ -97,7 +97,8 @@ export default {
         blurb: 'cameras, calibration, markers',
         hint:
           'In Agisoft Metashape, read it with Import Cameras (File menu), then Import Markers: the registered ' +
-          'cameras with their calibration, and the GCPs with their marks. In WGS 84 when the project is georeferenced.',
+          'cameras with their calibration, and the GCPs with their marks. In WGS 84 when the project is georeferenced. ' +
+          'For film scans, tick Film camera with fiducial marks in its Camera Calibration first.',
       },
     },
     tiles3d: {

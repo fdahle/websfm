@@ -7,7 +7,10 @@ import { heightShifter } from '../../core/verticalDatum.js'
 import { stem } from '../../core/io/nameMatch.js'
 import { isGroundControl } from '../../core/io/gcp.js'
 import {
+  fitMetashapeFilm,
   fitMetashapeFrame,
+  metashapeFiducialMarks,
+  metashapeFiducials,
   metashapeCameraFrames,
   metashapeGeoFrame,
   buildMetashapeXml,
@@ -26,7 +29,10 @@ import { pluralize } from '../../core/textFormat.js'
 //
 // Each camera group becomes one Metashape sensor: Metashape's frame model fitted to the
 // group's whole lens (its own model and any self-calibrated terms on top), the misfit
-// logged. Film scans are left out: their fiducial frame has no place in a frame sensor.
+// logged. A film group becomes a film camera: its calibration in the certificate's mm,
+// the certificate's marks as fiducial markers, each placed in every scan where its
+// solved fiducial transform puts it, so Metashape's affine per scan is WebSfM's. A scan
+// whose sensor has fewer than three marks with mm is left out.
 export function createMetashapeExport({
   currentCrs,
   images,
@@ -57,13 +63,33 @@ export function createMetashapeExport({
     // Cameras and their lens groups.
     const groups = new Map()
     const out = []
-    let film = 0
+    let skippedFilm = 0
     for (const img of images.value) {
       const cam = cameras.get(img.uuid)
       if (!cam?.K) continue
       const fm = frameModel(img)
       if (fm.fiducial) {
-        film++
+        const frame = fm.fiducial.frame
+        const marks = (sensorById.get(img.sensorId)?.fiducialCalibration?.marks ?? []).filter(
+          (m) => Number.isFinite(m?.xMm) && Number.isFinite(m?.yMm),
+        )
+        if (!(frame?.pitchMm > 0) || marks.length < 3) {
+          skippedFilm++
+          continue
+        }
+        const key = JSON.stringify(['film', img.sensorId, cam.K, fm.dist, fm.selfCal, frame])
+        if (!groups.has(key))
+          groups.set(key, {
+            id: groups.size,
+            img,
+            K: cam.K,
+            fm,
+            width: frame.width,
+            height: frame.height,
+            frame,
+            marks,
+          })
+        out.push({ img, cam, sensorId: groups.get(key).id, fiducial: fm.fiducial })
         continue
       }
       const width = img.meta?.width,
@@ -74,7 +100,12 @@ export function createMetashapeExport({
       out.push({ img, cam, sensorId: groups.get(key).id })
     }
     if (!out.length) {
-      log('Metashape export: no camera to write (film scans are not exported)', 'warn', 'Export')
+      log(
+        'Metashape export: no camera to write' +
+          (skippedFilm ? ' (the film scans need a camera certificate with three or more fiducial marks)' : ''),
+        'warn',
+        'Export',
+      )
       return
     }
 
@@ -83,6 +114,19 @@ export function createMetashapeExport({
       const s = g.img.sensorId != null ? sensorById.get(g.img.sensorId) : null
       const label = `${s?.label ?? g.img.name}${groups.size > 1 && s ? ` #${g.id + 1}` : ''}`
       const base = { id: g.id, label, width: g.width, height: g.height, pixelSize: s?.pixelSize ?? null }
+      if (g.frame) {
+        const toMark = makePinholeToMark({ K: g.K, dist: g.fm.dist, selfCal: g.fm.selfCal })
+        const fit = fitMetashapeFilm(toMark, g.K, g.frame)
+        if (fit.rmsPx > 0.05)
+          log(
+            `Metashape export: the lens of ${label} fits Metashape's model to ${fit.rmsPx.toFixed(2)} px RMS ` +
+              `(${fit.maxPx.toFixed(2)} px at most)`,
+            'warn',
+            'Export',
+          )
+        msSensors.push({ ...base, pixelSize: g.frame.pitchMm, film: true, type: 'frame', calibration: fit.calibration })
+        continue
+      }
       if (g.fm.dist?.fisheye && !g.fm.selfCal) {
         const d = g.fm.dist
         msSensors.push({
@@ -175,6 +219,37 @@ export function createMetashapeExport({
       markers.push({ id: markers.length, label: g.name, reference, locations, gcpId: g.id })
     }
 
+    // Film groups' fiducial markers: the certificate's marks, placed in each scan by its
+    // solved transform. A transform that is not affine is approximated by Metashape's.
+    let fiducialMisfit = 0
+    for (const g of groups.values()) {
+      if (!g.frame) continue
+      const fids = metashapeFiducials(g.marks, g.frame)
+      const locs = fids.map(() => [])
+      out.forEach((o, i) => {
+        if (o.sensorId !== g.id) return
+        const r = metashapeFiducialMarks(g.marks, g.frame, o.fiducial.transform ?? o.fiducial.A)
+        if (r.maxPx > fiducialMisfit) fiducialMisfit = r.maxPx
+        r.locations.forEach((l, k) => l && locs[k].push({ cameraId: i, x: l.x, y: l.y }))
+      })
+      fids.forEach((f, k) =>
+        markers.push({
+          id: markers.length,
+          label: f.label,
+          fiducialOf: g.id,
+          reference: { x: f.x, y: f.y, z: 0, enabled: true },
+          locations: locs[k],
+        }),
+      )
+    }
+    if (fiducialMisfit > 0.1)
+      log(
+        `Metashape export: Metashape's affine film transform is up to ${fiducialMisfit.toFixed(2)} px from the scans' ` +
+          'fitted fiducial transforms, which are not affine',
+        'warn',
+        'Export',
+      )
+
     // Scale bars between exported markers or cameras; a bar left out of the fit is a check.
     const markerIndex = new Map(markers.map((m) => [m.gcpId, m.id]))
     const end = (e) =>
@@ -206,10 +281,11 @@ export function createMetashapeExport({
     })
     const name = exportFileName(fileName, defaultExportName('colmap', { format: 'metashape', base: projectBase() }))
     downloadBlob(`${name}.xml`, xml, 'application/xml')
+    const filmScans = out.filter((o) => o.fiducial).length
     log(
-      `Exported ${pluralize(out.length, 'camera')}, ${pluralize(msSensors.length, 'calibration')} and ` +
-        `${pluralize(markers.length, 'marker')}${scalebars.length ? `, ${pluralize(scalebars.length, 'scale bar')}` : ''} for Metashape ${geo ? 'in WGS 84' : 'in a local frame'}` +
-        (film ? `; ${pluralize(film, 'film scan')} left out` : '') +
+      `Exported ${pluralize(out.length, 'camera')}${filmScans ? ` (${pluralize(filmScans, 'film scan')} with fiducials)` : ''}, ${pluralize(msSensors.length, 'calibration')} and ` +
+        `${pluralize(markers.filter((m) => m.fiducialOf == null).length, 'marker')}${scalebars.length ? `, ${pluralize(scalebars.length, 'scale bar')}` : ''} for Metashape ${geo ? 'in WGS 84' : 'in a local frame'}` +
+        (skippedFilm ? `; ${pluralize(skippedFilm, 'film scan')} without a certificate's marks left out` : '') +
         (notes.length ? `; ${notes.join('; ')}` : ''),
       'success',
       'Export',

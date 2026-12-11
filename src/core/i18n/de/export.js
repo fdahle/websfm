@@ -96,7 +96,8 @@ export default {
         hint:
           'In Agisoft Metashape mit „Kameras importieren“ (Menü Datei) einlesen, dann „Marker importieren“: die ' +
           'registrierten Kameras mit ihrer Kalibrierung und die GCPs mit ihren Marken. In WGS 84, wenn das Projekt ' +
-          'georeferenziert ist.',
+          'georeferenziert ist. Bei Filmscans vorher in der Kamerakalibrierung „Film camera with fiducial marks“ ' +
+          'ankreuzen.',
       },
     },
     tiles3d: {

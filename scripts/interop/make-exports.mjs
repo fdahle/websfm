@@ -32,8 +32,12 @@ import {
 } from '../../src/core/io/colmapModel.js'
 import { deflateTile } from '../../src/workers/deflateTile.js'
 import { makePinholeToMark } from '../../src/core/sfm/displayFrame.js'
+import { canonicalFrame } from '../../src/core/sfm/fiducials.js'
 import {
   fitMetashapeFrame,
+  fitMetashapeFilm,
+  metashapeFiducials,
+  metashapeFiducialMarks,
   metashapeCameraFrames,
   buildMetashapeXml,
   metashapeGeoFrame,
@@ -491,6 +495,97 @@ expected.colmap = {
     width: W,
     height: H,
     labels: camsM.map((c) => c.label),
+    probes,
+    fitRmsPx: fit.rmsPx,
+  }
+}
+
+// ── Metashape XML, film: two scans of one film camera, as the export writes a film group
+// (composables/exports/metashape.js): the calibration in the certificate's mm
+// (fitMetashapeFilm), the certificate's marks as fiducial markers, each placed in each
+// scan by its own scan affine (turned, sheared, shifted), and where WebSfM sees a few
+// points in each scan through the whole chain (lens, then fiducial transform) ──
+{
+  const marks = [
+    [-106, -106],
+    [106, -106],
+    [106, 106],
+    [-106, 106],
+    [0, -110],
+    [110, 0],
+    [0, 110],
+    [-110, 0],
+  ].map(([x, y], i) => ({ id: `F${i + 1}`, xMm: x, yMm: y }))
+  const frame = canonicalFrame({ marks, focalMm: 152.03, ppxMm: 0.012, ppyMm: -0.021 }, 0.1, { yUp: true })
+  const K = frame.K
+  const selfCal = { k1: -0.03, k2: 0.004, k3: 0 }
+  // Scan pixel → mm, per scan: about 0.1 mm a pixel, turned, a little sheared.
+  const scanAffine = (deg, sx, sy, sh, cx, cy) => {
+    const th = (deg * Math.PI) / 180
+    const A = [sx * Math.cos(th), -sy * Math.sin(th) + sh, 0, sx * Math.sin(th), sy * Math.cos(th), 0]
+    A[2] = -(A[0] * cx + A[1] * cy)
+    A[5] = -(A[3] * cx + A[4] * cy)
+    return A
+  }
+  const scans = [
+    { label: 'film_0', A: scanAffine(0.7, 0.1003, 0.0998, 0.0004, 1200, 1150) },
+    { label: 'film_1', A: scanAffine(-1.2, 0.0997, 0.1001, -0.0002, 1180, 1170) },
+  ]
+  const fit = fitMetashapeFilm(makePinholeToMark({ K, selfCal }), K, frame)
+  const fids = metashapeFiducials(marks, frame)
+  const placed = scans.map((s) => metashapeFiducialMarks(marks, frame, s.A))
+  const camsF = scans.map((s, i) => {
+    const R = rotY(0.05 * i)
+    const C = [3 * i, 0, -1500]
+    return { label: s.label, R, t: mulv(R, C).map((v) => -v) }
+  })
+  const frames = metashapeCameraFrames(camsF, null, null, null)
+  await writeFile(
+    join(out, 'metashape-film.xml'),
+    buildMetashapeXml({
+      sensors: [
+        {
+          id: 0,
+          label: 'film',
+          type: 'frame',
+          film: true,
+          pixelSize: frame.pitchMm,
+          width: frame.width,
+          height: frame.height,
+          calibration: fit.calibration,
+        },
+      ],
+      cameras: camsF.map((c, i) => ({ id: i, label: c.label, sensorId: 0, transform: frames.transforms[i] })),
+      markers: fids.map((f, k) => ({
+        id: k,
+        label: f.label,
+        fiducialOf: 0,
+        reference: { x: f.x, y: f.y, z: 0, enabled: true },
+        locations: placed.map((p, cameraId) => ({ cameraId, ...p.locations[k] })),
+      })),
+    }),
+  )
+  const probes = [
+    [0, 0, 0],
+    [600, 500, 10],
+    [-650, -550, -20],
+    [700, -600, 5],
+    [-500, 650, 0],
+  ].map((X) => ({
+    X,
+    pixels: camsF.map((c, i) => {
+      const p = mulv(c.R, X).map((v, k) => v + c.t[k])
+      const toMark = makePinholeToMark({ K, selfCal, fiducial: { A: scans[i].A, frame } })
+      const m = toMark(K.fx * (p[0] / p[2]) + K.cx, K.fy * (p[1] / p[2]) + K.cy)
+      return [m.x, m.y]
+    }),
+  }))
+  expected.metashapeFilm = {
+    file: 'metashape-film.xml',
+    width: 2400,
+    height: 2300,
+    labels: camsF.map((c) => c.label),
+    fiducials: fids.length,
     probes,
     fitRmsPx: fit.rmsPx,
   }

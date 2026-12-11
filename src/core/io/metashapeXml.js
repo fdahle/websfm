@@ -21,12 +21,19 @@
 //   other way round; its k4 is an r⁸ term, not WebSfM's rational k4; WebSfM's sensor
 //   cx/cy count from pixel centres, ½ px less than W/2 + cx. Marks use pixel edges, as
 //   WebSfM's do.
+// - A film camera (sensor property film, film_transform affine) has no image size: its
+//   frame model is in the fiducial marks' millimetres, x right and y down from their
+//   origin, u = cx + x'·f with f in mm; Metashape fits each scan's affine from those
+//   millimetres to the fiducial markers' marks in the scan (pixel edges). The fiducial
+//   markers' <reference> holds the millimetres with y up. Checked against Metashape 2.2
+//   (camera.project of a film scan); its pixel_width does not enter.
 // - Omega/phi/kappa are WebSfM's (footprint.js opkMatrix), taken against the target
 //   CRS's grid north at each camera, as Metashape's own export does.
 
 import { parseXml, child, childrenOf, childNumber, numberList } from './xmlLite.js'
 import { opkFromMatrix } from '../footprint.js'
 import { WGS84_A, WGS84_F } from '../constants.js'
+import { canonicalToScan } from '../sfm/fiducials.js'
 
 // ── Reading ───────────────────────────────────────────────────────────────────
 
@@ -64,6 +71,7 @@ function readSensor(el) {
     height: num(res?.attrs.height),
     pixelSize: prop('pixel_width'),
     focalMm: prop('focal_length'),
+    film: childrenOf(el, 'property').some((p) => p.attrs.name === 'film' && p.attrs.value === 'true'),
     // The adjusted calibration when the chunk was optimised, else the initial one.
     calibration: cals.find((c) => c.class === 'adjusted') ?? cals.find((c) => c.class !== 'adjusted') ?? null,
   }
@@ -349,6 +357,9 @@ export function metashapeSensor(sensor, images = []) {
   if (!c || !(c.f > 0)) return { skip: `${sensor.label ?? 'a sensor'} has no calibration` }
   if (sensor.type !== 'frame' && sensor.type !== 'fisheye')
     return { skip: `${sensor.label ?? 'a sensor'} is a ${sensor.type} camera, which WebSfM does not model` }
+  // A film camera's calibration is in its fiducial marks' millimetres, not pixels.
+  if (sensor.film)
+    return { skip: `${sensor.label ?? 'a sensor'} is a film camera, whose calibration WebSfM does not read` }
   const width = c.width ?? sensor.width,
     height = c.height ?? sensor.height
   const fisheye = sensor.type === 'fisheye'
@@ -647,6 +658,102 @@ export function fitMetashapeFrame(toMark, K, width, height, { grid = 24 } = {}) 
   return { calibration: c, rmsPx: pts.length ? Math.sqrt(sum / pts.length) : 0, maxPx: max }
 }
 
+// A film camera's millimetre frame, y down (Metashape's film frame), from a WebSfM
+// canonical frame (fiducials.js canonicalFrame): canonical pixel (centre) p ↔ mm
+// p·pitch + origin, the y origin negated when the certificate's y points up.
+const filmOrigin = (frame) => [frame.originX, frame.ySign === -1 ? -frame.originY : frame.originY]
+
+// One Metashape film calibration for a film group: `toMark` maps the canonical pinhole
+// pixel to the distorted canonical pixel (pixel edges: makePinholeToMark without the
+// fiducial), fitted as a frame calibration over the canonical frame, then moved into
+// millimetres. → { calibration (f, cx, cy in mm; k1–k3, p1, p2), rmsPx, maxPx } with
+// the misfit in canonical pixels.
+export function fitMetashapeFilm(toMark, K, frame, opts) {
+  const fit = fitMetashapeFrame(toMark, K, frame.width, frame.height, opts)
+  const c = fit.calibration,
+    [ox, oy] = filmOrigin(frame),
+    pitch = frame.pitchMm
+  return {
+    ...fit,
+    calibration: {
+      ...c,
+      f: c.f * pitch,
+      cx: (frame.width / 2 + c.cx - 0.5) * pitch + ox,
+      cy: (frame.height / 2 + c.cy - 0.5) * pitch + oy,
+    },
+  }
+}
+
+// A film group's fiducial markers: each certificate mark ({ id, xMm, yMm }) at its
+// millimetres, as Metashape keeps them (y up). → [{ label, x, y }]
+export function metashapeFiducials(marks, frame) {
+  return marks
+    .filter((m) => finite(m?.xMm) && finite(m?.yMm))
+    .map((m) => ({ label: String(m.id ?? ''), x: m.xMm, y: frame.ySign === -1 ? m.yMm : -m.yMm }))
+}
+
+// Where one scan's fiducial marks lie by its solved scan transform (`transform`: the
+// affine or the fitted transform of summary.fiducialTransforms), in scan pixels (pixel
+// edges), so Metashape's affine from them is WebSfM's. A transform that is not affine
+// (a projective fit, a deformation field) is only approximated: the misfit is how far
+// Metashape's affine through the marks lands from it over the frame, in scan pixels.
+// → { locations: [{ x, y }] in the order of metashapeFiducials, rmsPx, maxPx }
+export function metashapeFiducialMarks(marks, frame, transform, { grid = 8 } = {}) {
+  const [ox, oy] = filmOrigin(frame),
+    pitch = frame.pitchMm
+  const yDown = (m) => (frame.ySign === -1 ? -m.yMm : m.yMm)
+  const toScan = (px, py) => canonicalToScan(px, py, transform, frame)
+  const locations = marks
+    .filter((m) => finite(m?.xMm) && finite(m?.yMm))
+    .map((m) => {
+      const s = toScan((m.xMm - ox) / pitch, (yDown(m) - oy) / pitch)
+      return s && finite(s.x) && finite(s.y) ? { x: s.x + 0.5, y: s.y + 0.5 } : null
+    })
+  // Metashape's affine: least squares from the mm (y down) to the marks.
+  const pairs = marks
+    .filter((m) => finite(m?.xMm) && finite(m?.yMm))
+    .map((m, i) => [m.xMm, yDown(m), locations[i]])
+    .filter((p) => p[2])
+  let rmsPx = NaN,
+    maxPx = NaN
+  if (pairs.length >= 3) {
+    const A = [0, 1, 2].map((a) =>
+      [0, 1, 2].map((b) => pairs.reduce((s, p) => s + [p[0], p[1], 1][a] * [p[0], p[1], 1][b], 0)),
+    )
+    const rowU = solve(
+      A,
+      [0, 1, 2].map((a) => pairs.reduce((s, p) => s + [p[0], p[1], 1][a] * p[2].x, 0)),
+    )
+    const rowV = solve(
+      A,
+      [0, 1, 2].map((a) => pairs.reduce((s, p) => s + [p[0], p[1], 1][a] * p[2].y, 0)),
+    )
+    if (rowU && rowV) {
+      let sum = 0,
+        n = 0
+      maxPx = 0
+      for (let i = 0; i <= grid; i++)
+        for (let j = 0; j <= grid; j++) {
+          const px = (frame.width * i) / grid,
+            py = (frame.height * j) / grid
+          const s = toScan(px, py)
+          if (!s || !finite(s.x) || !finite(s.y)) continue
+          const u = px * pitch + ox,
+            v = py * pitch + oy
+          const d = Math.hypot(
+            rowU[0] * u + rowU[1] * v + rowU[2] - (s.x + 0.5),
+            rowV[0] * u + rowV[1] * v + rowV[2] - (s.y + 0.5),
+          )
+          sum += d * d
+          n++
+          maxPx = Math.max(maxPx, d)
+        }
+      rmsPx = n ? Math.sqrt(sum / n) : NaN
+    }
+  }
+  return { locations, rmsPx, maxPx }
+}
+
 const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0)
 
 // Gaussian elimination with partial pivoting; null when singular.
@@ -796,11 +903,12 @@ const term = (v) => (Math.abs(v ?? 0) < 1e-12 ? 0 : v)
 // The Metashape XML document: what Export Markers writes, so Metashape's File ▸ Import ▸
 // Import Cameras reads the calibration and cameras from it, and Import Markers the
 // markers. Pixel coordinates are pixel edges, Metashape's and WebSfM's mark convention.
-//   sensors  [{ id, label, type: 'frame' | 'fisheye', width, height, pixelSize?, calibration }]
-//            (calibration: Metashape's terms: f, cx, cy from W/2, k1–k4, p1, p2)
+//   sensors  [{ id, label, type: 'frame' | 'fisheye', width, height, pixelSize?, film?, calibration }]
+//            (calibration: Metashape's terms: f, cx, cy from W/2, k1–k4, p1, p2; a film
+//            sensor's f, cx, cy in mm from the fiducials' origin: fitMetashapeFilm)
 //   cameras  [{ id, label, sensorId, enabled, transform (16 numbers) }]
 //   markers  [{ id, label, reference: { x, y, z, sxy, sz, enabled } | null,
-//              locations: [{ cameraId, x, y }] }]
+//              locations: [{ cameraId, x, y }], fiducialOf? (a film sensor's id) }]
 //   chunk    { R, t, s } | null, wkt (the chunk's CRS)
 export function buildMetashapeXml({
   sensors = [],
@@ -817,14 +925,19 @@ export function buildMetashapeXml({
   for (const s of sensors) {
     const c = s.calibration
     L.push(`      <sensor id="${s.id}" label="${esc(s.label)}" type="${s.type ?? 'frame'}">`)
-    L.push(`        <resolution width="${s.width}" height="${s.height}"/>`)
+    // A film camera has no image size: its calibration is in the fiducials' mm.
+    if (!s.film) L.push(`        <resolution width="${s.width}" height="${s.height}"/>`)
     if (s.pixelSize > 0) {
       L.push(`        <property name="pixel_width" value="${n17(s.pixelSize)}"/>`)
       L.push(`        <property name="pixel_height" value="${n17(s.pixelSize)}"/>`)
-      L.push(`        <property name="focal_length" value="${n17(c.f * s.pixelSize)}"/>`)
+      L.push(`        <property name="focal_length" value="${n17(s.film ? c.f : c.f * s.pixelSize)}"/>`)
+    }
+    if (s.film) {
+      L.push('        <property name="film" value="true"/>')
+      L.push('        <property name="film_transform" value="affine"/>')
     }
     L.push(`        <calibration type="${s.type ?? 'frame'}" class="adjusted">`)
-    L.push(`          <resolution width="${s.width}" height="${s.height}"/>`)
+    if (!s.film) L.push(`          <resolution width="${s.width}" height="${s.height}"/>`)
     for (const k of ['f', 'cx', 'cy', 'k1', 'k2', 'k3', 'k4', 'p1', 'p2']) {
       const v = term(c[k])
       if ((k === 'f' || k === 'cx' || k === 'cy' || v) && finite(v)) L.push(`          <${k}>${n17(v)}</${k}>`)
@@ -846,7 +959,9 @@ export function buildMetashapeXml({
   L.push(`    <markers next_id="${markers.length}" next_group_id="0">`)
   for (const m of markers) {
     const r = m.reference
-    L.push(`      <marker id="${m.id}" label="${esc(m.label)}">`)
+    // A fiducial marker belongs to its film sensor; its reference is in the sensor's mm.
+    const fid = m.fiducialOf != null ? ` sensor_id="${m.fiducialOf}" type="fiducial"` : ''
+    L.push(`      <marker id="${m.id}"${fid} label="${esc(m.label)}">`)
     // A reference needs its position; without a height it is not control (it would pull
     // the block to 0), so it is written disabled, without z.
     if (r && finite(r.x) && finite(r.y)) {

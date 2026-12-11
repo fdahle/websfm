@@ -122,7 +122,52 @@ if g:
         'errorVsResidualMaxM': errWorst,
     }
 
+# The film document (expected.json ▸ metashapeFilm): placeholder scans whose camera is
+# set to Film camera with fiducial marks first, as the help says (Metashape's own film
+# export imports no other way), Import Cameras, then Import Markers for the fiducials;
+# each probe through camera.project against WebSfM's scan pixel.
+film = None
+fe = json.load(open(os.path.join(out, 'expected.json'))).get('metashapeFilm')
+if fe:
+    fpaths = []
+    for label in fe['labels']:
+        p = os.path.join(work, label + '.tif')
+        Image.new('L', (fe['width'], fe['height']), 128).save(p)
+        fpaths.append(p)
+    fc = doc.addChunk()
+    fc.addPhotos(fpaths)
+    for sensor in fc.sensors:
+        sensor.film_camera = True
+    ffile = os.path.join(out, fe['file'])
+    fc.importCameras(ffile, format=Metashape.CamerasFormatXML)
+    fc.importMarkers(ffile)
+    fbyLabel = {c.label: c for c in fc.cameras}
+    fworst, fn = 0.0, 0
+    for k, label in enumerate(fe['labels']):
+        cam = fbyLabel.get(label)
+        if cam is None or cam.transform is None:
+            missing.append(f'film {label}')
+            continue
+        for probe in fe['probes']:
+            q = cam.project(Metashape.Vector(probe['X']))
+            if q is None:
+                missing.append(f"film {label}: no projection of {probe['X']}")
+                continue
+            u, v = probe['pixels'][k]
+            fworst = max(fworst, ((q.x - u) ** 2 + (q.y - v) ** 2) ** 0.5)
+            fn += 1
+    fs = fc.cameras[0].sensor
+    film = {
+        'film': bool(fs.film_camera),
+        'fiducials': len(fs.fiducials),
+        'cameras': sum(1 for c in fc.cameras if c.transform is not None),
+        'projections': fn,
+        'maxPx': fworst,
+        'f': fs.calibration.f,
+    }
+
 print(json.dumps({
+    'film': film,
     'geo': geo,
     'markers': markers,
     'markerMaxM': markerWorst,

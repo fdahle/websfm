@@ -11,6 +11,9 @@ import {
   geocentricToGeodetic,
   scaleSensorTo,
   fitMetashapeFrame,
+  fitMetashapeFilm,
+  metashapeFiducials,
+  metashapeFiducialMarks,
   metashapeCameraFrames,
   buildMetashapeXml,
   WGS84_WKT,
@@ -18,6 +21,7 @@ import {
   geodeticToGeocentric,
 } from './metashapeXml.js'
 import { opkMatrix } from '../footprint.js'
+import { canonicalFrame } from '../sfm/fiducials.js'
 import { buildMetricFrame } from '../products/localFrame.js'
 import { applySimilarity } from '../products/georef.js'
 import { makePinholeToMark } from '../sfm/displayFrame.js'
@@ -483,5 +487,121 @@ describe('metashapeGeoFrame', () => {
     const miss = worstMiss(null, (p) => p, cams, rays)
     expect(miss).toBeLessThan(0.03)
     expect(miss).toBeGreaterThan(0.005) // the grid's scale is there, as the frame says
+  })
+})
+
+// Metashape's film camera, as measured on Metashape 2.2 (camera.project of a film scan
+// imported from this XML): the calibration maps a camera ray to millimetres, x right and
+// y down from the fiducials' origin, u = cx + x'·f; the fiducial references are those
+// millimetres with y up; each scan's affine is the least-squares fit from the references
+// (y flipped back) to the fiducial marks in the scan. An independent model of it, here.
+function metashapeFilmProject(cal, refs, marks, [X, Y, Z]) {
+  const x = X / Z,
+    y = Y / Z,
+    r2 = x * x + y * y
+  const rad = 1 + r2 * ((cal.k1 ?? 0) + r2 * ((cal.k2 ?? 0) + r2 * (cal.k3 ?? 0)))
+  const u = cal.cx + x * rad * cal.f,
+    v = cal.cy + y * rad * cal.f
+  // Normal equations of the affine [a b c; d e f] from (rx, −ry) to the marks.
+  const rows = refs.map((r) => [r.x, -r.y, 1])
+  const N = [0, 1, 2].map((i) => [0, 1, 2].map((j) => rows.reduce((s, q) => s + q[i] * q[j], 0)))
+  const solve3 = (b) => {
+    const M = N.map((row, i) => [...row, b[i]])
+    for (let c = 0; c < 3; c++)
+      for (let r = 0; r < 3; r++)
+        if (r !== c) {
+          const f = M[r][c] / M[c][c]
+          for (let k = c; k < 4; k++) M[r][k] -= f * M[c][k]
+        }
+    return M.map((row, i) => row[3] / row[i])
+  }
+  const a = solve3([0, 1, 2].map((i) => rows.reduce((s, q, k) => s + q[i] * marks[k].x, 0)))
+  const b = solve3([0, 1, 2].map((i) => rows.reduce((s, q, k) => s + q[i] * marks[k].y, 0)))
+  return [a[0] * u + a[1] * v + a[2], b[0] * u + b[1] * v + b[2]]
+}
+
+describe('film scans for Metashape', () => {
+  const marks = [
+    [-106, -106],
+    [106, -106],
+    [106, 106],
+    [-106, 106],
+    [0, -110],
+    [110, 0],
+  ].map(([x, y], i) => ({ id: `F${i + 1}`, xMm: x, yMm: y }))
+  const fiducials = { marks, focalMm: 152.03, ppxMm: 0.012, ppyMm: -0.021 }
+  // Scan pixel → mm: turned 0.7°, about 0.1 mm a pixel, sheared a little.
+  const th = (0.7 * Math.PI) / 180
+  const A = [0.1003 * Math.cos(th), -0.0998 * Math.sin(th) + 0.0004, 0, 0.1003 * Math.sin(th), 0.0998 * Math.cos(th), 0]
+  A[2] = -(A[0] * 1200 + A[1] * 1150)
+  A[5] = -(A[3] * 1200 + A[4] * 1150)
+
+  for (const yUp of [true, false]) {
+    it(`projects every ray where WebSfM does, with the certificate's y ${yUp ? 'up' : 'down'}`, () => {
+      const frame = canonicalFrame(fiducials, 0.1, { yUp })
+      const K = frame.K
+      const selfCal = { k1: -0.03, k2: 0.004, k3: 0 }
+      const fit = fitMetashapeFilm(makePinholeToMark({ K, selfCal }), K, frame)
+      expect(fit.rmsPx).toBeLessThan(1e-6)
+      // The certificate comes back: f and the principal point in mm, y down.
+      expect(fit.calibration.f).toBeCloseTo(152.03, 9)
+      expect(fit.calibration.cx).toBeCloseTo(0.012, 9)
+      expect(fit.calibration.cy).toBeCloseTo(yUp ? 0.021 : -0.021, 9)
+      const refs = metashapeFiducials(marks, frame)
+      const placed = metashapeFiducialMarks(marks, frame, A)
+      expect(placed.maxPx).toBeLessThan(1e-6)
+      const full = makePinholeToMark({ K, selfCal, fiducial: { A, frame } })
+      for (const x of [-0.6, 0, 0.4])
+        for (const y of [-0.5, 0.1, 0.6]) {
+          const m = full(K.fx * x + K.cx, K.fy * y + K.cy)
+          const [u, v] = metashapeFilmProject(fit.calibration, refs, placed.locations, [x, y, 1])
+          expect(Math.hypot(u - m.x, v - m.y)).toBeLessThan(1e-6)
+        }
+    })
+  }
+
+  it('says how far an affine is from a transform that is not', () => {
+    const frame = canonicalFrame(fiducials, 0.1, { yUp: true })
+    // A projective scan transform (mm = H·px): Metashape's affine only approximates it.
+    const H = [A[0], A[1], A[2], A[3], A[4], A[5], 2e-6, -1e-6, 1]
+    const r = metashapeFiducialMarks(marks, frame, { forward: H })
+    expect(r.locations.every((l) => Number.isFinite(l.x))).toBe(true)
+    expect(r.maxPx).toBeGreaterThan(0.5)
+  })
+
+  it('writes a film sensor and its fiducial markers as Metashape does', () => {
+    const xml = buildMetashapeXml({
+      sensors: [
+        {
+          id: 0,
+          label: 'RC10',
+          type: 'frame',
+          film: true,
+          pixelSize: 0.02,
+          width: 11000,
+          height: 11000,
+          calibration: { f: 152.03, cx: 0.01, cy: 0.02 },
+        },
+      ],
+      cameras: [{ id: 0, label: 'scan', sensorId: 0, transform: null }],
+      markers: [
+        {
+          id: 0,
+          label: 'F1',
+          fiducialOf: 0,
+          reference: { x: -106, y: 106, z: 0, enabled: true },
+          locations: [{ cameraId: 0, x: 10.5, y: 20.5 }],
+        },
+      ],
+    })
+    expect(xml).toContain('<property name="film" value="true"/>')
+    expect(xml).toContain('<property name="film_transform" value="affine"/>')
+    expect(xml).toContain('<property name="focal_length" value="152.03"/>')
+    expect(xml).not.toContain('<resolution')
+    expect(xml).toContain('<marker id="0" sensor_id="0" type="fiducial" label="F1">')
+    // Read back, a film sensor is left out: its calibration is not in pixels.
+    const chunk = readMetashapeXml(xml).chunks[0]
+    expect(chunk.sensors[0].film).toBe(true)
+    expect(metashapeSensor(chunk.sensors[0]).skip).toMatch(/film camera/)
   })
 })

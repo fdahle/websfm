@@ -78,8 +78,14 @@ then **Import Markers** in Metashape (the same file for both). A georeferenced p
 goes out in WGS 84 with ellipsoidal heights, converted from EGM96 or EGM2008 where
 the georeference uses one; otherwise the cameras stay in a local frame. Each camera
 group's lens, including what self-calibration added on top, is fitted to Metashape's
-model; the log names a group the fit misses by more than 0.05 px. Film scans are left
-out.
+model; the log names a group the fit misses by more than 0.05 px.
+
+Film scans go out as a film camera: its calibration from the camera certificate, the
+certificate's fiducial marks, and each mark placed in every scan where WebSfM's fiducial
+transform for that scan puts it, so Metashape's scan transform is WebSfM's. In
+Metashape, tick **Film camera with fiducial marks** for those photos (Tools ▸ Camera
+Calibration) before Import Cameras, or the calibration does not come in. A scan whose
+camera group has no certificate with three or more marks is left out.
 
 ## Other SfM tools
 - **Bundler:** `bundle.out` and the `list.txt` that names its images; pick both, or

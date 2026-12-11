@@ -494,6 +494,24 @@ if (process.env.METASHAPE_PYTHON) {
           `${mg.checks} checkpoint errors equal WebSfM's residuals within ${mg.errorVsResidualMaxM.toExponential(1)} m (grid scale ${g.gridScale.toFixed(5)})`,
       )
     }
+    const f = exp.metashapeFilm,
+      mf = ms?.film
+    check(mf, 'Metashape: the film document was not checked')
+    if (mf) {
+      check(mf.film, 'Metashape: the film scans came in without a film camera')
+      check(mf.fiducials === f.fiducials, `Metashape: ${mf.fiducials} fiducials, expected ${f.fiducials}`)
+      check(mf.cameras === f.labels.length, `Metashape: ${mf.cameras} of ${f.labels.length} film scans placed`)
+      // Metashape fits each scan's affine from the fiducial marks: a probe agrees to the
+      // lens fit plus that fit's rounding.
+      const ftol = 1e-3 + 3 * f.fitRmsPx
+      check(
+        mf.projections === f.labels.length * f.probes.length && mf.maxPx <= ftol,
+        `Metashape: a point projects ${mf.maxPx} px into a film scan from where WebSfM sees it (tolerance ${ftol} px)`,
+      )
+      console.log(
+        `  ${f.file}: ${mf.cameras} film scans, ${mf.fiducials} fiducials, f ${mf.f} mm; ${mf.projections} projections within ${mf.maxPx.toExponential(1)} px of WebSfM's`,
+      )
+    }
   }
 }
 
