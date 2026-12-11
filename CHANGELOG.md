@@ -18,6 +18,8 @@ Notable changes to WebSfM. The format follows
 
 - **Export a DEM or orthophoto at another cell size.** Export DEM and Export Orthophoto have a **Cell size** in their Grid step, beside the coordinate system, and show the size the file will have. A coarser cell averages the heights or colours each new cell covers, so it is not a sample of single points; Nearest keeps every value as measured. It applies to GeoTIFF, Cloud-Optimized GeoTIFF and ASCII grid for a DEM, and to GeoTIFF, Cloud-Optimized GeoTIFF, PNG and JPEG for an orthophoto, so an orthophoto too large for a PNG or JPEG at full resolution can now be exported as one at a coarser cell size. Another coordinate system can now be chosen for an ASCII grid, PNG or JPEG too. The DEM or orthophoto itself stays as built.
 
+- **Exported rasters that line up cell for cell.** **Snap to whole cells**, in the Grid step of Export DEM and Export Orthophoto, puts the cell edges on whole multiples of the cell size, so DEMs and orthophotos from different runs or software share one grid, as a DEM of difference or a mosaic needs. A raster whose corner is not on whole cells already is resampled by up to half a cell; one that is stays as it is.
+
 - **Fiducial marks to review are kept.** Marks that Detect Fiducials leaves under Needs review now wait there after you close the dialog, until you accept or reject them, and **Accept all** accepts every waiting mark at or above a confidence you choose. Detecting an image again replaces its waiting marks; a mark you place by hand on the same position takes the place of the waiting one. The console accepts and rejects them too (`fiducial accept`, `fiducial reject`, `fiducial accept-above`).
 
 ### Changed

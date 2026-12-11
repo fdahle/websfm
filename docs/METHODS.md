@@ -2192,7 +2192,9 @@ nothing feeds back into the solve.
 - **Raster export on another grid** (`warp.js`, `workers/ops/export.js` `warpRaster`): a DEM
   or orthophoto in another CRS and/or at another cell size. The output grid is the source
   outline's box in the target CRS (edges densified), at the chosen cell or the source's
-  ground cell at its centre; in the same CRS it keeps the top-left corner. Each output
+  ground cell at its centre; in the same CRS it keeps the top-left corner. With *Snap to
+  whole cells* the box's edges move out to whole multiples of the cell (`snapTo`, rounded to
+  15 significant digits so a coordinate prints clean). Each output
   cell's source position comes from the inverse transform on a lattice, refined where
   interpolation misses by over 0.1 px. Where an output cell covers about one source cell or
   less (area scale √|det J| ≤ 1.01, so a rotation alone does not count), it is sampled

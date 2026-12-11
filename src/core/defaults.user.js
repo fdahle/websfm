@@ -553,6 +553,7 @@ export const EXPORT_DEFAULTS = {
   // (0 = as built); how cells are resampled.
   rasterCrs: 'product', // 'product' | 'other'
   cellSize: 0,
+  snapGrid: false, // the corner on whole multiples of the cell size
   resampling: 'bilinear', // 'bilinear' | 'nearest'
   // Saved measurements as GeoJSON (core/products/measurementExport.js): 'project' =
   // the project CRS in the legacy `crs` member, heights kept; 'wgs84' = RFC 7946.

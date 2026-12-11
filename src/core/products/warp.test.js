@@ -7,6 +7,8 @@ import {
   sampleHeightsWarp,
   sampleRgbaWarp,
   regridGeometry,
+  snapTo,
+  gridAligned,
   overviewForRatio,
   warpFootprints,
   sampleHeightsFiltered,
@@ -252,5 +254,41 @@ describe('resampling at another cell size', () => {
     const at = (r, c) => [...px.subarray((r * out.width + c) * 4, (r * out.width + c) * 4 + 4)]
     expect(at(3, 6)).toEqual([100, 0, 100, 255])
     expect(at(3, 0)).toEqual([0, 0, 0, 0])
+  })
+})
+
+describe('snapping a grid to whole cells', () => {
+  it('moves the corner out to whole multiples and still covers the extent', () => {
+    const src = { width: 300, height: 200, gsd: 0.05, originX: 690000.123, originY: 5340200.987 }
+    const g = regridGeometry(src, 0.1, { snap: true })
+    expect(g.originX).toBe(690000.1)
+    expect(g.originY).toBe(5340201)
+    // The source spans 690000.123–690015.123 and 5340190.987–5340200.987.
+    expect(g.originX + g.width * g.gsd).toBeGreaterThanOrEqual(690015.123)
+    expect(g.originX + (g.width - 1) * g.gsd).toBeLessThan(690015.123)
+    expect(g.originY - g.height * g.gsd).toBeLessThanOrEqual(5340190.987)
+    expect(g.originY - (g.height - 1) * g.gsd).toBeGreaterThan(5340190.987)
+  })
+
+  it('leaves a corner already on whole cells where it is', () => {
+    const src = { width: 300, height: 200, gsd: 1, originX: 690000, originY: 5340200 }
+    expect(gridAligned(src)).toBe(true)
+    expect(gridAligned({ ...src, originX: 690000.5 })).toBe(false)
+    expect(gridAligned({ ...src, originX: 690000.5 }, 0.5)).toBe(true)
+    expect(regridGeometry(src, 0, { snap: true })).toEqual({ ...regridGeometry(src), width: 300, height: 200 })
+    expect(snapTo(13800002 * 0.05, 0.05, 'floor')).toBe(690000.1)
+    expect(snapTo(-12.3, 1, 'floor')).toBe(-13)
+    expect(snapTo(-12.3, 1, 'ceil')).toBe(-12)
+  })
+
+  it('widens a reprojected box to whole cells', () => {
+    const src = { width: 600, height: 400, gsd: 5, originX: 688000, originY: 5342000 }
+    const fwd = (x, y) => proj4(UTM32, UTM33, [x, y])
+    const g = warpGrid(src, fwd, { gsd: 10, snap: true })
+    const loose = warpGrid(src, fwd, { gsd: 10 })
+    expect(gridAligned(g)).toBe(true)
+    expect(g.originX).toBeLessThanOrEqual(loose.originX)
+    expect(g.originY).toBeGreaterThanOrEqual(loose.originY)
+    expect(g.originX + g.width * 10).toBeGreaterThanOrEqual(loose.originX + loose.width * 10 - 10)
   })
 })

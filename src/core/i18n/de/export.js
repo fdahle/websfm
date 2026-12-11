@@ -318,6 +318,7 @@ export default {
       'Bilinear ist glatter und mittelt die überdeckten Pixel, wenn sie gröber werden; Nächster Nachbar behält jedes ' +
       'Pixel, wie es war.',
     cellSize: 'Zellgröße',
+    snapGrid: 'An ganzen Zellen ausrichten',
     cellHint:
       '0 behält die Zellen wie erstellt ({cell, number, ::@###} {unit}). Größere Zellen ergeben eine kleinere Datei.',
     cellHintReprojected: 'In den Einheiten von {crs}; 0 behält die Bodengröße der Zellen wie erstellt.',

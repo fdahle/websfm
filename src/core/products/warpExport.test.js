@@ -251,6 +251,22 @@ describe('warpRaster (export a DEM or orthophoto at another cell size)', () => {
     expect(z[r * 240 + c]).toBeCloseTo(zAt(geo.originX + (c + 0.5) * 12.5, geo.originY - (r + 0.5) * 12.5), 3)
   })
 
+  it('snaps the corner to whole cells, the heights still on their plane', async () => {
+    const { result } = await ops.warpRaster(sameCrs({ plane: { data: planeData() }, gsd: 7, snap: true }), { emit })
+    // 688,000 / 7 and 5,342,000 / 7 are not whole: out to 687,995 and 5,342,001.
+    expect(result).toMatchObject({ originX: 687995, originY: 5342001 })
+    const { image, z } = await read(result.blob)
+    expect(image.getOrigin().slice(0, 2)).toEqual([687995, 5342001])
+    for (const [c, r] of [
+      [20, 20],
+      [200, 150],
+    ]) {
+      const x = 687995 + (c + 0.5) * 7,
+        y = 5342001 - (r + 0.5) * 7
+      expect(z[r * result.width + c]).toBeCloseTo(zAt(x, y), 3)
+    }
+  })
+
   it('interpolates a finer grid', async () => {
     const { result } = await ops.warpRaster(sameCrs({ plane: { data: planeData() }, gsd: 2.5 }), { emit })
     const { z } = await read(result.blob)

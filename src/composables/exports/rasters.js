@@ -33,6 +33,7 @@ import { productDescriptor } from '../../core/io/rasterSource.js'
 import { pluralize } from '../../core/textFormat.js'
 import { demRef } from '../../core/products/demWindow.js'
 import { METRES_PER_DEGREE } from '../../core/constants.js'
+import { gridAligned } from '../../core/products/warp.js'
 
 // The raster exports, split out of useExports: DEM and orthophoto (GeoTIFF / COG,
 // ASCII grid, world files) and the Tools ▸ Products ▾ derivatives — contours,
@@ -65,7 +66,18 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
   async function exportRegridded(
     kind,
     product,
-    { format, outputCrs = null, cellSize = null, resampling, fileName, nodata, jpegQuality, orthoAlpha, orthoNodata },
+    {
+      format,
+      outputCrs = null,
+      cellSize = null,
+      snapGrid = false,
+      resampling,
+      fileName,
+      nodata,
+      jpegQuality,
+      orthoAlpha,
+      orthoNodata,
+    },
   ) {
     const info = crsInfo(product)
     const label = kind === 'dem' ? 'DEM' : 'Ortho'
@@ -119,6 +131,7 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
         plane,
         geo,
         gsd: cellSize > 0 ? cellSize : 0,
+        snap: !!snapGrid,
         resampling,
         from,
         to,
@@ -142,7 +155,9 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
       defaultExportName(kind, { format, base: projectBase(), crs: reproject ? outputCrs : null }),
     )
     const grid = `${width.toLocaleString('en')}×${height.toLocaleString('en')} at ${gsd.toPrecision(4)} per px`
-    const where = reproject ? `in ${outputCrs}, reprojected from ${info.crs}` : 'resampled'
+    const where =
+      (reproject ? `in ${outputCrs}, reprojected from ${info.crs}` : 'resampled') +
+      (snapGrid ? ', snapped to whole cells' : '')
     if (kind === 'dem' && format === 'asc') {
       const asc = await workerDemAscii(
         {
@@ -188,18 +203,40 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
   // The formats written on a grid of their own (exportRegridded); the others (a DEM's
   // hillshade PNG and support layer, an orthophoto's web map tiles) only as built.
   const REGRID_FORMATS = { dem: ['geotiff', 'cog', 'asc'], ortho: ['geotiff', 'cog', 'png', 'jpeg'] }
+  // Whether an export needs a grid other than the product's: another CRS, another cell
+  // size, or snapping a corner that is not on whole cells yet.
+  function needsRegrid(kind, product, { format, outputCrs, cellSize, snapGrid }) {
+    if (!REGRID_FORMATS[kind].includes(format)) return false
+    if (outputCrs || cellSize > 0) return true
+    if (!snapGrid) return false
+    const full = kind === 'dem' && product.cog
+    return !gridAligned({
+      originX: product.originX,
+      originY: product.originY,
+      gsd: full ? product.fullGsd : product.gsd,
+    })
+  }
 
   // `product`: the DEM to export (Download… on any one), else the main one.
   // DEM → GeoTIFF (optional DEFLATE), ESRI ASCII grid, or hillshade PNG — each
   // with a .prj sidecar carrying the CRS (real WKT where possible).
   async function doExportDem(
-    { format, nodata, compression, outputCrs = null, cellSize = null, resampling = 'bilinear', fileName },
+    {
+      format,
+      nodata,
+      compression,
+      outputCrs = null,
+      cellSize = null,
+      snapGrid = false,
+      resampling = 'bilinear',
+      fileName,
+    },
     product = null,
   ) {
     const d = product ?? dem.value
     if (!d) return
-    if ((outputCrs || cellSize > 0) && REGRID_FORMATS.dem.includes(format))
-      return exportRegridded('dem', d, { format, outputCrs, cellSize, resampling, fileName, nodata })
+    if (needsRegrid('dem', d, { format, outputCrs, cellSize, snapGrid }))
+      return exportRegridded('dem', d, { format, outputCrs, cellSize, snapGrid, resampling, fileName, nodata })
     const info = crsInfo(d)
     const name = exportFileName(fileName, defaultExportName('dem', { format, base: projectBase() }))
     if (format === 'support') {
@@ -351,6 +388,7 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
       tileFormat = 'png',
       outputCrs = null,
       cellSize = null,
+      snapGrid = false,
       resampling = 'bilinear',
       fileName,
     },
@@ -360,11 +398,12 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
     const o = product ?? ortho.value
     if (!o?.cog) return
     if (format === 'mbtiles' || format === 'xyz') return exportTiles(o, { format, tileFormat, jpegQuality, fileName })
-    if ((outputCrs || cellSize > 0) && REGRID_FORMATS.ortho.includes(format))
+    if (needsRegrid('ortho', o, { format, outputCrs, cellSize, snapGrid }))
       return exportRegridded('ortho', o, {
         format,
         outputCrs,
         cellSize,
+        snapGrid,
         resampling,
         fileName,
         jpegQuality,

@@ -12,12 +12,33 @@
 
 const EDGE_SAMPLES = 64
 
+// Snapping a grid: its cell edges on whole multiples of the cell size, so grids from
+// different runs or tools line up cell for cell. A coordinate is rounded to 15
+// significant digits so 13,800,002 × 0.05 is written 690000.1, not 690000.1000000001.
+const SNAP_TOL = 1e-6
+const clean = (v) => Number(v.toPrecision(15))
+/** `v` moved to a whole multiple of `g`: down (`floor`) or up (`ceil`), a hair's
+ *  tolerance kept so a coordinate already on one stays put. */
+export function snapTo(v, g, dir) {
+  const k = v / g
+  const r = Math.round(k)
+  return clean((Math.abs(k - r) < SNAP_TOL ? r : Math[dir](k)) * g)
+}
+/** Whether a grid's corner already lies on whole multiples of cell size `g` (its own
+ *  when 0): then snapping changes nothing. */
+export function gridAligned(geo, g = 0) {
+  const c = g > 0 ? g : geo.gsd
+  const on = (v) => Math.abs(v / c - Math.round(v / c)) < SNAP_TOL
+  return on(geo.originX) && on(geo.originY)
+}
+
 /** The output grid for warping `src` ({ width, height, gsd, originX, originY }) with
  *  `forward(x, y) → [x, y]` (source CRS → target CRS): the bounding box of the source
  *  outline (each edge densified, so a curved edge still bounds), and a cell of the same
- *  ground size as the source's at its centre unless `gsd` is given. Throws when the
- *  outline does not transform (outside the target CRS's domain). */
-export function warpGrid(src, forward, { gsd = 0 } = {}) {
+ *  ground size as the source's at its centre unless `gsd` is given; with `snap`, the box
+ *  widened to whole multiples of the cell. Throws when the outline does not transform
+ *  (outside the target CRS's domain). */
+export function warpGrid(src, forward, { gsd = 0, snap = false } = {}) {
   const { width: W, height: H, gsd: g, originX: ox, originY: oy } = src
   let minX = Infinity,
     maxX = -Infinity,
@@ -50,6 +71,12 @@ export function warpGrid(src, forward, { gsd = 0 } = {}) {
     cell = Math.sqrt(Math.abs((px[0] - p0[0]) * (py[1] - p0[1]) - (px[1] - p0[1]) * (py[0] - p0[0])))
   }
   if (!(cell > 0)) throw new Error('the raster has no extent in the target CRS')
+  if (snap) {
+    minX = snapTo(minX, cell, 'floor')
+    maxY = snapTo(maxY, cell, 'ceil')
+    maxX = snapTo(maxX, cell, 'ceil')
+    minY = snapTo(minY, cell, 'floor')
+  }
   return {
     width: Math.max(1, Math.ceil((maxX - minX) / cell)),
     height: Math.max(1, Math.ceil((maxY - minY) / cell)),
@@ -146,13 +173,22 @@ function latticeCoords(exact, w, h, s, tol) {
 }
 
 /** The output grid of a raster resampled in its own CRS at cell size `gsd` (0 = its own):
- *  the same top-left corner, and as many cells as cover its extent (the last row and
- *  column may reach past it). → { width, height, gsd, originX, originY } */
-export function regridGeometry(src, gsd = 0) {
+ *  the same top-left corner, or with `snap` the one on whole multiples of the cell up and
+ *  left of it, and as many cells as cover its extent (the last row and column may reach
+ *  past it). → { width, height, gsd, originX, originY } */
+export function regridGeometry(src, gsd = 0, { snap = false } = {}) {
   const g = gsd > 0 ? gsd : src.gsd
+  const originX = snap ? snapTo(src.originX, g, 'floor') : src.originX
+  const originY = snap ? snapTo(src.originY, g, 'ceil') : src.originY
   // A cell size that divides the extent exactly must not gain a column to rounding.
-  const span = (n) => Math.max(1, Math.ceil((n * src.gsd) / g - 1e-9))
-  return { width: span(src.width), height: span(src.height), gsd: g, originX: src.originX, originY: src.originY }
+  const span = (extent) => Math.max(1, Math.ceil(extent / g - 1e-9))
+  return {
+    width: span(src.originX + src.width * src.gsd - originX),
+    height: span(originY - (src.originY - src.height * src.gsd)),
+    gsd: g,
+    originX,
+    originY,
+  }
 }
 
 /** Which of a COG's levels to read for output cells `ratio` times the size of level 0's:

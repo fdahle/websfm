@@ -165,6 +165,12 @@ of an orthophoto too large for one at full resolution; each new pixel is then th
 average of those it covers. A smaller one adds no detail. The orthophoto itself stays
 as built.
 
+## Snap to whole cells
+<!-- param: snapGrid default: Off -->
+Puts the pixel edges on whole multiples of the cell size, so orthophotos from different
+runs or software line up pixel for pixel. When the orthophoto's corner is not on one
+already, it is resampled by up to half a pixel.
+
 ## Export resampling
 <!-- param: resampling default: Bilinear -->
 How a reprojected or resized copy samples colours. **Bilinear** is smoother, and

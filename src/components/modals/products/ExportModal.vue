@@ -11,7 +11,7 @@ import CrsPicker from '../../controls/CrsPicker.vue'
 import { EXPORT_DEFAULTS } from '../../../core/defaults.user.js'
 import { MAX_ORTHO_IMAGE_CELLS } from '../../../core/products/exporters.js'
 import { MAX_RASTER_SIDE } from '../../../core/products/rasterSize.js'
-import { regridGeometry } from '../../../core/products/warp.js'
+import { regridGeometry, gridAligned } from '../../../core/products/warp.js'
 import { defaultTiling, singleTileFits } from '../../../core/products/tiles3d.js'
 import { defaultExportName } from '../../../core/exportNames.js'
 import FileNameField from '../ui/FileNameField.vue'
@@ -34,8 +34,8 @@ const props = defineProps({
   // A user orientation (Tools ▸ Model ▾ ▸ Orient model) exists → the export can be
   // levelled, re-origined and turned. Combines with scale; a georeference outranks it.
   hasOrientation: { type: Boolean, default: false },
-  // DEM / ortho: the full-resolution grid it was built on, { width, height, gsd, unit }
-  // (unit: its CRS's, for the Cell size field), or null. An orthophoto PNG/JPEG is made
+  // DEM / ortho: the full-resolution grid it was built on, { width, height, gsd, originX,
+  // originY, unit } (unit: its CRS's, for the Cell size field), or null. An orthophoto PNG/JPEG is made
   // whole through a canvas, so one beyond MAX_ORTHO_IMAGE_CELLS needs a coarser cell size.
   rasterGrid: { type: Object, default: null },
   // The one cloud a sidebar "Download…" aimed the dialog at (its name), or '' for
@@ -253,16 +253,23 @@ const cellChanged = computed(() => {
   if (!gridShown.value || !(typeof c === 'number' && c > 0)) return false
   return reprojecting.value || !(g > 0) || Math.abs(c - g) > 1e-9 * g
 })
+// Snapping moves the grid when it is resampled anyway, or its corner is not on whole cells.
+const snapMoves = computed(() => {
+  if (!gridShown.value || !settings.value.snapGrid) return false
+  if (reprojecting.value || cellChanged.value || !props.rasterGrid) return true
+  return !gridAligned(props.rasterGrid)
+})
+const regridding = computed(() => reprojecting.value || cellChanged.value || snapMoves.value)
 // A copy on another grid is resampled into a COG: a TIFF of it is always a DEFLATE COG
 // with NaN nodata (or an alpha band), so those fields don't apply.
-const regriddedTiff = computed(() => isTiff.value && (reprojecting.value || cellChanged.value))
+const regriddedTiff = computed(() => isTiff.value && regridding.value)
 // The size the file will have, when the dialog can tell: in the raster's own CRS. A
 // reprojected copy's is known only in the worker (at the same ground cell size, about
 // the size it has now).
 const outGrid = computed(() => {
   const g = props.rasterGrid
   if (!g || reprojecting.value) return null
-  return regridGeometry({ ...g, originX: 0, originY: 0 }, cellChanged.value ? settings.value.cellSize : 0)
+  return regridGeometry(g, cellChanged.value ? settings.value.cellSize : 0, { snap: snapMoves.value })
 })
 // Why the grid cannot be written ('' when it can): past the longest side a raster may
 // have, or an orthophoto image past what a canvas holds.
@@ -972,8 +979,12 @@ watch(
           class="field-input"
         />
       </SettingsField>
+      <label class="checkbox-row">
+        <input type="checkbox" v-model="settings.snapGrid" class="checkbox" />
+        <FieldHelp :op="rasterOp" param="snapGrid">{{ t('export.raster.snapGrid') }}</FieldHelp>
+      </label>
       <SettingsField
-        v-if="reprojecting || cellChanged"
+        v-if="regridding"
         label-for="rresamp"
         :hint="t(kind === 'dem' ? 'export.raster.resamplingDem' : 'export.raster.resamplingOrtho')"
       >

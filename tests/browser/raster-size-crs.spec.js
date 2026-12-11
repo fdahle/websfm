@@ -126,3 +126,20 @@ test('a DEM exported at a coarser cell size averages the cells each new one cove
   for (const c of [1, 30, 58]) expect(row[c]).toBeCloseTo((5 * c + 2) / 100, 4)
   expect(errors).toEqual([])
 })
+
+test('Snap to whole cells moves the corner onto multiples of the cell size', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await rampProject(page)
+  const dlg = await openDemExport(page)
+  await dlg.getByRole('radiogroup', { name: 'Format' }).locator('[data-id="asc"]').click()
+  await dlg.getByLabel('Cell size').fill('3')
+  await expect(dlg.getByText('100 × 67 px at 3 m')).toBeVisible()
+  await dlg.getByLabel('Snap to whole cells').check()
+  // The top edge, 5,340,200, is not a multiple of 3: it moves up to 5,340,201.
+  await expect(dlg.getByText('100 × 67 px at 3 m')).toBeVisible()
+  const asc = await download(page, () => dlg.getByRole('button', { name: 'Export', exact: true }).click())
+  const lines = asc.bytes.toString('utf8').trim().split('\n')
+  expect(lines.slice(0, 5)).toEqual(['ncols 100', 'nrows 67', 'xllcorner 690000', 'yllcorner 5340000', 'cellsize 3'])
+  expect(errors).toEqual([])
+})

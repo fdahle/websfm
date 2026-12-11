@@ -321,6 +321,7 @@ export default {
       'Bilinear is smoother, and averages the pixels each new one covers when they get coarser; Nearest keeps every ' +
       'pixel as it was.',
     cellSize: 'Cell size',
+    snapGrid: 'Snap to whole cells',
     cellHint: '0 keeps the cells as built ({cell, number, ::@###} {unit}). Larger cells make a smaller file.',
     cellHintReprojected: 'In the units of {crs}; 0 keeps the ground size of the cells as built.',
     gridSize: '{w, number} × {h, number} px at {cell, number, ::@###} {unit}',

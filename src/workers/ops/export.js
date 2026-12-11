@@ -312,7 +312,8 @@ export function makeExportOps({ lazCodec = null } = {}) {
   // worker has no catalog of its own.
   // args: [{ kind: 'dem' | 'ortho', file?: Blob (the stored COG), plane?: { data } (a
   //   DEM's plane when it has no COG), geo: { width, height, gsd, originX, originY },
-  //   gsd: the output cell size in the target CRS's units (0 = as built),
+  //   gsd: the output cell size in the target CRS's units (0 = as built), snap: its
+  //   corner on whole multiples of the cell (warp.js snapTo),
   //   from: { code, def }, to: { code, def, epsg, geographic } (both null = its own CRS),
   //   tags: { epsg, geographic } (the output's CRS when `to` is null), resampling,
   //   vertical: a DEM's { datum, unit }, tagged as they are }]
@@ -329,6 +330,7 @@ export function makeExportOps({ lazCodec = null } = {}) {
         plane = null,
         geo,
         gsd = 0,
+        snap = false,
         from = null,
         to = null,
         tags = null,
@@ -365,7 +367,7 @@ export function makeExportOps({ lazCodec = null } = {}) {
         }
       }
     }
-    const out = reproject ? warpGrid(geo, forward, { gsd }) : regridGeometry(geo, gsd)
+    const out = reproject ? warpGrid(geo, forward, { gsd, snap }) : regridGeometry(geo, gsd, { snap })
     const ortho = kind === 'ortho'
     const what = ortho ? 'orthophoto' : 'DEM'
     if (Math.max(out.width, out.height) > MAX_RASTER_SIDE) {
@@ -506,6 +508,7 @@ export function makeExportOps({ lazCodec = null } = {}) {
       nearest ? 'nearest' : filtered ? 'bilinear, averaged over each cell' : 'bilinear',
       level > 0 && `read from overview ${level}`,
       finest > 1 && `positions interpolated every ${finest} px`,
+      snap && 'snapped to whole cells',
     ].filter(Boolean)
     emit('log', [
       `${ortho ? 'Ortho' : 'DEM'} export: ${reproject ? `reprojected to ${to.code}, ` : 'resampled, '}` +

@@ -172,6 +172,14 @@ hydrological or flood model, a web viewer); each new cell is then the average of
 heights it covers. A smaller one only interpolates: it adds no detail. The DEM itself
 stays as built.
 
+## Snap to whole cells
+<!-- param: snapGrid default: Off -->
+Puts the cell edges on whole multiples of the cell size (a 1 m grid on whole metres), so
+DEMs from different runs or software line up cell for cell: a
+[DEM of difference](help:dem-of-difference), a mosaic or a model that wants aligned
+grids. When the DEM's corner is not on one already, the heights are resampled by up to
+half a cell.
+
 ## Export resampling
 <!-- param: resampling default: Bilinear -->
 How a reprojected or resized copy samples heights. **Bilinear** interpolates, and

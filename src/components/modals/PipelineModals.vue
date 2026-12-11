@@ -323,6 +323,8 @@ const exportRasterGrid = computed(() => {
     width: full ? r.fullWidth : r.width,
     height: full ? r.fullHeight : r.height,
     gsd: full ? r.fullGsd : r.gsd,
+    originX: r.originX,
+    originY: r.originY,
     unit: rasterUnits(r).horizontal,
   }
 })
