@@ -766,6 +766,8 @@ export const exportOrthoFile = streamingOp('exportOrtho')
 // An orthophoto as a JPEG-compressed tiled GeoTIFF with an internal mask, from a COG —
 // { file, quality, crs } → { blob, width, height, tiles } (workers/ops/export.js).
 export const exportOrthoJpeg = streamingOp('exportOrthoJpeg')
+// A vector layer (its GeoJSON FeatureCollection) as a GeoPackage: { fc, table, srs } → { blob }
+export const exportGeoPackage = streamingOp('exportGeoPackage')
 // An orthophoto as Web Mercator map tiles, MBTiles or an XYZ zip
 // (workers/ops/webTiles.js) → { blob, tiles, minZoom, maxZoom }.
 export const exportWebTiles = streamingOp('exportWebTiles')

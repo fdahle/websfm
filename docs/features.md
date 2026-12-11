@@ -141,7 +141,7 @@ product or an imported raster is open in front.
 | Export ▸ Cameras | Camera Poses | Camera positions and orientations as CSV, text or GeoJSON. | [Export Camera Poses](../src/guide/export-camera-poses.md) |
 | Export ▸ Cameras | Calibration | Camera calibration as CSV or text. | [Export Calibration](../src/guide/export-calibration.md) |
 | Export ▸ Cameras | Camera Fiducials | The film cameras' fiducial positions as CSV or text. | [Film Scans & Fiducials](../src/guide/film-fiducials.md) |
-| Export ▸ Cameras | Footprints | The ground each photo covers, as GeoJSON or KML. | [Footprints from Poses](../src/guide/footprints-from-poses.md) |
+| Export ▸ Cameras | Footprints | The ground each photo covers, as GeoJSON, KML, GeoPackage, Shapefile or DXF. | [Footprints from Poses](../src/guide/footprints-from-poses.md) |
 | Export ▸ Features | Image Fiducials | The fiducial marks measured on each scan, as CSV or text. | [Film Scans & Fiducials](../src/guide/film-fiducials.md) |
 | Export ▸ Features | Keypoints | Every photo's keypoints as JSON or CSV. |  |
 | Export ▸ Features | Matches | The verified matches of every pair as JSON or CSV. |  |

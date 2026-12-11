@@ -39,6 +39,8 @@ import { memoryLodReader, lodToTiles, exportOrigin } from '../../src/core/lod/ti
 import { meshToTiles } from '../../src/core/products/tiles3dMesh.js'
 import { geodeticToEcef } from '../../src/core/products/tiles3d.js'
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
+import { vectorsToDxf, vectorsToShapefiles, writeGeoPackage } from '../../src/core/io/vectorFormats.js'
+import { epsgToWkt } from '../../src/core/products/wkt.js'
 import { deflateSync } from 'node:zlib'
 
 const repo = fileURLToPath(new URL('../../', import.meta.url))
@@ -590,6 +592,72 @@ const writeAt = async (dir, name, bytes) => {
   }
   expected.gltf = { files: glbs }
   expected.tiles3d = { tilesets }
+}
+
+// ── A vector layer: GeoPackage, Shapefile and DXF (core/io/vectorFormats.js) ─────────
+// Two footprints (one with a hole, one with a UTF-8 name) and two contours, one an index.
+{
+  const sq = (x, y, s) => [
+    [x, y],
+    [x + s, y],
+    [x + s, y + s],
+    [x, y + s],
+    [x, y],
+  ]
+  const fc = {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: { name: 'IMG_0001.JPG' },
+        geometry: { type: 'Polygon', coordinates: [sq(X0, Y0, 100), sq(X0 + 40, Y0 + 40, 20).reverse()] },
+      },
+      {
+        type: 'Feature',
+        properties: { name: 'Bild_ä_€.jpg' },
+        geometry: { type: 'Polygon', coordinates: [sq(X0 + 150, Y0, 50)] },
+      },
+      {
+        type: 'Feature',
+        properties: { elevation: 105.5, index: true },
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [X0, Y0 + 200],
+            [X0 + 50, Y0 + 210],
+            [X0 + 100, Y0 + 200],
+          ],
+        },
+      },
+      {
+        type: 'Feature',
+        properties: { elevation: 106, index: false },
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [X0, Y0 + 220],
+            [X0 + 100, Y0 + 220],
+          ],
+        },
+      },
+    ],
+  }
+  const wkt = epsgToWkt(EPSG)
+  const sqlite3 = await sqlite3InitModule({ print: () => {}, printErr: () => {} })
+  const srs = { id: EPSG, organization: 'EPSG', orgId: EPSG, name: `EPSG:${EPSG}`, wkt }
+  await writeFile(join(out, 'vectors.gpkg'), writeGeoPackage(sqlite3, fc, { table: 'vectors', srs }))
+  for (const f of vectorsToShapefiles(fc, { base: 'vectors', prj: wkt })) await writeFile(join(out, f.name), f.data)
+  await writeFile(join(out, 'vectors.dxf'), vectorsToDxf(fc, { layer: 'vectors' }))
+  expected.vectors = {
+    epsg: EPSG,
+    // Per layer: feature count, the names or the elevations, the first polygon's area
+    // (its hole taken out) and the layers' envelope.
+    polygons: { count: 2, names: ['IMG_0001.JPG', 'Bild_ä_€.jpg'], area: 100 * 100 - 20 * 20 },
+    lines: { count: 2, elevations: [105.5, 106], index: [1, 0] },
+    gpkg: { file: 'vectors.gpkg', polygons: 'vectors', lines: 'vectors_lines' },
+    shp: { polygons: 'vectors.shp', lines: 'vectors_lines.shp' },
+    dxf: { file: 'vectors.dxf', polylines: 5, layers: ['VECTORS', 'VECTORS_INDEX'] },
+  }
 }
 
 await writeFile(join(out, 'expected.json'), JSON.stringify(expected, null, 2))

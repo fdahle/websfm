@@ -112,7 +112,7 @@ const FORMATS = {
   imageFiducials: ['csv', 'txt'],
   keypoints: ['json', 'csv'],
   matches: ['json', 'csv'],
-  vectors: ['geojson', 'kml'],
+  vectors: ['geojson', 'kml', 'gpkg', 'shp', 'dxf'],
   allmaps: ['annotations'],
 }
 // A catalogue text that only some formats or kinds have: '' where there is none.

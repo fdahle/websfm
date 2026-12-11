@@ -14,6 +14,7 @@ then has the other tools read the files:
 | Export | Tool | What must hold |
 | --- | --- | --- |
 | DEM COG, DEM GeoTIFF, the stored DEM product (COG builder), ortho GeoTIFF | GDAL (`check_gdal.py`) | GDAL's COG validator with its full check passes; EPSG, geotransform, nodata, values at known cells, the hole is nodata, the ortho's 4th band is alpha |
+| Vector layer as GeoPackage, Shapefile, DXF | GDAL (`check_gdal.py`: GDAL's GeoPackage validator, then OGR) | polygons with a hole and a UTF-8 name, contours with elevation and index; feature counts, names, areas, validity, heights, EPSG (GeoPackage and Shapefile), DXF layers |
 | LAS, LAZ, COPC | PDAL (`readers.las`, and `readers.copc` for the COPC) | point count in the header and decoded, bounds, EPSG, classes, 16-bit colour |
 | E57 | PDAL (`readers.e57`, libE57Format, which checks every page's checksum) | points decoded, bounds, 8-bit colour scaled to 16 bits |
 | LAS, LAZ, COPC, binary and ASCII PLY with attributes | PDAL, then WebSfM's own importer (LAS, LAZ) | point format 3 (COPC 7) with intensity, GPS time, classes 0/1/2/7 and a float `distance` in extra bytes, NaN kept; read back by WebSfM identical to the source (LASzip on format 3 with extra bytes included). The ASCII PLY carries no NaN: PDAL reads no spelling of it in text |

@@ -1,8 +1,10 @@
-"""GDAL reads WebSfM's raster exports (scripts/interop/README.md).
+"""GDAL reads WebSfM's raster and vector exports (scripts/interop/README.md).
 
 Run in GDAL's image:  python3 check_gdal.py <outDir>
 Checks every GeoTIFF of expected.json: GDAL's own COG validator (full check) where the
 file is a COG, the CRS (EPSG), the geotransform, nodata, and the values at known cells.
+Then the vector layer: GDAL's GeoPackage validator, and the GeoPackage, Shapefile and
+DXF through OGR (feature counts, names, areas, heights, CRS).
 Exit 1 on any failure, with every failure listed.
 """
 import json
@@ -82,6 +84,58 @@ for s in o["samples"]:
     got = [int(arr[b, s["row"], s["col"]]) for b in range(4)]
     check(got == s["rgba"], f"{o['file']}: ({s['col']},{s['row']}) = {got}, expected {s['rgba']}")
 print(f"  {o['file']}: read by GDAL")
+
+# ── The vector layer: GeoPackage (GDAL's validator), Shapefile and DXF through OGR ──
+from osgeo import ogr  # noqa: E402
+from osgeo_utils.samples.validate_gpkg import check as validate_gpkg  # noqa: E402
+
+v = exp["vectors"]
+try:
+    validate_gpkg(str(out / v["gpkg"]["file"]))
+except Exception as err:  # the validator raises on the first breach of the standard
+    fails.append(f"{v['gpkg']['file']}: GeoPackage validator: {err}")
+
+
+def layer_epsg(layer):
+    srs = layer.GetSpatialRef()
+    if srs is None:
+        return None
+    srs.AutoIdentifyEPSG()
+    code = srs.GetAuthorityCode(None)
+    return int(code) if code else None
+
+
+def check_layers(tag, polygons, lines):
+    p = v["polygons"]
+    check(polygons.GetFeatureCount() == p["count"], f"{tag}: {polygons.GetFeatureCount()} polygons, expected {p['count']}")
+    check(layer_epsg(polygons) == v["epsg"], f"{tag}: polygons in EPSG {layer_epsg(polygons)}, expected {v['epsg']}")
+    feats = list(polygons)
+    check([f.GetField("name") for f in feats] == p["names"], f"{tag}: names {[f.GetField('name') for f in feats]}")
+    area = feats[0].GetGeometryRef().GetArea() if feats else None
+    check(area is not None and abs(area - p["area"]) < 1e-6, f"{tag}: first polygon's area {area}, expected {p['area']}")
+    check(all(f.GetGeometryRef().IsValid() for f in feats), f"{tag}: a polygon is not valid (ring order or closure)")
+    l = v["lines"]
+    check(lines.GetFeatureCount() == l["count"], f"{tag}: {lines.GetFeatureCount()} lines, expected {l['count']}")
+    feats = list(lines)
+    check([f.GetField("elevation") for f in feats] == l["elevations"], f"{tag}: elevations {[f.GetField('elevation') for f in feats]}")
+    check([f.GetField("index") for f in feats] == l["index"], f"{tag}: index {[f.GetField('index') for f in feats]}")
+    print(f"  {tag}: read by GDAL")
+
+
+ds = ogr.Open(str(out / v["gpkg"]["file"]))
+check_layers(v["gpkg"]["file"], ds.GetLayerByName(v["gpkg"]["polygons"]), ds.GetLayerByName(v["gpkg"]["lines"]))
+shp_p, shp_l = ogr.Open(str(out / v["shp"]["polygons"])), ogr.Open(str(out / v["shp"]["lines"]))
+check_layers("vectors.shp", shp_p.GetLayer(0), shp_l.GetLayer(0))
+dxf_ds = ogr.Open(str(out / v["dxf"]["file"]))  # held: a layer dies with its dataset
+dxf = dxf_ds.GetLayer(0)
+d = v["dxf"]
+check(dxf.GetFeatureCount() == d["polylines"], f"{d['file']}: {dxf.GetFeatureCount()} entities, expected {d['polylines']}")
+dxf_feats = list(dxf)
+dxf_layers = sorted({f.GetField("Layer") for f in dxf_feats})
+check(dxf_layers == d["layers"], f"{d['file']}: layers {dxf_layers}, expected {d['layers']}")
+contours = [f.GetGeometryRef().GetZ(0) for f in dxf_feats if f.GetGeometryRef().GetZ(0) != 0]
+check(contours == v["lines"]["elevations"], f"{d['file']}: contour heights {contours}")
+print(f"  {d['file']}: read by GDAL")
 
 if fails:
     print("GDAL check FAILED:\n  " + "\n  ".join(fails))

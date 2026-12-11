@@ -183,6 +183,21 @@ export default {
     vectors: {
       geojson: { label: 'GeoJSON', blurb: '.geojson' },
       kml: { label: 'KML (.kml)', blurb: 'Google Earth, WGS 84' },
+      gpkg: {
+        label: 'GeoPackage',
+        blurb: 'OGC-Standard (.gpkg)',
+        hint: 'Eine Datei mit dem Layer als Tabelle samt CRS; Polygone und Linien kommen in getrennte Tabellen.',
+      },
+      shp: {
+        label: 'Shapefile',
+        blurb: '.zip aus .shp, .dbf, .prj',
+        hint: 'Gezippt mit .prj und einer .cpg, die die Namen als UTF-8 kennzeichnet; Polygone und Linien kommen in getrennte Shapefiles.',
+      },
+      dxf: {
+        label: 'DXF',
+        blurb: 'CAD (AutoCAD R12)',
+        hint: 'Polygone als geschlossene Polylinien, Höhenlinien auf ihrer Höhe, Zähllinien auf einem eigenen Layer. Eine DXF nennt kein CRS.',
+      },
     },
     allmaps: {
       annotations: { label: 'Georeference Annotations', blurb: 'IIIF-JSON für Allmaps' },

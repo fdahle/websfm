@@ -30,6 +30,8 @@ Notable changes to WebSfM. The format follows
 
 - **Lighter mesh files without a new mesh.** Export Mesh has **Reduce to triangles**: give a number and the file is written with about that many triangles, decimated as Tools ▸ Mesh ▾ ▸ Decimate… does, while the mesh in the project stays as it is. A reduced mesh is written without its texture, which cannot follow merged triangles.
 
+- **Vector layers as GeoPackage, Shapefile and DXF.** Footprints, contours and other vector layers can now be downloaded as a GeoPackage, a zipped Shapefile or a DXF, besides GeoJSON and KML. GeoPackage and Shapefile carry the project's coordinate system and each feature's name or elevation; DXF puts polygons and contours on CAD layers, index contours on their own. A layer holding both polygons and lines gets a table or Shapefile for each.
+
 - **Fiducial marks to review are kept.** Marks that Detect Fiducials leaves under Needs review now wait there after you close the dialog, until you accept or reject them, and **Accept all** accepts every waiting mark at or above a confidence you choose. Detecting an image again replaces its waiting marks; a mark you place by hand on the same position takes the place of the waiting one. The console accepts and rejects them too (`fiducial accept`, `fiducial reject`, `fiducial accept-above`).
 
 ### Changed

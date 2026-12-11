@@ -1106,7 +1106,7 @@ export const TABS = [
           {
             id: 'export-footprints',
             guide: 'footprints-from-poses',
-            tip: 'The ground each photo covers, as GeoJSON or KML',
+            tip: 'The ground each photo covers, as GeoJSON, KML, GeoPackage, Shapefile or DXF',
             label: 'Foot-\nprints',
             icon: 'footprint',
             needs: ['footprints'],

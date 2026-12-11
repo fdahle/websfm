@@ -1,0 +1,307 @@
+import { describe, expect, it } from 'vitest'
+import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
+import { gpkgGeometry, gpkgTableName, vectorsToDxf, vectorsToShapefiles, writeGeoPackage } from './vectorFormats.js'
+
+// The files read back by their specifications: the Shapefile's records and index, its
+// dBASE table, the GeoPackage's tables and geometry blobs, the DXF's entities.
+
+const X = 500000,
+  Y = 5400000
+// Counter-clockwise squares, closed.
+const square = (x, y, s) => [
+  [x, y],
+  [x + s, y],
+  [x + s, y + s],
+  [x, y + s],
+  [x, y],
+]
+const polygon = (name, rings) => ({
+  type: 'Feature',
+  properties: { name },
+  geometry: { type: 'Polygon', coordinates: rings },
+})
+const line = (elevation, index, coordinates) => ({
+  type: 'Feature',
+  properties: { elevation, index },
+  geometry: { type: 'LineString', coordinates },
+})
+const fc = (...features) => ({ type: 'FeatureCollection', features })
+
+const signedArea2 = (pts) =>
+  pts.reduce((s, a, i) => s + a[0] * pts[(i + 1) % pts.length][1] - pts[(i + 1) % pts.length][0] * a[1], 0)
+
+// .shp records → [{ type, parts: [[x, y], …][] }]
+function readShp(bytes) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  expect(dv.getInt32(0, false)).toBe(9994)
+  expect(dv.getInt32(24, false) * 2).toBe(bytes.length)
+  expect(dv.getInt32(28, true)).toBe(1000)
+  const out = []
+  let o = 100
+  while (o < bytes.length) {
+    expect(dv.getInt32(o, false)).toBe(out.length + 1)
+    const len = dv.getInt32(o + 4, false) * 2
+    const c = o + 8
+    const nParts = dv.getInt32(c + 36, true),
+      nPoints = dv.getInt32(c + 40, true)
+    const starts = Array.from({ length: nParts }, (_, k) => dv.getInt32(c + 44 + 4 * k, true))
+    const pts = Array.from({ length: nPoints }, (_, k) => {
+      const q = c + 44 + 4 * nParts + 16 * k
+      return [dv.getFloat64(q, true), dv.getFloat64(q + 8, true)]
+    })
+    out.push({
+      type: dv.getInt32(c, true),
+      offset: o,
+      length: len,
+      parts: starts.map((s, k) => pts.slice(s, starts[k + 1] ?? nPoints)),
+    })
+    o = c + len
+  }
+  return out
+}
+
+// .dbf → { fields: [{ name, type, length }], rows: string[][] } (values trimmed, UTF-8)
+function readDbf(bytes) {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const n = dv.getUint32(4, true),
+    headerLength = dv.getUint16(8, true),
+    recordLength = dv.getUint16(10, true)
+  const fields = []
+  for (let at = 32; bytes[at] !== 0x0d; at += 32) {
+    const raw = bytes.subarray(at, at + 11)
+    fields.push({
+      name: new TextDecoder().decode(raw.subarray(0, raw.indexOf(0) < 0 ? 11 : raw.indexOf(0))),
+      type: String.fromCharCode(bytes[at + 11]),
+      length: bytes[at + 16],
+    })
+  }
+  expect(bytes.at(-1)).toBe(0x1a)
+  expect(bytes.length).toBe(headerLength + n * recordLength + 1)
+  const rows = []
+  for (let r = 0; r < n; r++) {
+    let o = headerLength + r * recordLength + 1
+    rows.push(
+      fields.map((f) => {
+        const v = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(o, o + f.length)).trim()
+        o += f.length
+        return v
+      }),
+    )
+  }
+  return { fields, rows }
+}
+
+describe('vectorsToShapefiles', () => {
+  it('writes polygons with outer rings clockwise, holes counter-clockwise, each closed', () => {
+    const hole = square(X + 40, Y + 40, 20).reverse() // clockwise in the input
+    const files = vectorsToShapefiles(
+      fc(polygon('IMG_1.JPG', [square(X, Y, 100), hole]), polygon('open ring', [square(X + 200, Y, 10).slice(0, 4)])),
+      { base: 'fp', prj: 'PROJCS["x"]' },
+    )
+    expect(files.map((f) => f.name)).toEqual(['fp.shp', 'fp.shx', 'fp.dbf', 'fp.cpg', 'fp.prj'])
+    const shp = readShp(files[0].data)
+    expect(shp.map((r) => r.type)).toEqual([5, 5])
+    const [outer, inner] = shp[0].parts
+    expect(signedArea2(outer)).toBeLessThan(0) // clockwise
+    expect(signedArea2(inner)).toBeGreaterThan(0)
+    expect(Math.abs(signedArea2(outer)) / 2).toBe(100 * 100)
+    for (const ring of [outer, inner, shp[1].parts[0]]) expect(ring[0]).toEqual(ring.at(-1))
+    expect(shp[1].parts[0]).toHaveLength(5) // the open ring closed
+    // The index points at each record.
+    const shx = new DataView(files[1].data.buffer)
+    shp.forEach((r, i) => {
+      expect(shx.getInt32(100 + 8 * i, false) * 2).toBe(r.offset)
+      expect(shx.getInt32(104 + 8 * i, false) * 2).toBe(r.length)
+    })
+    expect(new TextDecoder().decode(files[4].data)).toBe('PROJCS["x"]')
+    expect(new TextDecoder().decode(files[3].data)).toBe('UTF-8')
+  })
+
+  it('keeps names in UTF-8, cut at a whole character', () => {
+    const long = '€'.repeat(100) // 300 bytes, 3 per character
+    const files = vectorsToShapefiles(fc(polygon('Bild_ö.jpg', [square(0, 0, 1)]), polygon(long, [square(2, 0, 1)])))
+    const dbf = readDbf(files.find((f) => f.name.endsWith('.dbf')).data)
+    expect(dbf.fields).toEqual([{ name: 'name', type: 'C', length: 254 }])
+    expect(dbf.rows[0][0]).toBe('Bild_ö.jpg')
+    expect(dbf.rows[1][0]).toBe('€'.repeat(84)) // 252 of 254 bytes; the decoder would throw on part of one
+  })
+
+  it('writes lines as polylines with elevation and index, in their own Shapefile beside polygons', () => {
+    const files = vectorsToShapefiles(
+      fc(
+        polygon('a', [square(0, 0, 1)]),
+        line(105.5, true, [
+          [0, 10],
+          [5, 11],
+          [10, 10],
+        ]),
+        line(106, false, [
+          [0, 20],
+          [10, 20],
+        ]),
+      ),
+      { base: 'v' },
+    )
+    expect(files.map((f) => f.name)).toEqual([
+      'v.shp',
+      'v.shx',
+      'v.dbf',
+      'v.cpg',
+      'v_lines.shp',
+      'v_lines.shx',
+      'v_lines.dbf',
+      'v_lines.cpg',
+    ])
+    const shp = readShp(files[4].data)
+    expect(shp.map((r) => r.type)).toEqual([3, 3])
+    expect(shp[0].parts).toEqual([
+      [
+        [0, 10],
+        [5, 11],
+        [10, 10],
+      ],
+    ])
+    expect(readDbf(files[6].data).rows).toEqual([
+      ['105.500000', 'T'],
+      ['106.000000', 'F'],
+    ])
+  })
+})
+
+describe('vectorsToDxf', () => {
+  it('writes rings as closed polylines and contours at their elevation, index contours on their own layer', () => {
+    const dxf = vectorsToDxf(
+      fc(
+        polygon('a', [square(X, Y, 10)]),
+        line(105.5, true, [
+          [X, Y],
+          [X + 1, Y],
+        ]),
+        line(106, false, [
+          [X, Y + 1],
+          [X + 1, Y + 1],
+        ]),
+      ),
+      { layer: 'Footprints 1' },
+    )
+    const lines = dxf.split('\n').map((s) => s.trim())
+    const polylines = lines.flatMap((v, i) => (v === 'POLYLINE' && lines[i - 1] === '0' ? [i] : []))
+    expect(polylines).toHaveLength(3)
+    const groupAfter = (start, code) => {
+      for (let i = start + 1; i < lines.length - 1; i += 2) {
+        if (lines[i] === '0') return null
+        if (lines[i] === String(code)) return lines[i + 1]
+      }
+      return null
+    }
+    expect(polylines.map((i) => groupAfter(i, 8))).toEqual(['FOOTPRINTS_1', 'FOOTPRINTS_1_INDEX', 'FOOTPRINTS_1'])
+    expect(Number(groupAfter(polylines[0], 70)) & 1).toBe(1) // closed
+    expect(polylines.slice(1).map((i) => Number(groupAfter(i, 30)))).toEqual([105.5, 106])
+    // The closed ring is written without its repeated last point: 4 vertices.
+    const vertices = lines.slice(polylines[0], polylines[1]).filter((v, i, a) => v === 'VERTEX' && a[i - 1] === '0')
+    expect(vertices).toHaveLength(4)
+  })
+})
+
+describe('GeoPackage', () => {
+  it('names tables as a reader takes them unquoted', () => {
+    expect(gpkgTableName('Footprints (2)')).toBe('footprints_2')
+    expect(gpkgTableName('3 m contours')).toBe('_3_m_contours')
+    expect(gpkgTableName('***')).toBe('vectors')
+  })
+
+  it('encodes a geometry as the GP header, its envelope and little-endian WKB', () => {
+    const { bytes } = gpkgGeometry({ type: 'Polygon', coordinates: [square(1, 2, 3).slice(0, 4)] }, 25832)
+    const dv = new DataView(bytes.buffer)
+    expect([bytes[0], bytes[1], bytes[2], bytes[3]]).toEqual([0x47, 0x50, 0, 0b011])
+    expect(dv.getInt32(4, true)).toBe(25832)
+    expect([8, 16, 24, 32].map((o) => dv.getFloat64(o, true))).toEqual([1, 4, 2, 5]) // minx maxx miny maxy
+    expect(bytes[40]).toBe(1)
+    expect(dv.getUint32(41, true)).toBe(3) // Polygon
+    expect(dv.getUint32(45, true)).toBe(1) // one ring
+    expect(dv.getUint32(49, true)).toBe(5) // closed: 4 points + the first again
+    expect([dv.getFloat64(53 + 4 * 16, true), dv.getFloat64(61 + 4 * 16, true)]).toEqual([1, 2])
+  })
+
+  it('writes a GeoPackage 1.3 with its CRS, a polygon table and a line table', async () => {
+    const sqlite3 = await sqlite3InitModule({ print: () => {}, printErr: () => {} })
+    const bytes = writeGeoPackage(
+      sqlite3,
+      fc(
+        polygon('IMG_1.JPG', [square(X, Y, 100)]),
+        line(105.5, true, [
+          [X, Y + 200],
+          [X + 100, Y + 200],
+        ]),
+      ),
+      {
+        table: 'footprints',
+        srs: { id: 25832, organization: 'EPSG', orgId: 25832, name: 'EPSG:25832', wkt: 'PROJCS["x"]' },
+      },
+    )
+    // SQLite's header, then the application id 'GPKG' and user version 10300 (1.3).
+    expect(new TextDecoder().decode(bytes.subarray(0, 15))).toBe('SQLite format 3')
+    const dv = new DataView(bytes.buffer, bytes.byteOffset)
+    expect(dv.getUint32(68, false)).toBe(0x47504b47)
+    expect(dv.getUint32(60, false)).toBe(10300)
+    const db = new sqlite3.oo1.DB()
+    const p = sqlite3.wasm.allocFromTypedArray(bytes)
+    db.checkRc(
+      sqlite3.capi.sqlite3_deserialize(
+        db.pointer,
+        'main',
+        p,
+        bytes.length,
+        bytes.length,
+        sqlite3.capi.SQLITE_DESERIALIZE_FREEONCLOSE,
+      ),
+    )
+    const rows = (sql) => db.exec({ sql, rowMode: 'object', returnValue: 'resultRows' })
+    try {
+      expect(rows('SELECT srs_id FROM gpkg_spatial_ref_sys ORDER BY srs_id').map((r) => r.srs_id)).toEqual([
+        -1, 0, 4326, 25832,
+      ])
+      expect(rows('SELECT definition FROM gpkg_spatial_ref_sys WHERE srs_id = 25832')[0].definition).toBe('PROJCS["x"]')
+      expect(rows('SELECT table_name, data_type, srs_id, min_x, max_y FROM gpkg_contents ORDER BY table_name')).toEqual(
+        [
+          { table_name: 'footprints', data_type: 'features', srs_id: 25832, min_x: X, max_y: Y + 100 },
+          { table_name: 'footprints_lines', data_type: 'features', srs_id: 25832, min_x: X, max_y: Y + 200 },
+        ],
+      )
+      expect(rows('SELECT table_name, geometry_type_name FROM gpkg_geometry_columns ORDER BY table_name')).toEqual([
+        { table_name: 'footprints', geometry_type_name: 'POLYGON' },
+        { table_name: 'footprints_lines', geometry_type_name: 'LINESTRING' },
+      ])
+      expect(rows('SELECT name FROM footprints')).toEqual([{ name: 'IMG_1.JPG' }])
+      expect(rows('SELECT elevation, "index" FROM footprints_lines')).toEqual([{ elevation: 105.5, index: 1 }])
+      const geom = rows('SELECT geom FROM footprints')[0].geom
+      expect(new DataView(geom.buffer, geom.byteOffset).getInt32(4, true)).toBe(25832)
+    } finally {
+      db.close()
+    }
+  })
+
+  it('uses the undefined Cartesian system for a layer without a CRS', async () => {
+    const sqlite3 = await sqlite3InitModule({ print: () => {}, printErr: () => {} })
+    const bytes = writeGeoPackage(sqlite3, fc(polygon('a', [square(0, 0, 1)])), { table: 'local' })
+    const db = new sqlite3.oo1.DB()
+    const p = sqlite3.wasm.allocFromTypedArray(bytes)
+    db.checkRc(
+      sqlite3.capi.sqlite3_deserialize(
+        db.pointer,
+        'main',
+        p,
+        bytes.length,
+        bytes.length,
+        sqlite3.capi.SQLITE_DESERIALIZE_FREEONCLOSE,
+      ),
+    )
+    try {
+      expect(
+        db.exec({ sql: 'SELECT srs_id FROM gpkg_geometry_columns', rowMode: 0, returnValue: 'resultRows' }),
+      ).toEqual([-1])
+    } finally {
+      db.close()
+    }
+  })
+})

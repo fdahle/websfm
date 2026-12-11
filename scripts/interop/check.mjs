@@ -1,6 +1,8 @@
 // The interop check (scripts/interop/README.md): WebSfM's exports opened by the tools
 // users open them in. Writes the exports (make-exports.mjs), then
-//   GDAL   its COG validator (full check), CRS, geotransform, nodata, values (check_gdal.py)
+//   GDAL   its COG validator (full check), CRS, geotransform, nodata, values; its
+//          GeoPackage validator, and the vector layer as GeoPackage, Shapefile and DXF
+//          through OGR: counts, names, areas, heights, CRS (check_gdal.py)
 //   PDAL   LAS, LAZ and COPC through readers.las, and the COPC through readers.copc:
 //          point count, bounds, CRS, classes, 16-bit colour; the E57 through readers.e57
 //          (libE57Format, which checks every page's checksum): count, bounds, colour

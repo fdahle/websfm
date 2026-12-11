@@ -21,6 +21,10 @@ import { useScaleBarsStore } from '../stores/useScaleBarsStore.js'
 import { storeToRefs } from 'pinia'
 import { polygonSetToGeoJson } from '../core/io/geojson.js'
 import { vectorSetToKml } from '../core/io/kml.js'
+import { vectorsToDxf, vectorsToShapefiles, gpkgTableName, splitFeatures } from '../core/io/vectorFormats.js'
+import { exportGeoPackage } from '../workers/computeClient.js'
+import { crsWkt } from '../core/crsRegistry.js'
+import { zipParts } from '../utils/zip.js'
 import { ensureProjection, transform } from '../core/crs.js'
 import { similarityForExport } from '../core/products/exportFrame.js'
 import { pluralize } from '../core/textFormat.js'
@@ -278,15 +282,32 @@ export function useExports({
     if (wgs84) await ensureProjection(crs)
     const toLonLat = wgs84 ? (c) => transform(c, crs, 'EPSG:4326') : null
     const name = exportFileName(fileName, fileSafe(set.name) || 'polygons')
+    // Shapefile and GeoPackage name their CRS by its WKT (the EPSG catalog's); DXF has none.
+    const epsg = crs ? Number(/^EPSG:(\d+)$/i.exec(crs)?.[1]) || null : null
+    const wkt = epsg && (format === 'shp' || format === 'gpkg') ? await crsWkt(epsg) : null
+    if (crs && (format === 'shp' || format === 'gpkg') && !wkt)
+      log(`"${set.name}": no definition found for ${crs}, so the file names no CRS`, 'warn', 'Export')
     if (format === 'kml') {
       downloadBlob(`${name}.kml`, vectorSetToKml(set, { toLonLat }), 'application/vnd.google-earth.kml+xml')
     } else {
       const fc = polygonSetToGeoJson(set, { crs, reproject: toLonLat })
-      downloadBlob(`${name}.geojson`, JSON.stringify(fc), 'application/geo+json')
+      if (format === 'dxf') downloadBlob(`${name}.dxf`, vectorsToDxf(fc, { layer: set.name }), 'application/dxf')
+      else if (format === 'shp') {
+        const files = vectorsToShapefiles(fc, { base: name, prj: wkt })
+        downloadBlob(`${name}.zip`, new Blob(await zipParts(files), { type: 'application/zip' }))
+        const { polygons, lines } = splitFeatures(fc)
+        if (polygons.length && lines.length)
+          log(`"${set.name}": polygons and lines written as two Shapefiles, one per geometry type`, 'info', 'Export')
+      } else if (format === 'gpkg') {
+        const srs = wkt ? { id: epsg, organization: 'EPSG', orgId: epsg, name: crs, wkt } : null
+        const { blob } = await exportGeoPackage({ fc, table: gpkgTableName(set.name), srs, description: set.name })
+        downloadBlob(`${name}.gpkg`, blob)
+      } else downloadBlob(`${name}.geojson`, JSON.stringify(fc), 'application/geo+json')
     }
     const noun = set.kind === 'lines' ? 'line' : 'polygon'
+    const label = { kml: 'KML', dxf: 'DXF', shp: 'Shapefile', gpkg: 'GeoPackage' }[format] ?? 'GeoJSON'
     log(
-      `Exported ${pluralize(set.footprints.length, noun)} of "${set.name}" as ${format === 'kml' ? 'KML' : 'GeoJSON'}` +
+      `Exported ${pluralize(set.footprints.length, noun)} of "${set.name}" as ${label}` +
         (wgs84 ? ' in WGS 84' : crs ? ` in ${crs}` : ''),
       'success',
       'Export',

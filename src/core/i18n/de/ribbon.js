@@ -449,7 +449,10 @@ export default {
       label: 'Fiducials\n(Kamera)',
       tip: 'Die Fiducials der Filmkameras als CSV oder Text',
     },
-    'export-footprints': { label: 'Foot-\nprints', tip: 'Die Bodenfläche jedes Fotos als GeoJSON oder KML' },
+    'export-footprints': {
+      label: 'Foot-\nprints',
+      tip: 'Die Bodenfläche jedes Fotos als GeoJSON, KML, GeoPackage, Shapefile oder DXF',
+    },
     'export-image-fiducials': {
       label: 'Fiducials\n(Bild)',
       tip: 'Die auf jedem Scan gemessenen Fiducials als CSV oder Text',

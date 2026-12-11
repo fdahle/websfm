@@ -184,6 +184,21 @@ export default {
     vectors: {
       geojson: { label: 'GeoJSON', blurb: '.geojson' },
       kml: { label: 'KML (.kml)', blurb: 'Google Earth, WGS 84' },
+      gpkg: {
+        label: 'GeoPackage',
+        blurb: 'OGC standard (.gpkg)',
+        hint: 'One file holding the layer as a table with its CRS; polygons and lines go in separate tables.',
+      },
+      shp: {
+        label: 'Shapefile',
+        blurb: '.zip of .shp, .dbf, .prj',
+        hint: 'Zipped with its .prj and a .cpg that marks the names as UTF-8; polygons and lines go in separate Shapefiles.',
+      },
+      dxf: {
+        label: 'DXF',
+        blurb: 'CAD (AutoCAD R12)',
+        hint: 'Polygons as closed polylines, contours at their elevation with index contours on a layer of their own. A DXF names no CRS.',
+      },
     },
     allmaps: {
       annotations: { label: 'Georeference Annotations', blurb: 'IIIF JSON for Allmaps' },

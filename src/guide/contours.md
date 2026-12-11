@@ -40,4 +40,5 @@ noise. **0** keeps every line.
 ## Download
 <!-- param: format  default: No download -->
 **GeoJSON** for GIS, **DXF R12** for CAD, with index and other contours on separate
-layers. **No download** only puts the lines on the map.
+layers. **No download** only puts the lines on the map; its right-click **Download…**
+writes them later, also as GeoPackage or Shapefile with each line's elevation.

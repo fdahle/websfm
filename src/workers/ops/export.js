@@ -16,6 +16,7 @@ import { lodToCopc, memoryCopcSource, copcBlob } from '../../core/lod/copcWrite.
 import { epsgToWkt } from '../../core/products/wkt.js'
 import { cloudToXyzParts } from '../../core/io/cloudText.js'
 import { cloudToE57Parts } from '../../core/io/e57.js'
+import { writeGeoPackage } from '../../core/io/vectorFormats.js'
 import { partsToBlob } from '../../utils/blobParts.js'
 import { assembleStripTiff, geoKeysForEpsg, createCogBuilder } from '../../core/products/geotiff.js'
 import { MAX_RASTER_SIDE } from '../../core/products/rasterSize.js'
@@ -633,5 +634,14 @@ export function makeExportOps({ lazCodec = null } = {}) {
     return { result: { blob, ...out } }
   }
 
-  return { exportCloud, exportMesh, exportOrtho, exportOrthoJpeg, warpRaster }
+  // A vector layer as a GeoPackage (core/io/vectorFormats.js): SQLite, loaded here as the
+  // MBTiles export loads it. args: [{ fc, table, srs, description }] → { blob }
+  async function exportGeoPackage([{ fc, table, srs = null, description = '' }]) {
+    const { default: sqlite3InitModule } = await import('@sqlite.org/sqlite-wasm')
+    const sqlite3 = await sqlite3InitModule({ print: () => {}, printErr: () => {} })
+    const bytes = writeGeoPackage(sqlite3, fc, { table, srs, description })
+    return { result: { blob: new Blob([bytes], { type: 'application/geopackage+sqlite3' }) } }
+  }
+
+  return { exportCloud, exportMesh, exportOrtho, exportOrthoJpeg, exportGeoPackage, warpRaster }
 }
