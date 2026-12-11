@@ -195,6 +195,7 @@ export default {
   step: {
     format: 'Format',
     file: 'Datei',
+    points: 'Punkte',
     grid: 'Raster',
     options: {
       allmaps: 'IIIF-Bilder',
@@ -232,6 +233,21 @@ export default {
     effect:
       ': für jede DEM-Zelle der Prozentsatz, in den Punkte fielen (0 = interpoliert), 255, wo das DEM leer ist. Im ' +
       'Raster des DEMs, oder in seiner Übersicht bei einem DEM, das für eine Ebene zu groß ist.',
+  },
+  points: {
+    classesLabel: 'Zu schreibende Klassen',
+    classItem: '{label} ({n, number})',
+    classN: 'Klasse {n}',
+    inside: 'Nur innerhalb der Region',
+    regionImported: 'Eine importierte Punktwolke behält ihre eigenen Koordinaten, daher schneidet die Region sie nicht',
+    streamed:
+      'Eine gestreamte Punktwolke wird ganz geschrieben: zuerst zuschneiden oder filtern, um Punkte wegzulassen',
+    noClass: 'Mindestens eine Klasse ankreuzen',
+    all: 'Schreibt jeden Punkt.',
+    region: 'Schreibt nur die Punkte innerhalb der Region.',
+    classes: 'Lässt {n, plural, one {# Punkt} other {# Punkte}} nach Klasse weg.',
+    classesAndRegion:
+      'Lässt {n, plural, one {# Punkt} other {# Punkte}} nach Klasse weg, dazu jeden Punkt außerhalb der Region.',
   },
   cloud: {
     colours: 'Punktfarben mitschreiben',

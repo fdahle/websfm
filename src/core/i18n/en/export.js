@@ -198,6 +198,7 @@ export default {
   step: {
     format: 'Format',
     file: 'File',
+    points: 'Points',
     grid: 'Grid',
     // The kind's own settings.
     options: {
@@ -236,6 +237,20 @@ export default {
     effect:
       ': for each DEM cell, the percentage that points landed in (0 = filled by interpolation), 255 where the DEM is ' +
       "empty. On the DEM's grid, or its overview for a DEM too large for one plane.",
+  },
+  points: {
+    classesLabel: 'Classes to write',
+    classItem: '{label} ({n, number})',
+    classN: 'Class {n}',
+    inside: 'Only inside the Region',
+    regionImported: 'An imported cloud keeps its own coordinates, so the Region does not cut it',
+    streamed: 'A streamed cloud is written whole: crop or filter it first to leave points out',
+    noClass: 'Tick at least one class',
+    all: 'Writes every point.',
+    region: 'Writes only the points inside the Region.',
+    classes: 'Leaves out {n, plural, one {# point} other {# points}} by class.',
+    classesAndRegion:
+      'Leaves out {n, plural, one {# point} other {# points}} by class, and every point outside the Region.',
   },
   cloud: {
     colours: 'Include vertex colours',

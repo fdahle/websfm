@@ -41,6 +41,8 @@ import { hasDistortion } from '../../core/sfm/distortion.js'
 import { MAX_FLOAT64_XYZ_POINTS, tooManyPointsMessage } from '../../core/bufferLimit.js'
 import { pluralize } from '../../core/textFormat.js'
 import { defaultExportName, exportFileName } from '../../core/exportNames.js'
+import { exportKeepMask } from '../../core/products/exportFilter.js'
+import { selectPoints } from '../../core/products/cloudEdit.js'
 
 // Above this, a dense cloud's export is written from its octree (doExportCloud).
 const OCTREE_EXPORT_MIN_BYTES = 1 << 30
@@ -190,9 +192,16 @@ export function createCloudExports({
     return target
   }
 
-  async function doExportCloud({ format, includeColor, applyGeoref, downsampleCell, fileName }, target = null) {
+  async function doExportCloud(
+    { format, includeColor, applyGeoref, downsampleCell, fileName, excludeClasses = [], insideRegion = false },
+    target = null,
+  ) {
     const cloud = exportCloudOf(target)
     if (!cloud) return
+    // Points: the classes left out, and the Region (in the model frame, so not for an
+    // imported cloud, which keeps its own coordinates).
+    const region = insideRegion && !cloud.imported ? useReconstructionStore().activeRegion() : null
+    const filtering = excludeClasses.length > 0 || !!region
     const name = exportFileName(fileName, cloudFileBase(cloud, target))
     const ext =
       format === 'copc' ? 'copc.laz' : format === 'las' || format === 'laz' || format === 'xyz' ? format : 'ply'
@@ -205,6 +214,12 @@ export function createCloudExports({
     // A streamed cloud (core/lod/streamed.js) is written from its octree, node by node,
     // in its own coordinates (an imported LAS's own quantisation and projection).
     if (isStreamed(cloud)) {
+      if (filtering)
+        log(
+          `"${cloud.name}" is streamed, so every point is written: crop or filter it first to leave points out`,
+          'warn',
+          'Export',
+        )
       if (applyGeoref || downsampleCell > 0) {
         log(
           `"${cloud.name}" is streamed, so it is written in its own coordinates` +
@@ -226,6 +241,35 @@ export function createCloudExports({
     const m = frame.source === 'georef' && frame.crs ? /EPSG:(\d+)/i.exec(frame.crs) : null
     const crsCode = m ? Number(m[1]) : null
     const cell = downsampleCell > 0 ? downsampleCell : 0
+    // The points the filters keep, found on the store's own arrays (a dense cloud) or on
+    // the sparse model's small copy; the export then copies only those.
+    const sparseCopy = cloud.kind === 'dense' ? null : exportCloudCopy(cloud)
+    const mask = filtering
+      ? exportKeepMask(
+          sparseCopy ?? {
+            count: cloud.count,
+            pos: toRaw(cloud.pos),
+            attributes: cloud.attributes ? toRaw(cloud.attributes) : undefined,
+          },
+          { excludeClasses, region },
+        )
+      : null
+    if (mask) {
+      const parts = []
+      if (mask.byClass) parts.push(`${mask.byClass.toLocaleString('en')} by class (${excludeClasses.join(', ')})`)
+      if (mask.byRegion) parts.push(`${mask.byRegion.toLocaleString('en')} outside the Region`)
+      log(
+        `"${cloud.name}": writing ${mask.kept.toLocaleString('en')} of ${mask.keep.length.toLocaleString('en')} points` +
+          (parts.length ? `; left out ${parts.join(' and ')}` : ''),
+        'info',
+        'Export',
+      )
+      if (!mask.kept)
+        throw new Error(
+          'no point is left after the Points filters: tick more classes, or untick Only inside the Region',
+        )
+    }
+    const written = mask ? mask.kept : cloud.count
     // A dense cloud too large to copy into one buffer for the export worker (a browser
     // refuses to post one over about 2 GB) is written from its octree, node by node, the
     // georeference applied as it goes. LAS and LAZ only, without a downsample. Right after
@@ -235,7 +279,14 @@ export function createCloudExports({
       cloud.kind === 'dense' &&
       (format === 'las' || format === 'laz') &&
       !cell &&
-      cloud.count * denseBytesPerPoint(cloud) > OCTREE_EXPORT_MIN_BYTES
+      written * denseBytesPerPoint(cloud) > OCTREE_EXPORT_MIN_BYTES
+    // The octree holds every point: a filtered export that is still too large to copy
+    // cannot be written from it.
+    if (octreeExport && mask)
+      throw new Error(
+        `${written.toLocaleString('en')} points are too many to copy at once with the Points filters: ` +
+          'crop or filter the cloud first (Tools ▸ Crop, Filter), or export it whole',
+      )
     if (octreeExport && !cloud.lod) {
       log(`"${cloud.name}": waiting for its octree, to write the file from it`, 'info', 'Export')
       await useReconstructionStore().buildCloudLod(cloud.id)
@@ -264,12 +315,26 @@ export function createCloudExports({
       await out.save(blob)
       return
     }
-    const copy = exportCloudCopy(cloud)
+    const copy = mask
+      ? selectPoints(
+          sparseCopy ?? {
+            count: cloud.count,
+            pos: toRaw(cloud.pos),
+            ...(cloud.col ? { col: toRaw(cloud.col) } : {}),
+            ...(cloud.nrm ? { nrm: toRaw(cloud.nrm) } : {}),
+            ...(cloud.attributes && Object.keys(cloud.attributes).length
+              ? { attributes: toRaw(cloud.attributes) }
+              : {}),
+          },
+          mask.keep,
+          mask.kept,
+        )
+      : (sparseCopy ?? exportCloudCopy(cloud))
     let color = includeColor
     // A sparse cloud whose FIRST point has no colour: the writers decide "has colour"
     // from that point in two places (XYZ, and the georeference / downsample pass)
     // and per point everywhere else. Keep both rules.
-    if (cloud.kind !== 'dense' && copy.col && !cloud.points.hasColorAt(0)) {
+    if (cloud.kind !== 'dense' && copy.col && !cloud.points.hasColorAt(mask ? mask.keep.indexOf(1) : 0)) {
       if (frame.sim || cell) delete copy.col
       else if (format === 'xyz') color = false
     }

@@ -1,6 +1,6 @@
 <script setup>
 import { controlReadiness } from '../../core/gcpReadiness.js'
-import { computed, defineAsyncComponent } from 'vue'
+import { computed, defineAsyncComponent, toRaw } from 'vue'
 import { storeToRefs } from 'pinia'
 import { isGroundControl } from '../../core/io/gcp.js'
 import { precisionFromGcp } from '../../core/gcpAccuracy.js'
@@ -17,6 +17,8 @@ import { useSensorsStore } from '../../stores/useSensorsStore.js'
 import { useFootprintsStore } from '../../stores/useFootprintsStore.js'
 import { useAppContext } from '../../appContext.js'
 import { tilesSubject } from '../../core/products/tiles3d.js'
+import { classEntries } from '../../core/products/cloudStyle.js'
+import { isStreamed } from '../../core/lod/streamed.js'
 import { findRigs } from '../../core/sensors/rig.js'
 import { dlsIrradiance } from '../../core/radiometry/micasense.js'
 import AlignIcpModal from './cloud/AlignIcpModal.vue'
@@ -338,6 +340,19 @@ const exportMeshCloud = computed(() => {
   if (target) return target.kind === 'mesh' ? target : null
   return sel?.kind === 'mesh' ? sel : null
 })
+// A point-cloud export's Points step: the cloud's classes, and whether the Region cuts it.
+const exportPointCloud = computed(() =>
+  exportKind.value === 'cloud' ? (exportTargetCloud.value ?? reconstructionStore.selectedCloud ?? null) : null,
+)
+const exportCloudClasses = computed(() => {
+  const c = exportPointCloud.value
+  return c && c.kind !== 'mesh' ? classEntries(toRaw(c)).map(({ value, count }) => ({ value, count })) : []
+})
+const exportRegionState = computed(() => {
+  const c = exportPointCloud.value
+  if (!c || !reconstructionStore.activeRegion()) return ''
+  return c.imported ? 'imported' : 'ok'
+})
 // What a 3D Tiles export writes, with its size (exports/clouds.js picks it the same way).
 const exportTilesSubject = computed(() => {
   if (exportKind.value !== 'tiles3d') return null
@@ -509,6 +524,9 @@ const exportingFootprints = computed(
       :footprints="exportingFootprints"
       :choices="exportChoices"
       :target="exportTargetCloud?.id ?? exportTargetProduct?.id ?? ''"
+      :cloud-classes="exportCloudClasses"
+      :region-state="exportRegionState"
+      :cloud-streamed="!!exportPointCloud && isStreamed(exportPointCloud)"
       @target="setExportTarget"
       @close="exportKind = null"
       @run="onExportRun"

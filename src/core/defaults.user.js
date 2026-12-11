@@ -540,6 +540,7 @@ export const EXPORT_DEFAULTS = {
   compression: 'none', // DEM/ortho GeoTIFF: 'none' | 'deflate'
   applyGeoref: true, // cloud: transform into the project CRS when a georef fit exists
   downsampleCell: 0, // cloud: voxel downsample cell in world units; 0 = off
+  insideRegion: false, // cloud: write only the points inside the reconstruction Region
   jpegQuality: 0.9, // ortho JPEG quality (0–1)
   // Ortho MBTiles / XYZ tiles: 'png' (transparent edges, larger), 'jpeg' (smaller, white
   // edges) or 'webp' (both, for newer viewers). PNG reads everywhere.

@@ -56,6 +56,14 @@ In **Tools ▸ Measure ▾**:
 - **Classify points…** labels ground and non-ground points for a terrain model (see
   [Classify Points](guide:classify-ground)).
 
+## Exporting part of a cloud
+The **Points** step of **Export ▸ Point Cloud** leaves points out of the file without
+changing the cloud: untick a class to drop it (noise, vegetation, anything a
+[classification](guide:classify-ground) or an imported file marked), or tick **Only inside
+the Region** to write the area you reconstructed and nothing around it. The Region does not
+cut an imported cloud, which keeps its own coordinates. A streamed cloud is written whole:
+[crop](guide:crop-cloud) or [filter](guide:filter-cloud) it first.
+
 ## Exporting attributes
 **Export ▸ Point Cloud** writes attributes with the points: computed distances and
 classes, and whatever an imported file brought. **PLY** stores each as a vertex

@@ -74,6 +74,12 @@ const props = defineProps({
   // Source select, and the id of the one it writes.
   choices: { type: Array, default: () => [] },
   target: { type: String, default: '' },
+  // A point-cloud export: the cloud's LAS classes ([{ value, count }]), which the Points
+  // step can leave out; whether the Region can cut it ('' none set, 'imported' the cloud
+  // keeps its own coordinates, 'ok'); a streamed cloud, which is written whole.
+  cloudClasses: { type: Array, default: () => [] },
+  regionState: { type: String, default: '' },
+  cloudStreamed: { type: Boolean, default: false },
 })
 
 const hasFrame = computed(() => props.hasGeoref || props.hasScale || props.hasOrientation)
@@ -156,6 +162,27 @@ const settings = ref({
   // Allmaps: the address the project's last export used.
   ...(props.sources.iiif ? { iiifTemplate: props.sources.iiif.template, iiifVersion: props.sources.iiif.version } : {}),
 })
+// Points (a cloud): the classes left out. It starts empty for each cloud, so it is not
+// a remembered default; a class the cloud does not have is never left out.
+const excludeClasses = ref([])
+watch(
+  () => props.cloudClasses.map((c) => c.value).join(','),
+  () => (excludeClasses.value = excludeClasses.value.filter((v) => props.cloudClasses.some((c) => c.value === v))),
+)
+function toggleClass(value, on) {
+  excludeClasses.value = on ? excludeClasses.value.filter((v) => v !== value) : [...excludeClasses.value, value]
+}
+const classLabel = (value) => optional(`view3d.select.class.${value}`) || t('export.points.classN', { n: value })
+const pointsShown = computed(() => props.kind === 'cloud' && (props.cloudClasses.length > 1 || !!props.regionState))
+const regionOn = computed(() => props.regionState === 'ok' && !props.cloudStreamed && settings.value.insideRegion)
+const pointsEffect = computed(() => {
+  if (!pointsShown.value) return ''
+  if (props.cloudStreamed) return t('export.points.streamed')
+  const n = props.cloudClasses.filter((c) => excludeClasses.value.includes(c.value)).reduce((a, c) => a + c.count, 0)
+  if (n && regionOn.value) return t('export.points.classesAndRegion', { n })
+  if (n) return t('export.points.classes', { n })
+  return t(regionOn.value ? 'export.points.region' : 'export.points.all')
+})
 const estimatedPoses = computed(() => props.kind === 'poses' && settings.value.poseSource === 'estimated')
 // Estimated poses are in the export frame (georeferenced, scaled or oriented) with
 // Apply ticked, else in the model frame; imported ones in the project CRS.
@@ -220,6 +247,15 @@ function run() {
   }[props.kind]
   if (own) {
     emit('run', { format, fileName, ...own() })
+    return
+  }
+  if (props.kind === 'cloud') {
+    const { insideRegion, ...rest } = settings.value
+    emit('run', {
+      ...rest,
+      excludeClasses: props.cloudStreamed ? [] : [...excludeClasses.value],
+      insideRegion: regionOn.value && insideRegion,
+    })
     return
   }
   // The undistorted exporter takes plain names; the persisted defaults are
@@ -428,9 +464,18 @@ const numbers = computed(() => {
     orthoNodata: { label: k('export.raster.nodata'), min: 0, max: 255, integer: true, when: orthoNodataApplies.value },
   })
 })
+// Every class unticked would write an empty file.
+const noClassLeft = computed(
+  () =>
+    pointsShown.value &&
+    !props.cloudStreamed &&
+    props.cloudClasses.length > 0 &&
+    props.cloudClasses.every((c) => excludeClasses.value.includes(c.value)),
+)
 const runBlocked = computed(
   () =>
     iiifProblem.value ||
+    (noClassLeft.value && t('export.points.noClass')) ||
     (numbers.value.valid && gridProblem.value) ||
     (numbers.value.valid
       ? null
@@ -442,9 +487,10 @@ const runBlocked = computed(
 const optionsTitle = computed(() => optional(`export.step.options.${props.kind}`) || t('export.step.options.other'))
 const stepNo = computed(() => {
   let n = 1
+  const points = pointsShown.value ? ++n : 0
   const options = optionsShown.value ? ++n : 0
   const grid = gridShown.value ? ++n : 0
-  return { options, grid, file: n + 1 }
+  return { points, options, grid, file: n + 1 }
 })
 const hasSource = computed(
   () => hasChoices.value || !!props.subject || props.kind === 'poses' || props.kind === 'sensors',
@@ -564,6 +610,54 @@ watch(
         class="format-cards"
         :aria-label="t('export.step.format')"
       />
+    </SettingsStep>
+
+    <SettingsStep v-if="pointsShown" :step="stepNo.points" :title="t('export.step.points')" :effect="pointsEffect">
+      <div v-if="cloudClasses.length > 1" class="class-list" role="group" :aria-label="t('export.points.classesLabel')">
+        <p class="field-hint">{{ t('export.points.classesLabel') }}</p>
+        <label
+          v-for="c in cloudClasses"
+          :key="c.value"
+          class="checkbox-row"
+          :title="cloudStreamed ? t('export.points.streamed') : null"
+        >
+          <input
+            type="checkbox"
+            class="checkbox"
+            :checked="cloudStreamed || !excludeClasses.includes(c.value)"
+            :disabled="cloudStreamed"
+            :title="cloudStreamed ? t('export.points.streamed') : null"
+            @change="(e) => toggleClass(c.value, e.target.checked)"
+          />
+          {{ t('export.points.classItem', { label: classLabel(c.value), n: c.count }) }}
+        </label>
+      </div>
+      <label
+        v-if="regionState"
+        class="checkbox-row"
+        :title="
+          cloudStreamed
+            ? t('export.points.streamed')
+            : regionState === 'imported'
+              ? t('export.points.regionImported')
+              : null
+        "
+      >
+        <input
+          type="checkbox"
+          class="checkbox"
+          v-model="settings.insideRegion"
+          :disabled="cloudStreamed || regionState !== 'ok'"
+          :title="
+            cloudStreamed
+              ? t('export.points.streamed')
+              : regionState === 'imported'
+                ? t('export.points.regionImported')
+                : null
+          "
+        />
+        {{ t('export.points.inside') }}
+      </label>
     </SettingsStep>
 
     <SettingsStep v-if="optionsShown" :step="stepNo.options" :title="optionsTitle">

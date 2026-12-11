@@ -24,6 +24,8 @@ Notable changes to WebSfM. The format follows
 
 - **Exported rasters that line up cell for cell.** **Snap to whole cells**, in the Grid step of Export DEM and Export Orthophoto, puts the cell edges on whole multiples of the cell size, so DEMs and orthophotos from different runs or software share one grid, as a DEM of difference or a mosaic needs. A raster whose corner is not on whole cells already is resampled by up to half a cell; one that is stays as it is.
 
+- **Export only the points you need.** Export Point Cloud has a **Points** step: untick the classes to leave out, such as noise or vegetation, or write only the points inside the Region. The cloud itself stays as it is, and the log says how many points each filter left out. The Region applies to clouds made in the project, not to imported ones, which keep their own coordinates; a streamed cloud is written whole, so crop or filter it first.
+
 - **Fiducial marks to review are kept.** Marks that Detect Fiducials leaves under Needs review now wait there after you close the dialog, until you accept or reject them, and **Accept all** accepts every waiting mark at or above a confidence you choose. Detecting an image again replaces its waiting marks; a mark you place by hand on the same position takes the place of the waiting one. The console accepts and rejects them too (`fiducial accept`, `fiducial reject`, `fiducial accept-above`).
 
 ### Changed
