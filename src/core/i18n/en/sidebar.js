@@ -1,5 +1,6 @@
 // The sidebar's sections (layout/sidebar/). ICU MessageFormat, as in common.js.
 export default {
+  dropHint: 'Drop images, a video or data files to import',
   images: {
     title: 'Images',
     ungrouped: 'Ungrouped',

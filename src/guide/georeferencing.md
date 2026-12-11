@@ -66,7 +66,11 @@ fix by itself; with three it keeps them, and heights can be off by the focal's e
 Keep some as checkpoints for an honest accuracy test.
 
 **Import ▸ GCP File** reads a table of point names and coordinates, optionally with
-image marks (image name, pixel x/y). Check the columns it guessed before importing. To
+image marks (image name, pixel x/y). Check the columns it guessed before importing. It also
+reads GeoJSON, GeoPackage and Shapefile: points become GCPs, with their heights, and
+polygons a polygon layer in Reference Data; lines are left out. Pick a shapefile with its
+.dbf and .prj beside it, or as a .zip. The file's coordinate system is taken when it names
+one; otherwise pick it in the import dialog. To
 mark points, open an image and choose **Reconstruct ▸ Georeferencing ▸ Edit GCPs** (or **Edit
 GCPs** on the photo's own tab); with the 2D map or a reference raster in front, the same button
 places the surveyed points there. Right-click adds a

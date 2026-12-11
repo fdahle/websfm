@@ -32,7 +32,11 @@ export function pickFiles({ accept = '', multiple = false, directory = false } =
 export const FILE_PICKERS = {
   images: { accept: 'image/*', multiple: true },
   video: { accept: 'video/*,.mp4,.m4v,.mov,.webm,.mkv,.ogv,.avi' },
-  gcps: { accept: '.csv,.txt,.tsv,.gcp,.pts,.geojson,.json,application/geo+json,text/*' },
+  // GCPs or polygons; a shapefile is picked with its .dbf, .prj and .cpg, or as a zip.
+  gcps: {
+    accept: '.csv,.txt,.tsv,.gcp,.pts,.geojson,.json,application/geo+json,.gpkg,.shp,.shx,.dbf,.prj,.cpg,.zip,text/*',
+    multiple: true,
+  },
   cameras: { accept: '.csv,.txt,.tsv,.cam,text/*' },
   imageFiducials: { accept: '.csv,.txt,.tsv,text/*' },
   cameraFiducials: { accept: '.csv,.txt,.tsv,text/*' },

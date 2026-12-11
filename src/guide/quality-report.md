@@ -98,7 +98,7 @@ moves a copy of the DEM, or the georeference, onto the reference.
 
 ## Stable ground
 <!-- param: stableArea  default: All cells -->
-A polygon layer (GeoJSON) of ground unchanged between the two DEMs, such as rock,
+A polygon layer (GeoJSON, GeoPackage or Shapefile) of ground unchanged between the two DEMs, such as rock,
 roads or buildings; only cells inside it are compared. Without it, comparing a
 historical DEM with a modern one mixes reconstruction error with real change.
 

@@ -1,5 +1,6 @@
 // Deutsch: die Abschnitte der Seitenleiste (en/sidebar.js ist die Referenz).
 export default {
+  dropHint: 'Bilder, ein Video oder Dateien zum Importieren hier ablegen',
   images: {
     title: 'Bilder',
     ungrouped: 'Ohne Gruppe',

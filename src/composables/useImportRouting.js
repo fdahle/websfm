@@ -6,7 +6,8 @@ import { useGcpsStore } from '../stores/useGcpsStore.js'
 import { useScaleBarsStore } from '../stores/useScaleBarsStore.js'
 import { findDuplicateFiles } from '../core/io/imageDuplicates.js'
 import { confirmDialog } from './useConfirmations.js'
-import { parseGeoJson, looksLikeGeoJson, geoJsonToGcps, guessNameKey } from '../core/io/geojson.js'
+import { parseGeoJson, looksLikeGeoJson, geoJsonToGcps, guessNameKey, classifyFeatures } from '../core/io/geojson.js'
+import { readShapefile, shapefileParts } from '../core/io/vectorRead.js'
 import { detectCameraMode } from '../core/io/cameraKind.js'
 import { detectFileKind, isColmapFile } from '../core/io/importKind.js'
 import { readMetashapeXml } from '../core/io/metashapeXml.js'
@@ -19,10 +20,10 @@ import { parseFiducialMarks } from '../core/io/fiducialMarks.js'
 import { sniffCloudFormat, looksLikeXyzText } from '../core/io/cloudImport.js'
 import { looksLikeZipHead, isProjectArchiveName } from '../core/io/projectArchive.js'
 import { applyImportTransform } from '../core/io/cloudImport.js'
-import { parseCloudFile as parseCloudFileWorker, cancelRun } from '../workers/computeClient.js'
+import { parseCloudFile as parseCloudFileWorker, cancelRun, readGeoPackageFile } from '../workers/computeClient.js'
 import { lasNeedsStreaming } from '../core/io/lasStream.js'
 import { copcReadsInPlace, COPC_IN_PLACE_MIN_POINTS } from '../core/lod/copc.js'
-import { unzipStore } from '../utils/zip.js'
+import { unzipStore, readZipIndex, zipEntryBlob } from '../utils/zip.js'
 import { peekArchiveManifest } from '../utils/projectFile.js'
 import { isTiff, isGeoreferencedTiff, probeTiffGeoTags } from '../utils/tiff.js'
 import { isVideoFile } from '../core/io/videoFrames.js'
@@ -107,9 +108,11 @@ export function useImportRouting({
   // point features → GCP import, polygon features → footprint import.
   // `declared` = the user already said this is a GCP file (a Ribbon command or
   // the kind chooser), so the modal shows a correction link instead of asking.
-  async function openImportFile(file, { declared = false } = {}) {
+  // `siblings`: the files picked or dropped with it (a shapefile's .dbf, .prj and .cpg).
+  async function openImportFile(file, { declared = false, siblings = [] } = {}) {
     if (!file) return
     importKindDeclared.value = declared
+    if (await openVectorImport(file, siblings)) return
     let text
     try {
       text = await file.text()
@@ -119,23 +122,7 @@ export function useImportRouting({
     }
 
     if (looksLikeGeoJson(file.name, text)) {
-      const parsed = parseGeoJson(text)
-      if (parsed.kind === 'polygons' || parsed.kind === 'mixed') {
-        footprintImportData.value = {
-          features: parsed.features,
-          propertyKeys: parsed.propertyKeys,
-          detectedCrs: parsed.sourceCrs,
-          fileName: file.name,
-        }
-        footprintImportOpen.value = true
-      }
-      if (parsed.kind === 'points' || parsed.kind === 'mixed') {
-        const nameKey = guessNameKey(parsed.propertyKeys)
-        gcpImportGeojson.value = geoJsonToGcps(parsed.features, nameKey)
-        gcpImportCrs.value = parsed.sourceCrs
-        gcpImportName.value = file.name
-        gcpImportOpen.value = true
-      }
+      routeFeatures(parseGeoJson(text), file.name)
       return
     }
 
@@ -147,10 +134,130 @@ export function useImportRouting({
     gcpImportOpen.value = true
   }
 
+  // Features classified by geometry (core/io/geojson.js classifyFeatures): polygons
+  // open the polygon-layer import, points the GCP import, both for a mixed file.
+  // `sourceCrs` null: the file names none we know, so the dialog starts from the
+  // project CRS.
+  function routeFeatures(parsed, fileName) {
+    if (parsed.lines)
+      log(
+        `${fileName}: ${pluralize(parsed.lines, 'line feature')} left out: only points (as GCPs) and polygons are imported`,
+        'warn',
+        'Import',
+      )
+    if (parsed.kind === 'empty') {
+      log(`${fileName}: no point or polygon features to import`, 'warn', 'Import')
+      return
+    }
+    if (parsed.kind === 'polygons' || parsed.kind === 'mixed') {
+      footprintImportData.value = {
+        features: parsed.features,
+        propertyKeys: parsed.propertyKeys,
+        detectedCrs: parsed.sourceCrs,
+        fileName,
+      }
+      footprintImportOpen.value = true
+    }
+    if (parsed.kind === 'points' || parsed.kind === 'mixed') {
+      const nameKey = guessNameKey(parsed.propertyKeys)
+      gcpImportGeojson.value = geoJsonToGcps(parsed.features, nameKey)
+      gcpImportCrs.value = parsed.sourceCrs
+      gcpImportName.value = fileName
+      gcpImportOpen.value = true
+    }
+  }
+
+  const SHAPEFILE_PART = /\.(shp|shx|dbf|prj|cpg)$/i
+
+  // A GeoPackage or a Shapefile (core/io/vectorRead.js), its features routed as a
+  // GeoJSON file's are: a `.gpkg` (or any SQLite file); a `.shp` and the files beside
+  // it; a `.zip` holding a shapefile. → true when the file was one (handled, or its
+  // failure reported), false to route it otherwise.
+  async function openVectorImport(file, siblings = []) {
+    const all = siblings.includes(file) ? siblings : [file, ...siblings]
+    let kind = null
+    try {
+      if (/\.gpkg$/i.test(file.name)) kind = 'gpkg'
+      else if (SHAPEFILE_PART.test(file.name) && all.some((f) => /\.shp$/i.test(f.name))) kind = 'shp'
+      else {
+        const head = new TextDecoder().decode(await file.slice(0, 16).arrayBuffer())
+        if (head.startsWith('SQLite format 3')) kind = 'gpkg'
+        else if (looksLikeZipHead(new Uint8Array(await file.slice(0, 4).arrayBuffer())))
+          kind = (await readZipIndex(file)).some((e) => /\.shp$/i.test(e.name)) ? 'zip' : null
+      }
+    } catch {
+      return false
+    }
+    if (!kind) return false
+    const t0 = performance.now()
+    try {
+      if (kind === 'gpkg') {
+        const { layers } = await readGeoPackageFile({ file })
+        if (!layers.length) {
+          log(`${file.name}: the GeoPackage has no feature table`, 'warn', 'Import')
+          return true
+        }
+        // One import, one CRS: the layers in the first layer's CRS are joined.
+        const crs = layers[0].crs
+        const taken = layers.filter((l) => l.crs === crs)
+        const features = taken.flatMap((l) => l.features)
+        log(
+          `${file.name}: ${pluralize(features.length, 'feature')} from ${pluralize(taken.length, 'layer')} ` +
+            `(${taken.map((l) => `"${l.table}"`).join(', ')}) in ${crs ?? `an unrecognised CRS (${layers[0].srsName ?? 'unnamed'})`}`,
+          'info',
+          'Import',
+        )
+        const other = layers.filter((l) => l.crs !== crs)
+        if (other.length)
+          log(
+            `${file.name}: ${pluralize(other.length, 'layer')} in another CRS left out ` +
+              `(${other.map((l) => `"${l.table}" in ${l.crs ?? 'an unrecognised CRS'}`).join(', ')}): ` +
+              'export them in one CRS to import them together',
+            'warn',
+            'Import',
+          )
+        const skipped = taken.reduce((n, l) => n + l.skipped, 0)
+        if (skipped)
+          log(
+            `${file.name}: ${pluralize(skipped, 'geometry', 'geometries')} could not be read and were left out`,
+            'warn',
+            'Import',
+          )
+        if (!crs)
+          log(`${file.name}: pick the coordinate system of its coordinates in the import dialog`, 'warn', 'Import')
+        routeFeatures(classifyFeatures(features, crs), file.name)
+        return true
+      }
+      const entries = {}
+      if (kind === 'zip') {
+        for (const e of await readZipIndex(file))
+          if (SHAPEFILE_PART.test(e.name))
+            entries[e.name] = new Uint8Array(await (await zipEntryBlob(file, e)).arrayBuffer())
+      } else
+        for (const f of all) if (SHAPEFILE_PART.test(f.name)) entries[f.name] = new Uint8Array(await f.arrayBuffer())
+      const parts = shapefileParts(entries)
+      const read = readShapefile(parts)
+      const label = kind === 'zip' ? file.name : `${parts.base}.shp`
+      log(
+        `${label}: ${pluralize(read.features.length, 'feature')} in ` +
+          `${read.crs ?? (read.wkt ? 'an unrecognised CRS' : 'no stated CRS (no .prj)')}` +
+          `${parts.dbf ? '' : '; no .dbf, so the features have no attributes'} (${((performance.now() - t0) / 1000).toFixed(1)} s)`,
+        'info',
+        'Import',
+      )
+      if (!read.crs)
+        log(`${label}: pick the coordinate system of its coordinates in the import dialog`, 'warn', 'Import')
+      routeFeatures(classifyFeatures(read.features, read.crs), parts.base)
+    } catch (err) {
+      readFailed(kind === 'gpkg' ? 'the GeoPackage' : 'the shapefile', file, err)
+    }
+    return true
+  }
+
   // Sidebar drag-and-drop has no declared intent, so classify the dropped file and
   // route it: GCPs/footprints → GCP importer, poses/intrinsics → camera importer,
   // and anything ambiguous (a bare name + X/Y/Z list) → a small chooser.
-  async function openDroppedImport(file) {
+  async function openDroppedImport(file, siblings = []) {
     if (!file) return
     // A video becomes images (Import ▸ Video's frame selection), never text or a cloud.
     if (isVideoFile(file)) {
@@ -165,6 +272,8 @@ export function useImportRouting({
       await importProjectFile(file)
       return
     }
+    // A GeoPackage or Shapefile: points and polygons, as a GeoJSON file.
+    if (await openVectorImport(file, siblings)) return
     // A TIFF that reached the non-image path (no `image/tiff` MIME type, e.g. a
     // bare `.tif` from some file managers) still has to be checked for geokeys
     // before anything tries to decode it as text.
@@ -652,8 +761,10 @@ export function useImportRouting({
   }
 
   function onGcpPick(event) {
-    const file = event.target.files?.[0]
-    if (file) openImportFile(file, { declared: true }) // Ribbon ▸ Import ▸ GCP File
+    const files = [...(event.target.files ?? [])]
+    // A shapefile is picked with its .dbf, .prj and .cpg: the .shp leads.
+    const file = files.find((f) => /\.shp$/i.test(f.name)) ?? files[0]
+    if (file) openImportFile(file, { declared: true, siblings: files }) // Ribbon ▸ Import ▸ GCP File
     event.target.value = ''
   }
 

@@ -26,7 +26,7 @@ over the DEM and chooses it: a few metres accurate, enough to find a larger offs
 
 ## Stable ground
 <!-- param: stableArea  default: All cells -->
-A polygon layer (GeoJSON) of ground unchanged between the DEM and the reference: rock,
+A polygon layer (GeoJSON, GeoPackage or Shapefile) of ground unchanged between the DEM and the reference: rock,
 roads, bedrock. Only cells inside it are compared. Without one, real change pulls the
 fit: a glacier that thinned would be lifted back up.
 

@@ -26,6 +26,7 @@ import {
   describeStyle,
 } from '../../core/io/rasterStyle.js'
 import { pluralize } from '../../core/textFormat.js'
+import { readGeoPackage } from '../../core/io/vectorRead.js'
 import { IMPORT_TUNING } from '../../core/tuning.js'
 
 // File-interop ops: parse a dropped/picked point-cloud, mesh or georeferenced
@@ -627,7 +628,17 @@ export function makeIoOps({ lazCodec = null } = {}) {
     return { result: { file: new Blob(parts, { type: 'image/tiff' }), reused: false, ms: performance.now() - started } }
   }
 
+  // A GeoPackage's feature tables as GeoJSON features (core/io/vectorRead.js), read in
+  // the worker so the SQLite module never loads on the page.
+  // input { file: File } → { layers: [{ table, features, crs, srsName, wkt, skipped }] }
+  async function readGeoPackageFile([{ file }]) {
+    const { default: sqlite3InitModule } = await import('@sqlite.org/sqlite-wasm')
+    const sqlite3 = await sqlite3InitModule({ print: () => {}, printErr: () => {} })
+    return { result: { layers: readGeoPackage(sqlite3, new Uint8Array(await file.arrayBuffer())) } }
+  }
+
   return {
+    readGeoPackageFile,
     parseCloud,
     parseRaster,
     restyleRasterPreview,

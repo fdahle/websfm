@@ -188,7 +188,10 @@ export default {
       label: 'Fiducials\n(Kamera)',
       tip: 'Die kalibrierten Fiducials einer Filmkamera, aus ihrem Kalibrierschein',
     },
-    'import-gcps': { label: 'GCP-\nDatei', tip: 'GCPs und ihre Koordinaten aus einer CSV- oder Textdatei' },
+    'import-gcps': {
+      label: 'GCP-\nDatei',
+      tip: 'GCPs oder Polygone aus einer CSV-, GeoJSON-, GeoPackage- oder Shapefile-Datei',
+    },
     'import-raster': {
       label: 'Referenz-\nDEM / Ortho',
       tip: 'Ein DEM oder Orthofoto zum Vergleichen, zum Finden von GCPs oder zum Ko-Registrieren',

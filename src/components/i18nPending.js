@@ -15,7 +15,6 @@ export const I18N_PENDING = [
   'src/components/layout/BrowserWarning.vue',
   'src/components/layout/MobileWarning.vue',
   'src/components/layout/ProjectPicker.vue',
-  'src/components/layout/Sidebar.vue',
   'src/components/layout/TabContextMenu.vue',
   'src/components/layout/UnsavedChangesCard.vue',
   'src/components/layout/UpdatePrompt.vue',

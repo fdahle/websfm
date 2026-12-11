@@ -32,6 +32,8 @@ Notable changes to WebSfM. The format follows
 
 - **Vector layers as GeoPackage, Shapefile and DXF.** Footprints, contours and other vector layers can now be downloaded as a GeoPackage, a zipped Shapefile or a DXF, besides GeoJSON and KML. GeoPackage and Shapefile carry the project's coordinate system and each feature's name or elevation; DXF puts polygons and contours on CAD layers, index contours on their own. A layer holding both polygons and lines gets a table or Shapefile for each.
 
+- **Import GeoPackage and Shapefile.** Import ▸ GCP File and a drop on the sidebar now read GeoPackage and Shapefile files as they read GeoJSON: points become GCPs, with their heights, and polygons a polygon layer in Reference Data. A shapefile can come as a .zip or with its .dbf, .prj and .cpg picked or dropped together. The coordinate system is taken from the file, including the ESRI names a .prj often uses for UTM zones; a GeoPackage's layers in one coordinate system are imported together, and line features are left out with a note in the log.
+
 - **Fiducial marks to review are kept.** Marks that Detect Fiducials leaves under Needs review now wait there after you close the dialog, until you accept or reject them, and **Accept all** accepts every waiting mark at or above a confidence you choose. Detecting an image again replaces its waiting marks; a mark you place by hand on the same position takes the place of the waiting one. The console accepts and rejects them too (`fiducial accept`, `fiducial reject`, `fiducial accept-above`).
 
 ### Changed

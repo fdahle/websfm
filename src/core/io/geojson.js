@@ -35,24 +35,35 @@ function featuresOf(geojson) {
 }
 
 // Parse + classify a GeoJSON file.
-// Returns { kind: 'points'|'polygons'|'mixed'|'empty', features, sourceCrs, propertyKeys }.
+// Returns { kind: 'points'|'polygons'|'mixed'|'empty', features, sourceCrs, propertyKeys, lines }.
 export function parseGeoJson(text) {
   let data
   try {
     data = JSON.parse(text)
   } catch {
-    return { kind: 'empty', features: [], sourceCrs: 'EPSG:4326', propertyKeys: [] }
+    return { kind: 'empty', features: [], sourceCrs: 'EPSG:4326', propertyKeys: [], lines: 0 }
   }
+  return classifyFeatures(featuresOf(data), readCrs(data) || 'EPSG:4326')
+}
 
-  const features = featuresOf(data).filter((f) => f?.geometry?.type)
+/**
+ * Features of any vector file (GeoJSON, or a GeoPackage or Shapefile read by
+ * core/io/vectorRead.js) classified by geometry: points go to the GCP import, polygons
+ * to a polygon layer. `lines` counts the line features, which neither takes.
+ * → { kind: 'points'|'polygons'|'mixed'|'empty', features, sourceCrs, propertyKeys, lines }
+ */
+export function classifyFeatures(all, sourceCrs) {
+  const features = all.filter((f) => f?.geometry?.type)
   let hasPoints = false
   let hasPolys = false
+  let lines = 0
   const keys = new Set()
 
   for (const f of features) {
     const t = f.geometry.type
     if (POINT_TYPES.has(t)) hasPoints = true
     else if (POLY_TYPES.has(t)) hasPolys = true
+    else if (t === 'LineString' || t === 'MultiLineString') lines++
     for (const k of Object.keys(f.properties || {})) keys.add(k)
   }
 
@@ -61,12 +72,7 @@ export function parseGeoJson(text) {
   else if (hasPoints) kind = 'points'
   else if (hasPolys) kind = 'polygons'
 
-  return {
-    kind,
-    features,
-    sourceCrs: readCrs(data) || 'EPSG:4326',
-    propertyKeys: [...keys],
-  }
+  return { kind, features, sourceCrs, propertyKeys: [...keys], lines }
 }
 
 // Quick check used by the import router to decide whether a file is GeoJSON

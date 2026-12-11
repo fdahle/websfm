@@ -14,6 +14,7 @@ import ProductsSection from './sidebar/ProductsSection.vue'
 import ReferenceSection from './sidebar/ReferenceSection.vue'
 import { useSidebar } from './sidebar/sidebarContext.js'
 import { vectorSection } from '../../core/products/vectorLayers.js'
+import { t } from '../../composables/useI18n.js'
 
 // The sections read their data from the stores and act through the sidebar
 // context App.vue provides (sidebar/sidebarContext.js); this shell only owns
@@ -61,9 +62,10 @@ function onDrop(e) {
   const images = all.filter((f) => f.type.startsWith('image/'))
   if (images.length) sidebar.addImages(images)
   // Route the first non-image file (e.g. a .csv/.txt list of GCPs or camera
-  // positions) to the importer, which classifies it and opens the right modal.
-  const other = all.find((f) => !f.type.startsWith('image/'))
-  if (other) sidebar.importFile(other)
+  // positions) to the importer, which classifies it and opens the right modal. The
+  // others go with it: a shapefile is a .shp with its .dbf, .prj and .cpg beside it.
+  const others = all.filter((f) => !f.type.startsWith('image/'))
+  if (others.length) sidebar.importFile(others[0], others)
 }
 
 // Collapsible section open/close state (kept here; sections receive it as a prop
@@ -122,7 +124,7 @@ watch(
     @drop="onDrop"
   >
     <!-- Drop overlay -->
-    <div v-if="isDragging" class="drop-overlay">Drop images, a video or data files to import</div>
+    <div v-if="isDragging" class="drop-overlay">{{ t('sidebar.dropHint') }}</div>
 
     <ImagesSection :open="open.images" @toggle="toggle('images')" />
     <SensorsSection :open="open.sensors" @toggle="toggle('sensors')" />
