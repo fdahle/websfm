@@ -37,6 +37,8 @@ import { writeColmapDatabase, imageIdsToPairId } from '../../src/core/io/colmapD
 import { meshToGlbParts, meshExportShift } from '../../src/core/products/exporters.js'
 import { memoryLodReader, lodToTiles, exportOrigin } from '../../src/core/lod/tiles3d.js'
 import { meshToTiles } from '../../src/core/products/tiles3dMesh.js'
+import { lodToCopc, memoryCopcSource } from '../../src/core/lod/copcWrite.js'
+import { lodToLas, lodToE57 } from '../../src/core/lod/exportStream.js'
 import { geodeticToEcef } from '../../src/core/products/tiles3d.js'
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
 import { vectorsToDxf, vectorsToShapefiles, writeGeoPackage } from '../../src/core/io/vectorFormats.js'
@@ -277,6 +279,72 @@ await writeFile(
     distance: Array.from(distance, (d) => (Number.isNaN(d) ? null : d)),
   }),
 )
+
+// ── Point cloud from its octree, with the Points filters ─────────────────────────────
+// A streamed cloud is written node by node (core/lod/exportStream.js, copcWrite.js),
+// each node cut to the points the filters keep: here class 5 left out and a Region up to
+// x = X0 + 30 m, so the ground half's west 121 columns are left. The written points'
+// own box goes in the LAS and COPC headers.
+{
+  const filter = { excludeClasses: [5], region: { min: [X0 - 1, Y0 - 1000, 0], max: [X0 + 30.1, Y0 + 1, 1000] } }
+  const source = () =>
+    memoryCopcSource(
+      { count: N, pos: pos.slice(), col: col.slice(), attributes: { classification: cls.slice() } },
+      { leafMax: 5000, grid: 8 },
+    )
+  const codec = makeLazCodec()
+  const gather = async (parts) => {
+    const out = []
+    for await (const p of parts) out.push(p)
+    return out
+  }
+  {
+    const { reader, lod } = source()
+    const w = lodToCopc(reader, lod, { createEncoder: codec.createCopcEncoder, wkt: epsgToWkt(EPSG), filter })
+    const parts = await gather(w.parts)
+    const { header, first, tail, evlr } = w.ends()
+    await writeFile(join(out, 'octree.copc.laz'), await blobBytes(new Blob([header, first, ...parts, tail, evlr])))
+  }
+  {
+    const { reader, lod } = source()
+    const w = lodToLas(reader, lod, { filter })
+    const parts = await gather(w.parts)
+    await writeFile(join(out, 'octree.las'), await blobBytes(new Blob([w.header(), ...parts])))
+  }
+  {
+    const { reader, lod } = source()
+    const w = lodToE57(reader, lod, { filter, name: 'octree', crsWkt: epsgToWkt(EPSG) })
+    const parts = await gather(w.parts)
+    const { head, tail } = w.ends()
+    await writeFile(join(out, 'octree.e57'), await blobBytes(new Blob([head, ...parts, ...tail])))
+  }
+  let count = 0,
+    zLo = Infinity,
+    zHi = -Infinity
+  for (let i = 0; i < N; i++)
+    if (cls[i] !== 5 && pos[i * 3] <= X0 + 30.1) {
+      count++
+      zLo = Math.min(zLo, pos[i * 3 + 2])
+      zHi = Math.max(zHi, pos[i * 3 + 2])
+    }
+  expected.octree = {
+    files: [
+      ['octree.copc.laz', 'readers.copc'],
+      ['octree.copc.laz', 'readers.las'],
+      ['octree.las', 'readers.las'],
+      ['octree.e57', 'readers.e57'],
+    ],
+    count,
+    minx: X0,
+    maxx: X0 + 120 * 0.25,
+    miny: Y0 - (N / 400 - 1) * 0.25,
+    maxy: Y0,
+    minz: zLo,
+    maxz: zHi,
+    classes: [2],
+    tolerance: 0.002,
+  }
+}
 
 // ── COLMAP: three cameras around a cube of points, observations exact projections ─────
 const K = { fx: 1200, fy: 1180, cx: 640.5, cy: 479.25 }

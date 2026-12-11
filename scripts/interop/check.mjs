@@ -124,6 +124,39 @@ for (const [file, driver] of reads) {
   }
 }
 
+// ── PDAL: the cloud written from its octree with the Points filters ──────────────────
+{
+  const o = exp.octree
+  for (const [file, driver] of o.files) {
+    const tag = `${file} (${driver})`
+    const info = pdalInfo(file, driver)
+    if (info.error) {
+      check(false, `${tag}: PDAL could not read it: ${info.error}`)
+      continue
+    }
+    const stat = Object.fromEntries(info.stats.statistic.map((x) => [x.name, x]))
+    check(stat.X?.count === o.count, `${tag}: ${stat.X?.count} points decoded, expected ${o.count}`)
+    for (const k of ['minx', 'maxx', 'miny', 'maxy', 'minz', 'maxz']) {
+      const measured = stat[k.slice(3).toUpperCase()]?.[k.startsWith('min') ? 'minimum' : 'maximum']
+      check(Math.abs(measured - o[k]) <= o.tolerance, `${tag}: decoded ${k} ${measured}, expected ${o[k]}`)
+      // LAS and COPC: the header's box is the written points' own, not the octree's.
+      if (driver !== 'readers.e57')
+        check(
+          Math.abs(info.metadata[k] - o[k]) <= o.tolerance,
+          `${tag}: header ${k} ${info.metadata[k]}, expected ${o[k]}`,
+        )
+    }
+    if (driver !== 'readers.e57') {
+      check(info.metadata.count === o.count, `${tag}: header says ${info.metadata.count} points, expected ${o.count}`)
+      check(
+        JSON.stringify(stat.Classification?.values ?? []) === JSON.stringify(o.classes),
+        `${tag}: classes ${JSON.stringify(stat.Classification?.values)}, expected ${JSON.stringify(o.classes)}`,
+      )
+    }
+    console.log(`  ${tag}: ${stat.X?.count} points (filtered from the octree), read by PDAL ${info.pdal_version}`)
+  }
+}
+
 // ── PDAL: the cloud with attributes (point format, standard fields, extra bytes) ─────
 const a = exp.attrs
 for (const f of a.files) {
