@@ -146,7 +146,7 @@ product or an imported raster is open in front.
 | Export ▸ Features | Keypoints | Every photo's keypoints as JSON or CSV. |  |
 | Export ▸ Features | Matches | The verified matches of every pair as JSON or CSV. |  |
 | Export ▸ Reconstruction | Model JSON | Cameras and tracks as JSON, or transforms.json for NeRF and Gaussian splatting. |  |
-| Export ▸ Geometry | Point Cloud | A point cloud as PLY, LAS, LAZ, COPC or XYZ. | [Point Cloud Tools](../src/guide/point-cloud-tools.md) |
+| Export ▸ Geometry | Point Cloud | A point cloud as PLY, LAS, LAZ, COPC, E57 or XYZ. | [Point Cloud Tools](../src/guide/point-cloud-tools.md) |
 | Export ▸ Geometry | Mesh | A mesh as PLY, glTF, OBJ or STL. | [Texture Mesh](../src/guide/texture-mesh.md) |
 | Export ▸ Products | DEM | A DEM as GeoTIFF, Cloud-Optimized GeoTIFF, ESRI ASCII grid or hillshade PNG. Aerial projects only. | [Build DEM](../src/guide/dem.md) |
 | Export ▸ Products | Ortho | An orthophoto as GeoTIFF, Cloud-Optimized GeoTIFF, PNG or JPEG, MBTiles or XYZ tiles. Aerial projects only. | [Build Orthophoto](../src/guide/orthophoto.md) |

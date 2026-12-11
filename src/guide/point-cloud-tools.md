@@ -68,7 +68,7 @@ cut an imported cloud, which keeps its own coordinates. A streamed cloud is writ
 **Export ▸ Point Cloud** writes attributes with the points: computed distances and
 classes, and whatever an imported file brought. **PLY** stores each as a vertex
 property; **LAS/LAZ** use the standard fields where they fit and *extra bytes*
-otherwise (such a file is LAS 1.4, so QGIS and PDAL show the fields); **XYZ** has coordinates and colour only. A voxel downsample keeps one real
+otherwise (such a file is LAS 1.4, so QGIS and PDAL show the fields); **E57** and **XYZ** have coordinates and colour only. A voxel downsample keeps one real
 point per cell, so classes and timestamps stay real values. Exports and imports stream,
 so file size is not limited by memory; a cloud held in memory can have up to several
 hundred million points.
@@ -77,9 +77,9 @@ hundred million points.
 A LAS or LAZ file too large for memory (from about 10 million points) is **streamed**
 into a [level-of-detail](help:level-of-detail) octree in the project, a few minutes
 for 200 million points. It is marked **streamed** and can be drawn, styled and
-measured. Build DEM, Crop, Select, Filter, Classify ground, Transform, Export and ICP
-all work on it, tile by tile or from the octree, and write new streamed clouds; other
-tools work on a crop of it. A wrong header extent is reported in the log.
+measured. Build DEM, Crop, Select, Filter, Classify ground, Transform, Export (in any
+format but E57) and ICP all work on it, tile by tile or from the octree, and write new
+streamed clouds; other tools work on a crop of it. A wrong header extent is reported in the log.
 
 ## COPC files
 A [COPC](help:copc) file (`.copc.laz`) is already an octree, so a large one is copied

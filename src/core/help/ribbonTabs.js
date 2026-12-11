@@ -1158,7 +1158,7 @@ export const TABS = [
           {
             id: 'export-cloud',
             guide: 'point-cloud-tools',
-            tip: 'A point cloud as PLY, LAS, LAZ, COPC or XYZ',
+            tip: 'A point cloud as PLY, LAS, LAZ, COPC, E57 or XYZ',
             label: 'Point\nCloud',
             icon: 'point-cloud',
             needs: ['cloud'],

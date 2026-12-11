@@ -60,6 +60,11 @@ export default {
           'LAZ 1.4 stored as a level-of-detail octree: QGIS, Potree, PDAL and WebSfM read the part they show, so a ' +
           'large cloud opens at once.',
       },
+      'e57': {
+        label: 'E57',
+        blurb: 'laser-scan exchange (ASTM E57)',
+        hint: 'Coordinates and colour, for CloudCompare, Metashape, PDAL and other laser-scan software. Attributes are not written.',
+      },
       'xyz': { label: 'XYZ', blurb: 'plain text (x y z r g b)' },
     },
     mesh: {
@@ -186,6 +191,7 @@ export default {
   },
   // A format offered greyed, with why.
   unavailable: {
+    streamed: 'not for a streamed cloud',
     needsCrs: 'needs a project CRS',
   },
   // Apply the model's frame to what is written (point cloud, mesh, estimated poses).

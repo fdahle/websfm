@@ -184,14 +184,14 @@ for (let i = 0; i < N; i++) {
   maxZ = Math.max(maxZ, pos[i * 3 + 2])
 }
 const emit = () => {}
-for (const format of ['las', 'laz', 'copc']) {
+for (const format of ['las', 'laz', 'copc', 'e57']) {
   const cloud = { count: N, pos: pos.slice(), col: col.slice(), attributes: { classification: cls.slice() } }
   const { result } = await exportCloud([{ cloud, format, color: true, crsCode: EPSG, geographic: false }], { emit })
   const name = format === 'copc' ? 'cloud.copc.laz' : `cloud.${format}`
   await writeFile(join(out, name), await blobBytes(result.blob))
 }
 expected.cloud = {
-  files: ['cloud.las', 'cloud.laz', 'cloud.copc.laz'],
+  files: ['cloud.las', 'cloud.laz', 'cloud.copc.laz', 'cloud.e57'],
   count: N,
   epsg: EPSG,
   minx: X0,

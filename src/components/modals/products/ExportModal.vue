@@ -95,7 +95,7 @@ const emit = defineEmits(['close', 'run', 'target'])
 // catalogue (core/i18n/en/export.js ▸ format.<kind>.<id>): a label, a blurb under it,
 // and a hint for the Format step's line when the format needs more; else the kind's.
 const FORMATS = {
-  cloud: ['ply-binary', 'ply-ascii', 'las', 'laz', 'copc', 'xyz'],
+  cloud: ['ply-binary', 'ply-ascii', 'las', 'laz', 'copc', 'e57', 'xyz'],
   mesh: ['ply-binary', 'ply-ascii', 'glb', 'obj', 'stl'],
   model: ['json', 'transforms'],
   colmap: ['workspace', 'database', 'txt', 'bin', 'transforms', 'openmvg', 'nvm', 'metashape'],
@@ -126,6 +126,8 @@ const imageTooLarge = computed(
 // Why a format is offered greyed ('' when it is not): KML needs a CRS to convert from.
 function unavailable(value) {
   if (props.kind === 'vectors' && value === 'kml' && !props.projectCrs) return t('export.unavailable.needsCrs')
+  // A streamed cloud is written from its octree, node by node, which E57 cannot take.
+  if (props.kind === 'cloud' && value === 'e57' && props.cloudStreamed) return t('export.unavailable.streamed')
   return ''
 }
 const cfg = computed(() => ({
@@ -517,6 +519,14 @@ watch(
   () => `${props.tilesSubject?.kind}:${props.tilesSubject?.count}`,
   () => {
     if (props.kind === 'tiles3d') settings.value.tiling = EXPORT_DEFAULTS.tiling ?? defaultTiling(props.tilesSubject)
+  },
+)
+// A format the new source cannot take (E57 for a streamed cloud) gives way to the first
+// one it can.
+watch(
+  () => cfg.value.formats.find((f) => f.value === settings.value.format)?.why,
+  (why) => {
+    if (why) settings.value.format = cfg.value.formats.find((f) => !f.why)?.value
   },
 )
 watch(

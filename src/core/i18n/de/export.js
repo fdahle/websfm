@@ -58,6 +58,11 @@ export default {
           'LAZ 1.4 als Level-of-Detail-Octree: QGIS, Potree, PDAL und WebSfM lesen nur den gezeigten Teil, so öffnet ' +
           'sich auch eine große Punktwolke sofort.',
       },
+      'e57': {
+        label: 'E57',
+        blurb: 'Laserscan-Austausch (ASTM E57)',
+        hint: 'Koordinaten und Farbe, für CloudCompare, Metashape, PDAL und andere Laserscan-Software. Attribute werden nicht geschrieben.',
+      },
       'xyz': { label: 'XYZ', blurb: 'reiner Text (x y z r g b)' },
     },
     mesh: {
@@ -184,6 +189,7 @@ export default {
     },
   },
   unavailable: {
+    streamed: 'nicht für eine gestreamte Punktwolke',
     needsCrs: 'braucht ein Projekt-CRS',
   },
   frame: {

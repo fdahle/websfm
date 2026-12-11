@@ -203,8 +203,7 @@ export function createCloudExports({
     const region = insideRegion && !cloud.imported ? useReconstructionStore().activeRegion() : null
     const filtering = excludeClasses.length > 0 || !!region
     const name = exportFileName(fileName, cloudFileBase(cloud, target))
-    const ext =
-      format === 'copc' ? 'copc.laz' : format === 'las' || format === 'laz' || format === 'xyz' ? format : 'ply'
+    const ext = format === 'copc' ? 'copc.laz' : ['las', 'laz', 'xyz', 'e57'].includes(format) ? format : 'ply'
     const out = await saveTarget(
       `${name}.${ext}`,
       { kind: 'cloud', format, points: cloud.count },
@@ -346,8 +345,9 @@ export function createCloudExports({
         sim: frame.sim,
         cell,
         crsCode,
-        // COPC names its CRS in WKT: the EPSG catalog's where no template exists.
-        crsWkt: format === 'copc' && crsCode ? await crsWkt(crsCode) : null,
+        // COPC and E57 name their CRS in WKT: the EPSG catalog's where no template exists.
+        crsWkt: (format === 'copc' || format === 'e57') && crsCode ? await crsWkt(crsCode) : null,
+        name: cloud.name,
         geographic: crsCode === 4326,
       },
       { onLog: (msg, l, c) => log(msg, l, c ?? 'Export') },

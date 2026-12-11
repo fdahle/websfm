@@ -2,7 +2,8 @@
 // users open them in. Writes the exports (make-exports.mjs), then
 //   GDAL   its COG validator (full check), CRS, geotransform, nodata, values (check_gdal.py)
 //   PDAL   LAS, LAZ and COPC through readers.las, and the COPC through readers.copc:
-//          point count, bounds, CRS, classes, 16-bit colour
+//          point count, bounds, CRS, classes, 16-bit colour; the E57 through readers.e57
+//          (libE57Format, which checks every page's checksum): count, bounds, colour
 //   COLMAP bundle_adjuster on the text and binary models: its initial cost is COLMAP's own
 //          reprojection of our points into our cameras, so it is ~0 only when poses,
 //          intrinsics and observations mean in COLMAP what they mean in WebSfM;
@@ -101,6 +102,24 @@ for (const [file, driver] of reads) {
   // LAS colour is 16-bit: an 8-bit 255 must arrive as 65535, not 255.
   check(stat.Red?.maximum === 65535, `${tag}: red maximum ${stat.Red?.maximum}, expected 65535 (16-bit colour)`)
   console.log(`  ${tag}: ${stat.X?.count} points, read by PDAL ${info.pdal_version}`)
+}
+
+// The same cloud as E57: coordinates and colour (E57 has no classes; its CRS is free text).
+{
+  const tag = 'cloud.e57 (readers.e57)'
+  const info = pdalInfo('cloud.e57', 'readers.e57')
+  if (info.error) check(false, `${tag}: PDAL could not read it: ${info.error}`)
+  else {
+    const stat = Object.fromEntries(info.stats.statistic.map((x) => [x.name, x]))
+    check(stat.X?.count === c.count, `${tag}: ${stat.X?.count} points decoded, expected ${c.count}`)
+    for (const k of ['minx', 'maxx', 'miny', 'maxy', 'minz', 'maxz']) {
+      const measured = stat[k.slice(3).toUpperCase()]?.[k.startsWith('min') ? 'minimum' : 'maximum']
+      check(Math.abs(measured - c[k]) <= c.tolerance, `${tag}: decoded ${k} ${measured}, expected ${c[k]}`)
+    }
+    // readers.e57 scales 8-bit colour to 16 bits from the file's colour limits.
+    check(stat.Red?.maximum === 65535, `${tag}: red maximum ${stat.Red?.maximum}, expected 65535`)
+    console.log(`  ${tag}: ${stat.X?.count} points, read by PDAL ${info.pdal_version}`)
+  }
 }
 
 // ── PDAL: the cloud with attributes (point format, standard fields, extra bytes) ─────

@@ -26,6 +26,8 @@ Notable changes to WebSfM. The format follows
 
 - **Export only the points you need.** Export Point Cloud has a **Points** step: untick the classes to leave out, such as noise or vegetation, or write only the points inside the Region. The cloud itself stays as it is, and the log says how many points each filter left out. The Region applies to clouds made in the project, not to imported ones, which keep their own coordinates; a streamed cloud is written whole, so crop or filter it first.
 
+- **Point clouds as E57.** Export Point Cloud writes E57, the exchange format of laser scanning, with the coordinates and colours, for CloudCompare, Metashape, PDAL and scanner software. The project's coordinate system is named in the file when the cloud is georeferenced. Attributes such as classes are not written, as E57 has no standard place for them, and a streamed cloud cannot be written as E57.
+
 - **Fiducial marks to review are kept.** Marks that Detect Fiducials leaves under Needs review now wait there after you close the dialog, until you accept or reject them, and **Accept all** accepts every waiting mark at or above a confidence you choose. Detecting an image again replaces its waiting marks; a mark you place by hand on the same position takes the place of the waiting one. The console accepts and rejects them too (`fiducial accept`, `fiducial reject`, `fiducial accept-above`).
 
 ### Changed

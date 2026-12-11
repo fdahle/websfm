@@ -460,7 +460,7 @@ export default {
       label: 'Modell-\nJSON',
       tip: 'Kameras und Tracks als JSON, oder transforms.json für NeRF und Gaussian Splatting',
     },
-    'export-cloud': { label: 'Punkt-\nwolke', tip: 'Eine Punktwolke als PLY, LAS, LAZ, COPC oder XYZ' },
+    'export-cloud': { label: 'Punkt-\nwolke', tip: 'Eine Punktwolke als PLY, LAS, LAZ, COPC, E57 oder XYZ' },
     'export-mesh': { label: 'Mesh', tip: 'Ein Mesh als PLY, glTF, OBJ oder STL' },
     'export-dem': {
       label: 'DEM',

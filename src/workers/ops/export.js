@@ -15,6 +15,7 @@ import { cloudToLaz } from '../../core/io/laz.js'
 import { lodToCopc, memoryCopcSource, copcBlob } from '../../core/lod/copcWrite.js'
 import { epsgToWkt } from '../../core/products/wkt.js'
 import { cloudToXyzParts } from '../../core/io/cloudText.js'
+import { cloudToE57Parts } from '../../core/io/e57.js'
 import { partsToBlob } from '../../utils/blobParts.js'
 import { assembleStripTiff, geoKeysForEpsg, createCogBuilder } from '../../core/products/geotiff.js'
 import { MAX_RASTER_SIDE } from '../../core/products/rasterSize.js'
@@ -63,7 +64,19 @@ export function makeExportOps({ lazCodec = null } = {}) {
   // Georeference + voxel downsample run here too (prepareCloudForExport), since they
   // walk every point.
   async function exportCloud(
-    [{ cloud, format, color = true, sim = null, cell = 0, crsCode = null, crsWkt = null, geographic = false }],
+    [
+      {
+        cloud,
+        format,
+        color = true,
+        sim = null,
+        cell = 0,
+        crsCode = null,
+        crsWkt = null,
+        geographic = false,
+        name = 'points',
+      },
+    ],
     { emit },
   ) {
     const t0 = performance.now()
@@ -116,6 +129,12 @@ export function makeExportOps({ lazCodec = null } = {}) {
       blob = partsToBlob(cloudToLasParts(src, { crsCode, geographic, onLog }), 'application/octet-stream')
     } else if (format === 'xyz') {
       blob = partsToBlob(cloudToXyzParts(src, { color }), 'text/plain;charset=utf-8')
+    } else if (format === 'e57') {
+      // E57 (core/io/e57.js): coordinates and colour; the attributes have no place in it.
+      const wkt = crsCode ? (crsWkt ?? epsgToWkt(crsCode)) : null
+      blob = partsToBlob(cloudToE57Parts(src, { color, name, crsWkt: wkt }), 'application/octet-stream')
+      const attrs = Object.keys(src.attributes ?? {})
+      if (attrs.length) onLog(`E57: ${attrs.join(', ')} not written — E57 holds coordinates and colour`, 'info')
     } else {
       const binary = format !== 'ply-ascii'
       blob = partsToBlob(

@@ -13,6 +13,6 @@ describe('estimateExportBytes', () => {
     expect(estimateExportBytes({ kind: 'mesh', format: 'glb', vertices: 1, triangles: 1 })).toBe(28)
   })
   it('falls back to binary PLY for an unknown format', () => {
-    expect(estimateExportBytes({ kind: 'cloud', format: 'e57', points: 10 })).toBe(270)
+    expect(estimateExportBytes({ kind: 'cloud', format: 'unknown', points: 10 })).toBe(270)
   })
 })
