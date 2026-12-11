@@ -92,9 +92,10 @@ the arrow keys step through only those photos, and Ctrl+A (after clicking a phot
 list) selects them all, for a right-click on all of them at once.
 
 The Reconstruct dialogs (Detect Features, Match Features, Sparse Model, Depth Maps,
-Dense Cloud, DEM, Orthophoto, Mesh, Reflectance) and the Tools that take the longest to set up (Texture Mesh, Contour
-Lines, Co-register DEM, Align to Reference, Detect Targets) open on the settings of
-their last run in this project. **Presets ▾**
+Dense Cloud, DEM, Orthophoto, Mesh, Reflectance) and the Tools with settings to keep (Filter Cloud,
+Classify Points, Clean Mesh, Smooth Mesh, Texture Mesh, Contour Lines, Co-register DEM, Align to
+Reference, Detect Targets, Detect Fiducials) open on the settings of their last run in this
+project. Remove outliers… and Subsample… start from the defaults. **Presets ▾**
 in a dialog's title bar saves the current settings under a name, for the next project of
 the same kind, brings a saved set back, or resets to the defaults. **Settings ▸ Storage ▸
 Dialog presets** lists every saved preset, to rename or delete it. With the

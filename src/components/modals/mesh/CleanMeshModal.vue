@@ -1,8 +1,10 @@
 <script setup>
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import FieldHelp from '../../guide/FieldHelp.vue'
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
+import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'
+import { useDialogSettings } from '../../../composables/useDialogSettings.js'
 import SettingsField from '../ui/SettingsField.vue'
 import SettingsGroup from '../ui/SettingsGroup.vue'
 import SettingsStep from '../ui/SettingsStep.vue'
@@ -23,7 +25,10 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'run'])
 
-const settings = ref({ ...CLEAN_MESH_DEFAULTS, methods: [...CLEAN_MESH_DEFAULTS.methods] })
+// The last run's settings in this project, and the presets (useDialogSettings.js).
+// (`methods` is only ever replaced, never changed in place: toggle below.)
+const dialog = useDialogSettings('clean-mesh', CLEAN_MESH_DEFAULTS)
+const settings = dialog.settings
 const { id: sourceId, item: source } = useSourcePick(() => props.meshes, { initialId: props.initialId })
 
 // Steps run in this order whatever is ticked (cleanMesh fixes it), so the numbered
@@ -65,6 +70,7 @@ const fillAll = computed({
 
 function run() {
   const s = settings.value
+  dialog.remember()
   emit('run', {
     sourceIds: [sourceId.value],
     settings: {
@@ -85,6 +91,9 @@ provideStepLayout('clean-mesh')
 
 <template>
   <ModalShell title="Clean Mesh" @close="emit('close')">
+    <template #actions>
+      <SettingsPresetsMenu :dialog="dialog" />
+    </template>
     <NoSourceWarn v-if="!meshes.length" kind="mesh" />
     <template v-else>
       <SettingsGroup title="Source">

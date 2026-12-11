@@ -834,6 +834,8 @@ export const CLASSIFY_DEFAULTS = {
   minBuildingHeight: 2.5,
   minBuildingArea: 10,
 }
+// Classify Points' whole dialog: the ground and the classes above it.
+export const CLASSIFY_POINTS_DEFAULTS = { ...GROUND_DEFAULTS, ...CLASSIFY_DEFAULTS }
 export const ICP_DEFAULTS = {
   // A real dense cloud (noisy normals) needs tens: South Building, 2° start, 40–71 in
   // point-to-plane; at 30 it stopped 1.9 cm off. A converged run stops early.

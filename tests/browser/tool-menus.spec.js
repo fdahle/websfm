@@ -207,3 +207,42 @@ test('Classify points labels a cloud and Build DEM ▸ Ground only makes a DTM u
 
   expect(errors).toEqual([])
 })
+
+// Filter Cloud keeps its last run and has presets (useDialogSettings.js); a deep link
+// (Remove outliers…) opens on its one method with the defaults and does not overwrite it.
+test('Filter Cloud opens on its last run; Remove outliers starts from the defaults', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await seed(page)
+  const open = async (row, title) => {
+    await openTool(page, /Point\s*Cloud/, row)
+    const dialog = page.getByRole('dialog', { name: title })
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('checkbox', { name: 'Show advanced settings' }).check()
+    const closed = dialog.locator('.step-toggle[aria-expanded="false"]')
+    while (await closed.count()) await closed.first().click()
+    return dialog
+  }
+  const filtered = async () => (await clouds(page)).filter((c) => c.name.endsWith('(filtered)')).length
+
+  let dialog = await open(/^Filter…/, 'Filter Cloud')
+  await expect(dialog.locator('#filter-sor-k')).toHaveValue('12')
+  await dialog.locator('#filter-sor-k').fill('20')
+  await dialog.getByRole('button', { name: 'Filter', exact: true }).click()
+  await expect.poll(filtered).toBe(1)
+
+  dialog = await open(/^Filter…/, 'Filter Cloud')
+  await expect(dialog.locator('#filter-sor-k')).toHaveValue('20')
+  await expect(dialog.getByRole('button', { name: /Presets · last run/ })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+
+  dialog = await open(/Remove outliers/, 'Remove Outliers')
+  await expect(dialog.locator('#filter-sor-k')).toHaveValue('12')
+  await dialog.locator('#filter-sor-k').fill('30')
+  await dialog.getByRole('button', { name: 'Filter', exact: true }).click()
+  await expect.poll(filtered).toBe(2)
+
+  dialog = await open(/^Filter…/, 'Filter Cloud')
+  await expect(dialog.locator('#filter-sor-k')).toHaveValue('20')
+  expect(errors).toEqual([])
+})

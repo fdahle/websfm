@@ -1,7 +1,9 @@
 <script setup>
 import FieldHelp from '../../guide/FieldHelp.vue'
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
+import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'
+import { useDialogSettings } from '../../../composables/useDialogSettings.js'
 import SettingsField from '../ui/SettingsField.vue'
 import SettingsGroup from '../ui/SettingsGroup.vue'
 import SettingsStep from '../ui/SettingsStep.vue'
@@ -23,7 +25,9 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'run'])
 
-const settings = ref({ ...SMOOTH_MESH_DEFAULTS })
+// The last run's settings in this project, and the presets (useDialogSettings.js).
+const dialog = useDialogSettings('smooth-mesh', SMOOTH_MESH_DEFAULTS)
+const settings = dialog.settings
 const { id: sourceId, item: source } = useSourcePick(() => props.meshes, { initialId: props.initialId })
 // μ must exceed λ in magnitude, or the second half-step cannot undo the shrink.
 const valid = computed(
@@ -39,6 +43,7 @@ const effects = computed(() =>
 
 function run() {
   const s = settings.value
+  dialog.remember()
   emit('run', {
     sourceIds: [sourceId.value],
     settings: { iterations: s.iterations, lambda: s.lambda, mu: s.mu, fixBoundary: !!s.fixBoundary },
@@ -53,6 +58,9 @@ provideStepLayout('smooth-mesh')
 
 <template>
   <ModalShell title="Smooth Mesh" @close="emit('close')">
+    <template #actions>
+      <SettingsPresetsMenu :dialog="dialog" />
+    </template>
     <NoSourceWarn v-if="!meshes.length" kind="mesh" />
     <template v-else>
       <SettingsGroup title="Source">

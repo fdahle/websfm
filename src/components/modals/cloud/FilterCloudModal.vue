@@ -1,8 +1,10 @@
 <script setup>
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import FieldHelp from '../../guide/FieldHelp.vue'
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
+import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'
+import { useDialogSettings } from '../../../composables/useDialogSettings.js'
 import SettingsField from '../ui/SettingsField.vue'
 import SettingsGroup from '../ui/SettingsGroup.vue'
 import SettingsStep from '../ui/SettingsStep.vue'
@@ -37,10 +39,13 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'run'])
 
-const settings = ref({
-  ...FILTER_CLOUD_DEFAULTS,
-  methods: props.startMethod ? [props.startMethod] : [...FILTER_CLOUD_DEFAULTS.methods],
+// The last run's settings in this project, and saved presets (useDialogSettings.js).
+// A deep link opens on its one method with the defaults, and its run is not kept as the
+// full dialog's last run.
+const dialog = useDialogSettings('filter-cloud', FILTER_CLOUD_DEFAULTS, {
+  initial: props.startMethod ? { methods: [props.startMethod] } : null,
 })
+const settings = dialog.settings
 const { id: sourceId, item: source } = useSourcePick(() => props.clouds, { initialId: props.initialId })
 
 // Methods run in this order, so the numbered steps ARE the pipeline order: cheap
@@ -111,6 +116,7 @@ const invalidNumbers = computed(() =>
 function run() {
   const s = settings.value
   const nz = (v) => (Number.isFinite(v) ? v : null)
+  if (!props.startMethod) dialog.remember()
   emit('run', {
     sourceIds: [sourceId.value],
     settings: {
@@ -138,6 +144,9 @@ provideStepLayout('filter-cloud')
     :title="t(`filterCloud.title.${startMethod === 'sor' || startMethod === 'voxel' ? startMethod : 'filter'}`)"
     @close="emit('close')"
   >
+    <template #actions>
+      <SettingsPresetsMenu :dialog="dialog" />
+    </template>
     <WarnBox v-if="!clouds.length"><I18nText k="filterCloud.noCloud" /></WarnBox>
 
     <template v-else>

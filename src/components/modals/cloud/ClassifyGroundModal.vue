@@ -1,6 +1,8 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
+import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'
+import { useDialogSettings } from '../../../composables/useDialogSettings.js'
 import SettingsField from '../ui/SettingsField.vue'
 import SettingsGroup from '../ui/SettingsGroup.vue'
 import SettingsStep from '../ui/SettingsStep.vue'
@@ -12,7 +14,7 @@ import WarnBox from '../ui/WarnBox.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { useSourcePick, cloudOptionLabel } from '../../../composables/useSourcePick.js'
 import { useComputeSettings } from '../../../composables/useComputeSettings.js'
-import { GROUND_DEFAULTS, CLASSIFY_DEFAULTS } from '../../../core/defaults.user.js'
+import { GROUND_DEFAULTS, CLASSIFY_DEFAULTS, CLASSIFY_POINTS_DEFAULTS } from '../../../core/defaults.user.js'
 import { classifyGroundEffects, classifyGroundShorts } from '../../../core/stepEffects/classifyGround.js'
 import { withShorts } from '../../../core/stepEffects/format.js'
 import { cloudUnits } from '../../../core/products/cloudUnits.js'
@@ -36,7 +38,9 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'run'])
 
-const settings = ref({ ...GROUND_DEFAULTS, ...CLASSIFY_DEFAULTS })
+// The last run's settings in this project, and the presets (useDialogSettings.js).
+const dialog = useDialogSettings('classify-ground', CLASSIFY_POINTS_DEFAULTS)
+const settings = dialog.settings
 const { id: sourceId, item: source } = useSourcePick(() => props.clouds, { initialId: props.initialId })
 // A streamed cloud's classes are in its octree's layout (it has no resident attributes).
 const classified = (c) =>
@@ -102,6 +106,7 @@ function run() {
     minBuildingArea,
     ...ground
   } = settings.value
+  dialog.remember()
   emit('run', {
     sourceIds: [sourceId.value],
     settings: {
@@ -120,6 +125,9 @@ provideStepLayout('classify-ground')
 
 <template>
   <ModalShell title="Classify Points" @close="emit('close')">
+    <template #actions>
+      <SettingsPresetsMenu :dialog="dialog" />
+    </template>
     <NoSourceWarn v-if="!clouds.length" kind="cloud" />
     <template v-else>
       <SettingsGroup title="Source">

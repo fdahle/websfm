@@ -1,6 +1,8 @@
 <script setup>
 import { ref, computed, onBeforeUnmount } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
+import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'
+import { useDialogSettings } from '../../../composables/useDialogSettings.js'
 import SettingsField from '../ui/SettingsField.vue'
 import SettingsGroup from '../ui/SettingsGroup.vue'
 import SettingsStep from '../ui/SettingsStep.vue'
@@ -28,7 +30,9 @@ const props = defineProps({
 const emit = defineEmits(['close', 'open-image'])
 const imagesStore = useImagesStore()
 const { memBudgetBytes } = useComputeSettings()
-const settings = ref({ ...FIDUCIAL_SPOT_DEFAULTS })
+// The last run's settings in this project, and the presets (useDialogSettings.js).
+const dialog = useDialogSettings('film-fiducials', FIDUCIAL_SPOT_DEFAULTS)
+const settings = dialog.settings
 const running = ref(false),
   error = ref(''),
   results = ref(null)
@@ -186,6 +190,7 @@ onBeforeUnmount(() => {
 
 async function run() {
   if (running.value || !props.images.length) return
+  dialog.remember()
   running.value = true
   error.value = ''
   results.value = null
@@ -230,6 +235,9 @@ provideStepLayout('fiducial-detect')
 
 <template>
   <ModalShell :title="t('fiducialDetect.title')" @close="emit('close')">
+    <template #actions>
+      <SettingsPresetsMenu :dialog="dialog" />
+    </template>
     <WarnBox v-if="!images.length">{{ t('fiducialDetect.noImages') }}</WarnBox>
 
     <SettingsField :hint="familyHint">

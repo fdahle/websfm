@@ -25,6 +25,8 @@ import {
   SMOOTH_MESH_DEFAULTS,
   DECIMATE_MESH_DEFAULTS,
   NORMALS_DEFAULTS,
+  CLASSIFY_POINTS_DEFAULTS,
+  FIDUCIAL_SPOT_DEFAULTS,
 } from '../defaults.user.js'
 
 export const MAX_SETTINGS_CHARS = 16000
@@ -64,6 +66,8 @@ export const DIALOG_SETTINGS = {
   'smooth-mesh': { defaults: SMOOTH_MESH_DEFAULTS, stage: 'smooth' },
   'decimate-mesh': { defaults: DECIMATE_MESH_DEFAULTS, stage: 'decimate' },
   'estimate-normals': { defaults: NORMALS_DEFAULTS, stage: 'normals' },
+  'classify-ground': { defaults: CLASSIFY_POINTS_DEFAULTS, stage: 'classify' },
+  'film-fiducials': { defaults: FIDUCIAL_SPOT_DEFAULTS },
 }
 
 /**
