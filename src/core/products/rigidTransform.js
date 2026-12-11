@@ -13,6 +13,9 @@
 // the report refuse it. Composition reads like function application:
 // `composeTransforms(a, b)` = "b, then a".
 //
+// A matrix the user typed that cannot be used throws an Error whose `msg` is the same
+// reason as a catalogue message (transformCloud.matrixError.*), for the dialog to show.
+//
 // Precision: survey coordinates are ~1e6. Every least-squares solve here (pair fit,
 // ICP) runs in a local frame centred on the reference centroid, in double precision,
 // and the result is moved back out (t_world = t_local + c − s·R·c). Transformed
@@ -21,6 +24,7 @@
 // The small 3×3 helpers, similarityOf and vertexCount are exported for icp.js.
 
 import { fitSimilarity } from './georef.js'
+import { msg } from '../i18n/msg.js'
 
 // ── Small linear-algebra helpers (3×3 row-major arrays) ──────────────────────
 
@@ -48,6 +52,12 @@ const cof3 = (A) => [
 ]
 
 /** Rotation by angle |w| about axis w (Rodrigues) — exactly orthonormal. */
+function matrixError(english, key, params) {
+  const err = new Error(english)
+  err.msg = msg(`transformCloud.matrixError.${key}`, params)
+  return err
+}
+
 export function rodrigues(wx, wy, wz) {
   const a = Math.hypot(wx, wy, wz)
   if (a < 1e-300) return I3()
@@ -195,9 +205,12 @@ export function transformFromMatrix(m, { requireSimilarity = false, tolerance = 
   if (len === 16) {
     const persp = Math.max(Math.abs(m[12]), Math.abs(m[13]), Math.abs(m[14]))
     if (persp > 1e-12 * Math.max(1, Math.abs(m[15]))) {
-      throw new Error('The last row of the 4×4 matrix must be 0 0 0 1 — perspective transforms are not supported.')
+      throw matrixError(
+        'The last row of the 4×4 matrix must be 0 0 0 1 — perspective transforms are not supported.',
+        'perspective',
+      )
     }
-    if (!(Math.abs(m[15]) > 0)) throw new Error('The 4×4 matrix has 0 in its bottom-right entry.')
+    if (!(Math.abs(m[15]) > 0)) throw matrixError('The 4×4 matrix has 0 in its bottom-right entry.', 'cornerZero')
     w = m[15]
   }
   const A = [
@@ -209,7 +222,7 @@ export function transformFromMatrix(m, { requireSimilarity = false, tolerance = 
   const det = det3(A)
   const norm = Math.max(...A.flat().map(Math.abs))
   if (!(Math.abs(det) > 1e-12 * norm * norm * norm)) {
-    throw new Error('The matrix is singular (it flattens space) — not a usable transform.')
+    throw matrixError('The matrix is singular (it flattens space) — not a usable transform.', 'singular')
   }
   let isSimilarity = false
   let R = null,
@@ -318,11 +331,13 @@ export function parseMatrixText(text, opts = {}) {
     .filter(Boolean)
   const nums = tokens.map((tok) => {
     const v = Number(tok)
-    if (!Number.isFinite(v)) throw new Error(`Could not read "${tok}" as a number.`)
+    if (!Number.isFinite(v)) throw matrixError(`Could not read "${tok}" as a number.`, 'notNumber', { tok })
     return v
   })
   if (nums.length !== 16 && nums.length !== 12) {
-    throw new Error(`Expected 16 numbers (4×4) or 12 numbers (3×4), found ${nums.length}.`)
+    throw matrixError(`Expected 16 numbers (4×4) or 12 numbers (3×4), found ${nums.length}.`, 'count', {
+      n: nums.length,
+    })
   }
   return transformFromMatrix(nums, opts)
 }

@@ -134,8 +134,9 @@ export function makeCloudOps() {
         )
       const reference = ref.kind === 'mesh' ? { ...ref, count: ref.count } : ref
       const result = icpAlign(src, reference, { ...s, maxDistance }, log, (f) => progress(f, 'Aligning…'))
-      for (const line of alignmentReport(result, { unit: s.unitLabel || 'units' }))
-        log(`ICP: ${line}`, 'info', 'Products')
+      // The log's unit: the caller's word, else from where the cloud came from (fileUnits).
+      const unit = s.unitLabel || (s.fileUnits == null ? 'units' : s.fileUnits ? 'file units' : 'model units')
+      for (const line of alignmentReport(result, { unit })) log(`ICP: ${line}`, 'info', 'Products')
       if (!result.converged) log('ICP: did not converge — the result may be only partly aligned', 'warn', 'Products')
       const t = transformCloud(src, result.transform)
       return {

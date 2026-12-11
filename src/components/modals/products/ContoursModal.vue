@@ -17,6 +17,8 @@ import { checkNumberFields } from '../../../utils/numberFields.js'
 import FileNameField from '../ui/FileNameField.vue'
 import { defaultExportName } from '../../../core/exportNames.js'
 import { useProjectsStore } from '../../../stores/useProjectsStore.js'
+import { t } from '../../../composables/useI18n.js'
+import I18nText from '../../I18nText.vue'
 
 // Contours (Tools ▸ Products ▾) — contour lines traced from the DEM (marching
 // squares, core/products/contours.js), added to the map as a line layer and, if
@@ -33,7 +35,9 @@ const dialog = useDialogSettings('contours', CONTOUR_DEFAULTS, { exclude: ['form
 const settings = dialog.settings
 const onMap = computed(() => !!props.dem?.crs && props.dem.crs !== 'local')
 if (!onMap.value && settings.value.format === 'none') settings.value.format = 'geojson'
-const unit = computed(() => (props.dem?.unit === 'model' ? 'model units' : props.dem?.unit || 'units'))
+const unit = computed(() =>
+  props.dem?.unit === 'model' ? t('contours.unit.model') : props.dem?.unit || t('common.units'),
+)
 
 // ≈ 25 levels over the height range, rounded to a 1·2·5 × 10ⁿ step — the interval a
 // cartographer would pick, not 3.7183.
@@ -57,12 +61,24 @@ const levelCount = computed(() => {
 // own min/max/step). An interval of 0 is auto; blank is not.
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    interval: { label: 'Interval', min: 0 },
-    indexEvery: { label: 'Index contour every', min: 1, integer: true },
-    smooth: { label: 'Smoothing', min: 0, max: 10, integer: true },
-    generalize: { label: 'Smooth the DEM first', min: 0, max: 20 },
-    minCells: { label: 'Drop lines shorter than', min: 0 },
+    interval: { label: { key: 'contours.field.interval' }, min: 0 },
+    indexEvery: { label: { key: 'contours.field.indexEvery' }, min: 1, integer: true },
+    smooth: { label: { key: 'contours.field.smooth' }, min: 0, max: 10, integer: true },
+    generalize: { label: { key: 'contours.field.generalize' }, min: 0, max: 20 },
+    minCells: { label: { key: 'contours.field.minCells' }, min: 0 },
   }),
+)
+// Why the run button is greyed out.
+const blocked = computed(() =>
+  !props.dem
+    ? t('contours.disabled.noDem')
+    : !numbers.value.valid
+      ? t('common.invalidNumbers', { fields: numbers.value.invalid.map((f) => f.label) })
+      : levelCount.value > MAX_CONTOUR_LEVELS
+        ? t('contours.disabled.tooMany')
+        : !(levelCount.value > 0)
+          ? t('contours.disabled.none')
+          : '',
 )
 
 // The optional File name, and the name the export gets without one.
@@ -115,21 +131,25 @@ provideStepLayout('contours')
 </script>
 
 <template>
-  <ModalShell title="Contour Lines" @close="emit('close')">
+  <ModalShell :title="t('contours.title')" @close="emit('close')">
     <template #actions>
       <SettingsPresetsMenu :dialog="dialog" />
     </template>
-    <WarnBox v-if="!dem">Build a DEM first (<strong>Reconstruct ▸ DEM</strong>).</WarnBox>
+    <WarnBox v-if="!dem"><I18nText k="contours.noDem" /></WarnBox>
     <template v-else>
-      <SettingsStep step="1" title="Pick the levels" :effect="effects.levels">
-        <SettingsField label-for="ct-int" :unit="unit" :hint="`0 = auto (${autoInterval} ${unit}).`">
+      <SettingsStep step="1" :title="t('contours.step.levels')" :effect="effects.levels">
+        <SettingsField
+          label-for="ct-int"
+          :unit="unit"
+          :hint="t('contours.field.intervalHint', { v: autoInterval, unit })"
+        >
           <template #label
             ><FieldHelp
               op="contours"
               param="interval"
               :value="settings.interval"
               :default-value="CONTOUR_DEFAULTS.interval"
-              >Interval</FieldHelp
+              >{{ t('contours.field.interval') }}</FieldHelp
             ></template
           >
           <input
@@ -144,8 +164,8 @@ provideStepLayout('contours')
         </SettingsField>
         <SettingsField
           label-for="ct-index"
-          unit="lines"
-          hint="Index contours go on their own layer (drawn heavier in GIS/CAD)."
+          :unit="t('contours.field.indexEveryUnit')"
+          :hint="t('contours.field.indexEveryHint')"
         >
           <template #label
             ><FieldHelp
@@ -153,7 +173,7 @@ provideStepLayout('contours')
               param="indexEvery"
               :value="settings.indexEvery"
               :default-value="CONTOUR_DEFAULTS.indexEvery"
-              >Index contour every</FieldHelp
+              >{{ t('contours.field.indexEvery') }}</FieldHelp
             ></template
           >
           <input
@@ -167,12 +187,12 @@ provideStepLayout('contours')
           />
         </SettingsField>
       </SettingsStep>
-      <SettingsStep step="2" title="Trace and shape" :effect="effects.shape" :more="3">
+      <SettingsStep step="2" :title="t('contours.step.shape')" :effect="effects.shape" :more="3">
         <template #tuning>
           <SettingsField
             label-for="ct-gen"
-            unit="cells"
-            hint="Gaussian σ. Removes the noise rings of a photogrammetric DEM; 0 traces the heights as they are."
+            :unit="t('contours.field.generalizeUnit')"
+            :hint="t('contours.field.generalizeHint')"
           >
             <template #label
               ><FieldHelp
@@ -180,7 +200,7 @@ provideStepLayout('contours')
                 param="generalize"
                 :value="settings.generalize"
                 :default-value="CONTOUR_DEFAULTS.generalize"
-                >Smooth the DEM first</FieldHelp
+                >{{ t('contours.field.generalize') }}</FieldHelp
               ></template
             >
             <input
@@ -194,10 +214,18 @@ provideStepLayout('contours')
               class="field-input"
             />
           </SettingsField>
-          <SettingsField label-for="ct-smooth" unit="passes" hint="0 keeps the exact grid crossings.">
+          <SettingsField
+            label-for="ct-smooth"
+            :unit="t('contours.field.smoothUnit')"
+            :hint="t('contours.field.smoothHint')"
+          >
             <template #label
-              ><FieldHelp op="contours" param="smooth" :value="settings.smooth" :default-value="CONTOUR_DEFAULTS.smooth"
-                >Smoothing</FieldHelp
+              ><FieldHelp
+                op="contours"
+                param="smooth"
+                :value="settings.smooth"
+                :default-value="CONTOUR_DEFAULTS.smooth"
+                >{{ t('contours.field.smooth') }}</FieldHelp
               ></template
             >
             <input
@@ -211,14 +239,18 @@ provideStepLayout('contours')
               class="field-input"
             />
           </SettingsField>
-          <SettingsField label-for="ct-min" unit="cells" hint="0 keeps every line.">
+          <SettingsField
+            label-for="ct-min"
+            :unit="t('contours.field.minCellsUnit')"
+            :hint="t('contours.field.minCellsHint')"
+          >
             <template #label
               ><FieldHelp
                 op="contours"
                 param="minCells"
                 :value="settings.minCells"
                 :default-value="CONTOUR_DEFAULTS.minCells"
-                >Drop lines shorter than</FieldHelp
+                >{{ t('contours.field.minCells') }}</FieldHelp
               ></template
             >
             <input
@@ -234,13 +266,15 @@ provideStepLayout('contours')
         </template>
       </SettingsStep>
 
-      <SettingsStep step="3" title="Place and save" :effect="effects.result">
+      <SettingsStep step="3" :title="t('contours.step.result')" :effect="effects.result">
         <SettingsField label-for="ct-fmt">
-          <template #label><FieldHelp op="contours" param="format">Download</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="contours" param="format">{{ t('contours.field.format') }}</FieldHelp></template
+          >
           <select id="ct-fmt" v-model="settings.format" class="field-select">
-            <option v-if="onMap" value="none">No download</option>
-            <option value="geojson">GeoJSON (GIS)</option>
-            <option value="dxf">DXF R12 (CAD)</option>
+            <option v-if="onMap" value="none">{{ t('contours.field.formatNone') }}</option>
+            <option value="geojson">{{ t('contours.field.formatGeojson') }}</option>
+            <option value="dxf">{{ t('contours.field.formatDxf') }}</option>
           </select>
         </SettingsField>
         <FileNameField v-if="settings.format !== 'none'" v-model="fileName" :default-name="defaultName" />
@@ -249,24 +283,9 @@ provideStepLayout('contours')
     <template #footer>
       <ShowAdvancedSettings />
 
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button
-        class="btn btn-primary"
-        :disabled="!dem || !numbers.valid || !(levelCount > 0 && levelCount <= MAX_CONTOUR_LEVELS)"
-        :title="
-          !dem
-            ? 'Build a DEM first (Reconstruct ▸ DEM)'
-            : !numbers.valid
-              ? numbers.reason
-              : levelCount > MAX_CONTOUR_LEVELS
-                ? 'That interval gives too many levels: use a larger one'
-                : !(levelCount > 0)
-                  ? 'No contour level falls inside the DEM\'s heights: use a smaller interval'
-                  : null
-        "
-        @click="run"
-      >
-        Create contours
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!!blocked" :title="blocked || null" @click="run">
+        {{ t('contours.run') }}
       </button>
     </template>
   </ModalShell>

@@ -1,26 +1,29 @@
 // What each step of Crop Cloud / Crop Mesh does (CropCloudModal.vue): the box, then
 // what is kept, with the dialog's live count (core/products/cloudEdit.js `cropCloud`,
-// meshEdit.js `cropMesh`).
-import { fmtCount } from './format.js'
+// meshEdit.js `cropMesh`). Each line is a message (core/i18n); its words are in
+// core/i18n/<lang>/cropCloud.js.
+import { msg } from '../i18n/msg.js'
 
 const side = (lo, hi) => {
   const a = Number.isFinite(lo),
     b = Number.isFinite(hi)
-  return a && b ? `${lo} – ${hi}` : a ? `from ${lo}` : b ? `up to ${hi}` : 'open'
+  return msg(`cropCloud.effect.side.${a && b ? 'both' : a ? 'from' : b ? 'upTo' : 'open'}`, { lo, hi })
 }
 
-// project: { kept (live count, or null when not counted), total, noun ('points' |
-//   'vertices'), mesh, streamed }
-export function cropCloudEffects(s, { kept = null, total = 0, noun = 'points', mesh = false, streamed = false } = {}) {
-  const box = `X ${side(s.minX, s.maxX)} · Y ${side(s.minY, s.maxY)} · Z ${side(s.minZ, s.maxZ)}.`
-  const where = s.invert ? 'outside' : 'inside'
+// project: { kept (live count, or null when not counted), total, mesh (counts vertices),
+//   streamed }
+export function cropCloudEffects(s, { kept = null, total = 0, mesh = false, streamed = false } = {}) {
+  const box = msg('cropCloud.effect.box', {
+    x: side(s.minX, s.maxX),
+    y: side(s.minY, s.maxY),
+    z: side(s.minZ, s.maxZ),
+  })
+  const invert = s.invert ? 'true' : 'false',
+    m = mesh ? 'true' : 'false'
   const keep = streamed
-    ? s.invert
-      ? 'The points outside the box go into a new streamed cloud, at full detail.'
-      : 'The points inside the box are copied out of the octree into a new cloud; past 25 million points the copy is thinned evenly.'
+    ? msg(s.invert ? 'cropCloud.effect.streamedOutside' : 'cropCloud.effect.streamedInside')
     : kept !== null
-      ? `Keeps ${fmtCount(kept)} of ${fmtCount(total)} ${noun}, ${where} the box` +
-        `${mesh ? '; a triangle stays when all three corners do' : ''}.`
-      : `${fmtCount(total)} ${noun}: too many to count live. The ${noun} ${where} the box are kept.`
+      ? msg('cropCloud.effect.kept', { kept, total, invert, mesh: m })
+      : msg('cropCloud.effect.uncounted', { total, invert, mesh: m })
   return { box, keep }
 }

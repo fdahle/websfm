@@ -12,6 +12,8 @@ import { useSourcePick, cloudOptionLabel, meshOptionLabel } from '../../../compo
 import { CROP_CLOUD_DEFAULTS } from '../../../core/defaults.user.js'
 import { cropCloudEffects } from '../../../core/stepEffects/cropCloud.js'
 import { cloudBounds, cloudCount } from '../../../core/products/cloudEdit.js'
+import { t } from '../../../composables/useI18n.js'
+import I18nText from '../../I18nText.vue'
 
 // Crop Cloud — keep the points inside (or outside) an axis-aligned box. Editing is
 // non-destructive: the run adds a NEW cloud and leaves the source alone. With
@@ -38,7 +40,6 @@ const source = computed(() =>
 // A streamed cloud (core/lod/streamed.js): no points in memory, its octree has the
 // extent, and the crop copies the box out of the octree into a new cloud.
 const streamed = computed(() => !!(source.value && !source.value.pos && source.value.lod))
-const noun = computed(() => (props.mesh ? 'vertices' : 'points'))
 
 const AXES = [
   { key: 'X', min: 'minX', max: 'maxX' },
@@ -119,7 +120,6 @@ const effects = computed(() =>
   cropCloudEffects(settings.value, {
     kept: liveKept.value,
     total: sourceCount.value,
-    noun: noun.value,
     mesh: props.mesh,
     streamed: streamed.value,
   }),
@@ -135,79 +135,84 @@ function run() {
       max: [num(s.maxX), num(s.maxY), num(s.maxZ)],
       invert: !!s.invert,
     },
-    name: `${picked.value?.name ?? (props.mesh ? 'Mesh' : 'Cloud')} (cropped)`,
+    name: t('cropCloud.resultName', { name: picked.value?.name ?? t(`cropCloud.source.${kind.value}`) }),
   })
 }
+
+const kind = computed(() => (props.mesh ? 'mesh' : 'cloud'))
+// Why Crop is greyed out, in the user's terms (null when it can run).
+const blocked = computed(() =>
+  !source.value
+    ? t(props.mesh ? 'cropCloud.disabled.noMesh' : 'cropCloud.disabled.noCloud')
+    : liveKept.value === 0
+      ? t(settings.value.invert ? 'cropCloud.disabled.allInside' : 'cropCloud.disabled.noneKept', {
+          mesh: props.mesh ? 'true' : 'false',
+        })
+      : null,
+)
 </script>
 
 <template>
-  <ModalShell :title="mesh ? 'Crop Mesh' : 'Crop Cloud'" @close="emit('close')">
+  <ModalShell :title="t(`cropCloud.title.${kind}`)" @close="emit('close')">
     <NoSourceWarn v-if="!clouds.length && mesh" kind="mesh" />
-    <WarnBox v-else-if="!clouds.length">
-      No editable point cloud. Build one (<strong>Reconstruct ▸ Dense Model</strong>) or import one first — cropping
-      applies to dense clouds; a sparse cloud carries the view-tracks the later stages read and is left intact on
-      purpose.
-    </WarnBox>
+    <WarnBox v-else-if="!clouds.length"><I18nText k="cropCloud.noCloud" /></WarnBox>
 
     <template v-else>
-      <SettingsGroup title="Source">
+      <SettingsGroup :title="t('common.source')">
         <SourcePicker
           id="crop-src"
           v-model="sourceId"
-          :label="mesh ? 'Mesh' : 'Cloud'"
+          :label="t(`cropCloud.source.${kind}`)"
           :items="clouds"
           :option-label="mesh ? meshOptionLabel : cloudOptionLabel"
-          :hint="
-            mesh
-              ? 'The crop adds a new mesh; this one is left untouched.'
-              : 'The crop adds a new cloud; this one is left untouched.'
-          "
+          :hint="t(`cropCloud.sourceHint.${kind}`)"
         />
       </SettingsGroup>
 
-      <SettingsStep step="1" title="Set the box" :effect="effects.box">
-        <SettingsField v-for="a in AXES" :key="a.key" hint="Leave a field empty to leave that side unbounded.">
+      <SettingsStep step="1" :title="t('cropCloud.step.box')" :effect="effects.box">
+        <SettingsField v-for="a in AXES" :key="a.key" :hint="t('cropCloud.field.axisHint')">
           <template #label
             ><FieldHelp op="crop-cloud" param="box">{{ a.key }}</FieldHelp></template
           >
           <div class="input-row">
-            <input v-model.number="settings[a.min]" type="number" step="any" class="field-input" placeholder="min" />
-            <input v-model.number="settings[a.max]" type="number" step="any" class="field-input" placeholder="max" />
+            <input
+              v-model.number="settings[a.min]"
+              type="number"
+              step="any"
+              class="field-input"
+              :placeholder="t('cropCloud.field.min')"
+            />
+            <input
+              v-model.number="settings[a.max]"
+              type="number"
+              step="any"
+              class="field-input"
+              :placeholder="t('cropCloud.field.max')"
+            />
           </div>
         </SettingsField>
-        <SettingsField hint="Reset the box to the full extent of the source.">
-          <button type="button" class="btn" @click="fillFromBounds">Use full extent</button>
+        <SettingsField :hint="t('cropCloud.field.fullExtentHint')">
+          <button type="button" class="btn" @click="fillFromBounds">{{ t('cropCloud.field.fullExtent') }}</button>
         </SettingsField>
       </SettingsStep>
-      <SettingsStep step="2" title="Keep" :effect="effects.keep">
+      <SettingsStep step="2" :title="t('cropCloud.step.keep')" :effect="effects.keep">
         <label class="checkbox-row">
           <input v-model="settings.invert" type="checkbox" class="checkbox" />
-          <FieldHelp op="crop-cloud" param="invert" :value="settings.invert" :default-value="CROP_CLOUD_DEFAULTS.invert"
-            >Keep outside the box instead</FieldHelp
+          <FieldHelp
+            op="crop-cloud"
+            param="invert"
+            :value="settings.invert"
+            :default-value="CROP_CLOUD_DEFAULTS.invert"
+            >{{ t('cropCloud.field.invert') }}</FieldHelp
           ></label
         >
       </SettingsStep>
     </template>
 
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button
-        class="btn btn-primary"
-        :disabled="!source || liveKept === 0"
-        :title="
-          !source
-            ? mesh
-              ? 'No mesh yet: build one with Reconstruct ▸ Mesh, or import one'
-              : 'No dense cloud yet: build one with Reconstruct ▸ Dense Model, or import one'
-            : liveKept === 0
-              ? settings.invert
-                ? `The box holds every one of its ${noun}: shrink it, or turn off Keep outside the box`
-                : `The crop keeps no ${noun}: move or resize the region`
-              : null
-        "
-        @click="run"
-      >
-        Crop
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!!blocked" :title="blocked || null" @click="run">
+        {{ t('cropCloud.run') }}
       </button>
     </template>
   </ModalShell>

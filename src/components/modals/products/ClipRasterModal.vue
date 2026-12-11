@@ -9,11 +9,12 @@ import WarnBox from '../ui/WarnBox.vue'
 import { useSourcePick } from '../../../composables/useSourcePick.js'
 import { measuredOn } from '../../../core/products/measurementRecord.js'
 import { polygonsFromGeoJSON, geojsonCrs } from '../../../core/products/rasterClip.js'
-import { pluralize } from '../../../core/textFormat.js'
 import { clipRasterEffects } from '../../../core/stepEffects/clipRaster.js'
 import FileNameField from '../ui/FileNameField.vue'
 import { defaultExportName } from '../../../core/exportNames.js'
 import { useProjectsStore } from '../../../stores/useProjectsStore.js'
+import { msg } from '../../../core/i18n/msg.js'
+import { t, tx } from '../../../composables/useI18n.js'
 
 // Clip to Polygon (Tools ▸ Products ▾) — export the DEM or orthophoto with every
 // pixel outside a polygon set to nodata/transparent, cropped to the polygon
@@ -50,7 +51,8 @@ watch(kind, () => {
 const filePolygons = ref(null)
 // The file's CRS when it names one or is lon/lat (rasterClip.js geojsonCrs); null = the raster's.
 const fileCrs = ref(null)
-const fileNote = ref('')
+// The file's line under its picker: a message, or null before a file is chosen.
+const fileNote = ref(null)
 const compression = ref('deflate')
 
 async function onFile(e) {
@@ -63,12 +65,16 @@ async function onFile(e) {
     filePolygons.value = polygons.length ? polygons : null
     fileCrs.value = polygons.length ? geojsonCrs(json, polygons) : null
     fileNote.value = polygons.length
-      ? `${file.name}: ${pluralize(polygons.length, 'polygon')}${ignored ? `, ${pluralize(ignored, 'other feature')} ignored` : ''}` +
-        (fileCrs.value ? `, in ${fileCrs.value} (reprojected to the raster's CRS)` : `, in the raster's CRS`)
-      : `${file.name}: no polygons found`
+      ? msg('clipRaster.file.read', {
+          name: file.name,
+          n: polygons.length,
+          ignored: ignored || 0,
+          crs: fileCrs.value || 'none',
+        })
+      : msg('clipRaster.file.empty', { name: file.name })
   } catch (err) {
     filePolygons.value = null
-    fileNote.value = `${file.name}: not readable GeoJSON (${err.message})`
+    fileNote.value = msg('clipRaster.file.unreadable', { name: file.name, error: err.message })
   }
 }
 
@@ -83,6 +89,15 @@ const fileName = ref('')
 const projects = useProjectsStore()
 const defaultName = computed(() =>
   defaultExportName('clip', { base: projects.currentProjectName || 'project', product: kind.value }),
+)
+// Why a choice or the run button is greyed out.
+const noMeasurement = computed(() => (candidates.value.length ? null : t('clipRaster.disabled.noMeasurement')))
+const blocked = computed(() =>
+  !product.value
+    ? t('clipRaster.disabled.noProduct')
+    : polygons.value?.length
+      ? ''
+      : t('clipRaster.disabled.noPolygon'),
 )
 // What each step does (core/stepEffects/clipRaster.js).
 const effects = computed(() =>
@@ -109,89 +124,78 @@ function run() {
 </script>
 
 <template>
-  <ModalShell title="Clip to Polygon" @close="emit('close')">
-    <WarnBox v-if="!dem && !ortho">Build a DEM or orthophoto first.</WarnBox>
+  <ModalShell :title="t('clipRaster.title')" @close="emit('close')">
+    <WarnBox v-if="!dem && !ortho">{{ t('clipRaster.noProduct') }}</WarnBox>
     <template v-else>
-      <SettingsGroup title="Source">
-        <SettingsField label="Product" label-for="clip-kind">
+      <SettingsGroup :title="t('common.source')">
+        <SettingsField :label="t('clipRaster.product')" label-for="clip-kind">
           <select id="clip-kind" v-model="kind" class="field-select">
-            <option value="dem" :disabled="!dem" :title="dem ? null : 'Build a DEM first (Reconstruct ▸ DEM)'">
-              DEM
+            <option value="dem" :disabled="!dem" :title="dem ? null : t('clipRaster.disabled.noDem')">
+              {{ t('clipRaster.dem') }}
             </option>
-            <option
-              value="ortho"
-              :disabled="!ortho"
-              :title="ortho ? null : 'Build an orthophoto first (Reconstruct ▸ Orthophoto)'"
-            >
-              Orthophoto
+            <option value="ortho" :disabled="!ortho" :title="ortho ? null : t('clipRaster.disabled.noOrtho')">
+              {{ t('clipRaster.ortho') }}
             </option>
           </select>
         </SettingsField>
       </SettingsGroup>
-      <SettingsStep step="1" title="Polygon" :effect="effects.polygon">
+      <SettingsStep step="1" :title="t('clipRaster.step.polygon')" :effect="effects.polygon">
         <SettingsField>
-          <template #label><FieldHelp op="clip-raster" param="polygon">Polygon</FieldHelp></template>
-          <label
-            :title="
-              candidates.length ? null : 'No saved area measurements to clip by: measure an area on the product first'
-            "
-            class="checkbox-row"
+          <template #label
+            ><FieldHelp op="clip-raster" param="polygon">{{ t('clipRaster.field.polygon') }}</FieldHelp></template
+          >
+          <label :title="noMeasurement" class="checkbox-row"
             ><input
               v-model="sourceMode"
               type="radio"
               value="measurement"
               class="checkbox"
               :disabled="!candidates.length"
-              :title="
-                candidates.length ? null : 'No saved area measurements to clip by: measure an area on the product first'
-              "
+              :title="noMeasurement"
             />
-            A saved area measurement on this {{ kind === 'ortho' ? 'orthophoto' : 'DEM' }}</label
+            {{ t('clipRaster.field.fromMeasurement', { ortho: String(kind === 'ortho') }) }}</label
           >
           <label class="checkbox-row"
-            ><input v-model="sourceMode" type="radio" value="file" class="checkbox" /> A GeoJSON file</label
+            ><input v-model="sourceMode" type="radio" value="file" class="checkbox" />
+            {{ t('clipRaster.field.fromFile') }}</label
           >
         </SettingsField>
         <SettingsField
           v-if="sourceMode === 'measurement'"
-          label="Measurement"
+          :label="t('clipRaster.field.measurement')"
           label-for="clip-m"
-          hint="Draw one with the raster's Measure ▸ Area tool and save it."
+          :hint="t('clipRaster.field.measurementHint')"
         >
           <select id="clip-m" v-model="measurementId" class="field-select">
             <option v-for="m in candidates" :key="m.id" :value="m.id">{{ m.name }}</option>
           </select>
         </SettingsField>
-        <SettingsField
-          v-else
-          :hint="fileNote || 'Polygon / MultiPolygon in the product\'s own coordinates (holes supported).'"
-        >
+        <SettingsField v-else :hint="fileNote ? tx(fileNote) : t('clipRaster.field.fileHint')">
           <input type="file" accept=".geojson,.json,application/geo+json" class="field-input" @change="onFile" />
         </SettingsField>
       </SettingsStep>
-      <SettingsStep step="2" title="Save" :effect="effects.save">
+      <SettingsStep step="2" :title="t('clipRaster.step.save')" :effect="effects.save">
         <SettingsField label-for="clip-comp">
-          <template #label><FieldHelp op="clip-raster" param="compression">Compression</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="clip-raster" param="compression">{{
+              t('clipRaster.field.compression')
+            }}</FieldHelp></template
+          >
           <select id="clip-comp" v-model="compression" class="field-select">
-            <option value="deflate">DEFLATE</option>
-            <option value="none">None</option>
+            <option value="deflate">{{ t('clipRaster.field.deflate') }}</option>
+            <option value="none">{{ t('clipRaster.field.none') }}</option>
           </select>
         </SettingsField>
         <FileNameField v-model="fileName" :default-name="defaultName" />
       </SettingsStep>
-      <p v-if="product?.crs && product.crs !== 'local'" class="field-hint">Coordinates in {{ product.crs }}.</p>
+      <p v-if="product?.crs && product.crs !== 'local'" class="field-hint">
+        {{ t('clipRaster.crs', { crs: product.crs }) }}
+      </p>
     </template>
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button
-        class="btn btn-primary"
-        :disabled="!product || !polygons?.length"
-        :title="
-          !product ? 'Build a DEM or orthophoto first' : polygons?.length ? null : 'Choose or draw a polygon first'
-        "
-        @click="run"
-      >
-        Export clipped
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!!blocked" :title="blocked || null" @click="run">
+        {{ t('clipRaster.run') }}
       </button>
     </template>
   </ModalShell>

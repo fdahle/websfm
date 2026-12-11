@@ -44,6 +44,12 @@ import reduceOverlap from './reduceOverlap.js'
 import smoothMesh from './smoothMesh.js'
 import detectTargets from './detectTargets.js'
 import workflowBuilder from './workflowBuilder.js'
+import cropCloud from './cropCloud.js'
+import transformCloud from './transformCloud.js'
+import alignIcp from './alignIcp.js'
+import cleanMesh from './cleanMesh.js'
+import contours from './contours.js'
+import clipRaster from './clipRaster.js'
 
 export default {
   about,
@@ -90,4 +96,10 @@ export default {
   smoothMesh,
   detectTargets,
   workflowBuilder,
+  cropCloud,
+  transformCloud,
+  alignIcp,
+  cleanMesh,
+  contours,
+  clipRaster,
 }

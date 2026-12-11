@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { cleanMeshEffects } from './cleanMesh.js'
+import { cleanMeshEffects as effects, cleanMeshShorts as shorts } from './cleanMesh.js'
 import { CLEAN_MESH_DEFAULTS } from '../defaults.user.js'
+import { SHORT_MAX } from './format.js'
+import { renderAll } from '../i18n/index.js'
+
+const cleanMeshEffects = (s, project) => renderAll(effects(s, project))
+const cleanMeshShorts = (s) => renderAll(shorts(s))
 
 describe('cleanMeshEffects', () => {
   it('words every step of the chain', () => {
@@ -12,5 +17,15 @@ describe('cleanMeshEffects', () => {
       /watertight; the result has no texture/,
     )
     expect(cleanMeshEffects({ ...CLEAN_MESH_DEFAULTS, methods: [] }).weld).toMatch(/^Off/)
+  })
+
+  it('gives each step a short fact, off when it is off', () => {
+    const sh = cleanMeshShorts(CLEAN_MESH_DEFAULTS)
+    expect(sh.pieces).toBe('< 0.01 × largest')
+    expect(sh.bridges).toBe('> 6 × median edge')
+    expect(sh.holes).toBe('≤ 64 edges')
+    expect(cleanMeshShorts({ ...CLEAN_MESH_DEFAULTS, maxHoleEdges: 0 }).holes).toBe('watertight')
+    expect(Object.values(cleanMeshShorts({ ...CLEAN_MESH_DEFAULTS, methods: [] }))).toEqual(Array(5).fill('off'))
+    for (const v of Object.values(sh)) expect(v.length).toBeLessThanOrEqual(SHORT_MAX)
   })
 })

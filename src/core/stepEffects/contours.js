@@ -1,40 +1,45 @@
 // What each step of Contour Lines does (ContoursModal.vue): pick the levels, trace
 // and shape the lines, then place or download them (core/products/contours.js).
-import { fmtCount, plural } from './format.js'
+// Messages from core/i18n/<lang>/contours.js.
+import { msg } from '../i18n/msg.js'
+
+const E = (key, params) => msg(`contours.effect.${key}`, params)
+const S = (key, params) => msg(`contours.short.${key}`, params)
+const FORMAT = { geojson: 'GeoJSON', dxf: 'DXF' }
 
 // project: { interval (resolved), levels (count, Infinity when too many), max,
-//   zMin, zMax, unit, onMap, gsd (the DEM's cell size, for lengths in cells) }
+//   zMin, zMax, unit (the height unit's word, or a message), onMap, gsd (the DEM's cell
+//   size, for lengths in cells) }
 export function contoursEffects(
   s,
-  { interval = 0, levels = 0, max = Infinity, zMin = 0, zMax = 0, unit = 'units', onMap = false, gsd = 0 } = {},
+  { interval = 0, levels = 0, max = Infinity, zMin = 0, zMax = 0, unit = null, onMap = false, gsd = 0 } = {},
 ) {
-  const z = (v) => Number(v.toPrecision(5))
+  const u = unit ?? msg('common.units')
   const levelsLine =
     levels > max
-      ? `That interval gives too many levels (more than ${fmtCount(max)}): use a larger one.`
-      : `${plural(levels, 'level')} every ${interval} ${unit}, between ${z(zMin)} and ${z(zMax)} ${unit}` +
-        `${s.indexEvery > 1 ? `; one line in ${s.indexEvery} is an index contour` : '; every line is an index contour'}.`
-  const inUnits = (cells) => (gsd > 0 ? ` (${Number((cells * gsd).toPrecision(3))} ${unit})` : '')
-  const shape =
-    `${s.generalize > 0 ? `Heights smoothed over about ${s.generalize} cells first, so noise traces no rings; ` : 'Heights traced as they are, noise included; '}` +
-    `${s.smooth > 0 ? `lines smoothed with ${plural(s.smooth, 'pass', 'passes')}` : 'exact grid crossings'}` +
-    `${s.minCells > 0 ? `; lines shorter than ${plural(s.minCells, 'cell')}${inUnits(s.minCells)} are dropped` : '; no line is dropped for length'}.`
-  const fmt = { geojson: 'GeoJSON', dxf: 'DXF' }[s.format]
+      ? E('tooMany', { max })
+      : E('levels', { n: levels, interval, unit: u, zMin, zMax, index: Math.max(1, s.indexEvery) })
+  const heights = s.generalize > 0 ? E('heightsSmoothed', { n: s.generalize }) : E('heightsRaw')
+  const lines = s.smooth > 0 ? E('linesSmoothed', { n: s.smooth }) : E('linesExact')
+  const drop =
+    s.minCells > 0
+      ? E('drop', {
+          n: s.minCells,
+          len: gsd > 0 ? E('dropLength', { d: msg('common.length', { v: s.minCells * gsd, unit: u }) }) : '',
+        })
+      : E('dropNone')
+  const shape = E('shape', { heights, lines, drop })
   const result = onMap
-    ? `The lines go on the 2D map as a layer under Products${fmt ? `, and are downloaded as ${fmt}` : ''}.`
-    : `This DEM has no coordinate system, so the lines cannot go on the map: they are downloaded as ${fmt ?? 'GeoJSON'}.`
+    ? E('onMap', { fmt: FORMAT[s.format] ?? 'none' })
+    : E('noCrs', { fmt: FORMAT[s.format] ?? 'GeoJSON' })
   return { levels: levelsLine, shape, result }
 }
 
 // The steps' short facts for Contour Lines' step chain (≤ SHORT_MAX characters).
-export function contoursShorts(s, { interval = 0, levels = 0, max = Infinity, unit = 'units', onMap = false } = {}) {
+export function contoursShorts(s, { interval = 0, levels = 0, max = Infinity, unit = null, onMap = false } = {}) {
   return {
-    levels: levels > max ? 'too many levels' : `${plural(levels, 'level')} · every ${interval} ${unit}`,
-    shape: `${s.generalize > 0 ? `σ ${s.generalize}` : 'raw'} · ${plural(s.smooth, 'pass', 'passes')}`,
-    result: onMap
-      ? `map layer${s.format !== 'none' ? ` + ${s.format === 'dxf' ? 'DXF' : 'GeoJSON'}` : ''}`
-      : s.format === 'dxf'
-        ? 'DXF'
-        : 'GeoJSON',
+    levels: levels > max ? S('tooMany') : S('levels', { n: levels, interval, unit: unit ?? msg('common.units') }),
+    shape: s.generalize > 0 ? S('shapeSmoothed', { g: s.generalize, n: s.smooth }) : S('shapeRaw', { n: s.smooth }),
+    result: onMap ? S('mapLayer', { fmt: FORMAT[s.format] ?? 'none' }) : (FORMAT[s.format] ?? 'GeoJSON'),
   }
 }

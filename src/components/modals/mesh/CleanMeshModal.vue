@@ -16,6 +16,7 @@ import { useSourcePick, meshOptionLabel } from '../../../composables/useSourcePi
 import { CLEAN_MESH_DEFAULTS } from '../../../core/defaults.user.js'
 import { cleanMeshEffects, cleanMeshShorts } from '../../../core/stepEffects/cleanMesh.js'
 import { withShorts } from '../../../core/stepEffects/format.js'
+import { t } from '../../../composables/useI18n.js'
 
 // Clean Mesh (Tools ▸ Mesh ▾) — the post-Poisson cleanup chain from
 // core/products/meshEdit.js `cleanMesh`. Non-destructive: adds a NEW mesh.
@@ -37,16 +38,26 @@ const has = (id) => settings.value.methods.includes(id)
 // Run stays disabled while a field of a chosen step is blank or out of range.
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    minFraction: { label: 'Smaller than', min: 0, max: 1, when: has('components') },
-    minTriangles: { label: 'Or fewer than', min: 0, integer: true, when: has('components') },
-    maxEdgeFactor: { label: 'Longer than', min: 1.5, when: has('longEdges') },
+    minFraction: { label: { key: 'cleanMesh.field.minFraction' }, min: 0, max: 1, when: has('components') },
+    minTriangles: { label: { key: 'cleanMesh.field.minTriangles' }, min: 0, integer: true, when: has('components') },
+    maxEdgeFactor: { label: { key: 'cleanMesh.field.maxEdgeFactor' }, min: 1.5, when: has('longEdges') },
     maxHoleEdges: {
-      label: 'Up to',
+      label: { key: 'cleanMesh.field.maxHoleEdges' },
       min: 3,
       integer: true,
       when: has('holes') && settings.value.maxHoleEdges !== 0,
     },
   }),
+)
+// Why the run button is greyed out.
+const blocked = computed(() =>
+  !source.value
+    ? t('cleanMesh.disabled.noMesh')
+    : !settings.value.methods.length
+      ? t('cleanMesh.disabled.noStep')
+      : !numbers.value.valid
+        ? t('common.invalidNumbers', { fields: numbers.value.invalid.map((f) => f.label) })
+        : '',
 )
 const ORDER = CLEAN_MESH_DEFAULTS.methods
 function toggle(id) {
@@ -80,7 +91,7 @@ function run() {
       maxEdgeFactor: s.maxEdgeFactor,
       maxHoleEdges: s.maxHoleEdges > 0 ? s.maxHoleEdges : 0,
     },
-    name: `${source.value?.name ?? 'Mesh'} (cleaned)`,
+    name: t('cleanMesh.resultName', { name: source.value?.name ?? t('cleanMesh.source') }),
   })
 }
 
@@ -90,51 +101,52 @@ provideStepLayout('clean-mesh')
 </script>
 
 <template>
-  <ModalShell title="Clean Mesh" @close="emit('close')">
+  <ModalShell :title="t('cleanMesh.title')" @close="emit('close')">
     <template #actions>
       <SettingsPresetsMenu :dialog="dialog" />
     </template>
     <NoSourceWarn v-if="!meshes.length" kind="mesh" />
     <template v-else>
-      <SettingsGroup title="Source">
+      <SettingsGroup :title="t('common.source')">
         <SourcePicker
           id="clean-src"
           v-model="sourceId"
-          label="Mesh"
+          :label="t('cleanMesh.source')"
           :items="meshes"
           :option-label="meshOptionLabel"
-          hint="The result is a new mesh; this one is left untouched."
+          :hint="t('cleanMesh.sourceHint')"
         />
       </SettingsGroup>
 
-      <SettingsStep step="1" title="Weld duplicate vertices" :effect="effects.weld" :inactive="!has('weld')">
+      <SettingsStep step="1" :title="t('cleanMesh.step.weld')" :effect="effects.weld" :inactive="!has('weld')">
         <label class="checkbox-row"
-          ><input type="checkbox" class="checkbox" :checked="has('weld')" @change="toggle('weld')" /> Enabled</label
+          ><input type="checkbox" class="checkbox" :checked="has('weld')" @change="toggle('weld')" />
+          {{ t('common.enabled') }}</label
         >
       </SettingsStep>
 
       <SettingsStep
         step="2"
-        title="Remove small pieces"
+        :title="t('cleanMesh.step.pieces')"
         :effect="effects.pieces"
         :inactive="!has('components')"
         :more="(has('components') || has('longEdges') || (has('holes') && !fillAll)) && has('components') ? 2 : 0"
       >
         <label class="checkbox-row"
           ><input type="checkbox" class="checkbox" :checked="has('components')" @change="toggle('components')" />
-          Enabled</label
+          {{ t('common.enabled') }}</label
         >
 
         <template #tuning>
           <template v-if="(has('components') || has('longEdges') || (has('holes') && !fillAll)) && has('components')">
-            <SettingsField label-for="clean-frac" unit="× largest piece">
+            <SettingsField label-for="clean-frac" :unit="t('cleanMesh.field.minFractionUnit')">
               <template #label
                 ><FieldHelp
                   op="clean-mesh"
                   param="minFraction"
                   :value="settings.minFraction"
                   :default-value="CLEAN_MESH_DEFAULTS.minFraction"
-                  >Smaller than</FieldHelp
+                  >{{ t('cleanMesh.field.minFraction') }}</FieldHelp
                 ></template
               >
               <input
@@ -147,14 +159,14 @@ provideStepLayout('clean-mesh')
                 class="field-input"
               />
             </SettingsField>
-            <SettingsField label-for="clean-min" unit="triangles">
+            <SettingsField label-for="clean-min" :unit="t('cleanMesh.field.minTrianglesUnit')">
               <template #label
                 ><FieldHelp
                   op="clean-mesh"
                   param="minTriangles"
                   :value="settings.minTriangles"
                   :default-value="CLEAN_MESH_DEFAULTS.minTriangles"
-                  >Or fewer than</FieldHelp
+                  >{{ t('cleanMesh.field.minTriangles') }}</FieldHelp
                 ></template
               >
               <input
@@ -172,22 +184,22 @@ provideStepLayout('clean-mesh')
 
       <SettingsStep
         step="3"
-        title="Remove long-edge bridges"
+        :title="t('cleanMesh.step.bridges')"
         :effect="effects.bridges"
         :inactive="!has('longEdges')"
         :more="(has('components') || has('longEdges') || (has('holes') && !fillAll)) && has('longEdges') ? 1 : 0"
       >
         <label class="checkbox-row"
           ><input type="checkbox" class="checkbox" :checked="has('longEdges')" @change="toggle('longEdges')" />
-          Enabled</label
+          {{ t('common.enabled') }}</label
         >
 
         <template #tuning>
           <template v-if="(has('components') || has('longEdges') || (has('holes') && !fillAll)) && has('longEdges')">
             <SettingsField
               label-for="clean-edge"
-              unit="× median edge"
-              hint="Poisson stretches long thin triangles across gaps in the data. Lower removes more."
+              :unit="t('cleanMesh.field.maxEdgeFactorUnit')"
+              :hint="t('cleanMesh.field.maxEdgeFactorHint')"
             >
               <template #label
                 ><FieldHelp
@@ -195,7 +207,7 @@ provideStepLayout('clean-mesh')
                   param="maxEdgeFactor"
                   :value="settings.maxEdgeFactor"
                   :default-value="CLEAN_MESH_DEFAULTS.maxEdgeFactor"
-                  >Longer than</FieldHelp
+                  >{{ t('cleanMesh.field.maxEdgeFactor') }}</FieldHelp
                 ></template
               >
               <input
@@ -213,7 +225,7 @@ provideStepLayout('clean-mesh')
 
       <SettingsStep
         step="4"
-        title="Fill holes"
+        :title="t('cleanMesh.step.holes')"
         :effect="effects.holes"
         :inactive="!has('holes')"
         :more="
@@ -221,15 +233,14 @@ provideStepLayout('clean-mesh')
         "
       >
         <label class="checkbox-row"
-          ><input type="checkbox" class="checkbox" :checked="has('holes')" @change="toggle('holes')" /> Enabled</label
+          ><input type="checkbox" class="checkbox" :checked="has('holes')" @change="toggle('holes')" />
+          {{ t('common.enabled') }}</label
         >
         <template v-if="has('holes')">
-          <SettingsField
-            hint="Closes every opening, including an open surface's outer rim — for objects to 3D-print or measure volume, not for terrain."
-          >
+          <SettingsField :hint="t('cleanMesh.field.fillAllHint')">
             <label class="checkbox-row"
               ><input v-model="fillAll" type="checkbox" class="checkbox" />
-              <FieldHelp op="clean-mesh" param="fillAll">Close all holes (watertight)</FieldHelp></label
+              <FieldHelp op="clean-mesh" param="fillAll">{{ t('cleanMesh.field.fillAll') }}</FieldHelp></label
             >
           </SettingsField>
         </template>
@@ -238,14 +249,14 @@ provideStepLayout('clean-mesh')
           <template
             v-if="(has('components') || has('longEdges') || (has('holes') && !fillAll)) && has('holes') && !fillAll"
           >
-            <SettingsField label-for="clean-hole" unit="edges around the hole">
+            <SettingsField label-for="clean-hole" :unit="t('cleanMesh.field.maxHoleEdgesUnit')">
               <template #label
                 ><FieldHelp
                   op="clean-mesh"
                   param="maxHoleEdges"
                   :value="settings.maxHoleEdges"
                   :default-value="CLEAN_MESH_DEFAULTS.maxHoleEdges"
-                  >Up to</FieldHelp
+                  >{{ t('cleanMesh.field.maxHoleEdges') }}</FieldHelp
                 ></template
               >
               <input
@@ -261,15 +272,10 @@ provideStepLayout('clean-mesh')
         </template>
       </SettingsStep>
 
-      <SettingsStep
-        step="5"
-        title="Drop unused vertices and flat triangles"
-        :effect="effects.compact"
-        :inactive="!has('compact')"
-      >
+      <SettingsStep step="5" :title="t('cleanMesh.step.compact')" :effect="effects.compact" :inactive="!has('compact')">
         <label class="checkbox-row"
           ><input type="checkbox" class="checkbox" :checked="has('compact')" @change="toggle('compact')" />
-          Enabled</label
+          {{ t('common.enabled') }}</label
         >
       </SettingsStep>
     </template>
@@ -277,20 +283,9 @@ provideStepLayout('clean-mesh')
     <template #footer>
       <ShowAdvancedSettings />
 
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button
-        class="btn btn-primary"
-        :disabled="!source || !settings.methods.length || !numbers.valid"
-        :title="
-          !source
-            ? 'No mesh yet: build one with Reconstruct ▸ Mesh, or import one'
-            : !settings.methods.length
-              ? 'Turn on at least one clean-up step'
-              : numbers.reason || null
-        "
-        @click="run"
-      >
-        Clean
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!!blocked" :title="blocked || null" @click="run">
+        {{ t('cleanMesh.run') }}
       </button>
     </template>
   </ModalShell>

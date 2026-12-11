@@ -18,6 +18,7 @@ import { withShorts } from '../../../core/stepEffects/format.js'
 import { estimateSpacing } from '../../../core/products/cloudEdit.js'
 import { anyCloudBounds, isStreamed } from '../../../core/lod/streamed.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
+import { t } from '../../../composables/useI18n.js'
 
 // Align to Reference (Tools ▸ Point Cloud ▾) — ICP, point-to-plane where the
 // reference has normals (core/products/icp.js `icpAlign`). It REFINES: the
@@ -43,7 +44,7 @@ const {
   item: reference,
   options: refChoices,
 } = useSourcePick(() => props.references, { exclude: sourceId })
-const unitLabel = computed(() => (source.value?.imported ? 'file units' : 'model units'))
+const unitLabel = computed(() => t(source.value?.imported ? 'alignIcp.unit.file' : 'alignIcp.unit.model'))
 // A streamed source's from its octree's box (it is aligned on a sample, but the
 // radius stays the whole cloud's, as the store sets it).
 const autoRadius = computed(() =>
@@ -53,10 +54,20 @@ const autoRadius = computed(() =>
 // own min/max/step). A radius of 0 is auto; blank is not.
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    maxDistance: { label: 'Search radius', min: 0 },
-    maxIterations: { label: 'Iterations', min: 1, max: 200, integer: true },
-    sampleCount: { label: 'Sample points', min: 1000, integer: true },
+    maxDistance: { label: { key: 'alignIcp.field.radius' }, min: 0 },
+    maxIterations: { label: { key: 'alignIcp.field.iterations' }, min: 1, max: 200, integer: true },
+    sampleCount: { label: { key: 'alignIcp.field.sample' }, min: 1000, integer: true },
   }),
+)
+// Why the run button is greyed out.
+const blocked = computed(() =>
+  !source.value
+    ? t('alignIcp.disabled.noCloud')
+    : !reference.value
+      ? t('alignIcp.disabled.noReference')
+      : !numbers.value.valid
+        ? t('common.invalidNumbers', { fields: numbers.value.invalid.map((f) => f.label) })
+        : '',
 )
 // What each step does (core/stepEffects/alignIcp.js).
 const effects = computed(() =>
@@ -89,9 +100,9 @@ function run() {
       sampleCount: s.sampleCount,
       pointToPlane: !!s.pointToPlane,
       estimateScale: !!s.estimateScale,
-      unitLabel: unitLabel.value,
+      fileUnits: !!source.value?.imported,
     },
-    name: `${source.value?.name ?? 'Cloud'} (aligned)`,
+    name: t('alignIcp.resultName', { name: source.value?.name ?? '' }),
   })
 }
 
@@ -101,37 +112,35 @@ provideStepLayout('align-icp')
 </script>
 
 <template>
-  <ModalShell title="Align to Reference (ICP)" @close="emit('close')">
+  <ModalShell :title="t('alignIcp.title')" @close="emit('close')">
     <template #actions>
       <SettingsPresetsMenu :dialog="dialog" />
     </template>
-    <WarnBox v-if="!clouds.length || !refChoices.length"
-      >ICP needs a dense cloud to move and another cloud or a mesh to align it to.</WarnBox
-    >
+    <WarnBox v-if="!clouds.length || !refChoices.length">{{ t('alignIcp.noInputs') }}</WarnBox>
     <template v-else>
-      <SettingsGroup title="Source">
+      <SettingsGroup :title="t('common.source')">
         <SourcePicker
           id="icp-src"
           v-model="sourceId"
-          label="Move"
+          :label="t('alignIcp.source.move')"
           :items="clouds"
-          hint="This cloud is aligned; a new aligned copy is added."
+          :hint="t('alignIcp.source.moveHint')"
         />
         <SourcePicker
           id="icp-ref"
           v-model="referenceId"
-          label="Onto"
+          :label="t('alignIcp.source.onto')"
           :items="refChoices"
           :option-label="referenceOptionLabel"
-          hint="The reference stays where it is."
+          :hint="t('alignIcp.source.ontoHint')"
         />
       </SettingsGroup>
 
-      <SettingsStep step="1" title="Pair up points" :effect="effects.pair" :more="1">
+      <SettingsStep step="1" :title="t('alignIcp.step.pair')" :effect="effects.pair" :more="1">
         <SettingsField
           label-for="icp-radius"
           :unit="unitLabel"
-          :hint="`0 = auto (${autoRadius.toPrecision(3)}, ten point spacings). Must exceed the current misalignment.`"
+          :hint="t('alignIcp.field.radiusHint', { r: autoRadius })"
         >
           <template #label
             ><FieldHelp
@@ -139,7 +148,7 @@ provideStepLayout('align-icp')
               param="maxDistance"
               :value="settings.maxDistance"
               :default-value="ICP_DEFAULTS.maxDistance"
-              >Search radius</FieldHelp
+              >{{ t('alignIcp.field.radius') }}</FieldHelp
             ></template
           >
           <input
@@ -154,14 +163,14 @@ provideStepLayout('align-icp')
         </SettingsField>
 
         <template #tuning>
-          <SettingsField label-for="icp-n" hint="Points of the moving cloud used per iteration.">
+          <SettingsField label-for="icp-n" :hint="t('alignIcp.field.sampleHint')">
             <template #label
               ><FieldHelp
                 op="align-icp"
                 param="sampleCount"
                 :value="settings.sampleCount"
                 :default-value="ICP_DEFAULTS.sampleCount"
-                >Sample points</FieldHelp
+                >{{ t('alignIcp.field.sample') }}</FieldHelp
               ></template
             >
             <input
@@ -176,10 +185,8 @@ provideStepLayout('align-icp')
           </SettingsField>
         </template>
       </SettingsStep>
-      <SettingsStep step="2" title="Solve the motion" :effect="effects.solve" :more="2">
-        <SettingsField
-          hint="For clouds from different sensors or reconstructions with a scale mismatch. Point-to-point constrains scale better on flat scenes."
-        >
+      <SettingsStep step="2" :title="t('alignIcp.step.solve')" :effect="effects.solve" :more="2">
+        <SettingsField :hint="t('alignIcp.field.scaleHint')">
           <label class="checkbox-row"
             ><input v-model="settings.estimateScale" type="checkbox" class="checkbox" />
             <FieldHelp
@@ -187,7 +194,7 @@ provideStepLayout('align-icp')
               param="estimateScale"
               :value="settings.estimateScale"
               :default-value="ICP_DEFAULTS.estimateScale"
-              >Also fit scale</FieldHelp
+              >{{ t('alignIcp.field.scale') }}</FieldHelp
             ></label
           >
         </SettingsField>
@@ -200,7 +207,7 @@ provideStepLayout('align-icp')
                 param="maxIterations"
                 :value="settings.maxIterations"
                 :default-value="ICP_DEFAULTS.maxIterations"
-                >Iterations</FieldHelp
+                >{{ t('alignIcp.field.iterations') }}</FieldHelp
               ></template
             >
             <input
@@ -222,7 +229,7 @@ provideStepLayout('align-icp')
                 param="pointToPlane"
                 :value="settings.pointToPlane"
                 :default-value="ICP_DEFAULTS.pointToPlane"
-                >Point-to-plane (when the reference has normals)</FieldHelp
+                >{{ t('alignIcp.field.pointToPlane') }}</FieldHelp
               ></label
             >
           </SettingsField>
@@ -232,14 +239,9 @@ provideStepLayout('align-icp')
     <template #footer>
       <ShowAdvancedSettings />
 
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button
-        class="btn btn-primary"
-        :disabled="!source || !reference || !numbers.valid"
-        :title="numbers.reason"
-        @click="run"
-      >
-        Align
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!!blocked" :title="blocked || null" @click="run">
+        {{ t('alignIcp.run') }}
       </button>
     </template>
   </ModalShell>

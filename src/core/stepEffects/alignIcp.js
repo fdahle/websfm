@@ -1,41 +1,51 @@
 // What each step of Align to Reference does (AlignIcpModal.vue): pair points with
 // their nearest reference point, then solve the motion, iterating
-// (core/products/icp.js `icpAlign`).
-import { fmtCount, fmtLength } from './format.js'
-
+// (core/products/icp.js `icpAlign`). Messages from core/i18n/<lang>/alignIcp.js.
+import { msg } from '../i18n/msg.js'
 import { STREAMED_ICP_SAMPLE_POINTS } from '../lod/streamed.js'
 
-// project: { sourceName, radius (the auto radius when 0), unit, planar (the
-//   reference has normals or is a mesh), streamedPoints (the source's count when it is
-//   streamed: aligned on a sample, store ▸ cloudEdits.js) }
+const length = (v, unit) => msg('common.length', { v, unit: unit ?? msg('common.units') })
+
+// project: { sourceName, autoRadius (the radius used when the setting is 0), unit (the
+//   length unit's word, or a message), planar (the reference has normals or is a mesh),
+//   streamedPoints (the source's count when it is streamed: aligned on a sample, store ▸
+//   cloudEdits.js) }
 export function alignIcpEffects(
   s,
-  { sourceName = 'the cloud', autoRadius = 0, unit = 'units', planar = false, streamedPoints = 0 } = {},
+  { sourceName = '', autoRadius = 0, unit = null, planar = false, streamedPoints = 0 } = {},
 ) {
-  const r = s.maxDistance > 0 ? s.maxDistance : autoRadius
-  const pair =
-    `${fmtCount(s.sampleCount)} points of "${sourceName}" are paired with the nearest reference point within ` +
-    `${r > 0 ? fmtLength(r, unit) : 'ten point spacings'}${s.maxDistance > 0 ? '' : ' (auto)'}; farther pairs are ignored.` +
-    (streamedPoints > 0
-      ? ` The cloud is streamed: they come from a sample of up to ${fmtCount(STREAMED_ICP_SAMPLE_POINTS)} of its ` +
-        `points, and all ${fmtCount(streamedPoints)} move into a new streamed cloud.`
-      : '')
-  const how = !s.pointToPlane
-    ? 'point-to-point'
-    : planar
-      ? 'point-to-plane'
-      : "point-to-plane (the reference's normals estimated where it is matched)"
-  const solve =
-    `Rotation, translation${s.estimateScale ? ' and scale' : ''} are solved ${how}, up to ${s.maxIterations} ` +
-    `iterations; a converged run stops early.`
+  const auto = !(s.maxDistance > 0)
+  const r = auto ? autoRadius : s.maxDistance
+  const pair = msg('alignIcp.effect.pair', {
+    n: s.sampleCount,
+    name: sourceName,
+    r: r > 0 ? length(r, unit) : msg('alignIcp.effect.tenSpacings'),
+    auto: String(auto),
+    streamed:
+      streamedPoints > 0
+        ? msg('alignIcp.effect.streamed', { sample: STREAMED_ICP_SAMPLE_POINTS, n: streamedPoints })
+        : '',
+  })
+  const solve = msg('alignIcp.effect.solve', {
+    scale: String(!!s.estimateScale),
+    how: !s.pointToPlane ? 'point' : planar ? 'plane' : 'estimated',
+    it: s.maxIterations,
+  })
   return { pair, solve }
 }
 
 // The steps' short facts for Align to Reference's step chain (≤ SHORT_MAX characters).
-export function alignIcpShorts(s, { autoRadius = 0, unit = 'units' } = {}) {
+export function alignIcpShorts(s, { autoRadius = 0, unit = null } = {}) {
   const r = s.maxDistance > 0 ? s.maxDistance : autoRadius
   return {
-    pair: `${fmtCount(s.sampleCount)} pts${r > 0 ? ` · ≤ ${fmtLength(r, unit)}` : ''}`,
-    solve: `${s.pointToPlane ? 'point-to-plane' : 'point-to-point'}${s.estimateScale ? ' + scale' : ''} · ≤ ${s.maxIterations} it`,
+    pair:
+      r > 0
+        ? msg('alignIcp.short.pairWithin', { n: s.sampleCount, r: length(r, unit) })
+        : msg('alignIcp.short.pair', { n: s.sampleCount }),
+    solve: msg('alignIcp.short.solve', {
+      plane: String(!!s.pointToPlane),
+      scale: String(!!s.estimateScale),
+      it: s.maxIterations,
+    }),
   }
 }
