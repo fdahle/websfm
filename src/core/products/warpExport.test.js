@@ -181,3 +181,128 @@ describe('warpRaster (export a DEM in another CRS)', () => {
     ).rejects.toThrow(/contains the North Pole/)
   })
 })
+
+describe('warpRaster (export a DEM or orthophoto at another cell size)', () => {
+  const ops = makeExportOps()
+  const logs = []
+  const emit = (type, [m]) => type === 'log' && logs.push(m)
+  const sameCrs = (extra) => [{ kind: 'dem', geo, tags: { epsg: 32632, geographic: false }, ...extra }]
+  const read = async (blob) => {
+    const image = await (await fromBlob(blob)).getImage(0)
+    return { image, z: (await image.readRasters({ samples: [0], interleave: false }))[0] }
+  }
+
+  it('writes the coarser grid in its own CRS, on the plane, from an overview', async () => {
+    logs.length = 0
+    const { result } = await ops.warpRaster(sameCrs({ file: await demCog(planeData()), gsd: 20 }), { emit })
+    expect(result).toMatchObject({ width: 150, height: 100, gsd: 20, originX: geo.originX, originY: geo.originY })
+    const { image, z } = await read(result.blob)
+    expect(image.getGeoKeys().ProjectedCSTypeGeoKey).toBe(32632)
+    expect(image.getResolution()[0]).toBe(20)
+    for (const [c, r] of [
+      [10, 10],
+      [75, 50],
+      [140, 90],
+    ]) {
+      const x = geo.originX + (c + 0.5) * 20,
+        y = geo.originY - (r + 0.5) * 20
+      expect(z[r * result.width + c]).toBeCloseTo(zAt(x, y), 3)
+    }
+    // Output cells exactly four source cells wide: overview 2's cells, sampled bilinearly.
+    expect(logs.at(-1)).toMatch(/resampled, 150 × 100 px .*\(bilinear, read from overview 2/)
+  })
+
+  // ±1 in a checkerboard of 5 m cells.
+  const board = () =>
+    Float32Array.from({ length: geo.width * geo.height }, (_, i) =>
+      ((i % geo.width) + Math.floor(i / geo.width)) % 2 ? 1 : -1,
+    )
+
+  it('averages the cells each new one covers; Nearest keeps every value as measured', async () => {
+    const file = await demCog(board())
+    // Five source cells to one: overview 2 (4 × 4 means), averaged over 1.25 of its cells.
+    const avg = await read((await ops.warpRaster(sameCrs({ file, gsd: 25 }), { emit })).result.blob)
+    const near = await read(
+      (await ops.warpRaster(sameCrs({ file, gsd: 25, resampling: 'nearest' }), { emit })).result.blob,
+    )
+    const i = 8 * 24 + 12
+    expect(Math.abs(avg.z[i])).toBeLessThan(1e-6)
+    expect(Math.abs(near.z[i])).toBe(1)
+    expect(new Set(near.z)).toEqual(new Set([1, -1]))
+    // A plane in memory has no overview: the mean over each output cell does the work. Its
+    // centre lands on a source cell (a point sample: ±1); the mean of the bilinear surface
+    // over five by five cells is ±0.1 along each axis, ±0.01 in all.
+    const plane = await read(
+      (await ops.warpRaster(sameCrs({ plane: { data: board() }, gsd: 25 }), { emit })).result.blob,
+    )
+    expect(Math.abs(plane.z[i])).toBeCloseTo(0.01, 6)
+  })
+
+  it('resamples a plane held in memory, and a raster in a local frame, untagged', async () => {
+    const { result } = await ops.warpRaster(
+      [{ kind: 'dem', geo, plane: { data: planeData() }, gsd: 12.5, tags: { epsg: null, geographic: false } }],
+      { emit },
+    )
+    expect(result).toMatchObject({ width: 240, height: 160 })
+    const { image, z } = await read(result.blob)
+    expect(image.getGeoKeys().GTModelTypeGeoKey).toBe(32767)
+    const c = 100,
+      r = 80
+    expect(z[r * 240 + c]).toBeCloseTo(zAt(geo.originX + (c + 0.5) * 12.5, geo.originY - (r + 0.5) * 12.5), 3)
+  })
+
+  it('interpolates a finer grid', async () => {
+    const { result } = await ops.warpRaster(sameCrs({ plane: { data: planeData() }, gsd: 2.5 }), { emit })
+    const { z } = await read(result.blob)
+    const c = 600,
+      r = 300
+    expect(z[r * result.width + c]).toBeCloseTo(zAt(geo.originX + (c + 0.5) * 2.5, geo.originY - (r + 0.5) * 2.5), 3)
+  })
+
+  it('refuses a cell size that makes a side too long', async () => {
+    await expect(ops.warpRaster(sameCrs({ plane: { data: planeData() }, gsd: 0.01 }), { emit })).rejects.toThrow(
+      /choose a larger cell size/,
+    )
+  })
+
+  it('writes an orthophoto at a coarser cell size with its colours averaged', async () => {
+    const w = 300,
+      h = 200,
+      rgba = new Uint8ClampedArray(w * h * 4)
+    for (let i = 0; i < w * h; i++) rgba.set(i % 2 ? [0, 0, 240, 255] : [240, 0, 0, 255], i * 4)
+    const b = createCogBuilder(
+      {
+        width: w,
+        height: h,
+        tileSize: 256,
+        ArrayType: Uint8ClampedArray,
+        samples: [0, 1, 2, 3].map(() => ({ bits: 8, format: 1 })),
+        photometric: 2,
+        extraSamples: [2],
+        pixelScale: [5, 5, 0],
+        tiepoint: [0, 0, 0, geo.originX, geo.originY, 0],
+        geoKeys: geoKeysForEpsg(32632, false),
+      },
+      { blockSize: 512, compress: deflate },
+    )
+    await b.addBlock({ col0: 0, row0: 0, width: w, height: h, data: rgba })
+    const file = new Blob((await b.finish()).parts, { type: 'image/tiff' })
+    const { result } = await ops.warpRaster(
+      [
+        {
+          kind: 'ortho',
+          file,
+          geo: { width: w, height: h, gsd: 5, originX: geo.originX, originY: geo.originY },
+          gsd: 15,
+          tags: { epsg: 32632, geographic: false },
+        },
+      ],
+      { emit },
+    )
+    expect(result).toMatchObject({ width: 100, height: 67 })
+    const image = await (await fromBlob(result.blob)).getImage(0)
+    const px = await image.readRasters({ interleave: true })
+    const mid = (30 * result.width + 50) * 4
+    expect([...px.subarray(mid, mid + 4)]).toEqual([120, 0, 120, 255])
+  })
+})

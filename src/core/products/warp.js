@@ -1,7 +1,8 @@
-// Reprojecting a raster into another CRS — pure: the caller supplies the two point
-// transforms (proj4 in the export worker, workers/ops/export.js warpRaster), so this
-// module never loads a CRS. Used to export a DEM or orthophoto in a CRS other than the
-// one it was built in (plan-dense-past-one-tab P5).
+// Resampling a raster onto another grid — into another CRS, at another cell size, or
+// both — pure: the caller supplies the two point transforms (proj4 in the export worker,
+// workers/ops/export.js warpRaster; the identity for a cell size alone), so this module
+// never loads a CRS. Used to export a DEM or orthophoto in a CRS or at a cell size other
+// than the one it was built in (plan-dense-past-one-tab P5).
 //
 // Grids are pixel-is-area, as every computed raster: cell (col, row) covers
 // [originX + col·gsd, originX + (col+1)·gsd] × [originY − (row+1)·gsd, originY − row·gsd],
@@ -144,9 +145,174 @@ function latticeCoords(exact, w, h, s, tol) {
   return { sx, sy }
 }
 
+/** The output grid of a raster resampled in its own CRS at cell size `gsd` (0 = its own):
+ *  the same top-left corner, and as many cells as cover its extent (the last row and
+ *  column may reach past it). → { width, height, gsd, originX, originY } */
+export function regridGeometry(src, gsd = 0) {
+  const g = gsd > 0 ? gsd : src.gsd
+  // A cell size that divides the extent exactly must not gain a column to rounding.
+  const span = (n) => Math.max(1, Math.ceil((n * src.gsd) / g - 1e-9))
+  return { width: span(src.width), height: span(src.height), gsd: g, originX: src.originX, originY: src.originY }
+}
+
+/** Which of a COG's levels to read for output cells `ratio` times the size of level 0's:
+ *  the coarsest whose cells are no larger than the output's, so every output cell still
+ *  covers at least one of them. `levels`: each level's { width, height }, level 0 first.
+ *  A level halved by the WebSfM builders (floor of half) has cells exactly 2^L as large;
+ *  any other is taken as covering the same extent. → { level, scale } (cell size / level 0's) */
+export function overviewForRatio(levels, ratio) {
+  const { width: W, height: H } = levels[0]
+  let best = { level: 0, scale: 1 }
+  for (let L = 1; L < levels.length; L++) {
+    const { width: w, height: h } = levels[L]
+    let scale
+    if (w === Math.max(1, W >> L) && h === Math.max(1, H >> L)) scale = 2 ** L
+    else {
+      const sx = W / w,
+        sy = H / h
+      if (Math.abs(sx - sy) > 1e-3 * sx) continue
+      scale = sx
+    }
+    if (scale <= ratio * (1 + 1e-9) && scale > best.scale) best = { level: L, scale }
+  }
+  return best
+}
+
+/** Each output cell's footprint in source pixels along the source's columns (`fu`) and
+ *  rows (`fv`): the box around the parallelogram it maps onto, from its neighbours'
+ *  positions in the `w` × `h` block (central differences, one-sided at the block's
+ *  edges). `fallback` stands in where a neighbour is missing or off the CRS's domain.
+ *  → { fu, fv, scale, reach }: `scale` the largest side of a square of the same area (a
+ *  turned cell is no coarser), `reach` the largest box side. */
+export function warpFootprints(sx, sy, w, h, fallback = 1) {
+  const n = w * h
+  const fu = new Float32Array(n),
+    fv = new Float32Array(n)
+  let scale = 0,
+    reach = 0
+  const diff = (arr, i, d, k, len) => {
+    const lo = k > 0 ? i - d : i,
+      hi = k < len - 1 ? i + d : i
+    return hi === lo ? NaN : (arr[hi] - arr[lo]) / ((hi - lo) / d)
+  }
+  for (let r = 0; r < h; r++)
+    for (let c = 0; c < w; c++) {
+      const i = r * w + c
+      const uc = diff(sx, i, 1, c, w),
+        ur = diff(sx, i, w, r, h),
+        vc = diff(sy, i, 1, c, w),
+        vr = diff(sy, i, w, r, h)
+      const a = Math.abs(uc) + Math.abs(ur),
+        b = Math.abs(vc) + Math.abs(vr)
+      const ok = Number.isFinite(a) && a > 0 && Number.isFinite(b) && b > 0
+      fu[i] = ok ? a : fallback
+      fv[i] = ok ? b : fallback
+      const det = Math.sqrt(Math.abs(uc * vr - ur * vc))
+      const s = ok && Number.isFinite(det) ? det : fallback
+      if (s > scale) scale = s
+      if (fu[i] > reach) reach = fu[i]
+      if (fv[i] > reach) reach = fv[i]
+    }
+  return { fu, fv, scale, reach }
+}
+
+// Output cells coarser than the source's: each is the mean of the source's bilinear
+// surface over the output cell's footprint, a box `f` source cells wide (bilinear's
+// kernel convolved with the box, as gdalwarp widens its kernels when it downsamples).
+// A plane stays on its plane, and the weights over all cells sum to one. Cells off the
+// source or empty count as uncovered: an output cell is empty when they hold half its
+// weight or more, so the raster's outline stays where it was.
+// The integral of bilinear's unit tent up to `t`.
+const tentCdf = (t) => (t <= -1 ? 0 : t <= 0 ? ((1 + t) * (1 + t)) / 2 : t < 1 ? 1 - ((1 - t) * (1 - t)) / 2 : 1)
+// Source cell `c`'s weight in a box `f` wide centred on `u`.
+const boxWeight = (c, u, f) => (tentCdf(u + f / 2 - c) - tentCdf(u - f / 2 - c)) / f
+function boxSpan(u, f, n) {
+  const half = f / 2 + 1
+  return { c0: Math.max(0, Math.floor(u - half) + 1), c1: Math.min(n - 1, Math.ceil(u + half) - 1) }
+}
+/** The source cells beyond its footprint's box an output cell's mean reaches. */
+export const boxPad = (reach) => Math.ceil(reach / 2) + 1
+
+/** Sample a window of a Float32 height source (NaN = nodata; `ww` × `wh`, its top-left at
+ *  source pixel `x0`, `y0`) as the mean over each output cell's footprint, into `out`.
+ *  `fu`, `fv`: warpFootprints'. */
+export function sampleHeightsFiltered(data, ww, wh, x0, y0, sx, sy, fu, fv, out) {
+  const wx = [],
+    wy = []
+  for (let i = 0; i < sx.length; i++) {
+    out[i] = NaN
+    const u = sx[i] - x0,
+      v = sy[i] - y0
+    if (!Number.isFinite(u) || !Number.isFinite(v)) continue
+    const cu = boxSpan(u, fu[i], ww),
+      cv = boxSpan(v, fv[i], wh)
+    for (let c = cu.c0; c <= cu.c1; c++) wx[c - cu.c0] = boxWeight(c, u, fu[i])
+    for (let r = cv.c0; r <= cv.c1; r++) wy[r - cv.c0] = boxWeight(r, v, fv[i])
+    let acc = 0,
+      cov = 0
+    for (let r = cv.c0; r <= cv.c1; r++) {
+      const y = wy[r - cv.c0]
+      if (y <= 0) continue
+      const row = r * ww
+      for (let c = cu.c0; c <= cu.c1; c++) {
+        const wgt = wx[c - cu.c0] * y
+        const z = data[row + c]
+        if (wgt > 0 && Number.isFinite(z)) {
+          acc += wgt * z
+          cov += wgt
+        }
+      }
+    }
+    if (cov >= 0.5) out[i] = acc / cov
+  }
+}
+
+/** The same for an RGBA source with a straight alpha band (0 = empty), into `out` (RGBA):
+ *  the colour is the weighted mean of the opaque cells, opaque where they hold at least
+ *  half the weight, else transparent. */
+export function sampleRgbaFiltered(data, ww, wh, x0, y0, sx, sy, fu, fv, out) {
+  const wx = [],
+    wy = []
+  for (let i = 0; i < sx.length; i++) {
+    const o = i * 4
+    out[o] = out[o + 1] = out[o + 2] = out[o + 3] = 0
+    const u = sx[i] - x0,
+      v = sy[i] - y0
+    if (!Number.isFinite(u) || !Number.isFinite(v)) continue
+    const cu = boxSpan(u, fu[i], ww),
+      cv = boxSpan(v, fv[i], wh)
+    for (let c = cu.c0; c <= cu.c1; c++) wx[c - cu.c0] = boxWeight(c, u, fu[i])
+    for (let r = cv.c0; r <= cv.c1; r++) wy[r - cv.c0] = boxWeight(r, v, fv[i])
+    let r0 = 0,
+      g0 = 0,
+      b0 = 0,
+      cov = 0
+    for (let r = cv.c0; r <= cv.c1; r++) {
+      const y = wy[r - cv.c0]
+      if (y <= 0) continue
+      for (let c = cu.c0; c <= cu.c1; c++) {
+        const wgt = wx[c - cu.c0] * y
+        const k = (r * ww + c) * 4
+        if (wgt <= 0 || !data[k + 3]) continue
+        r0 += wgt * data[k]
+        g0 += wgt * data[k + 1]
+        b0 += wgt * data[k + 2]
+        cov += wgt
+      }
+    }
+    if (cov >= 0.5) {
+      out[o] = r0 / cov
+      out[o + 1] = g0 / cov
+      out[o + 2] = b0 / cov
+      out[o + 3] = 255
+    }
+  }
+}
+
 /** The source window [x0, x1) × [y0, y1) the positions reach (with the bilinear
- *  neighbour), clipped to the source; null when they reach none of it. */
-export function sourceWindow(sx, sy, src) {
+ *  neighbour, or `pad` cells around each), clipped to the source; null when they reach
+ *  none of it. */
+export function sourceWindow(sx, sy, src, pad = 0) {
   let x0 = Infinity,
     x1 = -Infinity,
     y0 = Infinity,
@@ -154,19 +320,20 @@ export function sourceWindow(sx, sy, src) {
   for (let i = 0; i < sx.length; i++) {
     const u = sx[i],
       v = sy[i]
-    if (!(u >= -0.5 && v >= -0.5 && u <= src.width - 0.5 && v <= src.height - 0.5)) continue
+    if (!(u >= -0.5 - pad && v >= -0.5 - pad && u <= src.width - 0.5 + pad && v <= src.height - 0.5 + pad)) continue
     if (u < x0) x0 = u
     if (u > x1) x1 = u
     if (v < y0) y0 = v
     if (v > y1) y1 = v
   }
   if (x0 > x1) return null
-  return {
-    x0: Math.max(0, Math.floor(x0)),
-    y0: Math.max(0, Math.floor(y0)),
-    x1: Math.min(src.width, Math.floor(x1) + 2),
-    y1: Math.min(src.height, Math.floor(y1) + 2),
+  const win = {
+    x0: Math.max(0, Math.floor(x0 - pad)),
+    y0: Math.max(0, Math.floor(y0 - pad)),
+    x1: Math.min(src.width, Math.floor(x1 + pad) + 2),
+    y1: Math.min(src.height, Math.floor(y1 + pad) + 2),
   }
+  return win.x0 < win.x1 && win.y0 < win.y1 ? win : null
 }
 
 /** Sample a window of an RGBA source (`data`, `ww` × `wh`, its top-left at source pixel

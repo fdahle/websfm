@@ -10,6 +10,8 @@ import FieldHelp from '../../guide/FieldHelp.vue'
 import CrsPicker from '../../controls/CrsPicker.vue'
 import { EXPORT_DEFAULTS } from '../../../core/defaults.user.js'
 import { MAX_ORTHO_IMAGE_CELLS } from '../../../core/products/exporters.js'
+import { MAX_RASTER_SIDE } from '../../../core/products/rasterSize.js'
+import { regridGeometry } from '../../../core/products/warp.js'
 import { defaultTiling, singleTileFits } from '../../../core/products/tiles3d.js'
 import { defaultExportName } from '../../../core/exportNames.js'
 import FileNameField from '../ui/FileNameField.vue'
@@ -32,9 +34,10 @@ const props = defineProps({
   // A user orientation (Tools ▸ Model ▾ ▸ Orient model) exists → the export can be
   // levelled, re-origined and turned. Combines with scale; a georeference outranks it.
   hasOrientation: { type: Boolean, default: false },
-  // The orthophoto's cell count: a PNG/JPEG is made whole through a canvas, so one
-  // beyond MAX_ORTHO_IMAGE_CELLS is offered greyed, with the reason.
-  orthoCells: { type: Number, default: 0 },
+  // DEM / ortho: the full-resolution grid it was built on, { width, height, gsd, unit }
+  // (unit: its CRS's, for the Cell size field), or null. An orthophoto PNG/JPEG is made
+  // whole through a canvas, so one beyond MAX_ORTHO_IMAGE_CELLS needs a coarser cell size.
+  rasterGrid: { type: Object, default: null },
   // The one cloud a sidebar "Download…" aimed the dialog at (its name), or '' for
   // the ribbon's "the selected cloud, else the first".
   subject: { type: String, default: '' },
@@ -103,13 +106,16 @@ const FORMATS = {
 // A catalogue text that only some formats or kinds have: '' where there is none.
 const optional = (key, params) => (key in CATALOGS.en ? t(key, params) : '')
 
-const imageTooLarge = computed(() => props.kind === 'ortho' && props.orthoCells > MAX_ORTHO_IMAGE_CELLS)
-// Why a format is offered greyed ('' when it is not): KML needs a CRS to convert from,
-// and an orthophoto PNG/JPEG is made whole through a canvas.
+// An orthophoto too large for a PNG/JPEG at full resolution: a coarser cell size fits it.
+const imageTooLarge = computed(
+  () =>
+    props.kind === 'ortho' &&
+    !!props.rasterGrid &&
+    props.rasterGrid.width * props.rasterGrid.height > MAX_ORTHO_IMAGE_CELLS,
+)
+// Why a format is offered greyed ('' when it is not): KML needs a CRS to convert from.
 function unavailable(value) {
   if (props.kind === 'vectors' && value === 'kml' && !props.projectCrs) return t('export.unavailable.needsCrs')
-  if (imageTooLarge.value && (value === 'png' || value === 'jpeg'))
-    return t('export.unavailable.tooLarge', { side: Math.sqrt(MAX_ORTHO_IMAGE_CELLS) })
   return ''
 }
 const cfg = computed(() => ({
@@ -120,7 +126,10 @@ const cfg = computed(() => ({
     return {
       value,
       label: t(`${base}.label`),
-      blurb: optional(`${base}.blurb`),
+      blurb:
+        imageTooLarge.value && (value === 'png' || value === 'jpeg')
+          ? t('export.raster.tooLargeBlurb')
+          : optional(`${base}.blurb`),
       hint: optional(`${base}.hint`),
       why: unavailable(value),
     }
@@ -220,24 +229,64 @@ function run() {
     })
     return
   }
-  // A raster reprojected only when another CRS is picked, and it differs from its own.
-  const reproject =
-    (props.kind === 'dem' || props.kind === 'ortho') &&
-    isTiff.value &&
-    props.rasterCrs &&
-    settings.value.rasterCrs === 'other' &&
-    outputCrs.value &&
-    outputCrs.value !== props.rasterCrs
-  emit('run', { ...settings.value, outputCrs: reproject ? outputCrs.value : null })
+  // A raster reprojected only when another CRS is picked, and it differs from its own;
+  // resampled only when its cell size is another than as built.
+  const reproject = reprojecting.value && outputCrs.value && outputCrs.value !== props.rasterCrs
+  emit('run', {
+    ...settings.value,
+    outputCrs: reproject ? outputCrs.value : null,
+    cellSize: cellChanged.value ? settings.value.cellSize : null,
+  })
 }
 
 // The CRS a reprojected DEM / ortho is written in (the picker resolves its definition).
 const outputCrs = ref(props.rasterCrs || 'EPSG:4326')
-const isRaster = computed(() => props.kind === 'dem' || props.kind === 'ortho')
-// A reprojected copy is always a DEFLATE COG with NaN nodata: those fields don't apply.
-const reprojecting = computed(
-  () => isRaster.value && isTiff.value && !!props.rasterCrs && settings.value.rasterCrs === 'other',
-)
+// The formats a DEM / ortho can be written in on another grid (another CRS, another cell
+// size): the others (hillshade PNG, support layer, web map tiles) are as built.
+const GRID_FORMATS = { dem: ['geotiff', 'cog', 'asc'], ortho: ['geotiff', 'cog', 'png', 'jpeg'] }
+const gridShown = computed(() => (GRID_FORMATS[props.kind] ?? []).includes(settings.value.format))
+const reprojecting = computed(() => gridShown.value && !!props.rasterCrs && settings.value.rasterCrs === 'other')
+// A cell size other than as built (0 is as built; so is the built one typed in).
+const cellChanged = computed(() => {
+  const c = settings.value.cellSize,
+    g = props.rasterGrid?.gsd
+  if (!gridShown.value || !(typeof c === 'number' && c > 0)) return false
+  return reprojecting.value || !(g > 0) || Math.abs(c - g) > 1e-9 * g
+})
+// A copy on another grid is resampled into a COG: a TIFF of it is always a DEFLATE COG
+// with NaN nodata (or an alpha band), so those fields don't apply.
+const regriddedTiff = computed(() => isTiff.value && (reprojecting.value || cellChanged.value))
+// The size the file will have, when the dialog can tell: in the raster's own CRS. A
+// reprojected copy's is known only in the worker (at the same ground cell size, about
+// the size it has now).
+const outGrid = computed(() => {
+  const g = props.rasterGrid
+  if (!g || reprojecting.value) return null
+  return regridGeometry({ ...g, originX: 0, originY: 0 }, cellChanged.value ? settings.value.cellSize : 0)
+})
+// Why the grid cannot be written ('' when it can): past the longest side a raster may
+// have, or an orthophoto image past what a canvas holds.
+const gridProblem = computed(() => {
+  const o = outGrid.value ?? (cellChanged.value ? null : props.rasterGrid)
+  if (!gridShown.value || !o) return ''
+  if (Math.max(o.width, o.height) > MAX_RASTER_SIDE)
+    return t('export.raster.tooManyCells', { w: o.width, h: o.height, side: MAX_RASTER_SIDE })
+  const image = props.kind === 'ortho' && (settings.value.format === 'png' || settings.value.format === 'jpeg')
+  if (image && o.width * o.height > MAX_ORTHO_IMAGE_CELLS) {
+    // The cell size that brings the image down to the canvas's limit.
+    const g = props.rasterGrid
+    const min = g.gsd * Math.sqrt((g.width * g.height) / MAX_ORTHO_IMAGE_CELLS)
+    return t('export.raster.imageTooLarge', { w: o.width, h: o.height, cell: min, unit: g.unit })
+  }
+  return ''
+})
+// The Grid step's line: the size the file will have.
+const gridEffect = computed(() => {
+  const o = outGrid.value
+  if (!gridShown.value) return ''
+  if (!o) return t('export.raster.gridReprojected')
+  return t('export.raster.gridSize', { w: o.width, h: o.height, cell: o.gsd, unit: props.rasterGrid.unit })
+})
 const rasterOp = computed(() => (props.kind === 'dem' ? 'dem' : 'orthophoto'))
 // The name an export without a typed File name gets (the same function names the file).
 const defaultName = computed(() =>
@@ -254,7 +303,7 @@ const defaultName = computed(() =>
 const orthoAlphaApplies = computed(
   () =>
     props.kind === 'ortho' &&
-    (settings.value.format === 'png' || (settings.value.format === 'geotiff' && !reprojecting.value)),
+    (settings.value.format === 'png' || (settings.value.format === 'geotiff' && !regriddedTiff.value)),
 )
 const orthoNodataApplies = computed(
   () =>
@@ -283,10 +332,10 @@ const optionsShown = computed(() => {
     case 'colmap':
       return f === 'workspace'
     case 'dem':
-      return !reprojecting.value && f !== 'png'
+      return !regriddedTiff.value && f !== 'png'
     case 'ortho':
       return (
-        (isTiff.value && !isCog.value && !reprojecting.value) ||
+        (isTiff.value && !isCog.value && !regriddedTiff.value) ||
         orthoAlphaApplies.value ||
         orthoNodataApplies.value ||
         isWebTiles.value ||
@@ -341,14 +390,16 @@ const numbers = computed(() => {
     },
     nodata: {
       label: k('export.raster.nodata'),
-      when: props.kind === 'dem' && s.format !== 'png' && s.format !== 'support' && !reprojecting.value,
+      when: props.kind === 'dem' && s.format !== 'png' && s.format !== 'support' && !regriddedTiff.value,
     },
+    cellSize: { label: k('export.raster.cellSize'), min: 0, when: gridShown.value },
     orthoNodata: { label: k('export.raster.nodata'), min: 0, max: 255, integer: true, when: orthoNodataApplies.value },
   })
 })
 const runBlocked = computed(
   () =>
     iiifProblem.value ||
+    (numbers.value.valid && gridProblem.value) ||
     (numbers.value.valid
       ? null
       : t('common.invalidNumbers', {
@@ -357,12 +408,11 @@ const runBlocked = computed(
 )
 
 const optionsTitle = computed(() => optional(`export.step.options.${props.kind}`) || t('export.step.options.other'))
-const crsShown = computed(() => isRaster.value && isTiff.value)
 const stepNo = computed(() => {
   let n = 1
   const options = optionsShown.value ? ++n : 0
-  const crs = crsShown.value ? ++n : 0
-  return { options, crs, file: n + 1 }
+  const grid = gridShown.value ? ++n : 0
+  return { options, grid, file: n + 1 }
 })
 const hasSource = computed(
   () => hasChoices.value || !!props.subject || props.kind === 'poses' || props.kind === 'sensors',
@@ -680,7 +730,7 @@ watch(
       <template v-else-if="kind === 'dem'">
         <!-- The hillshade PNG is a rendered preview, the support layer a percentage: no elevation cells to flag. -->
         <SettingsField
-          v-if="settings.format !== 'png' && settings.format !== 'support' && !reprojecting"
+          v-if="settings.format !== 'png' && settings.format !== 'support' && !regriddedTiff"
           :label="t('export.raster.nodata')"
           label-for="nodata"
           :hint="t('export.raster.nodataHint')"
@@ -688,7 +738,7 @@ watch(
           <input id="nodata" v-model.number="settings.nodata" type="number" step="any" class="field-input" />
         </SettingsField>
         <SettingsField
-          v-if="(isTiff || settings.format === 'support') && !reprojecting"
+          v-if="(isTiff || settings.format === 'support') && !regriddedTiff"
           :label="t('export.raster.compression')"
           label-for="comp"
         >
@@ -722,7 +772,7 @@ watch(
       <template v-else-if="kind === 'ortho'">
         <!-- The COG export is the stored file itself, always DEFLATE. -->
         <SettingsField
-          v-if="isTiff && !isCog && !reprojecting"
+          v-if="isTiff && !isCog && !regriddedTiff"
           :label="t('export.raster.compression')"
           label-for="ocomp"
         >
@@ -875,8 +925,9 @@ watch(
       </template>
     </SettingsStep>
 
-    <!-- DEM / ortho GeoTIFF in another CRS: warped block by block in the export worker. -->
-    <SettingsStep v-if="crsShown" :step="stepNo.crs" :title="t('export.step.crs')">
+    <!-- DEM / ortho on another grid (another CRS, another cell size): resampled block by
+         block in the export worker. -->
+    <SettingsStep v-if="gridShown" :step="stepNo.grid" :title="t('export.step.grid')" :effect="gridEffect">
       <SettingsField label-for="rcrs" :hint="t(rasterCrs ? 'export.raster.crsHint' : 'export.raster.localHint')">
         <template #label
           ><FieldHelp :op="rasterOp" param="rasterCrs">{{ t('export.raster.crs') }}</FieldHelp></template
@@ -890,24 +941,53 @@ watch(
           </option>
         </select>
       </SettingsField>
-      <template v-if="rasterCrs && settings.rasterCrs === 'other'">
-        <div class="field"><CrsPicker v-model="outputCrs" /></div>
-        <SettingsField
-          label-for="rresamp"
-          :hint="t(kind === 'dem' ? 'export.raster.resamplingDem' : 'export.raster.resamplingOrtho')"
+      <div v-if="rasterCrs && settings.rasterCrs === 'other'" class="field"><CrsPicker v-model="outputCrs" /></div>
+      <SettingsField
+        label-for="rcell"
+        :hint="
+          gridProblem ||
+          (reprojecting
+            ? t('export.raster.cellHintReprojected', { crs: outputCrs })
+            : rasterGrid
+              ? t('export.raster.cellHint', { cell: rasterGrid.gsd, unit: rasterGrid.unit })
+              : '')
+        "
+      >
+        <template #label
+          ><FieldHelp
+            :op="rasterOp"
+            param="cellSize"
+            :value="settings.cellSize"
+            :default-value="EXPORT_DEFAULTS.cellSize"
+            >{{ t('export.raster.cellSize') }}</FieldHelp
+          ></template
         >
-          <template #label
-            ><FieldHelp :op="rasterOp" param="resampling">{{ t('export.raster.resampling') }}</FieldHelp></template
-          >
-          <select id="rresamp" v-model="settings.resampling" class="field-input field-select">
-            <option value="bilinear">{{ t('export.raster.bilinear') }}</option>
-            <option value="nearest">{{ t('export.raster.nearest') }}</option>
-          </select>
-        </SettingsField>
-        <p class="field-hint">
-          {{ t(kind === 'dem' ? 'export.raster.reprojectedDem' : 'export.raster.reprojectedOrtho') }}
-        </p>
-      </template>
+        <input
+          id="rcell"
+          v-model.number="settings.cellSize"
+          type="number"
+          min="0"
+          step="any"
+          :aria-invalid="numbers.bad.cellSize || !!gridProblem || null"
+          class="field-input"
+        />
+      </SettingsField>
+      <SettingsField
+        v-if="reprojecting || cellChanged"
+        label-for="rresamp"
+        :hint="t(kind === 'dem' ? 'export.raster.resamplingDem' : 'export.raster.resamplingOrtho')"
+      >
+        <template #label
+          ><FieldHelp :op="rasterOp" param="resampling">{{ t('export.raster.resampling') }}</FieldHelp></template
+        >
+        <select id="rresamp" v-model="settings.resampling" class="field-input field-select">
+          <option value="bilinear">{{ t('export.raster.bilinear') }}</option>
+          <option value="nearest">{{ t('export.raster.nearest') }}</option>
+        </select>
+      </SettingsField>
+      <p v-if="regriddedTiff" class="field-hint">
+        {{ t(kind === 'dem' ? 'export.raster.regriddedDem' : 'export.raster.regriddedOrtho') }}
+      </p>
     </SettingsStep>
 
     <SettingsStep :step="stepNo.file" :title="t('export.step.file')">

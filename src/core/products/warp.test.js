@@ -1,6 +1,17 @@
 import { describe, it, expect } from 'vitest'
 import proj4 from 'proj4'
-import { warpGrid, warpSourceCoords, sourceWindow, sampleHeightsWarp, sampleRgbaWarp } from './warp.js'
+import {
+  warpGrid,
+  warpSourceCoords,
+  sourceWindow,
+  sampleHeightsWarp,
+  sampleRgbaWarp,
+  regridGeometry,
+  overviewForRatio,
+  warpFootprints,
+  sampleHeightsFiltered,
+  sampleRgbaFiltered,
+} from './warp.js'
 
 const UTM32 = '+proj=utm +zone=32 +datum=WGS84 +units=m +no_defs'
 const UTM33 = '+proj=utm +zone=33 +datum=WGS84 +units=m +no_defs'
@@ -118,5 +129,128 @@ describe('raster warp', () => {
     const out = { width: 64, height: 64, gsd: 1, originX: 0, originY: 64 }
     const { step } = warpSourceCoords(out, s, swirl, 0, 0, 64, 64, { step: 16, tol: 0.1 })
     expect(step).toBeLessThan(16)
+  })
+})
+
+describe('resampling at another cell size', () => {
+  const ident = (x, y) => [x, y]
+  // A 40 × 30 grid at 1 m: the source positions of the output cells of `out`, whole.
+  const src = { width: 40, height: 30, gsd: 1, originX: 100, originY: 200 }
+  const positions = (out) => warpSourceCoords(out, src, ident, 0, 0, out.width, out.height)
+
+  it('keeps the corner and covers the extent, with no column lost or gained to rounding', () => {
+    expect(regridGeometry(src, 4)).toEqual({ width: 10, height: 8, gsd: 4, originX: 100, originY: 200 })
+    expect(regridGeometry(src, 3)).toMatchObject({ width: 14, height: 10 })
+    expect(regridGeometry(src, 0)).toMatchObject({ width: 40, height: 30, gsd: 1 })
+    expect(regridGeometry({ ...src, gsd: 0.1 }, 0.2)).toMatchObject({ width: 20, height: 15 })
+  })
+
+  it('reads the coarsest overview whose cells are no larger than the output cells', () => {
+    const levels = [
+      { width: 1001, height: 601 },
+      { width: 500, height: 300 },
+      { width: 250, height: 150 },
+      { width: 125, height: 75 },
+    ]
+    expect(overviewForRatio(levels, 1)).toEqual({ level: 0, scale: 1 })
+    expect(overviewForRatio(levels, 1.9)).toEqual({ level: 0, scale: 1 })
+    expect(overviewForRatio(levels, 2)).toEqual({ level: 1, scale: 2 })
+    expect(overviewForRatio(levels, 7.5)).toEqual({ level: 2, scale: 4 })
+    expect(overviewForRatio(levels, 100)).toEqual({ level: 3, scale: 8 })
+    // Not halved the WebSfM way: taken as covering the same extent.
+    expect(
+      overviewForRatio(
+        [
+          { width: 1000, height: 600 },
+          { width: 334, height: 200 },
+        ],
+        3.1,
+      ).level,
+    ).toBe(0)
+    expect(
+      overviewForRatio(
+        [
+          { width: 999, height: 600 },
+          { width: 333, height: 200 },
+        ],
+        3.1,
+      ),
+    ).toEqual({
+      level: 1,
+      scale: 3,
+    })
+  })
+
+  it('measures footprints: a coarser grid by its ratio, a turned one as no coarser', () => {
+    const out = regridGeometry(src, 3)
+    const { sx, sy } = positions(out)
+    const f = warpFootprints(sx, sy, out.width, out.height)
+    expect(f.fu[out.width + 1]).toBeCloseTo(3, 9)
+    expect(f.fv[out.width + 1]).toBeCloseTo(3, 9)
+    expect(f.scale).toBeCloseTo(3, 9)
+    // Turned by 45° at the same cell size: the box is √2 wide, the area unchanged.
+    const c = Math.SQRT1_2
+    const turned = warpFootprints(
+      Float64Array.from({ length: 9 }, (_, i) => (i % 3) * c - Math.floor(i / 3) * c),
+      Float64Array.from({ length: 9 }, (_, i) => (i % 3) * c + Math.floor(i / 3) * c),
+      3,
+      3,
+    )
+    expect(turned.scale).toBeCloseTo(1, 9)
+    expect(turned.reach).toBeCloseTo(Math.SQRT2, 6)
+  })
+
+  // Heights with one value per source cell, sampled whole onto `out`.
+  function filtered(out, data) {
+    const { sx, sy } = positions(out)
+    const f = warpFootprints(sx, sy, out.width, out.height)
+    const z = new Float32Array(out.width * out.height)
+    sampleHeightsFiltered(data, src.width, src.height, 0, 0, sx, sy, f.fu, f.fv, z)
+    return z
+  }
+
+  it('averages a checkerboard to its mean where point sampling keeps ±1', () => {
+    const board = Float32Array.from({ length: 40 * 30 }, (_, i) => (((i % 40) + Math.floor(i / 40)) % 2 ? 1 : -1))
+    const out = regridGeometry(src, 4)
+    const z = filtered(out, board)
+    // An inner cell, away from the outline.
+    for (const i of [out.width + 1, 3 * out.width + 5]) expect(Math.abs(z[i])).toBeLessThan(1e-6)
+    const { sx, sy } = positions(out)
+    const point = new Float32Array(out.width * out.height)
+    sampleHeightsWarp(board, src.width, src.height, 0, 0, sx, sy, point, { nearest: true })
+    expect(Math.abs(point[out.width + 1])).toBe(1)
+  })
+
+  it('keeps a sloping plane on its plane, and its outline where it was', () => {
+    const plane = Float32Array.from({ length: 40 * 30 }, (_, i) => 0.5 * (i % 40) - 0.25 * Math.floor(i / 40) + 10)
+    const out = regridGeometry(src, 5)
+    const z = filtered(out, plane)
+    for (let r = 1; r < out.height - 1; r++)
+      for (let c = 1; c < out.width - 1; c++) {
+        // The output cell's centre in source pixels: 5c + 2 along, 5r + 2 down.
+        expect(z[r * out.width + c]).toBeCloseTo(0.5 * (5 * c + 2) - 0.25 * (5 * r + 2) + 10, 4)
+      }
+    // Empty on the left half of the source: output cells mostly over it are empty.
+    const half = Float32Array.from(plane, (v, i) => (i % 40 < 20 ? NaN : v))
+    const zh = filtered(out, half)
+    expect(zh[out.width * 2 + 2]).toBeNaN() // source columns 10–14
+    expect(Number.isFinite(zh[out.width * 2 + 5])).toBe(true) // source columns 25–29
+  })
+
+  it('averages colours over the opaque pixels, transparent where most are empty', () => {
+    const rgba = new Uint8ClampedArray(40 * 30 * 4)
+    for (let i = 0; i < 40 * 30; i++) {
+      const col = i % 40
+      // Red and blue stripes a pixel wide; the left quarter empty.
+      if (col >= 10) rgba.set(col % 2 ? [0, 0, 200, 255] : [200, 0, 0, 255], i * 4)
+    }
+    const out = regridGeometry(src, 4)
+    const { sx, sy } = positions(out)
+    const f = warpFootprints(sx, sy, out.width, out.height)
+    const px = new Uint8ClampedArray(out.width * out.height * 4)
+    sampleRgbaFiltered(rgba, src.width, src.height, 0, 0, sx, sy, f.fu, f.fv, px)
+    const at = (r, c) => [...px.subarray((r * out.width + c) * 4, (r * out.width + c) * 4 + 4)]
+    expect(at(3, 6)).toEqual([100, 0, 100, 255])
+    expect(at(3, 0)).toEqual([0, 0, 0, 0])
   })
 })

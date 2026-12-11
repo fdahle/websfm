@@ -187,7 +187,6 @@ export default {
   // A format offered greyed, with why.
   unavailable: {
     needsCrs: 'needs a project CRS',
-    tooLarge: 'too large (at most {side, number}² px); use a GeoTIFF',
   },
   // Apply the model's frame to what is written (point cloud, mesh, estimated poses).
   frame: {
@@ -199,7 +198,7 @@ export default {
   step: {
     format: 'Format',
     file: 'File',
-    crs: 'Coordinate system',
+    grid: 'Grid',
     // The kind's own settings.
     options: {
       allmaps: 'IIIF images',
@@ -305,6 +304,7 @@ export default {
     tileWebp: 'WebP — small, transparent (newer viewers)',
     jpegQuality: 'JPEG quality: {q, number, ::.00}',
     tileQuality: 'Tile quality: {q, number, ::.00}',
+    tooLargeBlurb: 'too large at full resolution: set a coarser cell size',
     crs: 'Coordinate system',
     crsHint: 'Another CRS writes a reprojected copy; the product itself stays as built.',
     localHint: 'A raster in the local frame has no CRS to reproject from.',
@@ -314,12 +314,27 @@ export default {
     resampling: 'Resampling',
     bilinear: 'Bilinear',
     nearest: 'Nearest',
-    resamplingDem: 'Bilinear interpolates heights; Nearest keeps every value as measured.',
-    resamplingOrtho: 'Bilinear is smoother; Nearest keeps every pixel as it was.',
-    reprojectedDem:
-      'Written as a Cloud-Optimized GeoTIFF (DEFLATE, nodata NaN) at the same ground cell size. Heights keep their ' +
-      'vertical datum: only the horizontal CRS changes.',
-    reprojectedOrtho: 'Written as a Cloud-Optimized GeoTIFF (DEFLATE) at the same ground cell size.',
+    resamplingDem:
+      'Bilinear interpolates heights, and averages the cells each new one covers when they get coarser; Nearest ' +
+      'keeps every value as measured.',
+    resamplingOrtho:
+      'Bilinear is smoother, and averages the pixels each new one covers when they get coarser; Nearest keeps every ' +
+      'pixel as it was.',
+    cellSize: 'Cell size',
+    cellHint: '0 keeps the cells as built ({cell, number, ::@###} {unit}). Larger cells make a smaller file.',
+    cellHintReprojected: 'In the units of {crs}; 0 keeps the ground size of the cells as built.',
+    gridSize: '{w, number} × {h, number} px at {cell, number, ::@###} {unit}',
+    gridReprojected: 'Reprojected at the cell size you set, else at the ground size of the cells as built.',
+    tooManyCells:
+      'At this cell size the file would be {w, number} × {h, number} px, past the {side, number} px a raster may ' +
+      'have on a side: choose a larger cell size',
+    imageTooLarge:
+      '{w, number} × {h, number} px is too large for an image: choose a cell size of at least ' +
+      '{cell, number, ::@###} {unit}, or a GeoTIFF',
+    regriddedDem:
+      'Written as a Cloud-Optimized GeoTIFF (DEFLATE, nodata NaN). Heights keep their vertical datum: only the ' +
+      'horizontal grid changes.',
+    regriddedOrtho: 'Written as a Cloud-Optimized GeoTIFF (DEFLATE, with an alpha band).',
   },
   measurements: {
     coordinates: 'Coordinates',

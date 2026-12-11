@@ -548,9 +548,11 @@ export const EXPORT_DEFAULTS = {
   // bands with empty pixels at `orthoNodata` (0–255; a JPEG always uses it).
   orthoAlpha: true,
   orthoNodata: 0,
-  // DEM/ortho GeoTIFF in another CRS (core/products/warp.js): 'product' = as built,
-  // 'other' = reprojected to the CRS picked in the dialog; how cells are resampled.
+  // DEM/ortho on another grid (core/products/warp.js): 'product' = as built, 'other' =
+  // reprojected to the CRS picked in the dialog; the cell size in the output CRS's units
+  // (0 = as built); how cells are resampled.
   rasterCrs: 'product', // 'product' | 'other'
+  cellSize: 0,
   resampling: 'bilinear', // 'bilinear' | 'nearest'
   // Saved measurements as GeoJSON (core/products/measurementExport.js): 'project' =
   // the project CRS in the legacy `crs` member, heights kept; 'wgs84' = RFC 7946.

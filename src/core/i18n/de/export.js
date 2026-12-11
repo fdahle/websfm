@@ -185,7 +185,6 @@ export default {
   },
   unavailable: {
     needsCrs: 'braucht ein Projekt-CRS',
-    tooLarge: 'zu groß (höchstens {side, number}² px); nehmen Sie ein GeoTIFF',
   },
   frame: {
     georef: 'Georeferenzieren (ins Projekt-CRS transformieren)',
@@ -196,7 +195,7 @@ export default {
   step: {
     format: 'Format',
     file: 'Datei',
-    crs: 'Koordinatensystem',
+    grid: 'Raster',
     options: {
       allmaps: 'IIIF-Bilder',
       tiles3d: 'Kacheln',
@@ -302,6 +301,7 @@ export default {
     tileWebp: 'WebP — klein, transparent (neuere Viewer)',
     jpegQuality: 'JPEG-Qualität: {q, number, ::.00}',
     tileQuality: 'Kachelqualität: {q, number, ::.00}',
+    tooLargeBlurb: 'in voller Auflösung zu groß: wählen Sie eine gröbere Zellgröße',
     crs: 'Koordinatensystem',
     crsHint: 'Ein anderes CRS schreibt eine umprojizierte Kopie; das Produkt selbst bleibt, wie es erstellt wurde.',
     localHint: 'Ein Raster im lokalen Rahmen hat kein CRS, aus dem umprojiziert werden kann.',
@@ -311,12 +311,28 @@ export default {
     resampling: 'Resampling',
     bilinear: 'Bilinear',
     nearest: 'Nächster Nachbar',
-    resamplingDem: 'Bilinear interpoliert Höhen; Nächster Nachbar behält jeden Wert wie gemessen.',
-    resamplingOrtho: 'Bilinear ist glatter; Nächster Nachbar behält jedes Pixel, wie es war.',
-    reprojectedDem:
-      'Als Cloud-Optimized GeoTIFF geschrieben (DEFLATE, NODATA NaN) mit derselben Bodenzellgröße. Höhen behalten ' +
-      'ihr Höhendatum: nur das horizontale CRS ändert sich.',
-    reprojectedOrtho: 'Als Cloud-Optimized GeoTIFF geschrieben (DEFLATE) mit derselben Bodenzellgröße.',
+    resamplingDem:
+      'Bilinear interpoliert Höhen und mittelt die überdeckten Zellen, wenn die Zellen gröber werden; Nächster ' +
+      'Nachbar behält jeden Wert wie gemessen.',
+    resamplingOrtho:
+      'Bilinear ist glatter und mittelt die überdeckten Pixel, wenn sie gröber werden; Nächster Nachbar behält jedes ' +
+      'Pixel, wie es war.',
+    cellSize: 'Zellgröße',
+    cellHint:
+      '0 behält die Zellen wie erstellt ({cell, number, ::@###} {unit}). Größere Zellen ergeben eine kleinere Datei.',
+    cellHintReprojected: 'In den Einheiten von {crs}; 0 behält die Bodengröße der Zellen wie erstellt.',
+    gridSize: '{w, number} × {h, number} px zu {cell, number, ::@###} {unit}',
+    gridReprojected: 'Umprojiziert mit der eingegebenen Zellgröße, sonst mit der Bodengröße der Zellen wie erstellt.',
+    tooManyCells:
+      'Mit dieser Zellgröße hätte die Datei {w, number} × {h, number} px, mehr als die {side, number} px, die ein ' +
+      'Raster pro Seite haben darf: wählen Sie eine größere Zellgröße',
+    imageTooLarge:
+      '{w, number} × {h, number} px sind zu groß für ein Bild: wählen Sie eine Zellgröße von mindestens ' +
+      '{cell, number, ::@###} {unit} oder ein GeoTIFF',
+    regriddedDem:
+      'Als Cloud-Optimized GeoTIFF geschrieben (DEFLATE, NODATA NaN). Höhen behalten ihr Höhendatum: nur das ' +
+      'horizontale Raster ändert sich.',
+    regriddedOrtho: 'Als Cloud-Optimized GeoTIFF geschrieben (DEFLATE, mit Alphakanal).',
   },
   measurements: {
     coordinates: 'Koordinaten',

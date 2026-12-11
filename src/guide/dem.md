@@ -159,15 +159,24 @@ volume is too small: fill holes first or redraw.
 
 ## Export coordinate system
 <!-- param: rasterCrs default: As built -->
-**As built** writes the DEM in its own CRS. **Another CRS…** writes a reprojected
-Cloud-Optimized GeoTIFF in the [CRS](help:coordinate-reference-system) you pick, at the
-same cell size. Heights keep their [vertical datum](help:vertical-datum). A Local DEM
-cannot be reprojected.
+**As built** writes the DEM in its own CRS. **Another CRS…** writes a reprojected copy
+(GeoTIFF or ASCII grid) in the [CRS](help:coordinate-reference-system) you pick, at the
+same ground cell size unless you set one. Heights keep their
+[vertical datum](help:vertical-datum). A Local DEM cannot be reprojected.
+
+## Export cell size
+<!-- param: cellSize default: 0 -->
+The cell size of the exported file, in the units of its CRS; *0* keeps the cells as
+built. Set a larger one for a smaller file or a model that wants a coarser grid (a
+hydrological or flood model, a web viewer); each new cell is then the average of the
+heights it covers. A smaller one only interpolates: it adds no detail. The DEM itself
+stays as built.
 
 ## Export resampling
 <!-- param: resampling default: Bilinear -->
-How a reprojected copy samples heights. **Bilinear** interpolates; **Nearest** keeps
-every height as measured, for a DTM that must not be smoothed.
+How a reprojected or resized copy samples heights. **Bilinear** interpolates, and
+averages the cells under each new one when they get coarser; **Nearest** keeps every
+height as measured, for a DTM that must not be smoothed.
 
 ## Export measurements
 <!-- param: measurementCoords default: Project CRS -->

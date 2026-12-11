@@ -56,23 +56,36 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
     return info.crs
   }
 
-  // DEM → GeoTIFF (optional DEFLATE), ESRI ASCII grid, or hillshade PNG — each
-  // with a .prj sidecar carrying the CRS (real WKT where possible).
-  // A DEM / ortho GeoTIFF in another CRS (`outputCrs`): reprojected block by block in
-  // the export worker (workers/ops/export.js warpRaster) from the stored GeoTIFF, or a
-  // DEM's plane when it has none; always a DEFLATE COG. The product stays as built.
-  async function exportReprojected(kind, product, { outputCrs, resampling, fileName }) {
+  // A DEM / ortho on another grid: in another CRS (`outputCrs`), at another cell size
+  // (`cellSize`, in the output CRS's units), or both. Resampled block by block in the
+  // export worker (workers/ops/export.js warpRaster) from the stored GeoTIFF, or a DEM's
+  // plane when it has none, into a DEFLATE COG; the TIFF formats hand that file out, a
+  // DEM's ASCII grid and an orthophoto's PNG / JPEG are written from it in a second pass
+  // by the same workers as the product's own. The product stays as built.
+  async function exportRegridded(
+    kind,
+    product,
+    { format, outputCrs = null, cellSize = null, resampling, fileName, nodata, jpegQuality, orthoAlpha, orthoNodata },
+  ) {
     const info = crsInfo(product)
     const label = kind === 'dem' ? 'DEM' : 'Ortho'
-    if (!info.crs) {
+    if (outputCrs && !info.crs) {
       log(`${label} export: a raster in the local frame has no CRS to reproject from`, 'warn', 'Export')
       return
     }
-    await ensureProjection(info.crs)
-    await ensureProjection(outputCrs)
-    const fromDef = projDefinition(info.crs),
-      toDef = projDefinition(outputCrs)
-    if (!fromDef || !toDef) throw new Error(`no proj4 definition for ${fromDef ? outputCrs : info.crs}`)
+    const reproject = !!outputCrs && outputCrs !== info.crs
+    let from = null,
+      to = null
+    if (reproject) {
+      await ensureProjection(info.crs)
+      await ensureProjection(outputCrs)
+      const fromDef = projDefinition(info.crs),
+        toDef = projDefinition(outputCrs)
+      if (!fromDef || !toDef) throw new Error(`no proj4 definition for ${fromDef ? outputCrs : info.crs}`)
+      const epsg = Number(/^EPSG:(\d+)$/i.exec(outputCrs)?.[1]) || null
+      from = { code: info.crs, def: fromDef }
+      to = { code: outputCrs, def: toDef, epsg, geographic: isGeographic(outputCrs) }
+    }
     const blockDem = kind === 'dem' && product.cog
     const geo = blockDem
       ? {
@@ -98,43 +111,95 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
       plane = { data }
       transfer = [data.buffer]
     }
-    const epsg = Number(/^EPSG:(\d+)$/i.exec(outputCrs)?.[1]) || null
-    const { blob, width, height } = await workerWarpRaster(
+    const onLog = (m, l, c) => log(m, l, c ?? 'Export')
+    const out = await workerWarpRaster(
       {
         kind,
         file: product.cog ?? null,
         plane,
         geo,
+        gsd: cellSize > 0 ? cellSize : 0,
         resampling,
-        from: { code: info.crs, def: fromDef },
-        to: { code: outputCrs, def: toDef, epsg, geographic: isGeographic(outputCrs) },
+        from,
+        to,
+        tags: { epsg: info.code, geographic: info.geographic },
         // A DEM's heights keep their datum and unit (they are not converted): tag them so.
         vertical:
           kind === 'dem'
-            ? { datum: product.verticalDatum ?? null, unit: isGeographic(info.crs) ? 'm' : linearCrsUnit(info.crs) }
+            ? {
+                datum: product.verticalDatum ?? null,
+                unit: !info.crs ? null : isGeographic(info.crs) ? 'm' : linearCrsUnit(info.crs),
+              }
             : null,
       },
-      { transfer, onLog: (m, l, c) => log(m, l, c ?? 'Export') },
+      { transfer, onLog },
     )
-    const name = exportFileName(fileName, defaultExportName(kind, { base: projectBase(), crs: outputCrs }))
+    const { blob, width, height, gsd } = out
+    const crs = reproject ? outputCrs : info.crs
+    const outInfo = reproject ? { ...crsInfo({ crs: outputCrs }), geographic: isGeographic(outputCrs) } : info
+    const name = exportFileName(
+      fileName,
+      defaultExportName(kind, { format, base: projectBase(), crs: reproject ? outputCrs : null }),
+    )
+    const grid = `${width.toLocaleString('en')}×${height.toLocaleString('en')} at ${gsd.toPrecision(4)} per px`
+    const where = reproject ? `in ${outputCrs}, reprojected from ${info.crs}` : 'resampled'
+    if (kind === 'dem' && format === 'asc') {
+      const asc = await workerDemAscii(
+        {
+          dem: {
+            cog: blob,
+            originX: out.originX,
+            originY: out.originY,
+            fullGsd: gsd,
+            fullWidth: width,
+            fullHeight: height,
+          },
+          nodata,
+        },
+        { onLog },
+      )
+      downloadBlob(`${name}.asc`, asc, 'text/plain;charset=utf-8')
+      if (crs) downloadBlob(`${name}.prj`, await prjText(outInfo), 'text/plain;charset=utf-8')
+      log(`DEM export: ASCII grid, ${grid}, ${where}`, 'success', 'Export')
+      return
+    }
+    if (kind === 'ortho' && (format === 'png' || format === 'jpeg')) {
+      const jpeg = format === 'jpeg'
+      const ext = jpeg ? 'jpg' : 'png'
+      const { blob: image } = await exportOrthoFile(
+        { file: blob, format, quality: jpegQuality ?? 0.9, alpha: !jpeg && orthoAlpha, nodata: orthoNodata },
+        { onLog },
+      )
+      downloadBlob(`${name}.${ext}`, image)
+      downloadBlob(`${name}.wld`, rasterWorldFile(out), 'text/plain;charset=utf-8')
+      if (crs) downloadBlob(`${name}.${ext}.aux.xml`, rasterAuxXml(await prjText(outInfo)), 'application/xml')
+      log(`Ortho export: ${jpeg ? 'JPEG' : 'PNG'} + world file, ${grid}, ${where}`, 'success', 'Export')
+      return
+    }
     downloadBlob(`${name}.tif`, blob, 'image/tiff')
     log(
-      `${label} export: ${width}×${height} Cloud-Optimized GeoTIFF in ${outputCrs}, reprojected from ${info.crs}` +
+      `${label} export: Cloud-Optimized GeoTIFF, ${grid}, ${where}` +
         (kind === 'dem' ? ' (nodata NaN; heights keep their vertical datum)' : ''),
       'success',
       'Export',
     )
   }
 
+  // The formats written on a grid of their own (exportRegridded); the others (a DEM's
+  // hillshade PNG and support layer, an orthophoto's web map tiles) only as built.
+  const REGRID_FORMATS = { dem: ['geotiff', 'cog', 'asc'], ortho: ['geotiff', 'cog', 'png', 'jpeg'] }
+
   // `product`: the DEM to export (Download… on any one), else the main one.
+  // DEM → GeoTIFF (optional DEFLATE), ESRI ASCII grid, or hillshade PNG — each
+  // with a .prj sidecar carrying the CRS (real WKT where possible).
   async function doExportDem(
-    { format, nodata, compression, outputCrs = null, resampling = 'bilinear', fileName },
+    { format, nodata, compression, outputCrs = null, cellSize = null, resampling = 'bilinear', fileName },
     product = null,
   ) {
     const d = product ?? dem.value
     if (!d) return
-    if (outputCrs && (format === 'cog' || format === 'geotiff'))
-      return exportReprojected('dem', d, { outputCrs, resampling, fileName })
+    if ((outputCrs || cellSize > 0) && REGRID_FORMATS.dem.includes(format))
+      return exportRegridded('dem', d, { format, outputCrs, cellSize, resampling, fileName, nodata })
     const info = crsInfo(d)
     const name = exportFileName(fileName, defaultExportName('dem', { format, base: projectBase() }))
     if (format === 'support') {
@@ -285,6 +350,7 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
       orthoNodata = 0,
       tileFormat = 'png',
       outputCrs = null,
+      cellSize = null,
       resampling = 'bilinear',
       fileName,
     },
@@ -294,8 +360,17 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
     const o = product ?? ortho.value
     if (!o?.cog) return
     if (format === 'mbtiles' || format === 'xyz') return exportTiles(o, { format, tileFormat, jpegQuality, fileName })
-    if (outputCrs && (format === 'cog' || format === 'geotiff'))
-      return exportReprojected('ortho', o, { outputCrs, resampling, fileName })
+    if ((outputCrs || cellSize > 0) && REGRID_FORMATS.ortho.includes(format))
+      return exportRegridded('ortho', o, {
+        format,
+        outputCrs,
+        cellSize,
+        resampling,
+        fileName,
+        jpegQuality,
+        orthoAlpha,
+        orthoNodata,
+      })
     const info = crsInfo(o)
     const name = exportFileName(fileName, defaultExportName('ortho', { format, base: projectBase() }))
     if (format === 'cog') {

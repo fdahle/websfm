@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { fromArrayBuffer } from 'geotiff'
 
 // The DEM / Orthophoto dialogs' size field and readout (plan-dense-past-one-tab P4), and
-// a DEM exported in another CRS (P5), against the full app.
+// a DEM exported in another CRS (P5) and at another cell size, against the full app.
 
 async function download(page, click) {
   const pending = page.waitForEvent('download')
@@ -12,13 +12,12 @@ async function download(page, click) {
   return { name: d.suggestedFilename(), bytes: await readFile(await d.path()) }
 }
 
-test('the size readout, a long side in px, and a DEM exported in a neighbouring UTM zone', async ({ page }) => {
-  const errors = []
-  page.on('pageerror', (e) => errors.push(e.message))
+// A project in UTM 32 with a 300 × 200 DEM at 1 m near the zone 32 / 33 border, z = x/100
+// (a ramp).
+async function rampProject(page) {
   await page.goto('/')
   await page.getByRole('button', { name: 'Create project', exact: true }).click()
   await expect(page.locator('.loading-overlay')).toHaveCount(0)
-  // A 300 × 200 DEM at 1 m near the zone 32 / 33 border, z = x/100 (a ramp).
   await page.evaluate(async () => {
     const { useProjectsStore } = await import('/src/stores/useProjectsStore.js')
     const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
@@ -44,6 +43,22 @@ test('the size readout, a long side in px, and a DEM exported in a neighbouring 
       createdAt: 1,
     }
   })
+}
+
+async function openDemExport(page) {
+  await page
+    .getByRole('button', { name: /Products/ })
+    .first()
+    .click()
+  await page.locator('.item-name', { hasText: /^DEM$/ }).click({ button: 'right' })
+  await page.locator('.ctx-menu').getByRole('button', { name: 'Download…' }).click()
+  return page.getByRole('dialog', { name: 'Export DEM' })
+}
+
+test('the size readout, a long side in px, and a DEM exported in a neighbouring UTM zone', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await rampProject(page)
 
   // Build Orthophoto over the DEM: the readout is exact, and follows a long side in px.
   await page.evaluate(async () => {
@@ -59,13 +74,7 @@ test('the size readout, a long side in px, and a DEM exported in a neighbouring 
   await ortho.getByRole('button', { name: 'Cancel' }).click()
 
   // Export the DEM reprojected into UTM 33.
-  await page
-    .getByRole('button', { name: /Products/ })
-    .first()
-    .click()
-  await page.locator('.item-name', { hasText: /^DEM$/ }).click({ button: 'right' })
-  await page.locator('.ctx-menu').getByRole('button', { name: 'Download…' }).click()
-  const dlg = page.getByRole('dialog', { name: 'Export DEM' })
+  const dlg = await openDemExport(page)
   await dlg.getByRole('radiogroup', { name: 'Format' }).locator('[data-id="cog"]').click()
   await expect(dlg.getByLabel('Coordinate system')).toContainText('As built (EPSG:32632)')
   await dlg.getByLabel('Coordinate system').selectOption('other')
@@ -92,5 +101,28 @@ test('the size readout, a long side in px, and a DEM exported in a neighbouring 
   expect(z[mid]).toBeLessThan(1.7)
   expect(z[0]).toBeNaN()
 
+  expect(errors).toEqual([])
+})
+
+test('a DEM exported at a coarser cell size averages the cells each new one covers', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await rampProject(page)
+  const dlg = await openDemExport(page)
+  await dlg.getByRole('radiogroup', { name: 'Format' }).locator('[data-id="asc"]').click()
+  // As built: the readout gives the DEM's own grid, and no resampling is offered.
+  await expect(dlg.getByText('300 × 200 px at 1 m')).toBeVisible()
+  await expect(dlg.getByLabel('Resampling')).toHaveCount(0)
+  await dlg.getByLabel('Cell size').fill('5')
+  await expect(dlg.getByText('60 × 40 px at 5 m')).toBeVisible()
+  await expect(dlg.getByLabel('Resampling')).toHaveValue('bilinear')
+  await page.screenshot({ path: test.info().outputPath('export-cell-size.png') })
+  const asc = await download(page, () => dlg.getByRole('button', { name: 'Export', exact: true }).click())
+  expect(asc.name).toMatch(/\.asc$/)
+  const lines = asc.bytes.toString('utf8').trim().split('\n')
+  expect(lines.slice(0, 5)).toEqual(['ncols 60', 'nrows 40', 'xllcorner 690000', 'yllcorner 5340000', 'cellsize 5'])
+  // Inner cells: the mean of five source columns (c/100 each), (5c + 2)/100.
+  const row = lines[6 + 20].split(' ').map(Number)
+  for (const c of [1, 30, 58]) expect(row[c]).toBeCloseTo((5 * c + 2) / 100, 4)
   expect(errors).toEqual([])
 })

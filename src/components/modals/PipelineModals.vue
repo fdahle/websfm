@@ -61,6 +61,7 @@ import { useLog } from '../../composables/useLog.js'
 import { useDemCoregistration } from '../../composables/useDemCoregistration.js'
 import { isImageEnabled, disabledUuids } from '../../core/imageEnabled.js'
 import { smallDetection } from '../../core/stepEffects/match.js'
+import { rasterUnits } from '../../core/products/rasterUnits.js'
 const FindGcpsModal = defineAsyncComponent(() => import('./georef/FindGcpsModal.vue'))
 
 // The pipeline and Tools-tab dialogs, lifted out of App.vue: each opens from a
@@ -312,6 +313,19 @@ const exportRaster = computed(() =>
       ? (exportTargetProduct.value ?? ortho.value)
       : null,
 )
+// Its full-resolution grid and horizontal unit, for the export's Cell size (a DEM past
+// one plane holds its overview as its plane: its full grid is the stored COG's).
+const exportRasterGrid = computed(() => {
+  const r = exportRaster.value
+  if (!r) return null
+  const full = exportKind.value === 'dem' && r.cog && r.fullWidth
+  return {
+    width: full ? r.fullWidth : r.width,
+    height: full ? r.fullHeight : r.height,
+    gsd: full ? r.fullGsd : r.gsd,
+    unit: rasterUnits(r).horizontal,
+  }
+})
 // A tool dialog starts on the cloud/mesh the user has selected, when it fits.
 const toolInitialId = computed(() => reconstructionStore.selectedCloudId)
 // The mesh a mesh or 3D Tiles export writes: the dialog's Source (useExports picks
@@ -469,7 +483,7 @@ const exportingFootprints = computed(
       :has-georef="!!georef"
       :has-scale="scaleFitValid || georef?.crs === currentCrs"
       :has-orientation="reconstructionStore.orientationState.active"
-      :ortho-cells="exportRaster && exportKind === 'ortho' ? exportRaster.width * exportRaster.height : 0"
+      :raster-grid="exportRasterGrid"
       :subject="
         exportTargetCloud?.name ??
         exportTargetProduct?.name ??

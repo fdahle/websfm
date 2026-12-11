@@ -125,7 +125,8 @@ way, products built on the old one are kept and marked outdated.
 ## Export
 The orthophoto is stored as a Cloud-Optimized GeoTIFF, so the **COG** export is that
 file. **GeoTIFF** is one plain file; uncompressed it is limited to 4 GiB. **PNG** and
-**JPEG** (up to 8,192 pixels a side) come with a world file and an `.aux.xml` holding
+**JPEG** (up to 8,192 pixels a side; a larger orthophoto fits at a coarser
+**Cell size**) come with a world file and an `.aux.xml` holding
 the coordinate system, which QGIS and ArcGIS read; keep them beside the image. **MBTiles** and **XYZ tiles** cut it into Web Mercator map tiles, from the
 zoom that shows the whole area to the first one as fine as its pixels: MBTiles is one
 file for QGIS, QField or MapLibre (an offline field map), XYZ a zip of `{z}/{x}/{y}`
@@ -153,13 +154,22 @@ always uses it.
 ## Export coordinate system
 <!-- param: rasterCrs default: As built -->
 **As built** writes the orthophoto in its own CRS. **Another CRS…** writes a reprojected
-Cloud-Optimized GeoTIFF at the same cell size. A Local orthophoto cannot be
-reprojected.
+copy (GeoTIFF, PNG or JPEG) at the same ground cell size unless you set one. A Local
+orthophoto cannot be reprojected.
+
+## Export cell size
+<!-- param: cellSize default: 0 -->
+The pixel size of the exported file, in the units of its CRS; *0* keeps the pixels as
+built. Set a larger one for a smaller file, an overview for a report, or a PNG or JPEG
+of an orthophoto too large for one at full resolution; each new pixel is then the
+average of those it covers. A smaller one adds no detail. The orthophoto itself stays
+as built.
 
 ## Export resampling
 <!-- param: resampling default: Bilinear -->
-How a reprojected copy samples colours. **Bilinear** is smoother; **Nearest** keeps
-each pixel's colour exactly.
+How a reprojected or resized copy samples colours. **Bilinear** is smoother, and
+averages the pixels under each new one when they get coarser; **Nearest** keeps each
+pixel's colour exactly.
 
 ## Show on the 2D map
 A new orthophoto goes on the 2D map at full resolution; its checkbox in the Products

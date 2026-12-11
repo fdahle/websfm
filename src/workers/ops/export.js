@@ -21,10 +21,17 @@ import { MAX_RASTER_SIDE } from '../../core/products/rasterSize.js'
 import {
   warpGrid,
   warpSourceCoords,
+  warpFootprints,
+  regridGeometry,
+  overviewForRatio,
   sourceWindow,
   sampleRgbaWarp,
   sampleHeightsWarp,
+  sampleRgbaFiltered,
+  sampleHeightsFiltered,
+  boxPad,
 } from '../../core/products/warp.js'
+import { fromBlob } from 'geotiff'
 import proj4 from 'proj4'
 import { MAX_ORTHO_IMAGE_CELLS as MAX_IMAGE_CELLS } from '../../core/products/exporters.js'
 import { openRaster, readWindowBytes, rowsPerBand } from '../cogRead.js'
@@ -292,31 +299,57 @@ export function makeExportOps({ lazCodec = null } = {}) {
     return { result: { blob, width, height } }
   }
 
-  // A DEM or orthophoto in another CRS (plan-dense-past-one-tab P5): the output grid is
-  // the source outline's box in the target CRS at the source's ground cell size
-  // (core/products/warp.js), built block by block into a Cloud-Optimized GeoTIFF, each
-  // block reading only the source window it maps onto. Heights pass through unchanged
-  // (the horizontal CRS changes, the vertical datum does not). The page resolved both
-  // CRS definitions (core/crs.js projDefinition): this worker has no catalog of its own.
+  // A DEM or orthophoto on another grid: in another CRS (plan-dense-past-one-tab P5), at
+  // another cell size, or both. The output grid is the source outline's box in the target
+  // CRS (core/products/warp.js warpGrid) at `gsd`, else at the source's ground cell size;
+  // in its own CRS it is the same box at `gsd` (regridGeometry). It is built block by
+  // block into a Cloud-Optimized GeoTIFF, each block reading only the source window it
+  // maps onto. Cells coarser than the source's are the mean over their footprint
+  // (sampleHeightsFiltered), read from the stored COG's overview whose cells are the
+  // largest no larger than the output's, so a much coarser copy reads little data.
+  // Heights pass through unchanged (the horizontal CRS changes, the vertical datum does
+  // not). The page resolved both CRS definitions (core/crs.js projDefinition): this
+  // worker has no catalog of its own.
   // args: [{ kind: 'dem' | 'ortho', file?: Blob (the stored COG), plane?: { data } (a
   //   DEM's plane when it has no COG), geo: { width, height, gsd, originX, originY },
-  //   from: { code, def }, to: { code, def, epsg, geographic }, resampling,
+  //   gsd: the output cell size in the target CRS's units (0 = as built),
+  //   from: { code, def }, to: { code, def, epsg, geographic } (both null = its own CRS),
+  //   tags: { epsg, geographic } (the output's CRS when `to` is null), resampling,
   //   vertical: a DEM's { datum, unit }, tagged as they are }]
   //   → { blob, width, height, gsd, originX, originY }
   const WARP_BLOCK = 2048,
     WARP_TILE = 512,
+    WARP_SUB = 4096,
     WARP_MAX_WINDOW = 64 * 1024 ** 2
   async function warpRaster(
-    [{ kind, file = null, plane = null, geo, from, to, resampling = 'bilinear', vertical = null }],
+    [
+      {
+        kind,
+        file = null,
+        plane = null,
+        geo,
+        gsd = 0,
+        from = null,
+        to = null,
+        tags = null,
+        resampling = 'bilinear',
+        vertical = null,
+      },
+    ],
     { emit },
   ) {
     const t0 = performance.now()
-    proj4.defs(from.code, from.def)
-    proj4.defs(to.code, to.def)
-    const conv = proj4(from.code, to.code)
-    const forward = (x, y) => conv.forward([x, y]),
+    const reproject = !!to
+    let forward = (x, y) => [x, y],
+      inverse = (x, y) => [x, y]
+    if (reproject) {
+      proj4.defs(from.code, from.def)
+      proj4.defs(to.code, to.def)
+      const conv = proj4(from.code, to.code)
+      forward = (x, y) => conv.forward([x, y])
       inverse = (x, y) => conv.inverse([x, y])
-    if (to.geographic) {
+    }
+    if (reproject && to.geographic) {
       // A pole inside the raster has no bounded box in degrees.
       for (const lat of [90, -90]) {
         const [px, py] = inverse(0, lat)
@@ -332,15 +365,47 @@ export function makeExportOps({ lazCodec = null } = {}) {
         }
       }
     }
-    const out = warpGrid(geo, forward)
+    const out = reproject ? warpGrid(geo, forward, { gsd }) : regridGeometry(geo, gsd)
     const ortho = kind === 'ortho'
+    const what = ortho ? 'orthophoto' : 'DEM'
     if (Math.max(out.width, out.height) > MAX_RASTER_SIDE) {
       throw new Error(
-        `in ${to.code} this ${ortho ? 'orthophoto' : 'DEM'} would be ${out.width.toLocaleString()} × ${out.height.toLocaleString()} px, ` +
-          `past the ${MAX_RASTER_SIDE.toLocaleString()} px a raster may have on a side; export it in its own CRS`,
+        `${reproject ? `in ${to.code} ` : ''}at ${out.gsd.toPrecision(4)} per px this ${what} would be ` +
+          `${out.width.toLocaleString('en')} × ${out.height.toLocaleString('en')} px, past the ` +
+          `${MAX_RASTER_SIDE.toLocaleString('en')} px a raster may have on a side; choose a larger cell size`,
       )
     }
-    const image = file ? await openRaster(file) : null
+    // Output cells per source cell, at the centre (the source's own size when reprojected).
+    const native = reproject ? warpGrid(geo, forward).gsd : geo.gsd
+    const ratio = out.gsd / native
+    // The level to read: a stored COG's overview when the output cells are at least twice
+    // as coarse (its cells are 2 × 2 box averages of the level below), else level 0.
+    const nearest = resampling === 'nearest'
+    let image = null,
+      src = geo,
+      level = 0
+    if (file) {
+      const tiff = await fromBlob(file)
+      const n = await tiff.getImageCount()
+      const images = []
+      for (let i = 0; i < n; i++) images.push(await tiff.getImage(i))
+      // Nearest keeps every value as measured, so it never reads an (averaged) overview.
+      const pick = nearest
+        ? { level: 0, scale: 1 }
+        : overviewForRatio(
+            images.map((im) => ({ width: im.getWidth(), height: im.getHeight() })),
+            ratio,
+          )
+      level = pick.level
+      image = images[level]
+      src = {
+        width: image.getWidth(),
+        height: image.getHeight(),
+        gsd: geo.gsd * pick.scale,
+        originX: geo.originX,
+        originY: geo.originY,
+      }
+    }
     const builder = createCogBuilder(
       {
         width: out.width,
@@ -356,64 +421,99 @@ export function makeExportOps({ lazCodec = null } = {}) {
           : { ArrayType: Float32Array, samples: [{ bits: 32, format: 3 }], photometric: 1, gdalNoData: 'nan' }),
         pixelScale: [out.gsd, out.gsd, 0],
         tiepoint: [0, 0, 0, out.originX, out.originY, 0],
-        geoKeys: geoKeysForEpsg(to.epsg, to.geographic, ortho ? null : vertical),
+        geoKeys: geoKeysForEpsg(
+          reproject ? to.epsg : (tags?.epsg ?? null),
+          reproject ? to.geographic : !!tags?.geographic,
+          ortho ? null : vertical,
+        ),
       },
       { blockSize: WARP_BLOCK, compress: deflatePart },
     )
     const nb = Math.ceil(out.width / WARP_BLOCK) * Math.ceil(out.height / WARP_BLOCK)
     let done = 0,
-      finest = Infinity
-    const nearest = resampling === 'nearest'
+      finest = Infinity,
+      filtered = false
+    // Source cells per output cell on the level read: the footprint where a block edge
+    // leaves a cell without a neighbour.
+    const levelRatio = (out.gsd / native) * (geo.gsd / src.gsd)
+    // Sample output cells [c0, c0+w) × [r0, r0+h) into `part`; false when they reach no
+    // source cell (`part` is then left as it was made).
+    const samplePiece = async (c0, r0, w, h, part) => {
+      const { sx, sy, step } = warpSourceCoords(out, src, inverse, c0, r0, w, h)
+      finest = Math.min(finest, step)
+      // Coarser than the cells read: the mean over each output cell's footprint.
+      const foot = nearest ? null : warpFootprints(sx, sy, w, h, levelRatio)
+      const wide = !!foot && foot.scale > 1.01
+      if (wide) filtered = true
+      const win = sourceWindow(sx, sy, src, wide ? boxPad(foot.reach) : 0)
+      if (!win) return false
+      let buf, ww, wh, x0, y0
+      if (image) {
+        ww = win.x1 - win.x0
+        wh = win.y1 - win.y0
+        if (ww * wh > WARP_MAX_WINDOW)
+          throw new Error(
+            `one output block reads ${ww.toLocaleString('en')} × ${wh.toLocaleString('en')} source cells; the CRS distorts this raster too much to warp`,
+          )
+        ;({ x0, y0 } = win)
+        buf = ortho
+          ? await readWindowBytes(image, win.x0, win.y0, win.x1, win.y1)
+          : (await image.readRasters({ window: [win.x0, win.y0, win.x1, win.y1], samples: [0], interleave: false }))[0]
+        if (!ortho && !(buf instanceof Float32Array)) buf = Float32Array.from(buf)
+      } else {
+        // A DEM's plane is in memory already: sample it in place.
+        buf = plane.data
+        ww = geo.width
+        wh = geo.height
+        x0 = y0 = 0
+      }
+      if (wide) {
+        if (ortho) sampleRgbaFiltered(buf, ww, wh, x0, y0, sx, sy, foot.fu, foot.fv, part)
+        else sampleHeightsFiltered(buf, ww, wh, x0, y0, sx, sy, foot.fu, foot.fv, part)
+      } else if (ortho) sampleRgbaWarp(buf, ww, wh, x0, y0, sx, sy, part, { nearest })
+      else sampleHeightsWarp(buf, ww, wh, x0, y0, sx, sy, part, { nearest })
+      return true
+    }
+    const label = reproject ? `Reprojecting to ${to.code}…` : 'Resampling…'
+    // An output block is sampled in square pieces small enough that the source window
+    // each reads stays near WARP_SUB² cells, however much coarser the output is.
+    const piece = Math.max(16, Math.min(WARP_BLOCK, Math.floor(WARP_SUB / Math.max(1, levelRatio))))
     for (let row0 = 0; row0 < out.height; row0 += WARP_BLOCK)
       for (let col0 = 0; col0 < out.width; col0 += WARP_BLOCK) {
         const w = Math.min(WARP_BLOCK, out.width - col0),
           h = Math.min(WARP_BLOCK, out.height - row0)
         const data = ortho ? new Uint8ClampedArray(w * h * 4) : new Float32Array(w * h).fill(NaN)
-        const { sx, sy, step } = warpSourceCoords(out, geo, inverse, col0, row0, w, h)
-        finest = Math.min(finest, step)
-        const win = sourceWindow(sx, sy, geo)
-        if (win) {
-          const ww = win.x1 - win.x0,
-            wh = win.y1 - win.y0
-          if (ww * wh > WARP_MAX_WINDOW)
-            throw new Error(
-              `one output block reads ${ww.toLocaleString()} × ${wh.toLocaleString()} source cells; the CRS distorts this raster too much to warp`,
-            )
-          let src
-          if (image) {
-            src = ortho
-              ? await readWindowBytes(image, win.x0, win.y0, win.x1, win.y1)
-              : (
-                  await image.readRasters({ window: [win.x0, win.y0, win.x1, win.y1], samples: [0], interleave: false })
-                )[0]
-          } else {
-            src = new Float32Array(ww * wh)
-            for (let r = 0; r < wh; r++)
-              src.set(plane.data.subarray((win.y0 + r) * geo.width + win.x0, (win.y0 + r) * geo.width + win.x1), r * ww)
+        for (let pr = 0; pr < h; pr += piece)
+          for (let pc = 0; pc < w; pc += piece) {
+            const pw = Math.min(piece, w - pc),
+              ph = Math.min(piece, h - pr)
+            const part =
+              pw === w && ph === h ? data : ortho ? new Uint8ClampedArray(pw * ph * 4) : new Float32Array(pw * ph)
+            const sampled = await samplePiece(col0 + pc, row0 + pr, pw, ph, part)
+            if (part !== data) {
+              const k = ortho ? 4 : 1
+              if (!sampled && !ortho) part.fill(NaN)
+              for (let r = 0; r < ph; r++)
+                data.set(part.subarray(r * pw * k, (r + 1) * pw * k), ((pr + r) * w + pc) * k)
+            }
           }
-          if (ortho) sampleRgbaWarp(src, ww, wh, win.x0, win.y0, sx, sy, data, { nearest })
-          else
-            sampleHeightsWarp(
-              src instanceof Float32Array ? src : Float32Array.from(src),
-              ww,
-              wh,
-              win.x0,
-              win.y0,
-              sx,
-              sy,
-              data,
-              { nearest },
-            )
-        }
         await builder.addBlock({ col0, row0, width: w, height: h, data })
-        emit('progress', [++done, nb, `Reprojecting to ${to.code}…`])
+        emit('progress', [++done, nb, label])
       }
     const { parts } = await builder.finish()
     const blob = new Blob(parts, { type: 'image/tiff' })
+    const how = [
+      nearest ? 'nearest' : filtered ? 'bilinear, averaged over each cell' : 'bilinear',
+      level > 0 && `read from overview ${level}`,
+      finest > 1 && `positions interpolated every ${finest} px`,
+    ].filter(Boolean)
     emit('log', [
-      `${ortho ? 'Ortho' : 'DEM'} export: reprojected to ${to.code}, ${out.width.toLocaleString('en')} × ${out.height.toLocaleString('en')} px ` +
-        `at ${out.gsd.toPrecision(4)} per px (${resampling}${finest > 1 ? `, positions interpolated every ${finest} px` : ''}), ` +
-        `${(blob.size / 1024 ** 2).toFixed(1)} MB in ${((performance.now() - t0) / 1000).toFixed(1)} s; heights keep their vertical datum`,
+      `${ortho ? 'Ortho' : 'DEM'} export: ${reproject ? `reprojected to ${to.code}, ` : 'resampled, '}` +
+        `${out.width.toLocaleString('en')} × ${out.height.toLocaleString('en')} px ` +
+        `at ${out.gsd.toPrecision(4)} per px from ${geo.width.toLocaleString('en')} × ${geo.height.toLocaleString('en')} px ` +
+        `at ${geo.gsd.toPrecision(4)} (${how.join(', ')}), ` +
+        `${(blob.size / 1024 ** 2).toFixed(1)} MB in ${((performance.now() - t0) / 1000).toFixed(1)} s` +
+        (ortho || !reproject ? '' : '; heights keep their vertical datum'),
       'info',
       'Export',
     ])
