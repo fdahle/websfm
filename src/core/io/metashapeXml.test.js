@@ -347,6 +347,53 @@ describe('writing Metashape XML', () => {
     expect(after.gcps[0].observations[0]).toEqual(before.gcps[0].observations[0])
   })
 
+  it('leaves out a non-finite value instead of writing it as 0', () => {
+    const T = [1, 0, 0, 1, 0, 1, 0, 2, 0, 0, 1, 3, 0, 0, 0, 1]
+    const xml = buildMetashapeXml({
+      cameras: [
+        { id: 0, label: 'ok', sensorId: 0, transform: T },
+        { id: 1, label: 'lost', sensorId: 0, transform: T.map((v, i) => (i === 3 ? NaN : v)) },
+      ],
+      markers: [
+        // No height: a check without z, not control at 0 m.
+        { id: 0, label: 'noZ', reference: { x: 5, y: 6, z: NaN, sxy: NaN, sz: 0.02, enabled: true }, locations: [] },
+        { id: 1, label: 'noXY', reference: { x: NaN, y: 6, z: 7, enabled: true }, locations: [] },
+        {
+          id: 2,
+          label: 'marks',
+          reference: null,
+          locations: [
+            { cameraId: 0, x: 10, y: 20 },
+            { cameraId: 1, x: Infinity, y: 20 },
+          ],
+        },
+      ],
+    })
+    expect(xml).not.toMatch(/NaN|Infinity/)
+    const back = readMetashapeXml(xml).chunks[0]
+    expect(back.cameras.map((c) => [c.label, c.transform?.length ?? 0])).toEqual([
+      ['ok', 16],
+      ['lost', 0],
+    ])
+    const [noZ, noXY, marks] = back.markers
+    expect(noZ.reference).toMatchObject({ x: 5, y: 6, z: null, sx: null, sz: 0.02, enabled: false })
+    expect(noXY.reference).toBeNull()
+    expect(marks.locations.map((l) => [l.cameraId, l.x])).toEqual([['0', 10]])
+  })
+
+  it('refuses an export frame with a non-finite term', () => {
+    const chunk = {
+      R: [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, NaN],
+      ],
+      t: [0, 0, 0],
+      s: 1,
+    }
+    expect(() => buildMetashapeXml({ chunk })).toThrow(/non-finite/)
+  })
+
   it('writes a local chunk with the cameras in the export frame', () => {
     const I = [
       [1, 0, 0],

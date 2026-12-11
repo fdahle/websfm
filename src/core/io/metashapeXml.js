@@ -785,7 +785,11 @@ const esc = (s) =>
   String(s ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c])
 // Element text needs only these; Metashape writes a WKT's quotes as they are.
 const escText = (s) => String(s ?? '').replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c])
-const n17 = (v) => (Number.isFinite(v) ? String(Number(v.toPrecision(17))) : '0')
+// Only finite numbers are written: the writer leaves out what is not one (a camera's
+// transform, a marker's reference or accuracy, a mark), since a 0 in its place would be
+// read as a value (a camera at the origin, a GCP at height 0, an exact accuracy).
+const n17 = (v) => String(Number(v.toPrecision(17)))
+const finite = (v) => typeof v === 'number' && Number.isFinite(v)
 // A fitted term that is only round-off is written as none.
 const term = (v) => (Math.abs(v ?? 0) < 1e-12 ? 0 : v)
 
@@ -822,7 +826,8 @@ export function buildMetashapeXml({
     L.push(`        <calibration type="${s.type ?? 'frame'}" class="adjusted">`)
     L.push(`          <resolution width="${s.width}" height="${s.height}"/>`)
     for (const k of ['f', 'cx', 'cy', 'k1', 'k2', 'k3', 'k4', 'p1', 'p2']) {
-      if (k === 'f' || k === 'cx' || k === 'cy' || term(c[k])) L.push(`          <${k}>${n17(term(c[k]))}</${k}>`)
+      const v = term(c[k])
+      if ((k === 'f' || k === 'cx' || k === 'cy' || v) && finite(v)) L.push(`          <${k}>${n17(v)}</${k}>`)
     }
     L.push('        </calibration>')
     L.push('      </sensor>')
@@ -833,7 +838,8 @@ export function buildMetashapeXml({
     L.push(
       `      <camera id="${c.id}" sensor_id="${c.sensorId}" label="${esc(c.label)}"${c.enabled === false ? ' enabled="false"' : ''}>`,
     )
-    if (c.transform) L.push(`        <transform>${c.transform.map(n17).join(' ')}</transform>`)
+    if (c.transform?.length === 16 && c.transform.every(finite))
+      L.push(`        <transform>${c.transform.map(n17).join(' ')}</transform>`)
     L.push('      </camera>')
   }
   L.push('    </cameras>')
@@ -841,10 +847,13 @@ export function buildMetashapeXml({
   for (const m of markers) {
     const r = m.reference
     L.push(`      <marker id="${m.id}" label="${esc(m.label)}">`)
-    if (r) {
-      const acc = [r.sxy != null ? ` sxy="${n17(r.sxy)}"` : '', r.sz != null ? ` sz="${n17(r.sz)}"` : ''].join('')
+    // A reference needs its position; without a height it is not control (it would pull
+    // the block to 0), so it is written disabled, without z.
+    if (r && finite(r.x) && finite(r.y)) {
+      const hasZ = finite(r.z ?? 0)
+      const at = (name, v) => (finite(v) ? ` ${name}="${n17(v)}"` : '')
       L.push(
-        `        <reference x="${n17(r.x)}" y="${n17(r.y)}" z="${n17(r.z ?? 0)}"${acc} enabled="${r.enabled ? 'true' : 'false'}"/>`,
+        `        <reference${at('x', r.x)}${at('y', r.y)}${hasZ ? at('z', r.z ?? 0) : ''}${at('sxy', r.sxy)}${at('sz', r.sz)} enabled="${r.enabled && hasZ ? 'true' : 'false'}"/>`,
       )
     }
     L.push('      </marker>')
@@ -861,13 +870,19 @@ export function buildMetashapeXml({
             ? `        <endpoint marker_id="${e.markerId}"/>`
             : `        <endpoint camera_id="${e.cameraId}"/>`,
         )
-      const acc = sb.accuracy > 0 ? ` accuracy="${n17(sb.accuracy)}"` : ''
-      L.push(`        <reference d="${n17(sb.distance)}"${acc} enabled="${sb.enabled === false ? 'false' : 'true'}"/>`)
+      const acc = finite(sb.accuracy) && sb.accuracy > 0 ? ` accuracy="${n17(sb.accuracy)}"` : ''
+      if (finite(sb.distance))
+        L.push(
+          `        <reference d="${n17(sb.distance)}"${acc} enabled="${sb.enabled === false ? 'false' : 'true'}"/>`,
+        )
       L.push('      </scalebar>')
     }
     L.push('    </scalebars>')
   }
   if (chunk) {
+    // A chunk frame with a non-finite term would put every camera in the wrong place.
+    if (![...chunk.R.flat(), ...chunk.t, chunk.s].every(finite))
+      throw new Error('The export frame has a non-finite term')
     L.push('    <transform>')
     L.push(`      <rotation locked="true">${chunk.R.flat().map(n17).join(' ')}</rotation>`)
     L.push(`      <translation locked="true">${chunk.t.map(n17).join(' ')}</translation>`)
@@ -879,9 +894,10 @@ export function buildMetashapeXml({
   L.push('      <frame id="0">')
   L.push('        <markers>')
   for (const m of markers) {
-    if (!m.locations.length) continue
+    const marks = m.locations.filter((l) => finite(l.x) && finite(l.y))
+    if (!marks.length) continue
     L.push(`          <marker marker_id="${m.id}">`)
-    for (const l of m.locations)
+    for (const l of marks)
       L.push(`            <location camera_id="${l.cameraId}" pinned="true" x="${n17(l.x)}" y="${n17(l.y)}"/>`)
     L.push('          </marker>')
   }

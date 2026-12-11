@@ -139,13 +139,21 @@ export function normalizeLeverArm(arm) {
 
 /**
  * opts.surveyFrame  the projected-CRS survey frame (surveyFrameFor), or null
+ * opts.onLeftOut    called with the number of geographic positions left out because
+ *                   they do not convert to a longitude and a latitude within ±90° (only
+ *                   when there are any)
  * opts.leverArmFor  imageId → the image's sensor lever arm (any shape normalizeLeverArm
  *                   accepts); each prior then carries `leverArm`, and the constraint
  *                   builder targets the antenna instead of the camera centre
  */
-export function buildCameraPriors(poses, images, crs, { surveyFrame = null, leverArmFor = null } = {}) {
+export function buildCameraPriors(
+  poses,
+  images,
+  crs,
+  { surveyFrame = null, leverArmFor = null, onLeftOut = null } = {},
+) {
   const uuidByImageId = new Map(images.map((image) => [image.id, image.uuid]))
-  const usable = poses
+  let usable = poses
     .filter(
       (pose) => pose.enabled !== false && Number.isFinite(pose.x) && Number.isFinite(pose.y) && Number.isFinite(pose.z),
     )
@@ -155,8 +163,17 @@ export function buildCameraPriors(poses, images, crs, { surveyFrame = null, leve
   let metricPositions = null,
     geographicFrame = null
   if (isGeographic(crs) && usable.length) {
-    const wgs84 = usable.map(({ pose }) => transform([pose.x, pose.y], crs, 'EPSG:4326'))
-    if (!wgs84.every(([lon, lat]) => Number.isFinite(lon) && Number.isFinite(lat))) return []
+    // A position that does not convert is left out on its own; the others still hold
+    // the block.
+    const converted = usable.map(({ pose }) => transform([pose.x, pose.y], crs, 'EPSG:4326'))
+    const ok = converted.map(([lon, lat]) => Number.isFinite(lon) && Number.isFinite(lat) && Math.abs(lat) <= 90)
+    const leftOut = ok.filter((v) => !v).length
+    if (leftOut) {
+      onLeftOut?.(leftOut)
+      usable = usable.filter((_, i) => ok[i])
+      if (!usable.length) return []
+    }
+    const wgs84 = converted.filter((_, i) => ok[i])
 
     // Circular longitude mean keeps a survey straddling ±180° centred at the
     // antimeridian instead of placing its local frame on the opposite side of Earth.

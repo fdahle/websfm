@@ -180,7 +180,17 @@ export function createSparseRun({
     const armBySensor = new Map(sensors.value.map((s) => [s.id, normalizeLeverArm(s.gnssLeverArm)]))
     const leverArmFor = (imageId) => armBySensor.get(imgById.get(imageId)?.sensorId) ?? null
     const poses = await posesInControlDatum(posesStore.poses, control, crs)
-    const cameraPriors = buildCameraPriors(poses, images.value, crs, { surveyFrame, leverArmFor })
+    const cameraPriors = buildCameraPriors(poses, images.value, crs, {
+      surveyFrame,
+      leverArmFor,
+      onLeftOut: (n) =>
+        log(
+          `Camera priors: ${pluralize(n, 'position')} left out, because ${n === 1 ? 'it does' : 'they do'} not ` +
+            `convert to a longitude and a latitude within ±90° in ${crs}; check those rows of the pose import`,
+          'warn',
+          'Poses',
+        ),
+    })
     if (isGeographic(crs) && cameraPriors.length) {
       log(
         `Camera priors: ${pluralize(cameraPriors.length, 'geographic position')} converted to a ` +

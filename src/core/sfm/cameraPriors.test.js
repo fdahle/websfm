@@ -89,6 +89,23 @@ describe('buildCameraPriors', () => {
     expect(priors[0]).toMatchObject({ accuracyX: 5, accuracyY: 6, accuracyZ: 10 })
   })
 
+  it('leaves out only the geographic positions that do not convert, and counts them', () => {
+    const leftOut = []
+    const priors = buildCameraPriors(
+      [
+        { imageId: 'image-1', x: 4, y: 52, z: 100 },
+        { imageId: 'image-2', x: 4.001, y: 95, z: 103 },
+      ],
+      images,
+      'EPSG:4326',
+      { onLeftOut: (n) => leftOut.push(n) },
+    )
+    expect(leftOut).toEqual([1])
+    expect(priors.map((p) => p.uuid)).toEqual([images[0].uuid])
+    // The one left is the frame's centre.
+    expect(Math.hypot(priors[0].x, priors[0].y)).toBeLessThan(1e-6)
+  })
+
   it('moves projected poses and GCPs into one shared survey frame (σ_h / k)', async () => {
     await ensureProjection('EPSG:3031')
     const pts = [
