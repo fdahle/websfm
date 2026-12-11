@@ -6,6 +6,7 @@
 // pairs it is fitted from are converted here, once.
 
 import { markToCentrePx } from './pixelConvention.js'
+import { batchSlot } from './fiducialOrientation.js'
 
 export const CORNER_SLOTS = ['corner-tl', 'corner-tr', 'corner-br', 'corner-bl']
 export const SIDE_SLOTS = ['side-top', 'side-right', 'side-bottom', 'side-left']
@@ -75,12 +76,15 @@ export function isFiducialCalibrated(cal) {
   return !!cal?.marks?.length && Object.values(cal.slotMap || {}).some(Boolean)
 }
 
+// A scan turned or mirrored on the scanner (image.fiducialOrientation,
+// fiducialOrientation.js) reads the slot map through its orientation; without one the
+// scan lies as the map assumes.
 export function calibratedFiducialPairs(image, sensor) {
   const cal = sensor?.fiducialCalibration
   if (!cal?.marks?.length || !cal.slotMap) return []
   const byId = new Map(cal.marks.map((m) => [m.id, m]))
   return (image?.fiducialDetections || []).flatMap((d) => {
-    const fidId = cal.slotMap[d.slot],
+    const fidId = cal.slotMap[batchSlot(d.slot, image?.fiducialOrientation)],
       m = byId.get(fidId)
     return m
       ? [{ slot: d.slot, fidId, px: markToCentrePx(d.px), py: markToCentrePx(d.py), xMm: m.xMm, yMm: m.yMm }]
