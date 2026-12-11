@@ -18,7 +18,6 @@ import { useFootprintsStore } from '../../stores/useFootprintsStore.js'
 import { useAppContext } from '../../appContext.js'
 import { tilesSubject } from '../../core/products/tiles3d.js'
 import { classEntries } from '../../core/products/cloudStyle.js'
-import { isStreamed } from '../../core/lod/streamed.js'
 import { findRigs } from '../../core/sensors/rig.js'
 import { dlsIrradiance } from '../../core/radiometry/micasense.js'
 import AlignIcpModal from './cloud/AlignIcpModal.vue'
@@ -525,7 +524,6 @@ const exportingFootprints = computed(
       :target="exportTargetCloud?.id ?? exportTargetProduct?.id ?? ''"
       :cloud-classes="exportCloudClasses"
       :region-state="exportRegionState"
-      :cloud-streamed="!!exportPointCloud && isStreamed(exportPointCloud)"
       :mesh-triangles="exportKind === 'mesh' ? (exportMeshCloud?.count ?? 0) : 0"
       @target="setExportTarget"
       @close="exportKind = null"

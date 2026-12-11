@@ -206,7 +206,6 @@ export default {
   },
   // A format offered greyed, with why.
   unavailable: {
-    streamed: 'not for a streamed cloud',
     needsCrs: 'needs a project CRS',
   },
   // Apply the model's frame to what is written (point cloud, mesh, estimated poses).
@@ -266,7 +265,6 @@ export default {
     classN: 'Class {n}',
     inside: 'Only inside the Region',
     regionImported: 'An imported cloud keeps its own coordinates, so the Region does not cut it',
-    streamed: 'A streamed cloud is written whole: crop or filter it first to leave points out',
     noClass: 'Tick at least one class',
     all: 'Writes every point.',
     region: 'Writes only the points inside the Region.',

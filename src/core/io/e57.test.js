@@ -1,90 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { cloudToE57Parts, physicalOffset } from './e57.js'
-
-// An E57 file read back by the standard's rules, written here independently of the
-// writer: the page checksums (bit by bit, checked on the standard check value), the
-// header, the CompressedVector section and its data packets, and the XML.
-
-function crc32cBitwise(bytes) {
-  let c = 0xffffffff
-  for (const b of bytes) {
-    c ^= b
-    for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0x82f63b78 : c >>> 1
-  }
-  return (c ^ 0xffffffff) >>> 0
-}
-
-function join(source) {
-  const parts = [...source]
-  const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0))
-  let o = 0
-  for (const p of parts) {
-    out.set(p, o)
-    o += p.length
-  }
-  return out
-}
-
-// → { file, logical (the content without checksums), header, xml, records }
-function readE57(file) {
-  expect(file.length % 1024).toBe(0)
-  const logical = new Uint8Array((file.length / 1024) * 1020)
-  for (let p = 0; p < file.length / 1024; p++) {
-    const page = file.subarray(p * 1024, p * 1024 + 1020)
-    const stored = new DataView(file.buffer, file.byteOffset + p * 1024 + 1020, 4).getUint32(0, false)
-    expect(stored, `page ${p}`).toBe(crc32cBitwise(page))
-    logical.set(page, p * 1020)
-  }
-  const dv = new DataView(logical.buffer)
-  const toLogical = (phys) => Math.floor(phys / 1024) * 1020 + (phys % 1024)
-  const header = {
-    signature: new TextDecoder().decode(logical.subarray(0, 8)),
-    major: dv.getUint32(8, true),
-    minor: dv.getUint32(12, true),
-    length: Number(dv.getBigUint64(16, true)),
-    xmlOffset: Number(dv.getBigUint64(24, true)),
-    xmlLength: Number(dv.getBigUint64(32, true)),
-    pageSize: Number(dv.getBigUint64(40, true)),
-  }
-  const xmlStart = toLogical(header.xmlOffset)
-  const xml = new TextDecoder().decode(logical.subarray(xmlStart, xmlStart + header.xmlLength))
-  const fileOffset = Number(/<points type="CompressedVector" fileOffset="(\d+)"/.exec(xml)[1])
-  const recordCount = Number(/recordCount="(\d+)"/.exec(xml)[1])
-  const s = toLogical(fileOffset)
-  expect(logical[s]).toBe(1) // a CompressedVector section
-  const sectionLength = Number(dv.getBigUint64(s + 8, true))
-  const dataStart = toLogical(Number(dv.getBigUint64(s + 16, true)))
-  expect(Number(dv.getBigUint64(s + 24, true))).toBe(0) // no index packet
-  // Data packets, one bytestream per field.
-  const streams = []
-  let o = dataStart
-  while (o < s + sectionLength) {
-    expect(logical[o]).toBe(1) // a data packet
-    const len = dv.getUint16(o + 2, true) + 1
-    expect(len % 4).toBe(0)
-    expect(len).toBeLessThanOrEqual(65536)
-    const count = dv.getUint16(o + 4, true)
-    let b = o + 6 + 2 * count
-    for (let k = 0; k < count; k++) {
-      const n = dv.getUint16(o + 6 + 2 * k, true)
-      ;(streams[k] ??= []).push(logical.slice(b, b + n))
-      b += n
-    }
-    o += len
-  }
-  expect(o).toBe(s + sectionLength)
-  const bytes = streams.map(join)
-  const doubles = (u8) => new Float64Array(u8.buffer, 0, u8.length / 8)
-  return {
-    header,
-    xml,
-    recordCount,
-    x: doubles(bytes[0]),
-    y: doubles(bytes[1]),
-    z: doubles(bytes[2]),
-    rgb: bytes.slice(3),
-  }
-}
+import { cloudToE57Parts, createE57Writer, physicalOffset } from './e57.js'
+import { crc32cBitwise, join, readE57 } from '../../../tests/fixtures/e57Readback.js'
 
 describe('cloudToE57Parts', () => {
   it('computes CRC-32C as the standard check value says', () => {
@@ -150,5 +66,66 @@ describe('cloudToE57Parts', () => {
     expect(physicalOffset(1019)).toBe(1019)
     expect(physicalOffset(1020)).toBe(1024)
     expect(physicalOffset(2041)).toBe(2049)
+  })
+})
+
+describe('createE57Writer', () => {
+  // A writer fed in batches of uneven size (one empty), without the count up front.
+  function streamed(batches, opts = {}) {
+    const w = createE57Writer({ partBytes: 4096, ...opts })
+    const body = []
+    for (const b of batches) {
+      const n = b.length / 3
+      body.push(
+        ...w.push(
+          n,
+          (i) => b[3 * i],
+          (i) => b[3 * i + 1],
+          (i) => b[3 * i + 2],
+          opts.rgb ? b.map((v) => v & 255) : null,
+        ),
+      )
+    }
+    const { head, parts, count } = w.finish()
+    return { file: join([head, ...body, ...parts]), count }
+  }
+
+  it('writes a file whose header is filled in at the end, the count not known before', () => {
+    const batches = [],
+      all = []
+    for (const n of [5000, 0, 1, 3333, 2]) {
+      const b = Array.from({ length: 3 * n }, (_, i) => all.length + i * 0.5 - 7)
+      batches.push(b)
+      all.push(...b)
+    }
+    const { file, count } = streamed(batches, { rgb: true })
+    const n = all.length / 3
+    expect(count).toBe(n)
+    const e = readE57(file)
+    expect(e.header.length).toBe(file.length)
+    expect(e.recordCount).toBe(n)
+    expect(Array.from(e.x)).toEqual(Array.from({ length: n }, (_, i) => all[3 * i]))
+    expect(Array.from(e.z)).toEqual(Array.from({ length: n }, (_, i) => all[3 * i + 2]))
+    expect(Array.from(e.rgb[1])).toEqual(Array.from({ length: n }, (_, i) => all[3 * i + 1] & 255))
+    expect(Number(/<xMaximum type="Float">([^<]+)</.exec(e.xml)[1])).toBe(
+      Math.max(...all.filter((_, i) => i % 3 === 0)),
+    )
+  })
+
+  it('writes an empty cloud, and a small one held in its first part', () => {
+    expect(readE57(streamed([]).file).recordCount).toBe(0)
+    const e = readE57(streamed([[1, 2, 3]]).file)
+    expect(Array.from(e.y)).toEqual([2])
+  })
+
+  it('refuses a count other than the one announced', () => {
+    const w = createE57Writer({ count: 2 })
+    w.push(
+      1,
+      () => 0,
+      () => 0,
+      () => 0,
+    )
+    expect(() => w.finish()).toThrow(/1 points written of the 2/)
   })
 })

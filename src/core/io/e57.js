@@ -93,115 +93,148 @@ const xmlFloat = (v) => (Number.isFinite(v) ? v.toExponential(17) : '0')
  * as the file's coordinateMetadata. Attributes and normals are not written.
  * @returns {Generator<Uint8Array>}
  */
-export function* cloudToE57Parts(
-  cloud,
-  { color = true, name = 'points', guid = null, scanGuid = null, crsWkt = null, partBytes = PART_BYTES } = {},
-) {
+export function* cloudToE57Parts(cloud, { color = true, ...opts } = {}) {
   const n = cloud.count ?? cloud.pos.length / 3
   const [gx, gy, gz] = flatAxes(cloud)
   const rgb = color && cloud.col ? cloud.col : null
+  const w = createE57Writer({ ...opts, rgb: !!rgb, count: n })
+  yield* w.push(n, gx, gy, gz, rgb)
+  yield* w.finish().parts
+}
+
+/**
+ * An E57 written point batch by point batch, for a cloud that is never in memory whole
+ * (a streamed cloud's octree, core/lod/exportStream.js). `rgb`: whether the points carry
+ * colour (decided before the first batch, as the packet layout depends on it). `count`:
+ * the number of points, when it is known before the first batch; the file header then
+ * leaves first. When it is not, the first part is held back and returned by `finish()`
+ * as `head`, its header filled in and its page checksum written again: the caller puts
+ * it first.
+ *
+ * `push(n, getX, getY, getZ, col)` → the parts completed; `finish()` → { head, parts, count }.
+ */
+export function createE57Writer({
+  rgb = false,
+  count = null,
+  name = 'points',
+  guid = null,
+  scanGuid = null,
+  crsWkt = null,
+  partBytes = PART_BYTES,
+} = {}) {
   const streams = rgb ? 6 : 3
   const recordBytes = 24 + (rgb ? 3 : 0)
   const fixed = PACKET_HEADER_BYTES + 2 * streams
   const perPacket = Math.floor((PACKET_MAX - fixed - 3) / recordBytes)
   const packetBytes = (k) => Math.ceil((fixed + k * recordBytes) / 4) * 4
-  const packets = Math.ceil(n / perPacket)
-  const lastK = n - (packets - 1) * perPacket
-  const sectionLength =
-    SECTION_HEADER_BYTES + (packets ? (packets - 1) * packetBytes(perPacket) + packetBytes(lastK) : 0)
-
-  let minX = Infinity,
-    minY = Infinity,
-    minZ = Infinity,
-    maxX = -Infinity,
-    maxY = -Infinity,
-    maxZ = -Infinity
-  for (let i = 0; i < n; i++) {
-    const x = gx(i),
-      y = gy(i),
-      z = gz(i)
-    if (x < minX) minX = x
-    if (x > maxX) maxX = x
-    if (y < minY) minY = y
-    if (y > maxY) maxY = y
-    if (z < minZ) minZ = z
-    if (z > maxZ) maxZ = z
+  // The section's length for `n` points, in full packets and the one partly filled.
+  const sectionFor = (n) => {
+    const packets = Math.ceil(n / perPacket)
+    return (
+      SECTION_HEADER_BYTES +
+      (packets ? (packets - 1) * packetBytes(perPacket) + packetBytes(n - (packets - 1) * perPacket) : 0)
+    )
   }
-  if (!n) minX = minY = minZ = maxX = maxY = maxZ = 0
-
-  const uuid = () => `{${globalThis.crypto.randomUUID()}}`
-  const colourFields = rgb
-    ? ['Red', 'Green', 'Blue'].map((c) => `<color${c} type="Integer" minimum="0" maximum="255"/>`).join('')
-    : ''
-  const colourLimits = rgb
-    ? '<colorLimits type="Structure">' +
-      ['Red', 'Green', 'Blue']
-        .map(
-          (c) =>
-            `<color${c}Minimum type="Integer">0</color${c}Minimum>` +
-            `<color${c}Maximum type="Integer">255</color${c}Maximum>`,
-        )
-        .join('') +
-      '</colorLimits>'
-    : ''
-  const bound = (k, v) => `<${k} type="Float">${xmlFloat(v)}</${k}>`
-  const xml = new TextEncoder().encode(
-    '<?xml version="1.0" encoding="UTF-8"?>\n' +
-      `<e57Root type="Structure" xmlns="${E57_NS}">` +
-      `<formatName type="String">${xmlText('ASTM E57 3D Imaging Data File')}</formatName>` +
-      `<guid type="String">${xmlText(guid ?? uuid())}</guid>` +
-      '<versionMajor type="Integer">1</versionMajor><versionMinor type="Integer">0</versionMinor>' +
-      `<e57LibraryVersion type="String">${xmlText('WebSfM')}</e57LibraryVersion>` +
-      (crsWkt ? `<coordinateMetadata type="String">${xmlText(crsWkt)}</coordinateMetadata>` : '') +
-      '<data3D type="Vector" allowHeterogeneousChildren="1"><vectorChild type="Structure">' +
-      `<guid type="String">${xmlText(scanGuid ?? uuid())}</guid>` +
-      `<name type="String">${xmlText(name)}</name>` +
-      '<cartesianBounds type="Structure">' +
-      bound('xMinimum', minX) +
-      bound('xMaximum', maxX) +
-      bound('yMinimum', minY) +
-      bound('yMaximum', maxY) +
-      bound('zMinimum', minZ) +
-      bound('zMaximum', maxZ) +
-      '</cartesianBounds>' +
-      colourLimits +
-      `<points type="CompressedVector" fileOffset="${physicalOffset(HEADER_BYTES)}" recordCount="${n}">` +
-      '<prototype type="Structure">' +
-      '<cartesianX type="Float"/><cartesianY type="Float"/><cartesianZ type="Float"/>' +
-      colourFields +
-      '</prototype><codecs type="Vector" allowHeterogeneousChildren="1"/></points>' +
-      '</vectorChild></data3D>' +
-      '<images2D type="Vector" allowHeterogeneousChildren="1"/>' +
-      '</e57Root>\n',
-  )
-  const xmlLogical = HEADER_BYTES + sectionLength
-  const fileLength = Math.ceil((xmlLogical + xml.length) / PAGE_DATA) * PAGE
+  const lo = [Infinity, Infinity, Infinity],
+    hi = [-Infinity, -Infinity, -Infinity]
+  let written = 0
 
   const pages = pager(partBytes)
-  const header = new Uint8Array(HEADER_BYTES + SECTION_HEADER_BYTES)
-  const hv = new DataView(header.buffer)
-  header.set(new TextEncoder().encode('ASTM-E57'), 0)
-  hv.setUint32(8, 1, true) // major version
-  hv.setUint32(12, 0, true) // minor version
-  hv.setBigUint64(16, BigInt(fileLength), true)
-  hv.setBigUint64(24, BigInt(physicalOffset(xmlLogical)), true)
-  hv.setBigUint64(32, BigInt(xml.length), true)
-  hv.setBigUint64(40, BigInt(PAGE), true)
-  // The CompressedVector section's header: id 1, its logical length, where its data
-  // packets start, and no index packet.
-  header[HEADER_BYTES] = 1
-  hv.setBigUint64(HEADER_BYTES + 8, BigInt(sectionLength), true)
-  hv.setBigUint64(HEADER_BYTES + 16, BigInt(physicalOffset(HEADER_BYTES + SECTION_HEADER_BYTES)), true)
-  hv.setBigUint64(HEADER_BYTES + 24, 0n, true)
-  pages.write(header)
+  const hold = count == null
+  let head = null
+  const take = () => {
+    const parts = pages.take()
+    if (hold && !head && parts.length) head = parts.shift()
+    return parts
+  }
+  // The file header and the section header, for `n` points and an XML of `xmlLength` bytes.
+  function headerBytes(n, xmlLength) {
+    const sectionLength = sectionFor(n)
+    const xmlLogical = HEADER_BYTES + sectionLength
+    const header = new Uint8Array(HEADER_BYTES + SECTION_HEADER_BYTES)
+    const hv = new DataView(header.buffer)
+    header.set(new TextEncoder().encode('ASTM-E57'), 0)
+    hv.setUint32(8, 1, true) // major version
+    hv.setUint32(12, 0, true) // minor version
+    hv.setBigUint64(16, BigInt(Math.ceil((xmlLogical + xmlLength) / PAGE_DATA) * PAGE), true) // file length
+    hv.setBigUint64(24, BigInt(physicalOffset(xmlLogical)), true)
+    hv.setBigUint64(32, BigInt(xmlLength), true)
+    hv.setBigUint64(40, BigInt(PAGE), true)
+    // The CompressedVector section's header: id 1, its logical length, where its data
+    // packets start, and no index packet.
+    header[HEADER_BYTES] = 1
+    hv.setBigUint64(HEADER_BYTES + 8, BigInt(sectionLength), true)
+    hv.setBigUint64(HEADER_BYTES + 16, BigInt(physicalOffset(HEADER_BYTES + SECTION_HEADER_BYTES)), true)
+    hv.setBigUint64(HEADER_BYTES + 24, 0n, true)
+    return header
+  }
+  const uuid = () => `{${globalThis.crypto.randomUUID()}}`
+  const fileGuid = guid ?? uuid(),
+    scan = scanGuid ?? uuid()
+  function xmlBytes(n, [minX, minY, minZ], [maxX, maxY, maxZ], pad = 0) {
+    const colourFields = rgb
+      ? ['Red', 'Green', 'Blue'].map((c) => `<color${c} type="Integer" minimum="0" maximum="255"/>`).join('')
+      : ''
+    const colourLimits = rgb
+      ? '<colorLimits type="Structure">' +
+        ['Red', 'Green', 'Blue']
+          .map(
+            (c) =>
+              `<color${c}Minimum type="Integer">0</color${c}Minimum>` +
+              `<color${c}Maximum type="Integer">255</color${c}Maximum>`,
+          )
+          .join('') +
+        '</colorLimits>'
+      : ''
+    const bound = (k, v) => `<${k} type="Float">${xmlFloat(v)}</${k}>`
+    return new TextEncoder().encode(
+      '<?xml version="1.0" encoding="UTF-8"?>\n' +
+        `<e57Root type="Structure" xmlns="${E57_NS}">` +
+        `<formatName type="String">${xmlText('ASTM E57 3D Imaging Data File')}</formatName>` +
+        `<guid type="String">${xmlText(fileGuid)}</guid>` +
+        '<versionMajor type="Integer">1</versionMajor><versionMinor type="Integer">0</versionMinor>' +
+        `<e57LibraryVersion type="String">${xmlText('WebSfM')}</e57LibraryVersion>` +
+        (crsWkt ? `<coordinateMetadata type="String">${xmlText(crsWkt)}</coordinateMetadata>` : '') +
+        '<data3D type="Vector" allowHeterogeneousChildren="1"><vectorChild type="Structure">' +
+        `<guid type="String">${xmlText(scan)}</guid>` +
+        `<name type="String">${xmlText(name)}</name>` +
+        '<cartesianBounds type="Structure">' +
+        bound('xMinimum', minX) +
+        bound('xMaximum', maxX) +
+        bound('yMinimum', minY) +
+        bound('yMaximum', maxY) +
+        bound('zMinimum', minZ) +
+        bound('zMaximum', maxZ) +
+        '</cartesianBounds>' +
+        colourLimits +
+        `<points type="CompressedVector" fileOffset="${physicalOffset(HEADER_BYTES)}" recordCount="${n}">` +
+        '<prototype type="Structure">' +
+        '<cartesianX type="Float"/><cartesianY type="Float"/><cartesianZ type="Float"/>' +
+        colourFields +
+        '</prototype><codecs type="Vector" allowHeterogeneousChildren="1"/></points>' +
+        '</vectorChild></data3D>' +
+        '<images2D type="Vector" allowHeterogeneousChildren="1"/>' +
+        '</e57Root>' +
+        ' '.repeat(pad) +
+        '\n',
+    )
+  }
+  // With the count known, the XML gets the length of its widest bounds (padded after its
+  // root element), so the header is final before the first point; otherwise the header
+  // is a placeholder of the same length.
+  const widest = [-Number.MAX_VALUE, -Number.MAX_VALUE, -Number.MAX_VALUE]
+  const reserved = hold ? 0 : xmlBytes(count, widest, widest).length
+  pages.write(hold ? new Uint8Array(HEADER_BYTES + SECTION_HEADER_BYTES) : headerBytes(count, reserved))
 
   // Data packets: per packet, x, y and z as little-endian doubles, then the colour
-  // channels, one byte per value (an Integer field of 0–255 packs into 8 bits).
+  // channels, one byte per value (an Integer field of 0–255 packs into 8 bits). Points
+  // wait in `stage` until a packet is full.
+  const stage = [new Float64Array(perPacket), new Float64Array(perPacket), new Float64Array(perPacket)]
+  const stageRgb = rgb ? new Uint8Array(3 * perPacket) : null
+  let staged = 0
   const packet = new Uint8Array(packetBytes(perPacket))
   const pv = new DataView(packet.buffer)
-  for (let p = 0; p < packets; p++) {
-    const start = p * perPacket
-    const k = p === packets - 1 ? lastK : perPacket
+  function writePacket(k) {
     const len = packetBytes(k)
     packet.fill(0, 0, len)
     pv.setUint8(0, 1) // data packet
@@ -210,13 +243,51 @@ export function* cloudToE57Parts(
     pv.setUint16(4, streams, true)
     for (let s = 0; s < streams; s++) pv.setUint16(PACKET_HEADER_BYTES + 2 * s, s < 3 ? 8 * k : k, true)
     let o = fixed
-    for (const get of [gx, gy, gz]) {
-      for (let i = 0; i < k; i++, o += 8) pv.setFloat64(o, get(start + i), true)
-    }
-    if (rgb) for (let c = 0; c < 3; c++) for (let i = 0; i < k; i++) packet[o++] = rgb[(start + i) * 3 + c]
+    for (const axis of stage) for (let i = 0; i < k; i++, o += 8) pv.setFloat64(o, axis[i], true)
+    if (rgb) for (let c = 0; c < 3; c++) for (let i = 0; i < k; i++) packet[o++] = stageRgb[i * 3 + c]
     pages.write(packet.subarray(0, len))
-    yield* pages.take()
+    staged = 0
   }
-  pages.write(xml)
-  yield* pages.finish()
+  return {
+    push(n, gx, gy, gz, col = null) {
+      for (let i = 0; i < n; i++) {
+        const p = [gx(i), gy(i), gz(i)]
+        for (let k = 0; k < 3; k++) {
+          stage[k][staged] = p[k]
+          if (p[k] < lo[k]) lo[k] = p[k]
+          if (p[k] > hi[k]) hi[k] = p[k]
+        }
+        if (rgb) {
+          stageRgb[staged * 3] = col ? col[i * 3] : 0
+          stageRgb[staged * 3 + 1] = col ? col[i * 3 + 1] : 0
+          stageRgb[staged * 3 + 2] = col ? col[i * 3 + 2] : 0
+        }
+        if (++staged === perPacket) writePacket(perPacket)
+      }
+      written += n
+      return take()
+    },
+    finish() {
+      if (count != null && written !== count)
+        throw new Error(`E57: ${written} points written of the ${count} announced`)
+      if (staged) writePacket(staged)
+      const box = written
+        ? [lo, hi]
+        : [
+            [0, 0, 0],
+            [0, 0, 0],
+          ]
+      let xml = xmlBytes(written, ...box)
+      if (!hold) xml = xmlBytes(written, ...box, reserved - xml.length)
+      pages.write(xml)
+      const parts = pages.finish()
+      if (hold) {
+        if (!head) head = parts.shift()
+        // The header goes into the first page, whose checksum is then written again.
+        head.set(headerBytes(written, xml.length), 0)
+        new DataView(head.buffer, head.byteOffset).setUint32(PAGE_DATA, crc32c(head, 0, PAGE_DATA), false)
+      }
+      return { head: hold ? head : null, parts, count: written }
+    },
+  }
 }

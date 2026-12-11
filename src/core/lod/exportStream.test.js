@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
 import { buildLod } from './build.js'
 import { openLodReader } from './reader.js'
-import { lodToLas, lodToText, lasPlanFor } from './exportStream.js'
+import { lodToLas, lodToText, lodToE57, lasPlanFor, newTally } from './exportStream.js'
+import { readE57 } from '../../../tests/fixtures/e57Readback.js'
 import { applySimilarity } from '../products/georef.js'
 import { parseLas } from '../io/las.js'
 import { parseLaz } from '../io/laz.js'
@@ -86,6 +87,15 @@ async function lodOf({ n, classMax = 6 }) {
     col,
     attrs,
   }
+}
+
+// A writer's parts gathered, with what it hands back for the front (and the back).
+async function textFile(reader, lod, opts) {
+  const w = lodToText(reader, lod, opts)
+  const parts = []
+  for await (const p of w.parts) parts.push(p)
+  const head = w.header()
+  return head == null ? parts : [head, ...parts]
 }
 
 const key = (x, y, z) => `${Math.round(x * 100)},${Math.round(y * 100)},${Math.round(z * 100)}`
@@ -201,9 +211,7 @@ describe('streamed cloud export', () => {
   it('writes one PLY header for the whole cloud, and XYZ lines', async () => {
     const n = 20_000
     const { lod, reader } = await lodOf({ n })
-    const ply = []
-    for await (const p of lodToText(reader, lod, { format: 'ply' })) ply.push(p)
-    const blob = new Blob(ply)
+    const blob = new Blob(await textFile(reader, lod, { format: 'ply' }))
     const text = new TextDecoder().decode(new Uint8Array(await blob.slice(0, 600).arrayBuffer()))
     expect(text.match(/element vertex (\d+)/g)).toEqual([`element vertex ${n}`])
     const headerBytes = text.indexOf('end_header\n') + 'end_header\n'.length
@@ -223,16 +231,96 @@ describe('streamed cloud export', () => {
       seen.add(Math.round(gy) * 400 + Math.round(gx))
     }
     expect(seen.size).toBe(n)
-    const xyz = []
-    for await (const p of lodToText(reader, lod, { format: 'xyz' })) xyz.push(p)
+    const xyz = await textFile(reader, lod, { format: 'xyz' })
     expect(xyz.join('').trim().split('\n').length).toBe(n)
-    const ascii = []
-    for await (const p of lodToText(reader, lod, { format: 'ply-ascii' })) ascii.push(p)
+    const ascii = await textFile(reader, lod, { format: 'ply-ascii' })
     const lines = ascii.join('').split('\n')
     expect(lines.filter((l) => l.startsWith('element vertex'))).toEqual([`element vertex ${n}`])
     expect(lines.filter((l) => l === 'end_header')).toHaveLength(1)
     const body = lines.slice(lines.indexOf('end_header') + 1).filter(Boolean)
     expect(body).toHaveLength(n)
     expect(body[0].split(' ')).toHaveLength(3 + 3 + 4)
+  })
+
+  // Classes 2 and 5 left out, and a Region holding the grid's first 100 columns (x up
+  // to 650,025) of every row: the points to expect, found here from the input.
+  const filter = { excludeClasses: [2, 5], region: { min: [649990, 5099990, 0], max: [650024.9, 5200000, 1000] } }
+  function expected(n, pos, attrs) {
+    const keys = new Set()
+    let byClass = 0,
+      byRegion = 0
+    for (let i = 0; i < n; i++) {
+      if (attrs.classification[i] === 2 || attrs.classification[i] === 5) byClass++
+      else if (pos[3 * i] > 650024.9) byRegion++
+      else keys.add(key(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]))
+    }
+    return { keys, byClass, byRegion }
+  }
+
+  it('writes only the points the Points filters keep, LAS header and tally to match', async () => {
+    const n = 40_000
+    const { lod, reader, pos, attrs } = await lodOf({ n })
+    const want = expected(n, pos, attrs)
+    const tally = newTally()
+    const las = lodToLas(reader, lod, { filter, tally })
+    const parts = []
+    for await (const p of las.parts) parts.push(p)
+    const bytes = new Uint8Array(await new Blob([las.header(), ...parts]).arrayBuffer())
+    const back = parseLas(bytes)
+    expect(back.count).toBe(want.keys.size)
+    expect(las.written()).toBe(want.keys.size)
+    const got = new Set()
+    for (let k = 0; k < back.count; k++) got.add(key(back.pos[3 * k], back.pos[3 * k + 1], back.pos[3 * k + 2]))
+    expect(got).toEqual(want.keys)
+    expect(tally).toEqual({ read: n, byClass: want.byClass, byRegion: want.byRegion })
+    const dv = new DataView(bytes.buffer)
+    expect(dv.getUint32(111, true) + dv.getUint32(115, true)).toBe(want.keys.size) // points by return
+  })
+
+  it('gives PLY the filtered count in its one header', async () => {
+    const n = 20_000
+    const { lod, reader, pos, attrs } = await lodOf({ n })
+    const want = expected(n, pos, attrs)
+    const text = (await textFile(reader, lod, { format: 'ply-ascii', filter })).join('')
+    const lines = text.split('\n')
+    expect(lines.filter((l) => l.startsWith('element vertex'))).toEqual([`element vertex ${want.keys.size}`])
+    expect(lines.slice(lines.indexOf('end_header') + 1).filter(Boolean)).toHaveLength(want.keys.size)
+  })
+
+  it('writes an E57 node by node, filtered and placed by a georeference', async () => {
+    const n = 30_000
+    const { lod, reader, pos, col, attrs } = await lodOf({ n })
+    const sim = {
+      scale: 1,
+      R: [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ],
+      t: [-650000, -5100000, 7],
+    }
+    const want = expected(n, pos, attrs)
+    const e57 = lodToE57(reader, lod, { filter, sim, name: 'site', crsWkt: 'LOCAL_CS["x"]' })
+    const parts = []
+    for await (const p of e57.parts) parts.push(p)
+    const { head, tail } = e57.ends()
+    const file = new Uint8Array(await new Blob([head, ...parts, ...tail]).arrayBuffer())
+    const e = readE57(file)
+    expect(e.header.length).toBe(file.length)
+    expect(e.recordCount).toBe(want.keys.size)
+    const byKey = new Map()
+    for (let i = 0; i < n; i++) byKey.set(key(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]), i)
+    const got = new Set()
+    let colours = 0
+    for (let k = 0; k < e.recordCount; k++) {
+      // Back to the input's frame: the octree's quantisation is 1 cm.
+      const g = key(e.x[k] + 650000, e.y[k] + 5100000, e.z[k] - 7)
+      got.add(g)
+      const i = byKey.get(g)
+      if (i != null && e.rgb[0][k] === col[3 * i] && e.rgb[1][k] === col[3 * i + 1]) colours++
+    }
+    expect(got).toEqual(want.keys)
+    expect(colours).toBe(want.keys.size)
+    expect(e.xml).toContain('LOCAL_CS["x"]')
   })
 })

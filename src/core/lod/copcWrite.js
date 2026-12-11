@@ -33,6 +33,7 @@ import { chooseLayout } from './build.js'
 import { typeName } from './nodeCodec.js'
 import { memoryLodReader, lasEpsg } from './tiles3d.js'
 import { epsgToWkt } from '../products/wkt.js'
+import { keptPoints, newTally } from '../products/exportFilter.js'
 
 const EXTRA_TYPE = { uint8: 1, int8: 2, uint16: 3, int16: 4, uint32: 5, int32: 6, float32: 9, float64: 10 }
 const EXTRA_SIZE = { 1: 1, 2: 1, 3: 2, 4: 2, 5: 4, 6: 4, 9: 4, 10: 8 }
@@ -86,11 +87,17 @@ const vlrBytes = (v) => LAS_VLR_HEADER_SIZE + v.data.length
 /**
  * The COPC file of an octree. `lod` { root: { min, size }, spacing, layout: { scale,
  * offset, colour, attributes: [{ name, type }] }, stats?: { ranges }, bounds, points }.
- * opts { createEncoder, wkt (OGC WKT of the CRS, or null), color, onProgress(done, total) }
+ * opts { createEncoder, wkt (OGC WKT of the CRS, or null), color, onProgress(done, total),
+ * filter, tally } (`filter`: the Points filters, core/products/exportFilter.js; each node
+ * keeps what they keep, and a node left empty is an empty hierarchy entry)
  * → { parts: async iterator of Uint8Array, ends() → { header, first, tail, evlr },
  *     dropped, plan }
  */
-export function lodToCopc(reader, lod, { createEncoder, wkt = null, color = true, onProgress } = {}) {
+export function lodToCopc(
+  reader,
+  lod,
+  { createEncoder, wkt = null, color = true, onProgress, filter = null, tally = newTally() } = {},
+) {
   const colour = !!(color && lod.layout.colour)
   const plan = copcPlanFor(lod.layout.attributes ?? [], lod.stats?.ranges ?? {}, colour)
   const encoder = createEncoder(plan.format, plan.recordLength)
@@ -112,63 +119,84 @@ export function lodToCopc(reader, lod, { createEncoder, wkt = null, color = true
   const headerLength = HEADER_14 + vlrs.reduce((n, v) => n + vlrBytes(v), 0)
 
   const all = [...reader.nodes.values()]
-  const full = all.filter((n) => n.count > 0)
-  const last = full.at(-1)
   const entries = [] // { key, start, end, count } (stream positions; end null for the last)
   const byReturn = new Array(15).fill(0)
   const gps = [Infinity, -Infinity]
+  const seen = { lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity] }
   let written = 0,
     drainedBytes = 0
-  const total = full.reduce((n, node) => n + node.count, 0)
+  const total = all.reduce((n, node) => n + node.count, 0)
+
+  // One node's points into the stream; the last one's chunk is closed by finish().
+  function encode(node, pts, last) {
+    const native = Object.fromEntries(plan.native.map((n) => [n, pts.attributes?.[n]]).filter(([, v]) => v))
+    const rn = native.returnNumber
+    for (let i = 0; i < pts.count; i++) {
+      const k = (rn ? rn[i] : 1) - 1
+      if (k >= 0 && k < 15) byReturn[k]++
+    }
+    if (native.gpsTime)
+      for (let i = 0; i < pts.count; i++) {
+        const t = native.gpsTime[i]
+        if (t < gps[0]) gps[0] = t
+        if (t > gps[1]) gps[1] = t
+      }
+    if (filter)
+      for (let i = 0; i < 3 * pts.count; i++) {
+        const k = i % 3
+        if (pts.pos[i] < seen.lo[k]) seen.lo[k] = pts.pos[i]
+        if (pts.pos[i] > seen.hi[k]) seen.hi[k] = pts.pos[i]
+      }
+    const records = encodeLas14Points({
+      n: pts.count,
+      getX: (i) => pts.pos[3 * i],
+      getY: (i) => pts.pos[3 * i + 1],
+      getZ: (i) => pts.pos[3 * i + 2],
+      getC: pts.col ? (i) => [pts.col[3 * i], pts.col[3 * i + 1], pts.col[3 * i + 2]] : () => null,
+      scale,
+      offset,
+      format: plan.format,
+      recordLength: plan.recordLength,
+      native,
+      extra: plan.extra.map((e) => ({ ...e, values: pts.attributes[e.source] })),
+    })
+    const start = encoder.position()
+    const step = Math.floor(MAX_PUSH / plan.recordLength) * plan.recordLength
+    for (let o = 0; o < records.length; o += step) encoder.push(records.subarray(o, o + step))
+    let end = null
+    if (!last) {
+      encoder.endChunk()
+      end = encoder.position()
+    }
+    entries.push({ key: node.key, start, end, count: pts.count })
+    written += pts.count
+  }
 
   async function* parts() {
+    // A node is encoded once the next one with points is read: only then is it known
+    // whether it is the last (the filters may leave the later ones empty).
+    let held = null
     for (const node of all) {
-      if (!node.count) {
+      const pts = node.count ? keptPoints(await reader.read(node, { as: 'absolute' }), filter, tally) : null
+      if (!pts) {
         entries.push({ key: node.key, start: 0, end: 0, count: 0 })
+        if (node.count) onProgress?.(tally.read, total)
         continue
       }
-      const pts = await reader.read(node, { as: 'absolute' })
-      const native = Object.fromEntries(plan.native.map((n) => [n, pts.attributes?.[n]]).filter(([, v]) => v))
-      const rn = native.returnNumber
-      for (let i = 0; i < pts.count; i++) {
-        const k = (rn ? rn[i] : 1) - 1
-        if (k >= 0 && k < 15) byReturn[k]++
-      }
-      if (native.gpsTime)
-        for (let i = 0; i < pts.count; i++) {
-          const t = native.gpsTime[i]
-          if (t < gps[0]) gps[0] = t
-          if (t > gps[1]) gps[1] = t
-        }
-      const records = encodeLas14Points({
-        n: pts.count,
-        getX: (i) => pts.pos[3 * i],
-        getY: (i) => pts.pos[3 * i + 1],
-        getZ: (i) => pts.pos[3 * i + 2],
-        getC: pts.col ? (i) => [pts.col[3 * i], pts.col[3 * i + 1], pts.col[3 * i + 2]] : () => null,
-        scale,
-        offset,
-        format: plan.format,
-        recordLength: plan.recordLength,
-        native,
-        extra: plan.extra.map((e) => ({ ...e, values: pts.attributes[e.source] })),
-      })
-      const start = encoder.position()
-      const step = Math.floor(MAX_PUSH / plan.recordLength) * plan.recordLength
-      for (let o = 0; o < records.length; o += step) encoder.push(records.subarray(o, o + step))
-      let end = null
-      if (node !== last) {
-        encoder.endChunk()
-        end = encoder.position()
-      }
-      entries.push({ key: node.key, start, end, count: pts.count })
+      if (held) encode(held.node, held.pts, false)
+      held = { node, pts }
       const out = encoder.drain()
       if (out.length) {
         drainedBytes += out.length
         yield out
       }
-      written += pts.count
-      onProgress?.(written, total)
+      onProgress?.(tally.read, total)
+    }
+    if (held) encode(held.node, held.pts, true)
+    const out = encoder.drain()
+    if (out.length) {
+      drainedBytes += out.length
+      yield out
     }
   }
 
@@ -211,8 +239,9 @@ export function lodToCopc(reader, lod, { createEncoder, wkt = null, color = true
     iv.setFloat64(56, Number.isFinite(gps[0]) ? gps[0] : 0, true)
     iv.setFloat64(64, Number.isFinite(gps[1]) ? gps[1] : 0, true)
 
-    const [minX, minY, minZ] = lod.bounds.min,
-      [maxX, maxY, maxZ] = lod.bounds.max
+    // Filtered, the box is the written points' own (the octree's is larger).
+    const [minX, minY, minZ] = filter && written ? seen.lo : lod.bounds.min,
+      [maxX, maxY, maxZ] = filter && written ? seen.hi : lod.bounds.max
     const header = writeLas14Header({
       n: written,
       vlrs,
@@ -230,7 +259,7 @@ export function lodToCopc(reader, lod, { createEncoder, wkt = null, color = true
     return { header, first, tail, evlr }
   }
 
-  return { parts: parts(), ends, dropped: plan.dropped, plan }
+  return { parts: parts(), ends, dropped: plan.dropped, plan, written: () => written }
 }
 
 /**

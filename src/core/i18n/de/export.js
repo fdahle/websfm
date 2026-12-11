@@ -204,7 +204,6 @@ export default {
     },
   },
   unavailable: {
-    streamed: 'nicht für eine gestreamte Punktwolke',
     needsCrs: 'braucht ein Projekt-CRS',
   },
   frame: {
@@ -262,8 +261,6 @@ export default {
     classN: 'Klasse {n}',
     inside: 'Nur innerhalb der Region',
     regionImported: 'Eine importierte Punktwolke behält ihre eigenen Koordinaten, daher schneidet die Region sie nicht',
-    streamed:
-      'Eine gestreamte Punktwolke wird ganz geschrieben: zuerst zuschneiden oder filtern, um Punkte wegzulassen',
     noClass: 'Mindestens eine Klasse ankreuzen',
     all: 'Schreibt jeden Punkt.',
     region: 'Schreibt nur die Punkte innerhalb der Region.',

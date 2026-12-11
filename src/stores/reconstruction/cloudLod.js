@@ -418,10 +418,12 @@ export function createCloudLod({
   }
 
   // A cloud written from its octree (a streamed cloud's export): → { blob, count }
-  // `sim` (a georeference) with `crsCode` places a LAS or LAZ in the project's CRS.
+  // `sim` (a georeference) with `crsCode` places a LAS, LAZ or E57 in the project's CRS
+  // (`crsWkt` names it in an E57); `filter` ({ excludeClasses, region }) keeps only the
+  // points the Points filters keep.
   async function exportCloudLod(
     cloud,
-    { format, color = true, sim = null, crsCode = null, geographic = false } = {},
+    { format, color = true, sim = null, crsCode = null, geographic = false, filter = null, name, crsWkt = null } = {},
     onProgress,
   ) {
     const pid = projectId()
@@ -437,6 +439,9 @@ export function createCloudLod({
         sim: sim ? JSON.parse(JSON.stringify(sim)) : null,
         crsCode,
         geographic,
+        filter: filter ? JSON.parse(JSON.stringify(filter)) : null,
+        name: name ?? cloud.name,
+        crsWkt,
       },
       { onLog: (m, l, c) => log(m, l, c ?? 'Products'), onProgress: (d, t, lbl, f) => onProgress?.(d, t, lbl, f) },
     )

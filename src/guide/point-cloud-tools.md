@@ -61,8 +61,8 @@ The **Points** step of **Export ▸ Point Cloud** leaves points out of the file 
 changing the cloud: untick a class to drop it (noise, vegetation, anything a
 [classification](guide:classify-ground) or an imported file marked), or tick **Only inside
 the Region** to write the area you reconstructed and nothing around it. The Region does not
-cut an imported cloud, which keeps its own coordinates. A streamed cloud is written whole:
-[crop](guide:crop-cloud) or [filter](guide:filter-cloud) it first.
+cut an imported cloud, which keeps its own coordinates. A streamed cloud is filtered as it
+is written, node by node, so the cloud is never in memory whole.
 
 ## Exporting attributes
 **Export ▸ Point Cloud** writes attributes with the points: computed distances and
@@ -77,8 +77,8 @@ hundred million points.
 A LAS or LAZ file too large for memory (from about 10 million points) is **streamed**
 into a [level-of-detail](help:level-of-detail) octree in the project, a few minutes
 for 200 million points. It is marked **streamed** and can be drawn, styled and
-measured. Build DEM, Crop, Select, Filter, Classify ground, Transform, Export (in any
-format but E57) and ICP all work on it, tile by tile or from the octree, and write new
+measured. Build DEM, Crop, Select, Filter, Classify ground, Transform, Export and ICP all
+work on it, tile by tile or from the octree, and write new
 streamed clouds; other tools work on a crop of it. A wrong header extent is reported in the log.
 
 ## COPC files

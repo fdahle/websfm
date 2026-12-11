@@ -4,13 +4,20 @@
 // (its per-return counts are known only at the end), so the caller puts it first.
 //
 // LAS and LAZ keep the octree's quantisation (an imported LAS's own scale and offset:
-// the coordinates come back exactly) and the source file's projection VLRs. PLY and
-// XYZ are written as the in-memory exporters write them. Points come in octree order,
+// the coordinates come back exactly) and the source file's projection VLRs. PLY, XYZ
+// and E57 are written as the in-memory exporters write them. Points come in octree order,
 // not the source file's.
 //
 // With `sim` (a georeference) every point is placed by it as it is written, and the file
 // gets its own quantisation and the project's CRS: so a dense cloud too large to copy into
 // one buffer for the in-memory exporter is written from its octree.
+//
+// With `filter` ({ excludeClasses, region }, core/products/exportFilter.js) each node
+// keeps only the points the Points filters keep, tested in the octree's own coordinates
+// (before `sim`); `tally` ({ read, byClass, byRegion }) counts what was left out. Every
+// format's count is then known only at the end: LAS and LAZ write their header last,
+// PLY's header and E57's first part are handed back by the writer for the caller to
+// put first.
 
 import { applySimilarity } from '../products/georef.js'
 import { geoKeysForEpsg } from '../products/geotiff.js'
@@ -18,6 +25,8 @@ import { encodeLasPoints, writeLasHeader, extraBytesVlr, LAS_RECORD_F2, gpsTimeI
 import { LASZIP_VLR_USER_ID, LASZIP_VLR_RECORD_ID } from '../io/laz.js'
 import { cloudToPlyParts, FLOAT32_EXACT_ABS } from '../products/exporters.js'
 import { cloudToXyzParts } from '../io/cloudText.js'
+import { createE57Writer } from '../io/e57.js'
+import { keptPoints, newTally } from '../products/exportFilter.js'
 
 // The standard LAS fields a streamed cloud's attributes can go in, with their range;
 // a cloud whose values fall outside (a class over 31) writes that one as extra bytes.
@@ -55,10 +64,14 @@ export function lasPlanFor(lod) {
   return { format: 2, recordLength: LAS_RECORD_F2 + offset, native, extra, dropped }
 }
 
-async function* nodes(reader) {
+export { newTally }
+
+// The nodes' points in absolute coordinates, each cut to what `filter` keeps.
+async function* nodes(reader, filter = null, tally = newTally()) {
   for (const node of reader.nodes.values()) {
     if (!node.count) continue
-    yield await reader.read(node, { as: 'absolute' })
+    const pts = keptPoints(await reader.read(node, { as: 'absolute' }), filter, tally)
+    if (pts) yield pts
   }
 }
 
@@ -69,18 +82,27 @@ async function* nodes(reader) {
 export function lodToLas(
   reader,
   lod,
-  { onProgress, compressor = null, sim = null, crsCode = null, geographic = false } = {},
+  {
+    onProgress,
+    compressor = null,
+    sim = null,
+    crsCode = null,
+    geographic = false,
+    filter = null,
+    tally = newTally(),
+  } = {},
 ) {
   const plan = lasPlanFor(lod)
   const placed = sim ? placedFrame(lod.bounds, sim) : null
   const { scale, offset } = placed ?? lod.layout
   const byReturn = [0, 0, 0, 0, 0]
   let written = 0
-  // The placed points' own box, for the header (the placed octree box is larger).
+  // The written points' own box, for the header when placed or filtered (the octree box is larger).
   const seen = { lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity] }
   async function* parts() {
-    for await (const raw of nodes(reader)) {
+    for await (const raw of nodes(reader, filter, tally)) {
       const pts = sim ? { ...raw, pos: placePositions(raw.pos, raw.count, sim, seen) } : raw
+      if (!sim && filter) grow(seen, raw.pos, raw.count)
       const native = Object.fromEntries(plan.native.map((n) => [n, pts.attributes[n]]))
       const rn = pts.attributes.returnNumber
       for (let i = 0; i < pts.count; i++) {
@@ -108,7 +130,7 @@ export function lodToLas(
         if (out.length) yield out
       } else yield records
       written += pts.count
-      onProgress?.(written, lod.points)
+      onProgress?.(tally.read, lod.points)
     }
   }
   function header(lazVlr = null) {
@@ -122,7 +144,7 @@ export function lodToLas(
     if (lazVlr)
       vlrs.push({ userId: LASZIP_VLR_USER_ID, recordId: LASZIP_VLR_RECORD_ID, description: 'lazcodec', data: lazVlr })
     const box =
-      placed && written
+      (placed || filter) && written
         ? {
             minX: seen.lo[0],
             minY: seen.lo[1],
@@ -163,7 +185,7 @@ export function lodToLas(
     dv.setBigInt64(0, dv.getBigInt64(0, true) + BigInt(head.length), true)
     return { header: head, first, tail: data.subarray(8) }
   }
-  return { parts: parts(), header, lazEnds, dropped: plan.dropped }
+  return { parts: parts(), header, lazEnds, dropped: plan.dropped, written: () => written }
 }
 
 // A node's positions placed by the georeference, in doubles (CRS-sized coordinates);
@@ -179,6 +201,15 @@ function placePositions(pos, n, sim, seen) {
     }
   }
   return out
+}
+
+// `seen` grown to the box of `n` positions.
+function grow(seen, pos, n) {
+  for (let i = 0; i < 3 * n; i++) {
+    const k = i % 3
+    if (pos[i] < seen.lo[k]) seen.lo[k] = pos[i]
+    if (pos[i] > seen.hi[k]) seen.hi[k] = pos[i]
+  }
 }
 
 // The placed cloud's box (the octree box's corners placed: it holds every point) and a
@@ -214,45 +245,87 @@ function geoKeyVlr(code, geographic) {
   return { userId: 'LASF_Projection', recordId: 34735, description: 'GeoKeyDirectory', data: body }
 }
 
-/** PLY (binary or 'ply-ascii') or XYZ: async iterator of parts (strings or Uint8Arrays), header first. */
-export async function* lodToText(reader, lod, { format, color = true, onProgress } = {}) {
+/**
+ * PLY (binary or 'ply-ascii') or XYZ: → { parts: async iterator of parts (strings or
+ * Uint8Arrays), header(), written() }. Once `parts` is exhausted, `header()` gives PLY's
+ * header with the count written (null for XYZ), for the caller to put first.
+ */
+export function lodToText(reader, lod, { format, color = true, onProgress, filter = null, tally = newTally() } = {}) {
   let written = 0,
-    first = true
+    head = null
   // One position type for the whole file (each node is written by its own call):
   // doubles when the cloud's bounds hold CRS-sized coordinates.
   const b = lod.bounds
   const positions =
     b && Math.max(...b.min.map(Math.abs), ...b.max.map(Math.abs)) >= FLOAT32_EXACT_ABS ? 'double' : 'float'
-  for await (const pts of nodes(reader)) {
-    const cloud = { count: pts.count, pos: pts.pos, ...(pts.col ? { col: pts.col } : {}), attributes: pts.attributes }
-    if (format === 'xyz') {
-      yield* cloudToXyzParts(cloud, { color })
-    } else if (format === 'ply-ascii') {
-      // The node's header is cut off its first part, and the first node's carries the
-      // cloud's count.
-      let headless = false
-      for (const part of cloudToPlyParts(cloud, { binary: false, color })) {
-        if (headless) {
-          yield part
-          continue
+  async function* parts() {
+    for await (const pts of nodes(reader, filter, tally)) {
+      const cloud = { count: pts.count, pos: pts.pos, ...(pts.col ? { col: pts.col } : {}), attributes: pts.attributes }
+      if (format === 'xyz') {
+        yield* cloudToXyzParts(cloud, { color })
+      } else if (format === 'ply-ascii') {
+        // Each node's header is cut off its first part; the first node's is kept.
+        let headless = false
+        for (const part of cloudToPlyParts(cloud, { binary: false, color })) {
+          if (headless) {
+            yield part
+            continue
+          }
+          const end = part.indexOf('end_header\n') + 'end_header\n'.length
+          head ??= part.slice(0, end)
+          yield part.slice(end)
+          headless = true
         }
-        const end = part.indexOf('end_header\n') + 'end_header\n'.length
-        if (first) yield part.slice(0, end).replace(/element vertex \d+/, `element vertex ${lod.points}`)
-        yield part.slice(end)
-        headless = true
+      } else {
+        const it = cloudToPlyParts(cloud, { binary: true, color, positions })
+        const nodeHead = it.next().value
+        head ??= new TextDecoder().decode(nodeHead)
+        for (let p = it.next(); !p.done; p = it.next()) yield p.value
       }
-    } else {
-      const it = cloudToPlyParts(cloud, { binary: true, color, positions })
-      const head = it.next().value
-      // One header for the whole file: this node's, with the cloud's count.
-      if (first)
-        yield new TextEncoder().encode(
-          new TextDecoder().decode(head).replace(/element vertex \d+/, `element vertex ${lod.points}`),
-        )
-      for (let p = it.next(); !p.done; p = it.next()) yield p.value
+      written += pts.count
+      onProgress?.(tally.read, lod.points)
     }
-    first = false
-    written += pts.count
-    onProgress?.(written, lod.points)
   }
+  function header() {
+    if (format === 'xyz') return null
+    if (head == null) throw new Error('no point to write')
+    const text = head.replace(/element vertex \d+/, `element vertex ${written}`)
+    return format === 'ply-ascii' ? text : new TextEncoder().encode(text)
+  }
+  return { parts: parts(), header, written: () => written }
+}
+
+/**
+ * E57, its points placed by `sim` when given: → { parts, ends(), written() }; once
+ * `parts` is exhausted, `ends()` gives { head, tail }: the file is head, parts, tail.
+ */
+export function lodToE57(
+  reader,
+  lod,
+  { color = true, name, crsWkt = null, sim = null, filter = null, tally = newTally(), onProgress } = {},
+) {
+  const rgb = !!(color && lod.layout.colour)
+  const writer = createE57Writer({ rgb, name, crsWkt })
+  const seen = { lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity] }
+  let written = 0
+  async function* parts() {
+    for await (const raw of nodes(reader, filter, tally)) {
+      const pos = sim ? placePositions(raw.pos, raw.count, sim, seen) : raw.pos
+      const out = writer.push(
+        raw.count,
+        (i) => pos[3 * i],
+        (i) => pos[3 * i + 1],
+        (i) => pos[3 * i + 2],
+        rgb ? raw.col : null,
+      )
+      for (const p of out) yield p
+      written += raw.count
+      onProgress?.(tally.read, lod.points)
+    }
+  }
+  function ends() {
+    const { head, parts: tail } = writer.finish()
+    return { head, tail }
+  }
+  return { parts: parts(), ends, written: () => written }
 }

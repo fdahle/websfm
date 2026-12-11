@@ -76,10 +76,9 @@ const props = defineProps({
   target: { type: String, default: '' },
   // A point-cloud export: the cloud's LAS classes ([{ value, count }]), which the Points
   // step can leave out; whether the Region can cut it ('' none set, 'imported' the cloud
-  // keeps its own coordinates, 'ok'); a streamed cloud, which is written whole.
+  // keeps its own coordinates, 'ok').
   cloudClasses: { type: Array, default: () => [] },
   regionState: { type: String, default: '' },
-  cloudStreamed: { type: Boolean, default: false },
   // A mesh export: the mesh's triangle count, for the Triangles step.
   meshTriangles: { type: Number, default: 0 },
 })
@@ -128,8 +127,6 @@ const imageTooLarge = computed(
 // Why a format is offered greyed ('' when it is not): KML needs a CRS to convert from.
 function unavailable(value) {
   if (props.kind === 'vectors' && value === 'kml' && !props.projectCrs) return t('export.unavailable.needsCrs')
-  // A streamed cloud is written from its octree, node by node, which E57 cannot take.
-  if (props.kind === 'cloud' && value === 'e57' && props.cloudStreamed) return t('export.unavailable.streamed')
   return ''
 }
 const cfg = computed(() => ({
@@ -178,10 +175,9 @@ function toggleClass(value, on) {
 }
 const classLabel = (value) => optional(`view3d.select.class.${value}`) || t('export.points.classN', { n: value })
 const pointsShown = computed(() => props.kind === 'cloud' && (props.cloudClasses.length > 1 || !!props.regionState))
-const regionOn = computed(() => props.regionState === 'ok' && !props.cloudStreamed && settings.value.insideRegion)
+const regionOn = computed(() => props.regionState === 'ok' && settings.value.insideRegion)
 const pointsEffect = computed(() => {
   if (!pointsShown.value) return ''
-  if (props.cloudStreamed) return t('export.points.streamed')
   const n = props.cloudClasses.filter((c) => excludeClasses.value.includes(c.value)).reduce((a, c) => a + c.count, 0)
   if (n && regionOn.value) return t('export.points.classesAndRegion', { n })
   if (n) return t('export.points.classes', { n })
@@ -277,7 +273,7 @@ function run() {
     const { insideRegion, ...rest } = settings.value
     emit('run', {
       ...rest,
-      excludeClasses: props.cloudStreamed ? [] : [...excludeClasses.value],
+      excludeClasses: [...excludeClasses.value],
       insideRegion: regionOn.value && insideRegion,
     })
     return
@@ -493,7 +489,6 @@ const numbers = computed(() => {
 const noClassLeft = computed(
   () =>
     pointsShown.value &&
-    !props.cloudStreamed &&
     props.cloudClasses.length > 0 &&
     props.cloudClasses.every((c) => excludeClasses.value.includes(c.value)),
 )
@@ -545,7 +540,7 @@ watch(
     if (props.kind === 'tiles3d') settings.value.tiling = EXPORT_DEFAULTS.tiling ?? defaultTiling(props.tilesSubject)
   },
 )
-// A format the new source cannot take (E57 for a streamed cloud) gives way to the first
+// A format the new source cannot take (KML without a project CRS) gives way to the first
 // one it can.
 watch(
   () => cfg.value.formats.find((f) => f.value === settings.value.format)?.why,
@@ -649,18 +644,11 @@ watch(
     <SettingsStep v-if="pointsShown" :step="stepNo.points" :title="t('export.step.points')" :effect="pointsEffect">
       <div v-if="cloudClasses.length > 1" class="class-list" role="group" :aria-label="t('export.points.classesLabel')">
         <p class="field-hint">{{ t('export.points.classesLabel') }}</p>
-        <label
-          v-for="c in cloudClasses"
-          :key="c.value"
-          class="checkbox-row"
-          :title="cloudStreamed ? t('export.points.streamed') : null"
-        >
+        <label v-for="c in cloudClasses" :key="c.value" class="checkbox-row">
           <input
             type="checkbox"
             class="checkbox"
-            :checked="cloudStreamed || !excludeClasses.includes(c.value)"
-            :disabled="cloudStreamed"
-            :title="cloudStreamed ? t('export.points.streamed') : null"
+            :checked="!excludeClasses.includes(c.value)"
             @change="(e) => toggleClass(c.value, e.target.checked)"
           />
           {{ t('export.points.classItem', { label: classLabel(c.value), n: c.count }) }}
@@ -669,26 +657,14 @@ watch(
       <label
         v-if="regionState"
         class="checkbox-row"
-        :title="
-          cloudStreamed
-            ? t('export.points.streamed')
-            : regionState === 'imported'
-              ? t('export.points.regionImported')
-              : null
-        "
+        :title="regionState === 'imported' ? t('export.points.regionImported') : null"
       >
         <input
           type="checkbox"
           class="checkbox"
           v-model="settings.insideRegion"
-          :disabled="cloudStreamed || regionState !== 'ok'"
-          :title="
-            cloudStreamed
-              ? t('export.points.streamed')
-              : regionState === 'imported'
-                ? t('export.points.regionImported')
-                : null
-          "
+          :disabled="regionState !== 'ok'"
+          :title="regionState === 'imported' ? t('export.points.regionImported') : null"
         />
         {{ t('export.points.inside') }}
       </label>

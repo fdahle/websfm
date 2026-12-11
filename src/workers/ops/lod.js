@@ -5,7 +5,7 @@ import { blobSource, blobChunks } from '../../utils/blobParts.js'
 import { openCloudSource, isCopcLod } from '../../core/lod/cloudSource.js'
 import { readCopcMeta } from '../../core/lod/copc.js'
 import { planExtract, extractPoints } from '../../core/lod/extract.js'
-import { lodToLas, lodToText, lasPlanFor } from '../../core/lod/exportStream.js'
+import { lodToLas, lodToText, lodToE57, lasPlanFor, newTally } from '../../core/lod/exportStream.js'
 import { lodToCopc, copcBlob, lodWkt } from '../../core/lod/copcWrite.js'
 import {
   streamedEditSource,
@@ -475,23 +475,37 @@ export function makeLodOps({ lazCodec = null } = {}) {
   }
 
   // A streamed cloud to a file, node by node (core/lod/exportStream.js).
-  // input { lod, data: File, hierarchy: File, format: 'las' | 'laz' | 'ply' | 'ply-ascii' | 'xyz', color }
+  // input { lod, data: File, hierarchy: File, format: 'las' | 'laz' | 'copc' | 'e57' | 'ply' |
+  // 'ply-ascii' | 'xyz', color, filter?: { excludeClasses, region }, name?, crsWkt? }
   // → { blob, count }
   async function exportLod([input], { emit }) {
-    // `sim` places the points by the georeference (LAS and LAZ; core/lod/exportStream.js).
+    // `sim` places the points by the georeference (LAS, LAZ and E57; core/lod/exportStream.js).
     const { lod, data, hierarchy, format, color = true, sim = null, crsCode = null, geographic = false } = input
     const t0 = performance.now()
     const reader = await openSource(lod, { data, hierarchy })
     try {
-      return await writeLodExport(reader, { lod, format, color, emit, t0, place: { sim, crsCode, geographic } })
+      return await writeLodExport(reader, {
+        lod,
+        format,
+        color,
+        emit,
+        t0,
+        place: { sim, crsCode, geographic },
+        filter: input.filter ?? null,
+        name: input.name ?? 'points',
+        // E57 names its CRS: the project's when placed, else the one the source file names.
+        crsWkt: input.crsWkt ?? (sim ? null : lodWkt(lod)),
+      })
     } finally {
       reader.close()
     }
   }
-  async function writeLodExport(reader, { lod, format, color, emit, t0, place = {} }) {
-    if (place.sim && format !== 'las' && format !== 'laz')
-      throw new Error(`a georeferenced octree export writes LAS or LAZ, not ${format}`)
+  async function writeLodExport(reader, { lod, format, color, emit, t0, place = {}, filter = null, name, crsWkt }) {
+    if (place.sim && !['las', 'laz', 'e57'].includes(format))
+      throw new Error(`a georeferenced octree export writes LAS, LAZ or E57, not ${format}`)
     const onProgress = (done, total) => emit('progress', [done, total, 'Writing points', done / Math.max(1, total)])
+    // What the Points filters leave out, node by node (core/products/exportFilter.js).
+    const tally = newTally()
     // Parts gathered into a Blob in batches (the browser keeps large Blobs on disk).
     let blob = null,
       batch = [],
@@ -505,11 +519,14 @@ export function makeLodOps({ lazCodec = null } = {}) {
         size = 0
       }
     }
-    let type = 'application/octet-stream'
+    const body = () => [...(blob ? [blob] : []), ...batch]
+    let type = 'application/octet-stream',
+      written
     if (format === 'las') {
-      const las = lodToLas(reader, lod, { onProgress, ...place })
+      const las = lodToLas(reader, lod, { onProgress, filter, tally, ...place })
       for await (const p of las.parts) add(p)
-      blob = new Blob([las.header(), ...(blob ? [blob] : []), ...batch], { type })
+      blob = new Blob([las.header(), ...body()], { type })
+      written = las.written()
     } else if (format === 'copc') {
       // The octree as it is: its nodes are COPC's (core/lod/copcWrite.js).
       if (!lazCodec) throw new Error('COPC export: the lazcodec module is not available')
@@ -520,6 +537,8 @@ export function makeLodOps({ lazCodec = null } = {}) {
         wkt: lodWkt(lod),
         color,
         onProgress,
+        filter,
+        tally,
       })
       try {
         if (out.dropped.length)
@@ -529,6 +548,7 @@ export function makeLodOps({ lazCodec = null } = {}) {
             'Export',
           ])
         blob = await copcBlob(out, type)
+        written = out.written()
       } finally {
         encoder?.free?.()
       }
@@ -537,7 +557,7 @@ export function makeLodOps({ lazCodec = null } = {}) {
       await lazCodec.ensure()
       const compressor = lazCodec.createCompressor(2, lasPlanFor(lod).recordLength)
       try {
-        const laz = lodToLas(reader, lod, { onProgress, compressor, ...place })
+        const laz = lodToLas(reader, lod, { onProgress, compressor, filter, tally, ...place })
         if (laz.dropped.length) {
           emit('log', [
             `LAZ export: ${laz.dropped.join(', ')} not written — no LAS extra-bytes type holds it`,
@@ -547,22 +567,47 @@ export function makeLodOps({ lazCodec = null } = {}) {
         }
         for await (const p of laz.parts) add(p)
         const { header, first, tail } = laz.lazEnds()
-        blob = new Blob([header, first, ...(blob ? [blob] : []), ...batch, tail], { type })
+        blob = new Blob([header, first, ...body(), tail], { type })
+        written = laz.written()
       } finally {
         compressor.free?.()
       }
+    } else if (format === 'e57') {
+      const e57 = lodToE57(reader, lod, { color, name, crsWkt, sim: place.sim, filter, tally, onProgress })
+      for await (const p of e57.parts) add(p)
+      const { head, tail } = e57.ends()
+      blob = new Blob([head, ...body(), ...tail], { type })
+      written = e57.written()
     } else {
       if (format === 'xyz' || format === 'ply-ascii') type = 'text/plain;charset=utf-8'
-      for await (const p of lodToText(reader, lod, { format, color, onProgress })) add(p)
-      blob = new Blob([...(blob ? [blob] : []), ...batch], { type })
+      const text = lodToText(reader, lod, { format, color, onProgress, filter, tally })
+      for await (const p of text.parts) add(p)
+      written = text.written()
+      // PLY's header comes from the first node written: none when the filters kept nothing.
+      const head = written || !filter ? text.header() : null
+      blob = new Blob([...(head == null ? [] : [head]), ...body()], { type })
+    }
+    if (filter && !written)
+      throw new Error('no point is left after the Points filters: tick more classes, or untick Only inside the Region')
+    if (filter) {
+      const left = []
+      if (tally.byClass)
+        left.push(`${tally.byClass.toLocaleString('en')} by class (${filter.excludeClasses.join(', ')})`)
+      if (tally.byRegion) left.push(`${tally.byRegion.toLocaleString('en')} outside the Region`)
+      emit('log', [
+        `Wrote ${written.toLocaleString('en')} of ${tally.read.toLocaleString('en')} points` +
+          (left.length ? `; left out ${left.join(' and ')}` : ''),
+        'info',
+        'Export',
+      ])
     }
     emit('log', [
-      `${format.toUpperCase()} written: ${lod.points.toLocaleString('en')} points from the octree, ` +
+      `${format.toUpperCase()} written: ${written.toLocaleString('en')} points from the octree, ` +
         `${(blob.size / 1024 ** 2).toFixed(1)} MB in ${((performance.now() - t0) / 1000).toFixed(1)}s`,
       'info',
       'Export',
     ])
-    return { result: { blob, count: lod.points } }
+    return { result: { blob, count: written } }
   }
 
   // A neighbourhood edit of a streamed cloud planned tile by tile (core/lod/transform.js
