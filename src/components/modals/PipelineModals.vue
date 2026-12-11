@@ -95,8 +95,7 @@ function onReduceOverlapRun({ disableIds, kept, enabled, coverage }) {
   toolModal.value = null
   imagesStore.setImagesEnabled(disableIds, false)
   log(
-    `Reduce overlap: kept ${kept} of ${pluralize(enabled, 'enabled photo')}, every tie point in at least ` +
-      `${pluralize(coverage, 'photo')} (or all that see it); ${pluralize(disableIds.length, 'photo')} disabled`,
+    `Reduce overlap: kept ${kept} of ${pluralize(enabled, 'enabled photo')}, every tie point in at least ${pluralize(coverage, 'photo')} (or all that see it); ${pluralize(disableIds.length, 'photo')} disabled`,
     'success',
     'Images',
   )
@@ -749,7 +748,7 @@ const exportingFootprints = computed(
       v-else-if="toolModal === 'dem-contours'"
       :dem="dem"
       @close="toolModal = null"
-      @run="(s) => onProductToolRun(exportContours, s, 'Building Contours')"
+      @run="(s) => onProductToolRun(exportContours, s, 'contours')"
     />
     <CoregisterDemModal
       v-else-if="toolModal === 'coregister-dem'"
@@ -773,7 +772,7 @@ const exportingFootprints = computed(
       v-else-if="toolModal === 'dem-derivatives'"
       :dem="dem"
       @close="toolModal = null"
-      @run="(s) => onProductToolRun(exportTerrain, s, 'Building Terrain Rasters')"
+      @run="(s) => onProductToolRun(exportTerrain, s, 'terrain')"
     />
     <OptimizeCamerasModal
       v-else-if="toolModal === 'optimize-cameras'"
@@ -808,7 +807,7 @@ const exportingFootprints = computed(
       :ortho="ortho"
       :measurements="measurementsStore.records"
       @close="toolModal = null"
-      @run="(s) => onProductToolRun(exportClipped, s, 'Clipping Raster')"
+      @run="(s) => onProductToolRun(exportClipped, s, 'clip')"
     />
   </Teleport>
 

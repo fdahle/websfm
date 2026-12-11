@@ -8,9 +8,11 @@
 // this appears rarely — mostly after a long absence, or when the folder moved.
 import ModalShell from '../ui/ModalShell.vue'
 import WarnBox from '../ui/WarnBox.vue'
+import I18nText from '../../I18nText.vue'
+import { t } from '../../../composables/useI18n.js'
 
 defineProps({
-  projectName: { type: String, default: 'this project' },
+  projectName: { type: String, default: '' },
   folderName: { type: String, default: '' },
   // 'prompt' | 'denied' → reconnect is possible; 'repick' → the handle is gone.
   mode: { type: String, default: 'prompt' },
@@ -20,24 +22,26 @@ const emit = defineEmits(['connect', 'repick', 'cancel'])
 </script>
 
 <template>
-  <ModalShell :title="mode === 'repick' ? 'Find project folder' : 'Reconnect project folder'" @close="emit('cancel')">
+  <ModalShell
+    :title="t(mode === 'repick' ? 'dialog.folderReconnect.titleFind' : 'dialog.folderReconnect.titleReconnect')"
+    @close="emit('cancel')"
+  >
     <p class="message">
-      <strong>{{ projectName }}</strong> keeps its files in a folder on this computer<template v-if="folderName">
-        (<code>{{ folderName }}</code
-        >)</template
-      >.
-      <template v-if="mode === 'repick'">
-        WebSfM can no longer reach it — the folder may have been moved, renamed or removed.
-      </template>
-      <template v-else> Your browser needs your permission before WebSfM can read it again. </template>
+      <I18nText
+        :k="folderName ? 'dialog.folderReconnect.keepsNamed' : 'dialog.folderReconnect.keeps'"
+        :params="{ project: projectName || t('dialog.folderReconnect.thisProject'), folder: folderName }"
+      />
+      {{ t(mode === 'repick' ? 'dialog.folderReconnect.gone' : 'dialog.folderReconnect.permission') }}
     </p>
 
     <WarnBox v-if="error">{{ error }}</WarnBox>
 
     <template #footer>
-      <button class="btn" @click="emit('cancel')">Cancel</button>
-      <button class="btn" @click="emit('repick')">Choose folder…</button>
-      <button v-if="mode !== 'repick'" class="btn btn-primary" @click="emit('connect')">Connect</button>
+      <button class="btn" @click="emit('cancel')">{{ t('common.cancel') }}</button>
+      <button class="btn" @click="emit('repick')">{{ t('dialog.folderReconnect.choose') }}</button>
+      <button v-if="mode !== 'repick'" class="btn btn-primary" @click="emit('connect')">
+        {{ t('dialog.folderReconnect.connect') }}
+      </button>
     </template>
   </ModalShell>
 </template>

@@ -48,4 +48,8 @@ export default {
   },
   // A length in project units, three significant digits ("0.05 units", "1,230 m").
   length: '{v, number, ::@##} {unit}',
+  // A feature not yet checked on enough real data (its hover says what is open).
+  experimental: 'Experimental',
+  // The confirmation dialog's defaults.
+  confirm: { title: 'Are you sure?', ok: 'Confirm', dontAsk: "Don't ask again" },
 }

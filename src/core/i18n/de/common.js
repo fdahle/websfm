@@ -40,4 +40,6 @@ export default {
     noProject: 'Es ist kein Projekt geöffnet.',
   },
   length: '{v, number, ::@##} {unit}',
+  experimental: 'Experimentell',
+  confirm: { title: 'Sind Sie sicher?', ok: 'Bestätigen', dontAsk: 'Nicht mehr fragen' },
 }

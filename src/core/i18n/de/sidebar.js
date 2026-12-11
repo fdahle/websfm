@@ -190,4 +190,5 @@ export default {
       remove: 'Sensor entfernen',
     },
   },
+  reconstruction: { title: 'Rekonstruktion', running: 'Rekonstruiere…', empty: 'Noch kein Sparse-Modell' },
 }

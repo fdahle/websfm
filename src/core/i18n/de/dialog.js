@@ -110,4 +110,44 @@ export default {
     savedAs: 'Gespeichert als {name}; die Endung wird ergänzt.',
     hint: 'Optional. Die Endung wird ergänzt; eine World-Datei oder andere Begleitdatei daneben erhält denselben Namen.',
   },
+  sensorTable: { title: 'Sensoren', label: 'Sensortabelle' },
+  folderReconnect: {
+    titleReconnect: 'Projektordner wieder verbinden',
+    titleFind: 'Projektordner suchen',
+    thisProject: 'dieses Projekt',
+    keeps: '<strong>{project}</strong> speichert seine Dateien in einem Ordner auf diesem Computer.',
+    keepsNamed:
+      '<strong>{project}</strong> speichert seine Dateien in einem Ordner auf diesem Computer (<code>{folder}</code>).',
+    gone: 'WebSfM erreicht ihn nicht mehr: Der Ordner wurde vielleicht verschoben, umbenannt oder gelöscht.',
+    permission: 'Ihr Browser braucht Ihre Erlaubnis, bevor WebSfM ihn wieder lesen kann.',
+    choose: 'Ordner wählen…',
+    connect: 'Verbinden',
+  },
+  sampleMesh: {
+    title: 'Mesh in Punkte abtasten',
+    mesh: 'Mesh',
+    step: 'Die Oberfläche abtasten',
+    count: 'Anzahl der Punkte',
+    countRange: 'Zwischen {min, number} und {max, number} Punkten wählen',
+    run: 'Abtasten',
+    name: '{name} (abgetastet)',
+  },
+  mergeClouds: {
+    title: 'Punktwolken zusammenführen',
+    needsTwo:
+      'Zum Zusammenführen braucht es mindestens zwei dichte Punktwolken. Zuerst eine weitere erstellen oder importieren; ' +
+      'Sparse-Punktwolken werden hier nicht zusammengeführt, da ihre Verknüpfungspunkte zu einer Rekonstruktion gehören.',
+    stepJoin: 'Die Punktwolken verbinden',
+    sameFrame: 'Die Punktwolken müssen schon im selben Bezugsrahmen liegen: Nichts wird umprojiziert.',
+    cloudItem: '{name} — {n, plural, one {# Punkt} other {# Punkte}}',
+    stepOverlap: 'Die Überlappung entfernen',
+    cell: 'Zelle für Duplikate',
+    cellHint: '0 = einfach aneinanderhängen.',
+    losesNormals:
+      'Einige der gewählten Punktwolken haben Normalen, andere nicht, daher hat die zusammengeführte keine: Sie lässt ' +
+      'sich erst vermaschen, wenn die Normalen geschätzt sind (<strong>Werkzeuge ▸ Punktwolke ▾ ▸ Normalen schätzen…</strong>).',
+    selectTwo: 'Mindestens zwei Punktwolken wählen',
+    run: 'Zusammenführen',
+    name: 'Zusammengeführt ({n, plural, one {# Punktwolke} other {# Punktwolken}})',
+  },
 }

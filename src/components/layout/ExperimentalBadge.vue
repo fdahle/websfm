@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { experimentalTitle } from '../../core/help/experimental.js'
+import { t } from '../../composables/useI18n.js'
 
 // "Experimental" beside a feature whose results are not yet checked on enough real data
 // (core/help/experimental.js says which, and what is still open).
@@ -9,7 +10,7 @@ const title = computed(() => experimentalTitle(props.id))
 </script>
 
 <template>
-  <span v-if="title" class="experimental-badge" :title="title">Experimental</span>
+  <span v-if="title" class="experimental-badge" :title="title">{{ t('common.experimental') }}</span>
 </template>
 
 <style scoped>

@@ -194,4 +194,6 @@ export default {
       remove: 'Remove sensor',
     },
   },
+  // The sparse models' section.
+  reconstruction: { title: 'Reconstruction', running: 'Reconstructing…', empty: 'No sparse model yet' },
 }

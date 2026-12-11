@@ -110,4 +110,44 @@ export default {
     savedAs: 'Saved as {name}; the extension is added.',
     hint: 'Optional. The extension is added; a world file or other sidecar beside it takes the same name.',
   },
+  sensorTable: { title: 'Sensors', label: 'Sensor Table' },
+  // A folder-backed project whose folder the browser may no longer read.
+  folderReconnect: {
+    titleReconnect: 'Reconnect project folder',
+    titleFind: 'Find project folder',
+    thisProject: 'this project',
+    keeps: '<strong>{project}</strong> keeps its files in a folder on this computer.',
+    keepsNamed: '<strong>{project}</strong> keeps its files in a folder on this computer (<code>{folder}</code>).',
+    gone: 'WebSfM can no longer reach it: the folder may have been moved, renamed or removed.',
+    permission: 'Your browser needs your permission before WebSfM can read it again.',
+    choose: 'Choose folder…',
+    connect: 'Connect',
+  },
+  sampleMesh: {
+    title: 'Sample Mesh to Points',
+    mesh: 'Mesh',
+    step: 'Sample the surface',
+    count: 'Number of points',
+    countRange: 'Choose between {min, number} and {max, number} points',
+    run: 'Sample',
+    name: '{name} (sampled)',
+  },
+  mergeClouds: {
+    title: 'Merge Clouds',
+    needsTwo:
+      'Merging needs at least two dense clouds. Build or import another cloud first; sparse clouds are not merged ' +
+      'here, since their tie points belong to one reconstruction.',
+    stepJoin: 'Join the clouds',
+    sameFrame: 'The clouds must already share a frame: nothing is reprojected.',
+    cloudItem: '{name} — {n, plural, one {# point} other {# points}}',
+    stepOverlap: 'Remove the overlap',
+    cell: 'Dedupe cell',
+    cellHint: '0 = plain concatenation.',
+    losesNormals:
+      'Some of the selected clouds have normals and some do not, so the merged cloud will have none: it cannot be ' +
+      'meshed until you estimate them (<strong>Tools ▸ Point Cloud ▾ ▸ Estimate normals…</strong>).',
+    selectTwo: 'Select at least two clouds',
+    run: 'Merge',
+    name: 'Merged ({n, plural, one {# cloud} other {# clouds}})',
+  },
 }

@@ -10,6 +10,7 @@ import SourcePicker from '../ui/SourcePicker.vue'
 import { useSourcePick, meshOptionLabel } from '../../../composables/useSourcePick.js'
 import { SAMPLE_MESH_DEFAULTS } from '../../../core/defaults.user.js'
 import { sampleMeshEffects } from '../../../core/stepEffects/sampleMesh.js'
+import { t } from '../../../composables/useI18n.js'
 
 // Sample to Points (Tools ▸ Mesh ▾) — area-uniform random samples of the surface
 // as a NEW dense cloud with face normals and interpolated colour, so every cloud
@@ -30,19 +31,25 @@ function run() {
   emit('run', {
     sourceIds: [sourceId.value],
     settings: { count: Math.round(settings.value.count), seed: 1 },
-    name: `${source.value?.name ?? 'Mesh'} (sampled)`,
+    name: t('dialog.sampleMesh.name', { name: source.value?.name ?? t('dialog.sampleMesh.mesh') }),
   })
 }
 </script>
 
 <template>
-  <ModalShell title="Sample Mesh to Points" @close="emit('close')">
+  <ModalShell :title="t('dialog.sampleMesh.title')" @close="emit('close')">
     <NoSourceWarn v-if="!meshes.length" kind="mesh" />
     <template v-else>
-      <SettingsGroup title="Source">
-        <SourcePicker id="sample-src" v-model="sourceId" label="Mesh" :items="meshes" :option-label="meshOptionLabel" />
+      <SettingsGroup :title="t('common.source')">
+        <SourcePicker
+          id="sample-src"
+          v-model="sourceId"
+          :label="t('dialog.sampleMesh.mesh')"
+          :items="meshes"
+          :option-label="meshOptionLabel"
+        />
       </SettingsGroup>
-      <SettingsStep step="1" title="Sample the surface" :effect="effects.sample">
+      <SettingsStep step="1" :title="t('dialog.sampleMesh.step')" :effect="effects.sample">
         <SettingsField label-for="sample-n">
           <template #label
             ><FieldHelp
@@ -50,7 +57,7 @@ function run() {
               param="count"
               :value="settings.count"
               :default-value="SAMPLE_MESH_DEFAULTS.count"
-              >Number of points</FieldHelp
+              >{{ t('dialog.sampleMesh.count') }}</FieldHelp
             ></template
           >
           <input
@@ -66,20 +73,20 @@ function run() {
       </SettingsStep>
     </template>
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button
         class="btn btn-primary"
         :disabled="!source || !(settings.count >= 1000 && settings.count <= MAX)"
         :title="
           !source
-            ? 'No mesh yet: build one with Reconstruct ▸ Mesh, or import one'
+            ? t('dialog.noSource.mesh')
             : !(settings.count >= 1000 && settings.count <= MAX)
-              ? `Choose between 1,000 and ${MAX.toLocaleString()} points`
+              ? t('dialog.sampleMesh.countRange', { min: 1000, max: MAX })
               : null
         "
         @click="run"
       >
-        Sample
+        {{ t('dialog.sampleMesh.run') }}
       </button>
     </template>
   </ModalShell>

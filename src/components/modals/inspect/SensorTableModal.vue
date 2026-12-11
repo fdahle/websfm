@@ -1,6 +1,7 @@
 <script setup>
 import SensorTable from '../../controls/SensorTable.vue'
 import ModalShell from '../ui/ModalShell.vue'
+import { t } from '../../../composables/useI18n.js'
 
 defineProps({
   sensors: { type: Array, required: true },
@@ -23,8 +24,8 @@ const emit = defineEmits([
 
 <template>
   <ModalShell
-    title="Sensors"
-    aria-label="Sensor Table"
+    :title="t('dialog.sensorTable.title')"
+    :aria-label="t('dialog.sensorTable.label')"
     width="min(94vw, 1040px)"
     height="80vh"
     flush

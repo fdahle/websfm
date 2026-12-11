@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
+import { t } from '../../../composables/useI18n.js'
 
 // Generic confirmation dialog for destructive/irreversible actions. Driven by the
 // caller: pass a title/message, listen for confirm/cancel. Cancel takes the initial
@@ -12,10 +13,11 @@ import ModalShell from '../ui/ModalShell.vue'
 // `altLabel` adds a second answer between Cancel and confirm, for a choice of two
 // (useConfirmations chooseDialog), emitted as `alt`.
 defineProps({
-  title: { type: String, default: 'Are you sure?' },
+  // Left empty: the catalogue's "Are you sure?", Confirm and Cancel.
+  title: { type: String, default: '' },
   message: { type: String, default: '' },
-  confirmLabel: { type: String, default: 'Confirm' },
-  cancelLabel: { type: String, default: 'Cancel' },
+  confirmLabel: { type: String, default: '' },
+  cancelLabel: { type: String, default: '' },
   danger: { type: Boolean, default: false },
   dontAsk: { type: Boolean, default: false },
   altLabel: { type: String, default: '' },
@@ -26,18 +28,18 @@ const dontAskAgain = ref(false)
 
 <template>
   <!-- `confirm-overlay` lands on the shell's root overlay (attribute fallthrough). -->
-  <ModalShell class="confirm-overlay" :title="title" width="380px" @close="emit('cancel')">
+  <ModalShell class="confirm-overlay" :title="title || t('common.confirm.title')" width="380px" @close="emit('cancel')">
     <p class="message">{{ message }}</p>
     <label v-if="dontAsk" class="dont-ask">
       <input v-model="dontAskAgain" type="checkbox" />
-      Don't ask again
+      {{ t('common.confirm.dontAsk') }}
     </label>
 
     <template #footer>
-      <button class="btn" autofocus @click="emit('cancel')">{{ cancelLabel }}</button>
+      <button class="btn" autofocus @click="emit('cancel')">{{ cancelLabel || t('common.cancel') }}</button>
       <button v-if="altLabel" class="btn" @click="emit('alt')">{{ altLabel }}</button>
       <button class="btn" :class="danger ? 'btn-danger' : 'btn-primary'" @click="emit('confirm', dontAskAgain)">
-        {{ confirmLabel }}
+        {{ confirmLabel || t('common.confirm.ok') }}
       </button>
     </template>
   </ModalShell>

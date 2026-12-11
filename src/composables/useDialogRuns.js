@@ -276,7 +276,14 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
   }
   // Contours, Terrain, Clip raster: behind the progress bar, so the run shows it is
   // busy, keeps others from starting and can be cancelled (their work is in the worker).
-  async function onProductToolRun(fn, settings, label = 'Exporting') {
+  // A product tool's run: its progress title, and the English its log lines start with.
+  const PRODUCT_TOOL_LABELS = {
+    contours: 'Building Contours',
+    terrain: 'Building Terrain Rasters',
+    clip: 'Clipping Raster',
+  }
+  async function onProductToolRun(fn, settings, tool = null) {
+    const label = PRODUCT_TOOL_LABELS[tool] ?? 'Exporting'
     toolModal.value = null
     let cancelled = false
     exportProgress.open(label, 1, () => {
