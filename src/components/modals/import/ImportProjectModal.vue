@@ -6,6 +6,8 @@ import SettingsField from '../ui/SettingsField.vue'
 import SourcePicker from '../ui/SourcePicker.vue'
 import WarnBox from '../ui/WarnBox.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
+import I18nText from '../../I18nText.vue'
+import { useI18n } from '../../../composables/useI18n.js'
 
 // Import ▸ Project into this project (composables/useProjectMerge.js): another project's
 // photos, features, matches, sensors, GCP marks and camera positions join this one, and
@@ -19,53 +21,56 @@ const props = defineProps({
   hasModel: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close', 'run'])
+const { t } = useI18n()
 
 const sourceId = ref(props.projects[0]?.id ?? null)
-const label = (p) => `${p.name}${p.folderName ? ` · folder ${p.folderName}` : ''}`
+const label = (p) =>
+  p.folderName
+    ? t('dialog.importProject.optionFolder', { name: p.name, folder: p.folderName })
+    : t('dialog.importProject.option', { name: p.name })
 const source = computed(() => props.projects.find((p) => p.id === sourceId.value) ?? null)
 const model = ref('merge')
 const align = ref('auto')
 const alignReason = computed(() =>
   model.value !== 'merge'
-    ? 'Its model stays behind'
+    ? t('dialog.importProject.alignLeft')
     : !props.hasModel
-      ? 'This project has no model yet: the other one comes in as it is'
+      ? t('dialog.importProject.alignNoModel')
       : null,
 )
 </script>
 
 <template>
-  <ModalShell title="Import Project" @close="emit('close')">
-    <WarnBox v-if="!projects.length">
-      There is no other project to import. Open a project file first (Open existing ▸ Project file…); it becomes a
-      project you can choose here.
-    </WarnBox>
+  <ModalShell :title="t('dialog.importProject.title')" @close="emit('close')">
+    <WarnBox v-if="!projects.length">{{ t('dialog.importProject.none') }}</WarnBox>
     <template v-else>
-      <SettingsGroup title="Source">
+      <SettingsGroup :title="t('common.source')">
         <SourcePicker
           id="imp-proj-src"
           v-model="sourceId"
-          label="Project"
+          :label="t('dialog.importProject.project')"
           :items="projects"
           :option-label="label"
-          hint="Left untouched; its photos are copied into this project."
+          :hint="t('dialog.importProject.sourceHint')"
         />
       </SettingsGroup>
-      <p class="field-hint">
-        Its photos come with their features and the matches between them, its sensors (one with the same calibration as
-        one here joins it), GCP and marker marks (joined by name; positions already here stay) and imported camera
-        positions. A photo both projects hold is kept once. Its depth maps and products stay behind.
-      </p>
-      <SettingsGroup title="Model">
+      <p class="field-hint">{{ t('dialog.importProject.what') }}</p>
+      <SettingsGroup :title="t('dialog.importProject.model')">
         <SettingsField label-for="imp-proj-model">
-          <template #label><FieldHelp op="import-project" param="model">Its model</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="import-project" param="model">{{ t('dialog.importProject.itsModel') }}</FieldHelp></template
+          >
           <select id="imp-proj-model" v-model="model" class="field-select">
-            <option value="merge">{{ hasModel ? 'Merge into this model' : 'Bring in as this model' }}</option>
-            <option value="leave">Leave behind</option>
+            <option value="merge">
+              {{ hasModel ? t('dialog.importProject.merge') : t('dialog.importProject.bringIn') }}
+            </option>
+            <option value="leave">{{ t('dialog.importProject.leave') }}</option>
           </select>
         </SettingsField>
         <SettingsField label-for="imp-proj-align">
-          <template #label><FieldHelp op="import-project" param="align">Place it by</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="import-project" param="align">{{ t('dialog.importProject.placeBy') }}</FieldHelp></template
+          >
           <select
             id="imp-proj-align"
             v-model="align"
@@ -73,27 +78,25 @@ const alignReason = computed(() =>
             :disabled="!!alignReason"
             :title="alignReason"
           >
-            <option value="auto">Auto</option>
-            <option value="photos">Photos in both</option>
-            <option value="gcps">GCPs and markers</option>
-            <option value="georef">Georeference</option>
+            <option v-for="a in ['auto', 'photos', 'gcps', 'georef']" :key="a" :value="a">
+              {{ t(`dialog.importProject.align.${a}`) }}
+            </option>
           </select>
         </SettingsField>
         <p v-if="model === 'leave'" class="field-hint">
-          To join the photos to this model, run Match Features with <strong>Match only new pairs</strong>, then Sparse
-          Reconstruction ▸ <strong>Add to the model</strong>. The two blocks must overlap for that.
+          <I18nText k="dialog.importProject.leaveHint" />
         </p>
       </SettingsGroup>
     </template>
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button
         class="btn btn-primary"
         :disabled="!source"
-        :title="source ? null : 'Choose a project to import'"
+        :title="source ? null : t('dialog.importProject.choose')"
         @click="emit('run', sourceId, { model, align })"
       >
-        Import
+        {{ t('dialog.importProject.run') }}
       </button>
     </template>
   </ModalShell>

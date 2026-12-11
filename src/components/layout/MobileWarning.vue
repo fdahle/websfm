@@ -1,5 +1,7 @@
 <script setup>
 import { useMobileWarning } from '../../composables/useMobileWarning.js'
+import { useI18n } from '../../composables/useI18n.js'
+import I18nText from '../I18nText.vue'
 
 // Blocking, up-front acknowledgement on phones/tablets. Deliberately NOT built on
 // ModalShell: that shell closes on Escape and on a backdrop click, and this gate must
@@ -9,24 +11,19 @@ import { useMobileWarning } from '../../composables/useMobileWarning.js'
 // Detection + the persisted flag live in the shared composable so the
 // Settings ▸ Display toggle stays in sync.
 const { shouldWarn, acknowledge } = useMobileWarning()
+const { t } = useI18n()
 </script>
 
 <template>
   <div v-if="shouldWarn" class="mobile-gate" role="alertdialog" aria-modal="true" aria-labelledby="mobile-gate-title">
     <div class="mg-panel">
       <div class="mg-icon">📱</div>
-      <h2 id="mobile-gate-title" class="mg-title">WebSfM is not designed for mobile</h2>
-      <p class="mg-text">
-        This is a desktop photogrammetry application. It runs feature detection, bundle adjustment and dense
-        reconstruction directly in your browser, and it expects a large window, a mouse and plenty of memory.
-      </p>
-      <p class="mg-text">
-        <strong>Mobile layout is not supported.</strong> On a phone or tablet the interface will be cramped or unusable,
-        processing may be very slow, and larger projects are likely to run out of memory and fail.
-      </p>
-      <p class="mg-text">For real work, please open WebSfM on a desktop or laptop in a Chromium-based browser.</p>
+      <h2 id="mobile-gate-title" class="mg-title">{{ t('common.mobileWarning.title') }}</h2>
+      <p class="mg-text">{{ t('common.mobileWarning.what') }}</p>
+      <p class="mg-text"><I18nText k="common.mobileWarning.risk" /></p>
+      <p class="mg-text">{{ t('common.mobileWarning.advice') }}</p>
       <button class="btn btn-primary mg-ok" type="button" autofocus @click="acknowledge">
-        I understand — continue anyway
+        {{ t('common.mobileWarning.ok') }}
       </button>
     </div>
   </div>

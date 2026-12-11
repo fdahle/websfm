@@ -1,5 +1,6 @@
 <script setup>
 import FloatingToolbox from './FloatingToolbox.vue'
+import { useI18n } from '../../composables/useI18n.js'
 
 // The Orient model tool's toolbox (Tools ▸ Model ▾): which way is up, where the
 // origin is, which way X points — for products and exports of a project with no
@@ -16,76 +17,76 @@ defineProps({
   georeferenced: { type: Boolean, default: false },
 })
 const emit = defineEmits(['pick', 'auto-up', 'centre-origin', 'heading', 'apply', 'clear', 'close'])
+const { t } = useI18n()
+// Coordinates as the 3D view's readouts show them: three decimals, the dot of the code.
 const fmt = (v) => v.map((x) => x.toFixed(3)).join(', ')
 </script>
 
 <template>
   <FloatingToolbox
     id="orient"
-    title="Orient model"
+    :title="t('toolbox.orient.title')"
     :width="290"
-    close-title="Close the orient tool"
+    :close-title="t('toolbox.orient.close')"
     close-key="app.escape"
     @close="emit('close')"
   >
     <div v-if="georeferenced" class="tb-hint warn">
-      The project is georeferenced: its products use the CRS, and this orientation only applies to local-frame output.
+      {{ t('toolbox.orient.georeferenced') }}
     </div>
     <div v-if="savedState === 'stale'" class="tb-hint">
-      The saved orientation was set on an older model and is ignored until reapplied.
+      {{ t('toolbox.orient.stale') }}
     </div>
 
     <div class="tb-line">
-      <strong>Up</strong> <span class="vec">{{ fmt(draft.up) }}</span>
+      <strong>{{ t('toolbox.orient.up') }}</strong> <span class="vec">{{ fmt(draft.up) }}</span>
     </div>
     <div class="tb-row">
       <button class="tb-textbtn" :class="{ primary: picking === 'plane' }" @click="emit('pick', 'plane')">
-        {{ picking === 'plane' ? `Click ground point ${planePicks + 1} of 3…` : 'Pick 3 ground points' }}
+        {{
+          picking === 'plane' ? t('toolbox.orient.pickingPlane', { n: planePicks + 1 }) : t('toolbox.orient.pickPlane')
+        }}
       </button>
-      <button
-        class="tb-textbtn"
-        title="Estimate up from the camera viewing directions (the default)"
-        @click="emit('auto-up')"
-      >
-        From cameras
+      <button class="tb-textbtn" :title="t('toolbox.orient.fromCamerasTitle')" @click="emit('auto-up')">
+        {{ t('toolbox.orient.fromCameras') }}
       </button>
     </div>
 
     <div class="tb-sep" />
     <div class="tb-line">
-      <strong>Origin</strong> <span class="vec">{{ fmt(draft.origin) }}</span>
+      <strong>{{ t('toolbox.orient.origin') }}</strong> <span class="vec">{{ fmt(draft.origin) }}</span>
     </div>
     <div class="tb-row">
       <button class="tb-textbtn" :class="{ primary: picking === 'origin' }" @click="emit('pick', 'origin')">
-        {{ picking === 'origin' ? 'Click the origin point…' : 'Pick origin' }}
+        {{ picking === 'origin' ? t('toolbox.orient.pickingOrigin') : t('toolbox.orient.pickOrigin') }}
       </button>
-      <button class="tb-textbtn" @click="emit('centre-origin')">Model centre</button>
+      <button class="tb-textbtn" @click="emit('centre-origin')">{{ t('toolbox.orient.centre') }}</button>
     </div>
 
     <div class="tb-sep" />
     <label class="tb-field">
-      <span>X heading</span>
+      <span>{{ t('toolbox.orient.heading') }}</span>
       <input
         class="tb-input"
         type="number"
         step="1"
         :value="draft.headingDeg"
-        aria-label="Heading in degrees"
+        :aria-label="t('toolbox.orient.headingLabel')"
         @change="emit('heading', Number($event.target.value))"
       />
       <span class="tb-val">°</span>
     </label>
-    <div class="tb-hint">Turns X (and Y) about up, counter-clockwise.</div>
+    <div class="tb-hint">{{ t('toolbox.orient.headingHint') }}</div>
 
     <div class="tb-row">
-      <button class="tb-textbtn primary" @click="emit('apply')">Apply</button>
+      <button class="tb-textbtn primary" @click="emit('apply')">{{ t('toolbox.orient.apply') }}</button>
       <button
         class="tb-textbtn danger"
         :disabled="savedState === 'none'"
-        :title="savedState === 'none' ? 'No orientation is set' : null"
+        :title="savedState === 'none' ? t('toolbox.orient.noneSet') : null"
         @click="emit('clear')"
       >
-        Remove orientation
+        {{ t('toolbox.orient.remove') }}
       </button>
     </div>
   </FloatingToolbox>

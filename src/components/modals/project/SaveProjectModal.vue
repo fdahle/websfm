@@ -10,12 +10,15 @@ import SettingsField from '../ui/SettingsField.vue'
 import WarnBox from '../ui/WarnBox.vue'
 import * as opfs from '../../../utils/opfs.js'
 import { ARCHIVE_DERIVED_DIRS, shouldArchivePath, formatBytes } from '../../../core/io/projectArchive.js'
+import I18nText from '../../I18nText.vue'
+import { useI18n } from '../../../composables/useI18n.js'
 
 const props = defineProps({
   projectId: { type: String, required: true },
   projectName: { type: String, default: 'Project' },
 })
 const emit = defineEmits(['close', 'run'])
+const { t } = useI18n()
 
 const includeDerived = ref(true)
 const sizes = ref(null) // { all, derived } bytes, or null while measuring
@@ -43,50 +46,37 @@ const BUFFERED_WARN_BYTES = 2 * 1024 ** 3
 </script>
 
 <template>
-  <ModalShell title="Export project file" @close="emit('close')">
-    <p class="intro">
-      Writes the whole project into one <code>.websfm</code> file: source images, features, matches, the reconstruction,
-      clouds and meshes, ground control and measurements. Open it on any machine, in any browser, with Open existing ▸
-      Project file. The project itself stays where it is and keeps saving there.
-    </p>
+  <ModalShell :title="t('dialog.saveProject.title')" @close="emit('close')">
+    <p class="intro"><I18nText k="dialog.saveProject.intro" /></p>
 
-    <SettingsField
-      hint="Left out, the file is much smaller. Image previews are made again when needed; depth maps, DEMs and
-            orthophotos are not, and have to be built again."
-    >
+    <SettingsField :hint="t('dialog.saveProject.derivedHint')">
       <label class="check-row">
         <input v-model="includeDerived" type="checkbox" />
-        <span>Include depth maps, DEMs, orthophotos and image previews</span>
+        <span>{{ t('dialog.saveProject.derived') }}</span>
       </label>
     </SettingsField>
 
     <div class="size-row">
-      <span v-if="!sizes" class="dim">Measuring project size…</span>
+      <span v-if="!sizes" class="dim">{{ t('dialog.saveProject.measuring') }}</span>
       <template v-else>
-        <span
-          >Uncompressed size: <strong>{{ formatBytes(estimate) }}</strong></span
-        >
+        <span><I18nText k="dialog.saveProject.size" :params="{ size: formatBytes(estimate) }" /></span>
         <span v-if="sizes.derived" class="dim">
-          (depth maps, DEMs, orthophotos and previews: {{ formatBytes(sizes.derived) }})
+          {{ t('dialog.saveProject.derivedSize', { size: formatBytes(sizes.derived) }) }}
         </span>
       </template>
     </div>
 
-    <WarnBox v-if="buffered && estimate > BUFFERED_WARN_BYTES">
-      This browser has no save dialog, so the file is put together before it downloads, and needs that much room while
-      it is. For a project this large, leave the depth maps and products out, or use Chrome or Edge, which write the
-      file straight to disk.
-    </WarnBox>
+    <WarnBox v-if="buffered && estimate > BUFFERED_WARN_BYTES">{{ t('dialog.saveProject.buffered') }}</WarnBox>
 
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button
         class="btn btn-primary"
         :disabled="!sizes"
-        :title="sizes ? null : 'Still measuring the project'"
+        :title="sizes ? null : t('dialog.saveProject.stillMeasuring')"
         @click="emit('run', { includeDerived })"
       >
-        Export…
+        {{ t('dialog.saveProject.run') }}
       </button>
     </template>
   </ModalShell>

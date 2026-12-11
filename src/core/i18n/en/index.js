@@ -19,6 +19,7 @@ import guide from './guide.js'
 import importCameras from './importCameras.js'
 import importSfm from './importSfm.js'
 import importLayer from './importLayer.js'
+import toolbox from './toolbox.js'
 import mapLayers from './mapLayers.js'
 import mask from './mask.js'
 import matchList from './matchList.js'
@@ -55,6 +56,7 @@ export default {
   importCameras,
   importSfm,
   importLayer,
+  toolbox,
   mapLayers,
   mask,
   matchList,

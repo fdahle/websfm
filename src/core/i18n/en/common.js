@@ -70,4 +70,23 @@ export default {
   experimental: 'Experimental',
   // The confirmation dialog's defaults.
   confirm: { title: 'Are you sure?', ok: 'Confirm', dontAsk: "Don't ask again" },
+  // The gate on phones and tablets (layout/MobileWarning.vue).
+  mobileWarning: {
+    title: 'WebSfM is not designed for mobile',
+    what: 'This is a desktop photogrammetry application. It runs feature detection, bundle adjustment and dense reconstruction directly in your browser, and it expects a large window, a mouse and plenty of memory.',
+    risk: '<strong>Mobile layout is not supported.</strong> On a phone or tablet the interface will be cramped or unusable, processing may be very slow, and larger projects are likely to run out of memory and fail.',
+    advice: 'For real work, please open WebSfM on a desktop or laptop in a Chromium-based browser.',
+    ok: 'I understand — continue anyway',
+  },
+  // A tab strip's right-click menu (layout/TabContextMenu.vue).
+  tabMenu: {
+    close: 'Close',
+    others: 'Close others',
+    noOthers: 'No other tabs are open',
+    left: 'Close to the left',
+    noLeft: 'No tabs to the left',
+    right: 'Close to the right',
+    noRight: 'No tabs to the right',
+    all: 'Close all',
+  },
 }

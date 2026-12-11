@@ -197,4 +197,28 @@ export default {
   },
   // The sparse models' section.
   reconstruction: { title: 'Reconstruction', running: 'Reconstructing…', empty: 'No sparse model yet' },
+  // The matches' section (sidebar/MatchesSection.vue).
+  matches: {
+    title: 'Matches',
+    rowTitle: 'Double-click to open the match list',
+    collapse: 'Collapse',
+    expand: 'Expand',
+    verifiedPairs: 'Verified pairs',
+    verifiedOf: '{verified, number} of {total, plural, one {# pair} other {# pairs}}',
+    verified: 'Verified',
+    total: 'Total pairs',
+    used: 'Used in model',
+    excluded: 'Excluded',
+    failed: 'Failed',
+    number: '{n, number}',
+    running: 'Matching…',
+    empty: 'No matches — run matching',
+    menu: {
+      open: 'Open match list',
+      showInfo: 'Show information',
+      download: 'Download…',
+      remove: 'Remove matches',
+      removeRunning: 'Cancel matching before removing matches',
+    },
+  },
 }

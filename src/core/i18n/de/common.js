@@ -59,4 +59,21 @@ export default {
   length: '{v, number, ::@##} {unit}',
   experimental: 'Experimentell',
   confirm: { title: 'Sind Sie sicher?', ok: 'Bestätigen', dontAsk: 'Nicht mehr fragen' },
+  mobileWarning: {
+    title: 'WebSfM ist nicht für Mobilgeräte gemacht',
+    what: 'Dies ist eine Photogrammetrie-Anwendung für den Desktop. Sie führt Feature-Erkennung, Bündelausgleichung und dichte Rekonstruktion direkt im Browser aus und erwartet ein großes Fenster, eine Maus und viel Arbeitsspeicher.',
+    risk: '<strong>Ein mobiles Layout gibt es nicht.</strong> Auf einem Telefon oder Tablet ist die Oberfläche beengt oder unbenutzbar, die Verarbeitung kann sehr langsam sein, und größeren Projekten geht wahrscheinlich der Speicher aus.',
+    advice: 'Für echte Arbeit öffnen Sie WebSfM bitte auf einem Desktop oder Laptop in einem Chromium-Browser.',
+    ok: 'Verstanden — trotzdem fortfahren',
+  },
+  tabMenu: {
+    close: 'Schließen',
+    others: 'Andere schließen',
+    noOthers: 'Keine anderen Tabs geöffnet',
+    left: 'Links davon schließen',
+    noLeft: 'Keine Tabs links davon',
+    right: 'Rechts davon schließen',
+    noRight: 'Keine Tabs rechts davon',
+    all: 'Alle schließen',
+  },
 }

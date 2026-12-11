@@ -1,6 +1,7 @@
 <script setup>
 import { onBeforeUnmount, onMounted } from 'vue'
 import { matches } from '../../core/help/shortcuts.js'
+import { useI18n } from '../../composables/useI18n.js'
 
 // A tab strip's right-click menu (useTabDrag's tabCtx): Close, Close others, to the
 // left, to the right, all. The workspace's tabs use it, and the Guide's and the
@@ -13,6 +14,7 @@ defineProps({
   hasRight: { type: Boolean, default: false },
 })
 const emit = defineEmits(['close', 'close-others', 'close-left', 'close-right', 'close-all', 'dismiss'])
+const { t } = useI18n()
 
 function pick(event) {
   emit(event)
@@ -45,33 +47,33 @@ onBeforeUnmount(() => {
        focus trap (utils/modalFocus.js) would otherwise make it inert. -->
   <Teleport to="body">
     <div class="tab-ctx-menu" :style="{ left: x + 'px', top: y + 'px' }" data-modal-exempt @click.stop>
-      <button class="tab-ctx-item" @click="pick('close')">Close</button>
+      <button class="tab-ctx-item" @click="pick('close')">{{ t('common.tabMenu.close') }}</button>
       <button
         class="tab-ctx-item"
         :disabled="!hasOthers"
-        :title="hasOthers ? null : 'No other tabs are open'"
+        :title="hasOthers ? null : t('common.tabMenu.noOthers')"
         @click="pick('close-others')"
       >
-        Close others
+        {{ t('common.tabMenu.others') }}
       </button>
       <button
         class="tab-ctx-item"
         :disabled="!hasLeft"
-        :title="hasLeft ? null : 'No tabs to the left'"
+        :title="hasLeft ? null : t('common.tabMenu.noLeft')"
         @click="pick('close-left')"
       >
-        Close to the left
+        {{ t('common.tabMenu.left') }}
       </button>
       <button
         class="tab-ctx-item"
         :disabled="!hasRight"
-        :title="hasRight ? null : 'No tabs to the right'"
+        :title="hasRight ? null : t('common.tabMenu.noRight')"
         @click="pick('close-right')"
       >
-        Close to the right
+        {{ t('common.tabMenu.right') }}
       </button>
       <div class="tab-ctx-sep" />
-      <button class="tab-ctx-item" @click="pick('close-all')">Close all</button>
+      <button class="tab-ctx-item" @click="pick('close-all')">{{ t('common.tabMenu.all') }}</button>
     </div>
   </Teleport>
 </template>

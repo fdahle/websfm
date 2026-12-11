@@ -99,6 +99,21 @@ export default {
     gcp: 'Ground Control Points',
     pose: 'Camera Positions',
     sensor: 'Camera Intrinsics',
+    fiducialObs: 'Image Fiducials',
+    fiducialMarks: 'Camera Fiducials',
+    cloud: 'Point Cloud',
+    // The chooser for a file that could be several kinds (modals/import/ImportKindModal.vue).
+    title: 'What does this file contain?',
+    chooserLabel: 'Choose import type',
+    intro: "The contents couldn't be identified automatically. Choose how to interpret it:",
+    desc: {
+      gcp: 'Named survey points with absolute coordinates.',
+      pose: 'Per-image exterior orientation (position, optionally angles).',
+      sensor: 'Shared sensor parameters (focal length, distortion…).',
+      fiducialObs: 'Fiducial-mark pixel positions per image (film scans).',
+      fiducialMarks: 'Calibrated fiducial-mark positions in mm (camera certificate).',
+      cloud: 'Bare X/Y/Z (optionally RGB) points to view or mesh.',
+    },
     // <first> and <second>: the two other kinds, drawn as links. A tag and a parameter
     // never share a name: both go to the formatter in one object (i18n.test.js).
     declared:
@@ -150,5 +165,64 @@ export default {
     selectTwo: 'Select at least two clouds',
     run: 'Merge',
     name: 'Merged ({n, plural, one {# cloud} other {# clouds}})',
+  },
+  // Area & Volume (modals/mesh/MeshMeasureModal.vue).
+  meshMeasure: {
+    title: 'Mesh Area & Volume',
+    mesh: 'Mesh',
+    area: 'Surface area',
+    volume: 'Volume',
+    notClosed: 'not closed',
+    triangles: 'Triangles',
+    pieces: 'Pieces',
+    number: '{n, number}',
+    holes: '{n, plural, one {# open edge (holes)} other {# open edges (holes)}}',
+    nonManifold: '{n, plural, one {# non-manifold edge} other {# non-manifold edges}}',
+    inconsistent: '{n, plural, one {# inconsistently wound edge} other {# inconsistently wound edges}}',
+    noVolume:
+      'No volume: the surface is not closed — {why}. <strong>Tools ▸ Mesh ▾ ▸ Clean mesh…</strong> with “Close all holes” makes it watertight.',
+    welded:
+      '{n, plural, one {# duplicate vertex was} other {# duplicate vertices were}} joined to read the topology (each triangle carried its own corners). <strong>Tools ▸ Mesh ▾ ▸ Clean mesh…</strong> welds them in a new mesh.',
+    modelUnits: 'In model units: the project has no georeference or scale bars yet, so these are not metres.',
+    fileUnits: 'In the imported file’s own units.',
+  },
+  // Import ▸ Project (modals/import/ImportProjectModal.vue).
+  importProject: {
+    title: 'Import Project',
+    none: 'There is no other project to import. Open its project file first (Open existing, then Project file…); it becomes a project you can choose here.',
+    project: 'Project',
+    option: '{name}',
+    optionFolder: '{name} · folder {folder}',
+    sourceHint: 'Left untouched; its photos are copied into this project.',
+    what: 'Its photos come with their features and the matches between them, its sensors (one with the same calibration as one here joins it), GCP and marker marks (joined by name; positions already here stay) and imported camera positions. A photo both projects hold is kept once. Its depth maps and products stay behind.',
+    model: 'Model',
+    itsModel: 'Its model',
+    merge: 'Merge into this model',
+    bringIn: 'Bring in as this model',
+    leave: 'Leave behind',
+    placeBy: 'Place it by',
+    align: { auto: 'Auto', photos: 'Photos in both', gcps: 'GCPs and markers', georef: 'Georeference' },
+    alignLeft: 'Its model stays behind',
+    alignNoModel: 'This project has no model yet: the other one comes in as it is',
+    leaveHint:
+      'To join the photos to this model, run Match Features with <strong>Match only new pairs</strong>, then Sparse Model with <strong>Add to the model</strong>. The two blocks must overlap for that.',
+    choose: 'Choose a project to import',
+    run: 'Import',
+  },
+  // Export project file (modals/project/SaveProjectModal.vue).
+  saveProject: {
+    title: 'Export project file',
+    intro:
+      'Writes the whole project into one <code>.websfm</code> file: source images, features, matches, the reconstruction, clouds and meshes, ground control and measurements. Open it on any machine, in any browser, with Open existing, then Project file. The project itself stays where it is and keeps saving there.',
+    derivedHint:
+      'Left out, the file is much smaller. Image previews are made again when needed; depth maps, DEMs and orthophotos are not, and have to be built again.',
+    derived: 'Include depth maps, DEMs, orthophotos and image previews',
+    measuring: 'Measuring project size…',
+    size: 'Uncompressed size: <strong>{size}</strong>',
+    derivedSize: '(depth maps, DEMs, orthophotos and previews: {size})',
+    buffered:
+      'This browser has no save dialog, so the file is put together before it downloads, and needs that much room while it is. For a project this large, leave the depth maps and products out, or use Chrome or Edge, which write the file straight to disk.',
+    stillMeasuring: 'Still measuring the project',
+    run: 'Export…',
   },
 }

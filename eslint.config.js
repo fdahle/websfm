@@ -103,6 +103,7 @@ export default [
             '+',
             '⚠',
             '⚠️',
+            '📱',
             // The marks of a help label (?) and of a failed preview (!).
             '?',
             '!',

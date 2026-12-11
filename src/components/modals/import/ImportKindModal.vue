@@ -1,5 +1,6 @@
 <script setup>
 import ModalShell from '../ui/ModalShell.vue'
+import { useI18n } from '../../../composables/useI18n.js'
 
 // Shown when a dropped file can't be classified automatically (typically a bare
 // label + X/Y/Z list that is equally valid as GCPs or camera positions). The
@@ -9,37 +10,33 @@ defineProps({
 })
 const emit = defineEmits(['close', 'select'])
 
-const OPTIONS = [
-  { kind: 'gcp', title: 'Ground Control Points', desc: 'Named survey points with absolute coordinates.' },
-  { kind: 'pose', title: 'Camera Positions', desc: 'Per-image exterior orientation (position, optionally angles).' },
-  { kind: 'sensor', title: 'Camera Intrinsics', desc: 'Shared sensor parameters (focal length, distortion…).' },
-  { kind: 'fiducialObs', title: 'Image Fiducials', desc: 'Fiducial-mark pixel positions per image (film scans).' },
-  {
-    kind: 'fiducialMarks',
-    title: 'Camera Fiducials',
-    desc: 'Calibrated fiducial-mark positions in mm (camera certificate).',
-  },
-  { kind: 'cloud', title: 'Point Cloud', desc: 'Bare X/Y/Z (optionally RGB) points to view or mesh.' },
-]
+const { t } = useI18n()
+// The kinds, each with its name and what it holds (dialog.importKind.<kind>, .desc.<kind>).
+const KINDS = ['gcp', 'pose', 'sensor', 'fiducialObs', 'fiducialMarks', 'cloud']
 </script>
 
 <template>
-  <ModalShell title="What does this file contain?" aria-label="Choose import type" width="460px" @close="emit('close')">
+  <ModalShell
+    :title="t('dialog.importKind.title')"
+    :aria-label="t('dialog.importKind.chooserLabel')"
+    width="460px"
+    @close="emit('close')"
+  >
     <!-- One block child: the spacing below is the dialog's own margins, not the shell's gap. -->
     <div>
       <div class="filename">{{ fileName }}</div>
-      <p class="intro">The contents couldn't be identified automatically. Choose how to interpret it:</p>
+      <p class="intro">{{ t('dialog.importKind.intro') }}</p>
 
       <div class="choices">
-        <button v-for="o in OPTIONS" :key="o.kind" class="choice" @click="emit('select', o.kind)">
-          <span class="choice-title">{{ o.title }}</span>
-          <span class="choice-desc">{{ o.desc }}</span>
+        <button v-for="kind in KINDS" :key="kind" class="choice" @click="emit('select', kind)">
+          <span class="choice-title">{{ t(`dialog.importKind.${kind}`) }}</span>
+          <span class="choice-desc">{{ t(`dialog.importKind.desc.${kind}`) }}</span>
         </button>
       </div>
     </div>
 
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
     </template>
   </ModalShell>
 </template>

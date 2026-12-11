@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import FloatingToolbox from './FloatingToolbox.vue'
+import { useI18n } from '../../composables/useI18n.js'
 
 // The Region tool's toolbox (Tools ▸ Model ▾ ▸ Region): edits the DRAFT box the 3D
 // view draws, until Apply stores it as the reconstruction region
@@ -15,6 +16,7 @@ const props = defineProps({
   canFitDense: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:modelValue', 'fit', 'apply', 'clear', 'close'])
+const { t } = useI18n()
 
 const AXES = ['X', 'Y', 'Z']
 function set(which, axis, value) {
@@ -31,21 +33,19 @@ const fmt = (v) => Number(v.toPrecision(6))
 <template>
   <FloatingToolbox
     id="region"
-    title="Region"
+    :title="t('toolbox.region.title')"
     :width="300"
-    close-title="Close the region tool"
+    :close-title="t('toolbox.region.close')"
     close-key="app.escape"
     @close="emit('close')"
   >
     <div class="tb-hint">
-      Depth maps, fusion, mesh and DEM use only what lies inside the box. Drag a coloured square in the 3D view to move
-      a face, or the orange centre one to move the box.
-      <template v-if="savedState === 'stale'">
-        The saved box was drawn on an older model and is ignored until reapplied.</template
-      >
+      {{ t('toolbox.region.hint') }}
+      <template v-if="savedState === 'stale'"> {{ t('toolbox.region.stale') }}</template>
     </div>
     <div class="grid">
-      <span></span><span class="head">min</span><span class="head">max</span>
+      <span></span><span class="head">{{ t('toolbox.region.min') }}</span
+      ><span class="head">{{ t('toolbox.region.max') }}</span>
       <template v-for="(a, i) in AXES" :key="a">
         <span class="axis">{{ a }}</span>
         <input
@@ -53,7 +53,7 @@ const fmt = (v) => Number(v.toPrecision(6))
           type="number"
           step="any"
           :value="fmt(modelValue.min[i])"
-          :aria-label="`${a} min`"
+          :aria-label="t('toolbox.region.axisMin', { axis: a })"
           @change="set('min', i, $event.target.value)"
         />
         <input
@@ -61,39 +61,40 @@ const fmt = (v) => Number(v.toPrecision(6))
           type="number"
           step="any"
           :value="fmt(modelValue.max[i])"
-          :aria-label="`${a} max`"
+          :aria-label="t('toolbox.region.axisMax', { axis: a })"
           @change="set('max', i, $event.target.value)"
         />
       </template>
     </div>
     <div class="tb-row">
+      <button class="tb-textbtn" :title="t('toolbox.region.fitSparseTitle')" @click="emit('fit', 'sparse')">
+        {{ t('toolbox.region.fitSparse') }}
+      </button>
       <button
         class="tb-textbtn"
-        title="Around the sparse points (ignoring the farthest 2 %)"
-        @click="emit('fit', 'sparse')"
+        :disabled="!canFitDense"
+        :title="canFitDense ? t('toolbox.region.fitDenseTitle') : t('toolbox.region.noDense')"
+        @click="emit('fit', 'dense')"
       >
-        Fit to sparse
-      </button>
-      <button class="tb-textbtn" :disabled="!canFitDense" title="Around the dense cloud" @click="emit('fit', 'dense')">
-        Fit to dense
+        {{ t('toolbox.region.fitDense') }}
       </button>
     </div>
     <div class="tb-row">
       <button
         class="tb-textbtn primary"
         :disabled="!valid"
-        :title="valid ? null : 'The region needs a size above 0 on every axis'"
+        :title="valid ? null : t('toolbox.region.noSize')"
         @click="emit('apply')"
       >
-        Apply
+        {{ t('toolbox.region.apply') }}
       </button>
       <button
         class="tb-textbtn danger"
         :disabled="savedState === 'none'"
-        :title="savedState === 'none' ? 'No region is set' : null"
+        :title="savedState === 'none' ? t('toolbox.region.noneSet') : null"
         @click="emit('clear')"
       >
-        Remove region
+        {{ t('toolbox.region.remove') }}
       </button>
     </div>
   </FloatingToolbox>

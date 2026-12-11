@@ -1,5 +1,7 @@
 <script setup>
 import FloatingToolbox from './FloatingToolbox.vue'
+import I18nText from '../I18nText.vue'
+import { useI18n } from '../../composables/useI18n.js'
 
 // Shown over the workspace while Set Real-World Scale has handed a scale-bar point to
 // the image view to be marked (useGcpEditing `scaleSetupMarkerId`). Marking itself is
@@ -17,31 +19,34 @@ const props = defineProps({
   onPhoto: { type: Boolean, default: false },
 })
 const emit = defineEmits(['back', 'stop'])
+const { t } = useI18n()
 </script>
 
 <template>
   <FloatingToolbox
     id="scale-bar-marking"
-    title="Scale bar"
+    :title="t('toolbox.scaleBar.title')"
     anchor="top-center"
     :width="260"
-    close-title="Stop marking"
+    :close-title="t('toolbox.scaleBar.stop')"
     @close="emit('stop')"
   >
     <div class="tb-line">
-      Marking <strong>{{ props.name }}</strong>: click the point in {{ needed }} photos.
+      <I18nText k="toolbox.scaleBar.marking" :params="{ name: props.name, n: needed }" />
     </div>
     <div class="tb-line sb-progress">
       <span v-for="i in needed" :key="i" class="sb-dot" :class="{ on: i <= marked.length }" />
-      Marked in {{ Math.min(marked.length, needed) }} of {{ needed }}
+      {{ t('toolbox.scaleBar.progress', { done: Math.min(marked.length, needed), n: needed }) }}
       <span v-if="marked.length" class="sb-names" :title="marked.join(', ')">· {{ marked.join(', ') }}</span>
     </div>
-    <div v-if="!onPhoto" class="tb-hint">Open a photo (sidebar ▸ Images) and click the point there.</div>
+    <div v-if="!onPhoto" class="tb-hint">{{ t('toolbox.scaleBar.openPhoto') }}</div>
     <div class="tb-row">
-      <button class="tb-textbtn" title="Reopen Set Real-World Scale; the marks so far stay" @click="emit('back')">
-        Back to scale bars
+      <button class="tb-textbtn" :title="t('toolbox.scaleBar.backTitle')" @click="emit('back')">
+        {{ t('toolbox.scaleBar.back') }}
       </button>
-      <button class="tb-textbtn" title="Leave marking; the point and its marks stay" @click="emit('stop')">Stop</button>
+      <button class="tb-textbtn" :title="t('toolbox.scaleBar.stopTitle')" @click="emit('stop')">
+        {{ t('toolbox.scaleBar.stopShort') }}
+      </button>
     </div>
   </FloatingToolbox>
 </template>
