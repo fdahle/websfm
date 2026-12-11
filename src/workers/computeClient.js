@@ -763,6 +763,9 @@ export const demPreview = streamingOp('demPreview')
 // An orthophoto file made from its stored COG — { file, format: 'geotiff'|'png'|'jpeg',
 // deflate, quality, crs } → { blob, width, height } (workers/ops/export.js exportOrtho).
 export const exportOrthoFile = streamingOp('exportOrtho')
+// An orthophoto as a JPEG-compressed tiled GeoTIFF with an internal mask, from a COG —
+// { file, quality, crs } → { blob, width, height, tiles } (workers/ops/export.js).
+export const exportOrthoJpeg = streamingOp('exportOrthoJpeg')
 // An orthophoto as Web Mercator map tiles, MBTiles or an XYZ zip
 // (workers/ops/webTiles.js) → { blob, tiles, minZoom, maxZoom }.
 export const exportWebTiles = streamingOp('exportWebTiles')

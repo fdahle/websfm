@@ -14,6 +14,7 @@ import { defaultExportName, exportFileName } from '../../core/exportNames.js'
 import { partsToBlob } from '../../utils/blobParts.js'
 import {
   exportOrthoFile,
+  exportOrthoJpeg,
   exportWebTiles as workerWebTiles,
   demTool as workerDemTool,
   demAscii as workerDemAscii,
@@ -76,6 +77,7 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
       resampling,
       fileName,
       nodata,
+      compression,
       jpegQuality,
       orthoAlpha,
       orthoNodata,
@@ -202,6 +204,15 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
       downloadBlob(`${name}.wld`, rasterWorldFile(out), 'text/plain;charset=utf-8')
       if (crs) downloadBlob(`${name}.${ext}.aux.xml`, rasterAuxXml(await prjText(outInfo)), 'application/xml')
       log(`Ortho export: ${jpeg ? 'JPEG' : 'PNG'} + world file, ${grid}, ${where}`, 'success', 'Export')
+      return
+    }
+    if (kind === 'ortho' && compression === 'jpeg') {
+      const { blob: tif } = await exportOrthoJpeg(
+        { file: blob, quality: jpegQuality ?? 0.9, crs: { code: outInfo.code, geographic: outInfo.geographic } },
+        { onLog },
+      )
+      downloadBlob(`${name}.tif`, tif, 'image/tiff')
+      log(`Ortho export: JPEG GeoTIFF with an internal mask, ${grid}, ${where}`, 'success', 'Export')
       return
     }
     downloadBlob(`${name}.tif`, blob, 'image/tiff')
@@ -461,18 +472,33 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
         snapGrid,
         resampling,
         fileName,
+        compression,
         jpegQuality,
         orthoAlpha,
         orthoNodata,
       })
     const info = crsInfo(o)
     const name = exportFileName(fileName, defaultExportName('ortho', { format, base: projectBase() }))
+    const onLog = (m, l, c) => log(m, l, c ?? 'Export')
+    if ((format === 'cog' || format === 'geotiff') && compression === 'jpeg') {
+      const { blob, tiles } = await exportOrthoJpeg(
+        { file: o.cog, quality: jpegQuality ?? 0.9, crs: { code: info.code, geographic: info.geographic } },
+        { onLog },
+      )
+      downloadBlob(`${name}.tif`, blob, 'image/tiff')
+      log(
+        `Ortho export: JPEG GeoTIFF with an internal mask, ${o.width.toLocaleString('en')}×${o.height.toLocaleString('en')}, ` +
+          `${pluralize(tiles, 'tile')} with overviews`,
+        'success',
+        'Export',
+      )
+      return
+    }
     if (format === 'cog') {
       downloadBlob(`${name}.tif`, o.cog, 'image/tiff')
       log('Orthophoto export: Cloud-Optimized GeoTIFF (the stored file, DEFLATE)', 'success', 'Export')
       return
     }
-    const onLog = (m, l, c) => log(m, l, c ?? 'Export')
     if (format === 'geotiff') {
       const deflate = compression === 'deflate'
       const { blob } = await exportOrthoFile(

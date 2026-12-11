@@ -33,6 +33,7 @@ import {
   latticeAt,
 } from '../../core/products/warp.js'
 import { fromBlob } from 'geotiff'
+import { cutJpegTile, jpegSubsampling, jpegTiffIfds, assembleTiledTiff } from '../../core/products/jpegTiff.js'
 import proj4 from 'proj4'
 import { MAX_ORTHO_IMAGE_CELLS as MAX_IMAGE_CELLS } from '../../core/products/exporters.js'
 import { openRaster, readWindowBytes, rowsPerBand } from '../cogRead.js'
@@ -300,6 +301,86 @@ export function makeExportOps({ lazCodec = null } = {}) {
     return { result: { blob, width, height } }
   }
 
+  // An orthophoto as a JPEG-compressed tiled GeoTIFF (core/products/jpegTiff.js), from a
+  // COG with overviews (the stored orthophoto, or a resampled copy): each level's 512 px
+  // tiles read from the same level of the source, the colours encoded by the browser's
+  // JPEG encoder (OffscreenCanvas) and the transparency kept as a 1-bit DEFLATE mask. One
+  // worker: it reads one file in tile order, and the encodes are the browser's own
+  // asynchronous encoder, JPEG_IN_FLIGHT tiles at a time.
+  // args: [{ file, quality, crs: { code, geographic } }] → { blob, width, height, tiles }
+  const JPEG_TILE = 512,
+    JPEG_IN_FLIGHT = 8
+  async function exportOrthoJpeg([{ file, quality = 0.9, crs = {} }], { emit }) {
+    const t0 = performance.now()
+    const tiff = await fromBlob(file)
+    const n = await tiff.getImageCount()
+    const images = []
+    for (let i = 0; i < n; i++) images.push(await tiff.getImage(i))
+    const base = images[0]
+    const [sx, sy] = base.getResolution(),
+      [ox, oy] = base.getOrigin()
+    const counts = images.map((im) => Math.ceil(im.getWidth() / JPEG_TILE) * Math.ceil(im.getHeight() / JPEG_TILE))
+    const total = counts.reduce((a, b) => a + b, 0)
+    const canvases = Array.from({ length: JPEG_IN_FLIGHT }, () => new OffscreenCanvas(JPEG_TILE, JPEG_TILE))
+    const encode = async (rgb, k) => {
+      const canvas = canvases[k]
+      canvas.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(rgb, JPEG_TILE, JPEG_TILE), 0, 0)
+      const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality })
+      return { length: blob.size, part: blob }
+    }
+    let subsampling = null,
+      done = 0
+    const levels = []
+    for (const image of images) {
+      const width = image.getWidth(),
+        height = image.getHeight()
+      const across = Math.ceil(width / JPEG_TILE),
+        down = Math.ceil(height / JPEG_TILE)
+      const jpegs = [],
+        masks = []
+      for (let i = 0; i < across * down; i += JPEG_IN_FLIGHT) {
+        const batch = []
+        for (let k = i; k < Math.min(i + JPEG_IN_FLIGHT, across * down); k++) {
+          const x0 = (k % across) * JPEG_TILE,
+            y0 = Math.floor(k / across) * JPEG_TILE
+          const x1 = Math.min(width, x0 + JPEG_TILE),
+            y1 = Math.min(height, y0 + JPEG_TILE)
+          batch.push(cutJpegTile(await readWindowBytes(image, x0, y0, x1, y1), x1 - x0, y1 - y0, JPEG_TILE))
+        }
+        const out = await Promise.all(batch.map(async (t, k) => [await encode(t.rgb, k), await deflatePart(t.mask)]))
+        for (const [jpeg, mask] of out) {
+          jpegs.push(jpeg)
+          masks.push(mask)
+        }
+        if (!subsampling) subsampling = jpegSubsampling(new Uint8Array(await out[0][0].part.arrayBuffer()))
+        done += batch.length
+        emit('progress', [done, total, 'Encoding JPEG tiles…'])
+      }
+      levels.push({ width, height, jpegs, masks })
+    }
+    const ifds = jpegTiffIfds(levels, {
+      tileSize: JPEG_TILE,
+      subsampling,
+      geo: {
+        pixelScale: [sx, -sy, 0],
+        tiepoint: [0, 0, 0, ox, oy, 0],
+        geoKeys: geoKeysForEpsg(crs.code, crs.geographic),
+      },
+    })
+    const blob = new Blob(assembleTiledTiff(ifds), { type: 'image/tiff' })
+    const width = base.getWidth(),
+      height = base.getHeight()
+    emit('log', [
+      `Ortho JPEG GeoTIFF: ${width.toLocaleString('en')} × ${height.toLocaleString('en')} px, quality ` +
+        `${Math.round(quality * 100)}, chroma subsampled ${subsampling.join(' × ')}, ${pluralize(total, 'tile')} over ` +
+        `${pluralize(levels.length, 'level')} with an internal mask, ${(blob.size / 1024 ** 2).toFixed(1)} MB ` +
+        `in ${((performance.now() - t0) / 1000).toFixed(1)} s`,
+      'info',
+      'Export',
+    ])
+    return { result: { blob, width, height, tiles: total } }
+  }
+
   // A DEM or orthophoto on another grid: in another CRS (plan-dense-past-one-tab P5), at
   // another cell size, or both. The output grid is the source outline's box in the target
   // CRS (core/products/warp.js warpGrid) at `gsd`, else at the source's ground cell size;
@@ -533,5 +614,5 @@ export function makeExportOps({ lazCodec = null } = {}) {
     return { result: { blob, ...out } }
   }
 
-  return { exportCloud, exportMesh, exportOrtho, warpRaster }
+  return { exportCloud, exportMesh, exportOrtho, exportOrthoJpeg, warpRaster }
 }

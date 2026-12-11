@@ -297,6 +297,9 @@ export default {
     compression: 'Compression',
     none: 'None (uncompressed)',
     deflate: 'DEFLATE (lossless)',
+    jpegLossy: 'JPEG (lossy, several times smaller)',
+    jpegTiffHint:
+      'Tiled, with overviews; empty pixels go in an internal mask, which GDAL, QGIS and ArcGIS read as transparent.',
     alpha: 'Alpha band (transparent empty pixels)',
     tileFormat: 'Tile format',
     tilePng: 'PNG — transparent edges',

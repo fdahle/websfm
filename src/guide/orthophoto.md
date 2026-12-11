@@ -133,6 +133,14 @@ file for QGIS, QField or MapLibre (an offline field map), XYZ a zip of `{z}/{x}/
 files for a web server. Inspect seams, leaning objects, ghosting and holes at full
 resolution in the orthophoto's tab before use.
 
+## GeoTIFF compression
+<!-- param: tiffCompression  default: None -->
+How a GeoTIFF or Cloud-Optimized GeoTIFF is stored. **DEFLATE** is lossless, about half
+the size of an uncompressed file. **JPEG** is several times smaller again, at a small
+loss you will rarely see at quality 0.9; the file is tiled with overviews, and empty
+pixels go in an internal mask that GDAL, QGIS and ArcGIS read as transparent. Choose
+JPEG for a large orthophoto you will view or share, DEFLATE to keep every pixel exact.
+
 ## Tile format
 <!-- param: tileFormat  default: PNG -->
 How each web map tile is stored. **PNG** keeps the edges of the area transparent and

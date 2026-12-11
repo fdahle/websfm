@@ -2189,6 +2189,14 @@ nothing feeds back into the solve.
   counted and reported as a coverage fraction. Units are horizontal² × vertical as recorded.
 - **Raster clip** (`rasterClip.js`): even-odd scanline fill of pixel centres within each
   polygon (holes subtract), union across polygons.
+- **Orthophoto as a JPEG GeoTIFF** (`jpegTiff.js`, `workers/ops/export.js`
+  `exportOrthoJpeg`): GDAL's form for imagery, tiles of 512 px coded by the browser's JPEG
+  encoder in YCbCr (Compression 7, Photometric 6, YCbCrSubSampling read from the first
+  tile's frame header), one level per level of the source COG, each followed by a 1-bit
+  DEFLATE transparency mask (NewSubfileType 4, 5 for an overview's), which GDAL reads as
+  the per-dataset mask. Before encoding, empty cells take the nearest opaque colour along
+  their row (else the nearest row's): a black fill would ring through the 8 and 16 px blocks
+  into the valid cells next to an edge.
 - **Raster export on another grid** (`warp.js`, `workers/ops/export.js` `warpRaster`): a DEM
   or orthophoto in another CRS and/or at another cell size. The output grid is the source
   outline's box in the target CRS (edges densified), at the chosen cell or the source's

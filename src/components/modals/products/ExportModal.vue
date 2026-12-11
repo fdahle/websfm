@@ -194,8 +194,11 @@ const isWebTiles = computed(
 // the colour toggle only steers PLY and XYZ (useExports.js exportCloud).
 const isLasFormat = computed(() => settings.value.format === 'las' || settings.value.format === 'laz')
 watch(isCog, (cog) => {
-  settings.value.compression = cog ? 'deflate' : EXPORT_DEFAULTS.compression
+  if (settings.value.compression !== 'jpeg') settings.value.compression = cog ? 'deflate' : EXPORT_DEFAULTS.compression
 })
+// An orthophoto GeoTIFF / COG in JPEG (core/products/jpegTiff.js): empty pixels in an
+// internal mask, so the alpha and NODATA fields don't apply.
+const orthoJpegTiff = computed(() => props.kind === 'ortho' && isTiff.value && settings.value.compression === 'jpeg')
 
 function run() {
   const { format, fileName } = settings.value
@@ -286,6 +289,10 @@ const regridding = computed(() => reprojecting.value || cellChanged.value || sna
 // A copy on another grid is resampled into a COG: a TIFF of it is always a DEFLATE COG
 // with NaN nodata (or an alpha band), so those fields don't apply.
 const regriddedTiff = computed(() => isTiff.value && regridding.value)
+// An orthophoto on another grid is a COG: no uncompressed form, DEFLATE in its place.
+watch(regriddedTiff, (on) => {
+  if (on && props.kind === 'ortho' && settings.value.compression === 'none') settings.value.compression = 'deflate'
+})
 // The size the file will have, when the dialog can tell: in the raster's own CRS. A
 // reprojected copy's is known only in the worker (at the same ground cell size, about
 // the size it has now).
@@ -333,7 +340,8 @@ const defaultName = computed(() =>
 const orthoAlphaApplies = computed(
   () =>
     props.kind === 'ortho' &&
-    (settings.value.format === 'png' || (settings.value.format === 'geotiff' && !regriddedTiff.value)),
+    (settings.value.format === 'png' ||
+      (settings.value.format === 'geotiff' && !regriddedTiff.value && !orthoJpegTiff.value)),
 )
 const orthoNodataApplies = computed(
   () =>
@@ -364,13 +372,7 @@ const optionsShown = computed(() => {
     case 'dem':
       return !regriddedTiff.value && f !== 'png'
     case 'ortho':
-      return (
-        (isTiff.value && !isCog.value && !regriddedTiff.value) ||
-        orthoAlphaApplies.value ||
-        orthoNodataApplies.value ||
-        isWebTiles.value ||
-        f === 'jpeg'
-      )
+      return isTiff.value || orthoAlphaApplies.value || orthoNodataApplies.value || isWebTiles.value || f === 'jpeg'
     case 'sensors':
       return settings.value.sensorSource !== 'entered'
     case 'vectors':
@@ -801,14 +803,16 @@ watch(
       <!-- Ortho -->
       <template v-else-if="kind === 'ortho'">
         <!-- The COG export is the stored file itself, always DEFLATE. -->
-        <SettingsField
-          v-if="isTiff && !isCog && !regriddedTiff"
-          :label="t('export.raster.compression')"
-          label-for="ocomp"
-        >
+        <SettingsField v-if="isTiff" label-for="ocomp" :hint="orthoJpegTiff ? t('export.raster.jpegTiffHint') : ''">
+          <template #label
+            ><FieldHelp op="orthophoto" param="tiffCompression">{{
+              t('export.raster.compression')
+            }}</FieldHelp></template
+          >
           <select id="ocomp" v-model="settings.compression" class="field-input field-select">
-            <option value="none">{{ t('export.raster.none') }}</option>
+            <option v-if="!isCog && !regriddedTiff" value="none">{{ t('export.raster.none') }}</option>
             <option value="deflate">{{ t('export.raster.deflate') }}</option>
+            <option value="jpeg">{{ t('export.raster.jpegLossy') }}</option>
           </select>
         </SettingsField>
         <!-- Empty pixels: an alpha band, or (unticked, and in a JPEG) a NODATA value. -->
@@ -847,7 +851,7 @@ watch(
           </select>
         </SettingsField>
         <SettingsField
-          v-if="settings.format === 'jpeg' || (isWebTiles && settings.tileFormat !== 'png')"
+          v-if="settings.format === 'jpeg' || orthoJpegTiff || (isWebTiles && settings.tileFormat !== 'png')"
           :label="
             t(isWebTiles ? 'export.raster.tileQuality' : 'export.raster.jpegQuality', { q: settings.jpegQuality })
           "
@@ -1038,7 +1042,7 @@ watch(
           <option value="nearest">{{ t('export.raster.nearest') }}</option>
         </select>
       </SettingsField>
-      <p v-if="regriddedTiff" class="field-hint">
+      <p v-if="regriddedTiff && !orthoJpegTiff" class="field-hint">
         {{ t(kind === 'dem' ? 'export.raster.regriddedDem' : 'export.raster.regriddedOrtho') }}
       </p>
     </SettingsStep>

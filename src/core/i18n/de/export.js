@@ -294,6 +294,10 @@ export default {
     compression: 'Kompression',
     none: 'Keine (unkomprimiert)',
     deflate: 'DEFLATE (verlustfrei)',
+    jpegLossy: 'JPEG (verlustbehaftet, um ein Mehrfaches kleiner)',
+    jpegTiffHint:
+      'Gekachelt, mit Übersichten; leere Pixel stehen in einer internen Maske, die GDAL, QGIS und ArcGIS als ' +
+      'transparent lesen.',
     alpha: 'Alphakanal (transparente leere Pixel)',
     tileFormat: 'Kachelformat',
     tilePng: 'PNG — transparente Ränder',

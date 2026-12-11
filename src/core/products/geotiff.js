@@ -459,7 +459,7 @@ function cutTiles(level, spp, tileSize, nodata) {
 // what makes gdalinfo report LAYOUT=COG). We advertise only what we actually do —
 // no BLOCK_LEADER/BLOCK_TRAILER, since we write bare tile data with no per-block
 // size prefix. The declared size counts the bytes after the first line.
-function ghostArea() {
+export function ghostArea() {
   const body = 'LAYOUT=IFDS_BEFORE_DATA\n' + 'BLOCK_ORDER=ROW_MAJOR\n' + 'KNOWN_INCOMPATIBLE_EDITION=NO\n'
   const head = `GDAL_STRUCTURAL_METADATA_SIZE=${String(body.length).padStart(6, '0')} bytes\n`
   return new TextEncoder().encode(head + body)
