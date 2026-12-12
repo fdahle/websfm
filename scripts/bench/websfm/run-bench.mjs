@@ -1125,6 +1125,18 @@ try {
         await exportStage(entry)
         continue
       }
+      if (entry === 'tietracks') {
+        // `tietracks`: every sparse tie point in the project CRS with the photos that see
+        // it, written to <prefix>.tietracks.csv (bench.tieTracks).
+        const r = await page.evaluate(() => window.bench.tieTracks())
+        if (!r) throw new Error('tietracks: needs a computed sparse model and a georeference')
+        const file = `${outPrefix}.tietracks.csv`
+        await writeFile(file, r.csv)
+        result.stages[entry] = { count: r.count, crs: r.crs, file }
+        console.log(`== ${entry}: ${r.count.toLocaleString('en')} tie points (${r.crs}) → ${file.split('/').pop()}`)
+        await writeFile(`${outPrefix}.json`, JSON.stringify(result, null, 2))
+        continue
+      }
       if (entry === 'openproject') {
         await openProject()
         continue

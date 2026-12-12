@@ -164,6 +164,9 @@ Booleans go in a config file: on the command line `--gpu false` is the string "f
 - `gcpreport`: the GCPs' control and checkpoint residuals against the current georeference
   (the rows a `recon` stage reports as `gcpResiduals`), for a georeference that moved after
   the reconstruction (`coreg` with `applyTo: "georeference"`) or a reopened project.
+- `tietracks`: every tie point of the computed sparse model in the project CRS with the
+  photos that see it, to `<prefix>.tietracks.csv` (`E,N,H,views,photos`, the photos joined
+  by `;`): for splitting tie points by which photos triangulated them. Needs a georeference.
 - `coreg`: Tools ▸ Products ▸ Co-register DEM… on the main DEM. Config `coreg` =
   `{ reference, stable?, horizontal?, vertical?, tilt?, applyTo? }` (a reference DEM
   and a polygon layer by name; the steps default to COREG_DEFAULTS). With `applyTo:

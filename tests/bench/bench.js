@@ -1488,6 +1488,26 @@ window.bench = {
     return { count: n, stride, width, crs: resolved.frameSpec?.crs ?? null, b64: btoa(s) }
   },
 
+  // Every tie point of the computed sparse model in the project CRS, with the photos
+  // that see it: CSV text (E,N,H,views,photos joined by ';'), for splitting tie points by
+  // which photos triangulated them (same strip or across strips). Null without a georeference.
+  async tieTracks() {
+    const resolved = await recon.effectiveFrameSpec({ crs: 'project' })
+    if (resolved.source !== 'georef') return null
+    const frame = frameFromSpec(resolved.frameSpec)
+    const sp = recon.clouds.find((x) => x.kind === 'sparse' && !x.imported)?.points
+    if (!sp) return null
+    const nameOf = new Map(images.images.map((im) => [im.uuid, im.name]))
+    const rows = ['E,N,H,views,photos']
+    for (let i = 0; i < sp.length; i++) {
+      const q = frame.fromSfm(sp.xyz(i))
+      const names = []
+      sp.forEachView(i, (uuid) => names.push(nameOf.get(uuid) ?? uuid))
+      rows.push(`${q[0].toFixed(3)},${q[1].toFixed(3)},${q[2].toFixed(3)},${names.length},${names.join(';')}`)
+    }
+    return { count: sp.length, crs: resolved.frameSpec?.crs ?? null, csv: rows.join('\n') + '\n' }
+  },
+
   // The reference camera positions as imported poses (WGS84), as a user importing a
   // camera CSV would: preselection uses them; `posePriors` decides whether SfM does.
   async importReferencePoses() {
