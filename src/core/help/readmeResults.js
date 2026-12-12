@@ -71,13 +71,11 @@ export function cellReader(md) {
 }
 
 // The first number in a cell ("38/38 · 7.5" → 38, "1,104" → 1104).
-const num = (text, i = 0) =>
-  Number(
-    text
-      .match(/[−-]?[\d,]*\.?\d+/g)
-      [i].replace(/,/g, '')
-      .replace('−', '-'),
-  )
+const num = (text, i = 0) => {
+  const found = text.match(/[−-]?[\d,]*\.?\d+/g)
+  return Number(found[i].replace(/,/g, '').replace('−', '-'))
+}
+
 const range = (vals, f = (v) => v) => {
   const lo = Math.min(...vals),
     hi = Math.max(...vals)

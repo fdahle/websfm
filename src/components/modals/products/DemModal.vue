@@ -133,7 +133,7 @@ watch(
     const gen = ++estimateGen
     if (typeof estimate.value !== 'object' || !estimate.value) estimate.value = 'loading'
     estimateTimer = setTimeout(async () => {
-      let e = null
+      let e
       try {
         e = await props.estimateSize(runSettings())
       } catch {

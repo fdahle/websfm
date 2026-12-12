@@ -273,7 +273,7 @@ export function useMapProducts() {
     while (cellWanted) {
       const { key, dem, x, y } = cellWanted
       cellWanted = null
-      let value = null
+      let value
       try {
         const w = await readDemWindow({ dem: demRef(dem), rect: { minX: x, maxX: x, minY: y, maxY: y }, maxCells: 1 })
         value = w && Number.isFinite(w.data[0]) ? w.data[0] : null

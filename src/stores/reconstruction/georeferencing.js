@@ -741,7 +741,6 @@ export function createGeoreferencing({
         dx = p[0] - gcp.x
         dy = p[1] - gcp.y
         dz = p[2] - gcp.z
-        dTotal = Math.hypot(dx, dy, dz)
         const src = [tri.x, tri.y, tri.z]
         const nr = normalizeResidual(
           gcp,

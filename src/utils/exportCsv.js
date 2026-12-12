@@ -8,6 +8,8 @@ function cell(v, delimiter = ',') {
   // Only text fields are escaped: negative numeric coordinates remain numbers.
   // The apostrophe is intentional spreadsheet-safe text, including on reimport.
   const text = String(v)
+  // Control characters before a formula sign hide it from the eye, not from a spreadsheet.
+  // eslint-disable-next-line no-control-regex
   const s = typeof v === 'string' && /^[\s\u0000-\u001f]*[=+@-]|^[\t\r\n]/.test(text) ? `'${text}` : text
   return /["\r\n]/.test(s) || s.includes(delimiter) ? `"${s.replace(/"/g, '""')}"` : s
 }

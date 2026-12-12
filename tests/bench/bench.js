@@ -142,7 +142,7 @@ const fetchRetry = async (url, tries = 3) => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`)
       return await r.blob()
     } catch (e) {
-      if (i >= tries) throw new Error(`${url}: ${e.message}`)
+      if (i >= tries) throw new Error(`${url}: ${e.message}`, { cause: e })
       await new Promise((r) => setTimeout(r, 500 * i))
     }
   }
@@ -2919,7 +2919,7 @@ window.bench = {
         }
         if (priorDatum) t.p.verticalDatum = priorDatum
       }
-    let appCameraCheck = null,
+    let appCameraCheck,
       demCheckResult = null
     try {
       await recon.reconstruct(settings, report)

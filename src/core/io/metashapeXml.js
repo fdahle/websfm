@@ -300,8 +300,7 @@ export function geocentricToGeodetic([X, Y, Z], { a, f }) {
     lon = Math.atan2(Y, X)
   let lat = Math.atan2(Z * a, p * b)
   lat = Math.atan2(Z + ep2 * b * Math.sin(lat) ** 3, p - e2 * a * Math.cos(lat) ** 3)
-  let N = 0,
-    h = 0
+  let N, h
   for (let i = 0; i < 3; i++) {
     const s = Math.sin(lat)
     N = a / Math.sqrt(1 - e2 * s * s)

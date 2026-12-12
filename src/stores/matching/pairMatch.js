@@ -98,7 +98,7 @@ export function createPairMatcher({
 
     // `matches` is this run's result; it reaches the entry (as `nMatches`) and the
     // match cache together, once the pair is done (holdMatches).
-    let matches = EMPTY_MATCHES
+    let matches
     const entry = {
       idA,
       idB,

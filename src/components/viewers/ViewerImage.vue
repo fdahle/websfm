@@ -326,7 +326,7 @@ function renderOverlay() {
   // Reprojection residual vectors (WS3), amplified ×25.
   if (props.showResiduals && props.residuals?.length && exact) {
     paintResiduals(ctx, view, props.residuals)
-    paintResidualLegend(ctx, view, legendSlot++)
+    paintResidualLegend(ctx, view, legendSlot)
   }
 
   // Guided marking, under the real markers. Gated on `gcpEdit` alone (not

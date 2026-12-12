@@ -167,7 +167,7 @@ export const useMatchesStore = registerProjectStore(
         const items = run.map((e) => ({ file: e.src.file, off: e.src.off, n: e.nMatches, entry: e }))
         run = []
         for (const w of planMatchReads(items, { windowBytes })) {
-          let buf = null
+          let buf
           try {
             buf = new Uint32Array(await w.file.slice(w.start, w.end).arrayBuffer())
           } catch {

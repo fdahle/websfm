@@ -28,7 +28,7 @@ export function useModelTools({ activateTab, editableClouds, meshClouds, runEdit
   // Fit the draft around the sparse model's points, or the dense cloud the user is
   // working on (selected, else the first computed one), ignoring the farthest 2 %.
   function fitRegionDraft(what) {
-    let positions = null
+    let positions
     if (what === 'dense') {
       const dense =
         editableClouds.value.find((c) => c.id === selectedCloudId.value && !c.imported) ??

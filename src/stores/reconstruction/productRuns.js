@@ -497,7 +497,7 @@ export function createProductRuns({
             surface.cameras ?? [],
             pointView({ pos: surface.framePoints, count: surface.framePointCount }),
           )
-    let value = null
+    let value
     try {
       value = photoGsd(sparseCameras.value, points, (p) => frame.fromSfm(p))
     } catch {

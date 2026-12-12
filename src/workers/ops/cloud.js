@@ -231,7 +231,7 @@ export function makeCloudOps() {
     const log = (m, l, c) => emit('log', [m, l, c])
     const progress = (f, label) => emit('progress', [f, 1, label, f])
     const transfer = []
-    let out = null,
+    let out,
       error = null,
       extra = null
     try {

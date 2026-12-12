@@ -32,7 +32,7 @@ export function trackPersistence(key, work) {
     .catch(async (error) => {
       if (!isStorageFull(error) || duringQuestion) throw error
       parked.add(promise)
-      let moved = false
+      let moved
       try {
         moved = await askToMove({ settleFirst: settleUnparked })
       } finally {

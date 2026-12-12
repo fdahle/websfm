@@ -58,7 +58,9 @@ export function useDepthOverlay({ frame, image, drawOverlay, emit }) {
       bmp.close() // its decoded pixels, now drawn, freed at once
       hasDepth.value = true
       drawOverlay()
-    } catch {}
+    } catch {
+      // No preview for this map: the overlay stays without depth.
+    }
   }
 
   function triggerDepthImport() {

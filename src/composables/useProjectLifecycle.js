@@ -1005,7 +1005,7 @@ export function useProjectLifecycle({
       const name = projects.value.find((p) => p.id === choice.id)?.name ?? choice.id
       log(`Opening the last project, "${name}" (Settings ▸ General ▸ On start)`, 'info', 'Project')
       writeKey(OPENING_KEY, choice.id)
-      let opened = false
+      let opened
       try {
         opened = await openProject(choice.id)
       } finally {

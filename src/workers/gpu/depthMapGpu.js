@@ -482,7 +482,7 @@ async function depthMapOnDevice(state, own, scopes, refGray, refW, refH, refK, s
     const detail = lost
       ? `device lost (${lost.reason || 'unknown'}${lost.message ? `: ${lost.message}` : ''})`
       : 'device state unavailable (the browser dropped the WebGPU instance while resolving an error scope)'
-    throw new Error(`GPU depth-map setup failed: ${err?.message || err}; ${detail}`)
+    throw new Error(`GPU depth-map setup failed: ${err?.message || err}; ${detail}`, { cause: err })
   }
   const gpuErr = valErr || oomErr
   if (gpuErr) {

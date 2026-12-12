@@ -778,6 +778,8 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
     // later workers then read uncopied (core/dense/cloudParts.js).
     const { degenerate, ...part } = acc.finalizeCloud({ shared: true })
     counters.degenerate += degenerate
+    // Dropped before the next slab's is built, so the two never hold memory at once.
+    // eslint-disable-next-line no-useless-assignment
     acc = null
     counters.finishMs += now() - tFinish
     if (tiled) {

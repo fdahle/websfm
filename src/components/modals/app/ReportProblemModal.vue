@@ -76,7 +76,7 @@ onMounted(async () => {
     systemLines.value = null
   }
   // The project's whole saved log, as Save TXT writes it; without one, what is on screen.
-  let all = []
+  let all
   try {
     all = await logStore.readAll()
   } catch {

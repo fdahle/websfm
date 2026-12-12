@@ -115,7 +115,7 @@ export function applyTuningOverrides(group, settings, log = null) {
  * the tests.
  */
 export function restoreKeptFlags({ storage = globalThis.localStorage } = {}) {
-  let saved = null
+  let saved
   try {
     saved = JSON.parse(storage?.getItem(STORAGE_KEY) ?? 'null')
   } catch {

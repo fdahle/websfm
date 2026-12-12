@@ -253,7 +253,7 @@ function onDrop(e, groupKey) {
   e.preventDefault()
   e.stopPropagation()
   dropTarget.value = null
-  let imageIds = []
+  let imageIds
   try {
     imageIds = JSON.parse(e.dataTransfer.getData(DRAG_TYPE))
   } catch {

@@ -312,7 +312,9 @@ export async function decodeTiffRgba(blob, { decoder } = {}) {
     try {
       return await decodeTiffRgba(blob)
     } catch (err) {
-      throw new Error(`${nativeError?.message ?? nativeError} (the fallback decoder: ${err?.message ?? err})`)
+      throw new Error(`${nativeError?.message ?? nativeError} (the fallback decoder: ${err?.message ?? err})`, {
+        cause: err,
+      })
     }
   }
   if (!rgba) {

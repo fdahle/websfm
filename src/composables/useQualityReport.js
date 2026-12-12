@@ -143,7 +143,7 @@ export function useQualityReport() {
   // Mean per-map valid-depth coverage %, from the index meta (or live planes).
   const depth = computed(() => {
     const meta = recon.depthMapsMeta
-    let rows = []
+    let rows
     if (meta.length) {
       rows = meta.map((m) => ({ valid: m.validPx, px: m.width * m.height }))
     } else {

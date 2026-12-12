@@ -275,6 +275,8 @@ export async function readZipIndex(blob) {
         }
         if (offset === U32_MAX) {
           offset = Number(dv.getBigUint64(q, true))
+          // The cursor stays right for a field read after this one.
+          // eslint-disable-next-line no-useless-assignment
           q += 8
         }
       }

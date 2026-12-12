@@ -16,12 +16,14 @@ const vite = spawn(
   [join(repo, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
   { cwd: repo, stdio: 'ignore' },
 )
-let code = 1
+let code
 try {
   for (let t0 = Date.now(); ;) {
     try {
       if ((await fetch(`http://127.0.0.1:${port}/tests/bench/gpuMatchCheck.html`)).ok) break
-    } catch {}
+    } catch {
+      // not up yet: try again
+    }
     if (Date.now() - t0 > 60_000) throw new Error('vite did not start')
     await new Promise((r) => setTimeout(r, 300))
   }

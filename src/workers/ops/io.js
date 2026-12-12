@@ -174,6 +174,7 @@ export function makeIoOps({ lazCodec = null } = {}) {
       throw new Error(
         `${tooManyPointsMessage(name || 'This file')} Import it as LAS or LAZ, which streams ` +
           'into a level-of-detail octree, or thin it first.',
+        { cause: err },
       )
     }
     const stats = cloudStats(parsed)
@@ -304,7 +305,7 @@ export function makeIoOps({ lazCodec = null } = {}) {
     let plane,
       zMin = null,
       zMax = null,
-      previewDataUrl = null,
+      previewDataUrl,
       dtype
     // The style actually used, echoed back on the meta so the Style modal opens
     // on what is on screen rather than on a guess it has to re-derive.

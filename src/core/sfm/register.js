@@ -288,7 +288,7 @@ export async function registerImages(ctx) {
     // corrPairs (strong + weak): a weak bridge can supply the 2D-3D links that resect a
     // camera even though it never triangulated the points it links to.
     for (const entry of corrPairsOf(img.uuid)) {
-      let regUuid = null
+      let regUuid
       if (entry.idA === img.uuid && registeredUuids.has(entry.idB)) regUuid = entry.idB
       else if (entry.idB === img.uuid && registeredUuids.has(entry.idA)) regUuid = entry.idA
       else continue
@@ -346,7 +346,7 @@ export async function registerImages(ctx) {
     let lowParallax = 0 // rejected for too-parallel rays (P4.4)
     let badReproj = 0 // rejected: reprojection beyond the track-filter gate
     for (const entry of donePairsOf(img.uuid)) {
-      let regUuid = null
+      let regUuid
       if (entry.idA === img.uuid && registeredUuids.has(entry.idB) && entry.idB !== img.uuid) regUuid = entry.idB
       else if (entry.idB === img.uuid && registeredUuids.has(entry.idA) && entry.idA !== img.uuid) regUuid = entry.idA
       else continue

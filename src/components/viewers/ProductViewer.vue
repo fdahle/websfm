@@ -429,7 +429,7 @@ async function pumpHeight() {
   while (heightWanted) {
     const { col, row, cog, vOffset } = heightWanted
     heightWanted = null
-    let z = null
+    let z
     try {
       const w = await readRasterWindow(cog, { rect: { col, row, width: 1, height: 1 }, bands: [0] })
       const v = w?.channels?.[0]?.[0]
@@ -462,7 +462,7 @@ async function pumpColour() {
     colourWanted = null
     const src = toolSource.value
     const nb = Math.min(4, src?.meta?.bands ?? 0)
-    let read = null
+    let read
     try {
       const bands = Array.from({ length: nb }, (_, i) => i)
       const w = nb ? await src.readWindow({ col: px, row: py, width: 1, height: 1 }, 0, { bands }) : null

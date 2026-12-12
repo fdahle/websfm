@@ -793,7 +793,7 @@ export function decimateMesh(mesh, opts = {}, onLog) {
   let collapses = 0,
     worstErr2 = 0,
     passes = 0,
-    rejected = 0
+    rejected
   let stoppedByError = false
   while (live > target && passes < MAX_PASSES && !stoppedByError) {
     passes++

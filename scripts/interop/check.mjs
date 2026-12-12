@@ -403,7 +403,7 @@ console.log('== glTF and 3D Tiles validators')
   for (const t of exp.tiles3d.tilesets) {
     const report = join(out, `${t.dir}.report.json`)
     const r = run(tv, ['--tilesetFile', join(out, t.dir, 'tileset.json'), '--reportFile', report])
-    let rep = null
+    let rep
     try {
       rep = JSON.parse(readFileSync(report, 'utf8'))
     } catch {

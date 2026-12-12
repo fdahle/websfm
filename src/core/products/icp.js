@@ -423,7 +423,7 @@ export function icpAlign(source, reference, opts = {}, onLog, onProgress) {
     fn = new Float64Array(3)
   const maxD2 = maxDistance * maxDistance
   const minPairs = usePlane ? 6 + (estimateScale ? 1 : 0) : 3
-  let radius = 0
+  let radius
 
   // Transform the sample, find correspondences, trim. Returns the pair count kept.
   const evaluate = () => {
@@ -474,7 +474,7 @@ export function icpAlign(source, reference, opts = {}, onLog, onProgress) {
       }
     }
     let kept = found
-    let cut = Infinity
+    let cut
     if (found && trimFrac < 1) {
       const sorted = pairD2.slice(0, found).sort()
       cut = sorted[Math.max(0, Math.ceil(trimFrac * found) - 1)]

@@ -44,7 +44,7 @@ watch(
   async () => {
     const tk = ++token
     frameReady.value = false
-    let resolved = null
+    let resolved
     try {
       resolved = await resolveModelFrame(recon, { georef: true })
     } catch {

@@ -41,7 +41,7 @@ export async function renderThumbnail(source, { maxDim = THUMB_MAX_DIM, quality 
     try {
       resp = await fetch(source)
     } catch (err) {
-      throw new Error(`${SOURCE_UNREADABLE} ${err?.message ?? err}`)
+      throw new Error(`${SOURCE_UNREADABLE} ${err?.message ?? err}`, { cause: err })
     }
     if (!resp.ok) throw new Error(`${SOURCE_UNREADABLE} HTTP ${resp.status}`)
     blob = await resp.blob()

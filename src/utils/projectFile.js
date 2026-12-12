@@ -387,7 +387,7 @@ async function archiveIndex(file, limits) {
   try {
     entries = await readZipIndex(file)
   } catch (err) {
-    throw new Error(`not a readable project file (${err.message})`)
+    throw new Error(`not a readable project file (${err.message})`, { cause: err })
   }
   if (entries.length > cfg.maxEntries) throw new Error(`project file has too many entries (limit ${cfg.maxEntries})`)
   let total = 0

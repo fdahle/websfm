@@ -29,7 +29,9 @@ import { IMAGE_COLUMN, stem } from './nameMatch.js'
 const isNum = (s) => s !== '' && Number.isFinite(Number(s))
 
 function lines(text) {
-  return String(text).replace(/^﻿/, '').split(/\r?\n/)
+  return String(text)
+    .replace(/^\uFEFF/, '')
+    .split(/\r?\n/)
 }
 
 // The cells of a line, split as the file's first data line says (see above); empty
@@ -264,7 +266,7 @@ function readFeatureJson(text, fileName) {
   try {
     doc = JSON.parse(String(text).replace(/^\uFEFF/, ''))
   } catch (err) {
-    throw new Error(`${fileName}: not valid JSON (${err?.message ?? err})`)
+    throw new Error(`${fileName}: not valid JSON (${err?.message ?? err})`, { cause: err })
   }
   if (!Array.isArray(doc)) throw new Error(`${fileName}: expected a list of images or of image pairs`)
   if (!doc.length) throw new Error(`${fileName}: the file is empty`)

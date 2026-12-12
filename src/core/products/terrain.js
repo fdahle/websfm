@@ -88,14 +88,7 @@ function hornGradient(grid, k, zFactor, visit) {
         continue
       }
       const z = data[i]
-      let a = 0,
-        b = 0,
-        cc = 0,
-        d = 0,
-        f = 0,
-        g = 0,
-        hh = 0,
-        ii = 0
+      let a, b, cc, d, f, g, hh, ii
       // Inside the grid with all eight neighbours valid (almost every cell): read them
       // directly. Otherwise substitute the centre for the missing ones (`at`).
       if (

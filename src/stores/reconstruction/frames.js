@@ -191,7 +191,9 @@ export function createFrameResolver({
       let recordedKind = null
       try {
         recordedKind = stamp.frameKey ? JSON.parse(stamp.frameKey)?.kind : null
-      } catch {}
+      } catch {
+        // An unreadable stamp records no mode: compare in the default one.
+      }
       const frameSpec =
         recordedKind === 'scaled-local'
           ? { kind: 'scaled-local', scale: metricScale(g) }

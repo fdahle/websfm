@@ -436,7 +436,7 @@ export async function matchDescriptorsGpu({ runId, idA, idB, descA, descB, dim, 
     destroyScratch()
     evict(r, idA)
     evict(r, idB)
-    throw new Error(`GPU match readback failed: ${err?.message ?? err}${await lossDetailSoon()}`)
+    throw new Error(`GPU match readback failed: ${err?.message ?? err}${await lossDetailSoon()}`, { cause: err })
   }
   if (callSeq > r.settledSeq) r.settledSeq = callSeq
   if (r.settledSeq === r.seq) r.stagedBytes = 0

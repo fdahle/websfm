@@ -1,18 +1,18 @@
 import globals from 'globals'
+import js from '@eslint/js'
 import pluginVue from 'eslint-plugin-vue'
 import { I18N_PENDING } from './src/components/i18nPending.js'
 export default [
   // Alone in its object, so the patterns are ignored everywhere (generated wasm glue included).
   { ignores: ['node_modules/**', 'dist/**', 'src/wasm/**', 'test-results/**', 'playwright-report/**'] },
   { linterOptions: { reportUnusedDisableDirectives: 'off' } },
+  // ESLint's recommended rules (errors that are bugs, not style; Prettier formats) for
+  // plain scripts and components alike; the objects below adjust them.
+  { files: ['**/*.js', '**/*.mjs', '**/*.vue'], ...js.configs.recommended },
   {
     files: ['**/*.js', '**/*.mjs'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: globals.browser },
     rules: {
-      'no-undef': 'error',
-      'no-unreachable': 'error',
-      'constructor-super': 'error',
-      'getter-return': 'error',
       // An import or a binding nothing reads is usually a leftover, sometimes a bug (a
       // shadowed name: usePipeline's cancel once called itself). Arguments and caught
       // errors are exempt (signatures), and `_name` marks one kept on purpose.
@@ -56,7 +56,6 @@ export default [
     files: ['**/*.vue'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: globals.browser },
     rules: {
-      'no-undef': 'error',
       'no-unused-vars': [
         'error',
         { args: 'none', caughtErrors: 'none', varsIgnorePattern: '^_', ignoreRestSiblings: true },

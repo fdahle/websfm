@@ -468,8 +468,7 @@ export const useImagesStore = defineStore('images', () => {
     // Read before use, so a heal can't hand back a second dead URL that fails
     // on first paint.
     const readable = blobReadable
-    let displayBlob = null,
-      computeBlob = null
+    let displayBlob, computeBlob
     if (img.computePyramid) {
       // Its compute pixels are the pyramid (a Blob, not a URL); only the display heals.
       displayBlob = await opfs.loadImageDerivedBlob(projectId, img.uuid, 'display')

@@ -133,7 +133,7 @@ export function useWorkflowRunner({
       for (let k = from + 1; k < to; k++) if (active[k]) setStatus(blocks[k].id, 'skipped', `${why} went to ${target}`)
       return nextActive(to)
     }
-    let jumpTo = null
+    let jumpTo
     try {
       for (let index = nextActive(fromIndex); index < blocks.length; index = jumpTo ?? nextActive(index + 1)) {
         jumpTo = null

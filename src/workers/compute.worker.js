@@ -63,7 +63,7 @@ async function rasterize(url, maxDim) {
   try {
     resp = await fetch(url)
   } catch (err) {
-    throw new Error(`rasterize: fetch failed for ${describeUrl(url)} — ${err?.message ?? err}`)
+    throw new Error(`rasterize: fetch failed for ${describeUrl(url)} — ${err?.message ?? err}`, { cause: err })
   }
   if (!resp.ok) throw new Error(`rasterize: HTTP ${resp.status} for ${describeUrl(url)}`)
   const blob = await resp.blob()
@@ -74,6 +74,7 @@ async function rasterize(url, maxDim) {
     throw new Error(
       `rasterize: decode failed for ${describeUrl(url)} ` +
         `(${blob.type || 'no content-type'}, ${blob.size} B) — ${err?.message ?? err}`,
+      { cause: err },
     )
   }
   const natW = bmp.width,

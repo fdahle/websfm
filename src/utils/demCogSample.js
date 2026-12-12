@@ -12,7 +12,7 @@ export async function sampleDemAtGcpsFull(dem, gcps) {
     g = dem.fullGsd
   return Promise.all(
     (gcps || []).map(async (p) => {
-      let demZ = null
+      let demZ
       try {
         const w = await readDemWindow({
           dem: ref,

@@ -264,7 +264,7 @@ export function makeLodOps({ lazCodec = null } = {}) {
     try {
       return await buildOneChunk(tmp, part, chunk, state)
     } catch (err) {
-      throw new Error(`octree chunk ${chunk.key.join('-')}: ${err?.message ?? err}`)
+      throw new Error(`octree chunk ${chunk.key.join('-')}: ${err?.message ?? err}`, { cause: err })
     } finally {
       tmp.closeAll()
     }
@@ -323,7 +323,7 @@ export function makeLodOps({ lazCodec = null } = {}) {
     } catch (err) {
       await out.abort()
       await dir.removeEntry(dataFile).catch(() => {})
-      throw new Error(`joining the octree: ${err?.message ?? err}`)
+      throw new Error(`joining the octree: ${err?.message ?? err}`, { cause: err })
     } finally {
       await removeTileDir(tmpDir)
     }
