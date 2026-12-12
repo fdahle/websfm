@@ -361,10 +361,13 @@ const localSelected = ref([])
 // Membership test for rendering: `includes` per row was O(rows × selection).
 const selectedSet = computed(() => new Set(localSelected.value))
 const anchor = ref(null)
+// Set while our own click changes `selectedId`, so its watcher leaves the multi-selection
+// alone. Only when the id changes: a click on the selected image fires no watcher, and a
+// flag left set would swallow the next change made elsewhere (Next, a tab).
 let suppressWatch = false
 
 function handleItemClick(e, img) {
-  suppressWatch = true
+  suppressWatch = selectedId.value !== img.id
   // Ranges follow the on-screen order, which differs from list order once
   // images are grouped; an anchor hidden in a collapsed group starts afresh.
   const ids = visibleIds.value
@@ -475,7 +478,7 @@ function onRightClick(e, img) {
   if (!selectedSet.value.has(img.id)) {
     localSelected.value = [img.id]
     anchor.value = img.id
-    suppressWatch = true
+    suppressWatch = selectedId.value !== img.id
     sidebar.selectImage(img.id)
   }
   openImageCtx(e, { img })

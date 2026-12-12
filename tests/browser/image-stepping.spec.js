@@ -86,6 +86,30 @@ test('arrow keys and Previous / Next step through the photos in list order', asy
   expect(errors).toEqual([])
 })
 
+test('a click on the selected photo leaves Next free to move the list selection', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await openFixture(page)
+  const { names } = await state(page)
+  await page.locator('.section-hd', { hasText: /^\W*Images/ }).click()
+  const rows = page.locator('.item-list .list-item')
+  await expect(rows).toHaveCount(5)
+  // Click the first photo, then again: the second click changes nothing.
+  await rows.first().click()
+  await rows.first().click()
+  await page.evaluate(() => {
+    const app = document.querySelector('#app').__vue_app__._instance.setupState
+    app.openImageTab(app.images[0].id, app.images[0].name)
+  })
+  await expect.poll(async () => (await state(page)).tab).toBe(names[0])
+  // Next moves the tab and the store's selection, and the list's highlight follows.
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect.poll(async () => (await state(page)).selected).toBe(names[1])
+  await expect(page.locator('.item-list .list-item.selected')).toHaveCount(1)
+  await expect(page.locator('.item-list .list-item.selected')).toContainText(names[1].replace(/\.[^.]+$/, ''))
+  expect(errors).toEqual([])
+})
+
 test('the image list filters by name and state, and Ctrl+A selects what it shows', async ({ page }) => {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))

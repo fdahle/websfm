@@ -55,6 +55,7 @@ Notable changes to WebSfM. The format follows
 - **A tidier Settings ▸ General.** Its rows sit in three groups, Appearance, Behaviour and Notices, Motion moves under Advanced, and Show advanced settings is greyed out on a tab that has no advanced settings, so it no longer seems to do nothing.
 
 ### Fixed
+- **The image list follows Next and Previous after a click on the selected photo.** Clicking the photo that was already selected, or Ctrl-clicking it off, no longer leaves the list's highlight behind on the next Picture ▸ Next, Previous or switch of image tab.
 - **Find GCPs no longer bunches control in one place.** Its second search, which looks again where the block still has no control, now takes at most a few GCPs from each part of the reference it matched there. One part's local error, such as a tile matched a little off, can no longer pull the block towards it through a dozen GCPs that all share it; the parts around keep their control.
 - **Half-frame réseau scans that are turned a little now stitch.** Stitching the two halves of a réseau frame no longer stops at the first cross when a half was scanned turned by more than about a degree; the crosses are now followed across the whole half as its scan lies.
 - **A quieter COLMAP database export.** Exporting a COLMAP database no longer writes a line to the browser's developer console for every row it stores, which slowed the export of a large project.
