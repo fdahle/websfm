@@ -12,6 +12,7 @@ import {
   identityTransform,
 } from './rigidTransform.js'
 import { icpAlign, alignmentReport } from './icp.js'
+import { render } from '../i18n/index.js'
 
 function rng(seed) {
   let s = seed >>> 0
@@ -263,6 +264,27 @@ describe('fitPointPairs', () => {
     const line = [0, 1, 2, 3].map((k) => ({ src: [k, k, k], dst: [k + 1, k, k] }))
     expect(() => fitPointPairs(line)).toThrow(/degenerate/)
     expect(() => fitPointPairs([...pairs.slice(0, 3), { src: [NaN, 0, 0], dst: [0, 0, 0] }])).toThrow(/Pair 4/)
+  })
+
+  it("gives each refusal the toolbox a message in the user's language, worded as the log", () => {
+    const caught = (f) => {
+      try {
+        f()
+      } catch (err) {
+        return err
+      }
+      return null
+    }
+    const line = [0, 1, 2, 3].map((k) => ({ src: [k, k, k], dst: [k + 1, k, k] }))
+    for (const f of [
+      () => fitPointPairs(pairs.slice(0, 2)),
+      () => fitPointPairs(line),
+      () => fitPointPairs([...pairs.slice(0, 3), { src: [NaN, 0, 0], dst: [0, 0, 0] }]),
+    ]) {
+      const err = caught(f)
+      expect(err.msg?.key).toMatch(/^alignPairs\.error\./)
+      expect(render(err.msg)).toBe(err.message)
+    }
   })
 })
 

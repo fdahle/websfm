@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { COREG_DEFAULTS } from '../defaults.user.js'
-import { coregisterEffects, describeCoregistration } from './coregister.js'
+import { coregisterEffects as effects, coregisterShorts as shorts, describeCoregistration } from './coregister.js'
+import { SHORT_MAX } from './format.js'
+import { renderAll } from '../i18n/index.js'
+
+// renderAll writes a null message (no current move, nothing blocking) as an empty string.
+const coregisterEffects = (s, p) => renderAll(effects(s, p))
+const coregisterShorts = (s, p) => renderAll(shorts(s, p))
 
 const project = {
   demName: 'DEM',
@@ -21,8 +27,8 @@ describe('coregisterEffects', () => {
     expect(e.vertical).toBe('Removes the median height difference left after the shift.')
     expect(e.tilt).toBe('Off: no tilt is removed.')
     expect(e.apply).toMatch(/^A new DEM "DEM \(co-registered\)" is added beside "DEM"/)
-    expect(e.blocked).toBeNull()
-    expect(e.current).toBeNull()
+    expect(e.blocked).toBe('')
+    expect(e.current).toBe('')
   })
 
   it('warns without stable ground, and says what the tilt takes up', () => {
@@ -34,7 +40,7 @@ describe('coregisterEffects', () => {
 
   it('moves the georeference, with a plane but not a quadratic', () => {
     const g = { ...COREG_DEFAULTS, applyTo: 'georeference' }
-    expect(coregisterEffects({ ...g, tilt: 'plane' }, project).blocked).toBeNull()
+    expect(coregisterEffects({ ...g, tilt: 'plane' }, project).blocked).toBe('')
     expect(coregisterEffects(g, project).apply).toMatch(/^The georeference moves onto "rema_4m": .*rebuild them\./)
     const q = coregisterEffects({ ...g, tilt: 'quadratic' }, project)
     expect(q.tilt).toMatch(/cannot move the georeference/)
@@ -66,7 +72,30 @@ describe('coregisterEffects', () => {
       /was built before the georeference last changed/,
     )
     // On the DEM itself the frame it was built in does not matter.
-    expect(coregisterEffects({ ...g, applyTo: 'dem' }, { ...project, builtIn: null }).blocked).toBeNull()
+    expect(coregisterEffects({ ...g, applyTo: 'dem' }, { ...project, builtIn: null }).blocked).toBe('')
     expect(coregisterEffects(g, { ...project, current }).apply).toMatch(/in place of the current move/)
+  })
+
+  it('gives each step a short fact', () => {
+    expect(coregisterShorts(COREG_DEFAULTS, project)).toEqual({
+      stable: 'in "rock"',
+      horizontal: 'on',
+      vertical: 'on',
+      tilt: 'off',
+      apply: 'new DEM',
+    })
+    const g = coregisterShorts({ ...COREG_DEFAULTS, tilt: 'quadratic', applyTo: 'georeference', vertical: false }, {})
+    expect(g).toEqual({
+      stable: 'all cells',
+      horizontal: 'on',
+      vertical: 'off',
+      tilt: 'quadratic surface',
+      apply: 'the georeference',
+    })
+    for (const v of Object.values(g)) expect(v.length).toBeLessThanOrEqual(SHORT_MAX)
+  })
+
+  it('names the tiling limit with grouped digits', () => {
+    expect(coregisterEffects(COREG_DEFAULTS, { ...project, demTiled: true }).blocked).toMatch(/over 4,096 cells a side/)
   })
 })

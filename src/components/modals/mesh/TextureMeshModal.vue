@@ -20,6 +20,7 @@ import { textureEffects, textureShorts } from '../../../core/stepEffects/texture
 import { withShorts } from '../../../core/stepEffects/format.js'
 import { textureRunSettings } from '../../../core/runSettings.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
+import { t } from '../../../composables/useI18n.js'
 
 // Texture Mesh (Tools ▸ Mesh ▾): a photo texture from the registered cameras
 // (core/products/texture/, dev/planning/plan-texture.md). Non-destructive: adds a NEW
@@ -46,23 +47,23 @@ const { baseId, activePreset, selectPreset } = usePresetSettings({
 const { useGpu, memBudgetBytes } = useComputeSettings()
 const { id: sourceId, item: source } = useSourcePick(() => props.meshes, { initialId: props.initialId })
 const PAGE_SIZES = [2048, 4096, 8192]
-const UNSEEN = [
-  { value: 'colour', label: 'Flat colour' },
-  { value: 'remove', label: 'Remove' },
-]
-const RESOLUTIONS = [
-  { value: 1, label: 'Native photo pixels' },
-  { value: 0.5, label: 'Half' },
-  { value: 0.25, label: 'Quarter' },
-]
 // The numbers as their inputs allow them (a blank Seam penalty reached the run as '').
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    smoothness: { label: 'Seam penalty', min: 0, max: 5 },
-    maxPages: { label: 'Maximum pages', min: 1, max: 64, integer: true },
+    smoothness: { label: { key: 'textureMesh.field.smoothness' }, min: 0, max: 5 },
+    maxPages: { label: { key: 'textureMesh.field.maxPages' }, min: 1, max: 64, integer: true },
   }),
 )
-const valid = computed(() => source.value && props.cameraCount > 0 && numbers.value.valid)
+// Why Texture is greyed out.
+const blocked = computed(() =>
+  !source.value
+    ? t('textureMesh.disabled.noMesh')
+    : !props.cameraCount
+      ? t('textureMesh.disabled.noCameras')
+      : !numbers.value.valid
+        ? t('common.invalidNumbers', { fields: numbers.value.invalid.map((f) => f.label) })
+        : '',
+)
 const textured = computed(() => !!source.value?.texture)
 // What each step does to this project (core/stepEffects/texture.js).
 const effects = computed(() =>
@@ -77,7 +78,7 @@ function run() {
   emit('run', {
     sourceId: sourceId.value,
     settings: textureRunSettings(settings.value, { useGpu: useGpu.value, memBudgetBytes: memBudgetBytes.value }),
-    name: `${source.value?.name ?? 'Mesh'} (textured)`,
+    name: t('textureMesh.resultName', { name: source.value?.name ?? t('textureMesh.source') }),
   })
 }
 
@@ -87,25 +88,23 @@ provideStepLayout('texture-mesh')
 </script>
 
 <template>
-  <ModalShell title="Texture Mesh" @close="emit('close')">
+  <ModalShell :title="t('textureMesh.title')" @close="emit('close')">
     <template #actions>
       <SettingsPresetsMenu :dialog="dialog" />
     </template>
     <NoSourceWarn v-if="!meshes.length" kind="mesh" />
     <template v-else>
-      <SettingsGroup title="Source">
+      <SettingsGroup :title="t('common.source')">
         <SourcePicker
           id="tex-src"
           v-model="sourceId"
-          label="Mesh"
+          :label="t('textureMesh.source')"
           :items="meshes"
           :option-label="meshOptionLabel"
-          hint="The result is a new textured mesh; this one is left untouched. A few hundred thousand triangles texture best: decimate a large mesh first."
+          :hint="t('textureMesh.sourceHint')"
         />
-        <p v-if="textured" class="field-hint">
-          This mesh is already textured; texturing it again starts from its geometry.
-        </p>
-        <p v-if="!cameraCount" class="warn-box">Texturing needs registered cameras: build the sparse model first.</p>
+        <p v-if="textured" class="field-hint">{{ t('textureMesh.textured') }}</p>
+        <p v-if="!cameraCount" class="warn-box">{{ t('textureMesh.noCameras') }}</p>
       </SettingsGroup>
       <PresetCards
         :model-value="activePreset"
@@ -114,46 +113,50 @@ provideStepLayout('texture-mesh')
         @select="selectPreset"
       />
 
-      <SettingsStep step="1" title="Which photos see each triangle" :effect="effects.visibility" :more="2">
+      <SettingsStep step="1" :title="t('textureMesh.step.visibility')" :effect="effects.visibility" :more="2">
         <template #tuning>
-          <SettingsField hint="Masked pixels (people, sky, the drone's legs) are never used.">
+          <SettingsField :hint="t('textureMesh.field.useMasksHint')">
             <template #label
               ><FieldHelp
                 op="texture-mesh"
                 param="useMasks"
                 :value="settings.useMasks"
                 :default-value="TEXTURE_DEFAULTS.useMasks"
-                >Use masks</FieldHelp
+                >{{ t('textureMesh.field.useMasks') }}</FieldHelp
               ></template
             >
             <label class="checkbox-row"
-              ><input v-model="settings.useMasks" type="checkbox" class="checkbox" /> Leave masked pixels out</label
+              ><input v-model="settings.useMasks" type="checkbox" class="checkbox" />
+              {{ t('textureMesh.field.useMasksBox') }}</label
             >
           </SettingsField>
-          <SettingsField hint="For people, vehicles or anything else that moved between photos.">
+          <SettingsField :hint="t('textureMesh.field.photoConsistencyHint')">
             <template #label
               ><FieldHelp
                 op="texture-mesh"
                 param="photoConsistency"
                 :value="settings.photoConsistency"
                 :default-value="TEXTURE_DEFAULTS.photoConsistency"
-                >Ignore what only some photos see</FieldHelp
+                >{{ t('textureMesh.field.photoConsistency') }}</FieldHelp
               ></template
             >
             <label class="checkbox-row"
-              ><input v-model="settings.photoConsistency" type="checkbox" class="checkbox" /> Check each face's photos
-              against each other</label
+              ><input v-model="settings.photoConsistency" type="checkbox" class="checkbox" />
+              {{ t('textureMesh.field.photoConsistencyBox') }}</label
             >
           </SettingsField>
         </template>
       </SettingsStep>
 
-      <SettingsStep step="2" title="Choose one photo per triangle" :effect="effects.selection" :more="2">
+      <SettingsStep step="2" :title="t('textureMesh.step.selection')" :effect="effects.selection" :more="2">
         <template #tuning>
           <SettingsField label-for="tex-unseen">
-            <template #label><FieldHelp op="texture-mesh" param="unseen">Faces no photo sees</FieldHelp></template>
+            <template #label
+              ><FieldHelp op="texture-mesh" param="unseen">{{ t('textureMesh.field.unseen') }}</FieldHelp></template
+            >
             <select id="tex-unseen" v-model="settings.unseen" class="field-input field-select">
-              <option v-for="u in UNSEEN" :key="u.value" :value="u.value">{{ u.label }}</option>
+              <option value="colour">{{ t('textureMesh.field.unseenColour') }}</option>
+              <option value="remove">{{ t('textureMesh.field.unseenRemove') }}</option>
             </select>
           </SettingsField>
           <SettingsField label-for="tex-smooth">
@@ -163,7 +166,7 @@ provideStepLayout('texture-mesh')
                 param="smoothness"
                 :value="settings.smoothness"
                 :default-value="TEXTURE_DEFAULTS.smoothness"
-                >Seam penalty</FieldHelp
+                >{{ t('textureMesh.field.smoothness') }}</FieldHelp
               ></template
             >
             <input
@@ -180,28 +183,36 @@ provideStepLayout('texture-mesh')
         </template>
       </SettingsStep>
 
-      <SettingsStep step="3" title="Pack the atlas" :effect="effects.atlas" :more="3">
+      <SettingsStep step="3" :title="t('textureMesh.step.atlas')" :effect="effects.atlas" :more="3">
         <template #tuning>
           <SettingsField label-for="tex-res">
-            <template #label><FieldHelp op="texture-mesh" param="maxScale">Texture resolution</FieldHelp></template>
+            <template #label
+              ><FieldHelp op="texture-mesh" param="maxScale">{{ t('textureMesh.field.maxScale') }}</FieldHelp></template
+            >
             <select id="tex-res" v-model.number="settings.maxScale" class="field-input field-select">
-              <option v-for="r in RESOLUTIONS" :key="r.value" :value="r.value">{{ r.label }}</option>
+              <option :value="1">{{ t('textureMesh.field.native') }}</option>
+              <option :value="0.5">{{ t('textureMesh.field.half') }}</option>
+              <option :value="0.25">{{ t('textureMesh.field.quarter') }}</option>
             </select>
           </SettingsField>
           <SettingsField label-for="tex-page" unit="px">
-            <template #label><FieldHelp op="texture-mesh" param="pageSize">Page size</FieldHelp></template>
+            <template #label
+              ><FieldHelp op="texture-mesh" param="pageSize">{{ t('textureMesh.field.pageSize') }}</FieldHelp></template
+            >
             <select id="tex-page" v-model.number="settings.pageSize" class="field-input field-select">
-              <option v-for="p in PAGE_SIZES" :key="p" :value="p">{{ p }} × {{ p }}</option>
+              <option v-for="p in PAGE_SIZES" :key="p" :value="p">
+                {{ t('textureMesh.field.pageOption', { p }) }}
+              </option>
             </select>
           </SettingsField>
-          <SettingsField label-for="tex-pages" unit="pages">
+          <SettingsField label-for="tex-pages" :unit="t('textureMesh.field.maxPagesUnit')">
             <template #label
               ><FieldHelp
                 op="texture-mesh"
                 param="maxPages"
                 :value="settings.maxPages"
                 :default-value="TEXTURE_DEFAULTS.maxPages"
-                >Maximum pages</FieldHelp
+                >{{ t('textureMesh.field.maxPages') }}</FieldHelp
               ></template
             >
             <input
@@ -218,19 +229,25 @@ provideStepLayout('texture-mesh')
         </template>
       </SettingsStep>
 
-      <SettingsStep step="4" title="Level colours" :effect="effects.colour" :inactive="!settings.levelColours">
-        <SettingsField hint="Matches the exposure and white balance of neighbouring photos.">
+      <SettingsStep
+        step="4"
+        :title="t('textureMesh.step.colour')"
+        :effect="effects.colour"
+        :inactive="!settings.levelColours"
+      >
+        <SettingsField :hint="t('textureMesh.field.levelColoursHint')">
           <template #label
             ><FieldHelp
               op="texture-mesh"
               param="levelColours"
               :value="settings.levelColours"
               :default-value="TEXTURE_DEFAULTS.levelColours"
-              >Level colours</FieldHelp
+              >{{ t('textureMesh.field.levelColours') }}</FieldHelp
             ></template
           >
           <label class="checkbox-row"
-            ><input v-model="settings.levelColours" type="checkbox" class="checkbox" /> Balance the photos</label
+            ><input v-model="settings.levelColours" type="checkbox" class="checkbox" />
+            {{ t('textureMesh.field.levelColoursBox') }}</label
           >
         </SettingsField>
       </SettingsStep>
@@ -238,22 +255,9 @@ provideStepLayout('texture-mesh')
     <template #footer>
       <ShowAdvancedSettings />
 
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button
-        class="btn btn-primary"
-        :disabled="!valid"
-        :title="
-          !source
-            ? 'No mesh yet: build one with Reconstruct ▸ Mesh, or import one'
-            : !cameraCount
-              ? 'Needs a sparse model with cameras (Reconstruct ▸ Sparse Model)'
-              : valid
-                ? null
-                : numbers.reason
-        "
-        @click="run"
-      >
-        Texture
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!!blocked" :title="blocked || null" @click="run">
+        {{ t('textureMesh.run') }}
       </button>
     </template>
   </ModalShell>

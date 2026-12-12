@@ -50,6 +50,13 @@ import alignIcp from './alignIcp.js'
 import cleanMesh from './cleanMesh.js'
 import contours from './contours.js'
 import clipRaster from './clipRaster.js'
+import terrain from './terrain.js'
+import coregister from './coregister.js'
+import textureMesh from './textureMesh.js'
+import systemInfo from './systemInfo.js'
+import imageMenu from './imageMenu.js'
+import alignPairs from './alignPairs.js'
+import featureImport from './featureImport.js'
 
 export default {
   about,
@@ -102,4 +109,11 @@ export default {
   cleanMesh,
   contours,
   clipRaster,
+  terrain,
+  coregister,
+  textureMesh,
+  systemInfo,
+  imageMenu,
+  alignPairs,
+  featureImport,
 }

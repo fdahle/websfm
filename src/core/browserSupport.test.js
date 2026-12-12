@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import en from './i18n/en/systemInfo.js'
 import { BROWSER_FEATURES, browserWarnings, featureReport, missingFeatures } from './browserSupport.js'
 
 // What the probe answered in Chrome 156 (Linux, NVIDIA) and Firefox 144 under
@@ -46,5 +47,12 @@ describe('browser support', () => {
       expect(f.label).toBeTruthy()
       expect(f.without).toMatch(/\.$/)
     }
+  })
+})
+
+describe('the catalogue words', () => {
+  it('holds the English of every feature equal to the table, and names no other', () => {
+    expect(Object.keys(en.feature)).toEqual(BROWSER_FEATURES.map((f) => f.id))
+    for (const f of BROWSER_FEATURES) expect(en.feature[f.id]).toEqual({ label: f.label, without: f.without })
   })
 })

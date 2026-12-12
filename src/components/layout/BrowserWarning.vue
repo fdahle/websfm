@@ -26,7 +26,7 @@ function close() {
     <div class="bw-body">
       <div class="bw-title">{{ t('common.browserWarning.title') }}</div>
       <ul class="bw-list">
-        <li v-for="g in gaps" :key="g.id">{{ g.without }}</li>
+        <li v-for="g in gaps" :key="g.id">{{ t(`systemInfo.feature.${g.id}.without`) }}</li>
       </ul>
       <p class="bw-text">
         <I18nText :k="isChromium ? 'common.browserWarning.systemInfo' : 'common.browserWarning.otherBrowser'" />

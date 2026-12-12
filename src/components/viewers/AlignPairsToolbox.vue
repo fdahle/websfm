@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import FloatingToolbox from './FloatingToolbox.vue'
 import { fitPointPairs, rotationAngle } from '../../core/products/rigidTransform.js'
-import { pluralize } from '../../core/textFormat.js'
+import { t, tx } from '../../composables/useI18n.js'
+import I18nText from '../I18nText.vue'
 
 // Align by Point Pairs (Tools ▸ Point Cloud ▾): click a point in the cloud to MOVE,
 // then the same feature in the REFERENCE, ≥ 3 times; the similarity (or rigid)
@@ -42,42 +43,42 @@ const fit = computed(() => {
       { scale: props.allowScale },
     )
   } catch (err) {
-    return { error: err.message }
+    return { error: err.msg ? tx(err.msg) : err.message }
   }
 })
 const summary = computed(() => {
   const f = fit.value
   if (!f || f.error) return ''
   const deg = (rotationAngle(f.transform.R) * 180) / Math.PI
-  return `RMS ${f.rms.toPrecision(3)} · rotation ${deg.toFixed(2)}°${props.allowScale ? ` · scale ${f.transform.scale.toFixed(5)}` : ''}`
+  return t('alignPairs.summary', { rms: f.rms, deg, scaled: String(props.allowScale), scale: f.transform.scale })
 })
 </script>
 
 <template>
   <FloatingToolbox
     id="align-pairs"
-    title="Align by point pairs"
+    :title="t('alignPairs.title')"
     :width="300"
-    close-title="Cancel point-pair alignment"
+    :close-title="t('alignPairs.close')"
     close-key="app.escape"
     @close="emit('close')"
   >
     <label class="tb-field">
-      <span>Move</span>
+      <span>{{ t('alignPairs.move') }}</span>
       <select class="tb-input" :value="sourceId" @change="emit('update:sourceId', $event.target.value)">
         <option v-for="c in clouds" :key="c.id" :value="c.id">{{ c.name }}</option>
       </select>
       <span></span>
     </label>
     <label class="tb-field">
-      <span>Onto</span>
+      <span>{{ t('alignPairs.onto') }}</span>
       <select class="tb-input" :value="referenceId" @change="emit('update:referenceId', $event.target.value)">
         <option
           v-for="c in references"
           :key="c.id"
           :value="c.id"
           :disabled="c.id === sourceId"
-          :title="c.id === sourceId ? 'This is the cloud being aligned' : null"
+          :title="c.id === sourceId ? t('alignPairs.isSource') : null"
         >
           {{ c.name }}
         </option>
@@ -86,48 +87,55 @@ const summary = computed(() => {
     </label>
     <div class="tb-sep" />
     <div class="tb-line">
-      Click point {{ complete.length + 1 }} in
-      <strong :class="expecting">{{
-        expecting === 'source' ? nameOf(clouds, sourceId) : nameOf(references, referenceId)
-      }}</strong>
+      <I18nText
+        k="alignPairs.clickIn"
+        :params="{
+          n: complete.length + 1,
+          cloud: expecting === 'source' ? nameOf(clouds, sourceId) : nameOf(references, referenceId),
+        }"
+        ><template #name="{ text }"
+          ><strong :class="expecting">{{ text }}</strong></template
+        ></I18nText
+      >
     </div>
     <ol v-if="pairs.length" class="pairs">
       <li v-for="(p, i) in pairs" :key="i">
-        <span class="dot source"></span><span class="dot reference" :class="{ pending: !p.dst }"></span> pair
-        {{ i + 1 }}
+        <span class="dot source"></span><span class="dot reference" :class="{ pending: !p.dst }"></span>
+        {{ t('alignPairs.pair', { n: i + 1 }) }}
         <span v-if="fit?.residuals && p.dst" class="res">{{ fit.residuals[complete.indexOf(p)]?.toPrecision(3) }}</span>
       </li>
     </ol>
     <div class="tb-hint">
-      {{
-        complete.length < 3
-          ? `${pluralize(3 - complete.length, 'more pair')} needed. Pick well-spread, sharp features.`
-          : fit?.error || summary
-      }}
+      {{ complete.length < 3 ? t('alignPairs.needed', { n: 3 - complete.length }) : fit?.error || summary }}
     </div>
     <label class="tb-row tb-check">
       <input type="checkbox" :checked="allowScale" @change="emit('update:allowScale', $event.target.checked)" />
-      Also fit scale
+      {{ t('alignPairs.allowScale') }}
     </label>
     <div class="tb-row">
-      <button class="tb-textbtn" :disabled="!pairs.length" title="Remove the last click" @click="emit('undo')">
-        Undo
+      <button
+        class="tb-textbtn"
+        :disabled="!pairs.length"
+        :title="pairs.length ? t('alignPairs.undoTitle') : t('alignPairs.noPairs')"
+        @click="emit('undo')"
+      >
+        {{ t('alignPairs.undo') }}
       </button>
       <button
         class="tb-textbtn"
         :disabled="!pairs.length"
-        :title="pairs.length ? null : 'No point pairs picked yet'"
+        :title="pairs.length ? null : t('alignPairs.noPairs')"
         @click="emit('clear')"
       >
-        Clear
+        {{ t('alignPairs.clear') }}
       </button>
       <button
         class="tb-textbtn primary"
         :disabled="!fit || !!fit.error"
-        :title="fit?.error || (fit ? null : 'Pick at least three point pairs first')"
+        :title="fit?.error || (fit ? null : t('alignPairs.needThree'))"
         @click="emit('apply', fit.transform)"
       >
-        Apply
+        {{ t('alignPairs.apply') }}
       </button>
     </div>
   </FloatingToolbox>

@@ -7,11 +7,14 @@ import SettingsStep from '../ui/SettingsStep.vue'
 import WarnBox from '../ui/WarnBox.vue'
 import GlossaryTerm from '../../glossary/GlossaryTerm.vue'
 import { TERRAIN_DEFAULTS } from '../../../core/defaults.user.js'
-import { terrainEffects } from '../../../core/stepEffects/terrain.js'
+import { terrainEffects, terrainShorts } from '../../../core/stepEffects/terrain.js'
+import { withShorts } from '../../../core/stepEffects/format.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import FileNameField from '../ui/FileNameField.vue'
 import { defaultExportName } from '../../../core/exportNames.js'
 import { useProjectsStore } from '../../../stores/useProjectsStore.js'
+import { t } from '../../../composables/useI18n.js'
+import I18nText from '../../I18nText.vue'
 
 // Slope, Aspect, Hillshade (Tools ▸ Products ▾) — terrain derivatives of the DEM
 // (Horn's method, as gdaldem; core/products/terrain.js), each downloaded as a
@@ -35,9 +38,21 @@ const geographic = computed(() => /longlat|EPSG:4326\b/i.test(props.dem?.crs || 
 // inputs' own min/max); they only matter when a hillshade is requested.
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    azimuth: { label: 'Sun azimuth', min: 0, max: 360, when: has('hillshade') },
-    altitude: { label: 'Sun altitude', min: 1, max: 90, when: has('hillshade') },
+    azimuth: { label: { key: 'terrain.field.azimuth' }, min: 0, max: 360, when: has('hillshade') },
+    altitude: { label: { key: 'terrain.field.altitude' }, min: 1, max: 90, when: has('hillshade') },
   }),
+)
+// Why Export is greyed out.
+const blocked = computed(() =>
+  !props.dem
+    ? t('terrain.disabled.noDem')
+    : geographic.value
+      ? t('terrain.disabled.geographic')
+      : !settings.value.products.length
+        ? t('terrain.disabled.none')
+        : !numbers.value.valid
+          ? t('common.invalidNumbers', { fields: numbers.value.invalid.map((f) => f.label) })
+          : '',
 )
 
 // The optional File name, and the name the export gets without one.
@@ -45,7 +60,7 @@ const fileName = ref('')
 const projects = useProjectsStore()
 const defaultName = computed(() => defaultExportName('terrain', { base: projects.currentProjectName || 'project' }))
 // What each step does with this DEM (core/stepEffects/terrain.js).
-const effects = computed(() => terrainEffects(settings.value))
+const effects = computed(() => withShorts(terrainEffects(settings.value), terrainShorts(settings.value)))
 
 function run() {
   const s = settings.value
@@ -62,46 +77,62 @@ function run() {
 </script>
 
 <template>
-  <ModalShell title="Slope, Aspect, Hillshade" @close="emit('close')">
-    <WarnBox v-if="!dem">Build a DEM first (<strong>Reconstruct ▸ DEM</strong>).</WarnBox>
-    <WarnBox v-else-if="geographic"
-      >This DEM is in degrees of longitude/latitude, so its horizontal and vertical units differ. Rebuild it in a
-      projected CRS for slope and aspect.</WarnBox
-    >
+  <ModalShell :title="t('terrain.title')" @close="emit('close')">
+    <WarnBox v-if="!dem"><I18nText k="terrain.noDem" /></WarnBox>
+    <WarnBox v-else-if="geographic">{{ t('terrain.geographic') }}</WarnBox>
     <template v-else>
-      <SettingsStep step="1" title="Slope" :effect="effects.slope" :inactive="!has('slope')">
+      <SettingsStep step="1" :title="t('terrain.step.slope')" :effect="effects.slope" :inactive="!has('slope')">
         <label class="checkbox-row"
-          ><input type="checkbox" class="checkbox" :checked="has('slope')" @change="toggle('slope')" /> Make a
-          <GlossaryTerm id="terrain-derivatives">slope</GlossaryTerm> raster</label
+          ><input type="checkbox" class="checkbox" :checked="has('slope')" @change="toggle('slope')" />
+          <I18nText k="terrain.make.slope"
+            ><template #term="{ text }"
+              ><GlossaryTerm id="terrain-derivatives">{{ text }}</GlossaryTerm></template
+            ></I18nText
+          ></label
         >
         <SettingsField v-if="has('slope')" label-for="tr-units">
-          <template #label><FieldHelp op="terrain-derivatives" param="slopeUnits">Units</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="terrain-derivatives" param="slopeUnits">{{ t('terrain.field.units') }}</FieldHelp></template
+          >
           <select id="tr-units" v-model="settings.slopeUnits" class="field-select">
-            <option value="degrees">Degrees</option>
-            <option value="percent">Percent (rise / run × 100)</option>
+            <option value="degrees">{{ t('terrain.field.degrees') }}</option>
+            <option value="percent">{{ t('terrain.field.percent') }}</option>
           </select>
         </SettingsField>
       </SettingsStep>
-      <SettingsStep step="2" title="Aspect" :effect="effects.aspect" :inactive="!has('aspect')">
+      <SettingsStep step="2" :title="t('terrain.step.aspect')" :effect="effects.aspect" :inactive="!has('aspect')">
         <label class="checkbox-row"
-          ><input type="checkbox" class="checkbox" :checked="has('aspect')" @change="toggle('aspect')" /> Make an
-          <GlossaryTerm id="terrain-derivatives">aspect</GlossaryTerm> raster</label
+          ><input type="checkbox" class="checkbox" :checked="has('aspect')" @change="toggle('aspect')" />
+          <I18nText k="terrain.make.aspect"
+            ><template #term="{ text }"
+              ><GlossaryTerm id="terrain-derivatives">{{ text }}</GlossaryTerm></template
+            ></I18nText
+          ></label
         >
       </SettingsStep>
-      <SettingsStep step="3" title="Hillshade" :effect="effects.hillshade" :inactive="!has('hillshade')">
+      <SettingsStep
+        step="3"
+        :title="t('terrain.step.hillshade')"
+        :effect="effects.hillshade"
+        :inactive="!has('hillshade')"
+      >
         <label class="checkbox-row"
-          ><input type="checkbox" class="checkbox" :checked="has('hillshade')" @change="toggle('hillshade')" /> Make a
-          <GlossaryTerm id="terrain-derivatives">hillshade</GlossaryTerm></label
+          ><input type="checkbox" class="checkbox" :checked="has('hillshade')" @change="toggle('hillshade')" />
+          <I18nText k="terrain.make.hillshade"
+            ><template #term="{ text }"
+              ><GlossaryTerm id="terrain-derivatives">{{ text }}</GlossaryTerm></template
+            ></I18nText
+          ></label
         >
         <template v-if="has('hillshade')">
-          <SettingsField label-for="tr-az" unit="°" hint="315 = from the north-west, the cartographic convention.">
+          <SettingsField label-for="tr-az" unit="°" :hint="t('terrain.field.azimuthHint')">
             <template #label
               ><FieldHelp
                 op="terrain-derivatives"
                 param="azimuth"
                 :value="settings.azimuth"
                 :default-value="TERRAIN_DEFAULTS.azimuth"
-                >Sun azimuth</FieldHelp
+                >{{ t('terrain.field.azimuth') }}</FieldHelp
               ></template
             >
             <input
@@ -122,7 +153,7 @@ function run() {
                 param="altitude"
                 :value="settings.altitude"
                 :default-value="TERRAIN_DEFAULTS.altitude"
-                >Sun altitude</FieldHelp
+                >{{ t('terrain.field.altitude') }}</FieldHelp
               ></template
             >
             <input
@@ -136,7 +167,7 @@ function run() {
               class="field-input"
             />
           </SettingsField>
-          <SettingsField hint="Blends four sun directions, so no slope disappears into shadow.">
+          <SettingsField :hint="t('terrain.field.multidirectionalHint')">
             <label class="checkbox-row"
               ><input v-model="settings.multidirectional" type="checkbox" class="checkbox" />
               <FieldHelp
@@ -144,32 +175,36 @@ function run() {
                 param="multidirectional"
                 :value="settings.multidirectional"
                 :default-value="TERRAIN_DEFAULTS.multidirectional"
-                >Multidirectional</FieldHelp
+                >{{ t('terrain.field.multidirectional') }}</FieldHelp
               ></label
             >
           </SettingsField>
         </template>
       </SettingsStep>
-      <SettingsStep step="4" title="Save" :effect="effects.save" :inactive="!settings.products.length">
+      <SettingsStep
+        step="4"
+        :title="t('terrain.step.save')"
+        :effect="effects.save"
+        :inactive="!settings.products.length"
+      >
         <SettingsField label-for="tr-comp">
-          <template #label><FieldHelp op="terrain-derivatives" param="compression">Compression</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="terrain-derivatives" param="compression">{{
+              t('terrain.field.compression')
+            }}</FieldHelp></template
+          >
           <select id="tr-comp" v-model="settings.compression" class="field-select">
-            <option value="deflate">DEFLATE</option>
-            <option value="none">None</option>
+            <option value="deflate">{{ t('terrain.field.deflate') }}</option>
+            <option value="none">{{ t('terrain.field.none') }}</option>
           </select>
         </SettingsField>
         <FileNameField v-model="fileName" :default-name="defaultName" />
       </SettingsStep>
     </template>
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button
-        class="btn btn-primary"
-        :disabled="!dem || geographic || !settings.products.length || !numbers.valid"
-        :title="numbers.reason"
-        @click="run"
-      >
-        Export
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!!blocked" :title="blocked || null" @click="run">
+        {{ t('terrain.run') }}
       </button>
     </template>
   </ModalShell>

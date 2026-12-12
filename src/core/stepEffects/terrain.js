@@ -1,24 +1,41 @@
 // What each step of Slope, Aspect, Hillshade does (TerrainModal.vue): one GeoTIFF
 // per product from Horn's 3 × 3 gradient on the DEM's grid (core/products/terrain.js).
-import { plural } from './format.js'
+// Messages from core/i18n/<lang>/terrain.js.
+import { msg } from '../i18n/msg.js'
 
-const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
-const from = (az) => COMPASS[Math.round((((az % 360) + 360) % 360) / 45) % 8]
+const E = (key, params) => msg(`terrain.effect.${key}`, params)
+const S = (key, params) => msg(`terrain.short.${key}`, params)
+const COMPASS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']
+const from = (az) => msg('terrain.compass', { dir: COMPASS[Math.round((((az % 360) + 360) % 360) / 45) % 8] })
+const percent = (s) => String(s.slopeUnits === 'percent')
+const compressed = (s) => String(s.compression !== 'none')
 
 export function terrainEffects(s) {
   const on = (id) => s.products.includes(id)
-  const slope = on('slope')
-    ? `Steepness of every cell, in ${s.slopeUnits === 'percent' ? 'percent (rise / run × 100)' : 'degrees'}.`
-    : 'Off.'
-  const aspect = on('aspect') ? 'The direction each cell faces, in degrees clockwise from north.' : 'Off.'
+  const slope = on('slope') ? E('slope', { percent: percent(s) }) : E('off')
+  const aspect = on('aspect') ? E('aspect') : E('off')
   const hillshade = !on('hillshade')
-    ? 'Off.'
+    ? E('off')
     : s.multidirectional
-      ? `Shaded by four suns ${s.altitude}° high, blended, so no slope disappears into shadow.`
-      : `Shaded by a sun from ${s.azimuth}° (${from(s.azimuth)}), ${s.altitude}° above the horizon.`
+      ? E('hillshadeMulti', { alt: s.altitude })
+      : E('hillshade', { az: s.azimuth, dir: from(s.azimuth), alt: s.altitude })
   const n = s.products.length
-  const save = n
-    ? `${plural(n, 'GeoTIFF')} on the DEM’s grid and CRS, ${s.compression === 'none' ? 'uncompressed' : 'DEFLATE-compressed'}.`
-    : 'Pick at least one raster.'
+  const save = n ? E('save', { n, compressed: compressed(s) }) : E('none')
   return { slope, aspect, hillshade, save }
+}
+
+// The steps' short facts (≤ SHORT_MAX characters).
+export function terrainShorts(s) {
+  const on = (id) => s.products.includes(id)
+  const n = s.products.length
+  return {
+    slope: on('slope') ? S('slope', { percent: percent(s) }) : S('off'),
+    aspect: on('aspect') ? S('aspect') : S('off'),
+    hillshade: !on('hillshade')
+      ? S('off')
+      : s.multidirectional
+        ? S('hillshadeMulti', { alt: s.altitude })
+        : S('hillshade', { az: s.azimuth, alt: s.altitude }),
+    save: n ? S('save', { n, compressed: compressed(s) }) : S('none'),
+  }
 }

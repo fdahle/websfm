@@ -52,7 +52,7 @@ export const BROWSER_FEATURES = [
     ok: (c) => Number.isFinite(c.deviceMemoryGB) && c.deviceMemoryGB > 0,
     without:
       'The memory safety limit starts at 2 GB, because the browser does not say how much memory the device has. ' +
-      'Raise it in Other ▸ Settings ▸ Compute if the device has more.',
+      'Raise it on the Compute tab of Other ▸ Settings if the device has more.',
     warn: true,
   },
   {

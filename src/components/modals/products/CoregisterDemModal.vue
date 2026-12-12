@@ -10,7 +10,10 @@ import SegmentedControl from '../ui/SegmentedControl.vue'
 import WarnBox from '../ui/WarnBox.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { COREG_DEFAULTS } from '../../../core/defaults.user.js'
-import { coregisterEffects } from '../../../core/stepEffects/coregister.js'
+import { coregisterEffects, coregisterShorts } from '../../../core/stepEffects/coregister.js'
+import { withShorts } from '../../../core/stepEffects/format.js'
+import { t, tx } from '../../../composables/useI18n.js'
+import I18nText from '../../I18nText.vue'
 import { fetchCopernicusDem } from '../../../composables/useCopernicusDem.js'
 import { useLog } from '../../../composables/useLog.js'
 
@@ -58,14 +61,14 @@ watch(
   },
   { immediate: true },
 )
-const applyOptions = [
-  { id: 'dem', label: 'The DEM' },
-  { id: 'georeference', label: 'The georeference' },
-]
+const applyOptions = computed(() => [
+  { id: 'dem', label: t('coregister.field.applyDem') },
+  { id: 'georeference', label: t('coregister.field.applyGeoref') },
+])
 
 // What each step does with this DEM and reference (core/stepEffects/coregister.js).
-const effects = computed(() =>
-  coregisterEffects(settings.value, {
+const effects = computed(() => {
+  const e = coregisterEffects(settings.value, {
     demName: dem.value?.name ?? 'DEM',
     demInCrs: !!dem.value?.crs && dem.value.crs !== 'local',
     demTiled: !!dem.value?.cog,
@@ -75,7 +78,18 @@ const effects = computed(() =>
     georefCrs: props.georefCrs,
     current: props.current,
     builtIn: dem.value ? props.builtIn(dem.value) : 'fit',
-  }),
+  })
+  return withShorts(e, coregisterShorts(settings.value, { stableName: stable.value?.name ?? null }))
+})
+// Why Co-register is greyed out.
+const blocked = computed(() =>
+  !props.dems.length
+    ? t('coregister.disabled.noDem')
+    : fetching.value
+      ? t('coregister.disabled.fetching')
+      : effects.value.blocked
+        ? tx(effects.value.blocked)
+        : '',
 )
 
 // Without a reference DEM of one's own: the Copernicus DEM over this DEM, fetched and
@@ -109,74 +123,66 @@ function run() {
 </script>
 
 <template>
-  <ModalShell title="Co-register DEM" @close="emit('close')">
+  <ModalShell :title="t('coregister.title')" @close="emit('close')">
     <template #actions>
       <SettingsPresetsMenu :dialog="dialog" />
     </template>
-    <WarnBox v-if="!dems.length">Build a DEM first (<strong>Reconstruct ▸ DEM</strong>).</WarnBox>
+    <WarnBox v-if="!dems.length"><I18nText k="coregister.noDem" /></WarnBox>
     <template v-else>
       <div v-if="effects.current" class="current-row">
-        <span class="field-hint">{{ effects.current }}</span>
-        <button class="btn" type="button" @click="emit('remove')">Remove</button>
+        <span class="field-hint">{{ tx(effects.current) }}</span>
+        <button class="btn" type="button" @click="emit('remove')">{{ t('coregister.remove') }}</button>
       </div>
-      <SettingsGroup title="Source">
-        <SettingsField label="DEM" label-for="coreg-dem">
+      <SettingsGroup :title="t('common.source')">
+        <SettingsField :label="t('coregister.field.dem')" label-for="coreg-dem">
           <select id="coreg-dem" v-model="demId" class="field-select">
             <option v-for="d in dems" :key="d.id" :value="d.id">{{ d.name }}</option>
           </select>
         </SettingsField>
         <SettingsField label-for="coreg-ref">
-          <template #label><FieldHelp op="coregister-dem" param="reference">Reference DEM</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="coregister-dem" param="reference">{{
+              t('coregister.field.reference')
+            }}</FieldHelp></template
+          >
           <select
             id="coreg-ref"
             v-model="referenceId"
             class="field-select"
             :disabled="!references.length"
-            :title="
-              references.length ? null : 'No reference DEM imported: import one, or fetch the Copernicus DEM below'
-            "
+            :title="references.length ? null : t('coregister.field.noReference')"
           >
-            <option v-if="!references.length" :value="null">None imported</option>
+            <option v-if="!references.length" :value="null">{{ t('coregister.field.noneImported') }}</option>
             <option v-for="r in references" :key="r.id" :value="r.id">{{ r.name }}</option>
           </select>
         </SettingsField>
-        <SettingsField
-          :hint="
-            demInCrs
-              ? 'Or fetch the free global Copernicus DEM (from TanDEM-X) over this DEM and use it as the reference.'
-              : 'The DEM has no coordinate system, so no global DEM can be fetched for it.'
-          "
-        >
+        <SettingsField :hint="demInCrs ? t('coregister.field.fetchHint') : t('coregister.field.noCrs')">
           <button
             class="btn"
             type="button"
             :disabled="!demInCrs || fetching"
-            :title="
-              fetching
-                ? 'Fetching…'
-                : demInCrs
-                  ? null
-                  : 'The DEM has no coordinate system, so no global DEM can be fetched for it'
-            "
+            :title="fetching ? t('coregister.field.fetching') : demInCrs ? null : t('coregister.field.noCrsTitle')"
             @click="fetchCopDem"
           >
-            {{ fetching ? 'Fetching the Copernicus DEM…' : 'Copernicus DEM (30 m)' }}
+            {{ fetching ? t('coregister.field.fetchingCop') : t('coregister.field.copernicus') }}
           </button>
         </SettingsField>
         <p v-if="fetchError" class="coreg-error" role="alert">{{ fetchError }}</p>
       </SettingsGroup>
 
-      <SettingsStep step="1" title="Stable ground" :effect="effects.stable">
+      <SettingsStep step="1" :title="t('coregister.step.stable')" :effect="effects.stable">
         <SettingsField label-for="coreg-stable">
-          <template #label><FieldHelp op="coregister-dem" param="stableArea">Stable ground</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="coregister-dem" param="stableArea">{{ t('coregister.field.stable') }}</FieldHelp></template
+          >
           <select id="coreg-stable" v-model="stableSetId" class="field-select">
-            <option value="">All cells</option>
+            <option value="">{{ t('coregister.field.allCells') }}</option>
             <option v-for="l in layers" :key="l.id" :value="l.id">{{ l.name }}</option>
           </select>
         </SettingsField>
       </SettingsStep>
 
-      <SettingsStep step="2" title="Horizontal shift" :effect="effects.horizontal">
+      <SettingsStep step="2" :title="t('coregister.step.horizontal')" :effect="effects.horizontal">
         <SettingsField>
           <label class="checkbox-row"
             ><input v-model="settings.horizontal" type="checkbox" class="checkbox" />
@@ -185,13 +191,13 @@ function run() {
               param="horizontal"
               :value="settings.horizontal"
               :default-value="COREG_DEFAULTS.horizontal"
-              >Shift east and north</FieldHelp
+              >{{ t('coregister.field.horizontal') }}</FieldHelp
             ></label
           >
         </SettingsField>
       </SettingsStep>
 
-      <SettingsStep step="3" title="Vertical shift" :effect="effects.vertical">
+      <SettingsStep step="3" :title="t('coregister.step.vertical')" :effect="effects.vertical">
         <SettingsField>
           <label class="checkbox-row"
             ><input v-model="settings.vertical" type="checkbox" class="checkbox" />
@@ -200,57 +206,42 @@ function run() {
               param="vertical"
               :value="settings.vertical"
               :default-value="COREG_DEFAULTS.vertical"
-              >Remove the height offset</FieldHelp
+              >{{ t('coregister.field.vertical') }}</FieldHelp
             ></label
           >
         </SettingsField>
       </SettingsStep>
 
-      <SettingsStep step="4" title="Tilt" :effect="effects.tilt">
+      <SettingsStep step="4" :title="t('coregister.step.tilt')" :effect="effects.tilt">
         <SettingsField label-for="coreg-tilt">
-          <template #label><FieldHelp op="coregister-dem" param="tilt">Tilt</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="coregister-dem" param="tilt">{{ t('coregister.field.tilt') }}</FieldHelp></template
+          >
           <select id="coreg-tilt" v-model="settings.tilt" class="field-select">
-            <option value="off">Off</option>
-            <option value="plane">Plane</option>
-            <option
-              value="quadratic"
-              :disabled="georef"
-              :title="
-                georef
-                  ? 'A georeference can only shift and tilt: apply to a copy of the DEM for a curved correction'
-                  : null
-              "
-            >
-              Quadratic surface
+            <option value="off">{{ t('coregister.field.tiltOff') }}</option>
+            <option value="plane">{{ t('coregister.field.tiltPlane') }}</option>
+            <option value="quadratic" :disabled="georef" :title="georef ? t('coregister.field.quadraticGeoref') : null">
+              {{ t('coregister.field.tiltQuadratic') }}
             </option>
           </select>
         </SettingsField>
       </SettingsStep>
 
-      <SettingsStep step="5" title="Apply" :effect="effects.apply">
+      <SettingsStep step="5" :title="t('coregister.step.apply')" :effect="effects.apply">
         <SettingsField>
-          <template #label><FieldHelp op="coregister-dem" param="applyTo">Apply to</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="coregister-dem" param="applyTo">{{ t('coregister.field.applyTo') }}</FieldHelp></template
+          >
           <SegmentedControl v-model="settings.applyTo" :options="applyOptions" />
         </SettingsField>
       </SettingsStep>
 
-      <WarnBox v-if="effects.blocked">{{ effects.blocked }}</WarnBox>
+      <WarnBox v-if="effects.blocked">{{ tx(effects.blocked) }}</WarnBox>
     </template>
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button
-        class="btn btn-primary"
-        :disabled="!dems.length || !!effects.blocked || fetching"
-        :title="
-          !dems.length
-            ? 'Build a DEM first (Reconstruct ▸ DEM)'
-            : fetching
-              ? 'Wait for the Copernicus DEM to arrive'
-              : effects.blocked || null
-        "
-        @click="run"
-      >
-        Co-register
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!!blocked" :title="blocked || null" @click="run">
+        {{ t('coregister.run') }}
       </button>
     </template>
   </ModalShell>

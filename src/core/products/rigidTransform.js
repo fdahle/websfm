@@ -13,8 +13,9 @@
 // the report refuse it. Composition reads like function application:
 // `composeTransforms(a, b)` = "b, then a".
 //
-// A matrix the user typed that cannot be used throws an Error whose `msg` is the same
-// reason as a catalogue message (transformCloud.matrixError.*), for the dialog to show.
+// A matrix the user typed, or point pairs they picked, that cannot be used throw an Error
+// whose `msg` is the same reason as a catalogue message (transformCloud.matrixError.*,
+// alignPairs.error.*), for the dialog to show.
 //
 // Precision: survey coordinates are ~1e6. Every least-squares solve here (pair fit,
 // ICP) runs in a local frame centred on the reference centroid, in double precision,
@@ -51,13 +52,19 @@ const cof3 = (A) => [
   [A[0][1] * A[1][2] - A[0][2] * A[1][1], A[0][2] * A[1][0] - A[0][0] * A[1][2], A[0][0] * A[1][1] - A[0][1] * A[1][0]],
 ]
 
-/** Rotation by angle |w| about axis w (Rodrigues) — exactly orthonormal. */
+// An Error with the English for the log and `msg`, the same reason as a catalogue message.
 function matrixError(english, key, params) {
   const err = new Error(english)
   err.msg = msg(`transformCloud.matrixError.${key}`, params)
   return err
 }
+function pairsError(english, key, params) {
+  const err = new Error(english)
+  err.msg = msg(`alignPairs.error.${key}`, params)
+  return err
+}
 
+/** Rotation by angle |w| about axis w (Rodrigues) — exactly orthonormal. */
 export function rodrigues(wx, wy, wz) {
   const a = Math.hypot(wx, wy, wz)
   if (a < 1e-300) return I3()
@@ -488,9 +495,10 @@ const finite3 = (v) =>
  */
 export function fitPointPairs(pairs, { scale = true } = {}) {
   const n = Array.isArray(pairs) ? pairs.length : 0
-  if (n < 3) throw new Error(`Point-pair alignment needs at least 3 pairs (got ${n}).`)
+  if (n < 3) throw pairsError(`Point-pair alignment needs at least 3 pairs (got ${n}).`, 'few', { n })
   pairs.forEach((p, i) => {
-    if (!finite3(p?.src) || !finite3(p?.dst)) throw new Error(`Pair ${i + 1} has a missing or non-finite coordinate.`)
+    if (!finite3(p?.src) || !finite3(p?.dst))
+      throw pairsError(`Pair ${i + 1} has a missing or non-finite coordinate.`, 'notFinite', { i: i + 1 })
   })
   const w = pairs.map((p) => (Number.isFinite(p.weight) && p.weight > 0 ? p.weight : 1))
   const W = w.reduce((a, b) => a + b, 0)
@@ -509,8 +517,9 @@ export function fitPointPairs(pairs, { scale = true } = {}) {
   }))
   const fit = fitSimilarity(local)
   if (!fit) {
-    throw new Error(
+    throw pairsError(
       'The point pairs are degenerate: pick at least 3 points that do not lie on one line, in both clouds.',
+      'degenerate',
     )
   }
   const R = fit.R

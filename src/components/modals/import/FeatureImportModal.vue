@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
-import { pluralize } from '../../../core/textFormat.js'
+import { t } from '../../../composables/useI18n.js'
 import { useFeatureImport } from '../../../composables/useFeatureImport.js'
 
 // Import ▸ Keypoints or Matches: what the files hold, and what of it to import
@@ -21,25 +21,23 @@ const options = reactive({
 const matchesWithoutKeypoints = computed(() => counts.value.pairs - counts.value.ownPairs)
 const matchesReason = computed(() =>
   !counts.value.pairs
-    ? 'The files hold no matches for images in this project'
+    ? t('featureImport.reason.noMatches')
     : !options.keypoints && !matchesWithoutKeypoints.value
-      ? 'Import the keypoints too: these matches refer to them'
+      ? t('featureImport.reason.needKeypoints')
       : null,
 )
-const keypointsReason = computed(() =>
-  counts.value.keypointImages ? null : 'The files hold no keypoints for images in this project',
-)
+const keypointsReason = computed(() => (counts.value.keypointImages ? null : t('featureImport.reason.noKeypoints')))
 const canImport = computed(
   () => ready.value && ((options.keypoints && !keypointsReason.value) || (options.matches && !matchesReason.value)),
 )
 const importReason = computed(() =>
   busy.value
-    ? 'Wait for the import to finish'
+    ? t('featureImport.reason.busy')
     : !ready.value
-      ? 'Still reading the files'
+      ? t('featureImport.reason.reading')
       : canImport.value
         ? null
-        : 'Choose something to import',
+        : t('featureImport.reason.nothing'),
 )
 function run() {
   commitFeatureImport({
@@ -52,22 +50,32 @@ function run() {
 </script>
 
 <template>
-  <ModalShell v-if="s" title="Import Keypoints & Matches" @close="closeFeatureImport">
-    <div v-if="s.status === 'inspecting'" class="notice">Reading {{ s.sourceName }}…</div>
+  <ModalShell v-if="s" :title="t('featureImport.title')" @close="closeFeatureImport">
+    <div v-if="s.status === 'inspecting'" class="notice">
+      {{ t('featureImport.reading', { name: s.sourceName }) }}
+    </div>
     <div v-else-if="s.status === 'error' && !s.counts" class="notice error">{{ s.error }}</div>
     <template v-else>
       <div class="stats">
         <div>
-          <strong>{{ counts.keypointImages }}</strong><span>images with keypoints</span>
+          <strong>{{ t('featureImport.count', { n: counts.keypointImages }) }}</strong><span>{{
+            t('featureImport.stat.keypointImages')
+          }}</span>
         </div>
         <div>
-          <strong>{{ counts.keypoints.toLocaleString() }}</strong><span>keypoints</span>
+          <strong>{{ t('featureImport.count', { n: counts.keypoints }) }}</strong><span>{{
+            t('featureImport.stat.keypoints')
+          }}</span>
         </div>
         <div>
-          <strong>{{ counts.pairs }}</strong><span>image pairs</span>
+          <strong>{{ t('featureImport.count', { n: counts.pairs }) }}</strong><span>{{
+            t('featureImport.stat.pairs')
+          }}</span>
         </div>
         <div>
-          <strong>{{ counts.matches.toLocaleString() }}</strong><span>matches</span>
+          <strong>{{ t('featureImport.count', { n: counts.matches }) }}</strong><span>{{
+            t('featureImport.stat.matches')
+          }}</span>
         </div>
       </div>
       <ul v-if="s.warnings.length" class="warnings">
@@ -76,51 +84,52 @@ function run() {
       <p v-if="s.error" class="notice error">{{ s.error }}</p>
 
       <fieldset>
-        <legend>Import</legend>
+        <legend>{{ t('featureImport.legend') }}</legend>
         <label :title="keypointsReason" :class="{ disabled: keypointsReason }"
           ><input v-model="options.keypoints" type="checkbox" :disabled="!!keypointsReason" :title="keypointsReason" />
-          Keypoints ({{ pluralize(counts.keypointImages, 'image') }})</label
+          {{ t('featureImport.keypoints', { n: counts.keypointImages }) }}</label
         >
         <p v-if="options.keypoints && counts.replaced" class="hint indent">
-          {{ pluralize(counts.replaced, 'image') }} already {{ counts.replaced === 1 ? 'has' : 'have' }} keypoints: they
-          are replaced, and the matches of those images are removed.
+          {{ t('featureImport.replaced', { n: counts.replaced }) }}
         </p>
         <p v-if="options.keypoints && !keypointsReason" class="hint indent">
-          The files carry no descriptors, so Match Features cannot match these images: import their matches too.
+          {{ t('featureImport.noDescriptors') }}
         </p>
         <label :title="matchesReason" :class="{ disabled: matchesReason }"
           ><input v-model="options.matches" type="checkbox" :disabled="!!matchesReason" :title="matchesReason" />
-          Matches ({{ pluralize(counts.pairs, 'pair') }})</label
+          {{ t('featureImport.matches', { n: counts.pairs }) }}</label
         >
         <p v-if="options.matches && counts.onExisting" class="hint indent">
-          {{ pluralize(counts.onExisting, 'pair') }} refer to keypoints already in the project.
+          {{ t('featureImport.onExisting', { n: counts.onExisting }) }}
         </p>
         <div v-if="options.matches && !matchesReason" class="inline-options">
-          <label title="F-RANSAC and the acceptance rules of Match Features, at their defaults"
-            ><input v-model="options.verify" type="checkbox" /> Verify geometrically, as Match Features does</label
+          <label :title="t('featureImport.verifyTitle')"
+            ><input v-model="options.verify" type="checkbox" /> {{ t('featureImport.verify') }}</label
           >
-          <label title="A pair the project already has keeps its matches unless this is on"
-            ><input v-model="options.replaceMatches" type="checkbox" /> Replace pairs already matched</label
+          <label :title="t('featureImport.replaceTitle')"
+            ><input v-model="options.replaceMatches" type="checkbox" /> {{ t('featureImport.replace') }}</label
           >
         </div>
         <p v-if="options.matches && !options.verify" class="hint indent">
-          Every match is taken as correct: use this only for matches another tool has already verified.
+          {{ t('featureImport.unverified') }}
         </p>
       </fieldset>
-      <p v-if="busy && s.progress" class="hint">Verifying pair {{ s.progress.done }} of {{ s.progress.total }}…</p>
+      <p v-if="busy && s.progress" class="hint">
+        {{ t('featureImport.progress', { done: s.progress.done, total: s.progress.total }) }}
+      </p>
     </template>
 
     <template #footer>
       <button
         class="btn"
         :disabled="busy"
-        :title="busy ? 'Wait for the import to finish' : null"
+        :title="busy ? t('featureImport.reason.busy') : null"
         @click="closeFeatureImport"
       >
-        Cancel
+        {{ t('common.cancel') }}
       </button>
       <button class="btn btn-primary" :disabled="!canImport || busy" :title="importReason" @click="run">
-        {{ busy ? 'Importing…' : 'Import selected' }}
+        {{ busy ? t('featureImport.importing') : t('featureImport.run') }}
       </button>
     </template>
   </ModalShell>

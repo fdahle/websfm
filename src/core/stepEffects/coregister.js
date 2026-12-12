@@ -1,16 +1,37 @@
 // What each step of Co-register DEM does (CoregisterDemModal.vue): the stable ground it
 // compares, the horizontal shift, the vertical shift, the tilt, and what it is applied
-// to (core/products/demCoregistration.js).
+// to (core/products/demCoregistration.js). Messages from core/i18n/<lang>/coregister.js.
 import { COREG_TUNING } from '../tuning.js'
+import { msg } from '../i18n/msg.js'
+import { DEM_PLANE_MAX } from '../products/rasterSize.js'
 
+const E = (key, params) => msg(`coregister.effect.${key}`, params)
+const B = (key, params) => msg(`coregister.blocked.${key}`, params)
+const S = (key, params) => msg(`coregister.short.${key}`, params)
 const signed = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`
 
 // The co-registration a georeference carries (the store's `coregistration`: its mean
-// `move` [east, north, up], whether a tilt is in it), in one line.
+// `move` [east, north, up], whether a tilt is in it), in one line, for the log.
 export function describeCoregistration(c) {
   if (!c) return ''
   const [e, n, u] = c.move
   return `"${c.reference}" (moved E ${signed(e)}, N ${signed(n)}, Z ${signed(u)} m${c.tilt ? ', and tilted' : ''})`
+}
+
+// The same, as the dialog's message.
+function currentMessage(c) {
+  const [e, n, u] = c.move
+  const sign = (v) => (v >= 0 ? 'pos' : 'neg')
+  return E('current', {
+    ref: c.reference,
+    e: Math.abs(e),
+    n: Math.abs(n),
+    u: Math.abs(u),
+    es: sign(e),
+    ns: sign(n),
+    us: sign(u),
+    tilt: String(!!c.tilt),
+  })
 }
 
 // project: { demName, demInCrs (the DEM is in a CRS), demTiled (kept as tiles: past
@@ -35,54 +56,58 @@ export function coregisterEffects(
     builtIn = 'fit',
   } = {},
 ) {
-  const ref = referenceName ? `"${referenceName}"` : 'the reference DEM'
-  const stable = stableName
-    ? `Only the cells of "${demName}" inside "${stableName}" are compared with ${ref}: ground that changed stays out of the fit.`
-    : `Every cell of "${demName}" is compared with ${ref}. Ground that changed since (ice, a river, new buildings) pulls the fit: choose a layer of stable ground.`
+  const dem = demName
+  const ref = referenceName ? msg('coregister.quoted', { name: referenceName }) : msg('coregister.theReference')
+  const stable = stableName ? E('stableLayer', { dem, stable: stableName, ref }) : E('stableAll', { dem, ref })
   const horizontal = s.horizontal
-    ? `Shifts the DEM east and north until its slopes line up with the reference's (Nuth & Kääb), ` +
-      `on cells sloping ${COREG_TUNING.minSlopeDeg}–${COREG_TUNING.maxSlopeDeg}°.`
-    : 'Off: the DEM keeps its horizontal position.'
+    ? E('horizontal', { min: COREG_TUNING.minSlopeDeg, max: COREG_TUNING.maxSlopeDeg })
+    : E('horizontalOff')
   const vertical = s.vertical
-    ? `Removes the median height difference${s.horizontal ? ' left after the shift' : ''}.`
+    ? E('vertical', { after: String(!!s.horizontal) })
     : s.tilt === 'off'
-      ? 'Off: the heights keep their offset.'
-      : 'Off, but the tilt fit has a constant term, so it takes up the mean offset.'
+      ? E('verticalOff')
+      : E('verticalTilt')
   const georef = s.applyTo === 'georeference'
   const tilt =
     s.tilt === 'off'
-      ? 'Off: no tilt is removed.'
+      ? E('tiltOff')
       : s.tilt === 'plane'
-        ? 'Fits a plane to the height differences left and removes it: the tilt of a block held by control on one side.'
+        ? E('tiltPlane')
         : georef
-          ? 'A quadratic surface cannot move the georeference, which is shifted and turned but not bent: choose a plane, or apply it to the DEM.'
-          : 'Fits a second-order surface to the height differences left and removes it: a tilt and a bend. Outside the stable ground it extrapolates.'
+          ? E('tiltQuadraticGeoref')
+          : E('tiltQuadratic')
 
   let blocked = null
-  if (!demInCrs)
-    blocked = `"${demName}" is in the local frame: build the DEM in the project CRS to compare it with a reference.`
-  else if (!referenceName) blocked = 'Import a reference DEM first (Import ▸ Reference DEM / Ortho).'
-  else if (georef && s.tilt === 'quadratic') blocked = 'A quadratic tilt applies to the DEM only.'
-  else if (georef && !georefCrs) blocked = 'The project has no georeference to move.'
-  else if (georef && builtIn == null)
-    blocked = `"${demName}" was built before the georeference last changed: rebuild it to move the georeference by it.`
-  else if (georef && demCrs !== georefCrs)
-    blocked = `"${demName}" is in ${demCrs}, the georeference in ${georefCrs}: build the DEM in the project CRS.`
-  else if (!georef && demTiled)
-    blocked = `"${demName}" is kept as tiles (over 4,096 cells a side): co-register it through the georeference, or build it at a coarser cell size.`
-  else if (!s.horizontal && !s.vertical && s.tilt === 'off') blocked = 'Turn on at least one step.'
+  if (!demInCrs) blocked = B('local', { dem })
+  else if (!referenceName) blocked = B('noReference')
+  else if (georef && s.tilt === 'quadratic') blocked = B('quadratic')
+  else if (georef && !georefCrs) blocked = B('noGeoref')
+  else if (georef && builtIn == null) blocked = B('outdated', { dem })
+  else if (georef && demCrs !== georefCrs) blocked = B('otherCrs', { dem, demCrs, georefCrs })
+  else if (!georef && demTiled) blocked = B('tiled', { dem, cells: DEM_PLANE_MAX })
+  else if (!s.horizontal && !s.vertical && s.tilt === 'off') blocked = B('none')
 
   const apply = georef
-    ? `The georeference moves onto ${ref}${current ? (builtIn === 'moved' ? ', on top of the current move' : ', in place of the current move') : ''}: ` +
-      'the DEMs and orthophotos built before are outdated, rebuild them. Every refit keeps the move until you remove it here.'
-    : `A new DEM "${demName} (co-registered)" is added beside "${demName}"; the orthophoto and the model stay where they are.`
+    ? E('applyGeoref', { ref, current: current ? (builtIn === 'moved' ? 'moved' : 'fit') : 'none' })
+    : E('applyDem', { dem })
   return {
     stable,
     horizontal,
     vertical,
     tilt,
     apply,
-    current: current ? `The georeference is co-registered to ${describeCoregistration(current)}.` : null,
+    current: current ? currentMessage(current) : null,
     blocked,
+  }
+}
+
+// The steps' short facts (≤ SHORT_MAX characters).
+export function coregisterShorts(s, { stableName = null } = {}) {
+  return {
+    stable: stableName ? S('stableLayer', { stable: stableName }) : S('stableAll'),
+    horizontal: s.horizontal ? S('on') : S('off'),
+    vertical: s.vertical ? S('on') : S('off'),
+    tilt: s.tilt === 'off' ? S('off') : s.tilt === 'plane' ? S('tiltPlane') : S('tiltQuadratic'),
+    apply: s.applyTo === 'georeference' ? S('applyGeoref') : S('applyDem'),
   }
 }

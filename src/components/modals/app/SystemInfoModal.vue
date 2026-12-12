@@ -14,14 +14,17 @@ import { collectSystemInfo } from '../../../utils/systemInfo.js'
 import { systemSummaryText } from '../../../core/systemSummary.js'
 import { copyToClipboard } from '../../../composables/useToasts.js'
 import { useProjectsStore } from '../../../stores/useProjectsStore.js'
+import { t } from '../../../composables/useI18n.js'
 
 const emit = defineEmits(['close'])
 const { currentProject } = storeToRefs(useProjectsStore())
 
-const gpu = ref('Detecting…')
-const cores = ref(navigator.hardwareConcurrency || 'Unknown')
-const memory = ref(navigator.deviceMemory ? `${navigator.deviceMemory} GB` : 'Unknown')
-const browserLine = ref('Detecting…')
+const gpu = ref(t('systemInfo.detecting'))
+const cores = ref(navigator.hardwareConcurrency || t('systemInfo.unknown'))
+const memory = ref(
+  navigator.deviceMemory ? t('systemInfo.memoryGb', { gb: navigator.deviceMemory }) : t('systemInfo.unknown'),
+)
+const browserLine = ref(t('systemInfo.detecting'))
 const webgl2 = ref(false)
 const webgpu = ref(false)
 const wasmSimd = ref(false)
@@ -37,8 +40,8 @@ const info = ref(null)
 onMounted(async () => {
   const i = await collectSystemInfo({ project: currentProject.value })
   info.value = i
-  gpu.value = i.gpu || 'Unknown'
-  browserLine.value = `${i.browser} on ${i.os}`
+  gpu.value = i.gpu || t('systemInfo.unknown')
+  browserLine.value = t('systemInfo.browserOn', { browser: i.browser, os: i.os })
   webgl2.value = !!i.webgl2
   webgpu.value = !!i.webgpu
   wasmSimd.value = !!i.simd
@@ -53,62 +56,70 @@ const copySummary = () => info.value && copyToClipboard(systemSummaryText(info.v
 </script>
 
 <template>
-  <ModalShell title="System info" aria-label="System info" @close="emit('close')">
-    <div class="section-label">System</div>
+  <ModalShell :title="t('systemInfo.title')" :aria-label="t('systemInfo.title')" @close="emit('close')">
+    <div class="section-label">{{ t('systemInfo.section.system') }}</div>
     <div class="info-grid">
-      <span class="info-key">Browser</span>
+      <span class="info-key">{{ t('systemInfo.key.browser') }}</span>
       <span class="info-val">{{ browserLine }}</span>
 
-      <span class="info-key">GPU</span>
+      <span class="info-key">{{ t('systemInfo.key.gpu') }}</span>
       <span class="info-val gpu-val">{{ gpu }}</span>
 
-      <span class="info-key">CPU Cores</span>
+      <span class="info-key">{{ t('systemInfo.key.cores') }}</span>
       <span class="info-val">{{ cores }}</span>
 
-      <span class="info-key">Device Memory</span>
+      <span class="info-key">{{ t('systemInfo.key.memory') }}</span>
       <span class="info-val">{{ memory }}</span>
 
-      <span class="info-key">WebGL 2</span>
-      <span class="info-val" :class="webgl2 ? 'ok' : 'warn'">{{ webgl2 ? 'Supported' : 'Not supported' }}</span>
+      <span class="info-key">{{ t('systemInfo.key.webgl2') }}</span>
+      <span class="info-val" :class="webgl2 ? 'ok' : 'warn'">{{
+        webgl2 ? t('systemInfo.supported') : t('systemInfo.notSupported')
+      }}</span>
 
-      <span class="info-key">WebGPU</span>
-      <span class="info-val" :class="webgpu ? 'ok' : 'warn'">{{ webgpu ? 'Available' : 'Not available' }}</span>
+      <span class="info-key">{{ t('systemInfo.key.webgpu') }}</span>
+      <span class="info-val" :class="webgpu ? 'ok' : 'warn'">{{
+        webgpu ? t('systemInfo.available') : t('systemInfo.notAvailable')
+      }}</span>
 
-      <span class="info-key">WASM SIMD</span>
-      <span class="info-val" :class="wasmSimd ? 'ok' : 'warn'">{{ wasmSimd ? 'Supported' : 'Not supported' }}</span>
+      <span class="info-key">{{ t('systemInfo.key.simd') }}</span>
+      <span class="info-val" :class="wasmSimd ? 'ok' : 'warn'">{{
+        wasmSimd ? t('systemInfo.supported') : t('systemInfo.notSupported')
+      }}</span>
     </div>
 
     <div class="section-divider" />
 
-    <div class="section-label">Storage</div>
+    <div class="section-label">{{ t('systemInfo.section.storage') }}</div>
     <div class="info-grid">
-      <span class="info-key">OPFS</span>
+      <span class="info-key">{{ t('systemInfo.key.opfs') }}</span>
       <span class="info-val" :class="opfsAvailable ? 'ok' : 'warn'">
-        {{ opfsAvailable ? 'Available' : 'Not available' }}
+        {{ opfsAvailable ? t('systemInfo.available') : t('systemInfo.notAvailable') }}
       </span>
 
       <template v-if="opfsAvailable">
-        <span class="info-key">Durable</span>
+        <span class="info-key">{{ t('systemInfo.key.durable') }}</span>
         <span class="info-val" :class="opfsDurable ? 'ok' : 'warn'">
-          {{ opfsDurable ? 'Granted' : 'Not granted' }}
+          {{ opfsDurable ? t('systemInfo.granted') : t('systemInfo.notGranted') }}
         </span>
 
-        <span class="info-key">Used</span>
+        <span class="info-key">{{ t('systemInfo.key.used') }}</span>
         <span class="info-val">{{ formatBytes(opfsUsed) }}</span>
 
-        <span class="info-key">Quota</span>
+        <span class="info-key">{{ t('systemInfo.key.quota') }}</span>
         <span class="info-val">{{ formatBytes(opfsQuota) }}</span>
       </template>
     </div>
 
     <div class="section-divider" />
 
-    <div class="section-label">Browser support</div>
+    <div class="section-label">{{ t('systemInfo.section.support') }}</div>
     <div class="support-list">
       <div v-for="f in support" :key="f.id" class="support-row">
-        <span class="info-key">{{ f.label }}</span>
-        <span class="info-val" :class="f.ok ? 'ok' : 'warn'">{{ f.ok ? 'Yes' : 'No' }}</span>
-        <span v-if="!f.ok" class="support-without">{{ f.without }}</span>
+        <span class="info-key">{{ t(`systemInfo.feature.${f.id}.label`) }}</span>
+        <span class="info-val" :class="f.ok ? 'ok' : 'warn'">{{
+          f.ok ? t('systemInfo.yes') : t('systemInfo.no')
+        }}</span>
+        <span v-if="!f.ok" class="support-without">{{ t(`systemInfo.feature.${f.id}.without`) }}</span>
       </div>
     </div>
 
@@ -116,16 +127,12 @@ const copySummary = () => info.value && copyToClipboard(systemSummaryText(info.v
       <button
         class="btn"
         :disabled="!info"
-        :title="
-          info
-            ? 'Copy browser, OS, GPU, memory and storage as text, to paste into a bug report. Nothing about your project is included.'
-            : 'Wait for the checks to finish'
-        "
+        :title="info ? t('systemInfo.copyTitle') : t('systemInfo.wait')"
         @click="copySummary"
       >
-        Copy for bug report
+        {{ t('systemInfo.copy') }}
       </button>
-      <button class="btn" @click="emit('close')">Close</button>
+      <button class="btn" @click="emit('close')">{{ t('common.close') }}</button>
     </template>
   </ModalShell>
 </template>

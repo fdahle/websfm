@@ -86,7 +86,7 @@ export default {
     acceptAll: 'Alle annehmen ({n, number})',
     noneAbove: 'Keine wartende Marke erreicht {pct, number} %: senken Sie die Konfidenz',
     cannotAccept:
-      'Hier wurde nichts gemessen: Öffnen Sie das Bild, klicken Sie mit der rechten Maustaste auf die Mitte der Marke und wählen Sie Mark fiducial…',
+      'Hier wurde nichts gemessen: Öffnen Sie das Bild, klicken Sie mit der rechten Maustaste auf die Mitte der Marke und wählen Sie Rahmenmarke setzen…',
   },
   progress: 'Erkenne {done, number} / {total, number}…',
   disabled: {
