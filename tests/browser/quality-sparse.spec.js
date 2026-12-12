@@ -42,9 +42,11 @@ test('Quality Report ▸ Sparse shows the model in the words of the catalogue', 
   await page.screenshot({ path: info.outputPath('quality-sparse-en.png') })
 
   await page.evaluate(async () => (await import('/src/composables/useI18n.js')).setLanguage('de'))
-  await expect(label('Verknüpfungspunkte')).toBeVisible()
-  await expect(report.getByRole('columnheader', { name: 'Foto' })).toBeVisible()
-  await expect(report.getByText('29.10.2026', { exact: true })).toBeVisible() // the fixture's run date
+  // The title is in the catalogue too, so the dialog is found by its German name now.
+  const bericht = page.getByRole('dialog', { name: 'Qualitätsbericht', exact: true })
+  await expect(bericht.locator('.tile-label').getByText('Verknüpfungspunkte', { exact: true })).toBeVisible()
+  await expect(bericht.getByRole('columnheader', { name: 'Foto' })).toBeVisible()
+  await expect(bericht.getByText('29.10.2026', { exact: true })).toBeVisible() // the fixture's run date
   await page.screenshot({ path: info.outputPath('quality-sparse-de.png') })
   expect(errors).toEqual([])
 })
