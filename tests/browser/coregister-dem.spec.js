@@ -147,7 +147,7 @@ test('co-registers a DEM onto a reference DEM as a copy', async ({ page, browser
   expect(Math.abs(after.shift[1])).toBeLessThan(0.5)
   expect(after.vertical).toBeCloseTo(2, 0)
   expect(after.originX).toBeCloseTo(setup.ox - after.shift[0], 6)
-  expect(after.steps).toEqual({ horizontal: true, vertical: true, tilt: 'off' })
+  expect(after.steps).toEqual({ horizontal: true, scale: false, vertical: true, tilt: 'off' })
   expect(after.nmad[1]).toBeLessThan(after.nmad[0] / 4)
   expect(after.hasPreview).toBe(true)
   expect(errors).toEqual([])

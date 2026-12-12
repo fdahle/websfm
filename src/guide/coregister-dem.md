@@ -1,7 +1,7 @@
 ---
 id: coregister-dem
 title: Co-register DEM
-summary: Move a DEM, or the georeference, onto a reference DEM by the shift and tilt that make their stable ground agree.
+summary: Move a DEM, or the georeference, onto a reference DEM by the shift, scale and tilt that make their stable ground agree.
 category: Products and export
 order: 85
 ---
@@ -9,7 +9,7 @@ order: 85
 on ground that has not changed, finds how far the DEM is off, and removes it
 ([DEM co-registration](help:dem-coregistration)). It runs the steps
 [xDEM](https://xdem.readthedocs.io) chains, each one optional: a horizontal shift
-(Nuth & Kääb), a vertical shift, and a tilt.
+(Nuth & Kääb), a scale, a vertical shift, and a tilt.
 
 Use it when the DEM's control and the reference disagree, as when Find GCPs takes
 positions from a satellite image and heights from a DEM, or when the control is old.
@@ -35,6 +35,14 @@ fit: a glacier that thinned would be lifted back up.
 **Shift east and north** finds the horizontal offset (Nuth & Kääb) from slopes facing
 every direction, to a few per cent of a cell. Turn it off on flat ground, which shows no
 shift.
+
+## Scale
+<!-- param: scale  default: Off -->
+**Fit the scale** also fits the DEM's size against the reference, about the middle of
+the compared cells. Turn it on for a block whose scale is weakly held, such as a few
+film frames over flat ground: it comes out a fraction of a per cent too large or small,
+and its edges are off most. It corrects the edges, but can leave the middle slightly
+noisier; leave it off when control spans the block.
 
 ## Vertical shift
 <!-- param: vertical  default: On -->

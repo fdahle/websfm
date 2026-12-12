@@ -24,6 +24,7 @@ describe('coregisterEffects', () => {
       'Only the cells of "DEM" inside "rock" are compared with "rema_4m": ground that changed stays out of the fit.',
     )
     expect(e.horizontal).toMatch(/^Shifts the DEM east and north .*Nuth & Kääb.*5–45°\.$/)
+    expect(e.scale).toBe('Off: the DEM keeps its size.')
     expect(e.vertical).toBe('Removes the median height difference left after the shift.')
     expect(e.tilt).toBe('Off: no tilt is removed.')
     expect(e.apply).toMatch(/^A new DEM "DEM \(co-registered\)" is added beside "DEM"/)
@@ -57,6 +58,10 @@ describe('coregisterEffects', () => {
     expect(coregisterEffects(COREG_DEFAULTS, { ...project, demTiled: true }).blocked).toMatch(/kept as tiles/)
     const none = { ...COREG_DEFAULTS, horizontal: false, vertical: false }
     expect(coregisterEffects(none, project).blocked).toBe('Turn on at least one step.')
+    // The scale alone is a step of its own.
+    const scaleOnly = coregisterEffects({ ...none, scale: true }, project)
+    expect(scaleOnly.blocked).toBe('')
+    expect(scaleOnly.scale).toMatch(/^Fits the DEM’s size against the reference’s.*few film frames over flat ground\.$/)
   })
 
   it('names a co-registration the georeference carries', () => {
@@ -74,20 +79,30 @@ describe('coregisterEffects', () => {
     // On the DEM itself the frame it was built in does not matter.
     expect(coregisterEffects({ ...g, applyTo: 'dem' }, { ...project, builtIn: null }).blocked).toBe('')
     expect(coregisterEffects(g, { ...project, current }).apply).toMatch(/in place of the current move/)
+    const both = { ...current, scaled: true, tilt: true }
+    expect(describeCoregistration(both)).toBe('"rema_4m" (moved E −1.1, N −7.9, Z +0.8 m, scaled, and tilted)')
+    expect(coregisterEffects(COREG_DEFAULTS, { ...project, current: both }).current).toBe(
+      'The georeference is co-registered to "rema_4m" (moved E −1.1, N −7.9, Z +0.8 m, scaled, and tilted).',
+    )
   })
 
   it('gives each step a short fact', () => {
     expect(coregisterShorts(COREG_DEFAULTS, project)).toEqual({
       stable: 'in "rock"',
       horizontal: 'on',
+      scale: 'off',
       vertical: 'on',
       tilt: 'off',
       apply: 'new DEM',
     })
-    const g = coregisterShorts({ ...COREG_DEFAULTS, tilt: 'quadratic', applyTo: 'georeference', vertical: false }, {})
+    const g = coregisterShorts(
+      { ...COREG_DEFAULTS, tilt: 'quadratic', applyTo: 'georeference', vertical: false, scale: true },
+      {},
+    )
     expect(g).toEqual({
       stable: 'all cells',
       horizontal: 'on',
+      scale: 'on',
       vertical: 'off',
       tilt: 'quadratic surface',
       apply: 'the georeference',

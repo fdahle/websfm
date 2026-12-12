@@ -18,8 +18,8 @@ import { fetchCopernicusDem } from '../../../composables/useCopernicusDem.js'
 import { useLog } from '../../../composables/useLog.js'
 
 // Co-register DEM (Tools ▸ Products ▾): a DEM against a reference DEM on stable ground,
-// the steps xDEM chains — Nuth & Kääb's horizontal shift, the vertical shift, a tilt —
-// applied to a copy of the DEM or to the georeference (core/products/demCoregistration.js,
+// the steps xDEM chains — Nuth & Kääb's horizontal shift, a scale, the vertical shift, a
+// tilt — applied to a copy of the DEM or to the georeference (core/products/demCoregistration.js,
 // composables/useDemCoregistration.js). Quality Report ▸ DEM vs reference opens it with
 // its reference and stable ground.
 const props = defineProps({
@@ -197,7 +197,22 @@ function run() {
         </SettingsField>
       </SettingsStep>
 
-      <SettingsStep step="3" :title="t('coregister.step.vertical')" :effect="effects.vertical">
+      <SettingsStep step="3" :title="t('coregister.step.scale')" :effect="effects.scale">
+        <SettingsField>
+          <label class="checkbox-row"
+            ><input v-model="settings.scale" type="checkbox" class="checkbox" />
+            <FieldHelp
+              op="coregister-dem"
+              param="scale"
+              :value="settings.scale"
+              :default-value="COREG_DEFAULTS.scale"
+              >{{ t('coregister.field.scale') }}</FieldHelp
+            ></label
+          >
+        </SettingsField>
+      </SettingsStep>
+
+      <SettingsStep step="4" :title="t('coregister.step.vertical')" :effect="effects.vertical">
         <SettingsField>
           <label class="checkbox-row"
             ><input v-model="settings.vertical" type="checkbox" class="checkbox" />
@@ -212,7 +227,7 @@ function run() {
         </SettingsField>
       </SettingsStep>
 
-      <SettingsStep step="4" :title="t('coregister.step.tilt')" :effect="effects.tilt">
+      <SettingsStep step="5" :title="t('coregister.step.tilt')" :effect="effects.tilt">
         <SettingsField label-for="coreg-tilt">
           <template #label
             ><FieldHelp op="coregister-dem" param="tilt">{{ t('coregister.field.tilt') }}</FieldHelp></template
@@ -227,7 +242,7 @@ function run() {
         </SettingsField>
       </SettingsStep>
 
-      <SettingsStep step="5" :title="t('coregister.step.apply')" :effect="effects.apply">
+      <SettingsStep step="6" :title="t('coregister.step.apply')" :effect="effects.apply">
         <SettingsField>
           <template #label
             ><FieldHelp op="coregister-dem" param="applyTo">{{ t('coregister.field.applyTo') }}</FieldHelp></template

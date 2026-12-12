@@ -18,6 +18,7 @@ export default {
     stable: 'Stable ground',
     allCells: 'All cells',
     horizontal: 'Shift east and north',
+    scale: 'Fit the scale',
     vertical: 'Remove the height offset',
     tilt: 'Tilt',
     tiltOff: 'Off',
@@ -31,6 +32,7 @@ export default {
   step: {
     stable: 'Stable ground',
     horizontal: 'Horizontal shift',
+    scale: 'Scale',
     vertical: 'Vertical shift',
     tilt: 'Tilt',
     apply: 'Apply',
@@ -52,6 +54,9 @@ export default {
     horizontal:
       'Shifts the DEM east and north until its slopes line up with the reference’s (Nuth & Kääb), on cells sloping {min, number}–{max, number}°.',
     horizontalOff: 'Off: the DEM keeps its horizontal position.',
+    scale:
+      'Fits the DEM’s size against the reference’s, about the middle of the compared cells: for a block whose scale is weakly held, such as a few film frames over flat ground.',
+    scaleOff: 'Off: the DEM keeps its size.',
     // {after}: 'true' when the horizontal shift runs first.
     vertical: 'Removes the median height difference{after, select, true { left after the shift} other {}}.',
     verticalOff: 'Off: the heights keep their offset.',
@@ -68,9 +73,9 @@ export default {
       'The georeference moves onto {ref}{current, select, moved {, on top of the current move} fit {, in place of the current move} other {}}: the DEMs and orthophotos built before are outdated, rebuild them. Every refit keeps the move until you remove it here.',
     applyDem:
       'A new DEM "{dem} (co-registered)" is added beside "{dem}"; the orthophoto and the model stay where they are.',
-    // {es}/{ns}/{us}: neg or pos, the sign of each move; {tilt}: 'true' when tilted.
+    // {es}/{ns}/{us}: neg or pos, the sign of each move; {tilt}/{scaled}: 'true' when tilted or scaled.
     current:
-      'The georeference is co-registered to "{ref}" (moved E {es, select, neg {−} other {+}}{e, number, ::.0}, N {ns, select, neg {−} other {+}}{n, number, ::.0}, Z {us, select, neg {−} other {+}}{u, number, ::.0} m{tilt, select, true {, and tilted} other {}}).',
+      'The georeference is co-registered to "{ref}" (moved E {es, select, neg {−} other {+}}{e, number, ::.0}, N {ns, select, neg {−} other {+}}{n, number, ::.0}, Z {us, select, neg {−} other {+}}{u, number, ::.0} m{scaled, select, true {, scaled} other {}}{tilt, select, true {, and tilted} other {}}).',
   },
   blocked: {
     local: '"{dem}" is in the local frame: build the DEM in the project CRS to compare it with a reference.',

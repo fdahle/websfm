@@ -877,6 +877,9 @@ export const CONTOUR_DEFAULTS = {
 // default: fitted on stable ground in one corner, it extrapolates over the rest.
 export const COREG_DEFAULTS = {
   horizontal: true, // Nuth & Kääb
+  // The DEM's size against the reference, about the middle of the stable ground: for a
+  // block whose scale is weakly held (few film frames over flat ground).
+  scale: false,
   vertical: true, // the median height difference
   tilt: 'off', // 'off' | 'plane' | 'quadratic'
   // 'dem': a co-registered copy of the DEM (as xDEM), 'georeference': the georeference

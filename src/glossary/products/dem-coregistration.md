@@ -20,7 +20,9 @@ facing ψ, by about *t*·tan α·cos(ψ − θ), plus any vertical offset. Divid
 the differences follow a cosine of the slope's aspect, whose amplitude and phase are
 the shift. The fit is repeated from the moved DEM until the step is small. The
 vertical offset is then the median of what is left, and a tilt a plane (or a curved
-surface) fitted to it.
+surface) fitted to it. A block whose scale was weakly held (a few film frames over flat
+ground) can also come out slightly too large or small; a scale about the middle of the
+stable ground, fitted after the shift, takes that up.
 
 [xDEM](https://xdem.readthedocs.io), a Python library for DEM analysis, chains these
 steps the same way, and WebSfM follows its order. The comparison must be on stable

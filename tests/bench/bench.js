@@ -1949,8 +1949,8 @@ window.bench = {
   },
   // Tools ▸ Products ▸ Co-register DEM… on the main DEM (config stage `coreg`): the
   // reference raster named `reference`, stable ground the polygon layer `stable`, the
-  // steps as the dialog's settings over COREG_DEFAULTS (horizontal, vertical, tilt,
-  // applyTo). Applied to the DEM, the co-registered DEM is the main one after (what a
+  // steps as the dialog's settings over COREG_DEFAULTS (horizontal, scale, vertical,
+  // tilt, applyTo). Applied to the DEM, the co-registered DEM is the main one after (what a
   // later `demref` compares and `exportDem` writes); to the georeference, a `dem`
   // stage after it builds in the moved one. → the result and where it went.
   async coregisterDem({ reference, stable = null, ...steps } = {}) {
@@ -1971,6 +1971,7 @@ window.bench = {
     return {
       seconds: (performance.now() - t0) / 1000,
       shift: result.shift,
+      scale: result.scale,
       vertical: result.vertical,
       tilt: result.tilt,
       before: result.before,

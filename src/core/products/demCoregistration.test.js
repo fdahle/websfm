@@ -32,7 +32,63 @@ function makeDem({ shift = [0, 0], bias = 0, tilt = [0, 0], noise = 0, seed = 7 
   return { width: w, height: h, gsd, originX: 0, originY: 6000, data }
 }
 
+// The same terrain on a block 1 + k times its size about (3000, 3000, 0), plan and height.
+function makeScaledDem(k, shift = [0, 0]) {
+  const dem = makeDem()
+  const { width: w, height: h, gsd } = dem
+  for (let r = 0; r < h; r++)
+    for (let c = 0; c < w; c++) {
+      const x = (c + 0.5) * gsd - shift[0],
+        y = 6000 - (r + 0.5) * gsd - shift[1]
+      dem.data[r * w + c] = (1 + k) * ref(3000 + (x - 3000) / (1 + k), 3000 + (y - 3000) / (1 + k))
+    }
+  return dem
+}
+
 describe('coregisterDem', () => {
+  it('finds the scale of a block that came out too large, and leaves a true one at 1', () => {
+    const dem = makeScaledDem(0.006, [5, -3])
+    const { points, cell } = sampleDemPoints(dem)
+    const plain = coregisterDem(points, ref, { cell })
+    const r = coregisterDem(points, ref, { cell, scale: true })
+    expect(r.scale.k).toBeCloseTo(0.006, 4)
+    expect(r.after.nmad).toBeLessThan(plain.after.nmad / 3)
+    // The corrected DEM lands on the reference: its cells are 1 / (1 + k) as wide.
+    const grid = coregisterDemGrid(dem, r)
+    expect(grid.gsd).toBeCloseTo(20 / 1.006, 3)
+    const errs = []
+    for (let i = 0; i < 2000; i++) {
+      const c = 50 + (i % 200),
+        row = 50 + Math.floor(i / 10)
+      const x = grid.originX + (c + 0.5) * grid.gsd,
+        y = grid.originY - (row + 0.5) * grid.gsd
+      errs.push(Math.abs(grid.data[row * dem.width + c] - ref(x, y)))
+    }
+    errs.sort((a, b) => a - b)
+    expect(errs[Math.floor(errs.length / 2)]).toBeLessThan(1)
+    // A block of the right size: k stays at about 0.
+    const flat = makeDem({ shift: [4, -9], noise: 2 })
+    const f = sampleDemPoints(flat)
+    expect(Math.abs(coregisterDem(f.points, ref, { cell: f.cell, scale: true }).scale.k)).toBeLessThan(2e-4)
+  })
+
+  it('moves the georeference by the scale too', () => {
+    const dem = makeScaledDem(0.006)
+    const { points, cell } = sampleDemPoints(dem)
+    const r = coregisterDem(points, ref, { cell, scale: true })
+    const pairs = coregistrationPairs(coregistrationAnchors(points, 50), r)
+    // Each anchor lands where the block's true scale puts it, within a tenth of a cell
+    // (the fit may split the move between the shift and the centre as it likes).
+    let worst = 0
+    pairs.from.forEach((p, j) => {
+      const tx = 3000 + (p[0] - 3000) / 1.006
+      const ty = 3000 + (p[1] - 3000) / 1.006
+      worst = Math.max(worst, Math.hypot(pairs.to[j][0] - tx, pairs.to[j][1] - ty))
+    })
+    expect(pairs.from.length).toBeGreaterThan(10)
+    expect(worst).toBeLessThan(2)
+  })
+
   it('recovers the shift, the vertical offset and a tilt', () => {
     const dem = makeDem({ shift: [4, -9], bias: 3, tilt: [0.5, -0.3], noise: 2 })
     const { points, cell } = sampleDemPoints(dem)

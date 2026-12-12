@@ -229,7 +229,7 @@ export function createProducts({
         height: source.height,
         data: grid.data,
         mask: source.mask,
-        gsd: source.gsd,
+        gsd: grid.gsd ?? source.gsd,
         zMin: grid.zMin,
         zMax: grid.zMax,
       },

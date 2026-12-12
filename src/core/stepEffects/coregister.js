@@ -1,5 +1,5 @@
 // What each step of Co-register DEM does (CoregisterDemModal.vue): the stable ground it
-// compares, the horizontal shift, the vertical shift, the tilt, and what it is applied
+// compares, the horizontal shift, the scale, the vertical shift, the tilt, and what it is applied
 // to (core/products/demCoregistration.js). Messages from core/i18n/<lang>/coregister.js.
 import { COREG_TUNING } from '../tuning.js'
 import { msg } from '../i18n/msg.js'
@@ -11,11 +11,11 @@ const S = (key, params) => msg(`coregister.short.${key}`, params)
 const signed = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`
 
 // The co-registration a georeference carries (the store's `coregistration`: its mean
-// `move` [east, north, up], whether a tilt is in it), in one line, for the log.
+// `move` [east, north, up], whether a tilt or a scale is in it), in one line, for the log.
 export function describeCoregistration(c) {
   if (!c) return ''
   const [e, n, u] = c.move
-  return `"${c.reference}" (moved E ${signed(e)}, N ${signed(n)}, Z ${signed(u)} m${c.tilt ? ', and tilted' : ''})`
+  return `"${c.reference}" (moved E ${signed(e)}, N ${signed(n)}, Z ${signed(u)} m${c.scaled ? ', scaled' : ''}${c.tilt ? ', and tilted' : ''})`
 }
 
 // The same, as the dialog's message.
@@ -31,6 +31,7 @@ function currentMessage(c) {
     ns: sign(n),
     us: sign(u),
     tilt: String(!!c.tilt),
+    scaled: String(!!c.scaled),
   })
 }
 
@@ -40,7 +41,7 @@ function currentMessage(c) {
 //   builtIn (where the DEM is against the georeference, useDemCoregistration: 'moved' =
 //   built in the co-registered georeference, a new move adds to it; 'fit' = built in the
 //   fit itself; null = built in an earlier georeference) }
-// → { stable, horizontal, vertical, tilt, apply, current, blocked } — `blocked` is why
+// → { stable, horizontal, scale, vertical, tilt, apply, current, blocked } — `blocked` is why
 //   Run cannot go ahead, or null.
 export function coregisterEffects(
   s,
@@ -62,6 +63,7 @@ export function coregisterEffects(
   const horizontal = s.horizontal
     ? E('horizontal', { min: COREG_TUNING.minSlopeDeg, max: COREG_TUNING.maxSlopeDeg })
     : E('horizontalOff')
+  const scale = s.scale ? E('scale') : E('scaleOff')
   const vertical = s.vertical
     ? E('vertical', { after: String(!!s.horizontal) })
     : s.tilt === 'off'
@@ -85,7 +87,7 @@ export function coregisterEffects(
   else if (georef && builtIn == null) blocked = B('outdated', { dem })
   else if (georef && demCrs !== georefCrs) blocked = B('otherCrs', { dem, demCrs, georefCrs })
   else if (!georef && demTiled) blocked = B('tiled', { dem, cells: DEM_PLANE_MAX })
-  else if (!s.horizontal && !s.vertical && s.tilt === 'off') blocked = B('none')
+  else if (!s.horizontal && !s.scale && !s.vertical && s.tilt === 'off') blocked = B('none')
 
   const apply = georef
     ? E('applyGeoref', { ref, current: current ? (builtIn === 'moved' ? 'moved' : 'fit') : 'none' })
@@ -93,6 +95,7 @@ export function coregisterEffects(
   return {
     stable,
     horizontal,
+    scale,
     vertical,
     tilt,
     apply,
@@ -106,6 +109,7 @@ export function coregisterShorts(s, { stableName = null } = {}) {
   return {
     stable: stableName ? S('stableLayer', { stable: stableName }) : S('stableAll'),
     horizontal: s.horizontal ? S('on') : S('off'),
+    scale: s.scale ? S('on') : S('off'),
     vertical: s.vertical ? S('on') : S('off'),
     tilt: s.tilt === 'off' ? S('off') : s.tilt === 'plane' ? S('tiltPlane') : S('tiltQuadratic'),
     apply: s.applyTo === 'georeference' ? S('applyGeoref') : S('applyDem'),

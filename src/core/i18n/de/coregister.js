@@ -18,6 +18,7 @@ export default {
     stable: 'Stabiler Boden',
     allCells: 'Alle Zellen',
     horizontal: 'Nach Osten und Norden verschieben',
+    scale: 'Maßstab anpassen',
     vertical: 'Höhenversatz entfernen',
     tilt: 'Neigung',
     tiltOff: 'Aus',
@@ -32,6 +33,7 @@ export default {
   step: {
     stable: 'Stabiler Boden',
     horizontal: 'Horizontale Verschiebung',
+    scale: 'Maßstab',
     vertical: 'Vertikale Verschiebung',
     tilt: 'Neigung',
     apply: 'Anwenden',
@@ -51,6 +53,9 @@ export default {
     horizontal:
       'Verschiebt das DEM nach Osten und Norden, bis seine Hänge mit denen der Referenz übereinstimmen (Nuth & Kääb), auf Zellen mit {min, number}–{max, number}° Neigung.',
     horizontalOff: 'Aus: das DEM behält seine horizontale Lage.',
+    scale:
+      'Passt die Größe des DEM an die der Referenz an, um die Mitte der verglichenen Zellen: für einen Block mit schwach bestimmtem Maßstab, etwa wenige Filmbilder über flachem Gelände.',
+    scaleOff: 'Aus: das DEM behält seine Größe.',
     vertical:
       'Entfernt den medianen Höhenunterschied{after, select, true {, der nach der Verschiebung bleibt} other {}}.',
     verticalOff: 'Aus: die Höhen behalten ihren Versatz.',
@@ -67,7 +72,7 @@ export default {
     applyDem:
       'Ein neues DEM „{dem} (ko-registriert)“ kommt neben „{dem}“ hinzu; Orthofoto und Modell bleiben, wo sie sind.',
     current:
-      'Die Georeferenz ist auf „{ref}“ ko-registriert (verschoben O {es, select, neg {−} other {+}}{e, number, ::.0}, N {ns, select, neg {−} other {+}}{n, number, ::.0}, Z {us, select, neg {−} other {+}}{u, number, ::.0} m{tilt, select, true {, und geneigt} other {}}).',
+      'Die Georeferenz ist auf „{ref}“ ko-registriert (verschoben O {es, select, neg {−} other {+}}{e, number, ::.0}, N {ns, select, neg {−} other {+}}{n, number, ::.0}, Z {us, select, neg {−} other {+}}{u, number, ::.0} m{scaled, select, true {, skaliert} other {}}{tilt, select, true {, und geneigt} other {}}).',
   },
   blocked: {
     local:

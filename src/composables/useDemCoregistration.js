@@ -38,7 +38,7 @@ export function useDemCoregistration() {
   }
   const chainsOnto = (dem) => builtIn(dem) === 'moved'
 
-  // settings: { demId, referenceId, stableSetId, horizontal, vertical, tilt, applyTo }
+  // settings: { demId, referenceId, stableSetId, horizontal, scale, vertical, tilt, applyTo }
   // → { result (coregisterDem), record (the new DEM, applyTo 'dem'), unit (the
   // DEM's height unit label, '' in model units) }. Throws with a user-facing reason.
   async function run(settings) {
@@ -65,6 +65,7 @@ export function useDemCoregistration() {
     const result = coregisterDem(points, sample, {
       cell,
       horizontal: settings.horizontal,
+      scale: !!settings.scale,
       vertical: settings.vertical,
       tilt: settings.tilt,
     })
@@ -80,6 +81,9 @@ export function useDemCoregistration() {
         (result.horizontal
           ? ` (${result.horizontal.iterations} iteration${result.horizontal.iterations === 1 ? '' : 's'})`
           : '') +
+        (result.scale
+          ? `, scale ×${(1 / (1 + result.scale.k)).toFixed(5)} (the DEM was ${Math.abs(result.scale.k * 100).toFixed(2)} % too ${result.scale.k > 0 ? 'large' : 'small'})`
+          : '') +
         `, vertical ${f(result.vertical)}${u}` +
         (result.tilt ? `, ${result.tilt.order === 1 ? 'plane' : 'quadratic surface'} removed` : '') +
         `; NMAD ${result.before.nmad.toFixed(2)} → ${result.after.nmad.toFixed(2)}${u}, ` +
@@ -87,13 +91,19 @@ export function useDemCoregistration() {
       'success',
       'Products',
     )
-    const steps = { horizontal: settings.horizontal, vertical: settings.vertical, tilt: settings.tilt }
+    const steps = {
+      horizontal: settings.horizontal,
+      scale: !!settings.scale,
+      vertical: settings.vertical,
+      tilt: settings.tilt,
+    }
     const summary = {
       reference: meta.name,
       referenceId: meta.id,
       stable: stable?.name ?? null,
       steps,
       shift: result.shift,
+      scale: result.scale,
       vertical: result.vertical,
       tilt: result.tilt,
       before: result.before,
@@ -113,6 +123,7 @@ export function useDemCoregistration() {
         pairs,
         move: coregistrationMove(pairs),
         tilt: !!result.tilt || !!(chainsOnto(dem) && recon.coregistration.tilt),
+        scaled: !!result.scale || !!(chainsOnto(dem) && recon.coregistration.scaled),
       }
       const g = recon.setCoregistration(record)
       log(

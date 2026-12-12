@@ -1553,14 +1553,20 @@ the median; t += (δ_E, δ_N) until the step is under 5 % of a cell (≤ 8 passe
 where the DEM sits against the reference.
 
 **Co-register DEM** (Tools ▸ Products, `core/products/demCoregistration.js`) applies it in
-xDEM's order (NuthKaab, VerticalShift, Deramp), each optional: the shift on ≤ 20,000 cells
+xDEM's order (NuthKaab, a scale, VerticalShift, Deramp), each optional: the shift on ≤ 20,000 cells
 inside a stable-ground layer (sampled more finely when the layer keeps few), the slopes at
-the DEM's own cell size; the median Δh after the shift; then a polynomial of order 1 or 2
+the DEM's own cell size; with Scale on, a uniform scale 1 + k about c (the centroid of
+the shifted cells, their median height): each cell p goes to p′ = c + (p − t − c)/(1 + k),
+z′ = c_z + (z − c_z)/(1 + k), and k comes from Gauss–Newton on r = z′ − ref(p′), with
+∂r/∂k = ∇ref·(p′ − c) − (z′ − c_z) and a constant, on cells within 3 NMAD (`fitScale`;
+the shift and c trade off, so only the composed move is defined); the median Δh after
+the shift (and scale); then a polynomial of order 1 or 2
 in centred, scaled position, fitted on cells within 3 NMAD (twice). Results go to:
-- **the DEM**: the copy's origin moves by −shift and each cell loses vertical + tilt;
+- **the DEM**: the copy's origin moves by −shift (and with the scale, its cells are
+  1/(1 + k) as wide and its heights scaled about c_z), and each cell loses vertical + tilt;
 - **the georeference**: 200 cells become pairs (where the fit puts them, where the
   correction puts them), and the similarity refitted to them (Horn, in the fit's local
-  frame) replaces the fit's. A plane is a shear, which a similarity takes up as a small
+  frame) replaces the fit's; a scale is part of a similarity and carries over whole. A plane is a shear, which a similarity takes up as a small
   rotation (2 mrad for 2 m/km); a quadratic surface cannot be, and is refused here. A
   sparse rebuild drops the correction.
 
