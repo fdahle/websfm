@@ -56,11 +56,11 @@ from too few iterations.
 
 ## Self-calibration
 <!-- param: refineIntrinsics default: Auto -->
-**Auto** works per camera group: one with lens distortion entered keeps its
-calibration, the others solve focal length and distortion, more terms as their own
-photos allow. **None** solves nothing. Terms ticked **Fixed** in the Sensors table are
-always held. A weak network (a short strip of wide-angle frames) can bend under Auto:
-choose None if checkpoint errors grow towards the edges. RTK positions over nadir photos
+**Auto** works per camera group: one with lens distortion entered keeps it, the
+others solve focal length and distortion as their photos allow. **None**
+solves nothing; terms ticked **Fixed** in Sensors are always held. A weak network, or a
+block with no GCPs or camera positions, can bend into a dome under Auto: add control, or
+choose None, if checkpoint errors grow towards the edges. RTK positions over nadir photos
 at one height leave the focal loose
 ([focal–height correlation](help:focal-height-correlation)): add GCPs or a known
 calibration.

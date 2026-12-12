@@ -219,6 +219,11 @@ const controlCount = computed(
   () => gcps.value.filter((g) => isGroundControl(g, { precision: precisionFromGcp })).length,
 )
 const controlNotReady = computed(() => controlReadiness(gcps.value).notReady)
+// What Sparse Model holds the block to: ground control and camera positions (EXIF or imported).
+const sparseControl = computed(() => ({
+  gcps: controlCount.value,
+  positions: poses.value.filter((p) => p.enabled !== false && Number.isFinite(p.x) && Number.isFinite(p.y)).length,
+}))
 const georefPlaces = computed(() =>
   [...poses.value.filter((p) => p.enabled !== false), ...gcps.value]
     .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y))
@@ -433,6 +438,7 @@ const exportingFootprints = computed(
       :timed-images="timedImages"
       :camera-rigs="cameraRigs"
       :pairs="matchedLinks.pairs"
+      :control="sparseControl"
       :sensors="sensors.length"
       :sensor-splits="[...sensorSplits.values()].map((x) => ({ label: x.label, groups: x.groups.length }))"
       :film-guess="filmGuess"

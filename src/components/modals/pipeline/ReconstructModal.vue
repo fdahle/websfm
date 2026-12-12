@@ -36,6 +36,8 @@ const props = defineProps({
   // Multispectral rigs among the photos: [{ label, bands, captures, reference }].
   cameraRigs: { type: Array, default: () => [] },
   pairs: { type: Number, default: 0 },
+  // The GCPs and camera positions the solve is held to: { gcps, positions } (null: not known).
+  control: { type: Object, default: null },
   sensors: { type: Number, default: 0 },
   // Camera groups that may hold photos of more than one camera: [{ label, groups }].
   sensorSplits: { type: Array, default: () => [] },
@@ -156,6 +158,7 @@ const effects = computed(() =>
       sensors: props.sensors,
       splits: props.sensorSplits,
       autoReason: recommendations.value.sfm?.refineIntrinsics?.reason ?? null,
+      control: props.control,
       modelCameras: props.modelCameras,
       newImages: props.newImages,
     }),
@@ -167,6 +170,7 @@ const effects = computed(() =>
       sensors: props.sensors,
       splits: props.sensorSplits,
       autoReason: recommendations.value.sfm?.refineIntrinsics?.reason ?? null,
+      control: props.control,
       modelCameras: props.modelCameras,
       newImages: props.newImages,
     }),

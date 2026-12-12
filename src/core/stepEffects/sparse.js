@@ -15,7 +15,8 @@ const TERMS = {
 // timedImages (images with a capture time), rigs (multispectral rigs: [{ label, bands,
 // captures, reference }]), sensors, autoReason (why `auto` self-calibrates as it does here, or null),
 // splits (the camera groups that may hold photos of more than one camera:
-// [{ label, groups }], from core/sensors/splitSuggestions.js) }
+// [{ label, groups }], from core/sensors/splitSuggestions.js), control (the GCPs and
+// camera positions the solve is held to, { gcps, positions }, or null when not known) }
 // `splits` is the warning above the steps, '' when there is none.
 // With `s.addToModel` (Add to the model), project also has { modelCameras, newImages,
 // hasProducts }, and the effects describe adding the new images to the model.
@@ -31,6 +32,7 @@ export function sparseEffects(
     modelCameras = 0,
     newImages = 0,
     splits = [],
+    control = null,
   } = {},
 ) {
   if (s.addToModel) {
@@ -73,6 +75,10 @@ export function sparseEffects(
           ? `This project${per}: ${autoReason}`
           : `Per camera group${per}: a calibrated lens is kept, the others are solved, more terms as the model grows.`
         : `Solved for each sensor${per}: ${TERMS[v] ?? v}.`
+  const loose = unheldCalibration(s, control)
+    ? ' Nothing holds the block’s shape: with no GCPs or camera positions, the solved distortion can bend the ' +
+      'whole block into a dome or a bowl over flat ground. Add control, or choose None, if the block must stay flat.'
+    : ''
   const rollingShutter =
     s.rollingShutter !== 'on'
       ? 'Off: every row of a photo is taken as read at the same instant, right for a mechanical or global shutter.'
@@ -98,11 +104,32 @@ export function sparseEffects(
         ? 'Not used: the correction is made inside bundle adjustment, which is off.'
         : 'Once GCPs or camera positions place the model, each photo taken high above the ground has the bend of ' +
           'the air removed ray by ray, oblique photos up to the horizon; drone photos are left as they are.'
-  return { register, ba, calibration, rollingShutter, cameraRig, refraction, splits: splitWarning(splits) }
+  return {
+    register,
+    ba,
+    calibration: calibration + loose,
+    rollingShutter,
+    cameraRig,
+    refraction,
+    splits: splitWarning(splits),
+  }
+}
+
+// Self-calibration that solves lens distortion with nothing to hold the block to: no GCP
+// and no camera position. Over flat ground the radial terms then trade with a bend of the
+// whole block. Unknown control (null) is not warned of.
+function unheldCalibration(s, control) {
+  if (!control || control.gcps > 0 || control.positions > 0) return false
+  if (!(s.baIterations > 0) || s.addToModel) return false
+  const v = s.refineIntrinsics
+  return v === 'auto' || /k1/.test(v ?? '')
 }
 
 // The steps' short facts for the dialog's step chain (≤ SHORT_MAX characters).
-export function sparseShorts(s, { linkedImages = 0, pairs = 0, timedImages = 0, rigs = [], newImages = 0 } = {}) {
+export function sparseShorts(
+  s,
+  { linkedImages = 0, pairs = 0, timedImages = 0, rigs = [], newImages = 0, control = null } = {},
+) {
   const ba = s.baIterations > 0
   if (s.addToModel)
     return {
@@ -117,7 +144,9 @@ export function sparseShorts(s, { linkedImages = 0, pairs = 0, timedImages = 0, 
   return {
     register: !pairs ? 'match first' : `${plural(linkedImages, 'image')} · ${s.reprjThreshold} px`,
     ba: ba ? `≤ ${plural(s.baIterations, 'iteration')}` : 'off',
-    calibration: !ba ? 'not used' : v === 'none' ? 'off' : v === 'auto' ? 'auto' : v.replace(/,/g, ', '),
+    calibration:
+      (!ba ? 'not used' : v === 'none' ? 'off' : v === 'auto' ? 'auto' : v.replace(/,/g, ', ')) +
+      (unheldCalibration(s, control) ? ' · no control' : ''),
     rollingShutter: s.rollingShutter !== 'on' ? 'off' : timedImages < 3 ? 'no capture times' : 'readout estimated',
     cameraRig: !rigs.length ? 'no rig' : s.cameraRig === 'off' ? 'off' : `${plural(rigs[0].captures, 'capture')}`,
     refraction: s.atmosphericRefraction === 'off' ? 'off' : !ba ? 'not used' : 'corrected',

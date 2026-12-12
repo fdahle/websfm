@@ -24,6 +24,29 @@ describe('sparseEffects', () => {
     )
   })
 
+  it('warns when solved distortion has nothing to hold the block to', () => {
+    const none = { gcps: 0, positions: 0 }
+    const radial = { ...RECONSTRUCT_DEFAULTS, refineIntrinsics: 'f,cxcy,k1,k2,k3' }
+    const loose = sparseEffects(radial, { ...project, control: none })
+    expect(loose.calibration).toMatch(/^Solved for each sensor .*radial k1–k3\. Nothing holds the block’s shape/)
+    expect(sparseShorts(radial, { ...project, control: none }).calibration).toBe('f, cxcy, k1, k2, k3 · no control')
+    expect(
+      sparseEffects({ ...RECONSTRUCT_DEFAULTS, refineIntrinsics: 'auto' }, { ...project, control: none }).calibration,
+    ).toContain('Nothing holds')
+    // Any GCP or camera position holds it; a focal alone cannot bend the block; unknown control says nothing.
+    for (const [settings, control] of [
+      [radial, { gcps: 3, positions: 0 }],
+      [radial, { gcps: 0, positions: 40 }],
+      [{ ...RECONSTRUCT_DEFAULTS, refineIntrinsics: 'f' }, none],
+      [{ ...RECONSTRUCT_DEFAULTS, refineIntrinsics: 'none' }, none],
+      [{ ...radial, baIterations: 0 }, none],
+      [radial, null],
+    ]) {
+      expect(sparseEffects(settings, { ...project, control }).calibration).not.toContain('Nothing holds')
+      expect(sparseShorts(settings, { ...project, control }).calibration).not.toContain('no control')
+    }
+  })
+
   it('warns of a camera group that may hold photos of more than one camera', () => {
     const one = sparseEffects(
       { ...RECONSTRUCT_DEFAULTS, refineIntrinsics: 'f' },
