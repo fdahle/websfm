@@ -4,12 +4,11 @@
 // expressed in it, and the 2D map renders in it. Imported data declares its own
 // source CRS and is transformed into the project CRS on the way in.
 //
-// proj4 does the math; we register definitions with OpenLayers so the map View
-// and coordinate transforms understand each code.
+// proj4 does the math. The map mirrors each definition into OpenLayers
+// (utils/olProjections.js, through onProjectionDefined), so its View and transforms
+// understand each code; core itself does not import OpenLayers.
 
 import proj4 from 'proj4'
-import { register } from 'ol/proj/proj4'
-import { get as getOlProjection } from 'ol/proj'
 // crs.js is one of the documented cross-cutting stragglers, not a pure core
 // module (it already carries OpenLayers registration and an epsg.io fetch), so
 // it reaches the storage layer directly rather than duplicating file I/O.
@@ -333,18 +332,25 @@ function projectExtent(world, code) {
   return ok ? [minX, minY, maxX, maxY] : null
 }
 
-// Give the OpenLayers projection both a projected extent and a geographic
-// worldExtent. The OL graticule layer requires both; without them it throws on
-// every render. Catalog values win; otherwise we derive from the proj4 def.
-function setProjectionExtents(code, def, { extent, worldExtent } = {}) {
-  const proj = getOlProjection(code)
-  if (!proj) return
-
+/**
+ * A code's geographic world extent and projected extent, for the map's projection (the
+ * graticule needs both). Catalog values win; otherwise derived from the proj4 def.
+ * @returns {{ world: number[], extent: number[]|null }}
+ */
+export function projectionExtents(code, def, { extent, worldExtent } = {}) {
   const world = worldExtent || utmWorldExtent(def) || [-180, -85, 180, 85]
-  proj.setWorldExtent(world)
+  return { world, extent: extent || projectExtent(world, code) }
+}
 
-  const ext = extent || projectExtent(world, code)
-  if (ext) proj.setExtent(ext)
+// Who mirrors each definition (the map: utils/olProjections.js), and the options each
+// code was defined with, so a listener that comes later is told about every code.
+let projectionListener = null
+const defOptions = new Map()
+/** Call `fn(code, def, opts)` for every code defined so far and each one defined later. */
+export function onProjectionDefined(fn) {
+  projectionListener = fn
+  // The two built in (EPSG:4326, 3857) are OpenLayers' own: only defined ones are told.
+  for (const [code, opts] of defOptions) fn(code, defStrings.get(code), opts)
 }
 
 // Datum shifts for definitions that need a grid file WebSfM does not have: the EPSG
@@ -390,9 +396,9 @@ function applyDef(code, def, opts) {
   }
   defStrings.set(code, def)
   proj4.defs(code, def)
-  register(proj4)
   registered.add(code)
-  setProjectionExtents(code, def, opts)
+  defOptions.set(code, opts)
+  projectionListener?.(code, def, opts)
 }
 
 // Make sure `code` is usable by proj4 and OpenLayers. Resolves the definition

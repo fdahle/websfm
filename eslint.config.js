@@ -1,6 +1,7 @@
 import globals from 'globals'
 import js from '@eslint/js'
 import pluginVue from 'eslint-plugin-vue'
+import tsParser from '@typescript-eslint/parser'
 import { I18N_PENDING } from './src/components/i18nPending.js'
 export default [
   // Alone in its object, so the patterns are ignored everywhere (generated wasm glue included).
@@ -9,6 +10,9 @@ export default [
   // ESLint's recommended rules (errors that are bugs, not style; Prettier formats) for
   // plain scripts and components alike; the objects below adjust them.
   { files: ['**/*.js', '**/*.mjs', '**/*.vue'], ...js.configs.recommended },
+  // The few TypeScript modules (core's types): parsed, so the purity rule below reaches
+  // them; tsc checks their types (npm run typecheck).
+  { files: ['src/**/*.ts'], languageOptions: { parser: tsParser, sourceType: 'module' } },
   {
     files: ['**/*.js', '**/*.mjs'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: globals.browser },
@@ -27,12 +31,27 @@ export default [
   // through core/coreIo.js (installed by utils/installCoreIo.js) or a parameter; code
   // that decodes or draws (canvases) lives in src/utils/.
   {
-    files: ['src/core/**/*.js'],
+    files: ['src/core/**/*.js', 'src/core/**/*.ts'],
     ignores: ['src/core/**/*.test.js', 'src/core/**/*.testutil.js'],
     rules: {
+      // OpenLayers and three.js draw the map and the 3D view: their code lives in components/
+      // and utils/ (utils/olProjections.js mirrors core/crs.js into OpenLayers).
       'no-restricted-imports': [
         'error',
-        { patterns: ['**/utils/**', '**/stores/**', '**/composables/**', '**/components/**', 'vue', 'pinia'] },
+        {
+          patterns: [
+            '**/utils/**',
+            '**/stores/**',
+            '**/composables/**',
+            '**/components/**',
+            'vue',
+            'pinia',
+            'ol',
+            'ol/**',
+            'three',
+            'three/**',
+          ],
+        },
       ],
       'no-restricted-globals': [
         'error',

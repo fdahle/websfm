@@ -10,7 +10,15 @@
 // straight lines at round intervals in the view's own units (10 km squares over
 // Antarctica).
 
-import { buffer, getIntersection, isEmpty as extentIsEmpty } from 'ol/extent'
+// Extents are [minX, minY, maxX, maxY], as OpenLayers writes them (core does not import it).
+const buffer = (e, d) => [e[0] - d, e[1] - d, e[2] + d, e[3] + d]
+const getIntersection = (a, b) => [
+  Math.max(a[0], b[0]),
+  Math.max(a[1], b[1]),
+  Math.min(a[2], b[2]),
+  Math.min(a[3], b[3]),
+]
+const extentIsEmpty = (e) => e[2] < e[0] || e[3] < e[1]
 
 // Desired on-screen gap between grid lines. Full coordinates are wide labels
 // ("E -1,300,000 m" ≈ 85 px at 11 px type), so the spacing has to clear one.

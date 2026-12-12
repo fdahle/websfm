@@ -36,7 +36,9 @@ components/*.vue ──► stores/*.js ──► workers/computeClient.js ──
   `match.js`, `sfm.js`, `dem.js` …; the folder is the list). WebGPU kernels are in
   `workers/gpu/`. A call carries no run identity: a run's Cancel resets the workers
   holding a job that is not background work (`computeClient.js` `cancelRun`).
-- **`src/core/`**: pure computation with no Vue, Pinia, OPFS or DOM. It takes plain
+- **`src/core/`**: pure computation with no Vue, Pinia, OPFS, DOM, OpenLayers or three.js
+  (the lint enforces it, `.ts` included; `utils/olProjections.js` mirrors `core/crs.js`'s
+  definitions into the map). It takes plain
   data in and returns plain data, and reports through injected `onLog`/`onProgress`
   hooks. That is what lets the same code run in a worker and in Node tests. It is
   grouped by pipeline stage:
