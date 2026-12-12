@@ -15,6 +15,7 @@ import EvalMatchingSection from './EvalMatchingSection.vue'
 import EvalDenseSection from './EvalDenseSection.vue'
 import EvalCoverageSection from './EvalCoverageSection.vue'
 import EvalProductsSection from './EvalProductsSection.vue'
+import { useI18n } from '../../../composables/useI18n.js'
 
 // The Quality Report hub (PLAN-eval-quality-hub WS0): one wide modal, a left section
 // nav, an Overview landing page, and the eight former eval modals folded into section
@@ -30,6 +31,7 @@ const matchesStore = useMatchesStore()
 const projects = useProjectsStore()
 const { buildExportReport } = useQualityReport()
 const { log } = useLog()
+const { t } = useI18n()
 
 const active = ref(props.section || 'overview')
 
@@ -41,16 +43,22 @@ const hasMatches = computed(() => {
 const hasDepth = computed(() => recon.depthMapCount > 0)
 const hasDem = computed(() => !!recon.dem)
 
-const SECTIONS = computed(() => [
-  { id: 'overview', label: 'Overview', avail: true, prereq: '' },
-  { id: 'matching', label: 'Matching', avail: hasMatches.value, prereq: 'Run matching first' },
-  { id: 'sparse', label: 'Sparse', avail: hasSparse.value, prereq: 'Reconstruct first' },
-  { id: 'calibration', label: 'Calibration', avail: hasSparse.value, prereq: 'Reconstruct first' },
-  { id: 'accuracy', label: 'Accuracy', avail: hasSparse.value, prereq: 'Reconstruct + GCPs/poses' },
-  { id: 'coverage', label: 'Coverage', avail: hasSparse.value, prereq: 'Reconstruct first' },
-  { id: 'dense', label: 'Dense', avail: hasDepth.value, prereq: 'Build depth maps first' },
-  { id: 'products', label: 'Products', avail: hasDem.value, prereq: 'Build a DEM first' },
-])
+const SECTIONS = computed(() =>
+  [
+    { id: 'overview', avail: true, needs: null },
+    { id: 'matching', avail: hasMatches.value, needs: 'matching' },
+    { id: 'sparse', avail: hasSparse.value, needs: 'sparse' },
+    { id: 'calibration', avail: hasSparse.value, needs: 'sparse' },
+    { id: 'accuracy', avail: hasSparse.value, needs: 'accuracy' },
+    { id: 'coverage', avail: hasSparse.value, needs: 'sparse' },
+    { id: 'dense', avail: hasDepth.value, needs: 'dense' },
+    { id: 'products', avail: hasDem.value, needs: 'products' },
+  ].map((s) => ({
+    ...s,
+    label: t(`quality.hub.section.${s.id}`),
+    prereq: s.needs ? t(`quality.hub.needs.${s.needs}`) : '',
+  })),
+)
 
 const componentFor = {
   overview: EvalOverviewSection,
@@ -91,7 +99,7 @@ async function onExport() {
 </script>
 
 <template>
-  <ModalShell title="Quality Report" width="920px" height="640px" flush @close="emit('close')">
+  <ModalShell :title="t('quality.hub.title')" width="920px" height="640px" flush @close="emit('close')">
     <div class="qbody">
       <nav class="qnav">
         <button
@@ -124,10 +132,15 @@ async function onExport() {
     </div>
 
     <template #footer>
-      <button class="btn" :disabled="exporting" :title="exporting ? 'Exporting…' : null" @click="onExport">
-        {{ exporting ? 'Exporting…' : 'Export report' }}
+      <button
+        class="btn"
+        :disabled="exporting"
+        :title="exporting ? t('quality.hub.exporting') : null"
+        @click="onExport"
+      >
+        {{ exporting ? t('quality.hub.exporting') : t('quality.hub.export') }}
       </button>
-      <button class="btn" @click="emit('close')">Close</button>
+      <button class="btn" @click="emit('close')">{{ t('common.close') }}</button>
     </template>
   </ModalShell>
 </template>

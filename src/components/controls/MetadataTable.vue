@@ -1,5 +1,5 @@
 <script setup>
-import { formatFileSize } from '../../core/io/metadata.js'
+import { useI18n } from '../../composables/useI18n.js'
 import { useTableSort } from '../../composables/useTableSort.js'
 import { useVirtualList } from '../../composables/useVirtualList.js'
 import ImageThumb from './ImageThumb.vue'
@@ -16,8 +16,15 @@ const props = defineProps({
 })
 
 defineEmits(['select', 'open'])
-
-const round = (n, d = 1) => (n == null ? null : Number(n.toFixed(d)))
+const { t } = useI18n()
+const COLUMNS = ['name', 'dimensions', 'camera', 'focal', 'aperture', 'iso', 'gps', 'keypoints', 'size']
+// A file size in binary units, in the user's language.
+function fileSize(bytes) {
+  if (bytes == null) return null
+  if (bytes < 1024) return t('metadataTable.bytes', { v: bytes })
+  if (bytes < 1024 * 1024) return t('metadataTable.kb', { v: bytes / 1024 })
+  return t('metadataTable.mb', { v: bytes / (1024 * 1024) })
+}
 
 // Header-click sorting. Column key → comparable value on each image.
 function metaVal(img, key) {
@@ -63,32 +70,8 @@ const {
       <thead>
         <tr>
           <th></th>
-          <th class="sortable" @click="toggleSort('name')">
-            Name <span class="arrow">{{ sortArrow('name') }}</span>
-          </th>
-          <th class="sortable" @click="toggleSort('dimensions')">
-            Dimensions <span class="arrow">{{ sortArrow('dimensions') }}</span>
-          </th>
-          <th class="sortable" @click="toggleSort('camera')">
-            Camera <span class="arrow">{{ sortArrow('camera') }}</span>
-          </th>
-          <th class="sortable" @click="toggleSort('focal')">
-            Focal <span class="arrow">{{ sortArrow('focal') }}</span>
-          </th>
-          <th class="sortable" @click="toggleSort('aperture')">
-            Aperture <span class="arrow">{{ sortArrow('aperture') }}</span>
-          </th>
-          <th class="sortable" @click="toggleSort('iso')">
-            ISO <span class="arrow">{{ sortArrow('iso') }}</span>
-          </th>
-          <th class="sortable" @click="toggleSort('gps')">
-            GPS <span class="arrow">{{ sortArrow('gps') }}</span>
-          </th>
-          <th class="sortable" @click="toggleSort('keypoints')">
-            Keypoints <span class="arrow">{{ sortArrow('keypoints') }}</span>
-          </th>
-          <th class="sortable" @click="toggleSort('size')">
-            Size <span class="arrow">{{ sortArrow('size') }}</span>
+          <th v-for="c in COLUMNS" :key="c" class="sortable" @click="toggleSort(c)">
+            {{ t(`metadataTable.col.${c}`) }} <span class="arrow">{{ sortArrow(c) }}</span>
           </th>
         </tr>
       </thead>
@@ -111,29 +94,39 @@ const {
           <td class="name-cell" :title="img.name">{{ img.name }}</td>
 
           <template v-if="img.loading || !img.meta">
-            <td colspan="8" class="loading">reading…</td>
+            <td colspan="8" class="loading">{{ t('metadataTable.reading') }}</td>
           </template>
           <template v-else>
             <td>
-              <span v-if="img.meta.width">{{ img.meta.width }} × {{ img.meta.height }}</span>
+              <span v-if="img.meta.width">{{
+                t('metadataTable.dimensionsValue', { w: img.meta.width, h: img.meta.height })
+              }}</span>
               <span v-else class="na">—</span>
             </td>
             <td>{{ img.meta.model || '—' }}</td>
             <td :class="{ missing: img.meta.focalLength == null }">
-              {{ img.meta.focalLength != null ? round(img.meta.focalLength) + ' mm' : 'missing' }}
+              {{
+                img.meta.focalLength != null
+                  ? t('metadataTable.focalValue', { v: img.meta.focalLength })
+                  : t('metadataTable.missing')
+              }}
             </td>
-            <td>{{ img.meta.fNumber != null ? 'f/' + round(img.meta.fNumber) : '—' }}</td>
-            <td>{{ img.meta.iso ?? '—' }}</td>
+            <td>{{ img.meta.fNumber != null ? t('metadataTable.aperture', { v: img.meta.fNumber }) : '—' }}</td>
+            <td>{{ img.meta.iso != null ? t('metadataTable.number', { n: img.meta.iso }) : '—' }}</td>
             <td :class="{ na: img.meta.gpsLat == null }">
-              {{ img.meta.gpsLat != null ? `${round(img.meta.gpsLat, 5)}, ${round(img.meta.gpsLon, 5)}` : '—' }}
+              {{
+                img.meta.gpsLat != null
+                  ? t('metadataTable.gpsValue', { lat: img.meta.gpsLat, lon: img.meta.gpsLon })
+                  : '—'
+              }}
             </td>
             <td>
               <span v-if="img.kpStatus === 'running'" class="na">…</span>
-              <span v-else-if="img.kpStatus === 'done'">{{ img.kpCount }}</span>
-              <span v-else-if="img.kpStatus === 'error'" class="missing">error</span>
+              <span v-else-if="img.kpStatus === 'done'">{{ t('metadataTable.number', { n: img.kpCount }) }}</span>
+              <span v-else-if="img.kpStatus === 'error'" class="missing">{{ t('metadataTable.error') }}</span>
               <span v-else class="na">—</span>
             </td>
-            <td>{{ formatFileSize(img.meta.fileSize) }}</td>
+            <td>{{ fileSize(img.meta.fileSize) }}</td>
           </template>
         </tr>
         <tr v-if="padBottom" class="v-spacer" aria-hidden="true" :style="{ height: padBottom + 'px' }">
@@ -142,7 +135,7 @@ const {
       </tbody>
     </table>
 
-    <div v-else class="empty">Drop images in the sidebar to inspect their metadata.</div>
+    <div v-else class="empty">{{ t('metadataTable.empty') }}</div>
   </div>
 </template>
 

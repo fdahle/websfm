@@ -1,0 +1,42 @@
+// A cloud's or mesh's Symbology… (components/modals/cloud/CloudSymbologyModal.vue). The field
+// and class names come from core/products/cloudStyle.js, which the 3D legend shares.
+export default {
+  title: 'Point cloud symbology',
+  count:
+    '{mesh, select, yes {{n, plural, one {# vertex} other {# vertices}}} other {{n, plural, one {# point} other {# points}}}}',
+  colourBy: 'Colour by',
+  textureHint: 'Show the photo texture of this mesh.',
+  rgbHint: 'Use the original RGB colours stored in this cloud.',
+  colour: 'Colour',
+  classes: 'Classes present in this cloud',
+  points: 'Points',
+  showClass: 'Show {label}',
+  classColour: '{label} colour',
+  classRow: '{value} · {label}',
+  number: '{n, number}',
+  ramp: 'Colour ramp',
+  ramps: {
+    viridis: 'Viridis',
+    turbo: 'Blue → red',
+    gray: 'Greyscale',
+    rdylgn: 'Red → green',
+    rdbu: 'Blue → white → red',
+  },
+  value: '{v, number}',
+  range: 'Range',
+  autoShared: 'Automatic (all elevation clouds)',
+  autoThis: 'Automatic (this cloud)',
+  autoLocal: 'Automatic (this cloud only)',
+  manual: 'Manual',
+  sharedHint:
+    'A shared height range keeps colours comparable across elevation clouds using the same ramp. Hidden clouds stay in the range.',
+  min: 'Minimum',
+  max: 'Maximum',
+  badRange: 'Maximum must be greater than minimum.',
+  badRangeTitle: 'Set a valid range: the maximum must be above the minimum',
+  opacity: 'Opacity',
+  percent: '{v, number, ::percent}',
+  hint: 'Only fields stored in this cloud are listed. Styling changes its display; original point values are preserved.',
+  apply: 'Apply',
+  ok: 'OK',
+}

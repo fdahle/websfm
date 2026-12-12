@@ -1,5 +1,5 @@
 <script setup>
-import { uiLocale } from '../../../composables/useI18n.js'
+import { uiLocale, useI18n } from '../../../composables/useI18n.js'
 import { computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import { useTableSort } from '../../../composables/useTableSort.js'
@@ -10,6 +10,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close'])
+const { t } = useI18n()
 
 function value(pose, key) {
   if (key === 'match') return pose.imageId ? 1 : 0
@@ -32,11 +33,28 @@ const {
 } = useTableSort(() => props.poses, value, { initialKey: 'imageName', compare })
 
 const matchedCount = computed(() => props.poses.filter((p) => p.imageId).length)
-const subtitle = computed(
-  () =>
-    `${props.poses.length} pose${props.poses.length === 1 ? '' : 's'} · ${matchedCount.value} matched to loaded images` +
-    (props.crs ? ` · positions in ${props.crs}` : ''),
+const subtitle = computed(() =>
+  t('poseTable.subtitle', { n: props.poses.length, matched: matchedCount.value, crs: props.crs || 'none' }),
 )
+// Symbols read the same in every language; the three named columns come from the catalogue.
+const COLUMNS = [
+  'imageName',
+  'match',
+  'source',
+  ['x', 'X'],
+  ['y', 'Y'],
+  ['z', 'Z'],
+  ['omega', 'ω'],
+  ['phi', 'φ'],
+  ['kappa', 'κ'],
+  ['accuracyX', 'σX'],
+  ['accuracyY', 'σY'],
+  ['accuracyZ', 'σZ'],
+  ['accuracyOmega', 'σω'],
+  ['accuracyPhi', 'σφ'],
+  ['accuracyKappa', 'σκ'],
+]
+const columns = computed(() => COLUMNS.map((c) => (Array.isArray(c) ? c : [c, t(`poseTable.col.${c}`)])))
 
 function show(value) {
   if (!Number.isFinite(value)) return '—'
@@ -49,39 +67,21 @@ function show(value) {
 
 <template>
   <ModalShell
-    title="Camera Poses"
+    :title="t('poseTable.title')"
     :subtitle="subtitle"
-    aria-label="Camera Poses Table"
+    :aria-label="t('poseTable.ariaLabel')"
     width="min(96vw, 1400px)"
     height="80vh"
     flush
     @close="emit('close')"
   >
-    <div class="note">
-      Unmatched rows are retained and will link automatically when an image with the same filename is added.
-    </div>
+    <div class="note">{{ t('poseTable.note') }}</div>
     <div class="table-wrap">
       <table v-if="poses.length" v-col-resize>
         <thead>
           <tr>
             <th
-              v-for="column in [
-                ['imageName', 'Image'],
-                ['match', 'Match'],
-                ['source', 'Source'],
-                ['x', 'X'],
-                ['y', 'Y'],
-                ['z', 'Z'],
-                ['omega', 'ω'],
-                ['phi', 'φ'],
-                ['kappa', 'κ'],
-                ['accuracyX', 'σX'],
-                ['accuracyY', 'σY'],
-                ['accuracyZ', 'σZ'],
-                ['accuracyOmega', 'σω'],
-                ['accuracyPhi', 'σφ'],
-                ['accuracyKappa', 'σκ'],
-              ]"
+              v-for="column in columns"
               :key="column[0]"
               class="sortable"
               tabindex="0"
@@ -99,10 +99,10 @@ function show(value) {
             <td class="name" :title="pose.imageName">{{ pose.imageName }}</td>
             <td>
               <span class="status" :class="pose.imageId ? 'matched' : 'unmatched'">{{
-                pose.imageId ? 'Matched' : 'Unmatched'
+                pose.imageId ? t('poseTable.matched') : t('poseTable.unmatched')
               }}</span>
             </td>
-            <td>{{ pose.source === 'exif' ? 'EXIF GPS' : 'Imported' }}</td>
+            <td>{{ pose.source === 'exif' ? t('poseTable.exif') : t('poseTable.imported') }}</td>
             <td class="num">{{ show(pose.x) }}</td>
             <td class="num">{{ show(pose.y) }}</td>
             <td class="num">{{ show(pose.z) }}</td>
@@ -118,7 +118,7 @@ function show(value) {
           </tr>
         </tbody>
       </table>
-      <div v-else class="empty">No camera poses imported.</div>
+      <div v-else class="empty">{{ t('poseTable.empty') }}</div>
     </div>
   </ModalShell>
 </template>

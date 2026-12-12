@@ -57,6 +57,10 @@ import systemInfo from './systemInfo.js'
 import imageMenu from './imageMenu.js'
 import alignPairs from './alignPairs.js'
 import featureImport from './featureImport.js'
+import poseTable from './poseTable.js'
+import cloudStyle from './cloudStyle.js'
+import modelDownload from './modelDownload.js'
+import metadataTable from './metadataTable.js'
 
 export default {
   about,
@@ -116,4 +120,8 @@ export default {
   imageMenu,
   alignPairs,
   featureImport,
+  poseTable,
+  cloudStyle,
+  modelDownload,
+  metadataTable,
 }

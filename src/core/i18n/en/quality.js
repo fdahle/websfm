@@ -188,4 +188,59 @@ export default {
     percent: '{v, number, ::.0}%',
     approx: '~{v}',
   },
+  // Quality Report ▸ Matching (EvalMatchingSection.vue).
+  matching: {
+    tile: {
+      components: 'Components',
+      split: 'graph is split',
+      connected: 'connected',
+      largest: 'Largest component',
+      ofImages: 'of {n, plural, one {# image} other {# images}}',
+      isolated: 'Isolated',
+      fragile: 'Fragile links',
+      bridges: 'bridge edges',
+      verified: 'Verified pairs',
+      weak: 'Weak pairs',
+    },
+    col: {
+      image: 'Image',
+      degree: 'Accepted edges',
+      component: 'Component',
+    },
+    components: 'Components ({n, number})',
+    rank: '#{n, number}',
+    images: '{n, plural, one {# image} other {# images}}',
+    fragile: 'Fragile links ({n, number})',
+    pair: '{a} ↔ {b}',
+    inliers: '{n, plural, one {# inlier} other {# inliers}}',
+    fragileNote: 'A bridge pair failing would split the block — check the weakest ones.',
+    noImages: 'No images.',
+    note:
+      'Click a row or a name to open that image. Sorted weakest-first. An image in a small or non-largest ' +
+      'component often cannot register.',
+    openList: 'Open match list →',
+  },
+  // The Quality Report's frame (QualityReportModal.vue).
+  hub: {
+    title: 'Quality Report',
+    section: {
+      overview: 'Overview',
+      matching: 'Matching',
+      sparse: 'Sparse',
+      calibration: 'Calibration',
+      accuracy: 'Accuracy',
+      coverage: 'Coverage',
+      dense: 'Dense',
+      products: 'Products',
+    },
+    needs: {
+      matching: 'Match the photos first (Reconstruct ▸ Match Features)',
+      sparse: 'Build a sparse model first (Reconstruct ▸ Sparse Model)',
+      accuracy: 'Needs a sparse model, and GCPs or camera positions to check it against',
+      dense: 'Build depth maps first (Reconstruct ▸ Depth Maps)',
+      products: 'Build a DEM first (Reconstruct ▸ DEM)',
+    },
+    exporting: 'Exporting…',
+    export: 'Export report',
+  },
 }

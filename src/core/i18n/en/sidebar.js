@@ -221,4 +221,49 @@ export default {
       removeRunning: 'Cancel matching before removing matches',
     },
   },
+  // The cloud and mesh rows of Reconstruction, Products and Reference Data (sidebar/CloudRows.vue).
+  clouds: {
+    collapse: 'Collapse',
+    expand: 'Expand',
+    show: 'Show {name} in 3D',
+    visible: 'Visible in 3D',
+    main: 'main',
+    mainTitle: {
+      sparse: 'Main sparse cloud — used for dense / DEM / ortho / export',
+      dense: 'Main dense cloud — the next DEM, mesh or ortho uses this one',
+      mesh: 'Main mesh — a mesh-surface orthophoto uses this one',
+    },
+    outdated: 'outdated',
+    outdatedTitle: 'Outdated: {reason}',
+    imported: 'imported',
+    importedTitle: 'Imported — the pipeline never overwrites this cloud',
+    copc: 'COPC',
+    copcTitle:
+      "Read in place from its COPC file — the file's own level-of-detail octree, never loaded whole" +
+      '{crs, select, none {} other { ({crs})}}; tools that need every point in memory leave it out',
+    streamed: 'streamed',
+    streamedTitle:
+      'Streamed — too large to hold in memory, drawn from its level-of-detail octree; tools that need every point in memory leave it out',
+    cameras: '{n, plural, one {# camera} other {# cameras}}',
+    number: '{n, number}',
+    detail: {
+      type: 'Type',
+      kind: '{kind, select, dense {Dense} mesh {Mesh} other {Sparse}}{imported, select, yes { (imported)} other {}}',
+      cameras: 'Cameras',
+      triangles: 'Triangles',
+      points: 'Points',
+      vertices: 'Vertices',
+      tiePoints: 'Tie points',
+      created: 'Created',
+    },
+    menu: {
+      zoomTo: 'Zoom to',
+      showInfo: 'Show information',
+      symbology: 'Symbology…',
+      download: 'Download…',
+      setMain: 'Set as main',
+      rename: 'Rename',
+      remove: 'Remove',
+    },
+  },
 }

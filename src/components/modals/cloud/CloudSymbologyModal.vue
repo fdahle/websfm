@@ -11,9 +11,12 @@ import {
   rampCss,
   countOf,
 } from '../../../core/products/cloudStyle.js'
+import { useI18n } from '../../../composables/useI18n.js'
 
 const props = defineProps({ cloud: { type: Object, required: true }, clouds: { type: Array, default: () => [] } })
 const emit = defineEmits(['close', 'apply'])
+const { t } = useI18n()
+const RAMPS = ['viridis', 'turbo', 'gray', 'rdylgn', 'rdbu']
 const draft = reactive(JSON.parse(JSON.stringify(resolveCloudStyle(props.cloud))))
 const fields = computed(() => styleFields(props.cloud))
 watch(
@@ -52,24 +55,26 @@ function apply(close = false) {
 </script>
 
 <template>
-  <ModalShell title="Point cloud symbology" @close="emit('close')">
+  <ModalShell :title="t('cloudStyle.title')" @close="emit('close')">
     <div class="cloud-heading">
-      <strong>{{ cloud.name }}</strong><span
-        >{{ countOf(cloud).toLocaleString() }} {{ cloud.kind === 'mesh' ? 'vertices' : 'points' }}</span
-      >
+      <strong>{{ cloud.name }}</strong><span>{{
+        t('cloudStyle.count', { n: countOf(cloud), mesh: cloud.kind === 'mesh' ? 'yes' : 'no' })
+      }}</span>
     </div>
-    <SettingsField label="Colour by" label-for="cloud-style-field">
+    <SettingsField :label="t('cloudStyle.colourBy')" label-for="cloud-style-field">
       <select id="cloud-style-field" v-model="draft.field" class="field-input field-select">
         <option v-for="field in fields" :key="field.value" :value="field.value">{{ field.label }}</option>
       </select>
     </SettingsField>
-    <p v-if="draft.field === 'texture'" class="field-hint">Show the photo texture of this mesh.</p>
-    <p v-else-if="draft.field === 'rgb'" class="field-hint">Use the original RGB colours stored in this cloud.</p>
-    <SettingsField v-else-if="draft.field === 'single'" label="Colour" label-for="cloud-style-colour">
+    <p v-if="draft.field === 'texture'" class="field-hint">{{ t('cloudStyle.textureHint') }}</p>
+    <p v-else-if="draft.field === 'rgb'" class="field-hint">{{ t('cloudStyle.rgbHint') }}</p>
+    <SettingsField v-else-if="draft.field === 'single'" :label="t('cloudStyle.colour')" label-for="cloud-style-colour">
       <input id="cloud-style-colour" v-model="draft.colour" type="color" />
     </SettingsField>
     <template v-else-if="draft.field === 'attribute:classification'">
-      <div class="class-heading"><span>Classes present in this cloud</span><span>Points</span></div>
+      <div class="class-heading">
+        <span>{{ t('cloudStyle.classes') }}</span><span>{{ t('cloudStyle.points') }}</span>
+      </div>
       <div class="class-list">
         <div v-for="entry in entries" :key="entry.value" class="class-row">
           <input
@@ -77,52 +82,59 @@ function apply(close = false) {
             v-model="draft.classes[entry.value].visible"
             type="checkbox"
             class="checkbox"
-            :aria-label="`Show ${entry.label}`"
+            :aria-label="t('cloudStyle.showClass', { label: entry.label })"
           />
-          <input v-model="draft.classes[entry.value].colour" type="color" :aria-label="`${entry.label} colour`" />
-          <span>{{ entry.value }} · {{ entry.label }}</span
-          ><span class="class-count">{{ entry.count.toLocaleString() }}</span>
+          <input
+            v-model="draft.classes[entry.value].colour"
+            type="color"
+            :aria-label="t('cloudStyle.classColour', { label: entry.label })"
+          />
+          <span>{{ t('cloudStyle.classRow', { value: entry.value, label: entry.label }) }}</span><span
+            class="class-count"
+            >{{ t('cloudStyle.number', { n: entry.count }) }}</span
+          >
         </div>
       </div>
     </template>
     <template v-else>
-      <SettingsField label="Colour ramp" label-for="cloud-style-ramp">
+      <SettingsField :label="t('cloudStyle.ramp')" label-for="cloud-style-ramp">
         <select id="cloud-style-ramp" v-model="draft.ramp" class="field-input field-select">
-          <option value="viridis">Viridis</option>
-          <option value="turbo">Blue → red</option>
-          <option value="gray">Greyscale</option>
-          <option value="rdylgn">Red → green</option>
-          <option value="rdbu">Blue → white → red</option>
+          <option v-for="r in RAMPS" :key="r" :value="r">{{ t(`cloudStyle.ramps.${r}`) }}</option>
         </select>
       </SettingsField>
       <div class="ramp" :style="{ background: rampCss(draft.ramp) }"></div>
       <div class="range-labels">
-        <span>{{ displayedRange?.min.toLocaleString() }}</span><span>{{ displayedRange?.max.toLocaleString() }}</span>
+        <span>{{ displayedRange ? t('cloudStyle.value', { v: displayedRange.min }) : '' }}</span><span>{{
+          displayedRange ? t('cloudStyle.value', { v: displayedRange.max }) : ''
+        }}</span>
       </div>
-      <SettingsField label="Range" label-for="cloud-style-range">
+      <SettingsField :label="t('cloudStyle.range')" label-for="cloud-style-range">
         <select id="cloud-style-range" v-model="draft.range" class="field-input field-select">
           <option value="auto">
-            {{ draft.field === 'elevation' ? 'Automatic (all elevation clouds)' : 'Automatic (this cloud)' }}
+            {{ draft.field === 'elevation' ? t('cloudStyle.autoShared') : t('cloudStyle.autoThis') }}
           </option>
-          <option v-if="draft.field === 'elevation'" value="local">Automatic (this cloud only)</option>
-          <option value="manual">Manual</option>
+          <option v-if="draft.field === 'elevation'" value="local">{{ t('cloudStyle.autoLocal') }}</option>
+          <option value="manual">{{ t('cloudStyle.manual') }}</option>
         </select>
       </SettingsField>
       <p v-if="draft.field === 'elevation' && draft.range === 'auto'" class="field-hint">
-        A shared height range keeps colours comparable across elevation clouds using the same ramp. Hidden clouds stay
-        in the range.
+        {{ t('cloudStyle.sharedHint') }}
       </p>
       <div v-if="draft.range === 'manual'" class="range-inputs">
-        <SettingsField label="Minimum" label-for="cloud-style-min"
+        <SettingsField :label="t('cloudStyle.min')" label-for="cloud-style-min"
           ><input id="cloud-style-min" v-model.number="draft.min" type="number" step="any" class="field-input"
         /></SettingsField>
-        <SettingsField label="Maximum" label-for="cloud-style-max"
+        <SettingsField :label="t('cloudStyle.max')" label-for="cloud-style-max"
           ><input id="cloud-style-max" v-model.number="draft.max" type="number" step="any" class="field-input"
         /></SettingsField>
       </div>
-      <p v-if="!validRange" class="error">Maximum must be greater than minimum.</p>
+      <p v-if="!validRange" class="error">{{ t('cloudStyle.badRange') }}</p>
     </template>
-    <SettingsField label="Opacity" label-for="cloud-style-opacity" :unit="`${Math.round(draft.opacity * 100)}%`">
+    <SettingsField
+      :label="t('cloudStyle.opacity')"
+      label-for="cloud-style-opacity"
+      :unit="t('cloudStyle.percent', { v: draft.opacity })"
+    >
       <input
         id="cloud-style-opacity"
         v-model.number="draft.opacity"
@@ -134,25 +146,25 @@ function apply(close = false) {
       />
     </SettingsField>
     <p class="field-hint">
-      Only fields stored in this cloud are listed. Styling changes its display; original point values are preserved.
+      {{ t('cloudStyle.hint') }}
     </p>
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button
         class="btn"
         :disabled="!validRange"
-        :title="validRange ? null : 'Set a valid range: the maximum must be above the minimum'"
+        :title="validRange ? null : t('cloudStyle.badRangeTitle')"
         @click="apply()"
       >
-        Apply
+        {{ t('cloudStyle.apply') }}
       </button>
       <button
         class="btn btn-primary"
         :disabled="!validRange"
-        :title="validRange ? null : 'Set a valid range: the maximum must be above the minimum'"
+        :title="validRange ? null : t('cloudStyle.badRangeTitle')"
         @click="apply(true)"
       >
-        OK
+        {{ t('cloudStyle.ok') }}
       </button>
     </template>
   </ModalShell>

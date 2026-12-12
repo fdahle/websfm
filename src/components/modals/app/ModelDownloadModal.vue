@@ -10,11 +10,16 @@ import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useModelsStore } from '../../../stores/useModelsStore.js'
 import ModalShell from '../ui/ModalShell.vue'
+import I18nText from '../../I18nText.vue'
+import { useI18n } from '../../../composables/useI18n.js'
 
 const models = useModelsStore()
+const { t, tx } = useI18n()
+// A size in the user's language: whole megabytes from 100 MB, one decimal below.
+const mb = (bytes) => t(bytes >= 1e8 ? 'modelDownload.mbWhole' : 'modelDownload.mbOne', { v: bytes / 1e6 })
 const { request, downloading, progress, errorMsg, totalLoaded, suppliedAll } = storeToRefs(models)
 
-const totalMB = computed(() => models.toMB(request.value?.totalBytes ?? 0))
+const totalMB = computed(() => mb(request.value?.totalBytes ?? 0))
 
 function pct(item) {
   const p = progress.value[item.id]
@@ -23,7 +28,7 @@ function pct(item) {
 }
 const overallPct = computed(() => {
   const { loaded, total } = totalLoaded.value
-  return total ? Math.min(100, Math.round((loaded / total) * 100)) : 0
+  return total ? Math.min(1, loaded / total) : 0
 })
 
 // While downloading the modal is not dismissable (closing would leave a half-
@@ -51,41 +56,39 @@ function onDrop(item, ev) {
 <template>
   <ModalShell
     v-if="request"
-    title="Download model files"
-    aria-label="Download model files"
+    :title="t('modelDownload.title')"
+    :aria-label="t('modelDownload.title')"
     :dismissible="!downloading"
     @close="onClose"
   >
     <p class="mdl-intro">
-      This feature runs a learned neural-network model in your browser. The model weights are
-      <template v-if="anyDownload">downloaded ({{ totalMB }} MB) and</template>
-      cached locally, once — no images ever leave your machine.
+      {{ t('modelDownload.intro', { download: anyDownload ? 'yes' : 'no', size: totalMB }) }}
     </p>
 
     <ul class="mdl-list">
       <li v-for="item in request.items" :key="item.id" class="mdl-item">
         <div class="mdl-row">
           <span class="mdl-label">{{ item.label }}</span>
-          <span class="mdl-size">{{ models.toMB(item.approxBytes) }} MB</span>
+          <span class="mdl-size">{{ mb(item.approxBytes) }}</span>
         </div>
         <div v-if="item.license" class="mdl-license">
-          License:
+          {{ t('modelDownload.license') }}
           <a v-if="item.licenseUrl" :href="item.licenseUrl" target="_blank" rel="noopener noreferrer">{{
             item.license
           }}</a>
           <template v-else>{{ item.license }}</template>
         </div>
         <div v-if="item.userSupplied" class="mdl-byo" @dragover.prevent.stop @drop.prevent.stop="onDrop(item, $event)">
-          <p v-if="item.ready" class="mdl-ok">✓ File received</p>
+          <p v-if="item.ready" class="mdl-ok">{{ t('modelDownload.received') }}</p>
           <template v-else>
-            <p class="mdl-byo-text">
-              These weights carry a non-commercial license, so WebSfM does not ship them. If your use qualifies, get the
-              file yourself — once per browser:
-            </p>
+            <p class="mdl-byo-text">{{ t('modelDownload.byo') }}</p>
             <ol class="mdl-steps">
               <li>
-                <a :href="item.sourceUrl" target="_blank" rel="noopener noreferrer">Download {{ item.sourceFile }}</a>
-                from its publisher.
+                <I18nText k="modelDownload.stepDownload" :params="{ file: item.sourceFile }"
+                  ><template #link="{ text }"
+                    ><a :href="item.sourceUrl" target="_blank" rel="noopener noreferrer">{{ text }}</a></template
+                  ></I18nText
+                >
               </li>
               <li>
                 <!-- The input is hidden, so the label takes the focus and opens it from the keyboard. -->
@@ -96,14 +99,14 @@ function onDrop(item, ev) {
                   @keydown.enter.prevent="$event.currentTarget.querySelector('input')?.click()"
                   @keydown.space.prevent="$event.currentTarget.querySelector('input')?.click()"
                 >
-                  Choose the file…
+                  {{ t('modelDownload.choose') }}
                   <input type="file" accept=".onnx" hidden @change="onPick(item, $event)" />
                 </label>
-                or drop it here.
+                {{ t('modelDownload.orDrop') }}
               </li>
             </ol>
           </template>
-          <p v-if="item.fileError" class="mdl-error">{{ item.fileError }}</p>
+          <p v-if="item.fileError" class="mdl-error">{{ tx(item.fileError) }}</p>
         </div>
         <div v-if="downloading && !item.userSupplied" class="mdl-bar">
           <div class="mdl-bar-fill" :style="{ width: pct(item) + '%' }" />
@@ -111,29 +114,31 @@ function onDrop(item, ev) {
       </li>
     </ul>
 
-    <p v-if="downloading" class="mdl-overall">Downloading… {{ overallPct }}%</p>
-    <p v-if="errorMsg" class="mdl-error">{{ errorMsg }}</p>
+    <p v-if="downloading" class="mdl-overall">{{ t('modelDownload.progress', { v: overallPct }) }}</p>
+    <p v-if="errorMsg" class="mdl-error">{{ tx(errorMsg) }}</p>
 
     <template #footer>
-      <button v-if="!downloading" class="btn" @click="models.decline()">Cancel</button>
+      <button v-if="!downloading" class="btn" @click="models.decline()">{{ t('common.cancel') }}</button>
       <button
         v-if="!downloading && anyDownload"
         class="btn btn-primary"
         :disabled="!suppliedAll"
-        :title="suppliedAll ? '' : 'Provide the file above first'"
+        :title="suppliedAll ? '' : t('modelDownload.needsFile')"
         @click="models.approve()"
       >
-        Download ({{ totalMB }} MB)
+        {{ t('modelDownload.download', { size: totalMB }) }}
       </button>
       <button
         v-else-if="!downloading && anySupplied"
         class="btn btn-primary"
         disabled
-        title="Choose the file above (or drop it on its row): the dialog goes on by itself once it is read"
+        :title="t('modelDownload.waitingTitle')"
       >
-        Waiting for the file…
+        {{ t('modelDownload.waiting') }}
       </button>
-      <button v-else class="btn" disabled title="The model is downloading">Downloading…</button>
+      <button v-else class="btn" disabled :title="t('modelDownload.downloadingTitle')">
+        {{ t('modelDownload.downloading') }}
+      </button>
     </template>
   </ModalShell>
 </template>

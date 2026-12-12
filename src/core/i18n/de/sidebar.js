@@ -215,4 +215,48 @@ export default {
       removeRunning: 'Zuerst das Matching abbrechen, dann die Matches entfernen',
     },
   },
+  clouds: {
+    collapse: 'Zuklappen',
+    expand: 'Aufklappen',
+    show: '{name} in 3D zeigen',
+    visible: 'In 3D sichtbar',
+    main: 'Haupt',
+    mainTitle: {
+      sparse: 'Haupt-Sparse-Wolke — für Dense, DEM, Ortho und Export',
+      dense: 'Haupt-Dense-Wolke — das nächste DEM, Mesh oder Ortho nutzt diese',
+      mesh: 'Haupt-Mesh — ein Orthofoto auf der Mesh-Oberfläche nutzt dieses',
+    },
+    outdated: 'veraltet',
+    outdatedTitle: 'Veraltet: {reason}',
+    imported: 'importiert',
+    importedTitle: 'Importiert — die Pipeline überschreibt diese Wolke nie',
+    copc: 'COPC',
+    copcTitle:
+      'Direkt aus der COPC-Datei gelesen — aus dem eigenen Detailstufen-Octree der Datei, nie ganz geladen' +
+      '{crs, select, none {} other { ({crs})}}; Werkzeuge, die jeden Punkt im Speicher brauchen, lassen sie aus',
+    streamed: 'gestreamt',
+    streamedTitle:
+      'Gestreamt — zu groß für den Speicher, aus dem Detailstufen-Octree gezeichnet; Werkzeuge, die jeden Punkt im Speicher brauchen, lassen sie aus',
+    cameras: '{n, plural, one {# Kamera} other {# Kameras}}',
+    number: '{n, number}',
+    detail: {
+      type: 'Typ',
+      kind: '{kind, select, dense {Dense} mesh {Mesh} other {Sparse}}{imported, select, yes { (importiert)} other {}}',
+      cameras: 'Kameras',
+      triangles: 'Dreiecke',
+      points: 'Punkte',
+      vertices: 'Eckpunkte',
+      tiePoints: 'Verknüpfungspunkte',
+      created: 'Erstellt',
+    },
+    menu: {
+      zoomTo: 'Heranzoomen',
+      showInfo: 'Informationen anzeigen',
+      symbology: 'Symbolik…',
+      download: 'Herunterladen…',
+      setMain: 'Als Haupt festlegen',
+      rename: 'Umbenennen',
+      remove: 'Entfernen',
+    },
+  },
 }

@@ -6,12 +6,14 @@ import ImageNameList from './ImageNameList.vue'
 import { useMatchesStore } from '../../../stores/useMatchesStore.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import { graphHealth } from '../../../core/eval/matchGraph.js'
+import { useI18n } from '../../../composables/useI18n.js'
 
 // Quality Report ▸ Matching (WS2.3): connectivity of the accepted match graph, now
 // with component MEMBERSHIP (which images fell in each component) and BRIDGE edges
 // ("fragile links" whose failure would split the block). Weak/excluded pairs are
 // excluded — the graph shown is the one SfM actually seeds from.
 const emit = defineEmits(['open-match-list', 'open-image'])
+const { t } = useI18n()
 const matchesStore = useMatchesStore()
 const imagesStore = useImagesStore()
 
@@ -46,21 +48,29 @@ const tiles = computed(() => {
   const largest = h.components[0]?.length ?? 0
   return [
     {
-      label: 'Components',
+      label: t('quality.matching.tile.components'),
       value: h.components.length,
       tone: h.components.length > 1 ? 'warn' : 'ok',
-      hint: h.components.length > 1 ? 'graph is split' : 'connected',
+      hint: t(h.components.length > 1 ? 'quality.matching.tile.split' : 'quality.matching.tile.connected'),
     },
-    { label: 'Largest component', value: largest, hint: `of ${imageIds.value.length} images` },
-    { label: 'Isolated', value: h.isolated.length, tone: h.isolated.length ? 'warn' : undefined },
     {
-      label: 'Fragile links',
+      label: t('quality.matching.tile.largest'),
+      value: largest,
+      hint: t('quality.matching.tile.ofImages', { n: imageIds.value.length }),
+    },
+    {
+      label: t('quality.matching.tile.isolated'),
+      value: h.isolated.length,
+      tone: h.isolated.length ? 'warn' : undefined,
+    },
+    {
+      label: t('quality.matching.tile.fragile'),
       value: h.bridges.length,
       tone: h.bridges.length ? 'warn' : undefined,
-      hint: 'bridge edges',
+      hint: t('quality.matching.tile.bridges'),
     },
-    { label: 'Verified pairs', value: counts.value.verified },
-    { label: 'Weak pairs', value: counts.value.weak },
+    { label: t('quality.matching.tile.verified'), value: counts.value.verified },
+    { label: t('quality.matching.tile.weak'), value: counts.value.weak },
   ]
 })
 
@@ -74,11 +84,11 @@ const rows = computed(() =>
     component: (health.value.componentIndex.get(uuid) ?? 0) + 1,
   })),
 )
-const columns = [
-  { key: 'name', label: 'Image', truncate: true },
-  { key: 'degree', label: 'Accepted edges', align: 'right' },
-  { key: 'component', label: 'Component', align: 'right' },
-]
+const columns = computed(() => [
+  { key: 'name', label: t('quality.matching.col.image'), truncate: true },
+  { key: 'degree', label: t('quality.matching.col.degree'), align: 'right' },
+  { key: 'component', label: t('quality.matching.col.component'), align: 'right' },
+])
 
 // Components as an expandable list (largest first).
 const componentList = computed(() =>
@@ -96,11 +106,12 @@ const bridges = computed(() => health.value.bridges.map((b, i) => ({ id: i, ...b
   <StatTiles :tiles="tiles" />
 
   <details class="grp" open>
-    <summary>Components ({{ componentList.length }})</summary>
+    <summary>{{ t('quality.matching.components', { n: componentList.length }) }}</summary>
     <div class="comp-list">
       <div v-for="c in componentList" :key="c.id" class="comp">
         <div class="comp-head">
-          #{{ c.rank }} <span class="comp-size">{{ c.size }} image{{ c.size === 1 ? '' : 's' }}</span>
+          {{ t('quality.matching.rank', { n: c.rank }) }}
+          <span class="comp-size">{{ t('quality.matching.images', { n: c.size }) }}</span>
         </div>
         <ImageNameList :items="c.images" @open-image="emit('open-image', $event)" />
       </div>
@@ -108,14 +119,14 @@ const bridges = computed(() => health.value.bridges.map((b, i) => ({ id: i, ...b
   </details>
 
   <details v-if="bridges.length" class="grp">
-    <summary>Fragile links ({{ bridges.length }})</summary>
+    <summary>{{ t('quality.matching.fragile', { n: bridges.length }) }}</summary>
     <div class="bridge-list">
       <div v-for="b in bridges" :key="b.id" class="bridge">
-        <span class="bridge-pair">{{ b.a }} ↔ {{ b.b2 }}</span>
-        <span class="bridge-inl">{{ b.inlierCount }} inliers</span>
+        <span class="bridge-pair">{{ t('quality.matching.pair', { a: b.a, b: b.b2 }) }}</span>
+        <span class="bridge-inl">{{ t('quality.matching.inliers', { n: b.inlierCount }) }}</span>
       </div>
     </div>
-    <p class="eval-note">A bridge pair failing would split the block — check the weakest ones.</p>
+    <p class="eval-note">{{ t('quality.matching.fragileNote') }}</p>
   </details>
 
   <DataTable
@@ -123,13 +134,12 @@ const bridges = computed(() => health.value.bridges.map((b, i) => ({ id: i, ...b
     :rows="rows"
     sort-key="degree"
     sort-dir="asc"
-    empty-text="No images."
+    :empty-text="t('quality.matching.noImages')"
     @row-click="(row) => row.imageId != null && emit('open-image', row.imageId)"
   />
   <p class="eval-note">
-    Click a row or a name to open that image. Sorted weakest-first. An image in a small or non-largest component often
-    cannot register.
-    <button class="link-btn" @click="emit('open-match-list')">Open match list →</button>
+    {{ t('quality.matching.note') }}
+    <button class="link-btn" @click="emit('open-match-list')">{{ t('quality.matching.openList') }}</button>
   </p>
 </template>
 
