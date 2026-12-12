@@ -3,8 +3,15 @@
 WebSfM runs entirely in your browser. There is no WebSfM server and no account, and
 your images and projects never leave your machine. Security issues are still
 possible, most likely in how the app reads files you open: project archives
-(`.websfm`), images and TIFFs, point clouds (PLY, LAS/LAZ), COLMAP models, CSV
-imports and GeoTIFFs.
+(`.websfm`), images and TIFFs, point clouds (PLY, LAS/LAZ), COLMAP models and
+databases, Metashape projects and XML, CSV imports, GeoTIFFs, and vector files
+(GeoJSON, KML, GeoPackage, zipped Shapefiles).
+
+The optional assistant (off until you turn it on) is the other place to look: it keeps
+your API keys in this browser's storage, sends your questions to the provider you
+chose, and draws the provider's answers in the app. A way to read the keys from
+another site, or an answer that runs script or acts without your click, is a
+vulnerability.
 
 ## Reporting a vulnerability
 

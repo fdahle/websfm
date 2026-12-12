@@ -47,7 +47,7 @@ components/*.vue ──► stores/*.js ──► workers/computeClient.js ──
   | `core/sfm/` | incremental SfM, registration, tracks, self-calibration, film-scan fiducials, GCP triangulation |
   | `core/dense/` | PatchMatch depth-map orchestration, cross-view filtering, fusion, memory budgeting |
   | `core/products/` | DEM, orthophoto, mesh, georeferencing, scale, exporters (GeoTIFF/COG, PLY, LAS, 3D Tiles, …) |
-  | `core/io/` | importers and format readers (COLMAP, LAS/LAZ, PLY, GeoTIFF, GCP/pose CSV, `.websfm` archives) |
+  | `core/io/` | importers and format readers (COLMAP, Metashape, LAS/LAZ, PLY, GeoTIFF, GCP/pose CSV, GeoJSON, KML, GeoPackage, Shapefile, `.websfm` archives) and some writers (E57, the COLMAP database) |
   | `core/lod/` | level-of-detail octrees of big clouds: the build, and the cloud sources the viewer and tools read nodes from (our octree, or a COPC file read in place) |
   | `core/sensors/`, `core/radiometry/` | camera rigs, multispectral band calibration and reflectance |
   | `core/stepEffects/` | the effect lines of the processing dialogs' steps, from the same rules the run applies |
