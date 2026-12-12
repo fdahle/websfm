@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { gcpReadiness, controlReadiness, needWords } from './gcpReadiness.js'
+import { gcpReadiness, controlReadiness } from './gcpReadiness.js'
 import { isGroundControl } from './io/gcp.js'
 import { precisionFromGcp } from './gcpAccuracy.js'
 
@@ -77,7 +77,6 @@ it('counts the control points the georeference can use, and says why the others 
     control: 2,
     notReady: [{ name: 'H', needs: ['z', 'accuracy'], marks: 2 }],
   })
-  expect(needWords(['z', 'accuracy', 'marks'], 1)).toEqual(['no Z', 'no accuracy (σ)', 'marked in 1 of 2 photos'])
 })
 
 it('asks for Georeference while usable GCPs are not in the fit', async () => {

@@ -62,17 +62,6 @@ export function controlReadiness(gcps, opts = {}) {
   return { ready, control, notReady }
 }
 
-// The needs as English words, for log lines and the dialogs whose text is still English
-// (the UI renders them from the catalogue, gcps.need.*).
-const NEED_WORDS = {
-  xy: 'no X/Y',
-  z: 'no Z',
-  accuracy: 'no accuracy (σ)',
-  marks: (n) => `marked in ${n} of 2 photos`,
-}
-export const needWords = (needs, marks = 0) =>
-  needs.map((k) => (typeof NEED_WORDS[k] === 'function' ? NEED_WORDS[k](marks) : NEED_WORDS[k]))
-
 /**
  * Whether the model waits for Georeference to use its GCPs: three or more can be used,
  * and the model is not georeferenced with them (never, by camera positions only, or the

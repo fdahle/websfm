@@ -1,8 +1,11 @@
 // What Georeference ▸ Hold to a reference DEM does (GeoreferenceModal.vue): the tie
 // points over stable ground held to a reference DEM in the bundle adjustment
 // (core/sfm/bundleSession.js runDemAnchoredBundleAdjust, core/sfm/demAnchors.js).
+// Messages from core/i18n/<lang>/georeference.js.
 import { SFM_TUNING } from '../tuning.js'
-import { fmtCount, plural } from './format.js'
+import { msg } from '../i18n/msg.js'
+
+const G = (key, params) => msg(`georeference.${key}`, params)
 
 // s: { sigma (m) }
 // project: { referenceName, referenceSigma (its declared vertical accuracy, m, or null),
@@ -21,34 +24,29 @@ export function demHoldEffects(
     hasMatches = false,
   } = {},
 ) {
-  const ref = referenceName ? `"${referenceName}"` : 'the reference DEM'
-  const frame = gcps >= 3 ? plural(gcps, 'GCP') : plural(poses, 'camera position')
+  const ref = referenceName ? G('hold.named', { name: referenceName }) : G('hold.theReference')
   const why =
     referenceSigma != null && s.sigma === referenceSigma
-      ? ', its declared vertical accuracy'
+      ? 'declared'
       : referenceSigma == null && referenceName
-        ? '; it declares no vertical accuracy'
-        : ''
-  const reference =
-    `Each tie point seen in three or more photos is held to the height of ${ref} there, ±\u00a0${s.sigma}\u00a0m${why} ` +
-    '(or the DEM’s own disagreement with the photos, where larger), ' +
-    'along the vertical only: the photos keep where it lies. ' +
-    `Up to ${fmtCount(SFM_TUNING.demHoldMaxAnchors)} tie points spread over the block, in ` +
-    `${SFM_TUNING.demHoldRounds} rounds, with the focal length and distortion re-estimated; ` +
-    (gcps >= 3
-      ? `the ${frame} place the model on it.`
-      : `the ${frame} place the model on it, its height set between them and the DEM by their accuracies.`)
-  const stable = stableName
-    ? `Only tie points inside "${stableName}" are held: ground that changed stays free.`
-    : `Tie points anywhere on ${ref} are held, except those far from its height. Ground that changed since ` +
-      '(ice, pits, new buildings) is better left out with a layer of stable ground.'
+        ? 'none'
+        : 'other'
+  const reference = G('hold.effect.reference', {
+    ref,
+    sigma: s.sigma,
+    why,
+    anchors: SFM_TUNING.demHoldMaxAnchors,
+    rounds: SFM_TUNING.demHoldRounds,
+    byGcps: String(gcps >= 3),
+    gcps,
+    poses,
+  })
+  const stable = stableName ? G('hold.effect.stableIn', { name: stableName }) : G('hold.effect.stableAll', { ref })
   let blocked = null
-  if (geographic) blocked = 'The project CRS is in degrees: choose a projected CRS in Project Settings.'
-  else if (!hasMatches) blocked = 'Match features first.'
-  else if (gcps < 3 && poses < 3)
-    blocked = 'Needs three or more GCPs or camera positions to place the model on the reference DEM.'
-  else if (!referenceName)
-    blocked = 'Import a reference DEM (Import ▸ Reference DEM / Ortho), or fetch the Copernicus DEM.'
-  else if (!(s.sigma > 0)) blocked = 'The height uncertainty must be above 0.'
+  if (geographic) blocked = G('reason.degrees')
+  else if (!hasMatches) blocked = G('reason.match')
+  else if (gcps < 3 && poses < 3) blocked = G('reason.frame')
+  else if (!referenceName) blocked = G('hold.blocked.noReference')
+  else if (!(s.sigma > 0)) blocked = G('hold.blocked.sigma')
   return { reference, stable, blocked }
 }

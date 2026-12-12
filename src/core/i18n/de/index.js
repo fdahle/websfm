@@ -52,6 +52,8 @@ import contours from './contours.js'
 import clipRaster from './clipRaster.js'
 import terrain from './terrain.js'
 import coregister from './coregister.js'
+import georeference from './georeference.js'
+import productStyle from './productStyle.js'
 import textureMesh from './textureMesh.js'
 import systemInfo from './systemInfo.js'
 import imageMenu from './imageMenu.js'
@@ -115,6 +117,8 @@ export default {
   clipRaster,
   terrain,
   coregister,
+  georeference,
+  productStyle,
   textureMesh,
   systemInfo,
   imageMenu,

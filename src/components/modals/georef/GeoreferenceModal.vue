@@ -17,6 +17,7 @@ import {
 import { crsInfo, ensureProjection, isGeographic, transform } from '../../../core/crs.js'
 import { fetchCopernicusDemAround } from '../../../composables/useCopernicusDem.js'
 import { useLog } from '../../../composables/useLog.js'
+import { t, tx } from '../../../composables/useI18n.js'
 
 // Georeference (Reconstruct ▸ Georeference…): adjust the reconstruction with GCPs, hold
 // it to a reference DEM (F13: both re-run the reconstruction through the Reconstruct
@@ -112,11 +113,11 @@ async function fetchCopDem() {
 
 const fetchReason = computed(() =>
   fetching.value
-    ? 'Fetching…'
+    ? t('georeference.hold.fetching')
     : geographic.value
-      ? 'The project CRS is in degrees: choose a projected CRS in Project Settings.'
+      ? t('georeference.reason.degrees')
       : !props.places.length
-        ? 'Needs camera positions or GCPs to know where to fetch.'
+        ? t('georeference.hold.noPlaces')
         : null,
 )
 
@@ -135,44 +136,43 @@ function run() {
 </script>
 
 <template>
-  <ModalShell title="Georeference" @close="emit('close')">
-    <SettingsGroup title="Source">
-      <SettingsField label="Coordinate system">
-        <span class="readout">{{ source.crs }}</span>
-        <template #hint>The model is fitted into this CRS. Change it in Project Settings.</template>
+  <ModalShell :title="t('georeference.title')" @close="emit('close')">
+    <SettingsGroup :title="t('georeference.source.title')">
+      <SettingsField :label="t('georeference.source.crs')" :hint="t('georeference.source.crsHint')">
+        <span class="readout">{{ tx(source.crs) }}</span>
       </SettingsField>
-      <SettingsField label="Control">
-        <span class="readout">{{ source.control }}</span>
+      <SettingsField :label="t('georeference.source.control')">
+        <span class="readout">{{ tx(source.control) }}</span>
       </SettingsField>
     </SettingsGroup>
 
     <SettingsField>
-      <template #label><FieldHelp op="georeferencing" param="method">Method</FieldHelp></template>
-      <ChoiceCards v-model="mode" :options="methods" class="method-cards" aria-label="Method" />
+      <template #label
+        ><FieldHelp op="georeferencing" param="method">{{ t('georeference.method') }}</FieldHelp></template
+      >
+      <ChoiceCards v-model="mode" :options="methods" class="method-cards" :aria-label="t('georeference.method')" />
     </SettingsField>
 
     <template v-if="mode === 'dem'">
-      <SettingsStep step="1" title="Reference DEM" :effect="hold.reference">
+      <SettingsStep step="1" :title="t('georeference.step.reference')" :effect="hold.reference">
         <SettingsField label-for="hold-ref">
-          <template #label><FieldHelp op="georeferencing" param="holdReference">Reference DEM</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="georeferencing" param="holdReference">{{
+              t('georeference.hold.reference')
+            }}</FieldHelp></template
+          >
           <select
             id="hold-ref"
             v-model="referenceId"
             class="field-select"
             :disabled="!references.length"
-            :title="
-              references.length
-                ? null
-                : 'Import a reference DEM (Import ▸ Reference DEM / Ortho), or fetch the Copernicus DEM below'
-            "
+            :title="references.length ? null : t('georeference.hold.noReference')"
           >
-            <option v-if="!references.length" :value="null">None imported</option>
+            <option v-if="!references.length" :value="null">{{ t('georeference.hold.noneImported') }}</option>
             <option v-for="r in references" :key="r.id" :value="r.id">{{ r.name }}</option>
           </select>
         </SettingsField>
-        <SettingsField
-          hint="Or fetch the free global Copernicus DEM (from TanDEM-X) around the camera positions and GCPs."
-        >
+        <SettingsField :hint="t('georeference.hold.fetchHint')">
           <button
             class="btn"
             type="button"
@@ -180,7 +180,7 @@ function run() {
             :title="fetchReason"
             @click="fetchCopDem"
           >
-            {{ fetching ? 'Fetching the Copernicus DEM…' : 'Copernicus DEM (30 m)' }}
+            {{ fetching ? t('georeference.hold.fetchingCop') : t('georeference.hold.copernicus') }}
           </button>
         </SettingsField>
         <p v-if="fetchError" class="hold-error" role="alert">{{ fetchError }}</p>
@@ -191,34 +191,38 @@ function run() {
               param="holdSigma"
               :value="sigma"
               :default-value="declaredSigma ?? DEM_HOLD_DEFAULTS.sigma"
-              >Height uncertainty (m)</FieldHelp
+              >{{ t('georeference.hold.sigma') }}</FieldHelp
             ></template
           >
           <input id="hold-sigma" v-model.number="sigma" type="number" min="0.05" step="0.1" class="field-input" />
         </SettingsField>
       </SettingsStep>
-      <SettingsStep step="2" title="Stable ground" :effect="hold.stable">
+      <SettingsStep step="2" :title="t('georeference.step.stable')" :effect="hold.stable">
         <SettingsField label-for="hold-stable">
-          <template #label><FieldHelp op="georeferencing" param="holdStable">Stable ground</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="georeferencing" param="holdStable">{{ t('georeference.hold.stable') }}</FieldHelp></template
+          >
           <select id="hold-stable" v-model="stableSetId" class="field-select">
-            <option value="">Everywhere</option>
+            <option value="">{{ t('georeference.hold.everywhere') }}</option>
             <option v-for="l in layers" :key="l.id" :value="l.id">{{ l.name }}</option>
           </select>
         </SettingsField>
       </SettingsStep>
     </template>
-    <SettingsStep v-else step="1" :title="mode === 'adjust' ? 'Adjust and fit' : 'Fit'" :effect="fitEffect" />
+    <SettingsStep
+      v-else
+      step="1"
+      :title="t(mode === 'adjust' ? 'georeference.step.adjust' : 'georeference.step.fit')"
+      :effect="fitEffect"
+    />
 
-    <WarnBox v-if="blocked">{{ blocked }}</WarnBox>
-    <WarnBox v-else-if="mode !== 'transform'">
-      The adjusted sparse model replaces the current one. Depth maps, the computed dense model, DEM, orthophoto and mesh
-      will need to be rebuilt.
-    </WarnBox>
+    <WarnBox v-if="blocked">{{ tx(blocked) }}</WarnBox>
+    <WarnBox v-else-if="mode !== 'transform'">{{ t('georeference.replaces') }}</WarnBox>
 
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button class="btn btn-primary" :disabled="!canRun" :title="blocked" @click="run">
-        {{ mode === 'transform' ? 'Georeference' : 'Continue to adjustment…' }}
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!canRun" :title="tx(blocked) || null" @click="run">
+        {{ t(mode === 'transform' ? 'georeference.run.transform' : 'georeference.run.adjust') }}
       </button>
     </template>
   </ModalShell>

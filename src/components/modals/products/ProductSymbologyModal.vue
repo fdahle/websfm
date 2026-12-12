@@ -14,6 +14,7 @@ import {
   demThumbnailGrid,
 } from '../../../core/products/productStyle.js'
 import { orthoAdjustFilter } from '../../../utils/orthoFilter.js'
+import { t, uiLocale } from '../../../composables/useI18n.js'
 
 // Products ▸ right-click ▸ Symbology… for the computed DEM or orthophoto
 // (core/products/productStyle.js). Display only: the heights / pixels are kept.
@@ -25,6 +26,7 @@ const props = defineProps({ kind: { type: String, required: true }, product: { t
 const emit = defineEmits(['close', 'apply'])
 
 const isDem = computed(() => props.kind === 'dem')
+const which = computed(() => (isDem.value ? 'dem' : 'ortho'))
 const draft = reactive(
   isDem.value ? { ...resolveDemStyle(props.product.style) } : { ...resolveOrthoStyle(props.product.style) },
 )
@@ -44,7 +46,7 @@ const validRange = computed(
 const shownRange = computed(() =>
   draft.range === 'manual' && validRange.value ? [draft.min, draft.max] : [props.product.zMin, props.product.zMax],
 )
-const fmtZ = (v) => (Number.isFinite(v) ? Number(v.toPrecision(6)).toLocaleString() : '—')
+const fmtZ = (v) => (Number.isFinite(v) ? Number(v.toPrecision(6)).toLocaleString(uiLocale()) : '—')
 const unit = computed(() => (props.product.unit && props.product.unit !== 'model' ? props.product.unit : ''))
 
 // DEM: a ≤320 px thumbnail, re-rendered on every change.
@@ -82,10 +84,10 @@ function apply(close = false) {
 </script>
 
 <template>
-  <ModalShell :title="isDem ? 'DEM symbology' : 'Orthophoto symbology'" @close="emit('close')">
+  <ModalShell :title="t(`productStyle.title.${which}`)" @close="emit('close')">
     <div class="heading">
-      <strong>{{ product.name || (isDem ? 'DEM' : 'Orthophoto') }}</strong>
-      <span>{{ product.width.toLocaleString() }} × {{ product.height.toLocaleString() }} px</span>
+      <strong>{{ product.name || t(`productStyle.name.${which}`) }}</strong>
+      <span>{{ t('productStyle.size', { w: product.width, h: product.height }) }}</span>
     </div>
 
     <div class="preview-box" :class="{ checker: !isDem }">
@@ -100,9 +102,9 @@ function apply(close = false) {
     </div>
 
     <template v-if="isDem">
-      <SettingsField label="Colour ramp" label-for="dem-style-ramp">
+      <SettingsField :label="t('cloudStyle.ramp')" label-for="dem-style-ramp">
         <select id="dem-style-ramp" v-model="draft.ramp" class="field-input field-select">
-          <option v-for="r in DEM_RAMPS" :key="r.value" :value="r.value">{{ r.label }}</option>
+          <option v-for="r in DEM_RAMPS" :key="r.value" :value="r.value">{{ t(`cloudStyle.ramps.${r.value}`) }}</option>
         </select>
       </SettingsField>
       <div class="ramp" :style="{ background: rampCss(draft.ramp) }"></div>
@@ -110,29 +112,35 @@ function apply(close = false) {
         <span>{{ fmtZ(shownRange[0]) }} {{ unit }}</span
         ><span>{{ fmtZ(shownRange[1]) }} {{ unit }}</span>
       </div>
-      <SettingsField label="Height range" label-for="dem-style-range">
+      <SettingsField :label="t('productStyle.heightRange')" label-for="dem-style-range">
         <select id="dem-style-range" v-model="draft.range" class="field-input field-select">
-          <option value="auto">Automatic (DEM min–max)</option>
-          <option value="manual">Manual</option>
+          <option value="auto">{{ t('productStyle.auto') }}</option>
+          <option value="manual">{{ t('productStyle.manual') }}</option>
         </select>
       </SettingsField>
       <div v-if="draft.range === 'manual'" class="range-inputs">
-        <SettingsField label="Minimum" label-for="dem-style-min"
+        <SettingsField :label="t('productStyle.min')" label-for="dem-style-min"
           ><input id="dem-style-min" v-model.number="draft.min" type="number" step="any" class="field-input"
         /></SettingsField>
-        <SettingsField label="Maximum" label-for="dem-style-max"
+        <SettingsField :label="t('productStyle.max')" label-for="dem-style-max"
           ><input id="dem-style-max" v-model.number="draft.max" type="number" step="any" class="field-input"
         /></SettingsField>
       </div>
-      <p v-if="!validRange" class="error">Maximum must be greater than minimum.</p>
+      <p v-if="!validRange" class="error">{{ t('productStyle.badRange') }}</p>
       <p v-else-if="draft.range === 'manual'" class="field-hint">
-        Heights outside the range take the ramp's end colours.
+        {{ t('productStyle.outside') }}
       </p>
-      <label class="checkbox-row"><input v-model="draft.hillshade" type="checkbox" class="checkbox" /> Hillshade</label>
+      <label class="checkbox-row"
+        ><input v-model="draft.hillshade" type="checkbox" class="checkbox" /> {{ t('productStyle.hillshade') }}</label
+      >
     </template>
 
     <template v-else>
-      <SettingsField label="Brightness" label-for="ortho-style-brightness" :unit="pct(draft.brightness)">
+      <SettingsField
+        :label="t('productStyle.brightness')"
+        label-for="ortho-style-brightness"
+        :unit="pct(draft.brightness)"
+      >
         <input
           id="ortho-style-brightness"
           v-model.number="draft.brightness"
@@ -143,7 +151,7 @@ function apply(close = false) {
           class="field-input range"
         />
       </SettingsField>
-      <SettingsField label="Contrast" label-for="ortho-style-contrast" :unit="pct(draft.contrast)">
+      <SettingsField :label="t('productStyle.contrast')" label-for="ortho-style-contrast" :unit="pct(draft.contrast)">
         <input
           id="ortho-style-contrast"
           v-model.number="draft.contrast"
@@ -154,7 +162,7 @@ function apply(close = false) {
           class="field-input range"
         />
       </SettingsField>
-      <SettingsField label="Gamma" label-for="ortho-style-gamma" :unit="draft.gamma.toFixed(2)">
+      <SettingsField :label="t('productStyle.gamma')" label-for="ortho-style-gamma" :unit="draft.gamma.toFixed(2)">
         <input
           id="ortho-style-gamma"
           v-model.number="draft.gamma"
@@ -165,32 +173,29 @@ function apply(close = false) {
           class="field-input range"
         />
       </SettingsField>
-      <p class="field-hint">Above 1 brightens midtones; 1 leaves them unchanged.</p>
+      <p class="field-hint">{{ t('productStyle.gammaHint') }}</p>
     </template>
 
-    <p class="field-hint">
-      Changes the display only. Exports and value readouts use the original {{ isDem ? 'heights' : 'pixels'
-      }}{{ isDem ? '; the hillshade PNG export uses this styling' : '' }}.
-    </p>
+    <p class="field-hint">{{ t(`productStyle.displayOnly.${which}`) }}</p>
 
     <template #footer>
-      <button class="btn reset" @click="reset">Reset</button>
-      <button class="btn" @click="emit('close')">Cancel</button>
+      <button class="btn reset" @click="reset">{{ t('productStyle.reset') }}</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button
         class="btn"
         :disabled="!validRange"
-        :title="validRange ? null : 'Set a valid range: the maximum must be above the minimum'"
+        :title="validRange ? null : t('productStyle.badRangeTip')"
         @click="apply()"
       >
-        Apply
+        {{ t('productStyle.apply') }}
       </button>
       <button
         class="btn btn-primary"
         :disabled="!validRange"
-        :title="validRange ? null : 'Set a valid range: the maximum must be above the minimum'"
+        :title="validRange ? null : t('productStyle.badRangeTip')"
         @click="apply(true)"
       >
-        OK
+        {{ t('productStyle.ok') }}
       </button>
     </template>
   </ModalShell>

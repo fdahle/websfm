@@ -1,11 +1,20 @@
 import { describe, it, expect } from 'vitest'
-import { georeferenceReasons, georeferenceMethods, georeferenceSource, georeferenceFitEffect } from './georeference.js'
+import * as G from './georeference.js'
+import { render, renderAll } from '../i18n/index.js'
+
+// The messages as English, as the dialog shows them (null stays empty).
+const georeferenceReasons = (p) => renderAll(G.georeferenceReasons(p))
+const georeferenceMethods = (p) =>
+  G.georeferenceMethods(p).map((c) => ({ ...c, ...renderAll({ label: c.label, blurb: c.blurb, reason: c.reason }) }))
+const georeferenceSource = (p) => renderAll(G.georeferenceSource(p))
+const georeferenceFitEffect = (mode, p) => render(G.georeferenceFitEffect(mode, p))
 
 const ready = { hasMatches: true, gcps: 5, poses: 40, adjustReady: true, transformReady: true }
 
 describe('georeferenceReasons', () => {
   it('lets every method run with enough control', () => {
-    expect(georeferenceReasons(ready)).toEqual({ adjust: null, dem: null, transform: null })
+    expect(georeferenceReasons(ready)).toEqual({ adjust: '', dem: '', transform: '' })
+    expect(G.georeferenceReasons(ready)).toEqual({ adjust: null, dem: null, transform: null })
   })
   it('says why each method cannot run', () => {
     const deg = georeferenceReasons({ ...ready, geographic: true })
@@ -15,7 +24,7 @@ describe('georeferenceReasons', () => {
     const unmatched = georeferenceReasons({ ...ready, hasMatches: false })
     expect(unmatched.adjust).toMatch(/Match features/)
     expect(unmatched.dem).toMatch(/Match features/)
-    expect(unmatched.transform).toBeNull()
+    expect(unmatched.transform).toBe('')
     expect(georeferenceReasons({ ...ready, adjustReady: false }).adjust).toMatch(/two aligned photos\.$/)
     // It names what the first point that cannot be used lacks.
     const notReady = [
@@ -23,7 +32,7 @@ describe('georeferenceReasons', () => {
       { name: 'GCP 2', needs: ['marks'], marks: 1 },
     ]
     expect(georeferenceReasons({ ...ready, adjustReady: false, notReady }).adjust).toMatch(
-      /two aligned photos\. “GCP 1”: no Z, no accuracy \(σ\) \(1 more not ready\)\.$/,
+      /two aligned photos\. “GCP 1”: no Z and no accuracy \(σ\) \(1 more not ready\)\.$/,
     )
     expect(georeferenceReasons({ ...ready, gcps: 2, poses: 2 }).dem).toMatch(/three or more/)
     expect(georeferenceReasons({ ...ready, transformReady: false }).transform).toMatch(/sparse model/)
@@ -35,7 +44,8 @@ describe('georeferenceMethods', () => {
     const cards = georeferenceMethods({ ...ready, adjustReady: false })
     expect(cards.map((c) => c.id)).toEqual(['adjust', 'dem', 'transform'])
     expect(cards[0]).toMatchObject({ disabled: true, reason: expect.stringMatching(/GCPs/) })
-    expect(cards[2]).toMatchObject({ disabled: false, reason: null })
+    expect(cards[2]).toMatchObject({ disabled: false, reason: '' })
+    expect(cards[0].label).toBe('Adjust with GCPs')
   })
 })
 

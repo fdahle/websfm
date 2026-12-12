@@ -1,12 +1,16 @@
 <script setup>
 import { computed, reactive, watch } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
-import { pluralize } from '../../../core/textFormat.js'
+import { t } from '../../../composables/useI18n.js'
 
 const props = defineProps({ session: { type: Object, required: true } })
 const emit = defineEmits(['close', 'run'])
 const db = computed(() => props.session.database)
-const title = computed(() => (props.session.format ? `Import from ${props.session.format}` : 'Import SfM data'))
+const title = computed(() =>
+  props.session.format
+    ? t('importSfm.interop.title', { format: props.session.format })
+    : t('importSfm.interop.titleAny'),
+)
 const ready = computed(() => props.session.status === 'ready')
 // What the file holds decides the defaults. The dialog opens while the file is still
 // being read, so they are set again once it is (they were all off before).
@@ -37,42 +41,47 @@ const canImport = computed(
     ready.value &&
     (options.images || options.calibration || options.features || options.matches || options.modelIds.length),
 )
+const I = (key, params) => t(`importSfm.interop.${key}`, params)
+// Why the descriptors cannot be imported, or null.
+const descriptorsReason = computed(() =>
+  !options.features ? I('descriptorsNeedKeypoints') : !db.value?.hasDescriptors ? I('noDescriptors') : null,
+)
 const importReason = computed(() =>
-  canImport.value ? null : !ready.value ? 'Still reading the file' : 'Choose something to import',
+  canImport.value ? null : !ready.value ? t('importSfm.interop.stillReading') : t('importSfm.interop.chooseSomething'),
 )
 </script>
 
 <template>
   <ModalShell :title="title" @close="emit('close')">
-    <div v-if="session.status === 'inspecting'" class="notice">Inspecting {{ session.sourceName }}…</div>
+    <div v-if="session.status === 'inspecting'" class="notice">{{ I('inspecting', { name: session.sourceName }) }}</div>
     <div v-else-if="session.status === 'error'" class="notice error">{{ session.error }}</div>
     <template v-else>
       <div class="source-head">
         <div>
           <strong>{{ session.format }}</strong><span>{{ session.sourceName }}</span>
         </div>
-        <span v-if="db">{{ (db.bytes / 1048576).toFixed(1) }} MB database</span>
+        <span v-if="db">{{ I('databaseSize', { mb: db.bytes / 1048576 }) }}</span>
       </div>
 
       <div class="stats">
         <div>
           <strong>{{ session.counts.externalImages }}</strong><span>{{
-            db ? 'database images' : 'source cameras'
+            I(db ? 'stat.databaseImages' : 'stat.sourceCameras')
           }}</span>
         </div>
         <div>
-          <strong>{{ session.counts.matchedImages }}</strong><span>already matched</span>
+          <strong>{{ session.counts.matchedImages }}</strong><span>{{ I('stat.matched') }}</span>
         </div>
         <div>
-          <strong>{{ session.counts.bundledImages }}</strong><span>bundled images</span>
+          <strong>{{ session.counts.bundledImages }}</strong><span>{{ I('stat.bundled') }}</span>
         </div>
         <div>
-          <strong>{{ session.models.length }}</strong><span>sparse models</span>
+          <strong>{{ session.models.length }}</strong><span>{{ I('stat.models') }}</span>
         </div>
       </div>
 
       <p v-if="db && !session.models.length" class="hint">
-        A COLMAP database stores cameras and feature relationships, but not image pixels or reconstructed 3D points.
+        {{ I('noModels') }}
       </p>
       <ul v-if="session.warnings.length" class="warnings">
         <li v-for="warning in session.warnings" :key="warning">{{ warning }}</li>
@@ -80,85 +89,69 @@ const importReason = computed(() =>
       <p v-if="session.error" class="notice error">{{ session.error }}</p>
 
       <fieldset v-if="db">
-        <legend>Database contents</legend>
+        <legend>{{ I('database') }}</legend>
         <label
-          ><input v-model="options.calibration" type="checkbox" /> Camera calibration ({{
-            db.cameras.length
-          }}
-          groups)</label
+          ><input v-model="options.calibration" type="checkbox" />
+          {{ I('calibration', { n: db.cameras.length }) }}</label
         >
-        <label><input v-model="options.features" type="checkbox" /> Keypoints ({{ db.features.length }} images)</label>
         <label
-          :title="
-            !options.features
-              ? 'Import the keypoints too: descriptors belong to them'
-              : !db.hasDescriptors
-                ? 'The file has no descriptors WebSfM can use'
-                : null
-          "
-          :class="{ disabled: !options.features || !db.hasDescriptors }"
+          ><input v-model="options.features" type="checkbox" /> {{ I('keypoints', { n: db.features.length }) }}</label
+        >
+        <label :title="descriptorsReason" :class="{ disabled: !options.features || !db.hasDescriptors }"
           ><input
             v-model="options.descriptors"
             type="checkbox"
             :disabled="!options.features || !db.hasDescriptors"
-            :title="
-              !options.features
-                ? 'Import the keypoints too: descriptors belong to them'
-                : !db.hasDescriptors
-                  ? 'The file has no descriptors WebSfM can use'
-                  : null
-            "
+            :title="descriptorsReason"
           />
-          Compatible descriptors</label
+          {{ I('descriptors') }}</label
         >
-        <label
-          :title="options.features ? null : 'Import the keypoints too: matches refer to them'"
-          :class="{ disabled: !options.features }"
+        <label :title="options.features ? null : I('matchesNeedKeypoints')" :class="{ disabled: !options.features }"
           ><input
             v-model="options.matches"
             type="checkbox"
             :disabled="!options.features"
-            :title="options.features ? null : 'Import the keypoints too: matches refer to them'"
+            :title="options.features ? null : I('matchesNeedKeypoints')"
           />
-          Matches (requires the imported keypoint indices)</label
+          {{ I('matches') }}</label
         >
         <div v-if="options.matches" class="inline-options">
-          <label :title="db.hasVerifiedMatches ? null : 'The file has no verified matches'"
+          <label :title="db.hasVerifiedMatches ? null : I('noVerified')"
             ><input
               v-model="options.matchSource"
               type="radio"
               value="verified"
               :disabled="!db.hasVerifiedMatches"
-              :title="db.hasVerifiedMatches ? null : 'The file has no verified matches'"
+              :title="db.hasVerifiedMatches ? null : I('noVerified')"
             />
-            Verified inliers</label
+            {{ I('verified') }}</label
           >
-          <label :title="db.hasRawMatches ? null : 'The file has no raw matches'"
+          <label :title="db.hasRawMatches ? null : I('noRaw')"
             ><input
               v-model="options.matchSource"
               type="radio"
               value="raw"
               :disabled="!db.hasRawMatches"
-              :title="db.hasRawMatches ? null : 'The file has no raw matches'"
+              :title="db.hasRawMatches ? null : I('noRaw')"
             />
-            Raw matches</label
+            {{ I('raw') }}</label
           >
-          <label><input v-model="options.replaceMatches" type="checkbox" /> Replace conflicting pairs</label>
+          <label><input v-model="options.replaceMatches" type="checkbox" /> {{ I('replace') }}</label>
         </div>
       </fieldset>
 
       <fieldset v-if="session.bundledImages.length">
-        <legend>Images</legend>
+        <legend>{{ I('images') }}</legend>
         <label
-          ><input v-model="options.images" type="checkbox" /> Import
-          {{ pluralize(session.bundledImages.length, 'bundled image') }} missing from this project</label
+          ><input v-model="options.images" type="checkbox" />
+          {{ I('importImages', { n: session.bundledImages.length }) }}</label
         >
       </fieldset>
 
       <fieldset v-if="session.models.length">
-        <legend>Sparse reconstructions</legend>
+        <legend>{{ I('models') }}</legend>
         <label
-          :title="model.complete ? null : 'This model is incomplete in the file'"
+          :title="model.complete ? null : I('incompleteTip')"
           v-for="model in session.models"
           :key="model.externalId"
           :class="{ disabled: !model.complete }"
@@ -168,23 +161,23 @@ const importReason = computed(() =>
             type="checkbox"
             :value="model.externalId"
             :disabled="!model.complete"
-            :title="model.complete ? null : 'This model is incomplete in the file'"
+            :title="model.complete ? null : I('incompleteTip')"
           />
-          {{ model.name }} — {{ model.registeredImages }} cameras, {{ model.pointCount }} points
-          <span v-if="!model.complete"> (incomplete)</span>
+          {{ I('model', { name: model.name, cameras: model.registeredImages, points: model.pointCount }) }}
+          <span v-if="!model.complete">{{ I('incomplete') }}</span>
         </label>
       </fieldset>
     </template>
 
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button
         class="btn btn-primary"
         :disabled="!canImport"
         :title="importReason"
         @click="emit('run', { ...options, modelIds: [...options.modelIds] })"
       >
-        {{ session.status === 'importing' ? 'Importing…' : 'Import selected' }}
+        {{ I(session.status === 'importing' ? 'importing' : 'run') }}
       </button>
     </template>
   </ModalShell>

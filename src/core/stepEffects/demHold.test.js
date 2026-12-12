@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { demHoldEffects } from './demHold.js'
+import { demHoldEffects as effects } from './demHold.js'
+import { renderAll } from '../i18n/index.js'
+
+const demHoldEffects = (s, p) => renderAll(effects(s, p))
 
 describe('demHoldEffects', () => {
   const project = { referenceName: 'Copernicus', referenceSigma: 2.4, gcps: 0, poses: 54, hasMatches: true }
@@ -10,7 +13,8 @@ describe('demHoldEffects', () => {
       /the 54 camera positions place the model on it, its height set between them and the DEM/,
     )
     expect(e.stable).toMatch(/anywhere on "Copernicus"/)
-    expect(e.blocked).toBeNull()
+    expect(e.blocked).toBe('')
+    expect(effects({ sigma: 2.4 }, project).blocked).toBeNull()
     const withGcps = demHoldEffects({ sigma: 1 }, { ...project, gcps: 6 }).reference
     expect(withGcps).toMatch(
       /±\s1\sm \(or the DEM’s own disagreement with the photos, where larger\), along.*the 6 GCPs place the model on it\.$/,
