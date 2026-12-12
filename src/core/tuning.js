@@ -1918,6 +1918,14 @@ export const FIND_GCPS_TUNING = {
   // The tile's homography carries the offset, accurate over a few pixels.
   gapGrid: 3,
   gapMaxDistance: 8,
+  // The second search takes at most this many candidates from one tile: one tile is one
+  // local model, and a clump of control from it pulls the block towards that model's error.
+  // Raise it to take more control from a part with few tiles.
+  //
+  // Why: on the Iceland aerial block with edge bands the second search gave 10–20 GCPs in
+  // single tiles (probe 2026-12-03 ga_edge), a few with tens of metres of height residual,
+  // and the checkpoints' mean height error went from +0.15 to +2.9 m.
+  gapPerTile: 3,
   // Each side of the block is searched again too where its outermost gapEdge of the block's
   // size holds no candidate, though the part behind it has control. Lower it to push control
   // closer to the edges, at the cost of a longer search; 0 checks the parts only.

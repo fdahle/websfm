@@ -1525,7 +1525,9 @@ pixels at whatever resolution either was read (`core/io/rasterWindow.js overview
    track, so which parts of a large block end with control is partly chance. A part over
    the block's tracks (1st–99th percentile, `blockExtent`; the cells and edge bands above)
    left without a candidate is searched again within 8 px (`widened`): the tile homography
-   carries the offset. The bands matter because a cell counts as held by control anywhere
+   carries the offset. That pass, over all such parts at once, takes at most 3 candidates from
+   one tile (`gapPerTile`): a tile is one local model, and a dozen GCPs from it carry its
+   error into the block together. The bands matter because a cell counts as held by control anywhere
    in it: control a third of the way in leaves the block beyond it to extrapolation, and a
    GCP-held adjustment lets that part bend, the error growing with the distance from the
    last control. A stable-ground layer keeps only candidates inside it, but a part with none

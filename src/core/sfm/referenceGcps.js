@@ -40,7 +40,7 @@ export function orthoFrame(ortho) {
  * A part of the block (a cell of a `gapGrid` × `gapGrid` grid over its sparse
  * tracks, or a band `gapEdge` deep along a side: blockParts) that holds no candidate
  * after that is searched again with the wider gate `gapMaxDistance`; those candidates
- * carry `widened: true`.
+ * carry `widened: true`, at most `gapPerTile` from any one tile.
  *
  * match: { a, b, tile, residual } native pixel-edge coordinates (ortho a,
  * reference b); tiles[k]: { H, inliers, ratio }; kl/kr: native px per working px.
@@ -65,6 +65,7 @@ export function referenceGcpCandidates({
   gapGrid = FIND_GCPS_TUNING.gapGrid,
   gapMaxDistance = FIND_GCPS_TUNING.gapMaxDistance,
   gapEdge = FIND_GCPS_TUNING.gapEdge,
+  gapPerTile = FIND_GCPS_TUNING.gapPerTile,
 }) {
   const frame = orthoFrame(ortho)
   const imageByUuid = new Map(images.map((image) => [image.uuid, image]))
@@ -87,10 +88,15 @@ export function referenceGcpCandidates({
     used = new Set(),
     declined = []
   const sorted = [...matches].sort((p, q) => p.residual - q.residual)
+  // Widened candidates each tile has given: one tile's homography is one model, so its
+  // matches near tracks in an empty part would otherwise all come in, a clump that pulls
+  // the adjustment towards that tile's error. The best by residual come first.
+  const widenedOf = new Map()
   // One pass: each match takes the nearest unused track within `radius` ortho px.
   const collect = (radius, inside = () => true, widened = false) => {
     for (const match of sorted) {
       if (!inside(match.a)) continue
+      if (widened && (widenedOf.get(match.tile) ?? 0) >= gapPerTile) continue
       let nearest = null,
         best = radius ** 2
       for (let dy = -1; dy <= 1; dy++)
@@ -122,6 +128,7 @@ export function referenceGcpCandidates({
       const world = pixelToWorld(reference, ...referencePixel)
       const off = accept && !accept(world.x, world.y)
       if (!off) used.add(nearest.index)
+      if (!off && widened) widenedOf.set(match.tile, (widenedOf.get(match.tile) ?? 0) + 1)
       ;(off ? declined : pool).push({
         pointIndex: nearest.index,
         x: world.x,
@@ -151,8 +158,11 @@ export function referenceGcpCandidates({
   // homography carries the track's offset from the match, accurate over a few pixels.
   const extent = blockExtent(inOrtho),
     within = (gap) => (p) => partHolds(gap, extent, p)
-  if (gapMaxDistance > maxDistance)
-    for (const gap of coverageGaps(pool, extent, gapGrid, gapEdge)) collect(gapMaxDistance * kl, within(gap), true)
+  // One pass over every empty part, the matches best first, so each tile's cap keeps its best.
+  if (gapMaxDistance > maxDistance) {
+    const gaps = coverageGaps(pool, extent, gapGrid, gapEdge)
+    if (gaps.length) collect(gapMaxDistance * kl, (p) => gaps.some((gap) => within(gap)(p)), true)
+  }
   // Parts still empty take what the stable-ground test turned down there, one
   // candidate per track (the same track may have been declined in both passes).
   if (declined.length)

@@ -178,7 +178,9 @@ Build an orthophoto, import a georeferenced reference raster, and open **Reconst
 fine](help:coarse-to-fine): first the whole image within the **Search area**, then
 tile by tile, and proposes sparse points that match a reference feature as control.
 A part of the block that ends without a candidate is searched again, with larger tiles
-and a wider reach, and so is a stretch of its edge whose nearest control lies far inside.
+and a wider reach, and so is a stretch of its edge whose nearest control lies far inside;
+that search takes only a few candidates from each tile, so one tile's local error cannot
+pull the block.
 If a part still has none, the summary and the log name it: control on one side only
 lets the block tilt about it, and the block bends past its last control, so mark a GCP
 there by hand.

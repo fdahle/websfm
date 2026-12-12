@@ -144,6 +144,49 @@ it('searches a part of the block left without control again, with the wider gate
       .map((c) => c.local),
   ).toEqual([[90, 50]])
 })
+it('takes at most a few widened candidates from one tile', () => {
+  // Tracks every 40 px over a 400 px ortho; the west column's matches sit on tracks, the
+  // east's six all come from tile 1, each 3 px from its track (gate 2 px).
+  const records = []
+  for (let y = 20; y < 400; y += 40)
+    for (let x = 20; x < 400; x += 40)
+      records.push({
+        x,
+        y,
+        z: 0,
+        viewsPx: new Map([
+          ['a', [x, y]],
+          ['b', [x + 1, y]],
+        ]),
+      })
+  const f = fixture()
+  const block = {
+    ...f,
+    points: SparsePoints.fromRecords(records),
+    ortho: { ...f.ortho, width: 400, height: 400, originY: 400 },
+    reference: { ...f.reference, width: 400, height: 400 },
+    tiles: [
+      { H: [1, 0, 0, 0, 1, 0, 0, 0, 1], inliers: 30, ratio: 1 },
+      { H: [1, 0, 0, 0, 1, 0, 0, 0, 1], inliers: 30, ratio: 1 },
+    ],
+    matches: [
+      ...[20, 180, 380].map((v) => ({ a: [20, 400 - v], b: [20, 400 - v], tile: 0, residual: 0.1 })),
+      ...[20, 100, 180, 260, 340, 60].map((v, i) => ({
+        a: [i < 5 ? 337 : 377, 400 - v],
+        b: [i < 5 ? 337 : 377, 400 - v],
+        tile: 1,
+        residual: [0.1, 0.11, 0.12, 0.13, 0.14, 0.15][i],
+      })),
+    ],
+  }
+  const all = referenceGcpCandidates({ ...block, gapPerTile: Infinity, limit: 100 }).filter((c) => c.widened)
+  expect(all).toHaveLength(6)
+  const capped = referenceGcpCandidates({ ...block, gapPerTile: 3, limit: 100 }).filter((c) => c.widened)
+  expect(capped).toHaveLength(3)
+  expect(capped.every((c) => c.tile === 1)).toBe(true)
+  // The tile's best: the three smallest residuals.
+  expect(capped.map((c) => c.residual).sort()).toEqual([0.1, 0.11, 0.12])
+})
 it('searches the edge of the block again where its control stops short of it', () => {
   const f = gridBlock()
   // Control in every part of the block, the east third's only at its inner edge (u 70 of
