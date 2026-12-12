@@ -86,11 +86,28 @@ test('Sparse Model, Depth Maps, Dense Cloud and DEM run from their dialogs with 
   await expect.poll(() => lastCall(page, 'reconstruct').then((c) => c?.baIterations)).toBe(12)
   await succeeded(page, /^Sparse model: /)
 
+  // A Depth Maps flag (Debug ▸ Flags / `set depth.…`) reaches the workers: at the default
+  // coarsest side (600 px) a 320 px map runs one pyramid level, at 40 px four.
+  const setCoarse = (v) =>
+    page.evaluate(async (value) => {
+      const { setTuningOverride } = await import('/src/stores/tuningOverrides.js')
+      setTuningOverride('depth', ['coarseLong'], value ?? undefined)
+    }, v)
+  await setCoarse(40)
   dialog = await openFromRibbon(page, 'Depth Maps', 'Build Depth Maps')
   await dialog.locator('#maxDim').fill('320')
   await dialog.getByRole('button', { name: 'Build Depth Maps' }).click()
   await expect.poll(() => lastCall(page, 'computeDepthMaps').then((c) => c?.maxDim)).toBe(320)
   await succeeded(page, /depth maps?/i)
+  await setCoarse(null)
+  const depthLog = await page.evaluate(async () => {
+    const { useLog } = await import('/src/composables/useLog.js')
+    return useLog().entries.value.map((e) => e.message ?? '')
+  })
+  expect(depthLog.some((m) => /Changed flags in effect \(depth\): coarseLong=40/.test(m))).toBe(true)
+  const levels = depthLog.map((m) => /Coarse-to-fine (\d+) levels/.exec(m)?.[1]).filter(Boolean)
+  expect(levels.length).toBeGreaterThan(0)
+  expect(levels.every((n) => Number(n) >= 3)).toBe(true)
 
   dialog = await openFromRibbon(page, 'Dense Model', 'Build Dense Cloud')
   await dialog.locator('#step').fill('2')

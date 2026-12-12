@@ -1295,7 +1295,12 @@ export const DENSE_TUNING = {
   //
   // core/runJournal.js. (A run's `_journalMs` setting overrides it; the tests use 0.)
   journalIntervalMs: 5000,
-  coarseLong: 600, // longest-side px at the coarsest pyramid level (sets level count)
+  // The long side (px) of the coarsest pyramid level depth maps start from; the run adds
+  // levels up to the working resolution. Lower adds levels: a coarser start that can help
+  // large plain surfaces, at a little more time.
+  //
+  // depthMap.js pyramidLevelCount.
+  coarseLong: 600,
   // Side of a depth-map tile, in working pixels, when a map is too large for one pass on
   // the GPU or the CPU. Larger tiles run fewer passes and share less overlap; smaller ones
   // need less GPU memory per pass.
@@ -1309,10 +1314,11 @@ export const DENSE_TUNING = {
   //
   // depthMap.js tilingOf; the window radius is at most 5 px.
   depthTileOverlap: 64,
-  // Bilateral-weighted NCC in PatchMatch, σc in grey levels; 0 = plain NCC. COLMAP uses 0.2
-  // of the range (51). Narrower weights favour accuracy over completeness.
+  // How much the matching window weighs pixels of a different grey level from the centre
+  // (σ in grey levels; 0 weighs all alike). Lower favours accuracy at edges over
+  // completeness; COLMAP uses 51.
   //
-  // mvs.rs Bilateral. ETH3D six scenes, F1 @2 cm (approximate
+  // mvs.rs Bilateral (bilateral-weighted NCC). ETH3D six scenes, F1 @2 cm (approximate
   // scorer): plain 52.6, 51 53.2, 25 53.5, 12 53.3, 6 52.3 (narrower: more accuracy, less
   // completeness); official evaluator plain 56.4 → 25 57.1. 25 better than
   // plain on every scene. Aukerman 42 unchanged (roughness, points −0.4 %); GPU time
@@ -1333,12 +1339,17 @@ export const DENSE_TUNING = {
   // The store resolves DEPTHMAP_DEFAULTS.method.
   planarPrior: false,
   priorGrid: 5,
-  priorMaxCost: 0.1,
   priorAlpha: 0.18,
   priorGamma: 0.5,
   priorSigNDeg: 5,
-  priorIterations: 3,
   priorPerturbStart: 0.125,
+  // Full method: the matching cost under which a pixel of the first pass anchors the
+  // planar prior. Lower takes fewer, surer anchors; higher fills more plain surface and
+  // can carry a wrong plane further.
+  priorMaxCost: 0.1,
+  // Full method: the sweeps run again with the planar prior in the cost. More fills plain
+  // surfaces a little better; each costs about one sweep.
+  priorIterations: 3,
   // The geometric-consistency pass: ACMP's λ 0.1, cap 5 px, 2 sweeps from the saved
   // first-pass maps; the worker keeps the last geomDepthCache neighbour depth planes it
   // read, so fewer reads at more memory.
@@ -1356,7 +1367,10 @@ export const DENSE_TUNING = {
   // evaluator, GPU, ACMH): 7×7 step 1 63.4; radius 5 step 2 61.9, radius 4 step 2 62.1,
   // both ~30 % faster — a speed knob, not a default.
   windowStep: 1,
-  minAngleDeg: 3, // source-view triangulation angle floor (too small = degenerate)
+  // The smallest angle (degrees) between a photo's rays and a candidate source photo's for
+  // that source to be used. Higher leaves out near-duplicate views, whose depth is noisy;
+  // too high leaves a photo few sources.
+  minAngleDeg: 3,
   maxAngleDeg: 60, // …and ceiling (too wide = poor photo-consistency)
   consistencyPx: 2, // fusion reprojection agreement threshold (px)
   // The cross-view filter's expected cost per depth-map pixel (µs), weighed against the

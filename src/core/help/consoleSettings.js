@@ -8,8 +8,14 @@
 // dialog lie about what runs. Each group lists where its overrides take effect: the
 // settings of that run are merged with them on the main thread, before the worker.
 
-import { SFM_TUNING, MATCH_TUNING, SIFT_TUNING, MESH_TUNING } from '../tuning.js'
-import { RECONSTRUCT_DEFAULTS, MATCH_DEFAULTS, DETECT_SIFT_DEFAULTS, MESH_DEFAULTS } from '../defaults.user.js'
+import { SFM_TUNING, MATCH_TUNING, SIFT_TUNING, MESH_TUNING, DENSE_TUNING } from '../tuning.js'
+import {
+  RECONSTRUCT_DEFAULTS,
+  MATCH_DEFAULTS,
+  DETECT_SIFT_DEFAULTS,
+  MESH_DEFAULTS,
+  DEPTHMAP_DEFAULTS,
+} from '../defaults.user.js'
 
 // `exportName`: the object's name in tuning.js, where core/tuningHelp.js finds each
 // knob's comment; `logSource`: the area a flag edited by hand is logged under; `keys`:
@@ -61,6 +67,20 @@ export const TUNING_GROUPS = {
       'tileHeapBytes',
       'tileOverlapCells',
     ],
+  },
+  depth: {
+    defaults: DENSE_TUNING,
+    exportName: 'DENSE_TUNING',
+    dialog: DEPTHMAP_DEFAULTS,
+    dialogName: 'Depth Maps',
+    appliesTo: 'the next Depth Maps run',
+    logSource: 'Dense',
+    // The knobs core/dense/depthMap.js reads from the run's settings (numOpt(settings.…)),
+    // the same on the GPU and the CPU; being in the settings, they are in the key that
+    // decides which saved maps a run keeps (depthReuse.js), so a changed flag computes the
+    // maps again. The rest of DENSE_TUNING is read straight from tuning.js (fusion, the
+    // filter, the GPU timing) or under another name (geomMaxPx is the pass's geomMax).
+    keys: ['coarseLong', 'bilateralSigmaColor', 'windowStep', 'minAngleDeg', 'priorMaxCost', 'priorIterations'],
   },
 }
 

@@ -45,6 +45,7 @@ import {
 } from '../../core/dense/memBudget.js'
 import { contiguousChunks, depthWorkerCount, mergeDepthSummaries } from '../../core/dense/depthSplit.js'
 import { DENSE_TUNING } from '../../core/tuning.js'
+import { applyTuningOverrides } from '../tuningOverrides.js'
 import { pluralize } from '../../core/textFormat.js'
 import { canContinue, journalKey, journalSettings, journalWriter, startJournal } from '../../core/runJournal.js'
 import { depthMapsKey, depthRunShape, reusableDepthMaps, depthCameraKey } from '../../core/dense/depthReuse.js'
@@ -140,6 +141,10 @@ export function createDepthRun({
   // crash ends the run.
   async function computeDepthMaps(settings = {}, onProgress, { resume = null, continued = false } = {}) {
     const tRun = performance.now()
+    // Debug ▸ Flags / `set depth.…` (consoleSettings.js): merged into the settings, so they
+    // reach the workers and the keys of the journal and of the kept maps. A continued run
+    // carries them already.
+    if (!continued) settings = applyTuningOverrides('depth', { ...settings }, (m) => log(m, 'warn', 'Dense'))
     const cloud = mainSparseCloud.value
     if (!cloud || cloud.cameras.size < 2) {
       log('Build a sparse model with 2 or more cameras first', 'warn', 'Dense')

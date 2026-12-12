@@ -275,7 +275,7 @@ describe('set', () => {
     runConsoleLine('set sfm.minPnpRatio 2', env)
     expect(last(env)[1]).toMatch(/^Unknown key sfm.minPnpRatio/)
     runConsoleLine('set dense.x 1', env)
-    expect(last(env)[1]).toMatch(/settable groups: sfm, detect, match, mesh/)
+    expect(last(env)[1]).toMatch(/settable groups: sfm, detect, match, mesh, depth/)
     runConsoleLine('set sfm.baSolver 3', env)
     expect(last(env)[1]).toMatch(/is a group of settings/)
   })
@@ -308,6 +308,45 @@ describe('set', () => {
     for (const k of TUNING_GROUPS.mesh.keys) expect(mesh, k).toMatch(new RegExp(`cfg\\.${k}\\b`))
     const run = readFileSync(new URL('../../stores/reconstruction/meshRun.js', import.meta.url), 'utf8')
     expect(run).toMatch(/applyTuningOverrides\('mesh'/)
+  })
+
+  it('sets only the depth-map knobs the run reads from its settings', () => {
+    expect(tuningKeys('depth')).toEqual([
+      'depth.coarseLong',
+      'depth.bilateralSigmaColor',
+      'depth.priorMaxCost',
+      'depth.priorIterations',
+      'depth.windowStep',
+      'depth.minAngleDeg',
+    ])
+    expect(parseTuningKey('depth.windowStep')).toMatchObject({ group: 'depth', path: ['windowStep'], def: 1 })
+    // Read straight from tuning.js by the fusion, or under another name: refused, not ignored.
+    expect(parseTuningKey('depth.fuseMaxViews').error).toMatch(
+      /cannot be set here: the Depth Maps run does not take it/,
+    )
+    expect(parseTuningKey('depth.geomMaxPx').error).toMatch(/cannot be set here/)
+    // A dialog setting stays the dialog's.
+    expect(parseTuningKey('depth.maxSources').error).toMatch(/is a Depth Maps dialog setting/)
+    const env = fakeEnv()
+    runConsoleLine('set depth.windowStep 2', env)
+    expect(last(env)[0]).not.toBe('error')
+  })
+
+  it('lists depth knobs that core reads from the run settings, which the run merges the flags into', () => {
+    // depthMap.js reads each as numOpt(settings.<key>, DENSE_TUNING.<key>) for both
+    // backends; the worker hands it on (workers/ops/dense.js); the store merges the flags
+    // into the settings before the journal and the kept maps' key. Any side changing fails.
+    const core = readFileSync(new URL('../dense/depthMap.js', import.meta.url), 'utf8')
+    for (const k of TUNING_GROUPS.depth.keys)
+      expect(core, k).toMatch(new RegExp(`numOpt\\(settings\\.${k}, DENSE_TUNING\\.${k}\\b`))
+    const worker = readFileSync(new URL('../../workers/ops/dense.js', import.meta.url), 'utf8')
+    for (const k of ['bilateralSigmaColor', 'windowStep', 'priorMaxCost', 'priorIterations'])
+      expect(worker, k).toMatch(new RegExp(`${k}: settings\\.${k}\\b`))
+    expect(worker).toMatch(/depthMapSettings\(settings\)|minAngleDeg,/)
+    const run = readFileSync(new URL('../../stores/reconstruction/depthRun.js', import.meta.url), 'utf8')
+    const merge = run.indexOf("applyTuningOverrides('depth'")
+    expect(merge).toBeGreaterThan(0)
+    expect(merge).toBeLessThan(run.indexOf('const requested = journalSettings'))
   })
 })
 
@@ -468,9 +507,7 @@ describe('consoleSettings', () => {
   const byKeyOf = (entries, key) => entries.find((e) => e.key === key)
   it('lists every knob with its type, and what was changed', () => {
     const entries = tuningEntries()
-    expect(entries.length).toBe(
-      tuningKeys('sfm').length + tuningKeys('detect').length + tuningKeys('match').length + tuningKeys('mesh').length,
-    )
+    expect(entries.length).toBe(Object.keys(TUNING_GROUPS).reduce((n, g) => n + tuningKeys(g).length, 0))
     expect(byKeyOf(entries, 'detect.siftSubpixel')).toMatchObject({ type: 'boolean', def: true, group: 'detect' })
     expect(byKeyOf(entries, 'detect.siftCapRule').type).toBe('choice')
     const byKey = Object.fromEntries(entries.map((e) => [e.key, e]))

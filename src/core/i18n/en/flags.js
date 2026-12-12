@@ -13,7 +13,13 @@ export default {
   search: { placeholder: 'Search names and help…', label: 'Search the flags' },
   tree: {
     label: 'Groups',
-    group: { sfm: 'Sparse Model', detect: 'Detect Features', match: 'Match Features', mesh: 'Mesh' },
+    group: {
+      sfm: 'Sparse Model',
+      detect: 'Detect Features',
+      match: 'Match Features',
+      mesh: 'Mesh',
+      depth: 'Depth Maps',
+    },
     other: 'Other',
     changedTip: '{n, plural, one {# flag changed} other {# flags changed}} here',
   },

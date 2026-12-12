@@ -92,7 +92,10 @@ Sparse Model run. `sfm` holds the reconstruction values (Debug ▸ Flags lists t
 including the [bundle adjustment](help:bundle-adjustment) solver under
 `sfm.baSolver.…`), `detect` the feature detection values, `match` the matching ones and
 `mesh` the Mesh values the run takes from its settings (the tile size, the input thinning,
-hole refill and stray points), applied to the next Mesh run. `set sfm` lists the keys and their
+hole refill and stray points), applied to the next Mesh run, and `depth` the [depth map](help:depth-map)
+values the run takes from its settings (the coarsest pyramid level, the window weights and
+step, the smallest source angle, the planar prior's anchors and sweeps); a run with a
+changed one computes its maps again instead of keeping saved ones. `set sfm` lists the keys and their
 values, `set` alone lists what you changed, `set sfm.minPnpInlierRatio default`
 puts one back and `set default` puts back all of them. The value must have the
 default's type (a number, true or false, or text), and a value with a fixed set of

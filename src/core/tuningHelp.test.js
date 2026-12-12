@@ -188,7 +188,7 @@ describe('tuning.js as it is', () => {
   const shown = new Set(Object.values(TUNING_GROUPS).map((g) => g.exportName))
   const unshown = Object.keys(parsed).filter((name) => !shown.has(name))
   it('reads the groups the dialog does not show', () => {
-    expect(unshown).toContain('DENSE_TUNING')
+    expect(unshown).toContain('RASTER_TUNING')
     expect(unshown).toContain('TEXTURE_TUNING')
   })
   for (const exportName of unshown) {
