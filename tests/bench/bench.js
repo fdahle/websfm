@@ -1744,10 +1744,12 @@ window.bench = {
       return out
     }
     const t0 = performance.now()
+    // The machine budget, as the dialog passes it: it decides how many scans decode at once.
     const r = await images.detectFiducialsForSensor({
       sensor,
       settings: { ...FIDUCIAL_SPOT_DEFAULTS, positions, generateMasks: frameMask, overwrite: true },
       overwrite: true,
+      memBudgetBytes: useComputeSettings().memBudgetBytes.value,
     })
     out.seconds = (performance.now() - t0) / 1000
     out.applied = r?.applied ?? null
