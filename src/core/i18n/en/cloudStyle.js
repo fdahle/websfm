@@ -1,5 +1,6 @@
 // A cloud's or mesh's Symbology… (components/modals/cloud/CloudSymbologyModal.vue). The field
-// and class names come from core/products/cloudStyle.js, which the 3D legend shares.
+// and class names (field.*, class.*) are what core/products/cloudStyle.js returns, which the
+// 3D legend shares.
 export default {
   title: 'Point cloud symbology',
   count:
@@ -39,4 +40,56 @@ export default {
   hint: 'Only fields stored in this cloud are listed. Styling changes its display; original point values are preserved.',
   apply: 'Apply',
   ok: 'OK',
+  // Colour by: the fields (core/products/cloudStyle.js styleFields), shared with the 3D legend.
+  field: {
+    texture: 'Texture',
+    rgb: 'RGB',
+    single: 'Single colour',
+    elevation: 'Elevation (Z)',
+    x: 'X coordinate',
+    y: 'Y coordinate',
+    intensity: 'Intensity',
+    classification: 'Classification',
+    returnNumber: 'Return number',
+    numberOfReturns: 'Number of returns',
+    scanAngle: 'Scan angle (°)',
+    pointSourceId: 'Point source ID',
+    userData: 'User data',
+    synthetic: 'Synthetic',
+    keyPoint: 'Key point',
+    withheld: 'Withheld',
+    overlap: 'Overlap',
+    scannerChannel: 'Scanner channel',
+    gpsTime: 'GPS time',
+    nir: 'Near infrared',
+    scanDirection: 'Scan direction',
+    edgeOfFlightLine: 'Edge of flight line',
+  },
+  // The LAS classes (ASPRS), as the legend and the class lists name them.
+  class: {
+    0: 'Never classified',
+    1: 'Unclassified',
+    2: 'Ground',
+    3: 'Low vegetation',
+    4: 'Medium vegetation',
+    5: 'High vegetation',
+    6: 'Building',
+    7: 'Low noise',
+    8: 'Reserved / model key point',
+    9: 'Water',
+    10: 'Rail',
+    11: 'Road surface',
+    12: 'Reserved / overlap',
+    13: 'Wire guard',
+    14: 'Wire conductor',
+    15: 'Transmission tower',
+    16: 'Wire connector',
+    17: 'Bridge deck',
+    18: 'High noise',
+    19: 'Overhead structure',
+    20: 'Ignored ground',
+    21: 'Snow',
+    22: 'Temporal exclusion',
+  },
+  classN: 'Class {n}',
 }

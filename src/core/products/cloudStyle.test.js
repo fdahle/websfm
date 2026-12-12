@@ -8,7 +8,9 @@ import {
   demPointClasses,
   demClassesLabel,
   lasClassName,
+  lasClassMessage,
 } from './cloudStyle.js'
+import { render } from '../i18n/index.js'
 import { viewerClipping } from './viewerClipping.js'
 import { cropCloud, mergeClouds, voxelDownsample } from './cloudEdit.js'
 import { serializeCloud, deserializeCloud } from '../../stores/reconstruction/cloudSerde.js'
@@ -167,6 +169,11 @@ describe('shared scales and concise legends', () => {
     const groups = groupCloudLegends(layers)
     expect(groups.map((g) => g.names)).toEqual([['A', 'B'], ['C']])
     expect(groups[0].legend.entries.map((e) => e.value)).toEqual([2, 6])
+    // The names are messages, shown in the user's language.
+    expect(groups[0].legend.entries.map((e) => render(e.label))).toEqual(['Ground', 'Building'])
+    expect(render(groups[0].legend.label)).toBe('Classification')
+    expect(render(lasClassMessage(99))).toBe('Class 99')
+    expect(render(lasClassMessage(5), 'de')).toBe('Hohe Vegetation')
     expect(layers).toEqual(original)
   })
 })

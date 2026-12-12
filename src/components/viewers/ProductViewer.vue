@@ -16,6 +16,7 @@ import { useExternalStore } from '../../stores/useExternalStore.js'
 import { useProjectsStore } from '../../stores/useProjectsStore.js'
 import GcpToolbar from './GcpToolbar.vue'
 import { useMenuDismiss } from '../../composables/useContextMenu.js'
+import { t } from '../../composables/useI18n.js'
 const GpuRasterCanvas = defineAsyncComponent(() => import('./raster/GpuRasterCanvas.vue'))
 const gpuReady = ref(false)
 // What the tiled canvas draws: an imported raster's own meta, or a computed ortho's
@@ -545,8 +546,7 @@ defineExpose({ fit, zoomBy, measureState, setMeasureTool, toggleSavedMeasurement
 <template>
   <div class="product-viewer">
     <div v-if="frameStatus?.stale" class="frame-banner">
-      Outdated frame — {{ frameStatus.reason }} since this {{ kind === 'ortho' ? 'orthophoto' : 'DEM' }}
-      was built. It still shows the coordinates it was built in; rebuild it to use the current frame.
+      {{ t('productStatus.banner', { reason: frameStatus.reason, kind }) }}
     </div>
     <div
       ref="container"

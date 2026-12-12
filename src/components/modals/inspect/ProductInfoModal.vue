@@ -9,6 +9,7 @@ import { useSensorsStore } from '../../../stores/useSensorsStore.js'
 import { useGcpsStore } from '../../../stores/useGcpsStore.js'
 import { useMatchesStore } from '../../../stores/useMatchesStore.js'
 import { useProjectsStore } from '../../../stores/useProjectsStore.js'
+import { tx } from '../../../composables/useI18n.js'
 import { useAppContext } from '../../../appContext.js'
 import { DISTORTION_MODELS, distortionOf } from '../../../core/sfm/distortion.js'
 import {
@@ -85,7 +86,7 @@ const info = computed(() => {
   if (!record) return null
   const isMain = recon.isMainProduct(record)
   const status = recon.productStatus(record)
-  const ctx = { isMain, outdated: status.outdated ? status.reason : null }
+  const ctx = { isMain, outdated: status.outdated ? tx(status.reason) : null }
   if (cloud.value)
     return cloudInfo(cloud.value, {
       ...ctx,

@@ -1,23 +1,29 @@
 import { RAMPS } from './colormap.js'
+import { msg } from '../i18n/msg.js'
 
-const LABELS = {
-  intensity: 'Intensity',
-  classification: 'Classification',
-  returnNumber: 'Return number',
-  numberOfReturns: 'Number of returns',
-  scanAngle: 'Scan angle (°)',
-  pointSourceId: 'Point source ID',
-  userData: 'User data',
-  synthetic: 'Synthetic',
-  keyPoint: 'Key point',
-  withheld: 'Withheld',
-  overlap: 'Overlap',
-  scannerChannel: 'Scanner channel',
-  gpsTime: 'GPS time',
-  nir: 'Near infrared',
-  scanDirection: 'Scan direction',
-  edgeOfFlightLine: 'Edge of flight line',
-}
+// The LAS attributes with a name in the catalogue (cloudStyle.field.*); another
+// attribute shows its own name.
+const NAMED_ATTRIBUTES = new Set([
+  'intensity',
+  'classification',
+  'returnNumber',
+  'numberOfReturns',
+  'scanAngle',
+  'pointSourceId',
+  'userData',
+  'synthetic',
+  'keyPoint',
+  'withheld',
+  'overlap',
+  'scannerChannel',
+  'gpsTime',
+  'nir',
+  'scanDirection',
+  'edgeOfFlightLine',
+])
+const fieldLabel = (key) => msg(`cloudStyle.field.${key}`)
+// The LAS classes: an English name (for log lines and prose, lasClassName; the screen
+// shows cloudStyle.class.* through lasClassMessage) and a legend colour.
 const CLASSES = {
   0: ['Never classified', '#a7adb6'],
   1: ['Unclassified', '#b8bcc4'],
@@ -43,8 +49,11 @@ const CLASSES = {
   21: ['Snow', '#d9ecf2'],
   22: ['Temporal exclusion', '#ce9aab'],
 }
-/** A LAS class's name ("High vegetation"), or "Class n". */
+/** A LAS class's name in English ("High vegetation"), or "Class n": for logs and prose. */
 export const lasClassName = (code) => CLASSES[code]?.[0] ?? `Class ${code}`
+/** The same as a message, for the screen. */
+export const lasClassMessage = (code) =>
+  CLASSES[code] ? msg(`cloudStyle.class.${code}`) : msg('cloudStyle.classN', { n: code })
 
 /** "high vegetation", "building and high vegetation", "ground, building and …": a class list in prose. */
 export function demClassesLabel(classes) {
@@ -71,13 +80,16 @@ const attributeNames = (cloud) =>
 export const hasTexture = (cloud) => !!(cloud?.uv && cloud?.texture?.pages?.length)
 export function styleFields(cloud) {
   return [
-    ...(hasTexture(cloud) ? [{ value: 'texture', label: 'Texture' }] : []),
-    ...(hasRgb(cloud) ? [{ value: 'rgb', label: 'RGB' }] : []),
-    { value: 'single', label: 'Single colour' },
-    { value: 'elevation', label: 'Elevation (Z)' },
-    { value: 'x', label: 'X coordinate' },
-    { value: 'y', label: 'Y coordinate' },
-    ...attributeNames(cloud).map((name) => ({ value: `attribute:${name}`, label: LABELS[name] || name })),
+    ...(hasTexture(cloud) ? [{ value: 'texture', label: fieldLabel('texture') }] : []),
+    ...(hasRgb(cloud) ? [{ value: 'rgb', label: fieldLabel('rgb') }] : []),
+    { value: 'single', label: fieldLabel('single') },
+    { value: 'elevation', label: fieldLabel('elevation') },
+    { value: 'x', label: fieldLabel('x') },
+    { value: 'y', label: fieldLabel('y') },
+    ...attributeNames(cloud).map((name) => ({
+      value: `attribute:${name}`,
+      label: NAMED_ATTRIBUTES.has(name) ? fieldLabel(name) : name,
+    })),
   ]
 }
 export function resolveCloudStyle(cloud, input = cloud?.style || {}) {
@@ -158,12 +170,12 @@ export function classEntries(cloud, style = {}, classCounts = null) {
   return [...counts]
     .sort((a, b) => a[0] - b[0])
     .map(([value, count]) => {
-      const [label, colour] = CLASSES[value] || [`Class ${value}`, '#9b8dc4']
+      const colour = CLASSES[value]?.[1] ?? '#9b8dc4'
       const override = style.classes?.[value]
       return {
         value,
         count,
-        label,
+        label: lasClassMessage(value),
         colour: /^#[a-f\d]{6}$/i.test(override?.colour) ? override.colour : colour,
         visible: override?.visible !== false,
       }
@@ -263,7 +275,8 @@ export function groupCloudLegends(layers) {
           entries.every(
             (e) =>
               !g.legend.entries.some(
-                (other) => other.value === e.value && (other.colour !== e.colour || other.label !== e.label),
+                // A class's name follows from its value: only a colour can conflict.
+                (other) => other.value === e.value && other.colour !== e.colour,
               ),
           ),
       )

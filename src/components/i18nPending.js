@@ -9,7 +9,6 @@ export const I18N_PENDING = [
   'src/components/controls/SensorTable.vue',
   'src/components/layout/ProjectPicker.vue',
   'src/components/layout/sidebar/GcpsSection.vue',
-  'src/components/layout/sidebar/ProductsSection.vue',
   'src/components/layout/sidebar/ReferenceSection.vue',
   'src/components/modals/app/ProgressModal.vue',
   'src/components/modals/app/WhatsNewModal.vue',

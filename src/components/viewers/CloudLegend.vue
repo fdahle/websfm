@@ -1,5 +1,5 @@
 <script setup>
-import { t } from '../../composables/useI18n.js'
+import { t, tx } from '../../composables/useI18n.js'
 import { computed } from 'vue'
 import { rampCss, groupCloudLegends } from '../../core/products/cloudStyle.js'
 const props = defineProps({ layers: { type: Array, default: () => [] } })
@@ -17,13 +17,13 @@ const number = (value) => Number(value).toLocaleString(undefined, { maximumFract
   >
     <h3>{{ t('view3d.legend.title') }}</h3>
     <section v-for="layer in groups" :key="layer.id">
-      <strong>{{ layer.legend.label }}</strong>
+      <strong>{{ tx(layer.legend.label) }}</strong>
       <div class="legend-label" :title="layer.names.join('\n')">
         {{ layer.names.length === 1 ? layer.names[0] : t('view3d.legend.clouds', { n: layer.names.length }) }}
       </div>
       <template v-if="layer.legend.entries">
         <div v-for="entry in layer.legend.entries.filter((e) => e.visible)" :key="entry.value" class="legend-entry">
-          <i :style="{ background: entry.colour }"></i><span>{{ entry.value }} · {{ entry.label }}</span>
+          <i :style="{ background: entry.colour }"></i><span>{{ entry.value }} · {{ tx(entry.label) }}</span>
         </div>
       </template>
       <template v-else-if="layer.legend.ramp">

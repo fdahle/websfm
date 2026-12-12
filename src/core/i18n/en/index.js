@@ -53,6 +53,7 @@ import clipRaster from './clipRaster.js'
 import terrain from './terrain.js'
 import coregister from './coregister.js'
 import georeference from './georeference.js'
+import productStatus from './productStatus.js'
 import productStyle from './productStyle.js'
 import textureMesh from './textureMesh.js'
 import systemInfo from './systemInfo.js'
@@ -118,6 +119,7 @@ export default {
   terrain,
   coregister,
   georeference,
+  productStatus,
   productStyle,
   textureMesh,
   systemInfo,

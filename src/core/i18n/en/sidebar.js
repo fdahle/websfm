@@ -266,4 +266,33 @@ export default {
       remove: 'Remove',
     },
   },
+  // The Products section (components/layout/sidebar/ProductsSection.vue): the DEM and
+  // orthophoto rows; the clouds are clouds.*, the contours layers.*.
+  products: {
+    title: 'Products',
+    empty: 'No products — densify, or build a DEM or orthophoto',
+    name: { dem: 'DEM', ortho: 'Orthophoto' },
+    rowTitle: '{name} — double-click to open',
+    addToMap: "Add {name} to the map's layers",
+    rebuildForMap: 'Rebuild it first to show it on the map',
+    mainTitle: 'Main — the next step uses this one',
+    size: '{w, number}×{h, number}',
+    sizePx: '{w, number} × {h, number} px',
+    detail: {
+      frame: 'Frame',
+      local: 'Local',
+      size: 'Size',
+      gsd: 'GSD',
+      gsdValue: '{gsd, number, ::@@@} {unit}/px',
+      modelUnits: 'model units',
+      elevation: 'Elevation',
+      elevationValue: '{lo, number, ::@@@@}–{hi, number, ::@@@@}',
+      coverage: 'Coverage',
+      opacity: 'Opacity',
+      percent: '{v, number, ::percent}',
+    },
+    menu: {
+      addRebuild: 'Add to Layers (rebuild first)',
+    },
+  },
 }

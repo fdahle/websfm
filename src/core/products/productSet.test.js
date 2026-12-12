@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { mainOf, nextProductName, outdatedReasons, stampOf } from './productSet.js'
+import { mainOf, nextProductName, outdatedReasons as reasons, stampOf } from './productSet.js'
+import { render } from '../i18n/index.js'
+
+// The reasons as English, as the sidebar shows them.
+const outdatedReasons = (records, ctx) => new Map([...reasons(records, ctx)].map(([id, m]) => [id, render(m)]))
 
 describe('nextProductName', () => {
   it('numbers a taken name', () => {

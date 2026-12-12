@@ -6,6 +6,8 @@
 // DEM needs a cloud, an ortho a DEM) use the main one of its kind, as Metashape uses
 // its default. Pure: plain records in, plain values out.
 
+import { msg } from '../i18n/msg.js'
+
 /**
  * "DEM", or "DEM 2", "DEM 3" … when the name is taken.
  * @param {string} base
@@ -57,12 +59,15 @@ export const stampOf = (record) => ({ id: record.id, kind: record.kind, createdA
  *   basedOn?: { id: string, kind: string, createdAt: number|null }[] }[]} records
  *   every cloud and raster product of the project
  * @param {{ mainSparseId?: string|null }} [ctx]
- * @returns {Map<string, string>} id → reason, for the outdated ones only
+ * @returns {Map<string, {key: string, params?: object}>} id → reason (a message,
+ *   productStatus.outdated.*), for the outdated ones only
  */
+const O = (key, params) => msg(`productStatus.outdated.${key}`, params)
+
 export function outdatedReasons(records, { mainSparseId = null } = {}) {
   const byId = new Map(records.map((r) => [r.id, r]))
   const memo = new Map()
-  const quote = (r) => `"${r.name ?? r.kind}"`
+  const name = (r) => r.name ?? r.kind
 
   function reasonOf(r) {
     if (memo.has(r.id)) return memo.get(r.id)
@@ -71,12 +76,12 @@ export function outdatedReasons(records, { mainSparseId = null } = {}) {
     for (const b of r.basedOn ?? []) {
       const src = byId.get(b.id)
       if (b.kind === 'sparse') {
-        if (!src) reason = 'the sparse model it was built on was removed'
-        else if (src.id !== mainSparseId) reason = `it was built on ${quote(src)}, not the main sparse model`
-        else if ((src.createdAt ?? null) !== b.createdAt) reason = 'the sparse model has changed since it was built'
+        if (!src) reason = O('sparseRemoved')
+        else if (src.id !== mainSparseId) reason = O('notMainSparse', { name: name(src) })
+        else if ((src.createdAt ?? null) !== b.createdAt) reason = O('sparseChanged')
       } else if (src) {
-        if ((src.createdAt ?? null) !== b.createdAt) reason = `${quote(src)} was rebuilt since`
-        else if (reasonOf(src)) reason = `it was built on ${quote(src)}, which is outdated`
+        if ((src.createdAt ?? null) !== b.createdAt) reason = O('rebuilt', { name: name(src) })
+        else if (reasonOf(src)) reason = O('inputOutdated', { name: name(src) })
       }
       if (reason) break
     }

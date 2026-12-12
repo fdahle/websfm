@@ -12,6 +12,7 @@ import { useInlineRename } from '../../../composables/useInlineRename.js'
 import { productMapBlocker } from '../../../core/products/productLayers.js'
 import ContextMenu from './ContextMenu.vue'
 import { useSidebar } from './sidebarContext.js'
+import { t } from '../../../composables/useI18n.js'
 
 // Deliverables the app produced: computed dense/mesh clouds, the DEM/ortho rasters
 // and the contour lines traced from the DEM. Split from Reference Data by *provenance*, not data type — everything
@@ -45,7 +46,7 @@ const productRows = computed(() => {
       rows.push({
         id: product.id,
         kind,
-        name: product.name || (kind === 'ortho' ? 'Orthophoto' : 'DEM'),
+        name: product.name || t(`sidebar.products.name.${kind}`),
         product,
         main,
         // The badge only tells products apart: one DEM needs no "main".
@@ -67,10 +68,11 @@ const { isExpanded: isProductExpanded, toggle: toggleProductExpand } = useExpand
 
 // Tab id per useTabs.openProductTab. Opening focuses an existing tab either way;
 // only the wording changes.
-const openLabel = (id) => (sidebar.openTabIds.has(`product:${id}`) ? 'Switch to tab' : 'Open in tab')
+const openLabel = (id) =>
+  t(sidebar.openTabIds.has(`product:${id}`) ? 'sidebar.images.menu.switchToTab' : 'sidebar.images.menu.openInTab')
 
-const productUnit = (p) => (p?.unit && p.unit !== 'model' ? p.unit : 'model units')
-const productCrs = (p) => (p?.crs === 'local' || !p?.crs ? 'Local' : p.crs)
+const productUnit = (p) => (p?.unit && p.unit !== 'model' ? p.unit : t('sidebar.products.detail.modelUnits'))
+const productCrs = (p) => (p?.crs === 'local' || !p?.crs ? t('sidebar.products.detail.local') : p.crs)
 
 const {
   editingId: editingKind,
@@ -93,8 +95,8 @@ function fromMenu(fn) {
 // The product's frame never blocks the toggle: the map explains when its current
 // frame cannot place a product (useMapProducts notes).
 function mapCtxLabel(row) {
-  if (row.visible) return 'Remove from Layers'
-  return row.mapBlocked ? 'Add to Layers (rebuild first)' : 'Add to Layers'
+  if (row.visible) return t('sidebar.layers.menu.removeFromLayers')
+  return row.mapBlocked ? t('sidebar.products.menu.addRebuild') : t('sidebar.layers.menu.addToLayers')
 }
 function toggleMap(row) {
   if (row.visible || !row.mapBlocked) sidebar.setProductVisible({ id: row.id, visible: !row.visible })
@@ -105,7 +107,7 @@ function toggleMap(row) {
   <div class="section">
     <button class="section-hd" @click="emit('toggle')">
       <span class="chevron">{{ open ? '▾' : '▸' }}</span>
-      <span class="section-name">Products</span>
+      <span class="section-name">{{ t('sidebar.products.title') }}</span>
       <span v-if="badgeCount" class="badge">{{ badgeCount }}</span>
     </button>
     <ul v-if="open" class="item-list">
@@ -114,7 +116,7 @@ function toggleMap(row) {
         <li
           class="list-item"
           :class="{ selected: sidebar.isFocused('product', row.id) }"
-          :title="`${row.name} — double-click to open`"
+          :title="t('sidebar.products.rowTitle', { name: row.name })"
           @click="sidebar.focusRow('product', row.id)"
           @dblclick="sidebar.openProduct(row.id)"
           @contextmenu="openProductCtx($event, { row })"
@@ -123,18 +125,16 @@ function toggleMap(row) {
             class="expand-btn"
             :class="{ open: isProductExpanded(row.id) }"
             @click.stop="toggleProductExpand(row.id)"
-            :title="isProductExpanded(row.id) ? 'Collapse' : 'Expand'"
+            :title="t(isProductExpanded(row.id) ? 'sidebar.clouds.collapse' : 'sidebar.clouds.expand')"
           ></button>
           <input
             class="map-visibility"
             type="checkbox"
             :checked="row.visible"
             :disabled="row.mapBlocked && !row.visible"
-            :aria-label="`Add ${row.name} to the map's layers`"
+            :aria-label="t('sidebar.products.addToMap', { name: row.name })"
             :title="
-              row.mapBlocked && !row.visible
-                ? 'Rebuild it first to show it on the map'
-                : 'On the 2D map, listed in View ▸ Map ▸ Layers'
+              row.mapBlocked && !row.visible ? t('sidebar.products.rebuildForMap') : t('sidebar.layers.onMapTitle')
             "
             @click.stop
             @change="sidebar.setProductVisible({ id: row.id, visible: $event.target.checked })"
@@ -151,42 +151,58 @@ function toggleMap(row) {
             @blur="commitRename"
           />
           <span v-else class="item-name">{{ row.name }}</span>
-          <span v-if="row.showMain" class="main-badge" title="Main — the next step uses this one">main</span>
-          <span v-if="row.outdated" class="outdated-badge" :title="`Outdated: ${row.outdated}`">outdated</span>
-          <span class="obs-badge product-size" :title="`${row.product.width}×${row.product.height} px`">
-            {{ row.product.width }}×{{ row.product.height }}
+          <span v-if="row.showMain" class="main-badge" :title="t('sidebar.products.mainTitle')">{{
+            t('sidebar.clouds.main')
+          }}</span>
+          <span
+            v-if="row.outdated"
+            class="outdated-badge"
+            :title="t('sidebar.clouds.outdatedTitle', { reason: row.outdated })"
+            >{{ t('sidebar.clouds.outdated') }}</span
+          >
+          <span
+            class="obs-badge product-size"
+            :title="t('sidebar.products.sizePx', { w: row.product.width, h: row.product.height })"
+          >
+            {{ t('sidebar.products.size', { w: row.product.width, h: row.product.height }) }}
           </span>
         </li>
         <li v-if="isProductExpanded(row.id)" class="img-details" @contextmenu.stop>
           <div class="detail-row">
-            <span class="detail-label">Frame</span>
+            <span class="detail-label">{{ t('sidebar.products.detail.frame') }}</span>
             <span class="detail-value">{{ productCrs(row.product) }}</span>
           </div>
           <div class="detail-row">
-            <span class="detail-label">Size</span>
-            <span class="detail-value">{{ row.product.width }} × {{ row.product.height }} px</span>
+            <span class="detail-label">{{ t('sidebar.products.detail.size') }}</span>
+            <span class="detail-value">{{
+              t('sidebar.products.sizePx', { w: row.product.width, h: row.product.height })
+            }}</span>
           </div>
           <template v-if="row.kind === 'dem'">
             <div class="detail-row">
-              <span class="detail-label">GSD</span>
-              <span class="detail-value">{{ row.product.gsd?.toPrecision(3) }} {{ productUnit(row.product) }}/px</span>
+              <span class="detail-label">{{ t('sidebar.products.detail.gsd') }}</span>
+              <span class="detail-value">{{
+                t('sidebar.products.detail.gsdValue', { gsd: row.product.gsd, unit: productUnit(row.product) })
+              }}</span>
             </div>
             <div class="detail-row">
-              <span class="detail-label">Elevation</span>
-              <span class="detail-value"
-                >{{ row.product.zMin?.toPrecision(4) }}–{{ row.product.zMax?.toPrecision(4) }}</span
-              >
+              <span class="detail-label">{{ t('sidebar.products.detail.elevation') }}</span>
+              <span class="detail-value">{{
+                t('sidebar.products.detail.elevationValue', { lo: row.product.zMin, hi: row.product.zMax })
+              }}</span>
             </div>
           </template>
           <div v-else-if="row.product.covered != null" class="detail-row">
-            <span class="detail-label">Coverage</span>
-            <span class="detail-value"
-              >{{ Math.round((100 * row.product.covered) / (row.product.width * row.product.height)) }}%</span
-            >
+            <span class="detail-label">{{ t('sidebar.products.detail.coverage') }}</span>
+            <span class="detail-value">{{
+              t('sidebar.products.detail.percent', {
+                v: Math.round((100 * row.product.covered) / (row.product.width * row.product.height)) / 100,
+              })
+            }}</span>
           </div>
           <!-- Opacity only matters while the layer is up (same rule as Reference Data). -->
           <div v-if="row.visible" class="detail-row">
-            <span class="detail-label">Opacity</span>
+            <span class="detail-label">{{ t('sidebar.products.detail.opacity') }}</span>
             <span class="detail-value opacity-cell">
               <input
                 type="range"
@@ -198,7 +214,7 @@ function toggleMap(row) {
                 @click.stop
                 @input="sidebar.setProductOpacity({ id: row.id, opacity: Number($event.target.value) })"
               />
-              <span class="opacity-pct">{{ Math.round(row.opacity * 100) }}%</span>
+              <span class="opacity-pct">{{ t('sidebar.products.detail.percent', { v: row.opacity }) }}</span>
             </span>
           </div>
           <button class="link-btn products-open" @click.stop="sidebar.openProduct(row.id)">
@@ -207,7 +223,7 @@ function toggleMap(row) {
         </li>
       </template>
       <VectorRows :sets="contourSets" />
-      <li v-if="isEmpty" class="empty">No products — densify, or build a DEM or orthophoto</li>
+      <li v-if="isEmpty" class="empty">{{ t('sidebar.products.empty') }}</li>
     </ul>
 
     <ContextMenu :menu="productCtx">
@@ -228,17 +244,25 @@ function toggleMap(row) {
           {{ mapCtxLabel(menu.row) }}
         </button>
         <button class="ctx-item" @click="fromMenu((r) => sidebar.showProductInfo({ productId: r.id }))">
-          Show information
+          {{ t('sidebar.clouds.menu.showInfo') }}
         </button>
-        <button class="ctx-item" @click="fromMenu((r) => sidebar.productSymbology(r.id))">Symbology…</button>
-        <button class="ctx-item" @click="fromMenu((r) => sidebar.downloadProduct(r.id))">Download…</button>
+        <button class="ctx-item" @click="fromMenu((r) => sidebar.productSymbology(r.id))">
+          {{ t('sidebar.clouds.menu.symbology') }}
+        </button>
+        <button class="ctx-item" @click="fromMenu((r) => sidebar.downloadProduct(r.id))">
+          {{ t('sidebar.clouds.menu.download') }}
+        </button>
         <div class="ctx-sep"></div>
         <button v-if="!menu.row.main" class="ctx-item" @click="fromMenu((r) => sidebar.setMainProduct(r.id))">
-          Set as main
+          {{ t('sidebar.clouds.menu.setMain') }}
         </button>
-        <button class="ctx-item" @click="fromMenu((r) => startRename(r.id, r.name))">Rename</button>
+        <button class="ctx-item" @click="fromMenu((r) => startRename(r.id, r.name))">
+          {{ t('sidebar.clouds.menu.rename') }}
+        </button>
         <div class="ctx-sep"></div>
-        <button class="ctx-item danger" @click="fromMenu((r) => sidebar.removeProduct(r.id))">Remove</button>
+        <button class="ctx-item danger" @click="fromMenu((r) => sidebar.removeProduct(r.id))">
+          {{ t('sidebar.clouds.menu.remove') }}
+        </button>
       </template>
     </ContextMenu>
   </div>

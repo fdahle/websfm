@@ -15,7 +15,7 @@ import { useI18n } from '../../../composables/useI18n.js'
 
 const props = defineProps({ cloud: { type: Object, required: true }, clouds: { type: Array, default: () => [] } })
 const emit = defineEmits(['close', 'apply'])
-const { t } = useI18n()
+const { t, tx } = useI18n()
 const RAMPS = ['viridis', 'turbo', 'gray', 'rdylgn', 'rdbu']
 const draft = reactive(JSON.parse(JSON.stringify(resolveCloudStyle(props.cloud))))
 const fields = computed(() => styleFields(props.cloud))
@@ -63,7 +63,7 @@ function apply(close = false) {
     </div>
     <SettingsField :label="t('cloudStyle.colourBy')" label-for="cloud-style-field">
       <select id="cloud-style-field" v-model="draft.field" class="field-input field-select">
-        <option v-for="field in fields" :key="field.value" :value="field.value">{{ field.label }}</option>
+        <option v-for="field in fields" :key="field.value" :value="field.value">{{ tx(field.label) }}</option>
       </select>
     </SettingsField>
     <p v-if="draft.field === 'texture'" class="field-hint">{{ t('cloudStyle.textureHint') }}</p>

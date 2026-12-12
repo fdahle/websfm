@@ -18,7 +18,8 @@ import { useComputeSettings } from '../../../composables/useComputeSettings.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import { demEffects, demShorts, frameText } from '../../../core/stepEffects/raster.js'
 import { withShorts } from '../../../core/stepEffects/format.js'
-import { lasClassName } from '../../../core/products/cloudStyle.js'
+import { lasClassMessage } from '../../../core/products/cloudStyle.js'
+import { tx } from '../../../composables/useI18n.js'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 import { demRunSettings } from '../../../core/runSettings.js'
 
@@ -76,7 +77,7 @@ const groundOnly = computed(() => settings.value.points === 'ground')
 // Ground only and Classes… both read the classified cloud.
 const classified = computed(() => settings.value.points !== 'all')
 // Points ▸ Classes…: the classes Classify points writes, and Unclassified (other above ground).
-const CLASS_CHOICES = [2, 3, 4, 5, 6, 1].map((code) => ({ code, label: lasClassName(code) }))
+const CLASS_CHOICES = [2, 3, 4, 5, 6, 1].map((code) => ({ code, label: lasClassMessage(code) }))
 function toggleClass(code, on) {
   const set = new Set(settings.value.classes)
   if (on) set.add(code)
@@ -231,7 +232,7 @@ provideStepLayout('dem')
               :checked="settings.classes.includes(c.code)"
               @change="(e) => toggleClass(c.code, e.target.checked)"
             />
-            {{ c.label }}
+            {{ tx(c.label) }}
           </label>
         </div>
       </SettingsField>

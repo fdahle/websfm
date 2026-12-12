@@ -13,6 +13,9 @@ function plainCopy(v) {
   return v
 }
 import { metresPerCrsUnit, linearCrsUnit } from '../../core/crs.js'
+import { msg } from '../../core/i18n/msg.js'
+
+const F = (key) => msg(`productStatus.frame.${key}`)
 
 export function createFrameResolver({
   mainSparseCloud,
@@ -165,15 +168,15 @@ export function createFrameResolver({
   // A refit does NOT invalidate the raster — its coordinates are still exactly what
   // they were, in the frame it records — but it does mean the numbers on it are no
   // longer this project's metres, so it must not be mistaken for a current product.
-  // Returns { stale:boolean, reason:string|null }. An older product with no recorded
-  // stamp is 'unknown', not silently 'current'.
+  // Returns { stale:boolean, reason }: a message (productStatus.frame.*) when stale. An older
+  // product with no recorded stamp is 'unknown', not silently 'current'.
   function productFrameStatus(product) {
     if (!product) return { stale: false, reason: null }
     const stamp = product.frameStamp
     if (!stamp) return { stale: false, reason: 'unknown' }
     const cloud = mainSparseCloud.value
     if (stamp.cloudId && (!cloud || stamp.cloudId !== cloud.id || stamp.cloudCreatedAt !== (cloud.createdAt ?? null))) {
-      return { stale: true, reason: 'the sparse model changed' }
+      return { stale: true, reason: F('sparse') }
     }
 
     // A deliberately local/model-unit product remains valid when a georeference
@@ -184,7 +187,7 @@ export function createFrameResolver({
     let now
     if (stamp.source === 'georef') {
       const g = validGeoref.value?.crs === currentCrs() ? validGeoref.value : null
-      if (!g) return { stale: true, reason: 'the georeference is no longer available' }
+      if (!g) return { stale: true, reason: F('georefGone') }
       // A georeference can produce full project-CRS coordinates or a metric local
       // frame using only its scalar. Compare the refit in the mode this product
       // actually recorded, rather than against whichever mode is the global default.
@@ -207,19 +210,19 @@ export function createFrameResolver({
     } else {
       now = currentFrameSignature.value
     }
-    if (stamp.source !== now.source) return { stale: true, reason: 'the scale source changed' }
+    if (stamp.source !== now.source) return { stale: true, reason: F('scaleSource') }
     if (stamp.frameKey && stamp.frameKey !== now.frameKey) {
       return {
         stale: true,
-        reason: stamp.source === 'georef' ? 'the georeference was refitted' : 'the scale was refitted',
+        reason: F(stamp.source === 'georef' ? 'georefRefit' : 'scaleRefit'),
       }
     }
     // Compatibility for the first stamped products, before `frameKey` recorded
     // the full georeference rotation/translation as well as its scalar.
     if (!stamp.frameKey && Math.abs(stamp.scale - now.scale) > 1e-12 * Math.max(1, Math.abs(now.scale))) {
-      return { stale: true, reason: 'the scale was refitted' }
+      return { stale: true, reason: F('scaleRefit') }
     }
-    if (stamp.crs !== now.crs) return { stale: true, reason: 'the CRS changed' }
+    if (stamp.crs !== now.crs) return { stale: true, reason: F('crs') }
     return { stale: false, reason: null }
   }
 
