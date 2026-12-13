@@ -1,0 +1,293 @@
+/* Settings (SettingsModal.vue and its tabs): rows of a label, its description and a control. */
+.settings-body {
+  padding: 8px 0;
+  min-height: 240px;
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 12px 16px;
+}
+.setting-row + .setting-row {
+  border-top: 1px solid var(--panel-border);
+}
+/* A tab's settings in groups of a few, so it isn't one long list of switches. */
+.group-head {
+  margin: 0;
+  padding: 14px 16px 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-dim);
+}
+.group-head:first-child {
+  padding-top: 6px;
+}
+.setting-row + .group-head {
+  margin-top: 4px;
+  border-top: 1px solid var(--panel-border);
+}
+/* Settings ▸ Storage ▸ Dialog presets: a dialog's name, then its presets. */
+.preset-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.preset-dialog {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.preset-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 10px;
+  font-size: 12px;
+}
+.preset-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.field-input.preset-name-input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+/* The note under Advanced while its rows are hidden: a note, not a link. */
+.advanced-note {
+  margin: 0;
+  padding: 4px 16px 12px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+/* A row that waits for a switch above it (Settings ▸ Assistant while it is off). */
+.setting-row.dimmed .setting-info {
+  opacity: 0.5;
+}
+.sent-list {
+  margin: 2px 0;
+  padding-left: 18px;
+}
+/* Settings ▸ Assistant: a provider's row, its name and state, then its fields when open. */
+.provider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+.provider-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.model-list {
+  margin: 0;
+  padding-left: 18px;
+}
+.model-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.model-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 2px 1px 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  font-size: 12px;
+}
+.chip-remove {
+  padding: 0 5px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  cursor: pointer;
+}
+.chip-remove:hover {
+  background: var(--hover-bg);
+  color: var(--text);
+}
+.setting-row-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.setting-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.setting-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+}
+.setting-desc,
+.status-message {
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.45;
+}
+.status-message {
+  padding: 11px 16px;
+  color: var(--text);
+  border-top: 1px solid var(--panel-border);
+}
+.badge {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  border: 1px solid var(--panel-border);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.seg-row {
+  flex-shrink: 0;
+}
+.field-select {
+  flex-shrink: 0;
+  max-width: 200px;
+}
+.field-input {
+  flex-shrink: 0;
+  width: 76px;
+}
+.field-input.wide {
+  width: 100%;
+  max-width: none;
+}
+.field-input:disabled {
+  opacity: 0.5;
+}
+.setting-desc a {
+  color: var(--accent);
+}
+.setting-desc :deep(code) {
+  font-size: 10.5px;
+}
+.field-error {
+  font-size: 11px;
+  color: var(--danger);
+}
+/* The memory-limit row pairs a number input with its "Auto" reset; without this
+   the two stack against the row's stretch alignment instead of sitting on one line. */
+.setting-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.setting-actions.wrap {
+  flex-wrap: wrap;
+}
+a.btn {
+  text-decoration: none;
+}
+.num-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.num-unit,
+.readout {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.btn {
+  background: none;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  padding: 5px 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.btn:hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-compact {
+  padding: 5px 10px;
+}
+.usage-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--hover-bg);
+  overflow: hidden;
+}
+.usage-fill {
+  height: 100%;
+  background: var(--accent);
+  min-width: 2px;
+}
+.status-ok {
+  color: #3fae6a;
+  font-size: 12px;
+  font-weight: 600;
+}
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.slider {
+  position: absolute;
+  inset: 0;
+  background: var(--panel-border);
+  border-radius: 20px;
+  transition: background 0.15s;
+}
+.slider::before {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  left: 3px;
+  top: 3px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.15s;
+}
+.switch input:checked + .slider {
+  background: var(--accent);
+}
+.switch input:checked + .slider::before {
+  transform: translateX(16px);
+}
+@media (max-width: 560px) {
+  .setting-row:not(.setting-row-stacked) {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
