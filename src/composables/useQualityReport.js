@@ -1,3 +1,4 @@
+import { render } from '../core/i18n/index.js'
 import { linearCrsUnit } from '../core/crs.js'
 import { shiftRange } from '../core/verticalDatum.js'
 import { ordinal } from '../core/textFormat.js'
@@ -75,6 +76,22 @@ async function previewDataUrl(blob, maxSide = 900) {
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
   return `data:image/jpeg;base64,${btoa(bin)}`
 }
+
+// The exported report's scale-bar rows (stores/reconstruction/scaling.js ▸ scaleBarReport):
+// written out as text, as the rest of the report.
+export const scaleBarRows = (barRows) =>
+  barRows.map((b) => ({
+    name: b.name,
+    used: b.enabled ? 'yes' : 'no',
+    known: b.knownDistanceM == null ? '—' : `${b.knownDistanceM.toPrecision(6)} m`,
+    sigma: b.accuracyM == null ? 'equal weight' : `${b.accuracyM.toPrecision(3)} m`,
+    measured: b.measuredM == null ? '—' : `${b.measuredM.toPrecision(6)} m`,
+    residual:
+      b.residualM == null
+        ? render(b.reason) || '—'
+        : `${b.residualM >= 0 ? '+' : '−'}${Math.abs(b.residualM).toPrecision(3)} m`,
+    normalized: b.normalizedResidual == null ? '—' : `${b.normalizedResidual.toFixed(2)}σ`,
+  }))
 
 export function useQualityReport() {
   const recon = useReconstructionStore()
@@ -553,18 +570,7 @@ export function useQualityReport() {
           { key: 'residual', label: 'Residual', align: 'right' },
           { key: 'normalized', label: 'Normalized', align: 'right' },
         ],
-        rows: barRows.map((b) => ({
-          name: b.name,
-          used: b.enabled ? 'yes' : 'no',
-          known: b.knownDistanceM == null ? '—' : `${b.knownDistanceM.toPrecision(6)} m`,
-          sigma: b.accuracyM == null ? 'equal weight' : `${b.accuracyM.toPrecision(3)} m`,
-          measured: b.measuredM == null ? '—' : `${b.measuredM.toPrecision(6)} m`,
-          residual:
-            b.residualM == null
-              ? (b.reason ?? '—')
-              : `${b.residualM >= 0 ? '+' : '−'}${Math.abs(b.residualM).toPrecision(3)} m`,
-          normalized: b.normalizedResidual == null ? '—' : `${b.normalizedResidual.toFixed(2)}σ`,
-        })),
+        rows: scaleBarRows(barRows),
         note:
           src === 'georef'
             ? 'The georeference defines the scale; these bars are independent checks against it.'

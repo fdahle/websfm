@@ -1,0 +1,17 @@
+import { describe, it, expect } from 'vitest'
+import { scaleBarRows } from './useQualityReport.js'
+import { msg } from '../core/i18n/msg.js'
+
+describe('scaleBarRows', () => {
+  it('writes a bar that cannot be measured with its reason as text', () => {
+    const [row] = scaleBarRows([
+      { name: 'A–B', enabled: true, reason: msg('scaleBars.reason.notMarker', { name: 'P7' }), residualM: null },
+    ])
+    expect(typeof row.residual).toBe('string')
+    expect(row.residual).toMatch(/P7/)
+  })
+  it('writes a measured bar as its signed residual', () => {
+    const [row] = scaleBarRows([{ name: 'A–B', enabled: false, knownDistanceM: 2, residualM: -0.0123 }])
+    expect(row).toMatchObject({ used: 'no', known: '2.00000 m', residual: '−0.0123 m', normalized: '—' })
+  })
+})
