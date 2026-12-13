@@ -4,7 +4,7 @@ import { RETRIEVAL_TUNING } from './tuning.js'
 // Recommended settings (usability track U2).
 //
 // Turn a `DatasetProfile` (core/profile.js, U1) into derived pipeline settings —
-// the "autos are good, experts keep every knob" model (see TODO ▸ U). Each derived
+// the "autos are good, experts keep every knob" model. Each derived
 // knob is a `{ value, reason }` pair: U3 diffs these against `defaults.user.js` and
 // shows a "recommended for this dataset" banner where they differ, with `reason` on
 // hover. This is a PREFILL, never a hidden override — the user can always ignore it.

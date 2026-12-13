@@ -1,7 +1,7 @@
 import { ref, computed, watch, onBeforeUnmount, nextTick, unref } from 'vue'
 import { computeWindow, prefixOffsets, scrollToReveal } from '../utils/virtualWindow.js'
 
-// Virtual scrolling for long fixed-row lists and tables (TODO ▸ SC-8): only the rows
+// Virtual scrolling for long fixed-row lists and tables: only the rows
 // that intersect the scroll viewport (plus `overscan`) are in the DOM; two spacer
 // elements of height `padTop` / `padBottom` stand in for the rest. The window maths
 // is pure (utils/virtualWindow.js); this composable only measures the DOM.

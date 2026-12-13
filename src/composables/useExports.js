@@ -67,7 +67,7 @@ export function useExports({
 }) {
   const { log } = useLog()
   const projects = useProjectsStore()
-  // Keypoints and matches are read from disk on demand (TODO ▸ SC-2/SC-3).
+  // Keypoints and matches are read from disk on demand.
   const imagesStore = useImagesStore()
   const matchesStore = useMatchesStore()
   const external = useExternalStore()

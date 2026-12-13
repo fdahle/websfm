@@ -227,7 +227,7 @@ export function filterDepthMapsGeometric(maps, opts = {}, onLog = () => {}, hook
 
 /**
  * The same cross-view filter over maps that are NOT all in memory — the path that
- * lets Stage A scale past the number of maps one worker can hold (TODO ▸ SC-4).
+ * lets Stage A scale past the number of maps one worker can hold.
  * Verdicts are identical to filterDepthMapsGeometric: the per-reference kernel is
  * shared, and every map is judged against UNFILTERED planes (each is read as stored;
  * nothing is written until every map has been judged).

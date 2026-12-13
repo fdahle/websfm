@@ -1,5 +1,5 @@
-// Quality Report statistics of one sparse model, computed ONCE per model (TODO ▸
-// SC-8). Each hub section used to derive its own copy on every mount — switching
+// Quality Report statistics of one sparse model, computed ONCE per model.
+// Each hub section used to derive its own copy on every mount — switching
 // Overview → Sparse → Coverage re-projected every observation of a 10⁶-point model
 // two or three times — and the per-image table and the reprojection tiles each made
 // their own full projection pass. Here one pass over the observations yields both,

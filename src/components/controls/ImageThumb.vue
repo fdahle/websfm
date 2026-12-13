@@ -3,7 +3,7 @@ import { t } from '../../composables/useI18n.js'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useImagesStore } from '../../stores/useImagesStore.js'
 
-// A list/table/grid thumbnail of a source image (TODO ▸ SC-8). Shows `image.thumb`
+// A list/table/grid thumbnail of a source image. Shows `image.thumb`
 // — the ≤256 px JPEG from useImagesStore — never the full-resolution `image.url`,
 // which stays for the image viewer. A missing thumbnail (an older project, an image
 // still being ingested) is requested only once this element is near the viewport,

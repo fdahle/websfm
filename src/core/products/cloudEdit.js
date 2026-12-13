@@ -278,7 +278,7 @@ export function maskCloud(cloud, { mask, keepSelected = false } = {}, onLog) {
 }
 
 /**
- * Manual reclassification (TODO ▸ F14): the same points with the selected ones set
+ * Manual reclassification: the same points with the selected ones set
  * to LAS class `classValue`. A NEW classification array, so saving sees the change
  * (savedCloudFiles.js compares arrays by identity); a cloud without one starts at
  * class 0, "never classified". Positions, colours, normals and every other attribute

@@ -556,7 +556,7 @@ export const useImagesStore = defineStore('images', () => {
   // PNG bytes outside the V8 heap (after a restore it is the OPFS File itself, read
   // only when something decodes it); `url` is its blob: URL for the viewers, and
   // workers are handed the Blob. Never a base64 data URL: that was one heap string
-  // per image for the whole session (TODO ▸ SC-1). `source` is a Blob/File or a
+  // per image for the whole session. `source` is a Blob/File or a
   // data: URL (a canvas export), decoded once here.
   function previewOf(source) {
     if (!source) return null

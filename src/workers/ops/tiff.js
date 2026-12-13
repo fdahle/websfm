@@ -12,7 +12,7 @@ import { buildPyramidFromTiff } from '../rasterSource.js'
 // inject a native (Rust/WASM) `tiff`-crate decoder that returns interleaved
 // 8-bit RGBA directly. Owns its wasm module (lazy init, like the mesh op). On
 // any wasm decode failure (exotic/JPEG-in-TIFF/float variants), `tiffToDisplayBlob`
-// falls back to geotiff.js — so no input regresses. See TODO ▸ TC.
+// falls back to geotiff.js — so no input regresses.
 export function makeTiffOps() {
   let initPromise = null
   // A failed load (a network blip fetching the .wasm) is not kept: the next call tries again.

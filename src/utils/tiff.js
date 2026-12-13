@@ -261,7 +261,7 @@ export async function decodeTiffRgba(blob, { decoder } = {}) {
   // Per-stage wall-clock timings (ms), surfaced in the returned result so the
   // caller can log the decode/repack/JPEG/PNG split — the baseline that showed
   // decode (pure-JS geotiff) is ~87% of ingest and drove the native decoder. See
-  // the TIFF-codec plan (TODO ▸ TC).
+  // the TIFF-codec plan.
   const timings = {}
   const t0 = performance.now()
 

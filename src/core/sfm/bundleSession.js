@@ -211,7 +211,7 @@ export function createBundleSession(ctx) {
   }
 
   // What every bundle adjustment's linear solves did (bundle.rs SolveStats), summed for
-  // the run record: the PCG-vs-Cholesky decision (TODO ▸ MEM ▸ PCG) is made from these.
+  // the run record: the PCG-vs-Cholesky decision is made from these.
   const baSolverTotals = {
     calls: 0,
     ms: 0,

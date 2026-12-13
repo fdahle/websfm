@@ -30,7 +30,7 @@ export function createImage(file) {
     meta: null,
     sensorId: null, // id of the Sensor (shared intrinsics) this image belongs to
     loading: true,
-    // Keypoints live on disk + in useImagesStore's LRU, never on the record (TODO ▸ SC-3);
+    // Keypoints live on disk + in useImagesStore's LRU, never on the record;
     // kpRev bumps whenever they are replaced, so a viewer knows to re-read them.
     kpRev: 0,
     descriptors: null, // Float32Array (N×128) kept in-memory for matching

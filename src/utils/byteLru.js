@@ -1,5 +1,5 @@
 // A byte-bounded LRU for per-item buffers that live on disk and are read on demand
-// (an image's keypoints, a pair's matches — TODO ▸ SC-2/SC-3). Plain data, never
+// (an image's keypoints, a pair's matches). Plain data, never
 // reactive: what a viewer re-renders on is the record's count/status, not this.
 //
 // Two kinds of entry:

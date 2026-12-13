@@ -5,7 +5,7 @@ import { createKeyedQueue, QueueCancelled } from '../../utils/keyedQueue.js'
 import { THUMB_MAX_DIM, SOURCE_UNREADABLE } from '../../utils/thumbnail.js'
 import { IMPORT_TUNING } from '../../core/tuning.js'
 
-// Per-image list thumbnails (TODO ▸ SC-8), composed into useImagesStore. Lists,
+// Per-image list thumbnails, composed into useImagesStore. Lists,
 // tables, grids and the 3D camera glyphs show `img.thumb` — a ≤256 px JPEG, shaped
 // `{ blob, url }` like a mask preview — never the full-resolution `img.url`.
 //

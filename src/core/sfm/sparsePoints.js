@@ -1,4 +1,4 @@
-// A sparse cloud's points as columns (TODO ▸ SC-5). One instance holds what used to
+// A sparse cloud's points as columns. One instance holds what used to
 // be one { x, y, z, color, views, viewsPx } object per point (~310 B each on the JS
 // heap, in both the worker and the main thread):
 //

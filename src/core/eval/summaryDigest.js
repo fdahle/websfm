@@ -597,7 +597,7 @@ export function digestToMarkdown(digest) {
           `; median coverage ${fmtNum(depth.medianCoveragePct, 1)}%` +
           `, median cost ${fmtNum(depth.medianCostMedian)}`,
       )
-      // The cross-view filter's cost vs its bite — TODO ▸ DF asks for exactly this pair.
+      // The cross-view filter's cost vs its bite, side by side.
       if (depth.geomFilterMs != null) {
         L.push(
           `Cross-view filter: ${(depth.geomFilterMs / 1000).toFixed(1)}s` +

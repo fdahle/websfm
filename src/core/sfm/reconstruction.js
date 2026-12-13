@@ -659,7 +659,7 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
   const nCam = cameras.length
   // `points3d`: [{x, y, z}] or a flat Float64Array [x0,y0,z0, x1,…]. With
   // `flatPoints`, the refined points come back as `pos` (Float64Array) instead of
-  // `points3d` objects — no object per point on either side (TODO ▸ MEM).
+  // `points3d` objects — no object per point on either side.
   const flatIn = points3d instanceof Float64Array
   const nPts = flatIn ? points3d.length / 3 : points3d.length
   // `observations` is either an array of {camIdx, ptIdx, x, y, weightX?, weightY?} or an
@@ -726,7 +726,7 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
     })
 
   // Indices as integers, pixels as floats: an f32 index is exact only to 2²⁴, so
-  // above 16.7 M points observations attached to the wrong point (TODO ▸ SC-6).
+  // above 16.7 M points observations attached to the wrong point.
   const obsIdx = new Uint32Array(nObs * 2)
   const obsPx = new Float32Array(nObs * 2)
   const obsWFlat = new Float32Array(nObs * 2)

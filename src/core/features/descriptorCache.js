@@ -1,7 +1,7 @@
 // matchAll's per-run descriptor cache: each image's descriptors load from project
 // storage once per run instead of once per pair, but do not stay resident for the
 // whole run. Holding every image was 10 MB per 20 k-keypoint SIFT image: 50 GB at
-// 5 000 images (TODO ▸ SC-2).
+// 5 000 images.
 //
 // Two releases keep it bounded:
 //   • reference counts: an image's entries are dropped after its last pair, known up

@@ -1,7 +1,7 @@
 // Metashape reference run on a bench config's images: Metashape's sparse alignment at its
 // own defaults (metashape_align.py), timed per stage with its peak memory, and scored with
 // the SAME camera-position check the bench applies to WebSfM (ref/ref-score.mjs), so the tools
-// sit side by side in docs/BENCHMARKS.md (TODO ▸ PAR-1 scoreboard).
+// sit side by side in docs/BENCHMARKS.md (the scoreboard).
 //
 //   node scripts/bench/ref/metashape.mjs --config scripts/bench/configs/<cfg>.json
 //        [--ws <dir>]          workspace (default exp/<date>-scratch/<name>-<time>)

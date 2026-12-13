@@ -1,4 +1,4 @@
-// Pairs checked against the finished sparse model (TODO ▸ 5). Pure: no Vue, Pinia,
+// Pairs checked against the finished sparse model. Pure: no Vue, Pinia,
 // OPFS or DOM.
 //
 // A false pair that every matching gate passed (a repeated façade, a symmetric

@@ -7,7 +7,7 @@
 // component with two keypoints of one image becomes two points, filtering removes some.
 //
 // memBudget.js sizes the bundle adjustment from these instead of guessing them from the
-// keypoint count, which overestimated a 1,940-image block about twofold (TODO ▸ Mill19).
+// keypoint count, which overestimated a 1,940-image block about twofold.
 // Memory: one Int32 per keypoint of the run while it counts.
 
 /**

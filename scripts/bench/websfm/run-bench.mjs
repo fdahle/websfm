@@ -308,7 +308,7 @@ if (chromeGpu && !cfg.headed)
 // bytes rather than quantised numbers that include uncollected garbage.
 // `maxOldSpaceMb` raises V8's heap ceiling for the page AND its workers (one renderer
 // process). Users cannot do this; it exists so a run that would die at ~4 GB can finish
-// and report its real peak (TODO ▸ MEM). The app's preflight then sees the raised
+// and report its real peak. The app's preflight then sees the raised
 // jsHeapSizeLimit too.
 const jsFlags = ['--expose-gc', ...(cfg.maxOldSpaceMb ? [`--max-old-space-size=${Number(cfg.maxOldSpaceMb)}`] : [])]
 const browser = await (isFirefox ? firefox : chromium).launchPersistentContext(profileDir, {

@@ -50,7 +50,7 @@ export function createDepthMapCache({ isPersisting, currentProjectId, mainSparse
     }
   }
 
-  // A streamed Stage A run (TODO ▸ SC-4): the worker hands each map off as it
+  // A streamed Stage A run: the worker hands each map off as it
   // finishes, it is written here at once and dropped, and the index is committed
   // only at the end — nothing holds every map. Returns null when nothing can be
   // persisted (the caller then keeps the maps in memory, as before).

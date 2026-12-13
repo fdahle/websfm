@@ -3,7 +3,7 @@
 // verified-match payload, which counts/settings alone cannot establish.
 //
 // Incremental, because the data is not resident: keypoints and matches load per
-// image / per pair on demand (TODO ▸ SC-2/SC-3). A caller visits the rows in
+// image / per pair on demand. A caller visits the rows in
 // `featureRows` / `matchRows` order and feeds each one's data; `buildRunFingerprints`
 // is the same walk over data already in hand (tests, small inputs).
 

@@ -10,7 +10,7 @@
 //   buffers — ArrayBuffer / typed-array backing stores and wasm memory. They live
 //             outside that cage (one Chrome worker held 7.2 GB of Float64Arrays with a
 //             108 MB heap, 2026-10-08), so only the machine's memory bounds them.
-// Since the compact-memory work (TODO ▸ MEM: keypoint sets, the track arena, packed
+// Since the compact-memory work (keypoint sets, the track arena, packed
 // matches) nearly all of the SfM data is buffers; the heap holds per-pair and
 // per-image records, transient per-observation number arrays and guided extension's
 // keypoint grids.

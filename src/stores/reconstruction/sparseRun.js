@@ -577,7 +577,7 @@ export function createSparseRun({
       const survey = await surveyConstraintInput({ marks: 'raw' })
       const demHold = base ? null : await demHoldInput(demHoldRequest, survey)
 
-      // Keypoints and matches are on disk (TODO ▸ SC-2/SC-3): read image by image and
+      // Keypoints and matches are on disk: read image by image and
       // pair by pair straight into the packed, transferred worker input — never all
       // resident first. Typed arrays (core/sfm/keypointSet.js): ~20 B per keypoint
       // instead of a 104 B object per keypoint per copy.

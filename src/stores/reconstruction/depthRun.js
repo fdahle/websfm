@@ -282,7 +282,7 @@ export function createDepthRun({
         }
         delete m.displayBlob
       }
-      // Streamed (TODO ▸ SC-4) whenever the maps can be saved: each finished map is
+      // Streamed whenever the maps can be saved: each finished map is
       // written and released at once, and the cross-view filter runs as its own pass
       // over the saved files. Holding every map to the end (the in-memory path, kept
       // for a project that cannot save) made the preflight refuse ~100+ images.

@@ -1,5 +1,5 @@
 // An image's keypoints as typed arrays — never one JS object per keypoint
-// (TODO ▸ SC-3). An object per keypoint ({x, y, nx, ny, scale, response, color}) was
+//. An object per keypoint ({x, y, nx, ny, scale, response, color}) was
 // ~150 B of V8 heap each: 0.39 GB for quarry's 2.56 M keypoints, and the heap ceiling
 // at ~25 M. Here a keypoint is 24 B + 3 B, outside the heap, and the in-memory layout
 // IS the on-disk one (keypoints/{uuid}.bin, keypoint_colors/{uuid}.bin), so a restore

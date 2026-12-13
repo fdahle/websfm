@@ -1,4 +1,4 @@
-// List thumbnails (TODO ▸ SC-8): one small JPEG per image, made once and persisted
+// List thumbnails: one small JPEG per image, made once and persisted
 // (`images-derived/{uuid}.thumb`, utils/opfs.js), so lists, tables, grids and the 3D
 // view's camera glyphs never decode the full-resolution photo per row. The pixel
 // work runs in workers/thumbnail.worker.js; this file holds the size rule and the

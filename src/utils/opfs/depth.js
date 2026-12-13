@@ -43,7 +43,7 @@ export async function saveDepthPlanes(projectId, index, entries) {
   })
 }
 
-// Streamed Stage A (TODO ▸ SC-4) writes one map's planes as it finishes and the
+// Streamed Stage A writes one map's planes as it finishes and the
 // index last, so a run that dies midway never leaves an index pointing at a
 // half-written set; `beginDepthPlanes` drops the old index first for the same reason.
 export async function beginDepthPlanes(projectId) {

@@ -1661,7 +1661,7 @@ export const TEXTURE_TUNING = {
   gpuCheckCoverage: 0.02,
 }
 
-// ── Resident feature data (stores; TODO ▸ SC-2/SC-3) ─────────────────────────────
+// ── Resident feature data (stores) ─────────────────────────────
 // Keypoints and matches live on disk and are read per image / per pair on demand
 // (utils/byteLru.js). These budgets bound the CLEAN copies kept for re-use — the open
 // image tabs, the match preview, a matching run's working set. Unsaved results are

@@ -1,5 +1,5 @@
 // The persisted match store: one columnar binary document for every pair, instead of
-// one JSON file per pair (TODO ▸ SC-2).
+// one JSON file per pair.
 //
 // Why: per-pair JSON meant thousands of small files read at every project open (3,578
 // on quarry — they saturated OPFS so long that a 4 MB sparse cloud took 12 s to read)

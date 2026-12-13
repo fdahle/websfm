@@ -111,7 +111,7 @@ export function makeDenseOps({ rasterize }) {
       // of holding all of them to the end; the caller then runs the cross-view filter
       // over the saved maps (filterDepthMaps below). Holding every map was 23 B/px ×
       // every image in this worker and again on the page — the preflight refused
-      // quarry (347 images) at Medium (TODO ▸ SC-4).
+      // quarry (347 images) at Medium.
       streamMaps,
     } = depthMapSettings(settings)
     // The GPU kernel packs sources into a fixed MAX_SRC=16 array and silently drops
@@ -153,7 +153,7 @@ export function makeDenseOps({ rasterize }) {
     }
     // Stage A run record. `bk.backend` above can flip to WASM mid-run on a GPU error, so
     // the record tracks what was *requested*, what it started on, and how many images
-    // fell back — "all 86 maps remained on GPU" is a target in TODO ▸ SB and is
+    // fell back — "all 86 maps remained on GPU" is a question
     // unanswerable from a summary that only reports the final value.
     // The CPU path runs each map on the threaded build's pool (all cores but one) when the
     // store gave this run one worker for it (DENSE_TUNING.cpuDepthThreads); a split run

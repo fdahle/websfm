@@ -276,7 +276,7 @@ export function useCloudSelection({ view, container, cloudLayers, pointerPx, req
     onEditPending(new Set(edits.map((e) => e.cloudId)))
     emit('edit-selection', { edits, keepSelected, classValue })
   }
-  // Manual reclassification: the LAS classes offered for a selection (TODO ▸ F14), in
+  // Manual reclassification: the LAS classes offered for a selection, in
   // the order the toolbox lists them; their names are view3d.select.class.<n>.
   const ASSIGN_CLASSES = [2, 1, 3, 4, 5, 6, 9, 7, 18]
   const assignClass = ref(2)

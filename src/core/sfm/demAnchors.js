@@ -1,7 +1,7 @@
 import { NMAD_K } from '../constants.js'
 import { upperMedian } from '../stats.js'
 
-// F13 — reference-DEM-constrained bundle adjustment (TODO ▸ F13, issue #8): sparse points
+// F13 — reference-DEM-constrained bundle adjustment (issue #8): sparse points
 // over stable ground pulled toward a reference DEM, as a weak "the ground is about here"
 // prior, so a block without ground control cannot bend. Pure: points, the georeference
 // frame and a reference sampler in, anchors out.

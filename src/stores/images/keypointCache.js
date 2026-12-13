@@ -4,13 +4,13 @@ import { markRaw } from 'vue'
 import * as opfs from '../../utils/opfs.js'
 import { Keypoints } from '../../core/features/keypoints.js'
 
-// Keypoints on disk, read per image on demand (TODO ▸ SC-3), split out of
+// Keypoints on disk, read per image on demand, split out of
 // useImagesStore: a byte-budgeted LRU of resident keypoint sets, single-flight disk
 // reads, and an epoch that drops a read which straddles a restore or clear.
 //
 // Deps are the store's own refs and helpers; the store keeps the image records.
 export function createKeypointCache({ hasKeypoints, imageById, isPersisting, log, projects, save }) {
-  // ── Keypoints: on disk, read per image on demand (TODO ▸ SC-3) ──────────────
+  // ── Keypoints: on disk, read per image on demand ──────────────
   // An image record carries `kpCount`/`kpStatus` (reactive, persisted) and `kpRev`
   // (bumped whenever its keypoints are replaced, session-only); the Keypoints
   // themselves (core/features/keypoints.js) live in this byte-bounded LRU keyed by

@@ -19,7 +19,7 @@
 // snapshot without copying it (sfm.js cloneSfmInput), and why a snapshot is free.
 //
 // Replaces arrays of `{x, y, color}` objects: ~104 B per keypoint per copy as JS
-// objects, 16–24 B here (TODO ▸ MEM; measured in HANDOVER ▸ B-mem).
+// objects, 16–24 B here (measured in HANDOVER ▸ B-mem).
 
 import { KP_STRIDE } from '../features/keypoints.js'
 

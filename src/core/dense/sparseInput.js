@@ -1,6 +1,6 @@
 // The sparse model as dense Stage A reads it: packed typed arrays, transferred to
 // the worker — never one { x, y, z, views: [[uuid, kp], …] } object per point
-// (TODO ▸ SC-4; 2–3 GB on EACH side of the postMessage at 5 M points).
+// (2–3 GB on EACH side of the postMessage at 5 M points).
 //
 //   { n, pos: Float64Array(3n), vstart: Uint32Array(n + 1), vcam: Uint32Array(Σviews),
 //     viewUuids: string[] }

@@ -42,7 +42,7 @@ export const useMatchesStore = registerProjectStore(
     //            not on it. They live in the committed match document (`src` = { file,
     //            off }: the matches column as a File and the pair's element offset, null
     //            until saved) and, when something has asked for them, in the byte-bounded
-    //            `matchCache` below (TODO ▸ SC-2). Gate on `nMatches`, never on whether
+    //            `matchCache` below. Gate on `nMatches`, never on whether
     //            the matches are resident. `enabled: false` is a user override that
     //            excludes an otherwise-verified pair from reconstruction (obviously-wrong
     //            matches) — reversible.

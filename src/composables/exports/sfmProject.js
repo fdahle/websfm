@@ -99,7 +99,7 @@ export function createSfmProjectExports({
       .filter(Boolean)
     if (!exportImages.length) return
     // The COLMAP model lists every keypoint of every exported image, so it needs them
-    // all at once (TODO ▸ SC-7: the model is still built in memory). Read them from
+    // all at once (the model is still built in memory). Read them from
     // disk here, past the keypoint cache, rather than assume they are resident.
     for (const im of exportImages) im.keypoints = (await imagesStore.readKeypoints(imgByUuid.get(im.uuid))) ?? []
     const exported = new Set(exportImages.map((im) => im.uuid))

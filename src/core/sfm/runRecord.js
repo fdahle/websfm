@@ -428,7 +428,7 @@ export function assembleSummary({
             idB: bestPair.idB,
             nameA: imgA.name,
             nameB: imgB.name,
-            // The seed record IS the SB acceptance test (TODO ▸ SB): which pair won, on
+            // The seed record IS the SB acceptance test: which pair won, on
             // what evidence, and how close the runner-up was.
             angleDeg: best.angle,
             inliers: best.inliers,
