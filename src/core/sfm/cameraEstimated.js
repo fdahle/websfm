@@ -9,6 +9,7 @@
 import { opkFromMatrix, opkMatrix } from '../footprint.js'
 import { applySimilarity } from '../products/georef.js'
 import { DISTORTION_COEFFS, isFisheyeModel, inferDistortionModel } from './distortion.js'
+import { mul3, transpose3 } from '../mat3.js'
 
 export function estimatedIntrinsics(cam) {
   if (!cam?.K) return null
@@ -108,8 +109,6 @@ function gridEnu({ lon, lat, gamma }) {
     E,
   )
 }
-const mul3 = (A, B) => A.map((r) => B[0].map((_, j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]))
-const transpose3 = (A) => A[0].map((_, j) => A.map((r) => r[j]))
 
 // The calibration bundle adjustment ended with, as sensor records for the CSV export
 // (utils/exportCsv.js buildSensorsCsv): per camera group the mean focal length and

@@ -7,21 +7,6 @@ export const I3 = [
   [0, 0, 1],
 ]
 
-export function matMul3(A, B) {
-  const C = [
-    [0, 0, 0],
-    [0, 0, 0],
-    [0, 0, 0],
-  ]
-  for (let i = 0; i < 3; i++)
-    for (let j = 0; j < 3; j++) {
-      let s = 0
-      for (let k = 0; k < 3; k++) s += A[i][k] * B[k][j]
-      C[i][j] = s
-    }
-  return C
-}
-
 // Eigenvalues of a symmetric 3×3 matrix, descending (analytic, Smith 1961).
 export function eigSym3(a) {
   const p1 = a[0][1] ** 2 + a[0][2] ** 2 + a[1][2] ** 2

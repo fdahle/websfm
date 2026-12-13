@@ -5,13 +5,9 @@ import { PART_CHARS, lineParts, lazyArray } from './parts.js'
 import { COLMAP_PX } from './colmapModel.js'
 import { scoped } from '../i18n/msg.js'
 import { cameraCenter } from '../sfm/geometry.js'
+import { transpose3 } from '../mat3.js'
 const W = scoped('importWarn')
 
-const transpose3 = (m) => [
-  [m[0][0], m[1][0], m[2][0]],
-  [m[0][1], m[1][1], m[2][1]],
-  [m[0][2], m[1][2], m[2][2]],
-]
 const mul3v = (m, v) => m.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2])
 
 function quatToRotation([w, x, y, z]) {

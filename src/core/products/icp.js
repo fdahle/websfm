@@ -21,9 +21,9 @@
 import { buildKnnIndex, knnQuery } from './knn.js'
 import { eigenSym3 } from './cloudNormals.js'
 import { buildMeshClosest } from './cloudDistance.js'
+import { mul3 } from '../mat3.js'
 import {
   applyTransform,
-  mat3Mul,
   mat3Vec,
   orthonormalize,
   rodrigues,
@@ -592,7 +592,7 @@ export function icpAlign(source, reference, opts = {}, onLog, onProgress) {
         const td = [cx - sd * Rdc[0] + x[3], cy - sd * Rdc[1] + x[4], cz - sd * Rdc[2] + x[5]]
         // δ ∘ current: s' = sδ·s, R' = Rδ·R, t' = sδ·Rδ·t + tδ.
         const Rdt = mat3Vec(Rd, t)
-        next = { s: sd * s, R: orthonormalize(mat3Mul(Rd, R)), t: [0, 1, 2].map((i) => sd * Rdt[i] + td[i]) }
+        next = { s: sd * s, R: orthonormalize(mul3(Rd, R)), t: [0, 1, 2].map((i) => sd * Rdt[i] + td[i]) }
       }
     } else {
       // Full Horn re-solve from the ORIGINAL sample points to their matches.

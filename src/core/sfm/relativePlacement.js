@@ -26,6 +26,7 @@
 // X_cam = R·X_world + t.
 import { ransacEssential } from './essential.js'
 import { recoverPose } from './reconstruction.js'
+import { solve3 } from '../mat3.js'
 
 export const PLACEMENT_TUNING = {
   minPairInliers: 50,
@@ -58,19 +59,6 @@ export function rotationAngleDeg(A, B) {
   return (Math.acos(Math.max(-1, Math.min(1, c))) * 180) / Math.PI
 }
 export const cameraCentre = (cam) => mv(tr(cam.R), cam.t).map((x) => -x)
-
-function solve3(A, b) {
-  const [a, bb, c] = A,
-    det =
-      a[0] * (bb[1] * c[2] - bb[2] * c[1]) - a[1] * (bb[0] * c[2] - bb[2] * c[0]) + a[2] * (bb[0] * c[1] - bb[1] * c[0])
-  if (!(Math.abs(det) > 1e-12)) return null
-  const col = (j, v) => A.map((r, i) => r.map((x, k) => (k === j ? v[i] : x)))
-  const d = (M) =>
-    M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) -
-    M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) +
-    M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0])
-  return [0, 1, 2].map((j) => d(col(j, b)) / det)
-}
 
 /**
  * The point nearest a set of rays { C, d (unit) } in least squares, with each ray's

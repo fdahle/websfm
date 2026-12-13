@@ -32,6 +32,7 @@
 
 import { asPairList } from './matchCodec.js'
 import { scorePairAgreement, PAIR_CONFLICTS, PAIR_UNSCORED } from './pairAgreement.js'
+import { mul3 } from '../mat3.js'
 
 export const REGISTRATION_CHECK_DEFAULTS = {
   topPairs: 5, // a camera's strongest pairs to registered partners that are scored
@@ -41,7 +42,6 @@ export const REGISTRATION_CHECK_DEFAULTS = {
   overruledMinScored: 3, // of the strongest pairs, at least this many scored to judge "overruled"
 }
 
-const mul3 = (A, B) => A.map((r) => [0, 1, 2].map((j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]))
 const tr3 = (A) => [0, 1, 2].map((i) => [0, 1, 2].map((j) => A[j][i]))
 const kInv = (K) => [
   [1 / K.fx, 0, -K.cx / K.fx],

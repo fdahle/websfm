@@ -14,6 +14,7 @@
 // Convention: F satisfies xbᵀ · F · xa = 0 with xa/xb homogeneous PIXEL coords of
 // image A / image B — the same convention fundamentalToEssential (E = Kbᵀ F Ka)
 // and the matching worker use. F is returned as a row-major 3×3 nested array.
+import { mul3 } from '../mat3.js'
 
 // ── Symmetric Jacobi eigensolver (n×n) ───────────────────────────────────────
 // Classic cyclic Jacobi. n is 9 (AᵀA of the 8-point design) or 3 (FᵀF for the
@@ -88,20 +89,6 @@ function normalizePoints(pts) {
   }
 }
 
-const mul3 = (A, B) => {
-  const C = [
-    [0, 0, 0],
-    [0, 0, 0],
-    [0, 0, 0],
-  ]
-  for (let i = 0; i < 3; i++)
-    for (let j = 0; j < 3; j++) {
-      let v = 0
-      for (let k = 0; k < 3; k++) v += A[i][k] * B[k][j]
-      C[i][j] = v
-    }
-  return C
-}
 const t3 = (A) => [
   [A[0][0], A[1][0], A[2][0]],
   [A[0][1], A[1][1], A[2][1]],

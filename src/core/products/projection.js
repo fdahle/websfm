@@ -19,6 +19,7 @@
 // world→camera (x_cam = R·x_world + t); t is [x,y,z].
 
 import { mixedLookUp, planeUpOverride, trimmedViewDirection, IMAGE_UP_SIGN_COS, cameraCenter } from '../sfm/geometry.js'
+import { solve3 } from '../mat3.js'
 
 // ── small vector helpers ─────────────────────────────────────────────────────
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
@@ -170,7 +171,7 @@ function smallestEigenvector(M) {
   ]
   let v = [1, 1, 1]
   for (let it = 0; it < 50; it++) {
-    const nv = solve3(A, v)
+    const nv = solve3(A, v, 1e-20)
     if (!nv) return null
     const len = norm(nv)
     if (len < 1e-20) return null
@@ -182,27 +183,6 @@ function smallestEigenvector(M) {
     v = next
   }
   return v
-}
-
-// Solve A·x = b for a 3×3 A by Cramer's rule. Returns null if |A| ≈ 0.
-function solve3(A, b) {
-  const det =
-    A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) -
-    A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0]) +
-    A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0])
-  if (Math.abs(det) < 1e-20) return null
-  const col = (c) => {
-    const m = [A[0].slice(), A[1].slice(), A[2].slice()]
-    m[0][c] = b[0]
-    m[1][c] = b[1]
-    m[2][c] = b[2]
-    return (
-      m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
-      m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
-      m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
-    )
-  }
-  return [col(0) / det, col(1) / det, col(2) / det]
 }
 
 // ── frame construction ───────────────────────────────────────────────────────

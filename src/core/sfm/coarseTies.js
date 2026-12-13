@@ -19,6 +19,7 @@
 
 import { hasKp, minKeypointScale } from './keypointSet.js'
 import { projectPoint } from './geometry.js'
+import { solve3 } from '../mat3.js'
 
 /**
  * Split the points `ids` into the fine ones a held solve uses and the coarse ones it
@@ -146,20 +147,6 @@ export function splitCoarseTies(tracks, ids, keypointsAt, { maxRatio, minObsPerP
   return { active: true, keep, out, stats }
 }
 
-// 3 × 3 solve by Cramer's rule; null when singular.
-function solve3(A, b) {
-  const [a, b1, c] = A[0],
-    [d, e, f] = A[1],
-    [g, h, i] = A[2]
-  const det = a * (e * i - f * h) - b1 * (d * i - f * g) + c * (d * h - e * g)
-  if (!(Math.abs(det) > 1e-300)) return null
-  return [
-    (b[0] * (e * i - f * h) - b1 * (b[1] * i - f * b[2]) + c * (b[1] * h - e * b[2])) / det,
-    (a * (b[1] * i - f * b[2]) - b[0] * (d * i - f * g) + c * (d * b[2] - b[1] * g)) / det,
-    (a * (e * b[2] - b[1] * h) - b1 * (d * b[2] - b[1] * g) + b[0] * (d * h - e * g)) / det,
-  ]
-}
-
 /**
  * Move each point of `out` to where its views meet on the current cameras: Gauss–Newton
  * on the reprojection error from its present position (the cameras moved little since it
@@ -218,7 +205,7 @@ export function retriangulatePoints(tracks, out, { cameras, ids, keypointsAt, ma
         }
       }
       for (let a = 0; a < 3; a++) H[a][a] *= 1 + 1e-9
-      const d = solve3(H, [-g[0], -g[1], -g[2]])
+      const d = solve3(H, [-g[0], -g[1], -g[2]], 1e-300)
       if (!d) break
       const nc = cost(x + d[0], y + d[1], z + d[2])
       if (!(nc < c)) break

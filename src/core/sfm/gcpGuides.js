@@ -31,27 +31,9 @@
 
 import { triangulateGcp } from './gcpTriangulation.js'
 import { cameraCenter, projectWithDepth } from './geometry.js'
+import { mul3, transpose3 } from '../mat3.js'
 
 // ── Small 3×3 helpers (row-major, matching the R convention) ──────────────────
-
-function transpose3(M) {
-  return [
-    [M[0][0], M[1][0], M[2][0]],
-    [M[0][1], M[1][1], M[2][1]],
-    [M[0][2], M[1][2], M[2][2]],
-  ]
-}
-
-function mul3(A, B) {
-  const C = [
-    [0, 0, 0],
-    [0, 0, 0],
-    [0, 0, 0],
-  ]
-  for (let i = 0; i < 3; i++)
-    for (let j = 0; j < 3; j++) C[i][j] = A[i][0] * B[0][j] + A[i][1] * B[1][j] + A[i][2] * B[2][j]
-  return C
-}
 
 function apply3(M, v) {
   return [

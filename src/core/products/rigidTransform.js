@@ -26,6 +26,7 @@
 
 import { fitSimilarity } from './georef.js'
 import { msg } from '../i18n/msg.js'
+import { mul3, det3 } from '../mat3.js'
 
 // ── Small linear-algebra helpers (3×3 row-major arrays) ──────────────────────
 
@@ -34,17 +35,11 @@ const I3 = () => [
   [0, 1, 0],
   [0, 0, 1],
 ]
-export const mat3Mul = (A, B) =>
-  A.map((row) => [0, 1, 2].map((j) => row[0] * B[0][j] + row[1] * B[1][j] + row[2] * B[2][j]))
 export const mat3Vec = (A, v) => [
   A[0][0] * v[0] + A[0][1] * v[1] + A[0][2] * v[2],
   A[1][0] * v[0] + A[1][1] * v[1] + A[1][2] * v[2],
   A[2][0] * v[0] + A[2][1] * v[1] + A[2][2] * v[2],
 ]
-const det3 = (A) =>
-  A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) -
-  A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0]) +
-  A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0])
 // Cofactor matrix: cof(A) = det(A)·A⁻ᵀ, the normal transform up to scale.
 const cof3 = (A) => [
   [A[1][1] * A[2][2] - A[1][2] * A[2][1], A[1][2] * A[2][0] - A[1][0] * A[2][2], A[1][0] * A[2][1] - A[1][1] * A[2][0]],
@@ -299,13 +294,13 @@ export function composeTransforms(a, b) {
     const ta = a.t ?? [0, 0, 0]
     return {
       scale: sa * sb,
-      R: mat3Mul(a.R, b.R),
+      R: mul3(a.R, b.R),
       t: [sa * Rtb[0] + ta[0], sa * Rtb[1] + ta[1], sa * Rtb[2] + ta[2]],
     }
   }
   const fa = affineOf(a),
     fb = affineOf(b)
-  const A = mat3Mul(fa.A, fb.A)
+  const A = mul3(fa.A, fb.A)
   const At = mat3Vec(fa.A, fb.t)
   const t = [At[0] + fa.t[0], At[1] + fa.t[1], At[2] + fa.t[2]]
   return transformFromMatrix([
@@ -390,7 +385,7 @@ export function transformFromEuler({
     [sz, cz, 0],
     [0, 0, 1],
   ]
-  const R = mat3Mul(Rz, mat3Mul(Ry, Rx))
+  const R = mul3(Rz, mul3(Ry, Rx))
   const Rp = mat3Vec(R, pivot)
   const t = [0, 1, 2].map((i) => pivot[i] + (Number(translate[i]) || 0) - scale * Rp[i])
   return { scale, R, t }

@@ -14,6 +14,7 @@
 //
 // All coordinates here are NORMALISED image coordinates ((u − cx)/fx, (v − cy)/fy).
 // E is row-major (9 numbers) with x2ᵀ E x1 = 0.
+import { solve3 } from '../mat3.js'
 
 // ── polynomials in (x, y, z), degree ≤ 3, as Float64Array(20) over MONOMIALS ──
 // Order: the ten cubics first (eliminated), then the ten monomials of degree ≤ 2,
@@ -105,23 +106,13 @@ function polishRoot(eqs, x, y, z) {
       }
     }
     if (rr < 1e-30) break
-    const d = solve3(JtJ, Jtr)
+    const d = solve3(JtJ, Jtr, 1e-300)
     if (!d) break
     x -= d[0]
     y -= d[1]
     z -= d[2]
   }
   return [x, y, z]
-}
-function solve3(A, b) {
-  const [[a, b1, c], [d, e, f], [g, h, i]] = A
-  const det = a * (e * i - f * h) - b1 * (d * i - f * g) + c * (d * h - e * g)
-  if (!(Math.abs(det) > 1e-300)) return null
-  return [
-    (b[0] * (e * i - f * h) - b1 * (b[1] * i - f * b[2]) + c * (b[1] * h - e * b[2])) / det,
-    (a * (b[1] * i - f * b[2]) - b[0] * (d * i - f * g) + c * (d * b[2] - b[1] * g)) / det,
-    (a * (e * b[2] - b[1] * h) - b1 * (d * b[2] - b[1] * g) + b[0] * (d * h - e * g)) / det,
-  ]
 }
 
 // ── small dense linear algebra ──

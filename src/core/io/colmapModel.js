@@ -28,6 +28,7 @@ import { makeNameResolver as makeIdResolver } from './nameMatch.js'
 import { PART_BYTES, PART_CHARS, lineParts, chunkedByteWriter } from './parts.js'
 import { SparsePoints } from '../sfm/sparsePoints.js'
 import { undistortPixel } from '../sfm/distortion.js'
+import { mul3 } from '../mat3.js'
 
 // ── Rotation ↔ quaternion (Hamilton, world-to-cam) ───────────────────────────
 
@@ -569,7 +570,6 @@ export function parseColmapModelBin(files) {
 export const COLMAP_PX = 0.5
 export const toColmapPx = (v) => v + COLMAP_PX
 export const fromColmapPx = (v) => v - COLMAP_PX
-const mul3 = (A, B) => A.map((r) => [0, 1, 2].map((j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]))
 const tr3 = (A) => [0, 1, 2].map((i) => [0, 1, 2].map((j) => A[j][i]))
 const shift = (d) => [
   [1, 0, d],

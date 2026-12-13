@@ -15,6 +15,7 @@
 
 import { makeFrame } from './projection.js'
 import { gridToLocal, localToGrid, precisionToLocal } from './localFrame.js'
+import { mul3 } from '../mat3.js'
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -250,7 +251,6 @@ function solveLinear(A, b) {
   return x.every(Number.isFinite) ? x : null
 }
 
-const mul3 = (A, B) => A.map((row) => B[0].map((_, j) => row.reduce((sum, value, k) => sum + value * B[k][j], 0)))
 const skew3 = ([x, y, z]) => [
   [0, -z, y],
   [z, 0, -x],

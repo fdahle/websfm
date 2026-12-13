@@ -1,34 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { I3, matMul3, eigSym3, essentialSingularValues } from './rotations.js'
-
-describe('matMul3', () => {
-  it('is the identity element on the left', () => {
-    const A = [
-      [1, 2, 3],
-      [4, 5, 6],
-      [7, 8, 9],
-    ]
-    expect(matMul3(I3, A)).toEqual(A)
-  })
-
-  it('computes a known product', () => {
-    const A = [
-      [1, 2, 0],
-      [0, 1, 0],
-      [0, 0, 1],
-    ]
-    const B = [
-      [1, 0, 0],
-      [3, 1, 0],
-      [0, 0, 1],
-    ]
-    expect(matMul3(A, B)).toEqual([
-      [7, 2, 0],
-      [3, 1, 0],
-      [0, 0, 1],
-    ])
-  })
-})
+import { eigSym3, essentialSingularValues } from './rotations.js'
 
 describe('eigSym3', () => {
   it('returns diagonal entries sorted descending for a diagonal matrix', () => {

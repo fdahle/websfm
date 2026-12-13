@@ -16,6 +16,7 @@
 // reference, in DEM units: the DEM's feature at p + shift is the reference's at p.
 
 import { median, nmad } from '../stats.js'
+import { solve3 } from '../mat3.js'
 
 const D2R = Math.PI / 180
 
@@ -100,14 +101,4 @@ export function coregisterNuthKaab(
     iterations,
     converged,
   }
-}
-
-function solve3(A, b) {
-  const det = (M) =>
-    M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) -
-    M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) +
-    M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0])
-  const D = det(A)
-  if (!(Math.abs(D) > 1e-12)) return null
-  return [0, 1, 2].map((c) => det(A.map((row, r) => row.map((val, k) => (k === c ? b[r] : val)))) / D)
 }
