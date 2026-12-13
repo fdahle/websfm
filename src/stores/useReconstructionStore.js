@@ -32,7 +32,12 @@ import { makeFrameModelResolver } from '../core/sfm/displayFrame.js'
 import { normalizeLeverArm } from '../core/sfm/cameraPriors.js'
 import { pluralize } from '../core/textFormat.js'
 import { mainOf, nextProductName, outdatedReasons, stampOf } from '../core/products/productSet.js'
+import { t } from '../composables/useI18n.js'
 import { productLogSource } from '../core/logRules.js'
+
+// A new product's name in the language the app shows when it is made ("Dense cloud 2",
+// "Dichte Punktwolke 2"); from then on it is the user's name, kept as it is.
+const defaultName = (kind) => t(`common.defaultName.${kind}`)
 
 // Project-scoped store: the sparse model (camera poses + 3D points) from
 // incremental SfM. Reads the image list and match graph from their stores;
@@ -226,7 +231,7 @@ export const useReconstructionStore = registerProjectStore(
     function putRasterProduct(record, { replaceId = null, name = null } = {}) {
       const list = rasterProducts.value
       const prev = replaceId ? list.find((p) => p.id === replaceId && p.kind === record.kind) : null
-      const fallback = record.kind === 'ortho' ? 'Orthophoto' : 'DEM'
+      const fallback = defaultName(record.kind === 'ortho' ? 'ortho' : 'dem')
       const next = {
         ...record,
         id: prev?.id ?? makeProductId(record.kind),
@@ -562,7 +567,7 @@ export const useReconstructionStore = registerProjectStore(
     // product of the kind, whether its Replace option may replace it, and the name a
     // new one would get. → { main: name|null, replaceable, newName }
     function outputPlan(kind) {
-      const fallback = { dense: 'Dense cloud', mesh: 'Mesh', dem: 'DEM', ortho: 'Orthophoto' }[kind]
+      const fallback = defaultName(kind)
       const isCloud = kind === 'dense' || kind === 'mesh'
       const list = isCloud ? clouds.value : rasterProducts.value
       const main = isCloud
@@ -604,7 +609,7 @@ export const useReconstructionStore = registerProjectStore(
           // them (Poisson mesh input). Undefined on legacy/normal-less runs.
           ...(nrm ? { nrm: markRaw(nrm) } : {}),
         },
-        'Dense cloud',
+        defaultName('dense'),
         replace,
       )
     }
@@ -646,7 +651,7 @@ export const useReconstructionStore = registerProjectStore(
               }
             : {}),
         },
-        'Mesh',
+        defaultName('mesh'),
         !!run.replace,
       )
     }

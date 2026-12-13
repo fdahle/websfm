@@ -17,6 +17,9 @@ export default {
   source: 'Source',
   cloud: 'Cloud',
   reset: 'Reset',
+  // The name a new product gets, numbered when taken ("Dense cloud 2"), in the language of
+  // the app when it is made; after that it is the user's name.
+  defaultName: { dense: 'Dense cloud', mesh: 'Mesh', dem: 'DEM', ortho: 'Orthophoto' },
   // A quality preset the user has changed a setting of.
   preset: { modified: '{preset} · modified' },
   // An item in a dialog's Source list; {tags} is " · main", " · outdated" or nothing.

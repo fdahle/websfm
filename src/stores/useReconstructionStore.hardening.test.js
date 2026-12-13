@@ -330,3 +330,20 @@ it('keeps the photos’ IIIF address with the project, for its next Allmaps expo
   expect(reopened.iiifImages).toBeNull()
   for (const spy of [...spies, load]) spy.mockRestore()
 })
+
+it('names a new product in the language the app shows when it is made', async () => {
+  const { setLanguage } = await import('../composables/useI18n.js')
+  setActivePinia(createPinia())
+  useProjectsStore().persistenceAvailable = false
+  const store = useReconstructionStore()
+  await setLanguage('de')
+  try {
+    // The name a build dialog's Output step says a new product gets, as the insert gives it.
+    expect(store.outputPlan('dense').newName).toBe('Dichte Punktwolke')
+    expect(store.outputPlan('ortho').newName).toBe('Orthofoto')
+  } finally {
+    await setLanguage('en')
+  }
+  expect(store.outputPlan('dense').newName).toBe('Dense cloud')
+  expect(store.outputPlan('mesh').newName).toBe('Mesh')
+})
