@@ -61,6 +61,9 @@ Notable changes to WebSfM. The format follows
 - **Help for Export Point Cloud and Export Mesh.** Their settings have a **?** that says what each does and when to change it, and their help in the ribbon opens an article of their own.
 - **Scripts from elsewhere cannot run in WebSfM.** The app now tells the browser to run scripts only from its own address, so a script slipped into the page cannot run, nor read the API keys the assistant keeps in this browser. A self-hosted copy that adds scripts of its own, such as analytics, must allow their address in its security policy.
 
+### Performance
+- **WebSfM opens faster.** The app's stylesheet is much smaller, so the first visit downloads less and the window draws sooner. The dialogs' shared styling is now loaded once instead of once per dialog; they look as before.
+
 ### Fixed
 - **A right-click in the image list acts only on the photos it shows.** Photos hidden by a filter or a closed group leave the selection, so Remove and the other menu commands no longer reach photos you cannot see.
 - **Workflow Builder asks before another workflow drops your recipe edit.** Switch workflow, New and Duplicate now ask first when the Recipe text has an edit you have not applied, as closing the dialog already did.
