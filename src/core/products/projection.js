@@ -18,7 +18,7 @@
 // Conventions match geometry.js: rotation R is row-major [[…],[…],[…]] mapping
 // world→camera (x_cam = R·x_world + t); t is [x,y,z].
 
-import { mixedLookUp, planeUpOverride, trimmedViewDirection, IMAGE_UP_SIGN_COS } from '../sfm/geometry.js'
+import { mixedLookUp, planeUpOverride, trimmedViewDirection, IMAGE_UP_SIGN_COS, cameraCenter } from '../sfm/geometry.js'
 
 // ── small vector helpers ─────────────────────────────────────────────────────
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
@@ -34,13 +34,6 @@ const normalize = (a) => {
 
 // Camera centre C = -Rᵀt (world coords). Duplicated from geometry.js so this
 // module stays a leaf (no cross-import), matching the file's one-purpose rule.
-function cameraCenter({ R, t }) {
-  return [
-    -(R[0][0] * t[0] + R[1][0] * t[1] + R[2][0] * t[2]),
-    -(R[0][1] * t[0] + R[1][1] * t[1] + R[2][1] * t[2]),
-    -(R[0][2] * t[0] + R[1][2] * t[1] + R[2][2] * t[2]),
-  ]
-}
 
 // Optical axis (viewing direction, +Z_cam) in world coords: Rᵀ·[0,0,1] = the
 // third row of R. Points from the camera toward what it looks at.

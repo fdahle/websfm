@@ -2,6 +2,8 @@
 // one (core/i18n/index.js renders it). Kept apart so a worker that only names messages
 // does not bundle every language.
 export const msg = (key, params) => (params ? { key, params } : { key })
+// The keys of one area: scoped('dense.effect')('fit', params) is msg('dense.effect.fit', params).
+export const scoped = (prefix) => (key, params) => msg(`${prefix}.${key}`, params)
 export const isMsg = (v) => v != null && typeof v === 'object' && typeof v.key === 'string'
 
 // An error the user can act on ("Build an orthophoto first"): `err.msg` is the message a

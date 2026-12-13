@@ -1,4 +1,5 @@
 <script setup>
+import { fmtCoord } from '../../core/textFormat.js'
 import { VERTICAL_DATUMS, isConvertible } from '../../core/verticalDatum.js'
 import { GCP_ACCURACY_PRESETS } from '../../core/gcpAccuracy.js'
 import { gcpReadiness, controlReadiness } from '../../core/gcpReadiness.js'
@@ -70,12 +71,6 @@ function onObsAccuracyInput(gcp, obs, axis, e) {
 // surveyed values (and, per core/io/gcp.js `isGroundControl`, still could not
 // constrain anything if filled in).
 const isMarker = (gcp) => gcp.role === 'marker'
-
-// Compact coordinate formatting (projected metres vs. degrees in a geographic CRS).
-function fmtCoord(v) {
-  if (v == null || Number.isNaN(v)) return '—'
-  return Math.abs(v) >= 1000 ? v.toFixed(2) : v.toFixed(6)
-}
 
 function reportFor(gcp) {
   return props.report.find((r) => r.gcpId === gcp.id) ?? null

@@ -177,6 +177,9 @@ describe('catalogues', () => {
         const ok = quote === '`' && dynamic ? keys.some((k) => k.startsWith(key)) : key in en
         if (!ok && (key.includes('.') || key in en || dynamic)) missing.push(`${file}: ${key}${dynamic ? '…' : ''}`)
       }
+      // scoped('area.part') names the keys under it: some must exist.
+      for (const m of src.matchAll(/\bscoped\(\s*'([A-Za-z][\w.]*)'\s*\)/g))
+        if (!keys.some((k) => k.startsWith(`${m[1]}.`))) missing.push(`${file}: ${m[1]}.…`)
       for (const m of src.matchAll(/<I18nText\b[^>]*\sk="([^"]+)"/g))
         if (!(m[1] in en)) missing.push(`${file}: ${m[1]}`)
     }

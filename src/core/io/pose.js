@@ -15,6 +15,7 @@
 import { sniffDelimiter, parseRows } from './gcp.js'
 import { IMAGE_COLUMN } from './nameMatch.js'
 import { droneYprToOpk } from './metadata.js'
+import { fillByPosition, headerColumns } from './columnGuess.js'
 
 export { sniffDelimiter, parseRows }
 
@@ -118,31 +119,9 @@ export function guessPoseCrs(headerCells, mapping) {
 // phi, kappa) — with a header, an unrecognised column (`x_map`) stays unassigned
 // rather than becoming an angle because of where it sits.
 export function guessMapping(headerCells, columnCount, hasHeader, { positional = true } = {}) {
-  const mapping = Object.fromEntries(POSE_ROLES.map((r) => [r, null]))
-
-  if (hasHeader) {
-    headerCells.forEach((cell, i) => {
-      for (const role of POSE_ROLES) {
-        if (mapping[role] == null && PATTERNS[role].test(normalizePoseHeader(cell))) {
-          mapping[role] = i
-          break
-        }
-      }
-    })
-    return mapping
-  }
-
-  if (!positional) return mapping
-
-  const used = new Set(Object.values(mapping).filter((v) => v != null))
-  const order = ['image', 'x', 'y', 'z', 'omega', 'phi', 'kappa']
-  order.forEach((role, i) => {
-    if (mapping[role] == null && i < columnCount && !used.has(i)) {
-      mapping[role] = i
-      used.add(i)
-    }
-  })
-  return mapping
+  const mapping = headerColumns(hasHeader ? headerCells : [], POSE_ROLES, PATTERNS, normalizePoseHeader)
+  if (hasHeader || !positional) return mapping
+  return fillByPosition(mapping, ['image', 'x', 'y', 'z', 'omega', 'phi', 'kappa'], columnCount)
 }
 
 function num(cell) {

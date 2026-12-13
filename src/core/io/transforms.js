@@ -11,18 +11,11 @@
 //     c2w_gl = c2w_cv · diag(1, −1, −1, 1)    (flip the camera Y and Z axes)
 //   which is exactly "negate columns 1 and 2 of the rotation part of c2w_cv".
 
-// Camera centre C = −Rᵀ·t (row-major R, t=[x,y,z]).
-function cameraCenter(R, t) {
-  return [
-    -(R[0][0] * t[0] + R[1][0] * t[1] + R[2][0] * t[2]),
-    -(R[0][1] * t[0] + R[1][1] * t[1] + R[2][1] * t[2]),
-    -(R[0][2] * t[0] + R[1][2] * t[1] + R[2][2] * t[2]),
-  ]
-}
+import { cameraCenter } from '../sfm/geometry.js'
 
 // OpenCV world-to-cam (R,t) → OpenGL camera-to-world 4×4 (row-major, nested array).
 export function cameraToWorldGl(R, t) {
-  const C = cameraCenter(R, t)
+  const C = cameraCenter({ R, t })
   // c2w_cv rotation = Rᵀ; column j of Rᵀ is row j of R. Negate columns 1 and 2.
   return [
     [R[0][0], -R[1][0], -R[2][0], C[0]],

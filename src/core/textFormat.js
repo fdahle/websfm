@@ -48,3 +48,12 @@ export function ordinal(n) {
     t = n % 10
   return `${n}${h >= 11 && h <= 13 ? 'th' : t === 1 ? 'st' : t === 2 ? 'nd' : t === 3 ? 'rd' : 'th'}`
 }
+
+/**
+ * A GCP coordinate, compact: two decimals for projected values (1,000 and up: metres
+ * or feet), six for small ones (degrees in a geographic CRS). '—' when there is none.
+ */
+export function fmtCoord(v) {
+  if (v == null || Number.isNaN(v)) return '—'
+  return Math.abs(v) >= 1000 ? v.toFixed(2) : v.toFixed(6)
+}

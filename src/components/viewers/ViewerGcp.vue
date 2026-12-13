@@ -1,4 +1,5 @@
 <script setup>
+import { fmtCoord } from '../../core/textFormat.js'
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useImagesStore } from '../../stores/useImagesStore.js'
 import { useGcpsStore } from '../../stores/useGcpsStore.js'
@@ -287,10 +288,6 @@ function imgStyle(p) {
   }
 }
 
-function fmtCoord(v) {
-  if (v == null || Number.isNaN(v)) return '—'
-  return Math.abs(v) >= 1000 ? v.toFixed(2) : v.toFixed(6)
-}
 const hasXY = computed(() => Number.isFinite(props.gcp?.x) && Number.isFinite(props.gcp?.y))
 const coordsText = computed(() => {
   const g = props.gcp

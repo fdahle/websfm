@@ -1,4 +1,5 @@
 <script setup>
+import { fmtCoord } from '../../../core/textFormat.js'
 import { storeToRefs } from 'pinia'
 import { useGcpsStore } from '../../../stores/useGcpsStore.js'
 import { useContextMenu } from '../../../composables/useContextMenu.js'
@@ -76,12 +77,6 @@ function fromMenu(fn) {
   const gcp = gcpCtx.value.gcp
   closeMenu()
   fn(gcp)
-}
-
-// Compact coordinate formatting (projected metres vs. lat/lon degrees).
-function fmtCoord(v) {
-  if (v == null || Number.isNaN(v)) return '—'
-  return Math.abs(v) >= 1000 ? v.toFixed(2) : v.toFixed(6)
 }
 
 // Live reprojection error (px) for one observation, from the accuracy report.

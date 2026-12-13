@@ -9,6 +9,7 @@
 // The caller transforms them from the chosen source CRS into the project CRS.
 
 import { IMAGE_COLUMN } from './nameMatch.js'
+import { headerColumns } from './columnGuess.js'
 
 const DELIMITERS = [
   { id: 'tab', char: '\t', label: 'Tab' },
@@ -158,38 +159,13 @@ const ROLES = [
 // pixel position in that image — when the file has another ground pair, or no
 // height (a list of image observations).
 export function guessMapping(headerCells, columnCount, hasHeader, { positional = true } = {}) {
-  const mapping = {
-    name: null,
-    x: null,
-    y: null,
-    z: null,
-    image: null,
-    px: null,
-    py: null,
-    role: null,
-    accuracyX: null,
-    accuracyY: null,
-    accuracyZ: null,
-    accuracyXY: null,
-    accuracyImgX: null,
-    accuracyImgY: null,
-    correlationXY: null,
-    correlationXZ: null,
-    correlationYZ: null,
-  }
+  // x and y are found as pairs below (longitude/latitude, easting/northing, plain x/y).
+  /** @type {Record<string, number | null>} */
+  const mapping = { x: null, y: null, ...headerColumns(hasHeader ? headerCells : [], ROLES, PATTERNS) }
 
   if (hasHeader) {
     const cells = headerCells.map((c) => String(c ?? '').trim())
-    const used = new Set()
-    cells.forEach((cell, i) => {
-      for (const role of ROLES) {
-        if (mapping[role] == null && PATTERNS[role].test(cell)) {
-          mapping[role] = i
-          used.add(i)
-          break
-        }
-      }
-    })
+    const used = new Set(Object.values(mapping).filter((v) => v != null))
     const find = (re) => {
       const i = cells.findIndex((c, j) => !used.has(j) && re.test(c))
       return i === -1 ? null : i

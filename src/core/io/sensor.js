@@ -16,6 +16,7 @@ import { sniffDelimiter, parseRows } from './gcp.js'
 import { IMAGE_COLUMN, makeNameResolver } from './nameMatch.js'
 import { FIDUCIAL_POSITIONS, fiducialColumnPattern } from './fiducialColumns.js'
 import { parseDistortionModelName } from '../sfm/distortion.js'
+import { fillByPosition, headerColumns } from './columnGuess.js'
 
 export { sniffDelimiter, parseRows }
 
@@ -113,42 +114,9 @@ export const SENSOR_ROLE_LABELS = {
 // focal) — with a header, an unrecognised column stays unassigned rather than
 // becoming, say, the width because it happens to be the second column.
 export function guessMapping(headerCells, columnCount, hasHeader, { positional = true } = {}) {
-  const mapping = Object.fromEntries(SENSOR_ROLES.map((r) => [r, null]))
-
-  if (hasHeader) {
-    headerCells.forEach((cell, i) => {
-      const text = String(cell ?? '').trim()
-      for (const role of SENSOR_ROLES) {
-        if (mapping[role] == null && PATTERNS[role].test(text)) {
-          mapping[role] = i
-          break
-        }
-      }
-    })
-    return mapping
-  }
-
-  if (!positional) return mapping
-
-  const used = new Set(Object.values(mapping).filter((v) => v != null))
-  const freeAt = (i) => i < columnCount && !used.has(i)
-  if (mapping.label == null && freeAt(0)) {
-    mapping.label = 0
-    used.add(0)
-  }
-  if (mapping.width == null && freeAt(1)) {
-    mapping.width = 1
-    used.add(1)
-  }
-  if (mapping.height == null && freeAt(2)) {
-    mapping.height = 2
-    used.add(2)
-  }
-  if (mapping.focal == null && freeAt(3)) {
-    mapping.focal = 3
-    used.add(3)
-  }
-  return mapping
+  const mapping = headerColumns(hasHeader ? headerCells : [], SENSOR_ROLES, PATTERNS)
+  if (hasHeader || !positional) return mapping
+  return fillByPosition(mapping, ['label', 'width', 'height', 'focal'], columnCount)
 }
 
 function num(cell) {

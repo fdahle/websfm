@@ -19,6 +19,7 @@ import { sniffDelimiter, parseRows } from './gcp.js'
 import { fiducialColumns } from './fiducialColumns.js'
 import { IMAGE_COLUMN, makeNameResolver } from './nameMatch.js'
 import { observationsToDetections } from '../sfm/fiducialModel.js'
+import { fillByPosition, headerColumns } from './columnGuess.js'
 
 const PATTERNS = {
   image: IMAGE_COLUMN,
@@ -31,37 +32,8 @@ const ROLES = ['image', 'fiducial', 'px', 'py']
 // Returns { image, fiducial, px, py } → column index (or null). Header-driven,
 // with a positional fallback (image, fiducial, px, py) when `positional`.
 export function guessMapping(headerCells, columnCount, hasHeader, { positional = true } = {}) {
-  const mapping = { image: null, fiducial: null, px: null, py: null }
-  if (hasHeader) {
-    headerCells.forEach((cell, i) => {
-      for (const role of ROLES) {
-        if (mapping[role] == null && PATTERNS[role].test(String(cell ?? '').trim())) {
-          mapping[role] = i
-          break
-        }
-      }
-    })
-  }
-  if (!positional) return mapping
-  const used = new Set(Object.values(mapping).filter((v) => v != null))
-  const freeAt = (i) => i < columnCount && !used.has(i)
-  if (mapping.image == null && freeAt(0)) {
-    mapping.image = 0
-    used.add(0)
-  }
-  if (mapping.fiducial == null && freeAt(1)) {
-    mapping.fiducial = 1
-    used.add(1)
-  }
-  if (mapping.px == null && freeAt(2)) {
-    mapping.px = 2
-    used.add(2)
-  }
-  if (mapping.py == null && freeAt(3)) {
-    mapping.py = 3
-    used.add(3)
-  }
-  return mapping
+  const mapping = headerColumns(hasHeader ? headerCells : [], ROLES, PATTERNS)
+  return positional ? fillByPosition(mapping, ['image', 'fiducial', 'px', 'py'], columnCount) : mapping
 }
 
 // True when the first row is a header (any cell matches a known role token and

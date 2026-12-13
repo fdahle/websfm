@@ -37,6 +37,7 @@ import { METRES_PER_DEGREE } from '../../core/constants.js'
 import { gridAligned } from '../../core/products/warp.js'
 import { heightShifter, datumLabel, shiftRange } from '../../core/verticalDatum.js'
 import { msg } from '../../core/i18n/msg.js'
+import { deflateBytes } from '../../utils/deflate.js'
 
 // The raster exports, split out of useExports: DEM and orthophoto (GeoTIFF / COG,
 // ASCII grid, world files) and the Tools ▸ Products ▾ derivatives — contours,
@@ -44,12 +45,6 @@ import { msg } from '../../core/i18n/msg.js'
 //
 // Deps are useExports' injected refs and shared helpers.
 export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, projectBase }) {
-  async function deflateBytes(bytes) {
-    const cs = new CompressionStream('deflate')
-    const stream = new Blob([bytes]).stream().pipeThrough(cs)
-    return new Uint8Array(await new Response(stream).arrayBuffer())
-  }
-
   // The CRS of a `.prj` (ASCII grid) or a PNG/JPEG's `.aux.xml`: OGC WKT1 (a built
   // template, else the EPSG catalog's own, crsRegistry.js crsWkt), else the raw EPSG
   // string, which a .prj reader cannot read (GDAL reads it in an .aux.xml).
@@ -133,7 +128,7 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
     const shift = heightDatum ? await datumShiftLattice(info, geo, fromDatum, heightDatum) : null
     if (shift)
       log(
-        `DEM export: heights from ${datumLabel(fromDatum)} to ${datumLabel(heightDatum)}, ${shiftRange(shift)} ` +
+        `DEM export: heights from ${datumLabel(fromDatum)} to ${datumLabel(heightDatum)}, ${shiftRange(shift, shift.unit)} ` +
           `(the geoid read every ${shift.step.toLocaleString('en')} cells)`,
         'info',
         'Export',
@@ -257,7 +252,9 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
         if (s < min) min = s
         if (s > max) max = s
       }
-    return { step, cols, rows, data, min, max }
+    // The shift is in the CRS's height unit, as the DEM's heights are.
+    const unit = isGeographic(info.crs) ? 'm' : linearCrsUnit(info.crs)
+    return { step, cols, rows, data, min, max, unit }
   }
 
   // Whether an export needs a grid other than the product's: another CRS, another cell

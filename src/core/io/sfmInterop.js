@@ -3,8 +3,9 @@
 
 import { PART_CHARS, lineParts, lazyArray } from './parts.js'
 import { COLMAP_PX } from './colmapModel.js'
-import { msg } from '../i18n/msg.js'
-const W = (key, params) => msg(`importWarn.${key}`, params)
+import { scoped } from '../i18n/msg.js'
+import { cameraCenter } from '../sfm/geometry.js'
+const W = scoped('importWarn')
 
 const transpose3 = (m) => [
   [m[0][0], m[1][0], m[2][0]],
@@ -384,14 +385,6 @@ export function parseSfmText(text, fileName = '', { listText = null } = {}) {
   throw new Error('JSON is not a supported SfM project (transforms, OpenMVG, or OpenSfM)')
 }
 
-function cameraCenter(R, t) {
-  return [
-    -(R[0][0] * t[0] + R[1][0] * t[1] + R[2][0] * t[2]),
-    -(R[0][1] * t[0] + R[1][1] * t[1] + R[2][1] * t[2]),
-    -(R[0][2] * t[0] + R[1][2] * t[1] + R[2][2] * t[2]),
-  ]
-}
-
 // NVM_V3 text, as bounded string parts (core/io/parts.js): one line per camera and
 // per point, every point carrying its whole track.
 export function* buildNvmParts(model, { partChars = PART_CHARS } = {}) {
@@ -403,7 +396,7 @@ export function* buildNvmParts(model, { partChars = PART_CHARS } = {}) {
     (k) => {
       if (k < nCam) {
         const im = model.images[k],
-          c = cameraCenter(im.R, im.t)
+          c = cameraCenter({ R: im.R, t: im.t })
         return `${im.name} ${im.K.fx} ${im.q.join(' ')} ${c.join(' ')} 0 0`
       }
       if (k === nCam) return `\n${nPts}`
@@ -465,7 +458,7 @@ export function buildOpenMvg(model) {
     })),
     extrinsics: model.images.map((im) => ({
       key: im.imageId,
-      value: { rotation: im.R, center: cameraCenter(im.R, im.t) },
+      value: { rotation: im.R, center: cameraCenter({ R: im.R, t: im.t }) },
     })),
     structure: lazyArray(model.points3D.length, (i) => {
       const p = model.points3D[i]

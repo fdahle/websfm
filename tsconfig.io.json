@@ -19,6 +19,7 @@
     "src/core/io/cloudText.js",
     "src/core/io/colmapDatabase.js",
     "src/core/io/colmapModel.js",
+    "src/core/io/columnGuess.js",
     "src/core/io/exifPose.js",
     "src/core/io/exportSize.js",
     "src/core/io/featureText.js",

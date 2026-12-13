@@ -28,6 +28,7 @@ import {
 import { pluralize } from '../../core/textFormat.js'
 import { readGeoPackage } from '../../core/io/vectorRead.js'
 import { IMPORT_TUNING } from '../../core/tuning.js'
+import { deflateBytes } from '../../utils/deflate.js'
 
 // File-interop ops: parse a dropped/picked point-cloud, mesh or georeferenced
 // raster off the main thread (a 500 MB LAS — or a 200 MB REMA tile — parsed on
@@ -649,14 +650,6 @@ export function makeIoOps({ lazCodec = null } = {}) {
 }
 
 // ── helpers ───────────────────────────────────────────────────────────────────
-
-async function deflateBytes(bytes) {
-  const cs = new CompressionStream('deflate')
-  const writer = cs.writable.getWriter()
-  writer.write(bytes)
-  writer.close()
-  return new Uint8Array(await new Response(cs.readable).arrayBuffer())
-}
 
 // A bounded raw read of a GeoTIFF window (rasterWindow.js). `overviews` lets a
 // downsampled read come from the coarsest reduced-resolution IFD that still has

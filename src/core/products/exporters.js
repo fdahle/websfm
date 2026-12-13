@@ -11,6 +11,7 @@ import { applySimilarity } from './georef.js'
 import { srgbToLinear } from './colourGains.js'
 import { createVoxelAccumulator } from '../dense/voxelAccumulator.js'
 import { PART_BYTES, PART_CHARS, lineParts, recordParts, lazyArray } from '../io/parts.js'
+import { cameraCenter as centreOf } from '../sfm/geometry.js'
 
 // ── Float32 and CRS-sized coordinates ────────────────────────────────────────
 // Float32 spacing passes 1 mm at |x| ≥ 2¹³ (0.5 m at a UTM northing). Past that a
@@ -945,7 +946,7 @@ export function reconstructionToJson(cameras, points, crs = 'local', { tracks = 
       R: c.R,
       t: c.t,
       K: c.K ? { fx: c.K.fx, fy: c.K.fy, cx: c.K.cx, cy: c.K.cy } : null,
-      center: cameraCenter(c.R, c.t),
+      center: c.R && c.t ? centreOf(c) : null,
     })),
     points: lazyArray(points.length, (i) => {
       const views = []
@@ -959,14 +960,6 @@ export function reconstructionToJson(cameras, points, crs = 'local', { tracks = 
 }
 
 // Camera centre in world coords: C = −Rᵀ·t (R row-major, t = [x,y,z]).
-function cameraCenter(R, t) {
-  if (!R || !t) return null
-  return [
-    -(R[0][0] * t[0] + R[1][0] * t[1] + R[2][0] * t[2]),
-    -(R[0][1] * t[0] + R[1][1] * t[1] + R[2][1] * t[2]),
-    -(R[0][2] * t[0] + R[1][2] * t[1] + R[2][2] * t[2]),
-  ]
-}
 
 // ── DEM → ESRI ASCII grid (.asc) ─────────────────────────────────────────────
 // dem: { width, height, gsd, originX (left), originY (top), data:Float32Array
