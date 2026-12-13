@@ -232,9 +232,10 @@ const textureWhy = computed(() =>
 )
 const textureWritten = computed(() => props.textured && !textureWhy.value && settings.value.includeTexture)
 
-// The compression selector applies to both TIFF flavours. A COG defaults to
-// DEFLATE — an uncompressed tiled file is larger than the baseline one and gains
-// nothing, since the format exists to make partial reads cheap.
+// The compression selector applies to both TIFF flavours. A COG is never left
+// uncompressed: an uncompressed tiled file is larger than the baseline one and gains
+// nothing, since the format exists to make partial reads cheap. Switching to COG lifts
+// "none" to DEFLATE, and switching back gives "none" back; any other choice stays.
 const isTiff = computed(() => settings.value.format === 'geotiff' || settings.value.format === 'cog')
 const isCog = computed(() => settings.value.format === 'cog')
 const isWebTiles = computed(
@@ -243,8 +244,15 @@ const isWebTiles = computed(
 // LAS/LAZ point format 2 always carries RGB (written when the cloud has colour), so
 // the colour toggle only steers PLY and XYZ (useExports.js exportCloud).
 const isLasFormat = computed(() => settings.value.format === 'las' || settings.value.format === 'laz')
+let liftedForCog = false
 watch(isCog, (cog) => {
-  if (settings.value.compression !== 'jpeg') settings.value.compression = cog ? 'deflate' : EXPORT_DEFAULTS.compression
+  if (cog && settings.value.compression === 'none') {
+    settings.value.compression = 'deflate'
+    liftedForCog = true
+  } else if (!cog && liftedForCog && settings.value.compression === 'deflate') {
+    settings.value.compression = 'none'
+    liftedForCog = false
+  } else liftedForCog = false
 })
 // An orthophoto GeoTIFF / COG in JPEG (core/products/jpegTiff.js): empty pixels in an
 // internal mask, so the alpha and NODATA fields don't apply.

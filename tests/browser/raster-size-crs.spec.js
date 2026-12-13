@@ -145,6 +145,25 @@ test('Snap to whole cells moves the corner onto multiples of the cell size', asy
   expect(errors).toEqual([])
 })
 
+test('GeoTIFF keeps its compression across a switch to COG and back', async ({ page }) => {
+  await rampProject(page)
+  const dlg = await openDemExport(page)
+  const format = (id) => dlg.getByRole('radiogroup', { name: 'Format' }).locator(`[data-id="${id}"]`).click()
+  const compression = dlg.getByLabel('Compression')
+  await format('geotiff')
+  await compression.selectOption('deflate')
+  await format('cog')
+  await expect(compression).toHaveValue('deflate')
+  await format('geotiff')
+  await expect(compression).toHaveValue('deflate')
+  // An uncompressed GeoTIFF becomes DEFLATE as a COG, and uncompressed again after.
+  await compression.selectOption('none')
+  await format('cog')
+  await expect(compression).toHaveValue('deflate')
+  await format('geotiff')
+  await expect(compression).toHaveValue('none')
+})
+
 test('a DEM in ellipsoidal heights exported in EGM2008', async ({ page }) => {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
