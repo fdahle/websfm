@@ -332,6 +332,9 @@ const sendReason = computed(() => (busy.value ? '' : draft.value.trim() ? '' : t
 .setup-title {
   font-weight: 600;
 }
+.setup > .btn {
+  margin-top: 12px;
+}
 .chat {
   flex: 1;
   min-height: 0;
