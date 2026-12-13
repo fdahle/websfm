@@ -4,7 +4,9 @@ const sizeCache = new Map()
 </script>
 
 <script setup>
-import { uiLocale } from '../../composables/useI18n.js'
+import { t, uiLocale } from '../../composables/useI18n.js'
+import { CATALOGS } from '../../core/i18n/index.js'
+import I18nText from '../I18nText.vue'
 import { useModalStackEntry } from '../../composables/useModalStack.js'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { FOLDER_BROWSERS, isFolderProject } from '../../core/io/folderProject.js'
@@ -76,11 +78,9 @@ async function keepStorage() {
   try {
     const granted = await opfs.requestDurable()
     browserStorage.value = { ...browserStorage.value, durable: granted }
-    durableNote.value = granted
-      ? ''
-      : 'The browser declined for now. Browsers usually agree once a site is used regularly, bookmarked or installed as an app.'
+    durableNote.value = granted ? '' : t('projectPicker.declined')
   } catch (err) {
-    durableNote.value = `Could not ask: ${err?.message ?? err}`
+    durableNote.value = t('projectPicker.askFailed', { error: err?.message ?? String(err) })
   }
 }
 
@@ -143,11 +143,9 @@ const {
 async function confirmDelete(project) {
   const folder = isFolderProject(project)
   const ok = await confirmDialog({
-    title: folder ? 'Remove project?' : 'Delete project?',
-    message: folder
-      ? `Remove "${project.name}" from WebSfM? Its folder on disk is left untouched.`
-      : `Delete "${project.name}"? This cannot be undone.`,
-    confirmLabel: folder ? 'Remove' : 'Delete',
+    title: t('projectPicker.confirm.title', { folder: folder ? 'yes' : 'no' }),
+    message: t('projectPicker.confirm.message', { folder: folder ? 'yes' : 'no', name: project.name }),
+    confirmLabel: t('projectPicker.confirm.ok', { folder: folder ? 'yes' : 'no' }),
   })
   if (ok) emit('delete', project.id)
 }
@@ -158,15 +156,15 @@ async function confirmDelete(project) {
 // size, then when it was last touched. The CRS and size sit in fixed-width slots so
 // the rows line up; EPSG codes are four or five digits, so no one width fits all. The
 // scene type is the icon before the name.
-const crsLabel = (project) => (project.sceneType !== 'object' && project.crs) || 'Local'
+const crsLabel = (project) => (project.sceneType !== 'object' && project.crs) || t('projectPicker.local')
 const crsTitle = (project) =>
   project.sceneType !== 'object' && project.crs
-    ? `Coordinate system ${project.crs}`
-    : 'No coordinate system: the model is in a local frame'
+    ? t('projectPicker.crsTip', { crs: project.crs })
+    : t('projectPicker.noCrsTip')
 const storageTitle = (project) =>
   isFolderProject(project)
-    ? `Stored in the folder ${project.folderName ?? ''} on disk`
-    : "Stored in this browser's private storage"
+    ? t('projectPicker.storedFolder', { name: project.folderName ?? '' })
+    : t('projectPicker.storedBrowser')
 
 // The year only when it is not this one.
 function formatDate(iso) {
@@ -180,12 +178,14 @@ function formatDate(iso) {
 // The version that made a project is worth a glance only when it is not this one.
 const otherVersion = (project) => !!project.createdWithVersion && project.createdWithVersion !== appVersion
 function rowTitle(project) {
-  const kind = project.sceneType === 'object' ? 'Object capture' : 'Aerial'
-  const made = project.createdWithVersion
-    ? `created with WebSfM v${project.createdWithVersion}`
-    : 'creation version unknown'
-  return `${kind}, ${made}`
+  return t('projectPicker.rowTitle', {
+    kind: project.sceneType === 'object' ? 'object' : 'aerial',
+    version: project.createdWithVersion || 'none',
+  })
 }
+// An example's summary in the user's language, where the catalogue has it.
+const exampleSummary = (id, ex) =>
+  CATALOGS.en[`projectPicker.example.${id}`] ? t(`projectPicker.example.${id}`) : ex.summary
 
 // The start screen is a blocking modal: on the stack with a close that does nothing, so
 // Escape never reaches a tool mode or dialog behind it.
@@ -234,13 +234,13 @@ onBeforeUnmount(() => {
     :class="{ centered: !dismissible }"
     :role="dismissible ? null : 'dialog'"
     :aria-modal="dismissible ? null : 'true'"
-    :aria-label="dismissible ? null : 'Projects'"
+    :aria-label="dismissible ? null : t('projectPicker.aria')"
   >
     <!-- On the start screen (centered), two columns: one's own projects, and the
          ways to open or try one. As the dropdown, one column. -->
     <div class="picker-body">
       <section class="picker-projects">
-        <div v-if="!dismissible" class="section-label">Projects</div>
+        <div v-if="!dismissible" class="section-label">{{ t('projectPicker.projects') }}</div>
         <ul class="project-list">
           <li
             v-for="project in projects"
@@ -276,15 +276,19 @@ onBeforeUnmount(() => {
                   /></span>
                   <span class="meta-crs" :title="crsTitle(project)">{{ crsLabel(project) }}</span>
                   <span class="meta-size">{{ sizes.has(project.id) ? formatBytes(sizes.get(project.id)) : '' }}</span>
-                  <span v-if="formatDate(project.lastModified)">edited {{ formatDate(project.lastModified) }}</span>
+                  <span v-if="formatDate(project.lastModified)">{{
+                    t('projectPicker.edited', { date: formatDate(project.lastModified) })
+                  }}</span>
                 </span>
               </button>
-              <button class="icon-btn" title="Project actions" @click.stop="openMenu($event, project)">⋯</button>
+              <button class="icon-btn" :title="t('projectPicker.actions')" @click.stop="openMenu($event, project)">
+                ⋯
+              </button>
             </template>
           </li>
-          <li v-if="!projects.length" class="project-empty">No projects yet.</li>
+          <li v-if="!projects.length" class="project-empty">{{ t('projectPicker.empty') }}</li>
         </ul>
-        <button class="primary-btn" @click="emit('new')">+ New project…</button>
+        <button class="primary-btn" @click="emit('new')">{{ t('projectPicker.new') }}</button>
       </section>
 
       <section class="picker-open">
@@ -292,45 +296,48 @@ onBeforeUnmount(() => {
              each row states it: a .websfm file is *unpacked* (into this browser, or a
              folder where folders are possible: the open asks), a folder is edited in
              place. -->
-        <div class="section-label">Open existing</div>
+        <div class="section-label">{{ t('projectPicker.openExisting') }}</div>
         <button class="open-btn" @click="emit('open-file')">
           <span class="open-icon"><Icon name="file" /></span>
           <span class="open-text">
-            <span class="open-title">Project file…</span>
+            <span class="open-title">{{ t('projectPicker.file') }}</span>
             <span class="open-sub"
-              >A <code>.websfm</code> file, unpacked into
-              {{ folderSupported ? 'this browser or a folder' : 'this browser' }}</span
-            >
+              ><I18nText k="projectPicker.fileSub" :params="{ folder: folderSupported ? 'yes' : 'no' }"
+            /></span>
           </span>
         </button>
         <button
           class="open-btn"
           :disabled="!folderSupported"
-          :title="folderSupported ? undefined : `Needs ${FOLDER_BROWSERS}`"
+          :title="folderSupported ? undefined : t('projectPicker.folderNeeds', { browsers: FOLDER_BROWSERS })"
           @click="emit('open-folder')"
         >
           <span class="open-icon"><Icon name="folder-open" /></span>
           <span class="open-text">
-            <span class="open-title">Project folder…</span>
+            <span class="open-title">{{ t('projectPicker.folder') }}</span>
             <span class="open-sub">{{
               folderSupported
-                ? 'A folder on your disk, edited in place'
-                : `A folder on your disk. Needs ${FOLDER_BROWSERS}.`
+                ? t('projectPicker.folderSub')
+                : t('projectPicker.folderNeedsSub', { browsers: FOLDER_BROWSERS })
             }}</span>
           </span>
         </button>
 
         <!-- A ready-made set with a walkthrough (core/examples.js), for a first look
              at the whole pipeline without photos of one's own. -->
-        <div class="section-label">Try an example</div>
+        <div class="section-label">{{ t('projectPicker.tryExample') }}</div>
         <button v-for="(ex, id) in EXAMPLES" :key="id" class="open-btn" @click="emit('example', id)">
           <span class="open-icon"><Icon :name="ex.sceneType === 'aerial' ? 'map-pin' : 'cube'" /></span>
           <span class="open-text">
             <span class="open-title">{{ ex.title }}</span>
-            <span class="open-sub">{{ ex.summary }}</span>
-            <span class="open-sub"
-              >Photos: {{ ex.credit }} ({{ ex.license }}) · {{ formatBytes(ex.approxBytes) }} download</span
-            >
+            <span class="open-sub">{{ exampleSummary(id, ex) }}</span>
+            <span class="open-sub">{{
+              t('projectPicker.exampleCredit', {
+                credit: ex.credit,
+                license: ex.license,
+                size: formatBytes(ex.approxBytes),
+              })
+            }}</span>
           </span>
         </button>
       </section>
@@ -342,13 +349,11 @@ onBeforeUnmount(() => {
     <div class="picker-status">
       <div class="status-row">
         <span class="app-version">WebSfM v{{ appVersion }} <BetaBadge /></span>
-        <span v-if="browserStorage">WebSfM uses {{ formatBytes(browserStorage.usage) }} of this browser's storage</span>
+        <span v-if="browserStorage">{{ t('projectPicker.usage', { size: formatBytes(browserStorage.usage) }) }}</span>
       </div>
       <div v-if="browserStorage?.durable === false" class="storage-warn">
-        The browser may clear it when the disk runs low: keep a project file{{
-          folderSupported ? ', or use a folder' : ''
-        }}.
-        <button type="button" class="link-btn" @click="keepStorage">Ask the browser to keep it</button>
+        {{ t('projectPicker.mayClear', { folder: folderSupported ? 'yes' : 'no' }) }}
+        <button type="button" class="link-btn" @click="keepStorage">{{ t('projectPicker.keep') }}</button>
       </div>
       <div v-if="durableNote" class="storage-note">{{ durableNote }}</div>
     </div>
@@ -360,15 +365,13 @@ onBeforeUnmount(() => {
         <button
           class="menu-item"
           :disabled="menu.id !== currentProjectId"
-          :title="
-            menu.id !== currentProjectId ? 'Open this project first' : 'Edit this project’s properties and storage'
-          "
+          :title="menu.id !== currentProjectId ? t('projectPicker.openFirst') : t('projectPicker.menu.settingsTip')"
           @click="runMenu(() => emit('settings', menu.id))"
         >
-          Project settings…
+          {{ t('projectPicker.menu.settings') }}
         </button>
         <button class="menu-item" @click="runMenu(() => startRename(menu.project.id, menu.project.name))">
-          Rename
+          {{ t('projectPicker.menu.rename') }}
         </button>
         <!-- A browser project is copied in place; a folder project's copy goes into a
              folder you pick, so it needs the folder connected (open) and asks for one. -->
@@ -377,26 +380,20 @@ onBeforeUnmount(() => {
           :disabled="isFolderProject(menu.project) && menu.id !== currentProjectId"
           :title="
             isFolderProject(menu.project) && menu.id !== currentProjectId
-              ? 'Open this project first'
-              : isFolderProject(menu.project)
-                ? 'Copy the whole project into another folder, to try other settings on the copy'
-                : 'Copy the whole project, to try other settings on the copy'
+              ? t('projectPicker.openFirst')
+              : t('projectPicker.menu.duplicateTip', { folder: isFolderProject(menu.project) ? 'yes' : 'no' })
           "
           @click="runMenu(() => emit('duplicate', menu.id))"
         >
-          {{ isFolderProject(menu.project) ? 'Duplicate…' : 'Duplicate' }}
+          {{ t('projectPicker.menu.duplicate', { folder: isFolderProject(menu.project) ? 'yes' : 'no' }) }}
         </button>
         <button
           class="menu-item"
           :disabled="menu.id !== currentProjectId"
-          :title="
-            menu.id !== currentProjectId
-              ? 'Open this project first'
-              : 'Write the whole project into one .websfm file, to keep or to open elsewhere'
-          "
+          :title="menu.id !== currentProjectId ? t('projectPicker.openFirst') : t('projectPicker.menu.exportTip')"
           @click="runMenu(() => emit('save-copy', menu.id))"
         >
-          Export project file…
+          {{ t('projectPicker.menu.exportFile') }}
         </button>
         <template v-if="folderSupported">
           <div class="menu-sep"></div>
@@ -404,32 +401,24 @@ onBeforeUnmount(() => {
             v-if="!isFolderProject(menu.project)"
             class="menu-item"
             :disabled="menu.id !== currentProjectId"
-            :title="
-              menu.id !== currentProjectId
-                ? 'Open this project first'
-                : 'Move out of browser storage into a folder on disk'
-            "
+            :title="menu.id !== currentProjectId ? t('projectPicker.openFirst') : t('projectPicker.menu.toFolderTip')"
             @click="runMenu(() => emit('move-to-folder', menu.id))"
           >
-            Move to folder…
+            {{ t('projectPicker.menu.toFolder') }}
           </button>
           <button
             v-else
             class="menu-item"
             :disabled="menu.id !== currentProjectId"
-            :title="
-              menu.id !== currentProjectId
-                ? 'Open this project first'
-                : 'Copy into browser storage; the folder on disk is left in place'
-            "
+            :title="menu.id !== currentProjectId ? t('projectPicker.openFirst') : t('projectPicker.menu.toBrowserTip')"
             @click="runMenu(() => emit('move-to-browser', menu.id))"
           >
-            Move to browser storage
+            {{ t('projectPicker.menu.toBrowser') }}
           </button>
         </template>
         <div class="menu-sep"></div>
         <button class="menu-item danger" @click="runMenu(() => confirmDelete(menu.project))">
-          {{ isFolderProject(menu.project) ? 'Remove from WebSfM' : 'Delete' }}
+          {{ t('projectPicker.menu.remove', { folder: isFolderProject(menu.project) ? 'yes' : 'no' }) }}
         </button>
       </div>
     </Teleport>

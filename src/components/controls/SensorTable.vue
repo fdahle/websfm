@@ -6,7 +6,8 @@ import { filmFormatStatus, scanWidthPx } from '../../core/sfm/filmFormat.js'
 import { DISTORTION_MODELS, DISTORTION_COEFFS, coeffsForModel, isFisheyeModel } from '../../core/sfm/distortion.js'
 import GlossaryTerm from '../glossary/GlossaryTerm.vue'
 import { parseRows, sniffDelimiter } from '../../core/io/gcp.js'
-import { pluralize } from '../../core/textFormat.js'
+import { t } from '../../composables/useI18n.js'
+import { CATALOGS } from '../../core/i18n/index.js'
 
 // Editable table of sensors (shared intrinsics). In 'initial' mode the numeric
 // cells are editable inputs (the source of truth); in 'estimated' mode they show
@@ -49,9 +50,9 @@ function toggleArm(id) {
   armOpen.value = next
 }
 const ARM_AXES = [
-  { field: 'gnssLeverArmX', label: 'x right (m)' },
-  { field: 'gnssLeverArmY', label: 'y down (m)' },
-  { field: 'gnssLeverArmZ', label: 'z forward (m)' },
+  { field: 'gnssLeverArmX', axis: 'x' },
+  { field: 'gnssLeverArmY', axis: 'y' },
+  { field: 'gnssLeverArmZ', axis: 'z' },
 ]
 const fidMarks = (s) => s.fiducialCalibration?.marks ?? []
 const fidCount = (s) => fidMarks(s).length
@@ -153,23 +154,10 @@ const fallbacks = computed(() => {
 
 function fallbackTitle(s) {
   const fb = fallbacks.value.get(s.id)
-  const scope = fb.hasImages ? `${fb.count} of ${pluralize(fb.total, 'image')}` : 'this sensor'
-  return (
-    `No usable calibration for ${scope}: intrinsics fall back to a default ` +
-    `field-of-view guess (focal ≈ image width), which distorts SfM and depth maps. ` +
-    `Fix it below — set Focal in px, or Focal in mm plus either px size or film format.`
-  )
+  return t('sensorTable.fallback', { hasImages: fb.hasImages ? 'yes' : 'no', count: fb.count, total: fb.total })
 }
 
-const hint = computed(
-  () =>
-    ({
-      initial: 'Calibration priors — editable',
-      fixed: 'Tick a parameter to hold it constant during bundle adjustment',
-      estimated: 'Bundle-adjusted (read-only), averaged per sensor',
-      diff: 'Estimated − initial (Δ)',
-    })[mode.value],
-)
+const hint = computed(() => t(`sensorTable.hint.${mode.value}`))
 
 // Estimated − initial for an intrinsic, or null if either side is missing.
 function diff(sensorId, key) {
@@ -286,32 +274,22 @@ const impliedWarn = (s) => formatStatus.value.get(s.id)?.warnCount > 0
 
 function formatPlaceholder(s) {
   const st = formatStatus.value.get(s.id)
-  if (st?.source === 'pitch') return `${spanText(st.impliedMm, fmtWidth)} (implied)`
+  if (st?.source === 'pitch') return t('sensorTable.implied', { w: spanText(st.impliedMm, fmtWidth) })
   const ex = exifSensorWidth(s)
-  return ex != null ? `${ex} (EXIF)` : ''
+  return ex != null ? t('sensorTable.exif', { w: ex }) : ''
 }
 
 function formatTitle(s) {
   const st = formatStatus.value.get(s.id)
   const film = isFilm(s)
   if (st?.source === 'pitch') {
-    const w = `${spanText(st.impliedMm, fmtWidth)} mm`
-    return st.warnCount
-      ? `The px size implies a ${w} wide film (px size × image width), which is no standard aerial ` +
-          `format (230 mm frame, 240 mm roll). Enter the format width from the camera calibration ` +
-          `certificate: it outranks the px size.`
-      : `Implied by px size × image width: ${w}. Enter a format width to use it instead ` +
-          `(a format outranks a px size).`
+    const w = spanText(st.impliedMm, fmtWidth)
+    return t(`sensorTable.format.${st.warnCount ? 'impliedOff' : 'implied'}`, { w })
   }
   if (s.sensorWidthMm == null && exifSensorWidth(s) != null) {
-    return `Auto-derived from EXIF (FocalPlaneXResolution): ${exifSensorWidth(s)} mm. Type a value to override.`
+    return t('sensorTable.format.exif', { w: exifSensorWidth(s) })
   }
-  return film
-    ? 'Film format width (mm) from the camera calibration certificate: the width the scan spans ' +
-        'across its pixel columns. It converts the focal to pixels and outranks a px size, whose ' +
-        'cell then shows the pitch derived from it. Once fiducials are calibrated, the fitted ' +
-        'interior orientation sets the pixel scale and this is the fallback.'
-    : 'Physical sensor / film width (mm) — converts an mm focal to pixels; outranks a px size'
+  return t(`sensorTable.format.${film ? 'film' : 'digital'}`)
 }
 
 // Derived pitch (mm/px) shown in the px-size cell while a format is in effect.
@@ -321,13 +299,12 @@ function derivedPitchText(s) {
 function derivedPitchTitle(s) {
   const st = formatStatus.value.get(s.id)
   const um = spanText({ min: st.pitchMm.min * 1000, max: st.pitchMm.max * 1000 }, fmtSig)
-  return (
-    `Derived from the format: ${st.formatMm} mm ÷ image width = ${derivedPitchText(s)} mm/px ` +
-    `(${um} µm). The format outranks a px size; clear the format to enter a pitch instead.` +
-    (st.ignoredPitchMm != null
-      ? ` The entered px size ${st.ignoredPitchMm} mm is kept but not used while the format is set.`
-      : '')
-  )
+  return t('sensorTable.derivedPitch', {
+    format: st.formatMm,
+    pitch: derivedPitchText(s),
+    um,
+    ignored: st.ignoredPitchMm != null ? String(st.ignoredPitchMm) : 'none',
+  })
 }
 
 const suggestionFor = (s) => formatStatus.value.get(s.id)?.suggestion ?? null
@@ -337,12 +314,9 @@ function applySuggestion(s) {
 }
 function suggestionTitle(s) {
   const sug = suggestionFor(s)
-  return (
-    `Set the format to ${sug.widthMm} mm (${sug.label}), ${sug.gapPct.toFixed(1)}% from the implied ` +
-    `width. Right when the scan is cropped to the image frame and the scanner pitch is off. If the ` +
-    `scan keeps the film margins, the pitch may be correct instead: check the fiducial-mark ` +
-    `distances in the scan first.`
-  )
+  const key = `sensorTable.filmName.w${sug.widthMm}`
+  const name = CATALOGS.en[key] ? t(key) : sug.label
+  return t('sensorTable.suggestTip', { w: sug.widthMm, name, gap: sug.gapPct })
 }
 
 // ── Per-cell content for the read-only Estimated / Δ modes (column-driven) ───────
@@ -392,10 +366,10 @@ function diffCell(s, key) {
 const NUM_COLS = [
   { key: 'width', label: 'W' },
   { key: 'height', label: 'H' },
-  { key: 'focal', label: 'Focal', lockable: true },
-  { key: 'fx', label: 'fx (px)', readonly: true },
-  { key: 'sensorWidthMm', label: 'format (mm)' },
-  { key: 'pixelSize', label: 'px size (mm)' },
+  { key: 'focal', labelKey: 'focal', lockable: true },
+  { key: 'fx', labelKey: 'fx', readonly: true },
+  { key: 'sensorWidthMm', labelKey: 'format' },
+  { key: 'pixelSize', labelKey: 'pixelSize' },
   { key: 'cx', label: 'cx', lockable: true },
   { key: 'cy', label: 'cy', lockable: true },
   { key: 'k1', label: 'k1', lockable: true },
@@ -421,12 +395,16 @@ const COEFF_KEYS = new Set(DISTORTION_COEFFS)
 const activeCoeffs = (s) => new Set(coeffsForModel(s.distortionModel))
 const coeffOff = (s, key) => COEFF_KEYS.has(key) && !activeCoeffs(s).has(key)
 const coeffTitle = (s, key) => {
-  if (coeffOff(s, key)) return `Not used by the ${modelLabel(s)} model`
-  return COEFF_KEYS.has(key) && isFisheyeModel(s.distortionModel)
-    ? `Fisheye term: θd = θ·(1 + k1·θ² + k2·θ⁴ + k3·θ⁶ + k4·θ⁸), θ the ray angle`
-    : ''
+  if (coeffOff(s, key)) return t('sensorTable.coeffOff', { model: modelLabel(s) })
+  return COEFF_KEYS.has(key) && isFisheyeModel(s.distortionModel) ? t('sensorTable.fisheyeTerm') : ''
 }
-const modelLabel = (s) => DISTORTION_MODELS.find((m) => m.id === (s.distortionModel || 'pinhole'))?.label ?? '—'
+// A lens model's name in the user's language, where the catalogue has it.
+const modelName = (m) => (CATALOGS.en[`sensorTable.model.${m.id}`] ? t(`sensorTable.model.${m.id}`) : m.label)
+const modelLabel = (s) => {
+  const m = DISTORTION_MODELS.find((x) => x.id === (s.distortionModel || 'pinhole'))
+  return m ? modelName(m) : '—'
+}
+const colLabel = (c) => (c.labelKey ? t(`sensorTable.col.${c.labelKey}`) : c.label)
 
 function onEdit(id, field, e) {
   emit('update', { id, field, value: e.target.value })
@@ -441,26 +419,30 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
   <div class="table-wrap">
     <div class="toolbar">
       <div class="seg">
-        <button class="seg-btn" :class="{ active: mode === 'initial' }" @click="mode = 'initial'">Initial</button>
+        <button class="seg-btn" :class="{ active: mode === 'initial' }" @click="mode = 'initial'">
+          {{ t('sensorTable.mode.initial') }}
+        </button>
         <button
           class="seg-btn"
           :class="{ active: mode === 'estimated' }"
           :disabled="!anyEstimated"
-          :title="anyEstimated ? '' : 'Run a reconstruction to get estimated values'"
+          :title="anyEstimated ? '' : t('sensorTable.mode.estimatedNeeds')"
           @click="mode = 'estimated'"
         >
-          Estimated
+          {{ t('sensorTable.mode.estimated') }}
         </button>
         <button
           class="seg-btn"
           :class="{ active: mode === 'diff' }"
           :disabled="!anyEstimated"
-          :title="anyEstimated ? '' : 'Run a reconstruction to compare values'"
+          :title="anyEstimated ? '' : t('sensorTable.mode.diffNeeds')"
           @click="mode = 'diff'"
         >
-          Difference
+          {{ t('sensorTable.mode.diff') }}
         </button>
-        <button class="seg-btn" :class="{ active: mode === 'fixed' }" @click="mode = 'fixed'">Fixed</button>
+        <button class="seg-btn" :class="{ active: mode === 'fixed' }" @click="mode = 'fixed'">
+          {{ t('sensorTable.mode.fixed') }}
+        </button>
       </div>
       <span class="hint">{{ hint }}</span>
     </div>
@@ -469,12 +451,14 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
       <table v-if="sensors.length">
         <thead>
           <tr>
-            <th>Label</th>
-            <th>Source</th>
-            <th><GlossaryTerm id="lens-distortion">Lens model</GlossaryTerm></th>
-            <th>Kind</th>
-            <th v-for="c in NUM_COLS" :key="c.key">{{ c.label }}</th>
-            <th>Images</th>
+            <th>{{ t('sensorTable.col.label') }}</th>
+            <th>{{ t('sensorTable.col.source') }}</th>
+            <th>
+              <GlossaryTerm id="lens-distortion">{{ t('sensorTable.col.lensModel') }}</GlossaryTerm>
+            </th>
+            <th>{{ t('sensorTable.col.kind') }}</th>
+            <th v-for="c in NUM_COLS" :key="c.key">{{ colLabel(c) }}</th>
+            <th>{{ t('sensorTable.col.images') }}</th>
             <th></th>
           </tr>
         </thead>
@@ -493,7 +477,7 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                   <span v-else>{{ s.label }}</span>
                 </span>
               </td>
-              <td class="dim">{{ s.source === 'exif' ? 'EXIF' : 'imported' }}</td>
+              <td class="dim">{{ s.source === 'exif' ? 'EXIF' : t('sensorTable.imported') }}</td>
 
               <!-- Distortion model: editable selector in Initial, read-only elsewhere.
                Rendered once per row (outside the per-mode column templates). -->
@@ -502,10 +486,10 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                   v-if="mode === 'initial'"
                   class="unit-select model-select"
                   :value="s.distortionModel || 'pinhole'"
-                  title="Lens model — Brown, rational or fisheye, and which coefficients it uses (removed at ingest; the pipeline stays pinhole)"
+                  :title="t('sensorTable.modelTip')"
                   @change="onEdit(s.id, 'distortionModel', $event)"
                 >
-                  <option v-for="m in DISTORTION_MODELS" :key="m.id" :value="m.id">{{ m.label }}</option>
+                  <option v-for="m in DISTORTION_MODELS" :key="m.id" :value="m.id">{{ modelName(m) }}</option>
                 </select>
                 <span v-else class="dim">{{ modelLabel(s) }}</span>
               </td>
@@ -516,11 +500,11 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                   <select
                     class="unit-select"
                     :value="s.kind || 'digital'"
-                    title="Camera kind — Film enables fiducial-mark interior orientation for scanned frames"
+                    :title="t('sensorTable.kindTip')"
                     @change="onEdit(s.id, 'kind', $event)"
                   >
-                    <option value="digital">Digital</option>
-                    <option value="film">Film</option>
+                    <option value="digital">{{ t('sensorTable.digital') }}</option>
+                    <option value="film">{{ t('sensorTable.film') }}</option>
                   </select>
                   <button
                     v-if="isFilm(s)"
@@ -528,8 +512,8 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                     :class="{ open: expanded.has(s.id) }"
                     :title="
                       expanded.has(s.id)
-                        ? 'Hide fiducials'
-                        : `Edit fiducials (${fidCount(s)} mark${fidCount(s) === 1 ? '' : 's'})`
+                        ? t('sensorTable.hideFiducials')
+                        : t('sensorTable.editFiducials', { n: fidCount(s) })
                     "
                     @click="toggleExpand(s.id)"
                   >
@@ -540,15 +524,19 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                     :class="{ open: armOpen.has(s.id) }"
                     :title="
                       s.gnssLeverArm
-                        ? `GNSS antenna offset (${s.gnssLeverArm.join(', ')}) m`
-                        : 'GNSS antenna offset (none: GNSS positions are taken as the camera centre)'
+                        ? t('sensorTable.armTip', {
+                            x: s.gnssLeverArm[0],
+                            y: s.gnssLeverArm[1],
+                            z: s.gnssLeverArm[2],
+                          })
+                        : t('sensorTable.armNone')
                     "
                     @click="toggleArm(s.id)"
                   >
                     GNSS{{ s.gnssLeverArm ? ' ✓' : '' }}
                   </button>
                 </span>
-                <span v-else class="dim">{{ isFilm(s) ? 'Film' : 'Digital' }}</span>
+                <span v-else class="dim">{{ isFilm(s) ? t('sensorTable.film') : t('sensorTable.digital') }}</span>
               </td>
 
               <template v-if="mode === 'initial'">
@@ -563,10 +551,10 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                         class="cell-input focal-input"
                         type="number"
                         disabled
-                        title="Film sensor: the focal (mm) is set in the fiducial editor below — open it with the ⛶ button in the Kind column. It lives there (alongside the fiducial marks) because interior orientation needs it; this field is read-only to avoid two focal values drifting apart."
+                        :title="t('sensorTable.filmFocalTip')"
                         :value="s.fiducialCalibration?.focalMm ?? ''"
                       />
-                      <span class="unit-static" title="Focal is in mm for a film sensor">mm</span>
+                      <span class="unit-static" :title="t('sensorTable.filmFocalUnit')">mm</span>
                     </template>
                     <template v-else>
                       <input
@@ -579,7 +567,7 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                       <select
                         class="unit-select"
                         :value="s.focalUnit === 'px' ? 'px' : 'mm'"
-                        title="Focal length unit"
+                        :title="t('sensorTable.focalUnitTip')"
                         @change="onEdit(s.id, 'focalUnit', $event)"
                       >
                         <option value="mm">mm</option>
@@ -594,11 +582,7 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                   <span
                     v-else-if="c.key === 'fx'"
                     :class="{ dim: initFxShown(s) == null }"
-                    :title="
-                      !isFilm(s) && s.focalUnit === 'px'
-                        ? 'Focal is already in pixels — see the Focal column'
-                        : 'Focal in pixels (fx) — the parameter bundle adjustment optimises; derived from the Focal + px size / format'
-                    "
+                    :title="!isFilm(s) && s.focalUnit === 'px' ? t('sensorTable.fxPx') : t('sensorTable.fxTip')"
                     >{{ round(initFxShown(s), 0) ?? '—' }}</span
                   >
                   <!-- Pixel size / format only convert an mm focal. On a px-focal (or EXIF)
@@ -629,7 +613,7 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                       :title="suggestionTitle(s)"
                       @click="applySuggestion(s)"
                     >
-                      Set to {{ suggestionFor(s).widthMm }} mm?
+                      {{ t('sensorTable.suggest', { w: suggestionFor(s).widthMm }) }}
                     </button>
                   </span>
                   <!-- px size while a format is in effect: derived (format ÷ width), read-only. -->
@@ -651,7 +635,7 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                   <span
                     v-else-if="c.key === 'pixelSize' || c.key === 'sensorWidthMm'"
                     class="dim"
-                    title="Only used when the focal is in mm (converts it to pixels)"
+                    :title="t('sensorTable.mmOnly')"
                     >—</span
                   >
                   <input
@@ -673,7 +657,7 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                     type="checkbox"
                     class="fix-check"
                     :checked="isFixed(s, c.key)"
-                    :title="isFixed(s, c.key) ? 'Held constant by the solver' : 'Free to refine'"
+                    :title="isFixed(s, c.key) ? t('sensorTable.held') : t('sensorTable.free')"
                     @change="emit('toggle-fixed', { id: s.id, field: c.key })"
                   />
                   <span v-else class="dim">—</span>
@@ -699,17 +683,15 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                 <button
                   class="seg-btn"
                   :disabled="!estimated(s.id)"
-                  :title="
-                    estimated(s.id)
-                      ? 'Copy the focal length, principal point and lens the sparse model solved into this camera group, as the start of the next Sparse Model run'
-                      : 'None of this camera group\'s photos are in the sparse model'
-                  "
+                  :title="estimated(s.id) ? t('sensorTable.useForNextTip') : t('sensorTable.notInModel')"
                   @click="emit('use-model-calibration', s.id)"
                 >
-                  Use for next run
+                  {{ t('sensorTable.useForNext') }}
                 </button>
               </td>
-              <td v-else><button class="remove" title="Remove sensor" @click="emit('remove', s.id)">×</button></td>
+              <td v-else>
+                <button class="remove" :title="t('sensorTable.remove')" @click="emit('remove', s.id)">×</button>
+              </td>
             </tr>
 
             <!-- Fiducial editor: expandable detail row for a film sensor (Initial mode). -->
@@ -718,7 +700,7 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                 <div class="fid-editor">
                   <div class="fid-io">
                     <label
-                      >Focal (mm)
+                      >{{ t('sensorTable.fid.focal') }}
                       <input
                         class="cell-input"
                         type="number"
@@ -727,7 +709,7 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                         @change="onEdit(s.id, 'focalMm', $event)"
                     /></label>
                     <label
-                      >Principal x (mm)
+                      >{{ t('sensorTable.fid.ppx') }}
                       <input
                         class="cell-input"
                         type="number"
@@ -736,7 +718,7 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                         @change="onEdit(s.id, 'ppxMm', $event)"
                     /></label>
                     <label
-                      >Principal y (mm)
+                      >{{ t('sensorTable.fid.ppy') }}
                       <input
                         class="cell-input"
                         type="number"
@@ -745,16 +727,20 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                         @change="onEdit(s.id, 'ppyMm', $event)"
                     /></label>
                     <span class="fid-note" :class="{ warn: fidCount(s) < 3 }">
-                      {{ fidCount(s) < 3 ? `≥3 marks needed (have ${fidCount(s)})` : `${fidCount(s)} marks` }}
+                      {{
+                        fidCount(s) < 3
+                          ? t('sensorTable.fid.needed', { n: fidCount(s) })
+                          : t('sensorTable.fid.count', { n: fidCount(s) })
+                      }}
                     </span>
                   </div>
 
                   <table class="fid-marks">
                     <thead>
                       <tr>
-                        <th>ID</th>
-                        <th>x (mm)</th>
-                        <th>y (mm)</th>
+                        <th>{{ t('sensorTable.fid.id') }}</th>
+                        <th>{{ t('sensorTable.fid.x') }}</th>
+                        <th>{{ t('sensorTable.fid.y') }}</th>
                         <th></th>
                       </tr>
                     </thead>
@@ -785,37 +771,41 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                             @change="editMark(s, i, 'yMm', $event.target.value, $event.target)"
                           />
                         </td>
-                        <td><button class="remove" title="Remove mark" @click="removeMark(s, i)">×</button></td>
+                        <td>
+                          <button class="remove" :title="t('sensorTable.fid.removeMark')" @click="removeMark(s, i)">
+                            ×
+                          </button>
+                        </td>
                       </tr>
                     </tbody>
                   </table>
-                  <button class="add-mark" @click="addMark(s)">+ Add mark</button>
+                  <button class="add-mark" @click="addMark(s)">{{ t('sensorTable.fid.addMark') }}</button>
 
                   <div class="fid-paste">
                     <textarea
                       class="paste-area"
-                      placeholder="Paste calibration: one line per mark — id, xMm, yMm"
+                      :placeholder="t('sensorTable.fid.pastePlaceholder')"
                       :value="pasteText[s.id] || ''"
                       @input="pasteText = { ...pasteText, [s.id]: $event.target.value }"
                     ></textarea>
-                    <button class="add-mark" @click="applyPaste(s)">Import pasted marks</button>
+                    <button class="add-mark" @click="applyPaste(s)">{{ t('sensorTable.fid.importPasted') }}</button>
                   </div>
 
                   <!-- Detection is an image task and has no calibration prerequisite. -->
                   <div class="fid-auto">
                     <button
                       class="add-mark"
-                      title="Detect anonymous fiducial spots without a calibration or marked reference"
+                      :title="t('sensorTable.fid.detectTip')"
                       @click="emit('detect-fiducials', s.id)"
                     >
-                      Detect fiducials…
+                      {{ t('sensorTable.fid.detect') }}
                     </button>
                     <button
                       class="add-mark"
-                      title="Map detected raster slots to a certificate or estimate a batch layout"
+                      :title="t('sensorTable.fid.calibrateTip')"
                       @click="emit('calibrate-fiducials', s.id)"
                     >
-                      Calibrate fiducials…
+                      {{ t('sensorTable.fid.calibrate') }}
                     </button>
                   </div>
                 </div>
@@ -828,7 +818,7 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                 <div class="fid-editor">
                   <div class="fid-io">
                     <label v-for="(axis, i) in ARM_AXES" :key="axis.field"
-                      >{{ axis.label }}
+                      >{{ t(`sensorTable.arm.${axis.axis}`) }}
                       <input
                         class="cell-input"
                         type="number"
@@ -837,13 +827,9 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                         placeholder="0"
                         @change="onEdit(s.id, axis.field, $event)"
                     /></label>
-                    <span class="fid-note">metres, from the projection centre to the GNSS antenna</span>
+                    <span class="fid-note">{{ t('sensorTable.arm.units') }}</span>
                   </div>
-                  <span class="fid-note">
-                    Camera axes: x right, y down (in the image), z forward along the view. With an offset, the camera's
-                    GNSS position is treated as the antenna's, not the lens's. Metashape's GNSS offset uses y up and z
-                    backward: enter its (x, y, z) as (x, −y, −z).
-                  </span>
+                  <span class="fid-note">{{ t('sensorTable.arm.axes') }}</span>
                 </div>
               </td>
             </tr>
@@ -852,7 +838,7 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
       </table>
 
       <div v-else class="empty">
-        No sensors yet — add images (auto-detected from EXIF) or import a calibration file.
+        {{ t('sensorTable.empty') }}
       </div>
     </div>
   </div>
