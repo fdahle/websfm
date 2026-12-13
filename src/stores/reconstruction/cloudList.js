@@ -10,6 +10,7 @@ import { isStreamed } from '../../core/lod/streamed.js'
 import { computed } from 'vue'
 import { mainOf } from '../../core/products/productSet.js'
 import { productLogSource } from '../../core/logRules.js'
+import { msg } from '../../core/i18n/msg.js'
 
 export function createCloudList({
   clouds,
@@ -138,41 +139,47 @@ export function createCloudList({
   // the two can't disagree about what is available or what is about to be built.
   // An ortho is not a DEM product — it just needs a surface (Metashape's Build
   // Orthomosaic ▸ Surface: DEM / Mesh / planar), and the DEM is the holey one.
+  // Label, detail and hint are messages (core/i18n/<lang>/raster.js): the dialog shows
+  // them in the user's language, the run's log line renders them in English.
   const orthoSurfaces = computed(() => {
     const src = demSource.value
+    const S = (key, params) => msg(`raster.ortho.surfaces.${key}`, params)
+    const d = dem.value
     return [
       {
         id: 'dem',
-        label: 'DEM',
-        available: !!dem.value,
-        detail: dem.value
-          ? `"${dem.value.name}" · ${dem.value.fullWidth ?? dem.value.width}×${dem.value.fullHeight ?? dem.value.height} · ${dem.value.crs === 'local' || !dem.value.crs ? 'local frame' : dem.value.crs}` +
-            (productStatus(dem.value).outdated ? ' · outdated' : '')
+        label: S('dem.label'),
+        available: !!d,
+        detail: d
+          ? S('dem.detail', {
+              name: d.name,
+              w: d.fullWidth ?? d.width,
+              h: d.fullHeight ?? d.height,
+              frame: d.crs === 'local' || !d.crs ? S('dem.localFrame') : d.crs,
+              outdated: productStatus(d).outdated ? 'yes' : 'no',
+            })
           : null,
-        hint: dem.value
-          ? 'Uses the main DEM and its frame. Cells the DEM has no height for stay transparent.'
-          : 'Build a DEM first.',
+        hint: S(d ? 'dem.hint' : 'dem.hintNone'),
       },
       {
         id: 'mesh',
-        label: 'Mesh',
+        label: S('mesh.label'),
         available: !!meshCloud.value,
         detail: meshCloud.value
-          ? `"${meshCloud.value.name}" · ${meshCloud.value.count.toLocaleString()} triangles` +
-            (productStatus(meshCloud.value).outdated ? ' · outdated' : '')
+          ? S('mesh.detail', {
+              name: meshCloud.value.name,
+              n: meshCloud.value.count,
+              outdated: productStatus(meshCloud.value).outdated ? 'yes' : 'no',
+            })
           : null,
-        hint: meshCloud.value
-          ? 'Rasterises the mesh from above. Watertight, so there are no surface holes — the fix for a patchy ortho.'
-          : 'Build a mesh first (Reconstruct ▸ Mesh).',
+        hint: S(meshCloud.value ? 'mesh.hint' : 'mesh.hintNone'),
       },
       {
         id: 'plane',
-        label: 'Plane',
+        label: S('plane.label'),
         available: !!src,
-        detail: src ? `fitted to the ${src.kind} cloud` : null,
-        hint: src
-          ? 'Least-squares plane through the cloud. Fully dense, but only correct where the ground really is flat.'
-          : 'Build a point cloud first.',
+        detail: src ? S('plane.detail', { kind: src.kind === 'dense' ? 'dense' : 'sparse' }) : null,
+        hint: S(src ? 'plane.hint' : 'plane.hintNone'),
       },
     ]
   })

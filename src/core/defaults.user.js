@@ -525,10 +525,11 @@ export const ORTHO_PRESETS = {
   low: { seamline: 'nadir', seamBlend: 'feather' },
   medium: {},
 }
-export const ORTHO_PRESET_META = [
-  { id: 'low', label: 'Fast', blurb: 'Nadir seams, feathered · ~40 % quicker' },
-  { id: 'medium', label: 'Balanced', blurb: 'Seams around roofs and trees, multiband · default' },
-]
+export const ORTHO_PRESET_META = ['low', 'medium'].map((id) => ({
+  id,
+  label: msg(`raster.ortho.preset.${id}.label`),
+  blurb: msg(`raster.ortho.preset.${id}.blurb`),
+}))
 
 // Product export (core/products/exporters.js + geotiff.js). Mirrored by ExportModal.vue.
 // `format` is not here — it's chosen dynamically per export kind in the modal.

@@ -27,8 +27,6 @@ export const I18N_PENDING = [
   'src/components/modals/inspect/MaskManagerModal.vue',
   'src/components/modals/model/FootprintFromPosesModal.vue',
   'src/components/modals/pipeline/WorkflowBuilderModal.vue',
-  'src/components/modals/products/DemModal.vue',
-  'src/components/modals/products/OrthoModal.vue',
   'src/components/modals/products/RasterStyleModal.vue',
   'src/components/viewers/ProductViewer.vue',
   'src/components/viewers/RasterMeasurements.vue',

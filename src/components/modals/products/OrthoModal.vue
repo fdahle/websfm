@@ -22,6 +22,8 @@ import { checkNumberFields } from '../../../utils/numberFields.js'
 import { orthoEffects, orthoShorts, frameText } from '../../../core/stepEffects/raster.js'
 import { withShorts } from '../../../core/stepEffects/format.js'
 import { orthoRunSettings } from '../../../core/runSettings.js'
+import { t, tx } from '../../../composables/useI18n.js'
+import I18nText from '../../I18nText.vue'
 
 // Build Orthophoto. Reprojects each cell of a SURFACE through the cached depth
 // maps (occlusion via their depth planes, colour from their RGB planes). The
@@ -82,12 +84,13 @@ const chosen = computed(() => props.surfaces.find((s) => s.id === settings.value
 const framePicked = computed(() => settings.value.surface !== 'dem')
 const canRun = computed(() => !!chosen.value?.available)
 const outputUnit = computed(() => {
-  if (!framePicked.value) return props.demUnit && props.demUnit !== 'model' ? `${props.demUnit}/px` : 'model units/px'
+  if (!framePicked.value)
+    return props.demUnit && props.demUnit !== 'model' ? `${props.demUnit}/px` : t('raster.modelUnits')
   return settings.value.crs === 'project'
     ? `${linearCrsUnit(props.projectCrs)}/px`
     : props.hasScale
       ? 'm/px'
-      : 'model units/px'
+      : t('raster.modelUnits')
 })
 
 // The depth maps' own Minimum NCC floor already removed every pixel above this cost, so
@@ -96,34 +99,25 @@ const costCeiling = computed(() => orthoCostCeiling(props.depthSettings))
 const costIneffective = computed(
   () => costCeiling.value != null && settings.value.maxCost > 0 && settings.value.maxCost >= costCeiling.value,
 )
-const fmtCost = (v) => String(+v.toFixed(3))
-
-const seamlineHint = computed(
-  () =>
-    ({
-      graphcut:
-        'Seams follow where neighbouring photos agree, around buildings and trees, near the most straight-down view.',
-      nadir: 'Each area from the photo looking most straight down on it; seams run halfway between photo centres.',
-    })[settings.value.seamline] ?? '',
+const F = (key) => t(`raster.ortho.field.${key}`)
+const seamlineHint = computed(() =>
+  settings.value.seamline === 'nadir' ? F('seamline.hintNadir') : F('seamline.hintGraphcut'),
 )
-const seamBlendHint = computed(
-  () =>
-    ({
-      multiband:
-        'Blends fine detail across a seam within a pixel or two and brightness over a wide band: no steps, no ghosting.',
-      feather:
-        'Cross-fades the two photos over a band of the chosen width; misalignments show as a soft double image in it.',
-    })[settings.value.seamBlend] ?? '',
+const seamBlendHint = computed(() =>
+  settings.value.seamBlend === 'feather' ? F('seamBlend.hintFeather') : F('seamBlend.hintMultiband'),
 )
-
-const blendHint = computed(
-  () =>
-    ({
-      mosaic: 'Each area comes from one photo, chosen by viewing angle; seams are placed and then evened out.',
-      best: 'Per pixel, the view whose depth matched best. Sources can switch from pixel to pixel.',
-      average: 'Blends every view that sees a pixel. Smooth, but small misalignments ghost.',
-    })[settings.value.blend] ?? '',
+const blendHint = computed(() =>
+  settings.value.blend === 'best'
+    ? F('blend.hintBest')
+    : settings.value.blend === 'average'
+      ? F('blend.hintAverage')
+      : F('blend.hintMosaic'),
 )
+// A surface in the picker: its name, what it is, and whether it can be used.
+function surfaceOption(s) {
+  const option = s.detail ? t('raster.ortho.field.surface.option', { label: s.label, detail: s.detail }) : tx(s.label)
+  return s.available ? option : t('raster.ortho.field.surface.unavailable', { option })
+}
 
 // The machine-level memory budget (Settings ▸ Compute), injected at run() like
 // Build DEM: it sizes the run's map/photo cache and gates its working set.
@@ -135,19 +129,29 @@ const { memBudgetBytes } = useComputeSettings()
 const numbers = computed(() => {
   const s = settings.value
   return checkNumberFields(s, {
-    gsd: { label: 'Ground sample distance', min: 0, when: s.sizeBy !== 'px' },
-    longSide: { label: 'Long side', min: 0, integer: true, when: s.sizeBy === 'px' },
+    gsd: { label: { key: 'raster.gsd' }, min: 0, when: s.sizeBy !== 'px' },
+    longSide: { label: { key: 'raster.longSide' }, min: 0, integer: true, when: s.sizeBy === 'px' },
     seamWidth: {
-      label: 'Seam blending width',
+      label: { key: 'raster.ortho.field.seamWidth.label' },
       min: 0,
       max: 5,
       when: s.blend === 'mosaic' && s.seamBlend === 'feather',
     },
-    depthTolRel: { label: 'Occlusion tolerance', min: 0.5, max: 10 },
-    maxCost: { label: 'Max match cost', min: 0, max: 2 },
-    fillRadius: { label: 'Colour fill radius', min: 1, max: 16, integer: true, when: s.fillMethod !== 'none' },
+    depthTolRel: { label: { key: 'raster.ortho.field.depthTolRel.label' }, min: 0.5, max: 10 },
+    maxCost: { label: { key: 'raster.ortho.field.maxCost.label' }, min: 0, max: 2 },
+    fillRadius: {
+      label: { key: 'raster.ortho.field.fillRadius.label' },
+      min: 1,
+      max: 16,
+      integer: true,
+      when: s.fillMethod !== 'none',
+    },
   })
 })
+
+const runReason = computed(() =>
+  numbers.value.valid ? null : t('common.invalidNumbers', { fields: numbers.value.invalid.map((x) => x.label) }),
+)
 
 // What a run gets (core/runSettings.js, shared with the Workflow Builder).
 function runSettings() {
@@ -219,43 +223,36 @@ provideStepLayout('orthophoto')
 </script>
 
 <template>
-  <ModalShell title="Build Orthophoto" @close="emit('close')">
+  <ModalShell :title="t('raster.ortho.title')" @close="emit('close')">
     <template #actions>
       <SettingsPresetsMenu :dialog="dialog" />
     </template>
     <PresetCards :model-value="activePreset" :base-id="baseId" :presets="ORTHO_PRESET_META" @select="selectPreset" />
 
-    <SettingsStep step="1" title="Surface" :effect="effects.surface">
-      <SettingsField
-        label-for="ortho-surface"
-        :hint="chosen?.hint ?? 'The height per ground cell that each pixel is reprojected onto.'"
-      >
-        <template #label><FieldHelp op="orthophoto" param="surface">Surface</FieldHelp></template>
+    <SettingsStep step="1" :title="t('raster.ortho.step.surface')" :effect="effects.surface">
+      <SettingsField label-for="ortho-surface" :hint="chosen?.hint ? tx(chosen.hint) : F('surface.hint')">
+        <template #label
+          ><FieldHelp op="orthophoto" param="surface">{{ F('surface.label') }}</FieldHelp></template
+        >
         <select id="ortho-surface" v-model="settings.surface" class="field-input field-select">
           <option
             v-for="s in surfaces"
             :key="s.id"
             :value="s.id"
             :disabled="!s.available"
-            :title="s.available ? null : s.hint"
+            :title="s.available ? null : tx(s.hint)"
           >
-            {{ s.label }}{{ s.detail ? ` — ${s.detail}` : '' }}{{ s.available ? '' : ' — unavailable' }}
+            {{ surfaceOption(s) }}
           </option>
         </select>
       </SettingsField>
 
-      <WarnBox v-if="!canRun">
-        No surface available yet. Build a <b>DEM</b> or a <b>mesh</b> first — an orthophoto needs a height for every
-        ground cell to reproject the images onto.
-      </WarnBox>
+      <WarnBox v-if="!canRun"><I18nText k="raster.ortho.warn.noSurface" /></WarnBox>
 
-      <WarnBox v-else-if="settings.surface === 'dem'">
-        The ortho can only cover cells where the DEM has a height, so DEM holes become transparent pixels. Use the
-        <b>mesh</b> surface (watertight) or raise the DEM's hole-fill radius for a fuller image.
-      </WarnBox>
+      <WarnBox v-else-if="settings.surface === 'dem'"><I18nText k="raster.ortho.warn.demHoles" /></WarnBox>
     </SettingsStep>
 
-    <SettingsStep step="2" title="Grid" :effect="effects.grid" :more="framePicked ? 1 : 0">
+    <SettingsStep step="2" :title="t('raster.ortho.step.grid')" :effect="effects.grid" :more="framePicked ? 1 : 0">
       <!-- A DEM already fixes the frame; mesh/plane surfaces are built here, so
            they need the same choice Build DEM offers. v-show, not v-if: the field
            keeps the frame valid (and remembers an applied CRS suggestion) while a
@@ -281,7 +278,7 @@ provideStepLayout('orthophoto')
         v-model:gsd="settings.gsd"
         v-model:long-side="settings.longSide"
         :unit="outputUnit"
-        gsd-hint="Ortho cell size. 0 = auto (two photo pixels a cell, up to 16,384 px a side). Set the photos' own GSD for full detail."
+        :gsd-hint="F('gsdHint')"
         :invalid="numbers.bad"
         :estimate="estimate"
       />
@@ -291,34 +288,29 @@ provideStepLayout('orthophoto')
           <!-- The raw min/max lets far background (an oblique capture sees almost to the
              horizon) set the raster size; the dense core keeps the site. The run logs
              how many points the core leaves out. -->
-          <SettingsField
-            label-for="ortho-extent"
-            hint="Dense core trims sparse far background (oblique views), and logs what it leaves out. All points uses the raw extent."
-          >
-            <template #label><FieldHelp op="orthophoto" param="extent">Extent</FieldHelp></template>
+          <SettingsField label-for="ortho-extent" :hint="F('extent.hint')">
+            <template #label
+              ><FieldHelp op="orthophoto" param="extent">{{ F('extent.label') }}</FieldHelp></template
+            >
             <select id="ortho-extent" v-model="settings.extent" class="field-input field-select">
-              <option value="core">Dense core of the surface</option>
-              <option value="all">All points</option>
+              <option value="core">{{ t('raster.ortho.field.extent.core') }}</option>
+              <option value="all">{{ t('raster.ortho.field.extent.all') }}</option>
             </select>
           </SettingsField>
         </template>
       </template>
     </SettingsStep>
 
-    <SettingsStep step="3" title="Which photos see each cell" :effect="effects.visibility" :more="2">
+    <SettingsStep step="3" :title="t('raster.ortho.step.visibility')" :effect="effects.visibility" :more="2">
       <template #tuning>
-        <SettingsField
-          label-for="ortho-tol"
-          unit="%"
-          hint="How closely a cell's depth must match a view's depth map to count as visible."
-        >
+        <SettingsField label-for="ortho-tol" unit="%" :hint="F('depthTolRel.hint')">
           <template #label>
             <FieldHelp
               op="orthophoto"
               param="depthTolRel"
               :value="settings.depthTolRel"
               :default-value="ORTHO_DEFAULTS.depthTolRel"
-              >Occlusion tolerance</FieldHelp
+              >{{ F('depthTolRel.label') }}</FieldHelp
             >
           </template>
           <input
@@ -333,17 +325,14 @@ provideStepLayout('orthophoto')
           />
         </SettingsField>
 
-        <SettingsField
-          label-for="ortho-cost"
-          hint="Never take colour where the depth map matched poorly (high cost), in every blending mode. 0 = keep all."
-        >
+        <SettingsField label-for="ortho-cost" :hint="F('maxCost.hint')">
           <template #label>
             <FieldHelp
               op="orthophoto"
               param="maxCost"
-              :value="settings.maxCost || 'Off'"
-              :default-value="ORTHO_DEFAULTS.maxCost || 'Off'"
-              >Max match cost</FieldHelp
+              :value="settings.maxCost || t('common.off')"
+              :default-value="ORTHO_DEFAULTS.maxCost || t('common.off')"
+              >{{ F('maxCost.label') }}</FieldHelp
             >
           </template>
           <input
@@ -359,62 +348,64 @@ provideStepLayout('orthophoto')
         </SettingsField>
 
         <WarnBox v-if="costIneffective">
-          No effect: the depth maps were built with Cross-view consistency at Minimum NCC
-          {{ fmtCost(depthSettings.minNcc) }}, which already removed every pixel with a cost above
-          {{ fmtCost(costCeiling) }}. Set a value below {{ fmtCost(costCeiling) }} to drop more.
+          {{ t('raster.ortho.warn.costMoot', { ncc: depthSettings.minNcc, ceiling: costCeiling }) }}
         </WarnBox>
       </template>
     </SettingsStep>
 
-    <SettingsStep step="4" title="Combine the photos" :effect="effects.blend" :more="5">
+    <SettingsStep step="4" :title="t('raster.ortho.step.blend')" :effect="effects.blend" :more="5">
       <template #tuning>
         <SettingsField label-for="ortho-blend" :hint="blendHint">
-          <template #label><FieldHelp op="orthophoto" param="blend">View blending</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="orthophoto" param="blend">{{ F('blend.label') }}</FieldHelp></template
+          >
           <select id="ortho-blend" v-model="settings.blend" class="field-input field-select">
-            <option value="mosaic">Mosaic (most nadir view, balanced seams)</option>
-            <option value="best">Best match (lowest matching cost per pixel)</option>
-            <option value="average">Average (all visible views)</option>
+            <option value="mosaic">{{ t('raster.ortho.field.blend.mosaic') }}</option>
+            <option value="best">{{ t('raster.ortho.field.blend.best') }}</option>
+            <option value="average">{{ t('raster.ortho.field.blend.average') }}</option>
           </select>
         </SettingsField>
 
         <!-- These act only on a mosaic: best/average have no regions to place, balance or blend. -->
         <template v-if="settings.blend === 'mosaic'">
           <SettingsField label-for="ortho-seamline" :hint="seamlineHint">
-            <template #label><FieldHelp op="orthophoto" param="seamline">Seamlines</FieldHelp></template>
+            <template #label
+              ><FieldHelp op="orthophoto" param="seamline">{{ F('seamline.label') }}</FieldHelp></template
+            >
             <select id="ortho-seamline" v-model="settings.seamline" class="field-input field-select">
-              <option value="graphcut">Graph cut (avoid buildings and trees)</option>
-              <option value="nadir">Most nadir photo</option>
+              <option value="graphcut">{{ t('raster.ortho.field.seamline.graphcut') }}</option>
+              <option value="nadir">{{ t('raster.ortho.field.seamline.nadir') }}</option>
             </select>
           </SettingsField>
-          <SettingsField
-            label-for="ortho-balance"
-            hint="Evens out exposure between photos with one brightness gain per photo and colour, fitted where photos overlap."
-          >
+          <SettingsField label-for="ortho-balance" :hint="F('colourBalance.hint')">
             <template #label
               ><FieldHelp
                 op="orthophoto"
                 param="colourBalance"
                 :value="settings.colourBalance"
                 :default-value="ORTHO_DEFAULTS.colourBalance"
-                >Colour balance</FieldHelp
+                >{{ F('colourBalance.label') }}</FieldHelp
               ></template
             >
             <label class="checkbox-row">
-              <input id="ortho-balance" v-model="settings.colourBalance" type="checkbox" class="checkbox" /> Enabled
+              <input id="ortho-balance" v-model="settings.colourBalance" type="checkbox" class="checkbox" />
+              {{ t('common.enabled') }}
             </label>
           </SettingsField>
           <SettingsField label-for="ortho-seam-blend" :hint="seamBlendHint">
-            <template #label><FieldHelp op="orthophoto" param="seamBlend">Seam blending</FieldHelp></template>
+            <template #label
+              ><FieldHelp op="orthophoto" param="seamBlend">{{ F('seamBlend.label') }}</FieldHelp></template
+            >
             <select id="ortho-seam-blend" v-model="settings.seamBlend" class="field-input field-select">
-              <option value="multiband">Multiband (by frequency)</option>
-              <option value="feather">Feather (cross-fade)</option>
+              <option value="multiband">{{ t('raster.ortho.field.seamBlend.multiband') }}</option>
+              <option value="feather">{{ t('raster.ortho.field.seamBlend.feather') }}</option>
             </select>
           </SettingsField>
           <SettingsField
             v-if="settings.seamBlend === 'feather'"
             label-for="ortho-seam"
             unit="%"
-            hint="Width of the cross-fade at each seam, as a % of the orthophoto's shorter side (at most 128 px). 0 = hard seams."
+            :hint="F('seamWidth.hint')"
           >
             <template #label
               ><FieldHelp
@@ -422,7 +413,7 @@ provideStepLayout('orthophoto')
                 param="seamWidth"
                 :value="settings.seamWidth"
                 :default-value="ORTHO_DEFAULTS.seamWidth"
-                >Seam blending width</FieldHelp
+                >{{ F('seamWidth.label') }}</FieldHelp
               ></template
             >
             <input
@@ -442,21 +433,20 @@ provideStepLayout('orthophoto')
 
     <SettingsStep
       step="5"
-      title="Fill gaps"
+      :title="t('raster.ortho.step.fill')"
       :effect="effects.fill"
       :inactive="settings.fillMethod === 'none'"
       :more="2"
     >
       <template #tuning>
-        <SettingsField
-          label-for="ortho-fill-method"
-          hint="Fills small transparent pixels from nearby successfully projected colours, but never outside the selected surface."
-        >
-          <template #label><FieldHelp op="orthophoto" param="fillMethod">Colour gap interpolation</FieldHelp></template>
+        <SettingsField label-for="ortho-fill-method" :hint="F('fillMethod.hint')">
+          <template #label
+            ><FieldHelp op="orthophoto" param="fillMethod">{{ F('fillMethod.label') }}</FieldHelp></template
+          >
           <select id="ortho-fill-method" v-model="settings.fillMethod" class="field-input field-select">
-            <option value="idw">Inverse distance (smooth)</option>
-            <option value="nearest">Nearest neighbour</option>
-            <option value="none">None (keep transparent)</option>
+            <option value="idw">{{ t('raster.ortho.field.fillMethod.idw') }}</option>
+            <option value="nearest">{{ t('raster.ortho.field.fillMethod.nearest') }}</option>
+            <option value="none">{{ t('raster.ortho.field.fillMethod.none') }}</option>
           </select>
         </SettingsField>
 
@@ -464,7 +454,7 @@ provideStepLayout('orthophoto')
           v-if="settings.fillMethod !== 'none'"
           label-for="ortho-fill"
           unit="px"
-          hint="Maximum distance to an originally sampled colour. Small values close speckles without bridging large unseen areas."
+          :hint="F('fillRadius.hint')"
         >
           <template #label
             ><FieldHelp
@@ -472,7 +462,7 @@ provideStepLayout('orthophoto')
               param="fillRadius"
               :value="settings.fillRadius"
               :default-value="ORTHO_DEFAULTS.fillRadius"
-              >Colour fill radius</FieldHelp
+              >{{ F('fillRadius.label') }}</FieldHelp
             ></template
           >
           <input
@@ -501,14 +491,14 @@ provideStepLayout('orthophoto')
     <template #footer>
       <ShowAdvancedSettings />
 
-      <button class="btn" @click="emit('close')">Cancel</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button
         class="btn btn-primary"
         :disabled="!canRun || !numbers.valid"
-        :title="!canRun ? (chosen?.hint ?? 'Build a DEM or a mesh first') : numbers.reason"
+        :title="!canRun ? (chosen?.hint ? tx(chosen.hint) : t('raster.ortho.noSurface')) : runReason"
         @click="run"
       >
-        Build Orthophoto
+        {{ t('raster.ortho.run') }}
       </button>
     </template>
   </ModalShell>

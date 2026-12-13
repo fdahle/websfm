@@ -33,6 +33,8 @@ import { bufferFailureText } from '../../core/bufferLimit.js'
 import { stampOf } from '../../core/products/productSet.js'
 import { demPointClasses, demClassesLabel } from '../../core/products/cloudStyle.js'
 import { DEM_DEFAULTS, ORTHO_DEFAULTS } from '../../core/defaults.user.js'
+import { msg } from '../../core/i18n/msg.js'
+import { render } from '../../core/i18n/index.js'
 import { rollingShutterWarps } from '../../core/sfm/rollingShutter.js'
 import { exposureOf } from '../../core/products/colourGains.js'
 import { useExternalStore } from '../useExternalStore.js'
@@ -336,7 +338,7 @@ export function createProductRuns({
       return null
     }
     if (!opt.available) {
-      log(`Orthophoto: ${opt.hint}`, 'warn', 'Products')
+      log(`Orthophoto: ${render(opt.hint)}`, 'warn', 'Products')
       return null
     }
 
@@ -811,7 +813,7 @@ export function createProductRuns({
     }
     // A georeferenced product needs the fit; the estimate never runs one.
     if (settings.crs && settings.crs !== 'local' && validGeoref && validGeoref.value?.crs !== projects.currentCrs) {
-      return { unavailable: 'shown once the georeference is fitted' }
+      return { unavailable: msg('raster.sizeLater.georef') }
     }
     const basis = await sizeBasis(kind, settings, budgetBytes)
     if (!basis || basis.unavailable) return basis
@@ -879,7 +881,7 @@ export function createProductRuns({
     if (kind === 'dem') {
       if (!src) return null
       const sample = await demSample(src, classes)
-      if (!sample) return { unavailable: 'shown after the run (the cloud cannot be sampled here)' }
+      if (!sample) return { unavailable: msg('raster.sizeLater.sample') }
       if (!sample.n) return null
       const frame = frameFromSpec(resolved.frameSpec, cameras, pointView({ pos: sample.pos, count: sample.n }))
       const box = sampleBox(frame, sample.pos, sample.n, settings.extent)

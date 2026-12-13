@@ -154,7 +154,7 @@ describe('the raster size before the run', () => {
       approx: false,
     }) // cells = ceil(span / gsd) + 1
     expect(await runs.estimateRasterSize('dem', { crs: 'project' })).toEqual({
-      unavailable: 'shown once the georeference is fitted',
+      unavailable: { key: 'raster.sizeLater.georef' },
     })
   })
 })

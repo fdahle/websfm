@@ -8,6 +8,7 @@ import depthMaps from './depthMaps.js'
 import detectFeatures from './detectFeatures.js'
 import matchFeatures from './matchFeatures.js'
 import mesh from './mesh.js'
+import raster from './raster.js'
 import recommend from './recommend.js'
 import areaMap from './areaMap.js'
 import accuracy from './accuracy.js'
@@ -81,6 +82,7 @@ export default {
   detectFeatures,
   matchFeatures,
   mesh,
+  raster,
   recommend,
   about,
   areaMap,

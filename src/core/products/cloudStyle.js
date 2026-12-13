@@ -55,7 +55,11 @@ export const lasClassName = (code) => CLASSES[code]?.[0] ?? `Class ${code}`
 export const lasClassMessage = (code) =>
   CLASSES[code] ? msg(`cloudStyle.class.${code}`) : msg('cloudStyle.classN', { n: code })
 
-/** "high vegetation", "building and high vegetation", "ground, building and …": a class list in prose. */
+/** A class's name inside a sentence, as a message ("high vegetation"). */
+export const lasClassProse = (code) =>
+  CLASSES[code] ? msg(`cloudStyle.classProse.${code}`) : msg('cloudStyle.classN', { n: code })
+
+/** "high vegetation", "building and high vegetation", "ground, building and …": a class list in prose, in English for logs and product names; on screen pass `classes.map(lasClassProse)`, which renders as a list. */
 export function demClassesLabel(classes) {
   const names = (classes ?? []).map((c) => lasClassName(c).toLowerCase())
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')

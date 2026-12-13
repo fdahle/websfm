@@ -19,7 +19,8 @@ import { checkNumberFields } from '../../../utils/numberFields.js'
 import { demEffects, demShorts, frameText } from '../../../core/stepEffects/raster.js'
 import { withShorts } from '../../../core/stepEffects/format.js'
 import { lasClassMessage } from '../../../core/products/cloudStyle.js'
-import { tx } from '../../../composables/useI18n.js'
+import { t, tx } from '../../../composables/useI18n.js'
+import I18nText from '../../I18nText.vue'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 import { demRunSettings } from '../../../core/runSettings.js'
 
@@ -87,7 +88,7 @@ function toggleClass(code, on) {
 const noClasses = computed(() => settings.value.points === 'classes' && !settings.value.classes.length)
 const activeSource = computed(() => (classified.value ? props.groundSource : props.source))
 const isSparseSource = computed(() => activeSource.value?.kind === 'sparse')
-const localUnit = computed(() => (props.hasScale ? 'm/px' : 'model units/px'))
+const localUnit = computed(() => (props.hasScale ? 'm/px' : t('raster.modelUnits')))
 
 // The machine-level memory budget (Settings ▸ Compute), injected at run() like
 // the dense modals: it bounds the staged points and the grid.
@@ -97,16 +98,20 @@ const { memBudgetBytes } = useComputeSettings()
 // own min/max/step). GSD 0 is auto; blank is not — it would read as 0 silently.
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    gsd: { label: 'Ground sample distance', min: 0, when: settings.value.sizeBy !== 'px' },
-    longSide: { label: 'Long side', min: 0, integer: true, when: settings.value.sizeBy === 'px' },
+    gsd: { label: { key: 'raster.gsd' }, min: 0, when: settings.value.sizeBy !== 'px' },
+    longSide: { label: { key: 'raster.longSide' }, min: 0, integer: true, when: settings.value.sizeBy === 'px' },
     fillRadius: {
-      label: 'Interpolation radius',
+      label: { key: 'raster.dem.field.fillRadius.label' },
       min: 1,
       max: 32,
       integer: true,
       when: settings.value.fillMethod !== 'none',
     },
   }),
+)
+
+const runReason = computed(() =>
+  numbers.value.valid ? null : t('common.invalidNumbers', { fields: numbers.value.invalid.map((x) => x.label) }),
 )
 
 // What a run gets: the size field shown (a cell size, or a long side in px), only
@@ -189,41 +194,41 @@ provideStepLayout('dem')
 </script>
 
 <template>
-  <ModalShell title="Build DEM" @close="emit('close')">
+  <ModalShell :title="t('raster.dem.title')" @close="emit('close')">
     <template #actions>
       <SettingsPresetsMenu :dialog="dialog" />
     </template>
 
-    <SettingsStep step="1" title="Points" :effect="effects.points">
+    <SettingsStep step="1" :title="t('raster.dem.step.points')" :effect="effects.points">
       <SettingsField
         label-for="dem-points"
-        :hint="
-          groundSource
-            ? 'Ground only rasterises the ground class of a classified cloud: a bare-earth DTM.'
-            : 'Ground only needs a classified cloud: Tools ▸ Point Cloud ▸ Classify points.'
-        "
+        :hint="groundSource ? t('raster.dem.field.points.hintGround') : t('raster.dem.field.points.hintNoGround')"
       >
-        <template #label><FieldHelp op="dem" param="points">Points</FieldHelp></template>
+        <template #label
+          ><FieldHelp op="dem" param="points">{{ t('raster.dem.field.points.label') }}</FieldHelp></template
+        >
         <select id="dem-points" v-model="settings.points" class="field-input field-select">
-          <option value="all">All points (DSM)</option>
+          <option value="all">{{ t('raster.dem.field.points.all') }}</option>
           <option
             value="ground"
             :disabled="!groundSource"
-            :title="groundSource ? null : 'Classify the cloud first (Tools ▸ Point Cloud ▸ Classify Points)'"
+            :title="groundSource ? null : t('raster.dem.field.points.classifyFirst')"
           >
-            Ground only (DTM)
+            {{ t('raster.dem.field.points.ground') }}
           </option>
           <option
             value="classes"
             :disabled="!groundSource"
-            :title="groundSource ? null : 'Classify the cloud first (Tools ▸ Point Cloud ▸ Classify Points)'"
+            :title="groundSource ? null : t('raster.dem.field.points.classifyFirst')"
           >
-            Classes…
+            {{ t('raster.dem.field.points.classes') }}
           </option>
         </select>
       </SettingsField>
-      <SettingsField v-if="settings.points === 'classes'" hint="Only points of these classes go into the grid.">
-        <template #label><FieldHelp op="dem" param="classes">Classes</FieldHelp></template>
+      <SettingsField v-if="settings.points === 'classes'" :hint="t('raster.dem.field.classes.hint')">
+        <template #label
+          ><FieldHelp op="dem" param="classes">{{ t('raster.dem.field.classes.label') }}</FieldHelp></template
+        >
         <div class="class-choices">
           <label v-for="c in CLASS_CHOICES" :key="c.code" class="checkbox-row">
             <input
@@ -237,13 +242,10 @@ provideStepLayout('dem')
         </div>
       </SettingsField>
 
-      <WarnBox v-if="isSparseSource">
-        Building from the <b>sparse</b> cloud — cells are interpolated from tie points, so the surface is approximate.
-        Build depth maps and a dense cloud (<b>Reconstruct ▸ Depth Maps</b>, then <b>Dense Model</b>) for a true DSM.
-      </WarnBox>
+      <WarnBox v-if="isSparseSource"><I18nText k="raster.dem.sparseWarn" /></WarnBox>
     </SettingsStep>
 
-    <SettingsStep step="2" title="Grid" :effect="effects.grid" :more="1">
+    <SettingsStep step="2" :title="t('raster.dem.step.grid')" :effect="effects.grid" :more="1">
       <FrameCrsField
         id="dem-crs"
         v-model="settings.crs"
@@ -265,7 +267,7 @@ provideStepLayout('dem')
         v-model:gsd="settings.gsd"
         v-model:long-side="settings.longSide"
         :unit="cellUnit"
-        gsd-hint="Cell size. 0 = auto (≈ one point per cell, up to 8,192 px a side). Smaller = finer & slower."
+        :gsd-hint="t('raster.dem.field.gsdHint')"
         :invalid="numbers.bad"
         :estimate="estimate"
       />
@@ -274,57 +276,55 @@ provideStepLayout('dem')
         <!-- The raw min/max lets far background (an oblique capture sees almost to the
              horizon) set the raster size; the dense core keeps the site. The run logs
              how many points the core leaves out. -->
-        <SettingsField
-          label-for="dem-extent"
-          hint="Dense core trims sparse far background (oblique views), and logs what it leaves out. All points uses the raw extent."
-        >
-          <template #label><FieldHelp op="dem" param="extent">Extent</FieldHelp></template>
-          <select id="dem-extent" v-model="settings.extent" class="field-input field-select">
-            <option value="core">Dense core of the cloud</option>
-            <option value="all">All points</option>
-          </select>
-        </SettingsField>
-      </template>
-    </SettingsStep>
-
-    <SettingsStep step="3" title="Height per cell" :effect="effects.cell" :more="1">
-      <template #tuning>
-        <SettingsField label-for="dem-agg" hint="How multiple points in one cell collapse to a single height.">
-          <template #label><FieldHelp op="dem" param="aggregate">Surface aggregation</FieldHelp></template>
-          <select id="dem-agg" v-model="settings.aggregate" class="field-input field-select">
-            <option value="median">Median (the cell's surface)</option>
-            <option value="max">Max (top surface: roofs, canopy)</option>
-            <option value="mean">Mean</option>
-            <option value="min">Min (ground-ish)</option>
-          </select>
-        </SettingsField>
-      </template>
-    </SettingsStep>
-
-    <SettingsStep step="4" title="Fill gaps" :effect="effects.fill" :more="2">
-      <SettingsField
-        hint="Interpolate every gap the survey surrounds, such as the ground under a removed building. Gaps at the edge stay empty."
-      >
-        <template #label>
-          <FieldHelp op="dem" param="fillHoles" :value="settings.fillHoles" :default-value="DEM_DEFAULTS.fillHoles"
-            >Fill enclosed gaps</FieldHelp
+        <SettingsField label-for="dem-extent" :hint="t('raster.dem.field.extent.hint')">
+          <template #label
+            ><FieldHelp op="dem" param="extent">{{ t('raster.dem.field.extent.label') }}</FieldHelp></template
           >
+          <select id="dem-extent" v-model="settings.extent" class="field-input field-select">
+            <option value="core">{{ t('raster.dem.field.extent.core') }}</option>
+            <option value="all">{{ t('raster.dem.field.extent.all') }}</option>
+          </select>
+        </SettingsField>
+      </template>
+    </SettingsStep>
+
+    <SettingsStep step="3" :title="t('raster.dem.step.cell')" :effect="effects.cell" :more="1">
+      <template #tuning>
+        <SettingsField label-for="dem-agg" :hint="t('raster.dem.field.aggregate.hint')">
+          <template #label
+            ><FieldHelp op="dem" param="aggregate">{{ t('raster.dem.field.aggregate.label') }}</FieldHelp></template
+          >
+          <select id="dem-agg" v-model="settings.aggregate" class="field-input field-select">
+            <option value="median">{{ t('raster.dem.field.aggregate.median') }}</option>
+            <option value="max">{{ t('raster.dem.field.aggregate.max') }}</option>
+            <option value="mean">{{ t('raster.dem.field.aggregate.mean') }}</option>
+            <option value="min">{{ t('raster.dem.field.aggregate.min') }}</option>
+          </select>
+        </SettingsField>
+      </template>
+    </SettingsStep>
+
+    <SettingsStep step="4" :title="t('raster.dem.step.fill')" :effect="effects.fill" :more="2">
+      <SettingsField :hint="t('raster.dem.field.fillHoles.hint')">
+        <template #label>
+          <FieldHelp op="dem" param="fillHoles" :value="settings.fillHoles" :default-value="DEM_DEFAULTS.fillHoles">{{
+            t('raster.dem.field.fillHoles.label')
+          }}</FieldHelp>
         </template>
         <label class="checkbox-row"
-          ><input v-model="settings.fillHoles" type="checkbox" class="checkbox" /> Enabled</label
+          ><input v-model="settings.fillHoles" type="checkbox" class="checkbox" /> {{ t('common.enabled') }}</label
         >
       </SettingsField>
 
       <template #tuning>
-        <SettingsField
-          label-for="dem-fill-method"
-          hint="IDW blends nearby heights smoothly; nearest neighbour preserves steps. Disable to keep nodata gaps."
-        >
-          <template #label><FieldHelp op="dem" param="fillMethod">Gap interpolation</FieldHelp></template>
+        <SettingsField label-for="dem-fill-method" :hint="t('raster.dem.field.fillMethod.hint')">
+          <template #label
+            ><FieldHelp op="dem" param="fillMethod">{{ t('raster.dem.field.fillMethod.label') }}</FieldHelp></template
+          >
           <select id="dem-fill-method" v-model="settings.fillMethod" class="field-input field-select">
-            <option value="idw">Inverse distance (smooth)</option>
-            <option value="nearest">Nearest neighbour</option>
-            <option value="none">None (keep gaps)</option>
+            <option value="idw">{{ t('raster.dem.field.fillMethod.idw') }}</option>
+            <option value="nearest">{{ t('raster.dem.field.fillMethod.nearest') }}</option>
+            <option value="none">{{ t('raster.dem.field.fillMethod.none') }}</option>
           </select>
         </SettingsField>
 
@@ -334,11 +334,7 @@ provideStepLayout('dem')
           v-if="settings.fillMethod !== 'none'"
           label-for="dem-fill"
           unit="px"
-          :hint="
-            isSparseSource
-              ? 'Fill empty cells with measured neighbours inside this radius. On a sparse source, a large radius invents surface between distant tie points.'
-              : 'Fill empty cells only when an original measured cell lies within this radius.'
-          "
+          :hint="isSparseSource ? t('raster.dem.field.fillRadius.hintSparse') : t('raster.dem.field.fillRadius.hint')"
         >
           <template #label
             ><FieldHelp
@@ -346,7 +342,7 @@ provideStepLayout('dem')
               param="fillRadius"
               :value="settings.fillRadius"
               :default-value="DEM_DEFAULTS.fillRadius"
-              >Interpolation radius</FieldHelp
+              >{{ t('raster.dem.field.fillRadius.label') }}</FieldHelp
             ></template
           >
           <input
@@ -375,20 +371,20 @@ provideStepLayout('dem')
     <template #footer>
       <ShowAdvancedSettings />
 
-      <button class="btn" @click="emit('close')">Cancel</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button
         class="btn btn-primary"
         :disabled="!numbers.valid || (classified && !groundSource) || noClasses"
         :title="
           classified && !groundSource
-            ? 'Classify the points of a dense cloud first'
+            ? t('raster.dem.classifyFirst')
             : noClasses
-              ? 'Choose at least one class'
-              : numbers.reason
+              ? t('raster.dem.chooseClass')
+              : runReason
         "
         @click="run"
       >
-        {{ groundOnly ? 'Build DTM' : 'Build DEM' }}
+        {{ groundOnly ? t('raster.dem.runDtm') : t('raster.dem.run') }}
       </button>
     </template>
   </ModalShell>

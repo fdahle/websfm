@@ -1,6 +1,21 @@
 import { describe, it, expect } from 'vitest'
-import { demEffects, orthoEffects, gridEffect, frameText, demAutoNote, orthoAutoNote } from './raster.js'
+import {
+  demEffects as demRaw,
+  orthoEffects as orthoRaw,
+  gridEffect as gridRaw,
+  frameText,
+  demAutoNote as demNoteRaw,
+  orthoAutoNote as orthoNoteRaw,
+} from './raster.js'
+import { render, renderAll } from '../i18n/index.js'
 import { DEM_DEFAULTS, ORTHO_DEFAULTS } from '../defaults.user.js'
+
+// The effects are messages; the tests read them in English.
+const demEffects = (...a) => renderAll(demRaw(...a))
+const orthoEffects = (...a) => renderAll(orthoRaw(...a))
+const gridEffect = (...a) => render(gridRaw(...a))
+const demAutoNote = (...a) => render(demNoteRaw(...a))
+const orthoAutoNote = (...a) => render(orthoNoteRaw(...a))
 
 const estimate = { width: 2000, height: 1000, gsd: 0.05 }
 const frame = frameText('project', { projectCrs: 'EPSG:32632' })
@@ -11,7 +26,7 @@ describe('gridEffect', () => {
       '2,000 × 1,000 px at 0.05 m/px in EPSG:32632, over the dense core.',
     )
     expect(gridEffect({ estimate: 'loading', unit: 'm/px', frame })).toMatch(/^Estimating/)
-    expect(frameText('local', { hasScale: true })).toBe('the local frame (metres)')
+    expect(render(frameText('local', { hasScale: true }))).toBe('the local frame (metres)')
   })
 })
 
@@ -23,7 +38,7 @@ describe('demEffects', () => {
       { source, estimate, unit: 'm/px', frame },
     )
     expect(e.points).toMatch(
-      /go into the grid: only high vegetation: their top surface \(with high vegetation, the canopy/,
+      /goes into the grid|go into the grid: only high vegetation: their top surface \(with high vegetation, the canopy/,
     )
     expect(demEffects({ ...DEM_DEFAULTS, points: 'classes', classes: [] }, { source }).points).toBe(
       'Choose at least one class.',
@@ -80,5 +95,26 @@ describe('what Auto chose for the grid', () => {
     expect(orthoAutoNote(auto, { ...e, gsd: 0.006 }, 'm')).toMatch(/3 photo pixels a cell .*held to 16,384 px/)
     expect(orthoAutoNote(auto, { ...e, auto: 'surface' }, 'm')).toBe(" Auto: the surface's own cells.")
     expect(orthoAutoNote({ ...auto, sizeBy: 'px', longSide: 9000 }, e, 'm')).toBe('')
+  })
+})
+
+describe('in German', () => {
+  it('words the effects, the class list and the numbers in German', () => {
+    const source = { kind: 'dense', name: 'Dichte Wolke', count: 6_000_000 }
+    const e = renderAll(
+      demRaw({ ...DEM_DEFAULTS, points: 'classes', classes: [5, 6] }, { source, estimate, unit: 'm/px', frame }),
+      'de',
+    )
+    expect(e.points).toMatch(
+      /^6\.000\.000 Punkte der dichten Punktwolke „Dichte Wolke“ gehen in das Raster: nur hohe Vegetation und Gebäude/,
+    )
+    expect(e.grid).toMatch(
+      /^2\.000 × 1\.000 px bei 0,05 m\/px in EPSG:32632, über den dichten Kern\. Auto: etwa ein Punkt je Zelle\.$/,
+    )
+    const o = renderAll(
+      orthoRaw(ORTHO_DEFAULTS, { surface: { available: true }, estimate, unit: 'm/px', frame: null }),
+      'de',
+    )
+    expect(o.surface).toMatch(/^Jede Zelle des Orthofotos nimmt ihre Höhe aus dem DEM,/)
   })
 })
