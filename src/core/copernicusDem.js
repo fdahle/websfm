@@ -93,7 +93,7 @@ export function mosaicGrid(tiles, [west, south, east, north], { maxPx = 6000 } =
       0,
     )
     throw new Error(
-      `The DEM with its margin is about ${km} km across; at most ${maxPx.toLocaleString()} reference cells a side ` +
+      `The DEM with its margin is about ${km} km across; at most ${maxPx.toLocaleString('en')} reference cells a side ` +
         'are read. Co-register a smaller DEM, or a part of it.',
     )
   }

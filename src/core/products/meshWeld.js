@@ -204,8 +204,8 @@ export const weldLine = (r, opts) =>
   `ε ${r.epsilon.toPrecision(3)} (` +
   (r.epsilonSource === 'given' ? 'given' : `min of ${opts.relBbox ?? WELD_REL_BBOX} × bbox diagonal`) +
   ` ${r.diagonal.toPrecision(4)}; ${r.epsilonSource === 'given' ? 'median edge' : `${opts.relEdge ?? WELD_REL_EDGE} × median edge`}` +
-  ` ${r.medianEdge.toPrecision(4)}) → merged ${r.merged.toLocaleString()} duplicate vertices` +
-  (r.collapsedTriangles ? `, ${r.collapsedTriangles.toLocaleString()} triangles collapsed` : '')
+  ` ${r.medianEdge.toPrecision(4)}) → merged ${r.merged.toLocaleString('en')} duplicate vertices` +
+  (r.collapsedTriangles ? `, ${r.collapsedTriangles.toLocaleString('en')} triangles collapsed` : '')
 
 /**
  * Merge vertices closer than ε, so a mesh whose triangles each carry their own

@@ -299,8 +299,8 @@ export function makeExportOps({ lazCodec = null } = {}) {
     }
     if (width * height > MAX_IMAGE_CELLS) {
       throw new Error(
-        `a ${width.toLocaleString()}×${height.toLocaleString()} px orthophoto is too large for a ${format.toUpperCase()} ` +
-          `(at most ${MAX_IMAGE_CELLS.toLocaleString()} px) — export a GeoTIFF instead`,
+        `a ${width.toLocaleString('en')}×${height.toLocaleString('en')} px orthophoto is too large for a ${format.toUpperCase()} ` +
+          `(at most ${MAX_IMAGE_CELLS.toLocaleString('en')} px) — export a GeoTIFF instead`,
       )
     }
     const rgba = new Uint8ClampedArray(width * height * 4)

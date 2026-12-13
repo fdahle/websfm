@@ -108,15 +108,15 @@ watch(info, (now) => {
 </script>
 
 <template>
-  <ModalShell v-if="info" :title="info.title" width="440px" flush @close="emit('close')">
+  <ModalShell v-if="info" :title="tx(info.title)" width="440px" flush @close="emit('close')">
     <div v-if="previewUrl" class="preview">
-      <img :src="previewUrl" :alt="info.title" class="preview-img" />
+      <img :src="previewUrl" :alt="tx(info.title)" class="preview-img" />
     </div>
 
     <dl class="meta">
-      <template v-for="row in info.rows" :key="row.label">
-        <dt>{{ row.label }}</dt>
-        <dd>{{ row.value }}</dd>
+      <template v-for="row in info.rows" :key="row.id">
+        <dt>{{ tx(row.label) }}</dt>
+        <dd>{{ tx(row.value) }}</dd>
       </template>
     </dl>
   </ModalShell>

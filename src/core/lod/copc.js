@@ -345,7 +345,7 @@ export async function openCopcSource(
         if (!nodes.has(s) && !visited.has(e.offset)) pages.set(s, { offset: e.offset, length: e.length })
       } else {
         nodes.set(s, { key: e.key, count: e.count, offset: e.offset, length: e.length })
-        if (nodes.size > COPC_MAX_NODES) throw new Error(`COPC: more than ${COPC_MAX_NODES.toLocaleString()} nodes`)
+        if (nodes.size > COPC_MAX_NODES) throw new Error(`COPC: more than ${COPC_MAX_NODES.toLocaleString('en')} nodes`)
         pages.delete(s)
       }
     }

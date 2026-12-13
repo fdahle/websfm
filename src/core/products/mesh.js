@@ -783,7 +783,7 @@ export function prepareMesh(dense, settings = {}, onLog = () => {}) {
   if (auto) {
     const why =
       auto.limit === 'triangles'
-        ? `held to ≤ ${Math.round(cfg.maxTriangles).toLocaleString()} triangles`
+        ? `held to ≤ ${Math.round(cfg.maxTriangles).toLocaleString('en')} triangles`
         : auto.limit === 'unknown'
           ? 'the spacing or extent is unknown'
           : auto.limit === 'range'

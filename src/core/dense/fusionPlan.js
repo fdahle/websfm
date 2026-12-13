@@ -935,8 +935,8 @@ function* planSteps(maps, opts, onLog, hooks) {
   const overBudget = (budget && proj.total > budget) || overPool
   const tooLarge = estCells > maxCloudPoints || (!onePieceFits && slabs.length === 1)
   const why = tooLarge
-    ? `${estCells.toLocaleString()} merge cells are more than the browser can hold in one cloud ` +
-      `(${maxCloudPoints.toLocaleString()} points; one piece at most ${maxAccCells.toLocaleString()} cells)`
+    ? `${estCells.toLocaleString('en')} merge cells are more than the browser can hold in one cloud ` +
+      `(${maxCloudPoints.toLocaleString('en')} points; one piece at most ${maxAccCells.toLocaleString('en')} cells)`
     : budget && proj.total > budget
       ? `projected peak ${formatBytes(proj.total)} exceeds the budget ${formatBytes(budget)}`
       : `projected buffer memory ${formatBytes(poolOf(proj))} exceeds the ${formatBytes(poolCap)} the tab's ` +

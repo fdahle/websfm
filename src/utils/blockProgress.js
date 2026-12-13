@@ -69,7 +69,7 @@ export function createStepProgress({ prefix = '', unit = 'step', pacer = null, n
       pace.spoke()
       const elapsed = (pace.now() - t0) / 1000
       return (
-        `${prefix}${what ? `${what} — ` : ''}${done.toLocaleString()} of ${total.toLocaleString()} ${nounFor(total, unit)} ` +
+        `${prefix}${what ? `${what} — ` : ''}${done.toLocaleString('en')} of ${total.toLocaleString('en')} ${nounFor(total, unit)} ` +
         `(${Math.floor((100 * done) / total)}%) in ${formatClock(elapsed)}, ${remainingText((elapsed / done) * (total - done))} left`
       )
     },

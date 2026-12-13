@@ -145,7 +145,7 @@ export function makeMeshOps() {
           if (!(err instanceof WebAssembly.RuntimeError) || wasm64.last_panic()) throw err
           throw new Error(
             `the Poisson solve needs more memory than the 16 GB a 64-bit WebAssembly module holds ` +
-              `(≈ ${(need / 2 ** 30).toFixed(1)} GB projected, ${(args.pos.length / 3).toLocaleString()} samples at ` +
+              `(≈ ${(need / 2 ** 30).toFixed(1)} GB projected, ${(args.pos.length / 3).toLocaleString('en')} samples at ` +
               `depth ${args.depth}). Lower the quality (depth), or set a Region around part of the scene.`,
             { cause: err },
           )

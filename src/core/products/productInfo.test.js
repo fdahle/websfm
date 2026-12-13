@@ -8,8 +8,13 @@ import {
   gcpInfo,
   matchesInfo,
 } from './productInfo.js'
+import { render } from '../i18n/index.js'
 
-const value = (info, label) => info.rows.find((r) => r.label === label)?.value
+// A row's value in English (or `lang`), found by its English label.
+const value = (info, label, lang) => {
+  const row = info.rows.find((r) => render(r.label) === label)
+  return row ? render(row.value, lang) : undefined
+}
 
 describe('cloudInfo', () => {
   const sparse = {
@@ -27,7 +32,7 @@ describe('cloudInfo', () => {
 
   it('lists cameras of the images, tie-points and the mean track', () => {
     const info = cloudInfo(sparse, { isMain: true, imageCount: 5, summary: { postBaMedianPx: 0.512 } })
-    expect(info.title).toBe('Sparse cloud')
+    expect(render(info.title)).toBe('Sparse cloud')
     expect(value(info, 'Type')).toBe('Sparse cloud (main)')
     expect(value(info, 'Cameras')).toBe('2 of 5 images')
     expect(value(info, 'Points')).toBe('3')
@@ -97,6 +102,20 @@ describe('rasterInfo', () => {
     expect(value(info, 'Elevation')).toBe('101.25 – 180.50 m')
   })
 
+  it('words the rows and numbers in the language asked for', () => {
+    const info = rasterInfo('dem', { width: 4000, height: 200, gsd: 0.5, unit: 'm', zMin: 101.25, zMax: 180.5 })
+    expect(render(info.rows[0].label, 'de')).toBe('Typ')
+    expect(value(info, 'Type', 'de')).toBe('DEM (Oberfläche)')
+    expect(value(info, 'Size', 'de')).toBe('4.000 × 200 px')
+    expect(value(info, 'GSD', 'de')).toBe('0,500 m/px')
+    expect(value(info, 'Elevation', 'de')).toBe('101,25 – 180,50 m')
+    const sparse = cloudInfo(
+      { kind: 'sparse', cameras: new Map([['a', {}]]), points: { length: 0 } },
+      { imageCount: 1 },
+    )
+    expect(value(sparse, 'Cameras', 'de')).toBe('1 von 1 Bild')
+  })
+
   it('names the main one and why it is outdated', () => {
     const info = rasterInfo(
       'dem',
@@ -155,7 +174,7 @@ describe('referenceRasterInfo', () => {
 
   it('lists the grid, the elevations and an unknown datum', () => {
     const info = referenceRasterInfo(dem)
-    expect(info.title).toBe('REMA.tif')
+    expect(render(info.title)).toBe('REMA.tif')
     expect(value(info, 'Type')).toBe('Reference DEM')
     expect(value(info, 'Source')).toBe('Imported file')
     expect(value(info, 'Size')).toBe('400 × 200 px')
@@ -262,7 +281,7 @@ describe('sensorInfo', () => {
   it('lists the calibration and its non-zero coefficients', () => {
     const s = { label: 'DJI FC6310', source: 'exif', width: 5472, height: 3648, focal: 8.8, focalUnit: 'mm' }
     const info = sensorInfo({ ...s, cx: 2736, cy: 1824, k1: -0.012, k2: 0 }, { imageCount: 42, lens: 'Radial (k1)' })
-    expect(info.title).toBe('DJI FC6310')
+    expect(render(info.title)).toBe('DJI FC6310')
     expect(value(info, 'Source')).toBe('EXIF')
     expect(value(info, 'Images')).toBe('42')
     expect(value(info, 'Focal length')).toBe('8.8 mm')

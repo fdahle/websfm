@@ -77,8 +77,8 @@ export function makeRasterToolOps() {
         }
         if (win.width * win.height > MAX_CLIP_CELLS) {
           throw new Error(
-            `the clip area spans ${win.width.toLocaleString()}×${win.height.toLocaleString()} px of the orthophoto; ` +
-              `a clip holds at most ${MAX_CLIP_CELLS.toLocaleString()} px — clip a smaller area, or export the COG and clip it in a GIS`,
+            `the clip area spans ${win.width.toLocaleString('en')}×${win.height.toLocaleString('en')} px of the orthophoto; ` +
+              `a clip holds at most ${MAX_CLIP_CELLS.toLocaleString('en')} px — clip a smaller area, or export the COG and clip it in a GIS`,
           )
         }
         const image = await openRaster(cog)

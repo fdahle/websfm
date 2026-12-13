@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { FIELD_DEFS } from '../../../core/io/metadata.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import ModalShell from '../ui/ModalShell.vue'
-import { t } from '../../../composables/useI18n.js'
+import { t, tx } from '../../../composables/useI18n.js'
 
 const props = defineProps({
   image: { type: Object, required: true },
@@ -19,7 +19,7 @@ const rows = computed(() => {
   const meta = props.image.meta
   return FIELD_DEFS.map((def) => ({
     key: def.key,
-    label: def.label,
+    label: t(`dialog.imageInfo.field.${def.key}`),
     important: def.important,
     value: meta ? def.format(meta) : null,
   }))
@@ -67,7 +67,7 @@ const gpsUrl = computed(() => {
     <dl v-else class="meta">
       <template v-for="row in rows" :key="row.key">
         <dt>{{ row.label }}</dt>
-        <dd v-if="row.value">{{ row.value }}</dd>
+        <dd v-if="row.value">{{ tx(row.value) }}</dd>
         <dd v-else-if="row.important" class="missing">{{ t('dialog.imageInfo.missing') }}</dd>
         <dd v-else class="na">—</dd>
       </template>

@@ -49,7 +49,7 @@ export function makeWebTilesOps() {
     }
     if (total > MAX_WEB_TILES)
       throw new Error(
-        `${total.toLocaleString()} tiles from zoom ${minZoom} to ${maxZoom} is more than ${MAX_WEB_TILES.toLocaleString()}: ` +
+        `${total.toLocaleString('en')} tiles from zoom ${minZoom} to ${maxZoom} is more than ${MAX_WEB_TILES.toLocaleString('en')}: ` +
           'export fewer zooms (a lower finest zoom)',
       )
     const inRange = (z, x, y) => {

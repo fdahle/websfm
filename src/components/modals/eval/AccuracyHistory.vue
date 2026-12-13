@@ -6,7 +6,7 @@ import { useReconstructionStore } from '../../../stores/useReconstructionStore.j
 import { useProjectsStore } from '../../../stores/useProjectsStore.js'
 import { linearCrsUnit } from '../../../core/crs.js'
 import { compareAccuracy } from '../../../core/eval/accuracySnapshot.js'
-import { t } from '../../../composables/useI18n.js'
+import { t, uiLocale } from '../../../composables/useI18n.js'
 
 // Evaluate ▸ Accuracy: how accurate the georeferenced model is after the last fit,
 // against the fit before it (core/eval/accuracySnapshot.js, recorded after every
@@ -25,7 +25,7 @@ const diff = computed(() => (cur.value ? compareAccuracy(cur.value, prev.value) 
 const methodText = (m) => t(`accuracy.method.${['gcps', 'poses', 'dem-hold'].includes(m) ? m : 'other'}`)
 const whenText = (at) => {
   const d = new Date(at)
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString()
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(uiLocale())
 }
 const val = (v) => (v == null ? '—' : t('accuracy.value', { v, unit: unit.value }))
 

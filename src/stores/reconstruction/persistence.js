@@ -330,7 +330,7 @@ export function createPersistence({
       const t = performance.now()
       restored.push(deserializeCloud(c, makeCloudId))
       perCloud.push(
-        `${name} [${c.kind ?? 'sparse'}, ${(c.pointCount ?? 0).toLocaleString()} pts] ` +
+        `${name} [${c.kind ?? 'sparse'}, ${(c.pointCount ?? 0).toLocaleString('en')} pts] ` +
           `${Math.round(performance.now() - t)} ms`,
       )
     }

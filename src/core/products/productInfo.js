@@ -1,55 +1,63 @@
 // What right-click ▸ Show information lists for a sidebar row: a cloud (sparse,
 // dense, mesh), a raster product (DEM, orthophoto), a reference raster, a vector
 // layer, a sensor, a control point or the matches. The record's own facts as
-// label/value rows. Pure: the dialog passes the record and the little project
-// context a row needs.
+// label/value rows, each a message (core/i18n, area productInfo) the dialog shows in
+// the user's language; a name the user gave stays as it is. Pure: the dialog passes
+// the record and the little project context a row needs.
 
-import { demClassesLabel } from './cloudStyle.js'
-import { pluralize } from '../textFormat.js'
+import { lasClassProse } from './cloudStyle.js'
 import { isGeographic, linearCrsUnit } from '../crs.js'
+import { msg } from '../i18n/msg.js'
 
-const num = (n) => (Number.isFinite(n) ? n.toLocaleString() : null)
-const created = (ts) => (ts ? new Date(ts).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : null)
-const unitOf = (p) => (p?.unit && p.unit !== 'model' ? p.unit : 'model units')
-const frameOf = (p) => (!p?.crs || p.crs === 'local' ? 'Local' : p.crs)
+const P = (key, params) => msg(`productInfo.${key}`, params)
+const row = (id, value) => ({ id, label: P(`label.${id}`), value })
+const num = (n) => (Number.isFinite(n) ? P('n', { n }) : null)
+const created = (ts) => (ts ? P('date', { d: new Date(ts).getTime() }) : null)
+const unitOf = (p) => (p?.unit && p.unit !== 'model' ? p.unit : P('modelUnits'))
+const frameOf = (p) => (!p?.crs || p.crs === 'local' ? P('local') : p.crs)
 // Rows with no value are left out: an older record lacks the newer fields.
 const keep = (rows) => rows.filter((r) => r.value != null && r.value !== '')
+const yesNo = (b) => P(b ? 'yes' : 'no')
+// A number to `digits` significant digits, with a unit after a space (none when unit is '').
+const sig = (v, digits, unit = '') => (Number.isFinite(v) ? P(`sig${digits}${unit ? 'u' : ''}`, { v, unit }) : null)
 
 // The DEM and Orthophoto dialogs' own option labels, short.
-const FILL = { idw: 'Inverse distance', nearest: 'Nearest neighbour', none: 'None (gaps kept)' }
-const BLEND = { mosaic: 'Mosaic', best: 'Best match', average: 'Average' }
-const SEAMLINE = { graphcut: 'Graph cut', nadir: 'Most nadir photo' }
-const label = (table, id) => (id == null ? null : (table[id] ?? String(id)))
-const onOff = (b) => (b == null ? null : b ? 'On' : 'Off')
+const FILL = new Set(['idw', 'nearest', 'none'])
+const BLEND = new Set(['mosaic', 'best', 'average'])
+const SEAMLINE = new Set(['graphcut', 'nadir'])
+const option = (table, group, id) => (id == null ? null : table.has(id) ? P(`${group}.${id}`) : String(id))
+const onOff = (b) => (b == null ? null : P(b ? 'on' : 'off'))
 
-const CLOUD_TYPE = { sparse: 'Sparse cloud', dense: 'Dense cloud', mesh: 'Mesh' }
+const CLOUD_KINDS = new Set(['sparse', 'dense', 'mesh'])
+const cloudKind = (kind) => (CLOUD_KINDS.has(kind) ? P(`kind.${kind}`) : String(kind))
+const tagged = (what, tags) => {
+  const list = tags.filter(Boolean).map((t) => P(`role.${t}`))
+  return list.length ? P('tagged', { what, tags: list }) : what
+}
 
 /**
  * @param {object} cloud a clouds[] record
  * @param {{ isMain?: boolean, outdated?: string|null, imageCount?: number, summary?: object|null }} [ctx]
  *   `summary`: the last sparse run's record, passed for the main sparse cloud only;
- *   `outdated`: why it is outdated (the store's productStatus), or null.
- * @returns {{ title: string, rows: { label: string, value: string }[] }}
+ *   `outdated`: why it is outdated (the store's productStatus, rendered), or null.
+ * @returns {{ title: string|object, rows: { id: string, label: object, value: string|object }[] }}
  */
 export function cloudInfo(cloud, ctx = {}) {
-  const roles = [ctx.isMain && 'main', cloud.imported && 'imported', cloud.derived && 'derived']
   const rows = [
-    { label: 'Type', value: `${CLOUD_TYPE[cloud.kind] ?? cloud.kind}${tagList(roles)}` },
-    { label: 'Outdated', value: ctx.outdated ? capitalised(ctx.outdated) : null },
+    row(
+      'type',
+      tagged(cloudKind(cloud.kind), [ctx.isMain && 'main', cloud.imported && 'imported', cloud.derived && 'derived']),
+    ),
+    row('outdated', ctx.outdated ? capitalised(ctx.outdated) : null),
   ]
   if (cloud.kind === 'sparse') rows.push(...sparseRows(cloud, ctx))
   else if (cloud.kind === 'dense') rows.push(...denseRows(cloud))
   else if (cloud.kind === 'mesh') rows.push(...meshRows(cloud))
-  rows.push({ label: 'Created', value: created(cloud.createdAt) })
-  return { title: cloud.name || CLOUD_TYPE[cloud.kind], rows: keep(rows) }
+  rows.push(row('created', created(cloud.createdAt)))
+  return { title: cloud.name || cloudKind(cloud.kind), rows: keep(rows) }
 }
 
 const capitalised = (s) => s.charAt(0).toUpperCase() + s.slice(1)
-
-function tagList(tags) {
-  const t = tags.filter(Boolean)
-  return t.length ? ` (${t.join(', ')})` : ''
-}
 
 function sparseRows(cloud, { imageCount, summary }) {
   const pts = cloud.points
@@ -64,44 +72,36 @@ function sparseRows(cloud, { imageCount, summary }) {
   }
   const cams = cloud.cameras?.size ?? 0
   return [
-    { label: 'Cameras', value: imageCount ? `${num(cams)} of ${pluralize(imageCount, 'image')}` : num(cams) },
-    { label: 'Points', value: num(pts?.length ?? 0) },
-    { label: 'Tie-points', value: num(tie) },
-    { label: 'Mean track length', value: tie ? `${(obs / tie).toFixed(2)} views` : null },
-    {
-      label: 'Reprojection error',
-      value: Number.isFinite(summary?.postBaMedianPx) ? `${summary.postBaMedianPx.toFixed(2)} px (median)` : null,
-    },
+    row('cameras', imageCount ? P('ofImages', { n: cams, total: imageCount }) : num(cams)),
+    row('points', num(pts?.length ?? 0)),
+    row('tiePoints', num(tie)),
+    row('trackLength', tie ? P('views', { v: obs / tie }) : null),
+    row('reprojection', Number.isFinite(summary?.postBaMedianPx) ? P('pxMedian', { v: summary.postBaMedianPx }) : null),
   ]
 }
 
 function denseRows(cloud) {
-  const storage =
-    cloud.lod && !cloud.pos
-      ? cloud.lod.format === 'copc'
-        ? 'Read in place from its COPC file'
-        : 'Streamed from its octree'
-      : 'In memory'
+  const storage = cloud.lod && !cloud.pos ? (cloud.lod.format === 'copc' ? 'copc' : 'octree') : 'memory'
   const attrs = Object.keys(cloud.attributes ?? {})
   return [
-    { label: 'Points', value: num(cloud.count ?? 0) },
-    { label: 'Colours', value: cloud.col || cloud.lod ? 'Yes' : 'No' },
-    { label: 'Normals', value: cloud.nrm ? 'Yes' : 'No' },
-    { label: 'Attributes', value: attrs.length ? attrs.join(', ') : null },
-    { label: 'Storage', value: storage },
+    row('points', num(cloud.count ?? 0)),
+    row('colours', yesNo(cloud.col || cloud.lod)),
+    row('normals', yesNo(cloud.nrm)),
+    row('attributes', attrs.length ? attrs.join(', ') : null),
+    row('storage', P(`storage.${storage}`)),
   ]
 }
 
 function meshRows(cloud) {
   const s = cloud.meshSummary
   return [
-    { label: 'Triangles', value: num(cloud.count ?? 0) },
-    { label: 'Vertices', value: num(cloud.nVerts ?? 0) },
-    { label: 'Texture', value: cloud.texture ? 'Yes' : 'No (vertex colours)' },
-    { label: 'Source', value: s?.sourceName ?? null },
-    { label: 'Octree depth', value: s?.depth != null ? String(s.depth) : null },
-    { label: 'Trim', value: s?.trim ?? null },
-    { label: 'Build time', value: s?.totalMs ? `${(s.totalMs / 1000).toFixed(1)} s` : null },
+    row('triangles', num(cloud.count ?? 0)),
+    row('vertices', num(cloud.nVerts ?? 0)),
+    row('texture', cloud.texture ? P('yes') : P('vertexColours')),
+    row('source', s?.sourceName ?? null),
+    row('octreeDepth', s?.depth != null ? num(s.depth) : null),
+    row('trim', s?.trim ?? null),
+    row('buildTime', s?.totalMs ? P('seconds', { v: s.totalMs / 1000 }) : null),
   ]
 }
 
@@ -109,124 +109,100 @@ function meshRows(cloud) {
  * @param {'dem'|'ortho'} kind
  * @param {object} p the product record (one of recon.rasterProducts)
  * @param {{ isMain?: boolean, outdated?: string|null }} [ctx] as for cloudInfo
- * @returns {{ title: string, rows: { label: string, value: string }[] }}
  */
 export function rasterInfo(kind, p, ctx = {}) {
   const unit = unitOf(p)
   const extent =
-    p.gsd > 0 && p.width && p.height
-      ? `${(p.width * p.gsd).toPrecision(4)} × ${(p.height * p.gsd).toPrecision(4)} ${unit}`
-      : null
+    p.gsd > 0 && p.width && p.height ? P('extent', { w: p.width * p.gsd, h: p.height * p.gsd, unit }) : null
+  const type =
+    kind === 'dem'
+      ? p.points === 'ground'
+        ? P('dem.ground')
+        : p.points === 'classes'
+          ? P('dem.classes', { classes: (p.classes ?? []).map(lasClassProse) })
+          : P('dem.surface')
+      : P('ortho')
   const rows = [
-    {
-      label: 'Type',
-      value:
-        (kind === 'dem'
-          ? p.points === 'ground'
-            ? 'DTM (ground only)'
-            : p.points === 'classes'
-              ? `DEM (${demClassesLabel(p.classes)})`
-              : 'DEM (surface)'
-          : 'Orthophoto') + (ctx.isMain ? ' (main)' : ''),
-    },
-    { label: 'Outdated', value: ctx.outdated ? capitalised(ctx.outdated) : null },
-    { label: 'Frame', value: frameOf(p) },
-    { label: 'Size', value: p.width && p.height ? `${num(p.width)} × ${num(p.height)} px` : null },
-    { label: 'GSD', value: p.gsd > 0 ? `${p.gsd.toPrecision(3)} ${unit}/px` : null },
-    { label: 'Extent', value: extent },
+    row('type', ctx.isMain ? P('main', { what: type }) : type),
+    row('outdated', ctx.outdated ? capitalised(ctx.outdated) : null),
+    row('frame', frameOf(p)),
+    row('size', p.width && p.height ? P('sizePx', { w: p.width, h: p.height }) : null),
+    row('gsd', p.gsd > 0 ? P('gsd', { v: p.gsd, unit }) : null),
+    row('extent', extent),
   ]
   if (kind === 'dem') {
     rows.push(
-      { label: 'Source', value: p.source?.name ? `${p.source.name} (${p.source.kind})` : null },
-      {
-        label: 'Elevation',
-        value:
-          Number.isFinite(p.zMin) && Number.isFinite(p.zMax)
-            ? `${p.zMin.toPrecision(5)} – ${p.zMax.toPrecision(5)} ${unit}`
-            : null,
-      },
-      { label: 'Vertical datum', value: p.verticalDatum ?? null },
-      { label: 'Gap fill', value: label(FILL, p.fillMethod) },
+      row('source', p.source?.name ? P('sourceKind', { name: p.source.name, kind: String(p.source.kind) }) : null),
+      row(
+        'elevation',
+        Number.isFinite(p.zMin) && Number.isFinite(p.zMax) ? P('rangeU', { a: p.zMin, b: p.zMax, unit }) : null,
+      ),
+      row('verticalDatum', p.verticalDatum ?? null),
+      row('gapFill', option(FILL, 'fill', p.fillMethod)),
     )
   } else {
     const cells = p.width * p.height
     rows.push(
-      { label: 'Surface', value: p.surface ?? null },
-      { label: 'Coverage', value: p.covered != null && cells ? `${Math.round((100 * p.covered) / cells)}%` : null },
+      row('surface', p.surface ?? null),
+      row('coverage', p.covered != null && cells ? P('percent', { p: p.covered / cells }) : null),
     )
     const blend = p.method?.blend ?? p.blend ?? null
     rows.push(
-      { label: 'Blend', value: label(BLEND, blend) },
+      row('blend', option(BLEND, 'blend', blend)),
       // Seams and gains are the mosaic's alone.
       ...(blend === 'mosaic'
         ? [
-            { label: 'Seamlines', value: label(SEAMLINE, p.method?.seamline) },
-            { label: 'Colour balance', value: onOff(p.method?.colourBalance) },
+            row('seamlines', option(SEAMLINE, 'seamline', p.method?.seamline)),
+            row('colourBalance', onOff(p.method?.colourBalance)),
           ]
         : []),
     )
   }
-  rows.push({ label: 'Created', value: created(p.createdAt) })
-  return { title: p.name || (kind === 'dem' ? 'DEM' : 'Orthophoto'), rows: keep(rows) }
+  rows.push(row('created', created(p.createdAt)))
+  return { title: p.name || (kind === 'dem' ? 'DEM' : P('ortho')), rows: keep(rows) }
 }
 
 // ── The other sidebar rows: reference rasters, vector layers, sensors, points, matches ──
 
 const unitOfCrs = (crs) => (!crs ? null : isGeographic(crs) ? '°' : linearCrsUnit(crs))
-const withUnit = (v, unit, digits = 3) =>
-  Number.isFinite(v) ? `${v.toPrecision(digits)}${unit ? ` ${unit}` : ''}` : null
-const ORIGIN = { sentinel2: 'Fetched from Sentinel-2 (Find GCPs)' }
 
 /**
  * An imported (or fetched) reference raster: a useExternalStore record.
  * @param {object} r
- * @returns {{ title: string, rows: { label: string, value: string }[] }}
  */
 export function referenceRasterInfo(r) {
   const unit = unitOfCrs(r.crs)
   const gsd = Math.abs(r.geoTransform?.scaleX)
   const w = r.window
+  const bits = r.bitsPerSample ? [r.bitsPerSample].flat()[0] : null
   const rows = [
-    { label: 'Type', value: r.kind === 'dem' ? 'Reference DEM' : 'Reference orthophoto' },
-    { label: 'Source', value: ORIGIN[r.origin] ?? 'Imported file' },
-    { label: 'CRS', value: r.crs ? `${r.crs}${r.crsUnresolved ? ' (could not be resolved)' : ''}` : 'Unknown' },
-    { label: 'Size', value: r.width && r.height ? `${num(r.width)} × ${num(r.height)} px` : null },
-    {
-      label: 'Window',
-      value: w ? `Read over the project from ${num(w.fullWidth)} × ${num(w.fullHeight)} px` : null,
-    },
-    { label: 'GSD', value: gsd > 0 ? `${withUnit(gsd, unit)}/px` : null },
-    {
-      label: 'Extent',
-      value:
-        gsd > 0 && r.width && r.height
-          ? `${withUnit(r.width * gsd, unit, 4)} × ${withUnit(r.height * gsd, unit, 4)}`
-          : null,
-    },
-    {
-      label: 'Bands',
-      value: r.bands ? `${r.bands}${r.bitsPerSample ? ` × ${[r.bitsPerSample].flat()[0]}-bit` : ''}` : null,
-    },
-    { label: 'σ horizontal', value: withUnit(r.horizontalAccuracy, 'm') },
+    row('type', P(r.kind === 'dem' ? 'refType.dem' : 'refType.ortho')),
+    row('source', P(r.origin === 'sentinel2' ? 'origin.sentinel2' : 'origin.file')),
+    row('crs', r.crs ? (r.crsUnresolved ? P('crsUnresolved', { crs: r.crs }) : r.crs) : P('unknown')),
+    row('size', r.width && r.height ? P('sizePx', { w: r.width, h: r.height }) : null),
+    row('window', w ? P('window', { w: w.fullWidth, h: w.fullHeight }) : null),
+    row('gsd', gsd > 0 ? P('perPx', { v: sig(gsd, 3, unit) }) : null),
+    row(
+      'extent',
+      gsd > 0 && r.width && r.height
+        ? P('by', { a: sig(r.width * gsd, 4, unit), b: sig(r.height * gsd, 4, unit) })
+        : null,
+    ),
+    row('bands', r.bands ? P('bands', { n: r.bands, bits: bits ? String(bits) : 'none' }) : null),
+    row('sigmaH', sig(r.horizontalAccuracy, 3, 'm')),
   ]
   if (r.kind === 'dem')
     rows.push(
-      {
-        label: 'Elevation',
-        value:
-          Number.isFinite(r.zMin) && Number.isFinite(r.zMax)
-            ? `${r.zMin.toPrecision(5)} – ${r.zMax.toPrecision(5)}`
-            : null,
-      },
-      {
-        label: 'Vertical datum',
-        value: r.verticalDatum && r.verticalDatum !== 'unknown' ? r.verticalDatum : 'Unknown',
-      },
-      { label: 'σ vertical', value: withUnit(r.verticalAccuracy, '') },
-      { label: 'Vertical offset', value: r.vOffset ? String(r.vOffset) : null },
+      row(
+        'elevation',
+        Number.isFinite(r.zMin) && Number.isFinite(r.zMax) ? P('range', { a: r.zMin, b: r.zMax }) : null,
+      ),
+      row('verticalDatum', r.verticalDatum && r.verticalDatum !== 'unknown' ? r.verticalDatum : P('unknown')),
+      row('sigmaV', sig(r.verticalAccuracy, 3)),
+      row('verticalOffset', r.vOffset ? num(r.vOffset) : null),
     )
-  rows.push({ label: 'Imported', value: created(r.importedAt) })
-  return { title: r.name || 'Reference raster', rows: keep(rows) }
+  rows.push(row('imported', created(r.importedAt)))
+  return { title: r.name || P('title.reference'), rows: keep(rows) }
 }
 
 /**
@@ -255,37 +231,25 @@ export function vectorSetInfo(set, ctx = {}) {
   const levels = lines ? features.map((f) => f.level).filter(Number.isFinite) : []
   const sorted = [...new Set(levels)].sort((a, b) => a - b)
   const linked = features.filter((f) => f.imageId).length
+  const source =
+    set.source === 'imported' ? 'imported' : set.source === 'drawn' ? 'drawn' : lines ? 'contours' : 'computed'
   const rows = [
-    { label: 'Type', value: lines ? 'Lines' : 'Polygons' },
-    {
-      label: 'Source',
-      value:
-        set.source === 'imported'
-          ? 'Imported file'
-          : set.source === 'drawn'
-            ? 'Marked on a map'
-            : lines
-              ? 'Contours from the DEM'
-              : 'Computed',
-    },
-    { label: lines ? 'Lines' : 'Polygons', value: num(features.length) },
-    { label: 'Vertices', value: num(vertices) },
-    { label: 'Linked to images', value: lines ? null : `${num(linked)} of ${num(features.length)}` },
-    {
-      label: 'Levels',
-      value: sorted.length
-        ? `${sorted[0]} – ${sorted[sorted.length - 1]} (${pluralize(sorted.length, 'level')})`
-        : null,
-    },
-    { label: 'Extent', value: vertices > 1 ? `${withUnit(x1 - x0, unit, 4)} × ${withUnit(y1 - y0, unit, 4)}` : null },
-    { label: 'CRS', value: ctx.crs ?? null },
-    { label: 'Imported in', value: set.sourceCrs && set.sourceCrs !== ctx.crs ? set.sourceCrs : null },
-    { label: 'Created', value: created(set.createdAt) },
+    row('type', P(lines ? 'vector.lines' : 'vector.polygons')),
+    row('source', P(`vector.${source}`)),
+    row(lines ? 'lines' : 'polygons', num(features.length)),
+    row('vertices', num(vertices)),
+    row('linkedImages', lines ? null : P('of', { a: linked, b: features.length })),
+    row(
+      'levels',
+      sorted.length ? P('levels', { min: sorted[0], max: sorted[sorted.length - 1], n: sorted.length }) : null,
+    ),
+    row('extent', vertices > 1 ? P('by', { a: sig(x1 - x0, 4, unit), b: sig(y1 - y0, 4, unit) }) : null),
+    row('crs', ctx.crs ?? null),
+    row('importedIn', set.sourceCrs && set.sourceCrs !== ctx.crs ? set.sourceCrs : null),
+    row('created', created(set.createdAt)),
   ]
-  return { title: set.name || (lines ? 'Lines' : 'Polygons'), rows: keep(rows) }
+  return { title: set.name || P(lines ? 'vector.lines' : 'vector.polygons'), rows: keep(rows) }
 }
-
-const fixed = (v, d) => (Number.isFinite(v) ? Number(v.toFixed(d)).toLocaleString() : null)
 
 /**
  * A sensor (camera model) record of useSensorsStore.
@@ -298,26 +262,20 @@ export function sensorInfo(s, ctx = {}) {
     .filter((k) => Number.isFinite(s[k]) && s[k] !== 0)
     .map((k) => `${k} ${s[k].toPrecision(3)}`)
   const rows = [
-    { label: 'Source', value: s.source === 'exif' ? 'EXIF' : 'Imported calibration' },
-    { label: 'Images', value: ctx.imageCount != null ? num(ctx.imageCount) : null },
-    { label: 'Dimensions', value: s.width && s.height ? `${num(s.width)} × ${num(s.height)} px` : null },
-    {
-      label: 'Focal length',
-      value: Number.isFinite(s.focal) ? `${fixed(s.focal, 2)} ${s.focalUnit || 'px'}` : 'Not set',
-    },
-    { label: 'Principal point', value: Number.isFinite(s.cx) ? `${fixed(s.cx, 1)}, ${fixed(s.cy, 1)} px` : null },
-    { label: 'Pixel size', value: Number.isFinite(s.pixelSize) && s.pixelSize > 0 ? `${s.pixelSize} µm` : null },
-    { label: 'Lens', value: ctx.lens ?? 'Pinhole (none)' },
-    { label: 'Coefficients', value: coeffs.length ? coeffs.join(', ') : null },
-    {
-      label: 'Calibration',
-      value: ctx.incomplete ? 'Incomplete: a default field of view is assumed' : null,
-    },
+    row('sensorSource', P(s.source === 'exif' ? 'sensorSource.exif' : 'sensorSource.imported')),
+    row('images', ctx.imageCount != null ? num(ctx.imageCount) : null),
+    row('dimensions', s.width && s.height ? P('sizePx', { w: s.width, h: s.height }) : null),
+    row('focal', Number.isFinite(s.focal) ? P('focal', { v: s.focal, unit: s.focalUnit || 'px' }) : P('notSet')),
+    row('principal', Number.isFinite(s.cx) ? P('principal', { x: s.cx, y: s.cy }) : null),
+    row('pixelSize', Number.isFinite(s.pixelSize) && s.pixelSize > 0 ? P('micron', { v: s.pixelSize }) : null),
+    row('lens', ctx.lens ?? P('pinhole')),
+    row('coefficients', coeffs.length ? coeffs.join(', ') : null),
+    row('calibration', ctx.incomplete ? P('incomplete') : null),
   ]
-  return { title: s.label || 'Sensor', rows: keep(rows) }
+  return { title: s.label || P('title.sensor'), rows: keep(rows) }
 }
 
-const ROLE = { control: 'Control point', check: 'Checkpoint', marker: 'Marker (scale-bar endpoint)' }
+const ROLES = new Set(['control', 'check', 'marker'])
 
 /**
  * A control point, checkpoint or marker (useGcpsStore record).
@@ -328,44 +286,35 @@ const ROLE = { control: 'Control point', check: 'Checkpoint', marker: 'Marker (s
 export function gcpInfo(g, ctx = {}) {
   const marker = g.role === 'marker'
   const unit = unitOfCrs(ctx.crs) ?? ''
+  // Coordinates as they are typed and copied: a dot, no grouping, in every language.
   const coord = (v) => (Number.isFinite(v) ? (Math.abs(v) >= 1000 ? v.toFixed(2) : v.toFixed(6)) : null)
   const rep = ctx.report
   const reproj = (rep?.observations ?? []).map((o) => o.reprojPx).filter(Number.isFinite)
   const marks = g.observations?.length ?? 0
   const sx = g.accuracyX
   const sy = g.accuracyY
+  const role = P(`gcpRole.${ROLES.has(g.role) ? g.role : 'control'}`)
+  const triple = (vs) => vs.map((v) => (Number.isFinite(v) ? v.toPrecision(3) : '—')).join(' / ')
   const rows = [
-    { label: 'Type', value: `${ROLE[g.role] ?? ROLE.control}${g.enabled === false ? ' (disabled)' : ''}` },
-    { label: 'X', value: marker ? null : coord(g.x) },
-    { label: 'Y', value: marker ? null : coord(g.y) },
-    { label: 'Z', value: marker ? null : (coord(g.z) ?? 'None') },
-    { label: 'CRS', value: marker ? null : (ctx.crs ?? null) },
-    {
-      label: 'σ X / Y / Z',
-      value:
-        !marker && [sx, sy, g.accuracyZ].some(Number.isFinite)
-          ? [sx, sy, g.accuracyZ].map((v) => (Number.isFinite(v) ? v.toPrecision(3) : '—')).join(' / ') + ` ${unit}`
-          : null,
-    },
-    { label: 'Marked images', value: `${num(marks)}${marks < 2 ? ' (needs at least 2)' : ''}` },
-    {
-      label: 'Residual',
-      value: !marker && Number.isFinite(rep?.dTotal) ? `${withUnit(rep.dTotal, unit)}` : null,
-    },
-    {
-      label: 'Residual X / Y / Z',
-      value:
-        !marker && [rep?.dx, rep?.dy, rep?.dz].every(Number.isFinite)
-          ? [rep.dx, rep.dy, rep.dz].map((v) => v.toPrecision(3)).join(' / ')
-          : null,
-    },
-    {
-      label: 'Reprojection error',
-      value: reproj.length ? `${(reproj.reduce((a, b) => a + b, 0) / reproj.length).toFixed(2)} px (mean)` : null,
-    },
-    { label: 'Triangulated', value: rep ? (rep.sfm ? 'Yes' : 'No: needs 2 marks in aligned images') : null },
+    row('type', g.enabled === false ? P('disabled', { what: role }) : role),
+    row('x', marker ? null : coord(g.x)),
+    row('y', marker ? null : coord(g.y)),
+    row('z', marker ? null : (coord(g.z) ?? P('none'))),
+    row('crs', marker ? null : (ctx.crs ?? null)),
+    row(
+      'sigmaXYZ',
+      !marker && [sx, sy, g.accuracyZ].some(Number.isFinite) ? `${triple([sx, sy, g.accuracyZ])} ${unit}` : null,
+    ),
+    row('markedImages', P('marked', { n: marks, few: marks < 2 ? 'yes' : 'no' })),
+    row('residual', !marker && Number.isFinite(rep?.dTotal) ? sig(rep.dTotal, 3, unit) : null),
+    row(
+      'residualXYZ',
+      !marker && [rep?.dx, rep?.dy, rep?.dz].every(Number.isFinite) ? triple([rep.dx, rep.dy, rep.dz]) : null,
+    ),
+    row('reprojection', reproj.length ? P('pxMean', { v: reproj.reduce((a, b) => a + b, 0) / reproj.length }) : null),
+    row('triangulated', rep ? (rep.sfm ? P('yes') : P('notTriangulated')) : null),
   ]
-  return { title: g.name || 'Point', rows: keep(rows) }
+  return { title: g.name || P('title.point'), rows: keep(rows) }
 }
 
 /**
@@ -385,19 +334,16 @@ export function matchesInfo(matchStore, stats, ctx = {}) {
   inliers.sort((a, b) => a - b)
   const total = inliers.reduce((a, b) => a + b, 0)
   const rows = [
-    { label: 'Pairs tried', value: num(stats.total) },
-    { label: 'Verified pairs', value: num(stats.verified) },
-    { label: 'Used in model', value: stats.used != null ? num(stats.used) : null },
-    { label: 'Weak', value: stats.weak ? num(stats.weak) : null },
-    { label: 'Excluded', value: stats.excluded ? num(stats.excluded) : null },
-    { label: 'Failed', value: stats.error ? num(stats.error) : null },
-    { label: 'Running', value: stats.running ? num(stats.running) : null },
-    { label: 'Inlier matches', value: total ? num(total) : null },
-    { label: 'Median per pair', value: inliers.length ? num(inliers[inliers.length >> 1]) : null },
-    {
-      label: 'Images in a pair',
-      value: ctx.imageCount ? `${num(linked.size)} of ${pluralize(ctx.imageCount, 'image')}` : null,
-    },
+    row('pairsTried', num(stats.total)),
+    row('verifiedPairs', num(stats.verified)),
+    row('usedInModel', stats.used != null ? num(stats.used) : null),
+    row('weak', stats.weak ? num(stats.weak) : null),
+    row('excluded', stats.excluded ? num(stats.excluded) : null),
+    row('failed', stats.error ? num(stats.error) : null),
+    row('running', stats.running ? num(stats.running) : null),
+    row('inlierMatches', total ? num(total) : null),
+    row('medianPerPair', inliers.length ? num(inliers[inliers.length >> 1]) : null),
+    row('imagesInPair', ctx.imageCount ? P('ofImages', { n: linked.size, total: ctx.imageCount }) : null),
   ]
-  return { title: 'Matches', rows: keep(rows) }
+  return { title: P('title.matches'), rows: keep(rows) }
 }

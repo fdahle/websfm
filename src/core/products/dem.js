@@ -78,7 +78,7 @@ export function stageDemPoints(cloud, { inside = null, budgetBytes = DEFAULT_BUD
   }
   if (bytes > budgetBytes) {
     throw new Error(
-      `DEM point staging needs ${formatBytes(bytes)} for ${count.toLocaleString()} points, ` +
+      `DEM point staging needs ${formatBytes(bytes)} for ${count.toLocaleString('en')} points, ` +
         `over the ${formatBytes(budgetBytes)} memory budget (Settings ▸ Compute); ` +
         'raise the budget, subsample the cloud or set a region',
     )

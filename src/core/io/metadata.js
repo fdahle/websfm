@@ -1,6 +1,7 @@
 import exifr from 'exifr'
 import { filmScannerOf } from './scanners.js'
 import { exifLonLat } from './gpsTag.js'
+import { msg } from '../i18n/msg.js'
 
 const normalizedTag = (key) =>
   String(key)
@@ -368,27 +369,40 @@ export function formatExposure(t) {
   return s >= 1 ? `${round(s)} s` : `1/${Math.round(1 / s)} s`
 }
 
+// The metadata rows' values, as messages the dialog shows in the user's language.
+const V = (key, params) => msg(`dialog.imageInfo.value.${key}`, params)
 function formatDate(d) {
   if (!d) return null
   const date = d instanceof Date ? d : new Date(d)
-  return Number.isNaN(date.getTime()) ? String(d) : date.toLocaleString()
+  return Number.isNaN(date.getTime()) ? String(d) : V('date', { d: date.getTime() })
 }
-
-export function formatFileSize(bytes) {
-  if (bytes == null) return null
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${round(bytes / 1024)} KB`
-  return `${round(bytes / (1024 * 1024))} MB`
+const sizeMessage = (bytes) =>
+  bytes == null
+    ? null
+    : bytes < 1024
+      ? V('bytes', { n: bytes })
+      : bytes < 1024 * 1024
+        ? V('kb', { n: bytes / 1024 })
+        : V('mb', { n: bytes / (1024 * 1024) })
+function scanMessage(scan) {
+  if (!scan) return null
+  const date = formatDate(scan.date)
+  return scan.device && date ? V('scan', { device: scan.device, date }) : (scan.device ?? date)
 }
 
 /**
- * Field definitions shared by the detail panel and the table.
+ * Field definitions of the image information dialog; `label` is English, the dialog
+ * shows dialog.imageInfo.field.<key>, and `format` returns a message or the tag's text.
  * `important: true` fields are highlighted in red when missing,
  * because they directly affect SfM reconstruction.
  */
 export const FIELD_DEFS = [
-  { key: 'dimensions', label: 'Dimensions', format: (m) => (m.width && m.height ? `${m.width} × ${m.height}` : null) },
-  { key: 'fileSize', label: 'File size', format: (m) => formatFileSize(m.fileSize) },
+  {
+    key: 'dimensions',
+    label: 'Dimensions',
+    format: (m) => (m.width && m.height ? V('dims', { w: m.width, h: m.height }) : null),
+  },
+  { key: 'fileSize', label: 'File size', format: (m) => sizeMessage(m.fileSize) },
   { key: 'make', label: 'Make', format: (m) => m.make },
   { key: 'model', label: 'Camera', format: (m) => m.model },
   { key: 'lens', label: 'Lens', format: (m) => m.lens },
@@ -396,12 +410,12 @@ export const FIELD_DEFS = [
     key: 'focalLength',
     label: 'Focal length',
     important: true,
-    format: (m) => (m.focalLength != null ? `${round(m.focalLength)} mm` : null),
+    format: (m) => (m.focalLength != null ? V('mm', { n: m.focalLength }) : null),
   },
   {
     key: 'focalLength35',
     label: 'Focal (35mm eq.)',
-    format: (m) => (m.focalLength35 != null ? `${m.focalLength35} mm` : null),
+    format: (m) => (m.focalLength35 != null ? V('mm', { n: Number(m.focalLength35) }) : null),
   },
   { key: 'fNumber', label: 'Aperture', format: (m) => (m.fNumber != null ? `f/${round(m.fNumber)}` : null) },
   { key: 'exposureTime', label: 'Exposure', format: (m) => formatExposure(m.exposureTime) },
@@ -412,13 +426,13 @@ export const FIELD_DEFS = [
   {
     key: 'scan',
     label: 'Scanned with',
-    format: (m) => (m.scan ? [m.scan.device, formatDate(m.scan.date)].filter(Boolean).join(', ') : null),
+    format: (m) => scanMessage(m.scan),
   },
   // A frame extracted by Import ▸ Video: which video, and where in it.
   {
     key: 'video',
     label: 'Video frame',
-    format: (m) => (m.videoSource ? `${m.videoSource} at ${Number(m.videoTime ?? 0).toFixed(3)} s` : null),
+    format: (m) => (m.videoSource ? V('video', { source: m.videoSource, t: Number(m.videoTime ?? 0) }) : null),
   },
   {
     key: 'gps',

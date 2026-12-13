@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { bandMetadata, droneYprToOpk, formatExposure, normalizeExifMetadata, tagNumber } from './metadata.js'
+import {
+  FIELD_DEFS,
+  bandMetadata,
+  droneYprToOpk,
+  formatExposure,
+  normalizeExifMetadata,
+  tagNumber,
+} from './metadata.js'
+import { render } from '../i18n/index.js'
 
 describe('droneYprToOpk', () => {
   it('maps DJI nadir and heading into photogrammetric OPK', () => {
@@ -247,5 +255,25 @@ describe('opkForOrientation', () => {
     expect(opkForOrientation(opk, 'Rotate 270 CW').kappa).toBe(-60)
     expect(opkForOrientation(opk, 3).kappa).toBe(-150)
     expect(opkForOrientation(opk, 'Mirror horizontal')).toBeNull()
+  })
+})
+
+describe('FIELD_DEFS', () => {
+  const field = (key, meta, lang) => render(FIELD_DEFS.find((d) => d.key === key).format(meta), lang)
+  it('formats sizes and units in the language asked for, a pixel size without grouping', () => {
+    const meta = {
+      width: 5472,
+      height: 3648,
+      fileSize: 1.5 * 1024 * 1024,
+      focalLength: 8.8,
+      videoSource: 'a.mp4',
+      videoTime: 2,
+    }
+    expect(field('dimensions', meta)).toBe('5472 × 3648')
+    expect(field('fileSize', meta)).toBe('1.5 MB')
+    expect(field('fileSize', meta, 'de')).toBe('1,5 MB')
+    expect(field('focalLength', meta, 'de')).toBe('8,8 mm')
+    expect(field('video', meta)).toBe('a.mp4 at 2.000 s')
+    expect(field('scan', { scan: { device: 'Epson' } })).toBe('Epson')
   })
 })

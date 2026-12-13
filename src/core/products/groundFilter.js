@@ -503,7 +503,7 @@ export function classifyCloudGround(cloud, frame, opts = {}) {
   const bytes = count * 28
   if (bytes > budgetBytes) {
     throw new Error(
-      `Ground filter needs ${Math.ceil(bytes / 2 ** 20).toLocaleString()} MiB for ${count.toLocaleString()} ` +
+      `Ground filter needs ${Math.ceil(bytes / 2 ** 20).toLocaleString('en')} MiB for ${count.toLocaleString('en')} ` +
         'points, over the memory budget (Settings ▸ Compute); raise the budget or subsample the cloud',
     )
   }

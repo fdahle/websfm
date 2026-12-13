@@ -83,7 +83,7 @@ export function setBigArrayCaps(next = null) {
 
 // The browser's own refusal, so callers' existing messages (bufferFailureText) apply.
 const refused = (bytes) =>
-  new RangeError(`Array buffer allocation failed (${bytes.toLocaleString()} bytes in one array)`)
+  new RangeError(`Array buffer allocation failed (${bytes.toLocaleString('en')} bytes in one array)`)
 
 // Address space, not bytes, is what wasm memories run out of. V8 reserves ~8 GiB for each
 // wasm32 memory (its guard region) and 16 GiB for each Memory64 one, out of ~1 TiB for
