@@ -10,8 +10,8 @@ import {
 import { rotatePoint90 } from './fiducialDetect.js'
 import { CORNER_SLOTS, SIDE_SLOTS, classifyDetectionSlot, calibratedFiducialPairs } from './fiducialModel.js'
 import { applyFiducialFrames } from './ingest.js'
-import { applyFiducialTransform } from './fiducialCalibration.js'
-import { batchFiducialOrientations } from './fiducialOrientation.js'
+import { applyFiducialTransform, validateFiducialCalibration } from './fiducialCalibration.js'
+import { batchFiducialOrientations, scanOrientations } from './fiducialOrientation.js'
 
 const ALL = [...CORNER_SLOTS, ...SIDE_SLOTS]
 
@@ -195,5 +195,29 @@ describe('a batch with turned and mirrored scans at ingest', () => {
     }
     expect(lines.some(([l, m]) => l === 'info' && /3 film scans of RC10 lay turned or mirrored/.test(m))).toBe(true)
     expect(lines.some(([l]) => l === 'warn')).toBe(false)
+  })
+
+  it('the calibration report reads turned scans as the run does', () => {
+    const v = validateFiducialCalibration(
+      imgs.map((img) => ({ ...img, id: img.uuid })),
+      cal,
+    )
+    expect(v.failed).toBe(0)
+    // Noise of 0.05 px at 0.02 mm a pixel: every scan fits to a few µm, turned or not.
+    for (const r of v.perImage) expect(r.fit.rmsUm, r.name).toBeLessThan(5)
+  })
+
+  it('finds the turned scans per sensor, each batch on its own', () => {
+    const other = { kind: 'film', fiducialCalibration: cal }
+    const all = [
+      ...imgs.map((img) => ({ ...img, id: img.uuid })),
+      // A digital photo and a scan of another film camera, upright.
+      { id: 'd1', sensorId: 'cam', fiducialDetections: [] },
+      { id: 'o1', sensorId: 's2', fiducialDetections: scan(ASYM, { rotationK: 0 }) },
+    ]
+    const sensors = { s1: imgs[0].sensor, s2: other, cam: { kind: 'frame' } }
+    const turned = scanOrientations(all, (img) => sensors[img.sensorId])
+    expect([...turned.keys()].sort()).toEqual(['u2', 'u3', 'u4'])
+    expect(turned.get('u4')).toEqual({ rotationK: 1, mirrored: false })
   })
 })

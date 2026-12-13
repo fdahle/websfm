@@ -82,6 +82,8 @@ export function createImageFiducials({
         const existing = img.fiducialDetections.find((x) => x.slot === d.slot)
         if (existing) Object.assign(existing, d)
         else img.fiducialDetections.push(d)
+        // An imported mark settles its slot, as one placed by hand does.
+        if (img.fiducialDrafts?.length) img.fiducialDrafts = img.fiducialDrafts.filter((x) => x.slot !== d.slot)
         applied++
       }
     }
@@ -407,6 +409,9 @@ export function createImageFiducials({
       const img = imageById(row.id)
       if (!img) continue
       if (!Array.isArray(img.fiducialDetections)) img.fiducialDetections = []
+      // A scan whose detection failed found nothing to replace its waiting marks with:
+      // they stay for review.
+      if (row.error) continue
       // This run's drafts replace the image's earlier ones (taken before the marks
       // below, so a slot it keeps by not overwriting is told apart).
       const before = img.fiducialDrafts?.length ?? 0

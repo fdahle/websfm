@@ -4,6 +4,7 @@ import { useImagesStore } from '../stores/useImagesStore.js'
 import { useModalsStore } from '../stores/useModalsStore.js'
 import { useSensorsStore } from '../stores/useSensorsStore.js'
 import { CORNER_SLOTS, SIDE_SLOTS, isFiducialCalibrated } from '../core/sfm/fiducialModel.js'
+import { batchSlot, orientSlot, scanOrientations } from '../core/sfm/fiducialOrientation.js'
 import { useLog } from './useLog.js'
 
 // Film-camera fiducials in the UI, lifted out of App.vue: which film sensor the
@@ -28,6 +29,13 @@ export function useFiducialTools() {
     const img = imageById(imageId)
     return img?.sensorId ? sensors.value.find((s) => s.id === img.sensorId) : null
   }
+
+  // The scans that lay turned or mirrored on the scanner, read against their batch as
+  // Sparse Model reads them (core/sfm/fiducialOrientation.js): their marks are named by
+  // where they landed, so the slot map is read through the orientation.
+  const turnedScans = computed(() =>
+    scanOrientations(images.value, (img) => sensors.value.find((s) => s.id === img.sensorId) ?? null),
+  )
 
   // Detection and calibration target one film sensor independently. Detection only
   // sees that sensor's images; calibration joins the stored anonymous slots later.
@@ -57,11 +65,12 @@ export function useFiducialTools() {
     const cal = sensor?.fiducialCalibration
     if (isFiducialCalibrated(cal)) {
       const byId = new Map(cal.marks.map((m) => [m.id, m]))
+      const orientation = turnedScans.value.get(imageId)
       return {
         marks: cal.marks,
         transform: cal.transform || 'affine',
         obs: detections.flatMap((d) => {
-          const fidId = cal.slotMap?.[d.slot]
+          const fidId = cal.slotMap?.[batchSlot(d.slot, orientation)]
           return byId.has(fidId) ? [{ fidId, px: d.px, py: d.py, slot: d.slot }] : []
         }),
       }
@@ -80,7 +89,11 @@ export function useFiducialTools() {
 
   function markDisplayedFiducial(imageId, { fidId, px, py }) {
     const cal = sensorForImage(imageId)?.fiducialCalibration
-    const slot = isFiducialCalibrated(cal) ? Object.keys(cal.slotMap).find((s) => cal.slotMap[s] === fidId) : fidId
+    let slot = fidId
+    if (isFiducialCalibrated(cal)) {
+      const inBatch = Object.keys(cal.slotMap).find((s) => cal.slotMap[s] === fidId)
+      slot = inBatch && orientSlot(inBatch, turnedScans.value.get(imageId))
+    }
     if (slot)
       setFiducialDetection(imageId, { slot, px, py, family: 'manual', source: 'manual', confidence: 1, reviewed: true })
   }

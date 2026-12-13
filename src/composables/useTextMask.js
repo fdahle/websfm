@@ -8,6 +8,7 @@ import { cancelRun } from '../workers/computeClient.js'
 import { buildPolygonMask } from '../utils/maskCanvas.js'
 import { storedToLines, sharedCoords, textMaskPlan, MAX_TEXT_SHARE } from '../core/ocr/textRun.js'
 import { pluralize } from '../core/textFormat.js'
+import { scanOrientations } from '../core/sfm/fiducialOrientation.js'
 
 export const OCR_MODEL_IDS = ['ppocr_det', 'ppocr_rec_en']
 
@@ -91,6 +92,9 @@ export function useTextMask() {
       const phase = await readPhase(images, false)
       if (phase.declined || phase.cancelled) return phase
       const { failed } = phase
+      // A film scan turned on the scanner pairs its marks as Sparse Model does, read
+      // against its whole batch (the batch's handedness comes from every scan).
+      const turned = scanOrientations(imagesStore.images, sensorOf)
       const frames = images
         .filter((img) => imagesStore.hasPhotoText(img) && img.meta?.width > 0 && img.meta?.height > 0)
         .map((img) => {
@@ -103,7 +107,12 @@ export function useTextMask() {
             natH,
             camera: img.sensorId ?? `${natW}x${natH}`,
             lines: storedToLines(img.textLines.lines),
-            shared: sharedCoords(img, sensorOf(img), natW, natH),
+            shared: sharedCoords(
+              turned.has(img.id) ? { ...img, fiducialOrientation: turned.get(img.id) } : img,
+              sensorOf(img),
+              natW,
+              natH,
+            ),
           }
         })
       const plan = textMaskPlan(frames, { padPx, recurring })

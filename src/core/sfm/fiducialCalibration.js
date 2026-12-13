@@ -4,25 +4,8 @@
 import { fillArray } from '../bigArray.js'
 import { median } from '../stats.js'
 import { calibratedFiducialPairs } from './fiducialModel.js'
-
-function solveLinear(A, b) {
-  const n = b.length,
-    M = A.map((r, i) => [...r, b[i]])
-  for (let c = 0; c < n; c++) {
-    let p = c
-    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r
-    if (!(Math.abs(M[p][c]) > 1e-12)) return null
-    ;[M[c], M[p]] = [M[p], M[c]]
-    const d = M[c][c]
-    for (let j = c; j <= n; j++) M[c][j] /= d
-    for (let r = 0; r < n; r++)
-      if (r !== c) {
-        const f = M[r][c]
-        for (let j = c; j <= n; j++) M[r][j] -= f * M[c][j]
-      }
-  }
-  return M.map((r) => r[n])
-}
+import { withFiducialOrientations } from './fiducialOrientation.js'
+import { solveLinear } from '../linearSolve.js'
 
 function leastSquares(rows, values, n) {
   const N = Array.from({ length: n }, () => Array(n).fill(0)),
@@ -327,8 +310,10 @@ export function pairsForCalibration(image, calibration) {
   return calibratedFiducialPairs(image, { fiducialCalibration: calibration })
 }
 
+// Scans turned or mirrored on the scanner are read as the run reads them
+// (fiducialOrientation.js), so a turned scan is not reported as a misfit.
 export function validateFiducialCalibration(images, calibration) {
-  const perImage = (images || []).map((image) => {
+  const perImage = withFiducialOrientations(images || [], calibration).map((image) => {
     const pairs = pairsForCalibration(image, calibration)
     const fit = fitFiducialTransform(pairs, calibration.transform || 'affine')
     return { id: image.id, name: image.name, count: pairs.length, fit, status: fit ? 'ok' : 'failed' }

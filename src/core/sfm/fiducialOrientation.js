@@ -16,6 +16,8 @@
 // (four corners of a square) fits several equally; then the rotation probe's k decides
 // if it is among them, else the scan is taken as unturned, the batch's usual case.
 
+import { solveLinear } from '../linearSolve.js'
+
 // The eight slots in clockwise order round the frame: a quarter-turn moves two places.
 const RING = ['corner-tl', 'side-top', 'corner-tr', 'side-right', 'corner-br', 'side-bottom', 'corner-bl', 'side-left']
 const mod8 = (i) => ((i % 8) + 8) % 8
@@ -64,7 +66,7 @@ export function similarityRms(pairs, sign = 1) {
       g[i] += r[i] * r[4]
       for (let j = 0; j < 4; j++) N[i][j] += r[i] * r[j]
     }
-  const x = solve4(N, g)
+  const x = solveLinear(N, g)
   if (!x) return null
   let sum = 0
   for (const r of rows) {
@@ -72,22 +74,6 @@ export function similarityRms(pairs, sign = 1) {
     sum += e * e
   }
   return Math.sqrt(sum / pairs.length)
-}
-
-function solve4(A, b) {
-  const M = A.map((row, i) => [...row, b[i]])
-  for (let c = 0; c < 4; c++) {
-    let p = c
-    for (let r = c + 1; r < 4; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r
-    if (!(Math.abs(M[p][c]) > 1e-12)) return null
-    ;[M[c], M[p]] = [M[p], M[c]]
-    for (let r = 0; r < 4; r++) {
-      if (r === c) continue
-      const f = M[r][c] / M[c][c]
-      for (let k = c; k < 5; k++) M[r][k] -= f * M[c][k]
-    }
-  }
-  return M.map((row, i) => row[4] / row[i])
 }
 
 // A scan's detections paired with the certificate through the slot map, read in this
@@ -170,5 +156,41 @@ export function batchFiducialOrientations(images, cal, opts = {}) {
     const r = bestFiducialOrientation(img.fiducialDetections ?? [], cal, { sign, ...opts })
     if (r.decided && !isIdentity(r.orientation)) out.set(img.id, r)
   }
+  return out
+}
+
+/**
+ * The images of one film sensor's batch as the Sparse Model run reads them: each scan
+ * that lay turned or mirrored on the scanner carries its orientation
+ * (batchFiducialOrientations); the others are returned as they are. For whatever pairs
+ * marks with the certificate outside the run (the calibration's report, text masking),
+ * so it fits what the run will fit.
+ * @param {Array<{ id, fiducialDetections?, fiducialOrientation? }>} images
+ */
+export function withFiducialOrientations(images, cal) {
+  const turned = batchFiducialOrientations(images ?? [], cal)
+  if (!turned.size) return images ?? []
+  return images.map((img) =>
+    turned.has(img.id) ? { ...img, fiducialOrientation: turned.get(img.id).orientation } : img,
+  )
+}
+
+/**
+ * withFiducialOrientations over images of several sensors, each batch by its sensor:
+ * → Map image id → { rotationK, mirrored } for the scans read turned or mirrored.
+ * @param {Array<{ id, sensorId, fiducialDetections? }>} images
+ * @param {(img) => object|null} sensorOf
+ */
+export function scanOrientations(images, sensorOf) {
+  const bySensor = new Map()
+  for (const img of images ?? []) {
+    const s = sensorOf(img)
+    if (s?.kind !== 'film' || !s.fiducialCalibration?.marks?.length || img.sensorId == null) continue
+    if (!bySensor.has(img.sensorId)) bySensor.set(img.sensorId, { cal: s.fiducialCalibration, images: [] })
+    bySensor.get(img.sensorId).images.push(img)
+  }
+  const out = new Map()
+  for (const { cal, images: group } of bySensor.values())
+    for (const [id, r] of batchFiducialOrientations(group, cal)) out.set(id, r.orientation)
   return out
 }

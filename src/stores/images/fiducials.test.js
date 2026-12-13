@@ -309,3 +309,27 @@ it('drops a waiting draft when a mark is placed on its slot by hand', () => {
   api.setFiducialDetection('i0', { slot: 'corner-tl', px: 3, py: 4 })
   expect(images.value[0].fiducialDrafts).toEqual([])
 })
+
+it('drops a waiting draft when a mark is imported on its slot', () => {
+  const { images, api } = setup(1)
+  images.value[0].fiducialDrafts = [
+    { slot: 'corner-tl', px: 1, py: 1, confidence: 0.5, reason: 'weak-peak' },
+    { slot: 'corner-br', px: 90, py: 90, confidence: 0.5, reason: 'weak-peak' },
+  ]
+  expect(api.addFiducialObservations([{ imageName: '0.tif', fidId: 'corner-tl', px: 3, py: 4 }])).toBe(1)
+  expect(images.value[0].fiducialDrafts.map((d) => d.slot)).toEqual(['corner-br'])
+})
+
+it('keeps the waiting marks of a scan whose detection failed', async () => {
+  const { images, api } = setup(2)
+  const waiting = { slot: 'corner-tr', px: 80, py: 9, confidence: 0.4, reason: 'weak-peak' }
+  images.value[0].fiducialDrafts = [{ ...waiting }]
+  images.value[1].fiducialDrafts = [{ ...waiting }]
+  detectFiducialSpots.mockImplementation(async (src) => {
+    if (src === 'blob:0' || src?.url === 'blob:0') throw new Error('decode failed')
+    return spot()
+  })
+  await api.detectFiducialsForSensor({ sensor: SENSOR, settings: { family: 'right-angle' }, shouldCancel: () => false })
+  expect(images.value[0].fiducialDrafts).toEqual([waiting])
+  expect(images.value[1].fiducialDrafts.map((d) => d.slot)).toEqual(['corner-br'])
+})
