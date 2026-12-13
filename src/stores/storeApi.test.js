@@ -39,8 +39,9 @@ it('every store member used in src/ is one the store returns', async () => {
       const end = rest.findIndex(
         (line, i) => i > 0 && line.trim() && line.length - line.trimStart().length < indent.length,
       )
+      // A catalogue key in a template literal (t(`scaleBars.x`)) is not a member.
       const scope = rest.slice(0, end < 0 ? undefined : end).join('\n')
-      for (const [, member] of scope.matchAll(new RegExp(`(?<![\\w.$/'"])${v}\\.(\\w+)`, 'g')))
+      for (const [, member] of scope.matchAll(new RegExp(`(?<![\\w.$/'"\`])${v}\\.(\\w+)`, 'g')))
         uses.push([factory, member])
     }
     for (const [, factory, member] of text.matchAll(/(use\w+Store)\(\)\.(\w+)/g)) uses.push([factory, member])
