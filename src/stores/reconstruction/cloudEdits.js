@@ -898,7 +898,7 @@ export function createCloudEdits({
             onProgress: (d, t, lbl, f) => {
               fractions[w] = f ?? d / Math.max(1, t)
               const sum = fractions.reduce((a, c) => a + c, 0)
-              onProgress?.(sum, parts.length + 1, 'Decimating blocks', sum / (parts.length + 1))
+              onProgress?.(sum, parts.length + 1, msg('progress.label.decimatingBlocks'), sum / (parts.length + 1))
             },
           },
         )
@@ -925,7 +925,7 @@ export function createCloudEdits({
           onProgress?.(
             parts.length + (f ?? 0),
             parts.length + 1,
-            'Decimating across the seams',
+            msg('progress.label.decimatingSeams'),
             (parts.length + (f ?? 0)) / (parts.length + 1),
           ),
       },
@@ -988,7 +988,7 @@ export function createCloudEdits({
       {
         transfer,
         onLog: (msg, l, c) => log(msg, l, c ?? 'Products'),
-        onProgress: (d, t, lbl, f) => onProgress?.(d, t, 'Decimating', f),
+        onProgress: (d, t, lbl, f) => onProgress?.(d, t, msg('progress.label.decimating'), f),
       },
     )
     if (error) throw new Error(error)

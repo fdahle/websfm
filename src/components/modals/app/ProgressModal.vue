@@ -1,12 +1,12 @@
 <script setup>
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { formatClock, remainingMessage } from '../../../utils/timeFormat.js'
-import { t, tx } from '../../../composables/useI18n.js'
+import { t, tOr, tx } from '../../../composables/useI18n.js'
 import { useModalStackEntry } from '../../../composables/useModalStack.js'
 import { phaseUnit, stepStates } from '../../../core/runSteps.js'
 
 const props = defineProps({
-  title: { type: String, required: true },
+  title: { type: [String, Object], required: true },
   current: { type: Number, default: 0 },
   total: { type: Number, default: 0 },
   // A string or a message (core/i18n): workers report either.
@@ -80,7 +80,11 @@ const unitNow = computed(() => phaseUnit(props.steps, props.phase, props.unit))
 // the unit in `<template v-if="unit"> {{ unit }}</template>` was silently dropped and
 // rendered "1 / 3images".
 const countText = computed(() =>
-  t('progress.count', { done: Math.floor(props.current), total: props.total, unit: unitNow.value || 'none' }),
+  t('progress.count', {
+    done: Math.floor(props.current),
+    total: props.total,
+    unit: unitNow.value ? tOr(`progress.unit.${unitNow.value}`, unitNow.value) : 'none',
+  }),
 )
 
 // Elapsed-time timer. The modal is created fresh per run (v-if), so timing it
@@ -404,7 +408,7 @@ useModalStackEntry(() => {})
       :data-modal-keep="hole ? spotlightSelector() : null"
       :style="cardStyle"
     >
-      <div id="progress-title" class="modal-title">{{ title }}</div>
+      <div id="progress-title" class="modal-title">{{ tx(title) }}</div>
       <div class="progress-row">
         <div class="progress-track">
           <div
@@ -426,7 +430,7 @@ useModalStackEntry(() => {})
       <ol v-if="stepRows.length" class="steps" :aria-label="t('progress.steps')">
         <li v-for="s in stepRows" :key="s.id" class="step" :class="s.state" :title="stepTitle(s)">
           <span class="step-mark" aria-hidden="true">{{ stepMark(s) }}</span>
-          <span class="step-label">{{ s.label }}</span>
+          <span class="step-label">{{ tx(s.label) }}</span>
           <template v-if="s.state === 'running' && showCount && !complete">
             <span class="step-count">{{ countText }}</span>
             <span class="step-track"><span class="step-fill" :style="{ width: stepPct + '%' }"></span></span>

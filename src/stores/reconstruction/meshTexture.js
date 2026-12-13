@@ -1,3 +1,4 @@
+import { msg } from '../../core/i18n/msg.js'
 import { markRaw } from 'vue'
 import { isImageEnabled } from '../../core/imageEnabled.js'
 import {
@@ -187,7 +188,7 @@ export function createMeshTexture({
       const seen = new Array(viewShares.length).fill(0)
       const tickVis = () => {
         const d = seen.reduce((a, b) => a + b, 0)
-        onProgress?.(d, V, 'Finding which photos see each face…', (0.55 * d) / V)
+        onProgress?.(d, V, msg('progress.label.facePhotos'), (0.55 * d) / V)
       }
       const vis = await Promise.all(
         viewShares.map((viewList, k) =>
@@ -215,7 +216,7 @@ export function createMeshTexture({
         )
 
       // 2–4 · Selection, charts, packing.
-      onProgress?.(0, 1, 'Choosing a photo per face…', 0.56)
+      onProgress?.(0, 1, msg('progress.label.facePick'), 0.56)
       const parts = vis.map((v) => v.part)
       const { layout, entries, sampling } = await textureLayout(
         { runId, parts },

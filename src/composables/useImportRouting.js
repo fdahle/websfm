@@ -1,3 +1,4 @@
+import { msg } from '../core/i18n/msg.js'
 import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useModalsStore } from '../stores/useModalsStore.js'
@@ -529,7 +530,7 @@ export function useImportRouting({
       'info',
       'Import',
     )
-    progress?.open('Extracting video frames', times.length, null, { unit: 'frames' })
+    progress?.open(msg('progress.title.videoFrames'), times.length, null, { unit: 'frames' })
     let result = null
     try {
       result = await extractVideoFrames({
@@ -574,7 +575,7 @@ export function useImportRouting({
     const route = importStreamedCloud || importCopcCloud ? await lasRoute(file) : null
     const importer = route === 'copc' ? importCopcCloud : route === 'stream' ? importStreamedCloud : null
     if (importer) {
-      progress?.open('Importing point cloud', 100, () => cancelRun('import cancelled'))
+      progress?.open(msg('progress.title.importCloud'), 100, () => cancelRun('import cancelled'))
       const cloud = await importer(file, progress?.report)
       await progress?.close()
       if (cloud) activateTab('viewer')

@@ -37,7 +37,7 @@ test('a streamed LAS import is drawn, gridded, cropped and exported from its oct
     const file = new File(parts, 'survey.las')
     const store = useReconstructionStore()
     const labels = new Set()
-    const cloud = await store.importStreamedCloud(file, (d, t, label) => labels.add(label))
+    const cloud = await store.importStreamedCloud(file, (d, t, label) => labels.add(label?.key ?? label))
     return {
       count: cloud.count,
       pos: cloud.pos,
@@ -51,7 +51,7 @@ test('a streamed LAS import is drawn, gridded, cropped and exported from its oct
     pos: null,
     lod: true,
     attributes: ['intensity', 'classification', 'returnNumber', 'numberOfReturns'],
-    labels: ['Sorting points into chunks', 'Building the octree'],
+    labels: ['progress.label.sortingChunks', 'progress.label.buildingOctree'],
   })
   await page.locator('.section-name', { hasText: 'Reference Data' }).click()
   await expect(page.locator('.imported-badge', { hasText: 'streamed' })).toHaveCount(1)

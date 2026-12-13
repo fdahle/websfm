@@ -1,3 +1,4 @@
+import { msg } from '../../core/i18n/msg.js'
 import { orientationNumber } from '../../core/io/metadata.js'
 import { toRaw } from 'vue'
 import { computeSourceOf } from '../../utils/image.js'
@@ -385,7 +386,7 @@ export function createSfmProjectExports({
     // A rolling-shutter photo is written on its principal row's pose (RSH-4), the pose
     // the PINHOLE model gives it.
     const rsWarps = rollingShutterWarps(cloud.cameras, cloud.points)
-    progress?.open?.(`Exporting ${targets.length} undistorted images`, targets.length, null, { unit: 'images' })
+    progress?.open?.(msg('progress.title.undistorted', { n: targets.length }), targets.length, null, { unit: 'images' })
     try {
       for (let i = 0; i < targets.length; i++) {
         if (progress?.aborted?.value) break

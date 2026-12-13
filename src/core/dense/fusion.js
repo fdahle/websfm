@@ -4,6 +4,7 @@
 // fuseDepthMapsStreamed with its Belady comparison cache (+ streamedEligible). The plan
 // and the map-request protocol the runners drive are fusionPlan.js (runWithMaps).
 
+import { msg } from '../i18n/msg.js'
 import { DENSE_TUNING } from '../tuning.js'
 import { regionContains } from '../products/region.js'
 import { formatBytes } from './memBudget.js'
@@ -823,7 +824,7 @@ export function finishFusion(plan, counters, parts = [], onLog = () => {}, hooks
     finishMs,
   } = counters
   const nT = slabs.length
-  hooks.onProgress?.(nT * nMaps - 0.02 * nT * nMaps, nT * nMaps, 'Packing points…')
+  hooks.onProgress?.(nT * nMaps - 0.02 * nT * nMaps, nT * nMaps, msg('progress.label.packing'))
 
   // Where did the candidate pixels go? (kept + the cull buckets = considered.)
   const pct = (n) => ((100 * n) / Math.max(1, considered)).toFixed(1)

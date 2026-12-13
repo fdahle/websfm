@@ -19,6 +19,7 @@
 // }
 // Point ids from `tracks` are held only within one sweep's correspondence cache, and
 // `refreshTracks` (which renumbers them) runs only where that cache is invalidated.
+import { msg } from '../i18n/msg.js'
 import { pnpSamplesFor, solvePnp, triangulateDlt } from './reconstruction.js'
 import { projectPoint, triangulationAngle, cameraCenter } from './geometry.js'
 import { toNorm, camToP34flat, retriangulatePairs } from './tracks.js'
@@ -630,7 +631,7 @@ export async function registerImages(ctx) {
           continue
         }
 
-        reportRegister(`Registering ${img.name} (${pts3.length} correspondences)`)
+        reportRegister(msg('progress.label.registering', { name: img.name, n: pts3.length }))
         // The correspondences' current positions (solvePnp and the rechecks below).
         const xyz = pts3.map((p) => ({ x: tracks.x(p), y: tracks.y(p), z: tracks.z(p) }))
         const seed = pnpAttempts.get(img.uuid) ?? 0
@@ -784,7 +785,7 @@ export async function registerImages(ctx) {
           cameras.size >= 3 &&
           tracks.liveCount() >= 10
         ) {
-          reportRegister(`Bundle adjustment (${cameras.size} cameras)…`)
+          reportRegister(msg('progress.label.bundleCameras', { n: cameras.size }))
           await runBundleAdjust(
             `interim bundle adjustment (${cameras.size} cameras)`,
             interimBaIterations,
@@ -857,11 +858,11 @@ export async function registerImages(ctx) {
             'Sparse',
           )
           if (focalSolve) {
-            reportRegister('Rescue: focal solve…')
+            reportRegister(msg('progress.label.rescueFocal'))
             await runBundleAdjust('rescue focal solve', interimBaIterations, rescueMode)
             refreshTracks()
           }
-          reportRegister('Rescue: retriangulating…')
+          reportRegister(msg('progress.label.rescueRetri'))
           const { added } = await retriangulatePairs({
             tracks,
             ids,

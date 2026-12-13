@@ -1,5 +1,6 @@
 // Der deutsche Katalog (Vorschau): ein Teil der englischen Schlüssel mit denselben
 // Argumenten; was fehlt, zeigt die App englisch.
+import attention from './attention.js'
 import about from './about.js'
 import whatsNew from './whatsNew.js'
 import newProject from './newProject.js'
@@ -99,6 +100,7 @@ import modelDownload from './modelDownload.js'
 import metadataTable from './metadataTable.js'
 
 export default {
+  attention,
   whatsNew,
   newProject,
   dense,

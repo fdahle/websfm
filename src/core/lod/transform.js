@@ -8,6 +8,7 @@
 //   tile + margin, and only the points of the tile itself are kept, so every point
 //   comes out once and sees its neighbours across the tile's edge.
 
+import { msg } from '../i18n/msg.js'
 import { screenSelectMask } from '../products/screenSelect.js'
 import { filterCloud, sorNeighbourMeans, estimateSpacing, outlierLimit } from '../products/cloudEdit.js'
 import { classifyCloudGround } from '../products/groundFilter.js'
@@ -418,7 +419,7 @@ export function tileOutputsSource(lod, plan, readTileOutput, { limit = null, pro
     for (let i = 0; i < plan.tiles.length; i++) {
       const t = unpackTile(await readTileOutput(i), attrs)
       yield t.mean ? outlierCut(t, limit) : t.points
-      progress?.(i + 1, plan.tiles.length, 'Reading the edited tiles')
+      progress?.(i + 1, plan.tiles.length, msg('progress.label.readingEdited'))
     }
   }
   return {

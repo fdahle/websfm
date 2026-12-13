@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { render } from '../i18n/index.js'
 import { buildLod, chooseLayout, chunkLevelFor, distributeLod, buildChunks, finishLod } from './build.js'
 import { decodeHierarchy, childrenOf } from './hierarchy.js'
 import { decodeNode } from './nodeCodec.js'
@@ -118,7 +119,7 @@ describe('buildLod (out of core)', () => {
     const res = await buildLod(src, tmp, out, {
       chunkMax: 40000,
       leafMax: 8000,
-      onProgress: (d, t, l) => progress.push(l),
+      onProgress: (d, t, l) => progress.push(render(l)),
     })
     expect(res.points).toBe(n)
     expect(tmp.files.size).toBe(0) // every chunk file removed

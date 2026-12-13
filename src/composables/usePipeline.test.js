@@ -1,4 +1,5 @@
 import { it, expect, vi } from 'vitest'
+import { render } from '../core/i18n/index.js'
 import { ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { usePipeline } from './usePipeline.js'
@@ -30,7 +31,8 @@ it('closes the progress modal when a store run rejects before its own try', asyn
   expect(generateDem).toHaveBeenCalledOnce()
   expect(p.progressOpen.value).toBe(false)
   expect(result).toMatchObject({ ok: false, reason: 'frame spec unavailable' })
-  expect(p.lastRun.value).toMatchObject({ title: 'Building DEM', ok: false })
+  expect(render(p.lastRun.value.title)).toBe('Building DEM')
+  expect(p.lastRun.value.ok).toBe(false)
   vi.useRealTimers()
 })
 

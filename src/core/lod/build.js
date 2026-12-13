@@ -17,6 +17,7 @@
 // tmp     { append(name, u8), size(name), read(name, offset, length) → u8, remove(name) }
 // out     { write(u8) → byte offset }  (sequential: the data file)
 
+import { msg } from '../i18n/msg.js'
 import { rootCube, buildSubtree, liftLevels, keyString, GRID } from './octree.js'
 import { encodeNode, decodeNode } from './nodeCodec.js'
 import { encodeHierarchy } from './hierarchy.js'
@@ -236,7 +237,7 @@ export async function distributeLod(source, tmp, opts = {}) {
       c.count += g.idx.length
     }
     done += b.count
-    onProgress(done, total, 'Sorting points into chunks')
+    onProgress(done, total, msg('progress.label.sortingChunks'))
   }
 
   // A chunk too big for memory: streamed into its children's files.
@@ -300,7 +301,7 @@ export async function buildChunks(chunks, tmp, out, state, opts = {}) {
       points: { count: kept.count, pos: kept.pos, col: kept.col, attributes: kept.attributes },
     })
     built += chunk.count
-    onProgress(built, total, 'Building the octree')
+    onProgress(built, total, msg('progress.label.buildingOctree'))
   }
   return { entries, roots }
 }

@@ -2,6 +2,7 @@
 // footprint), the subset gate, the worker pool and the WebGPU router, progress and
 // one save at the end. Split out of useMatchesStore; `deps` are the store's state
 // and helpers, and `beginBatch` / `endBatch` / `bumpGeneration` its counters.
+import { msg } from '../../core/i18n/msg.js'
 import { toRaw } from 'vue'
 import * as opfs from '../../utils/opfs.js'
 import { matchRunClosing } from '../../core/features/matchSummary.js'
@@ -325,7 +326,7 @@ export function createMatchAll({
       detect,
       null,
       (k, n, name) =>
-        onProgress?.(k, n, `Detecting ${name} again at full size`, spanFraction([span[0], mid], k, n), 'gap-detect'),
+        onProgress?.(k, n, msg('progress.label.gapDetect', { name }), spanFraction([span[0], mid], k, n), 'gap-detect'),
       shouldCancel,
     )
     if (shouldCancel?.()) return { cancelled: true }
@@ -616,7 +617,7 @@ export function createMatchAll({
         }),
         log,
         isCancelled: () => !!shouldCancel?.(),
-        onProgress: (f) => onProgress?.(0, 0, `Finding similar images (${Math.round(f * 100)} %)`, 0, 'retrieval'),
+        onProgress: (f) => onProgress?.(0, 0, msg('progress.label.retrievalPct', { f }), 0, 'retrieval'),
       })
     }
     let pairs = []
@@ -1182,7 +1183,7 @@ export function createMatchAll({
             rescued = 0
           const span = laterPassSpan(barAt, bridgeRounds === 0, 0.8)
           const rescueProgress = () =>
-            progress(rescued, rescue.length, span, 'Gate rescue: re-testing pairs the quick check skipped', 'rescue')
+            progress(rescued, rescue.length, span, msg('progress.label.gateRescue'), 'rescue')
           rescueProgress()
           const drainRescue = async () => {
             while (true) {

@@ -205,7 +205,7 @@ export function createProductRuns({
             minSpacing,
             ...(r ? { box: { min: [...r.min], max: [...r.max] } } : {}),
           },
-          (d, t, lbl, f) => onProgress?.(d, t, 'Reading the octree', f),
+          (d, t, lbl, f) => onProgress?.(d, t, msg('progress.label.readingOctree'), f),
         )
         staged = { pos: flat.pos, count: flat.count, total: src.count }
         const unit = unitName(resolved.unit) ?? 'model units'

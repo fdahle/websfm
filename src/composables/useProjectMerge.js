@@ -1,3 +1,4 @@
+import { msg } from '../core/i18n/msg.js'
 import { toRaw } from 'vue'
 import * as opfs from '../utils/opfs.js'
 import { planProjectMerge } from '../core/io/projectMerge.js'
@@ -163,7 +164,7 @@ export function useProjectMerge() {
         if (mask && img) imagesStore.updateMask(img.id, mask)
       }
       done += batch.length
-      onProgress(done, total, `Importing photos ${done}/${total}`)
+      onProgress(done, total, msg('progress.label.importingPhotos', { done, total }))
     }
     if (missing.length)
       log(
@@ -173,7 +174,7 @@ export function useProjectMerge() {
         'Import',
       )
 
-    onProgress(total, total, 'Importing matches…')
+    onProgress(total, total, msg('progress.label.importingMatches'))
     // Only pairs whose two photos arrived with their features (a photo that could not be
     // read, or whose keypoints could not, stayed behind with its pairs).
     const arrived = new Set(
@@ -231,7 +232,7 @@ export function useProjectMerge() {
       'Import',
     )
     if (merging) {
-      onProgress(total, total, 'Merging the model…')
+      onProgress(total, total, msg('progress.label.mergingModel'))
       result.model = await mergeSourceModel({ sourceId, sourceName, data, plan, sensorDoc, georefA, crsA, align })
     }
     return result

@@ -319,7 +319,7 @@ export function createMeshRun({
     // before worker 0 joins the tiles and colours the mesh (quarry at depth 11, 16 GB
     // budget: the join at 28–32 GB before, 6–9 GB after).
     releaseIdleWorkers({ keep: [0] })
-    onProgress?.(n, n, 'Joining the tiles…', 1 - JOIN, 'join')
+    onProgress?.(n, n, msg('progress.label.joiningTiles'), 1 - JOIN, 'join')
     return workerMeshFinish({ runId, results }, { worker: 0, onLog })
   }
 

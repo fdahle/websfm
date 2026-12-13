@@ -3,6 +3,7 @@
 // the DEM, in reflectance. The map goes into the project as a reference raster
 // (Reference Data), where Style bands… shows any band, a false-colour composite or an
 // index such as NDVI, and Export writes the GeoTIFF.
+import { msg } from '../../core/i18n/msg.js'
 import * as opfs from '../../utils/opfs.js'
 import { DEFAULT_BUDGET_BYTES } from '../../core/dense/memBudget.js'
 import { isImageEnabled } from '../../core/imageEnabled.js'
@@ -94,7 +95,7 @@ export function createReflectanceRun({ dem, frameModelFor, images, log, mainSpar
               corners: im.meta.band.panel.corners,
             })
         }
-        onProgress?.(0, 1, 'Reading the calibration panel…')
+        onProgress?.(0, 1, msg('progress.label.calibrationPanel'))
         panels = await reflectancePanels({ panels: payload }, { onLog, worker: 0 })
         for (const im of panelPhotos) {
           const p = panels[member.get(im.uuid).band]
@@ -227,14 +228,14 @@ export function createReflectanceRun({ dem, frameModelFor, images, log, mainSpar
             onBlock: (b) => {
               adds.push(reflectanceAdd(b, { worker: writer }))
               blocksDone++
-              onProgress?.(blocksDone, plan.blocks, `Mapping… ${blocksDone} of ${pluralize(plan.blocks, 'block')}`)
+              onProgress?.(blocksDone, plan.blocks, msg('progress.label.mapping', { done: blocksDone, n: plan.blocks }))
             },
           })
           loads += res.loads
         }),
       )
       await Promise.all(adds)
-      onProgress?.(plan.blocks, plan.blocks, 'Writing the GeoTIFF…')
+      onProgress?.(plan.blocks, plan.blocks, msg('progress.label.writingGeotiff'))
       const { cog } = await reflectanceFinish({ worker: writer })
       say(
         `${pluralize(photos.length, 'band photo')} read ${loads} times; GeoTIFF ${(cog.size / 2 ** 20).toFixed(1)} MB`,

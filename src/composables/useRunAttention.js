@@ -3,6 +3,8 @@ import { useLog } from './useLog.js'
 import { useUiSettings } from './useUiSettings.js'
 import { showToast } from './useToasts.js'
 import { runTabTitle, stageNotice, workflowNotice, stageErrorToast } from '../utils/runAttention.js'
+import { t, tx } from './useI18n.js'
+import { msg } from '../core/i18n/msg.js'
 
 // A long run in a browser tab, for someone who has stopped watching it:
 //   • a screen wake lock while a stage or workflow runs (Settings ▸ General), so the
@@ -67,7 +69,7 @@ export function useRunAttention({
     const run = progressOpen.value
       ? { title: progressTitle.value, percent: progressPercent.value, indeterminate: progressIndeterminate.value }
       : null
-    const next = runTabTitle(baseTitle, { run, waiting: !!workflowPause.value && workflowRunning.value })
+    const next = tx(runTabTitle(baseTitle, { run, waiting: !!workflowPause.value && workflowRunning.value }))
     if (document.title !== next) document.title = next
   }
   watch(
@@ -97,7 +99,7 @@ export function useRunAttention({
     if (!notice || !notifyWhenDone.value || document.visibilityState === 'visible') return
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
     try {
-      const n = new Notification(notice.title, { body: notice.body, tag: 'websfm-run' })
+      const n = new Notification(tx(notice.title), { body: tx(notice.body), tag: 'websfm-run' })
       n.onclick = () => {
         window.focus()
         n.close()
@@ -112,12 +114,12 @@ export function useRunAttention({
     runErrors = []
     const toast = stageErrorToast(run, errors)
     if (toast) {
-      showToast(toast.title, {
+      showToast(tx(toast.title), {
         detail: toast.detail,
         kind: 'error',
         ms: 10_000,
         onClick: openConsole,
-        action: 'Open the console',
+        action: t('attention.openConsole'),
       })
     }
     // Inside a workflow, the workflow's own end is the one worth a notification.
@@ -125,7 +127,7 @@ export function useRunAttention({
   })
   watch(workflowOutcome, (outcome) => notify(workflowNotice(outcome)))
   watch(workflowPause, (pause) => {
-    if (pause && workflowRunning.value) notify({ title: 'A workflow is waiting for you', body: pause.message ?? '' })
+    if (pause && workflowRunning.value) notify({ title: msg('attention.workflowWaiting'), body: pause.message ?? '' })
   })
 
   function onVisibility() {

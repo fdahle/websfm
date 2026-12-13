@@ -6,6 +6,7 @@ import { useLog } from './useLog.js'
 import { learnedDetector, lightGlueModelFor } from '../core/features/learnedDetectors.js'
 import { FUSION_STEPS, SPARSE_STEPS } from '../core/runSteps.js'
 import { isMsg, msg } from '../core/i18n/msg.js'
+import { render } from '../core/i18n/index.js'
 
 // A progress label is a string or a message; a message is a new object on every report,
 // so two are the same label when they say the same thing.
@@ -252,7 +253,7 @@ export function usePipeline({
     // over the first's progress card and its Cancel. Refused, as open and delete are.
     if (progressOpen.value) {
       useLog().log(
-        `${title}: not started while "${progressTitle.value}" runs — wait for it, or cancel it`,
+        `${render(title)}: not started while "${render(progressTitle.value)}" runs — wait for it, or cancel it`,
         'warn',
         opts.source,
       )
@@ -291,7 +292,7 @@ export function usePipeline({
     // also hard-terminates the pool — the in-flight detect rejects, detectOne
     // reverts that image, and the batch loop exits on the aborted flag.
     return withProgress(
-      'Detecting Features',
+      msg('progress.title.detect'),
       pending.length,
       () => cancelWorkers('detection cancelled'),
       { unit: 'images', source: 'Detection' },
@@ -323,7 +324,7 @@ export function usePipeline({
     // loops exit on the aborted flag. Cost: worker 0 drops its cached ORT/LightGlue
     // session (~model reload next run); acceptable for an explicit user cancel.
     return withProgress(
-      'Matching Features',
+      msg('progress.title.match'),
       0,
       () => cancelWorkers('matching cancelled'),
       { unit: 'pairs', source: 'Matching' },
@@ -340,7 +341,7 @@ export function usePipeline({
     // Reconstruct is a single worker call — cancel by terminating the worker
     // (the store catches the resulting rejection and resets its status).
     return withProgress(
-      'Sparse Reconstruction',
+      msg('progress.title.sparse'),
       ready.length,
       () => cancelWorkers('reconstruction cancelled'),
       { steps: SPARSE_STEPS, source: 'Sparse' },
@@ -356,7 +357,7 @@ export function usePipeline({
   // `opts.resume`: continue a run a dead tab stopped (useStoppedRuns).
   async function runComputeDepthMaps(settings, opts = {}) {
     return withProgress(
-      'Building Depth Maps',
+      msg('progress.title.depth'),
       images.value.length,
       () => cancelWorkers('depth maps cancelled'),
       { unit: 'images', source: 'Dense' },
@@ -370,7 +371,7 @@ export function usePipeline({
   // Dense Stage B — fuse the depth maps into the dense cloud.
   async function runDensify(settings) {
     return withProgress(
-      'Building Dense Cloud',
+      msg('progress.title.dense'),
       1,
       () => cancelWorkers('densify cancelled'),
       { indeterminate: true, unit: 'maps', steps: FUSION_STEPS, source: 'Dense' },
@@ -385,7 +386,7 @@ export function usePipeline({
   // terminating the worker (the store catches the rejection and resets status).
   async function runGenerateDem(settings) {
     return withProgress(
-      'Building DEM',
+      msg('progress.title.dem'),
       1,
       () => cancelWorkers('DEM cancelled'),
       { indeterminate: true, source: 'Products' },
@@ -399,7 +400,7 @@ export function usePipeline({
   // Products — orthophoto (reproject the DEM through the cached depth maps).
   async function runGenerateOrtho(settings) {
     return withProgress(
-      'Building Orthophoto',
+      msg('progress.title.ortho'),
       1,
       () => cancelWorkers('orthophoto cancelled'),
       { indeterminate: true, source: 'Products' },
@@ -414,7 +415,7 @@ export function usePipeline({
   // cancel by terminating the worker (the store catches the rejection).
   async function runGenerateMesh(settings) {
     return withProgress(
-      'Building Mesh',
+      msg('progress.title.mesh'),
       1,
       () => cancelWorkers('mesh cancelled'),
       { indeterminate: true, source: 'Products' },
@@ -428,28 +429,29 @@ export function usePipeline({
   // Tools — cloud editing (crop / filter / merge / 3D-viewer selection). Single worker call, same
   // cancel-by-terminate contract as the mesh run.
   async function runEditClouds(request) {
-    const titles = {
-      'crop': 'Cropping Cloud',
-      'filter': 'Filtering Cloud',
-      'merge': 'Merging Clouds',
-      'mask': 'Editing Selection',
-      'classify': 'Classifying Points',
-      'normals': 'Estimating Normals',
-      'classify-ground': 'Classifying Ground',
-      'transform': 'Transforming Cloud',
-      'icp': 'Aligning Clouds',
-      'sparse': 'Gradual Selection',
-      'optimize': 'Optimizing Cameras',
-      'distance': 'Computing Distances',
-      'section': 'Cutting Section',
-      'mesh-clean': 'Cleaning Mesh',
-      'mesh-smooth': 'Smoothing Mesh',
-      'mesh-decimate': 'Decimating Mesh',
-      'mesh-crop': 'Cropping Mesh',
-      'mesh-sample': 'Sampling Mesh',
-    }
+    // Each mode's title is progress.title.edit.<mode> (core/i18n).
+    const EDIT_MODES = new Set([
+      'crop',
+      'filter',
+      'merge',
+      'mask',
+      'classify',
+      'normals',
+      'classify-ground',
+      'transform',
+      'icp',
+      'sparse',
+      'optimize',
+      'distance',
+      'section',
+      'mesh-clean',
+      'mesh-smooth',
+      'mesh-decimate',
+      'mesh-crop',
+      'mesh-sample',
+    ])
     return withProgress(
-      titles[request.mode] ?? 'Editing Cloud',
+      EDIT_MODES.has(request.mode) ? msg(`progress.title.edit.${request.mode}`) : msg('progress.title.editCloud'),
       1,
       () => cancelWorkers('cloud edit cancelled'),
       { indeterminate: true, source: 'Products' },
@@ -467,7 +469,7 @@ export function usePipeline({
   // progress (visibility, selection, bake); cancel by terminating the worker.
   async function runTextureMesh(request) {
     return withProgress(
-      'Texturing Mesh',
+      msg('progress.title.texture'),
       100,
       () => cancelWorkers('texture cancelled'),
       { source: 'Products' },

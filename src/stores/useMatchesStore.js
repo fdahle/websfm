@@ -1,3 +1,4 @@
+import { msg } from '../core/i18n/msg.js'
 import { shallowRef, triggerRef, computed, markRaw } from 'vue'
 import { defineStore } from 'pinia'
 import * as opfs from '../utils/opfs.js'
@@ -602,7 +603,7 @@ export const useMatchesStore = registerProjectStore(
       // summary the UI and the gates need, ~93 B per pair. Each pair's matches stay in
       // the document's matches column (a File, nothing read) until something asks for
       // them (ensurePairMatches / streamPairMatches). Descriptors stay lazy too.
-      report('Reading image pairs')
+      report(msg('progress.label.readingPairs'))
       let doc = null,
         unreadable = null
       try {

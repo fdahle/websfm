@@ -3,6 +3,7 @@
 //
 // Moved verbatim from the store: everything it shares comes in by name.
 
+import { msg } from '../../core/i18n/msg.js'
 import { disabledUuids } from '../../core/imageEnabled.js'
 import { mergeFusionCounters, logFusionStream, finishFusion } from '../../core/dense/mvs.js'
 import {
@@ -57,7 +58,7 @@ export function createFusionRun({
     const fuseSettings = withRegion({ ...settings, memBudgetBytes: budget, cacheBytes, parallel: workers })
     const PLAN_SHARE = FUSION_PLAN_SHARE
     const onLog = (m, l, c) => log(m, l, c ?? 'Dense')
-    onProgress?.(0, 1, 'Planning fusion…', 0, 'plan')
+    onProgress?.(0, 1, msg('progress.label.planningFusion'), 0, 'plan')
     // The plan's pre-passes over the pool (core/dense/fusionPlan.js fusionPrepassSteps):
     // worker 0 asks for each pass as a batch, the maps go in contiguous runs to the
     // fusion's `workers` slots (worker 0 too: its plan call waits meanwhile), and the parts
@@ -182,7 +183,7 @@ export function createFusionRun({
       n === 0 ? 'error' : 'info',
       'Dense',
     )
-    onProgress?.(1, 1, 'Done', 1)
+    onProgress?.(1, 1, msg('progress.label.done'), 1)
     return { cloud, summary }
   }
 

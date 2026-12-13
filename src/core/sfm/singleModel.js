@@ -12,6 +12,7 @@
 // place of a seed pair: its cameras stay fixed, self-calibration is off, and only the
 // images it lacks are registered.
 
+import { msg } from '../i18n/msg.js'
 import { markToCentrePx } from './displayFrame.js'
 import {
   applyFiducialFrames,
@@ -515,7 +516,10 @@ export async function reconstructSingleModel(input, hooks = {}) {
         'Sparse',
       )
       markStage('init')
-      report('initPair', 1, `Model: ${pluralize(cameras.size, 'camera')}`, { done: cameras.size, total: imgs.length })
+      report('initPair', 1, msg('progress.label.modelCameras', { n: cameras.size }), {
+        done: cameras.size,
+        total: imgs.length,
+      })
     } else {
       const initSel = await selectInitPair(
         { donePairs, Kmap, settings: cfg, imageByUuid, numStats, projDepth, evidence: twinEvidence() },
@@ -523,7 +527,7 @@ export async function reconstructSingleModel(input, hooks = {}) {
           onLog: log,
           onProgress: onProgress
             ? (k, m) =>
-                report('initPair', m > 0 ? (k + 1) / m : 0, `Scoring initial pairs ${k + 1}/${m}…`, {
+                report('initPair', m > 0 ? (k + 1) / m : 0, msg('progress.label.scoringPairs', { i: k + 1, n: m }), {
                   done: k + 1,
                   total: m,
                 })
@@ -578,7 +582,10 @@ export async function reconstructSingleModel(input, hooks = {}) {
         )
       }
       markStage('init')
-      report('initPair', 1, `Initial pair: ${imgA.name} ↔ ${imgB.name}`, { done: 2, total: imgs.length })
+      report('initPair', 1, msg('progress.label.initialPair', { a: imgA.name, b: imgB.name }), {
+        done: 2,
+        total: imgs.length,
+      })
     }
 
     // ── Track index ──────────────────────────────────────────────────────────
@@ -790,20 +797,20 @@ export async function reconstructSingleModel(input, hooks = {}) {
     // Survey-constrained solves (bundleSession.js): camera positions, then GCPs. An
     // extension's fixed cameras already carry them, and the new ones are held to those.
     if (!extension && cameraPriors.length && cameras.size >= 2 && tracks.liveCount() >= 10) {
-      report('gcpBundle', 1, 'Camera-position constrained bundle adjustment…', {
+      report('gcpBundle', 1, msg('progress.label.positionBundle'), {
         done: cameras.size,
         total: imgs.length,
       })
       await bundles.runCameraPriorBundleAdjust()
     }
     if (!extension && gcps.length && cameras.size >= 2 && tracks.liveCount() >= 10) {
-      report('gcpBundle', 1, 'GCP-anchored bundle adjustment…', { done: cameras.size, total: imgs.length })
+      report('gcpBundle', 1, msg('progress.label.gcpBundle'), { done: cameras.size, total: imgs.length })
       await bundles.runGcpAnchoredBundleAdjust()
     }
     // F13: held to a reference DEM (Georeference ▸ Hold to a reference DEM).
     let demHoldRecord = null
     if (!extension && demHold && cameras.size >= 2 && tracks.liveCount() >= 10) {
-      report('gcpBundle', 1, 'Holding the model to the reference DEM…', { done: cameras.size, total: imgs.length })
+      report('gcpBundle', 1, msg('progress.label.demHold'), { done: cameras.size, total: imgs.length })
       demHoldRecord = await bundles.runDemAnchoredBundleAdjust()
     }
     // The coarse tie points the held solves left out (coarseTies.js), back in the model.
@@ -1015,7 +1022,7 @@ export async function reconstructSingleModel(input, hooks = {}) {
     }
 
     memoryMark('final cleanup + summary')
-    report('finalize', 1, 'Finalising model…', { done: cameras.size, total: imgs.length })
+    report('finalize', 1, msg('progress.label.finalising'), { done: cameras.size, total: imgs.length })
     // A run that finishes with no points (or a single camera) is a failed
     // reconstruction, not a success — log it red so it doesn't read as green.
     const degenerate = tracks.liveCount() === 0 || cameras.size < 2

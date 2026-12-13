@@ -5,13 +5,17 @@
 // only knows its steps once it has started (Depth Maps on Auto picks Full or Fast by
 // the GPU), with its first report.
 import { SFM_PHASES } from './sfm/progressPlan.js'
+import { msg } from './i18n/msg.js'
+
+// A step's label is a message (progress.stepName.<name>): the dialog shows it in the UI language.
+const step = (name) => msg(`progress.stepName.${name}`)
 
 /**
  * A step owns the phase of its id and every `<id>-…` phase under it (matching's 'turn'
  * runs 'turn-probe', 'turn-detect', 'turn-match'). `optional`: it runs only when the run
  * finds it needed (a repair of a split graph). `units`: the unit a phase counts in, where
  * it is not the run's (detecting images again inside a run that counts pairs).
- * @typedef {{ id: string, label: string, optional?: boolean, units?: Record<string, string> }} RunStep
+ * @typedef {{ id: string, label: object, optional?: boolean, units?: Record<string, string> }} RunStep
  */
 
 /** @type {RunStep[]} */
@@ -20,27 +24,27 @@ export const SPARSE_STEPS = SFM_PHASES.map(({ key, label }) => ({ id: key, label
 /** Depth maps: PatchMatch, then the Full method's geometric pass, then the cross-view filter. */
 export function depthMapSteps({ geomPass = false, filter = true } = {}) {
   return [
-    { id: 'pass1', label: geomPass ? 'PatchMatch, first pass' : 'PatchMatch' },
-    ...(geomPass ? [{ id: 'pass2', label: 'PatchMatch, geometric pass' }] : []),
-    ...(filter ? [{ id: 'filter', label: 'Cross-view filter' }] : []),
+    { id: 'pass1', label: step(geomPass ? 'pass1' : 'patchMatch') },
+    ...(geomPass ? [{ id: 'pass2', label: step('pass2') }] : []),
+    ...(filter ? [{ id: 'filter', label: step('filter') }] : []),
   ]
 }
 
 /** @type {RunStep[]} */
 export const FUSION_STEPS = [
-  { id: 'plan', label: 'Planning the fusion' },
-  { id: 'fuse', label: 'Fusing the depth maps' },
+  { id: 'plan', label: step('plan') },
+  { id: 'fuse', label: step('fuse') },
 ]
 
 /** Auto Mask: the edges (a strip or the film frame), then reading and masking the text. */
 export function autoMaskSteps({ edges = 'off', text = false } = {}) {
   return [
-    ...(edges === 'frame' ? [{ id: 'edges', label: 'Finding the film frames' }] : []),
-    ...(edges === 'strip' ? [{ id: 'edges', label: 'Masking the edge strips' }] : []),
+    ...(edges === 'frame' ? [{ id: 'edges', label: step('frames') }] : []),
+    ...(edges === 'strip' ? [{ id: 'edges', label: step('strips') }] : []),
     ...(text
       ? [
-          { id: 'read', label: 'Reading the text' },
-          { id: 'mask', label: 'Masking the text' },
+          { id: 'read', label: step('readText') },
+          { id: 'mask', label: step('maskText') },
         ]
       : []),
   ]
@@ -53,15 +57,15 @@ export function autoMaskSteps({ edges = 'off', text = false } = {}) {
  */
 export function matchSteps({ retrieval = false, rescue = false, bridge = false, gap = false, turn = false } = {}) {
   return [
-    ...(retrieval ? [{ id: 'retrieval', label: 'Finding similar images' }] : []),
-    { id: 'pairs', label: 'Matching the pairs' },
-    ...(rescue ? [{ id: 'rescue', label: 'Re-testing pairs the quick check skipped', optional: true }] : []),
-    ...(bridge ? [{ id: 'bridge', label: 'Repairing a split graph', optional: true }] : []),
+    ...(retrieval ? [{ id: 'retrieval', label: step('retrieval') }] : []),
+    { id: 'pairs', label: step('pairs') },
+    ...(rescue ? [{ id: 'rescue', label: step('rescue'), optional: true }] : []),
+    ...(bridge ? [{ id: 'bridge', label: step('bridge'), optional: true }] : []),
     ...(gap
       ? [
           {
             id: 'gap',
-            label: 'Detecting the gaps again at full size',
+            label: step('gap'),
             optional: true,
             units: { 'gap-detect': 'images' },
           },
@@ -71,7 +75,7 @@ export function matchSteps({ retrieval = false, rescue = false, bridge = false, 
       ? [
           {
             id: 'turn',
-            label: 'Finding turned photos',
+            label: step('turn'),
             optional: true,
             units: { 'turn-probe': '', 'turn-detect': 'images' },
           },
@@ -82,9 +86,9 @@ export function matchSteps({ retrieval = false, rescue = false, bridge = false, 
 
 /** @type {RunStep[]} */
 export const MESH_STEPS = [
-  { id: 'prepare', label: 'Preparing the points' },
-  { id: 'tiles', label: 'Meshing the tiles' },
-  { id: 'join', label: 'Joining the tiles' },
+  { id: 'prepare', label: step('prepare') },
+  { id: 'tiles', label: step('tiles') },
+  { id: 'join', label: step('join') },
 ]
 
 /**

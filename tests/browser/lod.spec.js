@@ -36,15 +36,15 @@ test('a dense cloud builds its octree in the worker, and it survives a reload', 
     store.importCloud({ count: n, pos, col, attributes: { classification: cls } }, 'terrain.las')
     const cloud = store.clouds.at(-1)
     const labels = new Set()
-    const meta = await store.buildCloudLod(cloud.id, (d, t, label) => labels.add(label))
+    const meta = await store.buildCloudLod(cloud.id, (d, t, label) => labels.add(label?.key ?? label))
     return { meta, labels: [...labels] }
   })
   expect(built.meta.points).toBe(1_200_000)
   expect(built.meta.nodeCount).toBeGreaterThan(8)
   // On a pool of more than one worker the chunks are joined at the end.
-  expect(built.labels.filter((l) => l !== 'Joining the octree')).toEqual([
-    'Sorting points into chunks',
-    'Building the octree',
+  expect(built.labels.filter((l) => l !== 'progress.label.joiningOctree')).toEqual([
+    'progress.label.sortingChunks',
+    'progress.label.buildingOctree',
   ])
 
   const check = () =>

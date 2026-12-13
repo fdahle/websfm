@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { render } from '../i18n/index.js'
 import {
   SFM_PHASES,
   phaseOffsets,
@@ -10,7 +11,7 @@ import {
 
 const collect = () => {
   const calls = []
-  const fn = (done, total, label, fraction) => calls.push({ done, total, label, fraction })
+  const fn = (done, total, label, fraction) => calls.push({ done, total, label: render(label), fraction })
   return { calls, fn }
 }
 

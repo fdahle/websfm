@@ -1,3 +1,6 @@
+import { msg } from '../core/i18n/msg.js'
+import { render } from '../core/i18n/index.js'
+import { t, tx } from './useI18n.js'
 import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useImagesStore } from '../stores/useImagesStore.js'
@@ -192,14 +195,14 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
 
   async function onImageQualityEstimate(ids) {
     const total = ids?.length ?? images.value.length
-    exportProgress.open('Scoring Image Quality', total, () => cancelRun('image quality cancelled'), {
+    exportProgress.open(msg('progress.title.imageQuality'), total, () => cancelRun('image quality cancelled'), {
       unit: 'images',
     })
     // The bar fills only for a run that finished (close(ok)); a failure says why.
     let ok = false
     try {
       await imagesStore.estimateImageQuality(ids, {
-        onProgress: (d, t) => exportProgress.report(d, t, 'Scoring images'),
+        onProgress: (d, t) => exportProgress.report(d, t, msg('progress.label.scoringImages')),
       })
       ok = true
     } catch (err) {
@@ -277,16 +280,14 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
   // Contours, Terrain, Clip raster: behind the progress bar, so the run shows it is
   // busy, keeps others from starting and can be cancelled (their work is in the worker).
   // A product tool's run: its progress title, and the English its log lines start with.
-  const PRODUCT_TOOL_LABELS = {
-    contours: 'Building Contours',
-    terrain: 'Building Terrain Rasters',
-    clip: 'Clipping Raster',
-  }
+  // The run's title: progress.title.<tool> (core/i18n); the log names it in English.
+  const PRODUCT_TOOLS = new Set(['contours', 'terrain', 'clip'])
   async function onProductToolRun(fn, settings, tool = null) {
-    const label = PRODUCT_TOOL_LABELS[tool] ?? 'Exporting'
+    const title = msg(`progress.title.${PRODUCT_TOOLS.has(tool) ? tool : 'exporting'}`)
+    const label = render(title)
     toolModal.value = null
     let cancelled = false
-    exportProgress.open(label, 1, () => {
+    exportProgress.open(title, 1, () => {
       cancelled = true
       cancelRun(`${label.toLowerCase()} cancelled`)
     })
@@ -298,7 +299,11 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
       if (cancelled) log(`${label} cancelled`, 'info', 'Export')
       else {
         log(`${label} failed: ${err?.message ?? err}`, 'error', 'Export')
-        showToast(`${label} failed`, { detail: String(err?.message ?? err), kind: 'error', ms: 6000 })
+        showToast(t('progress.failed', { title: tx(title) }), {
+          detail: String(err?.message ?? err),
+          kind: 'error',
+          ms: 6000,
+        })
       }
     } finally {
       await exportProgress.close(ok)
@@ -308,7 +313,7 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
   // Products ▸ Reflectance map: behind the progress bar; the map lands in Reference Data.
   async function onReflectanceRun(settings) {
     toolModal.value = null
-    exportProgress.open('Building Reflectance Map', 1, () => cancelRun('reflectance map cancelled'), {
+    exportProgress.open(msg('progress.title.reflectance'), 1, () => cancelRun('reflectance map cancelled'), {
       unit: 'blocks',
     })
     let record = null
@@ -334,7 +339,7 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
     toolModal.value = null
     coregisterInitial.value = null
     // Busy while it runs (it samples the reference on this thread: no Cancel).
-    exportProgress.open('Co-registering DEM', 1, () => {})
+    exportProgress.open(msg('progress.title.coregister'), 1, () => {})
     let ok = false
     try {
       const { result, record, unit } = await demCoregistration.run(settings)
@@ -359,7 +364,7 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
   async function onImportProject(sourceId, options = {}) {
     importProjectOpen.value = false
     // Cancel stops between batches (no worker to terminate).
-    exportProgress.open('Importing Project', 0, () => {}, { unit: 'photos' })
+    exportProgress.open(msg('progress.title.importProject'), 0, () => {}, { unit: 'photos' })
     let ok = false
     try {
       const r = await importProjectInto(sourceId, exportProgress.report, () => exportProgress.aborted.value, options)
@@ -374,9 +379,14 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
   async function onDetectTargetsRun({ settings, plan }) {
     toolModal.value = null
     // Cancel stops taking photos and ends the workers' current ones (computeClient cancelRun).
-    exportProgress.open('Detecting Targets', plan.photos.length, () => cancelRun('target detection cancelled'), {
-      unit: 'photos',
-    })
+    exportProgress.open(
+      msg('progress.title.targets'),
+      plan.photos.length,
+      () => cancelRun('target detection cancelled'),
+      {
+        unit: 'photos',
+      },
+    )
     let ok = false
     try {
       const r = await detectTargets.run(settings, plan, exportProgress.report, () => exportProgress.aborted.value)

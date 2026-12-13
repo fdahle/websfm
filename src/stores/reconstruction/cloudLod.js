@@ -1,3 +1,4 @@
+import { msg } from '../../core/i18n/msg.js'
 import { markRaw, watch } from 'vue'
 import * as opfs from '../../utils/opfs.js'
 import {
@@ -120,7 +121,7 @@ export function createCloudLod({
             const part = await workerBuildLodChunk({ tmpDir, state, chunk: chunks[index], index }, { worker: w })
             parts[index] = { index, ...part }
             built += chunks[index].count
-            onProgress?.(built, total, 'Building the octree', built / total)
+            onProgress?.(built, total, msg('progress.label.buildingOctree'), built / total)
           }
         } catch (err) {
           failed = true
@@ -507,7 +508,12 @@ export function createCloudLod({
               const tile = next++
               results[tile] = await workerEditLodTile({ ...files, plan, tile, dir }, { worker: w })
               done++
-              onProgress?.(done, n + 1, mode === 'filter' ? 'Filtering tiles' : 'Classifying tiles', done / (n + 1))
+              onProgress?.(
+                done,
+                n + 1,
+                mode === 'filter' ? msg('progress.label.filteringTiles') : msg('progress.label.classifyingTiles'),
+                done / (n + 1),
+              )
             }
           } catch (err) {
             failed = true
@@ -549,7 +555,7 @@ export function createCloudLod({
           {
             onLog: (m, l, c) => log(m, l, c ?? 'Products'),
             onProgress: (d, t) =>
-              onProgress?.(n + d / Math.max(1, t), n + 1, 'Sorting the octree', (n + d / t) / (n + 1)),
+              onProgress?.(n + d / Math.max(1, t), n + 1, msg('progress.label.sortingOctree'), (n + d / t) / (n + 1)),
           },
         ),
       { dir: input.dir, name: input.name, report: { kind: 'edit', sourcePoints: input.lod.points } },

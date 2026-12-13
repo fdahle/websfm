@@ -25,6 +25,7 @@
 //     cameras: [{ uuid, R, t, K }],
 //     points:  [{ x, y, z, views: [[uuid, kpIdx], …] }] }
 
+import { msg } from '../i18n/msg.js'
 import { scopeProgress, RUN_BUDGET, sliceRange } from './progressPlan.js'
 import { SFM_TUNING } from '../tuning.js'
 import { buildScaleContext, describeScaleContext } from '../scaleContext.js'
@@ -237,7 +238,7 @@ export async function reconstruct(input, hooks = {}) {
         progressRange: retryRange(attempt),
         onProgress: scopeProgress(hooks.onProgress, {
           ...retryRange(attempt),
-          decorate: (label) => `Seed retry ${attempt + 1}: ${label}`,
+          decorate: (label) => msg('progress.label.seedRetry', { n: attempt + 1, label }),
         }),
       },
     )
@@ -364,7 +365,7 @@ export async function reconstruct(input, hooks = {}) {
         progressRange: secondaryRange(ji),
         onProgress: scopeProgress(hooks.onProgress, {
           ...secondaryRange(ji),
-          decorate: (label) => `Secondary ${ji + 1}: ${label}`,
+          decorate: (label) => msg('progress.label.secondary', { n: ji + 1, label }),
         }),
       },
     )

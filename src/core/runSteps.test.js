@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
+import { render } from './i18n/index.js'
 import { SPARSE_STEPS, autoMaskSteps, depthMapSteps, matchSteps, phaseUnit, stepStates } from './runSteps.js'
 import { SFM_PHASES } from './sfm/progressPlan.js'
 
 describe('run steps', () => {
   it('lists the depth-map steps the method runs', () => {
     expect(depthMapSteps({ geomPass: true }).map((s) => s.id)).toEqual(['pass1', 'pass2', 'filter'])
-    expect(depthMapSteps({ geomPass: false, filter: false }).map((s) => s.label)).toEqual(['PatchMatch'])
+    expect(depthMapSteps({ geomPass: false, filter: false }).map((s) => render(s.label))).toEqual(['PatchMatch'])
   })
 
   it('lists the Auto Mask steps the settings run', () => {
     expect(autoMaskSteps({ edges: 'frame', text: true }).map((s) => s.id)).toEqual(['edges', 'read', 'mask'])
-    expect(autoMaskSteps({ edges: 'strip' }).map((s) => s.label)).toEqual(['Masking the edge strips'])
+    expect(autoMaskSteps({ edges: 'strip' }).map((s) => render(s.label))).toEqual(['Masking the edge strips'])
     expect(autoMaskSteps({ edges: 'off', text: true }).map((s) => s.id)).toEqual(['read', 'mask'])
   })
 

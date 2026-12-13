@@ -1,3 +1,4 @@
+import { msg } from '../core/i18n/msg.js'
 import { toRaw } from 'vue'
 import { useGcpsStore } from '../stores/useGcpsStore.js'
 import { useImagesStore } from '../stores/useImagesStore.js'
@@ -156,7 +157,7 @@ export function useDetectTargets() {
     const t0 = performance.now()
     const label = tagLabel(settings)
     const dict = settings.kind === 'aruco' ? settings.arucoDict : null
-    onProgress?.(0, n, `Looking for ${label} markers in ${pluralize(n, 'photo')}…`)
+    onProgress?.(0, n, msg('progress.label.markersIn', { label, n }))
     let offPrediction = 0
     await mapConcurrent(planned.photos, workers, async ({ img, predicted }) => {
       if (shouldCancel()) return
@@ -191,7 +192,7 @@ export function useDetectTargets() {
         })
         found++
       }
-      onProgress?.(++done, n, `Looking for ${label} markers… ${done} of ${n}`)
+      onProgress?.(++done, n, msg('progress.label.markersAt', { label, done, n }))
     })
     log(
       `Detect targets: ${pluralize(found, `${label} mark`)} placed in ${pluralize(n, 'photo')} on ` +
@@ -224,7 +225,7 @@ export function useDetectTargets() {
     const n = planned.photos.length
     const workers = Math.max(1, Math.min(POOL_SIZE, n))
     const t0 = performance.now()
-    onProgress?.(0, n, `Looking for targets in ${pluralize(n, 'photo')}…`)
+    onProgress?.(0, n, msg('progress.label.targetsIn', { n }))
     await mapConcurrent(planned.photos, workers, async ({ img, predictions }) => {
       if (shouldCancel()) return
       await imagesStore.whenComputeReady(img)
@@ -247,7 +248,7 @@ export function useDetectTargets() {
         })
         found++
       }
-      onProgress?.(++done, n, `Looking for targets… ${done} of ${n}`)
+      onProgress?.(++done, n, msg('progress.label.targetsAt', { done, n }))
     })
     log(
       `Detect targets: ${pluralize(found, 'mark')} placed, ${pluralize(tried, 'place')} searched in ` +

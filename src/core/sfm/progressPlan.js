@@ -15,15 +15,19 @@
 // Weights are a rough share of wall-clock on a typical set, not a measurement — they
 // only need to be good enough that the bar does not stall or sprint. Registration
 // dominates; the post-filter passes are what the old bar hid entirely.
+
+import { msg } from '../i18n/msg.js'
+
+// Labels are messages (progress.stepName.<key>), shown in the UI language.
 export const SFM_PHASES = [
-  { key: 'initPair', weight: 0.1, label: 'Choosing initial pair' },
-  { key: 'register', weight: 0.45, label: 'Registering images' },
-  { key: 'bundle', weight: 0.15, label: 'Bundle adjustment' },
-  { key: 'retriangulate', weight: 0.08, label: 'Retriangulating' },
-  { key: 'trackFilter', weight: 0.12, label: 'Filtering tracks' },
-  { key: 'gcpBundle', weight: 0.05, label: 'Position-constrained bundle adjustment' },
-  { key: 'finalize', weight: 0.05, label: 'Finalising' },
-]
+  { key: 'initPair', weight: 0.1 },
+  { key: 'register', weight: 0.45 },
+  { key: 'bundle', weight: 0.15 },
+  { key: 'retriangulate', weight: 0.08 },
+  { key: 'trackFilter', weight: 0.12 },
+  { key: 'gcpBundle', weight: 0.05 },
+  { key: 'finalize', weight: 0.05 },
+].map((p) => ({ ...p, label: msg(`progress.stepName.${p.key}`) }))
 
 // Cumulative start offset of each phase, normalised so the weights sum to 1 even if
 // the table is edited without re-balancing.

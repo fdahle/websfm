@@ -3,6 +3,7 @@
 //
 // Moved verbatim from the store: everything it shares comes in by name.
 
+import { msg } from '../../core/i18n/msg.js'
 import { toRaw } from 'vue'
 import { depthMapSteps } from '../../core/runSteps.js'
 import { computeSourceOf } from '../../utils/image.js'
@@ -465,7 +466,7 @@ export function createDepthRun({
             : from?.startsWith('filter') || from === 'promoteFilter'
               ? 'filter'
               : 'pass1'
-        onProgress?.(0, inputImages.length, 'Starting the depth maps…', 0, phase, steps)
+        onProgress?.(0, inputImages.length, msg('progress.label.startingDepth'), 0, phase, steps)
       }
       // The saved index lists only the kept maps from here on: the run overwrites the
       // planes of the others, and a run that stops must not leave an index naming them.
@@ -948,7 +949,7 @@ export function createDepthRun({
         'info',
         'Dense',
       )
-      onProgress?.(n, n, 'Depth maps complete', 1)
+      onProgress?.(n, n, msg('progress.label.depthDone'), 1)
     }
     await Promise.all(writes)
     if (writeFailure) throw writeFailure

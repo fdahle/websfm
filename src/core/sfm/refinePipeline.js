@@ -13,6 +13,7 @@
 //   selfCalLensTerms,  // most self-calibratable k terms of any camera's lens (4 ⇒ k4 can stage)
 // }
 
+import { msg } from '../i18n/msg.js'
 import { triangulateDlt } from './reconstruction.js'
 import { projectPoint } from './geometry.js'
 import {
@@ -130,7 +131,7 @@ export async function refineModel(ctx) {
   }
 
   if (cameras.size >= 2 && tracks.liveCount() >= 10 && baIterations > 0) {
-    report('bundle', 1, 'Bundle adjustment…', { done: cameras.size, total: imgs.length })
+    report('bundle', 1, msg('progress.label.bundle'), { done: cameras.size, total: imgs.length })
 
     // With no focal length anywhere, resolveK fell back to `fx = max(w,h)` — a
     // guess that can be ~50% off on a scanned aerial frame, shifting EVERY
@@ -208,7 +209,7 @@ export async function refineModel(ctx) {
     // A3: retriangulate missed matches + merge split tracks under the improved
     // poses, then one more BA so the new/merged structure settles jointly.
     {
-      report('retriangulate', 1, 'Retriangulating + merging tracks…', { done: cameras.size, total: imgs.length })
+      report('retriangulate', 1, msg('progress.label.retriangulating'), { done: cameras.size, total: imgs.length })
       const before = trackHist(tracks)
       const { added, lowParallax } = await retriangulatePairs({
         tracks,
@@ -270,7 +271,7 @@ export async function refineModel(ctx) {
       [1, filterMaxReprojPx * 2],
       [2, filterMaxReprojPx],
     ]) {
-      report('trackFilter', round / 2, `Track filter + bundle adjustment (pass ${round})…`, {
+      report('trackFilter', round / 2, msg('progress.label.trackFilter', { pass: round }), {
         done: cameras.size,
         total: imgs.length,
       })

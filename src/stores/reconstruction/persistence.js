@@ -6,6 +6,7 @@
 // Moved verbatim from the store: what it shares comes in by name; names the store
 // defines further down come in late (late.js).
 
+import { msg } from '../../core/i18n/msg.js'
 import { markRaw, nextTick } from 'vue'
 import * as opfs from '../../utils/opfs.js'
 import { yieldToPaint } from '../../utils/concurrency.js'
@@ -282,7 +283,7 @@ export function createPersistence({
     }
     // The model, the raster products and the depth index are independent files:
     // read them concurrently so project open waits for the slowest, not the sum.
-    report('Reading the model files…')
+    report(msg('progress.label.readingModel'))
     const productsRead = opfs.loadProducts(projectId).catch(() => [])
     const depthIndexRead = opfs.loadDepthIndex(projectId).catch(() => null)
     let data
@@ -323,7 +324,7 @@ export function createPersistence({
     for (let i = 0; i < raw.length; i++) {
       const c = raw[i]
       const name = c.name ?? c.kind ?? 'cloud'
-      report(`Decoding "${name}"`, i + 1, raw.length)
+      report(msg('progress.label.decoding', { name }), i + 1, raw.length)
       await yieldToPaint()
       if (!isCurrentRestore()) return
       const t = performance.now()
@@ -335,7 +336,7 @@ export function createPersistence({
     }
     lap('decode')
     if (perCloud.length) phases[phases.length - 1] += ` (${perCloud.join(', ')})`
-    report('Preparing the 3D view and panels…')
+    report(msg('progress.label.preparingView'))
     await yieldToPaint()
     if (!isCurrentRestore()) return
     clouds.value = restored
@@ -387,7 +388,7 @@ export function createPersistence({
 
     // Restore persisted raster products (DEMs / orthos), if any. A record keeps the
     // name of the document it was read from as its id, so its saves go back there.
-    report('Reading the DEMs / orthophotos…')
+    report(msg('progress.label.readingRasters'))
     const saved = await productsRead
     if (!isCurrentRestore()) return
     const restoredProducts = []
