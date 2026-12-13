@@ -18,6 +18,15 @@ describe('export step effects', () => {
     expect(render(exportPointsEffect({ classes, inRegion: true }))).not.toBe(render(exportPointsEffect({ classes })))
   })
 
+  it('says how many points the Region leaves, once they are counted', () => {
+    expect(render(exportPointsEffect({ classes, inRegion: true, kept: 4321 }))).toBe(
+      'Writes only the points inside the Region. 4,321 points are written.',
+    )
+    // Counted only with the Region on: without it the class line stands alone.
+    expect(render(exportPointsEffect({ classes, kept: 4321 }))).toBe('Writes every point.')
+    expect(render(exportPointsEffect({ classes, inRegion: true, kept: 0 }))).toMatch(/0 points are written/)
+  })
+
   it('reduces a mesh only to a target below its count', () => {
     expect(render(exportTrianglesEffect({ triangles: 50000 }))).toBe('Writes all 50,000 triangles.')
     expect(render(exportTrianglesEffect({ triangles: 50000, target: 60000 }))).toBe('Writes all 50,000 triangles.')

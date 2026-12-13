@@ -18,6 +18,7 @@ import { useFootprintsStore } from '../../stores/useFootprintsStore.js'
 import { useAppContext } from '../../appContext.js'
 import { tilesSubject } from '../../core/products/tiles3d.js'
 import { classEntries } from '../../core/products/cloudStyle.js'
+import { regionClassCounts } from '../../core/products/exportFilter.js'
 import { findRigs } from '../../core/sensors/rig.js'
 import { dlsIrradiance } from '../../core/radiometry/micasense.js'
 import AlignIcpModal from './cloud/AlignIcpModal.vue'
@@ -356,6 +357,20 @@ const exportRegionState = computed(() => {
   if (!c || !reconstructionStore.activeRegion()) return ''
   return c.imported ? 'imported' : 'ok'
 })
+// The points inside the Region, by class, counted when the dialog opens: the save dialog
+// opens right on Run, before any point is read, so an empty export is caught here. A
+// cloud made in the project holds its points in memory (an imported one is not cut).
+const exportRegionCounts = computed(() => {
+  if (exportRegionState.value !== 'ok') return null
+  const c = toRaw(exportPointCloud.value)
+  const flat =
+    c.kind === 'dense'
+      ? c.pos
+        ? { count: c.count, pos: c.pos, attributes: c.attributes }
+        : null
+      : (c.points?.flatCopy?.() ?? null)
+  return flat ? regionClassCounts(flat, toRaw(reconstructionStore.activeRegion())) : null
+})
 // What a 3D Tiles export writes, with its size (exports/clouds.js picks it the same way).
 const exportTilesSubject = computed(() => {
   if (exportKind.value !== 'tiles3d') return null
@@ -530,6 +545,7 @@ const exportingFootprints = computed(
       :target="exportTargetCloud?.id ?? exportTargetProduct?.id ?? ''"
       :cloud-classes="exportCloudClasses"
       :region-state="exportRegionState"
+      :region-counts="exportRegionCounts"
       :mesh-triangles="exportKind === 'mesh' ? (exportMeshCloud?.count ?? 0) : 0"
       @target="setExportTarget"
       @close="exportKind = null"

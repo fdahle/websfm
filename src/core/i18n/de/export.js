@@ -267,6 +267,8 @@ export default {
     classes: 'Lässt {n, plural, one {# Punkt} other {# Punkte}} nach Klasse weg.',
     classesAndRegion:
       'Lässt {n, plural, one {# Punkt} other {# Punkte}} nach Klasse weg, dazu jeden Punkt außerhalb der Region.',
+    kept: '{line} {n, plural, one {# Punkt wird} other {# Punkte werden}} geschrieben.',
+    regionEmpty: 'Kein Punkt dieser Punktwolke, den die Klassen behalten, liegt innerhalb der Region',
   },
   cloud: {
     e57Units: 'E57 speichert Koordinaten in Metern: Georeferenzieren abwählen oder ein Projekt-CRS in Metern verwenden',

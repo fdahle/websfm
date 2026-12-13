@@ -53,3 +53,31 @@ export function keptPoints(pts, filter, tally) {
 
 /** A fresh tally for keptPoints. */
 export const newTally = () => ({ read: 0, byClass: 0, byRegion: 0 })
+
+/**
+ * The points of a flat cloud ({ count, pos, attributes? }) inside the Region, in all and
+ * by LAS class, so the export dialog can say what a choice of classes keeps without
+ * another pass. → { inside, byClass: Map<class, count> } (byClass empty without a
+ * classification).
+ */
+export function regionClassCounts(cloud, region) {
+  const n = cloud.count ?? cloud.pos.length / 3
+  const cls = cloud.attributes?.classification ?? null
+  const byClass = new Map()
+  const p = cloud.pos
+  let inside = 0
+  for (let i = 0; i < n; i++) {
+    if (!regionContains(region, p[i * 3], p[i * 3 + 1], p[i * 3 + 2])) continue
+    inside++
+    if (cls) byClass.set(cls[i], (byClass.get(cls[i]) ?? 0) + 1)
+  }
+  return { inside, byClass }
+}
+
+/** How many of the counted points (regionClassCounts) the unticked classes leave. */
+export function keptInRegion(counts, excludeClasses = []) {
+  if (!counts.byClass.size) return counts.inside
+  let kept = 0
+  for (const [value, n] of counts.byClass) if (!excludeClasses.includes(value)) kept += n
+  return kept
+}

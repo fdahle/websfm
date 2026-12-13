@@ -4,12 +4,17 @@
 import { msg } from '../i18n/msg.js'
 
 // classes: [{ value, count }] (the cloud's classes); excluded: the class values left
-// out; inRegion: only the points inside the Region are written.
-export function exportPointsEffect({ classes = [], excluded = [], inRegion = false } = {}) {
+// out; inRegion: only the points inside the Region are written; kept: how many points
+// that leaves, when they were counted (exportFilter.js regionClassCounts).
+export function exportPointsEffect({ classes = [], excluded = [], inRegion = false, kept = null } = {}) {
   const n = classes.filter((c) => excluded.includes(c.value)).reduce((a, c) => a + c.count, 0)
-  if (n && inRegion) return msg('export.points.classesAndRegion', { n })
-  if (n) return msg('export.points.classes', { n })
-  return msg(inRegion ? 'export.points.region' : 'export.points.all')
+  const line =
+    n && inRegion
+      ? msg('export.points.classesAndRegion', { n })
+      : n
+        ? msg('export.points.classes', { n })
+        : msg(inRegion ? 'export.points.region' : 'export.points.all')
+  return inRegion && kept != null ? msg('export.points.kept', { line, n: kept }) : line
 }
 
 // triangles: the mesh's count; target: the File's triangle target (0 or more keeps

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { exportKeepMask } from './exportFilter.js'
+import { exportKeepMask, keptInRegion, regionClassCounts } from './exportFilter.js'
 import { selectPoints } from './cloudEdit.js'
 
 // Six points along x = 0…5, classes ground, ground, building, vegetation, ground, noise.
@@ -31,5 +31,23 @@ describe('exportKeepMask', () => {
     expect([...sub.attributes.classification]).toEqual([2, 5, 2])
     expect([...sub.pos.filter((_, i) => i % 3 === 0)]).toEqual([1, 3, 4])
     expect([...sub.col.subarray(0, 3)]).toEqual([3, 4, 5])
+  })
+})
+
+describe('regionClassCounts', () => {
+  const region = { min: [0.5, -1, -1], max: [4.5, 1, 1] }
+  it('counts what the export would write for every choice of classes, without another pass', () => {
+    const c = cloud()
+    const counts = regionClassCounts(c, region)
+    expect(counts.inside).toBe(4)
+    for (const excludeClasses of [[], [2], [6], [5, 6], [2, 5, 6, 7]]) {
+      const m = exportKeepMask(c, { excludeClasses, region })
+      expect(keptInRegion(counts, excludeClasses), String(excludeClasses)).toBe(m.kept)
+    }
+  })
+  it('counts a cloud without classes, and an empty Region', () => {
+    const plain = { count: 6, pos: cloud().pos }
+    expect(keptInRegion(regionClassCounts(plain, region), [2])).toBe(4)
+    expect(regionClassCounts(plain, { min: [9, 9, 9], max: [10, 10, 10] }).inside).toBe(0)
   })
 })

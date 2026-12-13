@@ -21,6 +21,7 @@ import I18nText from '../../I18nText.vue'
 import { iiifImageUri, iiifTemplateProblem } from '../../../core/io/allmaps.js'
 import { isConvertible } from '../../../core/verticalDatum.js'
 import { e57CrsProblem } from '../../../core/io/e57.js'
+import { keptInRegion } from '../../../core/products/exportFilter.js'
 import { exportGridEffect, exportPointsEffect, exportTrianglesEffect } from '../../../core/stepEffects/export.js'
 
 // One reusable export dialog, parameterised by `kind`. It collects a format + a
@@ -81,6 +82,8 @@ const props = defineProps({
   // keeps its own coordinates, 'ok').
   cloudClasses: { type: Array, default: () => [] },
   regionState: { type: String, default: '' },
+  // The points inside the Region by class ({ inside, byClass }), or null when not counted.
+  regionCounts: { type: Object, default: null },
   // A mesh export: the mesh's triangle count, for the Triangles step.
   meshTriangles: { type: Number, default: 0 },
 })
@@ -178,9 +181,18 @@ function toggleClass(value, on) {
 const classLabel = (value) => optional(`view3d.select.class.${value}`) || t('export.points.classN', { n: value })
 const pointsShown = computed(() => props.kind === 'cloud' && (props.cloudClasses.length > 1 || !!props.regionState))
 const regionOn = computed(() => props.regionState === 'ok' && settings.value.insideRegion)
+// What the Points step keeps once the Region cuts the cloud (null when not counted).
+const keptInside = computed(() =>
+  regionOn.value && props.regionCounts ? keptInRegion(props.regionCounts, excludeClasses.value) : null,
+)
 const pointsEffect = computed(() =>
   pointsShown.value
-    ? exportPointsEffect({ classes: props.cloudClasses, excluded: excludeClasses.value, inRegion: regionOn.value })
+    ? exportPointsEffect({
+        classes: props.cloudClasses,
+        excluded: excludeClasses.value,
+        inRegion: regionOn.value,
+        kept: keptInside.value,
+      })
     : '',
 )
 // Triangles (a mesh): reduced for the file when the target is below the mesh's count.
@@ -528,6 +540,7 @@ const runBlocked = computed(
   () =>
     iiifProblem.value ||
     (noClassLeft.value && t('export.points.noClass')) ||
+    (keptInside.value === 0 && t('export.points.regionEmpty')) ||
     (e57Units.value && t('export.cloud.e57Units')) ||
     (numbers.value.valid && gridProblem.value) ||
     (numbers.value.valid

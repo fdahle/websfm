@@ -271,6 +271,9 @@ export default {
     classes: 'Leaves out {n, plural, one {# point} other {# points}} by class.',
     classesAndRegion:
       'Leaves out {n, plural, one {# point} other {# points}} by class, and every point outside the Region.',
+    // After one of the lines above, when the Region is on and the points were counted.
+    kept: '{line} {n, plural, one {# point is} other {# points are}} written.',
+    regionEmpty: 'No point of this cloud that the classes keep is inside the Region',
   },
   cloud: {
     e57Units: 'E57 holds coordinates in metres: untick Georeference, or use a project CRS in metres',

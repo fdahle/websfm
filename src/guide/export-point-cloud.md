@@ -22,5 +22,6 @@ terrain model. The cloud in the project keeps every point.
 ## Only inside the Region
 <!-- param: insideRegion  default: Off -->
 Writes only the points inside the [Region](guide:model-tools) box, to cut away the
-surroundings without making a cropped copy first. An imported cloud keeps its own
+surroundings without making a cropped copy first. The step says how many points that
+leaves, and Run waits when none are inside. An imported cloud keeps its own
 coordinates, so the Region does not cut it.
