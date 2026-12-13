@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { methodsUsed } from './methodsUsed.js'
 import { REFERENCES } from './references.js'
+import { loadLanguage } from '../i18n/index.js'
 
 describe('methodsUsed', () => {
   it('lists only the steps a project reached', () => {
@@ -40,6 +41,28 @@ describe('methodsUsed', () => {
     )
     expect(c.refs).toEqual(['nuth2011', 'xdem2026'])
     expect(methodsUsed({ coregistration: { vertical: true, tilt: 'off' } })[0].refs).toEqual(['xdem2026'])
+  })
+
+  it('words the steps in the report language and cites the same papers', async () => {
+    await loadLanguage('de')
+    const f = {
+      detector: 'sift',
+      matcher: 'lightglue',
+      verifier: 'magsac',
+      sparse: true,
+      dense: true,
+      denseViewSelection: 'acmh',
+      coregistration: { horizontal: true, vertical: true },
+      ortho: { seamline: 'graphcut', colourBalance: true },
+    }
+    const en = methodsUsed(f)
+    const de = methodsUsed(f, 'de')
+    expect(de.map((m) => m.refs)).toEqual(en.map((m) => m.refs))
+    expect(de[0]).toMatchObject({ step: 'Features', method: 'SIFT-Keypoints, RootSIFT-Deskriptoren' })
+    expect(de.find((m) => m.step === 'Orthofoto').method).toBe(
+      'Mosaik: Graph-Cut-Nahtlinien, Belichtungsausgleich je Bild',
+    )
+    expect(de.find((m) => m.step === 'Matching').method).toBe('LightGlue')
   })
 
   it('cites only keys the bibliography has', () => {

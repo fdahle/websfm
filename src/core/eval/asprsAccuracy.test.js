@@ -11,6 +11,7 @@ import {
   ASPRS_MIN_CHECKPOINTS,
 } from './asprsAccuracy.js'
 import { buildReportHtml } from '../products/report.js'
+import { loadLanguage } from '../i18n/index.js'
 
 // n checkpoints whose residuals alternate in sign: mean 0, RMSE = the amplitude.
 const alternating = (n, { dx = 0.03, dy = 0.04, dz = 0.01, sx = 0.019, sy = 0.019, sz = 0.02 } = {}) =>
@@ -187,6 +188,19 @@ describe('asprsDemSection', () => {
     const sec = asprsDemSection(rows, gcps, 'm')
     expect(sec.tiles[1]).toMatchObject({ label: 'Mean error', value: cm(0.05), tone: 'warn' })
     expect(sec.note).toMatch(/vertical shift/)
+  })
+
+  it('is worded in the language the report is exported in, with its decimal sign', async () => {
+    await loadLanguage('de')
+    const { gcps, rows } = setup(30)
+    const sec = asprsDemSection(rows, gcps, 'm', 'de')
+    expect(sec.title).toBe('DEM-Genauigkeit an den Checkpoints (ASPRS 2023, NVA)')
+    expect(sec.tiles[0].value).toBe('3,6 cm')
+    expect(sec.note).toMatch(/erfüllt die Genauigkeitsklasse RMSE_V \(NVA\) Höhe von 3,6 cm/)
+    const few = asprsReportSection(alternating(12), 'm', 'de')
+    expect(few.note).toMatch(/12 Checkpoints, weniger als die 30/)
+    expect(few.rows.map((r) => r.component)).toEqual(['X (Ost)', 'Y (Nord)', 'Lage', 'Höhe', '3D'])
+    expect(asprsLength(0.05676, 'm', 'de')).toBe('5,7 cm')
   })
 
   it('is left out with no checkpoint on the DEM or without a length unit', () => {

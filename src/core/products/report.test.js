@@ -1,7 +1,33 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll } from 'vitest'
 import { buildReportHtml } from './report.js'
+import { loadLanguage } from '../i18n/index.js'
 
 describe('buildReportHtml', () => {
+  beforeAll(() => loadLanguage('de'))
+
+  it('writes its own words, numbers and date in the language it is exported in', () => {
+    const report = {
+      projectName: 'P',
+      date: '2026-07-17T10:00:00Z',
+      health: [{ label: 'x', value: 1, status: 'warn' }],
+      sections: [{ title: 's', chart: { xLabel: 'a', yLabel: 'b', bars: [{ label: '2', value: 12345, pct: 12.5 }] } }],
+    }
+    const de = buildReportHtml({ ...report, lang: 'de' })
+    expect(de).toContain('<html lang="de">')
+    expect(de).toContain('P — Qualitätsbericht')
+    expect(de).toContain('Übersicht')
+    expect(de).toContain('>Warnung<')
+    expect(de).toContain('12.345') // German thousands separator
+    expect(de).toContain('(12,5 %)') // and decimal comma
+    expect(de).toContain('17.07.2026')
+    expect(de).not.toContain('Quality Report')
+    const en = buildReportHtml(report)
+    expect(en).toContain('<html lang="en">')
+    expect(en).toContain('>Warn<')
+    expect(en).toContain('12,345')
+    expect(en).toContain('(12.5 %)')
+  })
+
   it('produces a self-contained document with no external assets', () => {
     const html = buildReportHtml({
       projectName: 'Antarctica-72',

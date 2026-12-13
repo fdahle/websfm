@@ -330,7 +330,7 @@ test('the exported Quality Report shows the DEM preview and the run strip', asyn
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await createProject(page)
-  const html = await page.evaluate(async () => {
+  const reports = await page.evaluate(async () => {
     const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
     const { useQualityReport } = await import('/src/composables/useQualityReport.js')
     const canvas = new OffscreenCanvas(1600, 800)
@@ -355,8 +355,12 @@ test('the exported Quality Report shows the DEM preview and the run strip', asyn
       createdAt: 1,
       previewBlob,
     }
-    return useQualityReport().buildExportReport('Report test')
+    const { loadLanguage } = await import('/src/core/i18n/index.js')
+    await loadLanguage('de')
+    const report = useQualityReport()
+    return [await report.buildExportReport('Report test'), await report.buildExportReport('Report test', 'de')]
   })
+  const [html, de] = reports
   const img = html.match(/<img src="(data:image\/jpeg;base64,[^"]+)" alt="DEM &quot;Main DEM&quot;"/)
   expect(img).not.toBeNull()
   // Scaled to at most 900 px a side, so a few KB here, never the full preview.
@@ -369,6 +373,14 @@ test('the exported Quality Report shows the DEM preview and the run strip', asyn
   expect(html).toContain('<h2>Runs</h2>')
   expect(html).toContain('size=4×4 px · gsd=0.05')
   expect(html).not.toMatch(/<script/i)
+  // The same report in German (Report language beside Export): its own words, numbers
+  // with a decimal comma; the recorded settings as they are.
+  expect(de).toContain('<html lang="de">')
+  expect(de).toContain('Report test — Qualitätsbericht')
+  expect(de).toContain('<h2>Läufe</h2>')
+  expect(de).toContain('alt="DEM „Main DEM“"')
+  expect(de).toContain('size=4×4 px · gsd=0,05')
+  expect(de).not.toContain('<h2>Runs</h2>')
   expect(errors).toEqual([])
 })
 

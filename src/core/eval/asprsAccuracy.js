@@ -16,6 +16,10 @@
 //   the target RMSE, and treats a residual over 3 × the target RMSE in any axis as a
 //   blunder. Without a target, the measured RMSE stands in for it here (said so in the
 //   report).
+//
+// The report sections are worded in the language the report is exported in.
+import { msg } from '../i18n/msg.js'
+import { reportText } from '../products/reportText.js'
 
 export const ASPRS_MIN_CHECKPOINTS = 30
 export const ASPRS_MEAN_ERROR_SHARE = 0.25
@@ -107,28 +111,31 @@ export function asprsAccuracy(checks = []) {
 // The accuracy statement for the report, worded only as strongly as the test allows:
 // the standard's "tested to meet" sentence needs ≥ 30 checkpoints and their declared
 // survey accuracy; otherwise the figures are reported as measured. `fmt(v)` formats a
-// length in the report's unit ("5.4 cm"). → string[] (one sentence per component).
-export function asprsStatement(a, fmt) {
+// length in the report's unit ("5.4 cm"), `lang` the report's language, `nva` names the
+// vertical figure as the DEM's NVA. → string[] (one sentence per component).
+export function asprsStatement(a, fmt, lang = 'en', { nva = false } = {}) {
+  const { say } = reportText(lang)
   const out = []
   const part = (label, cls, ok, n, declared) => {
     if (cls == null) return
     if (ok && declared) {
-      out.push(
-        `This data set was tested to meet the ASPRS Positional Accuracy Standards for Digital ` +
-          `Geospatial Data, Edition 2 (2023) for a ${fmt(cls)} ${label} positional accuracy class.`,
-      )
+      out.push(say(msg('qualityExport.asprs.meets', { value: fmt(cls), label })))
     } else {
       const why = [
-        !ok
-          ? `${n} checkpoint${n === 1 ? '' : 's'}, fewer than the ${ASPRS_MIN_CHECKPOINTS} the standard asks for`
-          : null,
-        !declared ? 'the checkpoints declare no survey accuracy, so RMSE₂ is left out' : null,
+        !ok ? say(msg('qualityExport.asprs.fewPoints', { n, min: ASPRS_MIN_CHECKPOINTS })) : null,
+        !declared ? say(msg('qualityExport.asprs.noSurvey')) : null,
       ].filter(Boolean)
-      out.push(`${label}: ${fmt(cls)} at the checkpoints (${why.join('; ')}), not a compliant ASPRS statement.`)
+      out.push(say(msg('qualityExport.asprs.notCompliant', { label, value: fmt(cls), why: why.join('; ') })))
     }
   }
-  part('RMSE_H horizontal', a.h.product, a.enoughPoints.h, a.nH, a.surveyDeclared.h)
-  part('RMSE_V vertical', a.v.product, a.enoughPoints.v, a.nV, a.surveyDeclared.v)
+  part(say(msg('qualityExport.asprs.labelH')), a.h.product, a.enoughPoints.h, a.nH, a.surveyDeclared.h)
+  part(
+    say(msg(nva ? 'qualityExport.asprs.labelVNva' : 'qualityExport.asprs.labelV')),
+    a.v.product,
+    a.enoughPoints.v,
+    a.nV,
+    a.surveyDeclared.v,
+  )
   return out
 }
 
@@ -158,19 +165,23 @@ export function checkpointResiduals(rows = [], gcps = []) {
 // Whether a CRS unit is a length the standard's figures can be stated in.
 export const asprsUnitOk = (unit) => unit === 'm' || unit === 'ft' || unit === 'US-ft'
 
-// A length in the report's unit: centimetres for a metre CRS, else the CRS's foot.
-export function asprsLength(v, unit) {
+// A length in the report's unit: centimetres for a metre CRS, else the CRS's foot, with
+// the decimal sign of `lang`.
+export function asprsLength(v, unit, lang = 'en') {
   if (v == null) return '—'
-  return unit === 'm' ? `${(v * 100).toFixed(1)} cm` : `${v.toFixed(3)} ${unit}`
+  const { num } = reportText(lang)
+  return unit === 'm' ? `${num(v * 100, 1)} cm` : `${num(v, 3)} ${unit}`
 }
 
 // The Quality Report export's section (core/products/report.js shape) for checkpoints
 // `checks` (checkpointResiduals) in CRS unit `unit`; null without checkpoints or without a
-// linear unit (the standard's figures are lengths).
-export function asprsReportSection(checks, unit) {
+// linear unit (the standard's figures are lengths). `lang`: the report's language.
+export function asprsReportSection(checks, unit, lang = 'en') {
   if (!checks.length || !asprsUnitOk(unit)) return null
   const a = asprsAccuracy(checks)
-  const len = (v) => asprsLength(v, unit)
+  const { say } = reportText(lang)
+  const S = (key, p) => say(msg(`qualityExport.asprs.${key}`, p))
+  const len = (v) => asprsLength(v, unit, lang)
   const row = (component, n, st, fit, survey, product) => ({
     component,
     n,
@@ -180,51 +191,40 @@ export function asprsReportSection(checks, unit) {
     survey: len(survey),
     rmse: len(product),
   })
-  const notes = [
-    ...asprsStatement(a, len),
-    'Residuals are the checkpoints triangulated in the adjusted model minus their surveyed ' +
-      "coordinates: the accuracy of the photogrammetric adjustment. RMSE₂ is the checkpoints' " +
-      'own survey accuracy, from their declared 1σ; RMSE = √(RMSE₁² + RMSE₂²).',
-  ]
+  const notes = [...asprsStatement(a, len, lang), S('residuals')]
   const axisName = { x: 'X', y: 'Y', z: 'Z' }
-  if (a.meanErrorFlags.length)
-    notes.push(
-      `Mean error over 25 % of the RMSE in ${a.meanErrorFlags.map((k) => axisName[k]).join(', ')}: ` +
-        'a systematic shift the standard asks to remove first (it recommends under 25 % of the target RMSE).',
-    )
+  if (a.meanErrorFlags.length) notes.push(S('meanShift', { axes: a.meanErrorFlags.map((k) => axisName[k]).join(', ') }))
   if (a.blunders.length)
     notes.push(
-      'Over 3 × the RMSE (blunders by the standard): ' +
-        a.blunders.map((b) => `${b.name} ${axisName[b.axis]} ${len(b.value)}`).join(', ') +
-        '.',
+      S('blunders', { list: a.blunders.map((b) => `${b.name} ${axisName[b.axis]} ${len(b.value)}`).join(', ') }),
     )
   return {
-    title: 'Accuracy at the checkpoints (ASPRS 2023)',
+    title: S('title'),
     tiles: [
       { label: 'RMSE_H', value: len(a.h.product) },
       { label: 'RMSE_V', value: len(a.v.product) },
       { label: 'RMSE_3D', value: len(a.d3.product) },
       {
-        label: 'Checkpoints',
+        label: S('checkpoints'),
         value: String(a.nH),
         tone: a.enoughPoints.h ? undefined : 'warn',
-        hint: a.enoughPoints.h ? undefined : 'The standard asks for at least 30',
+        hint: a.enoughPoints.h ? undefined : S('fewHint', { n: ASPRS_MIN_CHECKPOINTS }),
       },
     ],
     columns: [
-      { key: 'component', label: 'Component' },
+      { key: 'component', label: S('component') },
       { key: 'n', label: 'n', align: 'right' },
-      { key: 'mean', label: 'Mean error', align: 'right' },
-      { key: 'sd', label: 'Std dev', align: 'right' },
-      { key: 'fit', label: 'RMSE₁ (fit)', align: 'right' },
-      { key: 'survey', label: 'RMSE₂ (survey)', align: 'right' },
+      { key: 'mean', label: S('mean'), align: 'right' },
+      { key: 'sd', label: S('sd'), align: 'right' },
+      { key: 'fit', label: S('fit'), align: 'right' },
+      { key: 'survey', label: S('survey'), align: 'right' },
       { key: 'rmse', label: 'RMSE', align: 'right' },
     ],
     rows: [
-      row('X (east)', a.nH, a.x, a.x.rmse, null, null),
-      row('Y (north)', a.nH, a.y, a.y.rmse, null, null),
-      row('Horizontal', a.nH, null, a.h.fit, a.h.survey, a.h.product),
-      row('Vertical', a.nV, a.z, a.v.fit, a.v.survey, a.v.product),
+      row(S('x'), a.nH, a.x, a.x.rmse, null, null),
+      row(S('y'), a.nH, a.y, a.y.rmse, null, null),
+      row(S('horizontal'), a.nH, null, a.h.fit, a.h.survey, a.h.product),
+      row(S('vertical'), a.nV, a.z, a.v.fit, a.v.survey, a.v.product),
       row('3D', Math.min(a.nH, a.nV), null, a.d3.fit, null, a.d3.product),
     ],
     note: notes.join(' '),
@@ -253,53 +253,43 @@ export function demCheckpointResiduals(demRows = [], gcps = []) {
 // the standard's non-vegetated vertical accuracy (NVA), which Edition 2 tests on
 // checkpoints in open ground. Unlike the adjustment's section, this checks the product: the
 // DEM a user exports. null without a checkpoint on the DEM or without a linear unit.
-export function asprsDemSection(demRows, gcps, unit) {
+// `lang`: the report's language.
+export function asprsDemSection(demRows, gcps, unit, lang = 'en') {
   const { checks, off } = demCheckpointResiduals(demRows, gcps)
   if (!checks.length || !asprsUnitOk(unit)) return null
   const a = asprsAccuracy(checks)
-  const len = (v) => asprsLength(v, unit)
-  const notes = [
-    ...asprsStatement(a, len).map((s) => s.replace('RMSE_V vertical', 'RMSE_V (NVA) vertical')),
-    "Residuals are the DEM's height at each checkpoint (bilinear) minus its surveyed height: " +
-      'the accuracy of the elevation product itself. The standard tests NVA on checkpoints in ' +
-      'open, non-vegetated ground; a checkpoint under vegetation or on a structure measures ' +
-      'something else.',
-  ]
-  if (off) notes.push(`${off} checkpoint${off === 1 ? '' : 's'} outside the DEM or on a gap, left out.`)
-  if (a.meanErrorFlags.includes('z'))
-    notes.push(
-      'Mean error over 25 % of the RMSE: a vertical shift between the DEM and the checkpoints ' +
-        'the standard asks to remove first.',
-    )
+  const { say } = reportText(lang)
+  const S = (key, p) => say(msg(`qualityExport.asprs.${key}`, p))
+  const len = (v) => asprsLength(v, unit, lang)
+  const notes = [...asprsStatement(a, len, lang, { nva: true }), S('demResiduals')]
+  if (off) notes.push(S('off', { n: off }))
+  if (a.meanErrorFlags.includes('z')) notes.push(S('demMeanShift'))
   const bl = a.blunders.filter((b) => b.axis === 'z')
-  if (bl.length)
-    notes.push(
-      'Over 3 × the RMSE (blunders by the standard): ' + bl.map((b) => `${b.name} ${len(b.value)}`).join(', ') + '.',
-    )
+  if (bl.length) notes.push(S('blunders', { list: bl.map((b) => `${b.name} ${len(b.value)}`).join(', ') }))
   return {
-    title: 'DEM accuracy at the checkpoints (ASPRS 2023, NVA)',
+    title: S('demTitle'),
     tiles: [
       { label: 'RMSE_V (NVA)', value: len(a.v.product) },
-      { label: 'Mean error', value: len(a.z.mean), tone: a.meanErrorFlags.includes('z') ? 'warn' : undefined },
+      { label: S('mean'), value: len(a.z.mean), tone: a.meanErrorFlags.includes('z') ? 'warn' : undefined },
       {
-        label: 'Checkpoints',
+        label: S('checkpoints'),
         value: String(a.nV),
         tone: a.enoughPoints.v ? undefined : 'warn',
-        hint: a.enoughPoints.v ? undefined : 'The standard asks for at least 30',
+        hint: a.enoughPoints.v ? undefined : S('fewHint', { n: ASPRS_MIN_CHECKPOINTS }),
       },
     ],
     columns: [
-      { key: 'component', label: 'Component' },
+      { key: 'component', label: S('component') },
       { key: 'n', label: 'n', align: 'right' },
-      { key: 'mean', label: 'Mean error', align: 'right' },
-      { key: 'sd', label: 'Std dev', align: 'right' },
-      { key: 'fit', label: 'RMSE₁ (DEM)', align: 'right' },
-      { key: 'survey', label: 'RMSE₂ (survey)', align: 'right' },
+      { key: 'mean', label: S('mean'), align: 'right' },
+      { key: 'sd', label: S('sd'), align: 'right' },
+      { key: 'fit', label: S('fitDem'), align: 'right' },
+      { key: 'survey', label: S('survey'), align: 'right' },
       { key: 'rmse', label: 'RMSE', align: 'right' },
     ],
     rows: [
       {
-        component: 'Vertical (NVA)',
+        component: S('verticalNva'),
         n: a.nV,
         mean: len(a.z.mean),
         sd: len(a.z.sd),

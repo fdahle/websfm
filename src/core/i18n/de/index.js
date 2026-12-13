@@ -55,6 +55,7 @@ import projectSettings from './projectSettings.js'
 import sensorTable from './sensorTable.js'
 import stoppedRun from './stoppedRun.js'
 import quality from './quality.js'
+import qualityExport from './qualityExport.js'
 import readText from './readText.js'
 import rebuild from './rebuild.js'
 import reflectance from './reflectance.js'
@@ -164,6 +165,7 @@ export default {
   sensorTable,
   stoppedRun,
   quality,
+  qualityExport,
   readText,
   rebuild,
   reflectance,

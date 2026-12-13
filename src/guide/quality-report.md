@@ -113,6 +113,11 @@ Export produces a self-contained HTML report with no external assets or scripts.
 it in a browser and print to PDF if needed. It captures the current state, so export it
 after the final reconstruction and alignment.
 
+**Report language**, beside Export, sets the language the report is written in, with
+that language's numbers and dates. It starts as English, whatever the interface
+language, since a report is often handed to people who read another; the choice is
+kept for the next export. Names, settings and symbols stay as they are.
+
 Under **Runs** it lists each stage the project ran, with the settings it last ran with
 and its wall time where the run recorded one (for Detect Features, the last run's, with
 how many photos it covered when that is fewer than all). The sparse section has a chart of the tie

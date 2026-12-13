@@ -6,17 +6,21 @@
 //
 // report: {
 //   projectName, date (ISO string), crsUnit,
+//   lang?,   // the language it is written in (core/products/reportText.js), default English
 //   health: [{ label, value, unit, status, hint }],   // projectHealth rows
 //   sections: [{
 //     title,
 //     tiles?:   [{ label, value, unit, tone, hint }],
 //     columns?: [{ key, label, align, small }],   // small: a long text cell in a smaller type
 //     rows?:    [ { <key>: string|number } ],          // pre-formatted cells
-//     chart?:   { xLabel, yLabel, bars: [{ label, value, pct? }] },   // inline SVG bars
+//     chart?:   { xLabel, yLabel, caption?, bars: [{ label, value, pct? }] },   // inline SVG bars
 //     figures?: [{ src, caption }],   // src a data:image/png|jpeg|webp URL; others are dropped
 //     note?: string,
 //   }],
 // }
+
+import { msg } from '../i18n/msg.js'
+import { reportText } from './reportText.js'
 
 function esc(s) {
   return String(s ?? '').replace(
@@ -25,23 +29,24 @@ function esc(s) {
   )
 }
 
-const STATUS_LABEL = { ok: 'OK', warn: 'Warn', bad: 'Bad', missing: 'n/a' }
+const STATUSES = ['ok', 'warn', 'bad', 'missing']
 
-function healthTable(rows) {
+function healthTable(rows, T) {
   if (!rows?.length) return ''
+  const statusLabel = (st) => (STATUSES.includes(st) ? T.say(msg(`qualityExport.statusLabel.${st}`)) : st)
   const body = rows
     .map(
       (r) => `
     <tr class="st-${esc(r.status)}">
       <td><span class="dot"></span>${esc(r.label)}</td>
       <td class="num">${r.value == null ? '—' : esc(r.value)}${r.unit ? ' ' + esc(r.unit) : ''}</td>
-      <td class="tag">${esc(STATUS_LABEL[r.status] ?? r.status)}</td>
+      <td class="tag">${esc(statusLabel(r.status))}</td>
       <td class="hint">${esc(r.hint || '')}</td>
     </tr>`,
     )
     .join('')
   return `<table class="health"><thead><tr>
-    <th>Metric</th><th class="num">Value</th><th>Status</th><th>Note</th>
+    <th>${esc(T.say(msg('qualityExport.metric')))}</th><th class="num">${esc(T.say(msg('qualityExport.value')))}</th><th>${esc(T.say(msg('qualityExport.status')))}</th><th>${esc(T.say(msg('qualityExport.note')))}</th>
   </tr></thead><tbody>${body}</tbody></table>`
 }
 
@@ -78,7 +83,7 @@ function dataTable(columns, rows) {
 
 // A bar chart as inline SVG (the document has no scripts and loads nothing): one bar
 // per bin, its count above it, the bin's label under it.
-function barChart(chart) {
+function barChart(chart, T) {
   const bars = chart?.bars ?? []
   if (!bars.length) return ''
   const max = Math.max(...bars.map((b) => b.value), 0)
@@ -96,18 +101,19 @@ function barChart(chart) {
       const h = Math.max(b.value > 0 ? 1 : 0, (b.value / max) * plotH)
       const x = left + i * slot + (slot - bw) / 2
       const y = top + plotH - h
-      const pct = Number.isFinite(b.pct) ? ` (${b.pct.toFixed(1)} %)` : ''
-      return `<g><title>${esc(b.label)}: ${esc(b.value.toLocaleString('en'))}${esc(pct)}</title>
+      const pct = Number.isFinite(b.pct) ? ` (${T.num(b.pct, 1)} %)` : ''
+      return `<g><title>${esc(b.label)}: ${esc(T.int(b.value))}${esc(pct)}</title>
       <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="#4a7fc1"/>
-      <text x="${(x + bw / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" class="bv">${esc(b.value.toLocaleString('en'))}</text>
+      <text x="${(x + bw / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" class="bv">${esc(T.int(b.value))}</text>
       <text x="${(x + bw / 2).toFixed(1)}" y="${(top + plotH + 14).toFixed(1)}" text-anchor="middle" class="bl">${esc(b.label)}</text></g>`
     })
     .join('')
-  return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(chart.yLabel)} by ${esc(chart.xLabel)}">
+  const caption = chart.caption ?? `${chart.yLabel} by ${chart.xLabel.toLowerCase()}`
+  return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(caption)}">
     <line x1="${left}" x2="${W - left}" y1="${top + plotH}" y2="${top + plotH}" stroke="#bbb"/>
     ${cells}
     <text x="${W / 2}" y="${H - 4}" text-anchor="middle" class="ax">${esc(chart.xLabel)}</text>
-  </svg><figcaption>${esc(chart.yLabel)} by ${esc(chart.xLabel.toLowerCase())}</figcaption></figure>`
+  </svg><figcaption>${esc(caption)}</figcaption></figure>`
 }
 
 // Embedded images: only data URLs of raster images, so the file stays self-contained
@@ -123,11 +129,11 @@ function figures(list) {
     .join('')}</div>`
 }
 
-function section(s) {
+function section(s, T) {
   return `<section>
     <h2>${esc(s.title)}</h2>
     ${tiles(s.tiles)}
-    ${barChart(s.chart)}
+    ${barChart(s.chart, T)}
     ${figures(s.figures)}
     ${dataTable(s.columns, s.rows)}
     ${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}
@@ -170,18 +176,23 @@ const STYLE = `
 `
 
 export function buildReportHtml(report = {}) {
-  const name = report.projectName || 'Project'
+  const T = reportText(report.lang || 'en')
+  const name = report.projectName || T.say(msg('qualityExport.untitled'))
   const date = report.date ? new Date(report.date) : new Date()
-  const sections = (report.sections || []).map(section).join('\n')
+  const title = T.say(msg('qualityExport.title', { name }))
+  const generated = T.say(
+    msg('qualityExport.generated', { date: date.toLocaleString(T.lang, { dateStyle: 'medium', timeStyle: 'short' }) }),
+  )
+  const sections = (report.sections || []).map((s) => section(s, T)).join('\n')
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="${esc(T.lang)}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(name)} — Quality Report</title>
+<title>${esc(title)}</title>
 <style>${STYLE}</style></head>
 <body>
-  <h1>${esc(name)} — Quality Report</h1>
-  <p class="sub">Generated ${esc(date.toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' }))} · WebSfM</p>
-  <section><h2>Overview</h2>${healthTable(report.health)}</section>
+  <h1>${esc(title)}</h1>
+  <p class="sub">${esc(generated)}</p>
+  <section><h2>${esc(T.say(msg('qualityExport.overview')))}</h2>${healthTable(report.health, T)}</section>
   ${sections}
 </body></html>`
 }

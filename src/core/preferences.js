@@ -34,6 +34,7 @@ export const STORED_KEYS = {
   'viewer3dTurntableSeconds': 'portable',
   'websfm.images.groupBy': 'portable',
   'whatsNewMode': 'portable',
+  'websfm.qualityReport.language': 'portable',
   'websfm.assistant.provider': 'portable',
   'websfm.assistant.model': 'portable',
   'websfm.assistant.models': 'portable',

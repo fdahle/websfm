@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 import { useMatchesStore } from '../../../stores/useMatchesStore.js'
 import { useProjectsStore } from '../../../stores/useProjectsStore.js'
@@ -16,6 +16,8 @@ import EvalDenseSection from './EvalDenseSection.vue'
 import EvalCoverageSection from './EvalCoverageSection.vue'
 import EvalProductsSection from './EvalProductsSection.vue'
 import { useI18n } from '../../../composables/useI18n.js'
+import { LANGUAGES, loadLanguage } from '../../../core/i18n/index.js'
+import { prefGet, prefSet } from '../../../utils/localPrefs.js'
 
 // The Quality Report hub (PLAN-eval-quality-hub WS0): one wide modal, a left section
 // nav, an Overview landing page, and the eight former eval modals folded into section
@@ -77,11 +79,20 @@ function go(id) {
   active.value = id
 }
 
+// The exported report's language: English unless the user picks another (a report is
+// often handed on to people who do not share the interface language), remembered here.
+const REPORT_LANG_KEY = 'websfm.qualityReport.language'
+const storedLang = prefGet(REPORT_LANG_KEY)
+const reportLang = ref(LANGUAGES.some((l) => l.id === storedLang) ? storedLang : 'en')
+watch(reportLang, (v) => prefSet(REPORT_LANG_KEY, v))
+
 const exporting = ref(false)
 async function onExport() {
   exporting.value = true
   try {
-    const html = await buildExportReport(projects.currentProjectName || 'Project')
+    const lang = reportLang.value
+    await loadLanguage(lang)
+    const html = await buildExportReport(projects.currentProjectName, lang)
     const blob = new Blob([html], { type: 'text/html' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -89,7 +100,7 @@ async function onExport() {
     a.download = `${(projects.currentProjectName || 'project').replace(/\s+/g, '_')}_quality_report.html`
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 2000)
-    log('Exported quality report (HTML)', 'success', 'Evaluate')
+    log(`Exported quality report (HTML, ${lang})`, 'success', 'Evaluate')
   } catch (err) {
     log(`Quality report export failed: ${err?.message ?? err}`, 'error', 'Evaluate')
   } finally {
@@ -132,6 +143,12 @@ async function onExport() {
     </div>
 
     <template #footer>
+      <label class="report-lang" :title="t('qualityExport.languageTitle')">
+        {{ t('qualityExport.language') }}
+        <select v-model="reportLang" class="field-select">
+          <option v-for="l in LANGUAGES" :key="l.id" :value="l.id">{{ l.label }}</option>
+        </select>
+      </label>
       <button
         class="btn"
         :disabled="exporting"
@@ -146,6 +163,13 @@ async function onExport() {
 </template>
 
 <style scoped>
+.report-lang {
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
 .qbody {
   flex: 1;
   display: flex;

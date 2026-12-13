@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { runStripRows, trackLengthChart, formatDuration, settingsText } from './reportExtras.js'
+import { loadLanguage } from '../i18n/index.js'
 
 describe('formatDuration', () => {
   it('reads as seconds, minutes or hours', () => {
@@ -8,6 +9,32 @@ describe('formatDuration', () => {
     expect(formatDuration(3_720_000)).toBe('1 h 02 min')
     expect(formatDuration(null)).toBe('—')
     expect(formatDuration(NaN)).toBe('—')
+  })
+  it('takes the decimal sign of the report language', async () => {
+    await loadLanguage('de')
+    expect(formatDuration(12_345, 'de')).toBe('12,3 s')
+  })
+})
+
+describe('in another language', () => {
+  it('names the stages by their commands there, and keeps the settings as recorded', async () => {
+    await loadLanguage('de')
+    const rows = runStripRows(
+      {
+        detect: { detector: 'sift', mixed: true },
+        detectRun: { wallMs: 1000, images: 1 },
+        detected: 3,
+        dem: { width: 10, height: 10, gsd: 0.05 },
+      },
+      'de',
+    )
+    expect(rows.map((r) => r.stage)).toEqual(['Features erkennen', 'DEM'])
+    expect(rows[0].settings).toBe('detector=sift (Fotos mit unterschiedlichen Einstellungen erkannt)')
+    expect(rows[0].time).toBe('1,0 s (letzter Lauf: 1 Foto)')
+    expect(rows[1].settings).toBe('size=10×10 px · gsd=0,05')
+    expect(trackLengthChart([{ views: 2, count: 5, pct: 100 }], 'de').caption).toBe(
+      'Verknüpfungspunkte nach Fotos je Verknüpfungspunkt',
+    )
   })
 })
 

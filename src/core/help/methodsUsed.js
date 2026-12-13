@@ -3,10 +3,13 @@
 // composable (useQualityReport.js) reads the project's state into the flags below.
 //
 // Each step names what WebSfM ran and the keys of core/help/references.js it follows;
-// a step the project has not reached is left out.
+// a step the project has not reached is left out. The words are in the language the
+// report is exported in (`lang`, English by default); a method's own name stays as published.
+import { msg } from '../i18n/msg.js'
+import { render } from '../i18n/index.js'
 
 const DETECTORS = {
-  sift: { method: 'SIFT keypoints, RootSIFT descriptors', refs: ['lowe2004', 'arandjelovic2012'] },
+  sift: { method: msg('qualityExport.method.sift'), refs: ['lowe2004', 'arandjelovic2012'] },
   superpoint: { method: 'SuperPoint', refs: ['detone2018'] },
   disk: { method: 'DISK', refs: ['tyszkiewicz2020'] },
   aliked: { method: 'ALIKED', refs: ['zhao2023'] },
@@ -22,144 +25,90 @@ const DETECTORS = {
  *   ortho?: { blend?: string, seamline?: string, seamBlend?: string, colourBalance?: boolean }|null,
  *   groundClassified?: boolean, aboveGroundClassified?: boolean,
  * }} f
+ * @param {string} [lang] the report's language
  * @returns {{ step: string, method: string, refs: string[] }[]}
  */
-export function methodsUsed(f = {}) {
+export function methodsUsed(f = {}, lang = 'en') {
+  const say = (key, p) => render(msg(`qualityExport.method.${key}`, p), lang)
   const out = []
+  const push = (step, method, refs) =>
+    out.push({ step: render(msg(`qualityExport.step.${step}`), lang), method: render(method, lang), refs })
   const det = DETECTORS[f.detector]
-  if (det) out.push({ step: 'Features', ...det })
-  if (f.pairing === 'retrieval') {
-    out.push({
-      step: 'Pair selection',
-      method: 'Image retrieval: VLAD with intra-normalisation, on a codebook learned from the project',
-      refs: ['jegou2010', 'arandjelovic2013'],
-    })
-  }
+  if (det) push('features', det.method, det.refs)
+  if (f.pairing === 'retrieval') push('pairs', say('retrieval'), ['jegou2010', 'arandjelovic2013'])
   if (f.matcher) {
     const lg = f.matcher === 'lightglue'
-    out.push({
-      step: 'Matching',
-      method: lg ? 'LightGlue' : 'Nearest-neighbour matching with the ratio test',
-      refs: lg ? ['lindenberger2023'] : ['lowe2004'],
-    })
-    out.push({
-      step: 'Verification',
-      method:
-        f.verifier === 'magsac'
-          ? 'MAGSAC++ on the fundamental matrix (normalised eight-point)'
-          : 'RANSAC on the fundamental matrix (normalised eight-point)',
-      refs: f.verifier === 'magsac' ? ['barath2020', 'hartley1997'] : ['fischler1981', 'hartley1997'],
-    })
+    push('matching', lg ? 'LightGlue' : say('nn'), lg ? ['lindenberger2023'] : ['lowe2004'])
+    const magsac = f.verifier === 'magsac'
+    push(
+      'verification',
+      say(magsac ? 'magsac' : 'ransac'),
+      magsac ? ['barath2020', 'hartley1997'] : ['fischler1981', 'hartley1997'],
+    )
   }
   if (f.sparse) {
-    out.push({
-      step: 'Structure from motion',
-      method:
-        'Incremental SfM: five-point initial pair, P3P registration, bundle adjustment ' +
-        '(Levenberg–Marquardt, Schur complement, preconditioned conjugate gradients)',
-      refs: [
-        'schonberger2016',
-        'nister2004',
-        'stewenius2006',
-        'persson2018',
-        'triggs2000',
-        'agarwal2010',
-        'hartley2004',
-      ],
-    })
-    out.push({
-      step: 'Lens model',
-      method: f.fisheye ? 'Kannala–Brandt fisheye' : 'Brown–Conrady radial and tangential distortion',
-      refs: [f.fisheye ? 'kannala2006' : 'brown1966'],
-    })
+    push('sfm', say('sfm'), [
+      'schonberger2016',
+      'nister2004',
+      'stewenius2006',
+      'persson2018',
+      'triggs2000',
+      'agarwal2010',
+      'hartley2004',
+    ])
+    push('lens', say(f.fisheye ? 'fisheye' : 'brown'), [f.fisheye ? 'kannala2006' : 'brown1966'])
   }
-  if (f.rollingShutter)
-    out.push({
-      step: 'Rolling shutter',
-      method: 'Readout time per camera group in bundle adjustment, camera motion from the capture times',
-      refs: ['vautherin2016'],
-    })
-  if (f.demHold)
-    out.push({
-      step: 'Reference DEM hold',
-      method: 'Tie points over stable ground held to a reference DEM along the vertical in bundle adjustment',
-      refs: [],
-    })
-  if (f.georef)
-    out.push({ step: 'Georeferencing', method: 'Similarity from control (unit quaternions)', refs: ['horn1987'] })
+  if (f.rollingShutter) push('rollingShutter', say('rollingShutter'), ['vautherin2016'])
+  if (f.demHold) push('demHold', say('demHold'), [])
+  if (f.georef) push('georef', say('georef'), ['horn1987'])
   if (f.dense) {
     const acmh = f.denseViewSelection === 'acmh'
-    out.push({
-      step: 'Depth maps and fusion',
-      method:
-        'Slanted-plane PatchMatch with bilateral-weighted NCC, ' +
-        (acmh
-          ? 'adaptive checkerboard sampling and multi-hypothesis joint view selection (ACMH), '
-          : 'checkerboard propagation, ') +
-        (f.densePlanarPrior ? 'planar priors from triangulated support points (ACMP), ' : '') +
-        (f.denseGeomPass ? 'a geometric-consistency pass, ' : '') +
-        'cross-view geometric filtering and fusion',
-      refs: [
-        'bleyer2011',
-        'galliani2015',
-        'schonberger2016b',
-        ...(acmh ? ['xu2019'] : []),
-        ...(f.densePlanarPrior ? ['xu2020'] : []),
-      ],
-    })
+    const parts =
+      say(acmh ? 'acmh' : 'checkerboard') +
+      (f.densePlanarPrior ? say('planar') : '') +
+      (f.denseGeomPass ? say('geomPass') : '')
+    push('dense', say('dense', { parts }), [
+      'bleyer2011',
+      'galliani2015',
+      'schonberger2016b',
+      ...(acmh ? ['xu2019'] : []),
+      ...(f.densePlanarPrior ? ['xu2020'] : []),
+    ])
   }
-  if (f.groundClassified)
-    out.push({ step: 'Ground classification', method: 'Cloth simulation filter', refs: ['zhang2016'] })
-  if (f.aboveGroundClassified)
-    out.push({
-      step: 'Point classes',
-      method: 'Buildings and vegetation from neighbourhood covariance features and excess green',
-      refs: ['weinmann2015', 'woebbecke1995'],
-    })
-  if (f.mesh) out.push({ step: 'Mesh', method: 'Screened Poisson surface reconstruction', refs: ['kazhdan2013'] })
-  if (f.textured) {
-    out.push({
-      step: 'Texture',
-      method: 'View selection by a Markov random field, global seam levelling',
-      refs: ['waechter2014'],
-    })
-  }
-  if (f.dem && f.demFill === 'idw') {
-    out.push({ step: 'DEM', method: 'Gaps filled by inverse-distance weighting', refs: ['shepard1968'] })
-  }
+  if (f.groundClassified) push('ground', say('csf'), ['zhang2016'])
+  if (f.aboveGroundClassified) push('classes', say('classes'), ['weinmann2015', 'woebbecke1995'])
+  if (f.mesh) push('mesh', say('poisson'), ['kazhdan2013'])
+  if (f.textured) push('texture', say('texture'), ['waechter2014'])
+  if (f.dem && f.demFill === 'idw') push('dem', say('idw'), ['shepard1968'])
   if (f.coregistration) {
     const c = f.coregistration
     const parts = [
-      c.horizontal && 'horizontal shift (Nuth & Kääb)',
-      c.vertical && 'vertical shift',
-      c.tilt && c.tilt !== 'off' && (c.tilt === 'plane' ? 'tilt plane' : 'quadratic surface'),
+      c.horizontal && say('coregH'),
+      c.vertical && say('coregV'),
+      c.tilt && c.tilt !== 'off' && say(c.tilt === 'plane' ? 'tiltPlane' : 'tiltQuad'),
     ].filter(Boolean)
-    out.push({
-      step: 'DEM co-registration',
-      method: `To a reference DEM on stable ground, as xDEM chains them: ${parts.join(', ')}`,
-      refs: [...(c.horizontal ? ['nuth2011'] : []), 'xdem2026'],
-    })
+    push('coreg', say('coreg', { parts: parts.join(', ') }), [...(c.horizontal ? ['nuth2011'] : []), 'xdem2026'])
   }
   if (f.ortho) {
     const o = f.ortho
     if (o.blend && o.blend !== 'mosaic') {
-      out.push({ step: 'Orthophoto', method: `Photos blended per pixel (${o.blend})`, refs: [] })
+      push('ortho', say('blend', { blend: o.blend }), [])
     } else {
       const parts = [],
         refs = []
       if (o.seamline === 'graphcut') {
-        parts.push('graph-cut seamlines')
+        parts.push(say('graphcut'))
         refs.push('boykov2001', 'boykov2004')
-      } else if (o.seamline) parts.push(`${o.seamline} seamlines`)
+      } else if (o.seamline) parts.push(say('seamlines', { name: o.seamline }))
       if (o.colourBalance) {
-        parts.push('per-image exposure gains')
+        parts.push(say('gains'))
         refs.push('brown2007')
       }
       if (o.seamBlend === 'multiband') {
-        parts.push('multiband blending')
+        parts.push(say('multiband'))
         refs.push('burt1983')
-      } else if (o.seamBlend) parts.push(`${o.seamBlend} seams`)
-      out.push({ step: 'Orthophoto', method: `Mosaic: ${parts.join(', ') || 'one photo per area'}`, refs })
+      } else if (o.seamBlend) parts.push(say('seams', { name: o.seamBlend }))
+      push('ortho', say('mosaic', { parts: parts.join(', ') || say('mosaicPlain') }), refs)
     }
   }
   return out

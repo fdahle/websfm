@@ -178,8 +178,8 @@ const gcpTiles = computed(() => {
           {
             label: t('evalAccuracy.tile.asprs'),
             value: pair(
-              asprsLength(asprs.value.h.product, crsUnit.value),
-              asprsLength(asprs.value.v.product, crsUnit.value),
+              asprsLength(asprs.value.h.product, crsUnit.value, uiLocale()),
+              asprsLength(asprs.value.v.product, crsUnit.value, uiLocale()),
             ),
             tone: asprs.value.enoughPoints.h ? undefined : 'warn',
             hint: t('evalAccuracy.tile.asprsHint', { n: asprs.value.nH }),

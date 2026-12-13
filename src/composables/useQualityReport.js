@@ -1,8 +1,6 @@
 import { render } from '../core/i18n/index.js'
-import { scoped } from '../core/i18n/msg.js'
+import { msg, scoped } from '../core/i18n/msg.js'
 import { linearCrsUnit } from '../core/crs.js'
-import { shiftRange } from '../core/verticalDatum.js'
-import { ordinal } from '../core/textFormat.js'
 import { useProjectsStore } from '../stores/useProjectsStore.js'
 // Shared assembly for the Quality Report hub (PLAN-eval-quality-hub). Marshals the
 // reactive stores into the PLAIN snapshot the pure `core/eval/*` fns consume, so the
@@ -30,6 +28,7 @@ import { projectHealth } from '../core/eval/health.js'
 import { estimatedIntrinsics } from '../core/sfm/cameraEstimated.js'
 import { resolveK } from '../core/sfm/reconstruction.js'
 import { buildReportHtml } from '../core/products/report.js'
+import { reportText } from '../core/products/reportText.js'
 import { runStripRows, trackLengthChart } from '../core/eval/reportExtras.js'
 import { asprsDemSection, asprsReportSection, checkpointResiduals } from '../core/eval/asprsAccuracy.js'
 import { methodsUsed } from '../core/help/methodsUsed.js'
@@ -49,19 +48,20 @@ import {
 // The DEM comparison's words (quality.demRef.*): the Products section shows them in the
 // user's language; the exported report renders them in English (renderTile).
 const Q = scoped('quality.demRef')
-// The health rows with their label and hint as text, in English: the digest is a bug report.
-const renderHealthRows = (rows) =>
-  rows.map((r) => ({ ...r, label: render(r.label), hint: r.hint == null ? r.hint : render(r.hint) }))
-const renderTile = (tile) => ({
+// The health rows with their label and hint as text: in English for the digest (a bug
+// report), in the report's language for the exported report.
+const renderHealthRows = (rows, lang = 'en') =>
+  rows.map((r) => ({ ...r, label: render(r.label, lang), hint: r.hint == null ? r.hint : render(r.hint, lang) }))
+const renderTile = (tile, lang = 'en') => ({
   ...tile,
-  label: render(tile.label),
-  value: render(tile.value),
-  hint: tile.hint == null ? tile.hint : render(tile.hint),
+  label: render(tile.label, lang),
+  value: render(tile.value, lang),
+  hint: tile.hint == null ? tile.hint : render(tile.hint, lang),
 })
 
-// Role → report label. 'marker' is a scale-bar endpoint (no surveyed position),
+// Roles the report names. 'marker' is a scale-bar endpoint (no surveyed position),
 // so a binary control/check ternary would silently mislabel it as ground control.
-const ROLE_LABEL = { control: 'Control', check: 'Check', marker: 'Marker' }
+const REPORT_ROLES = ['control', 'check', 'marker']
 
 // DEM vs reference DEM: one comparison, cached at module scope so reopening the hub,
 // switching sections and the HTML export reuse it. Keyed on everything that moves
@@ -92,20 +92,22 @@ async function previewDataUrl(blob, maxSide = 900) {
 }
 
 // The exported report's scale-bar rows (stores/reconstruction/scaling.js ▸ scaleBarReport):
-// written out as text, as the rest of the report.
-export const scaleBarRows = (barRows) =>
-  barRows.map((b) => ({
+// written out as text in the report's language, as the rest of the report.
+export const scaleBarRows = (barRows, lang = 'en') => {
+  const { say, sig, num } = reportText(lang)
+  return barRows.map((b) => ({
     name: b.name,
-    used: b.enabled ? 'yes' : 'no',
-    known: b.knownDistanceM == null ? '—' : `${b.knownDistanceM.toPrecision(6)} m`,
-    sigma: b.accuracyM == null ? 'equal weight' : `${b.accuracyM.toPrecision(3)} m`,
-    measured: b.measuredM == null ? '—' : `${b.measuredM.toPrecision(6)} m`,
+    used: say(msg(b.enabled ? 'qualityExport.scale.yes' : 'qualityExport.scale.no')),
+    known: b.knownDistanceM == null ? '—' : `${sig(b.knownDistanceM, 6)} m`,
+    sigma: b.accuracyM == null ? say(msg('qualityExport.scale.equalWeight')) : `${sig(b.accuracyM, 3)} m`,
+    measured: b.measuredM == null ? '—' : `${sig(b.measuredM, 6)} m`,
     residual:
       b.residualM == null
-        ? render(b.reason) || '—'
-        : `${b.residualM >= 0 ? '+' : '−'}${Math.abs(b.residualM).toPrecision(3)} m`,
-    normalized: b.normalizedResidual == null ? '—' : `${b.normalizedResidual.toFixed(2)}σ`,
+        ? render(b.reason, lang) || '—'
+        : `${b.residualM >= 0 ? '+' : '−'}${sig(Math.abs(b.residualM), 3)} m`,
+    normalized: b.normalizedResidual == null ? '—' : `${num(b.normalizedResidual, 2)}σ`,
   }))
+}
 
 export function useQualityReport() {
   const recon = useReconstructionStore()
@@ -121,12 +123,12 @@ export function useQualityReport() {
   const nameByUuid = computed(() => new Map(imagesStore.images.map((im) => [im.uuid, im.name])))
   const projects = useProjectsStore()
   const crsUnit = computed(() => linearCrsUnit(projects.currentCrs))
-  // The georeference's height datum, in words for the report.
-  const verticalDatumLabel = () => {
+  // The georeference's height datum, in words for the report (`say`: its language).
+  const verticalDatumLabel = (say) => {
     const d = recon.validGeoref?.verticalDatum ?? 'unknown'
-    if (d === 'unknown') return 'in an undeclared vertical datum'
-    if (d === 'ellipsoidal') return 'ellipsoidal'
-    return d.startsWith('geoid:') ? `above the ${d.slice(6)} geoid` : d
+    if (d === 'unknown') return say(msg('qualityExport.gcp.datum.unknown'))
+    if (d === 'ellipsoidal') return say(msg('qualityExport.gcp.datum.ellipsoidal'))
+    return d.startsWith('geoid:') ? say(msg('qualityExport.gcp.datum.geoid', { name: d.slice(6) })) : d
   }
 
   // Heavy per-model statistics, computed once per model and shared by every section,
@@ -394,106 +396,120 @@ export function useQualityReport() {
   }
 
   // The export's ASPRS section (core/eval/asprsAccuracy.js) from a GCP accuracy report.
-  const asprsSection = (gcpReport) =>
-    asprsReportSection(checkpointResiduals(gcpReport ?? [], gcpsStore.gcps), crsUnit.value)
+  const asprsSection = (gcpReport, lang = 'en') =>
+    asprsReportSection(checkpointResiduals(gcpReport ?? [], gcpsStore.gcps), crsUnit.value, lang)
 
   // Assemble the full export report object (plain) for buildReportHtml — same numbers
-  // the hub shows. Async for the GCP report.
-  async function buildExportReport(projectName) {
+  // the hub shows. Async for the GCP report. `lang`: the language it is written in (the
+  // caller loads it first; core/i18n/index.js ▸ loadLanguage).
+  async function buildExportReport(projectName, lang = 'en') {
     const { rows, gcpReport, demCheck } = await computeHealth()
-    const f2 = (v, d = 2) => (v == null ? '—' : v.toFixed(d))
+    const { say, num: f2, int } = reportText(lang)
+    // A geoid separation's range, signed, in metres ("+1.23 to +1.45 m").
+    const withSign = (v) => `${v >= 0 ? '+' : '−'}${f2(Math.abs(v))}`
+    const shiftWords = ({ min, max }) =>
+      withSign(min) === withSign(max)
+        ? `${withSign(min)} m`
+        : say(msg('qualityExport.demRef.range', { min: withSign(min), max: withSign(max) }))
     const sections = []
 
     // Changed internal tuning values (Debug ▸ Flags) first: every figure below may depend on them.
     if (changedFlags.value.length) {
       sections.push({
-        title: 'Changed flags',
+        title: say(msg('qualityExport.flags.title')),
         columns: [
-          { key: 'key', label: 'Flag' },
-          { key: 'value', label: 'Value' },
-          { key: 'def', label: 'Default' },
+          { key: 'key', label: say(msg('qualityExport.flags.flag')) },
+          { key: 'value', label: say(msg('qualityExport.value')) },
+          { key: 'def', label: say(msg('qualityExport.flags.default')) },
         ],
         rows: changedFlags.value.map((f) => ({
           key: f.key,
           value: JSON.stringify(f.value),
           def: JSON.stringify(f.def),
         })),
-        note: 'Internal tuning values changed in Other ▸ Debug ▸ Flags when this report was exported. Runs made with them say so in the log, and their results may differ from a run with the defaults.',
+        note: say(msg('qualityExport.flags.note')),
       })
     }
 
     // The runs: what each stage ran with and how long it took (core/eval/reportExtras.js).
-    const strip = runStripRows({
-      detect: detectConfig.value,
-      detectRun: imagesStore.detectRun ?? null,
-      detected: imagesStore.images.filter((im) => im.kpStatus === 'done').length,
-      matchRun: matchesStore.matchRun ?? null,
-      summary: recon.summary ?? null,
-      depthSummary: recon.depthMapCount ? (recon.depthSummary ?? null) : null,
-      denseSummary: recon.denseSummary ?? null,
-      dem: recon.dem ?? null,
-      ortho: recon.ortho ?? null,
-      unit: crsUnit.value,
-    })
+    const strip = runStripRows(
+      {
+        detect: detectConfig.value,
+        detectRun: imagesStore.detectRun ?? null,
+        detected: imagesStore.images.filter((im) => im.kpStatus === 'done').length,
+        matchRun: matchesStore.matchRun ?? null,
+        summary: recon.summary ?? null,
+        depthSummary: recon.depthMapCount ? (recon.depthSummary ?? null) : null,
+        denseSummary: recon.denseSummary ?? null,
+        dem: recon.dem ?? null,
+        ortho: recon.ortho ?? null,
+        unit: crsUnit.value,
+      },
+      lang,
+    )
     if (strip.length) {
       sections.push({
-        title: 'Runs',
+        title: say(msg('qualityExport.runs.title')),
         columns: [
-          { key: 'stage', label: 'Stage' },
-          { key: 'settings', label: 'Settings', small: true },
-          { key: 'time', label: 'Time', align: 'right' },
+          { key: 'stage', label: say(msg('qualityExport.runs.stage')) },
+          { key: 'settings', label: say(msg('qualityExport.runs.settings')), small: true },
+          { key: 'time', label: say(msg('qualityExport.runs.time')), align: 'right' },
         ],
         rows: strip,
-        note: 'The settings each stage last ran with, as recorded with its result; a time is the wall clock of that run, where the run recorded it.',
+        note: say(msg('qualityExport.runs.note')),
       })
     }
 
     // Sparse
     const d = reproj.value
     sections.push({
-      title: 'Sparse reconstruction',
+      title: say(msg('qualityExport.sparse.title')),
       tiles: [
-        { label: 'Registered', value: `${cameras.value.size} / ${imagesStore.images.length}` },
-        { label: 'Points', value: points.value.length.toLocaleString('en') },
-        { label: 'Reproj median', value: f2(d.median), unit: 'px' },
-        { label: 'Reproj P95', value: f2(d.p95), unit: 'px' },
-        { label: 'Reproj max', value: f2(d.max), unit: 'px' },
-        { label: 'Observations', value: (d.n ?? 0).toLocaleString('en') },
+        {
+          label: say(msg('qualityExport.sparse.registered')),
+          value: `${int(cameras.value.size)} / ${int(imagesStore.images.length)}`,
+        },
+        { label: say(msg('qualityExport.sparse.points')), value: int(points.value.length) },
+        { label: say(msg('qualityExport.sparse.median')), value: f2(d.median), unit: 'px' },
+        { label: say(msg('qualityExport.sparse.p95')), value: f2(d.p95), unit: 'px' },
+        { label: say(msg('qualityExport.sparse.max')), value: f2(d.max), unit: 'px' },
+        { label: say(msg('qualityExport.sparse.observations')), value: int(d.n ?? 0) },
       ],
       columns: [
-        { key: 'name', label: 'Image' },
-        { key: 'nObs', label: 'Obs', align: 'right' },
-        { key: 'rms', label: 'RMS px', align: 'right' },
+        { key: 'name', label: say(msg('qualityExport.sparse.image')) },
+        { key: 'nObs', label: say(msg('qualityExport.sparse.obs')), align: 'right' },
+        { key: 'rms', label: say(msg('qualityExport.sparse.rms')), align: 'right' },
       ],
       rows: perImage.value
         .filter((r) => r.rmsPx != null)
         .sort((a, b) => b.rmsPx - a.rmsPx)
         .slice(0, 20)
         .map((r) => ({ name: nameByUuid.value.get(r.uuid) ?? r.uuid, nObs: r.nObs, rms: f2(r.rmsPx) })),
-      chart: trackLengthChart(points.value.length ? histogram.value : null),
-      note: 'Top 20 images by reprojection RMS. The chart counts tie points by how many photos see them: longer tracks tie the block together more firmly.',
+      chart: trackLengthChart(points.value.length ? histogram.value : null, lang),
+      note: say(msg('qualityExport.sparse.note')),
     })
 
     // The main DEM and orthophoto as small pictures (their previews, scaled down).
     const figs = []
-    for (const [p, caption] of [
-      [recon.dem, 'DEM'],
-      [recon.ortho, 'Orthophoto'],
+    for (const [p, key] of [
+      [recon.dem, 'dem'],
+      [recon.ortho, 'ortho'],
     ]) {
       const src = p?.previewBlob ? await previewDataUrl(p.previewBlob).catch(() => null) : null
-      if (src) figs.push({ src, caption: `${caption} "${p.name ?? caption}"` })
+      const kind = say(msg(`qualityExport.products.${key}`))
+      if (src) figs.push({ src, caption: say(msg('qualityExport.products.caption', { kind, name: p.name ?? kind })) })
     }
-    if (figs.length) sections.push({ title: 'Products', figures: figs })
+    if (figs.length) sections.push({ title: say(msg('qualityExport.products.title')), figures: figs })
 
     // Calibration
     if (sensorRows.value.length) {
       sections.push({
-        title: 'Calibration',
+        title: say(msg('qualityExport.calibration.title')),
         columns: [
-          { key: 'label', label: 'Sensor' },
-          { key: 'cams', label: 'Cams', align: 'right' },
-          { key: 'refined', label: 'Refined fx', align: 'right' },
-          { key: 'nominal', label: 'Nominal fx', align: 'right' },
+          { key: 'label', label: say(msg('qualityExport.calibration.sensor')) },
+          { key: 'cams', label: say(msg('qualityExport.calibration.cams')), align: 'right' },
+          { key: 'refined', label: say(msg('qualityExport.calibration.refined')), align: 'right' },
+          { key: 'nominal', label: say(msg('qualityExport.calibration.nominal')), align: 'right' },
           { key: 'delta', label: 'Δ%', align: 'right' },
         ],
         rows: sensorRows.value.map((s) => ({
@@ -501,7 +517,7 @@ export function useQualityReport() {
           cams: s.nCams,
           refined: f2(s.refinedFx, 1),
           nominal: f2(s.nominalFx, 1),
-          delta: s.delta.deltaPct == null ? '—' : s.delta.deltaPct.toFixed(1),
+          delta: f2(s.delta.deltaPct, 1),
         })),
       })
     }
@@ -509,48 +525,51 @@ export function useQualityReport() {
     // Accuracy (GCP)
     if (gcpReport?.length) {
       sections.push({
-        title: 'Control and checkpoint accuracy',
+        title: say(msg('qualityExport.gcp.title')),
         columns: [
-          { key: 'name', label: 'Point' },
-          { key: 'role', label: 'Role' },
-          { key: 'views', label: 'Views', align: 'right' },
+          { key: 'name', label: say(msg('qualityExport.gcp.point')) },
+          { key: 'role', label: say(msg('qualityExport.gcp.role')) },
+          { key: 'views', label: say(msg('qualityExport.gcp.views')), align: 'right' },
           { key: 'dx', label: 'ΔX', align: 'right' },
           { key: 'dy', label: 'ΔY', align: 'right' },
           { key: 'dz', label: 'ΔZ', align: 'right' },
-          { key: 'dTotal', label: 'Δ total', align: 'right' },
-          { key: 'reproj', label: 'Image RMS px', align: 'right' },
-          { key: 'normalized', label: 'Normalized', align: 'right' },
-          { key: 'loo', label: 'LOO Δ', align: 'right' },
+          { key: 'dTotal', label: say(msg('qualityExport.gcp.total')), align: 'right' },
+          { key: 'reproj', label: say(msg('qualityExport.gcp.imageRms')), align: 'right' },
+          { key: 'normalized', label: say(msg('qualityExport.gcp.normalized')), align: 'right' },
+          { key: 'loo', label: say(msg('qualityExport.gcp.loo')), align: 'right' },
         ],
         rows: gcpReport.map((g) => {
           const px = (g.observations ?? []).map((o) => o.reprojPx).filter(Number.isFinite)
           return {
             name: g.name,
-            role: ROLE_LABEL[g.role] ?? 'Control',
+            role: say(msg(`qualityExport.gcp.roleLabel.${REPORT_ROLES.includes(g.role) ? g.role : 'control'}`)),
             views: g.viewCount,
             dx: f2(g.dx, 3),
             dy: f2(g.dy, 3),
             dz: f2(g.dz, 3),
             dTotal: f2(g.dTotal, 3),
-            reproj: px.length ? Math.sqrt(px.reduce((a, v) => a + v * v, 0) / px.length).toFixed(2) : '—',
-            normalized: g.normalized == null ? '—' : `${g.normalized.toFixed(2)}σ`,
+            reproj: px.length ? f2(Math.sqrt(px.reduce((a, v) => a + v * v, 0) / px.length)) : '—',
+            normalized: g.normalized == null ? '—' : `${f2(g.normalized)}σ`,
             loo: f2(g.looTotal, 3),
           }
         }),
-        note:
-          `In ${projects.currentCrs} (${crsUnit.value}), heights ${verticalDatumLabel()}; ` +
-          `ΔX, ΔY on the ground (grid ÷ scale factor k = ${(gcpReport.find((g) => g.k)?.k ?? 1).toFixed(6)}). ` +
-          'Image RMS: the mark against the triangulated point, over its photos. ' +
-          `Checkpoints are independent; leave-one-out (LOO) predicts each control from the others. Normalized residuals divide by the residual's own uncertainty (${crsUnit.value}): a control's declared covariance less what the fit absorbs, a checkpoint's or a LOO prediction's declared covariance plus the fit's own.`,
+        note: say(
+          msg('qualityExport.gcp.note', {
+            crs: projects.currentCrs,
+            unit: crsUnit.value,
+            datum: verticalDatumLabel(say),
+            k: f2(gcpReport.find((g) => g.k)?.k ?? 1, 6),
+          }),
+        ),
       })
     }
 
     // Accuracy at the checkpoints after ASPRS Edition 2 (core/eval/asprsAccuracy.js): the
     // figures a surveyor hands on, with the checkpoints' survey error counted in.
-    const asprs = asprsSection(gcpReport)
+    const asprs = asprsSection(gcpReport, lang)
     if (asprs) sections.push(asprs)
     // The DEM itself at the same checkpoints (NVA): the product, not the adjustment.
-    const demNva = demCheck ? asprsDemSection(demCheck, gcpsStore.gcps, crsUnit.value) : null
+    const demNva = demCheck ? asprsDemSection(demCheck, gcpsStore.gcps, crsUnit.value, lang) : null
     if (demNva) sections.push(demNva)
 
     // Scale bars (D6). Present whenever bars exist — including in a georeferenced
@@ -562,32 +581,37 @@ export function useQualityReport() {
     if (barRows.length) {
       const src = resolvedFrame.source
       sections.push({
-        title: 'Scale constraints',
+        title: say(msg('qualityExport.scale.title')),
         tiles: [
           {
-            label: 'Scale source',
-            value: src === 'georef' ? 'Georeference' : src === 'scalebars' ? 'Scale bars' : 'None',
+            label: say(msg('qualityExport.scale.source')),
+            value: say(
+              msg(
+                src === 'georef'
+                  ? 'qualityExport.scale.georef'
+                  : src === 'scalebars'
+                    ? 'qualityExport.scale.bars'
+                    : 'qualityExport.scale.none',
+              ),
+            ),
           },
           {
-            label: 'Metres per model unit',
-            value: resolvedFrame.unit !== 'model' ? resolvedFrame.scale.toPrecision(6) : '—',
+            label: say(msg('qualityExport.scale.metresPerUnit')),
+            value: resolvedFrame.unit !== 'model' ? reportText(lang).sig(resolvedFrame.scale, 6) : '—',
           },
-          { label: 'Bars', value: String(barRows.length) },
+          { label: say(msg('qualityExport.scale.count')), value: int(barRows.length) },
         ],
         columns: [
-          { key: 'name', label: 'Bar' },
-          { key: 'used', label: 'In fit' },
-          { key: 'known', label: 'Known', align: 'right' },
+          { key: 'name', label: say(msg('qualityExport.scale.bar')) },
+          { key: 'used', label: say(msg('qualityExport.scale.inFit')) },
+          { key: 'known', label: say(msg('qualityExport.scale.known')), align: 'right' },
           { key: 'sigma', label: '± 1σ', align: 'right' },
-          { key: 'measured', label: 'Measured', align: 'right' },
-          { key: 'residual', label: 'Residual', align: 'right' },
-          { key: 'normalized', label: 'Normalized', align: 'right' },
+          { key: 'measured', label: say(msg('qualityExport.scale.measured')), align: 'right' },
+          { key: 'residual', label: say(msg('qualityExport.scale.residual')), align: 'right' },
+          { key: 'normalized', label: say(msg('qualityExport.gcp.normalized')), align: 'right' },
         ],
-        rows: scaleBarRows(barRows),
-        note:
-          src === 'georef'
-            ? 'The georeference defines the scale; these bars are independent checks against it.'
-            : 'Residuals are measured minus entered. Bars with no declared 1σ are equally weighted, not surveyed.',
+        rows: scaleBarRows(barRows, lang),
+        note: say(msg(src === 'georef' ? 'qualityExport.scale.noteGeoref' : 'qualityExport.scale.noteBars')),
       })
     }
 
@@ -600,80 +624,91 @@ export function useQualityReport() {
         const cmp = await demReferenceComparison(refId)
         if (cmp) {
           sections.push({
-            title: `DEM vs reference DEM (${cmp.reference.name})`,
-            tiles: demReferenceTiles(cmp).map((tile) => renderTile(tile)),
+            title: say(msg('qualityExport.demRef.title', { name: cmp.reference.name })),
+            tiles: demReferenceTiles(cmp).map((tile) => renderTile(tile, lang)),
             note: [
-              'ΔZ = DEM − reference at each compared DEM cell' +
-                (cmp.step > 1 ? ` (every ${ordinal(cmp.step)} cell each way)` : '') +
-                (cmp.filters.stable ? `, on the stable ground of "${cmp.filters.stable}"` : '') +
-                (cmp.filters.area ? `, inside "${cmp.filters.area}"` : '') +
-                `; reference vertical datum: ${cmp.reference.datum}` +
+              say(msg('qualityExport.demRef.base')) +
+                (cmp.step > 1 ? say(msg('qualityExport.demRef.step', { step: cmp.step })) : '') +
+                (cmp.filters.stable ? say(msg('qualityExport.demRef.stable', { name: cmp.filters.stable })) : '') +
+                (cmp.filters.area ? say(msg('qualityExport.demRef.area', { name: cmp.filters.area })) : '') +
+                say(msg('qualityExport.demRef.datum', { datum: cmp.reference.datum })) +
                 (cmp.reference.conversion
-                  ? `, converted to the DEM's ${cmp.reference.conversion.to} by adding the geoid ` +
-                    `separation (${shiftRange(cmp.reference.conversion)})`
+                  ? say(
+                      msg('qualityExport.demRef.conversion', {
+                        to: cmp.reference.conversion.to,
+                        range: shiftWords(cmp.reference.conversion),
+                      }),
+                    )
                   : '') +
-                '.',
-              ...cmp.warnings.map((w) => render(w)),
+                say(msg('qualityExport.demRef.end')),
+              ...cmp.warnings.map((w) => render(w, lang)),
             ].join(' '),
           })
         }
       } catch (err) {
-        sections.push({ title: 'DEM vs reference DEM', note: `Not compared: ${err?.message ?? err}` })
+        sections.push({
+          title: say(msg('qualityExport.demRef.titlePlain')),
+          note: say(msg('qualityExport.demRef.notCompared', { error: String(err?.message ?? err) })),
+        })
       }
     }
 
     // Methods and references: what this project's run used, with the papers it follows
     // (core/help/methodsUsed.js) — the part of a methods section a paper would cite.
-    const methods = methodsUsed({
-      detector: imagesStore.images.find((im) => im.kpStatus === 'done')?.detector ?? null,
-      matcher: matchesStore.matchRun?.matcher ?? null,
-      pairing: matchesStore.matchRun?.strategy ?? null,
-      verifier: matchesStore.matchRun?.settings?.verifier ?? null,
-      sparse: cameras.value.size > 0,
-      fisheye:
-        sensorsStore.sensors.some((x) => isFisheyeModel(x.distortionModel)) ||
-        (recon.summary?.selfCalDistortion ?? []).some((d) => d.fisheye),
-      georef: !!recon.georef,
-      rollingShutter: !!recon.summary?.rollingShutter?.length,
-      demHold: !!recon.summary?.demHold,
-      dense: recon.clouds.some((c) => c.kind === 'dense' && !c.imported),
-      denseViewSelection: recon.depthSummary?.settings?.viewSelection ?? null,
-      densePlanarPrior: !!recon.depthSummary?.settings?.planarPrior,
-      denseGeomPass: !!recon.depthSummary?.settings?.geomPass,
-      mesh: recon.clouds.some((c) => c.kind === 'mesh' && !c.imported),
-      textured: recon.clouds.some((c) => c.kind === 'mesh' && !c.imported && c.texture),
-      dem: !!recon.dem,
-      demFill: recon.dem?.fillMethod ?? null,
-      // The main DEM's own co-registration, else the georeference's.
-      coregistration:
-        recon.dem?.coregistration?.steps ?? (recon.georef?.coregistered ? recon.coregistration?.steps : null) ?? null,
-      ortho: recon.ortho ? (recon.ortho.method ?? {}) : null,
-      groundClassified: recon.clouds.some((c) => c.classifiedBy?.ground),
-      aboveGroundClassified: recon.clouds.some((c) => c.classifiedBy?.vegetation || c.classifiedBy?.buildings),
-    })
+    const methods = methodsUsed(
+      {
+        detector: imagesStore.images.find((im) => im.kpStatus === 'done')?.detector ?? null,
+        matcher: matchesStore.matchRun?.matcher ?? null,
+        pairing: matchesStore.matchRun?.strategy ?? null,
+        verifier: matchesStore.matchRun?.settings?.verifier ?? null,
+        sparse: cameras.value.size > 0,
+        fisheye:
+          sensorsStore.sensors.some((x) => isFisheyeModel(x.distortionModel)) ||
+          (recon.summary?.selfCalDistortion ?? []).some((d) => d.fisheye),
+        georef: !!recon.georef,
+        rollingShutter: !!recon.summary?.rollingShutter?.length,
+        demHold: !!recon.summary?.demHold,
+        dense: recon.clouds.some((c) => c.kind === 'dense' && !c.imported),
+        denseViewSelection: recon.depthSummary?.settings?.viewSelection ?? null,
+        densePlanarPrior: !!recon.depthSummary?.settings?.planarPrior,
+        denseGeomPass: !!recon.depthSummary?.settings?.geomPass,
+        mesh: recon.clouds.some((c) => c.kind === 'mesh' && !c.imported),
+        textured: recon.clouds.some((c) => c.kind === 'mesh' && !c.imported && c.texture),
+        dem: !!recon.dem,
+        demFill: recon.dem?.fillMethod ?? null,
+        // The main DEM's own co-registration, else the georeference's.
+        coregistration:
+          recon.dem?.coregistration?.steps ?? (recon.georef?.coregistered ? recon.coregistration?.steps : null) ?? null,
+        ortho: recon.ortho ? (recon.ortho.method ?? {}) : null,
+        groundClassified: recon.clouds.some((c) => c.classifiedBy?.ground),
+        aboveGroundClassified: recon.clouds.some((c) => c.classifiedBy?.vegetation || c.classifiedBy?.buildings),
+      },
+      lang,
+    )
     if (methods.length) {
       const keys = [...new Set(methods.flatMap((m) => m.refs))]
       sections.push({
-        title: 'Methods and references',
+        title: say(msg('qualityExport.methods.title')),
         columns: [
-          { key: 'step', label: 'Step' },
-          { key: 'method', label: 'Method' },
-          { key: 'refs', label: 'After' },
+          { key: 'step', label: say(msg('qualityExport.methods.step')) },
+          { key: 'method', label: say(msg('qualityExport.methods.method')) },
+          { key: 'refs', label: say(msg('qualityExport.methods.after')) },
         ],
         rows: methods.map((m) => ({ step: m.step, method: m.method, refs: m.refs.map(citeShort).join('; ') })),
       })
       sections.push({
-        title: 'References',
-        columns: [{ key: 'ref', label: 'Reference' }],
+        title: say(msg('qualityExport.methods.references')),
+        columns: [{ key: 'ref', label: say(msg('qualityExport.methods.reference')) }],
         rows: keys.map((k) => ({ ref: formatReference(k) })).sort((a, b) => a.ref.localeCompare(b.ref)),
       })
     }
 
     return buildReportHtml({
       projectName,
+      lang,
       date: new Date().toISOString(),
       crsUnit: crsUnit.value,
-      health: renderHealthRows(rows),
+      health: renderHealthRows(rows, lang),
       sections,
     })
   }
