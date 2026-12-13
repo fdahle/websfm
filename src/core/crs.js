@@ -14,6 +14,7 @@ import proj4 from 'proj4'
 // it reaches the storage layer directly rather than duplicating file I/O.
 import { coreIo } from './coreIo.js'
 import { findCrsRecord } from './crsRegistry.js'
+import { msg } from './i18n/msg.js'
 
 // ── Catalog ─────────────────────────────────────────────────────────────────
 // Curated entries shown in the CRS picker. Any other EPSG code can still be used
@@ -511,19 +512,12 @@ export function crsAxisProblem(code) {
 }
 
 // The reason a CRS with another axis order cannot be used, for the place it was chosen
-// or read (crsAxisProblem). English, as the rest of the CRS picker's messages.
+// or read (crsAxisProblem), as a message.
 export function crsAxisReason(code) {
   const p = crsAxisProblem(code)
   if (!p) return null
-  const dirs = { e: 'east', w: 'west', n: 'north', s: 'south' }
-  const order = [...p.axis.slice(0, 2)].map((c) => dirs[c] ?? c).join(' and ')
-  return (
-    `${code} counts its coordinates ${order}; WebSfM works in east and north only, so every coordinate ` +
-    'would come out mirrored. ' +
-    (p.alternative
-      ? `Use ${p.alternative}, the same system in east and north.`
-      : 'Choose a CRS in east and north for the same area, such as its UTM zone.')
-  )
+  const order = [...p.axis.slice(0, 2)].map((c) => msg(`crs.dir.${c}`))
+  return msg('crs.axis', { code, order, alt: p.alternative ?? 'none' })
 }
 
 /** The proj4 definition `ensureProjection(code)` registered, or null. */

@@ -59,7 +59,7 @@ test('imports calibration, poses and markers from a Metashape export', async ({ 
   await expect(dialog).toContainText('5 photos of this project in EPSG:32617')
   await expect(dialog).toContainText('3 points')
   // Metashape ran on the full 2400 px photos, the project holds 1200 px copies.
-  await expect(dialog).toContainText('made for 2400 × 1800 photos, scaled to these 1200 × 900')
+  await expect(dialog).toContainText('made for 2,400 × 1,800 photos, scaled to these 1,200 × 900')
   // The bar between two cameras names photos this project does not hold.
   await expect(dialog).toContainText('Scale bars — 2 bars, 1 as checks')
   await dialog.getByRole('button', { name: 'Import', exact: true }).click()

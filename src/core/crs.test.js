@@ -1,3 +1,4 @@
+import { render } from './i18n/index.js'
 import { beforeAll, describe, it, expect } from 'vitest'
 import proj4 from 'proj4'
 import {
@@ -220,7 +221,7 @@ describe('crsAxisProblem', () => {
     expect(Math.sign(x) * Math.sign(y)).toBe(1) // both negated: −50,059, −2,876,930
     expect(Math.abs(Math.abs(x) - 50059.25)).toBeLessThan(0.1)
     expect(crsAxisProblem('EPSG:2053')).toEqual({ axis: 'wsu', alternative: null })
-    expect(crsAxisReason('EPSG:2053')).toMatch(/west and south.*UTM zone/)
+    expect(render(crsAxisReason('EPSG:2053'))).toMatch(/west and south.*UTM zone/)
 
     await ensureProjection('EPSG:5513', {
       name: 'S-JTSK / Krovak',
@@ -228,7 +229,7 @@ describe('crsAxisProblem', () => {
       worldExtent: [12.09, 47.73, 22.56, 51.06],
     })
     expect(crsAxisProblem('EPSG:5513')).toEqual({ axis: 'swu', alternative: 'EPSG:5514' })
-    expect(crsAxisReason('EPSG:5513')).toMatch(/Use EPSG:5514/)
+    expect(render(crsAxisReason('EPSG:5513'))).toMatch(/Use EPSG:5514/)
 
     await ensureProjection('EPSG:32632')
     expect(crsAxisProblem('EPSG:32632')).toBeNull()

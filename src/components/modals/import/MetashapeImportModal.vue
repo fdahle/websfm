@@ -11,8 +11,9 @@ import { planMetashapeImport } from '../../../composables/metashapeImport.js'
 import { scaleSensorTo } from '../../../core/io/metashapeXml.js'
 import { planSensorImport } from '../../../core/io/sensor.js'
 import { makeNameResolver } from '../../../core/io/nameMatch.js'
-import { pluralize } from '../../../core/textFormat.js'
-import { datumLabel } from '../../../core/verticalDatum.js'
+import { isVerticalDatum } from '../../../core/verticalDatum.js'
+import { msg } from '../../../core/i18n/msg.js'
+import { t } from '../../../composables/useI18n.js'
 
 const props = defineProps({
   data: { type: Object, required: true }, // { fileName, doc, project? } (composables/metashapeProjectFiles.js)
@@ -74,13 +75,10 @@ const sized = computed(() => {
     const w = photo?.meta.width,
       h = photo?.meta.height
     const scaled = photo ? scaleSensorTo(s, w, h) : s
-    if (!scaled)
-      notes.push(
-        `Calibration of ${s.label}: made for ${s.width} × ${s.height} photos, these are ${w} × ${h} (cropped?); left out.`,
-      )
+    const size = { label: s.label, w0: s.width, h0: s.height, w, h }
+    if (!scaled) notes.push(t('metashape.sizeNote.cropped', size))
     else {
-      if (scaled !== s)
-        notes.push(`Calibration of ${s.label}: made for ${s.width} × ${s.height} photos, scaled to these ${w} × ${h}.`)
+      if (scaled !== s) notes.push(t('metashape.sizeNote.scaled', size))
       sensors.push(scaled)
     }
   }
@@ -124,7 +122,7 @@ const joining = computed(() => {
 const sensorSummary = computed(() => {
   const updated = sensorPlan.value.filter((o) => o.target).length
   const created = sensorPlan.value.length - updated
-  return [updated && `updates ${pluralize(updated, 'camera group')}`, created && `${created} new`]
+  return [updated && t('metashape.updates', { n: updated }), created && t('metashape.created', { n: created })]
     .filter(Boolean)
     .join(', ')
 })
@@ -141,13 +139,19 @@ const tie = computed(() => {
 const unread = computed(() => {
   const h = assets.value?.has ?? {}
   return [
-    h.denseCloud && 'the dense cloud (File ▸ Export ▸ Export Point Cloud as LAS/LAZ, then Import ▸ Point Cloud / Mesh)',
-    h.elevation && 'the DEM (Export DEM as GeoTIFF, then Import ▸ Reference DEM / Ortho)',
-    h.orthomosaic && 'the orthomosaic (Export Orthomosaic as GeoTIFF, then Import ▸ Reference DEM / Ortho)',
-    h.depthMaps && 'the depth maps (Build Depth Maps here instead)',
+    h.denseCloud && msg('metashape.unread.dense'),
+    h.elevation && msg('metashape.unread.dem'),
+    h.orthomosaic && msg('metashape.unread.ortho'),
+    h.depthMaps && msg('metashape.unread.depth'),
   ].filter(Boolean)
 })
-const crsLabel = computed(() => (chunk.value.crs.local ? 'Local frame' : (chunk.value.crs.epsg ?? 'Unnamed CRS')))
+const crsLabel = computed(() =>
+  chunk.value.crs.local ? t('metashape.crs.local') : (chunk.value.crs.epsg ?? t('metashape.crs.unnamed')),
+)
+// A vertical datum's name, in the user's language.
+const datumText = (id) => t(`gcps.datum.${(isVerticalDatum(id) ? id : 'unknown').replace(':', '')}`)
+// Why an option is greyed (its tooltip), or null.
+const why = (part) => (has.value[part] ? null : t(`metashape.reason.${part}`))
 const has = computed(() => ({
   calibration: sized.value.sensors.length > 0,
   poses: poses.value.length > 0,
@@ -169,7 +173,7 @@ const canImport = computed(
       (options.mesh && has.value.mesh)),
 )
 const importReason = computed(() =>
-  canImport.value ? null : !plan.value ? 'Still reading the file' : 'Choose something to import',
+  canImport.value ? null : !plan.value ? t('metashape.reason.reading') : t('metashape.reason.choose'),
 )
 
 function doImport() {
@@ -199,149 +203,113 @@ function doImport() {
 </script>
 
 <template>
-  <ModalShell title="Import from Metashape" @close="emit('close')">
+  <ModalShell :title="t('metashape.title')" @close="emit('close')">
     <div class="source-head">
       <div>
-        <strong>{{ isProject ? 'Metashape project' : 'Metashape XML' }}</strong><span>{{ data.fileName }}</span>
+        <strong>{{ isProject ? t('metashape.kind.project') : t('metashape.kind.xml') }}</strong><span>{{
+          data.fileName
+        }}</span>
       </div>
       <span>{{ crsLabel }}</span>
     </div>
 
     <div v-if="chunks.length > 1" class="field">
-      <label for="ms-chunk">Chunk</label>
+      <label for="ms-chunk">{{ t('metashape.chunk') }}</label>
       <select id="ms-chunk" v-model="chunkIndex" class="field-select">
         <option v-for="(c, i) in chunks" :key="i" :value="i">
-          {{ c.label }} — {{ pluralize(c.cameras.length, 'camera') }}
+          {{ t('metashape.chunkOption', { label: c.label, n: c.cameras.length }) }}
         </option>
       </select>
     </div>
 
     <div v-if="failed" class="notice error">{{ failed }}</div>
-    <div v-else-if="!plan" class="notice">Reading {{ chunk.label }}…</div>
+    <div v-else-if="!plan" class="notice">{{ t('metashape.reading', { name: chunk.label }) }}</div>
     <template v-else>
       <div class="stats">
         <div>
-          <strong>{{ plan.counts.aligned }}</strong><span>of {{ plan.counts.cameras }} cameras aligned</span>
+          <strong>{{ plan.counts.aligned }}</strong><span>{{
+            t('metashape.stat.aligned', { n: plan.counts.cameras })
+          }}</span>
         </div>
         <div>
-          <strong>{{ plan.counts.sensors }}</strong><span
-            >calibrated {{ plan.counts.sensors === 1 ? 'camera' : 'cameras' }}</span
-          >
+          <strong>{{ plan.counts.sensors }}</strong><span>{{
+            t('metashape.stat.sensors', { n: plan.counts.sensors })
+          }}</span>
         </div>
         <div>
-          <strong>{{ plan.counts.markers }}</strong><span>markers, {{ plan.counts.marks }} marks</span>
+          <strong>{{ plan.counts.markers }}</strong><span>{{
+            t('metashape.stat.markers', { n: plan.counts.markers, marks: plan.counts.marks })
+          }}</span>
         </div>
       </div>
 
       <fieldset>
-        <legend>Import</legend>
-        <label
-          :title="has.calibration ? null : 'The file has no calibration for photos in this project'"
-          :class="{ disabled: !has.calibration }"
+        <legend>{{ t('metashape.importLegend') }}</legend>
+        <label :title="why('calibration')" :class="{ disabled: !has.calibration }"
           ><input
             v-model="options.calibration"
             type="checkbox"
             :disabled="!has.calibration"
-            :title="has.calibration ? null : 'The file has no calibration for photos in this project'"
+            :title="why('calibration')"
           />
-          Calibration <span v-if="has.calibration" class="muted">— {{ sensorSummary }}</span></label
+          {{ t('metashape.calibration') }}
+          <span v-if="has.calibration" class="muted">— {{ sensorSummary }}</span></label
         >
-        <label
-          :title="has.poses ? null : 'None of its aligned photos is in this project'"
-          :class="{ disabled: !has.poses }"
-          ><input
-            v-model="options.poses"
-            type="checkbox"
-            :disabled="!has.poses"
-            :title="has.poses ? null : 'None of its aligned photos is in this project'"
-          />
-          Camera positions and orientations
-          <span v-if="has.poses" class="muted"
-            >— {{ pluralize(poses.length, 'photo') }} of this project in {{ projectCrs }}, as priors</span
-          ><span v-else-if="plan.poses.length" class="muted">— none of its photos is in this project</span></label
+        <label :title="why('poses')" :class="{ disabled: !has.poses }"
+          ><input v-model="options.poses" type="checkbox" :disabled="!has.poses" :title="why('poses')" />
+          {{ t('metashape.poses') }}
+          <span v-if="has.poses" class="muted">{{
+            t('metashape.posesDetail', { n: poses.length, crs: projectCrs })
+          }}</span><span v-else-if="plan.poses.length" class="muted">{{ t('metashape.posesNone') }}</span></label
         >
-        <label :title="has.gcps ? null : 'The file has no GCPs or markers'" :class="{ disabled: !has.gcps }"
-          ><input
-            v-model="options.gcps"
-            type="checkbox"
-            :disabled="!has.gcps"
-            :title="has.gcps ? null : 'The file has no GCPs or markers'"
-          />
-          GCPs and markers with their marks
-          <span v-if="has.gcps" class="muted"
-            >— {{ pluralize(plan.gcps.length, 'point')
-            }}<template v-if="joining">, {{ joining }} joining a GCP of the same name</template
-            ><template v-if="!chunk.crs.local">, heights {{ datumLabel(chunk.crs.verticalDatum) }}</template></span
-          ></label
+        <label :title="why('gcps')" :class="{ disabled: !has.gcps }"
+          ><input v-model="options.gcps" type="checkbox" :disabled="!has.gcps" :title="why('gcps')" />
+          {{ t('metashape.gcps') }}
+          <span v-if="has.gcps" class="muted">{{
+            t('metashape.gcpsDetail', {
+              n: plan.gcps.length,
+              joining,
+              hasDatum: chunk.crs.local ? 'no' : 'yes',
+              datum: datumText(chunk.crs.verticalDatum),
+            })
+          }}</span></label
         >
-        <label
-          :title="has.scaleBars ? null : 'None of its scale bars ends on a marker or photo in this project'"
-          v-if="plan.scaleBars.length"
-          :class="{ disabled: !has.scaleBars }"
-          ><input
-            v-model="options.scaleBars"
-            type="checkbox"
-            :disabled="!has.scaleBars"
-            :title="has.scaleBars ? null : 'None of its scale bars ends on a marker or photo in this project'"
-          />
-          Scale bars
-          <span v-if="has.scaleBars" class="muted"
-            >— {{ pluralize(scaleBars.length, 'bar') }}, {{ scaleBars.filter((b) => !b.enabled).length }} as
-            checks</span
-          ><span v-else class="muted">— their photos are not in this project</span></label
+        <label :title="why('scaleBars')" v-if="plan.scaleBars.length" :class="{ disabled: !has.scaleBars }"
+          ><input v-model="options.scaleBars" type="checkbox" :disabled="!has.scaleBars" :title="why('scaleBars')" />
+          {{ t('metashape.scaleBars') }}
+          <span v-if="has.scaleBars" class="muted">{{
+            t('metashape.scaleBarsDetail', { n: scaleBars.length, checks: scaleBars.filter((b) => !b.enabled).length })
+          }}</span><span v-else class="muted">{{ t('metashape.scaleBarsNone') }}</span></label
         >
       </fieldset>
       <fieldset v-if="isProject">
-        <legend>From the project</legend>
-        <label
-          :title="has.features ? null : 'The project has no tie points on photos in this project'"
-          :class="{ disabled: !has.features }"
-          ><input
-            v-model="options.features"
-            type="checkbox"
-            :disabled="!has.features"
-            :title="has.features ? null : 'The project has no tie points on photos in this project'"
-          />
-          Keypoints and matches
-          <span v-if="has.features" class="muted"
-            >— the tie points of {{ pluralize(tie.photos, 'photo') }}, {{ pluralize(tie.pairs.length, 'pair') }}</span
-          ></label
+        <legend>{{ t('metashape.fromProject') }}</legend>
+        <label :title="why('features')" :class="{ disabled: !has.features }"
+          ><input v-model="options.features" type="checkbox" :disabled="!has.features" :title="why('features')" />
+          {{ t('metashape.features') }}
+          <span v-if="has.features" class="muted">{{
+            t('metashape.featuresDetail', { photos: tie.photos, pairs: tie.pairs.length })
+          }}</span></label
         >
         <label v-if="options.features && has.features" class="indent"
-          ><input v-model="options.verify" type="checkbox" /> Check the matches geometrically again, as Match Features
-          does</label
+          ><input v-model="options.verify" type="checkbox" /> {{ t('metashape.verify') }}</label
         >
-        <label
-          :title="has.model ? null : 'Fewer than two of its aligned photos are in this project'"
-          :class="{ disabled: !has.model }"
-          ><input
-            v-model="options.model"
-            type="checkbox"
-            :disabled="!has.model"
-            :title="has.model ? null : 'Fewer than two of its aligned photos are in this project'"
-          />
-          Sparse model
-          <span v-if="tie" class="muted"
-            >— {{ pluralize(tie.cameras, 'aligned camera') }}, {{ tie.t.counts.points.toLocaleString() }} tie
-            points</span
-          ></label
+        <label :title="why('model')" :class="{ disabled: !has.model }"
+          ><input v-model="options.model" type="checkbox" :disabled="!has.model" :title="why('model')" />
+          {{ t('metashape.model') }}
+          <span v-if="tie" class="muted">{{
+            t('metashape.modelDetail', { cameras: tie.cameras, points: tie.t.counts.points })
+          }}</span></label
         >
-        <label :title="has.mesh ? null : 'The project has no mesh'" :class="{ disabled: !has.mesh }"
-          ><input
-            v-model="options.mesh"
-            type="checkbox"
-            :disabled="!has.mesh"
-            :title="has.mesh ? null : 'The project has no mesh'"
-          />
-          Mesh
-          <span v-if="has.mesh" class="muted"
-            >— {{ assets.mesh.count.toLocaleString() }} triangles, in the frame of the sparse model</span
-          ></label
+        <label :title="why('mesh')" :class="{ disabled: !has.mesh }"
+          ><input v-model="options.mesh" type="checkbox" :disabled="!has.mesh" :title="why('mesh')" />
+          {{ t('metashape.mesh') }}
+          <span v-if="has.mesh" class="muted">{{ t('metashape.meshDetail', { n: assets.mesh.count }) }}</span></label
         >
       </fieldset>
-      <p v-if="isProject && unread.length" class="hint">Not read: {{ unread.join('; ') }}.</p>
+      <p v-if="isProject && unread.length" class="hint">{{ t('metashape.notRead', { items: unread }) }}</p>
       <p v-if="!isProject" class="hint">
-        Export Cameras holds the calibration and the cameras; Export Markers holds those and the markers too.
+        {{ t('metashape.xmlHint') }}
       </p>
       <ul v-if="plan.warnings.length || sized.notes.length || data.project?.notes?.length" class="warnings">
         <li v-for="w in [...sized.notes, ...plan.warnings, ...(data.project?.notes ?? [])]" :key="w">{{ w }}</li>
@@ -349,8 +317,10 @@ function doImport() {
     </template>
 
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button class="btn btn-primary" :disabled="!canImport" :title="importReason" @click="doImport">Import</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!canImport" :title="importReason" @click="doImport">
+        {{ t('metashape.import') }}
+      </button>
     </template>
   </ModalShell>
 </template>

@@ -5,6 +5,7 @@
 // Moved verbatim from the store: everything it shares comes in by name.
 
 import { crsAxisReason, ensureProjection, transform } from '../../core/crs.js'
+import { render } from '../../core/i18n/index.js'
 import { createFlatRasterSource } from '../../core/io/rasterSource.js'
 import { projectRasterWindow } from '../../core/io/projectRasterWindow.js'
 import { usePosesStore } from '../usePosesStore.js'
@@ -176,7 +177,7 @@ export function createRasterImport({
         const axis = crsAxisReason(record.crs)
         log(
           axis
-            ? `Reference raster ${record.name}: ${axis} Sampling and map display are disabled for it.`
+            ? `Reference raster ${record.name}: ${render(axis)} Sampling and map display are disabled for it.`
             : `Reference raster: CRS ${record.crs} could not be resolved — sampling and map ` +
                 'display are disabled until its projection definition becomes available.',
           'warn',

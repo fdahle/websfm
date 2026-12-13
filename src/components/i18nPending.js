@@ -4,15 +4,11 @@
 // take it off. A new component is never added here. Not part of the app.
 export const I18N_PENDING = [
   'src/App.vue',
-  'src/components/controls/CrsPicker.vue',
   'src/components/controls/SensorTable.vue',
   'src/components/layout/ProjectPicker.vue',
   'src/components/modals/app/ProgressModal.vue',
   'src/components/modals/eval/EvalAccuracySection.vue',
   'src/components/modals/eval/EvalProductsSection.vue',
-  'src/components/modals/import/ImportRasterModal.vue',
-  'src/components/modals/import/ImportVideoModal.vue',
-  'src/components/modals/import/MetashapeImportModal.vue',
   'src/components/modals/inspect/ImageTableModal.vue',
   'src/components/modals/inspect/MaskManagerModal.vue',
   'src/components/modals/pipeline/WorkflowBuilderModal.vue',

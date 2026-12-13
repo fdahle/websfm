@@ -10,6 +10,7 @@ import {
 } from '../../core/crs.js'
 import { showToast } from '../../composables/useToasts.js'
 import { loadCrsRegistry, searchCrsRecords } from '../../core/crsRegistry.js'
+import { t, tx } from '../../composables/useI18n.js'
 
 const props = defineProps({
   modelValue: { type: String, default: 'EPSG:4326' },
@@ -18,7 +19,8 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 const listboxId = `crs-results-${useId()}`
 
-const presets = CRS_CATALOG.map((c) => ({ ...c, area: c.worldExtent ? '' : 'Common coordinate reference system' }))
+// A preset without a world extent is described as common (`common`, worded where it shows).
+const presets = CRS_CATALOG.map((c) => ({ ...c, area: '', common: !c.worldExtent }))
 const registry = ref([])
 const selectedLabel = ref(labelFor(props.modelValue))
 const query = ref(selectedLabel.value)
@@ -82,8 +84,8 @@ const results = computed(() => {
   if (numericCode.value && !found.some((c) => c.code === numericCode.value)) {
     found.unshift({
       code: numericCode.value,
-      name: 'Resolve EPSG code',
-      area: 'Definition will be looked up when selected',
+      name: t('crs.resolve.name'),
+      area: t('crs.resolve.area'),
     })
   }
   return found.slice(0, 12)
@@ -113,7 +115,7 @@ async function ensureRegistry() {
     selectedLabel.value = labelFor(props.modelValue)
     if (!open.value || query.value === props.modelValue) query.value = selectedLabel.value
   } catch (err) {
-    error.value = err?.message || 'Could not load the EPSG registry'
+    error.value = err?.message || t('crs.registryFailed')
   } finally {
     loading.value = false
   }
@@ -136,22 +138,17 @@ function onInput(event) {
 
 async function choose(record) {
   applying.value = true
-  error.value = 'Validating coordinate system…'
+  error.value = t('crs.validating')
   try {
     await ensureProjection(record.code, record.def ? record : null)
     // A definition that needs a grid-shift file transforms to nothing: refuse it here,
     // before GCPs, poses or photo positions turn into NaN.
     const problem = crsTransformProblem(record.code)
-    if (problem)
-      throw new Error(
-        `${record.code} cannot be used: its datum shift needs ${problem.grid ? `the grid file ${problem.grid}` : 'a grid file'}, ` +
-          'which WebSfM does not have, so every coordinate would be lost. Choose the same area in a modern datum ' +
-          '(ETRS89, NAD83, GDA2020, NZGD2000) or UTM.',
-      )
+    if (problem) throw new Error(t('crs.gridShift', { code: record.code, grid: problem.grid || 'none' }))
     // Axes west/south (Lo zones, S-JTSK Krovak): computed as east/north, they would mirror
     // every coordinate a GIS reads or writes.
     const axisReason = crsAxisReason(record.code)
-    if (axisReason) throw new Error(axisReason)
+    if (axisReason) throw new Error(tx(axisReason))
     // Show the current value until the parent takes the new one (the modelValue
     // watch relabels): it may ask first, and a cancel must not leave the field
     // naming a CRS the project does not have.
@@ -159,10 +156,8 @@ async function choose(record) {
     // A grid shift stood in for by the EPSG Helmert transformation: usable, metre-level.
     const fallback = crsDatumFallback(record.code)
     if (fallback)
-      showToast(`${record.code}: ${fallback} datum shift approximated`, {
-        detail:
-          'Its grid-shift file is not available, so the EPSG Helmert transformation stands in: positions converted ' +
-          'from or to other datums are good to a few metres. Within this CRS nothing is lost.',
+      showToast(t('crs.fallback', { code: record.code, datum: fallback }), {
+        detail: t('crs.fallbackDetail'),
         ms: 9000,
       })
     open.value = false
@@ -172,7 +167,7 @@ async function choose(record) {
     inputEl.value?.blur()
     emit('update:modelValue', record.code)
   } catch (err) {
-    error.value = err?.message || `Could not resolve ${record.code}`
+    error.value = err?.message || t('crs.unresolved', { code: record.code })
   } finally {
     applying.value = false
   }
@@ -212,15 +207,15 @@ function onFocusout(event) {
         ref="inputEl"
         class="crs-input"
         role="combobox"
-        aria-label="Coordinate reference system"
+        :aria-label="t('crs.aria')"
         aria-autocomplete="list"
         :aria-expanded="open"
         :aria-controls="listboxId"
         :aria-activedescendant="activeIndex >= 0 ? `${listboxId}-option-${activeIndex}` : undefined"
         :value="query"
         :disabled="disabled || applying"
-        :title="applying ? 'Applying the coordinate system…' : ($attrs.title ?? null)"
-        placeholder="Search by EPSG code, name, or area…"
+        :title="applying ? t('crs.applying') : ($attrs.title ?? null)"
+        :placeholder="t('crs.placeholder')"
         autocomplete="off"
         spellcheck="false"
         @focus="onFocus"
@@ -258,19 +253,19 @@ function onFocusout(event) {
               <strong>{{ record.code }}</strong>
               <span>{{ record.name }}</span>
             </span>
-            <span v-if="record.area || record.unit" class="option-meta">
-              {{ [record.area, record.unit].filter(Boolean).join(' · ') }}
+            <span v-if="record.area || record.common || record.unit" class="option-meta">
+              {{ [record.common ? t('crs.common') : record.area, record.unit].filter(Boolean).join(' · ') }}
             </span>
           </button>
           <p v-if="!results.length && !loading" class="crs-empty">
-            No matching horizontal CRS. You can also enter an EPSG code directly.
+            {{ t('crs.noMatch') }}
           </p>
-          <p v-if="loading" class="crs-empty">Loading EPSG coordinate systems…</p>
+          <p v-if="loading" class="crs-empty">{{ t('crs.loading') }}</p>
         </div>
       </Teleport>
     </div>
 
-    <p class="crs-hint">Search by code, CRS name, country, or region.</p>
+    <p class="crs-hint">{{ t('crs.hint') }}</p>
     <p v-if="error" class="crs-error" aria-live="polite">{{ error }}</p>
   </div>
 </template>

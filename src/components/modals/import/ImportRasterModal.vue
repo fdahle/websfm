@@ -3,6 +3,8 @@ import { ref, computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { VERTICAL_DATUMS } from '../../../core/verticalDatum.js'
+import { t } from '../../../composables/useI18n.js'
+import I18nText from '../../I18nText.vue'
 
 // Confirm the DEM-vs-orthophoto classification of an already-imported reference
 // raster (the parseRaster worker op ran before this opens, and the raster is
@@ -37,11 +39,12 @@ const verticalAccuracy = ref(raster.value.verticalAccuracy ?? null)
 const horizontalAccuracy = ref(raster.value.horizontalAccuracy ?? null)
 const vOffset = ref(raster.value.vOffset || 0)
 
-// Which common products use which datum, for the choice.
-const DATUM_HINTS = {
-  'ellipsoidal': ' — REMA, ArcticDEM, most photogrammetric DSMs',
-  'geoid:EGM2008': ' — Copernicus DEM',
-  'geoid:EGM96': ' — SRTM',
+// A datum's name, with the common products that use it.
+const HINTED = new Set(['ellipsoidal', 'geoidEGM2008', 'geoidEGM96'])
+const datumOption = (id) => {
+  const key = id.replace(':', ''),
+    label = t(`gcps.datum.${key}`)
+  return HINTED.has(key) ? t(`importRaster.datumHint.${key}`, { label }) : label
 }
 const reasons = computed(() => raster.value.classification?.reasons || [])
 const isDem = computed(() => kind.value === 'dem')
@@ -66,17 +69,17 @@ function confirm() {
 
 <template>
   <ModalShell
-    :title="accuracyOnly ? `${raster.name} — accuracy & datum` : 'Reference raster — confirm type'"
-    :aria-label="accuracyOnly ? 'Reference raster accuracy' : 'Import Reference Raster'"
+    :title="accuracyOnly ? t('importRaster.title.accuracy', { name: raster.name }) : t('importRaster.title.confirm')"
+    :aria-label="accuracyOnly ? t('importRaster.aria.accuracy') : t('importRaster.aria.confirm')"
     width="460px"
     @close="emit('close')"
   >
     <div class="filename">{{ data.fileName }}</div>
     <div class="stats">
-      <span>{{ raster.width.toLocaleString() }} × {{ raster.height.toLocaleString() }} px</span>
-      <span>{{ raster.bands }} band{{ raster.bands === 1 ? '' : 's' }}</span>
+      <span>{{ t('importRaster.size', { w: raster.width, h: raster.height }) }}</span>
+      <span>{{ t('importRaster.bands', { n: raster.bands }) }}</span>
       <span>{{ raster.dtype }}</span>
-      <span>{{ raster.crs || 'no CRS' }}</span>
+      <span>{{ raster.crs || t('importRaster.noCrs') }}</span>
     </div>
 
     <template v-if="!accuracyOnly">
@@ -86,8 +89,10 @@ function confirm() {
          a guess you have to reverse-engineer later. -->
       <div class="why">
         <div class="why-hd">
-          Guessed <strong>{{ raster.kind === 'dem' ? 'DEM' : 'orthophoto' }}</strong>,
-          {{ raster.classification?.confidence ?? 'low' }} confidence:
+          <I18nText
+            k="importRaster.guessed"
+            :params="{ kind: raster.kind, confidence: raster.classification?.confidence ?? 'low' }"
+          />
         </div>
         <ul>
           <li v-for="(r, i) in reasons" :key="i">{{ r }}</li>
@@ -95,11 +100,13 @@ function confirm() {
       </div>
 
       <div class="field">
-        <label class="field-label">This raster is</label>
+        <label class="field-label">{{ t('importRaster.isLabel') }}</label>
         <div class="seg">
-          <button class="seg-btn" :class="{ active: kind === 'dem' }" @click="kind = 'dem'">DEM (elevation)</button>
+          <button class="seg-btn" :class="{ active: kind === 'dem' }" @click="kind = 'dem'">
+            {{ t('importRaster.dem') }}
+          </button>
           <button class="seg-btn" :class="{ active: kind === 'ortho' }" @click="kind = 'ortho'">
-            Orthophoto (imagery)
+            {{ t('importRaster.ortho') }}
           </button>
         </div>
       </div>
@@ -107,9 +114,9 @@ function confirm() {
 
     <div class="field">
       <label class="field-label" for="hacc">
-        <FieldHelp op="georeferencing" param="horizontalAccuracy" :value="horizontalAccuracy"
-          >Horizontal accuracy (σ, metres)</FieldHelp
-        >
+        <FieldHelp op="georeferencing" param="horizontalAccuracy" :value="horizontalAccuracy">{{
+          t('importRaster.hAcc')
+        }}</FieldHelp>
       </label>
       <input
         id="hacc"
@@ -117,48 +124,43 @@ function confirm() {
         type="number"
         min="0"
         step="any"
-        placeholder="unknown"
+        :placeholder="t('importRaster.unknown')"
         class="field-input short"
       />
       <span class="field-hint">
-        How well this raster is positioned on the ground. A GCP picked off it gets this and its pixel size combined;
-        left blank, the pixel size alone.
+        {{ t('importRaster.hAccHint') }}
       </span>
     </div>
 
     <template v-if="isDem">
       <div class="field">
-        <label class="field-label" for="vdatum">Vertical datum</label>
+        <label class="field-label" for="vdatum">{{ t('importRaster.vDatum') }}</label>
         <select id="vdatum" v-model="verticalDatum" class="field-input">
           <option v-for="d in VERTICAL_DATUMS" :key="d.id" :value="d.id">
-            {{ d.label }}{{ DATUM_HINTS[d.id] ?? '' }}
+            {{ datumOption(d.id) }}
           </option>
         </select>
         <span v-if="verticalDatum === 'unknown'" class="field-hint warn">
-          ⚠ Ellipsoid vs geoid differs by tens of metres in polar regions. Elevations taken from this raster will carry
-          a standing warning.
+          {{ t('importRaster.unknownWarn') }}
         </span>
       </div>
 
       <div class="field">
-        <label class="field-label" for="vacc">Vertical accuracy (σ, metres)</label>
+        <label class="field-label" for="vacc">{{ t('importRaster.vAcc') }}</label>
         <input
           id="vacc"
           v-model.number="verticalAccuracy"
           type="number"
           min="0"
           step="any"
-          placeholder="e.g. 1 for REMA, 4 for COP30"
+          :placeholder="t('importRaster.vAccPlaceholder')"
           class="field-input short"
         />
-        <span class="field-hint">
-          Used as <code>accuracyZ</code> when a GCP's Z is filled from this DEM. Leave blank and the fill action will
-          refuse rather than let a GCP claim survey-grade Z.
-        </span>
+        <span class="field-hint"><I18nText k="importRaster.vAccHint" /></span>
       </div>
 
       <div v-if="accuracyOnly" class="field">
-        <label class="field-label" for="voff">Vertical offset (added to every height)</label>
+        <label class="field-label" for="voff">{{ t('importRaster.vOffset') }}</label>
         <input id="voff" v-model.number="vOffset" type="number" step="any" class="field-input short" />
       </div>
     </template>
@@ -166,11 +168,11 @@ function confirm() {
     <!-- The escape hatch the routing fork promises: a georeferenced source
          photo is unusual but not impossible. -->
     <button v-if="!accuracyOnly" class="link-btn" @click="emit('import-as-image', { id: raster.id })">
-      This is a source photo, not reference data — import it as an image instead
+      {{ t('importRaster.asImage') }}
     </button>
 
     <template #footer>
-      <button class="btn btn-primary" @click="confirm">Done</button>
+      <button class="btn btn-primary" @click="confirm">{{ t('importRaster.done') }}</button>
     </template>
   </ModalShell>
 </template>

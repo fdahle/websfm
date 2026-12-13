@@ -12,7 +12,7 @@ import { analysisTimes, intervalTimes, relativeSharpness, selectKeyframes } from
 import { openVideoSource, analyzeVideo } from '../../../utils/videoSource.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import { useLog } from '../../../composables/useLog.js'
-import { pluralize } from '../../../core/textFormat.js'
+import { t } from '../../../composables/useI18n.js'
 
 // Import ▸ Video: choose which frames of a video become images. The video is opened
 // here to read its size, length and frame rate; the automatic mode also scans it
@@ -26,18 +26,18 @@ const emit = defineEmits(['close', 'run'])
 const { log } = useLog()
 
 const settings = ref({ ...VIDEO_IMPORT_DEFAULTS })
-const modes = [
-  { id: 'auto', label: 'Automatic' },
-  { id: 'interval', label: 'Fixed interval' },
-]
-const units = [
-  { id: 'seconds', label: 'seconds' },
-  { id: 'frames', label: 'frames' },
-]
-const formats = [
-  { id: 'jpeg', label: 'JPEG' },
-  { id: 'png', label: 'PNG (lossless)' },
-]
+const modes = computed(() => [
+  { id: 'auto', label: t('importVideo.mode.auto') },
+  { id: 'interval', label: t('importVideo.mode.interval') },
+])
+const units = computed(() => [
+  { id: 'seconds', label: t('importVideo.unit.seconds') },
+  { id: 'frames', label: t('importVideo.unit.frames') },
+])
+const formats = computed(() => [
+  { id: 'jpeg', label: t('importVideo.format.jpeg') },
+  { id: 'png', label: t('importVideo.format.png') },
+])
 
 const info = ref(null) // { duration, width, height, fps }
 const openError = ref('')
@@ -49,6 +49,16 @@ const analysing = ref(false)
 const analysed = ref({ done: 0, total: 0 })
 const analysisError = ref('')
 let cancelAnalysis = false
+
+// The analysis' record: what was scanned, how far the view travelled, what the tracker lost.
+function logAnalysis(result, step, secs, fast, lost) {
+  const travel = result.at(-1)?.travel.toFixed(2) ?? 0
+  log(
+    `Video analysis: ${props.file.name} — ${result.length.toLocaleString('en')} samples every ${step.toFixed(3)} s in ${secs} s; travel ${travel} frame widths; ${fast.toLocaleString('en')} moving faster than the tracker follows, ${lost.toLocaleString('en')} cut or lost`,
+    'info',
+    'Import',
+  )
+}
 
 async function analyse() {
   if (!source || analysing.value) return
@@ -69,14 +79,7 @@ async function analyse() {
       samples.value = result
       const fast = result.filter((s) => s.fast).length,
         lost = result.filter((s) => s.lost).length
-      log(
-        `Video analysis: ${props.file.name} — ${result.length} samples every ${step.toFixed(3)} s in ` +
-          `${((performance.now() - t0) / 1000).toFixed(1)} s; travel ${result.at(-1)?.travel.toFixed(2) ?? 0} frame widths` +
-          `${fast ? `, ${pluralize(fast, 'sample')} moving faster than the tracker follows` : ''}` +
-          `${lost ? `, ${pluralize(lost, 'cut or lost view')}` : ''}`,
-        'info',
-        'Import',
-      )
+      logAnalysis(result, step, ((performance.now() - t0) / 1000).toFixed(1), fast, lost)
     }
   } catch (err) {
     analysisError.value = err?.message ?? String(err)
@@ -94,8 +97,7 @@ onMounted(async () => {
     source = await openVideoSource(props.file)
     info.value = { duration: source.duration, width: source.width, height: source.height, fps: source.fps }
     log(
-      `Video: ${props.file.name} — ${source.width}×${source.height}, ${source.duration.toFixed(2)} s, ` +
-        `${source.fps ? `${source.fps} fps` : 'frame rate unknown (this browser does not report presented frames)'}`,
+      `Video: ${props.file.name} — ${source.width}×${source.height}, ${source.duration.toFixed(2)} s, ${source.fps ? `${source.fps} fps` : `frame rate unknown (this browser does not report presented frames)`}`,
       'info',
       'Import',
     )
@@ -123,17 +125,17 @@ const numbers = computed(() => {
     auto = s.mode === 'auto'
   return checkNumberFields(s, {
     every: {
-      label: 'Every',
+      label: t('importVideo.field.every'),
       min: s.unit === 'frames' ? 1 : 0.01,
       max: 3600,
       integer: s.unit === 'frames',
       when: !auto,
     },
-    overlap: { label: 'Overlap', min: 0, max: 99, when: auto },
-    maxFrames: { label: 'Max frames', min: 2, max: 5000, integer: true, when: auto },
-    minSharpness: { label: 'Blurry below', min: 0, max: 1, when: auto },
-    jpegQuality: { label: 'JPEG quality', min: 0.5, max: 1, when: s.format === 'jpeg' },
-    maxDim: { label: 'Max size', min: 0, max: 16384, integer: true },
+    overlap: { label: t('importVideo.field.overlap'), min: 0, max: 99, when: auto },
+    maxFrames: { label: t('importVideo.field.maxFrames'), min: 2, max: 5000, integer: true, when: auto },
+    minSharpness: { label: t('importVideo.field.minSharpness'), min: 0, max: 1, when: auto },
+    jpegQuality: { label: t('importVideo.field.jpegQuality'), min: 0.5, max: 1, when: s.format === 'jpeg' },
+    maxDim: { label: t('importVideo.field.maxDim'), min: 0, max: 16384, integer: true },
   })
 })
 
@@ -149,50 +151,44 @@ const times = computed(() => {
   return intervalTimes(info.value.duration, { every: s.every, unit: s.unit, fps: info.value.fps })
 })
 
-const fmtTime = (t) => {
-  const m = Math.floor(t / 60),
-    sec = t - 60 * m
-  return m ? `${m}:${sec.toFixed(0).padStart(2, '0')} min` : `${sec.toFixed(1)} s`
+const fmtTime = (secs) => {
+  const m = Math.floor(secs / 60),
+    sec = secs - 60 * m
+  return m
+    ? t('importVideo.minutes', { m, s: sec.toFixed(0).padStart(2, '0') })
+    : t('importVideo.seconds', { s: Math.round(sec * 10) / 10 })
 }
 const infoLine = computed(() => {
   const i = info.value
   if (!i) return ''
-  return `${i.width} × ${i.height} · ${fmtTime(i.duration)} · ${i.fps ? `${i.fps} fps` : 'frame rate unknown'}`
+  return t('importVideo.info', { w: i.width, h: i.height, time: fmtTime(i.duration), fps: i.fps || 'none' })
 })
 const planLine = computed(() => {
   if (!info.value) return ''
   const n = times.value.length
   if (settings.value.mode === 'auto') {
-    if (analysing.value) return `Scanning the video… ${analysed.value.done} / ${analysed.value.total}`
+    if (analysing.value) return t('importVideo.scanning', analysed.value)
     const sel = selection.value
-    if (!sel) return samples.value ? '' : 'Scan the video to plan the frames.'
-    const parts = [`${n} frame${n === 1 ? '' : 's'}`]
-    if (sel.overlap < settings.value.overlap)
-      parts.push(`spaced for ~${sel.overlap} % overlap to stay within ${settings.value.maxFrames}`)
-    else parts.push(`~${settings.value.overlap} % overlap`)
-    return parts.join(', ')
+    if (!sel) return samples.value ? '' : t('importVideo.scanFirst')
+    const capped = sel.overlap < settings.value.overlap
+    return t('importVideo.planAuto', {
+      n,
+      capped: capped ? 'yes' : 'no',
+      overlap: capped ? sel.overlap : settings.value.overlap,
+      max: settings.value.maxFrames,
+    })
   }
-  return `${n} frame${n === 1 ? '' : 's'}, every ${(info.value.duration / Math.max(1, n)).toFixed(2)} s on average`
+  return t('importVideo.planInterval', { n, avg: info.value.duration / Math.max(1, n) })
 })
 const notes = computed(() => {
   const sel = selection.value
   if (!sel || !samples.value) return []
   const out = []
   const share = sel.blurry / samples.value.length
-  if (sel.blurry)
-    out.push(
-      `${Math.round(share * 100)} % of the scanned moments are blurry; the sharpest nearby frame is used instead.`,
-    )
-  if (sel.blurryKept)
-    out.push(
-      `${pluralize(sel.blurryKept, 'blurry frame')} kept where there was no sharp one, so the sequence stays connected.`,
-    )
-  if (sel.gaps)
-    out.push(
-      `${pluralize(sel.gaps, 'place')} where the view moved more than a frame's spacing between two scanned moments (fast motion or a cut).`,
-    )
-  if (sel.travel < 0.3 && times.value.length < 5)
-    out.push('The camera hardly moves in this video. A reconstruction needs viewpoints that move around the subject.')
+  if (sel.blurry) out.push(t('importVideo.note.blurry', { pct: Math.round(share * 100) }))
+  if (sel.blurryKept) out.push(t('importVideo.note.blurryKept', { n: sel.blurryKept }))
+  if (sel.gaps) out.push(t('importVideo.note.gaps', { n: sel.gaps }))
+  if (sel.travel < 0.3 && times.value.length < 5) out.push(t('importVideo.note.still'))
   return out
 })
 const tooMany = computed(() => times.value.length > 1000)
@@ -222,10 +218,10 @@ const strip = computed(() => {
 const scanBlocks = computed(() => analysing.value && settings.value.mode === 'auto')
 const canRun = computed(() => !!info.value && numbers.value.valid && times.value.length > 0 && !scanBlocks.value)
 const runTitle = computed(() => {
-  if (!info.value) return openError.value || 'Opening the video…'
+  if (!info.value) return openError.value || t('importVideo.opening')
   if (!numbers.value.valid) return numbers.value.reason
-  if (scanBlocks.value) return 'Wait for the scan to finish'
-  if (!times.value.length) return 'No frames planned'
+  if (scanBlocks.value) return t('importVideo.waitScan')
+  if (!times.value.length) return t('importVideo.noFrames')
   return ''
 })
 
@@ -244,38 +240,30 @@ function run() {
 </script>
 
 <template>
-  <ModalShell title="Import Video" width="560px" @close="emit('close')">
+  <ModalShell :title="t('importVideo.title')" width="560px" @close="emit('close')">
     <div class="filename">{{ file.name }}</div>
     <div v-if="info" class="field-hint">{{ infoLine }}</div>
-    <WarnBox v-if="openError">
-      This video cannot be read here: {{ openError }}. Chrome and Edge play MP4 (H.264, AV1) and WebM (VP8, VP9, AV1);
-      Firefox the same (H.264 through the system); Safari MP4/MOV (H.264, HEVC) and WebM. Convert the video to an H.264
-      MP4 and try again.
-    </WarnBox>
-    <div v-else-if="!info" class="field-hint">Opening the video…</div>
+    <WarnBox v-if="openError">{{ t('importVideo.cannotRead', { error: openError }) }}</WarnBox>
+    <div v-else-if="!info" class="field-hint">{{ t('importVideo.opening') }}</div>
 
     <template v-if="info">
-      <SettingsGroup title="Frames">
-        <SettingsField
-          :hint="
-            settings.mode === 'auto'
-              ? 'Spaces the frames by how far the view moves and keeps the sharpest frame in each step: a pause gives one frame, a fast pan many.'
-              : 'Takes a frame at a fixed time step, whatever the camera does.'
-          "
-        >
-          <template #label><FieldHelp op="video-import" param="mode">Frame selection</FieldHelp></template>
+      <SettingsGroup :title="t('importVideo.frames')">
+        <SettingsField :hint="settings.mode === 'auto' ? t('importVideo.hint.auto') : t('importVideo.hint.interval')">
+          <template #label
+            ><FieldHelp op="video-import" param="mode">{{ t('importVideo.field.mode') }}</FieldHelp></template
+          >
           <SegmentedControl v-model="settings.mode" :options="modes" />
         </SettingsField>
 
         <template v-if="settings.mode === 'interval'">
-          <SettingsField label-for="vid-every" hint="Frames at 0, then every step after it.">
+          <SettingsField label-for="vid-every" :hint="t('importVideo.hint.every')">
             <template #label
               ><FieldHelp
                 op="video-import"
                 param="every"
                 :value="settings.every"
                 :default-value="VIDEO_IMPORT_DEFAULTS.every"
-                >Every</FieldHelp
+                >{{ t('importVideo.field.every') }}</FieldHelp
               ></template
             >
             <div class="input-row">
@@ -291,25 +279,21 @@ function run() {
               />
               <SegmentedControl v-model="settings.unit" :options="units" />
             </div>
-            <span v-if="settings.unit === 'frames' && !info.fps" class="field-hint"
-              >Frame rate unknown — counted at 30 fps.</span
-            >
+            <span v-if="settings.unit === 'frames' && !info.fps" class="field-hint">{{
+              t('importVideo.fpsUnknown')
+            }}</span>
           </SettingsField>
         </template>
 
         <template v-else>
-          <SettingsField
-            label-for="vid-overlap"
-            unit="%"
-            hint="How much of the view consecutive frames share. Higher = more, closer frames."
-          >
+          <SettingsField label-for="vid-overlap" unit="%" :hint="t('importVideo.hint.overlap')">
             <template #label
               ><FieldHelp
                 op="video-import"
                 param="overlap"
                 :value="settings.overlap"
                 :default-value="VIDEO_IMPORT_DEFAULTS.overlap"
-                >Overlap</FieldHelp
+                >{{ t('importVideo.field.overlap') }}</FieldHelp
               ></template
             >
             <input
@@ -323,14 +307,14 @@ function run() {
               class="field-input short"
             />
           </SettingsField>
-          <SettingsField label-for="vid-max" hint="The spacing widens until the frames fit.">
+          <SettingsField label-for="vid-max" :hint="t('importVideo.hint.maxFrames')">
             <template #label
               ><FieldHelp
                 op="video-import"
                 param="maxFrames"
                 :value="settings.maxFrames"
                 :default-value="VIDEO_IMPORT_DEFAULTS.maxFrames"
-                >Max frames</FieldHelp
+                >{{ t('importVideo.field.maxFrames') }}</FieldHelp
               ></template
             >
             <input
@@ -346,8 +330,8 @@ function run() {
           </SettingsField>
           <SettingsField
             label-for="vid-sharp"
-            unit="× nearby median"
-            hint="Frames less sharp than this are avoided; 0 keeps every frame eligible."
+            :unit="t('importVideo.sharpUnit')"
+            :hint="t('importVideo.hint.minSharpness')"
           >
             <template #label
               ><FieldHelp
@@ -355,7 +339,7 @@ function run() {
                 param="minSharpness"
                 :value="settings.minSharpness"
                 :default-value="VIDEO_IMPORT_DEFAULTS.minSharpness"
-                >Blurry below</FieldHelp
+                >{{ t('importVideo.field.minSharpness') }}</FieldHelp
               ></template
             >
             <input
@@ -375,9 +359,11 @@ function run() {
       <div class="plan" data-testid="video-plan">
         <div class="plan-line">
           <span>{{ planLine }}</span>
-          <button v-if="analysing" type="button" class="link-btn" @click="stopAnalysis">Stop scan</button>
+          <button v-if="analysing" type="button" class="link-btn" @click="stopAnalysis">
+            {{ t('importVideo.stopScan') }}
+          </button>
           <button v-else-if="settings.mode === 'auto' && !samples" type="button" class="link-btn" @click="analyse">
-            Scan video
+            {{ t('importVideo.scan') }}
           </button>
         </div>
         <div v-if="analysing" class="bar">
@@ -397,18 +383,17 @@ function run() {
         <ul v-if="notes.length" class="notes">
           <li v-for="(n, i) in notes" :key="i">{{ n }}</li>
         </ul>
-        <WarnBox v-if="analysisError">The scan stopped: {{ analysisError }}</WarnBox>
+        <WarnBox v-if="analysisError">{{ t('importVideo.scanStopped', { error: analysisError }) }}</WarnBox>
         <WarnBox v-if="tooMany">
-          {{ times.length }} frames is a lot for one reconstruction in the browser. Consider a longer interval or the
-          automatic mode.
+          {{ t('importVideo.tooMany', { n: times.length }) }}
         </WarnBox>
       </div>
 
-      <AdvancedDisclosure label="Output">
-        <SettingsField
-          hint="JPEG at high quality is the usual choice; PNG keeps every pixel of the decoded frame but is several times larger."
-        >
-          <template #label><FieldHelp op="video-import" param="format">Format</FieldHelp></template>
+      <AdvancedDisclosure :label="t('importVideo.output')">
+        <SettingsField :hint="t('importVideo.hint.format')">
+          <template #label
+            ><FieldHelp op="video-import" param="format">{{ t('importVideo.field.format') }}</FieldHelp></template
+          >
           <SegmentedControl v-model="settings.format" :options="formats" />
         </SettingsField>
         <SettingsField v-if="settings.format === 'jpeg'" label-for="vid-q">
@@ -418,7 +403,7 @@ function run() {
               param="jpegQuality"
               :value="settings.jpegQuality"
               :default-value="VIDEO_IMPORT_DEFAULTS.jpegQuality"
-              >JPEG quality</FieldHelp
+              >{{ t('importVideo.field.jpegQuality') }}</FieldHelp
             ></template
           >
           <input
@@ -432,14 +417,14 @@ function run() {
             class="field-input short"
           />
         </SettingsField>
-        <SettingsField label-for="vid-dim" unit="px" hint="Long side of the saved frames; 0 = the video's own size.">
+        <SettingsField label-for="vid-dim" unit="px" :hint="t('importVideo.hint.maxDim')">
           <template #label
             ><FieldHelp
               op="video-import"
               param="maxDim"
               :value="settings.maxDim"
               :default-value="VIDEO_IMPORT_DEFAULTS.maxDim"
-              >Max size</FieldHelp
+              >{{ t('importVideo.field.maxDim') }}</FieldHelp
             ></template
           >
           <input
@@ -457,9 +442,9 @@ function run() {
     </template>
 
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button class="btn btn-primary" :disabled="!canRun" :title="runTitle" @click="run">
-        {{ times.length ? `Extract ${pluralize(times.length, 'frame')}` : 'Extract frames' }}
+        {{ times.length ? t('importVideo.extractN', { n: times.length }) : t('importVideo.extract') }}
       </button>
     </template>
   </ModalShell>

@@ -12,7 +12,7 @@ import { useExpandedSet } from '../../../composables/useExpandedSet.js'
 import { useInlineRename } from '../../../composables/useInlineRename.js'
 import ContextMenu from './ContextMenu.vue'
 import { useSidebar } from './sidebarContext.js'
-import { t, uiLocale } from '../../../composables/useI18n.js'
+import { t, tx, uiLocale } from '../../../composables/useI18n.js'
 
 // Evidence you brought in: imported dense/mesh clouds, imported georeferenced
 // rasters (reference DEM / orthophoto) and imported polygon files. The pipeline never overwrites anything
@@ -51,11 +51,15 @@ const datumWarn = (r) => r.kind === 'dem' && (!r.verticalDatum || r.verticalDatu
 // the toggle is hidden rather than offered and silently doing nothing.
 const canMap = (r) => !!r.previewDataUrl && !!r.crs && !r.crsUnresolved
 // Why a raster cannot go on the map (its map checkbox's tooltip); its own tab still opens.
+const axisReason = (r) => {
+  const m = crsAxisReason(r.crs)
+  return m ? tx(m) : null
+}
 const mapBlocker = (r) =>
   !r.crs
     ? t('sidebar.reference.noCrs')
     : r.crsUnresolved
-      ? (crsAxisReason(r.crs) ?? t('sidebar.reference.crsUnresolved', { crs: r.crs }))
+      ? (axisReason(r) ?? t('sidebar.reference.crsUnresolved', { crs: r.crs }))
       : !r.previewDataUrl
         ? t('sidebar.reference.noPreview')
         : ''

@@ -7,6 +7,7 @@ import dense from './dense.js'
 import depthMaps from './depthMaps.js'
 import detectFeatures from './detectFeatures.js'
 import matchFeatures from './matchFeatures.js'
+import metashape from './metashape.js'
 import mesh from './mesh.js'
 import raster from './raster.js'
 import rasterStyle from './rasterStyle.js'
@@ -35,6 +36,8 @@ import guide from './guide.js'
 import importCameras from './importCameras.js'
 import importSfm from './importSfm.js'
 import importLayer from './importLayer.js'
+import importRaster from './importRaster.js'
+import importVideo from './importVideo.js'
 import toolbox from './toolbox.js'
 import mapLayers from './mapLayers.js'
 import mask from './mask.js'
@@ -62,6 +65,7 @@ import smoothMesh from './smoothMesh.js'
 import detectTargets from './detectTargets.js'
 import workflowBuilder from './workflowBuilder.js'
 import cropCloud from './cropCloud.js'
+import crs from './crs.js'
 import transformCloud from './transformCloud.js'
 import alignIcp from './alignIcp.js'
 import classifyGround from './classifyGround.js'
@@ -91,6 +95,7 @@ export default {
   depthMaps,
   detectFeatures,
   matchFeatures,
+  metashape,
   mesh,
   raster,
   rasterStyle,
@@ -120,6 +125,8 @@ export default {
   importCameras,
   importSfm,
   importLayer,
+  importRaster,
+  importVideo,
   toolbox,
   mapLayers,
   mask,
@@ -147,6 +154,7 @@ export default {
   detectTargets,
   workflowBuilder,
   cropCloud,
+  crs,
   transformCloud,
   alignIcp,
   classifyGround,
