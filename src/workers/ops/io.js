@@ -277,10 +277,8 @@ export function makeIoOps({ lazCodec = null } = {}) {
       fileName: name,
     })
     const kind = forceKind || guess.kind
-    log(
-      `Raster ${name}: ${kind.toUpperCase()} (${guess.confidence} confidence)` +
-        `${forceKind ? ' — user-specified' : ''} — ${guess.reasons.join('; ')}`,
-    )
+    // The reasons are messages: the store logs them in English (stores/external/rasterImport.js).
+    log(`Raster ${name}: ${kind.toUpperCase()} (${guess.confidence} confidence)${forceKind ? ', user-specified' : ''}`)
     log(
       `Raster ${name}: ${width}×${height}, ${pluralize(bands, 'band')}, ` +
         `${sampleFormat === 3 ? 'float' : 'int'}${bitsPerSample}, CRS ${crs || 'unknown'}` +

@@ -9,6 +9,7 @@ import { polyline3d, polygon3d } from '../../core/products/measure.js'
 import { cloudUnits, formatMeasure } from '../../core/products/cloudUnits.js'
 import { disposeObject } from './threeResources.js'
 import { msg } from '../../core/i18n/msg.js'
+import { tx } from '../../composables/useI18n.js'
 
 // Two clicks on one spot within this time are a double-click.
 const DOUBLE_CLICK_MS = 500
@@ -194,7 +195,7 @@ export function useMeasure3d({
       ? { units, area: polygon3d(pts, upVector()) }
       : { units, line: polyline3d(pts, upVector()) }
   })
-  const fmt = (v, units, power = 1) => formatMeasure(v, units, power, power === 1 ? 3 : 2)
+  const fmt = (v, units, power = 1) => tx(formatMeasure(v, units, power, power === 1 ? 3 : 2))
 
   // Saved 3D measurements (kinds length3d / area3d): listed in the toolbox, drawn dim.
   const saved3d = computed(() => measurementsStore.records.filter((r) => r.kind === 'length3d' || r.kind === 'area3d'))

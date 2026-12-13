@@ -7,6 +7,7 @@
 // IMPORTED cloud landed verbatim, in whatever units its file used (CLAUDE.md:
 // "coordinates land verbatim in the current frame"), so no project scale applies
 // to it and nothing may relabel its numbers as metres. "Never fabricate a metre."
+import { msg } from '../i18n/msg.js'
 
 /**
  * @param {object} cloud   the cloud/mesh record (only `imported` is read)
@@ -27,9 +28,19 @@ export function measureUnitLabel(units, power = 1) {
   return units.unit === 'm' ? `m${exp}` : `${units.label}${exp}`
 }
 
-/** Format a length/area/volume with its unit; never a bare number. */
+/** The same unit as a message, for the screen: `m²`, or "model units³" in the user's language. */
+export function measureUnitMessage(units, power = 1) {
+  const exp = power === 1 ? '' : power === 2 ? '²' : '³'
+  if (units.unit === 'm') return `m${exp}`
+  return units.unit === 'source' ? msg('viewer.measure.unit.file', { exp }) : msg('viewer.measure.unit.model', { exp })
+}
+
+/** A length/area/volume with its unit, never a bare number: a message (to 2 or 3 decimals) for the screen. */
 export function formatMeasure(value, units, power = 1, digits = 3) {
   if (!Number.isFinite(value)) return '—'
   const v = value * units.scale ** power
-  return `${v.toLocaleString(undefined, { maximumFractionDigits: digits })} ${measureUnitLabel(units, power)}`
+  return msg(digits === 2 ? 'viewer.measure.value2' : 'viewer.measure.value3', {
+    v,
+    unit: measureUnitMessage(units, power),
+  })
 }

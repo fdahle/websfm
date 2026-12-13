@@ -24,7 +24,7 @@ const props = defineProps({
   frameSignature: { type: Object, default: null },
 })
 const emit = defineEmits(['close'])
-const { t } = useI18n()
+const { t, tx } = useI18n()
 
 const { id: sourceId, item: source } = useSourcePick(() => props.meshes, { initialId: props.initialId })
 const units = computed(() => cloudUnits(source.value, props.frameSignature))
@@ -41,10 +41,10 @@ const tiles = computed(() => {
   const r = result.value
   if (!r) return []
   return [
-    { label: t('dialog.meshMeasure.area'), value: formatMeasure(r.area, units.value, 2) },
+    { label: t('dialog.meshMeasure.area'), value: tx(formatMeasure(r.area, units.value, 2)) },
     {
       label: t('dialog.meshMeasure.volume'),
-      value: r.volume == null ? t('dialog.meshMeasure.notClosed') : formatMeasure(r.volume, units.value, 3),
+      value: r.volume == null ? t('dialog.meshMeasure.notClosed') : tx(formatMeasure(r.volume, units.value, 3)),
     },
     { label: t('dialog.meshMeasure.triangles'), value: t('dialog.meshMeasure.number', { n: r.triangles }) },
     { label: t('dialog.meshMeasure.pieces'), value: t('dialog.meshMeasure.number', { n: r.components }) },

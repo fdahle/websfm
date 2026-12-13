@@ -31,4 +31,24 @@ export default {
   vOffset: 'Vertical offset (added to every height)',
   asImage: 'This is a source photo, not reference data — import it as an image instead',
   done: 'Done',
+  // Why the import took it for a DEM or an orthophoto (core/io/rasterKind.js), one line each.
+  reason: {
+    float: 'float{bits} sample format, 1 band ⇒ elevation',
+    grey: '{bands, plural, one {# band} other {# bands}}, {bits}-bit{tagged, select, yes {, nodata {nodata}} other {}} ⇒ panchromatic or greyscale imagery',
+    classicNodata: 'nodata {nodata} (a usual elevation placeholder) ⇒ elevation',
+    nodata: 'nodata tag {nodata} present (orthophotos mask with alpha, not nodata) ⇒ elevation',
+    nodataOutweighed: 'nodata {nodata} present, but {bands} bands outweigh it',
+    bands: '{bands} bands ⇒ imagery',
+    vertical: 'VerticalCSTypeGeoKey {key} ⇒ elevation',
+    negatives:
+      'values {min, number, ::@@@@}…{max, number, ::@@@@} include negatives within the elevation range ⇒ elevation',
+    byteRange: 'values {min, number, ::@@@@}…{max, number, ::@@@@} confined to 0–255 ⇒ imagery',
+    saturated: 'values saturate at the top of the {bits}-bit range ⇒ imagery',
+    plausible:
+      'values {min, number, ::@@@@}…{max, number, ::@@@@} sit inside the plausible elevation range ⇒ elevation',
+    inconclusive: 'values {min, number, ::@@@@}…{max, number, ::@@@@} are inconclusive',
+    nameDem: 'file name "{name}" reads as elevation',
+    nameOrtho: 'file name "{name}" reads as imagery',
+    default: 'no decisive signal, so elevation (the usual case for a 1-band 16-bit raster)',
+  },
 }

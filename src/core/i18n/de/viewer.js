@@ -43,6 +43,9 @@ export default {
     gsd: 'GSD {gsd} {unit}/px',
   },
   measure: {
+    value3: '{v, number, ::.###} {unit}',
+    value2: '{v, number, ::.##} {unit}',
+    unit: { model: 'Modelleinheiten{exp}', file: 'Dateieinheiten{exp}' },
     geometryAria: 'Messgeometrie',
     tool: { length: 'Lineal', area: 'Fläche', profile: 'Profil', volume: 'Volumen' },
     toolAria: 'Messung: {tool}',

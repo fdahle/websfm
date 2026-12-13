@@ -280,7 +280,9 @@ function doImport() {
           <div class="ctrl">
             <label class="ctrl-label">{{ t('importCameras.delimiter') }}</label>
             <select v-model="delimiter" class="ctrl-input">
-              <option v-for="d in DELIMITER_OPTIONS" :key="d.id" :value="d.id">{{ d.label }}</option>
+              <option v-for="d in DELIMITER_OPTIONS" :key="d.id" :value="d.id">
+                {{ t(`common.delimiter.${d.id}`) }}
+              </option>
             </select>
           </div>
           <label class="ctrl-check">

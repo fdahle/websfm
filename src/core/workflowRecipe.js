@@ -31,6 +31,7 @@ import {
   workflowSettingKeys,
 } from './workflow.js'
 import { END_TARGET, GATE_METRIC_BY_ID, formatGateNumber } from './workflowGate.js'
+import { msg } from './i18n/msg.js'
 
 const WORKFLOW_WARNING = ['pause', 'continue', 'stop']
 const WORKFLOW_REUSE = ['valid', 'ask', 'rerun']
@@ -82,7 +83,7 @@ function describeBlock(block) {
 // → { workflow, errors: [] } on success; { workflow: null, errors: [{ line, message }] }.
 export function parseWorkflowRecipe(text, base = null) {
   const errors = []
-  const fail = (line, message) => errors.push({ line, message })
+  const fail = (line, key, params) => errors.push({ line, message: E(key, params) })
   let name = null
   let defaults = null
   let displayLevel = null
@@ -96,34 +97,34 @@ export function parseWorkflowRecipe(text, base = null) {
       try {
         tokens = tokenize(raw)
       } catch (err) {
-        fail(line, err.message)
+        errors.push({ line, message: err.msg ?? err.message })
         return
       }
       if (!tokens.length) return
       const head = tokens[0]
 
       if (head.text === 'workflow' && !head.value) {
-        if (name != null) return fail(line, 'the workflow name is given twice')
-        if (blocks.length) return fail(line, '“workflow” must come before the first block')
+        if (name != null) return fail(line, 'nameTwice')
+        if (blocks.length) return fail(line, 'workflowFirst')
         if (tokens.length !== 2 || tokens[1].key != null || typeof tokens[1].value !== 'string') {
-          return fail(line, 'expected workflow "Name"')
+          return fail(line, 'expectedName')
         }
         name = tokens[1].value
         return
       }
       if (head.text === 'defaults' && !head.value) {
-        if (defaults) return fail(line, 'defaults are given twice')
-        if (blocks.length) return fail(line, '“defaults” must come before the first block')
+        if (defaults) return fail(line, 'defaultsTwice')
+        if (blocks.length) return fail(line, 'defaultsFirst')
         defaults = { warningPolicy: 'pause', reusePolicy: 'valid' }
         for (const t of tokens.slice(1)) {
           if (t.key === 'warning' && WORKFLOW_WARNING.includes(t.value)) defaults.warningPolicy = t.value
           else if (t.key === 'reuse' && WORKFLOW_REUSE.includes(t.value)) defaults.reusePolicy = t.value
           else if (t.key === 'display' && DISPLAY_LEVELS.includes(t.value)) displayLevel = t.value
           else
-            return fail(
-              line,
-              `defaults: “${t.text}” is not one of warning=${WORKFLOW_WARNING.join('|')}, reuse=${WORKFLOW_REUSE.join('|')}, display=${DISPLAY_LEVELS.join('|')}`,
-            )
+            return fail(line, 'badDefault', {
+              text: t.text,
+              allowed: `warning=${WORKFLOW_WARNING.join('|')}, reuse=${WORKFLOW_REUSE.join('|')}, display=${DISPLAY_LEVELS.join('|')}`,
+            })
         }
         return
       }
@@ -134,39 +135,39 @@ export function parseWorkflowRecipe(text, base = null) {
       if (rest[0].key == null && rest[0].text.endsWith(':')) {
         blockName = rest[0].text.slice(0, -1)
         if (!BLOCK_NAME_RE.test(blockName) || blockName === END_TARGET) {
-          return fail(line, `“${blockName}” is not a usable block name (letters, digits, - and _; not “end”)`)
+          return fail(line, 'badBlockName', { name: blockName })
         }
         rest = rest.slice(1)
       }
-      if (!rest.length) return fail(line, `“${blockName}:” names no block`)
+      if (!rest.length) return fail(line, 'noBlock', { name: blockName })
       const type = rest[0].text
       const spec = rest[0].key == null ? WORKFLOW_BLOCK_BY_ID.get(type) : null
-      if (!spec) return fail(line, `unknown block “${type}”`)
+      if (!spec) return fail(line, 'unknownBlock', { type })
       const block = createWorkflowBlock(type, blockName)
       const keys = workflowSettingKeys(type)
       const seen = new Set()
       for (const t of rest.slice(1)) {
         if (t.text === '@off' && t.key == null) {
-          if (!block.enabled) return fail(line, '@off is given twice')
+          if (!block.enabled) return fail(line, 'offTwice')
           block.enabled = false
           continue
         }
         if (t.key === '@reuse' || t.key === '@warning') {
           const allowed = t.key === '@reuse' ? REUSE_POLICIES : WARNING_POLICIES
-          if (!allowed.includes(t.value)) return fail(line, `${t.key} must be one of ${allowed.join(', ')}`)
-          if (seen.has(t.key)) return fail(line, `${t.key} is given twice`)
+          if (!allowed.includes(t.value)) return fail(line, 'policy', { key: t.key, allowed: allowed.join(', ') })
+          if (seen.has(t.key)) return fail(line, 'twice', { key: t.key })
           seen.add(t.key)
           block[t.key === '@reuse' ? 'reusePolicy' : 'warningPolicy'] = t.value
           continue
         }
-        if (t.key == null) return fail(line, `“${t.text}” is not a setting (expected key=value)`)
+        if (t.key == null) return fail(line, 'notSetting', { text: t.text })
         if (!keys.has(t.key)) {
-          return fail(line, `${type} has no setting “${t.key}” (settings: ${[...keys].join(', ')})`)
+          return fail(line, 'noSetting', { type, key: t.key, keys: [...keys].join(', ') })
         }
-        if (seen.has(t.key)) return fail(line, `setting “${t.key}” is given twice`)
+        if (seen.has(t.key)) return fail(line, 'settingTwice', { key: t.key })
         seen.add(t.key)
         const problem = settingProblem(spec, t.key, t.value)
-        if (problem) return fail(line, `${type} ${t.key}: ${problem}`)
+        if (problem) return fail(line, 'setting', { type, key: t.key, problem })
         block.settings[t.key] = t.value
       }
       block.line = line
@@ -177,12 +178,12 @@ export function parseWorkflowRecipe(text, base = null) {
   const names = new Map()
   for (const b of blocks) {
     if (!b.name) continue
-    if (names.has(b.name)) fail(b.line, `another block (line ${names.get(b.name)}) is already named “${b.name}”`)
+    if (names.has(b.name)) fail(b.line, 'dupName', { line: names.get(b.name), name: b.name })
     else names.set(b.name, b.line)
   }
   for (const b of blocks) {
     for (const { key, target } of blockTargets(b)) {
-      if (target && target !== END_TARGET && !names.has(target)) fail(b.line, `${key}: no block is named “${target}”`)
+      if (target && target !== END_TARGET && !names.has(target)) fail(b.line, 'noTarget', { key, target })
     }
   }
   if (errors.length) return { workflow: null, errors: errors.sort((a, b) => a.line - b.line) }
@@ -201,6 +202,11 @@ export function parseWorkflowRecipe(text, base = null) {
   return { workflow, errors: [] }
 }
 
+// A parse error as a message (workflowBuilder.recipe.err.*); the dialog shows it in the
+// user's language. A tokenizer error carries it as `msg`.
+const E = (key, params) => msg(`workflowBuilder.recipe.err.${key}`, params)
+const syntaxError = (key, params) => Object.assign(new Error(`recipe: ${key}`), { msg: E(key, params) })
+
 // Type-check a value against the field (or the default's type when the setting has
 // no field). null always means "not set". → message | null.
 function settingProblem(spec, key, value) {
@@ -210,19 +216,18 @@ function settingProblem(spec, key, value) {
   const type = field?.type ?? (Array.isArray(fallback) ? 'array' : fallback == null ? null : typeof fallback)
   const optionValues = (field?.options ?? []).map((o) => (o && typeof o === 'object' ? o.value : o))
   if (type === 'select') {
-    return optionValues.map(String).includes(String(value)) ? null : `expected one of ${optionValues.join(', ')}`
+    return optionValues.map(String).includes(String(value)) ? null : E('oneOf', { allowed: optionValues.join(', ') })
   }
   if (type === 'multi') {
-    if (!Array.isArray(value)) return 'expected a list, e.g. ["a", "b"]'
+    if (!Array.isArray(value)) return E('list')
     const bad = value.find((v) => !optionValues.includes(v))
-    if (bad !== undefined) return `“${bad}” is not one of ${optionValues.join(', ')}`
-    return new Set(value).size === value.length ? null : 'a step is listed twice'
+    if (bad !== undefined) return E('notIn', { value: String(bad), allowed: optionValues.join(', ') })
+    return new Set(value).size === value.length ? null : E('listedTwice')
   }
-  if (type === 'number') return typeof value === 'number' ? null : 'expected a number'
-  if (type === 'boolean') return typeof value === 'boolean' ? null : 'expected true or false'
-  if (type === 'text' || type === 'target' || type === 'string')
-    return typeof value === 'string' ? null : 'expected a quoted string'
-  if (type === 'array') return Array.isArray(value) ? null : 'expected a list'
+  if (type === 'number') return typeof value === 'number' ? null : E('number')
+  if (type === 'boolean') return typeof value === 'boolean' ? null : E('boolean')
+  if (type === 'text' || type === 'target' || type === 'string') return typeof value === 'string' ? null : E('string')
+  if (type === 'array') return Array.isArray(value) ? null : E('anyList')
   return null
 }
 
@@ -250,7 +255,7 @@ export function tokenize(line) {
       continue
     }
     const key = line.slice(start, i)
-    if (!key) throw new Error(`column ${start + 1}: “=” without a setting name`)
+    if (!key) throw syntaxError('noKey', { col: start + 1 })
     i++
     const vStart = i
     let end
@@ -261,12 +266,12 @@ export function tokenize(line) {
       while (end < n && !/\s/.test(line[end])) end++
     }
     const rawValue = line.slice(vStart, end)
-    if (!rawValue) throw new Error(`column ${vStart + 1}: “${key}=” has no value`)
+    if (!rawValue) throw syntaxError('noValue', { col: vStart + 1, key })
     let value
     try {
       value = JSON.parse(rawValue)
     } catch {
-      if (/^["[{]/.test(rawValue)) throw new Error(`column ${vStart + 1}: “${rawValue}” is not valid JSON`)
+      if (/^["[{]/.test(rawValue)) throw syntaxError('json', { col: vStart + 1, value: rawValue })
       value = rawValue
     }
     tokens.push({ text: line.slice(start, end), key, value })
@@ -282,7 +287,7 @@ function scanString(line, i) {
     else if (line[j] === '"') return j + 1
     else j++
   }
-  throw new Error(`column ${i + 1}: unterminated string`)
+  throw syntaxError('unterminated', { col: i + 1 })
 }
 
 function scanBracket(line, i) {
@@ -301,5 +306,5 @@ function scanBracket(line, i) {
     }
     j++
   }
-  throw new Error(`column ${i + 1}: unclosed “${line[i]}”`)
+  throw syntaxError('unclosed', { col: i + 1, bracket: line[i] })
 }

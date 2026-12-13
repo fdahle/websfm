@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { render } from '../i18n/index.js'
 import { classifyRasterKind, SAMPLE_FORMAT_IEEEFP, SAMPLE_FORMAT_INT } from './rasterKind.js'
 
 // Fixture headers built by hand — the whole point of keeping the classifier pure
@@ -18,7 +19,7 @@ describe('classifyRasterKind', () => {
     const r = classifyRasterKind(float32Dem)
     expect(r.kind).toBe('dem')
     expect(r.confidence).toBe('high')
-    expect(r.reasons[0]).toMatch(/float32/)
+    expect(render(r.reasons[0])).toMatch(/float32/)
   })
 
   it('calls float DEM before consulting the filename', () => {
@@ -32,7 +33,7 @@ describe('classifyRasterKind', () => {
     const r = classifyRasterKind({ bands: 1, bitsPerSample: 16, nodata: -32768, fileName: 'x.tif' })
     expect(r.kind).toBe('dem')
     expect(r.confidence).toBe('high')
-    expect(r.reasons[0]).toMatch(/classic elevation sentinel/)
+    expect(render(r.reasons[0])).toMatch(/usual elevation placeholder/)
   })
 
   it('lets band count outweigh a stray nodata tag on 3-band imagery', () => {
@@ -40,7 +41,7 @@ describe('classifyRasterKind', () => {
     expect(r.kind).toBe('ortho')
     expect(r.confidence).toBe('high')
     // The nodata tag is still reported, so the log explains the near-miss.
-    expect(r.reasons.some((s) => /outweighs/.test(s))).toBe(true)
+    expect(r.reasons.some((s) => /outweigh/.test(render(s)))).toBe(true)
   })
 
   it('calls 3+ bands imagery', () => {
@@ -57,7 +58,7 @@ describe('classifyRasterKind', () => {
     for (const nodata of [255, 0]) {
       const r = classifyRasterKind({ ...panOrtho, nodata, sampledValues: [12, 80, 140, 254] })
       expect(r).toMatchObject({ kind: 'ortho', confidence: 'high' })
-      expect(r.reasons.join(' ')).toMatch(new RegExp(`nodata ${nodata}`))
+      expect(r.reasons.map((m) => render(m)).join(' ')).toMatch(new RegExp(`nodata ${nodata}`))
     }
     // Grey plus alpha.
     expect(classifyRasterKind({ bands: 2, bitsPerSample: 8, nodata: 255, fileName: 'x.tif' })).toMatchObject({
@@ -129,7 +130,7 @@ describe('classifyRasterKind', () => {
   it('ignores a filename that reads both ways', () => {
     const r = classifyRasterKind({ bands: 1, bitsPerSample: 16, fileName: 'dem_ortho_test.tif' })
     expect(r.confidence).toBe('low')
-    expect(r.reasons.at(-1)).toMatch(/no decisive signal/)
+    expect(render(r.reasons.at(-1))).toMatch(/no decisive signal/)
   })
 
   it('defaults to DEM for an undecidable 1-band 16-bit raster', () => {

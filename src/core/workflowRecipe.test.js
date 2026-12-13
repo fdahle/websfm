@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { render } from './i18n/index.js'
 import {
   DISPLAY_LEVELS,
   REUSE_POLICIES,
@@ -201,7 +202,7 @@ describe('recipe text parsing', () => {
       ].join('\n'),
     )
     expect(workflow).toBeNull()
-    const byLine = Object.fromEntries(errors.map((e) => [e.line, e.message]))
+    const byLine = Object.fromEntries(errors.map((e) => [e.line, render(e.message)]))
     expect(byLine[2]).toMatch(/unknown block “reconstrct”/)
     expect(byLine[3]).toMatch(/has no setting “presett”/)
     expect(byLine[4]).toMatch(/expected a number/)
@@ -215,6 +216,7 @@ describe('recipe text parsing', () => {
     expect(byLine[13]).toMatch(/not a usable block name/)
     expect(byLine[14]).toMatch(/@reuse must be one of/)
     expect(byLine[15]).toMatch(/given twice/)
+    expect(render(errors.find((e) => e.line === 2).message, 'de')).toBe('Unbekannter Block „reconstrct“')
     expect(errors.map((e) => e.line)).toEqual([...errors.map((e) => e.line)].sort((a, b) => a - b))
   })
 
@@ -251,6 +253,12 @@ describe('recipe text parsing', () => {
       ['x', 'p # q'],
       ['y', [1, ']']],
     ])
-    expect(() => tokenize('dense y=[1, 2')).toThrow(/column 9: unclosed/)
+    let thrown = null
+    try {
+      tokenize('dense y=[1, 2')
+    } catch (err) {
+      thrown = err
+    }
+    expect(render(thrown.msg)).toMatch(/column 9: unclosed “\[”/)
   })
 })

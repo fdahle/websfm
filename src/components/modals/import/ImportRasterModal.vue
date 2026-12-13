@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { VERTICAL_DATUMS } from '../../../core/verticalDatum.js'
-import { t } from '../../../composables/useI18n.js'
+import { t, tx } from '../../../composables/useI18n.js'
 import I18nText from '../../I18nText.vue'
 
 // Confirm the DEM-vs-orthophoto classification of an already-imported reference
@@ -95,7 +95,7 @@ function confirm() {
           />
         </div>
         <ul>
-          <li v-for="(r, i) in reasons" :key="i">{{ r }}</li>
+          <li v-for="(r, i) in reasons" :key="i">{{ tx(r) }}</li>
         </ul>
       </div>
 

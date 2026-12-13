@@ -145,6 +145,8 @@ export function createRasterImport({
       return null
     }
 
+    const reasons = meta.classification?.reasons ?? []
+    if (reasons.length) log(`Raster ${file.name}: ${reasons.map((r) => render(r)).join('; ')}`, 'info', 'Import')
     const record = {
       ...meta,
       id,

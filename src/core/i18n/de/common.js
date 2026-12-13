@@ -33,6 +33,7 @@ export default {
   dontShowAgain: 'Nicht mehr anzeigen',
   showAll: 'Alle {n, number} anzeigen',
   progress: '({done, number}/{total, number})',
+  delimiter: { tab: 'Tabulator', comma: 'Komma', semicolon: 'Semikolon', space: 'Leerraum' },
   zoom: { label: 'Zoom (%)', edit: 'Zoom — klicken, um einen Wert einzugeben' },
   tiledRaster: 'Gekacheltes Raster',
   thumb: {

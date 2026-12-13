@@ -39,6 +39,8 @@ export default {
   showAll: 'Show all {n, number}',
   // A step's progress after its label: "(3/12)".
   progress: '({done, number}/{total, number})',
+  // A text file's column delimiter (core/io/gcp.js DELIMITER_OPTIONS), by id.
+  delimiter: { tab: 'Tab', comma: 'Comma', semicolon: 'Semicolon', space: 'Whitespace' },
   zoom: { label: 'Zoom (%)', edit: 'Zoom — click to type a value' },
   tiledRaster: 'Tiled raster',
   thumb: {
