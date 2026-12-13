@@ -125,6 +125,16 @@ async function removeTemplate(item) {
 function close() {
   closeUnlessDirty(recipeDirty.value, () => emit('close'))
 }
+// Another workflow (switched to, new or a duplicate) drops an edited recipe not applied
+// yet: ask first, as closing does. The list shows this workflow until the switch happens.
+function leaveWorkflow(go) {
+  closeUnlessDirty(recipeDirty.value, go)
+}
+function switchWorkflow(select) {
+  const id = select.value
+  select.value = workflow.value.id
+  leaveWorkflow(() => emit('set-active', id))
+}
 const hasEnabledBlocks = computed(() => workflow.value?.blocks.some((block) => block.enabled) ?? false)
 
 watch(
@@ -396,7 +406,7 @@ function gateSummary(run) {
             :value="workflow.id"
             :disabled="running"
             :title="running ? 'Wait for the workflow run to finish' : null"
-            @change="emit('set-active', $event.target.value)"
+            @change="switchWorkflow($event.target)"
           >
             <option v-for="item in workflows" :key="item.id" :value="item.id">{{ item.name }}</option>
           </select>
@@ -407,7 +417,7 @@ function gateSummary(run) {
             class="btn btn-compact"
             :disabled="running"
             :title="running ? 'Wait for the workflow run to finish' : null"
-            @click="emit('add-workflow')"
+            @click="leaveWorkflow(() => emit('add-workflow'))"
           >
             New
           </button>
@@ -416,7 +426,7 @@ function gateSummary(run) {
             class="btn btn-compact"
             :disabled="running"
             :title="running ? 'Wait for the workflow run to finish' : null"
-            @click="emit('duplicate-workflow', workflow.id)"
+            @click="leaveWorkflow(() => emit('duplicate-workflow', workflow.id))"
           >
             Duplicate
           </button>

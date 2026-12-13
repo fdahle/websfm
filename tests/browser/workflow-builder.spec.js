@@ -226,3 +226,33 @@ test('a cleanup chain runs tool blocks on its own outputs and records its gates'
   await page.screenshot({ path: test.info().outputPath('builder-chain-run.png') })
   expect(errors).toEqual([])
 })
+
+test('Switch workflow asks before it drops a recipe edit not applied yet', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create project', exact: true }).click()
+  const dialog = await openBuilder(page)
+  await dialog.getByLabel('Workflow name', { exact: true }).fill('First')
+  await dialog.getByLabel('Workflow name', { exact: true }).press('Tab')
+  await dialog.getByRole('button', { name: 'Duplicate', exact: true }).click()
+  await dialog.getByLabel('Workflow name', { exact: true }).fill('Second')
+  await dialog.getByLabel('Workflow name', { exact: true }).press('Tab')
+  const switcher = dialog.getByRole('combobox', { name: 'Switch workflow', exact: true })
+  await switcher.selectOption({ label: 'First' })
+  await dialog.getByRole('button', { name: 'Recipe', exact: true }).click()
+  const recipe = dialog.getByRole('textbox', { name: 'Recipe text', exact: true })
+  const edited = (await recipe.inputValue()) + '\nfilter-cloud preset=light @off'
+  await recipe.fill(edited)
+
+  // Cancel keeps the workflow and the edit.
+  await switcher.selectOption({ label: 'Second' })
+  const ask = page.getByRole('dialog', { name: 'Discard your changes?' })
+  await ask.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(switcher).toHaveValue(await switcher.locator('option', { hasText: 'First' }).getAttribute('value'))
+  await expect(recipe).toHaveValue(edited)
+
+  // Discard switches, and the other workflow's recipe shows.
+  await switcher.selectOption({ label: 'Second' })
+  await ask.getByRole('button', { name: 'Discard', exact: true }).click()
+  await expect(dialog.getByLabel('Workflow name', { exact: true })).toHaveValue('Second')
+  await expect(recipe).toHaveValue(/workflow "Second"/)
+})
