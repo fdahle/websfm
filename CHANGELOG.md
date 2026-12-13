@@ -55,6 +55,7 @@ Notable changes to WebSfM. The format follows
 - **A tidier Settings ▸ General.** Its rows sit in three groups, Appearance, Behaviour and Notices, Motion moves under Advanced, and Show advanced settings is greyed out on a tab that has no advanced settings, so it no longer seems to do nothing.
 
 ### Fixed
+- **A right-click in the image list acts only on the photos it shows.** Photos hidden by a filter or a closed group leave the selection, so Remove and the other menu commands no longer reach photos you cannot see.
 - **Workflow Builder asks before another workflow drops your recipe edit.** Switch workflow, New and Duplicate now ask first when the Recipe text has an edit you have not applied, as closing the dialog already did.
 - **Export keeps your GeoTIFF compression when you try COG and switch back.** Only an uncompressed choice turns into DEFLATE for a COG, and it comes back when you return to GeoTIFF.
 - **A dense cloud fused in slabs stays within its memory budget.** Each slab is now sized with the overlap it shares with its neighbours, so its working memory no longer grows past what the plan allowed on large projects.

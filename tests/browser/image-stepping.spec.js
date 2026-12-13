@@ -110,6 +110,34 @@ test('a click on the selected photo leaves Next free to move the list selection'
   expect(errors).toEqual([])
 })
 
+test('a filter keeps only the shown photos selected, so a right-click acts on what is shown', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await openFixture(page)
+  const { names } = await state(page)
+  await page.locator('.section-hd', { hasText: /^\W*Images/ }).click()
+  const rows = page.locator('.item-list .list-item')
+  await expect(rows).toHaveCount(5)
+  await rows.first().click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await expect(page.locator('.item-list .list-item.selected')).toHaveCount(5)
+
+  await page.getByLabel('Filter the images by name').fill(names[2])
+  await expect(rows).toHaveCount(1)
+  // The menu is for one photo: its one-photo items are on.
+  await rows.first().click({ button: 'right' })
+  const menu = page.locator('.ctx-menu')
+  await expect(menu).toBeVisible()
+  await expect(menu.locator('.ctx-item').first()).toBeEnabled()
+  await page.keyboard.press('Escape')
+
+  // The hidden photos left the selection: clearing the filter shows them unselected.
+  await page.locator('.filter-status').getByRole('button', { name: 'Clear' }).click()
+  await expect(rows).toHaveCount(5)
+  await expect(page.locator('.item-list .list-item.selected')).toHaveCount(1)
+  expect(errors).toEqual([])
+})
+
 test('the image list filters by name and state, and Ctrl+A selects what it shows', async ({ page }) => {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))

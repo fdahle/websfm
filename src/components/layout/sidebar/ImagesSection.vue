@@ -395,6 +395,14 @@ const imagesFocused = computed(() => sidebar.focus?.kind === 'image')
 watch(imagesFocused, (focused) => {
   if (!focused) localSelected.value = []
 })
+// For the same reason a photo the list stops showing (a filter, a closed group, a
+// removed photo) leaves the selection: a Remove from the menu acts on what is shown.
+watch(visibleIds, (ids) => {
+  if (!localSelected.value.length) return
+  const shown = new Set(ids)
+  const kept = localSelected.value.filter((id) => shown.has(id))
+  if (kept.length !== localSelected.value.length) localSelected.value = kept
+})
 
 // Select every image the list shows (images.selectAll), while an image row was the
 // last thing clicked in the sidebar and focus is in no field or dialog.
