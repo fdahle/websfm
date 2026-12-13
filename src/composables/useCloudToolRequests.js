@@ -1,3 +1,4 @@
+import { msg } from '../core/i18n/msg.js'
 import { storeToRefs } from 'pinia'
 import { useReconstructionStore } from '../stores/useReconstructionStore.js'
 import { useProjectsStore } from '../stores/useProjectsStore.js'
@@ -28,7 +29,7 @@ export function useCloudToolRequests() {
   // → { request, note? } | { reason, title } (refused; the caller logs and shows it).
   async function groundRequest(req) {
     const source = recon.clouds.find((c) => c.id === req.sourceIds?.[0])
-    if (!source) return { reason: 'the cloud to classify is gone', title: 'Classify points failed' }
+    if (!source) return { reason: msg('toast.classifyGone'), title: msg('toast.classifyFailed') }
     let frame = null,
       metresPerUnit = 1,
       unitLabel = 'm',
@@ -39,8 +40,8 @@ export function useCloudToolRequests() {
       const resolved = await recon.effectiveFrameSpec({})
       if (resolved.unit === 'model') {
         return {
-          reason: 'the model has no real-world scale — georeference it or add scale bars first',
-          title: 'Classify points needs metres',
+          reason: msg('toast.classifyNoScale'),
+          title: msg('toast.classifyMetres'),
         }
       }
       frame = resolved.frameSpec

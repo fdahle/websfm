@@ -235,7 +235,7 @@ export function createMeshTexture({
         onProgress?.(
           d,
           entries.length,
-          'Copying photo pixels into the atlas…',
+          msg('progress.label.copyingAtlas'),
           0.6 + (0.35 * d) / Math.max(1, entries.length),
         )
       }

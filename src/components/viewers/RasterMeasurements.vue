@@ -1,5 +1,5 @@
 <script setup>
-import { t, uiLocale, txError } from '../../composables/useI18n.js'
+import { t, tx, uiLocale, txError } from '../../composables/useI18n.js'
 import { confirmDialog } from '../../composables/useConfirmations.js'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import Icon from '../Icon.vue'
@@ -846,7 +846,7 @@ defineExpose({ pick, active: computed(() => tool.value !== 'pan'), state, setToo
       </div>
     </FloatingToolbox>
 
-    <div v-if="saved.error" class="measure-alert" role="alert">{{ saved.error }}</div>
+    <div v-if="saved.error" class="measure-alert" role="alert">{{ tx(saved.error) }}</div>
 
     <aside
       v-if="showSaved"

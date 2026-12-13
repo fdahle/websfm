@@ -213,7 +213,7 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
     }
   }
   function onImageQualityGroup(ids) {
-    imagesStore.createImageGroup({ name: 'Low image quality', imageIds: ids })
+    imagesStore.createImageGroup({ name: t('toast.lowQualityGroup'), imageIds: ids })
   }
   function onImageQualityRemove(ids) {
     toolModal.value = null
@@ -252,7 +252,7 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
   async function groundRequest(req) {
     const r = await cloudToolRequests.groundRequest(req)
     if (r.reason) {
-      log(`Ground filter: ${r.reason}`, 'error', 'Products')
+      log(`Ground filter: ${render(r.reason)}`, 'error', 'Products')
       showToast(r.title, { detail: r.reason, kind: 'error', ms: 6000 })
       return null
     }
@@ -343,11 +343,14 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
     let ok = false
     try {
       const { result, record, unit } = await demCoregistration.run(settings)
-      const u = (v) => `${v.toFixed(2)}${unit ? ` ${unit}` : ''}`
-      showToast(record ? `Added "${record.name}"` : 'Georeference co-registered', {
-        detail:
-          `NMAD on ${settings.stableSetId ? 'stable ground' : 'all cells'} ${u(result.before.nmad)} → ${u(result.after.nmad)}` +
-          (record ? '' : '. Rebuild the DEM and orthophoto.'),
+      const nmad = msg('toast.coregNmad', {
+        stable: settings.stableSetId ? 'yes' : 'no',
+        before: result.before.nmad,
+        after: result.after.nmad,
+        unit: unit ? ` ${unit}` : '',
+      })
+      showToast(record ? msg('toast.added', { name: record.name }) : msg('toast.coregGeoref'), {
+        detail: record ? nmad : msg('toast.coregRebuild', { nmad }),
         ms: 8000,
       })
       ok = true
@@ -392,20 +395,21 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
       const r = await detectTargets.run(settings, plan, exportProgress.report, () => exportProgress.aborted.value)
       if (r.cancelled) return
       ok = r.found > 0
-      showToast(r.found ? `${r.found} target marks placed` : 'No target found', {
+      showToast(r.found ? msg('toast.targetsPlaced', { n: r.found }) : msg('toast.noTarget'), {
         detail: r.found
-          ? 'Check them in Edit GCPs, then georeference again.'
+          ? msg('toast.targetsCheck')
           : settings.kind === 'apriltag' || settings.kind === 'aruco'
-            ? `No ${settings.kind === 'aruco' ? `ArUco ${settings.arucoDict.toUpperCase()}` : 'tag36h11'} tag was read: ` +
-              'a tag needs about 2 px per cell and its white border.'
-            : 'Try a larger search radius or a lower minimum score.',
+            ? msg('toast.noTag', {
+                tag: settings.kind === 'aruco' ? `ArUco ${settings.arucoDict.toUpperCase()}` : 'tag36h11',
+              })
+            : msg('toast.noTargetDetail'),
         kind: r.found ? 'success' : 'warn',
       })
     } catch (err) {
       if (!isAbort(err)) {
         const detail = String(err?.message ?? err)
         log(`Detect targets failed: ${detail}`, 'error', 'Georeferencing')
-        showToast(msg('toast.targetsFailed'), { detail, kind: 'error', ms: 6000 })
+        showToast(msg('toast.targetsFailed'), { detail: txError(err), kind: 'error', ms: 6000 })
       }
     } finally {
       await exportProgress.close(ok)

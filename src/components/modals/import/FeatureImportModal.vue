@@ -54,7 +54,7 @@ function run() {
     <div v-if="s.status === 'inspecting'" class="notice">
       {{ t('featureImport.reading', { name: s.sourceName }) }}
     </div>
-    <div v-else-if="s.status === 'error' && !s.counts" class="notice error">{{ s.error }}</div>
+    <div v-else-if="s.status === 'error' && !s.counts" class="notice error">{{ tx(s.error) }}</div>
     <template v-else>
       <div class="stats">
         <div>
@@ -81,7 +81,7 @@ function run() {
       <ul v-if="s.warnings.length" class="warnings">
         <li v-for="(warning, i) in s.warnings" :key="i">{{ tx(warning) }}</li>
       </ul>
-      <p v-if="s.error" class="notice error">{{ s.error }}</p>
+      <p v-if="s.error" class="notice error">{{ tx(s.error) }}</p>
 
       <fieldset>
         <legend>{{ t('featureImport.legend') }}</legend>

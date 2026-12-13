@@ -22,6 +22,7 @@ export default {
   cancelling: 'Cancelling…',
   // What the run is doing now, as workers and stores report it (the line under the bar).
   label: {
+    copyingAtlas: 'Copying photo pixels into the atlas…',
     seedRetry: 'Seed retry {n, number}: {label}',
     secondary: 'Secondary model {n, number}: {label}',
     modelCameras: 'Model: {n, plural, one {# camera} other {# cameras}}',

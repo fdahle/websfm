@@ -8,7 +8,7 @@ import { pluralize } from '../core/textFormat.js'
 import { useFrameMask } from './useFrameMask.js'
 import { OCR_MODEL_IDS, useTextMask } from './useTextMask.js'
 import { useLog } from './useLog.js'
-import { t } from './useI18n.js'
+import { t, txError } from './useI18n.js'
 import { showToast } from './useToasts.js'
 
 const SIDES = ['top', 'right', 'bottom', 'left']
@@ -119,7 +119,7 @@ export function useAutoMaskRun(progress) {
       ok = false
       const why = err?.message ?? String(err)
       log(`Auto Mask failed: ${why}`, 'error', 'Images')
-      showToast(t('autoMask.failed'), { detail: why, kind: 'error', ms: 6000 })
+      showToast(t('autoMask.failed'), { detail: txError(err), kind: 'error', ms: 6000 })
     } finally {
       await progress.close(ok)
     }

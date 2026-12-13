@@ -247,7 +247,7 @@ export function useProjectLifecycle({
     } catch (err) {
       const detail = String(err?.message ?? err)
       log(`Could not prepare project: ${detail}`, 'error', 'Project')
-      showToast(msg('toast.openFailed'), { detail, kind: 'error', ms: 6000 })
+      showToast(msg('toast.openFailed'), { detail: txError(err), kind: 'error', ms: 6000 })
       return false
     }
     if (plan.action !== 'open') {
@@ -263,7 +263,7 @@ export function useProjectLifecycle({
     } catch (err) {
       const detail = String(err?.message ?? err)
       log(`Could not open project: ${detail}`, 'error', 'Project')
-      showToast(msg('toast.openFailed'), { detail, kind: 'error', ms: 6000 })
+      showToast(msg('toast.openFailed'), { detail: txError(err), kind: 'error', ms: 6000 })
       return false
     }
     if (!projectData) {
@@ -397,7 +397,7 @@ export function useProjectLifecycle({
         } catch (err) {
           const detail = String(err?.message ?? err)
           log(`Could not create project: ${detail}`, 'error', 'Project')
-          showToast(msg('toast.createFailed'), { detail, kind: 'error', ms: 6000 })
+          showToast(msg('toast.createFailed'), { detail: txError(err), kind: 'error', ms: 6000 })
           // The reopened dialog is a fresh mount: hand it what was typed (newProjectDraft.js).
           rememberNewProjectDraft({ name, sceneType, crs, dirHandle })
           newProjectCanCancel.value = !!currentProjectId.value
@@ -472,7 +472,7 @@ export function useProjectLifecycle({
     } catch (err) {
       const detail = String(err?.message ?? err)
       log(`Could not download the example: ${detail}`, 'error', 'Project')
-      showToast(msg('toast.exampleFailed'), { detail, kind: 'error', ms: 8000 })
+      showToast(msg('toast.exampleFailed'), { detail: txError(err), kind: 'error', ms: 8000 })
       // Back to where the user came from, never to an empty, project-less app.
       if (!currentProjectId.value) {
         if (projects.value.length) projectPickerOpen.value = true
@@ -832,7 +832,7 @@ export function useProjectLifecycle({
     } catch (err) {
       const detail = String(err?.message ?? err)
       log(`Export project file failed: ${detail}`, 'error', 'Project')
-      showToast(msg('toast.exportFileFailed'), { detail, kind: 'error', ms: 6000 })
+      showToast(msg('toast.exportFileFailed'), { detail: txError(err), kind: 'error', ms: 6000 })
     }
   }
 
@@ -887,7 +887,7 @@ export function useProjectLifecycle({
       } catch (err) {
         const detail = String(err?.message ?? err)
         log(`Open project file failed: ${detail}`, 'error', 'Project')
-        showToast(msg('toast.openFileFailed'), { detail, kind: 'error', ms: 6000 })
+        showToast(msg('toast.openFileFailed'), { detail: txError(err), kind: 'error', ms: 6000 })
         return null
       }
     })
@@ -1020,9 +1020,12 @@ export function useProjectLifecycle({
     }
     if (choice.reason === 'interrupted') {
       const name = projects.value.find((p) => p.id === choice.id)?.name ?? choice.id
-      const why = `"${name}" did not finish opening the last time, so it was not opened again.`
-      log(`${why} Open it from the project list.`, 'warn', 'Project')
-      showToast(why, { kind: 'info', ms: 8000 })
+      log(
+        `"${name}" did not finish opening the last time, so it was not opened again. Open it from the project list.`,
+        'warn',
+        'Project',
+      )
+      showToast(msg('toast.notReopened', { name }), { kind: 'info', ms: 8000 })
     }
     projectPickerOpen.value = true
   }
@@ -1049,7 +1052,7 @@ export function useProjectLifecycle({
     } catch (err) {
       const detail = String(err?.message ?? err)
       log(`Deleting the project failed: ${detail}`, 'error', 'Project')
-      showToast(msg('toast.deleteFailed'), { detail, kind: 'error', ms: 6000 })
+      showToast(msg('toast.deleteFailed'), { detail: txError(err), kind: 'error', ms: 6000 })
       return
     }
 

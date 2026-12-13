@@ -21,6 +21,7 @@ export default {
   alreadyCancelling: 'Wird bereits abgebrochen',
   cancelling: 'Wird abgebrochen…',
   label: {
+    copyingAtlas: 'Fotopixel werden in den Atlas kopiert…',
     seedRetry: 'Neuer Startversuch {n, number}: {label}',
     secondary: 'Nebenmodell {n, number}: {label}',
     modelCameras: 'Modell: {n, plural, one {# Kamera} other {# Kameras}}',

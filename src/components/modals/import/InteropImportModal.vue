@@ -54,7 +54,7 @@ const importReason = computed(() =>
 <template>
   <ModalShell :title="title" @close="emit('close')">
     <div v-if="session.status === 'inspecting'" class="notice">{{ I('inspecting', { name: session.sourceName }) }}</div>
-    <div v-else-if="session.status === 'error'" class="notice error">{{ session.error }}</div>
+    <div v-else-if="session.status === 'error'" class="notice error">{{ tx(session.error) }}</div>
     <template v-else>
       <div class="source-head">
         <div>
@@ -86,7 +86,7 @@ const importReason = computed(() =>
       <ul v-if="session.warnings.length" class="warnings">
         <li v-for="(warning, i) in session.warnings" :key="i">{{ tx(warning) }}</li>
       </ul>
-      <p v-if="session.error" class="notice error">{{ session.error }}</p>
+      <p v-if="session.error" class="notice error">{{ tx(session.error) }}</p>
 
       <fieldset v-if="db">
         <legend>{{ I('database') }}</legend>

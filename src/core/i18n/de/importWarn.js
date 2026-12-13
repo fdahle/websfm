@@ -42,4 +42,5 @@ export default {
     '{n, plural, one {# Match} other {# Matches}} mit einem Index jenseits der Keypoints des Bildes weggelassen',
   noKeypoints:
     '{n, plural, one {# Paar} other {# Paare}} weggelassen: Ein Bild hat keine Keypoints, weder in den Dateien noch im Projekt',
+  nothingFound: 'Für die Bilder dieses Projekts wurden keine Keypoints oder Matches gefunden',
 }

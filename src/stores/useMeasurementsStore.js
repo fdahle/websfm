@@ -1,3 +1,4 @@
+import { msg } from '../core/i18n/msg.js'
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { registerProjectStore } from './projectStores.js'
@@ -16,7 +17,8 @@ export const useMeasurementsStore = registerProjectStore(
         token = generation
       const data = JSON.parse(JSON.stringify({ version: 1, records: records.value }))
       return opfs.saveMeasurements(id, data).catch((err) => {
-        if (token === generation) error.value = `Measurement save failed: ${err.message}`
+        if (token === generation)
+          error.value = msg('toast.measureSaveFailed', { why: err?.msg ?? err?.message ?? String(err) })
       })
     }
     function add(record) {

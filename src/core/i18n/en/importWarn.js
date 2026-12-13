@@ -43,4 +43,5 @@ export default {
   badIndex: "{n, plural, one {# match} other {# matches}} with an index past the image's keypoints left out",
   noKeypoints:
     '{n, plural, one {# pair} other {# pairs}} left out: an image has no keypoints, in the files or in the project',
+  nothingFound: 'No keypoints or matches for images in this project were found',
 }

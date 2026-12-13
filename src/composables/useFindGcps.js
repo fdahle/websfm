@@ -97,11 +97,7 @@ export async function searchAreaPoints(searchSetId = null) {
   let out = null
   switch (plan.source) {
     case 'manual':
-      if (!crs || crs === 'local')
-        throw new Error(
-          `The polygons of "${plan.set.name}" are in local coordinates, which do not say where on the ground ` +
-            'they lie. Set the project CRS first, or choose Auto as the search area.',
-        )
+      if (!crs || crs === 'local') throw userError(msg('error.findGcpsLocal', { name: plan.set.name }))
       out = { points: polygonSetPoints(plan.set), crs, source: `the polygons of "${plan.set.name}"` }
       break
     case 'ortho': {
@@ -294,10 +290,7 @@ export async function findGcpCandidates({
   const area = terrain ? { region: null, source: null } : await searchArea(refRaster, searchSetId)
   const used = await resolveMatcher(matcher)
   const prior = terrain || learnedDetector(used) ? await orthoPrior(ortho, cloud, refRaster) : null
-  if (terrain && !prior)
-    throw new Error(
-      'Terrain matching needs a starting position: footprints of near-vertical photos, GPS, or a georeferenced orthophoto',
-    )
+  if (terrain && !prior) throw userError(msg('error.findGcpsNoPrior'))
   const rgb = band === 'rgb'
   const result = terrain
     ? null

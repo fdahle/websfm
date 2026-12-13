@@ -148,8 +148,7 @@ export function useFeatureImport() {
     const replaced = [...keypoints.keys()].filter((uuid) => byUuid.get(uuid)?.kpStatus === 'done').length
     session.value = {
       status: !keypoints.size && !resolved.length ? 'error' : 'ready',
-      error:
-        !keypoints.size && !resolved.length ? 'No keypoints or matches for images in this project were found' : null,
+      error: !keypoints.size && !resolved.length ? msg('importWarn.nothingFound') : null,
       sourceName: session.value.sourceName,
       keypoints: markRaw(keypoints),
       pairs: markRaw(resolved),

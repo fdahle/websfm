@@ -55,7 +55,7 @@ function modelSummary(files, name) {
       registeredImages: 0,
       pointCount: 0,
       observationCount: 0,
-      error: err?.message ?? String(err),
+      error: err?.msg ?? err?.message ?? String(err),
     }
   }
 }
@@ -214,7 +214,7 @@ export function useSfmInterop({ addImages, importColmapModel, importInteropModel
     } catch (err) {
       if (signal.aborted) return
       disposeColmapDatabase()
-      importSession.value = { ...importSession.value, status: 'error', error: err?.message ?? String(err) }
+      importSession.value = { ...importSession.value, status: 'error', error: err?.msg ?? err?.message ?? String(err) }
       log(`SfM project inspection failed: ${err?.message ?? err}`, 'error', 'Import')
     }
   }

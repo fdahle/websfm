@@ -53,4 +53,10 @@ export default {
   clipTooLarge:
     'Der Zuschnitt umfasst {w, number}×{h, number} px des Orthophotos; ein Zuschnitt fasst höchstens {max, number} px. Schneiden Sie einen kleineren Bereich zu oder exportieren Sie das COG und schneiden Sie es in einem GIS zu',
   colmapMissing: 'Keine COLMAP-Datenbank und kein vollständiges Sparse-Modell gefunden',
+  projectOpenElsewhere:
+    'Dieses Projekt ist bereits in einem anderen Tab geöffnet. Schließen Sie es dort, bevor Sie es hier öffnen.',
+  findGcpsLocal:
+    'Die Polygone von „{name}“ liegen in lokalen Koordinaten, die nicht sagen, wo im Gelände sie liegen. Legen Sie zuerst das Projekt-CRS fest oder wählen Sie Auto als Suchgebiet.',
+  findGcpsNoPrior:
+    'Der Geländeabgleich braucht eine Startposition: Footprints nahezu senkrechter Fotos, GPS oder ein georeferenziertes Orthophoto',
 }
