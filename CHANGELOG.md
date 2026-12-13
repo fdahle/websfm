@@ -57,6 +57,7 @@ Notable changes to WebSfM. The format follows
 - **A tidier Settings ▸ General.** Its rows sit in three groups, Appearance, Behaviour and Notices, Motion moves under Advanced, and Show advanced settings is greyed out on a tab that has no advanced settings, so it no longer seems to do nothing.
 - **Co-register DEM, Terrain and Find GCPs lay out their steps like the other dialogs.** Each step opens and closes by its header, which says in a few words what it will do, and the settings most projects leave alone wait under **Show advanced settings** in the footer.
 - **Help for Export Point Cloud and Export Mesh.** Their settings have a **?** that says what each does and when to change it, and their help in the ribbon opens an article of their own.
+- **Scripts from elsewhere cannot run in WebSfM.** The app now tells the browser to run scripts only from its own address, so a script slipped into the page cannot run, nor read the API keys the assistant keeps in this browser. A self-hosted copy that adds scripts of its own, such as analytics, must allow their address in its security policy.
 
 ### Fixed
 - **A right-click in the image list acts only on the photos it shows.** Photos hidden by a filter or a closed group leave the selection, so Remove and the other menu commands no longer reach photos you cannot see.

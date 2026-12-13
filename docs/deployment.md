@@ -46,16 +46,17 @@ Configure the production host as follows:
 
 - **Security headers.** [`deploy/nginx.conf`](../deploy/nginx.conf) and
   [`public/_headers`](../public/_headers) send `X-Content-Type-Options: nosniff`, a
-  referrer policy and a Content-Security-Policy in **report-only** mode: scripts only
+  referrer policy and an enforced Content-Security-Policy: scripts only
   from the app's origin (WebAssembly compiled, never `eval`), workers from the origin or
   `blob:`, no framing; images and fetches from any `https:` host, since users add their
   own tile servers, and fetches from `http://localhost` and `http://127.0.0.1` on any
-  port, for an assistant model served on the user's own machine (Ollama). Before
-  enforcing it (rename the header to `Content-Security-Policy`), open the deployed app
-  with the browser console showing, use every feature once (a learned detector and
-  LightGlue, a DEM, an orthophoto, Copernicus DEM, Sentinel-2, a web basemap, a place
-  search in Mark on a map, the assistant, video import, export) and check that no
-  report-only violation is logged.
+  port, for an assistant model served on the user's own machine (Ollama). With scripts
+  limited to the origin, a script injected into the page cannot run, so it cannot read
+  the API keys the assistant keeps in the browser. A host that adds its own scripts
+  (analytics, a chat widget) must list their origin under `script-src`, or they are
+  blocked. A change that loads a script, worker or font from elsewhere must widen the
+  policy in all three places (`public/_headers`, `deploy/nginx.conf`,
+  `deploy/cloudflare/worker.js`) in the same change.
 - **Static file types.** Serve `.wasm` as `application/wasm` and `.mjs` as
   `text/javascript`. An incorrect WASM type disables streaming compilation and an
   incorrect MJS type prevents ONNX Runtime from loading.
