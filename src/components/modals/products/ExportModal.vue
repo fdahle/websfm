@@ -3,26 +3,24 @@ import { checkNumberFields } from '../../../utils/numberFields.js'
 import { ref, computed, watch } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsField from '../ui/SettingsField.vue'
-import SettingsGroup from '../ui/SettingsGroup.vue'
 import SettingsStep from '../ui/SettingsStep.vue'
 import ChoiceCards from '../ui/ChoiceCards.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
-import CrsPicker from '../../controls/CrsPicker.vue'
 import { EXPORT_DEFAULTS } from '../../../core/defaults.user.js'
 import { MAX_ORTHO_IMAGE_CELLS } from '../../../core/products/exporters.js'
-import { MAX_RASTER_SIDE } from '../../../core/products/rasterSize.js'
-import { regridGeometry, gridAligned } from '../../../core/products/warp.js'
 import { defaultTiling, singleTileFits } from '../../../core/products/tiles3d.js'
 import { defaultExportName } from '../../../core/exportNames.js'
 import FileNameField from '../ui/FileNameField.vue'
 import { t } from '../../../composables/useI18n.js'
 import { CATALOGS } from '../../../core/i18n/index.js'
-import I18nText from '../../I18nText.vue'
 import { iiifImageUri, iiifTemplateProblem } from '../../../core/io/allmaps.js'
-import { isConvertible } from '../../../core/verticalDatum.js'
 import { e57CrsProblem } from '../../../core/io/e57.js'
 import { keptInRegion } from '../../../core/products/exportFilter.js'
-import { exportGridEffect, exportPointsEffect, exportTrianglesEffect } from '../../../core/stepEffects/export.js'
+import { exportPointsEffect, exportTrianglesEffect } from '../../../core/stepEffects/export.js'
+import ExportGridStep from './ExportGridStep.vue'
+import ExportRasterOptions from './ExportRasterOptions.vue'
+import ExportSourceGroup from './ExportSourceGroup.vue'
+import { useExportRaster } from './exportRaster.js'
 
 // One reusable export dialog, parameterised by `kind`. It collects a format + a
 // few settings and emits them on run; App.vue maps the result to the right
@@ -168,6 +166,9 @@ const settings = ref({
   // Allmaps: the address the project's last export used.
   ...(props.sources.iiif ? { iiifTemplate: props.sources.iiif.template, iiifVersion: props.sources.iiif.version } : {}),
 })
+// A DEM's or orthophoto's TIFF, compression and grid (exportRaster.js).
+const raster = useExportRaster(props, settings)
+
 // Points (a cloud): the classes left out. It starts empty for each cloud, so it is not
 // a remembered default; a class the cloud does not have is never left out.
 const excludeClasses = ref([])
@@ -245,31 +246,9 @@ const textureWhy = computed(() =>
 )
 const textureWritten = computed(() => props.textured && !textureWhy.value && settings.value.includeTexture)
 
-// The compression selector applies to both TIFF flavours. A COG is never left
-// uncompressed: an uncompressed tiled file is larger than the baseline one and gains
-// nothing, since the format exists to make partial reads cheap. Switching to COG lifts
-// "none" to DEFLATE, and switching back gives "none" back; any other choice stays.
-const isTiff = computed(() => settings.value.format === 'geotiff' || settings.value.format === 'cog')
-const isCog = computed(() => settings.value.format === 'cog')
-const isWebTiles = computed(
-  () => props.kind === 'ortho' && (settings.value.format === 'mbtiles' || settings.value.format === 'xyz'),
-)
 // LAS/LAZ point format 2 always carries RGB (written when the cloud has colour), so
 // the colour toggle only steers PLY and XYZ (useExports.js exportCloud).
 const isLasFormat = computed(() => settings.value.format === 'las' || settings.value.format === 'laz')
-let liftedForCog = false
-watch(isCog, (cog) => {
-  if (cog && settings.value.compression === 'none') {
-    settings.value.compression = 'deflate'
-    liftedForCog = true
-  } else if (!cog && liftedForCog && settings.value.compression === 'deflate') {
-    settings.value.compression = 'none'
-    liftedForCog = false
-  } else liftedForCog = false
-})
-// An orthophoto GeoTIFF / COG in JPEG (core/products/jpegTiff.js): empty pixels in an
-// internal mask, so the alpha and NODATA fields don't apply.
-const orthoJpegTiff = computed(() => props.kind === 'ortho' && isTiff.value && settings.value.compression === 'jpeg')
 
 function run() {
   const { format, fileName } = settings.value
@@ -318,126 +297,24 @@ function run() {
   }
   // A raster reprojected only when another CRS is picked, and it differs from its own;
   // resampled only when its cell size is another than as built.
-  const reproject = reprojecting.value && outputCrs.value && outputCrs.value !== props.rasterCrs
+  const reproject = raster.reprojecting && raster.outputCrs && raster.outputCrs !== props.rasterCrs
   emit('run', {
     ...settings.value,
-    outputCrs: reproject ? outputCrs.value : null,
-    cellSize: cellChanged.value ? settings.value.cellSize : null,
-    heightDatum: datumChanged.value ? settings.value.heightDatum : null,
+    outputCrs: reproject ? raster.outputCrs : null,
+    cellSize: raster.cellChanged ? settings.value.cellSize : null,
+    heightDatum: raster.datumChanged ? settings.value.heightDatum : null,
   })
 }
 
-// The CRS a reprojected DEM / ortho is written in (the picker resolves its definition).
-const outputCrs = ref(props.rasterCrs || 'EPSG:4326')
-// The formats a DEM / ortho can be written in on another grid (another CRS, another cell
-// size): the others (hillshade PNG, support layer, web map tiles) are as built.
-const GRID_FORMATS = { dem: ['geotiff', 'cog', 'asc'], ortho: ['geotiff', 'cog', 'png', 'jpeg'] }
-const gridShown = computed(() => (GRID_FORMATS[props.kind] ?? []).includes(settings.value.format))
-const reprojecting = computed(() => gridShown.value && !!props.rasterCrs && settings.value.rasterCrs === 'other')
-// A cell size other than as built (0 is as built; so is the built one typed in).
-const cellChanged = computed(() => {
-  const c = settings.value.cellSize,
-    g = props.rasterGrid?.gsd
-  if (!gridShown.value || !(typeof c === 'number' && c > 0)) return false
-  return reprojecting.value || !(g > 0) || Math.abs(c - g) > 1e-9 * g
-})
-// A DEM's heights in another datum: the ones a conversion can reach, and why none can.
-const HEIGHT_DATUMS = ['ellipsoidal', 'geoid:EGM2008', 'geoid:EGM96']
-const datumName = (id) => t(`gcps.datum.${(id || 'unknown').replace(':', '')}`)
-const datumBlocked = computed(() => {
-  if (!props.rasterCrs) return t('export.raster.datumNoCrs')
-  if (!props.verticalDatum || props.verticalDatum === 'unknown') return t('export.raster.datumUnknown')
-  if (!isConvertible(props.verticalDatum))
-    return t('export.raster.datumFixed', { datum: datumName(props.verticalDatum) })
-  return ''
-})
-// Another DEM in the Source select may already be in the chosen datum, or have none that
-// converts: the choice goes back to As built rather than sit on an option the list no
-// longer has.
-watch([() => props.verticalDatum, datumBlocked], ([datum, blocked]) => {
-  const h = settings.value.heightDatum
-  if (h !== 'product' && (blocked || h === datum)) settings.value.heightDatum = 'product'
-})
-const datumChanged = computed(
-  () =>
-    props.kind === 'dem' &&
-    gridShown.value &&
-    !datumBlocked.value &&
-    settings.value.heightDatum !== 'product' &&
-    settings.value.heightDatum !== props.verticalDatum,
-)
-// Snapping moves the grid when it is resampled anyway, or its corner is not on whole cells.
-const snapMoves = computed(() => {
-  if (!gridShown.value || !settings.value.snapGrid) return false
-  if (reprojecting.value || cellChanged.value || !props.rasterGrid) return true
-  return !gridAligned(props.rasterGrid)
-})
-const regridding = computed(() => reprojecting.value || cellChanged.value || snapMoves.value || datumChanged.value)
-// A copy on another grid is resampled into a COG: a TIFF of it is always a DEFLATE COG
-// with NaN nodata (or an alpha band), so those fields don't apply.
-const regriddedTiff = computed(() => isTiff.value && regridding.value)
-// An orthophoto on another grid is a COG: no uncompressed form, DEFLATE in its place,
-// given back when the grid is the raster's own again (as for the COG above).
-let liftedForGrid = false
-watch(regriddedTiff, (on) => {
-  if (props.kind !== 'ortho') return
-  if (on && settings.value.compression === 'none') {
-    settings.value.compression = 'deflate'
-    liftedForGrid = true
-  } else if (!on && liftedForGrid && settings.value.compression === 'deflate' && !isCog.value) {
-    settings.value.compression = 'none'
-    liftedForGrid = false
-  } else liftedForGrid = false
-})
-// The size the file will have, when the dialog can tell: in the raster's own CRS. A
-// reprojected copy's is known only in the worker (at the same ground cell size, about
-// the size it has now).
-const outGrid = computed(() => {
-  const g = props.rasterGrid
-  if (!g || reprojecting.value) return null
-  return regridGeometry(g, cellChanged.value ? settings.value.cellSize : 0, { snap: snapMoves.value })
-})
-// Why the grid cannot be written ('' when it can): past the longest side a raster may
-// have, or an orthophoto image past what a canvas holds.
-const gridProblem = computed(() => {
-  const o = outGrid.value ?? (cellChanged.value ? null : props.rasterGrid)
-  if (!gridShown.value || !o) return ''
-  if (Math.max(o.width, o.height) > MAX_RASTER_SIDE)
-    return t('export.raster.tooManyCells', { w: o.width, h: o.height, side: MAX_RASTER_SIDE })
-  const image = props.kind === 'ortho' && (settings.value.format === 'png' || settings.value.format === 'jpeg')
-  if (image && o.width * o.height > MAX_ORTHO_IMAGE_CELLS) {
-    // The cell size that brings the image down to the canvas's limit.
-    const g = props.rasterGrid
-    const min = g.gsd * Math.sqrt((g.width * g.height) / MAX_ORTHO_IMAGE_CELLS)
-    return t('export.raster.imageTooLarge', { w: o.width, h: o.height, cell: min, unit: g.unit })
-  }
-  return ''
-})
-// The Grid step's line: the size the file will have.
-const gridEffect = computed(() => (gridShown.value ? exportGridEffect(outGrid.value, props.rasterGrid.unit) : ''))
-const rasterOp = computed(() => (props.kind === 'dem' ? 'dem' : 'orthophoto'))
 // The name an export without a typed File name gets (the same function names the file).
 const defaultName = computed(() =>
   defaultExportName(props.kind, {
     format: settings.value.format,
     base: props.nameBase,
-    crs: reprojecting.value && outputCrs.value !== props.rasterCrs ? outputCrs.value : null,
+    crs: raster.reprojecting && raster.outputCrs !== props.rasterCrs ? raster.outputCrs : null,
     source: props.kind === 'poses' ? settings.value.poseSource : settings.value.sensorSource,
     content: settings.value.matchContent,
   }),
-)
-// The ortho's empty pixels: a GeoTIFF or PNG may keep the alpha band; a JPEG has none.
-// The COG (the stored file) and a reprojected copy always keep it.
-const orthoAlphaApplies = computed(
-  () =>
-    props.kind === 'ortho' &&
-    (settings.value.format === 'png' ||
-      (settings.value.format === 'geotiff' && !regriddedTiff.value && !orthoJpegTiff.value)),
-)
-const orthoNodataApplies = computed(
-  () =>
-    (orthoAlphaApplies.value && !settings.value.orthoAlpha) ||
-    (props.kind === 'ortho' && settings.value.format === 'jpeg'),
 )
 
 // The formats as cards: the name, what the file holds under it, or why it is greyed.
@@ -461,9 +338,9 @@ const optionsShown = computed(() => {
     case 'colmap':
       return f === 'workspace'
     case 'dem':
-      return !regriddedTiff.value && f !== 'png'
+      return !raster.regriddedTiff && f !== 'png'
     case 'ortho':
-      return isTiff.value || orthoAlphaApplies.value || orthoNodataApplies.value || isWebTiles.value || f === 'jpeg'
+      return raster.isTiff || raster.orthoAlphaApplies || raster.orthoNodataApplies || raster.isWebTiles || f === 'jpeg'
     case 'sensors':
       return settings.value.sensorSource !== 'entered'
     case 'vectors':
@@ -514,10 +391,10 @@ const numbers = computed(() => {
     },
     nodata: {
       label: k('export.raster.nodata'),
-      when: props.kind === 'dem' && s.format !== 'png' && s.format !== 'support' && !regriddedTiff.value,
+      when: props.kind === 'dem' && s.format !== 'png' && s.format !== 'support' && !raster.regriddedTiff,
     },
-    cellSize: { label: k('export.raster.cellSize'), min: 0, when: gridShown.value },
-    orthoNodata: { label: k('export.raster.nodata'), min: 0, max: 255, integer: true, when: orthoNodataApplies.value },
+    cellSize: { label: k('export.raster.cellSize'), min: 0, when: raster.gridShown },
+    orthoNodata: { label: k('export.raster.nodata'), min: 0, max: 255, integer: true, when: raster.orthoNodataApplies },
   })
 })
 // Every class unticked would write an empty file.
@@ -542,7 +419,7 @@ const runBlocked = computed(
     (noClassLeft.value && t('export.points.noClass')) ||
     (keptInside.value === 0 && t('export.points.regionEmpty')) ||
     (e57Units.value && t('export.cloud.e57Units')) ||
-    (numbers.value.valid && gridProblem.value) ||
+    (numbers.value.valid && raster.gridProblem) ||
     (numbers.value.valid
       ? null
       : t('common.invalidNumbers', {
@@ -556,7 +433,7 @@ const stepNo = computed(() => {
   const points = pointsShown.value ? ++n : 0
   const triangles = meshShown.value ? ++n : 0
   const options = optionsShown.value ? ++n : 0
-  const grid = gridShown.value ? ++n : 0
+  const grid = raster.gridShown ? ++n : 0
   return { points, triangles, options, grid, file: n + 1 }
 })
 const hasSource = computed(
@@ -564,14 +441,6 @@ const hasSource = computed(
 )
 // A Source select (in place of the subject line) for the kinds with several to choose from.
 const hasChoices = computed(() => props.choices.length > 0)
-// The option text: its name, what it is and its size, and whether it is the main one.
-function choiceLabel(c) {
-  const main = c.main ? 'yes' : 'no'
-  if (c.kind === 'mesh')
-    return t('export.source.mesh', { name: c.name, n: c.count, textured: c.textured ? 'yes' : 'no', main })
-  if (c.kind === 'dem' || c.kind === 'ortho') return t('export.source.raster', { name: c.name, main })
-  return t('export.source.cloud', { name: c.name, kind: c.kind, n: c.count, main })
-}
 // Another source can change what the dialog offers: a textured mesh starts on GLB, a
 // 3D Tiles subject on its own tiling, a raster's reprojection on its own CRS.
 watch(
@@ -594,13 +463,6 @@ watch(
     if (why) settings.value.format = cfg.value.formats.find((f) => !f.why)?.value
   },
 )
-watch(
-  () => props.rasterCrs,
-  (crs) => {
-    outputCrs.value = crs || 'EPSG:4326'
-    if (!crs) settings.value.rasterCrs = 'product'
-  },
-)
 </script>
 
 <template>
@@ -608,70 +470,16 @@ watch(
        comes from (Source), ① the Format as cards with what its file holds, ② the kind's
        own settings, ③ a raster's coordinate system, then the File name. -->
   <ModalShell :title="cfg.title" @close="emit('close')">
-    <SettingsGroup v-if="hasSource" :title="t('export.source.label')">
-      <!-- Under the group's own Source title: no second label. -->
-      <select
-        v-if="hasChoices"
-        :value="target"
-        :aria-label="t('export.source.label')"
-        class="field-input field-select source-select"
-        @change="(e) => emit('target', e.target.value)"
-      >
-        <option v-for="c in choices" :key="c.id" :value="c.id">{{ choiceLabel(c) }}</option>
-      </select>
-      <p v-else-if="subject" class="subject">
-        <I18nText k="export.exporting" :params="{ name: subject }" />
-      </p>
-      <SettingsField v-if="kind === 'poses'" label-for="psrc">
-        <template #label
-          ><FieldHelp op="export-camera-poses" param="source">{{ t('export.source.label') }}</FieldHelp></template
-        >
-        <select id="psrc" v-model="settings.poseSource" class="field-input field-select">
-          <option
-            value="estimated"
-            :disabled="!sources.estimated"
-            :title="sources.estimated ? null : t('common.need.sparse')"
-          >
-            {{ t('export.source.posesEstimated', { n: sources.estimated ?? 0 }) }}
-          </option>
-          <option
-            value="imported"
-            :disabled="!sources.imported"
-            :title="sources.imported ? null : t('export.source.noImportedPoses')"
-          >
-            {{ t('export.source.posesImported', { n: sources.imported ?? 0 }) }}
-          </option>
-        </select>
-      </SettingsField>
-      <SettingsField v-else-if="kind === 'sensors'" label-for="ssrc">
-        <template #label
-          ><FieldHelp op="export-calibration" param="source">{{ t('export.source.label') }}</FieldHelp></template
-        >
-        <select id="ssrc" v-model="settings.sensorSource" class="field-input field-select">
-          <option
-            value="estimated"
-            :disabled="!sources.estimated"
-            :title="sources.estimated ? null : t('common.need.sparse')"
-          >
-            {{ t('export.source.sensorsEstimated') }}
-          </option>
-          <option
-            value="estimatedPerImage"
-            :disabled="!sources.estimated"
-            :title="sources.estimated ? null : t('common.need.sparse')"
-          >
-            {{ t('export.source.sensorsEstimatedPerImage', { n: sources.estimated ?? 0 }) }}
-          </option>
-          <option
-            value="entered"
-            :disabled="!sources.entered"
-            :title="sources.entered ? null : t('export.source.noEnteredCalibration')"
-          >
-            {{ t('export.source.sensorsEntered', { n: sources.entered ?? 0 }) }}
-          </option>
-        </select>
-      </SettingsField>
-    </SettingsGroup>
+    <ExportSourceGroup
+      v-if="hasSource"
+      v-model:settings="settings"
+      :kind="kind"
+      :choices="choices"
+      :target="target"
+      :subject="subject"
+      :sources="sources"
+      @target="(id) => emit('target', id)"
+    />
 
     <SettingsStep step="1" :title="t('export.step.format')" :effect="formatHint">
       <template v-if="kind === 'dem' && settings.format === 'support'" #effect>
@@ -943,28 +751,13 @@ watch(
         </SettingsField>
       </template>
 
-      <!-- DEM -->
-      <template v-else-if="kind === 'dem'">
-        <!-- The hillshade PNG is a rendered preview, the support layer a percentage: no elevation cells to flag. -->
-        <SettingsField
-          v-if="settings.format !== 'png' && settings.format !== 'support' && !regriddedTiff"
-          :label="t('export.raster.nodata')"
-          label-for="nodata"
-          :hint="t('export.raster.nodataHint')"
-        >
-          <input id="nodata" v-model.number="settings.nodata" type="number" step="any" class="field-input" />
-        </SettingsField>
-        <SettingsField
-          v-if="(isTiff || settings.format === 'support') && !regriddedTiff"
-          :label="t('export.raster.compression')"
-          label-for="comp"
-        >
-          <select id="comp" v-model="settings.compression" class="field-input field-select">
-            <option value="none">{{ t('export.raster.none') }}</option>
-            <option value="deflate">{{ t('export.raster.deflate') }}</option>
-          </select>
-        </SettingsField>
-      </template>
+      <!-- DEM and orthophoto -->
+      <ExportRasterOptions
+        v-else-if="kind === 'dem' || kind === 'ortho'"
+        v-model:settings="settings"
+        :kind="kind"
+        :raster="raster"
+      />
 
       <!-- Saved measurements -->
       <template v-else-if="kind === 'measurements'">
@@ -983,75 +776,6 @@ watch(
           {{ t('export.measurements.noCrs') }}
         </p>
         <p class="field-hint">{{ t('export.measurements.units') }}</p>
-      </template>
-
-      <!-- Ortho -->
-      <template v-else-if="kind === 'ortho'">
-        <!-- The COG export is the stored file itself, always DEFLATE. -->
-        <SettingsField v-if="isTiff" label-for="ocomp" :hint="orthoJpegTiff ? t('export.raster.jpegTiffHint') : ''">
-          <template #label
-            ><FieldHelp op="orthophoto" param="tiffCompression">{{
-              t('export.raster.compression')
-            }}</FieldHelp></template
-          >
-          <select id="ocomp" v-model="settings.compression" class="field-input field-select">
-            <option v-if="!isCog && !regriddedTiff" value="none">{{ t('export.raster.none') }}</option>
-            <option value="deflate">{{ t('export.raster.deflate') }}</option>
-            <option value="jpeg">{{ t('export.raster.jpegLossy') }}</option>
-          </select>
-        </SettingsField>
-        <!-- Empty pixels: an alpha band, or (unticked, and in a JPEG) a NODATA value. -->
-        <label v-if="orthoAlphaApplies" class="checkbox-row">
-          <input type="checkbox" v-model="settings.orthoAlpha" class="checkbox" />
-          <FieldHelp op="orthophoto" param="orthoAlpha">{{ t('export.raster.alpha') }}</FieldHelp>
-        </label>
-        <SettingsField v-if="orthoNodataApplies" label-for="onodata">
-          <template #label
-            ><FieldHelp
-              op="orthophoto"
-              param="orthoNodata"
-              :value="settings.orthoNodata"
-              :default-value="EXPORT_DEFAULTS.orthoNodata"
-              >{{ t('export.raster.nodata') }}</FieldHelp
-            ></template
-          >
-          <input
-            id="onodata"
-            v-model.number="settings.orthoNodata"
-            type="number"
-            min="0"
-            max="255"
-            step="1"
-            class="field-input"
-          />
-        </SettingsField>
-        <SettingsField v-if="isWebTiles" label-for="tfmt">
-          <template #label
-            ><FieldHelp op="orthophoto" param="tileFormat">{{ t('export.raster.tileFormat') }}</FieldHelp></template
-          >
-          <select id="tfmt" v-model="settings.tileFormat" class="field-input field-select">
-            <option value="png">{{ t('export.raster.tilePng') }}</option>
-            <option value="jpeg">{{ t('export.raster.tileJpeg') }}</option>
-            <option value="webp">{{ t('export.raster.tileWebp') }}</option>
-          </select>
-        </SettingsField>
-        <SettingsField
-          v-if="settings.format === 'jpeg' || orthoJpegTiff || (isWebTiles && settings.tileFormat !== 'png')"
-          :label="
-            t(isWebTiles ? 'export.raster.tileQuality' : 'export.raster.jpegQuality', { q: settings.jpegQuality })
-          "
-          label-for="jq"
-        >
-          <input
-            id="jq"
-            v-model.number="settings.jpegQuality"
-            type="range"
-            min="0.1"
-            max="1"
-            step="0.05"
-            class="field-input range"
-          />
-        </SettingsField>
       </template>
 
       <!-- Camera poses -->
@@ -1148,91 +872,18 @@ watch(
 
     <!-- DEM / ortho on another grid (another CRS, another cell size): resampled block by
          block in the export worker. -->
-    <SettingsStep v-if="gridShown" :step="stepNo.grid" :title="t('export.step.grid')" :effect="gridEffect">
-      <SettingsField label-for="rcrs" :hint="t(rasterCrs ? 'export.raster.crsHint' : 'export.raster.localHint')">
-        <template #label
-          ><FieldHelp :op="rasterOp" param="rasterCrs">{{ t('export.raster.crs') }}</FieldHelp></template
-        >
-        <select id="rcrs" v-model="settings.rasterCrs" class="field-input field-select">
-          <option value="product">
-            {{ t('export.raster.asBuilt', { crs: rasterCrs || t('export.raster.localFrame') }) }}
-          </option>
-          <option value="other" :disabled="!rasterCrs" :title="rasterCrs ? null : t('export.raster.localHint')">
-            {{ t('export.raster.anotherCrs') }}
-          </option>
-        </select>
-      </SettingsField>
-      <div v-if="rasterCrs && settings.rasterCrs === 'other'" class="field"><CrsPicker v-model="outputCrs" /></div>
-      <SettingsField v-if="kind === 'dem'" label-for="rdatum" :hint="datumBlocked || t('export.raster.datumHint')">
-        <template #label
-          ><FieldHelp op="dem" param="heightDatum">{{ t('export.raster.heightDatum') }}</FieldHelp></template
-        >
-        <select
-          id="rdatum"
-          v-model="settings.heightDatum"
-          :disabled="!!datumBlocked"
-          :title="datumBlocked || null"
-          class="field-input field-select"
-        >
-          <option value="product">{{ t('export.raster.asBuilt', { crs: datumName(verticalDatum) }) }}</option>
-          <template v-if="!datumBlocked">
-            <option v-for="d in HEIGHT_DATUMS.filter((x) => x !== verticalDatum)" :key="d" :value="d">
-              {{ datumName(d) }}
-            </option>
-          </template>
-        </select>
-      </SettingsField>
-      <SettingsField
-        label-for="rcell"
-        :hint="
-          gridProblem ||
-          (reprojecting
-            ? t('export.raster.cellHintReprojected', { crs: outputCrs })
-            : rasterGrid
-              ? t('export.raster.cellHint', { cell: rasterGrid.gsd, unit: rasterGrid.unit })
-              : '')
-        "
-      >
-        <template #label
-          ><FieldHelp
-            :op="rasterOp"
-            param="cellSize"
-            :value="settings.cellSize"
-            :default-value="EXPORT_DEFAULTS.cellSize"
-            >{{ t('export.raster.cellSize') }}</FieldHelp
-          ></template
-        >
-        <input
-          id="rcell"
-          v-model.number="settings.cellSize"
-          type="number"
-          min="0"
-          step="any"
-          :aria-invalid="numbers.bad.cellSize || !!gridProblem || null"
-          class="field-input"
-        />
-      </SettingsField>
-      <label class="checkbox-row">
-        <input type="checkbox" v-model="settings.snapGrid" class="checkbox" />
-        <FieldHelp :op="rasterOp" param="snapGrid">{{ t('export.raster.snapGrid') }}</FieldHelp>
-      </label>
-      <SettingsField
-        v-if="regridding"
-        label-for="rresamp"
-        :hint="t(kind === 'dem' ? 'export.raster.resamplingDem' : 'export.raster.resamplingOrtho')"
-      >
-        <template #label
-          ><FieldHelp :op="rasterOp" param="resampling">{{ t('export.raster.resampling') }}</FieldHelp></template
-        >
-        <select id="rresamp" v-model="settings.resampling" class="field-input field-select">
-          <option value="bilinear">{{ t('export.raster.bilinear') }}</option>
-          <option value="nearest">{{ t('export.raster.nearest') }}</option>
-        </select>
-      </SettingsField>
-      <p v-if="regriddedTiff && !orthoJpegTiff" class="field-hint">
-        {{ t(kind === 'dem' ? 'export.raster.regriddedDem' : 'export.raster.regriddedOrtho') }}
-      </p>
-    </SettingsStep>
+    <ExportGridStep
+      v-if="raster.gridShown"
+      v-model:settings="settings"
+      v-model:output-crs="raster.outputCrs"
+      :step="stepNo.grid"
+      :kind="kind"
+      :raster="raster"
+      :raster-crs="rasterCrs"
+      :raster-grid="rasterGrid"
+      :vertical-datum="verticalDatum"
+      :cell-bad="!!numbers.bad.cellSize"
+    />
 
     <SettingsStep :step="stepNo.file" :title="t('export.step.file')">
       <FileNameField v-model="settings.fileName" :default-name="defaultName" />
@@ -1251,15 +902,6 @@ watch(
 <style scoped>
 .warn-hint {
   color: var(--warn, #b45309);
-}
-.source-select {
-  align-self: flex-start;
-  max-width: 100%;
-}
-.subject {
-  margin: 0;
-  font-size: 13px;
-  overflow-wrap: anywhere;
 }
 .format-cards.choice-cards {
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
