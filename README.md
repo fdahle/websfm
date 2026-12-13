@@ -109,6 +109,7 @@ methods behind each stage.
 | **Historical imagery** | Film scans: fiducial detection and calibration, reseau grids, half-frame scans, panoramic satellite strips |
 | **Quality** | The Quality Report: matching, sparse model, calibration, checkpoint accuracy, coverage, depth coverage, DEM against a reference |
 | **Export** | Point clouds as PLY, LAS, LAZ, COPC, E57 or XYZ, leaving out classes or what lies outside the Region; meshes as PLY, glTF, OBJ or STL; Cesium 3D Tiles; DEMs as GeoTIFF, Cloud-Optimized GeoTIFF or ESRI ASCII; orthophotos as GeoTIFF, Cloud-Optimized GeoTIFF, PNG or JPEG with a world file, MBTiles or XYZ tiles; both in another CRS or at another cell size; vector layers and footprints as GeoJSON, KML, GeoPackage, Shapefile or DXF; camera poses and calibration; projects for COLMAP, OpenMVG, VisualSFM, Metashape and NeRF tools (transforms.json); undistorted images |
+| **Languages** | The interface in English or German (Settings ▸ General ▸ Language); the guide, the glossary, logs and bug reports in English |
 | **Help** | A guide article for every operation, a glossary of the methods with their references, What's New, and an optional assistant that explains a run and suggests settings: off until you turn it on in Settings ▸ Assistant with your own API key, never changing the project by itself, and needed by nothing else in the app |
 
 Every command, with its place in the ribbon and the guide article that explains it, is
