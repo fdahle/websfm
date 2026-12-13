@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
-import { t } from '../../../composables/useI18n.js'
+import { t, tx } from '../../../composables/useI18n.js'
 import { useFeatureImport } from '../../../composables/useFeatureImport.js'
 
 // Import ▸ Keypoints or Matches: what the files hold, and what of it to import
@@ -79,7 +79,7 @@ function run() {
         </div>
       </div>
       <ul v-if="s.warnings.length" class="warnings">
-        <li v-for="warning in s.warnings" :key="warning">{{ warning }}</li>
+        <li v-for="(warning, i) in s.warnings" :key="i">{{ tx(warning) }}</li>
       </ul>
       <p v-if="s.error" class="notice error">{{ s.error }}</p>
 

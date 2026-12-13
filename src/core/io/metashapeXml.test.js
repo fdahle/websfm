@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { render } from '../i18n/index.js'
 import { readFileSync } from 'node:fs'
 import proj4 from 'proj4'
 import {
@@ -135,8 +136,8 @@ describe('metashapeSensor', () => {
     const r = metashapeSensor({ ...base, calibration: { ...c, b1: 0.6, b2: 0 } })
     expect(r.dropped).toEqual(['b1'])
     expect(r.droppedPx).toBeCloseTo(0.6 * (2000 / 3000), 9)
-    expect(metashapeSensor({ ...base, type: 'spherical', calibration: c }).skip).toMatch(/spherical/)
-    expect(metashapeSensor({ ...base, calibration: null }).skip).toMatch(/no calibration/)
+    expect(render(metashapeSensor({ ...base, type: 'spherical', calibration: c }).skip)).toMatch(/spherical/)
+    expect(render(metashapeSensor({ ...base, calibration: null }).skip)).toMatch(/no calibration/)
   })
 })
 
@@ -221,7 +222,7 @@ describe('metashapeChunkToImport', () => {
     expect(r.poses).toEqual([])
     expect(r.sensors).toHaveLength(1)
     expect(r.gcps.every((g) => g.role === 'marker' && g.x == null && g.observations.length > 0)).toBe(true)
-    expect(r.warnings.join(' ')).toMatch(/local frame/)
+    expect(r.warnings.map((w) => render(w)).join(' ')).toMatch(/local frame/)
   })
 })
 
@@ -602,6 +603,6 @@ describe('film scans for Metashape', () => {
     // Read back, a film sensor is left out: its calibration is not in pixels.
     const chunk = readMetashapeXml(xml).chunks[0]
     expect(chunk.sensors[0].film).toBe(true)
-    expect(metashapeSensor(chunk.sensors[0]).skip).toMatch(/film camera/)
+    expect(render(metashapeSensor(chunk.sensors[0]).skip)).toMatch(/film camera/)
   })
 })

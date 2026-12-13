@@ -34,6 +34,8 @@ import { parseXml, child, childrenOf, childNumber, numberList } from './xmlLite.
 import { opkFromMatrix } from '../footprint.js'
 import { WGS84_A, WGS84_F } from '../constants.js'
 import { canonicalToScan } from '../sfm/fiducials.js'
+import { msg } from '../i18n/msg.js'
+const W = (key, params) => msg(`importWarn.${key}`, params)
 
 // ── Reading ───────────────────────────────────────────────────────────────────
 
@@ -353,12 +355,12 @@ function cornerShiftPx(c, terms) {
 // or { skip: reason }. `images` are the labels of the sensor's cameras.
 export function metashapeSensor(sensor, images = []) {
   const c = sensor.calibration
-  if (!c || !(c.f > 0)) return { skip: `${sensor.label ?? 'a sensor'} has no calibration` }
+  const name = sensor.label ?? W('aSensor')
+  if (!c || !(c.f > 0)) return { skip: W('skip.noCalibration', { sensor: name }) }
   if (sensor.type !== 'frame' && sensor.type !== 'fisheye')
-    return { skip: `${sensor.label ?? 'a sensor'} is a ${sensor.type} camera, which WebSfM does not model` }
+    return { skip: W('skip.type', { sensor: name, type: String(sensor.type) }) }
   // A film camera's calibration is in its fiducial marks' millimetres, not pixels.
-  if (sensor.film)
-    return { skip: `${sensor.label ?? 'a sensor'} is a film camera, whose calibration WebSfM does not read` }
+  if (sensor.film) return { skip: W('skip.film', { sensor: name }) }
   const width = c.width ?? sensor.width,
     height = c.height ?? sensor.height
   const fisheye = sensor.type === 'fisheye'
@@ -429,13 +431,14 @@ export function metashapeChunkToImport(
     const images = chunk.cameras.filter((c) => c.sensorId === s.id).map((c) => c.label)
     const r = metashapeSensor(s, images)
     if (r.skip) {
-      warnings.push(`Calibration: ${r.skip}; its photos keep their own.`)
+      warnings.push(W('sensorSkip', { reason: r.skip }))
       continue
     }
     if (r.dropped.length)
       warnings.push(
-        `Calibration of ${s.label ?? 'a sensor'}: ${r.dropped.join(', ')} left out (WebSfM has no such terms)` +
-          (r.droppedPx != null ? `, up to ${r.droppedPx.toFixed(2)} px at the corners.` : '.'),
+        r.droppedPx != null
+          ? W('droppedPx', { sensor: s.label ?? W('aSensor'), terms: r.dropped.join(', '), px: r.droppedPx })
+          : W('dropped', { sensor: s.label ?? W('aSensor'), terms: r.dropped.join(', ') }),
       )
     sensors.push(r.sensor)
   }
@@ -446,11 +449,8 @@ export function metashapeChunkToImport(
   const frameOf = (cam) => (cam.componentId != null && chunk.components.get(cam.componentId)) || chunk.transform
   const aligned = chunk.cameras.filter((c) => c.transform)
   if (!chunk.crs.local && !georef && aligned.length)
-    warnings.push(
-      `Camera poses left out: the chunk's coordinate system (${chunk.crs.epsg ?? 'unnamed'}) could not be used.`,
-    )
-  else if (chunk.crs.local && aligned.length)
-    warnings.push('Camera poses left out: the chunk is in a local frame, with no coordinate system to place them in.')
+    warnings.push(W('posesCrs', { crs: chunk.crs.epsg ?? W('unnamed') }))
+  else if (chunk.crs.local && aligned.length) warnings.push(W('posesLocal'))
   if (georef) {
     for (const cam of aligned) {
       const g = cameraInGeocentric(cam, frameOf)
@@ -552,7 +552,7 @@ export function metashapeChunkToImport(
       enabled: sb.enabled,
     })
   }
-  if (unusable) warnings.push(`${unusable} scale bar(s) without two endpoints or a distance left out.`)
+  if (unusable) warnings.push(W('scaleBars', { n: unusable }))
 
   return {
     sensors,

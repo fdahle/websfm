@@ -10,6 +10,7 @@ import { inspectColmapDatabase, readColmapDatabase, disposeColmapDatabase } from
 import { useLog } from './useLog.js'
 import { parseSfmText } from '../core/io/sfmInterop.js'
 import { pluralize } from '../core/textFormat.js'
+import { msg } from '../core/i18n/msg.js'
 
 const MODEL_FILES = new Map([
   ['cameras.txt', 'cameras.txt'],
@@ -187,21 +188,17 @@ export function useSfmInterop({ addImages, importColmapModel, importInteropModel
       const matchedImages = externalImages.filter((im) => resolve(im.name)).length
       const warnings = [...(database?.warnings ?? [])]
       if (database?.unsupportedCameras)
-        warnings.push(
-          `${pluralize(database.unsupportedCameras, 'camera')} with an unsupported lens model (FOV, thin-prism fisheye) will be skipped`,
-        )
-      if (database?.rigs || database?.frames)
-        warnings.push('Rig/frame records are detected but rig constraints are not imported')
-      if (database?.posePriors)
-        warnings.push(
-          `${pluralize(database.posePriors, 'pose prior')} detected; their coordinate reference is not self-describing and they will be skipped`,
-        )
+        warnings.push(msg('importWarn.unsupportedLens', { n: database.unsupportedCameras }))
+      if (database?.rigs || database?.frames) warnings.push(msg('importWarn.rigs'))
+      if (database?.posePriors) warnings.push(msg('importWarn.posePriors', { n: database.posePriors }))
       for (const model of models)
-        if (!model.complete) warnings.push(`${model.name}: ${model.error || 'incomplete sparse model'}`)
-      if (database && !models.length)
-        warnings.push('A database contains feature data, but no reconstructed sparse 3D model')
+        if (!model.complete)
+          warnings.push(
+            msg('importWarn.incomplete', { name: model.name, error: model.error || msg('importWarn.incompleteModel') }),
+          )
+      if (database && !models.length) warnings.push(msg('importWarn.noModel'))
       if (!bundledImages.length && externalImages.length > matchedImages)
-        warnings.push(`${pluralize(externalImages.length - matchedImages, 'external image')} not loaded or bundled`)
+        warnings.push(msg('importWarn.external', { n: externalImages.length - matchedImages }))
 
       importSession.value = {
         status: 'ready',

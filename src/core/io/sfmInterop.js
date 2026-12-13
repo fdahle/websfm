@@ -3,6 +3,8 @@
 
 import { PART_CHARS, lineParts, lazyArray } from './parts.js'
 import { COLMAP_PX } from './colmapModel.js'
+import { msg } from '../i18n/msg.js'
+const W = (key, params) => msg(`importWarn.${key}`, params)
 
 const transpose3 = (m) => [
   [m[0][0], m[1][0], m[2][0]],
@@ -95,10 +97,8 @@ export function parseTransformsJson(data) {
     images,
     points: [],
     warnings: [
-      'This format contains cameras but no sparse point tracks',
-      ...(unsupported.size
-        ? [`transforms.json ${[...unsupported].join(', ')} cameras have no WebSfM lens: imported as pinhole cameras`]
-        : []),
+      W('noTracks'),
+      ...(unsupported.size ? [W('lens', { format: 'transforms.json', lenses: [...unsupported].join(', ') })] : []),
     ],
   }
 }
@@ -150,15 +150,7 @@ export function parseNvm(text) {
     points,
     // NVM measurements are about the principal point (the image centre), as Bundler's.
     viewsCentered: true,
-    warnings: [
-      'NVM principal points are inferred from the loaded image dimensions',
-      ...(distorted
-        ? [
-            `${distorted} of ${n} NVM cameras carry a radial distortion, which has no exact WebSfM lens and is not ` +
-              'imported: their tie points keep it; run Optimize cameras (whole lens) after the import',
-          ]
-        : []),
-    ],
+    warnings: [W('nvmPrincipal'), ...(distorted ? [W('nvmDistortion', { n: distorted, total: n })] : [])],
   }
 }
 
@@ -211,9 +203,7 @@ export function parseOpenMvg(data) {
     format: 'OpenMVG sfm_data.json',
     images,
     points,
-    warnings: unsupported.size
-      ? [`OpenMVG ${[...unsupported].join(', ')} cameras have no WebSfM lens: imported as pinhole cameras`]
-      : [],
+    warnings: unsupported.size ? [W('lens', { format: 'OpenMVG', lenses: [...unsupported].join(', ') })] : [],
   }
 }
 
@@ -312,10 +302,8 @@ export function parseOpenSfm(data) {
     images,
     points,
     warnings: [
-      'OpenSfM reconstruction.json does not preserve point observations; tracks are unavailable',
-      ...(unsupported.size
-        ? [`OpenSfM ${[...unsupported].join(', ')} cameras have no WebSfM lens: imported as pinhole cameras`]
-        : []),
+      W('openSfmNoObs'),
+      ...(unsupported.size ? [W('lens', { format: 'OpenSfM', lenses: [...unsupported].join(', ') })] : []),
     ],
   }
 }
@@ -347,9 +335,8 @@ export function parseBundler(text, listText = null) {
         .filter(Boolean)
     : []
   const warnings = []
-  if (!names.length) warnings.push('No list.txt: the cameras have no image names, so none can be matched to photos')
-  else if (names.length !== nCams)
-    warnings.push(`list.txt names ${names.length} images, bundle.out has ${nCams} cameras`)
+  if (!names.length) warnings.push(W('noList'))
+  else if (names.length !== nCams) warnings.push(W('listCount', { names: names.length, cams: nCams }))
   const images = []
   let distorted = 0
   for (let i = 0; i < nCams; i++) {
@@ -382,9 +369,8 @@ export function parseBundler(text, listText = null) {
     }
     points.push({ xyz, color, error: -1, views })
   }
-  if (distorted)
-    warnings.push(`${distorted} cameras carry Bundler radial distortion (k1, k2), which the import leaves out`)
-  if (images.length < nCams) warnings.push(`${nCams - images.length} cameras Bundler did not place are left out`)
+  if (distorted) warnings.push(W('bundlerDistortion', { n: distorted }))
+  if (images.length < nCams) warnings.push(W('bundlerUnplaced', { n: nCams - images.length }))
   return { format: 'Bundler bundle.out', images, points, viewsCentered: true, warnings }
 }
 

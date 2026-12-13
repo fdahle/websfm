@@ -19,6 +19,7 @@
 import { parseXml, child, childrenOf } from './xmlLite.js'
 import { readMetashapeChunk, metashapeSensor } from './metashapeXml.js'
 import { distortionOf } from '../sfm/distortion.js'
+import { msg } from '../i18n/msg.js'
 
 // ── Assembling a .psx ──────────────────────────────────────────────────────────
 
@@ -266,8 +267,7 @@ export function metashapeTiePoints(chunk, { tracks = null, points = [], projecti
   }
   const warnings = []
   const components = new Set(images.map((im) => im.componentId))
-  if (components.size > 1)
-    warnings.push(`The chunk has ${components.size} components; each keeps its own frame, so they do not line up`)
+  if (components.size > 1) warnings.push(msg('importWarn.components', { n: components.size }))
   return {
     keypoints,
     pairs,

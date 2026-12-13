@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive, watch } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
-import { t } from '../../../composables/useI18n.js'
+import { t, tx } from '../../../composables/useI18n.js'
 
 const props = defineProps({ session: { type: Object, required: true } })
 const emit = defineEmits(['close', 'run'])
@@ -84,7 +84,7 @@ const importReason = computed(() =>
         {{ I('noModels') }}
       </p>
       <ul v-if="session.warnings.length" class="warnings">
-        <li v-for="warning in session.warnings" :key="warning">{{ warning }}</li>
+        <li v-for="(warning, i) in session.warnings" :key="i">{{ tx(warning) }}</li>
       </ul>
       <p v-if="session.error" class="notice error">{{ session.error }}</p>
 

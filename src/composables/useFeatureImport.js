@@ -13,6 +13,7 @@ import { POOL_SIZE, verifyPointPairs } from '../workers/computeClient.js'
 import { mapConcurrent } from '../utils/concurrency.js'
 import { pluralize } from '../core/textFormat.js'
 import { useLog } from './useLog.js'
+import { msg } from '../core/i18n/msg.js'
 
 // Import ▸ Keypoints or Matches: text and CSV files from another detector or matcher
 // (core/io/featureText.js says which layouts). Reading the files only fills the
@@ -50,13 +51,13 @@ export function useFeatureImport() {
         const r = readFeatureFile(await file.text(), file.name)
         if (r.kind === 'keypoints')
           for (const im of r.images) {
-            if (fileKeypoints.has(im.name)) warnings.push(`${im.name}: keypoints in two files; the later file is used`)
+            if (fileKeypoints.has(im.name)) warnings.push(msg('importWarn.twoFiles', { name: im.name }))
             fileKeypoints.set(im.name, im)
           }
         else if (r.kind === 'matches') indexPairs.push(...r.pairs)
         else pointPairs.push(...r.pairs)
       } catch (err) {
-        warnings.push(`${file.name} left out: ${err?.message ?? err}`)
+        warnings.push(msg('importWarn.fileLeftOut', { name: file.name, error: String(err?.message ?? err) }))
       }
     }
     if (gen !== generation) return
@@ -134,16 +135,15 @@ export function useFeatureImport() {
     if (unmatched.size) {
       const names = [...unmatched]
       warnings.push(
-        `${pluralize(names.length, 'image name')} not in this project: ${names.slice(0, 3).join(', ')}` +
-          (names.length > 3 ? ` and ${names.length - 3} more` : ''),
+        msg('importWarn.notInProject', {
+          n: names.length,
+          names: names.slice(0, 3).join(', '),
+          more: Math.max(0, names.length - 3),
+        }),
       )
     }
-    if (invalid)
-      warnings.push(`${pluralize(invalid, 'match', 'matches')} with an index past the image's keypoints left out`)
-    if (noKeypoints)
-      warnings.push(
-        `${pluralize(noKeypoints, 'pair')} left out: an image has no keypoints, in the files or in the project`,
-      )
+    if (invalid) warnings.push(msg('importWarn.badIndex', { n: invalid }))
+    if (noKeypoints) warnings.push(msg('importWarn.noKeypoints', { n: noKeypoints }))
 
     const replaced = [...keypoints.keys()].filter((uuid) => byUuid.get(uuid)?.kpStatus === 'done').length
     session.value = {

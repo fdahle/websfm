@@ -13,7 +13,7 @@ import { planSensorImport } from '../../../core/io/sensor.js'
 import { makeNameResolver } from '../../../core/io/nameMatch.js'
 import { isVerticalDatum } from '../../../core/verticalDatum.js'
 import { msg } from '../../../core/i18n/msg.js'
-import { t } from '../../../composables/useI18n.js'
+import { t, tx } from '../../../composables/useI18n.js'
 
 const props = defineProps({
   data: { type: Object, required: true }, // { fileName, doc, project? } (composables/metashapeProjectFiles.js)
@@ -312,7 +312,9 @@ function doImport() {
         {{ t('metashape.xmlHint') }}
       </p>
       <ul v-if="plan.warnings.length || sized.notes.length || data.project?.notes?.length" class="warnings">
-        <li v-for="w in [...sized.notes, ...plan.warnings, ...(data.project?.notes ?? [])]" :key="w">{{ w }}</li>
+        <li v-for="(w, i) in [...sized.notes, ...plan.warnings, ...(data.project?.notes ?? [])]" :key="i">
+          {{ tx(w) }}
+        </li>
       </ul>
     </template>
 

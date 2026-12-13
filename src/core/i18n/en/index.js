@@ -40,6 +40,7 @@ import importCameras from './importCameras.js'
 import importSfm from './importSfm.js'
 import importLayer from './importLayer.js'
 import importRaster from './importRaster.js'
+import importWarn from './importWarn.js'
 import importVideo from './importVideo.js'
 import toolbox from './toolbox.js'
 import mapLayers from './mapLayers.js'
@@ -141,6 +142,7 @@ export default {
   importSfm,
   importLayer,
   importRaster,
+  importWarn,
   importVideo,
   toolbox,
   mapLayers,
