@@ -427,10 +427,6 @@ export function* fusionPrepassSteps(maps, refs, kind, params) {
   throw new Error(`fusion pre-pass: unknown kind ${kind}`)
 }
 
-// Slabs along the tile axis, each holding at most `cap` estimated cells (one cell
-// index over the cap stays one slab). `hist` maps a cell index along the axis to its
-// estimated cell count. Edges are integer cell indices, so a merge cell belongs to
-// exactly one slab, [lo, hi), and the outer slabs reach ±∞.
 // The views each map's consistency check may use when there are more overlapping maps
 // than `maxViews` (DENSE_TUNING.fuseMaxViews): of the maps whose frustum reaches its
 // depth slice (`corners`, the cull both fusion runners apply), the nearest cameras
@@ -458,21 +454,44 @@ export function fusionViews(maps, corners, { maxViews, minTriAngleDeg = 0, rad =
   })
 }
 
-export function planFusionSlabs(hist, cap) {
+// Slabs along the tile axis. `hist` maps a cell index along the axis to its estimated
+// cell count. Edges are integer cell indices, so a merge cell belongs to exactly one
+// slab, [lo, hi), and the outer slabs reach ±∞. A slab's accumulator also holds the
+// cells within `halo` cell indices of its edges (fusionSteps), so a slab ends before
+// its own cells and its halo's would pass `cap` (one cell index over the cap stays one
+// slab). Each slab gives `cells`, its own (the cloud's share), and `accCells`, with
+// its halo (the accumulator's).
+export function planFusionSlabs(hist, cap, halo = 0) {
   const idx = [...hist.keys()].sort((a, b) => a - b)
+  const n = idx.length
+  const prefix = new Float64Array(n + 1)
+  for (let k = 0; k < n; k++) prefix[k + 1] = prefix[k] + hist.get(idx[k])
+  // Cells at cell indices in [lo, hi).
+  const below = (x) => {
+    let a = 0,
+      b = n
+    while (a < b) {
+      const m = (a + b) >> 1
+      if (idx[m] < x) a = m + 1
+      else b = m
+    }
+    return a
+  }
+  const cellsIn = (lo, hi) => prefix[below(hi)] - prefix[below(lo)]
+  const slab = (lo, hi) => ({ lo, hi, cells: cellsIn(lo, hi), accCells: cellsIn(lo - halo, hi + halo) })
   const slabs = []
   let start = -Infinity,
-    cur = 0
-  for (const ia of idx) {
-    const c = hist.get(ia)
-    if (cur > 0 && cur + c > cap) {
-      slabs.push({ lo: start, hi: ia, cells: cur })
-      start = ia
-      cur = 0
+    first = 0
+  for (let k = 0; k < n; k++) {
+    // Taking idx[k] in, the slab would end at the next cell index (or reach +∞).
+    const end = k + 1 < n ? idx[k + 1] : Infinity
+    if (k > first && cellsIn(start - halo, end + halo) > cap) {
+      slabs.push(slab(start, idx[k]))
+      start = idx[k]
+      first = k
     }
-    cur += c
   }
-  slabs.push({ lo: start, hi: Infinity, cells: cur })
+  slabs.push(slab(start, Infinity))
   return slabs
 }
 
@@ -819,7 +838,7 @@ function* planSteps(maps, opts, onLog, hooks) {
     'Dense',
   )
   const scaledHist = () => new Map([...est.hist].map(([ia, c]) => [ia, c * margin]))
-  let slabs = [{ lo: -Infinity, hi: Infinity, cells: estCells }]
+  let slabs = [{ lo: -Infinity, hi: Infinity, cells: estCells, accCells: estCells }]
   let workers = 1
   // Whatever the budget, no slab may need an accumulator past accumulatorCellLimit (its
   // index table would pass the largest array this browser can make); a tiled slab's capacity
@@ -837,9 +856,10 @@ function* planSteps(maps, opts, onLog, hooks) {
     const cap = maxFusionTileCells({ inputBytes, cells: estCells, budget: budget || Infinity, workers: parallel })
     // One slab per worker, balanced by cells: every extra cut makes the maps that span
     // it read and unprojected once more (17 slabs on quarry ran slower than one).
-    const planned = cap > 0 ? planFusionSlabs(scaledHist(), Math.min(cap, Math.ceil(estCells / parallel), slabMax)) : []
+    const planned =
+      cap > 0 ? planFusionSlabs(scaledHist(), Math.min(cap, Math.ceil(estCells / parallel), slabMax), slabHalo) : []
     if (planned.length > 1) {
-      const largest = Math.max(...planned.map((s) => s.cells))
+      const largest = Math.max(...planned.map((s) => s.accCells))
       const inp = inputFor(planned)
       const parProj = projectDensifyPeakBytes({
         inputBytes: inp,
@@ -877,17 +897,17 @@ function* planSteps(maps, opts, onLog, hooks) {
         slabMax,
       )
       if (!(cap > 0)) break
-      planned = planFusionSlabs(scaledHist(), cap)
+      planned = planFusionSlabs(scaledHist(), cap, slabHalo)
       inp = inputFor(planned)
       tiledProj = projectDensifyPeakBytes({
         inputBytes: inp,
         cells: estCells,
-        tileCells: Math.max(...planned.map((s) => s.cells)),
+        tileCells: Math.max(...planned.map((s) => s.accCells)),
       })
       if (fits(tiledProj, inp)) break
     }
     if (planned && tiledProj) {
-      const largest = Math.max(...planned.map((s) => s.cells))
+      const largest = Math.max(...planned.map((s) => s.accCells))
       if (planned.length > 1 && fits(tiledProj, inp)) {
         slabs = planned
         proj = tiledProj

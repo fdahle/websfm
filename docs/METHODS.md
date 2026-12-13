@@ -1806,7 +1806,9 @@ opt-out):
 
 The result is independent of cell order, so a large cloud is fused in **slabs** along the
 long axis (one slab's accumulator resident, a halo of (radius + 1)·s − 1 cells: one cell at
-step 1) and gives the identical cloud.
+step 1; with Point position *mean* at least as wide as a point can move along its ray) and
+gives the identical cloud. A slab is cut so that its own cells and its halo's fit the
+accumulator it is given (`planFusionSlabs`), so no accumulator grows past the plan's memory.
 The accumulator and a cloud past 2 GiB live in WebAssembly memories (`core/bigArray.js`),
 outside Chrome's 2 GiB per-ArrayBuffer cap and 16 GiB per-tab pool: with Memory64 an
 accumulator holds 2³⁰ cells and a cloud ~1.4 G points. The slabs, and the cloud they are

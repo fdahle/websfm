@@ -8,6 +8,7 @@ import { orthoStats } from '../eval/orthoStats.js'
 import { serializeDepthMap } from './depthMapCodec.js'
 import { readDepthFiles, readDepthOnly, readDepthCostMap } from './depthFileReader.js'
 import { fusionPrepassSteps } from './fusionPlan.js'
+import { createVoxelAccumulator } from './voxelAccumulator.js'
 
 function maps() {
   return Array.from({ length: 4 }, (_, j) => {
@@ -294,6 +295,54 @@ describe('bounded map loading', () => {
     expect(tiled.summary.slabs).toBeGreaterThan(2)
     expect(rows(tiled)).toEqual(rows(one))
   })
+  // A slab's accumulator also holds the cells of its halo; planned from its own cells
+  // alone, it grew (doubling its arrays) past the memory the plan had projected.
+  it('no slab accumulator grows past the capacity its plan gave it', async () => {
+    const ms = [...maps(), ...maps().map((m, j) => ({ ...m, uuid: `far${j}`, t: [m.t[0] - 30, 0, 10] }))]
+    const opts = { position: 'mean', removeIsolated: false, mergeCell: 0.02, cacheBytes: 3 * 32 * 32 * 4 }
+    const entries = files(ms),
+      load = (i) => readDepthFiles(entries[i])
+    const sOpts = { ...opts, parallel: 4 }
+    const plan = await fuseDepthMapsStreamed(entries, load, { ...sOpts, planOnly: true })
+    expect(plan.slabs.length).toBeGreaterThan(2)
+    expect(plan.halo).toBeGreaterThan(0)
+    for (let i = 0; i < plan.slabs.length; i++) {
+      const run = await fuseDepthMapsStreamed(entries, load, { ...sOpts, plan, slabIndices: [i] }, () => {}, {
+        loadDepth: (k) => readDepthOnly(entries[k]),
+        onTile: () => {},
+      })
+      const planned = createVoxelAccumulator(plan.mergeCell, plan.bounds, {
+        capacity: Math.ceil(plan.slabs[i].accCells * 1.05),
+      }).bytes
+      expect(run.counters.accBytes).toBeLessThanOrEqual(planned)
+    }
+  })
+  // With isolated-cell removal on as well, a slab's halo cells are its own cells'
+  // neighbours, and a "mean" point can land in one from a pixel further out still; at
+  // step 2 the isolated test reaches three cells. Every neighbour must be as full as in
+  // one pass.
+  it.each([0.05, 0.1])(
+    'over budget, "mean" with isolated-cell removal at step 2 decides every cell as one pass: cell %s',
+    (mergeCell) => {
+      const noisy = (m, j) => ({
+        ...m,
+        depth: Float32Array.from(m.depth, (d, i) => {
+          const v = Math.sin(12.9898 * i + 37.719 * j) * 43758.5453
+          return d > 0 ? d * (1 + 0.006 * (2 * (v - Math.floor(v)) - 1)) : 0
+        }),
+      })
+      const ms = [...maps(), ...maps().map((m, j) => ({ ...m, uuid: `far${j}`, t: [m.t[0] - 30, 0, 10] }))].map(noisy)
+      const opts = { position: 'mean', removeIsolated: true, step: 2, mergeCell }
+      const one = fuseDepthMaps(ms, opts)
+      const tiled = fuseDepthMaps(ms, {
+        ...opts,
+        memBudgetBytes: slabBudget(fuseDepthMaps(ms, { ...opts, memBudgetBytes: 1, autoStep: false }).refused, 5),
+      })
+      expect(tiled.summary.slabs).toBeGreaterThan(2)
+      expect(one.summary.isolatedRemoved).toBeGreaterThan(0)
+      expect(rows(tiled)).toEqual(rows(one))
+    },
+  )
   it.each([{}, { removeIsolated: false, mergeCell: 0.2 }])(
     'a plan split over workers, slab by slab, fuses the identical cloud: %j',
     async (opts) => {

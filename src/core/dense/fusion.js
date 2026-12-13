@@ -485,7 +485,9 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
       hiH = hi + halo
     const within = tiled ? { axis, lo, hi } : null
     const tT = now()
-    let acc = createVoxelAccumulator(mergeCell, bounds, { capacity: Math.ceil(slabs[ti].cells * (tiled ? 1.05 : 1)) })
+    // A tiled slab's accumulator holds its halo too (planFusionSlabs accCells).
+    const accCells = tiled ? (slabs[ti].accCells ?? slabs[ti].cells) * 1.05 : slabs[ti].cells
+    let acc = createVoxelAccumulator(mergeCell, bounds, { capacity: Math.ceil(accCells) })
     for (const mi of visits[ti]) {
       const firstVisit = firstSlab[mi] === ti
       const m = yield mi

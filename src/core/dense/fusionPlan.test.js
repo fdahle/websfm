@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { fuseDepthMaps } from './mvs.js'
-import { fusionPrepassSteps, mergeCellEstimates, runWithMaps } from './fusionPlan.js'
+import { fusionPrepassSteps, mergeCellEstimates, planFusionSlabs, runWithMaps } from './fusionPlan.js'
 
 // Maps of varied depth (odd and even valid counts, holes), so the median's rank matters.
 function maps(n = 5) {
@@ -85,5 +85,54 @@ describe('mergeCellEstimates', () => {
       const parts = bounds.slice(0, -1).map((a, k) => part(all.slice(a, bounds[k + 1])))
       expect(mergeCellEstimates(parts, ms.length, opts)).toEqual(one)
     }
+  })
+})
+
+describe('planFusionSlabs', () => {
+  // A ragged histogram: runs of cell indices with gaps, counts 1…9.
+  const hist = new Map()
+  for (let ia = -40; ia < 400; ia++) if (ia % 37 < 29) hist.set(ia, 1 + ((ia * 7 + 3) % 9))
+  const cellsIn = (lo, hi) => [...hist].reduce((n, [ia, c]) => n + (ia >= lo && ia < hi ? c : 0), 0)
+  const total = cellsIn(-Infinity, Infinity)
+
+  it.each([0, 3, 25])(
+    'cuts every cell into one slab, and no accumulator past the cap with its halo: halo %i',
+    (halo) => {
+      const cap = 300
+      const slabs = planFusionSlabs(hist, cap, halo)
+      expect(slabs.length).toBeGreaterThan(2)
+      expect(slabs[0].lo).toBe(-Infinity)
+      expect(slabs.at(-1).hi).toBe(Infinity)
+      for (let i = 1; i < slabs.length; i++) expect(slabs[i].lo).toBe(slabs[i - 1].hi)
+      expect(slabs.reduce((n, s) => n + s.cells, 0)).toBe(total)
+      for (const s of slabs) {
+        expect(s.cells).toBe(cellsIn(s.lo, s.hi))
+        expect(s.accCells).toBe(cellsIn(s.lo - halo, s.hi + halo))
+        expect(s.accCells).toBeLessThanOrEqual(cap)
+      }
+    },
+  )
+
+  it('without a halo, a slab is cut only where the next cell index would pass the cap', () => {
+    const cap = 300
+    const slabs = planFusionSlabs(hist, cap)
+    for (const s of slabs.slice(0, -1)) {
+      expect(s.accCells).toBe(s.cells)
+      const next = Math.min(...[...hist.keys()].filter((ia) => ia >= s.hi))
+      expect(s.cells + hist.get(next)).toBeGreaterThan(cap)
+    }
+  })
+
+  it('keeps one cell index over the cap as a slab of its own', () => {
+    const slabs = planFusionSlabs(
+      new Map([
+        [0, 5],
+        [1, 50],
+        [2, 5],
+      ]),
+      10,
+      1,
+    )
+    expect(slabs.map((s) => s.cells)).toEqual([5, 50, 5])
   })
 })
