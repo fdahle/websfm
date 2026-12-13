@@ -147,6 +147,7 @@ function doImport() {
   </ModalShell>
 </template>
 
+<style scoped src="../ui/import-modal.css"></style>
 <style scoped>
 /* Only what differs from the shared import-preview styling (see ui/import-modal.css).
    This modal has no column-role assignment (no ColumnMappingTable): it styles its

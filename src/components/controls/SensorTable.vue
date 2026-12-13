@@ -880,6 +880,8 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
 .seg-btn {
   background: var(--bg);
   border: none;
+  /* Joined segments inside .seg (a dialog's own segmented buttons are rounded). */
+  border-radius: 0;
   color: var(--text-dim);
   font: inherit;
   font-size: 12px;

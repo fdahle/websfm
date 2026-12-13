@@ -1,12 +1,13 @@
+// Every dialog's fields, cards, tiles and tables, once for the whole app (each dialog's
+// frame is ModalShell's modal.css). First, before any component's own styles, so a
+// dialog's scoped rule of the same weight overrides it, as when each dialog included it.
+import './components/modals/ui/dialog.css'
 import { installModalFocus } from './utils/modalFocus.js'
 import { installBrowserCoreIo } from './utils/installCoreIo.js'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import './style.css'
-// Every dialog's fields, cards, tiles and tables, once for the whole app (each dialog's
-// frame is ModalShell's modal.css).
-import './components/modals/ui/dialog.css'
 import { colResize } from './utils/resizableColumns.js'
 import { registerServiceWorker, watchForStaleCode } from './composables/useAppUpdate.js'
 import { onWorkerLoadError } from './workers/computeClient.js'
