@@ -52,11 +52,14 @@ export function groupRings(rings) {
 }
 
 // Shape types: the base type (1 point, 3 polyline, 5 polygon, 8 multipoint) and
-// whether the record carries z values (the 1x types) or measures only (2x).
+// whether the record carries z values (the 1x types) or measures only (2x). Any other
+// type (31, MultiPatch: 3D surfaces of triangle strips and fans) is refused by name,
+// rather than read as the base its last digit happens to give.
+const SHAPE_TYPES = new Set([1, 3, 5, 8, 11, 13, 15, 18, 21, 23, 25, 28])
 function shapeKind(type) {
   if (type === 0) return null
-  const base = type % 10
-  return { base, z: type > 10 && type < 20 }
+  if (!SHAPE_TYPES.has(type)) throw new Error(`shape type ${type} is not supported`)
+  return { base: type % 10, z: type > 10 && type < 20 }
 }
 
 /**
@@ -97,7 +100,6 @@ export function readShp(bytes) {
       geometries.push({ type: 'MultiPoint', coordinates: pts })
       continue
     }
-    if (kind.base !== 3 && kind.base !== 5) throw new Error(`shape type ${dv.getInt32(c, true)} is not supported`)
     const parts = dv.getInt32(c + 36, true),
       n = dv.getInt32(c + 40, true)
     const starts = Array.from({ length: parts }, (_, i) => dv.getInt32(c + 44 + 4 * i, true))
@@ -376,23 +378,24 @@ export function readGpkgGeometry(blob) {
  * per member; a blob that does not decode is counted in `skipped`.
  */
 export function readGeoPackage(sqlite3, bytes) {
-  // A copy, as SQLite takes the memory over. A database left in WAL mode cannot be
-  // opened from memory: it is marked as a rollback one (header bytes 18 and 19), which
-  // changes nothing in its pages.
-  const copy = new Uint8Array(bytes)
-  if (copy.length < 100 || new TextDecoder().decode(copy.subarray(0, 15)) !== 'SQLite format 3')
+  // SQLite takes over a copy in its own memory (the only copy made here). A database
+  // left in WAL mode cannot be opened from memory: it is marked there as a rollback one
+  // (header bytes 18 and 19), which changes nothing in its pages; the caller's bytes stay
+  // as they are.
+  if (bytes.length < 100 || new TextDecoder().decode(bytes.subarray(0, 15)) !== 'SQLite format 3')
     throw new Error('not a GeoPackage (no SQLite header)')
-  if (copy[18] === 2) copy[18] = 1
-  if (copy[19] === 2) copy[19] = 1
   const { capi, wasm, oo1 } = sqlite3
   const db = new oo1.DB()
-  const p = wasm.allocFromTypedArray(copy)
+  const p = wasm.allocFromTypedArray(bytes)
+  const heap = wasm.heap8u()
+  if (heap[p + 18] === 2) heap[p + 18] = 1
+  if (heap[p + 19] === 2) heap[p + 19] = 1
   const rc = capi.sqlite3_deserialize(
     db.pointer,
     'main',
     p,
-    copy.length,
-    copy.length,
+    bytes.length,
+    bytes.length,
     capi.SQLITE_DESERIALIZE_FREEONCLOSE | capi.SQLITE_DESERIALIZE_READONLY,
   )
   try {

@@ -4,6 +4,7 @@
 // metric OpenLayers projection and draws these coordinates as they are.
 
 import { cameraCenter } from '../sfm/geometry.js'
+import { msg } from '../i18n/msg.js'
 
 // The OpenLayers projection code of the model-frame map. Not an EPSG code and
 // never written to a file: it names "this project's local frame" for the viewer.
@@ -25,18 +26,18 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 // rotation (up from the cameras, east derived from up) and differ only by origin
 // — the centroid of whichever points each was built from — so a DEM and an ortho
 // built from different clouds still overlay exactly, without resampling.
-// → { dx, dy } | { reason }
+// → { dx, dy } | { reason } (a message)
 export function frameOffset(desc, map) {
   if (!desc || (desc.kind !== 'local' && desc.kind !== 'scaled-local')) {
-    return { reason: 'it was built in the project CRS' }
+    return { reason: msg('mapLayers.notShown.inProjectCrs') }
   }
   if (!sameVec(desc.east, map.east) || !sameVec(desc.north, map.north) || !sameVec(desc.up, map.up)) {
-    return { reason: 'it was built in a differently oriented model frame — rebuild it' }
+    return { reason: msg('mapLayers.notShown.turnedFrame') }
   }
   const s = desc.kind === 'scaled-local' ? desc.scale : 1
   const sm = map.scale ?? 1
   if (!(Math.abs(s - sm) <= 1e-12 * Math.max(1, Math.abs(sm)))) {
-    return { reason: 'it was built at a different scale — rebuild it' }
+    return { reason: msg('mapLayers.notShown.otherScale') }
   }
   const d = [desc.origin[0] - map.origin[0], desc.origin[1] - map.origin[1], desc.origin[2] - map.origin[2]]
   return { dx: sm * dot(d, map.east), dy: sm * dot(d, map.north) }

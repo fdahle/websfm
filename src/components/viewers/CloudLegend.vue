@@ -1,10 +1,10 @@
 <script setup>
-import { t, tx } from '../../composables/useI18n.js'
+import { t, tx, uiLocale } from '../../composables/useI18n.js'
 import { computed } from 'vue'
 import { rampCss, groupCloudLegends } from '../../core/products/cloudStyle.js'
 const props = defineProps({ layers: { type: Array, default: () => [] } })
 const groups = computed(() => groupCloudLegends(props.layers))
-const number = (value) => Number(value).toLocaleString(undefined, { maximumFractionDigits: 3 })
+const number = (value) => Number(value).toLocaleString(uiLocale(), { maximumFractionDigits: 3 })
 </script>
 <template>
   <aside

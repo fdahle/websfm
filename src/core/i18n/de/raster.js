@@ -101,7 +101,7 @@ export default {
       all: 'jeder Punkt, also die obere Oberfläche (ein DSM).',
       agg: {
         max: 'den höchsten (die obere Oberfläche)',
-        median: 'den Median (die Oberfläche an der Zelle, robust gegen Ausreißer)',
+        median: 'den Median (die Oberfläche an der Zelle, robust gegen Outlier)',
         mean: 'das Mittel',
         min: 'den tiefsten (zum Boden hin)',
       },

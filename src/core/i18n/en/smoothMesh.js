@@ -3,7 +3,6 @@
 export default {
   title: 'Smooth Mesh',
   mesh: 'Mesh',
-  sourceHint: 'The result is a new mesh; this one is left untouched.',
   resultName: '{name} (smoothed)',
   step: { smooth: 'Smooth' },
   field: {
@@ -17,7 +16,6 @@ export default {
   },
   run: 'Smooth',
   disabled: {
-    noSource: 'No mesh yet: build one with Reconstruct ▸ Mesh, or import one',
     invalid: 'Needs at least 1 iteration, a smoothing weight above 0, and shrink compensation below minus that weight',
   },
   effect: {

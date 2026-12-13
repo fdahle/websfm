@@ -2,12 +2,12 @@
 // compares, the horizontal shift, the scale, the vertical shift, the tilt, and what it is applied
 // to (core/products/demCoregistration.js). Messages from core/i18n/<lang>/coregister.js.
 import { COREG_TUNING } from '../tuning.js'
-import { msg } from '../i18n/msg.js'
+import { msg, scoped } from '../i18n/msg.js'
 import { DEM_PLANE_MAX } from '../products/rasterSize.js'
 
-const E = (key, params) => msg(`coregister.effect.${key}`, params)
-const B = (key, params) => msg(`coregister.blocked.${key}`, params)
-const S = (key, params) => msg(`coregister.short.${key}`, params)
+const E = scoped('coregister.effect')
+const B = scoped('coregister.blocked')
+const S = scoped('coregister.short')
 const signed = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`
 
 // The co-registration a georeference carries (the store's `coregistration`: its mean

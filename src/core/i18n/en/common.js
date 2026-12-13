@@ -141,4 +141,13 @@ export default {
     reloadTo: 'Reload to switch to it.',
     reloadTip: 'You can reload once {waitFor}',
   },
+  // What a tool needs before it can run: one wording wherever it is the reason.
+  need: {
+    denseCloud: 'No dense cloud yet: build one with Reconstruct ▸ Dense Model, or import one',
+    mesh: 'No mesh yet: build one with Reconstruct ▸ Mesh, or import one',
+    dem: 'Build a DEM first (Reconstruct ▸ DEM)',
+    sparse: 'Build a sparse model first (Reconstruct ▸ Sparse Model)',
+  },
+  // Under a mesh tool's source (Clean, Smooth, Decimate).
+  newMeshHint: 'The result is a new mesh; this one is left untouched.',
 }

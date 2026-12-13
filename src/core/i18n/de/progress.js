@@ -41,6 +41,11 @@ export default {
     gapDetect: '{name} wird in voller Größe neu erkannt',
     retrievalPct: 'Ähnliche Bilder werden gesucht ({f, number, ::percent})',
     gateRescue: 'Rettung: vom Schnelltest übersprungene Paare werden neu geprüft',
+    turnProbeImage: 'Suche nach gedrehten Fotos: {name}',
+    turnProbePairs: 'Suche nach gedrehten Fotos: Paare werden geprüft',
+    turnDetect: '{name} wird um {turn, number}° gedreht neu erkannt',
+    bridgeRepair:
+      'Brückenreparatur{round, select, 1 {} other { Runde {round, number}}}: die Teile des Match-Graphen werden neu gematcht',
     readingPairs: 'Bildpaare werden gelesen',
     startingDepth: 'Tiefenkarten werden gestartet…',
     planningFusion: 'Fusion wird geplant…',

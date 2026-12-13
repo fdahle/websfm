@@ -2,7 +2,6 @@
 export default {
   title: 'Mesh dezimieren',
   mesh: 'Mesh',
-  sourceHint: 'Das Ergebnis ist ein neues Mesh; dieses bleibt unverändert.',
   resultName: '{name} (dezimiert)',
   step: { collapse: 'Kanten zusammenlegen' },
   field: {
@@ -17,7 +16,6 @@ export default {
   textured: 'Dieses Mesh ist texturiert, die dezimierte Kopie nicht. Erst dezimieren, dann texturieren.',
   run: 'Dezimieren',
   disabled: {
-    noSource: 'Noch kein Mesh: Erstellen Sie eines mit Rekonstruktion ▸ Mesh, oder importieren Sie eines',
     target: 'Wählen Sie ein Ziel von mindestens 4 Dreiecken, unter der jetzigen Anzahl des Mesh',
   },
   effect: {

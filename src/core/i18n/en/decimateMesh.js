@@ -3,7 +3,6 @@
 export default {
   title: 'Decimate Mesh',
   mesh: 'Mesh',
-  sourceHint: 'The result is a new mesh; this one is left untouched.',
   resultName: '{name} (decimated)',
   step: { collapse: 'Collapse edges' },
   field: {
@@ -18,7 +17,6 @@ export default {
   textured: 'This mesh is textured; the decimated copy is not. Decimate first, then texture.',
   run: 'Decimate',
   disabled: {
-    noSource: 'No mesh yet: build one with Reconstruct ▸ Mesh, or import one',
     target: "Set a target of at least 4 triangles, below the mesh's current count",
   },
   effect: {

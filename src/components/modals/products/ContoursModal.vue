@@ -71,7 +71,7 @@ const numbers = computed(() =>
 // Why the run button is greyed out.
 const blocked = computed(() =>
   !props.dem
-    ? t('contours.disabled.noDem')
+    ? t('common.need.dem')
     : !numbers.value.valid
       ? t('common.invalidNumbers', { fields: numbers.value.invalid.map((f) => f.label) })
       : levelCount.value > MAX_CONTOUR_LEVELS

@@ -27,7 +27,6 @@ export default {
   },
   run: 'Export',
   disabled: {
-    noDem: 'Build a DEM first (Reconstruct ▸ DEM)',
     geographic: 'Rebuild the DEM in a projected CRS first',
     none: 'Pick at least one raster',
   },

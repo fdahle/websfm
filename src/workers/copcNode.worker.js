@@ -37,6 +37,7 @@ self.onmessage = async (e) => {
     ]
     self.postMessage({ id, ok: true, result: pts }, transfer)
   } catch (err) {
-    self.postMessage({ id, ok: false, error: err?.message ?? String(err) })
+    // A userError carries its message (err.msg): the client renders it.
+    self.postMessage({ id, ok: false, error: err?.message ?? String(err), errorMsg: err?.msg ?? null })
   }
 }

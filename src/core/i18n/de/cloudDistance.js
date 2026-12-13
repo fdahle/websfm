@@ -1,7 +1,7 @@
 // Deutsch: Abstand zur Referenz (en/cloudDistance.js ist die Referenz).
 export default {
   title: 'Abstand zur Referenz',
-  noSource: 'Braucht eine Dense-Punktwolke und eine weitere Wolke oder ein Mesh, gegen die gemessen wird.',
+  noSource: 'Braucht eine dichte Punktwolke und eine weitere Wolke oder ein Mesh, gegen die gemessen wird.',
   resultName: '{name} (Abstand)',
   source: {
     measure: 'Messen',
@@ -21,8 +21,6 @@ export default {
   },
   run: 'Berechnen',
   disabled: {
-    noSource:
-      'Noch keine Dense-Punktwolke: Erstellen Sie eine mit Rekonstruktion ▸ Dense-Modell, oder importieren Sie eine',
     noReference: 'Wählen Sie eine Referenz, gegen die gemessen wird',
   },
   effect: {

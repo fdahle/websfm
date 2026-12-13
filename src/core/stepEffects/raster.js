@@ -3,11 +3,11 @@
 // (core/i18n/<lang>/raster.js). The grid line reads the store's size estimate
 // (estimateRasterSize), the same one the run builds.
 import { demPointClasses, lasClassProse } from '../products/cloudStyle.js'
-import { msg } from '../i18n/msg.js'
+import { scoped } from '../i18n/msg.js'
 import { RASTER_TUNING } from '../tuning.js'
 import { DEM_PLANE_MAX } from '../products/rasterSize.js'
 
-const R = (key, params) => msg(`raster.${key}`, params)
+const R = scoped('raster')
 // A cell size to three figures, whole from 100 up; the catalogue formats the number.
 const roundGsd = (g) => (g >= 100 ? Math.round(g) : +g.toPrecision(3))
 const yes = (b) => (b ? 'yes' : 'no')

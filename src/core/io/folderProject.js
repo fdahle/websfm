@@ -7,6 +7,8 @@
 // project claims, and what to DO when opening one — a small state machine that
 // is worth isolating because permissions are where this feature actually bites.
 
+import { msg } from '../i18n/msg.js'
+
 export const STORAGE_OPFS = 'opfs'
 export const STORAGE_FOLDER = 'folder'
 
@@ -60,11 +62,11 @@ export function folderOpenPlan({ entry, handle = null, permission = null } = {})
 // A picked folder is only adoptable as an existing project if it has a
 // project.json. Anything else is either empty (fine — a new project can be
 // created there) or someone else's directory (refuse; we would scatter files
-// into it). → { ok, error }
+// into it). → { ok, error } (error a message)
 export function adoptFolderVerdict({ hasProjectJson, isEmpty }) {
   if (hasProjectJson) return { ok: true }
-  if (isEmpty) return { ok: false, error: 'that folder is empty — create a new project in it instead' }
-  return { ok: false, error: 'that folder does not contain a WebSfM project (no project.json)' }
+  if (isEmpty) return { ok: false, error: msg('error.folder.empty') }
+  return { ok: false, error: msg('error.folder.foreign') }
 }
 
 // A folder chosen for a NEW project must be empty, or the user must have
@@ -72,11 +74,11 @@ export function adoptFolderVerdict({ hasProjectJson, isEmpty }) {
 // so sharing it with unrelated files is not safe. → { ok, needsConfirm, error }
 export function newFolderVerdict({ isEmpty, hasProjectJson, confirmed = false }) {
   if (hasProjectJson) {
-    return { ok: false, error: 'that folder already holds a WebSfM project — open it instead of creating a new one' }
+    return { ok: false, error: msg('error.folder.hasProject') }
   }
   if (isEmpty) return { ok: true, needsConfirm: false }
   if (confirmed) return { ok: true, needsConfirm: false }
-  return { ok: false, needsConfirm: true, error: 'that folder is not empty' }
+  return { ok: false, needsConfirm: true, error: msg('error.folder.notEmpty') }
 }
 
 // A copy is only trusted when both totals match. Used before the OPFS source

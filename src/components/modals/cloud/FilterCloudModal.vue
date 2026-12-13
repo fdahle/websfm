@@ -424,7 +424,7 @@ provideStepLayout('filter-cloud')
         :disabled="!source || !settings.methods.length || !numbers.valid || !!invertedRange"
         :title="
           !source
-            ? t('filterCloud.disabled.noCloud')
+            ? t('common.need.denseCloud')
             : !settings.methods.length
               ? t('filterCloud.disabled.noFilter')
               : invalidNumbers

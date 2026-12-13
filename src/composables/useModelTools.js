@@ -8,6 +8,8 @@ import { planeFromThreePoints } from '../core/products/screenPick.js'
 import { matrixFromTransform } from '../core/products/rigidTransform.js'
 import { estimateUpFromCameras, cameraCenter } from '../core/sfm/geometry.js'
 import { useLog } from './useLog.js'
+import { msg } from '../core/i18n/msg.js'
+import { tx } from './useI18n.js'
 
 // The 3D view's editing tools, lifted out of App.vue: Tools ▸ Model ▾ ▸ Region and
 // Orient model, and Point Cloud ▾ ▸ Align by point pairs. Each edits a draft in its
@@ -175,7 +177,7 @@ export function useModelTools({ activateTab, editableClouds, meshClouds, runEdit
       mode: 'transform',
       sourceIds: [a.sourceId],
       settings: { matrix: matrixFromTransform(transform) },
-      name: `${source?.name ?? 'Cloud'} (aligned)`,
+      name: tx(msg('alignIcp.resultName', { name: source?.name ?? tx(msg('common.cloud')) })),
     })
   }
 

@@ -573,7 +573,7 @@ function ctxRemove() {
   closeMenu()
 }
 
-// ── Virtual scrolling (TODO ▸ SC-8) ──
+// ── Virtual scrolling ──
 // Thousands of images: only the rows inside the sidebar's scroll viewport are in the
 // DOM. Heights are fixed by CSS, so the spacers need no measuring: an image row or a
 // group header is ROW_PX; a details card is its 4 + 4 px padding, DETAIL_ROW_PX per
@@ -658,7 +658,7 @@ function revealRow(key) {
           :key="s.id"
           :value="s.id"
           :disabled="s.disabled"
-          :title="s.disabled ? t('sidebar.images.filter.needsSparse') : null"
+          :title="s.disabled ? t('common.need.sparse') : null"
         >
           {{ s.label }}
         </option>

@@ -21,7 +21,7 @@
 // (colour 7). Non-finite coordinates throw — a NaN in a DXF corrupts the file
 // silently in most readers.
 
-const MAX_LAYER_NAME = 31
+export const MAX_LAYER_NAME = 31
 
 // R12 layer-name rules. '0' is the always-present default layer.
 export function dxfLayerName(name) {

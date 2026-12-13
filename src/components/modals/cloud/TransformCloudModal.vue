@@ -81,7 +81,7 @@ const parsed = computed(() => {
 // What each step does (core/stepEffects/transformCloud.js).
 const effects = computed(() => transformCloudEffects(p.value, { mode: mode.value, parsed: parsed.value }))
 // Why the run button is greyed out.
-const blocked = computed(() => (!source.value ? t('transformCloud.noCloud') : parsed.value.error || ''))
+const blocked = computed(() => (!source.value ? t('common.need.denseCloud') : parsed.value.error || ''))
 
 function run() {
   emit('run', {

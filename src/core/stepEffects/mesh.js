@@ -4,12 +4,12 @@
 // baked from the photos (Texture Mesh's run, stores/reconstruction/meshRun.js). Each line
 // is a message (core/i18n); its words are in core/i18n/<lang>/mesh.js.
 import { fmtCount } from './format.js'
-import { msg } from '../i18n/msg.js'
+import { msg, scoped } from '../i18n/msg.js'
 import { autoMeshDepth, predictMeshTriangles } from '../products/mesh.js'
 import { MESH_TUNING } from '../tuning.js'
 import { TEXTURE_DEFAULTS, TEXTURE_PRESETS } from '../defaults.user.js'
 
-const M = (key, params) => msg(`mesh.${key}`, params)
+const M = scoped('mesh')
 
 // The texture card's name and what it bakes at (TEXTURE_PRESETS over the defaults).
 function textureCard(id) {

@@ -40,7 +40,6 @@ export default {
   },
   run: 'Ko-registrieren',
   disabled: {
-    noDem: 'Zuerst ein DEM erstellen (Rekonstruktion ▸ DEM)',
     fetching: 'Warten Sie, bis das Copernicus-DEM da ist',
   },
   theReference: 'dem Referenz-DEM',

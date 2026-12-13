@@ -117,7 +117,7 @@ export default {
     subsetGateThreshold: { label: 'Min. Teilmengen-Matches' },
     geometricVerification: {
       label: 'RANSAC-Prüfung',
-      hint: 'Ausreißer mit der Fundamentalmatrix filtern. Dringend empfohlen.',
+      hint: 'Outlier mit der Fundamentalmatrix filtern. Dringend empfohlen.',
     },
     verifier: {
       ransac: 'RANSAC',

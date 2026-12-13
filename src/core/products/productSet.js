@@ -6,7 +6,7 @@
 // DEM needs a cloud, an ortho a DEM) use the main one of its kind, as Metashape uses
 // its default. Pure: plain records in, plain values out.
 
-import { msg } from '../i18n/msg.js'
+import { scoped } from '../i18n/msg.js'
 
 /**
  * "DEM", or "DEM 2", "DEM 3" … when the name is taken.
@@ -62,7 +62,7 @@ export const stampOf = (record) => ({ id: record.id, kind: record.kind, createdA
  * @returns {Map<string, {key: string, params?: object}>} id → reason (a message,
  *   productStatus.outdated.*), for the outdated ones only
  */
-const O = (key, params) => msg(`productStatus.outdated.${key}`, params)
+const O = scoped('productStatus.outdated')
 
 export function outdatedReasons(records, { mainSparseId = null } = {}) {
   const byId = new Map(records.map((r) => [r.id, r]))

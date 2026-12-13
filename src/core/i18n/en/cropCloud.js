@@ -21,8 +21,6 @@ export default {
   },
   run: 'Crop',
   disabled: {
-    noMesh: 'No mesh yet: build one with Reconstruct ▸ Mesh, or import one',
-    noCloud: 'No dense cloud yet: build one with Reconstruct ▸ Dense Model, or import one',
     // {mesh}: true for vertices.
     allInside:
       'The box holds every one of its {mesh, select, true {vertices} other {points}}: shrink it, or turn off Keep outside the box',

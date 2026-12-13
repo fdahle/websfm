@@ -9,14 +9,15 @@
 import ModalShell from '../ui/ModalShell.vue'
 import WarnBox from '../ui/WarnBox.vue'
 import I18nText from '../../I18nText.vue'
-import { t } from '../../../composables/useI18n.js'
+import { t, tx } from '../../../composables/useI18n.js'
 
 defineProps({
   projectName: { type: String, default: '' },
   folderName: { type: String, default: '' },
   // 'prompt' | 'denied' → reconnect is possible; 'repick' → the handle is gone.
   mode: { type: String, default: 'prompt' },
-  error: { type: String, default: '' },
+  // Why the last try failed: a message (core/i18n/msg.js) or text.
+  error: { type: [String, Object], default: '' },
 })
 const emit = defineEmits(['connect', 'repick', 'cancel'])
 </script>
@@ -34,7 +35,7 @@ const emit = defineEmits(['connect', 'repick', 'cancel'])
       {{ t(mode === 'repick' ? 'dialog.folderReconnect.gone' : 'dialog.folderReconnect.permission') }}
     </p>
 
-    <WarnBox v-if="error">{{ error }}</WarnBox>
+    <WarnBox v-if="error">{{ tx(error) }}</WarnBox>
 
     <template #footer>
       <button class="btn" @click="emit('cancel')">{{ t('common.cancel') }}</button>

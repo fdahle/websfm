@@ -6,7 +6,6 @@ export default {
   run: 'Reflexionskarte erstellen',
   disabled: {
     noRig: 'Kein Foto hier ist ein Kanal einer Multispektralkamera',
-    noDem: 'Zuerst ein DEM erstellen (Rekonstruktion ▸ DEM)',
   },
   step: { calibrate: 'Kalibrieren', grid: 'Kanäle kartieren' },
   field: {

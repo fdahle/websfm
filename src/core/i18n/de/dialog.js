@@ -229,14 +229,14 @@ export default {
     title: 'Passpunkte & Marker',
     label: 'Tabelle der Passpunkte und Marker',
     residualsCsv: 'Residuen als CSV',
-    residualsTip: 'Jeden Passpunkt und Kontrollpunkt mit seinen Residuen als CSV speichern',
+    residualsTip: 'Jeden Passpunkt und Checkpoint mit seinen Residuen als CSV speichern',
     noResiduals: 'Noch keine Residuen: zuerst das Modell mit GCPs georeferenzieren',
     refresh: 'Genauigkeitsbericht aktualisieren',
   },
   debugSummary: {
     title: 'Projektübersicht',
     label: 'Projektübersicht',
-    lede: 'Eine kompakte, eingestufte Zusammenfassung des Zustands dieser Rekonstruktion: kopieren Sie sie, um das Ergebnis eines Laufs ohne das ganze Log weiterzugeben. Dieselben Zahlen wie im Qualitätsbericht.',
+    lede: 'Eine kompakte, eingestufte Zusammenfassung des Zustands dieser Rekonstruktion: kopieren Sie sie, um das Ergebnis eines Laufs ohne das ganze Protokoll weiterzugeben. Dieselben Zahlen wie im Qualitätsbericht.',
     format: { markdown: 'Markdown', json: 'JSON' },
     computing: 'Übersicht wird berechnet…',
     failed: 'Die Übersicht ließ sich nicht erstellen: {error}',
@@ -275,11 +275,11 @@ export default {
   splitSensor: {
     title: 'Kameragruppe aufteilen',
     intro:
-      'Die Fotos von <strong>{name}</strong> teilen eine Brennweite, einen Bildhauptpunkt{kind, select, film {, eine Objektivverzeichnung und eine Rahmenmarkenanordnung} other { und eine Objektivverzeichnung}}. Fotos einer anderen Kamera darin verbiegen das Modell; eine Gruppe je Kamera hält es richtig.',
+      'Die Fotos von <strong>{name}</strong> teilen eine Brennweite, einen Bildhauptpunkt{kind, select, film {, eine Objektivverzeichnung und eine Fiducial-Anordnung} other { und eine Objektivverzeichnung}}. Fotos einer anderen Kamera darin verbiegen das Modell; eine Gruppe je Kamera hält es richtig.',
     formats: '{kind, select, film {Scanformate} other {Bildgrößen}}: {list}.',
     format: '{format} ({n, plural, one {# Foto} other {# Fotos}})',
     misfit:
-      '{roll}: {n, plural, one {# Foto passt} other {# Fotos passen}} zur Rahmenmarkenanordnung bei {fit, number, ::.} µm, die übrigen bei {others, number, ::.} µm.',
+      '{roll}: {n, plural, one {# Foto passt} other {# Fotos passen}} zur Fiducial-Anordnung bei {fit, number, ::.} µm, die übrigen bei {others, number, ::.} µm.',
     nothing:
       'Nichts hier deutet auf eine andere Kamera hin; Sie können trotzdem nach {kind, select, film {Scanformat} other {Bildgröße}} oder Film aufteilen.',
     splitBy: 'Aufteilen nach',

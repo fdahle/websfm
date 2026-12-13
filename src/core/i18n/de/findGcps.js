@@ -103,6 +103,17 @@ export default {
     '{n, plural, one {# Höhe} other {# Höhen}} gefüllt. Punkte außerhalb des DEM, auf Nodata oder ohne angegebene DEM-Genauigkeit blieben unverändert.',
   added:
     '{n, plural, one {# Punkt} other {# Punkte}} hinzugefügt. Checkpoints gehen nicht in die Einpassung ein; unvollständige Passpunkte brauchen vor der Nutzung noch Höhe und Genauigkeit.',
+  short: {
+    matcher: { auto: 'Auto', disk: 'DISK', superpoint: 'SuperPoint', sift: 'SIFT', terrain: 'Geländeabgleich' },
+    pick: 'bis zu {n, number}',
+    reviewFirst: 'nach dem Lauf',
+    review: '{selected, number} von {total, number} gewählt',
+    noneFound: 'keine gefunden',
+    heightsFirst: 'nach dem Lauf',
+    noneChosen: 'keine gewählt',
+    allHaveHeight: 'alle mit Höhe',
+    someLack: '{n, number} ohne Höhe',
+  },
   effect: {
     matcher: {
       auto: 'DISK + LightGlue (SuperPoint + LightGlue, wenn seine Gewichte installiert sind)',
@@ -122,7 +133,7 @@ export default {
       '{matcher} matcht das Orthofoto mit „{reference}“{band}: zuerst {sift, select, yes {ein Blick auf beide mit 1.536 Pixeln} other {beide in derselben Bodenauflösung}}, dann bis zu 6 × 6 Kacheln in der gröberen der beiden Auflösungen.',
     pick:
       'Bis zu {n, plural, one {# Sparse-Track} other {# Sparse-Tracks}}, gesehen in zwei oder mehr Fotos, ' +
-      '{terrain, select, yes {jeder innerhalb des Dreifachen der RMS der Einpassung vom DEM} other {jeder neben einem verifizierten Match}}, ' +
+      '{terrain, select, yes {jeder innerhalb des Dreifachen der RMS der Einpassung vom DEM} other {jeder neben einem geprüften Match}}, ' +
       'verteilt über ein {g, number} × {g, number}-Raster des Blocks{stable}',
     pickStable: '; nur innerhalb der {n, plural, one {# Polygons} other {# Polygone}} von „{name}“.',
     pickAnywhere: '; überall.',

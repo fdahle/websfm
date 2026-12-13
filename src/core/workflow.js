@@ -35,8 +35,10 @@ import {
   textureRunSettings,
 } from './runSettings.js'
 import { initialMatchStrategy } from './recommend.js'
-import { normalizeSettings } from './dialogSettings.js'
+import { normalizeSettings, fieldChoices } from './dialogSettings.js'
 import { msg } from './i18n/msg.js'
+// Only to tell which fields a block words its own way (fieldRef below): the keys, never
+// the English text; the English catalogue is the one every language's keys follow.
 import WORKFLOW_BUILDER_EN from './i18n/en/workflowBuilder.js'
 import {
   END_TARGET,
@@ -961,7 +963,7 @@ export function applyDialogPreset(type, settings = {}, preset = null) {
     saved = Object.fromEntries(own.map(([k, v]) => [k.slice(detector.length + 1), v]))
     if (detector !== base.detector) base = updateWorkflowSetting(base, 'detector', detector, type)
   }
-  const { settings: merged, dropped } = normalizeSettings(saved, base)
+  const { settings: merged, dropped } = normalizeSettings(saved, base, fieldChoices(spec.fields))
   for (const k of BLOCK_OWN_KEYS) if (k in settings && k in merged) merged[k] = settings[k]
   const applied = Object.keys(saved).filter((k) => !dropped.includes(k))
   if ('preset' in merged && !('preset' in saved) && applied.length) merged.preset = 'custom'

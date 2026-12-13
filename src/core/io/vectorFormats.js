@@ -8,15 +8,22 @@
 // A layer holding both is written as two: a Shapefile holds one geometry type, so the
 // lines get their own (`<base>_lines`), as they get their own table in a GeoPackage.
 
-import { writeDxf } from '../products/dxf.js'
+import { writeDxf, dxfLayerName, MAX_LAYER_NAME } from '../products/dxf.js'
 
-/** The FeatureCollection's polygons and lines. */
+/** A line feature's parts (a LineString has one), each of two points or more. */
+export function lineParts(f) {
+  const g = f.geometry
+  const parts = g?.type === 'LineString' ? [g.coordinates] : g?.type === 'MultiLineString' ? g.coordinates : []
+  return parts.filter((p) => p?.length > 1)
+}
+
+/** The FeatureCollection's polygons and lines (LineString or MultiLineString). */
 export function splitFeatures(fc) {
   const polygons = [],
     lines = []
   for (const f of fc?.features ?? []) {
     if (f.geometry?.type === 'Polygon' && f.geometry.coordinates.length) polygons.push(f)
-    else if (f.geometry?.type === 'LineString' && f.geometry.coordinates.length > 1) lines.push(f)
+    else if (lineParts(f).length) lines.push(f)
   }
   return { polygons, lines }
 }
@@ -27,7 +34,8 @@ export function splitFeatures(fc) {
  * elevation (a contour), on a layer named after the vector layer; index contours on
  * `<layer>_INDEX`.
  */
-export function vectorsToDxf(fc, { layer = 'VECTORS' } = {}) {
+export function vectorsToDxf(fc, { layer: name = 'VECTORS' } = {}) {
+  const layer = dxfLayerName(name)
   const { polygons, lines } = splitFeatures(fc)
   const polylines = []
   for (const f of polygons)
@@ -35,10 +43,13 @@ export function vectorsToDxf(fc, { layer = 'VECTORS' } = {}) {
       const open = sameXY(ring[0], ring.at(-1)) ? ring.slice(0, -1) : ring
       polylines.push({ layer, points: open, closed: true })
     }
-  const indexLayer = `${layer}_INDEX`
+  // The base name is cut so the suffix survives R12's name length (dxf.js), else the
+  // index lines would land on the main layer under its colour.
+  const indexLayer = `${layer.slice(0, MAX_LAYER_NAME - '_INDEX'.length)}_INDEX`
   for (const f of lines) {
     const elevation = Number.isFinite(f.properties?.elevation) ? f.properties.elevation : undefined
-    polylines.push({ layer: f.properties?.index ? indexLayer : layer, points: f.geometry.coordinates, elevation })
+    for (const points of lineParts(f))
+      polylines.push({ layer: f.properties?.index ? indexLayer : layer, points, elevation })
   }
   const layers = [
     { name: layer, color: 7 },
@@ -211,7 +222,7 @@ export function vectorsToShapefiles(fc, { base = 'vectors', prj = null } = {}) {
     )
   }
   if (lines.length) {
-    const path = (f) => [f.geometry.coordinates.map((c) => [c[0], c[1]])]
+    const path = (f) => lineParts(f).map((part) => part.map((c) => [c[0], c[1]]))
     // Imported lines carry a name; contours have none, and get no name column.
     const named = lines.some((f) => f.properties?.name != null)
     add(
@@ -237,12 +248,20 @@ const WGS84_WKT =
   'AUTHORITY["EPSG","9122"]],AXIS["Latitude",NORTH],AXIS["Longitude",EAST],AUTHORITY["EPSG","4326"]]'
 
 // A GeoPackage geometry: the 'GP' header with its SRS and envelope [minx, maxx, miny,
-// maxy], then little-endian WKB (2 LineString, 3 Polygon).
+// maxy], then little-endian WKB (2 LineString, 3 Polygon, 5 MultiLineString: a count,
+// then each part as a LineString with its own byte order and type).
 export function gpkgGeometry(geometry, srsId) {
+  const multi = geometry.type === 'MultiLineString'
   // A WKB ring is closed: its last point repeats its first.
-  const parts = geometry.type === 'Polygon' ? geometry.coordinates.map(closed) : [geometry.coordinates]
+  const parts =
+    geometry.type === 'Polygon'
+      ? geometry.coordinates.map(closed)
+      : multi
+        ? geometry.coordinates
+        : [geometry.coordinates]
   const n = parts.reduce((a, p) => a + p.length, 0)
-  const wkb = geometry.type === 'Polygon' ? 9 + parts.length * 4 + n * 16 : 9 + n * 16
+  const wkb =
+    geometry.type === 'Polygon' ? 9 + parts.length * 4 + n * 16 : multi ? 9 + parts.length * 9 + n * 16 : 9 + n * 16
   const out = new Uint8Array(40 + wkb)
   const dv = new DataView(out.buffer)
   out[0] = 0x47 // G
@@ -264,13 +283,18 @@ export function gpkgGeometry(geometry, srsId) {
   ;[minX, maxX, minY, maxY].forEach((v, i) => dv.setFloat64(8 + 8 * i, v, true))
   let o = 40
   out[o] = 1 // little-endian WKB
-  dv.setUint32(o + 1, geometry.type === 'Polygon' ? 3 : 2, true)
+  dv.setUint32(o + 1, geometry.type === 'Polygon' ? 3 : multi ? 5 : 2, true)
   o += 5
-  if (geometry.type === 'Polygon') {
+  if (geometry.type === 'Polygon' || multi) {
     dv.setUint32(o, parts.length, true)
     o += 4
   }
   for (const p of parts) {
+    if (multi) {
+      out[o] = 1
+      dv.setUint32(o + 1, 2, true)
+      o += 5
+    }
     dv.setUint32(o, p.length, true)
     o += 4
     for (const [x, y] of p) {
@@ -282,13 +306,18 @@ export function gpkgGeometry(geometry, srsId) {
   return { bytes: out, box: [minX, minY, maxX, maxY] }
 }
 
-// A table name a GeoPackage reader takes without quoting: letters, digits and _.
-export const gpkgTableName = (name) =>
-  String(name ?? '')
-    .toLowerCase()
-    .replace(/[^a-z0-9_]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .replace(/^(\d)/, '_$1') || 'vectors'
+// A table name a GeoPackage reader takes without quoting: letters, digits and _. The
+// standard keeps names that start with gpkg_ or sqlite_ for its own tables (a layer
+// called "GPKG contents" would collide with gpkg_contents), so such a name gets a prefix.
+export const gpkgTableName = (name) => {
+  const t =
+    String(name ?? '')
+      .toLowerCase()
+      .replace(/[^a-z0-9_]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .replace(/^(\d)/, '_$1') || 'vectors'
+  return /^(gpkg|sqlite|rtree)_/.test(t) ? `layer_${t}` : t
+}
 
 /**
  * An OGC GeoPackage 1.3 of the layer, as bytes: a `<table>` of polygons (fid, geom,
@@ -382,7 +411,8 @@ export function writeGeoPackage(sqlite3, fc, { table = 'vectors', srs = null, de
     if (lines.length)
       layer(
         polygons.length ? `${table}_lines` : table,
-        'LINESTRING',
+        // A column holds one geometry type: MULTILINESTRING once any line has parts.
+        lines.some((f) => f.geometry.type === 'MultiLineString') ? 'MULTILINESTRING' : 'LINESTRING',
         lines,
         [...(named ? [['name', 'TEXT']] : []), ['elevation', 'DOUBLE'], ['index', 'BOOLEAN']],
         (f) => [

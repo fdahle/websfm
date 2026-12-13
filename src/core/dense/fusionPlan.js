@@ -22,7 +22,7 @@ import {
 import { unprojectPixel, pixelUnprojector, sliceCorners, sliceMisses } from './denseGeometry.js'
 import { cameraCenter } from '../sfm/geometry.js'
 import { mix32, clampCellForBounds } from './voxelAccumulator.js'
-import { numOpt, boolOpt } from './denseOptions.js'
+import { numOpt, boolOpt, DENSE_KNOB_RANGES } from './denseOptions.js'
 import { pluralize } from '../textFormat.js'
 import { bigArrayCaps, fillArray } from '../bigArray.js'
 
@@ -507,7 +507,7 @@ export function resolveFusePosition(position, sceneType) {
 // `step` is an integer ≥ 1 — the slab loops advance by it.
 export function fusionGates(opts = {}) {
   // depthTolRel/step are user-facing (DENSE_FUSE_DEFAULTS); consistencyPx is internal (tuning.js).
-  const consistencyPx = numOpt(opts.consistencyPx, DENSE_TUNING.consistencyPx, { min: 0, max: 64 })
+  const consistencyPx = numOpt(opts.consistencyPx, DENSE_TUNING.consistencyPx, DENSE_KNOB_RANGES.consistencyPx)
   const depthTolRel = numOpt(opts.depthTolRel, DENSE_FUSE_DEFAULTS.depthTolPct / 100, { positive: true, max: 1 })
   const step = numOpt(opts.step, DENSE_FUSE_DEFAULTS.step, { int: true, min: 1, max: 1024 })
   // WS4 geometric filters (0 disables each).
@@ -516,13 +516,13 @@ export function fusionGates(opts = {}) {
   const removeIsolated = boolOpt(opts.removeIsolated, DENSE_FUSE_DEFAULTS.removeIsolated)
   // The lone-point test after fusion (tuning.js; Debug ▸ Flags ▸ Dense Cloud sets them in the run's settings).
   const isolated = {
-    radius: numOpt(opts.isolatedRadius, DENSE_TUNING.isolatedRadius, { int: true, min: 1, max: 8 }),
-    minNeighbors: numOpt(opts.isolatedMinNeighbors, DENSE_TUNING.isolatedMinNeighbors, {
-      int: true,
-      min: 0,
-      max: 1000,
-    }),
-    maxSupport: numOpt(opts.isolatedMaxSupport, DENSE_TUNING.isolatedMaxSupport, { int: true, min: 0 }),
+    radius: numOpt(opts.isolatedRadius, DENSE_TUNING.isolatedRadius, DENSE_KNOB_RANGES.isolatedRadius),
+    minNeighbors: numOpt(
+      opts.isolatedMinNeighbors,
+      DENSE_TUNING.isolatedMinNeighbors,
+      DENSE_KNOB_RANGES.isolatedMinNeighbors,
+    ),
+    maxSupport: numOpt(opts.isolatedMaxSupport, DENSE_TUNING.isolatedMaxSupport, DENSE_KNOB_RANGES.isolatedMaxSupport),
   }
   // cos of the incidence gate; ≤0 or ≥90 ⇒ disabled (cosInc ≥ 0 always passes).
   const incidenceOn = maxIncidenceDeg > 0 && maxIncidenceDeg < 90
@@ -747,7 +747,7 @@ function* planSteps(maps, opts, onLog, hooks) {
   // the expensive consistency pass. Runs in the worker because the cell count needs
   // every map's pixels at the real merge cell; a refusal returns normally (no
   // throw), so the caller still gets transferred buffers home.
-  const maxViews = numOpt(opts.maxViews ?? opts.fuseMaxViews, DENSE_TUNING.fuseMaxViews, { int: true, min: 0 })
+  const maxViews = numOpt(opts.maxViews ?? opts.fuseMaxViews, DENSE_TUNING.fuseMaxViews, DENSE_KNOB_RANGES.fuseMaxViews)
   const capViews = maxViews > 0 && maps.length - 1 > maxViews
   const estOpts = {
     sampleCap: DENSE_TUNING.fuseEstimateSampleCap,
@@ -957,7 +957,7 @@ function* planSteps(maps, opts, onLog, hooks) {
   // larger step would leave cells empty and its pixels unread. Only where the cells are the
   // problem: past the budget with no cells at all (the maps alone), only the step helps.
   const cellStep = 2 ** 0.25,
-    cellMax = numOpt(opts.fuseAutoCellMax, DENSE_TUNING.fuseAutoCellMax ?? 1, { min: 1, max: 16 })
+    cellMax = numOpt(opts.fuseAutoCellMax, DENSE_TUNING.fuseAutoCellMax ?? 1, DENSE_KNOB_RANGES.fuseAutoCellMax)
   const cellsMatter =
     tooLarge || !budget || projectDensifyPeakBytes({ inputBytes: inputFloor, cells: 0 }).total < budget
   if (
@@ -976,7 +976,7 @@ function* planSteps(maps, opts, onLog, hooks) {
     )
     return yield* planSteps(maps, { ...opts, cellScale: cellScale * cellStep }, onLog, hooks)
   }
-  const autoStepMax = numOpt(opts.fuseAutoStepMax, DENSE_TUNING.fuseAutoStepMax ?? 4, { int: true, min: 1, max: 64 })
+  const autoStepMax = numOpt(opts.fuseAutoStepMax, DENSE_TUNING.fuseAutoStepMax ?? 4, DENSE_KNOB_RANGES.fuseAutoStepMax)
   if ((overBudget || tooLarge) && opts.autoStep !== false && step * 2 <= autoStepMax) {
     onLog(
       `Fusion: ${why} at sample step ${step}px — re-planning at step ${step * 2}px (¼ the pixels) instead of refusing`,

@@ -44,7 +44,6 @@ export default {
   },
   run: 'Texture',
   disabled: {
-    noMesh: 'No mesh yet: build one with Reconstruct ▸ Mesh, or import one',
     noCameras: 'Needs a sparse model with cameras (Reconstruct ▸ Sparse Model)',
   },
   effect: {

@@ -39,6 +39,7 @@ import {
 } from '../core/projectFormat.js'
 import { APP_BUILD, APP_VERSION } from '../utils/appBuild.js'
 import { rememberCrsDefs, setFetchedDefListener } from '../core/crs.js'
+import { msg } from '../core/i18n/msg.js'
 
 // The project index: which projects exist, which one is open, and its metadata
 // (name, scene type, working CRS). Foundational store — most other stores read
@@ -374,20 +375,20 @@ export const useProjectsStore = defineStore('projects', () => {
   // rather than a retry inside openPlan.
   async function reconnectProjectFolder(id) {
     const handle = await loadProjectHandle(id)
-    if (!handle) return { ok: false, error: 'the folder link was lost — pick the folder again' }
+    if (!handle) return { ok: false, error: msg('error.folder.linkLost') }
     let permission
     try {
       permission = await handle.requestPermission({ mode: 'readwrite' })
     } catch {
       permission = 'denied'
     }
-    if (permission !== 'granted') return { ok: false, error: 'permission to read the folder was not granted' }
+    if (permission !== 'granted') return { ok: false, error: msg('error.folder.noPermission') }
     // A granted handle can still point at a folder that has since moved or been
     // deleted; probing it now turns that into an honest "pick it again".
     try {
       await handle.getFileHandle('project.json')
     } catch {
-      return { ok: false, error: 'the folder is no longer there — pick it again' }
+      return { ok: false, error: msg('error.folder.gone') }
     }
     opfs.setProjectRoot(id, handle)
     return { ok: true }
@@ -536,8 +537,8 @@ export const useProjectsStore = defineStore('projects', () => {
     { confirmed = false, onProgress = null, keepBrowserCopy = false } = {},
   ) {
     const entry = projectEntry(id)
-    if (!entry) return { ok: false, error: 'project not found' }
-    if (isFolderProject(entry)) return { ok: false, error: 'that project is already in a folder' }
+    if (!entry) return { ok: false, error: msg('error.folder.projectNotFound') }
+    if (isFolderProject(entry)) return { ok: false, error: msg('error.folder.alreadyInFolder') }
 
     const hasProjectJson = !!(await opfs.readJsonAt(dirHandle, 'project.json'))
     const verdict = newFolderVerdict({ isEmpty: await opfs.dirIsEmpty(dirHandle), hasProjectJson, confirmed })
@@ -549,7 +550,7 @@ export const useProjectsStore = defineStore('projects', () => {
     if (!copyVerified(before, copied)) {
       return {
         ok: false,
-        error: `copy did not verify (${copied.files}/${before.files} files) — the project was left in browser storage`,
+        error: msg('error.folder.copyUnverifiedBrowser', { copied: copied.files, total: before.files }),
       }
     }
     await copyLogs(source, dirHandle)
@@ -576,11 +577,11 @@ export const useProjectsStore = defineStore('projects', () => {
 
   async function moveProjectToBrowser(id, { onProgress = null } = {}) {
     const entry = projectEntry(id)
-    if (!entry) return { ok: false, error: 'project not found' }
-    if (!isFolderProject(entry)) return { ok: false, error: 'that project is already in browser storage' }
+    if (!entry) return { ok: false, error: msg('error.folder.projectNotFound') }
+    if (!isFolderProject(entry)) return { ok: false, error: msg('error.folder.alreadyInBrowser') }
 
     const plan = await openPlan(id)
-    if (plan.action !== 'open') return { ok: false, error: 'connect to the folder first' }
+    if (plan.action !== 'open') return { ok: false, error: msg('error.folder.connectFirst') }
 
     const source = plan.handle
     const before = await opfs.measureTree(source, { skip: isLogFile })
@@ -590,7 +591,7 @@ export const useProjectsStore = defineStore('projects', () => {
       await opfs.deleteOpfsProjectTree(id)
       return {
         ok: false,
-        error: `copy did not verify (${copied.files}/${before.files} files) — the project was left in its folder`,
+        error: msg('error.folder.copyUnverifiedFolder', { copied: copied.files, total: before.files }),
       }
     }
     await copyLogs(source, target)
@@ -616,11 +617,11 @@ export const useProjectsStore = defineStore('projects', () => {
   // needsConfirm? } (a folder that is not empty, as for a move).
   async function duplicateProject(id, { dirHandle = null, confirmed = false, onProgress = null } = {}) {
     const entry = projectEntry(id)
-    if (!entry) return { ok: false, error: 'project not found' }
+    if (!entry) return { ok: false, error: msg('error.folder.projectNotFound') }
     let source
     if (isFolderProject(entry)) {
       const plan = await openPlan(id)
-      if (plan.action !== 'open') return { ok: false, error: 'connect to the folder first' }
+      if (plan.action !== 'open') return { ok: false, error: msg('error.folder.connectFirst') }
       source = plan.handle
     } else {
       source = await opfs.getOpfsProjectDir(id)
@@ -649,7 +650,7 @@ export const useProjectsStore = defineStore('projects', () => {
       const copied = await opfs.copyTree(source, target, { onProgress, skip })
       if (!copyVerified(before, copied)) {
         await discard()
-        return { ok: false, error: `copy did not verify (${copied.files}/${before.files} files)` }
+        return { ok: false, error: msg('error.folder.copyUnverified', { copied: copied.files, total: before.files }) }
       }
       await copyLogs(source, target)
       if (dirHandle) {

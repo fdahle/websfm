@@ -52,7 +52,7 @@ const numbers = computed(() =>
 // Why the run button is greyed out.
 const blocked = computed(() =>
   !source.value
-    ? t('cleanMesh.disabled.noMesh')
+    ? t('common.need.mesh')
     : !settings.value.methods.length
       ? t('cleanMesh.disabled.noStep')
       : !numbers.value.valid
@@ -114,7 +114,7 @@ provideStepLayout('clean-mesh')
           :label="t('cleanMesh.source')"
           :items="meshes"
           :option-label="meshOptionLabel"
-          :hint="t('cleanMesh.sourceHint')"
+          :hint="t('common.newMeshHint')"
         />
       </SettingsGroup>
 

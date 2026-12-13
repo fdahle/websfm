@@ -9,12 +9,12 @@
 // magic constants (that was the pre-hub complaint). A tile that colours by tone shows
 // its threshold in the hint ("warn > 1.0 px").
 
-import { msg } from '../i18n/msg.js'
+import { msg, scoped } from '../i18n/msg.js'
 
 // A health row's words, as messages (quality.health.*): the overview shows them in the
 // user's language; the digest and the exported report render them in English
 // (composables/useQualityReport.js renderHealthRows).
-const H = (key, params) => msg(`quality.health.${key}`, params)
+const H = scoped('quality.health')
 
 // dir semantics:
 //   'high'    → bigger is better; value below warn/bad is warn/bad (coverage, %reg)

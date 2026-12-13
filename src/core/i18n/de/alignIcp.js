@@ -2,7 +2,7 @@
 export default {
   title: 'An Referenz ausrichten (ICP)',
   noInputs:
-    'ICP braucht eine Dense-Punktwolke, die bewegt wird, und eine weitere Punktwolke oder ein Mesh, an dem sie ausgerichtet wird.',
+    'ICP braucht eine dichte Punktwolke, die bewegt wird, und eine weitere Punktwolke oder ein Mesh, an dem sie ausgerichtet wird.',
   unit: { file: 'Dateieinheiten', model: 'Modelleinheiten' },
   source: {
     move: 'Bewegen',
@@ -26,7 +26,7 @@ export default {
   run: 'Ausrichten',
   disabled: {
     noCloud:
-      'Keine Dense-Punktwolke zum Bewegen: Erstellen Sie eine mit Rekonstruktion ▸ Dense-Modell oder importieren Sie eine',
+      'Keine dichte Punktwolke zum Bewegen: Erstellen Sie eine mit Rekonstruktion ▸ Dense-Modell oder importieren Sie eine',
     noReference: 'Wählen Sie eine Punktwolke oder ein Mesh als Referenz',
   },
   effect: {

@@ -43,7 +43,6 @@ export default {
   },
   run: 'Texturieren',
   disabled: {
-    noMesh: 'Noch kein Mesh: Erstellen Sie eines mit Rekonstruktion ▸ Mesh, oder importieren Sie eines',
     noCameras: 'Braucht ein Sparse-Modell mit Kameras (Rekonstruktion ▸ Sparse-Modell)',
   },
   effect: {

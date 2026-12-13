@@ -44,7 +44,7 @@ const effects = computed(() =>
 )
 // Why Decimate is greyed out.
 const blocked = computed(() =>
-  !source.value ? t('decimateMesh.disabled.noSource') : valid.value ? '' : t('decimateMesh.disabled.target'),
+  !source.value ? t('common.need.mesh') : valid.value ? '' : t('decimateMesh.disabled.target'),
 )
 
 function run() {
@@ -71,7 +71,7 @@ function run() {
           :label="t('decimateMesh.mesh')"
           :items="meshes"
           :option-label="meshOptionLabel"
-          :hint="t('decimateMesh.sourceHint')"
+          :hint="t('common.newMeshHint')"
         />
       </SettingsGroup>
       <SettingsStep step="1" :title="t('decimateMesh.step.collapse')" :effect="effects.collapse">

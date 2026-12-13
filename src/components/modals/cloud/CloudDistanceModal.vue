@@ -46,11 +46,7 @@ const effects = computed(() =>
 )
 // Why Compute is greyed out.
 const blocked = computed(() =>
-  !source.value
-    ? t('cloudDistance.disabled.noSource')
-    : !reference.value
-      ? t('cloudDistance.disabled.noReference')
-      : '',
+  !source.value ? t('common.need.denseCloud') : !reference.value ? t('cloudDistance.disabled.noReference') : '',
 )
 
 function run() {

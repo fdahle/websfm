@@ -12,7 +12,6 @@ export default {
     'No dense point cloud yet. Build one first (<strong>Reconstruct ▸ Dense Model</strong>): meshing reconstructs a surface over the dense cloud.',
   noNormals:
     'No dense cloud has per-point normals, which screened Poisson requires. Build the dense cloud again (<strong>Reconstruct ▸ Dense Model</strong>) to compute them, or estimate them (<strong>Tools ▸ Point Cloud ▾ ▸ Estimate normals…</strong>), then build the mesh.',
-  noSource: 'No dense cloud yet: build one with Reconstruct ▸ Dense Model, or import one',
   noCameras: 'Needs a sparse model with registered photos',
   step: {
     solve: 'Solve the surface',

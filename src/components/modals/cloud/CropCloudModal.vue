@@ -143,7 +143,7 @@ const kind = computed(() => (props.mesh ? 'mesh' : 'cloud'))
 // Why Crop is greyed out, in the user's terms (null when it can run).
 const blocked = computed(() =>
   !source.value
-    ? t(props.mesh ? 'cropCloud.disabled.noMesh' : 'cropCloud.disabled.noCloud')
+    ? t(props.mesh ? 'common.need.mesh' : 'common.need.denseCloud')
     : liveKept.value === 0
       ? t(settings.value.invert ? 'cropCloud.disabled.allInside' : 'cropCloud.disabled.noneKept', {
           mesh: props.mesh ? 'true' : 'false',

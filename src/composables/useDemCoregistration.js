@@ -113,7 +113,7 @@ export function useDemCoregistration() {
     }
 
     if (settings.applyTo === 'georeference') {
-      if (!builtIn(dem)) throw userError(msg('error.coreg.rebuild', { name: dem.name }))
+      if (!builtIn(dem)) throw userError(msg('error.coreg.rebuild', { label: dem.name }))
       const pairs = chainsOnto(dem)
         ? chainCoregistration(recon.coregistration.pairs, result)
         : coregistrationPairs(coregistrationAnchors(points), result)

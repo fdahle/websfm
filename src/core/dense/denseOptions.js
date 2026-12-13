@@ -18,3 +18,25 @@ export function numOpt(v, def, { min = -Infinity, max = Infinity, int = false, p
   return v
 }
 export const boolOpt = (v, def) => (typeof v === 'boolean' ? v : def)
+
+// The range each internal knob of the depth maps and fusion takes, as numOpt reads it:
+// the runs read them from here, and the console's `set depth.…` / `set fuse.…` and Debug ▸
+// Flags refuse a value outside them (core/help/consoleSettings.js), rather than accept one
+// the run would quietly replace with its default.
+export const DENSE_KNOB_RANGES = {
+  // Depth Maps (depthMap.js)
+  coarseLong: { int: true, min: 1 },
+  bilateralSigmaColor: { min: 0 },
+  windowStep: { int: true, min: 1, max: 2 },
+  minAngleDeg: { min: 0, max: 90 },
+  priorMaxCost: { positive: true },
+  priorIterations: { int: true, min: 1 },
+  // Dense Cloud (fusionPlan.js)
+  consistencyPx: { min: 0, max: 64 },
+  fuseMaxViews: { int: true, min: 0 },
+  isolatedRadius: { int: true, min: 1, max: 8 },
+  isolatedMinNeighbors: { int: true, min: 0, max: 1000 },
+  isolatedMaxSupport: { int: true, min: 0 },
+  fuseAutoCellMax: { min: 1, max: 16 },
+  fuseAutoStepMax: { int: true, min: 1, max: 64 },
+}

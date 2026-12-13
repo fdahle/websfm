@@ -30,7 +30,6 @@ export default {
   // The new cloud's name.
   resultName: '{name} (section)',
   disabled: {
-    noCloud: 'No dense cloud yet: build one with Reconstruct ▸ Dense Model, or import one',
     frame: "Wait a moment: the project's coordinate frame is being worked out",
     sameEnds: 'Set two different end points for the section line',
   },

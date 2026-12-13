@@ -6,6 +6,7 @@ import {
   parseLatLon,
   boxAround,
   boxRing,
+  normalizeBox,
   placeSearchUrl,
   placesFromAnswer,
 } from './areaBox.js'
@@ -43,6 +44,12 @@ describe('parseLatLon', () => {
     expect(at(`52°0'41.8"N 4°21'25.6"E`)).toEqual([4.3571, 52.0116])
   })
 
+  it('keeps the minus of a position less than a degree from the equator or Greenwich', () => {
+    expect(at(`51°30'26", -0°7'39"`)).toEqual([-0.1275, 51.5072])
+    expect(at(`-0°30', 100°`)).toEqual([100, -0.5])
+    expect(at('51.5, -0.1275')).toEqual([-0.1275, 51.5])
+  })
+
   it('reads decimal commas when both numbers have one', () => {
     expect(at('52,0116; 4,3571')).toEqual([4.3571, 52.0116])
     expect(at('52,0116 4,3571')).toEqual([4.3571, 52.0116])
@@ -61,6 +68,16 @@ describe('boxAround and boxRing', () => {
     expect(width).toBeCloseTo(2, 2)
     expect(height).toBeCloseTo(2, 2)
     expect(bboxCentre(b)[0]).toBeCloseTo(4.36, 10)
+  })
+
+  it('keeps a box on one world: a repeated copy moves back, the antimeridian cuts it', () => {
+    const fiji = boxAround([179.9, -17.5], 50)
+    expect(fiji[2]).toBe(180)
+    expect(fiji[0]).toBeLessThan(179.9)
+    // Drawn one world to the east, the same box comes back.
+    expect(normalizeBox([364, 52, 365, 53])).toEqual([4, 52, 5, 53])
+    expect(normalizeBox([-200, 10, -190, 20])).toEqual([160, 10, 170, 20])
+    expect(normalizeBox([4, -95, 5, 95])).toEqual([4, -90, 5, 90])
   })
 
   it('rings a box with points along every edge, closed', () => {

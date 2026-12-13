@@ -38,7 +38,7 @@ const blocked = computed(() =>
   !props.rig
     ? t('reflectance.disabled.noRig')
     : !props.dem
-      ? t('reflectance.disabled.noDem')
+      ? t('common.need.dem')
       : !numbers.value.valid
         ? t('common.invalidNumbers', { fields: [{ key: 'reflectance.field.gsd.label' }] })
         : '',

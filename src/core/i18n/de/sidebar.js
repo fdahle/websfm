@@ -40,9 +40,9 @@ export default {
       poseGps: 'GPS',
       footprint: 'Footprint',
       showOnMap: 'Auf der Karte zeigen',
-      fiducials: 'Rahmenmarken',
+      fiducials: 'Fiducials',
       fiducialsIncomplete: '{n, number} (unvollständig)',
-      fiducialsIncompleteTitle: 'Innere Orientierung unvollständig — markieren Sie mindestens 3 Rahmenmarken',
+      fiducialsIncompleteTitle: 'Innere Orientierung unvollständig — markieren Sie mindestens 3 Fiducials',
       registered: 'Registriert',
     },
     filter: {
@@ -56,7 +56,6 @@ export default {
         noKeypoints: 'Ohne Keypoints',
         failed: 'Nicht geladen',
       },
-      needsSparse: 'Erstellen Sie zuerst ein Sparse-Modell (Rekonstruktion ▸ Sparse-Modell)',
       count: '{shown, number} von {total, number}',
       none: 'Kein Bild passt zum Filter',
       clear: 'Löschen',
@@ -154,7 +153,7 @@ export default {
     split:
       'Enthält vielleicht Bilder von {n} Kameras ({why}). Rechtsklick auf den Sensor und Kameragruppe aufteilen… wählen',
     splitFormats: '{n} Scanformate',
-    splitMisfit: '{roll} passt schlecht zum Rahmenmarken-Layout',
+    splitMisfit: '{roll} passt schlecht zum Fiducial-Layout',
     filmGuess: '{n, plural, one {# Foto sieht} other {# Fotos sehen}} wie gescannter Film aus ({why}).',
     filmSign: {
       noCamera: 'keine Kamera-Tags',
@@ -165,7 +164,7 @@ export default {
     },
     filmGuessFilm: 'Als Film behandeln',
     filmGuessFilmTitle:
-      'Setzt {groups, plural, one {seinen Sensor} other {ihre # Sensoren}} auf Film: die Brennweite beginnt bei einer typischen Luftbildkamera (6-Zoll-Objektiv auf 9-Zoll-Film), bis Sie die der Kamera eintragen, und Rahmenmarken lassen sich kalibrieren',
+      'Setzt {groups, plural, one {seinen Sensor} other {ihre # Sensoren}} auf Film: die Brennweite beginnt bei einer typischen Luftbildkamera (6-Zoll-Objektiv auf 9-Zoll-Film), bis Sie die der Kamera eintragen, und Fiducials lassen sich kalibrieren',
     filmGuessDigital: 'Digital',
     filmGuessDigitalTitle:
       '{groups, plural, one {Seinen Sensor} other {Ihre # Sensoren}} digital lassen und nicht mehr fragen',

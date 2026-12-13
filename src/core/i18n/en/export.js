@@ -244,7 +244,6 @@ export default {
       '{name} · {n, plural, one {# triangle} other {# triangles}}{textured, select, yes {, textured} other {}}' +
       '{main, select, yes { · main} other {}}',
     raster: '{name}{main, select, yes { · main} other {}}',
-    noSparse: 'Build a sparse model first (Reconstruct ▸ Sparse Model)',
     posesEstimated: 'Estimated by the reconstruction ({n, plural, one {# camera} other {# cameras}})',
     posesImported: 'Imported poses ({n, plural, one {# pose} other {# poses}})',
     noImportedPoses: 'No camera poses imported (Import ▸ Camera Poses)',
@@ -274,6 +273,7 @@ export default {
       'Leaves out {n, plural, one {# point} other {# points}} by class, and every point outside the Region.',
   },
   cloud: {
+    e57Units: 'E57 holds coordinates in metres: untick Georeference, or use a project CRS in metres',
     colours: 'Include vertex colours',
     lasColours: 'Include vertex colours (LAS always stores RGB when the cloud has colour)',
     lasAlwaysRgb: 'LAS always stores RGB when the cloud has colour',

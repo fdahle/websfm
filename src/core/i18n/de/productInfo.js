@@ -19,7 +19,7 @@ export default {
     octreeDepth: 'Octree-Tiefe',
     trim: 'Beschnitt',
     buildTime: 'Rechenzeit',
-    frame: 'Bezugssystem',
+    frame: 'Bezugsrahmen',
     size: 'Größe',
     gsd: 'GSD',
     extent: 'Ausdehnung',

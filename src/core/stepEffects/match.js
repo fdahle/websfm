@@ -3,9 +3,9 @@
 // far; the other steps' lines are still computed in the dialog. Each line is a message
 // (core/i18n); its words are in core/i18n/<lang>/matchFeatures.js.
 import { MATCH_TUNING } from '../tuning.js'
-import { msg } from '../i18n/msg.js'
+import { scoped } from '../i18n/msg.js'
 
-const M = (key, params) => msg(`matchFeatures.effect.${key}`, params)
+const M = scoped('matchFeatures.effect')
 
 // Match only new pairs starts on when the project has matched pairs and images with
 // features that are in none of them: photos added since the last run.

@@ -119,7 +119,7 @@ const TEXTURE_QUALITY = computed(() => [
 ])
 const runReason = computed(() =>
   !source.value
-    ? t('mesh.noSource')
+    ? t('common.need.denseCloud')
     : numbers.value.valid
       ? null
       : t('common.invalidNumbers', { fields: numbers.value.invalid.map((x) => x.label) }),

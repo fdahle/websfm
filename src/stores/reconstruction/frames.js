@@ -13,9 +13,9 @@ function plainCopy(v) {
   return v
 }
 import { metresPerCrsUnit, linearCrsUnit } from '../../core/crs.js'
-import { msg } from '../../core/i18n/msg.js'
+import { scoped } from '../../core/i18n/msg.js'
 
-const F = (key) => msg(`productStatus.frame.${key}`)
+const F = scoped('productStatus.frame')
 
 export function createFrameResolver({
   mainSparseCloud,

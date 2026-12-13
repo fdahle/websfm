@@ -12,8 +12,6 @@ export default {
     'Noch keine dichte Punktwolke. Rechnen Sie zuerst eine (<strong>Rekonstruktion ▸ Dense-Modell</strong>): Das Mesh rekonstruiert eine Oberfläche über der dichten Punktwolke.',
   noNormals:
     'Keine dichte Punktwolke hat Normalen je Punkt, die Screened Poisson braucht. Rechnen Sie die dichte Punktwolke neu (<strong>Rekonstruktion ▸ Dense-Modell</strong>), um sie zu berechnen, oder schätzen Sie sie (<strong>Werkzeuge ▸ Punktwolke ▾ ▸ Normalen schätzen…</strong>), und rechnen Sie dann das Mesh.',
-  noSource:
-    'Noch keine dichte Punktwolke: Rechnen Sie eine mit Rekonstruktion ▸ Dense-Modell, oder importieren Sie eine',
   noCameras: 'Braucht ein Sparse-Modell mit orientierten Fotos',
   step: {
     solve: 'Oberfläche lösen',

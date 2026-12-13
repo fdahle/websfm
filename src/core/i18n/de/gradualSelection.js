@@ -16,8 +16,8 @@ export default {
   },
   unit: { error: 'px RMS, darüber', track: 'Ansichten, darunter', angle: 'Grad, darunter' },
   warn:
-    'Dies ersetzt das Haupt-Sparse-Modell nach erfolgreicher Bündelausgleichung. Depth Maps, berechnete ' +
-    'Dense-Punktwolke und Mesh, DEM, Orthofoto, Maßstab und Georeferenzierung müssen danach neu erstellt oder ' +
+    'Dies ersetzt das Haupt-Sparse-Modell nach erfolgreicher Bündelausgleichung. Tiefenkarten, berechnete ' +
+    'dichte Punktwolke und Mesh, DEM, Orthofoto, Maßstab und Georeferenzierung müssen danach neu erstellt oder ' +
     'neu eingepasst werden. Abbrechen oder ein fehlgeschlagener Ausgleich behält das ursprüngliche Modell.',
   run: 'Auswahl löschen + ausgleichen',
   disabled: {

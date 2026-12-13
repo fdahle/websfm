@@ -43,7 +43,7 @@ const effects = computed(() =>
 )
 // Why Smooth is greyed out.
 const blocked = computed(() =>
-  !source.value ? t('smoothMesh.disabled.noSource') : !valid.value ? t('smoothMesh.disabled.invalid') : '',
+  !source.value ? t('common.need.mesh') : !valid.value ? t('smoothMesh.disabled.invalid') : '',
 )
 
 function run() {
@@ -75,7 +75,7 @@ provideStepLayout('smooth-mesh')
           :label="t('smoothMesh.mesh')"
           :items="meshes"
           :option-label="meshOptionLabel"
-          :hint="t('smoothMesh.sourceHint')"
+          :hint="t('common.newMeshHint')"
         />
       </SettingsGroup>
 

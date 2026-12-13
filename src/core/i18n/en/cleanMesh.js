@@ -3,7 +3,6 @@
 export default {
   title: 'Clean Mesh',
   source: 'Mesh',
-  sourceHint: 'The result is a new mesh; this one is left untouched.',
   resultName: '{name} (cleaned)',
   step: {
     weld: 'Weld duplicate vertices',
@@ -28,7 +27,6 @@ export default {
   },
   run: 'Clean',
   disabled: {
-    noMesh: 'No mesh yet: build one with Reconstruct ▸ Mesh, or import one',
     noStep: 'Turn on at least one clean-up step',
   },
   effect: {

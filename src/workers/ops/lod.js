@@ -1,4 +1,4 @@
-import { msg } from '../../core/i18n/msg.js'
+import { msg, userError } from '../../core/i18n/msg.js'
 import { distributeLod, buildChunks, finishLod } from '../../core/lod/build.js'
 import { typeName } from '../../core/lod/nodeCodec.js'
 import { openLasStream } from '../../core/io/lasStream.js'
@@ -590,8 +590,7 @@ export function makeLodOps({ lazCodec = null } = {}) {
       const head = written || !filter ? text.header() : null
       blob = new Blob([...(head == null ? [] : [head]), ...body()], { type })
     }
-    if (filter && !written)
-      throw new Error('no point is left after the Points filters: tick more classes, or untick Only inside the Region')
+    if (filter && !written) throw userError(msg('error.exportNoPoints'))
     if (filter) {
       const left = []
       if (tally.byClass)

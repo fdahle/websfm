@@ -24,7 +24,7 @@ export default {
     colmap:
       'Ein vollständiger COLMAP-Workspace, seine Feature-Datenbank, ein Sparse-Modell oder Kameratransformationen für ' +
       'NeRF- und Gaussian-Splatting-Werkzeuge. Nicht unterstützte Deskriptor-Kodierungen entfallen; Keypoints und ' +
-      'verifizierte Matches bleiben.',
+      'geprüfte Matches bleiben.',
     tiles3d:
       'Für Globus-Viewer (Cesium und alles, was 3D Tiles 1.1 liest). Das Modell wird mit einer aus dem Projekt-CRS ' +
       'gemessenen Transformation platziert und liegt so auch in Polnähe richtig.',
@@ -240,7 +240,6 @@ export default {
       '{name} · {n, plural, one {# Dreieck} other {# Dreiecke}}{textured, select, yes {, texturiert} other {}}' +
       '{main, select, yes { · Haupt} other {}}',
     raster: '{name}{main, select, yes { · Haupt} other {}}',
-    noSparse: 'Zuerst ein Sparse-Modell erstellen (Rekonstruktion ▸ Sparse-Modell)',
     posesEstimated: 'Von der Rekonstruktion geschätzt ({n, plural, one {# Kamera} other {# Kameras}})',
     posesImported: 'Importierte Posen ({n, plural, one {# Pose} other {# Posen}})',
     noImportedPoses: 'Keine Kameraposen importiert (Import ▸ Kameraposen)',
@@ -270,6 +269,7 @@ export default {
       'Lässt {n, plural, one {# Punkt} other {# Punkte}} nach Klasse weg, dazu jeden Punkt außerhalb der Region.',
   },
   cloud: {
+    e57Units: 'E57 speichert Koordinaten in Metern: Georeferenzieren abwählen oder ein Projekt-CRS in Metern verwenden',
     colours: 'Punktfarben mitschreiben',
     lasColours: 'Punktfarben mitschreiben (LAS speichert RGB immer, wenn die Punktwolke Farbe hat)',
     lasAlwaysRgb: 'LAS speichert RGB immer, wenn die Punktwolke Farbe hat',

@@ -28,7 +28,6 @@ export default {
     matrixHint: '16 or 12 numbers, separated by spaces, commas or new lines, e.g. pasted from CloudCompare.',
   },
   run: 'Transform',
-  noCloud: 'No dense cloud yet: build one with Reconstruct ▸ Dense Model, or import one',
   matrixError: {
     notNumber: 'Could not read “{tok}” as a number.',
     count: 'Expected 16 numbers (4×4) or 12 numbers (3×4), found {n, number}.',

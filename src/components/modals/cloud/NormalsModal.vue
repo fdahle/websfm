@@ -45,7 +45,7 @@ const effects = computed(() =>
 )
 // Why Estimate is greyed out.
 const blocked = computed(() =>
-  !source.value ? t('normals.disabled.noSource') : !(settings.value.k >= 6) ? t('normals.disabled.k') : '',
+  !source.value ? t('common.need.denseCloud') : !(settings.value.k >= 6) ? t('normals.disabled.k') : '',
 )
 
 function run() {

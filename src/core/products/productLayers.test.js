@@ -1,6 +1,7 @@
 import { it, expect } from 'vitest'
 import { normalizeProductLayers, productMapBlocker, placeProductLayer } from './productLayers.js'
 import { MODEL_MAP_CRS } from './modelMap.js'
+import { render } from '../i18n/index.js'
 
 const basis = { east: [1, 0, 0], north: [0, 1, 0], up: [0, 0, 1] }
 const dem = {
@@ -28,14 +29,14 @@ it('normalises persisted layer state, by product id, and drops anything malforme
 it('never blocks the toggle for the frame, only for a missing preview or geometry', () => {
   expect(productMapBlocker(localDem)).toBeNull()
   expect(productMapBlocker(dem)).toBeNull()
-  expect(productMapBlocker({ ...dem, previewUrl: null })).toMatch(/preview/)
-  expect(productMapBlocker({ width: 2, height: 2, previewUrl: 'x' })).toMatch(/geometry/)
-  expect(productMapBlocker(null)).toMatch(/Build/)
+  expect(render(productMapBlocker({ ...dem, previewUrl: null }))).toMatch(/preview/)
+  expect(render(productMapBlocker({ width: 2, height: 2, previewUrl: 'x' }))).toMatch(/geometry/)
+  expect(render(productMapBlocker(null))).toMatch(/Build/)
 })
 
 it('places a CRS product on the CRS map in its own CRS, and explains a local one', () => {
   expect(placeProductLayer('dem', dem, { visible: false }, { mode: 'crs' })).toBeNull()
-  expect(placeProductLayer('dem', localDem, on, { mode: 'crs' }).reason).toMatch(/Model Frame/)
+  expect(render(placeProductLayer('dem', localDem, on, { mode: 'crs' }).reason)).toMatch(/Model Frame/)
   expect(placeProductLayer('dem', dem, on, { mode: 'crs' }).layer).toEqual({
     id: 'product:dem-1',
     product: true,
@@ -58,8 +59,8 @@ it('translates a local product into the model map by its origin offset', () => {
   expect(layer.crs).toBe(MODEL_MAP_CRS)
   expect(layer.offset).toEqual([3, 2])
   expect(layer.geoTransform).toMatchObject({ originX: 103, originY: 52 })
-  expect(placeProductLayer('dem', dem, on, view).reason).toMatch(/project CRS/)
-  expect(placeProductLayer('dem', localDem, on, { ...view, stale: new Set(['dem-1']) }).reason).toMatch(
+  expect(render(placeProductLayer('dem', dem, on, view).reason)).toMatch(/project CRS/)
+  expect(render(placeProductLayer('dem', localDem, on, { ...view, stale: new Set(['dem-1']) }).reason)).toMatch(
     /older sparse model/,
   )
 })

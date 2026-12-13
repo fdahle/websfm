@@ -11,7 +11,7 @@
 // in workers/ops/io.js; everything numeric is here so it can be tested.
 import { rampByName } from '../products/colormap.js'
 import { clamp } from '../stats.js'
-import { msg } from '../i18n/msg.js'
+import { msg, scoped } from '../i18n/msg.js'
 
 export const STYLE_MODES = ['gray', 'rgb', 'index']
 export const STRETCH_MODES = ['percentile', 'minmax', 'manual']
@@ -265,7 +265,7 @@ export function styleStamp(style) {
 // The same summary as a message, for the screen (core/i18n/<lang>/rasterStyle.js).
 export function styleMessage(style) {
   const s = style || {}
-  const D = (key, params) => msg(`rasterStyle.describe.${key}`, params)
+  const D = scoped('rasterStyle.describe')
   const stretch =
     s.stretch === 'manual'
       ? D('manual')

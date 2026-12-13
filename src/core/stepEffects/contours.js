@@ -1,10 +1,10 @@
 // What each step of Contour Lines does (ContoursModal.vue): pick the levels, trace
 // and shape the lines, then place or download them (core/products/contours.js).
 // Messages from core/i18n/<lang>/contours.js.
-import { msg } from '../i18n/msg.js'
+import { msg, scoped } from '../i18n/msg.js'
 
-const E = (key, params) => msg(`contours.effect.${key}`, params)
-const S = (key, params) => msg(`contours.short.${key}`, params)
+const E = scoped('contours.effect')
+const S = scoped('contours.short')
 const FORMAT = { geojson: 'GeoJSON', dxf: 'DXF' }
 
 // project: { interval (resolved), levels (count, Infinity when too many), max,

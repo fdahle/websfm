@@ -48,7 +48,7 @@ export default {
       'Das DEM hat kein Koordinatensystem: Georeferenzieren Sie das Modell und erstellen Sie das DEM im Projekt-CRS',
     noArea: 'Das Projekt hat keine Kamerapositionen oder GCPs, um die das Copernicus-DEM geladen werden könnte',
     noTile: 'Das Copernicus-DEM hat über diesem Gebiet keine Kachel (auf offener See gibt es keine)',
-    offline: '{what}: keine Verbindung zum Planetary Computer',
+    offline: 'Copernicus DEM: keine Verbindung zum Planetary Computer',
   },
   clipTooLarge:
     'Der Zuschnitt umfasst {w, number}×{h, number} px des Orthofotos; ein Zuschnitt fasst höchstens {max, number} px. Schneiden Sie einen kleineren Bereich zu oder exportieren Sie das COG und schneiden Sie es in einem GIS zu',
@@ -59,4 +59,24 @@ export default {
     'Die Polygone von „{name}“ liegen in lokalen Koordinaten, die nicht sagen, wo im Gelände sie liegen. Legen Sie zuerst das Projekt-CRS fest oder wählen Sie Auto als Suchgebiet.',
   findGcpsNoPrior:
     'Der Geländeabgleich braucht eine Startposition: Footprints nahezu senkrechter Fotos, GPS oder ein georeferenziertes Orthofoto',
+  exportNoPoints:
+    'Nach den Punktfiltern bleibt kein Punkt übrig: mehr Klassen ankreuzen oder „Nur innerhalb der Region“ abwählen',
+  folder: {
+    linkLost: 'die Verbindung zum Ordner ging verloren — den Ordner erneut wählen',
+    noPermission: 'die Berechtigung, den Ordner zu lesen, wurde nicht erteilt',
+    gone: 'den Ordner gibt es nicht mehr — ihn erneut wählen',
+    projectNotFound: 'Projekt nicht gefunden',
+    alreadyInFolder: 'dieses Projekt liegt bereits in einem Ordner',
+    alreadyInBrowser: 'dieses Projekt liegt bereits im Browser-Speicher',
+    connectFirst: 'zuerst mit dem Ordner verbinden',
+    copyUnverified: 'die Kopie ließ sich nicht bestätigen ({copied, number}/{total, number} Dateien)',
+    copyUnverifiedBrowser:
+      'die Kopie ließ sich nicht bestätigen ({copied, number}/{total, number} Dateien) — das Projekt bleibt im Browser-Speicher',
+    copyUnverifiedFolder:
+      'die Kopie ließ sich nicht bestätigen ({copied, number}/{total, number} Dateien) — das Projekt bleibt in seinem Ordner',
+    empty: 'dieser Ordner ist leer — stattdessen darin ein neues Projekt anlegen',
+    foreign: 'dieser Ordner enthält kein WebSfM-Projekt (keine project.json)',
+    hasProject: 'dieser Ordner enthält bereits ein WebSfM-Projekt — es öffnen, statt ein neues anzulegen',
+    notEmpty: 'dieser Ordner ist nicht leer',
+  },
 }

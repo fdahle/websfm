@@ -30,7 +30,9 @@ export function parseLatLon(text) {
     if (min >= 60 || sec >= 60) return null
     const hemi = m[4]?.toUpperCase() ?? null
     const size = Math.abs(deg) + min / 60 + sec / 3600
-    const value = hemi === 'S' || hemi === 'W' ? -size : hemi ? size : Math.sign(deg) * size || size
+    // The sign is read from the text: "-0°7'39"" is west, and -0 has no sign to multiply by.
+    const negative = m[1].startsWith('-')
+    const value = hemi === 'S' || hemi === 'W' ? -size : hemi || !negative ? size : -size
     return { value, hemi: hemi === 'O' ? 'E' : hemi }
   }
   let a = read(found[0]),
@@ -64,12 +66,22 @@ export function bboxFacts(bbox) {
   return { width, height, lat: Math.abs(lat), ns: lat < 0 ? 's' : 'n', lon: Math.abs(lon), ew: lon < 0 ? 'w' : 'e' }
 }
 
+// A box on the one world a search takes, [west, south, east, north] within ±180° and
+// ±90°: a box drawn on a repeated copy of the map moves back by whole turns (its centre
+// within ±180°), and one that crosses the antimeridian is cut there, since a west above
+// its east would mean the rest of the globe.
+export function normalizeBox([w, s, e, n]) {
+  const turns = Math.round((w + e) / 2 / 360)
+  const shift = -360 * turns
+  return [Math.max(-180, w + shift), Math.max(-90, s), Math.min(180, e + shift), Math.min(90, n)]
+}
+
 // A box `km` a side around [lon, lat]: [west, south, east, north].
 export function boxAround([lon, lat], km) {
   const half = (km * 1000) / 2
   const dLat = half / METRES_PER_DEGREE,
     dLon = half / (METRES_PER_DEGREE * Math.max(0.01, Math.cos((lat * Math.PI) / 180)))
-  return [lon - dLon, Math.max(-90, lat - dLat), lon + dLon, Math.min(90, lat + dLat)]
+  return normalizeBox([lon - dLon, lat - dLat, lon + dLon, lat + dLat])
 }
 
 // A box as a closed polygon ring in lon/lat, `perEdge` points to an edge, so it keeps

@@ -20,6 +20,8 @@ import { IMAGE_LAYER_ID, imageOverlayItems } from '../core/products/imageOverlay
 import { photoGridBuilder } from '../core/products/photoGrid.js'
 import { MAP_TARGET_ID, mapMeasureRecord } from '../core/products/measurementRecord.js'
 import { hasExifGps } from '../core/io/gpsTag.js'
+import { msg } from '../core/i18n/msg.js'
+import { tx } from './useI18n.js'
 
 // What the 2D map shows, in which frame (CLAUDE.md ▸ map raster layers).
 //
@@ -219,11 +221,20 @@ export function useMapProducts() {
   const notes = computed(() => {
     const out = placements.value
       .filter((p) => p.placed?.reason)
-      .map((p) => `${productLabel(p.kind, p.product)} is not shown: ${p.placed.reason}.`)
+      .map((p) =>
+        tx(msg('mapLayers.notShown.line', { name: productLabel(p.kind, p.product), reason: p.placed.reason })),
+      )
     if (mode.value === 'model') {
       out.unshift(
-        `Model frame (${modelFrame.value?.unit ?? 'model units'}, no CRS): GCPs, footprints, GPS positions, ` +
-          'reference rasters and vector layers are hidden.',
+        tx(
+          msg('mapLayers.frameNote.model', {
+            // useModelFrame names a frame without a scale 'model units'.
+            unit:
+              (modelFrame.value?.unit ?? 'model units') === 'model units'
+                ? msg('mapLayers.frameNote.modelUnits')
+                : modelFrame.value.unit,
+          }),
+        ),
       )
     }
     // Photos on the CRS map from a model with no georeference: the aligned cameras cannot
@@ -231,12 +242,13 @@ export function useMapProducts() {
     // up when the poses have no angles), or are not drawn at all.
     if (mode.value === 'crs' && photosLayer.value && hasModel.value && !crsFrame.value) {
       out.push(
-        footprintsStore.footprintPolygons.length
-          ? 'Photos: the sparse model is not georeferenced, so the photos are stretched into their footprints, ' +
-              'flat and turned only as far as the camera poses give angles. Reconstruct ▸ Georeference places ' +
-              'them by their aligned cameras.'
-          : 'Photos: the sparse model is not georeferenced, so its photos cannot be placed on this map. ' +
-              'Run Reconstruct ▸ Georeference, or show them in Model Frame.',
+        tx(
+          msg(
+            footprintsStore.footprintPolygons.length
+              ? 'mapLayers.frameNote.photosStretched'
+              : 'mapLayers.frameNote.photosUnplaced',
+          ),
+        ),
       )
     }
     return out

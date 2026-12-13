@@ -52,6 +52,8 @@ describe('readGeoPackage', () => {
     const bytes = fixture('site.gpkg')
     bytes[18] = bytes[19] = 2
     expect(readGeoPackage(sqlite3, bytes).map((l) => l.features.length)).toEqual([2, 2])
+    // Marked as a rollback database in SQLite's copy only.
+    expect([bytes[18], bytes[19]]).toEqual([2, 2])
   })
 
   it('reads back what the GeoPackage export writes', () => {
@@ -163,6 +165,23 @@ describe('readShapefile', () => {
     const r = readShapefile({ shp, dbf, cpg: 'ISO-8859-1' })
     expect(r.features.map((f) => f.properties.name)).toEqual(['Größe'])
     expect(r.crs).toBe(null)
+  })
+
+  it('refuses a MultiPatch record rather than read it as a point', () => {
+    // A 100-byte header and one type-31 record (its box and an empty patch list).
+    const record = 4 + 32 + 8
+    const bytes = new Uint8Array(100 + 8 + record)
+    const dv = new DataView(bytes.buffer)
+    dv.setInt32(0, 9994, false)
+    dv.setInt32(24, bytes.length / 2, false)
+    dv.setInt32(28, 1000, true)
+    dv.setInt32(32, 31, true)
+    dv.setInt32(100, 1, false)
+    dv.setInt32(104, record / 2, false)
+    dv.setInt32(108, 31, true)
+    dv.setFloat64(112, 10, true)
+    dv.setFloat64(120, 20, true)
+    expect(() => readShapefile({ shp: bytes })).toThrow(/shape type 31 is not supported/)
   })
 
   it('finds no shapefile among other files', () => {

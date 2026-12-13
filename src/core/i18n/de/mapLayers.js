@@ -40,4 +40,27 @@ export default {
     hint: 'Klicken Sie eine Kamera oder einen Footprint (oder ein Bild in der Seitenleiste), um sein Foto zu zeigen.',
   },
   above: 'Footprints, GCPs und Kameras werden immer über den Ebenen gezeichnet.',
+  notShown: {
+    line: '{name} wird nicht gezeigt: {reason}.',
+    buildFirst: 'Zuerst das Produkt erzeugen',
+    noPreview: 'Dieses Produkt hat kein Vorschaubild — neu erzeugen',
+    noGeometry: 'Dieses Produkt hat keine gespeicherte Geometrie — neu erzeugen',
+    inModelFrame: 'es liegt im Modellrahmen — Karte ▸ Modellrahmen einschalten, um es zu sehen',
+    olderModel: 'es wurde auf einem älteren Sparse-Modell erzeugt — neu erzeugen',
+    inProjectCrs: 'es wurde im Projekt-CRS erzeugt',
+    turnedFrame: 'es wurde in einem anders ausgerichteten Modellrahmen erzeugt — neu erzeugen',
+    otherScale: 'es wurde in einem anderen Maßstab erzeugt — neu erzeugen',
+  },
+  frameNote: {
+    model:
+      'Modellrahmen ({unit}, kein CRS): GCPs, Footprints, GPS-Positionen, Referenzraster und Vektorebenen sind ausgeblendet.',
+    modelUnits: 'Modelleinheiten',
+    photosStretched:
+      'Fotos: Das Sparse-Modell ist nicht georeferenziert, daher werden die Fotos in ihre Footprints gestreckt, flach und ' +
+      'nur so weit gedreht, wie die Kameraposen Winkel angeben. Rekonstruktion ▸ Georeferenz platziert sie nach ' +
+      'ihren ausgerichteten Kameras.',
+    photosUnplaced:
+      'Fotos: Das Sparse-Modell ist nicht georeferenziert, daher können seine Fotos auf dieser Karte nicht platziert ' +
+      'werden. Rekonstruktion ▸ Georeferenz ausführen oder sie im Modellrahmen zeigen.',
+  },
 }

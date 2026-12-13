@@ -110,7 +110,14 @@ function apply(e, value) {
   if (JSON.stringify(value) !== JSON.stringify(current(e))) editFlag(e.group, e.path, value)
 }
 
-function invalidText(e, reason) {
+function invalidText(e, reason, range = null) {
+  if (range) {
+    const whole = range.int ? 'yes' : 'no'
+    if (range.positive) return t('flags.invalid.positive')
+    if (range.max != null && range.max !== Infinity)
+      return t('flags.invalid.between', { whole, min: range.min ?? 0, max: range.max })
+    return t('flags.invalid.atLeast', { whole, min: range.min ?? 0 })
+  }
   if (e.type === 'number') return e.def === null ? t('flags.invalid.numberOrEmpty') : t('flags.invalid.number')
   if (e.type === 'text') return t('flags.invalid.text')
   if (e.type === 'list' && /JSON/.test(reason)) return t('flags.invalid.list', { example: JSON.stringify(e.def) })
@@ -123,9 +130,9 @@ function commitText(e) {
   const text = drafts[e.key]
   if (text === undefined) return
   const raw = e.type === 'number' && e.def === null && text.trim() === '' ? 'null' : text
-  const parsed = parseTuningValue(raw, e.def, e.choices)
+  const parsed = parseTuningValue(raw, e.def, e.choices, e.range)
   if (parsed.error) {
-    errors[e.key] = invalidText(e, parsed.error)
+    errors[e.key] = invalidText(e, parsed.error, parsed.range)
     return
   }
   apply(e, parsed.value)

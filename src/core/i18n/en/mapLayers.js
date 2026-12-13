@@ -36,4 +36,29 @@ export default {
     hint: 'Click a camera or footprint (or an image in the sidebar) to show its photo.',
   },
   above: 'Footprints, GCPs and cameras always draw above the layers.',
+  // On the map, one line per layer asked for that this frame cannot show
+  // (composables/useMapProducts.js): "{name} is not shown: {reason}."
+  notShown: {
+    line: '{name} is not shown: {reason}.',
+    buildFirst: 'Build the product first',
+    noPreview: 'This product has no preview image — rebuild it',
+    noGeometry: 'This product has no recorded geometry — rebuild it',
+    inModelFrame: 'it is in the model frame — turn on Map ▸ Model Frame to see it',
+    olderModel: 'it was built on an older sparse model — rebuild it',
+    inProjectCrs: 'it was built in the project CRS',
+    turnedFrame: 'it was built in a differently oriented model frame — rebuild it',
+    otherScale: 'it was built at a different scale — rebuild it',
+  },
+  frameNote: {
+    model:
+      'Model frame ({unit}, no CRS): GCPs, footprints, GPS positions, reference rasters and vector layers are hidden.',
+    modelUnits: 'model units',
+    photosStretched:
+      'Photos: the sparse model is not georeferenced, so the photos are stretched into their footprints, flat and ' +
+      'turned only as far as the camera poses give angles. Reconstruct ▸ Georeference places them by their aligned ' +
+      'cameras.',
+    photosUnplaced:
+      'Photos: the sparse model is not georeferenced, so its photos cannot be placed on this map. Run Reconstruct ▸ ' +
+      'Georeference, or show them in Model Frame.',
+  },
 }

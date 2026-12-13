@@ -12,7 +12,7 @@ import { useInlineRename } from '../../../composables/useInlineRename.js'
 import { productMapBlocker } from '../../../core/products/productLayers.js'
 import ContextMenu from './ContextMenu.vue'
 import { useSidebar } from './sidebarContext.js'
-import { t } from '../../../composables/useI18n.js'
+import { t, tx } from '../../../composables/useI18n.js'
 
 // Deliverables the app produced: computed dense/mesh clouds, the DEM/ortho rasters
 // and the contour lines traced from the DEM. Split from Reference Data by *provenance*, not data type — everything
@@ -238,7 +238,7 @@ function toggleMap(row) {
           class="ctx-item"
           :class="{ 'ctx-disabled': !menu.row.visible && !!menu.row.mapBlocked }"
           :disabled="!menu.row.visible && !!menu.row.mapBlocked"
-          :title="!menu.row.visible && menu.row.mapBlocked ? menu.row.mapBlocked : null"
+          :title="!menu.row.visible && menu.row.mapBlocked ? tx(menu.row.mapBlocked) : null"
           @click="fromMenu(toggleMap)"
         >
           {{ mapCtxLabel(menu.row) }}

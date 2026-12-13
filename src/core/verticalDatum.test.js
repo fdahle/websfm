@@ -82,4 +82,5 @@ it('formats the range of a conversion shift', async () => {
   const { shiftRange } = await import('./verticalDatum.js')
   expect(shiftRange({ min: 53.381, max: 53.384 })).toBe('+53.38 m')
   expect(shiftRange({ min: -1.5, max: 2.25 })).toBe('−1.50 to +2.25 m')
+  expect(shiftRange({ min: 175.1, max: 175.1 }, 'US-ft')).toBe('+175.10 US-ft')
 })

@@ -264,8 +264,8 @@ export function usePipeline({
       return await body()
     } catch (err) {
       const message = String(err?.message ?? err)
-      if (aborted.value) useLog().log(`${title} cancelled`, 'info', opts.source)
-      else useLog().log(`${title} failed: ${message}`, 'error', opts.source)
+      if (aborted.value) useLog().log(`${render(title)} cancelled`, 'info', opts.source)
+      else useLog().log(`${render(title)} failed: ${message}`, 'error', opts.source)
       return finishRun(false, message)
     }
   }

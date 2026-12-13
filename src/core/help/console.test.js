@@ -13,6 +13,8 @@ import { completions } from './commands.js'
 import {
   parseTuningKey,
   parseTuningValue,
+  TUNING_RANGES,
+  rangeError,
   mergeOverrides,
   setPath,
   describeOverrides,
@@ -330,6 +332,26 @@ describe('set', () => {
     const env = fakeEnv()
     runConsoleLine('set depth.windowStep 2', env)
     expect(last(env)[0]).not.toBe('error')
+  })
+
+  it('refuses a depth or fusion value the run would replace with its default', () => {
+    const env = fakeEnv()
+    runConsoleLine('set depth.windowStep 3', env)
+    expect(last(env)).toEqual(['error', expect.stringMatching(/a whole number from 1 to 2, got 3/)])
+    runConsoleLine('set fuse.isolatedRadius 12', env)
+    expect(last(env)[1]).toMatch(/from 1 to 8/)
+    runConsoleLine('set depth.priorMaxCost 0', env)
+    expect(last(env)[1]).toMatch(/above 0/)
+    // Every such knob has a range, its default inside it, and the run reads that range.
+    const depth = readFileSync(new URL('../dense/depthMap.js', import.meta.url), 'utf8')
+    const fusion = readFileSync(new URL('../dense/fusionPlan.js', import.meta.url), 'utf8')
+    for (const group of ['depth', 'fuse'])
+      for (const k of TUNING_GROUPS[group].keys) {
+        const range = TUNING_RANGES[`${group}.${k}`]
+        expect(range, k).toBeTruthy()
+        expect(rangeError(TUNING_GROUPS[group].defaults[k], range), k).toBeNull()
+        expect(group === 'depth' ? depth : fusion, k).toContain(`DENSE_KNOB_RANGES.${k}`)
+      }
   })
 
   it('lists depth knobs that core reads from the run settings, which the run merges the flags into', () => {

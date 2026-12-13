@@ -2,6 +2,7 @@ import { it, expect } from 'vitest'
 import { frameOffset, modelMapCameras, modelMapExtent } from './modelMap.js'
 import { frameFromSpec, describeFrame } from './frameSpec.js'
 import { makeFrame } from './projection.js'
+import { render } from '../i18n/index.js'
 
 // Two auto local frames of one model: same cameras (so the same up/east/north),
 // built from different point sets (so different origins) — the DEM-from-dense vs
@@ -54,10 +55,10 @@ it('applies the frame scale to the offset, and refuses a scale or basis mismatch
   const off = frameOffset(desc, map)
   const p = [5, 5, 0]
   expect(prodFrame.fromSfm(p)[0] + off.dx).toBeCloseTo(map.fromSfm(p)[0], 9)
-  expect(frameOffset(desc, base).reason).toMatch(/scale/)
+  expect(render(frameOffset(desc, base).reason)).toMatch(/scale/)
   const turned = makeFrame({ origin: [0, 0, 0], east: [0, 1, 0], north: [-1, 0, 0], up: [0, 0, 1] })
-  expect(frameOffset(desc, { ...turned, scale: 2 }).reason).toMatch(/oriented/)
-  expect(frameOffset({ kind: 'similarity' }, map).reason).toMatch(/project CRS/)
+  expect(render(frameOffset(desc, { ...turned, scale: 2 }).reason)).toMatch(/oriented/)
+  expect(render(frameOffset({ kind: 'similarity' }, map).reason)).toMatch(/project CRS/)
 })
 
 it('puts camera centres in the frame and pads a degenerate extent', () => {

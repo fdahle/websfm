@@ -423,9 +423,13 @@ function onLeave() {
 }
 
 // ── Toolbar actions ───────────────────────────────────────────────────────────────
+// Whether the user picked the layout: a Force layout they chose (and the nodes they
+// dragged in it) stays when positions arrive; one the graph fell back to moves to them.
+let chosen = false
 function setMode(mode) {
   if (layoutMode.value === mode || !usable(mode)) return
   layoutMode.value = mode
+  chosen = true
   applyLayout()
 }
 
@@ -497,20 +501,23 @@ const samePositions = (a = {}, b = {}) => {
   if (ka.length !== Object.keys(b).length) return false
   return ka.every((k) => b[k] && a[k].x === b[k].x && a[k].y === b[k].y)
 }
-for (const [mode, source] of [
-  ['geo', () => props.nodePositions],
-  ['model', () => props.modelPositions],
-]) {
-  watch(source, (now, before) => {
-    if (layoutMode.value === mode && usable(mode) && !samePositions(now, before)) applyLayout()
-  })
-}
+watch(
+  () => props.nodePositions,
+  (now, before) => {
+    if (layoutMode.value === 'geo' && usable('geo') && !samePositions(now, before)) applyLayout()
+  },
+)
+// The Model layout is turned to the camera positions, so it moves with either.
+watch([() => props.modelPositions, () => props.nodePositions], ([model, geo], [model0, geo0]) => {
+  if (layoutMode.value === 'model' && usable('model') && !(samePositions(model, model0) && samePositions(geo, geo0)))
+    applyLayout()
+})
 // Positions may arrive after the dialog opens (a camera import, a finished Sparse
 // Model): a graph laid out by matches alone moves to them. A mode whose positions went
 // away (the model was deleted) falls back to the best one left.
 watch([hasGeo, hasModel], () => {
   const best = bestMode()
-  if ((layoutMode.value === 'force' && best !== 'force') || !usable(layoutMode.value)) {
+  if ((layoutMode.value === 'force' && best !== 'force' && !chosen) || !usable(layoutMode.value)) {
     layoutMode.value = best
     applyLayout()
     invalidate()

@@ -1,6 +1,6 @@
-// Deutsch: Rahmenmarken erkennen (en/fiducialDetect.js ist die Referenz).
+// Deutsch: Fiducials erkennen (en/fiducialDetect.js ist die Referenz).
 export default {
-  title: 'Rahmenmarken erkennen',
+  title: 'Fiducials erkennen',
   percent: '{v, number, ::percent}',
   noImages: 'Diesem Filmsensor sind keine Bilder zugeordnet.',
   family: {
@@ -86,7 +86,7 @@ export default {
     acceptAll: 'Alle annehmen ({n, number})',
     noneAbove: 'Keine wartende Marke erreicht {pct, number} %: senken Sie die Konfidenz',
     cannotAccept:
-      'Hier wurde nichts gemessen: Öffnen Sie das Bild, klicken Sie mit der rechten Maustaste auf die Mitte der Marke und wählen Sie Rahmenmarke setzen…',
+      'Hier wurde nichts gemessen: Öffnen Sie das Bild, klicken Sie mit der rechten Maustaste auf die Mitte der Marke und wählen Sie Fiducial setzen…',
   },
   progress: 'Erkenne {done, number} / {total, number}…',
   disabled: {
@@ -95,7 +95,7 @@ export default {
   },
   cancelTitle: 'Erkennung abbrechen und schließen; aus diesem Lauf wird nichts gespeichert',
   done: 'Fertig',
-  run: 'Rahmenmarken erkennen',
+  run: 'Fiducials erkennen',
   running: 'Erkenne…',
   effect: {
     where: {

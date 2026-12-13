@@ -22,6 +22,7 @@ import { useImagesStore } from '../../../stores/useImagesStore.js'
 import { t, txError } from '../../../composables/useI18n.js'
 import { useComputeSettings } from '../../../composables/useComputeSettings.js'
 import { canAcceptDraft, draftsAtOrAbove } from '../../../core/sfm/fiducialReview.js'
+import { FIDUCIAL_FAMILIES, FIDUCIAL_POLARITIES, FIDUCIAL_POSITIONS } from '../../../core/dialogChoices.js'
 
 const props = defineProps({
   sensor: { type: Object, required: true },
@@ -44,8 +45,9 @@ const progress = ref({ done: 0, total: 0 })
 // template math the detector correlates against (see FiducialFamilyGlyph). The type's
 // id → its catalogue key.
 const FAMILY_KEYS = { 'generic': 'generic', 'right-angle': 'rightAngle', 'cut-45': 'cut45', 'frame': 'frame' }
+const POSITION_KEYS = { 'corners': 'corners', 'sides': 'sides', 'corners+sides': 'both' }
 const FAMILIES = computed(() =>
-  Object.entries(FAMILY_KEYS).map(([id, k]) => ({
+  FIDUCIAL_FAMILIES.map((id) => [id, FAMILY_KEYS[id]]).map(([id, k]) => ({
     id,
     label: t(`fiducialDetect.family.${k}.label`),
     blurb: t(`fiducialDetect.family.${k}.blurb`),
@@ -59,13 +61,11 @@ const familyHint = computed(() => {
 // Generic marks are found automatically: Tolerance and Polarity apply to the other types.
 const generic = computed(() => (settings.value.family ?? 'generic') === 'generic')
 
-const POSITION_OPTIONS = computed(() => [
-  { id: 'corners', label: t('fiducialDetect.positions.corners') },
-  { id: 'sides', label: t('fiducialDetect.positions.sides') },
-  { id: 'corners+sides', label: t('fiducialDetect.positions.both') },
-])
+const POSITION_OPTIONS = computed(() =>
+  FIDUCIAL_POSITIONS.map((id) => ({ id, label: t(`fiducialDetect.positions.${POSITION_KEYS[id]}`) })),
+)
 const POLARITY_OPTIONS = computed(() =>
-  ['auto', 'dark', 'light'].map((id) => ({ id, label: t(`fiducialDetect.polarity.${id}`) })),
+  FIDUCIAL_POLARITIES.map((id) => ({ id, label: t(`fiducialDetect.polarity.${id}`) })),
 )
 
 // What each step does to this sensor's images (core/stepEffects/fiducialDetect.js).

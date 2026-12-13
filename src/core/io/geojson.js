@@ -212,8 +212,9 @@ export function geoJsonToLines(features, nameKey) {
 // A polygon layer (useFootprintsStore set) → a GeoJSON FeatureCollection, one
 // Polygon feature per footprint (outer ring + holes, each ring closed), named by its
 // image so a re-import links the polygons back up (geoJsonToFootprints reads `name`).
-// A line layer writes LineStrings: contours with their `elevation` and `index`, as
-// the contour download does; imported lines with their `name` and `elevation`.
+// A line layer writes contours as LineStrings, one per piece, with their `elevation` and
+// `index`, as the contour download does; imported lines as they came, one feature each
+// (a MultiLineString when it has several parts), with their `name` and `elevation`.
 // Coordinates are the stored ones (the project CRS), named in the legacy `crs`
 // member as the contour export does — the import reads it to seed its CRS picker.
 // With `reproject` ([x, y] → [longitude, latitude]) they are WGS 84 instead, as
@@ -224,17 +225,26 @@ export function polygonSetToGeoJson(set, { crs = null, reproject = null } = {}) 
     const [a, b] = [ring[0], ring[ring.length - 1]]
     return a && b && (a[0] !== b[0] || a[1] !== b[1]) ? [...ring, [a[0], a[1]]] : ring
   }
+  const imported = set?.source === 'imported'
   const lineFeatures = (set?.footprints ?? [])
     .filter((fp) => fp.lines?.length)
     .flatMap((fp) =>
-      fp.lines.map((path) => ({
-        type: 'Feature',
-        properties:
-          set.source === 'imported'
-            ? { name: fp.name ?? null, elevation: fp.level ?? null }
-            : { elevation: fp.level ?? null, index: !!fp.index },
-        geometry: { type: 'LineString', coordinates: path.map(xy) },
-      })),
+      imported
+        ? [
+            {
+              type: 'Feature',
+              properties: { name: fp.name ?? null, elevation: fp.level ?? null },
+              geometry:
+                fp.lines.length === 1
+                  ? { type: 'LineString', coordinates: fp.lines[0].map(xy) }
+                  : { type: 'MultiLineString', coordinates: fp.lines.map((path) => path.map(xy)) },
+            },
+          ]
+        : fp.lines.map((path) => ({
+            type: 'Feature',
+            properties: { elevation: fp.level ?? null, index: !!fp.index },
+            geometry: { type: 'LineString', coordinates: path.map(xy) },
+          })),
     )
   const polygonFeatures = (set?.footprints ?? [])
     .filter((fp) => fp.rings?.length)

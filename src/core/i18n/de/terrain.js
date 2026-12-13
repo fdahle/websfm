@@ -25,7 +25,6 @@ export default {
   },
   run: 'Exportieren',
   disabled: {
-    noDem: 'Zuerst ein DEM erstellen (Rekonstruktion ▸ DEM)',
     geographic: 'Zuerst das DEM in einem projizierten CRS neu erstellen',
     none: 'Mindestens ein Raster wählen',
   },

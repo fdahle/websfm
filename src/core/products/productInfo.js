@@ -7,9 +7,9 @@
 
 import { lasClassProse } from './cloudStyle.js'
 import { isGeographic, linearCrsUnit } from '../crs.js'
-import { msg } from '../i18n/msg.js'
+import { scoped } from '../i18n/msg.js'
 
-const P = (key, params) => msg(`productInfo.${key}`, params)
+const P = scoped('productInfo')
 const row = (id, value) => ({ id, label: P(`label.${id}`), value })
 const num = (n) => (Number.isFinite(n) ? P('n', { n }) : null)
 const created = (ts) => (ts ? P('date', { d: new Date(ts).getTime() }) : null)

@@ -193,8 +193,8 @@ export function useProjectLifecycle({
   }
 
   // What a reopened project holds — the data that once filled the renderer's ~4 GB
-  // V8 heap (TODO ▸ MEM). Keypoints and matches are typed (24 B per keypoint, 8 B per
-  // match, outside the heap) and live on disk, loaded on demand (TODO ▸ SC-2/SC-3):
+  // V8 heap. Keypoints and matches are typed (24 B per keypoint, 8 B per
+  // match, outside the heap) and live on disk, loaded on demand:
   // the counts are what the project holds, the cache figures what is resident now.
   // A DevTools heap snapshot is the measurement.
   function logHeapInventory() {
@@ -438,7 +438,7 @@ export function useProjectLifecycle({
         log(`Project "${name}" created in folder "${dirHandle.name}"`, 'info', 'Project')
         return
       }
-      log(`Could not create project in folder: ${res.error}`, 'error', 'Project')
+      log(`Could not create project in folder: ${render(res.error)}`, 'error', 'Project')
       showToast(msg('toast.folderFailed'), { detail: res.error, kind: 'error', ms: 6000 })
       rememberNewProjectDraft({ name, sceneType, crs, dirHandle })
       newProjectCanCancel.value = !!currentProjectId.value
@@ -575,7 +575,7 @@ export function useProjectLifecycle({
     if (!dirHandle) return
     const res = await adoptFolderProject(dirHandle)
     if (!res.ok) {
-      log(`Opening the project folder failed: ${res.error}`, 'error', 'Project')
+      log(`Opening the project folder failed: ${render(res.error)}`, 'error', 'Project')
       showToast(msg('toast.notProject'), { detail: res.error, kind: 'error', ms: 6000 })
       return
     }
@@ -629,7 +629,7 @@ export function useProjectLifecycle({
       log(`Project moved to folder "${dirHandle.name}" (${res.files} files)`, 'info', 'Project')
       showToast(msg('toast.moved'), { detail: dirHandle.name })
     } else if (!res.needsConfirm) {
-      log(`Move to folder failed: ${res.error}`, 'error', 'Project')
+      log(`Move to folder failed: ${render(res.error)}`, 'error', 'Project')
       showToast(msg('toast.moveFailed'), { detail: res.error, kind: 'error', ms: 6000 })
     }
     return res.ok
@@ -728,7 +728,7 @@ export function useProjectLifecycle({
       log(`Project "${entry.name}" duplicated as "${res.name}" (${res.files} files)`, 'info', 'Project')
       showToast(msg('toast.duplicated'), { detail: msg('toast.duplicatedDetail', { name: res.name }) })
     } else if (!res.needsConfirm) {
-      log(`Duplicate project failed: ${res.error}`, 'error', 'Project')
+      log(`Duplicate project failed: ${render(res.error)}`, 'error', 'Project')
       showToast(msg('toast.duplicateFailed'), { detail: res.error, kind: 'error', ms: 6000 })
     }
   }
@@ -808,7 +808,7 @@ export function useProjectLifecycle({
         log(`Project moved into browser storage (${res.files} files)`, 'info', 'Project')
         showToast(msg('toast.movedToBrowser'))
       } else {
-        log(`Move into browser storage failed: ${res.error}`, 'error', 'Project')
+        log(`Move into browser storage failed: ${render(res.error)}`, 'error', 'Project')
         showToast(msg('toast.moveFailed'), { detail: res.error, kind: 'error', ms: 6000 })
       }
     })

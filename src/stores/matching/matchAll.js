@@ -431,7 +431,7 @@ export function createMatchAll({
                 mask: im.mask?.blob ?? null,
               }),
             )
-            tick(`Looking for turned photos: ${im.name}`)
+            tick(msg('progress.label.turnProbeImage', { name: im.name }))
           }
         }),
       )
@@ -449,7 +449,7 @@ export function createMatchAll({
               threshPx: settings.turnProbeThreshFrac * native,
             })
             results.push({ ...p, ...r })
-            tick('Looking for turned photos: probing pairs')
+            tick(msg('progress.label.turnProbePairs'))
           }
         }),
       )
@@ -517,7 +517,7 @@ export function createMatchAll({
             onProgress?.(
               detected + kk,
               turnedIds.length,
-              `Detecting ${name} again, turned ${g.detect.turn}°`,
+              msg('progress.label.turnDetect', { name, turn: g.detect.turn }),
               spanFraction([span[0] + 0.2 * (span[1] - span[0]), mid], detected + kk, turnedIds.length),
               'turn-detect',
             ),
@@ -1220,7 +1220,7 @@ export function createMatchAll({
       for (let round = 1; round <= bridgeRounds; round++) {
         if (cancelled || shouldCancel?.()) break
         const span = laterPassSpan(barAt, round === bridgeRounds && !gapPossible && !turnPossible)
-        const label = `Bridge repair${round > 1 ? ` round ${round}` : ''}: matching the pieces of the match graph again`
+        const label = msg('progress.label.bridgeRepair', { round })
         const repaired = await repairSplits(ready, pairs, settings, {
           round,
           tried,

@@ -39,7 +39,6 @@ export default {
   },
   run: 'Co-register',
   disabled: {
-    noDem: 'Build a DEM first (Reconstruct ▸ DEM)',
     fetching: 'Wait for the Copernicus DEM to arrive',
   },
   // {name}: a DEM's name, used in quotes.

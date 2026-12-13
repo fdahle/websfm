@@ -3,9 +3,9 @@
 // (core/sfm/bundleSession.js runDemAnchoredBundleAdjust, core/sfm/demAnchors.js).
 // Messages from core/i18n/<lang>/georeference.js.
 import { SFM_TUNING } from '../tuning.js'
-import { msg } from '../i18n/msg.js'
+import { scoped } from '../i18n/msg.js'
 
-const G = (key, params) => msg(`georeference.${key}`, params)
+const G = scoped('georeference')
 
 // s: { sigma (m) }
 // project: { referenceName, referenceSigma (its declared vertical accuracy, m, or null),

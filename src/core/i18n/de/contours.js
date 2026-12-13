@@ -27,7 +27,6 @@ export default {
   },
   run: 'Höhenlinien erstellen',
   disabled: {
-    noDem: 'Zuerst ein DEM erstellen (Rekonstruktion ▸ DEM)',
     tooMany: 'Dieser Abstand ergibt zu viele Höhenstufen: Wählen Sie einen größeren',
     none: 'Keine Höhenstufe liegt in den Höhen des DEM: Wählen Sie einen kleineren Abstand',
   },

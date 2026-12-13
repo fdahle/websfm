@@ -30,6 +30,7 @@ import { stepValue } from './ribbonTabs.js'
 import {
   TUNING_GROUPS,
   TUNING_CHOICES,
+  TUNING_RANGES,
   parseTuningKey,
   parseTuningValue,
   getPath,
@@ -473,7 +474,7 @@ const VERB_HANDLERS = {
       log(`${name}: ${JSON.stringify(old)} → ${JSON.stringify(current(key.path))} (default)`, 'info')
       return
     }
-    const value = parseTuningValue(raw, key.def, TUNING_CHOICES[name] ?? null)
+    const value = parseTuningValue(raw, key.def, TUNING_CHOICES[name] ?? null, TUNING_RANGES[name] ?? null)
     if (value.error) {
       log(`${name} ${value.error}`, 'error')
       return

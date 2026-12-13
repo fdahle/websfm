@@ -5,9 +5,9 @@
 // message (core/i18n); its words are in core/i18n/<lang>/dense.js.
 import { DENSE_FUSE_DEFAULTS } from '../defaults.user.js'
 import { resolveFusePosition } from '../dense/fusionPlan.js'
-import { msg } from '../i18n/msg.js'
+import { msg, scoped } from '../i18n/msg.js'
 
-const D = (key, params) => msg(`dense.${key}`, params)
+const D = scoped('dense')
 
 // The resolved Point position and whether Auto chose it.
 function positionOf(s, sceneType) {

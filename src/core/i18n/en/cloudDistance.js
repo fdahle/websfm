@@ -22,7 +22,6 @@ export default {
   },
   run: 'Compute',
   disabled: {
-    noSource: 'No dense cloud yet: build one with Reconstruct ▸ Dense Model, or import one',
     noReference: 'Choose a reference to measure against',
   },
   effect: {

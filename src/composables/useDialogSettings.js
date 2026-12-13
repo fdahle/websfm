@@ -6,6 +6,7 @@ import { useLog } from './useLog.js'
 import { normalizeSettings, changedSettings, presetName, withPreset, withoutPreset } from '../core/dialogSettings.js'
 import { dialogPresets, loadDialogPresets, writeDialogPresets } from './dialogPresets.js'
 import { registerOpenDialog } from './openDialogs.js'
+import { dialogChoices } from '../core/dialogChoices.js'
 
 // A processing dialog's settings, kept between runs (plan-after-0.7 ▸ PRE):
 // - the last run's settings per project (`dialogs.json` in the project folder, so they
@@ -74,6 +75,8 @@ export function useDialogSettings(op, defaults, { initial = null, exclude = [], 
   }
   const projects = useProjectsStore()
   const { log } = useLog()
+  // A saved value is brought back only while the dialog still offers it.
+  const choices = dialogChoices(op)
   const settings = ref({ ...defaults, ...(initial ?? {}) })
   // This dialog's presets, from the shared list (dialogPresets.js).
   const presets = computed(() => dialogPresets.value?.[op] ?? [])
@@ -91,7 +94,7 @@ export function useDialogSettings(op, defaults, { initial = null, exclude = [], 
   const applyLast = (data) => {
     const last = data?.[op]
     if (!last || touched || projects.currentProjectId !== projectId) return
-    settings.value = { ...settings.value, ...normalizeSettings(last, kept).settings }
+    settings.value = { ...settings.value, ...normalizeSettings(last, kept, choices).settings }
     applyExtra(last)
     source.value = 'last'
   }
@@ -129,7 +132,7 @@ export function useDialogSettings(op, defaults, { initial = null, exclude = [], 
   function applyPreset(name) {
     const p = presets.value.find((x) => x.name === name)
     if (!p) return
-    settings.value = { ...settings.value, ...normalizeSettings(p.settings, kept).settings }
+    settings.value = { ...settings.value, ...normalizeSettings(p.settings, kept, choices).settings }
     applyExtra(p.settings)
     source.value = name
   }
@@ -148,7 +151,7 @@ export function useDialogSettings(op, defaults, { initial = null, exclude = [], 
   // Settings the assistant suggested and the user applied: only keys the dialog keeps,
   // each of its kind (the same rule as a preset's), into the fields. Nothing runs.
   function apply(patch) {
-    const { settings: checked, dropped } = normalizeSettings(patch, kept)
+    const { settings: checked, dropped } = normalizeSettings(patch, kept, choices)
     const keys = Object.keys(patch ?? {}).filter((k) => !dropped.includes(k))
     settings.value = { ...settings.value, ...Object.fromEntries(keys.map((k) => [k, checked[k]])) }
     return keys
@@ -165,7 +168,7 @@ export async function lastDialogSettings(op, defaults) {
   const projectId = useProjectsStore().currentProjectId
   if (!projectId) return { ...defaults }
   const data = await readLast(projectId).catch(() => ({}))
-  return normalizeSettings(data?.[op] ?? {}, defaults).settings
+  return normalizeSettings(data?.[op] ?? {}, defaults, dialogChoices(op)).settings
 }
 
 // The open project's saved dialog settings, { op: { key: value } } (only what differed

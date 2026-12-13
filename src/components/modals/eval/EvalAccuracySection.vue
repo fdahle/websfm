@@ -16,7 +16,7 @@ import { EVAL_THRESHOLDS as T } from '../../../core/eval/health.js'
 import { useLog } from '../../../composables/useLog.js'
 import { createLatest } from '../../../utils/latestOnly.js'
 import { t, tx, uiLocale } from '../../../composables/useI18n.js'
-import { msg } from '../../../core/i18n/msg.js'
+import { scoped } from '../../../core/i18n/msg.js'
 
 // Quality Report ▸ Accuracy: the three georeference-accuracy views (GCP residuals,
 // pose residuals, DEM-vs-GCP vertical check) sub-tabbed — they all answer "how
@@ -39,7 +39,7 @@ const method = computed(() => recon.georef?.method ?? null)
 const fix = (v, d) => v.toLocaleString(uiLocale(), { minimumFractionDigits: d, maximumFractionDigits: d })
 const sig = (v, n) => v.toLocaleString(uiLocale(), { minimumSignificantDigits: n, maximumSignificantDigits: n })
 const fmtM = (v) => (v == null ? '—' : fix(v, 3))
-const C = (key) => msg(`evalAccuracy.col.${key}`)
+const C = scoped('evalAccuracy.col')
 const pair = (a, b) => t('evalAccuracy.pairOf', { a, b })
 const tone = (v, thr) => (v == null ? undefined : v >= thr.bad ? 'bad' : v >= thr.warn ? 'warn' : 'ok')
 

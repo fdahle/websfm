@@ -2,11 +2,11 @@
 // the upside-down cloud, label the points by their distance to it
 // (core/products/groundFilter.js), then find buildings and vegetation among the points
 // above it (core/products/pointClasses.js). Messages: core/i18n/<lang>/classifyGround.js.
-import { msg } from '../i18n/msg.js'
+import { msg, scoped } from '../i18n/msg.js'
 import { GROUND_FILTER_LIMITS } from '../products/groundFilter.js'
 import { CLASSIFY_DEFAULTS } from '../defaults.user.js'
 
-const C = (key, params) => msg(`classifyGround.${key}`, params)
+const C = scoped('classifyGround')
 // A length to three figures; the catalogue formats the number.
 const len = (v) => +Number(v).toPrecision(3)
 const yes = (b) => (b ? 'yes' : 'no')

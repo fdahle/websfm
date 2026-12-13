@@ -34,8 +34,8 @@ import { parseXml, child, childrenOf, childNumber, numberList } from './xmlLite.
 import { opkFromMatrix } from '../footprint.js'
 import { WGS84_A, WGS84_F } from '../constants.js'
 import { canonicalToScan } from '../sfm/fiducials.js'
-import { msg } from '../i18n/msg.js'
-const W = (key, params) => msg(`importWarn.${key}`, params)
+import { scoped } from '../i18n/msg.js'
+const W = scoped('importWarn')
 
 // ── Reading ───────────────────────────────────────────────────────────────────
 

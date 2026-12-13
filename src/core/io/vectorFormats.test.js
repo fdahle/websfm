@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
+import { readWkb } from './vectorRead.js'
 import { gpkgGeometry, gpkgTableName, vectorsToDxf, vectorsToShapefiles, writeGeoPackage } from './vectorFormats.js'
 import { geoJsonToLines, polygonSetToGeoJson } from './geojson.js'
 import { readGeoPackage, readShapefile } from './vectorRead.js'
@@ -203,13 +204,57 @@ describe('vectorsToDxf', () => {
     const vertices = lines.slice(polylines[0], polylines[1]).filter((v, i, a) => v === 'VERTEX' && a[i - 1] === '0')
     expect(vertices).toHaveLength(4)
   })
+
+  it('keeps the index layer apart when the layer name fills the 31 characters a layer may have', () => {
+    const long = 'Contours of the north quarry 2m' // 31 characters
+    const dxf = vectorsToDxf(
+      fc(
+        line(100, true, [
+          [X, Y],
+          [X + 1, Y],
+        ]),
+        line(101, false, [
+          [X, Y + 1],
+          [X + 1, Y + 1],
+        ]),
+      ),
+      { layer: long },
+    )
+    const names = new Set(
+      dxf
+        .split('\n')
+        .map((s) => s.trim())
+        .filter((v) => /^CONTOURS_OF/.test(v)),
+    )
+    expect([...names].sort()).toEqual(['CONTOURS_OF_THE_NORTH_QUARRY_2M', 'CONTOURS_OF_THE_NORTH_QUA_INDEX'])
+  })
 })
 
 describe('GeoPackage', () => {
   it('names tables as a reader takes them unquoted', () => {
     expect(gpkgTableName('Footprints (2)')).toBe('footprints_2')
     expect(gpkgTableName('3 m contours')).toBe('_3_m_contours')
+    // The standard's own prefixes are not a layer's.
+    expect(gpkgTableName('GPKG contents')).toBe('layer_gpkg_contents')
+    expect(gpkgTableName('sqlite_master')).toBe('layer_sqlite_master')
     expect(gpkgTableName('***')).toBe('vectors')
+  })
+
+  it('encodes a MultiLineString as WKB a reader takes back part by part', () => {
+    const coordinates = [
+      [
+        [0, 0],
+        [1, 2],
+      ],
+      [
+        [5, 5],
+        [6, 7],
+        [8, 9],
+      ],
+    ]
+    const { bytes, box } = gpkgGeometry({ type: 'MultiLineString', coordinates }, 25832)
+    expect(box).toEqual([0, 0, 8, 9])
+    expect(readWkb(bytes, 40)).toEqual({ geometry: { type: 'MultiLineString', coordinates }, end: bytes.length })
   })
 
   it('encodes a geometry as the GP header, its envelope and little-endian WKB', () => {

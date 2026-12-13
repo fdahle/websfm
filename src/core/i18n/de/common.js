@@ -127,4 +127,11 @@ export default {
     reloadTo: 'Neu laden, um zu ihr zu wechseln.',
     reloadTip: 'Sie können neu laden, sobald {waitFor}',
   },
+  need: {
+    denseCloud: 'Noch keine dichte Punktwolke: mit Rekonstruktion ▸ Dense-Modell erstellen oder eine importieren',
+    mesh: 'Noch kein Mesh: mit Rekonstruktion ▸ Mesh erstellen oder eines importieren',
+    dem: 'Zuerst ein DEM erstellen (Rekonstruktion ▸ DEM)',
+    sparse: 'Zuerst ein Sparse-Modell erstellen (Rekonstruktion ▸ Sparse-Modell)',
+  },
+  newMeshHint: 'Das Ergebnis ist ein neues Mesh; dieses bleibt unverändert.',
 }

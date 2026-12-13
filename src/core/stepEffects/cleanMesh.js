@@ -1,10 +1,10 @@
 // What each step of Clean Mesh does (CleanMeshModal.vue): the chain of
 // core/products/meshEdit.js `cleanMesh`, in its fixed order, each step on the
 // previous one's result. Messages from core/i18n/<lang>/cleanMesh.js.
-import { msg } from '../i18n/msg.js'
+import { msg, scoped } from '../i18n/msg.js'
 
-const E = (key, params) => msg(`cleanMesh.effect.${key}`, params)
-const S = (key, params) => msg(`cleanMesh.short.${key}`, params)
+const E = scoped('cleanMesh.effect')
+const S = scoped('cleanMesh.short')
 
 export function cleanMeshEffects(s, { textured = false } = {}) {
   const on = (id) => s.methods.includes(id)

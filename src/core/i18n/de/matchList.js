@@ -83,7 +83,7 @@ export default {
     zoomIn: 'Vergrößern',
     zoomOut: 'Verkleinern',
     fit: 'Alles zeigen',
-    empty: 'Keine verifizierten Paare für den Graphen.',
+    empty: 'Keine geprüften Paare für den Graphen.',
     hint:
       'Kante klicken: Vorschau · Doppelklick: herausnehmen oder wiederherstellen · Knoten ziehen: verschieben · ' +
       'Hintergrund ziehen: verschieben · Mausrad: zoomen',

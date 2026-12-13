@@ -6,9 +6,9 @@
 import { qualityToMaxDim, resolveDepthMethod } from '../dense/depthMap.js'
 import { autoMinConsistent } from '../dense/geomFilter.js'
 import { DENSE_TUNING } from '../tuning.js'
-import { msg } from '../i18n/msg.js'
+import { msg, scoped } from '../i18n/msg.js'
 
-const D = (key, params) => msg(`depthMaps.${key}`, params)
+const D = scoped('depthMaps')
 
 // Each step's effect comes in two lengths (dev/planning/plan-dialog-layout.md): `short`,
 // the fact the dialog's step chain shows ("1,500 px · 8 views"), and `long`, the

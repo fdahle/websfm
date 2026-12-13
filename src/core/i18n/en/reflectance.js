@@ -7,7 +7,6 @@ export default {
   run: 'Build reflectance map',
   disabled: {
     noRig: 'No photo here is a band of a multispectral camera',
-    noDem: 'Build a DEM first (Reconstruct ▸ DEM)',
   },
   step: { calibrate: 'Calibrate', grid: 'Map the bands' },
   field: {

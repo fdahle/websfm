@@ -17,7 +17,7 @@ export default {
   title: 'Sparse-Rekonstruktion',
   titleGcp: 'Mit Passpunkten ausgleichen',
   adjustIntro:
-    'Das Sparse-Modell wird neu berechnet, die geeigneten GCPs in der Bündelblockausgleichung. Gelingt das, wird ' +
+    'Das Sparse-Modell wird neu berechnet, die geeigneten GCPs in der Bündelausgleichung. Gelingt das, wird ' +
     'das Modell automatisch in das Projekt-CRS eingepasst.',
   model: 'Modell',
   mode: 'Modus',
@@ -26,7 +26,7 @@ export default {
   existing: { auto: 'Auto (empfohlen)', fixed: 'Fest', refined: 'Verfeinert' },
   step: {
     register: 'Bilder registrieren',
-    ba: 'Bündelblockausgleichung',
+    ba: 'Bündelausgleichung',
     calibration: 'Selbstkalibrierung',
     rollingShutter: 'Rolling Shutter',
     rig: 'Kamera-Rig',
@@ -40,9 +40,9 @@ export default {
     'Inlier-Schwelle für das RANSAC der Kamerapose. Kleiner = strenger. Gemessen in der Detektionsauflösung, ' +
     'daher passt sie sich verkleinerten Bildern an.',
   detectionPx: 'Detektions-px',
-  baIterations: 'Iterationen der Bündelblockausgleichung',
+  baIterations: 'Iterationen der Bündelausgleichung',
   baIterationsHint:
-    'Iterationen der Bündelblockausgleichung je Durchgang. 0 überspringt die Ausgleichung – und mit ihr die ' +
+    'Iterationen der Bündelausgleichung je Durchgang. 0 überspringt die Ausgleichung – und mit ihr die ' +
     'Selbstkalibrierung.',
   selfCal: 'Selbstkalibrierung',
   selfCalOption: {
@@ -59,7 +59,7 @@ export default {
       'Je Kameragruppe: eine mit kalibriertem Objektiv behält es; die anderen bestimmen Brennweite + k1, dann k2 / ' +
       'Hauptpunkt / k3 (k4 bei einem vierteiligen Fisheye), soweit ihre eigenen Fotos es erlauben. Feste Häkchen in ' +
       'der Sensortabelle gelten immer. Am besten für Kameras nur mit EXIF und für Filmscans.',
-    none: 'Der Sensortabelle unverändert vertrauen; die Bündelblockausgleichung ändert die innere Orientierung nicht.',
+    none: 'Der Sensortabelle unverändert vertrauen; die Bündelausgleichung ändert die innere Orientierung nicht.',
     f: 'Eine gemeinsame Brennweite je Sensor bestimmen.',
     fcxcy: 'Brennweite und Hauptpunkt je Sensor bestimmen.',
     fk1: 'Brennweite und den ersten radialen Verzeichnungskoeffizienten bestimmen.',
@@ -76,7 +76,7 @@ export default {
   refraction: 'Atmosphärische Refraktion',
   refractionOption: { on: 'Korrigieren', off: 'Aus' },
   fixedWhileAdding: 'Fest, solange Bilder zum Modell hinzugefügt werden: zum Ändern neu berechnen',
-  needsBa: 'Braucht die Bündelblockausgleichung: ihre Iterationen über 0 setzen',
+  needsBa: 'Braucht die Bündelausgleichung: ihre Iterationen über 0 setzen',
   noRig: 'Kein Multispektral-Rig unter den Bildern',
   cancel: 'Abbrechen',
   run: { gcp: 'Ausgleichen & georeferenzieren', add: 'Bilder hinzufügen', rebuild: 'Rekonstruktion starten' },
@@ -107,7 +107,7 @@ export default {
     },
     sensors: ' ({n, plural, one {# Sensor} other {# Sensoren}})',
     calibration: {
-      notUsed: 'Nicht genutzt: Sie läuft in der Bündelblockausgleichung, die aus ist.',
+      notUsed: 'Nicht genutzt: Sie läuft in der Bündelausgleichung, die aus ist.',
       none: 'Aus: Die Kalibrierung aus der Sensortabelle wird unverändert genutzt{per}.',
       reason: 'Dieses Projekt{per}: {reason}',
       auto: 'Je Kameragruppe{per}: Ein kalibriertes Objektiv bleibt, die anderen werden gelöst, mit mehr Termen, je größer das Modell wird.',
@@ -125,7 +125,7 @@ export default {
     },
     rollingShutter: {
       off: 'Aus: Jede Zeile eines Fotos gilt als im selben Moment gelesen, richtig für einen mechanischen oder Global Shutter.',
-      notUsed: 'Nicht genutzt: Die Auslesezeit wird in der Bündelblockausgleichung geschätzt, die aus ist.',
+      notUsed: 'Nicht genutzt: Die Auslesezeit wird in der Bündelausgleichung geschätzt, die aus ist.',
       none: 'Nichts zu schätzen: Kein Bild hat eine Aufnahmezeit, aus der die Bewegung der Kameras abgeleitet wird.',
       few: 'Nichts zu schätzen: Nur {n, plural, one {# Bild hat} other {# Bilder haben}} eine Aufnahmezeit, aus der die Bewegung der Kameras abgeleitet wird.',
       on:
@@ -144,7 +144,7 @@ export default {
     },
     refraction: {
       off: 'Aus: Jeder Strahl gilt als gerade, wie in den meisten Programmen.',
-      notUsed: 'Nicht genutzt: Die Korrektur geschieht in der Bündelblockausgleichung, die aus ist.',
+      notUsed: 'Nicht genutzt: Die Korrektur geschieht in der Bündelausgleichung, die aus ist.',
       on:
         'Sobald GCPs oder Kamerapositionen das Modell verorten, wird bei jedem hoch über dem Boden aufgenommenen Foto die Krümmung ' +
         'durch die Luft Strahl für Strahl entfernt, bei Schrägaufnahmen bis zum Horizont; Drohnenfotos bleiben, wie sie sind.',

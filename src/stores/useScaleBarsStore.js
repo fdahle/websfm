@@ -51,20 +51,6 @@ export const useScaleBarsStore = registerProjectStore(
       onError: (err) => log(`Scale bar save failed: ${err?.message ?? err}`, 'error', 'Georeferencing'),
     })
 
-    // Bars that can define a scale. A bar is invalid — never silently dropped — when
-    // its endpoints are missing, identical, or its distance/accuracy is not positive.
-    // `validateBar` returns the reason so the table can SHOW an unusable bar with
-    // its problem instead of quietly omitting it (D5).
-    function validateBar(bar) {
-      if (!bar?.a?.id || !bar?.b?.id) return 'endpoint missing'
-      if (bar.a.kind === bar.b.kind && bar.a.id === bar.b.id) return 'both endpoints are the same point'
-      if (!Number.isFinite(bar.knownDistanceM) || bar.knownDistanceM <= 0) return 'distance must be > 0'
-      if (bar.accuracyM != null && (!Number.isFinite(bar.accuracyM) || bar.accuracyM <= 0)) {
-        return 'accuracy must be > 0 (leave blank for equal weight)'
-      }
-      return null
-    }
-
     const enabledBars = computed(() => bars.value.filter((b) => b.enabled !== false))
 
     function addBar({ a = null, b = null, knownDistance = null, unit = 'm', accuracy = null, name = null } = {}) {
@@ -200,7 +186,6 @@ export const useScaleBarsStore = registerProjectStore(
     return {
       bars,
       enabledBars,
-      validateBar,
       addBar,
       updateBar,
       setBarEnabled,

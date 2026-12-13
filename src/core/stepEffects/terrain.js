@@ -1,10 +1,10 @@
 // What each step of Slope, Aspect, Hillshade does (TerrainModal.vue): one GeoTIFF
 // per product from Horn's 3 × 3 gradient on the DEM's grid (core/products/terrain.js).
 // Messages from core/i18n/<lang>/terrain.js.
-import { msg } from '../i18n/msg.js'
+import { msg, scoped } from '../i18n/msg.js'
 
-const E = (key, params) => msg(`terrain.effect.${key}`, params)
-const S = (key, params) => msg(`terrain.short.${key}`, params)
+const E = scoped('terrain.effect')
+const S = scoped('terrain.short')
 const COMPASS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']
 const from = (az) => msg('terrain.compass', { dir: COMPASS[Math.round((((az % 360) + 360) % 360) / 45) % 8] })
 const percent = (s) => String(s.slopeUnits === 'percent')

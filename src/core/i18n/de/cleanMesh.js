@@ -2,7 +2,6 @@
 export default {
   title: 'Mesh bereinigen',
   source: 'Mesh',
-  sourceHint: 'Das Ergebnis ist ein neues Mesh; dieses bleibt unverändert.',
   resultName: '{name} (bereinigt)',
   step: {
     weld: 'Doppelte Vertices verschweißen',
@@ -28,7 +27,6 @@ export default {
   },
   run: 'Bereinigen',
   disabled: {
-    noMesh: 'Noch kein Mesh: Erstellen Sie eines mit Rekonstruktion ▸ Mesh oder importieren Sie eines',
     noStep: 'Schalten Sie mindestens einen Bereinigungsschritt ein',
   },
   effect: {

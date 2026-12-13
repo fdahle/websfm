@@ -16,6 +16,8 @@ import { useQualityReport } from './useQualityReport.js'
 import { useWorkflowRunner } from './useWorkflowRunner.js'
 import { useCloudToolRequests } from './useCloudToolRequests.js'
 import { msg } from '../core/i18n/msg.js'
+import { render } from '../core/i18n/index.js'
+import { tx } from './useI18n.js'
 
 // Workflow execution wired to the app, lifted out of App.vue: the state the runner
 // preflights against, how an automated block runs (and how it is judged to have
@@ -234,7 +236,7 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
     }
     if (type === 'classify-ground') {
       const r = await cloudToolRequests.groundRequest(request)
-      if (r.reason) return { ok: false, cancelled: false, reason: `${spec.label}: ${r.reason}` }
+      if (r.reason) return { ok: false, cancelled: false, reason: `${spec.label}: ${render(r.reason)}` }
       if (r.note) log(r.note, 'info', 'Products')
       request = r.request
     }
@@ -255,21 +257,25 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
         }
       }
     }
-    const suffix = {
-      'filter': 'filtered',
-      'normals': 'normals',
-      'icp': 'aligned',
-      'classify-ground': settings.aboveGround?.vegetation || settings.aboveGround?.buildings ? 'classified' : 'ground',
-      'section': 'section',
-      'mesh-clean': 'cleaned',
-      'mesh-smooth': 'smoothed',
-      'mesh-decimate': 'decimated',
+    // Named as the tool's dialog names its result, in the interface language, so a
+    // project holds one name for the same step however it was run.
+    const sourceName = source.name ?? tx(msg(kind === 'mesh' ? 'decimateMesh.mesh' : 'common.cloud'))
+    const resultKey = {
+      'filter': 'filterCloud.resultName',
+      'normals': 'normals.resultName',
+      'icp': 'alignIcp.resultName',
+      'classify-ground': 'classifyGround.name',
+      'section': 'cloudSection.resultName',
+      'mesh-clean': 'cleanMesh.resultName',
+      'mesh-smooth': 'smoothMesh.resultName',
+      'mesh-decimate': 'decimateMesh.resultName',
     }[mode]
+    const classified = settings.aboveGround?.vegetation || settings.aboveGround?.buildings ? 'yes' : 'no'
     const before = new Set(clouds.value.map((c) => c.id))
     const result = await runEditClouds({
       ...request,
       mode,
-      name: `${source.name ?? (kind === 'mesh' ? 'Mesh' : 'Cloud')} (${suffix})`,
+      name: tx(msg(resultKey, { name: sourceName, classified })),
     })
     if (result?.ok === false || result?.cancelled) {
       return result?.cancelled
@@ -331,12 +337,16 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
         mode: 'mesh-decimate',
         sourceIds: [source.id],
         settings: { targetTriangles: decimateTo, preserveBoundary: true },
-        name: `${source.name} (decimated)`,
+        name: tx(msg('decimateMesh.resultName', { name: source.name })),
       })
       if (dec?.ok === false) return dec
       source = clouds.value.find((c) => c.kind === 'mesh' && !before.has(c.id)) ?? source
     }
-    return runTextureMesh({ sourceId: source.id, settings, name: `${source.name} (textured)` })
+    return runTextureMesh({
+      sourceId: source.id,
+      settings,
+      name: tx(msg('textureMesh.resultName', { name: source.name })),
+    })
   }
 
   function workflowOutputToken(type) {

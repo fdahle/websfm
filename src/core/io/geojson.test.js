@@ -323,6 +323,37 @@ describe('polygonSetToGeoJson', () => {
     ])
   })
 
+  it('writes an imported line with several parts as one MultiLineString, as it came', () => {
+    const imported = {
+      source: 'imported',
+      footprints: [
+        {
+          id: 'r',
+          name: 'Road 7',
+          level: null,
+          lines: [
+            [
+              [0, 0],
+              [1, 0],
+            ],
+            [
+              [2, 0],
+              [3, 1],
+            ],
+          ],
+        },
+      ],
+    }
+    const fc = polygonSetToGeoJson(imported)
+    expect(fc.features).toHaveLength(1)
+    expect(fc.features[0].geometry.type).toBe('MultiLineString')
+    expect(fc.features[0].properties.name).toBe('Road 7')
+    // Read back, it is one line again with both parts.
+    const back = geoJsonToLines(fc.features, 'name')
+    expect(back).toHaveLength(1)
+    expect(back[0].paths).toHaveLength(2)
+  })
+
   const set = {
     name: 'Footprints',
     footprints: [

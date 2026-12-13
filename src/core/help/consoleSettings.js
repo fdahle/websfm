@@ -9,6 +9,7 @@
 // settings of that run are merged with them on the main thread, before the worker.
 
 import { SFM_TUNING, MATCH_TUNING, SIFT_TUNING, MESH_TUNING, DENSE_TUNING } from '../tuning.js'
+import { DENSE_KNOB_RANGES } from '../dense/denseOptions.js'
 import {
   RECONSTRUCT_DEFAULTS,
   MATCH_DEFAULTS,
@@ -121,6 +122,29 @@ export const TUNING_CHOICES = {
   'match.bridgeVerifier': ['ransac', 'magsac'], // features/verify.js
 }
 
+// The range a number knob takes where the run reads it through numOpt and drops anything
+// outside to its default: `set` and Debug ▸ Flags refuse such a value instead of accepting
+// one that never runs. The depth and fusion knobs (core/dense/denseOptions.js).
+export const TUNING_RANGES = Object.fromEntries(
+  ['depth', 'fuse'].flatMap((group) =>
+    TUNING_GROUPS[group].keys.filter((k) => DENSE_KNOB_RANGES[k]).map((k) => [`${group}.${k}`, DENSE_KNOB_RANGES[k]]),
+  ),
+)
+
+/** Why `n` is outside `range` ({ min, max, int, positive }), in English, or null. */
+export function rangeError(n, range) {
+  if (!range) return null
+  const { min = -Infinity, max = Infinity, int = false, positive = false } = range
+  const whole = int ? 'a whole number' : 'a number'
+  if (int && !Number.isInteger(n)) return `expects ${whole}, got ${n}`
+  if (positive && !(n > 0)) return `expects ${whole} above 0, got ${n}`
+  if (n < min || n > max)
+    return max === Infinity
+      ? `expects ${whole} of ${min} or more, got ${n}`
+      : `expects ${whole} from ${min} to ${max}, got ${n}`
+  return null
+}
+
 const isGroup = (v) => v != null && typeof v === 'object' && !Array.isArray(v)
 
 export function getPath(obj, path) {
@@ -206,8 +230,8 @@ export function tuningType(def, choices = null) {
 
 const sameKind = (a, b) => (a === null ? typeof b === 'number' : typeof a === typeof b)
 
-/** A typed value for a knob whose default is `def`, or { error }. */
-export function parseTuningValue(raw, def, choices = null) {
+/** A typed value for a knob whose default is `def`, or { error } (with its `range` when it is outside it). */
+export function parseTuningValue(raw, def, choices = null, range = null) {
   const text = String(raw ?? '')
     .trim()
     .replace(/^(["'])(.*)\1$/, '$2')
@@ -221,7 +245,8 @@ export function parseTuningValue(raw, def, choices = null) {
     const n = Number(text)
     if (text === '' || !Number.isFinite(n))
       return { error: `expects a number${def === null ? ' or null' : ''}, got "${text}"` }
-    return { value: n }
+    const outside = rangeError(n, range)
+    return outside ? { error: outside, range } : { value: n }
   }
   if (typeof def === 'boolean') {
     if (/^(true|on|yes|1)$/i.test(text)) return { value: true }
@@ -284,7 +309,7 @@ export function tuningEntries() {
       const path = key.split('.').slice(1)
       const def = getPath(TUNING_GROUPS[group].defaults, path)
       const choices = TUNING_CHOICES[key] ?? null
-      return { key, group, path, def, choices, type: tuningType(def, choices) }
+      return { key, group, path, def, choices, range: TUNING_RANGES[key] ?? null, type: tuningType(def, choices) }
     }),
   )
 }

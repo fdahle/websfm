@@ -14,7 +14,6 @@ export default {
   // The new cloud's name.
   resultName: '{name} (filtered)',
   disabled: {
-    noCloud: 'No dense cloud yet: build one with Reconstruct ▸ Dense Model, or import one',
     noFilter: 'Turn on at least one filter',
   },
   preset: {

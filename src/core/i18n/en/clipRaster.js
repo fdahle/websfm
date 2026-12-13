@@ -28,7 +28,6 @@ export default {
   crs: 'Coordinates in {crs}.',
   run: 'Export clipped',
   disabled: {
-    noDem: 'Build a DEM first (Reconstruct ▸ DEM)',
     noOrtho: 'Build an orthophoto first (Reconstruct ▸ Orthophoto)',
     noProduct: 'Build a DEM or orthophoto first',
     noMeasurement: 'No saved area measurements to clip by: measure an area on the product first',

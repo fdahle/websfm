@@ -59,7 +59,6 @@ export default {
         noKeypoints: 'No keypoints',
         failed: 'Not loaded',
       },
-      needsSparse: 'Build a sparse model first (Reconstruct ▸ Sparse Model)',
       count: '{shown, number} of {total, number}',
       none: 'No image matches the filter',
       clear: 'Clear',

@@ -54,8 +54,8 @@ export default {
     nCameras: 'Registriert',
     nPoints: 'Punkte',
     pct3plusViewTracks: 'Tracks mit ≥3 Ansichten',
-    postBaMedianPx: 'Median nach der Bündelblockausgleichung',
-    preBaP95px: 'P95 vor der Bündelblockausgleichung',
+    postBaMedianPx: 'Median nach der Bündelausgleichung',
+    preBaP95px: 'P95 vor der Bündelausgleichung',
   },
   demRef: {
     n1: '{v, number, ::.0}',

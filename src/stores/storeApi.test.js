@@ -24,8 +24,9 @@ it('every store member used in src/ is one the store returns', async () => {
   setActivePinia(createPinia())
   const stores = new Map()
   for (const name of readdirSync(join(SRC, 'stores')).filter((n) => /^use\w+Store\.js$/.test(n))) {
-    const mod = await import(`./${name}`)
     const factory = name.replace(/\.js$/, '')
+    // A pattern Vite can resolve: use<Name>Store.js beside this test.
+    const mod = await import(`./use${factory.slice(3, -5)}Store.js`)
     if (typeof mod[factory] === 'function') stores.set(factory, mod[factory]())
   }
   const missing = []

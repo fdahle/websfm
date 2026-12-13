@@ -25,7 +25,6 @@ export default {
   crs: 'Koordinaten in {crs}.',
   run: 'Zugeschnitten exportieren',
   disabled: {
-    noDem: 'Zuerst ein DEM erstellen (Rekonstruktion ▸ DEM)',
     noOrtho: 'Zuerst ein Orthofoto erstellen (Rekonstruktion ▸ Orthofoto)',
     noProduct: 'Zuerst ein DEM oder ein Orthofoto erstellen',
     noMeasurement:

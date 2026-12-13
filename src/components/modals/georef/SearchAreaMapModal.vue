@@ -21,6 +21,7 @@ import { useI18n, txError } from '../../../composables/useI18n.js'
 import {
   parseLatLon,
   boxAround,
+  normalizeBox,
   bboxFacts,
   placeSearchUrl,
   placesFromAnswer,
@@ -57,7 +58,7 @@ const query = ref(''),
   findNote = ref('')
 
 const toMap = (b) => transformExtent(b, 'EPSG:4326', 'EPSG:3857')
-const fromMap = (e) => transformExtent(e, 'EPSG:3857', 'EPSG:4326')
+const fromMap = (e) => normalizeBox(transformExtent(e, 'EPSG:3857', 'EPSG:4326'))
 
 function fit(b, maxZoom = 16) {
   map.value?.getView().fit(toMap(b), { padding: [40, 40, 40, 40], maxZoom, duration: 250 })

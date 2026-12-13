@@ -1,10 +1,10 @@
 // What each step of Sparse Reconstruction does to this project (ReconstructModal.vue):
 // the one-line effects under its numbered steps. Each line is a message (core/i18n); its
 // words are in core/i18n/<lang>/sparse.js.
-import { msg } from '../i18n/msg.js'
+import { msg, scoped } from '../i18n/msg.js'
 import { resolveExistingCameras } from '../sfm/extendModel.js'
 
-const S = (key, params) => msg(`sparse.${key}`, params)
+const S = scoped('sparse')
 
 // Self-calibration's options, as the catalogue names their terms.
 const TERMS = {

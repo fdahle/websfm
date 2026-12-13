@@ -52,6 +52,9 @@ export default {
     text: 'Einen Wert eingeben',
     list: 'Eine JSON-Liste eingeben, etwa {example}',
     refused: 'Abgelehnt: {reason}',
+    between: '{whole, select, yes {Eine ganze Zahl} other {Eine Zahl}} von {min, number} bis {max, number} eingeben',
+    atLeast: '{whole, select, yes {Eine ganze Zahl} other {Eine Zahl}} ab {min, number} eingeben',
+    positive: 'Eine Zahl über 0 eingeben',
   },
   marker: {
     label: '{n, plural, one {# Flag geändert} other {# Flags geändert}}',

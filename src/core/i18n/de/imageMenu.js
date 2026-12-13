@@ -1,12 +1,12 @@
 // Das Rechtsklickmenü der Bildansicht.
 export default {
   addPoint: 'Passpunkt/Marker hier hinzufügen…',
-  markFiducial: 'Rahmenmarke setzen…',
+  markFiducial: 'Fiducial setzen…',
   copyPixel: 'Pixel kopieren (X,\u00a0Y)',
   copyColor: 'Farbe kopieren (RGB)',
   zoomIn: 'Hier hineinzoomen',
   fit: 'An Ansicht anpassen',
-  fiducialHeader: 'Rahmenmarke hier setzen',
+  fiducialHeader: 'Fiducial hier setzen',
   noMarks: 'Keine Marken definiert — fügen Sie sie in der Sensortabelle hinzu.',
   back: '‹ Zurück',
   pointHeader: 'Referenzpunkt hinzufügen',

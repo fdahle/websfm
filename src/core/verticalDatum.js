@@ -125,8 +125,9 @@ export async function heightShifter(from, to) {
   return (lon, lat) => datumShift(from, to, lon, lat, grids)
 }
 
-// "+53.38 m" or "+52.10 to +53.38 m": the shift a conversion added, for reports.
-export function shiftRange({ min, max }) {
+// "+53.38 m" or "+52.10 to +53.38 m": the shift a conversion added, for reports, in
+// `unit` (a DEM in a feet CRS is shifted in feet).
+export function shiftRange({ min, max }, unit = 'm') {
   const f = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`
-  return f(min) === f(max) ? `${f(min)} m` : `${f(min)} to ${f(max)} m`
+  return f(min) === f(max) ? `${f(min)} ${unit}` : `${f(min)} to ${f(max)} ${unit}`
 }

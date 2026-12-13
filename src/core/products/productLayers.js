@@ -5,6 +5,7 @@
 
 import { productDescriptor, productTiledMeta } from '../io/rasterSource.js'
 import { MODEL_MAP_CRS, frameOffset } from './modelMap.js'
+import { msg } from '../i18n/msg.js'
 
 // The persisted per-product view state, by product id: { 'dem-…': { visible, opacity }, … }.
 // Malformed values are dropped, so a hand-edited reconstruction.json can never put a
@@ -24,13 +25,13 @@ export function normalizeProductLayers(raw) {
   return out
 }
 
-// Why a product can never be drawn on a map, or null. Its FRAME is not a reason:
+// Why a product can never be drawn on a map (a message), or null. Its FRAME is not a reason:
 // "In Layers" is a request, honoured whenever the map's current frame can place the
 // product (placeProductLayer) and explained on the map when it cannot.
 export function productMapBlocker(product) {
-  if (!product) return 'Build the product first'
-  if (!product.previewUrl) return 'This product has no preview image — rebuild it'
-  if (!productDescriptor(product)) return 'This product has no recorded geometry — rebuild it'
+  if (!product) return msg('mapLayers.notShown.buildFirst')
+  if (!product.previewUrl) return msg('mapLayers.notShown.noPreview')
+  if (!productDescriptor(product)) return msg('mapLayers.notShown.noGeometry')
   return null
 }
 
@@ -61,9 +62,9 @@ export function placeProductLayer(kind, product, state, view) {
     gt = desc.geoTransform,
     offset = null
   if (view.mode === 'crs') {
-    if (local) return { reason: 'it is in the model frame — turn on Map ▸ Model Frame to see it' }
+    if (local) return { reason: msg('mapLayers.notShown.inModelFrame') }
   } else {
-    if (view.stale?.has(product.id)) return { reason: 'it was built on an older sparse model — rebuild it' }
+    if (view.stale?.has(product.id)) return { reason: msg('mapLayers.notShown.olderModel') }
     const off = frameOffset(product.frame, view.frame)
     if (off.reason) return { reason: off.reason }
     crs = MODEL_MAP_CRS

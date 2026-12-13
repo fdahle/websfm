@@ -2,7 +2,7 @@
 export default {
   title: { cloud: 'Punktwolke zuschneiden', mesh: 'Mesh zuschneiden' },
   noCloud:
-    'Keine bearbeitbare Punktwolke. Erstellen Sie zuerst eine (<strong>Rekonstruktion ▸ Dense-Modell</strong>) oder importieren Sie eine: Zuschneiden gilt für Dense-Punktwolken; eine Sparse-Punktwolke trägt die Ansichtsspuren, die spätere Schritte lesen, und bleibt bewusst unverändert.',
+    'Keine bearbeitbare Punktwolke. Erstellen Sie zuerst eine (<strong>Rekonstruktion ▸ Dense-Modell</strong>) oder importieren Sie eine: Zuschneiden gilt für dichte Punktwolken; eine Sparse-Punktwolke trägt die Ansichtsspuren, die spätere Schritte lesen, und bleibt bewusst unverändert.',
   source: { cloud: 'Punktwolke', mesh: 'Mesh' },
   sourceHint: {
     cloud: 'Der Zuschnitt erzeugt eine neue Punktwolke; diese bleibt unverändert.',
@@ -20,9 +20,6 @@ export default {
   },
   run: 'Zuschneiden',
   disabled: {
-    noMesh: 'Noch kein Mesh: Erstellen Sie eines mit Rekonstruktion ▸ Mesh, oder importieren Sie eines',
-    noCloud:
-      'Noch keine Dense-Punktwolke: Erstellen Sie eine mit Rekonstruktion ▸ Dense-Modell, oder importieren Sie eine',
     allInside:
       'Die Box enthält alle {mesh, select, true {Vertices} other {Punkte}}: Verkleinern Sie sie, oder schalten Sie „Stattdessen außerhalb der Box behalten“ aus',
     noneKept:

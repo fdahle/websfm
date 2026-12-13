@@ -10,7 +10,7 @@ import { isStreamed } from '../../core/lod/streamed.js'
 import { computed } from 'vue'
 import { mainOf } from '../../core/products/productSet.js'
 import { productLogSource } from '../../core/logRules.js'
-import { msg } from '../../core/i18n/msg.js'
+import { scoped } from '../../core/i18n/msg.js'
 
 export function createCloudList({
   clouds,
@@ -143,7 +143,7 @@ export function createCloudList({
   // them in the user's language, the run's log line renders them in English.
   const orthoSurfaces = computed(() => {
     const src = demSource.value
-    const S = (key, params) => msg(`raster.ortho.surfaces.${key}`, params)
+    const S = scoped('raster.ortho.surfaces')
     const d = dem.value
     return [
       {

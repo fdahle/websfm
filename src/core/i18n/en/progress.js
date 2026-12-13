@@ -42,6 +42,11 @@ export default {
     gapDetect: 'Detecting {name} again at full size',
     retrievalPct: 'Finding similar images ({f, number, ::percent})',
     gateRescue: 'Gate rescue: re-testing pairs the quick check skipped',
+    turnProbeImage: 'Looking for turned photos: {name}',
+    turnProbePairs: 'Looking for turned photos: probing pairs',
+    turnDetect: 'Detecting {name} again, turned {turn, number}°',
+    bridgeRepair:
+      'Bridge repair{round, select, 1 {} other { round {round, number}}}: matching the pieces of the match graph again',
     readingPairs: 'Reading image pairs',
     startingDepth: 'Starting the depth maps…',
     planningFusion: 'Planning fusion…',

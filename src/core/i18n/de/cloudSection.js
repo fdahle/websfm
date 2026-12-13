@@ -27,7 +27,6 @@ export default {
   run: 'Schnitt erstellen',
   resultName: '{name} (Schnitt)',
   disabled: {
-    noCloud: 'Noch keine dichte Punktwolke: mit Rekonstruktion ▸ Dense-Modell erstellen oder eine importieren',
     frame: 'Einen Moment: das Koordinatensystem des Projekts wird ermittelt',
     sameEnds: 'Zwei verschiedene Endpunkte für die Schnittlinie setzen',
   },

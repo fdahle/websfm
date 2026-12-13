@@ -2,6 +2,7 @@
 // request. Concurrency is the caller's (useImagesStore's thumbnail queue), so this
 // stays a plain request/response pipe. A worker crash rejects what it held and the
 // next request spawns a fresh one.
+import { userError } from '../core/i18n/msg.js'
 
 let worker = null
 let nextId = 1
@@ -10,12 +11,12 @@ const pending = new Map()
 function spawn() {
   const w = new Worker(new URL('./thumbnail.worker.js', import.meta.url), { type: 'module', name: 'thumbnail' })
   w.onmessage = (e) => {
-    const { id, ok, result, error } = e.data
+    const { id, ok, result, error, errorMsg } = e.data
     const entry = pending.get(id)
     if (!entry) return
     pending.delete(id)
     if (ok) entry.resolve(result)
-    else entry.reject(new Error(error))
+    else entry.reject(errorMsg ? userError(errorMsg) : new Error(error))
   }
   w.onerror = (e) => {
     const err = new Error(e.message || 'thumbnail worker error')

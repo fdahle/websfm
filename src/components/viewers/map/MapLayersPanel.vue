@@ -11,7 +11,7 @@ import { productLabel, productLayerId, productMapBlocker } from '../../../core/p
 import { mapLayerIds, moveMapLayer } from '../../../core/products/mapOrder.js'
 import { isFootprintSet, vectorKind, vectorLayerId } from '../../../core/products/vectorLayers.js'
 import { IMAGE_LAYER_ID } from '../../../core/products/imageOverlay.js'
-import { t } from '../../../composables/useI18n.js'
+import { t, tx } from '../../../composables/useI18n.js'
 
 // View ▸ Map ▸ Layers: the layers on the 2D map, as a GIS's layer list. The sidebar
 // is the catalogue of everything the project holds; a layer is put on the map (and so
@@ -66,7 +66,7 @@ const rowsById = computed(() => {
         icon: kind,
         kind: t(kind === 'dem' ? 'mapLayers.kind.dem' : 'mapLayers.kind.ortho'),
         opacity: layer.opacity ?? 1,
-        blocked: productMapBlocker(product) ?? '',
+        blocked: tx(productMapBlocker(product)),
         remove: () => recon.setProductVisible(product.id, false),
         fade: (opacity) => recon.setProductOpacity(product.id, opacity),
       })

@@ -14,7 +14,7 @@
 // and a 16-bit satellite ortho look alike), so the signals are ordered by
 // strength and the first decisive one wins.
 
-import { msg } from '../i18n/msg.js'
+import { scoped } from '../i18n/msg.js'
 
 // TIFF SampleFormat values (tag 339).
 export const SAMPLE_FORMAT_UINT = 1
@@ -24,7 +24,7 @@ export const SAMPLE_FORMAT_IEEEFP = 3
 // The classic sentinel nodata values. Orthos use an alpha band, not a nodata
 // value, so *any* nodata tag leans DEM — these just make the reason specific.
 const CLASSIC_NODATA = [-9999, -32768, -32767, -3.4028234663852886e38, -1e10]
-const R = (key, params) => msg(`importRaster.reason.${key}`, params)
+const R = scoped('importRaster.reason')
 const isClassicNodata = (v) => CLASSIC_NODATA.some((c) => (c === 0 ? v === 0 : Math.abs((v - c) / c) < 1e-6))
 
 const DEM_NAME = /(^|[^a-z])(dem|dsm|dtm|elev|elevation|height|rema|cop30|copernicus|srtm|arcticdem|bedmap)([^a-z]|$)/i

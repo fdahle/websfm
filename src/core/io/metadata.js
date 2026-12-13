@@ -1,7 +1,7 @@
 import exifr from 'exifr'
 import { filmScannerOf } from './scanners.js'
 import { exifLonLat } from './gpsTag.js'
-import { msg } from '../i18n/msg.js'
+import { scoped } from '../i18n/msg.js'
 
 const normalizedTag = (key) =>
   String(key)
@@ -370,7 +370,7 @@ export function formatExposure(t) {
 }
 
 // The metadata rows' values, as messages the dialog shows in the user's language.
-const V = (key, params) => msg(`dialog.imageInfo.value.${key}`, params)
+const V = scoped('dialog.imageInfo.value')
 function formatDate(d) {
   if (!d) return null
   const date = d instanceof Date ? d : new Date(d)

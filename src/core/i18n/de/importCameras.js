@@ -31,7 +31,7 @@ export default {
     principal: 'Hauptpunkt',
     lens: 'Objektiv {model}',
     distortion: 'Verzeichnung',
-    marks: '{n, plural, one {# Rahmenmarke} other {# Rahmenmarken}}',
+    marks: '{n, plural, one {# Fiducial} other {# Fiducials}}',
   },
   outcomeNew:
     '{n, plural, =0 {Neuer Sensor, noch keine Bilder zugeordnet} one {Neuer Sensor, # Bild zugeordnet} other {Neuer Sensor, # Bilder zugeordnet}}',

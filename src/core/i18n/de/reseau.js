@@ -53,7 +53,7 @@ export default {
     stitched: '{n, plural, one {# Bild zusammengesetzt} other {# Bilder zusammengesetzt}}',
     stitchedDetail: 'Erkennen Sie Features und rekonstruieren Sie die zusammengesetzten Bilder',
     noneStitched: 'Kein Bild zusammengesetzt',
-    seeLog: 'Siehe Log',
+    seeLog: 'Siehe Protokoll',
     stitchFailed: 'Zusammensetzen fehlgeschlagen',
   },
   reason: {

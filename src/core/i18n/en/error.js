@@ -45,7 +45,7 @@ export default {
     noCrs: 'The DEM has no coordinate system: georeference the model and build the DEM in the project CRS',
     noArea: 'The project has no camera positions or GCPs to fetch the Copernicus DEM around',
     noTile: 'The Copernicus DEM has no tile over this area (open sea has none)',
-    offline: '{what}: no connection to the Planetary Computer',
+    offline: 'Copernicus DEM: no connection to the Planetary Computer',
   },
   clipTooLarge:
     'The clip area spans {w, number}×{h, number} px of the orthophoto; a clip holds at most {max, number} px. Clip a smaller area, or export the COG and clip it in a GIS',
@@ -55,4 +55,25 @@ export default {
     'The polygons of “{name}” are in local coordinates, which do not say where on the ground they lie. Set the project CRS first, or choose Auto as the search area.',
   findGcpsNoPrior:
     'Terrain matching needs a starting position: footprints of near-vertical photos, GPS, or a georeferenced orthophoto',
+  exportNoPoints: 'No point is left after the Points filters: tick more classes, or untick Only inside the Region',
+  // A project folder that cannot be used (stores/useProjectsStore.js, core/io/folderProject.js),
+  // shown under a toast's title or in the reconnect dialog.
+  folder: {
+    linkLost: 'the folder link was lost — pick the folder again',
+    noPermission: 'permission to read the folder was not granted',
+    gone: 'the folder is no longer there — pick it again',
+    projectNotFound: 'project not found',
+    alreadyInFolder: 'that project is already in a folder',
+    alreadyInBrowser: 'that project is already in browser storage',
+    connectFirst: 'connect to the folder first',
+    copyUnverified: 'copy did not verify ({copied, number}/{total, number} files)',
+    copyUnverifiedBrowser:
+      'copy did not verify ({copied, number}/{total, number} files) — the project was left in browser storage',
+    copyUnverifiedFolder:
+      'copy did not verify ({copied, number}/{total, number} files) — the project was left in its folder',
+    empty: 'that folder is empty — create a new project in it instead',
+    foreign: 'that folder does not contain a WebSfM project (no project.json)',
+    hasProject: 'that folder already holds a WebSfM project — open it instead of creating a new one',
+    notEmpty: 'that folder is not empty',
+  },
 }

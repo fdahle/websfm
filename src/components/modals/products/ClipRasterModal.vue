@@ -130,7 +130,7 @@ function run() {
       <SettingsGroup :title="t('common.source')">
         <SettingsField :label="t('clipRaster.product')" label-for="clip-kind">
           <select id="clip-kind" v-model="kind" class="field-select">
-            <option value="dem" :disabled="!dem" :title="dem ? null : t('clipRaster.disabled.noDem')">
+            <option value="dem" :disabled="!dem" :title="dem ? null : t('common.need.dem')">
               {{ t('clipRaster.dem') }}
             </option>
             <option value="ortho" :disabled="!ortho" :title="ortho ? null : t('clipRaster.disabled.noOrtho')">

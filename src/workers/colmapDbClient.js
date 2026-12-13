@@ -1,5 +1,6 @@
 // One modal-scoped COLMAP SQLite session. `dispose()` terminates the worker and
 // releases the uploaded database even if SQLite cannot unlink its temporary VFS file.
+import { userError } from '../core/i18n/msg.js'
 let worker = null
 let nextId = 1
 const pending = new Map()
@@ -11,7 +12,7 @@ function getWorker() {
     const p = pending.get(data.id)
     if (!p) return
     pending.delete(data.id)
-    data.ok ? p.resolve(data.result) : p.reject(new Error(data.error))
+    data.ok ? p.resolve(data.result) : p.reject(data.errorMsg ? userError(data.errorMsg) : new Error(data.error))
   }
   worker.onerror = (event) => {
     const err = new Error(event.message || 'COLMAP database worker failed')

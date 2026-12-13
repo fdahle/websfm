@@ -31,7 +31,7 @@ import {
   workflowSettingKeys,
 } from './workflow.js'
 import { END_TARGET, GATE_METRIC_BY_ID, formatGateNumber } from './workflowGate.js'
-import { msg } from './i18n/msg.js'
+import { scoped } from './i18n/msg.js'
 
 const WORKFLOW_WARNING = ['pause', 'continue', 'stop']
 const WORKFLOW_REUSE = ['valid', 'ask', 'rerun']
@@ -204,7 +204,7 @@ export function parseWorkflowRecipe(text, base = null) {
 
 // A parse error as a message (workflowBuilder.recipe.err.*); the dialog shows it in the
 // user's language. A tokenizer error carries it as `msg`.
-const E = (key, params) => msg(`workflowBuilder.recipe.err.${key}`, params)
+const E = scoped('workflowBuilder.recipe.err')
 const syntaxError = (key, params) => Object.assign(new Error(`recipe: ${key}`), { msg: E(key, params) })
 
 // Type-check a value against the field (or the default's type when the setting has

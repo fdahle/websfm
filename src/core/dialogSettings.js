@@ -1,13 +1,26 @@
 // Saved dialog settings (last used per project, named presets per browser) brought back
 // into a dialog safely: only the keys the dialog still has, each only when its value is
-// of the same kind as the default's. A setting renamed or removed since, or a value of
-// another type, falls back to the default, so an old preset can never hand a dialog
+// of the same kind as the default's and, for a choice, one of the options the dialog
+// still offers. A setting renamed or removed since, a value of another type or an option
+// gone since falls back to the default, so an old preset can never hand a dialog
 // something it no longer understands. Pure.
 
 const kind = (v) => (Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v)
 
-// `saved` over `defaults`: { settings, dropped (keys left out) }.
-export function normalizeSettings(saved, defaults) {
+// The options of a choice `k`: by its key, or (Detect Features' per-detector 'sift.maxDim')
+// by its last part.
+const optionsOf = (choices, k) => choices?.[k] ?? choices?.[k.split('.').pop()] ?? null
+
+// Whether `v` is one of a choice's options (every item, for a list of them). A null (Auto)
+// is left to the kind check.
+function offered(options, v) {
+  if (!options || v === null) return true
+  return Array.isArray(v) ? v.every((x) => options.includes(x)) : options.includes(v)
+}
+
+// `saved` over `defaults`: { settings, dropped (keys left out) }. `choices`: { key:
+// [option] } for the settings that pick from a list (dialogChoices.js).
+export function normalizeSettings(saved, defaults, choices = null) {
   const settings = { ...defaults }
   const dropped = []
   for (const [k, v] of Object.entries(saved ?? {})) {
@@ -18,10 +31,18 @@ export function normalizeSettings(saved, defaults) {
     const d = defaults[k]
     // A null default is an "auto" a number or string may replace; otherwise the kinds match.
     const ok = d === null ? v === null || ['number', 'string'].includes(typeof v) : kind(v) === kind(d)
-    if (ok && (typeof v !== 'number' || Number.isFinite(v))) settings[k] = Array.isArray(v) ? [...v] : v
+    if (ok && (typeof v !== 'number' || Number.isFinite(v)) && offered(optionsOf(choices, k), v))
+      settings[k] = Array.isArray(v) ? [...v] : v
     else dropped.push(k)
   }
   return { settings, dropped }
+}
+
+/** The options of a workflow block's choice fields (select, multi): { key: [option] }. */
+export function fieldChoices(fields = []) {
+  return Object.fromEntries(
+    fields.filter((f) => (f.type === 'select' || f.type === 'multi') && f.options).map((f) => [f.key, f.options]),
+  )
 }
 
 // The keys of `settings` that differ from `defaults` (what a preset needs to keep).

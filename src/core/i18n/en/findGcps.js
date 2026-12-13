@@ -101,6 +101,18 @@ export default {
     'Filled {n, plural, one {# height} other {# heights}}. Points outside the DEM, on nodata, or without declared DEM accuracy were left unchanged.',
   added:
     'Added {n, plural, one {# point} other {# points}}. Checkpoints are excluded from fitting; incomplete control points still need elevation and accuracy before use.',
+  // The steps' short facts (core/stepEffects/findGcps.js findGcpsShorts): a few words.
+  short: {
+    matcher: { auto: 'Auto', disk: 'DISK', superpoint: 'SuperPoint', sift: 'SIFT', terrain: 'terrain fit' },
+    pick: 'up to {n, number}',
+    reviewFirst: 'after the run',
+    review: '{selected, number} of {total, number} chosen',
+    noneFound: 'none found',
+    heightsFirst: 'after the run',
+    noneChosen: 'none chosen',
+    allHaveHeight: 'all have heights',
+    someLack: '{n, number} without height',
+  },
   effect: {
     matcher: {
       auto: 'DISK + LightGlue (SuperPoint + LightGlue when its weights are installed)',

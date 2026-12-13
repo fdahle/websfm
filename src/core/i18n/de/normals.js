@@ -21,8 +21,6 @@ export default {
   },
   run: 'Schätzen',
   disabled: {
-    noSource:
-      'Noch keine Dense-Punktwolke: Erstellen Sie eine mit Rekonstruktion ▸ Dense-Modell, oder importieren Sie eine',
     k: 'Verwenden Sie mindestens 6 Nachbarn',
   },
   effect: {

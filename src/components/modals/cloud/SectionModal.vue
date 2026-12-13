@@ -99,7 +99,7 @@ const projects = useProjectsStore()
 const defaultName = computed(() => defaultExportName('section', { base: projects.currentProjectName || 'project' }))
 
 const disabledReason = computed(() => {
-  if (!source.value) return t('cloudSection.disabled.noCloud')
+  if (!source.value) return t('common.need.denseCloud')
   if (!source.value.imported && !frameReady.value) return t('cloudSection.disabled.frame')
   if (!(length.value > 0)) return t('cloudSection.disabled.sameEnds')
   return null

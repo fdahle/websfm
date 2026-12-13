@@ -43,6 +43,8 @@ import { pluralize } from '../../core/textFormat.js'
 import { defaultExportName, exportFileName } from '../../core/exportNames.js'
 import { exportKeepMask } from '../../core/products/exportFilter.js'
 import { selectPoints } from '../../core/products/cloudEdit.js'
+import { e57CrsProblem } from '../../core/io/e57.js'
+import { msg, userError } from '../../core/i18n/msg.js'
 
 // Above this, a dense cloud's export is written from its octree (doExportCloud).
 const OCTREE_EXPORT_MIN_BYTES = 1 << 30
@@ -235,35 +237,40 @@ export function createCloudExports({
     // georeference names one.
     const m = frame.source === 'georef' && frame.crs ? /EPSG:(\d+)/i.exec(frame.crs) : null
     const crsCode = m ? Number(m[1]) : null
+    // The dialog refuses this already (Export ▸ E57 holds metres); a console or workflow run
+    // is refused here.
+    if (format === 'e57' && e57CrsProblem(crsCode)) throw userError(msg('export.cloud.e57Units'))
     const cell = downsampleCell > 0 ? downsampleCell : 0
     // The points the filters keep, found on the store's own arrays (a dense cloud) or on
     // the sparse model's small copy; the export then copies only those.
     const sparseCopy = cloud.kind === 'dense' ? null : exportCloudCopy(cloud)
-    const mask = filtering
-      ? exportKeepMask(
-          sparseCopy ?? {
-            count: cloud.count,
-            pos: toRaw(cloud.pos),
-            attributes: cloud.attributes ? toRaw(cloud.attributes) : undefined,
-          },
-          { excludeClasses, region },
-        )
-      : null
-    if (mask) {
+    // A dense cloud that goes through its octree even whole (below) is filtered there,
+    // node by node in the worker: no pass over every point here first.
+    const octreeCapable = cloud.kind === 'dense' && (format === 'las' || format === 'laz' || format === 'e57') && !cell
+    const octreeWhole = octreeCapable && cloud.count * denseBytesPerPoint(cloud) > OCTREE_EXPORT_MIN_BYTES
+    // The points the filters keep, checked and logged (null without filters).
+    const keepMask = () => {
+      const m = exportKeepMask(
+        sparseCopy ?? {
+          count: cloud.count,
+          pos: toRaw(cloud.pos),
+          attributes: cloud.attributes ? toRaw(cloud.attributes) : undefined,
+        },
+        { excludeClasses, region },
+      )
       const parts = []
-      if (mask.byClass) parts.push(`${mask.byClass.toLocaleString('en')} by class (${excludeClasses.join(', ')})`)
-      if (mask.byRegion) parts.push(`${mask.byRegion.toLocaleString('en')} outside the Region`)
+      if (m.byClass) parts.push(`${m.byClass.toLocaleString('en')} by class (${excludeClasses.join(', ')})`)
+      if (m.byRegion) parts.push(`${m.byRegion.toLocaleString('en')} outside the Region`)
       log(
-        `"${cloud.name}": writing ${mask.kept.toLocaleString('en')} of ${mask.keep.length.toLocaleString('en')} points` +
+        `"${cloud.name}": writing ${m.kept.toLocaleString('en')} of ${m.keep.length.toLocaleString('en')} points` +
           (parts.length ? `; left out ${parts.join(' and ')}` : ''),
         'info',
         'Export',
       )
-      if (!mask.kept)
-        throw new Error(
-          'no point is left after the Points filters: tick more classes, or untick Only inside the Region',
-        )
+      if (!m.kept) throw userError(msg('error.exportNoPoints'))
+      return m
     }
+    let mask = filtering && !octreeWhole ? keepMask() : null
     const written = mask ? mask.kept : cloud.count
     // A dense cloud too large to copy into one buffer for the export worker (a browser
     // refuses to post one over about 2 GB) is written from its octree, node by node, the
@@ -271,11 +278,7 @@ export function createCloudExports({
     // E57, without a downsample. Right after
     // Dense Cloud the octree is still being built in the background: the export waits for
     // that build (or starts it), since the copy below would fail.
-    const octreeExport =
-      cloud.kind === 'dense' &&
-      (format === 'las' || format === 'laz' || format === 'e57') &&
-      !cell &&
-      written * denseBytesPerPoint(cloud) > OCTREE_EXPORT_MIN_BYTES
+    const octreeExport = octreeWhole || (octreeCapable && written * denseBytesPerPoint(cloud) > OCTREE_EXPORT_MIN_BYTES)
     if (octreeExport && !cloud.lod) {
       log(`"${cloud.name}": waiting for its octree, to write the file from it`, 'info', 'Export')
       await useReconstructionStore().buildCloudLod(cloud.id)
@@ -294,9 +297,18 @@ export function createCloudExports({
         crsCode,
         geographic: crsCode === 4326,
         crsWkt: format === 'e57' && crsCode ? await crsWkt(crsCode) : null,
-        filter: mask ? filter : null,
+        filter,
       })
-      if (count !== written)
+      if (filter) {
+        // Filtered in the octree: its count is what the filters kept.
+        log(
+          `"${cloud.name}": wrote ${count.toLocaleString('en')} of ${cloud.count.toLocaleString('en')} points ` +
+            'after the Points filters',
+          'info',
+          'Export',
+        )
+        if (!count) throw userError(msg('error.exportNoPoints'))
+      } else if (count !== written)
         log(
           `"${cloud.name}": the octree holds ${count.toLocaleString('en')} of the ` +
             `${written.toLocaleString('en')} points to write; the file has the octree's`,
@@ -306,6 +318,8 @@ export function createCloudExports({
       await out.save(blob)
       return
     }
+    // Meant for the octree but it is not there: the filters are applied to the copy.
+    if (filtering && !mask) mask = keepMask()
     const copy = mask
       ? selectPoints(
           sparseCopy ?? {

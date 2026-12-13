@@ -57,7 +57,7 @@ const numbers = computed(() =>
 // Why Texture is greyed out.
 const blocked = computed(() =>
   !source.value
-    ? t('textureMesh.disabled.noMesh')
+    ? t('common.need.mesh')
     : !props.cameraCount
       ? t('textureMesh.disabled.noCameras')
       : !numbers.value.valid

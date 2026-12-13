@@ -8,6 +8,7 @@ import { demPreview as workerDemPreview } from '../../workers/computeClient.js'
 import * as opfs from '../../utils/opfs.js'
 import { productMapBlocker } from '../../core/products/productLayers.js'
 import { editCommand } from '../../core/help/consoleEdits.js'
+import { render } from '../../core/i18n/index.js'
 
 // The computed raster products (DEMs and orthophotos, several of each, one of each
 // kind the main one) as records, split out of useReconstructionStore: renaming,
@@ -168,7 +169,7 @@ export function createProducts({
     if (!product) return false
     const blocker = visible ? productMapBlocker(product) : null
     if (blocker) {
-      log(`Map: ${blocker}`, 'warn', 'Products')
+      log(`Map: ${render(blocker)}`, 'warn', 'Products')
       return false
     }
     const prev = productLayers.value[id] ?? { visible: false, opacity: 1 }

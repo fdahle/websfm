@@ -32,12 +32,14 @@ export function vectorSetToKml(set, { toLonLat }) {
           `</Polygon></Placemark>`,
       )
     }
-    for (const path of fp.lines ?? []) {
-      const name = fp.level != null ? `<name>${esc(fp.level)}</name>` : ''
-      placemarks.push(
-        `<Placemark>${name}<LineString><coordinates>${coords(path)}</coordinates></LineString></Placemark>`,
-      )
-    }
+    if (!fp.lines?.length) continue
+    const name = fp.level != null ? `<name>${esc(fp.level)}</name>` : fp.name ? `<name>${esc(fp.name)}</name>` : ''
+    const line = (path) => `<LineString><coordinates>${coords(path)}</coordinates></LineString>`
+    // An imported line keeps its parts together, as GeoJSON's MultiLineString; contour
+    // pieces are placemarks of their own, as the GeoJSON export writes them.
+    if (set?.source === 'imported' && fp.lines.length > 1)
+      placemarks.push(`<Placemark>${name}<MultiGeometry>${fp.lines.map(line).join('')}</MultiGeometry></Placemark>`)
+    else for (const path of fp.lines) placemarks.push(`<Placemark>${name}${line(path)}</Placemark>`)
   }
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +

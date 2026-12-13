@@ -11,7 +11,7 @@ import { DEPTHMAP_DEFAULTS } from '../defaults.user.js'
 import { levelPerturbStarts } from './refineSchedule.js'
 import { cameraCenter, triangulationAngle, toScaledPx } from '../sfm/geometry.js'
 import { relativePose, project } from './denseGeometry.js'
-import { numOpt, boolOpt } from './denseOptions.js'
+import { numOpt, boolOpt, DENSE_KNOB_RANGES } from './denseOptions.js'
 import { projectDensePeakBytes, workingPixels, streamedRetainedMaps, depthMapsUnsavedFor } from './memBudget.js'
 import { filterSettings } from './geomFilter.js'
 import { buildPlanarPrior, planarSupport, drawPlanarPrior } from './planarPrior.js'
@@ -327,12 +327,13 @@ export async function depthMapForImage(
   const window = numOpt(settings.window, DEPTHMAP_DEFAULTS.window, { int: true, min: 1 })
   const iterations = numOpt(settings.iterations, DEPTHMAP_DEFAULTS.iterations, { int: true, min: 1 })
   const bestK = numOpt(settings.bestK, 3, { int: true, min: 1 })
-  const coarseLong = numOpt(settings.coarseLong, DENSE_TUNING.coarseLong, { int: true, min: 1 })
+  const coarseLong = numOpt(settings.coarseLong, DENSE_TUNING.coarseLong, DENSE_KNOB_RANGES.coarseLong)
   // Bilateral-weighted NCC (mvs.rs Bilateral): σc in grey levels (0 = plain NCC), σs in
   // px, by default the window radius (COLMAP's). The same at every pyramid level.
-  const sigmaColor = numOpt(settings.bilateralSigmaColor, DENSE_TUNING.bilateralSigmaColor, { min: 0 })
+  const R = DENSE_KNOB_RANGES
+  const sigmaColor = numOpt(settings.bilateralSigmaColor, DENSE_TUNING.bilateralSigmaColor, R.bilateralSigmaColor)
   // Every other window row and column (mvs.rs Patch) when 2.
-  const windowStep = numOpt(settings.windowStep, DENSE_TUNING.windowStep, { int: true, min: 1, max: 2 })
+  const windowStep = numOpt(settings.windowStep, DENSE_TUNING.windowStep, DENSE_KNOB_RANGES.windowStep)
   const sigmaSpatial = numOpt(settings.bilateralSigmaSpatial, Math.min(5, Math.max(1, window)), { positive: true })
   const refCamScaled = { R: ref.cam.R, t: ref.cam.t, K: ref.K }
   // Depth range is view-space (resolution-invariant): derive it once from the
@@ -457,7 +458,7 @@ export async function depthMapForImage(
     const L = levels[levels.length - 1]
     const ppOpts = {
       grid: DENSE_TUNING.priorGrid,
-      maxCost: numOpt(settings.priorMaxCost, DENSE_TUNING.priorMaxCost, { positive: true }),
+      maxCost: numOpt(settings.priorMaxCost, DENSE_TUNING.priorMaxCost, DENSE_KNOB_RANGES.priorMaxCost),
     }
     // A tiled level triangulates the support points of the whole map once and draws the
     // prior (16 B a pixel) tile by tile, so each tile gets the prior the whole map would.
@@ -487,7 +488,7 @@ export async function depthMapForImage(
       priorSigD: (depthMax - depthMin) / 64,
       priorSigN: (DENSE_TUNING.priorSigNDeg * Math.PI) / 180,
       window,
-      iterations: numOpt(settings.priorIterations, DENSE_TUNING.priorIterations, { int: true, min: 1 }),
+      iterations: numOpt(settings.priorIterations, DENSE_TUNING.priorIterations, DENSE_KNOB_RANGES.priorIterations),
       bestK,
       seed: (baseSeed ^ 0x2545f491) >>> 0,
       perturbStart: DENSE_TUNING.priorPerturbStart,
@@ -607,7 +608,11 @@ export async function geomDepthMapForImage(
     const { R, t } = relativePose(ref.cam, s.cam)
     return { gray: s.gray, w: s.w, h: s.h, K: s.K, R, t, mask: s.mask ?? null }
   })
-  const sigmaColor = numOpt(settings.bilateralSigmaColor, DENSE_TUNING.bilateralSigmaColor, { min: 0 })
+  const sigmaColor = numOpt(
+    settings.bilateralSigmaColor,
+    DENSE_TUNING.bilateralSigmaColor,
+    DENSE_KNOB_RANGES.bilateralSigmaColor,
+  )
   const L = { gray: ref.gray, w: ref.width, h: ref.height, K: ref.K, srcs }
   const dm = await kernelOnLevel(
     computeDepthMapFn,
@@ -628,7 +633,7 @@ export async function geomDepthMapForImage(
       sigmaSpatial: numOpt(settings.bilateralSigmaSpatial, Math.min(5, Math.max(1, window)), { positive: true }),
       sigmaColor,
       viewSelection: settings.viewSelection === 'acmh' ? 'acmh' : 'bestk',
-      windowStep: numOpt(settings.windowStep, DENSE_TUNING.windowStep, { int: true, min: 1, max: 2 }),
+      windowStep: numOpt(settings.windowStep, DENSE_TUNING.windowStep, DENSE_KNOB_RANGES.windowStep),
       threads: numOpt(settings.threads, 0, { int: true, min: 0 }),
     },
     tilingOf(settings, window, depthMin, depthMax),
@@ -944,14 +949,14 @@ export function depthMapSettings(settings = {}) {
     quality: Object.hasOwn(QUALITY_FRACTION, settings.quality) ? settings.quality : DEPTHMAP_DEFAULTS.quality,
     maxDim: numOpt(settings.maxDim, 800, { int: true, min: 1 }),
     maxSources: numOpt(settings.maxSources, DEPTHMAP_DEFAULTS.maxSources, { int: true, min: 1 }),
-    minAngleDeg: numOpt(settings.minAngleDeg, DENSE_TUNING.minAngleDeg, { min: 0, max: 90 }),
+    minAngleDeg: numOpt(settings.minAngleDeg, DENSE_TUNING.minAngleDeg, DENSE_KNOB_RANGES.minAngleDeg),
     window: numOpt(settings.window, DEPTHMAP_DEFAULTS.window, { int: true, min: 1 }),
     iterations: numOpt(settings.iterations, DEPTHMAP_DEFAULTS.iterations, { int: true, min: 1 }),
     bestK: numOpt(settings.bestK, null, { int: true, min: 1 }),
     speckleFilter: boolOpt(settings.speckleFilter, DEPTHMAP_DEFAULTS.speckleFilter),
     filterRadius: numOpt(settings.filterRadius, 1, { int: true, min: 1 }),
     filterRelTol: numOpt(settings.filterRelTol, DEPTHMAP_DEFAULTS.filterRelTol / 100, { positive: true }),
-    coarseLong: numOpt(settings.coarseLong, DENSE_TUNING.coarseLong, { int: true, min: 1 }),
+    coarseLong: numOpt(settings.coarseLong, DENSE_TUNING.coarseLong, DENSE_KNOB_RANGES.coarseLong),
     geomConsistency: boolOpt(settings.geomConsistency, DEPTHMAP_DEFAULTS.geomConsistency),
     ...filterSettings(settings),
     streamMaps: boolOpt(settings.streamMaps, false),

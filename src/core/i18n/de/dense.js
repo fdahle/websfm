@@ -54,7 +54,7 @@ export default {
     },
     removeIsolated: {
       label: 'Isolierte Punkte entfernen',
-      hint: 'Einzelne, schwach gestützte Zellen mit zu wenigen Nachbarn verwerfen (Ausreißer der Fusion).',
+      hint: 'Einzelne, schwach gestützte Zellen mit zu wenigen Nachbarn verwerfen (Outlier der Fusion).',
     },
   },
   effect: {

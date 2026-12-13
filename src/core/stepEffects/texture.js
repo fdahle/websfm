@@ -2,10 +2,10 @@
 // one-line effects under its numbered steps, in the order core/products/texture/
 // texture.js runs them — visibility, view selection, charts and packing, then the
 // bake with its colour levelling. Messages from core/i18n/<lang>/textureMesh.js.
-import { msg } from '../i18n/msg.js'
+import { scoped } from '../i18n/msg.js'
 
-const E = (key, params) => msg(`textureMesh.effect.${key}`, params)
-const S = (key, params) => msg(`textureMesh.short.${key}`, params)
+const E = scoped('textureMesh.effect')
+const S = scoped('textureMesh.short')
 const SCALE = { 1: 'native', 0.5: 'half', 0.25: 'quarter' }
 const scale = (s) => ({ scale: SCALE[s.maxScale] ?? 'other', factor: s.maxScale })
 

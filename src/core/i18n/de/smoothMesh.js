@@ -2,7 +2,6 @@
 export default {
   title: 'Mesh glätten',
   mesh: 'Mesh',
-  sourceHint: 'Das Ergebnis ist ein neues Mesh; dieses bleibt unverändert.',
   resultName: '{name} (geglättet)',
   step: { smooth: 'Glätten' },
   field: {
@@ -19,7 +18,6 @@ export default {
   },
   run: 'Glätten',
   disabled: {
-    noSource: 'Noch kein Mesh: Erstellen Sie eines mit Rekonstruktion ▸ Mesh, oder importieren Sie eines',
     invalid:
       'Braucht mindestens 1 Durchgang, ein Glättungsgewicht über 0 und einen Schrumpfausgleich unter minus diesem Gewicht',
   },

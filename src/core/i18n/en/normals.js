@@ -23,7 +23,6 @@ export default {
   },
   run: 'Estimate',
   disabled: {
-    noSource: 'No dense cloud yet: build one with Reconstruct ▸ Dense Model, or import one',
     k: 'Use at least 6 neighbours',
   },
   effect: {

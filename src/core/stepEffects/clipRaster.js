@@ -1,9 +1,9 @@
 // What each step of Clip to Polygon does (ClipRasterModal.vue): the polygon, then the
 // clipped GeoTIFF (core/products/rasterClip.js). Messages from
 // core/i18n/<lang>/clipRaster.js.
-import { msg } from '../i18n/msg.js'
+import { scoped } from '../i18n/msg.js'
 
-const E = (key, params) => msg(`clipRaster.effect.${key}`, params)
+const E = scoped('clipRaster.effect')
 
 // project: { product ('dem' | 'ortho'), mode ('measurement' | 'file'), measurement
 //   (its name, or null), polygons (count) }

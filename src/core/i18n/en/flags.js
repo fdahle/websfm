@@ -53,6 +53,9 @@ export default {
     text: 'Enter a value',
     list: 'Enter a JSON list such as {example}',
     refused: 'Refused: {reason}',
+    between: 'Enter {whole, select, yes {a whole number} other {a number}} from {min, number} to {max, number}',
+    atLeast: 'Enter {whole, select, yes {a whole number} other {a number}} of {min, number} or more',
+    positive: 'Enter a number above 0',
   },
   marker: {
     label: '{n, plural, one {# flag changed} other {# flags changed}}',

@@ -27,6 +27,24 @@ describe('normalizeSettings', () => {
     expect(normalizeSettings({ iterations: NaN }, defaults).settings.iterations).toBe(3)
     expect(normalizeSettings(null, defaults).settings).toEqual(defaults)
   })
+
+  it('drops a choice the dialog no longer offers, and keeps one it does', () => {
+    const choices = { quality: ['low', 'medium', 'high'], methods: ['sor', 'voxel'], maxDim: [1200, 2400] }
+    const { settings, dropped } = normalizeSettings(
+      { quality: 'ultra', methods: ['sor', 'radius'], maxDim: null },
+      defaults,
+      choices,
+    )
+    expect(settings.quality).toBe('medium')
+    expect(settings.methods).toEqual(['sor'])
+    // Auto (null) is not an option to check.
+    expect(settings.maxDim).toBeNull()
+    expect(dropped.sort()).toEqual(['methods', 'quality'])
+    expect(normalizeSettings({ quality: 'high' }, defaults, choices).settings.quality).toBe('high')
+    // A per-detector key ('sift.maxDim') is checked by its last part.
+    const det = normalizeSettings({ 'sift.mode': 'b' }, { 'sift.mode': 'a' }, { mode: ['a'] })
+    expect(det.dropped).toEqual(['sift.mode'])
+  })
 })
 
 describe('changedSettings', () => {

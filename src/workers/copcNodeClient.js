@@ -1,6 +1,7 @@
 // Client for workers/copcNode.worker.js: the 3D view's COPC node reads, off the main
 // thread. Two lazily spawned workers, round robin (the view keeps a few loads in
 // flight). A worker crash rejects what it held; the next request spawns a fresh one.
+import { userError } from '../core/i18n/msg.js'
 
 const POOL = 2
 const workers = new Array(POOL).fill(null)
@@ -11,12 +12,12 @@ const pending = new Map()
 function spawn(slot) {
   const w = new Worker(new URL('./copcNode.worker.js', import.meta.url), { type: 'module', name: 'copc-node' })
   w.onmessage = (e) => {
-    const { id, ok, result, error } = e.data
+    const { id, ok, result, error, errorMsg } = e.data
     const entry = pending.get(id)
     if (!entry) return
     pending.delete(id)
     if (ok) entry.resolve(result)
-    else entry.reject(new Error(error))
+    else entry.reject(errorMsg ? userError(errorMsg) : new Error(error))
   }
   w.onerror = (e) => {
     const err = new Error(e.message || 'COPC node worker error')

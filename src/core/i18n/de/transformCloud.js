@@ -27,8 +27,6 @@ export default {
       '16 oder 12 Zahlen, getrennt durch Leerzeichen, Kommas oder Zeilenumbrüche, z. B. aus CloudCompare eingefügt.',
   },
   run: 'Transformieren',
-  noCloud:
-    'Noch keine Dense-Punktwolke: Erstellen Sie eine mit Rekonstruktion ▸ Dense-Modell oder importieren Sie eine',
   matrixError: {
     notNumber: '„{tok}“ ist keine lesbare Zahl.',
     count: '16 Zahlen (4×4) oder 12 Zahlen (3×4) erwartet, {n, number} gefunden.',

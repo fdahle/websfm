@@ -2,7 +2,7 @@
 export default {
   title: 'Überlappung reduzieren',
   intro:
-    'Deaktiviert die Fotos des Hauptmodells, die die Depth Maps nicht brauchen, und behält genug, um jeden Teil der Oberfläche zu sehen. Ihre Features, Matches und Posen bleiben; <strong>Aktivieren</strong> in der Bildliste holt jedes zurück.',
+    'Deaktiviert die Fotos des Hauptmodells, die die Tiefenkarten nicht brauchen, und behält genug, um jeden Teil der Oberfläche zu sehen. Ihre Features, Matches und Posen bleiben; <strong>Aktivieren</strong> in der Bildliste holt jedes zurück.',
   step: { visibility: 'Welche Fotos jeden Punkt sehen', coverage: 'Behaltene Fotos je Punkt' },
   field: { maxAngle: { label: 'Blickwinkel' }, coverage: { label: 'Fotos je Punkt' } },
   run: '{n, plural, =0 {Fotos deaktivieren} one {# Foto deaktivieren} other {# Fotos deaktivieren}}',

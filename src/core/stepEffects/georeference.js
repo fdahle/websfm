@@ -2,9 +2,9 @@
 // the reconstruction with GCPs, hold it to a reference DEM (demHold.js), or only fit
 // a similarity into the project CRS (stores/reconstruction/georeferencing.js). Messages
 // from core/i18n/<lang>/georeference.js.
-import { msg } from '../i18n/msg.js'
+import { msg, scoped } from '../i18n/msg.js'
 
-const G = (key, params) => msg(`georeference.${key}`, params)
+const G = scoped('georeference')
 
 // project: { crs (code), crsName, geographic (the CRS is in degrees), hasMatches,
 //   gcps (enabled control with X, Y, Z and an accuracy), poses (camera positions),

@@ -1,4 +1,5 @@
-import { msg, render } from '../core/i18n/index.js'
+import { render } from '../core/i18n/index.js'
+import { scoped } from '../core/i18n/msg.js'
 import { linearCrsUnit } from '../core/crs.js'
 import { shiftRange } from '../core/verticalDatum.js'
 import { ordinal } from '../core/textFormat.js'
@@ -47,7 +48,7 @@ import {
 
 // The DEM comparison's words (quality.demRef.*): the Products section shows them in the
 // user's language; the exported report renders them in English (renderTile).
-const Q = (key, params) => msg(`quality.demRef.${key}`, params)
+const Q = scoped('quality.demRef')
 // The health rows with their label and hint as text, in English: the digest is a bug report.
 const renderHealthRows = (rows) =>
   rows.map((r) => ({ ...r, label: render(r.label), hint: r.hint == null ? r.hint : render(r.hint) }))
@@ -453,11 +454,11 @@ export function useQualityReport() {
       title: 'Sparse reconstruction',
       tiles: [
         { label: 'Registered', value: `${cameras.value.size} / ${imagesStore.images.length}` },
-        { label: 'Points', value: points.value.length.toLocaleString() },
+        { label: 'Points', value: points.value.length.toLocaleString('en') },
         { label: 'Reproj median', value: f2(d.median), unit: 'px' },
         { label: 'Reproj P95', value: f2(d.p95), unit: 'px' },
         { label: 'Reproj max', value: f2(d.max), unit: 'px' },
-        { label: 'Observations', value: (d.n ?? 0).toLocaleString() },
+        { label: 'Observations', value: (d.n ?? 0).toLocaleString('en') },
       ],
       columns: [
         { key: 'name', label: 'Image' },

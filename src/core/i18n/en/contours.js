@@ -28,7 +28,6 @@ export default {
   },
   run: 'Create contours',
   disabled: {
-    noDem: 'Build a DEM first (Reconstruct ▸ DEM)',
     tooMany: 'That interval gives too many levels: use a larger one',
     none: 'No contour level falls inside the DEM’s heights: use a smaller interval',
   },

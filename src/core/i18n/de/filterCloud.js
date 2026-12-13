@@ -13,7 +13,6 @@ export default {
   run: 'Filtern',
   resultName: '{name} (gefiltert)',
   disabled: {
-    noCloud: 'Noch keine dichte Punktwolke: mit Rekonstruktion ▸ Dense-Modell erstellen oder eine importieren',
     noFilter: 'Mindestens einen Filter einschalten',
   },
   preset: {
