@@ -21,7 +21,8 @@ import {
 import { END_TARGET, GATE_METRIC_BY_ID, formatGateNumber, gateDefaults } from '../../../core/workflowGate.js'
 import { parseWorkflowRecipe, workflowRecipeText } from '../../../core/workflowRecipe.js'
 import { dialogPresets, loadDialogPresets } from '../../../composables/dialogPresets.js'
-import { t } from '../../../composables/useI18n.js'
+import { t, tOr, tx } from '../../../composables/useI18n.js'
+import I18nText from '../../I18nText.vue'
 
 const props = defineProps({
   workflows: { type: Array, default: () => [] },
@@ -66,10 +67,33 @@ const inspectorFields = computed(() => {
 })
 const checks = computed(() => (workflow.value ? workflowPreflight(workflow.value, props.state) : []))
 const errors = computed(() => checks.value.filter((x) => x.level === 'error'))
+// The first dependency problem, and how many more, for the Run buttons' tooltip.
+const errorsTitle = computed(() => {
+  const first = tx(errors.value[0]?.message)
+  const more = errors.value.length - 1
+  return more > 0 ? t('workflowBuilder.footer.more', { message: first, n: more }) : first
+})
+// Names in the user's language, by id; the core table's English where the catalogue has none.
+const blockLabel = (type) => tOr(`workflowBuilder.block.${type}`, WORKFLOW_BLOCK_BY_ID.get(type)?.label ?? type)
+const categoryLabel = (c) => tOr(`workflowBuilder.category.${c.toLowerCase().replace(/[^a-z]/g, '')}`, c)
+const fieldLabel = (type, field) =>
+  tOr(`workflowBuilder.fieldIn.${type}.${field.key}`, tOr(`workflowBuilder.field.${field.key}`, field.label))
+const unitLabel = (unit) => (unit === 'CRS units' ? t('workflowBuilder.crsUnits') : unit)
+const metricLabel = (id) => tOr(`workflowBuilder.metric.${id}`, GATE_METRIC_BY_ID.get(id)?.label ?? id)
+function optionText(field, option) {
+  const value = optionValue(option)
+  if (field.key === 'metric') {
+    const unit = GATE_METRIC_BY_ID.get(value)?.unit
+    return unit ? `${metricLabel(value)} (${unitLabel(unit)})` : metricLabel(value)
+  }
+  if (field.key === 'onFail') return tOr(`workflowBuilder.failAction.${value}`, optionLabel(option))
+  return typeof value === 'string' ? tOr(`workflowBuilder.opt.${value}`, optionLabel(option)) : optionLabel(option)
+}
 const visiblePalette = computed(() =>
   WORKFLOW_BLOCKS.filter((b) => {
     const q = paletteSearch.value.trim().toLowerCase()
-    return !q || b.label.toLowerCase().includes(q) || b.category.toLowerCase().includes(q)
+    if (!q) return true
+    return [b.label, b.category, blockLabel(b.id), categoryLabel(b.category)].some((s) => s.toLowerCase().includes(q))
   }),
 )
 const recipeText = computed(() => (workflow.value ? workflowRecipeText(workflow.value) : ''))
@@ -116,9 +140,9 @@ function applyRecipe() {
 // Removing a saved template cannot be undone: ask, as Settings asks for a preset.
 async function removeTemplate(item) {
   const ok = await confirmDialog({
-    title: 'Remove template?',
-    message: `Remove the workflow template “${item.name}”? Workflows made from it are not affected.`,
-    confirmLabel: 'Remove',
+    title: t('workflowBuilder.confirm.removeTemplate'),
+    message: t('workflowBuilder.confirm.removeTemplateMessage', { name: item.name }),
+    confirmLabel: t('workflowBuilder.confirm.remove'),
   })
   if (ok) emit('remove-template', item.id)
 }
@@ -197,7 +221,9 @@ function renameBlock(raw) {
   const name = raw.trim()
   const taken = workflow.value.blocks.some((b) => b.id !== activeBlock.value.id && b.name === name)
   if (name && (!BLOCK_NAME_RE.test(name) || name === END_TARGET || taken)) {
-    nameError.value = taken ? `Another block is named “${name}”.` : 'Use letters, digits, - and _ (not “end”).'
+    nameError.value = taken
+      ? t('workflowBuilder.inspector.nameTaken', { name })
+      : t('workflowBuilder.inspector.nameInvalid')
     return
   }
   nameError.value = ''
@@ -236,36 +262,36 @@ function setTarget(key, value) {
   patchWorkflow({ blocks })
 }
 function blockTitle(block) {
-  const label = WORKFLOW_BLOCK_BY_ID.get(block.type)?.label ?? block.type
+  const label = blockLabel(block.type)
   return block.name ? `${label} · ${block.name}` : label
 }
 // The jumps drawn on the lane: on the jumping block, and as an incoming mark on the
 // target, so a branch reads in both directions.
 function jumpsOf(block) {
   return blockTargets(block)
-    .filter((t) => t.target)
-    .map((t) => ({
-      ...t,
-      text: `${t.role === 'goto' ? '→' : t.role === 'pass' ? 'pass →' : 'fail →'} ${t.target}`,
+    .filter((jump) => jump.target)
+    .map((jump) => ({
+      ...jump,
+      text: t('workflowBuilder.jump.to', { role: jump.role, target: jump.target }),
     }))
 }
 const incoming = computed(() => {
   const map = new Map()
   for (const b of workflow.value?.blocks ?? []) {
-    for (const t of jumpsOf(b)) {
-      if (t.target === END_TARGET) continue
-      const from = `${t.role === 'goto' ? 'from' : `${t.role} of`} ${b.name || WORKFLOW_BLOCK_BY_ID.get(b.type)?.label}`
-      map.set(t.target, [...(map.get(t.target) ?? []), from])
+    for (const jump of jumpsOf(b)) {
+      if (jump.target === END_TARGET) continue
+      const from = t('workflowBuilder.jump.from', { role: jump.role, name: b.name || blockLabel(b.type) })
+      map.set(jump.target, [...(map.get(jump.target) ?? []), from])
     }
   }
   return map
 })
 const blockIntro = computed(() => {
   const spec = activeSpec.value
-  if (activeBlock.value?.type === 'gate') return 'Measures a Quality Report metric and decides how the run continues.'
-  if (activeBlock.value?.type === 'goto') return 'Continues the run at a block further down, or ends it.'
-  if (spec?.tool) return `Runs automatically on the ${spec.tool.kind} the previous step made, and adds a new one.`
-  return spec?.automated ? 'Runs automatically.' : 'Opens the existing command and waits for you to finish.'
+  if (activeBlock.value?.type === 'gate') return t('workflowBuilder.inspector.introGate')
+  if (activeBlock.value?.type === 'goto') return t('workflowBuilder.inspector.introGoto')
+  if (spec?.tool) return t('workflowBuilder.inspector.introTool', { kind: spec.tool.kind })
+  return t(`workflowBuilder.inspector.${spec?.automated ? 'introAuto' : 'introPause'}`)
 })
 function fieldDefault(field) {
   if (field.key === 'threshold' && activeBlock.value?.type === 'gate')
@@ -283,18 +309,18 @@ async function removeBlock(id) {
   const block = workflow.value.blocks.find((b) => b.id === id)
   if (!block) return
   const ok = await confirmDialog({
-    title: 'Remove block?',
-    message: `Remove “${blockTitle(block)}” and its settings from this workflow?`,
-    confirmLabel: 'Remove',
+    title: t('workflowBuilder.confirm.removeBlock'),
+    message: t('workflowBuilder.confirm.removeBlockMessage', { name: blockTitle(block) }),
+    confirmLabel: t('workflowBuilder.confirm.remove'),
   })
   if (ok) patchWorkflow({ blocks: workflow.value.blocks.filter((b) => b.id !== id) })
 }
 async function removeWorkflow() {
   const wf = workflow.value
   const ok = await confirmDialog({
-    title: 'Delete workflow?',
-    message: `Delete the workflow “${wf.name}” with its ${wf.blocks.length} blocks? This cannot be undone.`,
-    confirmLabel: 'Delete',
+    title: t('workflowBuilder.confirm.deleteWorkflow'),
+    message: t('workflowBuilder.confirm.deleteWorkflowMessage', { name: wf.name, n: wf.blocks.length }),
+    confirmLabel: t('workflowBuilder.confirm.delete'),
   })
   if (ok) emit('remove-workflow', wf.id)
 }
@@ -337,30 +363,35 @@ function summary(block) {
   if (block.type === 'gate') {
     const s = block.settings
     const m = GATE_METRIC_BY_ID.get(s.metric)
-    const fail = s.onFail === 'branch' ? `go to ${s.failTarget || '?'}` : s.onFail
-    return `${m?.label ?? s.metric} ${s.op} ${formatGateNumber(s.threshold)}${m?.unit ? ` ${m.unit}` : ''} · else ${fail}`
+    const fail =
+      s.onFail === 'branch'
+        ? t('workflowBuilder.summary.failGo', { target: s.failTarget || '?' })
+        : t('workflowBuilder.summary.fail', { action: s.onFail })
+    const value = `${formatGateNumber(s.threshold)}${m?.unit ? ` ${unitLabel(m.unit)}` : ''}`
+    return t('workflowBuilder.summary.gate', { metric: metricLabel(s.metric), op: s.op, value, fail })
   }
-  if (block.type === 'goto') return `Continue at ${block.settings.target || '?'}`
+  if (block.type === 'goto') return t('workflowBuilder.summary.continueAt', { target: block.settings.target || '?' })
   const fields = spec?.fields?.slice(0, workflow.value.displayLevel === 'guided' ? 2 : 4) ?? []
-  const values = fields.map((f) => `${f.label}: ${formatValue(block.settings[f.key])}`)
-  return values.join(' · ') || (spec?.automated ? 'Default settings' : 'Pauses for user input')
+  const values = fields.map((f) => `${fieldLabel(block.type, f)}: ${formatValue(block.settings[f.key])}`)
+  return values.join(' · ') || t(`workflowBuilder.summary.${spec?.automated ? 'defaults' : 'pauses'}`)
 }
 function plannedStatus(block) {
   const spec = WORKFLOW_BLOCK_BY_ID.get(block.type)
-  if (!block.enabled) return 'Disabled'
-  if (block.type === 'gate') return 'Check'
-  if (block.type === 'goto') return 'Jump'
-  if (!spec?.automated) return 'Pause'
-  if (!blockOutputValid(block.type, props.state)) return 'Run'
+  const status = (id) => t(`workflowBuilder.planned.${id}`)
+  if (!block.enabled) return status('disabled')
+  if (block.type === 'gate') return status('check')
+  if (block.type === 'goto') return status('jump')
+  if (!spec?.automated) return status('pause')
+  if (!blockOutputValid(block.type, props.state)) return status('run')
   const reuse = block.reusePolicy === 'inherit' ? workflow.value.defaults.reusePolicy : block.reusePolicy
-  return reuse === 'valid' ? 'Reuse' : reuse === 'ask' ? 'Ask' : 'Rerun'
+  return status(reuse === 'valid' ? 'reuse' : reuse === 'ask' ? 'ask' : 'rerun')
 }
 function formatValue(value) {
-  if (value === true) return 'On'
-  if (value === false) return 'Off'
-  if (Array.isArray(value)) return value.join(', ') || 'None'
-  if (value == null || value === '') return 'Auto'
-  return String(value)
+  if (value === true) return t('workflowBuilder.value.on')
+  if (value === false) return t('workflowBuilder.value.off')
+  if (Array.isArray(value)) return value.join(', ') || t('workflowBuilder.value.none')
+  if (value == null || value === '') return t('workflowBuilder.value.auto')
+  return typeof value === 'string' ? tOr(`workflowBuilder.opt.${value}`, value) : String(value)
 }
 async function copyRecipe() {
   await navigator.clipboard?.writeText(recipeDraft.value)
@@ -370,7 +401,8 @@ function gateSummary(run) {
   return (run.gates ?? [])
     .map((g) => {
       const m = GATE_METRIC_BY_ID.get(g.metric)
-      return `${m?.label ?? g.metric} ${formatGateNumber(g.value)}${m?.unit ? ` ${m.unit}` : ''}: ${g.outcome}`
+      const value = `${formatGateNumber(g.value)}${m?.unit ? ` ${unitLabel(m.unit)}` : ''}`
+      return `${metricLabel(g.metric)} ${value}: ${t('workflowBuilder.gateOutcome', { outcome: g.outcome })}`
     })
     .join(' · ')
 }
@@ -378,8 +410,8 @@ function gateSummary(run) {
 
 <template>
   <ModalShell
-    title="Workflow Builder"
-    aria-label="Workflow Builder"
+    :title="t('workflowBuilder.title')"
+    :aria-label="t('workflowBuilder.title')"
     width="1380px"
     height="860px"
     flush
@@ -390,22 +422,22 @@ function gateSummary(run) {
     <div v-if="workflow" class="builder">
       <header class="builder-toolbar">
         <label class="workflow-identity">
-          <span class="field-label">Workflow name</span>
+          <span class="field-label">{{ t('workflowBuilder.name') }}</span>
           <input
             class="field-input workflow-name"
             :value="workflow.name"
             :disabled="running"
-            :title="running ? 'Wait for the workflow run to finish' : null"
+            :title="running ? t('workflowBuilder.waitForRun') : null"
             @change="patchWorkflow({ name: $event.target.value })"
           />
         </label>
         <label v-if="workflows.length > 1" class="workflow-switcher">
-          <span class="field-label">Switch workflow</span>
+          <span class="field-label">{{ t('workflowBuilder.switch') }}</span>
           <select
             class="field-input field-select"
             :value="workflow.id"
             :disabled="running"
-            :title="running ? 'Wait for the workflow run to finish' : null"
+            :title="running ? t('workflowBuilder.waitForRun') : null"
             @change="switchWorkflow($event.target)"
           >
             <option v-for="item in workflows" :key="item.id" :value="item.id">{{ item.name }}</option>
@@ -416,28 +448,28 @@ function gateSummary(run) {
             type="button"
             class="btn btn-compact"
             :disabled="running"
-            :title="running ? 'Wait for the workflow run to finish' : null"
+            :title="running ? t('workflowBuilder.waitForRun') : null"
             @click="leaveWorkflow(() => emit('add-workflow'))"
           >
-            New
+            {{ t('workflowBuilder.new') }}
           </button>
           <button
             type="button"
             class="btn btn-compact"
             :disabled="running"
-            :title="running ? 'Wait for the workflow run to finish' : null"
+            :title="running ? t('workflowBuilder.waitForRun') : null"
             @click="leaveWorkflow(() => emit('duplicate-workflow', workflow.id))"
           >
-            Duplicate
+            {{ t('workflowBuilder.duplicate') }}
           </button>
           <button
             type="button"
             class="btn btn-compact"
             :disabled="running"
-            :title="running ? 'Wait for the workflow run to finish' : null"
+            :title="running ? t('workflowBuilder.waitForRun') : null"
             @click="emit('save-template', workflow.id)"
           >
-            Save template
+            {{ t('workflowBuilder.saveTemplate') }}
           </button>
         </div>
         <button
@@ -445,120 +477,121 @@ function gateSummary(run) {
           class="btn btn-compact danger-quiet"
           :disabled="workflows.length < 2 || running"
           :title="
-            running
-              ? 'Wait for the workflow run to finish'
-              : workflows.length < 2
-                ? 'The project keeps at least one workflow'
-                : null
+            running ? t('workflowBuilder.waitForRun') : workflows.length < 2 ? t('workflowBuilder.keepOne') : null
           "
           @click="removeWorkflow"
         >
-          Delete
+          {{ t('workflowBuilder.delete') }}
         </button>
         <span class="toolbar-spacer"></span>
         <label class="detail-select">
-          <span class="field-label">Settings</span>
+          <span class="field-label">{{ t('workflowBuilder.settings') }}</span>
           <select
             class="field-input"
             :value="workflow.displayLevel"
             :disabled="running"
-            :title="running ? 'Wait for the workflow run to finish' : null"
-            aria-label="Settings detail"
+            :title="running ? t('workflowBuilder.waitForRun') : null"
+            :aria-label="t('workflowBuilder.settingsAria')"
             @change="patchWorkflow({ displayLevel: $event.target.value })"
           >
-            <option value="guided">Guided</option>
-            <option value="standard">Standard</option>
-            <option value="expert">Expert</option>
+            <option value="guided">{{ t('workflowBuilder.level.guided') }}</option>
+            <option value="standard">{{ t('workflowBuilder.level.standard') }}</option>
+            <option value="expert">{{ t('workflowBuilder.level.expert') }}</option>
           </select>
         </label>
-        <div class="seg-row view-switcher" aria-label="Builder view">
+        <div class="seg-row view-switcher" :aria-label="t('workflowBuilder.viewAria')">
           <button type="button" class="seg-btn" :class="{ active: view === 'visual' }" @click="view = 'visual'">
-            Blocks
+            {{ t('workflowBuilder.view.visual') }}
           </button>
           <button type="button" class="seg-btn" :class="{ active: view === 'recipe' }" @click="view = 'recipe'">
-            Recipe
+            {{ t('workflowBuilder.view.recipe') }}
           </button>
         </div>
       </header>
 
       <div v-if="view === 'recipe'" class="recipe-pane">
-        <span class="field-hint"
-          >One block per line, top to bottom. Edit the text and choose <strong>Apply recipe</strong> to rebuild the
-          blocks.</span
-        >
+        <span class="field-hint"><I18nText k="workflowBuilder.recipe.hint" /></span>
         <textarea
           class="field-input"
-          aria-label="Recipe text"
+          :aria-label="t('workflowBuilder.recipe.aria')"
           :value="recipeDraft"
           :readonly="running"
           spellcheck="false"
           @input="editRecipe($event.target.value)"
         ></textarea>
         <ul v-if="recipeErrors.length" class="recipe-errors" role="alert">
-          <li v-for="(item, index) in recipeErrors" :key="index">Line {{ item.line }}: {{ item.message }}</li>
+          <li v-for="(item, index) in recipeErrors" :key="index">
+            {{ t('workflowBuilder.recipe.line', { line: item.line, message: tx(item.message) }) }}
+          </li>
         </ul>
         <div class="recipe-actions">
-          <span v-if="recipeDirty" class="field-hint">Edited — not applied yet.</span>
-          <button type="button" class="btn" @click="copyRecipe">Copy recipe</button>
+          <span v-if="recipeDirty" class="field-hint">{{ t('workflowBuilder.recipe.edited') }}</span>
+          <button type="button" class="btn" @click="copyRecipe">{{ t('workflowBuilder.recipe.copy') }}</button>
           <button
             type="button"
             class="btn"
             :disabled="!recipeDirty"
-            :title="recipeDirty ? null : 'No changes to the recipe to revert'"
+            :title="recipeDirty ? null : t('workflowBuilder.recipe.revertNone')"
             @click="revertRecipe"
           >
-            Revert
+            {{ t('workflowBuilder.recipe.revert') }}
           </button>
           <button
             type="button"
             class="btn btn-primary"
             :disabled="!recipeDirty || running"
-            :title="running ? 'Wait for the workflow run to finish' : recipeDirty ? null : 'Edit the recipe text first'"
+            :title="
+              running ? t('workflowBuilder.waitForRun') : recipeDirty ? null : t('workflowBuilder.recipe.applyFirst')
+            "
             @click="applyRecipe"
           >
-            Apply recipe
+            {{ t('workflowBuilder.recipe.apply') }}
           </button>
         </div>
       </div>
 
       <div v-else class="builder-grid">
         <aside class="palette">
-          <h3>Blocks</h3>
+          <h3>{{ t('workflowBuilder.palette.title') }}</h3>
           <input
             v-model="paletteSearch"
             class="field-input palette-search"
             type="search"
-            aria-label="Find a command"
-            placeholder="Find a command…"
+            :aria-label="t('workflowBuilder.palette.findAria')"
+            :placeholder="t('workflowBuilder.palette.find')"
           />
-          <p v-if="!visiblePalette.length" class="field-hint">No commands match “{{ paletteSearch }}”.</p>
+          <p v-if="!visiblePalette.length" class="field-hint">
+            {{ t('workflowBuilder.palette.noMatch', { query: paletteSearch }) }}
+          </p>
           <template v-for="category in WORKFLOW_CATEGORIES" :key="category">
             <section v-if="visiblePalette.some((b) => b.category === category)">
-              <h4>{{ category }}</h4>
+              <h4>{{ categoryLabel(category) }}</h4>
               <button
                 v-for="block in visiblePalette.filter((b) => b.category === category)"
                 :key="block.id"
                 type="button"
                 class="block-option"
                 :disabled="running"
-                :title="running ? 'Wait for the workflow run to finish' : null"
+                :title="running ? t('workflowBuilder.waitForRun') : null"
                 @click="addBlock(block.id)"
               >
-                <span>{{ block.label }}</span><small>{{
-                  block.control ? 'Control' : block.automated ? 'Automatic' : 'Interactive'
+                <span>{{ blockLabel(block.id) }}</span><small>{{
+                  t(
+                    `workflowBuilder.palette.${block.control ? 'control' : block.automated ? 'automatic' : 'interactive'}`,
+                  )
                 }}</small>
               </button>
             </section>
           </template>
 
           <section v-if="templates.length" class="templates">
-            <h4>My templates</h4>
+            <h4>{{ t('workflowBuilder.palette.templates') }}</h4>
             <div v-for="item in templates" :key="item.id" class="template-row">
               <button
                 type="button"
                 class="btn template-name"
                 :disabled="running"
-                :title="running ? 'Wait for the workflow run to finish' : null"
+                :title="running ? t('workflowBuilder.waitForRun') : null"
                 @click="emit('apply-template', item.id)"
               >
                 {{ item.name }}
@@ -567,7 +600,7 @@ function gateSummary(run) {
                 type="button"
                 class="btn icon-button"
                 :disabled="running"
-                title="Remove template"
+                :title="t('workflowBuilder.palette.removeTemplate')"
                 @click="removeTemplate(item)"
               >
                 ×
@@ -575,10 +608,10 @@ function gateSummary(run) {
             </div>
           </section>
           <section v-if="runs.length" class="runs">
-            <h4>Recent runs</h4>
+            <h4>{{ t('workflowBuilder.palette.runs') }}</h4>
             <div v-for="run in runs.slice(0, 5)" :key="run.id" class="run-row" :title="gateSummary(run) || undefined">
-              <span>{{ run.workflow?.name || 'Workflow' }}</span>
-              <small :class="run.outcome">{{ run.outcome }}</small>
+              <span>{{ run.workflow?.name || t('workflowBuilder.palette.workflow') }}</span>
+              <small :class="run.outcome">{{ t('workflowBuilder.outcome', { outcome: run.outcome }) }}</small>
               <small v-if="run.gates?.length" class="run-gates">{{ gateSummary(run) }}</small>
             </div>
           </section>
@@ -587,49 +620,49 @@ function gateSummary(run) {
         <main class="workflow-lane">
           <div class="policy-row">
             <label
-              ><span class="field-label">Warnings</span>
+              ><span class="field-label">{{ t('workflowBuilder.policy.warnings') }}</span>
               <select
                 class="field-input field-select"
                 :value="workflow.defaults.warningPolicy"
                 :disabled="running"
-                :title="running ? 'Wait for the workflow run to finish' : null"
+                :title="running ? t('workflowBuilder.waitForRun') : null"
                 @change="patchWorkflow({ defaults: { ...workflow.defaults, warningPolicy: $event.target.value } })"
               >
-                <option value="pause">Pause and ask</option>
-                <option value="continue">Continue</option>
-                <option value="stop">Stop</option>
+                <option value="pause">{{ t('workflowBuilder.policy.pause') }}</option>
+                <option value="continue">{{ t('workflowBuilder.policy.continue') }}</option>
+                <option value="stop">{{ t('workflowBuilder.policy.stop') }}</option>
               </select>
             </label>
             <label
-              ><span class="field-label">Existing output</span>
+              ><span class="field-label">{{ t('workflowBuilder.policy.existing') }}</span>
               <select
                 class="field-input field-select"
                 :value="workflow.defaults.reusePolicy"
                 :disabled="running"
-                :title="running ? 'Wait for the workflow run to finish' : null"
+                :title="running ? t('workflowBuilder.waitForRun') : null"
                 @change="patchWorkflow({ defaults: { ...workflow.defaults, reusePolicy: $event.target.value } })"
               >
-                <option value="valid">Reuse</option>
-                <option value="ask">Ask</option>
-                <option value="rerun">Always rerun</option>
+                <option value="valid">{{ t('workflowBuilder.policy.reuse') }}</option>
+                <option value="ask">{{ t('workflowBuilder.policy.ask') }}</option>
+                <option value="rerun">{{ t('workflowBuilder.policy.rerun') }}</option>
               </select>
             </label>
           </div>
 
           <div v-if="!workflow.blocks.length" class="empty-lane">
-            <h3>Build your workflow</h3>
-            <p>Add commands from the Blocks panel. They run in order from top to bottom.</p>
-            <p>For a sparse model, start with Detect Features, Match Features, then Sparse Model.</p>
+            <h3>{{ t('workflowBuilder.emptyLane.title') }}</h3>
+            <p>{{ t('workflowBuilder.emptyLane.add') }}</p>
+            <p>{{ t('workflowBuilder.emptyLane.start') }}</p>
             <button
               type="button"
               class="btn btn-primary"
               :disabled="running"
-              :title="running ? 'Wait for the workflow run to finish' : null"
+              :title="running ? t('workflowBuilder.waitForRun') : null"
               @click="addBlock('detect-features')"
             >
-              Add Detect Features
+              {{ t('workflowBuilder.emptyLane.addDetect') }}
             </button>
-            <p class="field-hint">Import your images before running. You can configure the workflow now.</p>
+            <p class="field-hint">{{ t('workflowBuilder.emptyLane.importFirst') }}</p>
           </div>
           <article
             v-for="(block, index) in workflow.blocks"
@@ -642,17 +675,16 @@ function gateSummary(run) {
             @dragover.prevent
             @drop="onDrop(block.id)"
             tabindex="0"
-            :aria-label="`Step ${index + 1}: ${WORKFLOW_BLOCK_BY_ID.get(block.type)?.label}`"
+            :aria-label="t('workflowBuilder.blockRow.aria', { n: index + 1, label: blockLabel(block.type) })"
             @keydown.enter.self="activeBlockId = block.id"
             @keydown.space.self.prevent="activeBlockId = block.id"
             @click="activeBlockId = block.id"
           >
-            <span class="drag" title="Drag to reorder">⠿</span>
+            <span class="drag" :title="t('workflowBuilder.blockRow.drag')">⠿</span>
             <span class="step">{{ index + 1 }}</span>
             <div class="block-copy">
               <strong
-                >{{ WORKFLOW_BLOCK_BY_ID.get(block.type)?.label
-                }}<span v-if="block.name" class="block-name">{{ block.name }}</span></strong
+                >{{ blockLabel(block.type) }}<span v-if="block.name" class="block-name">{{ block.name }}</span></strong
               >
               <small>{{ statuses[block.id]?.gate ? statuses[block.id].detail : summary(block) }}</small>
               <span v-if="jumpsOf(block).length || incoming.get(block.name)" class="jumps">
@@ -664,14 +696,16 @@ function gateSummary(run) {
                 >
               </span>
             </div>
-            <span v-if="!WORKFLOW_BLOCK_BY_ID.get(block.type)?.automated" class="badge">Interactive</span>
+            <span v-if="!WORKFLOW_BLOCK_BY_ID.get(block.type)?.automated" class="badge">{{
+              t('workflowBuilder.blockRow.interactive')
+            }}</span>
             <span class="status">{{ statuses[block.id]?.status || plannedStatus(block) }}</span>
             <div class="reorder-actions">
               <button
                 type="button"
                 class="btn icon-button"
                 :disabled="running || index === 0"
-                title="Move up"
+                :title="t('workflowBuilder.blockRow.moveUp')"
                 @click.stop="moveBy(block.id, -1)"
               >
                 ↑
@@ -680,7 +714,7 @@ function gateSummary(run) {
                 type="button"
                 class="btn icon-button"
                 :disabled="running || index === workflow.blocks.length - 1"
-                title="Move down"
+                :title="t('workflowBuilder.blockRow.moveDown')"
                 @click.stop="moveBy(block.id, 1)"
               >
                 ↓
@@ -690,16 +724,16 @@ function gateSummary(run) {
               type="button"
               class="btn block-action"
               :disabled="running"
-              :title="block.enabled ? 'Disable' : 'Enable'"
+              :title="block.enabled ? t('workflowBuilder.blockRow.disable') : t('workflowBuilder.blockRow.enable')"
               @click.stop="patchBlock(block.id, { enabled: !block.enabled })"
             >
-              {{ block.enabled ? 'On' : 'Off' }}
+              {{ block.enabled ? t('workflowBuilder.blockRow.on') : t('workflowBuilder.blockRow.off') }}
             </button>
             <button
               type="button"
               class="btn icon-button"
               :disabled="running"
-              title="Duplicate"
+              :title="t('workflowBuilder.blockRow.duplicate')"
               @click.stop="duplicateBlock(block.id)"
             >
               ⧉
@@ -708,7 +742,7 @@ function gateSummary(run) {
               type="button"
               class="btn icon-button"
               :disabled="running"
-              title="Remove"
+              :title="t('workflowBuilder.blockRow.remove')"
               @click.stop="removeBlock(block.id)"
             >
               ×
@@ -716,25 +750,29 @@ function gateSummary(run) {
           </article>
 
           <section v-if="workflow.blocks.length" class="preflight">
-            <h3>Preflight</h3>
-            <p v-if="!checks.length" class="ok">Ready—dependencies are satisfied.</p>
-            <p v-for="(item, index) in checks" :key="index" :class="item.level">{{ item.message }}</p>
+            <h3>{{ t('workflowBuilder.preflight.title') }}</h3>
+            <p v-if="!checks.length" class="ok">{{ t('workflowBuilder.preflight.ok') }}</p>
+            <p v-for="(item, index) in checks" :key="index" :class="item.level">{{ tx(item.message) }}</p>
           </section>
         </main>
 
         <aside class="inspector">
           <template v-if="activeBlock && activeSpec">
-            <h3>{{ activeSpec.label }}</h3>
+            <h3>{{ blockLabel(activeBlock.type) }}</h3>
             <p>{{ blockIntro }}</p>
             <label class="field">
-              <span class="field-label"><FieldHelp op="workflow-builder" param="name">Name</FieldHelp></span>
+              <span class="field-label"
+                ><FieldHelp op="workflow-builder" param="name">{{
+                  t('workflowBuilder.inspector.name')
+                }}</FieldHelp></span
+              >
               <input
                 class="field-input"
                 :value="activeBlock.name"
                 :disabled="running"
-                :title="running ? 'Wait for the workflow run to finish' : null"
-                placeholder="Optional — what jumps go to"
-                aria-label="Block name"
+                :title="running ? t('workflowBuilder.waitForRun') : null"
+                :placeholder="t('workflowBuilder.inspector.namePlaceholder')"
+                :aria-label="t('workflowBuilder.inspector.nameAria')"
                 @change="renameBlock($event.target.value)"
               />
               <small v-if="nameError" class="field-error">{{ nameError }}</small>
@@ -764,19 +802,19 @@ function gateSummary(run) {
                   v-if="field.type === 'multi'"
                   class="field multi"
                   :disabled="running"
-                  :title="running ? 'Wait for the workflow run to finish' : null"
+                  :title="running ? t('workflowBuilder.waitForRun') : null"
                 >
-                  <legend class="field-label">{{ field.label }}</legend>
+                  <legend class="field-label">{{ fieldLabel(activeBlock.type, field) }}</legend>
                   <label v-for="option in optionValues(field)" :key="option" class="multi-option">
                     <input
                       type="checkbox"
                       :checked="(activeBlock.settings[field.key] ?? []).includes(option)"
                       @change="toggleMulti(field, option, $event.target.checked)"
                     />
-                    <span>{{ option }}</span>
+                    <span>{{ optionText(field, option) }}</span>
                   </label>
                 </fieldset>
-                <label v-else class="field" :title="running ? 'Wait for the workflow run to finish' : null">
+                <label v-else class="field" :title="running ? t('workflowBuilder.waitForRun') : null">
                   <span class="field-label">
                     <FieldHelp
                       v-if="field.help && field.type === 'number'"
@@ -784,45 +822,47 @@ function gateSummary(run) {
                       :param="field.key"
                       :value="activeBlock.settings[field.key]"
                       :default-value="fieldDefault(field)"
-                      >{{ field.label }}</FieldHelp
+                      >{{ fieldLabel(activeBlock.type, field) }}</FieldHelp
                     >
                     <FieldHelp v-else-if="field.help" op="workflow-builder" :param="field.key">{{
-                      field.label
+                      fieldLabel(activeBlock.type, field)
                     }}</FieldHelp>
-                    <template v-else>{{ field.label }}</template>
+                    <template v-else>{{ fieldLabel(activeBlock.type, field) }}</template>
                   </span>
                   <select
                     v-if="field.type === 'select'"
                     class="field-input field-select"
                     :disabled="running"
-                    :title="running ? 'Wait for the workflow run to finish' : null"
+                    :title="running ? t('workflowBuilder.waitForRun') : null"
                     :value="activeBlock.settings[field.key]"
                     @change="patchSetting(field.key, $event.target.value, field.type)"
                   >
                     <option v-for="option in field.options" :key="optionValue(option)" :value="optionValue(option)">
-                      {{ optionLabel(option) }}
+                      {{ optionText(field, option) }}
                     </option>
                   </select>
                   <select
                     v-else-if="field.type === 'target'"
                     class="field-input field-select"
                     :disabled="running"
-                    :title="running ? 'Wait for the workflow run to finish' : null"
+                    :title="running ? t('workflowBuilder.waitForRun') : null"
                     :value="targetSelectValue(activeBlock.settings[field.key])"
                     @change="setTarget(field.key, $event.target.value)"
                   >
-                    <option value="">{{ field.key === 'passTarget' ? 'Next block' : 'Choose a block…' }}</option>
+                    <option value="">
+                      {{ t(`workflowBuilder.inspector.${field.key === 'passTarget' ? 'next' : 'choose'}`) }}
+                    </option>
                     <option v-for="choice in jumpChoices" :key="choice.id" :value="choice.id">
                       {{ choice.label }}
                     </option>
-                    <option value="end">End of workflow</option>
+                    <option value="end">{{ t('workflowBuilder.inspector.end') }}</option>
                     <option
                       v-if="targetSelectValue(activeBlock.settings[field.key]).startsWith('missing:')"
                       :value="targetSelectValue(activeBlock.settings[field.key])"
                       disabled
-                      :title="'The block this jumped to no longer exists: choose another'"
+                      :title="t('workflowBuilder.inspector.missingTip')"
                     >
-                      Missing: {{ activeBlock.settings[field.key] }}
+                      {{ t('workflowBuilder.inspector.missing', { name: activeBlock.settings[field.key] }) }}
                     </option>
                   </select>
                   <input
@@ -830,7 +870,7 @@ function gateSummary(run) {
                     class="field-input"
                     type="number"
                     :disabled="running"
-                    :title="running ? 'Wait for the workflow run to finish' : null"
+                    :title="running ? t('workflowBuilder.waitForRun') : null"
                     :min="field.min"
                     :max="field.max"
                     :value="activeBlock.settings[field.key]"
@@ -841,7 +881,7 @@ function gateSummary(run) {
                     class="field-input"
                     type="text"
                     :disabled="running"
-                    :title="running ? 'Wait for the workflow run to finish' : null"
+                    :title="running ? t('workflowBuilder.waitForRun') : null"
                     :value="activeBlock.settings[field.key]"
                     @change="patchSetting(field.key, $event.target.value, field.type)"
                   />
@@ -850,7 +890,7 @@ function gateSummary(run) {
                     class="checkbox"
                     type="checkbox"
                     :disabled="running"
-                    :title="running ? 'Wait for the workflow run to finish' : null"
+                    :title="running ? t('workflowBuilder.waitForRun') : null"
                     :checked="activeBlock.settings[field.key]"
                     @change="patchSetting(field.key, $event.target.checked, field.type)"
                   />
@@ -859,108 +899,116 @@ function gateSummary(run) {
             </template>
             <template v-if="!activeSpec.control">
               <label class="field"
-                ><span class="field-label">Existing output</span>
+                ><span class="field-label">{{ t('workflowBuilder.policy.existing') }}</span>
                 <select
                   class="field-input field-select"
                   :value="activeBlock.reusePolicy"
                   :disabled="running"
-                  :title="running ? 'Wait for the workflow run to finish' : null"
+                  :title="running ? t('workflowBuilder.waitForRun') : null"
                   @change="patchBlock(activeBlock.id, { reusePolicy: $event.target.value })"
                 >
-                  <option value="inherit">Workflow default</option>
-                  <option value="valid">Reuse</option>
-                  <option value="ask">Ask</option>
-                  <option value="rerun">Always rerun</option>
+                  <option value="inherit">{{ t('workflowBuilder.policy.inherit') }}</option>
+                  <option value="valid">{{ t('workflowBuilder.policy.reuse') }}</option>
+                  <option value="ask">{{ t('workflowBuilder.policy.ask') }}</option>
+                  <option value="rerun">{{ t('workflowBuilder.policy.rerun') }}</option>
                 </select>
               </label>
               <label class="field"
-                ><span class="field-label">Warnings</span>
+                ><span class="field-label">{{ t('workflowBuilder.policy.warnings') }}</span>
                 <select
                   class="field-input field-select"
                   :value="activeBlock.warningPolicy"
                   :disabled="running"
-                  :title="running ? 'Wait for the workflow run to finish' : null"
+                  :title="running ? t('workflowBuilder.waitForRun') : null"
                   @change="patchBlock(activeBlock.id, { warningPolicy: $event.target.value })"
                 >
-                  <option value="inherit">Workflow default</option>
-                  <option value="pause">Pause and ask</option>
-                  <option value="continue">Continue</option>
-                  <option value="stop">Stop</option>
+                  <option value="inherit">{{ t('workflowBuilder.policy.inherit') }}</option>
+                  <option value="pause">{{ t('workflowBuilder.policy.pause') }}</option>
+                  <option value="continue">{{ t('workflowBuilder.policy.continue') }}</option>
+                  <option value="stop">{{ t('workflowBuilder.policy.stop') }}</option>
                 </select>
               </label>
             </template>
             <details v-if="workflow.displayLevel === 'expert'">
-              <summary>All settings</summary>
+              <summary>{{ t('workflowBuilder.inspector.allSettings') }}</summary>
               <pre>{{ JSON.stringify(activeBlock.settings, null, 2) }}</pre>
             </details>
           </template>
-          <p v-else>Select a block to edit it.</p>
+          <p v-else>{{ t('workflowBuilder.inspector.select') }}</p>
         </aside>
       </div>
 
       <div v-if="pause" class="pause-banner" :class="pause.kind">
         <strong>{{
-          pause.kind === 'interactive'
-            ? 'Waiting for you'
-            : pause.kind === 'reuse'
-              ? 'Reuse existing output?'
-              : pause.kind === 'gate'
-                ? 'Quality gate failed'
-                : 'Workflow paused'
+          t(`workflowBuilder.pause.${['interactive', 'reuse', 'gate'].includes(pause.kind) ? pause.kind : 'other'}`)
         }}</strong>
-        <span>{{ pause.message }}</span>
+        <span>{{ tx(pause.message) }}</span>
         <template v-if="pause.kind === 'reuse'">
-          <button type="button" class="btn" @click="emit('respond', 'reuse')">Reuse</button>
-          <button type="button" class="btn btn-primary" @click="emit('respond', 'rerun')">Rerun</button>
-          <button type="button" class="btn" @click="emit('respond', 'stop')">Stop</button>
+          <button type="button" class="btn" @click="emit('respond', 'reuse')">
+            {{ t('workflowBuilder.pause.reuseBtn') }}
+          </button>
+          <button type="button" class="btn btn-primary" @click="emit('respond', 'rerun')">
+            {{ t('workflowBuilder.pause.rerun') }}
+          </button>
+          <button type="button" class="btn" @click="emit('respond', 'stop')">
+            {{ t('workflowBuilder.pause.stop') }}
+          </button>
         </template>
         <template v-else-if="pause.kind === 'interactive'">
           <button type="button" class="btn btn-primary" @click="emit('respond', 'continue')">
-            Mark complete &amp; continue
+            {{ t('workflowBuilder.pause.complete') }}
           </button>
-          <button type="button" class="btn" @click="emit('respond', 'stop')">Stop</button>
+          <button type="button" class="btn" @click="emit('respond', 'stop')">
+            {{ t('workflowBuilder.pause.stop') }}
+          </button>
         </template>
         <template v-else-if="pause.kind === 'warning' || pause.kind === 'gate'">
-          <button type="button" class="btn btn-primary" @click="emit('respond', 'continue')">Continue</button>
-          <button type="button" class="btn" @click="emit('respond', 'stop')">Stop</button>
+          <button type="button" class="btn btn-primary" @click="emit('respond', 'continue')">
+            {{ t('workflowBuilder.pause.continue') }}
+          </button>
+          <button type="button" class="btn" @click="emit('respond', 'stop')">
+            {{ t('workflowBuilder.pause.stop') }}
+          </button>
         </template>
         <template v-else-if="pause.kind === 'blocked'">
-          <button type="button" class="btn" @click="emit('respond', 'dismiss')">Dismiss</button>
+          <button type="button" class="btn" @click="emit('respond', 'dismiss')">
+            {{ t('workflowBuilder.pause.dismiss') }}
+          </button>
         </template>
       </div>
     </div>
     <div v-else class="empty-lane">
-      <h3>Create your first workflow</h3>
-      <p>Combine reconstruction commands, choose their settings, and run them in order.</p>
+      <h3>{{ t('workflowBuilder.first.title') }}</h3>
+      <p>{{ t('workflowBuilder.first.text') }}</p>
       <button
         type="button"
         class="btn btn-primary"
         :disabled="running"
-        :title="running ? 'Wait for the workflow run to finish' : null"
+        :title="running ? t('workflowBuilder.waitForRun') : null"
         @click="emit('add-workflow')"
       >
-        Create workflow
+        {{ t('workflowBuilder.first.create') }}
       </button>
     </div>
 
     <template #footer>
-      <span v-if="errors.length" class="footer-error"
-        >{{ errors.length }} dependency problem{{ errors.length === 1 ? '' : 's' }}</span
-      >
+      <span v-if="errors.length" class="footer-error">{{
+        t('workflowBuilder.footer.problems', { n: errors.length })
+      }}</span>
       <span class="footer-spacer"></span>
-      <button v-if="running" type="button" class="btn danger" @click="emit('stop')">Stop workflow</button>
-      <button v-else type="button" class="btn" @click="close">Close</button>
+      <button v-if="running" type="button" class="btn danger" @click="emit('stop')">
+        {{ t('workflowBuilder.footer.stop') }}
+      </button>
+      <button v-else type="button" class="btn" @click="close">{{ t('workflowBuilder.footer.close') }}</button>
       <button
         v-if="!running && activeBlock"
         type="button"
         class="btn"
         :disabled="!!errors.length"
-        :title="
-          errors.length ? errors[0].message + (errors.length > 1 ? ` (and ${errors.length - 1} more)` : '') : null
-        "
+        :title="errors.length ? errorsTitle : null"
         @click="emit('run', { workflow, fromIndex: workflow.blocks.findIndex((b) => b.id === activeBlock.id) })"
       >
-        Run from selected
+        {{ t('workflowBuilder.footer.runFrom') }}
       </button>
       <button
         v-if="!running && activeBlock"
@@ -968,7 +1016,7 @@ function gateSummary(run) {
         class="btn"
         @click="emit('run', { workflow, fromIndex: 0, onlyIds: [activeBlock.id] })"
       >
-        Run selected
+        {{ t('workflowBuilder.footer.runSelected') }}
       </button>
       <button
         v-if="!running"
@@ -977,16 +1025,16 @@ function gateSummary(run) {
         :disabled="!workflow || !hasEnabledBlocks || !!errors.length"
         :title="
           !workflow
-            ? 'Create a workflow first'
+            ? t('workflowBuilder.footer.createFirst')
             : !hasEnabledBlocks
-              ? 'Add a block, or turn one on'
+              ? t('workflowBuilder.footer.addBlock')
               : errors.length
-                ? errors[0].message + (errors.length > 1 ? ` (and ${errors.length - 1} more)` : '')
+                ? errorsTitle
                 : null
         "
         @click="emit('run', { workflow, fromIndex: 0 })"
       >
-        Run workflow
+        {{ t('workflowBuilder.footer.run') }}
       </button>
     </template>
   </ModalShell>

@@ -360,9 +360,9 @@ const isBusy = () => progressOpen.value || workflowRunning.value
 // A run a dead tab did not finish: offered again when its project opens.
 const { offerStoppedRuns } = useStoppedRuns({
   runs: {
-    detect: { label: 'Feature detection', start: (settings, opts) => runDetect(settings, opts) },
-    match: { label: 'Matching', start: (settings, opts) => runMatch(settings, opts) },
-    depth: { label: 'Depth maps', start: (settings, opts) => runComputeDepthMaps(settings, opts) },
+    detect: { start: (settings, opts) => runDetect(settings, opts) },
+    match: { start: (settings, opts) => runMatch(settings, opts) },
+    depth: { start: (settings, opts) => runComputeDepthMaps(settings, opts) },
   },
   isBusy,
 })

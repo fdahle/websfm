@@ -11,6 +11,8 @@
 //   phase     where the run is (a stage's own names, e.g. 'pass1', 'filter')
 //   done      the units already saved in the current phase (stage-specific records)
 
+import { msg } from './i18n/msg.js'
+
 /** A stable string for plain data: object keys sorted, so key order never matters. */
 export function stableStringify(value) {
   if (value === undefined) return 'null'
@@ -67,40 +69,41 @@ export function canContinue(journal, key) {
 }
 
 /**
- * What the Continue prompt says: "Depth maps stopped at 212 of 347, 2 h 10 min ago."
+ * What the Continue prompt says, as a message: "Depth maps stopped at 212 of 347, 2 h 10 min ago."
  * @param {object} journal
- * @param {string} label the stage's name in the UI
+ * @param {string} stage the journal's stage (detect, match, depth)
  * @param {Date} [now]
  */
 // Past its first phase a run has saved every unit once; `done` then counts a later
 // phase's units (depth maps' second pass), or none (the filter, matching's passes), and
 // an empty count must not read as "stopped at 0".
 const FIRST_PHASES = new Set(['images', 'pairs', 'pass1'])
-export function journalSummary(journal, label, now = new Date()) {
-  const ago = agoText(now - new Date(journal.updatedAt ?? journal.startedAt))
-  const total = journal.total > 0 ? journal.total.toLocaleString('en-US') : null
+export function journalSummary(journal, stage, now = new Date()) {
+  const ago = agoMessage(now - new Date(journal.updatedAt ?? journal.startedAt))
+  const total = journal.total > 0 ? journal.total : 0
   const first = journal.firstPhase
     ? journal.phase === journal.firstPhase
     : !journal.phase || FIRST_PHASES.has(journal.phase)
   const n = journal.done?.length ?? 0
-  const where = !total
-    ? ''
-    : first
-      ? ` at ${n.toLocaleString('en-US')} of ${total}`
-      : n
-        ? ` at ${n.toLocaleString('en-US')} of ${total} in a later step`
-        : ` after all ${total} were saved, in a later step`
-  return `${label} stopped${where}${ago ? `, ${ago} ago` : ''}.`
+  const where = !total ? 'none' : first ? 'first' : n ? 'later' : 'saved'
+  return msg('stoppedRun.summary', {
+    label: msg('stoppedRun.stage', { stage }),
+    where,
+    n,
+    total,
+    hasAgo: ago ? 'yes' : 'no',
+    ago: ago ?? '',
+  })
 }
 
-function agoText(ms) {
-  if (!(ms > 0)) return ''
+function agoMessage(ms) {
+  if (!(ms > 0)) return null
   const min = Math.round(ms / 60_000)
-  if (min < 1) return 'less than a minute'
-  if (min < 60) return `${min} min`
+  if (min < 1) return msg('stoppedRun.ago.lessMin')
+  if (min < 60) return msg('stoppedRun.ago.min', { min })
   const h = Math.floor(min / 60)
-  if (h < 48) return `${h} h${min % 60 ? ` ${min % 60} min` : ''}`
-  return `${Math.round(h / 24)} days`
+  if (h < 48) return min % 60 ? msg('stoppedRun.ago.hMin', { h, min: min % 60 }) : msg('stoppedRun.ago.h', { h })
+  return msg('stoppedRun.ago.days', { d: Math.round(h / 24) })
 }
 
 // The settings that describe the machine a run ran on, not the run: the memory budget

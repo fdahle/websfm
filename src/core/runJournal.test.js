@@ -9,6 +9,7 @@ import {
   stableStringify,
   startJournal,
 } from './runJournal.js'
+import { render } from './i18n/index.js'
 
 describe('journalKey', () => {
   it('ignores key order and undefined fields, and sees any changed value', () => {
@@ -45,19 +46,27 @@ describe('a journal', () => {
 
   it('says how far it got and when', () => {
     const j = { total: 347, done: new Array(212), updatedAt: '2026-10-30T07:50:00Z' }
-    expect(journalSummary(j, 'Depth maps', now)).toBe('Depth maps stopped at 212 of 347, 2 h 10 min ago.')
-    expect(journalSummary({ ...j, updatedAt: '2026-10-30T09:59:40Z' }, 'Matching', now)).toBe(
+    expect(render(journalSummary(j, 'depth', now))).toBe('Depth maps stopped at 212 of 347, 2 h 10 min ago.')
+    expect(render(journalSummary({ ...j, updatedAt: '2026-10-30T09:59:40Z' }, 'match', now))).toBe(
       'Matching stopped at 212 of 347, less than a minute ago.',
+    )
+    expect(render(journalSummary(j, 'depth', now), 'de')).toBe(
+      'Der Lauf „Tiefenkarten“ wurde bei 212 von 347 angehalten, vor 2 h 10 min.',
+    )
+    expect(render(journalSummary({ ...j, total: 0 }, 'detect', new Date(j.updatedAt)))).toBe(
+      'Feature detection stopped.',
     )
   })
 
   it('says every unit was saved once the run is past its first phase', () => {
     const j = { ...startJournal({ total: 347, phase: 'pass1', now: new Date('2026-10-30T07:50:00Z') }) }
-    expect(journalSummary({ ...j, phase: 'filter', done: [] }, 'Depth maps', now)).toBe(
+    expect(render(journalSummary({ ...j, phase: 'filter', done: [] }, 'depth', now))).toBe(
       'Depth maps stopped after all 347 were saved, in a later step, 2 h 10 min ago.',
     )
-    expect(journalSummary({ total: 10, phase: 'post', done: [] }, 'Matching', now)).toMatch(/after all 10 were saved/)
-    expect(journalSummary({ ...j, phase: 'pass2', done: [1, 2] }, 'Depth maps', now)).toMatch(
+    expect(render(journalSummary({ total: 10, phase: 'post', done: [] }, 'match', now))).toMatch(
+      /after all 10 were saved/,
+    )
+    expect(render(journalSummary({ ...j, phase: 'pass2', done: [1, 2] }, 'depth', now))).toMatch(
       /^Depth maps stopped at 2 of 347 in a later step/,
     )
   })
