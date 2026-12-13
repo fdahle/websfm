@@ -1,7 +1,7 @@
 //! Native TIFF decode for the ingest pipeline.
 //!
 //! Replaces the pure-JS geotiff.js `readRGB` decode, which dominates TIFF ingest
-//! (~34 s of ~39 s per 10137×9600 aerial scan — see TODO ▸ TC). The `tiff` crate
+//! (~34 s of ~39 s per 10137×9600 aerial scan). The `tiff` crate
 //! decompresses (LZW/Deflate/PackBits) in native wasm, then we resolve the
 //! photometric interpretation to interleaved 8-bit **RGBA** — the exact shape the
 //! JS side already packs into an `OffscreenCanvas` before its JPEG (display) +

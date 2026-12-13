@@ -141,7 +141,7 @@ if (Symbol.dispose) GuidedSearch.prototype[Symbol.dispose] = GuidedSearch.protot
  * - `obs_index`: n_obs × 2 u32 `[cam_i, pt_i, …]` and `obs_px`: n_obs × 2 floats
  *   `[pixel_x, pixel_y, …]`. Indices are integers on purpose: as f32 they were exact
  *   only to 2²⁴, so above 16.7 M points observations silently attached to the wrong
- *   point (TODO ▸ SC-6).
+ *   point.
  * - `anchor_flat`: n_anchor × 4 doubles `[pt_i, target_x, target_y, target_z, …]`
  * - `observation_weight`: n_obs × 2 inverse-variance pixel weights (X/Y);
  *   tie points use one detection pixel (1/f², baObservations.js tieWeightOf), GCP
