@@ -7,7 +7,8 @@ import { aerialBlock } from './syntheticScene.testutil.js'
 import { packReconstructionResult, unpackReconstructionResult } from './resultCodec.js'
 import { cameraCenter } from './geometry.js'
 import { fitSimilarity, applySimilarity } from '../products/georef.js'
-import { extensionBlocker, resolveExistingCameras } from './extendModel.js'
+import { extensionBlocker as blocker, resolveExistingCameras } from './extendModel.js'
+import { render } from '../i18n/index.js'
 
 beforeAll(async () => {
   const wasmUrl = new URL('../../wasm/reconstruction/reconstruction_bg.wasm', import.meta.url)
@@ -114,6 +115,11 @@ describe('extendModel: adding images to a saved model', () => {
 })
 
 describe('extensionBlocker and resolveExistingCameras', () => {
+  // The English the dialog shows (null when nothing blocks).
+  const extensionBlocker = (...a) => {
+    const m = blocker(...a)
+    return m && render(m)
+  }
   const model = { cameras: new Map([['a', {}]]), points: { hasPixels: true } }
   it('names what stops an extension', () => {
     expect(extensionBlocker(null, 3)).toMatch(/no sparse model/)

@@ -29,6 +29,7 @@ import { mapPositions } from './keypointSet.js'
 import { isFisheyeModel } from './distortion.js'
 import { pluralize } from '../textFormat.js'
 import { quantileRank } from '../stats.js'
+import { msg } from '../i18n/msg.js'
 
 const groupOf = (img) => (img.sensorId != null ? `sensor:${img.sensorId}` : `image:${img.uuid}`)
 const quantile = (sorted, q) => (sorted.length ? quantileRank(sorted, q) : 0)
@@ -159,13 +160,13 @@ export function seedFromModel({ imgs, rawKp, base, Kmap, fiducialTransforms, cam
   }
 }
 
-// Why the main sparse model cannot take more images, or null. `cloud` is the store's
+// Why the main sparse model cannot take more images, as a message (core/i18n), or null. `cloud` is the store's
 // sparse cloud; `newImages` the images with features it does not hold.
 export function extensionBlocker(cloud, newImages) {
-  if (!cloud?.cameras?.size) return 'there is no sparse model yet'
-  if (cloud.imported) return 'an imported model keeps no observations to build on'
-  if (!cloud.points?.hasPixels) return 'the model keeps no image observations; rebuild it once'
-  if (!(newImages > 0)) return 'every image with features is already in the model'
+  if (!cloud?.cameras?.size) return msg('sparse.effect.blocker.noModel')
+  if (cloud.imported) return msg('sparse.effect.blocker.imported')
+  if (!cloud.points?.hasPixels) return msg('sparse.effect.blocker.noPixels')
+  if (!(newImages > 0)) return msg('sparse.effect.blocker.nothingNew')
   return null
 }
 

@@ -49,14 +49,14 @@ const props = defineProps({
   modelCameras: { type: Number, default: 0 },
   newImages: { type: Number, default: 0 },
   hasProducts: { type: Boolean, default: false },
-  extendBlocker: { type: String, default: null },
+  extendBlocker: { type: [String, Object], default: null },
   // Settings to open with (Quality Report ▸ Try again…), or null.
   prefill: { type: Object, default: null },
 })
 
 // 'classify-sensors': answer the film question, { sensorIds, kind: 'film' | 'digital' }.
 const emit = defineEmits(['close', 'run', 'classify-sensors'])
-const { t } = useI18n()
+const { t, tx } = useI18n()
 const filmGuessText = computed(() =>
   props.filmGuess
     ? t('sparse.filmGuess.text', {
@@ -201,7 +201,7 @@ provideStepLayout('sparse-reconstruction')
           ><FieldHelp op="sparse-reconstruction" param="addToModel">{{ t('sparse.mode') }}</FieldHelp></template
         >
         <SegmentedControl v-model="mode" :options="modes" />
-        <template #hint>{{ modeEffect }}</template>
+        <template #hint>{{ tx(modeEffect) }}</template>
       </SettingsField>
       <SettingsField v-if="adding" label-for="existingCameras">
         <template #label
@@ -214,7 +214,7 @@ provideStepLayout('sparse-reconstruction')
           v-model="existingCameras"
           class="field-input field-select"
           :disabled="blocked"
-          :title="blocked ? extendBlocker : null"
+          :title="blocked ? tx(extendBlocker) : null"
         >
           <option value="auto">{{ t('sparse.existing.auto') }}</option>
           <option value="fixed">{{ t('sparse.existing.fixed') }}</option>
@@ -224,7 +224,7 @@ provideStepLayout('sparse-reconstruction')
     </SettingsGroup>
 
     <!-- Not behind Advanced: no setting here helps, only a split in Sensors does. -->
-    <WarnBox v-if="effects.splits">{{ effects.splits }}</WarnBox>
+    <WarnBox v-if="effects.splits">{{ tx(effects.splits) }}</WarnBox>
     <!-- The focal a scan starts from depends on it: asked before the run, not after. -->
     <WarnBox v-if="filmGuess">
       {{ filmGuessText }}
@@ -432,7 +432,13 @@ provideStepLayout('sparse-reconstruction')
       <button
         class="btn btn-primary"
         :disabled="!numbers.valid || blocked"
-        :title="blocked ? modeEffect : numbers.reason"
+        :title="
+          blocked
+            ? tx(modeEffect)
+            : numbers.valid
+              ? null
+              : t('common.invalidNumbers', { fields: numbers.invalid.map((x) => x.label) })
+        "
         @click="run"
       >
         {{

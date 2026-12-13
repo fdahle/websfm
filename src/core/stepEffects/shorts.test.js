@@ -113,7 +113,7 @@ describe('step chain facts', () => {
     expect(SHORTS.mesh.solve).toBe('depth 7 (auto) · ≈ 26 k triangles')
     expect(SHORTS.contours.levels).toBe('48 levels · every 2 m')
     expect(renderAll(denseShorts({ ...DENSE_FUSE_DEFAULTS, removeIsolated: false }, { maps: 2 })).isolated).toBe('off')
-    expect(sparseShorts({ ...RECONSTRUCT_DEFAULTS, addToModel: true }, { newImages: 12 }).register).toBe(
+    expect(renderAll(sparseShorts({ ...RECONSTRUCT_DEFAULTS, addToModel: true }, { newImages: 12 })).register).toBe(
       '12 new images',
     )
   })

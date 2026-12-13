@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { sparseEffects, sparseShorts, sparseModeEffect } from './sparse.js'
+import { sparseEffects as effects, sparseShorts as shorts, sparseModeEffect as modeEffect } from './sparse.js'
 import { RECONSTRUCT_DEFAULTS } from '../defaults.user.js'
+import { render, renderAll } from '../i18n/index.js'
+
+// The English the dialog shows (each line is a message).
+const sparseEffects = (s, project) => renderAll(effects(s, project))
+const sparseShorts = (s, project) => renderAll(shorts(s, project))
+const sparseModeEffect = (s, project) => render(modeEffect(s, project))
 
 const project = { linkedImages: 42, pairs: 300, sensors: 1, autoReason: null }
 
@@ -58,7 +64,7 @@ describe('sparseEffects', () => {
     expect(one.calibration).toBe('Solved for each sensor (1 sensor): the focal length.')
     expect(one.splits).toBe(
       'Camera L may hold photos of 2 cameras, which would share one calibration: split it in Sensors first ' +
-        '(right-click ▸ Split camera group…).',
+        '(right-click it, then Split camera group…).',
     )
     const two = sparseEffects(RECONSTRUCT_DEFAULTS, {
       ...project,
@@ -152,5 +158,20 @@ describe('camera rig effect', () => {
       'Off: each of the 7 band photos of a MicaSense Altum-PT capture gets a pose of its own.',
     )
     expect(sparseEffects({ ...RECONSTRUCT_DEFAULTS, addToModel: true }, project).cameraRig).toMatch(/^Off while adding/)
+  })
+})
+
+describe('in German', () => {
+  it('words the effects, the short facts and the mode line from the German catalogue', () => {
+    const de = renderAll(effects(RECONSTRUCT_DEFAULTS, project), 'de')
+    expect(de.register).toMatch(/^42 Bilder, verbunden durch 300 gematchte Paare, können ins Modell kommen/)
+    expect(renderAll(effects({ ...RECONSTRUCT_DEFAULTS, refineIntrinsics: 'f' }, project), 'de').calibration).toBe(
+      'Für jeden Sensor gelöst (1 Sensor): die Brennweite.',
+    )
+    expect(renderAll(shorts(RECONSTRUCT_DEFAULTS, project), 'de').register).toMatch(/^42 Bilder · /)
+    const add = { ...RECONSTRUCT_DEFAULTS, addToModel: true, existingCameras: 'fixed' }
+    expect(render(modeEffect(add, { modelCameras: 1, newImages: 1 }), 'de')).toBe(
+      '1 neues Bild kommt ins Modell; seine 1 Kamera bleibt, wo sie ist.',
+    )
   })
 })

@@ -46,6 +46,7 @@ import {
 import { pluralize } from '../../core/textFormat.js'
 import { SparsePoints } from '../../core/sfm/sparsePoints.js'
 import { extensionBlocker, resolveExistingCameras } from '../../core/sfm/extendModel.js'
+import { render } from '../../core/i18n/index.js'
 import { packSparseCloud } from '../../core/sfm/resultCodec.js'
 import { OPTIMIZE_CAMERAS_DEFAULTS } from '../../core/defaults.user.js'
 import { markRaw, toRaw } from 'vue'
@@ -396,7 +397,7 @@ export function createSparseRun({
       ).length
       const why = extensionBlocker(base, fresh)
       if (why) {
-        log(`Add to the model: ${why}`, 'error', 'Sparse')
+        log(`Add to the model: ${render(why)}`, 'error', 'Sparse')
         return
       }
     }
