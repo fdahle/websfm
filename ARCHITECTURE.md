@@ -57,7 +57,7 @@ components/*.vue ──► stores/*.js ──► workers/computeClient.js ──
   | `core/ocr/` | finding and reading text on photos (PP-OCR), and the text regions Auto Mask ▸ Text masks |
   | `core/eval/` | the statistics behind the Quality Report |
   | `core/help/` | glossary, user guide, ribbon command tables, shortcuts, references, Experimental features |
-  | `core/i18n/` | the UI's words by language: `<lang>/<area>.js` catalogues (ICU MessageFormat), `msg()` and `render()` |
+  | `core/i18n/` | the UI's words by language: `<lang>/<area>.js` catalogues (ICU MessageFormat; English is built in, another language loads when chosen), `msg()` and `render()` |
   | `core/assistant/` | the opt-in assistant: one conversation turn, the provider adapters (`providers/`), the tools it reads the project through, and its proposed console commands and suggested settings |
 
   Modules several stages share sit at the top of `core/`: CRS, defaults and tuning, the

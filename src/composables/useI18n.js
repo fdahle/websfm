@@ -1,6 +1,6 @@
 import { prefGet, prefSet } from '../utils/localPrefs.js'
 import { ref } from 'vue'
-import { CATALOGS, FALLBACK, LANGUAGES, msg, render, renderAll, renderRich } from '../core/i18n/index.js'
+import { CATALOGS, FALLBACK, LANGUAGES, loadLanguage, msg, render, renderAll, renderRich } from '../core/i18n/index.js'
 
 // The UI language, for this browser: the one chosen (Settings ▸ General ▸ Language, or
 // the console's `lang`), else the first of the browser's languages WebSfM has in full (not a
@@ -24,18 +24,31 @@ function initial() {
   return wanted.map((l) => String(l ?? '').slice(0, 2)).find((l) => full.includes(l)) ?? FALLBACK
 }
 
-const locale = ref(initial())
-if (typeof document !== 'undefined') document.documentElement.lang = locale.value
-
-export function setLanguage(id) {
-  if (!IDS.includes(id)) return
+// English until the chosen language's catalogue has loaded (main.js mounts the app
+// after `languageReady`, so the first screen is already in it).
+const locale = ref(FALLBACK)
+function apply(id) {
   locale.value = id
   if (typeof document !== 'undefined') document.documentElement.lang = id
+}
+const wanted = initial()
+export const languageReady = loadLanguage(wanted)
+  .then(() => apply(wanted))
+  .catch((err) => console.warn(`The ${wanted} interface failed to load; staying in English:`, err))
+
+/** Switch the interface language: at once when its catalogue is loaded, else once it is. */
+export function setLanguage(id) {
+  if (!IDS.includes(id)) return Promise.resolve()
   try {
     prefSet(STORAGE_KEY, id)
   } catch {
     // Not remembered in this browser; the choice still holds until reload.
   }
+  if (CATALOGS[id]) {
+    apply(id)
+    return Promise.resolve()
+  }
+  return loadLanguage(id).then(() => apply(id))
 }
 
 export const t = (key, params) => render(msg(key, params), locale.value)

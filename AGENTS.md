@@ -39,8 +39,7 @@ Rules that are easy to miss:
   ([docs/conventions.md](docs/conventions.md) ▸ *Disabled controls say why*; a unit test checks).
 - UI text goes through the catalogues in `src/core/i18n/<lang>/`: `t('area.key')` in a
   template, `msg('area.key', params)` returned from core and workers, never an English
-  sentence built in code. Every component is checked but those in
-  `src/components/i18nPending.js`, a list that only shrinks: never add a new one to it
+  sentence built in code. Every component is checked
   ([docs/conventions.md](docs/conventions.md) ▸ *Text in the UI*).
 - Keyboard shortcuts live in `src/core/help/shortcuts.js`: a handler tests
   `matches(e, id)` and a tooltip shows `keyLabel(id)`; never compare `e.key` or type

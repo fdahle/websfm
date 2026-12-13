@@ -9,6 +9,7 @@ import { registerServiceWorker, watchForStaleCode } from './composables/useAppUp
 import { onWorkerLoadError } from './workers/computeClient.js'
 import { restoreKeptFlags } from './stores/tuningOverrides.js'
 import { useLog } from './composables/useLog.js'
+import { languageReady } from './composables/useI18n.js'
 
 installBrowserCoreIo()
 const disposeModalFocus = installModalFocus()
@@ -26,9 +27,12 @@ app.config.errorHandler = (err, _instance, info) => {
 window.addEventListener('unhandledrejection', (e) => {
   log(`A background task failed: ${reason(e.reason)}`, 'warn', 'System')
 })
-app.mount('#app')
-// Debug ▸ Flags kept in this browser ("Keep after reload"), checked and logged.
-restoreKeptFlags()
+// Mounted once the interface language's catalogue is in (English is built in).
+languageReady.finally(() => {
+  app.mount('#app')
+  // Debug ▸ Flags kept in this browser ("Keep after reload"), checked and logged.
+  restoreKeptFlags()
+})
 
 registerServiceWorker().catch((err) => console.warn('Service worker registration failed:', err))
 watchForStaleCode({ onWorkerLoadError })

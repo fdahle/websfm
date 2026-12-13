@@ -2,7 +2,6 @@ import globals from 'globals'
 import js from '@eslint/js'
 import pluginVue from 'eslint-plugin-vue'
 import tsParser from '@typescript-eslint/parser'
-import { I18N_PENDING } from './src/components/i18nPending.js'
 export default [
   // Alone in its object, so the patterns are ignored everywhere (generated wasm glue included).
   { ignores: ['node_modules/**', 'dist/**', 'src/wasm/**', 'test-results/**', 'playwright-report/**'] },
@@ -85,11 +84,9 @@ export default [
     },
   },
   // UI text by language (docs/conventions.md ▸ Text in the UI): a component keeps no bare
-  // English in its text or in the attributes a user reads. Every component, but those
-  // still waiting for conversion (src/components/i18nPending.js, a list that only shrinks).
+  // English in its text or in the attributes a user reads. Every component.
   {
     files: ['src/**/*.vue'],
-    ignores: I18N_PENDING,
     plugins: { vue: pluginVue },
     rules: {
       'vue/no-bare-strings-in-template': [

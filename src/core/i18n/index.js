@@ -12,10 +12,20 @@
 import { IntlMessageFormat } from 'intl-messageformat'
 import { msg, isMsg, setErrorRenderer } from './msg.js'
 import en from './en/index.js'
-import de from './de/index.js'
 
-// language id → { dotted key → ICU message }. Add a language here with its catalogue.
-export const CATALOGS = { en: flatten(en), de: flatten(de) }
+// language id → { dotted key → ICU message }. English is always here (every other
+// language falls back to it); another language is added when it is first chosen
+// (loadLanguage), so a user downloads only the catalogue they read.
+export const CATALOGS = { en: flatten(en) }
+// Add a language here, and in LANGUAGES below, with its catalogue.
+const LOADERS = { de: () => import('./de/index.js') }
+
+/** Make a language's catalogue available (a no-op for English or one loaded already). */
+export async function loadLanguage(id) {
+  if (CATALOGS[id] || !LOADERS[id]) return
+  const mod = await LOADERS[id]()
+  CATALOGS[id] ??= flatten(mod.default)
+}
 // A `preview` language is partly translated: it is never picked from the browser's
 // languages, only chosen by hand (Settings ▸ General ▸ Language, or the console's
 // `lang`), until it covers the app. Settings shows which is which.

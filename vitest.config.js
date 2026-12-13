@@ -23,6 +23,8 @@ export default defineConfig({
     // 2–6 s alone; with every file running at once they starve each other past the
     // 5 s default, which made a loaded full run fail ~10 tests at random.
     testTimeout: 30_000,
+    // Every language's catalogue, which the app loads on demand (core/i18n/index.js).
+    setupFiles: ['src/core/i18n/testSetup.js'],
     include: [
       'src/core/**/*.test.{js,ts}',
       'src/utils/**/*.test.{js,ts}',
