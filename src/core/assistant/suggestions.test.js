@@ -43,6 +43,13 @@ describe('checkSuggestion', () => {
     expect(ok.rows[0]).toMatchObject({ from: DEPTHMAP_DEFAULTS.quality, to: 'high' })
   })
 
+  it('holds a select of a dialog without a run stage to the options it lists', () => {
+    const bad = checkSuggestion([{ key: 'calibration', value: 'sunlight' }], dialog('reflectance-map'))
+    expect(bad.error).toMatch(/calibration: is one of auto, panel\+dls, panel, dls, radiance/)
+    const ok = checkSuggestion([{ key: 'calibration', value: 'panel' }], dialog('reflectance-map'))
+    expect(ok.rows[0].to).toBe('panel')
+  })
+
   it('reads Auto for a setting whose default is Auto, and a number for it', () => {
     expect(DEPTHMAP_DEFAULTS.maxDim).toBeNull()
     expect(checkSuggestion([{ key: 'maxDim', value: '2000' }], dialog('depth-maps')).rows[0].to).toBe(2000)

@@ -31,6 +31,9 @@ export default {
     dismissTitle: 'Nicht ausführen; der Assistent erfährt es mit Ihrer nächsten Frage',
     ran: 'In der Konsole ausgeführt: das Ergebnis steht im Protokoll.',
     dismissed: 'Verworfen.',
+    void: 'Nicht ausgeführt: die Antwort wurde nicht fertig.',
+    confirmTitle: 'Einen Befehl ausführen, der etwas entfernt?',
+    confirmMessage: 'Der Assistent schlägt „{command}“ vor. Er entfernt etwas aus dem Projekt. Ausführen?',
   },
   suggest: {
     button: 'Vorschlagen…',
@@ -48,6 +51,7 @@ export default {
     applied:
       '{n, plural, one {# Einstellung in den Dialog eingetragen.} other {# Einstellungen in den Dialog eingetragen.}}',
     discarded: 'Verworfen.',
+    void: 'Nicht übernommen: die Antwort wurde nicht fertig.',
     done: 'Schon übernommen oder verworfen',
     openFirst: 'Öffnen Sie {title}, um sie zu übernehmen',
     noneTicked: 'Haken Sie eine Einstellung an',
@@ -157,7 +161,7 @@ export default {
       label: 'Serveradresse',
       desc:
         'Die Basis-URL der API, ohne /chat/completions. Der Server muss Anfragen von dieser Seite erlauben ' +
-        '(CORS; bei Ollama OLLAMA_ORIGINS setzen).',
+        '(CORS; bei Ollama OLLAMA_ORIGINS setzen). Ein anderer Server vergisst den für diesen gespeicherten Schlüssel.',
       placeholder: 'http://localhost:11434/v1',
     },
     key: {

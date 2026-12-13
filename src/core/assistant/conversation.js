@@ -19,10 +19,13 @@
 // the conversation it sees never changes behind it (and its cache holds).
 import { TOOLS, runTool } from './tools.js'
 
+// A rebuilt tool call's id: entry and call number, nine letters and digits.
+export const rebuiltId = (entry, call) => `h${String(entry).padStart(4, '0')}c${String(call).padStart(3, '0')}`
+
 /**
  * The neutral history as `provider`'s messages. A tool call another provider made gets
- * an id this one takes (`h<entry>_<call>`: letters, digits and _ only), and its result
- * the same id.
+ * an id this one takes, and its result the same id: `h<entry>c<call>`, nine letters and
+ * digits (Mistral takes no other length; the rest take any letters and digits).
  */
 export function providerMessages(provider, history) {
   const out = []
@@ -34,7 +37,7 @@ export function providerMessages(provider, history) {
         ids = null
         out.push(h.native.message)
       } else {
-        ids = new Map((h.toolCalls ?? []).map((c, j) => [c.id, `h${i}_${j}`]))
+        ids = new Map((h.toolCalls ?? []).map((c, j) => [c.id, rebuiltId(i, j)]))
         const toolCalls = (h.toolCalls ?? []).map((c) => ({ ...c, id: ids.get(c.id), input: c.input ?? {} }))
         out.push(provider.assistantMessage({ text: h.text ?? '', toolCalls }))
       }
@@ -44,6 +47,41 @@ export function providerMessages(provider, history) {
     }
   })
   return out
+}
+
+// How much the tools' answers in the history may hold, in characters, before the oldest are
+// shortened, and what they are shortened down to. Every answer stays in the conversation
+// otherwise, for the whole chat: a few log reads and table reads would outgrow a small
+// model's context, and every later question would fail until the chat is cleared. The
+// latest turn is never shortened, and the shortening runs in steps (down to the lower
+// figure), so the conversation the provider sees changes rarely and its cache holds.
+export const HISTORY_TOOL_CHARS = 120_000
+export const HISTORY_TOOL_KEEP = 60_000
+export const SHORTENED_RESULT = '[Shortened to keep the conversation small. Call the tool again to read it.]'
+
+/**
+ * The history with the oldest tool answers shortened when, together, they hold more than
+ * `max` characters: oldest first, down to `keep`; the last turn is left whole. A shortened
+ * answer keeps its id, so the conversation stays valid for every provider.
+ */
+export function compactHistory(history, { max = HISTORY_TOOL_CHARS, keep = HISTORY_TOOL_KEEP } = {}) {
+  const size = (r) => String(r.content ?? '').length
+  let total = 0
+  for (const h of history) if (h.role === 'tool') for (const r of h.results) total += size(r)
+  if (total <= max) return history
+  let lastUser = -1
+  history.forEach((h, i) => {
+    if (h.role === 'user') lastUser = i
+  })
+  return history.map((h, i) => {
+    if (h.role !== 'tool' || i > lastUser || total <= keep) return h
+    const results = h.results.map((r) => {
+      if (total <= keep || size(r) <= SHORTENED_RESULT.length) return r
+      total -= size(r) - SHORTENED_RESULT.length
+      return { ...r, content: SHORTENED_RESULT }
+    })
+    return { ...h, results }
+  })
 }
 
 // Requests in one turn, at most: a few reads and the answer. A model that keeps reading
@@ -108,7 +146,7 @@ export async function runTurn({
       // conversation invalid: drop the turn. A cut-off answer is kept as it is.
       if (r.toolCalls.length) return { history, stop: r.stop, usage }
       keep(r)
-      return { history: [...history, ...turn], stop: r.stop, usage }
+      return { history: compactHistory([...history, ...turn]), stop: r.stop, usage }
     }
 
     messages.push(r.assistant)
@@ -130,5 +168,5 @@ export async function runTurn({
     turn.push({ role: 'tool', results })
   }
   // Still reading after MAX_STEPS: keep what it read, so "go on" continues from there.
-  return { history: [...history, ...turn], stop: 'max_steps', usage }
+  return { history: compactHistory([...history, ...turn]), stop: 'max_steps', usage }
 }

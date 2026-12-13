@@ -64,7 +64,9 @@ const applyReason = computed(() => {
       {{
         part.status === 'applied'
           ? t('assistant.suggest.applied', { n: part.applied.length })
-          : t('assistant.suggest.discarded')
+          : part.status === 'void'
+            ? t('assistant.suggest.void')
+            : t('assistant.suggest.discarded')
       }}
     </p>
   </div>

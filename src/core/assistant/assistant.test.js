@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { logDigest } from './logDigest.js'
 import { searchHelp, readHelp } from './helpSearch.js'
 import { TOOLS, checkToolInput, runTool } from './tools.js'
-import { runTurn, providerMessages, MAX_STEPS } from './conversation.js'
+import { runTurn, providerMessages, MAX_STEPS, compactHistory, SHORTENED_RESULT } from './conversation.js'
 import { requestParams, FALLBACK_BETA, anthropic } from './providers/anthropic.js'
 import {
   PROVIDERS,
@@ -11,6 +11,7 @@ import {
   modelChoices,
   pickChoice,
   providerConfigured,
+  sameServer,
 } from './providers/index.js'
 import { openai, custom, openrouter, ApiError } from './providers/openaiCompatible.js'
 import { answerHtml } from './answerMarkdown.js'
@@ -377,6 +378,24 @@ function fakeFetch(replies) {
 const delta = (d, finish = null) => ({ choices: [{ index: 0, delta: d, finish_reason: finish }] })
 
 describe('OpenAI-compatible providers', () => {
+  it('fails an answer whose stream closed before it ended, rather than keep it as whole', async () => {
+    const f = fakeFetch([{ chunks: [delta({ content: 'The dense cl' })] }])
+    const client = openai.createClient(undefined, 'sk-test', { fetch: f })
+    const run = runTurn({ provider: openai, client, model: 'gpt-x', system: 's', question: 'q', sources })
+    await expect(run).rejects.toThrow(/closed before the answer was finished/)
+    // A server that ends with a finish reason but no [DONE] is whole.
+    const g = fakeFetch([{ chunks: [delta({ content: 'Done.' }, 'stop')] }])
+    const r = await runTurn({
+      provider: openai,
+      client: openai.createClient(undefined, 'k', { fetch: g }),
+      model: 'gpt-x',
+      system: 's',
+      question: 'q',
+      sources,
+    })
+    expect(r.stop).toBe('end')
+  })
+
   it('stream a tool call given in pieces, run it, and send its result as a tool message', async () => {
     const f = fakeFetch([
       {
@@ -758,6 +777,42 @@ describe('runTurn', () => {
 // The user changes the model, and the provider, in the middle of a conversation
 // (conversation.js): each provider is sent the replies it gave as they came, and the
 // others' rebuilt, the same way every time.
+describe('compactHistory', () => {
+  const turn = (n, chars) => [
+    { role: 'user', text: `q${n}` },
+    { role: 'assistant', text: '', toolCalls: [{ id: `c${n}`, name: 'read_log', input: {} }] },
+    { role: 'tool', results: [{ id: `c${n}`, content: 'x'.repeat(chars), isError: false }] },
+    { role: 'assistant', text: `a${n}`, toolCalls: [] },
+  ]
+  const toolChars = (h) =>
+    h.filter((e) => e.role === 'tool').reduce((s, e) => s + e.results.reduce((t, r) => t + r.content.length, 0), 0)
+
+  it('leaves a history under the limit as it is', () => {
+    const h = [...turn(1, 100), ...turn(2, 100)]
+    expect(compactHistory(h, { max: 1000, keep: 500 })).toBe(h)
+  })
+
+  it('shortens the oldest answers down to the lower figure, never the last turn', () => {
+    const h = [...turn(1, 400), ...turn(2, 400), ...turn(3, 400)]
+    const out = compactHistory(h, { max: 1000, keep: 500 })
+    // Both older answers go; the last turn's stays whole, even above the lower figure.
+    expect(toolChars(out)).toBe(400 + 2 * SHORTENED_RESULT.length)
+    expect(out[2].results[0].content).toBe(SHORTENED_RESULT)
+    expect(out[6].results[0].content).toBe(SHORTENED_RESULT)
+    expect(out[10].results[0].content).toHaveLength(400)
+    // Ids, roles and the rest of the conversation are untouched, so it stays valid.
+    expect(out.map((e) => e.role)).toEqual(h.map((e) => e.role))
+    expect(out[2].results[0].id).toBe('c1')
+    expect(out[3]).toBe(h[3])
+  })
+
+  it('does not shorten again until the limit is passed once more', () => {
+    const once = compactHistory([...turn(1, 400), ...turn(2, 400), ...turn(3, 400)], { max: 1000, keep: 500 })
+    const next = [...once, ...turn(4, 300)]
+    expect(compactHistory(next, { max: 1000, keep: 500 })).toBe(next)
+  })
+})
+
 describe('a conversation across models and providers', () => {
   const opusTurn = () =>
     fakeClient([
@@ -833,17 +888,17 @@ describe('a conversation across models and providers', () => {
     expect(toOpenAI[1]).toEqual({
       role: 'assistant',
       content: null,
-      tool_calls: [{ id: 'h1_0', type: 'function', function: { name: 'project_summary', arguments: '{}' } }],
+      tool_calls: [{ id: 'h0001c000', type: 'function', function: { name: 'project_summary', arguments: '{}' } }],
     })
-    expect(toOpenAI[2]).toMatchObject({ role: 'tool', tool_call_id: 'h1_0' })
+    expect(toOpenAI[2]).toMatchObject({ role: 'tool', tool_call_id: 'h0001c000' })
     expect(toOpenAI[3]).toEqual({ role: 'assistant', content: 'The model looks good.' })
 
     // Back to Anthropic: its own replies unchanged, OpenAI's rebuilt as text and tool_use.
     const msgs = providerMessages(anthropic, second.history)
     expect(msgs[1]).toEqual(first.history[1].native.message)
     const rebuilt = msgs[5]
-    expect(rebuilt).toEqual({ role: 'assistant', content: [toolUse('h5_0', 'read_log', {})] })
-    expect(msgs[6].content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'h5_0' })
+    expect(rebuilt).toEqual({ role: 'assistant', content: [toolUse('h0005c000', 'read_log', {})] })
+    expect(msgs[6].content[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'h0005c000' })
     expect(msgs[7]).toEqual({ role: 'assistant', content: [text('No warnings.')] })
     for (const m of msgs)
       for (const b of Array.isArray(m.content) ? m.content : [])
@@ -879,6 +934,16 @@ describe('the chat’s model picker', () => {
     expect(providerConfigured(custom, {})).toBe(false)
     expect(providerConfigured(custom, { endpoint: 'http://localhost:11434/v1' })).toBe(true)
     expect(providerConfigured(openai, { endpoint: 'x' })).toBe(false)
+  })
+
+  it("keeps a server's key only while the address names the same server", () => {
+    expect(sameServer('http://localhost:11434/v1', 'http://localhost:11434/api/v1')).toBe(true)
+    expect(sameServer('http://localhost:11434/v1', 'http://localhost:8080/v1')).toBe(false)
+    expect(sameServer('https://llm.example.org/v1', 'https://evil.example.com/v1')).toBe(false)
+    expect(sameServer('http://host/v1', 'https://host/v1')).toBe(false)
+    // An empty or broken address is never the same server.
+    expect(sameServer('', 'http://localhost:11434/v1')).toBe(false)
+    expect(sameServer('not a url', 'not a url')).toBe(false)
   })
 
   it('keeps the choice while it is offered, and falls back when its key is gone', () => {

@@ -10,10 +10,16 @@ import { checkConsoleLine } from '../help/console.js'
 // (console_help), and the language and a clear console are the user's own business.
 const NOT_PROPOSED = new Set(['help', 'clear', 'lang'])
 
+// An edit that takes something out of the project (a product, GCPs, every match, the
+// region). Its card asks once more before it runs: a name or a log line the assistant read
+// could have steered it there, and the user may not read the line before clicking.
+const REMOVING_ACTIONS = new Set(['remove', 'clear', 'delete'])
+export const proposalRemoves = (cmd) => cmd?.verb === 'edit' && REMOVING_ACTIONS.has(cmd.edit?.action)
+
 /**
  * A proposed command checked: it must be a line the console would run now.
  * `env`: the console's environment (state, items, workflows), or null.
- * → { command } | { error: why not, for the model }
+ * → { command, removes } | { error: why not, for the model }
  */
 export function checkProposal(command, env) {
   const line = String(command ?? '')
@@ -23,7 +29,7 @@ export function checkProposal(command, env) {
   if (r.error) return { error: `It would not run: ${r.error}. Check the command with console_help.` }
   if (NOT_PROPOSED.has(r.cmd.verb))
     return { error: `"${r.name}" is not a command to propose; use console_help to read the help yourself.` }
-  return { command: r.line }
+  return { command: r.line, removes: proposalRemoves(r.cmd) }
 }
 
 /**

@@ -26,8 +26,15 @@ const env = {
 
 describe('checkProposal', () => {
   it('takes a line the console would run, as typed', () => {
-    expect(checkProposal('run dense minViews=3', env)).toEqual({ command: 'run dense minViews=3' })
-    expect(checkProposal('› gcp disable "GCP 1"', env)).toEqual({ command: 'gcp disable "GCP 1"' })
+    expect(checkProposal('run dense minViews=3', env)).toEqual({ command: 'run dense minViews=3', removes: false })
+    expect(checkProposal('› gcp disable "GCP 1"', env)).toEqual({ command: 'gcp disable "GCP 1"', removes: false })
+  })
+
+  it('marks a line that removes something, so its card asks before it runs', () => {
+    expect(checkProposal('gcp remove "GCP 1"', env)).toEqual({ command: 'gcp remove "GCP 1"', removes: true })
+    expect(checkProposal('matches remove', env).removes).toBe(true)
+    expect(checkProposal('region clear', env).removes).toBe(true)
+    expect(checkProposal('gcp enable "GCP 1"', env).removes).toBe(false)
   })
 
   it('refuses what would not run, and the help verbs, saying why', () => {
@@ -59,7 +66,7 @@ describe('propose_command', () => {
   it('hands the chat a card and tells the model nothing ran', async () => {
     const r = await runTool('propose_command', { command: 'run dense minViews=3', reason: ' Cleaner cloud. ' }, sources)
     expect(r.isError).toBe(false)
-    expect(r.proposal).toEqual({ command: 'run dense minViews=3', reason: 'Cleaner cloud.' })
+    expect(r.proposal).toEqual({ command: 'run dense minViews=3', reason: 'Cleaner cloud.', removes: false })
     expect(r.content).toMatch(/has not run/)
     expect(r.label).toBeNull()
   })
@@ -100,7 +107,11 @@ describe('propose_command', () => {
       onEvent: (e) => events.push(e),
     })
     expect(r.stop).toBe('end')
-    expect(events.find((e) => e.type === 'tool').proposal).toEqual({ command: 'run dense', reason: 'Next step.' })
+    expect(events.find((e) => e.type === 'tool').proposal).toEqual({
+      command: 'run dense',
+      reason: 'Next step.',
+      removes: false,
+    })
     expect(r.history.find((h) => h.role === 'tool').results[0].content).toMatch(/has not run/)
   })
 })

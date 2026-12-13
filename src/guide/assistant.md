@@ -27,7 +27,9 @@ the command and why. **Run** types it into the console, which runs it as if you 
 with the same checks, and shows the console; its result is in the log. **Dismiss**
 leaves it. Either way the assistant hears what you did with your next question. A menu
 command opens its dialog for you to review; `run <stage> key=value …` runs a step with
-those settings at once, so read the card before you click.
+those settings at once, so read the card before you click. A command that removes
+something from the project asks you once more before it runs. When an answer breaks off
+before it finishes, its cards are marked as not run and cannot be used; ask again.
 
 ## Suggested settings
 With the assistant on, the Reconstruct dialogs and the Tools that keep their settings
@@ -53,7 +55,8 @@ OpenRouter (the models of many companies with one key), each with its own key. *
 (OpenAI-compatible)** takes any server with an OpenAI-compatible API, such as Ollama or
 LM Studio on your own computer: enter its address (for Ollama
 `http://localhost:11434/v1`). Such a server must allow requests from this page (for
-Ollama, set `OLLAMA_ORIGINS`), and needs a key only if it asks for one.
+Ollama, set `OLLAMA_ORIGINS`), and needs a key only if it asks for one. Changing the
+address forgets the key saved for the old server.
 
 ## Model
 Pick the model in the menu beside **Send** in the chat, among those of every provider with a key. A new

@@ -34,6 +34,9 @@ export default {
     dismissTitle: 'Leave it; the assistant hears so with your next question',
     ran: 'Ran in the console: its result is in the log.',
     dismissed: 'Dismissed.',
+    void: 'Not run: the answer did not finish.',
+    confirmTitle: 'Run a command that removes something?',
+    confirmMessage: 'The assistant proposes “{command}”, which removes something from the project. Run it?',
   },
   // A processing dialog's Suggest… (beside Presets ▾) and the card of settings it suggests.
   suggest: {
@@ -49,6 +52,7 @@ export default {
     discardTitle: 'Keep the dialog as it is; the assistant hears so with your next question',
     applied: '{n, plural, one {# setting filled into the dialog.} other {# settings filled into the dialog.}}',
     discarded: 'Discarded.',
+    void: 'Not applied: the answer did not finish.',
     done: 'Already applied or discarded',
     openFirst: 'Open {title} to apply them',
     noneTicked: 'Tick a setting to apply',
@@ -158,7 +162,7 @@ export default {
       label: 'Server address',
       desc:
         'The base URL of the API, ending before /chat/completions. The server must allow requests from this ' +
-        'page (CORS; for Ollama, set OLLAMA_ORIGINS).',
+        'page (CORS; for Ollama, set OLLAMA_ORIGINS). Another server forgets the key saved for this one.',
       placeholder: 'http://localhost:11434/v1',
     },
     key: {

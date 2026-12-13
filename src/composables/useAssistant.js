@@ -28,6 +28,7 @@ import {
   modelChoices,
   pickChoice,
   providerConfigured,
+  sameServer,
 } from '../core/assistant/providers/index.js'
 import { systemPrompt } from '../core/assistant/prompt.js'
 import { runTurn } from '../core/assistant/conversation.js'
@@ -48,6 +49,7 @@ import { boundConsoleEnv, runAsTyped } from './useCommands.js'
 import { outcomeNote } from '../core/assistant/proposals.js'
 import { suggestionOutcomes, suggestionPatch } from '../core/assistant/suggestions.js'
 import { openDialog } from './openDialogs.js'
+import { confirmDialog } from './useConfirmations.js'
 import { getGuideDoc } from '../core/help/guide.js'
 import { collectSystemInfo } from '../utils/systemInfo.js'
 import { systemSummaryText } from '../core/systemSummary.js'
@@ -155,6 +157,9 @@ const items = ref([])
 const history = shallowRef([])
 const busy = ref(false)
 let controller = null
+// Bumped by clearChat: a turn that finishes after the chat was cleared (or the project
+// changed) leaves the new chat's history alone.
+let chatGeneration = 0
 const clients = {} // providerId → { client, for: `${key}:${endpoint}` }
 const sdks = {}
 let wired = false
@@ -263,8 +268,14 @@ export function useAssistant() {
   function removeModel(pid, id) {
     writeOffered({ ...offered.value, [pid]: (offered.value[pid] ?? []).filter((m) => m !== id) })
   }
+  // Another server forgets the key saved for the last one, before anything asks the new
+  // one for its models: the old server's key is never sent to an address the user typed.
   function setEndpoint(url) {
-    endpoint.value = String(url ?? '').trim()
+    const next = String(url ?? '').trim()
+    if (next === endpoint.value) return
+    const custom = PROVIDERS.find((p) => p.custom)
+    if (custom && keys.value[custom.id] && !sameServer(endpoint.value, next)) forgetKey(custom.id)
+    endpoint.value = next
     prefSet(KEY_ENDPOINT, endpoint.value)
   }
   // A provider's models from its API, for its model field's list. Asked again when its
@@ -363,6 +374,7 @@ export function useAssistant() {
     )
     busy.value = true
     controller = new AbortController()
+    const generation = chatGeneration
     try {
       const [client, docs] = await Promise.all([getClient(p), loadDocs()])
       const r = await runTurn({
@@ -394,12 +406,15 @@ export function useAssistant() {
           else if (e.type === 'fallback') a.note = msg('assistant.panel.fallback', { model: e.to ?? '' })
         },
       })
+      if (generation !== chatGeneration) return
       history.value = r.history
       // Heard of, unless the turn was declined and the history did not take it in.
       if (r.stop !== 'refusal') for (const p of told) p.reported = true
       a.status = 'done'
-      if (r.stop === 'refusal') a.error = msg('assistant.panel.declined')
-      else if (r.stop === 'max_steps') a.note = msg('assistant.panel.maxSteps')
+      if (r.stop === 'refusal') {
+        a.error = msg('assistant.panel.declined')
+        voidCards(a)
+      } else if (r.stop === 'max_steps') a.note = msg('assistant.panel.maxSteps')
       else if (r.stop === 'max_tokens') a.note = msg('assistant.panel.maxTokens')
     } catch (err) {
       const kind = controller?.signal.aborted ? 'abort' : p.errorKind(err, sdks[p.id])
@@ -409,6 +424,7 @@ export function useAssistant() {
         a.error = errorMessage(p, c.model.id, kind, err)
       }
       a.question = q
+      voidCards(a)
     } finally {
       busy.value = false
       controller = null
@@ -418,11 +434,29 @@ export function useAssistant() {
   function stop() {
     controller?.abort()
   }
+  // The cards of an answer that did not finish (stopped, failed, declined): its history
+  // never took them in, so they no longer run, and the assistant is not told of them.
+  function voidCards(answer) {
+    for (const part of answer.parts) {
+      if ((part.type === 'proposal' || part.type === 'suggestion') && part.status === 'pending') {
+        part.status = 'void'
+        part.reported = true
+      }
+    }
+  }
   // A proposal's card: Run types the line into the console, which runs, guards and logs
   // it as if the user had typed it; Dismiss leaves it. Either is told to the assistant
-  // with the next question.
-  function runProposal(part) {
+  // with the next question. A line that removes something asks first.
+  async function runProposal(part) {
     if (part?.status !== 'pending') return
+    if (part.removes) {
+      const ok = await confirmDialog({
+        title: t('assistant.proposal.confirmTitle'),
+        message: t('assistant.proposal.confirmMessage', { command: part.command }),
+        confirmLabel: t('assistant.proposal.run'),
+      })
+      if (!ok || part.status !== 'pending') return
+    }
     if (runAsTyped(part.command)) part.status = 'ran'
   }
   function dismissProposal(part) {
@@ -452,6 +486,7 @@ export function useAssistant() {
     if (part?.status === 'pending') part.status = 'discarded'
   }
   function clearChat() {
+    chatGeneration++
     stop()
     items.value = []
     history.value = []

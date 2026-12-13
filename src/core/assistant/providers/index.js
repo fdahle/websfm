@@ -64,6 +64,24 @@ export function providerConfigured(p, { keys = {}, endpoint = '' } = {}) {
 }
 
 /**
+ * Whether two addresses of 'Other (OpenAI-compatible)' name the same server (scheme, host
+ * and port). A key belongs to the server it was saved for: a change to another server
+ * forgets it, so the old key is never sent to the new address (useAssistant.js
+ * setEndpoint). An address that does not parse counts as another server.
+ */
+export function sameServer(a, b) {
+  const origin = (u) => {
+    try {
+      return new URL(String(u ?? '').trim()).origin
+    } catch {
+      return null
+    }
+  }
+  const x = origin(a)
+  return x != null && x !== 'null' && x === origin(b)
+}
+
+/**
  * The models the chat's picker offers: every model of each provider that is set up, in
  * PROVIDERS order; for a provider whose list comes from its API, the models the user
  * added to the picker (`offered`: { providerId: [modelId] }).

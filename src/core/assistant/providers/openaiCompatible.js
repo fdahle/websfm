@@ -171,9 +171,13 @@ export function openAICompatible(def) {
       let text = ''
       let finish = null
       let usage = null
+      let ended = false
       const calls = [] // by the index the stream gives them
       for await (const data of sseData(res.body)) {
-        if (data === '[DONE]') break
+        if (data === '[DONE]') {
+          ended = true
+          break
+        }
         let chunk
         try {
           chunk = JSON.parse(data)
@@ -200,6 +204,9 @@ export function openAICompatible(def) {
         if (choice.finish_reason) finish = choice.finish_reason
       }
 
+      // A stream that closed with neither [DONE] nor a finish reason was cut off (a proxy
+      // or the server dropped it): not an answer to keep as if it were whole.
+      if (!ended && finish == null) throw new ApiError(0, 'the connection closed before the answer was finished')
       const list = calls.filter(Boolean).map((c, i) => ({ ...c, id: c.id || `call_${i}` }))
       let stop = STOPS[finish] ?? 'end'
       // Some servers end a step of tool calls with 'stop'.

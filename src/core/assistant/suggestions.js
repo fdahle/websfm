@@ -3,10 +3,10 @@
 // sees it, then shown with its reason, for the user to apply to the dialog or discard.
 // Nothing runs: applied settings only fill the dialog's fields, and the user still
 // presses Run. Pure: the open dialog comes in as plain data.
-import { DIALOG_SETTINGS, dialogKey } from './settingsDigest.js'
-import { RUN_STAGES, readFieldValue } from '../help/consoleRun.js'
-import { WORKFLOW_BLOCK_BY_ID } from '../workflow.js'
+import { dialogKey } from './settingsDigest.js'
+import { readFieldValue } from '../help/consoleRun.js'
 import { normalizeSettings } from '../dialogSettings.js'
+import { dialogBlock, dialogChoices } from '../dialogChoices.js'
 
 const BOOLEAN = { true: true, on: true, yes: true, false: false, off: false, no: false }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
@@ -46,8 +46,10 @@ function typedValue(raw, def) {
  */
 export function checkSuggestion(changes, dialog) {
   const { op, settings = {}, defaults = {}, labels = {} } = dialog
-  // The run stage's fields know a select's options and a number's range.
-  const block = WORKFLOW_BLOCK_BY_ID.get(RUN_STAGES[DIALOG_SETTINGS[op]?.stage])
+  // The run stage's fields know a select's options and a number's range; a dialog without
+  // one lists its options in dialogChoices.js.
+  const block = dialogBlock(op)
+  const choices = dialogChoices(op)
   const problems = []
   const rows = []
   const unchanged = []
@@ -62,8 +64,12 @@ export function checkSuggestion(changes, dialog) {
     const raw = Array.isArray(c.value) ? c.value.join(',') : c.value
     let v = field && field.type !== 'text' ? readFieldValue(field, String(raw)) : typedValue(raw, defaults[key])
     if (!v.error) {
-      const kept = normalizeSettings({ [key]: v.value }, { [key]: defaults[key] })
-      if (kept.dropped.length) v = { error: `takes a value like ${JSON.stringify(defaults[key])}` }
+      const kept = normalizeSettings({ [key]: v.value }, { [key]: defaults[key] }, choices)
+      const options = choices[key] ?? choices[base]
+      if (kept.dropped.length)
+        v = {
+          error: options ? `is one of ${options.join(', ')}` : `takes a value like ${JSON.stringify(defaults[key])}`,
+        }
     }
     if (v.error) {
       problems.push(`${c.key}: ${v.error.replace(new RegExp(`^${base} `), '')}`)
