@@ -151,7 +151,7 @@ export function settingsDigest({ op = '', guide = [], last = null, open = null }
   if (open) {
     const effects = (open.effects ?? []).filter((e) => e.long)
     parts.push(
-      `The dialog is open now.${effects.length ? ` What its steps say they will do with what it holds:\n${effects.map((e) => `- ${e.title}: ${flat(e.long)}`).join('\n')}` : ''}`,
+      `The dialog is open now.${effects.length ? ` What its steps say they will do with what it holds, in the words and language the user sees:\n${effects.map((e) => `- ${e.title}: ${flat(e.long)}`).join('\n')}` : ''}`,
     )
   }
   if (notes.length) parts.push(`The guide's notes on it:\n${notes.join('\n')}`)

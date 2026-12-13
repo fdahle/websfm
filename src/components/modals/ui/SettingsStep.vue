@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, onUpdated, ref, useSlots, watchEffect } from 'vue'
 import { useStepLayout } from '../../../composables/useStepLayout.js'
 import ExperimentalBadge from '../../layout/ExperimentalBadge.vue'
-import { isMsg, render } from '../../../core/i18n/index.js'
+import { isMsg } from '../../../core/i18n/index.js'
 import { useOpenDialog } from '../../../composables/openDialogs.js'
 import { t, tx } from '../../../composables/useI18n.js'
 
@@ -61,14 +61,14 @@ if (layout) {
   onUnmounted(() => layout.forgetStep(props.step))
 }
 // What this step says it will do, for the assistant reading the open dialog
-// (openDialogs.js), in English as it reads everything.
+// (openDialogs.js): title and effect as the user sees them, in the UI language, so the
+// assistant names the steps as the dialog does.
 const dialog = useOpenDialog()
 if (dialog) {
-  const english = (m) => (isMsg(m) ? render(m) : String(m ?? ''))
   watchEffect(() =>
     dialog.effects.set(String(props.step), {
       title: props.title,
-      long: english(pair.value ? pair.value.long : props.effect) + (props.inactive ? ' (inactive)' : ''),
+      long: long.value + (props.inactive ? ' (inactive)' : ''),
     }),
   )
   onUnmounted(() => dialog.effects.delete(String(props.step)))
