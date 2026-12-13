@@ -62,8 +62,10 @@ test('Settings lists languages by how far they are translated, and switches to o
   await expect(einstellungen.getByRole('tab', { name: 'Allgemein' })).toBeVisible()
   await expect(einstellungen.getByText(/Teilweise übersetzt/)).toHaveCount(0)
   await page.reload()
+  // The app mounts once the German catalogue has loaded: until then there is no loading
+  // overlay to wait for, so wait for the language itself.
+  await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe('de')
   await expect(page.locator('.loading-overlay')).toHaveCount(0)
-  expect(await page.evaluate(() => document.documentElement.lang)).toBe('de')
   await page.evaluate(() => localStorage.setItem('uiLanguage', 'en'))
   expect(errors).toEqual([])
 })
