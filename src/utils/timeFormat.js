@@ -1,4 +1,5 @@
 // Duration formatting for the progress modal.
+import { msg } from '../core/i18n/msg.js'
 //
 // Two functions because they describe two different kinds of number, and conflating
 // them is what made the old ETA read as more trustworthy than it is:
@@ -32,25 +33,36 @@ export function formatClock(secs) {
 //   < 10 min  → nearest minute         "4 minutes"
 //   < 1 hour  → nearest 5 minutes      "25 minutes"
 //   ≥ 1 hour  → nearest 10 minutes     "2h 20m"
-export function formatRemaining(secs) {
+// The bucket a remaining time falls in: { h, m } with h = 0 under an hour, or null
+// under a minute.
+function remainingBuckets(secs) {
   const s = Math.max(0, secs)
-  if (s < 60) return 'less than a minute'
-
+  if (s < 60) return null
   const roundTo = (mins, step) => Math.round(mins / step) * step
   const mins = s / 60
-
-  if (s < 600) {
-    const m = Math.max(1, Math.round(mins))
-    return `${m} minute${m === 1 ? '' : 's'}`
-  }
+  if (s < 600) return { h: 0, m: Math.max(1, Math.round(mins)) }
   if (s < 3600) {
     // Rounding 3599 s up to 60 would render "60 minutes" rather than an hour.
     const m = roundTo(mins, 5)
-    if (m < 60) return `${m} minutes`
-    return '1h'
+    return m < 60 ? { h: 0, m } : { h: 1, m: 0 }
   }
   const totalM = roundTo(mins, 10)
-  const h = Math.floor(totalM / 60)
-  const m = totalM % 60
-  return m > 0 ? `${h}h ${m}m` : `${h}h`
+  return { h: Math.floor(totalM / 60), m: totalM % 60 }
+}
+
+// In English, for the log.
+export function formatRemaining(secs) {
+  const b = remainingBuckets(secs)
+  if (!b) return 'less than a minute'
+  if (!b.h) return `${b.m} minute${b.m === 1 ? '' : 's'}`
+  return b.m > 0 ? `${b.h}h ${b.m}m` : `${b.h}h`
+}
+
+// As a message, for the screen.
+export function remainingMessage(secs) {
+  const b = remainingBuckets(secs)
+  return msg(
+    'progress.remaining',
+    b ? { kind: b.h ? 'hours' : 'minutes', h: b.h, m: b.m } : { kind: 'under', h: 0, m: 0 },
+  )
 }

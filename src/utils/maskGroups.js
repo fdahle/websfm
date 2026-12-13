@@ -4,11 +4,9 @@
 // same width × height. Images without known dimensions fall into one 'unknown'
 // group, which the dialogs list but cannot bulk-apply to.
 //
-// Pure: takes the image list, returns plain data. Groups keep first-seen order
-// and images keep list order within a group.
-
-export const MASK_HINT =
-  'Red regions are excluded from feature detection and the dense cloud — applied on the next detect/dense run.'
+// Pure: takes the image list, returns plain data (the texts as messages). Groups keep
+// first-seen order and images keep list order within a group.
+import { msg } from '../core/i18n/msg.js'
 
 export function maskGroups(images) {
   const map = new Map()
@@ -17,7 +15,13 @@ export function maskGroups(images) {
       h = img.meta?.height
     const key = w && h ? `${w}×${h}` : 'unknown'
     if (!map.has(key))
-      map.set(key, { key, w: w || null, h: h || null, label: w && h ? `${w} × ${h}` : 'Unknown size', images: [] })
+      map.set(key, {
+        key,
+        w: w || null,
+        h: h || null,
+        label: w && h ? msg('maskManager.size', { w, h }) : msg('maskManager.unknownSize'),
+        images: [],
+      })
     map.get(key).images.push(img)
   }
   const groups = [...map.values()]
@@ -28,6 +32,6 @@ export function maskGroups(images) {
     sizedGroups: groups.filter((g) => g.w && g.h),
     maskedCount,
     // The dialogs' sub-bar line.
-    hint: `${maskedCount} of ${images.length} masked. ${MASK_HINT}`,
+    hint: msg('maskManager.hint', { masked: maskedCount, total: images.length }),
   }
 }

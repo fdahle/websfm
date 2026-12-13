@@ -21,6 +21,8 @@ import common from './common.js'
 import cloudSection from './cloudSection.js'
 import consolePanel from './console.js'
 import dialog from './dialog.js'
+import evalAccuracy from './evalAccuracy.js'
+import evalProducts from './evalProducts.js'
 import exportDialog from './export.js'
 import fiducialCalibrate from './fiducialCalibrate.js'
 import fiducialDetect from './fiducialDetect.js'
@@ -41,6 +43,7 @@ import importVideo from './importVideo.js'
 import toolbox from './toolbox.js'
 import mapLayers from './mapLayers.js'
 import mask from './mask.js'
+import maskManager from './maskManager.js'
 import matchList from './matchList.js'
 import optimizeCameras from './optimizeCameras.js'
 import projectSettings from './projectSettings.js'
@@ -75,11 +78,13 @@ import clipRaster from './clipRaster.js'
 import terrain from './terrain.js'
 import coregister from './coregister.js'
 import georeference from './georeference.js'
+import progress from './progress.js'
 import productStatus from './productStatus.js'
 import productStyle from './productStyle.js'
 import textureMesh from './textureMesh.js'
 import systemInfo from './systemInfo.js'
 import imageMenu from './imageMenu.js'
+import imageTable from './imageTable.js'
 import alignPairs from './alignPairs.js'
 import featureImport from './featureImport.js'
 import panoramic from './panoramic.js'
@@ -110,6 +115,8 @@ export default {
   cloudSection,
   console: consolePanel,
   dialog,
+  evalAccuracy,
+  evalProducts,
   export: exportDialog,
   fiducialCalibrate,
   fiducialDetect,
@@ -130,6 +137,7 @@ export default {
   toolbox,
   mapLayers,
   mask,
+  maskManager,
   matchList,
   optimizeCameras,
   projectSettings,
@@ -164,11 +172,13 @@ export default {
   terrain,
   coregister,
   georeference,
+  progress,
   productStatus,
   productStyle,
   textureMesh,
   systemInfo,
   imageMenu,
+  imageTable,
   alignPairs,
   featureImport,
   panoramic,

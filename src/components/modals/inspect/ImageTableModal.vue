@@ -5,6 +5,7 @@ import ModalShell from '../ui/ModalShell.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import { useTableSort } from '../../../composables/useTableSort.js'
 import { estimatedIntrinsics, estimatedPose } from '../../../core/sfm/cameraEstimated.js'
+import { t } from '../../../composables/useI18n.js'
 
 // Per-image inspector with three tabs:
 //   - Metadata   : raw EXIF (incl. GPS)            — MetadataTable
@@ -99,12 +100,21 @@ function extrinsics(img) {
   return { x: p.x, y: p.y, z: p.z, omega: p.omega, phi: p.phi, kappa: p.kappa, space: 'crs' }
 }
 
-// Status pill shown on the extrinsics tab when there's no value to display.
+// Status pill shown on the extrinsics tab when there's no value to display: an id
+// (imageTable.status.*), or '' for none.
 function poseStatus(img) {
   if (poseFor(img)) return 'imported'
-  if (img.meta?.gpsLat != null && img.meta?.gpsLon != null) return 'GPS prior'
-  return '—'
+  if (img.meta?.gpsLat != null && img.meta?.gpsLon != null) return 'gps'
+  return ''
 }
+const statusText = (id) => (id ? t(`imageTable.status.${id}`) : '—')
+const extrinsicsHint = computed(() => {
+  if (mode.value === 'estimated')
+    return props.georefSim && props.crs
+      ? t('imageTable.hint.estimatedCrs', { crs: props.crs })
+      : t('imageTable.hint.estimatedModel')
+  return props.crs ? t('imageTable.hint.priorsCrs', { crs: props.crs }) : t('imageTable.hint.priors')
+})
 
 function onSelect(id) {
   emit('select', id)
@@ -162,14 +172,10 @@ watch(tab, resetSort)
 </script>
 
 <template>
-  <ModalShell title="Image Table" width="min(92vw, 960px)" height="80vh" flush @close="emit('close')">
+  <ModalShell :title="t('imageTable.title')" width="min(92vw, 960px)" height="80vh" flush @close="emit('close')">
     <template #tabs>
       <button
-        v-for="[id, label] in [
-          ['metadata', 'Metadata'],
-          ['intrinsics', 'Intrinsics'],
-          ['extrinsics', 'Extrinsics'],
-        ]"
+        v-for="id in ['metadata', 'intrinsics', 'extrinsics']"
         :key="id"
         class="modal-tab"
         role="tab"
@@ -177,7 +183,7 @@ watch(tab, resetSort)
         :class="{ active: tab === id }"
         @click="tab = id"
       >
-        {{ label }}
+        {{ t(`imageTable.tab.${id}`) }}
       </button>
     </template>
 
@@ -186,31 +192,23 @@ watch(tab, resetSort)
       <SegmentedControl
         v-model="mode"
         :options="[
-          { id: 'initial', label: 'Initial' },
+          { id: 'initial', label: t('imageTable.mode.initial') },
           {
             id: 'estimated',
-            label: 'Estimated',
+            label: t('imageTable.mode.estimated'),
             disabled: !anyEstimated,
-            reason: 'Run a reconstruction to get estimated values',
+            reason: t('imageTable.noEstimate'),
           },
         ]"
       />
       <span v-if="tab === 'intrinsics' && mode === 'initial'" class="hint">
-        Inherited from each image's sensor (read-only).
-        <button class="link" @click="emit('open-sensor-table')">Edit in Sensor Table →</button>
+        {{ t('imageTable.inherited') }}
+        <button class="link" @click="emit('open-sensor-table')">{{ t('imageTable.editSensors') }}</button>
       </span>
       <span v-else-if="tab === 'extrinsics'" class="hint">
-        {{
-          mode === 'estimated'
-            ? georefSim && crs
-              ? `Bundle-adjusted — positions in ${crs}`
-              : 'Bundle-adjusted — model space (not georeferenced)'
-            : crs
-              ? `Positions in ${crs}`
-              : 'Imported priors'
-        }}
+        {{ extrinsicsHint }}
       </span>
-      <span v-else class="hint">Bundle-adjusted intrinsics (pixels).</span>
+      <span v-else class="hint">{{ t('imageTable.hint.intrinsics') }}</span>
     </div>
 
     <div class="table-area">
@@ -229,13 +227,13 @@ watch(tab, resetSort)
           <thead>
             <tr>
               <th class="sortable" @click="toggleSort('name')">
-                Name <span class="arrow">{{ sortArrow('name') }}</span>
+                {{ t('imageTable.col.name') }} <span class="arrow">{{ sortArrow('name') }}</span>
               </th>
               <th class="sortable" @click="toggleSort('sensor')">
-                Sensor <span class="arrow">{{ sortArrow('sensor') }}</span>
+                {{ t('imageTable.col.sensor') }} <span class="arrow">{{ sortArrow('sensor') }}</span>
               </th>
               <th class="sortable" @click="toggleSort('focal')">
-                Focal <span class="arrow">{{ sortArrow('focal') }}</span>
+                {{ t('imageTable.col.focal') }} <span class="arrow">{{ sortArrow('focal') }}</span>
               </th>
               <th class="sortable" @click="toggleSort('cx')">
                 cx <span class="arrow">{{ sortArrow('cx') }}</span>
@@ -294,12 +292,14 @@ watch(tab, resetSort)
                 <td :class="{ dim: intrinsics(img).p2 == null }">{{ show(intrinsics(img).p2) }}</td>
               </template>
               <template v-else>
-                <td colspan="8" class="dim">{{ mode === 'estimated' ? 'not reconstructed' : 'no sensor assigned' }}</td>
+                <td colspan="8" class="dim">
+                  {{ mode === 'estimated' ? t('imageTable.notReconstructed') : t('imageTable.noSensor') }}
+                </td>
               </template>
             </tr>
           </tbody>
         </table>
-        <div v-else class="empty">No images.</div>
+        <div v-else class="empty">{{ t('imageTable.noImages') }}</div>
       </div>
 
       <!-- Extrinsics -->
@@ -308,7 +308,7 @@ watch(tab, resetSort)
           <thead>
             <tr>
               <th class="sortable" @click="toggleSort('name')">
-                Name <span class="arrow">{{ sortArrow('name') }}</span>
+                {{ t('imageTable.col.name') }} <span class="arrow">{{ sortArrow('name') }}</span>
               </th>
               <th class="sortable" @click="toggleSort('x')">
                 X <span class="arrow">{{ sortArrow('x') }}</span>
@@ -329,7 +329,7 @@ watch(tab, resetSort)
                 κ <span class="arrow">{{ sortArrow('kappa') }}</span>
               </th>
               <th class="sortable" @click="toggleSort('status')">
-                Status <span class="arrow">{{ sortArrow('status') }}</span>
+                {{ t('imageTable.col.status') }} <span class="arrow">{{ sortArrow('status') }}</span>
               </th>
             </tr>
           </thead>
@@ -351,13 +351,15 @@ watch(tab, resetSort)
                 <td :class="{ dim: extrinsics(img).kappa == null }">{{ show(extrinsics(img).kappa) }}</td>
               </template>
               <template v-else>
-                <td colspan="6" class="dim">{{ mode === 'estimated' ? 'not reconstructed' : '—' }}</td>
+                <td colspan="6" class="dim">{{ mode === 'estimated' ? t('imageTable.notReconstructed') : '—' }}</td>
               </template>
-              <td class="dim">{{ mode === 'estimated' ? (extrinsics(img) ? 'estimated' : '—') : poseStatus(img) }}</td>
+              <td class="dim">
+                {{ statusText(mode === 'estimated' ? (extrinsics(img) ? 'estimated' : '') : poseStatus(img)) }}
+              </td>
             </tr>
           </tbody>
         </table>
-        <div v-else class="empty">No images.</div>
+        <div v-else class="empty">{{ t('imageTable.noImages') }}</div>
       </div>
     </div>
   </ModalShell>

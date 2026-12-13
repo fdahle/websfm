@@ -1,6 +1,6 @@
 <script setup>
 import { shiftRange } from '../../../core/verticalDatum.js'
-import { ordinal } from '../../../core/textFormat.js'
+import { t, uiLocale } from '../../../composables/useI18n.js'
 import { ref, computed, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useModalsStore } from '../../../stores/useModalsStore.js'
@@ -91,7 +91,8 @@ function openCoregister() {
 }
 const unit = computed(() => result.value?.demUnit ?? '')
 const range = computed(() => differenceRange(result.value?.stats))
-const fmt = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toPrecision(3)}`
+const fmt = (v) =>
+  `${v >= 0 ? '+' : '−'}${Math.abs(v).toLocaleString(uiLocale(), { minimumSignificantDigits: 3, maximumSignificantDigits: 3 })}`
 
 // Difference map: the comparison sub-grid on a diverging ramp centred on zero.
 const mapUrl = computed(() => {
@@ -106,7 +107,7 @@ const mapUrl = computed(() => {
   return canvas.toDataURL('image/png')
 })
 const legendGradient = computed(
-  () => `linear-gradient(to right, ${[0, 0.25, 0.5, 0.75, 1].map((t) => `rgb(${rdBuColor(t).join(',')})`).join(', ')})`,
+  () => `linear-gradient(to right, ${[0, 0.25, 0.5, 0.75, 1].map((f) => `rgb(${rdBuColor(f).join(',')})`).join(', ')})`,
 )
 
 // Histogram over the 2nd–98th percentile (padded). Bars in the accent colour, not
@@ -131,107 +132,112 @@ const hist = computed(() => {
 </script>
 
 <template>
-  <div class="sec-title">DEM vs reference DEM</div>
+  <div class="sec-title">{{ t('evalProducts.title') }}</div>
 
-  <div v-if="!recon.dem" class="eval-loading">Build a DEM first.</div>
-  <div v-else-if="!refs.length" class="eval-loading">
-    No reference DEM in the project — import one from Import ▸ Reference DEM / Ortho.
-  </div>
+  <div v-if="!recon.dem" class="eval-loading">{{ t('evalProducts.noDem') }}</div>
+  <div v-else-if="!refs.length" class="eval-loading">{{ t('evalProducts.noReference') }}</div>
   <template v-else>
     <div class="ref-row">
-      <label class="field-label" for="eval-ref-dem">Reference</label>
+      <label class="field-label" for="eval-ref-dem">{{ t('evalProducts.reference') }}</label>
       <select v-if="refs.length > 1" id="eval-ref-dem" v-model="refId" class="field-select">
         <option v-for="r in refs" :key="r.id" :value="r.id">{{ r.name }}</option>
       </select>
       <span v-else id="eval-ref-dem" class="ref-name">{{ refs[0].name }}</span>
       <span v-if="result" class="ref-meta">
-        datum {{ result.reference.datum }}
-        <template v-if="result.reference.accuracy != null"> · σ {{ result.reference.accuracy }}</template>
-        <template v-if="result.reference.vOffset"> · offset {{ fmt(result.reference.vOffset) }}</template>
-        <template v-if="result.reference.conversion">
-          · converted to {{ result.reference.conversion.to }} ({{ shiftRange(result.reference.conversion) }})</template
-        >
+        {{ t('evalProducts.meta.datum', { datum: result.reference.datum }) }}
+        <template v-if="result.reference.accuracy != null">{{
+          t('evalProducts.meta.sigma', { sigma: result.reference.accuracy })
+        }}</template>
+        <template v-if="result.reference.vOffset">{{
+          t('evalProducts.meta.offset', { offset: fmt(result.reference.vOffset) })
+        }}</template>
+        <template v-if="result.reference.conversion">{{
+          t('evalProducts.meta.converted', {
+            to: result.reference.conversion.to,
+            range: shiftRange(result.reference.conversion),
+          })
+        }}</template>
       </span>
     </div>
 
     <div v-if="layers.length" class="ref-row">
       <label class="field-label" for="eval-stable"
-        ><FieldHelp op="quality-report" param="stableArea">Stable ground</FieldHelp></label
+        ><FieldHelp op="quality-report" param="stableArea">{{ t('evalProducts.stable') }}</FieldHelp></label
       >
       <select id="eval-stable" v-model="stableSetId" class="field-select">
-        <option value="">All cells</option>
+        <option value="">{{ t('evalProducts.allCells') }}</option>
         <option v-for="l in layers" :key="l.id" :value="l.id">{{ l.name }}</option>
       </select>
-      <label class="field-label" for="eval-area"><FieldHelp op="quality-report" param="area">Area</FieldHelp></label>
+      <label class="field-label" for="eval-area"
+        ><FieldHelp op="quality-report" param="area">{{ t('evalProducts.area') }}</FieldHelp></label
+      >
       <select id="eval-area" v-model="areaSetId" class="field-select">
-        <option value="">Whole DEM</option>
+        <option value="">{{ t('evalProducts.wholeDem') }}</option>
         <option v-for="l in layers" :key="l.id" :value="l.id">{{ l.name }}</option>
       </select>
       <span v-if="result?.filters?.excluded" class="ref-meta">
-        {{ result.filters.excluded.toLocaleString() }} DEM cells outside left out</span
+        {{ t('evalProducts.excluded', { n: result.filters.excluded }) }}</span
       >
     </div>
 
-    <div v-if="loading" class="eval-loading">Comparing…</div>
+    <div v-if="loading" class="eval-loading">{{ t('evalProducts.comparing') }}</div>
     <WarnBox v-else-if="error">{{ error }}</WarnBox>
-    <div v-else-if="result && !result.compared" class="eval-loading">
-      The DEM and the reference do not overlap — check that both are in the CRS they declare.
-    </div>
+    <div v-else-if="result && !result.compared" class="eval-loading">{{ t('evalProducts.noOverlap') }}</div>
     <template v-else-if="result">
       <StatTiles :tiles="tiles" />
       <WarnBox v-for="w in result.warnings" :key="w">{{ w }}</WarnBox>
       <p v-if="canCoregister" class="align-row">
-        <button class="btn" @click="openCoregister">Co-register DEM…</button>
+        <button class="btn" @click="openCoregister">{{ t('evalProducts.coregister') }}</button>
       </p>
 
       <div class="viz">
         <figure class="viz-map">
-          <figcaption class="viz-title">Difference map</figcaption>
+          <figcaption class="viz-title">{{ t('evalProducts.map') }}</figcaption>
           <img
             v-if="mapUrl"
             :src="mapUrl"
-            alt="DEM minus reference, blue below and red above"
+            :alt="t('evalProducts.mapAlt')"
             :style="{ aspectRatio: `${result.width} / ${result.height}` }"
           />
           <div class="legend-bar" :style="{ background: legendGradient }"></div>
           <div class="legend-labels">
             <span>{{ fmt(-range) }}</span><span>0</span><span>{{ fmt(range) }} {{ unit }}</span>
           </div>
-          <div class="viz-foot">Blue: DEM below the reference · red: above · grey: no reference height</div>
+          <div class="viz-foot">{{ t('evalProducts.mapFoot') }}</div>
         </figure>
 
         <figure v-if="hist" class="viz-hist">
-          <figcaption class="viz-title">Distribution of ΔZ</figcaption>
+          <figcaption class="viz-title">{{ t('evalProducts.hist') }}</figcaption>
           <div class="hist-plot">
             <div
               v-for="(b, i) in hist.bars"
               :key="i"
               class="hist-col"
-              :title="`${fmt(b.centre)} ${unit}: ${b.n.toLocaleString()} cells`"
+              :title="t('evalProducts.binTip', { value: fmt(b.centre), unit, n: b.n })"
             >
               <div class="hist-bar" :style="{ height: b.height + '%' }"></div>
             </div>
             <div v-if="hist.zeroAt != null" class="hist-mark zero" :style="{ left: hist.zeroAt + '%' }"></div>
-            <div class="hist-mark median" :style="{ left: hist.medianAt + '%' }" title="median"></div>
+            <div
+              class="hist-mark median"
+              :style="{ left: hist.medianAt + '%' }"
+              :title="t('evalProducts.median')"
+            ></div>
           </div>
           <div class="legend-labels">
             <span>{{ fmt(hist.lo) }}</span><span>{{ fmt(hist.hi) }} {{ unit }}</span>
           </div>
           <div class="viz-foot">
-            Dashed: zero · solid: median.
+            {{ t('evalProducts.histFoot') }}
             <template v-if="hist.below || hist.above">
-              {{ (hist.below + hist.above).toLocaleString() }} cells beyond the plotted range.
+              {{ t('evalProducts.beyond', { n: hist.below + hist.above }) }}
             </template>
           </div>
         </figure>
       </div>
 
       <p class="eval-note">
-        ΔZ = DEM − reference at each DEM cell the reference covers<template v-if="result.step > 1">
-          (every {{ ordinal(result.step) }} cell each way)</template
-        >; the reference is sampled bilinearly in its own CRS. Median and NMAD describe the bulk and ignore blunders
-        (water, shadow, vegetation edges); RMSE does not. A bias that grows with slope points to a horizontal shift
-        between the two DEMs rather than a vertical one.
+        {{ t('evalProducts.note', { step: result.step, nth: t('evalProducts.nth', { n: result.step }) }) }}
       </p>
     </template>
   </template>

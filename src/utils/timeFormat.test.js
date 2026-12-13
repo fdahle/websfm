@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { formatClock, formatRemaining } from './timeFormat.js'
+import { formatClock, formatRemaining, remainingMessage } from './timeFormat.js'
+import { render } from '../core/i18n/index.js'
 
 describe('formatClock (elapsed — exact)', () => {
   it('renders M:SS below an hour, zero-padded', () => {
@@ -77,5 +78,15 @@ describe('formatRemaining (ETA — coarse)', () => {
 
   it('clamps negatives', () => {
     expect(formatRemaining(-10)).toBe('less than a minute')
+  })
+})
+
+describe('remainingMessage (the ETA on screen)', () => {
+  it('words the same buckets as formatRemaining, in each language', () => {
+    for (const s of [0, 59, 60, 100, 270, 800, 3599, 3600, 4200, 8400])
+      expect(render(remainingMessage(s))).toBe(formatRemaining(s))
+    expect(render(remainingMessage(30), 'de')).toBe('weniger als eine Minute')
+    expect(render(remainingMessage(270), 'de')).toBe('5 Minuten')
+    expect(render(remainingMessage(4200), 'de')).toBe('1 h 10 min')
   })
 })

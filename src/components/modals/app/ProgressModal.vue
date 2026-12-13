@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
-import { formatClock, formatRemaining } from '../../../utils/timeFormat.js'
+import { formatClock, remainingMessage } from '../../../utils/timeFormat.js'
+import { t, tx } from '../../../composables/useI18n.js'
 import { useModalStackEntry } from '../../../composables/useModalStack.js'
 import { phaseUnit, stepStates } from '../../../core/runSteps.js'
 
@@ -64,11 +65,10 @@ const showCount = computed(() => props.total > 1)
 const stepRows = computed(() => (props.steps.length > 1 ? stepStates(props.steps, props.phase, props.seen) : []))
 const stepPct = computed(() => (props.total > 1 ? Math.min(100, Math.floor((100 * props.current) / props.total)) : 0))
 const STEP_MARK = { done: '✓', running: '●', todo: '○', skipped: '–' }
-const STEP_TITLE = { done: 'Done', running: 'Running', todo: 'Still to come', skipped: 'Not needed in this run' }
 // A step that runs only when the run finds it needed (a repair of a split graph) is not
 // promised while it is still to come.
 const maybe = (s) => s.state === 'todo' && s.optional
-const stepTitle = (s) => (maybe(s) ? 'Runs only if needed' : STEP_TITLE[s.state])
+const stepTitle = (s) => t(`progress.step.${maybe(s) ? 'maybe' : s.state}`)
 const stepMark = (s) => (maybe(s) ? '◌' : STEP_MARK[s.state])
 // The unit the current phase counts in: a step may count images inside a run of pairs.
 const unitNow = computed(() => phaseUnit(props.steps, props.phase, props.unit))
@@ -77,8 +77,8 @@ const unitNow = computed(() => phaseUnit(props.steps, props.phase, props.unit))
 // strips a leading whitespace-only text node inside an element, so the space before
 // the unit in `<template v-if="unit"> {{ unit }}</template>` was silently dropped and
 // rendered "1 / 3images".
-const countText = computed(
-  () => `${Math.floor(props.current)} / ${props.total}${unitNow.value ? ` ${unitNow.value}` : ''}`,
+const countText = computed(() =>
+  t('progress.count', { done: Math.floor(props.current), total: props.total, unit: unitNow.value || 'none' }),
 )
 
 // Elapsed-time timer. The modal is created fresh per run (v-if), so timing it
@@ -209,20 +209,20 @@ watch(
     // branch here any more — a sub-run re-counting is invisible at this layer.
     if (!(val > lastFraction.value)) return
     advances.value++
-    const t = Date.now()
+    const stamp = Date.now()
     if (!anchored.value) {
       // The phase's first result: start-up ends here, the measured rate starts here.
       anchored.value = true
-      phaseAt.value = t
+      phaseAt.value = stamp
       phaseFraction.value = val
     } else if (lastStamp.value) {
-      const dt = (t - lastStamp.value) / 1000
+      const dt = (stamp - lastStamp.value) / 1000
       if (dt > 0) {
         const rate = (val - lastFraction.value) / dt
         emaRate.value = emaRate.value > 0 ? EMA_ALPHA * rate + (1 - EMA_ALPHA) * emaRate.value : rate
       }
     }
-    lastStamp.value = t
+    lastStamp.value = stamp
     lastFraction.value = val
   },
 )
@@ -324,7 +324,7 @@ const etaText = computed(() => {
   if (overrun.value) return null
   // Coarse on purpose — the estimate does not justify second-level precision, and a
   // bucketed value stops the number twitching on every 250 ms tick.
-  return formatRemaining(smoothedEta.value)
+  return tx(remainingMessage(smoothedEta.value))
 })
 
 // The bucketing above is not enough on its own: the eased estimate drifts across a
@@ -392,7 +392,7 @@ useModalStackEntry(() => {})
 
 <template>
   <!-- Exempt from the dialog's inert sweep: it is the blocker, and says so on hover. -->
-  <div v-if="hole" class="scrim" :style="scrimStyle" data-modal-exempt title="Available when the run finishes"></div>
+  <div v-if="hole" class="scrim" :style="scrimStyle" data-modal-exempt :title="t('progress.locked')"></div>
   <div class="overlay" :class="{ docked: !!hole }">
     <div
       class="modal"
@@ -421,7 +421,7 @@ useModalStackEntry(() => {})
       <!-- The phase label carries as much weight as the number: on a long dense run
            "Filtering depth maps (cross-view)" is more reassuring than "63%". -->
       <div v-if="label" class="progress-phase" :title="label">{{ label }}</div>
-      <ol v-if="stepRows.length" class="steps" aria-label="Steps">
+      <ol v-if="stepRows.length" class="steps" :aria-label="t('progress.steps')">
         <li v-for="s in stepRows" :key="s.id" class="step" :class="s.state" :title="stepTitle(s)">
           <span class="step-mark" aria-hidden="true">{{ stepMark(s) }}</span>
           <span class="step-label">{{ s.label }}</span>
@@ -434,28 +434,30 @@ useModalStackEntry(() => {})
       <div class="progress-sub">
         <span class="progress-count">
           <template v-if="showCount && !stepRows.length">{{ countText }} · </template>
-          <span class="progress-time" title="Elapsed time">⏱ {{ elapsed }}</span>
+          <span class="progress-time" :title="t('progress.elapsed')">⏱ {{ elapsed }}</span>
           <!-- The separator carries a literal &nbsp;: the whitespace between these two
                elements is a whitespace-only text node containing a newline, which Vue's
                whitespace: 'condense' removes outright, rendering "0:42· 4 minutes left".
                Same trap as countText above. -->
-          <span v-if="eta" class="progress-time" title="Estimated time remaining">&nbsp;· {{ eta }} left</span>
-          <span v-else-if="overrun" class="progress-time" title="The run has exceeded its estimate"
-            >&nbsp;· longer than expected</span
+          <span v-if="eta" class="progress-time" :title="t('progress.eta')"
+            >&nbsp;· {{ t('progress.left', { eta }) }}</span
+          >
+          <span v-else-if="overrun" class="progress-time" :title="t('progress.overrunTip')"
+            >&nbsp;· {{ t('progress.overrun') }}</span
           >
         </span>
       </div>
       <div v-if="hole" class="progress-hint">
-        Drag to look around the model as it grows. The rest of the app unlocks when the run finishes.
+        {{ t('progress.hint') }}
       </div>
       <div v-if="cancelable" class="progress-actions">
         <button
           class="btn-cancel"
           :disabled="cancelling"
-          :title="cancelling ? 'Already cancelling' : null"
+          :title="cancelling ? t('progress.alreadyCancelling') : null"
           @click="emit('cancel')"
         >
-          {{ cancelling ? 'Cancelling…' : 'Cancel' }}
+          {{ cancelling ? t('progress.cancelling') : t('common.cancel') }}
         </button>
       </div>
     </div>

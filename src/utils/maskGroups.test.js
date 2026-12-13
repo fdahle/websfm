@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { MASK_HINT, maskGroups } from './maskGroups.js'
+import { maskGroups } from './maskGroups.js'
+import { render } from '../core/i18n/index.js'
 
 const img = (id, width, height, mask = null) => ({ id, meta: width ? { width, height } : undefined, mask })
 
@@ -8,9 +9,11 @@ describe('maskGroups', () => {
     const images = [img(1, 4000, 3000), img(2, 640, 480), img(3, 4000, 3000), img(4)]
     const { groups } = maskGroups(images)
     expect(groups.map((g) => g.key)).toEqual(['4000×3000', '640×480', 'unknown'])
-    expect(groups[0]).toMatchObject({ w: 4000, h: 3000, label: '4000 × 3000' })
+    expect(groups[0]).toMatchObject({ w: 4000, h: 3000 })
+    expect(render(groups[0].label)).toBe('4,000 × 3,000')
     expect(groups[0].images.map((i) => i.id)).toEqual([1, 3])
-    expect(groups[2]).toMatchObject({ w: null, h: null, label: 'Unknown size' })
+    expect(groups[2]).toMatchObject({ w: null, h: null })
+    expect(render(groups[2].label)).toBe('Unknown size')
   })
 
   it('puts an image with only one known dimension in the unknown group', () => {
@@ -31,10 +34,16 @@ describe('maskGroups', () => {
   it('counts masked images and states it in the hint', () => {
     const r = maskGroups([img(1, 10, 10, { blob: 'x' }), img(2, 10, 10), img(3, null, null, 'data:')])
     expect(r.maskedCount).toBe(2)
-    expect(r.hint).toBe(`2 of 3 masked. ${MASK_HINT}`)
+    expect(render(r.hint)).toMatch(/^2 of 3 masked\. Red regions are excluded/)
+    expect(render(r.hint, 'de')).toMatch(/^2 von 3 maskiert\./)
   })
 
   it('handles an empty image list', () => {
-    expect(maskGroups([])).toEqual({ groups: [], sizedGroups: [], maskedCount: 0, hint: `0 of 0 masked. ${MASK_HINT}` })
+    expect(maskGroups([])).toEqual({
+      groups: [],
+      sizedGroups: [],
+      maskedCount: 0,
+      hint: { key: 'maskManager.hint', params: { masked: 0, total: 0 } },
+    })
   })
 })

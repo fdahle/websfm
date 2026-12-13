@@ -1,6 +1,7 @@
 <script setup>
 import { confirmDialog } from '../../../composables/useConfirmations.js'
-import { pluralize } from '../../../core/textFormat.js'
+import { t, tx } from '../../../composables/useI18n.js'
+import I18nText from '../../I18nText.vue'
 import { ref, computed } from 'vue'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import { maskFromFile } from '../../../workers/computeClient.js'
@@ -137,30 +138,31 @@ async function clearGroup(group) {
   const masked = group.images.filter((img) => img.mask)
   if (!masked.length) return
   const ok = await confirmDialog({
-    title: 'Clear the masks?',
-    message: `Clear the masks of ${pluralize(masked.length, 'photo')} in this group? This cannot be undone.`,
-    confirmLabel: 'Clear',
+    title: t('maskManager.confirmGroup.title'),
+    message: t('maskManager.confirmGroup.message', { n: masked.length }),
+    confirmLabel: t('maskManager.clear'),
   })
   if (ok) for (const img of masked) updateMask(img.id, null)
 }
 async function clearImage(img) {
   const ok = await confirmDialog({
-    title: 'Clear the mask?',
-    message: `Clear the mask of “${img.name}”? This cannot be undone.`,
-    confirmLabel: 'Clear',
+    title: t('maskManager.confirmOne.title'),
+    message: t('maskManager.confirmOne.message', { name: img.name }),
+    confirmLabel: t('maskManager.clear'),
   })
   if (ok) updateMask(img.id, null)
 }
 function edit(img) {
   emit('edit', img.id)
 }
+const waitTip = computed(() => (busy.value ? t('maskManager.wait') : null))
 </script>
 
 <template>
   <!-- Flush and a fixed height: the sub-bar stays put while the group list scrolls. -->
   <ModalShell
     class="mask-manager"
-    title="Masks"
+    :title="t('maskManager.title')"
     width="760px"
     height="80vh"
     flush
@@ -171,119 +173,91 @@ function edit(img) {
       <button
         class="btn"
         :disabled="busy || !grouping.sizedGroups.length"
-        :title="
-          busy
-            ? 'Wait for the masks to be written'
-            : !grouping.sizedGroups.length
-              ? 'The image sizes are not known yet: wait for the images to load'
-              : null
-        "
+        :title="waitTip ?? (grouping.sizedGroups.length ? null : t('maskManager.sizesUnknown'))"
         @click="importForAll"
       >
-        Import &amp; apply to all…
+        {{ t('maskManager.importAll') }}
       </button>
       <button
         class="btn"
         :disabled="busy || !imagesStore.images.length"
-        title="One mask file per image, paired by file name"
+        :title="t('maskManager.folderTip')"
         @click="pickFolder"
       >
-        Import folder…
+        {{ t('maskManager.importFolder') }}
       </button>
-      <span class="hint">{{ grouping.hint }}</span>
+      <span class="hint">{{ tx(grouping.hint) }}</span>
     </div>
 
     <div v-if="folderPlan" class="folder-plan">
       <div class="plan-line">
-        <strong>{{ folderPlan.pairs.length }}</strong> of {{ imagesStore.images.length }} images have a mask file
-        <template v-if="folderPlan.imagesWithout"> · {{ folderPlan.imagesWithout }} without</template>
+        <I18nText
+          k="maskManager.plan"
+          :params="{
+            pairs: folderPlan.pairs.length,
+            total: imagesStore.images.length,
+            without: folderPlan.imagesWithout || 0,
+          }"
+        />
       </div>
       <div v-if="folderPlan.unmatched.length" class="plan-note">
-        {{ folderPlan.unmatched.length }} file{{ folderPlan.unmatched.length !== 1 ? 's' : '' }} matched no image:
-        {{ fileList(folderPlan.unmatched) }}
+        {{ t('maskManager.unmatched', { n: folderPlan.unmatched.length, files: fileList(folderPlan.unmatched) }) }}
       </div>
       <div v-if="folderPlan.duplicates.length" class="plan-note">
-        {{ folderPlan.duplicates.length }} further file{{ folderPlan.duplicates.length !== 1 ? 's' : '' }} for an image
-        left out: {{ fileList(folderPlan.duplicates) }}
+        {{ t('maskManager.duplicates', { n: folderPlan.duplicates.length, files: fileList(folderPlan.duplicates) }) }}
       </div>
       <div class="plan-actions">
-        <span class="opt-label"><FieldHelp op="masks" param="importExisting">If a mask exists</FieldHelp>:</span>
-        <label :title="busy ? 'Wait for the masks to be written' : null" class="opt"
-          ><input
-            v-model="existing"
-            type="radio"
-            value="replace"
-            :disabled="busy"
-            :title="busy ? 'Wait for the masks to be written' : null"
-          />
-          Replace</label
+        <span class="opt-label"
+          ><FieldHelp op="masks" param="importExisting">{{ t('maskManager.existing') }}</FieldHelp
+          >:</span
         >
-        <label :title="busy ? 'Wait for the masks to be written' : null" class="opt"
-          ><input
-            v-model="existing"
-            type="radio"
-            value="merge"
-            :disabled="busy"
-            :title="busy ? 'Wait for the masks to be written' : null"
-          />
-          Merge</label
+        <label :title="waitTip" class="opt"
+          ><input v-model="existing" type="radio" value="replace" :disabled="busy" :title="waitTip" />
+          {{ t('maskManager.replace') }}</label
+        >
+        <label :title="waitTip" class="opt"
+          ><input v-model="existing" type="radio" value="merge" :disabled="busy" :title="waitTip" />
+          {{ t('maskManager.merge') }}</label
         >
         <span class="spacer"></span>
-        <span v-if="progress" class="hint">{{ progress.done }} / {{ progress.total }}</span>
-        <button
-          class="btn sm ghost"
-          :disabled="busy"
-          :title="busy ? 'Wait for the masks to be written' : null"
-          @click="cancelFolder"
-        >
-          Cancel
+        <span v-if="progress" class="hint">{{ t('maskManager.progress', progress) }}</span>
+        <button class="btn sm ghost" :disabled="busy" :title="waitTip" @click="cancelFolder">
+          {{ t('common.cancel') }}
         </button>
         <button
           class="btn sm"
           :disabled="busy || !folderPlan.pairs.length"
-          :title="
-            busy
-              ? 'Wait for the masks to be written'
-              : folderPlan.pairs.length
-                ? null
-                : 'No mask file in the folder matches an image'
-          "
+          :title="waitTip ?? (folderPlan.pairs.length ? null : t('maskManager.noPairs'))"
           @click="runFolderImport"
         >
-          Import {{ folderPlan.pairs.length }} mask{{ folderPlan.pairs.length !== 1 ? 's' : '' }}
+          {{ t('maskManager.importN', { n: folderPlan.pairs.length }) }}
         </button>
       </div>
     </div>
 
     <div class="list">
-      <div v-if="!imagesStore.images.length" class="empty">No images.</div>
+      <div v-if="!imagesStore.images.length" class="empty">{{ t('maskManager.noImages') }}</div>
 
       <div v-for="group in grouping.groups" :key="group.key" class="group">
         <div class="group-head">
-          <span class="group-title">{{ group.label }}</span>
-          <span class="group-count">{{ group.images.length }} image{{ group.images.length !== 1 ? 's' : '' }}</span>
+          <span class="group-title">{{ tx(group.label) }}</span>
+          <span class="group-count">{{ t('maskManager.groupCount', { n: group.images.length }) }}</span>
           <div class="group-actions">
             <button
               class="btn sm"
               :disabled="busy || !group.w"
-              :title="group.w ? '' : 'Unknown size — open an image to draw a mask'"
+              :title="group.w ? '' : t('maskManager.groupUnknown')"
               @click="importForGroup(group)"
             >
-              Import &amp; apply to group…
+              {{ t('maskManager.importGroup') }}
             </button>
             <button
               class="btn sm ghost"
               :disabled="busy || !group.images.some((img) => img.mask)"
-              :title="
-                busy
-                  ? 'Wait for the masks to be written'
-                  : group.images.some((img) => img.mask)
-                    ? null
-                    : 'No photo in this group has a mask'
-              "
+              :title="waitTip ?? (group.images.some((img) => img.mask) ? null : t('maskManager.noMaskInGroup'))"
               @click="clearGroup(group)"
             >
-              Clear group
+              {{ t('maskManager.clearGroup') }}
             </button>
           </div>
         </div>
@@ -292,24 +266,21 @@ function edit(img) {
           <div v-for="img in group.images" :key="img.id" class="row">
             <ImageThumb class="thumb" :image="img" />
             <span class="name" :title="img.name">{{ img.name }}</span>
-            <span class="badge" :class="{ on: !!img.mask }">{{ img.mask ? 'Masked' : 'None' }}</span>
+            <span class="badge" :class="{ on: !!img.mask }">{{
+              img.mask ? t('maskManager.masked') : t('maskManager.none')
+            }}</span>
             <div class="row-actions">
-              <button
-                class="btn sm"
-                :disabled="busy"
-                :title="busy ? 'Wait for the masks to be written' : null"
-                @click="importForImage(img)"
-              >
-                Import…
+              <button class="btn sm" :disabled="busy" :title="waitTip" @click="importForImage(img)">
+                {{ t('maskManager.importOne') }}
               </button>
-              <button class="btn sm" @click="edit(img)">Edit</button>
+              <button class="btn sm" @click="edit(img)">{{ t('maskManager.edit') }}</button>
               <button
                 class="btn sm ghost"
                 :disabled="busy || !img.mask"
-                :title="busy ? 'Wait for the masks to be written' : img.mask ? null : 'This image has no mask'"
+                :title="waitTip ?? (img.mask ? null : t('maskManager.noMask'))"
                 @click="clearImage(img)"
               >
-                Clear
+                {{ t('maskManager.clear') }}
               </button>
             </div>
           </div>

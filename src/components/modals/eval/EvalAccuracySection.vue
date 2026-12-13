@@ -15,7 +15,8 @@ import { sampleDemAtGcpsFull } from '../../../utils/demCogSample.js'
 import { EVAL_THRESHOLDS as T } from '../../../core/eval/health.js'
 import { useLog } from '../../../composables/useLog.js'
 import { createLatest } from '../../../utils/latestOnly.js'
-import { pluralize } from '../../../core/textFormat.js'
+import { t, tx, uiLocale } from '../../../composables/useI18n.js'
+import { msg } from '../../../core/i18n/msg.js'
 
 // Quality Report ▸ Accuracy: the three georeference-accuracy views (GCP residuals,
 // pose residuals, DEM-vs-GCP vertical check) sub-tabbed — they all answer "how
@@ -29,20 +30,18 @@ const tab = ref('gcps')
 // The reference-DEM hold (Georeference ▸ Hold to a reference DEM) of the last run, when
 // it had one (core/sfm/bundleSession.js runDemAnchoredBundleAdjust).
 const hold = computed(() => recon.summary?.demHold ?? null)
-const TABS = computed(() => [
-  { id: 'gcps', label: 'GCP Accuracy' },
-  { id: 'poses', label: 'Pose Residuals' },
-  { id: 'scale', label: 'Scale Bars' },
-  { id: 'dem', label: 'DEM vs GCPs' },
-  ...(hold.value ? [{ id: 'hold', label: 'Reference DEM Hold' }] : []),
-])
+const TABS = computed(() => ['gcps', 'poses', 'scale', 'dem', ...(hold.value ? ['hold'] : [])])
 
 const projects = useProjectsStore()
 const crsUnit = computed(() => linearCrsUnit(projects.currentCrs))
 const method = computed(() => recon.georef?.method ?? null)
-const fmtM = (v) => (v == null ? '—' : v.toFixed(3))
+// Numbers in the user's language: d decimals, or n significant digits.
+const fix = (v, d) => v.toLocaleString(uiLocale(), { minimumFractionDigits: d, maximumFractionDigits: d })
+const sig = (v, n) => v.toLocaleString(uiLocale(), { minimumSignificantDigits: n, maximumSignificantDigits: n })
+const fmtM = (v) => (v == null ? '—' : fix(v, 3))
+const C = (key) => msg(`evalAccuracy.col.${key}`)
+const pair = (a, b) => t('evalAccuracy.pairOf', { a, b })
 const tone = (v, thr) => (v == null ? undefined : v >= thr.bad ? 'bad' : v >= thr.warn ? 'warn' : 'ok')
-const ROLE_LABEL = { control: 'Control', check: 'Check', marker: 'Marker' }
 
 // ── GCP accuracy (async; per-row toggle refits + re-runs) ──
 const imageName = (id) => imagesStore.images.find((im) => im.id === id)?.name ?? id
@@ -161,71 +160,77 @@ const asprs = computed(() => {
 })
 const gcpTiles = computed(() => {
   const s = gcpStats.value
-  const t = [
+  const tiles = [
     {
-      label: s.basis === 'check' ? 'Checkpoint RMSE' : s.basis === 'loo' ? 'Leave-one-out RMSE' : 'Control fit RMSE',
+      label: t('evalAccuracy.tile.rmse', { basis: s.basis }),
       value: fmtM(s.rmseTotal),
       unit: crsUnit.value,
       tone: tone(s.rmseTotal, T.gcpRmse),
-      hint:
-        s.basis === 'check'
-          ? 'Independent accuracy'
-          : s.basis === 'loo'
-            ? 'Each control predicted by a fit that excludes it'
-            : 'No valid checkpoints — not independent',
+      hint: t('evalAccuracy.tile.rmseHint', { basis: s.basis }),
     },
-    { label: 'RMSE X', value: fmtM(s.rmseX), unit: crsUnit.value },
-    { label: 'RMSE Y', value: fmtM(s.rmseY), unit: crsUnit.value },
-    { label: 'RMSE Z', value: fmtM(s.rmseZ), unit: crsUnit.value },
+    ...['X', 'Y', 'Z'].map((axis) => ({
+      label: t('evalAccuracy.tile.rmseAxis', { axis }),
+      value: fmtM(s[`rmse${axis}`]),
+      unit: crsUnit.value,
+    })),
     ...(asprs.value
       ? [
           {
-            label: 'ASPRS RMSE_H / RMSE_V',
-            value: `${asprsLength(asprs.value.h.product, crsUnit.value)} / ${asprsLength(asprs.value.v.product, crsUnit.value)}`,
+            label: t('evalAccuracy.tile.asprs'),
+            value: pair(
+              asprsLength(asprs.value.h.product, crsUnit.value),
+              asprsLength(asprs.value.v.product, crsUnit.value),
+            ),
             tone: asprs.value.enoughPoints.h ? undefined : 'warn',
-            hint:
-              `${pluralize(asprs.value.nH, 'checkpoint')} (the standard asks for 30), ` +
-              'their survey accuracy counted in',
+            hint: t('evalAccuracy.tile.asprsHint', { n: asprs.value.nH }),
           },
         ]
       : []),
-    { label: 'Controls / checks', value: `${s.controls} / ${s.checks}`, hint: `${pluralize(s.total, 'point')} total` },
     {
-      label: 'Normalized RMS',
-      value: s.normalizedRms == null ? '—' : s.normalizedRms.toFixed(2),
-      unit: 'σ',
-      hint: '≈1 means residuals match declared uncertainty',
+      label: t('evalAccuracy.tile.controlsChecks'),
+      value: pair(s.controls, s.checks),
+      hint: t('evalAccuracy.tile.pointsTotal', { n: s.total }),
     },
     {
-      label: 'Any axis >2σ / >3σ',
-      value: `${s.over2} / ${s.over3}`,
+      label: t('evalAccuracy.tile.normalizedRms'),
+      value: s.normalizedRms == null ? '—' : fix(s.normalizedRms, 2),
+      unit: 'σ',
+      hint: t('evalAccuracy.tile.normalizedHint'),
+    },
+    {
+      label: t('evalAccuracy.tile.overSigma'),
+      value: pair(s.over2, s.over3),
       tone: s.over3 ? 'bad' : s.over2 ? 'warn' : undefined,
     },
   ]
   if (method.value)
-    t.push({
-      label: 'Georef source',
-      value: method.value === 'gcps' ? 'GCPs' : method.value === 'dem-hold' ? 'reference DEM' : 'poses',
+    tiles.push({
+      label: t('evalAccuracy.tile.source'),
+      value: t('evalAccuracy.tile.sourceValue', { m: method.value === 'dem-hold' ? 'demHold' : method.value }),
       tone: method.value === 'poses' ? 'warn' : undefined,
       hint:
         method.value === 'poses'
-          ? 'pose fit — <3 GCPs'
+          ? t('evalAccuracy.tile.sourcePoses')
           : method.value === 'dem-hold'
-            ? 'heights from the reference DEM, placed by the camera positions'
+            ? t('evalAccuracy.tile.sourceDem')
             : undefined,
     })
-  return t
+  return tiles
 })
 const gcpColumns = [
-  { key: 'enabled', label: 'On', sortable: false },
-  { key: 'name', label: 'Name', truncate: true },
-  { key: 'role', label: 'Role', format: (v) => ROLE_LABEL[v] ?? 'Control' },
-  { key: 'viewCount', label: 'Views', align: 'right' },
+  { key: 'enabled', label: C('on'), sortable: false },
+  { key: 'name', label: C('name'), truncate: true },
+  {
+    key: 'role',
+    label: C('role'),
+    format: (v) => t(`gcps.table.roles.${['check', 'marker'].includes(v) ? v : 'control'}`),
+  },
+  { key: 'viewCount', label: C('views'), align: 'right' },
   { key: 'dx', label: 'ΔX', align: 'right', format: fmtM },
   { key: 'dy', label: 'ΔY', align: 'right', format: fmtM },
   { key: 'dz', label: 'ΔZ', align: 'right', format: fmtM },
-  { key: 'dTotal', label: 'Δ total', align: 'right', format: fmtM },
-  { key: 'normalized', label: 'Normalized', align: 'right', format: (v) => (v == null ? '—' : `${v.toFixed(2)}σ`) },
+  { key: 'dTotal', label: C('total'), align: 'right', format: fmtM },
+  { key: 'normalized', label: C('normalized'), align: 'right', format: (v) => (v == null ? '—' : `${fix(v, 2)}σ`) },
 ]
 
 // ── Pose residuals (WS2.5: XY vs Z split) ──
@@ -243,23 +248,27 @@ const poseStats = computed(() => {
 })
 const poseTiles = computed(() => [
   {
-    label: 'RMSE total',
+    label: t('evalAccuracy.tile.rmseTotal'),
     value: fmtM(poseStats.value.rmse),
     unit: crsUnit.value,
     tone: tone(poseStats.value.rmse, T.poseRmse),
-    hint: `warn > ${T.poseRmse.warn} ${crsUnit.value}`,
+    hint: t('evalAccuracy.tile.warnAbove', { v: T.poseRmse.warn, unit: crsUnit.value }),
   },
-  { label: 'RMSE horizontal', value: fmtM(poseStats.value.rmseXY), unit: crsUnit.value, hint: 'XY' },
-  { label: 'RMSE vertical', value: fmtM(poseStats.value.rmseZ), unit: crsUnit.value, hint: 'Z' },
-  { label: 'Poses compared', value: poseStats.value.n },
+  { label: t('evalAccuracy.tile.rmseH'), value: fmtM(poseStats.value.rmseXY), unit: crsUnit.value, hint: 'XY' },
+  { label: t('evalAccuracy.tile.rmseV'), value: fmtM(poseStats.value.rmseZ), unit: crsUnit.value, hint: 'Z' },
+  { label: t('evalAccuracy.tile.posesCompared'), value: poseStats.value.n },
 ])
 const poseColumns = [
-  { key: 'name', label: 'Image', truncate: true },
-  { key: 'source', label: 'Source', format: (v) => (v === 'exif' ? 'EXIF GPS' : 'Imported') },
+  { key: 'name', label: C('image'), truncate: true },
+  {
+    key: 'source',
+    label: C('source'),
+    format: (v) => (v === 'exif' ? t('evalAccuracy.exif') : t('evalAccuracy.imported')),
+  },
   { key: 'dx', label: 'ΔX', align: 'right', format: fmtM },
   { key: 'dy', label: 'ΔY', align: 'right', format: fmtM },
   { key: 'dz', label: 'ΔZ', align: 'right', format: fmtM },
-  { key: 'dTotal', label: 'Δ total', align: 'right', format: fmtM },
+  { key: 'dTotal', label: C('total'), align: 'right', format: fmtM },
 ]
 
 // ── Scale bars (D6) ──
@@ -300,49 +309,49 @@ const scaleTiles = computed(() => {
   const src = scaleResolved.value.source
   return [
     {
-      label: 'Scale source',
-      value: src === 'georef' ? 'Georeference' : src === 'scalebars' ? 'Scale bars' : 'None',
+      label: t('evalAccuracy.tile.scaleSource'),
+      value: t('evalAccuracy.tile.scaleSourceValue', { src: src ?? 'none' }),
       tone: src ? undefined : 'warn',
-      hint: src === 'georef' ? 'bars are independent checks' : src ? null : 'lengths are up to scale — model units',
+      hint: src === 'georef' ? t('evalAccuracy.tile.scaleChecks') : src ? null : t('evalAccuracy.tile.scaleNone'),
     },
     {
-      label: 'Metres per model unit',
-      value: scaleResolved.value.unit !== 'model' ? scaleResolved.value.scale.toPrecision(6) : '—',
+      label: t('evalAccuracy.tile.metresPerUnit'),
+      value: scaleResolved.value.unit !== 'model' ? sig(scaleResolved.value.scale, 6) : '—',
     },
-    { label: 'Weighted residual RMS', value: s.rms == null ? '—' : s.rms.toPrecision(3), unit: 'm' },
-    { label: 'Worst residual', value: s.worst == null ? '—' : s.worst.toPrecision(3), unit: 'm' },
-    { label: 'Bars reported', value: `${s.n} / ${s.total}` },
+    { label: t('evalAccuracy.tile.weightedRms'), value: s.rms == null ? '—' : sig(s.rms, 3), unit: 'm' },
+    { label: t('evalAccuracy.tile.worst'), value: s.worst == null ? '—' : sig(s.worst, 3), unit: 'm' },
+    { label: t('evalAccuracy.tile.barsReported'), value: pair(s.n, s.total) },
     {
-      label: 'Not measurable',
+      label: t('evalAccuracy.tile.unmeasurable'),
       value: s.unmeasured,
       tone: s.unmeasured ? 'warn' : undefined,
-      hint: s.unmeasured ? 'endpoint missing or not registered' : null,
+      hint: s.unmeasured ? t('evalAccuracy.tile.unmeasurableHint') : null,
     },
   ]
 })
 const scaleColumns = [
-  { key: 'name', label: 'Bar', truncate: true },
-  { key: 'enabled', label: 'In fit', format: (v) => (v ? 'yes' : 'no') },
-  { key: 'knownDistanceM', label: 'Known', align: 'right', format: (v) => (v == null ? '—' : `${v.toPrecision(6)} m`) },
+  { key: 'name', label: C('bar'), truncate: true },
+  { key: 'enabled', label: C('inFit'), format: (v) => (v ? t('evalAccuracy.yes') : t('evalAccuracy.no')) },
+  { key: 'knownDistanceM', label: C('known'), align: 'right', format: (v) => (v == null ? '—' : `${sig(v, 6)} m`) },
   {
     key: 'accuracyM',
     label: '± 1σ',
     align: 'right',
-    format: (v) => (v == null ? 'equal weight' : `${v.toPrecision(3)} m`),
+    format: (v) => (v == null ? t('evalAccuracy.equalWeight') : `${sig(v, 3)} m`),
   },
-  { key: 'modelDistance', label: 'Model', align: 'right', format: (v) => (v == null ? '—' : v.toPrecision(6)) },
-  { key: 'measuredM', label: 'Measured', align: 'right', format: (v) => (v == null ? '—' : `${v.toPrecision(6)} m`) },
+  { key: 'modelDistance', label: C('model'), align: 'right', format: (v) => (v == null ? '—' : sig(v, 6)) },
+  { key: 'measuredM', label: C('measured'), align: 'right', format: (v) => (v == null ? '—' : `${sig(v, 6)} m`) },
   {
     key: 'residualM',
-    label: 'Residual',
+    label: C('residual'),
     align: 'right',
-    format: (v, r) => (v == null ? (r.reason ?? '—') : `${v >= 0 ? '+' : '−'}${Math.abs(v).toPrecision(3)} m`),
+    format: (v, r) => (v == null ? tx(r.reason) || '—' : `${v >= 0 ? '+' : '−'}${sig(Math.abs(v), 3)} m`),
   },
   {
     key: 'normalizedResidual',
-    label: 'Normalized',
+    label: C('normalized'),
     align: 'right',
-    format: (v) => (v == null ? '—' : `${v.toFixed(2)}σ`),
+    format: (v) => (v == null ? '—' : `${fix(v, 2)}σ`),
   },
 ]
 
@@ -393,21 +402,25 @@ const demStats = computed(() => {
 })
 const demTiles = computed(() => [
   {
-    label: 'ΔZ RMSE',
+    label: t('evalAccuracy.tile.dzRmse'),
     value: fmtM(demStats.value.rmse),
     unit: crsUnit.value,
     tone: tone(demStats.value.rmse, T.demDzRmse),
-    hint: `warn > ${T.demDzRmse.warn} ${crsUnit.value}`,
+    hint: t('evalAccuracy.tile.warnAbove', { v: T.demDzRmse.warn, unit: crsUnit.value }),
   },
   {
-    label: 'Mean bias',
+    label: t('evalAccuracy.tile.bias'),
     value: fmtM(demStats.value.bias),
     unit: crsUnit.value,
     tone: demStats.value.bias != null && Math.abs(demStats.value.bias) > 0.5 ? 'warn' : undefined,
-    hint: 'systematic offset',
+    hint: t('evalAccuracy.tile.biasHint'),
   },
-  { label: 'Sampled', value: demStats.value.n },
-  { label: 'Outside DEM', value: demStats.value.outside, tone: demStats.value.outside ? 'warn' : undefined },
+  { label: t('evalAccuracy.tile.sampled'), value: demStats.value.n },
+  {
+    label: t('evalAccuracy.tile.outside'),
+    value: demStats.value.outside,
+    tone: demStats.value.outside ? 'warn' : undefined,
+  },
 ])
 // ── Reference DEM hold (F13) ──
 const holdTiles = computed(() => {
@@ -416,57 +429,82 @@ const holdTiles = computed(() => {
   const first = h.rounds[0],
     last = h.after ?? h.rounds.at(-1)
   return [
-    { label: 'Tie points held', value: first?.used ?? 0, hint: `of ${first?.candidates ?? 0} over stable ground` },
-    { label: 'Left out', value: first?.rejected ?? 0, hint: 'too far from the DEM' },
-    { label: 'NMAD before', value: fmtM(first?.nmad), unit: crsUnit.value, hint: 'height vs DEM' },
-    { label: 'NMAD after', value: fmtM(last?.nmad), unit: crsUnit.value, hint: 'height vs DEM' },
-    { label: 'Median after', value: fmtM(last?.median), unit: crsUnit.value, hint: 'height − DEM' },
+    {
+      label: t('evalAccuracy.tile.held'),
+      value: first?.used ?? 0,
+      hint: t('evalAccuracy.tile.heldHint', { n: first?.candidates ?? 0 }),
+    },
+    { label: t('evalAccuracy.tile.leftOut'), value: first?.rejected ?? 0, hint: t('evalAccuracy.tile.leftOutHint') },
+    {
+      label: t('evalAccuracy.tile.nmadBefore'),
+      value: fmtM(first?.nmad),
+      unit: crsUnit.value,
+      hint: t('evalAccuracy.tile.vsDem'),
+    },
+    {
+      label: t('evalAccuracy.tile.nmadAfter'),
+      value: fmtM(last?.nmad),
+      unit: crsUnit.value,
+      hint: t('evalAccuracy.tile.vsDem'),
+    },
+    {
+      label: t('evalAccuracy.tile.medianAfter'),
+      value: fmtM(last?.median),
+      unit: crsUnit.value,
+      hint: t('evalAccuracy.tile.minusDem'),
+    },
   ]
 })
 const holdRows = computed(() => {
   const h = hold.value
   if (!h) return []
-  const rows = h.rounds.map((r, i) => ({ id: i, when: `Round ${i + 1}, before`, ...r }))
-  if (h.after) rows.push({ id: 'after', when: 'After', ...h.after })
+  const rows = h.rounds.map((r, i) => ({ id: i, when: t('evalAccuracy.round', { n: i + 1 }), ...r }))
+  if (h.after) rows.push({ id: 'after', when: t('evalAccuracy.after'), ...h.after })
   return rows
 })
 const holdColumns = [
-  { key: 'when', label: 'When' },
-  { key: 'used', label: 'Held', align: 'right' },
-  { key: 'rejected', label: 'Left out', align: 'right' },
-  { key: 'median', label: 'Median Δh', align: 'right', format: fmtM },
+  { key: 'when', label: C('when') },
+  { key: 'used', label: C('held'), align: 'right' },
+  { key: 'rejected', label: C('leftOut'), align: 'right' },
+  { key: 'median', label: C('medianDh'), align: 'right', format: fmtM },
   { key: 'nmad', label: 'NMAD', align: 'right', format: fmtM },
 ]
 const demColumns = [
-  { key: 'name', label: 'GCP', truncate: true },
-  { key: 'demZ', label: 'DEM Z', align: 'right', format: fmtM },
-  { key: 'gcpZ', label: 'GCP Z', align: 'right', format: fmtM },
-  { key: 'dz', label: 'ΔZ', align: 'right', format: (v, r) => (r.dz == null ? 'outside' : fmtM(v)) },
+  { key: 'name', label: C('gcp'), truncate: true },
+  { key: 'demZ', label: C('demZ'), align: 'right', format: fmtM },
+  { key: 'gcpZ', label: C('gcpZ'), align: 'right', format: fmtM },
+  { key: 'dz', label: 'ΔZ', align: 'right', format: (v, r) => (r.dz == null ? t('evalAccuracy.outside') : fmtM(v)) },
   { key: 'absDz', label: '|ΔZ|', align: 'right', format: fmtM },
 ]
 </script>
 
 <template>
   <div class="seg-row">
-    <button v-for="t in TABS" :key="t.id" class="seg-btn" :class="{ active: tab === t.id }" @click="tab = t.id">
-      {{ t.label }}
+    <button v-for="id in TABS" :key="id" class="seg-btn" :class="{ active: tab === id }" @click="tab = id">
+      {{ t(`evalAccuracy.tab.${id}`) }}
     </button>
   </div>
 
   <!-- GCP accuracy -->
   <template v-if="tab === 'gcps'">
-    <div v-if="gcpLoading" class="eval-loading">Computing residuals…</div>
+    <div v-if="gcpLoading" class="eval-loading">{{ t('evalAccuracy.computing') }}</div>
     <template v-else>
       <AccuracyHistory />
       <StatTiles :tiles="gcpTiles" />
-      <DataTable :columns="gcpColumns" :rows="gcpRows" sort-key="dTotal" sort-dir="desc" empty-text="No GCPs.">
+      <DataTable
+        :columns="gcpColumns"
+        :rows="gcpRows"
+        sort-key="dTotal"
+        sort-dir="desc"
+        :empty-text="t('evalAccuracy.noGcps')"
+      >
         <template #cell-enabled="{ row }">
           <input
             type="checkbox"
             class="checkbox"
             :checked="row.enabled"
             :disabled="toggling"
-            :title="toggling ? 'Refitting…' : ''"
+            :title="toggling ? t('evalAccuracy.refitting') : ''"
             @click.stop="onToggle(row)"
           />
         </template>
@@ -474,23 +512,21 @@ const demColumns = [
           <div v-if="row.observations.length" class="obs-list">
             <div v-for="o in row.observations" :key="o.imageId" class="obs-row">
               <span class="obs-name">{{ imageName(o.imageId) }}</span>
-              <span class="obs-px">{{ o.reprojPx != null ? o.reprojPx.toFixed(2) + ' px' : '—' }}</span>
+              <span class="obs-px">{{ o.reprojPx != null ? t('evalAccuracy.px', { v: o.reprojPx }) : '—' }}</span>
             </div>
           </div>
-          <div v-else class="obs-empty">No triangulable observations.</div>
+          <div v-else class="obs-empty">{{ t('evalAccuracy.noObs') }}</div>
         </template>
       </DataTable>
       <p class="eval-note">
-        Checkpoint RMSE is independent: checkpoints never enter the adjustment. Without checkpoints, four or more
-        controls use leave-one-out prediction; with fewer controls, the displayed control residual is only a fit
-        residual. Normalized values compare residuals with declared covariance.
+        {{ t('evalAccuracy.gcpNote') }}
       </p>
     </template>
   </template>
 
   <!-- Pose residuals -->
   <template v-else-if="tab === 'poses'">
-    <div v-if="!recon.georef" class="eval-loading">Georeference the model first.</div>
+    <div v-if="!recon.georef" class="eval-loading">{{ t('evalAccuracy.georefFirst') }}</div>
     <template v-else>
       <StatTiles :tiles="poseTiles" />
       <DataTable
@@ -498,15 +534,15 @@ const demColumns = [
         :rows="poseRows"
         sort-key="dTotal"
         sort-dir="desc"
-        empty-text="No imported poses match registered images."
+        :empty-text="t('evalAccuracy.noPoses')"
       />
-      <p class="eval-note">Registered camera centre (through the georeference) vs the imported pose, worst-first.</p>
+      <p class="eval-note">{{ t('evalAccuracy.poseNote') }}</p>
     </template>
   </template>
 
   <!-- Scale bars -->
   <template v-else-if="tab === 'scale'">
-    <div v-if="scaleLoading" class="eval-loading">Measuring bars…</div>
+    <div v-if="scaleLoading" class="eval-loading">{{ t('evalAccuracy.measuring') }}</div>
     <template v-else>
       <StatTiles :tiles="scaleTiles" />
       <DataTable
@@ -514,12 +550,10 @@ const demColumns = [
         :rows="scaleRows"
         sort-key="absResidual"
         sort-dir="desc"
-        empty-text="No scale bars — add them from Reconstruct ▸ Georeferencing ▸ Scale Bars."
+        :empty-text="t('evalAccuracy.noBars')"
       />
       <p class="eval-note">
-        Every bar is reported, whether or not it defined the scale — a georeferenced project's bars are independent
-        checks against the CRS fit, and a bar excluded from the fit still shows its residual. Bars with no declared 1σ
-        are equally weighted, not surveyed.
+        {{ t('evalAccuracy.scaleNote') }}
       </p>
     </template>
   </template>
@@ -529,15 +563,20 @@ const demColumns = [
     <StatTiles :tiles="holdTiles" />
     <DataTable :columns="holdColumns" :rows="holdRows" />
     <p class="eval-note">
-      Tie points over stable ground held to "{{ hold.reference }}" (± {{ fmtM(hold.sigma) }} {{ crsUnit }}) in the frame
-      of the {{ hold.frame === 'gcps' ? 'GCPs' : 'camera positions' }}: their height minus the DEM's, as the solve saw
-      them. A falling NMAD is the bend taken out; the median is what the DEM and the control disagree by.
+      {{
+        t('evalAccuracy.holdNote', {
+          reference: hold.reference,
+          sigma: fmtM(hold.sigma),
+          unit: crsUnit,
+          frame: hold.frame === 'gcps' ? 'gcps' : 'poses',
+        })
+      }}
     </p>
   </template>
 
   <!-- DEM vs GCPs -->
   <template v-else>
-    <div v-if="!recon.dem" class="eval-loading">Build a DEM first.</div>
+    <div v-if="!recon.dem" class="eval-loading">{{ t('evalAccuracy.noDem') }}</div>
     <template v-else>
       <StatTiles :tiles="demTiles" />
       <DataTable
@@ -545,10 +584,10 @@ const demColumns = [
         :rows="demRows"
         sort-key="absDz"
         sort-dir="desc"
-        empty-text="No enabled GCPs with coordinates."
+        :empty-text="t('evalAccuracy.noDemGcps')"
       />
       <p class="eval-note">
-        DEM height at each GCP minus its surveyed Z, worst-first. A non-zero mean bias is a systematic vertical offset.
+        {{ t('evalAccuracy.demNote') }}
       </p>
     </template>
   </template>
