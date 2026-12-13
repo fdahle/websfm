@@ -1,5 +1,5 @@
 <script setup>
-import { uiLocale } from '../../composables/useI18n.js'
+import { t, uiLocale } from '../../composables/useI18n.js'
 import { confirmDialog } from '../../composables/useConfirmations.js'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import Icon from '../Icon.vue'
@@ -62,7 +62,8 @@ const props = defineProps({
   kind: String,
   view: Object,
   // How this host pans while a tool is active (the hint line names it).
-  panHint: { type: String, default: 'Shift-drag pans' },
+  // How the view pans while measuring: 'shift' (Shift-drag) or 'drag'.
+  pan: { type: String, default: 'shift' },
   // The rasters a host stacks (the map), [{ id, name, kind }], and the one measured:
   // the window's Layer field picks another. Empty on a raster tab.
   targets: { type: Array, default: () => [] },
@@ -73,10 +74,10 @@ const props = defineProps({
 const emit = defineEmits(['command', 'target'])
 
 const TOOLS = {
-  length: { label: 'Ruler', icon: 'ruler', min: 2 },
-  area: { label: 'Area', icon: 'area', min: 3 },
-  profile: { label: 'Profile', icon: 'profile', min: 2 },
-  volume: { label: 'Volume', icon: 'volume', min: 3 },
+  length: { icon: 'ruler', min: 2 },
+  area: { icon: 'area', min: 3 },
+  profile: { icon: 'profile', min: 2 },
+  volume: { icon: 'volume', min: 3 },
 }
 
 // The Layer field: profile and volume read heights, so they list the DEMs only.
@@ -280,13 +281,13 @@ watch([baseKind, () => props.product?.crs, () => props.product?.verticalDatum], 
   refError.value = ''
   if (kind === 'terrain') {
     try {
-      const t = await terrainSurface({
+      const surface = await terrainSurface({
         crs,
         bounds: demBounds(),
         datum: props.product?.verticalDatum ?? null,
         loadTile: fetchTerrariumTile,
       })
-      if (current()) refSampler.value = { name: t.name, sample: t.sample, note: t.datumNote }
+      if (current()) refSampler.value = { name: surface.name, sample: surface.sample, note: surface.datumNote }
     } catch (err) {
       if (current()) refError.value = err?.message ?? String(err)
     }
@@ -333,14 +334,17 @@ const volume = computed(() => {
   )
 })
 const volumeUnit = computed(() => volumeUnitLabel({ horizontal: unit.value, vertical: verticalUnit.value }))
+// The catalogue key of each volume error code.
 const VOLUME_ERRORS = {
-  'self-intersecting': 'The polygon crosses itself — move or undo a point.',
-  'base':
-    'Base undetermined: the plane needs three non-collinear vertices on valid DEM cells, the lowest point needs one, a custom base needs a height.',
-  'no-data': 'No valid DEM cells inside the polygon (where a reference DEM is the base: none it covers too).',
-  'reference': 'The base surface cannot be sampled here.',
-  'polygon': 'Add at least three vertices.',
+  'self-intersecting': 'selfIntersecting',
+  'base': 'base',
+  'no-data': 'noData',
+  'reference': 'reference',
+  'polygon': 'polygon',
 }
+const volumeError = (code) => t(`viewer.measure.err.${VOLUME_ERRORS[code] ?? 'volume'}`)
+const toolLabel = (kind) => (TOOLS[kind] ? t(`viewer.measure.tool.${kind}`) : '')
+const row = (key) => t(`viewer.measure.row.${key}`)
 const num = (v, digits = 2) =>
   v.toLocaleString(uiLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
 const fmtVolume = (v) => `${v.toLocaleString(uiLocale(), { maximumFractionDigits: 2 })} ${volumeUnit.value}`
@@ -381,10 +385,10 @@ const shownKind = computed(() => selected.value?.kind ?? tool.value)
 // reconciled with a GIS that reports grid measurements.
 const scaleRow = computed(() => {
   const k = selected.value ? selected.value.groundScale : gridScale.value
-  return k && Math.abs(k - 1) > 1e-6 ? [['Ground values', `grid ÷ k, scale factor k = ${k.toFixed(6)}`]] : []
+  return k && Math.abs(k - 1) > 1e-6 ? [[row('ground'), t('viewer.measure.row.groundValue', { k })]] : []
 })
 // On the map, where the numbers come from (the map's CRS may be degrees).
-const ellipsoidRow = computed(() => (onMap.value ? [['Measured on', 'WGS 84 ellipsoid']] : []))
+const ellipsoidRow = computed(() => (onMap.value ? [[row('measuredOn'), row('ellipsoid')]] : []))
 const result = computed(() => withScaleRow(baseResult.value))
 function withScaleRow(r) {
   return r.error ? r : { ...r, rows: [...(r.rows || []), ...scaleRow.value, ...ellipsoidRow.value] }
@@ -393,65 +397,59 @@ const baseResult = computed(() => {
   const k = shownKind.value
   if (k === 'area') {
     const a = selected.value ? selected.value.area : area.value
-    if (a == null) return { error: 'The polygon crosses itself — move or undo a point.' }
+    if (a == null) return { error: volumeError('self-intersecting') }
     return {
-      label: 'Planimetric area',
+      label: row('planArea'),
       value: `${num(a)} ${unit.value}²`,
       rows: [
-        ['Perimeter', `${num(perimeter.value)} ${unit.value}`],
-        ['Vertices', world.value.length],
+        [row('perimeter'), `${num(perimeter.value)} ${unit.value}`],
+        [row('vertices'), world.value.length],
       ],
     }
   }
   if (k === 'profile') {
     const r = zRange.value
     return {
-      label: 'Horizontal length',
+      label: row('length'),
       value: `${num(selected.value?.distance ?? distance.value)} ${unit.value}`,
       rows: [
-        ['Elevation', r ? `${num(r.lo)} – ${num(r.hi)} ${verticalUnit.value}` : 'no data'],
-        ['Relief', r ? `${num(r.hi - r.lo)} ${verticalUnit.value}` : '—'],
+        [row('elevation'), r ? `${num(r.lo)} – ${num(r.hi)} ${verticalUnit.value}` : row('noData')],
+        [row('relief'), r ? `${num(r.hi - r.lo)} ${verticalUnit.value}` : '—'],
       ],
     }
   }
   if (k === 'volume') {
     const v = volume.value
     // A base surface that could not be read says why (offline, past 85° latitude …).
-    if (v?.error === 'reference' && refError.value) return { error: `${VOLUME_ERRORS.reference} ${refError.value}` }
-    if (!v || v.error) return { error: VOLUME_ERRORS[v?.error] ?? 'Volume unavailable.' }
+    if (v?.error === 'reference' && refError.value) return { error: `${volumeError('reference')} ${refError.value}` }
+    if (!v || v.error) return { error: volumeError(v?.error) }
     const diff = v.base.kind === 'surface'
     const terrain = diff && v.base.name === TERRAIN_SURFACE_NAME
     const base = terrain
-      ? 'Background terrain (about 30 m cells)'
+      ? t('viewer.measure.baseText.terrain')
       : diff
-        ? `Reference DEM "${v.base.name}"`
+        ? t('viewer.measure.baseText.reference', { name: v.base.name })
         : v.base.kind === 'plane'
-          ? 'Best-fit plane'
-          : `${v.base.kind === 'lowest' ? 'Lowest vertex' : 'Custom'}, ${num(v.base.height)} ${verticalUnit.value}`
+          ? t('viewer.measure.baseText.plane')
+          : t(`viewer.measure.baseText.${v.base.kind === 'lowest' ? 'lowest' : 'custom'}`, {
+              h: num(v.base.height),
+              unit: verticalUnit.value,
+            })
     // Against another epoch, "cut/fill" reads as gain and loss.
     return {
-      label: diff ? 'Net change' : 'Net volume',
+      label: row(diff ? 'netChange' : 'netVolume'),
       value: fmtVolume(v.net),
       rows: [
-        [diff ? 'Gain (above the reference)' : 'Cut (above base)', fmtVolume(v.cut)],
-        [diff ? 'Loss (below the reference)' : 'Fill (below base)', fmtVolume(v.fill)],
-        ['Base', base],
-        ['Area', `${num(area.value ?? 0)} ${unit.value}²`],
-        ['DEM coverage', `${(v.coverage * 100).toFixed(1)}% of ${v.insideCells.toLocaleString(uiLocale())} cells`],
-        ...(v.sampleStep > 1 ? [['Sampled', `1 cell in ${v.sampleStep}×${v.sampleStep} (an estimate)`]] : []),
+        [row(diff ? 'gain' : 'cut'), fmtVolume(v.cut)],
+        [row(diff ? 'loss' : 'fill'), fmtVolume(v.fill)],
+        [row('base'), base],
+        [row('area'), `${num(area.value ?? 0)} ${unit.value}²`],
+        [row('coverage'), t('viewer.measure.row.coverageValue', { pct: v.coverage * 100, cells: v.insideCells })],
+        ...(v.sampleStep > 1 ? [[row('sampled'), t('viewer.measure.row.sampledValue', { n: v.sampleStep })]] : []),
       ],
       warn: [
-        v.coverage < 1
-          ? diff
-            ? 'Holes in either DEM and parts outside the reference are excluded, not interpolated.'
-            : 'Holes and off-raster parts are excluded, not interpolated.'
-          : '',
-        terrain
-          ? 'The background terrain is a global model of about 30 m cells, metres accurate at best: only ' +
-            'changes much larger than that mean something. Import a reference DEM for a finer comparison.'
-          : diff
-            ? "Both DEMs must use the same vertical datum; a reference's declared offset is applied."
-            : '',
+        v.coverage < 1 ? t(`viewer.measure.warn.${diff ? 'holesDiff' : 'holes'}`) : '',
+        terrain ? t('viewer.measure.warn.terrain') : diff ? t('viewer.measure.warn.datum') : '',
         terrain && !selected.value ? (refSampler.value?.note ?? '') : '',
       ]
         .filter(Boolean)
@@ -459,9 +457,9 @@ const baseResult = computed(() => {
     }
   }
   return {
-    label: 'Horizontal distance',
+    label: row('distance'),
     value: `${num(selected.value?.distance ?? distance.value)} ${unit.value}`,
-    rows: world.value.length > 2 ? [['Vertices', world.value.length]] : [],
+    rows: world.value.length > 2 ? [[row('vertices'), world.value.length]] : [],
   }
 })
 const canSave = computed(
@@ -469,11 +467,12 @@ const canSave = computed(
 )
 
 const hint = computed(() => {
-  if (finished.value) return 'Click to start a new measurement'
+  if (finished.value) return t('viewer.measure.hint.restart')
   const need = (TOOLS[tool.value]?.min ?? 2) - vertices.value.length
+  const pan = t('viewer.measure.hint.pan', { how: props.pan })
   return need > 0
-    ? `Click ${need === 1 ? 'one more point' : `${need} points`} · ${props.panHint}`
-    : `Click to add points · ${keyLabel('measure2d.finish')} finishes · ${props.panHint}`
+    ? t('viewer.measure.hint.more', { need, pan })
+    : t('viewer.measure.hint.add', { key: keyLabel('measure2d.finish'), pan })
 })
 const screenVertices = computed(() => (props.view ? vertices.value.map((p) => props.view.toScreen(p.x, p.y)) : []))
 const screenPoints = computed(() => screenVertices.value.map((p) => `${p.x},${p.y}`).join(' '))
@@ -529,7 +528,7 @@ function finish() {
 }
 function saveMeasurement() {
   selectedId.value = saved.add({
-    name: name.value.trim() || `${TOOLS[tool.value].label} ${records.value.length + 1}`,
+    name: name.value.trim() || `${toolLabel(tool.value)} ${records.value.length + 1}`,
     source: sourceKey.value,
     stamp: measurementStamp(props.product),
     kind: tool.value,
@@ -586,9 +585,9 @@ function mapPoints(r) {
 }
 async function deleteMeasurement() {
   const ok = await confirmDialog({
-    title: 'Delete measurement?',
-    message: `Delete the saved measurement “${selected.value?.name ?? ''}”?`,
-    confirmLabel: 'Delete',
+    title: t('viewer.measure.confirmTitle'),
+    message: t('viewer.measure.confirmMessage', { name: selected.value?.name ?? '' }),
+    confirmLabel: t('viewer.measure.delete'),
   })
   if (!ok) return
   saved.remove(selectedId.value)
@@ -609,7 +608,11 @@ function exportSaved() {
   const n = records.value.length
   emit('command', 'export-measurements', {
     ids: records.value.map((r) => r.id),
-    label: `${n} measurement${n === 1 ? '' : 's'} on ${onMap.value ? 'the map' : (props.product?.name ?? (props.kind === 'ortho' ? 'the orthophoto' : 'the DEM'))}`,
+    label: t('viewer.measure.exportLabel', {
+      n,
+      where: onMap.value ? 'map' : props.product?.name ? 'named' : props.kind === 'ortho' ? 'ortho' : 'dem',
+      name: props.product?.name ?? '',
+    }),
   })
 }
 function exportProfile() {
@@ -674,7 +677,7 @@ defineExpose({ pick, active: computed(() => tool.value !== 'pan'), state, setToo
 
 <template>
   <div ref="root" class="measure-layer">
-    <svg v-if="vertices.length && !stale" class="measure-overlay" aria-label="Measurement geometry">
+    <svg v-if="vertices.length && !stale" class="measure-overlay" :aria-label="t('viewer.measure.geometryAria')">
       <polygon v-if="closedShape" :points="screenPoints" class="geom geom-fill" />
       <polyline v-else :points="screenPoints" class="geom" />
       <circle v-for="(p, i) in screenVertices" :key="i" :cx="p.x" :cy="p.y" r="4" class="vertex" />
@@ -686,25 +689,27 @@ defineExpose({ pick, active: computed(() => tool.value !== 'pan'), state, setToo
     <FloatingToolbox
       v-if="tool !== 'pan'"
       id="measure"
-      :title="TOOLS[tool].label"
-      :aria-label="`${TOOLS[tool].label} measurement`"
-      close-title="Stop measuring"
+      :title="toolLabel(tool)"
+      :aria-label="t('viewer.measure.toolAria', { tool: toolLabel(tool) })"
+      :close-title="t('viewer.measure.stop')"
       close-key="measure2d.clear"
       :width="vertices.length > 1 ? 320 : null"
       @close="choose('pan')"
     >
       <div v-if="layerOptions.length > 1" class="mb-row mb-layer">
         <label class="mb-field"
-          >Layer
+          >{{ t('viewer.measure.layer') }}
           <select
             class="mb-input"
-            aria-label="Layer to measure"
+            :aria-label="t('viewer.measure.layerAria')"
             :value="targetId"
             @change="emit('target', $event.target.value, tool)"
           >
-            <option v-for="t in layerOptions" :key="t.id" :value="t.id">
+            <option v-for="o in layerOptions" :key="o.id" :value="o.id">
               {{
-                t.kind === 'map' ? 'Map (ground, no raster)' : `${t.name} (${t.kind === 'dem' ? 'DEM' : 'orthophoto'})`
+                o.kind === 'map'
+                  ? t('viewer.measure.layerMap')
+                  : t('viewer.measure.layerItem', { name: o.name, kind: o.kind === 'dem' ? 'dem' : 'ortho' })
               }}
             </option>
           </select>
@@ -713,15 +718,15 @@ defineExpose({ pick, active: computed(() => tool.value !== 'pan'), state, setToo
       <div class="mb-row">
         <template v-if="tool === 'volume' && !selected">
           <label class="mb-field"
-            >Base
-            <select v-model="baseKind" class="mb-input" aria-label="Volume base surface">
-              <option value="plane">Best-fit plane</option>
-              <option value="lowest">Lowest vertex</option>
-              <option value="custom">Custom height</option>
+            >{{ t('viewer.measure.base') }}
+            <select v-model="baseKind" class="mb-input" :aria-label="t('viewer.measure.baseAria')">
+              <option value="plane">{{ t('viewer.measure.basePlane') }}</option>
+              <option value="lowest">{{ t('viewer.measure.baseLowest') }}</option>
+              <option value="custom">{{ t('viewer.measure.baseCustom') }}</option>
               <option v-for="r in referenceBases" :key="r.id" :value="`ref:${r.id}`">
-                Reference DEM: {{ r.name }}
+                {{ t('viewer.measure.baseRef', { name: r.name }) }}
               </option>
-              <option v-if="differenceOk" value="terrain">Background terrain (~30 m)</option>
+              <option v-if="differenceOk" value="terrain">{{ t('viewer.measure.baseTerrain') }}</option>
             </select>
           </label>
           <input
@@ -730,7 +735,7 @@ defineExpose({ pick, active: computed(() => tool.value !== 'pan'), state, setToo
             type="number"
             step="any"
             class="mb-input mb-num"
-            aria-label="Base height"
+            :aria-label="t('viewer.measure.baseHeight')"
             :placeholder="verticalUnit"
           />
           <span class="mb-sep"></span>
@@ -738,36 +743,42 @@ defineExpose({ pick, active: computed(() => tool.value !== 'pan'), state, setToo
         <span class="mb-hint">{{ hint }}</span>
         <button
           class="mb-btn"
-          :title="`Remove the last point (${keyLabel('measure2d.undo')})`"
+          :title="t('viewer.measure.undoTip', { key: keyLabel('measure2d.undo') })"
           :disabled="!vertices.length || finished"
           @click="vertices.pop()"
         >
-          <Icon name="undo" class="mb-icon" /><span class="sr-only">Undo point</span>
+          <Icon name="undo" class="mb-icon" /><span class="sr-only">{{ t('viewer.measure.undo') }}</span>
         </button>
         <button
           class="mb-btn"
           :disabled="finished || vertices.length < TOOLS[tool].min"
-          :title="`Finish (${keyLabel('measure2d.finish')})`"
+          :title="t('viewer.measure.finishTip', { key: keyLabel('measure2d.finish') })"
           @click="finish"
         >
-          Finish
+          {{ t('viewer.measure.finish') }}
         </button>
         <button
           class="mb-btn"
           :disabled="!vertices.length"
-          :title="`Clear the drawing (${keyLabel('measure2d.clear')})`"
+          :title="t('viewer.measure.clearTip', { key: keyLabel('measure2d.clear') })"
           @click="reset"
         >
-          Clear
+          {{ t('viewer.measure.clear') }}
         </button>
       </div>
-      <div v-if="vertices.length > 1" class="mb-result" role="region" aria-label="Measurement result" @dblclick.stop>
+      <div
+        v-if="vertices.length > 1"
+        class="mb-result"
+        role="region"
+        :aria-label="t('viewer.measure.resultAria')"
+        @dblclick.stop
+      >
         <header v-if="selected || stale" class="mp-head">
-          <span class="mp-title">{{ selected?.name || TOOLS[shownKind]?.label }}</span>
-          <span v-if="stale" class="badge">stale</span>
+          <span class="mp-title">{{ selected?.name || toolLabel(shownKind) }}</span>
+          <span v-if="stale" class="badge">{{ t('viewer.measure.stale') }}</span>
         </header>
         <p v-if="stale" class="mp-note" role="status">
-          Source raster or coordinate frame changed. Showing the saved result; redraw to measure the current source.
+          {{ t('viewer.measure.staleNote') }}
         </p>
         <p v-if="result.error" class="mp-error">{{ result.error }}</p>
         <template v-else>
@@ -787,7 +798,7 @@ defineExpose({ pick, active: computed(() => tool.value !== 'pan'), state, setToo
           :viewBox="`0 0 ${PLOT.w} ${PLOT.h}`"
           preserveAspectRatio="none"
           role="img"
-          aria-label="Elevation profile; gaps indicate no data"
+          :aria-label="t('viewer.measure.plotAria')"
         >
           <path v-for="(path, i) in paths" :key="i" :d="path" />
         </svg>
@@ -796,41 +807,41 @@ defineExpose({ pick, active: computed(() => tool.value !== 'pan'), state, setToo
             <input
               v-model="name"
               class="mb-input mp-name"
-              aria-label="Measurement name"
-              :placeholder="`${TOOLS[shownKind]?.label} ${records.length + 1}`"
+              :aria-label="t('viewer.measure.nameAria')"
+              :placeholder="`${toolLabel(shownKind)} ${records.length + 1}`"
               @keydown.enter.stop="canSave && saveMeasurement()"
             />
             <button
               class="btn btn-primary btn-sm"
               :disabled="!canSave"
-              :title="
-                canSave ? null : unavailable ? 'Measuring is not available on this product' : result.error || hint
-              "
+              :title="canSave ? null : unavailable ? t('viewer.measure.unavailable') : result.error || hint"
               @click="saveMeasurement"
             >
-              Save measurement
+              {{ t('viewer.measure.save') }}
             </button>
           </template>
           <template v-else>
             <input
               v-model="name"
               class="mb-input mp-name"
-              aria-label="Measurement name"
+              :aria-label="t('viewer.measure.nameAria')"
               @keydown.enter.stop="name.trim() && name.trim() !== selected.name && saved.rename(selectedId, name)"
             />
             <button
               class="btn btn-sm"
               :disabled="!name.trim() || name.trim() === selected.name"
-              title="Rename this measurement"
+              :title="t('viewer.measure.renameTip')"
               @click="saved.rename(selectedId, name)"
             >
-              Rename
+              {{ t('viewer.measure.rename') }}
             </button>
-            <button class="btn btn-sm btn-danger" title="Delete this measurement" @click="deleteMeasurement">
-              Delete
+            <button class="btn btn-sm btn-danger" :title="t('viewer.measure.deleteTip')" @click="deleteMeasurement">
+              {{ t('viewer.measure.delete') }}
             </button>
           </template>
-          <button v-if="shownKind === 'profile'" class="btn btn-sm" @click="exportProfile">Export profile CSV</button>
+          <button v-if="shownKind === 'profile'" class="btn btn-sm" @click="exportProfile">
+            {{ t('viewer.measure.exportCsv') }}
+          </button>
         </footer>
       </div>
     </FloatingToolbox>
@@ -840,7 +851,7 @@ defineExpose({ pick, active: computed(() => tool.value !== 'pan'), state, setToo
     <aside
       v-if="showSaved"
       class="measure-panel saved-panel"
-      aria-label="Saved measurements"
+      :aria-label="t('viewer.measure.saved')"
       @mousedown.stop
       @pointerdown.stop
       @dblclick.stop
@@ -848,26 +859,23 @@ defineExpose({ pick, active: computed(() => tool.value !== 'pan'), state, setToo
       @contextmenu.stop
     >
       <header class="mp-head">
-        <span class="mp-title">Saved measurements</span>
-        <button
-          v-if="records.length"
-          class="mb-btn"
-          title="Export these measurements as CSV or GeoJSON"
-          @click="exportSaved"
-        >
-          Export…
+        <span class="mp-title">{{ t('viewer.measure.saved') }}</span>
+        <button v-if="records.length" class="mb-btn" :title="t('viewer.measure.exportTip')" @click="exportSaved">
+          {{ t('viewer.measure.export') }}
         </button>
-        <button class="mb-btn mb-close" aria-label="Close saved measurements" @click="showSaved = false">
+        <button class="mb-btn mb-close" :aria-label="t('viewer.measure.closeSaved')" @click="showSaved = false">
           <Icon name="x" class="mb-icon" />
         </button>
       </header>
-      <p v-if="!records.length" class="mp-empty">Nothing saved on this {{ onMap ? 'map' : 'raster' }} yet.</p>
+      <p v-if="!records.length" class="mp-empty">
+        {{ t('viewer.measure.empty', { where: onMap ? 'map' : 'raster' }) }}
+      </p>
       <ul v-else class="saved-list">
         <li v-for="r in records" :key="r.id">
           <button class="saved-item" :class="{ current: r.id === selectedId }" @click="openMeasurement(r.id)">
             <Icon :name="TOOLS[r.kind]?.icon ?? 'ruler'" class="si-icon" />
             <span class="si-name">{{ r.name }}</span>
-            <span v-if="measurementStale(r, product, frameStatus)" class="badge">stale</span>
+            <span v-if="measurementStale(r, product, frameStatus)" class="badge">{{ t('viewer.measure.stale') }}</span>
             <span class="si-value">{{ recordValue(r) }}</span>
           </button>
         </li>

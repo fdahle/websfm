@@ -580,8 +580,12 @@ defineExpose({ fit, zoomBy, measureState, setMeasureTool, toggleSavedMeasurement
         draggable="false"
       />
       <div v-else class="empty">
-        This {{ kind === 'ortho' ? 'orthophoto' : 'DEM' }} is no longer available —
-        {{ source === null && product?.geoTransform ? 're-import it.' : 'rebuild it.' }}
+        {{
+          t('viewer.product.gone', {
+            kind,
+            how: source === null && product?.geoTransform ? 'reimport' : 'rebuild',
+          })
+        }}
       </div>
 
       <GpuRasterCanvas
@@ -601,25 +605,25 @@ defineExpose({ fit, zoomBy, measureState, setMeasureTool, toggleSavedMeasurement
         @mousedown.stop
         @contextmenu.prevent
       >
-        <button class="ctx-item" @click="menuCopyPixel">Copy pixel (col,&nbsp;row)</button>
-        <button class="ctx-item" @click="menuCopyWorld">Copy coordinate (X,&nbsp;Y)</button>
+        <button class="ctx-item" @click="menuCopyPixel">{{ t('viewer.product.copyPixel') }}</button>
+        <button class="ctx-item" @click="menuCopyWorld">{{ t('viewer.product.copyWorld') }}</button>
         <button class="ctx-item" @click="menuCopyValue">
-          {{ kind === 'dem' ? 'Copy elevation (Z)' : 'Copy color (RGB)' }}
+          {{ t('viewer.product.copyValue', { kind }) }}
         </button>
         <template v-if="canPickGcp">
           <div class="ctx-sep"></div>
-          <button class="ctx-item" @click="menuPickGcp(null)">Add GCP here</button>
+          <button class="ctx-item" @click="menuPickGcp(null)">{{ t('viewer.product.addGcp') }}</button>
           <button
             v-if="selectedGcp && selectedGcp.role !== 'marker'"
             class="ctx-item"
             @click="menuPickGcp(selectedGcp.id)"
           >
-            Move {{ selectedGcp.name }} here
+            {{ t('viewer.product.moveGcp', { name: selectedGcp.name }) }}
           </button>
         </template>
         <div class="ctx-sep"></div>
-        <button class="ctx-item" @click="menuZoomIn">Zoom in here</button>
-        <button class="ctx-item" @click="menuFit">Fit to view</button>
+        <button class="ctx-item" @click="menuZoomIn">{{ t('viewer.product.zoomIn') }}</button>
+        <button class="ctx-item" @click="menuFit">{{ t('viewer.product.fit') }}</button>
       </div>
 
       <template v-if="editingGcps">
@@ -661,9 +665,9 @@ defineExpose({ fit, zoomBy, measureState, setMeasureTool, toggleSavedMeasurement
          raster properties on the right. -->
     <div class="status-bar">
       <template v-if="hover">
-        <span class="coord">col&nbsp;{{ hover.px }}</span>
+        <span class="coord">{{ t('viewer.product.col', { n: hover.px }) }}</span>
         <span class="sep">|</span>
-        <span class="coord">row&nbsp;{{ hover.py }}</span>
+        <span class="coord">{{ t('viewer.product.row', { n: hover.py }) }}</span>
         <template v-if="kind === 'dem'">
           <span class="sep">|</span>
           <span class="coord">X&nbsp;{{ fmt(hover.fx, 6) }}</span>
@@ -671,7 +675,13 @@ defineExpose({ fit, zoomBy, measureState, setMeasureTool, toggleSavedMeasurement
           <span class="coord">Y&nbsp;{{ fmt(hover.fy, 6) }}</span>
           <span class="sep">|</span>
           <span class="value" :class="{ dim: hover.z == null }">
-            Z&nbsp;{{ hover.pending ? '…' : hover.z == null ? 'no data' : `${fmt(hover.z, 5)} ${units.vertical}` }}
+            Z&nbsp;{{
+              hover.pending
+                ? '…'
+                : hover.z == null
+                  ? t('viewer.product.noData')
+                  : `${fmt(hover.z, 5)} ${units.vertical}`
+            }}
           </span>
         </template>
         <template v-else>
@@ -682,7 +692,7 @@ defineExpose({ fit, zoomBy, measureState, setMeasureTool, toggleSavedMeasurement
             <span class="channel g">G&nbsp;{{ hover.g }}</span>
             <span class="channel b">B&nbsp;{{ hover.b }}</span>
           </template>
-          <span v-else class="value dim">{{ hover.pending ? '…' : 'no data' }}</span>
+          <span v-else class="value dim">{{ hover.pending ? '…' : t('viewer.product.noData') }}</span>
         </template>
       </template>
 
@@ -693,7 +703,9 @@ defineExpose({ fit, zoomBy, measureState, setMeasureTool, toggleSavedMeasurement
         <span class="meta">{{ product.fullWidth ?? product.width }}×{{ product.fullHeight ?? product.height }}</span>
         <template v-if="(product.fullGsd ?? gsdOf) != null">
           <span class="sep">|</span>
-          <span class="meta">GSD {{ fmt(product.fullGsd ?? gsdOf) }} {{ units.horizontal }}/px</span>
+          <span class="meta">{{
+            t('viewer.product.gsd', { gsd: fmt(product.fullGsd ?? gsdOf), unit: units.horizontal })
+          }}</span>
         </template>
         <template v-if="product.crs">
           <span class="sep">|</span>

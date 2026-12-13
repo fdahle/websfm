@@ -7,8 +7,4 @@ export const I18N_PENDING = [
   'src/components/controls/SensorTable.vue',
   'src/components/layout/ProjectPicker.vue',
   'src/components/modals/pipeline/WorkflowBuilderModal.vue',
-  'src/components/viewers/ProductViewer.vue',
-  'src/components/viewers/RasterMeasurements.vue',
-  'src/components/viewers/ViewerImage.vue',
-  'src/components/viewers/ViewerMap.vue',
 ]

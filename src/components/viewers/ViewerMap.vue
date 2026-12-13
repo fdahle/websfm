@@ -53,6 +53,7 @@ import ViewerContextMenu from './ViewerContextMenu.vue'
 import GcpToolbar from './GcpToolbar.vue'
 import MapLayersPanel from './map/MapLayersPanel.vue'
 import RasterMeasurements from './RasterMeasurements.vue'
+import { t } from '../../composables/useI18n.js'
 
 // Module map (this file keeps the lifecycle, interactions and watchers):
 //   map/mapContext.js              the built map's OL handles (`ctx`)
@@ -163,8 +164,8 @@ const tilesFailing = ref(false)
 let basemapSource = null
 const tileStatus = computed(() => {
   if (!hasBasemap.value) return ''
-  if (!online.value) return 'Offline: the basemap shows only areas viewed before, at lower detail.'
-  if (tilesFailing.value) return 'Basemap tiles are not loading. The tile server may be unreachable.'
+  if (!online.value) return t('viewer.map.offline')
+  if (tilesFailing.value) return t('viewer.map.tilesFailing')
   return ''
 })
 
@@ -234,29 +235,29 @@ function onContextMenu(e) {
   openCtx(e)
 }
 const ctxItems = computed(() => [
-  ...(ctxImage.value ? [{ id: 'open-image', label: `Open image ${ctxImage.value.name}` }, { separator: true }] : []),
+  ...(ctxImage.value
+    ? [{ id: 'open-image', label: t('viewer.map.openImage', { name: ctxImage.value.name }) }, { separator: true }]
+    : []),
   // The footprints have no sidebar row: this, and Export ▸ Footprints, is where they go.
   ...(ctxFootprint.value
     ? [
-        { id: 'export-footprints', label: 'Download footprints (GeoJSON)' },
-        { id: 'remove-footprints', label: 'Remove footprints' },
+        { id: 'export-footprints', label: t('viewer.map.downloadFootprints') },
+        { id: 'remove-footprints', label: t('viewer.map.removeFootprints') },
         { separator: true },
       ]
     : []),
   // A GCP is stored in the project CRS; the model frame has no CRS position.
   {
     id: 'add-gcp-here',
-    label: isModel.value ? 'Add GCP here (project CRS only)' : 'Add GCP here',
+    label: t('viewer.map.addGcp', { model: isModel.value ? 'yes' : 'no' }),
     disabled: !ctxCoord.value || isModel.value,
-    reason: isModel.value
-      ? 'The model frame has no map position: switch the map to the project CRS'
-      : 'No map position under the pointer',
+    reason: isModel.value ? t('viewer.map.modelNoPosition') : t('viewer.map.noPosition'),
   },
   {
     id: 'copy-coords',
-    label: 'Copy coordinates',
+    label: t('viewer.map.copyCoords'),
     disabled: !ctxCoord.value,
-    reason: 'No map position under the pointer',
+    reason: t('viewer.map.noPosition'),
   },
 ])
 function onCtxSelect(id) {
@@ -287,10 +288,10 @@ const viewRev = ref(0)
 const measureDesc = computed(() => productDescriptor(props.measureTarget?.product))
 const measureView = computed(() => {
   viewRev.value // eslint-disable-line no-unused-expressions -- re-evaluate per frame
-  const t = props.measureTarget
-  if (!t || !ctx.map) return null
-  const off = t.layer?.offset
-  const from = t.layer?.crs,
+  const target = props.measureTarget
+  if (!target || !ctx.map) return null
+  const off = target.layer?.offset
+  const from = target.layer?.crs,
     to = props.modelFrame?.code ?? props.crs
   const same = !off && from === to
   const toMap = (x, y) => (off ? [x + off[0], y + off[1]] : same ? [x, y] : transform([x, y], from, to))
@@ -314,7 +315,7 @@ const measureState = computed(() => measurements.value?.state ?? null)
 // first DEM.
 const DEM_TOOLS = new Set(['profile', 'volume'])
 function setMeasureTool(tool, opts) {
-  const dem = props.measureTargets.find((t) => t.kind === 'dem')
+  const dem = props.measureTargets.find((m) => m.kind === 'dem')
   if (DEM_TOOLS.has(tool) && props.measureTarget?.kind !== 'dem' && dem) {
     measureLayer(dem.id, tool, opts)
     return
@@ -520,9 +521,7 @@ async function build(keepView = null) {
       })
       .catch(() => {
         if (ctx.map !== builtMap) return
-        basemapNote.value = online.value
-          ? 'Polar basemap unavailable — showing grid only.'
-          : 'Offline: the polar basemap is unavailable until you reconnect. Showing grid only.'
+        basemapNote.value = online.value ? t('viewer.map.polarUnavailable') : t('viewer.map.polarOffline')
       })
   } else if (kind) {
     addBasemap(builtMap, makeBasemapLayer(kind, { url: satelliteUrl.value, attribution: satelliteAttribution.value }))
@@ -837,7 +836,7 @@ defineExpose({
         :view="measureView"
         :targets="measureTargets"
         :target-id="measureTarget.layer.id"
-        pan-hint="drag pans"
+        pan="drag"
         @target="measureLayer"
         @command="(...a) => emit('command', ...a)"
       />
@@ -883,13 +882,13 @@ defineExpose({
           <button
             v-if="!cursorRaster.loaded"
             class="load-raster"
-            title="Pixel data is not in memory yet — click to load it"
+            :title="t('viewer.map.loadTip')"
             @click="loadCursorRaster"
           >
-            load
+            {{ t('viewer.map.load') }}
           </button>
           <span v-else-if="cursorRaster.kind !== 'dem'" class="value dim">RGB</span>
-          <span v-else-if="cursorRaster.value == null" class="value dim">no data</span>
+          <span v-else-if="cursorRaster.value == null" class="value dim">{{ t('viewer.map.noData') }}</span>
           <span v-else class="value">{{ cursorRaster.value.toFixed(2) }}</span>
         </template>
       </template>

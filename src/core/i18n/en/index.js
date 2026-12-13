@@ -58,6 +58,7 @@ import sentinel2 from './sentinel2.js'
 import settings from './settings.js'
 import sidebar from './sidebar.js'
 import view3d from './view3d.js'
+import viewer from './viewer.js'
 import sparse from './sparse.js'
 import gradualSelection from './gradualSelection.js'
 import normals from './normals.js'
@@ -153,6 +154,7 @@ export default {
   sidebar,
   sparse,
   view3d,
+  viewer,
   gradualSelection,
   normals,
   cloudDistance,

@@ -33,6 +33,7 @@ import MaskToolbar from './MaskToolbar.vue'
 import GcpToolbar from './GcpToolbar.vue'
 import ImageContextMenu from './ImageContextMenu.vue'
 import ZoomField from './ZoomField.vue'
+import { t } from '../../composables/useI18n.js'
 
 const props = defineProps({
   image: { type: Object, required: true },
@@ -658,14 +659,12 @@ defineExpose({ fit, zoomIn, zoomOut, triggerMaskImport, clearMask, triggerDepthI
         v-else-if="image.previewFailed"
         class="image-pending image-error"
         :title="
-          image.previewFailReason === 'source-lost'
-            ? 'The file this image was loaded from is no longer readable, and project storage has no usable copy. Re-add the file.'
-            : 'Preview unavailable — decode failed'
+          image.previewFailReason === 'source-lost' ? t('viewer.image.sourceLostTip') : t('common.thumb.decodeFailed')
         "
       >
-        {{ image.previewFailReason === 'source-lost' ? 'Image file no longer available' : 'Preview unavailable' }}
+        {{ image.previewFailReason === 'source-lost' ? t('viewer.image.sourceLost') : t('viewer.image.unavailable') }}
       </div>
-      <div v-else class="image-pending" title="Decoding image…">
+      <div v-else class="image-pending" :title="t('viewer.image.decoding')">
         <span class="spinner busy-motion" />
       </div>
 
@@ -675,11 +674,9 @@ defineExpose({ fit, zoomIn, zoomOut, triggerMaskImport, clearMask, triggerDepthI
            and the mask canvas is rebuilt when full resolution arrives. A very large
            scan never gets past its reduced copy, so say so instead of "waiting". -->
       <div v-if="(maskEdit || gcpEdit) && imageReady && !editable" class="edit-locked">
-        <template v-if="!largeScan">Loading full resolution — editing resumes when it is ready</template>
-        <template v-else-if="maskEdit">
-          Painting isn't available on very large scans yet — use Import, Invert or Auto mask
-        </template>
-        <template v-else>Marking by hand isn't available on very large scans yet</template>
+        <template v-if="!largeScan">{{ t('viewer.image.loadingFull') }}</template>
+        <template v-else-if="maskEdit">{{ t('viewer.image.largePaint') }}</template>
+        <template v-else>{{ t('viewer.image.largeMark') }}</template>
       </div>
 
       <MaskToolbar
@@ -694,7 +691,7 @@ defineExpose({ fit, zoomIn, zoomOut, triggerMaskImport, clearMask, triggerDepthI
         :smart-has-preview="smartHasPreview"
         :smart-not-added="smartNotAdded"
         :paintable="editable || !largeScan"
-        @set-tool="(t) => (tool = t)"
+        @set-tool="(next) => (tool = next)"
         @update:brush-radius="(r) => (brushRadius = r)"
         @update:opacity="
           (o) => {
@@ -758,7 +755,9 @@ defineExpose({ fit, zoomIn, zoomOut, triggerMaskImport, clearMask, triggerDepthI
         </template>
         <template v-if="hoverPx.masked !== null">
           <span class="sep">|</span>
-          <span class="masked" :class="{ on: hoverPx.masked }">Masked&nbsp;{{ hoverPx.masked ? '✓' : '—' }}</span>
+          <span class="masked" :class="{ on: hoverPx.masked }">{{
+            t('viewer.image.masked', { on: hoverPx.masked ? 'yes' : 'no' })
+          }}</span>
         </template>
       </template>
       <!-- Zoom is status, and takes a typed value; Fit / Zoom in / out are ribbon
