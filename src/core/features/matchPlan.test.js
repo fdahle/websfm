@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { render } from '../i18n/index.js'
 import { estimatePairCount, subsetGateStatus } from './matchPlan.js'
 import { MATCH_TUNING, RETRIEVAL_TUNING } from '../tuning.js'
 
@@ -56,14 +57,14 @@ describe('subsetGateStatus — mirrors matchAll’s run-level bypasses', () => {
 
   it('is bypassed when the pairs were already chosen for overlap', () => {
     expect(subsetGateStatus({ strategy: 'sequential', pairCount: 8001 }).active).toBe(false)
-    expect(subsetGateStatus({ strategy: 'preselect', pairCount: 8001 }).reason).toMatch(/Preselect/)
-    expect(subsetGateStatus({ strategy: 'retrieval', pairCount: 8001 }).reason).toMatch(/Similar images/)
+    expect(render(subsetGateStatus({ strategy: 'preselect', pairCount: 8001 }).reason)).toMatch(/Preselect/)
+    expect(render(subsetGateStatus({ strategy: 'retrieval', pairCount: 8001 }).reason)).toMatch(/Similar images/)
   })
 
   it('is bypassed for a small run', () => {
     const s = subsetGateStatus({ pairCount: MATCH_TUNING.subsetGateMinPairs - 1 })
     expect(s.active).toBe(false)
-    expect(s.reason).toMatch(/cheap/)
+    expect(render(s.reason)).toMatch(/cheap/)
     expect(subsetGateStatus({ pairCount: MATCH_TUNING.subsetGateMinPairs }).active).toBe(true)
   })
 

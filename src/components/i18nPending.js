@@ -26,7 +26,6 @@ export const I18N_PENDING = [
   'src/components/modals/inspect/ImageTableModal.vue',
   'src/components/modals/inspect/MaskManagerModal.vue',
   'src/components/modals/model/FootprintFromPosesModal.vue',
-  'src/components/modals/pipeline/MatchFeaturesModal.vue',
   'src/components/modals/pipeline/WorkflowBuilderModal.vue',
   'src/components/modals/products/DemModal.vue',
   'src/components/modals/products/OrthoModal.vue',

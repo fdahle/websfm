@@ -6,6 +6,7 @@ import newProject from './newProject.js'
 import dense from './dense.js'
 import depthMaps from './depthMaps.js'
 import detectFeatures from './detectFeatures.js'
+import matchFeatures from './matchFeatures.js'
 import mesh from './mesh.js'
 import recommend from './recommend.js'
 import areaMap from './areaMap.js'
@@ -78,6 +79,7 @@ export default {
   dense,
   depthMaps,
   detectFeatures,
+  matchFeatures,
   mesh,
   recommend,
   about,

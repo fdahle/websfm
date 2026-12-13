@@ -226,11 +226,11 @@ export const MATCH_PRESETS = {
   medium: {},
   high: { ratioThreshold: 0.75, minInlierRatio: 0.25 },
 }
-export const MATCH_PRESET_META = [
-  { id: 'low', label: 'Lenient', blurb: 'More matches, looser verification' },
-  { id: 'medium', label: 'Balanced', blurb: 'Default ratio and inlier gates' },
-  { id: 'high', label: 'Strict', blurb: 'Fewer, high-confidence matches' },
-]
+export const MATCH_PRESET_META = ['low', 'medium', 'high'].map((id) => ({
+  id,
+  label: msg(`matchFeatures.preset.${id}.label`),
+  blurb: msg(`matchFeatures.preset.${id}.blurb`),
+}))
 
 // Sparse reconstruction (crates/reconstruction via core/sfm/sfm.js).
 // Mirrored by ReconstructModal.vue's `settings` ref.

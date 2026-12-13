@@ -27,6 +27,9 @@ import {
   selectionPairsEffect,
 } from '../../../core/stepEffects/match.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
+import { t, tx } from '../../../composables/useI18n.js'
+import { render } from '../../../core/i18n/index.js'
+import I18nText from '../../I18nText.vue'
 
 const props = defineProps({
   // Largest detected keypoint count over all images (for the density auto-hint).
@@ -71,28 +74,28 @@ const strategy = ref(
 )
 const strategyTouched = ref(false)
 const strategies = computed(() => [
-  { id: 'exhaustive', label: 'Exhaustive' },
-  { id: 'sequential', label: 'Sequential' },
-  { id: 'retrieval', label: 'Similar images' },
+  { id: 'exhaustive', label: t('matchFeatures.strategy.exhaustive') },
+  { id: 'sequential', label: t('matchFeatures.strategy.sequential') },
+  { id: 'retrieval', label: t('matchFeatures.strategy.retrieval') },
   {
     id: 'preselect',
-    label: 'Preselect',
+    label: t('matchFeatures.strategy.preselect'),
     disabled: !preselectAvailable.value,
-    reason: 'Needs camera positions (EXIF GPS or imported poses) or footprints on at least two images',
+    reason: t('matchFeatures.strategy.preselectReason'),
   },
 ])
 const preselectMethods = computed(() => [
   {
     id: 'position',
-    label: 'Camera position',
+    label: t('matchFeatures.preselect.position'),
     disabled: !hasPoses.value,
-    reason: 'Needs camera positions: EXIF GPS or imported poses',
+    reason: t('matchFeatures.preselect.positionReason'),
   },
   {
     id: 'footprint',
-    label: 'Footprint overlap',
+    label: t('matchFeatures.preselect.footprint'),
     disabled: !hasFootprints.value,
-    reason: 'Needs footprints (Tools ▸ Model ▸ Footprints from poses)',
+    reason: t('matchFeatures.preselect.footprintReason'),
   },
 ])
 
@@ -124,10 +127,11 @@ function selectStrategy(value) {
 // (learned; requires one learned detector — SuperPoint, DISK or ALIKED — on every image;
 // the store picks the matching weights and guards mismatches).
 const matcher = ref('bruteforce')
-const matchers = [
-  { id: 'bruteforce', label: 'Brute-force + RANSAC' },
-  { id: 'lightglue', label: 'LightGlue (learned)' },
-]
+const MATCHER_IDS = ['bruteforce', 'lightglue']
+const matchers = computed(() => [
+  { id: 'bruteforce', label: t('matchFeatures.field.matcher.bruteforce') },
+  { id: 'lightglue', label: t('matchFeatures.field.matcher.lightglue') },
+])
 
 // Prefill from the single source of truth (core/defaults.user.js); useMatchesStore
 // falls back to the same values. Cloned so edits don't mutate the shared constant.
@@ -149,7 +153,7 @@ const dialog = useDialogSettings(
     extra: { strategy, matcher },
     extraValid: {
       strategy: (v) => strategies.value.some((s) => s.id === v && !s.disabled),
-      matcher: (v) => matchers.some((m) => m.id === v),
+      matcher: (v) => MATCHER_IDS.includes(v),
     },
   },
 )
@@ -188,11 +192,11 @@ function applyStrategyRecommendation() {
   const rec = strategyRec.value
   if (!rec) return
   strategy.value = rec.value
-  log(`Recommended matching: Pairing strategy = ${rec.value} — ${rec.reason}`, 'info', 'Matching')
+  log(`Recommended matching: Pairing strategy = ${rec.value} — ${render(rec.reason)}`, 'info', 'Matching')
   const method = matchRecommendations.value.preselectMethod
   if (method) {
     settings.value = { ...settings.value, preselectMethod: method.value }
-    log(`Recommended matching: Preselect by = ${method.value} — ${method.reason}`, 'info', 'Matching')
+    log(`Recommended matching: Preselect by = ${method.value} — ${render(method.reason)}`, 'info', 'Matching')
   }
 }
 
@@ -212,9 +216,12 @@ const density = computed({
 const densityOptions = computed(() => [
   {
     id: 'fast',
-    label: `Fast (${settings.value.lgMaxKeypoints > 0 ? 'strongest ' + settings.value.lgMaxKeypoints : 'all — uncapped'})`,
+    label:
+      settings.value.lgMaxKeypoints > 0
+        ? t('matchFeatures.field.density.fast', { n: settings.value.lgMaxKeypoints })
+        : t('matchFeatures.field.density.fastAll'),
   },
-  { id: 'full', label: 'Full (tiled — all keypoints)' },
+  { id: 'full', label: t('matchFeatures.field.density.full') },
 ])
 
 // Auto-hint: on the Fast path, warn when detection stored far more keypoints than the
@@ -228,20 +235,26 @@ const capBites = computed(
 )
 
 // ── Live readout: what each step will do, in the order matchAll does it ───────
-const fmt = (n) => Number(n).toLocaleString('en-US')
 const pairs = computed(() =>
   estimatePairCount(props.detectedImageCount, { strategy: strategy.value, ...settings.value }),
 )
 const pairsEffect = computed(() => {
   const n = props.detectedImageCount
-  if (n < 2) return 'Needs at least 2 images with keypoints.'
-  if (limited.value) return selectionPairsEffect(strategy.value, { k: props.onlyCount, n })
+  if (n < 2) return t('matchFeatures.effect.needTwo')
+  if (limited.value) return tx(selectionPairsEffect(strategy.value, { k: props.onlyCount, n }))
   const { count, exact } = pairs.value
   const all = (n * (n - 1)) / 2
-  if (count == null) return `${fmt(n)} images: pairs whose footprints overlap enough, out of ${fmt(all)} possible.`
-  const share = all > 0 && count < all ? ` (${Math.round((100 * count) / all)} % of all ${fmt(all)})` : ''
-  const kept = onlyNewPairsEffect(settings.value, props)
-  return `${fmt(n)} images → ${exact ? '' : 'at most '}${fmt(count)} pairs${share}.${kept ? ` ${kept}` : ''}`
+  if (count == null) return t('matchFeatures.effect.footprint', { n, all })
+  const share =
+    all > 0 && count < all ? t('matchFeatures.effect.share', { pct: Math.round((100 * count) / all), all }) : ''
+  const line = onlyNewPairsEffect(settings.value, props)
+  return t('matchFeatures.effect.pairs', {
+    n,
+    exact: exact ? 'yes' : 'no',
+    count,
+    share,
+    kept: line ? t('matchFeatures.effect.kept', { line }) : '',
+  })
 })
 // Subset gate: the store bypasses it for an overlap-prefiltered pair set or a
 // small one; say so here instead of offering a knob that will be ignored.
@@ -253,18 +266,23 @@ const gate = computed(() =>
     pairCount: pairs.value.exact ? pairs.value.count : null,
   }),
 )
+const gateReason = computed(() => (gate.value.reason ? tx(gate.value.reason) : null))
 const descriptorEffect = computed(() => {
-  if (matcher.value === 'bruteforce') {
-    return `Each keypoint is paired with its nearest descriptor in the other image if it is clearly closer than the runner-up (ratio ${settings.value.ratioThreshold})${settings.value.crossCheck ? ', and only if the choice is mutual' : ''}.`
-  }
+  if (matcher.value === 'bruteforce')
+    return t('matchFeatures.effect.bruteforce', {
+      ratio: settings.value.ratioThreshold,
+      mutual: settings.value.crossCheck ? 'yes' : 'no',
+    })
   return density.value === 'full'
-    ? 'LightGlue first matches a coarse sample to align the images, then matches every keypoint in aligned tiles.'
-    : `LightGlue matches the strongest ${settings.value.lgMaxKeypoints > 0 ? fmt(settings.value.lgMaxKeypoints) : 'keypoints (all)'} per image in one pass.`
+    ? t('matchFeatures.effect.lgFull')
+    : settings.value.lgMaxKeypoints > 0
+      ? t('matchFeatures.effect.lgFast', { n: settings.value.lgMaxKeypoints })
+      : t('matchFeatures.effect.lgFastAll')
 })
 const verifyEffect = computed(() =>
   settings.value.geometricVerification
-    ? `Matches that do not fit one epipolar geometry (within ${settings.value.ransacThreshPx} px at detection resolution) are discarded.`
-    : 'Off — every putative match is kept, including the wrong ones.',
+    ? t('matchFeatures.effect.verify.on', { px: settings.value.ransacThreshPx })
+    : t('matchFeatures.effect.verify.off'),
 )
 const repairLine = computed(() =>
   repairEffect(settings.value, MATCH_TUNING, props.smallDetection, {
@@ -275,8 +293,12 @@ const repairLine = computed(() =>
 const acceptFloor = computed(() => Math.min(MATCH_TUNING.rawSkipFloor, settings.value.minMatches))
 const acceptEffect = computed(() =>
   settings.value.geometricVerification
-    ? `A pair is kept with at least ${settings.value.minMatches} verified matches and at least ${Math.round(settings.value.minInlierRatio * 100)} % of its putatives surviving (${MATCH_TUNING.overrideInliers}+ verified matches pass regardless of the share).`
-    : `Without verification a pair is kept with at least ${acceptFloor.value} putative matches.`,
+    ? t('matchFeatures.effect.accept.on', {
+        min: settings.value.minMatches,
+        pct: Math.round(settings.value.minInlierRatio * 100),
+        override: MATCH_TUNING.overrideInliers,
+      })
+    : t('matchFeatures.effect.accept.off', { floor: acceptFloor.value }),
 )
 
 // The steps' short facts for the step chain; the long lines above are what an open step says.
@@ -285,44 +307,50 @@ const pairsStep = computed(() => {
   const { count, exact } = pairs.value
   const short =
     n < 2
-      ? 'need 2 images'
+      ? t('matchFeatures.short.needTwo')
       : limited.value
-        ? 'selection'
+        ? t('matchFeatures.short.selection')
         : count == null
-          ? 'footprint pairs'
-          : `${exact ? '' : '≤ '}${fmt(count)} pairs`
+          ? t('matchFeatures.short.footprint')
+          : t('matchFeatures.short.pairs', { exact: exact ? 'yes' : 'no', count })
   return { short, long: pairsEffect.value }
 })
 const descriptorStep = computed(() => ({
   short:
     matcher.value === 'bruteforce'
-      ? `ratio ${settings.value.ratioThreshold}${settings.value.crossCheck ? ' · mutual' : ''}`
+      ? t('matchFeatures.short.bruteforce', {
+          ratio: settings.value.ratioThreshold,
+          mutual: settings.value.crossCheck ? 'yes' : 'no',
+        })
       : density.value === 'full'
-        ? 'LightGlue · tiled'
-        : `LightGlue · ${settings.value.lgMaxKeypoints > 0 ? `≤ ${fmt(settings.value.lgMaxKeypoints)}` : 'all'}`,
+        ? t('matchFeatures.short.lgTiled')
+        : settings.value.lgMaxKeypoints > 0
+          ? t('matchFeatures.short.lgCap', { n: settings.value.lgMaxKeypoints })
+          : t('matchFeatures.short.lgAll'),
   long: descriptorEffect.value,
 }))
 const verifyStep = computed(() => ({
-  short: settings.value.geometricVerification ? `RANSAC ${settings.value.ransacThreshPx} px` : 'off',
+  short: settings.value.geometricVerification
+    ? t('matchFeatures.short.ransac', { px: settings.value.ransacThreshPx })
+    : t('common.off'),
   long: verifyEffect.value,
 }))
 const repairStep = computed(() => ({
   short:
     settings.value.repairSplits === false
-      ? 'off'
+      ? t('common.off')
       : matcher.value === 'lightglue'
-        ? settings.value.turnSearch === false
-          ? 'bridge pairs'
-          : 'bridge · turned photos'
-        : settings.value.gapRedetect === false
-          ? 'bridge pairs'
-          : 'bridge · redetect',
+        ? t(settings.value.turnSearch === false ? 'matchFeatures.short.bridge' : 'matchFeatures.short.bridgeTurned')
+        : t(settings.value.gapRedetect === false ? 'matchFeatures.short.bridge' : 'matchFeatures.short.bridgeRedetect'),
   long: repairLine.value,
 }))
 const acceptStep = computed(() => ({
   short: settings.value.geometricVerification
-    ? `≥ ${settings.value.minMatches} · ${Math.round(settings.value.minInlierRatio * 100)} %`
-    : `≥ ${acceptFloor.value} putatives`,
+    ? t('matchFeatures.short.accept', {
+        min: settings.value.minMatches,
+        pct: Math.round(settings.value.minInlierRatio * 100),
+      })
+    : t('matchFeatures.short.acceptRaw', { floor: acceptFloor.value }),
   long: acceptEffect.value,
 }))
 
@@ -330,6 +358,7 @@ const acceptStep = computed(() => ({
 // the inputs' own min/max/step). Only the fields shown for the chosen strategy /
 // matcher / density are checked. lgMaxKeypoints is the Fast budget (0 = no cap)
 // or, on the Full path, the fallback (≥ 256) — the same bounds its inputs carry.
+const f = (k, part = 'label') => ({ key: `matchFeatures.field.${k}.${part}` })
 const numbers = computed(() => {
   const s = settings.value
   const lg = matcher.value === 'lightglue',
@@ -338,55 +367,59 @@ const numbers = computed(() => {
     verify = s.geometricVerification
   return checkNumberFields(s, {
     sequentialOverlap: {
-      label: 'Following images',
+      label: f('sequentialOverlap'),
       min: 1,
       max: 50,
       integer: true,
       when: strategy.value === 'sequential',
     },
     retrievalNeighbors: {
-      label: 'Similar images per image',
+      label: f('retrievalNeighbors'),
       min: 1,
       max: 100,
       integer: true,
       when: strategy.value === 'retrieval',
     },
     maxNeighbors: {
-      label: 'Neighbours per image',
+      label: f('maxNeighbors'),
       min: 1,
       max: 50,
       integer: true,
       when: strategy.value === 'preselect' && s.preselectMethod === 'position',
     },
     minOverlap: {
-      label: 'Minimum overlap %',
+      label: f('minOverlap'),
       min: 1,
       max: 100,
       integer: true,
       when: strategy.value === 'preselect' && s.preselectMethod !== 'position',
     },
-    ratioThreshold: { label: 'Ratio threshold', min: 0.5, max: 0.95, when: bf },
+    ratioThreshold: { label: f('ratioThreshold'), min: 0.5, max: 0.95, when: bf },
     lgMaxKeypoints: {
-      label: full ? 'Fallback keypoints per image' : 'Keypoints per image',
+      label: f('lgMaxKeypoints', full ? 'fallbackLabel' : 'label'),
       min: full ? 256 : 0,
       integer: true,
       when: lg,
     },
-    lgTileBudget: { label: 'Keypoints per tile', min: 256, integer: true, when: lg && full },
-    subsetGateSize: { label: 'Subset size', min: 50, max: 1000, integer: true, when: bf && gate.value.active },
+    lgTileBudget: { label: f('lgTileBudget'), min: 256, integer: true, when: lg && full },
+    subsetGateSize: { label: f('subsetGateSize'), min: 50, max: 1000, integer: true, when: bf && gate.value.active },
     subsetGateThreshold: {
-      label: 'Min subset matches',
+      label: f('subsetGateThreshold'),
       min: 1,
       max: 100,
       integer: true,
       when: bf && gate.value.active,
     },
-    ransacThreshPx: { label: 'RANSAC threshold', min: 0.5, max: 8, when: verify },
-    maxIters: { label: 'RANSAC iterations', min: 100, max: 100000, integer: true, when: verify },
-    minMatches: { label: 'Min matches per pair', min: 4, max: 100, integer: true },
-    minInlierRatio: { label: 'Min inlier ratio', min: 0, max: 0.9, when: verify },
+    ransacThreshPx: { label: f('ransacThreshPx'), min: 0.5, max: 8, when: verify },
+    maxIters: { label: f('maxIters'), min: 100, max: 100000, integer: true, when: verify },
+    minMatches: { label: f('minMatches'), min: 4, max: 100, integer: true },
+    minInlierRatio: { label: f('minInlierRatio'), min: 0, max: 0.9, when: verify },
   })
 })
+
+const runReason = computed(() =>
+  numbers.value.valid ? null : t('common.invalidNumbers', { fields: numbers.value.invalid.map((x) => x.label) }),
+)
 
 function run() {
   dialog.remember()
@@ -407,45 +440,39 @@ provideStepLayout('match-features')
 </script>
 
 <template>
-  <ModalShell title="Match Features" @close="emit('close')">
+  <ModalShell :title="t('matchFeatures.title')" @close="emit('close')">
     <template #actions>
       <SettingsPresetsMenu :dialog="dialog" />
     </template>
-    <SettingsGroup v-if="limited" title="Source">
-      <p class="field-hint">
-        Only pairs with one of the {{ onlyCount }} selected image{{ onlyCount === 1 ? '' : 's' }}, matched with every
-        other image the pairing below allows.
-      </p>
+    <SettingsGroup v-if="limited" :title="t('common.source')">
+      <p class="field-hint">{{ t('matchFeatures.selection', { n: onlyCount }) }}</p>
     </SettingsGroup>
     <PresetCards :model-value="activePreset" :base-id="baseId" :presets="MATCH_PRESET_META" @select="selectPreset" />
 
-    <SettingsStep step="1" title="Choose image pairs" :effect="pairsStep">
-      <SettingsField
-        hint="Exhaustive matches all pairs. Sequential uses a capture-order neighbour window and needs no GPS. Similar images pairs each image with the images that look most like it, for large sets without positions. Preselect prunes pairs by camera position or footprint overlap (EXIF GPS, imported poses, or footprints)."
-      >
-        <template #label><FieldHelp op="match-features" param="strategy">Pairing</FieldHelp></template>
+    <SettingsStep step="1" :title="t('matchFeatures.step.pairs')" :effect="pairsStep">
+      <SettingsField :hint="t('matchFeatures.strategy.hint')">
+        <template #label
+          ><FieldHelp op="match-features" param="strategy">{{ t('matchFeatures.strategy.label') }}</FieldHelp></template
+        >
         <SegmentedControl :model-value="strategy" :options="strategies" @update:model-value="selectStrategy" />
         <div v-if="strategyRec" class="rec-inline">
           <button v-if="!strategyRecApplied" type="button" class="link-btn" @click="applyStrategyRecommendation">
-            Use recommended: {{ strategyRecLabel }}
+            {{ t('matchFeatures.strategy.useRecommended', { label: strategyRecLabel }) }}
           </button>
-          <span v-else class="rec-inline-ok">✓ Recommended for this dataset</span>
-          <span class="rec-inline-reason">{{ strategyRec.reason }}</span>
+          <span v-else class="rec-inline-ok">{{ t('matchFeatures.strategy.recommended') }}</span>
+          <span class="rec-inline-reason">{{ tx(strategyRec.reason) }}</span>
         </div>
       </SettingsField>
 
       <template v-if="strategy === 'sequential'">
-        <SettingsField
-          label-for="sequentialOverlap"
-          hint="Match each image to this many following images in capture order. Ten is a strong starting point for an orbit and is much denser than adjacent-only matching."
-        >
+        <SettingsField label-for="sequentialOverlap" :hint="t('matchFeatures.field.sequentialOverlap.hint')">
           <template #label
             ><FieldHelp
               op="match-features"
               param="sequentialOverlap"
               :value="settings.sequentialOverlap"
               :default-value="MATCH_DEFAULTS.sequentialOverlap"
-              >Following images</FieldHelp
+              >{{ t('matchFeatures.field.sequentialOverlap.label') }}</FieldHelp
             ></template
           >
           <input
@@ -459,52 +486,47 @@ provideStepLayout('match-features')
             class="field-input"
           />
         </SettingsField>
-        <SettingsField
-          hint="For a complete orbit, also match the last images to the first images so the match graph closes around the object."
-        >
+        <SettingsField :hint="t('matchFeatures.field.sequentialLoopClosure.hint')">
           <template #label
             ><FieldHelp
               op="match-features"
               param="sequentialLoopClosure"
               :value="settings.sequentialLoopClosure"
               :default-value="MATCH_DEFAULTS.sequentialLoopClosure"
-              >Close capture loop</FieldHelp
+              >{{ t('matchFeatures.field.sequentialLoopClosure.label') }}</FieldHelp
             ></template
           >
           <label class="checkbox-row"
-            ><input v-model="settings.sequentialLoopClosure" type="checkbox" class="checkbox" /> Enabled</label
+            ><input v-model="settings.sequentialLoopClosure" type="checkbox" class="checkbox" />
+            {{ t('common.enabled') }}</label
           >
         </SettingsField>
-        <SettingsField
-          hint="Also match each image with the few images that look most like it, wherever they are in the sequence, so a second pass over the same place joins the first."
-        >
+        <SettingsField :hint="t('matchFeatures.field.sequentialRevisits.hint')">
           <template #label
             ><FieldHelp
               op="match-features"
               param="sequentialRevisits"
               :value="settings.sequentialRevisits"
               :default-value="MATCH_DEFAULTS.sequentialRevisits"
-              >Find revisits</FieldHelp
+              >{{ t('matchFeatures.field.sequentialRevisits.label') }}</FieldHelp
             ></template
           >
           <label class="checkbox-row"
-            ><input v-model="settings.sequentialRevisits" type="checkbox" class="checkbox" /> Enabled</label
+            ><input v-model="settings.sequentialRevisits" type="checkbox" class="checkbox" />
+            {{ t('common.enabled') }}</label
           >
         </SettingsField>
       </template>
 
       <template v-if="strategy === 'retrieval'">
-        <SettingsField
-          label-for="retrievalNeighbors"
-          hint="Match each image with this many of the images that look most like it. Raise it for a set with much overlap between photos, lower it to match fewer pairs."
-        >
+        <SettingsField label-for="retrievalNeighbors" :hint="t('matchFeatures.field.retrievalNeighbors.hint')">
           <template #label
             ><FieldHelp
               op="match-features"
               param="retrievalNeighbors"
               :value="settings.retrievalNeighbors"
               :default-value="MATCH_DEFAULTS.retrievalNeighbors"
-              >Similar images per image</FieldHelp
+              >{{ t('matchFeatures.field.retrievalNeighbors.label') }}</FieldHelp
             ></template
           >
           <input
@@ -521,17 +543,19 @@ provideStepLayout('match-features')
       </template>
 
       <template v-if="strategy === 'preselect'">
-        <SettingsField
-          hint="Camera position keeps each image's nearest cameras (EXIF GPS or imported poses). Footprint overlap keeps pairs whose footprints share ground (needs footprints) — better when views converge or point different ways."
-        >
-          <template #label><FieldHelp op="match-features" param="preselectMethod">Preselect by</FieldHelp></template>
+        <SettingsField :hint="t('matchFeatures.preselect.hint')">
+          <template #label
+            ><FieldHelp op="match-features" param="preselectMethod">{{
+              t('matchFeatures.preselect.label')
+            }}</FieldHelp></template
+          >
           <SegmentedControl v-model="settings.preselectMethod" :options="preselectMethods" />
         </SettingsField>
 
         <SettingsField
           v-if="settings.preselectMethod === 'position'"
           label-for="maxNeighbors"
-          hint="Match each image to its N nearest by camera position. Needs EXIF GPS or imported poses."
+          :hint="t('matchFeatures.field.maxNeighbors.hint')"
         >
           <template #label
             ><FieldHelp
@@ -539,7 +563,7 @@ provideStepLayout('match-features')
               param="maxNeighbors"
               :value="settings.maxNeighbors"
               :default-value="MATCH_DEFAULTS.maxNeighbors"
-              >Neighbours per image</FieldHelp
+              >{{ t('matchFeatures.field.maxNeighbors.label') }}</FieldHelp
             ></template
           >
           <input
@@ -554,18 +578,14 @@ provideStepLayout('match-features')
           />
         </SettingsField>
 
-        <SettingsField
-          v-else
-          label-for="minOverlap"
-          hint="Keep a pair when the smaller footprint shares at least this much of its area with the other. Needs image footprints."
-        >
+        <SettingsField v-else label-for="minOverlap" :hint="t('matchFeatures.field.minOverlap.hint')">
           <template #label
             ><FieldHelp
               op="match-features"
               param="minOverlap"
               :value="settings.minOverlap"
               :default-value="MATCH_DEFAULTS.minOverlap"
-              >Minimum overlap %</FieldHelp
+              >{{ t('matchFeatures.field.minOverlap.label') }}</FieldHelp
             ></template
           >
           <input
@@ -581,33 +601,40 @@ provideStepLayout('match-features')
         </SettingsField>
       </template>
 
-      <SettingsField
-        v-if="props.matchedPairs > 0"
-        hint="Pairs that already have a result keep it, and only the others are matched: for photos added since the last run. Off matches every pair again, as the settings above say."
-      >
-        <template #label><FieldHelp op="match-features" param="onlyNewPairs">Match only new pairs</FieldHelp></template>
+      <SettingsField v-if="props.matchedPairs > 0" :hint="t('matchFeatures.field.onlyNewPairs.hint')">
+        <template #label
+          ><FieldHelp op="match-features" param="onlyNewPairs">{{
+            t('matchFeatures.field.onlyNewPairs.label')
+          }}</FieldHelp></template
+        >
         <label class="checkbox-row"
-          ><input v-model="settings.onlyNewPairs" type="checkbox" class="checkbox" /> Enabled</label
+          ><input v-model="settings.onlyNewPairs" type="checkbox" class="checkbox" /> {{ t('common.enabled') }}</label
         >
       </SettingsField>
     </SettingsStep>
 
-    <SettingsStep step="2" title="Match descriptors" :effect="descriptorStep" :more="6">
+    <SettingsStep step="2" :title="t('matchFeatures.step.descriptors')" :effect="descriptorStep" :more="6">
       <SettingsField
         :hint="
-          matcher === 'lightglue'
-            ? 'Learned joint matcher — requires every image detected with the same learned detector (ALIKED, DISK or SuperPoint).'
-            : 'Nearest-neighbour descriptor matching with Lowe\'s ratio test. Works with any detector.'
+          t(
+            matcher === 'lightglue'
+              ? 'matchFeatures.field.matcher.hintLightglue'
+              : 'matchFeatures.field.matcher.hintBruteforce',
+          )
         "
       >
-        <template #label><FieldHelp op="match-features" param="matcher">Matcher</FieldHelp></template>
+        <template #label
+          ><FieldHelp op="match-features" param="matcher">{{
+            t('matchFeatures.field.matcher.label')
+          }}</FieldHelp></template
+        >
         <SegmentedControl v-model="matcher" :options="matchers" />
       </SettingsField>
 
       <SettingsField
         v-if="matcher === 'bruteforce'"
         label-for="ratio"
-        hint="Lowe's ratio test. Lower = fewer but more reliable matches."
+        :hint="t('matchFeatures.field.ratioThreshold.hint')"
       >
         <template #label
           ><FieldHelp
@@ -615,7 +642,7 @@ provideStepLayout('match-features')
             param="ratioThreshold"
             :value="settings.ratioThreshold"
             :default-value="MATCH_DEFAULTS.ratioThreshold"
-            >Ratio threshold</FieldHelp
+            >{{ t('matchFeatures.field.ratioThreshold.label') }}</FieldHelp
           ></template
         >
         <input
@@ -633,19 +660,21 @@ provideStepLayout('match-features')
       <template v-if="matcher === 'lightglue'">
         <SettingsField
           :hint="
-            density === 'full'
-              ? 'Matches every detected keypoint in homography-guided tiles. Slower — best with GPU + tiled detection.'
-              : 'Matches only the strongest keypoints per image (LightGlue attention is O(N²)).'
+            t(density === 'full' ? 'matchFeatures.field.density.hintFull' : 'matchFeatures.field.density.hintFast')
           "
         >
-          <template #label><FieldHelp op="match-features" param="density">Matching density</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="match-features" param="density">{{
+              t('matchFeatures.field.density.label')
+            }}</FieldHelp></template
+          >
           <SegmentedControl v-model="density" :options="densityOptions" />
         </SettingsField>
         <!-- The one budget that governs the chosen density — the other is not used. -->
         <SettingsField
           v-if="density === 'full'"
           label-for="lgTileBudget"
-          hint="Attention budget per tile. Higher = denser matches per tile, slower."
+          :hint="t('matchFeatures.field.lgTileBudget.hint')"
         >
           <template #label
             ><FieldHelp
@@ -653,7 +682,7 @@ provideStepLayout('match-features')
               param="lgTileBudget"
               :value="settings.lgTileBudget"
               :default-value="MATCH_DEFAULTS.lgTileBudget"
-              >Keypoints per tile</FieldHelp
+              >{{ t('matchFeatures.field.lgTileBudget.label') }}</FieldHelp
             ></template
           >
           <input
@@ -666,18 +695,14 @@ provideStepLayout('match-features')
             class="field-input"
           />
         </SettingsField>
-        <SettingsField
-          v-else
-          label-for="lgMaxKeypoints"
-          hint="The strongest keypoints per image are matched. Runtime grows with the square of this; 0 = no cap."
-        >
+        <SettingsField v-else label-for="lgMaxKeypoints" :hint="t('matchFeatures.field.lgMaxKeypoints.hint')">
           <template #label
             ><FieldHelp
               op="match-features"
               param="lgMaxKeypoints"
               :value="settings.lgMaxKeypoints"
               :default-value="MATCH_DEFAULTS.lgMaxKeypoints"
-              >Keypoints per image</FieldHelp
+              >{{ t('matchFeatures.field.lgMaxKeypoints.label') }}</FieldHelp
             ></template
           >
           <input
@@ -690,73 +715,65 @@ provideStepLayout('match-features')
             class="field-input"
           />
         </SettingsField>
-        <WarnBox v-if="capBites">
-          Detection stored up to {{ fmt(detectedMaxKeypoints) }} keypoints — only the strongest
-          {{ fmt(settings.lgMaxKeypoints) }} will be matched. Switch to <b>Full</b> density to use all of them.
-        </WarnBox>
+        <WarnBox v-if="capBites"
+          ><I18nText
+            k="matchFeatures.warn.capBites"
+            :params="{ max: detectedMaxKeypoints, cap: settings.lgMaxKeypoints }"
+        /></WarnBox>
       </template>
 
       <template #tuning>
-        <SettingsField
-          v-if="matcher === 'bruteforce'"
-          hint="Keeps only mutual nearest neighbours. Slower but more precise."
-        >
+        <SettingsField v-if="matcher === 'bruteforce'" :hint="t('matchFeatures.field.crossCheck.hint')">
           <template #label
             ><FieldHelp
               op="match-features"
               param="crossCheck"
               :value="settings.crossCheck"
               :default-value="MATCH_DEFAULTS.crossCheck"
-              >Cross-check (mutual NN)</FieldHelp
+              >{{ t('matchFeatures.field.crossCheck.label') }}</FieldHelp
             ></template
           >
           <label class="checkbox-row"
-            ><input v-model="settings.crossCheck" type="checkbox" class="checkbox" /> Enabled</label
+            ><input v-model="settings.crossCheck" type="checkbox" class="checkbox" /> {{ t('common.enabled') }}</label
           >
         </SettingsField>
 
-        <SettingsField
-          hint="Drops matches that stay at the same pixel in both images — fiducials, frame edges, data strips, reseau crosses, scanner dust. For film and satellite scans; a real scene point moves with the baseline."
-        >
+        <SettingsField :hint="t('matchFeatures.field.filterStationary.hint')">
           <template #label
             ><FieldHelp
               op="match-features"
               param="filterStationary"
               :value="settings.filterStationary"
               :default-value="MATCH_DEFAULTS.filterStationary"
-              >Ignore stationary points</FieldHelp
+              >{{ t('matchFeatures.field.filterStationary.label') }}</FieldHelp
             ></template
           >
           <label class="checkbox-row"
-            ><input v-model="settings.filterStationary" type="checkbox" class="checkbox" /> Enabled</label
+            ><input v-model="settings.filterStationary" type="checkbox" class="checkbox" />
+            {{ t('common.enabled') }}</label
           >
         </SettingsField>
 
         <template v-if="matcher === 'bruteforce'">
-          <SettingsField
-            :hint="
-              gate.reason ??
-              'Match a small spatially-uniform subset first; skip the full match for pairs that clearly don\'t overlap.'
-            "
-          >
+          <SettingsField :hint="gateReason ?? t('matchFeatures.field.subsetGate.hint')">
             <template #label
               ><FieldHelp
                 op="match-features"
                 param="subsetGate"
                 :value="settings.subsetGate"
                 :default-value="MATCH_DEFAULTS.subsetGate"
-                >Subset gate (fast pre-test)</FieldHelp
+                >{{ t('matchFeatures.field.subsetGate.label') }}</FieldHelp
               ></template
             >
-            <label :title="gate.reason || null" class="checkbox-row"
+            <label :title="gateReason" class="checkbox-row"
               ><input
                 v-model="settings.subsetGate"
                 type="checkbox"
                 class="checkbox"
-                :disabled="!!gate.reason"
-                :title="gate.reason || null"
+                :disabled="!!gateReason"
+                :title="gateReason"
               />
-              {{ gate.reason ? 'Not used for this run' : 'Enabled' }}</label
+              {{ gateReason ? t('matchFeatures.field.subsetGate.notUsed') : t('common.enabled') }}</label
             >
           </SettingsField>
           <div v-if="gate.active" class="input-row" style="gap: 12px">
@@ -767,7 +784,7 @@ provideStepLayout('match-features')
                   param="subsetGateSize"
                   :value="settings.subsetGateSize"
                   :default-value="MATCH_DEFAULTS.subsetGateSize"
-                  >Subset size</FieldHelp
+                  >{{ t('matchFeatures.field.subsetGateSize.label') }}</FieldHelp
                 ></template
               >
               <input
@@ -788,7 +805,7 @@ provideStepLayout('match-features')
                   param="subsetGateThreshold"
                   :value="settings.subsetGateThreshold"
                   :default-value="MATCH_DEFAULTS.subsetGateThreshold"
-                  >Min subset matches</FieldHelp
+                  >{{ t('matchFeatures.field.subsetGateThreshold.label') }}</FieldHelp
                 ></template
               >
               <input
@@ -808,7 +825,7 @@ provideStepLayout('match-features')
         <SettingsField
           v-if="matcher === 'lightglue' && density === 'full'"
           label-for="lgMaxKpts"
-          hint="Used only when the coarse alignment fails for a pair: it is then matched unguided with this many strongest keypoints."
+          :hint="t('matchFeatures.field.lgMaxKeypoints.fallbackHint')"
         >
           <template #label
             ><FieldHelp
@@ -816,7 +833,7 @@ provideStepLayout('match-features')
               param="lgMaxKeypoints"
               :value="settings.lgMaxKeypoints"
               :default-value="MATCH_DEFAULTS.lgMaxKeypoints"
-              >Fallback keypoints per image</FieldHelp
+              >{{ t('matchFeatures.field.lgMaxKeypoints.fallbackLabel') }}</FieldHelp
             ></template
           >
           <input
@@ -833,23 +850,24 @@ provideStepLayout('match-features')
     </SettingsStep>
     <SettingsStep
       step="3"
-      title="Verify geometry"
+      :title="t('matchFeatures.step.verify')"
       :effect="verifyStep"
       :inactive="!settings.geometricVerification"
       :more="3"
     >
-      <SettingsField hint="Filter outliers using the fundamental matrix. Strongly recommended.">
+      <SettingsField :hint="t('matchFeatures.field.geometricVerification.hint')">
         <template #label
           ><FieldHelp
             op="match-features"
             param="geometricVerification"
             :value="settings.geometricVerification"
             :default-value="MATCH_DEFAULTS.geometricVerification"
-            >RANSAC verification</FieldHelp
+            >{{ t('matchFeatures.field.geometricVerification.label') }}</FieldHelp
           ></template
         >
         <label class="checkbox-row"
-          ><input v-model="settings.geometricVerification" type="checkbox" class="checkbox" /> Enabled</label
+          ><input v-model="settings.geometricVerification" type="checkbox" class="checkbox" />
+          {{ t('common.enabled') }}</label
         >
       </SettingsField>
 
@@ -858,23 +876,28 @@ provideStepLayout('match-features')
           <SettingsField
             label-for="verifier"
             :hint="
-              settings.verifier === 'magsac'
-                ? 'Scores each model by a loss averaged over noise levels and refines it by weighted least squares.'
-                : 'Scores each model by its inlier count and refits it on the inliers.'
+              t(
+                settings.verifier === 'magsac'
+                  ? 'matchFeatures.field.verifier.hintMagsac'
+                  : 'matchFeatures.field.verifier.hintRansac',
+              )
             "
           >
-            <template #label><FieldHelp op="match-features" param="verifier">Estimator</FieldHelp></template>
+            <template #label
+              ><FieldHelp op="match-features" param="verifier">{{
+                t('matchFeatures.field.verifier.label')
+              }}</FieldHelp></template
+            >
             <select id="verifier" v-model="settings.verifier" class="field-input field-select">
-              <option value="ransac">RANSAC</option>
-              <option value="magsac">MAGSAC++</option>
+              <option value="ransac">{{ t('matchFeatures.field.verifier.ransac') }}</option>
+              <option value="magsac">{{ t('matchFeatures.field.verifier.magsac') }}</option>
             </select>
           </SettingsField>
 
           <SettingsField
             label-for="ransacThresh"
-            unit="detection px"
-            hint="Sampson distance threshold for inlier classification. Measured at the
-                  detection resolution, so it scales automatically on downscaled images."
+            :unit="t('matchFeatures.field.ransacThreshPx.unit')"
+            :hint="t('matchFeatures.field.ransacThreshPx.hint')"
           >
             <template #label
               ><FieldHelp
@@ -882,7 +905,7 @@ provideStepLayout('match-features')
                 param="ransacThreshPx"
                 :value="settings.ransacThreshPx"
                 :default-value="MATCH_DEFAULTS.ransacThreshPx"
-                >RANSAC threshold</FieldHelp
+                >{{ t('matchFeatures.field.ransacThreshPx.label') }}</FieldHelp
               ></template
             >
             <input
@@ -904,7 +927,7 @@ provideStepLayout('match-features')
                 param="maxIters"
                 :value="settings.maxIters"
                 :default-value="MATCH_DEFAULTS.maxIters"
-                >RANSAC iterations</FieldHelp
+                >{{ t('matchFeatures.field.maxIters.label') }}</FieldHelp
               ></template
             >
             <input
@@ -921,16 +944,14 @@ provideStepLayout('match-features')
         </template>
       </template>
     </SettingsStep>
-    <SettingsStep step="4" title="Accept the pair" :effect="acceptStep" :more="2">
+    <SettingsStep step="4" :title="t('matchFeatures.step.accept')" :effect="acceptStep" :more="2">
       <template #tuning>
         <SettingsField
           label-for="minMatches"
           :hint="
             settings.geometricVerification
-              ? 'Accept floor: pairs whose verified matches fall below this aren\'t accepted.'
-              : 'Only lowers the skip floor without verification; raising it above ' +
-                MATCH_TUNING.rawSkipFloor +
-                ' has no effect.'
+              ? t('matchFeatures.field.minMatches.hintVerify')
+              : t('matchFeatures.field.minMatches.hintRaw', { floor: MATCH_TUNING.rawSkipFloor })
           "
         >
           <template #label
@@ -939,7 +960,7 @@ provideStepLayout('match-features')
               param="minMatches"
               :value="settings.minMatches"
               :default-value="MATCH_DEFAULTS.minMatches"
-              >Min matches per pair</FieldHelp
+              >{{ t('matchFeatures.field.minMatches.label') }}</FieldHelp
             ></template
           >
           <input
@@ -953,16 +974,14 @@ provideStepLayout('match-features')
             class="field-input"
           />
         </SettingsField>
-        <WarnBox v-if="settings.geometricVerification && settings.minMatches > 30">
-          A high min-matches threshold can sever the match graph on low-overlap datasets. Pairs above the weak-pair
-          floor are kept as <b>PnP registration bridges</b>, but 15 is recommended unless you have a specific reason to
-          raise it.
-        </WarnBox>
+        <WarnBox v-if="settings.geometricVerification && settings.minMatches > 30"
+          ><I18nText k="matchFeatures.warn.minMatches"
+        /></WarnBox>
 
         <SettingsField
           v-if="settings.geometricVerification"
           label-for="minInlierRatio"
-          hint="Reject pairs whose verified/putative share is below this — kills false matches on repetitive structure."
+          :hint="t('matchFeatures.field.minInlierRatio.hint')"
         >
           <template #label
             ><FieldHelp
@@ -970,7 +989,7 @@ provideStepLayout('match-features')
               param="minInlierRatio"
               :value="settings.minInlierRatio"
               :default-value="MATCH_DEFAULTS.minInlierRatio"
-              >Min inlier ratio</FieldHelp
+              >{{ t('matchFeatures.field.minInlierRatio.label') }}</FieldHelp
             ></template
           >
           <input
@@ -988,59 +1007,53 @@ provideStepLayout('match-features')
     </SettingsStep>
     <SettingsStep
       step="5"
-      title="Repair a split graph"
+      :title="t('matchFeatures.step.repair')"
       :effect="repairStep"
       :inactive="!settings.repairSplits"
       :more="2"
     >
-      <SettingsField hint="Match the most promising pairs between the pieces again, with looser gates.">
+      <SettingsField :hint="t('matchFeatures.field.repairSplits.hint')">
         <template #label
           ><FieldHelp
             op="match-features"
             param="repairSplits"
             :value="settings.repairSplits"
             :default-value="MATCH_DEFAULTS.repairSplits"
-            >Repair a split graph</FieldHelp
+            >{{ t('matchFeatures.field.repairSplits.label') }}</FieldHelp
           ></template
         >
         <label class="checkbox-row"
-          ><input v-model="settings.repairSplits" type="checkbox" class="checkbox" /> Enabled</label
+          ><input v-model="settings.repairSplits" type="checkbox" class="checkbox" /> {{ t('common.enabled') }}</label
         >
       </SettingsField>
 
       <template #tuning>
-        <SettingsField
-          v-if="settings.repairSplits"
-          hint="Detect the images of pieces still apart again at full size, with their partners, and match their pairs again."
-        >
+        <SettingsField v-if="settings.repairSplits" :hint="t('matchFeatures.field.gapRedetect.hint')">
           <template #label
             ><FieldHelp
               op="match-features"
               param="gapRedetect"
               :value="settings.gapRedetect"
               :default-value="MATCH_DEFAULTS.gapRedetect"
-              >Detect gaps again at full size</FieldHelp
+              >{{ t('matchFeatures.field.gapRedetect.label') }}</FieldHelp
             ></template
           >
           <label class="checkbox-row"
-            ><input v-model="settings.gapRedetect" type="checkbox" class="checkbox" /> Enabled</label
+            ><input v-model="settings.gapRedetect" type="checkbox" class="checkbox" /> {{ t('common.enabled') }}</label
           >
         </SettingsField>
-        <SettingsField
-          v-if="settings.repairSplits"
-          hint="Find photos of pieces still apart that are turned against the main block, and detect them again turned (learned features only)."
-        >
+        <SettingsField v-if="settings.repairSplits" :hint="t('matchFeatures.field.turnSearch.hint')">
           <template #label
             ><FieldHelp
               op="match-features"
               param="turnSearch"
               :value="settings.turnSearch"
               :default-value="MATCH_DEFAULTS.turnSearch"
-              >Find turned photos</FieldHelp
+              >{{ t('matchFeatures.field.turnSearch.label') }}</FieldHelp
             ></template
           >
           <label class="checkbox-row"
-            ><input v-model="settings.turnSearch" type="checkbox" class="checkbox" /> Enabled</label
+            ><input v-model="settings.turnSearch" type="checkbox" class="checkbox" /> {{ t('common.enabled') }}</label
           >
         </SettingsField>
       </template>
@@ -1049,9 +1062,9 @@ provideStepLayout('match-features')
     <template #footer>
       <ShowAdvancedSettings />
 
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button class="btn btn-primary" :disabled="!numbers.valid" :title="numbers.reason" @click="run">
-        Run Matching
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!numbers.valid" :title="runReason" @click="run">
+        {{ t('matchFeatures.run') }}
       </button>
     </template>
   </ModalShell>

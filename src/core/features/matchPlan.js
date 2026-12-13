@@ -2,6 +2,7 @@
 // the decisions useMatchesStore.matchAll makes once the pairs are built, so the modal
 // can say *before* the run which settings are going to matter.
 
+import { msg } from '../i18n/msg.js'
 import { sequentialPairs } from './sequentialPairs.js'
 import { MATCH_TUNING, RETRIEVAL_TUNING } from '../tuning.js'
 import { spreadExtras } from './retrieval.js'
@@ -58,7 +59,7 @@ export function estimatePairCount(
 /**
  * Whether the brute-force subset gate will run, and if not, why — the same two
  * run-level bypasses useMatchesStore.matchAll applies (an overlap prefilter already
- * chose the pairs; too few pairs for the saving to exist). `reason` is UI text.
+ * chose the pairs; too few pairs for the saving to exist). `reason` is a message (core/i18n).
  */
 export function subsetGateStatus({
   matcher = 'bruteforce',
@@ -66,32 +67,31 @@ export function subsetGateStatus({
   subsetGate = true,
   pairCount = null,
 } = {}) {
-  if (matcher === 'lightglue') return { active: false, reason: 'LightGlue matches every pair in full.' }
+  if (matcher === 'lightglue') return { active: false, reason: msg('matchFeatures.gate.lightglue') }
   if (!subsetGate) return { active: false, reason: null }
   if (strategy === 'sequential') {
     return {
       active: false,
-      reason:
-        'Not used with Sequential pairing: capture order has already chosen overlapping pairs, and a false veto would break the chain.',
+      reason: msg('matchFeatures.gate.sequential'),
     }
   }
   if (strategy === 'preselect') {
     return {
       active: false,
-      reason: 'Not used with Preselect: camera positions or footprints have already chosen overlapping pairs.',
+      reason: msg('matchFeatures.gate.preselect'),
     }
   }
   if (strategy === 'retrieval') {
     return {
       active: false,
-      reason: 'Not used with Similar images: image similarity has already chosen the likely overlapping pairs.',
+      reason: msg('matchFeatures.gate.retrieval'),
     }
   }
   const minPairs = MATCH_TUNING.subsetGateMinPairs
   if (pairCount != null && pairCount < minPairs) {
     return {
       active: false,
-      reason: `Not used for ${pairCount} pair${pairCount === 1 ? '' : 's'} (fewer than ${minPairs}): matching them in full is cheap.`,
+      reason: msg('matchFeatures.gate.few', { n: pairCount, min: minPairs }),
     }
   }
   return { active: true, reason: null }

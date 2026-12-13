@@ -1,7 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { repairEffect, onlyNewPairsEffect, onlyNewPairsDefault, selectionPairsEffect, smallDetection } from './match.js'
+import * as effects from './match.js'
+import { onlyNewPairsDefault, smallDetection } from './match.js'
+import { render } from '../i18n/index.js'
 import { MATCH_DEFAULTS } from '../defaults.user.js'
 import { MATCH_TUNING } from '../tuning.js'
+
+// The English the dialog shows (each line is a message).
+const repairEffect = (...a) => render(effects.repairEffect(...a))
+const onlyNewPairsEffect = (...a) => render(effects.onlyNewPairsEffect(...a))
+const selectionPairsEffect = (...a) => render(effects.selectionPairsEffect(...a))
 
 describe('repairEffect', () => {
   it('names the pair budget when on, and what happens to the pieces when off', () => {
@@ -72,5 +79,17 @@ describe('Match only new pairs', () => {
     )
     expect(onlyNewPairsEffect({ onlyNewPairs: false }, p)).toMatch(/^The 120 pairs already matched are matched again/)
     expect(onlyNewPairsEffect({ onlyNewPairs: true }, { matchedPairs: 0 })).toBe('')
+  })
+})
+
+describe('in German', () => {
+  it('words the repair line and the pair counts from the German catalogue', () => {
+    const small = { images: 171, scale: 0.385, nativeMax: 10400 }
+    expect(render(effects.repairEffect(MATCH_DEFAULTS, MATCH_TUNING, small), 'de')).toContain(
+      '(171 Bilder wurden mit 0,39× von bis zu 10.400 px detektiert)',
+    )
+    expect(render(effects.selectionPairsEffect('exhaustive', { k: 1, n: 10 }), 'de')).toBe(
+      '1 ausgewähltes Bild mit jedem anderen Bild: 9 Paare.',
+    )
   })
 })
