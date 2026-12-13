@@ -15,6 +15,7 @@ import {
   DETECT_SIFT_DEFAULTS,
   MESH_DEFAULTS,
   DEPTHMAP_DEFAULTS,
+  DENSE_FUSE_DEFAULTS,
 } from '../defaults.user.js'
 
 // `exportName`: the object's name in tuning.js, where core/tuningHelp.js finds each
@@ -78,9 +79,31 @@ export const TUNING_GROUPS = {
     // The knobs core/dense/depthMap.js reads from the run's settings (numOpt(settings.…)),
     // the same on the GPU and the CPU; being in the settings, they are in the key that
     // decides which saved maps a run keeps (depthReuse.js), so a changed flag computes the
-    // maps again. The rest of DENSE_TUNING is read straight from tuning.js (fusion, the
-    // filter, the GPU timing) or under another name (geomMaxPx is the pass's geomMax).
+    // maps again. Fusion's knobs are the `fuse` group's; the rest of DENSE_TUNING is read
+    // straight from tuning.js (the filter, the GPU timing) or under another name
+    // (geomMaxPx is the pass's geomMax).
     keys: ['coarseLong', 'bilateralSigmaColor', 'windowStep', 'minAngleDeg', 'priorMaxCost', 'priorIterations'],
+  },
+  fuse: {
+    defaults: DENSE_TUNING,
+    exportName: 'DENSE_TUNING',
+    dialog: DENSE_FUSE_DEFAULTS,
+    dialogName: 'Dense Cloud',
+    appliesTo: 'the next Dense Cloud run',
+    logSource: 'Dense',
+    // The knobs core/dense/fusionPlan.js reads from the run's settings before tuning.js
+    // (fusionGates, the view cap, the automatic cell and step); stores/reconstruction/
+    // fusionRun.js applies the overrides. Fusion keeps no saved result between runs, so
+    // a changed flag needs no reuse key.
+    keys: [
+      'consistencyPx',
+      'fuseMaxViews',
+      'isolatedRadius',
+      'isolatedMinNeighbors',
+      'isolatedMaxSupport',
+      'fuseAutoCellMax',
+      'fuseAutoStepMax',
+    ],
   },
 }
 

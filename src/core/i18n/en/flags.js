@@ -19,6 +19,7 @@ export default {
       match: 'Match Features',
       mesh: 'Mesh',
       depth: 'Depth Maps',
+      fuse: 'Dense Cloud',
     },
     other: 'Other',
     changedTip: '{n, plural, one {# flag changed} other {# flags changed}} here',

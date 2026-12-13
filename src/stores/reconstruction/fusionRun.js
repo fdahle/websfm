@@ -17,6 +17,7 @@ import { DEFAULT_BUDGET_BYTES, formatBytes } from '../../core/dense/memBudget.js
 import { contiguousChunks } from '../../core/dense/depthSplit.js'
 import { DENSE_TUNING } from '../../core/tuning.js'
 import { FUSION_PLAN_SHARE, resolveFusePosition } from '../../core/dense/fusionPlan.js'
+import { applyTuningOverrides } from '../tuningOverrides.js'
 import { joinCloudParts } from '../../core/dense/cloudParts.js'
 import { bufferFailureText } from '../../core/bufferLimit.js'
 import { pluralize } from '../../core/textFormat.js'
@@ -258,7 +259,10 @@ export function createFusionRun({
         'info',
         'Dense',
       )
-    settings = { ...settings, pageBytes, pagePoolBytes, sceneType }
+    // Debug ▸ Flags ▸ Dense Cloud: fusion's internal values, over tuning.js (core/help/consoleSettings.js ▸ fuse).
+    settings = applyTuningOverrides('fuse', { ...settings, pageBytes, pagePoolBytes, sceneType }, (m) =>
+      log(m, 'warn', 'Dense'),
+    )
     if (streamed)
       log('Reading saved maps on demand (one reference + one comparison); releasing planes after use', 'info', 'Dense')
     // Start from fresh workers: the pool's idle ones still hold the depth filter's

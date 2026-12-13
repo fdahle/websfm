@@ -1420,6 +1420,30 @@ describe('user-facing numeric options (engine-boundary sanitizing)', () => {
     })
   })
 
+  it('fusionGates takes the lone-point test from the run settings (Debug ▸ Flags ▸ Dense Cloud), else tuning.js', () => {
+    expect(fusionGates({}).isolated).toEqual({
+      radius: DENSE_TUNING.isolatedRadius,
+      minNeighbors: DENSE_TUNING.isolatedMinNeighbors,
+      maxSupport: DENSE_TUNING.isolatedMaxSupport,
+    })
+    expect(fusionGates({ isolatedRadius: 2, isolatedMinNeighbors: 5, isolatedMaxSupport: 7 }).isolated).toEqual({
+      radius: 2,
+      minNeighbors: 5,
+      maxSupport: 7,
+    })
+    expect(fusionGates({ isolatedRadius: 'x', isolatedMinNeighbors: -1 }).isolated).toEqual(fusionGates({}).isolated)
+  })
+
+  it('every knob of the Dense Cloud flags group is read from the run settings', async () => {
+    const { TUNING_GROUPS } = await import('../help/consoleSettings.js')
+    const { readFileSync } = await import('node:fs')
+    const src = readFileSync(new URL('./fusionPlan.js', import.meta.url), 'utf8')
+    for (const key of TUNING_GROUPS.fuse.keys) {
+      expect(key in DENSE_TUNING, key).toBe(true)
+      expect(src.includes(`opts.${key}`), `fusionPlan.js reads opts.${key}`).toBe(true)
+    }
+  })
+
   it('a fusion with blank fields terminates and fuses exactly what the defaults fuse', () => {
     const maps = () => [mk('a', 0), mk('b', -0.1), mk('c', -0.2)]
     const expected = fuseDepthMaps(maps(), {}, () => {})

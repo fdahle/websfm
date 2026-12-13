@@ -763,9 +763,7 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
     // that slipped the per-pixel gates) with too few occupied neighbours.
     if (removeIsolated) {
       counters.isolatedRemoved += acc.filterIsolated({
-        radius: DENSE_TUNING.isolatedRadius,
-        minNeighbors: DENSE_TUNING.isolatedMinNeighbors,
-        maxSupport: DENSE_TUNING.isolatedMaxSupport,
+        ...plan.gates.isolated,
         within,
         // Judged on step-sized cells: samples every `step` px land about `step` cells apart.
         group: step,

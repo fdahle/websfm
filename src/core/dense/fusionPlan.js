@@ -514,6 +514,16 @@ export function fusionGates(opts = {}) {
   const minTriAngleDeg = numOpt(opts.minTriAngleDeg, DENSE_FUSE_DEFAULTS.minTriAngleDeg, { min: 0, max: 90 })
   const maxIncidenceDeg = numOpt(opts.maxIncidenceDeg, DENSE_FUSE_DEFAULTS.maxIncidenceDeg, { min: 0, max: 180 })
   const removeIsolated = boolOpt(opts.removeIsolated, DENSE_FUSE_DEFAULTS.removeIsolated)
+  // The lone-point test after fusion (tuning.js; Debug ▸ Flags ▸ Dense Cloud sets them in the run's settings).
+  const isolated = {
+    radius: numOpt(opts.isolatedRadius, DENSE_TUNING.isolatedRadius, { int: true, min: 1, max: 8 }),
+    minNeighbors: numOpt(opts.isolatedMinNeighbors, DENSE_TUNING.isolatedMinNeighbors, {
+      int: true,
+      min: 0,
+      max: 1000,
+    }),
+    maxSupport: numOpt(opts.isolatedMaxSupport, DENSE_TUNING.isolatedMaxSupport, { int: true, min: 0 }),
+  }
   // cos of the incidence gate; ≤0 or ≥90 ⇒ disabled (cosInc ≥ 0 always passes).
   const incidenceOn = maxIncidenceDeg > 0 && maxIncidenceDeg < 90
   const cosIncGate = incidenceOn ? Math.cos((maxIncidenceDeg * Math.PI) / 180) : -1
@@ -525,6 +535,7 @@ export function fusionGates(opts = {}) {
     minTriAngleDeg,
     maxIncidenceDeg,
     removeIsolated,
+    isolated,
     incidenceOn,
     cosIncGate,
     meanPosition,
@@ -736,7 +747,7 @@ function* planSteps(maps, opts, onLog, hooks) {
   // the expensive consistency pass. Runs in the worker because the cell count needs
   // every map's pixels at the real merge cell; a refusal returns normally (no
   // throw), so the caller still gets transferred buffers home.
-  const maxViews = numOpt(opts.maxViews, DENSE_TUNING.fuseMaxViews, { int: true, min: 0 })
+  const maxViews = numOpt(opts.maxViews ?? opts.fuseMaxViews, DENSE_TUNING.fuseMaxViews, { int: true, min: 0 })
   const capViews = maxViews > 0 && maps.length - 1 > maxViews
   const estOpts = {
     sampleCap: DENSE_TUNING.fuseEstimateSampleCap,
@@ -775,7 +786,7 @@ function* planSteps(maps, opts, onLog, hooks) {
   }
   // The isolated-cell test judges on cells `step` merge cells wide (voxelAccumulator.js
   // filterIsolated `group`): its block reaches (radius + 1)·step − 1 cells past a cell.
-  const isoHalo = removeIsolated ? (DENSE_TUNING.isolatedRadius + 1) * Math.max(1, Math.round(step)) - 1 : 0
+  const isoHalo = removeIsolated ? (gates.isolated.radius + 1) * Math.max(1, Math.round(step)) - 1 : 0
   const slabHalo = Math.max(isoHalo, meanHalo)
   const estCells = Math.ceil(est.cells * margin)
   // Per worker: its maps (streamed: the largest reference + its check buffers) and,
@@ -946,7 +957,7 @@ function* planSteps(maps, opts, onLog, hooks) {
   // larger step would leave cells empty and its pixels unread. Only where the cells are the
   // problem: past the budget with no cells at all (the maps alone), only the step helps.
   const cellStep = 2 ** 0.25,
-    cellMax = DENSE_TUNING.fuseAutoCellMax ?? 1
+    cellMax = numOpt(opts.fuseAutoCellMax, DENSE_TUNING.fuseAutoCellMax ?? 1, { min: 1, max: 16 })
   const cellsMatter =
     tooLarge || !budget || projectDensifyPeakBytes({ inputBytes: inputFloor, cells: 0 }).total < budget
   if (
@@ -965,7 +976,7 @@ function* planSteps(maps, opts, onLog, hooks) {
     )
     return yield* planSteps(maps, { ...opts, cellScale: cellScale * cellStep }, onLog, hooks)
   }
-  const autoStepMax = DENSE_TUNING.fuseAutoStepMax ?? 4
+  const autoStepMax = numOpt(opts.fuseAutoStepMax, DENSE_TUNING.fuseAutoStepMax ?? 4, { int: true, min: 1, max: 64 })
   if ((overBudget || tooLarge) && opts.autoStep !== false && step * 2 <= autoStepMax) {
     onLog(
       `Fusion: ${why} at sample step ${step}px — re-planning at step ${step * 2}px (¼ the pixels) instead of refusing`,

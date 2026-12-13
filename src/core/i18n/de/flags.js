@@ -17,6 +17,7 @@ export default {
       match: 'Feature-Matching',
       mesh: 'Mesh',
       depth: 'Tiefenkarten',
+      fuse: 'Dichte Punktwolke',
     },
     other: 'Sonstige',
     changedTip: '{n, plural, one {# Flag geändert} other {# Flags geändert}}',
