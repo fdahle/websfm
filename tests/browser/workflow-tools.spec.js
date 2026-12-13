@@ -315,7 +315,8 @@ test('Find GCPs matches real pixels and imports only explicitly reviewed candida
   // this tests the search around them, not the models.
   await page.getByRole('combobox', { name: /Coarse matcher/ }).selectOption('sift')
   await page.getByRole('button', { name: 'Find candidates', exact: true }).click()
-  const accept = page.getByRole('checkbox')
+  // A candidate's own box (the footer's Show advanced settings is a checkbox too).
+  const accept = page.getByRole('checkbox', { name: /^Select candidate/ })
   await expect(accept.first()).toBeVisible({ timeout: 20000 })
   expect(await page.evaluate(() => window.workflowTools.gcps.gcps.length)).toBe(0)
   await accept.first().check()
@@ -580,7 +581,7 @@ for (const [SIZE, box] of [
     // SIFT, as above: no model files in CI.
     await page.getByRole('combobox', { name: /Coarse matcher/ }).selectOption('sift')
     await page.getByRole('button', { name: 'Find candidates', exact: true }).click()
-    await expect(page.getByRole('checkbox').first()).toBeVisible({ timeout: 160000 })
+    await expect(page.getByRole('checkbox', { name: /^Select candidate/ }).first()).toBeVisible({ timeout: 160000 })
     await expect(page.locator('.tile', { hasText: 'Fine tiles' }).locator('.tile-value')).toHaveText('4')
     if (box) await expect(page.getByText(/Searched around the polygons of "Search box"/)).toBeVisible()
     expect(await page.evaluate(() => window.workflowTools.gcps.gcps.length)).toBe(0)
