@@ -7,6 +7,7 @@ import {
   workflowTargetIndex,
 } from '../core/workflow.js'
 import { evaluateGate } from '../core/workflowGate.js'
+import { msg, render } from '../core/i18n/index.js'
 
 // Executes a workflow block by block. Injected: `state` (the semantic readiness the
 // preflight checks), `runAutomated(type, settings, context)` (one stage; `context` is
@@ -114,7 +115,7 @@ export function useWorkflowRunner({
     if (pausingWarnings.length) {
       const answer = await waitForDecision({
         kind: 'warning',
-        message: pausingWarnings.map((x) => x.message).join(' · '),
+        message: msg('workflowBuilder.run.warnings', { list: pausingWarnings.map((x) => x.message) }),
       })
       if (answer !== 'continue') {
         running.value = false
@@ -159,7 +160,7 @@ export function useWorkflowRunner({
           try {
             value = await measure(s.metric, context)
           } catch (err) {
-            why = ` (${err?.message ?? err})`
+            why = String(err?.message ?? err)
           }
           if (stopRequested) {
             setStatus(block.id, 'stopped')
@@ -182,9 +183,11 @@ export function useWorkflowRunner({
             at: new Date().toISOString(),
           }
           gates.push(record)
-          const message = `${result.message}${why}`
+          const message = why
+            ? msg('workflowBuilder.gate.withReason', { message: result.message, reason: why })
+            : result.message
           setStatus(block.id, pass ? 'passed' : 'failed', message, record)
-          onLog(`Workflow gate: ${message}`, pass ? 'info' : 'warn', 'Workflow')
+          onLog(`Workflow gate: ${render(message)}`, pass ? 'info' : 'warn', 'Workflow')
           if (pass || s.onFail === 'continue') {
             if (target) jumpTo = jump(index, target, spec.label)
             continue
@@ -195,7 +198,7 @@ export function useWorkflowRunner({
           }
           if (s.onFail === 'stop') {
             outcome = 'failed'
-            error = `Quality gate failed: ${message}`
+            error = `Quality gate failed: ${render(message)}`
             onLog(`Workflow stopped — ${error}`, 'error', 'Workflow')
             break
           }
@@ -220,7 +223,7 @@ export function useWorkflowRunner({
             const answer = await waitForDecision({
               kind: 'reuse',
               blockId: block.id,
-              message: `${spec.label} already has valid output.`,
+              message: msg('workflowBuilder.run.reuse', { block: msg(`workflowBuilder.block.${block.type}`) }),
             })
             if (answer === 'stop') {
               outcome = 'stopped'
@@ -239,7 +242,7 @@ export function useWorkflowRunner({
           const answer = await waitForDecision({
             kind: 'interactive',
             blockId: block.id,
-            message: `${spec.label} needs your input.`,
+            message: msg('workflowBuilder.run.interactive', { block: msg(`workflowBuilder.block.${block.type}`) }),
           })
           if (answer !== 'continue') {
             outcome = 'stopped'

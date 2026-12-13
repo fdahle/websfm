@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EVAL_THRESHOLDS, classify, projectHealth } from './eval/health.js'
+import { render } from './i18n/index.js'
 import { GATE_METRICS, evaluateGate, gateDefaults, gateMetricValue } from './workflowGate.js'
 
 describe('quality gate metrics', () => {
@@ -32,8 +33,14 @@ describe('quality gate metrics', () => {
       value: null,
     })
     expect(evaluateGate({ metric: 'reprojMedianPx', op: '<', threshold: 1 }, NaN).outcome).toBe('missing')
-    expect(evaluateGate({ metric: 'reprojMedianPx', op: '<', threshold: 1 }, 0.42).message).toBe(
-      'Reprojection error, median (photo px) 0.420 px — meets < 1 px',
+    expect(render(evaluateGate({ metric: 'reprojMedianPx', op: '<', threshold: 1 }, 0.42).message)).toBe(
+      'Reprojection error, median (photo px) 0.42 px: meets < 1 px',
+    )
+    expect(render(evaluateGate({ metric: 'reprojMedianPx', op: '<', threshold: 1 }, 1.5).message, 'de')).toBe(
+      'Reprojektionsfehler, Median (Foto-px) 1,5 px: verfehlt < 1 px',
+    )
+    expect(render(evaluateGate({ metric: 'densePoints', op: '>=', threshold: 100000 }, null).message)).toMatch(
+      /not available, so the gate fails \(needs Dense points >= 100,000\)/,
     )
   })
 

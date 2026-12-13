@@ -35,9 +35,9 @@ test('Ctrl-K focuses the console, whose verbs reach the stores and the workflow 
 
   // A stage with no input is refused by the runner's preflight, and nothing stays paused.
   await type('run detect')
-  await expect(log).toContainText('Workflow blocked: Detect Features: requires images')
+  await expect(log).toContainText('Workflow blocked: Detect Features: needs photos')
   await type('run detect')
-  await expect(log.getByText('Workflow blocked: Detect Features: requires images')).toHaveCount(2)
+  await expect(log.getByText('Workflow blocked: Detect Features: needs photos')).toHaveCount(2)
 
   // Two images and one verified pair, seeded straight into the stores.
   await page.evaluate(async () => {

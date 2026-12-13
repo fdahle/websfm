@@ -22,7 +22,7 @@ test('new project workflow supports editing, reordering, templates and persisten
   await dialog.getByRole('button', { name: 'Match Features Automatic', exact: true }).click()
   await dialog.getByRole('button', { name: 'Sparse Model Automatic', exact: true }).click()
   await expect(dialog.locator('.workflow-block')).toHaveCount(3)
-  await expect(dialog.getByText('Detect Features: requires images', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('Detect Features: needs photos', { exact: true })).toBeVisible()
   await dialog.getByRole('combobox', { name: 'Preset', exact: true }).selectOption('high')
   await dialog.locator('.workflow-block').last().getByTitle('Move up', { exact: true }).click()
   await expect(dialog.locator('.workflow-block').nth(1)).toContainText('Sparse Model')
@@ -110,7 +110,7 @@ test('quality gate branches to a named block and the recipe text edits the same 
   await expect(blocks.nth(3).locator('.jump.fail')).toHaveText('fail → reconstruct-1')
   await expect(blocks.nth(4).locator('.jump.incoming')).toHaveText('← fail of Quality Gate')
   await expect(blocks.nth(3)).toContainText('Reprojection error, median (photo px) < 1 px · else go to reconstruct-1')
-  await expect(dialog.locator('.preflight .error')).toHaveText(['Detect Features: requires images'])
+  await expect(dialog.locator('.preflight .error')).toHaveText(['Detect Features: needs photos'])
 
   await dialog.getByRole('button', { name: 'Recipe', exact: true }).click()
   const recipe = dialog.getByRole('textbox', { name: 'Recipe text', exact: true })
@@ -139,7 +139,7 @@ test('quality gate branches to a named block and the recipe text edits the same 
   await expect(recipe).toHaveValue(/gate metric="reprojMedianPx" op="<" threshold=0.5 onFail="stop"/)
   await dialog.getByRole('button', { name: 'Blocks', exact: true }).click()
   await expect(blocks).toHaveCount(6)
-  await expect(blocks.nth(3)).toContainText('Reprojection error, median (photo px) < 0.500 px · else stop')
+  await expect(blocks.nth(3)).toContainText('Reprojection error, median (photo px) < 0.5 px · else stop')
   await expect(blocks.nth(5)).toContainText('Filter Point Cloud')
   await expect(blocks.nth(5).locator('.status')).toHaveText('Disabled')
   // A backward jump is refused by preflight.
@@ -149,7 +149,7 @@ test('quality gate branches to a named block and the recipe text edits the same 
   )
   await dialog.getByRole('button', { name: 'Apply recipe', exact: true }).click()
   await dialog.getByRole('button', { name: 'Blocks', exact: true }).click()
-  await expect(dialog.getByText(/Go to: “top” is not below this block — jumps only go forward/)).toBeVisible()
+  await expect(dialog.getByText(/Go to: “top” is not below this block. Jumps only go forward/)).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('builder-gate.png') })
   expect(errors).toEqual([])
 })
@@ -208,8 +208,8 @@ test('a cleanup chain runs tool blocks on its own outputs and records its gates'
   const blocks = dialog.locator('.workflow-block')
   await expect(dialog.locator('.run-row').first()).toContainText('completed', { timeout: 20_000 })
   await expect(blocks.locator('.status')).toHaveText(['passed', 'completed', 'failed', 'skipped', 'completed'])
-  await expect(blocks.nth(0)).toContainText('Dense points 2,000 — meets >= 500')
-  await expect(blocks.nth(2)).toContainText(/Dense points \d+ — fails >= 1,000,000/)
+  await expect(blocks.nth(0)).toContainText('Dense points 2,000: meets >= 500')
+  await expect(blocks.nth(2)).toContainText(/Dense points [\d,]+: fails >= 1,000,000/)
   await expect(dialog.locator('.run-row .run-gates').first()).toHaveText(
     /^Dense points 2,000: pass · Dense points \d+: fail$/,
   )

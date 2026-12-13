@@ -25,6 +25,7 @@ import { resolveCommand, consoleReason, helpLines, helpFor, getCommand } from '.
 import { RUN_STAGE_NAMES, parseRunArgs, runStageHelp } from './consoleRun.js'
 import { EDITS, parseEditArgs, findNamed, quoteArg } from './consoleEdits.js'
 import { createWorkflow } from '../workflow.js'
+import { render } from '../i18n/index.js'
 import { stepValue } from './ribbonTabs.js'
 import {
   TUNING_GROUPS,
@@ -380,7 +381,7 @@ const VERB_HANDLERS = {
     Promise.resolve(env.startWorkflow(workflow)).then((ok) => {
       const pause = env.workflowStatus?.().pause
       if (!ok && pause?.kind === 'blocked') {
-        log(`Workflow blocked: ${pause.message}`, 'error')
+        log(`Workflow blocked: ${render(pause.message)}`, 'error')
         env.respond('dismiss')
       }
     })

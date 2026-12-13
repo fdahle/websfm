@@ -11,6 +11,7 @@ import {
   workflowPreflight,
 } from './workflow.js'
 import { workflowRecipeText } from './workflowRecipe.js'
+import { render } from './i18n/index.js'
 import { GROUND_DEFAULTS, CLASSIFY_DEFAULTS } from './defaults.user.js'
 
 // A workflow from [type, name?, settings?] rows.
@@ -23,7 +24,7 @@ function graph(rows, initialName = 'g') {
   })
   return w
 }
-const errorsOf = (items) => items.filter((x) => x.level === 'error').map((x) => x.message)
+const errorsOf = (items) => items.filter((x) => x.level === 'error').map((x) => render(x.message))
 
 describe('workflow schema', () => {
   it('creates independent settings for each block', () => {
@@ -128,9 +129,11 @@ describe('workflow schema', () => {
     const wf = createWorkflow('t', ['reconstruct'])
     wf.blocks[0].settings.baIterations = null
     const items = workflowPreflight(wf, { matches: true })
-    expect(items.some((x) => x.level === 'error' && /iterations enter a value/i.test(x.message))).toBe(true)
+    expect(items.some((x) => x.level === 'error' && /enter a value for .*iterations/i.test(render(x.message)))).toBe(
+      true,
+    )
     wf.blocks[0].settings.baIterations = -3
-    expect(workflowPreflight(wf, { matches: true }).some((x) => /at least 1/.test(x.message))).toBe(true)
+    expect(workflowPreflight(wf, { matches: true }).some((x) => /at least 1/.test(render(x.message)))).toBe(true)
     wf.blocks[0].settings.baIterations = 30
     expect(workflowPreflight(wf, { matches: true }).filter((x) => x.level === 'error')).toEqual([])
   })
@@ -208,7 +211,7 @@ describe('quality gates and jumps', () => {
 
   it('refuses a gate whose metric no earlier block produces', () => {
     const w = graph([...sparse, ['gate', '', { metric: 'depthCoveragePct', op: '>=', threshold: 50 }]])
-    expect(errorsOf(workflowPreflight(w, { images: true }))[0]).toMatch(/Depth-map coverage is measured on depthMaps/)
+    expect(errorsOf(workflowPreflight(w, { images: true }))[0]).toMatch(/Depth-map coverage is measured on depth maps/)
     // …but the project may already have it.
     expect(errorsOf(workflowPreflight(w, { images: true, depthMaps: true }))).toEqual([])
   })
@@ -232,7 +235,7 @@ describe('quality gates and jumps', () => {
       ['reconstruct', 'sparse'],
       ['gate', '', { onFail: 'branch', failTarget: 'sparse' }],
     ])
-    expect(errorsOf(workflowPreflight(backward, { images: true }))[0]).toMatch(/jumps only go forward/)
+    expect(errorsOf(workflowPreflight(backward, { images: true }))[0]).toMatch(/Jumps only go forward/)
     const toEnd = graph([...sparse, ['gate', '', { onFail: 'branch', failTarget: 'end' }]])
     expect(errorsOf(workflowPreflight(toEnd, { images: true }))).toEqual([])
   })
@@ -256,7 +259,7 @@ describe('quality gates and jumps', () => {
       ['compute-depth', 'depth'],
       ['dense', 'fuse'],
     ])
-    expect(errorsOf(workflowPreflight(w, { images: true }))).toEqual(['Dense Model: requires depthMaps'])
+    expect(errorsOf(workflowPreflight(w, { images: true }))).toEqual(['Dense Model (fuse): needs depth maps'])
     // A diamond whose both arms produce depth maps is fine.
     const diamond = graph([
       ...sparse,
@@ -271,17 +274,21 @@ describe('quality gates and jumps', () => {
 
   it('warns about blocks no path reaches', () => {
     const w = graph([['goto', '', { target: 'end' }], ['detect-features']])
-    expect(workflowPreflight(w, { images: true }).find((x) => x.level === 'warning')?.message).toMatch(/never runs/)
+    expect(render(workflowPreflight(w, { images: true }).find((x) => x.level === 'warning')?.message)).toMatch(
+      /never runs/,
+    )
     const stop = graph([
       ['gate', '', { metric: 'sparsePoints', onFail: 'stop', passTarget: 'end' }],
       ['detect-features'],
     ])
-    expect(workflowPreflight(stop, { sparse: true, images: true }).some((x) => /never runs/.test(x.message))).toBe(true)
+    expect(
+      workflowPreflight(stop, { sparse: true, images: true }).some((x) => /never runs/.test(render(x.message))),
+    ).toBe(true)
   })
 
   it('checks partial runs from the selected block', () => {
     const w = graph([...sparse, ['gate', '', { metric: 'reprojMedianPx' }]])
-    expect(errorsOf(workflowPreflight(w, { images: true }, { fromIndex: 3 }))[0]).toMatch(/measured on sparse/)
+    expect(errorsOf(workflowPreflight(w, { images: true }, { fromIndex: 3 }))[0]).toMatch(/measured on a sparse model/)
     expect(errorsOf(workflowPreflight(w, { sparse: true }, { fromIndex: 3 }))).toEqual([])
   })
 
@@ -309,7 +316,9 @@ describe('quality gates and jumps', () => {
 
 describe('tool blocks', () => {
   it('need a dense cloud or a mesh, and always run', () => {
-    expect(errorsOf(workflowPreflight(graph([['filter-cloud']]), {}))).toEqual(['Filter Point Cloud: requires dense'])
+    expect(errorsOf(workflowPreflight(graph([['filter-cloud']]), {}))).toEqual([
+      'Filter Point Cloud: needs a dense cloud',
+    ])
     expect(
       errorsOf(
         workflowPreflight(graph([['gen-mesh'], ['clean-mesh'], ['decimate-mesh'], ['texture-mesh']]), {

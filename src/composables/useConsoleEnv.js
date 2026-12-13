@@ -217,7 +217,7 @@ export function useConsoleEnv({ dispatch, commandState, workflowRunner, matchSta
     () => workflowRunner.pause.value,
     (pause) => {
       if (consoleRun && pause && PROMPTS[pause.kind])
-        log(`Workflow waiting: ${pause.message} — ${PROMPTS[pause.kind]}`, 'warn', SOURCE)
+        log(`Workflow waiting: ${render(pause.message)} — ${PROMPTS[pause.kind]}`, 'warn', SOURCE)
     },
   )
 

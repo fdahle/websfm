@@ -15,7 +15,7 @@ import { useLog } from './useLog.js'
 import { useQualityReport } from './useQualityReport.js'
 import { useWorkflowRunner } from './useWorkflowRunner.js'
 import { useCloudToolRequests } from './useCloudToolRequests.js'
-import { pluralize } from '../core/textFormat.js'
+import { msg } from '../core/i18n/msg.js'
 
 // Workflow execution wired to the app, lifted out of App.vue: the state the runner
 // preflights against, how an automated block runs (and how it is judged to have
@@ -98,15 +98,14 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
   async function checkImageSources() {
     const lost = await imagesStore.probeImageSources()
     if (!lost.length) return null
-    const names =
-      lost
+    return msg('workflowBuilder.run.lostSources', {
+      n: lost.length,
+      names: lost
         .slice(0, 3)
         .map((img) => img.name)
-        .join(', ') + (lost.length > 3 ? ', …' : '')
-    return (
-      `${pluralize(lost.length, 'image')} can no longer be read (${names}): the file was moved, ` +
-      'renamed or deleted. Re-add the files, or remove those images; stages that read pixels fail for them.'
-    )
+        .join(', '),
+      more: lost.length > 3 ? 'yes' : 'no',
+    })
   }
 
   async function runAutomatedWorkflowBlock(type, rawSettings, context = {}) {

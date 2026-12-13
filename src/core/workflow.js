@@ -36,6 +36,8 @@ import {
 } from './runSettings.js'
 import { initialMatchStrategy } from './recommend.js'
 import { normalizeSettings } from './dialogSettings.js'
+import { msg } from './i18n/msg.js'
+import WORKFLOW_BUILDER_EN from './i18n/en/workflowBuilder.js'
 import {
   END_TARGET,
   GATE_FAIL_ACTIONS,
@@ -555,6 +557,22 @@ const missingNeeds = (needs, available) =>
       : !available.has(need),
   )
 
+// A block as the user knows it: its kind in their language, and the name they gave it.
+export const blockRef = (b) =>
+  msg('workflowBuilder.ref', {
+    block: msg(`workflowBuilder.block.${b.type}`),
+    named: b.name ? 'yes' : 'no',
+    name: b.name ?? '',
+  })
+// A field's label: the block's own wording where one key means different things in different blocks.
+const fieldRef = (type, key) =>
+  msg(
+    WORKFLOW_BUILDER_EN.fieldIn?.[type]?.[key]
+      ? `workflowBuilder.fieldIn.${type}.${key}`
+      : `workflowBuilder.field.${key}`,
+  )
+const needRef = (id) => msg(`workflowBuilder.need.${id}`)
+
 // Preflight over the run's control-flow graph. Outputs are available at a block only
 // if EVERY path that reaches it produced them (or the project already has them), so
 // a stage behind a branch that may be skipped is caught here, not mid-run.
@@ -563,7 +581,9 @@ export function workflowPreflight(workflow, initial = {}, { fromIndex = 0, onlyI
   const blocks = workflow.blocks
   const n = blocks.length
   const items = []
-  const label = (b) => `${WORKFLOW_BLOCK_BY_ID.get(b.type)?.label ?? b.type}${b.name ? ` (${b.name})` : ''}`
+  const label = blockRef
+  const check = (level, blockId, id, b, params = {}) =>
+    items.push({ level, blockId, message: msg(`workflowBuilder.check.${id}`, { block: blockRef(b), ...params }) })
   const active = blocks.map(
     (b, i) => b.enabled && i >= fromIndex && (!onlyIds || onlyIds.has(b.id)) && WORKFLOW_BLOCK_BY_ID.has(b.type),
   )
@@ -581,12 +601,12 @@ export function workflowPreflight(workflow, initial = {}, { fromIndex = 0, onlyI
     for (const f of spec.fields) {
       if (f.type !== 'number') continue
       const v = b.settings?.[f.key]
-      let why = ''
-      if (v === '' || v == null) why = spec.settings[f.key] == null ? '' : 'enter a value'
-      else if (typeof v !== 'number' || !Number.isFinite(v)) why = 'enter a number'
-      else if (f.min != null && v < f.min) why = `must be at least ${f.min.toLocaleString('en')}`
-      else if (f.max != null && v > f.max) why = `must be at most ${f.max.toLocaleString('en')}`
-      if (why) items.push({ level: 'error', blockId: b.id, message: `${label(b)}: ${f.label} ${why}` })
+      const field = fieldRef(b.type, f.key)
+      if (v === '' || v == null) {
+        if (spec.settings[f.key] != null) check('error', b.id, 'blank', b, { field })
+      } else if (typeof v !== 'number' || !Number.isFinite(v)) check('error', b.id, 'notNumber', b, { field })
+      else if (f.min != null && v < f.min) check('error', b.id, 'min', b, { field, min: f.min })
+      else if (f.max != null && v > f.max) check('error', b.id, 'max', b, { field, max: f.max })
     }
   })
 
@@ -594,13 +614,9 @@ export function workflowPreflight(workflow, initial = {}, { fromIndex = 0, onlyI
   blocks.forEach((b, i) => {
     if (!b.name) return
     if (!BLOCK_NAME_RE.test(b.name) || b.name === END_TARGET) {
-      items.push({
-        level: 'error',
-        blockId: b.id,
-        message: `${label(b)}: “${b.name}” is not a usable name (letters, digits, - and _; not “end”)`,
-      })
+      check('error', b.id, 'badName', b, { name: b.name })
     } else if (names.has(b.name)) {
-      items.push({ level: 'error', blockId: b.id, message: `${label(b)}: another block is already named “${b.name}”` })
+      check('error', b.id, 'dupName', b, { name: b.name })
     } else names.set(b.name, i)
   })
 
@@ -610,37 +626,28 @@ export function workflowPreflight(workflow, initial = {}, { fromIndex = 0, onlyI
     const spec = WORKFLOW_BLOCK_BY_ID.get(b.type)
     const next = nextActive(i + 1)
     if (!spec.control) return [next]
-    const jump = (target, what) => {
+    const jump = (target, key) => {
       if (!target) {
-        items.push({ level: 'error', blockId: b.id, message: `${label(b)}: choose where “${what}” goes` })
+        check('error', b.id, 'chooseTarget', b, { field: fieldRef(b.type, key) })
         return null
       }
       if (target === END_TARGET) return n
       const t = names.get(target)
       if (t == null) {
-        items.push({ level: 'error', blockId: b.id, message: `${label(b)}: no block is named “${target}”` })
+        check('error', b.id, 'noTarget', b, { target })
         return null
       }
       if (t <= i) {
-        items.push({
-          level: 'error',
-          blockId: b.id,
-          message: `${label(b)}: “${target}” is not below this block — jumps only go forward (add a copy of the stage below instead of looping)`,
-        })
+        check('error', b.id, 'backward', b, { target })
         return null
       }
-      if (!blocks[t].enabled)
-        items.push({
-          level: 'info',
-          blockId: b.id,
-          message: `${label(b)}: “${target}” is disabled, so the jump continues at the next enabled block`,
-        })
+      if (!blocks[t].enabled) check('info', b.id, 'targetDisabled', b, { target })
       return nextActive(t)
     }
-    if (b.type === 'goto') return [jump(b.settings.target, 'Go to')].filter((x) => x != null)
+    if (b.type === 'goto') return [jump(b.settings.target, 'target')].filter((x) => x != null)
     const s = b.settings
-    const out = [s.passTarget ? jump(s.passTarget, 'On pass, go to') : next]
-    if (s.onFail === 'branch') out.push(jump(s.failTarget, 'On fail, go to'))
+    const out = [s.passTarget ? jump(s.passTarget, 'passTarget') : next]
+    if (s.onFail === 'branch') out.push(jump(s.failTarget, 'failTarget'))
     else if (s.onFail !== 'stop') out.push(next)
     return out.filter((x) => x != null)
   })
@@ -660,25 +667,17 @@ export function workflowPreflight(workflow, initial = {}, { fromIndex = 0, onlyI
     const spec = WORKFLOW_BLOCK_BY_ID.get(block.type)
     const available = reach[i]
     if (!available) {
-      items.push({ level: 'warning', blockId: block.id, message: `${label(block)}: never runs — no path reaches it` })
+      check('warning', block.id, 'unreachable', block)
       continue
     }
     const missing = missingNeeds(spec.needs, available)
-    if (missing.length)
-      items.push({ level: 'error', blockId: block.id, message: `${spec.label}: requires ${missing.join(', ')}` })
-    if (spec.sceneType && initial.sceneType && spec.sceneType !== initial.sceneType) {
-      items.push({
-        level: 'warning',
-        blockId: block.id,
-        message: `${spec.label}: intended for ${spec.sceneType} projects`,
-      })
-    }
-    if (!spec.automated)
-      items.push({ level: 'info', blockId: block.id, message: `${spec.label}: pauses for user interaction` })
+    if (missing.length) check('error', block.id, 'requires', block, { needs: missing.map(needRef) })
+    if (spec.sceneType && initial.sceneType && spec.sceneType !== initial.sceneType)
+      check('warning', block.id, 'scene', block, { scene: spec.sceneType })
+    if (!spec.automated) check('info', block.id, 'interactive', block)
     if (block.type === 'gate') items.push(...gateProblems(block, available, label(block)))
-    if (block.type === 'align-icp' && !String(block.settings.reference ?? '').trim()) {
-      items.push({ level: 'error', blockId: block.id, message: `${spec.label}: name the reference cloud or mesh` })
-    }
+    if (block.type === 'align-icp' && !String(block.settings.reference ?? '').trim())
+      check('error', block.id, 'icpReference', block)
     const out = new Set(available)
     addOutputs(out, spec)
     for (const s of successors[i]) {
@@ -689,17 +688,22 @@ export function workflowPreflight(workflow, initial = {}, { fromIndex = 0, onlyI
   return items
 }
 
-function gateProblems(block, available, label) {
+function gateProblems(block, available, ref) {
   const s = block.settings
   const metric = GATE_METRIC_BY_ID.get(s.metric)
   const items = []
-  const error = (message) => items.push({ level: 'error', blockId: block.id, message: `${label}: ${message}` })
-  if (!metric) error(`unknown metric “${s.metric}”`)
+  const error = (id, params = {}) =>
+    items.push({
+      level: 'error',
+      blockId: block.id,
+      message: msg(`workflowBuilder.check.${id}`, { block: ref, ...params }),
+    })
+  if (!metric) error('unknownMetric', { metric: String(s.metric) })
   else if (!available.has(metric.needs))
-    error(`${metric.label} is measured on ${metric.needs}, which no earlier block produces on every path here`)
-  if (!GATE_OPS.includes(s.op)) error(`unknown comparison “${s.op}”`)
-  if (typeof s.threshold !== 'number' || !Number.isFinite(s.threshold)) error('set a threshold')
-  if (!GATE_FAIL_ACTIONS.includes(s.onFail)) error(`unknown failure action “${s.onFail}”`)
+    error('metricNeeds', { metric: msg(`workflowBuilder.metric.${metric.id}`), need: needRef(metric.needs) })
+  if (!GATE_OPS.includes(s.op)) error('unknownOp', { op: String(s.op) })
+  if (typeof s.threshold !== 'number' || !Number.isFinite(s.threshold)) error('threshold')
+  if (!GATE_FAIL_ACTIONS.includes(s.onFail)) error('unknownFail', { action: String(s.onFail) })
   return items
 }
 

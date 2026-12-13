@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { render } from '../core/i18n/index.js'
 import { ref } from 'vue'
 import { createWorkflow } from '../core/workflow.js'
 import { useWorkflowRunner } from './useWorkflowRunner.js'
@@ -159,7 +160,7 @@ describe('useWorkflowRunner quality gates', () => {
     expect(calls).toEqual(['reconstruct'])
     expect(recordRun.mock.calls[0][0]).toMatchObject({
       outcome: 'failed',
-      error: expect.stringMatching(/Quality gate failed: Reprojection error, median \(photo px\) 1.70 px/),
+      error: expect.stringMatching(/Quality gate failed: Reprojection error, median \(photo px\) 1.7 px: fails/),
     })
   })
 
@@ -193,7 +194,7 @@ describe('useWorkflowRunner quality gates', () => {
     const { runner, calls, recordRun } = harness(1.7)
     const run = runner.start(gated({ onFail: 'pause' }))
     await vi.waitFor(() => expect(runner.pause.value?.kind).toBe('gate'))
-    expect(runner.pause.value.message).toMatch(/fails < 1 px/)
+    expect(render(runner.pause.value.message)).toMatch(/fails < 1 px/)
     runner.respond('continue')
     expect(await run).toBe(true)
     expect(calls).toEqual(['reconstruct', 'compute-depth'])
@@ -214,10 +215,8 @@ describe('useWorkflowRunner quality gates', () => {
     const { runner, calls } = harness(0.5)
     const w = gated({ onFail: 'branch', failTarget: 'nowhere' })
     expect(await runner.start(w)).toBe(false)
-    expect(runner.pause.value).toMatchObject({
-      kind: 'blocked',
-      message: expect.stringMatching(/no block is named “nowhere”/),
-    })
+    expect(runner.pause.value.kind).toBe('blocked')
+    expect(render(runner.pause.value.message)).toMatch(/no block is named “nowhere”/)
     expect(calls).toEqual([])
   })
 
@@ -251,7 +250,7 @@ describe('useWorkflowRunner quality gates', () => {
     })
     const started = runner.start(createWorkflow('Detect', ['detect-features']))
     await vi.waitFor(() => expect(runner.pause.value?.kind).toBe('warning'))
-    expect(runner.pause.value.message).toContain('a.jpg')
+    expect(render(runner.pause.value.message)).toContain('a.jpg')
     runner.respond('stop')
     expect(await started).toBe(false)
     expect(run).not.toHaveBeenCalled()

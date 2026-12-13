@@ -18,7 +18,7 @@ import {
   updateWorkflowSetting,
   workflowPreflight,
 } from '../../../core/workflow.js'
-import { END_TARGET, GATE_METRIC_BY_ID, formatGateNumber, gateDefaults } from '../../../core/workflowGate.js'
+import { END_TARGET, GATE_METRIC_BY_ID, gateDefaults, gateNumber, gateUnit } from '../../../core/workflowGate.js'
 import { parseWorkflowRecipe, workflowRecipeText } from '../../../core/workflowRecipe.js'
 import { dialogPresets, loadDialogPresets } from '../../../composables/dialogPresets.js'
 import { t, tOr, tx } from '../../../composables/useI18n.js'
@@ -367,7 +367,7 @@ function summary(block) {
       s.onFail === 'branch'
         ? t('workflowBuilder.summary.failGo', { target: s.failTarget || '?' })
         : t('workflowBuilder.summary.fail', { action: s.onFail })
-    const value = `${formatGateNumber(s.threshold)}${m?.unit ? ` ${unitLabel(m.unit)}` : ''}`
+    const value = `${tx(gateNumber(s.threshold))}${tx(gateUnit(m?.unit))}`
     return t('workflowBuilder.summary.gate', { metric: metricLabel(s.metric), op: s.op, value, fail })
   }
   if (block.type === 'goto') return t('workflowBuilder.summary.continueAt', { target: block.settings.target || '?' })
@@ -391,6 +391,7 @@ function formatValue(value) {
   if (value === false) return t('workflowBuilder.value.off')
   if (Array.isArray(value)) return value.join(', ') || t('workflowBuilder.value.none')
   if (value == null || value === '') return t('workflowBuilder.value.auto')
+  if (typeof value === 'number') return t('workflowBuilder.num', { n: value })
   return typeof value === 'string' ? tOr(`workflowBuilder.opt.${value}`, value) : String(value)
 }
 async function copyRecipe() {
@@ -401,7 +402,7 @@ function gateSummary(run) {
   return (run.gates ?? [])
     .map((g) => {
       const m = GATE_METRIC_BY_ID.get(g.metric)
-      const value = `${formatGateNumber(g.value)}${m?.unit ? ` ${unitLabel(m.unit)}` : ''}`
+      const value = `${tx(gateNumber(g.value))}${tx(gateUnit(m?.unit))}`
       return `${metricLabel(g.metric)} ${value}: ${t('workflowBuilder.gateOutcome', { outcome: g.outcome })}`
     })
     .join(' · ')
@@ -686,7 +687,7 @@ function gateSummary(run) {
               <strong
                 >{{ blockLabel(block.type) }}<span v-if="block.name" class="block-name">{{ block.name }}</span></strong
               >
-              <small>{{ statuses[block.id]?.gate ? statuses[block.id].detail : summary(block) }}</small>
+              <small>{{ statuses[block.id]?.gate ? tx(statuses[block.id].detail) : summary(block) }}</small>
               <span v-if="jumpsOf(block).length || incoming.get(block.name)" class="jumps">
                 <span v-for="jump in jumpsOf(block)" :key="jump.key" class="jump" :class="jump.role">{{
                   jump.text
@@ -699,7 +700,11 @@ function gateSummary(run) {
             <span v-if="!WORKFLOW_BLOCK_BY_ID.get(block.type)?.automated" class="badge">{{
               t('workflowBuilder.blockRow.interactive')
             }}</span>
-            <span class="status">{{ statuses[block.id]?.status || plannedStatus(block) }}</span>
+            <span class="status">{{
+              statuses[block.id]?.status
+                ? t(`workflowBuilder.status.${statuses[block.id].status}`)
+                : plannedStatus(block)
+            }}</span>
             <div class="reorder-actions">
               <button
                 type="button"

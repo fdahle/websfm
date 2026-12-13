@@ -8,6 +8,7 @@
 // (core/eval/health.js EVAL_THRESHOLDS): a gate left at its defaults passes exactly
 // when the report would not colour that row as a warning.
 import { EVAL_THRESHOLDS } from './eval/health.js'
+import { msg } from './i18n/msg.js'
 
 // `needs` is the workflow state key (core/workflow.js) the metric is measured from:
 // preflight refuses a gate placed where that output cannot exist yet. `health` is
@@ -110,18 +111,21 @@ export function compareGate(value, op, threshold) {
 // → { outcome: 'pass' | 'fail' | 'missing', value, message }
 export function evaluateGate(settings = {}, value) {
   const m = GATE_METRIC_BY_ID.get(settings.metric)
-  const label = m?.label ?? settings.metric
-  const unit = m?.unit ? ` ${m.unit}` : ''
-  const condition = `${label} ${settings.op} ${formatGateNumber(settings.threshold)}${unit}`
+  const params = {
+    metric: m ? msg(`workflowBuilder.metric.${m.id}`) : String(settings.metric),
+    op: String(settings.op),
+    threshold: gateNumber(settings.threshold),
+    unit: gateUnit(m?.unit),
+  }
   if (value == null || !Number.isFinite(value)) {
-    return { outcome: 'missing', value: null, message: `${label}: not available — gate fails (needs ${condition})` }
+    return { outcome: 'missing', value: null, message: msg('workflowBuilder.gate.missing', params) }
   }
   const v = m?.abs ? Math.abs(value) : value
   const pass = compareGate(v, settings.op, Number(settings.threshold))
   return {
     outcome: pass ? 'pass' : 'fail',
     value,
-    message: `${label} ${formatGateNumber(value)}${unit} — ${pass ? 'meets' : 'fails'} ${settings.op} ${formatGateNumber(settings.threshold)}${unit}`,
+    message: msg('workflowBuilder.gate.result', { ...params, value: gateNumber(value), pass: pass ? 'yes' : 'no' }),
   }
 }
 
@@ -135,6 +139,14 @@ export function gateMetricValue(metricId, { rows = [], sparsePoints = null, dens
   const row = rows.find((r) => r.id === m.health)
   return row?.value ?? null
 }
+
+// A gate's number and unit for the screen, rounded as formatGateNumber rounds, in the user's language.
+export function gateNumber(v) {
+  if (v == null || !Number.isFinite(Number(v))) return '—'
+  return msg('workflowBuilder.num', { n: Number(formatGateNumber(v).replace(/,/g, '')) })
+}
+const UNIT_IDS = { '': 'none', 'px': 'px', '%': 'pct', 'CRS units': 'crs' }
+export const gateUnit = (unit) => msg(`workflowBuilder.unit.${UNIT_IDS[unit ?? ''] ?? 'none'}`)
 
 export function formatGateNumber(v) {
   if (v == null || !Number.isFinite(Number(v))) return '—'
