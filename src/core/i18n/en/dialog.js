@@ -141,6 +141,8 @@ export default {
   },
   sampleMesh: {
     title: 'Sample Mesh to Points',
+    effect:
+      '{n, plural, one {# point} other {# points}}, spread by area over the {triangles, plural, one {# triangle} other {# triangles}}, each with the face normal and the surface colour; the same count always gives the same points.',
     mesh: 'Mesh',
     step: 'Sample the surface',
     count: 'Number of points',

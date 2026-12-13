@@ -77,7 +77,7 @@ export default {
   coregGeoref: 'Georeferenzierung co-registriert',
   coregNmad:
     'NMAD auf {stable, select, yes {stabilem Gelände} other {allen Zellen}} {before, number, ::.00}{unit} → {after, number, ::.00}{unit}',
-  coregRebuild: '{nmad}. Erstellen Sie DEM und Orthophoto neu.',
+  coregRebuild: '{nmad}. Erstellen Sie DEM und Orthofoto neu.',
   notReopened: '„{name}“ wurde beim letzten Mal nicht fertig geöffnet und daher nicht erneut geöffnet.',
   classifyFailed: 'Punkte klassifizieren fehlgeschlagen',
   classifyMetres: 'Punkte klassifizieren braucht Meter',

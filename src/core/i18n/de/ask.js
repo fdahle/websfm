@@ -50,7 +50,7 @@ export default {
     confirm: 'Entfernen',
   },
   removeProduct: {
-    titleOrtho: 'Orthophoto entfernen?',
+    titleOrtho: 'Orthofoto entfernen?',
     titleDem: 'DEM entfernen?',
     message: '„{name}“ entfernen? Das Produkt lässt sich neu erstellen, aber das Entfernen nicht rückgängig machen.',
   },
@@ -63,7 +63,7 @@ export default {
   imageToRaster: {
     title: 'In Referenzdaten umwandeln?',
     message:
-      '„{name}“ erneut als importiertes DEM oder Orthophoto importieren? Es wird aus den Quellbildern entfernt, samt Keypoints, Maske, Tiefenkarte und Matches.',
+      '„{name}“ erneut als importiertes DEM oder Orthofoto importieren? Es wird aus den Quellbildern entfernt, samt Keypoints, Maske, Tiefenkarte und Matches.',
     confirm: 'Umwandeln',
   },
   duplicates: {
@@ -131,7 +131,7 @@ export default {
     reprojected: 'In das neue CRS umprojiziert werden: {what}.',
     nothing: 'Nichts im Projekt muss umprojiziert werden.',
     georef: 'Die aktuelle Georeferenzierung wird gelöscht; führen Sie danach Georeferenzieren erneut aus.',
-    rasters: 'Importierte Raster, DEMs und Orthophotos behalten das CRS, in dem sie erstellt wurden.',
+    rasters: 'Importierte Raster, DEMs und Orthofotos behalten das CRS, in dem sie erstellt wurden.',
     confirm: 'CRS ändern',
   },
 }

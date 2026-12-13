@@ -19,13 +19,13 @@ export const SHORTCUT_GROUPS = [
   { id: 'app', title: 'Anywhere' },
   { id: 'images', title: 'Image list' },
   { id: 'picture', title: 'Image tab' },
-  { id: 'mask', title: 'Image tab ▸ Mask editing' },
+  { id: 'mask', title: 'Image tab · Mask editing' },
   { id: 'view3d', title: '3D view' },
-  { id: 'select3d', title: '3D view ▸ Select points' },
-  { id: 'measure3d', title: '3D view ▸ Measure' },
-  { id: 'region3d', title: '3D view ▸ Region' },
-  { id: 'measure2d', title: 'DEM, orthophoto and map ▸ Measure' },
-  { id: 'gcpMarks', title: 'GCP view ▸ Detected marks and likely places' },
+  { id: 'select3d', title: '3D view · Select points' },
+  { id: 'measure3d', title: '3D view · Measure' },
+  { id: 'region3d', title: '3D view · Region' },
+  { id: 'measure2d', title: 'DEM, orthophoto and map · Measure' },
+  { id: 'gcpMarks', title: 'GCP view · Detected marks and likely places' },
   { id: 'console', title: 'Console' },
 ]
 
@@ -306,18 +306,22 @@ export function shortcutLabel(id, mac = false) {
 }
 
 // The dialog's rows: the groups in order, each with its shortcuts, filtered by a
-// search text against what a shortcut does and its keys.
-export function shortcutSections(query = '', mac = false) {
+// search text against what a shortcut does and its keys. `word(key, english)` words a
+// group title (shortcuts.group.<id>) and a description (shortcuts.does.<id>) in the
+// UI language; without it they stay in this table's English.
+export function shortcutSections(query = '', mac = false, word = (key, english) => english) {
   const q = query.trim().toLowerCase()
+  const does = (s) => word(`shortcuts.does.${s.id}`, s.does)
   const hit = (s) =>
     !q ||
-    s.does.toLowerCase().includes(q) ||
+    does(s).toLowerCase().includes(q) ||
     s.combos.some((c) => comboLabel(c, mac).toLowerCase().includes(q) || c.text.toLowerCase().includes(q))
   return SHORTCUT_GROUPS.map((g) => ({
     ...g,
+    title: word(`shortcuts.group.${g.id}`, g.title),
     shortcuts: SHORTCUTS.filter((s) => s.group === g.id && hit(s)).map((s) => ({
       id: s.id,
-      does: s.does,
+      does: does(s),
       combos: s.combos.map((c) => ({ keys: comboKeys(c, mac), mouse: c.mouse })),
     })),
   })).filter((g) => g.shortcuts.length)

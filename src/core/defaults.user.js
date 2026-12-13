@@ -294,11 +294,11 @@ export const RECONSTRUCT_PRESETS = {
 }
 // Card metadata for the PresetCards hero (label + one-line "what you get"). Ordered.
 // Kept beside the deltas so a preset's copy and its values live together.
-export const RECONSTRUCT_PRESET_META = [
-  { id: 'low', label: 'Low', blurb: 'Faster · looser gate, fewer BA iterations' },
-  { id: 'medium', label: 'Medium', blurb: 'Balanced default for most projects' },
-  { id: 'high', label: 'High', blurb: 'Slower · tighter gate, more BA iterations' },
-]
+export const RECONSTRUCT_PRESET_META = ['low', 'medium', 'high'].map((id) => ({
+  id,
+  label: msg(`sparse.preset.${id}.label`),
+  blurb: msg(`sparse.preset.${id}.blurb`),
+}))
 
 // Dense — Stage A depth maps (PatchMatch MVS). Mirrored by DepthMapsModal.vue.
 // NOTE: values here are UI units; the modal's run() transforms some before dispatch

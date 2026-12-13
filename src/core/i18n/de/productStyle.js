@@ -1,7 +1,7 @@
-// Produkte ▸ Rechtsklick ▸ Symbolik… für ein DEM oder ein Orthophoto.
+// Produkte ▸ Rechtsklick ▸ Symbolik… für ein DEM oder ein Orthofoto.
 export default {
-  title: { dem: 'DEM-Symbolik', ortho: 'Orthophoto-Symbolik' },
-  name: { dem: 'DEM', ortho: 'Orthophoto' },
+  title: { dem: 'DEM-Symbolik', ortho: 'Orthofoto-Symbolik' },
+  name: { dem: 'DEM', ortho: 'Orthofoto' },
   size: '{w, number} × {h, number} px',
   heightRange: 'Höhenbereich',
   auto: 'Automatisch (DEM Min.–Max.)',

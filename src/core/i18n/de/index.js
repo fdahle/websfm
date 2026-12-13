@@ -103,6 +103,7 @@ import metadataTable from './metadataTable.js'
 import toast from './toast.js'
 import error from './error.js'
 import ask from './ask.js'
+import shortcuts from './shortcuts.js'
 
 export default {
   attention,
@@ -129,6 +130,7 @@ export default {
   dialog,
   error,
   ask,
+  shortcuts,
   evalAccuracy,
   evalProducts,
   export: exportDialog,

@@ -160,7 +160,7 @@ export default {
     'rtk-fixed': 'RTK fixed',
     'rtk-float': 'RTK float',
     'total-station': 'Totalstation',
-    'map-picked': 'Von Karte oder Orthophoto abgegriffen',
+    'map-picked': 'Von Karte oder Orthofoto abgegriffen',
     'custom': 'Benutzerdefiniert',
     'withValues': '{name} · {xy, number} / {z, number} m',
   },

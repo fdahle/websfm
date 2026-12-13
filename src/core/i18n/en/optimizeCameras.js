@@ -1,5 +1,16 @@
 // Optimize Cameras (components/modals/model/OptimizeCamerasModal.vue).
 export default {
+  effect: {
+    free: 'Bundle adjustment of {cameras, plural, one {# camera} other {# cameras}} and {points, plural, one {# point} other {# points}}, the {what} free and shared per sensor; {tail}',
+    held: 'Bundle adjustment of {cameras, plural, one {# camera} other {# cameras}} and {points, plural, one {# point} other {# points}}, the {what} free and shared per sensor, held to {gcps, plural, one {# control point} other {# control points}} where they qualify; {tail}',
+    what: {
+      f: 'focal length',
+      fcxcy: 'focal length and principal point',
+      full: 'focal length, principal point and lens (k1–k3, p1, p2; a fisheye’s k1–k4)',
+    },
+    keepLens: 'distortion stays as calibrated.',
+    replaceLens: 'the solved lens replaces the calibrated one.',
+  },
   title: 'Optimize Cameras',
   noModel: 'Build the sparse model first.',
   source: 'Source',

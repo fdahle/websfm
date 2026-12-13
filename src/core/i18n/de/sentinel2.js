@@ -2,10 +2,10 @@
 export default {
   title: 'Sentinel-2-Referenz',
   intro:
-    'Lädt ein Sentinel-2-Bild des Suchbereichs als Referenz-Orthophoto: 10 m Echtfarben aus dem ' +
+    'Lädt ein Sentinel-2-Bild des Suchbereichs als Referenz-Orthofoto: 10 m Echtfarben aus dem ' +
     'Copernicus-Programm, frei und offen, direkt von AWS Open Data gelesen.',
   noArea:
-    'Nichts sagt, wo die Fotos liegen: keine GPS-Positionen, Footprints, georeferenziertes Orthophoto oder ' +
+    'Nichts sagt, wo die Fotos liegen: keine GPS-Positionen, Footprints, georeferenziertes Orthofoto oder ' +
     'Suchbereich. Markieren Sie den Bereich auf der Karte, wählen Sie in GCPs finden einen Suchbereich, oder ' +
     'berechnen Sie zuerst die Footprints der Fotos.',
   area: {
@@ -14,7 +14,7 @@ export default {
     mark: 'Auf der Karte markieren…',
     change: 'Anderen Bereich auf der Karte markieren…',
     line:
-      'Um {kind, select, manual {die Polygone von „{name}“} ortho {das georeferenzierte Orthophoto} footprints ' +
+      'Um {kind, select, manual {die Polygone von „{name}“} ortho {das georeferenzierte Orthofoto} footprints ' +
       '{die Footprints der Fotos} other {die GPS-Positionen der Fotos}}: {width, number, ::.#} × ' +
       '{height, number, ::.#} km, Mitte bei {lat, number, ::.0000}° {ns, select, s {S} other {N}}, ' +
       '{lon, number, ::.0000}° {ew, select, w {W} other {O}}, mit einem Viertel Rand.',

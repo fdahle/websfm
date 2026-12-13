@@ -1,7 +1,7 @@
-// Features detektieren (components/modals/pipeline/DetectFeaturesModal.vue) und die
+// Features erkennen (components/modals/pipeline/DetectFeaturesModal.vue) und die
 // Wirkung seiner Schritte.
 export default {
-  title: 'Features detektieren',
+  title: 'Features erkennen',
   preset: {
     label: 'Qualitäts-Preset',
     low: { label: 'Schnell', blurb: 'Geringere Auflösung, weniger Keypoints' },

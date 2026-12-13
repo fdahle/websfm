@@ -92,6 +92,6 @@ export default {
   },
   replaces:
     'Das ausgeglichene Sparse-Modell ersetzt das aktuelle. Tiefenkarten, das berechnete dichte Modell, DEM, ' +
-    'Orthophoto und Mesh müssen neu erstellt werden.',
+    'Orthofoto und Mesh müssen neu erstellt werden.',
   run: { transform: 'Georeferenzieren', adjust: 'Weiter zum Ausgleich…' },
 }

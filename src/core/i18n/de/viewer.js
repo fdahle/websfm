@@ -1,4 +1,4 @@
-// Die Ansichten: DEM oder Orthophoto, Foto, Karte und Messen.
+// Die Ansichten: DEM oder Orthofoto, Foto, Karte und Messen.
 export default {
   map: {
     offline: 'Offline: Die Grundkarte zeigt nur zuvor angesehene Gebiete, in geringerer Detailtiefe.',
@@ -29,7 +29,7 @@ export default {
     masked: 'Maskiert {on, select, yes {✓} other {—}}',
   },
   product: {
-    gone: 'Dieses {kind, select, ortho {Orthophoto} other {DEM}} ist nicht mehr verfügbar — {how, select, reimport {importieren Sie es erneut.} other {erstellen Sie es neu.}}',
+    gone: 'Dieses {kind, select, ortho {Orthofoto} other {DEM}} ist nicht mehr verfügbar — {how, select, reimport {importieren Sie es erneut.} other {erstellen Sie es neu.}}',
     copyPixel: 'Pixel kopieren (Spalte, Zeile)',
     copyWorld: 'Koordinate kopieren (X, Y)',
     copyValue: '{kind, select, dem {Höhe kopieren (Z)} other {Farbe kopieren (RGB)}}',
@@ -53,7 +53,7 @@ export default {
     layer: 'Ebene',
     layerAria: 'Zu messende Ebene',
     layerMap: 'Karte (Gelände, kein Raster)',
-    layerItem: '{name} ({kind, select, dem {DEM} other {Orthophoto}})',
+    layerItem: '{name} ({kind, select, dem {DEM} other {Orthofoto}})',
     base: 'Basis',
     baseAria: 'Basisfläche des Volumens',
     basePlane: 'Ausgleichsebene',
@@ -89,7 +89,7 @@ export default {
     confirmTitle: 'Messung löschen?',
     confirmMessage: 'Die gespeicherte Messung „{name}“ löschen?',
     exportLabel:
-      '{n, plural, one {# Messung} other {# Messungen}} auf {where, select, map {der Karte} ortho {dem Orthophoto} dem {dem DEM} other {{name}}}',
+      '{n, plural, one {# Messung} other {# Messungen}} auf {where, select, map {der Karte} ortho {dem Orthofoto} dem {dem DEM} other {{name}}}',
     hint: {
       restart: 'Klicken, um eine neue Messung zu beginnen',
       more: '{need, plural, one {Noch einen Punkt} other {# Punkte}} klicken · {pan}',

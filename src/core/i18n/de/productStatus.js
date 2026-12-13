@@ -1,5 +1,5 @@
 // Warum eine Wolke oder ein Produkt veraltet ist, und warum der Bezugsrahmen eines DEM
-// oder Orthophotos nicht mehr der des Projekts ist.
+// oder Orthofotos nicht mehr der des Projekts ist.
 export default {
   outdated: {
     sparseRemoved: 'das Sparse-Modell, auf dem es erstellt wurde, wurde entfernt',
@@ -17,7 +17,7 @@ export default {
     crs: 'das CRS hat sich geändert',
   },
   banner:
-    'Veralteter Bezugsrahmen — {reason}, seit {kind, select, ortho {dieses Orthophoto} other {dieses DEM}} erstellt ' +
+    'Veralteter Bezugsrahmen — {reason}, seit {kind, select, ortho {dieses Orthofoto} other {dieses DEM}} erstellt ' +
     'wurde. Es zeigt weiter die Koordinaten, in denen es erstellt wurde; erstellen Sie es neu, um den aktuellen ' +
     'Bezugsrahmen zu nutzen.',
 }

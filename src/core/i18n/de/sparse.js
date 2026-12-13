@@ -1,5 +1,10 @@
 // Rekonstruieren ▸ Sparse-Modell (components/modals/pipeline/ReconstructModal.vue).
 export default {
+  preset: {
+    low: { label: 'Niedrig', blurb: 'Schneller · lockerere Schwelle, weniger Ausgleichsiterationen' },
+    medium: { label: 'Mittel', blurb: 'Ausgewogener Standard für die meisten Projekte' },
+    high: { label: 'Hoch', blurb: 'Langsamer · strengere Schwelle, mehr Ausgleichsiterationen' },
+  },
   filmGuess: {
     text:
       '{n, plural, one {# Foto sieht} other {# Fotos sehen}} wie gescannter Film aus ({why}), aber ' +

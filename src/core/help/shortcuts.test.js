@@ -155,4 +155,16 @@ describe('shortcutSections', () => {
     expect(ctrl.flatMap((g) => g.shortcuts.map((s) => s.id))).toEqual(['mask.undo', 'view3d.undo'])
     expect(shortcutSections('zzzz')).toEqual([])
   })
+  it('words the groups and rows in the UI language, and searches those words', async () => {
+    const { msg, render } = await import('../i18n/index.js')
+    const de = (key) => render(msg(key), 'de')
+    const brush = shortcutSections('pinsel', false, de)
+    expect(brush.map((g) => g.title)).toEqual(['Bild-Tab · Maske bearbeiten'])
+    expect(brush[0].shortcuts.map((s) => s.id)).toEqual(['mask.brush', 'mask.smaller', 'mask.larger'])
+    // Every row has its own German, none left in the table's English.
+    for (const g of shortcutSections('', false, de)) {
+      expect(g.title).not.toBe(SHORTCUT_GROUPS.find((x) => x.id === g.id).title)
+      for (const row of g.shortcuts) expect(row.does).not.toBe(SHORTCUTS.find((x) => x.id === row.id).does)
+    }
+  })
 })

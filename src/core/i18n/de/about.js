@@ -11,7 +11,7 @@ export default {
   },
   lede:
     'Eine vollständige Photogrammetrie-Pipeline — Detektion, Matching, Sparse-Modell und dichte Punktwolke, Mesh ' +
-    'und Orthophotos —, die ganz in Ihrem Browser läuft. Kein Server, kein Upload: Ihre Bilder verlassen Ihren ' +
+    'und Orthofotos —, die ganz in Ihrem Browser läuft. Kein Server, kein Upload: Ihre Bilder verlassen Ihren ' +
     'Rechner nie.',
   github: 'GitHub',
   reportBug: 'Problem melden',

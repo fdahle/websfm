@@ -13,7 +13,7 @@ const emit = defineEmits(['close'])
 
 const query = ref('')
 const search = ref(null)
-const sections = computed(() => shortcutSections(query.value, IS_MAC))
+const sections = computed(() => shortcutSections(query.value, IS_MAC, (key) => t(key)))
 onMounted(() => nextTick(() => search.value?.focus()))
 </script>
 

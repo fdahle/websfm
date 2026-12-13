@@ -6,11 +6,11 @@ export default {
   rasterUnavailable: 'Die Pixeldaten von „{name}“ sind nicht verfügbar: Importieren Sie das Raster erneut',
   rawRasterUnavailable: 'Die Rohpixel dieses Rasters sind nicht verfügbar: Importieren Sie das Originalraster erneut',
   demNoGrid: '{label}: Die Punktwolke ließ sich nicht rastern (dichtere Punktwolke oder kleinere GSD nötig)',
-  orthoNoPlane: 'Orthophoto: Keine Ebene einpassbar (mindestens drei verteilte Punkte nötig)',
+  orthoNoPlane: 'Orthofoto: Keine Ebene einpassbar (mindestens drei verteilte Punkte nötig)',
   findGcps: {
     needsWeights: '{detector} und seine LightGlue-Gewichte werden für die Grobsuche gebraucht',
-    needsOrthoRaster: 'Erstellen Sie zuerst ein Orthophoto und wählen Sie ein Referenzraster',
-    needsOrthoDem: 'Erstellen Sie zuerst ein Orthophoto und wählen Sie ein Referenz-DEM',
+    needsOrthoRaster: 'Erstellen Sie zuerst ein Orthofoto und wählen Sie ein Referenzraster',
+    needsOrthoDem: 'Erstellen Sie zuerst ein Orthofoto und wählen Sie ein Referenz-DEM',
     refUnavailable: 'Das originale Referenzraster ist nicht verfügbar: Importieren Sie es erneut',
     terrainProjected: 'Der Geländeabgleich braucht ein Referenz-DEM in einem projizierten (metrischen) CRS',
   },
@@ -51,12 +51,12 @@ export default {
     offline: '{what}: keine Verbindung zum Planetary Computer',
   },
   clipTooLarge:
-    'Der Zuschnitt umfasst {w, number}×{h, number} px des Orthophotos; ein Zuschnitt fasst höchstens {max, number} px. Schneiden Sie einen kleineren Bereich zu oder exportieren Sie das COG und schneiden Sie es in einem GIS zu',
+    'Der Zuschnitt umfasst {w, number}×{h, number} px des Orthofotos; ein Zuschnitt fasst höchstens {max, number} px. Schneiden Sie einen kleineren Bereich zu oder exportieren Sie das COG und schneiden Sie es in einem GIS zu',
   colmapMissing: 'Keine COLMAP-Datenbank und kein vollständiges Sparse-Modell gefunden',
   projectOpenElsewhere:
     'Dieses Projekt ist bereits in einem anderen Tab geöffnet. Schließen Sie es dort, bevor Sie es hier öffnen.',
   findGcpsLocal:
     'Die Polygone von „{name}“ liegen in lokalen Koordinaten, die nicht sagen, wo im Gelände sie liegen. Legen Sie zuerst das Projekt-CRS fest oder wählen Sie Auto als Suchgebiet.',
   findGcpsNoPrior:
-    'Der Geländeabgleich braucht eine Startposition: Footprints nahezu senkrechter Fotos, GPS oder ein georeferenziertes Orthophoto',
+    'Der Geländeabgleich braucht eine Startposition: Footprints nahezu senkrechter Fotos, GPS oder ein georeferenziertes Orthofoto',
 }

@@ -122,7 +122,7 @@ export default {
 
   memory: {
     label: 'Speichergrenze',
-    desc: 'Der Speicher, mit dem die aufwendigen Schritte (Detektion, Tiefenkarten, dichte Punktwolke, DEM, Orthophoto) planen: Sie teilen ihre Arbeit so auf, dass sie darunter bleiben, und starten nicht, wenn das nicht geht. Erhöhen Sie sie, wenn der Rechner mehr freien Speicher hat und ein Schritt abgelehnt wird; senken Sie sie, wenn der Tab abstürzt.',
+    desc: 'Der Speicher, mit dem die aufwendigen Schritte (Detektion, Tiefenkarten, dichte Punktwolke, DEM, Orthofoto) planen: Sie teilen ihre Arbeit so auf, dass sie darunter bleiben, und starten nicht, wenn das nicht geht. Erhöhen Sie sie, wenn der Rechner mehr freien Speicher hat und ein Schritt abgelehnt wird; senken Sie sie, wenn der Tab abstürzt.',
     auto: 'Automatisch gesetzt: {source, select, device {der Rechner meldet {gb, number} GB Arbeitsspeicher} heap {nach der Speichergrenze des Browsers} other {der Browser meldet keinen Speicher, daher ein sicherer Startwert}}.',
     manual: 'Von Hand gesetzt.',
     unit: 'GB',

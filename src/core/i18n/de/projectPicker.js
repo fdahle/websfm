@@ -23,7 +23,7 @@ export default {
   tryExample: 'Ein Beispiel ausprobieren',
   example: {
     aukerman:
-      '42 Drohnenfotos eines Parks in Ohio, mit GPS. Erzeugt eine dichte Punktwolke, ein DEM und ein Orthophoto.',
+      '42 Drohnenfotos eines Parks in Ohio, mit GPS. Erzeugt eine dichte Punktwolke, ein DEM und ein Orthofoto.',
   },
   exampleCredit: 'Fotos: {credit} ({license}) · {size} Download',
   usage: 'WebSfM belegt {size} des Speichers dieses Browsers',

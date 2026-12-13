@@ -140,6 +140,8 @@ export default {
   },
   sampleMesh: {
     title: 'Mesh in Punkte abtasten',
+    effect:
+      '{n, plural, one {# Punkt} other {# Punkte}}, nach Fläche über {triangles, plural, one {# Dreieck} other {# Dreiecke}} verteilt, jeder mit der Flächennormale und der Oberflächenfarbe; dieselbe Anzahl ergibt immer dieselben Punkte.',
     mesh: 'Mesh',
     step: 'Die Oberfläche abtasten',
     count: 'Anzahl der Punkte',

@@ -6,10 +6,10 @@ export default {
   bands: '{n, plural, one {# Kanal} other {# Kanäle}}',
   noCrs: 'kein CRS',
   guessed:
-    'Vermutet: <strong>{kind, select, dem {DEM} other {Orthophoto}}</strong>, {confidence, select, high {hohe} other {geringe}} Konfidenz:',
+    'Vermutet: <strong>{kind, select, dem {DEM} other {Orthofoto}}</strong>, {confidence, select, high {hohe} other {geringe}} Konfidenz:',
   isLabel: 'Dieses Raster ist',
   dem: 'DEM (Höhen)',
-  ortho: 'Orthophoto (Bild)',
+  ortho: 'Orthofoto (Bild)',
   hAcc: 'Lagegenauigkeit (σ, Meter)',
   unknown: 'unbekannt',
   hAccHint:
@@ -33,7 +33,7 @@ export default {
     float: 'Gleitkomma ({bits} Bit), 1 Kanal ⇒ Höhe',
     grey: '{bands, plural, one {# Kanal} other {# Kanäle}}, {bits} Bit{tagged, select, yes {, Nodata {nodata}} other {}} ⇒ panchromatisches oder Graustufenbild',
     classicNodata: 'Nodata {nodata} (ein üblicher Platzhalter für Höhen) ⇒ Höhe',
-    nodata: 'Nodata-Tag {nodata} vorhanden (Orthophotos maskieren mit Alpha, nicht mit Nodata) ⇒ Höhe',
+    nodata: 'Nodata-Tag {nodata} vorhanden (Orthofotos maskieren mit Alpha, nicht mit Nodata) ⇒ Höhe',
     nodataOutweighed: 'Nodata {nodata} vorhanden, aber {bands} Kanäle wiegen schwerer',
     bands: '{bands} Kanäle ⇒ Bild',
     vertical: 'VerticalCSTypeGeoKey {key} ⇒ Höhe',

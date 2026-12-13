@@ -1,5 +1,10 @@
 // Reconstruct ▸ Sparse Model (components/modals/pipeline/ReconstructModal.vue).
 export default {
+  preset: {
+    low: { label: 'Low', blurb: 'Faster · looser gate, fewer bundle adjustment iterations' },
+    medium: { label: 'Medium', blurb: 'Balanced default for most projects' },
+    high: { label: 'High', blurb: 'Slower · tighter gate, more bundle adjustment iterations' },
+  },
   // Photos that look like scanned film, their sensors not classified (core/sensors/filmGuess.js).
   // {why}: the signs, sidebar.sensors.filmSign.*.
   filmGuess: {
