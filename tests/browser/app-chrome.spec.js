@@ -41,26 +41,26 @@ test('Settings lists languages by how far they are translated, and switches to o
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
   const select = settings.getByLabel('Language')
-  await expect(select.locator('optgroup')).toHaveCount(3)
+  // No language is partly translated now, so that group is left out.
+  await expect(select.locator('optgroup')).toHaveCount(2)
   expect(await select.locator('optgroup').evaluateAll((els) => els.map((e) => e.label))).toEqual([
     'Translated',
-    'Partly translated',
     'Not translated yet',
   ])
   // A planned language is listed but cannot be chosen, and says why.
-  const planned = select.locator('optgroup').nth(2).locator('option')
+  const planned = select.locator('optgroup').nth(1).locator('option')
   expect(await planned.count()).toBeGreaterThan(0)
   for (const o of await planned.all()) {
     await expect(o).toBeDisabled()
     await expect(o).toHaveAttribute('title', /Not translated yet/)
   }
 
-  // German, a partly translated language: the dialog redraws in it at once, says the
-  // rest is English, and the choice outlives a reload.
+  // German, a translated language: the dialog redraws in it at once, with no note that
+  // the rest is English, and the choice outlives a reload.
   await select.selectOption('de')
   const einstellungen = page.getByRole('dialog', { name: 'Einstellungen', exact: true })
   await expect(einstellungen.getByRole('tab', { name: 'Allgemein' })).toBeVisible()
-  await expect(einstellungen.getByText(/Teilweise übersetzt: Was noch nicht übersetzt ist/)).toBeVisible()
+  await expect(einstellungen.getByText(/Teilweise übersetzt/)).toHaveCount(0)
   await page.reload()
   await expect(page.locator('.loading-overlay')).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.lang)).toBe('de')

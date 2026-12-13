@@ -31,11 +31,12 @@ export async function loadLanguage(id) {
 // `lang`), until it covers the app. Settings shows which is which.
 export const LANGUAGES = [
   { id: 'en', label: 'English' },
-  { id: 'de', label: 'Deutsch', preview: true },
+  { id: 'de', label: 'Deutsch' },
 ]
 // Languages WebSfM means to offer but has no catalogue for yet. Settings lists them,
 // greyed out, so a user sees they are coming; nothing else reads them. A language
-// moves into LANGUAGES (as `preview`) with its first catalogue. Each is named in its
+// moves into LANGUAGES (as `preview`) with its first catalogue, and drops `preview`
+// once it covers the app. Each is named in its
 // own language.
 export const PLANNED_LANGUAGES = [
   { id: 'es', label: 'Español' },

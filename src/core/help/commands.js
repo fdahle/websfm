@@ -291,7 +291,7 @@ export const VERBS = [
     verb: 'lang',
     names: ['lang', 'language'],
     usage: ['lang', 'lang <id>   (en, de)'],
-    help: 'Show or set the interface language (de is a preview, partly translated)',
+    help: 'Show or set the interface language',
   },
   {
     verb: 'run',

@@ -22,6 +22,8 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${port}`,
     channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
     trace: 'retain-on-failure',
+    // The tests read the English UI; a browser set to German would open WebSfM in German.
+    locale: 'en-US',
   },
   // Chromium is where everything runs; Firefox and WebKit (Safari's engine) run the
   // same suite (`npm run test:browser:firefox`, `test:browser:webkit`), with the

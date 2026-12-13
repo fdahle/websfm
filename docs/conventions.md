@@ -154,9 +154,10 @@ change to every component:
   `Import as <first>{first}</first>` with `<template #first="{ text }">`, so each
   language keeps its own word order.
 - **Languages:** `src/core/i18n/<lang>/` holds a language's catalogue; a key it lacks
-  shows in English. A `preview` language (German, for now) is never picked from the
-  browser's language, only by hand (Settings ▸ General ▸ Language, which lists it as
-  partly translated, or `lang de` in the command line), until it covers the app.
+  shows in English. A language is `preview` while it is partly translated: it is never
+  picked from the browser's language, only by hand (Settings ▸ General ▸ Language, which
+  lists it as partly translated, or `lang <id>` in the command line), until it covers the
+  app. German covers it and is picked from the browser like English.
   `PLANNED_LANGUAGES` (`core/i18n/index.js`) are the languages to come: Settings lists
   them greyed out; one moves into `LANGUAGES` with its first catalogue. Add the German for the keys you add when you can. German keeps a technical
   term in English where people in the field say it in English (Outlier, Preset, GCP,

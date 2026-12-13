@@ -128,6 +128,15 @@ describe('catalogues', () => {
     }
   })
 
+  // A language without `preview` is picked from the browser's languages, so it must
+  // cover the app: a key it lacks would show in English to someone who never chose it.
+  it('hold every English key in a language that is not a preview', () => {
+    for (const { id } of LANGUAGES.filter((l) => !l.preview && l.id !== FALLBACK)) {
+      const missing = Object.keys(en).filter((k) => !(k in CATALOGS[id]))
+      expect(missing, `${id} lacks keys`).toEqual([])
+    }
+  })
+
   // A menu path in a message ("Reconstruct ▸ Dense Model") names the ribbon as that
   // language words it: on each side of every ▸ stands a tab, group, section or command
   // label of the same language. A renamed button fails here, not in a user's hands.
