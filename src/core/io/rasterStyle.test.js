@@ -1,3 +1,4 @@
+import { render } from '../i18n/index.js'
 import { describe, it, expect } from 'vitest'
 import { reflectanceStyle } from '../products/reflectanceStyle.js'
 import {
@@ -14,6 +15,7 @@ import {
   normalizedDifference,
   composeStyledRgba,
   describeStyle,
+  styleMessage,
   styleStamp,
 } from './rasterStyle.js'
 
@@ -228,6 +230,15 @@ describe('describeStyle', () => {
       describeStyle({ mode: 'rgb', bandR: 2, bandG: 1, bandB: 0, stretch: 'percentile', loPct: 2, hiPct: 98 }),
     ).toBe('RGB ← bands 3, 2, 1, 2–98%')
     expect(describeStyle({ mode: 'gray', band: 0, stretch: 'minmax' })).toBe('grey ← band 1, min–max')
+  })
+  it('says the same on screen, in the language of the UI', () => {
+    const rgb = { mode: 'rgb', bandR: 2, bandG: 1, bandB: 0, stretch: 'percentile', loPct: 2, hiPct: 98 }
+    expect(render(styleMessage(rgb))).toBe(describeStyle(rgb))
+    const ndvi = { mode: 'index', index: 'ndvi', bandA: 3, bandB2: 2, ramp: 'rdylgn' }
+    expect(render(styleMessage(ndvi))).toBe(describeStyle(ndvi))
+    expect(render(styleMessage({ mode: 'gray', band: 0, stretch: 'percentile', loPct: 2.5, hiPct: 97.5 }), 'de')).toBe(
+      'Grau ← Band 1, 2,5–97,5 %',
+    )
   })
 })
 

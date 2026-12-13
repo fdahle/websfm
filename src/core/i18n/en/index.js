@@ -9,6 +9,7 @@ import detectFeatures from './detectFeatures.js'
 import matchFeatures from './matchFeatures.js'
 import mesh from './mesh.js'
 import raster from './raster.js'
+import rasterStyle from './rasterStyle.js'
 import recommend from './recommend.js'
 import areaMap from './areaMap.js'
 import accuracy from './accuracy.js'
@@ -56,6 +57,7 @@ import workflowBuilder from './workflowBuilder.js'
 import cropCloud from './cropCloud.js'
 import transformCloud from './transformCloud.js'
 import alignIcp from './alignIcp.js'
+import classifyGround from './classifyGround.js'
 import cleanMesh from './cleanMesh.js'
 import contours from './contours.js'
 import clipRaster from './clipRaster.js'
@@ -83,6 +85,7 @@ export default {
   matchFeatures,
   mesh,
   raster,
+  rasterStyle,
   recommend,
   about,
   areaMap,
@@ -131,6 +134,7 @@ export default {
   cropCloud,
   transformCloud,
   alignIcp,
+  classifyGround,
   cleanMesh,
   contours,
   clipRaster,

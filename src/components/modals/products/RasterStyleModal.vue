@@ -4,12 +4,14 @@ import {
   STRETCH_MODES,
   INDEX_PRESETS,
   resolveRasterStyle,
-  describeStyle,
+  styleMessage,
   indexBands,
 } from '../../../core/io/rasterStyle.js'
 import { RAMPS } from '../../../core/products/colormap.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import ModalShell from '../ui/ModalShell.vue'
+import I18nText from '../../I18nText.vue'
+import { t, tx } from '../../../composables/useI18n.js'
 
 // Band math + contrast stretch for a multi-band / high-bit-depth reference
 // raster. Opens from the Reference Data row's "Style bands…".
@@ -28,7 +30,9 @@ const bandOptions = computed(() =>
   Array.from({ length: bandCount.value }, (_, i) => ({
     value: i,
     // A raster that names its bands (a reflectance map) shows the names.
-    label: props.raster.bandNames?.[i] ? `Band ${i + 1} · ${props.raster.bandNames[i]}` : `Band ${i + 1}`,
+    label: props.raster.bandNames?.[i]
+      ? t('rasterStyle.bandNamed', { n: i + 1, name: props.raster.bandNames[i] })
+      : t('rasterStyle.bandN', { n: i + 1 }),
   })),
 )
 
@@ -52,6 +56,10 @@ watch(
   },
 )
 const rampNames = Object.keys(RAMPS)
+// The roles an index preset names (rasterStyle.js: NIR, Red edge …), as the catalogue words them.
+const roleLabel = (role) => t(`rasterStyle.role.${role.toLowerCase().replace(/\s+/g, '')}`)
+const CHANNELS = ['R', 'G', 'B']
+const channel = (i) => (s.value.mode === 'rgb' ? CHANNELS[i] : 'V')
 
 // Manual limits are per channel, and only meaningful once the user picks
 // 'manual' — prefill them from the ranges the last decode actually resolved so
@@ -65,7 +73,7 @@ watch(
   },
 )
 
-const summary = computed(() => describeStyle(s.value))
+const summary = computed(() => tx(styleMessage(s.value)))
 
 // Apply stays disabled while a number is blank or out of range (rules = the inputs'
 // own min/max). The manual limits are free-valued but must be numbers; a field the
@@ -75,21 +83,25 @@ const numbers = computed(() => {
   const stretched = !isIndex.value
   const values = { loPct: st.loPct, hiPct: st.hiPct, gamma: st.gamma }
   const rules = {
-    loPct: { label: 'Low %', min: 0, max: 100, when: stretched && st.stretch === 'percentile' },
-    hiPct: { label: 'High %', min: 0, max: 100, when: stretched && st.stretch === 'percentile' },
-    gamma: { label: 'Gamma', min: 0.1, max: 5 },
+    loPct: { label: { key: 'rasterStyle.lowPct' }, min: 0, max: 100, when: stretched && st.stretch === 'percentile' },
+    hiPct: { label: { key: 'rasterStyle.highPct' }, min: 0, max: 100, when: stretched && st.stretch === 'percentile' },
+    gamma: { label: { key: 'rasterStyle.gamma' }, min: 0.1, max: 5 },
   }
   if (stretched && st.stretch === 'manual') {
     ;(st.manual ?? []).forEach((m, i) => {
-      const chan = st.mode === 'rgb' ? ['R', 'G', 'B'][i] : 'V'
+      const chan = channel(i)
       values[`m${i}lo`] = m[0]
-      rules[`m${i}lo`] = { label: `${chan} lower limit` }
+      rules[`m${i}lo`] = { label: t('rasterStyle.lower', { chan }) }
       values[`m${i}hi`] = m[1]
-      rules[`m${i}hi`] = { label: `${chan} upper limit` }
+      rules[`m${i}hi`] = { label: t('rasterStyle.upper', { chan }) }
     })
   }
   return checkNumberFields(values, rules)
 })
+
+const applyReason = computed(() =>
+  numbers.value.valid ? null : t('common.invalidNumbers', { fields: numbers.value.invalid.map((x) => x.label) }),
+)
 
 function apply() {
   // Strip the echoed-back ranges: they describe the PREVIOUS decode, and
@@ -101,45 +113,49 @@ function apply() {
 </script>
 
 <template>
-  <ModalShell title="Style bands" aria-label="Style raster bands" width="460px" @close="emit('close')">
+  <ModalShell :title="t('rasterStyle.title')" :aria-label="t('rasterStyle.aria')" width="460px" @close="emit('close')">
     <div class="filename">{{ raster.name }}</div>
     <div class="stats">
-      <span>{{ raster.bands }} band{{ raster.bands === 1 ? '' : 's' }}</span>
-      <span>{{ raster.sampleFormat === 3 ? 'float' : 'uint' }}{{ raster.bitsPerSample }}</span>
-      <span>{{ raster.width.toLocaleString() }} × {{ raster.height.toLocaleString() }} px</span>
+      <span>{{ t('rasterStyle.bands', { n: raster.bands }) }}</span>
+      <span>{{
+        t('rasterStyle.format', { float: raster.sampleFormat === 3 ? 'yes' : 'no', bits: raster.bitsPerSample })
+      }}</span>
+      <span>{{ t('rasterStyle.size', { w: raster.width, h: raster.height }) }}</span>
     </div>
 
     <img v-if="raster.previewDataUrl" :src="raster.previewDataUrl" class="preview" alt="" />
-    <div class="preview-cap">Current: {{ describeStyle(raster.style) }}</div>
+    <div class="preview-cap">{{ t('rasterStyle.current', { style: styleMessage(raster.style) }) }}</div>
 
     <div class="field">
-      <label class="field-label">Display</label>
+      <label class="field-label">{{ t('rasterStyle.display') }}</label>
       <div class="seg">
-        <button class="seg-btn" :class="{ active: s.mode === 'gray' }" @click="s.mode = 'gray'">Greyscale</button>
+        <button class="seg-btn" :class="{ active: s.mode === 'gray' }" @click="s.mode = 'gray'">
+          {{ t('rasterStyle.mode.gray') }}
+        </button>
         <button
           class="seg-btn"
           :class="{ active: s.mode === 'rgb' }"
           :disabled="bandCount < 3"
-          :title="bandCount < 3 ? 'Needs at least three bands' : null"
+          :title="bandCount < 3 ? t('rasterStyle.needsThree') : null"
           @click="s.mode = 'rgb'"
         >
-          RGB
+          {{ t('rasterStyle.mode.rgb') }}
         </button>
         <button
           class="seg-btn"
           :class="{ active: s.mode === 'index' }"
           :disabled="bandCount < 2"
-          :title="bandCount < 2 ? 'Needs at least two bands' : null"
+          :title="bandCount < 2 ? t('rasterStyle.needsTwo') : null"
           @click="s.mode = 'index'"
         >
-          Index
+          {{ t('rasterStyle.mode.index') }}
         </button>
       </div>
     </div>
 
     <!-- Greyscale -->
     <div v-if="s.mode === 'gray'" class="field">
-      <label class="field-label" for="b-gray">Band</label>
+      <label class="field-label" for="b-gray">{{ t('rasterStyle.band') }}</label>
       <select id="b-gray" v-model.number="s.band" class="field-input short">
         <option v-for="b in bandOptions" :key="b.value" :value="b.value">{{ b.label }}</option>
       </select>
@@ -148,71 +164,64 @@ function apply() {
     <!-- RGB composite -->
     <template v-if="s.mode === 'rgb'">
       <div class="band-grid">
-        <label class="field-label" for="b-r">Red</label>
+        <label class="field-label" for="b-r">{{ t('rasterStyle.red') }}</label>
         <select id="b-r" v-model.number="s.bandR" class="field-input short">
           <option v-for="b in bandOptions" :key="b.value" :value="b.value">{{ b.label }}</option>
         </select>
-        <label class="field-label" for="b-g">Green</label>
+        <label class="field-label" for="b-g">{{ t('rasterStyle.green') }}</label>
         <select id="b-g" v-model.number="s.bandG" class="field-input short">
           <option v-for="b in bandOptions" :key="b.value" :value="b.value">{{ b.label }}</option>
         </select>
-        <label class="field-label" for="b-b">Blue</label>
+        <label class="field-label" for="b-b">{{ t('rasterStyle.blue') }}</label>
         <select id="b-b" v-model.number="s.bandB" class="field-input short">
           <option v-for="b in bandOptions" :key="b.value" :value="b.value">{{ b.label }}</option>
         </select>
       </div>
-      <span class="field-hint">
-        Nothing in the file records which plane is which wavelength — for a Sentinel-2 B2/B3/B4/B8… stack, true colour
-        is bands 3, 2, 1.
-      </span>
+      <span class="field-hint">{{ t('rasterStyle.rgbHint') }}</span>
     </template>
 
     <!-- Normalised-difference index -->
     <template v-if="isIndex">
       <div class="field">
-        <label class="field-label" for="idx">Index</label>
+        <label class="field-label" for="idx">{{ t('rasterStyle.index') }}</label>
         <select id="idx" v-model="s.index" class="field-input">
-          <option v-for="(p, k) in INDEX_PRESETS" :key="k" :value="k">{{ p.label }}</option>
+          <option v-for="k in Object.keys(INDEX_PRESETS)" :key="k" :value="k">
+            {{ t(`rasterStyle.preset.${k}`) }}
+          </option>
         </select>
       </div>
       <div class="band-grid">
-        <label class="field-label" for="b-a">{{ preset.roleA }}</label>
+        <label class="field-label" for="b-a">{{ roleLabel(preset.roleA) }}</label>
         <select id="b-a" v-model.number="s.bandA" class="field-input short">
           <option v-for="b in bandOptions" :key="b.value" :value="b.value">{{ b.label }}</option>
         </select>
-        <label class="field-label" for="b-b2">{{ preset.roleB }}</label>
+        <label class="field-label" for="b-b2">{{ roleLabel(preset.roleB) }}</label>
         <select id="b-b2" v-model.number="s.bandB2" class="field-input short">
           <option v-for="b in bandOptions" :key="b.value" :value="b.value">{{ b.label }}</option>
         </select>
       </div>
       <div class="field">
-        <label class="field-label" for="ramp">Colour ramp</label>
+        <label class="field-label" for="ramp">{{ t('rasterStyle.ramp') }}</label>
         <select id="ramp" v-model="s.ramp" class="field-input short">
           <option v-for="r in rampNames" :key="r" :value="r">{{ r }}</option>
         </select>
-        <span class="field-hint">
-          Index values are rendered on their own fixed −1…1 scale, not stretched — a stretch would move the zero
-          crossing that gives the index its meaning.
-        </span>
+        <span class="field-hint">{{ t('rasterStyle.rampHint') }}</span>
       </div>
     </template>
 
     <!-- Stretch (not applicable to an index) -->
     <div v-if="!isIndex" class="field">
-      <label class="field-label" for="stretch">Contrast stretch</label>
+      <label class="field-label" for="stretch">{{ t('rasterStyle.stretch') }}</label>
       <select id="stretch" v-model="s.stretch" class="field-input">
         <option v-for="m in STRETCH_MODES" :key="m" :value="m">
-          {{ m === 'percentile' ? 'Percentile' : m === 'minmax' ? 'Min–max' : 'Manual' }}
+          {{ t(`rasterStyle.stretchMode.${m}`) }}
         </option>
       </select>
-      <span v-if="s.stretch === 'minmax'" class="field-hint">
-        A single bright pixel (cloud, sensor artefact) sets the top of the range and darkens everything else —
-        percentile is usually the better default.
-      </span>
+      <span v-if="s.stretch === 'minmax'" class="field-hint">{{ t('rasterStyle.minmaxHint') }}</span>
     </div>
 
     <div v-if="!isIndex && s.stretch === 'percentile'" class="row">
-      <label class="field-label" for="lo">Low %</label>
+      <label class="field-label" for="lo">{{ t('rasterStyle.lowPct') }}</label>
       <input
         id="lo"
         v-model.number="s.loPct"
@@ -223,7 +232,7 @@ function apply() {
         step="0.5"
         class="field-input tiny"
       />
-      <label class="field-label" for="hi">High %</label>
+      <label class="field-label" for="hi">{{ t('rasterStyle.highPct') }}</label>
       <input
         id="hi"
         v-model.number="s.hiPct"
@@ -237,9 +246,9 @@ function apply() {
     </div>
 
     <div v-if="!isIndex && s.stretch === 'manual' && s.manual" class="field">
-      <label class="field-label">Manual limits (per channel)</label>
+      <label class="field-label">{{ t('rasterStyle.manualLimits') }}</label>
       <div v-for="(m, i) in s.manual" :key="i" class="row">
-        <span class="chan">{{ s.mode === 'rgb' ? ['R', 'G', 'B'][i] : 'V' }}</span>
+        <span class="chan">{{ channel(i) }}</span>
         <input
           v-model.number="m[0]"
           :aria-invalid="numbers.bad[`m${i}lo`]"
@@ -259,7 +268,7 @@ function apply() {
     </div>
 
     <div class="field">
-      <label class="field-label" for="gamma">Gamma</label>
+      <label class="field-label" for="gamma">{{ t('rasterStyle.gamma') }}</label>
       <input
         id="gamma"
         v-model.number="s.gamma"
@@ -270,16 +279,16 @@ function apply() {
         step="0.1"
         class="field-input tiny"
       />
-      <span class="field-hint">Above 1 brightens midtones; 1 is a straight linear ramp.</span>
+      <span class="field-hint">{{ t('rasterStyle.gammaHint') }}</span>
     </div>
 
-    <div class="summary">
-      Will apply: <strong>{{ summary }}</strong>
-    </div>
+    <div class="summary"><I18nText k="rasterStyle.willApply" :params="{ style: summary }" /></div>
 
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button class="btn btn-primary" :disabled="!numbers.valid" :title="numbers.reason" @click="apply">Apply</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!numbers.valid" :title="applyReason" @click="apply">
+        {{ t('rasterStyle.apply') }}
+      </button>
     </template>
   </ModalShell>
 </template>

@@ -11,6 +11,7 @@
 // in workers/ops/io.js; everything numeric is here so it can be tested.
 import { rampByName } from '../products/colormap.js'
 import { clamp } from '../stats.js'
+import { msg } from '../i18n/msg.js'
 
 export const STYLE_MODES = ['gray', 'rgb', 'index']
 export const STRETCH_MODES = ['percentile', 'minmax', 'manual']
@@ -261,7 +262,29 @@ export function styleStamp(style) {
   return parts.flat().join('|')
 }
 
-// One-line human summary of a style, for the log + the sidebar row.
+// The same summary as a message, for the screen (core/i18n/<lang>/rasterStyle.js).
+export function styleMessage(style) {
+  const s = style || {}
+  const D = (key, params) => msg(`rasterStyle.describe.${key}`, params)
+  const stretch =
+    s.stretch === 'manual'
+      ? D('manual')
+      : s.stretch === 'minmax'
+        ? D('minmax')
+        : D('percent', { lo: s.loPct ?? 2, hi: s.hiPct ?? 98 })
+  if (s.mode === 'index')
+    return D('index', {
+      name: INDEX_PRESETS[s.index] ? msg(`rasterStyle.presetName.${s.index}`) : (s.index ?? 'index'),
+      a: (s.bandA ?? 0) + 1,
+      b: (s.bandB2 ?? 1) + 1,
+      ramp: s.ramp || 'rdylgn',
+    })
+  if (s.mode === 'rgb')
+    return D('rgb', { r: (s.bandR ?? 0) + 1, g: (s.bandG ?? 1) + 1, b: (s.bandB ?? 2) + 1, stretch })
+  return D('gray', { band: (s.band ?? 0) + 1, stretch })
+}
+
+// One-line human summary of a style, in English for the log.
 export function describeStyle(style) {
   const s = style || {}
   const stretch =

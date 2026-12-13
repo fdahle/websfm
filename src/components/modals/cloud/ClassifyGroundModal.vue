@@ -20,6 +20,7 @@ import { withShorts } from '../../../core/stepEffects/format.js'
 import { cloudUnits } from '../../../core/products/cloudUnits.js'
 import { anyCloudBounds, isStreamed } from '../../../core/lod/streamed.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
+import { t } from '../../../composables/useI18n.js'
 
 // Classify Points (Tools ▸ Point Cloud ▾ ▸ Attributes) — labels every point of a
 // dense cloud ground / above ground / low noise with a cloth simulation
@@ -47,7 +48,11 @@ const classified = (c) =>
   !!c?.attributes?.classification ||
   !!(c?.lod && !c.pos && c.lod.layout?.attributes?.some((a) => a.name === 'classification'))
 const groundOptionLabel = (c) =>
-  `${cloudOptionLabel(c)}${classified(c) ? ' · classified' : ''}${c.lod && !c.pos ? ' · streamed' : ''}`
+  t('classifyGround.source.option', {
+    label: cloudOptionLabel(c),
+    classified: classified(c) ? 'yes' : 'no',
+    streamed: c.lod && !c.pos ? 'yes' : 'no',
+  })
 const units = computed(() => cloudUnits(source.value, props.frameSignature))
 const noScale = computed(() => units.value.unit === 'model')
 const { memBudgetBytes } = useComputeSettings()
@@ -57,13 +62,28 @@ const { memBudgetBytes } = useComputeSettings()
 const colour = computed(() => !!source.value?.col || !!source.value?.lod?.layout?.colour)
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    clothResolution: { label: 'Cloth resolution', min: 0.05, max: 50 },
-    classThreshold: { label: 'Ground tolerance', min: 0.01, max: 10 },
-    minBuildingHeight: { label: 'Minimum height', min: 0.5, max: 100, when: settings.value.buildings },
-    minBuildingArea: { label: 'Minimum area', min: 1, max: 10000, when: settings.value.buildings },
-    lowVegetationMax: { label: 'Low up to', min: 0.1, max: 50, when: settings.value.vegetation },
+    clothResolution: { label: { key: 'classifyGround.field.clothResolution.label' }, min: 0.05, max: 50 },
+    classThreshold: { label: { key: 'classifyGround.field.classThreshold.label' }, min: 0.01, max: 10 },
+    minBuildingHeight: {
+      label: { key: 'classifyGround.field.minBuildingHeight.label' },
+      min: 0.5,
+      max: 100,
+      when: settings.value.buildings,
+    },
+    minBuildingArea: {
+      label: { key: 'classifyGround.field.minBuildingArea.label' },
+      min: 1,
+      max: 10000,
+      when: settings.value.buildings,
+    },
+    lowVegetationMax: {
+      label: { key: 'classifyGround.field.lowVegetationMax.label' },
+      min: 0.1,
+      max: 50,
+      when: settings.value.vegetation,
+    },
     mediumVegetationMax: {
-      label: 'Medium up to',
+      label: { key: 'classifyGround.field.mediumVegetationMax.label' },
       min: Math.max(0.2, settings.value.lowVegetationMax || 0),
       max: 100,
       when: settings.value.vegetation,
@@ -96,6 +116,14 @@ const effects = computed(() =>
   ),
 )
 
+const runReason = computed(() =>
+  noScale.value
+    ? t('classifyGround.noScaleTitle')
+    : numbers.value.valid
+      ? null
+      : t('common.invalidNumbers', { fields: numbers.value.invalid.map((x) => x.label) }),
+)
+
 function run() {
   const {
     vegetation,
@@ -114,7 +142,10 @@ function run() {
       aboveGround: { vegetation, buildings, lowVegetationMax, mediumVegetationMax, minBuildingHeight, minBuildingArea },
       memBudgetBytes: memBudgetBytes.value,
     },
-    name: `${source.value?.name ?? 'Cloud'} (${vegetation || buildings ? 'classified' : 'ground'})`,
+    name: t('classifyGround.name', {
+      name: source.value?.name ?? t('common.cloud'),
+      classified: vegetation || buildings ? 'yes' : 'no',
+    }),
   })
 }
 
@@ -124,53 +155,55 @@ provideStepLayout('classify-ground')
 </script>
 
 <template>
-  <ModalShell title="Classify Points" @close="emit('close')">
+  <ModalShell :title="t('classifyGround.title')" @close="emit('close')">
     <template #actions>
       <SettingsPresetsMenu :dialog="dialog" />
     </template>
     <NoSourceWarn v-if="!clouds.length" kind="cloud" />
     <template v-else>
-      <SettingsGroup title="Source">
+      <SettingsGroup :title="t('common.source')">
         <SourcePicker
           id="gnd-src"
           v-model="sourceId"
-          label="Cloud"
+          :label="t('common.cloud')"
           :items="clouds"
           :option-label="groundOptionLabel"
-          hint="Adds a new cloud with every point classified; this one is left untouched."
+          :hint="t('classifyGround.source.hint')"
         />
-        <WarnBox v-if="noScale">
-          This model has no real-world scale, so lengths in metres mean nothing yet. Georeference it or add scale bars
-          first.
-        </WarnBox>
-        <WarnBox v-else-if="classified(source)">
-          This cloud is already classified. The new cloud replaces those classes.
-        </WarnBox>
-        <p v-if="source?.imported" class="field-hint">
-          An imported cloud is classified in its own coordinates: its z must point up, and its units are taken as
-          metres.
-        </p>
+        <WarnBox v-if="noScale">{{ t('classifyGround.warn.noScale') }}</WarnBox>
+        <WarnBox v-else-if="classified(source)">{{ t('classifyGround.warn.classified') }}</WarnBox>
+        <p v-if="source?.imported" class="field-hint">{{ t('classifyGround.warn.imported') }}</p>
       </SettingsGroup>
 
-      <SettingsStep step="1" title="Drop the cloth" :effect="effects.cloth" :inactive="noScale" :more="2">
-        <SettingsField label-for="gnd-rigid" hint="How stiff the cloth is: steep ground needs a soft cloth.">
-          <template #label><FieldHelp op="classify-ground" param="rigidness">Terrain</FieldHelp></template>
+      <SettingsStep
+        step="1"
+        :title="t('classifyGround.step.cloth')"
+        :effect="effects.cloth"
+        :inactive="noScale"
+        :more="2"
+      >
+        <SettingsField label-for="gnd-rigid" :hint="t('classifyGround.field.rigidness.hint')">
+          <template #label
+            ><FieldHelp op="classify-ground" param="rigidness">{{
+              t('classifyGround.field.rigidness.label')
+            }}</FieldHelp></template
+          >
           <select id="gnd-rigid" v-model.number="settings.rigidness" class="field-input field-select">
-            <option :value="1">Steep slopes (soft cloth)</option>
-            <option :value="2">Rolling relief</option>
-            <option :value="3">Flat (stiff cloth)</option>
+            <option :value="1">{{ t('classifyGround.field.rigidness.steep') }}</option>
+            <option :value="2">{{ t('classifyGround.field.rigidness.rolling') }}</option>
+            <option :value="3">{{ t('classifyGround.field.rigidness.flat') }}</option>
           </select>
         </SettingsField>
 
         <template #tuning>
-          <SettingsField label-for="gnd-res" unit="m" hint="Coarser spans wider roofs; finer follows steeper ground.">
+          <SettingsField label-for="gnd-res" unit="m" :hint="t('classifyGround.field.clothResolution.hint')">
             <template #label>
               <FieldHelp
                 op="classify-ground"
                 param="clothResolution"
                 :value="settings.clothResolution"
                 :default-value="GROUND_DEFAULTS.clothResolution"
-                >Cloth resolution</FieldHelp
+                >{{ t('classifyGround.field.clothResolution.label') }}</FieldHelp
               >
             </template>
             <input
@@ -184,32 +217,39 @@ provideStepLayout('classify-ground')
               class="field-input"
             />
           </SettingsField>
-          <SettingsField hint="Spread the cloth onto continuous steep ground it settled below.">
+          <SettingsField :hint="t('classifyGround.field.slopeSmoothing.hint')">
             <template #label>
               <FieldHelp
                 op="classify-ground"
                 param="slopeSmoothing"
                 :value="settings.slopeSmoothing"
                 :default-value="GROUND_DEFAULTS.slopeSmoothing"
-                >Slope smoothing</FieldHelp
+                >{{ t('classifyGround.field.slopeSmoothing.label') }}</FieldHelp
               >
             </template>
             <label class="checkbox-row"
-              ><input v-model="settings.slopeSmoothing" type="checkbox" class="checkbox" /> Enabled</label
+              ><input v-model="settings.slopeSmoothing" type="checkbox" class="checkbox" />
+              {{ t('common.enabled') }}</label
             >
           </SettingsField>
         </template>
       </SettingsStep>
-      <SettingsStep step="2" title="Label the points" :effect="effects.label" :inactive="noScale" :more="2">
+      <SettingsStep
+        step="2"
+        :title="t('classifyGround.step.label')"
+        :effect="effects.label"
+        :inactive="noScale"
+        :more="2"
+      >
         <template #tuning>
-          <SettingsField label-for="gnd-thr" unit="m" hint="Points this close to the cloth are ground.">
+          <SettingsField label-for="gnd-thr" unit="m" :hint="t('classifyGround.field.classThreshold.hint')">
             <template #label>
               <FieldHelp
                 op="classify-ground"
                 param="classThreshold"
                 :value="settings.classThreshold"
                 :default-value="GROUND_DEFAULTS.classThreshold"
-                >Ground tolerance</FieldHelp
+                >{{ t('classifyGround.field.classThreshold.label') }}</FieldHelp
               >
             </template>
             <input
@@ -223,11 +263,15 @@ provideStepLayout('classify-ground')
               class="field-input"
             />
           </SettingsField>
-          <SettingsField label-for="gnd-extent" hint="The same area a DEM covers by default.">
-            <template #label><FieldHelp op="classify-ground" param="extent">Extent</FieldHelp></template>
+          <SettingsField label-for="gnd-extent" :hint="t('classifyGround.field.extent.hint')">
+            <template #label
+              ><FieldHelp op="classify-ground" param="extent">{{
+                t('classifyGround.field.extent.label')
+              }}</FieldHelp></template
+            >
             <select id="gnd-extent" v-model="settings.extent" class="field-input field-select">
-              <option value="core">Dense core of the cloud</option>
-              <option value="all">All points</option>
+              <option value="core">{{ t('classifyGround.field.extent.core') }}</option>
+              <option value="all">{{ t('classifyGround.field.extent.all') }}</option>
             </select>
           </SettingsField>
         </template>
@@ -235,36 +279,36 @@ provideStepLayout('classify-ground')
 
       <SettingsStep
         step="3"
-        title="Buildings"
+        :title="t('classifyGround.step.buildings')"
         :effect="effects.buildings"
         :inactive="noScale || !settings.buildings"
         :more="settings.buildings ? 2 : 0"
       >
-        <SettingsField hint="Roofs and walls large and high enough to be a building.">
+        <SettingsField :hint="t('classifyGround.field.buildings.hint')">
           <template #label>
             <FieldHelp
               op="classify-ground"
               param="buildings"
               :value="settings.buildings"
               :default-value="CLASSIFY_DEFAULTS.buildings"
-              >Find buildings</FieldHelp
+              >{{ t('classifyGround.field.buildings.label') }}</FieldHelp
             >
           </template>
           <label class="checkbox-row"
-            ><input v-model="settings.buildings" type="checkbox" class="checkbox" /> Enabled</label
+            ><input v-model="settings.buildings" type="checkbox" class="checkbox" /> {{ t('common.enabled') }}</label
           >
         </SettingsField>
 
         <template #tuning>
           <template v-if="settings.buildings">
-            <SettingsField label-for="cls-bh" unit="m" hint="Above the cloth, at the surface's highest point.">
+            <SettingsField label-for="cls-bh" unit="m" :hint="t('classifyGround.field.minBuildingHeight.hint')">
               <template #label>
                 <FieldHelp
                   op="classify-ground"
                   param="minBuildingHeight"
                   :value="settings.minBuildingHeight"
                   :default-value="CLASSIFY_DEFAULTS.minBuildingHeight"
-                  >Minimum height</FieldHelp
+                  >{{ t('classifyGround.field.minBuildingHeight.label') }}</FieldHelp
                 >
               </template>
               <input
@@ -278,14 +322,14 @@ provideStepLayout('classify-ground')
                 class="field-input"
               />
             </SettingsField>
-            <SettingsField label-for="cls-ba" unit="m²" hint="The surface of one roof or wall plane.">
+            <SettingsField label-for="cls-ba" unit="m²" :hint="t('classifyGround.field.minBuildingArea.hint')">
               <template #label>
                 <FieldHelp
                   op="classify-ground"
                   param="minBuildingArea"
                   :value="settings.minBuildingArea"
                   :default-value="CLASSIFY_DEFAULTS.minBuildingArea"
-                  >Minimum area</FieldHelp
+                  >{{ t('classifyGround.field.minBuildingArea.label') }}</FieldHelp
                 >
               </template>
               <input
@@ -304,36 +348,36 @@ provideStepLayout('classify-ground')
       </SettingsStep>
       <SettingsStep
         step="4"
-        title="Vegetation"
+        :title="t('classifyGround.step.vegetation')"
         :effect="effects.vegetation"
         :inactive="noScale || !settings.vegetation"
         :more="settings.vegetation ? 2 : 0"
       >
-        <SettingsField hint="Trees, shrubs and low plants, by their height above the cloth.">
+        <SettingsField :hint="t('classifyGround.field.vegetation.hint')">
           <template #label>
             <FieldHelp
               op="classify-ground"
               param="vegetation"
               :value="settings.vegetation"
               :default-value="CLASSIFY_DEFAULTS.vegetation"
-              >Find vegetation</FieldHelp
+              >{{ t('classifyGround.field.vegetation.label') }}</FieldHelp
             >
           </template>
           <label class="checkbox-row"
-            ><input v-model="settings.vegetation" type="checkbox" class="checkbox" /> Enabled</label
+            ><input v-model="settings.vegetation" type="checkbox" class="checkbox" /> {{ t('common.enabled') }}</label
           >
         </SettingsField>
 
         <template #tuning>
           <template v-if="settings.vegetation">
-            <SettingsField label-for="cls-low" unit="m" hint="Low vegetation reaches at most this far above the cloth.">
+            <SettingsField label-for="cls-low" unit="m" :hint="t('classifyGround.field.lowVegetationMax.hint')">
               <template #label>
                 <FieldHelp
                   op="classify-ground"
                   param="lowVegetationMax"
                   :value="settings.lowVegetationMax"
                   :default-value="CLASSIFY_DEFAULTS.lowVegetationMax"
-                  >Low up to</FieldHelp
+                  >{{ t('classifyGround.field.lowVegetationMax.label') }}</FieldHelp
                 >
               </template>
               <input
@@ -347,14 +391,14 @@ provideStepLayout('classify-ground')
                 class="field-input"
               />
             </SettingsField>
-            <SettingsField label-for="cls-med" unit="m" hint="Medium vegetation up to this; higher is high vegetation.">
+            <SettingsField label-for="cls-med" unit="m" :hint="t('classifyGround.field.mediumVegetationMax.hint')">
               <template #label>
                 <FieldHelp
                   op="classify-ground"
                   param="mediumVegetationMax"
                   :value="settings.mediumVegetationMax"
                   :default-value="CLASSIFY_DEFAULTS.mediumVegetationMax"
-                  >Medium up to</FieldHelp
+                  >{{ t('classifyGround.field.mediumVegetationMax.label') }}</FieldHelp
                 >
               </template>
               <input
@@ -375,14 +419,9 @@ provideStepLayout('classify-ground')
     <template #footer>
       <ShowAdvancedSettings />
 
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button
-        class="btn btn-primary"
-        :disabled="!source || noScale || !numbers.valid"
-        :title="noScale ? 'Needs a georeference or scale bars' : numbers.reason"
-        @click="run"
-      >
-        Classify
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!source || noScale || !numbers.valid" :title="runReason" @click="run">
+        {{ t('classifyGround.run') }}
       </button>
     </template>
   </ModalShell>

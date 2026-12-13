@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { classifyGroundEffects } from './classifyGround.js'
+import { classifyGroundEffects as raw } from './classifyGround.js'
+import { renderAll } from '../i18n/index.js'
 import { GROUND_DEFAULTS, CLASSIFY_DEFAULTS } from '../defaults.user.js'
+
+// The effects are messages; the tests read them in English.
+const classifyGroundEffects = (...a) => renderAll(raw(...a))
 
 describe('classifyGroundEffects', () => {
   const all = { ...GROUND_DEFAULTS, ...CLASSIFY_DEFAULTS }
@@ -43,5 +47,15 @@ describe('classifyGroundEffects', () => {
   })
   it('says why without a metric scale', () => {
     expect(classifyGroundEffects(GROUND_DEFAULTS, { noScale: true }).cloth).toMatch(/^Needs real-world scale/)
+  })
+})
+
+describe('in German', () => {
+  it('words the cloth and the vegetation in German, with its numbers', () => {
+    const e = renderAll(raw({ ...GROUND_DEFAULTS, ...CLASSIFY_DEFAULTS }, { extent: [400, 300] }), 'de')
+    expect(e.cloth).toMatch(
+      /^Ein Tuch mit 1 m großen Zellen, mittel für hügeliges Gelände,.*etwa 120\.701 Tuchzellen\.$/,
+    )
+    expect(e.vegetation).toMatch(/^Was grün ist oder streut, statt eine Fläche zu bilden, ist Vegetation/)
   })
 })
