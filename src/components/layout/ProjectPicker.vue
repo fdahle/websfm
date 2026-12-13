@@ -4,8 +4,7 @@ const sizeCache = new Map()
 </script>
 
 <script setup>
-import { t, uiLocale } from '../../composables/useI18n.js'
-import { CATALOGS } from '../../core/i18n/index.js'
+import { t, tOr, uiLocale } from '../../composables/useI18n.js'
 import I18nText from '../I18nText.vue'
 import { useModalStackEntry } from '../../composables/useModalStack.js'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
@@ -184,8 +183,7 @@ function rowTitle(project) {
   })
 }
 // An example's summary in the user's language, where the catalogue has it.
-const exampleSummary = (id, ex) =>
-  CATALOGS.en[`projectPicker.example.${id}`] ? t(`projectPicker.example.${id}`) : ex.summary
+const exampleSummary = (id, ex) => tOr(`projectPicker.example.${id}`, ex.summary)
 
 // The start screen is a blocking modal: on the stack with a close that does nothing, so
 // Escape never reaches a tool mode or dialog behind it.

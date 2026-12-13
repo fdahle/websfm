@@ -6,8 +6,7 @@ import { filmFormatStatus, scanWidthPx } from '../../core/sfm/filmFormat.js'
 import { DISTORTION_MODELS, DISTORTION_COEFFS, coeffsForModel, isFisheyeModel } from '../../core/sfm/distortion.js'
 import GlossaryTerm from '../glossary/GlossaryTerm.vue'
 import { parseRows, sniffDelimiter } from '../../core/io/gcp.js'
-import { t } from '../../composables/useI18n.js'
-import { CATALOGS } from '../../core/i18n/index.js'
+import { t, tOr } from '../../composables/useI18n.js'
 
 // Editable table of sensors (shared intrinsics). In 'initial' mode the numeric
 // cells are editable inputs (the source of truth); in 'estimated' mode they show
@@ -315,7 +314,7 @@ function applySuggestion(s) {
 function suggestionTitle(s) {
   const sug = suggestionFor(s)
   const key = `sensorTable.filmName.w${sug.widthMm}`
-  const name = CATALOGS.en[key] ? t(key) : sug.label
+  const name = tOr(key, sug.label)
   return t('sensorTable.suggestTip', { w: sug.widthMm, name, gap: sug.gapPct })
 }
 
@@ -399,7 +398,7 @@ const coeffTitle = (s, key) => {
   return COEFF_KEYS.has(key) && isFisheyeModel(s.distortionModel) ? t('sensorTable.fisheyeTerm') : ''
 }
 // A lens model's name in the user's language, where the catalogue has it.
-const modelName = (m) => (CATALOGS.en[`sensorTable.model.${m.id}`] ? t(`sensorTable.model.${m.id}`) : m.label)
+const modelName = (m) => tOr(`sensorTable.model.${m.id}`, m.label)
 const modelLabel = (s) => {
   const m = DISTORTION_MODELS.find((x) => x.id === (s.distortionModel || 'pinhole'))
   return m ? modelName(m) : '—'

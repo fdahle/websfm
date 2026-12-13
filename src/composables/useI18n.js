@@ -1,6 +1,6 @@
 import { prefGet, prefSet } from '../utils/localPrefs.js'
 import { ref } from 'vue'
-import { FALLBACK, LANGUAGES, msg, render, renderAll, renderRich } from '../core/i18n/index.js'
+import { CATALOGS, FALLBACK, LANGUAGES, msg, render, renderAll, renderRich } from '../core/i18n/index.js'
 
 // The UI language, for this browser: the one chosen (Settings ▸ General ▸ Language, or
 // the console's `lang`), else the first of the browser's languages WebSfM has in full (not a
@@ -39,6 +39,9 @@ export function setLanguage(id) {
 }
 
 export const t = (key, params) => render(msg(key, params), locale.value)
+// A name looked up by id in a catalogue (a lens model, a workflow block), or the core
+// table's own English where the catalogue has no entry for it yet.
+export const tOr = (key, fallback, params) => (key in CATALOGS[FALLBACK] ? t(key, params) : fallback)
 // The UI language as a locale for toLocaleString / toLocaleDateString: numbers and dates
 // on screen follow the app's language, not the operating system's.
 export const uiLocale = () => locale.value
