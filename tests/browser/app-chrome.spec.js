@@ -260,7 +260,10 @@ test('Project Settings changes the capture type, and the project keeps it', asyn
     .poll(() =>
       page.evaluate(async () => {
         const { readIndex, readProject } = await import('/src/utils/opfs.js')
-        return (await readProject((await readIndex()).lastOpenedId))?.sceneType
+        // Read outside the store's lock: in WebKit a read during the index's write can
+        // find no file for a moment, so a null index is "not yet", and the poll goes on.
+        const id = (await readIndex())?.lastOpenedId
+        return id ? (await readProject(id))?.sceneType : null
       }),
     )
     .toBe('object')
