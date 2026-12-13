@@ -12,7 +12,7 @@ import { analysisTimes, intervalTimes, relativeSharpness, selectKeyframes } from
 import { openVideoSource, analyzeVideo } from '../../../utils/videoSource.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import { useLog } from '../../../composables/useLog.js'
-import { t } from '../../../composables/useI18n.js'
+import { t, txError } from '../../../composables/useI18n.js'
 
 // Import ▸ Video: choose which frames of a video become images. The video is opened
 // here to read its size, length and frame rate; the automatic mode also scans it
@@ -82,7 +82,7 @@ async function analyse() {
       logAnalysis(result, step, ((performance.now() - t0) / 1000).toFixed(1), fast, lost)
     }
   } catch (err) {
-    analysisError.value = err?.message ?? String(err)
+    analysisError.value = txError(err)
   } finally {
     analysing.value = false
   }
@@ -103,7 +103,7 @@ onMounted(async () => {
     )
     if (settings.value.mode === 'auto') analyse()
   } catch (err) {
-    openError.value = err?.message ?? String(err)
+    openError.value = txError(err)
     log(`Video import: ${props.file.name} — ${openError.value}`, 'error', 'Import')
   }
 })

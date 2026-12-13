@@ -17,7 +17,7 @@ import {
 import { crsInfo, ensureProjection, isGeographic, transform } from '../../../core/crs.js'
 import { fetchCopernicusDemAround } from '../../../composables/useCopernicusDem.js'
 import { useLog } from '../../../composables/useLog.js'
-import { t, tx } from '../../../composables/useI18n.js'
+import { t, tx, txError } from '../../../composables/useI18n.js'
 
 // Georeference (Reconstruct ▸ Georeference…): adjust the reconstruction with GCPs, hold
 // it to a reference DEM (F13: both re-run the reconstruction through the Reconstruct
@@ -105,7 +105,7 @@ async function fetchCopDem() {
     const meta = await fetchCopernicusDemAround(lonLats, 'camera positions', { onLog: log })
     referenceId.value = meta.id
   } catch (err) {
-    fetchError.value = err.message
+    fetchError.value = txError(err)
   } finally {
     fetching.value = false
   }

@@ -32,6 +32,8 @@ import { extractVideoFrames } from '../utils/videoSource.js'
 import { useLog } from './useLog.js'
 import { showToast } from './useToasts.js'
 import { pluralize } from '../core/textFormat.js'
+import { render } from '../core/i18n/index.js'
+import { txError } from './useI18n.js'
 
 // The dropped/picked-file import funnel, lifted out of App.vue. It drives the
 // import-related modals (all state lives in useModalsStore, pulled in here) and
@@ -93,10 +95,15 @@ export function useImportRouting({
 
   // A file that cannot even be read: log it and tell the user, the same way every
   // other failed import does — the console alone is invisible to them.
+  // `what`: an id of toast.read (importFile, gpkg, video …); the log names it in English.
   function readFailed(what, file, err) {
-    const detail = `${file?.name ? `${file.name}: ` : ''}${err?.message ?? err}`
-    log(`Could not read ${what} — ${detail}`, 'error', 'Import')
-    showToast(`Could not read ${what}`, { detail, kind: 'error', ms: 6000 })
+    const name = file?.name ? `${file.name}: ` : ''
+    log(`Could not read ${render(msg(`toast.read.${what}`))} — ${name}${err?.message ?? err}`, 'error', 'Import')
+    showToast(msg('toast.readFailed', { what: msg(`toast.read.${what}`) }), {
+      detail: `${name}${txError(err)}`,
+      kind: 'error',
+      ms: 6000,
+    })
   }
 
   // Text files past this size are routed by their head (see openDroppedImport).
@@ -119,7 +126,7 @@ export function useImportRouting({
     try {
       text = await file.text()
     } catch (err) {
-      readFailed('the import file', file, err)
+      readFailed('importFile', file, err)
       return
     }
 
@@ -245,7 +252,7 @@ export function useImportRouting({
         log(`${label}: pick the coordinate system of its coordinates in the import dialog`, 'warn', 'Import')
       routeFeatures(classifyFeatures(read.features, read.crs), parts.base)
     } catch (err) {
-      readFailed(kind === 'gpkg' ? 'the GeoPackage' : 'the shapefile', file, err)
+      readFailed(kind === 'gpkg' ? 'gpkg' : 'shapefile', file, err)
     }
     return true
   }
@@ -313,7 +320,7 @@ export function useImportRouting({
     try {
       text = await file.text()
     } catch (err) {
-      readFailed('the dropped file', file, err)
+      readFailed('dropped', file, err)
       return
     }
     routeImport(file, detectFileKind(text, file.name).kind)
@@ -544,7 +551,7 @@ export function useImportRouting({
         shouldCancel: () => !!progress?.aborted?.value,
       })
     } catch (err) {
-      readFailed('the video', file, err)
+      readFailed('video', file, err)
     } finally {
       await progress?.close(!!result && !result.cancelled)
     }
@@ -556,8 +563,8 @@ export function useImportRouting({
       'Import',
     )
     if (result.added) {
-      showToast(`Added ${result.added} frame${result.added === 1 ? '' : 's'} from ${file.name}`, {
-        detail: 'Match Features starts on Sequential pairing for video frames.',
+      showToast(msg('toast.framesAdded', { n: result.added, file: file.name }), {
+        detail: msg('toast.framesDetail'),
       })
     }
   }
@@ -659,7 +666,7 @@ export function useImportRouting({
         for (const f of files) if (isColmapFile(f.name)) add(f.name, await f.arrayBuffer())
       }
     } catch (err) {
-      readFailed('the COLMAP model', null, err)
+      readFailed('colmap', null, err)
       return
     }
     if (importColmap(model)) activateTab('viewer')
@@ -674,7 +681,7 @@ export function useImportRouting({
     try {
       text = await file.text()
     } catch (err) {
-      readFailed('the fiducial file', file, err)
+      readFailed('fiducial', file, err)
       return
     }
     const { rows, layout } = parseFiducialObs(text)
@@ -693,7 +700,7 @@ export function useImportRouting({
     try {
       text = await file.text()
     } catch (err) {
-      readFailed('the fiducial file', file, err)
+      readFailed('fiducial', file, err)
       return
     }
     const { groups } = parseFiducialMarks(text)
@@ -778,7 +785,7 @@ export function useImportRouting({
     try {
       text = await file.text()
     } catch (err) {
-      readFailed('the camera file', file, err)
+      readFailed('camera', file, err)
       return
     }
     cameraImportText.value = text
@@ -806,7 +813,7 @@ export function useImportRouting({
     try {
       doc = readMetashapeXml(await file.text())
     } catch (err) {
-      readFailed('the Metashape file', file, err)
+      readFailed('metashape', file, err)
       return
     }
     metashapeImportData.value = { fileName: file.name, doc }

@@ -9,7 +9,7 @@ import { FOLDER_BROWSERS, isFolderProject } from '../../../core/io/folderProject
 import { msg } from '../../../core/i18n/index.js'
 import * as opfs from '../../../utils/opfs.js'
 import { confirmDialog } from '../../../composables/useConfirmations.js'
-import { useI18n } from '../../../composables/useI18n.js'
+import { useI18n, txError } from '../../../composables/useI18n.js'
 import { version as appVersion } from '../../../../package.json'
 
 const props = defineProps({
@@ -80,7 +80,7 @@ const SECTION_KEYS = {
   'project': 'project',
 }
 const sectionLabel = (id) => (SECTION_KEYS[id] ? t(`projectSettings.storage.section.${SECTION_KEYS[id]}`) : id)
-const errorText = (err) => String(err?.message ?? err)
+const errorText = (err) => txError(err)
 
 async function measure() {
   measuring.value = true

@@ -13,7 +13,7 @@ import { planSensorImport } from '../../../core/io/sensor.js'
 import { makeNameResolver } from '../../../core/io/nameMatch.js'
 import { isVerticalDatum } from '../../../core/verticalDatum.js'
 import { msg } from '../../../core/i18n/msg.js'
-import { t, tx } from '../../../composables/useI18n.js'
+import { t, tx, txError } from '../../../composables/useI18n.js'
 
 const props = defineProps({
   data: { type: Object, required: true }, // { fileName, doc, project? } (composables/metashapeProjectFiles.js)
@@ -57,7 +57,7 @@ watch(
       const p = await planMetashapeImport(c, crs)
       if (c === chunk.value) plan.value = p
     } catch (err) {
-      failed.value = err?.message ?? String(err)
+      failed.value = txError(err)
     }
   },
   { immediate: true },

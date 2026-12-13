@@ -17,6 +17,7 @@ import {
   readPointCloudDoc,
   readPsxChunk,
 } from '../core/io/metashapeProject.js'
+import { msg, userError } from '../core/i18n/msg.js'
 
 const dec = new TextDecoder()
 const dirOf = (path) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '')
@@ -92,8 +93,7 @@ async function readPsx(files) {
     return m.has('doc.xml') ? dec.decode(m.get('doc.xml')) : null
   }
   const projectXml = await docOf('project.zip')
-  if (!projectXml)
-    throw new Error(`${base}project.zip is missing: pick the folder that holds the .psx and its .files folder`)
+  if (!projectXml) throw userError(msg('error.metashape.zipMissing', { base }))
   const chunkPaths = psxChunkPaths(projectXml)
   const chunks = [],
     assets = [],
@@ -145,6 +145,6 @@ export async function readMetashapeProject(files) {
   // A picked folder is the .psx's, even when a .psz copy sits beside it.
   if (list.some((f) => /\.psx$/i.test(f.name))) return readPsx(list)
   const psz = list.find((f) => /\.psz$/i.test(f.name))
-  if (!psz) throw new Error('Pick a .psz file, or the folder that holds a .psx and its .files folder')
+  if (!psz) throw userError(msg('error.metashape.pickPsz'))
   return readPsz(psz)
 }

@@ -33,6 +33,7 @@ import { useGuideStore } from '../stores/useGuideStore.js'
 import { preloadDialogSettings } from './useDialogSettings.js'
 import { releaseIdleWorkers } from '../workers/computeClient.js'
 import { startupChoice } from '../core/startupMemory.js'
+import { render } from '../core/i18n/index.js'
 
 // Everything that opens, creates, switches, moves, saves or deletes a project,
 // lifted out of App.vue. Owns the blocking load overlay (`projectLoading` +
@@ -127,10 +128,20 @@ export function useProjectLifecycle({
   // tearing that project down underneath it would land the result in the next one.
   // The progress overlay already blocks the UI, so this is the backstop for any
   // path that gets past it (keyboard, a workflow between stages).
+  // `action`: an id of toast.action (open, create, move …); the log names it in English.
   function refuseWhileBusy(action) {
     if (!isBusy()) return false
-    log(`${action}: not while a computation is running — cancel it or wait for it to finish`, 'warn', 'Project')
-    showToast(`Can't ${action.toLowerCase()} now`, { detail: 'A computation is running.', kind: 'error', ms: 5000 })
+    const label = render(msg(`toast.action.${action}`))
+    log(
+      `${label.charAt(0).toUpperCase()}${label.slice(1)}: not while a computation is running — cancel it or wait for it to finish`,
+      'warn',
+      'Project',
+    )
+    showToast(msg('toast.busy', { action: msg(`toast.action.${action}`) }), {
+      detail: msg('toast.busyDetail'),
+      kind: 'error',
+      ms: 5000,
+    })
     return true
   }
 
@@ -218,7 +229,7 @@ export function useProjectLifecycle({
     }
   }
   async function openProjectNow(id) {
-    if (refuseWhileBusy('Open project')) return false
+    if (refuseWhileBusy('open')) return false
     const loadStarted = performance.now()
     if (!(await flushBeforeLeaving('Open project'))) return false
     // A folder-backed project has to be reachable before anything reads it: the
@@ -232,7 +243,7 @@ export function useProjectLifecycle({
     } catch (err) {
       const detail = String(err?.message ?? err)
       log(`Could not prepare project: ${detail}`, 'error', 'Project')
-      showToast('Could not open project', { detail, kind: 'error', ms: 6000 })
+      showToast(msg('toast.openFailed'), { detail, kind: 'error', ms: 6000 })
       return false
     }
     if (plan.action !== 'open') {
@@ -248,13 +259,13 @@ export function useProjectLifecycle({
     } catch (err) {
       const detail = String(err?.message ?? err)
       log(`Could not open project: ${detail}`, 'error', 'Project')
-      showToast('Could not open project', { detail, kind: 'error', ms: 6000 })
+      showToast(msg('toast.openFailed'), { detail, kind: 'error', ms: 6000 })
       return false
     }
     if (!projectData) {
       log('Could not open project: project.json is missing or unreadable', 'error', 'Project')
-      showToast('Could not open project', {
-        detail: 'project.json is missing or unreadable',
+      showToast(msg('toast.openFailed'), {
+        detail: msg('toast.noProjectJson'),
         kind: 'error',
         ms: 6000,
       })
@@ -366,7 +377,7 @@ export function useProjectLifecycle({
 
   // ── New project ─────────────────────────────────────────────────────────────
   async function handleCreateProject({ name, sceneType, crs, dirHandle = null }) {
-    if (refuseWhileBusy('Create project')) return
+    if (refuseWhileBusy('create')) return
     newProjectOpen.value = false
     if (!(await flushBeforeLeaving('Create project'))) return
     return withLoadingOverlay(msg('loading.creating'), async () => {
@@ -382,7 +393,7 @@ export function useProjectLifecycle({
         } catch (err) {
           const detail = String(err?.message ?? err)
           log(`Could not create project: ${detail}`, 'error', 'Project')
-          showToast('Could not create project', { detail, kind: 'error', ms: 6000 })
+          showToast(msg('toast.createFailed'), { detail, kind: 'error', ms: 6000 })
           // The reopened dialog is a fresh mount: hand it what was typed (newProjectDraft.js).
           rememberNewProjectDraft({ name, sceneType, crs, dirHandle })
           newProjectCanCancel.value = !!currentProjectId.value
@@ -424,7 +435,7 @@ export function useProjectLifecycle({
         return
       }
       log(`Could not create project in folder: ${res.error}`, 'error', 'Project')
-      showToast('Could not use that folder', { detail: res.error, kind: 'error', ms: 6000 })
+      showToast(msg('toast.folderFailed'), { detail: res.error, kind: 'error', ms: 6000 })
       rememberNewProjectDraft({ name, sceneType, crs, dirHandle })
       newProjectCanCancel.value = !!currentProjectId.value
       newProjectOpen.value = true
@@ -436,7 +447,7 @@ export function useProjectLifecycle({
   // behind; then create the project, import the images as a drop would, and open
   // the example's walkthrough in the guide.
   async function openExample(id) {
-    if (refuseWhileBusy('Open example')) return
+    if (refuseWhileBusy('example')) return
     const example = EXAMPLES[id]
     projectPickerOpen.value = false
     newProjectOpen.value = false
@@ -457,7 +468,7 @@ export function useProjectLifecycle({
     } catch (err) {
       const detail = String(err?.message ?? err)
       log(`Could not download the example: ${detail}`, 'error', 'Project')
-      showToast('Could not download the example', { detail, kind: 'error', ms: 8000 })
+      showToast(msg('toast.exampleFailed'), { detail, kind: 'error', ms: 8000 })
       // Back to where the user came from, never to an empty, project-less app.
       if (!currentProjectId.value) {
         if (projects.value.length) projectPickerOpen.value = true
@@ -561,7 +572,7 @@ export function useProjectLifecycle({
     const res = await adoptFolderProject(dirHandle)
     if (!res.ok) {
       log(`Opening the project folder failed: ${res.error}`, 'error', 'Project')
-      showToast('Not a project folder', { detail: res.error, kind: 'error', ms: 6000 })
+      showToast(msg('toast.notProject'), { detail: res.error, kind: 'error', ms: 6000 })
       return
     }
     projectPickerOpen.value = false
@@ -612,16 +623,16 @@ export function useProjectLifecycle({
     }
     if (res.ok) {
       log(`Project moved to folder "${dirHandle.name}" (${res.files} files)`, 'info', 'Project')
-      showToast('Project moved to folder', { detail: dirHandle.name })
+      showToast(msg('toast.moved'), { detail: dirHandle.name })
     } else if (!res.needsConfirm) {
       log(`Move to folder failed: ${res.error}`, 'error', 'Project')
-      showToast('Could not move project', { detail: res.error, kind: 'error', ms: 6000 })
+      showToast(msg('toast.moveFailed'), { detail: res.error, kind: 'error', ms: 6000 })
     }
     return res.ok
   }
 
   async function moveCurrentProjectToFolder(id = currentProjectId.value) {
-    if (!id || refuseWhileBusy('Move project')) return false
+    if (!id || refuseWhileBusy('move')) return false
     // Failed writes do not stop a move (a full browser storage is the reason to move):
     // the copy holds what was saved, and reopenMoved retries the rest in the folder.
     await flushProjectWork().catch(() => {})
@@ -688,7 +699,7 @@ export function useProjectLifecycle({
   // holds). The open project stays open; the copy is in the project list.
   async function duplicateProjectById(id) {
     const entry = projects.value.find((p) => p.id === id)
-    if (!entry || refuseWhileBusy('Duplicate project')) return
+    if (!entry || refuseWhileBusy('duplicate')) return
     if (id === currentProjectId.value && !(await flushBeforeLeaving('Duplicate project'))) return
     const dirHandle = isFolderProject(entry) ? await pickDirectory() : null
     if (isFolderProject(entry) && !dirHandle) return
@@ -715,10 +726,10 @@ export function useProjectLifecycle({
     }
     if (res.ok) {
       log(`Project "${entry.name}" duplicated as "${res.name}" (${res.files} files)`, 'info', 'Project')
-      showToast('Project duplicated', { detail: `"${res.name}" is in the project list` })
+      showToast(msg('toast.duplicated'), { detail: msg('toast.duplicatedDetail', { name: res.name }) })
     } else if (!res.needsConfirm) {
       log(`Duplicate project failed: ${res.error}`, 'error', 'Project')
-      showToast('Could not duplicate the project', { detail: res.error, kind: 'error', ms: 6000 })
+      showToast(msg('toast.duplicateFailed'), { detail: res.error, kind: 'error', ms: 6000 })
     }
   }
 
@@ -783,7 +794,7 @@ export function useProjectLifecycle({
   })
 
   async function moveCurrentProjectToBrowser(id = currentProjectId.value) {
-    if (!id || refuseWhileBusy('Move project')) return
+    if (!id || refuseWhileBusy('move')) return
     if (!(await flushBeforeLeaving('Move project'))) return
     if (
       !(await confirmDialog({
@@ -801,10 +812,10 @@ export function useProjectLifecycle({
       if (res.ok) {
         moved = true
         log(`Project moved into browser storage (${res.files} files)`, 'info', 'Project')
-        showToast('Project moved into browser storage')
+        showToast(msg('toast.movedToBrowser'))
       } else {
         log(`Move into browser storage failed: ${res.error}`, 'error', 'Project')
-        showToast('Could not move project', { detail: res.error, kind: 'error', ms: 6000 })
+        showToast(msg('toast.moveFailed'), { detail: res.error, kind: 'error', ms: 6000 })
       }
     })
     if (moved) await reopenMoved(id)
@@ -823,11 +834,11 @@ export function useProjectLifecycle({
       await flushProjectWork()
       const res = await exportProject(id, { includeDerived, onLog: (m, l, c) => log(m, l, c ?? 'Export') })
       if (res?.cancelled) return
-      showToast('Project file written', { detail: `${res.fileName} · ${formatBytes(res.archiveBytes)}` })
+      showToast(msg('toast.fileWritten'), { detail: `${res.fileName} · ${formatBytes(res.archiveBytes)}` })
     } catch (err) {
       const detail = String(err?.message ?? err)
       log(`Export project file failed: ${detail}`, 'error', 'Project')
-      showToast('Could not export the project file', { detail, kind: 'error', ms: 6000 })
+      showToast(msg('toast.exportFileFailed'), { detail, kind: 'error', ms: 6000 })
     }
   }
 
@@ -862,7 +873,7 @@ export function useProjectLifecycle({
         }))
       )
         return dirHandle
-      if (!verdict.needsConfirm) showToast('Pick another folder', { detail: verdict.error, kind: 'error', ms: 6000 })
+      if (!verdict.needsConfirm) showToast(msg('toast.pickAnother'), { detail: verdict.error, kind: 'error', ms: 6000 })
     }
   }
 
@@ -870,7 +881,7 @@ export function useProjectLifecycle({
   // one. Importing then switching is therefore non-destructive, so it needs no
   // confirmation: the current project is untouched and still in the picker.
   async function importProjectFile(file) {
-    if (!file || refuseWhileBusy('Open project file')) return
+    if (!file || refuseWhileBusy('openFile')) return
     const dirHandle = await pickProjectFilePlace(file)
     if (dirHandle === null) return
     if (!(await flushBeforeLeaving('Open project file'))) return
@@ -884,14 +895,14 @@ export function useProjectLifecycle({
       } catch (err) {
         const detail = String(err?.message ?? err)
         log(`Open project file failed: ${detail}`, 'error', 'Project')
-        showToast('Could not open project file', { detail, kind: 'error', ms: 6000 })
+        showToast(msg('toast.openFileFailed'), { detail, kind: 'error', ms: 6000 })
         return null
       }
     })
     if (!id) return
     projectPickerOpen.value = false
     // Only when it opened: a failed open has shown its own error.
-    if (await openProject(id)) showToast('Project opened', { detail: currentProjectName.value || '' })
+    if (await openProject(id)) showToast(msg('toast.opened'), { detail: currentProjectName.value || '' })
   }
 
   function onProjectFilePick(event) {
@@ -1036,7 +1047,7 @@ export function useProjectLifecycle({
   }
 
   async function handleDeleteProject(id) {
-    if (refuseWhileBusy('Delete project')) return
+    if (refuseWhileBusy('delete')) return
     // A failed save of the open project does not stop a delete: that project's
     // "Unsaved changes" card stays, and a deleted project's changes go with it.
     await flushProjectWork().catch(() => {})
@@ -1047,7 +1058,7 @@ export function useProjectLifecycle({
     } catch (err) {
       const detail = String(err?.message ?? err)
       log(`Deleting the project failed: ${detail}`, 'error', 'Project')
-      showToast('Could not delete the project', { detail, kind: 'error', ms: 6000 })
+      showToast(msg('toast.deleteFailed'), { detail, kind: 'error', ms: 6000 })
       return
     }
 

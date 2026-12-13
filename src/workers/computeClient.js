@@ -11,6 +11,7 @@
 import { prefGet } from '../utils/localPrefs.js'
 import { isLearnedDetector } from '../core/features/learnedDetectors.js'
 import { transferList as postableTransfer } from '../core/bigArray.js'
+import { userError } from '../core/i18n/msg.js'
 
 // One worker per core (minus one for the UI thread), capped so we don't spawn a
 // pile of workers that each load their own wasm copy on first use.
@@ -52,7 +53,7 @@ function handleMessage(e) {
     roundTripMs: performance.now() - entry.started,
   })
   if (ok) entry.resolve(result)
-  else entry.reject(new Error(error))
+  else entry.reject(e.data.errorMsg ? userError(e.data.errorMsg) : new Error(error))
   if (fatal) retireWorker(entry.worker, error)
 }
 

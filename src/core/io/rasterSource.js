@@ -20,6 +20,7 @@
 
 import { sampleRaster, cellValue, worldToPixel, pixelToWorld, rasterBounds } from './rasterSample.js'
 import { demRenderOptions } from '../products/productStyle.js'
+import { msg, userError } from '../i18n/msg.js'
 
 // One descriptor for both raster shapes: an imported raster carries a full
 // `geoTransform`; a computed DEM/ortho carries { originX, originY, gsd } on a
@@ -155,7 +156,7 @@ export function createFlatRasterSource(meta, data, { rgba = null, previewDataUrl
     // `options.bands` (0-based) asks a window-reading source for more than band 0.
     readWindow({ col = 0, row = 0, width = meta.width, height = meta.height } = {}, _level = 0, options = {}) {
       if (readRawWindow) return readRawWindow({ col, row, width, height }, _level, options)
-      if (!data) throw new Error('Raw raster pixels are unavailable; re-import the original raster')
+      if (!data) throw userError(msg('error.rawRasterUnavailable'))
       const c0 = Math.max(0, Math.floor(col))
       const r0 = Math.max(0, Math.floor(row))
       const w = Math.min(meta.width - c0, Math.ceil(width))

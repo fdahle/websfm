@@ -47,6 +47,8 @@ export const tOr = (key, fallback, params) => (key in CATALOGS[FALLBACK] ? t(key
 export const uiLocale = () => locale.value
 export const tx = (m) => render(m, locale.value)
 export const txAll = (obj) => renderAll(obj, locale.value)
+/** An error for the screen: a userError's message in the user's language, else its text. */
+export const txError = (err) => (err?.msg ? tx(err.msg) : String(err?.message ?? err))
 export const txRich = (m, extraTags) => renderRich(m, locale.value, undefined, extraTags)
 
 export function useI18n() {

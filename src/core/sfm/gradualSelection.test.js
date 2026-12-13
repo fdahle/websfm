@@ -93,9 +93,9 @@ it('refuses unsupported cameras and solver regressions without mutating the orig
   await expect(refineSparseSelection(cameras, points(), { metric: 'error', threshold: 3 }, solver)).rejects.toThrow(
     'increased',
   )
-  await expect(refineSparseSelection(cameras, points(), { metric: 'track', threshold: 3 }, solver)).rejects.toThrow(
-    'six points',
-  )
+  await expect(
+    refineSparseSelection(cameras, points(), { metric: 'track', threshold: 3 }, solver),
+  ).rejects.toMatchObject({ msg: { key: 'error.selection.sixPoints' } })
 })
 it('refuses deletion of the only bridge between otherwise supported camera groups', async () => {
   const cams = new Map([...cameras, ['c', cameras.get('a')], ['d', cameras.get('b')]])
@@ -128,7 +128,7 @@ it('refuses deletion of the only bridge between otherwise supported camera group
       { metric: 'error', threshold: 3 },
       solver,
     ),
-  ).rejects.toThrow('disconnect')
+  ).rejects.toMatchObject({ msg: { key: 'error.selection.disconnect' } })
   expect(solver).not.toHaveBeenCalled()
 })
 it('holds the refinement to GCP anchors and camera priors (survey frame = 2×SfM + offset)', async () => {
@@ -253,7 +253,7 @@ it('anchorSparseModel holds every camera of a finished model to its control, eve
   expect(solver.mock.calls[0][4].refineIntrinsics).toBe('none')
   expect(result.points).toHaveLength(9)
   // Nothing to hold it to: refused, the model unchanged.
-  await expect(anchorSparseModel(cams, pts, solver, {})).rejects.toThrow(/No GCPs or camera positions/)
+  await expect(anchorSparseModel(cams, pts, solver, {})).rejects.toMatchObject({ msg: { key: 'error.model.noAnchor' } })
 })
 
 it('optimizeCameras frees focal per sensor, keeps every point and pins the pinhole invariant', async () => {

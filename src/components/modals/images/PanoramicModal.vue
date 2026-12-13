@@ -13,7 +13,7 @@ import SettingsField from '../ui/SettingsField.vue'
 import { panoramicEffects } from '../../../core/stepEffects/panoramic.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import { showToast } from '../../../composables/useToasts.js'
-import { t } from '../../../composables/useI18n.js'
+import { t, txError } from '../../../composables/useI18n.js'
 
 // Tools ▸ Images ▾ ▸ Split panoramic strips (plan-satellite ▸ group 2): every scan of a
 // panoramic (optical-bar) sensor cut into segments, each an exact pinhole image of the
@@ -108,7 +108,7 @@ async function run() {
       })
     }
   } catch (err) {
-    showToast(t('panoramic.toast.failed'), { detail: err?.message ?? String(err), kind: 'error', ms: 6000 })
+    showToast(t('panoramic.toast.failed'), { detail: txError(err), kind: 'error', ms: 6000 })
   } finally {
     busy.value = false
   }

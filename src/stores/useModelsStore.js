@@ -5,6 +5,7 @@ import { modelBytesProblem, badModelError } from '../core/models/modelCache.js'
 import { isModelCached } from '../utils/modelCache.js'
 import { useLog } from '../composables/useLog.js'
 import { showToast } from '../composables/useToasts.js'
+import { msg } from '../core/i18n/msg.js'
 
 // Main-thread owner of the on-demand model download flow.
 //
@@ -168,7 +169,7 @@ export const useModelsStore = defineStore('models', () => {
         errorMsg.value = String(err?.message ?? err)
         log(`Model download failed: ${errorMsg.value}`, 'error', 'Models')
         // The dialog closes with the request: the toast is what the user sees.
-        showToast('Model download failed', { detail: errorMsg.value, kind: 'error', ms: 8000 })
+        showToast(msg('toast.modelFailed'), { detail: errorMsg.value, kind: 'error', ms: 8000 })
         return false
       } finally {
         downloading.value = false

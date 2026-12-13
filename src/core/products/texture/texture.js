@@ -27,6 +27,7 @@ import { bakeOrder, bakeViews, fillFlat, pageTarget, applyGains } from './bake.j
 import { levelSeams } from './seamLevel.js'
 import { pluralize } from '../../textFormat.js'
 import { NMAD_K } from '../../constants.js'
+import { msg, userError } from '../../i18n/msg.js'
 
 const MIN_SCALE = 1 / 64
 
@@ -76,7 +77,7 @@ export function textureBegin(mesh, views, opts = {}, hooks = {}) {
   const o = { ...TEXTURE_TUNING, ...TEXTURE_DEFAULTS, ...opts }
   const log = (m, level = 'info') => hooks.onLog?.(m, level)
   const progress = (f, stage) => hooks.onProgress?.(f, stage)
-  if (!views.length) throw new Error('No registered cameras to texture from')
+  if (!views.length) throw userError(msg('error.texture.noCameras'))
   if (views.length >= 0xffff) throw new Error(`Too many views (${views.length}); the limit is 65,534`)
   mesh = weldIfOpen(mesh, o.weldOpenShare, log)
   return { o, log, progress, views, mesh, geom: meshGeometry(mesh.pos, mesh.idx) }
@@ -91,7 +92,7 @@ export function textureLayout(run, cand) {
   const F = geom.nFaces
   let seenFaces = 0
   for (let f = 0; f < F; f++) if (cand.count[f]) seenFaces++
-  if (!seenFaces) throw new Error('No registered photo sees this mesh: is it in the model frame of the cameras?')
+  if (!seenFaces) throw userError(msg('error.texture.unseen'))
   log(
     `Texture: ${seenFaces.toLocaleString('en')} of ${F.toLocaleString('en')} faces seen by at least one of ${views.length} views` +
       ` (z-buffer ≤ ${o.bufferSide} px, faces within ${Math.round((Math.acos(o.minCos) * 180) / Math.PI)}° of facing)` +

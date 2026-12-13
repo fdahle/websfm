@@ -1,6 +1,6 @@
 <script setup>
 import { shiftRange } from '../../../core/verticalDatum.js'
-import { t, tx, uiLocale } from '../../../composables/useI18n.js'
+import { t, tx, uiLocale, txError } from '../../../composables/useI18n.js'
 import { ref, computed, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useModalsStore } from '../../../stores/useModalsStore.js'
@@ -54,7 +54,7 @@ async function run() {
     })
     if (seq === runSeq) result.value = cmp
   } catch (err) {
-    if (seq === runSeq) error.value = err?.message ?? String(err)
+    if (seq === runSeq) error.value = txError(err)
   } finally {
     if (seq === runSeq) loading.value = false
   }

@@ -8,7 +8,7 @@ import { reseauLattice, pairReseauHalves } from '../../../core/sfm/reseauDetect.
 import FieldHelp from '../../guide/FieldHelp.vue'
 import ModalShell from '../ui/ModalShell.vue'
 import { showToast } from '../../../composables/useToasts.js'
-import { t } from '../../../composables/useI18n.js'
+import { t, txError } from '../../../composables/useI18n.js'
 import I18nText from '../../I18nText.vue'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 
@@ -108,7 +108,7 @@ async function run() {
       })
     }
   } catch (err) {
-    showToast(t('reseau.toast.failed'), { detail: err?.message ?? String(err), kind: 'error', ms: 6000 })
+    showToast(t('reseau.toast.failed'), { detail: txError(err), kind: 'error', ms: 6000 })
   } finally {
     busy.value = false
   }
@@ -143,7 +143,7 @@ async function runHalves() {
       })
     }
   } catch (err) {
-    showToast(t('reseau.toast.stitchFailed'), { detail: err?.message ?? String(err), kind: 'error', ms: 6000 })
+    showToast(t('reseau.toast.stitchFailed'), { detail: txError(err), kind: 'error', ms: 6000 })
   } finally {
     busy.value = false
   }

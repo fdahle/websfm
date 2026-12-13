@@ -17,7 +17,7 @@ import ModalShell from '../ui/ModalShell.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import { makeBasemapLayer } from '../../viewers/map/mapBasemaps.js'
 import { useMapSettings } from '../../../composables/useMapSettings.js'
-import { useI18n } from '../../../composables/useI18n.js'
+import { useI18n, txError } from '../../../composables/useI18n.js'
 import {
   parseLatLon,
   boxAround,
@@ -130,7 +130,7 @@ async function find() {
     if (places.value.length) goTo(places.value[0])
     else findNote.value = t('areaMap.find.none', { query: q })
   } catch (err) {
-    findNote.value = t('areaMap.find.failed', { why: err?.message || String(err) })
+    findNote.value = t('areaMap.find.failed', { why: txError(err) })
   } finally {
     finding.value = false
   }

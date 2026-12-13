@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { showToast } from './useToasts.js'
+import { msg } from '../core/i18n/msg.js'
 
 // Service-worker registration and the "new version available" state.
 //
@@ -127,7 +128,7 @@ export async function registerServiceWorker() {
       // Replaces the plugin's unconditional reload when the new worker takes control.
       onNeedReload: app.onNeedReload,
       onOfflineReady() {
-        showToast('WebSfM is ready to work offline', { ms: 5000 })
+        showToast(msg('toast.offline'), { ms: 5000 })
       },
       onRegisteredSW(_url, registration) {
         if (registration)

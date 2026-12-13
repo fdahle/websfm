@@ -1,0 +1,53 @@
+// Errors the user can act on (userError, core/i18n/msg.js): what is missing and what to
+// do. Errors that only describe a file or an internal limit stay English, like the logs.
+export default {
+  chooseFilmSensor: 'Choose a film sensor',
+  setScanPitch: 'Sensor {sensor}: set the scan pixel size (mm/px) first',
+  setFocalMm: 'Sensor {sensor}: set the focal length in mm first',
+  rasterUnavailable: 'The pixel data of "{name}" is unavailable: import it again',
+  rawRasterUnavailable: 'The raw pixels of this raster are unavailable: import the original raster again',
+  demNoGrid: '{label}: could not rasterise the cloud (needs a denser cloud or a smaller GSD)',
+  orthoNoPlane: 'Orthophoto: could not fit a plane (needs at least three spread points)',
+  findGcps: {
+    needsWeights: '{detector} and its LightGlue weights are needed for the coarse look',
+    needsOrthoRaster: 'Build an orthophoto and choose a reference raster first',
+    needsOrthoDem: 'Build an orthophoto and choose a reference DEM first',
+    refUnavailable: 'The original reference raster is unavailable: import it again',
+    terrainProjected: 'Terrain matching needs a reference DEM in a projected (metric) CRS',
+  },
+  demLayerCrs: 'Limiting the comparison to a layer needs a DEM in a CRS',
+  coreg: {
+    needsDems: 'Co-register DEM needs a DEM and a reference DEM',
+    rebuild: '{label}: the DEM was built before the georeference last changed; rebuild it first',
+  },
+  metashape: {
+    zipMissing: '{base}project.zip is missing: pick the folder that holds the .psx and its .files folder',
+    pickPsz: 'Pick a .psz file, or the folder that holds a .psx and its .files folder',
+  },
+  texture: {
+    noCameras: 'No registered cameras to texture from',
+    unseen: 'No registered photo sees this mesh: is it in the model frame of the cameras?',
+  },
+  selection: {
+    fewObs: 'The selection would leave a camera with fewer than six observations',
+    disconnect: 'The selection would disconnect the camera network',
+    none: 'No points selected',
+    sixPoints: 'The selection must leave at least six points',
+  },
+  model: {
+    fewObs: 'The model would leave a camera with fewer than six observations',
+    disconnect: 'The model would disconnect the camera network',
+    sixPoints: 'The model needs at least six points with two or more observations',
+    noAnchor: 'No GCPs or camera positions to hold the model to; the original model is unchanged',
+  },
+  lasLimit: 'LAS/LAZ import exceeds the 1 GiB working-memory limit; split or subsample the cloud first',
+  copernicus: {
+    noCrs: 'The DEM has no coordinate system: georeference the model and build the DEM in the project CRS',
+    noArea: 'The project has no camera positions or GCPs to fetch the Copernicus DEM around',
+    noTile: 'The Copernicus DEM has no tile over this area (open sea has none)',
+    offline: '{what}: no connection to the Planetary Computer',
+  },
+  clipTooLarge:
+    'The clip area spans {w, number}×{h, number} px of the orthophoto; a clip holds at most {max, number} px. Clip a smaller area, or export the COG and clip it in a GIS',
+  colmapMissing: 'No COLMAP database or complete sparse model was found',
+}

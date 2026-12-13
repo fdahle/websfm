@@ -1,6 +1,6 @@
 import { msg } from '../core/i18n/msg.js'
 import { render } from '../core/i18n/index.js'
-import { t, tx } from './useI18n.js'
+import { t, tx, txError } from './useI18n.js'
 import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useImagesStore } from '../stores/useImagesStore.js'
@@ -207,7 +207,7 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
       ok = true
     } catch (err) {
       log(`Scoring image quality failed: ${err?.message ?? err}`, 'error', 'Images')
-      showToast('Scoring image quality failed', { detail: String(err?.message ?? err), kind: 'error', ms: 6000 })
+      showToast(msg('toast.qualityFailed'), { detail: txError(err), kind: 'error', ms: 6000 })
     } finally {
       await exportProgress.close(ok)
     }
@@ -300,7 +300,7 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
       else {
         log(`${label} failed: ${err?.message ?? err}`, 'error', 'Export')
         showToast(t('progress.failed', { title: tx(title) }), {
-          detail: String(err?.message ?? err),
+          detail: txError(err),
           kind: 'error',
           ms: 6000,
         })
@@ -323,13 +323,13 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
       )
     } catch (err) {
       log(`Building the reflectance map failed: ${err?.message ?? err}`, 'error', 'Products')
-      showToast('Reflectance map failed', { detail: String(err?.message ?? err), kind: 'error', ms: 6000 })
+      showToast(msg('toast.reflectanceFailed'), { detail: txError(err), kind: 'error', ms: 6000 })
     } finally {
       await exportProgress.close(!!record)
     }
     if (record)
-      showToast(`Added "${record.name}"`, {
-        detail: 'Reference Data ▸ Style bands… shows any band, a composite or an index such as NDVI.',
+      showToast(msg('toast.added', { name: record.name }), {
+        detail: msg('toast.addedBands'),
         ms: 8000,
       })
   }
@@ -353,7 +353,7 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
       ok = true
     } catch (err) {
       log(`Co-registration failed: ${err?.message ?? err}`, 'error', 'Products')
-      showToast('Co-registration failed', { detail: String(err?.message ?? err), kind: 'error', ms: 6000 })
+      showToast(msg('toast.coregFailed'), { detail: txError(err), kind: 'error', ms: 6000 })
     } finally {
       await exportProgress.close(ok)
     }
@@ -405,7 +405,7 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
       if (!isAbort(err)) {
         const detail = String(err?.message ?? err)
         log(`Detect targets failed: ${detail}`, 'error', 'Georeferencing')
-        showToast('Detect targets failed', { detail, kind: 'error', ms: 6000 })
+        showToast(msg('toast.targetsFailed'), { detail, kind: 'error', ms: 6000 })
       }
     } finally {
       await exportProgress.close(ok)

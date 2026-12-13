@@ -146,7 +146,14 @@ self.onmessage = async (e) => {
     const fatal = err instanceof WebAssembly.RuntimeError
     const message = err?.message ?? String(err)
     if (fatal) console.error(`WebAssembly trap in ${op}:`, err?.stack ?? message)
-    self.postMessage({ id, ok: false, error: fatal ? `${message} (WebAssembly trap in ${op})` : message, fatal })
+    // A userError carries its message (err.msg): the client renders it (computeClient.js).
+    self.postMessage({
+      id,
+      ok: false,
+      error: fatal ? `${message} (WebAssembly trap in ${op})` : message,
+      errorMsg: err?.msg ?? null,
+      fatal,
+    })
   }
 }
 

@@ -12,7 +12,7 @@ import Sentinel2Modal from './Sentinel2Modal.vue'
 import SearchAreaMapModal from './SearchAreaMapModal.vue'
 import { useFootprintsStore } from '../../../stores/useFootprintsStore.js'
 import { sentinel2Area } from '../../../composables/useSentinel2.js'
-import { t, tx, uiLocale } from '../../../composables/useI18n.js'
+import { t, tx, uiLocale, txError } from '../../../composables/useI18n.js'
 import { useExternalStore } from '../../../stores/useExternalStore.js'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
@@ -260,7 +260,7 @@ async function find() {
     if (coverage.widened) notes.push(N('widened', { n: coverage.widened }))
     summary.value = { tiles: stats, notes }
   } catch (err) {
-    if (token === generation) error.value = err.message
+    if (token === generation) error.value = txError(err)
   } finally {
     if (token === generation) busy.value = false
   }
@@ -292,7 +292,7 @@ async function fillHeights() {
     }
     message.value = msg('findGcps.filled', { n: filled })
   } catch (err) {
-    if (token === generation) error.value = err.message
+    if (token === generation) error.value = txError(err)
   } finally {
     if (token === generation) busy.value = false
   }
@@ -320,7 +320,7 @@ async function add() {
     summary.value = null
     dropTileUrls()
   } catch (err) {
-    if (token === generation) error.value = err.message
+    if (token === generation) error.value = txError(err)
   } finally {
     if (token === generation) busy.value = false
   }

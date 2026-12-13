@@ -52,7 +52,7 @@ onMounted(async () => {
   opfsQuota.value = i.storage.quota ?? null
 })
 
-const copySummary = () => info.value && copyToClipboard(systemSummaryText(info.value), 'system summary')
+const copySummary = () => info.value && copyToClipboard(systemSummaryText(info.value), 'summary')
 </script>
 
 <template>

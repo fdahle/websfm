@@ -14,6 +14,7 @@ import {
 import { describeCoregistration } from '../core/stepEffects/coregister.js'
 import { demLayerTest } from './demLayerTest.js'
 import { useLog } from './useLog.js'
+import { msg, userError } from '../core/i18n/msg.js'
 
 // Tools ▸ Products ▸ Co-register DEM…: a DEM against a reference DEM, on stable ground,
 // the steps xDEM chains (core/products/demCoregistration.js), applied to a copy of the
@@ -44,7 +45,7 @@ export function useDemCoregistration() {
   async function run(settings) {
     const dem = recon.productById(settings.demId) ?? recon.dem
     const meta = external.rasterById(settings.referenceId)
-    if (!dem || !meta) throw new Error('Co-register DEM: needs a DEM and a reference DEM')
+    if (!dem || !meta) throw userError(msg('error.coreg.needsDems'))
     const stable = settings.stableSetId ? footprints.sets.find((s) => s.id === settings.stableSetId) : null
     const label = `Co-register "${dem.name}" to "${meta.name}"`
     // The project it started in: a switch while the reference loads must not put the
@@ -112,8 +113,7 @@ export function useDemCoregistration() {
     }
 
     if (settings.applyTo === 'georeference') {
-      if (!builtIn(dem))
-        throw new Error(`${label}: the DEM was built before the georeference last changed; rebuild it first`)
+      if (!builtIn(dem)) throw userError(msg('error.coreg.rebuild', { name: dem.name }))
       const pairs = chainsOnto(dem)
         ? chainCoregistration(recon.coregistration.pairs, result)
         : coregistrationPairs(coregistrationAnchors(points), result)

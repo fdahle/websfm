@@ -33,6 +33,7 @@ import { georefFrameOf } from '../core/products/frameSpec.js'
 import { photoGridBuilder } from '../core/products/photoGrid.js'
 import { annotationPage, georeferenceAnnotation, iiifImageUri, resolveIiifImages } from '../core/io/allmaps.js'
 import { PHOTO_GRID_TUNING, EXPORT_TUNING } from '../core/tuning.js'
+import { msg } from '../core/i18n/msg.js'
 
 // Camera-params + product export funnel, lifted out of App.vue. Owns `exportKind`
 // (which export dialog is open); the Ribbon command dispatch sets it and the
@@ -463,7 +464,7 @@ export function useExports({
     } catch (err) {
       const detail = String(err?.message ?? err)
       log(`Export failed: ${detail}`, 'error', 'Export')
-      showToast('Export failed', { detail, kind: 'error', ms: 6000 })
+      showToast(msg('toast.exportFailed'), { detail, kind: 'error', ms: 6000 })
     }
   }
 

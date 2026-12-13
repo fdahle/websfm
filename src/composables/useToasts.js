@@ -1,4 +1,6 @@
 import { ref } from 'vue'
+import { msg } from '../core/i18n/msg.js'
+const WHAT = new Set(['value', 'coordinate', 'pixel', 'elevation', 'color', 'summary'])
 
 // Transient bottom-right confirmations for actions with no other visible effect.
 //
@@ -23,6 +25,7 @@ export function dismissToast(id) {
   toasts.value.splice(i, 1)
 }
 
+// `title` and `detail`: text or a message (core/i18n), shown in the user's language.
 // kind: 'success' (default) | 'error' | 'info' (a neutral notice). `onClick` runs when the toast is clicked,
 // before it is dismissed (an error toast opens the console); `action` is the text
 // that says so.
@@ -43,13 +46,15 @@ export function clickToast(id) {
 // the write and its confirmation can never drift apart — and so a blocked
 // clipboard (insecure context, denied permission) reports instead of failing
 // silently, which is what the bare try/catch at each call site used to do.
+// `label` names what was copied: an id of toast.what (coordinate, pixel …), or a message.
 export async function copyToClipboard(text, label = 'value') {
+  const what = typeof label === 'string' && WHAT.has(label) ? msg(`toast.what.${label}`) : label
   try {
     await navigator.clipboard.writeText(text)
-    showToast(`Copied ${label}`, { detail: text })
+    showToast(msg('toast.copied', { what }), { detail: text })
     return true
   } catch {
-    showToast('Clipboard unavailable', { detail: text, kind: 'error', ms: 4000 })
+    showToast(msg('toast.clipboard'), { detail: text, kind: 'error', ms: 4000 })
     return false
   }
 }

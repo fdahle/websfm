@@ -10,7 +10,7 @@
 // English (`render(m)` without a language), so a report reads the same to us whatever the
 // user's language.
 import { IntlMessageFormat } from 'intl-messageformat'
-import { msg, isMsg } from './msg.js'
+import { msg, isMsg, setErrorRenderer } from './msg.js'
 import en from './en/index.js'
 import de from './de/index.js'
 
@@ -119,3 +119,6 @@ export function renderAll(obj, locale = FALLBACK, catalogs = CATALOGS) {
   }
   return out
 }
+
+// A userError's English message, for the log (core/i18n/msg.js).
+setErrorRenderer((m) => render(m))

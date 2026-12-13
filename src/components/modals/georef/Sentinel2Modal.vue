@@ -9,7 +9,7 @@ import FieldHelp from '../../guide/FieldHelp.vue'
 import SearchAreaMapModal from './SearchAreaMapModal.vue'
 import { useFootprintsStore } from '../../../stores/useFootprintsStore.js'
 import { useLog } from '../../../composables/useLog.js'
-import { t } from '../../../composables/useI18n.js'
+import { t, txError } from '../../../composables/useI18n.js'
 import {
   sentinel2Area,
   searchSentinel2,
@@ -52,7 +52,7 @@ async function loadArea() {
   try {
     area.value = await sentinel2Area(setId.value || null)
   } catch (err) {
-    error.value = err?.message || String(err)
+    error.value = txError(err)
   }
   areaReady.value = true
 }
@@ -131,7 +131,7 @@ async function search() {
     result.value = { ...found, maxCloud, dated: from || to ? 'yes' : 'no' }
     chosenId.value = found.scenes[0]?.id ?? ''
   } catch (err) {
-    error.value = err.message
+    error.value = txError(err)
   } finally {
     busy.value = ''
   }
@@ -143,7 +143,7 @@ async function fetchScene() {
     const meta = await fetchSentinel2Scene(chosen.value, area.value, { onLog: log })
     emit('fetched', meta)
   } catch (err) {
-    error.value = err.message
+    error.value = txError(err)
     busy.value = ''
   }
 }

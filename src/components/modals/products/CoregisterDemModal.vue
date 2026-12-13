@@ -12,7 +12,7 @@ import FieldHelp from '../../guide/FieldHelp.vue'
 import { COREG_DEFAULTS } from '../../../core/defaults.user.js'
 import { coregisterEffects, coregisterShorts } from '../../../core/stepEffects/coregister.js'
 import { withShorts } from '../../../core/stepEffects/format.js'
-import { t, tx } from '../../../composables/useI18n.js'
+import { t, tx, txError } from '../../../composables/useI18n.js'
 import I18nText from '../../I18nText.vue'
 import { fetchCopernicusDem } from '../../../composables/useCopernicusDem.js'
 import { useLog } from '../../../composables/useLog.js'
@@ -105,7 +105,7 @@ async function fetchCopDem() {
     const meta = await fetchCopernicusDem(dem.value, { onLog: log })
     referenceId.value = meta.id
   } catch (err) {
-    fetchError.value = err.message
+    fetchError.value = txError(err)
   } finally {
     fetching.value = false
   }

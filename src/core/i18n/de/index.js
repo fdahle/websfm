@@ -100,6 +100,8 @@ import poseTable from './poseTable.js'
 import cloudStyle from './cloudStyle.js'
 import modelDownload from './modelDownload.js'
 import metadataTable from './metadataTable.js'
+import toast from './toast.js'
+import error from './error.js'
 
 export default {
   attention,
@@ -124,6 +126,7 @@ export default {
   cloudSection,
   console: consolePanel,
   dialog,
+  error,
   evalAccuracy,
   evalProducts,
   export: exportDialog,
@@ -202,4 +205,5 @@ export default {
   cloudStyle,
   modelDownload,
   metadataTable,
+  toast,
 }

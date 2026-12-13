@@ -10,7 +10,7 @@ import { inspectColmapDatabase, readColmapDatabase, disposeColmapDatabase } from
 import { useLog } from './useLog.js'
 import { parseSfmText } from '../core/io/sfmInterop.js'
 import { pluralize } from '../core/textFormat.js'
-import { msg } from '../core/i18n/msg.js'
+import { msg, userError } from '../core/i18n/msg.js'
 
 const MODEL_FILES = new Map([
   ['cameras.txt', 'cameras.txt'],
@@ -180,8 +180,7 @@ export function useSfmInterop({ addImages, importColmapModel, importInteropModel
         signal.throwIfAborted()
       }
       const models = [...modelGroups].map(([name, model]) => ({ ...modelSummary(model, name), files: model }))
-      if (!database && !models.some((m) => m.complete))
-        throw new Error('No COLMAP database or complete sparse model was found')
+      if (!database && !models.some((m) => m.complete)) throw userError(msg('error.colmapMissing'))
 
       const resolve = makeNameResolver(imagesStore.images, { key: 'uuid' })
       const externalImages = database?.images ?? []

@@ -9,7 +9,7 @@ import { useUiSettings } from '../../../composables/useUiSettings.js'
 import { useBrowserWarning } from '../../../composables/useBrowserWarning.js'
 import { useMobileWarning } from '../../../composables/useMobileWarning.js'
 import { useMapSettings } from '../../../composables/useMapSettings.js'
-import { useI18n } from '../../../composables/useI18n.js'
+import { useI18n, txError } from '../../../composables/useI18n.js'
 import { useSettingsTransfer } from '../../../composables/useSettingsTransfer.js'
 import { dialogPresets, loadDialogPresets, writeDialogPresets } from '../../../composables/dialogPresets.js'
 import { renamePreset, withoutPreset } from '../../../core/dialogSettings.js'
@@ -211,7 +211,7 @@ const storageMessage = ref(null)
 const usagePercent = computed(() =>
   storageQuota.value > 0 ? Math.min(100, (storageUsage.value / storageQuota.value) * 100) : 0,
 )
-const errorText = (err) => String(err?.message ?? err)
+const errorText = (err) => txError(err)
 
 async function refreshStorage() {
   try {

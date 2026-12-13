@@ -302,7 +302,7 @@ export function createPersistence({
         'error',
         'Sparse',
       )
-      showToast('Saved reconstruction could not be read', { detail, kind: 'error', ms: 8000 })
+      showToast(msg('toast.reconUnreadable'), { detail, kind: 'error', ms: 8000 })
       return
     }
     if (!isCurrentRestore()) return

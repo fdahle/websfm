@@ -1,6 +1,7 @@
 import { toRaw } from 'vue'
 import { ensureProjection, transform } from '../core/crs.js'
 import { polygonAreaTest } from '../core/products/vectorLayers.js'
+import { msg, userError } from '../core/i18n/msg.js'
 
 // A cell test for a DEM: inside every given polygon layer (useFootprintsStore sets; null
 // entries skipped), as (x, y) in the DEM's CRS → bool. Layers are stored in the project
@@ -13,7 +14,7 @@ export async function demLayerTest(dem, layers, crs) {
   const tests = []
   for (const set of layers) {
     if (!set) continue
-    if (!dem.crs || dem.crs === 'local') throw new Error('Limiting the comparison to a layer needs a DEM in a CRS')
+    if (!dem.crs || dem.crs === 'local') throw userError(msg('error.demLayerCrs'))
     let polygons = toRaw(set).footprints.map((f) => f.rings)
     if (crs && dem.crs !== crs) {
       await Promise.all([ensureProjection(crs), ensureProjection(dem.crs)])

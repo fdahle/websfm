@@ -19,7 +19,7 @@ import { FIDUCIAL_SPOT_DEFAULTS } from '../../../core/defaults.user.js'
 import { fiducialDetectEffects, fiducialDetectShorts } from '../../../core/stepEffects/fiducialDetect.js'
 import { withShorts } from '../../../core/stepEffects/format.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
-import { t } from '../../../composables/useI18n.js'
+import { t, txError } from '../../../composables/useI18n.js'
 import { useComputeSettings } from '../../../composables/useComputeSettings.js'
 import { canAcceptDraft, draftsAtOrAbove } from '../../../core/sfm/fiducialReview.js'
 
@@ -211,7 +211,7 @@ async function run() {
     results.value = out.perImage
     masksGenerated.value = out.masksGenerated ?? 0
   } catch (err) {
-    error.value = err.message
+    error.value = txError(err)
   } finally {
     running.value = false
   }

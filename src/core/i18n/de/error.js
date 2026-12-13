@@ -1,0 +1,56 @@
+// Fehler, die der Nutzer beheben kann (userError, core/i18n/msg.js).
+export default {
+  chooseFilmSensor: 'Wählen Sie einen Filmsensor',
+  setScanPitch: 'Sensor {sensor}: Legen Sie zuerst die Scan-Pixelgröße (mm/px) fest',
+  setFocalMm: 'Sensor {sensor}: Legen Sie zuerst die Brennweite in mm fest',
+  rasterUnavailable: 'Die Pixeldaten von „{name}“ sind nicht verfügbar: Importieren Sie das Raster erneut',
+  rawRasterUnavailable: 'Die Rohpixel dieses Rasters sind nicht verfügbar: Importieren Sie das Originalraster erneut',
+  demNoGrid: '{label}: Die Punktwolke ließ sich nicht rastern (dichtere Punktwolke oder kleinere GSD nötig)',
+  orthoNoPlane: 'Orthophoto: Keine Ebene einpassbar (mindestens drei verteilte Punkte nötig)',
+  findGcps: {
+    needsWeights: '{detector} und seine LightGlue-Gewichte werden für die Grobsuche gebraucht',
+    needsOrthoRaster: 'Erstellen Sie zuerst ein Orthophoto und wählen Sie ein Referenzraster',
+    needsOrthoDem: 'Erstellen Sie zuerst ein Orthophoto und wählen Sie ein Referenz-DEM',
+    refUnavailable: 'Das originale Referenzraster ist nicht verfügbar: Importieren Sie es erneut',
+    terrainProjected: 'Der Geländeabgleich braucht ein Referenz-DEM in einem projizierten (metrischen) CRS',
+  },
+  demLayerCrs: 'Um den Vergleich auf eine Ebene zu beschränken, braucht das DEM ein CRS',
+  coreg: {
+    needsDems: 'DEM ko-registrieren braucht ein DEM und ein Referenz-DEM',
+    rebuild:
+      '{label}: Das DEM wurde vor der letzten Änderung der Georeferenzierung erstellt; erstellen Sie es zuerst neu',
+  },
+  metashape: {
+    zipMissing: '{base}project.zip fehlt: Wählen Sie den Ordner mit der .psx-Datei und ihrem .files-Ordner',
+    pickPsz: 'Wählen Sie eine .psz-Datei oder den Ordner mit einer .psx-Datei und ihrem .files-Ordner',
+  },
+  texture: {
+    noCameras: 'Keine registrierten Kameras zum Texturieren',
+    unseen: 'Kein registriertes Foto sieht dieses Mesh: Liegt es im Modellrahmen der Kameras?',
+  },
+  selection: {
+    fewObs: 'Die Auswahl würde eine Kamera mit weniger als sechs Beobachtungen zurücklassen',
+    disconnect: 'Die Auswahl würde das Kameranetz auftrennen',
+    none: 'Keine Punkte ausgewählt',
+    sixPoints: 'Die Auswahl muss mindestens sechs Punkte übrig lassen',
+  },
+  model: {
+    fewObs: 'Das Modell würde eine Kamera mit weniger als sechs Beobachtungen zurücklassen',
+    disconnect: 'Das Modell würde das Kameranetz auftrennen',
+    sixPoints: 'Das Modell braucht mindestens sechs Punkte mit zwei oder mehr Beobachtungen',
+    noAnchor:
+      'Keine GCPs oder Kamerapositionen, an denen das Modell gehalten werden kann; das ursprüngliche Modell bleibt unverändert',
+  },
+  lasLimit:
+    'Der LAS/LAZ-Import überschreitet die Arbeitsspeichergrenze von 1 GiB; teilen oder verdünnen Sie die Punktwolke zuerst',
+  copernicus: {
+    noCrs:
+      'Das DEM hat kein Koordinatensystem: Georeferenzieren Sie das Modell und erstellen Sie das DEM im Projekt-CRS',
+    noArea: 'Das Projekt hat keine Kamerapositionen oder GCPs, um die das Copernicus-DEM geladen werden könnte',
+    noTile: 'Das Copernicus-DEM hat über diesem Gebiet keine Kachel (auf offener See gibt es keine)',
+    offline: '{what}: keine Verbindung zum Planetary Computer',
+  },
+  clipTooLarge:
+    'Der Zuschnitt umfasst {w, number}×{h, number} px des Orthophotos; ein Zuschnitt fasst höchstens {max, number} px. Schneiden Sie einen kleineren Bereich zu oder exportieren Sie das COG und schneiden Sie es in einem GIS zu',
+  colmapMissing: 'Keine COLMAP-Datenbank und kein vollständiges Sparse-Modell gefunden',
+}

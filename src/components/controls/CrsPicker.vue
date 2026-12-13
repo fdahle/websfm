@@ -10,7 +10,7 @@ import {
 } from '../../core/crs.js'
 import { showToast } from '../../composables/useToasts.js'
 import { loadCrsRegistry, searchCrsRecords } from '../../core/crsRegistry.js'
-import { t, tx } from '../../composables/useI18n.js'
+import { t, tx, txError } from '../../composables/useI18n.js'
 
 const props = defineProps({
   modelValue: { type: String, default: 'EPSG:4326' },
@@ -115,7 +115,7 @@ async function ensureRegistry() {
     selectedLabel.value = labelFor(props.modelValue)
     if (!open.value || query.value === props.modelValue) query.value = selectedLabel.value
   } catch (err) {
-    error.value = err?.message || t('crs.registryFailed')
+    error.value = (err && txError(err)) || t('crs.registryFailed')
   } finally {
     loading.value = false
   }
@@ -167,7 +167,7 @@ async function choose(record) {
     inputEl.value?.blur()
     emit('update:modelValue', record.code)
   } catch (err) {
-    error.value = err?.message || t('crs.unresolved', { code: record.code })
+    error.value = (err && txError(err)) || t('crs.unresolved', { code: record.code })
   } finally {
     applying.value = false
   }

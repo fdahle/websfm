@@ -20,7 +20,7 @@ import { pluralize } from '../../core/textFormat.js'
 import { createBlockProgress } from '../../utils/blockProgress.js'
 import { deflateTile } from '../deflateTile.js'
 import { MAX_ORTHO_SIDE, rebuildFrame, frameDescriptor, productBounds } from './productsShared.js'
-import { msg } from '../../core/i18n/msg.js'
+import { msg, userError } from '../../core/i18n/msg.js'
 
 // A DEM past DEM_PLANE_MAX is built in blocks of this side.
 const DEM_BLOCK = 2048
@@ -100,7 +100,7 @@ export function makeDemOps() {
       })
     }
     const grid = rasterizeDem(framed, { ...settings, bounds, memBudgetBytes: budget })
-    if (!grid) throw new Error(`${label}: could not rasterise (need a denser cloud or a smaller GSD)`)
+    if (!grid) throw userError(msg('error.demNoGrid', { label }))
     if (settings.aggregate && grid.aggregate !== settings.aggregate)
       emit?.('log', [
         `${label}: each cell takes the mean, not the median: the median's per-point buffer does not fit in memory`,

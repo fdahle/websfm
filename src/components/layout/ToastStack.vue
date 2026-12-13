@@ -1,5 +1,6 @@
 <script setup>
 import { toasts, clickToast } from '../../composables/useToasts.js'
+import { t, tx } from '../../composables/useI18n.js'
 
 // Renders the useToasts singleton. Mounted once, in App.vue.
 </script>
@@ -9,17 +10,17 @@ import { toasts, clickToast } from '../../composables/useToasts.js'
     <div class="toast-stack">
       <TransitionGroup name="toast">
         <div
-          v-for="t in toasts"
-          :key="t.id"
+          v-for="toast in toasts"
+          :key="toast.id"
           class="toast"
-          :class="t.kind"
+          :class="toast.kind"
           role="status"
-          :title="t.action || 'Dismiss'"
-          @click="clickToast(t.id)"
+          :title="toast.action ? tx(toast.action) : t('toast.dismiss')"
+          @click="clickToast(toast.id)"
         >
-          <span class="toast-title">{{ t.title }}</span>
-          <span v-if="t.detail" class="toast-detail">{{ t.detail }}</span>
-          <span v-if="t.action" class="toast-action">{{ t.action }}</span>
+          <span class="toast-title">{{ tx(toast.title) }}</span>
+          <span v-if="toast.detail" class="toast-detail">{{ tx(toast.detail) }}</span>
+          <span v-if="toast.action" class="toast-action">{{ tx(toast.action) }}</span>
         </div>
       </TransitionGroup>
     </div>

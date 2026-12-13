@@ -25,7 +25,7 @@ import { nounFor, ordinal, pluralize } from '../../core/textFormat.js'
 import { createBlockProgress, createStepProgress, createLogPacer } from '../../utils/blockProgress.js'
 import { deflateTile } from '../deflateTile.js'
 import { MAX_ORTHO_SIDE, readDemGrid, rebuildFrame, frameDescriptor, productBounds } from './productsShared.js'
-import { msg } from '../../core/i18n/msg.js'
+import { msg, userError } from '../../core/i18n/msg.js'
 
 // The browser refusing memory, however it says it: V8's RangeError, a canvas's "Out of
 // memory at ImageData creation", a Blob read's NotReadableError (core/bufferLimit.js), or
@@ -221,7 +221,7 @@ export function makeOrthoOps({ rasterize } = {}) {
         emit,
       )
       const grid = planeSurface(framed, { ...(surface.settings ?? {}), bounds })
-      if (!grid) throw new Error('Orthophoto: could not fit a plane (need ≥3 spread points)')
+      if (!grid) throw userError(msg('error.orthoNoPlane'))
       const p = grid.plane
       emit('log', [
         `Orthophoto: plane surface ${grid.width}×${grid.height} @ ` +

@@ -36,6 +36,7 @@ import { demRef } from '../../core/products/demWindow.js'
 import { METRES_PER_DEGREE } from '../../core/constants.js'
 import { gridAligned } from '../../core/products/warp.js'
 import { heightShifter, datumLabel, shiftRange } from '../../core/verticalDatum.js'
+import { msg } from '../../core/i18n/msg.js'
 
 // The raster exports, split out of useExports: DEM and orthophoto (GeoTIFF / COG,
 // ASCII grid, world files) and the Tools ▸ Products ▾ derivatives — contours,
@@ -608,12 +609,8 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
       'success',
       'Export',
     )
-    if (layer)
-      showToast('Contours added to the map', {
-        detail: `Sidebar ▸ Products ▸ ${layer.name}, and View ▸ Map ▸ Layers. Its right-click menu downloads them as GeoJSON.`,
-      })
-    else if (!paths.length)
-      showToast('No contour lines', { detail: 'No level crosses the DEM at this interval.', kind: 'error' })
+    if (layer) showToast(msg('toast.contoursAdded'), { detail: msg('toast.contoursWhere', { name: layer.name }) })
+    else if (!paths.length) showToast(msg('toast.noContours'), { detail: msg('toast.noContoursDetail'), kind: 'error' })
   }
 
   async function exportTerrain({ products, slopeUnits, azimuth, altitude, multidirectional, compression, fileName }) {

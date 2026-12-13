@@ -34,6 +34,7 @@ import { buildBorderMask } from '../../utils/maskCanvas.js'
 import { pluralize } from '../../core/textFormat.js'
 import { editCommand } from '../../core/help/consoleEdits.js'
 import { canAcceptDraft, draftsAtOrAbove, reviewedDetection, runDrafts } from '../../core/sfm/fiducialReview.js'
+import { msg, userError } from '../../core/i18n/msg.js'
 
 // Film-scan fiducials on the image records, split out of useImagesStore: detector
 // results and hand-placed marks per slot (F4), imported observations, and the
@@ -273,7 +274,7 @@ export function createImageFiducials({
     onProgress,
     shouldCancel,
   } = {}) {
-    if (!sensor?.id) throw new Error('Choose a film sensor')
+    if (!sensor?.id) throw userError(msg('error.chooseFilmSensor'))
     const cancelled = () => !!shouldCancel?.()
     const abandon = () => {
       log('Fiducial detection cancelled — no detections or masks were stored', 'info', 'Fiducials')
@@ -470,9 +471,9 @@ export function createImageFiducials({
   // applies `calibration` to the sensor (useSensorsStore.setFiducialCalibration), which
   // makes reconstruction correct each image by its own 'reseau' fit (ingest.js).
   async function detectReseauForSensor({ sensor, settings, onProgress, shouldCancel } = {}) {
-    if (!sensor?.id) throw new Error('Choose a film sensor')
+    if (!sensor?.id) throw userError(msg('error.chooseFilmSensor'))
     const pitchMm = Number(sensor.pixelSize)
-    if (!(pitchMm > 0)) throw new Error(`Sensor ${sensor.label}: set the scan pixel size (mm/px) first`)
+    if (!(pitchMm > 0)) throw userError(msg('error.setScanPitch', { sensor: sensor.label }))
     const { spacingMm, filmWidthMm, filmHeightMm, armMm, widthMm } = settings
     const nodes = reseauLattice({ spacingMm, filmWidthMm, filmHeightMm })
     if (!nodes.length) throw new Error('The reseau spacing and film size give no crosses')
@@ -573,7 +574,7 @@ export function createImageFiducials({
   // → { pairs: [{ stem, ... numbers or error }], stitched: [image] }.
   async function stitchReseauHalvesForSensor({ sensor, settings, removeHalves = true, onProgress, shouldCancel } = {}) {
     const pitchMm = Number(sensor?.pixelSize)
-    if (!(pitchMm > 0)) throw new Error(`Sensor ${sensor?.label}: set the scan pixel size (mm/px) first`)
+    if (!(pitchMm > 0)) throw userError(msg('error.setScanPitch', { sensor: sensor?.label ?? '' }))
     const { spacingMm, armMm, widthMm } = settings
     const pairs = pairReseauHalves(images.value.filter((img) => img.sensorId === sensor.id))
     if (!pairs.length) throw new Error("No half-frame pairs (<name>_a / <name>_b) among this sensor's scans")
@@ -784,10 +785,10 @@ export function createImageFiducials({
     shouldCancel,
   } = {}) {
     const pitchMm = Number(sensor?.pixelSize)
-    if (!(pitchMm > 0)) throw new Error(`Sensor ${sensor?.label}: set the scan pixel size (mm/px) first`)
+    if (!(pitchMm > 0)) throw userError(msg('error.setScanPitch', { sensor: sensor?.label ?? '' }))
     const focalMm =
       sensor.focalUnit === 'mm' && sensor.focal > 0 ? Number(sensor.focal) : (sensor.fiducialCalibration?.focalMm ?? 0)
-    if (!(focalMm > 0)) throw new Error(`Sensor ${sensor?.label}: set the focal length in mm first`)
+    if (!(focalMm > 0)) throw userError(msg('error.setFocalMm', { sensor: sensor?.label ?? '' }))
     const strips = images.value.filter((img) => img.sensorId === sensor.id)
     if (!strips.length) throw new Error('This sensor has no scans')
     const opts = {

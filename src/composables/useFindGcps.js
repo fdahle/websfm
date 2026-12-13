@@ -38,6 +38,7 @@ import { worldToPixel } from '../core/io/rasterSample.js'
 import { exifLonLat, hasExifGps } from '../core/io/gpsTag.js'
 import { makePinholeToMark, makeFrameModelResolver } from '../core/sfm/displayFrame.js'
 import { ensureProjection, transform, isGeographic, metresToCrsUnits } from '../core/crs.js'
+import { msg, userError } from '../core/i18n/msg.js'
 
 // Reconstruct ▸ Find GCPs: candidate controls from matching the current orthophoto
 // to a georeferenced reference raster (core/sfm/referenceMatch.js, referenceGcps.js).
@@ -252,7 +253,7 @@ async function resolveMatcher(matcher) {
   if (id === 'auto') id = (await isModelCached(modelUrl('superpoint'))) ? 'superpoint' : 'disk'
   const spec = learnedDetector(id)
   if (spec && !(await useModelsStore().ensureReady([spec.modelId, spec.matcherModelId])))
-    throw new Error(`${spec.label} and its LightGlue weights are needed for the coarse look`)
+    throw userError(msg('error.findGcps.needsWeights', { detector: spec.label }))
   return id
 }
 
@@ -285,12 +286,11 @@ export async function findGcpCandidates({
     cloud = recon.mainSparseCloud,
     refRaster = external.rasterById(terrain ? demId : referenceId)
   if (!ortho || !cloud || !refRaster)
-    throw new Error(`Build an orthophoto and choose a reference ${terrain ? 'DEM' : 'raster'} first`)
+    throw userError(msg(terrain ? 'error.findGcps.needsOrthoDem' : 'error.findGcps.needsOrthoRaster'))
   const file = await external.originalFile(refRaster.id)
-  if (!file) throw new Error('The original reference raster is unavailable — re-import it')
+  if (!file) throw userError(msg('error.findGcps.refUnavailable'))
   await Promise.all([ensureProjection(refRaster.crs), ensureProjection(projects.currentCrs)])
-  if (terrain && isGeographic(refRaster.crs))
-    throw new Error('Terrain matching needs a reference DEM in a projected (metric) CRS')
+  if (terrain && isGeographic(refRaster.crs)) throw userError(msg('error.findGcps.terrainProjected'))
   const area = terrain ? { region: null, source: null } : await searchArea(refRaster, searchSetId)
   const used = await resolveMatcher(matcher)
   const prior = terrain || learnedDetector(used) ? await orthoPrior(ortho, cloud, refRaster) : null

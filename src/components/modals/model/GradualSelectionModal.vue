@@ -1,5 +1,5 @@
 <script setup>
-import { t } from '../../../composables/useI18n.js'
+import { t, txError } from '../../../composables/useI18n.js'
 import I18nText from '../../I18nText.vue'
 import { computed, onMounted, ref } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
@@ -47,7 +47,7 @@ onMounted(async () => {
   try {
     metrics.value = await sparseMetrics(packSparseCloud(props.cloud).result)
   } catch (err) {
-    error.value = err.message
+    error.value = txError(err)
   }
 })
 function run() {

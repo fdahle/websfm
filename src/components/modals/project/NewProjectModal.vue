@@ -4,7 +4,7 @@ import CrsPicker from '../../controls/CrsPicker.vue'
 import Icon from '../../Icon.vue'
 import ModalShell from '../ui/ModalShell.vue'
 import I18nText from '../../I18nText.vue'
-import { t } from '../../../composables/useI18n.js'
+import { t, txError } from '../../../composables/useI18n.js'
 import { FOLDER_BROWSERS, folderStorageSupported } from '../../../core/io/folderProject.js'
 import { takeNewProjectDraft } from '../../../composables/newProjectDraft.js'
 import { EXAMPLES } from '../../../core/examples.js'
@@ -47,7 +47,7 @@ async function pickFolder() {
     folderHandle.value = await window.showDirectoryPicker({ mode: 'readwrite' })
     storage.value = 'folder'
   } catch (err) {
-    if (err?.name !== 'AbortError') folderError.value = String(err?.message ?? err)
+    if (err?.name !== 'AbortError') folderError.value = txError(err)
   }
 }
 

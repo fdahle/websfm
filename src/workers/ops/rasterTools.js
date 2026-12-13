@@ -7,7 +7,7 @@ import { clipDem, clipOrtho, polygonPixelWindow, windowGeometry } from '../../co
 import { openRaster, readWindowBytes } from '../cogRead.js'
 import { fromBlob } from 'geotiff'
 import { readDemGrid } from './productsShared.js'
-import { msg } from '../../core/i18n/msg.js'
+import { msg, userError } from '../../core/i18n/msg.js'
 
 // A clip window is read whole and copied once (the clipped output): 8,192² RGBA is
 // 256 MB each, and the clip is written as one baseline GeoTIFF.
@@ -76,10 +76,7 @@ export function makeRasterToolOps() {
           return { result: { raster: null } }
         }
         if (win.width * win.height > MAX_CLIP_CELLS) {
-          throw new Error(
-            `the clip area spans ${win.width.toLocaleString('en')}×${win.height.toLocaleString('en')} px of the orthophoto; ` +
-              `a clip holds at most ${MAX_CLIP_CELLS.toLocaleString('en')} px — clip a smaller area, or export the COG and clip it in a GIS`,
-          )
+          throw userError(msg('error.clipTooLarge', { w: win.width, h: win.height, max: MAX_CLIP_CELLS }))
         }
         const image = await openRaster(cog)
         const data = await readWindowBytes(image, win.col0, win.row0, win.col0 + win.width, win.row0 + win.height)

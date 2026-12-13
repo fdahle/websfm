@@ -4,7 +4,7 @@ const sizeCache = new Map()
 </script>
 
 <script setup>
-import { t, tOr, uiLocale } from '../../composables/useI18n.js'
+import { t, tOr, uiLocale, txError } from '../../composables/useI18n.js'
 import I18nText from '../I18nText.vue'
 import { useModalStackEntry } from '../../composables/useModalStack.js'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
@@ -79,7 +79,7 @@ async function keepStorage() {
     browserStorage.value = { ...browserStorage.value, durable: granted }
     durableNote.value = granted ? '' : t('projectPicker.declined')
   } catch (err) {
-    durableNote.value = t('projectPicker.askFailed', { error: err?.message ?? String(err) })
+    durableNote.value = t('projectPicker.askFailed', { error: txError(err) })
   }
 }
 

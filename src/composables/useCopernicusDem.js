@@ -14,6 +14,7 @@ import {
 } from '../core/copernicusDem.js'
 import { COP_DEM_TUNING } from '../core/tuning.js'
 import { formatBytes } from '../core/formatBytes.js'
+import { msg, userError } from '../core/i18n/msg.js'
 
 // Co-register DEM ▸ Copernicus DEM (CoregisterDemModal.vue): the Copernicus DEM GLO-30
 // over a DEM, fetched and imported as a reference DEM with its datum and accuracy
@@ -22,8 +23,7 @@ import { formatBytes } from '../core/formatBytes.js'
 // The DEM's extent in lon/lat, from a 5 × 5 grid of points over it (a projection's
 // curvature, near a pole, can put the extremes between the corners), padded.
 async function lonLatBox(dem) {
-  if (!dem?.crs || dem.crs === 'local' || !(dem.gsd > 0))
-    throw new Error('The DEM has no coordinate system: georeference the model and build the DEM in the project CRS')
+  if (!dem?.crs || dem.crs === 'local' || !(dem.gsd > 0)) throw userError(msg('error.copernicus.noCrs'))
   await ensureProjection(dem.crs)
   const points = []
   for (let i = 0; i <= 4; i++)
@@ -42,7 +42,7 @@ async function getJson(url, init, what) {
   try {
     res = await fetch(url, init)
   } catch {
-    throw new Error(`${what}: no connection to the Planetary Computer`)
+    throw userError(msg('error.copernicus.offline'))
   }
   if (!res.ok) throw new Error(`${what}: the Planetary Computer answered ${res.status}`)
   return res.json()
@@ -58,7 +58,7 @@ export async function fetchCopernicusDem(dem, opts = {}) {
 // photos see reaches past the camera positions (core/sfm/demHoldGrid.js samples as far).
 export async function fetchCopernicusDemAround(lonLats, name, opts = {}) {
   const bbox = paddedBox(lonLats, { ...COP_DEM_TUNING, pad: 0.5 })
-  if (!bbox) throw new Error('The project has no camera positions or GCPs to fetch the Copernicus DEM around')
+  if (!bbox) throw userError(msg('error.copernicus.noArea'))
   return fetchCopernicusDemIn(bbox, name, opts)
 }
 
@@ -69,7 +69,7 @@ async function fetchCopernicusDemIn(bbox, name, { onLog } = {}) {
     'Copernicus DEM search',
   )
   const tiles = copDemTiles(fc)
-  if (!tiles.length) throw new Error('The Copernicus DEM has no tile over this area (open sea has none)')
+  if (!tiles.length) throw userError(msg('error.copernicus.noTile'))
   const { token } = await getJson(COP_DEM_TOKEN_URL, undefined, 'Copernicus DEM access')
   const t0 = performance.now()
   const { bytes, width, height, min, max } = await fetchCopDemMosaic({

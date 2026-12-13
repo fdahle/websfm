@@ -6,6 +6,7 @@ import { distortPixel, undistortPixel } from './distortion.js'
 import { demAnchors } from './demAnchors.js'
 import { demHoldSampler } from './demHoldGrid.js'
 import { frameFromSimilarity } from '../products/georef.js'
+import { msg, userError } from '../i18n/msg.js'
 
 // A camera's view pixel → the pixel its lens recorded. A lens may carry `layers`, the
 // lenses its view was undistorted by, innermost last (an older run's radial correction
@@ -77,8 +78,8 @@ export function selectedSparseIndices(metrics, { metric, threshold }) {
 // solve gradual selection and Optimize cameras share. Builds the observations from
 // the stored (canonical, pinhole-frame) view pixels, refuses a camera left without
 // support or a network that falls apart, holds the solve to the survey evidence,
-// and accepts it only under the cost rule. `subject` words the refusals for the
-// calling tool ("Selection would…" / "The model has…").
+// and accepts it only under the cost rule. `subject` ('selection' or 'model') words
+// the refusals for the calling tool (error.selection.* / error.model.*).
 //
 // `constraints` = { gcps, cameraPriors, detectScaleFactor } in the survey frame (GCP
 // marks in the pinhole frame, keyed by uuid) — the same evidence the solve was held
@@ -109,7 +110,7 @@ async function constrainedRefine(cameras, kept, bundleAdjust, constraints, { sub
     })
     if (n < 2) throw new Error('Every surviving point needs stored observations in at least two cameras')
   }
-  if (support.some((n) => n < 6)) throw new Error(`${subject.would} leave a camera with fewer than six observations`)
+  if (support.some((n) => n < 6)) throw userError(msg(`error.${subject}.fewObs`))
   // A disconnected observation graph has independent gauges; do not silently
   // refine it as one model.
   const parent = entries.map((_, i) => i)
@@ -123,7 +124,7 @@ async function constrainedRefine(cameras, kept, bundleAdjust, constraints, { sub
       else parent[root(c)] = root(first)
     })
   }
-  if (new Set(parent.map((_, i) => root(i))).size > 1) throw new Error(`${subject.would} disconnect the camera network`)
+  if (new Set(parent.map((_, i) => root(i))).size > 1) throw userError(msg(`error.${subject}.disconnect`))
   const uuidList = entries.map(([id]) => id)
   const { gcps = [], cameraPriors = [] } = constraints
   let anchorSetup = null,
@@ -263,14 +264,14 @@ async function constrainedRefine(cameras, kept, bundleAdjust, constraints, { sub
 // contain the canonical observations from the completed reconstruction.
 export async function refineSparseSelection(cameras, points, settings, bundleAdjust, constraints = {}) {
   const removed = new Set(selectedSparseIndices(sparsePointMetrics(cameras, points), settings))
-  if (!removed.size) throw new Error('No points selected')
+  if (!removed.size) throw userError(msg('error.selection.none'))
   const kept = points.select(points.indicesWhere((i) => !removed.has(i)))
-  if (kept.length < 6) throw new Error('Selection must leave at least six points')
+  if (kept.length < 6) throw userError(msg('error.selection.sixPoints'))
   const {
     result,
     entries,
     constraints: held,
-  } = await constrainedRefine(cameras, kept, bundleAdjust, constraints, { subject: { would: 'Selection would' } })
+  } = await constrainedRefine(cameras, kept, bundleAdjust, constraints, { subject: 'selection' })
   return {
     status: 'done',
     removed: removed.size,
@@ -290,16 +291,15 @@ export async function refineSparseSelection(cameras, points, settings, bundleAdj
 // constrained refine, when it would raise the residual past the survey bound.
 export async function anchorSparseModel(cameras, points, bundleAdjust, constraints = {}) {
   if (!(constraints.gcps?.length >= 3) && !(constraints.cameraPriors?.length >= 3))
-    throw new Error('No GCPs or camera positions to hold the model to; the original model is unchanged')
+    throw userError(msg('error.model.noAnchor'))
   const kept = points.select(points.indicesWhere((i) => points.pixelCount(i) >= 2))
-  if (kept.length < 6) throw new Error('The model needs at least six points with two or more observations')
+  if (kept.length < 6) throw userError(msg('error.model.sixPoints'))
   const {
     result,
     entries,
     constraints: held,
-  } = await constrainedRefine(cameras, kept, bundleAdjust, constraints, { subject: { would: 'The model would' } })
-  if (!held.gcpAnchors && !held.cameraPriors)
-    throw new Error('No GCPs or camera positions to hold the model to; the original model is unchanged')
+  } = await constrainedRefine(cameras, kept, bundleAdjust, constraints, { subject: 'model' })
+  if (!held.gcpAnchors && !held.cameraPriors) throw userError(msg('error.model.noAnchor'))
   return {
     status: 'done',
     removed: points.length - kept.length,
@@ -339,7 +339,7 @@ export async function optimizeCameras(cameras, points, settings, bundleAdjust, c
   if (!OPTIMIZE_REFINE_MODES.includes(refine)) throw new Error(`Unsupported refinement "${refine}"`)
   const keptIdx = points.indicesWhere((i) => points.pixelCount(i) >= 2)
   const kept = points.select(keptIdx)
-  if (kept.length < 6) throw new Error('The model needs at least six points with two or more observations')
+  if (kept.length < 6) throw userError(msg('error.model.sixPoints'))
   const sensorOf = settings.sensorOfUuid || {}
   const sensorOfCam = [...cameras.keys()].map((id) => (Number.isInteger(sensorOf[id]) ? sensorOf[id] : -1))
   const holdOf = settings.holdOfUuid || {}
@@ -354,7 +354,7 @@ export async function optimizeCameras(cameras, points, settings, bundleAdjust, c
     entries,
     constraints: held,
   } = await constrainedRefine(cameras, kept, bundleAdjust, constraints, {
-    subject: { would: 'The model would' },
+    subject: 'model',
     // Sensors table ▸ Fixed: those terms keep their value (bundle_adjust_held).
     baOpts: { refineIntrinsics: baRefine, sensorOfCam, holdOfCam: [...cameras.keys()].map((id) => holdOf[id] ?? 0) },
     lensOf: full ? (id) => lensOf(id) ?? { k1: 0, k2: 0, k3: 0, p1: 0, p2: 0 } : lensOf,

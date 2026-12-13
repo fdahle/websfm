@@ -16,6 +16,7 @@ import {
 import { rasterBounds } from '../../core/io/rasterSample.js'
 import { referencePick } from '../../core/sfm/referenceGcps.js'
 import { heightShifter } from '../../core/verticalDatum.js'
+import { msg, userError } from '../../core/i18n/msg.js'
 
 export function createRasterSampling({
   currentCrs,
@@ -119,7 +120,7 @@ export function createRasterSampling({
       toRaster = transformer(fromCrs, meta.crs)
     }
     const source = await ensureRasterLoaded(meta.id)
-    if (!source) throw new Error(`The pixel data of "${meta.name}" is unavailable — re-import it`)
+    if (!source) throw userError(msg('error.rasterUnavailable', { name: meta.name }))
     const vOffset = meta.vOffset || 0
     // Heights in `fromCrs`'s linear unit (a geoid separation is metres).
     const unit = fromCrs && fromCrs !== 'local' ? await heightsInto(meta, fromCrs) : 1

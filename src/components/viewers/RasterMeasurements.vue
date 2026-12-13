@@ -1,5 +1,5 @@
 <script setup>
-import { t, uiLocale } from '../../composables/useI18n.js'
+import { t, uiLocale, txError } from '../../composables/useI18n.js'
 import { confirmDialog } from '../../composables/useConfirmations.js'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import Icon from '../Icon.vue'
@@ -289,7 +289,7 @@ watch([baseKind, () => props.product?.crs, () => props.product?.verticalDatum], 
       })
       if (current()) refSampler.value = { name: surface.name, sample: surface.sample, note: surface.datumNote }
     } catch (err) {
-      if (current()) refError.value = err?.message ?? String(err)
+      if (current()) refError.value = txError(err)
     }
     return
   }
@@ -305,7 +305,7 @@ watch([baseKind, () => props.product?.crs, () => props.product?.verticalDatum], 
     })
     if (current()) refSampler.value = { name: s.meta.name, sample: s.sample }
   } catch (err) {
-    if (current()) refError.value = err?.message ?? String(err)
+    if (current()) refError.value = txError(err)
   }
 })
 const volume = computed(() => {

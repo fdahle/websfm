@@ -25,6 +25,7 @@
 import { flatAxes } from '../products/flatAxes.js'
 import { geoKeysForEpsg } from '../products/geotiff.js'
 import { PART_BYTES } from './parts.js'
+import { msg, userError } from '../i18n/msg.js'
 
 const HEADER_SIZE_12 = 227
 const VLR_HEADER_SIZE = 54
@@ -691,7 +692,7 @@ export function validateLasAllocation(count, recordLength, extraBytes = 0) {
     recordLength <= 0 ||
     count * (recordLength * 2 + 64) + extraBytes > LAS_IMPORT_BUDGET
   ) {
-    throw new Error('LAS/LAZ import exceeds the 1 GiB working-memory limit; split or subsample the cloud first')
+    throw userError(msg('error.lasLimit'))
   }
 }
 
