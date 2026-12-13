@@ -55,6 +55,7 @@ Notable changes to WebSfM. The format follows
 - **A tidier Settings ▸ General.** Its rows sit in three groups, Appearance, Behaviour and Notices, Motion moves under Advanced, and Show advanced settings is greyed out on a tab that has no advanced settings, so it no longer seems to do nothing.
 
 ### Fixed
+- **The map no longer throws an error in Safari when a layer is rebuilt under the pointer.** A layer replaced by a restyle or a new product stays until the map has drawn without it, so moving the mouse over the map at that moment no longer stops the hover readout.
 - **The image list follows Next and Previous after a click on the selected photo.** Clicking the photo that was already selected, or Ctrl-clicking it off, no longer leaves the list's highlight behind on the next Picture ▸ Next, Previous or switch of image tab.
 - **Find GCPs no longer bunches control in one place.** Its second search, which looks again where the block still has no control, now takes at most a few GCPs from each part of the reference it matched there. One part's local error, such as a tile matched a little off, can no longer pull the block towards it through a dozen GCPs that all share it; the parts around keep their control.
 - **Half-frame réseau scans that are turned a little now stitch.** Stitching the two halves of a réseau frame no longer stops at the first cross when a half was scanned turned by more than about a degree; the crosses are now followed across the whole half as its scan lies.

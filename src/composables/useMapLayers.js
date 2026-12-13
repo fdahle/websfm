@@ -53,6 +53,10 @@ export function useMapLayers(ctx, { layers: wanted, modelCode, selectedId = () =
   // Bumped per sync and by dispose(): a sync resuming after an await abandons
   // itself once a newer sync or a teardown has happened.
   let generation = 0
+  // Layers that left the list but may still be in the group, and those out of it that
+  // wait for the map's next frame (see retire()).
+  const retiring = new Set()
+  const awaitingFrame = new Set()
 
   // A vector layer, tagged with the revision of the features it was built from.
   function makeVectorLayer(v) {
@@ -82,6 +86,33 @@ export function useMapLayers(ctx, { layers: wanted, modelCode, selectedId = () =
   function disposeLayer(layer) {
     layer?.get('overlay')?.dispose()
     disposeRasterLayer(layer)
+  }
+
+  // A layer that was on the map is freed only once it is out of the group and the map
+  // has drawn a frame without it: until then the map's last frame still lists it, and a
+  // hover test (forEachFeatureAtPixel) walks that list, which a disposed layer breaks
+  // ("null is not an object (evaluating 'layer.hasRenderer')" in WebKit). A detached
+  // map draws no frame and takes no pointer events, so its layers go at once.
+  function retire(layer) {
+    if (layer) retiring.add(layer)
+  }
+  function freeRetired() {
+    const inGroup = new Set(group?.getLayers().getArray() ?? [])
+    const out = [...retiring].filter((l) => !inGroup.has(l))
+    if (!out.length) return
+    for (const l of out) retiring.delete(l)
+    const map = ctx.map
+    if (!map?.once || !map.getTargetElement?.()) {
+      out.forEach(disposeLayer)
+      return
+    }
+    for (const l of out) awaitingFrame.add(l)
+    map.once('postrender', () => {
+      for (const l of out) {
+        if (awaitingFrame.delete(l)) disposeLayer(l)
+      }
+    })
+    map.render()
   }
 
   async function makeRasterLayer(r) {
@@ -212,7 +243,7 @@ export function useMapLayers(ctx, { layers: wanted, modelCode, selectedId = () =
           // down, which is exactly the "reload the view to see it" bug.
           continue
         }
-        disposeLayer(existing)
+        retire(existing)
         layers.delete(r.id)
       }
       const layer = await makeRasterLayer(r)
@@ -224,7 +255,7 @@ export function useMapLayers(ctx, { layers: wanted, modelCode, selectedId = () =
     }
     for (const [id, layer] of [...layers]) {
       if (seen.has(id)) continue
-      disposeLayer(layer)
+      retire(layer)
       layers.delete(id)
     }
 
@@ -234,6 +265,7 @@ export function useMapLayers(ctx, { layers: wanted, modelCode, selectedId = () =
     // when put back: clearing and refilling it on every sync redrew the orthophoto on
     // each opacity step and each Photos toggle.
     reconcileList(group.getLayers(), want.map((r) => layers.get(r.id)).filter(Boolean))
+    freeRetired()
   }
 
   /**
@@ -243,8 +275,10 @@ export function useMapLayers(ctx, { layers: wanted, modelCode, selectedId = () =
    */
   function dispose() {
     generation++
-    for (const layer of layers.values()) disposeLayer(layer)
+    for (const layer of [...layers.values(), ...retiring, ...awaitingFrame]) disposeLayer(layer)
     layers.clear()
+    retiring.clear()
+    awaitingFrame.clear()
     group = null
   }
 

@@ -110,6 +110,39 @@ describe('useMapLayers', () => {
     expect(s.ids()).toEqual(['data:a-restyled'])
   })
 
+  it('frees a replaced layer only after the map has drawn a frame without it', async () => {
+    const a = preview('a')
+    const s = setup([a])
+    // A map on screen: its last frame lists the layers it drew, and a hover test reads
+    // that frame until the next one, so a layer must not be disposed before then.
+    const frame = []
+    Object.assign(s.ctx.map, {
+      getTargetElement: () => ({}),
+      render: vi.fn(),
+      once: (type, fn) => frame.push([type, fn]),
+    })
+    await s.sync()
+    const [la] = s.group.getLayers().getArray()
+    a.previewDataUrl = 'data:a-restyled'
+    await s.sync()
+    expect(s.group.getLayers().getArray()).not.toContain(la)
+    expect(disposed).toEqual([])
+    expect(s.ctx.map.render).toHaveBeenCalled()
+    expect(frame.map(([type]) => type)).toEqual(['postrender'])
+    frame[0][1]()
+    expect(disposed).toEqual([la])
+
+    // A teardown before that frame frees the waiting layer with the rest, once.
+    const lr = s.group.getLayers().item(0)
+    a.previewDataUrl = 'data:a-again'
+    await s.sync()
+    const current = s.group.getLayers().item(0)
+    s.dispose()
+    frame[1][1]()
+    expect(disposed).toHaveLength(3)
+    expect(disposed).toEqual(expect.arrayContaining([la, lr, current]))
+  })
+
   it('restyles a GPU layer in place only when its style changes; a new fileKey rebuilds it', async () => {
     const ortho = { ...preview('o'), product: true, cog: {}, fileKey: 'k1' }
     const s = setup([ortho])
