@@ -1,3 +1,4 @@
+import { msg } from '../../core/i18n/msg.js'
 import proj4 from 'proj4'
 import { openRaster, readWindowBytes } from '../cogRead.js'
 import { zipStream } from '../../utils/zip.js'
@@ -109,7 +110,7 @@ export function makeWebTilesOps() {
     // Depth first: a tile's children, then the tile from them.
     const build = async (z, x, y) => {
       visited++
-      if (visited % 64 === 0) emit('progress', [visited, total, 'Writing web map tiles…'])
+      if (visited % 64 === 0) emit('progress', [visited, total, msg('progress.label.webTiles')])
       let rgba
       if (z === maxZoom) rgba = await render(z, x, y)
       else {

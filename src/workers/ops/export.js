@@ -41,6 +41,7 @@ import { MAX_ORTHO_IMAGE_CELLS as MAX_IMAGE_CELLS } from '../../core/products/ex
 import { openRaster, readWindowBytes, rowsPerBand } from '../cogRead.js'
 import { pluralize } from '../../core/textFormat.js'
 import { fillUncovered, orthoNodataByte, rgbaToRgb } from '../../core/products/orthoBands.js'
+import { msg } from '../../core/i18n/msg.js'
 
 async function deflatePart(bytes) {
   const part = await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))).blob()
@@ -267,7 +268,7 @@ export function makeExportOps({ lazCodec = null } = {}) {
         const rgba = await readWindowBytes(image, 0, y0, width, y1)
         const bytes = alpha ? rgba : rgbaToRgb(rgba, nodataByte)
         strips.push(deflate ? await deflatePart(bytes) : { length: bytes.length, part: new Blob([bytes]) })
-        emit('progress', [i + 1, n, 'Writing GeoTIFF strips…'])
+        emit('progress', [i + 1, n, msg('progress.label.geotiffStrips')])
       }
       const parts = assembleStripTiff(
         {
@@ -374,7 +375,7 @@ export function makeExportOps({ lazCodec = null } = {}) {
         }
         if (!subsampling) subsampling = jpegSubsampling(new Uint8Array(await out[0][0].part.arrayBuffer()))
         done += batch.length
-        emit('progress', [done, total, 'Encoding JPEG tiles…'])
+        emit('progress', [done, total, msg('progress.label.jpegTiles')])
       }
       levels.push({ width, height, jpegs, masks })
     }

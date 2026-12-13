@@ -7,29 +7,33 @@
 //
 // `images`: { done, total, label } while images load, else null.
 // `stores`: Map storeId → { label, done, total } | null (null = finished).
-// Returns { label, done, total, detail } or null when nothing is pending.
+// Returns { label, done, total, detail } (label and detail are messages) or null when
+// nothing is pending.
 
-const STORE_NAMES = {
-  reconstruction: 'Reconstruction',
-  matches: 'Matches',
-  external: 'Reference data',
-  gcps: 'Ground control',
-  scaleBars: 'Scale bars',
-  footprints: 'Footprints',
-  poses: 'Camera poses',
-  measurements: 'Measurements',
-  workflows: 'Workflows',
-  log: 'Log',
-}
+import { msg } from '../core/i18n/msg.js'
 
-export const storeDisplayName = (id) => STORE_NAMES[id] ?? id
+// Labels are messages (core/i18n): the overlay renders them in the UI language.
+const STORE_IDS = new Set([
+  'reconstruction',
+  'matches',
+  'external',
+  'gcps',
+  'scaleBars',
+  'footprints',
+  'poses',
+  'measurements',
+  'workflows',
+  'log',
+])
+
+export const storeDisplayName = (id) => (STORE_IDS.has(id) ? msg(`loading.store.${id}`) : id)
 
 export function loadProgressView(images, stores) {
   const pending = [...(stores ?? [])].filter(([, s]) => s)
   const others = (exclude) => pending.filter(([id]) => id !== exclude).map(([id]) => storeDisplayName(id))
   if (images) {
     return {
-      label: `Loading images${images.label ? ` — ${images.label}` : ''}`,
+      label: msg('loading.images', { hasLabel: images.label ? 'yes' : 'no', label: images.label ?? '' }),
       done: images.done ?? 0,
       total: images.total ?? 0,
       detail: null,
@@ -39,14 +43,14 @@ export function loadProgressView(images, stores) {
   // The store that said what it is doing; a counted step first, since it moves.
   const active = pending.find(([, s]) => s.label && s.total > 0) ?? pending.find(([, s]) => s.label)
   if (!active) {
-    return { label: `Restoring ${others(null).join(', ')}…`, done: 0, total: 0, detail: null }
+    return { label: msg('loading.restoring', { stores: others(null) }), done: 0, total: 0, detail: null }
   }
   const [id, s] = active
   const rest = others(id)
   return {
-    label: `${storeDisplayName(id)}: ${s.label}`,
+    label: msg('loading.step', { store: storeDisplayName(id), label: s.label }),
     done: s.done ?? 0,
     total: s.total ?? 0,
-    detail: rest.length ? `Also restoring: ${rest.join(', ')}` : null,
+    detail: rest.length ? msg('loading.also', { stores: rest }) : null,
   }
 }

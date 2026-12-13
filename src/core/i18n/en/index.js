@@ -46,6 +46,7 @@ import mask from './mask.js'
 import maskManager from './maskManager.js'
 import matchList from './matchList.js'
 import optimizeCameras from './optimizeCameras.js'
+import loading from './loading.js'
 import projectPicker from './projectPicker.js'
 import projectSettings from './projectSettings.js'
 import sensorTable from './sensorTable.js'
@@ -144,6 +145,7 @@ export default {
   maskManager,
   matchList,
   optimizeCameras,
+  loading,
   projectPicker,
   projectSettings,
   sensorTable,

@@ -9,6 +9,7 @@ import { computeDepthMapGPU, prepareDepthMapGPU } from '../gpu/depthMapGpu.js'
 import { depthMapForImage, geomDepthMapForImage } from '../../core/dense/mvs.js'
 import { probeGivesUp } from '../../core/dense/gpuProbe.js'
 import { DENSE_TUNING } from '../../core/tuning.js'
+import { msg } from '../../core/i18n/msg.js'
 
 // Depth maps: GPU or CPU, as measured on a slow GPU (the probe in depthMaps below), per
 // device for the life of this worker: a Full run's second pass and later runs start on
@@ -71,7 +72,7 @@ export async function warmUpDepthBackend({ backend, cpuThreads, total, emit }) {
     // Compile the GPU shader and measure the browser's fixed wait for finished GPU work
     // before the first map (depthMapGpu.js getPipeline), so neither counts as map time.
     // A shader that does not compile: the CPU.
-    emit('progress', [0, total, 'Preparing the GPU…', 0])
+    emit('progress', [0, total, msg('progress.label.preparingGpu'), 0])
     const t0 = performance.now()
     try {
       const { waitMs } = (await prepareDepthMapGPU()) ?? { waitMs: 0 }
@@ -94,7 +95,7 @@ export async function warmUpDepthBackend({ backend, cpuThreads, total, emit }) {
     // Start the pool before the first map, and say so: it takes seconds (each thread
     // instantiates the module), and the run otherwise sat at 0 % without a word. A pool
     // that does not start leaves one thread per map, many times slower: a warning.
-    emit('progress', [0, total, 'Starting the CPU threads…', 0])
+    emit('progress', [0, total, msg('progress.label.cpuThreads'), 0])
     const t0 = performance.now()
     const threads = await startThreadPool(cpuThreads)
     const secs = ((performance.now() - t0) / 1000).toFixed(1)

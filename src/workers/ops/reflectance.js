@@ -17,6 +17,7 @@ import {
 import { radianceImage, regionStats } from '../../core/radiometry/micasense.js'
 import { createCogBuilder, geoKeysForEpsg, crsTagInfo, gdalBandNames } from '../../core/products/geotiff.js'
 import { deflateTile } from '../deflateTile.js'
+import { msg } from '../../core/i18n/msg.js'
 
 export const REFLECTANCE_BLOCK = 1024
 const TILE = 256
@@ -98,7 +99,7 @@ export function makeReflectanceOps() {
     const out = {}
     let done = 0
     for (const p of panels) {
-      emit('progress', [done++, panels.length, 'Reading the calibration panel…'])
+      emit('progress', [done++, panels.length, msg('progress.label.calibrationPanel')])
       try {
         const { dn, width, height } = await readRaw(p.url)
         const L = radianceImage(dn, width, height, p.band, p.model)

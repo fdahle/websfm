@@ -19,6 +19,7 @@ import {
 } from '../../workers/computeClient.js'
 import { DEFAULT_BUDGET_BYTES, formatBytes } from '../../core/dense/memBudget.js'
 import { pluralize } from '../../core/textFormat.js'
+import { msg } from '../../core/i18n/msg.js'
 import { TEXTURE_DEFAULTS } from '../../core/defaults.user.js'
 import { applyTuningOverrides } from '../tuningOverrides.js'
 import { isSharedArray, postableCopy } from '../../core/bigArray.js'
@@ -283,7 +284,7 @@ export function createMeshRun({
       onProgress?.(Math.round(f * n), n, lbl, (1 - JOIN) * f, 'tiles')
     }
     // A mesh in tiles has steps (core/runSteps.js); one in a single piece has none to show.
-    onProgress?.(0, n, `Meshing ${n} tiles…`, 0, 'tiles', MESH_STEPS)
+    onProgress?.(0, n, msg('progress.label.meshingTiles', { n }), 0, 'tiles', MESH_STEPS)
     // Largest tiles first, so the pool does not end on one long straggler.
     const queue = tiles.map((_, i) => i).sort((a, b) => tiles[b].samples - tiles[a].samples)
     const results = new Array(n)
@@ -306,7 +307,7 @@ export function createMeshRun({
           },
         )
         done[i] = 1
-        report(`Tile ${i + 1}/${n} done`)
+        report(msg('progress.label.tileDone', { i: i + 1, n }))
         // A fresh worker for the next tile: a wasm heap reused tile after tile grew
         // past the estimate (quarry at depth 11, 16 GB budget: the tab crept 13 → 19 GB
         // over 48 tiles; recycled, it peaks at 15.1 GB, for 2 % more time).

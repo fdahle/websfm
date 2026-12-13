@@ -25,6 +25,7 @@ import { nounFor, ordinal, pluralize } from '../../core/textFormat.js'
 import { createBlockProgress, createStepProgress, createLogPacer } from '../../utils/blockProgress.js'
 import { deflateTile } from '../deflateTile.js'
 import { MAX_ORTHO_SIDE, readDemGrid, rebuildFrame, frameDescriptor, productBounds } from './productsShared.js'
+import { msg } from '../../core/i18n/msg.js'
 
 // The browser refusing memory, however it says it: V8's RangeError, a canvas's "Out of
 // memory at ImageData creation", a Blob read's NotReadableError (core/bufferLimit.js), or
@@ -170,7 +171,7 @@ export function makeOrthoOps({ rasterize } = {}) {
     const camMap = new Map(needsScene ? (surface.cameras ?? []).map((c) => [c.uuid, { R: c.R, t: c.t, K: c.K }]) : [])
     const frame = rebuildFrame(surface.frame, camMap, framePts)
     if (kind === 'mesh') {
-      emit('progress', [0, 1, 'Rasterising mesh surface…'])
+      emit('progress', [0, 1, msg('progress.label.rasterMesh')])
       const n = Math.floor(surface.pos.length / 3)
       // Float64: these are absolute frame/CRS coordinates — at polar-stereographic
       // magnitudes (~2.5e6 m) Float32 steps are 0.25 m and the surface snaps.
@@ -186,7 +187,7 @@ export function makeOrthoOps({ rasterize } = {}) {
       const grid = meshSurface(
         { pos: framed, idx: surface.idx },
         { ...(surface.settings ?? {}), bounds },
-        (done, total) => emit('progress', [done, total, 'Rasterising mesh surface…']),
+        (done, total) => emit('progress', [done, total, msg('progress.label.rasterMesh')]),
       )
       if (!grid) throw new Error('Orthophoto: the mesh has no triangles to rasterise')
       emit('log', [
@@ -199,7 +200,7 @@ export function makeOrthoOps({ rasterize } = {}) {
       return { grid: { ...grid, frame: frameDescriptor(frame, surface.frame) }, frame, label: 'mesh' }
     }
     if (kind === 'plane') {
-      emit('progress', [0, 1, 'Fitting plane surface…'])
+      emit('progress', [0, 1, msg('progress.label.fittingPlane')])
       const framed = new Array(surface.count)
       for (let i = 0; i < surface.count; i++) {
         const [x, y, z] = frame.fromSfm([surface.pos[i * 3], surface.pos[i * 3 + 1], surface.pos[i * 3 + 2]])
@@ -472,7 +473,7 @@ export function makeOrthoOps({ rasterize } = {}) {
   // survey's.
   async function orthoSummary(ctx, builder, res, { decode, statsDecode, t0, workers = 1 }, emit) {
     const { settings, maps, width, height, label, photoOf } = ctx
-    emit('progress', [1, 1, 'Writing the GeoTIFF…', 0.96])
+    emit('progress', [1, 1, msg('progress.label.writingGeotiff'), 0.96])
     const { parts, preview } = await builder.finish()
     const cog = new Blob(parts, { type: 'image/tiff' })
     const previewBlob = await rasterToPng(
@@ -611,7 +612,7 @@ export function makeOrthoOps({ rasterize } = {}) {
         'Products',
       ])
     emit('log', [`Orthophoto: ${describeOrthoStats(stats)}`, 'info', 'Products'])
-    emit('progress', [1, 1, 'Done'])
+    emit('progress', [1, 1, msg('progress.label.done')])
 
     // The geotransform travels WITH the ortho: its grid no longer has to be the
     // DEM's, so the exporters/viewer must read it here, not off the DEM. Its frame is
@@ -648,14 +649,14 @@ export function makeOrthoOps({ rasterize } = {}) {
     const heartbeat = createStepProgress({ prefix: 'Orthophoto: ', unit: 'map visit', pacer })
     const label = () =>
       groupLabel
-        ? `Orthorectifying… ${groupLabel}`
+        ? msg('progress.label.orthorectifyingAt', { at: groupLabel })
         : blockProgress
-          ? `Orthorectifying… ${blockProgress.label()}`
-          : 'Orthorectifying…'
+          ? msg('progress.label.orthorectifyingAt', { at: blockProgress.label() })
+          : msg('progress.label.orthorectifying')
     return {
       // Grouped (P6), no block finishes until its whole group has: the label names the group.
       group(gi, n, size) {
-        groupLabel = size > 1 ? `group ${gi + 1} of ${n} (${pluralize(size, 'block')})` : ''
+        groupLabel = size > 1 ? msg('progress.label.group', { i: gi + 1, n, size }) : ''
       },
       progress(done, total) {
         emit('progress', [done, total, label(), (0.95 * done) / total])
@@ -677,7 +678,7 @@ export function makeOrthoOps({ rasterize } = {}) {
     const ctx = await orthoSetup(input, emit)
     const t0 = performance.now()
     const builder = orthoBuilder(ctx)
-    emit('progress', [0, 1, 'Orthorectifying…'])
+    emit('progress', [0, 1, msg('progress.label.orthorectifying')])
     const prog = orthoProgress(emit)
     const res = await orthorectifyTiled(
       ctx.built.grid,
@@ -746,7 +747,7 @@ export function makeOrthoOps({ rasterize } = {}) {
       if (k === 1 || bytes >= ORTHO_SHARE_MIN_ENTRIES * ctx.maxCacheEntry) planShares.push({ k, cacheBytes: bytes })
     }
     const t0 = performance.now()
-    emit('progress', [0, 1, 'Orthorectifying…'])
+    emit('progress', [0, 1, msg('progress.label.orthorectifying')])
     const prog = orthoProgress(emit)
     const { plan } = await orthorectifyTiled(
       ctx.built.grid,

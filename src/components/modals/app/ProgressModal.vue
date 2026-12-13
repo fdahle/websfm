@@ -9,7 +9,8 @@ const props = defineProps({
   title: { type: String, required: true },
   current: { type: Number, default: 0 },
   total: { type: Number, default: 0 },
-  label: { type: String, default: '' },
+  // A string or a message (core/i18n): workers report either.
+  label: { type: [String, Object], default: '' },
   unit: { type: String, default: '' },
   // Authoritative, monotonic 0..1 bar value from usePipeline. `current`/`total`
   // remain the numeric readout only — they may re-count within a run.
@@ -31,6 +32,7 @@ const props = defineProps({
   // element's corner. Empty, or no such element on screen: the usual centred dialog.
   spotlight: { type: String, default: '' },
 })
+const labelText = computed(() => tx(props.label))
 const emit = defineEmits(['cancel'])
 
 // A bar that shows 100% while work is still running is what teaches users the bar
@@ -420,7 +422,7 @@ useModalStackEntry(() => {})
       </div>
       <!-- The phase label carries as much weight as the number: on a long dense run
            "Filtering depth maps (cross-view)" is more reassuring than "63%". -->
-      <div v-if="label" class="progress-phase" :title="label">{{ label }}</div>
+      <div v-if="label" class="progress-phase" :title="labelText">{{ labelText }}</div>
       <ol v-if="stepRows.length" class="steps" :aria-label="t('progress.steps')">
         <li v-for="s in stepRows" :key="s.id" class="step" :class="s.state" :title="stepTitle(s)">
           <span class="step-mark" aria-hidden="true">{{ stepMark(s) }}</span>

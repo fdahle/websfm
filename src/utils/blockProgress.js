@@ -1,5 +1,6 @@
 import { formatClock, formatRemaining } from './timeFormat.js'
 import { pluralize, nounFor } from '../core/textFormat.js'
+import { msg } from '../core/i18n/msg.js'
 
 // How often a long run's progress lines may appear in the log: after `everyMs`, then
 // after twice as long each time up to `maxMs` (30 s, 1, 2, 4 min, then every 5 min), so a
@@ -32,7 +33,7 @@ export function createBlockProgress(total, { prefix = '', pacer = null, now = ()
   const t0 = pace.now()
   let done = 0
   return {
-    label: () => `block ${Math.min(done + 1, total)} of ${total}`,
+    label: () => msg('progress.label.block', { i: Math.min(done + 1, total), n: total }),
     finished() {
       done++
       if (done >= total) return null

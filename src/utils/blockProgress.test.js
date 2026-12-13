@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { createBlockProgress, createStepProgress, createLogPacer } from './blockProgress.js'
+import { render } from '../core/i18n/index.js'
 
 describe('createBlockProgress', () => {
   it('logs the first block, then at growing intervals, never the last', () => {
     let t = 0
     const p = createBlockProgress(5, { prefix: 'Ortho: ', now: () => t })
-    expect(p.label()).toBe('block 1 of 5')
+    expect(render(p.label())).toBe('block 1 of 5')
     t = 110_000
     expect(p.finished()).toBe('Ortho: 1 of 5 blocks done (20%) in 1:50, 110 s per block, about 7 minutes left')
-    expect(p.label()).toBe('block 2 of 5')
+    expect(render(p.label())).toBe('block 2 of 5')
     t = 120_000
     expect(p.finished()).toBeNull()
     t = 150_000 // 40 s since the last line: the wait is 1 min now
@@ -17,7 +18,7 @@ describe('createBlockProgress', () => {
     expect(p.finished()).toMatch(/^Ortho: 4 of 5 blocks done \(80%\) in 6:40, 100 s per block/)
     t = 500_000
     expect(p.finished()).toBeNull()
-    expect(p.label()).toBe('block 5 of 5')
+    expect(render(p.label())).toBe('block 5 of 5')
   })
 
   it('does not say "about less than a minute"', () => {

@@ -1,3 +1,4 @@
+import { msg } from '../../core/i18n/msg.js'
 import { distributeLod, buildChunks, finishLod } from '../../core/lod/build.js'
 import { typeName } from '../../core/lod/nodeCodec.js'
 import { openLasStream } from '../../core/io/lasStream.js'
@@ -311,7 +312,7 @@ export function makeLodOps({ lazCodec = null } = {}) {
           if (base == null) base = at
         }
         placed.push({ ...p, base: base ?? 0 })
-        emit('progress', [++done, parts.length, 'Joining the octree', done / parts.length])
+        emit('progress', [++done, parts.length, msg('progress.label.joiningOctree'), done / parts.length])
       }
       const res = await finishLod(state, placed, out)
       await out.close()
@@ -356,7 +357,7 @@ export function makeLodOps({ lazCodec = null } = {}) {
     const t0 = performance.now()
     const log = (m, l, c = 'Import') => emit('log', [m, l, c])
     await lazCodec.ensure()
-    emit('progress', [0, 1, 'Reading the COPC hierarchy', 0])
+    emit('progress', [0, 1, msg('progress.label.copcHierarchy'), 0])
     const meta = await readCopcMeta(blobSource(file, file.name), {
       createChunkDecoder: lazCodec.createChunkDecoder,
       onLog: log,
@@ -368,7 +369,7 @@ export function makeLodOps({ lazCodec = null } = {}) {
       for await (const chunk of blobChunks(file, { chunkBytes: 32 << 20 })) {
         await writable.write(chunk)
         done += chunk.length
-        emit('progress', [done, file.size, 'Copying the file into the project', done / Math.max(1, file.size)])
+        emit('progress', [done, file.size, msg('progress.label.copyingFile'), done / Math.max(1, file.size)])
       }
       await writable.close()
     } catch (err) {
@@ -460,7 +461,8 @@ export function makeLodOps({ lazCodec = null } = {}) {
         classes: classes ? new Set(classes) : null,
         fields,
         chunked,
-        onProgress: (done, total) => emit('progress', [done, total, 'Reading points', done / Math.max(1, total)]),
+        onProgress: (done, total) =>
+          emit('progress', [done, total, msg('progress.label.readingPoints'), done / Math.max(1, total)]),
       })
     } finally {
       reader.close()
@@ -503,7 +505,8 @@ export function makeLodOps({ lazCodec = null } = {}) {
   async function writeLodExport(reader, { lod, format, color, emit, t0, place = {}, filter = null, name, crsWkt }) {
     if (place.sim && !['las', 'laz', 'e57'].includes(format))
       throw new Error(`a georeferenced octree export writes LAS, LAZ or E57, not ${format}`)
-    const onProgress = (done, total) => emit('progress', [done, total, 'Writing points', done / Math.max(1, total)])
+    const onProgress = (done, total) =>
+      emit('progress', [done, total, msg('progress.label.writingPoints'), done / Math.max(1, total)])
     // What the Points filters leave out, node by node (core/products/exportFilter.js).
     const tally = newTally()
     // Parts gathered into a Blob in batches (the browser keeps large Blobs on disk).

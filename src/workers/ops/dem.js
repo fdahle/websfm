@@ -20,6 +20,7 @@ import { pluralize } from '../../core/textFormat.js'
 import { createBlockProgress } from '../../utils/blockProgress.js'
 import { deflateTile } from '../deflateTile.js'
 import { MAX_ORTHO_SIDE, rebuildFrame, frameDescriptor, productBounds } from './productsShared.js'
+import { msg } from '../../core/i18n/msg.js'
 
 // A DEM past DEM_PLANE_MAX is built in blocks of this side.
 const DEM_BLOCK = 2048
@@ -46,7 +47,7 @@ export function makeDemOps() {
   async function generateDem([input], { emit }) {
     const { points, cameras = [], frame: frameSpec, settings = {} } = input
     const camMap = new Map(cameras.map((c) => [c.uuid, { R: c.R, t: c.t, K: c.K }]))
-    emit('progress', [0, 1, 'Projecting points…'])
+    emit('progress', [0, 1, msg('progress.label.projecting')])
     const view = pointView(points)
     const frame = rebuildFrame(frameSpec, camMap, view)
 
@@ -69,7 +70,7 @@ export function makeDemOps() {
     }
     const framed = pointView({ pos, count: view.length })
 
-    emit('progress', [0, 1, 'Rasterising grid…'])
+    emit('progress', [0, 1, msg('progress.label.rasterGrid')])
     // The staged points stay alive through the rasterise, so the grid gets what
     // the budget leaves after them.
     const posBytes = chunks.reduce((n, c) => n + c.byteLength, 0)
@@ -121,7 +122,7 @@ export function makeDemOps() {
       'info',
       'Products',
     ])
-    emit('progress', [1, 1, 'Done'])
+    emit('progress', [1, 1, msg('progress.label.done')])
 
     const result = {
       width: grid.width,
@@ -198,7 +199,7 @@ export function makeDemOps() {
     const blockProgress = createBlockProgress(Math.ceil(geom.width / DEM_BLOCK) * Math.ceil(geom.height / DEM_BLOCK), {
       prefix: `${label}: `,
     })
-    emit('progress', [0, 1, `Rasterising grid… ${blockProgress.label()}`])
+    emit('progress', [0, 1, msg('progress.label.rasterGridAt', { at: blockProgress.label() })])
     const res = await rasterizeDemBlocks(
       pos,
       count,
@@ -212,10 +213,15 @@ export function makeDemOps() {
           if (line) emit('log', [line, 'info', 'Products'])
         },
         onProgress: (done, total) =>
-          emit('progress', [done, total, `Rasterising grid… ${blockProgress.label()}`, (0.95 * done) / total]),
+          emit('progress', [
+            done,
+            total,
+            msg('progress.label.rasterGridAt', { at: blockProgress.label() }),
+            (0.95 * done) / total,
+          ]),
       },
     )
-    emit('progress', [1, 1, 'Writing the GeoTIFF…', 0.96])
+    emit('progress', [1, 1, msg('progress.label.writingGeotiff'), 0.96])
     const { parts, preview, levels } = await builder.finish()
     const cog = new Blob(parts, { type: 'image/tiff' })
 
@@ -267,7 +273,7 @@ export function makeDemOps() {
       'info',
       'Products',
     ])
-    emit('progress', [1, 1, 'Done'])
+    emit('progress', [1, 1, msg('progress.label.done')])
     const result = {
       width: ov.width,
       height: ov.height,

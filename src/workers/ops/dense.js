@@ -33,6 +33,7 @@ import { joinCloudParts } from '../../core/dense/cloudParts.js'
 import { createRasterCache, gridScale, paddedK } from './depthRasters.js'
 import { chooseDepthBackend, warmUpDepthBackend, depthMapOnBackend } from './depthBackend.js'
 import { finishDepthMap } from './depthMapFinish.js'
+import { msg } from '../../core/i18n/msg.js'
 
 // Dense MVS ops (Stage A depth maps + Stage B fusion). `rasterize` (OffscreenCanvas
 // pixel decode) is injected. computeDepthMaps runs Stage A's loop; its parts are
@@ -489,7 +490,7 @@ export function makeDenseOps({ rasterize }) {
       updateLoopShare(total)
       const LOOP_SHARE = loopShare
       const loopMs = performance.now() - tLoop
-      emit('progress', [0, maps.length, 'Filtering depth maps…', LOOP_SHARE])
+      emit('progress', [0, maps.length, msg('progress.label.filteringDepth'), LOOP_SHARE])
       const tFilt = performance.now()
       filterDepthMapsGeometric(
         maps,
@@ -497,7 +498,12 @@ export function makeDenseOps({ rasterize }) {
         (m, l, c) => emit('log', [m, l, c]),
         {
           onProgress: (d, t, lbl) =>
-            emit('progress', [d, t, `Cross-view filter: ${lbl}`, LOOP_SHARE + (1 - LOOP_SHARE) * (t > 0 ? d / t : 0)]),
+            emit('progress', [
+              d,
+              t,
+              msg('progress.label.crossView', { detail: lbl }),
+              LOOP_SHARE + (1 - LOOP_SHARE) * (t > 0 ? d / t : 0),
+            ]),
         },
       )
       const marginal = maps.filter((m) => (m.filterStats?.considered ?? 0) > 0 && m.filterStats.keptPct < 1)
@@ -527,7 +533,7 @@ export function makeDenseOps({ rasterize }) {
     }
 
     // Streaming: the caller's filter pass owns the rest of the bar, from `loopShare`.
-    if (!streamMaps) emit('progress', [total, total, 'Depth maps complete', 1])
+    if (!streamMaps) emit('progress', [total, total, msg('progress.label.depthDone'), 1])
     // Stage A summary — settings + throughput + the cross-view filter's cost and bite.
     // Persisted by the store (reconstruction.json) so a dense baseline survives a reload.
     const med = (vals) => {
@@ -603,7 +609,7 @@ export function makeDenseOps({ rasterize }) {
           [{ uuid: entries[i].uuid, depth, coverage: depthCoverage(depth), filterStats: apply.stats?.[k] }],
           [depth.buffer],
         )
-        emit('progress', [k + 1, apply.refs.length, 'Writing filtered depth maps…'])
+        emit('progress', [k + 1, apply.refs.length, msg('progress.label.writingFiltered')])
       }
       return { result: { written: apply.refs.length }, transfer: [] }
     }
@@ -625,7 +631,7 @@ export function makeDenseOps({ rasterize }) {
       loadDepth: async (i) => (await readDepthOnly(entries[i])).depth,
     }
     const own = refs ?? entries.map((_, i) => i)
-    emit('progress', [0, own.length, 'Filtering depth maps…', at(0)])
+    emit('progress', [0, own.length, msg('progress.label.filteringDepth'), at(0)])
     const { masks, stats, totals, loads, hits, nCand } = await filterDepthMapsGeometricStreamed(
       metas,
       io,
@@ -633,7 +639,12 @@ export function makeDenseOps({ rasterize }) {
       (m, l, c) => emit('log', [m, l, c]),
       {
         onProgress: (d, t, lbl) =>
-          emit('progress', [d, t, `Cross-view filter: ${lbl}`, at(judgeShare * (t > 0 ? d / t : 0))]),
+          emit('progress', [
+            d,
+            t,
+            msg('progress.label.crossView', { detail: lbl }),
+            at(judgeShare * (t > 0 ? d / t : 0)),
+          ]),
       },
     )
     const judgeMs = performance.now() - t0
@@ -693,7 +704,7 @@ export function makeDenseOps({ rasterize }) {
       'info',
       'Dense',
     ])
-    emit('progress', [entries.length, entries.length, 'Depth maps complete', 1])
+    emit('progress', [entries.length, entries.length, msg('progress.label.depthDone'), 1])
     return { result: { stats, totals, ms }, transfer: [] }
   }
 
@@ -765,7 +776,7 @@ export function makeDenseOps({ rasterize }) {
       }
     }
     const total = Math.max(1, maps.length)
-    emit('progress', [0, total, 'Fusing depth maps…'])
+    emit('progress', [0, total, msg('progress.label.fusing')])
     const tFuse = performance.now()
     // fuseDepthMaps streams kept pixels straight into the voxel merge and returns the
     // packed flat buffer [x,y,z,r,g,b] per point — no per-point object list (the OOM).
@@ -803,7 +814,7 @@ export function makeDenseOps({ rasterize }) {
         nPoints === 0 ? 'error' : 'info',
         'Dense',
       ])
-    emit('progress', [total, total, 'Done'])
+    emit('progress', [total, total, msg('progress.label.done')])
     // The store transfers each map's depth/cost/rgb/normals buffers in (no clone), so
     // return them so they round-trip home and the store can re-attach them to its
     // depthMaps cache (ortho reuses them). dims/K/R/t never left the main thread.

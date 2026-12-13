@@ -1,5 +1,5 @@
 <script setup>
-import { t } from '../../composables/useI18n.js'
+import { t, tx } from '../../composables/useI18n.js'
 import { computed, defineAsyncComponent } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProjectsStore } from '../../stores/useProjectsStore.js'
@@ -137,10 +137,10 @@ const progressSpotlight = computed(() =>
     <div class="loading-card">
       <div class="loading-spinner busy-motion" />
       <div class="loading-text">
-        <span>{{ projectLoadingLabel }}</span>
+        <span>{{ tx(projectLoadingLabel) }}</span>
         <template v-if="projectLoadingProgress">
           <span class="loading-detail">
-            {{ projectLoadingProgress.label
+            {{ tx(projectLoadingProgress.label)
             }}<template v-if="projectLoadingProgress.total">
               {{
                 t('common.progress', { done: projectLoadingProgress.done, total: projectLoadingProgress.total })
@@ -153,7 +153,9 @@ const progressSpotlight = computed(() =>
             :max="projectLoadingProgress.total"
             :value="projectLoadingProgress.done"
           />
-          <span v-if="projectLoadingProgress.detail" class="loading-detail">{{ projectLoadingProgress.detail }}</span>
+          <span v-if="projectLoadingProgress.detail" class="loading-detail">{{
+            tx(projectLoadingProgress.detail)
+          }}</span>
         </template>
       </div>
     </div>

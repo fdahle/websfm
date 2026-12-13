@@ -20,6 +20,7 @@ import { estimateSpacing, cloudBounds } from '../../core/products/cloudEdit.js'
 import { classifyCloudGround } from '../../core/products/groundFilter.js'
 import { frameFromSpec } from '../../core/products/frameSpec.js'
 import { pointView } from '../../core/products/pointView.ts'
+import { msg } from '../../core/i18n/msg.js'
 
 // Cloud- and mesh-editing ops (the Tools tab's Point Cloud ▾ and Mesh ▾ tools, plus
 // the 3D selection). Pure math lives in core/products/*; this file only marshals
@@ -75,7 +76,7 @@ export function makeCloudOps() {
     'classify': ([c], s, log) => ({ out: classifySelection(c, s, log) }),
     // The same points with (re-)estimated normals; colour and attributes pass through.
     'normals': ([c], s, log, progress) => {
-      const { nrm } = estimateNormals(c, s, log, (f) => progress(f, 'Estimating normals…'))
+      const { nrm } = estimateNormals(c, s, log, (f) => progress(f, msg('progress.label.normals')))
       return { out: { count: c.count, pos: c.pos, col: c.col, nrm, attributes: c.attributes } }
     },
     // Classify Points: the same points with a LAS `classification` attribute (2 ground,
@@ -99,7 +100,7 @@ export function makeCloudOps() {
         ...s,
         budgetBytes: s.memBudgetBytes > 0 ? s.memBudgetBytes : Infinity,
         onLog: (m, l = 'info') => log(m, l, 'Products'),
-        onProgress: (f) => progress(f, 'Simulating the cloth…'),
+        onProgress: (f) => progress(f, msg('progress.label.cloth')),
       })
       if (!result) throw new Error('no point lies inside the classified extent')
       return {
@@ -133,7 +134,9 @@ export function makeCloudOps() {
           'Products',
         )
       const reference = ref.kind === 'mesh' ? { ...ref, count: ref.count } : ref
-      const result = icpAlign(src, reference, { ...s, maxDistance }, log, (f) => progress(f, 'Aligning…'))
+      const result = icpAlign(src, reference, { ...s, maxDistance }, log, (f) =>
+        progress(f, msg('progress.label.aligning')),
+      )
       // The log's unit: the caller's word, else from where the cloud came from (fileUnits).
       const unit = s.unitLabel || (s.fileUnits == null ? 'units' : s.fileUnits ? 'file units' : 'model units')
       for (const line of alignmentReport(result, { unit })) log(`ICP: ${line}`, 'info', 'Products')
@@ -159,8 +162,8 @@ export function makeCloudOps() {
       }
       const { distance, stats } =
         ref.kind === 'mesh'
-          ? cloudToMeshDistance(src, ref, opts, log, (f) => progress(f, 'Measuring distances…'))
-          : cloudToCloudDistance(src, ref, opts, log, (f) => progress(f, 'Measuring distances…'))
+          ? cloudToMeshDistance(src, ref, opts, log, (f) => progress(f, msg('progress.label.measuring')))
+          : cloudToCloudDistance(src, ref, opts, log, (f) => progress(f, msg('progress.label.measuring')))
       const fmt = (v) => (Number.isFinite(v) ? v.toPrecision(4) : '—')
       log(
         `Distance: mean ${fmt(stats.mean)}, median ${fmt(stats.median)}, RMS ${fmt(stats.rms)}, ` +
@@ -187,7 +190,7 @@ export function makeCloudOps() {
       return { out: { count: c.count, pos: c.pos, attributes: { mean, lonely } } }
     },
     'part-normals': ([c], s, log, progress) => {
-      const { nrm } = estimateNormals(c, s, null, (f) => progress(f, 'Estimating normals…'))
+      const { nrm } = estimateNormals(c, s, null, (f) => progress(f, msg('progress.label.normals')))
       return { out: { count: c.count, pos: c.pos, nrm } }
     },
     // `frame` is a resolved frame descriptor (describeFrame): the line is in the project
@@ -239,7 +242,7 @@ export function makeCloudOps() {
       const run = MODES[mode]
       if (!run) throw new Error(`unknown mode "${mode}"`)
       const t0 = performance.now()
-      emit('progress', [0, 1, 'Working…'])
+      emit('progress', [0, 1, msg('progress.label.working')])
       ;({ out, extra = null } = await run(clouds, settings, log, progress))
       const isMesh = !!out?.idx
       const unit = isMesh ? 'triangles' : 'points'
@@ -253,7 +256,7 @@ export function makeCloudOps() {
           size ? 'info' : 'warn',
           'Products',
         )
-      emit('progress', [1, 1, 'Done'])
+      emit('progress', [1, 1, msg('progress.label.done')])
       outward(out, transfer)
       if (extra?.vertex?.buffer) transfer.push(extra.vertex.buffer)
     } catch (err) {

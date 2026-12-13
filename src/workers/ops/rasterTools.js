@@ -7,6 +7,7 @@ import { clipDem, clipOrtho, polygonPixelWindow, windowGeometry } from '../../co
 import { openRaster, readWindowBytes } from '../cogRead.js'
 import { fromBlob } from 'geotiff'
 import { readDemGrid } from './productsShared.js'
+import { msg } from '../../core/i18n/msg.js'
 
 // A clip window is read whole and copied once (the clipped output): 8,192² RGBA is
 // 256 MB each, and the clip is written as one baseline GeoTIFF.
@@ -153,7 +154,7 @@ export function makeRasterToolOps() {
         text += row.join(' ') + '\n'
       }
       parts.push(text)
-      emit('progress', [r1, H, 'Writing the ASCII grid…'])
+      emit('progress', [r1, H, msg('progress.label.asciiGrid')])
     }
     return { result: new Blob(parts, { type: 'text/plain' }) }
   }

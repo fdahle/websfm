@@ -5,6 +5,11 @@ import { useModelsStore } from '../stores/useModelsStore.js'
 import { useLog } from './useLog.js'
 import { learnedDetector, lightGlueModelFor } from '../core/features/learnedDetectors.js'
 import { FUSION_STEPS, SPARSE_STEPS } from '../core/runSteps.js'
+import { isMsg, msg } from '../core/i18n/msg.js'
+
+// A progress label is a string or a message; a message is a new object on every report,
+// so two are the same label when they say the same thing.
+const sameLabel = (a, b) => a === b || (isMsg(a) && isMsg(b) && JSON.stringify(a) === JSON.stringify(b))
 
 // images:           Ref<Array>    — current image list, used to count pending work
 // detectAll:        function      — from useImagesStore
@@ -104,7 +109,7 @@ export function usePipeline({
     progressFraction.value = pendingProgress.fraction
     // The label is the user's "it moved on" signal and changes rarely (per image or
     // per phase, not per pair), so it is never worth withholding for the timer.
-    if (progressLabel.value !== pendingProgress.label) progressLabel.value = pendingProgress.label
+    if (!sameLabel(progressLabel.value, pendingProgress.label)) progressLabel.value = pendingProgress.label
     if (progressPhase.value !== pendingProgress.phase) {
       progressPhase.value = pendingProgress.phase
       progressSeen.value = [...seenPhases]
@@ -220,7 +225,7 @@ export function usePipeline({
     if (!progressOpen.value) return
     aborted.value = true
     progressCancelling.value = true
-    progressLabel.value = 'Cancelling…'
+    progressLabel.value = msg('progress.cancelling')
     cancelImpl?.()
   }
 

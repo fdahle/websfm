@@ -3,6 +3,7 @@ import { lodToTiles, memoryLodReader, dropForCurvature } from '../../core/lod/ti
 import { meshToTiles } from '../../core/products/tiles3dMesh.js'
 import { prepareMeshForExport } from '../../core/products/exporters.js'
 import { zipStream } from '../../utils/zip.js'
+import { msg } from '../../core/i18n/msg.js'
 
 // Hierarchical 3D Tiles exports (core/lod/tiles3d.js, core/products/tiles3dMesh.js):
 // every tile goes into the zip as soon as it is made, and the zip into a Blob a batch
@@ -61,7 +62,8 @@ export function makeTiles3dOps({ lazCodec = null } = {}) {
         transform,
         curvatureR,
         emit: out.emit,
-        onProgress: (done, total) => emit('progress', [done, total, 'Writing tiles', done / Math.max(1, total)]),
+        onProgress: (done, total) =>
+          emit('progress', [done, total, msg('progress.label.writingTiles'), done / Math.max(1, total)]),
       })
     } finally {
       // A streamed source holds a LASzip decoder (WASM memory) until closed.
@@ -107,7 +109,8 @@ export function makeTiles3dOps({ lazCodec = null } = {}) {
       tileTriangles,
       emit: out.emit,
       onLog: (m, l, c) => emit('log', [m, l, c]),
-      onProgress: (done, total) => emit('progress', [done, total, 'Writing tiles', done / Math.max(1, total)]),
+      onProgress: (done, total) =>
+        emit('progress', [done, total, msg('progress.label.writingTiles'), done / Math.max(1, total)]),
     })
     const blob = out.finish(res.tileset, res.external)
     emit('log', [

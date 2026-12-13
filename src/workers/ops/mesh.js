@@ -11,6 +11,7 @@ import {
   parseMeshStats,
 } from '../../core/products/mesh.js'
 import { bigArrayCaps } from '../../core/bigArray.js'
+import { msg } from '../../core/i18n/msg.js'
 
 // Relative cost of the staged phases, for an honest progress fraction. A multigrid
 // layer costs ~3× the one before it (nodes grow with the surface area at each level);
@@ -51,9 +52,9 @@ function stagedPoisson(emit, wasm) {
     tile,
   }) => {
     const of = tile ? (f) => (tile.index + f) / tile.count : (f) => f
-    const tag = tile ? `Tile ${tile.index + 1}/${tile.count}: ` : ''
-    const progress = (d, t, label, f) => emit('progress', [d, t, tag + label, of(f)])
-    progress(0, 1, `Building octree (depth ${depth})…`, 0)
+    const tagged = (label) => (tile ? msg('progress.label.tile', { i: tile.index + 1, n: tile.count, label }) : label)
+    const progress = (d, t, label, f) => emit('progress', [d, t, tagged(label), of(f)])
+    progress(0, 1, msg('progress.label.octree', { depth }), 0)
     let mesher = null
     try {
       const w = wgt ?? new Float32Array(0)
@@ -70,14 +71,14 @@ function stagedPoisson(emit, wasm) {
       // stays on screen for the whole solve — which is why a slow run looked like it
       // was stuck in "Building octree" when the octree build is a fraction of a second.
       for (let i = 0; i < n; i++) {
-        progress(i, n + 1, `Solving multigrid layer ${i + 1}/${n}…`, done / total)
+        progress(i, n + 1, msg('progress.label.multigrid', { i: i + 1, n }), done / total)
         mesher.solve_step()
         done += layerCost(i)
       }
-      progress(n, n + 1, 'Extracting and cleaning up the surface…', done / total)
+      progress(n, n + 1, msg('progress.label.extracting'), done / total)
       const bytes = mesher.finish(trimDist, densityRatio, holeAreaRatio, minComponentShare, medianSupport)
       const stats = mesher.stats()
-      progress(n + 1, n + 1, 'Surface extracted', 1)
+      progress(n + 1, n + 1, msg('progress.label.surfaceExtracted'), 1)
       return { bytes, stats }
     } catch (err) {
       const why = err instanceof WebAssembly.RuntimeError ? wasm.last_panic?.() : ''
@@ -180,7 +181,7 @@ export function makeMeshOps() {
       emit('log', ['Mesh: no dense cloud to mesh', 'warn', 'Products'])
       throw new Error('meshify: empty dense cloud')
     }
-    emit('progress', [0, 1, 'Poisson solve…'])
+    emit('progress', [0, 1, msg('progress.label.poisson')])
     const t0 = performance.now()
     // What one solve holds here decides whether generateMesh tiles (meshTiles.js).
     const oneSolveBytes = wasm64 ? HEAP64_BYTES : HEAP32_BYTES
@@ -193,7 +194,7 @@ export function makeMeshOps() {
       'info',
       'Products',
     ])
-    emit('progress', [1, 1, 'Done'])
+    emit('progress', [1, 1, msg('progress.label.done')])
 
     // Transfer the mesh buffers out AND the dense buffers back home.
     const transfer = []

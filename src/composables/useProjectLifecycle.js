@@ -1,4 +1,5 @@
 import { prefGet, prefSet, prefRemove } from '../utils/localPrefs.js'
+import { msg } from '../core/i18n/msg.js'
 import { flushPersistence, pendingPersistence, retryPersistence } from '../utils/persistence.js'
 import * as opfs from '../utils/opfs.js'
 import { computed, nextTick, ref, watch } from 'vue'
@@ -139,7 +140,7 @@ export function useProjectLifecycle({
   // half-loaded project and then hitting the freeze mid-click.
   const projectLoading = ref(false)
   const projectLoadingProgress = ref(null)
-  const projectLoadingLabel = ref('Loading project…')
+  const projectLoadingLabel = ref(msg('loading.project'))
 
   // Run `fn` behind the overlay under `label`, always restoring the default label.
   // `await nextTick()` before the work so the overlay actually paints first.
@@ -152,7 +153,7 @@ export function useProjectLifecycle({
     } finally {
       projectLoading.value = false
       projectLoadingProgress.value = null
-      projectLoadingLabel.value = 'Loading project…'
+      projectLoadingLabel.value = msg('loading.project')
     }
   }
 
@@ -160,7 +161,7 @@ export function useProjectLifecycle({
   // all report a running file count rather than a known total.
   const fileProgress = ({ files, done, label }) => {
     const n = files ?? done ?? 0
-    projectLoadingProgress.value = { done: n, total: 0, label: `${n} files — ${label}` }
+    projectLoadingProgress.value = { done: n, total: 0, label: msg('loading.files', { n, label }) }
   }
 
   // Drop all in-memory project state. Never purges: leaving a project to open
@@ -267,7 +268,7 @@ export function useProjectLifecycle({
       endSwitch()
     }
     async function loadInto() {
-      return withLoadingOverlay('Loading project…', async () => {
+      return withLoadingOverlay(msg('loading.project'), async () => {
         const timings = []
         const timed = async (phase, fn) => {
           const started = performance.now()
@@ -368,7 +369,7 @@ export function useProjectLifecycle({
     if (refuseWhileBusy('Create project')) return
     newProjectOpen.value = false
     if (!(await flushBeforeLeaving('Create project'))) return
-    return withLoadingOverlay('Creating project…', async () => {
+    return withLoadingOverlay(msg('loading.creating'), async () => {
       if (crs) await ensureProjection(crs).catch(() => {})
       if (!dirHandle) {
         try {
@@ -441,7 +442,7 @@ export function useProjectLifecycle({
     newProjectOpen.value = false
     let files
     try {
-      files = await withLoadingOverlay(`Downloading example "${example.title}"…`, () =>
+      files = await withLoadingOverlay(msg('loading.example', { name: example.title }), () =>
         downloadExample(id, {
           onProgress: ({ done, total, bytes, totalBytes }) => {
             projectLoadingProgress.value = {
@@ -594,7 +595,7 @@ export function useProjectLifecycle({
   // otherwise cover the question. → true when the project moved.
   async function moveToFolder(id, dirHandle, opts = {}) {
     const attempt = (confirmed) =>
-      withLoadingOverlay('Moving project to folder…', () =>
+      withLoadingOverlay(msg('loading.toFolder'), () =>
         moveProjectToFolder(id, dirHandle, { ...opts, confirmed, onProgress: fileProgress }),
       )
     let res = await attempt(false)
@@ -692,7 +693,7 @@ export function useProjectLifecycle({
     const dirHandle = isFolderProject(entry) ? await pickDirectory() : null
     if (isFolderProject(entry) && !dirHandle) return
     const attempt = (confirmed) =>
-      withLoadingOverlay('Duplicating project…', () =>
+      withLoadingOverlay(msg('loading.duplicating'), () =>
         duplicateProject(id, { dirHandle, confirmed, onProgress: fileProgress }),
       )
     let res
@@ -795,7 +796,7 @@ export function useProjectLifecycle({
     )
       return
     let moved = false
-    await withLoadingOverlay('Moving project into browser storage…', async () => {
+    await withLoadingOverlay(msg('loading.toBrowser'), async () => {
       const res = await moveProjectToBrowser(id, { onProgress: fileProgress })
       if (res.ok) {
         moved = true
@@ -873,7 +874,7 @@ export function useProjectLifecycle({
     const dirHandle = await pickProjectFilePlace(file)
     if (dirHandle === null) return
     if (!(await flushBeforeLeaving('Open project file'))) return
-    const id = await withLoadingOverlay('Opening project file…', async () => {
+    const id = await withLoadingOverlay(msg('loading.file'), async () => {
       try {
         return await importProject(file, {
           onLog: (m, l, c) => log(m, l, c ?? 'Project'),

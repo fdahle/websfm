@@ -19,6 +19,7 @@ import { estimateDetectionFrame } from '../../core/sfm/fiducialDetection.js'
 import { pluralize } from '../../core/textFormat.js'
 import { centreToMarkPx, markToCentrePx } from '../../core/sfm/pixelConvention.js'
 import { cropGray, decodeBitmap, downscaleBitmap, scaledRgba } from './detectBitmaps.js'
+import { msg } from '../../core/i18n/msg.js'
 
 // ── fiducial template matching (F4 auto-measurement) ─────────────────────
 //
@@ -507,7 +508,7 @@ export function makeFilmOps() {
               if (Number.isFinite(v[k])) out[k] = Math.max(0, Math.min(255, Math.round(v[k])))
           }
           await builder.addBlock({ col0: c0, row0: r0, width: w, height: h, data: out })
-          emit?.('progress', [++done, nb, 'Stitching…'])
+          emit?.('progress', [++done, nb, msg('progress.label.stitching')])
         }
       const { parts } = await builder.finish()
       emit?.('log', [
@@ -563,7 +564,11 @@ export function makeFilmOps() {
             for (let k = 0; k < v.length; k++)
               if (Number.isFinite(v[k])) out[k] = Math.max(0, Math.min(255, Math.round(v[k])))
             await builder.addBlock({ col0: c0, row0: r0, width: w, height: h, data: out })
-            emit?.('progress', [++done, total, `Segment ${seg.index + 1} of ${layout.segments.length}…`])
+            emit?.('progress', [
+              ++done,
+              total,
+              msg('progress.label.segment', { i: seg.index + 1, n: layout.segments.length }),
+            ])
           }
         const { parts } = await builder.finish()
         blobs.push(new Blob(parts, { type: 'image/tiff' }))

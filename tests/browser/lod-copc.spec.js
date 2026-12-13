@@ -22,7 +22,9 @@ test('a COPC reference cloud is read in place, drawn through its own octree, use
     const bytes = await (await fetch('/src/core/lod/fixtures/tiny.copc.laz')).arrayBuffer()
     const store = useReconstructionStore()
     const labels = new Set()
-    const cloud = await store.importCopcCloud(new File([bytes], 'tiny.copc.laz'), (d, t, label) => labels.add(label))
+    const cloud = await store.importCopcCloud(new File([bytes], 'tiny.copc.laz'), (d, t, label) =>
+      labels.add(label?.key ?? label),
+    )
     if (!cloud) {
       const { useLog } = await import('/src/composables/useLog.js')
       return {
@@ -52,7 +54,7 @@ test('a COPC reference cloud is read in place, drawn through its own octree, use
     colour: true,
     dataFile: true,
     hierarchyFile: null,
-    labels: ['Reading the COPC hierarchy', 'Copying the file into the project'],
+    labels: ['progress.label.copcHierarchy', 'progress.label.copyingFile'],
   })
   await page.locator('.section-name', { hasText: 'Reference Data' }).click()
   await expect(page.locator('.imported-badge', { hasText: 'COPC' })).toHaveCount(1)
