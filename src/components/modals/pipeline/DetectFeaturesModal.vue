@@ -32,6 +32,8 @@ import { detectBand, effectiveDimMode } from '../../../core/features/detectResol
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import { t } from '../../../composables/useI18n.js'
 import { msg } from '../../../core/i18n/msg.js'
+import { detectFeaturesEffects, detectFeaturesShorts } from '../../../core/stepEffects/detectFeatures.js'
+import { withShorts } from '../../../core/stepEffects/format.js'
 import I18nText from '../../I18nText.vue'
 
 const props = defineProps({
@@ -373,99 +375,22 @@ const photosMsg = ({ count, largest: l }) =>
     mp: Math.round((l.width * l.height) / 1e6),
   })
 const tilingOn = computed(() => activeSettings.value.tiling !== 'off')
-const tileLimit = computed(() => {
-  const ts = plan.value?.tileSize
-  if (!ts?.size) return ''
-  return t(ts.exact ? 'detectFeatures.effect.limitExact' : 'detectFeatures.effect.limitFit', { px: ts.size })
-})
-
-// The band Scale with image size applies, said once after the sizes.
-const bandNote = computed(() => {
-  if (appliedDimMode.value !== 'auto')
-    return maxDimMode.value === 'scene'
-      ? t(props.sceneType === 'object' ? 'detectFeatures.effect.bandObject' : 'detectFeatures.effect.bandOther')
-      : ''
-  const b = detectBand({ ...settings.value, detector: detector.value })
-  const share = msg('detectFeatures.effect.share', { pct: Math.round(b.fraction * 100), lo: b.floorPx, hi: b.ceilPx })
-  return t(b.closeRange ? 'detectFeatures.effect.bandClose' : 'detectFeatures.effect.bandScaled', { share })
-})
-const resizeEffect = computed(() => {
-  const p = plan.value
-  if (!p) return ''
-  return t('detectFeatures.effect.resize', { sizes: resizeSizes(p), band: bandNote.value })
-})
-function resizeSizes(p) {
-  const n = p.count
-  const range =
-    p.minDetect === p.maxDetect
-      ? msg('detectFeatures.effect.range', { px: p.maxDetect })
-      : msg('detectFeatures.effect.rangeSpan', { lo: p.minDetect, hi: p.maxDetect })
-  if (p.downscaled === 0) return msg('detectFeatures.effect.native', { n, range })
-  const L = p.largest
-  return msg('detectFeatures.effect.reduced', {
-    k: p.downscaled,
-    n,
-    range,
-    nw: L.natW,
-    nh: L.natH,
-    w: L.width,
-    h: L.height,
-    pct: Math.round(L.scale * 100),
-  })
-}
-// Tiling only matters when a detection image is larger than one tile.
+// Tiling on, but no image large enough to be cut: the Tile step cannot matter.
 const tilingIdle = computed(() => tilingOn.value && plan.value && plan.value.tiled === 0)
-const tileEffect = computed(() => {
-  const p = plan.value
-  if (!tilingOn.value) return t('detectFeatures.effect.tileOff')
-  if (!p) return t('detectFeatures.effect.tileNoPlan', { limit: tileLimit.value })
-  if (p.tiled === 0) return t('detectFeatures.effect.tileIdle', { px: p.maxDetect, limit: tileLimit.value })
-  const L = p.largest
-  return t('detectFeatures.effect.tiled', {
-    k: p.tiled,
-    n: p.count,
-    limit: tileLimit.value,
-    largest: L.tiles > 1 ? msg('detectFeatures.effect.tiledLargest', { x: L.tilesX, y: L.tilesY }) : '',
-  })
+// The band Scale with image size applies (stepEffects/detectFeatures.js bandNote).
+const band = computed(() => {
+  if (appliedDimMode.value !== 'auto')
+    return maxDimMode.value === 'scene' ? { scene: props.sceneType === 'object' ? 'object' : 'other' } : null
+  return detectBand({ ...settings.value, detector: detector.value })
 })
-const detectEffect = computed(() =>
-  isLearned.value
-    ? t('detectFeatures.effect.learned', { name: learnedLabel.value })
-    : t(
-        siftSettings.value.faintRetry && !tilingOn.value
-          ? 'detectFeatures.effect.siftRetry'
-          : 'detectFeatures.effect.sift',
-      ),
-)
-const keepEffect = computed(() => {
-  const k = activeSettings.value.maxKeypoints
-  const where = tilingOn.value && plan.value?.tiled ? msg('detectFeatures.effect.where') : ''
-  return t(isLearned.value ? 'detectFeatures.effect.keepLearned' : 'detectFeatures.effect.keepSift', { k, where })
+// Each step's effect, long and short, on the photos the run takes.
+const effects = computed(() => {
+  const project = { plan: plan.value, learned: isLearned.value ? learnedLabel.value : null, band: band.value }
+  return withShorts(
+    detectFeaturesEffects(activeSettings.value, project),
+    detectFeaturesShorts(activeSettings.value, project),
+  )
 })
-
-// The steps' short facts for the step chain, on the largest image (the strip's caption
-// names it); the long effects above are what an open step says.
-const largest = computed(() => plan.value?.largest ?? null)
-const resizeStep = computed(() => ({
-  short: !largest.value
-    ? t('detectFeatures.short.resize')
-    : largest.value.scale < 1
-      ? t('detectFeatures.short.resized', { w: largest.value.width, h: largest.value.height })
-      : t('detectFeatures.short.notResized'),
-  long: resizeEffect.value,
-}))
-const tileStep = computed(() => ({
-  short:
-    largest.value?.tiles > 1
-      ? t('detectFeatures.short.tiles', { x: largest.value.tilesX, y: largest.value.tilesY })
-      : t('detectFeatures.short.onePass'),
-  long: tileEffect.value,
-}))
-const detectStep = computed(() => ({ short: isLearned.value ? learnedLabel.value : 'SIFT', long: detectEffect.value }))
-const keepStep = computed(() => ({
-  short: t('detectFeatures.short.keep', { k: activeSettings.value.maxKeypoints }),
-  long: keepEffect.value,
-}))
 const detectorName = computed(() => (isLearned.value ? learnedLabel.value : 'SIFT'))
 const runLabel = computed(() =>
   limited.value
@@ -602,7 +527,7 @@ provideStepLayout('detect-features')
       <div v-else class="plan-caption">{{ t('detectFeatures.plan.reading') }}</div>
     </div>
 
-    <SettingsStep step="1" :title="t('detectFeatures.step.resize')" :effect="resizeStep" :more="2">
+    <SettingsStep step="1" :title="t('detectFeatures.step.resize')" :effect="effects.resize" :more="2">
       <template #tuning>
         <SettingsField label-for="maxDimMode" :hint="dimModeHint">
           <template #label
@@ -673,7 +598,7 @@ provideStepLayout('detect-features')
     <SettingsStep
       step="2"
       :title="t('detectFeatures.step.tile')"
-      :effect="tileStep"
+      :effect="effects.tile"
       :inactive="!tilingOn || tilingIdle"
       :more="2"
     >
@@ -752,7 +677,7 @@ provideStepLayout('detect-features')
     <SettingsStep
       step="3"
       :title="t('detectFeatures.step.detect', { name: detectorName })"
-      :effect="detectStep"
+      :effect="effects.detect"
       :more="2"
     >
       <template #tuning>
@@ -790,7 +715,7 @@ provideStepLayout('detect-features')
         </SettingsField>
       </template>
     </SettingsStep>
-    <SettingsStep step="4" :title="t('detectFeatures.step.keep')" :effect="keepStep" :more="2">
+    <SettingsStep step="4" :title="t('detectFeatures.step.keep')" :effect="effects.keep" :more="2">
       <template #tuning>
         <SettingsField v-if="!isLearned" label-for="maxKp" :hint="siftKeypointCost">
           <template #label

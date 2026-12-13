@@ -2,9 +2,9 @@
 // reference coarse to fine (or fit the sparse cloud to a reference DEM), keep sparse
 // tracks near the matches spread over the block, then review them and fill their
 // heights (composables/useFindGcps.js, core/sfm/referenceGcps.js).
-import { msg } from '../i18n/msg.js'
+import { scoped } from '../i18n/msg.js'
 
-const E = (key, params) => msg(`findGcps.effect.${key}`, params)
+const E = scoped('findGcps.effect')
 const MATCHERS = ['auto', 'disk', 'superpoint', 'sift']
 
 // s: { matcher, band ('rgb' | 1-based index), candidates (the limit) }
@@ -79,4 +79,25 @@ function searchAreaLine({ source = null, name = '', polygons = 0, footprintImage
       return E('area.gps', { n: gpsImages })
   }
   return poses ? E('area.poses', { n: poses }) : E('area.nothing')
+}
+
+// The steps' short facts (≤ SHORT_MAX characters), from the same inputs.
+export function findGcpsShorts(s, { found = null } = {}) {
+  const S = scoped('findGcps.short')
+  const matcher = [...MATCHERS, 'terrain'].includes(s.matcher) ? S(`matcher.${s.matcher}`) : String(s.matcher ?? '')
+  let review, heights
+  if (!found) {
+    review = S('reviewFirst')
+    heights = S('heightsFirst')
+  } else if (!found.total) {
+    review = heights = S('noneFound')
+  } else {
+    review = S('review', { selected: found.selected, total: found.total })
+    heights = !found.selected
+      ? S('noneChosen')
+      : found.withoutZ
+        ? S('someLack', { n: found.withoutZ })
+        : S('allHaveHeight')
+  }
+  return { match: matcher, pick: S('pick', { n: s.candidates || 0 }), review, heights }
 }

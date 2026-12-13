@@ -14,6 +14,9 @@ import { alignIcpShorts } from './alignIcp.js'
 import { fiducialDetectShorts } from './fiducialDetect.js'
 import { contoursShorts } from './contours.js'
 import { autoMaskShorts } from './autoMask.js'
+import { findGcpsShorts } from './findGcps.js'
+import { detectFeaturesShorts } from './detectFeatures.js'
+import { planDetection } from '../features/detectPlan.js'
 import { outputEffect } from './output.js'
 import { CATALOGS, renderAll } from '../i18n/index.js'
 import {
@@ -52,6 +55,17 @@ const RAW = {
     ]),
   ),
   dense: denseShorts(DENSE_FUSE_DEFAULTS, { maps: 347 }),
+  findGcps: findGcpsShorts(
+    { matcher: 'superpoint', candidates: 2500 },
+    { found: { total: 18_400, selected: 12_250, withoutZ: 11_000 } },
+  ),
+  detectFeatures: detectFeaturesShorts(
+    { maxKeypoints: 40_000 },
+    {
+      plan: planDetection([{ width: 14_204, height: 10_652 }], { maxDim: 12_000, tiling: 'manual', tileSize: 1024 }),
+      learned: 'SuperPoint',
+    },
+  ),
   dem: demShorts(DEM_DEFAULTS, { source: { count: 1e6 }, estimate, unit: 'm' }),
   ortho: orthoShorts(ORTHO_DEFAULTS, { surface: { available: true, label: 'DEM' }, estimate, unit: 'm' }),
   mesh: meshShorts(MESH_DEFAULTS, {

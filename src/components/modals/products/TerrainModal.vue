@@ -4,6 +4,8 @@ import { ref, computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsField from '../ui/SettingsField.vue'
 import SettingsStep from '../ui/SettingsStep.vue'
+import ShowAdvancedSettings from '../ui/ShowAdvancedSettings.vue'
+import { provideStepLayout } from '../../../composables/useStepLayout.js'
 import WarnBox from '../ui/WarnBox.vue'
 import GlossaryTerm from '../../glossary/GlossaryTerm.vue'
 import { TERRAIN_DEFAULTS } from '../../../core/defaults.user.js'
@@ -45,7 +47,7 @@ const numbers = computed(() =>
 // Why Export is greyed out.
 const blocked = computed(() =>
   !props.dem
-    ? t('terrain.disabled.noDem')
+    ? t('common.need.dem')
     : geographic.value
       ? t('terrain.disabled.geographic')
       : !settings.value.products.length
@@ -54,6 +56,9 @@ const blocked = computed(() =>
           ? t('common.invalidNumbers', { fields: numbers.value.invalid.map((f) => f.label) })
           : '',
 )
+
+// The steps as groups that open and close (docs/conventions.md ▸ Dialogs of a processing step).
+provideStepLayout('terrain')
 
 // The optional File name, and the name the export gets without one.
 const fileName = ref('')
@@ -202,6 +207,7 @@ function run() {
       </SettingsStep>
     </template>
     <template #footer>
+      <ShowAdvancedSettings />
       <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button class="btn btn-primary" :disabled="!!blocked" :title="blocked || null" @click="run">
         {{ t('terrain.run') }}

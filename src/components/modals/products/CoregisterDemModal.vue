@@ -6,6 +6,8 @@ import { useDialogSettings } from '../../../composables/useDialogSettings.js'
 import SettingsField from '../ui/SettingsField.vue'
 import SettingsGroup from '../ui/SettingsGroup.vue'
 import SettingsStep from '../ui/SettingsStep.vue'
+import ShowAdvancedSettings from '../ui/ShowAdvancedSettings.vue'
+import { provideStepLayout } from '../../../composables/useStepLayout.js'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import WarnBox from '../ui/WarnBox.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
@@ -66,6 +68,9 @@ const applyOptions = computed(() => [
   { id: 'georeference', label: t('coregister.field.applyGeoref') },
 ])
 
+// The steps as groups that open and close (docs/conventions.md ▸ Dialogs of a processing step).
+provideStepLayout('coregister-dem')
+
 // What each step does with this DEM and reference (core/stepEffects/coregister.js).
 const effects = computed(() => {
   const e = coregisterEffects(settings.value, {
@@ -84,7 +89,7 @@ const effects = computed(() => {
 // Why Co-register is greyed out.
 const blocked = computed(() =>
   !props.dems.length
-    ? t('coregister.disabled.noDem')
+    ? t('common.need.dem')
     : fetching.value
       ? t('coregister.disabled.fetching')
       : effects.value.blocked
@@ -254,6 +259,7 @@ function run() {
       <WarnBox v-if="effects.blocked">{{ tx(effects.blocked) }}</WarnBox>
     </template>
     <template #footer>
+      <ShowAdvancedSettings />
       <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button class="btn btn-primary" :disabled="!!blocked" :title="blocked || null" @click="run">
         {{ t('coregister.run') }}

@@ -20,6 +20,8 @@ import { CATALOGS } from '../../../core/i18n/index.js'
 import I18nText from '../../I18nText.vue'
 import { iiifImageUri, iiifTemplateProblem } from '../../../core/io/allmaps.js'
 import { isConvertible } from '../../../core/verticalDatum.js'
+import { e57CrsProblem } from '../../../core/io/e57.js'
+import { exportGridEffect, exportPointsEffect, exportTrianglesEffect } from '../../../core/stepEffects/export.js'
 
 // One reusable export dialog, parameterised by `kind`. It collects a format + a
 // few settings and emits them on run; App.vue maps the result to the right
@@ -176,27 +178,26 @@ function toggleClass(value, on) {
 const classLabel = (value) => optional(`view3d.select.class.${value}`) || t('export.points.classN', { n: value })
 const pointsShown = computed(() => props.kind === 'cloud' && (props.cloudClasses.length > 1 || !!props.regionState))
 const regionOn = computed(() => props.regionState === 'ok' && settings.value.insideRegion)
-const pointsEffect = computed(() => {
-  if (!pointsShown.value) return ''
-  const n = props.cloudClasses.filter((c) => excludeClasses.value.includes(c.value)).reduce((a, c) => a + c.count, 0)
-  if (n && regionOn.value) return t('export.points.classesAndRegion', { n })
-  if (n) return t('export.points.classes', { n })
-  return t(regionOn.value ? 'export.points.region' : 'export.points.all')
-})
+const pointsEffect = computed(() =>
+  pointsShown.value
+    ? exportPointsEffect({ classes: props.cloudClasses, excluded: excludeClasses.value, inRegion: regionOn.value })
+    : '',
+)
 // Triangles (a mesh): reduced for the file when the target is below the mesh's count.
 const meshShown = computed(() => props.kind === 'mesh' && props.meshTriangles > 0)
 const reducing = computed(() => {
   const n = settings.value.meshTriangles
   return meshShown.value && Number.isFinite(n) && n > 0 && n < props.meshTriangles
 })
-const trianglesEffect = computed(() => {
-  if (!meshShown.value) return ''
-  if (!reducing.value) return t('export.mesh.keepAll', { n: props.meshTriangles })
-  return t(props.textured ? 'export.mesh.reduceTextured' : 'export.mesh.reduce', {
-    n: props.meshTriangles,
-    target: Math.round(settings.value.meshTriangles),
-  })
-})
+const trianglesEffect = computed(() =>
+  meshShown.value
+    ? exportTrianglesEffect({
+        triangles: props.meshTriangles,
+        target: settings.value.meshTriangles,
+        textured: props.textured,
+      })
+    : '',
+)
 const estimatedPoses = computed(() => props.kind === 'poses' && settings.value.poseSource === 'estimated')
 // Estimated poses are in the export frame (georeferenced, scaled or oriented) with
 // Apply ticked, else in the model frame; imported ones in the project CRS.
@@ -338,6 +339,13 @@ const datumBlocked = computed(() => {
     return t('export.raster.datumFixed', { datum: datumName(props.verticalDatum) })
   return ''
 })
+// Another DEM in the Source select may already be in the chosen datum, or have none that
+// converts: the choice goes back to As built rather than sit on an option the list no
+// longer has.
+watch([() => props.verticalDatum, datumBlocked], ([datum, blocked]) => {
+  const h = settings.value.heightDatum
+  if (h !== 'product' && (blocked || h === datum)) settings.value.heightDatum = 'product'
+})
 const datumChanged = computed(
   () =>
     props.kind === 'dem' &&
@@ -356,9 +364,18 @@ const regridding = computed(() => reprojecting.value || cellChanged.value || sna
 // A copy on another grid is resampled into a COG: a TIFF of it is always a DEFLATE COG
 // with NaN nodata (or an alpha band), so those fields don't apply.
 const regriddedTiff = computed(() => isTiff.value && regridding.value)
-// An orthophoto on another grid is a COG: no uncompressed form, DEFLATE in its place.
+// An orthophoto on another grid is a COG: no uncompressed form, DEFLATE in its place,
+// given back when the grid is the raster's own again (as for the COG above).
+let liftedForGrid = false
 watch(regriddedTiff, (on) => {
-  if (on && props.kind === 'ortho' && settings.value.compression === 'none') settings.value.compression = 'deflate'
+  if (props.kind !== 'ortho') return
+  if (on && settings.value.compression === 'none') {
+    settings.value.compression = 'deflate'
+    liftedForGrid = true
+  } else if (!on && liftedForGrid && settings.value.compression === 'deflate' && !isCog.value) {
+    settings.value.compression = 'none'
+    liftedForGrid = false
+  } else liftedForGrid = false
 })
 // The size the file will have, when the dialog can tell: in the raster's own CRS. A
 // reprojected copy's is known only in the worker (at the same ground cell size, about
@@ -385,12 +402,7 @@ const gridProblem = computed(() => {
   return ''
 })
 // The Grid step's line: the size the file will have.
-const gridEffect = computed(() => {
-  const o = outGrid.value
-  if (!gridShown.value) return ''
-  if (!o) return t('export.raster.gridReprojected')
-  return t('export.raster.gridSize', { w: o.width, h: o.height, cell: o.gsd, unit: props.rasterGrid.unit })
-})
+const gridEffect = computed(() => (gridShown.value ? exportGridEffect(outGrid.value, props.rasterGrid.unit) : ''))
 const rasterOp = computed(() => (props.kind === 'dem' ? 'dem' : 'orthophoto'))
 // The name an export without a typed File name gets (the same function names the file).
 const defaultName = computed(() =>
@@ -503,10 +515,20 @@ const noClassLeft = computed(
     props.cloudClasses.length > 0 &&
     props.cloudClasses.every((c) => excludeClasses.value.includes(c.value)),
 )
+// E57 writes metres: not a georeferenced cloud in degrees or feet.
+const e57Units = computed(
+  () =>
+    props.kind === 'cloud' &&
+    settings.value.format === 'e57' &&
+    props.hasGeoref &&
+    settings.value.applyGeoref &&
+    !!e57CrsProblem(props.projectCrs),
+)
 const runBlocked = computed(
   () =>
     iiifProblem.value ||
     (noClassLeft.value && t('export.points.noClass')) ||
+    (e57Units.value && t('export.cloud.e57Units')) ||
     (numbers.value.valid && gridProblem.value) ||
     (numbers.value.valid
       ? null
@@ -595,7 +617,7 @@ watch(
           <option
             value="estimated"
             :disabled="!sources.estimated"
-            :title="sources.estimated ? null : t('export.source.noSparse')"
+            :title="sources.estimated ? null : t('common.need.sparse')"
           >
             {{ t('export.source.posesEstimated', { n: sources.estimated ?? 0 }) }}
           </option>
@@ -616,14 +638,14 @@ watch(
           <option
             value="estimated"
             :disabled="!sources.estimated"
-            :title="sources.estimated ? null : t('export.source.noSparse')"
+            :title="sources.estimated ? null : t('common.need.sparse')"
           >
             {{ t('export.source.sensorsEstimated') }}
           </option>
           <option
             value="estimatedPerImage"
             :disabled="!sources.estimated"
-            :title="sources.estimated ? null : t('export.source.noSparse')"
+            :title="sources.estimated ? null : t('common.need.sparse')"
           >
             {{ t('export.source.sensorsEstimatedPerImage', { n: sources.estimated ?? 0 }) }}
           </option>
@@ -654,7 +676,9 @@ watch(
 
     <SettingsStep v-if="pointsShown" :step="stepNo.points" :title="t('export.step.points')" :effect="pointsEffect">
       <div v-if="cloudClasses.length > 1" class="class-list" role="group" :aria-label="t('export.points.classesLabel')">
-        <p class="field-hint">{{ t('export.points.classesLabel') }}</p>
+        <p class="field-hint">
+          <FieldHelp op="export-point-cloud" param="exportClasses">{{ t('export.points.classesLabel') }}</FieldHelp>
+        </p>
         <label v-for="c in cloudClasses" :key="c.value" class="checkbox-row">
           <input
             type="checkbox"
@@ -677,7 +701,13 @@ watch(
           :disabled="regionState !== 'ok'"
           :title="regionState === 'imported' ? t('export.points.regionImported') : null"
         />
-        {{ t('export.points.inside') }}
+        <FieldHelp
+          op="export-point-cloud"
+          param="insideRegion"
+          :value="settings.insideRegion"
+          :default-value="EXPORT_DEFAULTS.insideRegion"
+          >{{ t('export.points.inside') }}</FieldHelp
+        >
       </label>
     </SettingsStep>
 
@@ -687,7 +717,16 @@ watch(
       :title="t('export.step.triangles')"
       :effect="trianglesEffect"
     >
-      <SettingsField :label="t('export.mesh.triangles')" label-for="mtris" :hint="t('export.mesh.trianglesHint')">
+      <SettingsField label-for="mtris" :hint="t('export.mesh.trianglesHint')">
+        <template #label
+          ><FieldHelp
+            op="export-mesh"
+            param="meshTriangles"
+            :value="settings.meshTriangles"
+            :default-value="EXPORT_DEFAULTS.meshTriangles"
+            >{{ t('export.mesh.triangles') }}</FieldHelp
+          ></template
+        >
         <input
           id="mtris"
           v-model.number="settings.meshTriangles"

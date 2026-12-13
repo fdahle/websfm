@@ -5,6 +5,8 @@ import WarnBox from '../ui/WarnBox.vue'
 import SettingsField from '../ui/SettingsField.vue'
 import SettingsGroup from '../ui/SettingsGroup.vue'
 import SettingsStep from '../ui/SettingsStep.vue'
+import ShowAdvancedSettings from '../ui/ShowAdvancedSettings.vue'
+import { provideStepLayout } from '../../../composables/useStepLayout.js'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import StatTiles from '../ui/StatTiles.vue'
 import DataTable from '../ui/DataTable.vue'
@@ -23,10 +25,11 @@ import FieldHelp from '../../guide/FieldHelp.vue'
 import { candidateCoverage } from '../../../core/sfm/referenceGcps.js'
 import { findGcpCandidates, searchAreaPlan, stableAreaLayers } from '../../../composables/useFindGcps.js'
 import { FIND_GCPS_DEFAULTS } from '../../../core/defaults.user.js'
-import { findGcpsEffects } from '../../../core/stepEffects/findGcps.js'
+import { findGcpsEffects, findGcpsShorts } from '../../../core/stepEffects/findGcps.js'
+import { withShorts } from '../../../core/stepEffects/format.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import { isGeographic, linearCrsUnit } from '../../../core/crs.js'
-import { msg } from '../../../core/i18n/msg.js'
+import { msg, scoped } from '../../../core/i18n/msg.js'
 
 // Reconstruct ▸ Find GCPs: match the orthophoto to a georeferenced reference (or fit
 // the sparse cloud to a reference DEM), propose sparse tracks near the matches as
@@ -223,7 +226,7 @@ async function find() {
     const cover = candidateCoverage(candidates.value, ortho.width, ortho.height)
     // Kept as messages, so the tiles and notes follow a change of language.
     const pct = (f) => Math.round(100 * f)
-    const S = (key, params) => msg(`findGcps.stat.${key}`, params)
+    const S = scoped('findGcps.stat')
     const stats = result.terrain
       ? [
           { label: S('icpRms'), value: +result.terrain.rms.toFixed(1), unit: 'm' },
@@ -249,7 +252,7 @@ async function find() {
         tone: cover.cells < 4 ? 'warn' : undefined,
       },
     )
-    const N = (key, params) => msg(`findGcps.note.${key}`, params)
+    const N = scoped('findGcps.note')
     const notes = []
     if (area.source) notes.push(N('searched', { source: plan.value.source ?? 'gps', name: plan.value.set?.name ?? '' }))
     if (!result.terrain && !result.refined && ortho.cog) notes.push(N('noFine'))
@@ -359,36 +362,38 @@ const canFind = computed(
     (matcher.value === 'terrain' ? !!demId.value : bandValid.value),
 )
 const hasZ = (c) => c.z != null && c.z !== ''
+// The steps as groups that open and close (docs/conventions.md ▸ Dialogs of a processing step).
+provideStepLayout('find-gcps')
+
 // What each step does (core/stepEffects/findGcps.js).
 const effects = computed(() => {
   const stable = stableLayers.value.find((s) => s.id === stableSetId.value)
   const sel = reviewed.value
-  return findGcpsEffects(
-    { matcher: matcher.value, band: band.value, candidates: candidateLimit.value },
-    {
-      referenceName: reference.value?.name,
-      bandCount: bandCount.value,
-      demName: dems.value.find((r) => r.id === demId.value)?.name,
-      sparsePoints: recon.mainSparseCloud?.points.length ?? 0,
-      stableName: stable?.name,
-      stablePolygons: stable?.footprints?.length ?? 0,
-      area: {
-        source: plan.value.source,
-        name: plan.value.set?.name,
-        polygons: plan.value.set?.footprints?.length ?? 0,
-        footprintImages: plan.value.footprintImages,
-        gpsImages: plan.value.gpsImages,
-        poses: plan.value.poses,
-      },
-      found: summary.value && {
-        total: candidates.value.length,
-        selected: sel.length,
-        control: sel.filter((c) => c.role !== 'check').length,
-        check: sel.filter((c) => c.role === 'check').length,
-        withoutZ: sel.filter((c) => !hasZ(c)).length,
-      },
+  const s = { matcher: matcher.value, band: band.value, candidates: candidateLimit.value }
+  const project = {
+    referenceName: reference.value?.name,
+    bandCount: bandCount.value,
+    demName: dems.value.find((r) => r.id === demId.value)?.name,
+    sparsePoints: recon.mainSparseCloud?.points.length ?? 0,
+    stableName: stable?.name,
+    stablePolygons: stable?.footprints?.length ?? 0,
+    area: {
+      source: plan.value.source,
+      name: plan.value.set?.name,
+      polygons: plan.value.set?.footprints?.length ?? 0,
+      footprintImages: plan.value.footprintImages,
+      gpsImages: plan.value.gpsImages,
+      poses: plan.value.poses,
     },
-  )
+    found: summary.value && {
+      total: candidates.value.length,
+      selected: sel.length,
+      control: sel.filter((c) => c.role !== 'check').length,
+      check: sel.filter((c) => c.role === 'check').length,
+      withoutZ: sel.filter((c) => !hasZ(c)).length,
+    },
+  }
+  return withShorts(findGcpsEffects(s, project), findGcpsShorts(s, project))
 })
 // Footprints narrow the search and give the learned matchers their rotation: offer to
 // compute them when the search would otherwise rest on GPS alone, or on nothing.
@@ -901,6 +906,7 @@ const findReason = computed(() =>
     </Teleport>
 
     <template #footer>
+      <ShowAdvancedSettings />
       <button class="btn" @click="emit('close')">{{ t('common.close') }}</button>
       <button
         class="btn"

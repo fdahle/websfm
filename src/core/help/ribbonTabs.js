@@ -1157,7 +1157,7 @@ export const TABS = [
         commands: [
           {
             id: 'export-cloud',
-            guide: 'point-cloud-tools',
+            guide: 'export-point-cloud',
             tip: 'A point cloud as PLY, LAS, LAZ, COPC, E57 or XYZ',
             label: 'Point\nCloud',
             icon: 'point-cloud',
@@ -1165,7 +1165,7 @@ export const TABS = [
           },
           {
             id: 'export-mesh',
-            guide: 'texture-mesh',
+            guide: 'export-mesh',
             tip: 'A mesh as PLY, glTF, OBJ or STL',
             label: 'Mesh',
             icon: 'cube',
