@@ -11,6 +11,7 @@ import mesh from './mesh.js'
 import raster from './raster.js'
 import rasterStyle from './rasterStyle.js'
 import recommend from './recommend.js'
+import reseau from './reseau.js'
 import areaMap from './areaMap.js'
 import accuracy from './accuracy.js'
 import assistant from './assistant.js'
@@ -20,9 +21,12 @@ import cloudSection from './cloudSection.js'
 import consolePanel from './console.js'
 import dialog from './dialog.js'
 import exportDialog from './export.js'
+import fiducialCalibrate from './fiducialCalibrate.js'
 import fiducialDetect from './fiducialDetect.js'
+import fiducialImport from './fiducialImport.js'
 import filterCloud from './filterCloud.js'
 import findGcps from './findGcps.js'
+import footprints from './footprints.js'
 import flags from './flags.js'
 import gcpImport from './gcpImport.js'
 import gcps from './gcps.js'
@@ -74,6 +78,7 @@ import systemInfo from './systemInfo.js'
 import imageMenu from './imageMenu.js'
 import alignPairs from './alignPairs.js'
 import featureImport from './featureImport.js'
+import panoramic from './panoramic.js'
 import poseTable from './poseTable.js'
 import cloudStyle from './cloudStyle.js'
 import modelDownload from './modelDownload.js'
@@ -90,6 +95,7 @@ export default {
   raster,
   rasterStyle,
   recommend,
+  reseau,
   about,
   areaMap,
   accuracy,
@@ -100,9 +106,12 @@ export default {
   console: consolePanel,
   dialog,
   export: exportDialog,
+  fiducialCalibrate,
   fiducialDetect,
+  fiducialImport,
   filterCloud,
   findGcps,
+  footprints,
   flags,
   gcpImport,
   gcps,
@@ -154,6 +163,7 @@ export default {
   imageMenu,
   alignPairs,
   featureImport,
+  panoramic,
   poseTable,
   cloudStyle,
   modelDownload,

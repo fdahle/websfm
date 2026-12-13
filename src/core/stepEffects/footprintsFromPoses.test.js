@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest'
 
-import { footprintsEffects } from './footprintsFromPoses.js'
+import { footprintsEffects as raw } from './footprintsFromPoses.js'
+import { renderAll } from '../i18n/index.js'
 import { FOOTPRINT_DEFAULTS } from '../defaults.user.js'
 
 const s = { ...FOOTPRINT_DEFAULTS }
+const footprintsEffects = (...a) => renderAll(raw(...a))
 
 describe('footprintsEffects', () => {
   it('says what the corners land on', () => {
@@ -23,11 +25,18 @@ describe('footprintsEffects', () => {
     const breakdown = { ok: 40, noPose: 0, noElevation: 0, noAngles: 3, noSensor: 2, belowPlane: 0 }
     const e = footprintsEffects(s, { breakdown, total: 45 })
     expect(e.cameras).toBe(
-      '40 of 45 poses get a footprint; skipped: 3 with no orientation angles (Assume nadir is off), ' +
+      '40 of 45 poses get a footprint; skipped: 3 with no orientation angles (Assume nadir is off) and ' +
         '2 with no calibrated sensor or intrinsics. Fill in the manual intrinsics to place those without a sensor.',
     )
     expect(footprintsEffects(s, { breakdown, total: 45, fallback: true }).cameras).not.toContain('Fill in')
     expect(footprintsEffects(s, { breakdown: { ok: 1 }, total: 1 }).cameras).toBe('1 of 1 pose gets a footprint.')
     expect(footprintsEffects(s, {}).cameras).toContain('no camera poses')
+  })
+
+  it('words both steps in German', () => {
+    const breakdown = { ok: 40, noAngles: 3, noSensor: 2 }
+    const e = renderAll(raw(s, { breakdown, total: 45 }), 'de')
+    expect(e.ground).toMatch(/^Jede Ecke landet, wo ihr Strahl auf das Geländemodell trifft/)
+    expect(e.cameras).toMatch(/^40 von 45 Posen erhalten einen Footprint; übersprungen: 3 ohne .* und 2 ohne /)
   })
 })

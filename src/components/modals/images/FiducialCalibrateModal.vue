@@ -9,7 +9,8 @@ import GlossaryTerm from '../../glossary/GlossaryTerm.vue'
 import { estimateBatchFiducialLayout, validateFiducialCalibration } from '../../../core/sfm/fiducialCalibration.js'
 import { useSensorsStore } from '../../../stores/useSensorsStore.js'
 import { nextMarkId, duplicateMarkIds } from '../../../utils/fiducialMarks.js'
-import { pluralize } from '../../../core/textFormat.js'
+import { t, uiLocale } from '../../../composables/useI18n.js'
+import I18nText from '../../I18nText.vue'
 
 const props = defineProps({ sensor: { type: Object, required: true }, images: { type: Array, default: () => [] } })
 const emit = defineEmits(['close', 'detect'])
@@ -21,6 +22,7 @@ const focalMm = ref(old?.focalMm ?? 0),
   ppxMm = ref(old?.ppxMm ?? 0),
   ppyMm = ref(old?.ppyMm ?? 0)
 const scanPitchMm = ref(old?.scanPitchMm ?? 0.014),
+  // A key under fiducialCalibrate.error, or ''.
   error = ref(''),
   report = ref(null)
 const slots = computed(() =>
@@ -108,16 +110,16 @@ function validate() {
   error.value = ''
   const d = draft()
   if (!d) {
-    error.value = 'Need detections in at least three slots and a positive scan pitch'
+    error.value = 'batch'
     return null
   }
   if (!(d.focalMm > 0)) {
-    error.value = 'Enter a positive calibrated focal length'
+    error.value = 'focal'
     return null
   }
   const mapped = Object.values(d.slotMap).filter(Boolean)
   if (new Set(mapped).size !== mapped.length) {
-    error.value = 'Each raster slot must map to a different certificate mark'
+    error.value = 'slots'
     return null
   }
   report.value = validateFiducialCalibration(detectedImages.value, d)
@@ -127,7 +129,7 @@ function apply() {
   const d = validate()
   if (!d) return
   if (!report.value.imageCount) {
-    error.value = 'Calibration could not be fitted on any image'
+    error.value = 'fit'
     return
   }
   d.fit = {
@@ -145,71 +147,75 @@ function addMark() {
 // Two marks with one id make the slot mapping ambiguous: block Validate/Apply and say why.
 const dupIds = computed(() => (source.value === 'certificate' ? duplicateMarkIds(marks.value) : []))
 const blockReason = computed(() =>
-  dupIds.value.length
-    ? `Certificate mark ids must be unique — ${dupIds.value.join(', ')} ${dupIds.value.length > 1 ? 'are' : 'is'} used twice`
-    : '',
+  dupIds.value.length ? t('fiducialCalibrate.duplicate', { ids: dupIds.value, n: dupIds.value.length }) : '',
 )
 // Why Validate and Apply are greyed: the warning above's words, or the block reason.
 const runReason = computed(() =>
-  !detectedImages.value.length
-    ? 'No accepted fiducial detections yet: detect fiducials first'
-    : blockReason.value || null,
+  !detectedImages.value.length ? t('fiducialCalibrate.noDetectionsTitle') : blockReason.value || null,
 )
+const um = (v) =>
+  v == null ? '—' : v.toLocaleString(uiLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 </script>
 
 <template>
-  <ModalShell title="Calibrate Fiducials" @close="close">
+  <ModalShell :title="t('fiducialCalibrate.title')" @close="close">
     <WarnBox v-if="!detectedImages.length"
-      >No accepted fiducial detections exist yet.
-      <button class="link-btn" @click="emit('detect')">Detect fiducials first</button>.</WarnBox
+      ><I18nText k="fiducialCalibrate.noDetections"
+        ><template #detect="{ text }"
+          ><button class="link-btn" @click="emit('detect')">{{ text }}</button></template
+        ></I18nText
+      ></WarnBox
     >
-    <SettingsGroup title="Calibration source">
-      <SettingsField label="Method" label-for="calMethod"
+    <SettingsGroup :title="t('fiducialCalibrate.source')">
+      <SettingsField :label="t('fiducialCalibrate.method.label')" label-for="calMethod"
         ><select id="calMethod" v-model="source" class="field-select">
-          <option value="certificate">Camera certificate</option>
-          <option value="batch">Estimate from scans</option>
+          <option value="certificate">{{ t('fiducialCalibrate.method.certificate') }}</option>
+          <option value="batch">{{ t('fiducialCalibrate.method.batch') }}</option>
         </select></SettingsField
       >
       <SettingsField
-        label="Transform"
+        :label="t('fiducialCalibrate.transform.label')"
         label-for="calTransform"
-        hint="Conformal preserves shape; Affine also models scanner shear; Projective needs at least four marks."
+        :hint="t('fiducialCalibrate.transform.hint')"
         ><select id="calTransform" v-model="transform" class="field-select">
-          <option value="conformal">Conformal</option>
-          <option value="affine">Affine</option>
-          <option value="projective">Projective</option>
+          <option value="conformal">{{ t('fiducialCalibrate.transform.conformal') }}</option>
+          <option value="affine">{{ t('fiducialCalibrate.transform.affine') }}</option>
+          <option value="projective">{{ t('fiducialCalibrate.transform.projective') }}</option>
         </select></SettingsField
       >
       <SettingsField
         v-if="source === 'batch'"
-        label="Scan resolution"
+        :label="t('fiducialCalibrate.scanPitch.label')"
         label-for="scanPitch"
         unit="mm/px"
-        hint="Required to fix the metric scale of the estimated layout."
+        :hint="t('fiducialCalibrate.scanPitch.hint')"
         ><input id="scanPitch" v-model.number="scanPitchMm" type="number" step="any" min="0" class="field-input"
       /></SettingsField>
     </SettingsGroup>
-    <SettingsGroup title="Camera calibration">
+    <SettingsGroup :title="t('fiducialCalibrate.camera')">
       <SettingsField label-for="calFocal" unit="mm"
-        ><template #label><GlossaryTerm id="focal-length">Focal length</GlossaryTerm></template
+        ><template #label
+          ><GlossaryTerm id="focal-length">{{ t('fiducialCalibrate.focal') }}</GlossaryTerm></template
         ><input id="calFocal" v-model.number="focalMm" type="number" step="any" class="field-input"
       /></SettingsField>
       <SettingsField label-for="calPpx" unit="mm"
-        ><template #label><GlossaryTerm id="principal-point">Principal point</GlossaryTerm> X</template
+        ><template #label
+          ><GlossaryTerm id="principal-point">{{ t('fiducialCalibrate.principal') }}</GlossaryTerm> X</template
         ><input id="calPpx" v-model.number="ppxMm" type="number" step="any" class="field-input"
       /></SettingsField>
       <SettingsField label-for="calPpy" unit="mm"
-        ><template #label><GlossaryTerm id="principal-point">Principal point</GlossaryTerm> Y</template
+        ><template #label
+          ><GlossaryTerm id="principal-point">{{ t('fiducialCalibrate.principal') }}</GlossaryTerm> Y</template
         ><input id="calPpy" v-model.number="ppyMm" type="number" step="any" class="field-input"
       /></SettingsField>
     </SettingsGroup>
-    <SettingsGroup v-if="source === 'certificate'" title="Certificate marks and slot mapping">
+    <SettingsGroup v-if="source === 'certificate'" :title="t('fiducialCalibrate.marksGroup')">
       <table class="cal-table">
         <thead>
           <tr>
-            <th>Certificate mark</th>
-            <th>X (mm)</th>
-            <th>Y (mm)</th>
+            <th>{{ t('fiducialCalibrate.certificateMark') }}</th>
+            <th>{{ t('fiducialCalibrate.xMm') }}</th>
+            <th>{{ t('fiducialCalibrate.yMm') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -220,12 +226,12 @@ const runReason = computed(() =>
           </tr>
         </tbody>
       </table>
-      <button class="btn" @click="addMark">Add certificate mark</button>
+      <button class="btn" @click="addMark">{{ t('fiducialCalibrate.addMark') }}</button>
       <table class="cal-table cal-map">
         <thead>
           <tr>
-            <th>Raster slot</th>
-            <th>Certificate mark</th>
+            <th>{{ t('fiducialCalibrate.rasterSlot') }}</th>
+            <th>{{ t('fiducialCalibrate.certificateMark') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -233,7 +239,7 @@ const runReason = computed(() =>
             <td>{{ slot }}</td>
             <td>
               <select v-model="slotMap[slot]" class="field-select">
-                <option value="">Not mapped</option>
+                <option value="">{{ t('fiducialCalibrate.notMapped') }}</option>
                 <option v-for="m in marks" :key="m._row" :value="m.id">{{ m.id }}</option>
               </select>
             </td>
@@ -241,26 +247,31 @@ const runReason = computed(() =>
         </tbody>
       </table>
     </SettingsGroup>
-    <WarnBox v-if="blockReason">{{ blockReason }}.</WarnBox>
-    <WarnBox v-if="error">{{ error }}</WarnBox>
-    <SettingsGroup v-if="report" title="Validation"
+    <WarnBox v-if="blockReason">{{ blockReason }}</WarnBox>
+    <WarnBox v-if="error">{{ t(`fiducialCalibrate.error.${error}`) }}</WarnBox>
+    <SettingsGroup v-if="report" :title="t('fiducialCalibrate.validation')"
       ><p class="cal-hint">
-        {{ pluralize(report.imageCount, 'image') }} fit, {{ report.failed }} failed · RMS
-        {{ report.rmsUm == null ? '—' : report.rmsUm.toFixed(1) }} µm · p95
-        {{ report.p95Um == null ? '—' : report.p95Um.toFixed(1) }} µm
+        {{
+          t('fiducialCalibrate.report', {
+            n: report.imageCount,
+            failed: report.failed,
+            rms: um(report.rmsUm),
+            p95: um(report.p95Um),
+          })
+        }}
       </p></SettingsGroup
     >
     <template #footer
-      ><button class="btn" @click="emit('close')">Cancel</button
+      ><button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button
       ><button class="btn" :disabled="!detectedImages.length || !!blockReason" :title="runReason" @click="validate">
-        Validate</button
+        {{ t('fiducialCalibrate.validate') }}</button
       ><button
         class="btn btn-primary"
         :disabled="!detectedImages.length || !!blockReason"
         :title="runReason"
         @click="apply"
       >
-        Apply Calibration
+        {{ t('fiducialCalibrate.apply') }}
       </button></template
     >
   </ModalShell>

@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import { previewFiducialObs } from '../../../core/io/fiducialObs.js'
 import { planFiducialMarkTargets } from '../../../core/io/fiducialMarks.js'
+import { t, uiLocale } from '../../../composables/useI18n.js'
 
 // Preview before a fiducial import is applied (Import ▸ Image / Camera Fiducials, or
 // a dropped file of either kind). The file is already parsed (core/io/fiducialObs.js,
@@ -20,8 +21,14 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'import'])
 
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
-const fmt = (v) => (Number.isFinite(v) ? String(+v.toFixed(3)) : '—')
+const fmt = (v) => (Number.isFinite(v) ? v.toLocaleString(uiLocale(), { maximumFractionDigits: 3 }) : '—')
+// A group's mark count, focal length and principal point, as far as the file gives them.
+const groupFacts = (g) =>
+  t('fiducialImport.groupFacts', {
+    n: g.marks.length,
+    focal: g.focalMm != null ? fmt(g.focalMm) : 'none',
+    pp: g.ppxMm != null || g.ppyMm != null ? t('fiducialImport.pp', { x: fmt(g.ppxMm), y: fmt(g.ppyMm) }) : 'none',
+  })
 
 // ── Image fiducials ─────────────────────────────────────────────────────────────
 
@@ -64,11 +71,13 @@ const importReason = computed(() =>
   canImport.value
     ? null
     : props.data.kind === 'image'
-      ? 'No marks in the file match a photo in this project'
-      : 'Choose a camera group for at least one set of marks',
+      ? t('fiducialImport.reason.image')
+      : t('fiducialImport.reason.camera'),
 )
 const importLabel = computed(() =>
-  props.data.kind === 'image' ? `Import ${plural(matchedMarks.value, 'mark')}` : 'Import marks',
+  props.data.kind === 'image'
+    ? t('fiducialImport.importN', { n: matchedMarks.value })
+    : t('fiducialImport.importMarks'),
 )
 
 function doImport() {
@@ -84,8 +93,8 @@ function doImport() {
 
 <template>
   <ModalShell
-    :title="data.kind === 'image' ? 'Import Image Fiducials' : 'Import Camera Fiducials'"
-    :aria-label="data.kind === 'image' ? 'Import image fiducials' : 'Import camera fiducials'"
+    :title="t(`fiducialImport.title.${data.kind}`)"
+    :aria-label="t(`fiducialImport.aria.${data.kind}`)"
     width="640px"
     flush
     @close="emit('close')"
@@ -95,26 +104,27 @@ function doImport() {
 
       <template v-if="data.kind === 'image'">
         <p class="kind-note">
-          Fiducial positions in scan pixels, {{ data.layout === 'wide' ? 'one row per image' : 'one row per mark' }}.
-          Files are matched to project images by name. A mark named by its slot keeps it; any other id is placed by its
-          position on the scan. It replaces the image's mark in the same slot.
+          {{ t('fiducialImport.imageNote', { wide: data.layout === 'wide' ? 'yes' : 'no' }) }}
         </p>
         <div class="table-wrap">
           <table class="preview">
             <thead>
               <tr>
-                <th>In file</th>
-                <th>Project image</th>
-                <th class="num">Marks</th>
-                <th>Slots</th>
+                <th>{{ t('fiducialImport.column.inFile') }}</th>
+                <th>{{ t('fiducialImport.column.image') }}</th>
+                <th class="num">{{ t('fiducialImport.column.marks') }}</th>
+                <th>{{ t('fiducialImport.column.slots') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="g in preview" :key="g.fileName" :class="{ missing: g.imageId == null }">
                 <td class="mono">{{ g.fileName }}</td>
-                <td>{{ g.imageName ?? 'not in the project' }}</td>
+                <td>{{ g.imageName ?? t('fiducialImport.notInProject') }}</td>
                 <td class="num">
-                  {{ g.marks.length }}<span v-if="g.replaces" class="dim"> ({{ g.replaces }} replaced)</span>
+                  {{ g.marks.length
+                  }}<span v-if="g.replaces" class="dim">{{
+                    t('fiducialImport.replacedCount', { n: g.replaces })
+                  }}</span>
                 </td>
                 <td class="slots">{{ g.marks.map(slotText).join(', ') }}</td>
               </tr>
@@ -123,50 +133,41 @@ function doImport() {
         </div>
         <div class="summary">
           <span v-if="matchedMarks" class="ok">
-            {{ plural(matchedMarks, 'mark') }} for {{ plural(matched.length, 'image')
-            }}<template v-if="replaced">, {{ replaced }} replacing existing marks</template>
+            {{ t('fiducialImport.summary', { marks: matchedMarks, images: matched.length, replaced }) }}
           </span>
-          <span v-else class="warn">No file name matches an image in the project.</span>
+          <span v-else class="warn">{{ t('fiducialImport.noMatch') }}</span>
           <span v-if="unmatched.length" class="warn">
-            · {{ plural(unmatched.length, 'image') }} not in the project (skipped)</span
+            {{ t('fiducialImport.unmatched', { n: unmatched.length }) }}</span
           >
         </div>
         <p v-if="shared" class="kind-note warn-note">
-          {{ plural(shared, 'mark') }} land in a slot another mark of the same image also takes; the last one in the
-          file is kept.
+          {{ t('fiducialImport.shared', { n: shared }) }}
         </p>
         <p v-if="notFilm" class="kind-note warn-note">
-          {{ plural(notFilm, 'image') }} {{ notFilm === 1 ? 'is' : 'are' }} not on a film sensor: the marks are kept,
-          but drawn and used only once the sensor's kind is Film (sensor table, or Import ▸ Calibration).
+          {{ t('fiducialImport.notFilm', { n: notFilm }) }}
         </p>
       </template>
 
       <template v-else>
         <p class="kind-note">
-          Camera certificate marks in mm. Each group goes to a sensor, which becomes a film camera.
+          {{ t('fiducialImport.cameraNote') }}
         </p>
-        <p v-if="!sensors.length" class="kind-note warn-note">The project has no sensor yet. Add images first.</p>
+        <p v-if="!sensors.length" class="kind-note warn-note">{{ t('fiducialImport.noSensor') }}</p>
         <section v-for="(g, i) in groups" :key="i" class="group">
           <div class="group-head">
             <div>
-              <strong>{{ g.sensor || 'Marks' }}</strong>
-              <span class="dim">
-                {{ plural(g.marks.length, 'mark')
-                }}<template v-if="g.focalMm != null"> · f {{ fmt(g.focalMm) }} mm</template
-                ><template v-if="g.ppxMm != null || g.ppyMm != null">
-                  · principal point {{ fmt(g.ppxMm) }}, {{ fmt(g.ppyMm) }} mm</template
-                >
-              </span>
+              <strong>{{ g.sensor || t('fiducialImport.marksGroup') }}</strong>
+              <span class="dim">{{ groupFacts(g) }}</span>
             </div>
             <select
               class="ctrl-input"
               :value="targets[i] ?? ''"
-              :aria-label="`Sensor for ${g.sensor || 'these marks'}`"
+              :aria-label="t('fiducialImport.sensorFor', { name: g.sensor || t('fiducialImport.theseMarks') })"
               @change="setTarget(i, $event.target.value)"
             >
-              <option value="">Skip</option>
+              <option value="">{{ t('fiducialImport.skip') }}</option>
               <option v-for="s in sensors" :key="s.id" :value="s.id">
-                {{ s.label }}{{ s.kind === 'film' ? ' (film)' : '' }}
+                {{ s.kind === 'film' ? t('fiducialImport.film', { label: s.label }) : s.label }}
               </option>
             </select>
           </div>
@@ -174,10 +175,10 @@ function doImport() {
             <table class="preview">
               <thead>
                 <tr>
-                  <th>Mark</th>
-                  <th class="num">x (mm)</th>
-                  <th class="num">y (mm)</th>
-                  <th>Slot</th>
+                  <th>{{ t('fiducialImport.column.mark') }}</th>
+                  <th class="num">{{ t('fiducialImport.column.x') }}</th>
+                  <th class="num">{{ t('fiducialImport.column.y') }}</th>
+                  <th>{{ t('fiducialImport.column.slot') }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -194,15 +195,19 @@ function doImport() {
             v-if="targets[i] && sensorById.get(targets[i])?.fiducialCalibration?.marks?.length"
             class="kind-note warn-note"
           >
-            Replaces the {{ plural(sensorById.get(targets[i]).fiducialCalibration.marks.length, 'mark') }}
-            {{ sensorById.get(targets[i]).label }} has now.
+            {{
+              t('fiducialImport.replaces', {
+                n: sensorById.get(targets[i]).fiducialCalibration.marks.length,
+                sensor: sensorById.get(targets[i]).label,
+              })
+            }}
           </p>
         </section>
       </template>
     </div>
 
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button class="btn btn-primary" :disabled="!canImport" :title="importReason" @click="doImport">
         {{ importLabel }}
       </button>

@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { panoramicEffects } from './panoramic.js'
+import { panoramicEffects as raw } from './panoramic.js'
+import { renderAll } from '../i18n/index.js'
 import { PANORAMIC_DEFAULTS } from '../defaults.user.js'
+
+const panoramicEffects = (...a) => renderAll(raw(...a))
 
 describe('panoramicEffects', () => {
   const preview = { n: 5, w: 6200, h: 7300, scanDeg: 70.4, segDeg: 16.2, aspect: 9 }
@@ -17,5 +20,14 @@ describe('panoramicEffects', () => {
   it('says what happens to the strips', () => {
     expect(panoramicEffects({ removeStrips: true }, {}).remove).toMatch(/^On: the strips are removed/)
     expect(panoramicEffects({ removeStrips: false }, {}).remove).toMatch(/^Off: the strips stay/)
+  })
+  it('words the split in German', () => {
+    const e = renderAll(
+      raw({ ...PANORAMIC_DEFAULTS, overlapPct: 20, removeStrips: true }, { strips: 3, preview }),
+      'de',
+    )
+    expect(e.split).toBe(
+      '3 Streifen mit je 70° Scan → 5 Segmente zu 6.200 × 7.300 px (je 16,2°), mit 20 % Überlappung.',
+    )
   })
 })

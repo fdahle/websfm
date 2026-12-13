@@ -13,7 +13,7 @@ import SettingsField from '../ui/SettingsField.vue'
 import { panoramicEffects } from '../../../core/stepEffects/panoramic.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import { showToast } from '../../../composables/useToasts.js'
-import { pluralize } from '../../../core/textFormat.js'
+import { t } from '../../../composables/useI18n.js'
 
 // Tools ▸ Images ▾ ▸ Split panoramic strips (plan-satellite ▸ group 2): every scan of a
 // panoramic (optical-bar) sensor cut into segments, each an exact pinhole image of the
@@ -70,8 +70,8 @@ const preview = computed(() => {
 const effects = computed(() => panoramicEffects(settings, { strips: strips.value.length, preview: preview.value }))
 const numbers = computed(() =>
   checkNumberFields(settings, {
-    segments: { label: 'Segments per strip', min: 0, integer: true },
-    overlapPct: { label: 'Overlap', min: 0, max: 50 },
+    segments: { label: t('panoramic.segments'), min: 0, integer: true },
+    overlapPct: { label: t('panoramic.overlap'), min: 0, max: 50 },
   }),
 )
 
@@ -97,53 +97,57 @@ async function run() {
     })
     results.value = rows
     if (images.length) {
-      showToast(`Split into ${pluralize(images.length, 'segment')}`, {
-        detail: 'Detect features and reconstruct the segments',
+      showToast(t('panoramic.toast.split', { n: images.length }), {
+        detail: t('panoramic.toast.next'),
       })
     } else {
-      showToast('No strip split', { detail: rows[0]?.error ?? 'See the log', kind: 'error', ms: 6000 })
+      showToast(t('panoramic.toast.none'), {
+        detail: rows[0]?.error ?? t('panoramic.toast.seeLog'),
+        kind: 'error',
+        ms: 6000,
+      })
     }
   } catch (err) {
-    showToast('Split failed', { detail: err?.message ?? String(err), kind: 'error', ms: 6000 })
+    showToast(t('panoramic.toast.failed'), { detail: err?.message ?? String(err), kind: 'error', ms: 6000 })
   } finally {
     busy.value = false
   }
 }
+const busyTip = computed(() => (busy.value ? t('panoramic.wait') : null))
+const runReason = computed(() => {
+  if (busy.value) return t('panoramic.wait')
+  if (!sensor.value) return t('panoramic.chooseGroup')
+  if (!strips.value.length) return t('panoramic.noImages')
+  return numbers.value.reason || null
+})
 </script>
 
 <template>
-  <ModalShell title="Split Panoramic Strips" width="540px" @close="emit('close')">
-    <p v-if="!candidates.length" class="empty">
-      No sensor has both a scan pixel size and a focal length in mm. Set them for the panoramic camera in the sensor
-      table first.
-    </p>
+  <ModalShell :title="t('panoramic.title')" width="540px" @close="emit('close')">
+    <p v-if="!candidates.length" class="empty">{{ t('panoramic.noSensor') }}</p>
     <template v-else>
-      <SettingsGroup title="Source">
+      <SettingsGroup :title="t('common.source')">
         <SettingsField label-for="pan-sensor">
-          <template #label><FieldHelp op="panoramic" param="sensor">Sensor</FieldHelp></template>
-          <select
-            id="pan-sensor"
-            v-model="sensorId"
-            class="field-input field-select"
-            :disabled="busy"
-            :title="busy ? 'Wait for the strips to be split' : null"
+          <template #label
+            ><FieldHelp op="panoramic" param="sensor">{{ t('panoramic.sensor') }}</FieldHelp></template
           >
+          <select id="pan-sensor" v-model="sensorId" class="field-input field-select" :disabled="busy" :title="busyTip">
             <option v-for="s in candidates" :key="s.id" :value="s.id">
-              {{ s.label }} — f {{ focalMmOf(s) }} mm, {{ s.pixelSize }} mm/px
+              {{ t('panoramic.sensorOption', { label: s.label, focal: focalMmOf(s), pitch: Number(s.pixelSize) }) }}
             </option>
           </select>
         </SettingsField>
       </SettingsGroup>
 
-      <SettingsStep step="1" title="Split into segments" :effect="effects.split">
-        <SettingsField label-for="pan-segments" unit="0 = Auto">
+      <SettingsStep step="1" :title="t('panoramic.step.split')" :effect="effects.split">
+        <SettingsField label-for="pan-segments" :unit="t('panoramic.autoUnit')">
           <template #label
             ><FieldHelp
               op="panoramic"
               param="segments"
               :value="settings.segments || 'Auto'"
               :default-value="PANORAMIC_DEFAULTS.segments || 'Auto'"
-              >Segments per strip</FieldHelp
+              >{{ t('panoramic.segments') }}</FieldHelp
             ></template
           >
           <input
@@ -154,7 +158,7 @@ async function run() {
             min="0"
             step="1"
             :disabled="busy"
-            :title="busy ? 'Wait for the strips to be split' : null"
+            :title="busyTip"
           />
         </SettingsField>
         <SettingsField label-for="pan-overlap" unit="%">
@@ -164,7 +168,7 @@ async function run() {
               param="overlapPct"
               :value="settings.overlapPct"
               :default-value="PANORAMIC_DEFAULTS.overlapPct"
-              >Overlap</FieldHelp
+              >{{ t('panoramic.overlap') }}</FieldHelp
             ></template
           >
           <input
@@ -176,41 +180,41 @@ async function run() {
             max="50"
             step="5"
             :disabled="busy"
-            :title="busy ? 'Wait for the strips to be split' : null"
+            :title="busyTip"
           />
         </SettingsField>
       </SettingsStep>
 
-      <SettingsStep step="2" title="Remove the strips" :effect="effects.remove">
-        <label :title="busy ? 'Wait for the strips to be split' : null" class="opt"
-          ><input
-            v-model="settings.removeStrips"
-            type="checkbox"
-            :disabled="busy"
-            :title="busy ? 'Wait for the strips to be split' : null"
-          />
+      <SettingsStep step="2" :title="t('panoramic.step.remove')" :effect="effects.remove">
+        <label :title="busyTip" class="opt"
+          ><input v-model="settings.removeStrips" type="checkbox" :disabled="busy" :title="busyTip" />
           <FieldHelp
             op="panoramic"
             param="removeStrips"
             :value="settings.removeStrips"
             :default-value="PANORAMIC_DEFAULTS.removeStrips"
-            >Remove the strips after splitting</FieldHelp
+            >{{ t('panoramic.removeStrips') }}</FieldHelp
           ></label
         >
       </SettingsStep>
 
       <div v-if="busy" class="status" role="status">
-        Strip {{ Math.min(progress.total, progress.done + 1) }} of {{ progress.total
-        }}<span v-if="progress.name"> — {{ progress.name }}</span>
+        {{
+          t('panoramic.progress', {
+            done: Math.min(progress.total, progress.done + 1),
+            total: progress.total,
+            name: progress.name || 'none',
+          })
+        }}
       </div>
 
       <table v-if="results?.length" class="results">
         <thead>
           <tr>
-            <th>Strip</th>
-            <th>Scan</th>
-            <th>Segments</th>
-            <th>GCP marks</th>
+            <th>{{ t('panoramic.column.strip') }}</th>
+            <th>{{ t('panoramic.column.scan') }}</th>
+            <th>{{ t('panoramic.column.segments') }}</th>
+            <th>{{ t('panoramic.column.marks') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -218,8 +222,8 @@ async function run() {
             <td>{{ r.name }}</td>
             <td v-if="r.error" colspan="3" class="err">{{ r.error }}</td>
             <template v-else>
-              <td>{{ r.scanDeg.toFixed(1) }}°</td>
-              <td>{{ r.segments }} of {{ r.size[0] }} × {{ r.size[1] }}</td>
+              <td>{{ t('panoramic.scanDeg', { deg: r.scanDeg }) }}</td>
+              <td>{{ t('panoramic.segmentsOf', { n: r.segments, w: r.size[0], h: r.size[1] }) }}</td>
               <td>{{ r.marks }}</td>
             </template>
           </tr>
@@ -228,23 +232,15 @@ async function run() {
     </template>
 
     <template #footer>
-      <button v-if="busy" class="btn" @click="cancel = true">Cancel</button>
-      <button v-else class="btn" @click="emit('close')">Close</button>
+      <button v-if="busy" class="btn" @click="cancel = true">{{ t('common.cancel') }}</button>
+      <button v-else class="btn" @click="emit('close')">{{ t('common.close') }}</button>
       <button
         class="btn btn-primary"
         :disabled="busy || !sensor || !strips.length || !numbers.valid"
-        :title="
-          busy
-            ? 'Wait for the strips to be split'
-            : !sensor
-              ? 'Choose a camera group first'
-              : !strips.length
-                ? 'This camera group has no images'
-                : numbers.reason || null
-        "
+        :title="runReason"
         @click="run"
       >
-        Split
+        {{ t('panoramic.run') }}
       </button>
     </template>
   </ModalShell>

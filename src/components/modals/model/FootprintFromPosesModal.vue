@@ -9,7 +9,8 @@ import WarnBox from '../ui/WarnBox.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { focalPx } from '../../../core/footprint.js'
 import { isGeographic, linearCrsUnit } from '../../../core/crs.js'
-import { VERTICAL_DATUMS, datumLabel } from '../../../core/verticalDatum.js'
+import { VERTICAL_DATUMS, isVerticalDatum } from '../../../core/verticalDatum.js'
+import { t } from '../../../composables/useI18n.js'
 import { TERRAIN_DATUM } from '../../../core/terrainHeights.js'
 import { useFootprintsStore } from '../../../stores/useFootprintsStore.js'
 import { useExternalStore } from '../../../stores/useExternalStore.js'
@@ -30,6 +31,8 @@ const geographicCrs = computed(() => isGeographic(props.projectCrs))
 // US-feet CRS; metres in a geographic one).
 const heightUnit = computed(() => (props.projectCrs && !geographicCrs.value ? linearCrsUnit(props.projectCrs) : 'm'))
 const emit = defineEmits(['close', 'run'])
+// A vertical datum's name, in the user's language.
+const datumText = (id) => t(`gcps.datum.${(isVerticalDatum(id) ? id : 'unknown').replace(':', '')}`)
 
 const { resolveIntrinsics } = useFootprintsStore()
 
@@ -39,7 +42,7 @@ const settings = ref({ ...FOOTPRINT_DEFAULTS })
 // Terrain models: the global terrain tiles, or any imported reference DEM.
 const external = useExternalStore()
 const demOptions = computed(() => [
-  { value: 'terrain', label: 'Global terrain (online, ~30 m)', datum: TERRAIN_DATUM },
+  { value: 'terrain', label: t('footprints.globalTerrain'), datum: TERRAIN_DATUM },
   ...external.demRasters.map((r) => ({ value: r.id, label: r.name, datum: r.verticalDatum || 'unknown' })),
 ])
 const demDatum = computed(() => demOptions.value.find((o) => o.value === settings.value.demSource)?.datum ?? 'unknown')
@@ -72,14 +75,14 @@ const numbers = computed(() => {
   const s = settings.value
   const o = ov.value
   const ground = checkNumberFields(s, {
-    groundElev: { label: 'Ground elevation', when: s.ground === 'absolute' },
-    agl: { label: 'Height above ground', min: 1, when: s.ground === 'agl' },
+    groundElev: { label: t('footprints.field.groundElev'), when: s.ground === 'absolute' },
+    agl: { label: t('footprints.field.agl'), min: 1, when: s.ground === 'agl' },
   })
   const over = checkNumberFields(o, {
-    focal: { label: 'Focal length', min: 0.000001, when: o.enabled },
-    pixelSize: { label: 'Pixel size', min: 0.000001, when: o.enabled && o.unit === 'mm' },
-    width: { label: 'Width', min: 1, integer: true, when: o.enabled },
-    height: { label: 'Height', min: 1, integer: true, when: o.enabled },
+    focal: { label: t('footprints.field.focal'), min: 0.000001, when: o.enabled },
+    pixelSize: { label: t('footprints.field.pixelSize'), min: 0.000001, when: o.enabled && o.unit === 'mm' },
+    width: { label: t('footprints.field.width'), min: 1, integer: true, when: o.enabled },
+    height: { label: t('footprints.field.height'), min: 1, integer: true, when: o.enabled },
   })
   return { valid: ground.valid && over.valid, reason: [ground.reason, over.reason].filter(Boolean).join('; ') }
 })
@@ -115,18 +118,18 @@ const breakdown = computed(() => {
   return b
 })
 
-const groundOptions = [
-  { id: 'dem', label: 'Terrain model' },
-  { id: 'absolute', label: 'Fixed elevation' },
-  { id: 'agl', label: 'Height above ground' },
-]
+const groundOptions = computed(() => [
+  { id: 'dem', label: t('footprints.ground.dem') },
+  { id: 'absolute', label: t('footprints.ground.absolute') },
+  { id: 'agl', label: t('footprints.ground.agl') },
+])
 
 // What each step does with these poses (core/stepEffects/footprintsFromPoses.js).
 const effects = computed(() =>
   footprintsEffects(settings.value, {
     demName: demOptions.value.find((o) => o.value === settings.value.demSource)?.label,
-    demDatum: datumLabel(demDatum.value),
-    poseDatum: settings.value.poseDatum === 'unknown' ? null : datumLabel(settings.value.poseDatum),
+    demDatum: datumText(demDatum.value),
+    poseDatum: settings.value.poseDatum === 'unknown' ? null : datumText(settings.value.poseDatum),
     unit: heightUnit.value,
     breakdown: breakdown.value,
     total: props.poses.filter((p) => p.enabled !== false).length,
@@ -140,39 +143,41 @@ function run() {
 </script>
 
 <template>
-  <ModalShell title="Footprints from Poses" @close="emit('close')">
-    <p class="intro">
-      Project each image's corners onto the ground using its camera position, orientation and sensor intrinsics. The
-      footprints are drawn on the map (View ▸ Map ▸ Footprints shows and hides them); a new run replaces them.
-    </p>
-    <p v-if="geographicCrs" class="intro">
-      Working CRS {{ projectCrs }} is geographic — footprints are computed in a local metric frame and stored back in
-      lat/lon.
-    </p>
+  <ModalShell :title="t('footprints.title')" @close="emit('close')">
+    <p class="intro">{{ t('footprints.intro') }}</p>
+    <p v-if="geographicCrs" class="intro">{{ t('footprints.geographic', { crs: projectCrs }) }}</p>
 
-    <SettingsStep step="1" title="Ground" :effect="effects.ground">
+    <SettingsStep step="1" :title="t('footprints.step.ground')" :effect="effects.ground">
       <SettingsField>
-        <template #label><FieldHelp op="footprints-from-poses" param="ground">Ground</FieldHelp></template>
+        <template #label
+          ><FieldHelp op="footprints-from-poses" param="ground">{{ t('footprints.ground.label') }}</FieldHelp></template
+        >
         <SegmentedControl v-model="settings.ground" :options="groundOptions" />
       </SettingsField>
       <template v-if="settings.ground === 'dem'">
         <SettingsField label-for="fp-dem">
-          <template #label><FieldHelp op="footprints-from-poses" param="demSource">Terrain model</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="footprints-from-poses" param="demSource">{{ t('footprints.terrain') }}</FieldHelp></template
+          >
           <select id="fp-dem" v-model="settings.demSource" class="field-select">
             <option v-for="o in demOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
           </select>
         </SettingsField>
         <SettingsField label-for="fp-datum">
-          <template #label><FieldHelp op="footprints-from-poses" param="poseDatum">Camera heights</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="footprints-from-poses" param="poseDatum">{{
+              t('footprints.cameraHeights')
+            }}</FieldHelp></template
+          >
           <select id="fp-datum" v-model="settings.poseDatum" class="field-select">
-            <option v-for="d in VERTICAL_DATUMS" :key="d.id" :value="d.id">{{ d.label }}</option>
+            <option v-for="d in VERTICAL_DATUMS" :key="d.id" :value="d.id">{{ datumText(d.id) }}</option>
           </select>
         </SettingsField>
       </template>
       <SettingsField
         v-else-if="settings.ground === 'absolute'"
         label-for="fp-elev"
-        :unit="`${heightUnit} (project CRS)`"
+        :unit="t('footprints.elevationUnit', { unit: heightUnit })"
       >
         <template #label>
           <FieldHelp
@@ -180,26 +185,26 @@ function run() {
             param="groundElev"
             :value="settings.groundElev"
             :default-value="FOOTPRINT_DEFAULTS.groundElev"
-            >Ground elevation</FieldHelp
+            >{{ t('footprints.elevation') }}</FieldHelp
           >
         </template>
         <input id="fp-elev" v-model.number="settings.groundElev" type="number" step="any" class="field-input" />
       </SettingsField>
-      <SettingsField v-else label-for="fp-agl" :unit="`${heightUnit} below each camera`">
+      <SettingsField v-else label-for="fp-agl" :unit="t('footprints.aglUnit', { unit: heightUnit })">
         <template #label>
           <FieldHelp
             op="footprints-from-poses"
             param="agl"
             :value="settings.agl"
             :default-value="FOOTPRINT_DEFAULTS.agl"
-            >Flying height</FieldHelp
+            >{{ t('footprints.flyingHeight') }}</FieldHelp
           >
         </template>
         <input id="fp-agl" v-model.number="settings.agl" type="number" min="1" step="any" class="field-input" />
       </SettingsField>
     </SettingsStep>
 
-    <SettingsStep step="2" title="Cameras" :effect="effects.cameras">
+    <SettingsStep step="2" :title="t('footprints.step.cameras')" :effect="effects.cameras">
       <SettingsField>
         <template #label>
           <FieldHelp
@@ -207,69 +212,69 @@ function run() {
             param="assumeNadir"
             :value="settings.assumeNadir"
             :default-value="FOOTPRINT_DEFAULTS.assumeNadir"
-            >Assume nadir</FieldHelp
+            >{{ t('footprints.assumeNadir') }}</FieldHelp
           >
         </template>
         <label class="checkbox-row"
-          ><input v-model="settings.assumeNadir" type="checkbox" class="checkbox" /> For images without orientation
-          angles</label
+          ><input v-model="settings.assumeNadir" type="checkbox" class="checkbox" />
+          {{ t('footprints.assumeNadirFor') }}</label
         >
       </SettingsField>
       <SettingsField>
         <template #label
-          ><FieldHelp op="footprints-from-poses" param="intrinsics">Manual intrinsics</FieldHelp></template
+          ><FieldHelp op="footprints-from-poses" param="intrinsics">{{
+            t('footprints.intrinsics')
+          }}</FieldHelp></template
         >
         <label class="checkbox-row"
-          ><input v-model="ov.enabled" type="checkbox" class="checkbox" /> For poses with no calibrated sensor</label
+          ><input v-model="ov.enabled" type="checkbox" class="checkbox" /> {{ t('footprints.intrinsicsFor') }}</label
         >
         <div v-if="ov.enabled" class="override">
           <div class="ov-row">
             <label class="ov-field"
-              ><span class="ov-label">Focal</span>
+              ><span class="ov-label">{{ t('footprints.focal') }}</span>
               <input v-model.number="ov.focal" type="number" min="0" step="any" class="field-input sm"
             /></label>
             <label class="ov-field"
-              ><span class="ov-label">Unit</span>
+              ><span class="ov-label">{{ t('footprints.unit') }}</span>
               <select v-model="ov.unit" class="field-select sm">
-                <option value="px">pixels</option>
+                <option value="px">{{ t('footprints.pixels') }}</option>
                 <option value="mm">mm</option>
               </select></label
             >
             <label v-if="ov.unit === 'mm'" class="ov-field"
-              ><span class="ov-label">Pixel size (mm)</span>
+              ><span class="ov-label">{{ t('footprints.pixelSize') }}</span>
               <input v-model.number="ov.pixelSize" type="number" min="0" step="any" class="field-input sm"
             /></label>
           </div>
           <div class="ov-row">
             <label class="ov-field"
-              ><span class="ov-label">Image width (px)</span>
+              ><span class="ov-label">{{ t('footprints.width') }}</span>
               <input v-model.number="ov.width" type="number" min="1" step="1" class="field-input sm"
             /></label>
             <label class="ov-field"
-              ><span class="ov-label">Image height (px)</span>
+              ><span class="ov-label">{{ t('footprints.height') }}</span>
               <input v-model.number="ov.height" type="number" min="1" step="1" class="field-input sm"
             /></label>
           </div>
           <span v-if="ov.unit === 'mm' && !ov.pixelSize" class="field-hint warn">
-            A mm focal needs a pixel size to convert to pixels.
+            {{ t('footprints.mmNeedsPitch') }}
           </span>
         </div>
       </SettingsField>
     </SettingsStep>
 
-    <WarnBox v-if="breakdown.ok === 0">No pose can be placed yet: step 2 says why.</WarnBox>
+    <WarnBox v-if="breakdown.ok === 0">{{ t('footprints.noPose') }}</WarnBox>
 
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button
         class="btn btn-primary"
         :disabled="!numbers.valid || breakdown.ok === 0"
-        :title="
-          !numbers.valid ? numbers.reason : breakdown.ok === 0 ? 'No pose can be placed yet: step 2 says why' : null
-        "
+        :title="!numbers.valid ? numbers.reason : breakdown.ok === 0 ? t('footprints.noPoseTitle') : null"
         @click="run"
       >
-        Compute footprints
+        {{ t('footprints.run') }}
       </button>
     </template>
   </ModalShell>

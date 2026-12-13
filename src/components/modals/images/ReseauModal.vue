@@ -8,7 +8,8 @@ import { reseauLattice, pairReseauHalves } from '../../../core/sfm/reseauDetect.
 import FieldHelp from '../../guide/FieldHelp.vue'
 import ModalShell from '../ui/ModalShell.vue'
 import { showToast } from '../../../composables/useToasts.js'
-import { pluralize } from '../../../core/textFormat.js'
+import { t } from '../../../composables/useI18n.js'
+import I18nText from '../../I18nText.vue'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 
 // Tools ▸ Images ▾ ▸ Detect reseau (SAT-5): find the reseau crosses in every scan of a
@@ -40,7 +41,7 @@ watch(
   },
   { immediate: true },
 )
-const filmSizeText = computed(() => `${settings.filmWidthMm} × ${settings.filmHeightMm} mm`)
+const filmSizeText = computed(() => t('reseau.filmSizeValue', { w: settings.filmWidthMm, h: settings.filmHeightMm }))
 const crossCount = computed(() => reseauLattice(settings).length)
 
 // Whole frames, or half-frame pairs (offered, and chosen, when the scans pair up).
@@ -57,11 +58,11 @@ const removeHalves = ref(true)
 // The grid's numbers, as their inputs' min attributes (a blank or 0 spacing has no lattice).
 const numbers = computed(() =>
   checkNumberFields(settings, {
-    spacingMm: { label: 'Cross spacing', min: 0.1 },
-    filmWidthMm: { label: 'Film width', min: 1, when: mode.value === 'whole' },
-    filmHeightMm: { label: 'Film height', min: 1, when: mode.value === 'whole' },
-    armMm: { label: 'Cross arm', min: 0.05 },
-    widthMm: { label: 'Line width', min: 0.001 },
+    spacingMm: { label: t('reseau.spacing'), min: 0.1 },
+    filmWidthMm: { label: t('reseau.filmWidth'), min: 1, when: mode.value === 'whole' },
+    filmHeightMm: { label: t('reseau.filmHeight'), min: 1, when: mode.value === 'whole' },
+    armMm: { label: t('reseau.arm'), min: 0.05 },
+    widthMm: { label: t('reseau.lineWidth'), min: 0.001 },
   }),
 )
 const pairResults = ref(null)
@@ -96,18 +97,18 @@ async function run() {
     const usable = perImage.filter((r) => r.affineRmsUm != null).length
     if (usable && calibration) {
       sensorsStore.setFiducialCalibration(sensor.value.id, calibration)
-      showToast('Reseau calibration applied', {
-        detail: `${usable} of ${pluralize(perImage.length, 'scan')} — run Sparse Model again`,
+      showToast(t('reseau.toast.applied'), {
+        detail: t('reseau.toast.appliedDetail', { usable, n: perImage.length }),
       })
     } else {
-      showToast('No reseau found', {
-        detail: 'Check the spacing, the scan pixel size and the cross size',
+      showToast(t('reseau.toast.none'), {
+        detail: t('reseau.toast.noneDetail'),
         kind: 'error',
         ms: 6000,
       })
     }
   } catch (err) {
-    showToast('Reseau detection failed', { detail: err?.message ?? String(err), kind: 'error', ms: 6000 })
+    showToast(t('reseau.toast.failed'), { detail: err?.message ?? String(err), kind: 'error', ms: 6000 })
   } finally {
     busy.value = false
   }
@@ -131,68 +132,73 @@ async function runHalves() {
     })
     pairResults.value = pairs
     if (stitched.length) {
-      showToast(`Stitched ${pluralize(stitched.length, 'frame')}`, {
-        detail: 'Detect features and reconstruct the stitched frames',
+      showToast(t('reseau.toast.stitched', { n: stitched.length }), {
+        detail: t('reseau.toast.stitchedDetail'),
       })
     } else {
-      showToast('No frame stitched', { detail: pairs[0]?.error ?? 'See the log', kind: 'error', ms: 6000 })
+      showToast(t('reseau.toast.noneStitched'), {
+        detail: pairs[0]?.error ?? t('reseau.toast.seeLog'),
+        kind: 'error',
+        ms: 6000,
+      })
     }
   } catch (err) {
-    showToast('Stitching failed', { detail: err?.message ?? String(err), kind: 'error', ms: 6000 })
+    showToast(t('reseau.toast.stitchFailed'), { detail: err?.message ?? String(err), kind: 'error', ms: 6000 })
   } finally {
     busy.value = false
   }
 }
 
-const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
+const um = (v) => (v == null ? '—' : t('reseau.um', { v }))
+const busyTip = computed(() => (busy.value ? t('reseau.busy') : null))
+const noPairsTip = computed(() => (halfPairs.value.length ? null : t('reseau.noPairs')))
+const runReason = computed(() => {
+  if (busy.value) return t('reseau.busy')
+  if (!sensor.value) return t('reseau.reason.sensor')
+  if (!sensorImages.value.length) return t('reseau.reason.noImages')
+  if (!numbers.value.valid) return numbers.value.reason
+  if (mode.value === 'whole' && !crossCount.value) return t('reseau.reason.noCrosses')
+  return null
+})
 </script>
 
 <template>
-  <ModalShell title="Detect Reseau" width="560px" :dismissible="!busy" @close="emit('close')">
-    <p v-if="!candidates.length" class="empty">
-      No sensor has a scan pixel size. Set the <b>px size</b> (mm per pixel) of the film sensor in the sensor table
-      first.
-    </p>
+  <ModalShell :title="t('reseau.title')" width="560px" :dismissible="!busy" @close="emit('close')">
+    <p v-if="!candidates.length" class="empty"><I18nText k="reseau.noSensor" /></p>
     <template v-else>
       <div class="grid">
-        <label class="lbl" for="reseau-sensor"><FieldHelp op="reseau" param="sensor">Sensor</FieldHelp></label>
+        <label class="lbl" for="reseau-sensor"
+          ><FieldHelp op="reseau" param="sensor">{{ t('reseau.sensor') }}</FieldHelp></label
+        >
         <select
           id="reseau-sensor"
           v-model="sensorId"
           class="field-input field-select"
           :disabled="busy"
-          :title="busy ? 'Wait for the reseau detection to finish' : null"
+          :title="busyTip"
         >
-          <option v-for="s in candidates" :key="s.id" :value="s.id">{{ s.label }} — {{ s.pixelSize }} mm/px</option>
+          <option v-for="s in candidates" :key="s.id" :value="s.id">
+            {{ t('reseau.sensorOption', { label: s.label, pitch: Number(s.pixelSize) }) }}
+          </option>
         </select>
 
-        <span class="lbl"><FieldHelp op="reseau" param="mode">Scans</FieldHelp></span>
+        <span class="lbl"
+          ><FieldHelp op="reseau" param="mode">{{ t('reseau.mode') }}</FieldHelp></span
+        >
         <span class="modes">
-          <label :title="busy ? 'Wait for the reseau detection to finish' : null"
-            ><input
-              v-model="mode"
-              type="radio"
-              value="whole"
-              :disabled="busy"
-              :title="busy ? 'Wait for the reseau detection to finish' : null"
-            />
-            Whole frames</label
+          <label :title="busyTip"
+            ><input v-model="mode" type="radio" value="whole" :disabled="busy" :title="busyTip" />
+            {{ t('reseau.whole') }}</label
           >
-          <label :title="halfPairs.length ? '' : 'No <name>_a / <name>_b pairs among this sensor\'s scans'">
+          <label :title="noPairsTip">
             <input
               v-model="mode"
               type="radio"
               value="halves"
               :disabled="busy || !halfPairs.length"
-              :title="
-                busy
-                  ? 'Wait for the reseau detection to finish'
-                  : halfPairs.length
-                    ? null
-                    : 'No <name>_a / <name>_b pairs among this camera group\'s scans'
-              "
+              :title="busyTip ?? noPairsTip"
             />
-            Half frames ({{ pluralize(halfPairs.length, 'pair') }})
+            {{ t('reseau.halves', { n: halfPairs.length }) }}
           </label>
         </span>
 
@@ -202,7 +208,7 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
             param="spacingMm"
             :value="settings.spacingMm"
             :default-value="RESEAU_DEFAULTS.spacingMm"
-            >Cross spacing</FieldHelp
+            >{{ t('reseau.spacing') }}</FieldHelp
           ></label
         >
         <span
@@ -215,14 +221,14 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
             min="0.1"
             step="0.5"
             :disabled="busy"
-            :title="busy ? 'Wait for the reseau detection to finish' : null"
+            :title="busyTip"
           />
           mm</span
         >
 
         <template v-if="mode === 'whole'">
           <label class="lbl" for="reseau-film-w"
-            ><FieldHelp op="reseau" param="filmSize" :value="filmSizeText">Film size</FieldHelp></label
+            ><FieldHelp op="reseau" param="filmSize" :value="filmSizeText">{{ t('reseau.filmSize') }}</FieldHelp></label
           >
           <span>
             <input
@@ -234,8 +240,8 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
               min="1"
               step="1"
               :disabled="busy"
-              :title="busy ? 'Wait for the reseau detection to finish' : null"
-              aria-label="Film width"
+              :title="busyTip"
+              :aria-label="t('reseau.filmWidth')"
             />
             ×
             <input
@@ -246,17 +252,17 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
               min="1"
               step="1"
               :disabled="busy"
-              :title="busy ? 'Wait for the reseau detection to finish' : null"
-              aria-label="Film height"
+              :title="busyTip"
+              :aria-label="t('reseau.filmHeight')"
             />
             mm
           </span>
         </template>
 
         <label class="lbl" for="reseau-arm"
-          ><FieldHelp op="reseau" param="armMm" :value="settings.armMm" :default-value="RESEAU_DEFAULTS.armMm"
-            >Cross arm</FieldHelp
-          ></label
+          ><FieldHelp op="reseau" param="armMm" :value="settings.armMm" :default-value="RESEAU_DEFAULTS.armMm">{{
+            t('reseau.arm')
+          }}</FieldHelp></label
         >
         <span
           ><input
@@ -268,15 +274,15 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
             min="0.05"
             step="0.05"
             :disabled="busy"
-            :title="busy ? 'Wait for the reseau detection to finish' : null"
+            :title="busyTip"
           />
           mm</span
         >
 
         <label class="lbl" for="reseau-width"
-          ><FieldHelp op="reseau" param="widthMm" :value="settings.widthMm" :default-value="RESEAU_DEFAULTS.widthMm"
-            >Line width</FieldHelp
-          ></label
+          ><FieldHelp op="reseau" param="widthMm" :value="settings.widthMm" :default-value="RESEAU_DEFAULTS.widthMm">{{
+            t('reseau.lineWidth')
+          }}</FieldHelp></label
         >
         <span
           ><input
@@ -288,45 +294,46 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
             min="0.001"
             step="0.005"
             :disabled="busy"
-            :title="busy ? 'Wait for the reseau detection to finish' : null"
+            :title="busyTip"
           />
           mm</span
         >
       </div>
       <p v-if="mode === 'whole'" class="hint">
-        {{ pluralize(crossCount, 'cross', 'crosses') }} per frame, searched on
-        {{ pluralize(sensorImages.length, 'scan') }}.
+        {{ t('reseau.hintWhole', { crosses: crossCount, scans: sensorImages.length }) }}
       </p>
       <template v-else>
         <p class="hint">
-          Each pair is stitched into one frame on the film grid; the lattice's size comes from the halves themselves.
+          {{ t('reseau.hintHalves') }}
         </p>
-        <label :title="busy ? 'Wait for the reseau detection to finish' : null" class="opt"
-          ><input
-            v-model="removeHalves"
-            type="checkbox"
-            :disabled="busy"
-            :title="busy ? 'Wait for the reseau detection to finish' : null"
-          />
-          <FieldHelp op="reseau" param="removeHalves" :value="removeHalves" :default-value="true"
-            >Remove the halves after stitching</FieldHelp
-          ></label
+        <label :title="busyTip" class="opt"
+          ><input v-model="removeHalves" type="checkbox" :disabled="busy" :title="busyTip" />
+          <FieldHelp op="reseau" param="removeHalves" :value="removeHalves" :default-value="true">{{
+            t('reseau.removeHalves')
+          }}</FieldHelp></label
         >
       </template>
 
       <div v-if="busy" class="status" role="status">
-        {{ mode === 'halves' ? 'Frame' : 'Scan' }} {{ Math.min(progress.total, progress.done + 1) }} of
-        {{ progress.total }}<span v-if="progress.name"> — {{ progress.name }}</span>
+        {{
+          t('reseau.status', {
+            kind: mode === 'halves' ? 'frame' : 'scan',
+            i: Math.min(progress.total, progress.done + 1),
+            n: progress.total,
+            hasName: progress.name ? 'yes' : 'no',
+            name: progress.name,
+          })
+        }}
       </div>
 
       <table v-if="pairResults?.length" class="results">
         <thead>
           <tr>
-            <th>Frame</th>
-            <th>Crosses</th>
-            <th>Lattice</th>
-            <th title="Columns both halves show">Shared</th>
-            <th title="Film deformation beyond each half's placement">Deformation</th>
+            <th>{{ t('reseau.col.frame') }}</th>
+            <th>{{ t('reseau.col.crosses') }}</th>
+            <th>{{ t('reseau.col.lattice') }}</th>
+            <th :title="t('reseau.col.sharedTip')">{{ t('reseau.col.shared') }}</th>
+            <th :title="t('reseau.col.deformationPairTip')">{{ t('reseau.col.deformation') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -334,10 +341,10 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
             <td>{{ r.stem }}</td>
             <td v-if="r.error" colspan="4" class="err">{{ r.error }}</td>
             <template v-else>
-              <td>{{ r.crossesA }} + {{ r.crossesB }}</td>
-              <td>{{ r.columns }} × {{ r.rows }}</td>
-              <td :title="`Scene correlation ${r.ncc.toFixed(2)}`">{{ r.shared }}</td>
-              <td>{{ um(r.deformationUm[0]) }} / {{ um(r.deformationUm[1]) }}</td>
+              <td>{{ t('reseau.sum', { a: r.crossesA, b: r.crossesB }) }}</td>
+              <td>{{ t('reseau.grid', { columns: r.columns, rows: r.rows }) }}</td>
+              <td :title="t('reseau.correlation', { ncc: r.ncc })">{{ r.shared }}</td>
+              <td>{{ t('reseau.pairOf', { a: um(r.deformationUm[0]), b: um(r.deformationUm[1]) }) }}</td>
             </template>
           </tr>
         </tbody>
@@ -346,11 +353,11 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
       <table v-if="results?.length" class="results">
         <thead>
           <tr>
-            <th>Scan</th>
-            <th>Crosses</th>
-            <th title="Film deformation beyond the scan's placement">Deformation</th>
-            <th title="Left after the correction (the crosses' measurement noise)">Left</th>
-            <th>Outliers</th>
+            <th>{{ t('reseau.col.scan') }}</th>
+            <th>{{ t('reseau.col.crosses') }}</th>
+            <th :title="t('reseau.col.deformationTip')">{{ t('reseau.col.deformation') }}</th>
+            <th :title="t('reseau.col.leftTip')">{{ t('reseau.col.left') }}</th>
+            <th>{{ t('reseau.col.outliers') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -358,7 +365,7 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
             <td>{{ r.name }}</td>
             <td v-if="r.error" colspan="4" class="err">{{ r.error }}</td>
             <template v-else>
-              <td>{{ r.found }} / {{ r.of }}</td>
+              <td>{{ t('reseau.found', { found: r.found, of: r.of }) }}</td>
               <td>{{ um(r.affineRmsUm) }}</td>
               <td>{{ um(r.rmsUm) }}</td>
               <td>{{ r.outliers ?? '—' }}</td>
@@ -369,27 +376,15 @@ const um = (v) => (v == null ? '—' : `${v.toFixed(1)} µm`)
     </template>
 
     <template #footer>
-      <button v-if="busy" class="btn" @click="cancel = true">Cancel</button>
-      <button v-else class="btn" @click="emit('close')">Close</button>
+      <button v-if="busy" class="btn" @click="cancel = true">{{ t('common.cancel') }}</button>
+      <button v-else class="btn" @click="emit('close')">{{ t('common.close') }}</button>
       <button
         class="btn btn-primary"
         :disabled="busy || !sensor || !sensorImages.length || !numbers.valid || (mode === 'whole' && !crossCount)"
-        :title="
-          busy
-            ? 'Wait for the reseau detection to finish'
-            : !sensor
-              ? 'Choose a camera group first'
-              : !sensorImages.length
-                ? 'This camera group has no images'
-                : !numbers.valid
-                  ? numbers.reason
-                  : mode === 'whole' && !crossCount
-                    ? 'The grid settings give no crosses: check the spacing and size'
-                    : null
-        "
+        :title="runReason"
         @click="run"
       >
-        {{ mode === 'halves' ? 'Stitch' : 'Detect' }}
+        {{ mode === 'halves' ? t('reseau.stitch') : t('reseau.detect') }}
       </button>
     </template>
   </ModalShell>
