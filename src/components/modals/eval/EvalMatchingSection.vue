@@ -143,7 +143,6 @@ const bridges = computed(() => health.value.bridges.map((b, i) => ({ id: i, ...b
   </p>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .eval-note {
   font-size: 11px;

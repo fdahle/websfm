@@ -47,7 +47,6 @@ const emit = defineEmits(['connect', 'repick', 'cancel'])
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .message {
   margin: 0;

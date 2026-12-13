@@ -452,7 +452,6 @@ provideStepLayout('sparse-reconstruction')
 <!-- Field-control classes (.field-input/.field-select) style THIS modal's own inputs,
      which are passed as slot content (compiled in this component's scope, so scoped CSS
      applies here — not inside SettingsField). .btn lives in the global stylesheet. -->
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .film-guess-actions {
   display: flex;

@@ -36,7 +36,6 @@ const model = defineModel({ default: null })
   </SettingsField>
 </template>
 
-<style scoped src="./modal.css"></style>
 <style scoped>
 /* Inline: a statement or a short pick, not a settings field — label and value on one line. */
 .source-row {

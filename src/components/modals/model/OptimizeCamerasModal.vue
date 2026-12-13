@@ -81,7 +81,6 @@ function run() {
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .source-line {
   font-size: 13px;

@@ -593,7 +593,6 @@ const demColumns = [
   </template>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .eval-loading {
   padding: 24px;

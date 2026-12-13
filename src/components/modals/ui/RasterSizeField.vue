@@ -107,7 +107,6 @@ const warning = computed(() => {
   <WarnBox v-if="warning">{{ warning }}</WarnBox>
 </template>
 
-<style scoped src="./modal.css"></style>
 <style scoped>
 .field-select {
   width: 100%;

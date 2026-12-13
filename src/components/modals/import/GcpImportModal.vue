@@ -355,7 +355,6 @@ function doImport() {
   </ModalShell>
 </template>
 
-<style scoped src="../ui/import-modal.css"></style>
 <style scoped>
 /* Only what differs from the shared import-preview styling (see ui/import-modal.css).
    `.preview td` here is the GeoJSON preview's; the column-mapping table styles its own. */

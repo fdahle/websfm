@@ -504,7 +504,6 @@ provideStepLayout('orthophoto')
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .field-select {
   width: 100%;

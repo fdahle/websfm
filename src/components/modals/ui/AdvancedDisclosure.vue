@@ -20,4 +20,3 @@ const open = ref(props.defaultOpen || advancedSettingsExpanded.value)
   <template v-if="open"><slot /></template>
 </template>
 
-<style scoped src="./modal.css"></style>

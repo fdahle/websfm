@@ -83,7 +83,6 @@ watch(
   </SettingsField>
 </template>
 
-<style scoped src="./modal.css"></style>
 <style scoped>
 /* The frame select reads better full-width (as both dialogs style their selects). */
 .field-select {

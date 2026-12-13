@@ -198,7 +198,6 @@ const tabs = ['about', 'credits', 'references', 'licenses']
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .ref-list {
   margin: 0;

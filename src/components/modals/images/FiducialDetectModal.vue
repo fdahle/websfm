@@ -409,7 +409,6 @@ provideStepLayout('fiducial-detect')
 <!-- Field-control classes (.field-input/.field-hint/.link-btn/.checkbox) style controls
      passed as slot content — compiled in THIS component's scope, so the shared sheet has
      to be imported here too (SettingsField's scoped styles don't reach slotted content). -->
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .fid-progress {
   display: flex;

@@ -289,7 +289,6 @@ provideStepLayout('auto-mask')
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .sides {
   display: flex;

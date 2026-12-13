@@ -120,7 +120,6 @@ if (dialog) {
   </div>
 </template>
 
-<style scoped src="./modal.css"></style>
 <style scoped>
 .settings-step {
   display: flex;

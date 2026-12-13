@@ -7,4 +7,3 @@
   <div class="warn-box"><slot /></div>
 </template>
 
-<style scoped src="./modal.css"></style>

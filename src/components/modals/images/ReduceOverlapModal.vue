@@ -154,4 +154,3 @@ function run() {
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>

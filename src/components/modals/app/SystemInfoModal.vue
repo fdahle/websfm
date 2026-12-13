@@ -137,7 +137,6 @@ const copySummary = () => info.value && copyToClipboard(systemSummaryText(info.v
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .section-divider {
   border: none;

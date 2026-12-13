@@ -1045,7 +1045,6 @@ function gateSummary(run) {
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 :deep(.modal-footer) {
   flex-wrap: wrap;

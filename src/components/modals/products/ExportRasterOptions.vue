@@ -109,7 +109,6 @@ const settings = defineModel('settings', { type: Object, required: true })
   </template>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .field-input.range {
   width: 100%;

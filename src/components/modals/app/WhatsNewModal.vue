@@ -156,7 +156,6 @@ function onBodyClick(e) {
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .wn-bar {
   display: flex;

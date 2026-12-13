@@ -48,7 +48,6 @@ const emit = defineEmits(['set-role']) // (columnIndex, roleId)
   </div>
 </template>
 
-<style scoped src="./import-modal.css"></style>
 <style scoped>
 .preview td {
   color: var(--text);

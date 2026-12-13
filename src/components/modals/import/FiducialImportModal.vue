@@ -215,7 +215,6 @@ function doImport() {
   </ModalShell>
 </template>
 
-<style scoped src="../ui/import-modal.css"></style>
 <style scoped>
 .table-wrap {
   max-height: 300px;

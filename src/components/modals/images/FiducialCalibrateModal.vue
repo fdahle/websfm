@@ -276,7 +276,6 @@ const um = (v) =>
     >
   </ModalShell>
 </template>
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .cal-table {
   width: 100%;

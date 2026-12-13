@@ -191,7 +191,6 @@ const boxLine = computed(() => (bbox.value ? t('areaMap.box', bboxFacts(bbox.val
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .am-intro,
 .am-line {

@@ -390,7 +390,6 @@ provideStepLayout('dem')
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .class-choices {
   display: flex;

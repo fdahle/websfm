@@ -1,0 +1,366 @@
+/* The fields, cards, tiles and tables of every dialog: one global sheet, loaded once by
+   main.js. Each rule is limited to a dialog's content (`.modal`, ModalShell's frame), so
+   a viewer's own `.overlay` or a map's `.tile` outside a dialog is not touched, and it
+   weighs what a scoped rule did, so a component's own scoped rule still overrides it.
+   The frame itself (overlay, header, body, footer) is modal.css, ModalShell's alone. */
+
+/* Fields */
+.modal .field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.modal .field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.modal .field-hint {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.modal .section-sep {
+  height: 1px;
+  background: var(--panel-border);
+  margin: 2px 0;
+}
+.modal .input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* `.field-select` carries the whole control look on its own, so a select written
+   with only that class (as most tool dialogs do) is styled like one written
+   `field-input field-select`. One line-height gives a text field and a select the
+   same 28 px height, so they line up in a row. */
+.modal .field-input,
+.modal .field-select {
+  background: var(--bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 5px;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  padding: 4px 8px;
+}
+.modal .field-input {
+  width: 100px;
+}
+/* A free-text field (a file name, a label) is as wide as what it holds. */
+.modal .field-input.wide {
+  width: 100%;
+  max-width: 340px;
+}
+.modal .field-input:focus,
+.modal .field-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+/* A numeric field the dialog's Run is blocked on (utils/numberFields.js) — stays red
+   while focused, so the field being fixed keeps saying it is the problem. */
+.modal .field-input[aria-invalid='true'] {
+  border-color: #e0533d;
+}
+/* A select is drawn by us, not the platform: the same box as a text field with our
+   own chevron (#888 reads on both themes). It is as wide as its longest option, not
+   the dialog — a field's width hints at what it holds, and a short choice stretched
+   across 560 px reads as a text box. */
+.modal .field-select,
+.modal select.field-input {
+  appearance: none;
+  width: auto;
+  min-width: 160px;
+  max-width: 100%;
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.modal .field-select:hover:not(:disabled):not(:focus),
+.modal select.field-input:hover:not(:disabled):not(:focus) {
+  border-color: var(--text-dim);
+}
+.modal .field > .field-select,
+.modal .field > select.field-input {
+  align-self: flex-start;
+}
+.modal .field-select:disabled,
+.modal .field-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.modal .field-unit {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.modal .field-input.range {
+  width: 100%;
+  padding: 0;
+  accent-color: var(--accent);
+}
+/* A plain button inside a field (e.g. "Across the middle") keeps its own width
+   instead of stretching across the column. */
+.modal .field > .btn {
+  align-self: flex-start;
+}
+
+/* Checkbox / radio rows. Radios take the same class so they share the accent. */
+.modal .checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+.modal .checkbox-row:has(> input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.modal .checkbox {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  flex: none;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+.modal .checkbox:disabled {
+  cursor: not-allowed;
+}
+
+/* Segmented control / chips */
+.modal .seg-row {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.modal .seg-btn {
+  background: none;
+  border: 1px solid var(--panel-border);
+  border-radius: 5px;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+.modal .seg-btn:hover:not(:disabled):not(.active) {
+  background: var(--hover-bg);
+}
+.modal .seg-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.modal .seg-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Choice cards (ChoiceCards.vue) — a SegmentedControl with room for an example
+   picture + a one-line blurb. Same card look as PresetCards, but these pick the
+   value of one setting rather than a whole preset, so there is no "modified" state. */
+.modal .choice-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+}
+.modal .choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  text-align: left;
+  background: var(--bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 7px;
+  padding: 8px 9px;
+  cursor: pointer;
+  color: var(--text);
+  font: inherit;
+}
+.modal .choice-card:hover:not(:disabled) {
+  border-color: var(--text-dim);
+}
+.modal .choice-card.active {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+}
+.modal .choice-card:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.modal .choice-card-visual {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 0 4px;
+}
+.modal .choice-card-label {
+  font-size: 12px;
+  font-weight: 600;
+}
+.modal .choice-card-blurb {
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.35;
+}
+
+/* Disclosure toggle */
+.modal .link-btn {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.modal .link-btn:hover {
+  text-decoration: underline;
+}
+
+/* Warn box */
+.modal .warn-box {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text);
+  background: rgba(230, 160, 30, 0.12);
+  border: 1px solid rgba(230, 160, 30, 0.45);
+  border-radius: 5px;
+  padding: 7px 9px;
+  margin-top: 2px;
+}
+
+/* ── Evaluate views: stat tiles (StatTiles.vue) ─────────────────────────────── */
+.modal .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.modal .tile {
+  background: var(--bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 9px 11px;
+}
+.modal .tile-value {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.modal .tile-unit {
+  margin-left: 0.2em;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-dim);
+}
+.modal .tile-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+.modal .tile-hint {
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-top: 3px;
+  opacity: 0.8;
+}
+.modal .tile.tone-ok .tile-value {
+  color: var(--accent);
+}
+.modal .tile.tone-warn .tile-value {
+  color: #e6a01e;
+}
+.modal .tile.tone-bad .tile-value {
+  color: #e0533d;
+}
+
+/* ── Evaluate views: data table (DataTable.vue) ─────────────────────────────── */
+.modal .dt-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.modal .dt {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.modal .dt thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+  text-align: left;
+  padding: 8px 10px;
+  font-weight: 600;
+  color: var(--text-dim);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--panel-border);
+}
+.modal .dt thead th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+.modal .dt thead th.sortable:hover {
+  color: var(--text);
+}
+.modal .dt-arrow {
+  font-size: 9px;
+  color: var(--accent);
+  margin-left: 3px;
+}
+.modal .dt tbody td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--panel-border);
+  white-space: nowrap;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.modal .dt td.dt-truncate {
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A cell drawn by a slot (a link button) is cut short the same way. */
+.modal .dt td.dt-truncate > * {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+.modal .dt .align-right {
+  text-align: right;
+}
+.modal .dt .align-center {
+  text-align: center;
+}
+.modal .dt-row {
+  cursor: default;
+}
+.modal .dt-row.expandable {
+  cursor: pointer;
+}
+.modal .dt-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.modal .dt-detail > td {
+  background: var(--bg);
+  padding: 8px 12px;
+  white-space: normal;
+}
+.modal .dt-empty {
+  padding: 32px;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 13px;
+}

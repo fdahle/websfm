@@ -165,7 +165,6 @@ function groupFlagged() {
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .bad {
   color: var(--danger);

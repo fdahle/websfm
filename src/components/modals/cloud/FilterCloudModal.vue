@@ -437,4 +437,3 @@ provideStepLayout('filter-cloud')
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>

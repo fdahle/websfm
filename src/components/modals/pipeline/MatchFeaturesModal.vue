@@ -1070,7 +1070,6 @@ provideStepLayout('match-features')
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 /* Dataset recommendation for the pairing strategy — a quiet line under the
    control it concerns, not a block above the modal. */

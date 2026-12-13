@@ -232,7 +232,6 @@ function onRow(row) {
   </template>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .unreg-hints {
   margin-top: 8px;

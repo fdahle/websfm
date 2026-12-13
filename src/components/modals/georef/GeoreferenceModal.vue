@@ -228,7 +228,6 @@ function run() {
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .readout {
   font-size: 13px;

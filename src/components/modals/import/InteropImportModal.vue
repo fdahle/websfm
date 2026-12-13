@@ -183,7 +183,6 @@ const importReason = computed(() =>
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .source-head {
   display: flex;

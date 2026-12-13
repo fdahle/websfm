@@ -43,7 +43,6 @@ const choices = computed(() =>
     >
   </ModalShell>
 </template>
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .formats {
   margin-bottom: 12px;

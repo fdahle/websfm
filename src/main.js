@@ -4,6 +4,9 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import './style.css'
+// Every dialog's fields, cards, tiles and tables, once for the whole app (each dialog's
+// frame is ModalShell's modal.css).
+import './components/modals/ui/dialog.css'
 import { colResize } from './utils/resizableColumns.js'
 import { registerServiceWorker, watchForStaleCode } from './composables/useAppUpdate.js'
 import { onWorkerLoadError } from './workers/computeClient.js'

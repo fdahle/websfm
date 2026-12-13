@@ -937,7 +937,6 @@ const findReason = computed(() =>
     </template>
   </ModalShell>
 </template>
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .fg-intro {
   margin: 0;

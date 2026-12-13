@@ -106,7 +106,6 @@ function examples(ids) {
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .intro {
   margin: 0;

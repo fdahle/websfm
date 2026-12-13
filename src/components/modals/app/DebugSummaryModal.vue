@@ -92,7 +92,6 @@ function copy() {
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .lede {
   font-size: 12.5px;

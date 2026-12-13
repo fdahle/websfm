@@ -42,4 +42,3 @@ const result = computed(() => outputEffect(replace.value, props.plan, props.kind
   </SettingsStep>
 </template>
 
-<style scoped src="./modal.css"></style>

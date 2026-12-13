@@ -82,7 +82,6 @@ const BUFFERED_WARN_BYTES = 2 * 1024 ** 3
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .intro {
   margin: 0 0 16px;

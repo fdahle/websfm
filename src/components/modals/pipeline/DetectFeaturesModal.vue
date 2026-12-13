@@ -792,7 +792,6 @@ provideStepLayout('detect-features')
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .confirm-text {
   font-size: 12px;

@@ -97,7 +97,6 @@ function choiceLabel(c) {
   </SettingsGroup>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .source-select {
   align-self: flex-start;

@@ -59,7 +59,6 @@ onMounted(() => nextTick(() => search.value?.focus()))
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .sc-top {
   display: flex;

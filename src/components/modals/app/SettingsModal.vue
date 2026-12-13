@@ -907,5 +907,4 @@ function keepValid(e, set, stored, key) {
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped src="./settings.css"></style>

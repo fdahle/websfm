@@ -450,7 +450,6 @@ function run() {
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .filename {
   font-size: 13px;

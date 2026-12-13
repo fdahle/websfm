@@ -56,7 +56,6 @@ const baseLabel = computed(() => tx(props.presets.find((p) => p.id === props.bas
   <div v-else-if="note" class="preset-note">{{ tx(note) }}</div>
 </template>
 
-<style scoped src="./modal.css"></style>
 <style scoped>
 .preset-cards {
   display: grid;

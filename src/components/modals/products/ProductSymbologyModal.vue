@@ -201,7 +201,6 @@ function apply(close = false) {
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .heading {
   display: flex;

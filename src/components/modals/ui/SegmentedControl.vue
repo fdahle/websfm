@@ -30,4 +30,3 @@ defineEmits(['update:modelValue'])
   </div>
 </template>
 
-<style scoped src="./modal.css"></style>

@@ -150,7 +150,6 @@ function fmt(col, row) {
   </div>
 </template>
 
-<style scoped src="./modal.css"></style>
 <style scoped>
 /* Virtual-list spacers stand in for off-screen rows; they carry no cell chrome. */
 .dt tbody tr.dt-spacer > td {

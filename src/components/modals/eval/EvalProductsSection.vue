@@ -243,7 +243,6 @@ const hist = computed(() => {
   </template>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .sec-title {
   font-size: 13px;

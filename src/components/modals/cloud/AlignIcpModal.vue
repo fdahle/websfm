@@ -247,4 +247,3 @@ provideStepLayout('align-icp')
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>

@@ -143,12 +143,12 @@ function onDrop(item, ev) {
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 /* Above ProgressModal's overlay (z-index 300, its own scoped style). A stage that
    raises this prompt mid-run — a per-image detect, Smart Select — must stay
-   clickable rather than sit under the progress backdrop. Declared after the
-   modal.css import so it wins on source order at equal specificity. */
+   clickable rather than sit under the progress backdrop. This sheet loads after
+   ModalShell's modal.css (this component imports it), so it wins on source order at
+   equal specificity. */
 .overlay {
   z-index: 400;
 }

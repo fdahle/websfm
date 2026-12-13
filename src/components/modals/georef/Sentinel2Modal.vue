@@ -287,7 +287,6 @@ const rowClass = (row) => ({ 's2-chosen': row.id === chosenId.value })
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped>
 .s2-intro,
 .s2-line {

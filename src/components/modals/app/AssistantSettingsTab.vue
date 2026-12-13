@@ -288,5 +288,4 @@ function modelListReason(p) {
   </div>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
 <style scoped src="./settings.css"></style>

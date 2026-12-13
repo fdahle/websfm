@@ -53,7 +53,6 @@ const corrections = computed(() => CORRECTION_ORDER.filter((id) => id !== props.
   </p>
 </template>
 
-<style scoped src="./import-modal.css"></style>
 <style scoped>
 .kind-label {
   margin-bottom: 8px;

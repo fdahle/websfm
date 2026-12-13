@@ -355,7 +355,7 @@ function apply() {
   outline: none;
   border-color: var(--accent);
 }
-/* A field Apply is blocked on (utils/numberFields.js); as ui/modal.css. */
+/* A field Apply is blocked on (utils/numberFields.js); as ui/dialog.css. */
 .field-input[aria-invalid='true'] {
   border-color: #e0533d;
 }

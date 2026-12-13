@@ -312,4 +312,3 @@ provideStepLayout('dense-cloud')
   </ModalShell>
 </template>
 
-<style scoped src="../ui/modal.css"></style>
