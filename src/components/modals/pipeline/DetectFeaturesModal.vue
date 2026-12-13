@@ -30,7 +30,9 @@ import { MODELS, isRedistributable } from '../../../core/models/registry.js'
 import { planDetection, planImageDetection } from '../../../core/features/detectPlan.js'
 import { detectBand, effectiveDimMode } from '../../../core/features/detectResolution.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
-import { fmtCount } from '../../../core/stepEffects/format.js'
+import { t } from '../../../composables/useI18n.js'
+import { msg } from '../../../core/i18n/msg.js'
+import I18nText from '../../I18nText.vue'
 
 const props = defineProps({
   // Current image list — used to warn when Append mode would leave a mix of
@@ -53,10 +55,10 @@ const { memBudgetBytes } = useComputeSettings()
 const limited = computed(() => !!props.onlyIds?.length)
 // A selection is detected again, whatever it holds now.
 const overwrite = ref(!!props.onlyIds?.length)
-const modeOptions = [
-  { id: false, label: 'Append' },
-  { id: true, label: 'Overwrite' },
-]
+const modeOptions = computed(() => [
+  { id: false, label: t('detectFeatures.mode.append') },
+  { id: true, label: t('detectFeatures.mode.overwrite') },
+])
 // A selection detected again starts on the detector the other images use, so their
 // descriptors stay one kind (LightGlue needs one learned detector across all images).
 const otherDetectors = computed(() =>
@@ -165,14 +167,16 @@ watch(
   { deep: true },
 )
 
-const detectors = [
+const detectors = computed(() => [
   { id: 'sift', label: 'SIFT' },
   ...Object.values(LEARNED_DETECTORS).map((d) => ({
     id: d.id,
-    // A detector whose weights websfm cannot ship says so where it is chosen.
-    label: `${d.label} (learned${isRedistributable(d.modelId) ? '' : ', non-commercial'})`,
+    // A detector whose weights WebSfM cannot ship says so where it is chosen.
+    label: t(isRedistributable(d.modelId) ? 'detectFeatures.detector.learned' : 'detectFeatures.detector.learnedNc', {
+      name: d.label,
+    }),
   })),
-]
+])
 
 const settings = computed(() => {
   // `preset` rides along so the store can pick the auto-resolution band (its floor
@@ -216,53 +220,51 @@ const maxDimMode = computed({
 })
 // The rule that applies in this project: By project type resolves to one of the others.
 const appliedDimMode = computed(() => effectiveDimMode({ ...settings.value, detector: detector.value }))
-const dimModeHint = computed(() => {
-  if (maxDimMode.value === 'scene')
-    return (
-      'Scale with image size in an object project, fixed for all images in an aerial one. ' +
-      (appliedDimMode.value === 'auto' ? 'This project: scaled.' : 'This project: fixed.')
-    )
-  return maxDimMode.value === 'auto'
-    ? 'Each image is detected at a fraction of its own size, never below the value below. Best for close-range photos, mixed sizes and very large images such as film scans.'
-    : 'Every image is reduced to the same long side, whatever its native size. Smaller images are never enlarged.'
-})
+const dimModeHint = computed(() =>
+  maxDimMode.value === 'scene'
+    ? t('detectFeatures.field.maxDimMode.hintScene', { applied: appliedDimMode.value === 'auto' ? 'auto' : 'fixed' })
+    : t(
+        maxDimMode.value === 'auto'
+          ? 'detectFeatures.field.maxDimMode.hintAuto'
+          : 'detectFeatures.field.maxDimMode.hintAbsolute',
+      ),
+)
 
 // Run stays disabled while a field of the ACTIVE detector is blank or out of range
 // (rules = the inputs' own min/max/step); tiling fields only while they are shown.
+const f = (k, part = 'label') => ({ key: `detectFeatures.field.${k}.${part}` })
 const numbers = computed(() => {
   const s = activeSettings.value
   return checkNumberFields(s, {
     maxDim: {
-      label: appliedDimMode.value === 'auto' ? 'Minimum resolution' : 'Detection resolution',
+      label: f('maxDim', appliedDimMode.value === 'auto' ? 'minLabel' : 'label'),
       min: 100,
       integer: true,
     },
-    tileSize: { label: 'Max tile size', min: 256, max: 4096, integer: true, when: s.tiling === 'manual' },
-    overlap: { label: 'Tile overlap', min: 0, max: 512, integer: true, when: s.tiling !== 'off' },
-    contrastThreshold: { label: 'Contrast threshold', min: 0.001, max: 0.5, when: !isLearned.value },
+    tileSize: { label: f('tileSize'), min: 256, max: 4096, integer: true, when: s.tiling === 'manual' },
+    overlap: { label: f('overlap'), min: 0, max: 512, integer: true, when: s.tiling !== 'off' },
+    contrastThreshold: { label: f('contrastThreshold'), min: 0.001, max: 0.5, when: !isLearned.value },
     maxKeypoints: isLearned.value
-      ? { label: 'Max keypoints', min: 128, integer: true }
-      : { label: 'Max keypoints', min: 100, integer: true },
+      ? { label: f('maxKeypoints'), min: 128, integer: true }
+      : { label: f('maxKeypoints'), min: 100, integer: true },
   })
 })
 
 // No upper limit on the keypoint caps: the user decides. The hints say what a large
-// value costs in matching against the default, both being per-pair work.
+// value costs in matching against the default, both being per-pair work: { n, x, base },
+// or null when it is under 1.5× the work.
 const workVs = (n, base) => {
   const x = (Number(n) / base) ** 2
-  return Number.isFinite(x) && x >= 1.5
-    ? ` ${fmtCount(n)} is about ${fmtCount(Math.round(x))}× the work of ${fmtCount(base)}.`
-    : ''
+  return Number.isFinite(x) && x >= 1.5 ? { n: Number(n), x: Math.round(x), base } : null
 }
 const siftKeypointCost = computed(() => {
-  const extra = workVs(siftSettings.value.maxKeypoints, DETECT_SIFT_DEFAULTS.maxKeypoints)
-  return extra ? `Matching a pair grows with both photos' keypoints:${extra}` : ''
+  const w = workVs(siftSettings.value.maxKeypoints, DETECT_SIFT_DEFAULTS.maxKeypoints)
+  return w ? t('detectFeatures.field.maxKeypoints.siftCost', w) : ''
 })
-const learnedKeypointCost = computed(
-  () =>
-    'LightGlue matching time grows with the square of this.' +
-    workVs(lp.value.maxKeypoints, presetBase.value.maxKeypoints),
-)
+const learnedKeypointCost = computed(() => {
+  const w = workVs(lp.value.maxKeypoints, presetBase.value.maxKeypoints)
+  return w ? t('detectFeatures.field.maxKeypoints.learnedMore', w) : t('detectFeatures.field.maxKeypoints.learnedCost')
+})
 
 const detectRecommendations = computed(() => {
   const out = { ...recommendations.value.detect }
@@ -272,10 +274,10 @@ const detectRecommendations = computed(() => {
   return out
 })
 const DETECT_RECOMMENDATION_LABELS = {
-  maxDim: 'Detection resolution',
-  maxKeypoints: 'Max keypoints',
-  tiling: 'Tiling',
-  tileSize: 'Tile size',
+  maxDim: msg('detectFeatures.field.maxDim.label'),
+  maxKeypoints: msg('detectFeatures.field.maxKeypoints.label'),
+  tiling: msg('detectFeatures.field.tiling.label'),
+  tileSize: msg('detectFeatures.field.tileSize.label'),
 }
 // The derived knobs are the same ones the quality presets tune, so the
 // recommendation is offered as one more card rather than a banner above them.
@@ -362,79 +364,83 @@ const plan = computed(() =>
     { ...settings.value, detector: detector.value },
   ),
 )
-const fmt = (n) => Number(n).toLocaleString('en-US')
-const dims = (w, h) => `${fmt(w)}×${fmt(h)}`
-// "2 photos (up to 20,000×20,000 px, 400 MP) are" — the start of a limit warning.
-const limitPhotos = ({ count, largest: l }) =>
-  `${count === 1 ? 'One photo' : `${fmt(count)} photos`} (${count === 1 ? '' : 'up to '}${dims(l.width, l.height)} px, ` +
-  `${fmt(Math.round((l.width * l.height) / 1e6))} MP) ${count === 1 ? 'is' : 'are'}`
+// The largest image's size and pixel count, as the limit warnings and caption give them.
+const photosMsg = ({ count, largest: l }) =>
+  msg('detectFeatures.warn.photos', {
+    count,
+    w: l.width,
+    h: l.height,
+    mp: Math.round((l.width * l.height) / 1e6),
+  })
 const tilingOn = computed(() => activeSettings.value.tiling !== 'off')
 const tileLimit = computed(() => {
-  const t = plan.value?.tileSize
-  if (!t?.size) return ''
-  return t.exact ? `${fmt(t.size)} px` : `${fmt(t.size)} px or less (fits GPU memory)`
+  const ts = plan.value?.tileSize
+  if (!ts?.size) return ''
+  return t(ts.exact ? 'detectFeatures.effect.limitExact' : 'detectFeatures.effect.limitFit', { px: ts.size })
 })
 
 // The band Scale with image size applies, said once after the sizes.
 const bandNote = computed(() => {
   if (appliedDimMode.value !== 'auto')
     return maxDimMode.value === 'scene'
-      ? props.sceneType === 'object'
-        ? ' By project type: one size for every image at this preset (the close-range rule is Balanced only).'
-        : ' By project type: one size for every image outside an object project.'
+      ? t(props.sceneType === 'object' ? 'detectFeatures.effect.bandObject' : 'detectFeatures.effect.bandOther')
       : ''
   const b = detectBand({ ...settings.value, detector: detector.value })
-  const share = `${Math.round(b.fraction * 100)} % of each image's long side, ${fmt(b.floorPx)}–${fmt(b.ceilPx)} px`
-  return b.closeRange ? ` Close-range project: ${share}.` : ` Scaled: ${share}.`
+  const share = msg('detectFeatures.effect.share', { pct: Math.round(b.fraction * 100), lo: b.floorPx, hi: b.ceilPx })
+  return t(b.closeRange ? 'detectFeatures.effect.bandClose' : 'detectFeatures.effect.bandScaled', { share })
 })
 const resizeEffect = computed(() => {
   const p = plan.value
   if (!p) return ''
-  return resizeSizes(p) + bandNote.value
+  return t('detectFeatures.effect.resize', { sizes: resizeSizes(p), band: bandNote.value })
 })
 function resizeSizes(p) {
   const n = p.count
-  const range = p.minDetect === p.maxDetect ? `${fmt(p.maxDetect)} px` : `${fmt(p.minDetect)}–${fmt(p.maxDetect)} px`
-  if (p.downscaled === 0)
-    return `All ${fmt(n)} images run at their native size (${range} long side) — nothing is reduced.`
+  const range =
+    p.minDetect === p.maxDetect
+      ? msg('detectFeatures.effect.range', { px: p.maxDetect })
+      : msg('detectFeatures.effect.rangeSpan', { lo: p.minDetect, hi: p.maxDetect })
+  if (p.downscaled === 0) return msg('detectFeatures.effect.native', { n, range })
   const L = p.largest
-  return (
-    `${fmt(p.downscaled)} of ${fmt(n)} images are reduced before detection, to ${range} on the long side. ` +
-    `Largest: ${dims(L.natW, L.natH)} → ${dims(L.width, L.height)} (${Math.round(L.scale * 100)} %).`
-  )
+  return msg('detectFeatures.effect.reduced', {
+    k: p.downscaled,
+    n,
+    range,
+    nw: L.natW,
+    nh: L.natH,
+    w: L.width,
+    h: L.height,
+    pct: Math.round(L.scale * 100),
+  })
 }
 // Tiling only matters when a detection image is larger than one tile.
 const tilingIdle = computed(() => tilingOn.value && plan.value && plan.value.tiled === 0)
 const tileEffect = computed(() => {
   const p = plan.value
-  if (!tilingOn.value) return 'Off — each detection image is processed in a single pass.'
-  if (!p) return `Detection images larger than ${tileLimit.value} are split into overlapping tiles.`
-  if (p.tiled === 0) {
-    return (
-      `No effect at this resolution: the largest detection image (${fmt(p.maxDetect)} px) already fits in one ` +
-      `${tileLimit.value} tile. Tiles are cut from the resized image, so raise the detection resolution for tiling to matter.`
-    )
-  }
+  if (!tilingOn.value) return t('detectFeatures.effect.tileOff')
+  if (!p) return t('detectFeatures.effect.tileNoPlan', { limit: tileLimit.value })
+  if (p.tiled === 0) return t('detectFeatures.effect.tileIdle', { px: p.maxDetect, limit: tileLimit.value })
   const L = p.largest
-  return (
-    `${fmt(p.tiled)} of ${fmt(p.count)} images are split into tiles of ${tileLimit.value}` +
-    (L.tiles > 1 ? ` — the largest into ${L.tilesX}×${L.tilesY}` : '') +
-    '. Tiles are cut from the resized image: tiling saves memory, it does not add resolution.'
-  )
+  return t('detectFeatures.effect.tiled', {
+    k: p.tiled,
+    n: p.count,
+    limit: tileLimit.value,
+    largest: L.tiles > 1 ? msg('detectFeatures.effect.tiledLargest', { x: L.tilesX, y: L.tilesY }) : '',
+  })
 })
 const detectEffect = computed(() =>
   isLearned.value
-    ? `${learnedLabel.value} uses its learned score threshold — nothing to tune here.`
-    : siftSettings.value.faintRetry && !tilingOn.value
-      ? 'SIFT keeps blobs whose contrast clears the threshold; an image with fewer than half the keypoint cap is detected again at half the threshold.'
-      : 'SIFT keeps blobs whose contrast clears the threshold, once per image.',
+    ? t('detectFeatures.effect.learned', { name: learnedLabel.value })
+    : t(
+        siftSettings.value.faintRetry && !tilingOn.value
+          ? 'detectFeatures.effect.siftRetry'
+          : 'detectFeatures.effect.sift',
+      ),
 )
 const keepEffect = computed(() => {
-  const k = fmt(activeSettings.value.maxKeypoints)
-  const where = tilingOn.value && plan.value?.tiled ? ', ranked over the whole image across all tiles' : ''
-  return isLearned.value
-    ? `The ${k} highest-scoring keypoints per image are kept${where}.`
-    : `At most ${k} keypoints per image are kept, largest features first${where}.`
+  const k = activeSettings.value.maxKeypoints
+  const where = tilingOn.value && plan.value?.tiled ? msg('detectFeatures.effect.where') : ''
+  return t(isLearned.value ? 'detectFeatures.effect.keepLearned' : 'detectFeatures.effect.keepSift', { k, where })
 })
 
 // The steps' short facts for the step chain, on the largest image (the strip's caption
@@ -442,21 +448,39 @@ const keepEffect = computed(() => {
 const largest = computed(() => plan.value?.largest ?? null)
 const resizeStep = computed(() => ({
   short: !largest.value
-    ? 'resize'
+    ? t('detectFeatures.short.resize')
     : largest.value.scale < 1
-      ? `${dims(largest.value.width, largest.value.height)} resized`
-      : 'not resized',
+      ? t('detectFeatures.short.resized', { w: largest.value.width, h: largest.value.height })
+      : t('detectFeatures.short.notResized'),
   long: resizeEffect.value,
 }))
 const tileStep = computed(() => ({
-  short: largest.value?.tiles > 1 ? `${largest.value.tilesX}×${largest.value.tilesY} tiles` : 'one pass',
+  short:
+    largest.value?.tiles > 1
+      ? t('detectFeatures.short.tiles', { x: largest.value.tilesX, y: largest.value.tilesY })
+      : t('detectFeatures.short.onePass'),
   long: tileEffect.value,
 }))
 const detectStep = computed(() => ({ short: isLearned.value ? learnedLabel.value : 'SIFT', long: detectEffect.value }))
 const keepStep = computed(() => ({
-  short: `≤ ${fmt(activeSettings.value.maxKeypoints)} keypoints`,
+  short: t('detectFeatures.short.keep', { k: activeSettings.value.maxKeypoints }),
   long: keepEffect.value,
 }))
+const detectorName = computed(() => (isLearned.value ? learnedLabel.value : 'SIFT'))
+const runLabel = computed(() =>
+  limited.value
+    ? t('detectFeatures.run.selected', { n: runImages.value.length })
+    : runImages.value.length < props.images.length
+      ? t('detectFeatures.run.without', { n: runImages.value.length })
+      : t('detectFeatures.run.all'),
+)
+const runReason = computed(() =>
+  nothingToDetect.value
+    ? t('detectFeatures.nothingReason')
+    : numbers.value.valid
+      ? null
+      : t('common.invalidNumbers', { fields: numbers.value.invalid.map((x) => x.label) }),
+)
 
 // Clicking Run while images are oversized opens a confirmation dialog rather than
 // dispatching straight into a failure — the user goes back to adjust Tiling/resolution
@@ -496,15 +520,14 @@ provideStepLayout('detect-features')
 </script>
 
 <template>
-  <ModalShell title="Detect Features" @close="onShellClose">
+  <ModalShell :title="t('detectFeatures.title')" @close="onShellClose">
     <template #actions>
       <SettingsPresetsMenu :dialog="dialog" />
     </template>
-    <SettingsField
-      label-for="detector-sel"
-      hint="SIFT works on any image; the learned detectors (ALIKED, DISK, SuperPoint) pair with LightGlue matching."
-    >
-      <template #label><FieldHelp op="detect-features" param="detector">Detector</FieldHelp></template>
+    <SettingsField label-for="detector-sel" :hint="t('detectFeatures.detector.hint')">
+      <template #label
+        ><FieldHelp op="detect-features" param="detector">{{ t('detectFeatures.detector.label') }}</FieldHelp></template
+      >
       <select id="detector-sel" v-model="detector" class="field-input field-select">
         <option
           v-for="d in detectors"
@@ -518,83 +541,81 @@ provideStepLayout('detect-features')
       </select>
     </SettingsField>
 
-    <SettingsGroup v-if="limited" title="Source">
-      <p class="field-hint">
-        Only the {{ runImages.length }} selected image{{ runImages.length === 1 ? '' : 's' }}, detected again: their
-        keypoints and the matches on them are replaced.
-      </p>
-      <WarnBox v-if="selectionMix">
-        The other images were detected with <strong>{{ detectorLabel(selectionMix) }}</strong>: with
-        <strong>{{ detectorLabel(detector) }}</strong> these would not match them (descriptors of different kinds).
-        Choose {{ detectorLabel(selectionMix) }}, or detect every image again.
-      </WarnBox>
-      <WarnBox v-if="inModel">
-        {{ inModel }} of them {{ inModel === 1 ? 'is' : 'are' }} in the sparse model. New features no longer match what
-        the model recorded, so Add to the model stops until the model is rebuilt.
-      </WarnBox>
+    <SettingsGroup v-if="limited" :title="t('common.source')">
+      <p class="field-hint">{{ t('detectFeatures.selection.only', { n: runImages.length }) }}</p>
+      <WarnBox v-if="selectionMix"
+        ><I18nText
+          k="detectFeatures.selection.mix"
+          :params="{ other: detectorLabel(selectionMix), current: detectorLabel(detector) }"
+      /></WarnBox>
+      <WarnBox v-if="inModel">{{ t('detectFeatures.selection.inModel', { n: inModel }) }}</WarnBox>
     </SettingsGroup>
-    <SettingsField
-      v-else
-      :hint="
-        overwrite ? 'Re-detect all images, replacing existing keypoints.' : 'Skip images that already have keypoints.'
-      "
-    >
-      <template #label><FieldHelp op="detect-features" param="overwrite">Mode</FieldHelp></template>
+    <SettingsField v-else :hint="t(overwrite ? 'detectFeatures.mode.overwriteHint' : 'detectFeatures.mode.appendHint')">
+      <template #label
+        ><FieldHelp op="detect-features" param="overwrite">{{ t('detectFeatures.mode.label') }}</FieldHelp></template
+      >
       <SegmentedControl v-model="overwrite" :options="modeOptions" />
     </SettingsField>
 
-    <WarnBox v-if="showMixWarning">
-      {{ staleDetectorImages.length }} image{{ staleDetectorImages.length !== 1 ? 's' : '' }} already detected with a
-      different detector will be <strong>skipped</strong> in Append mode, leaving a mix of descriptor types. LightGlue
-      matching needs every image to use one learned detector — switch to <strong>Overwrite</strong> to make them
-      consistent.
-    </WarnBox>
-    <WarnBox v-if="nothingToDetect">
-      Every image already has keypoints, so <strong>Append</strong> has nothing to detect. Choose
-      <strong>Overwrite</strong> to detect them again{{
-        staleDetectorImages.length ? ` with ${learnedSpec ? learnedLabel : 'SIFT'}` : ''
-      }}.
-    </WarnBox>
+    <WarnBox v-if="showMixWarning"
+      ><I18nText k="detectFeatures.warn.mix" :params="{ n: staleDetectorImages.length }"
+    /></WarnBox>
+    <WarnBox v-if="nothingToDetect"
+      ><I18nText
+        :k="staleDetectorImages.length ? 'detectFeatures.warn.nothingWith' : 'detectFeatures.warn.nothing'"
+        :params="{ detector: detectorName }"
+    /></WarnBox>
 
-    <WarnBox v-if="restrictedModel">
-      {{ learnedLabel }}'s pretrained weights are licensed for
-      <strong>non-commercial research only</strong>
-      (<a :href="restrictedModel.licenseUrl" target="_blank" rel="noopener noreferrer">license</a>), so WebSfM does not
-      ship them — you supply the file once when you first run it. ALIKED and DISK are freely licensed alternatives.
-    </WarnBox>
+    <WarnBox v-if="restrictedModel"
+      ><I18nText k="detectFeatures.warn.license" :params="{ name: learnedLabel }"
+        ><template #link="{ text }"
+          ><a :href="restrictedModel.licenseUrl" target="_blank" rel="noopener noreferrer">{{ text }}</a></template
+        ></I18nText
+      ></WarnBox
+    >
 
-    <WarnBox v-if="isLearned && !isChromium">
-      This browser can't run {{ learnedLabel }} on the GPU — WebGPU inference is Chromium-only for now, so it will run
-      on the <strong>CPU</strong> (much slower). Use <strong>Chrome or Edge</strong> for GPU speed.
-    </WarnBox>
+    <WarnBox v-if="isLearned && !isChromium"
+      ><I18nText k="detectFeatures.warn.cpu" :params="{ name: learnedLabel }"
+    /></WarnBox>
 
     <!-- Cards, not a select: no value/default on the FieldHelp (the Guide marker's default shows). -->
-    <div class="field-label"><FieldHelp op="detect-features" param="preset">Quality preset</FieldHelp></div>
+    <div class="field-label">
+      <FieldHelp op="detect-features" param="preset">{{ t('detectFeatures.preset.label') }}</FieldHelp>
+    </div>
     <PresetCards :model-value="activePreset" :base-id="baseId" :presets="presetCards" @select="selectPreset" />
 
     <!-- Which image the steps' facts describe: the largest the run will touch. -->
     <div class="plan-strip">
       <template v-if="plan">
         <div class="plan-caption">
-          The steps show what happens to the largest of {{ fmt(plan.count) }} image{{ plan.count !== 1 ? 's' : '' }},
-          {{ dims(plan.largest.natW, plan.largest.natH)
-          }}<span v-if="plan.unknown"> ({{ fmt(plan.unknown) }} without a known size yet)</span>.
+          {{
+            t('detectFeatures.plan.caption', {
+              n: plan.count,
+              w: plan.largest.natW,
+              h: plan.largest.natH,
+              unknown: plan.unknown ? t('detectFeatures.plan.unknown', { n: plan.unknown }) : '',
+            })
+          }}
         </div>
       </template>
-      <div v-else-if="!runImages.length" class="plan-caption">
-        Every image already has keypoints — Append mode has nothing to do. Switch to Overwrite to re-detect.
-      </div>
-      <div v-else class="plan-caption">Image sizes are still being read…</div>
+      <div v-else-if="!runImages.length" class="plan-caption">{{ t('detectFeatures.plan.nothing') }}</div>
+      <div v-else class="plan-caption">{{ t('detectFeatures.plan.reading') }}</div>
     </div>
 
-    <SettingsStep step="1" title="Resize to detection resolution" :effect="resizeStep" :more="2">
+    <SettingsStep step="1" :title="t('detectFeatures.step.resize')" :effect="resizeStep" :more="2">
       <template #tuning>
         <SettingsField label-for="maxDimMode" :hint="dimModeHint">
-          <template #label><FieldHelp op="detect-features" param="maxDimMode">Resolution rule</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="detect-features" param="maxDimMode">{{
+              t('detectFeatures.field.maxDimMode.label')
+            }}</FieldHelp></template
+          >
           <select id="maxDimMode" v-model="maxDimMode" class="field-input field-select">
-            <option v-if="!isLearned || maxDimMode === 'scene'" value="scene">By project type</option>
-            <option value="absolute">Fixed for all images</option>
-            <option value="auto">Scale with image size</option>
+            <option v-if="!isLearned || maxDimMode === 'scene'" value="scene">
+              {{ t('detectFeatures.field.maxDimMode.scene') }}
+            </option>
+            <option value="absolute">{{ t('detectFeatures.field.maxDimMode.absolute') }}</option>
+            <option value="auto">{{ t('detectFeatures.field.maxDimMode.auto') }}</option>
           </select>
         </SettingsField>
 
@@ -602,9 +623,7 @@ provideStepLayout('detect-features')
           label-for="maxDim"
           unit="px"
           :hint="
-            appliedDimMode === 'auto'
-              ? 'Floor for the scaled resolution — larger images get proportionally more, up to a per-preset ceiling.'
-              : 'Long side the detector works at. Keypoints are mapped back to native pixels afterwards.'
+            t(appliedDimMode === 'auto' ? 'detectFeatures.field.maxDim.minHint' : 'detectFeatures.field.maxDim.hint')
           "
         >
           <template #label
@@ -613,7 +632,13 @@ provideStepLayout('detect-features')
               param="maxDim"
               :value="activeSettings.maxDim"
               :default-value="presetBase.maxDim"
-              >{{ appliedDimMode === 'auto' ? 'Minimum resolution' : 'Detection resolution' }}</FieldHelp
+              >{{
+                t(
+                  appliedDimMode === 'auto'
+                    ? 'detectFeatures.field.maxDim.minLabel'
+                    : 'detectFeatures.field.maxDim.label',
+                )
+              }}</FieldHelp
             ></template
           >
           <input
@@ -630,45 +655,56 @@ provideStepLayout('detect-features')
     </SettingsStep>
     <!-- No upper limit on the resolution: these say what a large one runs into
          (core/features/detectPlan.js detectionLimits). -->
-    <WarnBox v-if="plan?.tooLarge.count">
-      {{ limitPhotos(plan.tooLarge) }} too large at this resolution: one image holds at most
-      {{ fmt(PYRAMID_TUNING.maxSidePx) }} px a side and {{ fmt(PYRAMID_TUNING.maxAreaPx / 1e6) }} MP, so
-      {{ plan.tooLarge.count === 1 ? 'it fails' : 'they fail' }}. Lower the resolution.
-    </WarnBox>
-    <WarnBox v-if="plan?.onePass.count">
-      {{ limitPhotos(plan.onePass) }} more than one detection pass holds in one piece (about
-      {{ fmt(DETECT_TUNING.siftOnePassMaxPx / 1e6) }} MP) and would run out of memory. Set <b>Tiling</b> to Auto in step
-      2, or lower the resolution.
-    </WarnBox>
-    <SettingsStep step="2" title="Split into tiles" :effect="tileStep" :inactive="!tilingOn || tilingIdle" :more="2">
+    <WarnBox v-if="plan?.tooLarge.count"
+      ><I18nText
+        k="detectFeatures.warn.tooLarge"
+        :params="{
+          photos: photosMsg(plan.tooLarge),
+          count: plan.tooLarge.count,
+          side: PYRAMID_TUNING.maxSidePx,
+          area: PYRAMID_TUNING.maxAreaPx / 1e6,
+        }"
+    /></WarnBox>
+    <WarnBox v-if="plan?.onePass.count"
+      ><I18nText
+        k="detectFeatures.warn.onePass"
+        :params="{ photos: photosMsg(plan.onePass), mp: DETECT_TUNING.siftOnePassMaxPx / 1e6 }"
+    /></WarnBox>
+    <SettingsStep
+      step="2"
+      :title="t('detectFeatures.step.tile')"
+      :effect="tileStep"
+      :inactive="!tilingOn || tilingIdle"
+      :more="2"
+    >
       <SettingsField
         label-for="tiling"
-        :hint="
-          isLearned
-            ? 'Processes the resized image in overlapping pieces that fit GPU memory, then merges them.'
-            : 'Processes the resized image in overlapping pieces, then merges them. Same keypoints, less memory.'
-        "
+        :hint="t(isLearned ? 'detectFeatures.field.tiling.hintLearned' : 'detectFeatures.field.tiling.hintSift')"
       >
-        <template #label><FieldHelp op="detect-features" param="tiling">Tiling</FieldHelp></template>
+        <template #label
+          ><FieldHelp op="detect-features" param="tiling">{{
+            t('detectFeatures.field.tiling.label')
+          }}</FieldHelp></template
+        >
         <select id="tiling" v-model="activeSettings.tiling" class="field-input field-select">
-          <option value="off">Off</option>
-          <option value="auto">{{ isLearned ? 'Auto (fit GPU memory)' : 'Auto (fit tile size)' }}</option>
-          <option value="manual">Manual</option>
+          <option value="off">{{ t('detectFeatures.field.tiling.off') }}</option>
+          <option value="auto">
+            {{ t(isLearned ? 'detectFeatures.field.tiling.autoGpu' : 'detectFeatures.field.tiling.autoTile') }}
+          </option>
+          <option value="manual">{{ t('detectFeatures.field.tiling.manual') }}</option>
         </select>
       </SettingsField>
       <!-- A run that would fail: shown with the everyday fields, never only under advanced. -->
-      <WarnBox v-if="oversizedSpImages.length">
-        {{ oversizedSpImages.length }} image{{ oversizedSpImages.length !== 1 ? 's' : '' }} will exceed
-        {{ learnedLabel }}'s single-pass size limit at this resolution and <strong>fail</strong>. Set
-        <strong>Tiling</strong> to Auto, or lower the detection resolution.
-      </WarnBox>
+      <WarnBox v-if="oversizedSpImages.length"
+        ><I18nText k="detectFeatures.warn.oversized" :params="{ n: oversizedSpImages.length, name: learnedLabel }"
+      /></WarnBox>
 
       <template #tuning>
         <SettingsField
           v-if="activeSettings.tiling === 'manual'"
           label-for="tileSize"
           unit="px"
-          hint="Upper limit; WebSfM uses the fewest tiles that fit."
+          :hint="t('detectFeatures.field.tileSize.hint')"
         >
           <template #label
             ><FieldHelp
@@ -676,7 +712,7 @@ provideStepLayout('detect-features')
               param="tileSize"
               :value="activeSettings.tileSize"
               :default-value="presetBase.tileSize"
-              >Max tile size</FieldHelp
+              >{{ t('detectFeatures.field.tileSize.label') }}</FieldHelp
             ></template
           >
           <input
@@ -690,19 +726,14 @@ provideStepLayout('detect-features')
             class="field-input"
           />
         </SettingsField>
-        <SettingsField
-          v-if="tilingOn"
-          label-for="overlap"
-          unit="px"
-          hint="Each tile keeps only features at least half this far from a cut."
-        >
+        <SettingsField v-if="tilingOn" label-for="overlap" unit="px" :hint="t('detectFeatures.field.overlap.hint')">
           <template #label
             ><FieldHelp
               op="detect-features"
               param="overlap"
               :value="activeSettings.overlap"
               :default-value="presetBase.overlap"
-              >Tile overlap</FieldHelp
+              >{{ t('detectFeatures.field.overlap.label') }}</FieldHelp
             ></template
           >
           <input
@@ -718,16 +749,21 @@ provideStepLayout('detect-features')
         </SettingsField>
       </template>
     </SettingsStep>
-    <SettingsStep step="3" :title="`Detect (${isLearned ? learnedLabel : 'SIFT'})`" :effect="detectStep" :more="2">
+    <SettingsStep
+      step="3"
+      :title="t('detectFeatures.step.detect', { name: detectorName })"
+      :effect="detectStep"
+      :more="2"
+    >
       <template #tuning>
-        <SettingsField v-if="!isLearned" label-for="contrast" hint="Higher = fewer but more distinctive keypoints.">
+        <SettingsField v-if="!isLearned" label-for="contrast" :hint="t('detectFeatures.field.contrastThreshold.hint')">
           <template #label>
             <FieldHelp
               op="detect-features"
               param="contrastThreshold"
               :value="siftSettings.contrastThreshold"
               :default-value="DETECT_SIFT_DEFAULTS.contrastThreshold"
-              >Contrast threshold</FieldHelp
+              >{{ t('detectFeatures.field.contrastThreshold.label') }}</FieldHelp
             >
           </template>
           <input
@@ -741,21 +777,20 @@ provideStepLayout('detect-features')
             class="field-input"
           />
         </SettingsField>
-        <SettingsField
-          v-if="!isLearned"
-          label-for="faintRetry"
-          hint="More features on plain walls, interiors and uniform fields; more matching time where it triggers."
-        >
+        <SettingsField v-if="!isLearned" label-for="faintRetry" :hint="t('detectFeatures.field.faintRetry.hint')">
           <template #label>
-            <FieldHelp op="detect-features" param="faintRetry">Retry faint images</FieldHelp>
+            <FieldHelp op="detect-features" param="faintRetry">{{
+              t('detectFeatures.field.faintRetry.label')
+            }}</FieldHelp>
           </template>
           <label class="checkbox-row"
-            ><input id="faintRetry" v-model="siftSettings.faintRetry" type="checkbox" class="checkbox" /> Enabled</label
+            ><input id="faintRetry" v-model="siftSettings.faintRetry" type="checkbox" class="checkbox" />
+            {{ t('common.enabled') }}</label
           >
         </SettingsField>
       </template>
     </SettingsStep>
-    <SettingsStep step="4" title="Keep the strongest" :effect="keepStep" :more="2">
+    <SettingsStep step="4" :title="t('detectFeatures.step.keep')" :effect="keepStep" :more="2">
       <template #tuning>
         <SettingsField v-if="!isLearned" label-for="maxKp" :hint="siftKeypointCost">
           <template #label
@@ -764,7 +799,7 @@ provideStepLayout('detect-features')
               param="maxKeypoints"
               :value="siftSettings.maxKeypoints"
               :default-value="DETECT_SIFT_DEFAULTS.maxKeypoints"
-              >Max keypoints</FieldHelp
+              >{{ t('detectFeatures.field.maxKeypoints.label') }}</FieldHelp
             ></template
           >
           <input
@@ -784,7 +819,7 @@ provideStepLayout('detect-features')
               param="maxKeypoints"
               :value="lp.maxKeypoints"
               :default-value="presetBase.maxKeypoints"
-              >Max keypoints</FieldHelp
+              >{{ t('detectFeatures.field.maxKeypoints.label') }}</FieldHelp
             >
           </template>
           <input
@@ -803,38 +838,31 @@ provideStepLayout('detect-features')
     <template #footer>
       <ShowAdvancedSettings />
 
-      <button class="btn" @click="emit('close')">Cancel</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button
         class="btn btn-primary"
         :disabled="!numbers.valid || nothingToDetect"
-        :title="nothingToDetect ? 'Every image already has keypoints — choose Overwrite' : numbers.reason"
+        :title="runReason"
         @click="attemptRun"
       >
-        {{
-          limited
-            ? `Run on ${runImages.length} Selected Image${runImages.length === 1 ? '' : 's'}`
-            : runImages.length < images.length
-              ? `Run on ${runImages.length} Image${runImages.length === 1 ? '' : 's'} Without Keypoints`
-              : 'Run on All Images'
-        }}
+        {{ runLabel }}
       </button>
     </template>
   </ModalShell>
 
   <!-- Oversized-input confirmation: the learned detector would overflow ORT on these images. -->
-  <ModalShell v-if="awaitingOversizeChoice" title="Large images may fail" @close="awaitingOversizeChoice = false">
+  <ModalShell
+    v-if="awaitingOversizeChoice"
+    :title="t('detectFeatures.oversize.title')"
+    @close="awaitingOversizeChoice = false"
+  >
     <p class="confirm-text">
-      {{ oversizedSpImages.length }} image{{ oversizedSpImages.length !== 1 ? 's' : '' }} exceed {{ learnedLabel }}'s
-      single-pass size limit at this resolution and will likely <strong>fail</strong> (ONNX Runtime overflows its 32-bit
-      tensor limit on very large inputs).
+      <I18nText k="detectFeatures.oversize.text" :params="{ n: oversizedSpImages.length, name: learnedLabel }" />
     </p>
-    <p class="confirm-text">
-      Go back to turn <strong>Tiling</strong> on (splits each image into small passes and sidesteps the limit) or lower
-      the <strong>Detection resolution</strong> — or run anyway.
-    </p>
+    <p class="confirm-text"><I18nText k="detectFeatures.oversize.advice" /></p>
     <template #footer>
-      <button class="btn" @click="awaitingOversizeChoice = false">Go back</button>
-      <button class="btn btn-primary" @click="doRun">Run anyway</button>
+      <button class="btn" @click="awaitingOversizeChoice = false">{{ t('detectFeatures.oversize.back') }}</button>
+      <button class="btn btn-primary" @click="doRun">{{ t('detectFeatures.oversize.run') }}</button>
     </template>
   </ModalShell>
 </template>

@@ -1,5 +1,6 @@
 import { nextTick } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render } from '../core/i18n/index.js'
 
 const GiB = 1024 ** 3
 
@@ -31,7 +32,7 @@ describe('useComputeSettings hardware budget wiring', () => {
 
     const recs = settings.recommendForDataset({ nImages: 5, scale: 'small' })
     expect(recs.depthmap.quality.value).toBe('high')
-    expect(recs.depthmap.quality.reason).toContain('8 GB')
+    expect(render(recs.depthmap.quality.reason)).toContain('8 GB')
   })
 
   it('preserves a manual safety limit and can reset it to automatic', async () => {

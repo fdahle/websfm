@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { render } from './i18n/index.js'
 import { initialMatchStrategy, recommendSettings } from './recommend.js'
 import { profileDataset } from './profile.js'
 
@@ -90,15 +91,17 @@ describe('recommendSettings', () => {
 
   it('sfm.refineIntrinsics stays auto but reasons about calibration', () => {
     expect(recommendSettings(profile()).sfm.refineIntrinsics.value).toBe('auto')
-    expect(recommendSettings(profile({ hasCalibratedDistortion: true })).sfm.refineIntrinsics.reason).toMatch(
+    expect(render(recommendSettings(profile({ hasCalibratedDistortion: true })).sfm.refineIntrinsics.reason)).toMatch(
       /calibrated lens, which is kept/,
     )
     // A calibrated camera beside an uncalibrated one: it keeps its lens, the other solves.
     expect(
-      recommendSettings(profile({ hasCalibratedDistortion: true, calibratedSensors: 1, sensorCount: 2 })).sfm
-        .refineIntrinsics.reason,
+      render(
+        recommendSettings(profile({ hasCalibratedDistortion: true, calibratedSensors: 1, sensorCount: 2 })).sfm
+          .refineIntrinsics.reason,
+      ),
     ).toMatch(/1 of 2 camera groups .* the others solve/)
-    expect(recommendSettings(profile({ hasCalibratedDistortion: false })).sfm.refineIntrinsics.reason).toMatch(
+    expect(render(recommendSettings(profile({ hasCalibratedDistortion: false })).sfm.refineIntrinsics.reason)).toMatch(
       /lens distortion are solved/,
     )
   })
@@ -121,8 +124,11 @@ describe('recommendSettings', () => {
     const r = recommendSettings(profile({ maxDim: 11000, hasPoses: true }), { deviceMemoryGB: 4 })
     for (const stage of Object.values(r)) {
       for (const { reason } of Object.values(stage)) {
-        expect(typeof reason).toBe('string')
-        expect(reason.length).toBeGreaterThan(0)
+        // A message whose English is not empty and not the bare key.
+        const text = render(reason)
+        expect(typeof text).toBe('string')
+        expect(text.length).toBeGreaterThan(0)
+        expect(text).not.toBe(reason.key)
       }
     }
   })

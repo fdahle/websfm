@@ -122,11 +122,11 @@ export const DETECT_PRESETS_BY_DETECTOR = {
   disk: DETECT_DISK_PRESETS,
   aliked: DETECT_ALIKED_PRESETS,
 }
-export const DETECT_PRESET_META = [
-  { id: 'low', label: 'Fast', blurb: 'Lower resolution, fewer keypoints' },
-  { id: 'medium', label: 'Balanced', blurb: 'Default resolution and cap' },
-  { id: 'high', label: 'Detailed', blurb: 'Higher resolution, more keypoints — slower' },
-]
+export const DETECT_PRESET_META = ['low', 'medium', 'high'].map((id) => ({
+  id,
+  label: msg(`detectFeatures.preset.${id}.label`),
+  blurb: msg(`detectFeatures.preset.${id}.blurb`),
+}))
 
 // Tie-point matching (crates/matching via useMatchesStore). Mirrored by
 // MatchFeaturesModal.vue's `settings` ref. Internal-only match knobs (not shown to the

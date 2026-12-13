@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { render } from './i18n/index.js'
 import {
   RECOMMENDED_PRESET_ID,
   badgePreset,
@@ -38,7 +39,8 @@ describe('recommendation as preset metadata', () => {
   it('builds one card carrying every reason, labelled through the label map', () => {
     const card = recommendedPresetCard(items, { labels })
     expect(card.id).toBe(RECOMMENDED_PRESET_ID)
-    expect(card.blurb).toBe('Tuned to this dataset · detection resolution · tiling')
+    expect(render(card.blurb)).toBe('Tuned to this dataset · Detection resolution · Tiling')
+    expect(render(card.label)).toBe('Recommended')
     expect(card.title).toBe(
       'Detection resolution = 2400 — Half of the native 4800 px long edge.\n' + 'Tiling = auto — Very large scan.',
     )

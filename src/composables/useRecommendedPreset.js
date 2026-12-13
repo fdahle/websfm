@@ -7,6 +7,7 @@ import {
   recommendedPresetCard,
 } from '../core/recommendUi.js'
 import { useLog } from './useLog.js'
+import { tx } from './useI18n.js'
 
 // U3 presentation glue: turn one stage's `{ knob: { value, reason } }` map into a
 // preset card the modal can offer alongside its static quality presets.
@@ -23,7 +24,8 @@ export function useRecommendedPreset({ stage, source, recommendations, defaults,
 
   const items = computed(() => diffRecommendations(unref(recommendations), unref(defaults)))
   const patch = computed(() => recommendationPatch(items.value))
-  const card = computed(() => recommendedPresetCard(items.value, { labels: unref(labels) }))
+  // The card in the UI's language; the log line below stays in English.
+  const card = computed(() => recommendedPresetCard(items.value, { labels: unref(labels), text: tx }))
   const hasRecommendation = computed(() => items.value.length > 0)
 
   /** The stage's cards with the recommended one first, or unchanged when there is none. */
