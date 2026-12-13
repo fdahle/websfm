@@ -41,4 +41,3 @@ const result = computed(() => outputEffect(replace.value, props.plan, props.kind
     </SettingsField>
   </SettingsStep>
 </template>
-

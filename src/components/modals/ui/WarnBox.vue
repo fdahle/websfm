@@ -6,4 +6,3 @@
 <template>
   <div class="warn-box"><slot /></div>
 </template>
-

@@ -33,4 +33,3 @@ defineProps({
     />
   </SettingsField>
 </template>
-

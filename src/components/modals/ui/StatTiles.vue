@@ -23,4 +23,3 @@ defineProps({
     </div>
   </div>
 </template>
-

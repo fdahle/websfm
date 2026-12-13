@@ -115,4 +115,3 @@ const outputCrs = defineModel('outputCrs', { type: String, required: true })
     </p>
   </SettingsStep>
 </template>
-

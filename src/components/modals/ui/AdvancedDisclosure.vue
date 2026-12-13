@@ -19,4 +19,3 @@ const open = ref(props.defaultOpen || advancedSettingsExpanded.value)
   <button class="link-btn" @click="open = !open">{{ open ? '▾' : '▸' }} {{ tx(label) || t('common.advanced') }}</button>
   <template v-if="open"><slot /></template>
 </template>
-

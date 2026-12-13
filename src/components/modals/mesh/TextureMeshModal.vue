@@ -262,4 +262,3 @@ provideStepLayout('texture-mesh')
     </template>
   </ModalShell>
 </template>
-
