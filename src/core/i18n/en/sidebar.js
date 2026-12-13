@@ -295,4 +295,35 @@ export default {
       addRebuild: 'Add to Layers (rebuild first)',
     },
   },
+  // The Reference Data section (components/layout/sidebar/ReferenceSection.vue): imported
+  // rasters; its clouds are clouds.*, its polygon files layers.*.
+  reference: {
+    title: 'Reference Data',
+    empty: 'No reference data — drop a GeoTIFF DEM/ortho, a point cloud or a polygon file',
+    kind: '{kind, select, dem {DEM} other {Ortho}}',
+    reading: 'Reading…',
+    readingTitle: '{name} — reading and classifying GeoTIFF',
+    noCrs: 'No coordinate system: the map cannot place it (double-click opens it in its own tab)',
+    crsUnresolved: 'Its coordinate system ({crs}) could not be resolved',
+    noPreview: 'No preview image yet',
+    datumWarn: 'Vertical datum unknown — elevations may be offset by tens of metres',
+    detail: {
+      crs: 'CRS',
+      unknown: 'unknown',
+      gsdValue: '{v} /px',
+      sigmaH: 'σ horizontal',
+      metres: '{v} m',
+      vertical: 'Vertical',
+      sigmaV: 'σ vertical',
+      range: '{lo}–{hi}',
+    },
+    menu: {
+      downloadOriginal: 'Download original',
+      styleBands: 'Style bands…',
+      accuracy: 'Accuracy & datum…',
+      treatAs: '{kind, select, dem {Treat as orthophoto} other {Treat as DEM}}',
+      convert: 'Convert to source image',
+      convertTitle: 'For a photo that was taken for a georeferenced raster: move it to the source images',
+    },
+  },
 }

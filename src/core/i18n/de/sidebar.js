@@ -286,4 +286,36 @@ export default {
       addRebuild: 'Zu den Ebenen hinzufügen (erst neu erstellen)',
     },
   },
+  // Der Abschnitt Referenzdaten (components/layout/sidebar/ReferenceSection.vue): importierte
+  // Raster; seine Punktwolken sind clouds.*, seine Polygondateien layers.*.
+  reference: {
+    title: 'Referenzdaten',
+    empty: 'Keine Referenzdaten — legen Sie ein GeoTIFF-DEM/-Ortho, eine Punktwolke oder eine Polygondatei ab',
+    kind: '{kind, select, dem {DEM} other {Ortho}}',
+    reading: 'Wird gelesen…',
+    readingTitle: '{name} — GeoTIFF wird gelesen und eingeordnet',
+    noCrs:
+      'Kein Koordinatensystem: die Karte kann es nicht platzieren (ein Doppelklick öffnet es in einem eigenen Tab)',
+    crsUnresolved: 'Sein Koordinatensystem ({crs}) ließ sich nicht auflösen',
+    noPreview: 'Noch kein Vorschaubild',
+    datumWarn: 'Höhenbezug unbekannt — die Höhen können um zehn Meter und mehr versetzt sein',
+    detail: {
+      crs: 'CRS',
+      unknown: 'unbekannt',
+      gsdValue: '{v} /px',
+      sigmaH: 'σ horizontal',
+      metres: '{v} m',
+      vertical: 'Höhenbezug',
+      sigmaV: 'σ vertikal',
+      range: '{lo}–{hi}',
+    },
+    menu: {
+      downloadOriginal: 'Original herunterladen',
+      styleBands: 'Bänder darstellen…',
+      accuracy: 'Genauigkeit & Höhenbezug…',
+      treatAs: '{kind, select, dem {Als Orthophoto behandeln} other {Als DEM behandeln}}',
+      convert: 'In Quellbild umwandeln',
+      convertTitle: 'Für ein Foto, das als georeferenziertes Raster kam: zu den Quellbildern verschieben',
+    },
+  },
 }

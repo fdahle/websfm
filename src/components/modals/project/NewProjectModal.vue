@@ -3,6 +3,8 @@ import { ref } from 'vue'
 import CrsPicker from '../../controls/CrsPicker.vue'
 import Icon from '../../Icon.vue'
 import ModalShell from '../ui/ModalShell.vue'
+import I18nText from '../../I18nText.vue'
+import { t } from '../../../composables/useI18n.js'
 import { FOLDER_BROWSERS, folderStorageSupported } from '../../../core/io/folderProject.js'
 import { takeNewProjectDraft } from '../../../composables/newProjectDraft.js'
 import { EXAMPLES } from '../../../core/examples.js'
@@ -19,7 +21,12 @@ const [exampleId, example] = Object.entries(EXAMPLES)[0]
 
 // Defaults, or — when this mount is the reopen after a failed create — what the
 // user submitted then (composables/newProjectDraft.js), folder choice included.
-const initial = takeNewProjectDraft({ name: 'My Project', sceneType: 'aerial', crs: 'EPSG:4326', dirHandle: null })
+const initial = takeNewProjectDraft({
+  name: t('newProject.defaultName'),
+  sceneType: 'aerial',
+  crs: 'EPSG:4326',
+  dirHandle: null,
+})
 const name = ref(initial.name)
 const sceneType = ref(initial.sceneType)
 const crs = ref(initial.crs)
@@ -48,7 +55,7 @@ function submit() {
   const n = name.value.trim()
   if (!n) return
   if (storage.value === 'folder' && !folderHandle.value) {
-    folderError.value = 'Choose a folder first.'
+    folderError.value = t('newProject.folder.chooseFirst')
     return
   }
   // Object-capture projects have no geographic CRS (scale is set manually).
@@ -64,74 +71,74 @@ function submit() {
 
 <template>
   <!-- Not cancellable (no project to go back to): backdrop, Escape and × do nothing. -->
-  <ModalShell class="new-project" title="New Project" width="460px" :dismissible="canCancel" @close="emit('cancel')">
+  <ModalShell
+    class="new-project"
+    :title="t('newProject.title')"
+    width="460px"
+    :dismissible="canCancel"
+    @close="emit('cancel')"
+  >
     <div class="form">
-      <label class="field-label">Project name</label>
+      <label class="field-label">{{ t('newProject.name') }}</label>
       <input
         v-model="name"
         class="name-input"
         type="text"
-        placeholder="My Project"
+        :placeholder="t('newProject.defaultName')"
         maxlength="80"
         autofocus
         @keydown.enter="submit"
       />
 
-      <label class="field-label" style="margin-top: 20px">Scene type</label>
+      <label class="field-label" style="margin-top: 20px">{{ t('newProject.sceneType') }}</label>
       <div class="scene-cards">
         <button class="scene-card" :class="{ active: sceneType === 'aerial' }" @click="sceneType = 'aerial'">
           <span class="scene-icon"><Icon name="plane" /></span>
-          <span class="scene-name">Aerial survey</span>
-          <span class="scene-desc">Drone or aerial imagery with GPS coordinates, geo-referenced output</span>
+          <span class="scene-name">{{ t('newProject.aerial.name') }}</span>
+          <span class="scene-desc">{{ t('newProject.aerial.desc') }}</span>
         </button>
         <button class="scene-card" :class="{ active: sceneType === 'object' }" @click="sceneType = 'object'">
           <span class="scene-icon"><Icon name="cube" /></span>
-          <span class="scene-name">Object capture</span>
-          <span class="scene-desc">Objects or scenes without GPS — scale set manually</span>
+          <span class="scene-name">{{ t('newProject.object.name') }}</span>
+          <span class="scene-desc">{{ t('newProject.object.desc') }}</span>
         </button>
       </div>
 
-      <label class="field-label" style="margin-top: 20px">Where to keep the files</label>
+      <label class="field-label" style="margin-top: 20px">{{ t('newProject.storage') }}</label>
       <div class="scene-cards">
         <button class="scene-card" :class="{ active: storage === 'browser' }" @click="storage = 'browser'">
           <span class="scene-icon"><Icon name="browser" /></span>
-          <span class="scene-name">In this browser</span>
-          <span class="scene-desc"
-            >Private browser storage. Nothing to manage — save a <code>.websfm</code> file when you want a copy.</span
-          >
+          <span class="scene-name">{{ t('newProject.browser.name') }}</span>
+          <span class="scene-desc"><I18nText k="newProject.browser.desc" /></span>
         </button>
         <button
           class="scene-card"
           :class="{ active: storage === 'folder' }"
           :disabled="!canUseFolder"
-          :title="canUseFolder ? undefined : `Needs ${FOLDER_BROWSERS}`"
+          :title="canUseFolder ? undefined : t('newProject.folder.needs', { browsers: FOLDER_BROWSERS })"
           @click="pickFolder"
         >
           <span class="scene-icon"><Icon name="folder" /></span>
-          <span class="scene-name">In a folder…</span>
+          <span class="scene-name">{{ t('newProject.folder.name') }}</span>
           <span class="scene-desc">
-            <template v-if="folderHandle"
-              >Chosen: <code>{{ folderHandle.name }}</code></template
-            >
-            <template v-else>A folder on this computer, so the project lives with your other files.</template>
-            <span v-if="!canUseFolder" class="scene-needs">Needs {{ FOLDER_BROWSERS }}.</span>
+            <I18nText v-if="folderHandle" k="newProject.folder.chosen" :params="{ name: folderHandle.name }" />
+            <template v-else>{{ t('newProject.folder.desc') }}</template>
+            <span v-if="!canUseFolder" class="scene-needs">{{
+              t('newProject.folder.needsSentence', { browsers: FOLDER_BROWSERS })
+            }}</span>
           </span>
         </button>
       </div>
       <span v-if="folderError" class="crs-hint error">{{ folderError }}</span>
 
-      <label class="field-label" style="margin-top: 20px">Coordinate system</label>
+      <label class="field-label" style="margin-top: 20px">{{ t('newProject.crs.label') }}</label>
       <CrsPicker
         v-model="crs"
         :disabled="sceneType === 'object'"
-        :title="
-          sceneType === 'object' ? 'An object capture has no coordinate system: its scale comes from scale bars' : null
-        "
+        :title="sceneType === 'object' ? t('newProject.crs.objectReason') : null"
       />
       <span class="crs-hint">{{
-        sceneType === 'object'
-          ? 'Object-capture projects have no coordinate system — scale is set manually.'
-          : 'Working CRS for the map, GCPs and cameras. You can change it later in Project Settings.'
+        sceneType === 'object' ? t('newProject.crs.objectHint') : t('newProject.crs.hint')
       }}</span>
     </div>
 
@@ -139,19 +146,26 @@ function submit() {
       <button
         type="button"
         class="example-link"
-        :title="`${example.imageCount} drone photos by ${example.credit} (${example.license}) and a step-by-step walkthrough, ${formatBytes(example.approxBytes)} download`"
+        :title="
+          t('newProject.example.tip', {
+            count: example.imageCount,
+            credit: example.credit,
+            license: example.license,
+            size: formatBytes(example.approxBytes),
+          })
+        "
         @click="emit('example', exampleId)"
       >
-        New here? Open the example project
+        {{ t('newProject.example.open') }}
       </button>
-      <button v-if="canCancel" class="btn" @click="emit('cancel')">Cancel</button>
+      <button v-if="canCancel" class="btn" @click="emit('cancel')">{{ t('common.cancel') }}</button>
       <button
         class="btn btn-primary"
         :disabled="!name.trim()"
-        :title="name.trim() ? null : 'Enter a project name first'"
+        :title="name.trim() ? null : t('newProject.nameFirst')"
         @click="submit"
       >
-        Create project
+        {{ t('newProject.create') }}
       </button>
     </template>
   </ModalShell>

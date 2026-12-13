@@ -1,5 +1,5 @@
 <script setup>
-import { uiLocale } from '../../../composables/useI18n.js'
+import { t, uiLocale } from '../../../composables/useI18n.js'
 import { prefGet, prefSet } from '../../../utils/localPrefs.js'
 // Help ▸ What's New: CHANGELOG.md, newest release first. Releases that shipped
 // since this browser last looked are marked New and open; the rest are folded.
@@ -33,10 +33,10 @@ watch(mode, (m) => {
     // the choice just isn't remembered
   }
 })
-const MODES = [
-  { id: 'changes', label: 'Changes' },
-  { id: 'full', label: 'Full' },
-]
+const MODES = computed(() => [
+  { id: 'changes', label: t('whatsNew.mode.changes') },
+  { id: 'full', label: t('whatsNew.mode.full') },
+])
 
 // What was new when the dialog opened: opening it marks everything seen, but the
 // New marks stay until it closes.
@@ -98,16 +98,20 @@ function onBodyClick(e) {
 </script>
 
 <template>
-  <ModalShell title="What's new" width="780px" height="82vh" @close="emit('close')">
+  <ModalShell :title="t('whatsNew.title')" width="780px" height="82vh" @close="emit('close')">
     <div class="wn-bar">
-      <span v-if="newOnOpen" class="wn-new-count"><Icon name="sparkles" /> {{ newOnOpen }} new</span>
-      <span v-else class="wn-hint">Every change to WebSfM, newest first.</span>
+      <span v-if="newOnOpen" class="wn-new-count"
+        ><Icon name="sparkles" /> {{ t('whatsNew.newCount', { n: newOnOpen }) }}</span
+      >
+      <span v-else class="wn-hint">{{ t('whatsNew.hint') }}</span>
       <span class="wn-spacer"></span>
-      <button class="link-btn" type="button" @click="toggleAll">{{ allOpen ? 'Collapse all' : 'Expand all' }}</button>
+      <button class="link-btn" type="button" @click="toggleAll">
+        {{ allOpen ? t('whatsNew.collapseAll') : t('whatsNew.expandAll') }}
+      </button>
       <SegmentedControl v-model="mode" :options="MODES" />
     </div>
 
-    <p v-if="!releases" class="wn-hint">Loading…</p>
+    <p v-if="!releases" class="wn-hint">{{ t('whatsNew.loading') }}</p>
 
     <div class="wn-list" @click="onBodyClick">
       <section v-for="r in shown" :key="r.version" class="wn-release" :class="{ new: isNew(r) }">
@@ -117,12 +121,14 @@ function onBodyClick(e) {
           :aria-expanded="!!open[r.version]"
           @click="open[r.version] = !open[r.version]"
         >
-          <span class="wn-version">{{ r.version === UNRELEASED ? 'Next release' : `v${r.version}` }}</span>
+          <span class="wn-version">{{
+            r.version === UNRELEASED ? t('whatsNew.nextRelease') : t('whatsNew.version', { version: r.version })
+          }}</span>
           <span v-if="r.date" class="wn-date">{{ formatDate(r.date) }}</span>
           <span v-if="r.title" class="wn-title">{{ r.title }}</span>
-          <span v-if="isNew(r)" class="wn-badge">New</span>
+          <span v-if="isNew(r)" class="wn-badge">{{ t('whatsNew.badge') }}</span>
           <span class="wn-spacer"></span>
-          <span class="wn-count">{{ entryCount(r) }} {{ entryCount(r) === 1 ? 'change' : 'changes' }}</span>
+          <span class="wn-count">{{ t('whatsNew.count', { n: entryCount(r) }) }}</span>
           <span class="wn-chevron" :class="{ open: open[r.version] }">›</span>
         </button>
         <div v-if="open[r.version]" class="wn-body">
@@ -143,9 +149,9 @@ function onBodyClick(e) {
         href="https://github.com/fdahle/websfm/blob/main/CHANGELOG.md"
         target="_blank"
         rel="noopener noreferrer"
-        >CHANGELOG.md on GitHub</a
+        >{{ t('whatsNew.source') }}</a
       >
-      <button class="btn" @click="emit('close')">Close</button>
+      <button class="btn" @click="emit('close')">{{ t('common.close') }}</button>
     </template>
   </ModalShell>
 </template>
