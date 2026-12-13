@@ -162,46 +162,30 @@ function onPositionInput(gcp, axis, e) {
            created as control and re-roled afterwards keeps the coordinates it was
            born with. Scene type orders them; both are always available. -->
       <template v-if="sceneType === 'object'">
-        <button
-          class="add-gcp"
-          title="A scale-bar endpoint: image marks, no surveyed position"
-          @click="emit('add', 'marker')"
-        >
-          + Add marker
+        <button class="add-gcp" :title="t('gcps.table.addMarkerTip')" @click="emit('add', 'marker')">
+          {{ t('gcps.table.addMarker') }}
         </button>
-        <button class="add-gcp" title="A surveyed point that constrains georeferencing" @click="emit('add', 'control')">
-          + Add control
+        <button class="add-gcp" :title="t('gcps.table.addControlTip')" @click="emit('add', 'control')">
+          {{ t('gcps.table.addControl') }}
         </button>
       </template>
       <template v-else>
-        <button class="add-gcp" title="A surveyed point that constrains georeferencing" @click="emit('add', 'control')">
-          + Add control
+        <button class="add-gcp" :title="t('gcps.table.addControlTip')" @click="emit('add', 'control')">
+          {{ t('gcps.table.addControl') }}
         </button>
-        <button
-          class="add-gcp"
-          title="A scale-bar endpoint: image marks, no surveyed position"
-          @click="emit('add', 'marker')"
-        >
-          + Add marker
+        <button class="add-gcp" :title="t('gcps.table.addMarkerTip')" @click="emit('add', 'marker')">
+          {{ t('gcps.table.addMarker') }}
         </button>
       </template>
       <!-- Only offered once a reference DEM is imported; a greyed-out button
            with no explanation is worse than no button. -->
       <template v-if="hasReferenceDem">
         <span class="toolbar-sep"></span>
-        <button
-          class="tool-btn"
-          title="Set Z (and its accuracy) from the imported reference DEM for every GCP that has no elevation yet"
-          @click="emit('fill-z')"
-        >
-          Fill Z from reference DEM
+        <button class="tool-btn" :title="t('gcps.table.fillZTip')" @click="emit('fill-z')">
+          {{ t('gcps.table.fillZ') }}
         </button>
-        <button
-          class="tool-btn"
-          title="Report reference-DEM minus GCP elevation for every GCP — non-destructive"
-          @click="emit('check-z')"
-        >
-          Check Z
+        <button class="tool-btn" :title="t('gcps.table.checkZTip')" @click="emit('check-z')">
+          {{ t('gcps.table.checkZ') }}
         </button>
       </template>
       <!-- Re-expresses heights (adds the geoid separation); the per-row datum
@@ -210,8 +194,8 @@ function onPositionInput(gcp, axis, e) {
         <span class="toolbar-sep"></span>
         <select
           class="tool-btn"
-          aria-label="Convert heights"
-          title="Convert every GCP's Z to this vertical datum: ellipsoidal and EGM96/EGM2008 heights convert, others are skipped"
+          :aria-label="t('gcps.table.convert')"
+          :title="t('gcps.table.convertTip')"
           value=""
           @change="
             ($event) => {
@@ -220,8 +204,10 @@ function onPositionInput(gcp, axis, e) {
             }
           "
         >
-          <option value="" disabled :title="'Choose a height system from the list'">Convert heights to…</option>
-          <option v-for="d in CONVERTIBLE" :key="d.id" :value="d.id">{{ d.label }}</option>
+          <option value="" disabled :title="t('gcps.table.convertChoose')">{{ t('gcps.table.convertTo') }}</option>
+          <option v-for="d in CONVERTIBLE" :key="d.id" :value="d.id">
+            {{ t(`gcps.datum.${d.id.replace(':', '')}`) }}
+          </option>
         </select>
       </template>
     </div>
@@ -233,28 +219,28 @@ function onPositionInput(gcp, axis, e) {
     <table v-if="gcps.length">
       <thead>
         <tr>
-          <th>Name</th>
-          <th title="Controls constrain the solution; checkpoints only measure independent accuracy">Role</th>
+          <th>{{ t('gcps.table.name') }}</th>
+          <th :title="t('gcps.table.roleTip')">{{ t('gcps.table.role') }}</th>
           <th :title="t('gcps.table.statusTip')">{{ t('gcps.table.status') }}</th>
           <th>X</th>
           <th>Y</th>
           <th>Z</th>
           <th :title="t('gcps.table.datumTip')">{{ t('gcps.table.datum') }}</th>
           <th :title="t('gcps.table.accuracyTip')">{{ t('gcps.table.accuracy') }}</th>
-          <th :title="crs ? `X-axis ground accuracy in ${crs} units` : 'X-axis ground accuracy in CRS units'">
-            X accuracy
+          <th :title="t('gcps.table.axisAccuracyTip', { axis: 'X', crs: crs ?? 'CRS' })">
+            {{ t('gcps.table.axisAccuracy', { axis: 'X' }) }}
           </th>
-          <th :title="crs ? `Y-axis ground accuracy in ${crs} units` : 'Y-axis ground accuracy in CRS units'">
-            Y accuracy
+          <th :title="t('gcps.table.axisAccuracyTip', { axis: 'Y', crs: crs ?? 'CRS' })">
+            {{ t('gcps.table.axisAccuracy', { axis: 'Y' }) }}
           </th>
-          <th :title="crs ? `Z-axis ground accuracy in ${crs} units` : 'Z-axis ground accuracy in CRS units'">
-            Z accuracy
+          <th :title="t('gcps.table.axisAccuracyTip', { axis: 'Z', crs: crs ?? 'CRS' })">
+            {{ t('gcps.table.axisAccuracy', { axis: 'Z' }) }}
           </th>
-          <th title="Default X accuracy for newly marked image observations">Default image X σ (px)</th>
-          <th title="Default Y accuracy for newly marked image observations">Default image Y σ (px)</th>
-          <th title="Number of images this GCP is marked in — needs ≥2 to be used">Observations</th>
-          <th title="Fitted-vs-surveyed position residual, in CRS units">Residual (CRS)</th>
-          <th title="Mean reprojection error across this GCP's marked observations">Reproj (px)</th>
+          <th :title="t('gcps.table.imageSigmaTip', { axis: 'X' })">{{ t('gcps.table.imageSigma', { axis: 'X' }) }}</th>
+          <th :title="t('gcps.table.imageSigmaTip', { axis: 'Y' })">{{ t('gcps.table.imageSigma', { axis: 'Y' }) }}</th>
+          <th :title="t('gcps.table.observationsTip')">{{ t('gcps.table.observations') }}</th>
+          <th :title="t('gcps.table.residualTip')">{{ t('gcps.table.residual') }}</th>
+          <th :title="t('gcps.table.reprojMeanTip')">{{ t('gcps.table.reproj') }}</th>
           <th></th>
         </tr>
       </thead>
@@ -271,9 +257,9 @@ function onPositionInput(gcp, axis, e) {
                 @change="emit('update-role', { id: gcp.id, role: $event.target.value })"
                 @click.stop
               >
-                <option value="control">Control</option>
-                <option value="check">Check</option>
-                <option value="marker">Marker</option>
+                <option value="control">{{ t('gcps.table.roles.control') }}</option>
+                <option value="check">{{ t('gcps.table.roles.check') }}</option>
+                <option value="marker">{{ t('gcps.table.roles.marker') }}</option>
               </select>
             </td>
             <td
@@ -287,13 +273,8 @@ function onPositionInput(gcp, axis, e) {
                 statusText(gcp)
               }}</span>
             </td>
-            <td
-              v-if="isMarker(gcp)"
-              class="marker-note"
-              colspan="8"
-              title="A marker has no surveyed position — it exists to give a scale bar a reproducible endpoint"
-            >
-              no surveyed position
+            <td v-if="isMarker(gcp)" class="marker-note" colspan="8" :title="t('gcps.table.markerTip')">
+              {{ t('gcps.table.marker') }}
             </td>
             <td v-if="!isMarker(gcp)" class="num">
               <input
@@ -413,9 +394,7 @@ function onPositionInput(gcp, axis, e) {
                 class="obs-toggle"
                 :class="{ 'obs-low': obsCount(gcp) < 2 }"
                 :disabled="!obsCount(gcp)"
-                :title="
-                  obsCount(gcp) < 2 ? 'Needs ≥2 marked images to be usable' : 'Show marked images and their accuracy'
-                "
+                :title="obsCount(gcp) < 2 ? t('gcps.table.needsTwo') : t('gcps.table.showMarks')"
                 @click.stop="toggleObs(gcp.id)"
               >
                 <span v-if="obsCount(gcp)" class="chevron">{{ obsExpanded[gcp.id] ? '▾' : '▸' }}</span>
@@ -428,7 +407,7 @@ function onPositionInput(gcp, axis, e) {
                 :title="
                   reportFor(gcp).normalized == null
                     ? ''
-                    : `Mahalanobis residual ${reportFor(gcp).normalized.toFixed(2)}σ`
+                    : t('gcps.table.mahalanobis', { sigma: reportFor(gcp).normalized })
                 "
               >
                 {{ fmtCoord(reportFor(gcp).dTotal)
@@ -443,7 +422,7 @@ function onPositionInput(gcp, axis, e) {
               <span v-else class="na">—</span>
             </td>
             <td class="action-cell">
-              <button class="row-remove" title="Remove point" @click.stop="emit('remove', gcp.id)">×</button>
+              <button class="row-remove" :title="t('gcps.table.remove')" @click.stop="emit('remove', gcp.id)">×</button>
             </td>
           </tr>
           <tr v-if="obsExpanded[gcp.id] && obsCount(gcp)" class="obs-row">
@@ -451,17 +430,21 @@ function onPositionInput(gcp, axis, e) {
               <table class="obs-table">
                 <thead>
                   <tr>
-                    <th>Marked image</th>
-                    <th title="Per-observation X marking accuracy (1σ pixels)">Image X σ (px)</th>
-                    <th title="Per-observation Y marking accuracy (1σ pixels)">Image Y σ (px)</th>
-                    <th title="Reprojection error of this mark">Reproj (px)</th>
+                    <th>{{ t('gcps.table.markedImage') }}</th>
+                    <th :title="t('gcps.table.markSigmaTip', { axis: 'X' })">
+                      {{ t('gcps.table.markSigma', { axis: 'X' }) }}
+                    </th>
+                    <th :title="t('gcps.table.markSigmaTip', { axis: 'Y' })">
+                      {{ t('gcps.table.markSigma', { axis: 'Y' }) }}
+                    </th>
+                    <th :title="t('gcps.table.reprojTip')">{{ t('gcps.table.reproj') }}</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr v-for="obs in gcp.observations" :key="obs.imageId ?? obs.imageName">
                     <td
                       :class="{ 'obs-missing': obs.imageId == null }"
-                      :title="obs.imageId == null ? `${obs.imageName} — not loaded yet` : obs.imageName"
+                      :title="obs.imageId == null ? t('gcps.table.notLoaded', { name: obs.imageName }) : obs.imageName"
                     >
                       {{ obs.imageName }}
                     </td>
@@ -472,7 +455,7 @@ function onPositionInput(gcp, axis, e) {
                         min="0"
                         step="any"
                         :disabled="obs.imageId == null"
-                        :title="obs.imageId == null ? 'This photo is not loaded yet' : null"
+                        :title="obs.imageId == null ? t('gcps.table.photoNotLoaded') : null"
                         :value="obs.accuracyX ?? gcp.accuracyImgX"
                         @click.stop
                         @change="onObsAccuracyInput(gcp, obs, 'x', $event)"
@@ -485,7 +468,7 @@ function onPositionInput(gcp, axis, e) {
                         min="0"
                         step="any"
                         :disabled="obs.imageId == null"
-                        :title="obs.imageId == null ? 'This photo is not loaded yet' : null"
+                        :title="obs.imageId == null ? t('gcps.table.photoNotLoaded') : null"
                         :value="obs.accuracyY ?? gcp.accuracyImgY"
                         @click.stop
                         @change="onObsAccuracyInput(gcp, obs, 'y', $event)"
@@ -507,8 +490,7 @@ function onPositionInput(gcp, axis, e) {
     </table>
 
     <div v-else class="empty">
-      No ground control points — click "+ Add control" or "+ Add marker" above, or import a GCP file. Mark image
-      positions by right-clicking in an image tab.
+      {{ t('gcps.table.empty', { control: t('gcps.table.addControl'), marker: t('gcps.table.addMarker') }) }}
     </div>
   </div>
 </template>

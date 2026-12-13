@@ -10,7 +10,8 @@ import { useReconstructionStore } from '../../../stores/useReconstructionStore.j
 import { useGcpsStore } from '../../../stores/useGcpsStore.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import { createLatest } from '../../../utils/latestOnly.js'
-import { pluralize } from '../../../core/textFormat.js'
+import { t, tx } from '../../../composables/useI18n.js'
+import I18nText from '../../I18nText.vue'
 import { confirmDialog } from '../../../composables/useConfirmations.js'
 
 // Scale Bars — declare known real-world distances so an up-to-scale model gets a
@@ -48,18 +49,19 @@ const endpointReady = (endpoint) => {
   return marker?.enabled !== false && (marker?.observations?.length ?? 0) >= 2
 }
 const endpointProgress = (endpoint) => {
-  if (!endpoint?.id) return 'Not set'
-  if (endpoint.kind === 'camera') return endpointReady(endpoint) ? endpointLabel(endpoint) : 'Camera is not registered'
+  if (!endpoint?.id) return t('scaleBars.progress.notSet')
+  if (endpoint.kind === 'camera')
+    return endpointReady(endpoint) ? endpointLabel(endpoint) : t('scaleBars.progress.notRegistered')
   const marker = markerById(endpoint.id)
-  if (!marker) return 'Point was removed'
+  if (!marker) return t('scaleBars.progress.removed')
   const count = marker.observations?.length ?? 0
-  return `${marker.name} · ${count} of 2 photo marks${count >= 2 ? ' ✓' : ''}`
+  return t('scaleBars.progress.marks', { name: marker.name, n: count, done: count >= 2 ? 'yes' : 'no' })
 }
 
 const endpointLabel = (e) => {
   if (!e?.id) return '—'
-  if (e.kind === 'camera') return imagesStore.images.find((i) => i.id === e.id)?.name ?? '(image removed)'
-  return gcpsStore.gcps.find((g) => g.id === e.id)?.name ?? '(marker removed)'
+  if (e.kind === 'camera') return imagesStore.images.find((i) => i.id === e.id)?.name ?? t('scaleBars.removedImage')
+  return gcpsStore.gcps.find((g) => g.id === e.id)?.name ?? t('scaleBars.removedMarker')
 }
 // One flat value per <select> option, because an endpoint is a (kind, id) pair.
 const endpointValue = (e) => (e?.id ? `${e.kind}:${e.id}` : '')
@@ -120,6 +122,14 @@ function fmtSigned(v) {
   if (v == null || !Number.isFinite(v)) return '—'
   return `${v >= 0 ? '+' : '−'}${Math.abs(v).toPrecision(3)} m`
 }
+// How a bar was weighted in the fit (scaling.js scaleBarReport), and why it is stale.
+const weightingText = (w) => t(w === 'inverse-variance' ? 'scaleBars.weighting.inverse' : 'scaleBars.weighting.equal')
+const STALE = {
+  'none': 'none',
+  'unstamped': 'unstamped',
+  'model rebuilt': 'rebuilt',
+  'measurements changed': 'changed',
+}
 
 const barReady = (bar) =>
   endpointReady(bar?.a) && endpointReady(bar?.b) && Number.isFinite(bar?.knownDistanceM) && bar.knownDistanceM > 0
@@ -130,15 +140,15 @@ const canApply = computed(
     scaleBars.bars.some((bar) => bar.enabled !== false && barReady(bar)),
 )
 // Why a button is greyed out (its tooltip).
-const NO_MODEL = 'Build the sparse model first (Reconstruct ▸ Sparse Model): points are marked in aligned photos.'
+const noModel = computed(() => t('scaleBars.noModel'))
 const applyReason = computed(() =>
   canApply.value
     ? null
     : applying.value
-      ? 'Working…'
+      ? t('scaleBars.working')
       : !recon.sparseCameras.size
-        ? NO_MODEL
-        : 'Needs a distance with both points marked in two photos and its real length entered.',
+        ? noModel.value
+        : t('scaleBars.needsBar'),
 )
 const setupBar = computed(() => {
   const unfinished = [...scaleBars.bars].reverse().find((bar) => !barReady(bar))
@@ -157,7 +167,7 @@ const guidedAction = computed(() => {
     return {
       which: 'a',
       mode: 'new-bar',
-      label: scaleBars.bars.length ? 'Mark point 1 for another distance' : 'Mark point 1 in photos',
+      label: t(scaleBars.bars.length ? 'scaleBars.action.another' : 'scaleBars.action.first'),
     }
   for (const which of ['a', 'b']) {
     const endpoint = bar[which]
@@ -165,8 +175,8 @@ const guidedAction = computed(() => {
     const pointNumber = which === 'a' ? 1 : 2
     const existing = endpoint?.kind === 'marker' ? markerById(endpoint.id) : null
     return existing
-      ? { which, mode: 'continue', id: existing.id, label: `Continue marking point ${pointNumber}` }
-      : { which, mode: 'create', label: `Mark point ${pointNumber} in photos` }
+      ? { which, mode: 'continue', id: existing.id, label: t('scaleBars.action.continue', { n: pointNumber }) }
+      : { which, mode: 'create', label: t('scaleBars.action.mark', { n: pointNumber }) }
   }
   return null
 })
@@ -202,7 +212,7 @@ function markGuidedEndpoint() {
     return
   }
   const pointNumber = action.which === 'a' ? 1 : 2
-  const id = gcpsStore.addPoint({ role: 'marker', name: `${bar.name} point ${pointNumber}` })
+  const id = gcpsStore.addPoint({ role: 'marker', name: t('scaleBars.pointName', { bar: bar.name, n: pointNumber }) })
   scaleBars.updateBar(bar.id, { [action.which]: { kind: 'marker', id } })
   emit('mark-point', id)
 }
@@ -223,9 +233,9 @@ function toggle(bar, event) {
 // Removing asks, as every other delete does (its two points stay, as markers).
 async function remove(bar) {
   const ok = await confirmDialog({
-    title: 'Remove scale bar?',
-    message: `Remove the scale bar “${bar.name}”? Its two points stay, as markers.`,
-    confirmLabel: 'Remove',
+    title: t('scaleBars.removeTitle'),
+    message: t('scaleBars.removeMessage', { name: bar.name }),
+    confirmLabel: t('common.remove'),
   })
   if (!ok) return
   scaleBars.removeBar(bar.id)
@@ -235,52 +245,46 @@ async function remove(bar) {
 // What the header line says about the current unit — the whole point of D9 is
 // that a number never appears without its provenance.
 const statusLine = computed(() => {
-  if (resolved.value.source === 'georef') {
-    return (
-      `This project is georeferenced (${resolved.value.crs}), so the georeference defines the scale. ` +
-      'Bars below are reported as independent checks.'
-    )
-  }
-  if (resolved.value.source === 'scalebars') {
-    return (
-      `Scale: ${recon.scaleFit.scale.toPrecision(6)} m per model unit ` +
-      `from ${pluralize(recon.scaleFit.count, 'bar')}, RMS ${recon.scaleFit.rms.toPrecision(3)} m.`
-    )
-  }
+  if (resolved.value.source === 'georef') return t('scaleBars.status.georef', { crs: resolved.value.crs })
+  if (resolved.value.source === 'scalebars')
+    return t('scaleBars.status.scalebars', {
+      scale: +recon.scaleFit.scale.toPrecision(6),
+      n: recon.scaleFit.count,
+      rms: +recon.scaleFit.rms.toPrecision(3),
+    })
   if (recon.scaleFit && !fitStatus.value.valid) {
-    return (
-      `The fitted scale is out of date (${fitStatus.value.reason}). Measurements are ` +
-      'shown in model units until you apply again.'
-    )
+    const key = STALE[fitStatus.value.reason]
+    return t('scaleBars.status.stale', {
+      reason: key ? t(`scaleBars.staleReason.${key}`) : String(fitStatus.value.reason),
+    })
   }
-  return 'No scale yet — lengths in this project are up to scale (model units).'
+  return t('scaleBars.status.none')
 })
 </script>
 
 <template>
-  <ModalShell title="Set Real-World Scale" width="min(96vw, 1100px)" @close="emit('close')">
-    <WarnBox v-if="!recon.sparseCameras.size">
-      Build the sparse model first — a scale bar is measured <b>across the reconstruction</b>, so its endpoints need
-      camera poses.
-    </WarnBox>
+  <ModalShell :title="t('scaleBars.title')" width="min(96vw, 1100px)" @close="emit('close')">
+    <WarnBox v-if="!recon.sparseCameras.size"><I18nText k="scaleBars.noModelWarn" /></WarnBox>
 
-    <p class="intro">
-      Use one distance that you measured on the real object to convert this reconstruction from model units to metres.
-      Pick two precise physical points—such as opposite corners of a ruler or object edge—and enter the real distance
-      between them.
-    </p>
+    <p class="intro">{{ t('scaleBars.intro') }}</p>
 
     <div class="status" :class="{ stale: recon.scaleFit && !fitStatus.valid && resolved.source !== 'georef' }">
       {{ statusLine }}
     </div>
 
-    <section class="workflow" aria-label="Scale setup steps">
-      <div class="workflow-title">Set up a <GlossaryTerm id="scale-bar">known distance</GlossaryTerm></div>
+    <section class="workflow" :aria-label="t('scaleBars.steps')">
+      <div class="workflow-title">
+        <I18nText k="scaleBars.setUp">
+          <template #term="{ text }"
+            ><GlossaryTerm id="scale-bar">{{ text }}</GlossaryTerm></template
+          >
+        </I18nText>
+      </div>
       <div class="workflow-steps">
         <div class="workflow-step" :class="{ done: endpointReady(setupBar?.a), current: !endpointReady(setupBar?.a) }">
           <span class="step-number">1</span>
           <div>
-            <strong>Mark the first physical point</strong>
+            <strong>{{ t('scaleBars.step.first') }}</strong>
             <small>{{ endpointProgress(setupBar?.a) }}</small>
           </div>
         </div>
@@ -293,20 +297,20 @@ const statusLine = computed(() => {
         >
           <span class="step-number">2</span>
           <div>
-            <strong>Mark the second physical point</strong>
+            <strong>{{ t('scaleBars.step.second') }}</strong>
             <small>{{ endpointProgress(setupBar?.b) }}</small>
           </div>
         </div>
         <div class="workflow-step" :class="{ done: barReady(setupBar), current: setupNeedsDistance }">
           <span class="step-number">3</span>
           <div>
-            <strong>Enter the real measured distance</strong>
+            <strong>{{ t('scaleBars.step.distance') }}</strong>
             <small>{{
               barReady(setupBar)
-                ? 'Ready to set the scale ✓'
+                ? t('scaleBars.progress.ready')
                 : setupNeedsDistance
-                  ? 'Enter it in the highlighted row below'
-                  : 'After both points are marked'
+                  ? t('scaleBars.progress.enter')
+                  : t('scaleBars.progress.after')
             }}</small>
           </div>
         </div>
@@ -316,59 +320,49 @@ const statusLine = computed(() => {
         <button
           class="btn btn-primary workflow-action"
           :disabled="!recon.sparseCameras.size"
-          :title="recon.sparseCameras.size ? null : NO_MODEL"
+          :title="recon.sparseCameras.size ? null : noModel"
           @click="markGuidedEndpoint"
         >
           {{ guidedAction.label }}
         </button>
-        <p class="workflow-hint">
-          This window will close. Click the <b>same physical point</b> in two different photos. After the second mark,
-          this setup will reopen automatically.
-        </p>
+        <p class="workflow-hint"><I18nText k="scaleBars.markHint" /></p>
       </template>
       <p v-else-if="setupNeedsDistance" class="workflow-hint focus-hint">
-        Both points are ready. Enter the distance you measured in the <b>Real distance</b> field below, choose its unit,
-        then click <b>Set project scale</b>.
+        <I18nText k="scaleBars.distanceHint" />
       </p>
     </section>
 
-    <SettingsGroup title="Known distances">
+    <SettingsGroup :title="t('scaleBars.known')">
       <div class="bars-toolbar">
         <button
           class="btn"
           :disabled="!recon.sparseCameras.size"
-          :title="
-            recon.sparseCameras.size
-              ? 'Add a row and choose from points or registered camera centres that already exist'
-              : NO_MODEL
-          "
+          :title="recon.sparseCameras.size ? t('scaleBars.useExistingTip') : noModel"
           @click="addBarFromExisting"
         >
-          + Use existing points
+          {{ t('scaleBars.useExisting') }}
         </button>
-        <span class="toolbar-note">Advanced: camera centres can also be selected as endpoints.</span>
+        <span class="toolbar-note">{{ t('scaleBars.advanced') }}</span>
       </div>
 
       <div v-if="!scaleBars.bars.length" class="empty">
-        Start with “Mark point 1 in photos” above. A known-distance row will be created automatically.
+        {{ t('scaleBars.empty') }}
       </div>
 
       <div v-else class="table-scroll">
         <table class="bars">
           <thead>
             <tr>
-              <th title="Include this bar in the fit">Use</th>
-              <th>Label</th>
-              <th>Point 1</th>
-              <th>Point 2</th>
-              <th title="The distance you measured in the real world">Real distance</th>
-              <th title="Optional 1σ uncertainty of your real-world measurement. Leave blank for equal weight.">
-                Uncertainty
-              </th>
-              <th>Unit</th>
-              <th title="Distance between the points in the unscaled reconstruction">Model distance</th>
-              <th title="Reconstructed distance after applying the current scale">Scaled result</th>
-              <th title="Scaled result minus the real distance. Smaller is better.">Difference</th>
+              <th :title="t('scaleBars.column.useTip')">{{ t('scaleBars.column.use') }}</th>
+              <th>{{ t('scaleBars.column.label') }}</th>
+              <th>{{ t('scaleBars.column.point', { n: 1 }) }}</th>
+              <th>{{ t('scaleBars.column.point', { n: 2 }) }}</th>
+              <th :title="t('scaleBars.column.realTip')">{{ t('scaleBars.column.real') }}</th>
+              <th :title="t('scaleBars.column.uncertaintyTip')">{{ t('scaleBars.column.uncertainty') }}</th>
+              <th>{{ t('scaleBars.column.unit') }}</th>
+              <th :title="t('scaleBars.column.modelTip')">{{ t('scaleBars.column.model') }}</th>
+              <th :title="t('scaleBars.column.scaledTip')">{{ t('scaleBars.column.scaled') }}</th>
+              <th :title="t('scaleBars.column.differenceTip')">{{ t('scaleBars.column.difference') }}</th>
               <th></th>
             </tr>
           </thead>
@@ -386,11 +380,11 @@ const statusLine = computed(() => {
               </td>
               <td>
                 <select class="field-select" :value="endpointValue(bar.a)" @change="patchEndpoint(bar, 'a', $event)">
-                  <option value="">— pick —</option>
-                  <optgroup v-if="markers.length" label="Markers">
+                  <option value="">{{ t('scaleBars.pick') }}</option>
+                  <optgroup v-if="markers.length" :label="t('scaleBars.markers')">
                     <option v-for="m in markers" :key="m.id" :value="`marker:${m.id}`">{{ m.name }}</option>
                   </optgroup>
-                  <optgroup v-if="registeredImages.length" label="Camera centres">
+                  <optgroup v-if="registeredImages.length" :label="t('scaleBars.cameras')">
                     <option v-for="im in registeredImages" :key="im.id" :value="`camera:${im.id}`">
                       {{ im.name }}
                     </option>
@@ -399,11 +393,11 @@ const statusLine = computed(() => {
               </td>
               <td>
                 <select class="field-select" :value="endpointValue(bar.b)" @change="patchEndpoint(bar, 'b', $event)">
-                  <option value="">— pick —</option>
-                  <optgroup v-if="markers.length" label="Markers">
+                  <option value="">{{ t('scaleBars.pick') }}</option>
+                  <optgroup v-if="markers.length" :label="t('scaleBars.markers')">
                     <option v-for="m in markers" :key="m.id" :value="`marker:${m.id}`">{{ m.name }}</option>
                   </optgroup>
-                  <optgroup v-if="registeredImages.length" label="Camera centres">
+                  <optgroup v-if="registeredImages.length" :label="t('scaleBars.cameras')">
                     <option v-for="im in registeredImages" :key="im.id" :value="`camera:${im.id}`">
                       {{ im.name }}
                     </option>
@@ -446,8 +440,11 @@ const statusLine = computed(() => {
                   v-if="rowFor(bar.id)?.residualM != null"
                   :title="
                     rowFor(bar.id).normalizedResidual != null
-                      ? `${rowFor(bar.id).normalizedResidual.toFixed(2)}σ · ${rowFor(bar.id).weighting}`
-                      : rowFor(bar.id).weighting
+                      ? t('scaleBars.normalized', {
+                          sigma: rowFor(bar.id).normalizedResidual,
+                          weighting: weightingText(rowFor(bar.id).weighting),
+                        })
+                      : weightingText(rowFor(bar.id).weighting)
                   "
                 >
                   {{ fmtSigned(rowFor(bar.id).residualM) }}
@@ -455,13 +452,13 @@ const statusLine = computed(() => {
                     · {{ rowFor(bar.id).normalizedResidual.toFixed(1) }}σ
                   </small>
                 </span>
-                <span v-else-if="rowFor(bar.id)?.reason" class="reason" :title="rowFor(bar.id).reason">
-                  {{ rowFor(bar.id).reason }}
+                <span v-else-if="rowFor(bar.id)?.reason" class="reason" :title="tx(rowFor(bar.id).reason)">
+                  {{ tx(rowFor(bar.id).reason) }}
                 </span>
                 <span v-else class="dim">—</span>
               </td>
               <td class="mid">
-                <button class="row-remove" title="Remove this bar" @click="remove(bar)">×</button>
+                <button class="row-remove" :title="t('scaleBars.remove')" @click="remove(bar)">×</button>
               </td>
             </tr>
           </tbody>
@@ -470,13 +467,16 @@ const statusLine = computed(() => {
     </SettingsGroup>
 
     <template #footer>
-      <span class="footer-note">
-        Setting the scale applies one unit conversion to the whole project. It is re-checked against the model and your
-        marks each time it is used.
-      </span>
-      <button class="btn" @click="emit('close')">Close</button>
+      <span class="footer-note">{{ t('scaleBars.footer') }}</span>
+      <button class="btn" @click="emit('close')">{{ t('common.close') }}</button>
       <button class="btn btn-primary" :disabled="!canApply" :title="applyReason" @click="apply">
-        {{ applying ? 'Working…' : resolved.source === 'scalebars' ? 'Recalculate scale' : 'Set project scale' }}
+        {{
+          applying
+            ? t('scaleBars.working')
+            : resolved.source === 'scalebars'
+              ? t('scaleBars.recalculate')
+              : t('scaleBars.set')
+        }}
       </button>
     </template>
   </ModalShell>

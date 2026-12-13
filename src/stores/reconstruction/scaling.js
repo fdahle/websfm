@@ -4,6 +4,7 @@ import { cameraCenter } from '../../core/sfm/geometry.js'
 import { triangulateGcp } from '../../core/sfm/gcpTriangulation.js'
 import { gcpsInPinholeFrame } from '../../core/sfm/displayFrame.js'
 import { pluralize } from '../../core/textFormat.js'
+import { msg, render } from '../../core/i18n/index.js'
 
 // Scale constraints — the SfM→metres scalar fitted from known distances, and the
 // read-only residual report built on it. Split out of useReconstructionStore for
@@ -70,19 +71,19 @@ export function createScaling({
   // reason. Both kinds land in the same frame, so a bar's model distance is the
   // plain Euclidean norm between them.
   async function endpointPosition(endpoint) {
-    if (!endpoint?.id) return { pos: null, reason: 'no endpoint' }
+    if (!endpoint?.id) return { pos: null, reason: msg('scaleBars.reason.noEndpoint') }
     const cams = sparseCameras.value
     if (endpoint.kind === 'camera') {
       const im = images.value.find((i) => i.id === endpoint.id)
-      if (!im) return { pos: null, reason: 'image removed' }
+      if (!im) return { pos: null, reason: msg('scaleBars.reason.imageRemoved') }
       const cam = cams.get(im.uuid)
-      if (!cam) return { pos: null, reason: `${im.name} is not registered` }
+      if (!cam) return { pos: null, reason: msg('scaleBars.reason.notRegistered', { name: im.name }) }
       return { pos: cameraCenter(cam), reason: null }
     }
     const g = gcps().find((p) => p.id === endpoint.id)
-    if (!g) return { pos: null, reason: 'marker removed' }
-    if (g.role !== 'marker') return { pos: null, reason: `${g.name} is no longer a marker` }
-    if (g.enabled === false) return { pos: null, reason: `${g.name} is disabled` }
+    if (!g) return { pos: null, reason: msg('scaleBars.reason.markerRemoved') }
+    if (g.role !== 'marker') return { pos: null, reason: msg('scaleBars.reason.notMarker', { name: g.name }) }
+    if (g.enabled === false) return { pos: null, reason: msg('scaleBars.reason.disabled', { name: g.name }) }
     const camerasByImageId = new Map()
     const byId = imagesById()
     for (const o of g.observations ?? []) {
@@ -90,14 +91,14 @@ export function createScaling({
       if (cam) camerasByImageId.set(o.imageId, cam)
     }
     if (camerasByImageId.size < 2) {
-      return { pos: null, reason: `${g.name} needs ≥2 marks in registered images` }
+      return { pos: null, reason: msg('scaleBars.reason.needsMarks', { name: g.name }) }
     }
     // NOT robust, deliberately: this is the measurement itself, and a mark that
     // disagrees is the disagreement the residual exists to report. (Guided
     // marking is the opposite case and does want robust — see gcpGuides.js.)
     const [inFrame] = gcpsInPinholeFrame([g], { imagesById: byId, sparseCameras: cams, frameModel: frameModel() })
     const tri = await triangulateGcp(inFrame.observations, camerasByImageId)
-    if (!tri) return { pos: null, reason: `${g.name} did not triangulate` }
+    if (!tri) return { pos: null, reason: msg('scaleBars.reason.noTriangulation', { name: g.name }) }
     return { pos: [tri.x, tri.y, tri.z], reason: null, viewCount: tri.viewCount }
   }
 
@@ -105,9 +106,9 @@ export function createScaling({
   // shared by the fit and the report so the two can never disagree.
   async function measureBars() {
     const validate = (b) => {
-      if (!b?.a?.id || !b?.b?.id) return 'endpoint missing'
-      if (b.a.kind === b.b.kind && b.a.id === b.b.id) return 'both endpoints are the same point'
-      if (!Number.isFinite(b.knownDistanceM) || b.knownDistanceM <= 0) return 'distance must be > 0'
+      if (!b?.a?.id || !b?.b?.id) return msg('scaleBars.reason.endpointMissing')
+      if (b.a.kind === b.b.kind && b.a.id === b.b.id) return msg('scaleBars.reason.samePoint')
+      if (!Number.isFinite(b.knownDistanceM) || b.knownDistanceM <= 0) return msg('scaleBars.reason.distance')
       return null
     }
     const out = []
@@ -125,7 +126,7 @@ export function createScaling({
       }
       const d = Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1], a.pos[2] - b.pos[2])
       if (!(d > 0)) {
-        out.push({ bar, modelDistance: null, reason: 'endpoints coincide in the model' })
+        out.push({ bar, modelDistance: null, reason: msg('scaleBars.reason.coincide') })
         continue
       }
       out.push({ bar, modelDistance: d, reason: null })
@@ -176,7 +177,7 @@ export function createScaling({
     const usable = measured.filter((m) => m.bar.enabled !== false && m.modelDistance != null)
     for (const m of measured) {
       if (m.bar.enabled !== false && m.reason) {
-        log(`Scale: bar "${m.bar.name}" cannot be measured — ${m.reason}`, 'warn', 'Georeferencing')
+        log(`Scale: bar "${m.bar.name}" cannot be measured — ${render(m.reason)}`, 'warn', 'Georeferencing')
       }
     }
     if (!usable.length) {

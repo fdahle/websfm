@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { findGcpsEffects } from './findGcps.js'
+import { findGcpsEffects as raw } from './findGcps.js'
+import { renderAll } from '../i18n/index.js'
 import { FIND_GCPS_DEFAULTS } from '../defaults.user.js'
 
 const S = { ...FIND_GCPS_DEFAULTS, band: 'rgb' }
+// The effects are messages; the tests read them in English.
+const findGcpsEffects = (...a) => renderAll(raw(...a))
 
 describe('findGcpsEffects', () => {
   it('words the image match, its band and the matcher', () => {
@@ -58,5 +61,16 @@ describe('findGcpsEffects', () => {
     )
     expect(area({})).toMatch(/whole reference .* Mark the area on a map, or import a polygon layer/)
     expect(area({ source: 'gps' }, { ...S, matcher: 'terrain' })).toMatch(/search area is not used/)
+  })
+})
+
+describe('in German', () => {
+  it('words the review and the search area in German', () => {
+    const found = { total: 40, selected: 12, control: 10, check: 2, withoutZ: 5 }
+    const e = renderAll(raw(S, { found, area: { source: 'footprints', footprintImages: 1200 } }), 'de')
+    expect(e.review).toBe(
+      '12 von 40 Kandidaten ausgewählt: 10 Passpunkte, 2 Checkpoints. Nur ausgewählte Zeilen werden hinzugefügt.',
+    )
+    expect(e.area).toMatch(/^Die Referenz wird um die Footprints von 1\.200 Fotos gesucht/)
   })
 })

@@ -22,7 +22,9 @@ import dialog from './dialog.js'
 import exportDialog from './export.js'
 import fiducialDetect from './fiducialDetect.js'
 import filterCloud from './filterCloud.js'
+import findGcps from './findGcps.js'
 import flags from './flags.js'
+import gcpImport from './gcpImport.js'
 import gcps from './gcps.js'
 import glossary from './glossary.js'
 import guide from './guide.js'
@@ -41,6 +43,7 @@ import rebuild from './rebuild.js'
 import reflectance from './reflectance.js'
 import report from './report.js'
 import ribbon from './ribbon.js'
+import scaleBars from './scaleBars.js'
 import sentinel2 from './sentinel2.js'
 import settings from './settings.js'
 import sidebar from './sidebar.js'
@@ -99,7 +102,9 @@ export default {
   export: exportDialog,
   fiducialDetect,
   filterCloud,
+  findGcps,
   flags,
+  gcpImport,
   gcps,
   glossary,
   guide,
@@ -118,6 +123,7 @@ export default {
   reflectance,
   report,
   ribbon,
+  scaleBars,
   sentinel2,
   settings,
   sidebar,

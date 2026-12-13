@@ -10,6 +10,7 @@ export default {
   invalidNumbers: 'Check {fields}: a value is blank or out of range',
   invertedRange: '{field}: the lower value is above the upper one',
   cancel: 'Cancel',
+  remove: 'Remove',
   min: 'min',
   max: 'max',
   units: 'units',

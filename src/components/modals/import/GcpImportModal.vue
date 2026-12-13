@@ -9,6 +9,9 @@ import { DELIMITER_OPTIONS, guessMapping, buildGcps, guessGcpCrs } from '../../.
 import { axisLabels } from '../../../core/crs.js'
 import { GCP_ACCURACY_PRESETS } from '../../../core/gcpAccuracy.js'
 import { useDelimitedImport } from '../../../composables/useDelimitedImport.js'
+import { t } from '../../../composables/useI18n.js'
+import { msg } from '../../../core/i18n/msg.js'
+import I18nText from '../../I18nText.vue'
 
 const props = defineProps({
   rawText: { type: String, default: '' },
@@ -75,27 +78,26 @@ function applyAccuracyPreset() {
 
 const roleOptions = computed(() => {
   const [ax, ay, az] = axisLabels(sourceCrs.value)
+  const R = (key, params) => t(`gcpImport.role.${key}`, params)
   return [
-    { id: 'ignore', label: 'Ignore' },
-    { id: 'name', label: 'Name / ID' },
-    { id: 'x', label: `Abs ${ax}` },
-    { id: 'y', label: `Abs ${ay}` },
-    { id: 'z', label: `Abs ${az}` },
-    { id: 'image', label: 'Image name' },
-    { id: 'px', label: 'Pixel X' },
-    { id: 'py', label: 'Pixel Y' },
-    { id: 'role', label: 'Control / check' },
-    { id: 'accuracyX', label: 'X accuracy (σ)' },
-    { id: 'accuracyY', label: 'Y accuracy (σ)' },
-    { id: 'accuracyZ', label: 'Z accuracy (σ)' },
-    { id: 'accuracyXY', label: 'Horizontal accuracy' },
-    { id: 'accuracyImgX', label: 'Image X accuracy (px)' },
-    { id: 'accuracyImgY', label: 'Image Y accuracy (px)' },
-    { id: 'correlationXY', label: 'XY correlation (ρ)' },
-    { id: 'correlationXZ', label: 'XZ correlation (ρ)' },
-    { id: 'correlationYZ', label: 'YZ correlation (ρ)' },
+    { id: 'ignore', label: t('importCameras.ignore') },
+    { id: 'name', label: R('name') },
+    { id: 'x', label: t('importCameras.abs', { axis: ax }) },
+    { id: 'y', label: t('importCameras.abs', { axis: ay }) },
+    { id: 'z', label: t('importCameras.abs', { axis: az }) },
+    { id: 'image', label: R('image') },
+    { id: 'px', label: R('px') },
+    { id: 'py', label: R('py') },
+    { id: 'role', label: R('role') },
+    ...['X', 'Y', 'Z'].map((axis) => ({ id: `accuracy${axis}`, label: R('accuracy', { axis }) })),
+    { id: 'accuracyXY', label: R('accuracyXY') },
+    ...['X', 'Y'].map((axis) => ({ id: `accuracyImg${axis}`, label: R('accuracyImg', { axis }) })),
+    ...['XY', 'XZ', 'YZ'].map((axes) => ({ id: `correlation${axes}`, label: R('correlation', { axes }) })),
   ]
 })
+// The presets and datums as the catalogue names them (gcps.accuracy, gcps.datum).
+const presetLabel = (id) => t(`gcps.accuracy.${id}`)
+const datumLabel = (id) => t(`gcps.datum.${id.replace(':', '')}`)
 
 // Every offered role (labels aside) is a key of `mapping` — buildGcps reads them all.
 // Listed here rather than read from roleOptions: those labels follow the source CRS,
@@ -161,16 +163,22 @@ const canImport = computed(
 // Why Import is greyed (its tooltip).
 const importReason = computed(() => {
   if (canImport.value) return null
-  if (!validDefaults.value)
-    return 'Accuracies must be numbers above 0 (ground accuracy: all three, or leave all three empty)'
-  if (!geojsonMode.value && !hasName.value) return 'Choose the column with the point names'
-  if (!geojsonMode.value && !hasXY.value && !observationsOnly.value)
-    return 'Choose the X and Y columns, or the image and pixel columns for marks only'
-  return 'No points were found in the file'
+  if (!validDefaults.value) return t('gcpImport.reason.accuracies')
+  if (!geojsonMode.value && !hasName.value) return t('gcpImport.reason.name')
+  if (!geojsonMode.value && !hasXY.value && !observationsOnly.value) return t('gcpImport.reason.xy')
+  return t('gcpImport.reason.none')
 })
 
 const axX = computed(() => axisLabels(sourceCrs.value)[0])
 const axY = computed(() => axisLabels(sourceCrs.value)[1])
+// Marks only: which points they join and which become markers.
+const marksParts = computed(() => {
+  const fresh = built.value.gcps.length - joining.value
+  return [
+    ...(joining.value ? [msg('gcpImport.summary.joining', { n: joining.value })] : []),
+    ...(fresh ? [msg('gcpImport.summary.markers', { n: fresh })] : []),
+  ]
+})
 
 function doImport() {
   if (!canImport.value) return
@@ -196,8 +204,8 @@ function doImport() {
 
 <template>
   <ModalShell
-    title="Import Ground Control Points"
-    aria-label="Import GCPs"
+    :title="t('gcpImport.title')"
+    :aria-label="t('gcpImport.aria')"
     width="min(960px, calc(100vw - 32px))"
     flush
     @close="emit('close')"
@@ -207,98 +215,92 @@ function doImport() {
 
       <ImportKindSwitch v-if="!geojsonMode" active="gcp" :declared="kindDeclared" @pick="switchKind" />
 
-      <label class="section-label">Ground-coordinate uncertainty</label>
+      <label class="section-label">{{ t('gcpImport.uncertainty') }}</label>
       <div class="accuracy-controls">
         <label class="accuracy-ctrl">
-          <span>Method / preset</span>
+          <span>{{ t('gcpImport.preset') }}</span>
           <select v-model="accuracyPreset" @change="applyAccuracyPreset">
-            <option v-for="(preset, id) in GCP_ACCURACY_PRESETS" :key="id" :value="id">{{ preset.label }}</option>
+            <option v-for="id in Object.keys(GCP_ACCURACY_PRESETS)" :key="id" :value="id">{{ presetLabel(id) }}</option>
           </select>
         </label>
         <label class="accuracy-ctrl">
-          <span>X accuracy</span>
+          <span>{{ t('gcpImport.accuracy', { axis: 'X' }) }}</span>
           <input v-model="defaultAccuracyX" type="number" min="0" step="any" @input="accuracyPreset = 'custom'" />
         </label>
         <label class="accuracy-ctrl">
-          <span>Y accuracy</span>
+          <span>{{ t('gcpImport.accuracy', { axis: 'Y' }) }}</span>
           <input v-model="defaultAccuracyY" type="number" min="0" step="any" @input="accuracyPreset = 'custom'" />
         </label>
         <label class="accuracy-ctrl">
-          <span>Z accuracy</span>
+          <span>{{ t('gcpImport.accuracy', { axis: 'Z' }) }}</span>
           <input v-model="defaultAccuracyZ" type="number" min="0" step="any" @input="accuracyPreset = 'custom'" />
         </label>
         <label class="accuracy-ctrl">
-          <span>Values represent</span>
+          <span>{{ t('gcpImport.represent') }}</span>
           <select v-model="accuracyConvention">
-            <option value="1sigma">1σ</option>
-            <option value="2sigma">2σ</option>
-            <option value="95">95% per axis</option>
-            <option value="hrms">HRMS / VRMS</option>
-            <option value="cep95">CEP95 / 95% Z</option>
+            <option v-for="id in ['1sigma', '2sigma', '95', 'hrms', 'cep95']" :key="id" :value="id">
+              {{ t(`gcpImport.convention.${id}`) }}
+            </option>
           </select>
         </label>
         <label class="accuracy-ctrl">
-          <span>Accuracy unit</span>
+          <span>{{ t('gcpImport.accuracyUnit') }}</span>
           <select v-model="accuracyUnit">
-            <option value="metres">Metres</option>
-            <option value="project">Project CRS units</option>
-            <option value="source">Source CRS units</option>
+            <option v-for="id in ['metres', 'project', 'source']" :key="id" :value="id">
+              {{ t(`gcpImport.unit.${id}`) }}
+            </option>
           </select>
         </label>
         <label class="accuracy-ctrl">
-          <span>Height unit</span>
+          <span>{{ t('gcpImport.heightUnit') }}</span>
           <select v-model="heightUnit">
-            <option value="crs">As the CRS's X and Y</option>
-            <option value="m">Metres</option>
-            <option value="ft">Feet</option>
-            <option value="ftUS">US survey feet</option>
+            <option v-for="id in ['crs', 'm', 'ft', 'ftUS']" :key="id" :value="id">
+              {{ t(`gcpImport.height.${id}`) }}
+            </option>
           </select>
         </label>
         <label class="accuracy-ctrl">
-          <span>Height datum</span>
+          <span>{{ t('gcpImport.datum') }}</span>
           <select v-model="verticalDatum">
-            <option v-for="d in VERTICAL_DATUMS" :key="d.id" :value="d.id">{{ d.label }}</option>
+            <option v-for="d in VERTICAL_DATUMS" :key="d.id" :value="d.id">{{ datumLabel(d.id) }}</option>
           </select>
         </label>
         <label class="accuracy-ctrl">
-          <span>Default image X/Y σ (px)</span>
+          <span>{{ t('gcpImport.imageSigma') }}</span>
           <span class="paired-inputs"
             ><input v-model="defaultImageAccuracyX" type="number" min="0" step="any" /> /
             <input v-model="defaultImageAccuracyY" type="number" min="0" step="any"
           /></span>
         </label>
       </div>
-      <p class="accuracy-help">
-        Used when a row has no mapped accuracy value. “Unknown” imports the points for reporting but does not let them
-        constrain the solution.
-      </p>
+      <p class="accuracy-help">{{ t('gcpImport.help') }}</p>
 
       <div class="controls">
         <template v-if="!geojsonMode">
           <div class="ctrl">
-            <label class="ctrl-label">Delimiter</label>
+            <label class="ctrl-label">{{ t('importCameras.delimiter') }}</label>
             <select v-model="delimiter" class="ctrl-input">
               <option v-for="d in DELIMITER_OPTIONS" :key="d.id" :value="d.id">{{ d.label }}</option>
             </select>
           </div>
           <label class="ctrl-check">
             <input type="checkbox" v-model="hasHeader" />
-            First row is a header
+            {{ t('importCameras.header') }}
           </label>
         </template>
         <div class="ctrl ctrl-crs">
-          <label class="ctrl-label">Source CRS of these coordinates</label>
+          <label class="ctrl-label">{{ t('gcpImport.sourceCrs') }}</label>
           <CrsPicker v-model="sourceCrs" />
         </div>
       </div>
 
       <template v-if="geojsonMode">
-        <label class="section-label">Preview</label>
+        <label class="section-label">{{ t('gcpImport.preview') }}</label>
         <div class="table-wrap">
           <table class="preview">
             <thead>
               <tr>
-                <th>Name</th>
+                <th>{{ t('gcpImport.name') }}</th>
                 <th>{{ axX }}</th>
                 <th>{{ axY }}</th>
               </tr>
@@ -315,7 +317,7 @@ function doImport() {
       </template>
 
       <template v-else>
-        <label class="section-label">Column mapping</label>
+        <label class="section-label">{{ t('importCameras.mapping') }}</label>
         <ColumnMappingTable
           :column-count="columnCount"
           :column-roles="columnRoles"
@@ -328,39 +330,24 @@ function doImport() {
       </template>
 
       <div class="summary">
-        <span v-if="!geojsonMode && !hasName" class="warn">Assign a <b>Name / ID</b> column.</span>
+        <span v-if="!geojsonMode && !hasName" class="warn"><I18nText k="gcpImport.summary.name" /></span>
         <span v-else-if="!geojsonMode && !hasXY && !observationsOnly" class="warn"
-          >Assign <b>Abs {{ axX }}</b> and <b>Abs {{ axY }}</b> columns, or image name and pixel columns.</span
-        >
-        <span v-else-if="!validDefaults" class="warn">Accuracy values must be greater than zero.</span>
+          ><I18nText k="gcpImport.summary.xy" :params="{ x: axX, y: axY }"
+        /></span>
+        <span v-else-if="!validDefaults" class="warn">{{ t('gcpImport.summary.accuracy') }}</span>
         <span v-else-if="observationsOnly" class="ok">
-          {{ obsCount }} image observation{{ obsCount === 1 ? '' : 's' }} of {{ built.gcps.length }} point{{
-            built.gcps.length === 1 ? '' : 's'
-          }}, no ground coordinates:
-          <template v-if="joining"
-            >{{ joining }} added to points already in the project<template v-if="built.gcps.length - joining"
-              >,
-            </template></template
-          >
-          <template v-if="built.gcps.length - joining"
-            >{{ built.gcps.length - joining }} new as markers (not used as control until coordinates are
-            added)</template
-          >
+          {{ t('gcpImport.summary.marks', { obs: obsCount, n: built.gcps.length, parts: marksParts }) }}
         </span>
         <span v-else class="ok">
-          {{ built.gcps.length }} GCP{{ built.gcps.length === 1 ? '' : 's'
-          }}<template v-if="obsCount">, {{ obsCount }} image observation{{ obsCount === 1 ? '' : 's' }}</template>
-          <template v-if="built.skipped">
-            · {{ built.skipped }} row{{ built.skipped === 1 ? '' : 's' }} skipped</template
-          >
+          {{ t('gcpImport.summary.gcps', { n: built.gcps.length, obs: obsCount, skipped: built.skipped }) }}
         </span>
       </div>
     </div>
 
     <template #footer>
-      <button class="btn" @click="emit('close')">Cancel</button>
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button class="btn btn-primary" :disabled="!canImport" :title="importReason" @click="doImport">
-        Import GCPs
+        {{ t('gcpImport.run') }}
       </button>
     </template>
   </ModalShell>

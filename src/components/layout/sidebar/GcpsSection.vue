@@ -5,7 +5,6 @@ import { useContextMenu } from '../../../composables/useContextMenu.js'
 import { useExpandedSet } from '../../../composables/useExpandedSet.js'
 import ContextMenu from './ContextMenu.vue'
 import { useSidebar } from './sidebarContext.js'
-import { pluralize } from '../../../core/textFormat.js'
 import { gcpReadiness, controlReadiness, gcpsAwaitGeoreference } from '../../../core/gcpReadiness.js'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 import { t } from '../../../composables/useI18n.js'
@@ -25,16 +24,11 @@ const { gcps } = storeToRefs(useGcpsStore())
 // position. It is listed alongside control/check because it is marked with the
 // same machinery — but it is never a ground constraint (core/io/gcp.js
 // `isGroundControl`), and the badge is what says so at a glance.
-const ROLE_BADGES = {
-  control: { cls: 'control', text: 'CTL', title: 'Control point — constrains georeferencing' },
-  check: { cls: 'check', text: 'CHK', title: 'Checkpoint — excluded from adjustment' },
-  marker: {
-    cls: 'marker',
-    text: 'MRK',
-    title: 'Marker — a scale-bar endpoint with no surveyed position; never constrains the solve',
-  },
+const ROLES = ['control', 'check', 'marker']
+const roleBadge = (gcp) => {
+  const role = ROLES.includes(gcp.role) ? gcp.role : 'control'
+  return { cls: role, text: t(`sidebar.gcps.badge.${role}`), title: t(`sidebar.gcps.badgeTip.${role}`) }
 }
-const roleBadge = (gcp) => ROLE_BADGES[gcp.role] ?? ROLE_BADGES.control
 
 // What a point still needs before it is used (core/gcpReadiness.js): a ⚠ on its row
 // says what, and one on the header counts the control points the georeference can use.
@@ -102,7 +96,7 @@ function reprojFor(gcpId, imageId) {
   <div class="section">
     <button class="section-hd" @click="emit('toggle')">
       <span class="chevron">{{ open ? '▾' : '▸' }}</span>
-      <span class="section-name">Control &amp; Markers</span>
+      <span class="section-name">{{ t('sidebar.gcps.title') }}</span>
       <span v-if="headerWarn" class="ready-warn" :class="{ await: awaiting }" :title="headerWarn">⚠</span>
       <span v-if="gcps.length" class="badge">{{ gcps.length }}</span>
     </button>
@@ -125,7 +119,7 @@ function reprojFor(gcpId, imageId) {
             class="expand-btn"
             :class="{ open: isExpanded(gcp.id) }"
             @click.stop="toggleGcpExpand(gcp.id)"
-            :title="isExpanded(gcp.id) ? 'Collapse' : 'Expand'"
+            :title="isExpanded(gcp.id) ? t('sidebar.gcps.collapse') : t('sidebar.gcps.expand')"
           ></button>
           <span class="item-name">{{ gcp.name }}</span>
           <span v-if="notReadyTitle(gcp)" class="ready-warn" :title="notReadyTitle(gcp)">⚠</span>
@@ -137,8 +131,8 @@ function reprojFor(gcpId, imageId) {
             :class="{ low: (gcp.observations?.length || 0) < 2 }"
             :title="
               (gcp.observations?.length || 0) < 2
-                ? 'Needs ≥2 marked images to be usable'
-                : `${pluralize(gcp.observations.length, 'observation')}`
+                ? t('sidebar.gcps.needsTwo')
+                : t('sidebar.gcps.observations', { n: gcp.observations.length })
             "
           >
             {{ gcp.observations?.length || 0 }}<template v-if="(gcp.observations?.length || 0) < 2"> ⚠</template>
@@ -149,19 +143,19 @@ function reprojFor(gcpId, imageId) {
                model puts it instead, in SfM units. -->
           <template v-if="isMarker(gcp)">
             <div class="detail-row">
-              <span class="detail-label">Model X</span>
+              <span class="detail-label">{{ t('sidebar.gcps.model', { axis: 'X' }) }}</span>
               <span class="detail-value">{{ fmtSfm(sfmPosFor(gcp.id)?.x) }}</span>
             </div>
             <div class="detail-row">
-              <span class="detail-label">Model Y</span>
+              <span class="detail-label">{{ t('sidebar.gcps.model', { axis: 'Y' }) }}</span>
               <span class="detail-value">{{ fmtSfm(sfmPosFor(gcp.id)?.y) }}</span>
             </div>
             <div class="detail-row">
-              <span class="detail-label">Model Z</span>
+              <span class="detail-label">{{ t('sidebar.gcps.model', { axis: 'Z' }) }}</span>
               <span class="detail-value">{{ fmtSfm(sfmPosFor(gcp.id)?.z) }}</span>
             </div>
             <div v-if="!sfmPosFor(gcp.id)" class="detail-row">
-              <span class="detail-value detail-dim">Not triangulated — needs ≥2 marks in registered images</span>
+              <span class="detail-value detail-dim">{{ t('sidebar.gcps.notTriangulated') }}</span>
             </div>
           </template>
           <template v-else>
@@ -182,49 +176,45 @@ function reprojFor(gcpId, imageId) {
             </div>
           </template>
 
-          <div class="obs-header">Marked images ({{ gcp.observations?.length || 0 }})</div>
+          <div class="obs-header">{{ t('sidebar.gcps.marked', { n: gcp.observations?.length || 0 }) }}</div>
           <ul v-if="gcp.observations?.length" class="obs-list">
             <li v-for="obs in gcp.observations" :key="obs.imageId ?? obs.imageName" class="obs-item">
               <button
                 v-if="obs.imageId != null"
                 class="obs-jump"
-                :title="`Open ${obs.imageName}`"
+                :title="t('sidebar.gcps.open', { name: obs.imageName })"
                 @click.stop="sidebar.jumpToImage({ imageId: obs.imageId })"
               >
                 {{ obs.imageName }}
               </button>
-              <span
-                v-else
-                class="obs-missing"
-                :title="`${obs.imageName} — not loaded yet; add this image to enable its link`"
-                >{{ obs.imageName }}</span
-              >
-              <span
-                v-if="obs.source === 'detected'"
-                class="obs-detected"
-                title="Placed by Detect targets (score); check it, and move it if it is off — then it counts as yours"
-                >detected {{ obs.score?.toFixed(2) }}</span
-              >
-              <span v-if="reprojFor(gcp.id, obs.imageId) != null" class="obs-reproj" title="Reprojection error (px)">
-                {{ reprojFor(gcp.id, obs.imageId).toFixed(1) }}px
+              <span v-else class="obs-missing" :title="t('sidebar.gcps.notLoaded', { name: obs.imageName })">{{
+                obs.imageName
+              }}</span>
+              <span v-if="obs.source === 'detected'" class="obs-detected" :title="t('gcps.view.detectedTip')">{{
+                t('gcps.view.detected', { score: obs.score ?? 0 })
+              }}</span>
+              <span v-if="reprojFor(gcp.id, obs.imageId) != null" class="obs-reproj" :title="t('gcps.view.reprojTip')">
+                {{ t('gcps.view.reproj', { px: reprojFor(gcp.id, obs.imageId) }) }}
               </span>
             </li>
           </ul>
-          <div v-else class="obs-empty">Right-click a position in an image tab to mark this point.</div>
+          <div v-else class="obs-empty">{{ t('sidebar.gcps.noMarks') }}</div>
         </li>
       </template>
       <li v-if="!gcps.length" class="empty">
-        No points — right-click in an image tab to add one, or import a control-point file
+        {{ t('sidebar.gcps.empty') }}
       </li>
     </ul>
 
     <!-- GCP context menu -->
     <ContextMenu :menu="gcpCtx">
       <button class="ctx-item" @click="fromMenu((g) => sidebar.showProductInfo({ gcpId: g.id }))">
-        Show information
+        {{ t('sidebar.gcps.showInfo') }}
       </button>
       <div class="ctx-sep"></div>
-      <button class="ctx-item danger" @click="fromMenu((g) => sidebar.removeGcp(g.id))">Remove point</button>
+      <button class="ctx-item danger" @click="fromMenu((g) => sidebar.removeGcp(g.id))">
+        {{ t('sidebar.gcps.remove') }}
+      </button>
     </ContextMenu>
   </div>
 </template>

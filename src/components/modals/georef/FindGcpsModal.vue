@@ -12,7 +12,7 @@ import Sentinel2Modal from './Sentinel2Modal.vue'
 import SearchAreaMapModal from './SearchAreaMapModal.vue'
 import { useFootprintsStore } from '../../../stores/useFootprintsStore.js'
 import { sentinel2Area } from '../../../composables/useSentinel2.js'
-import { t } from '../../../composables/useI18n.js'
+import { t, tx, uiLocale } from '../../../composables/useI18n.js'
 import { useExternalStore } from '../../../stores/useExternalStore.js'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
@@ -26,6 +26,7 @@ import { FIND_GCPS_DEFAULTS } from '../../../core/defaults.user.js'
 import { findGcpsEffects } from '../../../core/stepEffects/findGcps.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import { isGeographic, linearCrsUnit } from '../../../core/crs.js'
+import { msg } from '../../../core/i18n/msg.js'
 
 // Reconstruct ▸ Find GCPs: match the orthophoto to a georeferenced reference (or fit
 // the sparse cloud to a reference DEM), propose sparse tracks near the matches as
@@ -89,10 +90,10 @@ const ready = computed(
 // Why Find candidates is unavailable, in the order the user has to fix it.
 const notReady = computed(() => {
   if (ready.value) return ''
-  if (!props.hasRelativeOrtho) return 'Build an orthophoto first: Find GCPs matches it to the reference.'
-  if (!recon.mainSparseCloud) return 'Find GCPs needs a sparse model.'
-  if (recon.productFrameStatus(recon.ortho).stale) return 'The orthophoto is out of date with the model: rebuild it.'
-  return 'Choose a reference orthophoto with a resolved CRS: import one, or fetch Sentinel-2.'
+  if (!props.hasRelativeOrtho) return t('findGcps.notReady.ortho')
+  if (!recon.mainSparseCloud) return t('findGcps.notReady.sparse')
+  if (recon.productFrameStatus(recon.ortho).stale) return t('findGcps.notReady.stale')
+  return t('findGcps.notReady.reference')
 })
 const busy = ref(false),
   error = ref(''),
@@ -113,6 +114,19 @@ const photoPreviews = computed(() =>
   }),
 )
 const reviewed = computed(() => candidates.value.filter((c) => c.selected))
+// A number in the language of the UI, with `max` (and at least `min`) decimals.
+const num = (v, max = 0, min = max) =>
+  v.toLocaleString(uiLocale(), { minimumFractionDigits: min, maximumFractionDigits: max })
+// The summary's tiles in the language of the UI (they are kept as messages and numbers).
+const tiles = computed(() =>
+  (summary.value?.tiles ?? []).map((tile) => ({
+    ...tile,
+    label: tx(tile.label),
+    unit: tile.unit && tx(tile.unit),
+    hint: tile.hint && tx(tile.hint),
+    value: typeof tile.value === 'number' ? num(tile.value, 1, 0) : tile.value,
+  })),
+)
 const invalid = computed(() =>
   reviewed.value.some(
     (c) =>
@@ -207,44 +221,43 @@ async function find() {
       kr: result.kr,
     }
     const cover = candidateCoverage(candidates.value, ortho.width, ortho.height)
-    const pct = (f) => (100 * f).toFixed(0)
+    // Kept as messages, so the tiles and notes follow a change of language.
+    const pct = (f) => Math.round(100 * f)
+    const S = (key, params) => msg(`findGcps.stat.${key}`, params)
     const stats = result.terrain
       ? [
-          { label: 'ICP RMS', value: result.terrain.rms.toFixed(1), unit: 'm' },
-          { label: 'Sparse points in range', value: pct(result.terrain.inlierFraction), unit: '%' },
+          { label: S('icpRms'), value: +result.terrain.rms.toFixed(1), unit: 'm' },
+          { label: S('inRange'), value: pct(result.terrain.inlierFraction), unit: '%' },
         ]
       : [
-          { label: 'Verified matches', value: result.matches.length.toLocaleString('en-US') },
+          { label: S('matches'), value: result.matches.length },
           result.refined
-            ? { label: 'Fine tiles', value: result.tiles.length, hint: `p95 ${result.fine.p95.toFixed(2)} working px` }
-            : { label: 'Fine tiles', value: '—', hint: 'coarse alignment only', tone: 'warn' },
+            ? { label: S('fineTiles'), value: result.tiles.length, hint: S('fineHint', { p95: result.fine.p95 }) }
+            : { label: S('fineTiles'), value: '—', hint: S('coarseOnly'), tone: 'warn' },
         ]
     stats.push(
-      { label: 'Candidates', value: candidates.value.length, tone: candidates.value.length ? undefined : 'bad' },
       {
-        label: 'Block covered',
+        label: S('candidates'),
+        value: candidates.value.length,
+        tone: candidates.value.length ? undefined : 'bad',
+      },
+      {
+        label: S('covered'),
         value: `${cover.cells}/${cover.of}`,
-        unit: 'cells',
-        hint: `hull ${pct(cover.hull)} %`,
+        unit: S('cells'),
+        hint: S('hull', { pct: pct(cover.hull) }),
         tone: cover.cells < 4 ? 'warn' : undefined,
       },
     )
+    const N = (key, params) => msg(`findGcps.note.${key}`, params)
     const notes = []
-    if (area.source) notes.push(`Searched around ${area.source}.`)
-    if (!result.terrain && !result.refined && ortho.cog) notes.push('No fine tile aligned.')
-    if (stable) notes.push(`${stable.rejected} matches off the stable ground of "${stable.name}" left out.`)
-    if (stable?.kept)
-      notes.push(
-        `${stable.kept} candidates off the stable ground kept, in parts of the block with none on it: check them for change since the reference.`,
-      )
-    if (!candidates.value.length)
-      notes.push('No nearby sparse tracks were suitable; try another reference band or mark control manually.')
-    else if (coverage.gaps.length)
-      notes.push(
-        `No candidate in ${coverage.gaps.length} of the block's ${coverage.parts} parts: the block may tilt or bend there. Mark GCPs there by hand.`,
-      )
-    if (coverage.widened)
-      notes.push(`${coverage.widened} candidates come from a second, wider search in parts the first left empty.`)
+    if (area.source) notes.push(N('searched', { source: plan.value.source ?? 'gps', name: plan.value.set?.name ?? '' }))
+    if (!result.terrain && !result.refined && ortho.cog) notes.push(N('noFine'))
+    if (stable) notes.push(N('offStable', { n: stable.rejected, name: stable.name }))
+    if (stable?.kept) notes.push(N('keptOff', { n: stable.kept }))
+    if (!candidates.value.length) notes.push(N('none'))
+    else if (coverage.gaps.length) notes.push(N('gaps', { n: coverage.gaps.length, parts: coverage.parts }))
+    if (coverage.widened) notes.push(N('widened', { n: coverage.widened }))
     summary.value = { tiles: stats, notes }
   } catch (err) {
     if (token === generation) error.value = err.message
@@ -277,7 +290,7 @@ async function fillHeights() {
       c.verticalDatum = hit.datum
       filled++
     }
-    message.value = `Filled ${filled} ${filled === 1 ? 'height' : 'heights'}. Points outside the DEM, on nodata, or without declared DEM accuracy were left unchanged.`
+    message.value = msg('findGcps.filled', { n: filled })
   } catch (err) {
     if (token === generation) error.value = err.message
   } finally {
@@ -301,7 +314,7 @@ async function add() {
       { rememberDefaults: false },
     )
     if (token !== generation) return
-    message.value = `Added ${count} ${count === 1 ? 'point' : 'points'}. Checkpoints are excluded from fitting; incomplete control points still need elevation and accuracy before use.`
+    message.value = msg('findGcps.added', { n: count })
     candidates.value = []
     preview.value = null
     summary.value = null
@@ -334,7 +347,7 @@ const numbers = computed(() =>
   checkNumberFields(
     { candidateLimit: candidateLimit.value },
     {
-      candidateLimit: { label: 'Candidates', min: 4, max: 300, integer: true },
+      candidateLimit: { label: { key: 'findGcps.candidates' }, min: 4, max: 300, integer: true },
     },
   ),
 )
@@ -383,20 +396,26 @@ const areaUnknown = computed(() => matcher.value !== 'terrain' && !plan.value.so
 const offerFootprints = computed(
   () => matcher.value !== 'terrain' && plan.value.poses > 0 && [null, 'gps'].includes(plan.value.source),
 )
-const ROLES = [
-  { id: 'control', label: 'Control point' },
-  { id: 'check', label: 'Checkpoint' },
-]
-const COLUMNS = [
+const ROLES = computed(() => [
+  { id: 'control', label: t('findGcps.role.control') },
+  { id: 'check', label: t('findGcps.role.check') },
+])
+const C = (key) => t(`findGcps.column.${key}`)
+const blank = (v) => v == null || v === ''
+const COLUMNS = computed(() => [
   { key: 'selected', label: '', sortable: false },
   { key: 'n', label: '#', align: 'right' },
-  { key: 'confidence', label: 'Confidence', align: 'right', format: (v) => `${(100 * v).toFixed(0)} %` },
-  { key: 'residual', label: 'Residual (px)', align: 'right', format: (v) => v.toFixed(2) },
-  { key: 'accuracyX', label: 'σ XY', align: 'right', format: (v) => (v == null || v === '' ? '—' : String(v)) },
-  { key: 'photos', label: 'Photos', align: 'right' },
-  { key: 'role', label: 'Role', format: (v) => (v === 'check' ? 'Checkpoint' : 'Control') },
-  { key: 'z', label: 'Height', align: 'right', format: (v) => (v == null || v === '' ? '—' : Number(v).toFixed(2)) },
-]
+  { key: 'confidence', label: C('confidence'), align: 'right', format: (v) => `${num(Math.round(100 * v))} %` },
+  { key: 'residual', label: C('residual'), align: 'right', format: (v) => num(v, 2) },
+  { key: 'accuracyX', label: C('sigmaXY'), align: 'right', format: (v) => (blank(v) ? '—' : num(Number(v), 3, 0)) },
+  { key: 'photos', label: C('photos'), align: 'right' },
+  {
+    key: 'role',
+    label: C('role'),
+    format: (v) => (v === 'check' ? t('findGcps.role.check') : t('findGcps.role.controlShort')),
+  },
+  { key: 'z', label: C('height'), align: 'right', format: (v) => (blank(v) ? '—' : num(Number(v), 2)) },
+])
 const rows = computed(() =>
   candidates.value.map((c, i) => ({
     id: i,
@@ -414,86 +433,84 @@ const rowClass = (row) => ({ 'fg-active': row.id === activeIndex.value })
 // Heights and accuracies are in the project CRS's unit (feet in a US-feet CRS).
 const unit = computed(() => {
   const crs = projects.currentCrs
-  return crs && crs !== 'local' && !isGeographic(crs) ? linearCrsUnit(crs) : 'project units'
+  return crs && crs !== 'local' && !isGeographic(crs) ? linearCrsUnit(crs) : t('findGcps.projectUnits')
 })
-const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 })
+// Why Find candidates is off, in the order the user has to fix it.
+const findReason = computed(() =>
+  canFind.value
+    ? null
+    : busy.value
+      ? t('findGcps.wait')
+      : notReady.value ||
+        (matcher.value === 'terrain' && !demId.value
+          ? t('findGcps.chooseDemToFit')
+          : !numbers.value.valid
+            ? t('common.invalidNumbers', { fields: numbers.value.invalid.map((x) => x.label) })
+            : null),
+)
 </script>
 
 <template>
-  <ModalShell title="Find GCPs" width="880px" @close="emit('close')">
-    <p class="fg-intro">
-      Match the orthophoto to a georeferenced reference, then review the sparse tracks found next to the matches. Only
-      the candidates you select are added as control.
-    </p>
+  <ModalShell :title="t('findGcps.title')" width="880px" @close="emit('close')">
+    <p class="fg-intro">{{ t('findGcps.intro') }}</p>
     <WarnBox v-if="notReady">{{ notReady }}</WarnBox>
 
-    <SettingsGroup title="Source">
-      <SettingsField label="Reference orthophoto" label-for="fg-ref">
+    <SettingsGroup :title="t('common.source')">
+      <SettingsField :label="t('findGcps.reference.label')" label-for="fg-ref">
         <div class="fg-ref">
           <select
             id="fg-ref"
             v-model="selectedReferenceId"
             class="field-select"
             :disabled="busy"
-            :title="busy ? 'Wait for Find GCPs to finish' : null"
+            :title="busy ? t('findGcps.wait') : null"
           >
-            <option value="" disabled :title="'Choose a reference from the list'">Select a reference</option>
+            <option value="" disabled :title="t('findGcps.reference.choose')">
+              {{ t('findGcps.reference.select') }}
+            </option>
             <option v-for="r in referenceOrthos" :key="r.id" :value="r.id">{{ r.name }}</option>
           </select>
           <button
             class="btn"
             :disabled="busy || matcher === 'terrain'"
-            :title="
-              busy
-                ? 'Wait for Find GCPs to finish'
-                : matcher === 'terrain'
-                  ? 'Terrain matching uses a reference DEM, not an image'
-                  : null
-            "
+            :title="busy ? t('findGcps.wait') : matcher === 'terrain' ? t('findGcps.terrainNoImage') : null"
             @click="s2Open = true"
           >
-            Sentinel-2…
+            {{ t('findGcps.reference.sentinel2') }}
           </button>
         </div>
-        <template #hint
-          >A georeferenced raster of the same ground: an imported satellite image or older orthophoto, or a Sentinel-2
-          image of the search area fetched online.</template
-        >
+        <template #hint>{{ t('findGcps.reference.hint') }}</template>
       </SettingsField>
       <SettingsField label-for="fg-area">
-        <template #label><FieldHelp op="georeferencing" param="searchArea">Search area</FieldHelp></template>
+        <template #label
+          ><FieldHelp op="georeferencing" param="searchArea">{{ t('findGcps.searchArea') }}</FieldHelp></template
+        >
         <select
           id="fg-area"
           v-model="searchSetId"
           class="field-select"
           :disabled="busy || matcher === 'terrain'"
-          :title="
-            busy
-              ? 'Wait for Find GCPs to finish'
-              : matcher === 'terrain'
-                ? 'Terrain matching uses a reference DEM, not an image'
-                : null
-          "
+          :title="busy ? t('findGcps.wait') : matcher === 'terrain' ? t('findGcps.terrainNoImage') : null"
         >
-          <option value="">Auto</option>
+          <option value="">{{ t('common.auto') }}</option>
           <option v-for="s in stableLayers" :key="s.id" :value="s.id">{{ s.name }}</option>
         </select>
         <template v-if="!areaUnknown" #hint
-          >{{ effects.area }}
+          >{{ tx(effects.area) }}
           <button
             v-if="offerFootprints"
             class="link-btn fg-footprints"
             :disabled="busy"
-            :title="busy ? 'Wait for Find GCPs to finish' : null"
+            :title="busy ? t('findGcps.wait') : null"
             @click="emit('compute-footprints')"
           >
-            Compute footprints…
+            {{ t('findGcps.computeFootprints') }}
           </button>
           <button
             v-if="matcher !== 'terrain'"
             class="link-btn fg-footprints"
             :disabled="busy"
-            :title="busy ? 'Wait for Find GCPs to finish' : null"
+            :title="busy ? t('findGcps.wait') : null"
             @click="openAreaMap"
           >
             {{ t('areaMap.open') }}
@@ -501,20 +518,20 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
         >
       </SettingsField>
       <WarnBox v-if="areaUnknown"
-        >{{ effects.area }}
+        >{{ tx(effects.area) }}
         <button
           v-if="offerFootprints"
           class="link-btn fg-footprints"
           :disabled="busy"
-          :title="busy ? 'Wait for Find GCPs to finish' : null"
+          :title="busy ? t('findGcps.wait') : null"
           @click="emit('compute-footprints')"
         >
-          Compute footprints…
+          {{ t('findGcps.computeFootprints') }}
         </button>
         <button
           class="link-btn fg-footprints"
           :disabled="busy"
-          :title="busy ? 'Wait for Find GCPs to finish' : null"
+          :title="busy ? t('findGcps.wait') : null"
           @click="openAreaMap"
         >
           {{ t('areaMap.open') }}
@@ -522,51 +539,55 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
       >
     </SettingsGroup>
 
-    <SettingsStep step="1" title="Match" :effect="effects.match">
+    <SettingsStep step="1" :title="t('findGcps.step.match')" :effect="effects.match">
       <SettingsField label-for="fg-matcher">
-        <template #label><FieldHelp op="georeferencing" param="coarseMatcher">Coarse matcher</FieldHelp></template>
+        <template #label
+          ><FieldHelp op="georeferencing" param="coarseMatcher">{{ t('findGcps.matcher.label') }}</FieldHelp></template
+        >
         <select
           id="fg-matcher"
           v-model="matcher"
           class="field-select"
           :disabled="busy"
-          :title="busy ? 'Wait for Find GCPs to finish' : null"
+          :title="busy ? t('findGcps.wait') : null"
         >
-          <option value="auto">Auto (SuperPoint if installed, else DISK)</option>
-          <option value="disk">DISK + LightGlue</option>
-          <option value="superpoint">SuperPoint + LightGlue</option>
-          <option value="sift">SIFT</option>
-          <option value="terrain">Terrain (reference DEM, ICP)</option>
+          <option value="auto">{{ t('findGcps.matcher.auto') }}</option>
+          <option value="disk">{{ t('findGcps.matcher.disk') }}</option>
+          <option value="superpoint">{{ t('findGcps.matcher.superpoint') }}</option>
+          <option value="sift">{{ t('findGcps.matcher.sift') }}</option>
+          <option value="terrain">{{ t('findGcps.matcher.terrain') }}</option>
         </select>
       </SettingsField>
-      <SettingsField v-if="matcher === 'terrain'" label="Reference DEM" label-for="fg-dem-fit">
+      <SettingsField v-if="matcher === 'terrain'" :label="t('findGcps.referenceDem')" label-for="fg-dem-fit">
         <select
           id="fg-dem-fit"
           v-model="demId"
           class="field-select"
           :disabled="busy"
-          :title="busy ? 'Wait for Find GCPs to finish' : null"
+          :title="busy ? t('findGcps.wait') : null"
         >
-          <option value="">Choose DEM</option>
+          <option value="">{{ t('findGcps.chooseDem') }}</option>
           <option v-for="r in dems" :key="r.id" :value="r.id">{{ r.name }}</option>
         </select>
       </SettingsField>
       <SettingsField v-else-if="bandCount > 1" label-for="fg-band">
-        <template #label><FieldHelp op="georeferencing" param="referenceBand">Reference band</FieldHelp></template>
+        <template #label
+          ><FieldHelp op="georeferencing" param="referenceBand">{{ t('findGcps.band.label') }}</FieldHelp></template
+        >
         <select
           id="fg-band"
           v-model="band"
           class="field-select"
           :disabled="busy"
-          :title="busy ? 'Wait for Find GCPs to finish' : null"
+          :title="busy ? t('findGcps.wait') : null"
         >
-          <option v-if="bandCount >= 3" value="rgb">Mean of bands 1–3 (RGB)</option>
-          <option v-for="b in bandCount" :key="b" :value="b">Band {{ b }}</option>
+          <option v-if="bandCount >= 3" value="rgb">{{ t('findGcps.band.rgb') }}</option>
+          <option v-for="b in bandCount" :key="b" :value="b">{{ t('findGcps.band.n', { n: b }) }}</option>
         </select>
       </SettingsField>
     </SettingsStep>
 
-    <SettingsStep step="2" title="Pick candidates" :effect="effects.pick">
+    <SettingsStep step="2" :title="t('findGcps.step.pick')" :effect="effects.pick">
       <div class="fg-row">
         <SettingsField label-for="fg-n">
           <template #label
@@ -575,7 +596,7 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
               param="candidates"
               :value="candidateLimit"
               :default-value="FIND_GCPS_DEFAULTS.candidates"
-              >Candidates</FieldHelp
+              >{{ t('findGcps.candidates') }}</FieldHelp
             ></template
           >
           <input
@@ -588,39 +609,40 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
             max="300"
             step="1"
             :disabled="busy"
-            :title="busy ? 'Wait for Find GCPs to finish' : null"
+            :title="busy ? t('findGcps.wait') : null"
           />
         </SettingsField>
         <SettingsField label-for="fg-stable">
-          <template #label><FieldHelp op="georeferencing" param="stableArea">Stable ground</FieldHelp></template>
+          <template #label
+            ><FieldHelp op="georeferencing" param="stableArea">{{ t('findGcps.stable.label') }}</FieldHelp></template
+          >
           <select
             id="fg-stable"
             v-model="stableSetId"
             class="field-select"
             :disabled="busy"
-            :title="busy ? 'Wait for Find GCPs to finish' : null"
+            :title="busy ? t('findGcps.wait') : null"
           >
-            <option value="">Anywhere</option>
+            <option value="">{{ t('findGcps.stable.anywhere') }}</option>
             <option v-for="s in stableLayers" :key="s.id" :value="s.id">{{ s.name }}</option>
           </select>
         </SettingsField>
       </div>
     </SettingsStep>
 
-    <SettingsStep step="3" title="Review" :effect="effects.review" :inactive="!candidates.length">
+    <SettingsStep step="3" :title="t('findGcps.step.review')" :effect="effects.review" :inactive="!candidates.length">
       <p v-if="busy" class="fg-status" role="status">
-        <span class="fg-spinner busy-motion" aria-hidden="true"></span>Matching the reference… Closing this dialog
-        discards the results.
+        <span class="fg-spinner busy-motion" aria-hidden="true"></span>{{ t('findGcps.busy') }}
       </p>
       <p v-if="error" class="fg-error" role="alert">{{ error }}</p>
       <template v-if="summary">
-        <StatTiles :tiles="summary.tiles" />
-        <p v-if="summary.notes.length" class="fg-notes">{{ summary.notes.join(' ') }}</p>
+        <StatTiles :tiles="tiles" />
+        <p v-if="summary.notes.length" class="fg-notes">{{ summary.notes.map(tx).join(' ') }}</p>
       </template>
 
       <div v-if="preview && candidates.length" class="fg-pair fg-overview">
         <figure>
-          <figcaption>Project orthophoto</figcaption>
+          <figcaption>{{ t('findGcps.projectOrtho') }}</figcaption>
           <svg :viewBox="`0 0 ${preview.localWidth} ${preview.localHeight}`">
             <image
               :href="preview.localUrl"
@@ -642,7 +664,7 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
           </svg>
         </figure>
         <figure>
-          <figcaption>Reference</figcaption>
+          <figcaption>{{ t('findGcps.referenceCaption') }}</figcaption>
           <svg :viewBox="overviewBox(preview.reference)">
             <image
               :href="preview.reference.url"
@@ -671,21 +693,16 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
 
       <template v-if="candidates.length">
         <div class="fg-toolbar">
-          <button
-            class="link-btn"
-            :disabled="busy"
-            :title="busy ? 'Wait for Find GCPs to finish' : null"
-            @click="selectConfident"
-          >
-            Select confidence ≥ 50 %
+          <button class="link-btn" :disabled="busy" :title="busy ? t('findGcps.wait') : null" @click="selectConfident">
+            {{ t('findGcps.selectConfident') }}
           </button>
           <button
             class="link-btn"
             :disabled="busy || !reviewed.length"
-            :title="busy ? 'Wait for Find GCPs to finish' : reviewed.length ? null : 'No candidates are selected'"
+            :title="busy ? t('findGcps.wait') : reviewed.length ? null : t('findGcps.noneSelected')"
             @click="selectNone"
           >
-            Select none
+            {{ t('findGcps.selectNone') }}
           </button>
         </div>
         <DataTable
@@ -700,9 +717,9 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
               v-model="candidates[row.id].selected"
               type="checkbox"
               class="checkbox"
-              :aria-label="`Select candidate ${row.n}`"
+              :aria-label="t('findGcps.selectRow', { n: row.n })"
               :disabled="busy"
-              :title="busy ? 'Wait for Find GCPs to finish' : null"
+              :title="busy ? t('findGcps.wait') : null"
               @click.stop
             />
           </template>
@@ -714,34 +731,38 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
           <button
             class="btn fg-nav"
             :disabled="busy"
-            :title="busy ? 'Wait for Find GCPs to finish' : null"
-            aria-label="Previous candidate"
+            :title="busy ? t('findGcps.wait') : null"
+            :aria-label="t('findGcps.previous')"
             @click="step(-1)"
           >
             ‹
           </button>
           <div class="fg-review-title">
-            <strong>Candidate {{ activeIndex + 1 }}</strong>
-            <span>
-              {{ (100 * active.confidence).toFixed(0) }} % confidence · E {{ fmtXY(active.x) }} · N
-              {{ fmtXY(active.y) }} ({{ projects.currentCrs }})</span
-            >
+            <strong>{{ t('findGcps.candidate', { n: activeIndex + 1 }) }}</strong>
+            <span>{{
+              t('findGcps.where', {
+                confidence: Math.round(100 * active.confidence),
+                x: active.x,
+                y: active.y,
+                crs: projects.currentCrs,
+              })
+            }}</span>
           </div>
-          <label class="checkbox-row" :title="busy ? 'Wait for Find GCPs to finish' : null"
+          <label class="checkbox-row" :title="busy ? t('findGcps.wait') : null"
             ><input
               v-model="active.selected"
               type="checkbox"
               class="checkbox"
               :disabled="busy"
-              :title="busy ? 'Wait for Find GCPs to finish' : null"
+              :title="busy ? t('findGcps.wait') : null"
             />
-            Selected</label
+            {{ t('findGcps.selected') }}</label
           >
           <button
             class="btn fg-nav"
             :disabled="busy"
-            :title="busy ? 'Wait for Find GCPs to finish' : null"
-            aria-label="Next candidate"
+            :title="busy ? t('findGcps.wait') : null"
+            :aria-label="t('findGcps.next')"
             @click="step(1)"
           >
             ›
@@ -749,8 +770,8 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
         </header>
         <div class="fg-pair">
           <figure v-for="side in ['local', 'reference']" :key="side">
-            <figcaption>{{ side === 'local' ? 'Project close-up' : 'Reference close-up' }}</figcaption>
-            <svg :viewBox="closeup(active[side], k(side))" aria-label="Candidate close-up">
+            <figcaption>{{ t(`findGcps.closeup.${side}`) }}</figcaption>
+            <svg :viewBox="closeup(active[side], k(side))" :aria-label="t('findGcps.closeup.aria')">
               <image
                 :href="closeupImage(side).url"
                 v-bind="{
@@ -778,30 +799,29 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
             <figcaption :title="photo.imageName">{{ photo.imageName }}</figcaption>
           </figure>
         </div>
-        <p class="field-hint">
-          Accept only a candidate that shows the same stable feature in both close-ups: change since the reference and
-          relief make false matches. σ XY comes from the reference's pixel size; edit it if you know better.
-        </p>
-        <fieldset class="fg-fields" :disabled="busy" :title="busy ? 'Wait for Find GCPs to finish' : null">
+        <p class="field-hint">{{ t('findGcps.acceptHint') }}</p>
+        <fieldset class="fg-fields" :disabled="busy" :title="busy ? t('findGcps.wait') : null">
           <SettingsField>
-            <template #label><FieldHelp op="georeferencing" param="role">Role</FieldHelp></template>
+            <template #label
+              ><FieldHelp op="georeferencing" param="role">{{ t('findGcps.role.label') }}</FieldHelp></template
+            >
             <SegmentedControl v-model="active.role" :options="ROLES" />
           </SettingsField>
           <div class="fg-row">
-            <SettingsField label="Height" label-for="fg-z" :unit="unit">
+            <SettingsField :label="t('findGcps.height')" label-for="fg-z" :unit="unit">
               <input
                 id="fg-z"
                 v-model.number="active.z"
                 class="field-input"
                 type="number"
                 step="any"
-                placeholder="Unknown"
+                :placeholder="t('findGcps.unknown')"
               />
             </SettingsField>
             <SettingsField
               v-for="axis in ['X', 'Y', 'Z']"
               :key="axis"
-              :label="`σ ${axis} (1σ)`"
+              :label="t('findGcps.sigma', { axis })"
               :label-for="`fg-s${axis}`"
               :unit="unit"
             >
@@ -812,28 +832,33 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
                 type="number"
                 min="0"
                 step="any"
-                placeholder="Unknown"
+                :placeholder="t('findGcps.unknown')"
               />
             </SettingsField>
-            <SettingsField label="Vertical datum" label-for="fg-datum">
-              <input id="fg-datum" v-model="active.verticalDatum" class="field-input" placeholder="Unknown" />
+            <SettingsField :label="t('findGcps.verticalDatum')" label-for="fg-datum">
+              <input
+                id="fg-datum"
+                v-model="active.verticalDatum"
+                class="field-input"
+                :placeholder="t('findGcps.unknown')"
+              />
             </SettingsField>
           </div>
         </fieldset>
       </section>
     </SettingsStep>
 
-    <SettingsStep step="4" title="Heights" :effect="effects.heights" :inactive="!candidates.length">
+    <SettingsStep step="4" :title="t('findGcps.step.heights')" :effect="effects.heights" :inactive="!candidates.length">
       <div v-if="candidates.length" class="fg-row fg-fill">
-        <SettingsField label="Reference DEM" label-for="fg-dem">
+        <SettingsField :label="t('findGcps.referenceDem')" label-for="fg-dem">
           <select
             id="fg-dem"
             v-model="demId"
             class="field-select"
             :disabled="busy"
-            :title="busy ? 'Wait for Find GCPs to finish' : null"
+            :title="busy ? t('findGcps.wait') : null"
           >
-            <option value="">Choose DEM</option>
+            <option value="">{{ t('findGcps.chooseDem') }}</option>
             <option v-for="r in dems" :key="r.id" :value="r.id">{{ r.name }}</option>
           </select>
         </SettingsField>
@@ -842,24 +867,22 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
           :disabled="busy || !demId || !reviewed.length"
           :title="
             busy
-              ? 'Wait for Find GCPs to finish'
+              ? t('findGcps.wait')
               : !demId
-                ? 'Choose a DEM first'
+                ? t('findGcps.chooseDemFirst')
                 : reviewed.length
                   ? null
-                  : 'Select candidates in the table first'
+                  : t('findGcps.selectFirst')
           "
           @click="fillHeights"
         >
-          Fill selected heights
+          {{ t('findGcps.fill') }}
         </button>
       </div>
     </SettingsStep>
 
-    <p v-if="message" class="fg-message" role="status">{{ message }}</p>
-    <p v-if="invalid" class="fg-error" role="alert">
-      Enter a finite height and positive accuracies, or leave unknown values blank.
-    </p>
+    <p v-if="message" class="fg-message" role="status">{{ tx(message) }}</p>
+    <p v-if="invalid" class="fg-error" role="alert">{{ t('findGcps.invalid') }}</p>
 
     <Teleport to="body">
       <Sentinel2Modal
@@ -878,15 +901,15 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
     </Teleport>
 
     <template #footer>
-      <button class="btn" @click="emit('close')">Close</button>
+      <button class="btn" @click="emit('close')">{{ t('common.close') }}</button>
       <button
         class="btn"
         :class="{ 'btn-primary': !candidates.length }"
         :disabled="!canFind"
-        :title="numbers.reason"
+        :title="findReason"
         @click="find"
       >
-        {{ candidates.length ? 'Find again' : 'Find candidates' }}
+        {{ candidates.length ? t('findGcps.findAgain') : t('findGcps.find') }}
       </button>
       <button
         v-if="candidates.length"
@@ -894,16 +917,16 @@ const fmtXY = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 3, maxim
         :disabled="busy || !reviewed.length || invalid"
         :title="
           busy
-            ? 'Wait for Find GCPs to finish'
+            ? t('findGcps.wait')
             : !reviewed.length
-              ? 'Select candidates in the table first'
+              ? t('findGcps.selectFirst')
               : invalid
-                ? 'A selected candidate has an invalid height or accuracy: correct it in the table'
+                ? t('findGcps.invalidTitle')
                 : null
         "
         @click="add"
       >
-        Add {{ reviewed.length }} {{ reviewed.length === 1 ? 'candidate' : 'candidates' }}
+        {{ t('findGcps.add', { n: reviewed.length }) }}
       </button>
     </template>
   </ModalShell>

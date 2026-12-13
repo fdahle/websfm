@@ -2,14 +2,10 @@
 // reference coarse to fine (or fit the sparse cloud to a reference DEM), keep sparse
 // tracks near the matches spread over the block, then review them and fill their
 // heights (composables/useFindGcps.js, core/sfm/referenceGcps.js).
-import { fmtCount, plural } from './format.js'
+import { msg } from '../i18n/msg.js'
 
-const MATCHERS = {
-  auto: 'DISK + LightGlue (SuperPoint + LightGlue when its weights are installed)',
-  disk: 'DISK + LightGlue',
-  superpoint: 'SuperPoint + LightGlue',
-  sift: 'SIFT',
-}
+const E = (key, params) => msg(`findGcps.effect.${key}`, params)
+const MATCHERS = ['auto', 'disk', 'superpoint', 'sift']
 
 // s: { matcher, band ('rgb' | 1-based index), candidates (the limit) }
 // project: { referenceName, bandCount, demName, sparsePoints, stableName,
@@ -30,50 +26,42 @@ export function findGcpsEffects(
   } = {},
 ) {
   const terrain = s.matcher === 'terrain'
-  const where = terrain
-    ? "Terrain starts from the orthophoto's georeference, GPS or vertical photos' footprints; the search area is not used."
-    : searchAreaLine(area)
+  const where = terrain ? E('terrainArea') : searchAreaLine(area)
   let match
-  if (terrain)
-    match = demName
-      ? `The sparse cloud's ${fmtCount(sparsePoints)} points are fitted to "${demName}" by ICP with scale, in four ` +
-        `passes from 600 m to 60 m, starting from the orthophoto's georeference, GPS or vertical photos' footprints.`
-      : `Choose the reference DEM to fit the sparse cloud's ${fmtCount(sparsePoints)} points to.`
-  else if (!referenceName) match = 'Choose a reference orthophoto to match the orthophoto to.'
-  else {
-    const band = bandCount < 2 ? '' : s.band === 'rgb' ? ' (mean of bands 1–3)' : ` (band ${s.band})`
-    const coarse = s.matcher === 'sift' ? 'a 1,536-pixel look at both' : 'both at the same ground resolution'
-    match =
-      `${MATCHERS[s.matcher] ?? s.matcher} matches the orthophoto to "${referenceName}"${band}: first ${coarse}, ` +
-      `then up to 6 × 6 tiles at the coarser of the two resolutions.`
-  }
+  if (terrain) match = demName ? E('terrain', { n: sparsePoints, dem: demName }) : E('chooseDem', { n: sparsePoints })
+  else if (!referenceName) match = E('chooseReference')
+  else
+    match = E('match', {
+      matcher: MATCHERS.includes(s.matcher) ? E(`matcher.${s.matcher}`) : s.matcher,
+      reference: referenceName,
+      band: bandCount < 2 ? '' : s.band === 'rgb' ? E('bandMean') : E('band', { n: s.band }),
+      sift: s.matcher === 'sift' ? 'yes' : 'no',
+    })
 
   const g = Math.max(1, Math.round(Math.sqrt(s.candidates || 1)))
-  const pick =
-    `Up to ${plural(s.candidates || 0, 'sparse track')} seen in two or more photos, ` +
-    (terrain ? "each within three times the fit's RMS of the DEM" : 'each next to a verified match') +
-    `, spread over a ${g} × ${g} grid of the block` +
-    (stableName ? `; only inside the ${plural(stablePolygons, 'polygon')} of "${stableName}".` : '; anywhere.')
+  const pick = E('pick', {
+    n: s.candidates || 0,
+    terrain: terrain ? 'yes' : 'no',
+    g,
+    stable: stableName ? E('pickStable', { n: stablePolygons, name: stableName }) : E('pickAnywhere'),
+  })
 
   let review, heights
   if (!found) {
-    review = 'Find candidates first; they are listed here to check one by one.'
-    heights = 'After review, fill the selected candidates’ heights from a reference DEM or type them in.'
+    review = E('reviewFirst')
+    heights = E('heightsFirst')
   } else if (!found.total) {
-    review = 'No candidates were found.'
-    heights = 'No candidates to fill.'
+    review = E('noneFound')
+    heights = E('noneToFill')
   } else {
-    review =
-      `${fmtCount(found.selected)} of ${plural(found.total, 'candidate')} selected: ` +
-      `${fmtCount(found.control)} control, ${plural(found.check, 'checkpoint')}. Only selected rows are added.`
+    review = E('review', { selected: found.selected, total: found.total, control: found.control, check: found.check })
     heights = !found.selected
-      ? 'Select candidates to fill their heights.'
+      ? E('selectToFill')
       : !found.withoutZ
         ? found.selected === 1
-          ? 'The selected candidate has a height.'
-          : `All ${fmtCount(found.selected)} selected have a height.`
-        : `${fmtCount(found.withoutZ)} of the ${fmtCount(found.selected)} selected have no height; ` +
-          `without one a candidate cannot constrain the adjustment.`
+          ? E('oneHasHeight')
+          : E('allHaveHeight', { n: found.selected })
+        : E('someLack', { without: found.withoutZ, selected: found.selected })
   }
   return { area: where, match, pick, review, heights }
 }
@@ -82,18 +70,13 @@ export function findGcpsEffects(
 function searchAreaLine({ source = null, name = '', polygons = 0, footprintImages = 0, gpsImages = 0, poses = 0 }) {
   switch (source) {
     case 'manual':
-      return `The reference is searched within the ${plural(polygons, 'polygon')} of "${name}", padded by a quarter.`
+      return E('area.manual', { n: polygons, name })
     case 'ortho':
-      return "The reference is searched around the georeferenced orthophoto's footprint."
+      return E('area.ortho')
     case 'footprints':
-      return `The reference is searched around the footprints of ${plural(footprintImages, 'photo')}, padded by a quarter.`
+      return E('area.footprints', { n: footprintImages })
     case 'gps':
-      return (
-        `The reference is searched around the GPS positions of ${plural(gpsImages, 'photo')}, padded by half their ` +
-        "spread. The photos' footprints would give a tighter area, and the matcher their rotation."
-      )
+      return E('area.gps', { n: gpsImages })
   }
-  return poses
-    ? `Nothing yet says where the photos are, so the whole reference is searched. Compute the footprints from the ${plural(poses, 'camera pose')}, or mark the area on a map.`
-    : 'Nothing says where the photos are, so the whole reference is searched. Mark the area on a map, or import a polygon layer (GeoJSON) around them and choose it as the search area.'
+  return poses ? E('area.poses', { n: poses }) : E('area.nothing')
 }

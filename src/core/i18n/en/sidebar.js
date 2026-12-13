@@ -196,6 +196,28 @@ export default {
     },
   },
   // The sparse models' section.
+  gcps: {
+    title: 'Control & Markers',
+    collapse: 'Collapse',
+    expand: 'Expand',
+    badge: { control: 'CTL', check: 'CHK', marker: 'MRK' },
+    badgeTip: {
+      control: 'Control point — constrains georeferencing',
+      check: 'Checkpoint — excluded from adjustment',
+      marker: 'Marker — a scale-bar endpoint with no surveyed position; never constrains the solve',
+    },
+    needsTwo: 'Needs ≥2 marked images to be usable',
+    observations: '{n, plural, one {# observation} other {# observations}}',
+    model: 'Model {axis}',
+    notTriangulated: 'Not triangulated — needs ≥2 marks in registered images',
+    marked: 'Marked images ({n, number})',
+    open: 'Open {name}',
+    notLoaded: '{name} — not loaded yet; add this image to enable its link',
+    noMarks: 'Right-click a position in an image tab to mark this point.',
+    empty: 'No points — right-click in an image tab to add one, or import a control-point file',
+    showInfo: 'Show information',
+    remove: 'Remove point',
+  },
   reconstruction: { title: 'Reconstruction', running: 'Reconstructing…', empty: 'No sparse model yet' },
   // The matches' section (sidebar/MatchesSection.vue).
   matches: {

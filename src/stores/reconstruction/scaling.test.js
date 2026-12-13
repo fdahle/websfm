@@ -5,6 +5,7 @@ import { ref, computed } from 'vue'
 
 import initRecon from '../../wasm/reconstruction/reconstruction.js'
 import { createScaling } from './scaling.js'
+import { render } from '../../core/i18n/index.js'
 
 beforeAll(async () => {
   const wasmUrl = new URL('../../wasm/reconstruction/reconstruction_bg.wasm', import.meta.url)
@@ -117,7 +118,7 @@ describe('createScaling · measuring', () => {
     })
     const rows = await h.measureBars()
     expect(rows).toHaveLength(4) // nothing dropped
-    expect(rows.map((r) => r.reason)).toEqual([
+    expect(rows.map((r) => render(r.reason))).toEqual([
       'endpoint missing',
       'both endpoints are the same point',
       'distance must be > 0',
@@ -130,7 +131,7 @@ describe('createScaling · measuring', () => {
     const h = harness({ bars: [bar()], gcps: [noLongerMarker, M2] })
     const [row] = await h.measureBars()
     expect(row.modelDistance).toBeNull()
-    expect(row.reason).toContain('no longer a marker')
+    expect(render(row.reason)).toContain('no longer a marker')
   })
 
   it('refuses a disabled marker endpoint', async () => {
@@ -138,7 +139,7 @@ describe('createScaling · measuring', () => {
     const h = harness({ bars: [bar()], gcps: [M1, disabled] })
     const [row] = await h.measureBars()
     expect(row.modelDistance).toBeNull()
-    expect(row.reason).toContain('disabled')
+    expect(render(row.reason)).toContain('disabled')
   })
 })
 
