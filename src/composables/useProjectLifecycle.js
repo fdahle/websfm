@@ -34,6 +34,7 @@ import { preloadDialogSettings } from './useDialogSettings.js'
 import { releaseIdleWorkers } from '../workers/computeClient.js'
 import { startupChoice } from '../core/startupMemory.js'
 import { render } from '../core/i18n/index.js'
+import { t, tx, txError } from './useI18n.js'
 
 // Everything that opens, creates, switches, moves, saves or deletes a project,
 // lifted out of App.vue. Owns the blocking load overlay (`projectLoading` +
@@ -107,19 +108,22 @@ export function useProjectLifecycle({
   // "Unsaved changes" card), the user decides whether to go on and lose those changes.
   // → true to go on. It threw before, an unhandled rejection that silently stopped
   // the open, create or import.
+  // `action`: an id of toast.action (open, create, move …), as refuseWhileBusy takes.
   async function flushBeforeLeaving(action) {
     try {
       await flushProjectWork()
       return true
     } catch (err) {
-      const why = String(err?.message ?? err)
-      log(`${action}: the open project has changes that could not be saved (${why})`, 'warn', 'Project')
+      const label = render(msg(`toast.action.${action}`))
+      log(
+        `${label.charAt(0).toUpperCase()}${label.slice(1)}: the open project has changes that could not be saved (${err?.message ?? err})`,
+        'warn',
+        'Project',
+      )
       return confirmDialog({
-        title: 'Some changes were not saved',
-        message:
-          `${why}. ${action} anyway? The changes that failed to save are lost; ` +
-          'Cancel keeps this project open, so you can export it first (Other ▸ Export Project).',
-        confirmLabel: 'Continue',
+        title: t('ask.unsaved.title'),
+        message: t('ask.unsaved.message', { why: txError(err), action: tx(msg(`toast.action.${action}`)) }),
+        confirmLabel: t('ask.unsaved.confirm'),
       })
     }
   }
@@ -231,7 +235,7 @@ export function useProjectLifecycle({
   async function openProjectNow(id) {
     if (refuseWhileBusy('open')) return false
     const loadStarted = performance.now()
-    if (!(await flushBeforeLeaving('Open project'))) return false
+    if (!(await flushBeforeLeaving('open'))) return false
     // A folder-backed project has to be reachable before anything reads it: the
     // stored directory handle may need a permission grant (which needs a user
     // gesture) or may be dead. `openPlan` registers the root when it can and
@@ -379,7 +383,7 @@ export function useProjectLifecycle({
   async function handleCreateProject({ name, sceneType, crs, dirHandle = null }) {
     if (refuseWhileBusy('create')) return
     newProjectOpen.value = false
-    if (!(await flushBeforeLeaving('Create project'))) return
+    if (!(await flushBeforeLeaving('create'))) return
     return withLoadingOverlay(msg('loading.creating'), async () => {
       if (crs) await ensureProjection(crs).catch(() => {})
       if (!dirHandle) {
@@ -414,9 +418,9 @@ export function useProjectLifecycle({
         !res.ok &&
         res.needsConfirm &&
         (await confirmDialog({
-          title: 'Folder not empty',
-          message: `"${dirHandle.name}" is not empty. Create the project in it anyway?`,
-          confirmLabel: 'Create',
+          title: t('ask.folderNotEmpty.title'),
+          message: t('ask.folderNotEmpty.create', { name: dirHandle.name }),
+          confirmLabel: t('ask.folderNotEmpty.confirmCreate'),
         }))
       ) {
         try {
@@ -614,9 +618,9 @@ export function useProjectLifecycle({
       !res.ok &&
       res.needsConfirm &&
       (await confirmDialog({
-        title: 'Folder not empty',
-        message: `"${dirHandle.name}" is not empty. Move the project into it anyway?`,
-        confirmLabel: 'Move',
+        title: t('ask.folderNotEmpty.title'),
+        message: t('ask.folderNotEmpty.move', { name: dirHandle.name }),
+        confirmLabel: t('ask.folderNotEmpty.confirmMove'),
       }))
     ) {
       res = await attempt(true)
@@ -676,14 +680,10 @@ export function useProjectLifecycle({
     if (!verdict.offer) return
     bigImportAsked.add(id)
     const move = await confirmDialog({
-      title: 'Keep this project in a folder?',
-      message:
-        `With these ${pluralize(files.length, 'photo')}, the project holds ${formatBytes(verdict.totalBytes)} of photos, ` +
-        'and its keypoints, depth maps and products will take several times that. Browser storage may be limited or ' +
-        'cleared by the browser; a folder on your disk holds as much as the disk does. Move the project to a folder ' +
-        'first? The photos are then added there.',
-      confirmLabel: 'Choose a folder…',
-      cancelLabel: 'Keep in browser',
+      title: t('ask.bigImport.title'),
+      message: t('ask.bigImport.message', { n: files.length, size: formatBytes(verdict.totalBytes) }),
+      confirmLabel: t('ask.bigImport.confirm'),
+      cancelLabel: t('ask.bigImport.cancel'),
       danger: false,
     })
     if (!move) {
@@ -700,7 +700,7 @@ export function useProjectLifecycle({
   async function duplicateProjectById(id) {
     const entry = projects.value.find((p) => p.id === id)
     if (!entry || refuseWhileBusy('duplicate')) return
-    if (id === currentProjectId.value && !(await flushBeforeLeaving('Duplicate project'))) return
+    if (id === currentProjectId.value && !(await flushBeforeLeaving('duplicate'))) return
     const dirHandle = isFolderProject(entry) ? await pickDirectory() : null
     if (isFolderProject(entry) && !dirHandle) return
     const attempt = (confirmed) =>
@@ -714,9 +714,9 @@ export function useProjectLifecycle({
         !res.ok &&
         res.needsConfirm &&
         (await confirmDialog({
-          title: 'Folder not empty',
-          message: `"${dirHandle.name}" is not empty. Put the copy into it anyway?`,
-          confirmLabel: 'Duplicate',
+          title: t('ask.folderNotEmpty.title'),
+          message: t('ask.folderNotEmpty.duplicate', { name: dirHandle.name }),
+          confirmLabel: t('ask.folderNotEmpty.confirmDuplicate'),
         }))
       ) {
         res = await attempt(true)
@@ -748,14 +748,10 @@ export function useProjectLifecycle({
     const running = isBusy()
     for (;;) {
       const move = await confirmDialog({
-        title: 'Browser storage is full',
-        message: running
-          ? 'The browser has no room left for this project. Move it to a folder on your disk, ' +
-            'and the run continues there. If you stop, the run ends and has to start again.'
-          : 'The browser has no room left for this project, so the last changes could not be saved. ' +
-            'Move it to a folder on your disk, and they are saved there.',
-        confirmLabel: 'Choose a folder…',
-        cancelLabel: running ? 'Stop the run' : 'Not now',
+        title: t('ask.storageFull.title'),
+        message: t(running ? 'ask.storageFull.running' : 'ask.storageFull.idle'),
+        confirmLabel: t('ask.storageFull.confirm'),
+        cancelLabel: t(running ? 'ask.storageFull.stopRun' : 'ask.storageFull.notNow'),
         danger: false,
       })
       if (!move) {
@@ -795,14 +791,12 @@ export function useProjectLifecycle({
 
   async function moveCurrentProjectToBrowser(id = currentProjectId.value) {
     if (!id || refuseWhileBusy('move')) return
-    if (!(await flushBeforeLeaving('Move project'))) return
+    if (!(await flushBeforeLeaving('move'))) return
     if (
       !(await confirmDialog({
-        title: 'Move into browser storage?',
-        message:
-          'Copy this project into browser storage? The folder on disk is left in place, ' +
-          'and WebSfM will stop writing to it.',
-        confirmLabel: 'Copy',
+        title: t('ask.toBrowser.title'),
+        message: t('ask.toBrowser.message'),
+        confirmLabel: t('ask.toBrowser.confirm'),
       }))
     )
       return
@@ -849,12 +843,10 @@ export function useProjectLifecycle({
     if (!projectsStore.folderSupported) return false
     for (;;) {
       const where = await chooseDialog({
-        title: 'Open project file',
-        message:
-          `“${file.name}” (${formatBytes(file.size)}) is unpacked into a new project, which WebSfM then saves into ` +
-          'as you work. Keep it in this browser, or in a folder on your disk?',
-        confirmLabel: 'In a folder…',
-        altLabel: 'In this browser',
+        title: t('ask.openFile.title'),
+        message: t('ask.openFile.message', { name: file.name, size: formatBytes(file.size) }),
+        confirmLabel: t('ask.openFile.confirm'),
+        altLabel: t('ask.openFile.alt'),
         danger: false,
       })
       if (where !== 'confirm') return where === 'alt' ? false : null
@@ -866,9 +858,9 @@ export function useProjectLifecycle({
       if (
         verdict.needsConfirm &&
         (await confirmDialog({
-          title: 'Folder not empty',
-          message: `"${dirHandle.name}" is not empty. Unpack the project into it anyway?`,
-          confirmLabel: 'Unpack',
+          title: t('ask.folderNotEmpty.title'),
+          message: t('ask.folderNotEmpty.unpack', { name: dirHandle.name }),
+          confirmLabel: t('ask.folderNotEmpty.confirmUnpack'),
           danger: false,
         }))
       )
@@ -884,7 +876,7 @@ export function useProjectLifecycle({
     if (!file || refuseWhileBusy('openFile')) return
     const dirHandle = await pickProjectFilePlace(file)
     if (dirHandle === null) return
-    if (!(await flushBeforeLeaving('Open project file'))) return
+    if (!(await flushBeforeLeaving('openFile'))) return
     const id = await withLoadingOverlay(msg('loading.file'), async () => {
       try {
         return await importProject(file, {
@@ -922,9 +914,9 @@ export function useProjectLifecycle({
     await ensureProjection(crs).catch(() => {})
     if (
       !(await confirmDialog({
-        title: 'Change the project CRS?',
+        title: t('ask.crs.title'),
         message: crsChangeMessage(prevCrs, crs),
-        confirmLabel: 'Change CRS',
+        confirmLabel: t('ask.crs.confirm'),
       }))
     )
       return false
@@ -939,24 +931,23 @@ export function useProjectLifecycle({
 
   function crsChangeMessage(fromCrs, toCrs) {
     const named = (code) => {
-      const n = crsInfo(code).name
-      return n && n !== code ? `${code} (${n})` : code
+      const name = crsInfo(code).name
+      return name && name !== code ? msg('ask.crs.named', { code, name }) : code
     }
-    const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
     const polygons = footprintsStore.sets.reduce((n, s) => n + s.footprints.length, 0)
     const moved = [
-      gcpsStore.gcps.length && count(gcpsStore.gcps.length, 'GCP'),
-      posesStore.poses.length && count(posesStore.poses.length, 'camera position'),
-      polygons && count(polygons, 'footprint polygon'),
+      gcpsStore.gcps.length && msg('ask.crs.gcps', { n: gcpsStore.gcps.length }),
+      posesStore.poses.length && msg('ask.crs.poses', { n: posesStore.poses.length }),
+      polygons && msg('ask.crs.polygons', { n: polygons }),
     ].filter(Boolean)
-    return (
-      `Switch from ${named(fromCrs)} to ${named(toCrs)}. ` +
-      (moved.length
-        ? `${moved.join(', ')} will be reprojected into the new CRS. `
-        : 'Nothing stored in the project needs reprojecting. ') +
-      (reconstructionStore.georef ? 'The current georeference is cleared; run Georeference again afterwards. ' : '') +
-      'Imported rasters, DEMs and orthophotos keep the CRS they were made in.'
-    )
+    return [
+      t('ask.crs.switch', { from: named(fromCrs), to: named(toCrs) }),
+      moved.length ? t('ask.crs.reprojected', { what: moved }) : t('ask.crs.nothing'),
+      reconstructionStore.georef && t('ask.crs.georef'),
+      t('ask.crs.rasters'),
+    ]
+      .filter(Boolean)
+      .join(' ')
   }
 
   // The one-click projected CRS offered while the project CRS is geographic

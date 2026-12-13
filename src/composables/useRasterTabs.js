@@ -8,6 +8,7 @@ import { useReconstructionStore } from '../stores/useReconstructionStore.js'
 import { productMapBlocker } from '../core/products/productLayers.js'
 import * as opfs from '../utils/opfs.js'
 import { askConfirm } from './useConfirmations.js'
+import { t } from './useI18n.js'
 import { useLog } from './useLog.js'
 import { msg } from '../core/i18n/msg.js'
 
@@ -60,8 +61,8 @@ export function useRasterTabs({ tabs, openRasterImport }) {
     if (!product) return
     const { kind } = product
     askConfirm({
-      title: `Remove ${kind === 'ortho' ? 'orthophoto' : 'DEM'}?`,
-      message: `Remove “${product.name || (kind === 'ortho' ? 'Orthophoto' : 'DEM')}”? The product can be rebuilt, but this can't be undone.`,
+      title: t(kind === 'ortho' ? 'ask.removeProduct.titleOrtho' : 'ask.removeProduct.titleDem'),
+      message: t('ask.removeProduct.message', { name: product.name || (kind === 'ortho' ? 'Orthophoto' : 'DEM') }),
       onConfirm: async () => {
         await removeProduct(id)
         closeTab(`product:${id}`)
@@ -123,11 +124,9 @@ export function useRasterTabs({ tabs, openRasterImport }) {
     const meta = externalStore.rasterById(id)
     if (!meta) return
     askConfirm({
-      title: 'Convert to source image?',
-      message:
-        `Re-import “${meta.name}” as a source image, a photo the reconstruction uses? It is removed ` +
-        'from Reference data. Only for a photo that was taken for a georeferenced raster on import.',
-      confirmLabel: 'Convert',
+      title: t('ask.rasterToImage.title'),
+      message: t('ask.rasterToImage.message', { name: meta.name }),
+      confirmLabel: t('ask.rasterToImage.confirm'),
       onConfirm: () => onRasterImportAsImage({ id }),
     })
   }
@@ -142,11 +141,9 @@ export function useRasterTabs({ tabs, openRasterImport }) {
     const img = imageById(imageId)
     if (!img) return
     askConfirm({
-      title: 'Convert to reference data?',
-      message:
-        `Re-import “${img.name}” as an imported DEM / orthophoto? It is removed from ` +
-        'the source images, along with its keypoints, mask, depth map and matches.',
-      confirmLabel: 'Convert',
+      title: t('ask.imageToRaster.title'),
+      message: t('ask.imageToRaster.message', { name: img.name }),
+      confirmLabel: t('ask.imageToRaster.confirm'),
       onConfirm: async () => {
         // Two sources for the ORIGINAL TIFF, and both are needed: a freshly added
         // image still holds its File in memory (and in a non-persisting project

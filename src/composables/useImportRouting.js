@@ -33,7 +33,7 @@ import { useLog } from './useLog.js'
 import { showToast } from './useToasts.js'
 import { pluralize } from '../core/textFormat.js'
 import { render } from '../core/i18n/index.js'
-import { txError } from './useI18n.js'
+import { t, txError } from './useI18n.js'
 
 // The dropped/picked-file import funnel, lifted out of App.vue. It drives the
 // import-related modals (all state lives in useModalsStore, pulled in here) and
@@ -445,19 +445,19 @@ export function useImportRouting({
     }
     const names = [...dups].map((f) => f.name)
     const shown = names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : '')
-    const which =
-      dups.size < photos.length
-        ? `${dups.size} of ${photos.length} images are`
-        : dups.size === 1
-          ? 'This image is'
-          : `All ${dups.size} images are`
+    const which = dups.size < photos.length ? 'some' : dups.size === 1 ? 'one' : 'all'
     const addAnyway = await confirmDialog({
-      title: 'Duplicate images',
-      message:
-        `${which} already in the project (same file name and size): ${shown}.` +
-        ' Skip them, or add them anyway as separate images?',
-      confirmLabel: 'Add anyway',
-      cancelLabel: 'Skip duplicates',
+      title: t('ask.duplicates.title'),
+      message: t(`ask.duplicates.${which}`, {
+        dups: dups.size,
+        n: photos.length,
+        shown:
+          names.length > 3
+            ? msg('ask.duplicates.more', { list: names.slice(0, 3).join(', '), n: names.length - 3 })
+            : shown,
+      }),
+      confirmLabel: t('ask.duplicates.confirm'),
+      cancelLabel: t('ask.duplicates.cancel'),
       danger: false,
     })
     if (addAnyway) {

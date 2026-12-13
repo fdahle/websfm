@@ -102,6 +102,7 @@ import modelDownload from './modelDownload.js'
 import metadataTable from './metadataTable.js'
 import toast from './toast.js'
 import error from './error.js'
+import ask from './ask.js'
 
 export default {
   attention,
@@ -127,6 +128,7 @@ export default {
   console: consolePanel,
   dialog,
   error,
+  ask,
   evalAccuracy,
   evalProducts,
   export: exportDialog,

@@ -8,8 +8,7 @@ import { useMatchesStore } from '../stores/useMatchesStore.js'
 import { useReconstructionStore } from '../stores/useReconstructionStore.js'
 import { useSensorsStore } from '../stores/useSensorsStore.js'
 import { useUiSettings } from './useUiSettings.js'
-import { pluralize } from '../core/textFormat.js'
-import { t, uiLocale } from './useI18n.js'
+import { t } from './useI18n.js'
 
 // Confirm-before-destroy for every irreversible user action, lifted out of App.vue.
 //
@@ -121,9 +120,8 @@ export function useConfirmations({ closeTabForImage, closeTabForRaster, removeGc
   const deleteMessage = computed(() => {
     const p = pendingImageDelete.value
     if (!p) return ''
-    if (p.ids.length === 1)
-      return `Remove “${p.names[0] ?? 'this image'}”? This also deletes its keypoints, mask, depth map and matches. This can't be undone.`
-    return `Remove ${p.ids.length} images? This also deletes their keypoints, masks, depth maps and matches. This can't be undone.`
+    if (p.ids.length === 1) return t('ask.removeImages.one', { name: p.names[0] ?? t('ask.removeImages.thisImage') })
+    return t('ask.removeImages.many', { n: p.ids.length })
   })
 
   // ── Generic confirm-before-delete (sidebar removals) ────────────────────────
@@ -137,8 +135,8 @@ export function useConfirmations({ closeTabForImage, closeTabForRaster, removeGc
   function confirmRemoveSensor(id) {
     const s = sensors.value.find((x) => x.id === id)
     askConfirm({
-      title: 'Remove sensor?',
-      message: `Remove sensor “${s?.label ?? id}”? Images assigned to it will be left without a sensor.`,
+      title: t('ask.removeSensor.title'),
+      message: t('ask.removeSensor.message', { name: s?.label ?? id }),
       onConfirm: () => removeSensor(id),
     })
   }
@@ -146,8 +144,8 @@ export function useConfirmations({ closeTabForImage, closeTabForRaster, removeGc
   function confirmRemoveCloud(id) {
     const c = clouds.value.find((x) => x.id === id)
     askConfirm({
-      title: 'Remove cloud?',
-      message: `Remove “${c?.name ?? 'this cloud'}”? This can't be undone.`,
+      title: t('ask.removeCloud.title'),
+      message: t('ask.removeCloud.message', { name: c?.name ?? t('ask.removeCloud.fallback') }),
       onConfirm: () => removeCloud(id),
     })
   }
@@ -155,8 +153,8 @@ export function useConfirmations({ closeTabForImage, closeTabForRaster, removeGc
   function confirmRemoveRaster(id) {
     const r = externalStore.rasterById(id)
     askConfirm({
-      title: 'Remove reference raster?',
-      message: `Remove “${r?.name ?? 'this raster'}”? The imported file is deleted from the project. This can't be undone.`,
+      title: t('ask.removeRaster.title'),
+      message: t('ask.removeRaster.message', { name: r?.name ?? t('ask.removeRaster.fallback') }),
       onConfirm: async () => {
         closeTabForRaster(id)
         await externalStore.removeRaster(id)
@@ -167,8 +165,8 @@ export function useConfirmations({ closeTabForImage, closeTabForRaster, removeGc
   function confirmRemoveGcp(id) {
     const g = gcps.value.find((x) => x.id === id)
     askConfirm({
-      title: 'Remove GCP?',
-      message: `Remove GCP “${g?.name ?? id}” and all its image observations? This can't be undone.`,
+      title: t('ask.removeGcp.title'),
+      message: t('ask.removeGcp.message', { name: g?.name ?? id }),
       onConfirm: () => removeGcpAndCloseTab(id),
     })
   }
@@ -183,10 +181,12 @@ export function useConfirmations({ closeTabForImage, closeTabForRaster, removeGc
     }
     const g = gcps.value.find((x) => x.id === gcpId)
     const imageName =
-      g?.observations.find((o) => o.imageId === imageId)?.imageName ?? imageById(imageId)?.name ?? 'this image'
+      g?.observations.find((o) => o.imageId === imageId)?.imageName ??
+      imageById(imageId)?.name ??
+      t('ask.removeImages.thisImage')
     askConfirm({
-      title: 'Remove mark?',
-      message: `Remove the mark of “${g?.name ?? gcpId}” in “${imageName}”?`,
+      title: t('ask.removeMark.title'),
+      message: t('ask.removeMark.message', { gcp: g?.name ?? gcpId, image: imageName }),
       onConfirm: () => removeGcpObservation({ gcpId, imageId }),
       onDontAsk: () => setConfirmRemoveMark(false),
     })
@@ -194,10 +194,12 @@ export function useConfirmations({ closeTabForImage, closeTabForRaster, removeGc
 
   function confirmRemoveVectorSet(id) {
     const set = vectorSets.value.find((s) => s.id === id)
-    const noun = set?.kind === 'lines' ? 'line' : 'polygon'
     askConfirm({
-      title: 'Remove layer?',
-      message: `Remove “${set?.name ?? 'this layer'}” and its ${pluralize(set?.footprints.length ?? 0, noun)}? This can't be undone.`,
+      title: t('ask.removeLayer.title'),
+      message: t(`ask.removeLayer.${set?.kind === 'lines' ? 'lines' : 'polygons'}`, {
+        name: set?.name ?? t('ask.removeLayer.fallback'),
+        n: set?.footprints.length ?? 0,
+      }),
       onConfirm: () => footprintsStore.removeSet(id),
     })
   }
@@ -207,8 +209,8 @@ export function useConfirmations({ closeTabForImage, closeTabForRaster, removeGc
     const set = footprintSet.value
     if (!set) return
     askConfirm({
-      title: 'Remove footprints?',
-      message: `Remove the ${pluralize(set.footprints.length, 'image footprint')}? Tools ▸ Model ▸ Footprints from poses computes them again.`,
+      title: t('ask.removeFootprints.title'),
+      message: t('ask.removeFootprints.message', { n: set.footprints.length }),
       onConfirm: () => footprintsStore.removeSet(set.id),
     })
   }
@@ -218,12 +220,12 @@ export function useConfirmations({ closeTabForImage, closeTabForRaster, removeGc
     if (!ids.length) return
     const msg =
       ids.length === 1
-        ? `Delete keypoints for “${imageById(ids[0])?.name ?? 'this image'}”? Its matches are dropped too and it must be re-detected before matching.`
-        : `Delete keypoints for ${ids.length} images? Their matches are dropped too and they must be re-detected before matching.`
+        ? t('ask.clearKeypoints.one', { name: imageById(ids[0])?.name ?? t('ask.removeImages.thisImage') })
+        : t('ask.clearKeypoints.many', { n: ids.length })
     askConfirm({
-      title: 'Delete keypoints?',
+      title: t('ask.clearKeypoints.title'),
       message: msg,
-      confirmLabel: 'Delete',
+      confirmLabel: t('ask.clearKeypoints.confirm'),
       onConfirm: () => ids.forEach((id) => clearKeypoints(id)),
     })
   }
@@ -232,9 +234,9 @@ export function useConfirmations({ closeTabForImage, closeTabForRaster, removeGc
     const count = matchStore.value.size
     if (!count) return
     askConfirm({
-      title: 'Remove matches?',
-      message: `Remove all ${count.toLocaleString(uiLocale())} match pair${count === 1 ? '' : 's'}? Existing sparse clouds are kept, but reconstruction cannot be rerun until the images are matched again. This can't be undone.`,
-      confirmLabel: 'Remove',
+      title: t('ask.removeMatches.title'),
+      message: t('ask.removeMatches.message', { n: count }),
+      confirmLabel: t('ask.removeMatches.confirm'),
       onConfirm: () => matchesStore.clear({ purge: true }),
     })
   }
