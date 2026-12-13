@@ -1,6 +1,11 @@
 // Werkzeuge ▸ Mesh ▾ ▸ Mesh texturieren.
 export default {
   title: 'Mesh texturieren',
+  preset: {
+    low: { label: 'Entwurf', blurb: '¼ der Fotopixel · bis 2 Seiten' },
+    medium: { label: 'Mittel', blurb: '½ der Fotopixel · bis 4 Seiten' },
+    high: { label: 'Voll', blurb: 'Volle Fotopixel · bis 8 Seiten · Standard' },
+  },
   source: 'Mesh',
   sourceHint:
     'Das Ergebnis ist ein neues texturiertes Mesh; dieses bleibt unverändert. Einige hunderttausend Dreiecke texturieren am besten: dünnen Sie ein großes Mesh zuerst aus.',

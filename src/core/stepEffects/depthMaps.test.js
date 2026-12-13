@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { depthMapEffects, keepMapsEffect } from './depthMaps.js'
+import { depthMapEffects as effects, keepMapsEffect as keep } from './depthMaps.js'
 import { DEPTHMAP_DEFAULTS } from '../defaults.user.js'
 import { SHORT_MAX } from './format.js'
+import { render, renderAll } from '../i18n/index.js'
+
+// The English the dialog shows (each line is a message).
+const depthMapEffects = (s, project) => renderAll(effects(s, project))
+const keepMapsEffect = (s, project) => render(keep(s, project))
 
 const project = { registered: 42, nativeLong: 6000 }
 
@@ -73,5 +78,23 @@ describe('keepMapsEffect', () => {
     expect(keepMapsEffect(on, { registered: 42, kept: 42 })).toMatch(/^All 42 saved depth maps are kept/)
     expect(keepMapsEffect(on, { registered: 42, kept: 0 })).toMatch(/all 42 are computed\.$/)
     expect(keepMapsEffect({ keepMaps: false }, { registered: 42, kept: 32 })).toMatch(/^Off/)
+  })
+})
+
+describe('in German', () => {
+  it('words the effects and the short facts from the German catalogue', () => {
+    const de = renderAll(effects(DEPTHMAP_DEFAULTS, { ...project, gpu: false }), 'de')
+    expect(de.resolution.long).toMatch(/^42 Tiefenkarten, eine je orientiertem Bild, mit bis zu 1\.500 px/)
+    expect(de.resolution.long).toMatch(/Mittel: ¼ des größten Originals, 6\.000 px/)
+    expect(de.crossView.long).toMatch(/mindestens 2 andere Ansichten \(auto für ein Luftbild/)
+    expect(Object.values(de).map((x) => x.short)).toEqual([
+      '1.500 px · 10 Ansichten',
+      '7×7 · 5 Durchläufe · Fast',
+      'Median 10 %',
+      '≥ 2 Ansichten stimmen zu',
+    ])
+    expect(render(keep({ keepMaps: true }, { registered: 42, kept: 32 }), 'de')).toMatch(
+      /^32 von 42 Tiefenkarten werden behalten .*; 10 Karten werden gerechnet/,
+    )
   })
 })

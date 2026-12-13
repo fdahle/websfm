@@ -351,12 +351,11 @@ export const DEPTHMAP_MIN_CONSISTENT_AUTO = { object: 1, aerial: 2 }
 // Depth-map quality cards. Unlike the other presets these are NOT deltas — `quality` is
 // itself a first-class setting the store resolves to a working resolution; the cards are
 // a nicer picker over its four values (there is no "custom" quality).
-export const DEPTHMAP_QUALITY_META = [
-  { id: 'low', label: 'Low', blurb: '⅛ native · fastest' },
-  { id: 'medium', label: 'Medium', blurb: '¼ native · balanced' },
-  { id: 'high', label: 'High', blurb: '½ native · denser, slower' },
-  { id: 'ultra', label: 'Ultra', blurb: 'Full native · slowest' },
-]
+export const DEPTHMAP_QUALITY_META = ['low', 'medium', 'high', 'ultra'].map((id) => ({
+  id,
+  label: msg(`depthMaps.quality.${id}.label`),
+  blurb: msg(`depthMaps.quality.${id}.blurb`),
+}))
 
 // Dense — Stage B fusion (fuseDepthMaps). Mirrored by DenseModal.vue.
 // UI units: depthTolPct is a %, ÷100 on run; in `auto` mode the modal sends null for
@@ -398,11 +397,11 @@ export const DENSE_FUSE_PRESETS = {
   medium: { step: 2 },
   high: {},
 }
-export const DENSE_FUSE_PRESET_META = [
-  { id: 'low', label: 'Light', blurb: 'Every 4th pixel · ~1/16 of the points, quick' },
-  { id: 'medium', label: 'Medium', blurb: 'Every 2nd pixel · ~¼ of the points' },
-  { id: 'high', label: 'Full', blurb: 'Every pixel · densest · default' },
-]
+export const DENSE_FUSE_PRESET_META = ['low', 'medium', 'high'].map((id) => ({
+  id,
+  label: msg(`dense.preset.${id}.label`),
+  blurb: msg(`dense.preset.${id}.blurb`),
+}))
 
 // Accuracies a reference record gets when its source gives none. They weight it in the
 // bundle adjustment, and the Reference and GCP tables show and edit them per row.
@@ -661,11 +660,11 @@ export const MESH_PRESETS = {
   medium: {},
   high: { depth: 0, leafSpacings: 4, maxTriangles: 4_000_000 },
 }
-export const MESH_PRESET_META = [
-  { id: 'low', label: 'Coarse', blurb: 'Up to 250 k triangles · quick preview' },
-  { id: 'medium', label: 'Balanced', blurb: 'Up to 1 M triangles · default' },
-  { id: 'high', label: 'Fine', blurb: 'Up to 4 M triangles · slow, needs much memory' },
-]
+export const MESH_PRESET_META = ['low', 'medium', 'high'].map((id) => ({
+  id,
+  label: msg(`mesh.preset.${id}.label`),
+  blurb: msg(`mesh.preset.${id}.blurb`),
+}))
 
 // Mesh texture (core/products/texture/). `maxScale` is the finest texel size as a share
 // of a native photo pixel (1 = full photo resolution); the run lowers it until the atlas
@@ -691,11 +690,11 @@ export const TEXTURE_PRESETS = {
   medium: { maxScale: 0.5, maxPages: 4 },
   high: {},
 }
-export const TEXTURE_PRESET_META = [
-  { id: 'low', label: 'Draft', blurb: '¼ of the photo pixels · up to 2 pages' },
-  { id: 'medium', label: 'Medium', blurb: '½ of the photo pixels · up to 4 pages' },
-  { id: 'high', label: 'Full', blurb: 'Native photo pixels · up to 8 pages · default' },
-]
+export const TEXTURE_PRESET_META = ['low', 'medium', 'high'].map((id) => ({
+  id,
+  label: msg(`textureMesh.preset.${id}.label`),
+  blurb: msg(`textureMesh.preset.${id}.blurb`),
+}))
 
 // Cloud editing (core/products/cloudEdit.js). Mirrored by FilterCloudModal.vue /
 // CropCloudModal.vue / MergeCloudsModal.vue. These edit **dense** clouds only — a

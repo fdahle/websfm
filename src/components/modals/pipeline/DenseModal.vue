@@ -17,6 +17,7 @@ import { denseEffects, denseShorts } from '../../../core/stepEffects/dense.js'
 import { withShorts } from '../../../core/stepEffects/format.js'
 import OutputStep from '../ui/OutputStep.vue'
 import { denseRunSettings } from '../../../core/runSettings.js'
+import { t } from '../../../composables/useI18n.js'
 
 // The depth maps fusion reads, for the steps' effect lines; `output` is the store's
 // outputPlan('dense'), what step 5 (Output) adds or replaces.
@@ -51,15 +52,19 @@ const { baseId, activePreset, selectPreset } = usePresetSettings({
 })
 // Run stays disabled while a field is blank or out of range (rules = the inputs'
 // own min/max/step); the hidden manual thresholds are only checked when shown.
+const f = (k, part = 'label') => ({ key: `dense.field.${k}.${part}` })
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    minViews: { label: 'Min consistent views', min: 1, max: 8, integer: true, when: !settings.value.auto },
-    depthTolPct: { label: 'Depth agreement tolerance', min: 0.1, max: 10 },
-    maxCost: { label: 'Max matching cost', min: 0.1, max: 2, when: !settings.value.auto },
-    step: { label: 'Point density', min: 1, max: 8, integer: true },
-    minTriAngleDeg: { label: 'Min triangulation angle', min: 0, max: 20 },
-    maxIncidenceDeg: { label: 'Max surface incidence angle', min: 0, max: 90 },
+    minViews: { label: f('minViews'), min: 1, max: 8, integer: true, when: !settings.value.auto },
+    depthTolPct: { label: f('depthTolPct'), min: 0.1, max: 10 },
+    maxCost: { label: f('maxCost'), min: 0.1, max: 2, when: !settings.value.auto },
+    step: { label: f('step', 'short'), min: 1, max: 8, integer: true },
+    minTriAngleDeg: { label: f('minTriAngleDeg'), min: 0, max: 20 },
+    maxIncidenceDeg: { label: f('maxIncidenceDeg'), min: 0, max: 90 },
   }),
+)
+const runReason = computed(() =>
+  numbers.value.valid ? null : t('common.invalidNumbers', { fields: numbers.value.invalid.map((x) => x.label) }),
 )
 
 // What each step does to this project (core/stepEffects/dense.js).
@@ -87,7 +92,7 @@ provideStepLayout('dense-cloud')
 </script>
 
 <template>
-  <ModalShell title="Build Dense Cloud" @close="emit('close')">
+  <ModalShell :title="t('dense.title')" @close="emit('close')">
     <template #actions>
       <SettingsPresetsMenu :dialog="dialog" />
     </template>
@@ -98,17 +103,13 @@ provideStepLayout('dense-cloud')
       @select="selectPreset"
     />
 
-    <SettingsStep step="1" title="Sample the depth maps" :effect="effects.sample" :more="1">
+    <SettingsStep step="1" :title="t('dense.step.sample')" :effect="effects.sample" :more="1">
       <template #tuning>
-        <SettingsField
-          label-for="step"
-          unit="px"
-          hint="Emit one point every N pixels. 1 = densest (largest cloud); higher = decimated."
-        >
+        <SettingsField label-for="step" unit="px" :hint="t('dense.field.step.hint')">
           <template #label>
-            <FieldHelp op="dense-cloud" param="step" :value="settings.step" :default-value="DENSE_FUSE_DEFAULTS.step"
-              >Point density (sample step)</FieldHelp
-            >
+            <FieldHelp op="dense-cloud" param="step" :value="settings.step" :default-value="DENSE_FUSE_DEFAULTS.step">{{
+              t('dense.field.step.label')
+            }}</FieldHelp>
           </template>
           <input
             id="step"
@@ -124,30 +125,32 @@ provideStepLayout('dense-cloud')
       </template>
     </SettingsStep>
 
-    <SettingsStep step="2" title="Agree across depth maps" :effect="effects.agree" :more="5">
+    <SettingsStep step="2" :title="t('dense.step.agree')" :effect="effects.agree" :more="5">
       <template #tuning>
-        <SettingsField hint="Min-views from the image count, the default cost gate. Turn off to set them by hand.">
+        <SettingsField :hint="t('dense.field.auto.hint')">
           <template #label
-            ><FieldHelp op="dense-cloud" param="auto" :value="settings.auto" :default-value="DENSE_FUSE_DEFAULTS.auto"
-              >Auto thresholds</FieldHelp
+            ><FieldHelp
+              op="dense-cloud"
+              param="auto"
+              :value="settings.auto"
+              :default-value="DENSE_FUSE_DEFAULTS.auto"
+              >{{ t('dense.field.auto.label') }}</FieldHelp
             >
-            (recommended)</template
+            {{ t('dense.field.auto.recommended') }}</template
           >
-          <label class="checkbox-row"><input v-model="settings.auto" type="checkbox" class="checkbox" /> Enabled</label>
+          <label class="checkbox-row"
+            ><input v-model="settings.auto" type="checkbox" class="checkbox" /> {{ t('common.enabled') }}</label
+          >
         </SettingsField>
 
-        <SettingsField
-          v-if="!settings.auto"
-          label-for="minViews"
-          hint="A point is kept only if this many other depth maps agree on it. Higher = cleaner, sparser."
-        >
+        <SettingsField v-if="!settings.auto" label-for="minViews" :hint="t('dense.field.minViews.hint')">
           <template #label
             ><FieldHelp
               op="dense-cloud"
               param="minViews"
               :value="settings.minViews"
               :default-value="DENSE_FUSE_DEFAULTS.minViews"
-              >Min consistent views</FieldHelp
+              >{{ t('dense.field.minViews.label') }}</FieldHelp
             ></template
           >
           <input
@@ -162,18 +165,14 @@ provideStepLayout('dense-cloud')
           />
         </SettingsField>
 
-        <SettingsField
-          label-for="depthTol"
-          unit="%"
-          hint="How closely a reprojected depth must match to count as agreement."
-        >
+        <SettingsField label-for="depthTol" unit="%" :hint="t('dense.field.depthTolPct.hint')">
           <template #label
             ><FieldHelp
               op="dense-cloud"
               param="depthTolPct"
               :value="settings.depthTolPct"
               :default-value="DENSE_FUSE_DEFAULTS.depthTolPct"
-              >Depth agreement tolerance</FieldHelp
+              >{{ t('dense.field.depthTolPct.label') }}</FieldHelp
             ></template
           >
           <input
@@ -188,18 +187,14 @@ provideStepLayout('dense-cloud')
           />
         </SettingsField>
 
-        <SettingsField
-          v-if="!settings.auto"
-          label-for="maxCost"
-          hint="Discard pixels whose PatchMatch cost exceeds this (0 = perfect … 2 = none). Lower = stricter."
-        >
+        <SettingsField v-if="!settings.auto" label-for="maxCost" :hint="t('dense.field.maxCost.hint')">
           <template #label
             ><FieldHelp
               op="dense-cloud"
               param="maxCost"
               :value="settings.maxCost"
               :default-value="DENSE_FUSE_DEFAULTS.maxCost"
-              >Max matching cost</FieldHelp
+              >{{ t('dense.field.maxCost.label') }}</FieldHelp
             ></template
           >
           <input
@@ -214,31 +209,29 @@ provideStepLayout('dense-cloud')
           />
         </SettingsField>
 
-        <SettingsField label-for="position" hint="Where a kept point sits along its ray.">
-          <template #label><FieldHelp op="dense-cloud" param="position">Point position</FieldHelp></template>
+        <SettingsField label-for="position" :hint="t('dense.field.position.hint')">
+          <template #label
+            ><FieldHelp op="dense-cloud" param="position">{{ t('dense.field.position.label') }}</FieldHelp></template
+          >
           <select id="position" v-model="settings.position" class="field-select">
-            <option value="auto">Auto (by scene type)</option>
-            <option value="mean">Mean of the agreeing views</option>
-            <option value="own">Own depth map</option>
+            <option value="auto">{{ t('dense.field.position.auto') }}</option>
+            <option value="mean">{{ t('dense.field.position.mean') }}</option>
+            <option value="own">{{ t('dense.field.position.own') }}</option>
           </select>
         </SettingsField>
       </template>
     </SettingsStep>
 
-    <SettingsStep step="3" title="Geometric gates" :effect="effects.gates" :more="2">
+    <SettingsStep step="3" :title="t('dense.step.gates')" :effect="effects.gates" :more="2">
       <template #tuning>
-        <SettingsField
-          label-for="minTriAngle"
-          unit="°"
-          hint="Drop points whose agreeing views are near-parallel (sky, distant haze). 0 disables."
-        >
+        <SettingsField label-for="minTriAngle" unit="°" :hint="t('dense.field.minTriAngleDeg.hint')">
           <template #label
             ><FieldHelp
               op="dense-cloud"
               param="minTriAngleDeg"
               :value="settings.minTriAngleDeg"
               :default-value="DENSE_FUSE_DEFAULTS.minTriAngleDeg"
-              >Min triangulation angle</FieldHelp
+              >{{ t('dense.field.minTriAngleDeg.label') }}</FieldHelp
             ></template
           >
           <input
@@ -253,18 +246,14 @@ provideStepLayout('dense-cloud')
           />
         </SettingsField>
 
-        <SettingsField
-          label-for="maxIncidence"
-          unit="°"
-          hint="Drop points seen edge-on (thin vegetation, silhouettes). 0 or 90 disables."
-        >
+        <SettingsField label-for="maxIncidence" unit="°" :hint="t('dense.field.maxIncidenceDeg.hint')">
           <template #label
             ><FieldHelp
               op="dense-cloud"
               param="maxIncidenceDeg"
               :value="settings.maxIncidenceDeg"
               :default-value="DENSE_FUSE_DEFAULTS.maxIncidenceDeg"
-              >Max surface incidence angle</FieldHelp
+              >{{ t('dense.field.maxIncidenceDeg.label') }}</FieldHelp
             ></template
           >
           <input
@@ -283,22 +272,22 @@ provideStepLayout('dense-cloud')
 
     <SettingsStep
       step="4"
-      title="Remove isolated points"
+      :title="t('dense.step.isolated')"
       :effect="effects.isolated"
       :inactive="!settings.removeIsolated"
     >
-      <SettingsField hint="Drop lone low-support cells with too few neighbours (fusion flyers).">
+      <SettingsField :hint="t('dense.field.removeIsolated.hint')">
         <template #label
           ><FieldHelp
             op="dense-cloud"
             param="removeIsolated"
             :value="settings.removeIsolated"
             :default-value="DENSE_FUSE_DEFAULTS.removeIsolated"
-            >Remove isolated points</FieldHelp
+            >{{ t('dense.field.removeIsolated.label') }}</FieldHelp
           ></template
         >
         <label class="checkbox-row"
-          ><input v-model="settings.removeIsolated" type="checkbox" class="checkbox" /> Enabled</label
+          ><input v-model="settings.removeIsolated" type="checkbox" class="checkbox" /> {{ t('common.enabled') }}</label
         >
       </SettingsField>
     </SettingsStep>
@@ -315,9 +304,9 @@ provideStepLayout('dense-cloud')
     <template #footer>
       <ShowAdvancedSettings />
 
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button class="btn btn-primary" :disabled="!numbers.valid" :title="numbers.reason" @click="run">
-        Build Dense Cloud
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!numbers.valid" :title="runReason" @click="run">
+        {{ t('dense.run') }}
       </button>
     </template>
   </ModalShell>

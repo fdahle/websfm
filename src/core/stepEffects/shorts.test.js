@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { SHORT_MAX, withShorts } from './format.js'
 import { sparseShorts } from './sparse.js'
 import { denseShorts } from './dense.js'
+import { depthMapEffects } from './depthMaps.js'
 import { demShorts, orthoShorts } from './raster.js'
 import { meshShorts } from './mesh.js'
 import { textureShorts } from './texture.js'
@@ -18,6 +19,7 @@ import { CATALOGS, renderAll } from '../i18n/index.js'
 import {
   RECONSTRUCT_DEFAULTS,
   DENSE_FUSE_DEFAULTS,
+  DEPTHMAP_DEFAULTS,
   DEM_DEFAULTS,
   ORTHO_DEFAULTS,
   MESH_DEFAULTS,
@@ -42,6 +44,13 @@ const RAW = {
     timedImages: 347,
     rigs: [{ captures: 556 }],
   }),
+  // Depth Maps pairs each step's short with its long line.
+  depthMaps: Object.fromEntries(
+    Object.entries(depthMapEffects(DEPTHMAP_DEFAULTS, { registered: 347, nativeLong: 6000 })).map(([k, v]) => [
+      k,
+      v.short,
+    ]),
+  ),
   dense: denseShorts(DENSE_FUSE_DEFAULTS, { maps: 347 }),
   dem: demShorts(DEM_DEFAULTS, { source: { count: 1e6 }, estimate, unit: 'm' }),
   ortho: orthoShorts(ORTHO_DEFAULTS, { surface: { available: true, label: 'DEM' }, estimate, unit: 'm' }),
@@ -103,7 +112,7 @@ describe('step chain facts', () => {
     // 10 / (8 · 0.01) = 125 ≈ 2^7 leaves a side; 1.6 · 128² ≈ 26 k triangles
     expect(SHORTS.mesh.solve).toBe('depth 7 (auto) · ≈ 26 k triangles')
     expect(SHORTS.contours.levels).toBe('48 levels · every 2 m')
-    expect(denseShorts({ ...DENSE_FUSE_DEFAULTS, removeIsolated: false }, { maps: 2 }).isolated).toBe('off')
+    expect(renderAll(denseShorts({ ...DENSE_FUSE_DEFAULTS, removeIsolated: false }, { maps: 2 })).isolated).toBe('off')
     expect(sparseShorts({ ...RECONSTRUCT_DEFAULTS, addToModel: true }, { newImages: 12 }).register).toBe(
       '12 new images',
     )

@@ -1,10 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { meshEffects, meshShorts, fmtTriangles } from './mesh.js'
+import { meshEffects as effects, meshShorts as shorts, fmtTriangles } from './mesh.js'
+import { renderAll } from '../i18n/index.js'
 import { MESH_DEFAULTS, MESH_PRESETS } from '../defaults.user.js'
 import { autoMeshDepth } from '../products/mesh.js'
 import { SHORT_MAX } from './format.js'
 
 const source = { name: 'Dense cloud', count: 2_500_000 }
+// The English the dialog shows (each line is a message).
+const meshEffects = (s, project) => renderAll(effects(s, project))
+const meshShorts = (s, project) => renderAll(shorts(s, project))
 
 describe('meshEffects', () => {
   it('follows the cleanup order and what each switch leaves', () => {
@@ -81,5 +85,17 @@ describe('mesh depth in the effect line', () => {
     expect(fmtTriangles(2_812_358)).toBe('2.8 M')
     expect(fmtTriangles(1_000_000)).toBe('1 M')
     expect(fmtTriangles(512)).toBe('512')
+  })
+})
+
+describe('in German', () => {
+  it('words the effects and the short facts from the German catalogue', () => {
+    const basis = { count: 4096 ** 2, spacing: 1, extent: 4096 }
+    const de = renderAll(effects(MESH_DEFAULTS, { source, basis, cameras: 1 }), 'de')
+    expect(de.solve).toMatch(/^Screened Poisson über die 2\.500\.000 Punkte von „Dense cloud“, mit Octree-Tiefe \d+ \(/)
+    expect(de.texture).toMatch(/^Das 1 orientierte Foto wird auf das Mesh projiziert/)
+    const s = renderAll(shorts(MESH_DEFAULTS, { source, cameras: 212 }), 'de')
+    expect(s.solve).toBe('Tiefe auto · ≤ 1 Mio. Dreiecke')
+    expect(s.texture).toBe('Voll · 212 Fotos')
   })
 })

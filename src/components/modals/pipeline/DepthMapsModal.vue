@@ -18,6 +18,7 @@ import { checkNumberFields } from '../../../utils/numberFields.js'
 import { depthMapEffects, keepMapsEffect } from '../../../core/stepEffects/depthMaps.js'
 import { depthMapsKey, depthRunShape, reusableDepthMaps } from '../../../core/dense/depthReuse.js'
 import { depthRunSettings } from '../../../core/runSettings.js'
+import { t, tx } from '../../../composables/useI18n.js'
 
 const props = defineProps({
   // Every image (the largest original sets what Quality means) and how many have a
@@ -59,35 +60,42 @@ const settings = dialog.settings
 // Run stays disabled while a field is blank or out of range (rules = the inputs'
 // own min/max/step). The two overrides may be blank (= auto); fields hidden by
 // their toggle are not checked.
+const f = (k, part = 'label') => ({ key: `depthMaps.field.${k}.${part}` })
 const numbers = computed(() => {
   const s = settings.value
   return checkNumberFields(s, {
-    filterRelTol: { label: 'Speckle tolerance', min: 1, max: 50, integer: true, when: s.speckleFilter },
-    maxGeomCost: { label: 'Agreement tolerance', min: 0.1, max: 10, when: s.geomConsistency },
+    filterRelTol: { label: f('filterRelTol'), min: 1, max: 50, integer: true, when: s.speckleFilter },
+    maxGeomCost: { label: f('maxGeomCost'), min: 0.1, max: 10, when: s.geomConsistency },
     minConsistent: {
-      label: 'Consistent views',
+      label: f('minConsistent'),
       min: 1,
       max: 8,
       integer: true,
       optional: true,
       when: s.geomConsistency,
     },
-    minGeomAngleDeg: { label: 'Minimum parallax', min: 0, max: 20, when: s.geomConsistency },
-    minNcc: { label: 'Minimum NCC', min: 0, max: 0.9, when: s.geomConsistency },
-    maxDim: { label: 'Working resolution override', min: 200, integer: true, optional: true },
-    maxSources: { label: 'Source views per image', min: 1, max: 16, integer: true },
-    bestK: { label: 'Sources aggregated (best-K)', min: 1, max: 16, integer: true, optional: true },
-    window: { label: 'Patch window radius', min: 1, max: 5, integer: true },
-    iterations: { label: 'Iterations (per level)', min: 1, max: 8, integer: true },
+    minGeomAngleDeg: { label: f('minGeomAngleDeg'), min: 0, max: 20, when: s.geomConsistency },
+    minNcc: { label: f('minNcc'), min: 0, max: 0.9, when: s.geomConsistency },
+    maxDim: { label: f('maxDim'), min: 200, integer: true, optional: true },
+    maxSources: { label: f('maxSources'), min: 1, max: 16, integer: true },
+    bestK: { label: f('bestK'), min: 1, max: 16, integer: true, optional: true },
+    window: { label: f('window'), min: 1, max: 5, integer: true },
+    iterations: { label: f('iterations'), min: 1, max: 8, integer: true },
   })
 })
+const runReason = computed(() =>
+  numbers.value.valid ? null : t('common.invalidNumbers', { fields: numbers.value.invalid.map((x) => x.label) }),
+)
 
 // Quality is a first-class field whose values ARE the cards, so the dataset
 // recommendation marks the card it points at instead of adding a second one that
 // would offer the same setting twice. Marking is inert — the user still picks.
 const qualityRec = computed(() => recommendations.value.depthmap?.quality ?? null)
 const qualityCards = computed(() =>
-  badgePreset(DEPTHMAP_QUALITY_META, qualityRec.value?.value, { title: qualityRec.value?.reason }),
+  badgePreset(DEPTHMAP_QUALITY_META, qualityRec.value?.value, {
+    badge: t('common.recommended'),
+    title: qualityRec.value?.reason,
+  }),
 )
 // A working-resolution override (Advanced) replaces what Quality would derive —
 // the store only maps quality → maxDim when no override is set — so say that on
@@ -100,12 +108,12 @@ function selectQuality(id) {
 }
 const qualityNote = computed(() => {
   if (resolutionOverridden.value) {
-    return `Overridden: the working resolution is fixed at ${settings.value.maxDim} px under Advanced. Pick a card to use Quality again.`
+    return t('depthMaps.quality.overridden', { px: settings.value.maxDim })
   }
   const rec = qualityRec.value
   if (!rec) return ''
   const label = DEPTHMAP_QUALITY_META.find((p) => p.id === rec.value)?.label ?? rec.value
-  return `Recommended: ${label} — ${rec.reason}`
+  return t('depthMaps.quality.recommended', { label, reason: rec.reason })
 })
 
 // What each step does to this project (core/stepEffects/depthMaps.js).
@@ -164,12 +172,14 @@ function run() {
 </script>
 
 <template>
-  <ModalShell title="Build Depth Maps" @close="emit('close')">
+  <ModalShell :title="t('depthMaps.title')" @close="emit('close')">
     <template #actions>
       <SettingsPresetsMenu :dialog="dialog" />
     </template>
     <!-- Cards, not a select: no value/default on the FieldHelp (the Guide marker's default shows). -->
-    <div class="field-label"><FieldHelp op="depth-maps" param="quality">Quality</FieldHelp></div>
+    <div class="field-label">
+      <FieldHelp op="depth-maps" param="quality">{{ t('depthMaps.quality.label') }}</FieldHelp>
+    </div>
     <PresetCards
       :model-value="settings.quality"
       :base-id="settings.quality"
@@ -180,23 +190,19 @@ function run() {
 
     <SettingsStep
       step="1"
-      title="Working resolution and source views"
+      :title="t('depthMaps.step.resolution')"
       :effect="effects.resolution"
       :more="props.savedMaps.length ? 4 : 3"
     >
       <template #tuning>
-        <SettingsField
-          label-for="maxDim"
-          unit="px"
-          hint="Leave blank to derive from Quality. A memory pre-flight guards very large values."
-        >
+        <SettingsField label-for="maxDim" unit="px" :hint="t('depthMaps.field.maxDim.hint')">
           <template #label
             ><FieldHelp
               op="depth-maps"
               param="maxDim"
               :value="settings.maxDim || 'auto'"
               :default-value="DEPTHMAP_DEFAULTS.maxDim || 'auto'"
-              >Working resolution override</FieldHelp
+              >{{ t('depthMaps.field.maxDim.label') }}</FieldHelp
             ></template
           >
           <input
@@ -206,22 +212,19 @@ function run() {
             type="number"
             min="200"
             step="100"
-            placeholder="auto"
+            :placeholder="t('common.auto')"
             class="field-input"
           />
         </SettingsField>
 
-        <SettingsField
-          label-for="maxSources"
-          hint="Neighbouring images compared against each reference (chosen by shared tie-points)."
-        >
+        <SettingsField label-for="maxSources" :hint="t('depthMaps.field.maxSources.hint')">
           <template #label
             ><FieldHelp
               op="depth-maps"
               param="maxSources"
               :value="settings.maxSources"
               :default-value="DEPTHMAP_DEFAULTS.maxSources"
-              >Source views per image</FieldHelp
+              >{{ t('depthMaps.field.maxSources.label') }}</FieldHelp
             ></template
           >
           <input
@@ -236,17 +239,14 @@ function run() {
           />
         </SettingsField>
 
-        <SettingsField
-          label-for="bestK"
-          hint="Average the K best-matching sources per pixel. Blank = auto (≈half the sources, 1–4)."
-        >
+        <SettingsField label-for="bestK" :hint="t('depthMaps.field.bestK.hint')">
           <template #label
             ><FieldHelp
               op="depth-maps"
               param="bestK"
               :value="settings.bestK || 'auto'"
               :default-value="DEPTHMAP_DEFAULTS.bestK || 'auto'"
-              >Sources aggregated (best-K)</FieldHelp
+              >{{ t('depthMaps.field.bestK.label') }}</FieldHelp
             ></template
           >
           <input
@@ -257,7 +257,7 @@ function run() {
             min="1"
             max="16"
             step="1"
-            placeholder="auto"
+            :placeholder="t('common.auto')"
             class="field-input"
           />
         </SettingsField>
@@ -268,41 +268,38 @@ function run() {
               param="keepMaps"
               :value="settings.keepMaps"
               :default-value="DEPTHMAP_DEFAULTS.keepMaps"
-              >Keep valid depth maps</FieldHelp
+              >{{ t('depthMaps.field.keepMaps.label') }}</FieldHelp
             >
           </template>
           <label class="checkbox-row"
-            ><input v-model="settings.keepMaps" type="checkbox" class="checkbox" /> Enabled</label
+            ><input v-model="settings.keepMaps" type="checkbox" class="checkbox" /> {{ t('common.enabled') }}</label
           >
-          <template #hint>{{ keepEffect }}</template>
+          <template #hint>{{ tx(keepEffect) }}</template>
         </SettingsField>
       </template>
     </SettingsStep>
 
-    <SettingsStep step="2" title="PatchMatch" :effect="effects.patchMatch" :more="3">
+    <SettingsStep step="2" :title="t('depthMaps.step.patchMatch')" :effect="effects.patchMatch" :more="3">
       <template #tuning>
-        <SettingsField
-          label-for="method"
-          hint="Full is more accurate and complete; it takes about 2–3× as long on a GPU and several times longer without one."
-        >
+        <SettingsField label-for="method" :hint="t('depthMaps.field.method.hint')">
           <template #label>
-            <FieldHelp op="depth-maps" param="method">Method</FieldHelp>
+            <FieldHelp op="depth-maps" param="method">{{ t('depthMaps.field.method.label') }}</FieldHelp>
           </template>
           <select id="method" v-model="settings.method" class="field-select">
-            <option value="auto">Auto (Full on the GPU, Fast without one)</option>
-            <option value="full">Full (ACMH, planar prior, geometric pass)</option>
-            <option value="fast">Fast (best-K, one pass)</option>
+            <option value="auto">{{ t('depthMaps.field.method.auto') }}</option>
+            <option value="full">{{ t('depthMaps.field.method.full') }}</option>
+            <option value="fast">{{ t('depthMaps.field.method.fast') }}</option>
           </select>
         </SettingsField>
 
-        <SettingsField
-          label-for="window"
-          unit="px"
-          hint="Half-size of the correlation window (1–5 ⇒ 3×3…11×11). Larger helps low-texture surfaces."
-        >
+        <SettingsField label-for="window" unit="px" :hint="t('depthMaps.field.window.hint')">
           <template #label>
-            <FieldHelp op="depth-maps" param="window" :value="settings.window" :default-value="DEPTHMAP_DEFAULTS.window"
-              >Patch window radius</FieldHelp
+            <FieldHelp
+              op="depth-maps"
+              param="window"
+              :value="settings.window"
+              :default-value="DEPTHMAP_DEFAULTS.window"
+              >{{ t('depthMaps.field.window.label') }}</FieldHelp
             >
           </template>
           <input
@@ -317,17 +314,14 @@ function run() {
           />
         </SettingsField>
 
-        <SettingsField
-          label-for="iterations"
-          hint="Propagation/refinement sweeps at the finest pyramid level (coarser levels get more)."
-        >
+        <SettingsField label-for="iterations" :hint="t('depthMaps.field.iterations.hint')">
           <template #label
             ><FieldHelp
               op="depth-maps"
               param="iterations"
               :value="settings.iterations"
               :default-value="DEPTHMAP_DEFAULTS.iterations"
-              >Iterations (per level)</FieldHelp
+              >{{ t('depthMaps.field.iterations.label') }}</FieldHelp
             ></template
           >
           <input
@@ -346,25 +340,23 @@ function run() {
 
     <SettingsStep
       step="3"
-      title="Clean each depth map"
+      :title="t('depthMaps.step.speckle')"
       :effect="effects.speckle"
       :inactive="!settings.speckleFilter"
       :more="settings.speckleFilter ? 1 : 0"
     >
-      <SettingsField
-        hint="Cleans per-image depth noise (drops flying pixels, smooths to the local median) before fusion."
-      >
+      <SettingsField :hint="t('depthMaps.field.speckleFilter.hint')">
         <template #label
           ><FieldHelp
             op="depth-maps"
             param="speckleFilter"
             :value="settings.speckleFilter"
             :default-value="DEPTHMAP_DEFAULTS.speckleFilter"
-            >Speckle / median filter</FieldHelp
+            >{{ t('depthMaps.field.speckleFilter.label') }}</FieldHelp
           ></template
         >
         <label class="checkbox-row"
-          ><input v-model="settings.speckleFilter" type="checkbox" class="checkbox" /> Enabled</label
+          ><input v-model="settings.speckleFilter" type="checkbox" class="checkbox" /> {{ t('common.enabled') }}</label
         >
       </SettingsField>
       <template #tuning>
@@ -372,7 +364,7 @@ function run() {
           v-if="settings.speckleFilter"
           label-for="filterRelTol"
           unit="%"
-          hint="Drop a pixel whose depth differs from its 3×3 median by more than this. Lower = more aggressive."
+          :hint="t('depthMaps.field.filterRelTol.hint')"
         >
           <template #label
             ><FieldHelp
@@ -380,7 +372,7 @@ function run() {
               param="filterRelTol"
               :value="settings.filterRelTol"
               :default-value="DEPTHMAP_DEFAULTS.filterRelTol"
-              >Speckle tolerance</FieldHelp
+              >{{ t('depthMaps.field.filterRelTol.label') }}</FieldHelp
             ></template
           >
           <input
@@ -399,25 +391,24 @@ function run() {
 
     <SettingsStep
       step="4"
-      title="Check across views"
+      :title="t('depthMaps.step.crossView')"
       :effect="effects.crossView"
       :inactive="!settings.geomConsistency"
       :more="settings.geomConsistency ? 4 : 0"
     >
-      <SettingsField
-        hint="Keeps only pixels whose depth other views independently agree with. Removes sky and vegetation, which no photometric gate can catch."
-      >
+      <SettingsField :hint="t('depthMaps.field.geomConsistency.hint')">
         <template #label
           ><FieldHelp
             op="depth-maps"
             param="geomConsistency"
             :value="settings.geomConsistency"
             :default-value="DEPTHMAP_DEFAULTS.geomConsistency"
-            >Cross-view consistency</FieldHelp
+            >{{ t('depthMaps.field.geomConsistency.label') }}</FieldHelp
           ></template
         >
         <label class="checkbox-row"
-          ><input v-model="settings.geomConsistency" type="checkbox" class="checkbox" /> Enabled</label
+          ><input v-model="settings.geomConsistency" type="checkbox" class="checkbox" />
+          {{ t('common.enabled') }}</label
         >
       </SettingsField>
       <template #tuning>
@@ -425,7 +416,7 @@ function run() {
           v-if="settings.geomConsistency"
           label-for="maxGeomCost"
           unit="px"
-          hint="How closely another view's own depth must round-trip back to this pixel. Lower = stricter."
+          :hint="t('depthMaps.field.maxGeomCost.hint')"
         >
           <template #label
             ><FieldHelp
@@ -433,7 +424,7 @@ function run() {
               param="maxGeomCost"
               :value="settings.maxGeomCost"
               :default-value="DEPTHMAP_DEFAULTS.maxGeomCost"
-              >Agreement tolerance</FieldHelp
+              >{{ t('depthMaps.field.maxGeomCost.label') }}</FieldHelp
             ></template
           >
           <input
@@ -451,7 +442,7 @@ function run() {
         <SettingsField
           v-if="settings.geomConsistency"
           label-for="minConsistent"
-          hint="Minimum other views that must agree. Blank = auto: 1 for object capture, 2 for aerial / mapping."
+          :hint="t('depthMaps.field.minConsistent.hint')"
         >
           <template #label
             ><FieldHelp
@@ -459,7 +450,7 @@ function run() {
               param="minConsistent"
               :value="settings.minConsistent || 'auto'"
               :default-value="DEPTHMAP_DEFAULTS.minConsistent || 'auto'"
-              >Consistent views</FieldHelp
+              >{{ t('depthMaps.field.minConsistent.label') }}</FieldHelp
             ></template
           >
           <input
@@ -470,7 +461,7 @@ function run() {
             min="1"
             max="8"
             step="1"
-            placeholder="auto"
+            :placeholder="t('common.auto')"
             class="field-input"
           />
         </SettingsField>
@@ -479,7 +470,7 @@ function run() {
           v-if="settings.geomConsistency"
           label-for="minGeomAngleDeg"
           unit="°"
-          hint="A view only counts if it sees the point from at least this angle apart. 0 disables."
+          :hint="t('depthMaps.field.minGeomAngleDeg.hint')"
         >
           <template #label
             ><FieldHelp
@@ -487,7 +478,7 @@ function run() {
               param="minGeomAngleDeg"
               :value="settings.minGeomAngleDeg"
               :default-value="DEPTHMAP_DEFAULTS.minGeomAngleDeg"
-              >Minimum parallax</FieldHelp
+              >{{ t('depthMaps.field.minGeomAngleDeg.label') }}</FieldHelp
             ></template
           >
           <input
@@ -502,18 +493,14 @@ function run() {
           />
         </SettingsField>
 
-        <SettingsField
-          v-if="settings.geomConsistency"
-          label-for="minNcc"
-          hint="Absolute photometric floor per pixel (0–1). The dense cloud's cost gate is only a loose backstop above it."
-        >
+        <SettingsField v-if="settings.geomConsistency" label-for="minNcc" :hint="t('depthMaps.field.minNcc.hint')">
           <template #label
             ><FieldHelp
               op="depth-maps"
               param="minNcc"
               :value="settings.minNcc"
               :default-value="DEPTHMAP_DEFAULTS.minNcc"
-              >Minimum NCC</FieldHelp
+              >{{ t('depthMaps.field.minNcc.label') }}</FieldHelp
             ></template
           >
           <input
@@ -532,9 +519,9 @@ function run() {
 
     <template #footer>
       <ShowAdvancedSettings />
-      <button class="btn" @click="emit('close')">Cancel</button>
-      <button class="btn btn-primary" :disabled="!numbers.valid" :title="numbers.reason" @click="run">
-        Build Depth Maps
+      <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button class="btn btn-primary" :disabled="!numbers.valid" :title="runReason" @click="run">
+        {{ t('depthMaps.run') }}
       </button>
     </template>
   </ModalShell>

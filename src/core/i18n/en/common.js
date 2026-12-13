@@ -3,6 +3,9 @@
 export default {
   off: 'off',
   enabled: 'Enabled',
+  recommended: 'Recommended',
+  // A blank number field that the run fills in itself.
+  auto: 'auto',
   // A dialog's Run button while a number field is blank or out of its range.
   invalidNumbers: 'Check {fields}: a value is blank or out of range',
   invertedRange: '{field}: the lower value is above the upper one',
@@ -23,7 +26,11 @@ export default {
     referenceMesh: '{name} (mesh){tags}',
     main: 'main',
     outdated: 'outdated',
+    edited: 'edited',
+    imported: 'imported',
   },
+  // Two short facts in one step's chip.
+  pair: '{a} · {b}',
   close: 'Close',
   closeTab: 'Close tab',
   dismiss: 'Dismiss',

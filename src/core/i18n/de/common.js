@@ -2,6 +2,8 @@
 export default {
   off: 'aus',
   enabled: 'Aktiviert',
+  recommended: 'Empfohlen',
+  auto: 'auto',
   invalidNumbers: '{fields} prüfen: ein Wert fehlt oder liegt außerhalb des Bereichs',
   invertedRange: '{field}: der untere Wert liegt über dem oberen',
   cancel: 'Abbrechen',
@@ -19,7 +21,11 @@ export default {
     referenceMesh: '{name} (Mesh){tags}',
     main: 'Haupt',
     outdated: 'veraltet',
+    edited: 'bearbeitet',
+    imported: 'importiert',
   },
+  // Two short facts in one step's chip.
+  pair: '{a} · {b}',
   close: 'Schließen',
   closeTab: 'Tab schließen',
   dismiss: 'Schließen',

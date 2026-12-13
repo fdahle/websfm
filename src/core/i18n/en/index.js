@@ -3,6 +3,9 @@
 import about from './about.js'
 import whatsNew from './whatsNew.js'
 import newProject from './newProject.js'
+import dense from './dense.js'
+import depthMaps from './depthMaps.js'
+import mesh from './mesh.js'
 import areaMap from './areaMap.js'
 import accuracy from './accuracy.js'
 import assistant from './assistant.js'
@@ -70,6 +73,9 @@ import metadataTable from './metadataTable.js'
 export default {
   whatsNew,
   newProject,
+  dense,
+  depthMaps,
+  mesh,
   about,
   areaMap,
   accuracy,
