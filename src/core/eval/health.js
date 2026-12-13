@@ -11,6 +11,11 @@
 
 import { msg } from '../i18n/msg.js'
 
+// A health row's words, as messages (quality.health.*): the overview shows them in the
+// user's language; the digest and the exported report render them in English
+// (composables/useQualityReport.js renderHealthRows).
+const H = (key, params) => msg(`quality.health.${key}`, params)
+
 // dir semantics:
 //   'high'    → bigger is better; value below warn/bad is warn/bad (coverage, %reg)
 //   'low'     → smaller is better; value at/above warn/bad is warn/bad (reproj px, RMSE)
@@ -106,13 +111,14 @@ function rmse(rows, sel) {
 //   depth:    { coveragePct, mapCount } | null,         // mean per-map valid %
 //   crsUnit:  'm' (georef CRS unit label),
 // }
-// → rows: [{ id, section, label, value, unit, status, hint }]
+// → rows: [{ id, section, label, value, unit, status, hint }], label and hint messages
 export function projectHealth(snapshot = {}) {
   const s = snapshot
   const rows = []
   const unit = s.crsUnit || 'm'
 
-  const push = (id, section, label, value, u, thr, opts = {}) => {
+  const push = (id, section, labelId, value, u, thr, opts = {}) => {
+    const label = H(`label.${labelId}`)
     const status = opts.status ?? classify(value, thr)
     rows.push({
       id,
@@ -121,29 +127,21 @@ export function projectHealth(snapshot = {}) {
       value: value == null ? null : value,
       unit: u || '',
       status,
-      hint: status === 'missing' ? opts.missingHint || 'no data' : (opts.hint ?? thresholdHint(thr, u)),
+      hint: status === 'missing' ? (opts.missingHint ?? H('missing.noData')) : (opts.hint ?? thresholdHintMsg(thr, u)),
     })
   }
 
   // Registered %
   const regPct = s.imageCount ? (s.registeredCount / s.imageCount) * 100 : null
-  push('registered', 'sparse', 'Registered images', regPct, '%', EVAL_THRESHOLDS.registeredPct, {
-    hint: s.imageCount ? `${s.registeredCount} / ${s.imageCount}` : 'no images',
-    missingHint: 'no images',
+  push('registered', 'sparse', 'registered', regPct, '%', EVAL_THRESHOLDS.registeredPct, {
+    hint: s.imageCount ? H('ofImages', { n: s.registeredCount, total: s.imageCount }) : H('missing.noImages'),
+    missingHint: H('missing.noImages'),
   })
 
   // Reprojection median
-  push(
-    'reproj',
-    'sparse',
-    'Reprojection error, median (photo px)',
-    s.reproj?.median ?? null,
-    'px',
-    EVAL_THRESHOLDS.reprojMedianPx,
-    {
-      missingHint: 'run reconstruction first',
-    },
-  )
+  push('reproj', 'sparse', 'reproj', s.reproj?.median ?? null, 'px', EVAL_THRESHOLDS.reprojMedianPx, {
+    missingHint: H('missing.sparse'),
+  })
 
   // ≥3-view track %
   let pct3 = null
@@ -152,16 +150,16 @@ export function projectHealth(snapshot = {}) {
     const many = s.histogram.filter((b) => b.views === '8+' || Number(b.views) >= 3).reduce((a, b) => a + b.count, 0)
     pct3 = total ? (many / total) * 100 : null
   }
-  push('tracks', 'sparse', '≥3-view tracks', pct3, '%', EVAL_THRESHOLDS.track3ViewPct, {
-    missingHint: 'run reconstruction first',
+  push('tracks', 'sparse', 'tracks', pct3, '%', EVAL_THRESHOLDS.track3ViewPct, {
+    missingHint: H('missing.sparse'),
   })
 
   // Graph components
   const nComp = s.graph?.components?.length ?? null
   const isolated = s.graph?.isolated?.length ?? 0
-  push('graph', 'matching', 'Separate groups of matched photos', nComp, '', EVAL_THRESHOLDS.graphComponents, {
-    missingHint: 'run matching first',
-    hint: nComp == null ? undefined : nComp > 1 ? `split — ${isolated} isolated` : 'connected',
+  push('graph', 'matching', 'graph', nComp, '', EVAL_THRESHOLDS.graphComponents, {
+    missingHint: H('missing.matching'),
+    hint: nComp == null ? undefined : nComp > 1 ? H('split', { n: isolated }) : H('connected'),
   })
 
   // Dense-warp approximation RMS (worst sensor).
@@ -169,8 +167,8 @@ export function projectHealth(snapshot = {}) {
   if (s.selfCal?.length) {
     fitRms = Math.max(...s.selfCal.map((d) => d.fitRmsPx ?? 0))
   }
-  push('selfcal', 'calibration', 'Lens correction fit, RMS', fitRms, 'px', EVAL_THRESHOLDS.selfCalFitRmsPx, {
-    missingHint: 'self-cal was off / no summary',
+  push('selfcal', 'calibration', 'selfcal', fitRms, 'px', EVAL_THRESHOLDS.selfCalFitRmsPx, {
+    missingHint: H('missing.selfCal'),
   })
 
   // Focal delta (worst sensor, absolute %)
@@ -179,55 +177,35 @@ export function projectHealth(snapshot = {}) {
     const finite = s.focalDeltas.filter((v) => v != null && Number.isFinite(v))
     if (finite.length) focalPct = finite.reduce((m, v) => (Math.abs(v) > Math.abs(m) ? v : m), 0)
   }
-  push(
-    'focal',
-    'calibration',
-    'Focal length change from the camera table',
-    focalPct,
-    '%',
-    EVAL_THRESHOLDS.focalDeltaPct,
-    {
-      missingHint: 'no registered sensors',
-    },
-  )
+  push('focal', 'calibration', 'focal', focalPct, '%', EVAL_THRESHOLDS.focalDeltaPct, {
+    missingHint: H('missing.sensors'),
+  })
 
   // Prefer genuinely independent checkpoints. Fall back to control fit residuals,
   // but label that weaker quantity honestly instead of blending the two populations.
   const checks = s.gcpReport?.filter((r) => r.role === 'check' && r.dTotal != null) ?? []
   const controls = s.gcpReport?.filter((r) => (r.role ?? 'control') === 'control' && r.dTotal != null) ?? []
   const gcpRmse = rmse(checks.length ? checks : controls, (r) => r.dTotal)
-  push(
-    'gcp',
-    'accuracy',
-    checks.length ? 'Checkpoint RMSE' : 'Control fit RMSE',
-    gcpRmse,
-    unit,
-    EVAL_THRESHOLDS.gcpRmse,
-    {
-      missingHint: 'need triangulated GCPs or checkpoints',
-      hint: checks.length
-        ? 'independent accuracy'
-        : controls.length
-          ? 'no valid checkpoints — not independent'
-          : undefined,
-    },
-  )
+  push('gcp', 'accuracy', checks.length ? 'checkRmse' : 'controlRmse', gcpRmse, unit, EVAL_THRESHOLDS.gcpRmse, {
+    missingHint: H('missing.gcps'),
+    hint: checks.length ? H('independent') : controls.length ? H('notIndependent') : undefined,
+  })
 
   // Pose RMSE
   const poseRmse = s.poseReport ? rmse(s.poseReport, (r) => r.dTotal) : null
-  push('pose', 'accuracy', 'Pose RMSE', poseRmse, unit, EVAL_THRESHOLDS.poseRmse, {
-    missingHint: 'need imported poses + georef',
+  push('pose', 'accuracy', 'pose', poseRmse, unit, EVAL_THRESHOLDS.poseRmse, {
+    missingHint: H('missing.poses'),
   })
 
   // DEM vs GCP ΔZ RMSE
   const demRmse = s.demCheck ? rmse(s.demCheck, (r) => r.dz) : null
-  push('dem', 'accuracy', 'DEM ΔZ RMSE', demRmse, unit, EVAL_THRESHOLDS.demDzRmse, {
-    missingHint: 'build a DEM + GCPs first',
+  push('dem', 'accuracy', 'dem', demRmse, unit, EVAL_THRESHOLDS.demDzRmse, {
+    missingHint: H('missing.dem'),
   })
 
   // Depth-map coverage
-  push('depth', 'dense', 'Depth-map coverage', s.depth?.coveragePct ?? null, '%', EVAL_THRESHOLDS.depthCoveragePct, {
-    missingHint: 'build depth maps first',
+  push('depth', 'dense', 'depth', s.depth?.coveragePct ?? null, '%', EVAL_THRESHOLDS.depthCoveragePct, {
+    missingHint: H('missing.depth'),
   })
 
   return rows

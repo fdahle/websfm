@@ -1,6 +1,6 @@
 <script setup>
 import { shiftRange } from '../../../core/verticalDatum.js'
-import { t, uiLocale } from '../../../composables/useI18n.js'
+import { t, tx, uiLocale } from '../../../composables/useI18n.js'
 import { ref, computed, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useModalsStore } from '../../../stores/useModalsStore.js'
@@ -185,7 +185,7 @@ const hist = computed(() => {
     <div v-else-if="result && !result.compared" class="eval-loading">{{ t('evalProducts.noOverlap') }}</div>
     <template v-else-if="result">
       <StatTiles :tiles="tiles" />
-      <WarnBox v-for="w in result.warnings" :key="w">{{ w }}</WarnBox>
+      <WarnBox v-for="(w, i) in result.warnings" :key="i">{{ tx(w) }}</WarnBox>
       <p v-if="canCoregister" class="align-row">
         <button class="btn" @click="openCoregister">{{ t('evalProducts.coregister') }}</button>
       </p>

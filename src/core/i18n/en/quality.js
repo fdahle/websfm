@@ -58,6 +58,82 @@ export default {
     noLens: 'No lens distortion for this camera group.',
   },
   // Quality Report ▸ Sparse (EvalSparseSection.vue).
+  // Project Health's rows (core/eval/health.js projectHealth), by id.
+  // Overview ▸ vs previous run (core/eval/compareRuns.js), by key.
+  runDiff: {
+    nCameras: 'Registered',
+    nPoints: 'Points',
+    pct3plusViewTracks: '≥3-view tracks',
+    postBaMedianPx: 'Median after bundle adjustment',
+    preBaP95px: 'P95 before bundle adjustment',
+  },
+  // Products ▸ DEM vs reference DEM (composables/useQualityReport.js demReferenceTiles).
+  demRef: {
+    n1: '{v, number, ::.0}',
+    n3: '{v, number, ::.000}',
+    signed3: '{v, number, ::.000 sign-always}',
+    pm: '{a} ± {b}',
+    slash: '{a} / {b}',
+    en: 'E {e}, N {n}',
+    tile: {
+      median: 'Median ΔZ',
+      medianHint: 'robust bias (DEM − reference)',
+      nmadHint: 'robust spread (≈σ)',
+      nmadSigma: 'robust spread · reference σ {sigma, number}',
+      rmseHint: 'includes bias and blunders',
+      meanStd: 'Mean ± std',
+      le90Hint: '90 % of |ΔZ| are below',
+      minMax: 'Min / max',
+      overlap: 'Overlap',
+      overlapHint: '{n, number} of {total, number} DEM cells',
+      offset: 'Horizontal offset',
+      offsetHint: 'DEM relative to the reference (Nuth & Kääb co-registration)',
+      nmadAfter: 'NMAD after shift',
+      nmadAfterHint: 'slopes 5–45°: {before} before; bias {bias} after',
+      support: 'RMSE direct / interp.',
+      supportHint: '{direct, number} cells with points, {interp, number} interpolated',
+    },
+    warn: {
+      units: "The DEM's heights are in {dem} and the reference's in {ref}: the differences mix units.",
+      noDatum:
+        'The reference DEM declares no vertical datum: a constant bias may be a datum offset (ellipsoidal and geoid heights differ by tens of metres) rather than an error.',
+      datums:
+        "The DEM's heights are {dem} and the reference's {ref}, which cannot be converted: a constant bias may be that datum offset.",
+      noCrs: "The reference DEM declares no CRS; it is read as if it were in the DEM's frame.",
+    },
+  },
+  health: {
+    label: {
+      registered: 'Registered images',
+      reproj: 'Reprojection error, median (photo px)',
+      tracks: '≥3-view tracks',
+      graph: 'Separate groups of matched photos',
+      selfcal: 'Lens correction fit, RMS',
+      focal: 'Focal length change from the camera table',
+      checkRmse: 'Checkpoint RMSE',
+      controlRmse: 'Control fit RMSE',
+      pose: 'Pose RMSE',
+      dem: 'DEM ΔZ RMSE',
+      depth: 'Depth-map coverage',
+    },
+    ofImages: '{n, number} / {total, number}',
+    split: 'split, {n, number} isolated',
+    connected: 'connected',
+    independent: 'independent accuracy',
+    notIndependent: 'no valid checkpoints, so not independent',
+    missing: {
+      noData: 'no data',
+      noImages: 'no images',
+      sparse: 'run Sparse Model first',
+      matching: 'run matching first',
+      selfCal: 'self-calibration was off, or no run summary',
+      sensors: 'no registered sensors',
+      gcps: 'needs triangulated GCPs or checkpoints',
+      poses: 'needs imported poses and a georeference',
+      dem: 'build a DEM and add GCPs first',
+      depth: 'build depth maps first',
+    },
+  },
   sparse: {
     noModel: 'No sparse model.',
     tile: {

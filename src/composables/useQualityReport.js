@@ -1,4 +1,4 @@
-import { render } from '../core/i18n/index.js'
+import { msg, render } from '../core/i18n/index.js'
 import { linearCrsUnit } from '../core/crs.js'
 import { shiftRange } from '../core/verticalDatum.js'
 import { ordinal } from '../core/textFormat.js'
@@ -44,6 +44,19 @@ import {
   matchRows,
   FINGERPRINT_ALGORITHM,
 } from '../core/eval/runFingerprint.js'
+
+// The DEM comparison's words (quality.demRef.*): the Products section shows them in the
+// user's language; the exported report renders them in English (renderTile).
+const Q = (key, params) => msg(`quality.demRef.${key}`, params)
+// The health rows with their label and hint as text, in English: the digest is a bug report.
+const renderHealthRows = (rows) =>
+  rows.map((r) => ({ ...r, label: render(r.label), hint: r.hint == null ? r.hint : render(r.hint) }))
+const renderTile = (tile) => ({
+  ...tile,
+  label: render(tile.label),
+  value: render(tile.value),
+  hint: tile.hint == null ? tile.hint : render(tile.hint),
+})
 
 // Role → report label. 'marker' is a scale-bar endpoint (no surveyed position),
 // so a binary control/check ternary would silently mislabel it as ground control.
@@ -265,26 +278,18 @@ export function useQualityReport() {
       // in EPSG:4326) has no linear unit to infer its heights from.
       const known = (u) => u === 'm' || u === 'ft' || u === 'US-ft'
       if (known(demUnit) && known(refUnit) && demUnit !== refUnit) {
-        warnings.push(
-          `The DEM's heights are in ${demUnit} and the reference's in ${refUnit} — the differences mix units.`,
-        )
+        warnings.push(Q('warn.units', { dem: demUnit, ref: refUnit }))
       }
       const demDatum = dem.verticalDatum ?? 'unknown',
         refDatum = meta.verticalDatum || 'unknown'
       // A DEM's datum is unknown unless its control declared one (most camera-GPS
       // fits), so only the reference's missing declaration is worth a warning.
       if (refDatum === 'unknown') {
-        warnings.push(
-          'The reference DEM declares no vertical datum: a constant bias may be a datum ' +
-            'offset (ellipsoidal vs geoid heights differ by tens of metres) rather than an error.',
-        )
+        warnings.push(Q('warn.noDatum'))
       } else if (demDatum !== 'unknown' && !conversion && demDatum !== refDatum) {
-        warnings.push(
-          `The DEM's heights are ${demDatum} and the reference's ${refDatum}, which cannot be converted: ` +
-            'a constant bias may be that datum offset.',
-        )
+        warnings.push(Q('warn.datums', { dem: demDatum, ref: refDatum }))
       }
-      if (!meta.crs) warnings.push("The reference DEM declares no CRS; it is read as if it were in the DEM's frame.")
+      if (!meta.crs) warnings.push(Q('warn.noCrs'))
       return {
         ...cmp,
         demUnit,
@@ -313,8 +318,8 @@ export function useQualityReport() {
   function demReferenceTiles(cmp) {
     const s = cmp?.stats
     const u = cmp?.demUnit
-    const f = (v) => (v == null ? '—' : v.toFixed(3))
-    const signed = (v) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(3)}`)
+    const f = (v) => (v == null ? '—' : Q('n3', { v }))
+    const signed = (v) => (v == null ? '—' : Q('signed3', { v }))
     const overlap = cmp?.demCells ? (cmp.compared / cmp.demCells) * 100 : null
     const sigma = cmp?.reference?.accuracy
     // A bias is worth flagging once it stands out of the noise: larger than the
@@ -322,28 +327,32 @@ export function useQualityReport() {
     const biasLoud = s && Math.abs(s.median) > Math.max(s.nmad, sigma ?? 0)
     return [
       {
-        label: 'Median ΔZ',
+        label: Q('tile.median'),
         value: signed(s?.median),
         unit: u,
         tone: s ? (biasLoud ? 'warn' : undefined) : undefined,
-        hint: 'robust bias (DEM − reference)',
+        hint: Q('tile.medianHint'),
       },
       {
         label: 'NMAD',
         value: f(s?.nmad),
         unit: u,
-        hint: sigma != null ? `robust spread · reference σ ${sigma}` : 'robust spread (≈σ)',
+        hint: sigma != null ? Q('tile.nmadSigma', { sigma }) : Q('tile.nmadHint'),
       },
-      { label: 'RMSE', value: f(s?.rmse), unit: u, hint: 'includes bias and blunders' },
-      { label: 'Mean ± std', value: s ? `${signed(s.mean)} ± ${f(s.std)}` : '—', unit: u },
-      { label: 'LE90', value: f(s?.le90), unit: u, hint: '90 % of |ΔZ| are below' },
-      { label: 'Min / max', value: s ? `${signed(s.min)} / ${signed(s.max)}` : '—', unit: u },
+      { label: 'RMSE', value: f(s?.rmse), unit: u, hint: Q('tile.rmseHint') },
       {
-        label: 'Overlap',
-        value: overlap == null ? '—' : overlap.toFixed(1),
+        label: Q('tile.meanStd'),
+        value: s ? Q('pm', { a: signed(s.mean), b: f(s.std) }) : '—',
+        unit: u,
+      },
+      { label: 'LE90', value: f(s?.le90), unit: u, hint: Q('tile.le90Hint') },
+      { label: Q('tile.minMax'), value: s ? Q('slash', { a: signed(s.min), b: signed(s.max) }) : '—', unit: u },
+      {
+        label: Q('tile.overlap'),
+        value: overlap == null ? '—' : Q('n1', { v: overlap }),
         unit: '%',
         tone: overlap != null && overlap < 50 ? 'warn' : undefined,
-        hint: `${(cmp?.compared ?? 0).toLocaleString()} of ${(cmp?.demCells ?? 0).toLocaleString()} DEM cells`,
+        hint: Q('tile.overlapHint', { n: cmp?.compared ?? 0, total: cmp?.demCells ?? 0 }),
       },
       // Nuth & Kääb: where the DEM sits against the reference, and its spread once
       // moved there. A large offset with a much smaller NMAD after it is a
@@ -351,17 +360,17 @@ export function useQualityReport() {
       ...(cmp?.coreg
         ? [
             {
-              label: 'Horizontal offset',
-              value: `E ${signed(cmp.coreg.shift[0])}, N ${signed(cmp.coreg.shift[1])}`,
+              label: Q('tile.offset'),
+              value: Q('en', { e: signed(cmp.coreg.shift[0]), n: signed(cmp.coreg.shift[1]) }),
               unit: u,
               tone: Math.hypot(...cmp.coreg.shift) > Math.max(s?.nmad ?? 0, sigma ?? 0) ? 'warn' : undefined,
-              hint: 'DEM relative to the reference (Nuth & Kääb co-registration)',
+              hint: Q('tile.offsetHint'),
             },
             {
-              label: 'NMAD after shift',
+              label: Q('tile.nmadAfter'),
               value: f(cmp.coreg.nmadAfter),
               unit: u,
-              hint: `slopes 5–45°: ${f(cmp.coreg.nmadBefore)} before; bias ${signed(cmp.coreg.bias)} after`,
+              hint: Q('tile.nmadAfterHint', { before: f(cmp.coreg.nmadBefore), bias: signed(cmp.coreg.bias) }),
             },
           ]
         : []),
@@ -370,10 +379,13 @@ export function useQualityReport() {
       ...(cmp?.bySupport
         ? [
             {
-              label: 'RMSE direct / interp.',
-              value: `${f(cmp.bySupport.direct?.rmse)} / ${f(cmp.bySupport.interpolated?.rmse)}`,
+              label: Q('tile.support'),
+              value: Q('slash', { a: f(cmp.bySupport.direct?.rmse), b: f(cmp.bySupport.interpolated?.rmse) }),
               unit: u,
-              hint: `${(cmp.bySupport.direct?.n ?? 0).toLocaleString()} cells with points, ${(cmp.bySupport.interpolated?.n ?? 0).toLocaleString()} interpolated`,
+              hint: Q('tile.supportHint', {
+                direct: cmp.bySupport.direct?.n ?? 0,
+                interp: cmp.bySupport.interpolated?.n ?? 0,
+              }),
             },
           ]
         : []),
@@ -588,7 +600,7 @@ export function useQualityReport() {
         if (cmp) {
           sections.push({
             title: `DEM vs reference DEM (${cmp.reference.name})`,
-            tiles: demReferenceTiles(cmp),
+            tiles: demReferenceTiles(cmp).map((tile) => renderTile(tile)),
             note: [
               'ΔZ = DEM − reference at each compared DEM cell' +
                 (cmp.step > 1 ? ` (every ${ordinal(cmp.step)} cell each way)` : '') +
@@ -600,7 +612,7 @@ export function useQualityReport() {
                     `separation (${shiftRange(cmp.reference.conversion)})`
                   : '') +
                 '.',
-              ...cmp.warnings,
+              ...cmp.warnings.map((w) => render(w)),
             ].join(' '),
           })
         }
@@ -660,7 +672,7 @@ export function useQualityReport() {
       projectName,
       date: new Date().toISOString(),
       crsUnit: crsUnit.value,
-      health: rows,
+      health: renderHealthRows(rows),
       sections,
     })
   }
@@ -781,7 +793,8 @@ export function useQualityReport() {
       projectName,
       date: new Date().toISOString(),
       crsUnit: crsUnit.value,
-      rows,
+      // The digest is a bug report: in English.
+      rows: renderHealthRows(rows),
       snapshot,
       offenders: { residuals, unregistered },
       summary: recon.summary ?? null,

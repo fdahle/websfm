@@ -53,7 +53,7 @@ describe('projectHealth', () => {
       expect(byId[id]).toBeTruthy()
     expect(byId.reproj.status).toBe('missing')
     expect(byId.gcp.status).toBe('missing')
-    expect(byId.gcp.hint).toMatch(/GCP/i)
+    expect(render(byId.gcp.hint)).toMatch(/GCP/i)
   })
 
   it('computes registered %, reproj, ≥3-view %, graph and colours them', () => {
@@ -80,7 +80,7 @@ describe('projectHealth', () => {
 
   it('treats sub-quarter-pixel composed warp error as healthy', () => {
     const row = projectHealth({ selfCal: [{ sensorId: 's1', fitRmsPx: 0.2 }] }).find((r) => r.id === 'selfcal')
-    expect(row.label).toBe('Lens correction fit, RMS')
+    expect(render(row.label)).toBe('Lens correction fit, RMS')
     expect(row.status).toBe('ok')
   })
 
@@ -93,7 +93,7 @@ describe('projectHealth', () => {
     const byId = Object.fromEntries(rows.map((r) => [r.id, r]))
     expect(byId.registered.status).toBe('bad') // 60% < 70
     expect(byId.graph.status).toBe('warn') // 2 components
-    expect(byId.graph.hint).toMatch(/isolated/)
+    expect(render(byId.graph.hint)).toMatch(/isolated/)
   })
 
   it('computes GCP/pose/DEM RMSE from report rows', () => {
@@ -119,8 +119,9 @@ describe('projectHealth', () => {
         { role: 'check', dTotal: 4 },
       ],
     }).find((r) => r.id === 'gcp')
-    expect(row.label).toBe('Checkpoint RMSE')
+    expect(render(row.label)).toBe('Checkpoint RMSE')
+    expect(render(row.label, 'de')).toBe('Checkpoint-RMSE')
     expect(row.value).toBeCloseTo(Math.sqrt(10), 6)
-    expect(row.hint).toBe('independent accuracy')
+    expect(render(row.hint)).toBe('independent accuracy')
   })
 })

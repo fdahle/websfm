@@ -1,5 +1,5 @@
 <script setup>
-import { t } from '../../../composables/useI18n.js'
+import { t, tx, uiLocale } from '../../../composables/useI18n.js'
 import { ref, watch, computed } from 'vue'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 import { useQualityReport } from '../../../composables/useQualityReport.js'
@@ -39,14 +39,12 @@ const counts = computed(() => {
   return c
 })
 
-const fmtVal = (r) =>
-  r.value == null
-    ? '—'
-    : typeof r.value === 'number'
-      ? Number.isInteger(r.value)
-        ? r.value
-        : r.value.toFixed(2)
-      : r.value
+const fmtVal = (r) => {
+  if (r.value == null) return '—'
+  if (typeof r.value !== 'number') return r.value
+  const digits = Number.isInteger(r.value) ? 0 : 2
+  return r.value.toLocaleString(uiLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
 
 // Run comparison (WS5): current summary vs the most recent in history.
 const runDiff = computed(() => {
@@ -57,8 +55,12 @@ const runDiff = computed(() => {
 const arrow = (v) => (v === 'better' ? '▲' : v === 'worse' ? '▼' : '·')
 function fmtDelta(d) {
   if (d.delta == null) return ''
-  const s = d.delta > 0 ? '+' : ''
-  return `${s}${Math.abs(d.delta) >= 100 ? Math.round(d.delta) : d.delta.toFixed(d.digits)}`
+  const digits = Math.abs(d.delta) >= 100 ? 0 : d.digits
+  return d.delta.toLocaleString(uiLocale(), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    signDisplay: 'exceptZero',
+  })
 }
 </script>
 
@@ -75,11 +77,11 @@ function fmtDelta(d) {
     <div class="health-list">
       <button v-for="r in rows" :key="r.id" class="hrow" :class="`st-${r.status}`" @click="emit('go', r.section)">
         <span class="dot"></span>
-        <span class="hlabel">{{ r.label }}</span>
+        <span class="hlabel">{{ tx(r.label) }}</span>
         <span class="hval"
           >{{ fmtVal(r) }}<span v-if="r.unit && r.value != null" class="hunit">{{ r.unit }}</span></span
         >
-        <span class="hhint">{{ r.hint }}</span>
+        <span class="hhint">{{ tx(r.hint) }}</span>
         <span class="harrow">›</span>
       </button>
     </div>
@@ -89,7 +91,7 @@ function fmtDelta(d) {
       <div class="run-metrics">
         <div v-for="d in runDiff" :key="d.key" class="run-metric" :class="`v-${d.verdict}`">
           <span class="rm-arrow">{{ arrow(d.verdict) }}</span>
-          <span class="rm-label">{{ d.label }}</span>
+          <span class="rm-label">{{ t(`quality.runDiff.${d.key}`) }}</span>
           <span class="rm-delta">{{ fmtDelta(d) }}{{ d.unit ? ` ${d.unit}` : '' }}</span>
         </div>
       </div>
