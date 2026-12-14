@@ -73,7 +73,9 @@ function estimateScale(pairs, dims, Kmap, c) {
     const Ka = Kmap.get(e.idA),
       Kb = Kmap.get(e.idB)
     const best = pairFocalScale(e.F, dims(e.idA), dims(e.idB), Ka, Kb, c)
-    if (best.s != null && best.ratio >= c.minRatio) scales.push(best.s)
+    // A maximum on the search bound means the pair did not constrain the focal.
+    const atBound = best.s != null && (best.s <= c.sMin * c.sStep || best.s >= c.sMax / c.sStep)
+    if (best.s != null && !atBound && best.ratio >= c.minRatio) scales.push(best.s)
   }
   if (scales.length < c.minPairs) return null
   scales.sort((a, b) => a - b)

@@ -89,6 +89,40 @@ describe('focalFromPairs', () => {
     }
   })
 
+  it('keeps the guess when every pair peaks on the search bound', () => {
+    // The true scale (820 / 1200 ≈ 0.68) lies below sMin, so σ2/σ1 is largest at the
+    // bound for every pair: their equal values are no consensus on the focal.
+    const ids = ['a', 'b', 'c', 'd', 'e', 'g']
+    const imgs = ids.map((uuid) => ({ uuid }))
+    const Kmap = new Map(ids.map((u) => [u, { fx: W, fy: W, ...pp, source: 'default FOV' }]))
+    const pairs = []
+    let k = 0
+    for (let i = 0; i < ids.length; i++)
+      for (let j = i + 1; j < ids.length; j++) {
+        k++
+        pairs.push({
+          idA: ids[i],
+          idB: ids[j],
+          inlierCount: 100 + k,
+          F: Fof(rot(0.03 * k, 0.15 + 0.02 * k), [1, 0.05 * k, 0.1]),
+        })
+      }
+    const out = estimateFocalsFromPairs({
+      imgs,
+      Kmap,
+      pairs,
+      isGuess: () => true,
+      groupOf: () => 's',
+      dims: () => ({ width: W, height: H }),
+      cfg: { sMin: 0.75 },
+    })
+    expect(out).toHaveLength(0)
+    for (const u of ids) {
+      expect(Kmap.get(u).fx).toBe(W)
+      expect(Kmap.get(u).source).toBe('default FOV')
+    }
+  })
+
   it('keeps the guess when the pairs do not agree or are too few', () => {
     const Kmap = new Map([
       ['a', { fx: W, fy: W, ...pp, source: 'default FOV' }],
