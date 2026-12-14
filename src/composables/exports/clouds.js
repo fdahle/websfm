@@ -43,7 +43,7 @@ import { pluralize } from '../../core/textFormat.js'
 import { defaultExportName, exportFileName } from '../../core/exportNames.js'
 import { exportKeepMask } from '../../core/products/exportFilter.js'
 import { selectPoints } from '../../core/products/cloudEdit.js'
-import { e57CrsProblem } from '../../core/io/e57.js'
+import { e57CrsProblem } from '../../core/io/e57Crs.js'
 import { msg, userError } from '../../core/i18n/msg.js'
 
 // Above this, a dense cloud's export is written from its octree (doExportCloud).
