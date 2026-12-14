@@ -38,9 +38,11 @@ on:
 permissions:
   contents: read
 # A newer push cancels the run before it on the same ref; the nightly run is its own
-# group, so a push at night does not cancel it.
+# group, so a push at night does not cancel it. A run started by hand is its own group
+# too: in the push's group it cancelled the push's run, and with it the dev deploy,
+# which a run started by hand never makes.
 concurrency:
-  group: verify-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
+  group: verify-${{ github.event_name == 'schedule' && 'nightly' || github.event_name == 'workflow_dispatch' && format('manual-{0}', github.ref) || github.ref }}
   cancel-in-progress: true
 jobs:
   # The jobs start together, and the browser tests are split over three runners per
