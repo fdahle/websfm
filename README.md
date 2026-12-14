@@ -187,8 +187,9 @@ Not yet verified:
 
 ## Roadmap
 
-Recently shipped: an opt-in assistant that explains a run and suggests settings,
-search areas for automatic ground control marked on a map, atmospheric refraction
+Recently shipped: the whole interface in German, an opt-in assistant that explains a
+run and suggests settings, GeoPackage and Shapefile import and export, E57 and DXF
+export, search areas for automatic ground control marked on a map, atmospheric refraction
 corrected for high-altitude and oblique photos, depth maps of very large scans in tiles,
 an image-overlap map, dense clouds fused from the saved depth maps when they don't fit
 in memory, meshes built in tiles, bundle adjustment held to a reference DEM, automatic
