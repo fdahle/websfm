@@ -57,6 +57,7 @@ Notable changes to WebSfM. The format follows
 - **A tidier Settings ▸ General.** Its rows sit in three groups, Appearance, Behaviour and Notices, Motion moves under Advanced, and Show advanced settings is greyed out on a tab that has no advanced settings, so it no longer seems to do nothing.
 
 ### Fixed
+- **Photos without a focal length keep a focal that self-calibration can correct.** Sparse Model no longer takes a focal from pair geometry when the pairs only reach the edge of the searched range, as photos taken along nearly parallel directions do, such as frames from a video. It keeps the default field of view instead, which bundle adjustment can then refine to the right focal; before, every photo could start at a quarter of the image size and self-calibration was not allowed to move far enough from it.
 - **A right-click in the image list acts only on the photos it shows.** Photos hidden by a filter or a closed group leave the selection, so Remove and the other menu commands no longer reach photos you cannot see.
 - **Workflow Builder asks before another workflow drops your recipe edit.** Switch workflow, New and Duplicate now ask first when the Recipe text has an edit you have not applied, as closing the dialog already did.
 - **Export keeps your GeoTIFF compression when you try COG and switch back.** Only an uncompressed choice turns into DEFLATE for a COG, and it comes back when you return to GeoTIFF.
