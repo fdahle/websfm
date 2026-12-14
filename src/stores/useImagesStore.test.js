@@ -58,6 +58,41 @@ describe('image project restore readiness', () => {
     expect(imagesLoading.value).toBe(false)
   })
 
+  // The project stores restore alongside the photos and resolve against this list
+  // (projectStores.js ▸ Ordering): it must be whole before restoreImages first waits.
+  it('publishes the image list before it waits on storage', async () => {
+    const projects = useProjectsStore()
+    projects.persistenceAvailable = false
+    projects.projects = [{ id: 'project-1', name: 'test', sceneType: 'object' }]
+    projects.currentProjectId = 'project-1'
+    let finishListing
+    vi.spyOn(opfs, 'listKeypointFiles').mockReturnValue(new Promise((resolve) => (finishListing = resolve)))
+    vi.spyOn(opfs, 'loadImageBlob').mockResolvedValue(new Blob(['pixels'], { type: 'image/jpeg' }))
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:restored-image')
+
+    const store = useImagesStore()
+    const restoring = store.restoreImages(
+      [
+        { id: 'image-1', uuid: 'uuid-1', name: 'a.jpg', meta: { gpsLat: 48 }, kpStatus: 'done', kpCount: 4 },
+        { id: 'image-2', uuid: 'uuid-2', name: 'b.jpg', meta: { gpsLat: 49 }, kpStatus: 'done', kpCount: 5 },
+      ],
+      'project-1',
+    )
+    // Not awaited: the keypoint listing has not answered yet.
+    expect(store.images.map((im) => [im.id, im.name, im.meta.gpsLat])).toEqual([
+      ['image-1', 'a.jpg', 48],
+      ['image-2', 'b.jpg', 49],
+    ])
+
+    // The listing still flags a lost keypoint file once it answers.
+    finishListing(new Set(['uuid-1']))
+    await restoring
+    expect(store.images.map((im) => [im.kpStatus, im.kpCount])).toEqual([
+      ['done', 4],
+      ['error', 0],
+    ])
+  })
+
   it('does not advertise restored keypoints when their sidecar is missing', async () => {
     const projects = useProjectsStore()
     projects.persistenceAvailable = false

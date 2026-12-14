@@ -15,11 +15,13 @@
 // around each store's defineStore(). App.vue imports every store (for their direct
 // APIs), so all of them register.
 //
-// Ordering: App.vue restores the two stores with bespoke ordering needs — sensors
-// then images — manually, *before* calling restoreProjectStores(). Every store in
-// this registry restores after that, and they are mutually independent at restore
-// time (each loads its own slice from OPFS; image-linked stores re-resolve against
-// the already-loaded image list), so registration order among them does not matter.
+// Ordering: openProject (composables/useProjectLifecycle.js) restores the two stores
+// with bespoke ordering needs by hand: sensors first, then images, which run alongside
+// restoreProjectStores(). restoreImages publishes the image list before its first
+// await, so it is in place when the registry starts, and image-linked stores resolve
+// against it; previews and keypoints keep loading meanwhile. The stores in this
+// registry are mutually independent at restore time (each loads its own slice from
+// OPFS), so registration order among them does not matter.
 //
 // To onboard a new project-scoped store: implement the contract, wrap its
 // defineStore() in registerProjectStore(), and delete any manual restore/clear

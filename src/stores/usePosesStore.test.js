@@ -348,6 +348,62 @@ describe('reopening a project with imported poses', () => {
     }
   })
 
+  // An open restores the photos and the poses side by side (useProjectLifecycle ▸
+  // openProject). If the poses landed first and saw no photos, the EXIF sync dropped
+  // every camera position as belonging to a removed photo, saved that, and made them
+  // again from the photos' GPS, switched on.
+  it('keeps a camera position switched off when the photos restore alongside the poses', async () => {
+    const projects = useProjectsStore()
+    projects.persistenceAvailable = true
+    projects.projects = [{ id: 'project-1', name: 'test', sceneType: 'aerial', crs: 'EPSG:4326' }]
+    projects.currentProjectId = 'project-1'
+    const saves = []
+    vi.spyOn(opfs, 'savePoses').mockImplementation(async (_pid, doc) => {
+      saves.push(JSON.parse(JSON.stringify(doc)))
+    })
+    vi.spyOn(opfs, 'loadPoses').mockResolvedValue({
+      crs: 'EPSG:4326',
+      poses: [
+        { id: 'p-1', imageId: 'image-1', imageName: 'a.jpg', source: 'exif', x: 9, y: 48, z: 120, enabled: false },
+      ],
+    })
+    // The photos' storage answers slowly, as a large project's does.
+    let finishListing
+    vi.spyOn(opfs, 'listKeypointFiles').mockReturnValue(new Promise((resolve) => (finishListing = resolve)))
+    vi.spyOn(opfs, 'writeImageIndex').mockResolvedValue()
+    vi.spyOn(opfs, 'projectSubDirs').mockResolvedValue(null)
+    vi.spyOn(opfs, 'loadImageBlob').mockResolvedValue(new Blob(['pixels'], { type: 'image/jpeg' }))
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:restored-image')
+    const images = useImagesStore()
+    const poses = usePosesStore()
+
+    projectRestoring.value = true
+    try {
+      const imagesDone = images.restoreImages(
+        [
+          {
+            id: 'image-1',
+            uuid: 'uuid-1',
+            name: 'a.jpg',
+            meta: { gpsLat: 48, gpsLon: 9, gpsAlt: 120 },
+            kpStatus: 'done',
+          },
+        ],
+        'project-1',
+      )
+      await poses.restore({ projectId: 'project-1', projectData: { crs: 'EPSG:4326' } })
+      finishListing(new Set(['uuid-1']))
+      await imagesDone
+    } finally {
+      projectRestoring.value = false
+    }
+    // Past the EXIF sync's debounce.
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(poses.poses).toHaveLength(1)
+    expect(poses.poses[0]).toMatchObject({ id: 'p-1', source: 'exif', enabled: false })
+    expect(saves.filter((doc) => doc.poses.length === 0)).toEqual([])
+  })
+
   it('writes nothing to poses.json before the restore has read it, and keeps the imported pose', async () => {
     const projects = useProjectsStore()
     projects.persistenceAvailable = true

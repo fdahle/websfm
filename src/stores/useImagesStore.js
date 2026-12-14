@@ -712,13 +712,10 @@ export const useImagesStore = defineStore('images', () => {
     urlHeal.clear()
 
     const generation = ++restoreGeneration
-    // Keypoints are NOT read at open (ensureKeypoints / readKeypoints load them per
-    // image when something needs them); one directory listing tells which images
-    // still have a keypoint file, so a lost sidecar is flagged now, not later.
-    const kpFiles = records.some((r) => r.kpStatus === 'done') ? await opfs.listKeypointFiles(projectId) : new Set()
-    if (generation !== restoreGeneration) return
-    if (isPersisting()) writeImageIndex(projectId, records)
-    const missingKp = []
+    // The list (ids, names, metadata) is published before the first await: the project
+    // stores restore alongside it (useProjectLifecycle ▸ openProject) and resolve against
+    // it. Read while it is still empty, the poses' EXIF sync took every photo for removed
+    // and dropped its camera position, and saved that.
     const restored = records.map((record) => ({
       id: record.id,
       uuid: record.uuid,
@@ -735,9 +732,8 @@ export const useImagesStore = defineStore('images', () => {
       previewPending: true,
       previewFailed: false,
       previewFailReason: null,
-      ...(record.kpStatus === 'done' && !kpFiles.has(record.uuid)
-        ? (missingKp.push(record.name), { kpStatus: 'error', kpCount: 0 })
-        : { kpStatus: record.kpStatus, kpCount: record.kpCount || 0 }),
+      kpStatus: record.kpStatus,
+      kpCount: record.kpCount || 0,
       kpRev: 0,
       kpMs: record.kpMs || 0,
       detector: record.detector ?? 'sift',
@@ -763,6 +759,20 @@ export const useImagesStore = defineStore('images', () => {
       computePyramid: null,
     }))
     images.value = restored
+
+    // Keypoints are NOT read at open (ensureKeypoints / readKeypoints load them per
+    // image when something needs them); one directory listing tells which images
+    // still have a keypoint file, so a lost sidecar is flagged now, not later.
+    const kpFiles = records.some((r) => r.kpStatus === 'done') ? await opfs.listKeypointFiles(projectId) : new Set()
+    if (generation !== restoreGeneration) return
+    if (isPersisting()) writeImageIndex(projectId, records)
+    const missingKp = []
+    records.forEach((record, index) => {
+      if (record.kpStatus !== 'done' || kpFiles.has(record.uuid)) return
+      missingKp.push(record.name)
+      // The store's proxy, not the raw entry in `restored` (see the loader below).
+      Object.assign(images.value[index], { kpStatus: 'error', kpCount: 0 })
+    })
     for (const name of missingKp.slice(0, 20)) {
       log(`Keypoints missing for ${name} — run Detect Features again`, 'warn', 'Detection')
     }
