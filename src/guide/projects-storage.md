@@ -21,10 +21,17 @@ last time (the tab crashed while it loaded) is not opened again; the list shows 
 Turn this off in **Settings ▸ General ▸ On start** to see the list every time.
 
 ## In this browser
-The default is the browser's private storage: fast and needs no file handling, but tied
-to this browser profile and site. Clearing site data or switching browsers loses it, so
-export a project file of work you can't afford to lose. When the browser hasn't agreed
-to keep the storage, the list's foot says so; **Ask the browser to keep it** asks again.
+The default is the browser's private storage. A project is kept with the browser
+profile and site where you created it. Another profile opens its own project list.
+Return to the original profile and address to continue your work. Before clearing
+site data, export a project file of work you can't afford to lose. When the browser
+hasn't agreed to keep the storage, the list's foot says so. **Ask the browser to
+keep it** asks again.
+
+To try the first-run screen without touching your projects, open the site in a fresh
+profile or a [separate guest browser](https://cloudbrowser.tv/browser-sandbox).
+To continue a project in another browser, export a `.websfm` file from the original
+profile and use **Open existing ▸ Project file…** in the other browser.
 
 ## In a folder
 On Chrome, Edge and other Chromium browsers, a project can live in a normal folder on
