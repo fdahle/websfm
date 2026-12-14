@@ -5,6 +5,8 @@ Notable changes to WebSfM. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-14
+
 ### Added
 - **The whole interface in German.** A browser set to German opens WebSfM in German; otherwise choose Deutsch in Settings ▸ General ▸ Language, or type `lang de` in the console. Every dialog, menu, message and question shows in German, as do the errors that say what to do, with numbers and dates written as German writes them. The guide and the glossary stay in English for now. Logs, console commands and bug reports stay in English, so a log reads the same in every language and can be attached to a report as it is. Terms that people in the field say in English, such as GCP, DEM, Mesh, Features and Matches, keep their English names.
 
