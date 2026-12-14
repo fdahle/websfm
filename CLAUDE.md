@@ -14,8 +14,5 @@ run or an hour, add a line to the nearest one, short, with the fix rather than t
   (`gh release upload models-v1 public/models/<file>`) before pushing, or the deploy 404s.
 - Never change a model file's bytes under the same name: pinned old versions (`/v/0.9.0/`)
   load the same `/models/<file>`. New weights get a new `file` name.
-- A core module the plain-Node scripts load (`scripts/check-laz-wasm.mjs`, `scripts/interop/`)
-  must not import `crs.js`/`crsRegistry.js` (a Vite `?url` import): vitest passes, CI's
-  `test:wasm` and `interop` fail. Put the CRS-dependent helper in its own module (`src/core/io/e57Crs.js`).
 - Converting a component to `t()`: rename every local `t` first (`(t) =>`, `const t`). It shadows
   the translator, and only the browser tests catch it.

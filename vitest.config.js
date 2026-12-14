@@ -41,6 +41,8 @@ export default defineConfig({
       'scripts/bench/lib/housekeeping.test.mjs',
       // docs/BENCHMARKS.md's tables against docs/benchmarks.json.
       'scripts/bench/lib/bench-tables.test.mjs',
+      // The plain-Node scripts reach no import only Vite resolves (`?url`, import.meta.glob).
+      'scripts/nodeImports.test.mjs',
     ],
   },
 })
