@@ -361,8 +361,10 @@ report can say exactly what was done:
    step gets an automated workflow block; give it a short word in `STAGE_WORDS`. The
    block's `fields` are its form in the builder; the rest of its dialog's settings are
    typed in its `advanced` list (options and ranges as the dialog offers them), so `run`,
-   the registry and the recipe check take them too. Detect Features, Match Features and Sparse
-   Model type every setting, and `operations.test.js` fails on a new one left untyped.
+   the registry and the recipe check take them too. Detect Features, Match Features, Sparse
+   Model and Depth Maps type every setting, and `operations.test.js` fails on a new one
+   left untyped. A number the dialog may leave blank for the run to decide is `auto: true`
+   (typed `auto`, held as null).
 3. **An edit made by hand** (sidebar, table, right-click) is an Edit command,
    `<noun> <action> <arguments>`, in `EDITS` (`core/help/consoleEdits.js`), carried out
    in `composables/useConsoleEnv.js` by the same store call the click makes. Its

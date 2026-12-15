@@ -82,7 +82,8 @@ export function editArgNames(edit, action) {
 function fieldSchema(field, def) {
   const s = { description: field.advanced ? `${field.label} (advanced)` : field.label }
   if (field.type === 'number') {
-    s.type = 'number'
+    // An automatic value is null (the console's `auto`).
+    s.type = field.auto ? ['number', 'null'] : 'number'
     if (field.min != null) s.minimum = field.min
     if (field.max != null) s.maximum = field.max
   } else if (field.type === 'boolean') s.type = 'boolean'
@@ -205,17 +206,19 @@ function checkRunInput(op, input) {
   const block = BLOCK_BY_ID.get(op.console.block)
   const value = {}
   for (const [key, v] of Object.entries(input)) {
-    if (v == null) continue // a model leaves an optional setting out this way
     const fields = settingFields(block)
     const field = fields.find((f) => f.key.toLowerCase() === key.toLowerCase())
+    // A model leaves an optional setting out this way; for a field with an automatic
+    // value, null is that value (`auto`).
+    if (v == null && !(v === null && field?.auto)) continue
     if (!field) {
       const keys = fields.map((f) => f.key).join(', ') || 'none'
       return { error: `${op.id} has no setting "${key}". Its settings: ${keys}` }
     }
     const list = Array.isArray(v)
-    if ((list && field.type !== 'multi') || (list ? !v.every(isScalar) : !isScalar(v)))
+    if ((list && field.type !== 'multi') || (list ? !v.every(isScalar) : v !== null && !isScalar(v)))
       return { error: `${field.key} is not a ${field.type === 'multi' ? 'list' : 'single value'}` }
-    const raw = list ? v.map(String).join(',') : String(v)
+    const raw = v === null ? 'auto' : list ? v.map(String).join(',') : String(v)
     if (unwritable(raw)) return { error: `${field.key} ${UNWRITABLE}` }
     const read = readFieldValue(field, raw)
     if (read.error) return read
@@ -323,7 +326,7 @@ export function isDestructive(id, input = {}) {
 
 // ── The console line ──
 
-const valueText = (v) => (Array.isArray(v) ? v.join(',') : String(v))
+const valueText = (v) => (v === null ? 'auto' : Array.isArray(v) ? v.join(',') : String(v))
 const settingToken = (k, v) => quoteArg(`${k}=${valueText(v)}`)
 
 /**

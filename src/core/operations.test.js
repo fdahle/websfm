@@ -35,7 +35,7 @@ function runLineSettings(line) {
 // Typed values for one field, valid and not, as a user or a model might send them.
 function candidates(field) {
   if (field.type === 'number') {
-    const out = ['3', '0.5', '-2', '1e3', 'x', '', 'Infinity']
+    const out = ['3', '0.5', '-2', '1e3', 'x', '', 'Infinity', 'auto', 'AUTO']
     if (field.min != null) out.push(String(field.min), String(field.min - 1))
     if (field.max != null) out.push(String(field.max), String(field.max + 1))
     return out
@@ -94,7 +94,7 @@ describe('operations: the list', () => {
 })
 
 describe('operations: schemas', () => {
-  const TYPES = new Set(['object', 'array', 'string', 'number', 'integer', 'boolean'])
+  const TYPES = new Set(['object', 'array', 'string', 'number', 'integer', 'boolean', 'null'])
   const KEYS = new Set([
     'type',
     'properties',
@@ -170,9 +170,9 @@ describe('operations: a run takes every setting of its dialog', () => {
 
   // Blocks moved onto the shared path (the bench calls them through the registry) type
   // every setting their dialog has; a new one there needs a field or an advanced field.
-  it('leaves no setting of Detect, Match Features or Sparse Model untyped', () => {
+  it('leaves no setting of the blocks the bench runs untyped', () => {
     const UNTYPED = { 'match-features': ['onlyNewPairs'] } // set from overwrite, never typed
-    for (const id of ['detect-features', 'match-features', 'reconstruct']) {
+    for (const id of ['detect-features', 'match-features', 'reconstruct', 'compute-depth']) {
       const block = RUN_BLOCKS.find((b) => b.id === id)
       const typed = new Set(settingFields(block).map((f) => f.key))
       const untyped = [...workflowSettingKeys(id)].filter((k) => !typed.has(k) && !UNTYPED[id]?.includes(k))
@@ -188,6 +188,14 @@ describe('operations: a run takes every setting of its dialog', () => {
     expect(parseRunArgs(['detect', 'tiling=on']).error).toMatch(/tiling is one of off, auto, manual/)
     expect(parseRunArgs(['match', 'minOverlap=0']).error).toMatch(/minOverlap is at least 1/)
     expect(parseRunArgs(['sparse', 'rollingShutter=off']).stages[0].settings).toEqual({ rollingShutter: 'off' })
+    // A blank field in the dialog (the run decides) is `auto`; 0 stays a number (off).
+    expect(parseRunArgs(['depth', 'minConsistent=auto', 'bestK=4']).stages[0].settings).toEqual({
+      minConsistent: null,
+      bestK: 4,
+    })
+    expect(parseRunArgs(['depth', 'minConsistent=0']).stages[0].settings).toEqual({ minConsistent: 0 })
+    expect(consoleLine('run_depth', { minConsistent: null })).toBe('run depth minConsistent=auto')
+    expect(parseRunArgs(['depth', 'window=auto']).error).toMatch(/window is a number$/)
   })
 })
 

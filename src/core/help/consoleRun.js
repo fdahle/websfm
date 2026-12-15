@@ -53,8 +53,10 @@ export function readFieldValue(field, raw) {
     return v === undefined ? { error: `${field.key} is true or false` } : { value: v }
   }
   if (field.type === 'number') {
+    // `auto`: a field the dialog leaves blank for the run to decide (null).
+    if (field.auto && /^auto$/i.test(r)) return { value: null }
     const v = Number(r)
-    if (r === '' || !Number.isFinite(v)) return { error: `${field.key} is a number` }
+    if (r === '' || !Number.isFinite(v)) return { error: `${field.key} is a number${field.auto ? ' or auto' : ''}` }
     if (field.min != null && v < field.min) return { error: `${field.key} is at least ${field.min}` }
     if (field.max != null && v > field.max) return { error: `${field.key} is at most ${field.max}` }
     return { value: v }
@@ -124,9 +126,10 @@ export function runStageHelp(word) {
           : f.type === 'multi'
             ? `${f.options.join(',')} (a comma list)`
             : f.type === 'number'
-              ? `number${f.min != null ? ` ≥ ${f.min}` : ''}${f.max != null ? ` ≤ ${f.max}` : ''}`
+              ? `number${f.min != null ? ` ≥ ${f.min}` : ''}${f.max != null ? ` ≤ ${f.max}` : ''}${f.auto ? ' or auto' : ''}`
               : 'text'
-    return `  ${f.key} = ${values}   (${f.label}; default ${JSON.stringify(block.settings[f.key])})`
+    const def = block.settings[f.key]
+    return `  ${f.key} = ${values}   (${f.label}; default ${def === null && f.auto ? 'auto' : JSON.stringify(def)})`
   }
   for (const f of block.fields ?? []) lines.push(line(f))
   if (block.advanced?.length) {

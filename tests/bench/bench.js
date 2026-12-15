@@ -6,7 +6,7 @@
 // Settings resolve exactly as the modals do: the user-facing defaults (plus a preset
 // delta if one is named) with the caller's overrides last. A bench must not quietly run
 // different settings from the app, or its numbers stop meaning anything. Detection,
-// matching and the sparse model go further: they run through the app's own path (usePipelineHost) as
+// matching, the sparse model and depth maps go further: they run through the app's own path (usePipelineHost) as
 // `websfm.run('run_detect', …)`, so the app resolves and checks their settings; the other
 // stages move there one by one (dev plan: operations, step 5).
 import { createPinia, setActivePinia } from 'pinia'
@@ -41,7 +41,7 @@ import {
   DECIMATE_MESH_DEFAULTS,
   TEXTURE_DEFAULTS,
 } from '/src/core/defaults.user.js'
-import { depthRunSettings, denseRunSettings, meshRunSettings } from '/src/core/runSettings.js'
+import { denseRunSettings, meshRunSettings } from '/src/core/runSettings.js'
 import { learnedDetector } from '/src/core/features/learnedDetectors.js'
 import { LOD_MIN_POINTS } from '/src/core/lod/build.js'
 import { DENSE_TUNING } from '/src/core/tuning.js'
@@ -175,6 +175,21 @@ function setFlags(group, flags) {
   }
   return () => {
     for (const [path, old] of set.reverse()) editFlag(group, path, old)
+  }
+}
+
+// Settings ▸ Compute for one stage: a config's `memBudgetBytes` (the memory limit) and
+// `useGpu` are this machine's settings in the app, not a run's, so a stage sets them as
+// Settings does and puts them back after it. → restore().
+function setCompute({ memBudgetBytes, useGpu } = {}) {
+  const c = useComputeSettings()
+  const was = { gb: c.memBudgetGb.value, auto: c.memBudgetAuto.value, gpu: c.useGpu.value }
+  if (memBudgetBytes > 0) c.setMemBudgetGb(memBudgetBytes / 1024 ** 3)
+  if (useGpu != null) c.setUseGpu(useGpu)
+  return () => {
+    if (was.auto) c.resetMemBudgetAuto()
+    else c.setMemBudgetGb(was.gb)
+    c.setUseGpu(was.gpu)
   }
 }
 
@@ -984,25 +999,29 @@ window.bench = {
     return { importSeconds, bytes: file.size, ...(await window.bench.reopen(id)) }
   },
 
-  // Dense Stage A, settings resolved exactly as DepthMapsModal.run() does.
-  async depth({ ...overrides } = {}) {
-    const { memBudgetBytes } = useComputeSettings()
-    // The dialog's own conversion (core/runSettings.js), so a bench number is what the
-    // dialog runs. `memBudgetBytes` in the stage config overrides Settings ▸ Compute (e.g.
-    // to exercise the quality step-down); otherwise the app's own budget.
-    const settings = depthRunSettings(overrides, {
-      useGpu: overrides.useGpu ?? true,
-      memBudgetBytes: overrides.memBudgetBytes ?? memBudgetBytes.value,
-    })
-    // `filterMapsPerWorker` overrides DENSE_TUNING's for this run (the depth filter's split).
-    const perWorker0 = DENSE_TUNING.filterMapsPerWorker
-    if (overrides.filterMapsPerWorker > 0) DENSE_TUNING.filterMapsPerWorker = overrides.filterMapsPerWorker
+  // Depth Maps: `run depth` with the config's settings, through the operation registry
+  // (the app converts them as the dialog does, core/runSettings.js). `memBudgetBytes` and
+  // `useGpu` are Settings ▸ Compute for this stage (setCompute, e.g. to exercise the quality
+  // step-down); other keys that are no setting are `depth.…` flags (setFlags).
+  async depth({ memBudgetBytes, useGpu, ...overrides } = {}) {
+    const input = {}
+    const flags = {}
+    const keys = workflowSettingKeys('compute-depth')
+    for (const [k, v] of Object.entries(overrides)) (keys.has(k) ? input : flags)[k] = v
+    const restoreCompute = setCompute({ memBudgetBytes, useGpu })
+    let run
     const t0 = performance.now()
     try {
-      await recon.computeDepthMaps(settings, report)
+      const restoreFlags = setFlags('depth', flags)
+      try {
+        run = await runOperation('run_depth', input)
+      } finally {
+        restoreFlags()
+      }
     } finally {
-      DENSE_TUNING.filterMapsPerWorker = perWorker0
+      restoreCompute()
     }
+    const settings = { ...input, ...flags, ...(memBudgetBytes > 0 ? { memBudgetBytes } : {}) }
     // A digest of every saved depth plane (FNV-1a over the bytes, in image-name order), and
     // one per map: two runs' maps compare at a glance (the GPU path's banding must not
     // change a byte). By name, not uuid: a fresh project gives its images new uuids, so
@@ -1030,7 +1049,14 @@ window.bench = {
     } catch {
       // no saved maps (a project that cannot save): no digest
     }
-    return { settings, seconds: (performance.now() - t0) / 1000, depthMaps: recon.depthMapCount, digest, perMap }
+    return {
+      settings,
+      console: run.console,
+      seconds: (performance.now() - t0) / 1000,
+      depthMaps: recon.depthMapCount,
+      digest,
+      perMap,
+    }
   },
 
   // Tools ▸ Images ▾ ▸ Reduce overlap, as ReduceOverlapModal runs it: every posed image

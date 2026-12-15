@@ -45,6 +45,7 @@ import WORKFLOW_BUILDER_EN from './i18n/en/workflowBuilder.js'
 import DETECT_FEATURES_EN from './i18n/en/detectFeatures.js'
 import MATCH_FEATURES_EN from './i18n/en/matchFeatures.js'
 import SPARSE_EN from './i18n/en/sparse.js'
+import DEPTH_MAPS_EN from './i18n/en/depthMaps.js'
 import {
   END_TARGET,
   GATE_FAIL_ACTIONS,
@@ -56,7 +57,12 @@ import {
 
 export const WORKFLOW_VERSION = 3
 
-const ENGLISH = { detectFeatures: DETECT_FEATURES_EN, matchFeatures: MATCH_FEATURES_EN, sparse: SPARSE_EN }
+const ENGLISH = {
+  detectFeatures: DETECT_FEATURES_EN,
+  matchFeatures: MATCH_FEATURES_EN,
+  sparse: SPARSE_EN,
+  depthMaps: DEPTH_MAPS_EN,
+}
 const SPARSE_LABEL_KEYS = {
   minMatchesForRegistration: 'sparse.minMatches',
   reprjThreshold: 'sparse.reprj',
@@ -224,11 +230,36 @@ export const WORKFLOW_BLOCKS = [
   interactive('georeference', 'Georeference', 'Referencing', ['sparse'], { sceneType: 'aerial' }),
   interactive('find-gcps', 'Find GCPs', 'Referencing', ['sparse'], { sceneType: 'aerial' }),
 
-  automated('compute-depth', 'Depth Maps', 'Dense', ['sparse'], ['depthMaps'], { ...DEPTHMAP_DEFAULTS }, [
-    { key: 'quality', label: 'Quality', type: 'select', options: ['low', 'medium', 'high', 'ultra'] },
-    { key: 'maxSources', label: 'Source views', type: 'number', min: 1 },
-    { key: 'geomConsistency', label: 'Geometric consistency', type: 'boolean' },
-  ]),
+  automated(
+    'compute-depth',
+    'Depth Maps',
+    'Dense',
+    ['sparse'],
+    ['depthMaps'],
+    { ...DEPTHMAP_DEFAULTS },
+    [
+      { key: 'quality', label: 'Quality', type: 'select', options: ['low', 'medium', 'high', 'ultra'] },
+      { key: 'maxSources', label: 'Source views', type: 'number', min: 1 },
+      { key: 'geomConsistency', label: 'Geometric consistency', type: 'boolean' },
+    ],
+    // `auto`: blank in the dialog, decided by the run (null).
+    [
+      { key: 'maxDim', type: 'number', min: 200, auto: true },
+      { key: 'bestK', type: 'number', min: 1, max: 16, auto: true },
+      { key: 'keepMaps', type: 'boolean' },
+      { key: 'method', type: 'select', options: ['auto', 'full', 'fast'] },
+      { key: 'window', type: 'number', min: 1, max: 5 },
+      { key: 'iterations', type: 'number', min: 1, max: 8 },
+      { key: 'speckleFilter', type: 'boolean' },
+      { key: 'filterRelTol', type: 'number', min: 1, max: 50 },
+      { key: 'maxGeomCost', type: 'number', min: 0.1, max: 10 },
+      { key: 'minConsistent', type: 'number', min: 0, max: 8, auto: true },
+      { key: 'minGeomAngleDeg', type: 'number', min: 0, max: 20 },
+      { key: 'minNcc', type: 'number', min: 0, max: 0.9 },
+    ].map((f) =>
+      advancedField(f, f.key === 'method' ? 'depthMaps.field.method.label' : `depthMaps.field.${f.key}.label`),
+    ),
+  ),
   automated('dense', 'Dense Model', 'Dense', ['depthMaps'], ['dense'], { ...DENSE_FUSE_DEFAULTS }, [
     { key: 'auto', label: 'Automatic thresholds', type: 'boolean' },
     { key: 'minViews', label: 'Minimum views', type: 'number', min: 1 },

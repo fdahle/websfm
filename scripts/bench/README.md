@@ -138,14 +138,16 @@ Booleans go in a config file: on the command line `--gpu false` is the string "f
   Pair it with `"match": { "strategy": "sequential" }`, the dialog's start for frames.
 - `sceneType`: `object` or `aerial`.
 - `detect`, `match`, `recon`: settings layered over the app's defaults, exactly as the
-  modals do it. `preset` selects a preset delta (`low` / `high`). `detect`, `match` and
-  `recon` run through the app's operation registry, as `websfm.run('run_detect', …)` does
-  in the app: their keys are the settings `run detect`, `run match` and `run sparse` take
-  (**help run sparse** in the console lists them), and the run's log starts with the
-  console line it ran. A `recon` key that is no setting but an internal tuning value
-  (`secondaryMinImages`, `baSolver: { "direct": true }`) is set as Debug ▸ Flags sets
-  `sfm.…` for that stage only, and logged as a changed flag; a key that is neither fails
-  the stage. `recon`'s experiment keys (`posePriors`, `leverArm`, `sensor`, `priorShift`
+  modals do it. `preset` selects a preset delta (`low` / `high`). `detect`, `match`,
+  `recon` and `depth` run through the app's operation registry, as
+  `websfm.run('run_detect', …)` does in the app: their keys are the settings `run detect`,
+  `run match`, `run sparse` and `run depth` take (**help run depth** in the console lists
+  them; a blank field of the dialog is `"auto"` or `null`), and the run's log starts with
+  the console line it ran. A key that is no setting but an internal tuning value
+  (`recon`: `secondaryMinImages`, `baSolver: { "direct": true }`; `depth`: `coarseLong` …)
+  is set as Debug ▸ Flags sets `sfm.…` or `depth.…` for that stage only, and logged as a
+  changed flag; a key that is neither fails the stage. `memBudgetBytes` and `useGpu` in
+  `depth` are Settings ▸ Compute for that stage (the memory limit, the GPU). `recon`'s experiment keys (`posePriors`, `leverArm`, `sensor`, `priorShift`
   … `gcpMarkSigma`, `demCheck`, `sensorKind`, `demHold`) change what the project holds for
   the run and are the bench's own. `match` without a `strategy` pairs as the app's
   Auto does (Preselect with camera positions, Sequential for video frames, Similar images
