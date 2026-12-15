@@ -56,6 +56,21 @@ function dropUnusedOrtWasm() {
   }
 }
 
+// version.json: the version and, on the dev and experimental sites, the build id
+// (VITE_BUILD_ID, .github/workflows/verify.yml) this build is. The app reads it to see
+// whether a newer one is deployed, without the service worker (composables/
+// useAppUpdate.js), so it is neither precached nor kept by any cache (public/_headers).
+function writeVersionJson() {
+  return {
+    name: 'websfm:version-json',
+    apply: 'build',
+    generateBundle() {
+      const info = { version: packageJson.version, build: process.env.VITE_BUILD_ID || null }
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: `${JSON.stringify(info)}\n` })
+    },
+  }
+}
+
 // A Workbox runtime-caching rule: `CacheFirst` keeps an entry until its cache
 // evicts it; CORS-only (status 200), because an opaque response cannot be checked
 // and Chrome counts each one as ~7 MB of quota.
@@ -87,6 +102,7 @@ export default defineConfig(({ mode }) => {
       vue(),
       excludeRestrictedModels(),
       dropUnusedOrtWasm(),
+      writeVersionJson(),
       notices,
       // Serve ORT's wasm runtime at /ort/ (dev middleware + build copy). ORT
       // dynamically imports its wasm-loader .mjs at runtime and feature-detects
@@ -140,7 +156,8 @@ export default defineConfig(({ mode }) => {
           globPatterns: ['**/*.{html,js,css,wasm,json,svg,png,woff2}', 'geoid/*.z', 'LICENSE'],
           // The third-party notices (~3 MB, mostly license texts) load when About ▸
           // Licenses opens.
-          globIgnores: ['models/**', 'examples/**', 'ort/**', '**/ort-wasm-*', NOTICES_JSON],
+          // version.json must always come from the site (writeVersionJson).
+          globIgnores: ['models/**', 'examples/**', 'ort/**', '**/ort-wasm-*', NOTICES_JSON, 'version.json'],
           // The entry chunk (~2 MB) and the EPSG catalog (~8 MB) exceed the 2 MB default.
           maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
           cleanupOutdatedCaches: true,

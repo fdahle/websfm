@@ -143,6 +143,12 @@ export default {
     reloadOnce: 'You can reload once {waitFor}.',
     reloadTo: 'Reload to switch to it.',
     reloadTip: 'You can reload once {waitFor}',
+    // version.json names another build than this tab's (composables/useAppUpdate.js).
+    versions: '{deployed} is on the site; this tab runs {running}.',
+    // version.json was redirected to a sign-in page (dev and experimental sites).
+    signInTitle: 'WebSfM could not check for a new version',
+    signIn: 'The site asks you to sign in again. Reload to sign in and get the newest version.',
+    signInBusy: 'The site asks you to sign in again. You can reload once {waitFor}.',
   },
   // What a tool needs before it can run: one wording wherever it is the reason.
   need: {

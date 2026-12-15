@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { showToast } from './useToasts.js'
 import { msg } from '../core/i18n/msg.js'
+import { APP_VERSION, BUILD_ID, PINNED } from '../utils/appBuild.js'
 
 // Service-worker registration and the "new version available" state.
 //
@@ -17,18 +18,74 @@ import { msg } from '../core/i18n/msg.js'
 // reloads at once only while no work is in flight; a busy tab keeps the prompt up
 // (now saying the new version is already active) and reloads when its work ends.
 //
+// The worker's own update check can fail without a word: dev.websfm.app sits behind a
+// sign-in, and once that has expired the check of sw.js is redirected to the sign-in
+// page, which a browser refuses for a service worker. So the app also reads
+// version.json, which each build writes (vite.config.js ▸ writeVersionJson) and no
+// cache keeps: a version or build there other than this tab's means a newer deploy,
+// and the prompt says so even when the worker never noticed. Its Reload then
+// unregisters the stuck worker and reloads from the network. A redirect or a refusal
+// there means the sign-in has expired, and the prompt says that instead.
+//
+// On the dev and experimental sites (a build id is set), a new version found while the
+// page is starting and idle is switched to at once, without the prompt: that is the
+// "next reload" a tester expects to bring the newest build. The release keeps the
+// prompt. A switch made automatically is not repeated within AUTO_SWITCH_GAP_MS, so a
+// site that serves a stale version.json cannot reload the page in a loop.
+//
 // Module-level singleton, like useToasts: main.js registers once, the prompt reads
 // it and reports the tab's busy state (setUpdateBusy).
 
 // Long sessions are normal here (a dense run takes hours), so look for a new
 // deploy periodically rather than only at page load.
 const UPDATE_CHECK_MS = 60 * 60 * 1000
+// A tab that comes back into view checks again when its last check is this old.
+const VISIBLE_CHECK_MS = 10 * 60 * 1000
+// How long after the page loads it counts as starting (the automatic switch on dev).
+const STARTUP_MS = 15 * 1000
+const AUTO_SWITCH_GAP_MS = 2 * 60 * 1000
+const AUTO_SWITCH_KEY = 'websfm:autoUpdate'
+
+/**
+ * Read the deployed version.json: `{ kind: 'deployed', version, build }`, `{ kind:
+ * 'signIn' }` when the site redirects or refuses (an expired sign-in), `{ kind:
+ * 'offline' }` when it cannot be reached, `{ kind: 'none' }` when there is no such
+ * file (a local build, an older deploy).
+ */
+export async function fetchDeployed(url, fetchImpl = globalThis.fetch) {
+  let res
+  try {
+    res = await fetchImpl(url, { cache: 'no-store', redirect: 'manual', credentials: 'same-origin' })
+  } catch {
+    return { kind: 'offline' }
+  }
+  if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) return { kind: 'signIn' }
+  if (!res.ok) return { kind: 'none' }
+  try {
+    const info = await res.json()
+    if (typeof info?.version === 'string')
+      return { kind: 'deployed', version: info.version, build: typeof info.build === 'string' ? info.build : null }
+  } catch {
+    /* not JSON: a host that answers every path with the page */
+  }
+  return { kind: 'none' }
+}
 
 /**
  * The update state machine, without the service worker or the page: `reload`
  * reloads the page. Exported for tests; the app uses the singleton below.
  */
-export function createAppUpdate({ reload = () => window.location.reload() } = {}) {
+export function createAppUpdate({
+  reload = () => window.location.reload(),
+  // Unregister this app's worker, then reload from the network.
+  hardReload = reload,
+  // This tab's { version, build }, compared with the deployed one.
+  running = { version: '', build: null },
+  // Switch to a new version found while starting (dev and experimental).
+  autoSwitch = false,
+  storage = null,
+  now = () => Date.now(),
+} = {}) {
   // The prompt is shown: a new version is waiting, or already active (below).
   const updateReady = ref(false)
   // The new worker already controls this tab (another tab switched): this tab runs
@@ -40,9 +97,16 @@ export function createAppUpdate({ reload = () => window.location.reload() } = {}
   // This tab's Reload started the switch: the new worker taking control is its own
   // doing, not another tab's, and the prompt says so while the reload is on its way.
   const updateRequested = ref(false)
+  // version.json names another build than this tab's: { version, build }, or null.
+  const updateDeployed = ref(null)
+  // version.json was redirected or refused: the site's sign-in has expired.
+  const updateSignIn = ref(false)
   let busy = false
   let reloading = false
   let applyUpdate = null
+  // A new worker is installed and waiting (the normal way to switch).
+  const updateWaiting = ref(false)
+  let starting = true
 
   function reloadIfIdle() {
     if (!updateActive.value || busy || reloading) return
@@ -50,11 +114,35 @@ export function createAppUpdate({ reload = () => window.location.reload() } = {}
     reload()
   }
 
+  // An automatic switch, at most once per AUTO_SWITCH_GAP_MS.
+  function mayAutoSwitch() {
+    if (!autoSwitch || !starting || busy || reloading) return false
+    const last = Number(storage?.getItem(AUTO_SWITCH_KEY)) || 0
+    if (now() - last < AUTO_SWITCH_GAP_MS) return false
+    storage?.setItem(AUTO_SWITCH_KEY, String(now()))
+    return true
+  }
+
+  function switchNow() {
+    if (busy || reloading) return
+    updateRequested.value = true
+    if (updateActive.value) reloadIfIdle()
+    else if (updateWaiting.value) applyUpdate?.(true)
+    else {
+      // No worker waiting to take over (its check failed, or there is none): leave it.
+      reloading = true
+      hardReload()
+    }
+  }
+
   return {
     updateReady,
     updateActive,
     updateStale,
     updateRequested,
+    updateWaiting,
+    updateDeployed,
+    updateSignIn,
     /** A chunk or worker of this tab's version could not be loaded: reload once idle. */
     onStaleCode() {
       updateStale.value = true
@@ -68,7 +156,29 @@ export function createAppUpdate({ reload = () => window.location.reload() } = {}
     },
     /** A new version is installed and waiting. */
     onNeedRefresh() {
+      updateWaiting.value = true
       updateReady.value = true
+      if (mayAutoSwitch()) switchNow()
+    },
+    /** What version.json said (fetchDeployed). */
+    onDeployed(result) {
+      if (result.kind === 'signIn') {
+        updateSignIn.value = true
+        updateReady.value = true
+        return
+      }
+      if (result.kind !== 'deployed') return
+      updateSignIn.value = false
+      if (result.version === running.version && result.build === running.build) return
+      const known = updateDeployed.value
+      if (known && known.version === result.version && known.build === result.build) return
+      updateDeployed.value = { version: result.version, build: result.build }
+      updateReady.value = true
+      if (mayAutoSwitch()) switchNow()
+    },
+    /** The page has started: from now on a new version waits for the prompt. */
+    endStartup() {
+      starting = false
     },
     /** The new worker took control of this tab (this tab's Reload, or another tab's). */
     onNeedReload() {
@@ -79,15 +189,14 @@ export function createAppUpdate({ reload = () => window.location.reload() } = {}
     /** The tab's work-in-flight state; going idle completes a deferred reload. */
     setBusy(value) {
       busy = !!value
+      if (busy) starting = false
       reloadIfIdle()
     },
-    /** Reload pressed: activate the waiting worker (onNeedReload then reloads). */
-    reloadIntoUpdate() {
-      if (busy) return
-      updateRequested.value = true
-      if (updateActive.value) reloadIfIdle()
-      else applyUpdate?.(true)
-    },
+    /**
+     * Reload pressed: activate the waiting worker (onNeedReload then reloads), or, with
+     * none waiting, unregister the worker and reload from the network.
+     */
+    reloadIntoUpdate: switchNow,
     /** Hide the prompt for this session; the update still applies on the next load. */
     postponeUpdate() {
       // An active update cannot wait for the next start: this tab's old code no
@@ -97,12 +206,32 @@ export function createAppUpdate({ reload = () => window.location.reload() } = {}
   }
 }
 
-const app = createAppUpdate()
+let swRegistration = null
+
+const app = createAppUpdate({
+  running: { version: APP_VERSION, build: BUILD_ID },
+  autoSwitch: !!BUILD_ID,
+  storage: typeof sessionStorage === 'undefined' ? null : sessionStorage,
+  async hardReload() {
+    // Only this app's worker: a pinned version under /v/ has its own.
+    try {
+      // The check can answer before the worker's registration is reported.
+      const registration = swRegistration ?? (await navigator.serviceWorker?.getRegistration())
+      await registration?.unregister()
+    } catch {
+      /* reload anyway */
+    }
+    window.location.reload()
+  },
+})
 
 export const updateReady = app.updateReady
 export const updateActive = app.updateActive
 export const updateStale = app.updateStale
 export const updateRequested = app.updateRequested
+export const updateWaiting = app.updateWaiting
+export const updateDeployed = app.updateDeployed
+export const updateSignIn = app.updateSignIn
 export const reloadIntoUpdate = app.reloadIntoUpdate
 export const postponeUpdate = app.postponeUpdate
 export const setUpdateBusy = app.setBusy
@@ -118,8 +247,23 @@ export function watchForStaleCode({ onWorkerLoadError } = {}) {
   onWorkerLoadError?.(() => app.onStaleCode())
 }
 
+let lastCheck = 0
+async function checkDeployed() {
+  lastCheck = Date.now()
+  app.onDeployed(await fetchDeployed(`${import.meta.env.BASE_URL}version.json`))
+}
+
 export async function registerServiceWorker() {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+  // The dev server writes no version.json, and a pinned version never changes.
+  if (!import.meta.env.DEV && !PINNED) {
+    checkDeployed()
+    setTimeout(app.endStartup, STARTUP_MS)
+    setInterval(checkDeployed, UPDATE_CHECK_MS)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastCheck > VISIBLE_CHECK_MS) checkDeployed()
+    })
+  } else app.endStartup()
   // A no-op stub in dev (vite-plugin-pwa only emits a worker for builds).
   const { registerSW } = await import('virtual:pwa-register')
   app.setApplyUpdate(
@@ -131,6 +275,7 @@ export async function registerServiceWorker() {
         showToast(msg('toast.offline'), { ms: 5000 })
       },
       onRegisteredSW(_url, registration) {
+        swRegistration = registration ?? null
         if (registration)
           setInterval(() => {
             registration.update().catch(() => {})

@@ -5,17 +5,24 @@ import {
   updateActive,
   updateStale,
   updateRequested,
+  updateWaiting,
+  updateDeployed,
+  updateSignIn,
   reloadIntoUpdate,
   postponeUpdate,
   setUpdateBusy,
 } from '../../composables/useAppUpdate.js'
 import { t } from '../../composables/useI18n.js'
+import { APP_VERSION, BUILD_ID, BUILD_SITE } from '../../utils/appBuild.js'
 
 // "A new version is available": shown once a newly deployed service worker is
 // installed and waiting. Reloading is disabled while work is in flight (the same
 // condition that guards closing the tab), so an update never cuts a run short.
 // When another tab already switched to the new version, this tab reloads by itself
 // once its work has finished (composables/useAppUpdate.js), and says so.
+// It also shows when version.json names a newer deploy than this tab (which build is
+// where), or when that check met the site's sign-in instead (the dev site's sign-in
+// expired, so the service worker could not see the update either).
 const props = defineProps({
   busy: { type: Boolean, default: false },
   // What holds the tab (App.vue workInFlightReason): 'run' | 'workflow' | 'opening' | 'images' |
@@ -35,8 +42,28 @@ const WAIT_FOR = ['run', 'workflow', 'opening', 'images', 'rasters', 'saving', '
 const waitFor = computed(() =>
   t(`common.update.waitFor.${WAIT_FOR.includes(props.busyReason) ? props.busyReason : 'other'}`),
 )
+// A build as the badge beside the app's name shows it: "DEV 1a2b3c4", or "v1.2.0".
+const buildLabel = (version, build) =>
+  build ? t('about.badge.build', { id: build, site: BUILD_SITE ?? 'dev' }) : `v${version}`
+// Only a newer deploy found by version.json, the normal update or not.
+const versions = computed(() =>
+  updateDeployed.value
+    ? t('common.update.versions', {
+        deployed: buildLabel(updateDeployed.value.version, updateDeployed.value.build),
+        running: buildLabel(APP_VERSION, BUILD_ID),
+      })
+    : '',
+)
+// The check met a sign-in page, and no update is known by any other way.
+const signInOnly = computed(
+  () =>
+    updateSignIn.value && !updateDeployed.value && !updateWaiting.value && !updateActive.value && !updateStale.value,
+)
+const title = computed(() => (signInOnly.value ? t('common.update.signInTitle') : t('common.update.title')))
 const detail = computed(() => {
   const p = { waitFor: waitFor.value }
+  if (signInOnly.value && !updateRequested.value)
+    return props.busy ? t('common.update.signInBusy', p) : t('common.update.signIn')
   if (updateStale.value) return props.busy ? t('common.update.staleBusy', p) : t('common.update.stale')
   // Reload was pressed here: the new version is taking over this tab.
   if (updateRequested.value && updateActive.value)
@@ -54,7 +81,8 @@ const detail = computed(() => {
   <Teleport to="body">
     <div v-if="updateReady" class="update-prompt" role="status" data-modal-exempt>
       <div class="up-text">
-        <span class="up-title">{{ t('common.update.title') }}</span>
+        <span class="up-title">{{ title }}</span>
+        <span v-if="versions" class="up-detail">{{ versions }}</span>
         <span class="up-detail">{{ detail }}</span>
       </div>
       <div class="up-actions">

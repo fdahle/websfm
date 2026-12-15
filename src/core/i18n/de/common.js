@@ -127,6 +127,11 @@ export default {
     reloadOnce: 'Sie können neu laden, sobald {waitFor}.',
     reloadTo: 'Neu laden, um zu ihr zu wechseln.',
     reloadTip: 'Sie können neu laden, sobald {waitFor}',
+    versions: '{deployed} ist auf der Website, dieser Tab läuft mit {running}.',
+    signInTitle: 'WebSfM konnte nicht nach einer neuen Version suchen',
+    signIn:
+      'Die Website verlangt eine neue Anmeldung. Laden Sie neu, um sich anzumelden und die neueste Version zu erhalten.',
+    signInBusy: 'Die Website verlangt eine neue Anmeldung. Sie können neu laden, sobald {waitFor}.',
   },
   need: {
     denseCloud: 'Noch keine dichte Punktwolke: mit Rekonstruktion ▸ Dense-Modell erstellen oder eine importieren',

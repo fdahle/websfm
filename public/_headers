@@ -14,3 +14,8 @@
 # (max-age=0, must-revalidate), which index.html, sw.js and the manifest need.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# What the site now serves (vite.config.js ▸ writeVersionJson): the app compares it
+# with its own version to see a newer deploy, so no cache may keep it.
+/version.json
+  Cache-Control: no-store

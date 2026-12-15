@@ -78,6 +78,13 @@ Configure the production host as follows:
   for offline use (about 50 MB at most; `src/core/offlineCache.js`). A new release
   installs in the background and asks the user to reload; it never reloads during
   a running task. The service worker only works over HTTPS (or on `localhost`).
+  Each build also writes `version.json` (its version and, on dev and experimental, the
+  build id); the app reads it at start and every hour, without the service worker, and
+  shows the update prompt when the site serves another build, with a **Reload** that
+  unregisters a stuck worker. Serve it uncached (`public/_headers`, `deploy/nginx.conf`).
+  A redirect or a 401/403 there (an expired Cloudflare Access sign-in on dev) shows as
+  "sign in again". On dev and experimental a new build found while the page starts is
+  switched to at once; a release keeps the prompt.
 
 - **Example datasets.** The project picker's **Try an example** downloads its images
   from `<site>/examples/<id>/` (see [`src/core/examples.js`](../src/core/examples.js)).
