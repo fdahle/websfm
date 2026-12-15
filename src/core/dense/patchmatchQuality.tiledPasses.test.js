@@ -9,7 +9,9 @@ beforeAll(loadRustKernel)
 
 const PASSES = new Set(['prior', 'geom'])
 
-describe('PatchMatch quality on synthetic scenes, tiled, with a second pass (Rust kernel)', () => {
+// Up to 19 s a case alone, on one thread; a full local run, every core busy, took one
+// past the 30 s default.
+describe('PatchMatch quality on synthetic scenes, tiled, with a second pass (Rust kernel)', { timeout: 90_000 }, () => {
   for (const c of PATCHMATCH_CASES.filter((x) => PASSES.has(x.id))) {
     it(c.label, async () => {
       const { score, logs } = await runTiled(c, 64, 16)

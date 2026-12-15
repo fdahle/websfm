@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue'
 import Icon from '../Icon.vue'
 import FloatingToolbox from './FloatingToolbox.vue'
 import { keyLabel } from '../../utils/shortcutLabels.js'
@@ -53,6 +54,9 @@ const TOOLS = [
   { id: 'smart', icon: 'sparkles', title: () => t('mask.tool.smart', { key: keyLabel('mask.smart') }) },
 ]
 
+// The brush size matters to Brush and Eraser only; the slider shows with them.
+const hasSize = computed(() => props.paintable && (props.tool === 'brush' || props.tool === 'erase'))
+
 // Clicking the active tool deselects it → pan/zoom without leaving edit mode.
 function pickTool(id) {
   if (!props.paintable) return
@@ -69,7 +73,36 @@ function pickTool(id) {
     close-key="app.escape"
     @close="emit('close')"
   >
-    <!-- The painting tools; Smart Select's panel opens at the bottom, so no button moves. -->
+    <!-- Undo and redo in the title bar (a press there must not start a drag). -->
+    <template #header>
+      <button
+        class="mt-btn mt-head"
+        :class="{ disabled: !canUndo }"
+        :title="canUndo ? t('mask.undo', { key: keyLabel('mask.undo') }) : t('mask.nothingToUndo')"
+        :aria-label="t('mask.undo', { key: keyLabel('mask.undo') })"
+        :aria-disabled="!canUndo"
+        @mousedown.stop
+        @click="canUndo && emit('undo')"
+      >
+        <Icon name="undo" class="mt-icon" />
+      </button>
+      <button
+        class="mt-btn mt-head"
+        :class="{ disabled: !canRedo }"
+        :title="canRedo ? t('mask.redo', { key: keyLabel('mask.redo') }) : t('mask.nothingToRedo')"
+        :aria-label="t('mask.redo', { key: keyLabel('mask.redo') })"
+        :aria-disabled="!canRedo"
+        @mousedown.stop
+        @click="canRedo && emit('redo')"
+      >
+        <Icon name="redo" class="mt-icon" />
+      </button>
+    </template>
+
+    <!-- The painting tools, then what acts on the whole mask, each row under its name, in
+         four columns so the rows line up. Smart Select's panel opens under the sliders, so
+         no button moves when it does. -->
+    <div class="mt-group">{{ t('mask.group.paint') }}</div>
     <div class="mt-row">
       <button
         v-for="tl in TOOLS"
@@ -86,32 +119,19 @@ function pickTool(id) {
       </button>
     </div>
 
-    <!-- What acts on the mask as it is. -->
+    <div class="mt-group">{{ t('mask.group.whole') }}</div>
     <div class="mt-row">
-      <button
-        class="mt-btn"
-        :class="{ disabled: !canUndo }"
-        :title="canUndo ? t('mask.undo', { key: keyLabel('mask.undo') }) : t('mask.nothingToUndo')"
-        :aria-label="t('mask.undo', { key: keyLabel('mask.undo') })"
-        :aria-disabled="!canUndo"
-        @click="canUndo && emit('undo')"
-      >
-        <Icon name="undo" class="mt-icon" />
-      </button>
-      <button
-        class="mt-btn"
-        :class="{ disabled: !canRedo }"
-        :title="canRedo ? t('mask.redo', { key: keyLabel('mask.redo') }) : t('mask.nothingToRedo')"
-        :aria-label="t('mask.redo', { key: keyLabel('mask.redo') })"
-        :aria-disabled="!canRedo"
-        @click="canRedo && emit('redo')"
-      >
-        <Icon name="redo" class="mt-icon" />
-      </button>
       <button class="mt-btn" :title="t('mask.invert', { key: keyLabel('mask.invert') })" @click="emit('invert')">
         <Icon name="invert" class="mt-icon" />
       </button>
-      <span class="mt-gap" />
+      <button
+        class="mt-btn"
+        :title="t('mask.openMasks')"
+        :aria-label="t('mask.rulesAndFiles')"
+        @click="emit('open-masks')"
+      >
+        <Icon name="mask-rules" class="mt-icon" />
+      </button>
       <button
         class="mt-btn danger"
         :class="{ disabled: !hasMask }"
@@ -121,22 +141,6 @@ function pickTool(id) {
         <Icon name="x" class="mt-icon" />
       </button>
     </div>
-
-    <label
-      class="mt-slider"
-      :title="t('mask.sizeTip', { smaller: keyLabel('mask.smaller'), larger: keyLabel('mask.larger') })"
-    >
-      <span class="mt-label">{{ t('mask.size') }}</span>
-      <input
-        type="range"
-        min="4"
-        max="80"
-        step="1"
-        :value="brushRadius"
-        @input="emit('update:brushRadius', Number($event.target.value))"
-      />
-      <span class="mt-val">{{ brushRadius }}</span>
-    </label>
 
     <label class="mt-slider" :title="t('mask.opacityTip')">
       <span class="mt-label">{{ t('mask.opacity') }}</span>
@@ -151,11 +155,24 @@ function pickTool(id) {
       <span class="mt-val">{{ t('mask.percent', { n: opacity }) }}</span>
     </label>
 
-    <!-- The Masks dialog for this photo: rules and mask files, under what is painted here. -->
-    <button class="mt-wide" :title="t('mask.openMasks')" @click="emit('open-masks')">
-      <Icon name="mask-rules" class="mt-icon" />
-      <span>{{ t('mask.rulesAndFiles') }}</span>
-    </button>
+    <!-- Only Brush and Eraser have a size; it sits under Opacity, beside the other part that
+         comes and goes with the tool (Smart Select's panel). -->
+    <label
+      v-if="hasSize"
+      class="mt-slider"
+      :title="t('mask.sizeTip', { smaller: keyLabel('mask.smaller'), larger: keyLabel('mask.larger') })"
+    >
+      <span class="mt-label">{{ t('mask.size') }}</span>
+      <input
+        type="range"
+        min="4"
+        max="80"
+        step="1"
+        :value="brushRadius"
+        @input="emit('update:brushRadius', Number($event.target.value))"
+      />
+      <span class="mt-val">{{ brushRadius }}</span>
+    </label>
 
     <!-- Smart Select panel: status + what to do with the previewed outline. -->
     <div v-if="tool === 'smart' && paintable" class="mt-smart">
@@ -207,14 +224,27 @@ function pickTool(id) {
 
 <style scoped>
 .mt-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  justify-items: center;
   align-items: center;
   gap: 4px;
   margin-bottom: 6px;
 }
-
-.mt-gap {
-  flex: 1;
+.mt-group {
+  margin: 0 0 3px 2px;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.mt-btn.mt-head {
+  width: 22px;
+  height: 22px;
+}
+.mt-head .mt-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .mt-btn {
@@ -279,6 +309,7 @@ function pickTool(id) {
   line-height: 1.3;
 }
 .mt-smart-actions {
+  display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 0;
@@ -314,24 +345,6 @@ function pickTool(id) {
 }
 .mt-textbtn.disabled:hover {
   background: none;
-}
-
-.mt-wide {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  margin-top: 8px;
-  padding: 4px 6px;
-  font-size: 11px;
-  background: none;
-  border: 1px solid var(--panel-border);
-  border-radius: 5px;
-  color: var(--text);
-  cursor: pointer;
-}
-.mt-wide:hover {
-  background: var(--hover-bg);
 }
 
 .mt-slider {

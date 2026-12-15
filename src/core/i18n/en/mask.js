@@ -15,6 +15,8 @@ export default {
   nothingToUndo: 'Nothing to undo on this photo',
   nothingToRedo: 'Nothing to redo',
   invert: 'Invert the mask: masked becomes kept, kept becomes masked ({key})',
+  // The toolbox's rows: the painting tools, and what acts on the whole mask.
+  group: { paint: 'Paint', whole: 'Whole mask' },
   // The toolbox's button that opens Tools ▸ Images ▾ ▸ Masks… for this photo.
   rulesAndFiles: 'Rules and files…',
   openMasks:

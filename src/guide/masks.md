@@ -184,12 +184,14 @@ a 6 in (152 mm) lens and marked so: check it before you use it. The Text rule of
 the photos the same way, so one reading serves both.
 
 ## Paint a mask
-Open a photo and choose **Edit Mask** on its **Picture** tab. The toolbox has the tools
-in its top row, **Brush** (B), **Eraser** (E), **Rectangle** (R, Alt-drag erases) and
-**Smart Select** (S), and under them **Undo**, **Redo**, **Invert** (I) and **Clear**;
-`[` and `]` change the brush size, and undo goes back ten steps on the photo shown. What
-you paint or erase is kept apart from what rules and files masked, and stays when they
-run again. **Rules and files…** opens the Masks dialog on this photo; **Clear** removes
+Open a photo and choose **Edit Mask** on its **Picture** tab. The toolbox's **Paint** row
+has **Brush** (B), **Eraser** (E), **Rectangle** (R, Alt-drag erases) and **Smart
+Select** (S); its **Whole mask** row has **Invert** (I), **Rules and files…** and
+**Clear**; **Undo** and **Redo** sit in its title bar and go back ten steps on the photo
+shown. **Opacity** sets how strongly the mask covers the photo; **Size** shows with Brush
+and Eraser (`[` and `]` change it too). What you
+paint or erase is kept apart from what rules and files masked, and stays when they run
+again. **Rules and files…** opens the Masks dialog on this photo; **Clear** removes
 the whole mask, rules, files and painting. Moving to the next photo (the arrow keys, or
 **Picture ▸ Next**) saves the one you leave. Very large scans can't be painted yet, but
 Rules and files…, Invert and Clear work on them.
