@@ -92,7 +92,7 @@ function fieldSchema(field, def) {
     s.enum = [...field.options]
   } else if (field.type === 'multi') {
     s.type = 'array'
-    s.items = { type: 'string', enum: [...field.options] }
+    s.items = { type: typeof field.options[0] === 'number' ? 'number' : 'string', enum: [...field.options] }
   } else s.type = 'string'
   if (def != null) s.default = Array.isArray(def) ? [...def] : def
   return s

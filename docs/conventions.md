@@ -362,7 +362,7 @@ report can say exactly what was done:
    block's `fields` are its form in the builder; the rest of its dialog's settings are
    typed in its `advanced` list (options and ranges as the dialog offers them), so `run`,
    the registry and the recipe check take them too. Detect Features, Match Features, Sparse
-   Model, Depth Maps and Dense Cloud type every setting, and `operations.test.js` fails on a new one
+   Model, Depth Maps, Dense Cloud, DEM, Orthophoto and Mesh type every setting, and `operations.test.js` fails on a new one
    left untyped. A number the dialog may leave blank for the run to decide is `auto: true`
    (typed `auto`, held as null).
 3. **An edit made by hand** (sidebar, table, right-click) is an Edit command,

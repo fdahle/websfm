@@ -36,12 +36,9 @@ import { useComputeSettings } from '/src/composables/useComputeSettings.js'
 import {
   RECONSTRUCT_DEFAULTS,
   RECONSTRUCT_PRESETS,
-  DEM_DEFAULTS,
-  ORTHO_DEFAULTS,
   DECIMATE_MESH_DEFAULTS,
   TEXTURE_DEFAULTS,
 } from '/src/core/defaults.user.js'
-import { meshRunSettings } from '/src/core/runSettings.js'
 import { learnedDetector } from '/src/core/features/learnedDetectors.js'
 import { LOD_MIN_POINTS } from '/src/core/lod/build.js'
 import { MODEL_CACHE_NAME, modelUrl } from '/src/core/models/registry.js'
@@ -190,6 +187,52 @@ function setCompute({ memBudgetBytes, useGpu } = {}) {
     else c.setMemBudgetGb(was.gb)
     c.setUseGpu(was.gpu)
   }
+}
+
+// One stage through the operation registry, as a script runs it: the keys `run <stage>` takes
+// are its input; any other key is a flag of `group` (Debug ▸ Flags) for this stage, and a
+// stage whose dialog has no flags refuses it; `memBudgetBytes` and `useGpu` are Settings ▸
+// Compute for this stage. → { settings, console, seconds }.
+async function runStage(id, block, group, { memBudgetBytes, useGpu, ...overrides } = {}) {
+  const input = {}
+  const flags = {}
+  const keys = workflowSettingKeys(block)
+  for (const [k, v] of Object.entries(overrides)) (keys.has(k) ? input : flags)[k] = v
+  if (!group && Object.keys(flags).length)
+    throw new Error(`${Object.keys(flags).join(', ')}: no setting of ${id}, which takes no flags`)
+  const restoreCompute = setCompute({ memBudgetBytes, useGpu })
+  const t0 = performance.now()
+  let run
+  try {
+    const restoreFlags = group ? setFlags(group, flags) : () => {}
+    try {
+      run = await runOperation(id, input)
+    } finally {
+      restoreFlags()
+    }
+  } finally {
+    restoreCompute()
+  }
+  const settings = {
+    ...input,
+    ...flags,
+    ...(memBudgetBytes > 0 ? { memBudgetBytes } : {}),
+    ...(useGpu != null ? { useGpu } : {}),
+  }
+  return { settings, console: run.console, seconds: (performance.now() - t0) / 1000 }
+}
+
+// FNV-1a over a mesh's vertex positions and triangle indices: two runs' meshes compare
+// at a glance.
+function meshDigest(m) {
+  if (!m?.pos || !m?.idx) return null
+  let h = 2166136261
+  const n = m.nVerts ?? m.pos.length / 3
+  for (const a of [m.pos.subarray(0, n * 3), m.idx]) {
+    const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength)
+    for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 16777619) >>> 0
+  }
+  return h.toString(16)
 }
 
 const withPreset = (defaults, presets, preset) => ({ ...defaults, ...(preset ? presets[preset] : {}) })
@@ -1002,25 +1045,8 @@ window.bench = {
   // (the app converts them as the dialog does, core/runSettings.js). `memBudgetBytes` and
   // `useGpu` are Settings ▸ Compute for this stage (setCompute, e.g. to exercise the quality
   // step-down); other keys that are no setting are `depth.…` flags (setFlags).
-  async depth({ memBudgetBytes, useGpu, ...overrides } = {}) {
-    const input = {}
-    const flags = {}
-    const keys = workflowSettingKeys('compute-depth')
-    for (const [k, v] of Object.entries(overrides)) (keys.has(k) ? input : flags)[k] = v
-    const restoreCompute = setCompute({ memBudgetBytes, useGpu })
-    let run
-    const t0 = performance.now()
-    try {
-      const restoreFlags = setFlags('depth', flags)
-      try {
-        run = await runOperation('run_depth', input)
-      } finally {
-        restoreFlags()
-      }
-    } finally {
-      restoreCompute()
-    }
-    const settings = { ...input, ...flags, ...(memBudgetBytes > 0 ? { memBudgetBytes } : {}) }
+  async depth(opts = {}) {
+    const run = await runStage('run_depth', 'compute-depth', 'depth', opts)
     // A digest of every saved depth plane (FNV-1a over the bytes, in image-name order), and
     // one per map: two runs' maps compare at a glance (the GPU path's banding must not
     // change a byte). By name, not uuid: a fresh project gives its images new uuids, so
@@ -1049,9 +1075,7 @@ window.bench = {
       // no saved maps (a project that cannot save): no digest
     }
     return {
-      settings,
-      console: run.console,
-      seconds: (performance.now() - t0) / 1000,
+      ...run,
       depthMaps: recon.depthMapCount,
       digest,
       perMap,
@@ -1092,36 +1116,12 @@ window.bench = {
     return { enabled: cameras.length, kept: cameras.length - off.length, ms: performance.now() - t0 }
   },
 
-  // Build Dense Cloud through the operation registry (`run dense`), as the dialog or a
-  // script runs it: the keys `run dense` takes are its input, other keys `fuse.…` flags for
-  // this stage, `memBudgetBytes` Settings ▸ Compute's limit (which fusion's arrays in wasm
-  // memory may use too, as in the app).
-  async dense({ memBudgetBytes, ...overrides } = {}) {
-    const input = {}
-    const flags = {}
-    const keys = workflowSettingKeys('dense')
-    for (const [k, v] of Object.entries(overrides)) (keys.has(k) ? input : flags)[k] = v
-    const restoreCompute = setCompute({ memBudgetBytes })
-    let run
-    const t0 = performance.now()
-    try {
-      const restoreFlags = setFlags('fuse', flags)
-      try {
-        run = await runOperation('run_dense', input)
-      } finally {
-        restoreFlags()
-      }
-    } finally {
-      restoreCompute()
-    }
-    const settings = { ...input, ...flags, ...(memBudgetBytes > 0 ? { memBudgetBytes } : {}) }
+  // Build Dense Cloud (`run dense`); other keys are `fuse.…` flags, `memBudgetBytes` the
+  // limit, which fusion's arrays in wasm memory may use too, as in the app.
+  async dense(opts = {}) {
+    const run = await runStage('run_dense', 'dense', 'fuse', opts)
     // The cloud this run built (the main one), not the sum: a rebuild adds one beside the old.
-    return {
-      settings,
-      console: run.console,
-      seconds: (performance.now() - t0) / 1000,
-      points: recon.mainDenseCloud?.count ?? 0,
-    }
+    return { ...run, points: recon.mainDenseCloud?.count ?? 0 }
   },
 
   // Remove every dense cloud and mesh but the main dense cloud (and the meshes when
@@ -1150,11 +1150,8 @@ window.bench = {
     return { seconds: (performance.now() - t0) / 1000, waitedFor: before, missing: need() }
   },
 
-  // DEM, settings resolved exactly as DemModal.run() does.
-  async dem({ ...overrides } = {}) {
-    const { memBudgetBytes } = useComputeSettings()
-    const { gsd, ...rest } = { ...DEM_DEFAULTS, ...overrides }
-    const settings = { ...rest, memBudgetBytes: memBudgetBytes.value, ...(gsd > 0 ? { gsd } : {}) }
+  // Build DEM (`run dem`). Build DEM takes no flags.
+  async dem(opts = {}) {
     // A dense cloud's octree is built in the background after fusion (cloudLod.js
     // buildMissing), and a cloud too large to copy builds its DEM from it. A user opens
     // Build DEM after that; the bench waits for it the same way (up to an hour).
@@ -1172,12 +1169,10 @@ window.bench = {
         'Products',
       )
     }
-    const t0 = performance.now()
-    await recon.generateDem(settings, report)
+    const run = await runStage('run_dem', 'gen-dem', null, opts)
     const d = recon.dem
     return {
-      settings,
-      seconds: (performance.now() - t0) / 1000,
+      ...run,
       // A DEM in blocks keeps an overview in width/height/gsd; report the product itself.
       width: d?.fullWidth ?? d?.width ?? 0,
       height: d?.fullHeight ?? d?.height ?? 0,
@@ -1185,22 +1180,15 @@ window.bench = {
     }
   },
 
-  // Mesh, settings resolved exactly as MeshModal.run() does (source: meshSource).
-  async mesh({ ...overrides } = {}) {
-    const { memBudgetRamBytes } = useComputeSettings()
-    // The dialog's own conversion (core/runSettings.js): its Texture step becomes Texture
-    // Mesh's settings at the chosen card (`texture: false` in the stage for vertex colours).
-    const { sourceId = null, ...ui } = overrides
-    const settings = {
-      ...meshRunSettings(ui, { ramBudgetBytes: memBudgetRamBytes.value }),
-      sourceId: sourceId ?? recon.meshSource?.id ?? null,
-    }
+  // Build Mesh (`run mesh`) on the dialog's source; other keys are `mesh.…` flags. Its
+  // Texture step textures with Settings ▸ Compute's GPU and limit (`texture: false` for
+  // vertex colours).
+  async mesh(opts = {}) {
     const before = new Set(recon.clouds.map((c) => c.id))
-    const t0 = performance.now()
-    await recon.generateMesh(settings, report)
+    const run = await runStage('run_mesh', 'gen-mesh', 'mesh', opts)
     // The mesh this run added (a reopened project already holds earlier ones).
     const m = recon.clouds.find((c) => c.kind === 'mesh' && !before.has(c.id))
-    return { settings, seconds: (performance.now() - t0) / 1000, triangles: m?.count ?? 0, vertices: m?.nVerts ?? 0 }
+    return { ...run, triangles: m?.count ?? 0, vertices: m?.nVerts ?? 0, digest: meshDigest(m) }
   },
 
   // Decimate the computed mesh (Tools ▸ Mesh ▾ ▸ Decimate), as DecimateMeshModal does.
@@ -1333,28 +1321,13 @@ window.bench = {
     return btoa(s)
   },
 
-  // Orthophoto, settings resolved exactly as OrthoModal.run() does; returns the
-  // ortho's own quality figures (its `stats` run record, core/eval/orthoStats.js).
-  async ortho({ ...overrides } = {}) {
-    const { memBudgetBytes } = useComputeSettings()
-    const { depthTolRel, maxCost, gsd: gsdIn, ...rest } = { ...ORTHO_DEFAULTS, ...overrides }
-    // gsd "dem": the built DEM's cell size, so two surfaces can be compared at one GSD.
-    const gsd = gsdIn === 'dem' ? (recon.dem?.gsd ?? 0) : gsdIn
-    // The modal passes Settings ▸ Compute's budget (it sizes the map/photo cache); a
-    // stage `memBudgetBytes` overrides it, as for depth and dense.
-    const settings = {
-      ...rest,
-      memBudgetBytes: overrides.memBudgetBytes ?? memBudgetBytes.value,
-      gsd: gsd > 0 ? gsd : 0,
-      depthTolRel: depthTolRel / 100,
-      maxCost: maxCost > 0 ? maxCost : Infinity,
-    }
-    const t0 = performance.now()
-    await recon.generateOrtho(settings, report)
+  // Build Orthophoto (`run ortho`); returns the ortho's own quality figures (its `stats`
+  // run record, core/eval/orthoStats.js). Build Orthophoto takes no flags.
+  async ortho(opts = {}) {
+    const run = await runStage('run_ortho', 'gen-ortho', null, opts)
     const o = recon.ortho
     return {
-      settings,
-      seconds: (performance.now() - t0) / 1000,
+      ...run,
       width: o?.width ?? 0,
       height: o?.height ?? 0,
       gsd: o?.gsd ?? null,

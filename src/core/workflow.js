@@ -47,6 +47,8 @@ import MATCH_FEATURES_EN from './i18n/en/matchFeatures.js'
 import SPARSE_EN from './i18n/en/sparse.js'
 import DEPTH_MAPS_EN from './i18n/en/depthMaps.js'
 import DENSE_EN from './i18n/en/dense.js'
+import RASTER_EN from './i18n/en/raster.js'
+import MESH_EN from './i18n/en/mesh.js'
 import {
   END_TARGET,
   GATE_FAIL_ACTIONS,
@@ -64,6 +66,8 @@ const ENGLISH = {
   sparse: SPARSE_EN,
   depthMaps: DEPTH_MAPS_EN,
   dense: DENSE_EN,
+  raster: RASTER_EN,
+  mesh: MESH_EN,
 }
 const SPARSE_LABEL_KEYS = {
   minMatchesForRegistration: 'sparse.minMatches',
@@ -287,14 +291,31 @@ export const WORKFLOW_BLOCKS = [
 
   // Frame Auto: the project CRS on a georeferenced project, else the local frame (what
   // the dialog opens on), decided when the block runs.
-  automated('gen-dem', 'Build DEM', 'Products', ['cloud'], ['dem'], { ...DEM_DEFAULTS, crs: 'auto' }, [
-    { key: 'crs', label: 'Frame', type: 'select', options: ['auto', 'local', 'project'] },
-    { key: 'sizeBy', label: 'Size by', type: 'select', options: ['gsd', 'px'] },
-    { key: 'gsd', label: 'GSD (0 = auto)', type: 'number', min: 0 },
-    { key: 'longSide', label: 'Long side px (0 = auto)', type: 'number', min: 0 },
-    { key: 'aggregate', label: 'Surface', type: 'select', options: ['median', 'max', 'mean', 'min'] },
-    { key: 'replaceMain', label: 'Replace the main DEM', type: 'boolean' },
-  ]),
+  automated(
+    'gen-dem',
+    'Build DEM',
+    'Products',
+    ['cloud'],
+    ['dem'],
+    { ...DEM_DEFAULTS, crs: 'auto' },
+    [
+      { key: 'crs', label: 'Frame', type: 'select', options: ['auto', 'local', 'project'] },
+      { key: 'sizeBy', label: 'Size by', type: 'select', options: ['gsd', 'px'] },
+      { key: 'gsd', label: 'GSD (0 = auto)', type: 'number', min: 0 },
+      { key: 'longSide', label: 'Long side px (0 = auto)', type: 'number', min: 0 },
+      { key: 'aggregate', label: 'Surface', type: 'select', options: ['median', 'max', 'mean', 'min'] },
+      { key: 'replaceMain', label: 'Replace the main DEM', type: 'boolean' },
+    ],
+    [
+      { key: 'points', type: 'select', options: ['all', 'ground', 'classes'] },
+      // Points ▸ Classes…: the LAS classes the dialog offers (points=classes).
+      { key: 'classes', type: 'multi', options: [1, 2, 3, 4, 5, 6] },
+      { key: 'extent', type: 'select', options: ['core', 'all'] },
+      { key: 'fillHoles', type: 'boolean' },
+      { key: 'fillMethod', type: 'select', options: ['idw', 'nearest', 'none'] },
+      { key: 'fillRadius', type: 'number', min: 1, max: 32 },
+    ].map((f) => advancedField(f, `raster.dem.field.${f.key}.label`)),
+  ),
   automated(
     'gen-ortho',
     'Build Orthophoto',
@@ -313,19 +334,44 @@ export const WORKFLOW_BLOCKS = [
       { key: 'seamBlend', label: 'Seam blending', type: 'select', options: ['multiband', 'feather'] },
       { key: 'replaceMain', label: 'Replace the main orthophoto', type: 'boolean' },
     ],
+    [
+      { key: 'extent', type: 'select', options: ['core', 'all'] },
+      { key: 'depthTolRel', type: 'number', min: 0.5, max: 10 },
+      { key: 'maxCost', type: 'number', min: 0, max: 2 },
+      { key: 'colourBalance', type: 'boolean' },
+      { key: 'seamWidth', type: 'number', min: 0, max: 5 },
+      { key: 'fillMethod', type: 'select', options: ['idw', 'nearest', 'none'] },
+      { key: 'fillRadius', type: 'number', min: 1, max: 16 },
+    ].map((f) => advancedField(f, `raster.ortho.field.${f.key}.label`)),
   ),
-  automated('gen-mesh', 'Build Mesh', 'Products', ['dense'], ['mesh'], { preset: 'medium', ...MESH_DEFAULTS }, [
-    { key: 'preset', label: 'Preset', type: 'select', options: PRESETS },
-    { key: 'depth', label: 'Octree depth (0 = auto)', type: 'number', min: 0, max: 12 },
-    { key: 'maxTriangles', label: 'Triangle limit (auto depth)', type: 'number', min: 10000 },
-    { key: 'trim', label: 'Surface trimming', type: 'select', options: ['off', 'gentle', 'strong'] },
-    { key: 'fillHoles', label: 'Fill small holes', type: 'boolean' },
-    { key: 'removeFloaters', label: 'Remove floating pieces', type: 'boolean' },
-    // Off by itself when a Texture Mesh block follows in the run (useWorkflowWiring.js).
-    { key: 'texture', label: 'Texture from the photos', type: 'boolean' },
-    { key: 'textureQuality', label: 'Texture resolution', type: 'select', options: ['high', 'medium', 'low'] },
-    { key: 'replaceMain', label: 'Replace the main mesh', type: 'boolean' },
-  ]),
+  automated(
+    'gen-mesh',
+    'Build Mesh',
+    'Products',
+    ['dense'],
+    ['mesh'],
+    { preset: 'medium', ...MESH_DEFAULTS },
+    [
+      { key: 'preset', label: 'Preset', type: 'select', options: PRESETS },
+      { key: 'depth', label: 'Octree depth (0 = auto)', type: 'number', min: 0, max: 12 },
+      { key: 'maxTriangles', label: 'Triangle limit (auto depth)', type: 'number', min: 10000 },
+      { key: 'trim', label: 'Surface trimming', type: 'select', options: ['off', 'gentle', 'strong'] },
+      { key: 'fillHoles', label: 'Fill small holes', type: 'boolean' },
+      { key: 'removeFloaters', label: 'Remove floating pieces', type: 'boolean' },
+      // Off by itself when a Texture Mesh block follows in the run (useWorkflowWiring.js).
+      { key: 'texture', label: 'Texture from the photos', type: 'boolean' },
+      { key: 'textureQuality', label: 'Texture resolution', type: 'select', options: ['high', 'medium', 'low'] },
+      { key: 'replaceMain', label: 'Replace the main mesh', type: 'boolean' },
+    ],
+    [
+      { key: 'leafSpacings', type: 'number', min: 1, max: 64 },
+      { key: 'screening', type: 'number', min: 0, max: 16 },
+      { key: 'tiles', type: 'select', options: ['auto', 'off'] },
+      { key: 'distanceTrim', type: 'number', min: 0, max: 32 },
+      { key: 'minPiecePct', type: 'number', min: 0, max: 50 },
+      { key: 'colorize', type: 'boolean' },
+    ].map((f) => advancedField(f, `mesh.field.${f.key}.label`)),
+  ),
 
   // Textures the newest computed mesh (Build Mesh's), optionally decimated first: a
   // few hundred thousand triangles texture as well as millions, and lighter.

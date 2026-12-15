@@ -172,7 +172,16 @@ describe('operations: a run takes every setting of its dialog', () => {
   // every setting their dialog has; a new one there needs a field or an advanced field.
   it('leaves no setting of the blocks the bench runs untyped', () => {
     const UNTYPED = { 'match-features': ['onlyNewPairs'] } // set from overwrite, never typed
-    for (const id of ['detect-features', 'match-features', 'reconstruct', 'compute-depth', 'dense']) {
+    for (const id of [
+      'detect-features',
+      'match-features',
+      'reconstruct',
+      'compute-depth',
+      'dense',
+      'gen-dem',
+      'gen-ortho',
+      'gen-mesh',
+    ]) {
       const block = RUN_BLOCKS.find((b) => b.id === id)
       const typed = new Set(settingFields(block).map((f) => f.key))
       const untyped = [...workflowSettingKeys(id)].filter((k) => !typed.has(k) && !UNTYPED[id]?.includes(k))
@@ -201,6 +210,16 @@ describe('operations: a run takes every setting of its dialog', () => {
       maxIncidenceDeg: 90,
     })
     expect(parseRunArgs(['dense', 'step=9']).error).toMatch(/step is at most 8/)
+    // Build DEM ▸ Points ▸ Classes…: a comma list of the classes the dialog offers.
+    expect(parseRunArgs(['dem', 'points=classes', 'classes=2,6']).stages[0].settings).toEqual({
+      points: 'classes',
+      classes: [2, 6],
+    })
+    expect(parseRunArgs(['dem', 'classes=7']).error).toMatch(/classes takes 1,2,3,4,5,6/)
+    expect(consoleLine('run_dem', { classes: [2, 6] })).toBe('run dem classes=2,6')
+    expect(validateInput('run_dem', { classes: [2, 9] }).error).toMatch(/classes/)
+    expect(parseRunArgs(['ortho', 'maxCost=0', 'seamWidth=2']).stages[0].settings).toEqual({ maxCost: 0, seamWidth: 2 })
+    expect(parseRunArgs(['mesh', 'tiles=off', 'leafSpacings=65']).error).toMatch(/leafSpacings is at most 64/)
   })
 })
 
