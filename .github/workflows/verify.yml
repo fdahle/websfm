@@ -3,11 +3,12 @@ name: Verify
 # src/guide/ and src/glossary/ are built into the app, so they still do. A version tag
 # always runs: path filters do not apply to tag pushes.
 #
-# The browser tests (about 20 min) run for a version tag, a pull request, by hand
-# (Actions ▸ Verify ▸ Run workflow), and every night on main when it has new commits —
-# not for a push to main: dev.websfm.app is deployed as soon as the fast checks pass, the
-# nightly run shows within a day what they cannot see, and a release is held to the full
-# suite. Run it by hand on main before `npm run release`, so a failure shows before the
+# The browser tests in all three browsers (about 20 min) run for a version tag, a pull
+# request, by hand (Actions ▸ Verify ▸ Run workflow), and every night on main when it has
+# new commits. A push to main runs them in Chromium alone (`browser-main`), beside the
+# deploy rather than before it: dev.websfm.app is deployed as soon as the fast checks
+# pass, and a failure shows in that push's run minutes later. A release is held to the
+# full suite. Run it by hand on main before `npm run release`, so a failure shows before the
 # tag exists. The fast checks are separate jobs, so a push waits for the slowest of them.
 on:
   workflow_dispatch:
@@ -211,6 +212,41 @@ jobs:
         if: failure()
         with:
           name: browser-test-results-${{ matrix.project }}-${{ matrix.shard }}
+          path: test-results/
+          retention-days: 7
+
+  # A push to main: the browser tests in Chromium, after the push rather than before it
+  # on the developer's machine. Not a need of `deploy`, so dev.websfm.app does not wait
+  # for them; a failure marks the push's run red (and GitHub mails the owner).
+  browser-main:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - id: pw-cache
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-chromium-${{ hashFiles('package-lock.json') }}
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/3
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: browser-main-results-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
 
