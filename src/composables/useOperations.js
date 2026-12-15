@@ -4,13 +4,18 @@
 // proposals (dev plan: operations). The running itself is core/operationRun.js, through
 // the console's environment (useConsoleEnv.js, built in App.vue), so an operation does
 // exactly what its console line does and is logged the same way.
-import { OPERATIONS } from '../core/operations.js'
+import { shallowRef } from 'vue'
+import { OPERATIONS, getOperation } from '../core/operations.js'
 import { checkOperation, runOperation } from '../core/operationRun.js'
 import { boundConsoleEnv } from './useCommands.js'
 import { readSources } from './readSources.js'
 import { useLog } from './useLog.js'
+import { APP_VERSION } from '../utils/appBuild.js'
 
 const NOT_READY = 'WebSfM is still starting'
+
+/** Who started the run or edit in progress ('script', 'assistant'), or null: the progress dialog says so. */
+export const operationCaller = shallowRef(null)
 
 export function useOperations() {
   const { entries, onLog } = useLog()
@@ -45,7 +50,13 @@ export function useOperations() {
     async run(id, input = {}, { via = 'script' } = {}) {
       const e = env()
       if (!e) return { ok: false, cancelled: false, reason: NOT_READY, seconds: 0, console: null, log: [] }
-      return runOperation(id, input, e, { via })
+      const reads = getOperation(id)?.kind === 'read'
+      if (!reads) operationCaller.value = via
+      try {
+        return await runOperation(id, input, e, { via })
+      } finally {
+        if (!reads) operationCaller.value = null
+      }
     },
     /** Stop the running operation, as the console's `stop` does. → false when nothing runs. */
     cancel() {
@@ -56,4 +67,43 @@ export function useOperations() {
       return true
     },
   }
+}
+
+// A copy a script cannot change the registry through, and that crosses to it whole.
+const copy = (x) => (x == null ? x : structuredClone(x))
+
+/**
+ * `window.websfm`: what a script or browser agent in this tab can do (Playwright's
+ * page.evaluate, an extension, Claude driving a browser). Plain data in and out:
+ *   websfm.version            the app's version
+ *   websfm.list()             every operation (core/operations.js)
+ *   websfm.check(id, input)   null, or { reason } why it cannot run now
+ *   websfm.run(id, input)     run it and wait → { ok, cancelled, reason?, seconds, console, log, … }
+ *   websfm.read(id, input)    a read (read_log, project_summary …) → { ok, text | reason }
+ *   websfm.cancel()           stop the running operation, as the console's `stop` does
+ * A run is logged as the line that does the same ("Script › run dense"), and the
+ * progress dialog says a script started it. Set up once by App.vue.
+ */
+export function installScriptApi(target = window) {
+  const ops = useOperations()
+  target.websfm = Object.freeze({
+    version: APP_VERSION,
+    list: () => copy(ops.list()),
+    check: (id, input) => copy(ops.check(id, copy(input ?? {}))),
+    run: async (id, input) => copy(await ops.run(id, copy(input ?? {}), { via: 'script' })),
+    async read(id, input) {
+      if (getOperation(id) && getOperation(id).kind !== 'read')
+        return {
+          ok: false,
+          cancelled: false,
+          reason: `${id} is not a read: use run`,
+          seconds: 0,
+          console: null,
+          log: [],
+        }
+      return copy(await ops.run(id, copy(input ?? {}), { via: 'script' }))
+    },
+    cancel: () => ops.cancel(),
+  })
+  return target.websfm
 }

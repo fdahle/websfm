@@ -9,6 +9,8 @@ import { useModalsStore } from '../../stores/useModalsStore.js'
 import { useTheme } from '../../composables/useTheme.js'
 import { useAppContext } from '../../appContext.js'
 import { altPendingConfirm } from '../../composables/useConfirmations.js'
+import { operationCaller } from '../../composables/useOperations.js'
+import { msg } from '../../core/i18n/msg.js'
 import AboutModal from './app/AboutModal.vue'
 import ConfirmModal from './app/ConfirmModal.vue'
 import FolderReconnectModal from './project/FolderReconnectModal.vue'
@@ -121,6 +123,13 @@ const {
   activeTabId,
   workInFlight,
 } = useAppContext()
+
+// A run a script or the assistant started says so: "Script: Detect Features".
+const shownProgressTitle = computed(() =>
+  operationCaller.value
+    ? msg('progress.by', { caller: msg(`progress.caller.${operationCaller.value}`), title: progressTitle.value })
+    : progressTitle.value,
+)
 // A sparse run draws its model as it grows (liveSparse): over the 3D view, that view
 // stays lit and orbitable, the rest is dimmed and locked, and the bar docks in its
 // corner. For the whole run (sparseRunning), not only while a model shows: the card
@@ -271,7 +280,7 @@ const progressSpotlight = computed(() =>
   <Teleport to="body">
     <ProgressModal
       v-if="progressOpen"
-      :title="progressTitle"
+      :title="shownProgressTitle"
       :current="progressCurrent"
       :total="progressTotal"
       :label="progressLabel"

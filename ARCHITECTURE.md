@@ -182,7 +182,8 @@ to the algorithm; the other steps differ only in file names.
   does the same. It is derived, never written per operation. `core/operationRun.js`
   checks and runs one through the console's own path and answers with a result (ok,
   the reason, the time, the run's log lines); `composables/useOperations.js` binds it
-  to the app.
+  to the app and sets up `window.websfm`, the same for a script in the tab
+  (`tests/browser/script-api.spec.js`).
 - **User-visible changes update the user guide** in `src/guide/` and get a CHANGELOG
   entry, in the same change, and fix any sentence of the README, this file or
   `docs/` they make untrue.

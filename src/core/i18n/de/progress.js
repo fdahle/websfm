@@ -1,6 +1,8 @@
 // Der Fortschrittsdialog eines Laufs (components/modals/app/ProgressModal.vue).
 export default {
   locked: 'Verfügbar, wenn der Lauf fertig ist',
+  by: '{caller}: {title}',
+  caller: { script: 'Skript', assistant: 'Assistent' },
   steps: 'Schritte',
   step: {
     done: 'Fertig',

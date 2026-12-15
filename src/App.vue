@@ -54,6 +54,7 @@ import { useCommandDispatch } from './composables/useCommandDispatch.js'
 import { useRibbonState } from './composables/useRibbonState.js'
 import { useConsoleEnv } from './composables/useConsoleEnv.js'
 import { bindConsole } from './composables/useCommands.js'
+import { installScriptApi } from './composables/useOperations.js'
 import { useSidebarActions } from './composables/useSidebarActions.js'
 import { useBeforeUnload } from './composables/useBeforeUnload.js'
 import { useRunAttention } from './composables/useRunAttention.js'
@@ -1030,6 +1031,8 @@ const consoleEnv = useConsoleEnv({
 })
 // The assistant's proposals run through it too, as typed lines (useAssistant.js).
 bindConsole({ env: consoleEnv, show: () => (consoleOpen.value = true) })
+// window.websfm: the operation registry for a script or browser agent in this tab.
+installScriptApi()
 
 // ── Dialog hosts ──────────────────────────────────────────────────────────────
 // WorkspaceView and the dialog hosts (ProjectModals / PipelineModals / DataModals)

@@ -1,7 +1,7 @@
 ---
 id: command-console
 title: Command Console
-summary: Read the log, and type commands instead of clicking: every ribbon command, every processing step with its settings, the edits you make by hand, statistics and session tuning (Debug ▸ Flags).
+summary: Read the log, and type commands instead of clicking: every ribbon command, every processing step with its settings, the edits you make by hand, statistics and session tuning (Debug ▸ Flags). Scripts can do the same.
 category: Start here
 order: 6
 ---
@@ -116,3 +116,15 @@ Copy for bug report** list them. **Keep after reload** keeps them in this browse
 in the project; a kept value a later version no longer has is dropped with a warning.
 These are the values WebSfM is tuned with, for testing: changing one changes results.
 The settings to choose for a project are in the dialogs.
+
+## Scripting
+A script running in the page (the browser's developer tools, or a test tool such as
+Playwright) reaches the same steps, edits and reads as data through `window.websfm`.
+`websfm.list()` gives each one's id (`run_dense` is `run dense`, `edit_gcp_disable` is
+`gcp disable`), its settings with their types, ranges and defaults, and whether it removes
+something. `websfm.check(id, settings)` says why it cannot run now, or nothing.
+`await websfm.run('run_dense', { minViews: 3 })` runs it and answers when it has finished:
+whether it worked, why not, its time, the console line that does the same and the lines it
+logged. A warning does not pause a script's run; it is in those lines. The log shows
+`Script › run dense minViews=3`, and the progress window says a script started it.
+`websfm.read('read_log', {})` reads, `websfm.cancel()` stops. One run at a time.

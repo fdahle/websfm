@@ -32,8 +32,8 @@ make. **Run workflow** runs them in order; you can also run one block or start f
 Missing image files are reported before the run starts. Interactive commands (Scale
 Bars, Georeference) open their dialog and pause; finish them, then **Mark complete &
 continue**. **Existing output** decides whether results are reused, asked about or
-rebuilt, and **Warnings** whether a warning pauses, continues or stops; each block can
-override both.
+rebuilt, and **Warnings** whether a warning pauses, continues or stops (a warning the
+run continues past is written to the log); each block can override both.
 
 ## Cleanup tool blocks
 The Tools edits that need no clicking are blocks too: **Filter Point Cloud**

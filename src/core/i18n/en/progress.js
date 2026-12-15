@@ -1,6 +1,9 @@
 // The progress dialog of a run (components/modals/app/ProgressModal.vue).
 export default {
   locked: 'Available when the run finishes',
+  // A run a script or the assistant started (composables/useOperations.js): "Script: Detect Features".
+  by: '{caller}: {title}',
+  caller: { script: 'Script', assistant: 'Assistant' },
   steps: 'Steps',
   step: {
     done: 'Done',
