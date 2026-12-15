@@ -617,7 +617,7 @@ export const TABS = [
                 id: 'auto-mask',
                 guide: 'masks',
                 label: 'Masks…',
-                icon: 'mask',
+                icon: 'mask-rules',
                 needs: ['images', 'imagesReady'],
                 blurb: 'Mask the photos by rules (the edges, the text, a colour, flat areas) or from mask files',
               },

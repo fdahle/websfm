@@ -15,7 +15,10 @@ export default {
   nothingToUndo: 'Nothing to undo on this photo',
   nothingToRedo: 'Nothing to redo',
   invert: 'Invert the mask: masked becomes kept, kept becomes masked ({key})',
-  openMasks: 'Masks…: rules or a mask file for this photo (what you paint here stays on top)',
+  // The toolbox's button that opens Tools ▸ Images ▾ ▸ Masks… for this photo.
+  rulesAndFiles: 'Rules and files…',
+  openMasks:
+    'Mask this photo by rules (the edges, text, a colour, flat areas) or from a mask file, in the Masks dialog. What you paint here stays on top.',
   clear: 'Clear the whole mask, rules, files and painting (undoable)',
   noMask: 'This photo has no mask',
   size: 'Size',

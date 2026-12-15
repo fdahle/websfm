@@ -14,7 +14,9 @@ export default {
   nothingToUndo: 'Auf diesem Foto gibt es nichts rückgängig zu machen',
   nothingToRedo: 'Nichts zu wiederholen',
   invert: 'Maske umkehren: Maskiertes wird behalten, Behaltenes maskiert ({key})',
-  openMasks: 'Masken…: Regeln oder eine Maskendatei für dieses Foto (was Sie hier malen, bleibt obenauf)',
+  rulesAndFiles: 'Regeln und Dateien…',
+  openMasks:
+    'Dieses Foto nach Regeln (Ränder, Text, eine Farbe, flache Bereiche) oder aus einer Maskendatei maskieren, im Dialog Masken. Was Sie hier malen, bleibt obenauf.',
   clear: 'Die ganze Maske löschen, Regeln, Dateien und Gemaltes (rückgängig machbar)',
   noMask: 'Dieses Foto hat keine Maske',
   size: 'Größe',

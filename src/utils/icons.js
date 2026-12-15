@@ -287,6 +287,12 @@ export const icons = {
   'mask': `
     <circle cx="12" cy="12" r="8.5" />
     <path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none" />`,
+  // Masks… (rules and mask files) = a photo with a band masked along its edge, as the
+  // rules mask a data strip or a film frame; 'mask' above stays the mask itself.
+  'mask-rules': `
+    <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
+    <path d="M7 12.5l3-3 3 3 1.5-1.5 2.5 2.5" />
+    <path d="M3.5 15.5h17V18a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18z" fill="currentColor" stroke="none" />`,
   // Depth map = an image frame holding a near→far ramp. The old stacked-planes
   // shape read as "layers" (it is now the `layers` icon) rather than as depth.
   'depth': `

@@ -24,7 +24,7 @@ export default {
     unavailable: 'Vorschau nicht verfügbar',
     decoding: 'Bild wird dekodiert…',
     loadingFull: 'Volle Auflösung wird geladen — das Bearbeiten geht weiter, sobald sie bereit ist',
-    largePaint: 'Malen ist bei sehr großen Scans noch nicht möglich — nutzen Sie Invertieren oder Masken…',
+    largePaint: 'Malen ist bei sehr großen Scans noch nicht möglich — nutzen Sie Invertieren oder Regeln und Dateien…',
     largeMark: 'Markieren von Hand ist bei sehr großen Scans noch nicht möglich',
     masked: 'Maskiert {on, select, yes {✓} other {—}}',
   },

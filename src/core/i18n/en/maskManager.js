@@ -12,14 +12,14 @@ export default {
   filter: {
     all: 'All',
     masked: 'Masked',
-    painted: 'Painted',
+    painted: 'Edited by hand',
     none: 'No mask',
   },
   noImages: 'No images.',
   noMatch: 'No photo matches this filter.',
   badge: {
-    base: 'Rules or files',
-    painted: 'Painted by hand',
+    base: 'From rules or files',
+    painted: 'Edited by hand',
     none: 'No mask',
   },
   open: 'Open',

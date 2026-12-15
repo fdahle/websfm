@@ -184,14 +184,15 @@ a 6 in (152 mm) lens and marked so: check it before you use it. The Text rule of
 the photos the same way, so one reading serves both.
 
 ## Paint a mask
-Open a photo and choose **Edit Mask** on its **Picture** tab. The toolbox has **Brush**
-(B), **Eraser** (E), **Rectangle** (R, Alt-drag erases), **Smart Select** (S),
-**Invert** (I), **Masks…** and **Clear**; `[` and `]` change the brush size, and undo
-goes back ten steps on the photo shown. What you paint or erase is kept apart from what
-rules and files masked, and stays when they run again. **Masks…** opens the Masks dialog
-on this photo; **Clear** removes the whole mask, rules, files and painting. Moving to the
-next photo (the arrow keys, or **Picture ▸ Next**) saves the one you leave. Very large
-scans can't be painted yet, but Masks…, Invert and Clear work on them.
+Open a photo and choose **Edit Mask** on its **Picture** tab. The toolbox has the tools
+in its top row, **Brush** (B), **Eraser** (E), **Rectangle** (R, Alt-drag erases) and
+**Smart Select** (S), and under them **Undo**, **Redo**, **Invert** (I) and **Clear**;
+`[` and `]` change the brush size, and undo goes back ten steps on the photo shown. What
+you paint or erase is kept apart from what rules and files masked, and stays when they
+run again. **Rules and files…** opens the Masks dialog on this photo; **Clear** removes
+the whole mask, rules, files and painting. Moving to the next photo (the arrow keys, or
+**Picture ▸ Next**) saves the one you leave. Very large scans can't be painted yet, but
+Rules and files…, Invert and Clear work on them.
 
 ## Smart Select
 Click an object to outline it with SAM2, a segmentation model that runs in the browser
@@ -202,9 +203,9 @@ when you move to another photo. Check it first: it may stop at a shadow or spill
 a similar background.
 
 ## Masks list
-**View ▸ Masks** shows every photo with its mask over it, and whether the mask comes from
-rules or files, from painting by hand, or both. Filter it to the masked photos, the
-painted ones or those without a mask; **Open** shows a photo with its mask. To clear
+**View ▸ Masks** shows every photo with its mask over it, and whether the mask comes
+**from rules or files**, was **edited by hand** in Edit Mask, or both. Filter it to the
+masked photos, those edited by hand or those without a mask; **Open** shows a photo with its mask. To clear
 masks, right-click the photos in the sidebar ▸ **Clear masks**.
 
 ## Mask files

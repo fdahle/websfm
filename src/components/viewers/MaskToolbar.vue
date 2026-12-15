@@ -69,6 +69,7 @@ function pickTool(id) {
     close-key="app.escape"
     @close="emit('close')"
   >
+    <!-- The painting tools; Smart Select's panel opens at the bottom, so no button moves. -->
     <div class="mt-row">
       <button
         v-for="tl in TOOLS"
@@ -83,7 +84,10 @@ function pickTool(id) {
       >
         <Icon :name="tl.icon" class="mt-icon" />
       </button>
-      <span class="mt-gap" />
+    </div>
+
+    <!-- What acts on the mask as it is. -->
+    <div class="mt-row">
       <button
         class="mt-btn"
         :class="{ disabled: !canUndo }"
@@ -104,7 +108,54 @@ function pickTool(id) {
       >
         <Icon name="redo" class="mt-icon" />
       </button>
+      <button class="mt-btn" :title="t('mask.invert', { key: keyLabel('mask.invert') })" @click="emit('invert')">
+        <Icon name="invert" class="mt-icon" />
+      </button>
+      <span class="mt-gap" />
+      <button
+        class="mt-btn danger"
+        :class="{ disabled: !hasMask }"
+        :title="hasMask ? t('mask.clear') : t('mask.noMask')"
+        @click="hasMask && emit('clear')"
+      >
+        <Icon name="x" class="mt-icon" />
+      </button>
     </div>
+
+    <label
+      class="mt-slider"
+      :title="t('mask.sizeTip', { smaller: keyLabel('mask.smaller'), larger: keyLabel('mask.larger') })"
+    >
+      <span class="mt-label">{{ t('mask.size') }}</span>
+      <input
+        type="range"
+        min="4"
+        max="80"
+        step="1"
+        :value="brushRadius"
+        @input="emit('update:brushRadius', Number($event.target.value))"
+      />
+      <span class="mt-val">{{ brushRadius }}</span>
+    </label>
+
+    <label class="mt-slider" :title="t('mask.opacityTip')">
+      <span class="mt-label">{{ t('mask.opacity') }}</span>
+      <input
+        type="range"
+        min="0.1"
+        max="1"
+        step="0.05"
+        :value="opacity"
+        @input="emit('update:opacity', Number($event.target.value))"
+      />
+      <span class="mt-val">{{ t('mask.percent', { n: opacity }) }}</span>
+    </label>
+
+    <!-- The Masks dialog for this photo: rules and mask files, under what is painted here. -->
+    <button class="mt-wide" :title="t('mask.openMasks')" @click="emit('open-masks')">
+      <Icon name="mask-rules" class="mt-icon" />
+      <span>{{ t('mask.rulesAndFiles') }}</span>
+    </button>
 
     <!-- Smart Select panel: status + what to do with the previewed outline. -->
     <div v-if="tool === 'smart' && paintable" class="mt-smart">
@@ -151,52 +202,6 @@ function pickTool(id) {
         </button>
       </div>
     </div>
-
-    <div class="mt-row">
-      <button class="mt-btn" :title="t('mask.invert', { key: keyLabel('mask.invert') })" @click="emit('invert')">
-        <Icon name="invert" class="mt-icon" />
-      </button>
-      <button class="mt-btn" :title="t('mask.openMasks')" @click="emit('open-masks')">
-        <Icon name="mask" class="mt-icon" />
-      </button>
-      <button
-        class="mt-btn danger"
-        :class="{ disabled: !hasMask }"
-        :title="hasMask ? t('mask.clear') : t('mask.noMask')"
-        @click="hasMask && emit('clear')"
-      >
-        <Icon name="x" class="mt-icon" />
-      </button>
-    </div>
-
-    <label
-      class="mt-slider"
-      :title="t('mask.sizeTip', { smaller: keyLabel('mask.smaller'), larger: keyLabel('mask.larger') })"
-    >
-      <span class="mt-label">{{ t('mask.size') }}</span>
-      <input
-        type="range"
-        min="4"
-        max="80"
-        step="1"
-        :value="brushRadius"
-        @input="emit('update:brushRadius', Number($event.target.value))"
-      />
-      <span class="mt-val">{{ brushRadius }}</span>
-    </label>
-
-    <label class="mt-slider" :title="t('mask.opacityTip')">
-      <span class="mt-label">{{ t('mask.opacity') }}</span>
-      <input
-        type="range"
-        min="0.1"
-        max="1"
-        step="0.05"
-        :value="opacity"
-        @input="emit('update:opacity', Number($event.target.value))"
-      />
-      <span class="mt-val">{{ t('mask.percent', { n: opacity }) }}</span>
-    </label>
   </FloatingToolbox>
 </template>
 
@@ -252,7 +257,7 @@ function pickTool(id) {
 
 /* Smart Select panel */
 .mt-smart {
-  margin: 0 -4px 6px;
+  margin: 8px -4px 0;
   padding: 6px;
   border: 1px solid var(--panel-border);
   border-radius: 6px;
@@ -309,6 +314,24 @@ function pickTool(id) {
 }
 .mt-textbtn.disabled:hover {
   background: none;
+}
+
+.mt-wide {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 4px 6px;
+  font-size: 11px;
+  background: none;
+  border: 1px solid var(--panel-border);
+  border-radius: 5px;
+  color: var(--text);
+  cursor: pointer;
+}
+.mt-wide:hover {
+  background: var(--hover-bg);
 }
 
 .mt-slider {
