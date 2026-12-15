@@ -139,21 +139,24 @@ Booleans go in a config file: on the command line `--gpu false` is the string "f
 - `sceneType`: `object` or `aerial`.
 - `detect`, `match`, `recon`: settings layered over the app's defaults, exactly as the
   modals do it. `preset` selects a preset delta (`low` / `high`). `detect`, `match`,
-  `recon` and `depth` run through the app's operation registry, as
+  `recon`, `depth` and `dense` run through the app's operation registry, as
   `websfm.run('run_detect', …)` does in the app: their keys are the settings `run detect`,
-  `run match`, `run sparse` and `run depth` take (**help run depth** in the console lists
+  `run match`, `run sparse`, `run depth` and `run dense` take (**help run depth** in the console lists
   them; a blank field of the dialog is `"auto"` or `null`), and the run's log starts with
   the console line it ran. A key that is no setting but an internal tuning value
-  (`recon`: `secondaryMinImages`, `baSolver: { "direct": true }`; `depth`: `coarseLong` …)
-  is set as Debug ▸ Flags sets `sfm.…` or `depth.…` for that stage only, and logged as a
+  (`recon`: `secondaryMinImages`, `baSolver: { "direct": true }`; `depth`: `coarseLong` …;
+  `dense`: `consistencyPx` …) is set as Debug ▸ Flags sets `sfm.…`, `depth.…` or `fuse.…` for
+  that stage only, and logged as a
   changed flag; a key that is neither fails the stage. `memBudgetBytes` and `useGpu` in
-  `depth` are Settings ▸ Compute for that stage (the memory limit, the GPU). `recon`'s experiment keys (`posePriors`, `leverArm`, `sensor`, `priorShift`
+  `depth` (and `memBudgetBytes` in `dense`) are Settings ▸ Compute for that stage (the memory
+  limit, the GPU), as the app has them: in `dense` the limit is also what fusion's arrays in
+  wasm memory may use. `recon`'s experiment keys (`posePriors`, `leverArm`, `sensor`, `priorShift`
   … `gcpMarkSigma`, `demCheck`, `sensorKind`, `demHold`) change what the project holds for
   the run and are the bench's own. `match` without a `strategy` pairs as the app's
   Auto does (Preselect with camera positions, Sequential for video frames, Similar images
   above 200 photos, else Exhaustive): a config that compares runs names its `strategy`.
-- `stages`: default `detect,match,recon`. Also `depth` and `dense` (settings as the
-  Depth Maps / Dense modals resolve them; config keys `depth`, `dense`), `dem` and
+- `stages`: default `detect,match,recon`. Also `depth` and `dense` (above; config keys
+  `depth`, `dense`), `dem` and
   `ortho` (as the DEM / Orthophoto modals resolve them; keys `dem`, `ortho`). The ortho
   stage reports the ortho's quality figures (`stats`: sharpness in grey levels per cell,
   and the seam step between source images vs the step inside one image) and writes the

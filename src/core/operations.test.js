@@ -172,7 +172,7 @@ describe('operations: a run takes every setting of its dialog', () => {
   // every setting their dialog has; a new one there needs a field or an advanced field.
   it('leaves no setting of the blocks the bench runs untyped', () => {
     const UNTYPED = { 'match-features': ['onlyNewPairs'] } // set from overwrite, never typed
-    for (const id of ['detect-features', 'match-features', 'reconstruct', 'compute-depth']) {
+    for (const id of ['detect-features', 'match-features', 'reconstruct', 'compute-depth', 'dense']) {
       const block = RUN_BLOCKS.find((b) => b.id === id)
       const typed = new Set(settingFields(block).map((f) => f.key))
       const untyped = [...workflowSettingKeys(id)].filter((k) => !typed.has(k) && !UNTYPED[id]?.includes(k))
@@ -196,6 +196,11 @@ describe('operations: a run takes every setting of its dialog', () => {
     expect(parseRunArgs(['depth', 'minConsistent=0']).stages[0].settings).toEqual({ minConsistent: 0 })
     expect(consoleLine('run_depth', { minConsistent: null })).toBe('run depth minConsistent=auto')
     expect(parseRunArgs(['depth', 'window=auto']).error).toMatch(/window is a number$/)
+    expect(parseRunArgs(['dense', 'step=2', 'maxIncidenceDeg=90']).stages[0].settings).toEqual({
+      step: 2,
+      maxIncidenceDeg: 90,
+    })
+    expect(parseRunArgs(['dense', 'step=9']).error).toMatch(/step is at most 8/)
   })
 })
 

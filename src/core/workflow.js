@@ -46,6 +46,7 @@ import DETECT_FEATURES_EN from './i18n/en/detectFeatures.js'
 import MATCH_FEATURES_EN from './i18n/en/matchFeatures.js'
 import SPARSE_EN from './i18n/en/sparse.js'
 import DEPTH_MAPS_EN from './i18n/en/depthMaps.js'
+import DENSE_EN from './i18n/en/dense.js'
 import {
   END_TARGET,
   GATE_FAIL_ACTIONS,
@@ -62,6 +63,7 @@ const ENGLISH = {
   matchFeatures: MATCH_FEATURES_EN,
   sparse: SPARSE_EN,
   depthMaps: DEPTH_MAPS_EN,
+  dense: DENSE_EN,
 }
 const SPARSE_LABEL_KEYS = {
   minMatchesForRegistration: 'sparse.minMatches',
@@ -260,13 +262,28 @@ export const WORKFLOW_BLOCKS = [
       advancedField(f, f.key === 'method' ? 'depthMaps.field.method.label' : `depthMaps.field.${f.key}.label`),
     ),
   ),
-  automated('dense', 'Dense Model', 'Dense', ['depthMaps'], ['dense'], { ...DENSE_FUSE_DEFAULTS }, [
-    { key: 'auto', label: 'Automatic thresholds', type: 'boolean' },
-    { key: 'minViews', label: 'Minimum views', type: 'number', min: 1 },
-    { key: 'position', label: 'Point position', type: 'select', options: ['auto', 'mean', 'own'] },
-    { key: 'removeIsolated', label: 'Remove isolated points', type: 'boolean' },
-    { key: 'replaceMain', label: 'Replace the main dense cloud', type: 'boolean' },
-  ]),
+  automated(
+    'dense',
+    'Dense Model',
+    'Dense',
+    ['depthMaps'],
+    ['dense'],
+    { ...DENSE_FUSE_DEFAULTS },
+    [
+      { key: 'auto', label: 'Automatic thresholds', type: 'boolean' },
+      { key: 'minViews', label: 'Minimum views', type: 'number', min: 1 },
+      { key: 'position', label: 'Point position', type: 'select', options: ['auto', 'mean', 'own'] },
+      { key: 'removeIsolated', label: 'Remove isolated points', type: 'boolean' },
+      { key: 'replaceMain', label: 'Replace the main dense cloud', type: 'boolean' },
+    ],
+    [
+      { key: 'step', type: 'number', min: 1, max: 8 },
+      { key: 'depthTolPct', type: 'number', min: 0.1, max: 10 },
+      { key: 'maxCost', type: 'number', min: 0.1, max: 2 },
+      { key: 'minTriAngleDeg', type: 'number', min: 0, max: 20 },
+      { key: 'maxIncidenceDeg', type: 'number', min: 0, max: 90 },
+    ].map((f) => advancedField(f, `dense.field.${f.key}.label`)),
+  ),
 
   // Frame Auto: the project CRS on a georeferenced project, else the local frame (what
   // the dialog opens on), decided when the block runs.

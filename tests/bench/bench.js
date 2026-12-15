@@ -41,10 +41,9 @@ import {
   DECIMATE_MESH_DEFAULTS,
   TEXTURE_DEFAULTS,
 } from '/src/core/defaults.user.js'
-import { denseRunSettings, meshRunSettings } from '/src/core/runSettings.js'
+import { meshRunSettings } from '/src/core/runSettings.js'
 import { learnedDetector } from '/src/core/features/learnedDetectors.js'
 import { LOD_MIN_POINTS } from '/src/core/lod/build.js'
-import { DENSE_TUNING } from '/src/core/tuning.js'
 import { MODEL_CACHE_NAME, modelUrl } from '/src/core/models/registry.js'
 import { cameraPositionCheck, gcpCheck } from '/src/core/eval/positionCheck.js'
 import { applySimilarity, frameFromSimilarity } from '/src/core/products/georef.js'
@@ -1093,31 +1092,36 @@ window.bench = {
     return { enabled: cameras.length, kept: cameras.length - off.length, ms: performance.now() - t0 }
   },
 
-  // Dense Stage B, settings resolved exactly as DenseModal.run() does.
-  async dense({ ...overrides } = {}) {
-    const { memBudgetBytes, memBudgetRamBytes } = useComputeSettings()
-    // The dialog's own conversion (core/runSettings.js).
-    const settings = {
-      ...denseRunSettings(overrides, {
-        memBudgetBytes: overrides.memBudgetBytes ?? memBudgetBytes.value,
-        // The whole limit, which fusion's wasm-held arrays may use (Settings ▸ Compute);
-        // `ramBudgetBytes` in the stage config overrides it.
-        ramBudgetBytes: overrides.ramBudgetBytes ?? Math.max(memBudgetRamBytes.value, overrides.memBudgetBytes ?? 0),
-      }),
-      // `mergeCell` (world units) overrides fusion's GSD-derived merge cell (a bench knob).
-      ...(overrides.mergeCell > 0 ? { mergeCell: overrides.mergeCell } : {}),
-    }
-    // `fuseWorkers` overrides DENSE_TUNING.fuseWorkers for this run (parallel fusion).
-    const fuseWorkers0 = DENSE_TUNING.fuseWorkers
-    if (overrides.fuseWorkers > 0) DENSE_TUNING.fuseWorkers = overrides.fuseWorkers
+  // Build Dense Cloud through the operation registry (`run dense`), as the dialog or a
+  // script runs it: the keys `run dense` takes are its input, other keys `fuse.…` flags for
+  // this stage, `memBudgetBytes` Settings ▸ Compute's limit (which fusion's arrays in wasm
+  // memory may use too, as in the app).
+  async dense({ memBudgetBytes, ...overrides } = {}) {
+    const input = {}
+    const flags = {}
+    const keys = workflowSettingKeys('dense')
+    for (const [k, v] of Object.entries(overrides)) (keys.has(k) ? input : flags)[k] = v
+    const restoreCompute = setCompute({ memBudgetBytes })
+    let run
     const t0 = performance.now()
     try {
-      await recon.densify(settings, report)
+      const restoreFlags = setFlags('fuse', flags)
+      try {
+        run = await runOperation('run_dense', input)
+      } finally {
+        restoreFlags()
+      }
     } finally {
-      DENSE_TUNING.fuseWorkers = fuseWorkers0
+      restoreCompute()
     }
+    const settings = { ...input, ...flags, ...(memBudgetBytes > 0 ? { memBudgetBytes } : {}) }
     // The cloud this run built (the main one), not the sum: a rebuild adds one beside the old.
-    return { settings, seconds: (performance.now() - t0) / 1000, points: recon.mainDenseCloud?.count ?? 0 }
+    return {
+      settings,
+      console: run.console,
+      seconds: (performance.now() - t0) / 1000,
+      points: recon.mainDenseCloud?.count ?? 0,
+    }
   },
 
   // Remove every dense cloud and mesh but the main dense cloud (and the meshes when

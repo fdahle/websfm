@@ -186,8 +186,8 @@ to the algorithm; the other steps differ only in file names.
   (`tests/browser/script-api.spec.js`). What it runs through is
   `composables/usePipelineHost.js`: the runs, the state they read, the workflow runner
   and the console's environment, which App.vue builds with its window and the bench page
-  (`tests/bench/bench.js`) without one, so the bench's detect, match, sparse and depth
-  stages go through `websfm.run` as a script's do.
+  (`tests/bench/bench.js`) without one, so the bench's detect, match, sparse, depth and
+  dense stages go through `websfm.run` as a script's do.
 - **User-visible changes update the user guide** in `src/guide/` and get a CHANGELOG
   entry, in the same change, and fix any sentence of the README, this file or
   `docs/` they make untrue.

@@ -45,8 +45,8 @@ output exists are run again. Every step a workflow can run unattended is a stage
 Tools edits `filter`, `normals`, `icp`, `classify`, `section`, `clean`, `smooth` and
 `decimate`. A stage takes
 its settings after it as `key=value`, the same settings the Workflow Builder shows:
-`run dense minViews=3 mesh preset=high trim=strong`. `detect`, `match`, `sparse` and
-`depth` also take the rest of their dialog's settings, those under Show advanced settings
+`run dense minViews=3 mesh preset=high trim=strong`. `detect`, `match`, `sparse`,
+`depth` and `dense` also take the rest of their dialog's settings, those under Show advanced settings
 (`run match strategy=preselect preselectMethod=footprint minOverlap=20`); a field the dialog
 leaves blank for the run to decide is `auto` (`run depth minConsistent=auto`). A setting left
 out keeps its default. **help run dense** lists a stage's settings, their values and defaults.
