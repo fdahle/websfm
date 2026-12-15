@@ -5,7 +5,10 @@
 //
 // Settings resolve exactly as the modals do: the user-facing defaults (plus a preset
 // delta if one is named) with the caller's overrides last. A bench must not quietly run
-// different settings from the app, or its numbers stop meaning anything.
+// different settings from the app, or its numbers stop meaning anything. Detection and
+// matching go further: they run through the app's own path (usePipelineHost) as
+// `websfm.run('run_detect', …)`, so the app resolves and checks their settings; the other
+// stages move there one by one (dev plan: operations, step 5).
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, h } from 'vue'
 import FindGcpsModal from '/src/components/modals/georef/FindGcpsModal.vue'
@@ -31,10 +34,6 @@ import * as opfs from '/src/utils/opfs.js'
 import { flushPersistence } from '/src/utils/persistence.js'
 import { useComputeSettings } from '/src/composables/useComputeSettings.js'
 import {
-  DETECT_DEFAULTS_BY_DETECTOR,
-  DETECT_PRESETS_BY_DETECTOR,
-  MATCH_DEFAULTS,
-  MATCH_PRESETS,
   RECONSTRUCT_DEFAULTS,
   RECONSTRUCT_PRESETS,
   DEM_DEFAULTS,
@@ -70,6 +69,9 @@ import { FIDUCIAL_SPOT_DEFAULTS, VIDEO_IMPORT_DEFAULTS } from '/src/core/default
 import { analysisTimes, intervalTimes, selectKeyframes } from '/src/core/io/videoFrames.js'
 import { openVideoSource, analyzeVideo, extractVideoFrames } from '/src/utils/videoSource.js'
 import { installBrowserCoreIo } from '/src/utils/installCoreIo.js'
+import { usePipelineHost } from '/src/composables/usePipelineHost.js'
+import { bindConsole } from '/src/composables/useCommands.js'
+import { installScriptApi } from '/src/composables/useOperations.js'
 
 // The network, app storage and model cache for core modules (core/coreIo.js), as main.js installs them.
 installBrowserCoreIo()
@@ -131,6 +133,19 @@ const matches = useMatchesStore()
 const recon = useReconstructionStore()
 const poses = usePosesStore()
 const gcpsStore = useGcpsStore()
+
+// The app's run path without its window (composables/usePipelineHost.js), and
+// window.websfm on it: a stage moved onto the operation registry runs exactly as a
+// script's `websfm.run` does in the app, its settings resolved and checked by the app.
+const host = usePipelineHost()
+bindConsole({ env: host.consoleEnv })
+const websfm = installScriptApi(window)
+// Run an operation; a refusal or a failed run fails the stage with the app's reason.
+async function runOperation(id, input) {
+  const r = await websfm.run(id, input)
+  if (!r.ok) throw new Error(`${r.console ?? id}: ${r.reason ?? (r.cancelled ? 'cancelled' : 'failed')}`)
+  return r
+}
 
 const withPreset = (defaults, presets, preset) => ({ ...defaults, ...(preset ? presets[preset] : {}) })
 const report = () => {}
@@ -2643,20 +2658,17 @@ window.bench = {
     }
   },
 
+  // `run detect overwrite=true` with the config's settings, through the operation
+  // registry: the app resolves the preset, the GPU and the memory budget as it does for a
+  // workflow block. A key that is no Detect Features setting fails the stage.
   async detect({ preset = null, ...overrides } = {}) {
-    // Defaults per detector, exactly as DetectFeaturesModal resolves them.
     const detector = overrides.detector ?? 'sift'
-    const settings = {
-      detector,
-      overwrite: true,
-      ...withPreset(DETECT_DEFAULTS_BY_DETECTOR[detector], DETECT_PRESETS_BY_DETECTOR[detector], preset),
-      memBudgetBytes: useComputeSettings().memBudgetBytes.value,
-      ...overrides,
-    }
+    const settings = { overwrite: true, ...(preset ? { preset } : {}), ...overrides }
+    // The model in the cache first: the app would ask before downloading it.
     const spec = learnedDetector(detector)
     if (spec) await provideModels([spec.modelId])
     const t0 = performance.now()
-    await images.detectAll(settings, null, report, () => false)
+    const run = await runOperation('run_detect', settings)
     const done = images.images.filter((i) => i.kpStatus === 'done')
     // Per-image keypoint counts by name, hashed: two runs' detections compare at a glance.
     let h = 2166136261
@@ -2679,6 +2691,7 @@ window.bench = {
     }
     return {
       settings,
+      console: run.console,
       seconds: (performance.now() - t0) / 1000,
       images: done.length,
       keypoints: done.reduce((s, i) => s + (i.kpCount ?? 0), 0),
@@ -2690,23 +2703,18 @@ window.bench = {
 
   // `fresh`: forget every matched pair first (the variants loop: a variant with another
   // pairing must not inherit the pairs of the one before).
+  // `run match overwrite=true` with the config's settings, through the operation
+  // registry, as `detect`. Pairing is the config's `strategy`, else the app's Auto (as the
+  // dialog opens on: Preselect with camera positions …); a suite that compares runs pins it.
   async match({ preset = null, fresh = false, ...overrides } = {}) {
     if (fresh) matches.clear({ purge: true })
-    const settings = {
-      strategy: 'exhaustive',
-      matcher: 'bruteforce',
-      useGpu: true,
-      ...withPreset(MATCH_DEFAULTS, MATCH_PRESETS, preset),
-      // As MatchFeaturesModal passes it: Detect gaps again plans its concurrency from it.
-      memBudgetBytes: useComputeSettings().memBudgetBytes.value,
-      ...overrides,
-    }
+    const settings = { overwrite: true, ...(preset ? { preset } : {}), ...overrides }
     if (settings.matcher === 'lightglue') {
       const spec = learnedDetector(images.images.find((i) => i.kpStatus === 'done')?.detector)
       if (spec) await provideModels([spec.matcherModelId])
     }
     const t0 = performance.now()
-    await matches.matchAll(images.images, settings, report, () => false)
+    const run = await runOperation('run_match', settings)
     let accepted = 0,
       inliers = 0
     // Per pair "status:nMatches:weak", keyed by image NAMES (uuids differ between runs),
@@ -2779,6 +2787,7 @@ window.bench = {
     }
     return {
       settings,
+      console: run.console,
       seconds: (performance.now() - t0) / 1000,
       pairs: matches.matchStore.size,
       accepted,

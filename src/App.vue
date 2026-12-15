@@ -34,7 +34,6 @@ import { useProjectsStore } from './stores/useProjectsStore.js'
 import { useModalsStore } from './stores/useModalsStore.js'
 import { useGlossaryStore } from './stores/useGlossaryStore.js'
 import { useGuideStore } from './stores/useGuideStore.js'
-import { usePipeline } from './composables/usePipeline.js'
 import { useMapProducts } from './composables/useMapProducts.js'
 import { useSidebarResize, useAssistantResize } from './composables/useSidebarResize.js'
 import { useImportRouting } from './composables/useImportRouting.js'
@@ -45,15 +44,12 @@ import { closeTopModal } from './composables/useModalStack.js'
 import { useGcpEditing } from './composables/useGcpEditing.js'
 import { useModelTools } from './composables/useModelTools.js'
 import { useFiducialTools } from './composables/useFiducialTools.js'
-import { useWorkspaceState } from './composables/useWorkspaceState.js'
-import { useWorkflowWiring } from './composables/useWorkflowWiring.js'
 import { useRasterTabs } from './composables/useRasterTabs.js'
 import { useDialogRuns } from './composables/useDialogRuns.js'
 import { useViewState } from './composables/useViewState.js'
 import { useCommandDispatch } from './composables/useCommandDispatch.js'
-import { useRibbonState } from './composables/useRibbonState.js'
-import { useConsoleEnv } from './composables/useConsoleEnv.js'
 import { bindConsole } from './composables/useCommands.js'
+import { usePipelineHost } from './composables/usePipelineHost.js'
 import { installScriptApi } from './composables/useOperations.js'
 import { useSidebarActions } from './composables/useSidebarActions.js'
 import { useBeforeUnload } from './composables/useBeforeUnload.js'
@@ -90,13 +86,12 @@ const { setPersistenceAvailable, loadIndex } = projectsStore
 // ── Images ────────────────────────────────────────────────────────────────────
 const imagesStore = useImagesStore()
 const { images, pendingWorkCount: pendingImageWork } = storeToRefs(imagesStore)
-const { imageById, addImages, detectAll, addFiducialObservations } = imagesStore
+const { imageById, addImages, addFiducialObservations } = imagesStore
 
 // ── Matches ───────────────────────────────────────────────────────────────────
 // Project-scoped store; restore/clear run through the project-store registry.
 const matchesStore = useMatchesStore()
 const { matchStore } = storeToRefs(matchesStore)
-const { matchAll } = matchesStore
 
 // ── Tabs ──────────────────────────────────────────────────────────────────────
 const showMap = computed(() => currentSceneType.value !== 'object')
@@ -152,17 +147,9 @@ const {
   summary: reconSummary,
 } = storeToRefs(reconstructionStore)
 const {
-  reconstruct,
   importColmapModel,
   importInteropModel,
   importCloud,
-  editClouds,
-  textureMesh,
-  computeDepthMaps,
-  densify,
-  generateDem,
-  generateOrtho,
-  generateMesh,
   effectiveFrameSpec,
   clearDerived: clearReconstructionDerived,
 } = reconstructionStore
@@ -314,6 +301,20 @@ const {
 } = useFiducialTools()
 
 // ── Pipeline ──────────────────────────────────────────────────────────────────
+// The runs, the state they read, the workflow runner and the console's environment, as
+// the bench page builds them too (usePipelineHost.js): with this window's tabs and map,
+// and the ribbon's dispatch for a workflow's interactive blocks.
+const host = usePipelineHost({
+  ui: {
+    tabs: { activeTab, activeView },
+    filmSensors,
+    sensorForImage,
+    activeImageGcps,
+    mapMode,
+    mapMeasureTargets,
+  },
+  dispatch: (...args) => handleCommand(...args),
+})
 const {
   progressOpen,
   progressTitle,
@@ -342,21 +343,9 @@ const {
   runEditClouds,
   runTextureMesh,
   progress: exportProgress,
-} = usePipeline({
-  images,
-  detectAll,
-  matchAll,
-  reconstruct,
-  computeDepthMaps,
-  densify,
-  generateDem,
-  generateOrtho,
-  generateMesh,
-  editClouds,
-  textureMesh,
-})
+} = host.pipeline
 // Work in flight (a run's progress modal, or a workflow): open, switch and delete wait.
-const isBusy = () => progressOpen.value || workflowRunning.value
+const isBusy = host.isBusy
 
 // A run a dead tab did not finish: offered again when its project opens.
 const { offerStoppedRuns } = useStoppedRuns({
@@ -374,56 +363,24 @@ const { offerStoppedRuns } = useStoppedRuns({
 const {
   detectedMaxKeypoints,
   detectedImageCount,
-  footprintCount,
   posedImageCount,
   footprintImageCount,
   incompleteSensorIds,
   sensorSplits,
   filmGuess,
-  sparseReady,
-  cloudReady,
-  denseReady,
-  meshReady,
-  demReady,
-  orthoReady,
-  productReady,
   editableClouds,
   meshClouds,
-  selected,
-  kpImageCount,
-  imagesLoading,
   hasSparse,
   alignedUuids,
   usedKeysOf,
   matchSummaries,
   matchNodePositions,
   matchStats,
-} = useWorkspaceState()
+} = host.workspace
 
 // What the ribbon and the console guard on (core/help/commands.js NEED_CHECKS),
 // and the image tab's overlay state the ribbon's contextual tab shows.
-const { commandState, activeImageViewState } = useRibbonState({
-  tabs: { activeTab, activeView },
-  workspace: {
-    imagesLoading,
-    selected,
-    kpImageCount,
-    footprintCount,
-    sparseReady,
-    cloudReady,
-    denseReady,
-    editableClouds,
-    demReady,
-    meshReady,
-    orthoReady,
-    productReady,
-  },
-  filmSensors,
-  sensorForImage,
-  activeImageGcps,
-  mapMode,
-  mapMeasureTargets,
-})
+const { commandState, activeImageViewState } = host.ribbon
 
 // Workflows: the runner and the builder's handlers. Interactive blocks open their
 // command's dialog through the same dispatch as the ribbon.
@@ -438,23 +395,7 @@ const {
   onWorkflowUpdate,
   closeWorkflowBuilder,
   onWorkflowRun,
-} = useWorkflowWiring({
-  ready: { kpImageCount, sparseReady, cloudReady, denseReady, meshReady, demReady, orthoReady, posedImageCount },
-  pipeline: {
-    runDetect,
-    runMatch,
-    runReconstruct,
-    runComputeDepthMaps,
-    runDensify,
-    runGenerateDem,
-    runGenerateOrtho,
-    runGenerateMesh,
-    runEditClouds,
-    runTextureMesh,
-    cancelRun,
-  },
-  openInteractive: (id, value) => handleCommand(id, value),
-})
+} = host.workflow
 
 // After a step outdated the products: a toast offering Rebuild Outdated.
 useRebuildOffer({ busy: isBusy })
@@ -1018,17 +959,8 @@ const { handleCommand, pickSfmFiles, pickSfmFolder, pickInteropSource, pickProje
   consoleOpen,
 })
 
-// The console's command line acts through this: the same dispatch and guard state as
-// the ribbon, plus the workflow runner and the stores its verbs read (run, stats, set,
-// pair, select).
-const consoleEnv = useConsoleEnv({
-  dispatch: handleCommand,
-  commandState,
-  workflowRunner,
-  matchStats,
-  isBusy,
-  workflowState,
-})
+// The console's command line acts through the host's environment (usePipelineHost.js).
+const consoleEnv = host.consoleEnv
 // The assistant's proposals run through it too, as typed lines (useAssistant.js).
 bindConsole({ env: consoleEnv, show: () => (consoleOpen.value = true) })
 // window.websfm: the operation registry for a script or browser agent in this tab.

@@ -183,7 +183,11 @@ to the algorithm; the other steps differ only in file names.
   checks and runs one through the console's own path and answers with a result (ok,
   the reason, the time, the run's log lines); `composables/useOperations.js` binds it
   to the app and sets up `window.websfm`, the same for a script in the tab
-  (`tests/browser/script-api.spec.js`).
+  (`tests/browser/script-api.spec.js`). What it runs through is
+  `composables/usePipelineHost.js`: the runs, the state they read, the workflow runner
+  and the console's environment, which App.vue builds with its window and the bench page
+  (`tests/bench/bench.js`) without one, so the bench's detect and match go through
+  `websfm.run` as a script's do.
 - **User-visible changes update the user guide** in `src/guide/` and get a CHANGELOG
   entry, in the same change, and fix any sentence of the README, this file or
   `docs/` they make untrue.

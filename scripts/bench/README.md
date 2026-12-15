@@ -138,7 +138,13 @@ Booleans go in a config file: on the command line `--gpu false` is the string "f
   Pair it with `"match": { "strategy": "sequential" }`, the dialog's start for frames.
 - `sceneType`: `object` or `aerial`.
 - `detect`, `match`, `recon`: settings layered over the app's defaults, exactly as the
-  modals do it. `preset` selects a preset delta (`low` / `high`).
+  modals do it. `preset` selects a preset delta (`low` / `high`). `detect` and `match`
+  run through the app's operation registry, as `websfm.run('run_detect', …)` does in the
+  app: their keys are the settings `run detect` and `run match` take (**help run match**
+  in the console lists them), a key that is no setting fails the stage, and the run's log
+  starts with the console line it ran. `match` without a `strategy` pairs as the app's
+  Auto does (Preselect with camera positions, Sequential for video frames, Similar images
+  above 200 photos, else Exhaustive): a config that compares runs names its `strategy`.
 - `stages`: default `detect,match,recon`. Also `depth` and `dense` (settings as the
   Depth Maps / Dense modals resolve them; config keys `depth`, `dense`), `dem` and
   `ortho` (as the DEM / Orthophoto modals resolve them; keys `dem`, `ortho`). The ortho
