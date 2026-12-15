@@ -1020,7 +1020,14 @@ const { handleCommand, pickSfmFiles, pickSfmFolder, pickInteropSource, pickProje
 // The console's command line acts through this: the same dispatch and guard state as
 // the ribbon, plus the workflow runner and the stores its verbs read (run, stats, set,
 // pair, select).
-const consoleEnv = useConsoleEnv({ dispatch: handleCommand, commandState, workflowRunner, matchStats })
+const consoleEnv = useConsoleEnv({
+  dispatch: handleCommand,
+  commandState,
+  workflowRunner,
+  matchStats,
+  isBusy,
+  workflowState,
+})
 // The assistant's proposals run through it too, as typed lines (useAssistant.js).
 bindConsole({ env: consoleEnv, show: () => (consoleOpen.value = true) })
 

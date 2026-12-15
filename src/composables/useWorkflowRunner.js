@@ -111,6 +111,10 @@ export function useWorkflowRunner({
       running.value = false
       return false
     }
+    // A warning the run goes on past is still the user's to know (and a script's: its
+    // result carries the run's log lines, core/operationRun.js).
+    for (const x of warnings.filter((w) => w.policy === 'continue'))
+      onLog(`Workflow warning: ${render(x.message)}`, 'warn', 'Workflow')
     const pausingWarnings = warnings.filter((x) => x.policy === 'pause')
     if (pausingWarnings.length) {
       const answer = await waitForDecision({

@@ -26,8 +26,17 @@ const SOURCE = 'Console'
 // reported even while the console panel is closed.
 //
 // Injected: dispatch (handleCommand), commandState (useRibbonState), workflowRunner
-// (useWorkflowWiring), matchStats (useWorkspaceState).
-export function useConsoleEnv({ dispatch, commandState, workflowRunner, matchStats }) {
+// (useWorkflowWiring), matchStats (useWorkspaceState), isBusy (App: a run or workflow
+// in flight) and workflowState (useWorkflowWiring: what the runner's preflight reads);
+// the operation registry's check reads both (core/operationRun.js).
+export function useConsoleEnv({
+  dispatch,
+  commandState,
+  workflowRunner,
+  matchStats,
+  isBusy = () => false,
+  workflowState = null,
+}) {
   const { log, clear } = useLog()
   const i18n = useI18n()
   const imagesStore = useImagesStore()
@@ -246,6 +255,9 @@ export function useConsoleEnv({ dispatch, commandState, workflowRunner, matchSta
       }
     },
     workflowStatus: () => ({ running: workflowRunner.running.value, pause: workflowRunner.pause.value }),
+    workflowOutcome: () => workflowRunner.lastOutcome.value,
+    busy: isBusy,
+    ...(workflowState ? { workflowState: () => workflowState.value } : {}),
     respond: (action) => workflowRunner.respond(action),
     stopWorkflow: () => workflowRunner.stop(),
     stats() {

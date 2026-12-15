@@ -243,6 +243,34 @@ export function checkConsoleLine(raw, env = {}) {
   return { cmd, name: res.name, line }
 }
 
+/**
+ * The workflow `run <stages>` runs: one block per stage with its settings, named for
+ * what was typed. An explicit run always runs: the stages re-run even where output
+ * exists. Shared with the operation registry's runs (core/operationRun.js).
+ */
+export function stagesWorkflow(stages, typed) {
+  const workflow = createWorkflow(
+    `Console: ${typed}`,
+    stages.map((st) => st.id),
+  )
+  workflow.blocks.forEach((b, i) => Object.assign(b.settings, stages[i].settings))
+  workflow.defaults.reusePolicy = 'rerun'
+  return workflow
+}
+
+/**
+ * An edit command carried out: its arguments read against the project's names
+ * (`env.items`), then the store call (`env.edit`), which logs the Activity line.
+ * Shared with the operation registry's edits (core/operationRun.js).
+ * → { reply } (a reply line, a { text, level } or nothing) | { error } ('usage', or why)
+ */
+export function applyEdit(noun, action, tokens, env) {
+  const e = EDITS.find((x) => x.noun === noun)
+  const parsed = parseEditArgs(e, action, tokens, (list) => env.items(list))
+  if (parsed.error) return { error: parsed.error }
+  return { reply: env.edit(e.noun, action, parsed.args) }
+}
+
 export function runConsoleLine(raw, env) {
   const line = String(raw ?? '').trim()
   if (!line) return
@@ -362,13 +390,7 @@ const VERB_HANDLERS = {
         log(parsed.error, 'error')
         return
       }
-      // An explicit `run` always runs: the stages re-run even where output exists.
-      workflow = createWorkflow(
-        `Console: ${args.join(' ')}`,
-        parsed.stages.map((st) => st.id),
-      )
-      workflow.blocks.forEach((b, i) => Object.assign(b.settings, parsed.stages[i].settings))
-      workflow.defaults.reusePolicy = 'rerun'
+      workflow = stagesWorkflow(parsed.stages, args.join(' '))
     }
     const status = env.workflowStatus?.() ?? {}
     if (status.running || status.pause) {
@@ -527,15 +549,10 @@ const VERB_HANDLERS = {
   // An edit made by hand (consoleEdits.js): read the arguments, then let the store make
   // it, which logs the Activity line.
   edit(rest, env, log, cmd) {
-    const e = EDITS.find((x) => x.noun === cmd.edit.noun)
-    const parsed = parseEditArgs(e, cmd.edit.action, splitArgs(rest), (list) => env.items(list))
-    if (parsed.error) {
-      if (parsed.error === 'usage') usage(cmd, log)
-      else log(parsed.error, 'error')
-      return
-    }
-    const reply = env.edit(e.noun, cmd.edit.action, parsed.args)
-    if (reply) log(reply.text ?? reply, reply.level ?? 'info')
+    const r = applyEdit(cmd.edit.noun, cmd.edit.action, splitArgs(rest), env)
+    if (r.error === 'usage') usage(cmd, log)
+    else if (r.error) log(r.error, 'error')
+    else if (r.reply) log(r.reply.text ?? r.reply, r.reply.level ?? 'info')
   },
 
   select(rest, env, log) {

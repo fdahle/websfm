@@ -4,7 +4,7 @@
 // chat as a line ("Read 120 log lines"), so the user sees what was sent.
 //
 // Pure: `runTool` reaches the project only through `sources`, which the composable
-// (composables/useAssistant.js) builds from the stores and tests build from plain data:
+// (composables/readSources.js) builds from the stores and tests build from plain data:
 //   sources.log()          the console's entries ({ time, level, source, message, channel })
 //   sources.summary()      the project summary as markdown (Other ▸ Project Summary), async
 //   sources.help()         { guide, glossary, methods }: the parsed help documents, async

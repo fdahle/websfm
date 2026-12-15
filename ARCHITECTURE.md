@@ -138,7 +138,7 @@ to the algorithm; the other steps differ only in file names.
 | explain a concept | a new entry in `src/glossary/<category>/` | aliases auto-link it in all help text |
 | take in third-party code, a model or data | an entry in `core/help/licenses.js` | its license text under `licenses/`, a line in [THIRD_PARTY.md](THIRD_PARTY.md) ([conventions](docs/conventions.md#third-party-code-and-data)) |
 | publish a benchmark result | its table in [docs/BENCHMARKS.md](docs/BENCHMARKS.md) | `npm run docs:readme` rewrites the README's results table from those tables (`core/help/readmeResults.js` picks the cells); never type a number into the README |
-| let the assistant read something new | a tool in `core/assistant/tools.js`, reaching the project only through `sources` | the source in `composables/useAssistant.js`; its test in `core/assistant/readTools.test.js`; the guide article `src/guide/assistant.md` lists what it reads |
+| let the assistant read something new | a tool in `core/assistant/tools.js`, reaching the project only through `sources` | the source in `composables/readSources.js` (a script's reads take the same); its test in `core/assistant/readTools.test.js`; the guide article `src/guide/assistant.md` lists what it reads |
 | add an example dataset | `core/examples.js` | `scripts/examples/make-example.py`, `scripts/fetch-examples.mjs`, a walkthrough in `src/guide/` |
 
 ## Conventions worth knowing
@@ -179,7 +179,10 @@ to the algorithm; the other steps differ only in file names.
   operation registry (`core/operations.js`) lists the blocks and edits again for callers
   that send data rather than text (a script, a browser agent, the assistant): an id, a
   JSON Schema of the input, whether it removes something, and the console line that
-  does the same. It is derived, never written per operation.
+  does the same. It is derived, never written per operation. `core/operationRun.js`
+  checks and runs one through the console's own path and answers with a result (ok,
+  the reason, the time, the run's log lines); `composables/useOperations.js` binds it
+  to the app.
 - **User-visible changes update the user guide** in `src/guide/` and get a CHANGELOG
   entry, in the same change, and fix any sentence of the README, this file or
   `docs/` they make untrue.

@@ -78,6 +78,30 @@ describe('useWorkflowRunner', () => {
     expect(await first).toBe(false)
   })
 
+  it('logs a warning it goes on past, instead of pausing on it', async () => {
+    const workflow = createWorkflow('Reference', ['georeference'])
+    workflow.defaults.warningPolicy = 'continue'
+    const onLog = vi.fn()
+    const runner = useWorkflowRunner({
+      state: ref({ sparse: true, sceneType: 'object' }),
+      runAutomated: vi.fn(),
+      openInteractive: vi.fn(),
+      recordRun: vi.fn(),
+      onLog,
+    })
+    const run = runner.start(workflow)
+    await Promise.resolve()
+    await Promise.resolve()
+    // No warning to answer: the run is at its (interactive) block.
+    expect(runner.pause.value?.kind).toBe('interactive')
+    const warned = onLog.mock.calls.filter(([, level]) => level === 'warn')
+    expect(warned).toHaveLength(1)
+    expect(warned[0][0]).toMatch(/^Workflow warning: \S/)
+    expect(warned[0][2]).toBe('Workflow')
+    runner.respond('stop')
+    expect(await run).toBe(false)
+  })
+
   it('cancels the active automated stage when stopped', async () => {
     const workflow = createWorkflow('Detect', ['detect-features'])
     let finish

@@ -2,7 +2,7 @@
 // per photo, sensor or GCP, with the figures the Quality Report shows for it,
 // filtered, sorted and cut to fit a request. The summary (project_summary) gives the
 // whole; a table answers "which photos", "which sensor", "which point". Pure: the rows
-// come in as plain data, gathered by composables/useAssistant.js from the stores.
+// come in as plain data, gathered by composables/assistantProjectData.js from the stores.
 import { unregisteredReason } from '../eval/imageStats.js'
 
 export const TABLES = ['photos', 'sensors', 'gcps']

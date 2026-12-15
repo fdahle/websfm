@@ -4,12 +4,11 @@
 // it on and sets it up; nothing is sent before.
 //
 // The turn itself is core/assistant/conversation.js; this module holds the settings, the
-// chat, the provider's SDK client (loaded on the first question, so it stays out of the
-// app's entry chunk) and the sources the tools read: the console's lines, the project
-// summary (Other ▸ Project Summary), the help, the methods document, the internal
-// tuning values (Debug ▸ Flags), the dialogs' last-run settings, the tables of photos,
-// sensors and GCPs (assistantProjectData.js) and System info. The requests go from this browser straight to the
-// provider's API; WebSfM has no server in between.
+// chat and the provider's SDK client (loaded on the first question, so it stays out of
+// the app's entry chunk). What the tools read (the log, the project summary, the help,
+// the tuning values, the dialogs' settings, the project's tables, System info) comes
+// from readSources.js, which a script's reads share. The requests go from this browser
+// straight to the provider's API; WebSfM has no server in between.
 //
 // The keys live in this browser's localStorage only, one per provider ('machine' in
 // core/preferences.js: never exported with the settings, never in a project or a bug
@@ -32,51 +31,20 @@ import {
 } from '../core/assistant/providers/index.js'
 import { systemPrompt } from '../core/assistant/prompt.js'
 import { runTurn } from '../core/assistant/conversation.js'
-import { getAllGuideDocs } from '../core/help/guide.js'
-import { getAllGlossaryEntries } from '../core/help/glossary.js'
-import { methodSections } from '../core/assistant/methods.js'
-import { parseTuningHelp } from '../core/tuningHelp.js'
-import { tuningEntries, TUNING_GROUPS } from '../core/help/consoleSettings.js'
-import { tuningOverrides } from '../stores/tuningOverrides.js'
 import { msg } from '../core/i18n/index.js'
-import { useLog } from './useLog.js'
 import { t, useI18n } from './useI18n.js'
-import { useQualityReport } from './useQualityReport.js'
 import { useProjectsStore } from '../stores/useProjectsStore.js'
-import { savedDialogSettings } from './useDialogSettings.js'
-import { assistantProjectData } from './assistantProjectData.js'
-import { boundConsoleEnv, runAsTyped } from './useCommands.js'
+import { runAsTyped } from './useCommands.js'
+import { readSources, loadDocs } from './readSources.js'
 import { outcomeNote } from '../core/assistant/proposals.js'
 import { suggestionOutcomes, suggestionPatch } from '../core/assistant/suggestions.js'
 import { openDialog } from './openDialogs.js'
 import { confirmDialog } from './useConfirmations.js'
-import { getGuideDoc } from '../core/help/guide.js'
-import { collectSystemInfo } from '../utils/systemInfo.js'
-import { systemSummaryText } from '../core/systemSummary.js'
 
 // Each provider's SDK, loaded on its first question. Written out one by one: the bundler
 // makes a chunk only of an import it can read.
 const SDK_LOADERS = {
   anthropic: () => import('@anthropic-ai/sdk'),
-}
-
-// The longer texts the assistant reads, loaded with its first question like the SDK:
-// docs/METHODS.md in sections, docs/terms.md for its system prompt, tuning.js for the help
-// of the internal values (as Debug ▸ Flags reads it).
-let docsPromise = null
-function loadDocs() {
-  docsPromise ??= Promise.all([
-    import('../../docs/METHODS.md?raw'),
-    import('../../docs/terms.md?raw'),
-    import('../core/tuning.js?raw'),
-  ]).then(([methods, terms, tuning]) => ({
-    methods: methodSections(methods.default),
-    terms: terms.default,
-    tuningHelp: parseTuningHelp(tuning.default),
-  }))
-  // A failed load is tried again with the next question.
-  docsPromise.catch(() => (docsPromise = null))
-  return docsPromise
 }
 
 const KEY_ENABLED = 'websfm.assistant.enabled'
@@ -206,7 +174,6 @@ function errorMessage(p, modelId, kind, err) {
 }
 
 export function useAssistant() {
-  const { entries } = useLog()
   const { locale } = useI18n()
   const projects = useProjectsStore()
 
@@ -301,46 +268,8 @@ export function useAssistant() {
     }
   }
 
-  const sources = {
-    log: () => entries.value,
-    async summary() {
-      if (!projects.currentProjectId) return 'No project is open.'
-      return (await useQualityReport().computeDigest(projects.currentProjectName ?? 'untitled')).markdown
-    },
-    async help() {
-      return { guide: getAllGuideDocs(), glossary: getAllGlossaryEntries(), methods: (await loadDocs()).methods }
-    },
-    async tuning() {
-      const docs = await loadDocs()
-      const overrides = Object.fromEntries(Object.keys(TUNING_GROUPS).map((g) => [g, tuningOverrides(g)]))
-      return { entries: tuningEntries(), help: docs.tuningHelp, groups: TUNING_GROUPS, overrides }
-    },
-    async dialogs() {
-      return projects.currentProjectId ? savedDialogSettings() : null
-    },
-    async projectData(table) {
-      return projects.currentProjectId ? assistantProjectData(table) : {}
-    },
-    async system() {
-      return systemSummaryText(await collectSystemInfo({ project: projects.currentProject ?? null }))
-    },
-    console: () => boundConsoleEnv(),
-    // A processing dialog open now (openDialogs.js), as suggestions.js and read_settings
-    // read it: what it holds, its defaults, its settings' labels and its steps' effects.
-    openDialog(op) {
-      const d = openDialog(op)
-      if (!d) return null
-      const doc = getGuideDoc(op)
-      return {
-        op,
-        title: doc?.title ?? op,
-        settings: { ...d.settings.value },
-        defaults: d.defaults,
-        labels: Object.fromEntries([...(doc?.params.values() ?? [])].map((p) => [p.key, p.label])),
-        effects: [...d.effects.values()],
-      }
-    },
-  }
+  // What the tools read: the same sources a script's reads take (readSources.js).
+  const sources = readSources()
 
   // The proposals and suggestions the user acted on that the assistant has not heard of.
   const unreported = () =>
