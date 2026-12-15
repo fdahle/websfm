@@ -61,9 +61,17 @@ jobs:
       - run: npm run typecheck # TypeScript, Vue template bindings, ESLint
       - run: npm run format:check
 
+  # Four runners, each a quarter of the test files (vitest --shard): one runner took five
+  # minutes and the deploy waits for all of them. The deploy's `needs.unit.result` is
+  # success only when every shard passed.
   unit:
+    name: unit (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -71,9 +79,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
-      - run: npm run check:wasm
-      - run: npm run test:wasm
+      - run: npx vitest run --shard=${{ matrix.shard }}/4
+      - if: matrix.shard == 1
+        run: npm run check:wasm
+      - if: matrix.shard == 1
+        run: npm run test:wasm
 
   build:
     runs-on: ubuntu-latest

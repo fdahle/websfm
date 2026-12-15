@@ -1,22 +1,19 @@
-import { readFile } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
-import initRecon from '../../wasm/reconstruction/reconstruction.js'
 import { computeDepthMap } from '../sfm/reconstruction.js'
 import { depthMapForImage } from './mvs.js'
 import { packSparseForDense } from './sparseInput.js'
 import { DENSE_TUNING } from '../tuning.js'
 import { PATCHMATCH_CASES, runPatchmatchCase, caseFailures, planeScene } from '../../../tests/bench/patchmatchCases.js'
+import { loadRustKernel } from '../../../tests/bench/patchmatchRust.js'
 
 // The Rust PatchMatch kernel (mvs.rs) against the truth on the synthetic cases the WebGPU
 // kernel is held to as well (tests/bench/patchmatchCases.js; the GPU side runs in the
 // nightly browser suite, tests/browser/gpu-depth.spec.js). A change to the search that
 // loses quality fails here; the same bounds catch it in the other kernel. PM_PRINT=1
-// prints each case's scores, for setting the bounds.
-beforeAll(async () => {
-  const wasmUrl = new URL('../../wasm/reconstruction/reconstruction_bg.wasm', import.meta.url)
-  await initRecon({ module_or_path: await readFile(fileURLToPath(wasmUrl)) })
-})
+// prints each case's scores, for setting the bounds. The tiled runs are in
+// patchmatchQuality.tiled.test.js and patchmatchQuality.tiledPasses.test.js: each case
+// takes seconds on one thread, so three files spread them over the test workers.
+beforeAll(loadRustKernel)
 
 describe('PatchMatch quality on synthetic scenes (Rust kernel)', () => {
   for (const c of PATCHMATCH_CASES) {
@@ -29,39 +26,6 @@ describe('PatchMatch quality on synthetic scenes (Rust kernel)', () => {
       expect(check.rms).toBeLessThan(1e-4)
     })
   }
-})
-
-// The same cases with the finest level cut into six tiles (depthTiles.js), each its own
-// small reference image with its sources cropped to what can match it, seeded from the
-// whole coarser level, the planar prior drawn from the whole map's support. The bounds are
-// the untiled ones: tiling must not cost the search its quality, seams included. A tile
-// must be wider than a textureless area it cuts (the strip here is 36 px; at 48 px tiles
-// the prior pass loses it), which the 4,096 px tiles of a real run are.
-describe('PatchMatch quality on synthetic scenes, tiled (Rust kernel)', () => {
-  const run = async (c, tilePx, tileOverlap) => {
-    const logs = []
-    const { score } = await runPatchmatchCase(
-      { ...c, settings: { ...c.settings, tilePx, tileOverlap } },
-      computeDepthMap,
-      { onLog: (m) => logs.push(m) },
-    )
-    if (process.env.PM_PRINT) process.stderr.write(`tiled ${tilePx} ${c.id} ${JSON.stringify(score)}\n`)
-    return { score, logs }
-  }
-  for (const c of PATCHMATCH_CASES) {
-    it(c.label, async () => {
-      const { score, logs } = await run(c, 64, 16)
-      expect(caseFailures(c, score)).toEqual([])
-      expect(logs.some((m) => /160×120 in 6 tiles/.test(m))).toBe(true)
-    })
-  }
-  it('two tiled levels, each seeded from the one above', async () => {
-    const c = PATCHMATCH_CASES.find((x) => x.id === 'acmh')
-    const { score, logs } = await run(c, 48, 12)
-    expect(caseFailures(c, score)).toEqual([])
-    expect(logs.some((m) => /80×60 in 4 tiles/.test(m))).toBe(true)
-    expect(logs.some((m) => /160×120 in 12 tiles/.test(m))).toBe(true)
-  })
 })
 
 // The run-time GPU check's verdict (depthMapForImage hooks.validate → dm.gpuCheck), on a

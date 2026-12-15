@@ -186,8 +186,8 @@ npm run release                # 0.6.1 → 0.7.0; or `-- patch`, `-- major`, `--
 git push && git push origin v0.7.0   # the tag deploys websfm.app
 ```
 
-A push to `main` runs the lint, unit, WASM, build, Rust and export checks (in parallel, about 4 min)
-and deploys dev.websfm.app. Beside the deploy, not before it, the same push runs the browser
+A push to `main` runs the lint, unit, WASM, build, Rust and export checks (in parallel; the unit
+tests on four runners, `vitest --shard`) and deploys dev.websfm.app, about 3–4 min after the push. Beside the deploy, not before it, the same push runs the browser
 tests in Chromium (`browser-main`, about 8 min on three runners): a regression only they catch
 marks that run red minutes after the push, while dev.websfm.app is already up. So before a
 small push, run only the browser specs that touch the change
