@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { OPERATIONS, getOperation, validateInput, consoleLine, isDestructive, editArgNames } from './operations.js'
 import { RUN_BLOCKS, parseRunArgs } from './help/consoleRun.js'
+import { settingFields, workflowSettingKeys } from './workflow.js'
 import { EDITS, parseEditArgs } from './help/consoleEdits.js'
 import { TOOLS } from './assistant/tools.js'
 import { splitArgs, checkConsoleLine } from './help/console.js'
@@ -149,11 +150,51 @@ describe('operations: schemas', () => {
   })
 })
 
+describe('operations: a run takes every setting of its dialog', () => {
+  it('types each advanced setting the block keeps, and accepts its default', () => {
+    for (const block of RUN_BLOCKS) {
+      for (const field of block.advanced ?? []) {
+        const label = `${block.id} ${field.key}`
+        expect(workflowSettingKeys(block.id).has(field.key), label).toBe(true)
+        expect(
+          block.fields.some((f) => f.key === field.key),
+          label,
+        ).toBe(false)
+        const def = block.settings[field.key]
+        if (def === undefined) continue // another detector's setting
+        const r = validateInput(runOp(block).id, { [field.key]: def })
+        expect(r.error, label).toBeUndefined()
+      }
+    }
+  })
+
+  // Blocks moved onto the shared path (the bench calls them through the registry) type
+  // every setting their dialog has; a new one there needs a field or an advanced field.
+  it('leaves no setting of Detect or Match Features untyped', () => {
+    const UNTYPED = { 'match-features': ['onlyNewPairs'] } // set from overwrite, never typed
+    for (const id of ['detect-features', 'match-features']) {
+      const block = RUN_BLOCKS.find((b) => b.id === id)
+      const typed = new Set(settingFields(block).map((f) => f.key))
+      const untyped = [...workflowSettingKeys(id)].filter((k) => !typed.has(k) && !UNTYPED[id]?.includes(k))
+      expect(untyped, id).toEqual([])
+    }
+  })
+
+  it('reads an advanced setting typed in a line: Detect Features ▸ Tiling', () => {
+    expect(parseRunArgs(['detect', 'tiling=auto', 'contrastThreshold=0.0067']).stages[0].settings).toEqual({
+      tiling: 'auto',
+      contrastThreshold: 0.0067,
+    })
+    expect(parseRunArgs(['detect', 'tiling=on']).error).toMatch(/tiling is one of off, auto, manual/)
+    expect(parseRunArgs(['match', 'minOverlap=0']).error).toMatch(/minOverlap is at least 1/)
+  })
+})
+
 describe('operations: a run takes what the console takes', () => {
   it('accepts a setting exactly when `run` does, with the same value', () => {
     for (const block of RUN_BLOCKS) {
       const op = runOp(block)
-      for (const field of block.fields)
+      for (const field of settingFields(block))
         for (const raw of candidates(field)) {
           const ours = validateInput(op.id, { [field.key]: raw })
           const theirs = parseRunArgs([op.console.stage, `${field.key}=${raw}`])
@@ -167,7 +208,7 @@ describe('operations: a run takes what the console takes', () => {
   it('writes a line that reads back to the same settings, for typed values too', () => {
     for (const block of RUN_BLOCKS) {
       const op = runOp(block)
-      for (const field of block.fields)
+      for (const field of settingFields(block))
         for (const raw of candidates(field)) {
           const ours = validateInput(op.id, { [field.key]: raw })
           if (ours.error) continue

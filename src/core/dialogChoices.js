@@ -5,7 +5,7 @@
 // too; the few without one list them here, beside the dialog that offers them. Pure.
 import { DIALOG_SETTINGS } from './assistant/settingsDigest.js'
 import { RUN_STAGES } from './help/consoleRun.js'
-import { WORKFLOW_BLOCK_BY_ID } from './workflow.js'
+import { WORKFLOW_BLOCK_BY_ID, settingFields } from './workflow.js'
 import { fieldChoices } from './dialogSettings.js'
 import { ARUCO_DICTIONARIES } from './sfm/tags/aruco.js'
 
@@ -36,5 +36,5 @@ export function dialogBlock(op) {
 
 /** A dialog's choices: { key: [option] } (empty for a dialog with none, or unknown). */
 export function dialogChoices(op) {
-  return { ...fieldChoices(dialogBlock(op)?.fields), ...(OWN_CHOICES[op] ?? {}) }
+  return { ...fieldChoices(settingFields(dialogBlock(op))), ...(OWN_CHOICES[op] ?? {}) }
 }

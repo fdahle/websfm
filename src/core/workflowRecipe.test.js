@@ -8,6 +8,7 @@ import {
   createWorkflow,
   createWorkflowBlock,
   normalizeWorkflow,
+  settingFields,
 } from './workflow.js'
 import { parseWorkflowRecipe, tokenize, workflowRecipeText } from './workflowRecipe.js'
 import { getGuideDoc, getParam } from './help/guide.js'
@@ -72,7 +73,7 @@ function randomWorkflow(seed) {
       if (r() < 0.5)
         block.settings[key] = randomValue(
           r,
-          spec.fields.find((f) => f.key === key),
+          settingFields(spec).find((f) => f.key === key),
           block.settings[key],
         )
     }

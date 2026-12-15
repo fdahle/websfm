@@ -18,6 +18,7 @@
 // Pure: whether an operation can run *now* (the project's state, the names in it, a run
 // in progress) is the caller's check, through the console's own (checkConsoleLine).
 
+import { settingFields } from './workflow.js'
 import { RUN_BLOCKS, readFieldValue, stageName } from './help/consoleRun.js'
 import { EDITS, LIST_NOUNS, quoteArg, fieldValue, editRemoves } from './help/consoleEdits.js'
 import { TOOLS, checkToolInput } from './assistant/tools.js'
@@ -79,7 +80,7 @@ export function editArgNames(edit, action) {
 // ── Schemas ──
 
 function fieldSchema(field, def) {
-  const s = { description: field.label }
+  const s = { description: field.advanced ? `${field.label} (advanced)` : field.label }
   if (field.type === 'number') {
     s.type = 'number'
     if (field.min != null) s.minimum = field.min
@@ -138,7 +139,7 @@ const runOps = RUN_BLOCKS.map((block) => {
       'resolved as its dialog resolves them (Auto values, the GPU, the memory budget).',
     inputSchema: {
       type: 'object',
-      properties: Object.fromEntries(block.fields.map((f) => [f.key, fieldSchema(f, block.settings[f.key])])),
+      properties: Object.fromEntries(settingFields(block).map((f) => [f.key, fieldSchema(f, block.settings[f.key])])),
       additionalProperties: false,
     },
     readOnly: false,
@@ -205,9 +206,10 @@ function checkRunInput(op, input) {
   const value = {}
   for (const [key, v] of Object.entries(input)) {
     if (v == null) continue // a model leaves an optional setting out this way
-    const field = block.fields.find((f) => f.key.toLowerCase() === key.toLowerCase())
+    const fields = settingFields(block)
+    const field = fields.find((f) => f.key.toLowerCase() === key.toLowerCase())
     if (!field) {
-      const keys = block.fields.map((f) => f.key).join(', ') || 'none'
+      const keys = fields.map((f) => f.key).join(', ') || 'none'
       return { error: `${op.id} has no setting "${key}". Its settings: ${keys}` }
     }
     const list = Array.isArray(v)
@@ -337,7 +339,9 @@ export function consoleLine(id, input = {}) {
   if (op.kind === 'read') return null
   if (op.kind === 'run') {
     const block = BLOCK_BY_ID.get(op.console.block)
-    const tokens = block.fields.filter((f) => f.key in r.value).map((f) => settingToken(f.key, r.value[f.key]))
+    const tokens = settingFields(block)
+      .filter((f) => f.key in r.value)
+      .map((f) => settingToken(f.key, r.value[f.key]))
     return ['run', op.console.stage, ...tokens].join(' ')
   }
   const edit = EDITS.find((e) => e.noun === op.console.noun)

@@ -40,6 +40,10 @@ import { msg } from './i18n/msg.js'
 // Only to tell which fields a block words its own way (fieldRef below): the keys, never
 // the English text; the English catalogue is the one every language's keys follow.
 import WORKFLOW_BUILDER_EN from './i18n/en/workflowBuilder.js'
+// The English labels of the advanced fields: the dialog's own (the console and the operation
+// registry stay in English; the builder's messages translate by `labelKey`).
+import DETECT_FEATURES_EN from './i18n/en/detectFeatures.js'
+import MATCH_FEATURES_EN from './i18n/en/matchFeatures.js'
 import {
   END_TARGET,
   GATE_FAIL_ACTIONS,
@@ -51,7 +55,22 @@ import {
 
 export const WORKFLOW_VERSION = 3
 
-const automated = (id, label, category, needs, produces, settings = {}, fields = []) => ({
+const ENGLISH = { detectFeatures: DETECT_FEATURES_EN, matchFeatures: MATCH_FEATURES_EN }
+const ADVANCED_LABEL_KEYS = {
+  preselectMethod: 'matchFeatures.preselect.label',
+  lgTiled: 'matchFeatures.field.density.label',
+}
+function advancedField(field, labelKey) {
+  const [area, ...path] = labelKey.split('.')
+  const label = path.reduce((o, k) => o?.[k], ENGLISH[area])
+  if (typeof label !== 'string') throw new Error(`No English label at ${labelKey}`)
+  return { ...field, label, labelKey, advanced: true }
+}
+
+// `fields` are the block's form in the builder; `advanced` the rest of its dialog's settings
+// (the fields under Show advanced settings), typed the same way so `run`, the operation
+// registry and the recipe check every setting the dialog has, not only the form's.
+const automated = (id, label, category, needs, produces, settings = {}, fields = [], advanced = []) => ({
   id,
   label,
   category,
@@ -59,6 +78,7 @@ const automated = (id, label, category, needs, produces, settings = {}, fields =
   produces,
   settings,
   fields,
+  advanced,
   automated: true,
 })
 const interactive = (id, label, category, needs = [], opts = {}) => ({
@@ -111,6 +131,14 @@ export const WORKFLOW_BLOCKS = [
       { key: 'maxKeypoints', label: 'Maximum keypoints', type: 'number', min: 100 },
       { key: 'overwrite', label: 'Replace existing keypoints', type: 'boolean' },
     ],
+    [
+      { key: 'maxDimMode', type: 'select', options: ['scene', 'absolute', 'auto'] },
+      { key: 'contrastThreshold', type: 'number', min: 0.001, max: 0.5 },
+      { key: 'faintRetry', type: 'boolean' },
+      { key: 'tiling', type: 'select', options: ['off', 'auto', 'manual'] },
+      { key: 'tileSize', type: 'number', min: 256, max: 4096 },
+      { key: 'overlap', type: 'number', min: 0, max: 512 },
+    ].map((f) => advancedField(f, `detectFeatures.field.${f.key}.label`)),
   ),
   automated(
     'match-features',
@@ -126,12 +154,37 @@ export const WORKFLOW_BLOCKS = [
         type: 'select',
         options: ['auto', 'exhaustive', 'sequential', 'retrieval', 'preselect'],
       },
-      { key: 'matcher', label: 'Matcher', type: 'select', options: ['bruteforce', 'lightglue'] },
-      { key: 'preset', label: 'Preset', type: 'select', options: PRESETS },
-      { key: 'sequentialOverlap', label: 'Sequential overlap', type: 'number', min: 1 },
-      { key: 'retrievalNeighbors', label: 'Similar images per image', type: 'number', min: 1 },
-      { key: 'overwrite', label: 'Replace existing matches', type: 'boolean' },
+      { key: 'matcher', type: 'select', options: ['bruteforce', 'lightglue'] },
+      { key: 'preset', type: 'select', options: PRESETS },
+      { key: 'sequentialOverlap', type: 'number', min: 1 },
+      { key: 'retrievalNeighbors', type: 'number', min: 1 },
+      { key: 'overwrite', type: 'boolean' },
     ],
+    [
+      { key: 'preselectMethod', type: 'select', options: ['position', 'footprint'] },
+      { key: 'maxNeighbors', type: 'number', min: 1, max: 50 },
+      { key: 'minOverlap', type: 'number', min: 1, max: 100 },
+      { key: 'sequentialLoopClosure', type: 'boolean' },
+      { key: 'sequentialRevisits', type: 'boolean' },
+      { key: 'ratioThreshold', type: 'number', min: 0.5, max: 0.95 },
+      { key: 'lgTiled', type: 'boolean' },
+      { key: 'lgTileBudget', type: 'number', min: 256 },
+      { key: 'lgMaxKeypoints', type: 'number', min: 0 },
+      { key: 'crossCheck', type: 'boolean' },
+      { key: 'filterStationary', type: 'boolean' },
+      { key: 'subsetGate', type: 'boolean' },
+      { key: 'subsetGateSize', type: 'number', min: 50, max: 1000 },
+      { key: 'subsetGateThreshold', type: 'number', min: 1, max: 100 },
+      { key: 'geometricVerification', type: 'boolean' },
+      { key: 'verifier', type: 'select', options: ['ransac', 'magsac'] },
+      { key: 'ransacThreshPx', type: 'number', min: 0.5, max: 8 },
+      { key: 'maxIters', type: 'number', min: 100, max: 100000 },
+      { key: 'minMatches', type: 'number', min: 4, max: 100 },
+      { key: 'minInlierRatio', type: 'number', min: 0, max: 0.9 },
+      { key: 'repairSplits', type: 'boolean' },
+      { key: 'gapRedetect', type: 'boolean' },
+      { key: 'turnSearch', type: 'boolean' },
+    ].map((f) => advancedField(f, ADVANCED_LABEL_KEYS[f.key] ?? `matchFeatures.field.${f.key}.label`)),
   ),
   automated(
     'reconstruct',
@@ -413,6 +466,11 @@ const SETTING_KEYS = new Map(
     return [spec.id, keys]
   }),
 )
+/** A block's typed settings: its form's fields, then its advanced ones. */
+export function settingFields(spec) {
+  return [...(spec?.fields ?? []), ...(spec?.advanced ?? [])]
+}
+
 export function workflowSettingKeys(type) {
   return SETTING_KEYS.get(type) ?? new Set()
 }
@@ -566,13 +624,17 @@ export const blockRef = (b) =>
     named: b.name ? 'yes' : 'no',
     name: b.name ?? '',
   })
-// A field's label: the block's own wording where one key means different things in different blocks.
-const fieldRef = (type, key) =>
-  msg(
+// A field's label: the block's own wording where one key means different things in different
+// blocks; an advanced field's, its dialog's.
+const fieldRef = (type, key) => {
+  const labelKey = WORKFLOW_BLOCK_BY_ID.get(type)?.advanced?.find((f) => f.key === key)?.labelKey
+  if (labelKey) return msg(labelKey)
+  return msg(
     WORKFLOW_BUILDER_EN.fieldIn?.[type]?.[key]
       ? `workflowBuilder.fieldIn.${type}.${key}`
       : `workflowBuilder.field.${key}`,
   )
+}
 const needRef = (id) => msg(`workflowBuilder.need.${id}`)
 
 // Preflight over the run's control-flow graph. Outputs are available at a block only
@@ -600,7 +662,7 @@ export function workflowPreflight(workflow, initial = {}, { fromIndex = 0, onlyI
   blocks.forEach((b, i) => {
     if (!active[i]) return
     const spec = WORKFLOW_BLOCK_BY_ID.get(b.type)
-    for (const f of spec.fields) {
+    for (const f of settingFields(spec)) {
       if (f.type !== 'number') continue
       const v = b.settings?.[f.key]
       const field = fieldRef(b.type, f.key)
@@ -963,7 +1025,7 @@ export function applyDialogPreset(type, settings = {}, preset = null) {
     saved = Object.fromEntries(own.map(([k, v]) => [k.slice(detector.length + 1), v]))
     if (detector !== base.detector) base = updateWorkflowSetting(base, 'detector', detector, type)
   }
-  const { settings: merged, dropped } = normalizeSettings(saved, base, fieldChoices(spec.fields))
+  const { settings: merged, dropped } = normalizeSettings(saved, base, fieldChoices(settingFields(spec)))
   for (const k of BLOCK_OWN_KEYS) if (k in settings && k in merged) merged[k] = settings[k]
   const applied = Object.keys(saved).filter((k) => !dropped.includes(k))
   if ('preset' in merged && !('preset' in saved) && applied.length) merged.preset = 'custom'

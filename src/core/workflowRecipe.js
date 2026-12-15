@@ -29,6 +29,7 @@ import {
   createWorkflowBlock,
   normalizeWorkflow,
   workflowSettingKeys,
+  settingFields,
 } from './workflow.js'
 import { END_TARGET, GATE_METRIC_BY_ID, formatGateNumber } from './workflowGate.js'
 import { scoped } from './i18n/msg.js'
@@ -211,7 +212,7 @@ const syntaxError = (key, params) => Object.assign(new Error(`recipe: ${key}`), 
 // no field). null always means "not set". → message | null.
 function settingProblem(spec, key, value) {
   if (value === null) return null
-  const field = spec.fields.find((f) => f.key === key)
+  const field = settingFields(spec).find((f) => f.key === key)
   const fallback = spec.settings[key]
   const type = field?.type ?? (Array.isArray(fallback) ? 'array' : fallback == null ? null : typeof fallback)
   const optionValues = (field?.options ?? []).map((o) => (o && typeof o === 'object' ? o.value : o))

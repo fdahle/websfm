@@ -7,6 +7,7 @@ import { dialogKey } from './settingsDigest.js'
 import { readFieldValue } from '../help/consoleRun.js'
 import { normalizeSettings } from '../dialogSettings.js'
 import { dialogBlock, dialogChoices } from '../dialogChoices.js'
+import { settingFields } from '../workflow.js'
 
 const BOOLEAN = { true: true, on: true, yes: true, false: false, off: false, no: false }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
@@ -60,7 +61,7 @@ export function checkSuggestion(changes, dialog) {
       continue
     }
     const base = key.split('.').pop()
-    const field = block?.fields?.find((f) => f.key === base)
+    const field = settingFields(block).find((f) => f.key === base)
     const raw = Array.isArray(c.value) ? c.value.join(',') : c.value
     let v = field && field.type !== 'text' ? readFieldValue(field, String(raw)) : typedValue(raw, defaults[key])
     if (!v.error) {

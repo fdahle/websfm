@@ -1,12 +1,12 @@
 // The console's `run`: every processing step a workflow can run unattended is a stage
 // it takes, with that step's settings as key=value (docs/conventions.md ▸ The console ▸
 // Everything can be typed). Derived from the workflow blocks (core/workflow.js), so a
-// new automated block is a `run` stage the moment it exists, with the same settings the
-// Workflow Builder shows. Pure.
+// new automated block is a `run` stage the moment it exists, with the settings the
+// Workflow Builder shows and its dialog's advanced ones. Pure.
 //
 //   run dense minViews=3 removeIsolated=false mesh preset=high
 
-import { WORKFLOW_BLOCKS } from '../workflow.js'
+import { WORKFLOW_BLOCKS, settingFields } from '../workflow.js'
 
 // The word typed for a block, beyond its id: the short names people use.
 const STAGE_WORDS = {
@@ -91,7 +91,7 @@ export function parseRunArgs(tokens) {
     }
     const stage = stages[stages.length - 1]
     if (!stage) return { error: `${tok}: a setting follows the stage it is for ("run dense minViews=3")` }
-    const fields = BY_ID.get(stage.id).fields ?? []
+    const fields = settingFields(BY_ID.get(stage.id))
     const field = fields.find((f) => f.key.toLowerCase() === kv[1].toLowerCase())
     if (!field) {
       return {
@@ -115,7 +115,7 @@ export function runStageHelp(word) {
   const block = BY_ID.get(RUN_STAGES[String(word ?? '').toLowerCase()])
   if (!block) return null
   const lines = [`run ${stageName(block.id)} — ${block.label}; settings (key=value):`]
-  for (const f of block.fields ?? []) {
+  const line = (f) => {
     const values =
       f.type === 'boolean'
         ? 'true|false'
@@ -126,8 +126,12 @@ export function runStageHelp(word) {
             : f.type === 'number'
               ? `number${f.min != null ? ` ≥ ${f.min}` : ''}${f.max != null ? ` ≤ ${f.max}` : ''}`
               : 'text'
-    const def = block.settings[f.key]
-    lines.push(`  ${f.key} = ${values}   (${f.label}; default ${JSON.stringify(def)})`)
+    return `  ${f.key} = ${values}   (${f.label}; default ${JSON.stringify(block.settings[f.key])})`
+  }
+  for (const f of block.fields ?? []) lines.push(line(f))
+  if (block.advanced?.length) {
+    lines.push("  advanced (the dialog's Show advanced settings):")
+    for (const f of block.advanced) lines.push(line(f))
   }
   if (!block.fields?.length) lines.push('  (none)')
   return lines

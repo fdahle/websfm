@@ -358,7 +358,11 @@ report can say exactly what was done:
    reads the ribbon tables). Give a common one a short name in `CONSOLE_NAMES`.
 2. **A processing step** that a workflow can run unattended is a `run` stage with its
    settings as `key=value` (`core/help/consoleRun.js` reads `WORKFLOW_BLOCKS`). A new
-   step gets an automated workflow block; give it a short word in `STAGE_WORDS`.
+   step gets an automated workflow block; give it a short word in `STAGE_WORDS`. The
+   block's `fields` are its form in the builder; the rest of its dialog's settings are
+   typed in its `advanced` list (options and ranges as the dialog offers them), so `run`,
+   the registry and the recipe check take them too. Detect and Match Features type every
+   setting, and `operations.test.js` fails on a new one left untyped.
 3. **An edit made by hand** (sidebar, table, right-click) is an Edit command,
    `<noun> <action> <arguments>`, in `EDITS` (`core/help/consoleEdits.js`), carried out
    in `composables/useConsoleEnv.js` by the same store call the click makes. Its
