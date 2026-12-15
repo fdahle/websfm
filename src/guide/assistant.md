@@ -23,13 +23,15 @@ act on them.
 ## Proposed commands
 When you ask for something to be done, or a step is the clear next one, the assistant
 can propose a [command line](guide:command-console) command: a card in its answer shows
-the command and why. **Run** types it into the console, which runs it as if you had,
-with the same checks, and shows the console; its result is in the log. **Dismiss**
-leaves it. Either way the assistant hears what you did with your next question. A menu
-command opens its dialog for you to review; `run <stage> key=value …` runs a step with
-those settings at once, so read the card before you click. A command that removes
-something from the project asks you once more before it runs. When an answer breaks off
-before it finishes, its cards are marked as not run and cannot be used; ask again.
+the command and why, and the answer waits there for you. **Run** runs it as if you had
+typed it in the console, with the same checks; **Dismiss** leaves it. A step
+(`run <stage> key=value …`, run at once with those settings, so read the card before you
+click) or an edit runs to its end: the card shows its time, the log shows the command as
+the assistant's, and the assistant reads how it went and carries on its answer. A menu
+command opens its dialog for you to review; the assistant does not see what you do there.
+**Stop** ends the answer and the step it started. A command that removes something from
+the project asks you once more before it runs. When an answer breaks off before it
+finishes, its cards are marked as not run and cannot be used; ask again.
 
 ## Suggested settings
 With the assistant on, the Reconstruct dialogs and the Tools that keep their settings

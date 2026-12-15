@@ -12,8 +12,10 @@
 // and, optional: busy() → true while a run started elsewhere (a dialog) holds the app;
 // workflowState() → what the project has, as the workflow runner's preflight reads it.
 
-import { getOperation, validateInput, consoleLine } from './operations.js'
+import { OPERATIONS, getOperation, validateInput, consoleLine, editArgNames } from './operations.js'
 import { checkConsoleLine, splitArgs, stagesWorkflow, applyEdit } from './help/console.js'
+import { parseRunArgs } from './help/consoleRun.js'
+import { EDITS, parseEditArgs } from './help/consoleEdits.js'
 import { workflowPreflight } from './workflow.js'
 import { runTool } from './assistant/tools.js'
 import { render } from './i18n/index.js'
@@ -51,6 +53,42 @@ export function checkOperation(id, input, env) {
     }
   }
   return { op, value: v.value, line }
+}
+
+/**
+ * The operation a console line is, with its input, or null when it is none (a menu
+ * command, `run workflow`, several stages, another verb, a line that would not run).
+ * A name in an edit is read as the console reads it, against `env.items`, and comes
+ * back whole. For the assistant's proposals, which are console lines.
+ * → { id, input } | null
+ */
+export function operationForLine(line, env) {
+  const c = checkConsoleLine(line, env)
+  if (c.error) return null
+  const tokens = splitArgs(c.line).slice(c.name.split(' ').length)
+  if (c.cmd.verb === 'run') {
+    if (!tokens.length || tokens[0].toLowerCase() === 'workflow') return null
+    const parsed = parseRunArgs(tokens)
+    if (parsed.error || parsed.stages.length !== 1) return null
+    const op = OPERATIONS.find((o) => o.kind === 'run' && o.console.block === parsed.stages[0].id)
+    return op ? { id: op.id, input: parsed.stages[0].settings } : null
+  }
+  if (c.cmd.verb !== 'edit') return null
+  const { noun, action } = c.cmd.edit
+  const edit = EDITS.find((e) => e.noun === noun)
+  const parsed = parseEditArgs(edit, action, tokens, (list) => env.items(list))
+  if (parsed.error) return null
+  const names = editArgNames(edit, action)
+  const input = {}
+  edit.actions[action].args.forEach((arg, i) => {
+    const kind = arg.replace(/\?$/, '')
+    const a = parsed.args[i]
+    if (a == null || (Array.isArray(a) && !a.length && (kind === 'items' || kind === 'images'))) return
+    input[names[i]] =
+      kind === 'item' || kind === 'gcp' ? a.name : kind === 'items' || kind === 'images' ? a.map((x) => x.name) : a
+  })
+  const op = OPERATIONS.find((o) => o.kind === 'edit' && o.console.noun === noun && o.console.action === action)
+  return op ? { id: op.id, input } : null
 }
 
 // A log entry as a result carries it: plain data, no ids.

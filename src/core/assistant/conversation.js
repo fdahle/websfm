@@ -94,6 +94,10 @@ export const MAX_STEPS = 8
  *   { type: 'text', text }           a piece of the answer as it streams
  *   { type: 'tool', label, isError } a tool call, after it ran
  *   { type: 'fallback', from, to }   the model declined and another one answered
+ * `decide(proposal, signal)`: the user's answer to a proposed command (its card's Run or
+ * Dismiss), awaited before the turn goes on → the text the model gets as the tool's
+ * result (what ran and how it went). It rejects when the turn is stopped. Without it,
+ * the card is left to the user and the model hears that nothing has run yet.
  * → { history, stop, usage }: the history with this turn (unchanged when it did not
  * finish), why it stopped ('end', 'refusal', 'max_tokens', 'max_steps') and the tokens
  * it used.
@@ -107,6 +111,7 @@ export async function runTurn({
   question,
   sources,
   onEvent = () => {},
+  decide = null,
   signal,
   maxSteps = MAX_STEPS,
 }) {
@@ -161,7 +166,9 @@ export async function runTurn({
         proposal: t.proposal ?? null,
         suggestion: t.suggestion ?? null,
       })
-      results.push({ id: call.id, content: t.content, isError: t.isError })
+      // A proposal waits for the user's Run or Dismiss, and the model reads what came of it.
+      const content = t.proposal && decide ? await decide(t.proposal, signal) : t.content
+      results.push({ id: call.id, content, isError: t.isError })
     }
     // One message, or one per result (Chat Completions).
     messages.push(...[provider.toolResultsMessage(results)].flat())

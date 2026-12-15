@@ -168,7 +168,7 @@ export const TOOLS = [
   {
     name: 'propose_command',
     description:
-      'Propose a console command for the user to run: the chat shows it as a card with your reason, and runs it only if the user clicks Run; they may dismiss it. It has not run when this returns, and you will hear what the user did with their next message. The command is checked: it must exist and be able to run now (check it with console_help first). A menu command opens its dialog for the user to review; `run <stage> key=value …` runs a processing step with those settings at once, without a dialog. Propose when the user wants something done or a step is the clear next one; one command per call, and only a few in an answer.',
+      'Propose a console command for the user to run: the chat shows it as a card with your reason, and this call waits until the user clicks Run or Dismiss. A processing step (`run <stage> key=value …`, run at once with those settings, without a dialog) or an edit returns when it has finished, with whether it worked, its time and the lines it logged, so you can tell the user how it went and what comes next. A menu command opens its dialog for the user to review and returns at once; you do not hear how that ends. Dismissed, it did not run. The command is checked: it must exist and be able to run now (check it with console_help first). Propose when the user wants something done or a step is the clear next one; one command per call, and wait for its result before proposing the next.',
     parameters: {
       type: 'object',
       properties: {

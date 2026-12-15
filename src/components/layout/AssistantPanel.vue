@@ -179,7 +179,7 @@ const sendReason = computed(() => (busy.value ? '' : draft.value.trim() ? '' : t
                     {{ t('assistant.proposal.dismiss') }}
                   </button>
                 </div>
-                <p v-else class="proposal-status">{{ t(`assistant.proposal.${part.status}`) }}</p>
+                <p v-else class="proposal-status">{{ t(`assistant.proposal.${part.status}`, part.result ?? {}) }}</p>
               </div>
               <!-- answerHtml lets no markup of the answer through (core/assistant/answerMarkdown.js). -->
               <div v-else class="answer-text" v-html="answerHtml(part.text)" />

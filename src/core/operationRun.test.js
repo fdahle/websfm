@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { checkOperation, runOperation } from './operationRun.js'
+import { checkOperation, runOperation, operationForLine } from './operationRun.js'
+import { OPERATIONS, consoleLine } from './operations.js'
 import { runConsoleLine } from './help/console.js'
 import { msg } from './i18n/msg.js'
 
@@ -242,5 +243,45 @@ describe('operationRun: an edit and a read', () => {
     expect(r.console).toBeNull()
     expect(env.lines).toEqual([])
     expect((await runOperation('read_log', { last: 0 }, env)).ok).toBe(false)
+  })
+})
+
+describe('operationRun: a console line as an operation', () => {
+  it('reads back the operation and input a line was written from', () => {
+    const cases = [
+      ['run_dense', { minViews: 3, removeIsolated: false }],
+      ['run_filter', { methods: ['sor', 'voxel'] }],
+      ['run_sparse', {}],
+      ['edit_gcp_disable', { gcps: ['GCP 1', 'GCP 2'] }],
+      ['edit_gcp_role', { gcp: 'GCP 2', role: 'check' }],
+      ['edit_gcp_add', { name: 'GCP 7' }],
+      ['edit_region_set', { box: [0, 1, 2, 3, 4, 5] }],
+    ]
+    for (const [id, input] of cases)
+      expect(operationForLine(consoleLine(id, input), fakeEnv()), id).toEqual({ id, input })
+  })
+
+  it('gives the whole name for one the console finds by its start', () => {
+    expect(operationForLine('gcp disable "gcp 2"', fakeEnv())).toEqual({
+      id: 'edit_gcp_disable',
+      input: { gcps: ['GCP 2'] },
+    })
+  })
+
+  it('finds an operation for each step `run` takes alone', () => {
+    for (const op of OPERATIONS.filter((o) => o.kind === 'run'))
+      expect(operationForLine(`run ${op.console.stage}`, fakeEnv())?.id, op.id).toBe(op.id)
+  })
+
+  it('is none for a menu command, a workflow, several stages, another verb or a line that would not run', () => {
+    for (const line of [
+      'dense',
+      'run workflow "Full pipeline"',
+      'run detect match',
+      'stats',
+      'run dense wings=2',
+      'gcp disable "GCP 9"',
+    ])
+      expect(operationForLine(line, fakeEnv()), line).toBeNull()
   })
 })

@@ -17,19 +17,19 @@ const NOT_READY = 'WebSfM is still starting'
 /** Who started the run or edit in progress ('script', 'assistant'), or null: the progress dialog says so. */
 export const operationCaller = shallowRef(null)
 
-export function useOperations() {
+/** Collect the lines logged from now on; returns stop() → those entries. */
+export function tapLog() {
   const { entries, onLog } = useLog()
-
-  // Collect the lines logged from now on (each listener call follows its line's push).
-  function tapLog() {
-    const got = []
-    const off = onLog(() => got.push(entries.value[entries.value.length - 1]))
-    return () => {
-      off()
-      return got
-    }
+  const got = []
+  // Each listener call follows its line's push.
+  const off = onLog(() => got.push(entries.value[entries.value.length - 1]))
+  return () => {
+    off()
+    return got
   }
+}
 
+export function useOperations() {
   // The console's environment, with what a run's result needs.
   function env() {
     const c = boundConsoleEnv()

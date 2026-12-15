@@ -1,7 +1,15 @@
 // The assistant's proposed commands: checked against the console before the user sees
 // them, shown as a card (never run by the assistant), and what the user did told back.
 import { describe, it, expect } from 'vitest'
-import { checkProposal, outcomeNote } from './proposals.js'
+import {
+  checkProposal,
+  outcomeNote,
+  proposalResultText,
+  typedResultText,
+  DISMISSED_TEXT,
+  RESULT_LINES,
+} from './proposals.js'
+import { checkConsoleLine } from '../help/console.js'
 import { runTool } from './tools.js'
 import { runTurn } from './conversation.js'
 import { render } from '../i18n/index.js'
@@ -113,5 +121,135 @@ describe('propose_command', () => {
       removes: false,
     })
     expect(r.history.find((h) => h.role === 'tool').results[0].content).toMatch(/has not run/)
+  })
+})
+
+// A provider that proposes `run dense`, then answers from what the proposal's result said.
+function proposingProvider() {
+  const seen = []
+  const steps = [
+    {
+      stop: 'tool_use',
+      calls: [{ id: 'c1', name: 'propose_command', input: { command: 'run dense', reason: 'Next step.' } }],
+    },
+    { stop: 'end', text: 'Done.' },
+  ]
+  return {
+    seen,
+    id: 'fake',
+    userMessage: (text) => ({ text }),
+    assistantMessage: (m) => m,
+    toolResultsMessage: (rs) => ({ rs }),
+    async step(_c, { messages }) {
+      seen.push(messages.at(-1))
+      const s = steps.shift()
+      return { assistant: s, text: s.text ?? '', toolCalls: s.calls ?? [], stop: s.stop, usage: {} }
+    },
+  }
+}
+
+describe('a proposal the turn waits for', () => {
+  const sources = { console: () => env }
+  const base = { model: 'm', system: 's', question: 'q', sources }
+
+  it('goes on only once the user decided, and the model reads what came of it', async () => {
+    const provider = proposingProvider()
+    let settle
+    const decided = []
+    const turn = runTurn({
+      ...base,
+      provider,
+      decide: (proposal) =>
+        new Promise((resolve) => {
+          decided.push(proposal)
+          settle = resolve
+        }),
+    })
+    await new Promise((r) => setTimeout(r, 0))
+    // Waiting at the card: one request so far.
+    expect(provider.seen).toHaveLength(1)
+    expect(decided).toEqual([{ command: 'run dense', reason: 'Next step.', removes: false }])
+    settle('The user ran it; it finished in 12.5 s.')
+    const r = await turn
+    expect(r.stop).toBe('end')
+    expect(provider.seen).toHaveLength(2)
+    expect(provider.seen[1].rs[0].content).toBe('The user ran it; it finished in 12.5 s.')
+    expect(r.history.find((h) => h.role === 'tool').results[0].content).toMatch(/finished in 12.5 s/)
+  })
+
+  it('tells the model a dismissed card did not run, and the turn goes on', async () => {
+    const provider = proposingProvider()
+    const r = await runTurn({ ...base, provider, decide: async () => DISMISSED_TEXT })
+    expect(r.stop).toBe('end')
+    expect(provider.seen[1].rs[0].content).toBe('The user dismissed it; it did not run.')
+  })
+
+  it('ends without keeping the turn when stopped at the card', async () => {
+    const provider = proposingProvider()
+    const controller = new AbortController()
+    const turn = runTurn({
+      ...base,
+      provider,
+      history: [],
+      signal: controller.signal,
+      decide: (_p, signal) =>
+        new Promise((_resolve, reject) =>
+          signal.addEventListener('abort', () => reject(new DOMException('Stopped', 'AbortError'))),
+        ),
+    })
+    await new Promise((r) => setTimeout(r, 0))
+    controller.abort()
+    await expect(turn).rejects.toThrow('Stopped')
+    expect(provider.seen).toHaveLength(1)
+  })
+})
+
+describe('what the model reads of a proposal', () => {
+  const line = (i, level = 'info') => ({
+    time: `12:00:${String(i).padStart(2, '0')}.000`,
+    level,
+    source: 'Dense',
+    message: `line ${i}`,
+  })
+
+  it('says how a step ended, then its last log lines', () => {
+    const ok = proposalResultText({ ok: true, seconds: 312.4, log: [line(1), line(2, 'success')] })
+    expect(ok.split('\n')).toEqual([
+      'The user ran it; it finished in 312.4 s.',
+      'What it logged:',
+      '12:00:01.000  Dense  info  line 1',
+      '12:00:02.000  Dense  success  line 2',
+    ])
+    const long = Array.from({ length: RESULT_LINES + 5 }, (_, i) => line(i))
+    const text = proposalResultText({
+      ok: false,
+      cancelled: false,
+      reason: 'Dense Model failed: out of memory',
+      seconds: 3,
+      log: long,
+    })
+    expect(text).toMatch(/^The user ran it; it did not finish: Dense Model failed: out of memory\n/)
+    expect(text).toContain(`(the last ${RESULT_LINES} of ${RESULT_LINES + 5})`)
+    expect(text).not.toContain('line 4\n')
+    expect(text).toContain(`line ${RESULT_LINES + 4}`)
+    expect(proposalResultText({ ok: false, cancelled: true, seconds: 8, log: [] })).toBe(
+      'The user ran it, and it was stopped after 8 s.',
+    )
+    expect(proposalResultText({ ok: true, seconds: 0, message: 'Already disabled', log: [] })).toBe(
+      'The user ran it; it finished in 0 s. The console replied: Already disabled',
+    )
+  })
+
+  it('says what a line typed into the console did, by its kind', () => {
+    const cmd = (l) => checkConsoleLine(l, env).cmd
+    expect(typedResultText(cmd('dense'))).toMatch(/menu command.*dialog's Run/)
+    expect(typedResultText(cmd('run workflow "Full pipeline"'))).toMatch(/runs on as a workflow/)
+    expect(typedResultText(cmd('run detect match'))).toMatch(/runs on as a workflow/)
+    const replied = typedResultText(cmd('stats'), [
+      { level: 'info', message: '› stats' },
+      { level: 'info', message: 'Images: 3' },
+    ])
+    expect(replied).toBe('The user ran it. The console replied:\ninfo  Images: 3')
+    expect(typedResultText(cmd('stats'), [{ level: 'info', message: '› stats' }])).toBe('The user ran it.')
   })
 })

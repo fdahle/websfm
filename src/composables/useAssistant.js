@@ -34,9 +34,12 @@ import { runTurn } from '../core/assistant/conversation.js'
 import { msg } from '../core/i18n/index.js'
 import { t, useI18n } from './useI18n.js'
 import { useProjectsStore } from '../stores/useProjectsStore.js'
-import { runAsTyped } from './useCommands.js'
+import { runAsTyped, boundConsoleEnv } from './useCommands.js'
 import { readSources, loadDocs } from './readSources.js'
-import { outcomeNote } from '../core/assistant/proposals.js'
+import { useOperations, tapLog } from './useOperations.js'
+import { operationForLine } from '../core/operationRun.js'
+import { checkConsoleLine } from '../core/help/console.js'
+import { outcomeNote, proposalResultText, typedResultText, DISMISSED_TEXT } from '../core/assistant/proposals.js'
 import { suggestionOutcomes, suggestionPatch } from '../core/assistant/suggestions.js'
 import { openDialog } from './openDialogs.js'
 import { confirmDialog } from './useConfirmations.js'
@@ -315,6 +318,7 @@ export function useAssistant() {
         question: note ? `${note}\n\n${q}` : q,
         sources,
         signal: controller.signal,
+        decide: (proposal, signal) => awaitDecision(a, signal),
         onEvent(e) {
           if (e.type === 'text') {
             const last = a.parts[a.parts.length - 1]
@@ -362,6 +366,24 @@ export function useAssistant() {
 
   function stop() {
     controller?.abort()
+    // A step a proposal started stops with the answer.
+    if (proposalRunning) operations.cancel()
+  }
+
+  // The answer waits at its proposal's card (conversation.js decide): the card's Run or
+  // Dismiss settles it with what the model reads; Stop rejects it.
+  function awaitDecision(answer, signal) {
+    const part = [...answer.parts].reverse().find((p) => p.type === 'proposal' && p.status === 'pending' && !p.decide)
+    if (!part) return Promise.resolve(DISMISSED_TEXT)
+    return new Promise((resolve, reject) => {
+      const onAbort = () => reject(new DOMException('Stopped', 'AbortError'))
+      signal?.addEventListener('abort', onAbort, { once: true })
+      part.decide = (text) => {
+        signal?.removeEventListener('abort', onAbort)
+        part.reported = true
+        resolve(text)
+      }
+    })
   }
   // The cards of an answer that did not finish (stopped, failed, declined): its history
   // never took them in, so they no longer run, and the assistant is not told of them.
@@ -373,9 +395,14 @@ export function useAssistant() {
       }
     }
   }
-  // A proposal's card: Run types the line into the console, which runs, guards and logs
-  // it as if the user had typed it; Dismiss leaves it. Either is told to the assistant
-  // with the next question. A line that removes something asks first.
+  // A proposal's card. Run: a step or an edit runs as an operation (core/operationRun.js,
+  // the console's own path, logged "Assistant › …"), and the answer waits for its result;
+  // any other line (a menu command, a workflow, a verb) is typed into the console as the
+  // user would. Dismiss leaves it. The waiting answer reads what came of it; a card of an
+  // answer that is not waiting is told with the next question. A line that removes
+  // something asks first.
+  const operations = useOperations()
+  let proposalRunning = false
   async function runProposal(part) {
     if (part?.status !== 'pending') return
     if (part.removes) {
@@ -386,10 +413,34 @@ export function useAssistant() {
       })
       if (!ok || part.status !== 'pending') return
     }
-    if (runAsTyped(part.command)) part.status = 'ran'
+    const env = boundConsoleEnv()
+    if (!env) return
+    const target = operationForLine(part.command, env)
+    if (target) {
+      part.status = 'running'
+      proposalRunning = true
+      try {
+        const r = await operations.run(target.id, target.input, { via: 'assistant' })
+        part.status = r.ok ? 'done' : r.cancelled ? 'stopped' : 'failed'
+        part.result = { seconds: r.seconds, reason: r.reason ?? '' }
+        part.decide?.(proposalResultText(r))
+      } finally {
+        proposalRunning = false
+      }
+      return
+    }
+    const cmd = checkConsoleLine(part.command, env).cmd
+    const stopTap = tapLog()
+    const ran = runAsTyped(part.command)
+    const lines = stopTap()
+    if (!ran) return
+    part.status = 'ran'
+    part.decide?.(typedResultText(cmd, lines))
   }
   function dismissProposal(part) {
-    if (part?.status === 'pending') part.status = 'dismissed'
+    if (part?.status !== 'pending') return
+    part.status = 'dismissed'
+    part.decide?.(DISMISSED_TEXT)
   }
   // A dialog's Suggest…: the question goes into the chat like any other (so the user can
   // go on with it there), and the dialog shows its answer (suggestionItems).
