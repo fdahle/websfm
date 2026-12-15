@@ -50,5 +50,9 @@ export default {
     pinned: 'Fixiert',
     pinnedTitle:
       'WebSfM {version}, fixiert: Sie bleibt so, wenn WebSfM aktualisiert wird. „Über WebSfM“ zeigt die anderen Versionen.',
+    build: '{site, select, experimental {EXP} other {DEV}} {id}',
+    buildTitle:
+      'WebSfM {version} auf der {site, select, experimental {experimentellen} other {Entwicklungs}}seite, gebaut aus ' +
+      'Commit {id}. Ein neueres Deployment zeigt hier nach dem Neuladen einen neueren Commit.',
   },
 }

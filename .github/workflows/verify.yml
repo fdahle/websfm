@@ -266,6 +266,14 @@ jobs:
             public/models
             public/examples
           key: deploy-assets-${{ hashFiles('src/core/models/registry.js', 'scripts/fetch-models.mjs', 'src/core/examples.js', 'scripts/fetch-examples.mjs') }}
+      # The dev and experimental sites show the commit they were built from beside the
+      # app's name (utils/appBuild.js BUILD_ID), so a page still running an older deploy
+      # can be told apart; a release shows its version alone.
+      - name: Build id (dev and experimental)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          echo "VITE_BUILD_ID=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          echo "VITE_BUILD_SITE=${{ github.ref_name == 'experimental' && 'experimental' || 'dev' }}" >> "$GITHUB_ENV"
       - run: npm run fetch:models && npm run fetch:examples && npm run build:release
       - name: Deploy
         run: |

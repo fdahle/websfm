@@ -162,7 +162,11 @@ GitHub Actions deploys both (the `deploy` job in
 [`.github/workflows/verify.yml`](../.github/workflows/verify.yml)), after the tests
 pass: for `main` the lint, unit, WASM, build, Rust and export checks, for a tag the browser tests
 as well (they also run every night on `main`, without deploying)
-([development.md ▸ Releases](development.md#releases)). A release is then:
+([development.md ▸ Releases](development.md#releases)). The dev and experimental builds
+carry the short id of the commit they were built from (`VITE_BUILD_ID`, with
+`VITE_BUILD_SITE`), shown beside the app's name as `DEV 7eeb752` or `EXP 7eeb752`: compare
+it with `git rev-parse --short origin/main` to see whether the page in front is the newest
+deploy or one the browser still holds. A release shows its version alone. A release is then:
 
 ```bash
 npm run release                       # 0.6.1 → 0.7.0: changelog, package.json, commit + tag

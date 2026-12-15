@@ -47,5 +47,9 @@ export default {
       'WebSfM is in beta: features and the project format still change between versions. Keep your source images.',
     pinned: 'Pinned',
     pinnedTitle: 'WebSfM {version}, pinned: it stays as it is when WebSfM is updated. About shows the other versions.',
+    build: '{site, select, experimental {EXP} other {DEV}} {id}',
+    buildTitle:
+      'WebSfM {version} on the {site, select, experimental {experimental} other {development}} site, built from ' +
+      'commit {id}. A newer deploy shows a newer commit here after a reload.',
   },
 }
