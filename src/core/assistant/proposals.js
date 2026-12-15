@@ -5,16 +5,16 @@
 // (core/help/console.js checkConsoleLine) in the state `env` gives.
 
 import { checkConsoleLine } from '../help/console.js'
+import { editRemoves } from '../help/consoleEdits.js'
 
 // Console verbs that do nothing for the project: the assistant reads the help itself
 // (console_help), and the language and a clear console are the user's own business.
 const NOT_PROPOSED = new Set(['help', 'clear', 'lang'])
 
-// An edit that takes something out of the project (a product, GCPs, every match, the
-// region). Its card asks once more before it runs: a name or a log line the assistant read
-// could have steered it there, and the user may not read the line before clicking.
-const REMOVING_ACTIONS = new Set(['remove', 'clear', 'delete'])
-export const proposalRemoves = (cmd) => cmd?.verb === 'edit' && REMOVING_ACTIONS.has(cmd.edit?.action)
+// An edit that takes something out of the project (consoleEdits.js editRemoves). Its card
+// asks once more before it runs: a name or a log line the assistant read could have
+// steered it there, and the user may not read the line before clicking.
+export const proposalRemoves = (cmd) => cmd?.verb === 'edit' && editRemoves(cmd.edit?.action)
 
 /**
  * A proposed command checked: it must be a line the console would run now.

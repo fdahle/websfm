@@ -105,7 +105,8 @@ export function parseRunArgs(tokens) {
   return { stages }
 }
 
-function stageName(id) {
+/** The word `run` takes for a block: its first short name, else its id. */
+export function stageName(id) {
   return STAGE_WORDS[id]?.[0] ?? id
 }
 

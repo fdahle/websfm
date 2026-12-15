@@ -55,7 +55,9 @@ Rules that are easy to miss:
 - Everything the mouse does can be typed: a new ribbon command is a console command by
   itself; a new processing step gets an automated workflow block (then it is a `run`
   stage with `key=value` settings); a new hand edit gets an entry in
-  `core/help/consoleEdits.js` and its store call in `composables/useConsoleEnv.js`.
+  `core/help/consoleEdits.js` and its store call in `composables/useConsoleEnv.js`. Both
+  become operations in the registry (`src/core/operations.js`, what scripts, browser
+  agents and the assistant call) by themselves; never write one there by hand.
 - A change that makes README.md, ARCHITECTURE.md or a hand-written `docs/*.md` untrue
   (a feature area, a browser's support, a folder, a script, a check passed) updates it
   in the same commit; before a release, read the documents `npm run release -- --dry-run`

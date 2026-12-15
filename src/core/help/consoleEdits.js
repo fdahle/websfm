@@ -19,6 +19,10 @@
 //   numbers6 six numbers
 //   choice   one of `options`
 //   fields   key=value pairs (a value is a number, true/false, or text)
+// An action may name its arguments (`names`, in the same order): the operation registry
+// (core/operations.js) takes an edit's input as an object by these names. Unnamed ones
+// are named by their kind (operations.js ▸ ARG_NAMES); a choice or a number is named
+// by its action, so the name says what it is.
 // The fiducial slots a waiting mark may sit on (core/sfm/fiducialModel.js).
 const SLOTS = ['corner-tl', 'corner-tr', 'corner-br', 'corner-bl', 'side-top', 'side-right', 'side-bottom', 'side-left']
 
@@ -48,6 +52,7 @@ export const EDITS = [
     actions: {
       type: {
         args: ['choice'],
+        names: ['type'],
         options: ['aerial', 'object'],
         help: 'Set the capture type, aerial survey or object capture: the defaults that depend on it follow',
       },
@@ -92,7 +97,11 @@ export const EDITS = [
         args: ['item', 'fields'],
         help: 'Set sensor fields: kind=film|digital, label, focalMm, ppxMm, ppyMm, gnssLeverArmX|Y|Z (m)',
       },
-      film: { args: ['item', 'number'], help: 'Set the film format of a film sensor, width in mm' },
+      film: {
+        args: ['item', 'number'],
+        names: ['sensor', 'widthMm'],
+        help: 'Set the film format of a film sensor, width in mm',
+      },
       assign: { args: ['item', 'images'], help: 'Move photos to a sensor' },
       new: { args: ['images'], help: 'Put photos on a new sensor of their own' },
     },
@@ -104,12 +113,19 @@ export const EDITS = [
     actions: {
       'accept': {
         args: ['item', 'choice'],
+        names: ['image', 'slot'],
         options: SLOTS,
         help: 'Accept a fiducial mark waiting for review (Detect Fiducials ▸ Needs review)',
       },
-      'reject': { args: ['item', 'choice'], options: SLOTS, help: 'Reject a fiducial mark waiting for review' },
+      'reject': {
+        args: ['item', 'choice'],
+        names: ['image', 'slot'],
+        options: SLOTS,
+        help: 'Reject a fiducial mark waiting for review',
+      },
       'accept-above': {
         args: ['number', 'images?'],
+        names: ['percent', 'images'],
         help: 'Accept every fiducial mark waiting for review at this confidence (%) or more, on these photos or all',
       },
     },
@@ -141,6 +157,7 @@ export const EDITS = [
       hide: { args: ['item'], help: 'Hide a vector layer on the map' },
       box: {
         args: ['number', 'number', 'number', 'number', 'name?'],
+        names: ['west', 'south', 'east', 'north', 'name'],
         help: 'Add a polygon layer of a box, west south east north in degrees: a search area for Find GCPs',
       },
     },
@@ -152,6 +169,7 @@ export const EDITS = [
     actions: {
       add: {
         args: ['name', 'choice?'],
+        names: ['name', 'role'],
         options: ['control', 'check', 'marker'],
         help: 'Add a GCP (control, the default), a checkpoint (check) or a marker',
       },
@@ -163,6 +181,7 @@ export const EDITS = [
       },
       role: {
         args: ['item', 'choice'],
+        names: ['gcp', 'role'],
         options: ['control', 'check', 'marker'],
         help: 'Make a GCP a control point, a checkpoint or a marker',
       },
@@ -178,6 +197,7 @@ export const EDITS = [
     actions: {
       add: {
         args: ['gcp', 'gcp', 'number', 'choice?'],
+        names: ['from', 'to', 'length', 'unit'],
         options: ['m', 'cm', 'mm', 'ft', 'ftUS', 'in'],
         help: 'Add a scale bar between two markers or GCPs: its length, in m unless a unit follows',
       },
@@ -304,8 +324,14 @@ export function findNamed(items, query, noun = 'item') {
   return { error: `No ${noun} named "${query}"` }
 }
 
-// A key=value value: a number, true/false, an empty value (clears), else the text.
-function fieldValue(raw) {
+// An edit that takes something out of the project (a product, GCPs, every match, the
+// region, a photo's mask). The assistant's card asks once more before it runs one, and the
+// operation registry marks it destructive.
+const REMOVING_ACTIONS = new Set(['remove', 'clear', 'delete'])
+export const editRemoves = (action) => REMOVING_ACTIONS.has(action)
+
+/** A key=value value: a number, true/false, an empty value (clears), else the text. */
+export function fieldValue(raw) {
   if (raw === '') return ''
   if (/^(true|false)$/i.test(raw)) return raw.toLowerCase() === 'true'
   const n = Number(raw)

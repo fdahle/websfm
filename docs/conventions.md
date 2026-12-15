@@ -366,5 +366,14 @@ report can say exactly what was done:
 4. A console-only command with arguments is a verb in `VERBS` (`commands.js`) with its
    handler in `core/help/console.js`.
 
+The **operation registry** (`core/operations.js`) is the same list for callers that send
+data instead of a line: a script or browser agent in the tab, the assistant. It is
+derived from the workflow blocks (`run_dense` is `run dense`) and `EDITS`
+(`edit_gcp_disable` is `gcp disable`), so items 2 and 3 make an operation without more
+work. An edit's arguments are named in the input: by their kind (`gcps`, `images`,
+`name`), and a choice or a number by the action's `names` (`scalebar add`: from, to,
+length, unit), which `operations.test.js` asks for. An input is valid exactly when the
+console would read the line `consoleLine` writes for it; the test checks both ways.
+
 The command line stays in English and is checked by `console.test.js` against a fake
 environment; the help article is `src/guide/command-console.md`.

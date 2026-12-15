@@ -62,7 +62,7 @@ components/*.vue ──► stores/*.js ──► workers/computeClient.js ──
 
   Modules several stages share sit at the top of `core/`: CRS, defaults and tuning, the
   project format and its migrations (a step that needs old code keeps a frozen copy in
-  `core/migrations/`).
+  `core/migrations/`), and the operation registry (`core/operations.js`).
 
 - **`crates/`**: six Rust crates compiled to WASM: `sift`, `matching`,
   `reconstruction` (PnP, bundle adjustment, PatchMatch), `mesh` (screened Poisson),
@@ -126,7 +126,8 @@ to the algorithm; the other steps differ only in file names.
 | add a ribbon command | `core/help/ribbonTabs.js`: its `tip` (what it does) and `guide` (its article); its German in `core/i18n/de/ribbon.js` | `composables/useCommandDispatch.js`; it becomes a console command automatically (`core/help/commands.js`); `npm run docs:features` adds it to [docs/features.md](docs/features.md) |
 | add or change text a user reads | its message in `core/i18n/en/<area>.js` | `t('area.key')` in the template, `msg('area.key', …)` from core ([conventions](docs/conventions.md#text-in-the-ui)) |
 | add a processing step, tool or import | its run in a store or composable | its log lines and closing line ([conventions](docs/conventions.md#what-an-operation-logs)); an automated block in `core/workflow.js` makes it a console `run` stage |
-| add an edit made by hand (sidebar, table, right-click) | the store call | its Activity line names a console command: an entry in `core/help/consoleEdits.js`, carried out in `composables/useConsoleEnv.js` |
+| add an edit made by hand (sidebar, table, right-click) | the store call | its Activity line names a console command: an entry in `core/help/consoleEdits.js`, carried out in `composables/useConsoleEnv.js`; a choice or number argument gets a name (`names`), which the operation registry uses |
+| let a script, a browser agent or the assistant do something new | nothing by hand: an operation in `core/operations.js` comes from its automated workflow block or its `EDITS` entry | `core/operations.test.js` holds every operation to the console line it writes |
 | add or change a keyboard shortcut | its entry in `core/help/shortcuts.js` | the handler asks `matches(e, id)`, a tooltip shows `keyLabel(id)` (`utils/shortcutLabels.js`); the Shortcuts dialog lists it by itself |
 | add an import format | a reader in `core/io/` | `composables/useImportRouting.js` (and `core/io/importKind.js` for dropped files) |
 | add an export format | a writer in `core/products/exporters.js` or `core/io/` | `components/modals/products/ExportModal.vue`, `workers/ops/export.js` |
@@ -174,7 +175,11 @@ to the algorithm; the other steps differ only in file names.
   in `core/logRules.js`, the rules in [conventions](docs/conventions.md#the-console).
 - **Everything can be typed.** The console reaches every ribbon command
   (`core/help/commands.js`), every automated workflow block with its settings
-  (`core/help/consoleRun.js`) and every hand edit (`core/help/consoleEdits.js`).
+  (`core/help/consoleRun.js`) and every hand edit (`core/help/consoleEdits.js`). The
+  operation registry (`core/operations.js`) lists the blocks and edits again for callers
+  that send data rather than text (a script, a browser agent, the assistant): an id, a
+  JSON Schema of the input, whether it removes something, and the console line that
+  does the same. It is derived, never written per operation.
 - **User-visible changes update the user guide** in `src/guide/` and get a CHANGELOG
   entry, in the same change, and fix any sentence of the README, this file or
   `docs/` they make untrue.
