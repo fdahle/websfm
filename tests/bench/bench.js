@@ -5,8 +5,8 @@
 //
 // Settings resolve exactly as the modals do: the user-facing defaults (plus a preset
 // delta if one is named) with the caller's overrides last. A bench must not quietly run
-// different settings from the app, or its numbers stop meaning anything. Detection and
-// matching go further: they run through the app's own path (usePipelineHost) as
+// different settings from the app, or its numbers stop meaning anything. Detection,
+// matching and the sparse model go further: they run through the app's own path (usePipelineHost) as
 // `websfm.run('run_detect', …)`, so the app resolves and checks their settings; the other
 // stages move there one by one (dev plan: operations, step 5).
 import { createPinia, setActivePinia } from 'pinia'
@@ -72,6 +72,9 @@ import { installBrowserCoreIo } from '/src/utils/installCoreIo.js'
 import { usePipelineHost } from '/src/composables/usePipelineHost.js'
 import { bindConsole } from '/src/composables/useCommands.js'
 import { installScriptApi } from '/src/composables/useOperations.js'
+import { workflowSettingKeys } from '/src/core/workflow.js'
+import { parseTuningKey, checkTuningValue, getPath, TUNING_CHOICES } from '/src/core/help/consoleSettings.js'
+import { editFlag, tuningOverrides } from '/src/stores/tuningOverrides.js'
 
 // The network, app storage and model cache for core modules (core/coreIo.js), as main.js installs them.
 installBrowserCoreIo()
@@ -145,6 +148,34 @@ async function runOperation(id, input) {
   const r = await websfm.run(id, input)
   if (!r.ok) throw new Error(`${r.console ?? id}: ${r.reason ?? (r.cancelled ? 'cancelled' : 'failed')}`)
   return r
+}
+
+// A stage's keys that are no dialog setting but an internal tuning value (`sfm.secondaryMinImages`,
+// `sfm.baSolver.direct`) are set as Debug ▸ Flags sets them, checked as the console's `set`
+// checks them, for this stage only: the run logs them as changed flags. A key that is
+// neither fails the stage. → restore().
+function setFlags(group, flags) {
+  const leaves = []
+  const walk = (o, path) => {
+    for (const [k, v] of Object.entries(o)) {
+      if (v && typeof v === 'object' && !Array.isArray(v)) walk(v, [...path, k])
+      else leaves.push([[...path, k], v])
+    }
+  }
+  walk(flags, [])
+  const set = []
+  for (const [path, value] of leaves) {
+    const key = [group, ...path].join('.')
+    const k = parseTuningKey(key)
+    if (k.error) throw new Error(`${key}: no setting of the dialog, and ${k.error}`)
+    const v = checkTuningValue(value, k.def, TUNING_CHOICES[key] ?? null)
+    if (v.error) throw new Error(`${key} ${v.error}`)
+    set.push([path, getPath(tuningOverrides(group), path)])
+    editFlag(group, path, v.value)
+  }
+  return () => {
+    for (const [path, old] of set.reverse()) editFlag(group, path, old)
+  }
 }
 
 const withPreset = (defaults, presets, preset) => ({ ...defaults, ...(preset ? presets[preset] : {}) })
@@ -2854,9 +2885,21 @@ window.bench = {
     gcpMarkSigma = null,
     demCheck = null,
     sensorKind = null,
+    demHold = null,
     ...overrides
   } = {}) {
-    const settings = { ...withPreset(RECONSTRUCT_DEFAULTS, RECONSTRUCT_PRESETS, preset), ...overrides }
+    // The Sparse Model dialog's settings go to `run sparse` through the operation registry;
+    // the other keys are flags (setFlags). The parameters above are the experiment: what
+    // the project holds for this run (positions, lever arm, sensor, accuracies), not settings.
+    const input = { ...(preset ? { preset } : {}) }
+    const flags = {}
+    const sparseKeys = workflowSettingKeys('reconstruct')
+    for (const [k, v] of Object.entries(overrides)) (sparseKeys.has(k) ? input : flags)[k] = v
+    // Georeference ▸ Hold to a reference DEM is a dialog of its own, not an operation: with
+    // `demHold` the stage runs the store as that dialog does.
+    const settings = demHold
+      ? { ...withPreset(RECONSTRUCT_DEFAULTS, RECONSTRUCT_PRESETS, preset), ...overrides, demHold }
+      : { ...input, ...flags }
     // `sensorKind: 'film' | 'digital'`: answer the "these look like scanned film" question
     // (core/sensors/filmGuess.js) for every sensor, as the button in Sensors does; the log
     // says what the guess saw first.
@@ -2949,9 +2992,20 @@ window.bench = {
         if (priorDatum) t.p.verticalDatum = priorDatum
       }
     let appCameraCheck,
+      consoleLine,
       demCheckResult = null
     try {
-      await recon.reconstruct(settings, report)
+      let run = null
+      if (settings.demHold) await recon.reconstruct(settings, report)
+      else {
+        const restoreFlags = setFlags('sfm', flags)
+        try {
+          run = await runOperation('run_sparse', input)
+        } finally {
+          restoreFlags()
+        }
+      }
+      consoleLine = run?.console ?? null
       // Camera centres through the app's georeference (pose fit, GCP fit or DEM-held
       // frame), fitted while the run's positions are in place, against the true ones.
       appCameraCheck = await appCameraCheckOf(recon.mainSparseCloud, truePoses)
@@ -3028,6 +3082,7 @@ window.bench = {
     }
     return {
       settings,
+      console: consoleLine,
       seconds: (performance.now() - t0) / 1000,
       cameras: cloud?.cameras?.size ?? 0,
       images: images.images.length,

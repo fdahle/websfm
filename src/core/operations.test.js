@@ -170,9 +170,9 @@ describe('operations: a run takes every setting of its dialog', () => {
 
   // Blocks moved onto the shared path (the bench calls them through the registry) type
   // every setting their dialog has; a new one there needs a field or an advanced field.
-  it('leaves no setting of Detect or Match Features untyped', () => {
+  it('leaves no setting of Detect, Match Features or Sparse Model untyped', () => {
     const UNTYPED = { 'match-features': ['onlyNewPairs'] } // set from overwrite, never typed
-    for (const id of ['detect-features', 'match-features']) {
+    for (const id of ['detect-features', 'match-features', 'reconstruct']) {
       const block = RUN_BLOCKS.find((b) => b.id === id)
       const typed = new Set(settingFields(block).map((f) => f.key))
       const untyped = [...workflowSettingKeys(id)].filter((k) => !typed.has(k) && !UNTYPED[id]?.includes(k))
@@ -187,6 +187,7 @@ describe('operations: a run takes every setting of its dialog', () => {
     })
     expect(parseRunArgs(['detect', 'tiling=on']).error).toMatch(/tiling is one of off, auto, manual/)
     expect(parseRunArgs(['match', 'minOverlap=0']).error).toMatch(/minOverlap is at least 1/)
+    expect(parseRunArgs(['sparse', 'rollingShutter=off']).stages[0].settings).toEqual({ rollingShutter: 'off' })
   })
 })
 

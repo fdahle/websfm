@@ -44,6 +44,7 @@ import WORKFLOW_BUILDER_EN from './i18n/en/workflowBuilder.js'
 // registry stay in English; the builder's messages translate by `labelKey`).
 import DETECT_FEATURES_EN from './i18n/en/detectFeatures.js'
 import MATCH_FEATURES_EN from './i18n/en/matchFeatures.js'
+import SPARSE_EN from './i18n/en/sparse.js'
 import {
   END_TARGET,
   GATE_FAIL_ACTIONS,
@@ -55,7 +56,13 @@ import {
 
 export const WORKFLOW_VERSION = 3
 
-const ENGLISH = { detectFeatures: DETECT_FEATURES_EN, matchFeatures: MATCH_FEATURES_EN }
+const ENGLISH = { detectFeatures: DETECT_FEATURES_EN, matchFeatures: MATCH_FEATURES_EN, sparse: SPARSE_EN }
+const SPARSE_LABEL_KEYS = {
+  minMatchesForRegistration: 'sparse.minMatches',
+  reprjThreshold: 'sparse.reprj',
+  rollingShutter: 'sparse.rollingShutter',
+  cameraRig: 'sparse.rig',
+}
 const ADVANCED_LABEL_KEYS = {
   preselectMethod: 'matchFeatures.preselect.label',
   lgTiled: 'matchFeatures.field.density.label',
@@ -204,6 +211,12 @@ export const WORKFLOW_BLOCKS = [
       { key: 'baIterations', label: 'BA iterations', type: 'number', min: 1 },
       { key: 'atmosphericRefraction', label: 'Atmospheric refraction', type: 'select', options: ['on', 'off'] },
     ],
+    [
+      { key: 'minMatchesForRegistration', type: 'number', min: 6, max: 500 },
+      { key: 'reprjThreshold', type: 'number', min: 0.5, max: 20 },
+      { key: 'rollingShutter', type: 'select', options: ['off', 'on'] },
+      { key: 'cameraRig', type: 'select', options: ['on', 'off'] },
+    ].map((f) => advancedField(f, SPARSE_LABEL_KEYS[f.key])),
   ),
   // Between Sparse and Dense, as in the ribbon: a GCP adjustment invalidates
   // depth maps and everything after them.
