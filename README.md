@@ -210,8 +210,6 @@ satellite film cameras (reseau grids, half-frame scans).
 
 **Later**
 - The motion of panoramic satellite cameras during the scan
-- Content-based automatic masking beyond film frames and text (colour keys,
-  low-texture areas)
 
 Priorities follow real use: the [roadmap board](https://github.com/users/fdahle/projects/1)
 has an issue for each item, so comment on the one that matters to you, or open an

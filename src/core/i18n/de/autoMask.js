@@ -2,8 +2,8 @@
 export default {
   title: 'Auto-Maske',
   intro:
-    'Maskiert die Ränder der Fotos, den Text darauf oder beides. Maskierte Pixel bleiben ab dem nächsten Lauf ' +
-    'aus der Merkmalserkennung und den Tiefenkarten heraus.',
+    'Maskiert die Ränder der Fotos, den Text darauf, eine Farbe oder die Flächen ohne Struktur. Maskierte ' +
+    'Pixel bleiben ab dem nächsten Lauf aus der Merkmalserkennung und den Tiefenkarten heraus.',
   photos: {
     label: 'Fotos',
     all: 'Alle Fotos ({n, number})',
@@ -12,6 +12,8 @@ export default {
   step: {
     edges: 'Ränder',
     text: 'Text',
+    colour: 'Farbe',
+    flat: 'Flächen ohne Struktur',
     existing: 'Vorhandene Masken',
   },
   edges: {
@@ -29,6 +31,23 @@ export default {
     pad: 'Rand um den Text',
     recurring: 'Text an derselben Stelle auf den Fotos eines Sensors',
   },
+  colour: {
+    mode: 'Farbschlüssel',
+    dark: 'Dunkel',
+    bright: 'Hell',
+    pick: 'Farbe',
+    value: 'Zu maskierende Farbe',
+    tolerance: 'Toleranz',
+    edge: 'Nur Flächen am Rand des Fotos',
+    grow: 'Erweitern um',
+  },
+  flat: {
+    enabled: 'Flächen ohne Struktur maskieren',
+    threshold: 'Schwelle',
+    thresholdUnit: 'Grauwerte',
+    edge: 'Nur Flächen am Rand des Fotos',
+    grow: 'Erweitern um',
+  },
   existing: {
     label: 'Wenn eine Maske existiert',
     merge: 'Zusammenführen',
@@ -37,7 +56,7 @@ export default {
   px: 'px',
   run: '{n, plural, one {# Foto} other {# Fotos}} maskieren',
   disabled: {
-    nothing: 'Ränder oder Text einschalten: noch gibt es nichts zu maskieren',
+    nothing: 'Ränder, Text, Farbe oder Flächen ohne Struktur einschalten: noch gibt es nichts zu maskieren',
     noSizes: 'Die Bildgrößen sind noch nicht bekannt: warten, bis die Bilder geladen sind',
   },
   effect: {
@@ -66,6 +85,29 @@ export default {
         'Zeile, {pad, number} px darum herum, und den Text, den ein Sensor an derselben Stelle auf alle seine ' +
         'Fotos druckt.',
     },
+    where: {
+      edge: 'wo eine solche Fläche den Rand des Fotos berührt',
+      anywhere: 'überall im Foto',
+    },
+    colour: {
+      off: 'Aus: keine Farbe wird maskiert.',
+      dark:
+        'Maskiert die fast schwarzen Pixel von {n, plural, one {# Foto} other {# Fotos}}, dunkler als ' +
+        '{tol, number} % von Weiß, {where}, um {grow, number} px erweitert.',
+      bright:
+        'Maskiert die fast weißen Pixel von {n, plural, one {# Foto} other {# Fotos}}, heller als ' +
+        '{tol, number} % unter Weiß, {where}, um {grow, number} px erweitert.',
+      pick:
+        'Maskiert die Pixel von {n, plural, one {# Foto} other {# Fotos}}, die in Rot, Grün und Blau je ' +
+        'höchstens {tol, number} % von {hex} abweichen, {where}, um {grow, number} px erweitert.',
+    },
+    flat: {
+      off: 'Aus: die Flächen ohne Struktur bleiben unmaskiert.',
+      on:
+        'Maskiert die Flächen ohne Struktur auf {n, plural, one {# Foto} other {# Fotos}} (Himmel, offenes ' +
+        'Wasser, glatter Schnee): wo benachbarte Pixel im Mittel um weniger als {th, number} Grauwerte ' +
+        'abweichen, beurteilt bei {dim, number} px auf der langen Seite, {where}, um {grow, number} px erweitert.',
+    },
     existing: {
       none: 'Keines dieser Fotos hat schon eine Maske.',
       merge:
@@ -88,6 +130,14 @@ export default {
       on: '{pad, number} px',
       onRecurring: '{pad, number} px · wiederkehrend',
     },
+    colour: {
+      dark: 'dunkel · {tol, number} %{edge, select, yes { · Rand} other {}}',
+      bright: 'hell · {tol, number} %{edge, select, yes { · Rand} other {}}',
+      pick: '{hex} · {tol, number} %{edge, select, yes { · Rand} other {}}',
+    },
+    flat: {
+      on: 'unter {th, number}{edge, select, yes { · Rand} other {}}',
+    },
     existing: {
       merge: 'zusammenführen',
       replace: 'ersetzen',
@@ -98,6 +148,7 @@ export default {
     frame: 'Filmrahmen suchen',
     read: 'Text lesen',
     text: 'Text maskieren',
+    content: 'Farben und Flächen ohne Struktur maskieren',
   },
   done: {
     strip: 'Randstreifen auf {masked, plural, one {# Foto} other {# Fotos}}',
@@ -111,6 +162,11 @@ export default {
       '{cleared, plural, =0 {} one {, # Maske entfernt (kein Text)} other {, # Masken entfernt (kein Text)}}' +
       '{skipped, plural, =0 {} other {, # übersprungen (siehe Protokoll)}}' +
       '{failed, plural, =0 {} other {, # nicht gelesen (siehe Protokoll)}}',
+    content:
+      'Farben und Flächen ohne Struktur auf {masked, plural, one {# Foto} other {# Fotos}}' +
+      '{cleared, plural, =0 {} one {, # Maske entfernt (nichts gefunden)} other {, # Masken entfernt (nichts gefunden)}}' +
+      '{skipped, plural, =0 {} other {, # übersprungen (siehe Protokoll)}}' +
+      '{failed, plural, =0 {} other {, # fehlgeschlagen (siehe Protokoll)}}',
     unsized: '{n, plural, one {# Foto} other {# Fotos}} unbekannter Größe übersprungen',
   },
   failed: 'Auto-Maske fehlgeschlagen',

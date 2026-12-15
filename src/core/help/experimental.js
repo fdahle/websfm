@@ -25,6 +25,10 @@ export const EXPERIMENTAL = {
     feature: 'Auto mask ▸ Text',
     unchecked: 'whether masking the text improves the tie points and cameras of a real film block',
   },
+  contentMask: {
+    feature: 'Auto mask ▸ Colour and Flat areas',
+    unchecked: 'whether masking the sky, water or snow improves the cameras and the dense cloud of a real block',
+  },
   targetTags: {
     feature: 'AprilTag and ArUco detection',
     unchecked: 'detection on real photos of printed tags',

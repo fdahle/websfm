@@ -557,6 +557,12 @@ export function detectPhotoFrame(url, options = {}) {
   return call('detectPhotoFrame', [url, { ...options }])
 }
 
+// The colour key and flat areas on one photo (workers/ops/mask.js): a 0/1 mask at the
+// reduced size it was worked out at, with that size, the native size and the shares.
+export function contentMaskPhoto(url, options = {}) {
+  return call('contentMaskPhoto', [url, { ...options }])
+}
+
 // Text on one photo (workers/ops/ocr.js): `{ lines: [{ quad, score, text, textScore,
 // angle }], natW, natH, … }`, quads in native pixels. Spread over the pool, one photo
 // per worker; `read: false` finds the lines without reading them.

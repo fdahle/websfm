@@ -15,9 +15,10 @@ import { withShorts } from '../../../core/stepEffects/format.js'
 import { t } from '../../../composables/useI18n.js'
 
 // Auto Mask (Tools ▸ Images ▾): masks from a rule rather than a painted or imported
-// file, in two steps the run applies in this order: the edges (a fixed strip, or the
-// film frame found on each scan) and the text on the photos; then the result is merged
-// with or replaces a mask a photo already has. Run closes the dialog and the masks are
+// file, in four steps the run applies in this order: the edges (a fixed strip, or the
+// film frame found on each scan), the text on the photos, a colour key and the flat
+// areas (core/maskContent.js); then the result is merged with or replaces a mask a
+// photo already has. Run closes the dialog and the masks are
 // written in the progress window (composables/useAutoMaskRun.js). Masked pixels are
 // EXCLUDED from feature detection and depth maps on their next run (core/mask.js).
 const props = defineProps({
@@ -39,6 +40,15 @@ const settings = ref({
   text: D.text,
   textPad: D.textPad,
   textRecurring: D.textRecurring,
+  colour: D.colour,
+  colourPick: D.colourPick,
+  colourTolerance: D.colourTolerance,
+  colourEdge: D.colourEdge,
+  colourGrow: D.colourGrow,
+  flat: D.flat,
+  flatThreshold: D.flatThreshold,
+  flatEdge: D.flatEdge,
+  flatGrow: D.flatGrow,
   existing: D.existing,
 })
 
@@ -65,6 +75,12 @@ const methods = computed(() => [
   { id: 'off', label: t('autoMask.edges.off') },
   { id: 'strip', label: t('autoMask.edges.strip') },
   { id: 'frame', label: t('autoMask.edges.frame') },
+])
+const colourModes = computed(() => [
+  { id: 'off', label: t('autoMask.edges.off') },
+  { id: 'dark', label: t('autoMask.colour.dark') },
+  { id: 'bright', label: t('autoMask.colour.bright') },
+  { id: 'pick', label: t('autoMask.colour.pick') },
 ])
 
 function onSideInput(key, e) {
@@ -105,6 +121,10 @@ const numbers = computed(() => {
       ),
       frameInset: { label: { key: 'autoMask.edges.inset' }, min: 0, max: 10, when: s.edges === 'frame' },
       textPad: { label: { key: 'autoMask.text.pad' }, min: 0, integer: true, when: !!s.text },
+      colourTolerance: { label: { key: 'autoMask.colour.tolerance' }, min: 0, max: 100, when: s.colour !== 'off' },
+      colourGrow: { label: { key: 'autoMask.colour.grow' }, min: 0, integer: true, when: s.colour !== 'off' },
+      flatThreshold: { label: { key: 'autoMask.flat.threshold' }, min: 0, max: 255, when: !!s.flat },
+      flatGrow: { label: { key: 'autoMask.flat.grow' }, min: 0, integer: true, when: !!s.flat },
     },
   )
 })
@@ -130,6 +150,15 @@ function run() {
     text: s.text,
     textPad: s.textPad,
     textRecurring: s.textRecurring,
+    colour: s.colour,
+    colourPick: s.colourPick,
+    colourTolerance: s.colourTolerance,
+    colourEdge: s.colourEdge,
+    colourGrow: s.colourGrow,
+    flat: s.flat,
+    flatThreshold: s.flatThreshold,
+    flatEdge: s.flatEdge,
+    flatGrow: s.flatGrow,
     existing: s.existing,
   })
 }
@@ -261,7 +290,159 @@ provideStepLayout('auto-mask')
       </template>
     </SettingsStep>
 
-    <SettingsStep step="3" :title="t('autoMask.step.existing')" :effect="effects.existing" :inactive="!masked">
+    <SettingsStep
+      step="3"
+      :title="t('autoMask.step.colour')"
+      :effect="effects.colour"
+      :inactive="settings.colour === 'off'"
+      :more="settings.colour === 'off' ? 0 : null"
+      experimental="contentMask"
+    >
+      <SettingsField>
+        <template #label
+          ><FieldHelp op="masks" param="colour">{{ t('autoMask.colour.mode') }}</FieldHelp></template
+        >
+        <SegmentedControl v-model="settings.colour" :options="colourModes" />
+      </SettingsField>
+      <SettingsField v-if="settings.colour === 'pick'" label-for="am-colour">
+        <template #label
+          ><FieldHelp
+            op="masks"
+            param="colourPick"
+            :value="settings.colourPick.toUpperCase()"
+            :default-value="AUTO_MASK_DEFAULTS.colourPick.toUpperCase()"
+            >{{ t('autoMask.colour.value') }}</FieldHelp
+          ></template
+        >
+        <input id="am-colour" v-model="settings.colourPick" type="color" />
+      </SettingsField>
+      <SettingsField v-if="settings.colour !== 'off'" label-for="am-tol" unit="%">
+        <template #label
+          ><FieldHelp
+            op="masks"
+            param="colourTolerance"
+            :value="settings.colourTolerance"
+            :default-value="AUTO_MASK_DEFAULTS.colourTolerance"
+            >{{ t('autoMask.colour.tolerance') }}</FieldHelp
+          ></template
+        >
+        <input
+          id="am-tol"
+          v-model.number="settings.colourTolerance"
+          class="field-input"
+          type="number"
+          min="0"
+          max="100"
+          step="1"
+        />
+      </SettingsField>
+
+      <template #tuning>
+        <template v-if="settings.colour !== 'off'">
+          <label class="checkbox-row"
+            ><input v-model="settings.colourEdge" type="checkbox" class="checkbox" />
+            <FieldHelp
+              op="masks"
+              param="colourEdge"
+              :value="settings.colourEdge"
+              :default-value="AUTO_MASK_DEFAULTS.colourEdge"
+              >{{ t('autoMask.colour.edge') }}</FieldHelp
+            ></label
+          >
+          <SettingsField label-for="am-cgrow" :unit="t('autoMask.px')">
+            <template #label
+              ><FieldHelp
+                op="masks"
+                param="colourGrow"
+                :value="settings.colourGrow"
+                :default-value="AUTO_MASK_DEFAULTS.colourGrow"
+                >{{ t('autoMask.colour.grow') }}</FieldHelp
+              ></template
+            >
+            <input
+              id="am-cgrow"
+              v-model.number="settings.colourGrow"
+              class="field-input"
+              type="number"
+              min="0"
+              step="1"
+            />
+          </SettingsField>
+        </template>
+      </template>
+    </SettingsStep>
+
+    <SettingsStep
+      step="4"
+      :title="t('autoMask.step.flat')"
+      :effect="effects.flat"
+      :inactive="!settings.flat"
+      :more="settings.flat ? null : 0"
+      experimental="contentMask"
+    >
+      <label class="checkbox-row"
+        ><input v-model="settings.flat" type="checkbox" class="checkbox" />
+        <FieldHelp op="masks" param="flat" :value="settings.flat" :default-value="AUTO_MASK_DEFAULTS.flat">{{
+          t('autoMask.flat.enabled')
+        }}</FieldHelp></label
+      >
+      <SettingsField v-if="settings.flat" label-for="am-flat" :unit="t('autoMask.flat.thresholdUnit')">
+        <template #label
+          ><FieldHelp
+            op="masks"
+            param="flatThreshold"
+            :value="settings.flatThreshold"
+            :default-value="AUTO_MASK_DEFAULTS.flatThreshold"
+            >{{ t('autoMask.flat.threshold') }}</FieldHelp
+          ></template
+        >
+        <input
+          id="am-flat"
+          v-model.number="settings.flatThreshold"
+          class="field-input"
+          type="number"
+          min="0"
+          max="255"
+          step="0.5"
+        />
+      </SettingsField>
+
+      <template #tuning>
+        <template v-if="settings.flat">
+          <label class="checkbox-row"
+            ><input v-model="settings.flatEdge" type="checkbox" class="checkbox" />
+            <FieldHelp
+              op="masks"
+              param="flatEdge"
+              :value="settings.flatEdge"
+              :default-value="AUTO_MASK_DEFAULTS.flatEdge"
+              >{{ t('autoMask.flat.edge') }}</FieldHelp
+            ></label
+          >
+          <SettingsField label-for="am-fgrow" :unit="t('autoMask.px')">
+            <template #label
+              ><FieldHelp
+                op="masks"
+                param="flatGrow"
+                :value="settings.flatGrow"
+                :default-value="AUTO_MASK_DEFAULTS.flatGrow"
+                >{{ t('autoMask.flat.grow') }}</FieldHelp
+              ></template
+            >
+            <input
+              id="am-fgrow"
+              v-model.number="settings.flatGrow"
+              class="field-input"
+              type="number"
+              min="0"
+              step="1"
+            />
+          </SettingsField>
+        </template>
+      </template>
+    </SettingsStep>
+
+    <SettingsStep step="5" :title="t('autoMask.step.existing')" :effect="effects.existing" :inactive="!masked">
       <SettingsField>
         <template #label
           ><FieldHelp op="masks" param="existing">{{ t('autoMask.existing.label') }}</FieldHelp></template

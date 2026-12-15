@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { autoMaskEffects as effects, autoMaskShorts as shorts, autoMaskDoesSomething } from './autoMask.js'
+import {
+  autoMaskEffects as effects,
+  autoMaskShorts as shorts,
+  autoMaskDoesSomething,
+  contentRules,
+} from './autoMask.js'
 import { renderAll } from '../i18n/index.js'
 import { AUTO_MASK_DEFAULTS as D } from '../defaults.user.js'
 
@@ -45,11 +50,53 @@ describe('autoMaskEffects', () => {
   })
 })
 
+describe('the colour key and the flat areas', () => {
+  it('words each colour mode with its tolerance, where it masks and the growth', () => {
+    const dark = autoMaskEffects({ ...base, colour: 'dark' }, { photos: 5 }).colour
+    expect(dark).toBe(
+      "Masks the near-black pixels of 5 photos, those darker than 15 % of white, where such an area touches the photo's edge, grown by 10 px.",
+    )
+    expect(autoMaskEffects({ ...base, colour: 'bright', colourEdge: false }, { photos: 1 }).colour).toMatch(
+      /^Masks the near-white pixels of 1 photo, .* anywhere in the photo/,
+    )
+    expect(autoMaskEffects({ ...base, colour: 'pick', colourPick: '#00c800' }, { photos: 2 }).colour).toMatch(
+      /within 15 % of #00C800 in each of red, green and blue/,
+    )
+    expect(autoMaskEffects(base).colour).toMatch(/^Off/)
+  })
+
+  it('words the flat areas with the threshold and the size they are judged at', () => {
+    expect(autoMaskEffects({ ...base, flat: true }, { photos: 3 }).flat).toMatch(
+      /^Masks the areas without texture on 3 photos .* less than 2 grey levels on average, judged at 2,048 px/,
+    )
+    expect(autoMaskEffects(base).flat).toMatch(/^Off/)
+  })
+
+  it('gives the run the rules that are on, and counts them as something to mask', () => {
+    expect(contentRules(base)).toEqual({ colour: null, flat: null })
+    expect(contentRules({ ...base, colour: 'dark', flat: true })).toEqual({
+      colour: { mode: 'dark', colour: '#ffffff', tolerance: 15, edgeOnly: true, grow: 10 },
+      flat: { threshold: 2, edgeOnly: true, grow: 10 },
+    })
+    expect(autoMaskDoesSomething({ ...base, edges: 'off', text: false })).toBe(false)
+    expect(autoMaskDoesSomething({ ...base, edges: 'off', colour: 'bright' })).toBe(true)
+    expect(autoMaskDoesSomething({ ...base, edges: 'off', flat: true })).toBe(true)
+  })
+
+  it('states them briefly', () => {
+    const s = autoMaskShorts({ ...base, colour: 'pick', colourPick: '#ff0000', flat: true, flatEdge: false })
+    expect(s.colour).toBe('#FF0000 · 15 % · edge')
+    expect(s.flat).toBe('below 2')
+  })
+})
+
 describe('autoMaskShorts', () => {
   it('states the method and its numbers', () => {
     expect(autoMaskShorts({ ...base, edges: 'strip' })).toEqual({
       edges: '40 px strip',
       text: 'off',
+      colour: 'off',
+      flat: 'off',
       existing: 'merge',
     })
     expect(autoMaskShorts({ ...base, edges: 'strip', sides: sides(1, 2, 3, 4) }).edges).toBe('strip 1/2/3/4 px')

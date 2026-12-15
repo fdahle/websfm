@@ -4,7 +4,9 @@ import { buildBorderMask } from '../utils/maskCanvas.js'
 import { maskGroups } from '../utils/maskGroups.js'
 import { cancelRun } from '../workers/computeClient.js'
 import { autoMaskSteps } from '../core/runSteps.js'
+import { contentRules } from '../core/stepEffects/autoMask.js'
 import { pluralize } from '../core/textFormat.js'
+import { useContentMask } from './useContentMask.js'
 import { useFrameMask } from './useFrameMask.js'
 import { OCR_MODEL_IDS, useTextMask } from './useTextMask.js'
 import { useLog } from './useLog.js'
@@ -15,9 +17,9 @@ const SIDES = ['top', 'right', 'bottom', 'left']
 
 // Auto Mask's run (AutoMaskModal.vue emits the request, useDialogRuns hands it here):
 // the edges first (a fixed strip, or the film frame found on each scan), then the text,
-// each in the shared progress window. The two masks are one result: the edges are
-// merged with or replace a photo's mask as the dialog says, and the text is added to
-// what the edges left. One toast says what was done; the log has each photo.
+// then the colour key and the flat areas, each in the shared progress window. The masks
+// are one result: the first rule that runs is merged with or replaces a photo's mask as
+// the dialog says, and each later one is added to what the rules before it left. One toast says what was done; the log has each photo.
 //
 // `progress`: usePipeline's progress contract ({ open, report, close, aborted }).
 export function useAutoMaskRun(progress) {
@@ -25,6 +27,7 @@ export function useAutoMaskRun(progress) {
   const modelsStore = useModelsStore()
   const frameMask = useFrameMask()
   const textMask = useTextMask()
+  const contentMask = useContentMask()
   const { log } = useLog()
 
   // A fixed strip along the edges of every photo (in its own pixels).
@@ -46,7 +49,9 @@ export function useAutoMaskRun(progress) {
 
   /**
    * req: { imageIds, edges: 'off' | 'strip' | 'frame', sides, frameInset, text, textPad,
-   *        textRecurring, existing: 'merge' | 'replace' }
+   *        textRecurring, colour: 'off' | 'dark' | 'bright' | 'pick', colourPick,
+   *        colourTolerance, colourEdge, colourGrow, flat, flatThreshold, flatEdge,
+   *        flatGrow, existing: 'merge' | 'replace' }
    */
   async function runAutoMask(req) {
     const ids = new Set(req.imageIds)
@@ -54,7 +59,9 @@ export function useAutoMaskRun(progress) {
     const sized = images.filter((img) => img.meta?.width > 0 && img.meta?.height > 0)
     const unsized = images.length - sized.length
     const edges = req.edges === 'strip' && SIDES.every((k) => !req.sides[k]) ? 'off' : req.edges
-    if (!sized.length || (edges === 'off' && !req.text)) return
+    const { colour, flat } = contentRules(req)
+    const content = !!(colour || flat)
+    if (!sized.length || (edges === 'off' && !req.text && !content)) return
     if (unsized) log(`Auto Mask: ${pluralize(unsized, 'photo')} of unknown size skipped`, 'warn', 'Images')
 
     // The OCR models' consent comes BEFORE the progress window, which would cover it
@@ -68,7 +75,7 @@ export function useAutoMaskRun(progress) {
 
     let cancelled = false
     const isCancelled = () => cancelled || progress.aborted.value
-    const steps = autoMaskSteps({ edges, text: req.text })
+    const steps = autoMaskSteps({ edges, text: req.text, content })
     progress.open(
       t('autoMask.title'),
       sized.length,
@@ -76,6 +83,7 @@ export function useAutoMaskRun(progress) {
         cancelled = true
         frameMask.cancel()
         textMask.cancel()
+        contentMask.cancel()
         cancelRun('Auto Mask cancelled')
       },
       { unit: 'photos', steps },
@@ -114,6 +122,17 @@ export function useAutoMaskRun(progress) {
         })
         if (!r || r.cancelled || r.declined) return
         parts.push(t('autoMask.done.text', r))
+      }
+      if (content && !isCancelled()) {
+        const r = await contentMask.maskContent(sized, {
+          colour,
+          flat,
+          // After the edges or the text, the colours and flat areas add to their mask.
+          existing: edges === 'off' && !req.text ? req.existing : 'merge',
+          onProgress: (done, total) => progress.report(done, total, t('autoMask.progress.content'), null, 'content'),
+        })
+        if (!r || r.cancelled) return
+        parts.push(t('autoMask.done.content', r))
       }
     } catch (err) {
       ok = false

@@ -187,6 +187,7 @@ export default {
     strips: 'Masking the edge strips',
     readText: 'Reading the text',
     maskText: 'Masking the text',
+    maskContent: 'Masking colours and flat areas',
     retrieval: 'Finding similar images',
     pairs: 'Matching the pairs',
     rescue: 'Re-testing pairs the quick check skipped',

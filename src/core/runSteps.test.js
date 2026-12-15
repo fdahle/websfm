@@ -13,6 +13,7 @@ describe('run steps', () => {
     expect(autoMaskSteps({ edges: 'frame', text: true }).map((s) => s.id)).toEqual(['edges', 'read', 'mask'])
     expect(autoMaskSteps({ edges: 'strip' }).map((s) => render(s.label))).toEqual(['Masking the edge strips'])
     expect(autoMaskSteps({ edges: 'off', text: true }).map((s) => s.id)).toEqual(['read', 'mask'])
+    expect(autoMaskSteps({ edges: 'frame', content: true }).map((s) => s.id)).toEqual(['edges', 'content'])
   })
 
   it('follows the sparse run phases', () => {

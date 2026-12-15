@@ -39,6 +39,7 @@ guide (`src/guide/`) and glossary (`src/glossary/`). Parameters are named as in
   - [5.2 Fiducial detection and calibration](#52-fiducial-detection-and-calibration)
   - [5.3 The film frame](#53-the-film-frame)
   - [5.4 Text on the photos](#54-text-on-the-photos)
+  - [5.5 Colours and flat areas](#55-colours-and-flat-areas)
 - [6. Ground control points & georeferencing](#6-ground-control-points--georeferencing)
   - [6.1 A GCP's shape](#61-a-gcps-shape)
   - [6.2 GCP triangulation](#62-gcp-triangulation)
@@ -1106,6 +1107,29 @@ register every camera with about twice the points; a frame mask (inside the corn
 fiducials) does better still and drops the pairs the print made. Printed text usually lies
 outside that frame mask, so text masking adds to it only where print lies inside the
 photograph.
+
+### 5.5 Colours and flat areas
+
+**Auto Mask ▸ Colour** and **▸ Flat areas** (`core/maskContent.js`,
+`composables/useContentMask.js`) mask by what a photo shows, one photo per worker, on the
+photo reduced to 2,048 px on its long side; the 0/1 mask is scaled up to the photo with
+bilinear filtering and cut at one half, so its edge is not blocky.
+
+- **Colour key**: *Dark* takes pixels whose brightness (Rec. 601 luma) is at most the
+  tolerance × 255, *Bright* those at least 255 − tolerance × 255, *Colour* those within the
+  tolerance × 255 of a picked colour in each of R, G and B (a max-channel distance).
+- **Flat areas**: the mean of |∂x| + |∂y| (central differences on the grey image) over a
+  29 × 29 window; an area is flat below the threshold (default 2 grey levels). Judged at
+  2,048 px, a clear sky lies near 0 and asphalt, gravel and grass well above 2; at 1,024 px
+  their fine texture is averaged away and pavement read as flat. Film grain counts as
+  texture, so the default takes a scan's hazy sky above the horizon but not its snowfields.
+
+Each rule's raw mask is opened, then closed (radius 3 px, so dense speckle such as dark
+grain is dropped before it can be joined into an area), islands and holes smaller than
+0.2 % of the photo are dropped and filled, and by default only the areas connected to the
+photo's border are kept: a sky, a backdrop and a scanner bed touch it, a shadow or a wall
+inside the scene does not. The rest is grown by the margin asked for (native px times the
+reduction). A photo whose mask would cover more than 90 % is left as it was and logged.
 
 ---
 

@@ -5,6 +5,9 @@ Notable changes to WebSfM. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Mask a background colour or the sky by rule.** Tools ▸ Images ▾ ▸ Auto mask has two more steps: **Colour** masks near-black, near-white or a colour you pick (a scanner bed, a light box, a backdrop), and **Flat areas** masks where the photo has no texture, such as the sky in oblique photos, open water or plain snow. Both keep by default only the areas that reach the photo's edge, so a shadow or a smooth wall inside the scene stays unmasked, and both can be combined with the edges and the text in one run. Texture is judged on a copy of the photo fine enough that asphalt or gravel is not taken for flat. A photo the rules would mask almost entirely is left as it was and named in the log. Experimental.
+
 ## [1.1.0] — 2026-12-14
 
 ### Added

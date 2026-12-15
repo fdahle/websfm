@@ -2047,3 +2047,13 @@ export const FRAME_MASK_TUNING = {
   frameStart: 0.05, // the dark frame begins within this share of the edge (a scanner bed is narrower)
   groupTolerance: 0.015, // a side this share of the scan off its group's median takes the median
 }
+
+// Auto Mask ▸ Colour and Flat areas (core/maskContent.js): masking by what a photo shows.
+export const CONTENT_MASK_TUNING = {
+  maxDim: 2048, // px on the long side the photo is judged at; smaller takes fine texture (asphalt) for flat
+  blur: 0, // px radius of a blur before texture is measured; raise it for grainy scans
+  window: 14, // px radius over which texture is averaged; larger is smoother, slower to follow edges
+  smooth: 3, // px radius of the open and close that drop specks and fill pinholes
+  minShare: 0.002, // islands and holes smaller than this share of the photo are dropped and filled
+  maxShare: 0.9, // a photo this much masked is left as it was: the rule misfired on it
+}

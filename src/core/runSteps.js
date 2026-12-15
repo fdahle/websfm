@@ -36,8 +36,11 @@ export const FUSION_STEPS = [
   { id: 'fuse', label: step('fuse') },
 ]
 
-/** Auto Mask: the edges (a strip or the film frame), then reading and masking the text. */
-export function autoMaskSteps({ edges = 'off', text = false } = {}) {
+/**
+ * Auto Mask: the edges (a strip or the film frame), then reading and masking the text,
+ * then the colour key and the flat areas (one pass over the photos for both).
+ */
+export function autoMaskSteps({ edges = 'off', text = false, content = false } = {}) {
   return [
     ...(edges === 'frame' ? [{ id: 'edges', label: step('frames') }] : []),
     ...(edges === 'strip' ? [{ id: 'edges', label: step('strips') }] : []),
@@ -47,6 +50,7 @@ export function autoMaskSteps({ edges = 'off', text = false } = {}) {
           { id: 'mask', label: step('maskText') },
         ]
       : []),
+    ...(content ? [{ id: 'content', label: step('maskContent') }] : []),
   ]
 }
 

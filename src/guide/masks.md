@@ -27,10 +27,12 @@ model. Mask it after the sparse model instead, before **Depth Maps**, so the den
 cloud holds the object alone.
 
 ## Auto mask
-**Tools ▸ Images ▾ ▸ Auto mask…** masks the photos by rule, in two steps run in this
-order: the **Edges** (a fixed strip, or the film frame found on each scan), then the
-**Text** on the photos. Turn on one or both: on film scans the frame covers the border
-with its data strip, and Text adds what is printed or written inside the photograph.
+**Tools ▸ Images ▾ ▸ Auto mask…** masks the photos by rule, in four steps run in this
+order: the **Edges** (a fixed strip, or the film frame found on each scan), the **Text**
+on the photos, a **Colour** (a black or white background, a backdrop) and the **Flat
+areas** (sky, open water, plain snow). Turn on any of them: on film scans the frame
+covers the border with its data strip, and Text adds what is printed or written inside
+the photograph.
 **Photos** limits the run to one sensor, such as one film roll. **Run** writes the masks
 in the progress window; check them with the **Mask** toggle on the photo, or in
 **View ▸ Masks**. For film whose frame shifts between scans, **Generate background
@@ -92,10 +94,68 @@ where it was not read, such as under glare. Placed through the
 photo. It needs text found on at least three photos of a sensor. Turn it off to mask only
 what was read on each photo.
 
+## Colour key
+<!-- param: colour  default: off -->
+Masks the pixels of one colour. **Dark** takes near-black pixels (a black scanner bed, a
+dark backdrop), **Bright** near-white ones (a white bed or light box, blown-out sky),
+**Colour** those near a colour you pick (a green screen, a turntable). Check the result
+on a few photos: with **Only areas touching the photo's edge** off, a dark shadow inside
+the scene is masked too.
+
+## Colour to mask
+<!-- param: colourPick  default: #FFFFFF -->
+The colour **Colour** masks. The picker's eyedropper, where the browser has one, takes it
+from a photo on screen. Pick it from the middle of the area to mask, not its edge.
+
+## Tolerance
+<!-- param: colourTolerance  default: 15 -->
+How far from the colour a pixel may be and still be masked, in % of the brightness range
+(Dark, Bright) or of each of red, green and blue (Colour). Raise it when the mask leaves
+parts of a background that is unevenly lit; lower it when it reaches into the object.
+
+## Colour areas touching the edge
+<!-- param: colourEdge  default: on -->
+Masks only the areas that reach the photo's edge, as a background, a bed or a sky does,
+and leaves an area of the same colour inside the scene (a shadow, a dark window). Turn it
+off to mask the colour wherever it is.
+
+## Colour: grow by
+<!-- param: colourGrow  default: 10 -->
+Pixels of the photo added around each masked area, so the mask covers the soft edge
+between the background and the scene. Raise it when keypoints still appear along that
+edge.
+
+## Mask flat areas
+<!-- param: flat  default: off -->
+Masks where the photo has no texture: sky in oblique photos, open water, plain snow, a
+blank wall. Such areas give no reliable keypoints, and the few they give match wrongly on
+glare and noise. The texture is judged on the photo reduced to 2,048 px on its long side,
+so fine texture such as asphalt or gravel stays unmasked. On snow and ice it can take
+surfaces you want to keep: check a few photos.
+
+## Threshold
+<!-- param: flatThreshold  default: 2 -->
+An area counts as flat where neighbouring pixels differ by less than this, in grey levels
+(0 to 255) on average. Raise it to take more of a hazy sky or smooth snow; lower it when
+it masks parts of the scene. Film grain and image noise count as texture, so a grainy
+scan needs a higher value.
+
+## Flat areas touching the edge
+<!-- param: flatEdge  default: on -->
+Masks only the flat areas that reach the photo's edge, as sky and open water do, and
+leaves flat surfaces inside the scene (a wall, a roof, a car). Turn it off to mask every
+flat area, such as the plain snow between rock outcrops.
+
+## Flat areas: grow by
+<!-- param: flatGrow  default: 10 -->
+Pixels of the photo added around each flat area, so the mask covers the blurred border
+of a horizon or a shoreline. Raise it when keypoints still line the border.
+
 ## If a mask exists
 <!-- param: existing  default: Merge -->
-**Merge** adds the edges and the text to a photo's mask; **Replace** keeps only the new
-mask. With Replace and Text alone, a photo without text loses its mask.
+**Merge** adds what the steps mask to a photo's mask; **Replace** keeps only the new
+mask. With Replace and only Text, Colour or Flat areas on, a photo where nothing is found
+loses its mask.
 
 ## Read text
 **Tools ▸ Images ▾ ▸ Read text…** lists the text read on each photo, the lines read

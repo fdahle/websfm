@@ -116,7 +116,7 @@ test('reads the text on the photos and masks it', async ({ page, browserName }) 
     await dialog.locator('select').selectOption(scanSensor)
   }
   await openAutoMask()
-  await dialog.getByRole('button', { name: 'Off', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Off', exact: true }).first().click()
   await dialog.getByRole('checkbox', { name: 'Mask text' }).check()
   await dialog.getByRole('button', { name: 'Mask 3 photos' }).click()
   await expect(dialog).toHaveCount(0)

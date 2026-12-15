@@ -952,8 +952,10 @@ export const FIDUCIAL_SPOT_DEFAULTS = {
 }
 
 // Auto Mask (AutoMaskModal.vue; src/guide/masks.md edges / border / linked / frameInset /
-// text / textPad / textRecurring / existing): masks the edges of the photos (a fixed strip
-// or the film frame), the text on them, or both.
+// text / textPad / textRecurring / colour / colourTolerance / colourEdge / colourGrow /
+// flat / flatThreshold / flatEdge / flatGrow / existing): masks the edges of the photos (a
+// fixed strip or the film frame), the text on them, a colour, the flat areas, or any of
+// them together.
 export const AUTO_MASK_DEFAULTS = {
   // Step 1, the edges: 'off' | 'strip' (a fixed band) | 'frame' (the film frame found on
   // each scan). null: 'frame' when the project has a film sensor, else 'off'.
@@ -965,6 +967,18 @@ export const AUTO_MASK_DEFAULTS = {
   text: false, // step 2: read and mask the text on the photos
   textPad: 20, // px added around each text box
   textRecurring: true, // mask text a camera prints at the same place on every photo
+  // Step 3, a colour key: 'off' | 'dark' (near black) | 'bright' (near white) | 'pick'
+  // (near colourPick). core/maskContent.js.
+  colour: 'off',
+  colourPick: '#ffffff',
+  colourTolerance: 15, // % of the brightness range (dark, bright) or per channel (pick)
+  colourEdge: true, // only the areas that touch the photo's edge
+  colourGrow: 10, // px the masked areas are grown by
+  // Step 4, the flat areas: where the photo has no texture (sky, open water, plain snow).
+  flat: false,
+  flatThreshold: 2, // grey levels: the mean step between neighbouring pixels below which an area is flat
+  flatEdge: true, // only the areas that touch the photo's edge
+  flatGrow: 10, // px the masked areas are grown by
 }
 
 // Masks ▸ Import folder (MaskManagerModal.vue; src/guide/masks.md importExisting):
