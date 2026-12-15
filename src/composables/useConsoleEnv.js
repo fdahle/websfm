@@ -75,6 +75,9 @@ export function useConsoleEnv({ dispatch, commandState, workflowRunner, matchSta
       enable: ([list]) => imagesStore.setImagesEnabled(ids(list), true) || 'Already enabled',
       disable: ([list]) => imagesStore.setImagesEnabled(ids(list), false) || 'Already disabled',
     },
+    mask: {
+      clear: ([list]) => (imagesStore.clearMasks(ids(list)) ? undefined : 'None of these photos has a mask'),
+    },
     group: {
       create: ([name, list]) => void imagesStore.createImageGroup({ name, imageIds: ids(list) }),
       rename: ([g, name]) => void imagesStore.renameImageGroup(g.id, name),

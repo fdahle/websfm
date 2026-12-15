@@ -64,6 +64,14 @@ export const EDITS = [
     },
   },
   {
+    noun: 'mask',
+    list: 'images',
+    needs: ['images'],
+    actions: {
+      clear: { args: ['items'], help: "Clear photos' masks: the rules, files and painting by hand" },
+    },
+  },
+  {
     noun: 'group',
     list: 'groups',
     needs: ['images'],

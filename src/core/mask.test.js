@@ -11,6 +11,8 @@ import {
   scaleBorderSides,
   upsampleLookupNearest,
   unionMaskPixels,
+  paintLayerPixels,
+  composeMaskPixels,
   MASK_LARGE_LONG_SIDE,
 } from './mask.js'
 
@@ -338,5 +340,57 @@ describe('paintPolygonsExclude', () => {
     expect(at(3, 3)).toBe(false)
     expect(at(17, 10)).toBe(true)
     expect(at(18, 10)).toBe(false)
+  })
+})
+
+describe('mask layers (base, painted layer, the mask they make)', () => {
+  const R = [255, 0, 0, 255]
+  const O = [0, 0, 0, 0]
+  const masked = (d) => Array.from({ length: d.length / 4 }, (_, i) => d[i * 4 + 3] > 127)
+
+  it('paints out what the mask adds and paints in what it takes from the base', () => {
+    const base = rgba([R, R, O, O])
+    const mask = rgba([R, O, R, O])
+    const out = new Uint8Array(16)
+    expect(paintLayerPixels(mask, base, out)).toEqual({ out: 1, in: 1 })
+    // pixel 1: kept by hand (green); pixel 2: masked by hand (red); 0 and 3: nothing
+    expect(Array.from(out.slice(4, 8))).toEqual([0, 255, 0, 255])
+    expect(Array.from(out.slice(8, 12))).toEqual([255, 0, 0, 255])
+    expect(out[3]).toBe(0)
+    expect(out[15]).toBe(0)
+  })
+
+  it('composing the base with the layer painted on it gives back the painted mask', () => {
+    // Random masks: the round trip is the property the editor relies on.
+    let seed = 7
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 1
+    for (let trial = 0; trial < 20; trial++) {
+      const n = 64
+      const pick = () => rgba(Array.from({ length: n }, () => (rnd() < 0.4 ? R : O)))
+      const base = trial % 5 === 0 ? null : pick()
+      const mask = pick()
+      const paint = new Uint8Array(n * 4)
+      paintLayerPixels(mask, base, paint)
+      const composed = base ? Uint8Array.from(base) : new Uint8Array(n * 4)
+      composeMaskPixels(composed, paint)
+      expect(masked(composed)).toEqual(masked(mask))
+    }
+  })
+
+  it('keeps the painting when the base changes underneath it', () => {
+    // Painted out at 0, painted in at 1; a new base masks 1 and 3.
+    const paint = rgba([R, [0, 255, 0, 255], O, O])
+    const next = rgba([O, R, O, R])
+    expect(composeMaskPixels(next, paint)).toBe(2)
+    expect(masked(next)).toEqual([true, false, false, true])
+  })
+
+  it('no painted layer leaves the base as it is; no base is the painting alone', () => {
+    const base = rgba([R, O])
+    expect(composeMaskPixels(base, null)).toBe(1)
+    expect(masked(base)).toEqual([true, false])
+    const none = new Uint8Array(8)
+    expect(composeMaskPixels(none, rgba([O, R]))).toBe(1)
+    expect(masked(none)).toEqual([false, true])
   })
 })

@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { useImagesStore } from '../stores/useImagesStore.js'
 import { useLog } from './useLog.js'
+import { storeMaskTarget } from './maskTarget.js'
 import { cancelRun, contentMaskPhoto, POOL_SIZE } from '../workers/computeClient.js'
 import { maskFromSource } from '../utils/maskCanvas.js'
 import { computeSourceOf } from '../utils/image.js'
@@ -11,7 +12,7 @@ import { pluralize } from '../core/textFormat.js'
 
 const pct = (x) => `${(x * 100).toFixed(1)} %`
 
-// Auto Mask ▸ Colour and Flat areas (useAutoMaskRun.js): each photo is judged in the
+// Masks ▸ Colour and Flat areas (useAutoMaskRun.js): each photo is judged in the
 // workers (core/maskContent.js, one photo per worker), and the reduced mask that comes
 // back is scaled up to the photo and merged with or replaces its mask. A photo the rules
 // would mask almost whole is left as it was: the rule misfired on it.
@@ -28,7 +29,10 @@ export function useContentMask() {
    * found). `onProgress(done, total)`: after each photo.
    * → `{ masked, cleared, skipped, failed }` or `{ cancelled }`.
    */
-  async function maskContent(images, { colour, flat, existing, onProgress = null }) {
+  async function maskContent(
+    images,
+    { colour, flat, existing, onProgress = null, target = storeMaskTarget(imagesStore) },
+  ) {
     if (busy.value || !images.length || (!colour && !flat)) return null
     busy.value = true
     cancelled = false
@@ -49,7 +53,7 @@ export function useContentMask() {
             (flat.edgeOnly ? ', areas touching the edge' : ''),
       ].filter(Boolean)
       log(
-        `Auto Mask ▸ Colour and flat areas: ${pluralize(images.length, 'photo')} on ` +
+        `Masks ▸ Colour and flat areas: ${pluralize(images.length, 'photo')} on ` +
           `${pluralize(workers, 'worker')}, ${rules.join('; ')}, judged at ` +
           `${CONTENT_MASK_TUNING.maxDim.toLocaleString('en')} px on the long side`,
         'info',
@@ -71,15 +75,15 @@ export function useContentMask() {
               'Images',
             )
           } else if (!r.share) {
-            if (!merge && img.mask) {
-              imagesStore.updateMask(img.id, null)
+            if (!merge && target.baseOf(img)) {
+              target.write(img, null)
               cleared++
             }
             log(`${img.name}: nothing to mask`, 'debug', 'Images')
           } else {
-            const base = merge && img.mask ? img.mask.blob : null
+            const base = merge ? target.baseOf(img) : null
             const source = { width: r.width, height: r.height, rgba: coarseMaskRgba(r.mask, r.width, r.height) }
-            imagesStore.updateMask(img.id, await maskFromSource(source, img.meta.width, img.meta.height, { base }))
+            target.write(img, await maskFromSource(source, img.meta.width, img.meta.height, { base }))
             masked++
             log(`${img.name}: ${parts.filter(Boolean).join(', ')} masked`, 'debug', 'Images')
           }
@@ -91,15 +95,15 @@ export function useContentMask() {
         onProgress?.(++done, images.length)
       })
       if (cancelled) {
-        log('Auto Mask ▸ Colour and flat areas cancelled; the photos masked so far keep their masks', 'info', 'Images')
+        log('Masks ▸ Colour and flat areas cancelled; the photos masked so far keep their masks', 'info', 'Images')
         return { cancelled: true }
       }
       log(
-        `Auto Mask ▸ Colour and flat areas: ${pluralize(masked, 'photo')} masked` +
+        `Masks ▸ Colour and flat areas: ${pluralize(masked, 'photo')} masked` +
           (cleared ? `, ${cleared} masks cleared (nothing found)` : '') +
           (skipped ? `, ${skipped} skipped` : '') +
           (failed ? `, ${failed} failed` : ''),
-        skipped || failed ? 'warn' : 'success',
+        skipped || failed ? 'warn' : 'info',
         'Images',
       )
       return { masked, cleared, skipped, failed }
@@ -111,7 +115,7 @@ export function useContentMask() {
   function cancel() {
     if (!busy.value) return
     cancelled = true
-    cancelRun('Auto Mask cancelled')
+    cancelRun('Masks cancelled')
   }
 
   return { maskContent, cancel, busy }

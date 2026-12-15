@@ -249,7 +249,7 @@ describe('useMaskEditor: commits and persistence', () => {
     decodes.shift()()
     await flush()
     m.clearMask()
-    expect(emitted).toEqual([{ name: 'update-mask', blob: null, persist: true }])
+    expect(emitted).toEqual([{ name: 'clear-mask', blob: undefined, persist: undefined }])
     expect(m.canUndo.value).toBe(true)
   })
 })

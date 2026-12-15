@@ -4,6 +4,7 @@ import { useSensorsStore } from '../stores/useSensorsStore.js'
 import { useModelsStore } from '../stores/useModelsStore.js'
 import { useComputeSettings } from './useComputeSettings.js'
 import { useLog } from './useLog.js'
+import { storeMaskTarget } from './maskTarget.js'
 import { cancelRun } from '../workers/computeClient.js'
 import { buildPolygonMask } from '../utils/maskCanvas.js'
 import { storedToLines, sharedCoords, textMaskPlan, MAX_TEXT_SHARE } from '../core/ocr/textRun.js'
@@ -12,8 +13,8 @@ import { scanOrientations } from '../core/sfm/fiducialOrientation.js'
 
 export const OCR_MODEL_IDS = ['ppocr_det', 'ppocr_rec_en']
 
-// Auto Mask ▸ Text (useAutoMaskRun.js) and Read text (ReadTextModal.vue): read the text
-// on the photos (once per photo, images/photoText.js); Auto Mask then masks what
+// Masks ▸ Text (useAutoMaskRun.js) and Read text (ReadTextModal.vue): read the text
+// on the photos (once per photo, images/photoText.js); Masks then masks what
 // core/ocr/textRun.js textMaskPlan says: sure
 // text where it was found, and with `recurring` the text a camera prints at the same
 // place on its frames, on every frame of that camera. The photos of one run form the
@@ -83,7 +84,10 @@ export function useTextMask() {
    * Resolves `{ masked, cleared, skipped, failed }`, or `{ declined }` when the models
    * were not downloaded, or `{ cancelled }`.
    */
-  async function maskText(images, { padPx, recurring, existing, onProgress: hear = null }) {
+  async function maskText(
+    images,
+    { padPx, recurring, existing, onProgress: hear = null, target = storeMaskTarget(imagesStore) },
+  ) {
     if (busy.value || !images.length) return null
     busy.value = true
     cancelled = false
@@ -134,13 +138,13 @@ export function useTextMask() {
             'Images',
           )
         } else if (!p.polygons.length) {
-          if (!merge && f.img.mask) {
-            imagesStore.updateMask(f.id, null)
+          if (!merge && target.baseOf(f.img)) {
+            target.write(f.img, null)
             cleared++
           }
         } else {
-          const base = merge && f.img.mask ? f.img.mask.blob : null
-          imagesStore.updateMask(f.id, await buildPolygonMask(f.natW, f.natH, p.polygons, base))
+          const base = merge ? target.baseOf(f.img) : null
+          target.write(f.img, await buildPolygonMask(f.natW, f.natH, p.polygons, base))
           masked++
           regions += p.polygons.length
           spread += p.recurring
@@ -148,12 +152,12 @@ export function useTextMask() {
         setProgress({ phase: 'mask', done: k + 1, total: frames.length })
       }
       log(
-        `Auto Mask ▸ Text: ${pluralize(masked, 'photo')} masked, ${pluralize(regions, 'text region')}` +
+        `Masks ▸ Text: ${pluralize(masked, 'photo')} masked, ${pluralize(regions, 'text region')}` +
           (recurring ? ` (${spread} from text recurring on a camera's photos)` : '') +
           (cleared ? `, ${cleared} masks cleared (no text)` : '') +
           (skipped ? `, ${skipped} skipped` : '') +
           (failed ? `, ${failed} not read` : ''),
-        skipped || failed ? 'warn' : 'success',
+        skipped || failed ? 'warn' : 'info',
         'Images',
       )
       return { masked, cleared, skipped, failed }
@@ -167,7 +171,7 @@ export function useTextMask() {
   function cancel() {
     if (!busy.value) return
     cancelled = true
-    cancelRun('Auto Mask cancelled')
+    cancelRun('Masks cancelled')
   }
 
   return { maskText, readText, cancel, busy, progress }

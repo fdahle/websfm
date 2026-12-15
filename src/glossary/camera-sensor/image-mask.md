@@ -32,13 +32,14 @@ results that already exist, so rerun detection, or the dense stages, afterwards.
 **Making masks.** In the image viewer, paint with a brush, erase, draw rectangles, or
 use **Smart Select**: click an object and a segmentation model (SAM2) outlines it,
 then mask the outline or keep only it and mask the rest.
-An image file can be imported as a mask: with transparency, its opaque or bright
-pixels become excluded; without (a JPEG, a black-and-white PNG), its black pixels do,
-as in Metashape and COLMAP.
-The **Mask Manager** applies one mask to every image of the same size at once, for an
-obstruction fixed in the camera's view. **Auto Mask** masks by rule: a fixed border or
-the film frame found on each scan, the text printed on the photos, a colour (a black or
-white background), and the flat areas without texture (sky, open water, plain snow).
+**Masks…** makes masks for many images at once, by rule (a fixed border or the film
+frame found on each scan, the text printed on the photos, a colour such as a black or
+white background, the flat areas without texture such as sky, open water or plain snow)
+or from image files: one file for every image, for an obstruction fixed in the camera's
+view, or one per image paired by name. With transparency, a file's opaque or bright
+pixels become excluded; without (a JPEG, a black-and-white PNG), its black pixels do, as
+in Metashape and COLMAP. What is painted by hand is kept apart from what rules and files
+made, and stays on top when they run again.
 Fiducial detection can also mask the scanner background outside the detected film frame. A mask is two-dimensional and belongs to
 one image; to limit the dense stages to a part of the scene in 3D, use a
 [Region](guide:model-tools) instead.

@@ -13,6 +13,7 @@ export default {
   },
   clipboard: 'Clipboard unavailable',
   qualityFailed: 'Scoring image quality failed',
+  maskImportFailed: 'Importing the masks failed',
   reflectanceFailed: 'Reflectance map failed',
   added: 'Added "{name}"',
   addedBands: 'Style bands… in its menu under Reference Data shows any band, a composite or an index such as NDVI.',

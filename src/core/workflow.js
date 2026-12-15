@@ -92,7 +92,7 @@ const PRESETS = ['low', 'medium', 'high', 'custom']
 // equal the existing ribbon/console dispatch IDs so interactive blocks never invent a
 // second command vocabulary.
 export const WORKFLOW_BLOCKS = [
-  interactive('auto-mask', 'Auto Mask', 'Preparation', ['images']),
+  interactive('auto-mask', 'Masks', 'Preparation', ['images']),
   interactive('detect-fiducials', 'Detect Fiducials', 'Preparation', ['images']),
   interactive('calibrate-fiducials', 'Calibrate Fiducials', 'Preparation'),
   interactive('footprints-from-poses', 'Footprints from Poses', 'Preparation'),

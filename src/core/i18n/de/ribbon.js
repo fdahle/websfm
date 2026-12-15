@@ -149,7 +149,7 @@ export default {
     'open-image-table': { label: 'Bilder', tip: 'EXIF, Kamera und Pose jedes Fotos, wie gelesen und wie geschätzt' },
     'open-mask-manager': {
       label: 'Masken',
-      tip: 'Die Maske jedes Fotos; Masken einzeln oder einen ganzen Ordner importieren',
+      tip: 'Die Maske jedes Fotos zum Ansehen: welche Fotos maskiert sind, nach Regeln oder Dateien und von Hand',
     },
     'open-sensor-table': {
       label: 'Sensoren',
@@ -273,8 +273,8 @@ export default {
       blurb: 'Die Fotos abschalten, die ein dichter Block für die Tiefenkarten nicht braucht',
     },
     'auto-mask': {
-      label: 'Auto-Maske…',
-      blurb: 'Einen Randstreifen oder den Text auf jedem Bild maskieren (Filmränder, Datenstreifen)',
+      label: 'Masken…',
+      blurb: 'Die Fotos nach Regeln (Ränder, Text, eine Farbe, Flächen ohne Struktur) oder aus Maskendateien maskieren',
     },
     'read-text': {
       label: 'Text lesen…',

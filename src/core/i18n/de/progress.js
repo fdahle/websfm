@@ -21,6 +21,7 @@ export default {
   alreadyCancelling: 'Wird bereits abgebrochen',
   cancelling: 'Wird abgebrochen…',
   label: {
+    importingMasks: 'Maskendateien werden importiert…',
     copyingAtlas: 'Fotopixel werden in den Atlas kopiert…',
     seedRetry: 'Neuer Startversuch {n, number}: {label}',
     secondary: 'Nebenmodell {n, number}: {label}',
@@ -157,6 +158,7 @@ export default {
     clip: 'Raster wird zugeschnitten',
     exporting: 'Export',
     imageQuality: 'Bildqualität wird bewertet',
+    maskImport: 'Masken werden importiert',
     reflectance: 'Reflexionskarte wird erzeugt',
     coregister: 'DEM wird koregistriert',
     importProject: 'Projekt wird importiert',

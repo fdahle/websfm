@@ -23,7 +23,7 @@ const props = defineProps({
   smartHasPreview: { type: Boolean, default: false },
   smartNotAdded: { type: String, default: null },
   // False on a very large scan (only its reduced copy is shown): the painting tools
-  // are off; invert / import / clear / undo still work.
+  // are off; invert / clear / undo still work.
   paintable: { type: Boolean, default: true },
 })
 
@@ -34,7 +34,7 @@ const emit = defineEmits([
   'invert',
   'undo',
   'redo',
-  'import',
+  'open-masks',
   'clear',
   'close',
   'smart-commit',
@@ -156,8 +156,8 @@ function pickTool(id) {
       <button class="mt-btn" :title="t('mask.invert', { key: keyLabel('mask.invert') })" @click="emit('invert')">
         <Icon name="invert" class="mt-icon" />
       </button>
-      <button class="mt-btn" :title="t('mask.import')" @click="emit('import')">
-        <Icon name="download" class="mt-icon" />
+      <button class="mt-btn" :title="t('mask.openMasks')" @click="emit('open-masks')">
+        <Icon name="mask" class="mt-icon" />
       </button>
       <button
         class="mt-btn danger"

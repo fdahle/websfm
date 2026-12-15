@@ -29,6 +29,16 @@ export const useModalsStore = defineStore('modals', () => {
   const poseTableOpen = ref(false)
   const maskManagerOpen = ref(false)
   const autoMaskOpen = ref(false)
+  // The photos Masks… opened on, from a sidebar selection or the mask toolbar:
+  // { imageIds, scope: 'selected' | 'front' }; null ⇒ the dialog's own choice.
+  const maskDialogScope = ref(null)
+  function openMaskDialog(scope = null) {
+    maskDialogScope.value = scope?.imageIds?.length ? { imageIds: [...scope.imageIds], scope: scope.scope } : null
+    autoMaskOpen.value = true
+  }
+  watch(autoMaskOpen, (open) => {
+    if (!open) maskDialogScope.value = null
+  })
   const readTextOpen = ref(false)
   const sensorTableOpen = ref(false)
   // Sidebar ▸ Sensors ▸ Split camera group…: the sensor it opened on, or null.
@@ -163,6 +173,8 @@ export const useModalsStore = defineStore('modals', () => {
     poseTableOpen,
     maskManagerOpen,
     autoMaskOpen,
+    maskDialogScope,
+    openMaskDialog,
     readTextOpen,
     sensorTableOpen,
     splitSensorId,

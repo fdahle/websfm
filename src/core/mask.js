@@ -111,6 +111,81 @@ export function invertMaskPixels(data) {
   return excluded
 }
 
+// ── Layers ────────────────────────────────────────────────────────────────────
+// A photo's mask is two layers and the mask they make:
+//   • the base: what rules (Masks ▸ Rules) and mask files made, in the exclude
+//     convention above;
+//   • the painted layer: the hand edits on top of it, a PNG of its own where an
+//     opaque red pixel (255,0,0) was painted out by hand and an opaque green one
+//     (0,255,0) was painted back in (kept), transparent where the hand did nothing.
+// The mask the pipeline reads is (base ∪ painted out) ∖ painted in. Rules or files run
+// again replace or add to the base, and the painting stays on top. The editor paints
+// the mask itself; the painted layer is what differs from the base (paintLayerPixels).
+
+const PAINT_OUT = 1
+const PAINT_IN = 2
+
+// What a painted-layer pixel says: 0 nothing, PAINT_OUT or PAINT_IN.
+function paintAt(paint, i) {
+  if (paint[i + 3] <= 127) return 0
+  return paint[i + 1] > paint[i] ? PAINT_IN : PAINT_OUT
+}
+
+/**
+ * The painted layer that turns `base` into `mask` (both normalized RGBA of one size;
+ * `base` null for none), into `out` (same length; may be `mask` itself). A pixel masked
+ * in `mask` and not in `base` is painted out, one masked in `base` and not in `mask`
+ * painted in. → { out: count painted out, in: count painted in }.
+ */
+export function paintLayerPixels(mask, base, out = new Uint8ClampedArray(mask.length)) {
+  let nOut = 0
+  let nIn = 0
+  for (let i = 0; i < mask.length; i += 4) {
+    const m = mask[i + 3] > 127
+    const b = !!base && base[i + 3] > 127
+    if (m && !b) {
+      out[i] = 255
+      out[i + 1] = 0
+      out[i + 2] = 0
+      out[i + 3] = 255
+      nOut++
+    } else if (b && !m) {
+      out[i] = 0
+      out[i + 1] = 255
+      out[i + 2] = 0
+      out[i + 3] = 255
+      nIn++
+    } else {
+      out[i] = 0
+      out[i + 1] = 0
+      out[i + 2] = 0
+      out[i + 3] = 0
+    }
+  }
+  return { out: nOut, in: nIn }
+}
+
+/**
+ * The mask a base and a painted layer make, into `data` (the base's normalized RGBA, or
+ * a zeroed buffer for no base), in place: painted out → excluded, painted in → kept.
+ * `paint` null leaves the base as it is. → the number of excluded pixels.
+ */
+export function composeMaskPixels(data, paint) {
+  let excluded = 0
+  for (let i = 0; i < data.length; i += 4) {
+    const p = paint ? paintAt(paint, i) : 0
+    const on = p === PAINT_OUT || (p !== PAINT_IN && data[i + 3] > 127)
+    if (on) {
+      data[i] = 255
+      data[i + 1] = 0
+      data[i + 2] = 0
+      data[i + 3] = 255
+      excluded++
+    } else data[i + 3] = 0
+  }
+  return excluded
+}
+
 // Paint the outer border of an RGBA buffer to the red-exclude convention. `sides`
 // gives the per-edge margin in pixels (top/right/bottom/left, default 0). Margins
 // are clamped to half the corresponding dimension, so a side ≥ w/2 (or h/2) simply
@@ -136,7 +211,7 @@ export function paintBorderExclude(data, w, h, { top = 0, right = 0, bottom = 0,
 }
 
 // Paint convex polygons (native px, scaled by the stored mask's `scale`) excluded
-// into RGBA `data` of a w×h mask: every pixel whose centre lies inside one. Auto Mask ▸
+// into RGBA `data` of a w×h mask: every pixel whose centre lies inside one. Masks ▸
 // Text draws its text boxes with it (core/ocr/textMask.js gives them padded).
 export function paintPolygonsExclude(data, w, h, polygons, scale = 1) {
   for (const poly of polygons) {

@@ -2,8 +2,9 @@ import { rgbaToGray } from '../../core/sfm/geometry.js'
 import { detectFrameMargins } from '../../core/maskFrame.js'
 import { contentMask } from '../../core/maskContent.js'
 import { CONTENT_MASK_TUNING, FRAME_MASK_TUNING } from '../../core/tuning.js'
+import { composeMaskLayers, paintLayerFromMask } from '../../utils/maskCanvas.js'
 
-// Auto Mask's pixel rules, one photo per call (core/maskFrame.js, core/maskContent.js):
+// Masks' pixel rules, one photo per call (core/maskFrame.js, core/maskContent.js):
 // the photo is read reduced (a large scan's pyramid level) and the result comes back in
 // that raster's px with its scale, so the caller can make a group's frames consistent
 // before scaling, or scale a content mask up to the photo.
@@ -31,5 +32,14 @@ export function makeMaskOps({ rasterize }) {
     }
   }
 
-  return { detectPhotoFrame, contentMaskPhoto }
+  // A photo's mask layers (core/mask.js ▸ Layers): the painted layer from the mask the
+  // editor painted and the base under it, and the mask a base and a painted layer make.
+  async function maskPaintLayer([mask, base]) {
+    return { result: await paintLayerFromMask(mask, base) }
+  }
+  async function maskCompose([base, paint]) {
+    return { result: await composeMaskLayers(base, paint) }
+  }
+
+  return { detectPhotoFrame, contentMaskPhoto, maskPaintLayer, maskCompose }
 }

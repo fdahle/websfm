@@ -115,10 +115,11 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
   }
 
   // Open an image from the Mask Manager and drop straight into mask-edit mode.
+  // View ▸ Masks ▸ Open: the photo in its tab, its mask shown.
   function editMask(id) {
     maskManagerOpen.value = false
     openImageTab(id)
-    patchImageView({ showDepth: false, maskEdit: true, gcpEdit: false })
+    patchImageView({ showDepth: false, showMask: true })
   }
   function onDepthMapsRun(settings) {
     depthMapsOpen.value = false
@@ -186,11 +187,33 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
 
   // Image quality: scoring runs behind the shared progress bar; the dialog stays open
   // underneath and fills in as the scores land.
-  // Auto Mask (Tools ▸ Images ▾): the edges, then the text, in the progress window.
-  const { runAutoMask } = useAutoMaskRun(exportProgress)
+  // Masks… (Tools ▸ Images ▾): the rules (the edges, the text, colour, flat areas) or
+  // mask files, in the progress window; the dialog's preview runs the rules on one photo.
+  const { runAutoMask, previewAutoMask, cancelPreview: cancelMaskPreview } = useAutoMaskRun(exportProgress)
   async function onAutoMaskRun(req) {
     autoMaskOpen.value = false
     await runAutoMask(req)
+  }
+  // req: { files, pairing: 'name' | 'all', imageIds, existing }
+  async function onMaskFilesImport(req) {
+    autoMaskOpen.value = false
+    const total = req.pairing === 'all' ? req.imageIds.length : req.files.length
+    exportProgress.open(msg('progress.title.maskImport'), total, null, { unit: 'photos' })
+    let ok = false
+    try {
+      await imagesStore.importMaskFiles(req.files, {
+        existing: req.existing,
+        imageIds: req.imageIds,
+        pairing: req.pairing,
+        onProgress: (d, n) => exportProgress.report(d, n, msg('progress.label.importingMasks')),
+      })
+      ok = true
+    } catch (err) {
+      log(`Importing the masks failed: ${err?.message ?? err}`, 'error', 'Images')
+      showToast(msg('toast.maskImportFailed'), { detail: txError(err), kind: 'error', ms: 6000 })
+    } finally {
+      await exportProgress.close(ok)
+    }
   }
 
   async function onImageQualityEstimate(ids) {
@@ -439,6 +462,9 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
     onEditSelection,
     onOptimizeCamerasRun,
     onAutoMaskRun,
+    onMaskFilesImport,
+    previewAutoMask,
+    cancelMaskPreview,
     onImageQualityEstimate,
     onImageQualityGroup,
     onImageQualityRemove,

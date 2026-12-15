@@ -1,4 +1,4 @@
-// Planning an Auto Mask ▸ Text run (composables/useTextMask.js): how many workers read
+// Planning an Masks ▸ Text run (composables/useTextMask.js): how many workers read
 // at once, what of a photo's text is kept on its record, the coordinates a camera's
 // frames share, and the regions masked on each photo. Pure.
 

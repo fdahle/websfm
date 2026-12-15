@@ -22,11 +22,11 @@ export const EXPERIMENTAL = {
     unchecked: 'reflectance against a held-out calibration panel on a real flight',
   },
   textMask: {
-    feature: 'Auto mask ▸ Text',
+    feature: 'Masks ▸ Text',
     unchecked: 'whether masking the text improves the tie points and cameras of a real film block',
   },
   contentMask: {
-    feature: 'Auto mask ▸ Colour and Flat areas',
+    feature: 'Masks ▸ Colour and Flat areas',
     unchecked: 'whether masking the sky, water or snow improves the cameras and the dense cloud of a real block',
   },
   targetTags: {

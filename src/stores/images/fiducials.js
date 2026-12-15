@@ -50,6 +50,7 @@ export function createImageFiducials({
   log,
   save,
   updateMask,
+  maskBaseOf = (img) => img.mask?.blob ?? null,
   whenComputeReady,
   addImages = null,
   removeImage = null,
@@ -389,12 +390,7 @@ export function createImageFiducials({
           }
           maskBlobs.set(
             img.id,
-            await buildBorderMask(
-              row.out.natW,
-              row.out.natH,
-              sides,
-              settings.overwrite ? null : (img.mask?.blob ?? null),
-            ),
+            await buildBorderMask(row.out.natW, row.out.natH, sides, settings.overwrite ? null : maskBaseOf(img)),
           )
         } catch (err) {
           log(`${img.name}: frame mask failed: ${err.message}`, 'warn', 'Fiducials')

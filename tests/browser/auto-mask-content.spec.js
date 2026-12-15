@@ -89,7 +89,7 @@ test('masks a black bed and a flat sky, not a dark blob or the ground', async ({
     const { useModalsStore } = await import('/src/stores/useModalsStore.js')
     useModalsStore().autoMaskOpen = true
   })
-  await dialog.locator('select').selectOption(sensor)
+  await dialog.locator('select').selectOption(`sensor:${sensor}`)
   await dialog.getByRole('button', { name: 'Off', exact: true }).first().click()
   await dialog.getByRole('button', { name: 'Dark', exact: true }).click()
   await expect(dialog).toContainText('Masks the near-black pixels of 2 photos')

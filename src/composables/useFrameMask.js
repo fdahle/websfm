@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { useImagesStore } from '../stores/useImagesStore.js'
 import { useLog } from './useLog.js'
+import { storeMaskTarget } from './maskTarget.js'
 import { cancelRun, detectPhotoFrame, POOL_SIZE } from '../workers/computeClient.js'
 import { buildBorderMask } from '../utils/maskCanvas.js'
 import { computeSourceOf } from '../utils/image.js'
@@ -8,7 +9,7 @@ import { mapConcurrent } from '../utils/concurrency.js'
 import { consistentMargins, nativeFrameMargins } from '../core/maskFrame.js'
 import { pluralize } from '../core/textFormat.js'
 
-// Auto Mask ▸ Film frame (useAutoMaskRun.js): find the film frame on each scan
+// Masks ▸ Film frame (useAutoMaskRun.js): find the film frame on each scan
 // (core/maskFrame.js, in the workers, one scan per worker), make the frames of a group
 // of same-size scans consistent (a side far off the group's takes its median), and mask
 // outside them, grown by the inset.
@@ -20,12 +21,12 @@ export function useFrameMask() {
   let cancelled = false
 
   /**
-   * Mask outside the frame on `groups` (Auto Mask's size groups: `{ w, h, images }`).
+   * Mask outside the frame on `groups` (Masks' size groups: `{ w, h, images }`).
    * `insetPct`: % of the long side added inside the frame. `existing`: 'merge' | 'replace'.
    * `onProgress(done, total)`: after each scan is searched.
    * → `{ masked, none, replaced, failed }` or `{ cancelled }`.
    */
-  async function maskFrame(groups, { insetPct, existing, onProgress = null }) {
+  async function maskFrame(groups, { insetPct, existing, onProgress = null, target = storeMaskTarget(imagesStore) }) {
     const sized = groups.filter((g) => g.w && g.h && g.images.length)
     const total = sized.reduce((n, g) => n + g.images.length, 0)
     if (busy.value || !total) return null
@@ -40,7 +41,7 @@ export function useFrameMask() {
       failed = 0
     try {
       const workers = Math.max(1, Math.min(POOL_SIZE, total))
-      log(`Auto Mask ▸ Frame: ${pluralize(total, 'photo')} on ${pluralize(workers, 'worker')}`, 'info', 'Images')
+      log(`Masks ▸ Frame: ${pluralize(total, 'photo')} on ${pluralize(workers, 'worker')}`, 'info', 'Images')
       const raw = new Map()
       await mapConcurrent(
         sized.flatMap((g) => g.images),
@@ -60,7 +61,7 @@ export function useFrameMask() {
         },
       )
       if (cancelled) {
-        log('Auto Mask ▸ Frame cancelled; no mask was written', 'info', 'Images')
+        log('Masks ▸ Frame cancelled; no mask was written', 'info', 'Images')
         return { cancelled: true }
       }
       for (const g of sized) {
@@ -89,17 +90,17 @@ export function useFrameMask() {
             'debug',
             'Images',
           )
-          const base = merge && img.mask ? img.mask.blob : null
-          imagesStore.updateMask(img.id, await buildBorderMask(r.natW, r.natH, m, base))
+          const base = merge ? target.baseOf(img) : null
+          target.write(img, await buildBorderMask(r.natW, r.natH, m, base))
           masked++
         }
       }
       log(
-        `Auto Mask ▸ Frame: ${pluralize(masked, 'photo')} masked` +
+        `Masks ▸ Frame: ${pluralize(masked, 'photo')} masked` +
           (replaced ? `, ${replaced} with a side from the group's median` : '') +
           (none ? `, ${none} without a frame` : '') +
           (failed ? `, ${failed} failed` : ''),
-        none || failed ? 'warn' : 'success',
+        none || failed ? 'warn' : 'info',
         'Images',
       )
       return { masked, none, replaced, failed }
@@ -112,7 +113,7 @@ export function useFrameMask() {
   function cancel() {
     if (!busy.value) return
     cancelled = true
-    cancelRun('Auto Mask cancelled')
+    cancelRun('Masks cancelled')
   }
 
   return { maskFrame, cancel, busy, progress }

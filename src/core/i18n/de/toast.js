@@ -11,6 +11,7 @@ export default {
   },
   clipboard: 'Zwischenablage nicht verfügbar',
   qualityFailed: 'Bewertung der Bildqualität fehlgeschlagen',
+  maskImportFailed: 'Import der Masken fehlgeschlagen',
   reflectanceFailed: 'Reflektanzkarte fehlgeschlagen',
   added: '„{name}“ hinzugefügt',
   addedBands:

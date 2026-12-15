@@ -1,4 +1,4 @@
-// Auto Mask ▸ Colour and Flat areas: masks from what a photo shows. A colour key masks
+// Masks ▸ Colour and Flat areas: masks from what a photo shows. A colour key masks
 // the pixels near one colour or past a brightness cut (a black or white scanner bed,
 // blown-out highlights, a backdrop); the flat-area rule masks where the photo has no
 // texture (sky in an oblique, open water, plain snow), which gives no stable keypoints
@@ -234,7 +234,7 @@ const shareOf = (m) => {
 }
 
 /**
- * Auto Mask's content rules on one reduced photo (`rgba`, w×h; `scale`: raster px per
+ * Masks' content rules on one reduced photo (`rgba`, w×h; `scale`: raster px per
  * native px, to turn the native growth into raster px).
  *   colour: null | { mode: 'dark' | 'bright' | 'pick', colour: '#rrggbb', tolerance (%),
  *                    edgeOnly, grow (native px) }

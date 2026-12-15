@@ -100,7 +100,7 @@ export const MODELS = {
     source: 'onnx-community/sam2-hiera-tiny onnx/prompt_encoder_mask_decoder.onnx (value_info stripped)',
   },
   // PaddleOCR's PP-OCRv5 mobile models, converted by scripts/models/export-ppocr.py
-  // (core/ocr/: Auto Mask ▸ Text, Read text).
+  // (core/ocr/: Masks ▸ Text, Read text).
   ppocr_det: {
     file: 'ppocr_det.onnx',
     label: 'PP-OCR text detector',

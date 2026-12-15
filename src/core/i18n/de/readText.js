@@ -4,7 +4,7 @@ export default {
   intro:
     'Findet und liest den Text auf jedem Foto mit PaddleOCR (13 MB, einmal heruntergeladen): Bildnummern, ' +
     'Datenleisten, Datenkarten. Brennweite und Datum, die auf den Fotos einer Kamera stehen, werden daraus ' +
-    'gelesen; die Regel Text in <strong>Werkzeuge ▸ Bilder ▾ ▸ Auto-Maske…</strong> maskiert den Text.',
+    'gelesen; die Regel Text in <strong>Werkzeuge ▸ Bilder ▾ ▸ Masken…</strong> maskiert den Text.',
   read: '{n, plural, one {# Foto lesen} other {# Fotos lesen}}',
   readAgain: 'Alle neu lesen',
   cancel: 'Abbrechen',

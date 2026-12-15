@@ -15,6 +15,10 @@ export const FIDUCIAL_FAMILIES = ['generic', 'right-angle', 'cut-45', 'frame']
 export const FIDUCIAL_POSITIONS = ['corners', 'sides', 'corners+sides']
 export const FIDUCIAL_POLARITIES = ['auto', 'dark', 'light']
 
+// Masks ▸ Rules: the edge methods and colour keys (AutoMaskModal.vue).
+export const MASK_EDGES = ['off', 'strip', 'frame']
+export const MASK_COLOURS = ['off', 'dark', 'bright', 'pick']
+
 // The dialogs without a workflow block: { op: { key: [option] } }, as their selects offer them.
 const OWN_CHOICES = {
   'contours': { format: ['none', 'geojson', 'dxf'] }, // ContoursModal.vue
@@ -22,6 +26,7 @@ const OWN_CHOICES = {
   'detect-targets': { kind: ['checker', 'apriltag', 'aruco'], arucoDict: ARUCO_DICTIONARIES }, // DetectTargetsModal.vue
   'reflectance-map': { calibration: ['auto', 'panel+dls', 'panel', 'dls', 'radiance'] }, // ReflectanceMapModal.vue
   'film-fiducials': { family: FIDUCIAL_FAMILIES, positions: FIDUCIAL_POSITIONS, polarity: FIDUCIAL_POLARITIES },
+  'masks': { edges: MASK_EDGES, colour: MASK_COLOURS, existing: ['merge', 'replace'] }, // AutoMaskModal.vue
 }
 
 /** The workflow block of a dialog's run stage, or null. */

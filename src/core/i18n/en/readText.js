@@ -5,7 +5,7 @@ export default {
   intro:
     'Finds and reads the text on each photo with PaddleOCR (13 MB, downloaded once): frame numbers, data ' +
     'strips, data cards. The focal length and date printed on a camera’s photos are read off them; ' +
-    'the rule Text in <strong>Tools ▸ Images ▾ ▸ Auto mask…</strong> masks the text.',
+    'the rule Text in <strong>Tools ▸ Images ▾ ▸ Masks…</strong> masks the text.',
   read: '{n, plural, one {Read # photo} other {Read # photos}}',
   readAgain: 'Read all again',
   cancel: 'Cancel',

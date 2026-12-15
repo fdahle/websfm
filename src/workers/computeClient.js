@@ -155,6 +155,8 @@ const BACKGROUND_OPS = new Set([
   'transcodeTiff',
   'buildPyramid',
   'maskFromFile',
+  'maskPaintLayer',
+  'maskCompose',
   'restyleRasterPreview',
   'readRasterWindow',
   'readDemWindow',
@@ -629,6 +631,16 @@ export function transcodeTiff(blob, jpegQuality, { onThumbnail, onDisplay } = {}
 // `base` when given. Dispatched over the pool like the TIFF transcode.
 export function maskFromFile(file, w, h, base = null) {
   return call('maskFromFile', [file, w, h, base])
+}
+
+// A photo's mask layers (core/mask.js ▸ Layers), on the pool: the painted layer that
+// turns `base` into `mask`, and the mask `base` and `paint` make. PNG Blobs or null;
+// → a PNG Blob, or null for an empty layer or mask.
+export function maskPaintLayer(mask, base) {
+  return call('maskPaintLayer', [mask, base])
+}
+export function maskCompose(base, paint) {
+  return call('maskCompose', [base, paint])
 }
 
 // A TIFF past the canvas limit → its tiled pyramid (workers/rasterSource.js).

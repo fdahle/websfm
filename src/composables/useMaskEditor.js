@@ -1,6 +1,5 @@
 import { ref, computed, watch } from 'vue'
 import { invertMaskPixels, anyExcluded, maskStorageSize } from '../core/mask.js'
-import { maskFromFile } from '../workers/computeClient.js'
 import { createRevision } from '../utils/revision.js'
 import { viewerMayHandleKey } from '../utils/keyRouting.js'
 import { matches } from '../core/help/shortcuts.js'
@@ -31,7 +30,8 @@ import { clamp } from '../core/stats.js'
 //   maskEdit    — getter: is mask-edit mode on (the parent owns the flag)
 //   viewport    — useImageViewport's { scale, tx, ty, frame, editable }
 //   drawOverlay — schedule an overlay repaint
-//   emit        — component emit, for 'update-mask'
+//   emit        — component emit, for 'update-mask' (a hand edit: the store works out
+//                 its painted layer) and 'clear-mask' (the whole mask, every layer)
 //   isVisible   — is this viewer the visible tab (instances are v-show-kept)
 //   largeScan   — getter: is the image a very large scan (a tiled pyramid, shown
 //                 only as a reduced copy that never turns full-resolution)
@@ -65,7 +65,6 @@ export function resetMaskToolbar() {
 export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, isVisible, largeScan = () => false }) {
   const { scale, tx, ty, frame, editable } = viewport
 
-  const maskFileInput = ref(null)
   const hasMask = ref(!!image().mask)
 
   // Tool state, shared by every viewer (above). A tab opened while mask edit is on takes
@@ -431,7 +430,9 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
     }
   }
 
-  // Clear is undoable (snapshot first) — no confirm dialog needed anymore.
+  // Clear takes the whole mask away, the rules' and files' base with the painting
+  // (core/mask.js ▸ Layers), saved at once ('clear-mask'). Undoable (snapshot first): the
+  // mask comes back as painting. No confirm dialog.
   function clearMask() {
     if (!maskOffscreen || !hasMask.value || !wholeMaskOk()) return
     snapshotForUndo()
@@ -441,7 +442,8 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
       .getContext('2d', { willReadFrequently: true })
       .clearRect(0, 0, maskOffscreen.width, maskOffscreen.height)
     hasMask.value = false
-    persistMask(null)
+    maskDirty = false
+    emit('clear-mask', image().id)
     drawOverlay()
   }
 
@@ -472,33 +474,6 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
     hasMask.value = true
     discardSmart()
     await exportMask(keep) // an outline over the whole photo leaves nothing masked
-  }
-
-  function triggerMaskImport() {
-    if (!wholeMaskOk()) return // no canvas to import into yet
-    maskFileInput.value?.click()
-  }
-
-  // Import an image as mask (the rule — alpha, or black = masked for an opaque file —
-  // is core/mask.js normalizeMaskPixels, shared with the Mask Manager).
-  async function onMaskFileChange(e) {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file || !maskOffscreen) return
-    const uuid = image()?.uuid
-    try {
-      // The canvas is already at the mask's storage size, which maps to itself.
-      // Decoded on a worker, so a TIFF mask works too.
-      const blob = await maskFromFile(file, maskOffscreen.width, maskOffscreen.height)
-      if (image()?.uuid !== uuid) return // moved to another photo meanwhile
-      // Superseded (undo/stroke/reload while it decoded) → nothing was drawn, so
-      // nothing to snapshot or persist.
-      if (!(await loadMaskBlob(blob))) return
-      snapshotForUndo()
-      await exportMask(true) // a blank imported image shouldn't register as a mask
-    } catch (err) {
-      console.error('Failed to import mask:', err)
-    }
   }
 
   // ── Keyboard ─────────────────────────────────────────────────────────────────
@@ -647,7 +622,6 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
   )
 
   return {
-    maskFileInput,
     hasMask,
     tool,
     brushRadius,
@@ -678,8 +652,6 @@ export function useMaskEditor({ image, maskEdit, viewport, drawOverlay, emit, is
     invertMask,
     clearMask,
     commitSmart,
-    triggerMaskImport,
-    onMaskFileChange,
     onKeydown,
   }
 }

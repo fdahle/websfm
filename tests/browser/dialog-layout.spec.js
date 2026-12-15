@@ -103,12 +103,12 @@ test('Show advanced settings is greyed out where no step has advanced fields', a
   test.skip(browserName !== 'chromium', 'layout logic: one browser is enough')
   test.setTimeout(120_000)
   await openFixture(page)
-  // Auto Mask on its defaults: each step's advanced fields belong to an option that is off.
+  // Masks on its defaults: each step's advanced fields belong to an option that is off.
   await page.evaluate(async () => {
     const { useModalsStore } = await import('/src/stores/useModalsStore.js')
     useModalsStore().autoMaskOpen = true
   })
-  const dialog = page.getByRole('dialog', { name: 'Auto Mask' })
+  const dialog = page.getByRole('dialog', { name: 'Masks' })
   const advanced = dialog.getByRole('checkbox', { name: 'Show advanced settings' })
   await expect(advanced).toBeDisabled()
   await expect(advanced).not.toBeChecked()

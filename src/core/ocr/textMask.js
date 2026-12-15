@@ -1,4 +1,4 @@
-// From the text lines found on photographs to the regions Auto Mask ▸ Text excludes.
+// From the text lines found on photographs to the regions Masks ▸ Text excludes.
 // Pure: lines in, polygons in native pixels out; the canvas drawing is
 // utils/maskCanvas.js.
 //

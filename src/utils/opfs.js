@@ -40,11 +40,13 @@ export {
   loadImageBlob,
   loadImageDerivedBlob,
   loadMaskFile,
+  loadMaskLayerFile,
   projectSubDirs,
   saveDepth,
   saveImage,
   saveImageDerived,
   saveMask,
+  saveMaskLayer,
   writeImageIndex,
 } from './opfs/images.js'
 export {

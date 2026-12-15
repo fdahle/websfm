@@ -4,7 +4,9 @@
 // thread and in workers (OffscreenCanvas).
 
 import {
+  composeMaskPixels,
   maskLookupFromRgba,
+  paintLayerPixels,
   maskStorageSize,
   normalizeMaskPixels,
   paintBorderExclude,
@@ -95,7 +97,7 @@ export async function buildMaskLookup(source, w, h) {
 // outer `sides` margins (native px). When `base` (an existing stored mask Blob or
 // URL, already in exclude form) is given, it is drawn in first so the result is the
 // UNION of that mask and the border (merge mode); pass null to start blank (replace
-// mode). Used by Auto Mask's border and the fiducial frame masks.
+// mode). Used by Masks' border and the fiducial frame masks.
 export async function buildBorderMask(nativeW, nativeH, nativeSides, base = null) {
   const { w, h, scale } = maskStorageSize(nativeW, nativeH)
   const sides = scaleBorderSides(nativeSides, scale)
@@ -113,7 +115,7 @@ export async function buildBorderMask(nativeW, nativeH, nativeSides, base = null
 }
 
 // A mask PNG Blob for a w×h image (at maskStorageSize) excluding convex `polygons`
-// (native px), on top of `base` when given (merge), as buildBorderMask. Auto Mask ▸ Text.
+// (native px), on top of `base` when given (merge), as buildBorderMask. Masks ▸ Text.
 export async function buildPolygonMask(nativeW, nativeH, polygons, base = null) {
   const { w, h, scale } = maskStorageSize(nativeW, nativeH)
   const canvas = new OffscreenCanvas(w, h)
@@ -127,4 +129,58 @@ export async function buildPolygonMask(nativeW, nativeH, polygons, base = null) 
   paintPolygonsExclude(id.data, w, h, polygons, scale)
   ctx.putImageData(id, 0, 0)
   return canvas.convertToBlob({ type: 'image/png' })
+}
+
+// ── Layers (core/mask.js ▸ Layers) ────────────────────────────────────────────
+
+// A layer PNG drawn at w×h as its raw RGBA, without the import rule (a painted layer's
+// green is not a mask colour). Nearest-neighbour, so its colours stay exact.
+async function layerPixelsAt(blob, w, h) {
+  const bmp = await createImageBitmap(await maskBlob(blob))
+  const canvas = new OffscreenCanvas(w, h)
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(bmp, 0, 0, w, h)
+  bmp.close()
+  return ctx.getImageData(0, 0, w, h).data
+}
+
+async function sizeOf(blob) {
+  const bmp = await createImageBitmap(await maskBlob(blob))
+  const s = { w: bmp.width, h: bmp.height }
+  bmp.close()
+  return s
+}
+
+async function encodeRgba(data, w, h) {
+  const canvas = new OffscreenCanvas(w, h)
+  canvas.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(data, w, h), 0, 0)
+  return canvas.convertToBlob({ type: 'image/png' })
+}
+
+/**
+ * The painted layer that turns `base` into `mask` (PNG Blobs, null for none), at the
+ * mask's size (the base's when the mask is null). → the layer's PNG Blob, or null when
+ * the hand changed nothing (the mask is the base).
+ */
+export async function paintLayerFromMask(mask, base) {
+  if (!mask && !base) return null
+  const { w, h } = await sizeOf(mask ?? base)
+  const m = mask ? await layerPixelsAt(mask, w, h) : new Uint8ClampedArray(w * h * 4)
+  const b = base ? await layerPixelsAt(base, w, h) : null
+  const out = new Uint8ClampedArray(w * h * 4)
+  const n = paintLayerPixels(m, b, out)
+  return n.out || n.in ? encodeRgba(out, w, h) : null
+}
+
+/**
+ * The mask a base and a painted layer make (PNG Blobs, null for none), at the base's size
+ * (the layer's without a base). → the mask's PNG Blob, or null when nothing is masked.
+ */
+export async function composeMaskLayers(base, paint) {
+  if (!base && !paint) return null
+  const { w, h } = await sizeOf(base ?? paint)
+  const data = base ? await layerPixelsAt(base, w, h) : new Uint8ClampedArray(w * h * 4)
+  const excluded = composeMaskPixels(data, paint ? await layerPixelsAt(paint, w, h) : null)
+  return excluded ? encodeRgba(data, w, h) : null
 }

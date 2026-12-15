@@ -1,4 +1,4 @@
-// Auto Mask ▸ Frame: where the photograph on a film scan begins, per side. A scan holds
+// Masks ▸ Frame: where the photograph on a film scan begins, per side. A scan holds
 // the photograph inside a dark film border (the frame, with its fiducials, data strip,
 // dials), often inside a bright band of scanner bed; masking the frame keeps its marks,
 // identical on every frame, out of the tie points. A fixed border fits badly: each scan

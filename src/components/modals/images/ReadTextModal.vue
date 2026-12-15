@@ -13,7 +13,7 @@ import { photoValues, voteValue } from '../../../core/ocr/values.js'
 
 // Read text: the text on the photos (core/ocr/, read once per photo and kept on its
 // record), per photo, and the values a camera's photos print (core/ocr/values.js): the
-// focal length, which a film camera can take over, and the date. Auto Mask ▸ Text
+// focal length, which a film camera can take over, and the date. Masks ▸ Text
 // masks the same lines.
 const emit = defineEmits(['close'])
 

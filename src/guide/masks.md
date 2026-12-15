@@ -14,6 +14,12 @@ doesn't change earlier results: rerun detection, or depth maps, to apply it.
 Mask what moves or misleads where it covers much of many images: film borders and data
 strips, sky, the operator's shadow, a turntable, passing vehicles.
 
+Masks are made in three places: by rules or from mask files in **Tools ▸ Images ▾ ▸
+Masks…** (below), by hand on the photo (**Picture ▸ Edit Mask**), and looked at in
+**View ▸ Masks**. A photo's mask keeps the two apart: what rules and files made, and what
+you painted by hand on top of it. Running rules or files again changes their part only,
+so a touch-up by hand is never lost.
+
 ## Masking an object's background
 Red means *left out*. To keep an object and drop what is around it, mask the
 background, not the object: Smart Select's **Keep only this** does it in one click.
@@ -26,20 +32,27 @@ together, and a plain or shiny object alone often leaves many photos out of the 
 model. Mask it after the sparse model instead, before **Depth Maps**, so the dense
 cloud holds the object alone.
 
-## Auto mask
-**Tools ▸ Images ▾ ▸ Auto mask…** masks the photos by rule, in four steps run in this
-order: the **Edges** (a fixed strip, or the film frame found on each scan), the **Text**
-on the photos, a **Colour** (a black or white background, a backdrop) and the **Flat
-areas** (sky, open water, plain snow). Turn on any of them: on film scans the frame
-covers the border with its data strip, and Text adds what is printed or written inside
-the photograph.
-**Photos** limits the run to one sensor, such as one film roll. **Run** writes the masks
-in the progress window; check them with the **Mask** toggle on the photo, or in
-**View ▸ Masks**. For film whose frame shifts between scans, **Generate background
-masks** in [Detect Fiducials](guide:film-fiducials) is another way.
+## Make masks
+**Tools ▸ Images ▾ ▸ Masks…** masks many photos at once. **Photos** chooses which: those
+selected in the sidebar (right-click ▸ **Masks…**), the photo in front, one sensor such as
+a film roll, or all. **Make masks from** chooses how:
+
+- **Rules**, four steps run in this order: the **Edges** (a fixed strip, or the film frame
+  found on each scan), the **Text** on the photos, a **Colour** (a black or white
+  background, a backdrop) and the **Flat areas** (sky, open water, plain snow). Turn on
+  any of them. **Preview** runs them on one photo and shows the mask over it, without
+  saving anything: try the settings there before a run on the whole block.
+- **Files**: one mask file for every photo chosen (a landing gear or rig fixed in every
+  frame), or a folder of files, each paired with its photo by name (below).
+
+The dialog keeps the last run's settings in the project, and named presets for a kind
+of project you come back to. **Run** writes the masks in the progress window; check them
+with the **Mask** toggle on the photo, or in **View ▸ Masks**. For film whose frame
+shifts between scans, **Generate background masks** in
+[Detect Fiducials](guide:film-fiducials) is another way.
 
 ## Edges
-<!-- param: edges  default: Film frame on film scans, else Off -->
+<!-- param: edges  default: Off -->
 **Fixed strip** masks the same band along the edges of every photo: quick, for a
 vignetted edge or scans that all sit alike in the scanner. **Film frame** finds where the
 photograph begins on each scan (below) and masks around it, so it follows a frame that
@@ -151,11 +164,13 @@ flat area, such as the plain snow between rock outcrops.
 Pixels of the photo added around each flat area, so the mask covers the blurred border
 of a horizon or a shoreline. Raise it when keypoints still line the border.
 
-## If a mask exists
-<!-- param: existing  default: Merge -->
-**Merge** adds what the steps mask to a photo's mask; **Replace** keeps only the new
-mask. With Replace and only Text, Colour or Flat areas on, a photo where nothing is found
-loses its mask.
+## Masks from earlier rules or files
+<!-- param: existing  default: Add to them -->
+**Add to them** adds the new masks to what earlier rules and files masked, for example a
+border mask and a sky mask from two runs. **Replace them** keeps only the new ones, for a
+run with other settings. Either way, what you painted by hand stays on top. With Replace
+and only Text, Colour or Flat areas on, a photo where nothing is found loses the masks
+of the earlier rules.
 
 ## Read text
 **Tools ▸ Images ▾ ▸ Read text…** lists the text read on each photo, the lines read
@@ -165,16 +180,18 @@ value most of them show wins, with how many show it. For a film camera, **Use** 
 that focal length on the camera, as Calibrate fiducials does; compare it with the
 camera's calibration certificate when you have one. Where a data card is cut off at the
 photograph's edge and only the last digits show ("3.46 mm"), the value is completed for
-a 6 in (152 mm) lens and marked so: check it before you use it. Auto mask's Text step reads
+a 6 in (152 mm) lens and marked so: check it before you use it. The Text rule of Masks reads
 the photos the same way, so one reading serves both.
 
 ## Paint a mask
 Open a photo and choose **Edit Mask** on its **Picture** tab. The toolbox has **Brush**
 (B), **Eraser** (E), **Rectangle** (R, Alt-drag erases), **Smart Select** (S),
-**Invert** (I), **Import** and **Clear**; `[` and `]` change the brush size, and undo
-goes back ten steps on the photo shown. Moving to the next photo (the arrow keys, or
-**Picture ▸ Next**) saves the one you leave. Very large scans can't be painted yet, but
-Auto mask, import, Invert and Clear work on them.
+**Invert** (I), **Masks…** and **Clear**; `[` and `]` change the brush size, and undo
+goes back ten steps on the photo shown. What you paint or erase is kept apart from what
+rules and files masked, and stays when they run again. **Masks…** opens the Masks dialog
+on this photo; **Clear** removes the whole mask, rules, files and painting. Moving to the
+next photo (the arrow keys, or **Picture ▸ Next**) saves the one you leave. Very large
+scans can't be painted yet, but Masks…, Invert and Clear work on them.
 
 ## Smart Select
 Click an object to outline it with SAM2, a segmentation model that runs in the browser
@@ -185,20 +202,18 @@ when you move to another photo. Check it first: it may stop at a shadow or spill
 a similar background.
 
 ## Masks list
-**View ▸ Masks** lists every image's mask state, grouped by size. **Import & apply to
-all…** or **to group…** gives one file to many images (a landing gear or rig fixed in
-every frame); **Import folder…** gives each image its own file.
+**View ▸ Masks** shows every photo with its mask over it, and whether the mask comes from
+rules or files, from painting by hand, or both. Filter it to the masked photos, the
+painted ones or those without a mask; **Open** shows a photo with its mask. To clear
+masks, right-click the photos in the sidebar ▸ **Clear masks**.
 
-## Import a folder of masks
-**Import folder…** pairs mask files with images by name, as Metashape and COLMAP write
-them: the same name in another folder, the full name plus an extension
-(`IMG_0001.jpg.png`), or the name plus `_mask` (`IMG_0001_mask.png`). The dialog shows
-the matches and the unmatched files before anything is written.
-
-## Folder import over existing masks
-<!-- param: importExisting  default: Replace -->
-**Replace** stores the file in place of an existing mask; **Merge** adds its masked
-pixels, for example a border mask and a sky mask from two folders.
+## Mask files
+In **Masks… ▸ Files**, **Choose files…** with one file gives that mask to every photo
+chosen, scaled to each. Several files, or **Choose folder…**, pair each file with a photo
+by name, as Metashape and COLMAP write them: the same name in another folder, the full
+name plus an extension (`IMG_0001.jpg.png`), or the name plus `_mask`
+(`IMG_0001_mask.png`). The dialog shows how many pair, and the files that matched no
+photo, before anything is written.
 
 ## Mask file format
 A file with transparency: transparent pixels are kept, opaque ones masked (as WebSfM

@@ -218,7 +218,7 @@ export const TABS = [
           },
           {
             id: 'open-mask-manager',
-            tip: "Each photo's mask; import masks one by one or a folder at once",
+            tip: "Each photo's mask, to look at: which photos are masked, by rules or files and by hand",
             label: 'Masks',
             icon: 'mask',
             needs: ['images'],
@@ -616,10 +616,10 @@ export const TABS = [
               {
                 id: 'auto-mask',
                 guide: 'masks',
-                label: 'Auto mask…',
+                label: 'Masks…',
                 icon: 'mask',
                 needs: ['images', 'imagesReady'],
-                blurb: 'Mask the edges (a fixed strip or the film frame), the text on the photos, or both',
+                blurb: 'Mask the photos by rules (the edges, the text, a colour, flat areas) or from mask files',
               },
               {
                 id: 'read-text',

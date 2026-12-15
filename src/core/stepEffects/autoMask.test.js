@@ -4,6 +4,8 @@ import {
   autoMaskShorts as shorts,
   autoMaskDoesSomething,
   contentRules,
+  maskFileEffects,
+  maskFileShorts,
 } from './autoMask.js'
 import { renderAll } from '../i18n/index.js'
 import { AUTO_MASK_DEFAULTS as D } from '../defaults.user.js'
@@ -43,9 +45,15 @@ describe('autoMaskEffects', () => {
     expect(autoMaskEffects({ ...base, edges: 'frame' }, { photos: 4, unsized: 2 }).edges).toMatch(
       /2 photos of unknown size are skipped\.$/,
     )
-    expect(autoMaskEffects(base, { photos: 4 }).existing).toBe('None of these photos has a mask yet.')
+    expect(autoMaskEffects(base, { photos: 4 }).existing).toBe(
+      'None of these photos has a mask from rules or files yet.',
+    )
     expect(autoMaskEffects({ ...base, existing: 'replace' }, { photos: 4, masked: 3 }).existing).toMatch(
-      /^Replace: .* the 3 photos that have one/,
+      /^Replace: .* of the 3 photos that have them\.$/,
+    )
+    // The painting by hand stays whichever way the rules meet the earlier ones.
+    expect(autoMaskEffects({ ...base, existing: 'replace' }, { photos: 4, masked: 3, painted: 2 }).existing).toMatch(
+      /The painting by hand on 2 photos stays on top\.$/,
     )
   })
 })
@@ -97,7 +105,7 @@ describe('autoMaskShorts', () => {
       text: 'off',
       colour: 'off',
       flat: 'off',
-      existing: 'merge',
+      existing: 'add',
     })
     expect(autoMaskShorts({ ...base, edges: 'strip', sides: sides(1, 2, 3, 4) }).edges).toBe('strip 1/2/3/4 px')
     expect(autoMaskShorts({ ...base, edges: 'frame', text: true }).edges).toBe('film frame · 0.5 %')
@@ -112,5 +120,37 @@ describe('autoMaskDoesSomething', () => {
     expect(autoMaskDoesSomething({ ...base, edges: 'strip' })).toBe(true)
     expect(autoMaskDoesSomething({ ...base, edges: 'frame' })).toBe(true)
     expect(autoMaskDoesSomething({ ...base, edges: 'off', text: true })).toBe(true)
+  })
+})
+
+describe('the Files step', () => {
+  const files = (o) => renderAll(maskFileEffects(o))
+  const plan = (pairs, extra = {}) => ({
+    pairs: Array.from({ length: pairs }, (_, i) => ({ index: i, imageId: i })),
+    unmatched: [],
+    duplicates: [],
+    skipped: [],
+    imagesWithout: 0,
+    ...extra,
+  })
+
+  it('asks for files before any are chosen', () => {
+    expect(files({ photos: 12 }).files).toMatch(/^Choose one mask file for all 12 photos, or/)
+  })
+
+  it('words one file for every photo, and files paired by name with what did not pair', () => {
+    expect(files({ plan: plan(12), pairing: 'all', fileName: 'mask.png', photos: 12 }).files).toBe(
+      '"mask.png" on all 12 photos, scaled to each.',
+    )
+    expect(
+      files({ plan: plan(9, { imagesWithout: 3, unmatched: ['x.png', 'y.png'] }), pairing: 'name', photos: 12 }).files,
+    ).toBe('9 of 12 photos paired with a file by name; 3 photos without a file; 2 files matched no photo.')
+  })
+
+  it('keeps its short facts short', () => {
+    const s = renderAll(maskFileShorts({ plan: plan(9), pairing: 'name', photos: 12 }))
+    expect(s.files).toBe('9 of 12 paired')
+    expect(renderAll(maskFileShorts({})).files).toBe('no file chosen')
+    expect(renderAll(maskFileShorts({ plan: plan(4), pairing: 'all' })).files).toBe('one file · 4 photos')
   })
 })

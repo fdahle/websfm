@@ -147,7 +147,7 @@ export const INCLUDED = [
         name: 'SAM 2',
         license: 'Apache-2.0',
         url: 'https://github.com/facebookresearch/sam2',
-        use: 'Auto mask (sam2-hiera-tiny, as exported to ONNX by onnx-community on Hugging Face)',
+        use: 'Smart Select in Edit Mask (sam2-hiera-tiny, as exported to ONNX by onnx-community on Hugging Face)',
         models: ['sam2_encoder', 'sam2_decoder'],
         textFiles: ['licenses/models/SAM2.txt'],
       },

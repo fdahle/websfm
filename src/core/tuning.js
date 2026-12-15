@@ -2013,7 +2013,7 @@ export const TAG_DETECT_TUNING = {
   gateFrac: 0.02,
 }
 
-// Text on the photographs (core/ocr/: Auto Mask ▸ Text and the text read from the
+// Text on the photographs (core/ocr/: Masks ▸ Text and the text read from the
 // photos). The detector and recogniser are PaddleOCR's PP-OCRv5 mobile models; the DB
 // post-processing values are theirs (inference.yml ▸ DBPostProcess).
 export const OCR_TUNING = {
@@ -2037,7 +2037,7 @@ export const OCR_TUNING = {
   recBatch: 16,
 }
 
-// Auto Mask ▸ Frame (core/maskFrame.js): finding the film frame on a scan.
+// Masks ▸ Frame (core/maskFrame.js): finding the film frame on a scan.
 export const FRAME_MASK_TUNING = {
   maxDim: 1024, // px on the long side the scan is searched at
   maxFrac: 0.25, // the frame is looked for within this share of each side
@@ -2048,7 +2048,7 @@ export const FRAME_MASK_TUNING = {
   groupTolerance: 0.015, // a side this share of the scan off its group's median takes the median
 }
 
-// Auto Mask ▸ Colour and Flat areas (core/maskContent.js): masking by what a photo shows.
+// Masks ▸ Colour and Flat areas (core/maskContent.js): masking by what a photo shows.
 export const CONTENT_MASK_TUNING = {
   maxDim: 2048, // px on the long side the photo is judged at; smaller takes fine texture (asphalt) for flat
   blur: 0, // px radius of a blur before texture is measured; raise it for grainy scans

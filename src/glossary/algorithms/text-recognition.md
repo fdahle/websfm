@@ -17,5 +17,5 @@ uses PaddleOCR's PP-OCRv5 mobile models in two steps:
 On aerial film, text is printed beside the photograph (frame numbers, the camera's data
 strip, a data card with dials) and sometimes on it (a mission code, the scale, a date).
 Every frame carries a copy at the same place, so its features match between frames and
-not with the ground. [Auto mask](guide:masks) ▸ Text masks it. The confidence of a reading
+not with the ground. [Masks](guide:masks) ▸ Text masks it. The confidence of a reading
 tells text from what only looks like it to the detector, such as roofs and field edges.

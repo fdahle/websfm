@@ -22,6 +22,7 @@ export default {
   cancelling: 'Cancelling…',
   // What the run is doing now, as workers and stores report it (the line under the bar).
   label: {
+    importingMasks: 'Importing mask files…',
     copyingAtlas: 'Copying photo pixels into the atlas…',
     seedRetry: 'Seed retry {n, number}: {label}',
     secondary: 'Secondary model {n, number}: {label}',
@@ -159,6 +160,7 @@ export default {
     clip: 'Clipping Raster',
     exporting: 'Exporting',
     imageQuality: 'Scoring Image Quality',
+    maskImport: 'Importing Masks',
     reflectance: 'Building Reflectance Map',
     coregister: 'Co-registering DEM',
     importProject: 'Importing Project',

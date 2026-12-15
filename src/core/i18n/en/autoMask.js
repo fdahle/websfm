@@ -1,22 +1,46 @@
-// Auto Mask (components/modals/images/AutoMaskModal.vue, composables/useAutoMaskRun.js,
-// core/stepEffects/autoMask.js): masks the edges of the photos, the text on them, a colour,
-// the flat areas, or any of them together.
+// Masks… (components/modals/images/AutoMaskModal.vue, composables/useAutoMaskRun.js,
+// core/stepEffects/autoMask.js): masks made by rules (the edges of the photos, the text on
+// them, a colour, the flat areas) or from mask files.
 export default {
-  title: 'Auto Mask',
+  title: 'Masks',
   intro:
-    'Masks the edges of the photos, the text on them, a colour or the areas without texture. Masked pixels ' +
-    'are left out of feature detection and depth maps from their next run on.',
+    'Makes the masks of the photos by rules or from mask files. Masked pixels are left out of feature ' +
+    'detection and depth maps from their next run on. What you paint by hand (Picture ▸ Edit Mask) stays on ' +
+    'top when you run this again.',
   photos: {
     label: 'Photos',
     all: 'All photos ({n, number})',
     sensor: '{name} ({n, number})',
+    selected: 'Selected photos ({n, number})',
+    front: 'This photo: {name}',
+  },
+  source: {
+    label: 'Make masks from',
+    rules: 'Rules',
+    files: 'Files',
+  },
+  files: {
+    step: 'Mask files',
+    pick: 'Choose files…',
+    pickTip: 'One file: the same mask on every photo chosen. Several: each paired with the photo of its name.',
+    folder: 'Choose folder…',
+    folderTip: 'A folder of mask files, each paired with the photo of its name',
+    chosen: '{n, plural, one {# file chosen} other {# files chosen}}',
+  },
+  preview: {
+    button: 'Preview on {name}',
+    running: 'Working out the preview…',
+    none: 'These rules mask nothing on this photo.',
+    outdated: 'The settings changed since this preview.',
+    tip: 'Runs the rules on this photo without saving anything',
+    alt: 'Preview of the mask on {name}',
   },
   step: {
     edges: 'Edges',
     text: 'Text',
     colour: 'Colour',
     flat: 'Flat areas',
-    existing: 'Existing masks',
+    existing: 'Earlier masks',
   },
   edges: {
     method: 'Method',
@@ -51,15 +75,19 @@ export default {
     grow: 'Grow by',
   },
   existing: {
-    label: 'If a mask exists',
-    merge: 'Merge',
-    replace: 'Replace',
+    label: 'Masks from earlier rules or files',
+    merge: 'Add to them',
+    replace: 'Replace them',
   },
   px: 'px',
   run: 'Mask {n, plural, one {# photo} other {# photos}}',
+  importRun: 'Import {n, plural, one {# mask} other {# masks}}',
   disabled: {
     nothing: 'Turn on Edges, Text, Colour or Flat areas: there is nothing to mask yet',
     noSizes: 'The image sizes are not known yet: wait for the images to load',
+    noFiles: 'Choose a mask file or a folder of mask files first',
+    noPairs: 'No file is named like one of these photos: name each mask file like its photo',
+    previewing: 'Wait for the preview to finish',
   },
   effect: {
     edges: {
@@ -109,12 +137,25 @@ export default {
         '{dim, number} px on the long side, {where}, grown by {grow, number} px.',
     },
     existing: {
-      none: 'None of these photos has a mask yet.',
+      none: 'None of these photos has a mask from rules or files yet.',
       merge:
-        'Merge: the new mask is added to the masks of the {m, plural, one {# photo} other {# photos}} that have one.',
+        'Add: the new masks are added to the masks from earlier rules and files of the ' +
+        '{m, plural, one {# photo} other {# photos}} that have them.',
       replace:
-        'Replace: the new mask takes the place of the masks of the {m, plural, one {# photo} other {# photos}} ' +
-        'that have one.',
+        'Replace: the new masks take the place of the masks from earlier rules and files of the ' +
+        '{m, plural, one {# photo} other {# photos}} that have them.',
+      painted: '{line} The painting by hand on {p, plural, one {# photo} other {# photos}} stays on top.',
+    },
+    files: {
+      none:
+        'Choose one mask file for all {n, plural, one {# photo} other {# photos}}, or a folder or several files ' +
+        'paired with the photos by name. Black or transparent is masked, white is kept.',
+      all: '"{name}" on all {n, plural, one {# photo} other {# photos}}, scaled to each.',
+      name:
+        '{pairs, number} of {n, plural, one {# photo} other {# photos}} paired with a file by name' +
+        '{without, plural, =0 {} one {; # photo without a file} other {; # photos without a file}}' +
+        '{unmatched, plural, =0 {} one {; # file matched no photo} other {; # files matched no photo}}' +
+        '{duplicates, plural, =0 {} one {; # second file for a photo left out} other {; # second files for a photo left out}}.',
     },
     // Appended to a step's line when some photos have no known size.
     unsized:
@@ -139,8 +180,13 @@ export default {
       on: 'below {th, number}{edge, select, yes { · edge} other {}}',
     },
     existing: {
-      merge: 'merge',
+      merge: 'add',
       replace: 'replace',
+    },
+    files: {
+      none: 'no file chosen',
+      all: 'one file · {n, plural, one {# photo} other {# photos}}',
+      name: '{pairs, number} of {n, number} paired',
     },
   },
   progress: {
@@ -169,5 +215,5 @@ export default {
       '{failed, plural, =0 {} other {, # failed (see the log)}}',
     unsized: '{n, plural, one {# photo} other {# photos}} of unknown size skipped',
   },
-  failed: 'Auto Mask failed',
+  failed: 'Masks failed',
 }

@@ -27,6 +27,7 @@ import {
   NORMALS_DEFAULTS,
   CLASSIFY_POINTS_DEFAULTS,
   FIDUCIAL_SPOT_DEFAULTS,
+  AUTO_MASK_DEFAULTS,
 } from '../defaults.user.js'
 
 export const MAX_SETTINGS_CHARS = 16000
@@ -68,6 +69,7 @@ export const DIALOG_SETTINGS = {
   'estimate-normals': { defaults: NORMALS_DEFAULTS, stage: 'normals' },
   'classify-ground': { defaults: CLASSIFY_POINTS_DEFAULTS, stage: 'classify' },
   'film-fiducials': { defaults: FIDUCIAL_SPOT_DEFAULTS },
+  'masks': { defaults: AUTO_MASK_DEFAULTS },
 }
 
 /**

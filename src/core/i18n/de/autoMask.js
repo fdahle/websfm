@@ -1,20 +1,44 @@
-// Deutsch: Auto-Maske (en/autoMask.js ist die Referenz).
+// Deutsch: Masken (en/autoMask.js ist die Referenz).
 export default {
-  title: 'Auto-Maske',
+  title: 'Masken',
   intro:
-    'Maskiert die Ränder der Fotos, den Text darauf, eine Farbe oder die Flächen ohne Struktur. Maskierte ' +
-    'Pixel bleiben ab dem nächsten Lauf aus der Merkmalserkennung und den Tiefenkarten heraus.',
+    'Erstellt die Masken der Fotos nach Regeln oder aus Maskendateien. Maskierte Pixel bleiben ab dem ' +
+    'nächsten Lauf aus der Merkmalserkennung und den Tiefenkarten heraus. Was Sie von Hand malen ' +
+    '(Bild ▸ Maske bearbeiten), bleibt obenauf, wenn Sie dies erneut ausführen.',
   photos: {
     label: 'Fotos',
     all: 'Alle Fotos ({n, number})',
     sensor: '{name} ({n, number})',
+    selected: 'Ausgewählte Fotos ({n, number})',
+    front: 'Dieses Foto: {name}',
+  },
+  source: {
+    label: 'Masken erstellen aus',
+    rules: 'Regeln',
+    files: 'Dateien',
+  },
+  files: {
+    step: 'Maskendateien',
+    pick: 'Dateien wählen…',
+    pickTip: 'Eine Datei: dieselbe Maske auf jedem gewählten Foto. Mehrere: jede zum Foto ihres Namens.',
+    folder: 'Ordner wählen…',
+    folderTip: 'Ein Ordner mit Maskendateien, jede zum Foto ihres Namens',
+    chosen: '{n, plural, one {# Datei gewählt} other {# Dateien gewählt}}',
+  },
+  preview: {
+    button: 'Vorschau auf {name}',
+    running: 'Vorschau wird berechnet…',
+    none: 'Diese Regeln maskieren auf diesem Foto nichts.',
+    outdated: 'Die Einstellungen haben sich seit dieser Vorschau geändert.',
+    tip: 'Wendet die Regeln auf dieses Foto an, ohne etwas zu speichern',
+    alt: 'Vorschau der Maske auf {name}',
   },
   step: {
     edges: 'Ränder',
     text: 'Text',
     colour: 'Farbe',
     flat: 'Flächen ohne Struktur',
-    existing: 'Vorhandene Masken',
+    existing: 'Frühere Masken',
   },
   edges: {
     method: 'Methode',
@@ -49,15 +73,19 @@ export default {
     grow: 'Erweitern um',
   },
   existing: {
-    label: 'Wenn eine Maske existiert',
-    merge: 'Zusammenführen',
+    label: 'Masken aus früheren Regeln oder Dateien',
+    merge: 'Ergänzen',
     replace: 'Ersetzen',
   },
   px: 'px',
   run: '{n, plural, one {# Foto} other {# Fotos}} maskieren',
+  importRun: '{n, plural, one {# Maske} other {# Masken}} importieren',
   disabled: {
     nothing: 'Ränder, Text, Farbe oder Flächen ohne Struktur einschalten: noch gibt es nichts zu maskieren',
     noSizes: 'Die Bildgrößen sind noch nicht bekannt: warten, bis die Bilder geladen sind',
+    noFiles: 'Zuerst eine Maskendatei oder einen Ordner mit Maskendateien wählen',
+    noPairs: 'Keine Datei heißt wie eines dieser Fotos: jede Maskendatei wie ihr Foto benennen',
+    previewing: 'Warten, bis die Vorschau fertig ist',
   },
   effect: {
     edges: {
@@ -109,13 +137,26 @@ export default {
         'abweichen, beurteilt bei {dim, number} px auf der langen Seite, {where}, um {grow, number} px erweitert.',
     },
     existing: {
-      none: 'Keines dieser Fotos hat schon eine Maske.',
+      none: 'Keines dieser Fotos hat schon eine Maske aus Regeln oder Dateien.',
       merge:
-        'Zusammenführen: die neue Maske kommt zu den Masken der {m, plural, one {# Foto} other {# Fotos}} hinzu, ' +
-        'die eine haben.',
+        'Ergänzen: die neuen Masken kommen zu den Masken aus früheren Regeln und Dateien der ' +
+        '{m, plural, one {# Foto} other {# Fotos}} hinzu, die welche haben.',
       replace:
-        'Ersetzen: die neue Maske tritt an die Stelle der Masken der {m, plural, one {# Foto} other {# Fotos}}, ' +
-        'die eine haben.',
+        'Ersetzen: die neuen Masken treten an die Stelle der Masken aus früheren Regeln und Dateien der ' +
+        '{m, plural, one {# Foto} other {# Fotos}}, die welche haben.',
+      painted: '{line} Was auf {p, plural, one {# Foto} other {# Fotos}} von Hand gemalt ist, bleibt obenauf.',
+    },
+    files: {
+      none:
+        'Eine Maskendatei für alle {n, plural, one {# Foto} other {# Fotos}} wählen, oder einen Ordner oder ' +
+        'mehrere Dateien, die nach Namen den Fotos zugeordnet werden. Schwarz oder transparent wird maskiert, ' +
+        'Weiß bleibt.',
+      all: '„{name}“ auf allen {n, plural, one {# Foto} other {# Fotos}}, auf jedes skaliert.',
+      name:
+        '{pairs, number} von {n, plural, one {# Foto} other {# Fotos}} nach Namen einer Datei zugeordnet' +
+        '{without, plural, =0 {} one {; # Foto ohne Datei} other {; # Fotos ohne Datei}}' +
+        '{unmatched, plural, =0 {} one {; # Datei passt zu keinem Foto} other {; # Dateien passen zu keinem Foto}}' +
+        '{duplicates, plural, =0 {} one {; # zweite Datei für ein Foto ausgelassen} other {; # zweite Dateien für ein Foto ausgelassen}}.',
     },
     unsized:
       '{line} {k, plural, one {# Foto unbekannter Größe wird übersprungen.} other {# Fotos unbekannter Größe werden übersprungen.}}',
@@ -139,8 +180,13 @@ export default {
       on: 'unter {th, number}{edge, select, yes { · Rand} other {}}',
     },
     existing: {
-      merge: 'zusammenführen',
+      merge: 'ergänzen',
       replace: 'ersetzen',
+    },
+    files: {
+      none: 'keine Datei gewählt',
+      all: 'eine Datei · {n, plural, one {# Foto} other {# Fotos}}',
+      name: '{pairs, number} von {n, number} zugeordnet',
     },
   },
   progress: {
@@ -169,5 +215,5 @@ export default {
       '{failed, plural, =0 {} other {, # fehlgeschlagen (siehe Protokoll)}}',
     unsized: '{n, plural, one {# Foto} other {# Fotos}} unbekannter Größe übersprungen',
   },
-  failed: 'Auto-Maske fehlgeschlagen',
+  failed: 'Masken fehlgeschlagen',
 }

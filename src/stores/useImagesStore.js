@@ -10,7 +10,14 @@ import { createPhotoText } from './images/photoText.js'
 import { createKeypointCache } from './images/keypointCache.js'
 import { defineStore } from 'pinia'
 import { isTiff, canDecodeTiffNatively, nativeTiffBitsOk, nativeTiffDecodeResult } from '../utils/tiff.js'
-import { transcodeTiff, buildPyramid, POOL_SIZE, imageQuality as imageQualityWorker } from '../workers/computeClient.js'
+import {
+  transcodeTiff,
+  buildPyramid,
+  POOL_SIZE,
+  imageQuality as imageQualityWorker,
+  maskCompose,
+  maskPaintLayer,
+} from '../workers/computeClient.js'
 import { dataUrlToBlob } from '../utils/maskCanvas.js'
 import { useLog } from '../composables/useLog.js'
 import * as opfs from '../utils/opfs.js'
@@ -259,6 +266,9 @@ export const useImagesStore = defineStore('images', () => {
           hasMask: img.mask ? true : restoringRecord(img) ? !!img.hasMaskRecord : false,
           // The mask's content hash (Keep valid depth maps keys on it); absent ⇒ not known.
           maskHash: img.mask || (restoringRecord(img) && img.hasMaskRecord) ? (img.maskHash ?? null) : null,
+          // Painted by hand (core/mask.js ▸ Layers): masks/<uuid>.paint.png and, with a
+          // base, <uuid>.base.png beside the mask; absent ⇒ the mask is all base.
+          ...(maskLayersRecord(img) ?? {}),
           hasDepth: img.depth ? true : restoringRecord(img) ? !!img.hasDepthRecord : false,
           sensorId: img.sensorId ?? null,
           groupId: img.groupId ?? null,
@@ -567,47 +577,175 @@ export const useImagesStore = defineStore('images', () => {
     if (p?.url) URL.revokeObjectURL(p.url)
   }
 
-  function updateMask(imageId, source, persist = true) {
-    const img = imageById(imageId)
-    if (!img) return
-    releasePreview(img.mask)
-    img.mask = previewOf(source)
-    img.hasMaskRecord = !!img.mask
-    img.maskHash = null
-    // The new mask's content hash, for Keep valid depth maps (stores/reconstruction/
-    // dense.js depthCamera): a mask edited to the same file size is still a new mask.
-    if (img.mask) {
-      const blob = img.mask.blob
-      blob
-        .arrayBuffer()
-        .then((buf) => {
-          if (img.mask?.blob !== blob) return
-          const bytes = new Uint8Array(buf)
-          let h = 2166136261
-          for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 16777619) >>> 0
-          img.maskHash = h.toString(16)
-          if (persist && isPersisting()) save()
-        })
-        .catch(() => {
-          // An unreadable blob keeps maskHash null: depth maps then count the mask as new.
-        })
+  // A photo's mask layers as its record keeps them, or null for none; a photo still
+  // restoring keeps what its record said.
+  function maskLayersRecord(img) {
+    if (img.maskLayers) return { maskPaint: true, ...(img.maskLayers.base ? { maskBase: true } : {}) }
+    if (restoringRecord(img) && img.maskLayersRecord) return { ...img.maskLayersRecord }
+    return null
+  }
+
+  // ── Masks (core/mask.js ▸ Layers) ─────────────────────────────────────────────
+  // `img.mask` is the mask every run reads, a preview record as above. `img.maskLayers`
+  // is null while that mask is all base (rules, mask files, or a mask kept from before
+  // layers), and { base, paint } (PNG Blobs or null) once the photo was painted by hand:
+  // the mask is then the base with the painting on top, and rules or files run again
+  // change the base alone. `pending` marks hand edits still only in memory (mask edit
+  // open), whose painted layer is worked out when they are saved.
+  //
+  // Each change takes a number per photo, so a compose that resolves after a newer
+  // change is dropped.
+  const maskSeq = new Map()
+  const nextMaskSeq = (img) => {
+    const n = (maskSeq.get(img.id) ?? 0) + 1
+    maskSeq.set(img.id, n)
+    return n
+  }
+  const isMaskSeq = (img, n) => maskSeq.get(img.id) === n
+  const asBlob = (source) => (!source ? null : typeof source === 'string' ? dataUrlToBlob(source) : source)
+
+  /** The base of a photo's mask: what rules and files made (its mask while unpainted). */
+  function maskBaseOf(img) {
+    return img.maskLayers ? img.maskLayers.base : (img.mask?.blob ?? null)
+  }
+  /** Whether a photo's mask has hand painting on top of its base. */
+  function hasMaskPaint(img) {
+    return !!img.maskLayers
+  }
+
+  // The mask itself (`source` a Blob, data URL or null); written with its layers when
+  // `persist`.
+  function setMask(img, source, persist) {
+    const blob = asBlob(source)
+    if (img.mask?.blob !== blob || !blob) {
+      releasePreview(img.mask)
+      img.mask = previewOf(blob)
+      img.hasMaskRecord = !!img.mask
+      img.maskHash = null
+      // The new mask's content hash, for Keep valid depth maps (stores/reconstruction/
+      // dense.js depthCamera): a mask edited to the same file size is still a new mask.
+      if (img.mask) {
+        const own = img.mask.blob
+        own
+          .arrayBuffer()
+          .then((buf) => {
+            if (img.mask?.blob !== own) return
+            const bytes = new Uint8Array(buf)
+            let h = 2166136261
+            for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 16777619) >>> 0
+            img.maskHash = h.toString(16)
+            if (persist && isPersisting()) save()
+          })
+          .catch(() => {
+            // An unreadable blob keeps maskHash null: depth maps then count the mask as new.
+          })
+      }
     }
-    if (!persist) return
+    if (persist) persistMask(img)
+  }
+
+  // The mask and its layer files to project storage, said once the writes have landed,
+  // or why they did not (a full disk says so: opfs.js storageFullError; the failure also
+  // stays on the unsaved-changes banner).
+  function persistMask(img) {
     const set = !!img.mask
     if (!isPersisting()) {
       log(set ? `Mask set: ${img.name}` : `Mask cleared: ${img.name}`, 'info', 'Images')
       return
     }
-    // Said once the write has landed, or why it did not (a full disk says so: opfs.js
-    // storageFullError); the failure also stays on the unsaved-changes banner.
     const pid = projects.currentProjectId
-    const write = set ? opfs.saveMask(pid, img.uuid, img.mask.blob) : opfs.deleteMask(pid, img.uuid)
-    write.then(
+    const layers = img.maskLayers
+    const writes = [
+      set ? opfs.saveMask(pid, img.uuid, img.mask.blob) : opfs.deleteMask(pid, img.uuid, { layers: false }),
+    ]
+    if (layers || img.maskLayersSaved) {
+      writes.push(opfs.saveMaskLayer(pid, img.uuid, 'base', layers?.base ?? null))
+      writes.push(opfs.saveMaskLayer(pid, img.uuid, 'paint', layers?.paint ?? null))
+      img.maskLayersSaved = !!layers
+    }
+    Promise.all(writes).then(
       () => log(set ? `Mask saved: ${img.name}` : `Mask cleared: ${img.name}`, 'info', 'Images'),
       (err) =>
         log(`${set ? 'Saving' : 'Clearing'} the mask of ${img.name} failed: ${err?.message ?? err}`, 'error', 'Images'),
     )
     save()
+  }
+
+  // Hand edits still in memory: their painted layer, before the base changes under them.
+  async function settlePaint(img) {
+    const layers = img.maskLayers
+    if (!layers?.pending) return
+    layers.paint = await maskPaintLayer(img.mask?.blob ?? null, layers.base)
+    layers.pending = false
+  }
+
+  /**
+   * The base of a photo's mask, from rules or a mask file (`source` a Blob, data URL or
+   * null): the mask itself while the photo is unpainted, else the base under its
+   * painting, which stays. `persist` false keeps it in memory only.
+   */
+  async function updateMask(imageId, source, persist = true) {
+    const img = imageById(imageId)
+    if (!img) return
+    const layers = img.maskLayers
+    if (!layers) {
+      nextMaskSeq(img)
+      setMask(img, source, persist)
+      return
+    }
+    const n = nextMaskSeq(img)
+    await settlePaint(img)
+    if (!isMaskSeq(img, n) || img.maskLayers !== layers) return
+    layers.base = asBlob(source)
+    const mask = await maskCompose(layers.base, layers.paint)
+    if (isMaskSeq(img, n)) setMask(img, mask, persist)
+  }
+
+  /**
+   * A photo's mask as painted by hand in the image viewer (`source` the whole mask, a
+   * Blob or null): its painted layer is what differs from the base. `persist` false
+   * (while mask edit is open) keeps it in memory; the layer is worked out when saved.
+   */
+  async function paintMask(imageId, source, persist = true) {
+    const img = imageById(imageId)
+    if (!img) return
+    if (!img.maskLayers) img.maskLayers = { base: img.mask?.blob ?? null, paint: null, pending: false }
+    const layers = img.maskLayers
+    layers.pending = true
+    const n = nextMaskSeq(img)
+    setMask(img, source, false)
+    if (!persist) return
+    const paint = await maskPaintLayer(img.mask?.blob ?? null, layers.base)
+    if (!isMaskSeq(img, n) || img.maskLayers !== layers) return
+    layers.paint = paint
+    layers.pending = false
+    // Painted back to the base: no painting left.
+    if (!paint) img.maskLayers = null
+    persistMask(img)
+  }
+
+  /** A photo's whole mask gone: rules, files and painting. */
+  function clearMask(imageId) {
+    const img = imageById(imageId)
+    if (!img) return
+    nextMaskSeq(img)
+    img.maskLayers = null
+    setMask(img, null, true)
+  }
+
+  /**
+   * Masks ▸ Clear on several photos at once, a hand edit (logged on Activity with the
+   * console command that makes it). → how many photos had a mask.
+   */
+  function clearMasks(imageIds) {
+    const imgs = imageIds.map(imageById).filter((img) => img && (img.mask || img.maskLayers))
+    for (const img of imgs) clearMask(img.id)
+    if (imgs.length)
+      log(`Masks cleared: ${pluralize(imgs.length, 'photo')}`, 'info', 'Images', {
+        channel: 'activity',
+        command: editCommand('mask clear', [imgs.map((img) => img.name)]),
+      })
+    return imgs.length
   }
 
   // `{ quiet, persistSync }`: a depth run updates hundreds of images at once, so it
@@ -648,16 +786,17 @@ export const useImagesStore = defineStore('images', () => {
     log,
     save,
     updateMask,
+    maskBaseOf,
     whenComputeReady,
     addImages,
     removeImage: (id) => removeImage(id),
   })
 
-  // The text on the photos (images/photoText.js): Auto Mask ▸ Text.
+  // The text on the photos (images/photoText.js): Masks ▸ Text.
   const { readPhotoTexts, hasPhotoText } = createPhotoText({ images, log, save, whenComputeReady })
 
   // Masks ▸ Import folder (images/maskImport.js).
-  const { planMaskImport, importMaskFiles } = createMaskImport({ imageById, images, log, updateMask })
+  const { planMaskImport, importMaskFiles } = createMaskImport({ imageById, images, log, updateMask, maskBaseOf })
 
   // Keypoint detection and feature import (images/detection.js).
   const { detectOne, detectAll, importFeatures, clearKeypoints } = createDetection({
@@ -746,6 +885,9 @@ export const useImagesStore = defineStore('images', () => {
       // Known before the mask itself loads: what a depth run keys the mask by.
       hasMaskRecord: !!record.hasMask,
       maskHash: record.maskHash ?? null,
+      maskLayers: null,
+      maskLayersRecord: record.maskPaint ? { maskPaint: true, ...(record.maskBase ? { maskBase: true } : {}) } : null,
+      maskLayersSaved: !!record.maskPaint,
       hasDepthRecord: !!record.hasDepth,
       depth: null,
       // Filled on demand (a row in view) from images-derived/{uuid}.thumb — never at open.
@@ -789,7 +931,7 @@ export const useImagesStore = defineStore('images', () => {
     // the loaders walking per file, as before.
     const dirNames = [
       'images',
-      ...(records.some((r) => r.hasMask) ? ['masks'] : []),
+      ...(records.some((r) => r.hasMask || r.maskPaint) ? ['masks'] : []),
       ...(records.some((r) => r.hasDepth) ? ['depthmaps'] : []),
     ]
     const dirs = await opfs.projectSubDirs(projectId, dirNames).catch(() => null)
@@ -906,6 +1048,12 @@ export const useImagesStore = defineStore('images', () => {
         img.previewPending = false
         // The OPFS Files themselves: nothing is read until a viewer or worker decodes.
         if (record.hasMask) img.mask = previewOf(await opfs.loadMaskFile(projectId, record.uuid, dirs))
+        if (record.maskPaint) {
+          const paint = await opfs.loadMaskLayerFile(projectId, record.uuid, 'paint', dirs)
+          const base = record.maskBase ? await opfs.loadMaskLayerFile(projectId, record.uuid, 'base', dirs) : null
+          // A painted layer that did not save leaves the mask as it is, all base.
+          img.maskLayers = paint ? { base, paint, pending: false } : null
+        }
         if (record.hasDepth) img.depth = previewOf(await opfs.loadDepthFile(projectId, record.uuid, dirs))
       } catch (err) {
         if (generation === restoreGeneration) {
@@ -1028,6 +1176,11 @@ export const useImagesStore = defineStore('images', () => {
     reportThumbnailError: thumbnails.reportThumbnailError,
     thumbsVersion: thumbnails.version,
     updateMask,
+    paintMask,
+    clearMask,
+    clearMasks,
+    maskBaseOf,
+    hasMaskPaint,
     planMaskImport,
     importMaskFiles,
     updateDepth,

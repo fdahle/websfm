@@ -119,15 +119,42 @@ export async function loadMaskFile(projectId, uuid, dirs = null) {
   }
 }
 
-export async function deleteMask(projectId, uuid) {
+// The mask and, unless `layers` is false, its layers (below).
+export async function deleteMask(projectId, uuid, { layers = true } = {}) {
   return trackPersistence('deleteMask:' + String(projectId) + ':' + String(uuid), async () => {
     try {
       const dir = await getSubDir(projectId, 'masks')
+      if (layers) {
+        await removeFileIn(dir, layerName(uuid, 'base'))
+        await removeFileIn(dir, layerName(uuid, 'paint'))
+      }
       await dir.removeEntry(uuid + '.png')
     } catch (error) {
       ignoreMissing(error)
     }
   })
+}
+
+// A photo's mask layers (core/mask.js ▸ Layers), beside its mask: `<uuid>.base.png`
+// (what rules and files made) and `<uuid>.paint.png` (the hand edits on it). Only a
+// photo painted by hand has them; without them its mask is its base.
+const layerName = (uuid, layer) => `${uuid}.${layer}.png`
+
+export async function saveMaskLayer(projectId, uuid, layer, blob) {
+  return trackPersistence('saveMaskLayer:' + String(projectId) + ':' + String(uuid) + ':' + layer, async () => {
+    const dir = await getSubDir(projectId, 'masks')
+    if (blob) await writeFileIn(dir, layerName(uuid, layer), blob)
+    else await removeFileIn(dir, layerName(uuid, layer))
+  })
+}
+
+export async function loadMaskLayerFile(projectId, uuid, layer, dirs = null) {
+  try {
+    const dir = dirs?.masks ?? (await getSubDir(projectId, 'masks'))
+    return await (await dir.getFileHandle(layerName(uuid, layer))).getFile()
+  } catch {
+    return null
+  }
 }
 
 // ── Depth maps (display previews) ─────────────────────────────────────────────

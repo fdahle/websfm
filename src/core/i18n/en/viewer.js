@@ -25,7 +25,7 @@ export default {
     unavailable: 'Preview unavailable',
     decoding: 'Decoding image…',
     loadingFull: 'Loading full resolution — editing resumes when it is ready',
-    largePaint: "Painting isn't available on very large scans yet — use Import, Invert or Auto mask",
+    largePaint: "Painting isn't available on very large scans yet — use Invert or Masks…",
     largeMark: "Marking by hand isn't available on very large scans yet",
     masked: 'Masked {on, select, yes {✓} other {—}}',
   },

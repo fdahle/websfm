@@ -37,7 +37,7 @@ export const FUSION_STEPS = [
 ]
 
 /**
- * Auto Mask: the edges (a strip or the film frame), then reading and masking the text,
+ * Masks: the edges (a strip or the film frame), then reading and masking the text,
  * then the colour key and the flat areas (one pass over the photos for both).
  */
 export function autoMaskSteps({ edges = 'off', text = false, content = false } = {}) {

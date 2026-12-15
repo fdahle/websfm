@@ -1,39 +1,27 @@
-// The Masks dialog (components/modals/inspect/MaskManagerModal.vue) and the image
-// groups it and Auto Mask list (utils/maskGroups.js).
+// View ▸ Masks (components/modals/inspect/MaskManagerModal.vue): every photo's mask, to
+// look at, and the image groups Masks ▸ Film frame checks together (utils/maskGroups.js).
 export default {
   title: 'Masks',
+  subtitle: '{masked, number} of {total, plural, one {# photo} other {# photos}} masked',
   hint: '{masked, number} of {total, number} masked. Red regions are excluded from feature detection and the dense cloud — applied on the next detect/dense run.',
+  where:
+    'Red is left out of feature detection and depth maps. Make masks by rules or from files in ' +
+    '<strong>Tools ▸ Images ▾ ▸ Masks…</strong>; paint one in <strong>Picture ▸ Edit Mask</strong>.',
   size: '{w, number} × {h, number}',
   unknownSize: 'Unknown size',
-  wait: 'Wait for the masks to be written',
-  sizesUnknown: 'The image sizes are not known yet: wait for the images to load',
-  importAll: 'Import & apply to all…',
-  folderTip: 'One mask file per image, paired by file name',
-  importFolder: 'Import folder…',
-  plan: '<strong>{pairs, number}</strong> of {total, plural, one {# image has} other {# images have}} a mask file{without, plural, =0 {} other { · # without}}',
-  unmatched: '{n, plural, one {# file} other {# files}} matched no image: {files}',
-  duplicates: '{n, plural, one {# further file} other {# further files}} for an image left out: {files}',
-  existing: 'If a mask exists',
-  replace: 'Replace',
-  merge: 'Merge',
-  progress: '{done, number} / {total, number}',
-  noPairs: 'No mask file in the folder matches an image',
-  importN: 'Import {n, plural, one {# mask} other {# masks}}',
-  noImages: 'No images.',
-  groupCount: '{n, plural, one {# image} other {# images}}',
-  groupUnknown: 'Unknown size — open an image to draw a mask',
-  importGroup: 'Import & apply to group…',
-  noMaskInGroup: 'No photo in this group has a mask',
-  clearGroup: 'Clear group',
-  masked: 'Masked',
-  none: 'None',
-  importOne: 'Import…',
-  edit: 'Edit',
-  noMask: 'This image has no mask',
-  clear: 'Clear',
-  confirmGroup: {
-    title: 'Clear the masks?',
-    message: 'Clear the masks of {n, plural, one {# photo} other {# photos}} in this group? This cannot be undone.',
+  filter: {
+    all: 'All',
+    masked: 'Masked',
+    painted: 'Painted',
+    none: 'No mask',
   },
-  confirmOne: { title: 'Clear the mask?', message: 'Clear the mask of “{name}”? This cannot be undone.' },
+  noImages: 'No images.',
+  noMatch: 'No photo matches this filter.',
+  badge: {
+    base: 'Rules or files',
+    painted: 'Painted by hand',
+    none: 'No mask',
+  },
+  open: 'Open',
+  openTip: 'Open the photo with its mask shown',
 }

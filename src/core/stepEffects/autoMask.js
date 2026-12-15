@@ -1,7 +1,9 @@
-// What each step of Auto Mask does to these photos (AutoMaskModal.vue): the edges, the
-// text, the colour key, the flat areas, then how the result meets a mask a photo already
-// has, in the order composables/useAutoMaskRun.js runs them. Each line is a message
-// (core/i18n); its words are in core/i18n/<lang>/autoMask.js.
+// What each step of Masks… does to these photos (AutoMaskModal.vue): with Rules, the
+// edges, the text, the colour key and the flat areas, in the order
+// composables/useAutoMaskRun.js runs them; with Files, the mask files and how they pair
+// with the photos; then how the result meets the masks the photos already have from rules
+// and files (painting by hand stays on top: core/mask.js ▸ Layers). Each line is a
+// message (core/i18n); its words are in core/i18n/<lang>/autoMask.js.
 import { msg } from '../i18n/msg.js'
 import { CONTENT_MASK_TUNING } from '../tuning.js'
 
@@ -39,8 +41,9 @@ export function contentRules(s) {
 }
 
 // project: { photos (of known size), unsized (of unknown size, skipped), unread (photos
-//            whose text is not read yet), masked (photos that have a mask) }
-export function autoMaskEffects(s, { photos = 0, unsized = 0, unread = 0, masked = 0 } = {}) {
+//            whose text is not read yet), masked (photos with a mask from rules or files),
+//            painted (photos painted by hand) }
+export function autoMaskEffects(s, { photos = 0, unsized = 0, unread = 0, masked = 0, painted = 0 } = {}) {
   const n = photos
   const withUnsized = (line) => (unsized ? msg('autoMask.effect.unsized', { line, k: unsized }) : line)
   let edges
@@ -91,15 +94,61 @@ export function autoMaskEffects(s, { photos = 0, unsized = 0, unread = 0, masked
       )
     : msg('autoMask.effect.flat.off')
 
-  const existing = !masked
-    ? msg('autoMask.effect.existing.none')
-    : msg(s.existing === 'replace' ? 'autoMask.effect.existing.replace' : 'autoMask.effect.existing.merge', {
-        m: masked,
-      })
-  return { edges, text, colour, flat, existing }
+  return { edges, text, colour, flat, existing: existingEffect(s.existing, masked, painted) }
 }
 
-// The steps' short facts for Auto Mask's step chain (≤ SHORT_MAX characters).
+// How the new masks meet the earlier ones from rules and files; the painting stays.
+function existingEffect(existing, masked, painted) {
+  const line = !masked
+    ? msg('autoMask.effect.existing.none')
+    : msg(existing === 'replace' ? 'autoMask.effect.existing.replace' : 'autoMask.effect.existing.merge', {
+        m: masked,
+      })
+  return painted ? msg('autoMask.effect.existing.painted', { line, p: painted }) : line
+}
+
+/**
+ * The Files step (Masks ▸ Files): `plan` is the store's planMaskImport result for the
+ * files chosen (null before any), `pairing` 'all' (one file for every photo) or 'name',
+ * `fileName` the one file's name, `photos` how many photos are chosen, `masked` and
+ * `painted` as autoMaskEffects. → { files, existing }
+ */
+export function maskFileEffects({
+  plan = null,
+  pairing = 'name',
+  fileName = '',
+  photos = 0,
+  masked = 0,
+  painted = 0,
+  existing = 'merge',
+} = {}) {
+  let files
+  if (!plan) files = msg('autoMask.effect.files.none', { n: photos })
+  else if (pairing === 'all') files = msg('autoMask.effect.files.all', { name: fileName, n: plan.pairs.length })
+  else
+    files = msg('autoMask.effect.files.name', {
+      pairs: plan.pairs.length,
+      n: photos,
+      without: plan.imagesWithout || 0,
+      unmatched: plan.unmatched.length,
+      duplicates: plan.duplicates.length,
+    })
+  return { files, existing: existingEffect(existing, masked, painted) }
+}
+
+// The Files step's short facts (≤ SHORT_MAX characters).
+export function maskFileShorts({ plan = null, pairing = 'name', photos = 0, existing = 'merge' } = {}) {
+  return {
+    files: !plan
+      ? msg('autoMask.short.files.none')
+      : pairing === 'all'
+        ? msg('autoMask.short.files.all', { n: plan.pairs.length })
+        : msg('autoMask.short.files.name', { pairs: plan.pairs.length, n: photos }),
+    existing: msg(existing === 'replace' ? 'autoMask.short.existing.replace' : 'autoMask.short.existing.merge'),
+  }
+}
+
+// The steps' short facts for Masks' step chain (≤ SHORT_MAX characters).
 export function autoMaskShorts(s) {
   let edges = OFF
   if (s.edges === 'strip') {

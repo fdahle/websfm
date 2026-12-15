@@ -36,7 +36,7 @@ const Viewer3D = defineAsyncComponent(() => import('../viewers/Viewer3D.vue'))
 // through them); this sets them as the viewers mount.
 const imagesStore = useImagesStore()
 const { images, selectedId } = storeToRefs(imagesStore)
-const { imageById, selectImage, updateMask, updateDepth } = imagesStore
+const { imageById, selectImage, paintMask, clearMask, updateDepth } = imagesStore
 const { gcps } = storeToRefs(useGcpsStore())
 const { poses } = storeToRefs(usePosesStore())
 const { sensors } = storeToRefs(useSensorsStore())
@@ -485,7 +485,9 @@ watch(activeTabId, (id) => {
           :scene-type="currentSceneType"
           @exit-mask-edit="patchImageView({ maskEdit: false })"
           @exit-gcp-edit="exitGcpEdit"
-          @update-mask="(blob, persist, id) => updateMask(id ?? tab.imageId, blob, persist)"
+          @update-mask="(blob, persist, id) => paintMask(id ?? tab.imageId, blob, persist)"
+          @clear-mask="(id) => clearMask(id ?? tab.imageId)"
+          @open-masks="(id) => modals.openMaskDialog({ imageIds: [id], scope: 'front' })"
           @update-depth="(blob) => updateDepth(tab.imageId, blob)"
           :is-film="sensorForImage(tab.imageId)?.kind === 'film'"
           :show-fiducials="imageViewPrefs.showFiducials"

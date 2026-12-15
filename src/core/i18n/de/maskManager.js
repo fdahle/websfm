@@ -1,42 +1,27 @@
-// Der Dialog Masken (components/modals/inspect/MaskManagerModal.vue).
+// Deutsch: Ansicht ▸ Masken (en/maskManager.js ist die Referenz).
 export default {
   title: 'Masken',
-  hint: '{masked, number} von {total, number} maskiert. Rote Bereiche sind von der Feature-Erkennung und der dichten Punktwolke ausgeschlossen — wirksam beim nächsten Erkennungs- bzw. Dense-Lauf.',
+  subtitle: '{masked, number} von {total, plural, one {# Foto} other {# Fotos}} maskiert',
+  hint: '{masked, number} von {total, number} maskiert. Rote Bereiche bleiben aus der Merkmalserkennung und der dichten Punktwolke heraus, ab dem nächsten Lauf.',
+  where:
+    'Rot bleibt aus der Merkmalserkennung und den Tiefenkarten heraus. Masken nach Regeln oder aus Dateien ' +
+    'erstellen Sie unter <strong>Werkzeuge ▸ Bilder ▾ ▸ Masken…</strong>; malen unter ' +
+    '<strong>Bild ▸ Maske bearbeiten</strong>.',
   size: '{w, number} × {h, number}',
   unknownSize: 'Unbekannte Größe',
-  wait: 'Warten Sie, bis die Masken geschrieben sind',
-  sizesUnknown: 'Die Bildgrößen sind noch nicht bekannt: Warten Sie, bis die Bilder geladen sind',
-  importAll: 'Importieren & auf alle anwenden…',
-  folderTip: 'Eine Maskendatei je Bild, über den Dateinamen zugeordnet',
-  importFolder: 'Ordner importieren…',
-  plan: '<strong>{pairs, number}</strong> von {total, plural, one {# Bild hat} other {# Bildern haben}} eine Maskendatei{without, plural, =0 {} other { · # ohne}}',
-  unmatched: '{n, plural, one {# Datei passt} other {# Dateien passen}} zu keinem Bild: {files}',
-  duplicates: '{n, plural, one {# weitere Datei} other {# weitere Dateien}} für ein Bild ausgelassen: {files}',
-  existing: 'Wenn eine Maske existiert',
-  replace: 'Ersetzen',
-  merge: 'Zusammenführen',
-  progress: '{done, number} / {total, number}',
-  noPairs: 'Keine Maskendatei im Ordner passt zu einem Bild',
-  importN: '{n, plural, one {# Maske importieren} other {# Masken importieren}}',
+  filter: {
+    all: 'Alle',
+    masked: 'Maskiert',
+    painted: 'Gemalt',
+    none: 'Ohne Maske',
+  },
   noImages: 'Keine Bilder.',
-  groupCount: '{n, plural, one {# Bild} other {# Bilder}}',
-  groupUnknown: 'Unbekannte Größe — öffnen Sie ein Bild, um eine Maske zu zeichnen',
-  importGroup: 'Importieren & auf die Gruppe anwenden…',
-  noMaskInGroup: 'Kein Foto in dieser Gruppe hat eine Maske',
-  clearGroup: 'Gruppe leeren',
-  masked: 'Maskiert',
-  none: 'Keine',
-  importOne: 'Importieren…',
-  edit: 'Bearbeiten',
-  noMask: 'Dieses Bild hat keine Maske',
-  clear: 'Leeren',
-  confirmGroup: {
-    title: 'Die Masken leeren?',
-    message:
-      'Die Masken von {n, plural, one {# Foto} other {# Fotos}} in dieser Gruppe leeren? Das lässt sich nicht rückgängig machen.',
+  noMatch: 'Kein Foto passt zu diesem Filter.',
+  badge: {
+    base: 'Regeln oder Dateien',
+    painted: 'Von Hand gemalt',
+    none: 'Keine Maske',
   },
-  confirmOne: {
-    title: 'Die Maske leeren?',
-    message: 'Die Maske von „{name}“ leeren? Das lässt sich nicht rückgängig machen.',
-  },
+  open: 'Öffnen',
+  openTip: 'Das Foto mit seiner Maske öffnen',
 }

@@ -94,8 +94,12 @@ function onSelectNewRole(role) {
 //           rather than always creating a GCP.
 // mark-fiducial: assign this pixel to a fiducial mark { fidId, px, py }.
 // exit-mask-edit: user closed the mask toolbar (×) — parent owns the maskEdit flag.
+// clear-mask: the whole mask of this photo cleared (every layer); open-masks: the mask
+// toolbar's Masks… (the Masks dialog on this photo).
 const emit = defineEmits([
   'update-mask',
+  'clear-mask',
+  'open-masks',
   'update-depth',
   'mark-gcp',
   'add-gcp',
@@ -185,7 +189,6 @@ const { keypoints, keypointRange } = useImageKeypoints({
 })
 
 const {
-  maskFileInput,
   hasMask,
   tool,
   brushRadius,
@@ -216,8 +219,6 @@ const {
   invertMask,
   clearMask,
   commitSmart,
-  triggerMaskImport,
-  onMaskFileChange,
   onKeydown,
 } = useMaskEditor({
   image: () => props.image,
@@ -619,12 +620,11 @@ onBeforeUnmount(() => {
   if (props.image?.uuid) segmentForget(props.image.uuid) // free the SAM2 embedding
 })
 
-defineExpose({ fit, zoomIn, zoomOut, triggerMaskImport, clearMask, triggerDepthImport, clearDepth })
+defineExpose({ fit, zoomIn, zoomOut, clearMask, triggerDepthImport, clearDepth })
 </script>
 
 <template>
   <div class="image-viewer">
-    <input ref="maskFileInput" type="file" accept="image/*,.tif,.tiff" hidden @change="onMaskFileChange" />
     <input ref="depthFileInput" type="file" accept="image/*" hidden @change="onDepthFileChange" />
 
     <div
@@ -702,7 +702,7 @@ defineExpose({ fit, zoomIn, zoomOut, triggerMaskImport, clearMask, triggerDepthI
         @invert="invertMask"
         @undo="undoMask"
         @redo="redoMask"
-        @import="triggerMaskImport"
+        @open-masks="emit('open-masks', image.id)"
         @clear="clearMask"
         @smart-commit="commitSmart()"
         @smart-keep="commitSmart(true)"

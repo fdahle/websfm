@@ -2,7 +2,7 @@ import { rgbaToGray } from '../../core/sfm/geometry.js'
 import { findText } from '../../core/ocr/ocr.js'
 import { OCR_TUNING } from '../../core/tuning.js'
 
-// Text on one photograph (core/ocr/): Auto Mask ▸ Text and the text read from the
+// Text on one photograph (core/ocr/): Masks ▸ Text and the text read from the
 // photos. The photo is read at OCR_TUNING.detMaxDim on its long side (a large scan's
 // pyramid level, rasterSource.js), and the lines come back in native pixels. Each
 // worker keeps its own detector and recogniser sessions (core/ocr/ocr.js), so a run

@@ -13,7 +13,7 @@ product or an imported raster is open in front.
 | Where | Command | What it does | Guide |
 | --- | --- | --- | --- |
 | View ▸ Inspect | Images | Each photo's EXIF, camera and pose, as read and as estimated. |  |
-| View ▸ Inspect | Masks | Each photo's mask; import masks one by one or a folder at once. |  |
+| View ▸ Inspect | Masks | Each photo's mask, to look at: which photos are masked, by rules or files and by hand. |  |
 | View ▸ Inspect | Sensors | The cameras and their calibration; split a group that holds several cameras. | [Camera Groups](../src/guide/camera-groups.md) |
 | View ▸ Inspect | Camera Poses | Each photo's camera position and orientation, imported or estimated. |  |
 | View ▸ Inspect | Control & Markers | GCPs, checkpoints and markers: their coordinates, marks and residuals. |  |
@@ -77,7 +77,7 @@ product or an imported raster is open in front.
 | Tools ▸ Images | Image quality… | Score sharpness and exposure; exclude blurry images. | [Image Quality, Region and Orientation](../src/guide/model-tools.md) |
 | Tools ▸ Images | Detect targets… | Mark GCP targets: checker mats where the model expects them, or AprilTags. | [Detect Targets](../src/guide/detect-targets.md) |
 | Tools ▸ Images | Reduce overlap… | Disable the photos a dense block does not need for depth maps. | [Reduce Overlap](../src/guide/reduce-overlap.md) |
-| Tools ▸ Images | Auto mask… | Mask the edges (a fixed strip or the film frame), the text on the photos, or both. | [Masks](../src/guide/masks.md) |
+| Tools ▸ Images | Masks… | Mask the photos by rules (the edges, the text, a colour, flat areas) or from mask files. | [Masks](../src/guide/masks.md) |
 | Tools ▸ Images | Read text… | Read the text on the photos: frame numbers, data strips, the focal length printed on them. | [Masks](../src/guide/masks.md) |
 | Tools ▸ Images | Detect fiducials… | Find the fiducial marks on scanned film frames. | [Film Scans & Fiducials](../src/guide/film-fiducials.md) |
 | Tools ▸ Images | Calibrate fiducials… | Camera-certificate or batch-estimated fiducial layout. | [Film Scans & Fiducials](../src/guide/film-fiducials.md) |

@@ -104,6 +104,7 @@ const { hasReferenceDem } = storeToRefs(useExternalStore())
 const { setRasterKind, setRasterAccuracy } = useExternalStore()
 const {
   autoMaskOpen,
+  maskDialogScope,
   readTextOpen,
   cameraImportMode,
   cameraImportName,
@@ -171,6 +172,10 @@ const {
   matchNodePositions,
   matchSummaries,
   onAutoMaskRun,
+  onMaskFilesImport,
+  previewAutoMask,
+  cancelMaskPreview,
+  activeImageTab,
   onCameraImport,
   onMetashapeImport,
   onCloudImport,
@@ -438,14 +443,22 @@ const infoImage = computed(() => (infoImageId.value ? imagesStore.imageById(info
 
     <CameraPoseTableModal v-if="poseTableOpen" :poses="poses" :crs="currentCrs" @close="poseTableOpen = false" />
 
-    <MaskManagerModal v-if="maskManagerOpen" @close="maskManagerOpen = false" @edit="editMask" />
+    <MaskManagerModal v-if="maskManagerOpen" @close="maskManagerOpen = false" @open="editMask" />
     <AutoMaskModal
       v-if="autoMaskOpen"
       :images="images"
       :sensors="sensors"
       :has-text="imagesStore.hasPhotoText"
+      :mask-base-of="imagesStore.maskBaseOf"
+      :has-mask-paint="imagesStore.hasMaskPaint"
+      :plan-import="imagesStore.planMaskImport"
+      :initial-scope="maskDialogScope"
+      :front-image-id="activeImageTab?.id ?? null"
+      :preview="previewAutoMask"
+      :cancel-preview="cancelMaskPreview"
       @close="autoMaskOpen = false"
       @run="onAutoMaskRun"
+      @import="onMaskFilesImport"
     />
     <ReadTextModal v-if="readTextOpen" @close="readTextOpen = false" />
   </Teleport>

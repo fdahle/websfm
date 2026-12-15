@@ -83,6 +83,14 @@ export default {
       match: 'Features matchen…',
       matchTitle: 'Diese Bilder mit jedem anderen Bild matchen',
       deleteKeypoints: 'Keypoints löschen',
+      masks: 'Masken…',
+      masksTitle: 'Diese Fotos nach Regeln oder aus Maskendateien maskieren',
+      clearMasks: '{n, plural, one {Maske löschen} other {Masken löschen}}',
+      clearMasksTitle: 'Masken löschen?',
+      clearMasksMessage:
+        'Die Masken von {n, plural, one {# Foto} other {# Fotos}} löschen: Regeln, Dateien und von Hand Gemaltes? ' +
+        'Das lässt sich nicht rückgängig machen.',
+      clearMasksConfirm: 'Löschen',
       remove: '{n, plural, one {Bild entfernen} other {Bilder entfernen}}',
     },
     groupMenu: {

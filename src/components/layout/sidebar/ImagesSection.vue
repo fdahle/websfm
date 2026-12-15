@@ -12,6 +12,8 @@ import {
   matchesImageFilter,
 } from '../../../core/imageFilter.js'
 import { useSensorsStore } from '../../../stores/useSensorsStore.js'
+import { useModalsStore } from '../../../stores/useModalsStore.js'
+import { confirmDialog } from '../../../composables/useConfirmations.js'
 import { usePosesStore } from '../../../stores/usePosesStore.js'
 import { useFootprintsStore } from '../../../stores/useFootprintsStore.js'
 import { useContextMenu } from '../../../composables/useContextMenu.js'
@@ -39,7 +41,8 @@ const emit = defineEmits(['toggle'])
 // | { op: 'move', id, delta }
 const sidebar = useSidebar()
 // imageGroups: user-named display folders (utils/imageGroups.js); membership is img.groupId.
-const { images, imageGroups, selectedId } = storeToRefs(useImagesStore())
+const imagesStore = useImagesStore()
+const { images, imageGroups, selectedId } = storeToRefs(imagesStore)
 const { sensors } = storeToRefs(useSensorsStore())
 const { poses } = storeToRefs(usePosesStore())
 const { footprintSet } = storeToRefs(useFootprintsStore())
@@ -519,6 +522,25 @@ function ctxMatch() {
   closeMenu()
   if (ids.length) sidebar.matchImages(ids)
 }
+// Masks… on the menu's images (the Masks dialog, on them), and clearing their masks,
+// rules, files and painting, after a confirm: a mask can be long hand work.
+const ctxHasMask = computed(() => ctxTargets.value.some((img) => img.mask || imagesStore.hasMaskPaint(img)))
+function ctxMasks() {
+  const ids = ctxTargets.value.map((img) => img.id)
+  closeMenu()
+  useModalsStore().openMaskDialog({ imageIds: ids, scope: 'selected' })
+}
+async function ctxClearMasks() {
+  const ids = ctxTargets.value.filter((img) => img.mask || imagesStore.hasMaskPaint(img)).map((img) => img.id)
+  closeMenu()
+  if (!ids.length) return
+  const ok = await confirmDialog({
+    title: t('sidebar.images.menu.clearMasksTitle'),
+    message: t('sidebar.images.menu.clearMasksMessage', { n: ids.length }),
+    confirmLabel: t('sidebar.images.menu.clearMasksConfirm'),
+  })
+  if (ok) imagesStore.clearMasks(ids)
+}
 function ctxDeleteKp() {
   // Pass the whole target set at once so App confirms a batch with a single
   // prompt (matches the remove-image path).
@@ -939,7 +961,13 @@ function revealRow(key) {
         >
           {{ t('sidebar.images.menu.match') }}
         </button>
+        <button class="ctx-item" :title="t('sidebar.images.menu.masksTitle')" @click="ctxMasks">
+          {{ t('sidebar.images.menu.masks') }}
+        </button>
         <div class="ctx-sep"></div>
+        <button v-if="ctxHasMask" class="ctx-item danger" @click="ctxClearMasks">
+          {{ t('sidebar.images.menu.clearMasks', { n: ctxTargets.length }) }}
+        </button>
         <button v-if="ctxHasKp" class="ctx-item danger" @click="ctxDeleteKp">
           {{ t('sidebar.images.menu.deleteKeypoints') }}
         </button>

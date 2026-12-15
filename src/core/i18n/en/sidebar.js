@@ -86,6 +86,14 @@ export default {
       match: 'Match features…',
       matchTitle: 'Match these images with every other image',
       deleteKeypoints: 'Delete keypoints',
+      masks: 'Masks…',
+      masksTitle: 'Mask these photos by rules or from mask files',
+      clearMasks: '{n, plural, one {Clear mask} other {Clear masks}}',
+      clearMasksTitle: 'Clear the masks?',
+      clearMasksMessage:
+        'Clear the masks of {n, plural, one {# photo} other {# photos}}: the rules, files and painting by hand? ' +
+        'This cannot be undone.',
+      clearMasksConfirm: 'Clear',
       remove: '{n, plural, one {Remove image} other {Remove images}}',
     },
     groupMenu: {

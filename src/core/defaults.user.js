@@ -951,18 +951,18 @@ export const FIDUCIAL_SPOT_DEFAULTS = {
   generateMasks: false,
 }
 
-// Auto Mask (AutoMaskModal.vue; src/guide/masks.md edges / border / linked / frameInset /
+// Masks (AutoMaskModal.vue; src/guide/masks.md edges / border / linked / frameInset /
 // text / textPad / textRecurring / colour / colourTolerance / colourEdge / colourGrow /
 // flat / flatThreshold / flatEdge / flatGrow / existing): masks the edges of the photos (a
 // fixed strip or the film frame), the text on them, a colour, the flat areas, or any of
 // them together.
 export const AUTO_MASK_DEFAULTS = {
   // Step 1, the edges: 'off' | 'strip' (a fixed band) | 'frame' (the film frame found on
-  // each scan). null: 'frame' when the project has a film sensor, else 'off'.
-  edges: null,
+  // each scan). Every rule starts off; the dialog keeps the last run's choice per project.
+  edges: 'off',
   border: 40, // px excluded on each side
   linked: true, // editing one side sets all four
-  existing: 'merge', // 'merge' (union with the image's mask) | 'replace'
+  existing: 'merge', // 'merge' (add to the base of the image's mask) | 'replace' it; painting stays
   frameInset: 0.5, // % of the long side masked inside the frame found (notches, corners)
   text: false, // step 2: read and mask the text on the photos
   textPad: 20, // px added around each text box
@@ -981,10 +981,10 @@ export const AUTO_MASK_DEFAULTS = {
   flatGrow: 10, // px the masked areas are grown by
 }
 
-// Masks ▸ Import folder (MaskManagerModal.vue; src/guide/masks.md importExisting):
-// one mask file per image, paired by name.
+// Mask files imported without a choice (stores/images/maskImport.js; Masks ▸ Files passes
+// the dialog's own): one mask file per image, paired by name, or one for all.
 export const MASK_IMPORT_DEFAULTS = {
-  existing: 'replace', // 'replace' the image's mask with the file | 'merge' (union)
+  existing: 'replace', // 'replace' the base of the image's mask with the file | 'merge' (union)
 }
 
 // The 3D view's turntable (View ▸ Camera ▸ Turntable; src/guide/3d-view.md). Persisted

@@ -197,7 +197,7 @@ export default {
   value: { on: 'An', off: 'Aus', none: 'Keine', auto: 'Auto' },
   crsUnits: 'CRS-Einheiten',
   block: {
-    'auto-mask': 'Auto-Maske',
+    'auto-mask': 'Masken',
     'detect-fiducials': 'Fiducials erkennen',
     'calibrate-fiducials': 'Fiducials kalibrieren',
     'footprints-from-poses': 'Footprints aus Posen',
