@@ -796,7 +796,9 @@ export async function reconstructSingleModel(input, hooks = {}) {
 
     // Survey-constrained solves (bundleSession.js): camera positions, then GCPs. An
     // extension's fixed cameras already carry them, and the new ones are held to those.
+    let surveyHeld = !!extension
     if (!extension && cameraPriors.length && cameras.size >= 2 && tracks.liveCount() >= 10) {
+      surveyHeld = true
       report('gcpBundle', 1, msg('progress.label.positionBundle'), {
         done: cameras.size,
         total: imgs.length,
@@ -804,12 +806,14 @@ export async function reconstructSingleModel(input, hooks = {}) {
       await bundles.runCameraPriorBundleAdjust()
     }
     if (!extension && gcps.length && cameras.size >= 2 && tracks.liveCount() >= 10) {
+      surveyHeld = true
       report('gcpBundle', 1, msg('progress.label.gcpBundle'), { done: cameras.size, total: imgs.length })
       await bundles.runGcpAnchoredBundleAdjust()
     }
     // F13: held to a reference DEM (Georeference ▸ Hold to a reference DEM).
     let demHoldRecord = null
     if (!extension && demHold && cameras.size >= 2 && tracks.liveCount() >= 10) {
+      surveyHeld = true
       report('gcpBundle', 1, msg('progress.label.demHold'), { done: cameras.size, total: imgs.length })
       demHoldRecord = await bundles.runDemAnchoredBundleAdjust()
     }
@@ -819,6 +823,19 @@ export async function reconstructSingleModel(input, hooks = {}) {
     markStage('bundleAdjust')
 
     const finalTrackPrune = pruneFinalTracks({ cfg, tracks, refreshTracks, keypointsAt, log })
+    // The cameras the last solve left are the best fit with the two-view points the cleanup
+    // just removed, and their pull stays in them: over a free nadir block it bends the
+    // heights into a dome. With solveAfterCleanup, solve once more on the points the model
+    // keeps, with the lens terms the last post-filter pass freed. Only without survey
+    // control: a free solve after a held one would undo the georeferencing.
+    if (cfg.solveAfterCleanup && finalTrackPrune.applied && finalTrackPrune.removed > 0 && !surveyHeld) {
+      const mode = selfCalRecord.passes?.at(-1)?.mode ?? 'none'
+      // Not warm: the warm stopping floor ends it after a step or two, while the heights
+      // are still settling along the dome, which lowers the cost only a little a step.
+      await bundles.runBundleAdjust('bundle adjustment after the cleanup', cfg.baIterations, mode, {
+        lensSigma: mode !== 'none',
+      })
+    }
 
     // Rig band photos that did not register (a thermal band matches nothing) take their
     // capture's pose through their band's offset, with the K of their sensor's solved

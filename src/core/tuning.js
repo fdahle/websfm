@@ -347,6 +347,15 @@ export const SFM_TUNING = {
   // many cells a side per image; 0 = the old blanket prune). Casa Grande 1978: the
   // blanket prune left a lattice of strips around empty squares (tracks.js).
   finalTrackPruneCoverageGrid: 16,
+  // One more bundle adjustment after the final prune of two-view tie points, on a model
+  // without camera positions, GCPs or a reference DEM: the cameras then fit the points the
+  // model keeps. Flattens the dome of a free nadir block; costs one solve.
+  //
+  // Off: mixed on the close-range gate (EuroSDR P4 free network −16.0 → −14.9 cm dome;
+  // ETH3D medians up and down, exp/2026-12-10-eurosdr-dome ▸ m6/r17). Candidate Auto for
+  // aerial blocks, under test on further free aerial blocks with RTK truth
+  // (exp/2026-12-17-solve-after-cleanup). singleModel.js.
+  solveAfterCleanup: false,
   // Rounds of track completion after the final bundle adjustment: a verified match with
   // one keypoint in a tie point adds the other when it reprojects within the filter's
   // gate, turning two-view points into points seen in three or more photos. Rounds repeat
