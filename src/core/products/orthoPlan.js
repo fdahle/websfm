@@ -24,6 +24,22 @@ export function orthoCacheLog(cacheBytes, entryBytes, maxMaps, { mosaic = false,
   ]
 }
 
+// The worker counts a split ortho's time model may weigh (ortho.js planShares): 1, and
+// every count up to `most` whose per-worker cache (`cacheFor(k).bytes`) holds at least
+// `minEntries` map/photo entries of `entryBytes`, so the replay does not price a cache
+// that re-reads its maps on every pass. `entryBytes` is the largest entry as the model
+// replays it (the expected decode), not the bound the memory plan reserves: the bound
+// allows a pyramid read one level finer and RGBA, up to ~5× a photo's expected size,
+// which left large film scans on one worker. → [{ k, cacheBytes }]
+export function orthoShareCandidates(most, cacheFor, entryBytes, minEntries) {
+  const out = []
+  for (let k = 1; k <= Math.max(1, most); k++) {
+    const { bytes } = cacheFor(k)
+    if (k === 1 || bytes >= minEntries * entryBytes) out.push({ k, cacheBytes: bytes })
+  }
+  return out
+}
+
 // Blocks in groups of about `size`: a rectangle of neighbouring blocks (squarer is
 // better — fewer maps on its rim), the groups in serpentine row order so the next group
 // starts beside the last one. Each group lists block indices in row-major order.

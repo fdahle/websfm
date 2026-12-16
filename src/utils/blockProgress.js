@@ -28,7 +28,13 @@ export function createLogPacer({ everyMs = 30_000, maxMs = 300_000, now = () => 
 // (the first time per block is the first estimate), then when the pacer allows, and
 // never after the last block, where the caller logs its own summary. `label()` is the
 // progress-bar label for the block now running.
-export function createBlockProgress(total, { prefix = '', pacer = null, now = () => performance.now() } = {}) {
+// `eta: false` leaves out the time per block and the time left: where blocks finish in
+// bursts (the ortho's groups finish all their blocks at once, after minutes of reads), a
+// rate per block is not one, and the caller's step heartbeat (map visits) gives the time.
+export function createBlockProgress(
+  total,
+  { prefix = '', pacer = null, eta = true, now = () => performance.now() } = {},
+) {
   const pace = pacer ?? createLogPacer({ now })
   const t0 = pace.now()
   let done = 0
@@ -41,11 +47,9 @@ export function createBlockProgress(total, { prefix = '', pacer = null, now = ()
       pace.spoke()
       const elapsed = (pace.now() - t0) / 1000
       const per = elapsed / done
-      return (
-        `${prefix}${done} of ${pluralize(total, 'block')} done (${Math.floor((100 * done) / total)}%) ` +
-        `in ${formatClock(elapsed)}, ${per.toFixed(per < 10 ? 1 : 0)} s per block, ` +
-        `${remainingText(per * (total - done))} left`
-      )
+      const head = `${prefix}${done} of ${pluralize(total, 'block')} done (${Math.floor((100 * done) / total)}%) in ${formatClock(elapsed)}`
+      if (!eta) return head
+      return `${head}, ${per.toFixed(per < 10 ? 1 : 0)} s per block, ${remainingText(per * (total - done))} left`
     },
   }
 }

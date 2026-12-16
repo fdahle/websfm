@@ -373,7 +373,9 @@ export async function orthorectifyTiled(surface, geom, metas, loadMap, toSfm, op
   let ticks = 0
   const survey = mosaic && (opts.colourBalance || graphcut) && !opts.survey
   const passes = !mosaic ? 1 : multiband ? 3 : 2
-  let total = (survey ? metas.length : 0) + blocks.reduce((n, b) => n + b.maps.length, 0) * passes
+  // A plan (`planOnly`) stops after the survey: its total is the survey alone, or the
+  // time left it reports counts the blocks the workers build after it.
+  let total = (survey ? metas.length : 0) + (opts.planOnly ? 0 : blocks.reduce((n, b) => n + b.maps.length, 0) * passes)
   const tick = () => onProgress(++ticks, total)
   let balance = null,
     seams = null,

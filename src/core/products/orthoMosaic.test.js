@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { orthorectify, orthorectifyStreamed, orthorectifyTiled, orthoTiledWorkingBytes } from './ortho.js'
 import { smoothLabels, chamferTo, mosaicSeamCells, orthoHalo } from './orthoMosaic.js'
-import { orthoCacheLog, chooseGroupSize } from './orthoPlan.js'
+import { orthoCacheLog, chooseGroupSize, orthoShareCandidates } from './orthoPlan.js'
 import { NO_LABEL } from './orthoWindow.js'
 import { srgbToLinear, linearToSrgb } from './colourGains.js'
 import { resampledGeometry } from './surface.js'
@@ -618,6 +618,26 @@ describe('blocks in groups (P6)', () => {
 
   // Work stealing: two workers given every group, in opposite orders, with one claim
   // table between them; each group is built once, by whichever claims it first.
+  // A plan stops after the survey: its progress ends at its own total, the survey's
+  // maps, not at a total that also counts the blocks the workers build later (whose
+  // time left read hours for a survey of a minute).
+  it("ends a plan's progress at the survey's own total", async () => {
+    const surface = plane(40, 24)
+    const opts = { ...variants[3], blockSize: 8, fillRadius: 1, groupBlocks: 2 }
+    const calls = []
+    await orthorectifyTiled(
+      surface,
+      resampledGeometry(surface, 0),
+      views(),
+      async (i) => views()[i],
+      (p) => p,
+      { fillRadius: 0, mapsResident: true, ...opts, planOnly: true },
+      { loadImage: photos(views()), onProgress: (d, t) => calls.push([d, t]) },
+    )
+    expect(calls.length).toBeGreaterThan(0)
+    expect(calls.at(-1)).toEqual([views().length, views().length])
+  })
+
   it('builds each group once when shares claim them from one table', async () => {
     const v = variants[3],
       surface = plane(40, 24),
@@ -847,4 +867,29 @@ describe('a frame with no exact affine (a projected CRS, the curvature restored)
       expect(tiled.visits).toBe(15 * 3)
     })
   }
+})
+
+// The worker counts a split ortho weighs: each worker's share of a fixed pool, less what
+// it reserves; a count is weighed only while its cache holds the minimum entries.
+describe('orthoShareCandidates', () => {
+  const GB = 1e9
+  // 12 GB shared, each worker reserving 1.5 GB (its block planes and photos in flight).
+  const cacheFor = (k) => ({ bytes: (12 * GB) / k - 1.5 * GB })
+
+  it('always offers one worker, and more while each cache holds the minimum', () => {
+    // 0.3 GB entries, six of them: 1.8 GB. k = 4 leaves 1.5 GB, k = 3 2.5 GB.
+    expect(orthoShareCandidates(8, cacheFor, 0.3 * GB, 6).map((c) => c.k)).toEqual([1, 2, 3])
+    expect(orthoShareCandidates(8, cacheFor, 0.3 * GB, 6)[1].cacheBytes).toBe(4.5 * GB)
+  })
+
+  it('counts the entries at the size it is given, so a smaller expected entry admits more workers', () => {
+    // A large scan's bound (~5× its expected decode) leaves the model one worker to weigh.
+    expect(orthoShareCandidates(8, cacheFor, 1.5 * GB, 6).map((c) => c.k)).toEqual([1])
+    expect(orthoShareCandidates(8, cacheFor, 0.3 * GB, 6).length).toBeGreaterThan(1)
+  })
+
+  it('offers one worker when the pool has one', () => {
+    expect(orthoShareCandidates(1, cacheFor, 0, 6).map((c) => c.k)).toEqual([1])
+    expect(orthoShareCandidates(0, cacheFor, 0, 6).map((c) => c.k)).toEqual([1])
+  })
 })

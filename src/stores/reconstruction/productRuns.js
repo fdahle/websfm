@@ -729,7 +729,8 @@ export function createProductRuns({
     // The log's progress lines, as one worker's run gives them (utils/blockProgress.js).
     const pacer = createLogPacer()
     const heartbeat = createStepProgress({ prefix: 'Orthophoto: ', unit: 'map visit', pacer })
-    const blockLines = createBlockProgress(nBlocks, { prefix: 'Orthophoto: ', pacer })
+    // Groups finish their blocks in bursts: the map visits give the time left.
+    const blockLines = createBlockProgress(nBlocks, { prefix: 'Orthophoto: ', pacer, eta: false })
     // Visits done per call, for the heartbeat (less, per call, the visits of the groups
     // taken off its list); the bar follows the blocks received.
     const done = [],

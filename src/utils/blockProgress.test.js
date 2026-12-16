@@ -28,6 +28,15 @@ describe('createBlockProgress', () => {
     expect(p.finished()).toMatch(/1\.5 s per block, less than a minute left$/)
   })
 
+  // A group of blocks finishes all at once, after minutes of reads: the first block's
+  // time is the whole group's, and its rate would put hours on a run of minutes.
+  it('leaves out the rate and the time left with eta off', () => {
+    let t = 0
+    const p = createBlockProgress(64, { prefix: 'Orthophoto: ', eta: false, now: () => t })
+    t = 314_000
+    expect(p.finished()).toBe('Orthophoto: 1 of 64 blocks done (1%) in 5:14')
+  })
+
   it('says nothing for a single block', () => {
     const p = createBlockProgress(1, { now: () => 0 })
     expect(p.finished()).toBeNull()

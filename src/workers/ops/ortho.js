@@ -10,7 +10,7 @@ import {
   orthoMapPxPerCell,
   orthoBlockSize,
 } from '../../core/products/ortho.js'
-import { orthoCacheLog } from '../../core/products/orthoPlan.js'
+import { orthoCacheLog, orthoShareCandidates } from '../../core/products/orthoPlan.js'
 import { RASTER_TUNING } from '../../core/tuning.js'
 import { MAX_SEAM_CELLS } from '../../core/products/orthoMosaic.js'
 import { makeSampleMap } from '../../core/sfm/displayFrame.js'
@@ -666,7 +666,8 @@ export function makeOrthoOps({ rasterize } = {}) {
         if (line) emit('log', [line, 'info', 'Products'])
       },
       blocksStart(count) {
-        blockProgress = createBlockProgress(count, { prefix: 'Orthophoto: ', pacer })
+        // Groups finish their blocks in bursts: the map visits give the time left.
+        blockProgress = createBlockProgress(count, { prefix: 'Orthophoto: ', pacer, eta: false })
       },
       blockDone() {
         const line = blockProgress?.finished()
@@ -731,8 +732,8 @@ export function makeOrthoOps({ rasterize } = {}) {
   // and the groups dealt out in `shares` contiguous runs of about equal work (map visits).
   // input as generateOrtho's, settings.orthoShares the worker count wanted.
   // → { plan, shares: [[group index…]…], width, height, cacheBytes }
-  // A worker's cache below this many entries (at their largest) re-reads its maps on every
-  // pass: fewer workers then, each with more.
+  // A worker's cache below this many entries (the largest, as the model replays them)
+  // re-reads its maps on every pass: fewer workers then, each with more.
   const ORTHO_SHARE_MIN_ENTRIES = 6
   async function orthoPlan([input], { emit }) {
     const ctx = await orthoSetup(input, emit, {
@@ -741,12 +742,14 @@ export function makeOrthoOps({ rasterize } = {}) {
     })
     // Every worker count that leaves each its minimum cache; the plan picks the one with
     // the least predicted time (ortho.js planShares).
-    const most = Math.max(1, input.settings?.orthoShares ?? 1)
-    const planShares = []
-    for (let k = 1; k <= most; k++) {
-      const { bytes } = ctx.cacheFor(k)
-      if (k === 1 || bytes >= ORTHO_SHARE_MIN_ENTRIES * ctx.maxCacheEntry) planShares.push({ k, cacheBytes: bytes })
-    }
+    const sizes = orthoTiledOpts(ctx).entrySizes
+    const expectedEntry = sizes.reduce((n, e) => Math.max(n, e.map + e.photo), 0)
+    const planShares = orthoShareCandidates(
+      input.settings?.orthoShares ?? 1,
+      ctx.cacheFor,
+      expectedEntry,
+      ORTHO_SHARE_MIN_ENTRIES,
+    )
     const t0 = performance.now()
     emit('progress', [0, 1, msg('progress.label.orthorectifying')])
     const prog = orthoProgress(emit)
