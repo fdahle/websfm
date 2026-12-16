@@ -17,6 +17,9 @@ Notable changes to WebSfM. The format follows
 
 - **The title bar follows the theme.** In the light theme, the browser's title bar on phones and the window of the installed app are now light too, following the theme chosen in Settings rather than always staying dark.
 
+### Performance
+- **Large DEMs build faster.** Build DEM now builds the blocks of a large DEM on several workers at once, and each block reads only the points around it; the DEM comes out exactly as before. The workers read the points from memory they share instead of each holding a copy, each takes the next block as soon as it finishes one, and as many take part as the memory budget allows; the log says how many. Where the browser cannot share memory between workers, the blocks are built one after another, each still reading only its own points. The automatic cell size is also found sooner on large clouds.
+
 ### Fixed
 - **A workflow that goes on past a warning logs it.** With Warnings set to continue, the warning is now written to the log as the run goes on, instead of being passed over unseen.
 - **A newer version is noticed even when the browser's own check fails.** The app also asks the site which version it serves, at start and every hour, and when that is newer than the one running, the update prompt says which is where and its **Reload** loads the new one from the site. The browser keeps the app for offline use and looks for updates by itself, but that check can fail without a word, for example when a site behind a sign-in has logged the user out, and a page could then stay on an old version through every reload; when the site asks for a sign-in again, the prompt says so.

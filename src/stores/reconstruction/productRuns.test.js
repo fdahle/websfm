@@ -6,6 +6,10 @@ vi.mock('../../workers/computeClient.js', () => ({
   generateDem: vi.fn(),
   generateOrtho: vi.fn(),
   releaseIdleWorkers: vi.fn(() => true),
+  demBlocks: vi.fn(),
+  demCogAdd: vi.fn(),
+  demFinish: vi.fn(),
+  POOL_SIZE: 1,
   isAbort: (err) => err?.name === 'AbortError',
 }))
 

@@ -6,6 +6,7 @@ import { blobSource, blobChunks } from '../../utils/blobParts.js'
 import { openCloudSource, isCopcLod } from '../../core/lod/cloudSource.js'
 import { readCopcMeta } from '../../core/lod/copc.js'
 import { planExtract, extractPoints } from '../../core/lod/extract.js'
+import { transferList } from '../../core/bigArray.js'
 import { lodToLas, lodToText, lodToE57, lasPlanFor, newTally } from '../../core/lod/exportStream.js'
 import { lodToCopc, copcBlob, lodWkt } from '../../core/lod/copcWrite.js'
 import {
@@ -436,7 +437,8 @@ export function makeLodOps({ lazCodec = null } = {}) {
 
   // Points of an octree into memory (core/lod/extract.js): a box, a budget, classes.
   // input { lod, data: File, hierarchy: File, box?, maxPoints?, minSpacing?, classes?: [n], fields?,
-  // chunked? (pos as an array of chunks, past one buffer's wall: core/bufferLimit.js posChunks) }
+  // chunked? (pos as an array of chunks, past one buffer's wall: core/bufferLimit.js posChunks),
+  // shared? (with chunked: the chunks in shared memory, posted without a copy) }
   // → { cloud: { count, pos, col?, attributes }, plan: { level, deepest, spacing, complete } }
   async function extractLod([input], { emit }) {
     const {
@@ -449,6 +451,7 @@ export function makeLodOps({ lazCodec = null } = {}) {
       classes = null,
       fields = 'all',
       chunked = false,
+      shared = false,
     } = input
     const reader = await openSource(lod, { data, hierarchy })
     // Closed on every path: a failed or cancelled read must not keep the LASzip decoder's
@@ -461,17 +464,19 @@ export function makeLodOps({ lazCodec = null } = {}) {
         classes: classes ? new Set(classes) : null,
         fields,
         chunked,
+        shared,
         onProgress: (done, total) =>
           emit('progress', [done, total, msg('progress.label.readingPoints'), done / Math.max(1, total)]),
       })
     } finally {
       reader.close()
     }
-    const transfer = [
-      ...(Array.isArray(cloud.pos) ? cloud.pos.map((c) => c.buffer) : [cloud.pos.buffer]),
-      ...(cloud.col ? [cloud.col.buffer] : []),
-      ...Object.values(cloud.attributes).map((a) => a.buffer),
-    ]
+    // Shared chunks are posted as they are, never transferred (core/bigArray.js transferList).
+    const transfer = transferList([
+      ...(Array.isArray(cloud.pos) ? cloud.pos : [cloud.pos]),
+      cloud.col,
+      ...Object.values(cloud.attributes),
+    ])
     const { nodes, ...summary } = plan
     return { result: { cloud, plan: { ...summary, nodes: nodes.length } }, transfer }
   }

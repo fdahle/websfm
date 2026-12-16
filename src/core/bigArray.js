@@ -152,12 +152,14 @@ export function shareableArrays(specs, { maxPlainBytes = MAX_BUFFER_BYTES } = {}
   return inWasm(specs, true, c.maxShareableBytes)
 }
 
-/** Typed arrays in shared memory from LOCAL_MIN_BYTES together, whatever their size, where
- *  the page is cross-origin isolated: posted uncopied and outside the ArrayBuffer pool.
- *  As shareableArrays where shared memory is not available. */
-export function sharedArrays(specs) {
+/** Typed arrays in shared memory from `minBytes` (LOCAL_MIN_BYTES) together, whatever their
+ *  size, where the page is cross-origin isolated: posted uncopied and outside the
+ *  ArrayBuffer pool. As shareableArrays where shared memory is not available. A smaller
+ *  `minBytes` for arrays that other workers must read whatever their size (a memory per
+ *  small array costs address space: see the note above wasmBuffers). */
+export function sharedArrays(specs, { minBytes = LOCAL_MIN_BYTES } = {}) {
   const c = bigArrayCaps()
-  if (!c.shared || totalOf(specs) < LOCAL_MIN_BYTES) return shareableArrays(specs)
+  if (!c.shared || totalOf(specs) < minBytes) return shareableArrays(specs)
   return inWasm(specs, true, c.maxShareableBytes)
 }
 
@@ -166,7 +168,7 @@ export const localArray = (T, n, opts) => localArrays([[T, n]], opts)[0]
 /** One typed array of `n` zeroed elements; see shareableArrays. */
 export const shareableArray = (T, n, opts) => shareableArrays([[T, n]], opts)[0]
 /** One typed array of `n` zeroed elements; see sharedArrays. */
-export const sharedArray = (T, n) => sharedArrays([[T, n]])[0]
+export const sharedArray = (T, n, opts) => sharedArrays([[T, n]], opts)[0]
 
 /** The largest single array `localArray` / `shareableArray` can make here, in bytes. */
 export const maxLocalArrayBytes = () => bigArrayCaps().maxLocalBytes

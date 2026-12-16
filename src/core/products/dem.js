@@ -13,6 +13,7 @@ import { requestedGsd as requestedGsdFor } from './rasterSize.js'
 import { DEM_DEFAULTS } from '../defaults.user.js'
 import { MAX_FLOAT64_XYZ_POINTS, posChunks, tooManyPointsMessage } from '../bufferLimit.js'
 import { DEFAULT_BUDGET_BYTES, formatBytes } from '../dense/memBudget.js'
+import { sharedArray } from '../bigArray.js'
 
 // Grid coordinates for a cell centre: pixel (col,row) → frame (x,y).
 export function cellCenter(grid, col, row) {
@@ -51,8 +52,9 @@ export const DEM_BIN_BYTES_PER_POINT = 8
 // of it is ArrayBuffer memory, so it is checked against the device budget, not
 // the V8 heap.
 //   cloud: { count, pos } — a dense cloud, or a sparse one's SparsePoints pos column
+//   shared: the copy in shared memory (core/bigArray.js), for a DEM split over workers
 // Returns { pos: Float64Array(3·count), count, total }.
-export function stageDemPoints(cloud, { inside = null, budgetBytes = DEFAULT_BUDGET_BYTES } = {}) {
+export function stageDemPoints(cloud, { inside = null, budgetBytes = DEFAULT_BUDGET_BYTES, shared = false } = {}) {
   const src = cloud.pos
   const total = cloud.count
   const xyz = [0, 0, 0]
@@ -83,7 +85,7 @@ export function stageDemPoints(cloud, { inside = null, budgetBytes = DEFAULT_BUD
         'raise the budget, subsample the cloud or set a region',
     )
   }
-  const pos = new Float64Array(count * 3)
+  const pos = shared ? sharedArray(Float64Array, count * 3, { minBytes: 0 }) : new Float64Array(count * 3)
   if (!inside && src) {
     pos.set(src.subarray(0, count * 3))
   } else {
@@ -212,7 +214,8 @@ export function coreExtent(
   return { minX, minY, maxX, maxY, inside }
 }
 
-// The grid a DEM of `allPoints` ({x,y,z} in the frame) gets: `opts.bounds` ({ minX,
+// The grid a DEM of `allPoints` ({x,y,z} in the frame, iterable, or packed as { pos,
+// count }, read in one pass over the buffers) gets: `opts.bounds` ({ minX,
 // minY, maxX, maxY }, e.g. coreExtent) limits it, and points outside are LEFT OUT —
 // clamping them into the edge cells would pile far background onto the border. The
 // auto GSD (suggestGsd) then reflects the points inside. `opts.maxGrid` (default 4,096,
@@ -222,35 +225,78 @@ export function coreExtent(
 export function demGeometry(allPoints, opts = {}) {
   const { maxGrid = 4096 } = opts
   const b = opts.bounds
+  const isIn = b ? (x, y) => x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY : null
   let points = allPoints
-  if (b) {
-    const isIn = (p) => p.x >= b.minX && p.x <= b.maxX && p.y >= b.minY && p.y <= b.maxY
-    let n = 0
-    for (const p of allPoints) if (isIn(p)) n++
-    points = {
-      length: n,
-      *[Symbol.iterator]() {
-        for (const p of allPoints) if (isIn(p)) yield p
-      },
-    }
-  }
-  if (points.length < 1) return null
-
   let minX = Infinity,
     maxX = -Infinity,
     minY = Infinity,
     maxY = -Infinity
-  for (const p of points) {
-    if (p.x < minX) minX = p.x
-    if (p.x > maxX) maxX = p.x
-    if (p.y < minY) minY = p.y
-    if (p.y > maxY) maxY = p.y
+  if (allPoints?.pos) {
+    // Packed xyz ({ pos, count }, pos one buffer or chunks): one pass over the buffers.
+    const { chunks } = posChunks(allPoints.pos)
+    const count = allPoints.count ?? chunks.reduce((n, c) => n + c.length / 3, 0)
+    let n = 0
+    for (let left = count, ci = 0; left > 0 && ci < chunks.length; ci++) {
+      const c = chunks[ci],
+        m = Math.min(left, c.length / 3)
+      for (let j = 0; j < 3 * m; j += 3) {
+        const x = c[j],
+          y = c[j + 1]
+        if (isIn && !isIn(x, y)) continue
+        n++
+        if (x < minX) minX = x
+        if (x > maxX) maxX = x
+        if (y < minY) minY = y
+        if (y > maxY) maxY = y
+      }
+      left -= m
+    }
+    points = {
+      length: n,
+      *[Symbol.iterator]() {
+        const p = { x: 0, y: 0, z: 0 }
+        for (let left = count, ci = 0; left > 0 && ci < chunks.length; ci++) {
+          const c = chunks[ci],
+            m = Math.min(left, c.length / 3)
+          for (let j = 0; j < 3 * m; j += 3) {
+            if (isIn && !isIn(c[j], c[j + 1])) continue
+            p.x = c[j]
+            p.y = c[j + 1]
+            p.z = c[j + 2]
+            yield p
+          }
+          left -= m
+        }
+      },
+    }
+  } else {
+    if (isIn) {
+      let n = 0
+      for (const p of allPoints) if (isIn(p.x, p.y)) n++
+      points = {
+        length: n,
+        *[Symbol.iterator]() {
+          for (const p of allPoints) if (isIn(p.x, p.y)) yield p
+        },
+      }
+    }
+    if (points.length >= 1)
+      for (const p of points) {
+        if (p.x < minX) minX = p.x
+        if (p.x > maxX) maxX = p.x
+        if (p.y < minY) minY = p.y
+        if (p.y > maxY) maxY = p.y
+      }
   }
+  if (points.length < 1) return null
   if (!(maxX > minX) || !(maxY > minY)) return null
 
-  // A chosen cell size, else the one a chosen long side (px) implies, else auto.
+  // A chosen cell size, else the one a chosen long side (px) implies, else auto: about
+  // one point a cell over the points' box (suggestGsd, from the box found above).
   const spanMax = Math.max(maxX - minX, maxY - minY)
-  const requestedGsd = requestedGsdFor(opts, spanMax) || suggestGsd(points)
+  const requestedGsd =
+    requestedGsdFor(opts, spanMax) ||
+    (points.length < 2 ? 0 : Math.sqrt(((maxX - minX) * (maxY - minY)) / points.length))
   if (!(requestedGsd > 0)) return null
   let gsd = requestedGsd
   // Cap the grid: grow gsd so the longer side (ceil(span/gsd)+1) stays ≤ maxGrid.
@@ -377,6 +423,14 @@ export function createSupportOverview(ovWidth, ovHeight, scale) {
   }
 }
 
+// Whether `a` sorts before `b` in a Float64Array's sort: ascending, −0 before +0, NaN last.
+function sortsBefore(a, b) {
+  if (a < b) return true
+  if (a > b || a !== a) return false
+  if (b !== b) return true
+  return a === 0 && b === 0 && 1 / a < 0 && 1 / b > 0
+}
+
 // Aggregate `points` into the cells of one grid window ({ width, height, gsd, originX,
 // originY }, top-left origin) and fill its holes within `fillRadius`. Points outside
 // the window are skipped. A block of a tiled DEM is a window over its core plus a halo
@@ -421,12 +475,21 @@ export function rasterizeWindow(
       const i = cellOf(p)
       if (i >= 0) zs[--off[i]] = p.z
     }
+    // Most cells hold a few points: those are sorted in place (insertion sort, in the
+    // order Float64Array sort gives), the rest by sort, which costs a view per cell.
     for (let i = 0; i < cells; i++) {
       const a = off[i],
         b = off[i + 1]
       if (b === a) continue
-      const seg = zs.subarray(a, b).sort()
-      data[i] = seg[(b - a) >> 1]
+      if (b - a <= 16) {
+        for (let k = a + 1; k < b; k++) {
+          const v = zs[k]
+          let m = k
+          for (; m > a && sortsBefore(v, zs[m - 1]); m--) zs[m] = zs[m - 1]
+          zs[m] = v
+        }
+      } else zs.subarray(a, b).sort()
+      data[i] = zs[a + ((b - a) >> 1)]
     }
   } else if (aggregate === 'mean') {
     const sum = new Float64Array(cells)
@@ -463,23 +526,27 @@ export function rasterizeWindow(
   return { data, measured, count, filled }
 }
 
-// A DEM too big for one plane (SAT-3), block by block. `pos` (Float64 xyz in the frame,
-// one buffer or chunks (core/bufferLimit.js posChunks), `count` points; those outside
-// `opts.bounds` left out, as demGeometry does) is binned
-// by block once; each block's window is its core plus a halo
-// of `fillRadius` cells, rasterised by rasterizeWindow, and its core handed to
-// `onBlock({ col0, row0, width, height, data, measured })` (awaited, Float32 heights,
-// NaN = nodata; measured 1 where points landed) in row-major block order. `geom` is demGeometry's grid (any size). Enclosed
-// gaps (fillHoles) need the whole grid and are not filled here.
-// → { width, height, gsd, originX, originY, count, filled, zMin, zMax, blocks }
-export async function rasterizeDemBlocks(pos, count, geom, opts = {}, { onBlock, onProgress = () => {} } = {}) {
-  const {
-    aggregate = DEM_DEFAULTS.aggregate,
-    fillMethod = 'idw',
-    fillRadius = 2,
-    blockSize = 2048,
-    bounds = null,
-  } = opts
+// A DEM too big for one plane (SAT-3) is built block by block: the points are binned by
+// the block their cell is in (binDemBlocks), and each block's window, its core plus a
+// halo of `fillRadius` cells, is rasterised by rasterizeWindow (rasterizeDemBlock), so its
+// core comes out exactly as from the whole grid. The blocks are independent: one worker
+// runs them in turn (rasterizeDemBlocks), or several share them (workers/ops/dem.js).
+
+// The block plan of a tiled DEM. `pos` (Float64 xyz in the frame, one buffer or chunks,
+// core/bufferLimit.js posChunks), `count` points; those outside `opts.bounds` or the grid
+// are left out, as demGeometry does. `geom` is demGeometry's grid (any size).
+// A window reaches `halo` cells into each neighbour, so of a neighbour's points it needs
+// only those near the shared edge: each block also lists its edge points (within halo + 1
+// cells of any of its sides: one more than the halo, for a point that rounds onto the
+// window's far edge). Both lists keep the points' order, so the points a window gets, and
+// their order, are those it would get from the whole neighbours.
+// `opts.shared`: the plan's lists in shared memory (core/bigArray.js), for workers that
+// build blocks from the same points.
+// → { nbx, nby, blockSize, halo, start, edgeStart, edge, order, inside } — block k's
+//     points are order[start[k]] … order[start[k + 1] − 1], its edge points
+//     order[edge[edgeStart[k]]] …
+export function binDemBlocks(pos, count, geom, opts = {}) {
+  const { fillMethod = 'idw', fillRadius = 2, blockSize = 2048, bounds = null, shared = false } = opts
   const { width: W, height: H, gsd, originX, originY } = geom
   const B = blockSize,
     halo = fillMethod !== 'none' ? Math.max(0, fillRadius) : 0
@@ -487,11 +554,13 @@ export async function rasterizeDemBlocks(pos, count, geom, opts = {}, { onBlock,
   const nbx = Math.ceil(W / B),
     nby = Math.ceil(H / B),
     nBlocks = nbx * nby
-
-  // Bin the points by the block their cell is in (counting sort; outside points dropped).
-  const { chunks, shift, mask } = posChunks(pos)
+  const { chunks } = posChunks(pos)
+  const EDGE = 1 << 30 // flags an edge point in blockOf (a block index stays far below it)
+  const margin = halo > 0 ? halo + 1 : 0
+  const start = new Uint32Array(nBlocks + 1),
+    edgeStart = new Uint32Array(nBlocks + 1)
+  // Each point's block (−1 left out, EDGE flagged).
   const blockOf = new Int32Array(count)
-  const start = new Uint32Array(nBlocks + 1)
   for (let i = 0, ci = 0; ci < chunks.length && i < count; ci++) {
     const c = chunks[ci]
     for (let j = 0; j < c.length && i < count; j += 3, i++) {
@@ -506,81 +575,147 @@ export async function rasterizeDemBlocks(pos, count, geom, opts = {}, { onBlock,
         blockOf[i] = -1
         continue
       }
-      const bi = Math.floor(row / B) * nbx + Math.floor(col / B)
-      blockOf[i] = bi
+      const bcol = Math.floor(col / B),
+        brow = Math.floor(row / B)
+      const bi = brow * nbx + bcol
       start[bi + 1]++
+      const lc = col - bcol * B,
+        lr = row - brow * B
+      if (margin && (lc < margin || lc >= B - margin || lr < margin || lr >= B - margin)) {
+        blockOf[i] = bi | EDGE
+        edgeStart[bi + 1]++
+      } else blockOf[i] = bi
     }
   }
-  for (let k = 0; k < nBlocks; k++) start[k + 1] += start[k]
-  const order = new Uint32Array(start[nBlocks])
-  {
-    const next = start.slice(0, nBlocks)
-    for (let i = 0; i < count; i++) if (blockOf[i] >= 0) order[next[blockOf[i]]++] = i
+  for (let k = 0; k < nBlocks; k++) {
+    start[k + 1] += start[k]
+    edgeStart[k + 1] += edgeStart[k]
   }
+  const inside = start[nBlocks]
+  // order[j]: the point in slot j, block by block; edge: the slots of the edge points.
+  const list = (n) => (shared ? sharedArray(Uint32Array, n, { minBytes: 0 }) : new Uint32Array(n))
+  const order = list(inside),
+    edge = list(edgeStart[nBlocks])
+  {
+    const next = start.slice(0, nBlocks),
+      nextEdge = edgeStart.slice(0, nBlocks)
+    for (let i = 0; i < count; i++) {
+      const v = blockOf[i]
+      if (v < 0) continue
+      const bi = v & ~EDGE
+      const j = next[bi]++
+      order[j] = i
+      if (v & EDGE) edge[nextEdge[bi]++] = j
+    }
+  }
+  return { nbx, nby, blockSize: B, halo, start, edgeStart, edge, order, inside }
+}
 
+// Block k of a binned tiled DEM (binDemBlocks' `plan` over the same `pos` and `geom`):
+// its window rasterised, its core cut out.
+// → { col0, row0, width, height, data (Float32 heights, NaN = nodata), measured (1 where
+//     points landed), count (measured cells), filled, zMin, zMax (Infinity / −Infinity
+//     when empty) }
+export function rasterizeDemBlock(pos, plan, geom, k, opts = {}) {
+  const { aggregate = DEM_DEFAULTS.aggregate, fillMethod = 'idw', fillRadius = 2 } = opts
+  const { width: W, height: H, gsd, originX, originY } = geom
+  const { nbx, nby, blockSize: B, halo, start, edgeStart, edge, order } = plan
+  const { chunks, shift, mask } = posChunks(pos)
+  const bx = k % nbx,
+    by = Math.floor(k / nbx)
+  const col0 = bx * B,
+    row0 = by * B,
+    bw = Math.min(B, W - col0),
+    bh = Math.min(B, H - row0)
+  const ex0 = Math.max(0, col0 - halo),
+    ey0 = Math.max(0, row0 - halo)
+  const ew = Math.min(W, col0 + bw + halo) - ex0,
+    eh = Math.min(H, row0 + bh + halo) - ey0
+  // The window's points: all of this block's and its neighbours' edge points (the halo
+  // is ≤ one block), block by block in row-major order. Slot runs [list, from, to): a slot
+  // is list[s] for an edge run, s itself for the block's own run; slot j is point order[j].
+  const runs = []
+  for (let ny = Math.max(0, by - 1); ny <= Math.min(nby - 1, by + 1); ny++)
+    for (let nx = Math.max(0, bx - 1); nx <= Math.min(nbx - 1, bx + 1); nx++) {
+      const n = ny * nbx + nx
+      if (n === k) {
+        if (start[n + 1] > start[n]) runs.push([null, start[n], start[n + 1]])
+      } else if (edgeStart[n + 1] > edgeStart[n]) runs.push([edge, edgeStart[n], edgeStart[n + 1]])
+    }
+  // One reused object: rasterizeWindow reads each point before taking the next.
+  const pt = { x: 0, y: 0, z: 0 }
+  const points = {
+    *[Symbol.iterator]() {
+      for (const [list, from, to] of runs)
+        for (let s = from; s < to; s++) {
+          const j = list ? list[s] : s
+          const i = order[j]
+          const c = chunks[i >>> shift],
+            o = (i & mask) * 3
+          pt.x = c[o]
+          pt.y = c[o + 1]
+          pt.z = c[o + 2]
+          yield pt
+        }
+    },
+  }
+  const win = rasterizeWindow(
+    points,
+    { width: ew, height: eh, gsd, originX: originX + ex0 * gsd, originY: originY - ey0 * gsd },
+    { aggregate, fillMethod, fillRadius },
+  )
+  const data = new Float32Array(bw * bh)
+  const measured = new Uint8Array(bw * bh)
+  const cx = col0 - ex0,
+    cy = row0 - ey0
+  let count = 0,
+    filled = 0,
+    zMin = Infinity,
+    zMax = -Infinity
+  for (let r = 0; r < bh; r++) {
+    const src = (cy + r) * ew + cx
+    data.set(win.data.subarray(src, src + bw), r * bw)
+    measured.set(win.measured.subarray(src, src + bw), r * bw)
+    for (let c = 0; c < bw; c++) {
+      const z = data[r * bw + c]
+      if (Number.isNaN(z)) continue
+      if (win.measured[src + c]) count++
+      else filled++
+      if (z < zMin) zMin = z
+      if (z > zMax) zMax = z
+    }
+  }
+  return { col0, row0, width: bw, height: bh, data, measured, count, filled, zMin, zMax }
+}
+
+// A tiled DEM on one worker: binDemBlocks, then each block's core handed to
+// `onBlock({ col0, row0, width, height, data, measured })` (awaited) in row-major block
+// order. `opts` as binDemBlocks' and rasterizeDemBlock's. Enclosed gaps (fillHoles) need the whole grid and are not filled here.
+// → { width, height, gsd, originX, originY, count, filled, zMin, zMax, blocks }
+export async function rasterizeDemBlocks(pos, count, geom, opts = {}, { onBlock, onProgress = () => {} } = {}) {
+  const { width: W, height: H, gsd, originX, originY } = geom
+  const plan = binDemBlocks(pos, count, geom, opts)
+  const nBlocks = plan.nbx * plan.nby
   let measuredCells = 0,
     filled = 0,
     zMin = Infinity,
     zMax = -Infinity
-  const pt = { x: 0, y: 0, z: 0 }
-  for (let by = 0; by < nby; by++)
-    for (let bx = 0; bx < nbx; bx++) {
-      const col0 = bx * B,
-        row0 = by * B,
-        bw = Math.min(B, W - col0),
-        bh = Math.min(B, H - row0)
-      const ex0 = Math.max(0, col0 - halo),
-        ey0 = Math.max(0, row0 - halo)
-      const ew = Math.min(W, col0 + bw + halo) - ex0,
-        eh = Math.min(H, row0 + bh + halo) - ey0
-      // The window's points: this block's and its neighbours' (the halo is ≤ one block).
-      // One reused object: rasterizeWindow reads each point before taking the next.
-      const sources = []
-      for (let ny = Math.max(0, by - 1); ny <= Math.min(nby - 1, by + 1); ny++) {
-        for (let nx = Math.max(0, bx - 1); nx <= Math.min(nbx - 1, bx + 1); nx++) {
-          const k = ny * nbx + nx
-          if (start[k + 1] > start[k]) sources.push(k)
-        }
-      }
-      const points = {
-        *[Symbol.iterator]() {
-          for (const k of sources)
-            for (let j = start[k]; j < start[k + 1]; j++) {
-              const i = order[j]
-              const c = chunks[i >>> shift],
-                o = (i & mask) * 3
-              pt.x = c[o]
-              pt.y = c[o + 1]
-              pt.z = c[o + 2]
-              yield pt
-            }
-        },
-      }
-      const win = rasterizeWindow(
-        points,
-        { width: ew, height: eh, gsd, originX: originX + ex0 * gsd, originY: originY - ey0 * gsd },
-        { aggregate, fillMethod, fillRadius },
-      )
-      const core = new Float32Array(bw * bh)
-      const coreMeasured = new Uint8Array(bw * bh)
-      const cx = col0 - ex0,
-        cy = row0 - ey0
-      for (let r = 0; r < bh; r++) {
-        const src = (cy + r) * ew + cx
-        core.set(win.data.subarray(src, src + bw), r * bw)
-        coreMeasured.set(win.measured.subarray(src, src + bw), r * bw)
-        for (let c = 0; c < bw; c++) {
-          const z = core[r * bw + c]
-          if (Number.isNaN(z)) continue
-          if (win.measured[src + c]) measuredCells++
-          else filled++
-          if (z < zMin) zMin = z
-          if (z > zMax) zMax = z
-        }
-      }
-      await onBlock?.({ col0, row0, width: bw, height: bh, data: core, measured: coreMeasured })
-      onProgress(by * nbx + bx + 1, nBlocks)
-    }
+  for (let k = 0; k < nBlocks; k++) {
+    const b = rasterizeDemBlock(pos, plan, geom, k, opts)
+    measuredCells += b.count
+    filled += b.filled
+    if (b.zMin < zMin) zMin = b.zMin
+    if (b.zMax > zMax) zMax = b.zMax
+    await onBlock?.({
+      col0: b.col0,
+      row0: b.row0,
+      width: b.width,
+      height: b.height,
+      data: b.data,
+      measured: b.measured,
+    })
+    onProgress(k + 1, nBlocks)
+  }
   if (zMin > zMax) {
     zMin = 0
     zMax = 0

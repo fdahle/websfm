@@ -9,6 +9,7 @@
 
 import { MAX_FLOAT64_XYZ_POINTS, POS_CHUNK_POINTS } from '../bufferLimit.js'
 import { nodeCube } from './octree.js'
+import { sharedArray } from '../bigArray.js'
 
 const intersects = (cube, box) =>
   [0, 1, 2].every(
@@ -59,14 +60,25 @@ export function planExtract(nodes, lod, { box = null, maxPoints = Infinity, minS
  * attributes }. `box` filters points (the nodes only bound it); `classes` (a Set of
  * LAS classes) keeps those; `fields: 'xyz'` reads positions only. `chunked`: `pos` is
  * an array of `chunkPoints`-point chunks (core/bufferLimit.js posChunks), written as
- * the nodes are read, so a read past one buffer's wall holds no second copy.
+ * the nodes are read, so a read past one buffer's wall holds no second copy. `shared`
+ * (with `chunked`): the chunks in shared memory (core/bigArray.js), for a caller that
+ * hands them to several workers.
  */
 export async function extractPoints(
   reader,
   plan,
   lod,
-  { box = null, classes = null, fields = 'all', chunked = false, chunkPoints = POS_CHUNK_POINTS, onProgress } = {},
+  {
+    box = null,
+    classes = null,
+    fields = 'all',
+    chunked = false,
+    shared = false,
+    chunkPoints = POS_CHUNK_POINTS,
+    onProgress,
+  } = {},
 ) {
+  const newChunk = (n) => (shared ? sharedArray(Float64Array, n, { minBytes: 0 }) : new Float64Array(n))
   const lo = [0, 1, 2].map((k) => box?.min?.[k] ?? -Infinity),
     hi = [0, 1, 2].map((k) => box?.max?.[k] ?? Infinity)
   const wantCol = fields !== 'xyz' && lod.layout.colour
@@ -79,7 +91,7 @@ export async function extractPoints(
     for (let k = 0; k < n; k++) {
       if (!cur || curN === chunkPoints) {
         if (cur) chunks.push(cur)
-        cur = new Float64Array(3 * chunkPoints)
+        cur = newChunk(3 * chunkPoints)
         curN = 0
       }
       const i = keep[k]
@@ -117,7 +129,14 @@ export async function extractPoints(
     onProgress?.(read, plan.estimate)
   }
   // The last chunk cut to its points (a copy of at most one chunk).
-  if (cur) chunks.push(curN === chunkPoints ? cur : cur.slice(0, 3 * curN))
+  if (cur) {
+    if (curN === chunkPoints) chunks.push(cur)
+    else {
+      const last = newChunk(3 * curN)
+      last.set(cur.subarray(0, 3 * curN))
+      chunks.push(last)
+    }
+  }
   const pos = chunked ? chunks : new Float64Array(3 * total)
   const col = wantCol ? new Uint8Array(3 * total) : null
   const T = {

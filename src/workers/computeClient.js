@@ -713,6 +713,25 @@ export const densify = streamingOp('densify')
 // grid { width, height, gsd, originX, originY, data, mask, zMin, zMax, frame,
 // crs, unit, previewBlob }. See core/products/dem.js.
 export const generateDem = streamingOp('generateDem')
+// A tiled DEM split over the pool (workers/ops/dem.js, reconstruction/productRuns.js):
+// generateDem on one worker answers `{ split }` and keeps the GeoTIFF writer; the others
+// take blocks from the shared counter `next` (demBlocks), each block arriving as
+// `onBlock(block)` with its arrays transferred, and go back to the writer (demCogAdd).
+export const demBlocks = (pos, plan, geom, opts, next, { onBlock, worker } = {}) =>
+  call('demBlocks', [pos, plan, geom, opts, next], {
+    worker,
+    onEvent: (ev, args) => ev === 'block' && onBlock?.(args[0]),
+  })
+export const demCogAdd = (block, { worker }) =>
+  call('demCogAdd', [block], { worker, transfer: [block.data.buffer, block.measured.buffer] })
+export const demFinish = ({ onLog, onProgress, worker } = {}) =>
+  call('demFinish', [], {
+    worker,
+    onEvent: (ev, args) => {
+      if (ev === 'log') onLog?.(...args)
+      else if (ev === 'progress') onProgress?.(...args)
+    },
+  })
 
 // Products — orthophoto (reproject each DEM cell into the cached depth maps).
 // Resolves to { width, height, gsd, originX, originY, covered, stats, cog: Blob (the

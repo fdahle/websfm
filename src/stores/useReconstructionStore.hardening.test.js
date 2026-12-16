@@ -5,6 +5,7 @@ import { useProjectsStore } from './useProjectsStore.js'
 import { useReconstructionStore } from './useReconstructionStore.js'
 import * as workers from '../workers/computeClient.js'
 import * as opfs from '../utils/opfs.js'
+import { isSharedArray } from '../core/bigArray.js'
 
 it('stages DEM points as a disposable transferable buffer without detaching the source', async () => {
   setActivePinia(createPinia())
@@ -16,7 +17,11 @@ it('stages DEM points as a disposable transferable buffer without detaching the 
     expect(input.points.pos).toBeInstanceOf(Float64Array)
     expect(input.points.pos).toEqual(pos)
     expect(input.points.pos.buffer).not.toBe(pos.buffer)
-    expect(options.transfer).toEqual([input.points.pos.buffer])
+    // A copy in shared memory where the pool may split the DEM (posted, never
+    // transferred), else a plain one the worker takes by transfer.
+    const shared = isSharedArray(input.points.pos)
+    expect(options.transfer).toEqual(shared ? [] : [input.points.pos.buffer])
+    expect(input.settings.demShares > 1).toBe(shared)
     // Exercise actual transfer semantics, as postMessage would in the browser.
     structuredClone(input, { transfer: options.transfer })
     return { width: 1, height: 1, data: new Float32Array([10]), mask: new Uint8Array([1]) }

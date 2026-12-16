@@ -8,13 +8,16 @@ import { rasterToPng } from '../rasterPreview.js'
 import {
   rasterizeDem,
   demGeometry,
-  rasterizeDemBlocks,
+  binDemBlocks,
+  rasterizeDemBlock,
   fillEnclosedGaps,
   createSupportOverview,
 } from '../../core/products/dem.js'
+import { DEM_DEFAULTS } from '../../core/defaults.user.js'
+import { isSharedArray } from '../../core/bigArray.js'
 import { createCogBuilder, geoKeysForEpsg, crsTagInfo, planCogFromTiles } from '../../core/products/geotiff.js'
 import { DEM_PLANE_MAX, DEM_TILE, demAutoMaxSide } from '../../core/products/rasterSize.js'
-import { formatBytes } from '../../core/dense/memBudget.js'
+import { DEFAULT_BUDGET_BYTES, formatBytes } from '../../core/dense/memBudget.js'
 import { unitName as frameUnitName } from '../../core/products/rasterUnits.js'
 import { pluralize } from '../../core/textFormat.js'
 import { createBlockProgress } from '../../utils/blockProgress.js'
@@ -68,7 +71,8 @@ export function makeDemOps() {
       c[i++] = projected[1]
       c[i++] = projected[2]
     }
-    const framed = pointView({ pos, count: view.length })
+    // Packed, so the grid's passes run over the buffers (dem.js demGeometry).
+    const framed = { pos, count: view.length }
 
     emit('progress', [0, 1, msg('progress.label.rasterGrid')])
     // The staged points stay alive through the rasterise, so the grid gets what
@@ -147,10 +151,14 @@ export function makeDemOps() {
     return { result, transfer: [grid.data.buffer, grid.mask.buffer, grid.support.buffer] }
   }
 
-  // A DEM whose grid is past DEM_PLANE_MAX on a side: rasterizeDemBlocks feeds a Float32
-  // COG (NaN = nodata) block by block, so no full plane exists. The record's `data` /
-  // `mask` / `gsd` are the COG's first overview of ≤ DEM_PLANE_MAX, which every plane
-  // reader keeps using; `cog` + `fullWidth` / `fullHeight` / `fullGsd` are the DEM.
+  // A DEM whose grid is past DEM_PLANE_MAX on a side: its blocks (core/products/dem.js
+  // binDemBlocks, rasterizeDemBlock) feed a Float32 COG (NaN = nodata), so no full plane
+  // exists. The record's `data` / `mask` / `gsd` are the COG's first overview of
+  // ≤ DEM_PLANE_MAX, which every plane reader keeps using; `cog` + `fullWidth` /
+  // `fullHeight` / `fullGsd` are the DEM.
+  // With settings.demShares > 1 and the points in shared memory, the blocks are built on
+  // other workers (demBlocks) and come back here (demCogAdd, demFinish): this answers
+  // `{ split }` with what they need, and keeps the writer in `demSession`.
   async function generateDemBlocks({ pos, count, full, frame, frameSpec, settings, bounds, label, emit, chosen }) {
     const unit = frameUnitName(frame.unit)
     // The grid is capped at MAX_ORTHO_SIDE a side, an Auto one at demAutoMaxSide
@@ -170,6 +178,82 @@ export function makeDemOps() {
         'Products',
       ])
     }
+    const session = startDemSession({ geom, frame, frameSpec, settings, label, unit })
+    const opts = {
+      aggregate: settings.aggregate,
+      fillMethod: settings.fillMethod,
+      fillRadius: settings.fillRadius,
+      bounds,
+      blockSize: DEM_BLOCK,
+    }
+    // The plan's lists in shared memory where the points are (other workers may read them).
+    const plan = binDemBlocks(pos, count, geom, { ...opts, shared: isSharedArray(Array.isArray(pos) ? pos[0] : pos) })
+    const nBlocks = plan.nbx * plan.nby
+    const workers = demWorkerCount({ pos, plan, settings, nBlocks })
+    if (workers > 1) {
+      session.workers = workers
+      demSession = session
+      emit('log', [
+        `${label}: ${pluralize(nBlocks, 'block')} of ${DEM_BLOCK}² on ${pluralize(workers, 'worker')}`,
+        'info',
+        'Products',
+      ])
+      const blockOpts = { aggregate: opts.aggregate, fillMethod: opts.fillMethod, fillRadius: opts.fillRadius }
+      return { result: { split: { plan, geom: geomOnly(geom), opts: blockOpts, nBlocks, workers } } }
+    }
+    const blockProgress = createBlockProgress(nBlocks, { prefix: `${label}: ` })
+    emit('progress', [0, 1, msg('progress.label.rasterGridAt', { at: blockProgress.label() })])
+    for (let k = 0; k < nBlocks; k++) {
+      await session.add(rasterizeDemBlock(pos, plan, geom, k, opts))
+      const line = blockProgress.finished()
+      if (line) emit('log', [line, 'info', 'Products'])
+      emit('progress', [
+        k + 1,
+        nBlocks,
+        msg('progress.label.rasterGridAt', { at: blockProgress.label() }),
+        (0.95 * (k + 1)) / nBlocks,
+      ])
+    }
+    return finishDemSession(session, emit)
+  }
+
+  // The grid without its points (demGeometry's `points` is an iterable: not posted).
+  const geomOnly = ({ points: _p, ...g }) => g
+
+  // How many workers build a split DEM's blocks: the pool's offer (settings.demShares),
+  // no more than there are blocks, each with the working memory of its largest window
+  // out of what the budget leaves beside the points. Points that are not in shared
+  // memory (a page that is not cross-origin isolated) would be copied into every worker:
+  // those stay on this one, as a pool of two does.
+  function demWorkerCount({ pos, plan, settings, nBlocks }) {
+    const offer = Math.min(settings.demShares ?? 1, nBlocks)
+    const chunks = Array.isArray(pos) ? pos : [pos]
+    if (offer < 2 || !chunks.every(isSharedArray) || !isSharedArray(plan.order)) return 1
+    const { nbx, nby, blockSize: B, halo, start, edgeStart } = plan
+    let maxPts = 0
+    for (let k = 0; k < nBlocks; k++) {
+      const bx = k % nbx,
+        by = Math.floor(k / nbx)
+      let n = start[k + 1] - start[k]
+      for (let ny = Math.max(0, by - 1); ny <= Math.min(nby - 1, by + 1); ny++)
+        for (let nx = Math.max(0, bx - 1); nx <= Math.min(nbx - 1, bx + 1); nx++) {
+          const j = ny * nbx + nx
+          if (j !== k) n += edgeStart[j + 1] - edgeStart[j]
+        }
+      maxPts = Math.max(maxPts, n)
+    }
+    // A window's planes as rasterizeDem counts them (24 B a cell), the median's cell table
+    // and one Float64 a point, and the block's core sent back (5 B a cell).
+    const cells = (B + 2 * halo) ** 2
+    const median = (settings.aggregate ?? DEM_DEFAULTS.aggregate) === 'median'
+    const perWorker = cells * 24 + (median ? cells * 4 + maxPts * 8 : 0) + B * B * 5
+    const held = chunks.reduce((n, c) => n + c.byteLength, 0) + plan.order.byteLength + plan.edge.byteLength
+    const budget = settings.memBudgetBytes > 0 ? settings.memBudgetBytes : DEFAULT_BUDGET_BYTES
+    return Math.max(1, Math.min(offer, Math.floor((budget - held) / perWorker)))
+  }
+
+  // A tiled DEM's writer: the COG, the support overview and the totals of the blocks added.
+  function startDemSession({ geom, frame, frameSpec, settings, label, unit }) {
     const tags = crsTagInfo({ crs: frame.crs, unit: frame.unit })
     const builder = createCogBuilder(
       {
@@ -195,32 +279,49 @@ export function makeDemOps() {
     const ovLevels = planCogFromTiles({ width: geom.width, height: geom.height, tileSize: DEM_TILE }).levels
     const ovIndex = ovLevels.findIndex((l) => Math.max(l.width, l.height) <= DEM_PLANE_MAX)
     const supportOv = createSupportOverview(ovLevels[ovIndex].width, ovLevels[ovIndex].height, 2 ** ovIndex)
-    const t0 = performance.now()
-    const blockProgress = createBlockProgress(Math.ceil(geom.width / DEM_BLOCK) * Math.ceil(geom.height / DEM_BLOCK), {
-      prefix: `${label}: `,
-    })
-    emit('progress', [0, 1, msg('progress.label.rasterGridAt', { at: blockProgress.label() })])
-    const res = await rasterizeDemBlocks(
-      pos,
-      count,
-      geom,
-      { ...settings, bounds, blockSize: DEM_BLOCK },
-      {
-        onBlock: async (b) => {
-          supportOv.add(b)
-          await builder.addBlock(b)
-          const line = blockProgress.finished()
-          if (line) emit('log', [line, 'info', 'Products'])
-        },
-        onProgress: (done, total) =>
-          emit('progress', [
-            done,
-            total,
-            msg('progress.label.rasterGridAt', { at: blockProgress.label() }),
-            (0.95 * done) / total,
-          ]),
-      },
-    )
+    const totals = { count: 0, filled: 0, zMin: Infinity, zMax: -Infinity, blocks: 0 }
+    // Blocks are added one at a time, in the order they arrive (the COG takes any order).
+    let queue = Promise.resolve()
+    const add = (b) => {
+      const run = queue.then(async () => {
+        supportOv.add(b)
+        await builder.addBlock(b)
+        totals.count += b.count
+        totals.filled += b.filled
+        if (b.zMin < totals.zMin) totals.zMin = b.zMin
+        if (b.zMax > totals.zMax) totals.zMax = b.zMax
+        totals.blocks++
+      })
+      queue = run.catch(() => {})
+      return run
+    }
+    return {
+      geom: geomOnly(geom),
+      frame,
+      frameSpec,
+      settings,
+      label,
+      unit,
+      builder,
+      supportOv,
+      ovLevels,
+      ovIndex,
+      totals,
+      add,
+      drain: () => queue,
+      workers: 1,
+      t0: performance.now(),
+    }
+  }
+
+  async function finishDemSession(session, emit) {
+    const { geom, frame, frameSpec, settings, label, unit, builder, supportOv, ovLevels, ovIndex } = session
+    await session.drain()
+    const res = { ...session.totals }
+    if (res.zMin > res.zMax) {
+      res.zMin = 0
+      res.zMax = 0
+    }
     emit('progress', [1, 1, msg('progress.label.writingGeotiff'), 0.96])
     const { parts, preview, levels } = await builder.finish()
     const cog = new Blob(parts, { type: 'image/tiff' })
@@ -266,9 +367,10 @@ export function makeDemOps() {
     const previewBlob = await demPreviewPng(grid, settings.style)
     emit('log', [
       `${label}: ${geom.width}×${geom.height} @ ${geom.gsd.toPrecision(3)} ${unit}/px in ` +
-        `${pluralize(res.blocks, 'block')} of ${DEM_BLOCK}², z ${res.zMin.toPrecision(4)}–${res.zMax.toPrecision(4)}, ` +
+        `${pluralize(res.blocks, 'block')} of ${DEM_BLOCK}² on ${pluralize(session.workers, 'worker')}, ` +
+        `z ${res.zMin.toPrecision(4)}–${res.zMax.toPrecision(4)}, ` +
         `${res.count} measured + ${res.filled} filled cells (${frame.crs}); GeoTIFF ${formatBytes(cog.size)} ` +
-        `in ${((performance.now() - t0) / 1000).toFixed(1)} s, overview ${ov.width}×${ov.height} @ ` +
+        `in ${((performance.now() - session.t0) / 1000).toFixed(1)} s, overview ${ov.width}×${ov.height} @ ` +
         `${ov.gsd.toPrecision(3)} ${unit}/px`,
       'info',
       'Products',
@@ -302,8 +404,45 @@ export function makeDemOps() {
     return { result, transfer: [ov.data.buffer, mask.buffer, ...(support ? [support.buffer] : [])] }
   }
 
+  // The planning worker's split DEM: its writer and totals (startDemSession).
+  let demSession = null
+
+  // A split DEM's blocks, on one of the other workers: it takes the next block from the
+  // shared counter `next` (Int32Array, shared memory) until none is left, and sends each
+  // as a 'block' event (its arrays transferred). `pos` and the plan's lists are the
+  // planning worker's, in shared memory. → { blocks } (how many this worker built)
+  async function demBlocks([pos, plan, geom, opts, next], { emit }) {
+    const nBlocks = plan.nbx * plan.nby
+    let blocks = 0
+    for (let k = Atomics.add(next, 0, 1); k < nBlocks; k = Atomics.add(next, 0, 1)) {
+      const b = rasterizeDemBlock(pos, plan, geom, k, opts)
+      emit('block', [b], [b.data.buffer, b.measured.buffer])
+      blocks++
+    }
+    return { result: { blocks } }
+  }
+
+  // A block of a split DEM, into the planning worker's GeoTIFF.
+  async function demCogAdd([b]) {
+    if (!demSession) throw new Error('demCogAdd: no DEM in progress on this worker')
+    await demSession.add(b)
+    return { result: true }
+  }
+
+  // The end of a split DEM, on the planning worker: the GeoTIFF finished and the record
+  // generateDem returns.
+  async function demFinish(_args, { emit }) {
+    const session = demSession
+    demSession = null
+    if (!session) throw new Error('demFinish: no DEM in progress on this worker')
+    return finishDemSession(session, emit)
+  }
+
   return {
     generateDem,
     demPreview,
+    demBlocks,
+    demCogAdd,
+    demFinish,
   }
 }

@@ -8,10 +8,14 @@ import {
   fillEnclosedGaps,
   demGeometry,
   rasterizeDemBlocks,
+  binDemBlocks,
+  rasterizeDemBlock,
+  rasterizeWindow,
   createSupportOverview,
 } from './dem.js'
 import { SparsePoints } from '../sfm/sparsePoints.js'
 import { pointView } from './pointView.ts'
+import { isSharedArray } from '../bigArray.js'
 
 // Float64 xyz split into chunks of k points (a power of two), the last one shorter:
 // the layout of a read past one buffer's wall (core/bufferLimit.js posChunks).
@@ -156,6 +160,31 @@ describe('rasterizeDem median', () => {
       /\(100×100\) needs .*working-memory limit/,
     )
     expect(rasterizeDem(pts, { gsd: 1, memBudgetBytes: 100 * 100 * 24 })).not.toBeNull()
+  })
+})
+
+describe('rasterizeWindow median', () => {
+  // A cell's median is the middle of its heights as a Float64Array sorts them (−0 before
+  // +0), for cells of every size: the small ones are sorted in place, the rest by sort.
+  it('takes the middle height in Float64Array sort order', () => {
+    let seed = 3
+    const random = () => {
+      seed = (1664525 * seed + 1013904223) >>> 0
+      return seed / 4294967296
+    }
+    const values = [0, -0, 1, -1, 2.5, -2.5, 1e-300, -1e-300]
+    for (let size = 1; size <= 24; size++)
+      for (let trial = 0; trial < 20; trial++) {
+        const zs = Array.from({ length: size }, () => values[Math.floor(random() * values.length)])
+        const pts = zs.map((z) => ({ x: 0.5, y: 0.5, z }))
+        const { data } = rasterizeWindow(
+          pts,
+          { width: 1, height: 1, gsd: 1, originX: 0, originY: 1 },
+          { aggregate: 'median', fillRadius: 0 },
+        )
+        const ref = Float64Array.from(zs).sort()[size >> 1]
+        expect(Object.is(data[0], Math.fround(ref)), `${zs}`).toBe(true)
+      }
   })
 })
 
@@ -392,6 +421,56 @@ describe('rasterizeDemBlocks (a DEM past one plane, SAT-3)', () => {
       expect(res.zMax).toBeCloseTo(whole.zMax, 5)
     },
   )
+
+  // The bytes of a typed array, for comparing bit for bit (−0, NaN payloads).
+  const bytes = (a) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength)
+
+  it.each(['max', 'mean', 'median'])(
+    'builds each block alone, in any order and from shared lists, as the run does (%s)',
+    async (aggregate) => {
+      const opts = {
+        gsd: 1.3,
+        aggregate,
+        fillMethod: 'idw',
+        fillRadius: 3,
+        maxGrid: Infinity,
+        bounds: { minX: 5, minY: 3, maxX: 92, maxY: 57 },
+        blockSize: 16,
+      }
+      const geom = demGeometry(points, opts)
+      const before = pos.slice()
+      const ref = []
+      await rasterizeDemBlocks(pos, n, geom, opts, { onBlock: (b) => ref.push(b) })
+      expect(bytes(pos)).toEqual(bytes(before)) // the points stay where they are
+
+      const chunks = splitChunks(pos, 512)
+      const plan = binDemBlocks(chunks, n, geom, { ...opts, shared: true })
+      expect(isSharedArray(plan.order)).toBe(true)
+      expect(isSharedArray(plan.edge)).toBe(true)
+      const nBlocks = plan.nbx * plan.nby
+      expect(nBlocks).toBe(ref.length)
+      for (let k = nBlocks - 1; k >= 0; k--) {
+        const b = rasterizeDemBlock(chunks, plan, geom, k, opts)
+        expect([b.col0, b.row0, b.width, b.height]).toEqual([ref[k].col0, ref[k].row0, ref[k].width, ref[k].height])
+        expect(bytes(b.data)).toEqual(bytes(ref[k].data))
+        expect(b.measured).toEqual(ref[k].measured)
+      }
+    },
+  )
+
+  it('reads packed points in one pass to the grid the iterable gives', () => {
+    for (const opts of [{}, { bounds: { minX: 5, minY: 3, maxX: 92, maxY: 57 } }, { gsd: 2 }]) {
+      const fromPoints = demGeometry(points, opts)
+      for (const packed of [{ pos, count: n }, { pos: splitChunks(pos, 512), count: n }, { pos }]) {
+        const g = demGeometry(packed, opts)
+        for (const k of ['width', 'height', 'gsd', 'originX', 'originY', 'requestedGsd'])
+          expect(g[k], `${k} ${JSON.stringify(opts)}`).toBe(fromPoints[k])
+        expect(g.points.length).toBe(fromPoints.points.length)
+        // One reused point object: read each as it is yielded.
+        expect(Array.from(g.points, (p) => p.z)).toEqual(Array.from(fromPoints.points, (p) => p.z))
+      }
+    }
+  })
 
   it('leaves out points beyond the bounds rather than piling them on the edge', async () => {
     const opts = { gsd: 2, fillMethod: 'none', maxGrid: Infinity, bounds: { minX: 10, minY: 10, maxX: 50, maxY: 40 } }

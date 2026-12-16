@@ -22,6 +22,9 @@ import {
   orthoShare as workerOrthoShare,
   orthoCogAdd as workerOrthoCogAdd,
   orthoFinish as workerOrthoFinish,
+  demBlocks as workerDemBlocks,
+  demCogAdd as workerDemCogAdd,
+  demFinish as workerDemFinish,
   POOL_SIZE,
   isAbort,
 } from '../../workers/computeClient.js'
@@ -30,6 +33,7 @@ import { createBlockProgress, createStepProgress, createLogPacer } from '../../u
 import { pluralize } from '../../core/textFormat.js'
 import { unitName } from '../../core/products/rasterUnits.js'
 import { bufferFailureText } from '../../core/bufferLimit.js'
+import { bigArrayCaps, transferList } from '../../core/bigArray.js'
 import { stampOf } from '../../core/products/productSet.js'
 import { demPointClasses, demClassesLabel } from '../../core/products/cloudStyle.js'
 import { DEM_DEFAULTS, ORTHO_DEFAULTS } from '../../core/defaults.user.js'
@@ -181,6 +185,9 @@ export function createProductRuns({
       // worker takes it by transfer. Only in-region points are copied, and the copy
       // is checked against the machine's memory budget (Settings ▸ Compute).
       const { budgetBytes, fromOctree, maxPoints } = demStagePlan(src, settings, !!classes)
+      // A DEM in blocks may build them on several workers (runDem): the points are then
+      // staged in shared memory, which every worker reads without a copy.
+      const shared = POOL_SIZE > 2 && bigArrayCaps().shared
       const r = src.imported ? null : activeRegion()
       const streamed = isStreamed(src)
       const cls = classes && !fromOctree ? src.attributes.classification : null
@@ -201,6 +208,7 @@ export function createProductRuns({
             classes,
             fields: 'xyz',
             chunked: true,
+            shared,
             maxPoints,
             minSpacing,
             ...(r ? { box: { min: [...r.min], max: [...r.max] } } : {}),
@@ -240,6 +248,7 @@ export function createProductRuns({
         staged = stageDemPoints(src.kind === 'dense' ? src : { count: src.points.length, pos: src.points.pos }, {
           budgetBytes,
           inside,
+          shared,
         })
       if (cls)
         log(
@@ -266,7 +275,7 @@ export function createProductRuns({
       // Fresh workers: idle ones keep their last run's garbage charged to the tab's
       // shared buffer pool (computeClient releaseIdleWorkers).
       releaseIdleWorkers()
-      const grid = await workerGenerateDem(
+      const grid = await runDem(
         {
           points,
           cameras,
@@ -277,13 +286,12 @@ export function createProductRuns({
             style: dem.value?.style ?? null,
             // The heights' datum, tagged in the GeoTIFF (geotiff.js geoKeysForEpsg).
             verticalDatum: resolved.source === 'georef' ? (resolved.verticalDatum ?? null) : null,
+            // The workers that may build its blocks, besides the one that writes it.
+            demShares: shared ? POOL_SIZE - 1 : 1,
           },
         },
-        {
-          transfer: Array.isArray(points.pos) ? points.pos.map((c) => c.buffer) : [points.pos.buffer],
-          onLog: (m, l, c) => log(m, l, c ?? 'Products'),
-          onProgress: (d, t, lbl, f) => onProgress?.(d, t, lbl, f),
-        },
+        label,
+        onProgress,
       )
       // A new DEM is the main one; DEM ▸ Replace the main DEM puts it in that one's
       // place. Either way an ortho built on the old DEM stays, marked outdated.
@@ -319,6 +327,48 @@ export function createProductRuns({
       )
       reconStatus.value = 'error'
     }
+  }
+
+  // The DEM on the pool. generateDem runs on one worker; a DEM in blocks whose points are
+  // in shared memory comes back as `{ split }` (workers/ops/dem.js): that worker keeps the
+  // GeoTIFF writer, the others take the blocks one at a time from a shared counter, so a
+  // worker that finishes early takes the next, and each block goes back to the writer.
+  async function runDem(input, label, onProgress) {
+    const onLog = (m, l, c) => log(m, l, c ?? 'Products')
+    const progress = (d, t, lbl, f) => onProgress?.(d, t, lbl, f)
+    // Shared points are posted as they are; plain ones are the worker's (core/bigArray.js).
+    const transfer = transferList(Array.isArray(input.points.pos) ? input.points.pos : [input.points.pos])
+    const first = await workerGenerateDem(input, { transfer, onLog, onProgress: progress, worker: 0 })
+    if (!first?.split) return first
+    const { plan, geom, opts, nBlocks, workers } = first.split
+    const next = new Int32Array(new SharedArrayBuffer(4))
+    const blockLines = createBlockProgress(nBlocks, { prefix: `${label}: ` })
+    let blocks = 0
+    const adds = []
+    const report = () =>
+      onProgress?.(
+        blocks,
+        nBlocks,
+        msg('progress.label.rasterGridAt', { at: blockLines.label() }),
+        (0.95 * blocks) / nBlocks,
+      )
+    report()
+    await Promise.all(
+      Array.from({ length: workers }, (_, k) =>
+        workerDemBlocks(input.points.pos, plan, geom, opts, next, {
+          worker: k + 1,
+          onBlock: (b) => {
+            adds.push(workerDemCogAdd(b, { worker: 0 }))
+            blocks++
+            const line = blockLines.finished()
+            if (line) log(line, 'info', 'Products')
+            report()
+          },
+        }),
+      ),
+    )
+    await Promise.all(adds)
+    return workerDemFinish({ worker: 0, onLog, onProgress: progress })
   }
 
   // Build the surface payload for an ortho run: the height source the worker will
