@@ -9,7 +9,7 @@ import { DENSE_TUNING } from '../tuning.js'
 import { regionContains } from '../products/region.js'
 import { formatBytes } from './memBudget.js'
 import { cameraCenter, triangulationAngle } from '../sfm/geometry.js'
-import { project, pixelProjector, pixelUnprojector, sliceMisses } from './denseGeometry.js'
+import { project, pixelProjector, pixelUnprojector, pixelReach, sliceMisses } from './denseGeometry.js'
 import { createVoxelAccumulator } from './voxelAccumulator.js'
 import { runWithMaps, fusionPlanSteps } from './fusionPlan.js'
 import { nounFor, pluralize } from '../textFormat.js'
@@ -327,6 +327,8 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
 // Returns { idx: Int32Array(n), wp: Float64Array(3n) } — 28 B per eligible pixel
 // (memBudget.js densifyInputBytes charges it).
 // `box` ([u0, u1, v0, v1], the slab's pixel box; null: none) limits the walk to it.
+// `slab.reach` (Point position "mean"): a pixel counts while its point is within its own
+// reach of the slab and halo (pixelReach), as in fusionSlabSteps.
 export function streamedEligible(m, { step, maxCost, slab = null, box = undefined }) {
   const W = m.width,
     H = m.height,
@@ -337,9 +339,11 @@ export function streamedEligible(m, { step, maxCost, slab = null, box = undefine
     u1 = box ? box[1] + 1 : W
   const unproject = pixelUnprojector(m),
     P = { x: 0, y: 0, z: 0 }
+  const reachOf = slab ? pixelReach(m, slab.reach) : null
   const inSlab = (u, v, d) => {
     const ca = Math.floor(unproject(u, v, d, P)[slab.key] * slab.inv)
-    return ca >= slab.lo && ca < slab.hi
+    const r = reachOf ? reachOf(u, v, d) : 0
+    return ca >= slab.lo - r && ca < slab.hi + r
   }
   let n = 0
   for (let v = v0; v < v1; v += step)
@@ -360,7 +364,8 @@ export function streamedEligible(m, { step, maxCost, slab = null, box = undefine
       unproject(u, v, d, P)
       if (slab) {
         const ca = Math.floor(P[slab.key] * slab.inv)
-        if (ca < slab.lo || ca >= slab.hi) continue
+        const r = reachOf ? reachOf(u, v, d) : 0
+        if (ca < slab.lo - r || ca >= slab.hi + r) continue
       }
       idx[e] = i
       wp[3 * e] = P.x
@@ -438,6 +443,7 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
   const { consistencyPx, depthTolRel, step, minTriAngleDeg, removeIsolated, incidenceOn, cosIncGate, meanPosition } =
     plan.gates
   const { minViews, maxCost, bounds, mergeCell, region, axis, slabs, tiled, halo, visits, firstSlab, est } = plan
+  const reach = tiled ? (plan.reach ?? 0) : 0
   const twoPhotoStereo = plan.twoPhotoStereo === true
   const { onProgress } = hooks
   const inv = 1 / mergeCell,
@@ -495,6 +501,8 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
       // This map's pixels unprojected into one reused point (denseGeometry.js).
       const unproject = pixelUnprojector(m),
         P = { x: 0, y: 0, z: 0 }
+      // Point position "mean", tiled: how far this pixel's point may move (pixelReach).
+      const reachOf = pixelReach(m, reach)
       // Streamed: a check request ↔ { agree, angle, dsum, nsum } (protocol: fusionPlan.js runWithMaps).
       const checks = hooks.streaming
         ? yield {
@@ -507,7 +515,7 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
             consistencyPx,
             step,
             meanPosition,
-            slab: tiled ? { key: axKey, inv, lo: loH, hi: hiH } : null,
+            slab: tiled ? { key: axKey, inv, lo: loH, hi: hiH, reach } : null,
             box: tiled && plan.slabBoxes ? (plan.slabBoxes[ti]?.[mi] ?? null) : undefined,
             slabIndex: ti,
             slabCount: nT,
@@ -582,7 +590,10 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
           let own = true
           if (tiled) {
             const ca = Math.floor(P[axKey] * inv)
-            if (ca < loH || ca >= hiH) continue
+            // A point that may move is checked by every slab it may land in (or in whose
+            // halo), each pixel by its own reach; where it lands decides below.
+            const r = reachOf ? reachOf(u, v, d) : 0
+            if (ca < loH - r || ca >= hiH + r) continue
             own = ca >= lo && ca < hi
           }
           if (own) {
@@ -729,9 +740,12 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
             continue
           }
 
-          // Stream straight into the voxel merge — no raw point ever exists.
+          // Stream straight into the voxel merge — no raw point ever exists. A point that
+          // moved past this slab and its halo is merged by the slab it landed in (which
+          // checked it too); its pixel is still counted here, where it was own.
+          const cf = reachOf ? Math.floor(P[axKey] * inv) : 0
           const o = idx * 3
-          acc.add(P.x, P.y, P.z, rgb[o], rgb[o + 1], rgb[o + 2], nwx, nwy, nwz)
+          if (!reachOf || (cf >= loH && cf < hiH)) acc.add(P.x, P.y, P.z, rgb[o], rgb[o + 1], rgb[o + 2], nwx, nwy, nwz)
           if (own) {
             kept++
             mapKept++

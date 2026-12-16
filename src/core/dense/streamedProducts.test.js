@@ -8,6 +8,7 @@ import { orthoStats } from '../eval/orthoStats.js'
 import { serializeDepthMap } from './depthMapCodec.js'
 import { readDepthFiles, readDepthOnly, readDepthCostMap } from './depthFileReader.js'
 import { fusionPrepassSteps } from './fusionPlan.js'
+import { pixelReach, pixelUnprojector } from './denseGeometry.js'
 import { createVoxelAccumulator } from './voxelAccumulator.js'
 
 function maps() {
@@ -305,7 +306,7 @@ describe('bounded map loading', () => {
     const sOpts = { ...opts, parallel: 4 }
     const plan = await fuseDepthMapsStreamed(entries, load, { ...sOpts, planOnly: true })
     expect(plan.slabs.length).toBeGreaterThan(2)
-    expect(plan.halo).toBeGreaterThan(0)
+    expect(plan.reach).toBeGreaterThan(0)
     for (let i = 0; i < plan.slabs.length; i++) {
       const run = await fuseDepthMapsStreamed(entries, load, { ...sOpts, plan, slabIndices: [i] }, () => {}, {
         loadDepth: (k) => readDepthOnly(entries[k]),
@@ -317,6 +318,112 @@ describe('bounded map loading', () => {
       expect(run.counters.accBytes).toBeLessThanOrEqual(planned)
     }
   })
+  // An oblique photo sees to the horizon: a few of its pixels lie far off. Point position
+  // "mean" lets each pixel move by its own distance, not the farthest one's: one reach for
+  // the whole scene made the halo wider than a slab and cut a slab at every cell row.
+  it.each([
+    [false, 0.02],
+    [true, 0.25],
+  ])(
+    'a photo that sees far off keeps the slabs few, and the cloud as one pass makes it: isolated %s, cell %s',
+    async (removeIsolated, mergeCell) => {
+      const noisy = (m, j) => ({
+        ...m,
+        depth: Float32Array.from(m.depth, (d, i) => {
+          const v = Math.sin(12.9898 * i + 37.719 * j) * 43758.5453
+          return d > 0 ? d * (1 + 0.006 * (2 * (v - Math.floor(v)) - 1)) : 0
+        }),
+      })
+      const ms = [...maps(), ...maps().map((m, j) => ({ ...m, uuid: `far${j}`, t: [m.t[0] - 30, 0, 10] }))].map(noisy)
+      // The first photo turned to look along x, as an oblique does: its left half sees ground
+      // near by, its right half the horizon, 100× as far, out along the slab axis.
+      ms[0] = {
+        ...ms[0],
+        R: [
+          [0, -1, 0],
+          [0, 0, -1],
+          [1, 0, 0],
+        ],
+        t: [0, 10, 5],
+        depth: Float32Array.from(ms[0].depth, (d, i) => (i % 32 >= 16 && d > 0 ? d * 100 : d)),
+      }
+      const opts = { position: 'mean', removeIsolated, mergeCell, cacheBytes: 3 * 32 * 32 * 4 }
+      const one = fuseDepthMaps(ms, opts)
+      const entries = files(ms),
+        load = (i) => readDepthFiles(entries[i])
+      const sOpts = { ...opts, parallel: 4 }
+      const plan = await fuseDepthMapsStreamed(entries, load, { ...sOpts, planOnly: true })
+      expect(plan.slabs.length).toBeGreaterThan(1)
+      expect(plan.slabs.length).toBeLessThanOrEqual(2 * sOpts.parallel)
+      // Every pixel a slab must check (its point within its own reach of the slab and
+      // halo) is in a map the slab visits, inside that map's pixel box for the slab; and
+      // each map's range (what visits are planned from) holds every pixel's reach.
+      const k = 'xyz'[plan.axis],
+        step = plan.gates.step
+      const pass = fusionPrepassSteps(
+        ms,
+        ms.map((_, i) => i),
+        'estimate',
+        {
+          cell: plan.mergeCell,
+          step,
+          maxCost: plan.maxCost,
+          region: null,
+          sampleCap: 1e6,
+          tile: { axis: plan.axis },
+          reach: plan.reach,
+        },
+      )
+      let next = pass.next()
+      while (!next.done) next = pass.next(ms[next.value.light])
+      const est = next.value
+      let checked = 0
+      ms.forEach((m, mi) => {
+        const unproject = pixelUnprojector(m),
+          reachOf = pixelReach(m, plan.reach),
+          P = { x: 0, y: 0, z: 0 }
+        for (let v = 0; v < m.height; v += step)
+          for (let u = 0; u < m.width; u += step) {
+            const d = m.depth[v * m.width + u]
+            if (!(d > 0) || m.cost[v * m.width + u] > plan.maxCost) continue
+            const ca = Math.floor(unproject(u, v, d, P)[k] / plan.mergeCell)
+            expect(est.mapLo[mi]).toBeLessThanOrEqual(ca - reachOf(u, v, d))
+            expect(est.mapHi[mi]).toBeGreaterThanOrEqual(ca + reachOf(u, v, d))
+            const r = plan.halo + reachOf(u, v, d)
+            plan.slabs.forEach(({ lo, hi }, ti) => {
+              if (ca < lo - r || ca >= hi + r) return
+              checked++
+              expect(plan.visits[ti]).toContain(mi)
+              const box = plan.slabBoxes[ti][mi]
+              expect(box && u >= box[0] && u <= box[1] && v >= box[2] && v <= box[3]).toBe(true)
+            })
+          }
+      })
+      expect(checked).toBeGreaterThan(0)
+      const parts = []
+      for (let i = 0; i < plan.slabs.length; i++)
+        await fuseDepthMapsStreamed(entries, load, { ...sOpts, plan, slabIndices: [i] }, () => {}, {
+          loadDepth: (k) => readDepthOnly(entries[k]),
+          onTile: (part) => parts.push(part),
+        })
+      const n = parts.reduce((k, p) => k + p.count, 0)
+      const joined = new Float32Array(n * 6),
+        nrm = new Float32Array(n * 3)
+      let o = 0
+      for (const p of parts) {
+        for (let i = 0; i < p.count; i++)
+          for (let c = 0; c < 3; c++) {
+            joined[(o + i) * 6 + c] = p.pos[i * 3 + c]
+            joined[(o + i) * 6 + 3 + c] = p.col[i * 3 + c]
+          }
+        nrm.set(p.nrm, o * 3)
+        o += p.count
+      }
+      joined.nrm = nrm
+      expect(one.length).toBeGreaterThan(0)
+      expect(rows(joined)).toEqual(rows(one))
+    },
+  )
   // With isolated-cell removal on as well, a slab's halo cells are its own cells'
   // neighbours, and a "mean" point can land in one from a pixel further out still; at
   // step 2 the isolated test reaches three cells. Every neighbour must be as full as in

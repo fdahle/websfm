@@ -84,6 +84,18 @@ export function pixelUnprojector(m) {
   }
 }
 
+// How many merge cells a pixel's point may move with Point position "mean": along its
+// ray, at most the depth tolerance of its distance from the camera (× 1.5 for margin),
+// plus one cell for the rounding. `k` = 1.5 · depthTolRel / mergeCell; null when 0.
+// One function for every place that decides which slab checks a pixel (fusionPlan.js,
+// fusion.js), so all of them agree to the bit. Per pixel, not per scene: an oblique
+// photo's horizon reaches far, its foreground does not.
+export function pixelReach(m, k) {
+  if (!(k > 0)) return null
+  const { cx, cy, fx, fy } = m.K
+  return (u, v, depth) => Math.ceil(k * depth * Math.hypot(1, (u - cx) / fx, (v - cy) / fy)) + 1
+}
+
 // `project` (sfm/geometry.js projectWithDepth) for a per-pixel loop, the same way:
 // camera `cam`'s constants read once, { u, v, depth } written into `out`; null behind
 // the camera, as there. Same arithmetic, same bits.

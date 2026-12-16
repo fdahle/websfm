@@ -1830,8 +1830,12 @@ opt-out):
 
 The result is independent of cell order, so a large cloud is fused in **slabs** along the
 long axis (one slab's accumulator resident, a halo of (radius + 1)·s − 1 cells: one cell at
-step 1; with Point position *mean* at least as wide as a point can move along its ray) and
-gives the identical cloud. A slab is cut so that its own cells and its halo's fit the
+step 1) and gives the identical cloud. With Point position *mean* a point moves along its ray
+by at most 1.5 · depth tolerance · its distance from the camera, so a slab also checks each
+pixel whose point lies within that pixel's own reach of the slab and halo (`pixelReach`), and
+merges the points that land there; the visits, pixel boxes and input estimate are planned
+from the same per-pixel reach. One reach for the whole scene, from its farthest corner, made
+the halo of an oblique block wider than a slab. A slab is cut so that its own cells and its halo's fit the
 accumulator it is given (`planFusionSlabs`), so no accumulator grows past the plan's memory.
 The accumulator and a cloud past 2 GiB live in WebAssembly memories (`core/bigArray.js`),
 outside Chrome's 2 GiB per-ArrayBuffer cap and 16 GiB per-tab pool: with Memory64 an

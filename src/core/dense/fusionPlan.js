@@ -19,7 +19,7 @@ import {
   accumulatorCellLimit,
   cloudPointLimit,
 } from './memBudget.js'
-import { unprojectPixel, pixelUnprojector, sliceCorners, sliceMisses } from './denseGeometry.js'
+import { unprojectPixel, pixelUnprojector, pixelReach, sliceCorners, sliceMisses } from './denseGeometry.js'
 import { cameraCenter } from '../sfm/geometry.js'
 import { mix32, clampCellForBounds } from './voxelAccumulator.js'
 import { numOpt, boolOpt, DENSE_KNOB_RANGES } from './denseOptions.js'
@@ -168,14 +168,16 @@ function selectRank(a, n, k) {
 // cells per cell index along the tile axis (`hist`, a Map over the sampled cells, so
 // at most sampleCap entries), and per map the cell range
 // along that axis of every pixel past the cost gate (`mapLo`/`mapHi`, ±∞ when none),
-// region or not — a tile visits exactly the maps whose range reaches it.
+// region or not — a tile visits exactly the maps whose range reaches it. With `reach`
+// (Point position "mean", pixelReach's k) the range is of every pixel's reach, the cells
+// its point may move to, and `mapReach` the map's largest reach in cells.
 // With `withCorners` it also keeps each map's depth-slice corners (`corners`, the
 // frustum the streamed consistency check culls with), so the streamed runner knows
 // every reference's comparison list before the pass starts.
 function* fusionCellEstimateSteps(
   maps,
   refs,
-  { cell, step, maxCost, region, sampleCap, tile = null, withCorners = false },
+  { cell, step, maxCost, region, sampleCap, tile = null, withCorners = false, reach = 0 },
 ) {
   const inv = 1 / cell
   let level = 0,
@@ -184,7 +186,8 @@ function* fusionCellEstimateSteps(
   const seen = new Map() // sampled cell hash → its cell index along the tile axis
   const k = tile ? 'xyz'[tile.axis] : null
   const mapLo = fillArray(new Float64Array(refs.length), Infinity),
-    mapHi = fillArray(new Float64Array(refs.length), -Infinity)
+    mapHi = fillArray(new Float64Array(refs.length), -Infinity),
+    mapReach = new Float64Array(refs.length)
   const corners = withCorners ? new Array(refs.length).fill(null) : null
   // Per map, its pixels past the gates by cell index along the tile axis, in bins of
   // ELIG_BIN cells: what a streamed slab's check holds for it (planStreamedInput).
@@ -195,8 +198,10 @@ function* fusionCellEstimateSteps(
     const unproject = pixelUnprojector(m),
       P = { x: 0, y: 0, z: 0 }
     const bins = k ? new Map() : null
+    const reachOf = k ? pixelReach(m, reach) : null
     let lo = Infinity,
-      hi = -Infinity
+      hi = -Infinity,
+      far = 0
     for (let v = 0; v < h; v += step) {
       for (let u = 0; u < w; u += step) {
         const idx = v * w + u,
@@ -204,8 +209,10 @@ function* fusionCellEstimateSteps(
         if (!(d > 0) || cost[idx] > maxCost) continue
         unproject(u, v, d, P)
         const ia = k ? Math.floor(P[k] * inv) : 0
-        if (ia < lo) lo = ia
-        if (ia > hi) hi = ia
+        const r = reachOf ? reachOf(u, v, d) : 0
+        if (ia - r < lo) lo = ia - r
+        if (ia + r > hi) hi = ia + r
+        if (r > far) far = r
         if (bins) {
           const b = Math.floor(ia / ELIG_BIN)
           bins.set(b, (bins.get(b) ?? 0) + 1)
@@ -229,6 +236,7 @@ function* fusionCellEstimateSteps(
     }
     mapLo[r] = lo
     mapHi[r] = hi
+    mapReach[r] = far
     if (bins) mapBins.push(Float64Array.from([...bins].flat()))
     if (corners) corners[r] = sliceCorners(m, 0, w, 0, h)
   }
@@ -241,6 +249,7 @@ function* fusionCellEstimateSteps(
     ias: Float64Array.from(seen.values()),
     mapLo,
     mapHi,
+    mapReach,
     corners,
   }
 }
@@ -270,13 +279,15 @@ export function mergeCellEstimates(parts, nMaps, { sampleCap, tile = null, withC
     for (const sk of seen.keys()) if ((Math.floor(sk / 2097152) & mask) !== 0) seen.delete(sk)
   }
   const mapLo = fillArray(new Float64Array(nMaps), Infinity),
-    mapHi = fillArray(new Float64Array(nMaps), -Infinity)
+    mapHi = fillArray(new Float64Array(nMaps), -Infinity),
+    mapReach = new Float64Array(nMaps)
   const corners = withCorners ? new Array(nMaps).fill(null) : null
   const mapBins = tile ? new Array(nMaps).fill(null) : null
   for (const p of parts)
     p.refs.forEach((mi, r) => {
       mapLo[mi] = p.mapLo[r]
       mapHi[mi] = p.mapHi[r]
+      mapReach[mi] = p.mapReach?.[r] ?? 0
       if (corners) corners[mi] = p.corners[r]
       if (mapBins && p.mapBins) mapBins[mi] = p.mapBins[r]
     })
@@ -286,7 +297,7 @@ export function mergeCellEstimates(parts, nMaps, { sampleCap, tile = null, withC
     hist = new Map()
     for (const ia of seen.values()) hist.set(ia, (hist.get(ia) ?? 0) + 2 ** level)
   }
-  return { cells, candidates, level, sampled: seen.size, hist, mapLo, mapHi, corners, mapBins }
+  return { cells, candidates, level, sampled: seen.size, hist, mapLo, mapHi, mapReach, corners, mapBins }
 }
 
 // Cells along the tile axis per bin of the estimate's per-map pixel counts.
@@ -297,17 +308,19 @@ const ELIG_BIN = 16
 // planes plus the check's buffers for its pixels in the slab (and halo) holding most of
 // them, the largest over the maps. `slabs` null: one piece, every pixel past the gates;
 // a map without counts is charged whole. Bins straddling a slab edge count whole, so
-// this over- rather than under-counts.
-export function planStreamedInput(maps, mapBins, slabs, halo = 0) {
+// this over- rather than under-counts. `mapReach` (per map, cells): how far beyond the
+// halo a map's pixels may be checked for a slab (Point position "mean").
+export function planStreamedInput(maps, mapBins, slabs, halo = 0, mapReach = null) {
   return densifyInputBytes(maps, {
     streamed: true,
     eligible: (mi) => {
       const flat = mapBins?.[mi]
       if (!flat) return null
       let most = 0
+      const reach = halo + (mapReach?.[mi] ?? 0)
       for (const s of slabs ?? [{ lo: -Infinity, hi: Infinity }]) {
-        const a = Math.floor((s.lo - halo) / ELIG_BIN),
-          b = Math.floor((s.hi - 1 + halo) / ELIG_BIN)
+        const a = Math.floor((s.lo - reach) / ELIG_BIN),
+          b = Math.floor((s.hi - 1 + reach) / ELIG_BIN)
         let n = 0
         for (let i = 0; i < flat.length; i += 2) if (flat[i] >= a && flat[i] <= b) n += flat[i + 1]
         if (n > most) most = n
@@ -363,11 +376,12 @@ function* fusionCostBoundsSteps(maps, refs, { stride, starts, bboxStride, gsd })
   return { refs: Int32Array.from(refs), maps: out }
 }
 
-// Each slab's frustum corners of `refs` over just the pixels that land in it (+ halo), and
+// Each slab's frustum corners of `refs` over just the pixels that land in it (+ halo, + the
+// pixel's reach with Point position "mean"), and
 // the pixel box they span: [per ref: [per slab: { corners, box: [u0, u1, v0, v1] } | null]
 // | null (no pixel past the gate)]. Every pixel of the slab lies in its box, so the fusion
 // pass and the streamed check walk only that box (fusion.js).
-function* fusionSlabOutlineSteps(maps, refs, { slabs, halo, step, maxCost, cell, axis, mapLo, mapHi }) {
+function* fusionSlabOutlineSteps(maps, refs, { slabs, halo, reach = 0, step, maxCost, cell, axis, mapLo, mapHi }) {
   const inv = 1 / cell,
     k = 'xyz'[axis]
   const out = refs.map(() => null)
@@ -378,6 +392,7 @@ function* fusionSlabOutlineSteps(maps, refs, { slabs, halo, step, maxCost, cell,
     const { width: w, height: h, depth, cost } = m
     const unproject = pixelUnprojector(m),
       P = { x: 0, y: 0, z: 0 }
+    const reachOf = pixelReach(m, reach)
     const box = slabs.map(() => [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity]) // u0 u1 v0 v1 d0 d1
     for (let v = 0; v < h; v += step) {
       for (let u = 0; u < w; u += step) {
@@ -385,17 +400,18 @@ function* fusionSlabOutlineSteps(maps, refs, { slabs, halo, step, maxCost, cell,
           d = depth[idx]
         if (!(d > 0) || cost[idx] > maxCost) continue
         const ca = Math.floor(unproject(u, v, d, P)[k] * inv)
+        const hr = halo + (reachOf ? reachOf(u, v, d) : 0)
         // Slabs are sorted and contiguous: the first whose far edge (+ halo) is past ca,
         // then on while their near edge (− halo) is not.
         let a = 0,
           z = slabs.length
         while (a < z) {
           const mid = (a + z) >> 1
-          if (slabs[mid].hi + halo <= ca) a = mid + 1
+          if (slabs[mid].hi + hr <= ca) a = mid + 1
           else z = mid
         }
-        for (let ti = a; ti < slabs.length && slabs[ti].lo - halo <= ca; ti++) {
-          if (ca < slabs[ti].lo - halo || ca >= slabs[ti].hi + halo) continue
+        for (let ti = a; ti < slabs.length && slabs[ti].lo - hr <= ca; ti++) {
+          if (ca < slabs[ti].lo - hr || ca >= slabs[ti].hi + hr) continue
           const bx = box[ti]
           if (u < bx[0]) bx[0] = u
           if (u > bx[1]) bx[1] = u
@@ -754,8 +770,14 @@ function* planSteps(maps, opts, onLog, hooks) {
     tile: { axis },
     withCorners: !!hooks.streaming || capViews,
   }
+  // Point position "mean" moves a point along its ray, at most pixelReach cells: a slab
+  // checks every pixel whose point may land in it or its halo (fusion.js), each by its own
+  // reach. One reach for the whole scene, from its farthest corner, made the halo of an
+  // oblique block (photos that see to the horizon) wider than a slab, and the plan cut a
+  // slab at every cell row: thousands of slabs, each reading its maps again.
+  const reach = gates.meanPosition && hasBounds ? (1.5 * depthTolRel) / mergeCell : 0
   const est = mergeCellEstimates(
-    yield* prepass('estimate', { cell: mergeCell, step, maxCost, region, ...estOpts }),
+    yield* prepass('estimate', { cell: mergeCell, step, maxCost, region, reach, ...estOpts }),
     maps.length,
     estOpts,
   )
@@ -767,27 +789,12 @@ function* planSteps(maps, opts, onLog, hooks) {
       })
     : null
   const margin = est.level > 0 ? DENSE_TUNING.fuseEstimateMargin : 1
-  // A slab (when there are several) also accumulates a halo as wide as the isolated-cell search, so every
-  // neighbour of its own cells is exactly as occupied as in a single pass. With Point
-  // position "mean" a point moves along its ray to the mean depth of the agreeing views,
-  // at most the depth tolerance of its depth (× 1.5 for an off-axis ray), so it may land in
-  // the next slab: that slab must check the pixel too, or the point is lost. The farthest
-  // depth is bounded by the farthest corner of the scene bounds from any camera.
-  let meanHalo = 0
-  if (gates.meanPosition && hasBounds) {
-    let far = 0
-    for (const m of maps) {
-      const c = cameraCenter(m)
-      for (const x of [bounds.minX, bounds.maxX])
-        for (const y of [bounds.minY, bounds.maxY])
-          for (const z of [bounds.minZ, bounds.maxZ]) far = Math.max(far, Math.hypot(x - c[0], y - c[1], z - c[2]))
-    }
-    meanHalo = Math.ceil((1.5 * depthTolRel * far) / mergeCell) + 1
-  }
+  // A slab (when there are several) also accumulates a halo as wide as the isolated-cell
+  // search, so every neighbour of its own cells is exactly as occupied as in a single pass.
   // The isolated-cell test judges on cells `step` merge cells wide (voxelAccumulator.js
   // filterIsolated `group`): its block reaches (radius + 1)·step − 1 cells past a cell.
   const isoHalo = removeIsolated ? (gates.isolated.radius + 1) * Math.max(1, Math.round(step)) - 1 : 0
-  const slabHalo = Math.max(isoHalo, meanHalo)
+  const slabHalo = isoHalo
   const estCells = Math.ceil(est.cells * margin)
   // Per worker: its maps (streamed: the largest reference + its check buffers) and,
   // streamed, its comparison cache (memBudget.js densifyInputBytes).
@@ -795,7 +802,8 @@ function* planSteps(maps, opts, onLog, hooks) {
   // the input depends on the slab plan (planStreamedInput); `inputBytes` is one piece's.
   const inputFor = (plan) =>
     hooks.streaming
-      ? planStreamedInput(maps, est.mapBins, plan, plan ? slabHalo : 0) + (opts.cacheBytes ?? 0)
+      ? planStreamedInput(maps, est.mapBins, plan, plan ? slabHalo : 0, plan ? est.mapReach : null) +
+        (opts.cacheBytes ?? 0)
       : densifyInputBytes(maps)
   const inputBytes = inputFor(null)
   let proj = projectDensifyPeakBytes({ inputBytes, cells: estCells })
@@ -1052,6 +1060,7 @@ function* planSteps(maps, opts, onLog, hooks) {
       yield* prepass('outlines', {
         slabs,
         halo,
+        reach,
         step,
         maxCost,
         cell: mergeCell,
@@ -1080,6 +1089,9 @@ function* planSteps(maps, opts, onLog, hooks) {
     slabs,
     tiled,
     halo,
+    // Point position "mean": pixelReach's k, how far a pixel's point may move (cells per unit
+    // of distance); a tiled slab checks a pixel within halo + its reach (fusion.js).
+    reach: tiled ? reach : 0,
     workers,
     visits,
     firstSlab,
