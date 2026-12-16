@@ -1,4 +1,5 @@
 <script setup>
+import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
@@ -16,6 +17,9 @@ import { SMOOTH_MESH_DEFAULTS } from '../../../core/defaults.user.js'
 import { smoothMeshEffects, smoothMeshShorts } from '../../../core/stepEffects/smoothMesh.js'
 import { withShorts } from '../../../core/stepEffects/format.js'
 import { t } from '../../../composables/useI18n.js'
+
+// The ranges of this step's number settings, shared with `run` (core/settingRanges.js).
+const R = blockRanges('smooth-mesh')
 
 // Smooth Mesh (Tools ▸ Mesh ▾) — Taubin λ/μ smoothing (core/products/meshEdit.js
 // `taubinSmooth`). Unlike repeated Laplacian smoothing it does not shrink the
@@ -91,12 +95,10 @@ provideStepLayout('smooth-mesh')
             ></template
           >
           <input
+            v-bind="inputRange(R.iterations)"
             id="smooth-it"
             v-model.number="settings.iterations"
             type="number"
-            min="1"
-            max="200"
-            step="1"
             class="field-input"
           />
         </SettingsField>
@@ -125,12 +127,10 @@ provideStepLayout('smooth-mesh')
               ></template
             >
             <input
+              v-bind="inputRange(R.lambda)"
               id="smooth-l"
               v-model.number="settings.lambda"
               type="number"
-              min="0.01"
-              max="1"
-              step="0.01"
               class="field-input"
             />
           </SettingsField>
@@ -140,7 +140,13 @@ provideStepLayout('smooth-mesh')
                 t('smoothMesh.field.mu.label')
               }}</FieldHelp></template
             >
-            <input id="smooth-m" v-model.number="settings.mu" type="number" max="0" step="0.01" class="field-input" />
+            <input
+              v-bind="inputRange(R.mu)"
+              id="smooth-m"
+              v-model.number="settings.mu"
+              type="number"
+              class="field-input"
+            />
           </SettingsField>
         </template>
       </SettingsStep>

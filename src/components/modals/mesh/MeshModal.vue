@@ -1,4 +1,5 @@
 <script setup>
+import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import { t } from '../../../composables/useI18n.js'
 import I18nText from '../../I18nText.vue'
 import { computed } from 'vue'
@@ -23,6 +24,9 @@ import { withShorts } from '../../../core/stepEffects/format.js'
 import OutputStep from '../ui/OutputStep.vue'
 import { useComputeSettings } from '../../../composables/useComputeSettings.js'
 import { meshRunSettings } from '../../../core/runSettings.js'
+
+// The ranges of this step's number settings, shared with `run` (core/settingRanges.js).
+const R = blockRanges('gen-mesh')
 
 // Build Mesh (screened Poisson over a dense cloud). Defaults are the single source of
 // truth in core/defaults.user.js (core/products/mesh.js keeps matching fallbacks).
@@ -93,18 +97,16 @@ const TRIM_OPTIONS = computed(() => [
 const f = (k, part = 'label') => ({ key: `mesh.field.${k}.${part}` })
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    depth: { label: f('depth'), min: 0, max: 12, integer: true },
-    leafSpacings: { label: f('leafSpacings'), min: 1, max: 64, when: !(settings.value.depth > 0) },
+    depth: { ...R.depth, label: f('depth') },
+    leafSpacings: { ...R.leafSpacings, label: f('leafSpacings'), when: !(settings.value.depth > 0) },
     maxTriangles: {
+      ...R.maxTriangles,
       label: f('maxTriangles'),
-      min: 10000,
-      max: 20000000,
-      integer: true,
       when: !(settings.value.depth > 0),
     },
-    screening: { label: f('screening'), min: 0, max: 16 },
-    minPiecePct: { label: f('minPiecePct'), min: 0, max: 50, when: settings.value.removeFloaters },
-    distanceTrim: { label: f('distanceTrim'), min: 0, max: 32 },
+    screening: { ...R.screening, label: f('screening') },
+    minPiecePct: { ...R.minPiecePct, label: f('minPiecePct'), when: settings.value.removeFloaters },
+    distanceTrim: { ...R.distanceTrim, label: f('distanceTrim') },
   }),
 )
 
@@ -170,13 +172,11 @@ provideStepLayout('mesh')
             }}</FieldHelp>
           </template>
           <input
+            v-bind="inputRange(R.depth)"
             id="mesh-depth"
             v-model.number="settings.depth"
             :aria-invalid="numbers.bad.depth"
             type="number"
-            min="0"
-            max="12"
-            step="1"
             class="field-input"
           />
         </SettingsField>
@@ -196,13 +196,11 @@ provideStepLayout('mesh')
               >
             </template>
             <input
+              v-bind="inputRange(R.leafSpacings)"
               id="mesh-leaf"
               v-model.number="settings.leafSpacings"
               :aria-invalid="numbers.bad.leafSpacings"
               type="number"
-              min="1"
-              max="64"
-              step="1"
               class="field-input"
             />
           </SettingsField>
@@ -221,13 +219,11 @@ provideStepLayout('mesh')
               >
             </template>
             <input
+              v-bind="inputRange(R.maxTriangles)"
               id="mesh-maxtri"
               v-model.number="settings.maxTriangles"
               :aria-invalid="numbers.bad.maxTriangles"
               type="number"
-              min="10000"
-              max="20000000"
-              step="10000"
               class="field-input"
             />
           </SettingsField>
@@ -243,13 +239,11 @@ provideStepLayout('mesh')
             ></template
           >
           <input
+            v-bind="inputRange(R.screening)"
             id="mesh-screen"
             v-model.number="settings.screening"
             :aria-invalid="numbers.bad.screening"
             type="number"
-            min="0"
-            max="16"
-            step="0.5"
             class="field-input"
           />
         </SettingsField>
@@ -286,13 +280,11 @@ provideStepLayout('mesh')
             ></template
           >
           <input
+            v-bind="inputRange(R.distanceTrim)"
             id="mesh-dist"
             v-model.number="settings.distanceTrim"
             :aria-invalid="numbers.bad.distanceTrim"
             type="number"
-            min="0"
-            max="32"
-            step="1"
             class="field-input"
           />
         </SettingsField>
@@ -351,13 +343,11 @@ provideStepLayout('mesh')
               ></template
             >
             <input
+              v-bind="inputRange(R.minPiecePct)"
               id="mesh-minpiece"
               v-model.number="settings.minPiecePct"
               :aria-invalid="numbers.bad.minPiecePct"
               type="number"
-              min="0"
-              max="50"
-              step="0.5"
               class="field-input"
             />
           </SettingsField>

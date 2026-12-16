@@ -1,4 +1,5 @@
 <script setup>
+import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import { ref, computed, watch, shallowRef } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsField from '../ui/SettingsField.vue'
@@ -14,6 +15,9 @@ import { useProjectsStore } from '../../../stores/useProjectsStore.js'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 import { resolveModelFrame } from '../../../composables/useModelFrame.js'
 import { t } from '../../../composables/useI18n.js'
+
+// The ranges of this step's number settings, shared with `run` (core/settingRanges.js).
+const R = blockRanges('cloud-section')
 
 // Section (Tools ▸ Measure) — a vertical slice along a line A→B, `thickness`
 // wide (core/products/cloudSection.js). Adds the slice as a NEW cloud and, if asked,
@@ -137,16 +141,16 @@ function run() {
         <SettingsField :label="t('cloudSection.field.a', { axes })" :hint="frameNote">
           <div class="input-row">
             <input
+              v-bind="inputRange(R.ax)"
               v-model.number="settings.ax"
               type="number"
-              step="any"
               class="field-input"
               :aria-label="t('cloudSection.aria.ax')"
             />
             <input
+              v-bind="inputRange(R.ay)"
               v-model.number="settings.ay"
               type="number"
-              step="any"
               class="field-input"
               :aria-label="t('cloudSection.aria.ay')"
             />
@@ -155,16 +159,16 @@ function run() {
         <SettingsField :label="t('cloudSection.field.b', { axes })">
           <div class="input-row">
             <input
+              v-bind="inputRange(R.bx)"
               v-model.number="settings.bx"
               type="number"
-              step="any"
               class="field-input"
               :aria-label="t('cloudSection.aria.bx')"
             />
             <input
+              v-bind="inputRange(R.by)"
               v-model.number="settings.by"
               type="number"
-              step="any"
               class="field-input"
               :aria-label="t('cloudSection.aria.by')"
             />
@@ -180,11 +184,10 @@ function run() {
           :hint="t('cloudSection.field.thicknessHint', { v: thicknessAuto, unit: unitLabel })"
         >
           <input
+            v-bind="inputRange(R.thickness)"
             id="sec-thick"
             v-model.number="settings.thickness"
             type="number"
-            min="0"
-            step="any"
             class="field-input"
           />
         </SettingsField>

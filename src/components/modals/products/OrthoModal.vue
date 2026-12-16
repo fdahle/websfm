@@ -1,4 +1,5 @@
 <script setup>
+import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import { linearCrsUnit } from '../../../core/crs.js'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
@@ -24,6 +25,9 @@ import { withShorts } from '../../../core/stepEffects/format.js'
 import { orthoRunSettings } from '../../../core/runSettings.js'
 import { t, tx } from '../../../composables/useI18n.js'
 import I18nText from '../../I18nText.vue'
+
+// The ranges of this step's number settings, shared with `run` (core/settingRanges.js).
+const R = blockRanges('gen-ortho')
 
 // Build Orthophoto. Reprojects each cell of a SURFACE through the cached depth
 // maps (occlusion via their depth planes, colour from their RGB planes). The
@@ -129,21 +133,18 @@ const { memBudgetBytes } = useComputeSettings()
 const numbers = computed(() => {
   const s = settings.value
   return checkNumberFields(s, {
-    gsd: { label: { key: 'raster.gsd' }, min: 0, when: s.sizeBy !== 'px' },
-    longSide: { label: { key: 'raster.longSide' }, min: 0, integer: true, when: s.sizeBy === 'px' },
+    gsd: { ...R.gsd, label: { key: 'raster.gsd' }, when: s.sizeBy !== 'px' },
+    longSide: { ...R.longSide, label: { key: 'raster.longSide' }, when: s.sizeBy === 'px' },
     seamWidth: {
+      ...R.seamWidth,
       label: { key: 'raster.ortho.field.seamWidth.label' },
-      min: 0,
-      max: 5,
       when: s.blend === 'mosaic' && s.seamBlend === 'feather',
     },
-    depthTolRel: { label: { key: 'raster.ortho.field.depthTolRel.label' }, min: 0.5, max: 10 },
-    maxCost: { label: { key: 'raster.ortho.field.maxCost.label' }, min: 0, max: 2 },
+    depthTolRel: { ...R.depthTolRel, label: { key: 'raster.ortho.field.depthTolRel.label' } },
+    maxCost: { ...R.maxCost, label: { key: 'raster.ortho.field.maxCost.label' } },
     fillRadius: {
+      ...R.fillRadius,
       label: { key: 'raster.ortho.field.fillRadius.label' },
-      min: 1,
-      max: 16,
-      integer: true,
       when: s.fillMethod !== 'none',
     },
   })
@@ -314,13 +315,11 @@ provideStepLayout('orthophoto')
             >
           </template>
           <input
+            v-bind="inputRange(R.depthTolRel)"
             id="ortho-tol"
             v-model.number="settings.depthTolRel"
             :aria-invalid="numbers.bad.depthTolRel"
             type="number"
-            min="0.5"
-            max="10"
-            step="0.5"
             class="field-input"
           />
         </SettingsField>
@@ -336,13 +335,11 @@ provideStepLayout('orthophoto')
             >
           </template>
           <input
+            v-bind="inputRange(R.maxCost)"
             id="ortho-cost"
             v-model.number="settings.maxCost"
             :aria-invalid="numbers.bad.maxCost"
             type="number"
-            min="0"
-            max="2"
-            step="0.1"
             class="field-input"
           />
         </SettingsField>
@@ -417,13 +414,11 @@ provideStepLayout('orthophoto')
               ></template
             >
             <input
+              v-bind="inputRange(R.seamWidth)"
               id="ortho-seam"
               v-model.number="settings.seamWidth"
               :aria-invalid="numbers.bad.seamWidth"
               type="number"
-              min="0"
-              max="5"
-              step="0.25"
               class="field-input"
             />
           </SettingsField>
@@ -466,13 +461,11 @@ provideStepLayout('orthophoto')
             ></template
           >
           <input
+            v-bind="inputRange(R.fillRadius)"
             id="ortho-fill"
             v-model.number="settings.fillRadius"
             :aria-invalid="numbers.bad.fillRadius"
             type="number"
-            min="1"
-            max="16"
-            step="1"
             class="field-input"
           />
         </SettingsField>

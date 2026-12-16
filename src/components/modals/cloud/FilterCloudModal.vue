@@ -1,4 +1,5 @@
 <script setup>
+import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { computed } from 'vue'
@@ -20,6 +21,9 @@ import { filterCloudEffects, filterCloudShorts } from '../../../core/stepEffects
 import { withShorts } from '../../../core/stepEffects/format.js'
 import I18nText from '../../I18nText.vue'
 import { t } from '../../../composables/useI18n.js'
+
+// The ranges of this step's number settings, shared with `run` (core/settingRanges.js).
+const R = blockRanges('filter-cloud')
 
 // Filter Cloud — remove noise from a dense cloud. Non-destructive: the run adds a
 // NEW cloud. Defaults are the single source of truth in core/defaults.user.js;
@@ -85,16 +89,16 @@ const numbers = computed(() => {
   const on = (m) => s.methods.includes(m)
   const f = (k) => ({ key: ['filterCloud', 'field', k, 'label'].join('.') })
   return checkNumberFields(s, {
-    zMin: { label: f('zRange'), optional: true, when: on('range') },
-    zMax: { label: f('zRange'), optional: true, when: on('range') },
+    zMin: { ...R.zMin, label: f('zRange'), optional: true, when: on('range') },
+    zMax: { ...R.zMax, label: f('zRange'), optional: true, when: on('range') },
     lumaMin: { label: f('lumaRange'), min: 0, max: 255, integer: true, optional: true, when: on('range') },
     lumaMax: { label: f('lumaRange'), min: 0, max: 255, integer: true, optional: true, when: on('range') },
-    voxelCell: { label: f('voxelCell'), min: 0, when: on('voxel') },
-    isolatedCell: { label: f('isolatedCell'), min: 0, when: on('isolated') },
+    voxelCell: { ...R.voxelCell, label: f('voxelCell'), when: on('voxel') },
+    isolatedCell: { ...R.isolatedCell, label: f('isolatedCell'), when: on('isolated') },
     isolatedMinNeighbors: { label: f('isolatedMinNeighbors'), min: 1, max: 26, integer: true, when: on('isolated') },
     isolatedMaxSupport: { label: f('isolatedMaxSupport'), min: 1, max: 64, integer: true, when: on('isolated') },
-    sorK: { label: f('sorK'), min: 3, max: 64, integer: true, when: on('sor') },
-    sorStdRatio: { label: f('sorStdRatio'), min: 0.1, max: 10, when: on('sor') },
+    sorK: { ...R.sorK, label: f('sorK'), when: on('sor') },
+    sorStdRatio: { ...R.sorStdRatio, label: f('sorStdRatio'), when: on('sor') },
   })
 })
 // A range whose lower end is above its upper end keeps nothing.
@@ -181,16 +185,16 @@ provideStepLayout('filter-cloud')
             >
             <div class="input-row">
               <input
+                v-bind="inputRange(R.zMin)"
                 v-model.number="settings.zMin"
                 type="number"
-                step="any"
                 class="field-input"
                 :placeholder="t('common.min')"
               />
               <input
+                v-bind="inputRange(R.zMax)"
                 v-model.number="settings.zMax"
                 type="number"
-                step="any"
                 class="field-input"
                 :placeholder="t('common.max')"
               />
@@ -259,11 +263,10 @@ provideStepLayout('filter-cloud')
                 ></template
               >
               <input
+                v-bind="inputRange(R.voxelCell)"
                 id="filter-voxel"
                 v-model.number="settings.voxelCell"
                 type="number"
-                min="0"
-                step="any"
                 class="field-input"
               />
             </SettingsField>
@@ -300,11 +303,10 @@ provideStepLayout('filter-cloud')
                 ></template
               >
               <input
+                v-bind="inputRange(R.isolatedCell)"
                 id="filter-iso-cell"
                 v-model.number="settings.isolatedCell"
                 type="number"
-                min="0"
-                step="any"
                 class="field-input"
               />
             </SettingsField>
@@ -381,12 +383,10 @@ provideStepLayout('filter-cloud')
                 ></template
               >
               <input
+                v-bind="inputRange(R.sorK)"
                 id="filter-sor-k"
                 v-model.number="settings.sorK"
                 type="number"
-                min="3"
-                max="64"
-                step="1"
                 class="field-input"
               />
             </SettingsField>
@@ -401,12 +401,10 @@ provideStepLayout('filter-cloud')
                 ></template
               >
               <input
+                v-bind="inputRange(R.sorStdRatio)"
                 id="filter-sor-std"
                 v-model.number="settings.sorStdRatio"
                 type="number"
-                min="0.1"
-                max="10"
-                step="0.1"
                 class="field-input"
               />
             </SettingsField>

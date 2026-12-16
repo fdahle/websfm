@@ -14,15 +14,20 @@
 //   min, max  inclusive bounds, as the input's min/max attributes
 //   integer   whole numbers only (the input steps by an integer)
 //   optional  blank ('' / null) is a valid "auto" — the field's placeholder says so
+//   off       a value outside the range that turns the step off (0 hole edges)
 //   when      false ⇒ the field is hidden / unused for this run; not checked
+// A processing step's rule spreads its range from core/settingRanges.js
+// (`{ ...R.tileSize, label, when }`), so the dialog and `run` take the same values;
+// `step` and `variants` there are the input's and the table's, not checked here.
 
 const fmt = (n) => n.toLocaleString('en-US', { maximumFractionDigits: 6 })
 
 /** Why `value` breaks `rule`, or '' when it is fine. */
 export function numberFieldError(value, rule = {}) {
-  const { min, max, integer = false, optional = false } = rule
+  const { min, max, integer = false, optional = false, off = null } = rule
   if (value === '' || value == null) return optional ? '' : 'enter a value'
   if (typeof value !== 'number' || !Number.isFinite(value)) return 'enter a number'
+  if (off != null && value === off) return ''
   if (integer && !Number.isInteger(value)) return 'must be a whole number'
   const below = min != null && value < min
   const above = max != null && value > max

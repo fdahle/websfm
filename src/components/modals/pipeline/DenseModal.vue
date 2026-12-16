@@ -1,4 +1,5 @@
 <script setup>
+import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import { computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'
@@ -18,6 +19,9 @@ import { withShorts } from '../../../core/stepEffects/format.js'
 import OutputStep from '../ui/OutputStep.vue'
 import { denseRunSettings } from '../../../core/runSettings.js'
 import { t } from '../../../composables/useI18n.js'
+
+// The ranges of this step's number settings, shared with `run` (core/settingRanges.js).
+const R = blockRanges('dense')
 
 // The depth maps fusion reads, for the steps' effect lines; `output` is the store's
 // outputPlan('dense'), what step 5 (Output) adds or replaces.
@@ -55,12 +59,12 @@ const { baseId, activePreset, selectPreset } = usePresetSettings({
 const f = (k, part = 'label') => ({ key: `dense.field.${k}.${part}` })
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    minViews: { label: f('minViews'), min: 1, max: 8, integer: true, when: !settings.value.auto },
-    depthTolPct: { label: f('depthTolPct'), min: 0.1, max: 10 },
-    maxCost: { label: f('maxCost'), min: 0.1, max: 2, when: !settings.value.auto },
-    step: { label: f('step', 'short'), min: 1, max: 8, integer: true },
-    minTriAngleDeg: { label: f('minTriAngleDeg'), min: 0, max: 20 },
-    maxIncidenceDeg: { label: f('maxIncidenceDeg'), min: 0, max: 90 },
+    minViews: { ...R.minViews, label: f('minViews'), when: !settings.value.auto },
+    depthTolPct: { ...R.depthTolPct, label: f('depthTolPct') },
+    maxCost: { ...R.maxCost, label: f('maxCost'), when: !settings.value.auto },
+    step: { ...R.step, label: f('step', 'short') },
+    minTriAngleDeg: { ...R.minTriAngleDeg, label: f('minTriAngleDeg') },
+    maxIncidenceDeg: { ...R.maxIncidenceDeg, label: f('maxIncidenceDeg') },
   }),
 )
 const runReason = computed(() =>
@@ -112,13 +116,11 @@ provideStepLayout('dense-cloud')
             }}</FieldHelp>
           </template>
           <input
+            v-bind="inputRange(R.step)"
             id="step"
             v-model.number="settings.step"
             :aria-invalid="numbers.bad.step"
             type="number"
-            min="1"
-            max="8"
-            step="1"
             class="field-input"
           />
         </SettingsField>
@@ -154,13 +156,11 @@ provideStepLayout('dense-cloud')
             ></template
           >
           <input
+            v-bind="inputRange(R.minViews)"
             id="minViews"
             v-model.number="settings.minViews"
             :aria-invalid="numbers.bad.minViews"
             type="number"
-            min="1"
-            max="8"
-            step="1"
             class="field-input"
           />
         </SettingsField>
@@ -176,13 +176,11 @@ provideStepLayout('dense-cloud')
             ></template
           >
           <input
+            v-bind="inputRange(R.depthTolPct)"
             id="depthTol"
             v-model.number="settings.depthTolPct"
             :aria-invalid="numbers.bad.depthTolPct"
             type="number"
-            min="0.1"
-            max="10"
-            step="0.1"
             class="field-input"
           />
         </SettingsField>
@@ -198,13 +196,11 @@ provideStepLayout('dense-cloud')
             ></template
           >
           <input
+            v-bind="inputRange(R.maxCost)"
             id="maxCost"
             v-model.number="settings.maxCost"
             :aria-invalid="numbers.bad.maxCost"
             type="number"
-            min="0.1"
-            max="2"
-            step="0.1"
             class="field-input"
           />
         </SettingsField>
@@ -235,13 +231,11 @@ provideStepLayout('dense-cloud')
             ></template
           >
           <input
+            v-bind="inputRange(R.minTriAngleDeg)"
             id="minTriAngle"
             v-model.number="settings.minTriAngleDeg"
             :aria-invalid="numbers.bad.minTriAngleDeg"
             type="number"
-            min="0"
-            max="20"
-            step="0.5"
             class="field-input"
           />
         </SettingsField>
@@ -257,13 +251,11 @@ provideStepLayout('dense-cloud')
             ></template
           >
           <input
+            v-bind="inputRange(R.maxIncidenceDeg)"
             id="maxIncidence"
             v-model.number="settings.maxIncidenceDeg"
             :aria-invalid="numbers.bad.maxIncidenceDeg"
             type="number"
-            min="0"
-            max="90"
-            step="5"
             class="field-input"
           />
         </SettingsField>

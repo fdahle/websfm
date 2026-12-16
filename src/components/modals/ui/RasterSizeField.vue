@@ -12,6 +12,7 @@ import WarnBox from './WarnBox.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { formatBytes } from '../../../core/formatBytes.js'
 import { MAX_RASTER_SIDE } from '../../../core/products/rasterSize.js'
+import { RASTER_SIZE_RANGES as R, inputRange } from '../../../core/settingRanges.js'
 import { msg } from '../../../core/i18n/index.js'
 import { t, tx } from '../../../composables/useI18n.js'
 
@@ -79,10 +80,9 @@ const warning = computed(() => {
     <input
       :id="`${id}-gsd`"
       v-model.number="gsd"
+      v-bind="inputRange(R.gsd)"
       :aria-invalid="invalid.gsd"
       type="number"
-      min="0"
-      step="0.01"
       class="field-input"
     />
   </SettingsField>
@@ -95,10 +95,9 @@ const warning = computed(() => {
     <input
       :id="`${id}-longside`"
       v-model.number="longSide"
+      v-bind="inputRange(R.longSide)"
       :aria-invalid="invalid.longSide"
       type="number"
-      min="0"
-      step="1"
       class="field-input"
     />
   </SettingsField>

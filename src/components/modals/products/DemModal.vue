@@ -1,4 +1,5 @@
 <script setup>
+import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import { linearCrsUnit } from '../../../core/crs.js'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
@@ -23,6 +24,9 @@ import { t, tx } from '../../../composables/useI18n.js'
 import I18nText from '../../I18nText.vue'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 import { demRunSettings } from '../../../core/runSettings.js'
+
+// The ranges of this step's number settings, shared with `run` (core/settingRanges.js).
+const R = blockRanges('gen-dem')
 
 // Build DEM (Digital Surface Model). Rasterises the point cloud into a height
 // grid in the chosen frame. Defaults are the single source of truth in
@@ -98,13 +102,11 @@ const { memBudgetBytes } = useComputeSettings()
 // own min/max/step). GSD 0 is auto; blank is not — it would read as 0 silently.
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    gsd: { label: { key: 'raster.gsd' }, min: 0, when: settings.value.sizeBy !== 'px' },
-    longSide: { label: { key: 'raster.longSide' }, min: 0, integer: true, when: settings.value.sizeBy === 'px' },
+    gsd: { ...R.gsd, label: { key: 'raster.gsd' }, when: settings.value.sizeBy !== 'px' },
+    longSide: { ...R.longSide, label: { key: 'raster.longSide' }, when: settings.value.sizeBy === 'px' },
     fillRadius: {
+      ...R.fillRadius,
       label: { key: 'raster.dem.field.fillRadius.label' },
-      min: 1,
-      max: 32,
-      integer: true,
       when: settings.value.fillMethod !== 'none',
     },
   }),
@@ -346,13 +348,11 @@ provideStepLayout('dem')
             ></template
           >
           <input
+            v-bind="inputRange(R.fillRadius)"
             id="dem-fill"
             v-model.number="settings.fillRadius"
             :aria-invalid="numbers.bad.fillRadius"
             type="number"
-            min="1"
-            max="32"
-            step="1"
             class="field-input"
           />
         </SettingsField>

@@ -1,4 +1,5 @@
 <script setup>
+import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import { computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'
@@ -21,6 +22,9 @@ import { withShorts } from '../../../core/stepEffects/format.js'
 import { textureRunSettings } from '../../../core/runSettings.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import { t } from '../../../composables/useI18n.js'
+
+// The ranges of this step's number settings, shared with `run` (core/settingRanges.js).
+const R = blockRanges('texture-mesh')
 
 // Texture Mesh (Tools ▸ Mesh ▾): a photo texture from the registered cameras
 // (core/products/texture/, dev/planning/plan-texture.md). Non-destructive: adds a NEW
@@ -50,8 +54,8 @@ const PAGE_SIZES = [2048, 4096, 8192]
 // The numbers as their inputs allow them (a blank Seam penalty reached the run as '').
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    smoothness: { label: { key: 'textureMesh.field.smoothness' }, min: 0, max: 5 },
-    maxPages: { label: { key: 'textureMesh.field.maxPages' }, min: 1, max: 64, integer: true },
+    smoothness: { ...R.smoothness, label: { key: 'textureMesh.field.smoothness' } },
+    maxPages: { ...R.maxPages, label: { key: 'textureMesh.field.maxPages' } },
   }),
 )
 // Why Texture is greyed out.
@@ -170,13 +174,11 @@ provideStepLayout('texture-mesh')
               ></template
             >
             <input
+              v-bind="inputRange(R.smoothness)"
               id="tex-smooth"
               v-model.number="settings.smoothness"
               :aria-invalid="numbers.bad.smoothness"
               type="number"
-              min="0"
-              max="5"
-              step="0.1"
               class="field-input"
             />
           </SettingsField>
@@ -216,13 +218,11 @@ provideStepLayout('texture-mesh')
               ></template
             >
             <input
+              v-bind="inputRange(R.maxPages)"
               id="tex-pages"
               v-model.number="settings.maxPages"
               :aria-invalid="numbers.bad.maxPages"
               type="number"
-              min="1"
-              max="64"
-              step="1"
               class="field-input"
             />
           </SettingsField>

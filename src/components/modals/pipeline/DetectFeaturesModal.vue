@@ -1,4 +1,5 @@
 <script setup>
+import { blockRanges, inputRange, settingRange } from '../../../core/settingRanges.js'
 import { ref, computed, watch } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsField from '../ui/SettingsField.vue'
@@ -35,6 +36,11 @@ import { msg } from '../../../core/i18n/msg.js'
 import { detectFeaturesEffects, detectFeaturesShorts } from '../../../core/stepEffects/detectFeatures.js'
 import { withShorts } from '../../../core/stepEffects/format.js'
 import I18nText from '../../I18nText.vue'
+
+// The ranges of this step's number settings, shared with `run` (core/settingRanges.js).
+const R = blockRanges('detect-features')
+// A learned detector's keypoint cap: LightGlue's attention budget wants more than SIFT's.
+const learnedKeypoints = settingRange('detect-features', 'maxKeypoints', 'learned')
 
 const props = defineProps({
   // Current image list — used to warn when Append mode would leave a mix of
@@ -239,16 +245,13 @@ const numbers = computed(() => {
   const s = activeSettings.value
   return checkNumberFields(s, {
     maxDim: {
+      ...R.maxDim,
       label: f('maxDim', appliedDimMode.value === 'auto' ? 'minLabel' : 'label'),
-      min: 100,
-      integer: true,
     },
-    tileSize: { label: f('tileSize'), min: 256, max: 4096, integer: true, when: s.tiling === 'manual' },
-    overlap: { label: f('overlap'), min: 0, max: 512, integer: true, when: s.tiling !== 'off' },
-    contrastThreshold: { label: f('contrastThreshold'), min: 0.001, max: 0.5, when: !isLearned.value },
-    maxKeypoints: isLearned.value
-      ? { label: f('maxKeypoints'), min: 128, integer: true }
-      : { label: f('maxKeypoints'), min: 100, integer: true },
+    tileSize: { ...R.tileSize, label: f('tileSize'), when: s.tiling === 'manual' },
+    overlap: { ...R.overlap, label: f('overlap'), when: s.tiling !== 'off' },
+    contrastThreshold: { ...R.contrastThreshold, label: f('contrastThreshold'), when: !isLearned.value },
+    maxKeypoints: { ...(isLearned.value ? learnedKeypoints : R.maxKeypoints), label: f('maxKeypoints') },
   })
 })
 
@@ -567,12 +570,11 @@ provideStepLayout('detect-features')
             ></template
           >
           <input
+            v-bind="inputRange(R.maxDim)"
             id="maxDim"
             v-model.number="activeSettings.maxDim"
             :aria-invalid="numbers.bad.maxDim"
             type="number"
-            min="100"
-            step="100"
             class="field-input"
           />
         </SettingsField>
@@ -641,13 +643,11 @@ provideStepLayout('detect-features')
             ></template
           >
           <input
+            v-bind="inputRange(R.tileSize)"
             id="tileSize"
             v-model.number="activeSettings.tileSize"
             :aria-invalid="numbers.bad.tileSize"
             type="number"
-            min="256"
-            max="4096"
-            step="64"
             class="field-input"
           />
         </SettingsField>
@@ -662,13 +662,11 @@ provideStepLayout('detect-features')
             ></template
           >
           <input
+            v-bind="inputRange(R.overlap)"
             id="overlap"
             v-model.number="activeSettings.overlap"
             :aria-invalid="numbers.bad.overlap"
             type="number"
-            min="0"
-            max="512"
-            step="16"
             class="field-input"
           />
         </SettingsField>
@@ -692,13 +690,11 @@ provideStepLayout('detect-features')
             >
           </template>
           <input
+            v-bind="inputRange(R.contrastThreshold)"
             id="contrast"
             v-model.number="siftSettings.contrastThreshold"
             :aria-invalid="numbers.bad.contrastThreshold"
             type="number"
-            min="0.001"
-            max="0.5"
-            step="0.0001"
             class="field-input"
           />
         </SettingsField>
@@ -730,10 +726,9 @@ provideStepLayout('detect-features')
           <input
             id="maxKp"
             v-model.number="siftSettings.maxKeypoints"
+            v-bind="inputRange(R.maxKeypoints)"
             :aria-invalid="numbers.bad.maxKeypoints"
             type="number"
-            min="100"
-            step="100"
             class="field-input"
           />
         </SettingsField>
@@ -750,10 +745,9 @@ provideStepLayout('detect-features')
           <input
             id="sp-maxKp"
             v-model.number="lp.maxKeypoints"
+            v-bind="inputRange(learnedKeypoints)"
             :aria-invalid="numbers.bad.maxKeypoints"
             type="number"
-            min="128"
-            step="128"
             class="field-input"
           />
         </SettingsField>

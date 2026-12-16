@@ -446,6 +446,7 @@ export default {
     notNumber: '{block}: {field} must be a number',
     min: '{block}: {field} must be at least {min, number}',
     max: '{block}: {field} must be at most {max, number}',
+    integer: '{block}: {field} must be a whole number',
     badName: '{block}: “{name}” is not a usable name (letters, digits, - and _; not “end”)',
     dupName: '{block}: another block is already named “{name}”',
     chooseTarget: '{block}: choose where “{field}” goes',

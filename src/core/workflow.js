@@ -40,6 +40,7 @@ import { msg } from './i18n/msg.js'
 // Only to tell which fields a block words its own way (fieldRef below): the keys, never
 // the English text; the English catalogue is the one every language's keys follow.
 import WORKFLOW_BUILDER_EN from './i18n/en/workflowBuilder.js'
+import { settingRange, rangeProblem } from './settingRanges.js'
 // The English labels of the advanced fields: the dialog's own (the console and the operation
 // registry stay in English; the builder's messages translate by `labelKey`).
 import DETECT_FEATURES_EN from './i18n/en/detectFeatures.js'
@@ -91,6 +92,14 @@ function advancedField(field, labelKey) {
 // `fields` are the block's form in the builder; `advanced` the rest of its dialog's settings
 // (the fields under Show advanced settings), typed the same way so `run`, the operation
 // registry and the recipe check every setting the dialog has, not only the form's.
+// A number field's range is its dialog's (core/settingRanges.js): min, max, whole numbers,
+// an `off` value. The fields below never write one of their own.
+function ranged(id, field) {
+  if (field.type !== 'number') return field
+  const { min, max, integer, off } = settingRange(id, field.key)
+  const range = Object.entries({ min, max, integer, off }).filter(([, v]) => v != null)
+  return { ...field, ...Object.fromEntries(range) }
+}
 const automated = (id, label, category, needs, produces, settings = {}, fields = [], advanced = []) => ({
   id,
   label,
@@ -98,8 +107,8 @@ const automated = (id, label, category, needs, produces, settings = {}, fields =
   needs,
   produces,
   settings,
-  fields,
-  advanced,
+  fields: fields.map((f) => ranged(id, f)),
+  advanced: advanced.map((f) => ranged(id, f)),
   automated: true,
 })
 const interactive = (id, label, category, needs = [], opts = {}) => ({
@@ -122,8 +131,10 @@ const tool = (id, label, category, kind, mode, settings, fields) => ({
   tool: { kind, mode },
 })
 // Control blocks steer the run instead of computing anything (Quality Gate, Go to).
+// Their fields are no dialog's, so they take no range from core/settingRanges.js.
 const control = (id, label, settings, fields) => ({
-  ...automated(id, label, 'Control', [], [], settings, fields),
+  ...automated(id, label, 'Control', [], [], settings),
+  fields,
   control: true,
 })
 
@@ -148,17 +159,17 @@ export const WORKFLOW_BLOCKS = [
     [
       { key: 'detector', label: 'Detector', type: 'select', options: DETECTOR_IDS },
       { key: 'preset', label: 'Preset', type: 'select', options: PRESETS },
-      { key: 'maxDim', label: 'Maximum dimension', type: 'number', min: 256 },
-      { key: 'maxKeypoints', label: 'Maximum keypoints', type: 'number', min: 100 },
+      { key: 'maxDim', label: 'Maximum dimension', type: 'number' },
+      { key: 'maxKeypoints', label: 'Maximum keypoints', type: 'number' },
       { key: 'overwrite', label: 'Replace existing keypoints', type: 'boolean' },
     ],
     [
       { key: 'maxDimMode', type: 'select', options: ['scene', 'absolute', 'auto'] },
-      { key: 'contrastThreshold', type: 'number', min: 0.001, max: 0.5 },
+      { key: 'contrastThreshold', type: 'number' },
       { key: 'faintRetry', type: 'boolean' },
       { key: 'tiling', type: 'select', options: ['off', 'auto', 'manual'] },
-      { key: 'tileSize', type: 'number', min: 256, max: 4096 },
-      { key: 'overlap', type: 'number', min: 0, max: 512 },
+      { key: 'tileSize', type: 'number' },
+      { key: 'overlap', type: 'number' },
     ].map((f) => advancedField(f, `detectFeatures.field.${f.key}.label`)),
   ),
   automated(
@@ -177,31 +188,31 @@ export const WORKFLOW_BLOCKS = [
       },
       { key: 'matcher', label: 'Matcher', type: 'select', options: ['bruteforce', 'lightglue'] },
       { key: 'preset', label: 'Preset', type: 'select', options: PRESETS },
-      { key: 'sequentialOverlap', label: 'Sequential overlap', type: 'number', min: 1 },
-      { key: 'retrievalNeighbors', label: 'Similar images per image', type: 'number', min: 1 },
+      { key: 'sequentialOverlap', label: 'Sequential overlap', type: 'number' },
+      { key: 'retrievalNeighbors', label: 'Similar images per image', type: 'number' },
       { key: 'overwrite', label: 'Replace existing matches', type: 'boolean' },
     ],
     [
       { key: 'preselectMethod', type: 'select', options: ['position', 'footprint'] },
-      { key: 'maxNeighbors', type: 'number', min: 1, max: 50 },
-      { key: 'minOverlap', type: 'number', min: 1, max: 100 },
+      { key: 'maxNeighbors', type: 'number' },
+      { key: 'minOverlap', type: 'number' },
       { key: 'sequentialLoopClosure', type: 'boolean' },
       { key: 'sequentialRevisits', type: 'boolean' },
-      { key: 'ratioThreshold', type: 'number', min: 0.5, max: 0.95 },
+      { key: 'ratioThreshold', type: 'number' },
       { key: 'lgTiled', type: 'boolean' },
-      { key: 'lgTileBudget', type: 'number', min: 256 },
-      { key: 'lgMaxKeypoints', type: 'number', min: 0 },
+      { key: 'lgTileBudget', type: 'number' },
+      { key: 'lgMaxKeypoints', type: 'number' },
       { key: 'crossCheck', type: 'boolean' },
       { key: 'filterStationary', type: 'boolean' },
       { key: 'subsetGate', type: 'boolean' },
-      { key: 'subsetGateSize', type: 'number', min: 50, max: 1000 },
-      { key: 'subsetGateThreshold', type: 'number', min: 1, max: 100 },
+      { key: 'subsetGateSize', type: 'number' },
+      { key: 'subsetGateThreshold', type: 'number' },
       { key: 'geometricVerification', type: 'boolean' },
       { key: 'verifier', type: 'select', options: ['ransac', 'magsac'] },
-      { key: 'ransacThreshPx', type: 'number', min: 0.5, max: 8 },
-      { key: 'maxIters', type: 'number', min: 100, max: 100000 },
-      { key: 'minMatches', type: 'number', min: 4, max: 100 },
-      { key: 'minInlierRatio', type: 'number', min: 0, max: 0.9 },
+      { key: 'ransacThreshPx', type: 'number' },
+      { key: 'maxIters', type: 'number' },
+      { key: 'minMatches', type: 'number' },
+      { key: 'minInlierRatio', type: 'number' },
       { key: 'repairSplits', type: 'boolean' },
       { key: 'gapRedetect', type: 'boolean' },
       { key: 'turnSearch', type: 'boolean' },
@@ -222,12 +233,12 @@ export const WORKFLOW_BLOCKS = [
         type: 'select',
         options: ['auto', 'none', 'f', 'f,cxcy', 'f,k1', 'f,cxcy,k1,k2,k3', 'f,cxcy,k1,k2,k3,k4'],
       },
-      { key: 'baIterations', label: 'BA iterations', type: 'number', min: 1 },
+      { key: 'baIterations', label: 'BA iterations', type: 'number' },
       { key: 'atmosphericRefraction', label: 'Atmospheric refraction', type: 'select', options: ['on', 'off'] },
     ],
     [
-      { key: 'minMatchesForRegistration', type: 'number', min: 6, max: 500 },
-      { key: 'reprjThreshold', type: 'number', min: 0.5, max: 20 },
+      { key: 'minMatchesForRegistration', type: 'number' },
+      { key: 'reprjThreshold', type: 'number' },
       { key: 'rollingShutter', type: 'select', options: ['off', 'on'] },
       { key: 'cameraRig', type: 'select', options: ['on', 'off'] },
     ].map((f) => advancedField(f, SPARSE_LABEL_KEYS[f.key])),
@@ -247,23 +258,23 @@ export const WORKFLOW_BLOCKS = [
     { ...DEPTHMAP_DEFAULTS },
     [
       { key: 'quality', label: 'Quality', type: 'select', options: ['low', 'medium', 'high', 'ultra'] },
-      { key: 'maxSources', label: 'Source views', type: 'number', min: 1 },
+      { key: 'maxSources', label: 'Source views', type: 'number' },
       { key: 'geomConsistency', label: 'Geometric consistency', type: 'boolean' },
     ],
     // `auto`: blank in the dialog, decided by the run (null).
     [
-      { key: 'maxDim', type: 'number', min: 200, auto: true },
-      { key: 'bestK', type: 'number', min: 1, max: 16, auto: true },
+      { key: 'maxDim', type: 'number', auto: true },
+      { key: 'bestK', type: 'number', auto: true },
       { key: 'keepMaps', type: 'boolean' },
       { key: 'method', type: 'select', options: ['auto', 'full', 'fast'] },
-      { key: 'window', type: 'number', min: 1, max: 5 },
-      { key: 'iterations', type: 'number', min: 1, max: 8 },
+      { key: 'window', type: 'number' },
+      { key: 'iterations', type: 'number' },
       { key: 'speckleFilter', type: 'boolean' },
-      { key: 'filterRelTol', type: 'number', min: 1, max: 50 },
-      { key: 'maxGeomCost', type: 'number', min: 0.1, max: 10 },
-      { key: 'minConsistent', type: 'number', min: 0, max: 8, auto: true },
-      { key: 'minGeomAngleDeg', type: 'number', min: 0, max: 20 },
-      { key: 'minNcc', type: 'number', min: 0, max: 0.9 },
+      { key: 'filterRelTol', type: 'number' },
+      { key: 'maxGeomCost', type: 'number' },
+      { key: 'minConsistent', type: 'number', auto: true },
+      { key: 'minGeomAngleDeg', type: 'number' },
+      { key: 'minNcc', type: 'number' },
     ].map((f) =>
       advancedField(f, f.key === 'method' ? 'depthMaps.field.method.label' : `depthMaps.field.${f.key}.label`),
     ),
@@ -277,17 +288,17 @@ export const WORKFLOW_BLOCKS = [
     { ...DENSE_FUSE_DEFAULTS },
     [
       { key: 'auto', label: 'Automatic thresholds', type: 'boolean' },
-      { key: 'minViews', label: 'Minimum views', type: 'number', min: 1 },
+      { key: 'minViews', label: 'Minimum views', type: 'number' },
       { key: 'position', label: 'Point position', type: 'select', options: ['auto', 'mean', 'own'] },
       { key: 'removeIsolated', label: 'Remove isolated points', type: 'boolean' },
       { key: 'replaceMain', label: 'Replace the main dense cloud', type: 'boolean' },
     ],
     [
-      { key: 'step', type: 'number', min: 1, max: 8 },
-      { key: 'depthTolPct', type: 'number', min: 0.1, max: 10 },
-      { key: 'maxCost', type: 'number', min: 0.1, max: 2 },
-      { key: 'minTriAngleDeg', type: 'number', min: 0, max: 20 },
-      { key: 'maxIncidenceDeg', type: 'number', min: 0, max: 90 },
+      { key: 'step', type: 'number' },
+      { key: 'depthTolPct', type: 'number' },
+      { key: 'maxCost', type: 'number' },
+      { key: 'minTriAngleDeg', type: 'number' },
+      { key: 'maxIncidenceDeg', type: 'number' },
     ].map((f) => advancedField(f, `dense.field.${f.key}.label`)),
   ),
 
@@ -303,8 +314,8 @@ export const WORKFLOW_BLOCKS = [
     [
       { key: 'crs', label: 'Frame', type: 'select', options: ['auto', 'local', 'project'] },
       { key: 'sizeBy', label: 'Size by', type: 'select', options: ['gsd', 'px'] },
-      { key: 'gsd', label: 'GSD (0 = auto)', type: 'number', min: 0 },
-      { key: 'longSide', label: 'Long side px (0 = auto)', type: 'number', min: 0 },
+      { key: 'gsd', label: 'GSD (0 = auto)', type: 'number' },
+      { key: 'longSide', label: 'Long side px (0 = auto)', type: 'number' },
       { key: 'aggregate', label: 'Surface', type: 'select', options: ['median', 'max', 'mean', 'min'] },
       { key: 'replaceMain', label: 'Replace the main DEM', type: 'boolean' },
     ],
@@ -315,7 +326,7 @@ export const WORKFLOW_BLOCKS = [
       { key: 'extent', type: 'select', options: ['core', 'all'] },
       { key: 'fillHoles', type: 'boolean' },
       { key: 'fillMethod', type: 'select', options: ['idw', 'nearest', 'none'] },
-      { key: 'fillRadius', type: 'number', min: 1, max: 32 },
+      { key: 'fillRadius', type: 'number' },
     ].map((f) => advancedField(f, `raster.dem.field.${f.key}.label`)),
   ),
   automated(
@@ -329,8 +340,8 @@ export const WORKFLOW_BLOCKS = [
       { key: 'surface', label: 'Surface', type: 'select', options: ['dem', 'mesh', 'plane'] },
       { key: 'crs', label: 'Frame (mesh or plane surface)', type: 'select', options: ['auto', 'local', 'project'] },
       { key: 'sizeBy', label: 'Size by', type: 'select', options: ['gsd', 'px'] },
-      { key: 'gsd', label: 'GSD (0 = auto)', type: 'number', min: 0 },
-      { key: 'longSide', label: 'Long side px (0 = auto)', type: 'number', min: 0 },
+      { key: 'gsd', label: 'GSD (0 = auto)', type: 'number' },
+      { key: 'longSide', label: 'Long side px (0 = auto)', type: 'number' },
       { key: 'blend', label: 'Blending', type: 'select', options: ['mosaic', 'best', 'average'] },
       { key: 'seamline', label: 'Seamlines', type: 'select', options: ['graphcut', 'nadir'] },
       { key: 'seamBlend', label: 'Seam blending', type: 'select', options: ['multiband', 'feather'] },
@@ -338,12 +349,12 @@ export const WORKFLOW_BLOCKS = [
     ],
     [
       { key: 'extent', type: 'select', options: ['core', 'all'] },
-      { key: 'depthTolRel', type: 'number', min: 0.5, max: 10 },
-      { key: 'maxCost', type: 'number', min: 0, max: 2 },
+      { key: 'depthTolRel', type: 'number' },
+      { key: 'maxCost', type: 'number' },
       { key: 'colourBalance', type: 'boolean' },
-      { key: 'seamWidth', type: 'number', min: 0, max: 5 },
+      { key: 'seamWidth', type: 'number' },
       { key: 'fillMethod', type: 'select', options: ['idw', 'nearest', 'none'] },
-      { key: 'fillRadius', type: 'number', min: 1, max: 16 },
+      { key: 'fillRadius', type: 'number' },
     ].map((f) => advancedField(f, `raster.ortho.field.${f.key}.label`)),
   ),
   automated(
@@ -355,8 +366,8 @@ export const WORKFLOW_BLOCKS = [
     { preset: 'medium', ...MESH_DEFAULTS },
     [
       { key: 'preset', label: 'Preset', type: 'select', options: PRESETS },
-      { key: 'depth', label: 'Octree depth (0 = auto)', type: 'number', min: 0, max: 12 },
-      { key: 'maxTriangles', label: 'Triangle limit (auto depth)', type: 'number', min: 10000 },
+      { key: 'depth', label: 'Octree depth (0 = auto)', type: 'number' },
+      { key: 'maxTriangles', label: 'Triangle limit (auto depth)', type: 'number' },
       { key: 'trim', label: 'Surface trimming', type: 'select', options: ['off', 'gentle', 'strong'] },
       { key: 'fillHoles', label: 'Fill small holes', type: 'boolean' },
       { key: 'removeFloaters', label: 'Remove floating pieces', type: 'boolean' },
@@ -366,11 +377,11 @@ export const WORKFLOW_BLOCKS = [
       { key: 'replaceMain', label: 'Replace the main mesh', type: 'boolean' },
     ],
     [
-      { key: 'leafSpacings', type: 'number', min: 1, max: 64 },
-      { key: 'screening', type: 'number', min: 0, max: 16 },
+      { key: 'leafSpacings', type: 'number' },
+      { key: 'screening', type: 'number' },
       { key: 'tiles', type: 'select', options: ['auto', 'off'] },
-      { key: 'distanceTrim', type: 'number', min: 0, max: 32 },
-      { key: 'minPiecePct', type: 'number', min: 0, max: 50 },
+      { key: 'distanceTrim', type: 'number' },
+      { key: 'minPiecePct', type: 'number' },
       { key: 'colorize', type: 'boolean' },
     ].map((f) => advancedField(f, `mesh.field.${f.key}.label`)),
   ),
@@ -385,15 +396,15 @@ export const WORKFLOW_BLOCKS = [
     ['texturedMesh'],
     { decimateTo: 0, ...TEXTURE_DEFAULTS },
     [
-      { key: 'decimateTo', label: 'Decimate to (triangles, 0 = off)', type: 'number', min: 0 },
+      { key: 'decimateTo', label: 'Decimate to (triangles, 0 = off)', type: 'number' },
       { key: 'maxScale', label: 'Texture resolution', type: 'select', options: [1, 0.5, 0.25] },
       { key: 'pageSize', label: 'Page size', type: 'select', options: [2048, 4096, 8192] },
-      { key: 'maxPages', label: 'Maximum pages', type: 'number', min: 1 },
+      { key: 'maxPages', label: 'Maximum pages', type: 'number' },
       { key: 'levelColours', label: 'Level colours', type: 'boolean' },
       { key: 'unseen', label: 'Faces no photo sees', type: 'select', options: ['colour', 'remove'] },
     ],
     [
-      { key: 'smoothness', type: 'number', min: 0, max: 5 },
+      { key: 'smoothness', type: 'number' },
       { key: 'useMasks', type: 'boolean' },
       { key: 'photoConsistency', type: 'boolean' },
     ].map((f) => advancedField(f, `textureMesh.field.${f.key}`)),
@@ -424,23 +435,23 @@ export const WORKFLOW_BLOCKS = [
         type: 'multi',
         options: ['range', 'voxel', 'isolated', 'sor'],
       },
-      { key: 'sorK', label: 'Outliers: neighbours', type: 'number', min: 2 },
-      { key: 'sorStdRatio', label: 'Outliers: σ ratio', type: 'number', min: 0 },
-      { key: 'voxelCell', label: 'Voxel size (0 = auto)', type: 'number', min: 0 },
-      { key: 'isolatedCell', label: 'Isolated: cell (0 = auto)', type: 'number', min: 0 },
+      { key: 'sorK', label: 'Outliers: neighbours', type: 'number' },
+      { key: 'sorStdRatio', label: 'Outliers: σ ratio', type: 'number' },
+      { key: 'voxelCell', label: 'Voxel size (0 = auto)', type: 'number' },
+      { key: 'isolatedCell', label: 'Isolated: cell (0 = auto)', type: 'number' },
       { key: 'zMin', label: 'Range: minimum Z', type: 'number' },
       { key: 'zMax', label: 'Range: maximum Z', type: 'number' },
     ],
   ),
   tool('estimate-normals', 'Estimate Normals', 'Post-processing', 'cloud', 'normals', { ...NORMALS_DEFAULTS }, [
-    { key: 'k', label: 'Neighbours', type: 'number', min: 3 },
+    { key: 'k', label: 'Neighbours', type: 'number' },
     { key: 'orient', label: 'Orient', type: 'select', options: ['auto', 'cameras', 'up', 'existing'] },
   ]),
   tool('align-icp', 'Align to Reference (ICP)', 'Post-processing', 'cloud', 'icp', { reference: '', ...ICP_DEFAULTS }, [
     { key: 'reference', label: 'Reference (cloud or mesh name)', type: 'text' },
-    { key: 'maxIterations', label: 'Iterations', type: 'number', min: 1, max: 200 },
-    { key: 'maxDistance', label: 'Search radius (0 = auto)', type: 'number', min: 0 },
-    { key: 'sampleCount', label: 'Sample points', type: 'number', min: 1000 },
+    { key: 'maxIterations', label: 'Iterations', type: 'number' },
+    { key: 'maxDistance', label: 'Search radius (0 = auto)', type: 'number' },
+    { key: 'sampleCount', label: 'Sample points', type: 'number' },
     { key: 'pointToPlane', label: 'Point-to-plane', type: 'boolean' },
     { key: 'estimateScale', label: 'Estimate scale', type: 'boolean' },
   ]),
@@ -454,17 +465,17 @@ export const WORKFLOW_BLOCKS = [
     'classify-ground',
     { ...GROUND_DEFAULTS, ...CLASSIFY_DEFAULTS },
     [
-      { key: 'clothResolution', label: 'Cloth resolution (m)', type: 'number', min: 0.05 },
+      { key: 'clothResolution', label: 'Cloth resolution (m)', type: 'number' },
       { key: 'rigidness', label: 'Terrain (1 steep, 2 rolling, 3 flat)', type: 'select', options: [1, 2, 3] },
-      { key: 'classThreshold', label: 'Ground distance (m)', type: 'number', min: 0.01 },
+      { key: 'classThreshold', label: 'Ground distance (m)', type: 'number' },
       { key: 'slopeSmoothing', label: 'Slope smoothing', type: 'boolean' },
       { key: 'extent', label: 'Extent', type: 'select', options: ['core', 'all'] },
       { key: 'vegetation', label: 'Vegetation', type: 'boolean' },
-      { key: 'lowVegetationMax', label: 'Low vegetation up to (m)', type: 'number', min: 0.1, max: 50 },
-      { key: 'mediumVegetationMax', label: 'Medium vegetation up to (m)', type: 'number', min: 0.2, max: 100 },
+      { key: 'lowVegetationMax', label: 'Low vegetation up to (m)', type: 'number' },
+      { key: 'mediumVegetationMax', label: 'Medium vegetation up to (m)', type: 'number' },
       { key: 'buildings', label: 'Buildings', type: 'boolean' },
-      { key: 'minBuildingHeight', label: 'Smallest building: height (m)', type: 'number', min: 0 },
-      { key: 'minBuildingArea', label: 'Smallest building: area (m²)', type: 'number', min: 0 },
+      { key: 'minBuildingHeight', label: 'Smallest building: height (m)', type: 'number' },
+      { key: 'minBuildingArea', label: 'Smallest building: area (m²)', type: 'number' },
     ],
   ),
   // Section: the slice is a side product, so the next block keeps the cloud it was cut
@@ -481,7 +492,7 @@ export const WORKFLOW_BLOCKS = [
       { key: 'ay', label: 'Start A: N or Y', type: 'number' },
       { key: 'bx', label: 'End B: E or X', type: 'number' },
       { key: 'by', label: 'End B: N or Y', type: 'number' },
-      { key: 'thickness', label: 'Slice thickness (0 = auto)', type: 'number', min: 0 },
+      { key: 'thickness', label: 'Slice thickness (0 = auto)', type: 'number' },
       { key: 'extend', label: 'Extend past the ends', type: 'boolean' },
       { key: 'download', label: 'Profile download', type: 'select', options: ['none', 'csv', 'dxf'] },
     ],
@@ -492,21 +503,21 @@ export const WORKFLOW_BLOCKS = [
   // Tools ▸ Mesh ▾.
   tool('clean-mesh', 'Clean Mesh', 'Mesh tools', 'mesh', 'mesh-clean', { ...CLEAN_MESH_DEFAULTS }, [
     { key: 'methods', label: 'Steps', type: 'multi', options: ['weld', 'components', 'longEdges', 'holes', 'compact'] },
-    { key: 'minFraction', label: 'Smallest piece (share of largest)', type: 'number', min: 0, max: 1 },
-    { key: 'minTriangles', label: 'Smallest piece (triangles)', type: 'number', min: 0 },
-    { key: 'maxEdgeFactor', label: 'Long edge (× median)', type: 'number', min: 1 },
-    { key: 'maxHoleEdges', label: 'Largest hole (edges, 0 = all)', type: 'number', min: 0 },
+    { key: 'minFraction', label: 'Smallest piece (share of largest)', type: 'number' },
+    { key: 'minTriangles', label: 'Smallest piece (triangles)', type: 'number' },
+    { key: 'maxEdgeFactor', label: 'Long edge (× median)', type: 'number' },
+    { key: 'maxHoleEdges', label: 'Largest hole (edges, 0 = all)', type: 'number' },
   ]),
   tool('smooth-mesh', 'Smooth Mesh', 'Mesh tools', 'mesh', 'mesh-smooth', { ...SMOOTH_MESH_DEFAULTS }, [
-    { key: 'iterations', label: 'Iterations', type: 'number', min: 1 },
-    { key: 'lambda', label: 'λ (smooth)', type: 'number', min: 0 },
-    { key: 'mu', label: 'μ (inflate)', type: 'number', max: 0 },
+    { key: 'iterations', label: 'Iterations', type: 'number' },
+    { key: 'lambda', label: 'λ (smooth)', type: 'number' },
+    { key: 'mu', label: 'μ (inflate)', type: 'number' },
     { key: 'fixBoundary', label: 'Keep the boundary fixed', type: 'boolean' },
   ]),
   tool('decimate-mesh', 'Decimate Mesh', 'Mesh tools', 'mesh', 'mesh-decimate', { ...DECIMATE_MESH_DEFAULTS }, [
     { key: 'targetMode', label: 'Reduce to', type: 'select', options: ['ratio', 'count'] },
-    { key: 'targetRatio', label: 'Share of triangles', type: 'number', min: 0, max: 1 },
-    { key: 'targetTriangles', label: 'Triangle count', type: 'number', min: 4 },
+    { key: 'targetRatio', label: 'Share of triangles', type: 'number' },
+    { key: 'targetTriangles', label: 'Triangle count', type: 'number' },
     { key: 'preserveBoundary', label: 'Preserve the boundary', type: 'boolean' },
   ]),
 
@@ -783,8 +794,10 @@ export function workflowPreflight(workflow, initial = {}, { fromIndex = 0, onlyI
       if (v === '' || v == null) {
         if (spec.settings[f.key] != null) check('error', b.id, 'blank', b, { field })
       } else if (typeof v !== 'number' || !Number.isFinite(v)) check('error', b.id, 'notNumber', b, { field })
-      else if (f.min != null && v < f.min) check('error', b.id, 'min', b, { field, min: f.min })
-      else if (f.max != null && v > f.max) check('error', b.id, 'max', b, { field, max: f.max })
+      else {
+        const p = rangeProblem(f, v)
+        if (p) check('error', b.id, p.code, b, { field, ...p })
+      }
     }
   })
 

@@ -422,6 +422,7 @@ export default {
     notNumber: '{block}: {field} muss eine Zahl sein',
     min: '{block}: {field} muss mindestens {min, number} sein',
     max: '{block}: {field} darf höchstens {max, number} sein',
+    integer: '{block}: {field} muss eine ganze Zahl sein',
     badName: '{block}: „{name}“ ist kein gültiger Name (Buchstaben, Ziffern, - und _; nicht „end“)',
     dupName: '{block}: Ein anderer Block heißt bereits „{name}“',
     chooseTarget: '{block}: Wählen Sie das Ziel für „{field}“',

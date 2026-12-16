@@ -7,6 +7,7 @@
 //   run dense minViews=3 removeIsolated=false mesh preset=high
 
 import { WORKFLOW_BLOCKS, settingFields } from '../workflow.js'
+import { rangeProblem } from '../settingRanges.js'
 
 // The word typed for a block, beyond its id: the short names people use.
 const STAGE_WORDS = {
@@ -43,6 +44,8 @@ export const RUN_STAGE_NAMES = RUN_BLOCKS.map((b) => STAGE_WORDS[b.id]?.[0] ?? b
 const BY_ID = new Map(RUN_BLOCKS.map((b) => [b.id, b]))
 
 const BOOLEAN = { true: true, on: true, yes: true, false: false, off: false, no: false }
+// A number field's value that turns its step off, as `help run` and an error say it.
+const offText = (f) => (f.off != null ? ` (or ${f.off}: off)` : '')
 
 // A typed value for one of a block's fields → { value } | { error }. Also how the
 // assistant's suggested settings are read (core/assistant/suggestions.js).
@@ -57,8 +60,10 @@ export function readFieldValue(field, raw) {
     if (field.auto && /^auto$/i.test(r)) return { value: null }
     const v = Number(r)
     if (r === '' || !Number.isFinite(v)) return { error: `${field.key} is a number${field.auto ? ' or auto' : ''}` }
-    if (field.min != null && v < field.min) return { error: `${field.key} is at least ${field.min}` }
-    if (field.max != null && v > field.max) return { error: `${field.key} is at most ${field.max}` }
+    const p = rangeProblem(field, v)
+    if (p?.code === 'integer') return { error: `${field.key} is a whole number` }
+    if (p?.code === 'min') return { error: `${field.key} is at least ${p.min}${offText(field)}` }
+    if (p?.code === 'max') return { error: `${field.key} is at most ${p.max}` }
     return { value: v }
   }
   if (field.type === 'select') {
@@ -126,7 +131,7 @@ export function runStageHelp(word) {
           : f.type === 'multi'
             ? `${f.options.join(',')} (a comma list)`
             : f.type === 'number'
-              ? `number${f.min != null ? ` ≥ ${f.min}` : ''}${f.max != null ? ` ≤ ${f.max}` : ''}${f.auto ? ' or auto' : ''}`
+              ? `${f.integer ? 'whole number' : 'number'}${f.min != null ? ` ≥ ${f.min}` : ''}${f.max != null ? ` ≤ ${f.max}` : ''}${offText(f)}${f.auto ? ' or auto' : ''}`
               : 'text'
     const def = block.settings[f.key]
     return `  ${f.key} = ${values}   (${f.label}; default ${def === null && f.auto ? 'auto' : JSON.stringify(def)})`

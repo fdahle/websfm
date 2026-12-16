@@ -1,4 +1,5 @@
 <script setup>
+import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import { computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'
@@ -21,6 +22,9 @@ import { cloudUnits } from '../../../core/products/cloudUnits.js'
 import { anyCloudBounds, isStreamed } from '../../../core/lod/streamed.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import { t } from '../../../composables/useI18n.js'
+
+// The ranges of this step's number settings, shared with `run` (core/settingRanges.js).
+const R = blockRanges('classify-ground')
 
 // Classify Points (Tools ▸ Point Cloud ▾ ▸ Attributes) — labels every point of a
 // dense cloud ground / above ground / low noise with a cloth simulation
@@ -62,30 +66,28 @@ const { memBudgetBytes } = useComputeSettings()
 const colour = computed(() => !!source.value?.col || !!source.value?.lod?.layout?.colour)
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    clothResolution: { label: { key: 'classifyGround.field.clothResolution.label' }, min: 0.05, max: 50 },
-    classThreshold: { label: { key: 'classifyGround.field.classThreshold.label' }, min: 0.01, max: 10 },
+    clothResolution: { ...R.clothResolution, label: { key: 'classifyGround.field.clothResolution.label' } },
+    classThreshold: { ...R.classThreshold, label: { key: 'classifyGround.field.classThreshold.label' } },
     minBuildingHeight: {
+      ...R.minBuildingHeight,
       label: { key: 'classifyGround.field.minBuildingHeight.label' },
-      min: 0.5,
-      max: 100,
       when: settings.value.buildings,
     },
     minBuildingArea: {
+      ...R.minBuildingArea,
       label: { key: 'classifyGround.field.minBuildingArea.label' },
-      min: 1,
-      max: 10000,
       when: settings.value.buildings,
     },
     lowVegetationMax: {
+      ...R.lowVegetationMax,
       label: { key: 'classifyGround.field.lowVegetationMax.label' },
-      min: 0.1,
-      max: 50,
       when: settings.value.vegetation,
     },
     mediumVegetationMax: {
+      ...R.mediumVegetationMax,
       label: { key: 'classifyGround.field.mediumVegetationMax.label' },
-      min: Math.max(0.2, settings.value.lowVegetationMax || 0),
-      max: 100,
+      // Above the low vegetation as well: the dialog's own bound, over the table's.
+      min: Math.max(R.mediumVegetationMax.min, settings.value.lowVegetationMax || 0),
       when: settings.value.vegetation,
     },
   }),
@@ -207,13 +209,11 @@ provideStepLayout('classify-ground')
               >
             </template>
             <input
+              v-bind="inputRange(R.clothResolution)"
               id="gnd-res"
               v-model.number="settings.clothResolution"
               :aria-invalid="numbers.bad.clothResolution"
               type="number"
-              min="0.05"
-              max="50"
-              step="0.5"
               class="field-input"
             />
           </SettingsField>
@@ -253,13 +253,11 @@ provideStepLayout('classify-ground')
               >
             </template>
             <input
+              v-bind="inputRange(R.classThreshold)"
               id="gnd-thr"
               v-model.number="settings.classThreshold"
               :aria-invalid="numbers.bad.classThreshold"
               type="number"
-              min="0.01"
-              max="10"
-              step="0.1"
               class="field-input"
             />
           </SettingsField>
@@ -312,13 +310,11 @@ provideStepLayout('classify-ground')
                 >
               </template>
               <input
+                v-bind="inputRange(R.minBuildingHeight)"
                 id="cls-bh"
                 v-model.number="settings.minBuildingHeight"
                 :aria-invalid="numbers.bad.minBuildingHeight"
                 type="number"
-                min="0.5"
-                max="100"
-                step="0.5"
                 class="field-input"
               />
             </SettingsField>
@@ -333,13 +329,11 @@ provideStepLayout('classify-ground')
                 >
               </template>
               <input
+                v-bind="inputRange(R.minBuildingArea)"
                 id="cls-ba"
                 v-model.number="settings.minBuildingArea"
                 :aria-invalid="numbers.bad.minBuildingArea"
                 type="number"
-                min="1"
-                max="10000"
-                step="5"
                 class="field-input"
               />
             </SettingsField>
@@ -381,13 +375,11 @@ provideStepLayout('classify-ground')
                 >
               </template>
               <input
+                v-bind="inputRange(R.lowVegetationMax)"
                 id="cls-low"
                 v-model.number="settings.lowVegetationMax"
                 :aria-invalid="numbers.bad.lowVegetationMax"
                 type="number"
-                min="0.1"
-                max="50"
-                step="0.5"
                 class="field-input"
               />
             </SettingsField>
@@ -404,11 +396,9 @@ provideStepLayout('classify-ground')
               <input
                 id="cls-med"
                 v-model.number="settings.mediumVegetationMax"
+                v-bind="inputRange(R.mediumVegetationMax)"
                 :aria-invalid="numbers.bad.mediumVegetationMax"
                 type="number"
-                min="0.2"
-                max="100"
-                step="0.5"
                 class="field-input"
               />
             </SettingsField>

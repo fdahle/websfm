@@ -133,7 +133,7 @@ describe('workflow schema', () => {
       true,
     )
     wf.blocks[0].settings.baIterations = -3
-    expect(workflowPreflight(wf, { matches: true }).some((x) => /at least 1/.test(render(x.message)))).toBe(true)
+    expect(workflowPreflight(wf, { matches: true }).some((x) => /at least 0/.test(render(x.message)))).toBe(true)
     wf.blocks[0].settings.baIterations = 30
     expect(workflowPreflight(wf, { matches: true }).filter((x) => x.level === 'error')).toEqual([])
   })

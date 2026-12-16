@@ -53,6 +53,7 @@ components/*.vue ──► stores/*.js ──► workers/computeClient.js ──
   | `core/lod/` | level-of-detail octrees of big clouds: the build, and the cloud sources the viewer and tools read nodes from (our octree, or a COPC file read in place) |
   | `core/sensors/`, `core/radiometry/` | camera rigs, multispectral band calibration and reflectance |
   | `core/stepEffects/` | the effect lines of the processing dialogs' steps, from the same rules the run applies |
+  | `core/settingRanges.js` | the range of each number setting of a processing step, which its dialog, `run` and the operation registry share |
   | `core/models/`, `core/segment/` | the learned-model registry and cache, Smart Select (SAM2) |
   | `core/ocr/` | finding and reading text on photos (PP-OCR), and the text regions Masks ▸ Text masks |
   | `core/eval/` | the statistics behind the Quality Report |
@@ -121,7 +122,7 @@ to the algorithm; the other steps differ only in file names.
 | To … | Start in | Also touch |
 | --- | --- | --- |
 | change an algorithm | `core/<stage>/` or `crates/<crate>/` | its `*.test.js`; `npm run build:wasm` for Rust; [docs/METHODS.md](docs/METHODS.md) if the method changes |
-| add or change a setting | the `*_DEFAULTS` in `core/defaults.user.js` and the dialog in `components/modals/` | the guide section in `src/guide/` (see [conventions](docs/conventions.md#keep-the-in-app-help-in-step)) |
+| add or change a setting | the `*_DEFAULTS` in `core/defaults.user.js`, a number's range in `core/settingRanges.js`, and the dialog in `components/modals/` | the guide section in `src/guide/` (see [conventions](docs/conventions.md#keep-the-in-app-help-in-step)) |
 | tune an internal threshold | `core/tuning.js` | the test that pins it |
 | add a ribbon command | `core/help/ribbonTabs.js`: its `tip` (what it does) and `guide` (its article); its German in `core/i18n/de/ribbon.js` | `composables/useCommandDispatch.js`; it becomes a console command automatically (`core/help/commands.js`); `npm run docs:features` adds it to [docs/features.md](docs/features.md) |
 | add or change text a user reads | its message in `core/i18n/en/<area>.js` | `t('area.key')` in the template, `msg('area.key', …)` from core ([conventions](docs/conventions.md#text-in-the-ui)) |

@@ -260,6 +260,13 @@ volume) is a workbench: it uses the same fields but no numbered steps.
    *Source* group. A select is `class="field-select"`: it is as wide as its longest
    option, not the dialog, like a number field is as wide as its number. A free-text
    field (a file name) is `field-input wide`.
+8. **Number ranges:** a number setting's range (min, max, whole numbers, step, an `off`
+   value) is written once, in `src/core/settingRanges.js`, under its workflow block. The
+   dialog binds it (`v-bind="inputRange(R.key)"` on the input, `{ ...R.key, label, when }`
+   in its `checkNumberFields` rule), and `run`, the operation registry and a workflow's
+   preflight read the same entry, so a script takes exactly what the dialog takes.
+   `settingRanges.test.js` fails on a number setting without one, or a dialog that writes
+   its own.
 
 Adding or moving a setting means updating its step's effect and its test too.
 
@@ -360,7 +367,8 @@ report can say exactly what was done:
    settings as `key=value` (`core/help/consoleRun.js` reads `WORKFLOW_BLOCKS`). A new
    step gets an automated workflow block; give it a short word in `STAGE_WORDS`. The
    block's `fields` are its form in the builder; the rest of its dialog's settings are
-   typed in its `advanced` list (options and ranges as the dialog offers them), so `run`,
+   typed in its `advanced` list (options as the dialog offers them, ranges from
+   `core/settingRanges.js`), so `run`,
    the registry and the recipe check take them too. Detect Features, Match Features, Sparse
    Model, Depth Maps, Dense Cloud, DEM, Orthophoto, Mesh, Texture Mesh and Decimate Mesh type
    every setting, and `operations.test.js` fails on a new one

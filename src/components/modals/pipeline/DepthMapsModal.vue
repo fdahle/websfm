@@ -1,4 +1,5 @@
 <script setup>
+import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import { computed, ref } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'
@@ -19,6 +20,9 @@ import { depthMapEffects, keepMapsEffect } from '../../../core/stepEffects/depth
 import { depthMapsKey, depthRunShape, reusableDepthMaps } from '../../../core/dense/depthReuse.js'
 import { depthRunSettings } from '../../../core/runSettings.js'
 import { t, tx } from '../../../composables/useI18n.js'
+
+// The ranges of this step's number settings, shared with `run` (core/settingRanges.js).
+const R = blockRanges('compute-depth')
 
 const props = defineProps({
   // Every image (the largest original sets what Quality means) and how many have a
@@ -64,23 +68,21 @@ const f = (k, part = 'label') => ({ key: `depthMaps.field.${k}.${part}` })
 const numbers = computed(() => {
   const s = settings.value
   return checkNumberFields(s, {
-    filterRelTol: { label: f('filterRelTol'), min: 1, max: 50, integer: true, when: s.speckleFilter },
-    maxGeomCost: { label: f('maxGeomCost'), min: 0.1, max: 10, when: s.geomConsistency },
+    filterRelTol: { ...R.filterRelTol, label: f('filterRelTol'), when: s.speckleFilter },
+    maxGeomCost: { ...R.maxGeomCost, label: f('maxGeomCost'), when: s.geomConsistency },
     minConsistent: {
+      ...R.minConsistent,
       label: f('minConsistent'),
-      min: 1,
-      max: 8,
-      integer: true,
       optional: true,
       when: s.geomConsistency,
     },
-    minGeomAngleDeg: { label: f('minGeomAngleDeg'), min: 0, max: 20, when: s.geomConsistency },
-    minNcc: { label: f('minNcc'), min: 0, max: 0.9, when: s.geomConsistency },
-    maxDim: { label: f('maxDim'), min: 200, integer: true, optional: true },
-    maxSources: { label: f('maxSources'), min: 1, max: 16, integer: true },
-    bestK: { label: f('bestK'), min: 1, max: 16, integer: true, optional: true },
-    window: { label: f('window'), min: 1, max: 5, integer: true },
-    iterations: { label: f('iterations'), min: 1, max: 8, integer: true },
+    minGeomAngleDeg: { ...R.minGeomAngleDeg, label: f('minGeomAngleDeg'), when: s.geomConsistency },
+    minNcc: { ...R.minNcc, label: f('minNcc'), when: s.geomConsistency },
+    maxDim: { ...R.maxDim, label: f('maxDim'), optional: true },
+    maxSources: { ...R.maxSources, label: f('maxSources') },
+    bestK: { ...R.bestK, label: f('bestK'), optional: true },
+    window: { ...R.window, label: f('window') },
+    iterations: { ...R.iterations, label: f('iterations') },
   })
 })
 const runReason = computed(() =>
@@ -206,12 +208,11 @@ function run() {
             ></template
           >
           <input
+            v-bind="inputRange(R.maxDim)"
             id="maxDim"
             v-model.number="settings.maxDim"
             :aria-invalid="numbers.bad.maxDim"
             type="number"
-            min="200"
-            step="100"
             :placeholder="t('common.auto')"
             class="field-input"
           />
@@ -228,13 +229,11 @@ function run() {
             ></template
           >
           <input
+            v-bind="inputRange(R.maxSources)"
             id="maxSources"
             v-model.number="settings.maxSources"
             :aria-invalid="numbers.bad.maxSources"
             type="number"
-            min="1"
-            max="16"
-            step="1"
             class="field-input"
           />
         </SettingsField>
@@ -250,13 +249,11 @@ function run() {
             ></template
           >
           <input
+            v-bind="inputRange(R.bestK)"
             id="bestK"
             v-model.number="settings.bestK"
             :aria-invalid="numbers.bad.bestK"
             type="number"
-            min="1"
-            max="16"
-            step="1"
             :placeholder="t('common.auto')"
             class="field-input"
           />
@@ -303,13 +300,11 @@ function run() {
             >
           </template>
           <input
+            v-bind="inputRange(R.window)"
             id="window"
             v-model.number="settings.window"
             :aria-invalid="numbers.bad.window"
             type="number"
-            min="1"
-            max="5"
-            step="1"
             class="field-input"
           />
         </SettingsField>
@@ -325,13 +320,11 @@ function run() {
             ></template
           >
           <input
+            v-bind="inputRange(R.iterations)"
             id="iterations"
             v-model.number="settings.iterations"
             :aria-invalid="numbers.bad.iterations"
             type="number"
-            min="1"
-            max="8"
-            step="1"
             class="field-input"
           />
         </SettingsField>
@@ -376,13 +369,11 @@ function run() {
             ></template
           >
           <input
+            v-bind="inputRange(R.filterRelTol)"
             id="filterRelTol"
             v-model.number="settings.filterRelTol"
             :aria-invalid="numbers.bad.filterRelTol"
             type="number"
-            min="1"
-            max="50"
-            step="1"
             class="field-input"
           />
         </SettingsField>
@@ -428,13 +419,11 @@ function run() {
             ></template
           >
           <input
+            v-bind="inputRange(R.maxGeomCost)"
             id="maxGeomCost"
             v-model.number="settings.maxGeomCost"
             :aria-invalid="numbers.bad.maxGeomCost"
             type="number"
-            min="0.1"
-            max="10"
-            step="0.1"
             class="field-input"
           />
         </SettingsField>
@@ -454,13 +443,11 @@ function run() {
             ></template
           >
           <input
+            v-bind="inputRange(R.minConsistent)"
             id="minConsistent"
             v-model.number="settings.minConsistent"
             :aria-invalid="numbers.bad.minConsistent"
             type="number"
-            min="1"
-            max="8"
-            step="1"
             :placeholder="t('common.auto')"
             class="field-input"
           />
@@ -482,13 +469,11 @@ function run() {
             ></template
           >
           <input
+            v-bind="inputRange(R.minGeomAngleDeg)"
             id="minGeomAngleDeg"
             v-model.number="settings.minGeomAngleDeg"
             :aria-invalid="numbers.bad.minGeomAngleDeg"
             type="number"
-            min="0"
-            max="20"
-            step="0.5"
             class="field-input"
           />
         </SettingsField>
@@ -504,13 +489,11 @@ function run() {
             ></template
           >
           <input
+            v-bind="inputRange(R.minNcc)"
             id="minNcc"
             v-model.number="settings.minNcc"
             :aria-invalid="numbers.bad.minNcc"
             type="number"
-            min="0"
-            max="0.9"
-            step="0.05"
             class="field-input"
           />
         </SettingsField>

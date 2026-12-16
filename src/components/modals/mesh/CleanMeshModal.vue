@@ -1,4 +1,5 @@
 <script setup>
+import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { computed } from 'vue'
@@ -17,6 +18,9 @@ import { CLEAN_MESH_DEFAULTS } from '../../../core/defaults.user.js'
 import { cleanMeshEffects, cleanMeshShorts } from '../../../core/stepEffects/cleanMesh.js'
 import { withShorts } from '../../../core/stepEffects/format.js'
 import { t } from '../../../composables/useI18n.js'
+
+// The ranges of this step's number settings, shared with `run` (core/settingRanges.js).
+const R = blockRanges('clean-mesh')
 
 // Clean Mesh (Tools ▸ Mesh ▾) — the post-Poisson cleanup chain from
 // core/products/meshEdit.js `cleanMesh`. Non-destructive: adds a NEW mesh.
@@ -38,14 +42,14 @@ const has = (id) => settings.value.methods.includes(id)
 // Run stays disabled while a field of a chosen step is blank or out of range.
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    minFraction: { label: { key: 'cleanMesh.field.minFraction' }, min: 0, max: 1, when: has('components') },
-    minTriangles: { label: { key: 'cleanMesh.field.minTriangles' }, min: 0, integer: true, when: has('components') },
-    maxEdgeFactor: { label: { key: 'cleanMesh.field.maxEdgeFactor' }, min: 1.5, when: has('longEdges') },
+    minFraction: { ...R.minFraction, label: { key: 'cleanMesh.field.minFraction' }, when: has('components') },
+    minTriangles: { ...R.minTriangles, label: { key: 'cleanMesh.field.minTriangles' }, when: has('components') },
+    maxEdgeFactor: { ...R.maxEdgeFactor, label: { key: 'cleanMesh.field.maxEdgeFactor' }, when: has('longEdges') },
     maxHoleEdges: {
+      ...R.maxHoleEdges,
       label: { key: 'cleanMesh.field.maxHoleEdges' },
-      min: 3,
-      integer: true,
-      when: has('holes') && settings.value.maxHoleEdges !== 0,
+      // 0 = no hole filling: the range's `off` value.
+      when: has('holes'),
     },
   }),
 )
@@ -150,12 +154,10 @@ provideStepLayout('clean-mesh')
                 ></template
               >
               <input
+                v-bind="inputRange(R.minFraction)"
                 id="clean-frac"
                 v-model.number="settings.minFraction"
                 type="number"
-                min="0"
-                max="1"
-                step="0.005"
                 class="field-input"
               />
             </SettingsField>
@@ -170,11 +172,10 @@ provideStepLayout('clean-mesh')
                 ></template
               >
               <input
+                v-bind="inputRange(R.minTriangles)"
                 id="clean-min"
                 v-model.number="settings.minTriangles"
                 type="number"
-                min="0"
-                step="1"
                 class="field-input"
               />
             </SettingsField>
@@ -211,11 +212,10 @@ provideStepLayout('clean-mesh')
                 ></template
               >
               <input
+                v-bind="inputRange(R.maxEdgeFactor)"
                 id="clean-edge"
                 v-model.number="settings.maxEdgeFactor"
                 type="number"
-                min="1.5"
-                step="0.5"
                 class="field-input"
               />
             </SettingsField>
@@ -260,11 +260,10 @@ provideStepLayout('clean-mesh')
                 ></template
               >
               <input
+                v-bind="inputRange(R.maxHoleEdges)"
                 id="clean-hole"
                 v-model.number="settings.maxHoleEdges"
                 type="number"
-                min="3"
-                step="1"
                 class="field-input"
               />
             </SettingsField>

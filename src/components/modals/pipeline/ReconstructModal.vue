@@ -1,4 +1,5 @@
 <script setup>
+import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import { ref, computed } from 'vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import ModalShell from '../ui/ModalShell.vue'
@@ -24,6 +25,9 @@ import { checkNumberFields } from '../../../utils/numberFields.js'
 import { sparseEffects, sparseShorts, sparseModeEffect } from '../../../core/stepEffects/sparse.js'
 import { withShorts } from '../../../core/stepEffects/format.js'
 import { useI18n } from '../../../composables/useI18n.js'
+
+// The ranges of this step's number settings, shared with `run` (core/settingRanges.js).
+const R = blockRanges('reconstruct')
 
 const props = defineProps({
   // Set when Georeference hands off here for its GCP-constrained adjustment path.
@@ -108,9 +112,9 @@ const modeEffect = computed(() =>
 )
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    minMatchesForRegistration: { label: t('sparse.minMatches'), min: 6, max: 500, integer: true },
-    reprjThreshold: { label: t('sparse.reprj'), min: 0.5, max: 20 },
-    baIterations: { label: t('sparse.baIterations'), min: 0, max: 200, integer: true },
+    minMatchesForRegistration: { ...R.minMatchesForRegistration, label: t('sparse.minMatches') },
+    reprjThreshold: { ...R.reprjThreshold, label: t('sparse.reprj') },
+    baIterations: { ...R.baIterations, label: t('sparse.baIterations') },
   }),
 )
 
@@ -254,13 +258,11 @@ provideStepLayout('sparse-reconstruction')
             >
           </template>
           <input
+            v-bind="inputRange(R.minMatchesForRegistration)"
             id="minMatches"
             v-model.number="settings.minMatchesForRegistration"
             :aria-invalid="numbers.bad.minMatchesForRegistration"
             type="number"
-            min="6"
-            max="500"
-            step="1"
             class="field-input"
           />
         </SettingsField>
@@ -276,13 +278,11 @@ provideStepLayout('sparse-reconstruction')
             >
           </template>
           <input
+            v-bind="inputRange(R.reprjThreshold)"
             id="reprj"
             v-model.number="settings.reprjThreshold"
             :aria-invalid="numbers.bad.reprjThreshold"
             type="number"
-            min="0.5"
-            max="20"
-            step="0.5"
             class="field-input"
           />
         </SettingsField>
@@ -308,13 +308,11 @@ provideStepLayout('sparse-reconstruction')
             >
           </template>
           <input
+            v-bind="inputRange(R.baIterations)"
             id="baIter"
             v-model.number="settings.baIterations"
             :aria-invalid="numbers.bad.baIterations"
             type="number"
-            min="0"
-            max="200"
-            step="5"
             class="field-input"
           />
         </SettingsField>

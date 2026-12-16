@@ -107,7 +107,7 @@ test('Ctrl-K focuses the console, whose verbs reach the stores and the workflow 
   await expect(log.locator('.entry-activity-glyph').last()).toHaveAttribute('title', /gcp disable "Check A"/)
   await page.locator('.console-tab', { hasText: 'Pipeline' }).click()
   await type('help run dense')
-  await expect(log).toContainText('minViews = number ≥ 1')
+  await expect(log).toContainText('minViews = whole number ≥ 1 ≤ 8')
   await type('run dense minViews=0')
   await expect(log).toContainText('dense: minViews is at least 1')
 

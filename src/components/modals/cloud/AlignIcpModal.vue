@@ -1,4 +1,5 @@
 <script setup>
+import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
@@ -19,6 +20,9 @@ import { estimateSpacing } from '../../../core/products/cloudEdit.js'
 import { anyCloudBounds, isStreamed } from '../../../core/lod/streamed.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import { t } from '../../../composables/useI18n.js'
+
+// The ranges of this step's number settings, shared with `run` (core/settingRanges.js).
+const R = blockRanges('align-icp')
 
 // Align to Reference (Tools ▸ Point Cloud ▾) — ICP, point-to-plane where the
 // reference has normals (core/products/icp.js `icpAlign`). It REFINES: the
@@ -54,9 +58,9 @@ const autoRadius = computed(() =>
 // own min/max/step). A radius of 0 is auto; blank is not.
 const numbers = computed(() =>
   checkNumberFields(settings.value, {
-    maxDistance: { label: { key: 'alignIcp.field.radius' }, min: 0 },
-    maxIterations: { label: { key: 'alignIcp.field.iterations' }, min: 1, max: 200, integer: true },
-    sampleCount: { label: { key: 'alignIcp.field.sample' }, min: 1000, integer: true },
+    maxDistance: { ...R.maxDistance, label: { key: 'alignIcp.field.radius' } },
+    maxIterations: { ...R.maxIterations, label: { key: 'alignIcp.field.iterations' } },
+    sampleCount: { ...R.sampleCount, label: { key: 'alignIcp.field.sample' } },
   }),
 )
 // Why the run button is greyed out.
@@ -152,12 +156,11 @@ provideStepLayout('align-icp')
             ></template
           >
           <input
+            v-bind="inputRange(R.maxDistance)"
             id="icp-radius"
             v-model.number="settings.maxDistance"
             :aria-invalid="numbers.bad.maxDistance"
             type="number"
-            min="0"
-            step="any"
             class="field-input"
           />
         </SettingsField>
@@ -174,12 +177,11 @@ provideStepLayout('align-icp')
               ></template
             >
             <input
+              v-bind="inputRange(R.sampleCount)"
               id="icp-n"
               v-model.number="settings.sampleCount"
               :aria-invalid="numbers.bad.sampleCount"
               type="number"
-              min="1000"
-              step="10000"
               class="field-input"
             />
           </SettingsField>
@@ -211,13 +213,11 @@ provideStepLayout('align-icp')
               ></template
             >
             <input
+              v-bind="inputRange(R.maxIterations)"
               id="icp-it"
               v-model.number="settings.maxIterations"
               :aria-invalid="numbers.bad.maxIterations"
               type="number"
-              min="1"
-              max="200"
-              step="1"
               class="field-input"
             />
           </SettingsField>

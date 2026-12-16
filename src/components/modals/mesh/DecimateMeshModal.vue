@@ -1,4 +1,5 @@
 <script setup>
+import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { ref, computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
@@ -12,6 +13,9 @@ import { useSourcePick, meshOptionLabel } from '../../../composables/useSourcePi
 import { DECIMATE_MESH_DEFAULTS } from '../../../core/defaults.user.js'
 import { decimateMeshEffects } from '../../../core/stepEffects/decimateMesh.js'
 import { t } from '../../../composables/useI18n.js'
+
+// The ranges of this step's number settings, shared with `run` (core/settingRanges.js).
+const R = blockRanges('decimate-mesh')
 
 // Decimate Mesh (Tools ▸ Mesh ▾) — quadric edge collapse (Garland–Heckbert,
 // core/products/meshDecimate.js): fewer triangles where the surface is flat, detail
@@ -98,12 +102,10 @@ function run() {
             ></template
           >
           <input
+            v-bind="inputRange(R.targetRatio)"
             id="dec-ratio"
             v-model.number="settings.targetRatio"
             type="number"
-            min="0.001"
-            max="0.99"
-            step="0.05"
             class="field-input"
           />
         </SettingsField>
@@ -118,11 +120,10 @@ function run() {
             ></template
           >
           <input
+            v-bind="inputRange(R.targetTriangles)"
             id="dec-count"
             v-model.number="settings.targetTriangles"
             type="number"
-            min="4"
-            step="10000"
             class="field-input"
           />
         </SettingsField>

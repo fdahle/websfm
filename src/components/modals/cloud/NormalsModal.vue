@@ -1,4 +1,5 @@
 <script setup>
+import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { ref, computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
@@ -12,6 +13,9 @@ import { NORMALS_DEFAULTS } from '../../../core/defaults.user.js'
 import { normalsEffects } from '../../../core/stepEffects/normals.js'
 import { cameraCenter } from '../../../core/sfm/geometry.js'
 import { t } from '../../../composables/useI18n.js'
+
+// The ranges of this step's number settings, shared with `run` (core/settingRanges.js).
+const R = blockRanges('estimate-normals')
 
 // Estimate Normals (Tools ▸ Point Cloud ▾) — per-point normals from a local plane
 // fit (core/products/cloudNormals.js). The point of it: an imported cloud usually
@@ -87,7 +91,7 @@ function run() {
               t('normals.field.k.label')
             }}</FieldHelp></template
           >
-          <input id="nrm-k" v-model.number="settings.k" type="number" min="6" max="64" step="1" class="field-input" />
+          <input v-bind="inputRange(R.k)" id="nrm-k" v-model.number="settings.k" type="number" class="field-input" />
         </SettingsField>
       </SettingsStep>
       <SettingsStep step="2" :title="t('normals.step.orient')" :effect="effects.orient">

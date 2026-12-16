@@ -83,9 +83,13 @@ function fieldSchema(field, def) {
   const s = { description: field.advanced ? `${field.label} (advanced)` : field.label }
   if (field.type === 'number') {
     // An automatic value is null (the console's `auto`).
-    s.type = field.auto ? ['number', 'null'] : 'number'
-    if (field.min != null) s.minimum = field.min
+    const type = field.integer ? 'integer' : 'number'
+    s.type = field.auto ? [type, 'null'] : type
+    // A value that turns the step off sits below the range: the description says so,
+    // and the minimum is left out (validateInput still checks it).
+    if (field.min != null && field.off == null) s.minimum = field.min
     if (field.max != null) s.maximum = field.max
+    if (field.off != null) s.description += ` (${field.off} = off, else at least ${field.min})`
   } else if (field.type === 'boolean') s.type = 'boolean'
   else if (field.type === 'select') {
     s.type = typeof field.options[0] === 'number' ? 'number' : 'string'

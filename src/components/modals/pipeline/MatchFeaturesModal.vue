@@ -1,4 +1,5 @@
 <script setup>
+import { blockRanges, inputRange, settingRange } from '../../../core/settingRanges.js'
 import { ref, computed, watch } from 'vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import ModalShell from '../ui/ModalShell.vue'
@@ -30,6 +31,11 @@ import { checkNumberFields } from '../../../utils/numberFields.js'
 import { t, tx } from '../../../composables/useI18n.js'
 import { render } from '../../../core/i18n/index.js'
 import I18nText from '../../I18nText.vue'
+
+// The ranges of this step's number settings, shared with `run` (core/settingRanges.js).
+const R = blockRanges('match-features')
+// LightGlue's keypoint budget on the Full path, where it is the fallback (no "0 = no cap").
+const fullKeypoints = settingRange('match-features', 'lgMaxKeypoints', 'full')
 
 const props = defineProps({
   // Largest detected keypoint count over all images (for the density auto-hint).
@@ -207,9 +213,9 @@ const density = computed({
   get: () => (settings.value.lgTiled ? 'full' : 'fast'),
   set: (v) => {
     settings.value.lgTiled = v === 'full'
-    // Full's fallback needs at least 256 keypoints; Fast's 0 (no cap) would disable Run
-    // through a field shown only with the advanced settings.
-    if (v === 'full' && !(settings.value.lgMaxKeypoints >= 256))
+    // Full's fallback needs its own minimum of keypoints; Fast's 0 (no cap) would disable
+    // Run through a field shown only with the advanced settings.
+    if (v === 'full' && !(settings.value.lgMaxKeypoints >= fullKeypoints.min))
       settings.value.lgMaxKeypoints = MATCH_DEFAULTS.lgMaxKeypoints
   },
 })
@@ -367,53 +373,42 @@ const numbers = computed(() => {
     verify = s.geometricVerification
   return checkNumberFields(s, {
     sequentialOverlap: {
+      ...R.sequentialOverlap,
       label: f('sequentialOverlap'),
-      min: 1,
-      max: 50,
-      integer: true,
       when: strategy.value === 'sequential',
     },
     retrievalNeighbors: {
+      ...R.retrievalNeighbors,
       label: f('retrievalNeighbors'),
-      min: 1,
-      max: 100,
-      integer: true,
       when: strategy.value === 'retrieval',
     },
     maxNeighbors: {
+      ...R.maxNeighbors,
       label: f('maxNeighbors'),
-      min: 1,
-      max: 50,
-      integer: true,
       when: strategy.value === 'preselect' && s.preselectMethod === 'position',
     },
     minOverlap: {
+      ...R.minOverlap,
       label: f('minOverlap'),
-      min: 1,
-      max: 100,
-      integer: true,
       when: strategy.value === 'preselect' && s.preselectMethod !== 'position',
     },
-    ratioThreshold: { label: f('ratioThreshold'), min: 0.5, max: 0.95, when: bf },
+    ratioThreshold: { ...R.ratioThreshold, label: f('ratioThreshold'), when: bf },
     lgMaxKeypoints: {
+      ...(full ? fullKeypoints : R.lgMaxKeypoints),
       label: f('lgMaxKeypoints', full ? 'fallbackLabel' : 'label'),
-      min: full ? 256 : 0,
-      integer: true,
       when: lg,
     },
-    lgTileBudget: { label: f('lgTileBudget'), min: 256, integer: true, when: lg && full },
-    subsetGateSize: { label: f('subsetGateSize'), min: 50, max: 1000, integer: true, when: bf && gate.value.active },
+    lgTileBudget: { ...R.lgTileBudget, label: f('lgTileBudget'), when: lg && full },
+    subsetGateSize: { ...R.subsetGateSize, label: f('subsetGateSize'), when: bf && gate.value.active },
     subsetGateThreshold: {
+      ...R.subsetGateThreshold,
       label: f('subsetGateThreshold'),
-      min: 1,
-      max: 100,
-      integer: true,
       when: bf && gate.value.active,
     },
-    ransacThreshPx: { label: f('ransacThreshPx'), min: 0.5, max: 8, when: verify },
-    maxIters: { label: f('maxIters'), min: 100, max: 100000, integer: true, when: verify },
-    minMatches: { label: f('minMatches'), min: 4, max: 100, integer: true },
-    minInlierRatio: { label: f('minInlierRatio'), min: 0, max: 0.9, when: verify },
+    ransacThreshPx: { ...R.ransacThreshPx, label: f('ransacThreshPx'), when: verify },
+    maxIters: { ...R.maxIters, label: f('maxIters'), when: verify },
+    minMatches: { ...R.minMatches, label: f('minMatches') },
+    minInlierRatio: { ...R.minInlierRatio, label: f('minInlierRatio'), when: verify },
   })
 })
 
@@ -476,13 +471,11 @@ provideStepLayout('match-features')
             ></template
           >
           <input
+            v-bind="inputRange(R.sequentialOverlap)"
             id="sequentialOverlap"
             v-model.number="settings.sequentialOverlap"
             :aria-invalid="numbers.bad.sequentialOverlap"
             type="number"
-            min="1"
-            max="50"
-            step="1"
             class="field-input"
           />
         </SettingsField>
@@ -530,13 +523,11 @@ provideStepLayout('match-features')
             ></template
           >
           <input
+            v-bind="inputRange(R.retrievalNeighbors)"
             id="retrievalNeighbors"
             v-model.number="settings.retrievalNeighbors"
             :aria-invalid="numbers.bad.retrievalNeighbors"
             type="number"
-            min="1"
-            max="100"
-            step="1"
             class="field-input"
           />
         </SettingsField>
@@ -567,13 +558,11 @@ provideStepLayout('match-features')
             ></template
           >
           <input
+            v-bind="inputRange(R.maxNeighbors)"
             id="maxNeighbors"
             v-model.number="settings.maxNeighbors"
             :aria-invalid="numbers.bad.maxNeighbors"
             type="number"
-            min="1"
-            max="50"
-            step="1"
             class="field-input"
           />
         </SettingsField>
@@ -589,13 +578,11 @@ provideStepLayout('match-features')
             ></template
           >
           <input
+            v-bind="inputRange(R.minOverlap)"
             id="minOverlap"
             v-model.number="settings.minOverlap"
             :aria-invalid="numbers.bad.minOverlap"
             type="number"
-            min="1"
-            max="100"
-            step="1"
             class="field-input"
           />
         </SettingsField>
@@ -646,13 +633,11 @@ provideStepLayout('match-features')
           ></template
         >
         <input
+          v-bind="inputRange(R.ratioThreshold)"
           id="ratio"
           v-model.number="settings.ratioThreshold"
           :aria-invalid="numbers.bad.ratioThreshold"
           type="number"
-          min="0.5"
-          max="0.95"
-          step="0.01"
           class="field-input"
         />
       </SettingsField>
@@ -686,12 +671,11 @@ provideStepLayout('match-features')
             ></template
           >
           <input
+            v-bind="inputRange(R.lgTileBudget)"
             id="lgTileBudget"
             v-model.number="settings.lgTileBudget"
             :aria-invalid="numbers.bad.lgTileBudget"
             type="number"
-            min="256"
-            step="256"
             class="field-input"
           />
         </SettingsField>
@@ -708,10 +692,9 @@ provideStepLayout('match-features')
           <input
             id="lgMaxKeypoints"
             v-model.number="settings.lgMaxKeypoints"
+            v-bind="inputRange(R.lgMaxKeypoints)"
             :aria-invalid="numbers.bad.lgMaxKeypoints"
             type="number"
-            min="0"
-            step="256"
             class="field-input"
           />
         </SettingsField>
@@ -788,13 +771,11 @@ provideStepLayout('match-features')
                 ></template
               >
               <input
+                v-bind="inputRange(R.subsetGateSize)"
                 id="gateSize"
                 v-model.number="settings.subsetGateSize"
                 :aria-invalid="numbers.bad.subsetGateSize"
                 type="number"
-                min="50"
-                max="1000"
-                step="10"
                 class="field-input"
               />
             </SettingsField>
@@ -809,13 +790,11 @@ provideStepLayout('match-features')
                 ></template
               >
               <input
+                v-bind="inputRange(R.subsetGateThreshold)"
                 id="gateThresh"
                 v-model.number="settings.subsetGateThreshold"
                 :aria-invalid="numbers.bad.subsetGateThreshold"
                 type="number"
-                min="1"
-                max="100"
-                step="1"
                 class="field-input"
               />
             </SettingsField>
@@ -839,10 +818,9 @@ provideStepLayout('match-features')
           <input
             id="lgMaxKpts"
             v-model.number="settings.lgMaxKeypoints"
+            v-bind="inputRange(fullKeypoints)"
             :aria-invalid="numbers.bad.lgMaxKeypoints"
             type="number"
-            min="256"
-            step="256"
             class="field-input"
           />
         </SettingsField>
@@ -909,13 +887,11 @@ provideStepLayout('match-features')
               ></template
             >
             <input
+              v-bind="inputRange(R.ransacThreshPx)"
               id="ransacThresh"
               v-model.number="settings.ransacThreshPx"
               :aria-invalid="numbers.bad.ransacThreshPx"
               type="number"
-              min="0.5"
-              max="8.0"
-              step="0.5"
               class="field-input"
             />
           </SettingsField>
@@ -931,13 +907,11 @@ provideStepLayout('match-features')
               ></template
             >
             <input
+              v-bind="inputRange(R.maxIters)"
               id="maxIters"
               v-model.number="settings.maxIters"
               :aria-invalid="numbers.bad.maxIters"
               type="number"
-              min="100"
-              max="100000"
-              step="1000"
               class="field-input"
             />
           </SettingsField>
@@ -964,13 +938,11 @@ provideStepLayout('match-features')
             ></template
           >
           <input
+            v-bind="inputRange(R.minMatches)"
             id="minMatches"
             v-model.number="settings.minMatches"
             :aria-invalid="numbers.bad.minMatches"
             type="number"
-            min="4"
-            max="100"
-            step="1"
             class="field-input"
           />
         </SettingsField>
@@ -993,13 +965,11 @@ provideStepLayout('match-features')
             ></template
           >
           <input
+            v-bind="inputRange(R.minInlierRatio)"
             id="minInlierRatio"
             v-model.number="settings.minInlierRatio"
             :aria-invalid="numbers.bad.minInlierRatio"
             type="number"
-            min="0"
-            max="0.9"
-            step="0.05"
             class="field-input"
           />
         </SettingsField>
