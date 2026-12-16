@@ -715,7 +715,14 @@ export const useImagesStore = defineStore('images', () => {
     const n = nextMaskSeq(img)
     setMask(img, source, false)
     if (!persist) return
-    const paint = await maskPaintLayer(img.mask?.blob ?? null, layers.base)
+    let paint
+    try {
+      paint = await maskPaintLayer(img.mask?.blob ?? null, layers.base)
+    } catch (err) {
+      // The painting stays in memory, pending: the next save or rule works it out again.
+      if (isMaskSeq(img, n)) log(`Saving the mask of ${img.name} failed: ${err?.message ?? err}`, 'error', 'Images')
+      return
+    }
     if (!isMaskSeq(img, n) || img.maskLayers !== layers) return
     layers.paint = paint
     layers.pending = false

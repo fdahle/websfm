@@ -10,10 +10,14 @@ const fake = (props) => ({ ...props, arrayBuffer: () => Promise.resolve(new Arra
 const mask = (...px) => fake({ px: new Set(px) })
 const pxOf = (m) => [...(m?.px ?? [])].sort((a, b) => a - b)
 
+// A worker call a test makes fail: set `fail.paint` or `fail.compose` to an Error.
+const fail = vi.hoisted(() => ({ paint: null, compose: null }))
+
 vi.mock('../workers/computeClient.js', async (importOriginal) => ({
   ...(await importOriginal()),
   // The painted layer that turns `base` into `m`, or null when they agree.
   maskPaintLayer: async (m, base) => {
+    if (fail.paint) throw fail.paint
     const a = new Set(m?.px ?? [])
     const b = new Set(base?.px ?? [])
     const out = [...a].filter((p) => !b.has(p))
@@ -22,6 +26,7 @@ vi.mock('../workers/computeClient.js', async (importOriginal) => ({
   },
   // The mask a base and a painted layer make, or null when nothing is masked.
   maskCompose: async (base, paint) => {
+    if (fail.compose) throw fail.compose
     const px = new Set(base?.px ?? [])
     for (const p of paint?.out ?? []) px.add(p)
     for (const p of paint?.in ?? []) px.delete(p)
@@ -32,6 +37,7 @@ vi.mock('../workers/computeClient.js', async (importOriginal) => ({
 const opfs = await import('../utils/opfs.js')
 const { useImagesStore } = await import('./useImagesStore.js')
 const { useProjectsStore } = await import('./useProjectsStore.js')
+const { useLog } = await import('../composables/useLog.js')
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -65,6 +71,8 @@ describe('mask layers', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.restoreAllMocks()
+    fail.paint = null
+    fail.compose = null
   })
 
   it('rules run again replace their own part and keep what was painted by hand', async () => {
@@ -97,6 +105,30 @@ describe('mask layers', () => {
     await store.paintMask('image-1', mask(1, 7), false) // not saved yet
     await store.updateMask('image-1', mask(2))
     expect(pxOf(img().mask.blob)).toEqual([2, 7])
+  })
+
+  it('a painting that fails to save says so, and is kept for the next save', async () => {
+    const { store, img } = await storeWithPhoto()
+    await store.updateMask('image-1', mask(1))
+    fail.paint = new Error('worker lost')
+    await store.paintMask('image-1', mask(1, 7)) // resolves: the failure is logged
+    const { entries } = useLog()
+    const last = entries.value[entries.value.length - 1]
+    expect(last.level).toBe('error')
+    expect(last.message).toBe('Saving the mask of photo.jpg failed: worker lost')
+    expect(pxOf(img().mask.blob)).toEqual([1, 7])
+    // The next rule works the painting out: 7 stays masked on the new base.
+    fail.paint = null
+    await store.updateMask('image-1', mask(2))
+    expect(pxOf(img().mask.blob)).toEqual([2, 7])
+  })
+
+  it("a painted photo's mask that cannot be composed fails the rule's write", async () => {
+    const { store } = await storeWithPhoto()
+    await store.updateMask('image-1', mask(1))
+    await store.paintMask('image-1', mask(1, 7))
+    fail.compose = new Error('worker lost')
+    await expect(store.updateMask('image-1', mask(2))).rejects.toThrow('worker lost')
   })
 
   it('Clear takes every layer away', async () => {

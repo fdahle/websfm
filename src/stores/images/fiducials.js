@@ -401,6 +401,9 @@ export function createImageFiducials({
     let applied = 0,
       masksGenerated = 0,
       draftsChanged = false
+    // The masks' writes, awaited after the commit (a photo painted by hand composes its
+    // mask in a worker), so the closing line follows them.
+    const maskWrites = []
     for (const row of buffered) {
       const img = imageById(row.id)
       if (!img) continue
@@ -430,10 +433,15 @@ export function createImageFiducials({
         applied++
       }
       if (maskBlobs.has(img.id)) {
-        updateMask(img.id, maskBlobs.get(img.id), true)
-        masksGenerated++
+        maskWrites.push(
+          Promise.resolve(updateMask(img.id, maskBlobs.get(img.id), true)).then(
+            () => masksGenerated++,
+            (err) => log(`${img.name}: frame mask failed: ${err?.message ?? err}`, 'warn', 'Fiducials'),
+          ),
+        )
       }
     }
+    await Promise.all(maskWrites)
     if ((applied || draftsChanged) && isPersisting()) save()
     const draftCount = buffered.reduce((n, r) => n + (imageById(r.id)?.fiducialDrafts?.length ?? 0), 0)
     log(

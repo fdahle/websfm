@@ -89,6 +89,9 @@ export function useTextMask() {
     { padPx, recurring, existing, onProgress: hear = null, target = storeMaskTarget(imagesStore) },
   ) {
     if (busy.value || !images.length) return null
+    // The target's log: a preview's lines are no record of a run (maskTarget.js). Reading
+    // the text (readPhase) logs as itself: what it reads is kept with the photo.
+    const { log } = target
     busy.value = true
     cancelled = false
     onProgress = hear
@@ -139,12 +142,12 @@ export function useTextMask() {
           )
         } else if (!p.polygons.length) {
           if (!merge && target.baseOf(f.img)) {
-            target.write(f.img, null)
+            await target.write(f.img, null)
             cleared++
           }
         } else {
           const base = merge ? target.baseOf(f.img) : null
-          target.write(f.img, await buildPolygonMask(f.natW, f.natH, p.polygons, base))
+          await target.write(f.img, await buildPolygonMask(f.natW, f.natH, p.polygons, base))
           masked++
           regions += p.polygons.length
           spread += p.recurring

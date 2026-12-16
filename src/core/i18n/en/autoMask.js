@@ -34,6 +34,7 @@ export default {
     outdated: 'The settings changed since this preview.',
     tip: 'Runs the rules on this photo without saving anything',
     alt: 'Preview of the mask on {name}',
+    failed: 'The preview failed: {reason}',
   },
   step: {
     edges: 'Edges',

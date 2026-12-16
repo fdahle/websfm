@@ -32,6 +32,7 @@ export default {
     outdated: 'Die Einstellungen haben sich seit dieser Vorschau geändert.',
     tip: 'Wendet die Regeln auf dieses Foto an, ohne etwas zu speichern',
     alt: 'Vorschau der Maske auf {name}',
+    failed: 'Die Vorschau ist fehlgeschlagen: {reason}',
   },
   step: {
     edges: 'Ränder',

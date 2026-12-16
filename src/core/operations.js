@@ -1,7 +1,7 @@
 // The operation registry: one list of what WebSfM can do, for every caller that is not
 // the mouse. The assistant, `window.websfm` (a script or browser agent in the tab) and,
 // once browsers ship it, WebMCP all take their operations from here
-// (dev plan: operations; ARCHITECTURE.md ▸ Where to change what).
+// (ARCHITECTURE.md ▸ Where to change what).
 //
 // Nothing here is written by hand per operation. The list is derived from the tables
 // that already exist, so a new workflow block or edit command is an operation the

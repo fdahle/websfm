@@ -36,11 +36,12 @@ export function useAutoMaskRun(progress) {
 
   // A fixed strip along the edges of every photo (in its own pixels).
   async function maskStrip(images, sides, merge, isCancelled, target) {
+    const { log } = target
     let done = 0
     for (const img of images) {
       if (isCancelled()) return { cancelled: true }
       const base = merge ? target.baseOf(img) : null
-      target.write(img, await buildBorderMask(img.meta.width, img.meta.height, { ...sides }, base))
+      await target.write(img, await buildBorderMask(img.meta.width, img.meta.height, { ...sides }, base))
       progress.report(++done, images.length, t('autoMask.progress.strip'), null, 'edges')
     }
     log(`Masks ▸ Strip: ${pluralize(done, 'photo')}, ${SIDES.map((k) => sides[k]).join('/')} px`, 'info', 'Images')
@@ -66,6 +67,7 @@ export function useAutoMaskRun(progress) {
   // `req.existing` says, each later one adds to what the rules before it left.
   // → the toast's parts, or null when cancelled or declined.
   async function applyRules(sized, req, target, isCancelled, report) {
+    if (isCancelled()) return null
     const { edges, colour, flat, content } = rulesOf(req)
     const parts = []
     const merge = req.existing === 'merge'
@@ -130,6 +132,9 @@ export function useAutoMaskRun(progress) {
       return
     }
 
+    // A preview still in the rules holds them (each rule runs one call at a time).
+    await stopPreview()
+
     let cancelled = false
     const isCancelled = () => cancelled || progress.aborted.value
     const t0 = performance.now()
@@ -175,28 +180,54 @@ export function useAutoMaskRun(progress) {
       })
   }
 
-  // A preview in the dialog: one at a time, cancelled by the next or by closing it.
+  // A preview in the dialog: one at a time, cancelled by the next, by closing the dialog
+  // or by a run. `previewJob` is its rules while they work, so a cancel stops them, and
+  // only them: a rule's cancel stops the compute pool's calls, which a run's would be.
   let previewToken = 0
+  let previewJob = null
+
+  function cancelPreview() {
+    previewToken++
+    if (!previewJob) return
+    frameMask.cancel()
+    textMask.cancel()
+    contentMask.cancel()
+  }
+  // Cancel a preview and wait until its rules have let go.
+  async function stopPreview() {
+    const job = previewJob
+    if (!job) return
+    cancelPreview()
+    await job.catch(() => {})
+  }
 
   /**
    * The rules of `req` on one photo, kept aside: the mask the photo would get, its
    * painting included, as a PNG Blob (null for none), or undefined when cancelled,
-   * declined or superseded. Nothing is written.
+   * declined or superseded. Nothing is written, and the log has the preview's lines
+   * only under Detail. Throws when a rule failed on the photo, with its reason.
    */
   async function previewAutoMask(req, imageId) {
+    await stopPreview()
     const token = ++previewToken
     const img = imagesStore.images.find((x) => x.id === imageId)
     if (!img?.meta?.width || !img.meta.height) return undefined
     if (!(await textModelsReady(req, [img]))) return undefined
     const target = previewMaskTarget(imagesStore)
     const stale = () => token !== previewToken
-    const parts = await applyRules([img], req, target, stale, () => {})
+    if (stale()) return undefined
+    const job = applyRules([img], req, target, stale, () => {})
+    previewJob = job
+    let parts
+    try {
+      parts = await job
+    } finally {
+      if (previewJob === job) previewJob = null
+    }
     if (!parts || stale()) return undefined
+    if (target.error()) throw new Error(target.error())
     const mask = await maskCompose(target.result(img), img.maskLayers?.paint ?? null)
     return stale() ? undefined : mask
-  }
-  function cancelPreview() {
-    previewToken++
   }
 
   return { runAutoMask, previewAutoMask, cancelPreview }

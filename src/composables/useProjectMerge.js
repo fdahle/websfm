@@ -161,7 +161,7 @@ export function useProjectMerge() {
         if (!image.hasMask) continue
         const mask = await opfs.loadMaskFile(sourceId, image.uuid).catch(() => null)
         const img = imagesStore.images.find((im) => im.uuid === image.uuid)
-        if (mask && img) imagesStore.updateMask(img.id, mask)
+        if (mask && img) await imagesStore.updateMask(img.id, mask)
       }
       done += batch.length
       onProgress(done, total, msg('progress.label.importingPhotos', { done, total }))

@@ -1,7 +1,7 @@
 // The operation registry (core/operations.js) bound to the app: list what WebSfM can
 // do, check an operation against the project now, run it and wait for its result. A
 // script or browser agent reaches it through `window.websfm`, the assistant through its
-// proposals (dev plan: operations). The running itself is core/operationRun.js, through
+// proposals. The running itself is core/operationRun.js, through
 // the console's environment (useConsoleEnv.js, built in App.vue), so an operation does
 // exactly what its console line does and is logged the same way.
 import { shallowRef } from 'vue'
@@ -50,12 +50,17 @@ export function useOperations() {
     async run(id, input = {}, { via = 'script' } = {}) {
       const e = env()
       if (!e) return { ok: false, cancelled: false, reason: NOT_READY, seconds: 0, console: null, log: [] }
-      const reads = getOperation(id)?.kind === 'read'
-      if (!reads) operationCaller.value = via
+      // Marked once the run passed its check: a refused call leaves alone the caller of
+      // the run that holds the app.
+      let started = false
+      const onStart = () => {
+        started = true
+        operationCaller.value = via
+      }
       try {
-        return await runOperation(id, input, e, { via })
+        return await runOperation(id, input, e, { via, onStart })
       } finally {
-        if (!reads) operationCaller.value = null
+        if (started) operationCaller.value = null
       }
     },
     /** Stop the running operation, as the console's `stop` does. → false when nothing runs. */

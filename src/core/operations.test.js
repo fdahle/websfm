@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { OPERATIONS, getOperation, validateInput, consoleLine, isDestructive, editArgNames } from './operations.js'
-import { RUN_BLOCKS, parseRunArgs } from './help/consoleRun.js'
+import { RUN_BLOCKS, parseRunArgs, runStageHelp, stageName } from './help/consoleRun.js'
 import { settingFields, workflowSettingKeys, resolveWorkflowSettings } from './workflow.js'
 import { EDITS, parseEditArgs } from './help/consoleEdits.js'
 import { TOOLS } from './assistant/tools.js'
@@ -131,6 +131,21 @@ describe('operations: schemas', () => {
     for (const o of OPERATIONS) {
       expect(o.inputSchema.type, o.id).toBe('object')
       wellFormed(o.inputSchema, o.id)
+    }
+  })
+
+  // A run setting's label is what `help run <stage>` shows beside it and what a script or
+  // the assistant reads as its schema's description: one missing prints "undefined".
+  it('labels every setting of every run, in its schema and in `help run`', () => {
+    for (const block of RUN_BLOCKS) {
+      const op = runOp(block)
+      for (const f of settingFields(block)) {
+        expect(typeof f.label === 'string' && f.label.trim(), `${block.id}.${f.key} has no label`).toBeTruthy()
+        expect(op.inputSchema.properties[f.key].description, `${op.id}.${f.key}`).toContain(f.label)
+      }
+      const help = runStageHelp(stageName(block.id))
+      expect(help, block.id).not.toBeNull()
+      for (const line of help) expect(line, `help run ${stageName(block.id)}`).not.toMatch(/\bundefined\b/)
     }
   })
 

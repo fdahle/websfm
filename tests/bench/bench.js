@@ -5,10 +5,11 @@
 //
 // Settings resolve exactly as the modals do: the user-facing defaults (plus a preset
 // delta if one is named) with the caller's overrides last. A bench must not quietly run
-// different settings from the app, or its numbers stop meaning anything. Detection,
-// matching, the sparse model and depth maps go further: they run through the app's own path (usePipelineHost) as
-// `websfm.run('run_detect', …)`, so the app resolves and checks their settings; the other
-// stages move there one by one (dev plan: operations, step 5).
+// different settings from the app, or its numbers stop meaning anything. The processing
+// stages (detect, match, sparse, depth, dense, DEM, ortho, mesh, decimate, texture) run
+// through the app's own path (usePipelineHost) as `websfm.run('run_detect', …)`, so the
+// app resolves and checks their settings; only a sparse stage held to a reference DEM
+// (`demHold`, a dialog of its own) still calls the store.
 import { createPinia, setActivePinia } from 'pinia'
 import { createApp, h } from 'vue'
 import FindGcpsModal from '/src/components/modals/georef/FindGcpsModal.vue'

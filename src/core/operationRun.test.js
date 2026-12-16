@@ -192,11 +192,22 @@ describe('operationRun: a run', () => {
 
   it('starts nothing when the check refuses', async () => {
     const env = fakeEnv({ workflowStatus: () => ({ running: true, pause: null }) })
-    const r = await runOperation('run_dense', {}, env)
+    const onStart = vi.fn()
+    const r = await runOperation('run_dense', {}, env, { onStart })
     expect(r).toMatchObject({ ok: false, cancelled: false, console: null, log: [] })
     expect(r.reason).toMatch(/already running/)
     expect(env.startWorkflow).not.toHaveBeenCalled()
     expect(env.lines).toEqual([])
+    // A refused call does not claim the run another caller holds.
+    expect(onStart).not.toHaveBeenCalled()
+  })
+
+  it('says it starts once the check passed, before the run', async () => {
+    const env = fakeEnv()
+    const onStart = vi.fn(() => expect(env.startWorkflow).not.toHaveBeenCalled())
+    await runOperation('run_dense', {}, env, { onStart })
+    expect(onStart).toHaveBeenCalledTimes(1)
+    expect(env.startWorkflow).toHaveBeenCalled()
   })
 
   it('turns a throw into a failed result', async () => {
@@ -237,7 +248,9 @@ describe('operationRun: an edit and a read', () => {
 
   it('answers a read with its text, and logs nothing', async () => {
     const env = fakeEnv()
-    const r = await runOperation('read_log', { last: 10 }, env)
+    const onStart = vi.fn()
+    const r = await runOperation('read_log', { last: 10 }, env, { onStart })
+    expect(onStart).not.toHaveBeenCalled()
     expect(r.ok).toBe(true)
     expect(r.text).toMatch(/Registered 3 of 3 images/)
     expect(r.console).toBeNull()

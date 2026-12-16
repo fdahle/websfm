@@ -1,6 +1,5 @@
 import { ref } from 'vue'
 import { useImagesStore } from '../stores/useImagesStore.js'
-import { useLog } from './useLog.js'
 import { storeMaskTarget } from './maskTarget.js'
 import { cancelRun, contentMaskPhoto, POOL_SIZE } from '../workers/computeClient.js'
 import { maskFromSource } from '../utils/maskCanvas.js'
@@ -18,7 +17,6 @@ const pct = (x) => `${(x * 100).toFixed(1)} %`
 // would mask almost whole is left as it was: the rule misfired on it.
 export function useContentMask() {
   const imagesStore = useImagesStore()
-  const { log } = useLog()
   const busy = ref(false)
   let cancelled = false
 
@@ -34,6 +32,8 @@ export function useContentMask() {
     { colour, flat, existing, onProgress = null, target = storeMaskTarget(imagesStore) },
   ) {
     if (busy.value || !images.length || (!colour && !flat)) return null
+    // The target's log: a preview's lines are no record of a run (maskTarget.js).
+    const { log } = target
     busy.value = true
     cancelled = false
     const merge = existing === 'merge'
@@ -76,14 +76,14 @@ export function useContentMask() {
             )
           } else if (!r.share) {
             if (!merge && target.baseOf(img)) {
-              target.write(img, null)
+              await target.write(img, null)
               cleared++
             }
             log(`${img.name}: nothing to mask`, 'debug', 'Images')
           } else {
             const base = merge ? target.baseOf(img) : null
             const source = { width: r.width, height: r.height, rgba: coarseMaskRgba(r.mask, r.width, r.height) }
-            target.write(img, await maskFromSource(source, img.meta.width, img.meta.height, { base }))
+            await target.write(img, await maskFromSource(source, img.meta.width, img.meta.height, { base }))
             masked++
             log(`${img.name}: ${parts.filter(Boolean).join(', ')} masked`, 'debug', 'Images')
           }

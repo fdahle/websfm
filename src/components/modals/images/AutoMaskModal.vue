@@ -20,7 +20,7 @@ import {
   maskFileShorts,
 } from '../../../core/stepEffects/autoMask.js'
 import { withShorts } from '../../../core/stepEffects/format.js'
-import { t } from '../../../composables/useI18n.js'
+import { t, txError } from '../../../composables/useI18n.js'
 
 // Masks… (Tools ▸ Images ▾): the one place masks are made for many photos. Which photos
 // (a selection, the photo in front, a camera, all), then the source: Rules, four steps
@@ -249,6 +249,7 @@ const previewPhoto = computed(() => {
 })
 const previewing = ref(false)
 const previewResult = ref(null) // { url, imageId, key } — url null: nothing masked
+const previewError = ref(null) // why the last preview failed, for the screen
 const settingsKey = computed(() => JSON.stringify(rules.value))
 const previewOutdated = computed(
   () =>
@@ -263,12 +264,16 @@ async function runPreview() {
   const img = previewPhoto.value
   if (!img || !props.preview) return
   previewing.value = true
+  previewError.value = null
   const key = settingsKey.value
   try {
     const blob = await props.preview(rules.value, img.id)
     if (blob === undefined) return
     dropPreview()
     previewResult.value = { url: blob ? URL.createObjectURL(blob) : null, imageId: img.id, key }
+  } catch (err) {
+    dropPreview()
+    previewError.value = txError(err)
   } finally {
     previewing.value = false
   }
@@ -662,6 +667,7 @@ provideStepLayout('auto-mask')
         />
       </div>
       <p v-if="previewResult && !previewResult.url" class="field-hint">{{ t('autoMask.preview.none') }}</p>
+      <p v-if="previewError" class="field-hint warn">{{ t('autoMask.preview.failed', { reason: previewError }) }}</p>
     </div>
 
     <input ref="fileInput" type="file" accept="image/*,.tif,.tiff" multiple hidden @change="onFiles($event, false)" />

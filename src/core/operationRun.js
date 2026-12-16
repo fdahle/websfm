@@ -2,7 +2,7 @@
 // checks the same line, carried out by the console's own path, and answered with a
 // result a caller can read, not only a line in the log. The composable that binds it
 // to the app is composables/useOperations.js; a script reaches it through
-// `window.websfm`, the assistant through its proposals (dev plan: operations).
+// `window.websfm`, the assistant through its proposals.
 //
 // Pure: everything it touches arrives in `env`, the console's environment
 // (composables/useConsoleEnv.js, core/help/console.js) with three more entries:
@@ -96,14 +96,16 @@ const plain = (e) => ({ time: e.time, level: e.level, source: e.source, message:
 
 /**
  * Run an operation and wait for it. `via`: 'script' or 'assistant', named in the log
- * line that says what runs. A warning does not pause the run: it goes on, and the
+ * line that says what runs. `onStart()`: called once a run or an edit has passed its
+ * check and starts (never for a refusal or a read), so a caller marks what it started,
+ * not what another caller holds. A warning does not pause the run: it goes on, and the
  * warning is in the result's log (the workflow runner logs it).
  * → { ok, cancelled, reason?, message?, text?, seconds, console, log }
  *   reason   why it did not run or failed;  message  an edit's reply
  *   text     a read's answer;  console  the line that does the same (null for a read)
  *   log      the lines written meanwhile, debug left out: [{ time, level, source, message }]
  */
-export async function runOperation(id, input, env, { via = 'script' } = {}) {
+export async function runOperation(id, input, env, { via = 'script', onStart = null } = {}) {
   const t0 = Date.now()
   const seconds = () => Math.round((Date.now() - t0) / 100) / 10
   const checked = checkOperation(id, input, env)
@@ -122,6 +124,7 @@ export async function runOperation(id, input, env, { via = 'script' } = {}) {
     }
   }
 
+  onStart?.()
   env.log(`${VIA[via] ?? VIA.script} › ${line}`)
   const stop = env.tapLog()
   let result

@@ -1,6 +1,5 @@
 import { ref } from 'vue'
 import { useImagesStore } from '../stores/useImagesStore.js'
-import { useLog } from './useLog.js'
 import { storeMaskTarget } from './maskTarget.js'
 import { cancelRun, detectPhotoFrame, POOL_SIZE } from '../workers/computeClient.js'
 import { buildBorderMask } from '../utils/maskCanvas.js'
@@ -15,7 +14,6 @@ import { pluralize } from '../core/textFormat.js'
 // outside them, grown by the inset.
 export function useFrameMask() {
   const imagesStore = useImagesStore()
-  const { log } = useLog()
   const busy = ref(false)
   const progress = ref(null) // { done, total }
   let cancelled = false
@@ -27,6 +25,8 @@ export function useFrameMask() {
    * → `{ masked, none, replaced, failed }` or `{ cancelled }`.
    */
   async function maskFrame(groups, { insetPct, existing, onProgress = null, target = storeMaskTarget(imagesStore) }) {
+    // The target's log: a preview's lines are no record of a run (maskTarget.js).
+    const { log } = target
     const sized = groups.filter((g) => g.w && g.h && g.images.length)
     const total = sized.reduce((n, g) => n + g.images.length, 0)
     if (busy.value || !total) return null
@@ -91,7 +91,7 @@ export function useFrameMask() {
             'Images',
           )
           const base = merge ? target.baseOf(img) : null
-          target.write(img, await buildBorderMask(r.natW, r.natH, m, base))
+          await target.write(img, await buildBorderMask(r.natW, r.natH, m, base))
           masked++
         }
       }

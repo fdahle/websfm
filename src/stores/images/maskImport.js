@@ -87,7 +87,7 @@ export function createMaskImport({ imageById, images, log, updateMask, maskBaseO
           if (!bySize.has(key)) bySize.set(key, maskFromFile(files[index], w, h))
           mask = await bySize.get(key)
         } else mask = await maskFromFile(files[index], w, h, base)
-        updateMask(imageId, mask)
+        await updateMask(imageId, mask)
         imported++
       } catch (err) {
         failed++
