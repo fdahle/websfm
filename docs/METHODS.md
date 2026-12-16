@@ -1413,6 +1413,13 @@ weak height observations from it constrain exactly that low-frequency mode.
   disagrees with the tie points by metres (cliffs, an active pit), a declared ±2 m would
   worsen the shape; σ at the local scatter (the floor above) keeps it and still moves the
   heights towards the DEM, and a DEM that agrees closely changes nothing.
+- **What it fixes and what it does not**: the ground's height and the block's bend. A focal
+  a fraction of a percent short leaves the ground right and the cameras low by that
+  fraction of the flying height, so camera heights against GPS are not the measure of a
+  held block; checkpoints are. On historical film placed by Find GCPs, where the photos
+  disagree with a polar DEM by tens of metres on steep rock, the σ floor takes over and the
+  hold narrows the scatter on stable ground it did not use, by a little to a third; it
+  does not correct a horizontal misplacement of that size (§6.10 does).
 
 ### 6.6 Guided marking
 

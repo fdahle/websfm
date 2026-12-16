@@ -13,7 +13,7 @@ reference tools' runs reused from earlier dates, their versions as stated), by `
 `scripts/bench/published.json`; the scores are in [benchmarks.json](benchmarks.json). Don't
 edit those tables by hand: a unit test fails when they differ from the data. The README's
 results table and the paper's tables are made from the same run. The sections with a date
-of their own (fisheye, bundle adjustment, TMA) are separate
+of their own (fisheye, bundle adjustment, TMA, the reference DEM hold) are separate
 runs, not yet part of the scoreboard.
 
 **Setup.** One Linux workstation: Intel i9-10900X (20 threads), 64 GB RAM, NVIDIA Quadro
@@ -411,6 +411,46 @@ against REMA on stable rock, NMAD. 2026-10-24.
 
 Coverage over snow and ice is the gap: WebSfM's DEM covered 55 % of the area against
 Metashape's 99 %, because it does not interpolate where matching finds no texture.
+
+### Holding a block to a reference DEM (2026-12-16)
+
+Georeference ▸ Hold to a reference DEM, each block's sparse model built three times on the
+same matches: without the hold, held at σ 2 m (Copernicus) or 5 m (REMA), and at σ 0.5 or
+1 m. Commits 17348b6f (drone, `exp/2026-12-16-f13-drone`) and dbd04eb8 (film,
+`exp/2026-12-16-f13-tma`).
+
+**Drone blocks without GCPs, against a global DEM** (Copernicus GLO-30, ±2 m). PUTI: its RTK
+positions in the solve at a hundred times their accuracy (about 1.5 m, as drone GPS), scored
+on its 15 GCPs as checkpoints through the app's own georeference. Quarry: positions raised
+3 m at σ 2 m, scored on the cameras' RTK positions (it has no checkpoints). *Dome*: the
+cameras' height RMS against RTK after a best-fit similarity (the block's bend).
+
+| block | run | checkpoints H / V | dome V | cameras' height, mean |
+| --- | --- | --- | --- | --- |
+| PUTI | no hold | 29.7 / 98.9 cm | 27.6 cm | +0.03 m |
+| PUTI | held, σ 2 m | 6.5 / 23.7 cm | 12.1 cm | −0.62 m |
+| PUTI | held, σ 0.5 m | 13.8 / 27.1 cm | 5.7 cm | −0.69 m |
+| Quarry | no hold | – | 8.8 cm | +3.00 m |
+| Quarry | held, σ 2 or 0.5 m | – | 6.4 cm | +2.36 m |
+
+On PUTI the hold puts the ground within a quarter metre and removes most of the bend; its
+focal is short, so the cameras then sit 0.6–0.7 m below RTK. Quarry is an active pit with
+cliffs: Copernicus disagrees with the tie points by 5.6 m about a smooth surface, so the hold
+takes that as its σ (either σ given gives the same run), keeps the shape and moves the
+heights by 0.6 m of the 3 m.
+
+**Antarctic film, against REMA** (4 m, Find GCPs control on rock, the paper's withheld 3 km
+blocks as checkpoints). Sparse points seen in ≥ 3 photos minus REMA on withheld rock:
+
+| block | NMAD, no hold → held | RMS, no hold → held | median, no hold → held |
+| --- | --- | --- | --- |
+| Rachel (58 photos) | 20.8 → 13.9 m | 62.6 → 52.7 m | +4.95 → +0.87 m |
+| Stubb (67) | 14.9 → 12.2 m | 45.9 → 37.2 m | −12.4 → −11.0 m |
+| Pequod (109) | 24.2 → 23.2 m | 50.3 → 48.1 m | −5.25 → −4.15 m |
+
+The photos disagree with REMA by 10–26 m about a smooth surface here, so σ 1 and 5 m give the
+same run, and the hold never made the withheld rock worse. The limit is the blocks' own
+geometry and Find GCPs' placement (its checkpoints 8–30 m in height), not the reference.
 
 ---
 

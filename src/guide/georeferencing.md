@@ -105,7 +105,11 @@ reference DEM's height ([reference DEM hold](help:reference-dem-hold)), so the b
 keeps the ground's shape. GCPs still place it. Placed by camera positions alone, its
 height is set between them and the DEM by their accuracies, so loose drone GPS
 heights give way to the DEM. Use it for blocks without good control and for historical
-photos. It is experimental: keep a few GCPs as check points to see what it did.
+photos. The ground then comes out at the DEM's height; if the focal is slightly off, the
+cameras sit a little below their GPS heights, as they should over ground placed right.
+Where the photos disagree with the DEM by metres (cliffs, an active pit, a coarse DEM on
+steep rock), the hold stays soft and changes little. A few GCPs kept as check points show
+what it did.
 
 ## Reference DEM to hold
 <!-- param: holdReference  default: The first imported -->
