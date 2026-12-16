@@ -3,7 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#171a21" />
+    <!-- Browser and installed-app title bar until the app starts; then useTheme sets both to
+         the theme the app shows (composables/useTheme.js, THEME_COLORS). -->
+    <meta name="theme-color" content="#171a21" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta
       name="description"
       content="Browser-based Structure-from-Motion and photogrammetry. Reconstruct 3D models locally without uploading your photographs."

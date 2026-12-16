@@ -9,6 +9,9 @@ import { computed, ref, watch } from 'vue'
 // one value (same pattern as useUiSettings / useGlossarySettings).
 const STORAGE_KEY = 'theme'
 const PREFERENCES = ['system', 'light', 'dark']
+// The browser's title bar (`theme-color`): the icon's dark tile, or the light ribbon.
+// index.html starts with the same two colours by the OS theme, until the app runs.
+const THEME_COLORS = { dark: '#171a21', light: '#ffffff' }
 
 const media =
   typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null
@@ -39,11 +42,16 @@ const theme = computed(() =>
 // `data-theme` is always written explicitly (never removed for dark): rules keyed
 // on [data-theme="dark"] — ViewerMap's OpenLayers attribution, for one — only
 // match when the attribute is present. `color-scheme` makes native scrollbars and
-// form controls follow along.
+// form controls follow along. Both `theme-color` tags get the app's colour, since
+// their media queries follow the OS and the app's own choice wins.
 function applyTheme(t = theme.value) {
   if (typeof document === 'undefined') return
-  document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark')
-  document.documentElement.style.colorScheme = t === 'light' ? 'light' : 'dark'
+  const resolved = t === 'light' ? 'light' : 'dark'
+  document.documentElement.setAttribute('data-theme', resolved)
+  document.documentElement.style.colorScheme = resolved
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+    meta.setAttribute('content', THEME_COLORS[resolved])
+  }
 }
 
 function setTheme(pref) {
