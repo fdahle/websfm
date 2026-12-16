@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { OPERATIONS, getOperation, validateInput, consoleLine, isDestructive, editArgNames } from './operations.js'
 import { RUN_BLOCKS, parseRunArgs } from './help/consoleRun.js'
-import { settingFields, workflowSettingKeys } from './workflow.js'
+import { settingFields, workflowSettingKeys, resolveWorkflowSettings } from './workflow.js'
 import { EDITS, parseEditArgs } from './help/consoleEdits.js'
 import { TOOLS } from './assistant/tools.js'
 import { splitArgs, checkConsoleLine } from './help/console.js'
@@ -181,6 +181,8 @@ describe('operations: a run takes every setting of its dialog', () => {
       'gen-dem',
       'gen-ortho',
       'gen-mesh',
+      'texture-mesh',
+      'decimate-mesh',
     ]) {
       const block = RUN_BLOCKS.find((b) => b.id === id)
       const typed = new Set(settingFields(block).map((f) => f.key))
@@ -220,6 +222,19 @@ describe('operations: a run takes every setting of its dialog', () => {
     expect(validateInput('run_dem', { classes: [2, 9] }).error).toMatch(/classes/)
     expect(parseRunArgs(['ortho', 'maxCost=0', 'seamWidth=2']).stages[0].settings).toEqual({ maxCost: 0, seamWidth: 2 })
     expect(parseRunArgs(['mesh', 'tiles=off', 'leafSpacings=65']).error).toMatch(/leafSpacings is at most 64/)
+    const texture = parseRunArgs(['texture', 'smoothness=1.5', 'useMasks=off', 'photoConsistency=on'])
+    expect(texture.stages[0].settings).toEqual({ smoothness: 1.5, useMasks: false, photoConsistency: true })
+    // The run gets them as the dialog sends them.
+    expect(resolveWorkflowSettings('texture-mesh', texture.stages[0].settings)).toMatchObject({
+      smoothness: 1.5,
+      useMasks: false,
+      photoConsistency: true,
+    })
+    expect(parseRunArgs(['texture', 'smoothness=6']).error).toMatch(/smoothness is at most 5/)
+    expect(parseRunArgs(['decimate', 'targetMode=count', 'targetTriangles=50000']).stages[0].settings).toEqual({
+      targetMode: 'count',
+      targetTriangles: 50000,
+    })
   })
 })
 

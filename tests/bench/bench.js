@@ -33,12 +33,7 @@ import { restoreProjectStores } from '/src/stores/projectStores.js'
 import * as opfs from '/src/utils/opfs.js'
 import { flushPersistence } from '/src/utils/persistence.js'
 import { useComputeSettings } from '/src/composables/useComputeSettings.js'
-import {
-  RECONSTRUCT_DEFAULTS,
-  RECONSTRUCT_PRESETS,
-  DECIMATE_MESH_DEFAULTS,
-  TEXTURE_DEFAULTS,
-} from '/src/core/defaults.user.js'
+import { RECONSTRUCT_DEFAULTS, RECONSTRUCT_PRESETS } from '/src/core/defaults.user.js'
 import { learnedDetector } from '/src/core/features/learnedDetectors.js'
 import { LOD_MIN_POINTS } from '/src/core/lod/build.js'
 import { MODEL_CACHE_NAME, modelUrl } from '/src/core/models/registry.js'
@@ -1191,40 +1186,28 @@ window.bench = {
     return { ...run, triangles: m?.count ?? 0, vertices: m?.nVerts ?? 0, digest: meshDigest(m) }
   },
 
-  // Decimate the computed mesh (Tools ▸ Mesh ▾ ▸ Decimate), as DecimateMeshModal does.
-  async decimate({ ...overrides } = {}) {
-    const s = { ...DECIMATE_MESH_DEFAULTS, ...overrides }
-    const src = recon.clouds.find((c) => c.kind === 'mesh' && !c.imported && !c.derived)
-    const settings =
-      s.targetTriangles > 0 && overrides.targetTriangles
-        ? { targetTriangles: Math.round(s.targetTriangles), preserveBoundary: !!s.preserveBoundary }
-        : { targetRatio: s.targetRatio, preserveBoundary: !!s.preserveBoundary }
-    const t0 = performance.now()
-    const cloud = await recon.editClouds(
-      { mode: 'mesh-decimate', sourceIds: [src?.id], settings, name: `${src?.name} (decimated)` },
-      report,
-    )
-    return { settings, seconds: (performance.now() - t0) / 1000, triangles: cloud?.count ?? 0 }
+  // Decimate Mesh (`run decimate`) on the main mesh. `targetTriangles` alone means Reduce to ▸
+  // Triangle count, as it did before the stage ran through the registry. Takes no flags.
+  async decimate(opts = {}) {
+    const o = opts.targetTriangles > 0 && opts.targetMode == null ? { ...opts, targetMode: 'count' } : opts
+    const before = new Set(recon.clouds.map((c) => c.id))
+    const run = await runStage('run_decimate', 'decimate-mesh', null, o)
+    // None when the mesh is already at or below the target (the run keeps it).
+    const m = recon.clouds.find((c) => c.kind === 'mesh' && !before.has(c.id))
+    return { ...run, triangles: m?.count ?? null, digest: meshDigest(m) }
   },
 
-  // Texture the newest untextured mesh (a decimated copy if there is one), settings
-  // resolved as TextureMeshModal.run() does.
-  async texture({ ...overrides } = {}) {
-    const { useGpu, memBudgetBytes } = useComputeSettings()
-    const meshes = recon.clouds.filter((c) => c.kind === 'mesh' && !c.texture)
-    const src = meshes[meshes.length - 1]
-    const settings = {
-      ...TEXTURE_DEFAULTS,
-      useGpu: overrides.useGpu ?? useGpu.value,
-      memBudgetBytes: memBudgetBytes.value,
-      ...overrides,
-    }
-    const t0 = performance.now()
-    const cloud = await recon.textureMesh({ sourceId: src?.id, settings }, report)
+  // Texture Mesh (`run texture`): the main mesh (else the newest untextured one), decimated
+  // first to `decimateTo` triangles when set; Settings ▸ Compute's GPU and limit. A separate
+  // `decimate` stage before it does not chain: the main mesh is textured. Takes no flags.
+  async texture(opts = {}) {
+    const before = new Set(recon.clouds.map((c) => c.id))
+    const run = await runStage('run_texture', 'texture-mesh', null, opts)
+    const cloud = recon.clouds.find((c) => c.kind === 'mesh' && c.texture && !before.has(c.id))
+    const src = recon.clouds.find((c) => c.id === cloud?.textureSummary?.sourceId)
     return {
-      settings,
-      seconds: (performance.now() - t0) / 1000,
-      source: src?.name ?? null,
+      ...run,
+      source: src?.name ?? cloud?.textureSummary?.sourceName ?? null,
       sourceTriangles: src?.count ?? 0,
       summary: cloud?.textureSummary ?? null,
     }

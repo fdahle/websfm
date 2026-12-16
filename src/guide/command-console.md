@@ -46,7 +46,7 @@ Tools edits `filter`, `normals`, `icp`, `classify`, `section`, `clean`, `smooth`
 `decimate`. A stage takes
 its settings after it as `key=value`, the same settings the Workflow Builder shows:
 `run dense minViews=3 mesh preset=high trim=strong`. `detect`, `match`, `sparse`,
-`depth`, `dense`, `dem`, `ortho` and `mesh` also take the rest of their dialog's settings, those under Show advanced settings
+`depth`, `dense`, `dem`, `ortho`, `mesh` and `texture` also take the rest of their dialog's settings, those under Show advanced settings
 (`run match strategy=preselect preselectMethod=footprint minOverlap=20`; a list of choices
 is written with commas, `run dem points=classes classes=2,6`); a field the dialog
 leaves blank for the run to decide is `auto` (`run depth minConsistent=auto`). A setting left

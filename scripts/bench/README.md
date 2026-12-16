@@ -139,20 +139,25 @@ Booleans go in a config file: on the command line `--gpu false` is the string "f
 - `sceneType`: `object` or `aerial`.
 - `detect`, `match`, `recon`: settings layered over the app's defaults, exactly as the
   modals do it. `preset` selects a preset delta (`low` / `high`). `detect`, `match`,
-  `recon`, `depth`, `dense`, `dem`, `ortho` and `mesh` run through the app's operation
-  registry, as
+  `recon`, `depth`, `dense`, `dem`, `ortho`, `mesh`, `texture` and `decimate` run through
+  the app's operation registry, as
   `websfm.run('run_detect', …)` does in the app: their keys are the settings `run detect`,
-  `run match`, `run sparse`, `run depth`, `run dense`, `run dem`, `run ortho` and
-  `run mesh` take (**help run depth** in the console lists
+  `run match`, `run sparse`, `run depth`, `run dense`, `run dem`, `run ortho`, `run mesh`,
+  `run texture` and `run decimate` take (**help run depth** in the console lists
   them; a blank field of the dialog is `"auto"` or `null`), and the run's log starts with
   the console line it ran. A key that is no setting but an internal tuning value
   (`recon`: `secondaryMinImages`, `baSolver: { "direct": true }`; `depth`: `coarseLong` …;
   `dense`: `consistencyPx` …; `mesh`: `holeAreaRatio` …) is set as Debug ▸ Flags sets `sfm.…`,
-  `depth.…`, `fuse.…` or `mesh.…` for that stage only (`dem` and `ortho` have no flags), and logged as a
+  `depth.…`, `fuse.…` or `mesh.…` for that stage only (`dem`, `ortho`, `texture` and
+  `decimate` have no flags), and logged as a
   changed flag; a key that is neither fails the stage. `memBudgetBytes` and `useGpu` in
   these stages are Settings ▸ Compute for that stage (the memory limit, the GPU), as the app
   has them: in `dense` the limit is also what fusion's arrays in wasm memory may use, and
-  `mesh`'s Texture step textures with them. `dem` and `ortho` take the dialog's Frame: `crs`
+  `mesh`'s Texture step and `texture` texture with them. `texture` textures the main mesh
+  (else the newest untextured one) and decimates it first with `decimateTo` (triangles), as
+  the workflow block does; a `decimate` stage before it does not chain into it. `decimate`
+  works on the main mesh; `targetTriangles` alone means `targetMode: "count"`. Both report the
+  mesh digest. `dem` and `ortho` take the dialog's Frame: `crs`
   `auto` (the default) is the project CRS on a georeferenced project, as the dialog opens, so
   a config that compares frames names `crs`. `recon`'s experiment keys (`posePriors`, `leverArm`, `sensor`, `priorShift`
   … `gcpMarkSigma`, `demCheck`, `sensorKind`, `demHold`) change what the project holds for

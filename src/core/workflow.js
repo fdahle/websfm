@@ -49,6 +49,7 @@ import DEPTH_MAPS_EN from './i18n/en/depthMaps.js'
 import DENSE_EN from './i18n/en/dense.js'
 import RASTER_EN from './i18n/en/raster.js'
 import MESH_EN from './i18n/en/mesh.js'
+import TEXTURE_MESH_EN from './i18n/en/textureMesh.js'
 import {
   END_TARGET,
   GATE_FAIL_ACTIONS,
@@ -68,6 +69,7 @@ const ENGLISH = {
   dense: DENSE_EN,
   raster: RASTER_EN,
   mesh: MESH_EN,
+  textureMesh: TEXTURE_MESH_EN,
 }
 const SPARSE_LABEL_KEYS = {
   minMatchesForRegistration: 'sparse.minMatches',
@@ -390,6 +392,11 @@ export const WORKFLOW_BLOCKS = [
       { key: 'levelColours', label: 'Level colours', type: 'boolean' },
       { key: 'unseen', label: 'Faces no photo sees', type: 'select', options: ['colour', 'remove'] },
     ],
+    [
+      { key: 'smoothness', type: 'number', min: 0, max: 5 },
+      { key: 'useMasks', type: 'boolean' },
+      { key: 'photoConsistency', type: 'boolean' },
+    ].map((f) => advancedField(f, `textureMesh.field.${f.key}`)),
   ),
 
   interactive('eval-overview', 'Quality Report', 'Evaluation'),
