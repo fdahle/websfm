@@ -452,24 +452,15 @@ export function createBundleSession(ctx) {
   // Control the solve weighed less (solver slot 13, reconstruction.js controlOutliers):
   // named once a run, a wrong position or GCP being the usual cause.
   const controlLogged = new Set()
-  const noteControl = (label, result, uuidList) => {
+  // `demCount`: a DEM-held solve lists its held tie points first among the anchors, the
+  // GCPs after them (demAnchoredRounds).
+  const noteControl = (label, result, uuidList, demCount = 0) => {
     const dw = result?.controlDownweighted
     if (!dw) return
-    const names = dw.priors.map((ci) => imageByUuid(uuidList[ci])?.name ?? uuidList[ci])
-    const what = [
-      names.length
-        ? `${pluralize(names.length, 'camera position')} (${names.slice(0, 6).join(', ')}${names.length > 6 ? ', …' : ''})`
-        : '',
-      dw.anchors.length ? pluralize(dw.anchors.length, 'GCP') : '',
-    ]
-      .filter(Boolean)
-      .join(' and ')
-    const line =
-      `${capitalize(label)}: ${what} weighed less: their residual is past ${dw.delta.toFixed(1)} σ, far beyond ` +
-      "the others'. Check them for a wrong value (Quality Report ▸ GCP and pose tables)"
+    const { line, level } = controlNote(label, dw, demCount, (ci) => imageByUuid(uuidList[ci])?.name ?? uuidList[ci])
     if (controlLogged.has(line)) return
     controlLogged.add(line)
-    log(line, 'warn', 'Sparse')
+    log(line, level, 'Sparse')
   }
   // Whether a solve held by GCPs (or a DEM) was kept: the ground's height is then
   // controlled, not only the cameras' (focalHeight.js).
@@ -671,7 +662,7 @@ export function createBundleSession(ctx) {
       })
     let result = await solve(refineMode)
     noteBaSolver(label, result)
-    if (constrained) noteControl(label, result, uuidList)
+    if (constrained) noteControl(label, result, uuidList, gcp?.demCount ?? 0)
     // The readout trial: the first solve after the track filter that estimates a readout
     // also runs without one. The readout stays only if it lowers the reprojection RMS by
     // at least rollingShutterMinGain (0: it may not raise it) and every group's |τ| is
@@ -1450,6 +1441,7 @@ export function createBundleSession(ctx) {
         anchorPts: gcpSetup?.anchorPts ?? [],
         observations: gcpSetup?.observations ?? [],
         anchors: [...anchors, ...(gcpSetup?.anchors ?? [])],
+        demCount: anchors.length,
       }
       const mode =
         cfg.gcpRefineIntrinsics === 'auto'
@@ -1569,4 +1561,32 @@ export function createBundleSession(ctx) {
     // The readout trial's verdict: 'kept', 'dropped', or null (not run).
     readoutVerdict: () => readoutVerdict,
   }
+}
+
+// The line for the control a solve weighed less (reconstruction.js controlOutliers):
+// `dw` = { delta, anchors: [anchor index], priors: [camera index] }; the first
+// `demCount` anchors are tie points held to a reference DEM, the rest GCPs. Held tie
+// points alone are the robust loss doing its work (ground that changed since the DEM,
+// vegetation, a DEM error), not a value the user typed: a record at info. A camera
+// position or a GCP is the usual sign of a wrong value: a warning. → { line, level }
+export function controlNote(label, dw, demCount, nameOfCam) {
+  const names = dw.priors.map(nameOfCam)
+  const demHeld = dw.anchors.filter((i) => i < demCount).length
+  const gcps = dw.anchors.length - demHeld
+  const what = [
+    names.length
+      ? `${pluralize(names.length, 'camera position')} (${names.slice(0, 6).join(', ')}${names.length > 6 ? ', …' : ''})`
+      : '',
+    gcps ? pluralize(gcps, 'GCP') : '',
+    demHeld ? pluralize(demHeld, 'tie point held to the DEM', 'tie points held to the DEM') : '',
+  ]
+    .filter(Boolean)
+    .join(' and ')
+  const demOnly = !names.length && !gcps
+  const line =
+    `${capitalize(label)}: ${what} weighed less: their residual is past ${dw.delta.toFixed(1)} σ, far beyond ` +
+    (demOnly
+      ? "the others'. The ground there may differ from the reference DEM (changed since, vegetation, a DEM error)"
+      : "the others'. Check them for a wrong value (Quality Report ▸ GCP and pose tables)")
+  return { line, level: demOnly ? 'info' : 'warn' }
 }
