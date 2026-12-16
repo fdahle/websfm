@@ -1580,6 +1580,12 @@ export const RASTER_TUNING = {
   // The longest side, in cells, an orthophoto gets at Auto (never coarser than its
   // surface).
   orthoAutoMaxSide: 16384,
+  // Photos an orthophoto worker decodes ahead of the one it paints, so decoding overlaps
+  // painting. More can be faster on many cores; each one in flight holds a photo in memory,
+  // which comes off the photo cache.
+  //
+  // workers/ops/ortho.js (its cache plan), core/products/orthoVisits.js.
+  orthoPhotoPrefetch: 4,
 }
 
 // The 2D map's Photos layer and photo ground grids (core/products/photoGrid.js).

@@ -166,12 +166,11 @@ export function createMeshTexture({
   // is a run of views (each costs about the same); a bake share a run of photos of about
   // equal work (texels to fill, plus a decode each), on the workers other than 0 when
   // there are three or more, so worker 0 pastes their blocks as they arrive.
-  // settings.textureWorkers: the most workers to use (default: the pool).
   async function runTexture(input, transfer, onProgress) {
     const onLog = (m, l, c) => log(m, l, c ?? 'Products')
     const runId = `texture-${Date.now()}-${Math.random().toString(36).slice(2)}`
     const { views, settings } = input
-    const want = Math.max(1, Math.min(POOL_SIZE, settings.textureWorkers ?? POOL_SIZE))
+    const want = POOL_SIZE
     let begun = false
     try {
       const begin = await textureBegin(

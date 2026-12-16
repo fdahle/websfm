@@ -51,6 +51,10 @@ its settings after it as `key=value`, the same settings the Workflow Builder sho
 is written with commas, `run dem points=classes classes=2,6`); a field the dialog
 leaves blank for the run to decide is `auto` (`run depth minConsistent=auto`). A setting left
 out keeps its default. **help run dense** lists a stage's settings, their values and defaults.
+The Tools edits and `texture` work on what the stage before them on the same line made,
+else on the main dense cloud or mesh: `run decimate targetMode=count targetTriangles=200000 texture`
+textures the decimated copy, while `texture` typed on a line of its own textures the main
+mesh (`run texture decimateTo=200000` decimates it first).
 
 `run workflow Full pipeline` runs one of the project's saved workflows by name
 (the start of the name is enough) with its own settings and policies. When it waits

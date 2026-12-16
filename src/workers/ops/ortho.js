@@ -11,6 +11,7 @@ import {
   orthoBlockSize,
 } from '../../core/products/ortho.js'
 import { orthoCacheLog } from '../../core/products/orthoPlan.js'
+import { RASTER_TUNING } from '../../core/tuning.js'
 import { MAX_SEAM_CELLS } from '../../core/products/orthoMosaic.js'
 import { makeSampleMap } from '../../core/sfm/displayFrame.js'
 import { packRgb } from '../../core/products/undistort.js'
@@ -364,11 +365,11 @@ export function makeOrthoOps({ rasterize } = {}) {
     // ¾ of the pool leaves after those. Quarry (2026-10-20, 12 GiB budget, a 98 M-point
     // cloud open): an 11 GB cache failed an allocation at 15.5 GB of process data, short of
     // the 16 GiB pool, as the 80 MB photo buffers came and went; the quarter is that slack.
-    // Photos load ahead of their visit (ortho.js planPhotos; `photoPrefetch`, 4): the
-    // decodes overlap, and each one in flight holds an entry beyond the cache.
+    // Photos load ahead of their visit (ortho.js planPhotos; RASTER_TUNING.orthoPhotoPrefetch):
+    // the decodes overlap, and each one in flight holds an entry beyond the cache.
     // Split over `shares` workers, each has its own block planes, cache and photos in
     // flight; the overviews stay with the writer.
-    const photoPrefetch = settings.photoPrefetch ?? 4
+    const photoPrefetch = RASTER_TUNING.orthoPhotoPrefetch
     // Each worker's cache when `k` workers split the blocks, and whether the tab, not the
     // budget, set it.
     const cacheFor = (k) => {
