@@ -39,31 +39,53 @@ function bufferOf(ta) {
 // true GSD, replacing the midpoint approximation). Collecting the valid depths to
 // sort is a one-time cost at write, dwarfed by the minutes already spent computing
 // the map.
+// The median is selected, not sorted: a copy of every valid depth to sort was 8 B a
+// pixel, past one browser buffer for a map over ~270 Mpx (and on the page's main
+// thread, where saved maps are written). A positive float orders as its bits do, so
+// two histograms of 2^16 bins (the high half of the bits, then the low half within the
+// median's bin) give the exact (n >> 1)-th smallest depth in three passes.
 export function depthCoverage(depth) {
   if (!depth || !depth.length) return { validPx: 0, depthMin: null, depthMax: null, depthMedian: null }
   let min = Infinity,
     max = -Infinity,
     n = 0
-  // The valid depths in a typed array, sorted natively: a boxed JS array and a comparator
-  // sort took ~0.1 s for a 600 × 450 map on the page's main thread, where saved maps are
-  // written. A double holds every depth exactly, so the same median.
-  const vals = new Float64Array(depth.length)
+  const bits = depth instanceof Float32Array ? new Uint32Array(depth.buffer, depth.byteOffset, depth.length) : null
+  const hi = new Uint32Array(65536)
   for (let i = 0; i < depth.length; i++) {
     const d = depth[i]
     if (d > 0) {
-      vals[n++] = d
+      n++
       if (d < min) min = d
       if (d > max) max = d
+      if (bits) hi[bits[i] >>> 16]++
     }
   }
   if (!n) return { validPx: 0, depthMin: null, depthMax: null, depthMedian: null }
-  const sorted = vals.subarray(0, n).sort()
   return {
     validPx: n,
     depthMin: min,
     depthMax: max,
-    depthMedian: sorted[n >> 1],
+    depthMedian: bits ? medianOfBits(depth, bits, hi, n) : sortedMedian(depth, n),
   }
+}
+
+function medianOfBits(depth, bits, hi, n) {
+  let k = n >> 1,
+    top = 0
+  while (k >= hi[top]) k -= hi[top++]
+  const lo = new Uint32Array(65536)
+  for (let i = 0; i < depth.length; i++) if (depth[i] > 0 && bits[i] >>> 16 === top) lo[bits[i] & 0xffff]++
+  let low = 0
+  while (k >= lo[low]) k -= lo[low++]
+  return new Float32Array(new Uint32Array([((top << 16) | low) >>> 0]).buffer)[0]
+}
+
+// Any other array (a Float64 plane in a test): its valid depths sorted.
+function sortedMedian(depth, n) {
+  const vals = new Float64Array(n)
+  let j = 0
+  for (let i = 0; i < depth.length; i++) if (depth[i] > 0) vals[j++] = depth[i]
+  return vals.sort()[n >> 1]
 }
 
 // Split one in-memory depth map into { meta, buffers } for the writer. The

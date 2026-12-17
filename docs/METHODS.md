@@ -1859,6 +1859,13 @@ few very large film frames), each slab reads just its outline's pixel box of eac
 out are counted for the summary from the outline pass, so the counts match a whole read. A
 strip-shaped slab's box spans most rows of a map, and a row-major file then costs its whole
 read and a copy, so boxes are read only when they buy workers.
+The streamed check holds a map's pixels in one piece in plain arrays, the largest its world
+points (Float64×3), so no map may have more than `DENSIFY_STREAMED_ELIG_MAX` pixels in one
+slab: once the budget and the cell limits hold, the plan narrows its slabs until each map's
+pixels in a slab fit (`mostEligible`), and raises the step only where no slab plan does. The
+plan's pre-passes read the maps on as many workers as the buffer share holds their depth and
+cost, and a plane past 256 MB is read in 64 MB pieces (`readWhole`): two whole-file reads of
+~2 GB planes at once failed in Chrome.
 The accumulator and a cloud past 2 GiB live in WebAssembly memories (`core/bigArray.js`),
 outside Chrome's 2 GiB per-ArrayBuffer cap and 16 GiB per-tab pool: with Memory64 an
 accumulator holds 2³⁰ cells and a cloud ~1.4 G points. The slabs, and the cloud they are

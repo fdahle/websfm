@@ -64,9 +64,22 @@ export function createFusionRun({
     // worker 0 asks for each pass as a batch, the maps go in contiguous runs to the
     // fusion's `workers` slots (worker 0 too: its plan call waits meanwhile), and the parts
     // go back to it. On quarry the plan's passes were most of fusion on one worker.
+    // Each share reads one map's depth and cost planes at a time, in plain buffers: no
+    // more shares than the buffer share holds (four 29,900 px film maps, 3.5 GB each, on
+    // four workers passed the tab's pool).
+    const lightBytes = Math.max(0, ...mapsInput.map((m) => 8 * (m.width ?? 0) * (m.height ?? 0)))
+    const fitShares = lightBytes > 0 ? Math.max(1, Math.floor(budget / (1.25 * lightBytes))) : Infinity
+    const nShares = Math.max(1, Math.min(workers, mapsInput.length, fitShares))
+    if (nShares < Math.min(workers, mapsInput.length))
+      log(
+        `Fusion plan: reading the maps on ${pluralize(nShares, 'worker')}, each holding one map's depth and cost ` +
+          `(${formatBytes(lightBytes)}) within the ${formatBytes(budget)} of buffers`,
+        'info',
+        'Dense',
+      )
     const onPlanEvent = (ev, [token, request]) => {
       if (ev !== 'batch') return
-      const shares = contiguousChunks(mapsInput.length, Math.max(1, Math.min(workers, mapsInput.length)))
+      const shares = contiguousChunks(mapsInput.length, nShares)
       Promise.all(
         shares.map((refs, w) =>
           workerDensify(

@@ -582,7 +582,17 @@ export function createDepthRun({
               withPhase(offset(saved2.size), 'pass2'),
               (m, ack) => {
                 takePreview(m)
-                const { meta, buffers } = serializeDepthMap(m)
+                let laid
+                try {
+                  laid = serializeDepthMap(m)
+                } catch (err) {
+                  // Thrown, the worker would wait for an acknowledgement that never comes.
+                  stageFailure ??= err
+                  ack()
+                  cancelRun(err.message)
+                  return
+                }
+                const { meta, buffers } = laid
                 if (at.has(m.uuid)) run.metas[at.get(m.uuid)] = meta
                 staged.push(
                   run

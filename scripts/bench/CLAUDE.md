@@ -46,6 +46,10 @@ reaching the GPU*). The traps below each cost a run before they were written dow
   runs in `systemd-run --user --scope -q -p MemoryMax=40G -p MemorySwapMax=0 <cmd>`, a
   one-off background command too: in VS Code's cgroup, a job that fills RAM gets the whole of
   VS Code (and the Claude session) killed by systemd-oomd.
+- Google Chrome leaves that scope: it moves itself into `app-com.google.Chrome-<pid>.scope`,
+  so `MemoryMax` caps node and Vite but not the browser. Read the browser's memory there
+  (`systemctl --user show <scope> -p MemoryCurrent -p MemoryPeak`) and keep the app's own
+  limit (`memBudgetGb`) under what the machine can spare.
 - `systemd-run --scope` runs a bench outside the unit that started it: stopping that unit
   leaves the bench running; kill the bench's node process too. And never wait with
   `until ! pgrep -f "<pattern>"`: the waiting shell's own command line matches, so it never ends.

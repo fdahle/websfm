@@ -245,6 +245,10 @@ export const accumulatorCellLimit = (maxArrayBytes = maxLocalArrayBytes()) =>
 // two-photo count 1, the eligible index (Int32) and world point (Float64×3) 28, and the
 // Int32 list of pixels still open 4.
 export const DENSIFY_STREAMED_ELIG_BYTES = 22 + 28 + 4
+// The largest of those arrays, the world points (Float64×3): one plain ArrayBuffer, so
+// a map's eligible pixels in one slab are at most MAX_BUFFER_BYTES / 24 (≈ 89 M), which
+// a map past ~90 Mpx can exceed in one piece (fusionPlan.js narrows the slabs).
+export const DENSIFY_STREAMED_ELIG_MAX = Math.floor(MAX_BUFFER_BYTES / 24)
 
 // A depth map's planes per pixel from its meta: depth 4 + cost 4 + rgb 3, and normals
 // octahedral (4) or, in a map saved before, Float32 (12).

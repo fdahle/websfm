@@ -1,5 +1,18 @@
 import { deserializeDepthMap, planeBytes } from './depthMapCodec.js'
 
+// A whole file's bytes. A large plane is read in pieces into one array: two workers each
+// reading a plane of about 2 GB in one arrayBuffer() made the browser refuse the reads
+// (NotReadableError, or a failed buffer allocation) where the same planes read one at a time.
+const WHOLE_READ_MAX = 256 * 2 ** 20,
+  READ_CHUNK = 64 * 2 ** 20
+export async function readWhole(file, { chunkBytes = READ_CHUNK, wholeMax = WHOLE_READ_MAX } = {}) {
+  if (file.size <= wholeMax) return file.arrayBuffer()
+  const out = new Uint8Array(file.size)
+  for (let off = 0; off < file.size; off += chunkBytes)
+    out.set(new Uint8Array(await file.slice(off, Math.min(file.size, off + chunkBytes)).arrayBuffer()), off)
+  return out.buffer
+}
+
 // File/Blob handles are structured-cloned without materializing their bytes.
 // Each call owns one map; callers release it before requesting its replacement.
 // `normals: false` leaves the normal plane unread (4 B/px, 12 in maps saved before): the
@@ -7,7 +20,7 @@ import { deserializeDepthMap, planeBytes } from './depthMapCodec.js'
 export async function readDepthFiles(entry, { normals = true } = {}) {
   const buffers = {}
   for (const [key, file] of Object.entries(entry.files)) {
-    buffers[key] = file && (normals || key !== 'nrm') ? await file.arrayBuffer() : null
+    buffers[key] = file && (normals || key !== 'nrm') ? await readWhole(file) : null
   }
   const map = deserializeDepthMap(entry, buffers)
   if (!map) throw new Error(`Corrupt depth map ${entry.uuid}; recompute depth maps`)
@@ -20,7 +33,7 @@ export async function readDepthFiles(entry, { normals = true } = {}) {
 // instead of 4) made them ~6× the I/O and allocation for data nobody reads.
 export async function readDepthOnly(entry) {
   const file = entry.files?.depth
-  const buffer = file ? await file.arrayBuffer() : null
+  const buffer = file ? await readWhole(file) : null
   if (
     !buffer ||
     !(entry.width > 0) ||
@@ -46,7 +59,7 @@ export async function readDepthOnly(entry) {
 export async function readDepthAndCost(entry) {
   const want = planeBytes(entry.width, entry.height)
   const read = async (key) => {
-    const buffer = entry.files?.[key] ? await entry.files[key].arrayBuffer() : null
+    const buffer = entry.files?.[key] ? await readWhole(entry.files[key]) : null
     if (!buffer || buffer.byteLength !== want[key])
       throw new Error(`Corrupt depth map ${entry.uuid}; recompute depth maps`)
     return new Float32Array(buffer)

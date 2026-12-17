@@ -387,6 +387,49 @@ describe('bounded map loading', () => {
       expect(run.counters.accBytes).toBeLessThanOrEqual(planned)
     }
   })
+  // The streamed check holds a map's pixels in one piece in plain arrays (24 B each for the
+  // world points): a very large map needs slabs for that alone, whatever the budget, and
+  // the slabs fuse the same cloud. Past what slabs can cure, the step rises.
+  it('slabs a map whose pixels in one piece pass what the check can hold', async () => {
+    const ms = [...maps(), ...maps().map((m, j) => ({ ...m, uuid: `far${j}`, t: [m.t[0] - 30, 0, 10] }))]
+    // A fine cell, so a map spans many of the plan's bins (16 cells each), as a real one does.
+    const opts = { removeIsolated: false, mergeCell: 0.05, cacheBytes: 3 * 32 * 32 * 4 }
+    const entries = files(ms),
+      load = (i) => readDepthFiles(entries[i])
+    const one = await fuseDepthMapsStreamed(entries, load, opts)
+    expect(one.summary.slabs).toBe(1)
+    const most = Math.max(...ms.map((m) => m.depth.filter((d) => d > 0).length))
+    const limits = { eligiblePx: Math.floor(most * 0.6) }
+    const logs = []
+    const plan = await fuseDepthMapsStreamed(entries, load, { ...opts, limits, planOnly: true }, (m) => logs.push(m))
+    expect(plan.slabs.length).toBeGreaterThan(1)
+    const split = await fuseDepthMapsStreamed(entries, load, { ...opts, limits })
+    expect(split.summary.slabs).toBeGreaterThan(1)
+    expect(rows(split)).toEqual(rows(one))
+    // Fewer than one bin's pixels: no slab plan helps, so the step doubles, or the run refuses.
+    const stepped = []
+    const coarse = await fuseDepthMapsStreamed(entries, load, { ...opts, limits: { eligiblePx: 40 } }, (m, l) =>
+      stepped.push([m, l]),
+    )
+    expect(coarse.refused).toBeUndefined()
+    expect(
+      stepped.some(([m, l]) => l === 'warn' && m.includes('the consistency check can hold') && m.includes('step 2px')),
+    ).toBe(true)
+    const refused = await fuseDepthMapsStreamed(entries, load, { ...opts, limits: { eligiblePx: 1 }, autoStep: false })
+    expect(refused.refused).toBeTruthy()
+    // Over budget as well: the budget is the reason (a coarser cell or step for it comes
+    // first), not the pixels, which narrower slabs cure once the plan fits.
+    const both = []
+    const over = await fuseDepthMapsStreamed(
+      entries,
+      load,
+      { ...opts, limits, memBudgetBytes: 1, autoStep: false },
+      (m, l) => both.push([m, l]),
+    )
+    expect(over.refused).toBeTruthy()
+    expect(both.some(([m, l]) => l === 'error' && m.includes('even in slabs'))).toBe(true)
+    expect(both.some(([m]) => m.includes('the consistency check can hold'))).toBe(false)
+  })
   // An oblique photo sees to the horizon: a few of its pixels lie far off. Point position
   // "mean" lets each pixel move by its own distance, not the farthest one's: one reach for
   // the whole scene made the halo wider than a slab and cut a slab at every cell row.

@@ -97,16 +97,28 @@ export function createDepthMapCache({ isPersisting, currentProjectId, mainSparse
       metas,
       // → the write, settled (never rejects): the run's backpressure waits on it.
       // `onSaved(meta)` runs once the map is on disk (a run journal records it).
+      // A map that cannot even be laid out for writing fails like a write: thrown here,
+      // the run's backpressure would wait on an acknowledgement that never comes.
       add(m, onSaved = null) {
-        const { meta, buffers } = serializeDepthMap(m)
+        const fail = (err) => {
+          if (failure) return
+          failure = err
+          onWriteFailure?.(err)
+        }
+        let laid
+        try {
+          laid = serializeDepthMap(m)
+        } catch (err) {
+          fail(err)
+          const write = Promise.resolve()
+          writes.push(write)
+          return write
+        }
+        const { meta, buffers } = laid
         metas.push(meta)
         const write = saveOrMove(() => opfs.saveDepthPlane(projectId, m.uuid, buffers)).then(
           () => onSaved?.(meta),
-          (err) => {
-            if (failure) return
-            failure = err
-            onWriteFailure?.(err)
-          },
+          fail,
         )
         writes.push(write)
         return write

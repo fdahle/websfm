@@ -198,4 +198,26 @@ describe('depthCoverage', () => {
       )
     }
   })
+
+  // The median is selected from the float's bits in two histograms: depths that share
+  // the high half of their bits, ties, other signs and an offset or shared view must all
+  // give the sorted array's (n >> 1)-th value.
+  it('selects the exact median wherever the depths fall in the histograms', () => {
+    let st = 11
+    const r = () => (st = (Math.imul(st, 1103515245) + 12345) >>> 0) / 2 ** 32
+    const median = (a) => [...a].filter((d) => d > 0).sort((x, y) => x - y)[[...a].filter((d) => d > 0).length >> 1]
+    const sets = [
+      Float32Array.from({ length: 5000 }, () => 2.18 + r() * 0.03), // one high bin
+      Float32Array.from({ length: 5000 }, (_, i) => [3, 3, 3, 5][i % 4]), // ties
+      Float32Array.from({ length: 5000 }, () => (r() < 0.3 ? -r() : 10 ** (r() * 12 - 6))), // negatives, every scale
+      Float32Array.from({ length: 6 }, (_, i) => [0, -1, 7, Infinity, 2, 2][i]),
+    ]
+    for (const depth of sets) expect(depthCoverage(depth).depthMedian).toBe(median(depth))
+    const backing = Float32Array.from({ length: 4001 }, () => 1 + r())
+    const view = backing.subarray(7, 3000)
+    expect(depthCoverage(view).depthMedian).toBe(median(view))
+    const shared = new Float32Array(new SharedArrayBuffer(view.byteLength))
+    shared.set(view)
+    expect(depthCoverage(shared)).toEqual(depthCoverage(view))
+  })
 })

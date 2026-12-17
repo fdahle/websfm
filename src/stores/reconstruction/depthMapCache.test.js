@@ -61,6 +61,22 @@ describe('streamed depth maps', () => {
     expect(unhandled).not.toHaveBeenCalled()
   })
 
+  // The run's backpressure waits on the promise add() returns: a map that cannot be laid
+  // out for writing must fail the run, not throw past the acknowledgement and hang it.
+  it('fails the run on a map it cannot lay out, and still returns a settled write', async () => {
+    opfs.saveDepthPlane.mockImplementation(async () => {})
+    const failures = []
+    const run = await cache().beginStreamedDepthMaps({ onWriteFailure: (e) => failures.push(e) })
+    const broken = { ...map('b'), K: null }
+    let write
+    expect(() => (write = run.add(broken))).not.toThrow()
+    await expect(write).resolves.toBeUndefined()
+    expect(failures).toHaveLength(1)
+    expect(failures[0]).toBeInstanceOf(TypeError)
+    await expect(run.settled()).rejects.toBe(failures[0])
+    expect(opfs.saveDepthPlane).not.toHaveBeenCalled()
+  })
+
   it('waits while the project moves to a folder, then saves there and commits', async () => {
     const full = Object.assign(new Error('Storage is full'), { storageFull: true })
     let moved = false

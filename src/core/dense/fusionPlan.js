@@ -20,6 +20,7 @@ import {
   cloudPointLimit,
   depthPlaneBytesPerPx,
   DENSIFY_STREAMED_ELIG_BYTES,
+  DENSIFY_STREAMED_ELIG_MAX,
 } from './memBudget.js'
 import { unprojectPixel, pixelUnprojector, pixelReach, sliceCorners, sliceMisses, MEAN_REACH } from './denseGeometry.js'
 import { cameraCenter } from '../sfm/geometry.js'
@@ -324,6 +325,22 @@ export function planStreamedInput(maps, mapBins, slabs, halo = 0, mapReach = nul
       return most
     },
   })
+}
+// The most pixels one map has in one piece of a plan (`slabs` null: one piece), as the
+// streamed check holds them (DENSIFY_STREAMED_ELIG_MAX); a map without counts, its whole
+// grid at `step`.
+export function mostEligible(maps, mapBins, slabs, halo = 0, mapReach = null, step = 1) {
+  let most = 0
+  maps.forEach((m, mi) => {
+    const flat = mapBins?.[mi]
+    if (!flat) {
+      most = Math.max(most, Math.ceil(m.width / step) * Math.ceil(m.height / step))
+      return
+    }
+    const reach = halo + (mapReach?.[mi] ?? 0)
+    for (const s of slabs ?? [{ lo: -Infinity, hi: Infinity }]) most = Math.max(most, eligibleIn(flat, s, reach))
+  })
+  return most
 }
 // Map pixels the estimate's bins put in slab `s` or within `reach` cells of it.
 function eligibleIn(flat, s, reach) {
@@ -841,6 +858,13 @@ function* planSteps(maps, opts, onLog, hooks) {
         (opts.cacheBytes ?? 0)
       : densifyInputBytes(maps)
   const inputBytes = inputFor(null)
+  // Streamed, no map may have more pixels in one piece than its check's largest array
+  // can hold (memBudget.js DENSIFY_STREAMED_ELIG_MAX): very large maps need slabs for
+  // that alone, whatever the budget.
+  const eligOf = (plan) =>
+    hooks.streaming ? mostEligible(maps, est.mapBins, plan, plan ? slabHalo : 0, plan ? est.mapReach : null, step) : 0
+  const eligMax = opts.limits?.eligiblePx ?? DENSIFY_STREAMED_ELIG_MAX
+  const eligOk = (plan) => eligOf(plan) <= eligMax
   let proj = projectDensifyPeakBytes({ inputBytes, cells: estCells })
   // Two limits. The run's whole peak against the budget, and its ArrayBuffers against
   // what the tab's pool can hold (`poolCap`, at most memBudget.js MAX_BUDGET_BYTES).
@@ -921,7 +945,7 @@ function* planSteps(maps, opts, onLog, hooks) {
         tileCells: largest,
         workers: Math.min(parallel, planned.length),
       })
-      if (fits(parProj, inp)) {
+      if (fits(parProj, inp) && eligOk(planned)) {
         slabs = planned
         proj = parProj
         planInput = inp
@@ -939,16 +963,18 @@ function* planSteps(maps, opts, onLog, hooks) {
   // Over budget in one piece: build the cloud slab by slab, so only one slab's
   // accumulator is resident beside the finished slabs (already in the cloud's 27 B
   // layout). The cloud itself still has to fit, twice while the slabs are joined.
-  if (workers === 1 && (!fits(proj) || !onePieceFits)) {
+  if (workers === 1 && (!fits(proj) || !onePieceFits || !eligOk(null))) {
     // Streamed, more slabs also shrink the input (each holds its references' pixels in
     // it): plan from the least input, then from the plan's own until it fits (a few rounds).
+    // A map with more pixels in a slab than its check can hold narrows the slabs.
     let inp = inputFloor,
       planned = null,
-      tiledProj = null
-    for (let round = 0; round < 4; round++) {
-      const cap = Math.min(
-        budget ? maxFusionTileCells({ inputBytes: inp, cells: estCells, budget }) : estCells,
-        slabMax,
+      tiledProj = null,
+      narrow = 1
+    for (let round = 0; round < 8; round++) {
+      const cap = Math.floor(
+        Math.min(budget ? maxFusionTileCells({ inputBytes: inp, cells: estCells, budget }) : estCells, slabMax) *
+          narrow,
       )
       if (!(cap > 0)) break
       planned = planFusionSlabs(scaledHist(), cap, slabHalo)
@@ -958,11 +984,16 @@ function* planSteps(maps, opts, onLog, hooks) {
         cells: estCells,
         tileCells: Math.max(...planned.map((s) => s.accCells)),
       })
+      const most = eligOf(planned)
+      if (most > eligMax) {
+        narrow *= (0.9 * eligMax) / most
+        continue
+      }
       if (fits(tiledProj, inp)) break
     }
     if (planned && tiledProj) {
       const largest = Math.max(...planned.map((s) => s.accCells))
-      if (planned.length > 1 && fits(tiledProj, inp)) {
+      if (planned.length > 1 && fits(tiledProj, inp) && eligOk(planned)) {
         slabs = planned
         proj = tiledProj
         planInput = inp
@@ -987,14 +1018,24 @@ function* planSteps(maps, opts, onLog, hooks) {
   // `autoStep: false` keeps the old refusal.
   const overPool = poolCap > 0 && poolOf(proj) > poolCap
   const overBudget = (budget && proj.total > budget) || overPool
-  const tooLarge = estCells > maxCloudPoints || (!onePieceFits && slabs.length === 1)
-  const why = tooLarge
-    ? `${estCells.toLocaleString('en')} merge cells are more than the browser can hold in one cloud ` +
-      `(${maxCloudPoints.toLocaleString('en')} points; one piece at most ${maxAccCells.toLocaleString('en')} cells)`
-    : budget && proj.total > budget
-      ? `projected peak ${formatBytes(proj.total)} exceeds the budget ${formatBytes(budget)}`
-      : `projected buffer memory ${formatBytes(poolOf(proj))} exceeds the ${formatBytes(poolCap)} the tab's ` +
-        'buffer pool may take'
+  // A map with more pixels in one piece than its check can hold, which slabs did not cure
+  // in a plan that otherwise fits: only a coarser step helps (a coarser cell keeps every
+  // pixel). Over budget or too large otherwise, those come first: once the cells fit,
+  // the slabs narrow for the pixels too.
+  const cellsTooMany = estCells > maxCloudPoints || (!onePieceFits && slabs.length === 1)
+  const eligMost = eligOf(slabs.length > 1 ? slabs : null)
+  const tooManyPx = !overBudget && !cellsTooMany && eligMost > eligMax
+  const tooLarge = cellsTooMany || tooManyPx
+  const why = tooManyPx
+    ? `one depth map has ${eligMost.toLocaleString('en')} pixels in one piece, more than the ` +
+      `${eligMax.toLocaleString('en')} the consistency check can hold`
+    : tooLarge
+      ? `${estCells.toLocaleString('en')} merge cells are more than the browser can hold in one cloud ` +
+        `(${maxCloudPoints.toLocaleString('en')} points; one piece at most ${maxAccCells.toLocaleString('en')} cells)`
+      : budget && proj.total > budget
+        ? `projected peak ${formatBytes(proj.total)} exceeds the budget ${formatBytes(budget)}`
+        : `projected buffer memory ${formatBytes(poolOf(proj))} exceeds the ${formatBytes(poolCap)} the tab's ` +
+          'buffer pool may take'
   // First, with the automatic merge cell, coarsen the cell 2^¼ at a time: every pixel still
   // counts (averaged into fewer cells), so the cloud stays complete at a wider spacing; a
   // larger step would leave cells empty and its pixels unread. Only where the cells are the
@@ -1002,7 +1043,7 @@ function* planSteps(maps, opts, onLog, hooks) {
   const cellStep = 2 ** 0.25,
     cellMax = numOpt(opts.fuseAutoCellMax, DENSE_TUNING.fuseAutoCellMax ?? 1, DENSE_KNOB_RANGES.fuseAutoCellMax)
   const cellsMatter =
-    tooLarge || !budget || projectDensifyPeakBytes({ inputBytes: inputFloor, cells: 0 }).total < budget
+    !tooManyPx && (tooLarge || !budget || projectDensifyPeakBytes({ inputBytes: inputFloor, cells: 0 }).total < budget)
   if (
     (overBudget || tooLarge) &&
     opts.autoStep !== false &&
