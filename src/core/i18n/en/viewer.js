@@ -95,6 +95,12 @@ export default {
     plotAria: 'Elevation profile; gaps indicate no data',
     nameAria: 'Measurement name',
     unavailable: 'Measuring is not available on this product',
+    reading: 'Wait for the DEM around the shape to be read',
+    terrainDatum: {
+      unknown: "The DEM's vertical datum is unknown: the terrain's heights (EGM96 geoid) are compared as they are.",
+      noShift:
+        "The terrain's heights (EGM96 geoid) cannot be converted to the DEM's vertical datum; compared as they are.",
+    },
     save: 'Save measurement',
     renameTip: 'Rename this measurement',
     rename: 'Rename',

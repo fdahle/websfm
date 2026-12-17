@@ -132,6 +132,10 @@ const lonLats = computed(() => (onMap.value ? world.value.map(lonLatOf).filter(B
 // changing. Until it arrives (and for any other DEM) the plane is the grid.
 const WINDOW_CELLS = 16 * 1024 ** 2
 const windowGrid = shallowRef(null)
+// The shape's box the window must be read for, and whether that read is still on its
+// way: an older shape's window must not be measured, nor saved, meanwhile.
+const windowKey = shallowRef(null)
+const windowPending = shallowRef(false)
 let windowToken = 0,
   windowTimer = null
 // Keyed by the coordinates: drawing pushes into the same vertex array.
@@ -143,6 +147,8 @@ watch(
     const token = ++windowToken
     if (props.kind !== 'dem' || !product?.cog || !(pts?.length >= 2)) {
       windowGrid.value = null
+      windowKey.value = null
+      windowPending.value = false
       return
     }
     let minX = Infinity,
@@ -156,7 +162,12 @@ watch(
       maxY = Math.max(maxY, p.y)
     }
     const key = `${minX},${minY},${maxX},${maxY}`
-    if (windowGrid.value?.key === key && windowGrid.value.product === product) return
+    windowKey.value = key
+    if (windowGrid.value?.key === key && windowGrid.value.product === product) {
+      windowPending.value = false
+      return
+    }
+    windowPending.value = true
     windowTimer = setTimeout(async () => {
       try {
         const g = await readDemWindow({
@@ -177,6 +188,9 @@ watch(
         }
       } catch {
         if (token === windowToken) windowGrid.value = null
+      } finally {
+        // Read or failed: either way the grid below is what this shape is measured on.
+        if (token === windowToken) windowPending.value = false
       }
     }, 150)
   },
@@ -185,7 +199,7 @@ watch(
 onBeforeUnmount(() => clearTimeout(windowTimer))
 const grid = computed(() => {
   if (props.kind !== 'dem' || !props.descriptor) return null
-  if (windowGrid.value?.product === props.product) return windowGrid.value
+  if (windowGrid.value?.product === props.product && windowGrid.value.key === windowKey.value) return windowGrid.value
   const data = props.source?.unsafePlane()
   // zOffset: a reference DEM's declared vertical offset, the same correction
   // sampleReferenceDem applies — the measurement stamp already records it.
@@ -450,7 +464,7 @@ const baseResult = computed(() => {
       warn: [
         v.coverage < 1 ? t(`viewer.measure.warn.${diff ? 'holesDiff' : 'holes'}`) : '',
         terrain ? t('viewer.measure.warn.terrain') : diff ? t('viewer.measure.warn.datum') : '',
-        terrain && !selected.value ? (refSampler.value?.note ?? '') : '',
+        terrain && !selected.value && refSampler.value?.note ? tx(refSampler.value.note) : '',
       ]
         .filter(Boolean)
         .join(' '),
@@ -463,7 +477,11 @@ const baseResult = computed(() => {
   }
 })
 const canSave = computed(
-  () => !unavailable.value && !result.value.error && vertices.value.length >= (TOOLS[tool.value]?.min ?? 2),
+  () =>
+    !unavailable.value &&
+    !windowPending.value &&
+    !result.value.error &&
+    vertices.value.length >= (TOOLS[tool.value]?.min ?? 2),
 )
 
 const hint = computed(() => {
@@ -814,7 +832,15 @@ defineExpose({ pick, active: computed(() => tool.value !== 'pan'), state, setToo
             <button
               class="btn btn-primary btn-sm"
               :disabled="!canSave"
-              :title="canSave ? null : unavailable ? t('viewer.measure.unavailable') : result.error || hint"
+              :title="
+                canSave
+                  ? null
+                  : unavailable
+                    ? t('viewer.measure.unavailable')
+                    : windowPending
+                      ? t('viewer.measure.reading')
+                      : result.error || hint
+              "
               @click="saveMeasurement"
             >
               {{ t('viewer.measure.save') }}

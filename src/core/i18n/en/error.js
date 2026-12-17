@@ -24,6 +24,13 @@ export default {
     zipMissing: '{base}project.zip is missing: pick the folder that holds the .psx and its .files folder',
     pickPsz: 'Pick a .psz file, or the folder that holds a .psx and its .files folder',
   },
+  terrain: {
+    noCrs: 'The DEM has no coordinate system to find the terrain under it',
+    noLonLat: 'The DEM cannot be placed in longitude/latitude',
+    pastLat: 'The background terrain stops at 85° latitude, short of this DEM',
+    unread: 'The background terrain could not be read',
+    unreadWhy: 'The background terrain could not be read: {why}',
+  },
   texture: {
     noCameras: 'No registered cameras to texture from',
     unseen: 'No registered photo sees this mesh: is it in the model frame of the cameras?',

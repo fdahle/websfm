@@ -7,6 +7,7 @@ import { ensureProjection, transformer } from './crs.js'
 import { terrainSampler, terrainZoom, TERRAIN_DATUM } from './terrainHeights.js'
 import { heightShifter } from './verticalDatum.js'
 import { WEB_MERCATOR_MAX_LAT } from './constants.js'
+import { msg, userError } from './i18n/msg.js'
 
 export const TERRAIN_SURFACE_NAME = 'Background terrain'
 // Web-Mercator tiles stop here: no terrain nearer the poles.
@@ -37,31 +38,32 @@ function lonLatBox([x0, y0, x1, y1], toLonLat) {
 // so). Throws when the terrain cannot cover the DEM at all.
 // `loadTile` reads one tile (utils/terrainTiles.js fetchTerrariumTile in the app).
 export async function terrainSurface({ crs, bounds, datum = null, loadTile }) {
-  if (!crs || crs === 'local') throw new Error('The DEM has no coordinate system to find the terrain under it')
+  if (!crs || crs === 'local') throw userError(msg('error.terrain.noCrs'))
   await ensureProjection(crs)
   const toLonLat = transformer(crs, 'EPSG:4326')
   const box = lonLatBox(bounds, toLonLat)
-  if (!box) throw new Error('The DEM cannot be placed in longitude/latitude')
-  if (box[1] > MAX_LAT || box[3] < -MAX_LAT)
-    throw new Error('The background terrain stops at 85° latitude, short of this DEM')
+  if (!box) throw userError(msg('error.terrain.noLonLat'))
+  if (box[1] > MAX_LAT || box[3] < -MAX_LAT) throw userError(msg('error.terrain.pastLat'))
   // A box across the antimeridian or around a pole spans all longitudes: read it whole.
   const full = box[2] - box[0] > 180
   const clipped = [full ? -180 : box[0], Math.max(-MAX_LAT, box[1]), full ? 180 : box[2], Math.min(MAX_LAT, box[3])]
   const sampler = terrainSampler(terrainZoom(clipped), { loadTile })
   await sampler.prefetch(clipped)
   if (!sampler.loadedCount)
-    throw new Error(`The background terrain could not be read${sampler.error ? `: ${sampler.error}` : ''}`)
+    throw userError(
+      sampler.error ? msg('error.terrain.unreadWhy', { why: String(sampler.error) }) : msg('error.terrain.unread'),
+    )
   const known = datum && datum !== 'unknown'
   const shiftAt = known ? await heightShifter(TERRAIN_DATUM, datum) : null
   return {
     name: TERRAIN_SURFACE_NAME,
     zoom: sampler.zoom,
-    // Why the heights may be offset, or '' when they are in the DEM's datum.
+    // Why the heights may be offset (a message), or null when they are in the DEM's datum.
     datumNote: !known
-      ? "The DEM's vertical datum is unknown: the terrain's heights (EGM96 geoid) are compared as they are."
+      ? msg('viewer.measure.terrainDatum.unknown')
       : shiftAt
-        ? ''
-        : "The terrain's heights (EGM96 geoid) cannot be converted to the DEM's vertical datum; compared as they are.",
+        ? null
+        : msg('viewer.measure.terrainDatum.noShift'),
     sample(x, y) {
       let lon, lat
       try {

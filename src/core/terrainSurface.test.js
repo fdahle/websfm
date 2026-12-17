@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { terrainSurface } from './terrainSurface.js'
+import { render } from './i18n/index.js'
 
 // Every tile flat at 100 m (EGM96).
 const flat = () => ({ elev: new Float32Array(16).fill(100), w: 4, h: 4 })
@@ -10,13 +11,13 @@ describe('terrainSurface', () => {
   it('samples the terrain in the DEM CRS, as it is when the datum is unknown', async () => {
     const s = await terrainSurface({ crs: 'EPSG:32632', bounds, loadTile: flat })
     expect(s.sample(500500, 4983500)).toBeCloseTo(100, 6)
-    expect(s.datumNote).toMatch(/unknown/)
+    expect(render(s.datumNote)).toMatch(/unknown/)
   })
 
   it("converts to the DEM's vertical datum", async () => {
     const s = await terrainSurface({ crs: 'EPSG:32632', bounds, datum: 'geoid:EGM96', loadTile: flat })
     expect(s.sample(500500, 4983500)).toBeCloseTo(100, 6)
-    expect(s.datumNote).toBe('')
+    expect(s.datumNote).toBeNull()
   })
 
   it('refuses a DEM without a CRS, one past 85°, and one whose tiles cannot be read', async () => {

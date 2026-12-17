@@ -24,6 +24,13 @@ export default {
     zipMissing: '{base}project.zip fehlt: Wählen Sie den Ordner mit der .psx-Datei und ihrem .files-Ordner',
     pickPsz: 'Wählen Sie eine .psz-Datei oder den Ordner mit einer .psx-Datei und ihrem .files-Ordner',
   },
+  terrain: {
+    noCrs: 'Das DEM hat kein Koordinatensystem, um das Gelände darunter zu finden',
+    noLonLat: 'Das DEM lässt sich nicht in Länge und Breite verorten',
+    pastLat: 'Das Hintergrundgelände endet bei 85° Breite, vor diesem DEM',
+    unread: 'Das Hintergrundgelände konnte nicht gelesen werden',
+    unreadWhy: 'Das Hintergrundgelände konnte nicht gelesen werden: {why}',
+  },
   texture: {
     noCameras: 'Keine registrierten Kameras zum Texturieren',
     unseen: 'Kein registriertes Foto sieht dieses Mesh: Liegt es im Modellrahmen der Kameras?',

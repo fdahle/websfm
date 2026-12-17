@@ -92,6 +92,13 @@ export default {
     plotAria: 'Höhenprofil; Lücken bedeuten keine Daten',
     nameAria: 'Name der Messung',
     unavailable: 'Messen ist für dieses Produkt nicht verfügbar',
+    reading: 'Warten, bis das DEM um die Form gelesen ist',
+    terrainDatum: {
+      unknown:
+        'Der Höhenbezug des DEM ist unbekannt: die Höhen des Geländes (EGM96-Geoid) werden unverändert verglichen.',
+      noShift:
+        'Die Höhen des Geländes (EGM96-Geoid) lassen sich nicht in den Höhenbezug des DEM umrechnen; sie werden unverändert verglichen.',
+    },
     save: 'Messung speichern',
     renameTip: 'Diese Messung umbenennen',
     rename: 'Umbenennen',

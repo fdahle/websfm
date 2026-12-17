@@ -89,5 +89,6 @@ export default {
       'drag the background to pan · scroll to zoom',
     hover: '{a} ↔ {b} · {n, plural, one {# match} other {# matches}}',
     hoverExcluded: 'excluded',
+    notAligned: '{name} (not aligned)',
   },
 }

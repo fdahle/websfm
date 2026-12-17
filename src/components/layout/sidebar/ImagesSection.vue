@@ -282,8 +282,7 @@ function groupCtxSelect() {
   const { row } = groupCtx.value
   const ids = membersOf(row.groupKey).map((i) => i.id)
   if (row.collapsed) setCollapsed(row.groupKey, false)
-  localSelected.value = ids
-  anchor.value = ids[0] ?? null
+  selectMany(ids)
   closeGroupMenu()
 }
 function groupCtxCollapseAll(collapsed) {
@@ -369,6 +368,17 @@ const anchor = ref(null)
 // flag left set would swallow the next change made elsewhere (Next, a tab).
 let suppressWatch = false
 
+// Select several photos at once (a group header's Select, a sensor's photos) as a click
+// would: the first becomes the selected image, which focuses the list, so the rows show
+// highlighted and a right-click acts on what is shown, not on a selection nobody sees.
+function selectMany(ids) {
+  localSelected.value = ids
+  anchor.value = ids[0] ?? null
+  if (!ids.length) return
+  suppressWatch = selectedId.value !== ids[0]
+  sidebar.selectImage(ids[0])
+}
+
 function handleItemClick(e, img) {
   suppressWatch = selectedId.value !== img.id
   // Ranges follow the on-screen order, which differs from list order once
@@ -426,8 +436,7 @@ watch(
     setGroupBy('sensor')
     const key = sensorKey(req.sensorId)
     if (collapsedSensorKeys.value.has(key)) setCollapsed(key, false)
-    localSelected.value = [...req.ids]
-    anchor.value = req.ids[0] ?? null
+    selectMany([...req.ids])
     nextTick(() => revealRow(`group:${key}`))
   },
 )

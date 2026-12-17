@@ -89,5 +89,6 @@ export default {
       'Hintergrund ziehen: verschieben · Mausrad: zoomen',
     hover: '{a} ↔ {b} · {n, plural, one {# Match} other {# Matches}}',
     hoverExcluded: 'herausgenommen',
+    notAligned: '{name} (nicht ausgerichtet)',
   },
 }

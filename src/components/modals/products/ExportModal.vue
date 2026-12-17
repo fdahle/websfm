@@ -179,18 +179,21 @@ watch(
 function toggleClass(value, on) {
   excludeClasses.value = on ? excludeClasses.value.filter((v) => v !== value) : [...excludeClasses.value, value]
 }
+// The classes left out as the run takes them: only while their list is shown. A cloud of
+// one class shows none, so classes left out of another cloud must not empty it.
+const excluded = computed(() => (props.cloudClasses.length > 1 ? excludeClasses.value : []))
 const classLabel = (value) => optional(`view3d.select.class.${value}`) || t('export.points.classN', { n: value })
 const pointsShown = computed(() => props.kind === 'cloud' && (props.cloudClasses.length > 1 || !!props.regionState))
 const regionOn = computed(() => props.regionState === 'ok' && settings.value.insideRegion)
 // What the Points step keeps once the Region cuts the cloud (null when not counted).
 const keptInside = computed(() =>
-  regionOn.value && props.regionCounts ? keptInRegion(props.regionCounts, excludeClasses.value) : null,
+  regionOn.value && props.regionCounts ? keptInRegion(props.regionCounts, excluded.value) : null,
 )
 const pointsEffect = computed(() =>
   pointsShown.value
     ? exportPointsEffect({
         classes: props.cloudClasses,
-        excluded: excludeClasses.value,
+        excluded: excluded.value,
         inRegion: regionOn.value,
         kept: keptInside.value,
       })
@@ -276,7 +279,7 @@ function run() {
     const { insideRegion, ...rest } = settings.value
     emit('run', {
       ...rest,
-      excludeClasses: [...excludeClasses.value],
+      excludeClasses: [...excluded.value],
       insideRegion: regionOn.value && insideRegion,
     })
     return
@@ -402,7 +405,7 @@ const noClassLeft = computed(
   () =>
     pointsShown.value &&
     props.cloudClasses.length > 0 &&
-    props.cloudClasses.every((c) => excludeClasses.value.includes(c.value)),
+    props.cloudClasses.every((c) => excluded.value.includes(c.value)),
 )
 // E57 writes metres: not a georeferenced cloud in degrees or feet.
 const e57Units = computed(

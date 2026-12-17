@@ -142,15 +142,21 @@ function pairSetKey() {
     .join('|')
 }
 
-// Patch mutable per-pair/-node state (enabled, aligned) without disturbing the
-// existing layout — a full rebuild would jarringly re-scatter every node.
+// Patch mutable per-pair/-node state (enabled, verdict, inliers, names, aligned) without
+// disturbing the existing layout — a full rebuild would jarringly re-scatter every node.
 function patch() {
   const byPair = new Map(props.matchSummaries.map((m) => [m.pairId, m]))
+  let maxInliers = 1
+  for (const m of props.matchSummaries) maxInliers = Math.max(maxInliers, m.inlierCount)
   for (const e of edges) {
     const m = byPair.get(e.pairId)
     if (m) {
       e.enabled = m.enabled !== false
       e.verdict = m.check?.verdict ?? null
+      e.inlierCount = m.inlierCount
+      e.w = 0.8 + 3.2 * (m.inlierCount / maxInliers)
+      nodes[e.a].name = m.nameA
+      nodes[e.b].name = m.nameB
     }
   }
   for (const p of nodes) p.aligned = props.alignedUuids.has(p.uuid)
@@ -368,7 +374,11 @@ function onMove(e) {
   // Hover label for nodes and edges.
   const node = nodeAt(x, y)
   if (node) {
-    hoverText.value = { text: node.name + (props.hasSparse && !node.aligned ? ' (not aligned)' : ''), x, y }
+    hoverText.value = {
+      text: props.hasSparse && !node.aligned ? t('matchList.graph.notAligned', { name: node.name }) : node.name,
+      x,
+      y,
+    }
     canvasEl.value.style.cursor = 'grab'
     return
   }
