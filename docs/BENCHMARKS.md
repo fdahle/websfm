@@ -204,18 +204,20 @@ positions are RMS against the reference.
 <!-- table:mill19 -->
 | block | run | cameras | cameras vs reference (m) | total (s) | import + SfM | depth + dense | DSM + ortho | mesh | peak (GiB) | dense points |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Mill19 building (1,940) | WebSfM | 1940/1940 | 0.47 / 0.44 | 13,720 | 2,142 | 6,873 | 4,168 | 510 | 17 | 160 M |
+| Mill19 building (1,940) | WebSfM | 1940/1940 | 0.47 / 0.44 | 12,382 | 2,215 | 5,851 | 3,815 | 474 | 17 | 160 M |
 <!-- /table -->
 
-- **The stages:** import 350 s, detection 567 s (17.5 M keypoints), matching 624 s
-  (31,874 pairs), sparse model 602 s (1.36 M points), depth maps 5,905 s (at up to
-  1,152 px), dense cloud 969 s (160 M points), DSM 172 s (8,192 × 4,062 px), orthophoto
-  3,995 s (12,142 × 6,021 px), mesh with its texture 510 s (601 k triangles).
+- **The stages:** import 350 s, detection 675 s (17.5 M keypoints), matching 611 s
+  (31,874 pairs), sparse model 580 s (1.36 M points), depth maps 4,935 s (at up to
+  1,152 px), dense cloud 916 s (160 M points), DSM 160 s (8,192 × 4,062 px), orthophoto
+  3,654 s (12,142 × 6,021 px), mesh with its texture 474 s (601 k triangles).
 - **Camera positions:** median 0.24 m horizontal and 0.15 m vertical.
 - **No limit reached:** the next limits are the bundle adjustment's 32-bit WebAssembly
   memory (about 9,500 cameras) and the dense cloud's 16 GB fusion budget.
-- Depth maps are 43 % of the time, the orthophoto 29 %. Part of this run shared the machine
-  with another job, so its times may be somewhat high.
+- Depth maps are 40 % of the time, the orthophoto 30 %. These times are from a rerun on an
+  otherwise idle machine (2026-12-16/17, v1.0.0, a fresh browser profile): the first 1.0 run
+  shared its last hours with other jobs and took 13,720 s. Every count, digest and camera
+  error of the two runs is identical.
 
 ---
 

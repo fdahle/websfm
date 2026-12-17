@@ -3351,7 +3351,8 @@
      "textureInMesh": true,
      "dsmOrtho": 480.19013499999045,
      "peakGB": 14.181804656982422,
-     "densePoints": 64206720
+     "densePoints": 64206720,
+     "positions": null
     },
     "lidar": null
    }
@@ -3389,7 +3390,8 @@
      "texture": 307.7,
      "dsmOrtho": 484.8,
      "peakGB": 9.599609375,
-     "densePoints": 26805640
+     "densePoints": 26805640,
+     "positions": null
     },
     "lidar": null
    }
@@ -3427,7 +3429,8 @@
      "texture": 806,
      "dsmOrtho": 263,
      "peakGB": 34.5,
-     "densePoints": 21656712
+     "densePoints": 21656712,
+     "positions": null
     },
     "lidar": null
    }
@@ -3471,7 +3474,8 @@
      "textureInMesh": true,
      "dsmOrtho": 543.1794400000274,
      "peakGB": 14.545265197753906,
-     "densePoints": 109660416
+     "densePoints": 109660416,
+     "positions": null
     },
     "lidar": null
    }
@@ -3509,7 +3513,8 @@
      "texture": 299.29999999999995,
      "dsmOrtho": 733.6999999999999,
      "peakGB": 12.171875,
-     "densePoints": 76719567
+     "densePoints": 76719567,
+     "positions": null
     },
     "lidar": null
    }
@@ -3547,7 +3552,8 @@
      "texture": 1515,
      "dsmOrtho": 298,
      "peakGB": 48.919921875,
-     "densePoints": 34032669
+     "densePoints": 34032669,
+     "positions": null
     },
     "lidar": null
    }
@@ -3586,7 +3592,8 @@
      "textureInMesh": true,
      "dsmOrtho": 1144.353719999999,
      "peakGB": 14.010986328125,
-     "densePoints": 89027815
+     "densePoints": 89027815,
+     "positions": null
     },
     "lidar": {
      "points": 989198,
@@ -3649,7 +3656,8 @@
      "texture": 404,
      "dsmOrtho": 725.5,
      "peakGB": 13.7265625,
-     "densePoints": 50008586
+     "densePoints": 50008586,
+     "positions": null
     },
     "lidar": {
      "file": "/data1/websfm_eval/results/2026-11-26-62712b2/pipe-usegeo-metashape/cloud.las",
@@ -3713,7 +3721,8 @@
      "texture": 1562,
      "dsmOrtho": 149,
      "peakGB": 35.6396484375,
-     "densePoints": 28799913
+     "densePoints": 28799913,
+     "positions": null
     },
     "lidar": {
      "file": "/data1/websfm_eval/results/2026-11-26-62712b2/pipe-usegeo-odm/cloud.las",
@@ -3764,21 +3773,22 @@
     },
     "checkpoints": null,
     "dem": null,
-    "sfmSeconds": 2141.8924950000346,
+    "sfmSeconds": 2215.473745000005,
     "truth": null,
     "dense": null,
     "denseOfficial": null,
-    "denseSeconds": 6873.055859999985,
+    "denseSeconds": 5851.121599999994,
     "pipe": {
-     "total": 13720.170320000052,
-     "sfm": 2141.8924950000346,
-     "dense": 6873.055859999985,
-     "mesh": 510.03522000002863,
+     "total": 12381.68127000001,
+     "sfm": 2215.473745000005,
+     "dense": 5851.121599999994,
+     "mesh": 473.819,
      "texture": null,
      "textureInMesh": true,
-     "dsmOrtho": 4167.6131349999905,
-     "peakGB": 17.039379119873047,
-     "densePoints": 159759456
+     "dsmOrtho": 3814.6667500000003,
+     "peakGB": 16.83151626586914,
+     "densePoints": 159759456,
+     "positions": null
     },
     "lidar": null
    }
