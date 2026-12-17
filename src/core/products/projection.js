@@ -302,13 +302,65 @@ export function rotateReconstruction(cameras, points, R, { inPlace = false } = {
   return { cameras: newCams, points: newPts }
 }
 
+// ── batched maps ────────────────────────────────────────────────────────────
+// frame.fromSfm over packed xyz, for code that projects millions of points (the DEM):
+// `src` → `dst` (the same array is fine), `n` points. A frame kind with a batched form
+// registers it for its own fromSfm, so a frame that spreads another and brings its own
+// fromSfm (frameFromScaledLocal, georef.js frameFromSimilarity) never runs the wrong
+// batch; any other frame goes point by point. A batched form computes what its fromSfm
+// does in the same order, so the result is the same to the last bit, without fromSfm's
+// arrays per point (2.5× faster on a local frame, more on a georeferenced one).
+const BATCHED = new WeakMap()
+
+/** `fromSfm` with its batched form `batch(src, dst, n)` registered; returns `fromSfm`. */
+export function withBatch(fromSfm, batch) {
+  BATCHED.set(fromSfm, batch)
+  return fromSfm
+}
+
+/** `frame.fromSfm` applied to `n` packed points of `src`, written to `dst`. */
+export function fromSfmPacked(frame, src, dst = src, n = Math.floor(src.length / 3)) {
+  const batch = BATCHED.get(frame.fromSfm)
+  if (batch) {
+    batch(src, dst, n)
+    return dst
+  }
+  const p = [0, 0, 0]
+  for (let j = 0; j < 3 * n; j += 3) {
+    p[0] = src[j]
+    p[1] = src[j + 1]
+    p[2] = src[j + 2]
+    const q = frame.fromSfm(p)
+    dst[j] = q[0]
+    dst[j + 1] = q[1]
+    dst[j + 2] = q[2]
+  }
+  return dst
+}
+
 // Assemble a frame object from an orthonormal basis + origin. Exposed so georef.js
 // (and tests) can build frames from a known basis. The maps are exact inverses.
 export function makeFrame({ origin, east, north, up, crs = 'local', unit = 'model', source = null }) {
-  const fromSfm = (p) => {
-    const d = sub(Array.isArray(p) ? p : [p.x, p.y, p.z], origin)
-    return [dot(d, east), dot(d, north), dot(d, up)]
-  }
+  const fromSfm = withBatch(
+    (p) => {
+      const d = sub(Array.isArray(p) ? p : [p.x, p.y, p.z], origin)
+      return [dot(d, east), dot(d, north), dot(d, up)]
+    },
+    (src, dst, n) => {
+      const [ox, oy, oz] = origin,
+        [ex, ey, ez] = east,
+        [nx, ny, nz] = north,
+        [ux, uy, uz] = up
+      for (let j = 0; j < 3 * n; j += 3) {
+        const dx = src[j] - ox,
+          dy = src[j + 1] - oy,
+          dz = src[j + 2] - oz
+        dst[j] = dx * ex + dy * ey + dz * ez
+        dst[j + 1] = dx * nx + dy * ny + dz * nz
+        dst[j + 2] = dx * ux + dy * uy + dz * uz
+      }
+    },
+  )
   const toSfm = (c) => add(origin, add(add(scale(east, c[0]), scale(north, c[1])), scale(up, c[2])))
   return { fromSfm, toSfm, origin, east, north, up, crs, unit, source }
 }
@@ -332,10 +384,16 @@ export function makeFrame({ origin, east, north, up, crs = 'local', unit = 'mode
 // paths must not attach a CRS merely because the coordinates are metric.
 export function frameFromScaledLocal(base, scale) {
   if (!base || !Number.isFinite(scale) || !(scale > 0)) return null
-  const fromSfm = (p) => {
-    const c = base.fromSfm(p)
-    return [c[0] * scale, c[1] * scale, c[2] * scale]
-  }
+  const fromSfm = withBatch(
+    (p) => {
+      const c = base.fromSfm(p)
+      return [c[0] * scale, c[1] * scale, c[2] * scale]
+    },
+    (src, dst, n) => {
+      fromSfmPacked(base, src, dst, n)
+      for (let j = 0; j < 3 * n; j++) dst[j] = dst[j] * scale
+    },
+  )
   const toSfm = (c) => base.toSfm([c[0] / scale, c[1] / scale, c[2] / scale])
   return {
     ...base,

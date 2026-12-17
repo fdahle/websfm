@@ -13,8 +13,8 @@
 // position — camera centres ↔ imported camera poses, or triangulated GCPs ↔ GCP
 // coordinates. Both live in the project CRS already (see usePosesStore / useGcpsStore).
 
-import { makeFrame } from './projection.js'
-import { gridToLocal, localToGrid, precisionToLocal } from './localFrame.js'
+import { makeFrame, withBatch } from './projection.js'
+import { gridToLocal, localToGrid, localToGridInto, precisionToLocal } from './localFrame.js'
 import { mul3 } from '../mat3.js'
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
@@ -494,7 +494,28 @@ export function fitGeoreference(pairs, local = null) {
 // DEM/ortho consume it exactly like a local frame. `crs` tags the target.
 export function frameFromSimilarity(sim, crs, { unit = 'm', metresPerUnit = 1 } = {}) {
   const { scale, R, t, local = null } = sim
-  const fromSfm = (p) => applySimilarity(sim, Array.isArray(p) ? p : [p.x, p.y, p.z])
+  const fromSfm = withBatch(
+    (p) => applySimilarity(sim, Array.isArray(p) ? p : [p.x, p.y, p.z]),
+    // applySimilarity over packed points, in its order of operations.
+    (src, dst, n) => {
+      const [[r00, r01, r02], [r10, r11, r12], [r20, r21, r22]] = R
+      const [t0, t1, t2] = t
+      for (let j = 0; j < 3 * n; j += 3) {
+        const x = src[j],
+          y = src[j + 1],
+          z = src[j + 2]
+        const q0 = scale * (r00 * x + r01 * y + r02 * z) + t0,
+          q1 = scale * (r10 * x + r11 * y + r12 * z) + t1,
+          q2 = scale * (r20 * x + r21 * y + r22 * z) + t2
+        if (local) localToGridInto(q0, q1, q2, local, dst, j)
+        else {
+          dst[j] = q0
+          dst[j + 1] = q1
+          dst[j + 2] = q2
+        }
+      }
+    },
+  )
   // Inverse: src = Rᵀ·(dst − t)/s, with dst first taken from grid into the local frame.
   const toSfm = (g) => {
     const c = local ? gridToLocal(g, local) : g

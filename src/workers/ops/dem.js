@@ -2,6 +2,7 @@
 // preview. Product helpers shared with the ortho and the DEM tools are in products.js.
 
 import { pointView } from '../../core/products/pointView.ts'
+import { fromSfmPacked } from '../../core/products/projection.js'
 import { hillshadeRgba } from '../../core/products/colormap.js'
 import { demRenderOptions } from '../../core/products/productStyle.js'
 import { rasterToPng } from '../rasterPreview.js'
@@ -58,18 +59,30 @@ export function makeDemOps() {
     // or, for a cloud past one buffer's wall, chunks (core/bufferLimit.js posChunks).
     const pos = points.pos ?? new Float64Array(view.length * 3)
     const chunks = Array.isArray(pos) ? pos : [pos]
-    let ci = 0,
-      i = 0
-    for (const p of view) {
-      const projected = frame.fromSfm(p)
-      if (i >= chunks[ci].length) {
-        ci++
-        i = 0
+    if (points.pos) {
+      // Packed points: each chunk through the frame's batched map (projection.js
+      // fromSfmPacked), the same numbers without an array per point.
+      let left = view.length
+      for (const c of chunks) {
+        const n = Math.min(left, c.length / 3)
+        fromSfmPacked(frame, c, c, n)
+        left -= n
+        if (!left) break
       }
-      const c = chunks[ci]
-      c[i++] = projected[0]
-      c[i++] = projected[1]
-      c[i++] = projected[2]
+    } else {
+      let ci = 0,
+        i = 0
+      for (const p of view) {
+        const projected = frame.fromSfm(p)
+        if (i >= chunks[ci].length) {
+          ci++
+          i = 0
+        }
+        const c = chunks[ci]
+        c[i++] = projected[0]
+        c[i++] = projected[1]
+        c[i++] = projected[2]
+      }
     }
     // Packed, so the grid's passes run over the buffers (dem.js demGeometry).
     const framed = { pos, count: view.length }

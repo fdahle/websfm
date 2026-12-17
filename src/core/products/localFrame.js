@@ -173,16 +173,24 @@ export function gridToLocal(p, f) {
 }
 
 export function localToGrid(p, f) {
-  const [cr, ci] = coeff(f)
+  const out = [0, 0, 0]
+  localToGridInto(p[0], p[1], p[2], f, out, 0)
+  return out
+}
+
+/** localToGrid of (p0, p1, p2), written to out[o … o + 2]: no arrays per point. */
+export function localToGridInto(p0, p1, p2, f, out, o) {
+  const cr = f.k * (f.gE || 0),
+    ci = -f.k * (f.gN || 0) // coeff(f)
   // Recover the foot ζ and the height h together: h = u + |ζ|²/(2R), ζ = (x,y)/(1+h/R).
-  let h = p[2],
-    x = p[0],
-    y = p[1]
+  let h = p2,
+    x = p0,
+    y = p1
   for (let i = 0; i < (f.fit ? 1 : 6); i++) {
     const lift = 1 + h / f.R
-    x = p[0] / lift
-    y = p[1] / lift
-    h = p[2] + (x * x + y * y) / (2 * f.R)
+    x = p0 / lift
+    y = p1 / lift
+    h = p2 + (x * x + y * y) / (2 * f.R)
   }
   if (f.fit) {
     // Refine on the fitted ellipsoid: h along the foot's normal, ζ by what is left
@@ -192,9 +200,9 @@ export function localToGrid(p, f) {
       const nx = x / f.R + c[3],
         ny = y / f.R + c[4]
       const nz = Math.sqrt(1 - nx * nx - ny * ny)
-      const dx = p[0] - x - c[0],
-        dy = p[1] - y - c[1],
-        dz = p[2] - c[2] + (x * x + y * y) / (2 * f.R)
+      const dx = p0 - x - c[0],
+        dy = p1 - y - c[1],
+        dz = p2 - c[2] + (x * x + y * y) / (2 * f.R)
       h = dx * nx + dy * ny + dz * nz
       const rx = dx - h * nx,
         ry = dy - h * ny,
@@ -210,7 +218,9 @@ export function localToGrid(p, f) {
     zi = 2 * x * y
   const ur = x + 0.5 * (cr * zr - ci * zi),
     ui = y + 0.5 * (cr * zi + ci * zr)
-  return [f.e0 + f.k * ur, f.n0 + f.k * ui, h]
+  out[o] = f.e0 + f.k * ur
+  out[o + 1] = f.n0 + f.k * ui
+  out[o + 2] = h
 }
 
 // A precision matrix (inverse covariance) given in grid units, expressed in the
