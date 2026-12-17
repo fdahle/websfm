@@ -28,6 +28,8 @@ reaching the GPU*). The traps below each cost a run before they were written dow
   also needs `public/examples` (example-aukerman fails with ENOENT): symlink it too, and add
   `/public/examples` to `.git/info/exclude` (the ignore rule matches the folder, not a link,
   and the gate wants a clean tree).
+- A worktree has no `scripts/bench/paths.local.json` (gitignored): copy it in, or its runs
+  and the gate's `--write-baseline` run land in the worktree's own `bench-out/`.
 - Don't edit `src/` or `package.json` while a bench or Playwright suite runs: Vite reloads
   the page, or re-optimizes its dependencies and a page gets two Pinias ("no active
   Pinia"), and the failures are false. Rerun a failure on a settled tree.
