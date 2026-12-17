@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { estimatedIntrinsics } from '../../core/sfm/cameraEstimated.js'
 import { resolveK, sensorWidthMm } from '../../core/sfm/reconstruction.js'
 import { filmFormatStatus, scanWidthPx } from '../../core/sfm/filmFormat.js'
@@ -129,6 +129,11 @@ function estimated(sensorId) {
 }
 
 const anyEstimated = computed(() => props.sensors.some((s) => estimated(s.id)))
+// With the model gone (deleted, or the photos taken out of it) there is nothing left to
+// show in Estimated or Δ, whose buttons are now disabled: go back to Initial.
+watch(anyEstimated, (any) => {
+  if (!any) mode.value = 'initial'
+})
 
 // Flag sensors whose intrinsics fall back to resolveK()'s last resort — the
 // default-FOV guess (fx = max(w,h)). That guess directly distorts SfM and depth
@@ -175,6 +180,11 @@ function diff(sensorId, key) {
 // calibration in every mode — initial 6160 → estimated 6120 is then a small px-to-px
 // change, not a unit shock.
 //
+// A film sensor's certificate focal for its inputs: blank while unknown. A new film
+// group starts at 0 and a cleared field stores 0, which every reader takes as "not
+// entered"; showing it as 0 reads like a value.
+const filmFocalShown = (s) => (s.fiducialCalibration?.focalMm > 0 ? s.fiducialCalibration.focalMm : '')
+
 // mm-per-pixel for this sensor's current calibration = entered mm focal ÷ resolved fx.
 // null when the focal was entered in px (already pixel-native; the fx column shows it)
 // or there's no resolvable mm scale (default-FOV fallback, or a film sensor whose
@@ -551,7 +561,7 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                         type="number"
                         disabled
                         :title="t('sensorTable.filmFocalTip')"
-                        :value="s.fiducialCalibration?.focalMm ?? ''"
+                        :value="filmFocalShown(s)"
                       />
                       <span class="unit-static" :title="t('sensorTable.filmFocalUnit')">mm</span>
                     </template>
@@ -704,7 +714,7 @@ const totalCols = computed(() => 4 + NUM_COLS.length + 2)
                         class="cell-input"
                         type="number"
                         step="any"
-                        :value="s.fiducialCalibration?.focalMm ?? ''"
+                        :value="filmFocalShown(s)"
                         @change="onEdit(s.id, 'focalMm', $event)"
                     /></label>
                     <label
