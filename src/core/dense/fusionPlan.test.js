@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { fuseDepthMaps } from './mvs.js'
-import { fusionPrepassSteps, mergeCellEstimates, planFusionSlabs, runWithMaps } from './fusionPlan.js'
+import {
+  boxedStreamedInput,
+  fusionPrepassSteps,
+  mergeCellEstimates,
+  planFusionSlabs,
+  runWithMaps,
+} from './fusionPlan.js'
 
 // Maps of varied depth (odd and even valid counts, holes), so the median's rank matters.
 function maps(n = 5) {
@@ -85,6 +91,36 @@ describe('mergeCellEstimates', () => {
       const parts = bounds.slice(0, -1).map((a, k) => part(all.slice(a, bounds[k + 1])))
       expect(mergeCellEstimates(parts, ms.length, opts)).toEqual(one)
     }
+  })
+})
+
+describe('boxedStreamedInput', () => {
+  // Two 100×50 maps with octahedral normals (15 B/px of planes); the check holds 54 B per
+  // pixel of the slab. Bins are 16 merge cells wide: [bin, pixels, …].
+  const maps = [0, 1].map(() => ({ width: 100, height: 50, hasNormals: true, normalsOct: true }))
+  const slabs = [
+    { lo: 0, hi: 32 },
+    { lo: 32, hi: 64 },
+  ]
+  const boxes = [
+    [[0, 9, 0, 19], null], // 200 px of map 0
+    [
+      [10, 59, 0, 9], // 500 px of map 0
+      [0, 99, 0, 49], // all 5,000 px of map 1
+    ],
+  ]
+  it('charges the largest box: its planes and its pixels in the slab', () => {
+    const bins = [Float64Array.from([0, 100, 1, 50, 2, 300]), Float64Array.from([3, 4000])]
+    // slab 0 map 0: 200·15 + 150·54; slab 1 map 0: 500·15 + 300·54; slab 1 map 1: 5000·15 + 4000·54.
+    expect(boxedStreamedInput(maps, boxes, bins, slabs)).toBe(5000 * 15 + 4000 * 54)
+    // Without map 1's box, map 0's in slab 1 is the largest.
+    expect(boxedStreamedInput(maps, [boxes[0], [boxes[1][0], null]], bins, slabs)).toBe(500 * 15 + 300 * 54)
+  })
+  it('counts every pixel of a box whose map has no bins, and no more than the box', () => {
+    const bins = [Float64Array.from([0, 100, 1, 50, 2, 300]), null]
+    expect(boxedStreamedInput(maps, boxes, bins, slabs)).toBe(5000 * (15 + 54))
+    const many = [Float64Array.from([0, 9999]), null]
+    expect(boxedStreamedInput(maps, [boxes[0], [null, null]], many, slabs)).toBe(200 * (15 + 54))
   })
 })
 

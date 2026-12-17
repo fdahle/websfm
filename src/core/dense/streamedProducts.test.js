@@ -6,7 +6,7 @@ import { orthorectify, orthorectifyStreamed, orthorectifyTiled } from '../produc
 import { resampleSurface, resampledGeometry } from '../products/surface.js'
 import { orthoStats } from '../eval/orthoStats.js'
 import { serializeDepthMap } from './depthMapCodec.js'
-import { readDepthFiles, readDepthOnly, readDepthCostMap } from './depthFileReader.js'
+import { readDepthFiles, readDepthOnly, readDepthCostMap, readDepthCrop, cropMapPlanes } from './depthFileReader.js'
 import { fusionPrepassSteps } from './fusionPlan.js'
 import { pixelReach, pixelUnprojector } from './denseGeometry.js'
 import { createVoxelAccumulator } from './voxelAccumulator.js'
@@ -275,6 +275,75 @@ describe('bounded map loading', () => {
     expect(rows(joined)).toEqual(rows(one))
     expect({ ...streamed.summary, slabs: 1 }).toEqual(one.summary)
   })
+  it('reads a box of a map from its files as the planes cut in memory, both normal layouts', async () => {
+    const m = maps()[1]
+    const legacy = { ...m, normals: Float32Array.from({ length: 32 * 32 * 3 }, (_, i) => (i % 7) / 7) }
+    for (const map of [m, legacy]) {
+      const [entry] = files([map])
+      const whole = await readDepthFiles(entry)
+      for (const box of [[3, 20, 5, 9], [0, 31, 0, 31], [31, 31, 0, 0], null]) {
+        const fromFiles = await readDepthCrop(entry, box, { chunkBytes: 200 }) // a few rows a chunk
+        const inMemory = cropMapPlanes(whole, box)
+        for (const k of ['depth', 'cost', 'rgb', 'normals']) expect([...fromFiles[k]]).toEqual([...inMemory[k]])
+        expect(fromFiles.crop).toEqual(inMemory.crop)
+        expect(fromFiles.width).toBe(32)
+      }
+      // A pixel of the box is where the whole map has it.
+      const c = cropMapPlanes(whole, [3, 20, 5, 9])
+      expect(c.depth[(7 - 5) * c.crop.w + (11 - 3)]).toBe(whole.depth[7 * 32 + 11])
+    }
+  })
+
+  it("in slabs, reads only each slab's box of a reference map, and fuses the identical cloud", async () => {
+    const ms = [...maps(), ...maps().map((m, j) => ({ ...m, uuid: `far${j}`, t: [m.t[0] - 30, 0, 10] }))]
+    const one = fuseDepthMaps(ms, {})
+    const entries = files(ms)
+    const refused = (
+      await fuseDepthMapsStreamed(entries, (i) => readDepthFiles(entries[i]), {
+        memBudgetBytes: 1,
+        autoStep: false,
+        cacheBytes: 3 * 32 * 32 * 4,
+      })
+    ).refused
+    let whole = 0,
+      boxPx = 0
+    const parts = []
+    const streamed = await fuseDepthMapsStreamed(
+      entries,
+      (i) => (whole++, readDepthFiles(entries[i])),
+      { memBudgetBytes: slabBudget(refused, 5), cacheBytes: 3 * 32 * 32 * 4, cropReads: true },
+      () => {},
+      {
+        loadDepth: (i) => readDepthOnly(entries[i]),
+        loadLight: (i) => readDepthCostMap(entries[i]),
+        loadCrop: async (i, box) => {
+          const c = await readDepthCrop(entries[i], box)
+          boxPx += c.crop.w * c.crop.h
+          return c
+        },
+        onTile: (part) => parts.push(part),
+      },
+    )
+    expect(streamed.summary.slabs).toBeGreaterThan(2)
+    expect(whole).toBe(0) // no reference read whole
+    expect(boxPx).toBeGreaterThan(0)
+    const joined = new Float32Array(parts.reduce((k, p) => k + p.count, 0) * 6)
+    const nrm = new Float32Array(joined.length / 2)
+    let o = 0
+    for (const p of parts) {
+      for (let i = 0; i < p.count; i++)
+        for (let c = 0; c < 3; c++) {
+          joined[(o + i) * 6 + c] = p.pos[i * 3 + c]
+          joined[(o + i) * 6 + 3 + c] = p.col[i * 3 + c]
+        }
+      nrm.set(p.nrm, o * 3)
+      o += p.count
+    }
+    joined.nrm = nrm
+    expect(rows(joined)).toEqual(rows(one))
+    expect({ ...streamed.summary, slabs: 1 }).toEqual(one.summary)
+  })
+
   // Point position "mean" moves a point along its ray to the agreeing views' mean depth,
   // which can carry it into the next slab; with isolated-cell removal off there is no
   // halo of its own, so that slab must still check the pixel (fusionPlan.js meanHalo).

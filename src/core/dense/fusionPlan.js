@@ -18,6 +18,8 @@ import {
   MAX_BUDGET_BYTES,
   accumulatorCellLimit,
   cloudPointLimit,
+  depthPlaneBytesPerPx,
+  DENSIFY_STREAMED_ELIG_BYTES,
 } from './memBudget.js'
 import { unprojectPixel, pixelUnprojector, pixelReach, sliceCorners, sliceMisses, MEAN_REACH } from './denseGeometry.js'
 import { cameraCenter } from '../sfm/geometry.js'
@@ -318,16 +320,37 @@ export function planStreamedInput(maps, mapBins, slabs, halo = 0, mapReach = nul
       if (!flat) return null
       let most = 0
       const reach = halo + (mapReach?.[mi] ?? 0)
-      for (const s of slabs ?? [{ lo: -Infinity, hi: Infinity }]) {
-        const a = Math.floor((s.lo - reach) / ELIG_BIN),
-          b = Math.floor((s.hi - 1 + reach) / ELIG_BIN)
-        let n = 0
-        for (let i = 0; i < flat.length; i += 2) if (flat[i] >= a && flat[i] <= b) n += flat[i + 1]
-        if (n > most) most = n
-      }
+      for (const s of slabs ?? [{ lo: -Infinity, hi: Infinity }]) most = Math.max(most, eligibleIn(flat, s, reach))
       return most
     },
   })
+}
+// Map pixels the estimate's bins put in slab `s` or within `reach` cells of it.
+function eligibleIn(flat, s, reach) {
+  const a = Math.floor((s.lo - reach) / ELIG_BIN),
+    b = Math.floor((s.hi - 1 + reach) / ELIG_BIN)
+  let n = 0
+  for (let i = 0; i < flat.length; i += 2) if (flat[i] >= a && flat[i] <= b) n += flat[i + 1]
+  return n
+}
+
+// A tiled streamed run's input per worker when each slab reads only its box of a
+// reference (fusion.js, depthFileReader.js cropMapPlanes): per slab and map, the box's
+// planes plus the check's buffers for its pixels in the slab, the largest over all.
+// The comparison cache is the caller's to add. Pure.
+export function boxedStreamedInput(maps, slabBoxes, mapBins, slabs, halo = 0, mapReach = null) {
+  let peak = 0
+  slabs.forEach((s, ti) =>
+    maps.forEach((m, mi) => {
+      const b = slabBoxes[ti]?.[mi]
+      if (!b) return
+      const px = (b[1] - b[0] + 1) * (b[3] - b[2] + 1)
+      const flat = mapBins?.[mi]
+      const elig = flat ? Math.min(px, eligibleIn(flat, s, halo + (mapReach?.[mi] ?? 0))) : px
+      peak = Math.max(peak, px * depthPlaneBytesPerPx(m) + elig * DENSIFY_STREAMED_ELIG_BYTES)
+    }),
+  )
+  return peak
 }
 
 // The cost samples and the scene-bounds grid of `refs`, in one read of each map (the
@@ -387,18 +410,30 @@ function* fusionSlabOutlineSteps(maps, refs, { slabs, halo, reach = 0, step, max
   const out = refs.map(() => null)
   for (let r = 0; r < refs.length; r++) {
     const mi = refs[r]
-    if (!(mapLo[mi] <= mapHi[mi])) continue
+    const ranged = mapLo[mi] <= mapHi[mi]
     const m = yield { light: mi, pass: 'outlines' }
     const { width: w, height: h, depth, cost } = m
     const unproject = pixelUnprojector(m),
       P = { x: 0, y: 0, z: 0 }
     const reachOf = pixelReach(m, reach)
     const box = slabs.map(() => [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity]) // u0 u1 v0 v1 d0 d1
+    // The pixels of the step grid the first two gates drop, as a map's first slab visit
+    // counts them (fusion.js fusionSlabSteps): a slab that reads only its box adds these.
+    let noDepth = 0,
+      highCost = 0
     for (let v = 0; v < h; v += step) {
       for (let u = 0; u < w; u += step) {
         const idx = v * w + u,
           d = depth[idx]
-        if (!(d > 0) || cost[idx] > maxCost) continue
+        if (!(d > 0)) {
+          noDepth++
+          continue
+        }
+        if (cost[idx] > maxCost) {
+          highCost++
+          continue
+        }
+        if (!ranged) continue
         const ca = Math.floor(unproject(u, v, d, P)[k] * inv)
         const hr = halo + (reachOf ? reachOf(u, v, d) : 0)
         // Slabs are sorted and contiguous: the first whose far edge (+ halo) is past ca,
@@ -422,13 +457,14 @@ function* fusionSlabOutlineSteps(maps, refs, { slabs, halo, reach = 0, step, max
         }
       }
     }
-    out[r] = box.map((bx) => {
+    const slabsOut = box.map((bx) => {
       if (!(bx[5] > 0)) return null
       const cs = []
       for (const d of [bx[4], bx[5]])
         for (const u of [bx[0], bx[1]]) for (const v of [bx[2], bx[3]]) cs.push(unprojectPixel(m, u, v, d))
       return { corners: cs, box: [bx[0], bx[1], bx[2], bx[3]] }
     })
+    out[r] = { slabs: slabsOut, gates: { noDepth, highCost } }
   }
   return { refs: Int32Array.from(refs), maps: out }
 }
@@ -1053,7 +1089,9 @@ function* planSteps(maps, opts, onLog, hooks) {
   // for the same reason the whole-map cull is: the box still covers every pixel the slab
   // considers. One more read of every map, only when tiled.
   let slabCorners = null,
-    slabBoxes = null
+    slabBoxes = null,
+    gateCounts = null,
+    cropReads = opts.cropReads === true
   if (tiled && hooks.streaming) {
     const outlines = perMap(
       yield* prepass('outlines', {
@@ -1068,8 +1106,35 @@ function* planSteps(maps, opts, onLog, hooks) {
         mapHi: est.mapHi,
       }),
     )
-    slabCorners = slabs.map((_, ti) => outlines.map((o) => o?.[ti]?.corners ?? null))
-    slabBoxes = slabs.map((_, ti) => outlines.map((o) => o?.[ti]?.box ?? null))
+    slabCorners = slabs.map((_, ti) => outlines.map((o) => o?.slabs[ti]?.corners ?? null))
+    slabBoxes = slabs.map((_, ti) => outlines.map((o) => o?.slabs[ti]?.box ?? null))
+    gateCounts = outlines.map((o) => o?.gates ?? null)
+    // A slab may read only its boxes of the maps: on very large maps the input per slab
+    // worker is then a fraction of a whole map's planes, so slabs planned for one worker
+    // may run on several. Only then: a box spans most rows of a strip-shaped slab, so
+    // it costs the whole map's read and a copy (one worker: CG MC 1,432 → 1,616 s).
+    // The comparison cache holds at least one whole depth plane. `opts.cropReads`
+    // forces box reads (tests).
+    if (workers === 1 && parallel > 1 && slabs.length > 1) {
+      const plane = Math.max(0, ...maps.map((m) => 4 * m.width * m.height))
+      const inp =
+        boxedStreamedInput(maps, slabBoxes, est.mapBins, slabs, slabHalo, est.mapReach) +
+        Math.max(opts.cacheBytes ?? 0, plane)
+      const largest = Math.max(...slabs.map((sl) => sl.accCells ?? sl.cells))
+      for (let k = Math.min(parallel, slabs.length); k > 1; k--) {
+        const p = projectDensifyPeakBytes({ inputBytes: inp, cells: estCells, tileCells: largest, workers: k })
+        if (!fits(p, inp)) continue
+        workers = k
+        cropReads = true
+        onLog(
+          `Fusion: each slab reads only its part of each map (≤ ${formatBytes(inp)} per worker with its cache) — ` +
+            `${slabs.length} slabs on ${k} workers; projected peak ≈ ${formatBytes(p.total)}`,
+          'info',
+          'Dense',
+        )
+        break
+      }
+    }
   }
   return {
     nMaps: nM,
@@ -1097,6 +1162,8 @@ function* planSteps(maps, opts, onLog, hooks) {
     estCells,
     slabCorners,
     slabBoxes,
+    gateCounts,
+    cropReads,
     views,
     est: { mapLo: est.mapLo, mapHi: est.mapHi, corners: hooks.streaming ? est.corners : null },
   }

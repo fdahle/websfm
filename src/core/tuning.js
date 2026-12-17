@@ -1473,6 +1473,13 @@ export const DENSE_TUNING = {
   // cap, light pre-passes and slabs in shared memory, quarry at Medium (347 maps, 95 M
   // points) 478 → 308 s, at half the merge cell (208 M points) 922 → 200 s, the same cloud.
   fuseWorkers: 8,
+  // Fusion splits over the workers once the depth maps hold this many pixels together, as
+  // it does from 16 maps on: a few very large maps (film frames at full size) are as big a
+  // job as many small ones. Lower it to split smaller jobs; each split adds a join.
+  //
+  // Store fusionRun.js (the worker choice). Added for HistoriX CG MC (4 KH-9 half frames at
+  // 19,200 px, 728 M px, 2026-12-17): one worker took 1,432 s, 32 slabs in sequence.
+  fuseParallelMinPx: 200e6,
   // ── Lone points after fusion ──
   // Only cells with few contributing pixels are tested. One stays if at least
   // isolatedMinNeighbors of its neighbour cells are occupied; otherwise it is dropped as a

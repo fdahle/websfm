@@ -70,3 +70,75 @@ export async function readDepthCostMap(entry) {
     cost,
   }
 }
+
+// A reference map's pixel box for one fusion slab (fusion.js, tiled streamed runs):
+// `box` = [u0, u1, v0, v1] (inclusive, the slab outline's), null for none. The planes
+// hold only the box, row-major, and `crop` = { u0, v0, w, h } says where they sit;
+// width, height, K, R and t stay the whole map's, so every pixel keeps its own
+// coordinates and a plane is read at (v − v0)·w + (u − u0). A very large map's slab
+// then holds its share of the map, not all of it (a 185-MP map is 2.8 GB of planes).
+export function cropMapPlanes(map, box) {
+  const W = map.width
+  const [u0, u1, v0, v1] = box ?? [0, -1, 0, -1]
+  const w = Math.max(0, u1 - u0 + 1),
+    h = Math.max(0, v1 - v0 + 1)
+  const take = (plane, per) => {
+    if (!plane) return null
+    const out = new plane.constructor(w * h * per)
+    for (let r = 0; r < h; r++)
+      out.set(plane.subarray(((v0 + r) * W + u0) * per, ((v0 + r) * W + u0 + w) * per), r * w * per)
+    return out
+  }
+  const nrmPer = map.normals ? map.normals.length / (W * map.height) : 0
+  return {
+    ...map,
+    depth: take(map.depth, 1),
+    cost: take(map.cost, 1),
+    rgb: take(map.rgb, 3),
+    normals: take(map.normals, nrmPer),
+    crop: { u0, v0, w, h },
+  }
+}
+
+// cropMapPlanes read from the map's files: each plane's rows v0…v1 in chunks of about
+// `chunkBytes`, the box's columns kept, so at most one chunk beside the box is held.
+export async function readDepthCrop(entry, box, { chunkBytes = 64 * 1024 * 1024 } = {}) {
+  const W = entry.width,
+    H = entry.height
+  const full = planeBytes(W, H)
+  const [u0, u1, v0, v1] = box ?? [0, -1, 0, -1]
+  const w = Math.max(0, u1 - u0 + 1),
+    h = Math.max(0, v1 - v0 + 1)
+  const corrupt = () => new Error(`Corrupt depth map ${entry.uuid}; recompute depth maps`)
+  const read = async (file, bpp) => {
+    const out = new Uint8Array(w * h * bpp)
+    const rowBytes = W * bpp,
+      rows = Math.max(1, Math.floor(chunkBytes / rowBytes))
+    for (let v = v0; v <= v1; v += rows) {
+      const n = Math.min(rows, v1 - v + 1)
+      const buf = new Uint8Array(await file.slice(v * rowBytes, (v + n) * rowBytes).arrayBuffer())
+      for (let r = 0; r < n; r++)
+        out.set(buf.subarray(r * rowBytes + u0 * bpp, r * rowBytes + (u0 + w) * bpp), (v - v0 + r) * w * bpp)
+    }
+    return out.buffer
+  }
+  const files = entry.files ?? {}
+  for (const key of ['depth', 'cost', 'rgb']) if (!files[key] || files[key].size !== full[key]) throw corrupt()
+  const nrm = files.nrm && files.nrm.size > 0 ? files.nrm : null
+  if (nrm && nrm.size !== full.nrm && nrm.size !== full.nrmF32) throw corrupt()
+  const oct = nrm && nrm.size === full.nrm
+  return {
+    uuid: entry.uuid,
+    name: entry.name,
+    width: W,
+    height: H,
+    K: entry.K,
+    R: entry.R,
+    t: entry.t,
+    depth: new Float32Array(await read(files.depth, 4)),
+    cost: new Float32Array(await read(files.cost, 4)),
+    rgb: new Uint8Array(await read(files.rgb, 3)),
+    normals: nrm ? (oct ? new Int16Array(await read(nrm, 4)) : new Float32Array(await read(nrm, 12))) : null,
+    crop: { u0, v0, w, h },
+  }
+}

@@ -1848,6 +1848,13 @@ merges the points that land there; the visits, pixel boxes and input estimate ar
 from the same per-pixel reach. One reach for the whole scene, from its farthest corner, made
 the halo of an oblique block wider than a slab. A slab is cut so that its own cells and its halo's fit the
 accumulator it is given (`planFusionSlabs`), so no accumulator grows past the plan's memory.
+Slabs run on several workers from 16 maps, or `fuseParallelMinPx` pixels of maps, on: each
+worker holds its slab's reference planes. When whole planes leave room for one worker only (a
+few very large film frames), each slab reads just its outline's pixel box of each map
+(`readDepthCrop`, `boxedStreamedInput`) and the plan tries more workers; the pixels a box leaves
+out are counted for the summary from the outline pass, so the counts match a whole read. A
+strip-shaped slab's box spans most rows of a map, and a row-major file then costs its whole
+read and a copy, so boxes are read only when they buy workers.
 The accumulator and a cloud past 2 GiB live in WebAssembly memories (`core/bigArray.js`),
 outside Chrome's 2 GiB per-ArrayBuffer cap and 16 GiB per-tab pool: with Memory64 an
 accumulator holds 2³⁰ cells and a cloud ~1.4 G points. The slabs, and the cloud they are

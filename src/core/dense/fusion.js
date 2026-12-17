@@ -14,6 +14,7 @@ import { project, pixelProjector, pixelUnprojector, pixelReach, sliceMisses, MEA
 import { createVoxelAccumulator } from './voxelAccumulator.js'
 import { runWithMaps, fusionPlanSteps } from './fusionPlan.js'
 import { comparisonCache } from './comparisonCache.js'
+import { cropMapPlanes } from './depthFileReader.js'
 import { nounFor, pluralize } from '../textFormat.js'
 import { normalAt } from './octNormals.js'
 
@@ -156,6 +157,13 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
     const request = next.value
     if (request.batch) {
       next = iterator.next(await hooks.runBatch(request))
+    } else if (request.crop !== undefined) {
+      const t = now()
+      const map = hooks.loadCrop
+        ? await hooks.loadCrop(request.crop, request.box)
+        : cropMapPlanes(await loadMap(request.crop), request.box)
+      loadMs += now() - t
+      next = iterator.next(map)
     } else if (typeof request === 'number' || request.light !== undefined) {
       const light = typeof request !== 'number'
       const t = now(),
@@ -325,6 +333,10 @@ export function streamedEligible(m, { step, maxCost, slab = null, box = undefine
     u1 = box ? box[1] + 1 : W
   const unproject = pixelUnprojector(m),
     P = { x: 0, y: 0, z: 0 }
+  // A cropped map's planes hold its box alone (depthFileReader.js cropMapPlanes).
+  const cu0 = m.crop?.u0 ?? 0,
+    cv0 = m.crop?.v0 ?? 0,
+    cw = m.crop?.w ?? W
   const reachOf = slab ? pixelReach(m, slab.reach) : null
   const inSlab = (u, v, d) => {
     const ca = Math.floor(unproject(u, v, d, P)[slab.key] * slab.inv)
@@ -334,7 +346,7 @@ export function streamedEligible(m, { step, maxCost, slab = null, box = undefine
   let n = 0
   for (let v = v0; v < v1; v += step)
     for (let u = u0; u < u1; u += step) {
-      const i = v * W + u,
+      const i = (v - cv0) * cw + (u - cu0),
         d = depth[i]
       if (!(d > 0) || cost[i] > maxCost) continue
       if (!slab || inSlab(u, v, d)) n++
@@ -344,7 +356,7 @@ export function streamedEligible(m, { step, maxCost, slab = null, box = undefine
   let e = 0
   for (let v = v0; v < v1 && e < n; v += step)
     for (let u = u0; u < u1; u += step) {
-      const i = v * W + u,
+      const i = (v - cv0) * cw + (u - cu0),
         d = depth[i]
       if (!(d > 0) || cost[i] > maxCost) continue
       unproject(u, v, d, P)
@@ -484,7 +496,11 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
     let acc = createVoxelAccumulator(mergeCell, bounds, { capacity: Math.ceil(accCells) })
     for (const mi of visits[ti]) {
       const firstVisit = firstSlab[mi] === ti
-      const m = yield mi
+      // Tiled + streamed with the outline pass's gate counts: the slab reads only its box
+      // of the map (depthFileReader.js cropMapPlanes), and a map's first visit adds the
+      // counts of the pixels the gates drop instead of walking the whole map for them.
+      const cropped = !!(hooks.streaming && tiled && plan.cropReads && plan.slabBoxes && plan.gateCounts?.[mi])
+      const m = yield cropped ? { crop: mi, box: plan.slabBoxes[ti]?.[mi] ?? null } : mi
       // This map's pixels unprojected into one reused point (denseGeometry.js).
       const unproject = pixelUnprojector(m),
         P = { x: 0, y: 0, z: 0 }
@@ -537,7 +553,19 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
         bu1 = box ? box[1] : -1,
         bv0 = box ? box[2] : 0,
         bv1 = box ? box[3] : -1
-      const whole = !boxed || firstVisit
+      const whole = !boxed || (firstVisit && !cropped)
+      // Planes of a cropped map hold its box alone: pixel (u, v) is at (v − cv0)·cw + (u − cu0).
+      const cu0 = m.crop?.u0 ?? 0,
+        cv0 = m.crop?.v0 ?? 0,
+        cw = m.crop?.w ?? w
+      const countGates = firstVisit && !cropped
+      if (firstVisit && cropped) {
+        const g = plan.gateCounts[mi]
+        noDepth += g.noDepth
+        highCost += g.highCost
+        considered += g.noDepth + g.highCost
+        mapConsidered += g.noDepth + g.highCost
+      }
       const vFrom = whole ? 0 : bv0,
         vTo = whole ? h : bv1 + 1,
         uFrom = whole ? 0 : bu0,
@@ -554,10 +582,10 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
           }
         }
         for (let u = uFrom; u < uTo; u += step) {
-          const idx = v * w + u
+          const idx = (v - cv0) * cw + (u - cu0)
           const d = depth[idx]
           if (!(d > 0)) {
-            if (firstVisit) {
+            if (countGates) {
               considered++
               mapConsidered++
               noDepth++
@@ -565,7 +593,7 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
             continue
           }
           if (cost[idx] > maxCost) {
-            if (firstVisit) {
+            if (countGates) {
               considered++
               mapConsidered++
               highCost++

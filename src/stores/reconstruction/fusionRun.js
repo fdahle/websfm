@@ -303,8 +303,11 @@ export function createFusionRun({
     // Saved maps can be read by every worker, so fusion CAN split over the pool: one
     // worker plans (pre-passes + slab layout), then the slabs run in parallel, each
     // exact on its own (core/dense/mvs.js fusionSteps), and are joined in slab order.
-    // Up to DENSE_TUNING.fuseWorkers (quarry at Medium: 8 workers 308 s, one 478 s).
-    const workers = streamed && maps.length >= 16 ? Math.min(POOL_SIZE, DENSE_TUNING.fuseWorkers ?? 1) : 1
+    // Up to DENSE_TUNING.fuseWorkers (quarry at Medium: 8 workers 308 s, one 478 s), from
+    // 16 maps or DENSE_TUNING.fuseParallelMinPx pixels of maps on (a few film frames).
+    const mapPx = maps.reduce((s, m) => s + (m.width ?? 0) * (m.height ?? 0), 0)
+    const big = maps.length >= 16 || mapPx >= (DENSE_TUNING.fuseParallelMinPx ?? Infinity)
+    const workers = streamed && big ? Math.min(POOL_SIZE, DENSE_TUNING.fuseWorkers ?? 1) : 1
     if (workers > 1) {
       try {
         const done = await densifyParallel(mapsInput, settings, budget, workers, onProgress, stillCurrent)

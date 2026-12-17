@@ -1,4 +1,10 @@
-import { readDepthFiles, readDepthOnly, readDepthAndCost, readDepthCostMap } from '../../core/dense/depthFileReader.js'
+import {
+  readDepthFiles,
+  readDepthOnly,
+  readDepthAndCost,
+  readDepthCostMap,
+  readDepthCrop,
+} from '../../core/dense/depthFileReader.js'
 import {
   selectSourceViews,
   scaleK,
@@ -732,6 +738,7 @@ export function makeDenseOps({ rasterize }) {
       const load = (i) => readDepthFiles(maps[i])
       const loadDepth = (i) => readDepthOnly(maps[i])
       const loadLight = (i) => readDepthCostMap(maps[i])
+      const loadCrop = (i, box) => readDepthCrop(maps[i], box)
       if (mode === 'prepass') {
         // One share of a pre-pass: its maps' light planes, one at a time.
         const { batch, refs } = input
@@ -766,6 +773,7 @@ export function makeDenseOps({ rasterize }) {
       const run = await fuseDepthMapsStreamed(maps, load, { ...settings, plan, slabIndices: [slab] }, log, {
         loadDepth,
         loadLight,
+        loadCrop,
         onTile: (p) => parts.push(p),
         onProgress: (d, t, lbl) => emit('progress', [d, t, lbl, undefined, 'fuse']),
       })
@@ -786,6 +794,7 @@ export function makeDenseOps({ rasterize }) {
             ...hooks,
             loadDepth: (i) => readDepthOnly(ms[i]),
             loadLight: (i) => readDepthCostMap(ms[i]),
+            loadCrop: (i, box) => readDepthCrop(ms[i], box),
           })
       : fuseDepthMaps
     // Each finished slab (one, unless fusion tiles to fit the budget) comes in the
