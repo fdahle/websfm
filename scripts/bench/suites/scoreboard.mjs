@@ -422,7 +422,7 @@ async function tabulate() {
 
 async function pack() {
   // Configs, logs and summaries: what someone needs to check a table, without the data.
-  const keep = /\.(json|log|txt|md|out|csv)$/i // record.json included
+  const keep = /\.(json|jsonl|log|txt|md|out|csv)$/i // record.json, BAL results.jsonl included
   const files = []
   const walk = async (d, rel) => {
     for (const e of await readdir(d, { withFileTypes: true })) {
