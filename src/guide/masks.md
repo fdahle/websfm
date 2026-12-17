@@ -22,7 +22,8 @@ so a touch-up by hand is never lost.
 
 ## Masking an object's background
 Red means *left out*. To keep an object and drop what is around it, mask the
-background, not the object: Smart Select's **Keep only this** does it in one click.
+background, not the object: Smart Select's **Keep only this** does it in one click on
+one photo, and the **Object** rule of **Masks…** on every photo (below).
 
 When to mask the background depends on what moved. If the object turned (a turntable,
 or the object moved between shots), mask it before **Detect Features**: the background
@@ -37,10 +38,10 @@ cloud holds the object alone.
 selected in the sidebar (right-click ▸ **Masks…**), the photo in front, one sensor such as
 a film roll, or all. **Make masks from** chooses how:
 
-- **Rules**, four steps run in this order: the **Edges** (a fixed strip, or the film frame
+- **Rules**, five steps run in this order: the **Edges** (a fixed strip, or the film frame
   found on each scan), the **Text** on the photos, a **Colour** (a black or white
-  background, a backdrop) and the **Flat areas** (sky, open water, plain snow). Turn on
-  any of them. **Preview** runs them on one photo and shows the mask over it, without
+  background, a backdrop), the **Flat areas** (sky, open water, plain snow) and all but
+  the **Object** a capture is about. Turn on any of them. **Preview** runs them on one photo and shows the mask over it, without
   saving anything: try the settings there before a run on the whole block.
 - **Files**: one mask file for every photo chosen (a landing gear or rig fixed in every
   frame), or a folder of files, each paired with its photo by name (below).
@@ -164,13 +165,28 @@ flat area, such as the plain snow between rock outcrops.
 Pixels of the photo added around each flat area, so the mask covers the blurred border
 of a horizon or a shoreline. Raise it when keypoints still line the border.
 
+## Keep only the object
+<!-- param: object  default: Off -->
+Masks everything but the object the photos are about, found on each photo by Smart
+Select's model (downloaded once). **At the photo centre** takes the object in the middle
+of each photo: a turntable, or a handheld object kept centred. **Where the cameras look**
+takes the object the sparse model's cameras point at, wherever it sits in each photo: a
+camera moved around a still object, after **Sparse Model**. A photo where the model finds
+no object, or the whole photo, is left as it was: check a few with the **Mask** toggle.
+
+## Object margin
+<!-- param: objectMargin  default: 20 -->
+Pixels of the photo kept around the object found, so its outline and a little ground stay
+in. Raise it when the edges of the object are cut off; lower it when much background is
+left.
+
 ## Masks from earlier rules or files
 <!-- param: existing  default: Add to them -->
 **Add to them** adds the new masks to what earlier rules and files masked, for example a
 border mask and a sky mask from two runs. **Replace them** keeps only the new ones, for a
 run with other settings. Either way, what you painted by hand stays on top. With Replace
 and only Text, Colour or Flat areas on, a photo where nothing is found loses the masks
-of the earlier rules.
+of the earlier rules (Object leaves such a photo as it was).
 
 ## Read text
 **Tools ▸ Images ▾ ▸ Read text…** lists the text read on each photo, the lines read

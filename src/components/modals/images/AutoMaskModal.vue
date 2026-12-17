@@ -16,6 +16,7 @@ import {
   autoMaskEffects,
   autoMaskShorts,
   autoMaskDoesSomething,
+  objectStepInactive,
   maskFileEffects,
   maskFileShorts,
 } from '../../../core/stepEffects/autoMask.js'
@@ -25,7 +26,8 @@ import { t, txError } from '../../../composables/useI18n.js'
 // Masks… (Tools ▸ Images ▾): the one place masks are made for many photos. Which photos
 // (a selection, the photo in front, a camera, all), then the source: Rules, four steps
 // the run applies in this order (the edges, a fixed strip or the film frame found on
-// each scan; the text on the photos; a colour key; the flat areas: core/maskContent.js),
+// each scan; the text on the photos; a colour key; the flat areas: core/maskContent.js; all
+// but the object: core/objectMask.js),
 // or Files (one mask file for every photo, or files paired with the photos by name).
 // Either makes the base of each photo's mask and adds to or replaces the base earlier
 // rules and files made; what was painted by hand (Picture ▸ Edit Mask) stays on top
@@ -50,6 +52,10 @@ const props = defineProps({
   // The rules on one photo, kept aside (useAutoMaskRun previewAutoMask, cancelPreview).
   preview: { type: Function, default: null },
   cancelPreview: { type: Function, default: () => {} },
+  // Whether the sparse model's cameras look at one point (core/objectMask.js
+  // convergencePoint), and whether a photo has a camera in it: Masks ▸ Object.
+  modelPoint: { type: Boolean, default: false },
+  hasPose: { type: Function, default: () => false },
 })
 const emit = defineEmits(['close', 'run', 'import'])
 
@@ -133,6 +139,16 @@ const colourModes = computed(() => [
   { id: 'bright', label: t('autoMask.colour.bright') },
   { id: 'pick', label: t('autoMask.colour.pick') },
 ])
+const objectModes = computed(() => [
+  { id: 'off', label: t('autoMask.edges.off') },
+  { id: 'centre', label: t('autoMask.object.centre') },
+  {
+    id: 'model',
+    label: t('autoMask.object.model'),
+    disabled: !props.modelPoint,
+    reason: t('autoMask.object.modelReason'),
+  },
+])
 
 function onSideInput(key, e) {
   const v = Math.max(0, Math.round(Number(e.target.value) || 0))
@@ -159,6 +175,8 @@ const effects = computed(() => {
     unread: sized.value.filter((img) => !props.hasText(img)).length,
     masked: masked.value,
     painted: painted.value,
+    posed: sized.value.filter((img) => props.hasPose(img)).length,
+    point: props.modelPoint,
   }
   return withShorts(autoMaskEffects(rules.value, project), autoMaskShorts(rules.value))
 })
@@ -181,6 +199,7 @@ const numbers = computed(() => {
       colourGrow: { label: { key: 'autoMask.colour.grow' }, min: 0, integer: true, when: s.colour !== 'off' },
       flatThreshold: { label: { key: 'autoMask.flat.threshold' }, min: 0, max: 255, when: !!s.flat },
       flatGrow: { label: { key: 'autoMask.flat.grow' }, min: 0, integer: true, when: !!s.flat },
+      objectMargin: { label: { key: 'autoMask.object.margin' }, min: 0, integer: true, when: s.object !== 'off' },
     },
   )
 })
@@ -190,11 +209,13 @@ const rulesReason = computed(() =>
     ? t('autoMask.disabled.noSizes')
     : !autoMaskDoesSomething(rules.value)
       ? t('autoMask.disabled.nothing')
-      : !numbers.value.valid
-        ? t('common.invalidNumbers', {
-            fields: [...new Set(numbers.value.invalid.map((x) => x.label.key))].map((key) => ({ key })),
-          })
-        : null,
+      : settings.value.object === 'model' && !props.modelPoint
+        ? t('autoMask.object.modelReason')
+        : !numbers.value.valid
+          ? t('common.invalidNumbers', {
+              fields: [...new Set(numbers.value.invalid.map((x) => x.label.key))].map((key) => ({ key })),
+            })
+          : null,
 )
 
 // ── Files ─────────────────────────────────────────────────────────────────────
@@ -323,6 +344,8 @@ function run() {
     flatThreshold: s.flatThreshold,
     flatEdge: s.flatEdge,
     flatGrow: s.flatGrow,
+    object: s.object,
+    objectMargin: s.objectMargin,
     existing: s.existing,
   })
 }
@@ -612,6 +635,41 @@ provideStepLayout('auto-mask')
           </template>
         </template>
       </SettingsStep>
+
+      <SettingsStep
+        step="5"
+        :title="t('autoMask.step.object')"
+        :effect="effects.object"
+        :inactive="objectStepInactive(settings, { point: modelPoint })"
+        :more="settings.object === 'off' ? 0 : null"
+        experimental="objectMask"
+      >
+        <SettingsField>
+          <template #label
+            ><FieldHelp op="masks" param="object">{{ t('autoMask.object.mode') }}</FieldHelp></template
+          >
+          <SegmentedControl v-model="settings.object" :options="objectModes" />
+        </SettingsField>
+        <SettingsField v-if="settings.object !== 'off'" label-for="am-omargin" :unit="t('autoMask.px')">
+          <template #label
+            ><FieldHelp
+              op="masks"
+              param="objectMargin"
+              :value="settings.objectMargin"
+              :default-value="AUTO_MASK_DEFAULTS.objectMargin"
+              >{{ t('autoMask.object.margin') }}</FieldHelp
+            ></template
+          >
+          <input
+            id="am-omargin"
+            v-model.number="settings.objectMargin"
+            class="field-input"
+            type="number"
+            min="0"
+            step="1"
+          />
+        </SettingsField>
+      </SettingsStep>
     </template>
 
     <SettingsStep v-else step="1" :title="t('autoMask.files.step')" :effect="fileEffects.files">
@@ -627,7 +685,7 @@ provideStepLayout('auto-mask')
     </SettingsStep>
 
     <SettingsStep
-      :step="source === 'rules' ? '5' : '2'"
+      :step="source === 'rules' ? '6' : '2'"
       :title="t('autoMask.step.existing')"
       :effect="source === 'rules' ? effects.existing : fileEffects.existing"
       :inactive="!masked"

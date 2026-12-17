@@ -39,6 +39,7 @@ export default {
     text: 'Text',
     colour: 'Farbe',
     flat: 'Flächen ohne Struktur',
+    object: 'Objekt',
     existing: 'Frühere Masken',
   },
   edges: {
@@ -73,6 +74,13 @@ export default {
     edge: 'Nur Flächen am Rand des Fotos',
     grow: 'Erweitern um',
   },
+  object: {
+    mode: 'Nur das Objekt behalten',
+    centre: 'In der Bildmitte',
+    model: 'Wohin die Kameras blicken',
+    modelReason: 'Braucht ein Sparse-Modell, dessen Kameras auf ein Objekt blicken (Rekonstruktion ▸ Sparse-Modell)',
+    margin: 'Rand',
+  },
   existing: {
     label: 'Masken aus früheren Regeln oder Dateien',
     merge: 'Ergänzen',
@@ -82,7 +90,7 @@ export default {
   run: '{n, plural, one {# Foto} other {# Fotos}} maskieren',
   importRun: '{n, plural, one {# Maske} other {# Masken}} importieren',
   disabled: {
-    nothing: 'Ränder, Text, Farbe oder Flächen ohne Struktur einschalten: noch gibt es nichts zu maskieren',
+    nothing: 'Ränder, Text, Farbe, Flächen ohne Struktur oder Objekt einschalten: noch gibt es nichts zu maskieren',
     noSizes: 'Die Bildgrößen sind noch nicht bekannt: warten, bis die Bilder geladen sind',
     noFiles: 'Zuerst eine Maskendatei oder einen Ordner mit Maskendateien wählen',
     noPairs: 'Keine Datei heißt wie eines dieser Fotos: jede Maskendatei wie ihr Foto benennen',
@@ -137,6 +145,22 @@ export default {
         'Wasser, glatter Schnee): wo benachbarte Pixel im Mittel um weniger als {th, number} Grauwerte ' +
         'abweichen, beurteilt bei {dim, number} px auf der langen Seite, {where}, um {grow, number} px erweitert.',
     },
+    object: {
+      off: 'Aus: die Umgebung des Objekts bleibt unmaskiert.',
+      centre:
+        'Findet das Objekt in der Mitte jedes von {n, plural, one {# Foto} other {# Fotos}} mit dem Segmentierungsmodell von ' +
+        'Smart Select (155 MB, einmal heruntergeladen) und maskiert alles ' +
+        'andere; {margin, number} px um das Objekt bleiben frei. Ein Foto, auf dem kein Objekt gefunden wird, ' +
+        'bleibt, wie es war.',
+      model:
+        'Findet das Objekt, auf das die Kameras des Sparse-Modells blicken, auf {posed, number} von ' +
+        '{n, plural, one {# Foto} other {# Fotos}} (denen mit einer Kamera) mit dem Segmentierungsmodell von ' +
+        'Smart Select (155 MB, einmal heruntergeladen) und maskiert alles andere; {margin, number} px ' +
+        'um das Objekt bleiben frei. Ein Foto, auf dem kein Objekt gefunden wird, bleibt, wie es war.',
+      noPoint:
+        'Die Kameras des Sparse-Modells blicken nicht auf ein Objekt (oder es gibt kein Sparse-Modell): ' +
+        'In der Bildmitte wählen oder zuerst ein Sparse-Modell aus Fotos rund um das Objekt erstellen.',
+    },
     existing: {
       none: 'Keines dieser Fotos hat schon eine Maske aus Regeln oder Dateien.',
       merge:
@@ -180,6 +204,10 @@ export default {
     flat: {
       on: 'unter {th, number}{edge, select, yes { · Rand} other {}}',
     },
+    object: {
+      centre: 'Mitte · {margin, number} px',
+      model: 'Kameras · {margin, number} px',
+    },
     existing: {
       merge: 'ergänzen',
       replace: 'ersetzen',
@@ -196,6 +224,7 @@ export default {
     read: 'Text lesen',
     text: 'Text maskieren',
     content: 'Farben und Flächen ohne Struktur maskieren',
+    object: 'Alles außer dem Objekt maskieren',
   },
   done: {
     strip: 'Randstreifen auf {masked, plural, one {# Foto} other {# Fotos}}',
@@ -214,6 +243,12 @@ export default {
       '{cleared, plural, =0 {} one {, # Maske entfernt (nichts gefunden)} other {, # Masken entfernt (nichts gefunden)}}' +
       '{skipped, plural, =0 {} other {, # übersprungen (siehe Protokoll)}}' +
       '{failed, plural, =0 {} other {, # fehlgeschlagen (siehe Protokoll)}}',
+    object:
+      'Objekt behalten auf {masked, plural, one {# Foto} other {# Fotos}}' +
+      '{skipped, plural, =0 {} other {, # ohne gefundenes Objekt (siehe Protokoll)}}' +
+      '{unplaced, plural, =0 {} other {, # ohne das Objekt im Bild}}' +
+      '{failed, plural, =0 {} other {, # fehlgeschlagen (siehe Protokoll)}}',
+    objectNoPoint: 'Objekt: die Kameras blicken auf kein einzelnes Objekt, nichts maskiert',
     unsized: '{n, plural, one {# Foto} other {# Fotos}} unbekannter Größe übersprungen',
   },
   failed: 'Masken fehlgeschlagen',

@@ -2075,6 +2075,14 @@ export const FRAME_MASK_TUNING = {
   groupTolerance: 0.015, // a side this share of the scan off its group's median takes the median
 }
 
+// Masks ▸ Object (core/objectMask.js): the object a capture is about, kept, the rest masked.
+export const OBJECT_MASK_TUNING = {
+  minShare: 0.01, // a segment smaller than this share of the photo is no object: the photo is left as it was
+  maxShare: 0.95, // a segment larger took the background or the whole photo: left as it was
+  minSpread: 0.02, // cameras whose viewing axes spread less (near parallel) look at no one point
+  minAhead: 0.8, // the point the cameras look at must lie in front of this share of them
+}
+
 // Masks ▸ Colour and Flat areas (core/maskContent.js): masking by what a photo shows.
 export const CONTENT_MASK_TUNING = {
   maxDim: 2048, // px on the long side the photo is judged at; smaller takes fine texture (asphalt) for flat

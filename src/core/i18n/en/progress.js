@@ -193,6 +193,7 @@ export default {
     readText: 'Reading the text',
     maskText: 'Masking the text',
     maskContent: 'Masking colours and flat areas',
+    maskObject: 'Masking all but the object',
     retrieval: 'Finding similar images',
     pairs: 'Matching the pairs',
     rescue: 'Re-testing pairs the quick check skipped',

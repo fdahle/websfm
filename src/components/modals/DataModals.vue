@@ -4,6 +4,7 @@ import { computed, defineAsyncComponent } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProjectsStore } from '../../stores/useProjectsStore.js'
 import { useReconstructionStore } from '../../stores/useReconstructionStore.js'
+import { convergencePoint } from '../../core/objectMask.js'
 import { useImagesStore } from '../../stores/useImagesStore.js'
 import { useGcpsStore } from '../../stores/useGcpsStore.js'
 import { useSensorsStore } from '../../stores/useSensorsStore.js'
@@ -152,6 +153,13 @@ const {
   reseauOpen,
   panoramicOpen,
 } = storeToRefs(useModalsStore())
+
+// Masks ▸ Object: whether the sparse model's cameras look at one point, worked out only
+// while the dialog is open (core/objectMask.js).
+const maskModelPoint = computed(
+  () => autoMaskOpen.value && !!convergencePoint([...reconstructionStore.sparseCameras.values()]),
+)
+const hasPose = (img) => reconstructionStore.sparseCameras.has(img.uuid)
 const {
   alignedUuids,
   changeGcpRole,
@@ -456,6 +464,8 @@ const infoImage = computed(() => (infoImageId.value ? imagesStore.imageById(info
       :front-image-id="activeImageTab?.id ?? null"
       :preview="previewAutoMask"
       :cancel-preview="cancelMaskPreview"
+      :model-point="maskModelPoint"
+      :has-pose="hasPose"
       @close="autoMaskOpen = false"
       @run="onAutoMaskRun"
       @import="onMaskFilesImport"

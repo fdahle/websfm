@@ -953,9 +953,9 @@ export const FIDUCIAL_SPOT_DEFAULTS = {
 
 // Masks (AutoMaskModal.vue; src/guide/masks.md edges / border / linked / frameInset /
 // text / textPad / textRecurring / colour / colourTolerance / colourEdge / colourGrow /
-// flat / flatThreshold / flatEdge / flatGrow / existing): masks the edges of the photos (a
-// fixed strip or the film frame), the text on them, a colour, the flat areas, or any of
-// them together.
+// flat / flatThreshold / flatEdge / flatGrow / object / objectMargin / existing): masks the
+// edges of the photos (a fixed strip or the film frame), the text on them, a colour, the
+// flat areas, all but the object, or any of them together.
 export const AUTO_MASK_DEFAULTS = {
   // Step 1, the edges: 'off' | 'strip' (a fixed band) | 'frame' (the film frame found on
   // each scan). Every rule starts off; the dialog keeps the last run's choice per project.
@@ -979,6 +979,12 @@ export const AUTO_MASK_DEFAULTS = {
   flatThreshold: 2, // grey levels: the mean step between neighbouring pixels below which an area is flat
   flatEdge: true, // only the areas that touch the photo's edge
   flatGrow: 10, // px the masked areas are grown by
+  // Step 5, the object: all but the object the capture is about is masked. 'off' |
+  // 'centre' (the object at each photo's centre: a turntable) | 'model' (the point the
+  // sparse model's cameras look at: a camera moved around a still object).
+  // core/objectMask.js.
+  object: 'off',
+  objectMargin: 20, // px of the photo kept around the object
 }
 
 // Mask files imported without a choice (stores/images/maskImport.js; Masks ▸ Files passes

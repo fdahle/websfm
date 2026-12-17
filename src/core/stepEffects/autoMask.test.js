@@ -6,6 +6,7 @@ import {
   contentRules,
   maskFileEffects,
   maskFileShorts,
+  objectStepInactive,
 } from './autoMask.js'
 import { renderAll } from '../i18n/index.js'
 import { AUTO_MASK_DEFAULTS as D } from '../defaults.user.js'
@@ -98,6 +99,40 @@ describe('the colour key and the flat areas', () => {
   })
 })
 
+describe('the object', () => {
+  it('words the centre and the cameras with the margin, and the photos with a camera', () => {
+    expect(autoMaskEffects({ ...base, object: 'centre' }, { photos: 40 }).object).toMatch(
+      /^Finds the object at the centre of each of 40 photos .* 20 px around the object kept/,
+    )
+    const m = autoMaskEffects({ ...base, object: 'model', objectMargin: 35 }, { photos: 40, posed: 37, point: true })
+    expect(m.object).toMatch(/^Finds the object the cameras of the sparse model look at on 37 of 40 photos/)
+    expect(m.object).toMatch(/35 px around the object kept/)
+    // A camera for a photo outside those chosen does not count.
+    expect(autoMaskEffects({ ...base, object: 'model' }, { photos: 5, posed: 9, point: true }).object).toMatch(
+      /on 5 of 5 photos/,
+    )
+    expect(autoMaskEffects({ ...base, object: 'off' }).object).toMatch(/^Off/)
+  })
+
+  it('says why the cameras give no object, and dims the step', () => {
+    const s = { ...base, object: 'model' }
+    expect(autoMaskEffects(s, { photos: 5, posed: 5, point: false }).object).toMatch(/do not look at one object/)
+    expect(objectStepInactive(s, { point: false })).toBe(true)
+    expect(objectStepInactive(s, { point: true })).toBe(false)
+    expect(objectStepInactive({ ...base, object: 'centre' })).toBe(false)
+    expect(objectStepInactive({ ...base, object: 'off' }, { point: true })).toBe(true)
+  })
+
+  it('is something to mask, and states it briefly', () => {
+    expect(autoMaskDoesSomething({ ...base, object: 'centre' })).toBe(true)
+    expect(autoMaskDoesSomething({ ...base, object: 'model' })).toBe(true)
+    expect(autoMaskDoesSomething({ ...base, object: 'off' })).toBe(false)
+    expect(autoMaskShorts({ ...base, object: 'centre' }).object).toBe('centre · 20 px')
+    expect(autoMaskShorts({ ...base, object: 'model', objectMargin: 5 }).object).toBe('cameras · 5 px')
+    expect(autoMaskShorts({ ...base, object: 'off' }).object).toBe('off')
+  })
+})
+
 describe('autoMaskShorts', () => {
   it('states the method and its numbers', () => {
     expect(autoMaskShorts({ ...base, edges: 'strip' })).toEqual({
@@ -105,6 +140,7 @@ describe('autoMaskShorts', () => {
       text: 'off',
       colour: 'off',
       flat: 'off',
+      object: 'off',
       existing: 'add',
     })
     expect(autoMaskShorts({ ...base, edges: 'strip', sides: sides(1, 2, 3, 4) }).edges).toBe('strip 1/2/3/4 px')

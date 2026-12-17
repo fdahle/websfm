@@ -29,6 +29,11 @@ export const EXPERIMENTAL = {
     feature: 'Masks ▸ Colour and Flat areas',
     unchecked: 'whether masking the sky, water or snow improves the cameras and the dense cloud of a real block',
   },
+  objectMask: {
+    feature: 'Masks ▸ Object',
+    unchecked:
+      'whether the object is found on every photo of a real object scan, and the cameras and dense cloud it gives',
+  },
   targetTags: {
     feature: 'AprilTag and ArUco detection',
     unchecked: 'detection on real photos of printed tags',

@@ -1,5 +1,5 @@
 // What each step of Masks… does to these photos (AutoMaskModal.vue): with Rules, the
-// edges, the text, the colour key and the flat areas, in the order
+// edges, the text, the colour key, the flat areas and all but the object, in the order
 // composables/useAutoMaskRun.js runs them; with Files, the mask files and how they pair
 // with the photos; then how the result meets the masks the photos already have from rules
 // and files (painting by hand stays on top: core/mask.js ▸ Layers). Each line is a
@@ -42,8 +42,12 @@ export function contentRules(s) {
 
 // project: { photos (of known size), unsized (of unknown size, skipped), unread (photos
 //            whose text is not read yet), masked (photos with a mask from rules or files),
-//            painted (photos painted by hand) }
-export function autoMaskEffects(s, { photos = 0, unsized = 0, unread = 0, masked = 0, painted = 0 } = {}) {
+//            painted (photos painted by hand), posed (photos with a camera in the sparse
+//            model), point (whether its cameras look at one point: core/objectMask.js) }
+export function autoMaskEffects(
+  s,
+  { photos = 0, unsized = 0, unread = 0, masked = 0, painted = 0, posed = 0, point = false } = {},
+) {
   const n = photos
   const withUnsized = (line) => (unsized ? msg('autoMask.effect.unsized', { line, k: unsized }) : line)
   let edges
@@ -94,7 +98,20 @@ export function autoMaskEffects(s, { photos = 0, unsized = 0, unread = 0, masked
       )
     : msg('autoMask.effect.flat.off')
 
-  return { edges, text, colour, flat, existing: existingEffect(s.existing, masked, painted) }
+  let object
+  if (s.object === 'centre') object = withUnsized(msg('autoMask.effect.object.centre', { n, margin: s.objectMargin }))
+  else if (s.object === 'model')
+    object = !point
+      ? msg('autoMask.effect.object.noPoint')
+      : withUnsized(msg('autoMask.effect.object.model', { n, posed: Math.min(posed, n), margin: s.objectMargin }))
+  else object = msg('autoMask.effect.object.off')
+
+  return { edges, text, colour, flat, object, existing: existingEffect(s.existing, masked, painted) }
+}
+
+/** Whether the object step can run as set: off, the centre, or a model whose cameras look at one point. */
+export function objectStepInactive(s, { point = false } = {}) {
+  return s.object !== 'centre' && !(s.object === 'model' && point)
 }
 
 // How the new masks meet the earlier ones from rules and files; the painting stays.
@@ -170,6 +187,10 @@ export function autoMaskShorts(s) {
         })
       : OFF,
     flat: f ? msg('autoMask.short.flat.on', { th: f.threshold, edge: f.edgeOnly ? 'yes' : 'no' }) : OFF,
+    object:
+      s.object === 'centre' || s.object === 'model'
+        ? msg(`autoMask.short.object.${s.object}`, { margin: s.objectMargin })
+        : OFF,
     existing: msg(s.existing === 'replace' ? 'autoMask.short.existing.replace' : 'autoMask.short.existing.merge'),
   }
 }
@@ -177,5 +198,13 @@ export function autoMaskShorts(s) {
 /** Whether the settings mask anything at all (Run is disabled otherwise). */
 export function autoMaskDoesSomething(s) {
   const { colour, flat } = contentRules(s)
-  return !!s.text || !!colour || !!flat || s.edges === 'frame' || (s.edges === 'strip' && !sidesOf(s).zero)
+  return (
+    !!s.text ||
+    !!colour ||
+    !!flat ||
+    s.edges === 'frame' ||
+    (s.edges === 'strip' && !sidesOf(s).zero) ||
+    s.object === 'centre' ||
+    s.object === 'model'
+  )
 }

@@ -38,9 +38,10 @@ export const FUSION_STEPS = [
 
 /**
  * Masks: the edges (a strip or the film frame), then reading and masking the text,
- * then the colour key and the flat areas (one pass over the photos for both).
+ * then the colour key and the flat areas (one pass over the photos for both), then all
+ * but the object.
  */
-export function autoMaskSteps({ edges = 'off', text = false, content = false } = {}) {
+export function autoMaskSteps({ edges = 'off', text = false, content = false, object = false } = {}) {
   return [
     ...(edges === 'frame' ? [{ id: 'edges', label: step('frames') }] : []),
     ...(edges === 'strip' ? [{ id: 'edges', label: step('strips') }] : []),
@@ -51,6 +52,7 @@ export function autoMaskSteps({ edges = 'off', text = false, content = false } =
         ]
       : []),
     ...(content ? [{ id: 'content', label: step('maskContent') }] : []),
+    ...(object ? [{ id: 'object', label: step('maskObject') }] : []),
   ]
 }
 

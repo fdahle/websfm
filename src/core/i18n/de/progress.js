@@ -189,6 +189,7 @@ export default {
     readText: 'Text wird gelesen',
     maskText: 'Text wird maskiert',
     maskContent: 'Farben und Flächen ohne Struktur werden maskiert',
+    maskObject: 'Alles außer dem Objekt wird maskiert',
     retrieval: 'Ähnliche Bilder werden gesucht',
     pairs: 'Paare werden gematcht',
     rescue: 'Vom Schnelltest übersprungene Paare werden neu geprüft',

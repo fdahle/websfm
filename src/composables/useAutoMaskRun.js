@@ -9,6 +9,7 @@ import { pluralize } from '../core/textFormat.js'
 import { useContentMask } from './useContentMask.js'
 import { useFrameMask } from './useFrameMask.js'
 import { OCR_MODEL_IDS, useTextMask } from './useTextMask.js'
+import { OBJECT_MODEL_IDS, useObjectMask } from './useObjectMask.js'
 import { useLog } from './useLog.js'
 import { previewMaskTarget, storeMaskTarget } from './maskTarget.js'
 import { t, txError } from './useI18n.js'
@@ -18,7 +19,8 @@ const SIDES = ['top', 'right', 'bottom', 'left']
 
 // Masks ▸ Rules (AutoMaskModal.vue emits the request, useDialogRuns hands it here): the
 // edges first (a fixed strip, or the film frame found on each scan), then the text, then
-// the colour key and the flat areas, each in the shared progress window. The rules make
+// the colour key and the flat areas, then all but the object, each in the shared
+// progress window. The rules make
 // one result, the base of each photo's mask (core/mask.js ▸ Layers): the first rule that
 // runs is merged with or replaces the base as the dialog says, each later one adds to
 // what the rules before it left, and painting by hand stays on top. One toast says what
@@ -32,6 +34,7 @@ export function useAutoMaskRun(progress) {
   const frameMask = useFrameMask()
   const textMask = useTextMask()
   const contentMask = useContentMask()
+  const objectMask = useObjectMask()
   const { log } = useLog()
 
   // A fixed strip along the edges of every photo (in its own pixels).
@@ -52,7 +55,8 @@ export function useAutoMaskRun(progress) {
   function rulesOf(req) {
     const edges = req.edges === 'strip' && SIDES.every((k) => !req.sides[k]) ? 'off' : req.edges
     const { colour, flat } = contentRules(req)
-    return { edges, colour, flat, content: !!(colour || flat) }
+    const object = req.object === 'centre' || req.object === 'model' ? req.object : 'off'
+    return { edges, colour, flat, content: !!(colour || flat), object }
   }
 
   // The OCR models' consent, before anything else opens (usePipeline ensureModels).
@@ -62,13 +66,19 @@ export function useAutoMaskRun(progress) {
     return modelsStore.ensureReady(OCR_MODEL_IDS)
   }
 
+  // The segmentation model's consent, as the text models'. → false when declined.
+  async function objectModelReady(req) {
+    if (rulesOf(req).object === 'off') return true
+    return modelsStore.ensureReady(OBJECT_MODEL_IDS)
+  }
+
   // The rules in run order on `sized` (photos of known size), into `target`
   // (maskTarget.js): the first rule merges with or replaces the base of each mask as
   // `req.existing` says, each later one adds to what the rules before it left.
   // → the toast's parts, or null when cancelled or declined.
   async function applyRules(sized, req, target, isCancelled, report) {
     if (isCancelled()) return null
-    const { edges, colour, flat, content } = rulesOf(req)
+    const { edges, colour, flat, content, object } = rulesOf(req)
     const parts = []
     const merge = req.existing === 'merge'
     if (edges === 'strip') {
@@ -110,6 +120,19 @@ export function useAutoMaskRun(progress) {
       if (!r || r.cancelled) return null
       parts.push(t('autoMask.done.content', r))
     }
+    if (object !== 'off' && !isCancelled()) {
+      const r = await objectMask.maskObject(sized, {
+        mode: object,
+        margin: req.objectMargin,
+        // After any rule before it, the object's surroundings add to its mask.
+        existing: edges === 'off' && !req.text && !content ? req.existing : 'merge',
+        target,
+        onProgress: (done, total) => report(done, total, t('autoMask.progress.object'), null, 'object'),
+      })
+      if (!r || r.cancelled) return null
+      if (r.noPoint) parts.push(t('autoMask.done.objectNoPoint'))
+      else parts.push(t('autoMask.done.object', r))
+    }
     return isCancelled() ? null : parts
   }
 
@@ -117,18 +140,23 @@ export function useAutoMaskRun(progress) {
    * req: { imageIds, edges: 'off' | 'strip' | 'frame', sides, frameInset, text, textPad,
    *        textRecurring, colour: 'off' | 'dark' | 'bright' | 'pick', colourPick,
    *        colourTolerance, colourEdge, colourGrow, flat, flatThreshold, flatEdge,
-   *        flatGrow, existing: 'merge' | 'replace' }
+   *        flatGrow, object: 'off' | 'centre' | 'model', objectMargin,
+   *        existing: 'merge' | 'replace' }
    */
   async function runAutoMask(req) {
     const ids = new Set(req.imageIds)
     const images = imagesStore.images.filter((img) => ids.has(img.id))
     const sized = images.filter((img) => img.meta?.width > 0 && img.meta?.height > 0)
     const unsized = images.length - sized.length
-    const { edges, content } = rulesOf(req)
-    if (!sized.length || (edges === 'off' && !req.text && !content)) return
+    const { edges, content, object } = rulesOf(req)
+    if (!sized.length || (edges === 'off' && !req.text && !content && object === 'off')) return
     if (unsized) log(`Masks: ${pluralize(unsized, 'photo')} of unknown size skipped`, 'warn', 'Images')
     if (!(await textModelsReady(req, sized))) {
       log('Masks: the text models were not downloaded; nothing was masked', 'warn', 'Images')
+      return
+    }
+    if (!(await objectModelReady(req))) {
+      log('Masks: the segmentation model was not downloaded; nothing was masked', 'warn', 'Images')
       return
     }
 
@@ -146,9 +174,10 @@ export function useAutoMaskRun(progress) {
         frameMask.cancel()
         textMask.cancel()
         contentMask.cancel()
+        objectMask.cancel()
         cancelRun('Masks cancelled')
       },
-      { unit: 'photos', steps: autoMaskSteps({ edges, text: req.text, content }) },
+      { unit: 'photos', steps: autoMaskSteps({ edges, text: req.text, content, object: object !== 'off' }) },
     )
     let parts = null
     let ok = true
@@ -192,6 +221,7 @@ export function useAutoMaskRun(progress) {
     frameMask.cancel()
     textMask.cancel()
     contentMask.cancel()
+    objectMask.cancel()
   }
   // Cancel a preview and wait until its rules have let go.
   async function stopPreview() {
@@ -213,6 +243,7 @@ export function useAutoMaskRun(progress) {
     const img = imagesStore.images.find((x) => x.id === imageId)
     if (!img?.meta?.width || !img.meta.height) return undefined
     if (!(await textModelsReady(req, [img]))) return undefined
+    if (!(await objectModelReady(req))) return undefined
     const target = previewMaskTarget(imagesStore)
     const stale = () => token !== previewToken
     if (stale()) return undefined

@@ -1,6 +1,6 @@
 // Masks… (components/modals/images/AutoMaskModal.vue, composables/useAutoMaskRun.js,
 // core/stepEffects/autoMask.js): masks made by rules (the edges of the photos, the text on
-// them, a colour, the flat areas) or from mask files.
+// them, a colour, the flat areas, all but the object) or from mask files.
 export default {
   title: 'Masks',
   intro:
@@ -41,6 +41,7 @@ export default {
     text: 'Text',
     colour: 'Colour',
     flat: 'Flat areas',
+    object: 'Object',
     existing: 'Earlier masks',
   },
   edges: {
@@ -75,6 +76,13 @@ export default {
     edge: "Only areas touching the photo's edge",
     grow: 'Grow by',
   },
+  object: {
+    mode: 'Keep only the object',
+    centre: 'At the photo centre',
+    model: 'Where the cameras look',
+    modelReason: 'Needs a sparse model whose cameras look at one object (Reconstruct ▸ Sparse Model)',
+    margin: 'Margin',
+  },
   existing: {
     label: 'Masks from earlier rules or files',
     merge: 'Add to them',
@@ -84,7 +92,7 @@ export default {
   run: 'Mask {n, plural, one {# photo} other {# photos}}',
   importRun: 'Import {n, plural, one {# mask} other {# masks}}',
   disabled: {
-    nothing: 'Turn on Edges, Text, Colour or Flat areas: there is nothing to mask yet',
+    nothing: 'Turn on Edges, Text, Colour, Flat areas or Object: there is nothing to mask yet',
     noSizes: 'The image sizes are not known yet: wait for the images to load',
     noFiles: 'Choose a mask file or a folder of mask files first',
     noPairs: 'No file is named like one of these photos: name each mask file like its photo',
@@ -137,6 +145,21 @@ export default {
         'snow): where neighbouring pixels differ by less than {th, number} grey levels on average, judged at ' +
         '{dim, number} px on the long side, {where}, grown by {grow, number} px.',
     },
+    object: {
+      off: 'Off: the surroundings of the object stay unmasked.',
+      centre:
+        'Finds the object at the centre of each of {n, plural, one {# photo} other {# photos}} with the ' +
+        'segmentation model of Smart Select (155 MB, downloaded once) and masks everything else, ' +
+        '{margin, number} px around the object kept. A photo where no object is found is left as it was.',
+      model:
+        'Finds the object the cameras of the sparse model look at on {posed, number} of ' +
+        '{n, plural, one {# photo} other {# photos}} (those with a camera) with the segmentation model of ' +
+        'Smart Select (155 MB, downloaded once) and masks everything else, {margin, number} px around the ' +
+        'object kept. A photo where no object is found is left as it was.',
+      noPoint:
+        'The cameras of the sparse model do not look at one object (or there is no sparse model): choose ' +
+        'At the photo centre, or build a sparse model of photos taken around the object first.',
+    },
     existing: {
       none: 'None of these photos has a mask from rules or files yet.',
       merge:
@@ -180,6 +203,10 @@ export default {
     flat: {
       on: 'below {th, number}{edge, select, yes { · edge} other {}}',
     },
+    object: {
+      centre: 'centre · {margin, number} px',
+      model: 'cameras · {margin, number} px',
+    },
     existing: {
       merge: 'add',
       replace: 'replace',
@@ -196,6 +223,7 @@ export default {
     read: 'Reading the text',
     text: 'Masking the text',
     content: 'Masking colours and flat areas',
+    object: 'Masking all but the object',
   },
   done: {
     strip: 'Edge strip on {masked, plural, one {# photo} other {# photos}}',
@@ -214,6 +242,12 @@ export default {
       '{cleared, plural, =0 {} one {, # mask cleared (nothing found)} other {, # masks cleared (nothing found)}}' +
       '{skipped, plural, =0 {} other {, # skipped (see the log)}}' +
       '{failed, plural, =0 {} other {, # failed (see the log)}}',
+    object:
+      'Object kept on {masked, plural, one {# photo} other {# photos}}' +
+      '{skipped, plural, =0 {} other {, # without an object found (see the log)}}' +
+      '{unplaced, plural, =0 {} other {, # without the object in view}}' +
+      '{failed, plural, =0 {} other {, # failed (see the log)}}',
+    objectNoPoint: 'Object: the cameras look at no one object, nothing masked',
     unsized: '{n, plural, one {# photo} other {# photos}} of unknown size skipped',
   },
   failed: 'Masks failed',
