@@ -61,7 +61,7 @@ export default {
     residualXYZ: 'Residuum X / Y / Z',
     triangulated: 'Trianguliert',
     pairsTried: 'Versuchte Paare',
-    verifiedPairs: 'Verifizierte Paare',
+    verifiedPairs: 'Geprüfte Paare',
     usedInModel: 'Im Modell verwendet',
     weak: 'Schwach',
     excluded: 'Ausgeschlossen',

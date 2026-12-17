@@ -17,7 +17,7 @@ export default {
   posesLocal: 'Camera poses left out: the chunk is in a local frame, with no coordinate system to place them in.',
   scaleBars: '{n, plural, one {# scale bar} other {# scale bars}} without two endpoints or a distance left out.',
   components: 'The chunk has {n, number} components; each keeps its own frame, so they do not line up',
-  noTracks: 'This format contains cameras but no sparse point tracks',
+  noTracks: 'This format contains cameras but no tie points',
   lens: '{format} {lenses} cameras have no WebSfM lens: imported as pinhole cameras',
   nvmPrincipal: 'NVM principal points are inferred from the loaded image dimensions',
   nvmDistortion:

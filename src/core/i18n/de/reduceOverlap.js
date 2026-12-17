@@ -10,7 +10,7 @@ export default {
   effect: {
     noModel: 'Erstellen Sie zuerst das Sparse-Modell: Die Fotos, die es platziert, werden reduziert.',
     visibility:
-      '{points, plural, one {# Sparse-Punkt steht} other {# Sparse-Punkte stehen}} für die Oberfläche; ein Foto sieht einen, der in seinem Bild liegt und höchstens {angle, number}° von der Richtung abweicht, aus der die eigenen Fotos des Punkts ihn sehen.',
+      '{points, plural, one {# Verknüpfungspunkt steht} other {# Verknüpfungspunkte stehen}} für die Oberfläche; ein Foto sieht einen, der in seinem Bild liegt und höchstens {angle, number}° von der Richtung abweicht, aus der die eigenen Fotos des Punkts ihn sehen.',
     counting: 'Wird gezählt…',
     allNeeded:
       'Jedes der {enabled, plural, one {# aktivierten Fotos} other {# aktivierten Fotos}} wird für {coverage, plural, one {# Foto} other {# Fotos}} je Punkt gebraucht: Keines wird deaktiviert.{already}',

@@ -252,8 +252,8 @@ export default {
     visible: 'In 3D sichtbar',
     main: 'Haupt',
     mainTitle: {
-      sparse: 'Haupt-Sparse-Wolke — für Dense, DEM, Ortho und Export',
-      dense: 'Haupt-Dense-Wolke — das nächste DEM, Mesh oder Ortho nutzt diese',
+      sparse: 'Haupt-Sparse-Punktwolke — für Dense, DEM, Ortho und Export',
+      dense: 'Dichte Haupt-Punktwolke — das nächste DEM, Mesh oder Ortho nutzt diese',
       mesh: 'Haupt-Mesh — ein Orthofoto auf der Mesh-Oberfläche nutzt dieses',
     },
     outdated: 'veraltet',

@@ -4,12 +4,12 @@ import CrsPicker from '../../controls/CrsPicker.vue'
 import CrsSuggestion from '../ui/CrsSuggestion.vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
-import { formatBytes, ARCHIVE_DERIVED_DIRS } from '../../../core/io/projectArchive.js'
+import { ARCHIVE_DERIVED_DIRS } from '../../../core/io/projectArchive.js'
 import { FOLDER_BROWSERS, isFolderProject } from '../../../core/io/folderProject.js'
 import { msg } from '../../../core/i18n/index.js'
 import * as opfs from '../../../utils/opfs.js'
 import { confirmDialog } from '../../../composables/useConfirmations.js'
-import { useI18n, txError } from '../../../composables/useI18n.js'
+import { useI18n, txError, fmtBytes } from '../../../composables/useI18n.js'
 import { version as appVersion } from '../../../../package.json'
 
 const props = defineProps({
@@ -114,7 +114,7 @@ async function onClearDerived() {
   if (
     !(await confirmDialog({
       title: t('projectSettings.storage.confirmTitle'),
-      message: t('projectSettings.storage.confirmMessage', { size: formatBytes(derivedBytes.value) }),
+      message: t('projectSettings.storage.confirmMessage', { size: fmtBytes(derivedBytes.value) }),
       confirmLabel: t('projectSettings.storage.confirmLabel'),
     }))
   )
@@ -228,13 +228,13 @@ onMounted(measure)
             <h3>{{ t('projectSettings.storage.title') }}</h3>
             <p>{{ t('projectSettings.storage.desc') }}</p>
           </div>
-          <strong v-if="!measuring">{{ formatBytes(totalBytes) }}</strong>
+          <strong v-if="!measuring">{{ fmtBytes(totalBytes) }}</strong>
         </div>
         <div v-if="measuring" class="muted">{{ t('projectSettings.storage.calculating') }}</div>
         <div v-else class="breakdown">
           <div v-for="row in sections" :key="row.id" class="breakdown-row">
             <span>{{ sectionLabel(row.id) }}</span>
-            <span>{{ formatBytes(row.bytes) }}</span>
+            <span>{{ fmtBytes(row.bytes) }}</span>
           </div>
           <div v-if="!sections.length" class="muted">{{ t('projectSettings.storage.none') }}</div>
         </div>
@@ -259,7 +259,7 @@ onMounted(measure)
           >
             {{
               derivedBytes
-                ? t('projectSettings.storage.clear', { size: formatBytes(derivedBytes) })
+                ? t('projectSettings.storage.clear', { size: fmtBytes(derivedBytes) })
                 : t('projectSettings.storage.confirmLabel')
             }}
           </button>

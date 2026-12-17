@@ -9,7 +9,7 @@ import { useUiSettings } from '../../../composables/useUiSettings.js'
 import { useBrowserWarning } from '../../../composables/useBrowserWarning.js'
 import { useMobileWarning } from '../../../composables/useMobileWarning.js'
 import { useMapSettings } from '../../../composables/useMapSettings.js'
-import { useI18n, txError } from '../../../composables/useI18n.js'
+import { useI18n, txError, fmtBytes } from '../../../composables/useI18n.js'
 import { useSettingsTransfer } from '../../../composables/useSettingsTransfer.js'
 import { dialogPresets, loadDialogPresets, writeDialogPresets } from '../../../composables/dialogPresets.js'
 import { renamePreset, withoutPreset } from '../../../core/dialogSettings.js'
@@ -17,7 +17,6 @@ import { getGuideDoc } from '../../../core/help/guide.js'
 import { provideStepLayout } from '../../../composables/useStepLayout.js'
 import { BASEMAPS, SATELLITE, basemapLabel } from '../../../core/basemaps.js'
 import { PLANNED_LANGUAGES, msg } from '../../../core/i18n/index.js'
-import { formatBytes } from '../../../core/io/projectArchive.js'
 import { MODELS, MODEL_CACHE_NAME, modelUrl, modelLabel } from '../../../core/models/registry.js'
 import { isModelCached } from '../../../utils/modelCache.js'
 import * as opfs from '../../../utils/opfs.js'
@@ -768,7 +767,7 @@ function keepValid(e, set, stored, key) {
             <div class="usage-fill" :style="{ width: usagePercent + '%' }"></div>
           </div>
           <span v-if="storageUsage != null && storageQuota" class="setting-desc">{{
-            t('settings.storage.used', { used: formatBytes(storageUsage), quota: formatBytes(storageQuota) })
+            t('settings.storage.used', { used: fmtBytes(storageUsage), quota: fmtBytes(storageQuota) })
           }}</span>
           <span v-else class="setting-desc">{{ t('settings.storage.unavailable') }}</span>
         </div>

@@ -1,5 +1,6 @@
 import { prefGet, prefSet } from '../utils/localPrefs.js'
 import { ref } from 'vue'
+import { formatBytes } from '../core/formatBytes.js'
 import { CATALOGS, FALLBACK, LANGUAGES, loadLanguage, msg, render, renderAll, renderRich } from '../core/i18n/index.js'
 
 // The UI language, for this browser: the one chosen (Settings ▸ General ▸ Language, or
@@ -58,6 +59,8 @@ export const tOr = (key, fallback, params) => (key in CATALOGS[FALLBACK] ? t(key
 // The UI language as a locale for toLocaleString / toLocaleDateString: numbers and dates
 // on screen follow the app's language, not the operating system's.
 export const uiLocale = () => locale.value
+// A size in bytes on screen, with the UI language's decimal sign (core/formatBytes.js).
+export const fmtBytes = (bytes) => formatBytes(bytes, locale.value)
 export const tx = (m) => render(m, locale.value)
 export const txAll = (obj) => renderAll(obj, locale.value)
 /** An error for the screen: a userError's message in the user's language, else its text. */

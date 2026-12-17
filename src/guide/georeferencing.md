@@ -180,7 +180,7 @@ from the raster inherit these accuracies.
 Build an orthophoto, import a georeferenced reference raster, and open **Reconstruct
 ▸ Find GCPs**. It aligns your orthophoto to the reference [coarse to
 fine](help:coarse-to-fine): first the whole image within the **Search area**, then
-tile by tile, and proposes sparse points that match a reference feature as control.
+tile by tile, and proposes tie points that match a reference feature as control.
 A part of the block that ends without a candidate is searched again, with larger tiles
 and a wider reach, and so is a stretch of its edge whose nearest control lies far inside;
 that search takes only a few candidates from each tile, so one tile's local error cannot

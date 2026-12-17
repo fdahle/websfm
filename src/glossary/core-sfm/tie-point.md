@@ -14,7 +14,7 @@ space — the place where the viewing rays from each camera intersect (subject t
 [Cheirality](help:cheirality) check so it lands in front of the cameras). Every
 such point observed in several images forms a **track**.
 
-Collectively the tie points make up the **sparse point cloud**, the skeleton of
+Collectively the tie points make up the **sparse cloud**, the skeleton of
 the scene. They serve two jobs at once: they anchor the relative geometry of the
 cameras, and, together with the observations feeding them, they let
 [Bundle Adjustment](help:bundle-adjustment) jointly refine the poses, the 3D

@@ -127,7 +127,7 @@ export default {
     fromCoordinates: 'aus seinen Koordinaten über die Georeferenzierung',
     likelyHint: 'Dorthin klicken, wo der Punkt ist, oder das Fadenkreuz darauf ziehen, um ihn dort zu markieren.',
     likelyNone:
-      '{why, select, oneMark {Auf einem weiteren Foto markieren, dann erscheinen hier die Fotos, auf denen er wahrscheinlich ist.} noModel {Sparse Model ausführen, dann erscheinen hier die Fotos, auf denen er wahrscheinlich ist.} other {}}',
+      '{why, select, oneMark {Auf einem weiteren Foto markieren, dann erscheinen hier die Fotos, auf denen er wahrscheinlich ist.} noModel {Sparse-Modell ausführen, dann erscheinen hier die Fotos, auf denen er wahrscheinlich ist.} other {}}',
     likelyTip: 'Wo das Modell den Punkt in {name} sieht. Dorthin klicken, wo er ist, oder das Fadenkreuz ziehen',
     place: 'Hier markieren: am Fadenkreuz ({key} für das hervorgehobene)',
     dismiss: 'Nicht auf diesem Foto: ausblenden ({key} für das hervorgehobene)',
@@ -143,7 +143,7 @@ export default {
     ready: { control: '✓ verwendet', check: '✓ gemessen', marker: '✓ markiert' },
     oneMark: '◑ hält sein Foto · zweites für Georeferenzieren markieren',
     oneMarkTip:
-      'Auf einem Foto markiert: Sparse Model und Mit GCPs ausgleichen halten dieses Foto daran. ' +
+      'Auf einem Foto markiert: Sparse-Modell und Mit GCPs ausgleichen halten dieses Foto daran. ' +
       'Georeferenzieren passt nur Punkte ein, die auf zwei oder mehr Fotos markiert sind.',
     off: 'deaktiviert',
   },

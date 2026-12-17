@@ -31,7 +31,7 @@ without blur.
 ## Region
 **Tools ▸ Model ▾ ▸ Region** sets a box that bounds the dense stages:
 
-- **Depth maps** only search the depth range of the sparse points inside the box,
+- **Depth maps** only search the depth range of the tie points inside the box,
   so the far background is not searched at all.
 - **Fusion** never keeps a point outside the box.
 - **Mesh** and **DEM** only use the points inside the box.

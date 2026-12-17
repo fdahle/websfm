@@ -10,11 +10,10 @@ import { computed } from 'vue'
 import SettingsField from './SettingsField.vue'
 import WarnBox from './WarnBox.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
-import { formatBytes } from '../../../core/formatBytes.js'
 import { MAX_RASTER_SIDE } from '../../../core/products/rasterSize.js'
 import { RASTER_SIZE_RANGES as R, inputRange } from '../../../core/settingRanges.js'
 import { msg } from '../../../core/i18n/index.js'
-import { t, tx } from '../../../composables/useI18n.js'
+import { t, tx, fmtBytes } from '../../../composables/useI18n.js'
 
 const props = defineProps({
   id: { type: String, required: true },
@@ -43,7 +42,7 @@ const readout = computed(() => {
     height: e.height,
     gsd: cell(e.gsd),
     unit: props.unit,
-    bytes: formatBytes(e.width * e.height * props.bytesPerCell),
+    bytes: fmtBytes(e.width * e.height * props.bytesPerCell),
   })
 })
 const warning = computed(() => {

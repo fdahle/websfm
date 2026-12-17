@@ -11,7 +11,7 @@ export default {
   effect: {
     noModel: 'Build the sparse model first: the photos it places are the ones reduced.',
     visibility:
-      "{points, plural, one {# sparse point stands} other {# sparse points stand}} in for the surface; a photo sees one that is in its frame and within {angle, number}° of the direction the point's own photos see it from.",
+      "{points, plural, one {# tie point stands} other {# tie points stand}} in for the surface; a photo sees one that is in its frame and within {angle, number}° of the direction the point's own photos see it from.",
     counting: 'Counting…',
     // {already}: already (below) or nothing.
     allNeeded:

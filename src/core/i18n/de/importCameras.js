@@ -9,7 +9,7 @@ export default {
   datum: 'Höhenbezug',
   datumTip:
     'Worauf sich die Höhen beziehen. RTK- und GNSS-Empfänger liefern ellipsoidische Höhen, sofern kein ' +
-    'Geoidmodell eingestellt ist. Liegen die GCPs in einem anderen Bezug, rechnet Sparse Model mit einem ' +
+    'Geoidmodell eingestellt ist. Liegen die GCPs in einem anderen Bezug, rechnet Sparse-Modell mit einem ' +
     'angegebenen Bezug die Höhen exakt um, statt den Versatz zwischen beiden zu schätzen.',
   mapping: 'Spaltenzuordnung',
   poseNote:

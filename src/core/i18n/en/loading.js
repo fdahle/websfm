@@ -10,6 +10,9 @@ export default {
   file: 'Opening project file…',
   files: '{n, plural, one {# file} other {# files}} — {label}',
   images: 'Loading images{hasLabel, select, yes { — {label}} other {}}',
+  // The example's download: its photos, and the bytes so far of all of them.
+  examplePhotos: 'Photos',
+  bytesOf: '{done} of {total}',
   restoring: 'Restoring {stores}…',
   step: '{store}: {label}',
   also: 'Also restoring: {stores}',

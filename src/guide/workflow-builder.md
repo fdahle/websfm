@@ -75,7 +75,7 @@ What the gate measures. Each metric needs a result from an earlier block:
 
 - **Registered images** (%), **Reprojection error, median** (the median
   [reprojection error](help:reprojection-error)), **≥3-view tracks** (% of
-  [tracks](help:track) seen by three or more images), **Sparse points**, **Lens
+  [tracks](help:track) seen by three or more images), **Tie points**, **Lens
   correction fit**, **Focal length change** (as an absolute value), **GCP RMSE** and
   **Pose RMSE**: after Sparse Model.
 - **Separate groups of matched photos**: after Match Features.

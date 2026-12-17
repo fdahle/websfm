@@ -34,7 +34,7 @@ import { preloadDialogSettings } from './useDialogSettings.js'
 import { releaseIdleWorkers } from '../workers/computeClient.js'
 import { startupChoice } from '../core/startupMemory.js'
 import { render } from '../core/i18n/index.js'
-import { t, tx, txError } from './useI18n.js'
+import { t, tx, txError, fmtBytes } from './useI18n.js'
 
 // Everything that opens, creates, switches, moves, saves or deletes a project,
 // lifted out of App.vue. Owns the blocking load overlay (`projectLoading` +
@@ -463,8 +463,8 @@ export function useProjectLifecycle({
             projectLoadingProgress.value = {
               done,
               total,
-              label: 'Images',
-              detail: `${formatBytes(bytes)} of ${formatBytes(totalBytes)}`,
+              label: msg('loading.examplePhotos'),
+              detail: msg('loading.bytesOf', { done: fmtBytes(bytes), total: fmtBytes(totalBytes) }),
             }
           },
         }),
@@ -681,7 +681,7 @@ export function useProjectLifecycle({
     bigImportAsked.add(id)
     const move = await confirmDialog({
       title: t('ask.bigImport.title'),
-      message: t('ask.bigImport.message', { n: files.length, size: formatBytes(verdict.totalBytes) }),
+      message: t('ask.bigImport.message', { n: files.length, size: fmtBytes(verdict.totalBytes) }),
       confirmLabel: t('ask.bigImport.confirm'),
       cancelLabel: t('ask.bigImport.cancel'),
       danger: false,
@@ -828,7 +828,7 @@ export function useProjectLifecycle({
       await flushProjectWork()
       const res = await exportProject(id, { includeDerived, onLog: (m, l, c) => log(m, l, c ?? 'Export') })
       if (res?.cancelled) return
-      showToast(msg('toast.fileWritten'), { detail: `${res.fileName} · ${formatBytes(res.archiveBytes)}` })
+      showToast(msg('toast.fileWritten'), { detail: `${res.fileName} · ${fmtBytes(res.archiveBytes)}` })
     } catch (err) {
       const detail = String(err?.message ?? err)
       log(`Export project file failed: ${detail}`, 'error', 'Project')
@@ -844,7 +844,7 @@ export function useProjectLifecycle({
     for (;;) {
       const where = await chooseDialog({
         title: t('ask.openFile.title'),
-        message: t('ask.openFile.message', { name: file.name, size: formatBytes(file.size) }),
+        message: t('ask.openFile.message', { name: file.name, size: fmtBytes(file.size) }),
         confirmLabel: t('ask.openFile.confirm'),
         altLabel: t('ask.openFile.alt'),
         danger: false,

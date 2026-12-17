@@ -142,12 +142,24 @@ describe('catalogues', () => {
   // label of the same language. A renamed button fails here, not in a user's hands.
   it('name menu paths as the ribbon words them, in each language', () => {
     const bad = []
-    for (const lang of Object.keys(CATALOGS)) {
+    const namesIn = (lang) => {
       const text = (key) => render(msg(key), lang).replace(/-\n/g, '').replace(/\n/g, ' ').replace(/…$/, '')
-      const names = Object.keys(en)
+      return Object.keys(en)
         .filter((k) => /^ribbon\.(tab|group|section)\.|^ribbon\.cmd\..*\.label$/.test(k))
         .map(text)
         .sort((a, b) => b.length - a.length)
+    }
+    const english = namesIn(FALLBACK)
+    for (const lang of Object.keys(CATALOGS)) {
+      const names = namesIn(lang)
+      // An English label the language does not use, longer than any of its own that the
+      // text starts with: "Sparse Model" where German says "Sparse-Modell" (its group
+      // "Sparse" alone would let it pass).
+      const englishLeft = (after) => {
+        const own = names.find((n) => after.startsWith(n)) ?? ''
+        const eng = english.find((n) => after.startsWith(n) && /^(\W|$)/.test(after.slice(n.length)))
+        return lang !== FALLBACK && eng && !names.includes(eng) && eng.length > own.length
+      }
       for (const [key, source] of Object.entries(CATALOGS[lang])) {
         if (key.startsWith('ribbon.cmd.') && !key.endsWith('.tip')) continue
         const plain = source.replace(/<\/?\w+>/g, '')
@@ -155,7 +167,7 @@ describe('catalogues', () => {
         while (at >= 0) {
           const before = plain.slice(0, at).replace(/\s*▾?\s*$/, '')
           const after = plain.slice(at + 1).trimStart()
-          if (!names.some((n) => before.endsWith(n)) || !names.some((n) => after.startsWith(n)))
+          if (!names.some((n) => before.endsWith(n)) || !names.some((n) => after.startsWith(n)) || englishLeft(after))
             bad.push(`${lang} ${key}: …${plain.slice(Math.max(0, at - 25), at + 30)}…`)
           at = plain.indexOf('▸', at + 1)
         }

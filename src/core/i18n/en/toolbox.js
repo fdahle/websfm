@@ -43,7 +43,7 @@ export default {
     axisMin: '{axis} min',
     axisMax: '{axis} max',
     fitSparse: 'Fit to sparse',
-    fitSparseTitle: 'Around the sparse points (ignoring the farthest 2 %)',
+    fitSparseTitle: 'Around the tie points (ignoring the farthest 2 %)',
     fitDense: 'Fit to dense',
     fitDenseTitle: 'Around the dense cloud',
     noDense: 'Build a dense cloud first',

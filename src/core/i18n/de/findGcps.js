@@ -77,8 +77,8 @@ export default {
   },
   stat: {
     icpRms: 'ICP-RMS',
-    inRange: 'Sparse-Punkte im Bereich',
-    matches: 'Verifizierte Matches',
+    inRange: 'Verknüpfungspunkte im Bereich',
+    matches: 'Geprüfte Matches',
     fineTiles: 'Feinkacheln',
     fineHint: 'p95 {p95, number, ::.00} Arbeits-px',
     coarseOnly: 'nur grobe Ausrichtung',

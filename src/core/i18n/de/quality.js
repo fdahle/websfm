@@ -21,7 +21,7 @@ export default {
       'Die Selbstkalibrierung war in diesem Lauf aus: kein gelöstes Objektiv. Der Vergleich der Brennweite unten gilt trotzdem.',
     notRecorded:
       'Dieses Modell wurde gespeichert, bevor WebSfM das Objektiv jedes Modells behielt; gezeigt wird das Objektiv des ' +
-      'letzten Sparse-Model-Laufs. Sparse Model erneut ausführen, um das eigene zu erhalten.',
+      'letzten Sparse-Modell-Laufs. Sparse-Modell erneut ausführen, um das eigene zu erhalten.',
     cameras: '{n, plural, one {# Kamera} other {# Kameras}}',
     refinedFx: 'Verfeinerte fx',
     nominalFx: 'Nominelle fx',

@@ -46,7 +46,7 @@ export default {
   correlation: 'Szenenkorrelation {ncc, number, ::.00}',
   toast: {
     applied: 'Réseau-Kalibrierung angewendet',
-    appliedDetail: '{usable, number} von {n, plural, one {# Scan} other {# Scans}} — Sparse Model erneut ausführen',
+    appliedDetail: '{usable, number} von {n, plural, one {# Scan} other {# Scans}} — Sparse-Modell erneut ausführen',
     none: 'Kein Réseau gefunden',
     noneDetail: 'Prüfen Sie den Abstand, die Scan-Pixelgröße und die Kreuzgröße',
     failed: 'Réseau-Erkennung fehlgeschlagen',

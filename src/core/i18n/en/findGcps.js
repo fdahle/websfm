@@ -75,7 +75,7 @@ export default {
   },
   stat: {
     icpRms: 'ICP RMS',
-    inRange: 'Sparse points in range',
+    inRange: 'Tie points in range',
     matches: 'Verified matches',
     fineTiles: 'Fine tiles',
     fineHint: 'p95 {p95, number, ::.00} working px',

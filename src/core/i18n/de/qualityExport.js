@@ -215,12 +215,13 @@ export default {
     magsac: 'MAGSAC++ auf der Fundamentalmatrix (normierter Acht-Punkt-Algorithmus)',
     ransac: 'RANSAC auf der Fundamentalmatrix (normierter Acht-Punkt-Algorithmus)',
     sfm:
-      'Inkrementelles SfM: Anfangspaar mit dem Fünf-Punkt-Algorithmus, Registrierung mit P3P, Bündelausgleich ' +
+      'Inkrementelles SfM: Anfangspaar mit dem Fünf-Punkt-Algorithmus, Registrierung mit P3P, Bündelausgleichung ' +
       '(Levenberg–Marquardt, Schur-Komplement, vorkonditionierte konjugierte Gradienten)',
     fisheye: 'Kannala–Brandt-Fisheye',
     brown: 'Radiale und tangentiale Verzeichnung nach Brown–Conrady',
-    rollingShutter: 'Auslesezeit je Kameragruppe im Bündelausgleich, Kamerabewegung aus den Aufnahmezeiten',
-    demHold: 'Verknüpfungspunkte auf stabilem Gelände im Bündelausgleich vertikal an einem Referenz-DEM gehalten',
+    rollingShutter: 'Auslesezeit je Kameragruppe in der Bündelausgleichung, Kamerabewegung aus den Aufnahmezeiten',
+    demHold:
+      'Verknüpfungspunkte auf stabilem Gelände in der Bündelausgleichung vertikal an einem Referenz-DEM gehalten',
     georef: 'Ähnlichkeitstransformation aus Passpunkten (Einheitsquaternionen)',
     dense:
       'PatchMatch mit geneigten Ebenen und bilateral gewichteter NCC, {parts}geometrische Filterung über die ' +

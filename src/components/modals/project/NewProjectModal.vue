@@ -4,11 +4,10 @@ import CrsPicker from '../../controls/CrsPicker.vue'
 import Icon from '../../Icon.vue'
 import ModalShell from '../ui/ModalShell.vue'
 import I18nText from '../../I18nText.vue'
-import { t, txError } from '../../../composables/useI18n.js'
+import { t, txError, fmtBytes } from '../../../composables/useI18n.js'
 import { FOLDER_BROWSERS, folderStorageSupported } from '../../../core/io/folderProject.js'
 import { takeNewProjectDraft } from '../../../composables/newProjectDraft.js'
 import { EXAMPLES } from '../../../core/examples.js'
-import { formatBytes } from '../../../core/formatBytes.js'
 
 defineProps({
   canCancel: { type: Boolean, default: true },
@@ -151,7 +150,7 @@ function submit() {
             count: example.imageCount,
             credit: example.credit,
             license: example.license,
-            size: formatBytes(example.approxBytes),
+            size: fmtBytes(example.approxBytes),
           })
         "
         @click="emit('example', exampleId)"

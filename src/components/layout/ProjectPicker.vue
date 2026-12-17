@@ -4,13 +4,12 @@ const sizeCache = new Map()
 </script>
 
 <script setup>
-import { t, tOr, uiLocale, txError } from '../../composables/useI18n.js'
+import { t, tOr, uiLocale, txError, fmtBytes } from '../../composables/useI18n.js'
 import I18nText from '../I18nText.vue'
 import { useModalStackEntry } from '../../composables/useModalStack.js'
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { FOLDER_BROWSERS, isFolderProject } from '../../core/io/folderProject.js'
 import { EXAMPLES } from '../../core/examples.js'
-import { formatBytes } from '../../core/formatBytes.js'
 import BetaBadge from './BetaBadge.vue'
 import { version as appVersion } from '../../../package.json'
 import Icon from '../Icon.vue'
@@ -273,7 +272,7 @@ onBeforeUnmount(() => {
                     ><Icon :name="isFolderProject(project) ? 'folder' : 'browser'"
                   /></span>
                   <span class="meta-crs" :title="crsTitle(project)">{{ crsLabel(project) }}</span>
-                  <span class="meta-size">{{ sizes.has(project.id) ? formatBytes(sizes.get(project.id)) : '' }}</span>
+                  <span class="meta-size">{{ sizes.has(project.id) ? fmtBytes(sizes.get(project.id)) : '' }}</span>
                   <span v-if="formatDate(project.lastModified)">{{
                     t('projectPicker.edited', { date: formatDate(project.lastModified) })
                   }}</span>
@@ -333,7 +332,7 @@ onBeforeUnmount(() => {
               t('projectPicker.exampleCredit', {
                 credit: ex.credit,
                 license: ex.license,
-                size: formatBytes(ex.approxBytes),
+                size: fmtBytes(ex.approxBytes),
               })
             }}</span>
           </span>
@@ -347,7 +346,7 @@ onBeforeUnmount(() => {
     <div class="picker-status">
       <div class="status-row">
         <span class="app-version">WebSfM v{{ appVersion }} <BetaBadge /></span>
-        <span v-if="browserStorage">{{ t('projectPicker.usage', { size: formatBytes(browserStorage.usage) }) }}</span>
+        <span v-if="browserStorage">{{ t('projectPicker.usage', { size: fmtBytes(browserStorage.usage) }) }}</span>
       </div>
       <div v-if="browserStorage?.durable === false" class="storage-warn">
         {{ t('projectPicker.mayClear', { folder: folderSupported ? 'yes' : 'no' }) }}

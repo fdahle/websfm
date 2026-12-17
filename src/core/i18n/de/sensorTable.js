@@ -82,7 +82,7 @@ export default {
   free: 'Frei zur Verfeinerung',
   useForNext: 'Für nächsten Lauf nutzen',
   useForNextTip:
-    'Brennweite, Hauptpunkt und Objektiv, die das Sparse-Modell gelöst hat, in diese Kameragruppe übernehmen, als Start des nächsten Sparse-Model-Laufs',
+    'Brennweite, Hauptpunkt und Objektiv, die das Sparse-Modell gelöst hat, in diese Kameragruppe übernehmen, als Start des nächsten Sparse-Modell-Laufs',
   notInModel: 'Keines der Fotos dieser Kameragruppe ist im Sparse-Modell',
   remove: 'Sensor entfernen',
   fid: {

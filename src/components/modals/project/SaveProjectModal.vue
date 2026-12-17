@@ -9,9 +9,9 @@ import ModalShell from '../ui/ModalShell.vue'
 import SettingsField from '../ui/SettingsField.vue'
 import WarnBox from '../ui/WarnBox.vue'
 import * as opfs from '../../../utils/opfs.js'
-import { ARCHIVE_DERIVED_DIRS, shouldArchivePath, formatBytes } from '../../../core/io/projectArchive.js'
+import { ARCHIVE_DERIVED_DIRS, shouldArchivePath } from '../../../core/io/projectArchive.js'
 import I18nText from '../../I18nText.vue'
-import { useI18n } from '../../../composables/useI18n.js'
+import { useI18n, fmtBytes } from '../../../composables/useI18n.js'
 
 const props = defineProps({
   projectId: { type: String, required: true },
@@ -59,9 +59,9 @@ const BUFFERED_WARN_BYTES = 2 * 1024 ** 3
     <div class="size-row">
       <span v-if="!sizes" class="dim">{{ t('dialog.saveProject.measuring') }}</span>
       <template v-else>
-        <span><I18nText k="dialog.saveProject.size" :params="{ size: formatBytes(estimate) }" /></span>
+        <span><I18nText k="dialog.saveProject.size" :params="{ size: fmtBytes(estimate) }" /></span>
         <span v-if="sizes.derived" class="dim">
-          {{ t('dialog.saveProject.derivedSize', { size: formatBytes(sizes.derived) }) }}
+          {{ t('dialog.saveProject.derivedSize', { size: fmtBytes(sizes.derived) }) }}
         </span>
       </template>
     </div>

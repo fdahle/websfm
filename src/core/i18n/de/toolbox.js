@@ -44,7 +44,7 @@ export default {
     axisMin: '{axis} min',
     axisMax: '{axis} max',
     fitSparse: 'An Sparse anpassen',
-    fitSparseTitle: 'Um die Sparse-Punkte (ohne die entferntesten 2 %)',
+    fitSparseTitle: 'Um die Verknüpfungspunkte (ohne die entferntesten 2 %)',
     fitDense: 'An Dense anpassen',
     fitDenseTitle: 'Um die dichte Punktwolke',
     noDense: 'Zuerst eine dichte Punktwolke erstellen',

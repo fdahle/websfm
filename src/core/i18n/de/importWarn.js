@@ -15,7 +15,7 @@ export default {
     'Kameraposen weggelassen: Der Chunk liegt in einem lokalen System, ohne Koordinatensystem, in das sie passen.',
   scaleBars: '{n, plural, one {# Maßstab} other {# Maßstäbe}} ohne zwei Endpunkte oder ohne Abstand weggelassen.',
   components: 'Der Chunk hat {n, number} Komponenten; jede behält ihr eigenes System, daher passen sie nicht zusammen',
-  noTracks: 'Dieses Format enthält Kameras, aber keine Sparse-Tracks',
+  noTracks: 'Dieses Format enthält Kameras, aber keine Verknüpfungspunkte',
   lens: '{format}: {lenses}-Kameras haben kein WebSfM-Objektiv und werden als Lochkameras importiert',
   nvmPrincipal: 'NVM-Bildhauptpunkte werden aus den Abmessungen der geladenen Bilder abgeleitet',
   nvmDistortion:

@@ -8,6 +8,8 @@ export default {
   file: 'Projektdatei wird geöffnet…',
   files: '{n, plural, one {# Datei} other {# Dateien}} — {label}',
   images: 'Bilder werden geladen{hasLabel, select, yes { — {label}} other {}}',
+  examplePhotos: 'Fotos',
+  bytesOf: '{done} von {total}',
   restoring: 'Wird wiederhergestellt: {stores}…',
   step: '{store}: {label}',
   also: 'Außerdem wird wiederhergestellt: {stores}',

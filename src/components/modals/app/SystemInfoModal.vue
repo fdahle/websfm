@@ -1,5 +1,4 @@
 <script setup>
-import { formatBytes } from '../../../core/formatBytes.js'
 // Hardware / capability / storage diagnostics. Split out of the About modal
 // (which is now identity + acknowledgments + licenses) because this is a
 // different job: what you point a user at when debugging "what GPU / is SIMD on
@@ -14,7 +13,7 @@ import { collectSystemInfo } from '../../../utils/systemInfo.js'
 import { systemSummaryText } from '../../../core/systemSummary.js'
 import { copyToClipboard } from '../../../composables/useToasts.js'
 import { useProjectsStore } from '../../../stores/useProjectsStore.js'
-import { t } from '../../../composables/useI18n.js'
+import { t, fmtBytes } from '../../../composables/useI18n.js'
 
 const emit = defineEmits(['close'])
 const { currentProject } = storeToRefs(useProjectsStore())
@@ -103,10 +102,10 @@ const copySummary = () => info.value && copyToClipboard(systemSummaryText(info.v
         </span>
 
         <span class="info-key">{{ t('systemInfo.key.used') }}</span>
-        <span class="info-val">{{ formatBytes(opfsUsed) }}</span>
+        <span class="info-val">{{ fmtBytes(opfsUsed) }}</span>
 
         <span class="info-key">{{ t('systemInfo.key.quota') }}</span>
-        <span class="info-val">{{ formatBytes(opfsQuota) }}</span>
+        <span class="info-val">{{ fmtBytes(opfsQuota) }}</span>
       </template>
     </div>
 

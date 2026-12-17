@@ -12,7 +12,7 @@ export default {
     replaceLens: 'das gelöste Objektiv ersetzt das kalibrierte.',
   },
   title: 'Kameras optimieren',
-  noModel: 'Zuerst das Sparse Model berechnen.',
+  noModel: 'Zuerst das Sparse-Modell berechnen.',
   source: 'Quelle',
   step: 'Kameras neu ausgleichen',
   freeParameters: 'Freie Parameter',
@@ -28,5 +28,5 @@ export default {
     'sie neu. Importierte Daten und Ihre bearbeiteten Kopien bleiben.',
   cancel: 'Abbrechen',
   run: 'Optimieren',
-  needsModel: 'Braucht ein Sparse Model (Rekonstruktion ▸ Sparse Model)',
+  needsModel: 'Braucht ein Sparse-Modell (Rekonstruktion ▸ Sparse-Modell)',
 }

@@ -400,7 +400,7 @@ export default {
     registeredPct: 'Registrierte Bilder',
     reprojMedianPx: 'Reprojektionsfehler, Median (Foto-px)',
     track3ViewPct: 'Tracks mit ≥3 Ansichten',
-    sparsePoints: 'Sparse-Punkte',
+    sparsePoints: 'Verknüpfungspunkte',
     graphComponents: 'Getrennte Gruppen gematchter Fotos',
     selfCalFitRmsPx: 'Anpassung der Objektivkorrektur, RMS',
     focalDeltaPct: 'Brennweitenänderung gegenüber der Kameratabelle',

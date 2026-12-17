@@ -422,7 +422,7 @@ export default {
     registeredPct: 'Registered images',
     reprojMedianPx: 'Reprojection error, median (photo px)',
     track3ViewPct: '≥3-view tracks',
-    sparsePoints: 'Sparse points',
+    sparsePoints: 'Tie points',
     graphComponents: 'Separate groups of matched photos',
     selfCalFitRmsPx: 'Lens correction fit, RMS',
     focalDeltaPct: 'Focal length change from the camera table',
