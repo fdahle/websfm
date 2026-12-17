@@ -11,7 +11,11 @@ import {
   shiftPrincipalPoint,
   fisheyeCanvas,
   resampleRgbaMarked,
+  resampleGrey,
+  resampleGreyMarked,
+  rowSampler,
 } from './undistort.js'
+import { RASTER_TUNING } from '../tuning.js'
 import { makeSampleMap } from '../sfm/displayFrame.js'
 import { toScaledPx, fromScaledPx } from '../sfm/geometry.js'
 import { undistortPixel } from '../sfm/distortion.js'
@@ -269,5 +273,119 @@ describe('packed RGB photos', () => {
       view = buf.subarray(4)
     view.set([1, 2, 3, 255, 4, 5, 6, 255])
     expect([...packRgb(view)]).toEqual([1, 2, 3, 4, 5, 6])
+  })
+})
+
+describe('rowSampler', () => {
+  // Every pixel's position from the sampler against the exact map; NaN where the map
+  // cannot place a pixel must stay NaN. → { worst, calls } (calls: map evaluations the
+  // sampler made, against ow·oh for the exact chain).
+  function compare(map, ow, oh, opts, rowStride = 1) {
+    let calls = 0
+    const counted = (u, v) => {
+      calls++
+      return map(u, v)
+    }
+    const row = rowSampler(counted, ow, oh, opts)
+    const xs = new Float64Array(ow),
+      ys = new Float64Array(ow)
+    let worst = 0
+    for (let v = 0; v < oh; v += v + rowStride < oh ? rowStride : Math.max(1, oh - 1 - v)) {
+      row(v, xs, ys)
+      for (let u = 0; u < ow; u++) {
+        const s = map(u, v)
+        if (!Number.isFinite(s.x) || !Number.isFinite(s.y)) {
+          expect(Number.isFinite(xs[u]) && Number.isFinite(ys[u])).toBe(false)
+          continue
+        }
+        worst = Math.max(worst, Math.hypot(xs[u] - s.x, ys[u] - s.y))
+      }
+    }
+    return { worst, calls }
+  }
+  const tol = RASTER_TUNING.resampleGridTolPx
+
+  it('is the identity without a map', () => {
+    const row = rowSampler(null, 5, 3)
+    const xs = new Float64Array(5),
+      ys = new Float64Array(5)
+    row(2, xs, ys)
+    expect([...xs]).toEqual([0, 1, 2, 3, 4])
+    expect([...ys]).toEqual([2, 2, 2, 2, 2])
+  })
+
+  it('places every pixel within the tolerance of the exact map, at a fraction of its calls', () => {
+    const cases = {
+      // An ordinary lens on a 12 MP photo.
+      lens: [
+        makeSampleMap({
+          K: { fx: 3000, fy: 3000, cx: 1999.5, cy: 1499.5 },
+          dist: { k1: -0.12, k2: 0.03, k3: 0, p1: 1e-4, p2: -2e-4 },
+        }),
+        4000,
+        3000,
+      ],
+      // A strong barrel lens: the corners bend faster than the grid follows.
+      strong: [
+        makeSampleMap({
+          K: { fx: 300, fy: 300, cx: 320, cy: 240 },
+          dist: { k1: -0.35, k2: 0.12, k3: 0, p1: 0, p2: 0 },
+        }),
+        640,
+        480,
+      ],
+      // A film scan: canonical frame → scan through a fiducial affine and a lens, both
+      // grids scaled.
+      film: [
+        makeSampleMap({
+          K: { fx: 9000, fy: 9000, cx: 4000, cy: 2000 },
+          dist: { k1: 0.02, k2: -0.004, k3: 0, p1: 0, p2: 0 },
+          fiducial: {
+            A: [142.9, 0.02, 4100, -0.03, 142.8, 1950],
+            frame: { width: 8000, height: 4000, pitchMm: 0.007, originX: -28, originY: -14, ySign: 1 },
+          },
+          outScale: 0.1,
+          srcScale: 0.11,
+        }),
+        800,
+        400,
+      ],
+    }
+    for (const [name, [map, ow, oh]] of Object.entries(cases)) {
+      const { worst, calls } = compare(map, ow, oh, undefined, 13)
+      expect(worst, name).toBeLessThanOrEqual(tol)
+      // The strong lens falls back to exact cells where it bends most.
+      if (name !== 'strong') expect(calls, name).toBeLessThan(0.1 * ow * oh)
+    }
+  })
+
+  it('a fisheye canvas: the pixels its lens cannot place stay unplaced, the rest within the tolerance', () => {
+    const Kf = { fx: 170, fy: 170, cx: 199.5, cy: 149.5 }
+    const lens = { fisheye: true, k1: 0.02, k2: 0, k3: 0, k4: 0 }
+    const c = fisheyeCanvas(Kf, lens, 400, 300, 89)
+    const base = makeSampleMap({ K: Kf, dist: lens })
+    const map = (u, v) => base(u - c.dx, v - c.dy)
+    expect(compare(map, c.width, c.height).worst).toBeLessThanOrEqual(tol)
+  })
+
+  it('works out a cell pixel by pixel where the map jumps', () => {
+    const map = (u, v) => ({ x: u + (u >= 45 ? 5 : 0), y: v })
+    expect(compare(map, 100, 40).worst).toBe(0)
+  })
+
+  it('a grey plane resamples to the values each colour of the same grey gets', () => {
+    const w = 40,
+      h = 30
+    const grey = new Uint8Array(w * h).map((_, i) => (i * 37) % 251)
+    const rgba = new Uint8ClampedArray(4 * w * h)
+    grey.forEach((g, i) => rgba.set([g, g, g, 255], 4 * i))
+    const map = makeSampleMap({ K: { fx: 60, fy: 60, cx: 20, cy: 15 }, dist: { k1: -0.2, k2: 0, k3: 0, p1: 0, p2: 0 } })
+    const one = resampleGrey(grey, w, h, map, w, h)
+    const four = resampleRgba({ data: rgba, width: w, height: h }, map, w, h)
+    for (let i = 0; i < w * h; i++) expect(one[i]).toBe(four[4 * i])
+    const m1 = resampleGreyMarked(grey, w, h, (u, v) => ({ x: u - 2, y: v }), w, h)
+    const m4 = resampleRgbaMarked({ data: rgba, width: w, height: h }, (u, v) => ({ x: u - 2, y: v }), w, h)
+    expect([...m1.outside]).toEqual([...m4.outside])
+    for (let i = 0; i < w * h; i++) expect(m1.data[i]).toBe(m4.data[4 * i])
   })
 })

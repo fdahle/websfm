@@ -951,7 +951,11 @@ reads each image's keypoints undistorted by its group's current lens (`undistort
 F/E, PnP, triangulation and the filters are pinhole, while BA fits the recorded pixels with
 the full lens (§4.6). Dense and ortho rasters are resampled through an
 undistorted → distorted sample map (`distortNormalized`, closed-form forward), so
-PatchMatch, DEM and ortho are pinhole too. The F from matching is fitted on still-distorted
+PatchMatch, DEM and ortho are pinhole too. The resamplers (`products/undistort.js
+rowSampler`) evaluate that map on a grid every 8 output pixels and interpolate it bilinearly
+between the nodes; a cell whose centre or edge midpoints stray more than half of 0.005 px
+from the exact map, or with a corner the lens cannot place, is evaluated per pixel. A
+greyscale scan is warped as its one channel. The F from matching is fitted on still-distorted
 keypoints when no calibration is known; the init pair also tries a five-point E (§4.2), and
 self-calibrating BA corrects the rest.
 

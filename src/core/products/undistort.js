@@ -16,6 +16,7 @@
 // filled with no gaps. Inverting it per pixel would leave holes.
 
 import { undistortNormalized } from '../sfm/distortion.js'
+import { RASTER_TUNING } from '../tuning.js'
 
 // Bilinear-sample an RGBA buffer at (x,y), clamping to the edge. Writes 4 bytes
 // into `out` at `oi`. Clamping (rather than a border colour) is what makes the
@@ -79,17 +80,188 @@ export function packRgb(rgba) {
 // source px). A null map means the identity, i.e. the source is already in the
 // output frame — returned as-is when the sizes agree, so the common
 // no-distortion case costs nothing.
+// The sample map row by row: `row(v, xs, ys)` fills the source position of every pixel
+// of output row v. A lens, a fiducial frame or a refraction model moves the samples
+// smoothly, so the map is evaluated on a grid of nodes every `step` pixels and
+// interpolated between them, at a small share of the cost of calling it for each pixel
+// (a film scan's chain was most of a depth run's raster preparation). Each cell is checked
+// where interpolation strays most, its centre and the middle of its edges: a cell off by
+// more than `tol` pixels there, or with a corner the map cannot place, is computed pixel
+// by pixel. A null map is the identity.
+export function rowSampler(
+  map,
+  ow,
+  oh,
+  { step = RASTER_TUNING.resampleGridStep, tol = RASTER_TUNING.resampleGridTolPx } = {},
+) {
+  if (!map) {
+    return (v, xs, ys) => {
+      for (let u = 0; u < ow; u++) {
+        xs[u] = u
+        ys[u] = v
+      }
+    }
+  }
+  const exactRow = (v, xs, ys, u0 = 0, u1 = ow) => {
+    for (let u = u0; u < u1; u++) {
+      const s = map(u, v)
+      xs[u] = s.x
+      ys[u] = s.y
+    }
+  }
+  if (!(step > 1) || ow < 2 || oh < 2) return exactRow
+  // Node coordinates along each axis: every `step` pixels and the last pixel.
+  const nodes = (n) => {
+    const out = []
+    for (let i = 0; i < n - 1; i += step) out.push(i)
+    out.push(n - 1)
+    return out
+  }
+  const gx = nodes(ow),
+    gy = nodes(oh)
+  const nx = gx.length,
+    ny = gy.length
+  const NX = new Float64Array(nx * ny),
+    NY = new Float64Array(nx * ny)
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      const s = map(gx[i], gy[j])
+      NX[j * nx + i] = s.x
+      NY[j * nx + i] = s.y
+    }
+  }
+  // Cells computed exactly (1): a corner off the map's domain, or the map off by more than
+  // `tol` at the cell's centre or the middle of an edge. Bilinear interpolation strays
+  // most there: at the centre where the map bends the same way along both axes, at the
+  // edges where it bends opposite ways (which cancel at the centre).
+  // Within half the tolerance there: elsewhere in the cell the error is not quite zero
+  // where the checks see none (a fisheye canvas strayed 1% past `tol` at the full one).
+  const off = (u, v, ix, iy) => {
+    const s = map(u, v)
+    return !(Math.hypot(s.x - ix, s.y - iy) <= 0.5 * tol)
+  }
+  const midX = (i) => 0.5 * (gx[i] + gx[i + 1]),
+    midY = (j) => 0.5 * (gy[j] + gy[j + 1])
+  // The middle of each horizontal edge (between nodes i, i+1 of row j) and each vertical
+  // one (between rows j, j+1 at node i): off or not, shared by the cells on either side.
+  const hOff = new Uint8Array(ny * (nx - 1)),
+    vOff = new Uint8Array((ny - 1) * nx)
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i
+      hOff[j * (nx - 1) + i] = off(midX(i), gy[j], 0.5 * (NX[a] + NX[a + 1]), 0.5 * (NY[a] + NY[a + 1]))
+    }
+  }
+  for (let j = 0; j < ny - 1; j++) {
+    for (let i = 0; i < nx; i++) {
+      const a = j * nx + i
+      vOff[j * nx + i] = off(gx[i], midY(j), 0.5 * (NX[a] + NX[a + nx]), 0.5 * (NY[a] + NY[a + nx]))
+    }
+  }
+  const exact = new Uint8Array((nx - 1) * (ny - 1))
+  for (let j = 0; j < ny - 1; j++) {
+    for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i,
+        b = a + 1,
+        c = a + nx,
+        d = c + 1
+      exact[j * (nx - 1) + i] =
+        hOff[j * (nx - 1) + i] ||
+        hOff[(j + 1) * (nx - 1) + i] ||
+        vOff[j * nx + i] ||
+        vOff[j * nx + i + 1] ||
+        off(midX(i), midY(j), 0.25 * (NX[a] + NX[b] + NX[c] + NX[d]), 0.25 * (NY[a] + NY[b] + NY[c] + NY[d]))
+          ? 1
+          : 0
+    }
+  }
+  return (v, xs, ys) => {
+    // Nodes sit every `step` rows, so the row's cell is v / step (the last one may be shorter).
+    const j = Math.min(ny - 2, Math.floor(v / step))
+    const fy = (v - gy[j]) / (gy[j + 1] - gy[j])
+    for (let i = 0; i < nx - 1; i++) {
+      const u0 = gx[i],
+        u1 = i === nx - 2 ? ow : gx[i + 1]
+      if (exact[j * (nx - 1) + i]) {
+        exactRow(v, xs, ys, u0, u1)
+        continue
+      }
+      const a = j * nx + i,
+        c = a + nx
+      const lx = NX[a] + (NX[c] - NX[a]) * fy,
+        ly = NY[a] + (NY[c] - NY[a]) * fy
+      const rx = NX[a + 1] + (NX[c + 1] - NX[a + 1]) * fy,
+        ry = NY[a + 1] + (NY[c + 1] - NY[a + 1]) * fy
+      const w = gx[i + 1] - u0
+      const dx = (rx - lx) / w,
+        dy = (ry - ly) / w
+      for (let u = u0; u < u1; u++) {
+        const t = u - u0
+        xs[u] = lx + dx * t
+        ys[u] = ly + dy * t
+      }
+    }
+  }
+}
+
+// Bilinear resampling of a raster of `nc` interleaved 8-bit channels into an ow×oh grid
+// through `map` (output px → source px), clamping to the edge. With `marked`, a pixel
+// whose sample falls off the source is left 0 and set in `outside`.
+function resampleChannels(data, nc, sw, sh, map, ow, oh, marked) {
+  const out = new Uint8ClampedArray(ow * oh * nc)
+  const outside = marked ? new Uint8Array(ow * oh) : null
+  let nOutside = 0
+  const row = rowSampler(map, ow, oh)
+  const xs = new Float64Array(ow),
+    ys = new Float64Array(ow)
+  for (let v = 0; v < oh; v++) {
+    row(v, xs, ys)
+    for (let u = 0; u < ow; u++) {
+      const x = xs[u],
+        y = ys[u]
+      const i = v * ow + u
+      // eslint-disable-next-line no-self-compare
+      if (marked && (!(x >= -0.5 && y >= -0.5 && x <= sw - 0.5 && y <= sh - 0.5) || x !== x)) {
+        outside[i] = 1
+        nOutside++
+        continue
+      }
+      const x0 = Math.max(0, Math.min(sw - 1, Math.floor(x)))
+      const y0 = Math.max(0, Math.min(sh - 1, Math.floor(y)))
+      const x1 = Math.min(sw - 1, x0 + 1),
+        y1 = Math.min(sh - 1, y0 + 1)
+      const fx = x - x0,
+        fy = y - y0
+      const i00 = (y0 * sw + x0) * nc,
+        i10 = (y0 * sw + x1) * nc
+      const i01 = (y1 * sw + x0) * nc,
+        i11 = (y1 * sw + x1) * nc
+      const oi = i * nc
+      for (let k = 0; k < nc; k++) {
+        const top = data[i00 + k] * (1 - fx) + data[i10 + k] * fx
+        const bot = data[i01 + k] * (1 - fx) + data[i11 + k] * fx
+        out[oi + k] = top * (1 - fy) + bot * fy
+      }
+    }
+  }
+  return { data: out, outside: nOutside ? outside : null }
+}
+
+// Resample an RGBA source into an ow×oh output grid through `map` (output px →
+// source px). A null map means the identity, i.e. the source is already in the
+// output frame — returned as-is when the sizes agree, so the common
+// no-distortion case costs nothing.
 export function resampleRgba(src, map, ow, oh) {
   const { data, width: sw, height: sh } = src
   if (!map && ow === sw && oh === sh) return data
-  const out = new Uint8ClampedArray(ow * oh * 4)
-  for (let v = 0; v < oh; v++) {
-    for (let u = 0; u < ow; u++) {
-      const s = map ? map(u, v) : { x: u, y: v }
-      sampleRgbaBilinear(data, sw, sh, s.x, s.y, out, (v * ow + u) * 4)
-    }
-  }
-  return out
+  return resampleChannels(data, 4, sw, sh, map, ow, oh, false).data
+}
+
+// The same for one 8-bit channel (a greyscale scan held as its grey plane): each value
+// is the one resampleRgba gives each colour of the same grey.
+export function resampleGrey(channel, sw, sh, map, ow, oh) {
+  if (!map && ow === sw && oh === sh) return channel
+  return new Uint8Array(resampleChannels(channel, 1, sw, sh, map, ow, oh, false).data.buffer)
 }
 
 // Same map, nearest sample, for a boolean mask LUT — so a mask built in the
@@ -98,11 +270,14 @@ export function resampleRgba(src, map, ow, oh) {
 export function resampleMaskLut(lut, sw, sh, map, ow, oh) {
   if (!map && ow === sw && oh === sh) return lut
   const out = new Uint8Array(ow * oh)
+  const row = rowSampler(map, ow, oh)
+  const xs = new Float64Array(ow),
+    ys = new Float64Array(ow)
   for (let v = 0; v < oh; v++) {
+    row(v, xs, ys)
     for (let u = 0; u < ow; u++) {
-      const s = map ? map(u, v) : { x: u, y: v }
-      const su = Math.max(0, Math.min(sw - 1, Math.round(s.x)))
-      const sv = Math.max(0, Math.min(sh - 1, Math.round(s.y)))
+      const su = Math.max(0, Math.min(sw - 1, Math.round(xs[u])))
+      const sv = Math.max(0, Math.min(sh - 1, Math.round(ys[u])))
       out[v * ow + u] = lut[sv * sw + su]
     }
   }
@@ -239,21 +414,11 @@ export function fisheyeCanvas(K, dist, width, height, maxDeg = FISHEYE_DENSE_MAX
 // otherwise smear its border across them — content a matcher would believe).
 export function resampleRgbaMarked(src, map, ow, oh) {
   const { data, width: sw, height: sh } = src
-  const out = new Uint8ClampedArray(ow * oh * 4)
-  const outside = new Uint8Array(ow * oh)
-  let nOutside = 0
-  for (let v = 0; v < oh; v++) {
-    for (let u = 0; u < ow; u++) {
-      const s = map(u, v)
-      const i = v * ow + u
-      // eslint-disable-next-line no-self-compare
-      if (!(s.x >= -0.5 && s.y >= -0.5 && s.x <= sw - 0.5 && s.y <= sh - 0.5) || s.x !== s.x) {
-        outside[i] = 1
-        nOutside++
-        continue
-      }
-      sampleRgbaBilinear(data, sw, sh, s.x, s.y, out, i * 4)
-    }
-  }
-  return { data: out, outside: nOutside ? outside : null }
+  return resampleChannels(data, 4, sw, sh, map, ow, oh, true)
+}
+
+// The same for one 8-bit channel (resampleGrey).
+export function resampleGreyMarked(channel, sw, sh, map, ow, oh) {
+  const r = resampleChannels(channel, 1, sw, sh, map, ow, oh, true)
+  return { data: new Uint8Array(r.data.buffer), outside: r.outside }
 }

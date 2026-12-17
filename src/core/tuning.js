@@ -1614,6 +1614,23 @@ export const RASTER_TUNING = {
   //
   // workers/ops/ortho.js (its cache plan), core/products/orthoVisits.js.
   orthoPhotoPrefetch: 4,
+  // Spacing, in output pixels, of the grid a photo's lens and film frame are worked out on
+  // when its pixels are moved into the pinhole frame (depth maps, undistorted exports);
+  // pixels between the grid points are interpolated. Smaller is closer to working out
+  // every pixel, and slower.
+  //
+  // core/products/undistort.js rowSampler. Calling the whole chain per pixel cost ~510 ns
+  // a pixel on a KH-9 half frame (fiducial frame and Brown lens): 93 s a raster at
+  // 19,200 px, 382 s of a 652 s depth run on CG MC (2026-12-17).
+  resampleGridStep: 8,
+  // How far, in pixels, an interpolated sample position may stray from the exact one
+  // before its grid cell is worked out pixel by pixel instead. Larger is faster on strong
+  // lenses; the sample moves at most this much.
+  //
+  // Checked at each cell's centre and the middle of its edges, where bilinear
+  // interpolation strays most; a cell with a corner the lens model cannot place is always
+  // exact.
+  resampleGridTolPx: 0.005,
 }
 
 // The 2D map's Photos layer and photo ground grids (core/products/photoGrid.js).

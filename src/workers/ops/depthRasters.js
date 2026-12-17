@@ -14,6 +14,8 @@ import {
   pinholeFrameSize,
   fisheyeCanvas,
   resampleRgbaMarked,
+  resampleGrey,
+  resampleGreyMarked,
 } from '../../core/products/undistort.js'
 import { rgbaToGray } from '../../core/dense/mvs.js'
 import { scaleAxes } from '../../core/sfm/geometry.js'
@@ -53,6 +55,18 @@ export function hasAnyDistortion(dist, selfCal, rs = null, refraction = null) {
 // (0/1 LUT of canvas pixels off the photo) and, like every undistorted raster,
 // `undist` = { map, sw, sh } to move a photo-space mask the same way (undistortedMask).
 // `photo` = { width, height } of the full-resolution photo.
+// A raster held as RGBA (`data`) or as its grey plane (`channel`, a greyscale photo),
+// resampled through `map` with the samples off the photo marked; → { data: the raster's
+// own field, outside }.
+function resampleMarked(r, map, ow, oh) {
+  if (r.channel) {
+    const g = resampleGreyMarked(r.channel, r.width, r.height, map, ow, oh)
+    return { data: { data: null, channel: g.data }, outside: g.outside }
+  }
+  const c = resampleRgbaMarked(r, map, ow, oh)
+  return { data: { data: c.data }, outside: c.outside }
+}
+
 export function undistortRaster(r, Kfull, dist, selfCal, photo = null, rs = null, refraction = null) {
   if (!hasAnyDistortion(dist, selfCal, rs, refraction)) return r
   const base = makeSampleMap({
@@ -70,8 +84,8 @@ export function undistortRaster(r, Kfull, dist, selfCal, photo = null, rs = null
     // (and a rolling-shutter shift's edge) sample off the photo. Mark them `outside`, as
     // the fisheye canvas does, so matching and fusion skip them instead of reading the
     // resampler's edge fill as texture.
-    const { data, outside } = resampleRgbaMarked(r, base, r.width, r.height)
-    return { ...r, data, ...(outside ? { outside } : {}), undist: { map: base, sw: r.width, sh: r.height } }
+    const { data, outside } = resampleMarked(r, base, r.width, r.height)
+    return { ...r, ...data, ...(outside ? { outside } : {}), undist: { map: base, sw: r.width, sh: r.height } }
   }
   const [sx, sy] = scaleAxes(gridScale(r))
   const ox = canvas.dx * sx,
@@ -79,10 +93,10 @@ export function undistortRaster(r, Kfull, dist, selfCal, photo = null, rs = null
   const map = (u, v) => base(u - ox, v - oy)
   const ow = Math.round(canvas.width * sx),
     oh = Math.round(canvas.height * sy)
-  const { data, outside } = resampleRgbaMarked(r, map, ow, oh)
+  const { data, outside } = resampleMarked(r, map, ow, oh)
   return {
     ...r,
-    data,
+    ...data,
     width: ow,
     height: oh,
     pad: { dx: canvas.dx, dy: canvas.dy },
@@ -142,7 +156,9 @@ export function warpFilmRaster(r, canonK, dist, fid, maxDim, selfCal, refraction
   return {
     // The canonical grid is defined by cScale on both axes (the map above), so K
     // scales uniformly; only the scan it samples has rounded per-axis factors.
-    data: resampleRgba(r, map, ow, oh),
+    ...(r.channel
+      ? { data: null, channel: resampleGrey(r.channel, sw, sh, map, ow, oh) }
+      : { data: resampleRgba(r, map, ow, oh) }),
     width: ow,
     height: oh,
     scale: cScale,
@@ -285,6 +301,11 @@ export function createRasterCache({ rasterize, images, order, srcUuidsByImg, max
   const decodeRaster = async (url) => {
     const tR = performance.now()
     let r = await rasterize(url, maxDim)
+    // A greyscale raster (a film scan) is held as its one channel: four bytes a
+    // pixel for every raster still needed filled the tab's buffer pool on a film
+    // block at High (7.5 GB). Decided before the warp, which then moves one channel
+    // instead of four; grey plane and colours come out bit for bit the same.
+    if (isGreyRgba(r.data)) r = { ...r, data: null, channel: firstChannel(r.data) }
     // Undistort at ingest so every dense consumer stays pinhole (mirrors sparse).
     const meta = metaByUrl.get(url)
     if (meta?.fid) {
@@ -293,10 +314,8 @@ export function createRasterCache({ rasterize, images, order, srcUuidsByImg, max
     } else if (meta?.dist || meta?.selfCal || meta?.rs || meta?.refraction) {
       r = undistortRaster(r, meta.K, meta.dist, meta.selfCal, meta.photo, meta.rs, meta.refraction)
     }
-    // A greyscale raster (a film scan) is held as its one channel: four bytes a
-    // pixel for every raster still needed filled the tab's buffer pool on a film
-    // block at High (7.5 GB). Grey plane and colours come out bit for bit the same.
-    if (isGreyRgba(r.data)) r = { ...r, data: null, channel: firstChannel(r.data) }
+    // A colour photo whose warp left only grey (its colour all off the frame).
+    if (r.data && isGreyRgba(r.data)) r = { ...r, data: null, channel: firstChannel(r.data) }
     prepMs.raster += performance.now() - tR
     return r
   }
