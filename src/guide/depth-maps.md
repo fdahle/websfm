@@ -20,7 +20,8 @@ cross-view check before fusion.
 is a preview; **High** and **Ultra** keep finer detail at a steep cost in time and
 memory. A photo too large for one pass (past the GPU's texture limit or its memory)
 runs in tiles, with no loss of quality. If the quality still doesn't fit the memory
-budget, the run works at the largest size that does and says so in the log.
+budget, the run works at the largest size that does and says so in the log; on very
+large photos, a higher limit in Settings ▸ Compute allows a larger size.
 
 ## Working resolution override
 <!-- param: maxDim  default: auto -->

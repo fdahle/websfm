@@ -146,16 +146,60 @@ describe('planDepthRun', () => {
   const kh9 = Array.from({ length: 4 }, () => ({ width: 33048, height: 16328 }))
   const base = { sizes: kh9, backend: 'gpu', nSources: 3, streamMaps: true, geomConsistency: true, full: false }
 
+  it('past the buffer share, keeps its planes in wasm memory for a larger size within the RAM limit', () => {
+    const opts = { ...base, quality: 'ultra', budget: 12 * GiB, texLimit: 16384 }
+    const plain = planDepthRun(opts)
+    const p = planDepthRun({ ...opts, ramBudget: 32 * GiB, wasmOk: true })
+    expect(plain.wasmPlanes).toBe(false)
+    expect(p.wasmPlanes).toBe(true)
+    expect(p.tilePx).toBe(DENSE_TUNING.depthTilePx)
+    expect(p.maxDim).toBeGreaterThan(plain.maxDim + 5000)
+    expect(p.proj.total).toBeLessThanOrEqual(32 * GiB)
+    expect(p.proj.pool).toBeLessThanOrEqual(12 * GiB)
+    // Its buffers alone are what the plain plan's total would be without the planes.
+    expect(p.proj.pool).toBeLessThan(p.proj.total - p.proj.store - p.proj.tiles + 1)
+    // No shared memory, an unstreamed run, or no limit above the share: as before.
+    for (const o of [
+      { ramBudget: 32 * GiB, wasmOk: false },
+      { ramBudget: 32 * GiB, wasmOk: true, streamMaps: false },
+      { ramBudget: 12 * GiB, wasmOk: true },
+    ]) {
+      const q = planDepthRun({ ...opts, ...o })
+      expect(q.wasmPlanes).toBe(false)
+      expect(q.maxDim).toBe(planDepthRun({ ...opts, streamMaps: o.streamMaps ?? true }).maxDim)
+    }
+  })
+
   it('a set of film scans (grey) is charged its one-channel rasters: a larger size in the same budget', () => {
     const grey = kh9.map((s) => ({ ...s, grey: true }))
-    const opts = { ...base, quality: 'ultra', texLimit: 16384, budget: 12 * GiB }
-    const c = planDepthRun(opts)
-    const g = planDepthRun({ ...opts, sizes: grey })
-    expect(g.maxDim).toBeGreaterThan(c.maxDim + 500)
-    expect(g.proj.total).toBeLessThanOrEqual(12 * GiB)
-    // At the same size, three quarters of the colour raster term (12 of 16 B per scan's px).
-    const same = planDepthRun({ ...opts, sizes: grey, maxDim: c.maxDim })
-    expect(same.proj.raster).toBeCloseTo(0.75 * c.proj.raster, -3)
+    for (const o of [{ budget: 12 * GiB }, { budget: 12 * GiB, ramBudget: 32 * GiB, wasmOk: true }]) {
+      const opts = { ...base, quality: 'ultra', texLimit: 16384, ...o }
+      const c = planDepthRun(opts)
+      const g = planDepthRun({ ...opts, sizes: grey })
+      expect(g.maxDim).toBeGreaterThan(c.maxDim + 500)
+      expect(g.proj.total).toBeLessThanOrEqual((o.ramBudget ?? o.budget) + 1)
+      // At the same size, three quarters of the colour raster term (12 of 16 B per scan's px).
+      const same = planDepthRun({ ...opts, sizes: grey, maxDim: c.maxDim })
+      expect(same.proj.raster).toBeCloseTo(0.75 * c.proj.raster, -3)
+    }
+  })
+
+  it('a project that fits the buffer share runs exactly as before, whatever the RAM limit', () => {
+    const small = Array.from({ length: 50 }, () => ({ width: 6000, height: 4000 }))
+    const opts = { ...base, sizes: small, quality: 'high', budget: 12 * GiB, texLimit: 16384 }
+    const p = planDepthRun({ ...opts, ramBudget: 32 * GiB, wasmOk: true })
+    expect(p).toEqual(planDepthRun(opts))
+    expect(p.wasmPlanes).toBe(false)
+  })
+
+  it('a set size past the buffer share takes wasm planes when they fit, else stays as it was', () => {
+    const opts = { ...base, quality: 'ultra', maxDim: 26000, budget: 12 * GiB, texLimit: 16384 }
+    expect(planDepthRun(opts).proj.total).toBeGreaterThan(12 * GiB)
+    const p = planDepthRun({ ...opts, ramBudget: 32 * GiB, wasmOk: true })
+    expect(p.wasmPlanes).toBe(true)
+    expect(p.maxDim).toBe(26000)
+    expect(p.proj.pool).toBeLessThanOrEqual(12 * GiB)
+    expect(planDepthRun({ ...opts, ramBudget: 14 * GiB, wasmOk: true }).wasmPlanes).toBe(false)
   })
 
   it('a map that fits whole runs whole, as the plain fit has it', () => {

@@ -15,6 +15,7 @@ import {
   holdToTextureLimit,
   planDepthRun,
   depthStepDownText,
+  depthWasmPlanesAvailable,
   filterConfig,
   filterSettings,
   autoMinConsistent,
@@ -344,12 +345,17 @@ export function createDepthRun({
       {
         const nativeLong = images.value.reduce((m, im) => Math.max(m, im.meta?.width || 0, im.meta?.height || 0), 0)
         const budget = settings.memBudgetBytes > 0 ? settings.memBudgetBytes : DEFAULT_BUDGET_BYTES
+        // The whole limit (Settings ▸ Compute): a run past the buffer share may keep its
+        // planes in wasm memory up to it (planDepthRun wasmPlanes).
+        const ramBudget = settings.ramBudgetBytes > budget ? settings.ramBudgetBytes : budget
         const explicit = resolved.maxDim > 0 ? resolved.maxDim : null
-        const plan = (quality, cap) =>
+        const plan = (quality, cap, ram = ramBudget) =>
           planDepthRun({
             quality,
             maxDim: explicit,
             budget: cap,
+            ramBudget: ram,
+            wasmOk: depthWasmPlanesAvailable(),
             sizes: inputImages.map((im) => ({ width: im.width, height: im.height, grey: im.grey })),
             backend: settings.useGpu ? 'gpu' : 'wasm',
             texLimit: onGpu ? backend.maxTextureDim : null,
@@ -369,10 +375,12 @@ export function createDepthRun({
               depthStepDownText({
                 quality: resolved.quality,
                 asked,
-                need: plan(resolved.quality, Infinity).proj.total,
-                budget,
+                need: plan(resolved.quality, Infinity, 0).proj.total,
+                budget: fit.wasmPlanes ? ramBudget : budget,
                 maxDim: fit.maxDim,
                 fitBytes: fit.proj.total,
+                inBuffers: !fit.wasmPlanes,
+                canRaise: fit.wasmPlanes ? true : undefined,
               }),
               'warn',
               'Dense',
@@ -385,6 +393,15 @@ export function createDepthRun({
             'Dense',
           )
         }
+        resolved.wasmPlanes = !!fit?.wasmPlanes
+        if (resolved.wasmPlanes)
+          log(
+            `Depth maps: each map's planes are kept in WebAssembly memory, outside the ` +
+              `${formatBytes(budget)} of buffers the run may hold — ≈ ${formatBytes(fit.proj.total)} in all against ` +
+              `the ${formatBytes(ramBudget)} memory limit, ${formatBytes(fit.proj.pool)} of it in buffers`,
+            'info',
+            'Dense',
+          )
         // An explicit tile size (bench, console) wins, as the other low-level choices do.
         resolved.tilePx = settings.tilePx > 0 ? settings.tilePx : fit?.tilePx || 0
         if (resolved.tilePx > 0) {
@@ -739,7 +756,14 @@ export function createDepthRun({
       DENSE_TUNING.cpuDepthThreads &&
       globalThis.crossOriginIsolated === true &&
       typeof SharedArrayBuffer !== 'undefined'
-    if (onMap && n > 1 && !cpuThreads && !(settings.useGpu && (await workerDepthBackend(0)).gpu)) {
+    // A run with wasm planes (planDepthRun) is planned for one worker: it stays on one.
+    if (
+      onMap &&
+      n > 1 &&
+      !cpuThreads &&
+      !settings.wasmPlanes &&
+      !(settings.useGpu && (await workerDepthBackend(0)).gpu)
+    ) {
       const nSources = Math.min(16, settings.maxSources ?? 6)
       // One worker's peak: its raster cache plus the run's shared inputs (counted whole).
       const perWorkerBytes = projectDensePeakBytes({

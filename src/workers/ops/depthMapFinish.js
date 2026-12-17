@@ -7,17 +7,35 @@ import { isOct, encodeOctNormals } from '../../core/dense/octNormals.js'
 import { FISHEYE_DENSE_MAX_DEG } from '../../core/products/undistort.js'
 import { costStats } from '../../core/dense/costStats.js'
 import { rgbFromChannel, rgbFromRgba, depthToPng } from './depthRasters.js'
+import { sharedArrays, transferList } from '../../core/bigArray.js'
+
+// The finished map's planes (depth, cost, octahedral normals, colours) in one shared
+// WebAssembly memory (core/bigArray.js), for a run with `wasmPlanes`: posted to the page
+// uncopied and held outside the tab's ArrayBuffer pool on both sides. Plain arrays where
+// the page cannot share memory (sharedArrays falls back).
+function sharedPlanes(n, withNormals) {
+  const specs = [
+    [Float32Array, n],
+    [Float32Array, n],
+    [Uint8Array, 3 * n],
+    ...(withNormals ? [[Int16Array, 2 * n]] : []),
+  ]
+  const [depth, cost, rgb, normals = null] = sharedArrays(specs, { minBytes: 0 })
+  return { depth, cost, rgb, normals }
+}
 
 // `dm` the computed map (its depth plane is filtered in place or replaced), `img` its
 // image, `rRef` / `refMask` its raster and mask, `ref` its matching frame (K), `srcUuids`
 // its source views, `imgBestK` and `imgMs` for the log. `yieldNow` pauses between the
 // steps so the next map's GPU work keeps being submitted.
+// `wasmPlanes`: the map's planes are made in shared memory (sharedPlanes).
 // → { map, planes (its transferable buffers), cs (costStats over its depth) }
 export async function finishDepthMap(
   dm,
   { img, rRef, refMask, ref, srcUuids, imgBestK, imgMs },
-  { speckleFilter, filterRadius, filterRelTol, emit, yieldNow },
+  { speckleFilter, filterRadius, filterRelTol, emit, yieldNow, wasmPlanes = false },
 ) {
+  const out = wasmPlanes ? sharedPlanes(dm.depth.length, !!dm.normals) : null
   // P2.1: invalidate "no measurement" pixels before filtering. A pixel no source
   // ever saw keeps its random init depth at the max cost 2.0; left in place, the
   // speckle filter's median mixes that junk into good neighbours. Zero its depth
@@ -47,6 +65,8 @@ export async function finishDepthMap(
       dm.height,
       { radius: filterRadius, relTol: filterRelTol },
       yieldNow,
+      undefined,
+      ...(out ? [out.depth] : []),
     )
     dm.depth = fdepth
     emit('log', [
@@ -59,11 +79,21 @@ export async function finishDepthMap(
   // (which treats depth <= 0 as "no data") skips those pixels.
   // The mask moves with the raster (undistortion, or the fisheye canvas, whose pixels
   // off the photo are dropped too).
+  if (out && dm.depth !== out.depth) {
+    out.depth.set(dm.depth)
+    dm.depth = out.depth
+  }
+  if (out) {
+    out.cost.set(dm.cost)
+    dm.cost = out.cost
+  }
   const maskLut = refMask
   if (maskLut && maskLut.length === dm.depth.length) {
     for (let k = 0; k < dm.depth.length; k++) if (maskLut[k]) dm.depth[k] = 0
   }
-  const rgb = rRef.channel ? rgbFromChannel(rRef.channel) : rgbFromRgba(rRef.data, rRef.width, rRef.height)
+  const rgb = rRef.channel
+    ? rgbFromChannel(rRef.channel, out?.rgb)
+    : rgbFromRgba(rRef.data, rRef.width, rRef.height, out?.rgb)
   await yieldNow()
   const displayBlob = await depthToPng(dm.depth, dm.width, dm.height)
   // F4: for film images the depth preview is in the canonical frame, not scan
@@ -99,7 +129,11 @@ export async function finishDepthMap(
     'Dense',
   ])
 
-  const normals = dm.normals ? (isOct(dm.normals) ? dm.normals : encodeOctNormals(dm.normals)) : null
+  let normals = dm.normals ? (isOct(dm.normals) ? dm.normals : encodeOctNormals(dm.normals)) : null
+  if (out?.normals && normals) {
+    out.normals.set(normals)
+    normals = out.normals
+  }
   const map = {
     uuid: img.uuid,
     name: img.name,
@@ -119,6 +153,7 @@ export async function finishDepthMap(
     rgb,
     displayBlob,
   }
-  const planes = [dm.depth.buffer, dm.cost.buffer, rgb.buffer, ...(normals ? [normals.buffer] : [])]
+  // Shared planes are posted uncopied and never transferred (transferList leaves them out).
+  const planes = transferList([dm.depth, dm.cost, rgb, normals])
   return { map, planes, cs }
 }

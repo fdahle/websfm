@@ -1716,6 +1716,16 @@ into the source views. Optional `filterDepthMap` (median and speckle cleanup).
   is 4 B/px. The kernels still take and return Float32 normals (a tile's seed normals are
   decoded from its crop); maps saved with Float32 normals read as they are (told apart by
   the plane's length).
+- **Planes outside the buffer pool**: when a streamed, tiled run would not fit the buffer
+  share (`MAX_BUDGET_BYTES`) in plain arrays but the memory limit is larger, `planDepthRun`
+  plans against the limit with `wasmPlanes`. The tiled level's planes and the upsampled seed
+  are then local WebAssembly memories of the worker (`core/bigArray.js` `localArrays`), and
+  the finished map is put together in one shared group (`sharedArrays`,
+  `workers/ops/depthMapFinish.js`) that the speckle filter writes into and the page writes to
+  its files in chunks, without a copy; `projectDensePeakBytes` counts them in the total and
+  not in the pool. Each plane still fits one 2 GiB buffer (4 B/px). A map's coverage median
+  is selected from two 2¹⁶-bin histograms of the depths' float bits (`depthCoverage`), not
+  sorted from an 8 B/px copy.
 - **Rasters**: each image's working raster stays while a later map needs it
   (`workers/ops/depthRasters.js` `createRasterCache`). A greyscale photo, a film scan, is held
   as its one channel, which is also its grey plane: the value itself, not the weighted sum of

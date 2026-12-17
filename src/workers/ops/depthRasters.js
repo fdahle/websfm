@@ -193,15 +193,13 @@ export function firstChannel(data) {
   for (let i = 0; i < v.length; i++) v[i] = data[i * 4]
   return v
 }
-export function rgbFromChannel(v) {
-  const rgb = new Uint8Array(v.length * 3)
+export function rgbFromChannel(v, rgb = new Uint8Array(v.length * 3)) {
   for (let i = 0; i < v.length; i++) rgb[i * 3] = rgb[i * 3 + 1] = rgb[i * 3 + 2] = v[i]
   return rgb
 }
 
 // Extract a tightly-packed RGB buffer (drop alpha) from RGBA pixels.
-export function rgbFromRgba(data, w, h) {
-  const rgb = new Uint8Array(w * h * 3)
+export function rgbFromRgba(data, w, h, rgb = new Uint8Array(w * h * 3)) {
   for (let i = 0; i < w * h; i++) {
     rgb[i * 3] = data[i * 4]
     rgb[i * 3 + 1] = data[i * 4 + 1]

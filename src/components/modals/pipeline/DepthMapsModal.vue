@@ -44,7 +44,7 @@ const props = defineProps({
 const emit = defineEmits(['close', 'run'])
 
 // Memory budget + GPU are machine-level (Settings ▸ Compute); read here, apply on run.
-const { memBudgetBytes, useGpu } = useComputeSettings()
+const { memBudgetBytes, memBudgetRamBytes, useGpu } = useComputeSettings()
 // The GPU a run would use: asked for in Settings ▸ Compute, and present here (an adapter
 // this browser offers; utils/browserCaps.js). Auto resolves its method on this.
 const gpuPresent = ref(null)
@@ -137,7 +137,11 @@ provideStepLayout('depth-maps')
 // What the run receives: the store keys kept maps on exactly this (depthReuse.js).
 // (core/runSettings.js, shared with the Workflow Builder.)
 const runSettings = computed(() =>
-  depthRunSettings(settings.value, { useGpu: useGpu.value, memBudgetBytes: memBudgetBytes.value }),
+  depthRunSettings(settings.value, {
+    useGpu: useGpu.value,
+    memBudgetBytes: memBudgetBytes.value,
+    ramBudgetBytes: memBudgetRamBytes.value,
+  }),
 )
 const keptMaps = computed(() => {
   const m = props.model

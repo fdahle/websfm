@@ -178,8 +178,14 @@ const GREY_DECODE_BYTES_PER_PX = 4
 //     `tiles` charges the whole-map planes the tiles are written into: depth, cost and
 //     octahedral normals (12 B/px) and the next level's seed (4 B/px). A map no larger than one tile
 //     runs whole and is charged as untiled.
+//   • `wasmPlanes` (depthMap.js planDepthRun, a streamed run past the tab's buffer share):
+//     the finished maps' planes live in shared WebAssembly memory, posted to the page
+//     uncopied, and the tiled planes in the worker's own (core/bigArray.js), both outside
+//     the tab's ArrayBuffer pool. A map being finished holds its tiled planes (12 B/px)
+//     beside its shared ones until they are copied over: `wasm` charges that copy.
 // Working dims are the maxDim² upper bound (longest side = maxDim, other ≤ it).
-// Returns a byte breakdown { store, raster, gpu, filter, method, tiles, total }.
+// Returns a byte breakdown { store, raster, gpu, filter, method, tiles, wasm, total, pool }:
+// `pool` is the part held in ArrayBuffers, all of `total` unless `wasmPlanes`.
 export function projectDensePeakBytes({
   nImages,
   maxDim,
@@ -195,6 +201,7 @@ export function projectDensePeakBytes({
   geomCacheMaps = 24,
   tilePx = 0,
   tileOverlap = 0,
+  wasmPlanes = false,
 }) {
   // Per-image working pixels when the sizes are known (workingPixels); else the
   // maxDim² upper bound, which counts a 2 : 1 frame at twice its size (the KH-9
@@ -222,7 +229,10 @@ export function projectDensePeakBytes({
     (planarPrior ? (onGpu ? 32 : 16) * kernel : 0) +
     (geomPass ? 4 * largest * geomCacheMaps + (onGpu ? 4 * kernel * nSources : 0) : 0)
   const tiles = tiled ? 16 * largest : 0
-  return { store, raster, gpu, filter, method, tiles, total: store + raster + gpu + filter + method + tiles }
+  const wasm = wasmPlanes ? 12 * largest : 0
+  const total = store + raster + gpu + filter + method + tiles + wasm
+  const pool = wasmPlanes ? raster + gpu + filter + method : total
+  return { store, raster, gpu, filter, method, tiles, wasm, total, pool }
 }
 
 // Working pixels of one image when its long side is brought to ≤ maxDim (the dense

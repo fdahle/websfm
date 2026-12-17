@@ -39,6 +39,7 @@ export {
   holdToTextureLimit,
   fitDepthQuality,
   planDepthRun,
+  depthWasmPlanesAvailable,
   depthStepDownText,
   autoBestK,
   depthMapSettings,

@@ -27,6 +27,8 @@ export function depthRunSettings(ui = {}, runtime = {}) {
     filterRelTol: filterRelTol / 100,
     useGpu: runtime.useGpu,
     memBudgetBytes: runtime.memBudgetBytes,
+    // The whole limit: very large maps keep their planes in wasm memory (depthMap.js planDepthRun).
+    ...ram(runtime),
     // Only when set: otherwise the run derives them (maxDim from quality, bestK per image).
     ...(maxDim > 0 ? { maxDim } : {}),
     ...(bestK > 0 ? { bestK } : {}),

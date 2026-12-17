@@ -23,6 +23,7 @@ import { formatBytes } from '../formatBytes.js'
 import { filterSettings } from './geomFilter.js'
 import { buildPlanarPrior, planarSupport, drawPlanarPrior } from './planarPrior.js'
 import { MAX_BUFFER_BYTES } from '../bufferLimit.js'
+import { bigArrayCaps, localArray, localArrays } from '../bigArray.js'
 import { isOct, encodeOctNormals, asFloatNormals, normalAt, normalChannels } from './octNormals.js'
 import { planDepthTiles, sourceCropRect, cropK, cropPlane, pasteCore } from './depthTiles.js'
 
@@ -161,8 +162,9 @@ const halfScale = (n) => (n >= 2 ? 0.5 : 1)
 // Nearest-neighbour upsample a depth plane cw×ch → fw×fh, the inverse of one
 // downsampleGray2x step (edge-preserving: keeps depth discontinuities crisp for the next
 // level's refinement to sharpen).
-function upsampleDepthNearest(depth, cw, ch, fw, fh) {
-  const out = new Float32Array(fw * fh)
+// `local`: the plane in the worker's wasm memory (wasmPlanes), outside the buffer pool.
+function upsampleDepthNearest(depth, cw, ch, fw, fh, local = false) {
+  const out = local ? localArray(Float32Array, fw * fh) : new Float32Array(fw * fh)
   const sx = halfScale(fw),
     sy = halfScale(fh)
   for (let v = 0; v < fh; v++) {
@@ -203,7 +205,16 @@ function tilingOf(settings, window, depthMin, depthMax) {
   const tilePx = numOpt(settings.tilePx, 0, { int: true, min: 0 })
   if (!(tilePx > 0)) return null
   const overlap = numOpt(settings.tileOverlap, DENSE_TUNING.depthTileOverlap, { int: true, min: 0 })
-  return { tilePx, overlap, margin: 4 * (window + 1) + 8, depthMin, depthMax }
+  // `local`: the whole-level planes tiles are written into go to the worker's wasm memory
+  // (settings.wasmPlanes, planDepthRun), outside the tab's buffer pool.
+  return {
+    tilePx,
+    overlap,
+    margin: 4 * (window + 1) + 8,
+    depthMin,
+    depthMax,
+    local: settings.wasmPlanes === true,
+  }
 }
 
 // One kernel call over level `L` ({ gray, w, h, K, srcs }), or, when `tiling` says the
@@ -231,9 +242,14 @@ async function kernelOnLevel(fn, L, kopts, tiling, { perTile = null, keep = null
     )
   const tiles = planDepthTiles(L.w, L.h, tiling.tilePx, tiling.overlap)
   const npix = L.w * L.h
-  const depth = new Float32Array(npix)
+  const [depth, cost] = tiling.local
+    ? localArrays([
+        [Float32Array, npix],
+        [Float32Array, npix],
+      ])
+    : [new Float32Array(npix), new Float32Array(npix)]
   // A pixel no tile computed reads as no depth at the highest cost (the kernels' range).
-  const cost = new Float32Array(npix).fill(2)
+  cost.fill(2)
   // The whole level's normals in 4 B a pixel (octahedral): at 12 B the plane of a map
   // large enough to need tiles would pass one buffer.
   let normals = null,
@@ -242,7 +258,7 @@ async function kernelOnLevel(fn, L, kopts, tiling, { perTile = null, keep = null
     pasteCore(depth, L.w, dm.depth, T)
     pasteCore(cost, L.w, dm.cost, T)
     if (dm.normals) {
-      normals ??= new Int16Array(2 * npix)
+      normals ??= tiling.local ? localArray(Int16Array, 2 * npix) : new Int16Array(2 * npix)
       pasteCore(normals, L.w, isOct(dm.normals) ? dm.normals : encodeOctNormals(dm.normals), T, 2)
     }
   }
@@ -423,7 +439,7 @@ export async function depthMapForImage(
       const camL = { R: ref.cam.R, t: ref.cam.t, K: L.K }
       seedDepth = seedDepthFromSparse(camL, seedPos, L.w, L.h).seedDepth
     } else {
-      seedDepth = upsampleDepthNearest(prevDepth, prevW, prevH, L.w, L.h)
+      seedDepth = upsampleDepthNearest(prevDepth, prevW, prevH, L.w, L.h, !!tiling?.local && levelTiled(L, tiling))
     }
     const levelIters = iterations + (levels.length - 1 - li) // coarsest gets the most
     const doneBefore = doneWeight
@@ -778,8 +794,16 @@ export function filterDepthMap(depth, w, h, opts = {}) {
 // The same filter in blocks of rows, awaiting `pause()` between them: the depth worker
 // runs it while the next map matches on the GPU, and a pause lets that map's next band be
 // submitted instead of leaving the GPU idle for the whole filter. Same output.
-export async function filterDepthMapChunked(depth, w, h, opts = {}, pause = async () => {}, rowsPerBlock = 64) {
-  const out = new Float32Array(depth.length)
+// `out`: where the filtered plane goes (a wasm-backed plane of the finished map), else new.
+export async function filterDepthMapChunked(
+  depth,
+  w,
+  h,
+  opts = {},
+  pause = async () => {},
+  rowsPerBlock = 64,
+  out = new Float32Array(depth.length),
+) {
   const o = filterOptions(opts)
   let removed = 0,
     smoothed = 0
@@ -820,15 +844,17 @@ export function holdToTextureLimit(maxDim, nativeLongSide, texLimit) {
 // when it fits, else the largest size below it that does, rather than refusing, as
 // fusion re-plans its step. Not the next preset down: on very large frames that halves
 // the size when a little less would have fitted. `sizes`: [{ width, height }] of each
-// image's working basis (native, or the film canonical frame). Returns { quality,
-// maxDim, proj, reduced } (`quality` as asked; `reduced` when the size was lowered) or
-// null when not even Low's size fits; `proj` is the chosen size's projection.
+// image's working basis (native, or the film canonical frame). `poolCap`: what of it may
+// sit in ArrayBuffers (with `wasmPlanes` the projection's `pool`, else all of it). Returns
+// { quality, maxDim, proj, reduced } (`quality` as asked; `reduced` when the size was
+// lowered) or null when not even Low's size fits; `proj` is the chosen size's projection.
 export const DEPTH_QUALITY_ORDER = ['ultra', 'high', 'medium', 'low']
 const FIT_STEP_PX = 50 // a lowered size is a multiple of this, so the log reads plainly
 export function fitDepthQuality({
   quality,
   sizes,
   budget,
+  poolCap = Infinity,
   backend = 'wasm',
   nSources = 6,
   streamMaps = true,
@@ -836,30 +862,43 @@ export function fitDepthQuality({
   full = false,
   tilePx = 0,
   tileOverlap = 0,
+  wasmPlanes = false,
 }) {
   const nativeLong = sizes.reduce((m, s) => Math.max(m, s.width || 0, s.height || 0), 0)
   const project = (maxDim) =>
-    projectDepthRun({ sizes, maxDim, backend, nSources, streamMaps, geomConsistency, full, tilePx, tileOverlap })
+    projectDepthRun({
+      sizes,
+      maxDim,
+      backend,
+      nSources,
+      streamMaps,
+      geomConsistency,
+      full,
+      tilePx,
+      tileOverlap,
+      wasmPlanes,
+    })
+  const fits = (p) => p.total <= budget && p.pool <= poolCap
   const asked = DEPTH_QUALITY_ORDER.includes(quality) ? quality : 'medium'
   const top = qualityToMaxDim(asked, nativeLong)
   const proj = project(top)
-  if (proj.total <= budget) return { quality: asked, maxDim: top, proj, reduced: false }
+  if (fits(proj)) return { quality: asked, maxDim: top, proj, reduced: false }
   const floor = Math.min(top, qualityToMaxDim('low', nativeLong))
-  if (project(floor).total > budget) return null
+  if (!fits(project(floor))) return null
   // The peak grows with the working size, so the largest size that fits is a bisection
   // between Low's size (fits) and the asked one (does not), in FIT_STEP_PX steps.
   let lo = Math.ceil(floor / FIT_STEP_PX)
   let hi = Math.ceil(top / FIT_STEP_PX) - 1
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2)
-    if (project(mid * FIT_STEP_PX).total <= budget) lo = mid
+    if (fits(project(mid * FIT_STEP_PX))) lo = mid
     else hi = mid - 1
   }
   // Low's own size may sit between two steps; when the step above it does not fit, it is
   // the answer.
   let maxDim = Math.max(floor, lo * FIT_STEP_PX)
   let fit = project(maxDim)
-  if (fit.total > budget) fit = project((maxDim = floor))
+  if (!fits(fit)) fit = project((maxDim = floor))
   return { quality: asked, maxDim, proj: fit, reduced: true }
 }
 
@@ -868,7 +907,18 @@ export function fitDepthQuality({
 // pass one buffer cannot be held at all: its total is Infinity. Whole, that is the
 // kernel's normals (12 B a pixel); tiled, the normals are octahedral (4 B) and the largest
 // planes are the depth, the cost and the photo's RGBA raster (4 B each).
-function projectDepthRun({ sizes, maxDim, backend, nSources, streamMaps, geomConsistency, full, tilePx, tileOverlap }) {
+function projectDepthRun({
+  sizes,
+  maxDim,
+  backend,
+  nSources,
+  streamMaps,
+  geomConsistency,
+  full,
+  tilePx,
+  tileOverlap,
+  wasmPlanes = false,
+}) {
   const pixels = sizes.map((s) => workingPixels(s.width, s.height, maxDim))
   const proj = projectDensePeakBytes({
     nImages: sizes.length,
@@ -884,10 +934,15 @@ function projectDepthRun({ sizes, maxDim, backend, nSources, streamMaps, geomCon
     geomCacheMaps: DENSE_TUNING.geomDepthCache,
     tilePx,
     tileOverlap,
+    wasmPlanes,
   })
-  if ((proj.tiles > 0 ? 4 : 12) * Math.max(0, ...pixels) > MAX_BUFFER_BYTES) proj.total = Infinity
+  if ((proj.tiles > 0 ? 4 : 12) * Math.max(0, ...pixels) > MAX_BUFFER_BYTES) proj.total = proj.pool = Infinity
   return proj
 }
+
+// May a run keep its planes in WebAssembly memory (wasmPlanes)? Its finished maps go to
+// the page in shared memory, so the page must be cross-origin isolated.
+export const depthWasmPlanesAvailable = () => bigArrayCaps().shared
 
 // The working size and tiling of a depth run. A map runs whole when it fits as it is: on
 // the GPU no larger than its texture side (`texLimit`), and within `budget`. Past either,
@@ -895,13 +950,21 @@ function projectDepthRun({ sizes, maxDim, backend, nSources, streamMaps, geomCon
 // larger size: tiles hold one tile on the GPU instead of the map, so a map past the
 // texture side or the GPU's share of the budget fits. `maxDim` set: that size, tiled when
 // it passes the texture side or only fits tiled; else the size for `quality`
-// (fitDepthQuality), tiled or not, whichever is larger. Returns { maxDim, tilePx (0 =
-// whole), proj, reduced } or null when not even Low's size fits.
+// (fitDepthQuality), tiled or not, whichever is larger.
+// `budget` is what the run may hold in ArrayBuffers (the tab's buffer share at most).
+// `ramBudget` (Settings ▸ Compute's whole limit) above it, with `wasmOk` (shared memory,
+// depthWasmPlanesAvailable) and streamed maps: when the plan in buffers does not reach the
+// size, a tiled plan with its planes in WebAssembly memory (`wasmPlanes`), outside the
+// pool, is tried within `ramBudget`, its buffers still within `budget`; it is taken when it
+// keeps a larger size. Returns { maxDim, tilePx (0 = whole), proj, reduced, wasmPlanes }
+// or null when not even Low's size fits.
 export function planDepthRun({
   quality,
   maxDim = null,
   sizes,
   budget,
+  ramBudget = 0,
+  wasmOk = false,
   backend = 'wasm',
   texLimit = null,
   nSources = 6,
@@ -915,35 +978,53 @@ export function planDepthRun({
   const base = { sizes, backend, nSources, streamMaps, geomConsistency, full }
   const tiling = { tilePx, tileOverlap }
   const overTex = (d) => backend === 'gpu' && texLimit > 0 && Math.min(d, nativeLong) > texLimit
+  const canWasm = wasmOk && streamMaps && tilePx > 0 && ramBudget > budget
+  const inWasm = (fit) => fit && { ...fit, tilePx, wasmPlanes: true }
   if (maxDim > 0) {
     const whole = projectDepthRun({ ...base, maxDim, tilePx: 0 })
     const tiled = projectDepthRun({ ...base, maxDim, ...tiling })
     const useTiles = overTex(maxDim) || (whole.total > budget && tiled.total < whole.total)
-    return { maxDim, tilePx: useTiles ? tilePx : 0, proj: useTiles ? tiled : whole, reduced: false }
+    const plain = { maxDim, tilePx: useTiles ? tilePx : 0, proj: useTiles ? tiled : whole, reduced: false }
+    if (canWasm && plain.proj.total > budget) {
+      const wasm = projectDepthRun({ ...base, maxDim, ...tiling, wasmPlanes: true })
+      if (wasm.total <= ramBudget && wasm.pool <= budget) return inWasm({ maxDim, proj: wasm, reduced: false })
+    }
+    return { ...plain, wasmPlanes: false }
   }
-  const whole = fitDepthQuality({ quality, budget, ...base })
-  if (whole && !whole.reduced && !overTex(whole.maxDim)) return { ...whole, tilePx: 0 }
-  const tiled = fitDepthQuality({ quality, budget, ...base, ...tiling })
-  if (tiled && (!whole || overTex(whole.maxDim) || tiled.maxDim > whole.maxDim)) return { ...tiled, tilePx }
-  return whole ? { ...whole, tilePx: 0 } : null
+  const plainPlan = () => {
+    const whole = fitDepthQuality({ quality, budget, ...base })
+    if (whole && !whole.reduced && !overTex(whole.maxDim)) return { ...whole, tilePx: 0 }
+    const tiled = fitDepthQuality({ quality, budget, ...base, ...tiling })
+    if (tiled && (!whole || overTex(whole.maxDim) || tiled.maxDim > whole.maxDim)) return { ...tiled, tilePx }
+    return whole ? { ...whole, tilePx: 0 } : null
+  }
+  const plain = plainPlan()
+  if (!canWasm || (plain && !plain.reduced)) return plain && { ...plain, wasmPlanes: false }
+  const wasm = fitDepthQuality({ quality, budget: ramBudget, poolCap: budget, ...base, ...tiling, wasmPlanes: true })
+  if (wasm && (!plain || wasm.maxDim > plain.maxDim)) return inWasm(wasm)
+  return plain && { ...plain, wasmPlanes: false }
 }
 
 // The log's warning when the fit lowered the working size (planDepthRun `reduced`):
 // `asked` px for `quality` would need `need` bytes (Infinity: a plane past one browser
-// buffer), the run works at `maxDim` px projected at `fitBytes` within `budget`. Raising
-// the budget is advised only below the tab's buffer share (MAX_BUDGET_BYTES), which a
-// depth run never passes.
-export function depthStepDownText({ quality, asked, need, budget, maxDim, fitBytes }) {
-  const atShare = budget >= MAX_BUDGET_BYTES
+// buffer), the run works at `maxDim` px projected at `fitBytes` within `budget`.
+// `inBuffers`: `budget` is what the run may hold in ArrayBuffers (else the whole memory
+// limit, a run with wasmPlanes). Raising the budget is advised where it helps (`canRaise`;
+// by default below the tab's buffer share, MAX_BUDGET_BYTES, which buffers never pass).
+export function depthStepDownText({ quality, asked, need, budget, maxDim, fitBytes, inBuffers = true, canRaise }) {
+  const atShare = inBuffers && budget >= MAX_BUDGET_BYTES
+  const raise = canRaise ?? !atShare
   return (
     `Quality '${quality}' at ${asked.toLocaleString('en')} px ` +
     (Number.isFinite(need)
-      ? `would need ≈ ${formatBytes(need)} against the ${formatBytes(budget)} budget`
+      ? `would need ≈ ${formatBytes(need)} against the ${formatBytes(budget)} ${inBuffers ? 'budget' : 'memory limit'}`
       : `would hold a plane larger than one browser buffer (${formatBytes(MAX_BUFFER_BYTES)})`) +
     ` — working at ${maxDim.toLocaleString('en')} px, the largest size that fits ` +
-    (atShare ? `the ${formatBytes(budget)} of buffers a browser tab may hold` : `the ${formatBytes(budget)} budget`) +
+    (atShare
+      ? `the ${formatBytes(budget)} of buffers a browser tab may hold`
+      : `the ${formatBytes(budget)} ${inBuffers ? 'budget' : 'memory limit'}`) +
     ` (≈ ${formatBytes(fitBytes)}).` +
-    (atShare ? '' : ' Raise the memory budget (Settings ▸ Compute) for a larger size.')
+    (raise ? ' Raise the memory budget (Settings ▸ Compute) for a larger size.' : '')
   )
 }
 

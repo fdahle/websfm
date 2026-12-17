@@ -132,6 +132,9 @@ export function makeDenseOps({ rasterize }) {
     // Tiles (core/dense/depthMap.js planDepthRun, set by the store): a map past the GPU's
     // texture side or its share of the budget runs tile by tile.
     const tilePx = Number.isInteger(settings.tilePx) && settings.tilePx > 0 ? settings.tilePx : 0
+    // A map past the tab's buffer share (planDepthRun): its tiled planes in this worker's
+    // wasm memory and its finished planes in shared memory, outside the pool.
+    const wasmPlanes = settings.wasmPlanes === true && tilePx > 0 && streamMaps
 
     const t0 = performance.now()
     const share = input.refs
@@ -180,6 +183,8 @@ export function makeDenseOps({ rasterize }) {
     // tab mid-run (Safari can't be observed or intercepted). Working dims from each
     // image's own size (maxDim² when unknown); source count uses maxSources.
     const budget = settings.memBudgetBytes > 0 ? settings.memBudgetBytes : DEFAULT_BUDGET_BYTES
+    // With wasm planes the whole run is held to the RAM limit and its buffers to `budget`.
+    const ramBudget = wasmPlanes && settings.ramBudgetBytes > budget ? settings.ramBudgetBytes : budget
     // A fisheye's widened canvas (undistortRaster) at the photo's working scale.
     const workPixels = order
       .map((i) => images[i])
@@ -205,24 +210,33 @@ export function makeDenseOps({ rasterize }) {
       geomCacheMaps: DENSE_TUNING.geomDepthCache,
       tilePx: tilePx,
       tileOverlap: DENSE_TUNING.depthTileOverlap,
+      wasmPlanes,
     })
+    const over = proj.total > ramBudget || proj.pool > budget
     emit('log', [
       `Projected peak memory ≈ ${formatBytes(proj.total)} ` +
         `(store ${formatBytes(proj.store)} + raster ${formatBytes(proj.raster)}` +
         `${proj.gpu ? ` + GPU ${formatBytes(proj.gpu)}` : ''}${proj.filter ? ` + filter masks ${formatBytes(proj.filter)}` : ''}` +
         `${proj.method ? ` + Full method ${formatBytes(proj.method)}` : ''}` +
-        `${proj.tiles ? ` + tiled planes ${formatBytes(proj.tiles)}` : ''}) vs budget ${formatBytes(budget)}`,
-      proj.total > budget ? 'error' : 'info',
+        `${proj.tiles ? ` + tiled planes ${formatBytes(proj.tiles)}` : ''}` +
+        `${proj.wasm ? ` + planes being copied ${formatBytes(proj.wasm)}` : ''}) ` +
+        (wasmPlanes
+          ? `vs the ${formatBytes(ramBudget)} memory limit, ${formatBytes(proj.pool)} of it in buffers vs ${formatBytes(budget)}`
+          : `vs budget ${formatBytes(budget)}`),
+      over ? 'error' : 'info',
       'Dense',
     ])
-    if (proj.total > budget) {
+    if (over) {
       emit('log', [
         'Aborting before start — projected memory exceeds the budget. ' +
           'Choose a lower Quality (e.g. Medium) or raise the memory budget (Settings ▸ Compute), then run again.',
         'error',
         'Dense',
       ])
-      throw new Error(`dense pre-flight: projected ${formatBytes(proj.total)} exceeds budget ${formatBytes(budget)}`)
+      throw new Error(
+        `dense pre-flight: projected ${formatBytes(proj.total)} (${formatBytes(proj.pool)} in buffers) exceeds ` +
+          `budget ${formatBytes(ramBudget)} (${formatBytes(budget)} in buffers)`,
+      )
     }
 
     // Precompute each image's source views once (also drives the raster refcounts),
@@ -396,6 +410,7 @@ export function makeDenseOps({ rasterize }) {
           priorMaxCost: settings.priorMaxCost,
           priorIterations: settings.priorIterations,
           tilePx,
+          wasmPlanes,
         })
         const { dm, imgMs } = await depthMapOnBackend(bk, {
           k,
@@ -438,7 +453,7 @@ export function makeDenseOps({ rasterize }) {
           const { map, planes, cs } = await finishDepthMap(
             dm,
             { img, rRef, refMask, ref, srcUuids, imgBestK, imgMs },
-            { speckleFilter, filterRadius, filterRelTol, emit, yieldNow },
+            { speckleFilter, filterRadius, filterRelTol, emit, yieldNow, wasmPlanes },
           )
           perImage.push({
             ms: imgMs,

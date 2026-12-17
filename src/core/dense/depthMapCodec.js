@@ -17,7 +17,7 @@
 //                            produced none — do NOT heal.
 //   rgb     Uint8    3·W·H   working-resolution colour (ortho reads it)
 
-import { viewAs } from '../bigArray.js'
+import { isSharedArray, viewAs } from '../bigArray.js'
 import { isOct } from './octNormals.js'
 
 export const DEPTH_BIN_KEYS = ['depth', 'cost', 'nrm', 'rgb']
@@ -25,8 +25,12 @@ export const DEPTH_BIN_KEYS = ['depth', 'cost', 'nrm', 'rgb']
 // Hand back a typed array's bytes as a standalone ArrayBuffer. Planes arriving
 // from the worker own their buffers, but a view onto a larger buffer would
 // otherwise silently persist its neighbours' bytes too.
+// A plane to write: its ArrayBuffer, or a copy of its part of one; a plane in shared
+// memory (a run with wasm planes, core/bigArray.js) as the view itself, which the file
+// writer takes in chunks (its buffer is the whole shared group, and a slice would copy it).
 function bufferOf(ta) {
   if (!ta) return null
+  if (isSharedArray(ta)) return ta
   return ta.byteOffset === 0 && ta.byteLength === ta.buffer.byteLength
     ? ta.buffer
     : ta.buffer.slice(ta.byteOffset, ta.byteOffset + ta.byteLength)
