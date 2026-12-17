@@ -247,6 +247,7 @@ export default {
       'Objekt behalten auf {masked, plural, one {# Foto} other {# Fotos}}' +
       '{skipped, plural, =0 {} other {, # ohne gefundenes Objekt (siehe Protokoll)}}' +
       '{unplaced, plural, =0 {} other {, # ohne das Objekt im Bild}}' +
+      '{unposed, plural, =0 {} other {, # nicht im Sparse-Modell}}' +
       '{failed, plural, =0 {} other {, # fehlgeschlagen (siehe Protokoll)}}',
     objectNoPoint: 'Objekt: die Kameras blicken auf kein einzelnes Objekt, nichts maskiert',
     unsized: '{n, plural, one {# Foto} other {# Fotos}} unbekannter Größe übersprungen',

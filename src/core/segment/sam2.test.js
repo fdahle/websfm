@@ -3,6 +3,7 @@ import {
   imageToInputTensor,
   pointsToModelSpace,
   bestMaskIndex,
+  largestMaskIndex,
   logitsToBinaryMask,
   findInput,
   SAM2_INPUT_SIZE,
@@ -97,6 +98,23 @@ describe('pointsToModelSpace', () => {
   it('uses SAM2_INPUT_SIZE by default', () => {
     const { coords } = pointsToModelSpace([{ x: 5, y: 5 }], 10, 10)
     expect(coords[0]).toBeCloseTo((5 * SAM2_INPUT_SIZE) / 10, 4)
+  })
+})
+
+// Three candidates of 10 logits each, the way the decoder stacks them: `on[i]` of
+// candidate i positive.
+const stack = (on) =>
+  Float32Array.from({ length: on.length * 10 }, (_, p) => (p % 10 < on[Math.floor(p / 10)] ? 1 : -1))
+describe('largestMaskIndex', () => {
+  it('takes the largest candidate, whatever the model scored highest', () => {
+    // A wing (2), the body (3) and the whole statue (6): the model is surest of the body.
+    expect(largestMaskIndex(stack([2, 3, 6]), 3, 10, [0.84, 0.88, 0.36])).toBe(2)
+  })
+  it('passes over a candidate that covers more than maxShare of the frame', () => {
+    expect(largestMaskIndex(stack([2, 10, 6]), 3, 10, [0.5, 0.9, 0.4], 0.95)).toBe(2)
+  })
+  it('falls back to the highest score when every candidate is too large', () => {
+    expect(largestMaskIndex(stack([10, 10, 10]), 3, 10, [0.2, 0.7, 0.5], 0.5)).toBe(1)
   })
 })
 

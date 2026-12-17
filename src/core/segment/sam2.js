@@ -114,6 +114,27 @@ export function bestMaskIndex(iou, count) {
 }
 
 /**
+ * Index of the largest mask among `count` candidates (planes of `plane` logits each in
+ * `data`) that covers at most `maxShare` of the frame; the highest-IoU one when none
+ * does. One prompt point gives three candidates, a part of a part, a part and the whole
+ * (SAM's ambiguity-aware output): Masks ▸ Object wants the whole, which the model often
+ * scores lower than a part.
+ */
+export function largestMaskIndex(data, count, plane, iou, maxShare = 1) {
+  let best = -1,
+    bestN = -1
+  for (let i = 0; i < count; i++) {
+    let n = 0
+    for (let p = i * plane, end = p + plane; p < end; p++) if (data[p] > 0) n++
+    if (n <= maxShare * plane && n > bestN) {
+      bestN = n
+      best = i
+    }
+  }
+  return best >= 0 ? best : bestMaskIndex(iou, count)
+}
+
+/**
  * One mask's low-res logits (mw×mh) → a binary 0/1 Uint8Array(w·h) at the
  * original image resolution: bilinear-upsample the logits, threshold at
  * `threshold` (SAM's mask logits cross 0 at the boundary). 1 = inside segment.
@@ -234,9 +255,12 @@ export async function encode(rgba, w, h, opts = {}) {
  * Run the decoder for one set of prompt points against cached encoder embeddings.
  * `points` = [{ x, y, positive }] in ORIGINAL image pixels. Returns a binary
  * Uint8Array(w·h) (1 = inside the segmented region) + the chosen IoU.
+ * `opts.pick`: which candidate — 'iou' (default: the one the model is surest of, a
+ * click in Smart Select) or 'largest' (the whole object; at most `opts.maxShare` of the
+ * frame, largestMaskIndex).
  */
 export async function decode(embeddings, points, w, h, opts = {}) {
-  const { decoderModel = defaultDecoderUrl(), backend: backendOverride, sessionOpts, onLog } = opts
+  const { decoderModel = defaultDecoderUrl(), backend: backendOverride, sessionOpts, onLog, pick, maxShare } = opts
   // Decoder defaults to CPU WASM, NOT resolveBackend(): ORT's WebGPU EP crashes
   // when the decoder is re-run with a changing point count (the per-click case) —
   // `getBindGroupLayout` of undefined / wasm OOB as its kernel-artifact cache
@@ -286,8 +310,9 @@ export async function decode(embeddings, points, w, h, opts = {}) {
   if (!maskT) throw new Error(`SAM2 decoder: no mask output among [${session.outputNames.join(', ')}]`)
 
   const [, m, mh, mw] = maskT.dims // [1, M, H, W]
-  const idx = bestMaskIndex(iouT?.data, m)
   const plane = mh * mw
+  const idx =
+    pick === 'largest' ? largestMaskIndex(maskT.data, m, plane, iouT?.data, maxShare) : bestMaskIndex(iouT?.data, m)
   // Return the raw low-res logits (a transferable copy), NOT a pre-thresholded
   // mask: the caller upsamples them to whatever resolution it wants. Thresholding
   // here would bake in the low-res grid, so a native-resolution commit

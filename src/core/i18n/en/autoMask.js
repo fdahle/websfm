@@ -246,6 +246,7 @@ export default {
       'Object kept on {masked, plural, one {# photo} other {# photos}}' +
       '{skipped, plural, =0 {} other {, # without an object found (see the log)}}' +
       '{unplaced, plural, =0 {} other {, # without the object in view}}' +
+      '{unposed, plural, =0 {} other {, # not in the sparse model}}' +
       '{failed, plural, =0 {} other {, # failed (see the log)}}',
     objectNoPoint: 'Object: the cameras look at no one object, nothing masked',
     unsized: '{n, plural, one {# photo} other {# photos}} of unknown size skipped',

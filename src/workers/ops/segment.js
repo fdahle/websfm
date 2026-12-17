@@ -45,11 +45,13 @@ export function makeSegmentOps({ rasterize }) {
     if (!entry) throw new Error(`SAM2: no cached embedding for ${uuid} — run segmentEncode first`)
     remember(uuid, entry) // touch LRU
     const onLog = emit ? (msg) => emit('log', [msg]) : undefined
-    const { backend, sessionOpts } = options
+    const { backend, sessionOpts, pick, maxShare } = options
     const { logits, mw, mh, iou, ms } = await decode(entry.embeddings, points, entry.w, entry.h, {
       onLog,
       backend,
       sessionOpts,
+      pick,
+      maxShare,
     })
     return {
       result: { uuid, width: entry.w, height: entry.h, mw, mh, logits, iou, ms },

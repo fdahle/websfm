@@ -11,6 +11,7 @@ import { logitsToBinaryMask } from '../core/segment/sam2.js'
 import { backgroundMask, convergencePoint, promptIn } from '../core/objectMask.js'
 import { makeCanonicalToScan, makeFrameModelResolver } from '../core/sfm/displayFrame.js'
 import { pluralize } from '../core/textFormat.js'
+import { OBJECT_MASK_TUNING } from '../core/tuning.js'
 
 /** The segmentation model Masks ▸ Object runs (the one Smart Select runs). */
 export const OBJECT_MODEL_IDS = ['sam2_encoder', 'sam2_decoder']
@@ -20,7 +21,9 @@ const fmt = (v) => v.toLocaleString('en', { maximumFractionDigits: 2 })
 
 // Masks ▸ Object (useAutoMaskRun.js): on each photo the segmentation model is prompted
 // with one point on the object (core/objectMask.js), and everything outside the segment
-// it returns, grown by the margin, is masked. One photo at a time, on one worker: the
+// it returns, grown by the margin, is masked. Of the model's three candidates for the
+// point (a part of a part, a part, the whole) it takes the largest that can still be an
+// object: the most confident is often a part (one wing of a statue). One photo at a time, on one worker: the
 // model's session is loaded on worker 0 alone (computeClient segmentEncode), as for
 // Smart Select, and a second copy per worker would cost its memory again on each.
 // A photo whose segment is too small or too large to be the object is left as it was.
@@ -62,7 +65,7 @@ export function useObjectMask() {
    * Mask all but the object on `images` (image records of known size). `mode`: 'centre'
    * | 'model'. `margin`: px of the photo kept around the object. `existing`: 'merge' |
    * 'replace'. `onProgress(done, total)`: after each photo.
-   * → `{ masked, skipped, unplaced, failed }`, `{ cancelled }`, or `{ noPoint }` when
+   * → `{ masked, skipped, unplaced, unposed, failed }`, `{ cancelled }`, or `{ noPoint }` when
    * the model's cameras look at no one point.
    */
   async function maskObject(
@@ -84,6 +87,7 @@ export function useObjectMask() {
       masked = 0,
       skipped = 0,
       unplaced = 0,
+      unposed = 0,
       failed = 0
     try {
       log(
@@ -100,7 +104,8 @@ export function useObjectMask() {
         try {
           const at = prompt(img)
           if (at.reason) {
-            unplaced++
+            if (at.reason === 'unposed') unposed++
+            else unplaced++
             const why = {
               unposed: 'it has no camera in the sparse model',
               behind: 'the object is behind its camera',
@@ -112,9 +117,11 @@ export function useObjectMask() {
             const enc = await segmentEncode(img.uuid, computeSourceOf(img))
             if (cancelled) break
             const sx = enc.width / img.meta.width
-            const res = await segmentDecode(img.uuid, [
-              { x: at.x * sx, y: (at.y * enc.height) / img.meta.height, positive: true },
-            ])
+            const res = await segmentDecode(
+              img.uuid,
+              [{ x: at.x * sx, y: (at.y * enc.height) / img.meta.height, positive: true }],
+              { pick: 'largest', maxShare: OBJECT_MASK_TUNING.maxShare },
+            )
             segmentForget(img.uuid)
             if (cancelled) break
             const seg = logitsToBinaryMask(res.logits, res.mw, res.mh, enc.width, enc.height)
@@ -154,11 +161,12 @@ export function useObjectMask() {
         `Masks ▸ Object: ${pluralize(masked, 'photo')} masked` +
           (skipped ? `, ${skipped} skipped (no object found)` : '') +
           (unplaced ? `, ${unplaced} without the object in view` : '') +
+          (unposed ? `, ${unposed} not in the sparse model` : '') +
           (failed ? `, ${failed} failed` : ''),
-        skipped || failed || unplaced ? 'warn' : 'info',
+        skipped || failed || unplaced || unposed ? 'warn' : 'info',
         'Images',
       )
-      return { masked, skipped, unplaced, failed }
+      return { masked, skipped, unplaced, unposed, failed }
     } finally {
       busy.value = false
     }
