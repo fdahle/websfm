@@ -56,6 +56,9 @@ import { RESEAU_DEFAULTS, PANORAMIC_DEFAULTS, COREG_DEFAULTS } from '/src/core/d
 import { useDemCoregistration } from '/src/composables/useDemCoregistration.js'
 import { useProjectMerge } from '/src/composables/useProjectMerge.js'
 import { buildBorderMask } from '/src/utils/maskCanvas.js'
+import { AUTO_MASK_DEFAULTS } from '/src/core/defaults.user.js'
+import { useAutoMaskRun } from '/src/composables/useAutoMaskRun.js'
+import { OBJECT_MODEL_IDS } from '/src/composables/useObjectMask.js'
 import { overlapVisibility, chooseOverlapSubset } from '/src/core/sfm/reduceOverlap.js'
 import { FIDUCIAL_SPOT_DEFAULTS, VIDEO_IMPORT_DEFAULTS } from '/src/core/defaults.user.js'
 import { analysisTimes, intervalTimes, selectKeyframes } from '/src/core/io/videoFrames.js'
@@ -1717,6 +1720,41 @@ window.bench = {
         p95Um: v.p95Um,
         failed: v.failed,
       })
+    }
+    return out
+  },
+  // Masks ▸ Rules on every photo (`automask` stage), as the dialog's Run does: the keys
+  // of AUTO_MASK_DEFAULTS (`object: 'model'`, `objectMargin`, `edges` …; `existing`
+  // defaults to replace). The segmentation model goes into the cache as the consent
+  // would put it there. → { settings, masked: photos with a mask, seconds }
+  async autoMask(opts = {}) {
+    const req = { ...AUTO_MASK_DEFAULTS, existing: 'replace', ...opts }
+    const b = req.border
+    req.sides ??= { top: b, right: b, bottom: b, left: b }
+    if (req.object === 'centre' || req.object === 'model') await provideModels(OBJECT_MODEL_IDS)
+    const progress = { open() {}, report() {}, close: async () => {}, aborted: { value: false } }
+    const t0 = performance.now()
+    await useAutoMaskRun(progress).runAutoMask({ ...req, imageIds: images.images.map((i) => i.id) })
+    await flushPersistence()
+    return {
+      settings: opts,
+      masked: images.images.filter((i) => i.mask).length,
+      seconds: (performance.now() - t0) / 1000,
+    }
+  },
+  // Each photo's mask as a PNG (config `exportMasks`): [{ name, b64 }], null for none.
+  async maskPngs() {
+    const out = []
+    for (const img of images.images) {
+      const blob = img.mask?.blob
+      if (!blob) {
+        out.push({ name: img.name, b64: null })
+        continue
+      }
+      const u8 = new Uint8Array(await blob.arrayBuffer())
+      let s = ''
+      for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000))
+      out.push({ name: img.name, b64: btoa(s) })
     }
     return out
   },

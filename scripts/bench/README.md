@@ -181,6 +181,12 @@ Booleans go in a config file: on the command line `--gpu false` is the string "f
   prints what the page holds per item (keypoints, match tuples, clouds, depth maps) and
   its memory: the **V8 heap** and the ArrayBuffers apart (DevTools `Runtime.getHeapUsage`),
   plus `performance.memory`, which counts both together.
+- `automask`: Masks ▸ Rules on every photo, as the dialog's Run does. Config `automask` =
+  the keys of `AUTO_MASK_DEFAULTS` (`{ "object": "model" }` keeps only the object the sparse
+  model's cameras look at; `existing` defaults to `replace`); the segmentation model is
+  cached as the consent would. `exportMasks: true` writes each photo's mask to
+  `<out>.masks/<photo>.png`. Depth maps use the masks, so `…,dense,automask,depth:masked,
+  dense:masked` compares one sparse model's clouds without and with them.
 - `gcpz`: GCP ▸ Fill Z (overwrite) and Check Z against the imported reference DEM
   (after an `importraster:<tag>` stage); the summary gives the fill counts and Check Z's
   mean / RMS / median / max |Δ|.

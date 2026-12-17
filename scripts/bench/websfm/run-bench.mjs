@@ -666,6 +666,7 @@ try {
     meshtools: 'meshTools',
     cloudtools: 'cloudTools',
     streamedtools: 'streamedTools',
+    automask: 'autoMask',
     reseau: 'reseau',
     reseauhalves: 'reseauHalves',
     panosplit: 'panoramicSplit',
@@ -849,6 +850,20 @@ try {
     await writeFile(`${outPrefix}.json`, JSON.stringify(result, null, 2))
   }
   // After the ortho stage, write its PNG to <out>.ortho.png (side-by-sides, plan O0).
+  // `exportMasks: true`: after an `automask` stage, each photo's mask as
+  // <out>.masks/<photo>.png (opaque = masked), for a look beside the photos.
+  const exportMasks = async (tag) => {
+    const dir = `${outPrefix}${tag ? `.${tag}` : ''}.masks`
+    await mkdir(dir, { recursive: true })
+    const list = await page.evaluate(() => window.bench.maskPngs())
+    let n = 0
+    for (const { name, b64 } of list) {
+      if (!b64) continue
+      await writeFile(`${dir}/${name.replace(/\.[^.]+$/, '')}.png`, Buffer.from(b64, 'base64'))
+      n++
+    }
+    console.log(`== exportMasks: ${n} of ${list.length} photos have a mask → ${dir}`)
+  }
   const exportOrtho = async (tag) => {
     const size = await page.evaluate(() => window.bench.orthoPngSize())
     if (!size) {
@@ -1330,6 +1345,7 @@ try {
         await exportCloudProject(stage === 'recon' ? 'sparse' : 'dense', tag)
       if (stage === 'dense' && lidarCfg) await denseLidarCheck(entry)
       if (stage === 'ortho') await exportOrtho(tag)
+      if (stage === 'automask' && cfg.exportMasks) await exportMasks(tag)
       if ((stage === 'reseau' || stage === 'reseauhalves') && cfg.reseauTruth) {
         // A synthetic block (synth_sat.py): each image's fit against the film truth.
         const { reseauTruthCheck } = await import('../synth/reseau-truth.mjs')
