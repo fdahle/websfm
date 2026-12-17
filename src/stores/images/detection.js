@@ -19,6 +19,7 @@ import { useMatchesStore } from '../useMatchesStore.js'
 import { detectionConcurrency } from '../../core/features/detectConcurrency.js'
 import { siftNeedsTiles } from '../../core/features/detectPlan.js'
 import { pluralize } from '../../core/textFormat.js'
+import { DEFAULT_BUDGET_BYTES } from '../../core/dense/memBudget.js'
 
 // Feature detection on the image records, split out of useImagesStore: one image
 // or the batch (SIFT or a learned detector, in the workers), an external feature
@@ -359,6 +360,20 @@ export function createDetection({
       'info',
       'Detection',
     )
+    // Firefox and Safari report no memory size, so the limit is the safe starting value,
+    // and on large photos that alone can leave most workers idle: say how to raise it.
+    const memoryUnknown =
+      !(Number(globalThis.navigator?.deviceMemory) > 0) && !globalThis.performance?.memory?.jsHeapSizeLimit
+    if (memoryUnknown && settings.memBudgetBytes === DEFAULT_BUDGET_BYTES && concurrency < Math.min(POOL_SIZE, total)) {
+      log(
+        `${pluralize(concurrency, 'photo')} at a time, though ${POOL_SIZE.toLocaleString('en')} workers are free: this ` +
+          `browser does not report the computer's memory, so the memory safety limit is its starting value of ` +
+          `${(DEFAULT_BUDGET_BYTES / 1024 ** 3).toFixed(1)} GB. Raise it in Settings ▸ Compute if this computer has more ` +
+          'memory free, and detection runs more photos at once',
+        'warn',
+        'Detection',
+      )
+    }
     const tiled = pending.filter((img) => siftNeedsTiles(img.meta?.width, img.meta?.height, settings)).length
     if (tiled) {
       log(
