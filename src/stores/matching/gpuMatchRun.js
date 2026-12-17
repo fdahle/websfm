@@ -1,4 +1,5 @@
 import { nounFor, pluralize } from '../../core/textFormat.js'
+import { compareMatchSets } from '../../core/features/nnSelect.js'
 // Per-run router for brute-force descriptor matching on WebGPU, with the WASM
 // matcher as the fallback. Owned by `useMatchesStore.matchAll`; one instance per
 // run, created only when the user enabled the GPU (Settings ▸ Compute) and the
@@ -6,10 +7,12 @@ import { nounFor, pluralize } from '../../core/textFormat.js'
 //
 // Three rules, all logged:
 //   • VALIDATE FIRST. The run's first full match — and, separately, its first
-//     subset-gate match — runs on both backends (worker side, `matchGpu` with
-//     `validate`) and logs the agreement. Every other pair of that kind waits for
-//     the verdict; a failed check moves the REST OF THE RUN to WASM, and the
-//     failing pair itself is answered from the WASM result.
+//     subset-gate match — runs on both backends, the WASM half on another worker of
+//     the pool at the same time as the GPU call, and logs the agreement. The pairs
+//     after it go on matching on the GPU meanwhile, but no GPU answer of that kind is
+//     used before the verdict: a failed check answers them, and the REST OF THE RUN,
+//     on WASM, and the failing pair itself from the WASM result. (Waiting for the
+//     check before matching on held every run's GPU for a full WASM match, ~4 s.)
 //   • PER-PAIR FALLBACK. Any GPU error answers that pair on WASM; the first error is
 //     logged, later ones are counted into the end-of-run summary. A CANCELLED run is
 //     the exception: Cancel hard-terminates the pool, so every in-flight GPU call
@@ -38,7 +41,7 @@ function describeValidation(kind, v) {
     `GPU validate (${kind === 'gate' ? 'subset-gate' : 'full'} match, ${v.nA}×${v.nB} kp): ` +
     `WASM ${v.nCpu} / GPU ${v.nGpu} matches, ${v.common} shared (${pct}% of the larger set; ` +
     `≥99% and count within ±${v.countSlack} required) — ${v.pass ? 'PASS' : 'FAIL'}; ` +
-    `GPU ${v.gpuMs.toFixed(1)} ms vs WASM ${v.cpuMs.toFixed(0)} ms`
+    `GPU ${Number(v.gpuMs ?? 0).toFixed(1)} ms vs WASM ${Number(v.cpuMs ?? 0).toFixed(0)} ms`
   )
 }
 
@@ -108,6 +111,21 @@ export async function createGpuMatchRun({
   // WASM 63 / GPU 0 on Casa Grande's.
   const conclusive = (v) => v.pass || Math.max(v.nCpu ?? 0, v.nGpu ?? 0) >= MIN_VALIDATE_MATCHES
   const validated = { full: false, gate: false }
+  // Whether its kind passed (a conclusive check that agreed).
+  const passed = { full: false, gate: false }
+
+  // The check's WASM half, on a pool worker beside the GPU call (cpuMatch keeps off the
+  // GPU worker), so the GPU goes on matching the pairs after it meanwhile. Timed, and it
+  // never rejects: a failure comes back as { error }, for the validator to raise.
+  const startCheck = (descA, descB, o) => {
+    const t0 = performance.now()
+    return Promise.resolve()
+      .then(() => client.cpuMatch(descA, descB, o))
+      .then(
+        (res) => ({ res, ms: performance.now() - t0 }),
+        (error) => ({ error }),
+      )
+  }
 
   async function match(
     descA,
@@ -115,83 +133,112 @@ export async function createGpuMatchRun({
     { idA = null, idB = null, dim, ratioThreshold, crossCheck, kind = 'full' },
     hooks,
   ) {
+    const o = { dim, ratioThreshold, crossCheck }
     const cpu = () => {
       checkCancel()
-      return client.cpuMatch(descA, descB, { dim, ratioThreshold, crossCheck }, hooks)
+      return client.cpuMatch(descA, descB, o, hooks)
     }
     checkCancel()
-    let validator = false
+    if (disabledReason) return await cpu()
+    // The validator of its kind: the first pair, or a later one when a check was
+    // inconclusive. Its WASM match starts at once, beside its GPU call.
+    let check = null
     let release = null
-    for (;;) {
-      if (validated[kind] || disabledReason) break
-      if (!gates[kind]) {
-        validator = true
-        gates[kind] = new Promise((resolve) => {
-          release = resolve
-        })
-        break
-      }
-      await gates[kind]
-      checkCancel()
+    const claim = () => {
+      gates[kind] = new Promise((resolve) => {
+        release = resolve
+      })
+      check = startCheck(descA, descB, o)
     }
+    if (!validated[kind] && !gates[kind]) claim()
     try {
-      if (disabledReason) return await cpu()
-      const base = { runId, idA, idB, dim, ratioThreshold, crossCheck, validate: validator }
-      const needsBuf = (id) => validator || id == null || !sent.has(id)
-      let res = await client.gpuMatch(
-        {
-          ...base,
-          descA: needsBuf(idA) ? descA : null,
-          descB: needsBuf(idB) ? descB : null,
-        },
-        hooks,
-      )
-      if (res?.needs) {
-        resends++
-        res = await client.gpuMatch({ ...base, descA, descB }, hooks)
-        if (res?.needs) throw new Error(`descriptor cache miss after resend (${res.needs.join(', ')})`)
-      }
-      if (idA != null) sent.add(idA)
-      if (idB != null) sent.add(idB)
-      if (validator && res.validation) {
-        validation[kind] = res.validation
-        if (!conclusive(res.validation)) {
-          log(
-            `${describeValidation(kind, res.validation)} — inconclusive (fewer than ${MIN_VALIDATE_MATCHES} matches), ` +
-              'validating on the next pair',
-            'info',
-          )
-          gates[kind] = null // the next caller (or a waiter) becomes the validator
-        } else {
-          validated[kind] = true
-          log(describeValidation(kind, res.validation), res.validation.pass ? 'info' : 'error')
-          if (!res.validation.pass)
-            disable(`GPU/WASM disagreement on the first ${kind === 'gate' ? 'subset-gate' : 'full'} match`)
-        }
-      } else if (validator) {
-        validated[kind] = true
-      }
-      if (res.backend !== 'wasm') counts[kind]++
-      errorsInARow = 0
-      return res
-    } catch (err) {
-      checkCancel()
-      fallbacks++
-      errorsInARow++
-      const msg = err?.message ?? String(err)
-      if (!firstError) {
-        firstError = msg
-        log(
-          `GPU matching failed on a pair: ${msg}; the pair is matched on the CPU (WASM), later failures are counted, not logged`,
-          'warn',
+      let res
+      try {
+        const base = { runId, idA, idB, dim, ratioThreshold, crossCheck }
+        const needsBuf = (id) => id == null || !sent.has(id)
+        res = await client.gpuMatch(
+          {
+            ...base,
+            descA: needsBuf(idA) ? descA : null,
+            descB: needsBuf(idB) ? descB : null,
+          },
+          hooks,
         )
+        if (res?.needs) {
+          resends++
+          res = await client.gpuMatch({ ...base, descA, descB }, hooks)
+          if (res?.needs) throw new Error(`descriptor cache miss after resend (${res.needs.join(', ')})`)
+        }
+        if (idA != null) sent.add(idA)
+        if (idB != null) sent.add(idB)
+        errorsInARow = 0
+      } catch (err) {
+        checkCancel()
+        fallbacks++
+        errorsInARow++
+        const msg = err?.message ?? String(err)
+        if (!firstError) {
+          firstError = msg
+          log(
+            `GPU matching failed on a pair: ${msg}; the pair is matched on the CPU (WASM), later failures are counted, not logged`,
+            'warn',
+          )
+        }
+        if (check) disable(`GPU failed on its first ${kind === 'gate' ? 'subset-gate' : 'full'} match`)
+        // A lost device fails every later call too: after a few in a row, stop trying it
+        // for this run rather than paying a failed GPU call before each pair's WASM match.
+        else if (errorsInARow >= GPU_ERRORS_TO_DISABLE)
+          disable(`${errorsInARow} GPU errors in a row (the device may have been lost; last: ${msg})`)
+        const checked = check ? await check : null
+        checkCancel()
+        return checked?.res ?? (await cpu())
       }
-      if (validator) disable(`GPU failed on its first ${kind === 'gate' ? 'subset-gate' : 'full'} match`)
-      // A lost device fails every later call too: after a few in a row, stop trying it
-      // for this run rather than paying a failed GPU call before each pair's WASM match.
-      else if (errorsInARow >= GPU_ERRORS_TO_DISABLE)
-        disable(`${errorsInARow} GPU errors in a row (the device may have been lost; last: ${msg})`)
-      return await cpu()
+      // A GPU answer is used once its kind has passed the check; until then it waits for
+      // the verdict, and is answered on WASM if the check failed.
+      for (;;) {
+        if (passed[kind]) {
+          counts[kind]++
+          return res
+        }
+        // A check that failed sends every later answer to WASM, whatever else happened.
+        if (disabledReason || (validated[kind] && !passed[kind])) return await cpu()
+        if (!check && !validated[kind] && !gates[kind]) claim()
+        if (check) {
+          const checked = await check
+          checkCancel()
+          if (checked.error) {
+            // The CPU half failed, not the GPU: the next pair checks instead.
+            gates[kind] = null
+            throw checked.error
+          }
+          const v = {
+            ...compareMatchSets(checked.res.matches, res.matches),
+            gpuMs: res.gpuMs,
+            cpuMs: checked.ms,
+            nA: res.nA,
+            nB: res.nB,
+          }
+          validation[kind] = v
+          if (!conclusive(v)) {
+            log(
+              `${describeValidation(kind, v)} — inconclusive (fewer than ${MIN_VALIDATE_MATCHES} matches), ` +
+                'validating on the next pair',
+              'info',
+            )
+            gates[kind] = null // the next caller (or a waiter) becomes the validator
+          } else {
+            validated[kind] = true
+            passed[kind] = v.pass
+            log(describeValidation(kind, v), v.pass ? 'info' : 'error')
+            if (!v.pass) disable(`GPU/WASM disagreement on the first ${kind === 'gate' ? 'subset-gate' : 'full'} match`)
+          }
+          if (!v.pass) return { ...checked.res, validation: v, backend: 'wasm' }
+          counts[kind]++
+          return { ...res, validation: v }
+        }
+        await gates[kind]
+        checkCancel()
+      }
     } finally {
       release?.()
     }

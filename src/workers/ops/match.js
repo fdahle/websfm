@@ -1,5 +1,4 @@
 import { matchDescriptors } from '../../core/features/bruteforce.js'
-import { compareMatchSets } from '../../core/features/nnSelect.js'
 import { asKeypoints } from '../../core/features/keypoints.js'
 import { matchLightGlue, matchLightGlueTiled } from '../../core/features/lightglue.js'
 import { verifyMatches, verifyPointPairs } from '../../core/features/verify.js'
@@ -21,24 +20,10 @@ export function makeMatchOps() {
   async function matchGpuEnd([opts = {}]) {
     return { result: endGpuMatchRun(opts) }
   }
-  // `validate` (the run's first pair of each kind): also run the WASM matcher on the
-  // same descriptors and report the agreement. A failed check returns the WASM
-  // result for this pair, so a wrong GPU answer never reaches verification.
+  // One pair on the GPU. The run's first pair of each kind is checked against the WASM
+  // matcher on another worker meanwhile (stores/matching/gpuMatchRun.js).
   async function matchGpu([args = {}]) {
-    const res = await matchDescriptorsGpu(args)
-    if (res.needs || !args.validate) return { result: res }
-    const { descA, descB, dim, ratioThreshold, crossCheck } = args
-    const t0 = performance.now()
-    const cpu = await matchDescriptors(descA, descB, { dim, ratioThreshold, crossCheck })
-    const cpuMs = performance.now() - t0
-    const validation = {
-      ...compareMatchSets(cpu.matches, res.matches),
-      gpuMs: res.gpuMs,
-      cpuMs,
-      nA: res.nA,
-      nB: res.nB,
-    }
-    return { result: validation.pass ? { ...res, validation } : { ...cpu, validation, backend: 'wasm' } }
+    return { result: await matchDescriptorsGpu(args) }
   }
 
   // LightGlue joint matcher (ONNX). Unlike `match`, it needs both keypoint sets +

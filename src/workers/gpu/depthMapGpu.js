@@ -419,28 +419,48 @@ async function depthMapOnDevice(state, own, scopes, refGray, refW, refH, refK, s
   // where that is longer (Firefox's 100 ms), in bands of targetMs each, so the wait is
   // paid once per 400 ms of work instead of once per band.
   const queueMs = Math.max(targetMs, DENSE_TUNING.gpuWaitsPerQueue * waitMs)
-  // The work submitted since the last wait: one kind of pass, its rows, its start.
-  let batchRows = 0,
+  // The work submitted since the last wait: its rows per kind of pass, and its start.
+  let batch = new Map(),
+    batchRows = 0,
     batchStart = 0,
-    batchMode = null,
     queuedMs = 0
-  const settle = async () => {
-    if (!batchRows) return
-    await device.queue.onSubmittedWorkDone()
-    // The GPU's own time: the elapsed time less the browser's fixed wait, which a batch
-    // pays however small it is. Counted as work, it made Firefox's bands ever shorter
-    // (one row, a 100 ms wait each: about 1,100 waits and 2 minutes a map). At least a
-    // tenth of the elapsed time, so a batch lost in the wait's jitter cannot read as free.
-    const elapsed = performance.now() - batchStart
-    const perUnit = Math.max(elapsed - waitMs, 0.1 * elapsed) / (batchRows * rowUnits)
-    const known = costs.get(batchMode)
+  // Learn the speeds from a batch that took `elapsed` ms to finish. The GPU's own time
+  // is the elapsed time less the browser's fixed wait, which a batch pays however small
+  // it is. Counted as work, it made Firefox's bands ever shorter (one row, a 100 ms wait
+  // each: about 1,100 waits and 2 minutes a map). At least a tenth of the elapsed time,
+  // so a batch lost in the wait's jitter cannot read as free.
+  const learn = (elapsed) => {
+    const gpuMs = Math.max(elapsed - waitMs, 0.1 * elapsed)
     // A moving estimate: one slow batch (a busy screen) does not halve the next band.
-    costs.set(batchMode, known ? 0.5 * known + 0.5 * perUnit : perUnit)
+    const blend = (mode, perUnit) => {
+      const known = costs.get(mode)
+      costs.set(mode, known ? 0.5 * known + 0.5 * perUnit : perUnit)
+    }
+    if (batch.size === 1) {
+      const [[mode, rows]] = batch
+      blend(mode, gpuMs / (rows * rowUnits))
+    } else {
+      // Several kinds of pass, each of known speed (a kind of unknown speed is waited on
+      // alone): every one is scaled by what the batch took against what it predicted.
+      let predicted = 0
+      for (const [mode, rows] of batch) predicted += costs.get(mode) * rows * rowUnits
+      const ratio = gpuMs / predicted
+      for (const mode of batch.keys()) blend(mode, costs.get(mode) * ratio)
+    }
+    batch = new Map()
     batchRows = 0
     queuedMs = 0
   }
+  const settle = async () => {
+    if (!batchRows) return
+    await device.queue.onSubmittedWorkDone()
+    learn(performance.now() - batchStart)
+  }
   const runPass = async (mode, parity, iter) => {
-    if (batchMode !== mode) await settle()
+    // A kind of pass of unknown speed is timed alone; a known one joins the batch, so a
+    // map pays the browser's wait once per queue of work, not once per kind of pass
+    // (each a 100 ms timer in Firefox).
+    if (!costs.has(mode)) await settle()
     for (let row = 0; row < gy;) {
       const known = costs.get(mode)
       const perRow = known ? known * rowUnits : null
@@ -457,7 +477,7 @@ async function depthMapOnDevice(state, own, scopes, refGray, refW, refH, refK, s
       if (!batchRows) batchStart = performance.now()
       device.queue.submit([enc.finish()])
       batchRows += rows
-      batchMode = mode
+      batch.set(mode, (batch.get(mode) ?? 0) + rows)
       queuedMs += perRow ? perRow * rows : Infinity
       if (queuedMs >= queueMs) await settle()
       row += rows
@@ -497,9 +517,10 @@ async function depthMapOnDevice(state, own, scopes, refGray, refW, refH, refK, s
   }
 
   if (acmh || hasPrior || geomOn) await runPass(2, 0, 0)
-  await settle()
 
   // ── Readback ───────────────────────────────────────────────────────────────
+  // Its map waits for the queue, so the last batch is timed by it rather than by one
+  // more wait of its own.
   const stateRead = own(
     device.createBuffer({ size: stateBytes, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }),
   )
@@ -512,6 +533,7 @@ async function depthMapOnDevice(state, own, scopes, refGray, refW, refH, refK, s
   device.queue.submit([enc.finish()])
 
   await Promise.all([stateRead.mapAsync(GPUMapMode.READ), costRead.mapAsync(GPUMapMode.READ)])
+  if (batchRows) learn(performance.now() - batchStart)
   // Unpacked straight from the mapped state ([d,nx,ny,nz]×npix), without a copy of it
   // (16 bytes a pixel more at the peak), then unmapped.
   const stateArr = new Float32Array(stateRead.getMappedRange())
