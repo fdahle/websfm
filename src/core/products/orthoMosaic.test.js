@@ -638,6 +638,28 @@ describe('blocks in groups (P6)', () => {
     expect(calls.at(-1)).toEqual([views().length, views().length])
   })
 
+  it("names the survey's own view count while it runs, and nothing after", async () => {
+    const surface = plane(40, 24)
+    const opts = { ...variants[3], blockSize: 8, fillRadius: 1, groupBlocks: 2 }
+    const calls = []
+    await orthorectifyTiled(
+      surface,
+      resampledGeometry(surface, 0),
+      views(),
+      async (i) => views()[i],
+      (p) => p,
+      { fillRadius: 0, mapsResident: true, ...opts },
+      { loadImage: photos(views()), onProgress: (d, t, s) => calls.push([d, t, s]) },
+    )
+    const n = views().length
+    // The survey's ticks come first, each with its view count; the blocks' after, without.
+    expect(calls.slice(0, n).every(([d, , s]) => s === n && d <= n)).toBe(true)
+    expect(calls.length).toBeGreaterThan(n)
+    expect(calls.slice(n).every(([, , s]) => s === null)).toBe(true)
+    // The total counts the blocks too, so a survey's time left from it would be wrong.
+    expect(calls.at(-1)[1]).toBeGreaterThan(n)
+  })
+
   it('builds each group once when shares claim them from one table', async () => {
     const v = variants[3],
       surface = plane(40, 24),

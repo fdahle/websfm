@@ -319,7 +319,9 @@ export async function orthorectifyStreamed(
 //   opts.cacheBytes (map + photo cache budget, default 1 GiB), opts.mapsResident (the
 //   maps are already in memory, so only decoded photos count against the cache).
 // hooks: { loadImage (as orthorectifyStreamed's), loadStatsImage (the gain pass's
-//   photos; default loadImage), onProgress(done, total),
+//   photos; default loadImage), onProgress(done, total, survey) — `survey` is the survey's
+//   own view count while it runs (its visits cost more than a block's, so a time left
+//   counts it alone), else null,
 //   onBlocksStart(blockCount) — once, after the mosaic survey, before the first block,
 //   onBlock({ col0, row0, width, height, rgba, labels }) — awaited, the core cells of
 //   one block in row-major order, fresh arrays the hook may keep }.
@@ -376,7 +378,11 @@ export async function orthorectifyTiled(surface, geom, metas, loadMap, toSfm, op
   // A plan (`planOnly`) stops after the survey: its total is the survey alone, or the
   // time left it reports counts the blocks the workers build after it.
   let total = (survey ? metas.length : 0) + (opts.planOnly ? 0 : blocks.reduce((n, b) => n + b.maps.length, 0) * passes)
-  const tick = () => onProgress(++ticks, total)
+  const surveyViews = survey ? metas.length : 0
+  const tick = () => {
+    ticks++
+    onProgress(ticks, total, ticks <= surveyViews ? surveyViews : null)
+  }
   let balance = null,
     seams = null,
     surveyFromMapRgb = 0

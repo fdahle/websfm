@@ -349,12 +349,14 @@ export const SFM_TUNING = {
   finalTrackPruneCoverageGrid: 16,
   // One more bundle adjustment after the final prune of two-view tie points, on a model
   // without camera positions, GCPs or a reference DEM: the cameras then fit the points the
-  // model keeps. Flattens the dome of a free nadir block; costs one solve.
+  // model keeps. Flattens the dome of a free nadir block a little; costs one solve.
   //
   // Off: mixed on the close-range gate (EuroSDR P4 free network −16.0 → −14.9 cm dome;
-  // ETH3D medians up and down, exp/2026-12-10-eurosdr-dome ▸ m6/r17). Candidate Auto for
-  // aerial blocks, under test on further free aerial blocks with RTK truth
-  // (exp/2026-12-17-solve-after-cleanup). singleModel.js.
+  // ETH3D medians up and down, exp/2026-12-10-eurosdr-dome ▸ m6/r17), and small on aerial
+  // blocks at main d78628e2 (exp/2026-12-16-solve-after-cleanup, dome at the edge off → on:
+  // EuroSDR P4 −24.2 → −22.4 cm, PUTI 444 −49.5 → −49.0, quarry 347 +30.0 → +29.5; rmsV
+  // −5 / −1 / −0.5 %, quarry rmsH +0.7 %). Not worth an Auto: the dome is made elsewhere
+  // (the tie points, per the 12-10 note). singleModel.js.
   solveAfterCleanup: false,
   // Rounds of track completion after the final bundle adjustment: a verified match with
   // one keypoint in a tie point adds the other when it reprojects within the filter's

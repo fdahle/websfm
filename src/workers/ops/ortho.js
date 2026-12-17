@@ -645,9 +645,11 @@ export function makeOrthoOps({ rasterize } = {}) {
   // The log's progress lines for an ortho's blocks and map visits (one pace).
   function orthoProgress(emit) {
     let blockProgress = null,
-      groupLabel = ''
+      groupLabel = '',
+      groupLog = ''
     const pacer = createLogPacer()
     const heartbeat = createStepProgress({ prefix: 'Orthophoto: ', unit: 'map visit', pacer })
+    const surveyBeat = createStepProgress({ prefix: 'Orthophoto: ', unit: 'map visit', pacer })
     const label = () =>
       groupLabel
         ? msg('progress.label.orthorectifyingAt', { at: groupLabel })
@@ -658,11 +660,16 @@ export function makeOrthoOps({ rasterize } = {}) {
       // Grouped (P6), no block finishes until its whole group has: the label names the group.
       group(gi, n, size) {
         groupLabel = size > 1 ? msg('progress.label.group', { i: gi + 1, n, size }) : ''
+        // The log stays English: the group named in plain text, not the label's message.
+        groupLog = size > 1 ? `group ${gi + 1} of ${n}` : ''
       },
-      progress(done, total) {
+      progress(done, total, survey = null) {
         emit('progress', [done, total, label(), (0.95 * done) / total])
         // A group of blocks finishes only when all of them have: the visits say it is moving.
-        const line = heartbeat.step(done, total, groupLabel || (blockProgress ? '' : 'survey'))
+        // The survey's line counts its own views, whose visits cost more than a block's.
+        const line = survey
+          ? surveyBeat.step(done, survey, 'survey')
+          : heartbeat.step(done, total, groupLog || (blockProgress ? '' : 'survey'))
         if (line) emit('log', [line, 'info', 'Products'])
       },
       blocksStart(count) {
@@ -692,7 +699,7 @@ export function makeOrthoOps({ rasterize } = {}) {
       {
         loadImage: ctx.loadImage,
         loadStatsImage: ctx.loadStatsImage,
-        onProgress: (d, t) => prog.progress(d, t),
+        onProgress: (d, t, survey) => prog.progress(d, t, survey),
         onGroup: (gi, n, size) => prog.group(gi, n, size),
         onBlocksStart: (count, { maxMaps = 0, groupSize = 1, cacheBytes: used = ctx.cacheBytes } = {}) => {
           prog.blocksStart(count)
@@ -760,7 +767,11 @@ export function makeOrthoOps({ rasterize } = {}) {
       ctx.loadMap,
       ctx.frame.toSfm,
       { ...orthoTiledOpts(ctx), planOnly: true, planShares },
-      { loadImage: ctx.loadImage, loadStatsImage: ctx.loadStatsImage, onProgress: (d, t) => prog.progress(d, t) },
+      {
+        loadImage: ctx.loadImage,
+        loadStatsImage: ctx.loadStatsImage,
+        onProgress: (d, t, survey) => prog.progress(d, t, survey),
+      },
     )
     const want = plan.shareModel?.workers ?? 1
     ctx.cacheBytes = ctx.cacheFor(want).bytes
