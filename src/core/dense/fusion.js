@@ -1,7 +1,8 @@
 // Stage B's run: the slab pass (fusionSlabSteps — consistency check, normals, gates,
 // voxel merge), the orchestration (fusionSteps: plan → slabs → finish), the counters a
 // split run merges, finishFusion, and the two runners — resident fuseDepthMaps and
-// fuseDepthMapsStreamed with its Belady comparison cache (+ streamedEligible). The plan
+// fuseDepthMapsStreamed with its Belady comparison cache (comparisonCache.js; +
+// streamedEligible). The plan
 // and the map-request protocol the runners drive are fusionPlan.js (runWithMaps).
 
 import { msg } from '../i18n/msg.js'
@@ -12,6 +13,7 @@ import { cameraCenter, triangulationAngle } from '../sfm/geometry.js'
 import { project, pixelProjector, pixelUnprojector, pixelReach, sliceMisses, MEAN_REACH } from './denseGeometry.js'
 import { createVoxelAccumulator } from './voxelAccumulator.js'
 import { runWithMaps, fusionPlanSteps } from './fusionPlan.js'
+import { comparisonCache } from './comparisonCache.js'
 import { nounFor, pluralize } from '../textFormat.js'
 import { normalAt } from './octNormals.js'
 
@@ -101,17 +103,11 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
     streaming: true,
     batches: !!hooks.runBatch,
   })
-  // ci → { map, next }: `next` is the position in the request sequence where the
-  // plane is wanted again. The whole sequence is known before the pass (each slab's
-  // visit list and every reference's frustum cull), so eviction is Belady's MIN: drop
-  // the plane wanted furthest ahead. LRU over index order thrashed (quarry: 39 k reads
-  // for 56 k comparisons at ~150 cached planes). Only the policy changes; the planes
-  // and their order of use do not, so neither does the cloud.
-  const cache = new Map()
-  let cached = 0,
-    reads = 0,
-    hits = 0,
-    compared = 0,
+  // The whole request sequence of a slab is known before its pass (its visit list and
+  // every reference's frustum cull), so the cache evicts the plane wanted furthest ahead
+  // (Belady's MIN). LRU over index order thrashed (quarry: 39 k reads for 56 k
+  // comparisons at ~150 cached planes).
+  let compared = 0,
     culled = 0,
     skipped = 0
   // Where a streamed run's time goes, for the timing line: plane reads, finding each
@@ -120,7 +116,12 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
   let loadMs = 0,
     eligMs = 0,
     checkMs = 0
-  const planeBytes = (m) => m.depth?.byteLength ?? 0
+  const cache = comparisonCache(
+    cacheBytes,
+    (ci) => (hooks.loadDepth ?? loadMap)(ci),
+    (m) => m.depth?.byteLength ?? 0,
+    now,
+  )
   // Nearest camera first: the views most likely to confirm a pixel come early, so most
   // pixels are settled after a few comparisons and the rest of the list runs on the
   // few still open, or not at all (below). The verdict does not depend on the order: a
@@ -142,21 +143,13 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
     return cand.sort((a, b) => dist.get(a) - dist.get(b) || a - b)
   }
   let planSlab = -1,
-    candByRef = null,
-    nextUse = null,
-    pos = 0
+    candByRef = null
   const planSequence = ({ visits, corners, views }, rad) => {
     viewSets ??= views ? views.map((v) => (v ? new Set(v) : null)) : null
     candByRef = new Map(visits.map((mi) => [mi, candidatesOf(mi, corners, rad)]))
     const seq = []
     for (const mi of visits) for (const ci of candByRef.get(mi)) seq.push(ci)
-    nextUse = new Float64Array(seq.length)
-    const later = new Map()
-    for (let p = seq.length - 1; p >= 0; p--) {
-      nextUse[p] = later.get(seq[p]) ?? Infinity
-      later.set(seq[p], p)
-    }
-    pos = 0
+    cache.plan(seq)
   }
   let next = iterator.next()
   while (!next.done) {
@@ -187,7 +180,6 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
       } = request
       const C = cameraCenter(m),
         rad = Math.max(0, Math.round(consistencyPx))
-      const loadComparison = hooks.loadDepth ?? loadMap
       if (slabIndex !== planSlab) {
         planSequence(request.plan, rad)
         planSlab = slabIndex
@@ -218,7 +210,7 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
       for (let e = 0; e < elig.length; e++) if (!settled(e)) open[nOpen++] = e
       for (let k = 0; k < cand.length; k++) {
         if (!nOpen) {
-          pos += cand.length - k
+          cache.skip(cand.length - k)
           skipped += cand.length - k
           hooks.onProgress?.(
             slabIndex * metas.length + mi + STREAMED_CHECK_SHARE,
@@ -227,33 +219,7 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
           )
           break
         }
-        const ci = cand[k],
-          want = nextUse[pos++]
-        let entry = cache.get(ci)
-        if (entry) {
-          hits++
-          entry.next = want
-        } else {
-          t = now()
-          entry = { map: await loadComparison(ci), next: want }
-          reads++
-          loadMs += now() - t
-          cache.set(ci, entry)
-          cached += planeBytes(entry.map)
-          while (cached > cacheBytes && cache.size > 1) {
-            let far = -1,
-              farKey = -1
-            for (const [cj, e] of cache)
-              if (cj !== ci && e.next > far) {
-                far = e.next
-                farKey = cj
-              }
-            if (farKey < 0) break
-            cached -= planeBytes(cache.get(farKey).map)
-            cache.delete(farKey)
-          }
-        }
-        const other = entry.map
+        const other = await cache.take(cand[k])
         compared++
         t = now()
         const otherC = cameraCenter(other)
@@ -317,7 +283,18 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
       next = iterator.next({ agree, angle, dsum, nsum, seen })
     }
   }
-  const stream = { compared, culled, skipped, reads, hits, cacheBytes, loadMs, eligMs, checkMs }
+  const { reads, hits } = cache.stats
+  const stream = {
+    compared,
+    culled,
+    skipped,
+    reads,
+    hits,
+    cacheBytes,
+    loadMs: loadMs + cache.stats.loadMs,
+    eligMs,
+    checkMs,
+  }
   // A slab run (opts.slabIndices) hands its counters to the caller that merges them.
   if (!opts.slabIndices && !opts.planOnly) logFusionStream(onLog, stream)
   const out = next.value
@@ -404,6 +381,7 @@ export function logFusionStream(
   )
 }
 const secs = (ms) => `${(ms / 1000).toFixed(1)}s`
+const pctOf = (n, of) => Math.round((100 * n) / Math.max(1, of))
 
 // Fusion in three parts, so a run can be split over workers: the plan (every pre-pass
 // over the maps, the preflight and the slab layout; serialisable), the slabs (any
@@ -772,7 +750,10 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
       counters.passMs += now() - tPass
       onLog(
         `Fusion: ${m.name ?? m.uuid?.slice(0, 8) ?? '?'}${tiled ? ` (slab ${ti + 1}/${nT})` : ''} — ${mapKept}/${mapConsidered} px kept ` +
-          `(${((100 * mapKept) / Math.max(1, mapConsidered)).toFixed(1)}%)`,
+          `(${((100 * mapKept) / Math.max(1, mapConsidered)).toFixed(1)}%)` +
+          // The pixel box this slab walks, as shares of the map's columns and rows: what a
+          // read of only the box would save.
+          (box ? `; box ${pctOf(bu1 - bu0 + 1, w)}% of columns × ${pctOf(bv1 - bv0 + 1, h)}% of rows` : ''),
         'debug',
         'Dense',
       )
