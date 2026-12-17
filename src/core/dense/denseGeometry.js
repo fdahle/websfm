@@ -84,9 +84,14 @@ export function pixelUnprojector(m) {
   }
 }
 
+// How far a pixel's point may move with Point position "mean", as a share of its depth:
+// MEAN_REACH × depthTolRel. fusion.js clamps each view's consensus depth to it, so the
+// bound holds by construction, and the reach below plans for exactly that.
+export const MEAN_REACH = 1.5
+
 // How many merge cells a pixel's point may move with Point position "mean": along its
-// ray, at most the depth tolerance of its distance from the camera (× 1.5 for margin),
-// plus one cell for the rounding. `k` = 1.5 · depthTolRel / mergeCell; null when 0.
+// ray, at most MEAN_REACH × the depth tolerance of its distance from the camera, plus one
+// cell for the rounding. `k` = MEAN_REACH · depthTolRel / mergeCell; null when 0.
 // One function for every place that decides which slab checks a pixel (fusionPlan.js,
 // fusion.js), so all of them agree to the bit. Per pixel, not per scene: an oblique
 // photo's horizon reaches far, its foreground does not.

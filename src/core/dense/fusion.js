@@ -9,7 +9,7 @@ import { DENSE_TUNING } from '../tuning.js'
 import { regionContains } from '../products/region.js'
 import { formatBytes } from './memBudget.js'
 import { cameraCenter, triangulationAngle } from '../sfm/geometry.js'
-import { project, pixelProjector, pixelUnprojector, pixelReach, sliceMisses } from './denseGeometry.js'
+import { project, pixelProjector, pixelUnprojector, pixelReach, sliceMisses, MEAN_REACH } from './denseGeometry.js'
 import { createVoxelAccumulator } from './voxelAccumulator.js'
 import { runWithMaps, fusionPlanSteps } from './fusionPlan.js'
 import { nounFor, pluralize } from '../textFormat.js'
@@ -23,8 +23,17 @@ const refDepthOf = (m, X) => m.R[2][0] * X[0] + m.R[2][1] * X[1] + m.R[2][2] * X
 // i.e. at C' + s·(P − C') on its own ray; depth is linear along a ray, so in the
 // reference camera that point lies at zC + s·(dRef − zC), zC the reference-frame depth
 // of the view's centre C'. Within the depth tolerance this is the view's measurement
-// carried onto the reference ray (exact for a point on the line C'P).
-export const consensusDepth = (dRef, zC, s) => zC + s * (dRef - zC)
+// carried onto the reference ray (exact for a point on the line C'P). A view whose centre
+// lies far behind the reference camera or far beyond the point (|dRef − zC| ≫ dRef)
+// would carry a tolerated depth error that much further: each term is held within
+// `maxRel` of dRef (MEAN_REACH × depthTolRel), the move the slab plan allows for, so a
+// tiled run keeps every point a single-piece run keeps.
+export const consensusDepth = (dRef, zC, s, maxRel = Infinity) => {
+  const z = zC + s * (dRef - zC)
+  const lo = dRef * (1 - maxRel),
+    hi = dRef * (1 + maxRel)
+  return z < lo ? lo : z > hi ? hi : z
+}
 
 // A map's depth at sub-pixel (u, v), bilinear in inverse depth over its four pixels; 0 where any of them
 // has none. The consensus reads a view at P's exact projection: the rounded pixel the
@@ -287,7 +296,7 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
             agree[e]++
             const od = meanPosition ? depthAt(other, p.u, p.v) : 0
             if (od > 0 && Math.abs(od - p.depth) <= tol && nsum[e] < 255) {
-              dsum[e] += consensusDepth(m.depth[idx], zC, od / p.depth)
+              dsum[e] += consensusDepth(m.depth[idx], zC, od / p.depth, MEAN_REACH * depthTolRel)
               nsum[e]++
             }
             if (minTriAngleDeg > 0) angle[e] = Math.max(angle[e], triangulationAngle(C, otherC, P))
@@ -642,7 +651,7 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
               agree++
               const od = meanPosition ? depthAt(c.m, p.u, p.v) : 0
               if (od > 0 && Math.abs(od - p.depth) <= tol) {
-                dsum += consensusDepth(d, refDepthOf(m, camCenters[ci]), od / p.depth)
+                dsum += consensusDepth(d, refDepthOf(m, camCenters[ci]), od / p.depth, MEAN_REACH * depthTolRel)
                 nsum++
               }
               // WS4: track the widest triangulation angle among agreeing views. A pixel

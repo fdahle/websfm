@@ -19,7 +19,7 @@ import {
   accumulatorCellLimit,
   cloudPointLimit,
 } from './memBudget.js'
-import { unprojectPixel, pixelUnprojector, pixelReach, sliceCorners, sliceMisses } from './denseGeometry.js'
+import { unprojectPixel, pixelUnprojector, pixelReach, sliceCorners, sliceMisses, MEAN_REACH } from './denseGeometry.js'
 import { cameraCenter } from '../sfm/geometry.js'
 import { mix32, clampCellForBounds } from './voxelAccumulator.js'
 import { numOpt, boolOpt, DENSE_KNOB_RANGES } from './denseOptions.js'
@@ -664,15 +664,14 @@ function* planSteps(maps, opts, onLog, hooks) {
     starts = startsOf(ab.map((x) => x.valid))
     ab = perMap(yield* prepass('costBounds', { ...abParams, starts }))
   }
+  // The counts the read found (the recorded ones may be stale, above), and none sampled
+  // when the maps hold no valid pixel after all: zero statistics, never a median of nothing.
+  const readValid = ab.reduce((n, x) => n + x.valid, 0)
+  const sampled = ab.reduce((n, x) => n + x.samples.length, 0)
   let costStats = { n: 0, p70: 0, median: 0 }
-  if (totalValid) {
-    const cap = Math.ceil(totalValid / stride) + 1
-    const arr = new Float32Array(
-      Math.min(
-        cap,
-        ab.reduce((n, x) => n + x.samples.length, 0),
-      ),
-    )
+  if (stride && readValid && sampled) {
+    const cap = Math.ceil(readValid / stride) + 1
+    const arr = new Float32Array(Math.min(cap, sampled))
     let o = 0
     for (const x of ab) {
       const take = Math.min(x.samples.length, arr.length - o)
@@ -682,7 +681,7 @@ function* planSteps(maps, opts, onLog, hooks) {
     arr.sort() // TypedArray.sort is numeric ascending
     const n = arr.length
     const at = (q) => arr[Math.min(n - 1, Math.max(0, Math.round(q * (n - 1))))]
-    costStats = { n: totalValid, p70: at(0.7), median: at(0.5) }
+    costStats = { n: readValid, p70: at(0.7), median: at(0.5) }
   }
 
   // Defaults when the user hasn't overridden them (null, or blank / out of range): minViews
@@ -775,7 +774,7 @@ function* planSteps(maps, opts, onLog, hooks) {
   // reach. One reach for the whole scene, from its farthest corner, made the halo of an
   // oblique block (photos that see to the horizon) wider than a slab, and the plan cut a
   // slab at every cell row: thousands of slabs, each reading its maps again.
-  const reach = gates.meanPosition && hasBounds ? (1.5 * depthTolRel) / mergeCell : 0
+  const reach = gates.meanPosition && hasBounds ? (MEAN_REACH * depthTolRel) / mergeCell : 0
   const est = mergeCellEstimates(
     yield* prepass('estimate', { cell: mergeCell, step, maxCost, region, reach, ...estOpts }),
     maps.length,

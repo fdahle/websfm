@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { fuseDepthMaps, fuseDepthMapsStreamed } from './fusion.js'
+import { fuseDepthMaps, fuseDepthMapsStreamed, consensusDepth } from './fusion.js'
+import { MEAN_REACH } from './denseGeometry.js'
 import { encodeOctNormals } from './octNormals.js'
 
 // Fusion against a scene whose answer is known: a tilted plane seen by cameras with full
@@ -331,5 +332,34 @@ describe.each(Object.keys(RUNNERS))('fusion on a known plane (%s)', (runner) => 
     const empty = WIDE.map((C, i) => render(C, i ? { depthOf: () => 0 } : {}))
     const none = await fuse(empty, { minViews: 1, minTriAngleDeg: 0 })
     expect(none.count).toBe(0)
+  })
+})
+
+describe('streamed fusion with recorded counts that are stale', () => {
+  it('reads maps rewritten empty since their counts were recorded without failing', async () => {
+    const maps = WIDE.map((C) => render(C))
+    for (const m of maps) m.depth.fill(0) // rewritten since: no valid pixel left
+    // The index still records the old counts, and no depth (knownValidCounts).
+    const metas = maps.map(({ depth, ...meta }) => ({ ...meta, validPx: W * H }))
+    const out = await fuseDepthMapsStreamed(metas, (i) => maps[i], { removeIsolated: false })
+    expect(out.count).toBe(0)
+  })
+})
+
+describe('consensusDepth', () => {
+  it("carries a view's measurement onto the reference ray", () => {
+    // A view at depth 3 on the reference axis that measures 0.5 % further than predicted.
+    expect(consensusDepth(10, 3, 1.005, MEAN_REACH * 0.01)).toBeCloseTo(3 + 1.005 * 7, 12)
+  })
+
+  it('holds a view far behind the reference camera within the reach the slabs plan for', () => {
+    // Its centre 15 behind the reference camera: a tolerated 1 % error would move the
+    // point 2.5 %, past the 1.5 % the slab plan allows (MEAN_REACH × depthTolRel).
+    const tol = 0.01
+    expect(-15 + 1.01 * 25).toBeGreaterThan(10 * (1 + MEAN_REACH * tol))
+    expect(consensusDepth(10, -15, 1.01, MEAN_REACH * tol)).toBeCloseTo(10 * (1 + MEAN_REACH * tol), 12)
+    expect(consensusDepth(10, -15, 0.99, MEAN_REACH * tol)).toBeCloseTo(10 * (1 - MEAN_REACH * tol), 12)
+    // And one far beyond the point the same way.
+    expect(consensusDepth(10, 60, 0.99, MEAN_REACH * tol)).toBeCloseTo(10 * (1 + MEAN_REACH * tol), 12)
   })
 })

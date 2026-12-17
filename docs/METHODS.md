@@ -1814,7 +1814,10 @@ with centre C′ measures P at depth d′ = its map read at P's exact projection
 inverse depth, which is linear on a plane; no value if any of the four pixels is empty),
 i.e. at C′ + s·(P − C′) with s = d′ / (P's depth in that view). Depth is linear along a
 ray, so in the reference camera that point lies at z_C′ + s·(d − z_C′), z_C′ the
-reference-frame depth of C′. Only the views counted before the pixel settles (`minViews`
+reference-frame depth of C′. Each such depth is held within 1.5 · depth tolerance · d of d
+(`MEAN_REACH`): a view far behind the reference camera or far beyond P (|d − z_C′| ≫ d) would
+otherwise carry its tolerated error that much further, past the reach the slabs plan for
+(below). Only the views counted before the pixel settles (`minViews`
 reached with the parallax) enter the mean. 'own' keeps the pixel's own depth, and only
 the voxel merge averages. 'auto' resolves by scene type: mean for aerial (and unknown),
 own for object captures (`DENSE_POSITION_AUTO`). On the same depth maps the mean lowers a
@@ -1838,7 +1841,8 @@ opt-out):
 The result is independent of cell order, so a large cloud is fused in **slabs** along the
 long axis (one slab's accumulator resident, a halo of (radius + 1)·s − 1 cells: one cell at
 step 1) and gives the identical cloud. With Point position *mean* a point moves along its ray
-by at most 1.5 · depth tolerance · its distance from the camera, so a slab also checks each
+by at most 1.5 · depth tolerance · its distance from the camera (each view's depth is held
+within it, above), so a slab also checks each
 pixel whose point lies within that pixel's own reach of the slab and halo (`pixelReach`), and
 merges the points that land there; the visits, pixel boxes and input estimate are planned
 from the same per-pixel reach. One reach for the whole scene, from its farthest corner, made
