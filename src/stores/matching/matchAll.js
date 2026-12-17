@@ -819,7 +819,7 @@ export function createMatchAll({
     // Parallel drain loops would all pile onto worker 0 and wedge it, so dispatch
     // LightGlue serially; serial also keeps the progress bar honest. Brute-force
     // keeps the full pool (each matchPair issues its own pool worker calls).
-    const concurrency = settings.matcher === 'lightglue' ? 1 : Math.max(1, Math.min(POOL_SIZE, pairs.length))
+    let concurrency = settings.matcher === 'lightglue' ? 1 : Math.max(1, Math.min(POOL_SIZE, pairs.length))
     // Log the descriptor-matching knobs so a run's settings are auditable — in
     // particular whether cross-check (mutual nearest neighbour) is active, which
     // otherwise leaves no trace in the console yet meaningfully changes putatives.
@@ -960,6 +960,19 @@ export function createMatchAll({
           shouldCancel: () => !!shouldCancel?.(),
         })
       : null
+    // The GPU matches pairs faster than the pool verifies them, and some browsers answer
+    // each GPU read on a timer: keep more pairs in flight so it always has work queued.
+    if (gpuRun) {
+      const inFlight = Math.min(pairs.length, Math.max(concurrency, settings.gpuPairsInFlight ?? 0))
+      if (inFlight > concurrency) {
+        log(
+          `GPU matching: ${en(inFlight)} image pairs in flight, so the GPU has work queued while ${en(POOL_SIZE)} CPU workers verify`,
+          'info',
+          'Matching',
+        )
+        concurrency = inFlight
+      }
+    }
     if (!lightglue && !gpuRun) {
       log(
         `Backend = WASM (CPU)${gpuRequested ? '' : ' — enable "Use GPU" in Settings ▸ Compute for the WebGPU matcher'}`,
@@ -1076,8 +1089,8 @@ export function createMatchAll({
       budgetBytes: settings.descCacheMiB * 2 ** 20,
     })
     // Concurrency-limited dispatch: `concurrency` drain loops pull from a shared
-    // cursor so up to POOL_SIZE pairs are matched at once (each matchPair issues its
-    // own pool worker calls). Cancellation is cooperative — stop pulling.
+    // cursor so up to POOL_SIZE pairs (gpuPairsInFlight with the GPU) are matched at
+    // once (each matchPair issues its own pool worker calls). Cancellation is cooperative — stop pulling.
     let cursor = 0
     let cancelled = false
     const drain = async () => {

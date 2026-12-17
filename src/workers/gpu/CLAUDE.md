@@ -21,3 +21,7 @@ Read [README.md](README.md) ▸ *Invariants* before touching the maths.
   NVIDIA card). Send large uploads through `upload.js` (`writeBufferChunked`,
   `writeR8TextureLayerChunked`) while the GPU queue is idle, never queued behind an
   in-flight compute dispatch.
+- Firefox's WGSL compiler (naga) keeps a `var` array indexed by a loop counter in
+  bounds-checked function memory: `match.wgsl`'s 4×4 micro-tile as `array<array<f32,4>,4>`
+  ran ~6× slower there than in Chrome. Hold per-thread tiles in named `vec4` registers,
+  and time a kernel change in Firefox too (`gpu-match-check.mjs --firefox` for results).

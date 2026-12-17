@@ -19,6 +19,7 @@ Notable changes to WebSfM. The format follows
 - **The title bar follows the theme.** In the light theme, the browser's title bar on phones and the window of the installed app are now light too, following the theme chosen in Settings rather than always staying dark.
 
 ### Performance
+- **Faster matching on the graphics card in Firefox.** Detect and Match Features now matches image pairs on the graphics card in Firefox nearly as fast as in Chrome, with the same matches as before. The matching kernel keeps its working values where Firefox's graphics compiler can hold them in fast registers, and a run keeps more image pairs waiting for the graphics card, so a browser that answers it only at intervals no longer leaves it idle.
 - **Large DEMs build faster.** Build DEM now builds the blocks of a large DEM on several workers at once, and each block reads only the points around it; the DEM comes out exactly as before. The workers read the points from memory they share instead of each holding a copy, each takes the next block as soon as it finishes one, and as many take part as the memory budget allows; the log says how many. Where the browser cannot share memory between workers, the blocks are built one after another, each still reading only its own points. The automatic cell size is also found sooner on large clouds.
 
 ### Fixed

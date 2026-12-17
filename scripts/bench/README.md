@@ -452,6 +452,14 @@ WASM on this machine (planted pairs, 64² to 9000²). It found the 2026-10 misco
 Vulkan/NVIDIA: the kernel's accumulator was zeroed only once, so every pair wider than
 one 64-column tile came back with 0 matches and each run fell back to WASM after its
 first validation (match.wgsl now zeroes it explicitly).
+`--firefox` runs it in Firefox.
+
+`node scripts/bench/checks/gpu-match-speed.mjs [--firefox] ['{"concurrency":32}' …]` times
+the matcher under the app's load shape (subset-gate and full 10,000² calls from a worker,
+a number in flight): calls a second and the mean time per call. Time a change to
+`match.wgsl` in both browsers: Firefox's compiler ran the old 4×4 local-array tile ~6×
+slower than Chrome, and Firefox answers each GPU read on a 100 ms tick, so there the
+number of calls in flight (`MATCH_TUNING.gpuPairsInFlight`) sets the pace.
 
 `node scripts/bench/checks/gpu-depth-check.mjs` runs the PatchMatch kernel on this machine's GPU
 against the synthetic cases both kernels are held to (`tests/bench/patchmatchCases.js`):

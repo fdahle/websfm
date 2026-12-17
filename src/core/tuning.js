@@ -944,6 +944,16 @@ export const MATCH_TUNING = {
   // holds a whole 128-image SIFT run at ~8.4k kp (≈ 4.3 MB/image); a smaller budget
   // only costs re-uploads (the worker answers a miss and the store resends).
   gpuDescCacheMiB: 1024,
+  // Image pairs a matching run keeps in flight while the GPU matches, so the GPU always
+  // has work queued while the CPU workers verify. More costs a little memory per pair;
+  // fewer leaves the GPU idle in browsers that answer each GPU read on a timer.
+  //
+  // Firefox answers every mapAsync on a 100 ms tick, so with POOL_SIZE (8) pairs in
+  // flight a run made at most ~80 GPU calls a second whatever the kernel's speed.
+  // tests/bench/gpuMatchSpeed.js (24 images, 400 subset-gate + 120 full 10k×10k calls,
+  // RTX 5000, 2026-12-17): Firefox 8 → 78.5, 16 → 152, 32 → 199, 64 → 199 calls/s;
+  // Chrome 229 at 8 and at 32 (GPU-bound either way).
+  gpuPairsInFlight: 32,
   // ── Image pair acceptance ──
   // LightGlue matches below this confidence (0–1) are dropped. Raise it for fewer, surer
   // matches.

@@ -70,6 +70,28 @@ fn unpack(v: vec4<u32>) -> T2 {
   return T2(v.x, bitcast<f32>(v.y), bitcast<f32>(v.z));
 }
 
+// One thread's candidates for one row: its micro-tile row `acc` (columns col0 + 16c),
+// folded in column order as the 4×4 loop did.
+fn rowTop2(acc: vec4<f32>, col0: u32) -> T2 {
+  var c2 = T2(NONE, SENT, SENT);
+  for (var c = 0u; c < 4u; c++) {
+    let col = col0 + 16u * c;
+    if (col < P.nB) { c2 = merge(c2, T2(col, normB[col] - 2.0 * acc[c], SENT)); }
+  }
+  return c2;
+}
+
+// One thread's candidates for one column: its 4 dot products with rows row0 + 16r.
+fn colTop2(d0: f32, d1: f32, d2: f32, d3: f32, row0: u32) -> T2 {
+  var c2 = T2(NONE, SENT, SENT);
+  let d = vec4<f32>(d0, d1, d2, d3);
+  for (var r = 0u; r < 4u; r++) {
+    let row = row0 + 16u * r;
+    if (row < P.nA) { c2 = merge(c2, T2(row, normA[row] - 2.0 * d[r], SENT)); }
+  }
+  return c2;
+}
+
 @compute @workgroup_size(16, 16)
 fn nn2Tile(@builtin(local_invocation_id) lid: vec3<u32>,
            @builtin(workgroup_id) wid: vec3<u32>) {
@@ -90,12 +112,16 @@ fn nn2Tile(@builtin(local_invocation_id) lid: vec3<u32>,
   let nTilesB = (P.nB + TB - 1u) / TB;
   for (var tb = 0u; tb < nTilesB; tb++) {
     let colBase = tb * TB;
-    // [r][c]. Zeroed EXPLICITLY per B tile: WGSL zero-initialises a `var` each time
-    // its declaration runs, but Chrome's Vulkan path on NVIDIA (Linux, 2026-10)
-    // initialised it once, so every tile after the first kept the earlier tiles'
-    // dot products — wrong neighbours, 0 matches on any pair wider than 64 columns.
-    var acc: array<array<f32, 4>, 4>;
-    for (var r = 0u; r < 4u; r++) { for (var c = 0u; c < 4u; c++) { acc[r][c] = 0.0; } }
+    // Micro-tile row r is the vec4 accR (component c = column tx + 16c), in named
+    // registers, not local arrays: Firefox's compiler (naga) keeps a `var` array indexed
+    // by a loop counter in bounds-checked function memory, which ran this kernel ~6×
+    // slower than Chrome on the same GPU. Zeroed explicitly per B tile: Chrome's Vulkan
+    // path on NVIDIA (Linux, 2026-10) once initialised a per-tile array a single time,
+    // so later tiles kept the earlier tiles' dot products (0 matches past 64 columns).
+    var acc0 = vec4<f32>(0.0);
+    var acc1 = vec4<f32>(0.0);
+    var acc2 = vec4<f32>(0.0);
+    var acc3 = vec4<f32>(0.0);
 
     for (var k0 = 0u; k0 < dim4; k0 += KV) {
       let ar = rowBase + lr;
@@ -109,30 +135,27 @@ fn nn2Tile(@builtin(local_invocation_id) lid: vec3<u32>,
       workgroupBarrier();
 
       for (var kk = 0u; kk < KV; kk++) {
-        var a: array<vec4<f32>, 4>;
-        var b: array<vec4<f32>, 4>;
-        for (var r = 0u; r < 4u; r++) { a[r] = bitcast<vec4<f32>>(sh[(ty + 16u * r) * KV + kk]); }
-        for (var c = 0u; c < 4u; c++) { b[c] = bitcast<vec4<f32>>(sh[256u + (tx + 16u * c) * KV + kk]); }
-        for (var r = 0u; r < 4u; r++) {
-          for (var c = 0u; c < 4u; c++) {
-            acc[r][c] += dot(a[r], b[c]);
-          }
-        }
+        let a0 = bitcast<vec4<f32>>(sh[ty * KV + kk]);
+        let a1 = bitcast<vec4<f32>>(sh[(ty + 16u) * KV + kk]);
+        let a2 = bitcast<vec4<f32>>(sh[(ty + 32u) * KV + kk]);
+        let a3 = bitcast<vec4<f32>>(sh[(ty + 48u) * KV + kk]);
+        let b0 = bitcast<vec4<f32>>(sh[256u + tx * KV + kk]);
+        let b1 = bitcast<vec4<f32>>(sh[256u + (tx + 16u) * KV + kk]);
+        let b2 = bitcast<vec4<f32>>(sh[256u + (tx + 32u) * KV + kk]);
+        let b3 = bitcast<vec4<f32>>(sh[256u + (tx + 48u) * KV + kk]);
+        acc0 += vec4<f32>(dot(a0, b0), dot(a0, b1), dot(a0, b2), dot(a0, b3));
+        acc1 += vec4<f32>(dot(a1, b0), dot(a1, b1), dot(a1, b2), dot(a1, b3));
+        acc2 += vec4<f32>(dot(a2, b0), dot(a2, b1), dot(a2, b2), dot(a2, b3));
+        acc3 += vec4<f32>(dot(a3, b0), dot(a3, b1), dot(a3, b2), dot(a3, b3));
       }
       workgroupBarrier();
     }
 
     // ── Rows: each thread reduces its 4 columns per row, lane tx → scratch ──
-    for (var r = 0u; r < 4u; r++) {
-      var c2 = T2(NONE, SENT, SENT);
-      for (var c = 0u; c < 4u; c++) {
-        let col = colBase + tx + 16u * c;
-        if (col < P.nB) {
-          c2 = merge(c2, T2(col, normB[col] - 2.0 * acc[r][c], SENT));
-        }
-      }
-      sh[(ty + 16u * r) * 16u + tx] = pack(c2);
-    }
+    sh[ty * 16u + tx] = pack(rowTop2(acc0, colBase + tx));
+    sh[(ty + 16u) * 16u + tx] = pack(rowTop2(acc1, colBase + tx));
+    sh[(ty + 32u) * 16u + tx] = pack(rowTop2(acc2, colBase + tx));
+    sh[(ty + 48u) * 16u + tx] = pack(rowTop2(acc3, colBase + tx));
     workgroupBarrier();
     if (t < TA) {
       for (var k = 0u; k < 16u; k++) { run = merge(run, unpack(sh[t * 16u + k])); }
@@ -141,16 +164,11 @@ fn nn2Tile(@builtin(local_invocation_id) lid: vec3<u32>,
 
     // ── Columns: each thread reduces its 4 rows per column, lane ty → scratch ──
     if (P.doCols == 1u) {
-      for (var c = 0u; c < 4u; c++) {
-        var c2 = T2(NONE, SENT, SENT);
-        for (var r = 0u; r < 4u; r++) {
-          let row = rowBase + ty + 16u * r;
-          if (row < P.nA) {
-            c2 = merge(c2, T2(row, normA[row] - 2.0 * acc[r][c], SENT));
-          }
-        }
-        sh[(tx + 16u * c) * 16u + ty] = pack(c2);
-      }
+      let row0 = rowBase + ty;
+      sh[tx * 16u + ty] = pack(colTop2(acc0.x, acc1.x, acc2.x, acc3.x, row0));
+      sh[(tx + 16u) * 16u + ty] = pack(colTop2(acc0.y, acc1.y, acc2.y, acc3.y, row0));
+      sh[(tx + 32u) * 16u + ty] = pack(colTop2(acc0.z, acc1.z, acc2.z, acc3.z, row0));
+      sh[(tx + 48u) * 16u + ty] = pack(colTop2(acc0.w, acc1.w, acc2.w, acc3.w, row0));
       workgroupBarrier();
       if (t < TB) {
         var cr = T2(NONE, SENT, SENT);
