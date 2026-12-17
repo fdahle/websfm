@@ -72,28 +72,6 @@ export const POSE_ROLES = [
   'accAngle',
 ]
 
-export const POSE_ROLE_LABELS = {
-  ignore: 'Ignore',
-  image: 'Image name',
-  x: 'Abs X',
-  y: 'Abs Y',
-  z: 'Abs Z',
-  omega: 'Omega (°)',
-  phi: 'Phi (°)',
-  kappa: 'Kappa (°)',
-  yaw: 'Gimbal yaw (°)',
-  pitch: 'Gimbal pitch (°, −90 = down)',
-  roll: 'Gimbal roll (°)',
-  accuracyX: 'X accuracy (σ)',
-  accuracyY: 'Y accuracy (σ)',
-  accuracyZ: 'Z accuracy (σ)',
-  accXYZ: 'Position accuracy (all axes)',
-  accuracyOmega: 'Omega accuracy (σ)',
-  accuracyPhi: 'Phi accuracy (σ)',
-  accuracyKappa: 'Kappa accuracy (σ)',
-  accAngle: 'Angle accuracy (all axes)',
-}
-
 // A header cell as the patterns see it: GeoScan / Agisoft camera files write
 // `# file`, `WGS84_lat`, `Std Dev n (m)`. Drop a leading `#`, a unit in parentheses and a
 // datum prefix, and join words with `_`, so those read as `file`, `lat`, `std_dev_n`.

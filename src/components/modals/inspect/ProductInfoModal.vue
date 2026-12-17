@@ -11,7 +11,7 @@ import { useMatchesStore } from '../../../stores/useMatchesStore.js'
 import { useProjectsStore } from '../../../stores/useProjectsStore.js'
 import { tx } from '../../../composables/useI18n.js'
 import { useAppContext } from '../../../appContext.js'
-import { DISTORTION_MODELS, distortionOf } from '../../../core/sfm/distortion.js'
+import { lensModelLabel } from '../../../core/sfm/distortion.js'
 import {
   cloudInfo,
   rasterInfo,
@@ -50,10 +50,6 @@ const cloud = computed(() => byId(clouds.value, props.target.cloudId))
 const raster = computed(() => byId(rasterProducts.value, props.target.productId))
 const reference = computed(() => byId(rasters.value, props.target.rasterId))
 
-// The lens model when it changes anything, as the Sensors row shows it.
-const lensLabel = (s) =>
-  distortionOf(s) ? (DISTORTION_MODELS.find((m) => m.id === s.distortionModel)?.label ?? 'Brown') : null
-
 const info = computed(() => {
   const t = props.target
   if (t.rasterId) return reference.value ? referenceRasterInfo(reference.value) : null
@@ -67,7 +63,7 @@ const info = computed(() => {
       ? sensorInfo(s, {
           imageCount: sensorsStore.imageCount(s.id),
           incomplete: incompleteSensorIds.value.has(s.id),
-          lens: lensLabel(s),
+          lens: lensModelLabel(s), // as the Sensors row shows it
         })
       : null
   }

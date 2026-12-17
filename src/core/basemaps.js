@@ -33,6 +33,12 @@ export const BASEMAPS = [
   { value: 'none', label: 'None', icon: 'grid', blurb: 'Grid only' },
 ]
 export const BASEMAP_VALUES = BASEMAPS.map((b) => b.value)
+// A base layer's name in the user's language: the ribbon's Basemap menu words it
+// (core/help/ribbonText.js), so it has one name wherever it is shown.
+export function basemapLabel(value) {
+  const cmd = `map-basemap:${value}` // its ribbon entry's id (ribbonTabs.js ▸ menu-basemap)
+  return msg(`ribbon.cmd.${cmd}.label`)
+}
 
 export const SATELLITE = {
   url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
@@ -99,9 +105,9 @@ function isPolar(info) {
  * `info` is the project CRS's crsInfo(), or null for the model frame.
  */
 export function basemapReason(value, info) {
-  if (!info) return 'The model frame has no position on Earth'
+  if (!info) return msg('viewer.map.basemapNoPosition')
   const b = BASEMAPS.find((m) => m.value === value)
-  if (b?.mercator && isPolar(info)) return 'Not available for polar coordinate systems'
+  if (b?.mercator && isPolar(info)) return msg('viewer.map.basemapNotPolar')
   return ''
 }
 

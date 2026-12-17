@@ -17,6 +17,8 @@
 // coefficients as plain numbers, plus `fisheye: true` for the Kannala–Brandt family.
 // A bag without that flag is Brown/rational (the self-cal bags are always Brown).
 
+import { msg } from '../i18n/msg.js'
+
 // True when the bag changes anything (so callers can cheaply skip the no-op). A
 // fisheye bag always does: with every k zero it is still the equidistant
 // projection r = f·θ, nothing like a pinhole.
@@ -316,4 +318,13 @@ export function distortionOf(sensor) {
   if (model?.id === 'rational') Object.assign(d, { k4: 0, k5: 0, k6: 0 })
   for (const k of active) d[k] = sensor[k] || 0
   return hasDistortion(d) ? d : null
+}
+
+// A sensor's lens model by name, as a message (sensorTable.model.<id>), or null when the
+// lens changes nothing: what the Sensors sidebar and Product Info show. A sensor with
+// coefficients and no model id is Brown, as distortionOf reads it.
+export function lensModelLabel(sensor) {
+  if (!distortionOf(sensor)) return null
+  const id = MODEL_BY_ID.has(sensor.distortionModel) ? sensor.distortionModel : 'brown'
+  return msg(`sensorTable.model.${id}`)
 }

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { chooseBasemap } from './basemapChoice.js'
+import { render } from './i18n/index.js'
 
 const UTM = { basemap: 'osm', geographic: false }
 const POLAR = { basemap: 'gibs', geographic: false }
@@ -27,8 +28,13 @@ describe('chooseBasemap', () => {
   it('falls a choice the CRS cannot show back to Automatic, and says so', () => {
     const r = chooseBasemap('satellite', POLAR, false)
     expect(r.kind).toBe('gibs')
-    expect(r.note).toBe('Satellite base layer is not available for this coordinate system — showing the automatic one.')
-    expect(chooseBasemap('terrain', POLAR, false).note).toMatch(/^Terrain base layer is not available/)
+    expect(render(r.note)).toBe(
+      'Satellite base layer is not available for this coordinate system — showing the automatic one.',
+    )
+    expect(render(chooseBasemap('terrain', POLAR, false).note)).toMatch(/^Terrain base layer is not available/)
+    expect(render(r.note, 'de')).toBe(
+      'Die Grundkarte „Satellit“ ist für dieses Koordinatensystem nicht verfügbar — die automatische wird gezeigt.',
+    )
   })
 
   it('never gives the model frame a basemap, nor a note', () => {

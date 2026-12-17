@@ -21,4 +21,17 @@ export default {
   waitingTitle: 'Choose the file above (or drop it on its row): the dialog goes on by itself once it is read',
   downloading: 'Downloading…',
   downloadingTitle: 'The model is downloading',
+  // A model's name where the UI lists it (core/models/registry.js modelLabel), by its id.
+  model: {
+    superpoint: 'SuperPoint feature detector',
+    lightglue: 'LightGlue matcher (for SuperPoint)',
+    disk: 'DISK feature detector',
+    lightglue_disk: 'LightGlue matcher (for DISK)',
+    aliked: 'ALIKED feature detector',
+    lightglue_aliked: 'LightGlue matcher (for ALIKED)',
+    sam2_encoder: 'SAM2 image encoder',
+    sam2_decoder: 'SAM2 mask decoder',
+    ppocr_det: 'PP-OCR text detector',
+    ppocr_rec_en: 'PP-OCR text recogniser (English)',
+  },
 }

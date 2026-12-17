@@ -19,6 +19,34 @@ export default {
   ignore: 'Ignore',
   // A position column, named by the source CRS's axis (E, N, Lon, Lat, h …).
   abs: 'Abs {axis}',
+  // What a column holds, in Column mapping (core/io/pose.js POSE_ROLES, sensor.js SENSOR_ROLES).
+  role: {
+    image: 'Image name',
+    omega: 'Omega (°)',
+    phi: 'Phi (°)',
+    kappa: 'Kappa (°)',
+    yaw: 'Gimbal yaw (°)',
+    pitch: 'Gimbal pitch (°, −90 = down)',
+    roll: 'Gimbal roll (°)',
+    // {axis}: X, Y, Z, Omega, Phi or Kappa.
+    accuracy: '{axis} accuracy (σ)',
+    accXYZ: 'Position accuracy (all axes)',
+    accAngle: 'Angle accuracy (all axes)',
+    label: 'Label / ID',
+    width: 'Width (px)',
+    height: 'Height (px)',
+    focal: 'Focal length',
+    cx: 'Principal X (px)',
+    cy: 'Principal Y (px)',
+    ppxMm: 'Principal X (mm)',
+    ppyMm: 'Principal Y (mm)',
+    // {coeff}: k1 … k6, p1, p2.
+    distortion: 'Distortion {coeff}',
+    distortionModel: 'Lens model',
+    pixelSize: 'Pixel size (mm)',
+    // {slot}: a fiducial position (fiducialDetect.slot), {axis}: X or Y.
+    fiducial: 'Fiducial {axis} (mm): {slot}',
+  },
   targets: 'Where it goes',
   targetFor: 'Target for imported sensor {n, number}',
   newSensor: 'New sensor',

@@ -26,6 +26,8 @@
 // `scripts/check-release.mjs` refuses a release build that contains such a file.
 //
 // `source` records the exact upstream asset, so a re-download is reproducible.
+import { msg } from '../i18n/msg.js'
+
 const FABIO_SIM_V1 = 'https://github.com/fabio-sim/LightGlue-ONNX/releases/download/v1.0.0'
 export const MODELS = {
   superpoint: {
@@ -117,6 +119,12 @@ export const MODELS = {
     licenseUrl: 'https://github.com/PaddlePaddle/PaddleOCR/blob/main/LICENSE',
     source: 'scripts/models/export-ppocr.py: PaddleX en_PP-OCRv5_mobile_rec_infer.tar (paddle2onnx 2.1, opset 14)',
   },
+}
+
+// A model's name in the user's language (modelDownload.model.<id>), for the UI; the log
+// keeps `label`, in English.
+export function modelLabel(id) {
+  return msg(`modelDownload.model.${id}`)
 }
 
 /** True when websfm may serve this model's weights itself. */

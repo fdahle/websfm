@@ -207,27 +207,6 @@ export function guessGcpCrs(headerCells, mapping) {
   return LON.test(head('x')) && LAT.test(head('y')) ? 'EPSG:4326' : null
 }
 
-export const ROLE_LABELS = {
-  ignore: 'Ignore',
-  name: 'Name / ID',
-  x: 'Abs X',
-  y: 'Abs Y',
-  z: 'Abs Z',
-  image: 'Image name',
-  px: 'Pixel X',
-  py: 'Pixel Y',
-  role: 'Control / check / marker',
-  accuracyX: 'X accuracy',
-  accuracyY: 'Y accuracy',
-  accuracyZ: 'Z accuracy',
-  accuracyXY: 'Horizontal accuracy',
-  accuracyImgX: 'Image X accuracy',
-  accuracyImgY: 'Image Y accuracy',
-  correlationXY: 'XY correlation',
-  correlationXZ: 'XZ correlation',
-  correlationYZ: 'YZ correlation',
-}
-
 // Three roles, and the difference between them is a *constraint* boundary, not a
 // label:
 //   control — surveyed coordinates that constrain georeferencing / anchored BA

@@ -7,20 +7,14 @@ import ImportKindSwitch from '../ui/ImportKindSwitch.vue'
 import { DELIMITER_OPTIONS } from '../../../core/io/gcp.js'
 import {
   SENSOR_ROLES,
-  SENSOR_ROLE_LABELS,
   guessMapping as guessSensors,
   buildSensors,
   guessFocalUnit,
   planSensorImport,
   sensorImportImageIds,
 } from '../../../core/io/sensor.js'
-import {
-  POSE_ROLES,
-  POSE_ROLE_LABELS,
-  guessMapping as guessPoses,
-  buildPoses,
-  guessPoseCrs,
-} from '../../../core/io/pose.js'
+import { POSE_ROLES, guessMapping as guessPoses, buildPoses, guessPoseCrs } from '../../../core/io/pose.js'
+import { cameraRoleLabel } from '../../../core/io/cameraRoleLabel.js'
 import { useDelimitedImport } from '../../../composables/useDelimitedImport.js'
 import { useI18n } from '../../../composables/useI18n.js'
 import { axisLabels, HEIGHT_UNITS } from '../../../core/crs.js'
@@ -28,7 +22,7 @@ import { VERTICAL_DATUMS } from '../../../core/verticalDatum.js'
 import GlossaryTerm from '../../glossary/GlossaryTerm.vue'
 import I18nText from '../../I18nText.vue'
 
-const { t } = useI18n()
+const { t, tx } = useI18n()
 
 // Imports camera parameters from delimited text in one of two modes:
 //   - 'sensor' : intrinsics — one row per sensor, or per image with an image
@@ -90,7 +84,6 @@ function pickKind(kind) {
 // ── Column roles + parsing (composables/useDelimitedImport.js) ─────────────────
 
 const ROLES = computed(() => (mode.value === 'sensor' ? SENSOR_ROLES : POSE_ROLES))
-const ROLE_LABELS = computed(() => (mode.value === 'sensor' ? SENSOR_ROLE_LABELS : POSE_ROLE_LABELS))
 
 // Pose positions are in the source CRS, so their labels name its axes
 // (Abs E/N/H, Abs Lon/Lat/h…) rather than a generic X/Y/Z.
@@ -100,7 +93,7 @@ const roleLabel = (id) => {
     const axis = { x: 0, y: 1, z: 2 }[id]
     if (axis != null) return t('importCameras.abs', { axis: axes.value[axis] })
   }
-  return ROLE_LABELS.value[id]
+  return tx(cameraRoleLabel(id))
 }
 
 const roleOptions = computed(() => [

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { render } from './i18n/index.js'
 import {
   gpsImagesOf,
   plottedGcps,
@@ -300,12 +301,13 @@ describe('mapLegend', () => {
       gcps: [{ role: 'control' }, { role: 'check' }],
       vectorLayers: [{ kind: 'lines' }],
     })
-    expect(legend.map((e) => e.label)).toEqual(['Image GPS', 'Camera (EXIF)', 'GCP', 'Check point', 'Contours'])
-    expect(legend.find((e) => e.label === 'Camera (EXIF)').kind).toBe('pose-exif')
+    expect(legend.map((e) => render(e.label))).toEqual(['Image GPS', 'Camera (EXIF)', 'GCP', 'Checkpoint', 'Contours'])
+    expect(legend.find((e) => e.id === 'cameraExif').kind).toBe('pose-exif')
+    expect(render(legend.at(-1).label, 'de')).toBe('Höhenlinien')
   })
 
   it('names contours and imported lines apart', () => {
-    const labels = (vectorLayers) => mapLegend({ vectorLayers }).map((e) => e.label)
+    const labels = (vectorLayers) => mapLegend({ vectorLayers }).map((e) => render(e.label))
     expect(labels([{ kind: 'lines', source: 'imported' }])).toEqual(['Lines'])
     expect(labels([{ kind: 'lines', source: 'computed' }])).toEqual(['Contours'])
     expect(
@@ -326,7 +328,7 @@ describe('mapLegend', () => {
       showCameras: false,
       showGcps: false,
     })
-    expect(legend.map((e) => e.label)).toEqual(['Footprint', 'Polygons'])
+    expect(legend.map((e) => render(e.label))).toEqual(['Footprint', 'Polygons'])
     expect(mapLegend({ footprints: [{ rings: [[[0, 0]]] }], showFootprints: false })).toEqual([])
     expect(mapLegend({})).toEqual([])
   })

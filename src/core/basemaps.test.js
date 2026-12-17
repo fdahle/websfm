@@ -1,8 +1,27 @@
 import { describe, it, expect } from 'vitest'
 import { msg } from './i18n/msg.js'
-import { basemapReason, customAttribution, decodeTerrarium, hillshade, tileUrlError } from './basemaps.js'
+import { render } from './i18n/index.js'
+import {
+  BASEMAPS,
+  basemapLabel,
+  basemapReason,
+  customAttribution,
+  decodeTerrarium,
+  hillshade,
+  tileUrlError,
+} from './basemaps.js'
 
 const UTM = { basemap: 'osm', geographic: false }
+
+describe('basemapLabel', () => {
+  it('names every base layer in English and German, as the ribbon does', () => {
+    for (const b of BASEMAPS) {
+      expect(render(basemapLabel(b.value))).toBe(b.label)
+      expect(render(basemapLabel(b.value), 'de')).not.toMatch(/^ribbon\./)
+    }
+    expect(render(basemapLabel('terrain'), 'de')).toBe('Gelände')
+  })
+})
 
 describe('basemapReason', () => {
   it('offers every base layer in an ordinary CRS', () => {
@@ -11,13 +30,14 @@ describe('basemapReason', () => {
 
   it('greys the Mercator tile sets out for a polar CRS', () => {
     const polar = { basemap: 'gibs' }
-    expect(basemapReason('satellite', polar)).toMatch(/polar/)
-    expect(basemapReason('terrain', polar)).toMatch(/polar/)
+    expect(render(basemapReason('satellite', polar))).toMatch(/polar/)
+    expect(render(basemapReason('terrain', polar))).toMatch(/polar/)
+    expect(render(basemapReason('terrain', polar), 'de')).toMatch(/polare/)
     expect(basemapReason('auto', polar)).toBe('')
   })
 
   it('recognises a fetched polar projection by its area of use', () => {
-    expect(basemapReason('satellite', { basemap: 'osm', worldExtent: [-180, -90, 180, -60] })).toMatch(/polar/)
+    expect(render(basemapReason('satellite', { basemap: 'osm', worldExtent: [-180, -90, 180, -60] }))).toMatch(/polar/)
     // Svalbard-sized area: high latitude, but inside the tiles.
     expect(basemapReason('satellite', { basemap: 'osm', worldExtent: [10, 74, 35, 81] })).toBe('')
     // A geographic CRS spans pole to pole and still reprojects the tiles.
@@ -25,7 +45,7 @@ describe('basemapReason', () => {
   })
 
   it('greys every base layer in the model frame', () => {
-    expect(basemapReason('streets', null)).toMatch(/model frame/)
+    expect(render(basemapReason('streets', null))).toMatch(/model frame/)
   })
 })
 

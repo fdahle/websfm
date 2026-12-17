@@ -7,6 +7,25 @@ export default {
     tilesFailing: 'Basemap tiles are not loading. The tile server may be unreachable.',
     polarUnavailable: 'Polar basemap unavailable — showing grid only.',
     polarOffline: 'Offline: the polar basemap is unavailable until you reconnect. Showing grid only.',
+    // A base layer the map's frame cannot show (core/basemaps.js basemapReason, basemapChoice.js);
+    // {layer} is its name as the ribbon's Basemap menu gives it.
+    // The map's legend (core/mapData.js mapLegend), one entry per symbol drawn.
+    legend: {
+      imageGps: 'Image GPS',
+      cameraExif: 'Camera (EXIF)',
+      cameraModel: 'Camera (model)',
+      cameraImported: 'Camera (imported)',
+      gcp: 'GCP',
+      checkpoint: 'Checkpoint',
+      marker: 'Marker',
+      footprint: 'Footprint',
+      polygons: 'Polygons',
+      contours: 'Contours',
+      lines: 'Lines',
+    },
+    basemapNoPosition: 'The model frame has no position on Earth',
+    basemapNotPolar: 'Not available for polar coordinate systems',
+    basemapFallback: '{layer} base layer is not available for this coordinate system — showing the automatic one.',
     openImage: 'Open image {name}',
     downloadFootprints: 'Download footprints (GeoJSON)',
     removeFootprints: 'Remove footprints',

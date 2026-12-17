@@ -20,4 +20,16 @@ export default {
     'Oben die Datei wählen (oder auf ihre Zeile ziehen): der Dialog geht von selbst weiter, sobald sie gelesen ist',
   downloading: 'Wird heruntergeladen…',
   downloadingTitle: 'Das Modell wird heruntergeladen',
+  model: {
+    superpoint: 'SuperPoint-Feature-Detektor',
+    lightglue: 'LightGlue-Matcher (für SuperPoint)',
+    disk: 'DISK-Feature-Detektor',
+    lightglue_disk: 'LightGlue-Matcher (für DISK)',
+    aliked: 'ALIKED-Feature-Detektor',
+    lightglue_aliked: 'LightGlue-Matcher (für ALIKED)',
+    sam2_encoder: 'SAM2-Bildencoder',
+    sam2_decoder: 'SAM2-Maskendecoder',
+    ppocr_det: 'PP-OCR-Textdetektor',
+    ppocr_rec_en: 'PP-OCR-Texterkennung (Englisch)',
+  },
 }

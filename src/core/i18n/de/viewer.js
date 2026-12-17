@@ -6,6 +6,23 @@ export default {
     polarUnavailable: 'Polare Grundkarte nicht verfügbar — nur das Gitter wird gezeigt.',
     polarOffline:
       'Offline: Die polare Grundkarte ist nicht verfügbar, bis Sie wieder verbunden sind. Nur das Gitter wird gezeigt.',
+    legend: {
+      imageGps: 'Bild-GPS',
+      cameraExif: 'Kamera (EXIF)',
+      cameraModel: 'Kamera (Modell)',
+      cameraImported: 'Kamera (importiert)',
+      gcp: 'GCP',
+      checkpoint: 'Checkpoint',
+      marker: 'Marker',
+      footprint: 'Footprint',
+      polygons: 'Polygone',
+      contours: 'Höhenlinien',
+      lines: 'Linien',
+    },
+    basemapNoPosition: 'Der Modellrahmen hat keine Position auf der Erde',
+    basemapNotPolar: 'Für polare Koordinatensysteme nicht verfügbar',
+    basemapFallback:
+      'Die Grundkarte „{layer}“ ist für dieses Koordinatensystem nicht verfügbar — die automatische wird gezeigt.',
     openImage: 'Bild {name} öffnen',
     downloadFootprints: 'Footprints herunterladen (GeoJSON)',
     removeFootprints: 'Footprints entfernen',

@@ -81,34 +81,6 @@ export const SENSOR_ROLES = [
   ...FIDUCIAL_ROLES,
 ]
 
-export const SENSOR_ROLE_LABELS = {
-  ignore: 'Ignore',
-  image: 'Image name',
-  label: 'Label / ID',
-  width: 'Width (px)',
-  height: 'Height (px)',
-  focal: 'Focal length',
-  cx: 'Principal X (px)',
-  cy: 'Principal Y (px)',
-  ppxMm: 'Principal X (mm)',
-  ppyMm: 'Principal Y (mm)',
-  k1: 'Distortion k1',
-  k2: 'Distortion k2',
-  k3: 'Distortion k3',
-  k4: 'Distortion k4',
-  k5: 'Distortion k5',
-  k6: 'Distortion k6',
-  distortionModel: 'Lens model',
-  p1: 'Distortion p1',
-  p2: 'Distortion p2',
-  pixelSize: 'Pixel size (mm)',
-  ...Object.fromEntries(
-    FIDUCIAL_POSITIONS.flatMap((p) =>
-      ['x', 'y'].map((axis) => [fiducialRole(p.slot, axis), `Fiducial ${p.label} ${axis.toUpperCase()} (mm)`]),
-    ),
-  ),
-}
-
 // Returns each role mapped to a column index (or null). Header text when there is
 // a header; only a headerless file falls back to position (label, width, height,
 // focal) — with a header, an unrecognised column stays unassigned rather than

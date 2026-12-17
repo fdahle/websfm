@@ -53,7 +53,7 @@ import ViewerContextMenu from './ViewerContextMenu.vue'
 import GcpToolbar from './GcpToolbar.vue'
 import MapLayersPanel from './map/MapLayersPanel.vue'
 import RasterMeasurements from './RasterMeasurements.vue'
-import { t } from '../../composables/useI18n.js'
+import { t, tx } from '../../composables/useI18n.js'
 
 // Module map (this file keeps the lifecycle, interactions and watchers):
 //   map/mapContext.js              the built map's OL handles (`ctx`)
@@ -512,7 +512,7 @@ async function build(keepView = null) {
 
   // Add the selected basemap below the grid (index 0); core/basemapChoice.js.
   const { kind, note } = chooseBasemap(basemap.value, info, !!model)
-  if (note) basemapNote.value = note
+  if (note) basemapNote.value = tx(note)
   if (kind === 'gibs') {
     // Async: only the map that asked may receive it (a rebuild replaces ctx.map).
     makeGibsLayer(info)
@@ -865,8 +865,8 @@ defineExpose({
       </div>
 
       <div v-if="legend.length" class="legend">
-        <span v-for="e in legend" :key="e.label" class="legend-item"
-          ><span class="legend-dot" :class="e.kind"></span>{{ e.label }}</span
+        <span v-for="e in legend" :key="e.id" class="legend-item"
+          ><span class="legend-dot" :class="e.kind"></span>{{ tx(e.label) }}</span
         >
       </div>
     </div>

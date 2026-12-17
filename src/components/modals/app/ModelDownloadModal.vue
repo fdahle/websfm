@@ -12,6 +12,7 @@ import { useModelsStore } from '../../../stores/useModelsStore.js'
 import ModalShell from '../ui/ModalShell.vue'
 import I18nText from '../../I18nText.vue'
 import { useI18n } from '../../../composables/useI18n.js'
+import { modelLabel } from '../../../core/models/registry.js'
 
 const models = useModelsStore()
 const { t, tx } = useI18n()
@@ -68,7 +69,7 @@ function onDrop(item, ev) {
     <ul class="mdl-list">
       <li v-for="item in request.items" :key="item.id" class="mdl-item">
         <div class="mdl-row">
-          <span class="mdl-label">{{ item.label }}</span>
+          <span class="mdl-label">{{ tx(modelLabel(item.id)) }}</span>
           <span class="mdl-size">{{ mb(item.approxBytes) }}</span>
         </div>
         <div v-if="item.license" class="mdl-license">

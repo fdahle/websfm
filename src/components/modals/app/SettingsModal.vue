@@ -15,10 +15,10 @@ import { dialogPresets, loadDialogPresets, writeDialogPresets } from '../../../c
 import { renamePreset, withoutPreset } from '../../../core/dialogSettings.js'
 import { getGuideDoc } from '../../../core/help/guide.js'
 import { provideStepLayout } from '../../../composables/useStepLayout.js'
-import { BASEMAPS, SATELLITE } from '../../../core/basemaps.js'
+import { BASEMAPS, SATELLITE, basemapLabel } from '../../../core/basemaps.js'
 import { PLANNED_LANGUAGES, msg } from '../../../core/i18n/index.js'
 import { formatBytes } from '../../../core/io/projectArchive.js'
-import { MODELS, MODEL_CACHE_NAME, modelUrl } from '../../../core/models/registry.js'
+import { MODELS, MODEL_CACHE_NAME, modelUrl, modelLabel } from '../../../core/models/registry.js'
 import { isModelCached } from '../../../utils/modelCache.js'
 import * as opfs from '../../../utils/opfs.js'
 import { confirmDialog, closeUnlessDirty } from '../../../composables/useConfirmations.js'
@@ -176,7 +176,7 @@ async function requestDurableStorage() {
 const cachedModels = ref(null)
 async function refreshModels() {
   const found = []
-  for (const [id, m] of Object.entries(MODELS)) if (await isModelCached(modelUrl(id))) found.push(m.label)
+  for (const id of Object.keys(MODELS)) if (await isModelCached(modelUrl(id))) found.push(modelLabel(id))
   cachedModels.value = found
 }
 
@@ -506,7 +506,7 @@ function keepValid(e, set, stored, key) {
             :value="basemap"
             @change="setBasemap($event.target.value)"
           >
-            <option v-for="b in BASEMAPS" :key="b.value" :value="b.value">{{ b.label }}</option>
+            <option v-for="b in BASEMAPS" :key="b.value" :value="b.value">{{ tx(basemapLabel(b.value)) }}</option>
           </select>
         </div>
 
@@ -798,7 +798,7 @@ function keepValid(e, set, stored, key) {
               cachedModels == null
                 ? t('settings.models.checking')
                 : cachedModels.length
-                  ? t('settings.models.some', { names: cachedModels })
+                  ? t('settings.models.some', { names: cachedModels.map(tx) })
                   : t('settings.models.none')
             }}</span>
           </div>

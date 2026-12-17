@@ -2,13 +2,14 @@
 // Pure — components/viewers/map/mapBasemaps.js builds the OpenLayers layer for
 // the returned kind; the catalogue itself is core/basemaps.js.
 
-import { BASEMAPS, basemapReason } from './basemaps.js'
+import { basemapLabel, basemapReason } from './basemaps.js'
+import { msg } from './i18n/msg.js'
 
 /**
  * `choice` is the Basemap preference (BASEMAPS values), `info` the frame's
  * crsInfo (`basemap`: 'osm' | 'gibs' | null), `isModel` whether the map shows the
  * model frame. Returns `{ kind, note }`: kind is 'satellite' | 'terrain' | 'osm' |
- * 'gibs' | null (grid only); note is '' or the line explaining a fallback.
+ * 'gibs' | null (grid only); note is '' or the message explaining a fallback.
  *
  * "Automatic" preserves the CRS-aware polar layers; an explicit street layer uses
  * OSM everywhere. The model frame has no position on Earth, so it never gets a
@@ -19,7 +20,7 @@ export function chooseBasemap(choice, info, isModel) {
   if (isModel) return { kind: null, note: '' }
   let note = ''
   if (basemapReason(choice, info)) {
-    note = `${BASEMAPS.find((b) => b.value === choice)?.label} base layer is not available for this coordinate system — showing the automatic one.`
+    note = msg('viewer.map.basemapFallback', { layer: basemapLabel(choice) })
     choice = 'auto'
   }
   const kind =

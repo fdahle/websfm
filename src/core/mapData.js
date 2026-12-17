@@ -8,6 +8,7 @@
 // to the other frame's data never re-runs them.
 
 import { hasExifGps } from './io/gpsTag.js'
+import { msg } from './i18n/msg.js'
 
 /** Images with EXIF GPS and no enabled imported pose (a pose supersedes the GPS). */
 export function gpsImagesOf(images, poses) {
@@ -112,23 +113,24 @@ export function mapLegend({
   showFootprints = true,
 }) {
   const out = []
-  if (showCameras && gpsImages.length) out.push({ kind: 'img', label: 'Image GPS' })
+  // `id` names the entry (and its words, viewer.map.legend.<id>), `kind` its symbol.
+  const add = (kind, id) => out.push({ kind, id, label: msg(`viewer.map.legend.${id}`) })
+  if (showCameras && gpsImages.length) add('img', 'imageGps')
   if (showCameras) {
-    if (poses.some((p) => p.source === 'exif')) out.push({ kind: 'pose-exif', label: 'Camera (EXIF)' })
-    if (poses.some((p) => p.source === 'sfm')) out.push({ kind: 'pose', label: 'Camera (model)' })
-    if (poses.some((p) => p.source !== 'exif' && p.source !== 'sfm'))
-      out.push({ kind: 'pose', label: 'Camera (imported)' })
+    if (poses.some((p) => p.source === 'exif')) add('pose-exif', 'cameraExif')
+    if (poses.some((p) => p.source === 'sfm')) add('pose', 'cameraModel')
+    if (poses.some((p) => p.source !== 'exif' && p.source !== 'sfm')) add('pose', 'cameraImported')
   }
   if (showGcps) {
     const roles = new Set(gcps.map((g) => g.role ?? 'control'))
-    if ([...roles].some((r) => r !== 'check' && r !== 'marker')) out.push({ kind: 'gcp', label: 'GCP' })
-    if (roles.has('check')) out.push({ kind: 'gcp-check', label: 'Check point' })
-    if (roles.has('marker')) out.push({ kind: 'marker', label: 'Marker' })
+    if ([...roles].some((r) => r !== 'check' && r !== 'marker')) add('gcp', 'gcp')
+    if (roles.has('check')) add('gcp-check', 'checkpoint')
+    if (roles.has('marker')) add('marker', 'marker')
   }
-  if (showFootprints && footprints.length) out.push({ kind: 'footprint', label: 'Footprint' })
-  if (vectorLayers.some((l) => l.kind === 'polygons')) out.push({ kind: 'footprint', label: 'Polygons' })
+  if (showFootprints && footprints.length) add('footprint', 'footprint')
+  if (vectorLayers.some((l) => l.kind === 'polygons')) add('footprint', 'polygons')
   const lines = vectorLayers.filter((l) => l.kind === 'lines')
-  if (lines.some((l) => l.source !== 'imported')) out.push({ kind: 'contour', label: 'Contours' })
-  if (lines.some((l) => l.source === 'imported')) out.push({ kind: 'contour', label: 'Lines' })
+  if (lines.some((l) => l.source !== 'imported')) add('contour', 'contours')
+  if (lines.some((l) => l.source === 'imported')) add('contour', 'lines')
   return out
 }

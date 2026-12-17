@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useSensorsStore } from '../../../stores/useSensorsStore.js'
-import { DISTORTION_MODELS, distortionOf } from '../../../core/sfm/distortion.js'
+import { lensModelLabel } from '../../../core/sfm/distortion.js'
 import { useContextMenu } from '../../../composables/useContextMenu.js'
 import { useExpandedSet } from '../../../composables/useExpandedSet.js'
 import { useI18n } from '../../../composables/useI18n.js'
@@ -19,7 +19,7 @@ const emit = defineEmits(['toggle'])
 const sidebar = useSidebar()
 const sensorsStore = useSensorsStore()
 const { sensors } = storeToRefs(sensorsStore)
-const { t } = useI18n()
+const { t, tx } = useI18n()
 
 // Per-sensor expand state
 const { isExpanded, toggle: toggleSensorExpand } = useExpandedSet()
@@ -34,12 +34,6 @@ function fmtDims(s) {
     ? t('sidebar.sensors.dimensionsValue', { w: s.width, h: s.height })
     : t('sidebar.sensors.none')
 }
-// The lens model when it changes anything (a fisheye always does), else null.
-const lensLabel = (s) =>
-  distortionOf(s)
-    ? (DISTORTION_MODELS.find((m) => m.id === s.distortionModel) ?? DISTORTION_MODELS.find((m) => m.id === 'brown'))
-        ?.label
-    : null
 
 // The tooltip of a group that may hold photos of more than one camera
 // (core/sensors/splitSuggestions.js, via sidebar.sensorSplits).
@@ -169,8 +163,8 @@ function fromMenu(fn) {
           </div>
           <div class="detail-row">
             <span class="detail-label">{{ t('sidebar.sensors.lens') }}</span>
-            <span class="detail-value" :class="{ 'detail-dim': !lensLabel(sensor) }">{{
-              lensLabel(sensor) ?? t('sidebar.sensors.none')
+            <span class="detail-value" :class="{ 'detail-dim': !lensModelLabel(sensor) }">{{
+              lensModelLabel(sensor) ? tx(lensModelLabel(sensor)) : t('sidebar.sensors.none')
             }}</span>
           </div>
         </li>

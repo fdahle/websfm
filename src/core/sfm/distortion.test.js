@@ -13,7 +13,9 @@ import {
   parseDistortionModelName,
   undistortKeypoint,
   FISHEYE_MAX_RAY_DEG,
+  lensModelLabel,
 } from './distortion.js'
+import { render } from '../i18n/index.js'
 
 // A realistic mid-frame camera (1920×1080) with moderate barrel distortion + a
 // little tangential — the kind a drone/phone actually has.
@@ -237,5 +239,23 @@ describe('parseDistortionModelName', () => {
 
   it('every model maps to a COLMAP name that parses back to it', () => {
     for (const m of DISTORTION_MODELS) expect(parseDistortionModelName(m.colmap)).toBe(m.id)
+  })
+})
+
+describe('lensModelLabel', () => {
+  it('names the model in the user language, or nothing when the lens changes nothing', () => {
+    expect(lensModelLabel({ distortionModel: 'pinhole' })).toBeNull()
+    expect(lensModelLabel({ k1: 0, k2: 0 })).toBeNull()
+    expect(render(lensModelLabel({ distortionModel: 'radial', k1: 0.01 }))).toBe('Radial (k1)')
+    // Coefficients without a model id are Brown, as distortionOf reads them.
+    expect(render(lensModelLabel({ k1: 0.01 }))).toBe('Brown (k1,k2,k3,p1,p2)')
+    // A fisheye changes the projection even with every k zero.
+    expect(render(lensModelLabel({ distortionModel: 'fisheye' }), 'de')).toBe('Fisheye (k1–k4)')
+  })
+
+  it('has words for every model in English and German', () => {
+    for (const m of DISTORTION_MODELS)
+      for (const lang of ['en', 'de'])
+        expect(render({ key: `sensorTable.model.${m.id}` }, lang)).not.toMatch(/^sensorTable\./)
   })
 })
