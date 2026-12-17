@@ -36,6 +36,7 @@ import { readFile, readdir, writeFile, mkdir, rm, stat } from 'node:fs/promises'
 import { createWriteStream, createReadStream } from 'node:fs'
 import { join, dirname, extname, resolve, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { homedir } from 'node:os'
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 
@@ -286,7 +287,22 @@ const quiet = /^Matched: |^SIFT (start|done): |^Added image: |^Metadata /
 // project there, later runs start with `reopen` and repeat only the stages they name
 // (e.g. `reopen,ortho:a,ortho:b` on one set of depth maps), on the project named
 // `project` (default: the newest). Such a run skips ingest. Delete the profile by hand.
-const profileDir = cfg.profile ? resolve(repo, cfg.profile) : `${outPrefix}.profile`
+// A Firefox run's own profile goes on a fast disk (WEBSFM_BENCH_PROFILE_DIR, default
+// ~/.cache/websfm-bench), not beside its output: Firefox syncs each OPFS file to disk as it
+// closes, ~500 ms a file on a spinning disk against ~25 ms on an SSD (Chrome ~3 ms on
+// either). With the profile on /data1's HDD the example's import took 51 s instead of 3.5,
+// detection 69 s instead of 19 (exp/2026-12-17-firefox-match-save). Chrome's stays beside
+// the output, where a large run has room.
+const fastProfileBase = process.env.WEBSFM_BENCH_PROFILE_DIR || join(homedir(), '.cache', 'websfm-bench')
+const profileDir = cfg.profile
+  ? resolve(repo, cfg.profile)
+  : cfg.browser === 'firefox'
+    ? join(fastProfileBase, `${name}-${process.pid}.profile`)
+    : `${outPrefix}.profile`
+if (!cfg.profile && cfg.browser === 'firefox') {
+  await mkdir(fastProfileBase, { recursive: true })
+  console.log(`== profile: ${profileDir} (Firefox: on a fast disk, deleted afterwards)`)
+}
 // The GPU by default: on Linux only a headed Chrome with these flags reaches it (headless
 // has no adapter or SwiftShader, and matching quietly falls back to the CPU; README ▸
 // Linux). With a display, a config that sets neither `headed` nor `gpu` runs headed with

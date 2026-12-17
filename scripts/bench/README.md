@@ -6,6 +6,12 @@ same Pinia stores, worker pool, WebGPU matcher and OPFS persistence as the UI. E
 gets a fresh on-disk browser profile, deleted afterwards, so it starts from an empty OPFS.
 The profile is on disk because an incognito context keeps OPFS and blobs in memory, and
 a multi-GB dataset exhausts that.
+A Firefox run's profile goes on a fast disk, `WEBSFM_BENCH_PROFILE_DIR` (default
+`~/.cache/websfm-bench`), not beside its output: Firefox syncs every OPFS file to disk as it
+closes it, about half a second a file on a spinning disk, which made a Firefox run on
+`/data1` several times slower in import and detection than the same run on an SSD. A
+config's own `profile` stays where it says: keep a Firefox one on an SSD too, or its times
+are the disk's.
 
 ## What is where
 

@@ -56,3 +56,7 @@ reaching the GPU*). The traps below each cost a run before they were written dow
   not comparable: put `pruneclouds` after `reopen` with `"pruneclouds": { "all": true }`
   (without it the main dense cloud stays open). `export:dense` without `cloudName` takes
   the newest computed cloud.
+- A Firefox time is only right with its profile on an SSD: Firefox syncs each OPFS file to
+  disk on close (~500 ms a file on /data1's HDD, ~25 ms on the NVMe). run-bench puts a
+  Firefox run's own profile in `~/.cache/websfm-bench` since 2026-12-17; Firefox runs from
+  before that, and any config with a `profile` on /data1, carry the disk's time.
