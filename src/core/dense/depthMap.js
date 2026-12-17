@@ -12,7 +12,14 @@ import { levelPerturbStarts } from './refineSchedule.js'
 import { cameraCenter, triangulationAngle, toScaledPx } from '../sfm/geometry.js'
 import { relativePose, project } from './denseGeometry.js'
 import { numOpt, boolOpt, DENSE_KNOB_RANGES } from './denseOptions.js'
-import { projectDensePeakBytes, workingPixels, streamedRetainedMaps, depthMapsUnsavedFor } from './memBudget.js'
+import {
+  projectDensePeakBytes,
+  workingPixels,
+  streamedRetainedMaps,
+  depthMapsUnsavedFor,
+  MAX_BUDGET_BYTES,
+} from './memBudget.js'
+import { formatBytes } from '../formatBytes.js'
 import { filterSettings } from './geomFilter.js'
 import { buildPlanarPrior, planarSupport, drawPlanarPrior } from './planarPrior.js'
 import { MAX_BUFFER_BYTES } from '../bufferLimit.js'
@@ -918,6 +925,25 @@ export function planDepthRun({
   const tiled = fitDepthQuality({ quality, budget, ...base, ...tiling })
   if (tiled && (!whole || overTex(whole.maxDim) || tiled.maxDim > whole.maxDim)) return { ...tiled, tilePx }
   return whole ? { ...whole, tilePx: 0 } : null
+}
+
+// The log's warning when the fit lowered the working size (planDepthRun `reduced`):
+// `asked` px for `quality` would need `need` bytes (Infinity: a plane past one browser
+// buffer), the run works at `maxDim` px projected at `fitBytes` within `budget`. Raising
+// the budget is advised only below the tab's buffer share (MAX_BUDGET_BYTES), which a
+// depth run never passes.
+export function depthStepDownText({ quality, asked, need, budget, maxDim, fitBytes }) {
+  const atShare = budget >= MAX_BUDGET_BYTES
+  return (
+    `Quality '${quality}' at ${asked.toLocaleString('en')} px ` +
+    (Number.isFinite(need)
+      ? `would need ≈ ${formatBytes(need)} against the ${formatBytes(budget)} budget`
+      : `would hold a plane larger than one browser buffer (${formatBytes(MAX_BUFFER_BYTES)})`) +
+    ` — working at ${maxDim.toLocaleString('en')} px, the largest size that fits ` +
+    (atShare ? `the ${formatBytes(budget)} of buffers a browser tab may hold` : `the ${formatBytes(budget)} budget`) +
+    ` (≈ ${formatBytes(fitBytes)}).` +
+    (atShare ? '' : ' Raise the memory budget (Settings ▸ Compute) for a larger size.')
+  )
 }
 
 // The method a run uses (DEPTHMAP_DEFAULTS.method): 'full' or 'fast', 'auto' (or blank) =

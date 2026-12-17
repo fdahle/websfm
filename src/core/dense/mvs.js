@@ -39,6 +39,7 @@ export {
   holdToTextureLimit,
   fitDepthQuality,
   planDepthRun,
+  depthStepDownText,
   autoBestK,
   depthMapSettings,
 } from './depthMap.js'

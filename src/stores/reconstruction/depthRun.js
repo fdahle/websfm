@@ -14,6 +14,7 @@ import {
   qualityToMaxDim,
   holdToTextureLimit,
   planDepthRun,
+  depthStepDownText,
   filterConfig,
   filterSettings,
   autoMinConsistent,
@@ -357,12 +358,17 @@ export function createDepthRun({
         if (!fit && resolved.quality && !explicit) resolved.maxDim = qualityToMaxDim(resolved.quality, nativeLong)
         if (fit && !explicit) {
           const asked = qualityToMaxDim(resolved.quality, nativeLong)
+          // The fit lowered the size: by the budget, or by a plane past one browser buffer.
           if (fit.reduced)
             log(
-              `Quality '${resolved.quality}' at ${asked.toLocaleString('en')} px would need ≈ ` +
-                `${formatBytes(plan(resolved.quality, Infinity).proj.total)} against the ${formatBytes(budget)} budget — ` +
-                `working at ${fit.maxDim.toLocaleString('en')} px, the largest size that fits (≈ ${formatBytes(fit.proj.total)}). ` +
-                'Raise the memory budget (Settings ▸ Compute) to keep the full size.',
+              depthStepDownText({
+                quality: resolved.quality,
+                asked,
+                need: plan(resolved.quality, Infinity).proj.total,
+                budget,
+                maxDim: fit.maxDim,
+                fitBytes: fit.proj.total,
+              }),
               'warn',
               'Dense',
             )

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { planDepthTiles, sourceCropRect, cropK, cropPlane, pasteCore } from './depthTiles.js'
 import { relativePose } from './denseGeometry.js'
-import { planDepthRun, fitDepthQuality } from './depthMap.js'
+import { planDepthRun, fitDepthQuality, depthStepDownText } from './depthMap.js'
+import { MAX_BUDGET_BYTES } from './memBudget.js'
 import { DENSE_TUNING } from '../tuning.js'
 import { MAX_BUFFER_BYTES } from '../bufferLimit.js'
 
@@ -185,5 +186,29 @@ describe('planDepthRun', () => {
     const w = fitDepthQuality({ ...base, quality: 'ultra', budget: 1e15 })
     expect(12 * px(w.maxDim)).toBeLessThanOrEqual(MAX_BUFFER_BYTES)
     expect(12 * px(w.maxDim + 50)).toBeGreaterThan(MAX_BUFFER_BYTES)
+  })
+})
+
+describe('depthStepDownText', () => {
+  const GiB = 2 ** 30
+  const base = { quality: 'ultra', asked: 33048, maxDim: 19200, fitBytes: 11.9 * GiB }
+
+  it('names the need against a budget the user can raise', () => {
+    const t = depthStepDownText({ ...base, need: 30 * GiB, budget: 8 * GiB })
+    expect(t).toContain('would need ≈ 30 GB against the 8.0 GB budget')
+    expect(t).toContain('working at 19,200 px')
+    expect(t).toContain('Raise the memory budget')
+  })
+
+  it('says a plane would pass one buffer instead of printing no number', () => {
+    const t = depthStepDownText({ ...base, need: Infinity, budget: 8 * GiB })
+    expect(t).toContain('larger than one browser buffer')
+    expect(t).not.toMatch(/≈ —|Infinity|NaN/)
+  })
+
+  it('advises no raise at the buffer share a tab may hold', () => {
+    const t = depthStepDownText({ ...base, need: Infinity, budget: MAX_BUDGET_BYTES })
+    expect(t).toContain('of buffers a browser tab may hold')
+    expect(t).not.toContain('Raise the memory budget')
   })
 })
