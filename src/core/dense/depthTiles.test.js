@@ -146,6 +146,18 @@ describe('planDepthRun', () => {
   const kh9 = Array.from({ length: 4 }, () => ({ width: 33048, height: 16328 }))
   const base = { sizes: kh9, backend: 'gpu', nSources: 3, streamMaps: true, geomConsistency: true, full: false }
 
+  it('a set of film scans (grey) is charged its one-channel rasters: a larger size in the same budget', () => {
+    const grey = kh9.map((s) => ({ ...s, grey: true }))
+    const opts = { ...base, quality: 'ultra', texLimit: 16384, budget: 12 * GiB }
+    const c = planDepthRun(opts)
+    const g = planDepthRun({ ...opts, sizes: grey })
+    expect(g.maxDim).toBeGreaterThan(c.maxDim + 500)
+    expect(g.proj.total).toBeLessThanOrEqual(12 * GiB)
+    // At the same size, three quarters of the colour raster term (12 of 16 B per scan's px).
+    const same = planDepthRun({ ...opts, sizes: grey, maxDim: c.maxDim })
+    expect(same.proj.raster).toBeCloseTo(0.75 * c.proj.raster, -3)
+  })
+
   it('a map that fits whole runs whole, as the plain fit has it', () => {
     const small = Array.from({ length: 50 }, () => ({ width: 6000, height: 4000 }))
     const p = planDepthRun({ ...base, sizes: small, quality: 'high', budget: 12 * GiB, texLimit: 16384 })

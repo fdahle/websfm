@@ -237,6 +237,10 @@ export function createDepthRun({
           // worker's memory pre-flight counts real pixels, not maxDim².
           width: fid?.frame?.width ?? im.meta?.width ?? 0,
           height: fid?.frame?.height ?? im.meta?.height ?? 0,
+          // A grey image (a film scan) is held as one channel, which the plan charges at
+          // half a colour photo's raster: its pyramid's channels, else the file's samples
+          // per pixel.
+          grey: (im.pyramidIndex?.channels ?? im.meta?.channels) === 1,
         })
       }
       if (disabled) log(`${pluralize(disabled, 'disabled image')} left out of the depth maps`, 'info', 'Dense')
@@ -346,7 +350,7 @@ export function createDepthRun({
             quality,
             maxDim: explicit,
             budget: cap,
-            sizes: inputImages.map((im) => ({ width: im.width, height: im.height })),
+            sizes: inputImages.map((im) => ({ width: im.width, height: im.height, grey: im.grey })),
             backend: settings.useGpu ? 'gpu' : 'wasm',
             texLimit: onGpu ? backend.maxTextureDim : null,
             nSources: Math.min(16, settings.maxSources ?? 6),
@@ -744,6 +748,7 @@ export function createDepthRun({
         nSources,
         backend: 'wasm',
         pixels: images.map((im) => workingPixels(im.width, im.height, settings.maxDim)),
+        grey: images.map((im) => !!im.grey),
         retainedMaps: streamedRetainedMaps(
           depthMapsUnsavedFor(
             15 * Math.max(0, ...images.map((im) => workingPixels(im.width, im.height, settings.maxDim))),

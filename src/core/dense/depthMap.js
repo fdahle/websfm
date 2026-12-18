@@ -876,6 +876,7 @@ function projectDepthRun({ sizes, maxDim, backend, nSources, streamMaps, geomCon
     nSources,
     backend,
     pixels,
+    grey: sizes.map((s) => !!s.grey),
     retainedMaps: streamMaps ? streamedRetainedMaps(depthMapsUnsavedFor(15 * Math.max(0, ...pixels))) : sizes.length,
     filterMaps: geomConsistency && !streamMaps ? sizes.length : 0,
     planarPrior: full,

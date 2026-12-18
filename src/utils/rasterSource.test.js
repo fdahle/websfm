@@ -6,6 +6,7 @@ import {
   readLevelRect,
   readNativeRect,
   isPyramid,
+  rasterizePyramid,
   rasterizePyramidTo,
 } from '../workers/rasterSource.js'
 import { halveRows, PYRAMID_TUNING } from '../core/io/rasterPyramid.js'
@@ -175,5 +176,66 @@ describe('rasterizePyramidTo from a level past one canvas', () => {
     }
     expect([big.width, big.height]).toEqual([200, 399])
     expect(Array.from(big.data)).toEqual(Array.from(small.data))
+  })
+})
+
+describe('a grey pyramid read as its one channel', () => {
+  // Each read with { channel: true } against the RGBA read: the channel must be the RGBA's
+  // red, value for value, at a quarter of the bytes.
+  const red = (rgba) => Array.from(rgba).filter((_, i) => i % 4 === 0)
+  const build = async (spp) => {
+    const { blob } = testImage(301, 600, spp)
+    return openPyramid(await buildPyramidFromTiff(blob, { tileSize: 64, minLong: 40, previews: false }))
+  }
+
+  it('reads a level rect as one channel', async () => {
+    const src = await build(1)
+    const rect = { x0: 30, y0: 50, x1: 200, y1: 300 }
+    const rgba = readLevelRect(src, 0, rect)
+    const one = readLevelRect(src, 0, rect, { one: true })
+    expect([one.width, one.height]).toEqual([rgba.width, rgba.height])
+    expect(one.data.length).toBe(one.width * one.height)
+    expect(Array.from(one.data)).toEqual(red(rgba.data))
+  })
+
+  it('serves a level as it is, and averages a level past one canvas down in bands, as one channel', async () => {
+    const src = await build(1)
+    const area = PYRAMID_TUNING.maxAreaPx
+    try {
+      PYRAMID_TUNING.maxAreaPx = 100_000
+      for (const [w, h] of [
+        [200, 399],
+        [151, 300],
+      ]) {
+        const rgba = rasterizePyramidTo(src, w, h)
+        const one = rasterizePyramidTo(src, w, h, { channel: true })
+        expect(one.data).toBe(null)
+        expect(one.channel).toBeInstanceOf(Uint8Array)
+        expect(one.channel.length).toBe(w * h)
+        expect(Array.from(one.channel)).toEqual(red(rgba.data))
+        expect(one.scaleXY).toEqual(rgba.scaleXY)
+      }
+      // Level 1 within 2 %: served as it is.
+      const lvl = rasterizePyramid(src, 300)
+      const lvlOne = rasterizePyramid(src, 300, { channel: true })
+      expect(lvlOne.width * lvlOne.height).toBe(lvl.width * lvl.height)
+      expect(Array.from(lvlOne.channel)).toEqual(red(lvl.data))
+    } finally {
+      PYRAMID_TUNING.maxAreaPx = area
+    }
+  })
+
+  it('leaves a colour pyramid in RGBA', async () => {
+    const src = await build(3)
+    const area = PYRAMID_TUNING.maxAreaPx
+    try {
+      PYRAMID_TUNING.maxAreaPx = 100_000
+      const rgba = rasterizePyramidTo(src, 200, 399)
+      const asked = rasterizePyramidTo(src, 200, 399, { channel: true })
+      expect(asked.channel).toBeUndefined()
+      expect(Array.from(asked.data)).toEqual(Array.from(rgba.data))
+    } finally {
+      PYRAMID_TUNING.maxAreaPx = area
+    }
   })
 })

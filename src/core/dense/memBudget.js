@@ -143,15 +143,22 @@ export function depthMapsUnsavedFor(mapBytes) {
   return Math.max(0, Math.min(DENSE_TUNING.depthMapsUnsaved, byBytes))
 }
 
+// A grey raster held (its channel, also its grey plane, and its mask), and one being read.
+const GREY_RASTER_BYTES_PER_PX = 2
+const GREY_DECODE_BYTES_PER_PX = 4
+
 // Project the peak resident bytes of a Build-Depth-Maps run, so the pre-flight over-
 // rather than under-counts:
 //   • store cache — depth (f32) + cost (f32) + rgb (u8) + normals (2×i16, octNormals.js)
 //     planes: 15 B/px × `retainedMaps`. Without streaming every map is retained to the end
 //     (retainedMaps = nImages); a streamed run hands each map off as it finishes, so
 //     only the one in flight is resident (retainedMaps = 1).
-//   • worker raster cache — RGBA per image held for the whole batch: 4 B/px ×
-//     nImages (Step 4's eviction + gray-only caching reduces this; pass
-//     rasterBytesPerPx to reflect it).
+//   • worker raster cache — each image's raster for the whole batch (depthRasters.js
+//     createRasterCache): a colour photo `rasterBytesPerPx` (RGBA, 4), a grey one
+//     (`grey[i]`, a film scan) 2 B/px, its one channel, which is also its grey plane,
+//     and its mask; plus, with any grey image, one being read (4 B/px of the largest
+//     grey one: a decoded file's RGBA before it is cut to one channel, or the scan
+//     before the film warp beside its warped copy).
 //   • GPU transient (gpu backend only) — for the image in flight: state (16) +
 //     readback (16) + JS-heap slice (16) + source textures (4 B/px × nSources).
 //   • cross-view filter masks — the in-memory filter (mvs.js filterDepthMapsGeometric)
@@ -179,6 +186,7 @@ export function projectDensePeakBytes({
   nSources = 6,
   backend = 'wasm',
   rasterBytesPerPx = 4,
+  grey = null,
   retainedMaps = nImages,
   filterMaps = retainedMaps,
   pixels = null,
@@ -197,7 +205,13 @@ export function projectDensePeakBytes({
   // `count` maps of the largest size, or all of them when every map is held.
   const some = (count) => (count >= px.length ? sum : count * largest)
   const store = 15 * some(retainedMaps) // depth 4 + cost 4 + rgb 3 + normals 4 (octahedral)
-  const raster = rasterBytesPerPx * sum
+  let raster = 0
+  let greyMax = 0
+  for (let i = 0; i < px.length; i++) {
+    raster += (grey?.[i] ? GREY_RASTER_BYTES_PER_PX : rasterBytesPerPx) * px[i]
+    if (grey?.[i]) greyMax = Math.max(greyMax, px[i])
+  }
+  raster += GREY_DECODE_BYTES_PER_PX * greyMax
   const crop = tilePx > 0 ? (tilePx + 2 * tileOverlap) ** 2 : Infinity
   const tiled = largest > crop
   const kernel = tiled ? crop : largest // the pixels one kernel call holds

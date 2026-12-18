@@ -181,8 +181,9 @@ export async function filmMaskLut(mask, r) {
   return resampleMaskLut(scanLut, sd.w, sd.h, map, r.width, r.height)
 }
 
-// Greyscale rasters (R = G = B everywhere) kept as one channel; the grey plane is
-// rgbaToGray's own expression on (v, v, v), so it matches it exactly.
+// Greyscale rasters (R = G = B everywhere) kept as one channel, which is also their grey
+// plane: v itself. (rgbaToGray's weighted sum of (v, v, v) truncates to v − 1 for about a
+// quarter of the values, a rounding error of the float sum, not a grey.)
 export function isGreyRgba(data) {
   for (let o = 0; o < data.length; o += 4) if (data[o] !== data[o + 1] || data[o] !== data[o + 2]) return false
   return true
@@ -191,11 +192,6 @@ export function firstChannel(data) {
   const v = new Uint8Array(data.length >> 2)
   for (let i = 0; i < v.length; i++) v[i] = data[i * 4]
   return v
-}
-export function greyFromChannel(v) {
-  const gray = new Uint8Array(v.length)
-  for (let i = 0; i < v.length; i++) gray[i] = (v[i] * 0.299 + v[i] * 0.587 + v[i] * 0.114) | 0
-  return gray
 }
 export function rgbFromChannel(v) {
   const rgb = new Uint8Array(v.length * 3)
@@ -300,12 +296,13 @@ export function createRasterCache({ rasterize, images, order, srcUuidsByImg, max
   const prepMs = { raster: 0, mask: 0, gray: 0, post: 0, saveWait: 0, waited: 0 }
   const decodeRaster = async (url) => {
     const tR = performance.now()
-    let r = await rasterize(url, maxDim)
+    // A grey pyramid (a large film scan) is read as its one channel, never as RGBA.
+    let r = await rasterize(url, maxDim, { channel: true })
     // A greyscale raster (a film scan) is held as its one channel: four bytes a
     // pixel for every raster still needed filled the tab's buffer pool on a film
     // block at High (7.5 GB). Decided before the warp, which then moves one channel
-    // instead of four; grey plane and colours come out bit for bit the same.
-    if (isGreyRgba(r.data)) r = { ...r, data: null, channel: firstChannel(r.data) }
+    // instead of four; the colours come out bit for bit the same.
+    if (r.data && isGreyRgba(r.data)) r = { ...r, data: null, channel: firstChannel(r.data) }
     // Undistort at ingest so every dense consumer stays pinhole (mirrors sparse).
     const meta = metaByUrl.get(url)
     if (meta?.fid) {
@@ -334,12 +331,11 @@ export function createRasterCache({ rasterize, images, order, srcUuidsByImg, max
         const mask = r.fid ? (im.mask ? await filmMaskLut(im.mask, r) : null) : await undistortedMask(im.mask, r)
         prepMs.mask += performance.now() - tM
         const tG = performance.now()
-        const gray = r.channel ? greyFromChannel(r.channel) : rgbaToGray(r.data, r.width, r.height)
+        // A grey raster's channel is its grey plane, the same array: nothing writes into
+        // either, and a film scan holds one byte a pixel for both (and its mask).
+        const gray = r.channel ?? rgbaToGray(r.data, r.width, r.height)
         prepMs.gray += performance.now() - tG
-        ledger.track(
-          `raster:${srcKey(im.url)}`,
-          r.width * r.height * ((r.channel ? 1 : 4) + 1) + (mask ? mask.length : 0),
-        )
+        ledger.track(`raster:${srcKey(im.url)}`, r.width * r.height * (r.channel ? 1 : 5) + (mask ? mask.length : 0))
         return { r, mask, gray }
       })()
       job.catch(() => {}) // a prefetch nobody awaits yet must not be an unhandled rejection

@@ -231,8 +231,12 @@ function tileBytes(src, k, col, row) {
   return bytes
 }
 
-/** RGBA pixels of a level-pixel rect of level k (clipped to the level); `src` from openPyramid. */
-export function readLevelRect(src, k, rect) {
+/**
+ * RGBA pixels of a level-pixel rect of level k (clipped to the level); `src` from
+ * openPyramid. `one` with a one-channel (grey) pyramid: its one channel, 1 B a pixel,
+ * the same values as the RGBA's red.
+ */
+export function readLevelRect(src, k, rect, { one = false } = {}) {
   const { index } = src
   const L = index.levels[k],
     C = index.channels,
@@ -243,10 +247,18 @@ export function readLevelRect(src, k, rect) {
     y1 = Math.min(L.height, Math.ceil(rect.y1))
   const w = Math.max(0, x1 - x0),
     h = Math.max(0, y1 - y0)
-  const out = new Uint8ClampedArray(w * h * 4)
+  const grey = one && C === 1
+  const out = new Uint8ClampedArray(w * h * (grey ? 1 : 4))
   for (const p of tilesForRect(index, k, { x0, y0, x1, y1 })) {
     const t = tileBytes(src, k, p.col, p.row)
     const tw = Math.min(ts, L.width - p.col * ts)
+    if (grey) {
+      for (let r = 0; r < p.sh; r++) {
+        const s = (p.sy + r) * tw + p.sx
+        out.set(t.subarray(s, s + p.sw), (p.dy + r) * w + p.dx)
+      }
+      continue
+    }
     for (let r = 0; r < p.sh; r++) {
       let s = ((p.sy + r) * tw + p.sx) * C,
         d = ((p.dy + r) * w + p.dx) * 4
@@ -265,11 +277,17 @@ export function readLevelRect(src, k, rect) {
   return { data: out, width: w, height: h }
 }
 
+// A grey result as rasterize's one-channel shape: `channel` (a Uint8Array, 1 B a pixel)
+// in place of the RGBA `data`.
+const asChannel = (data) => ({ data: null, channel: new Uint8Array(data.buffer, data.byteOffset, data.length) })
+
 /**
  * rasterize() for a pyramid: the whole image, long side ≤ maxDim, with the same
- * result shape ({ data, width, height, scale, scaleXY, natW, natH }).
+ * result shape ({ data, width, height, scale, scaleXY, natW, natH }). `channel` with a
+ * grey pyramid: its one channel as `channel` and no `data`, never widened to RGBA (four
+ * times the bytes; a large film scan's RGBA alone is near one buffer).
  */
-export function rasterizePyramid(src, maxDim) {
+export function rasterizePyramid(src, maxDim, { channel = false } = {}) {
   const { width: natW, height: natH } = src.index
   const scale = Math.min(1, maxDim / Math.max(natW, natH))
   // Within 2 % of a level: that level as it is, no resample (and none of the canvas
@@ -277,13 +295,17 @@ export function rasterizePyramid(src, maxDim) {
   const k = levelFor(src.index, scale, { slack: LEVEL_SLACK })
   const L = src.index.levels[k]
   if (levelServesAsIs(src.index, k, scale, { slack: LEVEL_SLACK })) {
-    const lvl = readLevelRect(src, k, { x0: 0, y0: 0, x1: L.width, y1: L.height })
+    const one = channel && src.index.channels === 1
+    const lvl = readLevelRect(src, k, { x0: 0, y0: 0, x1: L.width, y1: L.height }, { one })
     // A level's pixel is exactly 2^k native pixels (rasterPyramid.js), whatever its
     // last partial column.
     const s = levelScale(k)
-    return { data: lvl.data, width: L.width, height: L.height, scale: s, scaleXY: [s, s], natW, natH }
+    const px = one ? asChannel(lvl.data) : { data: lvl.data }
+    return { ...px, width: L.width, height: L.height, scale: s, scaleXY: [s, s], natW, natH }
   }
-  const r = rasterizePyramidTo(src, Math.max(1, Math.round(natW * scale)), Math.max(1, Math.round(natH * scale)))
+  const r = rasterizePyramidTo(src, Math.max(1, Math.round(natW * scale)), Math.max(1, Math.round(natH * scale)), {
+    channel,
+  })
   return { ...r, scale }
 }
 const LEVEL_SLACK = 0.02
@@ -292,16 +314,20 @@ const LEVEL_SLACK = 0.02
  * The whole image resampled to exactly width × height: the coarsest level at or above
  * that scale, resampled over the native extent (edge-aligned, as drawImage of the
  * full image does), so `scaleXY` = target / native per axis exactly as for a URL.
+ * `channel`: a grey pyramid's one channel, as rasterizePyramid.
  */
-export function rasterizePyramidTo(src, width, height) {
+export function rasterizePyramidTo(src, width, height, { channel = false } = {}) {
   const { width: natW, height: natH } = src.index
-  // The result is one RGBA buffer; past one canvas it never meets a canvas (below).
-  if (4 * width * height > MAX_BUFFER_BYTES) {
+  const one = channel && src.index.channels === 1
+  const bytes = one ? 1 : 4
+  // The result is one buffer; past one canvas it never meets a canvas (below).
+  if (bytes * width * height > MAX_BUFFER_BYTES) {
     throw new Error(
       `rasterize: ${width}×${height} px of a ${natW}×${natH} image exceeds one buffer ` +
-        `(${Math.floor(MAX_BUFFER_BYTES / 4 / 1e6)} MP of RGBA) — use a lower resolution`,
+        `(${Math.floor(MAX_BUFFER_BYTES / bytes / 1e6)} MP${one ? '' : ' of RGBA'}) — use a lower resolution`,
     )
   }
+  const shaped = (data) => (one ? asChannel(data) : { data })
   const k = levelFor(src.index, Math.max(width / natW, height / natH))
   const L = src.index.levels[k]
   // A level past one canvas (level 0 of a scan over ~200 MP, asked for more than half its
@@ -309,14 +335,22 @@ export function rasterizePyramidTo(src, width, height) {
   // average the level down in bands instead, never holding it whole.
   if ((needsPyramid(L.width, L.height) || needsPyramid(width, height)) && (width !== L.width || height !== L.height)) {
     const s = levelScale(k)
-    const data = resampleLevelBands(src, k, natW * s, natH * s, width, height)
-    return { data, width, height, scale: width / natW, scaleXY: resizeScale(width, height, natW, natH), natW, natH }
+    const data = resampleLevelBands(src, k, natW * s, natH * s, width, height, { one })
+    return {
+      ...shaped(data),
+      width,
+      height,
+      scale: width / natW,
+      scaleXY: resizeScale(width, height, natW, natH),
+      natW,
+      natH,
+    }
   }
-  const lvl = readLevelRect(src, k, { x0: 0, y0: 0, x1: L.width, y1: L.height })
-  let data = lvl.data
-  if (width !== L.width || height !== L.height) {
+  const same = width === L.width && height === L.height
+  let data = readLevelRect(src, k, { x0: 0, y0: 0, x1: L.width, y1: L.height }, { one: one && same }).data
+  if (!same) {
     const from = new OffscreenCanvas(L.width, L.height)
-    from.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(lvl.data, L.width, L.height), 0, 0)
+    from.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(data, L.width, L.height), 0, 0)
     const dst = new OffscreenCanvas(width, height)
     const ctx = dst.getContext('2d', { willReadFrequently: true })
     ctx.imageSmoothingQuality = 'high'
@@ -324,8 +358,24 @@ export function rasterizePyramidTo(src, width, height) {
     const s = levelScale(k)
     ctx.drawImage(from, 0, 0, natW * s, natH * s, 0, 0, width, height)
     data = ctx.getImageData(0, 0, width, height).data
+    // A level within one canvas is small: its grey is the RGBA's red, taken here.
+    if (one) data = firstOf4(data)
   }
-  return { data, width, height, scale: width / natW, scaleXY: resizeScale(width, height, natW, natH), natW, natH }
+  return {
+    ...shaped(data),
+    width,
+    height,
+    scale: width / natW,
+    scaleXY: resizeScale(width, height, natW, natH),
+    natW,
+    natH,
+  }
+}
+
+function firstOf4(data) {
+  const v = new Uint8ClampedArray(data.length >> 2)
+  for (let i = 0; i < v.length; i++) v[i] = data[i * 4]
+  return v
 }
 
 // Area-average taps along one axis: output pixel i covers [i·f, (i+1)·f) of a source
@@ -356,12 +406,14 @@ export function boxTaps(extent, n, limit) {
 }
 
 // Level `k` averaged down to width × height (its native extent extW × extH level px), read
-// in bands of rows so the level is never held whole. RGBA, alpha 255.
+// in bands of rows so the level is never held whole. RGBA, alpha 255; `one` with a grey
+// pyramid: its one channel, the same values as the RGBA's red (the same arithmetic).
 const RESAMPLE_BAND_ROWS = 128
-export function resampleLevelBands(src, k, extW, extH, width, height) {
+export function resampleLevelBands(src, k, extW, extH, width, height, { one = false } = {}) {
   const L = src.index.levels[k]
   const tx = boxTaps(extW, width, L.width),
     ty = boxTaps(extH, height, L.height)
+  if (one && src.index.channels === 1) return resampleGreyBands(src, k, L, tx, ty, width, height)
   const out = new Uint8ClampedArray(width * height * 4)
   const acc = new Float32Array(width * 3)
   for (let oy0 = 0; oy0 < height; oy0 += RESAMPLE_BAND_ROWS) {
@@ -402,6 +454,37 @@ export function resampleLevelBands(src, k, extW, extH, width, height) {
         out[d + 2] = acc[x * 3 + 2]
         out[d + 3] = 255
       }
+    }
+  }
+  return out
+}
+
+// resampleLevelBands of a grey pyramid's one channel.
+function resampleGreyBands(src, k, L, tx, ty, width, height) {
+  const out = new Uint8ClampedArray(width * height)
+  const acc = new Float32Array(width)
+  for (let oy0 = 0; oy0 < height; oy0 += RESAMPLE_BAND_ROWS) {
+    const oy1 = Math.min(height, oy0 + RESAMPLE_BAND_ROWS)
+    const sy0 = ty.start[oy0],
+      sy1 = ty.start[oy1 - 1] + (ty.off[oy1] - ty.off[oy1 - 1])
+    const strip = readLevelRect(src, k, { x0: 0, y0: sy0, x1: L.width, y1: sy1 }, { one: true }).data
+    const hz = new Float32Array((sy1 - sy0) * width)
+    for (let r = 0; r < sy1 - sy0; r++) {
+      const sb = r * L.width
+      for (let ox = 0, h = r * width; ox < width; ox++, h++) {
+        let c = 0
+        for (let t = tx.off[ox], p = sb + tx.start[ox]; t < tx.off[ox + 1]; t++, p++) c += tx.w[t] * strip[p]
+        hz[h] = c
+      }
+    }
+    for (let oy = oy0; oy < oy1; oy++) {
+      acc.fill(0)
+      for (let t = ty.off[oy], r = ty.start[oy] - sy0; t < ty.off[oy + 1]; t++, r++) {
+        const wt = ty.w[t],
+          hb = r * width
+        for (let i = 0; i < width; i++) acc[i] += wt * hz[hb + i]
+      }
+      out.set(acc, oy * width)
     }
   }
   return out

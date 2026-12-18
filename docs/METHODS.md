@@ -1716,6 +1716,14 @@ into the source views. Optional `filterDepthMap` (median and speckle cleanup).
   is 4 B/px. The kernels still take and return Float32 normals (a tile's seed normals are
   decoded from its crop); maps saved with Float32 normals read as they are (told apart by
   the plane's length).
+- **Rasters**: each image's working raster stays while a later map needs it
+  (`workers/ops/depthRasters.js` `createRasterCache`). A greyscale photo, a film scan, is held
+  as its one channel, which is also its grey plane: the value itself, not the weighted sum of
+  three equal channels, whose float rounding puts about a quarter of the values one level low.
+  A grey pyramid is read as that channel, never widened to RGBA (`rasterizePyramid`
+  `channel`). `projectDensePeakBytes` charges a grey image 2 B/px (the channel and its mask)
+  plus one image being read at 4 B/px, and a colour one 4 B/px; `planDepthRun` takes the
+  greyness from the pyramid's channels, else the file's samples per pixel.
 - **Window step** (`DENSE_TUNING.windowStep`, 1): sampling every other row and column of a
   larger window, as COLMAP and ACMM do, saves ~30 % time for 1.4–1.5 F1, so it is off.
 

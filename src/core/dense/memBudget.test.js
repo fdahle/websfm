@@ -166,10 +166,18 @@ describe('projectDensePeakBytes', () => {
     expect(gpu.method).toBe(32 * npix + (24 + 10) * 4 * npix)
   })
 
-  it('a lower rasterBytesPerPx (gray-only cache) reduces the raster term', () => {
-    const full = projectDensePeakBytes({ nImages: 5, maxDim: 1000, rasterBytesPerPx: 4 })
-    const gray = projectDensePeakBytes({ nImages: 5, maxDim: 1000, rasterBytesPerPx: 1 })
-    expect(gray.raster).toBeLessThan(full.raster)
+  it('charges a grey image 2 B/px held and, with any grey image, one read at 4 B/px of the largest', () => {
+    const pixels = [100, 300, 200]
+    const colour = projectDensePeakBytes({ nImages: 3, maxDim: 20, pixels })
+    expect(colour.raster).toBe(4 * 600)
+    const mixed = projectDensePeakBytes({ nImages: 3, maxDim: 20, pixels, grey: [true, false, true] })
+    expect(mixed.raster).toBe(2 * 100 + 4 * 300 + 2 * 200 + 4 * 200)
+    // Four film scans of P px: 12 P, not 16 P.
+    const film = projectDensePeakBytes({ nImages: 4, maxDim: 20, pixels: [50, 50, 50, 50], grey: [1, 1, 1, 1] })
+    expect(film.raster).toBe(12 * 50)
+    expect(film.total - film.raster).toBe(
+      projectDensePeakBytes({ nImages: 4, maxDim: 20, pixels: [50, 50, 50, 50] }).total - 16 * 50,
+    )
   })
 })
 

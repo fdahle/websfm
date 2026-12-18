@@ -196,6 +196,7 @@ export function makeDenseOps({ rasterize }) {
       nSources: maxSources,
       backend: bk.backend ? 'gpu' : 'wasm',
       pixels: workPixels,
+      grey: order.map((i) => !!images[i].grey),
       retainedMaps: streamMaps ? streamedRetainedMaps(unsavedLimit) : order.length,
       // The in-memory cross-view filter below; streamed maps are filtered by its own pass.
       filterMaps: geomConsistency && !streamMaps ? order.length : 0,

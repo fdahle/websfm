@@ -55,10 +55,11 @@ function describeUrl(url) {
   return url.length > 120 ? `${url.slice(0, 120)}… (${url.length} chars)` : url
 }
 
-async function rasterize(url, maxDim) {
+async function rasterize(url, maxDim, { channel = false } = {}) {
   // An image past the canvas limit is a tiled pyramid (rasterSource.js), read at the
-  // level the request needs; same result shape.
-  if (isPyramid(url)) return rasterizePyramid(await openPyramid(url), maxDim)
+  // level the request needs; same result shape. `channel`: a grey pyramid comes back as
+  // its one channel (`channel`, no `data`); a decoded file is always RGBA.
+  if (isPyramid(url)) return rasterizePyramid(await openPyramid(url), maxDim, { channel })
   let resp
   try {
     resp = await fetch(url)
