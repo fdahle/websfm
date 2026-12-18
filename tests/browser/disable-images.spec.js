@@ -107,7 +107,7 @@ test('Reduce overlap counts as the settings change and disables the photos it do
   await page.locator('.ribbon').getByRole('button', { name: 'Images' }).click()
   await page.getByRole('menuitem', { name: /Reduce overlap/ }).click()
   const dialog = page.locator('.modal', { hasText: 'Reduce Overlap' })
-  await expect(dialog).toContainText('sparse points stand in for the surface')
+  await expect(dialog).toContainText('tie points stand in for the surface')
 
   // One photo per point: the five-photo block needs fewer than five.
   await dialog.locator('#ro-coverage').fill('1')
