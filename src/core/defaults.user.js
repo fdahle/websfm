@@ -187,6 +187,9 @@ export const MATCH_DEFAULTS = {
   retrievalNeighbors: 20,
   lgMaxKeypoints: 2048, // per-image cap fed to LightGlue (plain path)
   lgTiled: false, // coarse-to-fine tiled guided matching (full density)
+  // FlexGlue's depth: 'full' (9 transformer layers) | 'fast' (5: a third faster, a few
+  // percent fewer correct matches; exp/2026-12-18-flexglue-probe).
+  fgDepth: 'full',
   lgTileBudget: 2048, // max keypoints per tile side when tiled (attention budget)
   subsetGate: true, // cheap coarse pre-test to skip non-overlapping pairs
   // MINIMUM spatially-uniform keypoints per image in the pre-test. The actual

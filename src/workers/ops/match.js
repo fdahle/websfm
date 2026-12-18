@@ -1,13 +1,15 @@
 import { matchDescriptors } from '../../core/features/bruteforce.js'
 import { asKeypoints } from '../../core/features/keypoints.js'
 import { matchLightGlue, matchLightGlueTiled } from '../../core/features/lightglue.js'
+import { matchFlexGlue, flexGlueInput } from '../../core/features/flexglue.js'
 import { verifyMatches, verifyPointPairs } from '../../core/features/verify.js'
 import { trainCodebook, vladEncode, topKSimilar, diverseSimilar } from '../../core/features/retrieval.js'
 import { beginGpuMatchRun, endGpuMatchRun, matchDescriptorsGpu } from '../gpu/matchGpu.js'
 
-// Matching + geometric-verification ops. No worker-local pixel helpers needed —
-// these operate on already-detected keypoints/descriptors.
-export function makeMatchOps() {
+// Matching + geometric-verification ops. They work on already-detected keypoints and
+// descriptors; only FlexGlue reads pixels (`rasterize`, compute.worker.js), to describe a
+// photo it has not seen this run.
+export function makeMatchOps({ rasterize } = {}) {
   async function match([descA, descB, options = {}]) {
     return { result: await matchDescriptors(descA, descB, options) }
   }
@@ -37,6 +39,19 @@ export function makeMatchOps() {
     const fn = args.tiled ? matchLightGlueTiled : matchLightGlue
     // Keypoints arrive structured-cloned ({ data, rgb }: the class does not survive).
     return { result: await fn({ ...args, kpsA: asKeypoints(args.kpsA), kpsB: asKeypoints(args.kpsB), onLog }) }
+  }
+
+  // FlexGlue (core/features/flexglue.js): `a`/`b` carry each photo's cache key, compute
+  // source, size, turn and keypoints; a photo not in the feature cache is read here at up
+  // to `decodeMaxDim` px and shrunk to the descriptor's view.
+  async function matchFlexGluePair([args = {}], { emit } = {}) {
+    const onLog = emit ? (msg, level) => emit('log', [msg, level]) : undefined
+    const loadInput = async (side) => {
+      const img = args[side]
+      const raster = await rasterize(img.source, args.decodeMaxDim ?? 4096, { channel: true })
+      return flexGlueInput(raster, { natW: img.natW, natH: img.natH, turn: img.turn ?? 0 })
+    }
+    return { result: await matchFlexGlue({ ...args, loadInput, onLog }) }
   }
 
   async function verify([kpsA, kpsB, matches, options = {}]) {
@@ -81,6 +96,7 @@ export function makeMatchOps() {
     matchGpu,
     matchGpuEnd,
     matchLightGlue: matchLightGluePair,
+    matchFlexGlue: matchFlexGluePair,
     verify,
     retrievalCodebook,
     retrievalEncode,

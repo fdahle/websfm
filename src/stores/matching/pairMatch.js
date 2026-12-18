@@ -2,7 +2,15 @@
 // the ratio test and cross-check, the fundamental-matrix verification and the
 // acceptance gate, and the entry it leaves in the match store. Split out of
 // useMatchesStore; `deps` are the store's own state and helpers.
-import { matchDescriptors, matchLightGlue, verifyPointPairs, GPU_MATCH_WORKER } from '../../workers/computeClient.js'
+import {
+  matchDescriptors,
+  matchFlexGlue,
+  matchLightGlue,
+  verifyPointPairs,
+  GPU_MATCH_WORKER,
+} from '../../workers/computeClient.js'
+import { flexGlueKeypoints, selectQueryKeypoints } from '../../core/features/flexglue.js'
+import { computeSourceOf } from '../../utils/image.js'
 import { inlierSpread, packMatchedPoints, qualityOrder } from '../../core/features/verify.js'
 import { makeVerifyMapper, mapVerifyPoints, expandInlierMask } from '../../core/features/verifyFrame.js'
 import { distortionOf } from '../../core/sfm/distortion.js'
@@ -206,7 +214,13 @@ export function createPairMatcher({
       // being the overlap prefilter, or too few pairs for the saving to be worth the
       // false-negative risk. Set on the settings object rather than checked here
       // because both reasons are properties of the *run*, not of this pair.
-      const gateEnabled = settings.subsetGate !== false && settings.matcher !== 'lightglue' && !settings._skipSubsetGate
+      // Neither learned matcher takes the gate: LightGlue has its own coarse pass, and
+      // FlexGlue is chosen for the pairs whose descriptors agree too little to pass it.
+      const gateEnabled =
+        settings.subsetGate !== false &&
+        settings.matcher !== 'lightglue' &&
+        settings.matcher !== 'flexglue' &&
+        !settings._skipSubsetGate
       // Size each image's sample from its OWN keypoint count (fraction × N, within the
       // floor and ceiling): a real pair then reads (sA/NA)(sB/NB)·M = fraction²·M
       // putatives whatever the counts, as the per-pair size did, but each image's sample
@@ -307,32 +321,38 @@ export function createPairMatcher({
         return
       }
 
-      const loadStarted = performance.now()
-      const descA = await loadDesc(srcA.uuid, srcA)
-      const descB = await loadDesc(srcB.uuid, srcB)
+      // FlexGlue reads keypoints and pixels, never descriptors: any detector, even two.
+      const flexGlue = settings.matcher === 'flexglue'
+      let descA = null,
+        descB = null
+      if (!flexGlue) {
+        const loadStarted = performance.now()
+        descA = await loadDesc(srcA.uuid, srcA)
+        descB = await loadDesc(srcB.uuid, srcB)
 
-      entry.timing.descriptorLoadMs += performance.now() - loadStarted
-      entry.timing.descriptorBytes = (descA?.byteLength ?? 0) + (descB?.byteLength ?? 0)
-      if (!descA || !descB) {
-        entry.status = 'error'
-        const names = `${imgA.name} / ${imgB.name}`
-        log(`Match failed: descriptors missing for ${names} — run Detect Features again`, 'error', 'Matching')
-        touchSoon()
-        return
-      }
+        entry.timing.descriptorLoadMs += performance.now() - loadStarted
+        entry.timing.descriptorBytes = (descA?.byteLength ?? 0) + (descB?.byteLength ?? 0)
+        if (!descA || !descB) {
+          entry.status = 'error'
+          const names = `${imgA.name} / ${imgB.name}`
+          log(`Match failed: descriptors missing for ${names} — run Detect Features again`, 'error', 'Matching')
+          touchSoon()
+          return
+        }
 
-      const dimA = srcA.descDim ?? 128
-      const dimB = srcB.descDim ?? 128
-      if (
-        dimA !== dimB ||
-        (srcA.detector ?? 'sift') !== (srcB.detector ?? 'sift') ||
-        !Number.isSafeInteger(dimA) ||
-        dimA <= 0 ||
-        descA.length !== kpsA.length * dimA ||
-        descB.length !== kpsB.length * dimB ||
-        (settings.matcher === 'lightglue' && !learnedDetector(srcA.detector))
-      ) {
-        throw new Error('Incompatible descriptors — detect both images with the same detector before matching')
+        const dimA = srcA.descDim ?? 128
+        const dimB = srcB.descDim ?? 128
+        if (
+          dimA !== dimB ||
+          (srcA.detector ?? 'sift') !== (srcB.detector ?? 'sift') ||
+          !Number.isSafeInteger(dimA) ||
+          dimA <= 0 ||
+          descA.length !== kpsA.length * dimA ||
+          descB.length !== kpsB.length * dimB ||
+          (settings.matcher === 'lightglue' && !learnedDetector(srcA.detector))
+        ) {
+          throw new Error('Incompatible descriptors — detect both images with the same detector before matching')
+        }
       }
 
       // Without a run's cache (one pair matched again), the gate on this pair's own load.
@@ -388,6 +408,34 @@ export function createPairMatcher({
           { ...timing('matchingMs'), onLog: (msg, level = 'info') => log(msg, level, 'Matching') },
         )
         raw = res.matches
+      } else if (flexGlue) {
+        // FlexGlue (core/features/flexglue.js): each photo's keypoints (one per physical
+        // point, spread when capped) in its turned frame, and the pixels it reads on a
+        // feature-cache miss. The worker returns indices into the lists fed.
+        const side = async (src, kps) => {
+          const [natW, natH] = imageDims(src, kps)
+          const turn = src.detectSettings?.turn || 0
+          const idx = selectQueryKeypoints(kps, { canon: canonFor(kps), max: settings.fgMaxKeypoints })
+          const { kpts, size } = flexGlueKeypoints(kps, idx, natW, natH, turn)
+          await images.whenComputeReady(src)
+          const source = computeSourceOf(src)
+          const sourceKey = typeof source === 'string' ? source : (source?.key ?? '')
+          return { idx, img: { key: `${src.uuid}|${turn}|${sourceKey}`, source, natW, natH, turn, kpts, size } }
+        }
+        const [a, b] = await Promise.all([side(srcA, kpsA), side(srcB, kpsB)])
+        const res = await matchFlexGlue(
+          {
+            a: a.img,
+            b: b.img,
+            depth: settings.fgDepth,
+            minConf: settings.fgMinConf,
+            maxDistancePx: settings.fgMaxDistancePx,
+            cacheSize: settings.fgFeatureCache,
+            decodeMaxDim: settings.fgDecodeMaxDim,
+          },
+          { ...timing('matchingMs'), onLog: (msg, level = 'info') => log(msg, level, 'Matching') },
+        )
+        raw = res.matches.map((m) => ({ ia: a.idx[m.ia], ib: b.idx[m.ib], score: m.score }))
       } else {
         const res = await bruteForce(
           descA,

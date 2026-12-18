@@ -76,7 +76,8 @@ components/*.vue ──► stores/*.js ──► workers/computeClient.js ──
 1. **Detect**: SIFT in Rust, or a learned detector (ALIKED, DISK, SuperPoint) through ONNX
    Runtime Web. Large images can be detected in tiles.
 2. **Match**: brute-force nearest neighbour with a ratio test (WASM, or WebGPU), or
-   LightGlue, then RANSAC fundamental-matrix verification. Pairs can be preselected
+   LightGlue, or FlexGlue (whole-photo features from a DINOv3 network, WebGPU only), then
+   RANSAC fundamental-matrix verification. Pairs can be preselected
    from camera positions or a capture-order window.
 3. **Sparse SfM**: initial pair selection, incremental registration (P3P + robust
    PnP), Levenberg–Marquardt bundle adjustment with optional self-calibration, track

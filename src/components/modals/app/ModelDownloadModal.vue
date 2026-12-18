@@ -82,7 +82,7 @@ function onDrop(item, ev) {
         <div v-if="item.userSupplied" class="mdl-byo" @dragover.prevent.stop @drop.prevent.stop="onDrop(item, $event)">
           <p v-if="item.ready" class="mdl-ok">{{ t('modelDownload.received') }}</p>
           <template v-else>
-            <p class="mdl-byo-text">{{ t('modelDownload.byo') }}</p>
+            <p class="mdl-byo-text">{{ t(item.byo === 'terms' ? 'modelDownload.byoTerms' : 'modelDownload.byo') }}</p>
             <ol class="mdl-steps">
               <li>
                 <I18nText k="modelDownload.stepDownload" :params="{ file: item.sourceFile }"

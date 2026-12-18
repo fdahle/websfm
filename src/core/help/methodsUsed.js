@@ -37,8 +37,9 @@ export function methodsUsed(f = {}, lang = 'en') {
   if (det) push('features', det.method, det.refs)
   if (f.pairing === 'retrieval') push('pairs', say('retrieval'), ['jegou2010', 'arandjelovic2013'])
   if (f.matcher) {
-    const lg = f.matcher === 'lightglue'
-    push('matching', lg ? 'LightGlue' : say('nn'), lg ? ['lindenberger2023'] : ['lowe2004'])
+    if (f.matcher === 'lightglue') push('matching', 'LightGlue', ['lindenberger2023'])
+    else if (f.matcher === 'flexglue') push('matching', 'FlexGlue', ['lindenberger2026'])
+    else push('matching', say('nn'), ['lowe2004'])
     const magsac = f.verifier === 'magsac'
     push(
       'verification',

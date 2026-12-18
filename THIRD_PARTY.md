@@ -49,6 +49,8 @@ next to the app, and the app downloads each one when first used.
 | SAM 2 (hiera-tiny) | facebookresearch/sam2, ONNX export by onnx-community on Hugging Face | Apache-2.0 | [`SAM2.txt`](licenses/models/SAM2.txt) |
 | PP-OCRv5 mobile text detector and English recogniser | PaddlePaddle/PaddleOCR, exported by `scripts/models/export-ppocr.py`; their character table is `src/core/ocr/dictEn.js` | Apache-2.0 | [`PaddleOCR.txt`](licenses/models/PaddleOCR.txt) |
 | SuperPoint | magicleap/SuperPointPretrainedNetwork | Non-commercial | **Not distributed**: the user supplies the file, and a build leaves it out |
+| FlexGlue matchers (Full: 9 layers, Fast: 5) | cvg/FlexGlue `flexglue.pth` (its matcher weights), exported by `scripts/models/export-flexglue.py` | MIT | [`FlexGlue.txt`](licenses/models/FlexGlue.txt) |
+| FlexGlue image features (DINOv3 ConvNeXt-B) | cvg/FlexGlue release `flexglue_descriptor.onnx` | DINOv3 License, MIT | **Not distributed**: the user supplies the file, and a build leaves it out; [`DINOv3.txt`](licenses/models/DINOv3.txt), [`FlexGlue.txt`](licenses/models/FlexGlue.txt) |
 
 ## Data
 

@@ -35,6 +35,7 @@ import * as opfs from '/src/utils/opfs.js'
 import { flushPersistence } from '/src/utils/persistence.js'
 import { useComputeSettings } from '/src/composables/useComputeSettings.js'
 import { RECONSTRUCT_DEFAULTS, RECONSTRUCT_PRESETS } from '/src/core/defaults.user.js'
+import { flexGlueModelIds } from '/src/core/features/flexglue.js'
 import { learnedDetector } from '/src/core/features/learnedDetectors.js'
 import { LOD_MIN_POINTS } from '/src/core/lod/build.js'
 import { MODEL_CACHE_NAME, modelUrl } from '/src/core/models/registry.js'
@@ -2769,6 +2770,7 @@ window.bench = {
       const spec = learnedDetector(images.images.find((i) => i.kpStatus === 'done')?.detector)
       if (spec) await provideModels([spec.matcherModelId])
     }
+    if (settings.matcher === 'flexglue') await provideModels(flexGlueModelIds(settings.fgDepth ?? 'full'))
     const t0 = performance.now()
     const run = await runOperation('run_match', settings)
     let accepted = 0,

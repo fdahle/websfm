@@ -100,7 +100,7 @@ methods behind each stage.
 | Area | Highlights |
 | --- | --- |
 | **Import** | Photos, video (frames picked by camera motion and sharpness), masks, camera poses and calibration, GCPs, polygon and line layers (CSV, GeoJSON, GeoPackage, Shapefile), reference DEMs and orthophotos, point clouds and meshes; projects from COLMAP, Metashape, OpenSfM, OpenMVG, NVM and Bundler |
-| **Alignment** | SIFT or learned detectors (ALIKED, DISK, SuperPoint); brute-force or LightGlue matching with RANSAC verification; incremental reconstruction with bundle adjustment and self-calibration, fisheye lenses included; the Workflow Builder runs the stages in one go, with quality gates between them |
+| **Alignment** | SIFT or learned detectors (ALIKED, DISK, SuperPoint); brute-force, LightGlue or FlexGlue matching with RANSAC verification; incremental reconstruction with bundle adjustment and self-calibration, fisheye lenses included; the Workflow Builder runs the stages in one go, with quality gates between them |
 | **Georeferencing** | GCPs marked in the photos or on the map, or found automatically against a reference orthophoto or a free Sentinel-2 image; RTK and EXIF camera positions; scale bars; any CRS (proj4); DEM co-registration |
 | **Dense** | PatchMatch depth maps on the graphics card (WebGPU) or the CPU, fused into a dense point cloud |
 | **Products** | DSM and bare-earth DTM, true orthophoto, screened-Poisson mesh with texture, reflectance maps from multispectral cameras, contours, slope, aspect and hillshade |
@@ -125,7 +125,7 @@ listed in [docs/features.md](docs/features.md).
   suite runs in it as well as in Chromium. The suite also runs in WebKit, Safari's
   engine; **Safari** itself has not been tried on real data. The app lists what a
   browser lacks, and what it costs, when it starts.
-- The learned backends (ALIKED, DISK, SuperPoint, LightGlue, Smart Select) download their model
+- The learned backends (ALIKED, DISK, SuperPoint, LightGlue, FlexGlue, Smart Select) download their model
   weights on first use — you'll be asked to confirm, and each file is cached
   locally afterwards (see [Model files](docs/deployment.md#model-files)).
 
@@ -226,7 +226,7 @@ page stays responsive during a run.
 | Workers | [`src/workers/`](src/workers/) | Run every processing step off the page, spread over all CPU cores; WebGPU kernels for matching and depth maps |
 | Core | [`src/core/`](src/core/) | The pipeline's computation in plain JavaScript: tracks, depth-map filtering and fusion, DEMs, orthophotos, georeferencing, readers and writers. It touches no interface or storage (a lint rule checks), so it runs in the workers and in the Node tests alike |
 | Rust | [`crates/`](crates/), compiled to [`src/wasm/`](src/wasm/) | The numerical kernels: SIFT, matching and geometric verification, camera pose, multi-threaded bundle adjustment, PatchMatch, Poisson meshing, LAZ and image codecs |
-| Models | ONNX Runtime Web | The learned detectors and matcher (ALIKED, DISK, SuperPoint, LightGlue) and Smart Select masks |
+| Models | ONNX Runtime Web | The learned detectors and matchers (ALIKED, DISK, SuperPoint, LightGlue, FlexGlue) and Smart Select masks |
 
 [ARCHITECTURE.md](ARCHITECTURE.md) follows one operation through these layers and
 says which files a change touches.

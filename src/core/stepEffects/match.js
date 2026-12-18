@@ -3,7 +3,7 @@
 // far; the other steps' lines are still computed in the dialog. Each line is a message
 // (core/i18n); its words are in core/i18n/<lang>/matchFeatures.js.
 import { MATCH_TUNING } from '../tuning.js'
-import { scoped } from '../i18n/msg.js'
+import { msg, scoped } from '../i18n/msg.js'
 
 const M = scoped('matchFeatures.effect')
 
@@ -74,4 +74,37 @@ export function smallDetection(images, tuning = MATCH_TUNING) {
     scale: scales[scales.length >> 1],
     nativeMax: Math.max(...small.map((im) => Math.max(im.meta?.width || 0, im.meta?.height || 0))),
   }
+}
+
+// How long FlexGlue's pairs take on a mid-range GPU (tuning.fgSecondsFull/Fast a pair),
+// as { unit, v }: 'min' or 'h' with the rounded value, 'less' under a minute.
+export function flexGlueTime(s, pairs, tuning = MATCH_TUNING) {
+  const sec = pairs * (s.fgDepth === 'fast' ? tuning.fgSecondsFast : tuning.fgSecondsFull)
+  if (sec < 60) return { unit: 'less', v: 0 }
+  if (sec < 5400) return { unit: 'min', v: Math.round(sec / 60) }
+  return { unit: 'h', v: Math.round(sec / 360) / 10 }
+}
+
+// Step 2 with FlexGlue: its depth, keypoint budget and, for a known pair count, the time
+// its pairs take (null: the pairs are not known until the run, as with footprints).
+export function flexGlueEffect(s, pairs, tuning = MATCH_TUNING) {
+  const time = pairs > 0 ? flexGlueTime(s, pairs, tuning) : null
+  return M('flexglue', {
+    depth: s.fgDepth === 'fast' ? 'fast' : 'full',
+    n: tuning.fgMaxKeypoints,
+    known: time ? 'yes' : 'no',
+    unit: time?.unit ?? 'less',
+    v: time?.v ?? 0,
+  })
+}
+
+// Its short fact: the depth, and the time where the pairs are known.
+export function flexGlueShort(s, pairs, tuning = MATCH_TUNING) {
+  const time = pairs > 0 ? flexGlueTime(s, pairs, tuning) : null
+  return msg('matchFeatures.short.flexglue', {
+    depth: s.fgDepth === 'fast' ? 'fast' : 'full',
+    known: time ? 'yes' : 'no',
+    unit: time?.unit ?? 'less',
+    v: time?.v ?? 0,
+  })
 }

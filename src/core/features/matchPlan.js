@@ -68,6 +68,7 @@ export function subsetGateStatus({
   pairCount = null,
 } = {}) {
   if (matcher === 'lightglue') return { active: false, reason: msg('matchFeatures.gate.lightglue') }
+  if (matcher === 'flexglue') return { active: false, reason: msg('matchFeatures.gate.flexglue') }
   if (!subsetGate) return { active: false, reason: null }
   if (strategy === 'sequential') {
     return {

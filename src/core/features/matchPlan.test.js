@@ -51,6 +51,11 @@ describe('estimatePairCount', () => {
 })
 
 describe('subsetGateStatus — mirrors matchAll’s run-level bypasses', () => {
+  it('is off for FlexGlue, whatever the pairing, with a reason', () => {
+    const s = subsetGateStatus({ matcher: 'flexglue', pairCount: 8001 })
+    expect(s.active).toBe(false)
+    expect(s.reason.key).toBe('matchFeatures.gate.flexglue')
+  })
   it('runs for a large exhaustive brute-force run', () => {
     expect(subsetGateStatus({ pairCount: 8001 })).toEqual({ active: true, reason: null })
   })

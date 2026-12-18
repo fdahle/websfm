@@ -1057,6 +1057,53 @@ export const MATCH_TUNING = {
   //
   // skip a tile with fewer keypoints than this on either side
   lgTileMinKps: 32,
+  // ── FlexGlue ──
+  // FlexGlue matches at most this many keypoints of each photo, picked spread over the
+  // frame. More gives more matches per pair at a little more time; the photos' own
+  // features, not the keypoints, take most of a pair's time.
+  //
+  // core/features/flexglue.js selectQueryKeypoints. 4096 is the sparse setting the
+  // FlexGlue paper reports. On WebGPU the readout costs ~70 ms at 2,048 and ~150 ms at
+  // ~3,300 keypoints a photo against ~830 ms for the 9 transformer layers, which do not
+  // depend on the count (exp/2026-12-18-flexglue-probe, Quadro RTX 5000).
+  fgMaxKeypoints: 4096,
+  // FlexGlue matches below this confidence (0–1) are dropped. Raise it for fewer, surer
+  // matches.
+  //
+  // The model's filter_threshold input; 0.1 is FlexGlue's own default.
+  fgMinConf: 0.1,
+  // How far (px, in FlexGlue's 512 px view of the photo) the point FlexGlue predicts may
+  // lie from the keypoint it is matched to. Raise it for more matches, at more matches to
+  // a neighbouring keypoint that verification may let through.
+  //
+  // The model's max_distance_px input, scaled inside the graph by the long side / 512
+  // (~12 px on a 6,000 px photo at 1). FlexGlue's own default is 3. On ETH3D office in the
+  // app (exp/2026-12-18-flexglue-app): 3 → inlier ratio 0.49, camera error p90 7.8 mm, one
+  // camera off; 1 → 0.64, 4.4 mm, none off, 43,325 against 51,807 inliers. The probe
+  // (2026-12-18-flexglue-probe) kept 94 % of the correct matches at 1 px.
+  fgMaxDistancePx: 1,
+  // How many photos' FlexGlue features a matching run keeps in memory (4 MB each). A
+  // photo missing from it is read and described again, which costs a fraction of a
+  // second.
+  //
+  // 256 × 64 × 64 float32 = 4 MiB a photo; the descriptor takes ~80 ms on WebGPU plus
+  // the decode, against ~1 s a pair for the matcher, so a miss costs little.
+  fgFeatureCache: 64,
+  // The size (px, long side) a photo is read at before FlexGlue shrinks it to its 512 px
+  // view. Larger reads the photo more faithfully, at more memory while it is read.
+  //
+  // FlexGlue resizes the original with bilinear sampling and no antialiasing (as
+  // torch.nn.functional.interpolate); reading at ≤ 4,096 px first bounds a 100 MP scan
+  // to 64 MB of RGBA and changes the 512 px input only slightly.
+  fgDecodeMaxDim: 4096,
+  // The time Match Features expects for one image pair with FlexGlue Full and Fast
+  // (seconds, on a mid-range GPU), for the estimate in its dialog.
+  //
+  // Measured on a Quadro RTX 5000 in Chrome, fp32 (exp/2026-12-18-flexglue-probe):
+  // 9 layers 1,020 ms, 5 layers 670 ms a pair with the top-64 readout, plus ~80 ms a
+  // photo for its features.
+  fgSecondsFull: 1.1,
+  fgSecondsFast: 0.75,
   // ── Subset gate ──
   // The subset gate runs only with at least this many image pairs. On fewer, matching
   // every pair in full takes seconds, and a skipped real pair could split the photos into

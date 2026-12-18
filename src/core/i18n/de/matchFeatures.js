@@ -75,6 +75,16 @@ export default {
         'Deskriptor-Matching nach nächstem Nachbarn mit dem Ratio-Test nach Lowe. Funktioniert mit jedem Detektor.',
       bruteforce: 'Brute-Force + RANSAC',
       lightglue: 'LightGlue (gelernt)',
+      hintFlexglue:
+        'Gelernter Matcher, der neben den Keypoints die ganzen Fotos vergleicht: findet bei schwierigen Paaren (sich wiederholende Strukturen, starke Blickwechsel) mehr Matches, mit jedem Detektor, bei etwa einer Sekunde je Paar auf der GPU. Für Blöcke, die die anderen in Stücke zerfallen lassen.',
+      flexglue: 'FlexGlue (gelernt)',
+      noWebgpu: 'FlexGlue läuft nur mit WebGPU: Nutzen Sie Chrome oder Edge auf einem Rechner mit GPU',
+    },
+    fgDepth: {
+      label: 'FlexGlue-Tiefe',
+      full: 'Voll',
+      fast: 'Schnell',
+      hint: 'Voll rechnet alle neun Schichten des Matchers, Schnell fünf: ein Drittel schneller, mit einigen Prozent weniger richtigen Matches.',
     },
     ratioThreshold: {
       label: 'Ratio-Schwelle',
@@ -163,6 +173,8 @@ export default {
   },
   gate: {
     lightglue: 'LightGlue matcht jedes Paar vollständig.',
+    flexglue:
+      'FlexGlue matcht jedes Paar vollständig: Es ist für die schwierigen Paare gemacht, die ein schneller Blick abweisen würde.',
     sequential:
       'Nicht genutzt mit sequenzieller Paarbildung: Die Aufnahmereihenfolge hat überlappende Paare schon gewählt, und ein falsches Veto würde die Kette brechen.',
     preselect: 'Nicht genutzt mit Vorauswahl: Kamerapositionen oder Footprints haben überlappende Paare schon gewählt.',
@@ -194,6 +206,8 @@ export default {
       'LightGlue matcht zuerst eine grobe Stichprobe, um die Bilder auszurichten, und dann jeden Keypoint in ausgerichteten Kacheln.',
     lgFast: 'LightGlue matcht die stärksten {n, number} je Bild in einem Durchgang.',
     lgFastAll: 'LightGlue matcht die stärksten Keypoints (alle) je Bild in einem Durchgang.',
+    flexglue:
+      'FlexGlue ({depth, select, fast {Schnell, 5 Schichten} other {Voll, 9 Schichten}}) vergleicht jedes Fotopaar als Ganzes und matcht bis zu {n, number} über das Bild verteilte Keypoints je Foto{known, select, yes {: {unit, select, min {etwa {v, number} min} h {etwa {v, number} h} other {unter einer Minute}} auf einer GPU der Mittelklasse} other {}}.',
     verify: {
       on: 'Matches, die nicht zu einer Epipolargeometrie passen (auf {px, number} px in der Detektionsauflösung), werden verworfen.',
       off: 'Aus — jeder vorläufige Match bleibt, auch die falschen.',
@@ -231,6 +245,8 @@ export default {
     lgTiled: 'LightGlue · Kacheln',
     lgCap: 'LightGlue · ≤ {n, number}',
     lgAll: 'LightGlue · alle',
+    flexglue:
+      'FlexGlue · {depth, select, fast {Schnell} other {Voll}}{known, select, yes { · {unit, select, min {~{v, number} min} h {~{v, number} h} other {< 1 min}}} other {}}',
     ransac: 'RANSAC {px, number} px',
     bridge: 'Brückenpaare',
     bridgeTurned: 'Brücken · gedrehte Fotos',

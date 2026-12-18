@@ -21,6 +21,11 @@ describe('methodsUsed', () => {
     expect(refsOf('Lens model')).toEqual(['kannala2006'])
   })
 
+  it('cites FlexGlue when it matched, on any detector', () => {
+    const m = methodsUsed({ detector: 'sift', matcher: 'flexglue', verifier: 'ransac', sparse: true })
+    expect(m.find((x) => x.step === 'Matching').refs).toEqual(['lindenberger2026'])
+  })
+
   it('describes the orthophoto from its recorded method', () => {
     const [o] = methodsUsed({
       ortho: { blend: 'mosaic', seamline: 'graphcut', seamBlend: 'multiband', colourBalance: true },

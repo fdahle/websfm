@@ -497,6 +497,20 @@ export function matchLightGlue(args, { onLog, onTiming } = {}) {
   })
 }
 
+// FlexGlue match (core/features/flexglue.js). Pinned to worker 0 like LightGlue: its two
+// ORT sessions and the per-photo feature cache live there, and its runs serialize.
+export function matchFlexGlue(args, { onLog, onTiming } = {}) {
+  return call('matchFlexGlue', [args], {
+    onTiming,
+    worker: 0,
+    onEvent: onLog
+      ? (ev, a) => {
+          if (ev === 'log') onLog(...a)
+        }
+      : undefined,
+  })
+}
+
 export function verifyMatches(kpsA, kpsB, matches, options = {}, { onTiming, avoidWorker } = {}) {
   return call('verify', [kpsA, kpsB, matches, options], { onTiming, avoid: avoidWorker })
 }

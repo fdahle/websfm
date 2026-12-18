@@ -4,6 +4,8 @@ import { cancelRun as cancelWorkers } from '../workers/computeClient.js'
 import { useModelsStore } from '../stores/useModelsStore.js'
 import { useLog } from './useLog.js'
 import { learnedDetector, lightGlueModelFor } from '../core/features/learnedDetectors.js'
+import { flexGlueModelIds } from '../core/features/flexglue.js'
+import { MATCH_DEFAULTS } from '../core/defaults.user.js'
 import { FUSION_STEPS, SPARSE_STEPS } from '../core/runSteps.js'
 import { isMsg, msg } from '../core/i18n/msg.js'
 import { render } from '../core/i18n/index.js'
@@ -317,6 +319,12 @@ export function usePipeline({
     // store remains the authority — this is only about prompt ordering.
     const lg = settings.matcher === 'lightglue' ? lightGlueModelFor(ready) : null
     if (lg?.ok && !(await ensureModels([lg.modelId]))) return refused('LightGlue model download was cancelled', true)
+    // FlexGlue: its image features model (supplied by the user) and the matcher of the
+    // chosen depth, where the browser can run it at all (matchAll says why when not).
+    if (settings.matcher === 'flexglue' && globalThis.navigator?.gpu) {
+      if (!(await ensureModels(flexGlueModelIds(settings.fgDepth ?? MATCH_DEFAULTS.fgDepth))))
+        return refused('FlexGlue model download was cancelled', true)
+    }
     // Matching polls `aborted` between pairs, but ONE pair can be a long,
     // uninterruptible worker call (LightGlue on CPU WASM, or a hung run), so
     // Cancel also hard-terminates the pool — the in-flight matchPair's worker

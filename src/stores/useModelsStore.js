@@ -138,6 +138,7 @@ export const useModelsStore = defineStore('models', () => {
         license: m.license,
         licenseUrl: m.licenseUrl,
         userSupplied: !isRedistributable(id),
+        byo: m.byo ?? 'noncommercial',
         sourceUrl: m.sourceUrl,
         sourceFile: m.sourceFile ?? m.file,
         ready: false,

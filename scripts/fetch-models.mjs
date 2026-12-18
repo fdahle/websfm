@@ -24,6 +24,8 @@ const RELEASE = 'https://github.com/fdahle/websfm/releases/download/models-v1/'
 // the deploy fails on a 404 here.
 const SHA256 = {
   'aliked.onnx': 'd2e9e51fc57c2dd79d1a259ce4620b8e0e51f83cbfc402fa2b0b2d8ae789aaa4',
+  'flexglue_matcher_l5_v1.onnx': 'b92064c70d07c4864bd5d6197ed76a22a7598bac7f21eba47a3eabe4ef58ff8f',
+  'flexglue_matcher_l9_v1.onnx': '619b7e4a635e534a9e971a5ab364bfee3b7d2fbb2751c26792bc984ee0562c68',
   'disk.onnx': 'f02f18e254bd52d978981c715a4e7961f15afaa23290379b9b357f6745df12c4',
   'lightglue.onnx': '4f44f440bc08f71afc2ba619d33154d395284001c1387b14a3b58a3224f9490e',
   'lightglue_aliked.onnx': '8c6bebeee0852b63ef1e216118e3d9d2a352b367ad325153fa239ce370e75efe',

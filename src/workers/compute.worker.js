@@ -98,7 +98,7 @@ const lazCodec = makeLazCodec()
 
 const ops = {
   ...makeDetectOps({ rasterize }),
-  ...makeMatchOps(),
+  ...makeMatchOps({ rasterize }),
   ...makeSfmOps(),
   ...makeDenseOps({ rasterize }),
   ...makeProductsOps({ rasterize }),

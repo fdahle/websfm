@@ -93,3 +93,34 @@ describe('in German', () => {
     )
   })
 })
+
+describe('FlexGlue effects', () => {
+  const T = { ...MATCH_TUNING, fgSecondsFull: 1, fgSecondsFast: 0.5, fgMaxKeypoints: 4096 }
+  const full = { ...MATCH_DEFAULTS, fgDepth: 'full' },
+    fast = { ...MATCH_DEFAULTS, fgDepth: 'fast' }
+  it('estimates the time from the pairs and the depth', () => {
+    expect(effects.flexGlueTime(full, 30, T)).toEqual({ unit: 'less', v: 0 })
+    expect(effects.flexGlueTime(full, 600, T)).toEqual({ unit: 'min', v: 10 })
+    expect(effects.flexGlueTime(fast, 600, T)).toEqual({ unit: 'min', v: 5 })
+    // From an hour and a half, in hours with one decimal.
+    expect(effects.flexGlueTime(full, 9000, T)).toEqual({ unit: 'h', v: 2.5 })
+  })
+  it('says the depth, the keypoints and the time in the long line', () => {
+    const line = render(effects.flexGlueEffect(full, 600, T))
+    expect(line).toContain('Full, 9 layers')
+    expect(line).toContain('4,096 keypoints')
+    expect(line).toContain('about 10 min')
+    expect(render(effects.flexGlueEffect(fast, 9000, T))).toContain('Fast, 5 layers')
+    expect(render(effects.flexGlueEffect(fast, 9000, T))).toContain('about 75 min')
+    expect(render(effects.flexGlueEffect(fast, 12000, T))).toContain('about 1.7 h')
+  })
+  it('leaves the time out where the pairs are not known', () => {
+    expect(render(effects.flexGlueEffect(full, null, T))).not.toMatch(/min|about/)
+    expect(render(effects.flexGlueShort(full, null, T))).toBe('FlexGlue · Full')
+  })
+  it('keeps the short fact short', () => {
+    const short = render(effects.flexGlueShort(fast, 123456, T))
+    expect(short).toBe('FlexGlue · Fast · ~17.1 h')
+    expect(short.length).toBeLessThanOrEqual(40)
+  })
+})

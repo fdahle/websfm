@@ -77,6 +77,13 @@ export const REFERENCES = {
     venue: 'IEEE/CVF International Conference on Computer Vision (ICCV), 17581–17592',
     doi: '10.1109/ICCV51070.2023.01616',
   },
+  lindenberger2026: {
+    authors: ['Philipp Lindenberger', 'Paul-Edouard Sarlin', 'Ondrej Miksik', 'Marc Pollefeys'],
+    year: 2026,
+    title: 'FlexGlue: sparse-to-dense feature matching and visual disambiguation',
+    venue: 'arXiv preprint 2610.32976',
+    url: 'https://arxiv.org/abs/2610.32976',
+  },
   fischler1981: {
     authors: ['Martin A. Fischler', 'Robert C. Bolles'],
     year: 1981,

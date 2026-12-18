@@ -120,7 +120,16 @@ with **Add to the model**.
 **Brute-force** compares [descriptor](help:descriptor)s with a
 [ratio test](help:lowe-ratio-test) and works with every detector. **LightGlue** is a
 learned matcher for images detected with ALIKED, DISK or SuperPoint, all with the same
-one; its weights download on first use.
+one. **[FlexGlue](help:flexglue)** compares whole photos, with any detector: more matches
+on repeated structure and large changes of view, at about a second a pair on WebGPU. It
+does not make an already aligned block more accurate: keep it for blocks where the others
+leave photos out.
+
+## FlexGlue depth
+<!-- param: fgDepth  default: Full -->
+How much of the [FlexGlue](help:flexglue) matcher runs. **Full** runs all nine layers;
+**Fast** runs five, about a third faster with a few percent fewer correct matches. Take
+Fast for a large block where the time matters more than the last matches.
 
 ## Ratio threshold
 <!-- param: ratioThreshold  default: 0.8 -->

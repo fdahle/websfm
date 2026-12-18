@@ -26,6 +26,8 @@ import {
   onlyNewPairsDefault,
   onlyNewPairsEffect,
   selectionPairsEffect,
+  flexGlueEffect,
+  flexGlueShort,
 } from '../../../core/stepEffects/match.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import { t, tx } from '../../../composables/useI18n.js'
@@ -132,11 +134,29 @@ function selectStrategy(value) {
 // Matcher: brute-force NN + Lowe ratio (works on any descriptor) or LightGlue
 // (learned; requires one learned detector — SuperPoint, DISK or ALIKED — on every image;
 // the store picks the matching weights and guards mismatches).
+// FlexGlue (learned; any detector) runs on ORT's WebGPU backend only, which WebSfM
+// uses in Chromium with a GPU (core/features/ort.js resolveBackend).
 const matcher = ref('bruteforce')
-const MATCHER_IDS = ['bruteforce', 'lightglue']
+const MATCHER_IDS = ['bruteforce', 'lightglue', 'flexglue']
+const webgpuMatcher = typeof navigator !== 'undefined' && !!navigator.gpu && /Chrome\//.test(navigator.userAgent || '')
 const matchers = computed(() => [
   { id: 'bruteforce', label: t('matchFeatures.field.matcher.bruteforce') },
   { id: 'lightglue', label: t('matchFeatures.field.matcher.lightglue') },
+  {
+    id: 'flexglue',
+    label: t('matchFeatures.field.matcher.flexglue'),
+    disabled: !webgpuMatcher,
+    reason: t('matchFeatures.field.matcher.noWebgpu'),
+  },
+])
+const MATCHER_HINTS = {
+  bruteforce: 'matchFeatures.field.matcher.hintBruteforce',
+  lightglue: 'matchFeatures.field.matcher.hintLightglue',
+  flexglue: 'matchFeatures.field.matcher.hintFlexglue',
+}
+const fgDepths = computed(() => [
+  { id: 'full', label: t('matchFeatures.field.fgDepth.full') },
+  { id: 'fast', label: t('matchFeatures.field.fgDepth.fast') },
 ])
 
 // Prefill from the single source of truth (core/defaults.user.js); useMatchesStore
@@ -159,7 +179,7 @@ const dialog = useDialogSettings(
     extra: { strategy, matcher },
     extraValid: {
       strategy: (v) => strategies.value.some((s) => s.id === v && !s.disabled),
-      matcher: (v) => MATCHER_IDS.includes(v),
+      matcher: (v) => MATCHER_IDS.includes(v) && (v !== 'flexglue' || webgpuMatcher),
     },
   },
 )
@@ -273,12 +293,16 @@ const gate = computed(() =>
   }),
 )
 const gateReason = computed(() => (gate.value.reason ? tx(gate.value.reason) : null))
+// The pair count FlexGlue's time estimate can use: exact, or the upper bound when there is
+// one; null where only the run knows (footprints).
+const knownPairs = computed(() => (props.detectedImageCount >= 2 && !limited.value ? pairs.value.count : null))
 const descriptorEffect = computed(() => {
   if (matcher.value === 'bruteforce')
     return t('matchFeatures.effect.bruteforce', {
       ratio: settings.value.ratioThreshold,
       mutual: settings.value.crossCheck ? 'yes' : 'no',
     })
+  if (matcher.value === 'flexglue') return tx(flexGlueEffect(settings.value, knownPairs.value))
   return density.value === 'full'
     ? t('matchFeatures.effect.lgFull')
     : settings.value.lgMaxKeypoints > 0
@@ -328,11 +352,13 @@ const descriptorStep = computed(() => ({
           ratio: settings.value.ratioThreshold,
           mutual: settings.value.crossCheck ? 'yes' : 'no',
         })
-      : density.value === 'full'
-        ? t('matchFeatures.short.lgTiled')
-        : settings.value.lgMaxKeypoints > 0
-          ? t('matchFeatures.short.lgCap', { n: settings.value.lgMaxKeypoints })
-          : t('matchFeatures.short.lgAll'),
+      : matcher.value === 'flexglue'
+        ? tx(flexGlueShort(settings.value, knownPairs.value))
+        : density.value === 'full'
+          ? t('matchFeatures.short.lgTiled')
+          : settings.value.lgMaxKeypoints > 0
+            ? t('matchFeatures.short.lgCap', { n: settings.value.lgMaxKeypoints })
+            : t('matchFeatures.short.lgAll'),
   long: descriptorEffect.value,
 }))
 const verifyStep = computed(() => ({
@@ -601,15 +627,7 @@ provideStepLayout('match-features')
     </SettingsStep>
 
     <SettingsStep step="2" :title="t('matchFeatures.step.descriptors')" :effect="descriptorStep" :more="6">
-      <SettingsField
-        :hint="
-          t(
-            matcher === 'lightglue'
-              ? 'matchFeatures.field.matcher.hintLightglue'
-              : 'matchFeatures.field.matcher.hintBruteforce',
-          )
-        "
-      >
+      <SettingsField :hint="t(MATCHER_HINTS[matcher] ?? MATCHER_HINTS.bruteforce)">
         <template #label
           ><FieldHelp op="match-features" param="matcher">{{
             t('matchFeatures.field.matcher.label')
@@ -640,6 +658,15 @@ provideStepLayout('match-features')
           type="number"
           class="field-input"
         />
+      </SettingsField>
+
+      <SettingsField v-if="matcher === 'flexglue'" :hint="t('matchFeatures.field.fgDepth.hint')">
+        <template #label
+          ><FieldHelp op="match-features" param="fgDepth">{{
+            t('matchFeatures.field.fgDepth.label')
+          }}</FieldHelp></template
+        >
+        <SegmentedControl v-model="settings.fgDepth" :options="fgDepths" />
       </SettingsField>
 
       <template v-if="matcher === 'lightglue'">

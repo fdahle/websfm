@@ -258,11 +258,31 @@ and data strip every scan shares are a small part of its descriptors (masked, or
 outnumbered by the scene), and on a film block from several cameras it finds the links
 between cameras that a capture-order window misses.
 
-**Descriptor matching** (`core/features/bruteforce.js`, or the learned `lightglue.js`):
+**Descriptor matching** (`core/features/bruteforce.js`, or the learned `lightglue.js` and
+`flexglue.js`):
 mutual nearest neighbour (cross-check) and the **Lowe ratio test** `d1/d2 < ratio`, default
 0.8 (COLMAP's value). Against 0.75 it gives more ≥3-view points at an unchanged error and
 connects weakly overlapping blocks; verification removes the extra false matches.
 LightGlue (Lindenberger et al. 2023) is an attention-based learned matcher.
+
+**FlexGlue** (Lindenberger et al. 2026, `core/features/flexglue.js`) matches through dense
+image features rather than descriptors, so it takes any detector's keypoints, SIFT's
+included. Each photo is squashed to 512 × 512 px (bilinear, no antialiasing) and encoded
+once by a frozen DINOv3 ConvNeXt-B into a stride-8 map of 256 channels (64 × 64 cells); a
+transformer of 9 layers (Fast: the first 5, read out by the head trained for 5) refines
+the two maps jointly. Each keypoint of photo A (one per sibling group, at most
+`fgMaxKeypoints`, spread over the frame) is sampled from its refined map and correlated
+with every cell of B's; a 1.5-entmax over the 3 × 3 cells around the best one gives its
+predicted position in B, and it is matched to B's nearest keypoint when the two are
+mutual nearest neighbours within `fgMaxDistancePx` (in the 512 px view) and the match
+confidence passes `fgMinConf`. The released graph takes the entmax threshold from the top
+512 cells of each row; WebSfM's export (`scripts/models/export-flexglue.py`) takes it from
+the top 64, which is exact while at most 64 cells carry weight, as they do for the trained
+heads, and is faster on WebGPU. Its cost is per pair and barely depends on the
+keypoint count (the attention over both 4,096-cell grids is most of it), about 1 s a pair
+on a mid-range GPU at 9 layers; it runs on WebGPU only, since the attention outgrows
+32-bit WebAssembly memory. Photos turned for a learned detector are fed turned, with
+their keypoints in the turned frame. The subset gate does not run for it.
 
 **Geometric verification** (`core/features/verify.js`, both matcher paths) runs on the
 recorded keypoints unless the image's sensor has a known lens (Brown, rational or fisheye):
@@ -2429,7 +2449,7 @@ model).
 | Stage | WebSfM | COLMAP | Notes |
 |---|---|---|---|
 | Features | SIFT, RootSIFT (+ SuperPoint, DISK, ALIKED) | SIFT, RootSIFT | + duplicate-blob suppression |
-| Matching | ratio + cross-check, or LightGlue | ratio + cross-check | |
+| Matching | ratio + cross-check, LightGlue, or FlexGlue | ratio + cross-check | |
 | Verification | F (RANSAC, or MAGSAC++) + H (degeneracy) + inlier ratio + **positional spread** | F/E/H, GRIC | no E at match time; spread gate is extra |
 | SfM type | incremental | incremental | same family |
 | Resection | **P3P Lambda-Twist** + MSAC + GN | P3P + RANSAC | |
@@ -2558,6 +2578,7 @@ Report's *Methods and references*). A unit test keeps this section in step with 
 - Kazhdan, M. & Hoppe, H. (2013). Screened Poisson surface reconstruction. ACM Transactions on Graphics 32(3), 29. https://doi.org/10.1145/2487228.2487237
 - Liao, M., Wan, Z., Yao, C., Chen, K. & Bai, X. (2020). Real-time scene text detection with differentiable binarization. AAAI Conference on Artificial Intelligence 34(07), 11474–11481. https://doi.org/10.1609/aaai.v34i07.6812
 - Lindenberger, P., Sarlin, P.-E. & Pollefeys, M. (2023). LightGlue: local feature matching at light speed. IEEE/CVF International Conference on Computer Vision (ICCV), 17581–17592. https://doi.org/10.1109/ICCV51070.2023.01616
+- Lindenberger, P., Sarlin, P.-E., Miksik, O. & Pollefeys, M. (2026). FlexGlue: sparse-to-dense feature matching and visual disambiguation. arXiv preprint 2610.32976. https://arxiv.org/abs/2610.32976
 - Lowe, D. G. (2004). Distinctive image features from scale-invariant keypoints. International Journal of Computer Vision 60(2), 91–110. https://doi.org/10.1023/B:VISI.0000029664.99615.94
 - Malkov, Y. A. & Yashunin, D. A. (2020). Efficient and robust approximate nearest neighbor search using hierarchical navigable small world graphs. IEEE Transactions on Pattern Analysis and Machine Intelligence 42(4), 824–836. https://doi.org/10.1109/TPAMI.2018.2889473
 - Mark, R. K. (1992). Multidirectional, oblique-weighted, shaded-relief image of the Island of Hawaii. U.S. Geological Survey Open-File Report 92-422. https://pubs.usgs.gov/of/1992/of92-422/

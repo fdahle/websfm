@@ -129,6 +129,8 @@ directly; the host must serve its own copy. The files are:
 | `lightglue.onnx` | LightGlue for SuperPoint | 46 MB | same release, `superpoint_lightglue_fused_cpu.onnx` |
 | `aliked.onnx` | ALIKED detector | 3 MB | exported by `scripts/models/export-aliked.py` from [cvg/LightGlue](https://github.com/cvg/LightGlue)'s ALIKED (aliked-n16) |
 | `lightglue_aliked.onnx` | LightGlue for ALIKED | 46 MB | same script, cvg/LightGlue `aliked_lightglue` weights |
+| `flexglue_matcher_l9_v1.onnx` | FlexGlue matcher, Full | 187 MB | exported by `scripts/models/export-flexglue.py` from [cvg/FlexGlue](https://github.com/cvg/FlexGlue) v0.1 `flexglue.pth` (9 layers) |
+| `flexglue_matcher_l5_v1.onnx` | FlexGlue matcher, Fast | 106 MB | same script, 5 layers |
 | `sam2_encoder.onnx` | Smart Select (SAM2) | 134 MB | [onnx-community/sam2-hiera-tiny](https://huggingface.co/onnx-community/sam2-hiera-tiny) `onnx/vision_encoder.onnx` |
 | `sam2_decoder.onnx` | Smart Select (SAM2) | 21 MB | same repo, `onnx/prompt_encoder_mask_decoder.onnx` |
 
@@ -142,6 +144,11 @@ academic / non-commercial research license, so do not host `superpoint.onnx`: us
 who qualify download it themselves from the link in the app's download dialog and
 hand the file over once. A local copy in `public/models/` is fine for development:
 the build leaves it out, and `npm run check:release` fails if a build contains it.
+
+**FlexGlue's image features model is not distributed either.** `flexglue_descriptor.onnx`
+holds Meta's DINOv3 backbone, whose license binds anyone who passes it on to its use
+restrictions; users save it from cvg/FlexGlue's release through the same dialog, and the
+build leaves it out.
 
 Place them wherever `VITE_MODEL_BASE_URL` (or the default `public/models/`)
 points. The first time a user runs a learned backend, a modal asks to download

@@ -85,6 +85,42 @@ export const MODELS = {
     licenseUrl: 'https://github.com/cvg/LightGlue/blob/main/LICENSE',
     source: 'scripts/models/export-aliked.py: cvg/LightGlue v0.1_arxiv aliked_lightglue weights',
   },
+  // FlexGlue (cvg/FlexGlue v0.1): a per-photo descriptor (dense features from a frozen
+  // DINOv3 ConvNeXt-B) and a pair matcher that takes any detector's keypoints. The
+  // descriptor holds Meta's DINOv3 weights, whose license binds whoever distributes them
+  // to its use restrictions, so websfm does not serve it: the user saves cvg's release
+  // file. The matchers are MIT, websfm's own exports (scripts/models/export-flexglue.py:
+  // 9 and 5 transformer layers, top-64 entmax readout).
+  flexglue_descriptor: {
+    file: 'flexglue_descriptor.onnx',
+    label: 'FlexGlue image features (DINOv3)',
+    approxBytes: 359_857_243,
+    license: 'DINOv3 License (Meta)',
+    licenseUrl: 'https://github.com/cvg/FlexGlue/blob/main/DINOv3_LICENSE.md',
+    redistributable: false,
+    // Why the user supplies it (ModelDownloadModal): its license's terms, not a
+    // non-commercial clause as SuperPoint's.
+    byo: 'terms',
+    sourceUrl: 'https://github.com/cvg/FlexGlue/releases/download/v0.1/flexglue_descriptor.onnx',
+    sourceFile: 'flexglue_descriptor.onnx',
+    source: 'cvg/FlexGlue v0.1 flexglue_descriptor.onnx (sha256 93fab8a4…d9914ff)',
+  },
+  flexglue_matcher: {
+    file: 'flexglue_matcher_l9_v1.onnx',
+    label: 'FlexGlue matcher (Full)',
+    approxBytes: 186_704_436,
+    license: 'MIT',
+    licenseUrl: 'https://github.com/cvg/FlexGlue/blob/main/LICENSE',
+    source: 'scripts/models/export-flexglue.py: cvg/FlexGlue v0.1 flexglue.pth, 9 layers, top-64 readout',
+  },
+  flexglue_matcher_fast: {
+    file: 'flexglue_matcher_l5_v1.onnx',
+    label: 'FlexGlue matcher (Fast)',
+    approxBytes: 105_896_585,
+    license: 'MIT',
+    licenseUrl: 'https://github.com/cvg/FlexGlue/blob/main/LICENSE',
+    source: 'scripts/models/export-flexglue.py: cvg/FlexGlue v0.1 flexglue.pth, 5 layers, top-64 readout',
+  },
   sam2_encoder: {
     file: 'sam2_encoder.onnx',
     label: 'SAM2 image encoder',

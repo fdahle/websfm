@@ -101,7 +101,8 @@ export const INCLUDED = [
     // Downloaded on demand with consent (stores/useModelsStore.js); the download prompt
     // shows each license too (core/models/registry.js). SuperPoint is not distributed:
     // its pretrained weights carry Magic Leap's non-commercial license, so the user
-    // supplies the file.
+    // supplies the file. FlexGlue's image features model holds Meta's DINOv3 weights,
+    // whose license binds whoever distributes them to its terms: the user supplies it too.
     group: 'Learned models (downloaded when first used)',
     items: [
       {
@@ -110,6 +111,22 @@ export const INCLUDED = [
         url: 'https://github.com/magicleap/SuperPointPretrainedNetwork',
         use: 'Not distributed: you supply the weights file yourself',
         models: ['superpoint'],
+      },
+      {
+        name: 'DINOv3',
+        license: 'DINOv3 License (Meta)',
+        url: 'https://github.com/facebookresearch/dinov3',
+        use: "Not distributed: FlexGlue's image features model, which you supply yourself",
+        models: ['flexglue_descriptor'],
+        textFiles: ['licenses/models/DINOv3.txt'],
+      },
+      {
+        name: 'FlexGlue',
+        license: 'MIT',
+        url: 'https://github.com/cvg/FlexGlue',
+        use: 'The FlexGlue matchers (Full and Fast), exported by WebSfM, and the network code of its image features model',
+        models: ['flexglue_matcher', 'flexglue_matcher_fast', 'flexglue_descriptor'],
+        textFiles: ['licenses/models/FlexGlue.txt'],
       },
       {
         name: 'LightGlue',

@@ -72,6 +72,16 @@ export default {
       hintBruteforce: "Nearest-neighbour descriptor matching with Lowe's ratio test. Works with any detector.",
       bruteforce: 'Brute-force + RANSAC',
       lightglue: 'LightGlue (learned)',
+      hintFlexglue:
+        'Learned matcher that compares whole photos as well as keypoints: finds more matches on hard pairs (repeated structures, large changes of view), on any detector, at about a second a pair on the GPU. For blocks the others leave in pieces.',
+      flexglue: 'FlexGlue (learned)',
+      noWebgpu: 'FlexGlue runs on WebGPU only: use Chrome or Edge on a computer with a GPU',
+    },
+    fgDepth: {
+      label: 'FlexGlue depth',
+      full: 'Full',
+      fast: 'Fast',
+      hint: 'Full runs all nine layers of the matcher; Fast runs five, a third faster with a few percent fewer correct matches.',
     },
     ratioThreshold: {
       label: 'Ratio threshold',
@@ -158,6 +168,7 @@ export default {
   },
   gate: {
     lightglue: 'LightGlue matches every pair in full.',
+    flexglue: 'FlexGlue matches every pair in full: it is made for the hard pairs a quick look would turn away.',
     sequential:
       'Not used with Sequential pairing: capture order has already chosen overlapping pairs, and a false veto would break the chain.',
     preselect: 'Not used with Preselect: camera positions or footprints have already chosen overlapping pairs.',
@@ -187,6 +198,8 @@ export default {
       'LightGlue first matches a coarse sample to align the images, then matches every keypoint in aligned tiles.',
     lgFast: 'LightGlue matches the strongest {n, number} per image in one pass.',
     lgFastAll: 'LightGlue matches the strongest keypoints (all) per image in one pass.',
+    flexglue:
+      'FlexGlue ({depth, select, fast {Fast, 5 layers} other {Full, 9 layers}}) compares each pair of photos as a whole and matches up to {n, number} keypoints of each, spread over the frame{known, select, yes {: {unit, select, min {about {v, number} min} h {about {v, number} h} other {under a minute}} on a mid-range GPU} other {}}.',
     verify: {
       on: 'Matches that do not fit one epipolar geometry (within {px, number} px at detection resolution) are discarded.',
       off: 'Off — every putative match is kept, including the wrong ones.',
@@ -222,6 +235,8 @@ export default {
     lgTiled: 'LightGlue · tiled',
     lgCap: 'LightGlue · ≤ {n, number}',
     lgAll: 'LightGlue · all',
+    flexglue:
+      'FlexGlue · {depth, select, fast {Fast} other {Full}}{known, select, yes { · {unit, select, min {~{v, number} min} h {~{v, number} h} other {< 1 min}}} other {}}',
     ransac: 'RANSAC {px, number} px',
     bridge: 'bridge pairs',
     bridgeTurned: 'bridge · turned photos',

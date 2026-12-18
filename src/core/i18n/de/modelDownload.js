@@ -9,6 +9,8 @@ export default {
   license: 'Lizenz:',
   received: '✓ Datei erhalten',
   byo: 'Diese Gewichte stehen unter einer nicht kommerziellen Lizenz, daher liefert WebSfM sie nicht mit. Wenn Ihre Nutzung darunter fällt, laden Sie die Datei selbst — einmal je Browser:',
+  byoTerms:
+    'Die Lizenz dieser Gewichte bindet jeden, der sie weitergibt, an ihre Bedingungen, daher liefert WebSfM sie nicht mit. Lesen Sie die Lizenz und laden Sie die Datei dann selbst — einmal je Browser:',
   stepDownload: '<link>{file} herunterladen</link>, beim Herausgeber.',
   choose: 'Datei wählen…',
   orDrop: 'oder hier ablegen.',
@@ -27,6 +29,9 @@ export default {
     lightglue_disk: 'LightGlue-Matcher (für DISK)',
     aliked: 'ALIKED-Feature-Detektor',
     lightglue_aliked: 'LightGlue-Matcher (für ALIKED)',
+    flexglue_descriptor: 'FlexGlue-Bildmerkmale (DINOv3)',
+    flexglue_matcher: 'FlexGlue-Matcher (Voll)',
+    flexglue_matcher_fast: 'FlexGlue-Matcher (Schnell)',
     sam2_encoder: 'SAM2-Bildencoder',
     sam2_decoder: 'SAM2-Maskendecoder',
     ppocr_det: 'PP-OCR-Textdetektor',

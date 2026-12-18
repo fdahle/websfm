@@ -38,6 +38,7 @@ import { spreadExtras } from '../../core/features/retrieval.js'
 import { findRigs, rigMembership, rigPairs, rigSummary } from '../../core/sensors/rig.js'
 import { isImageEnabled } from '../../core/imageEnabled.js'
 import { learnedDetector, lightGlueModelFor } from '../../core/features/learnedDetectors.js'
+import { flexGlueModelIds } from '../../core/features/flexglue.js'
 import { MATCH_DEFAULTS } from '../../core/defaults.user.js'
 import { MATCH_TUNING, RETRIEVAL_TUNING } from '../../core/tuning.js'
 import { applyTuningOverrides } from '../tuningOverrides.js'
@@ -602,6 +603,22 @@ export function createMatchAll({
         return
       }
     }
+    // FlexGlue runs on WebGPU only (core/features/flexglue.js), with its image features
+    // model (which the user supplies) and the matcher of the chosen depth.
+    if (settings.matcher === 'flexglue') {
+      if (!globalThis.navigator?.gpu) {
+        log(
+          'FlexGlue needs WebGPU, which this browser does not offer — use Chrome or Edge with a GPU, or another matcher',
+          'error',
+          'Matching',
+        )
+        return
+      }
+      if (!(await useModelsStore().ensureReady(flexGlueModelIds(settings.fgDepth)))) {
+        log('Matching cancelled — the FlexGlue models are not available.', 'warn', 'Matching')
+        return
+      }
+    }
 
     // Each image with the `k` that look most like it (stores/matching/retrievalRun.js),
     // before any pair is matched: Similar images, and Sequential ▸ Find revisits.
@@ -779,7 +796,8 @@ export function createMatchAll({
     //  • too few pairs for the saving to exist — the gate skips O(Na·Nb) work, which is
     //    worth a false-negative risk across hundreds of pairs and worth nothing across a
     //    handful, where a single wrong veto can sever the match graph.
-    const gateApplies = settings.subsetGate !== false && settings.matcher !== 'lightglue'
+    const gateApplies =
+      settings.subsetGate !== false && settings.matcher !== 'lightglue' && settings.matcher !== 'flexglue'
     let skipSubsetGate = false
     if (gateApplies && overlapPrefiltered) {
       skipSubsetGate = true
@@ -817,9 +835,11 @@ export function createMatchAll({
     // LightGlue is pinned to worker 0 and its ORT session is not reentrant (two
     // concurrent session.run() on one wasm session deadlock — the old 7-way freeze).
     // Parallel drain loops would all pile onto worker 0 and wedge it, so dispatch
-    // LightGlue serially; serial also keeps the progress bar honest. Brute-force
-    // keeps the full pool (each matchPair issues its own pool worker calls).
-    let concurrency = settings.matcher === 'lightglue' ? 1 : Math.max(1, Math.min(POOL_SIZE, pairs.length))
+    // LightGlue serially; serial also keeps the progress bar honest. FlexGlue likewise
+    // (worker 0, one GPU). Brute-force keeps the full pool (each matchPair issues its
+    // own pool worker calls).
+    const flexglue = settings.matcher === 'flexglue'
+    let concurrency = settings.matcher === 'lightglue' || flexglue ? 1 : Math.max(1, Math.min(POOL_SIZE, pairs.length))
     // Log the descriptor-matching knobs so a run's settings are auditable — in
     // particular whether cross-check (mutual nearest neighbour) is active, which
     // otherwise leaves no trace in the console yet meaningfully changes putatives.
@@ -827,8 +847,15 @@ export function createMatchAll({
     const lightglue = settings.matcher === 'lightglue'
     log(
       `${pluralize(pairs.length, 'pair')} — ${strategy}${concurrency > 1 ? `, ${concurrency}× parallel` : ''}` +
-        `; matcher ${lightglue ? 'LightGlue (learned)' : 'brute-force'}` +
-        `${lightglue ? '' : `, cross-check ${crossCheck ? 'on (mutual nearest neighbours)' : 'off'}, ratio ${settings.ratioThreshold}`}` +
+        `; matcher ${
+          lightglue
+            ? 'LightGlue (learned)'
+            : flexglue
+              ? `FlexGlue (learned, ${settings.fgDepth === 'fast' ? 'Fast: 5 layers' : 'Full: 9 layers'}, up to ` +
+                `${en(settings.fgMaxKeypoints)} keypoints a photo, on WebGPU)`
+              : 'brute-force'
+        }` +
+        `${lightglue || flexglue ? '' : `, cross-check ${crossCheck ? 'on (mutual nearest neighbours)' : 'off'}, ratio ${settings.ratioThreshold}`}` +
         `; descriptors cached up to ${en(settings.descCacheMiB)} MiB in the page, the image used furthest ahead going first`,
       'info',
       'Matching',
@@ -856,6 +883,7 @@ export function createMatchAll({
       (settings.subsetGateRescueDegree ?? 0) > 0 &&
       settings.subsetGate !== false &&
       !lightglue &&
+      !flexglue &&
       !settings._skipSubsetGate
     const bridgeRounds = settings.repairSplits === false ? 0 : (settings.bridgeRounds ?? 1)
     // Whether detecting the gaps again at full size can follow bridge repair: some SIFT
@@ -945,8 +973,8 @@ export function createMatchAll({
 
     // WebGPU brute-force (Settings ▸ Compute "Use GPU"): one router per run, which
     // validates against WASM on the first pair and falls back per pair. LightGlue
-    // has its own GPU path (ORT WebGPU EP) and never comes through here.
-    const gpuRequested = !lightglue && !!settings.useGpu
+    // and FlexGlue have their own GPU path (ORT WebGPU EP) and never come through here.
+    const gpuRequested = !lightglue && !flexglue && !!settings.useGpu
     const gpuRun = gpuRequested
       ? await createGpuMatchRun({
           client: {
@@ -973,7 +1001,7 @@ export function createMatchAll({
         concurrency = inFlight
       }
     }
-    if (!lightglue && !gpuRun) {
+    if (!lightglue && !flexglue && !gpuRun) {
       log(
         `Backend = WASM (CPU)${gpuRequested ? '' : ' — enable "Use GPU" in Settings ▸ Compute for the WebGPU matcher'}`,
         'info',
@@ -1117,7 +1145,7 @@ export function createMatchAll({
     const runStarted = performance.now()
     const kpStats = () => useImagesStore().keypointCacheStats()
     const kpBefore = kpStats()
-    let backendRecord = lightglue ? null : { backend: 'wasm', gpuRequested }
+    let backendRecord = lightglue || flexglue ? null : { backend: 'wasm', gpuRequested }
     beginBatch()
     try {
       await Promise.all(Array.from({ length: concurrency }, drain))
@@ -1323,9 +1351,9 @@ export function createMatchAll({
       timings,
       date: new Date().toISOString(),
       strategy,
-      matcher: settings.matcher === 'lightglue' ? 'lightglue' : 'bruteforce',
+      matcher: lightglue ? 'lightglue' : flexglue ? 'flexglue' : 'bruteforce',
       // Brute-force backend actually used: 'wasm' | 'gpu' | 'gpu→wasm' (+ the GPU
-      // validation verdicts, fallback count and cache counters). null for LightGlue.
+      // validation verdicts, fallback count and cache counters). null for LightGlue and FlexGlue.
       backend: backendRecord,
       nImages: ready.length,
       nPairs: pairs.length,
@@ -1363,6 +1391,7 @@ export function createMatchAll({
         sequentialRevisits: strategy === 'sequential' ? !!settings.sequentialRevisits : null,
         retrievalNeighbors: strategy === 'retrieval' ? settings.retrievalNeighbors : null,
         lgTiled: settings.matcher === 'lightglue' ? settings.lgTiled : null,
+        fgDepth: flexglue ? settings.fgDepth : null,
       },
     }
     // What is left of the bar: halves when both later passes can run.
