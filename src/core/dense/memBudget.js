@@ -245,10 +245,12 @@ export const accumulatorCellLimit = (maxArrayBytes = maxLocalArrayBytes()) =>
 // two-photo count 1, the eligible index (Int32) and world point (Float64×3) 28, and the
 // Int32 list of pixels still open 4.
 export const DENSIFY_STREAMED_ELIG_BYTES = 22 + 28 + 4
-// The largest of those arrays, the world points (Float64×3): one plain ArrayBuffer, so
-// a map's eligible pixels in one slab are at most MAX_BUFFER_BYTES / 24 (≈ 89 M), which
-// a map past ~90 Mpx can exceed in one piece (fusionPlan.js narrows the slabs).
-export const DENSIFY_STREAMED_ELIG_MAX = Math.floor(MAX_BUFFER_BYTES / 24)
+// The check takes a reference's pixels in one slab in bands of rows of at most this many
+// (fusion.js checkBands), so a very large map needs no slabs for them: the largest array,
+// the world points (Float64×3), then fits one plain ArrayBuffer (MAX_BUFFER_BYTES / 24,
+// ≈ 89 M) where it is not in WebAssembly memory, and the check's buffers are at most
+// ~4.8 GB whatever the map.
+export const DENSIFY_CHECK_BATCH_PX = Math.floor(MAX_BUFFER_BYTES / 24)
 
 // A depth map's planes per pixel from its meta: depth 4 + cost 4 + rgb 3, and normals
 // octahedral (4) or, in a map saved before, Float32 (12).
@@ -259,15 +261,19 @@ export const depthPlaneBytesPerPx = (m) => 11 + (m.hasNormals ? (m.normalsOct ? 
 // Streamed maps are read from disk on demand, one reference at a time: the peak is the
 // largest reference's planes plus its check buffers, per eligible pixel
 // (DENSIFY_STREAMED_ELIG_BYTES); `eligible(mi)` gives map mi's count in the piece that
-// holds most of them (fusionPlan.js planStreamedInput), null or absent: every pixel.
+// holds most of them (fusionPlan.js planStreamedInput), null or absent: every pixel; at
+// most one band's (`batchPx`, DENSIFY_CHECK_BATCH_PX) is held at a time.
 // Comparison maps are depth planes in the comparison cache, which the caller charges
 // separately (fusion.js adds `cacheBytes`) — no second full map is ever held.
-export function densifyInputBytes(maps, { streamed = false, residency = 1, eligible = null } = {}) {
+export function densifyInputBytes(
+  maps,
+  { streamed = false, residency = 1, eligible = null, batchPx = DENSIFY_CHECK_BATCH_PX } = {},
+) {
   if (streamed) {
     let peak = 0
     maps.forEach((m, mi) => {
       const px = m.width * m.height
-      const elig = Math.min(px, eligible?.(mi) ?? px)
+      const elig = Math.min(px, eligible?.(mi) ?? px, batchPx)
       const bytes = px * depthPlaneBytesPerPx(m) + elig * DENSIFY_STREAMED_ELIG_BYTES
       if (bytes > peak) peak = bytes
     })
@@ -311,8 +317,9 @@ export function projectDensifyPeakBytes({ inputBytes, cells, tileCells = cells, 
 export const DENSIFY_CLOUD_BYTES_PER_CELL = 27
 
 // The share of a fusion run's peak held in ArrayBuffers, the tab's 16 GiB pool, for the
-// same plan as projectDensifyPeakBytes. The inputs always are; the accumulators are not
-// when they are wasm memory (`accumulatorsInPool: false`, core/bigArray.js localArray);
+// same plan as projectDensifyPeakBytes. The inputs are, unless a streamed run reads them
+// into wasm memory (`inputInPool: false`, depthFileReader.js `local`); the accumulators
+// are not when they are wasm memory (`accumulatorsInPool: false`, core/bigArray.js localArray);
 // a cloud's array is not when it passes 2 GiB and shared memory takes it
 // (`sharedPastPlain`, shareableArray), and the slabs of a tiled run are not when they are
 // in shared memory whatever their size (`slabsShared`, voxelAccumulator finalizeCloud), and
@@ -325,6 +332,7 @@ export function projectDensifyPoolBytes({
   tileCells = cells,
   workers = 1,
   accumulatorsInPool = true,
+  inputInPool = true,
   sharedPastPlain = false,
   slabsShared = false,
   cloudShared = false,
@@ -339,7 +347,7 @@ export function projectDensifyPoolBytes({
   // Finished slabs are clouds of up to `t` cells each.
   const slab = t < cells && slabsShared ? 0 : cloud(t)
   const finished = t > 0 ? (p.finished / (DENSIFY_CLOUD_BYTES_PER_CELL * t)) * slab : 0
-  const fusing = p.input + (accumulatorsInPool ? p.accumulator : 0) + finished
+  const fusing = (inputInPool ? p.input : 0) + (accumulatorsInPool ? p.accumulator : 0) + finished
   const assemble = t < cells ? (cells / t) * slab + cloud(cells) : 0
   return { fusing, assemble, total: Math.max(fusing, assemble) }
 }

@@ -17,6 +17,7 @@
 //                            produced none — do NOT heal.
 //   rgb     Uint8    3·W·H   working-resolution colour (ortho reads it)
 
+import { viewAs } from '../bigArray.js'
 import { isOct } from './octNormals.js'
 
 export const DEPTH_BIN_KEYS = ['depth', 'cost', 'nrm', 'rgb']
@@ -147,10 +148,11 @@ export function deserializeDepthMap(meta, buffers) {
     K: meta.K,
     R: meta.R,
     t: meta.t,
-    depth: new Float32Array(buffers.depth),
-    cost: new Float32Array(buffers.cost),
-    rgb: new Uint8Array(buffers.rgb),
-    normals: hasNrm ? (nrmOct ? new Int16Array(buffers.nrm) : new Float32Array(buffers.nrm)) : null,
+    // An ArrayBuffer, or a view (a plane read into WebAssembly memory: depthFileReader.js).
+    depth: viewAs(Float32Array, buffers.depth),
+    cost: viewAs(Float32Array, buffers.cost),
+    rgb: viewAs(Uint8Array, buffers.rgb),
+    normals: hasNrm ? (nrmOct ? viewAs(Int16Array, buffers.nrm) : viewAs(Float32Array, buffers.nrm)) : null,
   }
 }
 

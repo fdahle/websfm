@@ -8,7 +8,7 @@
 import { msg } from '../i18n/msg.js'
 import { DENSE_TUNING } from '../tuning.js'
 import { regionContains } from '../products/region.js'
-import { formatBytes } from './memBudget.js'
+import { formatBytes, DENSIFY_CHECK_BATCH_PX } from './memBudget.js'
 import { cameraCenter, triangulationAngle } from '../sfm/geometry.js'
 import { project, pixelProjector, pixelUnprojector, pixelReach, sliceMisses, MEAN_REACH } from './denseGeometry.js'
 import { createVoxelAccumulator } from './voxelAccumulator.js'
@@ -16,6 +16,7 @@ import { runWithMaps, fusionPlanSteps } from './fusionPlan.js'
 import { comparisonCache } from './comparisonCache.js'
 import { cropMapPlanes } from './depthFileReader.js'
 import { nounFor, pluralize } from '../textFormat.js'
+import { localArrays } from '../bigArray.js'
 import { normalAt } from './octNormals.js'
 
 // Camera-frame depth (z) of world point X in map m.
@@ -145,11 +146,14 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
   }
   let planSlab = -1,
     candByRef = null
-  const planSequence = ({ visits, corners, views }, rad) => {
+  // Each reference asks once per band of its rows (checkBands), each band over its views.
+  const planSequence = ({ visits, corners, views, bands }, rad) => {
     viewSets ??= views ? views.map((v) => (v ? new Set(v) : null)) : null
     candByRef = new Map(visits.map((mi) => [mi, candidatesOf(mi, corners, rad)]))
     const seq = []
-    for (const mi of visits) for (const ci of candByRef.get(mi)) seq.push(ci)
+    visits.forEach((mi, k) => {
+      for (let b = 0; b < (bands?.[k] ?? 1); b++) for (const ci of candByRef.get(mi)) seq.push(ci)
+    })
     cache.plan(seq)
   }
   let next = iterator.next()
@@ -183,6 +187,9 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
         meanPosition = false,
         slab,
         box,
+        rows = null,
+        band = 0,
+        bands = 1,
         slabIndex = 0,
         slabCount = 1,
       } = request
@@ -193,38 +200,41 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
         planSlab = slabIndex
       }
       const cand = candByRef.get(mi)
-      culled += metas.length - 1 - cand.length
+      if (band === 0) culled += metas.length - 1 - cand.length
+      // Progress within this map's check slot: its bands one after another.
+      const at = (f) => slabIndex * metas.length + mi + (STREAMED_CHECK_SHARE * (band + f)) / bands
       let t = now()
-      const { idx: elig, wp } = streamedEligible(m, { step, maxCost, slab, box })
+      const { idx: elig, wp } = streamedEligible(m, { step, maxCost, slab, box, rows })
       eligMs += now() - t
-      // Per eligible pixel, in the order the fusion pass walks them (fusionSlabSteps
-      // counts them the same way): so a slab holds its own pixels' share, not a
-      // map-sized plane of each.
-      const agree = new Uint32Array(elig.length),
-        angle = new Float64Array(elig.length),
-        // Σ over the agreeing views of their surface depth on this pixel's ray, for a
-        // point at the mean of the views (Point position); not allocated without it.
-        dsum = meanPosition ? new Float64Array(elig.length) : null, // a double, as the resident sum
-        nsum = meanPosition ? new Uint8Array(elig.length) : null,
+      // Per eligible pixel of this band, in the order the fusion pass walks them
+      // (fusionSlabSteps counts them the same way): so a slab holds one band of its own
+      // pixels, not a map-sized plane of each. In wasm memory from 64 MB (core/bigArray.js),
+      // outside the tab's ArrayBuffer pool, which the planes' reads share.
+      const n = elig.length
+      const [agree, angle, seen, open, dsum, nsum] = localArrays([
+        [Uint32Array, n],
+        [Float64Array, n],
         // The maps the pixel's point falls inside (in front, within the frame), for
         // the two-photo rule (fusionSlabSteps needHere).
-        seen = new Uint8Array(elig.length)
-      // The eligible pixels still open (not yet enough agreeing views, or no view with
-      // the parallax), as positions in `elig`, compacted after every comparison. Once
-      // none is left, the remaining views would change nothing: their planes are not read.
+        [Uint8Array, n],
+        // The eligible pixels still open (not yet enough agreeing views, or no view with
+        // the parallax), as positions in `elig`, compacted after every comparison. Once
+        // none is left, the remaining views would change nothing: their planes are not read.
+        [Int32Array, n],
+        // Σ over the agreeing views of their surface depth on this pixel's ray, for a
+        // point at the mean of the views (Point position), a double as the resident sum,
+        // and its count; empty without it.
+        [Float64Array, meanPosition ? n : 0],
+        [Uint8Array, meanPosition ? n : 0],
+      ])
       const settled = (e) => agree[e] >= minViews && (minTriAngleDeg <= 0 || angle[e] >= minTriAngleDeg)
-      const open = new Int32Array(elig.length)
       let nOpen = 0
       for (let e = 0; e < elig.length; e++) if (!settled(e)) open[nOpen++] = e
       for (let k = 0; k < cand.length; k++) {
         if (!nOpen) {
           cache.skip(cand.length - k)
           skipped += cand.length - k
-          hooks.onProgress?.(
-            slabIndex * metas.length + mi + STREAMED_CHECK_SHARE,
-            slabCount * metas.length,
-            'Checking depth consistency…',
-          )
+          hooks.onProgress?.(at(1), slabCount * metas.length, 'Checking depth consistency…')
           break
         }
         const other = await cache.take(cand[k])
@@ -282,13 +292,9 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
         checkMs += now() - t
         // The N comparisons dominate a streamed map's time: they take the first
         // 90% of its progress slot, the single fusion pass the rest (see fusionSteps).
-        hooks.onProgress?.(
-          slabIndex * metas.length + mi + (STREAMED_CHECK_SHARE * (k + 1)) / cand.length,
-          slabCount * metas.length,
-          'Checking depth consistency…',
-        )
+        hooks.onProgress?.(at((k + 1) / cand.length), slabCount * metas.length, 'Checking depth consistency…')
       }
-      next = iterator.next({ agree, angle, dsum, nsum, seen })
+      next = iterator.next({ agree, angle, dsum: meanPosition ? dsum : null, nsum: meanPosition ? nsum : null, seen })
     }
   }
   const { reads, hits } = cache.stats
@@ -320,15 +326,16 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
 // eligible px, two 42-Mpx maps — and boxed 8 B per element on the way there.
 // Returns { idx: Int32Array(n), wp: Float64Array(3n) } — 28 B per eligible pixel
 // (memBudget.js densifyInputBytes charges it).
-// `box` ([u0, u1, v0, v1], the slab's pixel box; null: none) limits the walk to it.
+// `box` ([u0, u1, v0, v1], the slab's pixel box; null: none) limits the walk to it, and
+// `rows` ([va, vb), one band of checkBands) to those rows of it.
 // `slab.reach` (Point position "mean"): a pixel counts while its point is within its own
 // reach of the slab and halo (pixelReach), as in fusionSlabSteps.
-export function streamedEligible(m, { step, maxCost, slab = null, box = undefined }) {
+export function streamedEligible(m, { step, maxCost, slab = null, box = undefined, rows = null }) {
   const W = m.width,
     H = m.height,
     { depth, cost } = m
-  const v0 = box ? box[2] : 0,
-    v1 = box ? box[3] + 1 : box === null ? 0 : H,
+  const v0 = rows ? rows[0] : box ? box[2] : 0,
+    v1 = rows ? rows[1] : box ? box[3] + 1 : box === null ? 0 : H,
     u0 = box ? box[0] : 0,
     u1 = box ? box[1] + 1 : W
   const unproject = pixelUnprojector(m),
@@ -351,8 +358,10 @@ export function streamedEligible(m, { step, maxCost, slab = null, box = undefine
       if (!(d > 0) || cost[i] > maxCost) continue
       if (!slab || inSlab(u, v, d)) n++
     }
-  const idx = new Int32Array(n),
-    wp = new Float64Array(3 * n)
+  const [idx, wp] = localArrays([
+    [Int32Array, n],
+    [Float64Array, 3 * n],
+  ])
   let e = 0
   for (let v = v0; v < v1 && e < n; v += step)
     for (let u = u0; u < u1; u += step) {
@@ -372,6 +381,22 @@ export function streamedEligible(m, { step, maxCost, slab = null, box = undefine
       e++
     }
   return { idx, wp }
+}
+
+// The bands of rows a reference's pixels are checked in (fuseDepthMapsStreamed): the
+// rows streamedEligible walks (its `box`, or the whole map), cut so that a band holds at
+// most `batchPx` grid pixels: [[va, vb), …] in walk order, each starting on the walk's
+// grid; one empty band where there are no rows. Both the pass and the check cut them
+// here, so they agree on which pixel is which band's.
+export function checkBands(m, box, step, batchPx = DENSIFY_CHECK_BATCH_PX) {
+  const v0 = box ? box[2] : 0,
+    v1 = box ? box[3] + 1 : box === null ? 0 : m.height
+  const cols = Math.ceil(Math.max(0, box ? box[1] + 1 - box[0] : m.width) / step),
+    rows = Math.ceil(Math.max(0, v1 - v0) / step)
+  const per = Math.max(1, Math.floor(batchPx / Math.max(1, cols)))
+  const out = []
+  for (let r = 0; r < rows; r += per) out.push([v0 + r * step, Math.min(v1, v0 + (r + per) * step)])
+  return out.length ? out : [[v0, v0]]
 }
 
 export function logFusionStream(
@@ -443,6 +468,7 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
     plan.gates
   const { minViews, maxCost, bounds, mergeCell, region, axis, slabs, tiled, halo, visits, firstSlab, est } = plan
   const reach = tiled ? (plan.reach ?? 0) : 0
+  const batchPx = plan.checkBatchPx ?? DENSIFY_CHECK_BATCH_PX
   const twoPhotoStereo = plan.twoPhotoStereo === true
   const { onProgress } = hooks
   const inv = 1 / mergeCell,
@@ -506,25 +532,44 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
         P = { x: 0, y: 0, z: 0 }
       // Point position "mean", tiled: how far this pixel's point may move (pixelReach).
       const reachOf = pixelReach(m, reach)
-      // Streamed: a check request ↔ { agree, angle, dsum, nsum } (protocol: fusionPlan.js runWithMaps).
-      const checks = hooks.streaming
-        ? yield {
-            mi,
-            m,
-            minViews,
-            minTriAngleDeg,
-            maxCost,
-            depthTolRel,
-            consistencyPx,
-            step,
-            meanPosition,
-            slab: tiled ? { key: axKey, inv, lo: loH, hi: hiH, reach } : null,
-            box: tiled && plan.slabBoxes ? (plan.slabBoxes[ti]?.[mi] ?? null) : undefined,
-            slabIndex: ti,
-            slabCount: nT,
-            plan: { visits: visits[ti], corners: plan.slabCorners?.[ti] ?? est.corners, views: plan.views },
-          }
-        : null
+      // Streamed: a check request ↔ { agree, angle, dsum, nsum } (protocol: fusionPlan.js
+      // runWithMaps), one per band of the rows (checkBands), asked for as the walk reaches it.
+      const checkBox = tiled && plan.slabBoxes ? (plan.slabBoxes[ti]?.[mi] ?? null) : undefined
+      const bands = hooks.streaming ? checkBands(m, checkBox, step, batchPx) : null
+      const checkOf = (b) => ({
+        mi,
+        m,
+        minViews,
+        minTriAngleDeg,
+        maxCost,
+        depthTolRel,
+        consistencyPx,
+        step,
+        meanPosition,
+        slab: tiled ? { key: axKey, inv, lo: loH, hi: hiH, reach } : null,
+        box: checkBox,
+        rows: bands.length > 1 ? bands[b] : null,
+        band: b,
+        bands: bands.length,
+        slabIndex: ti,
+        slabCount: nT,
+        plan: {
+          visits: visits[ti],
+          corners: plan.slabCorners?.[ti] ?? est.corners,
+          views: plan.views,
+          bands: visits[ti].map(
+            (vi) =>
+              checkBands(
+                maps[vi],
+                tiled && plan.slabBoxes ? (plan.slabBoxes[ti]?.[vi] ?? null) : undefined,
+                step,
+                batchPx,
+              ).length,
+          ),
+        },
+      })
+      let band = 0
+      let checks = hooks.streaming ? yield checkOf(0) : null
       const { width: w, height: h, depth, cost, rgb, normals } = m
       if (!normals && firstVisit) counters.noNormalMaps++
       // Camera centre C = −Rᵀt, for the view-direction normal fallback (stale caches).
@@ -571,6 +616,11 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
         uFrom = whole ? 0 : bu0,
         uTo = whole ? w : bu1 + 1
       for (let v = vFrom; v < vTo; v += step) {
+        // The next band's checks once the walk reaches its first row.
+        while (bands && band + 1 < bands.length && v >= bands[band + 1][0]) {
+          checks = yield checkOf(++band)
+          ek = 0
+        }
         const rowIn = v >= bv0 && v <= bv1
         // Throttled progress: done = mapIdx + rowsDone/h, so the bar glides within a map.
         if (onProgress) {
@@ -767,6 +817,8 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
           }
         }
       }
+      // Every band is asked for, even one the walk had no row of (the check side planned them).
+      while (bands && band + 1 < bands.length) yield checkOf(++band)
       counters.considered += considered
       counters.noDepth += noDepth
       counters.highCost += highCost

@@ -1859,13 +1859,16 @@ few very large film frames), each slab reads just its outline's pixel box of eac
 out are counted for the summary from the outline pass, so the counts match a whole read. A
 strip-shaped slab's box spans most rows of a map, and a row-major file then costs its whole
 read and a copy, so boxes are read only when they buy workers.
-The streamed check holds a map's pixels in one piece in plain arrays, the largest its world
-points (Float64×3), so no map may have more than `DENSIFY_STREAMED_ELIG_MAX` pixels in one
-slab: once the budget and the cell limits hold, the plan narrows its slabs until each map's
-pixels in a slab fit (`mostEligible`), and raises the step only where no slab plan does. The
-plan's pre-passes read the maps on as many workers as the buffer share holds their depth and
-cost, and a plane past 256 MB is read in 64 MB pieces (`readWhole`): two whole-file reads of
-~2 GB planes at once failed in Chrome.
+The streamed check takes a reference's pixels in a slab in bands of rows of at most
+`DENSIFY_CHECK_BATCH_PX` (`checkBands`), each band checked against the reference's views
+before the pass walks its rows; the plan charges one band's buffers, so a very large map needs
+no slabs for its pixels alone, and the comparison cache holds two whole depth planes where the
+budget allows, so the bands do not read the views again. A streamed run reads its planes into
+WebAssembly memory (`readWhole` with `local`), outside the tab's buffer pool, and the check's
+arrays live there too: the whole planes of very large maps, several GB a map beside the
+comparison planes, ran the pool dry between slabs. The plan's pre-passes read the maps on as many workers as the
+budget holds their depth and cost, and a plane past 256 MB is read in 64 MB pieces: two
+whole-file reads of ~2 GB planes at once failed in Chrome.
 The accumulator and a cloud past 2 GiB live in WebAssembly memories (`core/bigArray.js`),
 outside Chrome's 2 GiB per-ArrayBuffer cap and 16 GiB per-tab pool: with Memory64 an
 accumulator holds 2³⁰ cells and a cloud ~1.4 G points. The slabs, and the cloud they are

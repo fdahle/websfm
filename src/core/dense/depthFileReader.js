@@ -1,26 +1,41 @@
+import { localArray, viewAs } from '../bigArray.js'
 import { deserializeDepthMap, planeBytes } from './depthMapCodec.js'
 
 // A whole file's bytes. A large plane is read in pieces into one array: two workers each
 // reading a plane of about 2 GB in one arrayBuffer() made the browser refuse the reads
 // (NotReadableError, or a failed buffer allocation) where the same planes read one at a time.
-const WHOLE_READ_MAX = 256 * 2 ** 20,
-  READ_CHUNK = 64 * 2 ** 20
-export async function readWhole(file, { chunkBytes = READ_CHUNK, wholeMax = WHOLE_READ_MAX } = {}) {
+// `local`: the planes stay in this worker (fusion, the depth filter's judging), so a large
+// one goes into WebAssembly memory (core/bigArray.js localArray), outside the tab's 16 GiB of
+// ArrayBuffers: a slab's reads of whole 29,900 px planes (6.6 GB a map, beside 3.5 GB of
+// comparison planes) ran the pool dry while the last slab's waited for the collector.
+// Such a buffer cannot be transferred: a plane that is posted is read without it.
+// Returns an ArrayBuffer, or with `local` possibly a Uint8Array view: read it with viewAs.
+const LIMITS = { wholeMax: 256 * 2 ** 20, chunkBytes: 64 * 2 ** 20, localMin: undefined }
+let limits = LIMITS
+// Tests only: smaller thresholds (null: the defaults), so small planes take the large path.
+export function setReadLimits(next = null) {
+  limits = next ? { ...LIMITS, ...next } : LIMITS
+}
+export async function readWhole(
+  file,
+  { chunkBytes = limits.chunkBytes, wholeMax = limits.wholeMax, local = false } = {},
+) {
   if (file.size <= wholeMax) return file.arrayBuffer()
-  const out = new Uint8Array(file.size)
+  const out = local ? localArray(Uint8Array, file.size, { minBytes: limits.localMin }) : new Uint8Array(file.size)
   for (let off = 0; off < file.size; off += chunkBytes)
     out.set(new Uint8Array(await file.slice(off, Math.min(file.size, off + chunkBytes)).arrayBuffer()), off)
-  return out.buffer
+  return local ? out : out.buffer
 }
 
 // File/Blob handles are structured-cloned without materializing their bytes.
 // Each call owns one map; callers release it before requesting its replacement.
 // `normals: false` leaves the normal plane unread (4 B/px, 12 in maps saved before): the
 // orthophoto never uses it.
-export async function readDepthFiles(entry, { normals = true } = {}) {
+// `local`: see readWhole (also for the readers below).
+export async function readDepthFiles(entry, { normals = true, local = false } = {}) {
   const buffers = {}
   for (const [key, file] of Object.entries(entry.files)) {
-    buffers[key] = file && (normals || key !== 'nrm') ? await readWhole(file) : null
+    buffers[key] = file && (normals || key !== 'nrm') ? await readWhole(file, { local }) : null
   }
   const map = deserializeDepthMap(entry, buffers)
   if (!map) throw new Error(`Corrupt depth map ${entry.uuid}; recompute depth maps`)
@@ -31,9 +46,9 @@ export async function readDepthFiles(entry, { normals = true } = {}) {
 // plane and camera. Every reference map is checked against every other map, so
 // the comparison reads are N² — loading the cost/rgb/normal sidecars too (23 B/px
 // instead of 4) made them ~6× the I/O and allocation for data nobody reads.
-export async function readDepthOnly(entry) {
+export async function readDepthOnly(entry, { local = false } = {}) {
   const file = entry.files?.depth
-  const buffer = file ? await readWhole(file) : null
+  const buffer = file ? await readWhole(file, { local }) : null
   if (
     !buffer ||
     !(entry.width > 0) ||
@@ -50,27 +65,27 @@ export async function readDepthOnly(entry) {
     K: entry.K,
     R: entry.R,
     t: entry.t,
-    depth: new Float32Array(buffer),
+    depth: viewAs(Float32Array, buffer),
   }
 }
 
 // A reference map in the streamed cross-view filter needs its depth and cost — never
 // its rgb or normals.
-export async function readDepthAndCost(entry) {
+export async function readDepthAndCost(entry, { local = false } = {}) {
   const want = planeBytes(entry.width, entry.height)
   const read = async (key) => {
-    const buffer = entry.files?.[key] ? await readWhole(entry.files[key]) : null
+    const buffer = entry.files?.[key] ? await readWhole(entry.files[key], { local }) : null
     if (!buffer || buffer.byteLength !== want[key])
       throw new Error(`Corrupt depth map ${entry.uuid}; recompute depth maps`)
-    return new Float32Array(buffer)
+    return viewAs(Float32Array, buffer)
   }
   return { depth: await read('depth'), cost: await read('cost') }
 }
 
 // A map for fusion's pre-passes (core/dense/fusionPlan.js `{ light }` requests): its
 // camera, depth and cost, never its rgb or normals (2/3 of its bytes).
-export async function readDepthCostMap(entry) {
-  const { depth, cost } = await readDepthAndCost(entry)
+export async function readDepthCostMap(entry, { local = false } = {}) {
+  const { depth, cost } = await readDepthAndCost(entry, { local })
   return {
     uuid: entry.uuid,
     name: entry.name,
@@ -115,7 +130,7 @@ export function cropMapPlanes(map, box) {
 
 // cropMapPlanes read from the map's files: each plane's rows v0…v1 in chunks of about
 // `chunkBytes`, the box's columns kept, so at most one chunk beside the box is held.
-export async function readDepthCrop(entry, box, { chunkBytes = 64 * 1024 * 1024 } = {}) {
+export async function readDepthCrop(entry, box, { chunkBytes = 64 * 1024 * 1024, local = false } = {}) {
   const W = entry.width,
     H = entry.height
   const full = planeBytes(W, H)
@@ -124,7 +139,7 @@ export async function readDepthCrop(entry, box, { chunkBytes = 64 * 1024 * 1024 
     h = Math.max(0, v1 - v0 + 1)
   const corrupt = () => new Error(`Corrupt depth map ${entry.uuid}; recompute depth maps`)
   const read = async (file, bpp) => {
-    const out = new Uint8Array(w * h * bpp)
+    const out = local ? localArray(Uint8Array, w * h * bpp, { minBytes: limits.localMin }) : new Uint8Array(w * h * bpp)
     const rowBytes = W * bpp,
       rows = Math.max(1, Math.floor(chunkBytes / rowBytes))
     for (let v = v0; v <= v1; v += rows) {
@@ -133,7 +148,7 @@ export async function readDepthCrop(entry, box, { chunkBytes = 64 * 1024 * 1024 
       for (let r = 0; r < n; r++)
         out.set(buf.subarray(r * rowBytes + u0 * bpp, r * rowBytes + (u0 + w) * bpp), (v - v0 + r) * w * bpp)
     }
-    return out.buffer
+    return out
   }
   const files = entry.files ?? {}
   for (const key of ['depth', 'cost', 'rgb']) if (!files[key] || files[key].size !== full[key]) throw corrupt()
@@ -148,10 +163,10 @@ export async function readDepthCrop(entry, box, { chunkBytes = 64 * 1024 * 1024 
     K: entry.K,
     R: entry.R,
     t: entry.t,
-    depth: new Float32Array(await read(files.depth, 4)),
-    cost: new Float32Array(await read(files.cost, 4)),
-    rgb: new Uint8Array(await read(files.rgb, 3)),
-    normals: nrm ? (oct ? new Int16Array(await read(nrm, 4)) : new Float32Array(await read(nrm, 12))) : null,
+    depth: viewAs(Float32Array, await read(files.depth, 4)),
+    cost: viewAs(Float32Array, await read(files.cost, 4)),
+    rgb: await read(files.rgb, 3),
+    normals: nrm ? (oct ? viewAs(Int16Array, await read(nrm, 4)) : viewAs(Float32Array, await read(nrm, 12))) : null,
     crop: { u0, v0, w, h },
   }
 }

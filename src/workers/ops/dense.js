@@ -633,8 +633,10 @@ export function makeDenseOps({ rasterize }) {
     const at = (f) => from + (1 - from) * f
     const t0 = performance.now()
     const io = {
-      loadReference: (i) => readDepthAndCost(entries[i]),
-      loadDepth: async (i) => (await readDepthOnly(entries[i])).depth,
+      // Judged here and dropped: read into wasm memory, outside the tab's buffer pool
+      // (depthFileReader.js `local`). The planes written back below are posted, so plain.
+      loadReference: (i) => readDepthAndCost(entries[i], { local: true }),
+      loadDepth: async (i) => (await readDepthOnly(entries[i], { local: true })).depth,
     }
     const own = refs ?? entries.map((_, i) => i)
     emit('progress', [0, own.length, msg('progress.label.filteringDepth'), at(0)])
@@ -735,10 +737,13 @@ export function makeDenseOps({ rasterize }) {
     const { maps, streamed = false, settings = {}, mode = null, plan = null, slab = null } = input
     if (mode) {
       const log = (m, l, c) => emit('log', [m, l, c])
-      const load = (i) => readDepthFiles(maps[i])
-      const loadDepth = (i) => readDepthOnly(maps[i])
-      const loadLight = (i) => readDepthCostMap(maps[i])
-      const loadCrop = (i, box) => readDepthCrop(maps[i], box)
+      // Fusion's reads stay in this worker: into wasm memory, outside the tab's buffer
+      // pool (depthFileReader.js `local`).
+      const local = { local: true }
+      const load = (i) => readDepthFiles(maps[i], local)
+      const loadDepth = (i) => readDepthOnly(maps[i], local)
+      const loadLight = (i) => readDepthCostMap(maps[i], local)
+      const loadCrop = (i, box) => readDepthCrop(maps[i], box, local)
       if (mode === 'prepass') {
         // One share of a pre-pass: its maps' light planes, one at a time.
         const { batch, refs } = input
@@ -790,11 +795,11 @@ export function makeDenseOps({ rasterize }) {
     // packed flat buffer [x,y,z,r,g,b] per point — no per-point object list (the OOM).
     const fuse = streamed
       ? (ms, options, log, hooks) =>
-          fuseDepthMapsStreamed(ms, (i) => readDepthFiles(ms[i]), options, log, {
+          fuseDepthMapsStreamed(ms, (i) => readDepthFiles(ms[i], { local: true }), options, log, {
             ...hooks,
-            loadDepth: (i) => readDepthOnly(ms[i]),
-            loadLight: (i) => readDepthCostMap(ms[i]),
-            loadCrop: (i, box) => readDepthCrop(ms[i], box),
+            loadDepth: (i) => readDepthOnly(ms[i], { local: true }),
+            loadLight: (i) => readDepthCostMap(ms[i], { local: true }),
+            loadCrop: (i, box) => readDepthCrop(ms[i], box, { local: true }),
           })
       : fuseDepthMaps
     // Each finished slab (one, unless fusion tiles to fit the budget) comes in the

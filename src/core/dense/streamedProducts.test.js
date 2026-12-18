@@ -8,6 +8,7 @@ import { orthoStats } from '../eval/orthoStats.js'
 import { serializeDepthMap } from './depthMapCodec.js'
 import { readDepthFiles, readDepthOnly, readDepthCostMap, readDepthCrop, cropMapPlanes } from './depthFileReader.js'
 import { fusionPrepassSteps } from './fusionPlan.js'
+import { checkBands } from './fusion.js'
 import { pixelReach, pixelUnprojector } from './denseGeometry.js'
 import { createVoxelAccumulator } from './voxelAccumulator.js'
 
@@ -387,48 +388,76 @@ describe('bounded map loading', () => {
       expect(run.counters.accBytes).toBeLessThanOrEqual(planned)
     }
   })
-  // The streamed check holds a map's pixels in one piece in plain arrays (24 B each for the
-  // world points): a very large map needs slabs for that alone, whatever the budget, and
-  // the slabs fuse the same cloud. Past what slabs can cure, the step rises.
-  it('slabs a map whose pixels in one piece pass what the check can hold', async () => {
-    const ms = [...maps(), ...maps().map((m, j) => ({ ...m, uuid: `far${j}`, t: [m.t[0] - 30, 0, 10] }))]
-    // A fine cell, so a map spans many of the plan's bins (16 cells each), as a real one does.
-    const opts = { removeIsolated: false, mergeCell: 0.05, cacheBytes: 3 * 32 * 32 * 4 }
+  // The streamed check takes a reference's pixels in bands of rows (fusion.js checkBands),
+  // so a very large map needs no slabs for them: banded, the plan keeps its pieces and
+  // fuses the same cloud, alone, with Point position "mean", and in slabs read by box.
+  it('checks a reference in bands of rows: no extra slabs, the same cloud', async () => {
+    // Every 7th pixel of one map off its surface, so the check has pixels to reject: a band
+    // that read another band's verdicts would keep some of them.
+    const outliers = (m, j) =>
+      j ? m : { ...m, depth: Float32Array.from(m.depth, (d, i) => (i % 7 === 3 ? d * 1.3 : d)) }
+    const ms = [...maps(), ...maps().map((m, j) => ({ ...m, uuid: `far${j}`, t: [m.t[0] - 30, 0, 10] }))].map(outliers)
     const entries = files(ms),
       load = (i) => readDepthFiles(entries[i])
-    const one = await fuseDepthMapsStreamed(entries, load, opts)
-    expect(one.summary.slabs).toBe(1)
-    const most = Math.max(...ms.map((m) => m.depth.filter((d) => d > 0).length))
-    const limits = { eligiblePx: Math.floor(most * 0.6) }
-    const logs = []
-    const plan = await fuseDepthMapsStreamed(entries, load, { ...opts, limits, planOnly: true }, (m) => logs.push(m))
-    expect(plan.slabs.length).toBeGreaterThan(1)
-    const split = await fuseDepthMapsStreamed(entries, load, { ...opts, limits })
-    expect(split.summary.slabs).toBeGreaterThan(1)
-    expect(rows(split)).toEqual(rows(one))
-    // Fewer than one bin's pixels: no slab plan helps, so the step doubles, or the run refuses.
-    const stepped = []
-    const coarse = await fuseDepthMapsStreamed(entries, load, { ...opts, limits: { eligiblePx: 40 } }, (m, l) =>
-      stepped.push([m, l]),
-    )
-    expect(coarse.refused).toBeUndefined()
-    expect(
-      stepped.some(([m, l]) => l === 'warn' && m.includes('the consistency check can hold') && m.includes('step 2px')),
-    ).toBe(true)
-    const refused = await fuseDepthMapsStreamed(entries, load, { ...opts, limits: { eligiblePx: 1 }, autoStep: false })
-    expect(refused.refused).toBeTruthy()
-    // Over budget as well: the budget is the reason (a coarser cell or step for it comes
-    // first), not the pixels, which narrower slabs cure once the plan fits.
-    const both = []
-    const over = await fuseDepthMapsStreamed(
+    for (const extra of [{}, { position: 'mean' }]) {
+      const opts = { removeIsolated: false, mergeCell: 0.05, cacheBytes: 3 * 32 * 32 * 4, ...extra }
+      const one = await fuseDepthMapsStreamed(entries, load, opts)
+      expect(one.summary.slabs).toBe(1)
+      expect(one.summary.cullBreakdown.lowViewsPct).toBeGreaterThan(1)
+      // Three rows, then one row of a 32 px map in a band.
+      for (const checkBatchPx of [100, 40]) {
+        const banded = await fuseDepthMapsStreamed(entries, load, { ...opts, limits: { checkBatchPx } })
+        expect(banded.summary.slabs).toBe(1)
+        // Each band asks its views again.
+        expect(banded.stream.compared).toBeGreaterThan(one.stream.compared)
+        expect(rows(banded)).toEqual(rows(one))
+      }
+    }
+    // Slabs whose references are read by their boxes: the bands cut the boxes.
+    const opts = { cacheBytes: 3 * 32 * 32 * 4, cropReads: true }
+    const refused = (await fuseDepthMapsStreamed(entries, load, { ...opts, memBudgetBytes: 1, autoStep: false }))
+      .refused
+    const hooks = {
+      loadDepth: (i) => readDepthOnly(entries[i]),
+      loadLight: (i) => readDepthCostMap(entries[i]),
+      loadCrop: (i, box) => readDepthCrop(entries[i], box),
+    }
+    const sOpts = { ...opts, memBudgetBytes: slabBudget(refused, 5) }
+    const tiled = await fuseDepthMapsStreamed(entries, load, sOpts, () => {}, hooks)
+    expect(tiled.summary.slabs).toBeGreaterThan(2)
+    const banded = await fuseDepthMapsStreamed(
       entries,
       load,
-      { ...opts, limits, memBudgetBytes: 1, autoStep: false },
-      (m, l) => both.push([m, l]),
+      { ...sOpts, limits: { checkBatchPx: 7 } },
+      () => {},
+      hooks,
     )
-    expect(over.refused).toBeTruthy()
-    expect(both.some(([m, l]) => l === 'error' && m.includes('even in slabs'))).toBe(true)
-    expect(both.some(([m]) => m.includes('the consistency check can hold'))).toBe(false)
+    // Its check holds less, so the budget may take larger slabs: still slabs, the same cloud.
+    expect(banded.summary.slabs).toBeGreaterThan(1)
+    expect(rows(banded)).toEqual(rows(tiled))
+  })
+  // The bands cover the rows the check walks, each on its grid and within the batch.
+  it.each([
+    [{ width: 32, height: 32 }, undefined, 1, 100],
+    [{ width: 32, height: 32 }, undefined, 2, 40],
+    [{ width: 50, height: 41 }, [3, 20, 5, 37], 3, 13],
+    [{ width: 50, height: 41 }, [3, 20, 5, 37], 1, 1],
+  ])('checkBands splits %o box %o at step %i into bands of ≤ %i px', (m, box, step, batchPx) => {
+    const bands = checkBands(m, box, step, batchPx)
+    const [u0, u1, v0, v1] = box ?? [0, m.width - 1, 0, m.height - 1]
+    const cols = Math.ceil((u1 - u0 + 1) / step)
+    const walked = []
+    for (const [a, b] of bands) {
+      const rows = []
+      for (let v = a; v < b; v += step) rows.push(v)
+      expect(rows.length).toBeGreaterThan(0)
+      expect(rows.length * cols).toBeLessThanOrEqual(Math.max(batchPx, cols))
+      walked.push(...rows)
+    }
+    const all = []
+    for (let v = v0; v <= v1; v += step) all.push(v)
+    expect(walked).toEqual(all)
+    expect(checkBands(m, null, step, batchPx)).toEqual([[0, 0]])
   })
   // An oblique photo sees to the horizon: a few of its pixels lie far off. Point position
   // "mean" lets each pixel move by its own distance, not the farthest one's: one reach for

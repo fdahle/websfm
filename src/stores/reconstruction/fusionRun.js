@@ -21,6 +21,7 @@ import { applyTuningOverrides } from '../tuningOverrides.js'
 import { joinCloudParts } from '../../core/dense/cloudParts.js'
 import { bufferFailureText } from '../../core/bufferLimit.js'
 import { pluralize } from '../../core/textFormat.js'
+import { bigArrayCaps } from '../../core/bigArray.js'
 
 export function createFusionRun({
   cancelled,
@@ -54,8 +55,14 @@ export function createFusionRun({
   async function densifyParallel(mapsInput, settings, budget, workers, onProgress, stillCurrent) {
     const t0 = performance.now()
     // Each worker's comparison cache (DENSE_TUNING.densifyCacheMaxMiB); the plan's
-    // preflight counts it per worker.
-    const cacheBytes = Math.floor(Math.min(DENSE_TUNING.densifyCacheMaxMiB * 2 ** 20, budget / (4 * workers)))
+    // preflight counts it per worker. Where the planes are read into wasm memory (outside
+    // the buffer pool), at least two whole depth planes if the budget allows: a reference
+    // checked in several bands asks for its views once per band, and a cache of one plane
+    // read them again for each.
+    const plane = Math.max(0, ...mapsInput.map((m) => 4 * (m.width ?? 0) * (m.height ?? 0)))
+    const caps = bigArrayCaps()
+    const cacheCap = Math.max(DENSE_TUNING.densifyCacheMaxMiB * 2 ** 20, caps.wasm ? 2 * plane : 0)
+    const cacheBytes = Math.floor(Math.min(cacheCap, budget / (4 * workers)))
     const fuseSettings = withRegion({ ...settings, memBudgetBytes: budget, cacheBytes, parallel: workers })
     const PLAN_SHARE = FUSION_PLAN_SHARE
     const onLog = (m, l, c) => log(m, l, c ?? 'Dense')
@@ -64,16 +71,17 @@ export function createFusionRun({
     // worker 0 asks for each pass as a batch, the maps go in contiguous runs to the
     // fusion's `workers` slots (worker 0 too: its plan call waits meanwhile), and the parts
     // go back to it. On quarry the plan's passes were most of fusion on one worker.
-    // Each share reads one map's depth and cost planes at a time, in plain buffers: no
-    // more shares than the buffer share holds (four 29,900 px film maps, 3.5 GB each, on
-    // four workers passed the tab's pool).
+    // Each share reads one map's depth and cost planes at a time: no more shares than the
+    // budget holds (four 29,900 px film maps, 3.5 GB each, on four workers passed the tab's
+    // pool), the whole limit where they are read into wasm memory, else the buffer share.
     const lightBytes = Math.max(0, ...mapsInput.map((m) => 8 * (m.width ?? 0) * (m.height ?? 0)))
-    const fitShares = lightBytes > 0 ? Math.max(1, Math.floor(budget / (1.25 * lightBytes))) : Infinity
+    const room = caps.wasm && settings.ramBudgetBytes > 0 ? settings.ramBudgetBytes : budget
+    const fitShares = lightBytes > 0 ? Math.max(1, Math.floor(room / (1.25 * lightBytes))) : Infinity
     const nShares = Math.max(1, Math.min(workers, mapsInput.length, fitShares))
     if (nShares < Math.min(workers, mapsInput.length))
       log(
         `Fusion plan: reading the maps on ${pluralize(nShares, 'worker')}, each holding one map's depth and cost ` +
-          `(${formatBytes(lightBytes)}) within the ${formatBytes(budget)} of buffers`,
+          `(${formatBytes(lightBytes)}) within the ${formatBytes(room)} budget`,
         'info',
         'Dense',
       )
