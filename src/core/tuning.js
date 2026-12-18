@@ -1403,10 +1403,13 @@ export const DENSE_TUNING = {
   // count and sky share. The run logs the measured value — retune from those.
   geomFilterUsPerPx: 0.4,
   // The cross-view filter checks each reference against at most this many overlapping
-  // views, nearest cameras first (0 = all). Every candidate plane is resident while a
-  // reference is judged, and a pixel that fails is tested against all of them: with
-  // ~50 overlapping views a map on a 58-scan film block at High, that was 5.4 GB per
-  // worker and 25 min on the one worker it allowed.
+  // views, nearest cameras first (0 = all). More views judge a pixel on more evidence but
+  // cost time, and memory where the views' depth maps are held at once.
+  //
+  // A pixel that fails is tested against every candidate, and the candidates' planes are
+  // resident while a reference is judged unless one worker cannot hold them (then one at a
+  // time, depthSplit.js filterSplit): with ~50 overlapping views a map on a 58-scan film
+  // block at High, that was 5.4 GB per worker and 25 min on the one worker it allowed.
   filterMaxViews: 12,
   // Where only two photos see the ground, the depth filter keeps a depth that the other
   // photo confirms, even when Consistent views asks for two: there is no third photo to

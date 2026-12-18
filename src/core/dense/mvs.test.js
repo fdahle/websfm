@@ -1080,6 +1080,33 @@ describe('filterDepthMapsGeometric (cross-view consistency)', () => {
       expect(sc.stats[i]).toEqual(a[i].filterStats)
     }
 
+    // One candidate view at a time (byView): the same verdicts, with one candidate plane
+    // in the cache where the resident path holds all of a reference's at once.
+    const buckets = { lowParallax: 0 }
+    for (const opts of [
+      {},
+      { twoPhotoStereo: false },
+      { minGeomAngleDeg: 0 },
+      { minGeomAngleDeg: 25 },
+      { maxViews: 2, minConsistent: 3 },
+    ]) {
+      const want = await filterDepthMapsGeometricStreamed(metas, io, { minConsistent: 2, ...opts }, () => {})
+      const byView = await filterDepthMapsGeometricStreamed(
+        metas,
+        io,
+        { minConsistent: 2, cacheBytes: S * S * 4, byView: true, ...opts },
+        () => {},
+      )
+      expect(byView.totals).toEqual(want.totals)
+      expect(byView.stats).toEqual(want.stats)
+      for (let i = 0; i < c.length; i++) expect([...byView.masks[i]]).toEqual([...want.masks[i]])
+      expect(byView.peakCached).toBeLessThanOrEqual(S * S * 4)
+      expect(want.peakCached).toBeGreaterThan(S * S * 4)
+      buckets.lowParallax += want.totals.lowParallax
+    }
+    // The variants reach the parallax bucket at least once.
+    expect(buckets.lowParallax).toBeGreaterThan(0)
+
     // Split over workers (disjoint contiguous reference chunks, as the store does):
     // the merged masks, stats and totals are the single run's.
     const chunks = [

@@ -605,7 +605,7 @@ export function makeDenseOps({ rasterize }) {
   // after its file was rewritten fails as NotReadable). Once every call has judged, the
   // caller sends the masks back (`apply`: { refs, masks }) to be applied and emitted.
   async function filterDepthMaps([input], { emit }) {
-    const { maps: entries, settings = {}, from = 0, refs = null, workers = 1, apply = null } = input
+    const { maps: entries, settings = {}, from = 0, refs = null, workers = 1, apply = null, byView = false } = input
     if (apply) {
       for (let k = 0; k < apply.refs.length; k++) {
         const i = apply.refs[k]
@@ -627,6 +627,7 @@ export function makeDenseOps({ rasterize }) {
         Math.max(64 * 1024 ** 2, Math.min(2 * 1024 ** 3, (settings.memBudgetBytes || DEFAULT_BUDGET_BYTES) / 4)) /
         workers,
       ...(partial ? { refs, summaryLogs: false } : {}),
+      byView,
     }
     const metas = entries.map(({ files: _files, ...meta }) => meta)
     const judgeShare = 0.9 // judging dominates; writing back is one read + one write per map

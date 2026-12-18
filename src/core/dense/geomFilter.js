@@ -11,6 +11,7 @@ import { cameraCenter } from '../sfm/geometry.js'
 import { sliceCorners, sliceMisses } from './denseGeometry.js'
 import { numOpt, boolOpt } from './denseOptions.js'
 import { pluralize } from '../textFormat.js'
+import { localArrays } from '../bigArray.js'
 
 // ── Candidate views for the cross-view filter (exact cull + ordering) ────────────
 // Which other maps could vouch for a pixel, and in what order to ask them. Neither
@@ -240,6 +241,10 @@ export function filterDepthMapsGeometric(maps, opts = {}, onLog = () => {}, hook
  * candidate planes) — a reference whose candidates alone exceed the bound still runs,
  * over it by exactly those. (Evicting only after all of a reference's candidates were
  * read let the previous reference's planes sit on top of them: up to ~2× the bound.)
+ * `opts.byView`: a reference is judged one candidate view at a time (judgeByView), so a
+ * worker holds one candidate plane beside the reference and 3 B/px of counts, not every
+ * candidate plane at once; the same verdicts. For maps whose candidate planes would not
+ * fit (stores/reconstruction/depthRun.js decides). The cache then keeps the bound alone.
  * `opts.refs` (indices) judges only those references — every reference is judged
  * against the same unfiltered planes, so disjoint subsets run in parallel workers give
  * exactly the full run's verdicts; `opts.summaryLogs: false` leaves the run-level log
@@ -303,11 +308,22 @@ export async function filterDepthMapsGeometricStreamed(metas, io, opts = {}, onL
     const { cand, lists, need } = referencePlan(ref, mi, metas, centres, cfg, checkViews)
     nCand += cand.length
     if (need < cfg.minConsistent) totals.clampedMaps++
+    const mask = new Uint8Array(meta.width * meta.height)
+    const tMap = Date.now()
+    if (opts.byView && checkViews) {
+      const judge = judgeByView(mi, ref, cand, lists, cfg, need)
+      for (let j = 0; j < cand.length; j++) {
+        judge.add(cand[j], await depthOf(cand[j], new Set([cand[j]])), metas, params, centres)
+        onProgress?.(k + (j + 1) / (cand.length + 1), refs.length, label)
+      }
+      stats[mi] = judge.finish(mask, totals)
+      logReference(onLog, stats[mi], label, mi, nMaps, cand.length, cfg, tMap)
+      masks[mi] = packBits(mask)
+      continue
+    }
     const depths = new Array(nMaps),
       keep = new Set(cand)
     for (const ci of cand) depths[ci] = await depthOf(ci, keep)
-    const mask = new Uint8Array(meta.width * meta.height)
-    const tMap = Date.now()
     stats[mi] = judgeReference(
       mi,
       ref,
@@ -455,6 +471,165 @@ function referencePlan(ref, mi, others, centres, cfg, checkViews) {
 // the in-memory and the streamed filter). `depths[ci]` is candidate ci's UNFILTERED
 // depth plane; `others[ci]` its camera and size. Writes 1 = drop into `mask`,
 // accumulates `totals`, returns the map's own counts.
+// judgeReference's verdicts, one candidate view at a time: per pixel it counts the views
+// that agree, that agree at too little parallax (`flat`) and that can see it (`seen`),
+// stopping a pixel once `minConsistent` agree, as judgeReference does; finish() then
+// decides each pixel from its counts. The verdict depends only on those counts, never on
+// the views' order (the loop there stops early only on a kept pixel), so the masks, stats
+// and totals are the same. The counts saturate at 255, past any requirement.
+// → { add(ci, plane, others, params, centres), finish(mask, totals) → stats }
+function judgeByView(mi, ref, cand, plan, cfg, minConsistent) {
+  const { width: w, height: h, depth, cost } = ref
+  const { maxCostGate, maxGeomCost, angleOn, cosMinAngle, twoPhotoStereo } = cfg
+  const bw = plan ? plan.bw : 1
+  const lists = plan ? plan.lists : null
+  const flatList = lists ? null : Int32Array.from(cand)
+  const [agree, flat, seen] = localArrays([
+    [Uint8Array, w * h],
+    [Uint8Array, w * h],
+    [Uint8Array, w * h],
+  ])
+  return {
+    add(ci, dm, others, params, centres) {
+      const pm = params[mi]
+      const mR00 = pm[0],
+        mR01 = pm[1],
+        mR02 = pm[2],
+        mR10 = pm[3],
+        mR11 = pm[4],
+        mR12 = pm[5]
+      const mR20 = pm[6],
+        mR21 = pm[7],
+        mR22 = pm[8],
+        mt0 = pm[9],
+        mt1 = pm[10],
+        mt2 = pm[11]
+      const mfx = pm[12],
+        mfy = pm[13],
+        mcx = pm[14],
+        mcy = pm[15]
+      const [mCx, mCy, mCz] = centres[mi]
+      const c = others[ci],
+        pc = params[ci],
+        Cs = centres[ci]
+      const bh = Math.ceil(h / FILTER_BLOCK)
+      for (let by = 0; by < bh; by++)
+        for (let bx = 0; bx < bw; bx++) {
+          const list = flatList ?? lists[by * bw + bx]
+          if (!list.includes(ci)) continue
+          const v1 = Math.min(h, (by + 1) * FILTER_BLOCK),
+            u1 = Math.min(w, (bx + 1) * FILTER_BLOCK)
+          for (let v = by * FILTER_BLOCK; v < v1; v++)
+            for (let u = bx * FILTER_BLOCK; u < u1; u++) {
+              const idx = v * w + u
+              const d = depth[idx]
+              if (!(d > 0) || cost[idx] > maxCostGate || agree[idx] >= minConsistent) continue
+              // From here as judgeReference's loop body, for this one view.
+              const ax = ((u - mcx) / mfx) * d - mt0,
+                ay = ((v - mcy) / mfy) * d - mt1,
+                az = d - mt2
+              const Px = mR00 * ax + mR10 * ay + mR20 * az
+              const Py = mR01 * ax + mR11 * ay + mR21 * az
+              const Pz = mR02 * ax + mR12 * ay + mR22 * az
+              const zc = pc[6] * Px + pc[7] * Py + pc[8] * Pz + pc[11]
+              if (!(zc > 1e-9)) continue
+              const xc = pc[0] * Px + pc[1] * Py + pc[2] * Pz + pc[9]
+              const yc = pc[3] * Px + pc[4] * Py + pc[5] * Pz + pc[10]
+              const fu = pc[12] * (xc / zc) + pc[14],
+                fv = pc[13] * (yc / zc) + pc[15]
+              const cu = Math.round(fu),
+                cv = Math.round(fv)
+              if (cu < 0 || cu >= c.width || cv < 0 || cv >= c.height) continue
+              let lowParallax = false
+              if (angleOn) {
+                const rx = mCx - Px,
+                  ry = mCy - Py,
+                  rz = mCz - Pz
+                const rr = rx * rx + ry * ry + rz * rz
+                const sx = Cs[0] - Px,
+                  sy = Cs[1] - Py,
+                  sz = Cs[2] - Pz
+                const ss = sx * sx + sy * sy + sz * sz
+                lowParallax = rx * sx + ry * sy + rz * sz > cosMinAngle * Math.sqrt(rr * ss)
+              }
+              if (!lowParallax && seen[idx] < 255) seen[idx]++
+              let od = dm[cv * c.width + cu]
+              if (!(od > 0)) continue
+              {
+                const x0 = Math.floor(fu),
+                  y0 = Math.floor(fv)
+                if (x0 >= 0 && y0 >= 0 && x0 + 1 < c.width && y0 + 1 < c.height) {
+                  const i0 = y0 * c.width + x0
+                  const a = dm[i0],
+                    b = dm[i0 + 1],
+                    cc = dm[i0 + c.width],
+                    dd = dm[i0 + c.width + 1]
+                  if (a > 0 && b > 0 && cc > 0 && dd > 0) {
+                    const tx = fu - x0,
+                      ty = fv - y0
+                    od = 1 / (((1 - tx) * (1 - ty)) / a + (tx * (1 - ty)) / b + ((1 - tx) * ty) / cc + (tx * ty) / dd)
+                  }
+                }
+              }
+              const bx2 = ((fu - pc[14]) / pc[12]) * od - pc[9],
+                by2 = ((fv - pc[15]) / pc[13]) * od - pc[10],
+                bz2 = od - pc[11]
+              const Qx = pc[0] * bx2 + pc[3] * by2 + pc[6] * bz2
+              const Qy = pc[1] * bx2 + pc[4] * by2 + pc[7] * bz2
+              const Qz = pc[2] * bx2 + pc[5] * by2 + pc[8] * bz2
+              const qz = mR20 * Qx + mR21 * Qy + mR22 * Qz + mt2
+              if (!(qz > 1e-9)) continue
+              const qx = mR00 * Qx + mR01 * Qy + mR02 * Qz + mt0
+              const qy = mR10 * Qx + mR11 * Qy + mR12 * Qz + mt1
+              if (Math.hypot(mfx * (qx / qz) + mcx - u, mfy * (qy / qz) + mcy - v) > maxGeomCost) continue
+              if (lowParallax) {
+                if (flat[idx] < 255) flat[idx]++
+              } else agree[idx]++
+            }
+        }
+    },
+    finish(mask, totals) {
+      let considered = 0,
+        lowNcc = 0,
+        inconsistent = 0,
+        lowParallax = 0
+      for (let idx = 0; idx < w * h; idx++) {
+        if (!(depth[idx] > 0)) continue
+        considered++
+        totals.considered++
+        if (cost[idx] > maxCostGate) {
+          mask[idx] = 1
+          totals.lowNcc++
+          lowNcc++
+          continue
+        }
+        const needHere = twoPhotoStereo && seen[idx] <= 1 ? Math.min(1, minConsistent) : minConsistent
+        if (agree[idx] < needHere) {
+          mask[idx] = 1
+          if (agree[idx] + flat[idx] >= needHere) {
+            totals.lowParallax++
+            lowParallax++
+          } else {
+            totals.inconsistent++
+            inconsistent++
+          }
+          continue
+        }
+        totals.kept++
+      }
+      const kept = considered - lowNcc - inconsistent - lowParallax
+      return {
+        considered,
+        lowNcc,
+        inconsistent,
+        lowParallax,
+        kept,
+        keptPct: considered ? (100 * kept) / considered : 0,
+      }
+    },
+  }
+}
+
 function judgeReference(
   mi,
   ref,

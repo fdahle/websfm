@@ -17,6 +17,24 @@ export function depthWorkerCount({ n, poolSize, budget, perWorkerBytes, minPerWo
 }
 
 /**
+ * How the cross-view depth filter splits `n` maps (core/dense/geomFilter.js): each worker
+ * judges one reference at a time, holding its depth and cost (8 B/px), its mask (1 B/px)
+ * and, as a rule, all of its `views` candidate depth planes (4 B/px each). Where even one
+ * worker cannot hold that within `budget`, a worker takes the candidates one at a time
+ * (`byView`: one plane in flight, one cached, 3 B/px of counts). `planeBytes` is the largest
+ * map's depth plane; the 1.25 leaves room for the cache and the reads. At most `poolSize`
+ * workers, at least `mapsPerWorker` maps each.
+ * → { workers, byView, perWorker }
+ */
+export function filterSplit({ n, views, planeBytes, budget, poolSize, mapsPerWorker = 16 }) {
+  const resident = Math.max(1, (Math.max(0, views) + 2.25) * planeBytes * 1.25)
+  const byView = resident > budget
+  const perWorker = byView ? Math.max(1, 5 * planeBytes * 1.25) : resident
+  const workers = Math.max(1, Math.min(poolSize, Math.floor(n / mapsPerWorker), Math.floor(budget / perWorker)))
+  return { workers, byView, perWorker }
+}
+
+/**
  * `n` indices in `parts` contiguous chunks of near-equal size. Contiguous, because
  * neighbouring captures share source views, so each worker decodes fewer photos.
  */

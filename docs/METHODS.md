@@ -1795,8 +1795,13 @@ plus an absolute `minNcc` floor.
 - **Candidate views**: at most `DENSE_TUNING.filterMaxViews` (12) overlapping maps per
   reference: first the nearest cameras whose baseline reaches the parallax gate at the
   reference's median depth, then the nearest of the rest (plain nearest-first picks
-  cameras that vouch for nothing, such as the cameras of one aerial station). Every
-  candidate plane is resident while a reference is judged, so the cap bounds memory.
+  cameras that vouch for nothing, such as the cameras of one aerial station). As a rule
+  every candidate plane is resident while a reference is judged, so the cap bounds memory.
+  Where one worker cannot hold them (very large maps: `filterSplit`), a reference takes its
+  candidates one at a time (`judgeByView`): per pixel it counts the views that agree, that
+  agree at too little parallax and that see it, at 3 B/px, and decides at the end. The
+  verdict depends only on those counts, never on the views' order, so the masks are the
+  same; a worker then holds one candidate plane beside the reference.
 - **Order independence**: all maps are judged against the *unfiltered* planes (rejections
   staged in per-map masks, applied afterwards), as COLMAP filters against the pass-1 maps;
   filtering in place would cascade drops in map order.

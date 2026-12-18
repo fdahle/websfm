@@ -45,7 +45,8 @@ import {
   streamedRetainedMaps,
   depthMapsUnsavedFor,
 } from '../../core/dense/memBudget.js'
-import { contiguousChunks, depthWorkerCount, mergeDepthSummaries } from '../../core/dense/depthSplit.js'
+import { contiguousChunks, depthWorkerCount, filterSplit, mergeDepthSummaries } from '../../core/dense/depthSplit.js'
+import { bigArrayCaps } from '../../core/bigArray.js'
 import { DENSE_TUNING } from '../../core/tuning.js'
 import { applyTuningOverrides } from '../tuningOverrides.js'
 import { pluralize } from '../../core/textFormat.js'
@@ -858,22 +859,26 @@ export function createDepthRun({
     // Memory, not only the map count, bounds the split: each reference is judged with
     // all its candidate views resident at once (core/dense/geomFilter.js), up to
     // DENSE_TUNING.filterMaxViews depth planes. 3 workers at High on 58 film maps (27 MP, 108 MB a plane)
-    // filled the tab's buffer pool in 35 s.
+    // filled the tab's buffer pool in 35 s. Where one worker cannot hold that, it takes the
+    // views one at a time (core/dense/depthSplit.js filterSplit). The judging reads go into
+    // wasm memory (depthFileReader.js `local`), so the whole limit holds them where it exists.
     const planeBytes = run.metas.reduce((m, x) => Math.max(m, 4 * x.width * x.height), 0)
-    const budget = settings.memBudgetBytes > 0 ? settings.memBudgetBytes : DEFAULT_BUDGET_BYTES
+    const poolBudget = settings.memBudgetBytes > 0 ? settings.memBudgetBytes : DEFAULT_BUDGET_BYTES
+    const budget = bigArrayCaps().wasm && settings.ramBudgetBytes > 0 ? settings.ramBudgetBytes : poolBudget
     const views = DENSE_TUNING.filterMaxViews > 0 ? Math.min(n - 1, DENSE_TUNING.filterMaxViews) : n - 1
-    const perWorker = Math.max(1, views * planeBytes * 1.25)
-    const workers = Math.max(
-      1,
-      Math.min(
-        POOL_SIZE,
-        Math.floor((own ? own.length : n) / (DENSE_TUNING.filterMapsPerWorker ?? 16)),
-        Math.floor(budget / perWorker),
-      ),
-    )
+    const { workers, byView, perWorker } = filterSplit({
+      n: own ? own.length : n,
+      views,
+      planeBytes,
+      budget,
+      poolSize: POOL_SIZE,
+      mapsPerWorker: DENSE_TUNING.filterMapsPerWorker ?? 16,
+    })
     log(
-      `Depth filter: ${pluralize(workers, 'worker')} (up to ${formatBytes(perWorker)} of candidate planes each, ` +
-        `budget ${formatBytes(budget)})`,
+      `Depth filter: ${pluralize(workers, 'worker')} (up to ${formatBytes(perWorker)} each, budget ${formatBytes(budget)})` +
+        (byView
+          ? `; ${pluralize(views, 'candidate view')} of ${formatBytes(planeBytes)} a map do not fit one worker at once, so each reference takes them one at a time`
+          : ''),
       'info',
       'Dense',
     )
@@ -881,7 +886,7 @@ export function createDepthRun({
     // Judging a subset goes through the split path (judge, then apply), on one worker too.
     if (workers === 1 && !own) {
       ;({ stats, ms } = await workerFilterDepthMaps(
-        { maps: entries, settings, from },
+        { maps: entries, settings, from, byView },
         {
           onLog: (m, l, c) => log(m, l, c ?? 'Dense'),
           onProgress: (d, t, lbl, f) => onProgress?.(d, t, lbl, f),
@@ -898,7 +903,7 @@ export function createDepthRun({
       const parts = await Promise.all(
         chunks.map((refs, w) =>
           workerFilterDepthMaps(
-            { maps: entries, settings, from, refs, workers },
+            { maps: entries, settings, from, refs, workers, byView },
             {
               worker: w,
               onLog: (m, l, c) => log(m, l, c ?? 'Dense'),
