@@ -6,6 +6,7 @@ import {
   isLearnedDetector,
   detectorLabel,
   lightGlueModelFor,
+  lightGlueModelIdFor,
 } from './learnedDetectors.js'
 import { MODELS } from '../models/registry.js'
 import { DETECT_DEFAULTS_BY_DETECTOR, DETECT_PRESETS_BY_DETECTOR } from '../defaults.user.js'
@@ -60,14 +61,23 @@ describe('lightGlueModelFor', () => {
     expect(r.bad.map((x) => x.name)).toEqual(['c'])
   })
 
-  it('names every learned detector when none was used', () => {
-    expect(lightGlueModelFor([im('a', 'sift', 128)]).reason).toBe(
-      'LightGlue needs a learned detector (SuperPoint, DISK or ALIKED)',
-    )
+  it("matches SIFT with SIFT's own LightGlue, which reads scale and orientation", () => {
+    // An image without a detector stamp is SIFT (older projects).
+    expect(lightGlueModelFor([im('a', 'sift', 128), im('b', undefined, 128)])).toEqual({
+      ok: true,
+      detector: 'sift',
+      modelId: 'lightglue_sift',
+      scaleOri: true,
+    })
+    expect(MODELS[lightGlueModelIdFor('sift')]).toBeTruthy()
+    expect(lightGlueModelFor([im('a', 'aliked', 128), im('b', 'aliked', 128)]).scaleOri).toBe(false)
   })
 
-  it('refuses SIFT, and names the odd ones out of a mix', () => {
-    expect(lightGlueModelFor([im('a', 'sift', 128), im('b', undefined, 128)]).ok).toBe(false)
+  it('refuses SIFT mixed with a learned detector, and names the odd ones out', () => {
+    const r = lightGlueModelFor([im('a', 'sift', 128), im('b', 'sift', 128), im('c', 'aliked', 128)])
+    expect(r.ok).toBe(false)
+    expect(r.bad.map((x) => x.name)).toEqual(['c'])
+    expect(r.reason).toBe('LightGlue needs every image detected with one detector (SIFT)')
     const mixed = lightGlueModelFor([im('a', 'disk', 128), im('b', 'disk', 128), im('c', 'superpoint', 256)])
     expect(mixed.ok).toBe(false)
     expect(mixed.bad.map((x) => x.name)).toEqual(['c'])

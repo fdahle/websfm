@@ -8,6 +8,8 @@
 // Each detector pairs with ONE LightGlue: LightGlue is trained per descriptor, so
 // its weights are chosen by the images' detector (`matcherModelId`), never by a
 // setting. Two images detected by different detectors cannot be matched at all.
+// SIFT has its own LightGlue too (SIFT_LIGHTGLUE), which also reads each
+// keypoint's scale and orientation.
 import { SUPERPOINT_TILE_ALIGN } from './tiling.js'
 
 export const LEARNED_DETECTORS = {
@@ -50,6 +52,15 @@ export const LEARNED_DETECTORS = {
   },
 }
 
+/** SIFT's LightGlue: cvg's sift_lightglue, RootSIFT descriptors plus each keypoint's
+ * scale and orientation (core/features/lightglue.js ▸ normalizeKpts). */
+export const SIFT_LIGHTGLUE = { modelId: 'lightglue_sift', descDim: 128, scaleOri: true }
+
+/** The LightGlue model id for images of `detector` ('sift' or a learned id). */
+export function lightGlueModelIdFor(detector) {
+  return learnedDetector(detector)?.matcherModelId ?? SIFT_LIGHTGLUE.modelId
+}
+
 /** Every detector id, built-in first. */
 export const DETECTOR_IDS = ['sift', ...Object.keys(LEARNED_DETECTORS)]
 
@@ -69,35 +80,29 @@ export function detectorLabel(id) {
 
 /**
  * Which LightGlue model matches a set of images, or why none can. LightGlue needs
- * every image detected by the SAME learned detector at that detector's width.
+ * every image detected by the same detector (SIFT or one learned detector) at that
+ * detector's descriptor width.
  * @param {{name?:string, detector?:string, descDim?:number}[]} images
- * @returns {{ ok:true, detector:string, modelId:string } | { ok:false, reason:string, bad:object[] }}
+ * @returns {{ ok:true, detector:string, modelId:string, scaleOri:boolean } | { ok:false, reason:string, bad:object[] }}
  */
 export function lightGlueModelFor(images) {
-  const detectors = new Set(images.map((im) => im.detector ?? 'sift'))
-  const learned = [...detectors].filter(isLearnedDetector)
-  if (detectors.size === 1 && learned.length === 1) {
-    const spec = LEARNED_DETECTORS[learned[0]]
-    const bad = images.filter((im) => (im.descDim ?? 128) !== spec.descDim)
-    if (!bad.length) return { ok: true, detector: spec.id, modelId: spec.matcherModelId }
-    return { ok: false, bad, reason: `${spec.label} images must carry ${spec.descDim}-d descriptors` }
+  const det = (im) => im.detector ?? 'sift'
+  const detectors = new Set(images.map(det))
+  if (detectors.size <= 1) {
+    const id = [...detectors][0] ?? 'sift'
+    const spec = learnedDetector(id)
+    const descDim = spec ? spec.descDim : SIFT_LIGHTGLUE.descDim
+    const bad = images.filter((im) => (im.descDim ?? 128) !== descDim)
+    if (!bad.length) return { ok: true, detector: id, modelId: lightGlueModelIdFor(id), scaleOri: !spec }
+    return { ok: false, bad, reason: `${detectorLabel(id)} images must carry ${descDim}-d descriptors` }
   }
-  // Most common learned detector is the one the user most likely meant.
+  // The most common detector is the one the user most likely meant.
   const counts = {}
-  for (const im of images) counts[im.detector ?? 'sift'] = (counts[im.detector ?? 'sift'] ?? 0) + 1
-  const target = learned.sort((a, b) => counts[b] - counts[a])[0]
-  const bad = images.filter((im) => (im.detector ?? 'sift') !== target)
-  if (!target) {
-    const names = Object.values(LEARNED_DETECTORS).map((d) => d.label)
-    return {
-      ok: false,
-      bad,
-      reason: `LightGlue needs a learned detector (${names.slice(0, -1).join(', ')} or ${names.at(-1)})`,
-    }
-  }
+  for (const im of images) counts[det(im)] = (counts[det(im)] ?? 0) + 1
+  const target = [...detectors].sort((a, b) => counts[b] - counts[a])[0]
   return {
     ok: false,
-    bad,
-    reason: `LightGlue needs every image detected with one learned detector (${detectorLabel(target)})`,
+    bad: images.filter((im) => det(im) !== target),
+    reason: `LightGlue needs every image detected with one detector (${detectorLabel(target)})`,
   }
 }

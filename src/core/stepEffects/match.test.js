@@ -28,6 +28,15 @@ describe('repairEffect', () => {
     )
   })
 
+  it('names the search for turned photos only for learned features', () => {
+    const turn = render({ key: 'matchFeatures.effect.repair.turnOn' }).trim()
+    expect(repairEffect(MATCH_DEFAULTS, MATCH_TUNING, undefined, { learned: true })).toContain(turn)
+    expect(repairEffect(MATCH_DEFAULTS, MATCH_TUNING, undefined, { lightglue: true })).not.toContain(turn)
+    expect(repairEffect(MATCH_DEFAULTS, MATCH_TUNING, undefined, { learned: true, selection: true })).not.toContain(
+      turn,
+    )
+  })
+
   it('does not promise a detection the run skips: LightGlue or a selection', () => {
     const small = { images: 171, scale: 0.385, nativeMax: 10400 }
     const lg = repairEffect(MATCH_DEFAULTS, MATCH_TUNING, small, { lightglue: true })

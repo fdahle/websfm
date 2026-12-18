@@ -111,10 +111,12 @@ export function canonicalizeMatches(matches, canonA, canonB) {
     if (at !== undefined) {
       merged++
       if ((m.dist ?? Infinity) < (out[at].dist ?? Infinity)) out[at].dist = m.dist
+      if ((m.score ?? -Infinity) > (out[at].score ?? -Infinity)) out[at].score = m.score
       continue
     }
     byPair.set(key, out.length)
-    out.push({ ia: a, ib: b, dist: m.dist })
+    // A learned matcher's confidence rides along (the pair gate reads it).
+    out.push(m.score != null ? { ia: a, ib: b, dist: m.dist, score: m.score } : { ia: a, ib: b, dist: m.dist })
     if (partnerOfA.has(a) && partnerOfA.get(a) !== b) badA.add(a)
     else partnerOfA.set(a, b)
     if (partnerOfB.has(b) && partnerOfB.get(b) !== a) badB.add(b)

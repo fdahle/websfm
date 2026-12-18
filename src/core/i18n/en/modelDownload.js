@@ -31,6 +31,7 @@ export default {
     lightglue_disk: 'LightGlue matcher (for DISK)',
     aliked: 'ALIKED feature detector',
     lightglue_aliked: 'LightGlue matcher (for ALIKED)',
+    lightglue_sift: 'LightGlue matcher (for SIFT)',
     flexglue_descriptor: 'FlexGlue image features (DINOv3)',
     flexglue_matcher: 'FlexGlue matcher (Full)',
     flexglue_matcher_fast: 'FlexGlue matcher (Fast)',

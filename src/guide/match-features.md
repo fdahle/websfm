@@ -119,11 +119,11 @@ with **Add to the model**.
 <!-- param: matcher  default: Brute-force + RANSAC -->
 **Brute-force** compares [descriptor](help:descriptor)s with a
 [ratio test](help:lowe-ratio-test) and works with every detector. **LightGlue** is a
-learned matcher for images detected with ALIKED, DISK or SuperPoint, all with the same
-one. **[FlexGlue](help:flexglue)** compares whole photos, with any detector: more matches
-on repeated structure and large changes of view, at about a second a pair on WebGPU. It
-does not make an already aligned block more accurate: keep it for blocks where the others
-leave photos out.
+learned matcher for images all detected with one detector, SIFT included; it matches
+each image's strongest keypoints, so keep brute force for a block it already aligns.
+**[FlexGlue](help:flexglue)** compares whole photos, with any detector: more matches on
+repeated structure and large changes of view, at about a second a pair on WebGPU. Keep it
+for blocks where the others leave photos out.
 
 ## FlexGlue depth
 <!-- param: fgDepth  default: Full -->

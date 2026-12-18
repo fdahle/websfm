@@ -1,4 +1,4 @@
-// LightGlue matcher wrapper — the learned joint matcher paired with SuperPoint.
+// LightGlue matcher wrapper — the learned joint matcher, one network per detector.
 // Replaces brute-force NN + Lowe ratio: it takes BOTH images' keypoints +
 // descriptors and emits correspondences directly. Runs via core/features/ort.js (same
 // lazy/cached session pattern as learnedDetect.js). Its output still flows through
@@ -29,6 +29,7 @@ import {
 } from './guidedTiles.js'
 import { sliceDescriptorRows } from './subsetGate.js'
 import { turnCentred } from './turn.js'
+import { descriptorsAsFloat } from './siftDescriptors.js'
 import { modelUrl } from '../models/registry.js'
 import { modelBytes } from '../models/modelCache.js'
 
@@ -71,7 +72,8 @@ const GPU_WARMUP_TIMEOUT_MS = 30000
 // LightGlue weights are trained per detector, so the caller names the model
 // (core/features/learnedDetectors.js matcherModelId: 'lightglue' for SuperPoint,
 // 'lightglue_disk' for DISK, 'lightglue_aliked' for ALIKED — websfm's own export with
-// the same I/O, scripts/models/export-aliked.py). Downloaded on demand and served from Cache Storage
+// the same I/O, scripts/models/export-aliked.py — and 'lightglue_sift' for SIFT, whose
+// keypoints carry scale and orientation, scripts/models/export-sift-lightglue.py). Downloaded on demand and served from Cache Storage
 // (see core/models/); getSession resolves the URL to bytes before createSession.
 // The model id doubles as the session-cache key, so both can be warm at once.
 function resolveModel(args) {
@@ -144,17 +146,25 @@ function num(data, i) {
 // `turn`: the clockwise quarter turns the image's descriptors were detected at
 // (core/features/turn.js) — its keypoints, kept in its own pixels, are fed as the
 // detector saw them, so positions and descriptors describe the same turned image.
-function normalizeKpts(kps, w, h, { n = kps.length, idx = null, turn = 0 } = {}) {
+// `scaleOri` (SIFT LightGlue): two more numbers per keypoint, its scale and
+// orientation, as upstream's `add_scale_ori` concatenates them. It was trained on
+// OpenCV SIFT at 1,024 px, whose keypoint size is twice the blob sigma, so the scale
+// is 2·sigma·1024 / long side (sigma: the stored scale, full-resolution px). The
+// orientation is 0: keypoints do not store it, and it changes few matches.
+export function normalizeKpts(kps, w, h, { n = kps.length, idx = null, turn = 0, scaleOri = false } = {}) {
   const m = idx ? idx.length : n
-  const out = new Float32Array(m * 2)
+  const kw = scaleOri ? 4 : 2
+  const out = new Float32Array(m * kw)
   const cx = w / 2,
     cy = h / 2,
-    s = Math.max(w, h) / 2 || 1
+    s = Math.max(w, h) / 2 || 1,
+    toTrain = 2048 / (Math.max(w, h) || 1)
   for (let i = 0; i < m; i++) {
     const k = idx ? idx[i] : i
     const [u, v] = turnCentred((kps.x(k) - cx) / s, (kps.y(k) - cy) / s, turn)
-    out[i * 2] = u
-    out[i * 2 + 1] = v
+    out[i * kw] = u
+    out[i * kw + 1] = v
+    if (scaleOri) out[i * kw + 2] = kps.scale(k) * toTrain
   }
   return out
 }
@@ -199,13 +209,14 @@ function parseMatches(out, session, minConf) {
 // warm-up with a timeout + watchdog; on CPU WASM run() blocks the worker loop so
 // no watchdog fires there (its per-pair cost is logged after the fact by callers).
 //
-// feedsSpec: { kptsA:Float32Array(nA·2), kptsB, descsA:Float32Array(nA·dim), descsB,
-//              nA, nB, dim } — coords already normalized, descriptors already sliced.
+// feedsSpec: { kptsA:Float32Array(nA·kw), kptsB, descsA:Float32Array(nA·dim), descsB,
+//              nA, nB, dim, kw } — coords already normalized (kw 2, or 4 with scale and
+//              orientation), descriptors already sliced.
 async function runPair(session, backend, feedsSpec, { minConf = 0, first = false, onLog } = {}) {
-  const { kptsA, kptsB, descsA, descsB, nA, nB, dim } = feedsSpec
+  const { kptsA, kptsB, descsA, descsB, nA, nB, dim, kw = 2 } = feedsSpec
   const feeds = {
-    kpts0: await tensor('float32', kptsA, [1, nA, 2]),
-    kpts1: await tensor('float32', kptsB, [1, nB, 2]),
+    kpts0: await tensor('float32', kptsA, [1, nA, kw]),
+    kpts1: await tensor('float32', kptsB, [1, nB, kw]),
     desc0: await tensor('float32', descsA, [1, nA, dim]),
     desc1: await tensor('float32', descsB, [1, nB, dim]),
   }
@@ -265,20 +276,21 @@ async function openRun(modelKey, model, useGpu, minConf, onLog) {
 // Build a feedsSpec for a prefix-capped image pair (the plain, non-tiled path).
 // Prefix cap keeps the strongest (keypoints arrive score-sorted), and because
 // it's a prefix the returned indices are valid in the caller's full arrays as-is.
-function prefixFeeds(kpsA, descA, wA, hA, kpsB, descB, wB, hB, maxKeypoints, turnA = 0, turnB = 0) {
+function prefixFeeds(kpsA, descA, wA, hA, kpsB, descB, wB, hB, maxKeypoints, turnA = 0, turnB = 0, scaleOri = false) {
   const dim = kpsA.length ? descA.length / kpsA.length : 256
   const cap = maxKeypoints > 0 ? maxKeypoints : Infinity
   const nA = Math.min(kpsA.length, cap)
   const nB = Math.min(kpsB.length, cap)
   return {
     spec: {
-      kptsA: normalizeKpts(kpsA, wA, hA, { n: nA, turn: turnA }),
-      kptsB: normalizeKpts(kpsB, wB, hB, { n: nB, turn: turnB }),
+      kptsA: normalizeKpts(kpsA, wA, hA, { n: nA, turn: turnA, scaleOri }),
+      kptsB: normalizeKpts(kpsB, wB, hB, { n: nB, turn: turnB, scaleOri }),
       descsA: descA.subarray(0, nA * dim),
       descsB: descB.subarray(0, nB * dim),
       nA,
       nB,
       dim,
+      kw: scaleOri ? 4 : 2,
     },
     capped: nA < kpsA.length || nB < kpsB.length,
   }
@@ -300,14 +312,19 @@ function prefixFeeds(kpsA, descA, wA, hA, kpsB, descB, wB, hB, maxKeypoints, tur
  *        detection, so taking the prefix keeps the strongest.
  * @param {boolean} [args.useGpu=false]  opt into the experimental WebGPU backend
  *        (Chromium + adapter only; self-heals to CPU WASM on failure)
+ * @param {boolean} [args.scaleOri=false]  feed each keypoint's scale and orientation
+ *        too (SIFT LightGlue; see normalizeKpts)
  * @returns {Promise<{ matches: {ia:number,ib:number,score:number}[] }>}
  *          ia indexes kpsA, ib indexes kpsB (same convention as the brute-force path)
  */
 export async function matchLightGlue(args) {
-  const { kpsA, descA, wA, hA, kpsB, descB, wB, hB, minConf = 0, maxKeypoints = 2048, useGpu = false, onLog } = args
-  const { turnA = 0, turnB = 0 } = args
+  const { kpsA, wA, hA, kpsB, wB, hB, minConf = 0, maxKeypoints = 2048, useGpu = false, onLog } = args
+  // Stored SIFT is uint8 RootSIFT (core/features/siftDescriptors.js); the network reads floats.
+  const descA = descriptorsAsFloat(args.descA),
+    descB = descriptorsAsFloat(args.descB)
+  const { turnA = 0, turnB = 0, scaleOri = false } = args
   const { model, modelKey } = resolveModel(args)
-  const { spec, capped } = prefixFeeds(kpsA, descA, wA, hA, kpsB, descB, wB, hB, maxKeypoints, turnA, turnB)
+  const { spec, capped } = prefixFeeds(kpsA, descA, wA, hA, kpsB, descB, wB, hB, maxKeypoints, turnA, turnB, scaleOri)
 
   // Serialize: ORT sessions are not reentrant (see `serialized`). Everything from
   // session resolution through run() lives inside the mutex; only the feed arrays
@@ -374,11 +391,9 @@ export async function matchLightGlue(args) {
 export async function matchLightGlueTiled(args) {
   const {
     kpsA,
-    descA,
     wA,
     hA,
     kpsB,
-    descB,
     wB,
     hB,
     minConf = 0,
@@ -394,8 +409,11 @@ export async function matchLightGlueTiled(args) {
     useGpu = false,
     turnA = 0,
     turnB = 0,
+    scaleOri = false,
     onLog,
   } = args
+  const descA = descriptorsAsFloat(args.descA),
+    descB = descriptorsAsFloat(args.descB)
   const { model, modelKey } = resolveModel(args)
   const dim = kpsA.length ? descA.length / kpsA.length : 256
 
@@ -416,7 +434,7 @@ export async function matchLightGlueTiled(args) {
 
     // Plain prefix run through the already-open session (fallback + coarse pass).
     const runPrefix = async (cap) => {
-      const { spec } = prefixFeeds(kpsA, descA, wA, hA, kpsB, descB, wB, hB, cap, turnA, turnB)
+      const { spec } = prefixFeeds(kpsA, descA, wA, hA, kpsB, descB, wB, hB, cap, turnA, turnB, scaleOri)
       const { matches } = await run(spec, { first: consumeFirst() })
       return matches
     }
@@ -506,13 +524,14 @@ export async function matchLightGlueTiled(args) {
       if (idxB.length > tileBudget) idxB = idxB.slice(0, tileBudget)
 
       const spec = {
-        kptsA: normalizeKpts(kpsA, wA, hA, { idx: idxA, turn: turnA }),
-        kptsB: normalizeKpts(kpsB, wB, hB, { idx: idxB, turn: turnB }),
+        kptsA: normalizeKpts(kpsA, wA, hA, { idx: idxA, turn: turnA, scaleOri }),
+        kptsB: normalizeKpts(kpsB, wB, hB, { idx: idxB, turn: turnB, scaleOri }),
         descsA: sliceDescriptorRows(descA, idxA, dim),
         descsB: sliceDescriptorRows(descB, idxB, dim),
         nA: idxA.length,
         nB: idxB.length,
         dim,
+        kw: scaleOri ? 4 : 2,
       }
       const { matches: tileMatches } = await run(spec, { first: consumeFirst() })
       // Remap tile-local indices back to full-array indices.

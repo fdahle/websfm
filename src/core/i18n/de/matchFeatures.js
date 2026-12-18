@@ -70,7 +70,7 @@ export default {
     matcher: {
       label: 'Matcher',
       hintLightglue:
-        'Gelernter gemeinsamer Matcher — verlangt, dass jedes Bild mit demselben gelernten Detektor detektiert wurde (ALIKED, DISK oder SuperPoint).',
+        'Gelernter gemeinsamer Matcher für Bilder, die alle mit einem Detektor detektiert sind (SIFT, ALIKED, DISK oder SuperPoint). Er matcht die stärksten Keypoints jedes Bildes und liefert daher bei einem Block, den Brute-Force ausrichtet, weniger Verknüpfungspunkte: für Paare, die Brute-Force nicht verbindet.',
       hintBruteforce:
         'Deskriptor-Matching nach nächstem Nachbarn mit dem Ratio-Test nach Lowe. Funktioniert mit jedem Detektor.',
       bruteforce: 'Brute-Force + RANSAC',

@@ -133,7 +133,7 @@ export const INCLUDED = [
         license: 'Apache-2.0',
         url: 'https://github.com/cvg/LightGlue',
         use: 'The LightGlue matchers, and the ALIKED network code WebSfM exported',
-        models: ['lightglue', 'lightglue_disk', 'lightglue_aliked', 'aliked'],
+        models: ['lightglue', 'lightglue_disk', 'lightglue_aliked', 'lightglue_sift', 'aliked'],
         textFiles: ['licenses/models/LightGlue.txt'],
       },
       {

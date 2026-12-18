@@ -36,7 +36,7 @@ import { flushPersistence } from '/src/utils/persistence.js'
 import { useComputeSettings } from '/src/composables/useComputeSettings.js'
 import { RECONSTRUCT_DEFAULTS, RECONSTRUCT_PRESETS } from '/src/core/defaults.user.js'
 import { flexGlueModelIds } from '/src/core/features/flexglue.js'
-import { learnedDetector } from '/src/core/features/learnedDetectors.js'
+import { learnedDetector, lightGlueModelIdFor } from '/src/core/features/learnedDetectors.js'
 import { LOD_MIN_POINTS } from '/src/core/lod/build.js'
 import { MODEL_CACHE_NAME, modelUrl } from '/src/core/models/registry.js'
 import { cameraPositionCheck, gcpCheck } from '/src/core/eval/positionCheck.js'
@@ -2767,8 +2767,7 @@ window.bench = {
     if (fresh) matches.clear({ purge: true })
     const settings = { overwrite: true, ...(preset ? { preset } : {}), ...overrides }
     if (settings.matcher === 'lightglue') {
-      const spec = learnedDetector(images.images.find((i) => i.kpStatus === 'done')?.detector)
-      if (spec) await provideModels([spec.matcherModelId])
+      await provideModels([lightGlueModelIdFor(images.images.find((i) => i.kpStatus === 'done')?.detector)])
     }
     if (settings.matcher === 'flexglue') await provideModels(flexGlueModelIds(settings.fgDepth ?? 'full'))
     const t0 = performance.now()

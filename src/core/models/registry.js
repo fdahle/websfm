@@ -85,6 +85,16 @@ export const MODELS = {
     licenseUrl: 'https://github.com/cvg/LightGlue/blob/main/LICENSE',
     source: 'scripts/models/export-aliked.py: cvg/LightGlue v0.1_arxiv aliked_lightglue weights',
   },
+  // SIFT's LightGlue, websfm's own export (scripts/models/export-sift-lightglue.py): the
+  // same network, whose keypoint input also carries each keypoint's scale and orientation.
+  lightglue_sift: {
+    file: 'lightglue_sift_v1.onnx',
+    label: 'LightGlue matcher (for SIFT)',
+    approxBytes: 45_613_788,
+    license: 'Apache-2.0',
+    licenseUrl: 'https://github.com/cvg/LightGlue/blob/main/LICENSE',
+    source: 'scripts/models/export-sift-lightglue.py: cvg/LightGlue v0.1_arxiv sift_lightglue weights',
+  },
   // FlexGlue (cvg/FlexGlue v0.1): a per-photo descriptor (dense features from a frozen
   // DINOv3 ConvNeXt-B) and a pair matcher that takes any detector's keypoints. The
   // descriptor holds Meta's DINOv3 weights, whose license binds whoever distributes them

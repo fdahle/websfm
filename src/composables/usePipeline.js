@@ -313,7 +313,7 @@ export function usePipeline({
     const ready = images.value.filter((img) => img.kpStatus === 'done' && (img.kpCount ?? 0) > 0)
     if (ready.length < 2) return refused('Matching requires at least two images with keypoints')
     // Model consent BEFORE openProgress — see ensureModels. Gated on the same
-    // descriptor precondition useMatchesStore checks (LightGlue needs one learned
+    // descriptor precondition useMatchesStore checks (LightGlue needs one
     // detector across all images): when it fails, matchAll must reach its own error first, so
     // the user isn't asked to download weights for a run that cannot start. That
     // store remains the authority — this is only about prompt ordering.

@@ -65,6 +65,22 @@ describe('canonicalizeMatches', () => {
     expect(canonicalizeMatches(m, null, null)).toEqual({ matches: m, merged: 0, ambiguous: 0 })
   })
 
+  it("keeps a learned matcher's confidence through the merge, the highest of the duplicates", () => {
+    const res = canonicalizeMatches(
+      [
+        { ia: 0, ib: 1, score: 0.4 },
+        { ia: 2, ib: 3, score: 0.9 }, // the same feature pair through the other orientations
+        { ia: 1, ib: 2, score: 0.6 },
+      ],
+      canonA,
+      canonB,
+    )
+    expect(res.matches.map((m) => [m.ia, m.ib, m.score])).toEqual([
+      [0, 1, 0.9],
+      [1, 2, 0.6],
+    ])
+  })
+
   it('merges sibling-to-sibling duplicates, keeping the smallest distance', () => {
     const res = canonicalizeMatches(
       [

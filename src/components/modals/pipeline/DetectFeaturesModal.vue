@@ -68,7 +68,7 @@ const modeOptions = computed(() => [
   { id: true, label: t('detectFeatures.mode.overwrite') },
 ])
 // A selection detected again starts on the detector the other images use, so their
-// descriptors stay one kind (LightGlue needs one learned detector across all images).
+// descriptors stay one kind (LightGlue needs one detector across all images).
 const otherDetectors = computed(() =>
   props.onlyIds?.length
     ? props.images

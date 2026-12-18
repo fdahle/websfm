@@ -68,7 +68,7 @@ export default {
     matcher: {
       label: 'Matcher',
       hintLightglue:
-        'Learned joint matcher — requires every image detected with the same learned detector (ALIKED, DISK or SuperPoint).',
+        "Learned joint matcher for images all detected with one detector (SIFT, ALIKED, DISK or SuperPoint). It matches each image's strongest keypoints, so on a block brute-force aligns it gives fewer tie points: try it for pairs brute-force cannot link.",
       hintBruteforce: "Nearest-neighbour descriptor matching with Lowe's ratio test. Works with any detector.",
       bruteforce: 'Brute-force + RANSAC',
       lightglue: 'LightGlue (learned)',

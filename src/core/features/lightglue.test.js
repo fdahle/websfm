@@ -11,7 +11,7 @@ const DIM = 256
 
 const fake = vi.hoisted(() => ({
   scene: null, // { A: { w, h, pos: Map id → [x, y] }, B: … }
-  runs: [], // { backend, nA, nB }
+  runs: [], // { backend, nA, nB, kw, feeds }
   sessions: [], // backends sessions were created for
   failOn: null, // a backend whose run() throws
   backend: 'wasm', // what resolveBackend answers
@@ -36,16 +36,19 @@ vi.mock('./ort.js', () => ({
           if (fake.failOn === backend) throw new Error('device lost')
           const nA = feeds.kpts0.dims[1],
             nB = feeds.kpts1.dims[1]
-          fake.runs.push({ backend, nA, nB })
+          // Numbers per keypoint (2, or 4 with scale and orientation) and descriptor width.
+          const kw = feeds.kpts0.dims[2],
+            dim = feeds.desc0.dims[2]
+          fake.runs.push({ backend, nA, nB, kw, feeds })
           const placed = (img, kpts, desc, n) => {
             const { w, h, pos } = fake.scene[img]
             const s = Math.max(w, h) / 2
             const at = new Map()
             for (let i = 0; i < n; i++) {
-              const id = desc.data[i * DIM]
+              const id = desc.data[i * dim]
               const p = pos.get(id)
-              const x = kpts.data[2 * i] * s + w / 2,
-                y = kpts.data[2 * i + 1] * s + h / 2
+              const x = kpts.data[kw * i] * s + w / 2,
+                y = kpts.data[kw * i + 1] * s + h / 2
               if (p && Math.abs(x - p[0]) < 1e-2 && Math.abs(y - p[1]) < 1e-2) at.set(id, i)
             }
             return at
@@ -145,7 +148,7 @@ describe('matchLightGlue', () => {
     const pair = shiftedPair()
     fake.scene = pair
     const { matches } = await lg.matchLightGlue(args(pair, { maxKeypoints: 500, minConf: 0.5 }))
-    expect(fake.runs).toEqual([{ backend: 'wasm', nA: 500, nB: 500 }])
+    expect(fake.runs).toMatchObject([{ backend: 'wasm', nA: 500, nB: 500, kw: 2 }])
     for (const m of matches) {
       expect(m.ia).toBeLessThan(500)
       expect(m.ib).toBeLessThan(500)
@@ -175,6 +178,55 @@ describe('matchLightGlue', () => {
     expect(fake.sessions).toEqual(['webgpu', 'wasm']) // no second GPU attempt
     expect(fake.runs.map((r) => r.backend)).toEqual(['wasm', 'wasm'])
   })
+})
+
+describe('SIFT LightGlue: scale, orientation and byte descriptors', () => {
+  it('feeds x, y, 2·sigma·1024 / long side and a zero orientation', () => {
+    // OpenCV SIFT at the 1,024 px it was trained on: size = 2·sigma, scaled to that side.
+    const kps = keypointsFromObjects([
+      { x: 2000, y: 1500, scale: 2 },
+      { x: 4000, y: 0, scale: 8 },
+    ])
+    const out = lg.normalizeKpts(kps, 4000, 3000, { scaleOri: true })
+    const want = [0, 0, (2 * 2 * 1024) / 4000, 0, 1, -0.75, (2 * 8 * 1024) / 4000, 0]
+    expect(out).toHaveLength(8)
+    want.forEach((v, i) => expect(out[i]).toBeCloseTo(v, 6))
+    expect(lg.normalizeKpts(kps, 4000, 3000)).toHaveLength(4) // plain LightGlue: x, y only
+  })
+
+  // Stored SIFT is uint8 RootSIFT (byte = value × 512): the network must see value, not byte.
+  function bytePair(opts) {
+    const pair = shiftedPair({ step: 200, ...opts })
+    const u8 = (im) => {
+      const n = im.kps.length
+      const desc = new Uint8Array(n * 128)
+      for (let i = 0; i < n; i++) desc[i * 128] = im.desc[i * DIM]
+      const rows = [...im.pos.entries()]
+      const scales = keypointsFromObjects(rows.map(([, [x, y]]) => ({ x, y, scale: 3 })))
+      // The fake reads ids from descriptor element 0, which the matcher sees widened.
+      return { ...im, kps: scales, desc, pos: new Map(rows.map(([id, p]) => [id / 512, p])) }
+    }
+    return { A: u8(pair.A), B: u8(pair.B) }
+  }
+
+  for (const tiled of [false, true]) {
+    it(`matches with four numbers a keypoint and widened descriptors${tiled ? ', in tiles' : ''}`, async () => {
+      const pair = bytePair()
+      fake.scene = pair
+      const run = tiled ? lg.matchLightGlueTiled : lg.matchLightGlue
+      const { matches } = await run(
+        args(pair, { scaleOri: true, maxKeypoints: 0, coarseKeypoints: 10_000, tileMinKps: 1, coarseGateMin: 1 }),
+      )
+      const ids = matches.map((m) => (pair.A.desc[m.ia * 128] === pair.B.desc[m.ib * 128] ? 1 : NaN))
+      expect(ids.length).toBeGreaterThan(20)
+      expect(ids.every(Number.isFinite)).toBe(true)
+      for (const r of fake.runs) {
+        expect(r.kw).toBe(4)
+        expect(r.feeds.desc0.data).toBeInstanceOf(Float32Array)
+        expect(r.feeds.kpts0.data[2]).toBeCloseTo((2 * 3 * 1024) / pair.A.w, 6)
+      }
+    })
+  }
 })
 
 describe('matchLightGlueTiled', () => {

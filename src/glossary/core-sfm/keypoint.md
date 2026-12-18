@@ -14,7 +14,7 @@ finding the *same* physical feature across multiple photos.
 WebSfM detects keypoints with **SIFT** (Scale-Invariant Feature Transform) by
 default, which finds extrema across image scale so that a feature is recognisable
 whether it appears large or small. The learned detectors ALIKED, DISK and
-SuperPoint are the alternatives, for matching with LightGlue. Each keypoint carries
+SuperPoint are the alternatives; LightGlue matches any of them, SIFT included. Each keypoint carries
 a position and a **descriptor** (128 numbers for SIFT, DISK and ALIKED, 256 for
 SuperPoint) — a compact fingerprint of the surrounding pixels that lets two
 keypoints be compared numerically.

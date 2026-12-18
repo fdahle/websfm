@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { evaluatePairAcceptance } from './pairGate.js'
+import { evaluatePairAcceptance, inlierConfidenceMedian } from './pairGate.js'
 
 // Match the merged defaults the store passes (MATCH_DEFAULTS + MATCH_TUNING) for the
 // knobs the gate reads. Keep these explicit so a defaults change is a deliberate edit.
@@ -130,5 +130,34 @@ describe('evaluatePairAcceptance', () => {
     })
     expect(v.degenerate).toBe(true)
     expect(v.classification).toBe('accept') // degeneracy is a seed-quality label, not a gate
+  })
+})
+
+describe("a learned matcher's confidence", () => {
+  const LG = { ...SETTINGS, lgPairMinConf: 0.5 }
+  const strong = (confMedian, settings = LG) =>
+    evaluatePairAcceptance({ result: result(233), rawCount: 300, spread: goodSpread(233), settings, confMedian })
+
+  it('rejects a pair that clears every count, ratio and spread gate when its inliers are unsure', () => {
+    // Repeated structure matched to the wrong stretch: many consistent inliers, low confidence.
+    const v = strong(0.25)
+    expect(v.classification).toBe('reject')
+    expect(v.weak).toBe(false) // never a bridge for PnP either
+    expect(v.lowConfidence).toBe(true)
+    expect(v.reason).toMatch(/median match confidence 0\.25 of its 233 inliers, below 0\.5/)
+  })
+
+  it('accepts the same pair when its inliers are sure, or when no confidence is known', () => {
+    expect(strong(0.73).classification).toBe('accept')
+    expect(strong(null).classification).toBe('accept') // brute force, FlexGlue
+    expect(strong(0.25, { ...LG, lgPairMinConf: 0 }).classification).toBe('accept') // check off
+  })
+
+  it('takes the median over the inliers only', () => {
+    const m = [0.9, 0.1, 0.8, 0.2, 0.7].map((score) => ({ ia: 0, ib: 0, score }))
+    // Inliers 0.9, 0.8, 0.7 → 0.8; the outliers' low scores do not count.
+    expect(inlierConfidenceMedian(m, [1, 0, 1, 0, 1])).toBe(0.8)
+    expect(inlierConfidenceMedian(m, [1, 1, 1, 1, 0])).toBeCloseTo(0.5) // even count: mean of the middle two
+    expect(inlierConfidenceMedian([{ ia: 0, ib: 0 }], [1])).toBeNull()
   })
 })

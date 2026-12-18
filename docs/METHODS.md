@@ -263,7 +263,24 @@ between cameras that a capture-order window misses.
 mutual nearest neighbour (cross-check) and the **Lowe ratio test** `d1/d2 < ratio`, default
 0.8 (COLMAP's value). Against 0.75 it gives more ≥3-view points at an unchanged error and
 connects weakly overlapping blocks; verification removes the extra false matches.
-LightGlue (Lindenberger et al. 2023) is an attention-based learned matcher.
+LightGlue (Lindenberger et al. 2023) is an attention-based learned matcher, trained per
+descriptor: ALIKED, DISK and SuperPoint images get their own weights, and SIFT images
+cvg's `sift_lightglue` (`scripts/models/export-sift-lightglue.py`), whose positional
+encoding also reads each keypoint's scale and orientation. It was trained on OpenCV SIFT at
+1,024 px, so the scale fed is OpenCV's keypoint size there, 2σ · 1024 / long side, with σ
+the stored blob scale in full-resolution pixels (`lightglue.js` ▸ `normalizeKpts`).
+Keypoints keep no orientation, so it is fed as 0; on test pairs that changed the correct
+matches by under 4 %. Stored uint8 RootSIFT is widened (÷ 512) before it is fed, and
+matches made through a secondary orientation are merged onto the dominant keypoint as for
+brute force.
+
+A LightGlue pair has one more check after verification (`core/features/pairGate.js`): the
+median confidence of its inliers must reach `lgPairMinConf` (0.5), or the pair is rejected.
+On repeated structure LightGlue can match one stretch of a façade to another consistently
+enough to pass F-RANSAC with a high inlier ratio, which the ratio and spread checks (made for
+brute force's weak, random false pairs) let through. On the blocks measured such pairs were
+unsure where true pairs were sure, so the median confidence separates them; pairs of
+genuinely identical places matched with high confidence still pass.
 
 **FlexGlue** (Lindenberger et al. 2026, `core/features/flexglue.js`) matches through dense
 image features rather than descriptors, so it takes any detector's keypoints, SIFT's

@@ -15,7 +15,7 @@ import { inlierSpread, packMatchedPoints, qualityOrder } from '../../core/featur
 import { makeVerifyMapper, mapVerifyPoints, expandInlierMask } from '../../core/features/verifyFrame.js'
 import { distortionOf } from '../../core/sfm/distortion.js'
 import { resolveK } from '../../core/sfm/reconstruction.js'
-import { evaluatePairAcceptance } from '../../core/features/pairGate.js'
+import { evaluatePairAcceptance, inlierConfidenceMedian } from '../../core/features/pairGate.js'
 import { filterStationaryMatches, stationaryTolPx } from '../../core/features/stationary.js'
 import {
   pickSpreadIndices,
@@ -27,7 +27,7 @@ import {
 import { canonicalizeMatches } from '../../core/features/orientationSiblings.js'
 import { toMatchSpace } from '../../core/features/siftDescriptors.js'
 import { swapMatchRoles, transposeF } from '../../core/sfm/matchCodec.js'
-import { learnedDetector } from '../../core/features/learnedDetectors.js'
+import { learnedDetector, lightGlueModelIdFor } from '../../core/features/learnedDetectors.js'
 import { MATCH_DEFAULTS } from '../../core/defaults.user.js'
 import { MATCH_TUNING } from '../../core/tuning.js'
 import { applyTuningOverrides } from '../tuningOverrides.js'
@@ -348,8 +348,7 @@ export function createPairMatcher({
           !Number.isSafeInteger(dimA) ||
           dimA <= 0 ||
           descA.length !== kpsA.length * dimA ||
-          descB.length !== kpsB.length * dimB ||
-          (settings.matcher === 'lightglue' && !learnedDetector(srcA.detector))
+          descB.length !== kpsB.length * dimB
         ) {
           throw new Error('Incompatible descriptors — detect both images with the same detector before matching')
         }
@@ -387,8 +386,10 @@ export function createPairMatcher({
             // The quarter turns each photo was detected at (core/features/turn.js).
             turnA: srcA.detectSettings?.turn || 0,
             turnB: srcB.detectSettings?.turn || 0,
-            // LightGlue weights are trained per detector (SuperPoint ≠ DISK ≠ ALIKED).
-            modelId: learnedDetector(srcA.detector).matcherModelId,
+            // LightGlue weights are trained per detector (SIFT ≠ SuperPoint ≠ DISK ≠
+            // ALIKED); SIFT's also reads each keypoint's scale and orientation.
+            modelId: lightGlueModelIdFor(srcA.detector),
+            scaleOri: !learnedDetector(srcA.detector),
             minConf: settings.lgMinConf,
             maxKeypoints: settings.lgMaxKeypoints,
             useGpu: settings.useGpu,
@@ -407,7 +408,11 @@ export function createPairMatcher({
           },
           { ...timing('matchingMs'), onLog: (msg, level = 'info') => log(msg, level, 'Matching') },
         )
-        raw = res.matches
+        // SIFT detected with secondary orientations: one index per physical feature, as below.
+        const sib = canonicalizeMatches(res.matches, canonFor(kpsA), canonFor(kpsB))
+        raw = sib.matches
+        entry.siblingMerged = sib.merged
+        entry.siblingAmbiguous = sib.ambiguous
       } else if (flexGlue) {
         // FlexGlue (core/features/flexglue.js): each photo's keypoints (one per physical
         // point, spread when capped) in its turned frame, and the pixels it reads on a
@@ -529,7 +534,11 @@ export function createPairMatcher({
         // `spread` is computed here (needs the store's keypoints); everything else is a
         // plain-data decision the gate owns so it can be unit-tested in isolation.
         const spread = result ? inlierSpread(kpsA, kpsB, raw, result.inlierMask) : null
-        const verdict = evaluatePairAcceptance({ result, rawCount: raw.length, spread, settings })
+        // LightGlue scores its matches: the inliers' median confidence exposes repeated
+        // structure matched to the wrong stretch (core/features/pairGate.js).
+        const confMedian =
+          result && settings.matcher === 'lightglue' ? inlierConfidenceMedian(raw, result.inlierMask) : null
+        const verdict = evaluatePairAcceptance({ result, rawCount: raw.length, spread, settings, confMedian })
         const { ratio, hfRatio, overrode } = verdict
         entry.hInlierCount = verdict.hInlierCount
         entry.hfRatio = hfRatio

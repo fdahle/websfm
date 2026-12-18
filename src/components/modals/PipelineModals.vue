@@ -63,6 +63,7 @@ import { useLog } from '../../composables/useLog.js'
 import { useDemCoregistration } from '../../composables/useDemCoregistration.js'
 import { isImageEnabled, disabledUuids } from '../../core/imageEnabled.js'
 import { smallDetection } from '../../core/stepEffects/match.js'
+import { learnedDetector } from '../../core/features/learnedDetectors.js'
 import { rasterUnits } from '../../core/products/rasterUnits.js'
 const FindGcpsModal = defineAsyncComponent(() => import('./georef/FindGcpsModal.vue'))
 
@@ -191,6 +192,10 @@ const matchOnlyCount = computed(() => {
 })
 // Detect gaps again at full size: the images it could act on (stepEffects/match.js).
 const matchSmallDetection = computed(() => (matchFeaturesOpen.value ? smallDetection(images.value) : undefined))
+// Looking for turned photos: learned features only (stores/matching/matchAll.js ▸ turnPossible).
+const matchLearnedFeatures = computed(
+  () => matchFeaturesOpen.value && images.value.some((im) => im.kpStatus === 'done' && learnedDetector(im.detector)),
+)
 // Match only new pairs: the pairs with a result, and the images with features in none
 // of them (photos added since the last match).
 const matchedState = computed(() => {
@@ -440,6 +445,7 @@ const exportingFootprints = computed(
       :only-ids="matchOnlyIds"
       :only-count="matchOnlyCount"
       :small-detection="matchSmallDetection"
+      :learned-features="matchLearnedFeatures"
       @close="matchFeaturesOpen = false"
       @run="onMatchRun"
     />

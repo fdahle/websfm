@@ -15,10 +15,16 @@
 //              few inliers even for the weak floor. Never used downstream.
 //
 // The decision knobs (minMatches, minInlierRatio, overrideInliers, hfDegenerateRatio,
-// minInlierUniqueFrac, minInlierSpreadPx, weakMinInliers) all come from the caller's
-// merged settings (defaults.user.js + tuning.js) — no defaults duplicated here.
+// minInlierUniqueFrac, minInlierSpreadPx, weakMinInliers, lgPairMinConf) all come from the
+// caller's merged settings (defaults.user.js + tuning.js) — no defaults duplicated here.
+//
+// `confMedian`: the median matcher confidence of the inliers, for a learned matcher that
+// scores its matches (LightGlue), else null. Below `lgPairMinConf` the pair is a hard
+// reject: a learned matcher can match one stretch of repeated structure to another
+// consistently enough to pass RANSAC with a high inlier ratio, which only its low
+// confidence gives away.
 
-export function evaluatePairAcceptance({ result, rawCount, spread, settings }) {
+export function evaluatePairAcceptance({ result, rawCount, spread, settings, confMedian = null }) {
   const {
     minMatches,
     minInlierRatio,
@@ -27,6 +33,7 @@ export function evaluatePairAcceptance({ result, rawCount, spread, settings }) {
     minInlierUniqueFrac,
     minInlierSpreadPx,
     weakMinInliers,
+    lgPairMinConf = 0,
   } = settings
 
   const inlierCount = result?.inlierCount ?? 0
@@ -57,7 +64,10 @@ export function evaluatePairAcceptance({ result, rawCount, spread, settings }) {
     spreadDegenerate = collapsed || tiny
   }
 
-  const strong = result != null && inlierCount >= minMatches && (ratioOk || overrode) && !spreadDegenerate
+  const lowConfidence = result != null && confMedian != null && lgPairMinConf > 0 && confMedian < lgPairMinConf
+
+  const strong =
+    result != null && inlierCount >= minMatches && (ratioOk || overrode) && !spreadDegenerate && !lowConfidence
 
   let classification
   let reason = null
@@ -72,6 +82,11 @@ export function evaluatePairAcceptance({ result, rawCount, spread, settings }) {
       `inliers collapse positionally — ${inlierCount} inliers map to only ` +
       `${spread.uniqueA}/${spread.uniqueB} unique spots (A/B), extent ${spread.extentA.toFixed(0)}/` +
       `${spread.extentB.toFixed(0)}px — many-to-one / epipole degeneracy, not real geometry`
+  } else if (lowConfidence) {
+    classification = 'reject'
+    reason =
+      `median match confidence ${confMedian.toFixed(2)} of its ${inlierCount} inliers, below ` +
+      `${lgPairMinConf} — likely repeated structure matched to the wrong stretch`
   } else if (inlierCount >= weakMinInliers) {
     // Valid F, enough inliers to constrain PnP, but failed the accept gate → weak.
     classification = 'weak'
@@ -97,8 +112,28 @@ export function evaluatePairAcceptance({ result, rawCount, spread, settings }) {
     hInlierCount,
     degenerate,
     spreadDegenerate,
+    lowConfidence,
     overrode,
     inlierCount,
     reason,
   }
+}
+
+/**
+ * The median matcher confidence (`score`) of a pair's inliers: the gate's `confMedian`.
+ * Null when no inlier carries a score (a matcher that does not score its matches).
+ *
+ * @param {{score?: number}[]} matches
+ * @param {ArrayLike<number>} inlierMask  > 0.5 marks an inlier, row for row with `matches`
+ * @returns {number|null}
+ */
+export function inlierConfidenceMedian(matches, inlierMask) {
+  const s = []
+  for (let i = 0; i < matches.length; i++) {
+    if (inlierMask[i] > 0.5 && Number.isFinite(matches[i].score)) s.push(matches[i].score)
+  }
+  if (!s.length) return null
+  s.sort((a, b) => a - b)
+  const h = s.length >> 1
+  return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2
 }

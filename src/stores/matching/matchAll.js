@@ -37,7 +37,7 @@ import { descriptorLoader, selectRetrievalPairs } from './retrievalRun.js'
 import { spreadExtras } from '../../core/features/retrieval.js'
 import { findRigs, rigMembership, rigPairs, rigSummary } from '../../core/sensors/rig.js'
 import { isImageEnabled } from '../../core/imageEnabled.js'
-import { learnedDetector, lightGlueModelFor } from '../../core/features/learnedDetectors.js'
+import { detectorLabel, learnedDetector, lightGlueModelFor } from '../../core/features/learnedDetectors.js'
 import { flexGlueModelIds } from '../../core/features/flexglue.js'
 import { MATCH_DEFAULTS } from '../../core/defaults.user.js'
 import { MATCH_TUNING, RETRIEVAL_TUNING } from '../../core/tuning.js'
@@ -580,8 +580,8 @@ export function createMatchAll({
     const ready = images.filter((img) => img.kpStatus === 'done' && (img.kpCount ?? 0) > 0)
     const strategy = settings.strategy ?? 'exhaustive'
 
-    // LightGlue's weights are trained per learned detector (SuperPoint 256-d, DISK and
-    // ALIKED 128-d) — refuse SIFT features or a mix, which would silently produce garbage.
+    // LightGlue's weights are trained per detector (SIFT, SuperPoint 256-d, DISK and
+    // ALIKED 128-d): refuse a mix, which would silently produce garbage.
     if (settings.matcher === 'lightglue') {
       const lg = lightGlueModelFor(ready)
       if (!lg.ok) {
@@ -849,7 +849,7 @@ export function createMatchAll({
       `${pluralize(pairs.length, 'pair')} — ${strategy}${concurrency > 1 ? `, ${concurrency}× parallel` : ''}` +
         `; matcher ${
           lightglue
-            ? 'LightGlue (learned)'
+            ? `LightGlue (learned, for ${detectorLabel(ready[0]?.detector ?? 'sift')})`
             : flexglue
               ? `FlexGlue (learned, ${settings.fgDepth === 'fast' ? 'Fast: 5 layers' : 'Full: 9 layers'}, up to ` +
                 `${en(settings.fgMaxKeypoints)} keypoints a photo, on WebGPU)`

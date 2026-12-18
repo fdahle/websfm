@@ -960,6 +960,25 @@ export const MATCH_TUNING = {
   //
   // LightGlue min match confidence
   lgMinConf: 0,
+  // A LightGlue pair whose inliers have a median confidence below this is rejected: on
+  // repeated structure (a row of windows, a façade pattern) LightGlue can match one stretch
+  // to another consistently enough to pass RANSAC, but with low confidence. Lower it to
+  // keep more weak pairs, at the risk of false ones.
+  //
+  // ETH3D courtyard, SIFT LightGlue at 2,048 keypoints, every pair, against the true
+  // cameras (exp/2026-12-18-lightglue-courtyard, sim.py/pairconf.py): 40 of 297 verified
+  // pairs were false, every inlier off the true epipolar line (up to 246 inliers each,
+  // inlier ratio up to 0.73, so the ratio and spread gates keep them); their median inlier
+  // confidence was 0.15–0.48, the true pairs' 0.20–0.97 (median 0.73). At 0.5: 0 false
+  // pairs kept, 195 true, 94 % of the true pairs' inliers. A per-match cut does worse
+  // (lgMinConf 0.8: 2 false pairs, 61 % of the inliers). The app's SfM broke on those
+  // false pairs (36/38 cameras at metres of error) with SIFT and with ALIKED LightGlue.
+  // In the app at 0.5: courtyard SIFT LightGlue 36/38 at 3.5 m → 37/38 at 7.57 mm; office
+  // 2.20 → 2.02 mm median but DSC_0239/0240 2–3 cm off (low-texture true pairs under 0.5).
+  // Keeping such pairs as weak (PnP-only) instead of rejecting them: office unchanged, and
+  // courtyard broke again (36/38, 4.2 m). ALIKED LightGlue's look-alike pairs (identical
+  // arched windows) are confident and pass: courtyard stays broken with ALIKED.
+  lgPairMinConf: 0.5,
   // An image pair with at least this many RANSAC inliers is accepted even when its
   // inlier ratio is below Min inlier ratio: dozens of inliers are real geometry, such as a
   // narrow overlap.

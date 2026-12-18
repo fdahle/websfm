@@ -31,13 +31,14 @@ export function onlyNewPairsEffect(s, { matchedPairs = 0, unpairedImages = 0 } =
 // The effect line of step 5, Repair a split graph, with Detect gaps again at full size.
 //   small: the SIFT images detected at under tuning.gapMaxScale of their size
 //   ({ images, scale: their median detection scale, nativeMax: the largest native side })
-//   run: { lightglue, selection } — the run never detects gaps again with LightGlue or
-//   on a selection (stores/matching/matchAll.js ▸ gapPossible)
+//   run: { lightglue, selection, learned } — the run never detects gaps again with
+//   LightGlue or on a selection (stores/matching/matchAll.js ▸ gapPossible), and looks
+//   for turned photos only when some images have learned features (▸ turnPossible)
 export function repairEffect(
   s,
   tuning = MATCH_TUNING,
   small = { images: 0 },
-  { lightglue = false, selection = false } = {},
+  { lightglue = false, selection = false, learned = false } = {},
 ) {
   if (s.repairSplits === false) return M('repair.off')
   const gap =
@@ -56,8 +57,8 @@ export function repairEffect(
                 pct: Math.round(100 * tuning.gapPartnerShare),
               })
   // Photos turned against the main block (core/features/turnSearch.js): learned
-  // features, which LightGlue matches, hold only about ±15° of rotation.
-  const turn = lightglue && !selection ? M(s.turnSearch === false ? 'repair.turnOff' : 'repair.turnOn') : ''
+  // features hold only about ±15° of rotation (SIFT turns with the photo).
+  const turn = learned && !selection ? M(s.turnSearch === false ? 'repair.turnOff' : 'repair.turnOn') : ''
   return M('repair.on', { per: tuning.bridgePerComponent, max: tuning.bridgeMaxPairs, gap, turn })
 }
 

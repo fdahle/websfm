@@ -129,6 +129,7 @@ directly; the host must serve its own copy. The files are:
 | `lightglue.onnx` | LightGlue for SuperPoint | 46 MB | same release, `superpoint_lightglue_fused_cpu.onnx` |
 | `aliked.onnx` | ALIKED detector | 3 MB | exported by `scripts/models/export-aliked.py` from [cvg/LightGlue](https://github.com/cvg/LightGlue)'s ALIKED (aliked-n16) |
 | `lightglue_aliked.onnx` | LightGlue for ALIKED | 46 MB | same script, cvg/LightGlue `aliked_lightglue` weights |
+| `lightglue_sift_v1.onnx` | LightGlue for SIFT | 46 MB | exported by `scripts/models/export-sift-lightglue.py` from [cvg/LightGlue](https://github.com/cvg/LightGlue)'s `sift_lightglue` weights |
 | `flexglue_matcher_l9_v1.onnx` | FlexGlue matcher, Full | 187 MB | exported by `scripts/models/export-flexglue.py` from [cvg/FlexGlue](https://github.com/cvg/FlexGlue) v0.1 `flexglue.pth` (9 layers) |
 | `flexglue_matcher_l5_v1.onnx` | FlexGlue matcher, Fast | 106 MB | same script, 5 layers |
 | `sam2_encoder.onnx` | Smart Select (SAM2) | 134 MB | [onnx-community/sam2-hiera-tiny](https://huggingface.co/onnx-community/sam2-hiera-tiny) `onnx/vision_encoder.onnx` |

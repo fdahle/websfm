@@ -44,6 +44,8 @@ const props = defineProps({
   detectedMaxKeypoints: { type: Number, default: 0 },
   // Images with finished detection — what the pair-count readout counts over.
   detectedImageCount: { type: Number, default: 0 },
+  // Some images carry learned features (the run then looks for turned photos).
+  learnedFeatures: { type: Boolean, default: false },
   // How many images can drive each preselect method (gates the method choice).
   posedImageCount: { type: Number, default: 0 },
   footprintImageCount: { type: Number, default: 0 },
@@ -132,7 +134,7 @@ function selectStrategy(value) {
 }
 
 // Matcher: brute-force NN + Lowe ratio (works on any descriptor) or LightGlue
-// (learned; requires one learned detector — SuperPoint, DISK or ALIKED — on every image;
+// (learned; requires one detector — SIFT, SuperPoint, DISK or ALIKED — on every image;
 // the store picks the matching weights and guards mismatches).
 // FlexGlue (learned; any detector) runs on ORT's WebGPU backend only, which WebSfM
 // uses in Chromium with a GPU (core/features/ort.js resolveBackend).
@@ -318,6 +320,7 @@ const repairLine = computed(() =>
   repairEffect(settings.value, MATCH_TUNING, props.smallDetection, {
     lightglue: matcher.value === 'lightglue',
     selection: limited.value,
+    learned: props.learnedFeatures,
   }),
 )
 const acceptFloor = computed(() => Math.min(MATCH_TUNING.rawSkipFloor, settings.value.minMatches))
