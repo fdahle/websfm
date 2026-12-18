@@ -1,7 +1,8 @@
 // The regression gate: one block of each kind (gate.json) through detection, matching and
 // the sparse model, compared with the committed baseline (gate-baseline.json). Run it for
 // any change to detection, matching, verification or SfM, and give its table in the commit
-// (docs/conventions.md ▸ An option or not). About 15 minutes on this machine's GPU.
+// (docs/conventions.md ▸ An option or not). About 15 minutes on this machine's GPU. The app
+// is built once, into <out>/app.build, which every set serves and the run then deletes.
 //
 //   node scripts/bench/suites/gate.mjs [--only <id>[,<id>…]] [--out <dir>] [--port 4187]
 //        [--dump]             also save each set's SfM input to gate.json's dumpDir, the
@@ -15,7 +16,7 @@
 // by the sparse run). A full run's verdict goes to .git/websfm-gate.log by commit, which
 // the pre-push hook (.githooks/pre-push) reads.
 import { spawn, spawnSync } from 'node:child_process'
-import { copyFile, mkdir, readFile, writeFile, appendFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, writeFile, appendFile, rm } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -48,9 +49,9 @@ if (args['write-baseline'] && (dirty || only)) {
 }
 await mkdir(out, { recursive: true })
 
-const run = (cmd, argv, logPath) =>
+const run = (cmd, argv, logPath, env = {}) =>
   new Promise((done) => {
-    const p = spawn(cmd, argv, { cwd: repo, stdio: ['ignore', 'pipe', 'pipe'] })
+    const p = spawn(cmd, argv, { cwd: repo, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } })
     const chunks = []
     p.stdout.on('data', (d) => chunks.push(d))
     p.stderr.on('data', (d) => chunks.push(d))
@@ -60,9 +61,35 @@ const run = (cmd, argv, logPath) =>
     })
   })
 
+// One production build for every set: the sets differ only in data and settings, and a
+// build per set cost ~26 s each (run-bench serves a given `build` instead of making one).
+const buildDir = join(out, 'app.build')
+{
+  const t0 = Date.now()
+  process.stdout.write('build … ')
+  const code = await run(
+    process.execPath,
+    [
+      join(repo, 'node_modules/vite/bin/vite.js'),
+      'build',
+      '--config',
+      'scripts/bench/websfm/vite.bench.config.mjs',
+      '--logLevel',
+      'warn',
+    ],
+    join(out, 'build.log'),
+    { BENCH_OUT_DIR: buildDir },
+  )
+  if (code !== 0) {
+    console.error(`FAILED (exit ${code}, see build.log)`)
+    process.exit(2)
+  }
+  console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s`)
+}
+
 const results = {}
 for (const s of sets) {
-  const cfg = { name: `gate-${s.id}`, ...s.config, stages: 'detect,match,recon', port }
+  const cfg = { name: `gate-${s.id}`, build: buildDir, ...s.config, stages: 'detect,match,recon', port }
   if (args.dump) cfg.dumpSfmInput = true
   const cfgPath = join(out, `${s.id}.config.json`)
   await writeFile(cfgPath, JSON.stringify(cfg, null, 2))
@@ -102,6 +129,8 @@ for (const s of sets) {
   results[s.id] = r ?? { error: `no sparse model (exit ${code}, see ${s.id}.log)` }
   console.log(r ? `${r.cameras}/${r.images}${r.median != null ? ` · ${r.median}` : ''} in ${r.seconds} s` : 'FAILED')
 }
+
+await rm(buildDir, { recursive: true, force: true })
 
 // Compare with the baseline.
 const fails = []
