@@ -495,12 +495,14 @@ export function createPairMatcher({
         const ransacPx = resolveScaledPx(settings.ransacThreshPx, scaleCtx)
         // A fisheye image verifies in its pinhole frame (core/features/verifyFrame.js);
         // `keep` maps the verified rows back to `raw` when off-axis putatives were left out.
+        // Each side through its own lens: the matching roles (srcA/srcB, whose keypoints
+        // these are), not the order matchPairOnce was called with.
         const packed = packMatchedPoints(kpsA, kpsB, raw)
         const { ptsA, ptsB, keep } = mapVerifyPoints(
           packed.ptsA,
           packed.ptsB,
-          verifyMapperFor(imgA),
-          verifyMapperFor(imgB),
+          verifyMapperFor(srcA),
+          verifyMapperFor(srcB),
         )
         const verified = await verifyPointPairs(
           ptsA,
