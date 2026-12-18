@@ -73,9 +73,11 @@ was made.
 
 ## Leaving a long run
 Dense clouds and fine orthophotos can take hours. The tab title shows the stage and its
-progress, and the screen is kept on while the tab is visible (Settings ▸ Compute).
-**Notify when a run ends** sends a desktop notification when a run ends or a workflow
-needs you.
+progress, a ring round the tab's icon fills as it goes, and the screen is kept on while
+the tab is visible (Settings ▸ Compute). **Notify when a run ends** sends a desktop
+notification when a run ends or a workflow needs you; **Chime when a run ends** plays two
+soft notes instead. The installed app marks its icon when a run ended while you were away,
+and a run on a laptop's battery says so once, so you can plug in.
 
 ## Where things are
 The **Reconstruct** tab holds the pipeline steps; **every tool is in the Tools tab**,

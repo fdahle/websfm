@@ -34,7 +34,7 @@ export default {
   },
   motion: {
     label: 'Motion',
-    desc: 'Follow the operating system, or keep the interface’s animation to a minimum.',
+    desc: 'Follow the operating system, or keep the interface’s animation to a minimum: the 3D view then jumps to a new view instead of gliding.',
     system: 'Follow system',
     reduce: 'Reduce motion',
   },
@@ -153,6 +153,10 @@ export default {
     desc: 'A desktop notification when a run of 30 seconds or more ends, or a workflow needs you, while the WebSfM tab is in the background.',
     blocked: 'Notifications are blocked for this site. Allow them in the browser’s site settings, then turn this on.',
     notGranted: 'The browser did not allow notifications. Turn this on again to be asked once more.',
+  },
+  chime: {
+    label: 'Chime when a run ends',
+    desc: 'Two soft notes when a run of 30 seconds or more ends while the WebSfM tab is in the background: rising when it finished, falling when it failed or was stopped.',
   },
 
   storage: {

@@ -42,6 +42,14 @@ export default {
     layerChanged: ' · layer changed',
     remove: 'Delete {name}',
   },
+  through: {
+    title: 'Through the camera',
+    close: 'Leave the photo',
+    opacity: 'Photo',
+    back: 'Back',
+    backTitle: 'Leave the photo and go back to where the view was',
+    hint: 'Where the photo and the model part, the camera or the model is off. Lens distortion is not taken out, so the edges may part a little. Drag to leave.',
+  },
   turntable: {
     title: 'Turntable',
     close: 'Stop the turntable',

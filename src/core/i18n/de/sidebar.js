@@ -1,6 +1,20 @@
 // Deutsch: die Abschnitte der Seitenleiste (en/sidebar.js ist die Referenz).
 export default {
+  quickLook: {
+    title: 'Übersicht: {name}',
+    size: '{w, number, ::group-off} × {h, number, ::group-off} px',
+    position: '{i, number} von {n, number}',
+    noPreview: 'Noch keine Vorschau dieses Fotos',
+    hint: '← → nächstes Foto · Leertaste oder Esc schließt',
+  },
   dropHint: 'Bilder, ein Video oder Dateien zum Importieren hier ablegen',
+  drop: {
+    photos: '{n, plural, one {# Foto ablegen} other {# Fotos ablegen}}',
+    videos: '{n, plural, one {Ein Video ablegen} other {# Videos ablegen}}',
+    photosAndFiles:
+      '{n, plural, one {# Foto} other {# Fotos}} und {m, plural, one {# Datei} other {# Dateien}} ablegen',
+    files: '{n, plural, one {# Datei ablegen} other {# Dateien ablegen}}',
+  },
   images: {
     title: 'Bilder',
     ungrouped: 'Ohne Gruppe',

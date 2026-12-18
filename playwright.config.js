@@ -24,6 +24,9 @@ export default defineConfig({
     trace: 'retain-on-failure',
     // The tests read the English UI; a browser set to German would open WebSfM in German.
     locale: 'en-US',
+    // The 3D view glides to a new view (cameraMove.js, unit-tested); with reduced motion
+    // it jumps, so a test that sets a view can click at fixed points in it at once.
+    reducedMotion: 'reduce',
   },
   // Chromium is where everything runs; Firefox and WebKit (Safari's engine) run the
   // same suite (`npm run test:browser:firefox`, `test:browser:webkit`), with the

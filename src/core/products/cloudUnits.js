@@ -35,12 +35,36 @@ export function measureUnitMessage(units, power = 1) {
   return units.unit === 'source' ? msg('viewer.measure.unit.file', { exp }) : msg('viewer.measure.unit.model', { exp })
 }
 
-/** A length/area/volume with its unit, never a bare number: a message (to 2 or 3 decimals) for the screen. */
+/**
+ * A value in metres (power 1), square metres (2) or cubic metres (3) in the unit that
+ * reads best on screen: 4.2 cm rather than 0.042 m, 3.1 km rather than 3,100 m, 2.4 ha
+ * rather than 24,000 m². Volumes stay in m³. → { v, unit }.
+ */
+export function readableMetric(v, power = 1) {
+  const a = Math.abs(v)
+  if (power === 1) {
+    if (a > 0 && a < 0.01) return { v: v * 1000, unit: 'mm' }
+    if (a > 0 && a < 1) return { v: v * 100, unit: 'cm' }
+    if (a >= 1000) return { v: v / 1000, unit: 'km' }
+    return { v, unit: 'm' }
+  }
+  if (power === 2) {
+    if (a >= 1e6) return { v: v / 1e6, unit: 'km²' }
+    if (a >= 1e4) return { v: v / 1e4, unit: 'ha' }
+    return { v, unit: 'm²' }
+  }
+  return { v, unit: 'm³' }
+}
+
+/**
+ * A length/area/volume with its unit, never a bare number: a message (to 2 or 3
+ * decimals) for the screen. Metres take the unit that reads best (readableMetric);
+ * files keep metres.
+ */
 export function formatMeasure(value, units, power = 1, digits = 3) {
   if (!Number.isFinite(value)) return '—'
-  const v = value * units.scale ** power
-  return msg(digits === 2 ? 'viewer.measure.value2' : 'viewer.measure.value3', {
-    v,
-    unit: measureUnitMessage(units, power),
-  })
+  const raw = value * units.scale ** power
+  const { v, unit } =
+    units.unit === 'm' ? readableMetric(raw, power) : { v: raw, unit: measureUnitMessage(units, power) }
+  return msg(digits === 2 ? 'viewer.measure.value2' : 'viewer.measure.value3', { v, unit })
 }

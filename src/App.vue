@@ -19,6 +19,7 @@ import BrowserWarning from './components/layout/BrowserWarning.vue'
 import { useStoppedRuns } from './composables/useStoppedRuns.js'
 import MobileWarning from './components/layout/MobileWarning.vue'
 import ToastStack from './components/layout/ToastStack.vue'
+import ImportSummaryCard from './components/layout/ImportSummaryCard.vue'
 import UnsavedChangesCard from './components/layout/UnsavedChangesCard.vue'
 import UpdatePrompt from './components/layout/UpdatePrompt.vue'
 
@@ -1259,6 +1260,7 @@ provideSidebar(sidebarContext)
     <MobileWarning />
     <BrowserWarning />
     <ToastStack />
+    <ImportSummaryCard />
     <UpdatePrompt :busy="workInFlight" :busy-reason="workInFlightReason" />
     <Ribbon
       ref="ribbonRef"

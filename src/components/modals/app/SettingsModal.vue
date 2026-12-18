@@ -68,6 +68,8 @@ const {
   notifySupported,
   notifyWhenDone,
   setNotifyWhenDone,
+  chimeWhenDone,
+  setChimeWhenDone,
   showBugButton,
   setShowBugButton,
   openLastProject,
@@ -695,8 +697,8 @@ function keepValid(e, set, stored, key) {
           </label>
         </div>
 
+        <h3 class="group-head">{{ t('settings.group.run') }}</h3>
         <template v-if="wakeLockSupported || notifySupported">
-          <h3 class="group-head">{{ t('settings.group.run') }}</h3>
           <div v-if="wakeLockSupported" class="setting-row">
             <div class="setting-info">
               <span class="setting-label">{{ t('settings.keepAwake.label') }}</span>
@@ -729,6 +731,22 @@ function keepValid(e, set, stored, key) {
             </label>
           </div>
         </template>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">{{ t('settings.chime.label') }}</span>
+            <span class="setting-desc">{{ t('settings.chime.desc') }}</span>
+          </div>
+          <label class="switch">
+            <input
+              type="checkbox"
+              :checked="chimeWhenDone"
+              :aria-label="t('settings.chime.label')"
+              @change="setChimeWhenDone($event.target.checked)"
+            />
+            <span class="slider"></span>
+          </label>
+        </div>
 
         <h3 class="group-head">{{ t('settings.group.advanced') }}</h3>
         <div v-if="showAdvanced" class="setting-row">

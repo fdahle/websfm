@@ -224,7 +224,7 @@ export function useCameraFrustums({ view, images, requestRender }) {
     for (const { uuid, R, centre } of cams) {
       const obj = new THREE.Object3D()
       obj.matrixAutoUpdate = false
-      obj.userData = { R, centre }
+      obj.userData = { R, centre, uuid }
       obj.add(new THREE.LineSegments(frustumLineGeo, frustumLineMat))
       const img = imgByUuid.get(uuid)
       if (img) {
@@ -234,6 +234,7 @@ export function useCameraFrustums({ view, images, requestRender }) {
         if (!entry.url) thumbRequestsPending = true
       }
       placeFrustum(obj, frustumDepth)
+      obj.visible = uuid !== hiddenUuid
       frustumGroup.add(obj)
     }
   }
@@ -265,9 +266,11 @@ export function useCameraFrustums({ view, images, requestRender }) {
   // The cameras of the drawn layers changed: place a glyph per camera, sized by
   // their spacing (cameraFrustumDepth) and the ribbon's camera size.
   function setCameras(cameras) {
-    lastCams = [...cameras].map(([uuid, { R, t }]) => ({
+    lastCams = [...cameras].map(([uuid, { R, t, K }]) => ({
       uuid,
       R,
+      t,
+      K,
       centre: new THREE.Vector3(
         -(R[0][0] * t[0] + R[1][0] * t[1] + R[2][0] * t[2]),
         -(R[0][1] * t[0] + R[1][1] * t[1] + R[2][1] * t[2]),
@@ -286,11 +289,32 @@ export function useCameraFrustums({ view, images, requestRender }) {
     if (thumbRequestsPending && frustumGroup.visible) requestMissingThumbs()
   }
 
+  // Hide one camera's glyph (the one looked through: it sits right in front of the
+  // view and would show through the photo), or none. Kept across rebuilds.
+  let hiddenUuid = null
+  function hideCamera(uuid) {
+    hiddenUuid = uuid ?? null
+    for (const obj of frustumGroup.children) obj.visible = obj.userData.uuid !== hiddenUuid
+  }
+
+  // The camera whose glyph is under the ray (a THREE.Raycaster set from the pointer),
+  // nearest first: { uuid, R, t, K } or null. Hidden glyphs are never hit.
+  function cameraUnder(raycaster) {
+    if (!frustumGroup.visible || !frustumGroup.children.length) return null
+    frustumGroup.updateMatrixWorld()
+    const planes = []
+    for (const obj of frustumGroup.children)
+      if (obj.visible) for (const child of obj.children) if (child.isMesh) planes.push(child)
+    const hit = raycaster.intersectObjects(planes, false)[0]
+    const uuid = hit?.object.parent?.userData.uuid
+    return lastCams.find((c) => c.uuid === uuid) ?? null
+  }
+
   function dispose() {
     if (thumbSyncRaf) cancelAnimationFrame(thumbSyncRaf)
     clearTimeout(frustumRebuildTimer)
     disposeFrustumResources()
   }
 
-  return { frustumGroup, setCameras, afterFrame, dispose }
+  return { frustumGroup, setCameras, afterFrame, cameraUnder, hideCamera, dispose }
 }

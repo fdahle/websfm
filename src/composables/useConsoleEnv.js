@@ -201,6 +201,7 @@ export function useConsoleEnv({
     view: {
       save: ([name]) => void dispatch('view-save', name ?? ''),
       go: ([v]) => void dispatch('view-go', v.id),
+      through: ([list]) => void dispatch('view-through', list[0].ref.uuid),
       // A refusal reads as its sentence (the console stays English).
       rename: ([v, name]) => {
         const error = recon.renameSavedView(v.id, name)

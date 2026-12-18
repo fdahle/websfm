@@ -1,6 +1,20 @@
 // The sidebar's sections (layout/sidebar/). ICU MessageFormat, as in common.js.
 export default {
+  quickLook: {
+    title: 'Quick look: {name}',
+    size: '{w, number, ::group-off} × {h, number, ::group-off} px',
+    position: '{i, number} of {n, number}',
+    noPreview: 'No preview of this photo yet',
+    hint: '← → next photo · Space or Esc to close',
+  },
   dropHint: 'Drop images, a video or data files to import',
+  drop: {
+    photos: '{n, plural, one {Drop # photo} other {Drop # photos}}',
+    videos: '{n, plural, one {Drop a video} other {Drop # videos}}',
+    photosAndFiles:
+      '{n, plural, one {Drop # photo} other {Drop # photos}} and {m, plural, one {# data file} other {# data files}}',
+    files: '{n, plural, one {Drop # file} other {Drop # files}}',
+  },
   images: {
     title: 'Images',
     ungrouped: 'Ungrouped',

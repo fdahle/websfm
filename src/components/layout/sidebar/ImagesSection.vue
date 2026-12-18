@@ -1,4 +1,5 @@
 <script setup>
+import QuickLook from './QuickLook.vue'
 import { prefGet, prefSet } from '../../../utils/localPrefs.js'
 import { ref, computed, watch, watchEffect, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -427,6 +428,29 @@ function onSelectAllKey(e) {
 }
 onMounted(() => document.addEventListener('keydown', onSelectAllKey))
 onBeforeUnmount(() => document.removeEventListener('keydown', onSelectAllKey))
+
+// Space: a quick look at the selected photo (QuickLook.vue), as Finder and Explorer
+// do; its arrow keys step through the photos the list shows, and the selection follows.
+const quickLookId = ref(null)
+const quickLookImages = computed(() => {
+  if (!quickLookId.value) return []
+  const byId = new Map(images.value.map((img) => [img.id, img]))
+  return visibleIds.value.map((id) => byId.get(id)).filter(Boolean)
+})
+function onQuickLookKey(e) {
+  if (quickLookId.value || !imagesFocused.value || !selectedId.value) return
+  if (!matches(e, 'images.quickLook') || !viewerMayHandleKey(e)) return
+  if (!visibleIds.value.includes(selectedId.value)) return
+  e.preventDefault()
+  quickLookId.value = selectedId.value
+}
+function quickLookStep(id) {
+  quickLookId.value = id
+  selectMany([id])
+  nextTick(() => revealRow(id))
+}
+onMounted(() => document.addEventListener('keydown', onQuickLookKey))
+onBeforeUnmount(() => document.removeEventListener('keydown', onQuickLookKey))
 
 // Sensors ▸ a sensor's image count: list by sensor, open that sensor and select its images.
 watch(
@@ -1047,6 +1071,13 @@ function revealRow(key) {
         </template>
       </template>
     </ContextMenu>
+    <QuickLook
+      v-if="quickLookId && quickLookImages.length"
+      :id="quickLookId"
+      :images="quickLookImages"
+      @close="quickLookId = null"
+      @step="quickLookStep"
+    />
   </div>
 </template>
 

@@ -37,6 +37,10 @@ import {
   releaseStyleBuffers,
 } from './threeResources.js'
 import { useCameraFrustums } from './useCameraFrustums.js'
+import { cameraMoveAt, easeInOutCubic, CAMERA_MOVE_MS } from './cameraMove.js'
+import { lookThroughView } from './lookThrough.js'
+import { reducedMotion } from '../../composables/useUiSettings.js'
+import LookThroughToolbox from './LookThroughToolbox.vue'
 import { useCloudSelection } from './useCloudSelection.js'
 import { useMeasure3d } from './useMeasure3d.js'
 import { useRegionGizmo } from './useRegionGizmo.js'
@@ -202,6 +206,8 @@ const {
   frustumGroup,
   setCameras,
   afterFrame: frustumsAfterFrame,
+  cameraUnder,
+  hideCamera,
   dispose: disposeFrustums,
 } = useCameraFrustums({
   view,
@@ -726,7 +732,8 @@ function setCloudLayers(clouds, { follow = false } = {}) {
   // An up estimated from more cameras turns the grid: refit, or the view is left tilted.
   const outgrown = follow && cloudLayers.size && (sceneRadius > 1.3 * fittedRadius || upChanged)
   if (fit || outgrown) {
-    resetView()
+    // The first model in an empty view arrives with a sweep in from afar.
+    resetView({ reveal: !hadContent })
     fittedRadius = sceneRadius
   }
   updateClipping()
@@ -841,6 +848,8 @@ function makeControls() {
   // Every user gesture runs `update()`, which dispatches 'change' when the camera
   // moved: that is what wakes the on-demand render loop.
   c.addEventListener('change', requestRender)
+  // A drag or a wheel turn during a glide takes over from where the camera is.
+  c.addEventListener('start', stopGlide)
   c.update()
   return c
 }
@@ -889,6 +898,186 @@ function onViewKey(e) {
   return true
 }
 
+// ── Gliding camera moves (cameraMove.js) ─────────────────────────────────────
+// The presets, Reset View, a saved view and a double-click glide to their new view in
+// about half a second instead of jumping; Settings ▸ General ▸ Motion (or the
+// system's reduced motion) makes them jump again. OrbitControls keeps the up it was
+// built with until the glide ends, when it is rebuilt once for the new up.
+let glide = null
+function applyCameraState({ position, target, up }) {
+  camera.position.fromArray(position)
+  controls.target.fromArray(target)
+  camera.up.fromArray(up)
+  camera.lookAt(controls.target)
+}
+// `to`: { position, target, up } as arrays. `turnOnly`: the camera stays where it is
+// and turns to the new target (a double-click's orbit centre).
+function glideTo(to, { turnOnly = false, ms = CAMERA_MOVE_MS, onArrive = null } = {}) {
+  if (!camera || !controls) return
+  const from = {
+    position: camera.position.toArray(),
+    target: controls.target.toArray(),
+    up: camera.up.toArray(),
+  }
+  glide = null
+  if (reducedMotion() || ms <= 0 || !container.value?.offsetParent) {
+    finishGlide(from, to)
+    onArrive?.()
+    return
+  }
+  glide = { from, to, turnOnly, start: performance.now(), ms, onArrive }
+  requestRender()
+}
+function finishGlide(from, to) {
+  applyCameraState(to)
+  const upChanged = from.up.some((v, i) => Math.abs(v - to.up[i]) > 1e-9)
+  if (upChanged) syncControlsUp()
+  controls.update()
+  updateClipping()
+  requestRender()
+}
+// One frame of the glide; → whether more frames are wanted.
+function stepGlide(now) {
+  if (!glide) return false
+  const g = glide
+  const k = Math.min(1, (now - g.start) / g.ms)
+  if (k >= 1) {
+    glide = null
+    finishGlide(g.from, g.to)
+    g.onArrive?.()
+    return false
+  }
+  const at = cameraMoveAt(g.from, g.to, easeInOutCubic(k))
+  if (g.turnOnly) at.position = g.from.position
+  applyCameraState(at)
+  return true
+}
+// Arrive now: a snapshot, a saved view, the orthographic switch or the turntable
+// wants the camera where it is going, not half way.
+function finishGlideNow() {
+  if (!glide) return
+  const g = glide
+  glide = null
+  finishGlide(g.from, g.to)
+  g.onArrive?.()
+}
+// The user took over: stay where the glide got to (and leave a photo looked through,
+// whose view the drag is about to change).
+function stopGlide() {
+  if (through.value) leaveLookThrough()
+  if (!glide) return
+  const g = glide
+  glide = null
+  finishGlide(g.from, {
+    position: camera.position.toArray(),
+    target: controls.target.toArray(),
+    up: camera.up.toArray(),
+  })
+}
+
+// ── Look through a photo's camera (double-click a camera; lookThrough.js) ─────
+// The view glides into the camera and the photo fades in over the model, where that
+// camera saw it: a check, by eye, that the photo and the model agree. The opacity
+// slider blends the two. Any drag, a preset, Esc or Back leaves; Back glides to where
+// the view was. A photo wider than the view widens the field of view for as long.
+const through = ref(null) // { uuid, name, url, box } while looking through a photo
+const throughOpacity = ref(0.7)
+let throughBack = null // the view to return to, and the field of view it had
+function lookThroughCamera(cam) {
+  if (!cam?.K || !camera || !controls) return false
+  const img = props.images.find((i) => i.uuid === cam.uuid)
+  const w = img?.meta?.width || 2 * cam.K.cx
+  const h = img?.meta?.height || 2 * cam.K.cy
+  if (ortho.value) setOrtho(false)
+  finishGlideNow()
+  if (!through.value)
+    throughBack = {
+      position: camera.position.toArray(),
+      target: controls.target.toArray(),
+      up: camera.up.toArray(),
+      fov: camera.fov,
+    }
+  through.value = null
+  const el = container.value
+  const v = lookThroughView(
+    cam,
+    w,
+    h,
+    { width: el.clientWidth, height: el.clientHeight },
+    {
+      fov: throughBack.fov,
+      depth: Math.max(sceneRadius * 0.5, 1e-6),
+    },
+  )
+  glideTo(
+    { position: v.position, target: v.target, up: v.up },
+    {
+      onArrive: () => {
+        camera.fov = v.fov
+        camera.updateProjectionMatrix()
+        hideCamera(cam.uuid)
+        through.value = { uuid: cam.uuid, name: img?.name ?? '', url: img?.url ?? null, box: v.box, cam, w, h }
+        requestRender()
+      },
+    },
+  )
+  return true
+}
+// The photo's box again after the view changed size.
+function refitLookThrough() {
+  const th = through.value
+  if (!th || !container.value) return
+  const el = container.value
+  const v = lookThroughView(
+    th.cam,
+    th.w,
+    th.h,
+    { width: el.clientWidth, height: el.clientHeight },
+    {
+      fov: throughBack?.fov ?? 60,
+    },
+  )
+  camera.fov = v.fov
+  camera.updateProjectionMatrix()
+  through.value = { ...th, box: v.box }
+}
+function leaveLookThrough({ back = false } = {}) {
+  if (!through.value) return
+  through.value = null
+  hideCamera(null)
+  const prev = throughBack
+  throughBack = null
+  if (prev && camera.isPerspectiveCamera) {
+    camera.fov = prev.fov
+    camera.updateProjectionMatrix()
+  }
+  if (back && prev) glideTo({ position: prev.position, target: prev.target, up: prev.up })
+  requestRender()
+}
+const throughBox = reactive({
+  through,
+  throughOpacity,
+  setOpacity: (v) => {
+    throughOpacity.value = v
+  },
+  back: () => leaveLookThrough({ back: true }),
+  leave: () => leaveLookThrough(),
+})
+// Look through the camera of an image, by its uuid (the console, a menu).
+function lookThroughImage(uuid) {
+  const cam = lastCameraMaps.flatMap((m) => (m.has(uuid) ? [[uuid, m.get(uuid)]] : []))[0]
+  return cam ? lookThroughCamera({ uuid, ...cam[1] }) : false
+}
+// The camera glyph under a double-click, if the cameras are shown.
+function cameraAt(e) {
+  if (!camera || !container.value) return null
+  const [px, py] = pointerPx(e)
+  const ndc = new THREE.Vector2((px / container.value.clientWidth) * 2 - 1, 1 - (py / container.value.clientHeight) * 2)
+  const ray = new THREE.Raycaster()
+  ray.setFromCamera(ndc, camera)
+  return cameraUnder(ray)
+}
+
 // Double-click on the cloud or a mesh with no tool active (view3d.focus): orbit about
 // the point under the pointer. The camera stays where it is and turns to it, so the
 // point comes to the centre at the same distance; orbit and zoom then work around it.
@@ -898,18 +1087,19 @@ function onDoubleClick(e) {
     return
   }
   if (selectTool.value || props.pickMode || !camera || !controls || !gesture(e, 'view3d.focus')) return
+  // On a camera's glyph: look through its photo.
+  const cam = cameraAt(e)
+  if (cam && lookThroughCamera(cam)) return
   const hit = surfaceHit(e)
   if (!hit) return
-  controls.target.set(...hit.pos)
-  controls.update()
-  updateClipping()
-  requestRender()
+  glideTo({ position: camera.position.toArray(), target: [...hit.pos], up: camera.up.toArray() }, { turnOnly: true })
 }
 
 // Save Image (View ▸ Camera): a frame drawn now, as the PNG the canvas holds, at the
 // canvas's own pixel size. → { blob, width, height } or null.
 function snapshot() {
   if (!renderer || !container.value?.offsetParent) return Promise.resolve(null)
+  finishGlideNow()
   renderFrame()
   const canvas = renderer.domElement
   return new Promise((resolve) =>
@@ -919,6 +1109,7 @@ function snapshot() {
 
 function setView(dir) {
   if (!camera || !controls) return
+  leaveLookThrough()
   lastPreset = dir
   const { up, right, fwd } = upBasis()
   const d = sceneRadius * 2.5
@@ -952,34 +1143,48 @@ function setView(dir) {
       camUp = up.clone()
       break
   }
-  camera.up.copy(camUp)
-  syncControlsUp()
-  controls.target.copy(sceneCenter)
-  camera.position.copy(sceneCenter).addScaledVector(dirVec, d)
   fitOrthoFrame(sceneRadius)
   camera.updateProjectionMatrix()
-  controls.update()
-  requestRender()
+  glideTo({
+    position: sceneCenter.clone().addScaledVector(dirVec, d).toArray(),
+    target: sceneCenter.toArray(),
+    up: camUp.toArray(),
+  })
 }
 
-function resetView() {
+// `reveal`: the first model shown in an empty view. The camera starts further out,
+// higher and a little round to one side, and sweeps in to the overview more slowly.
+const REVEAL_MS = 1400
+function resetView({ reveal = false } = {}) {
   if (!camera || !controls) return
+  leaveLookThrough()
   lastPreset = null
   const { up, right, fwd } = upBasis()
-  camera.up.copy(up)
-  syncControlsUp()
-  controls.target.copy(sceneCenter)
   // Oblique bird's-eye: behind + to the side + above the scene centre, all relative
   // to the estimated up so the horizon is level.
-  camera.position
-    .copy(sceneCenter)
+  const position = sceneCenter
+    .clone()
     .addScaledVector(fwd, -sceneRadius * 1.8)
     .addScaledVector(right, sceneRadius * 1.2)
     .addScaledVector(up, sceneRadius * 1.2)
   fitOrthoFrame(sceneRadius)
   camera.updateProjectionMatrix()
-  controls.update()
-  requestRender()
+  if (reveal && !reducedMotion()) {
+    const start = position
+      .clone()
+      .sub(sceneCenter)
+      .applyAxisAngle(up, -0.7)
+      .multiplyScalar(2.6)
+      .addScaledVector(up, sceneRadius * 1.5)
+      .add(sceneCenter)
+    glide = null
+    applyCameraState({ position: start.toArray(), target: sceneCenter.toArray(), up: up.toArray() })
+    syncControlsUp()
+    updateClipping()
+    glideTo({ position: position.toArray(), target: sceneCenter.toArray(), up: up.toArray() }, { ms: REVEAL_MS })
+    return
+  }
+  glideTo({ position: position.toArray(), target: sceneCenter.toArray(), up: up.toArray() })
 }
 
 // ── Orthographic view (View ▸ Camera ▸ Orthographic, key 5) ─────────────────
@@ -1010,6 +1215,7 @@ function fitOrthoFrame(radius) {
 }
 function setOrtho(on) {
   if (!renderer || !controls || !!on === ortho.value) return
+  finishGlideNow()
   const target = controls.target.clone()
   const away = camera.position.clone().sub(target)
   const toward = away.lengthSq() > 0 ? away.clone().normalize() : upAxis.clone().normalize()
@@ -1043,6 +1249,7 @@ const toggleOrtho = () => setOrtho(!ortho.value)
 // where it stands and looks, and an orthographic frame's height.
 function cameraState() {
   if (!camera || !controls) return null
+  finishGlideNow()
   return {
     position: camera.position.toArray(),
     target: controls.target.toArray(),
@@ -1058,18 +1265,12 @@ function saveCurrentView(name) {
 function goToView(id) {
   const view = reconStore.savedViews.find((v) => v.id === id)
   if (!view || !camera || !controls) return false
+  leaveLookThrough()
   setOrtho(view.ortho)
-  camera.up.fromArray(view.up)
-  camera.position.fromArray(view.position)
   if (camera.isOrthographicCamera && view.halfHeight) setOrthoFrame(camera, view.halfHeight)
   camera.updateProjectionMatrix()
-  syncControlsUp()
-  controls.target.fromArray(view.target)
-  camera.lookAt(controls.target)
-  controls.update()
+  glideTo({ position: [...view.position], target: [...view.target], up: [...view.up] })
   lastPreset = null
-  updateClipping()
-  requestRender()
   return true
 }
 // The Views toolbox, open or not; reported up for the ribbon like the turntable.
@@ -1090,6 +1291,7 @@ watch(selectTool, (t) => {
 function exitTools() {
   exitSelection()
   exitMeasure()
+  leaveLookThrough()
 }
 
 defineExpose({
@@ -1106,6 +1308,7 @@ defineExpose({
   toggleViews,
   saveCurrentView,
   goToView,
+  lookThroughImage,
   snapshot,
 })
 
@@ -1124,6 +1327,7 @@ function onResize() {
   } else camera.aspect = w / h
   camera.updateProjectionMatrix()
   renderer.setSize(w, h)
+  refitLookThrough()
   requestRender()
 }
 
@@ -1147,7 +1351,9 @@ function renderFrame() {
   if (!renderer || !scene || !camera || !controls) return
   if (!container.value?.offsetParent) return // hidden: the resize on show re-requests
   // The turntable turns the camera first, and keeps frames coming while it runs.
-  const turning = stepTurntable(performance.now())
+  const now = performance.now()
+  const gliding = stepGlide(now)
+  const turning = stepTurntable(now)
   // Damping: update() keeps moving the camera for a while after the gesture ends and
   // returns true while it does; its 'change' event re-requests the next frame.
   controls.update()
@@ -1159,7 +1365,7 @@ function renderFrame() {
   }
   renderer.render(scene, camera)
   frustumsAfterFrame()
-  if (turning) requestRender()
+  if (turning || gliding) requestRender()
 }
 
 watch(
@@ -1421,6 +1627,23 @@ onBeforeUnmount(() => {
          a video. -->
     <TurntableToolbox v-if="turntableOn" :tt="turntableBox" />
 
+    <!-- A photo looked through (double-click a camera), over the model where its
+         camera saw it. -->
+    <img
+      v-if="through?.url"
+      class="through-photo"
+      :src="through.url"
+      alt=""
+      :style="{
+        left: `${through.box.left}px`,
+        top: `${through.box.top}px`,
+        width: `${through.box.width}px`,
+        height: `${through.box.height}px`,
+        opacity: throughOpacity,
+      }"
+    />
+    <LookThroughToolbox v-if="through" :lt="throughBox" />
+
     <!-- Saved viewpoints (View ▸ Camera ▸ Views). -->
     <SavedViewsToolbox v-if="viewsOpen" :save-current="saveCurrentView" :go="goToView" @close="setViewsOpen(false)" />
 
@@ -1436,6 +1659,18 @@ onBeforeUnmount(() => {
   height: 100%;
   position: relative;
   overflow: hidden;
+}
+.through-photo {
+  position: absolute;
+  pointer-events: none;
+  object-fit: fill;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5);
+  animation: through-in 0.3s ease-out;
+}
+@keyframes through-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .gl-error {

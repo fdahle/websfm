@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { runTabTitle, stageNotice, workflowNotice, stageErrorToast } from './runAttention.js'
+import {
+  runTabTitle,
+  stageNotice,
+  workflowNotice,
+  stageErrorToast,
+  progressFaviconSvg,
+  chimeNotes,
+  batteryNotice,
+  RING_R,
+  BATTERY_AFTER_MS,
+} from './runAttention.js'
 import { msg, render, renderAll } from '../core/i18n/index.js'
 
 // The texts are messages; the tests read them as the English UI shows them.
@@ -90,5 +100,56 @@ describe('stageErrorToast', () => {
   it('stays quiet without errors or after a cancel', () => {
     expect(stageErrorToast(run, [])).toBeNull()
     expect(stageErrorToast({ ...run, cancelled: true }, ['reconstruction cancelled'])).toBeNull()
+  })
+})
+
+describe('progressFaviconSvg', () => {
+  const icon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle r="6"/></svg>'
+  const C = 2 * Math.PI * RING_R
+  const arcOf = (svg) => Number(svg.match(/stroke-dasharray="([\d.]+) /)[1])
+  it('fills the ring by the percent, never quite full while running', () => {
+    expect(arcOf(progressFaviconSvg(icon, { percent: 50 }))).toBeCloseTo(C / 2, 1)
+    expect(arcOf(progressFaviconSvg(icon, { percent: 0 }))).toBe(0)
+    expect(arcOf(progressFaviconSvg(icon, { percent: 100 }))).toBeCloseTo(C * 0.99, 1)
+    expect(arcOf(progressFaviconSvg(icon, { percent: -5 }))).toBe(0)
+  })
+  it('shows a quarter for an indeterminate run', () => {
+    expect(arcOf(progressFaviconSvg(icon, { percent: 80, indeterminate: true }))).toBeCloseTo(C / 4, 1)
+  })
+  it('keeps the icon whole, placed inside the ring', () => {
+    const svg = progressFaviconSvg(icon, { percent: 10 })
+    expect(svg).toContain('<svg x="12" y="12" width="40" height="40" xmlns=')
+    expect(svg).toContain('<circle r="6"/>')
+    // One outer <svg>, one nested: both closed.
+    expect(svg.match(/<svg\b/g)).toHaveLength(2)
+    expect(svg.match(/<\/svg>/g)).toHaveLength(2)
+  })
+})
+
+describe('chimeNotes', () => {
+  it('rises for a finished run and falls for one that was not', () => {
+    const up = chimeNotes({ title: 'x' }, 'ok')
+    const down = chimeNotes({ title: 'x' }, 'not')
+    expect(up[1].hz).toBeGreaterThan(up[0].hz)
+    expect(down[1].hz).toBeLessThan(down[0].hz)
+    // The second note starts after the first.
+    for (const n of [up, down]) expect(n[1].at).toBeGreaterThan(n[0].at)
+  })
+  it('is silent where there would be no notification (a short run)', () => {
+    expect(chimeNotes(null, 'ok')).toBeNull()
+  })
+})
+
+describe('batteryNotice', () => {
+  it('speaks only on battery, once the run has gone on a while', () => {
+    expect(batteryNotice({ charging: false, level: 0.42 }, BATTERY_AFTER_MS - 1)).toBeNull()
+    expect(batteryNotice({ charging: true, level: 0.42 }, BATTERY_AFTER_MS)).toBeNull()
+    expect(batteryNotice(null, BATTERY_AFTER_MS)).toBeNull()
+    const n = renderAll(batteryNotice({ charging: false, level: 0.42 }, BATTERY_AFTER_MS))
+    expect(n.title).toBe('Running on battery')
+    expect(n.detail).toMatch(/^42% left\./)
+  })
+  it('leaves out the level when the battery does not report one', () => {
+    expect(batteryNotice({ charging: false, level: NaN }, BATTERY_AFTER_MS).detail).toBe('')
   })
 })

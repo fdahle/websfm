@@ -60,3 +60,55 @@ export function stageErrorToast(run, errors = []) {
     detail: errors[0],
   }
 }
+
+// ── The tab icon while a run goes ────────────────────────────────────────────
+// The app's icon, shrunk inside a ring that fills with the run's percent, as an
+// SVG the browser takes as the tab's icon (and the installed app's, where it
+// shows one). `icon` is the text of /favicon.svg; it keeps its own light and dark
+// colours. An indeterminate run shows a quarter of the ring, still.
+export const RING_R = 28
+export function progressFaviconSvg(icon, { percent = 0, indeterminate = false } = {}) {
+  const c = 2 * Math.PI * RING_R
+  const frac = indeterminate ? 0.25 : Math.max(0, Math.min(0.99, percent / 100))
+  const inner = icon.replace(/<svg\b/, '<svg x="12" y="12" width="40" height="40"')
+  const arc = (c * frac).toFixed(2)
+  return (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
+    `<circle cx="32" cy="32" r="${RING_R}" fill="none" stroke="#8b93a7" stroke-opacity=".35" stroke-width="6"/>` +
+    `<circle cx="32" cy="32" r="${RING_R}" fill="none" stroke="#4f8cff" stroke-width="6" stroke-linecap="round"` +
+    ` stroke-dasharray="${arc} ${c.toFixed(2)}" transform="rotate(-90 32 32)"/>` +
+    inner +
+    '</svg>'
+  )
+}
+
+// ── The chime ────────────────────────────────────────────────────────────────
+// Two soft notes when a run ends while nobody is looking (Settings ▸ General), as
+// the notification would: rising when it finished, falling when it failed or was
+// stopped. Frequencies in Hz, start and length in seconds. Null: no chime.
+export function chimeNotes(notice, outcome) {
+  if (!notice) return null
+  return outcome === 'ok'
+    ? [
+        { hz: 659.25, at: 0, len: 0.35 },
+        { hz: 987.77, at: 0.14, len: 0.6 },
+      ]
+    : [
+        { hz: 523.25, at: 0, len: 0.35 },
+        { hz: 392.0, at: 0.16, len: 0.6 },
+      ]
+}
+
+// ── On battery ───────────────────────────────────────────────────────────────
+// A long run drains a laptop's battery and slows down when the system saves power.
+// Once a run has gone on this long on battery, say so, once a session.
+export const BATTERY_AFTER_MS = 30_000
+export function batteryNotice(battery, elapsedMs) {
+  if (!battery || battery.charging || elapsedMs < BATTERY_AFTER_MS) return null
+  return {
+    title: msg('attention.battery'),
+    detail: Number.isFinite(battery.level)
+      ? msg('attention.batteryLevel', { pct: Math.round(battery.level * 100) })
+      : '',
+  }
+}

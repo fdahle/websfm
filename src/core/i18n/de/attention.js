@@ -12,4 +12,7 @@ export default {
   errors: '{title}: {n, plural, one {ein Fehler} other {# Fehler}}',
   openConsole: 'Konsole öffnen',
   workflowWaiting: 'Ein Workflow wartet auf Sie',
+  battery: 'Läuft im Akkubetrieb',
+  batteryLevel:
+    'Noch {pct, number} %. Ein langer Lauf leert ihn schnell, und das System bremst womöglich, um Strom zu sparen: für diesen Lauf am besten ans Netz.',
 }

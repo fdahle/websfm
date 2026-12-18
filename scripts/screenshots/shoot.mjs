@@ -121,6 +121,8 @@ const browser = await chromium.launchPersistentContext(profile, {
   viewport: VIEWPORT,
   deviceScaleFactor: 1,
   colorScheme: 'light',
+  // The 3D view jumps to a new view instead of gliding, so a shot frames the same each time.
+  reducedMotion: 'reduce',
   args: GPU_FLAGS,
 })
 let failed = 0

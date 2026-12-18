@@ -16,6 +16,13 @@ const MOTION_VALUES = ['system', 'reduce']
 const storedMotion = prefGet(MOTION_KEY)
 const motion = ref(MOTION_VALUES.includes(storedMotion) ? storedMotion : 'system')
 
+// Whether movement should be cut short: Settings ▸ General ▸ Motion, or the system's
+// reduced-motion setting. For motion made in script (the 3D view's glides); CSS reads
+// the same through the data-reduce-motion attribute and the media query.
+export function reducedMotion() {
+  return motion.value === 'reduce' || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+}
+
 function applyUiPreferences() {
   document.documentElement.toggleAttribute('data-reduce-motion', motion.value === 'reduce')
 }
@@ -35,6 +42,11 @@ const keepAwake = ref(prefGet(KEEP_AWAKE_KEY) !== 'false')
 const NOTIFY_KEY = 'websfm.ui.notifyWhenDone'
 const notifySupported = typeof Notification !== 'undefined'
 const notifyWhenDone = ref(notifySupported && prefGet(NOTIFY_KEY) === 'true' && Notification.permission === 'granted')
+
+// chimeWhenDone: two soft notes when a long run ends while the tab is hidden. Default
+// off: a sound nobody asked for is not a nicety.
+const CHIME_KEY = 'websfm.ui.chimeWhenDone'
+const chimeWhenDone = ref(prefGet(CHIME_KEY) === 'true')
 
 // showBugButton: the floating "report a bug" button at the bottom right (App.vue).
 // Default on; Other ▸ About links to GitHub's issues either way.
@@ -75,6 +87,10 @@ export function useUiSettings() {
     keepAwake.value = !!v
     prefSet(KEEP_AWAKE_KEY, String(!!v))
   }
+  function setChimeWhenDone(v) {
+    chimeWhenDone.value = !!v
+    prefSet(CHIME_KEY, String(!!v))
+  }
   // Turning it on asks for the permission; a refusal leaves it off. Returns the
   // permission state, so the caller can say why it stayed off.
   async function setNotifyWhenDone(v) {
@@ -96,6 +112,8 @@ export function useUiSettings() {
     notifySupported,
     notifyWhenDone,
     setNotifyWhenDone,
+    chimeWhenDone,
+    setChimeWhenDone,
     advancedSettingsExpanded: advancedExpanded,
     setAdvancedSettingsExpanded: setAdvancedExpanded,
     motion,

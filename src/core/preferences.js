@@ -17,6 +17,7 @@ export const STORED_KEYS = {
   'websfm.ui.confirmRemoveMark': 'portable',
   'websfm.ui.keepAwake': 'portable',
   'websfm.ui.notifyWhenDone': 'portable',
+  'websfm.ui.chimeWhenDone': 'portable',
   'websfm.ui.showBugButton': 'portable',
   'websfm.ui.openLastProject': 'portable',
   'browserWarningDismissed': 'portable',

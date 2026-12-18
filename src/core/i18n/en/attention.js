@@ -14,4 +14,7 @@ export default {
   errors: '{title}: {n, plural, one {an error} other {# errors}}',
   openConsole: 'Open the console',
   workflowWaiting: 'A workflow is waiting for you',
+  battery: 'Running on battery',
+  batteryLevel:
+    '{pct, number}% left. A long run drains it fast, and the system may slow down to save power: plug in for this run.',
 }

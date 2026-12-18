@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cloudUnits, formatMeasure } from './cloudUnits.js'
+import { cloudUnits, formatMeasure, readableMetric } from './cloudUnits.js'
 import { render } from '../i18n/index.js'
 
 describe('cloudUnits', () => {
@@ -25,5 +25,37 @@ describe('cloudUnits', () => {
     expect(render(formatMeasure(1.5, cloudUnits({}, null), 1), 'de')).toBe('1,5 Modelleinheiten')
     expect(render(formatMeasure(2, cloudUnits({ imported: true }, null), 3))).toBe('2 file units³')
     expect(formatMeasure(NaN, u)).toBe('—')
+  })
+
+  it('shows metres in the unit that reads best, and leaves other units alone', () => {
+    const m = cloudUnits({}, { source: 'georef', scale: 1 })
+    expect(render(formatMeasure(0.042, m, 1))).toBe('4.2 cm')
+    expect(render(formatMeasure(0.0042, m, 1))).toBe('4.2 mm')
+    expect(render(formatMeasure(3100, m, 1))).toBe('3.1 km')
+    expect(render(formatMeasure(24_000, m, 2))).toBe('2.4 ha')
+    expect(render(formatMeasure(3.5e6, m, 2))).toBe('3.5 km²')
+    expect(render(formatMeasure(24_000, m, 3))).toBe('24,000 m³')
+    expect(render(formatMeasure(0.042, cloudUnits({}, null), 1))).toBe('0.042 model units')
+  })
+})
+
+describe('readableMetric', () => {
+  it('changes the unit, never the quantity', () => {
+    for (const [v, p] of [
+      [0.0001, 1],
+      [0.5, 1],
+      [12, 1],
+      [5e4, 1],
+      [-0.3, 1],
+      [9e3, 2],
+      [2e4, 2],
+      [7e6, 2],
+      [1e5, 3],
+    ]) {
+      const { v: out, unit } = readableMetric(v, p)
+      const back = { 'mm': 1e-3, 'cm': 1e-2, 'm': 1, 'km': 1e3, 'm²': 1, 'ha': 1e4, 'km²': 1e6, 'm³': 1 }[unit]
+      expect(out * back).toBeCloseTo(v, 9)
+    }
+    expect(readableMetric(0, 1)).toEqual({ v: 0, unit: 'm' })
   })
 })

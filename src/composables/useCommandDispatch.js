@@ -490,6 +490,11 @@ export function useCommandDispatch({ tabs, viewers, view, map, tools, exports, r
       case 'view-go':
         viewerRef.value?.goToView(value)
         break
+      // `view through <photo>`: the 3D view looks through that photo's camera.
+      case 'view-through':
+        activateTab('viewer')
+        nextTick(() => viewerRef.value?.lookThroughImage(value))
+        break
       case 'view-save-image':
         saveViewImage()
         break

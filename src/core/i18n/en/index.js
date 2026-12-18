@@ -1,6 +1,7 @@
 // The English catalogue, one file per area; a key is `<area>.<path>`. English is the
 // reference: every other language has a subset of these keys with the same arguments.
 import attention from './attention.js'
+import importSummary from './importSummary.js'
 import about from './about.js'
 import whatsNew from './whatsNew.js'
 import newProject from './newProject.js'
@@ -108,6 +109,7 @@ import shortcuts from './shortcuts.js'
 
 export default {
   attention,
+  importSummary,
   whatsNew,
   newProject,
   dense,

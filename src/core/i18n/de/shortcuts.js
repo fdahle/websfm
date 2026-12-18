@@ -25,6 +25,7 @@ export default {
       toggle: 'Ein Bild zur Auswahl hinzufügen oder herausnehmen',
       range: 'Alle Bilder bis zu diesem auswählen',
       selectAll: 'Alle Bilder auswählen, die die Liste zeigt (nach einem Klick auf ein Bild darin)',
+      quickLook: 'Das ausgewählte Foto groß ansehen; ← und → gehen durch die Liste',
     },
     picture: {
       next: 'Das nächste Foto der Bildliste zeigen',
@@ -39,7 +40,8 @@ export default {
       ortho: 'Zwischen perspektivischer und orthografischer Ansicht wechseln',
       undo: 'Die letzte Punktbearbeitung rückgängig machen (Löschen, Behalten, Klassifizieren)',
       redo: 'Die eben rückgängig gemachte Punktbearbeitung wiederherstellen',
-      focus: 'Um den Punkt unter dem Zeiger kreisen und ihn in die Mitte holen',
+      focus:
+        'Um den Punkt unter dem Zeiger kreisen und ihn in die Mitte holen; auf einer Kamera durch sie blicken, ihr Foto über dem Modell',
     },
     mask: {
       brush: 'Pinsel: Maske malen',

@@ -41,6 +41,14 @@ export default {
     layerChanged: ' · Ebene geändert',
     remove: '{name} löschen',
   },
+  through: {
+    title: 'Durch die Kamera',
+    close: 'Foto verlassen',
+    opacity: 'Foto',
+    back: 'Zurück',
+    backTitle: 'Das Foto verlassen und zur vorigen Ansicht zurückkehren',
+    hint: 'Wo Foto und Modell auseinandergehen, sitzt die Kamera oder das Modell nicht richtig. Die Verzeichnung wird nicht herausgerechnet, an den Rändern weichen sie daher etwas ab. Ziehen verlässt die Ansicht.',
+  },
   turntable: {
     title: 'Drehteller',
     close: 'Drehteller anhalten',

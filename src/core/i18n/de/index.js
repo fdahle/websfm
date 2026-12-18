@@ -1,6 +1,7 @@
 // Der deutsche Katalog (Vorschau): ein Teil der englischen Schlüssel mit denselben
 // Argumenten; was fehlt, zeigt die App englisch.
 import attention from './attention.js'
+import importSummary from './importSummary.js'
 import about from './about.js'
 import whatsNew from './whatsNew.js'
 import newProject from './newProject.js'
@@ -108,6 +109,7 @@ import shortcuts from './shortcuts.js'
 
 export default {
   attention,
+  importSummary,
   whatsNew,
   newProject,
   dense,

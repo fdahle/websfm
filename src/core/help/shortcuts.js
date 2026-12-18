@@ -68,6 +68,12 @@ const TABLE = [
     keys: ['Mod+A'],
     does: 'Select every image the list shows (after clicking an image in it)',
   },
+  {
+    id: 'images.quickLook',
+    group: 'images',
+    keys: [' '],
+    does: 'A quick look at the selected photo, large; ← and → step through the list',
+  },
 
   // ── Image tab (App.vue): step through the photos in the image list's order ──
   {
@@ -106,7 +112,7 @@ const TABLE = [
     id: 'view3d.focus',
     group: 'view3d',
     keys: ['DoubleClick'],
-    does: 'Orbit about the point under the pointer, and bring it to the centre',
+    does: 'Orbit about the point under the pointer, and bring it to the centre; on a camera, look through it, with its photo over the model',
     where: 'Viewer3D',
   },
 

@@ -17,6 +17,19 @@ coordinates. While it is in front, the ribbon's **View** tab adds two groups for
 - **Double-click** a point of a cloud or a mesh to orbit around it: the view turns to it,
   at the same distance.
 
+The presets, **Reset View**, a saved view and a double-click glide to their new view
+rather than jump, so you keep track of where you went; **Settings ▸ General ▸ Motion**
+makes them jump again.
+
+## Look through a camera
+**Double-click** a camera frustum to look through that photo's camera: the view moves
+into the camera and the photo is laid over the model, where the camera saw it. Where the
+photo and the model line up, the camera's pose and the model agree; where they part, one
+of them is off. The **Photo** slider blends the two. Lens distortion is not taken out,
+so near the photo's edges they may part a little even when all is well. Any drag,
+a preset or **Esc** leaves the photo; **Back** also returns to the view you came from.
+In the console, `view through <photo>` does the same.
+
 To bring one cloud or mesh into view, right-click it in the sidebar and choose
 **Zoom to**. **Symbology…** in the same menu sets how it is coloured: its texture or
 RGB, one colour, its height or another field, or **Normal direction**, which shows which

@@ -9,6 +9,7 @@ import { markRaw } from 'vue'
 import { pluralize } from '../../core/textFormat.js'
 import { uniqueImageLabel } from '../../core/io/imageDuplicates.js'
 import { IMPORT_TUNING } from '../../core/tuning.js'
+import { announceImport } from '../../composables/useImportSummary.js'
 
 const READ_BACK_CONCURRENCY = IMPORT_TUNING.readBackConcurrency
 
@@ -135,6 +136,9 @@ export function createIngest({
     // uuid → the object URL made from the picked File, to re-point at the copy.
     const originalUrls = new Map()
     let added = 0
+    // The batch, for the card that sums the import up (useImportSummary).
+    const addedUuids = []
+    let addedBytes = 0
     const tiffItems = []
     const metadataTasks = []
     const batchWrites = []
@@ -168,6 +172,8 @@ export function createIngest({
       knownIds.add(item.id)
       images.value.push(item)
       added++
+      addedUuids.push(item.uuid)
+      addedBytes += file.size || 0
       log(`Added image: ${file.name} (${(file.size / 1024).toFixed(0)} KB)`, 'debug', 'Images')
 
       if (persistImport) {
@@ -386,6 +392,7 @@ export function createIngest({
     await Promise.allSettled(batchWrites)
     if (stored.length) await readBackFromStorage(projectId, stored, originalUrls, { release: fromStorage })
     if (added > 1) log(`Added ${added} images`, 'success', 'Images')
+    if (projects.currentProjectId === projectId) announceImport(addedUuids, addedBytes)
     if (persistImport) await save(projectId)
   }
 

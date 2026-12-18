@@ -34,6 +34,10 @@ export const EDITS = [
     actions: {
       save: { args: ['name?'], help: 'Save where the 3D view’s camera stands, under a name (View ▸ Camera ▸ Views)' },
       go: { args: ['item'], help: 'Put the 3D view’s camera where a saved view has it' },
+      through: {
+        args: ['images'],
+        help: 'Look through a photo’s camera in the 3D view, with the photo laid over the model (the first photo named)',
+      },
       rename: { args: ['item', 'name'], help: 'Rename a saved view' },
       remove: { args: ['item'], help: 'Remove a saved view' },
     },

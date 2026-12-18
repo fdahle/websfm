@@ -32,7 +32,7 @@ export default {
   },
   motion: {
     label: 'Bewegung',
-    desc: 'Dem Betriebssystem folgen oder Animationen der Oberfläche auf ein Minimum beschränken.',
+    desc: 'Dem Betriebssystem folgen oder Animationen der Oberfläche auf ein Minimum beschränken: die 3D-Ansicht springt dann zu einer neuen Ansicht, statt hinzugleiten.',
     system: 'System folgen',
     reduce: 'Bewegung reduzieren',
   },
@@ -151,6 +151,10 @@ export default {
       'Benachrichtigungen sind für diese Seite blockiert. Erlauben Sie sie in den Website-Einstellungen des Browsers und schalten Sie dies dann ein.',
     notGranted:
       'Der Browser hat Benachrichtigungen nicht erlaubt. Schalten Sie dies erneut ein, um noch einmal gefragt zu werden.',
+  },
+  chime: {
+    label: 'Ton, wenn ein Lauf endet',
+    desc: 'Zwei leise Töne, wenn ein Lauf von 30 Sekunden oder mehr endet, während der WebSfM-Tab im Hintergrund ist: steigend, wenn er abgeschlossen ist, fallend, wenn er fehlschlug oder gestoppt wurde.',
   },
 
   storage: {
