@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { render } from './i18n/index.js'
-import { SPARSE_STEPS, autoMaskSteps, depthMapSteps, matchSteps, meshSteps, phaseUnit, stepStates } from './runSteps.js'
+import {
+  SPARSE_STEPS,
+  autoMaskSteps,
+  demSteps,
+  depthMapSteps,
+  matchSteps,
+  meshSteps,
+  orthoSteps,
+  phaseUnit,
+  progressShare,
+  stepStates,
+} from './runSteps.js'
 import { SFM_PHASES } from './sfm/progressPlan.js'
 
 describe('run steps', () => {
@@ -25,6 +36,39 @@ describe('run steps', () => {
     // A planned tiling made in one piece: its tile steps show as skipped once the texture runs.
     const states = stepStates(meshSteps({ tiled: true, textured: true }), 'texture', ['prepare'])
     expect(states.map((s) => s.state)).toEqual(['done', 'skipped', 'skipped', 'running'])
+  })
+
+  it('lists the DEM and orthophoto steps', () => {
+    expect(demSteps({ read: true }).map((s) => s.id)).toEqual(['read', 'grid'])
+    expect(demSteps({})).toEqual([])
+    expect(orthoSteps({ surface: true }).map((s) => s.id)).toEqual(['surface', 'orthorectify', 'write'])
+    expect(orthoSteps({}).map((s) => s.id)).toEqual(['orthorectify', 'write'])
+    expect(orthoSteps({ split: true, surface: true }).map((s) => s.id)).toEqual(['orthoPlan', 'orthorectify', 'write'])
+    expect(orthoSteps({ split: true }).map((s) => render(s.label))).toEqual([
+      'Surveying the photos and planning the blocks',
+      'Orthorectifying the photos',
+      'Writing the GeoTIFF',
+    ])
+  })
+
+  it('maps a part of a run into its share of the bar, so a second part does not start full', () => {
+    const calls = []
+    const sink = (...a) => calls.push(a)
+    const read = progressShare(sink, 0, 0.3, 'read')
+    const grid = progressShare(sink, 0.3, 0.7, 'grid')
+    read(5, 10, 'r') // done / total when no fraction
+    read(10, 10, 'r', 1)
+    grid(0, 1, 'g')
+    grid(1, 4, 'g', 0.5, 'blocks') // a part's own phase wins
+    grid(1, 1, 'g', 2) // clamped
+    expect(calls.map((c) => [Math.round(c[3] * 1e9) / 1e9, c[4]])).toEqual([
+      [0.15, 'read'],
+      [0.3, 'read'],
+      [0.3, 'grid'],
+      [0.65, 'blocks'],
+      [1, 'grid'],
+    ])
+    expect(calls[0].slice(0, 3)).toEqual([5, 10, 'r'])
   })
 
   it('follows the sparse run phases', () => {

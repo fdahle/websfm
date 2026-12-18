@@ -201,6 +201,11 @@ export default {
     join: 'Kacheln werden zusammengefügt',
     surface: 'Oberfläche wird erstellt',
     texture: 'Textur wird aus den Fotos erstellt',
+    read: 'Punkte werden gelesen',
+    grid: 'Höhen werden gerastert',
+    orthoPlan: 'Fotos werden erfasst und Blöcke geplant',
+    orthorectify: 'Fotos werden orthorektifiziert',
+    write: 'GeoTIFF wird geschrieben',
   },
   unit: {
     images: 'Bilder',

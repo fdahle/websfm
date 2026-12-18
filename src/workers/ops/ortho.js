@@ -145,6 +145,11 @@ const photoBytesExpected = (im, m, mapPxPerCell) => {
 }
 
 // Ortho ops over the injected photo decoder.
+
+// The bar's share of rasterising a mesh surface before the photos (the photos take the
+// most of an ortho's time).
+const ORTHO_SURFACE_SHARE = 0.1
+
 export function makeOrthoOps({ rasterize } = {}) {
   // Build the height grid the ortho walks, from whichever surface the user chose.
   // Ortho needs a height per ground cell — the DEM is only one way to get one, and
@@ -172,7 +177,7 @@ export function makeOrthoOps({ rasterize } = {}) {
     const camMap = new Map(needsScene ? (surface.cameras ?? []).map((c) => [c.uuid, { R: c.R, t: c.t, K: c.K }]) : [])
     const frame = rebuildFrame(surface.frame, camMap, framePts)
     if (kind === 'mesh') {
-      emit('progress', [0, 1, msg('progress.label.rasterMesh')])
+      emit('progress', [0, 1, msg('progress.label.rasterMesh'), 0, 'surface'])
       const n = Math.floor(surface.pos.length / 3)
       // Float64: these are absolute frame/CRS coordinates — at polar-stereographic
       // magnitudes (~2.5e6 m) Float32 steps are 0.25 m and the surface snaps.
@@ -188,7 +193,14 @@ export function makeOrthoOps({ rasterize } = {}) {
       const grid = meshSurface(
         { pos: framed, idx: surface.idx },
         { ...(surface.settings ?? {}), bounds },
-        (done, total) => emit('progress', [done, total, msg('progress.label.rasterMesh')]),
+        (done, total) =>
+          emit('progress', [
+            done,
+            total,
+            msg('progress.label.rasterMesh'),
+            (ORTHO_SURFACE_SHARE * done) / total,
+            'surface',
+          ]),
       )
       if (!grid) throw new Error('Orthophoto: the mesh has no triangles to rasterise')
       emit('log', [
@@ -474,7 +486,7 @@ export function makeOrthoOps({ rasterize } = {}) {
   // survey's.
   async function orthoSummary(ctx, builder, res, { decode, statsDecode, t0, workers = 1 }, emit) {
     const { settings, maps, width, height, label, photoOf } = ctx
-    emit('progress', [1, 1, msg('progress.label.writingGeotiff'), 0.96])
+    emit('progress', [1, 1, msg('progress.label.writingGeotiff'), 0.96, 'write'])
     const { parts, preview } = await builder.finish()
     const cog = new Blob(parts, { type: 'image/tiff' })
     const previewBlob = await rasterToPng(
@@ -643,7 +655,9 @@ export function makeOrthoOps({ rasterize } = {}) {
   }
 
   // The log's progress lines for an ortho's blocks and map visits (one pace).
-  function orthoProgress(emit) {
+  // `from`: the bar's share already taken (a mesh surface rasterised first); the
+  // photos fill the bar from there to 95 %, the GeoTIFF the rest.
+  function orthoProgress(emit, from = 0) {
     let blockProgress = null,
       groupLabel = '',
       groupLog = ''
@@ -664,7 +678,7 @@ export function makeOrthoOps({ rasterize } = {}) {
         groupLog = size > 1 ? `group ${gi + 1} of ${n}` : ''
       },
       progress(done, total, survey = null) {
-        emit('progress', [done, total, label(), (0.95 * done) / total])
+        emit('progress', [done, total, label(), from + ((0.95 - from) * done) / total, 'orthorectify'])
         // A group of blocks finishes only when all of them have: the visits say it is moving.
         // The survey's line counts its own views, whose visits cost more than a block's.
         const line = survey
@@ -687,8 +701,9 @@ export function makeOrthoOps({ rasterize } = {}) {
     const ctx = await orthoSetup(input, emit)
     const t0 = performance.now()
     const builder = orthoBuilder(ctx)
-    emit('progress', [0, 1, msg('progress.label.orthorectifying')])
-    const prog = orthoProgress(emit)
+    const from = ctx.built.label === 'mesh' ? ORTHO_SURFACE_SHARE : 0
+    emit('progress', [0, 1, msg('progress.label.orthorectifying'), from, 'orthorectify'])
+    const prog = orthoProgress(emit, from)
     const res = await orthorectifyTiled(
       ctx.built.grid,
       ctx.geom,

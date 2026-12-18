@@ -38,6 +38,7 @@ import { stampOf } from '../../core/products/productSet.js'
 import { demPointClasses, demClassesLabel } from '../../core/products/cloudStyle.js'
 import { DEM_DEFAULTS, ORTHO_DEFAULTS } from '../../core/defaults.user.js'
 import { msg } from '../../core/i18n/msg.js'
+import { demSteps, orthoSteps, progressShare } from '../../core/runSteps.js'
 import { render } from '../../core/i18n/index.js'
 import { rollingShutterWarps } from '../../core/sfm/rollingShutter.js'
 import { exposureOf } from '../../core/products/colourGains.js'
@@ -49,6 +50,12 @@ import { useExternalStore } from '../useExternalStore.js'
 // layer, removal) are reconstruction/products.js.
 //
 // Deps are the store's own refs and helpers; the store keeps the state.
+
+// The bar's share of reading a DEM's points from the cloud's octree; the grid takes the
+// rest. A guess (the read can be most of a run on a large streamed cloud, or a moment on
+// a small one): the progress dialog measures each step's rate afresh.
+const DEM_READ_SHARE = 0.3
+
 export function createProductRuns({
   activeRegion,
   putRasterProduct,
@@ -193,6 +200,12 @@ export function createProductRuns({
       const cls = classes && !fromOctree ? src.attributes.classification : null
       const inRegion = r ? (x, y, z) => regionContains(r, x, y, z) : null
       const inside = cls ? (x, y, z, i) => classSet.has(cls[i]) && (!inRegion || inRegion(x, y, z)) : inRegion
+      // The bar: reading the octree (when the points come from it), then the grid, each
+      // with its share; the steps list them.
+      const readShare = fromOctree ? DEM_READ_SHARE : 0
+      const steps = demSteps({ read: fromOctree })
+      if (steps.length) onProgress?.(0, 1, msg('progress.label.readingOctree'), 0, 'read', steps)
+      const gridProgress = progressShare(onProgress, readShare, 1 - readShare, 'grid')
       let staged
       if (fromOctree) {
         // From the octree (core/lod): down to half the cell size when one is set (finer
@@ -213,7 +226,8 @@ export function createProductRuns({
             minSpacing,
             ...(r ? { box: { min: [...r.min], max: [...r.max] } } : {}),
           },
-          (d, t, lbl, f) => onProgress?.(d, t, msg('progress.label.readingOctree'), f),
+          (d, t, lbl, f) =>
+            progressShare(onProgress, 0, readShare, 'read')(d, t, msg('progress.label.readingOctree'), f),
         )
         staged = { pos: flat.pos, count: flat.count, total: src.count }
         const unit = unitName(resolved.unit) ?? 'model units'
@@ -291,7 +305,7 @@ export function createProductRuns({
           },
         },
         label,
-        onProgress,
+        gridProgress,
       )
       // A new DEM is the main one; DEM ▸ Replace the main DEM puts it in that one's
       // place. Either way an ortho built on the old DEM stays, marked outdated.
@@ -718,11 +732,21 @@ export function createProductRuns({
   async function runOrtho(input, onProgress) {
     const onLog = (m, l, c) => log(m, l, c ?? 'Products')
     const want = input.streamed ? Math.min(POOL_SIZE - 1, input.settings.orthoWorkers ?? Infinity) : 1
-    if (want < 2) return workerGenerateOrtho(input, { onLog, onProgress: (d, t, lbl, f) => onProgress?.(d, t, lbl, f) })
+    // The steps; on one worker the worker tags its reports with them and gives each its
+    // share of the bar (workers/ops/ortho.js).
+    const steps = orthoSteps({ split: want >= 2, surface: input.surface?.kind === 'mesh' })
+    onProgress?.(0, 1, msg('progress.label.orthorectifying'), 0, steps[0].id, steps)
+    if (want < 2)
+      return workerGenerateOrtho(input, {
+        onLog,
+        onProgress: (d, t, lbl, f, phase) => onProgress?.(d, t, lbl, f, phase),
+      })
     const PLAN = 0.1 // the bar's share of the survey and plan
+    const planProgress = progressShare(onProgress, 0, PLAN, 'orthoPlan')
     const { plan, shares, workers, width, height } = await workerOrthoPlan(
       { ...input, settings: { ...input.settings, orthoShares: want } },
-      { onLog, worker: 0, onProgress: (d, t, lbl, f) => onProgress?.(d, t, lbl, PLAN * (f ?? 0), 'plan') },
+      // The worker tags the survey as orthorectifying, as on one worker: here it is the plan.
+      { onLog, worker: 0, onProgress: (d, t, lbl, f) => planProgress(d, t, lbl, f) },
     )
     const block = plan.blockSize ?? ORTHO_BLOCK
     const nBlocks = Math.ceil(width / block) * Math.ceil(height / block)
@@ -743,7 +767,7 @@ export function createProductRuns({
         nBlocks,
         `Orthorectifying… ${blocks} of ${pluralize(nBlocks, 'block')} on ${pluralize(shares.length, 'worker')}`,
         PLAN + ((0.95 - PLAN) * blocks) / nBlocks,
-        'blocks',
+        'orthorectify',
       )
       const d = done.reduce((a, b) => a + b, 0),
         t = totals.reduce((a, b, c) => a + b - taken[c], 0)
@@ -816,7 +840,7 @@ export function createProductRuns({
     return workerOrthoFinish(parts, {
       onLog,
       worker: 0,
-      onProgress: (d, t, lbl, f) => onProgress?.(d, t, lbl, 0.95 + 0.05 * (f ?? 0), 'finish'),
+      onProgress: (d, t, lbl, f) => onProgress?.(d, t, lbl, 0.95 + 0.05 * (f ?? 0), 'write'),
     })
   }
 

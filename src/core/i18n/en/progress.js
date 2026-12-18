@@ -205,6 +205,11 @@ export default {
     join: 'Joining the tiles',
     surface: 'Building the surface',
     texture: 'Texturing from the photos',
+    read: 'Reading the points',
+    grid: 'Gridding the heights',
+    orthoPlan: 'Surveying the photos and planning the blocks',
+    orthorectify: 'Orthorectifying the photos',
+    write: 'Writing the GeoTIFF',
   },
   // What the count counts.
   unit: {

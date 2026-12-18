@@ -4,7 +4,7 @@
 // Moved verbatim from the store: everything it shares comes in by name.
 
 import { toRaw } from 'vue'
-import { meshSteps } from '../../core/runSteps.js'
+import { meshSteps, progressShare } from '../../core/runSteps.js'
 import { meshDepthBasis, tileTask } from '../../core/products/mesh.js'
 import { regionContains } from '../../core/products/region.js'
 import {
@@ -148,13 +148,8 @@ export function createMeshRun({
     const tiled = POOL_SIZE > 1 && meshSettings.tiles !== 'off'
     const steps = meshSteps({ tiled, textured })
     const surfaceShare = textured ? MESH_TEXTURE_SPLIT : 1
-    let declared = false
-    const progressIn = (phase, from, share) => (d, t, lbl, f, sub) => {
-      const own = f != null ? f : t > 0 ? d / t : 0
-      onProgress?.(d, t, lbl, from + share * own, sub ?? phase, declared ? undefined : steps)
-      declared = true
-    }
-    const surfaceProgress = progressIn('surface', 0, surfaceShare)
+    onProgress?.(0, 1, msg('progress.label.poisson'), 0, tiled ? 'prepare' : 'surface', steps)
+    const surfaceProgress = progressShare(onProgress, 0, surfaceShare, 'surface')
     reconStatus.value = 'running'
     // Fresh workers: a solve that trapped (out of a wasm heap) leaves its worker's mesh
     // module unusable, and idle workers keep their last run's garbage in the pool.
@@ -187,7 +182,7 @@ export function createMeshRun({
       if (texture && !photos)
         log('Mesh: no texture, as no photo is registered (no sparse model): vertex colours only', 'info', 'Products')
       const baked = textured
-        ? await textureMeshRun(mesh, texture, progressIn('texture', surfaceShare, 1 - surfaceShare))
+        ? await textureMeshRun(mesh, texture, progressShare(onProgress, surfaceShare, 1 - surfaceShare, 'texture'))
         : null
       const built = upsertMeshCloud(baked ? { ...baked.mesh, summary: mesh.summary } : mesh, {
         sourceId: dense.id,

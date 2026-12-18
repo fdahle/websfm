@@ -109,6 +109,46 @@ export function meshSteps({ tiled = false, textured = false } = {}) {
   return steps.length > 1 ? steps : []
 }
 
+/** Build DEM: reading the points from the cloud's octree (when it reads them there), then the grid. */
+export function demSteps({ read = false } = {}) {
+  return read
+    ? [
+        { id: 'read', label: step('read') },
+        { id: 'grid', label: step('grid') },
+      ]
+    : []
+}
+
+/**
+ * Build Orthophoto: on one worker, the surface (a mesh rasterised first), the photos
+ * orthorectified, the GeoTIFF written; split over workers, a plan (the survey of the
+ * photos, the groups) comes first instead of the surface.
+ */
+export function orthoSteps({ split = false, surface = false } = {}) {
+  return [
+    ...(split
+      ? [{ id: 'orthoPlan', label: step('orthoPlan') }]
+      : surface
+        ? [{ id: 'surface', label: step('surface') }]
+        : []),
+    { id: 'orthorectify', label: step('orthorectify') },
+    { id: 'write', label: step('write') },
+  ]
+}
+
+/**
+ * One part of a run that fills [from, from + share] of its bar. The bar never goes back,
+ * so a part that counted from 0 again after another reached the end would sit behind a
+ * full bar: each part's own fraction (or done / total) is mapped into its share, and its
+ * reports are tagged with its step unless they name one of their own.
+ */
+export function progressShare(onProgress, from, share, phase) {
+  return (done, total, label, fraction, sub) => {
+    const own = fraction != null ? fraction : total > 0 ? done / total : 0
+    onProgress?.(done, total, label, from + share * Math.min(1, Math.max(0, own)), sub ?? phase)
+  }
+}
+
 /**
  * Each step's state for the list: 'done' before the current one, 'running', 'todo'
  * after it, and 'skipped' for one before it that never reported (a step the run left
