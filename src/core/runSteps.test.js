@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { render } from './i18n/index.js'
-import { SPARSE_STEPS, autoMaskSteps, depthMapSteps, matchSteps, phaseUnit, stepStates } from './runSteps.js'
+import { SPARSE_STEPS, autoMaskSteps, depthMapSteps, matchSteps, meshSteps, phaseUnit, stepStates } from './runSteps.js'
 import { SFM_PHASES } from './sfm/progressPlan.js'
 
 describe('run steps', () => {
@@ -14,6 +14,17 @@ describe('run steps', () => {
     expect(autoMaskSteps({ edges: 'strip' }).map((s) => render(s.label))).toEqual(['Masking the edge strips'])
     expect(autoMaskSteps({ edges: 'off', text: true }).map((s) => s.id)).toEqual(['read', 'mask'])
     expect(autoMaskSteps({ edges: 'frame', content: true }).map((s) => s.id)).toEqual(['edges', 'content'])
+  })
+
+  it('lists the Build Mesh steps: the surface or its tiles, then the texture', () => {
+    expect(meshSteps({ textured: true }).map((s) => s.id)).toEqual(['surface', 'texture'])
+    expect(meshSteps({ tiled: true }).map((s) => s.id)).toEqual(['prepare', 'tiles', 'join'])
+    expect(meshSteps({ tiled: true, textured: true }).map((s) => s.id)).toEqual(['prepare', 'tiles', 'join', 'texture'])
+    // One step is no list.
+    expect(meshSteps({})).toEqual([])
+    // A planned tiling made in one piece: its tile steps show as skipped once the texture runs.
+    const states = stepStates(meshSteps({ tiled: true, textured: true }), 'texture', ['prepare'])
+    expect(states.map((s) => s.state)).toEqual(['done', 'skipped', 'skipped', 'running'])
   })
 
   it('follows the sparse run phases', () => {

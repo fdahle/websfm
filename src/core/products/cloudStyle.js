@@ -82,11 +82,48 @@ export const hasRgb = (cloud) =>
 const attributeNames = (cloud) =>
   lodOnly(cloud) ? (cloud.lod.layout?.attributes ?? []).map((a) => a.name) : Object.keys(cloud?.attributes || {})
 export const hasTexture = (cloud) => !!(cloud?.uv && cloud?.texture?.pages?.length)
+// Normals to colour by: a cloud's own, or a mesh's from its triangles.
+const hasNormals = (cloud) => !lodOnly(cloud) && (cloud?.kind === 'mesh' ? !!(cloud.idx && cloud.pos) : !!cloud?.nrm)
+
+/** A mesh's vertex normals: each vertex the area-weighted mean of its triangles' normals. */
+export function meshVertexNormals(mesh) {
+  const { pos, idx } = mesh
+  const nV = mesh.nVerts ?? pos.length / 3
+  const nrm = new Float32Array(nV * 3)
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t] * 3,
+      b = idx[t + 1] * 3,
+      c = idx[t + 2] * 3
+    const ux = pos[b] - pos[a],
+      uy = pos[b + 1] - pos[a + 1],
+      uz = pos[b + 2] - pos[a + 2]
+    const vx = pos[c] - pos[a],
+      vy = pos[c + 1] - pos[a + 1],
+      vz = pos[c + 2] - pos[a + 2]
+    // The cross product's length is twice the area: the sum weights by area.
+    const nx = uy * vz - uz * vy,
+      ny = uz * vx - ux * vz,
+      nz = ux * vy - uy * vx
+    for (const v of [a, b, c]) {
+      nrm[v] += nx
+      nrm[v + 1] += ny
+      nrm[v + 2] += nz
+    }
+  }
+  for (let v = 0; v < nV * 3; v += 3) {
+    const l = Math.hypot(nrm[v], nrm[v + 1], nrm[v + 2]) || 1
+    nrm[v] /= l
+    nrm[v + 1] /= l
+    nrm[v + 2] /= l
+  }
+  return nrm
+}
 export function styleFields(cloud) {
   return [
     ...(hasTexture(cloud) ? [{ value: 'texture', label: fieldLabel('texture') }] : []),
     ...(hasRgb(cloud) ? [{ value: 'rgb', label: fieldLabel('rgb') }] : []),
     { value: 'single', label: fieldLabel('single') },
+    ...(hasNormals(cloud) ? [{ value: 'normal', label: fieldLabel('normal') }] : []),
     { value: 'elevation', label: fieldLabel('elevation') },
     { value: 'x', label: fieldLabel('x') },
     { value: 'y', label: fieldLabel('y') },
@@ -113,6 +150,8 @@ export function resolveCloudStyle(cloud, input = cloud?.style || {}) {
     min: input.min ?? 0,
     max: input.max ?? 1,
     classes: input.classes || {},
+    // A mesh's triangle edges drawn over it.
+    wireframe: cloud?.kind === 'mesh' && input.wireframe === true,
   }
 }
 // `origin`: added to positions stored relative to it (a level-of-detail node's).
@@ -218,6 +257,13 @@ export function buildCloudStyle(
     }
     return { style, colors, indices: null, legend }
   }
+  if (style.field === 'normal') {
+    // Each axis of the unit normal from −1…1 to 0…255: +X red, +Y green, +Z blue.
+    const nrm = cloud.kind === 'mesh' ? meshVertexNormals(cloud) : cloud.nrm
+    const colors = new Uint8Array(n * 3)
+    for (let i = 0; i < n * 3; i++) colors[i] = Math.round((nrm[i] + 1) * 127.5)
+    return { style, colors, indices: null, legend }
+  }
   const colors = new Uint8Array(n * 3)
   const at = scalarAt(cloud, style.field, origin)
   let indices = null
@@ -259,7 +305,7 @@ export function groupCloudLegends(layers) {
   const groups = []
   for (const layer of layers) {
     const legend = layer.legend
-    if (!legend || legend.field === 'rgb' || legend.field === 'texture' || legend.opacity === 0) continue
+    if (!legend || ['rgb', 'texture', 'normal'].includes(legend.field) || legend.opacity === 0) continue
     const entries = legend.entries?.filter((entry) => entry.visible)
     if (entries && !entries.length) continue
     let group

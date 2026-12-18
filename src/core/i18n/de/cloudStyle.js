@@ -1,11 +1,16 @@
 // Symbolik… einer Punktwolke oder eines Mesh.
 export default {
   title: 'Symbolik der Punktwolke',
+  titleMesh: 'Symbolik des Mesh',
   count:
     '{mesh, select, yes {{n, plural, one {# Eckpunkt} other {# Eckpunkte}}} other {{n, plural, one {# Punkt} other {# Punkte}}}}',
   colourBy: 'Einfärben nach',
   textureHint: 'Die Fototextur dieses Mesh zeigen.',
   rgbHint: 'Die in dieser Wolke gespeicherten RGB-Farben verwenden.',
+  normalHint:
+    'Färbt jede Fläche nach ihrer Ausrichtung: Rot entlang +X, Grün entlang +Y, Blau entlang +Z. Eine umgedrehte oder raue Stelle fällt auf.',
+  wireframe: 'Dreiecke zeigen',
+  wireframeHint: 'Zeichnet die Kanten jedes Dreiecks über das Mesh, um seine Auflösung zu sehen und wo es grob ist.',
   colour: 'Farbe',
   classes: 'Klassen in dieser Wolke',
   points: 'Punkte',
@@ -42,6 +47,7 @@ export default {
     texture: 'Textur',
     rgb: 'RGB',
     single: 'Einzelne Farbe',
+    normal: 'Normalenrichtung',
     elevation: 'Höhe (Z)',
     x: 'X-Koordinate',
     y: 'Y-Koordinate',

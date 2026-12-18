@@ -576,9 +576,41 @@ function styleLayer(layer, cloud, elevationRange) {
   material.transparent = visual.style.opacity < 1
   material.depthWrite = visual.style.opacity === 1
   material.needsUpdate = true
+  if (isMesh) showTriangles(layer, visual.style.wireframe)
   layer.style = cloud.style
   layer.legend = visual.legend
   layer.elevationRangeKey = elevationRange ? `${elevationRange.min}:${elevationRange.max}` : ''
+}
+
+// Symbology ▸ Show triangles: the mesh's edges as a child drawn over its surface. It
+// shares the mesh's geometry; the surface is pushed back a little (polygon offset, which
+// moves faces and not lines), so the lines are not lost in it.
+function showTriangles(layer, on) {
+  const surfaces = [layer.baseMaterial, ...(layer.pageMaterials ?? [])].filter(Boolean)
+  for (const m of surfaces) {
+    if (m.polygonOffset === on) continue
+    m.polygonOffset = on
+    m.polygonOffsetFactor = on ? 1 : 0
+    m.polygonOffsetUnits = on ? 1 : 0
+    m.needsUpdate = true
+  }
+  if (on && !layer.wire) {
+    const lines = new THREE.MeshBasicMaterial({
+      wireframe: true,
+      color: 0x111111,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+    })
+    layer.wire = new THREE.Mesh(layer.object.geometry, lines)
+    layer.wire.raycast = () => {}
+    layer.object.add(layer.wire)
+  } else if (!on && layer.wire) {
+    layer.object.remove(layer.wire)
+    layer.wire.material.dispose()
+    layer.wire = null
+  }
+  requestRender()
 }
 
 function updateLayerBounds() {

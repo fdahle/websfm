@@ -2504,7 +2504,14 @@ nothing, to show the user *where* a reconstruction is weak.
 - **Coverage** (`core/eval/coverage.js` `coverageGrid`): tie points binned into a top-down
   grid, each cell with its point count and **max view count** (2 = the triangulation
   minimum, ≥ 3 comfortable): the "where is my overlap thin" map, read off the oriented
-  sparse points.
+  sparse points. An object project opens on `aroundGrid` instead: the same per-cell count
+  and max view count over directions from the object's centre (72 × 36 cells of 5° in
+  azimuth and elevation about the model's up), with the share of the sphere, by solid
+  angle, that has a tie point and one seen 3 or more times. The centre is the
+  least-squares point nearest every camera's optical axis, where an object capture aims;
+  the tie points' median would slide towards the photographed side and make a missing side
+  look covered. Axes near parallel, or a point outside the tie points' extent, fall back to
+  that median.
 - **Focal weakly fixed** (§6.4, focal–height check): on a camera group whose focal survey-grade
   positions alone held over a flat nadir block, Calibration shows the flying height, the
   positions' height spread and what 0.01 % of focal error does to the heights.

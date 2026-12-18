@@ -204,6 +204,39 @@ describe('texture style', () => {
   })
 })
 
+describe('normal direction and triangles', () => {
+  // Two triangles: one facing +Z, one facing +X (a fold along the y axis), no shared vertex.
+  const mesh = () => ({
+    id: 'm',
+    kind: 'mesh',
+    nVerts: 6,
+    count: 2,
+    pos: Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1),
+    idx: Uint32Array.of(0, 1, 2, 3, 4, 5),
+  })
+
+  it('colours a mesh by the way each vertex faces: +X red, +Z blue', () => {
+    expect(styleFields(mesh()).map((f) => f.value)).toContain('normal')
+    const { colors, legend } = buildCloudStyle(mesh(), { field: 'normal' })
+    expect([...colors.slice(0, 3)]).toEqual([128, 128, 255]) // +Z
+    expect([...colors.slice(9, 12)]).toEqual([255, 128, 128]) // +X
+    // No ramp to explain: no legend group.
+    expect(groupCloudLegends([{ id: 'm', name: 'Mesh', legend }])).toEqual([])
+  })
+
+  it('colours a cloud by its own normals, and offers none without them', () => {
+    const c = { ...cloud(), nrm: Float32Array.of(0, -1, 0, 0, 0, 1, 1, 0, 0) }
+    expect([...buildCloudStyle(c, { field: 'normal' }).colors.slice(0, 3)]).toEqual([128, 0, 128])
+    expect(styleFields(cloud()).map((f) => f.value)).not.toContain('normal')
+  })
+
+  it('draws triangles on a mesh only, when asked', () => {
+    expect(buildCloudStyle(mesh(), { field: 'single', wireframe: true }).style.wireframe).toBe(true)
+    expect(buildCloudStyle(mesh(), { field: 'single' }).style.wireframe).toBe(false)
+    expect(buildCloudStyle(cloud(), { field: 'single', wireframe: true }).style.wireframe).toBe(false)
+  })
+})
+
 describe('demPointClasses', () => {
   it('turns Build DEM ▸ Points into the classes it reads', () => {
     expect(demPointClasses({ points: 'all' })).toBe(null)

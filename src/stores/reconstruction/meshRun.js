@@ -4,7 +4,7 @@
 // Moved verbatim from the store: everything it shares comes in by name.
 
 import { toRaw } from 'vue'
-import { MESH_STEPS } from '../../core/runSteps.js'
+import { meshSteps } from '../../core/runSteps.js'
 import { meshDepthBasis, tileTask } from '../../core/products/mesh.js'
 import { regionContains } from '../../core/products/region.js'
 import {
@@ -25,6 +25,10 @@ import { applyTuningOverrides } from '../tuningOverrides.js'
 import { isSharedArray, postableCopy } from '../../core/bigArray.js'
 import { poissonHeapBytes } from '../../core/products/mesh.js'
 import { useExternalStore } from '../useExternalStore.js'
+
+// The bar's share of the surface when the run textures the mesh too; the texture takes
+// the rest. The two take about as long (an object of 6,000 triangles: 2.2 s and 2.0 s).
+const MESH_TEXTURE_SPLIT = 0.5
 
 export function createMeshRun({
   activeRegion,
@@ -136,24 +140,38 @@ export function createMeshRun({
     const transfer = [posCopy.buffer]
     if (colCopy) transfer.push(colCopy.buffer)
     transfer.push(nrmCopy.buffer)
+    // The bar: the surface, then the texture, each with its share (a bar never goes back,
+    // so a texture counted from 0 again would sit behind a full bar); the steps it lists:
+    // the surface's (one, or the tiles') and the texture.
+    const photos = mainSparseCloud?.value?.cameras?.size ?? 0
+    const textured = !!(texture && photos && textureForMesh)
+    const tiled = POOL_SIZE > 1 && meshSettings.tiles !== 'off'
+    const steps = meshSteps({ tiled, textured })
+    const surfaceShare = textured ? MESH_TEXTURE_SPLIT : 1
+    let declared = false
+    const progressIn = (phase, from, share) => (d, t, lbl, f, sub) => {
+      const own = f != null ? f : t > 0 ? d / t : 0
+      onProgress?.(d, t, lbl, from + share * own, sub ?? phase, declared ? undefined : steps)
+      declared = true
+    }
+    const surfaceProgress = progressIn('surface', 0, surfaceShare)
     reconStatus.value = 'running'
     // Fresh workers: a solve that trapped (out of a wasm heap) leaves its worker's mesh
     // module unusable, and idle workers keep their last run's garbage in the pool.
     releaseIdleWorkers()
     try {
-      const { mesh } =
-        POOL_SIZE > 1 && meshSettings.tiles !== 'off'
-          ? await meshOnPool(input, transfer, meshSettings, onProgress, {
-              // Worker 0 keeps the input until the join; a shared cloud goes as a view.
-              heldBytes:
-                pageHeldBytes().pageBytes +
-                [posCopy, colCopy, nrmCopy].reduce((n, a) => n + (a && !isSharedArray(a) ? a.byteLength : 0), 0),
-            })
-          : await workerMeshify(input, {
-              onLog: (m, l, c) => log(m, l, c ?? 'Products'),
-              onProgress: (d, t, lbl, f) => onProgress?.(d, t, lbl, f),
-              transfer,
-            })
+      const { mesh } = tiled
+        ? await meshOnPool(input, transfer, meshSettings, surfaceProgress, {
+            // Worker 0 keeps the input until the join; a shared cloud goes as a view.
+            heldBytes:
+              pageHeldBytes().pageBytes +
+              [posCopy, colCopy, nrmCopy].reduce((n, a) => n + (a && !isSharedArray(a) ? a.byteLength : 0), 0),
+          })
+        : await workerMeshify(input, {
+            onLog: (m, l, c) => log(m, l, c ?? 'Products'),
+            onProgress: (d, t, lbl, f) => surfaceProgress(d, t, lbl, f),
+            transfer,
+          })
       if (!mesh || !mesh.nVerts) {
         log(
           'Mesh: Poisson made no surface — try a lower Octree depth, or check the cloud and its normals',
@@ -166,10 +184,11 @@ export function createMeshRun({
       // Build Mesh ▸ Texture: the photo texture baked onto this mesh before it is kept, so
       // the run makes one textured mesh. Without one (no registered photo, or the bake
       // failed) the mesh keeps its vertex colours.
-      const photos = mainSparseCloud?.value?.cameras?.size ?? 0
       if (texture && !photos)
         log('Mesh: no texture, as no photo is registered (no sparse model): vertex colours only', 'info', 'Products')
-      const baked = texture && photos && textureForMesh ? await textureMeshRun(mesh, texture, onProgress) : null
+      const baked = textured
+        ? await textureMeshRun(mesh, texture, progressIn('texture', surfaceShare, 1 - surfaceShare))
+        : null
       const built = upsertMeshCloud(baked ? { ...baked.mesh, summary: mesh.summary } : mesh, {
         sourceId: dense.id,
         sourceName: dense.name ?? null,
@@ -283,8 +302,7 @@ export function createMeshRun({
       const f = done.reduce((a, b) => a + b, 0) / n
       onProgress?.(Math.round(f * n), n, lbl, (1 - JOIN) * f, 'tiles')
     }
-    // A mesh in tiles has steps (core/runSteps.js); one in a single piece has none to show.
-    onProgress?.(0, n, msg('progress.label.meshingTiles', { n }), 0, 'tiles', MESH_STEPS)
+    onProgress?.(0, n, msg('progress.label.meshingTiles', { n }), 0, 'tiles')
     // Largest tiles first, so the pool does not end on one long straggler.
     const queue = tiles.map((_, i) => i).sort((a, b) => tiles[b].samples - tiles[a].samples)
     const results = new Array(n)

@@ -275,23 +275,25 @@ export function createCloudEdits({
   }
 
   // A mesh tool's result on a textured source keeps the texture when the tool kept the
-  // triangles' UVs and pages (crop, clean without filled holes, smooth): regroup its
-  // faces by page and share the source's atlas. Otherwise say why it is gone.
+  // triangles' UVs and pages (crop, clean, smooth): regroup its faces by page and share
+  // the source's atlas, or take the one the tool returned (a clean adds a page for the
+  // patches it closed). Otherwise say why it is gone.
   function carryTexture(source, edited, mode) {
     if (!(source?.uv && source.texture)) return edited
     const regrouped = edited.uv ? regroupByPage(edited) : null
     if (regrouped) {
+      const atlas = edited.texture ?? source.texture
       return {
         ...edited,
         idx: regrouped.idx,
-        texture: { data: source.texture.data, pages: source.texture.pages, groups: regrouped.groups },
+        texture: { data: atlas.data, pages: atlas.pages, groups: regrouped.groups },
       }
     }
     const why =
       mode === 'mesh-decimate'
         ? 'decimation merges triangles, so the photo texture cannot follow'
         : edited.uv
-          ? 'the filled holes have no photo'
+          ? 'some of its triangles have no page in the texture'
           : 'this tool does not keep it'
     log(
       `Mesh edit: the result has no texture (${why}); texture it again with Tools ▸ Mesh ▸ Texture`,
@@ -1246,13 +1248,14 @@ export function createCloudEdits({
         const idx = c.idx.slice()
         transfer.push(idx.buffer)
         // A textured mesh: UVs and a page per face travel with it (meshEdit.js carries
-        // them); Sample to points also needs the pages themselves.
+        // them); Sample to points also needs the pages themselves, and Clean Mesh to
+        // colour the patches it closes.
         const tex =
           c.uv && c.texture
             ? {
                 uv: c.uv.slice(),
                 page: facePages(c.texture.groups, c.count),
-                ...(mode === 'mesh-sample'
+                ...(mode === 'mesh-sample' || mode === 'mesh-clean'
                   ? { texture: { data: c.texture.data, pages: c.texture.pages.map((p) => ({ ...p })) } }
                   : {}),
               }

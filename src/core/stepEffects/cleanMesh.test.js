@@ -14,7 +14,7 @@ describe('cleanMeshEffects', () => {
     expect(e.bridges).toMatch(/longer than 6 × the median edge/)
     expect(e.holes).toBe('Holes ringed by up to 64 edges are closed.')
     expect(cleanMeshEffects({ ...CLEAN_MESH_DEFAULTS, maxHoleEdges: 0 }, { textured: true }).holes).toMatch(
-      /watertight; the result has no texture/,
+      /watertight; each patch takes the colour of the texture around it/,
     )
     expect(cleanMeshEffects({ ...CLEAN_MESH_DEFAULTS, methods: [] }).weld).toMatch(/^Off/)
   })

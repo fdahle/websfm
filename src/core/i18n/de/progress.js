@@ -199,6 +199,8 @@ export default {
     prepare: 'Punkte werden vorbereitet',
     tiles: 'Kacheln werden vermascht',
     join: 'Kacheln werden zusammengefügt',
+    surface: 'Oberfläche wird erstellt',
+    texture: 'Textur wird aus den Fotos erstellt',
   },
   unit: {
     images: 'Bilder',

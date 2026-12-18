@@ -1,5 +1,6 @@
 // Smooth Mesh: Taubin λ|μ smoothing (core/products/meshEdit.js). Pure.
 
+import { medianEdgeLength } from './meshWeld.js'
 import { geometricMesh, meshTopology, meshTriangleCount, meshVertexCount, selectTriangles } from './meshTopology.js'
 
 // ── Smoothing ────────────────────────────────────────────────────────────────
@@ -97,6 +98,8 @@ export function taubinSmooth(mesh, opts = {}, onLog) {
     cur = nxt
     nxt = t
   }
+  const edge = medianEdgeLength(out)
+  const moves = new Float64Array(nV)
   let maxMove2 = 0,
     nFixed = 0
   for (let v = 0; v < nV; v++) {
@@ -109,14 +112,20 @@ export function taubinSmooth(mesh, opts = {}, onLog) {
       dz = z - out.pos[p + 2]
     const d2 = dx * dx + dy * dy + dz * dz
     if (d2 > maxMove2) maxMove2 = d2
+    moves[v] = Math.sqrt(d2)
     out.pos[p] = x
     out.pos[p + 1] = y
     out.pos[p + 2] = z
     nFixed += fixed[v]
   }
+  // How far the surface moved, against its median edge: what a user can judge.
+  const free = moves.filter((_, v) => !fixed[v]).sort()
+  const median = free.length ? free[free.length >> 1] : 0
+  const rel = (d) => (edge > 0 ? ` (${(d / edge).toFixed(2)} × the median edge)` : '')
   onLog?.(
-    `Mesh smooth (Taubin λ=${lambda}, μ=${mu}, ${iters} iterations): ${nV.toLocaleString('en')} vertices, ` +
-      `${nFixed.toLocaleString('en')} fixed on the boundary, max displacement ${Math.sqrt(maxMove2).toPrecision(4)}`,
+    `Smooth Mesh (Taubin λ=${lambda}, μ=${mu}, ${iters} iterations): ${nV.toLocaleString('en')} vertices moved by ` +
+      `${median.toPrecision(3)} in the median${rel(median)}, at most ${Math.sqrt(maxMove2).toPrecision(3)}${rel(Math.sqrt(maxMove2))}; ` +
+      `${nFixed.toLocaleString('en')} on the boundary kept in place; the triangles are the same`,
     'info',
     'Products',
   )

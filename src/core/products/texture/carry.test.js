@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { facePages, regroupByPage } from './carry.js'
+import { CAP_CELL, facePages, paintCaps, regroupByPage } from './carry.js'
 import { cropMesh, cleanMesh, taubinSmooth, sampleMesh, weldVertices, UNTEXTURED } from '../meshEdit.js'
 
 // A 2×1 strip of four triangles on two atlas pages (faces 0–1 page 0, 2–3 page 1),
@@ -103,6 +103,47 @@ describe('mesh tools on a textured mesh', () => {
     expect(mesh.count).toBeGreaterThan(2)
     expect(mesh.page[mesh.count - 1]).toBe(UNTEXTURED)
     expect(regroupByPage(mesh)).toBeNull()
+  })
+
+  it('the closed patch gets a flat cell of the texture around it, and the mesh keeps its texture', () => {
+    const m = texturedStrip()
+    const quad = {
+      nVerts: 4,
+      count: 2,
+      pos: m.pos.slice(0, 12),
+      uv: m.uv.slice(0, 8),
+      col: m.col.slice(0, 12),
+      idx: Uint32Array.of(0, 1, 2, 0, 2, 3),
+      page: Uint16Array.of(0, 0),
+    }
+    const { mesh } = cleanMesh(quad, { methods: ['holes'], maxHoleEdges: 0 })
+    // Page 0 is green where the quad's UVs (0–0.5) fall, red elsewhere.
+    const W = 8
+    const data = new Uint8ClampedArray(W * W * 4)
+    for (let y = 0; y < W; y++)
+      for (let x = 0; x < W; x++) data.set(x < 5 && y < 5 ? [20, 200, 40, 255] : [255, 0, 0, 255], 4 * (y * W + x))
+    const r = paintCaps(mesh, [{ width: W, height: W, data }])
+    expect(r.patches).toBe(1)
+    expect([r.page.width, r.page.height]).toEqual([CAP_CELL, CAP_CELL])
+    expect([...r.page.data.slice(0, 4)]).toEqual([20, 200, 40, 255])
+    // Every patch face is on the new page, through its own vertex copies at the cell centre.
+    const capFaces = [...mesh.page.keys()].filter((f) => mesh.page[f] === UNTEXTURED)
+    expect(capFaces.length).toBeGreaterThan(0)
+    for (const f of capFaces) {
+      expect(r.mesh.page[f]).toBe(1)
+      for (let k = 0; k < 3; k++) {
+        const v = r.mesh.idx[3 * f + k]
+        expect(v).toBeGreaterThanOrEqual(mesh.nVerts)
+        expect([r.mesh.uv[2 * v], r.mesh.uv[2 * v + 1]]).toEqual([0.5, 0.5])
+        // The copy sits where the vertex it copies sits.
+        const o = mesh.idx[3 * f + k]
+        expect([...r.mesh.pos.slice(3 * v, 3 * v + 3)]).toEqual([...mesh.pos.slice(3 * o, 3 * o + 3)])
+      }
+    }
+    // The photo-textured faces are untouched.
+    expect([...r.mesh.idx.slice(0, 6)]).toEqual([0, 1, 2, 0, 2, 3])
+    expect(regroupByPage(r.mesh)).not.toBeNull()
+    expect(paintCaps({ ...quad }, [])).toBeNull()
   })
 
   it('smooth keeps topology, UVs and pages', () => {

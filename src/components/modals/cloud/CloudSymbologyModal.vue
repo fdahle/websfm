@@ -29,7 +29,10 @@ const entries = computed(() => classEntries(props.cloud))
 for (const entry of entries.value) {
   draft.classes[entry.value] = { colour: entry.colour, visible: true, ...draft.classes[entry.value] }
 }
-const isScalar = computed(() => !['rgb', 'single', 'texture', 'attribute:classification'].includes(draft.field))
+const isScalar = computed(
+  () => !['rgb', 'single', 'texture', 'normal', 'attribute:classification'].includes(draft.field),
+)
+const isMesh = computed(() => props.cloud.kind === 'mesh')
 const automaticRange = computed(() => {
   if (!isScalar.value) return null
   if (draft.field === 'elevation' && draft.range === 'auto') {
@@ -55,7 +58,7 @@ function apply(close = false) {
 </script>
 
 <template>
-  <ModalShell :title="t('cloudStyle.title')" @close="emit('close')">
+  <ModalShell :title="isMesh ? t('cloudStyle.titleMesh') : t('cloudStyle.title')" @close="emit('close')">
     <div class="cloud-heading">
       <strong>{{ cloud.name }}</strong><span>{{
         t('cloudStyle.count', { n: countOf(cloud), mesh: cloud.kind === 'mesh' ? 'yes' : 'no' })
@@ -68,6 +71,7 @@ function apply(close = false) {
     </SettingsField>
     <p v-if="draft.field === 'texture'" class="field-hint">{{ t('cloudStyle.textureHint') }}</p>
     <p v-else-if="draft.field === 'rgb'" class="field-hint">{{ t('cloudStyle.rgbHint') }}</p>
+    <p v-else-if="draft.field === 'normal'" class="field-hint">{{ t('cloudStyle.normalHint') }}</p>
     <SettingsField v-else-if="draft.field === 'single'" :label="t('cloudStyle.colour')" label-for="cloud-style-colour">
       <input id="cloud-style-colour" v-model="draft.colour" type="color" />
     </SettingsField>
@@ -145,6 +149,12 @@ function apply(close = false) {
         class="field-input range"
       />
     </SettingsField>
+    <template v-if="isMesh">
+      <label class="checkbox-row"
+        ><input v-model="draft.wireframe" type="checkbox" class="checkbox" /> {{ t('cloudStyle.wireframe') }}</label
+      >
+      <p class="field-hint">{{ t('cloudStyle.wireframeHint') }}</p>
+    </template>
     <p class="field-hint">
       {{ t('cloudStyle.hint') }}
     </p>

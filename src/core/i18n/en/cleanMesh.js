@@ -39,11 +39,11 @@ export default {
     bridges:
       'Triangles with an edge longer than {factor, number} × the median edge, stretched across gaps, are removed.',
     bridgesOff: 'Off: long bridging triangles stay.',
-    // {textured}: 'true' when the mesh has a texture the closed patches lose.
+    // {textured}: 'true' when the mesh has a texture; the closed patches get a flat colour on it.
     holes:
-      'Holes ringed by up to {n, number} edges are closed{textured, select, true {; the result has no texture, since no photo covers the patches} other {}}.',
+      'Holes ringed by up to {n, number} edges are closed{textured, select, true {; each patch takes the colour of the texture around it, since no photo covers it} other {}}.',
     holesAll:
-      'Every opening is closed, the outer rim included: the result is watertight{textured, select, true {; the result has no texture, since no photo covers the patches} other {}}.',
+      'Every opening is closed, the outer rim included: the result is watertight{textured, select, true {; each patch takes the colour of the texture around it, since no photo covers it} other {}}.',
     holesOff: 'Off: holes stay open.',
     compact: 'Vertices no triangle uses and triangles with no area are dropped.',
     compactOff: 'Off: unused vertices and flat triangles stay.',

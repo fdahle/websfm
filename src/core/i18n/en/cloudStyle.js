@@ -3,11 +3,16 @@
 // 3D legend shares.
 export default {
   title: 'Point cloud symbology',
+  titleMesh: 'Mesh symbology',
   count:
     '{mesh, select, yes {{n, plural, one {# vertex} other {# vertices}}} other {{n, plural, one {# point} other {# points}}}}',
   colourBy: 'Colour by',
   textureHint: 'Show the photo texture of this mesh.',
   rgbHint: 'Use the original RGB colours stored in this cloud.',
+  normalHint:
+    'Colours each surface by the way it faces: red along +X, green along +Y, blue along +Z. A flipped or rough patch stands out.',
+  wireframe: 'Show triangles',
+  wireframeHint: 'Draws the edges of every triangle over the mesh, to see its resolution and where it is coarse.',
   colour: 'Colour',
   classes: 'Classes present in this cloud',
   points: 'Points',
@@ -45,6 +50,7 @@ export default {
     texture: 'Texture',
     rgb: 'RGB',
     single: 'Single colour',
+    normal: 'Normal direction',
     elevation: 'Elevation (Z)',
     x: 'X coordinate',
     y: 'Y coordinate',

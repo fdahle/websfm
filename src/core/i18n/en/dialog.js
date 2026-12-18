@@ -148,7 +148,7 @@ export default {
     count: 'Number of points',
     countRange: 'Choose between {min, number} and {max, number} points',
     run: 'Sample',
-    name: '{name} (sampled)',
+    name: 'Point cloud (from {name})',
   },
   mergeClouds: {
     title: 'Merge Clouds',

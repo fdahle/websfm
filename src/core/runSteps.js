@@ -90,12 +90,24 @@ export function matchSteps({ retrieval = false, rescue = false, bridge = false, 
   ]
 }
 
-/** @type {RunStep[]} */
-export const MESH_STEPS = [
-  { id: 'prepare', label: step('prepare') },
-  { id: 'tiles', label: step('tiles') },
-  { id: 'join', label: step('join') },
-]
+/**
+ * Build Mesh: the surface, in one piece or in tiles (prepared, meshed, joined), then the
+ * texture when the run bakes one. A run of one step lists none. A mesh the run planned
+ * in tiles but made in one piece reports no tile: the list shows those steps skipped.
+ */
+export function meshSteps({ tiled = false, textured = false } = {}) {
+  const steps = [
+    ...(tiled
+      ? [
+          { id: 'prepare', label: step('prepare') },
+          { id: 'tiles', label: step('tiles') },
+          { id: 'join', label: step('join') },
+        ]
+      : [{ id: 'surface', label: step('surface') }]),
+    ...(textured ? [{ id: 'texture', label: step('texture') }] : []),
+  ]
+  return steps.length > 1 ? steps : []
+}
 
 /**
  * Each step's state for the list: 'done' before the current one, 'running', 'todo'

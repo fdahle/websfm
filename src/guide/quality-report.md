@@ -34,7 +34,12 @@ The coverage map of an aerial project shows how many photos see each patch of gr
 Metashape's image overlap does. Ground that only two photos see gets a dense cloud with
 one other photo to confirm each depth; ground that one photo sees gets none. A film block
 flown at 60 % forward overlap is about half two-photo ground. **Tie points** switches to
-where the matches landed, which shows areas where matching found little. When images were
+where the matches landed, which shows areas where matching found little. On an object
+project the map opens **Around the object**: every direction from the point the cameras
+aim at, unrolled like a world map (across is the way round, up from below to above),
+coloured by the tie points' longest tracks, with the cameras as dots. An empty band is a
+side no photo shows well enough to match: photograph it before building the mesh.
+**Top-down** shows the tie points from above. When images were
 added to the model ([Sparse Reconstruction](guide:sparse-reconstruction) ▸ Add to the
 model), each run is listed with the images it added and those it could not place.
 **Try again…** under the last one opens Sparse Reconstruction to add the photos still

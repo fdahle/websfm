@@ -7,8 +7,8 @@ order: 130
 ---
 **Tools ▸ Mesh ▾ ▸ Clean mesh…** repairs a mesh, built or imported, in the order of its
 steps: weld duplicate vertices, remove small pieces, remove long bridging triangles,
-fill holes, drop unused vertices. A new mesh is added; a textured mesh loses its texture
-where holes are filled. Run it before measuring a volume, 3D printing, or when a mesh
+fill holes, drop unused vertices. A new mesh is added. A textured mesh keeps its texture: no
+photo shows a filled hole, so each patch takes a flat colour from the texture around it. Run it before measuring a volume, 3D printing, or when a mesh
 shows floating fragments or webbing across gaps.
 
 ## Smaller than

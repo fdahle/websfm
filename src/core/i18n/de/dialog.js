@@ -147,7 +147,7 @@ export default {
     count: 'Anzahl der Punkte',
     countRange: 'Zwischen {min, number} und {max, number} Punkten wählen',
     run: 'Abtasten',
-    name: '{name} (abgetastet)',
+    name: 'Punktwolke (aus {name})',
   },
   mergeClouds: {
     title: 'Punktwolken zusammenführen',

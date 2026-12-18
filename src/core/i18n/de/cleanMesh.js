@@ -40,9 +40,9 @@ export default {
       'Dreiecke mit einer Kante länger als {factor, number} × die Median-Kante, über Lücken gespannt, werden entfernt.',
     bridgesOff: 'Aus: Lange Brückendreiecke bleiben.',
     holes:
-      'Löcher mit bis zu {n, number} Randkanten werden geschlossen{textured, select, true {; das Ergebnis hat keine Textur, da kein Foto die Flicken zeigt} other {}}.',
+      'Löcher mit bis zu {n, number} Randkanten werden geschlossen{textured, select, true {; jeder Flicken bekommt die Farbe der Textur um ihn herum, da kein Foto ihn zeigt} other {}}.',
     holesAll:
-      'Jede Öffnung wird geschlossen, auch der äußere Rand: Das Ergebnis ist wasserdicht{textured, select, true {; das Ergebnis hat keine Textur, da kein Foto die Flicken zeigt} other {}}.',
+      'Jede Öffnung wird geschlossen, auch der äußere Rand: Das Ergebnis ist wasserdicht{textured, select, true {; jeder Flicken bekommt die Farbe der Textur um ihn herum, da kein Foto ihn zeigt} other {}}.',
     holesOff: 'Aus: Löcher bleiben offen.',
     compact: 'Vertices, die kein Dreieck nutzt, und Dreiecke ohne Fläche werden verworfen.',
     compactOff: 'Aus: Unbenutzte Vertices und flache Dreiecke bleiben.',

@@ -203,6 +203,8 @@ export default {
     prepare: 'Preparing the points',
     tiles: 'Meshing the tiles',
     join: 'Joining the tiles',
+    surface: 'Building the surface',
+    texture: 'Texturing from the photos',
   },
   // What the count counts.
   unit: {

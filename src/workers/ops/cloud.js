@@ -21,6 +21,8 @@ import { classifyCloudGround } from '../../core/products/groundFilter.js'
 import { frameFromSpec } from '../../core/products/frameSpec.js'
 import { pointView } from '../../core/products/pointView.ts'
 import { msg } from '../../core/i18n/msg.js'
+import { paintCaps } from '../../core/products/texture/carry.js'
+import { TEXTURE_TUNING } from '../../core/tuning.js'
 
 // Cloud- and mesh-editing ops (the Tools tab's Point Cloud ▾ and Mesh ▾ tools, plus
 // the 3D selection). Pure math lives in core/products/*; this file only marshals
@@ -31,6 +33,14 @@ import { msg } from '../../core/i18n/msg.js'
 // and every input is still round-tripped home under `home[]`, keyed by id, for the
 // store to re-attach — the contract `meshify` set. Editing is non-destructive: the
 // source must still be usable afterwards.
+// The tools' names as the ribbon gives them, for the closing log line.
+const MODE_NAMES = {
+  'mesh-clean': 'Clean Mesh',
+  'mesh-crop': 'Crop Mesh',
+  'mesh-decimate': 'Decimate Mesh',
+  'mesh-sample': 'Sample Mesh to Points',
+}
+
 export function makeCloudOps() {
   // Rebuild the home payload + transfer list for the inputs. Called once, at the
   // end, so a throw mid-edit leaves the buffers un-transferred.
@@ -64,6 +74,14 @@ export function makeCloudOps() {
         }
       }),
     )
+  }
+
+  // An RGBA page → its JPEG bytes, at the texture's quality.
+  async function encodePage(p) {
+    const canvas = new OffscreenCanvas(p.width, p.height)
+    canvas.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(p.data, p.width, p.height), 0, 0)
+    const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: TEXTURE_TUNING.jpegQuality })
+    return new Uint8Array(await blob.arrayBuffer())
   }
 
   // One entry per mode: (clouds, settings, log, progress) → { out, extra? }.
@@ -199,7 +217,33 @@ export function makeCloudOps() {
       const { cloud } = sectionCloud(c, { ...s, frame: s.frame ? frameFromSpec(s.frame) : null }, log)
       return { out: cloud }
     },
-    'mesh-clean': ([m], s, log) => ({ out: cleanMesh(m, s, log).mesh }),
+    // A textured mesh keeps its texture: the patches that close holes get a flat colour
+    // each, on one more atlas page (core/products/texture/carry.js paintCaps).
+    'mesh-clean': async ([m], s, log) => {
+      const out = cleanMesh(m, s, log).mesh
+      if (!m.texture || !out.page) return { out }
+      const painted = paintCaps(out, await decodePages(m.texture))
+      if (!painted) return { out }
+      const jpeg = await encodePage(painted.page)
+      const old = m.texture.data
+      const data = new Uint8Array(old.byteLength + jpeg.byteLength)
+      data.set(old)
+      data.set(jpeg, old.byteLength)
+      const page = {
+        width: painted.page.width,
+        height: painted.page.height,
+        offset: old.byteLength,
+        length: jpeg.byteLength,
+        type: 'image/jpeg',
+      }
+      log(
+        `Mesh clean: ${painted.patches.toLocaleString('en')} closed ${painted.patches === 1 ? 'patch takes' : 'patches take'} ` +
+          `the colour of the texture around ${painted.patches === 1 ? 'it' : 'each'}, on one more texture page`,
+        'info',
+        'Products',
+      )
+      return { out: { ...painted.mesh, texture: { data, pages: [...m.texture.pages, page] } } }
+    },
     'mesh-smooth': ([m], s, log) => ({ out: taubinSmooth(m, s, log) }),
     'mesh-crop': ([m], s, log) => ({ out: cropMesh(m, s, log) }),
     'mesh-decimate': ([m], s, log) => {
@@ -248,10 +292,11 @@ export function makeCloudOps() {
       const unit = isMesh ? 'triangles' : 'points'
       const size = isMesh ? out.count : cloudCount(out)
       const before = clouds[0].kind === 'mesh' ? clouds[0].count : clouds.reduce((s, c) => s + cloudCount(c), 0)
-      // A slab of a split run reports through the store, once for the whole run.
-      if (!mode.startsWith('part-'))
+      // A slab of a split run reports through the store, once for the whole run; a
+      // smoothing keeps every triangle, and its own line says how far the surface moved.
+      if (!mode.startsWith('part-') && mode !== 'mesh-smooth')
         log(
-          `${mode[0].toUpperCase()}${mode.slice(1)}: ${size.toLocaleString('en')} ${unit} ` +
+          `${MODE_NAMES[mode] ?? `${mode[0].toUpperCase()}${mode.slice(1)}`}: ${size.toLocaleString('en')} ${unit} ` +
             `from ${before.toLocaleString('en')} in ${((performance.now() - t0) / 1000).toFixed(1)}s`,
           size ? 'info' : 'warn',
           'Products',

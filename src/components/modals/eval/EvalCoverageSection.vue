@@ -6,12 +6,16 @@ import { useProjectsStore } from '../../../stores/useProjectsStore.js'
 import { useQualityReport } from '../../../composables/useQualityReport.js'
 import { t } from '../../../composables/useI18n.js'
 import SegmentedControl from '../ui/SegmentedControl.vue'
-// Quality Report ▸ Coverage: a top-down map of the model. On an aerial project it opens
-// on the photo overlap (core/eval/coverage.js overlapGrid: how many photos see each patch
-// of ground), the map that shows where the dense cloud will be thin; the tie-point map
-// (coverageGrid: cells coloured by their longest track) is the other view, and the only
-// one for an object capture, where "ground" has no meaning. The model is oriented Z-up
-// for aerial projects at reconstruct time, so point (x, y) is the top-down plane.
+import { aroundGrid } from '../../../core/eval/coverage.js'
+import { normalizeOrientation } from '../../../core/products/orientation.js'
+// Quality Report ▸ Coverage: a map of the model. On an aerial project it opens on the
+// photo overlap (core/eval/coverage.js overlapGrid: how many photos see each patch of
+// ground), the map that shows where the dense cloud will be thin; the top-down tie-point
+// map (coverageGrid: cells coloured by their longest track) is the other view. An object
+// capture, where "ground" has no meaning, opens on the map around the object (aroundGrid:
+// every direction from its centre, unrolled, coloured the same way), with the top-down
+// map as the other view. The model is oriented Z-up for aerial projects at reconstruct
+// time, so point (x, y) is the top-down plane.
 const recon = useReconstructionStore()
 const { currentSceneType } = storeToRefs(useProjectsStore())
 const canvas = ref(null)
@@ -20,12 +24,31 @@ const points = computed(() => recon.mainSparseCloud?.points ?? [])
 // The model's memoised grids (core/eval/sparseStats.js), shared with the rest of the hub.
 const { coverage: tieGrid, overlap } = useQualityReport()
 const aerial = computed(() => currentSceneType.value !== 'object')
-const mode = ref(aerial.value ? 'photos' : 'ties')
-const modes = computed(() => [
-  { id: 'photos', label: t('quality.coverage.modePhotos') },
-  { id: 'ties', label: t('quality.coverage.modeTiePoints') },
-])
+const mode = ref(aerial.value ? 'photos' : 'around')
+const modes = computed(() =>
+  aerial.value
+    ? [
+        { id: 'photos', label: t('quality.coverage.modePhotos') },
+        { id: 'ties', label: t('quality.coverage.modeTiePoints') },
+      ]
+    : [
+        { id: 'around', label: t('quality.coverage.modeAround') },
+        { id: 'ties', label: t('quality.coverage.modeTopDown') },
+      ],
+)
 const showPhotos = computed(() => aerial.value && mode.value === 'photos')
+const showAround = computed(() => !aerial.value && mode.value === 'around')
+// Up as the 3D view has it: the orientation the user set, else the cameras'.
+const around = computed(() =>
+  showAround.value
+    ? aroundGrid(points.value, [...(recon.mainSparseCloud?.cameras?.values() ?? [])], {
+        up: recon.orientationState?.active ? normalizeOrientation(recon.orientation).up : null,
+      })
+    : null,
+)
+const sideShares = computed(() =>
+  around.value?.cols ? { seen: around.value.sides.seen, good: around.value.sides.good } : null,
+)
 
 // Photos per cell → colour: 1 red (nothing to confirm a depth), 2 amber (one other
 // photo), 3 and more greens deepening to 5+.
@@ -59,11 +82,12 @@ const shares = computed(() => {
 function draw() {
   const cv = canvas.value
   if (!cv) return
-  const g = showPhotos.value ? overlap.value : tieGrid.value
+  const g = showPhotos.value ? overlap.value : showAround.value ? around.value : tieGrid.value
   const colourAt = showPhotos.value
     ? (idx) => photoColour(g.views[idx])
     : (idx) => tieColour(g.maxViews[idx], g.count[idx])
   const W = wrap.value?.clientWidth || 600
+  // The map around an object is two cells across for one up (360° by 180°).
   const aspect = g.rows && g.cols ? g.rows / g.cols : 0.6
   const H = Math.max(180, Math.min(460, Math.round(W * aspect)))
   const dpr = window.devicePixelRatio || 1
@@ -90,23 +114,33 @@ function draw() {
       ctx.fillRect(toX(c), toY(r), Math.ceil(s), Math.ceil(s))
     }
   }
-  // Camera centres → grid space → canvas.
+  // Around an object: the horizon, dashed.
+  if (showAround.value) {
+    ctx.strokeStyle = 'rgba(160, 160, 160, 0.6)'
+    ctx.setLineDash([4, 4])
+    ctx.beginPath()
+    ctx.moveTo(toX(0), offY + (g.rows / 2) * s)
+    ctx.lineTo(toX(g.cols), offY + (g.rows / 2) * s)
+    ctx.stroke()
+    ctx.setLineDash([])
+  }
+  // Camera centres → grid space → canvas (a position in cells, not a cell's corner).
   ctx.fillStyle = '#4fc3f7'
   const cs = g.cellSize || 1
   for (const cam of g.cams) {
     ctx.beginPath()
-    ctx.arc(toX((cam.x - g.minX) / cs), toY((cam.y - g.minY) / cs), 2.5, 0, Math.PI * 2)
+    ctx.arc(toX((cam.x - g.minX) / cs), offY + (g.rows - (cam.y - g.minY) / cs) * s, 2.5, 0, Math.PI * 2)
     ctx.fill()
   }
 }
 onMounted(() => nextTick(draw))
-watch([tieGrid, overlap, showPhotos], () => nextTick(draw))
+watch([tieGrid, overlap, around, showPhotos], () => nextTick(draw))
 </script>
 
 <template>
   <div v-if="!points.length" class="eval-loading">{{ t('quality.coverage.noSparse') }}</div>
   <template v-else>
-    <div v-if="aerial" class="cov-mode" :title="t('quality.coverage.modeTip')">
+    <div class="cov-mode" :title="aerial ? t('quality.coverage.modeTip') : t('quality.coverage.modeTipObject')">
       <SegmentedControl v-model="mode" :options="modes" />
     </div>
     <div ref="wrap" class="cov-wrap">
@@ -117,7 +151,16 @@ watch([tieGrid, overlap, showPhotos], () => nextTick(draw))
       <span class="lg"><i class="dot"></i>{{ t('quality.coverage.camera') }}</span>
     </div>
     <p v-if="shares" class="eval-note">{{ t('quality.coverage.twoPhotoShare', shares) }}</p>
-    <p class="eval-note">{{ showPhotos ? t('quality.coverage.notePhotos') : t('quality.coverage.noteTiePoints') }}</p>
+    <p v-if="showAround && sideShares" class="eval-note">{{ t('quality.coverage.aroundShare', sideShares) }}</p>
+    <p class="eval-note">
+      {{
+        showPhotos
+          ? t('quality.coverage.notePhotos')
+          : showAround
+            ? t('quality.coverage.noteAround')
+            : t('quality.coverage.noteTiePoints')
+      }}
+    </p>
   </template>
 </template>
 

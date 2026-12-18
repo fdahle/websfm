@@ -202,6 +202,14 @@ export default {
     modePhotos: 'Fotos',
     modeTiePoints: 'Verknüpfungspunkte',
     modeTip: 'Fotos: wie viele Fotos jede Stelle des Geländes sehen. Verknüpfungspunkte: wo die Matches liegen.',
+    modeAround: 'Rund um das Objekt',
+    modeTopDown: 'Von oben',
+    modeTipObject:
+      'Rund um das Objekt: jede Seite, von seiner Mitte aus gesehen. Von oben: die Verknüpfungspunkte von oben.',
+    aroundShare:
+      'Verknüpfungspunkte decken {seen, number, ::percent} der Richtungen um das Objekt ab; in {good, number, ::percent} ist einer in drei oder mehr Fotos zu sehen.',
+    noteAround:
+      'Jede Richtung von der Mitte des Objekts aus, abgerollt: quer ist der Weg rundherum (die Kameras in der Mitte), hoch ist von unten nach oben, die gestrichelte Linie auf Höhe der Mitte. Jede Zelle ist nach der längsten Spur ihrer Verknüpfungspunkte gefärbt; ein leeres Band ist eine Seite, die kein Foto gut genug für das Matching zeigt, Rot und Gelb sind Seiten, die nur ein oder zwei Fotos teilen. Boden oder ein Sockel unter dem Objekt füllt die untere Hälfte.',
     photos: '{n, plural, one {# Foto} other {# Fotos}}',
     photosPlus: '{n, number}+ Fotos',
     views: '{n, plural, one {# Ansicht} other {# Ansichten}}',

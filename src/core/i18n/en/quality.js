@@ -215,6 +215,13 @@ export default {
     modePhotos: 'Photos',
     modeTiePoints: 'Tie points',
     modeTip: 'Photos: how many photos see each patch of ground. Tie points: where the matches landed.',
+    modeAround: 'Around the object',
+    modeTopDown: 'Top-down',
+    modeTipObject: 'Around the object: every side of it, seen from its centre. Top-down: the tie points from above.',
+    aroundShare:
+      'Tie points cover {seen, number, ::percent} of the directions around the object; {good, number, ::percent} have one seen in three or more photos.',
+    noteAround:
+      'Every direction from the centre of the object, unrolled: across is the way round (the cameras in the middle), up is from below to above, the dashed line level with the centre. Each cell is coloured by the longest track of the tie points in it; an empty band is a side no photo shows well enough to match, red and amber are sides only one or two photos share. Ground or a base under the object fills the lower half.',
     photos: '{n, plural, one {# photo} other {# photos}}',
     photosPlus: '{n, number}+ photos',
     views: '{n, plural, one {# view} other {# views}}',

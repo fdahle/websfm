@@ -18,7 +18,10 @@ coordinates. While it is in front, the ribbon's **View** tab adds two groups for
   at the same distance.
 
 To bring one cloud or mesh into view, right-click it in the sidebar and choose
-**Zoom to**.
+**Zoom to**. **Symbology…** in the same menu sets how it is coloured: its texture or
+RGB, one colour, its height or another field, or **Normal direction**, which shows which
+way each surface faces and makes a flipped or rough patch stand out. For a mesh, **Show
+triangles** draws the edges of its triangles, to see its resolution.
 
 ## Camera and scene
 - **Top**, **Bottom**, **Left**, **Right**, **Front** and **Back** look at the whole

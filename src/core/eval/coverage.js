@@ -8,6 +8,7 @@
 // typed-array grid out — the section paints it to a canvas.
 
 import { fillArray } from '../bigArray.js'
+import { cameraCenter, estimateUpFromCameras } from '../sfm/geometry.js'
 
 // points: SparsePoints (x, y are the planar coords; viewCount the views). cams: [{ x, y }] camera centres (same frame). opts:
 //   { targetCells = 60 } — approx number of cells along the longer axis.
@@ -282,4 +283,165 @@ export function overlapGrid(points, cameras, opts = {}) {
     shares: { one: share(one), two: share(two), threePlus: share(seen - one - two) },
     cams: centres,
   }
+}
+
+// Coverage around an object (Quality Report ▸ Coverage, object projects), where a
+// top-down map shows nothing of the sides: every direction seen from the object's centre,
+// unrolled as a map (across: the way round, the cameras' mean direction in the middle;
+// up: from straight below to straight above, the model's up from the cameras). The centre
+// is where the cameras aim (aimPoint), else the tie points' median. Each tie point falls
+// in the cell of its direction from the centre, which keeps its longest track,
+// as coverageGrid does; each camera is placed at its own direction. A side no photo shows
+// stays empty, one only two photos share is amber.
+//
+// points: SparsePoints. cameras: [{ R, t }]. up: the model's up ([x, y, z]), else the
+// cameras' (estimateUpFromCameras). opts: { cols = 72, rows = 36 } (5° cells).
+// → the shape coverageGrid returns, in cell units (cellSize 1, minX = minY = 0; row 0 is
+//   straight below), plus `centre`, `up` and `sides`: { seen, good } the shares of the
+//   directions (by solid angle) with a tie point, and with one seen in 3 or more photos.
+export function aroundGrid(points, cameras, { up = null, cols = 72, rows = 36 } = {}) {
+  const n = points?.length ?? 0
+  const cams = (cameras ?? []).filter((c) => c?.R && c?.t)
+  const N = cols * rows
+  const empty = {
+    cols: 0,
+    rows: 0,
+    cellSize: 1,
+    minX: 0,
+    minY: 0,
+    count: new Uint32Array(0),
+    maxViews: new Uint16Array(0),
+    maxCount: 0,
+    cams: [],
+    centre: null,
+    up: null,
+    sides: { seen: 0, good: 0 },
+  }
+  const u = unit3(up ?? estimateUpFromCameras(cams))
+  if (!n || !u) return empty
+  const centres = cams.map(cameraCenter).filter(Boolean)
+  const centre = aimPoint(cams, centres, points) ?? medianPoint(points)
+  // The way round starts opposite the cameras' mean direction, so they sit in the middle.
+  let mx = 0,
+    my = 0,
+    mz = 0
+  for (const c of centres) {
+    mx += c[0] - centre[0]
+    my += c[1] - centre[1]
+    mz += c[2] - centre[2]
+  }
+  const along = (v) => v[0] * u[0] + v[1] * u[1] + v[2] * u[2]
+  const flat = (v) => {
+    const k = along(v)
+    return [v[0] - k * u[0], v[1] - k * u[1], v[2] - k * u[2]]
+  }
+  let e1 = unit3(flat([mx, my, mz]))
+  if (!e1) e1 = unit3(flat(Math.abs(u[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]))
+  const e2 = [u[1] * e1[2] - u[2] * e1[1], u[2] * e1[0] - u[0] * e1[2], u[0] * e1[1] - u[1] * e1[0]]
+  // Direction → (column, row) in cell units: azimuth 0 (the cameras) at the middle.
+  const cell = (dx, dy, dz) => {
+    const r = Math.hypot(dx, dy, dz)
+    if (!(r > 0)) return null
+    const a = Math.atan2(dx * e2[0] + dy * e2[1] + dz * e2[2], dx * e1[0] + dy * e1[1] + dz * e1[2])
+    const el = Math.asin(Math.max(-1, Math.min(1, (dx * u[0] + dy * u[1] + dz * u[2]) / r)))
+    return [((a / Math.PI + 1) / 2) * cols, (el / Math.PI + 0.5) * rows]
+  }
+  const count = new Uint32Array(N)
+  const maxViews = new Uint16Array(N)
+  let maxCount = 0
+  for (let i = 0; i < n; i++) {
+    const p = cell(points.x(i) - centre[0], points.y(i) - centre[1], points.z(i) - centre[2])
+    if (!p) continue
+    const k = Math.min(rows - 1, Math.floor(p[1])) * cols + Math.min(cols - 1, Math.floor(p[0]))
+    if (++count[k] > maxCount) maxCount = count[k]
+    const v = points.viewCount(i)
+    if (v > maxViews[k]) maxViews[k] = v
+  }
+  // Shares of the whole sphere: a row's cells weigh by the solid angle of its band.
+  let seen = 0,
+    good = 0
+  for (let r = 0; r < rows; r++) {
+    const w = (Math.sin(((r + 1) / rows - 0.5) * Math.PI) - Math.sin((r / rows - 0.5) * Math.PI)) / (2 * cols)
+    for (let c = 0; c < cols; c++) {
+      const k = r * cols + c
+      if (count[k]) seen += w
+      if (maxViews[k] >= 3) good += w
+    }
+  }
+  return {
+    cols,
+    rows,
+    cellSize: 1,
+    minX: 0,
+    minY: 0,
+    count,
+    maxViews,
+    maxCount,
+    cams: centres
+      .map((c) => cell(c[0] - centre[0], c[1] - centre[1], c[2] - centre[2]))
+      .filter(Boolean)
+      .map(([x, y]) => ({ x, y })),
+    centre,
+    up: u,
+    sides: { seen, good },
+  }
+}
+
+// The tie points' median on each axis (stray points do not move it).
+function medianPoint(points) {
+  const n = points.length
+  const med = (get) => {
+    const a = new Float64Array(n)
+    for (let i = 0; i < n; i++) a[i] = get(i)
+    return a.sort()[n >> 1]
+  }
+  return [med((i) => points.x(i)), med((i) => points.y(i)), med((i) => points.z(i))]
+}
+
+// Where the cameras aim: the point nearest to every optical axis (least squares). An
+// object capture looks at its object, so this is its centre even when one side has no
+// tie points, where their median would slide towards the side that has them. null when
+// the axes do not converge (parallel, or the point lies outside the tie points' extent).
+function aimPoint(cams, centres, points) {
+  if (cams.length < 2 || centres.length !== cams.length) return null
+  const A = [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    b = [0, 0, 0]
+  cams.forEach((cam, k) => {
+    const d = cam.R[2],
+      c = centres[k]
+    for (let i = 0; i < 3; i++)
+      for (let j = 0; j < 3; j++) {
+        const m = (i === j ? 1 : 0) - d[i] * d[j]
+        A[3 * i + j] += m
+        b[i] += m * c[j]
+      }
+  })
+  const det = (M) =>
+    M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[8] - M[5] * M[6]) + M[2] * (M[3] * M[7] - M[4] * M[6])
+  const D = det(A)
+  // Axes within a few degrees of parallel leave the system near singular.
+  if (!(Math.abs(D) > 1e-3 * cams.length ** 3)) return null
+  const p = [0, 1, 2].map((col) => det(A.map((v, i) => (i % 3 === col ? b[(i / 3) | 0] : v))) / D)
+  // Inside the tie points' extent (1st–99th percentile per axis, grown by half).
+  const n = points.length
+  for (const [axis, get] of [
+    [0, (i) => points.x(i)],
+    [1, (i) => points.y(i)],
+    [2, (i) => points.z(i)],
+  ]) {
+    const a = new Float64Array(n)
+    for (let i = 0; i < n; i++) a[i] = get(i)
+    a.sort()
+    const lo = a[Math.floor(0.01 * (n - 1))],
+      hi = a[Math.ceil(0.99 * (n - 1))],
+      pad = 0.5 * (hi - lo)
+    if (!(p[axis] >= lo - pad && p[axis] <= hi + pad)) return null
+  }
+  return p
+}
+
+function unit3(v) {
+  if (!v) return null
+  const l = Math.hypot(v[0], v[1], v[2])
+  return l > 1e-12 ? [v[0] / l, v[1] / l, v[2] / l] : null
 }
