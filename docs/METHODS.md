@@ -769,7 +769,11 @@ optical axis parallel, a z-stretch of the scene with the focal scaled alike leav
 image point in place: a nadir block fixes its focal only through camera positions, GCPs or
 oblique photos, and its σ then says so. The log gives fx ± σ and what it means for heights
 (`focalSigma.js`: σ_f / f of the distance from the cameras to the ground), the model keeps
-it (`calibration.groups[].focalSigmaPx`) and the Quality Report shows it.
+it (`calibration.groups[].focalSigmaPx`) and the Quality Report shows it. The model also
+keeps every solved term's σ (`calibration.groups[].lensSigma`; a held term has none), and
+Export ▸ Calibration writes them beside the estimated lens as `sigma_*` columns
+(`cameraEstimated.js estimatedCalibration`): only beside a lens the solve moved whole, since
+an older model's radial correction on top of the sensor's lens is a different set of terms.
 
 **The lens is solved, not folded** (`core/sfm/selfCalFold.js`). Ingest keeps every image's
 keypoints and GCP marks as the lens recorded them (`ingest.js recordedByUuid`), and each

@@ -163,6 +163,40 @@ describe('estimatedCalibration', () => {
     // A lens solved to nothing is a pinhole one, whatever the sensor said.
     expect(rows[1]).toMatchObject({ distortionModel: 'pinhole', k1: null, p1: null })
   })
+
+  // The model's groups as withFocalSigma leaves them: a held k3 has no σ.
+  const calibration = {
+    groups: [
+      { sensorId: 's1', focalSigmaPx: 2.5, lensSigma: { fx: 2.5, cx: 0.8, cy: 0.9, k1: 4e-4, k2: 2e-3, p1: 1e-5 } },
+      { imageUuid: 'd' },
+    ],
+  }
+
+  it('writes the σ of each solved term beside the whole lens it belongs to', () => {
+    const solved = { k1: -0.12, k2: 0.03, k3: 0, p1: 0.0021, p2: 0 }
+    const frameModel = () => ({ dist: solved, selfCal: null })
+    const rows = estimatedCalibration({ cameras, images, sensors, frameModel, calibration })
+    expect(rows[0]).toMatchObject({ sigmaFocal: 2.5, sigmaCx: 0.8, sigmaCy: 0.9, sigmaK1: 4e-4, sigmaK2: 2e-3 })
+    expect(rows[0]).toMatchObject({ sigmaP1: 1e-5, sigmaK3: null, sigmaK4: null, sigmaP2: null })
+    // A camera without a group has no σ; per image, each row carries its group's.
+    expect(rows[1]).toMatchObject({ sigmaFocal: null, sigmaK1: null })
+    const perImage = estimatedCalibration({ cameras, images, sensors, frameModel, calibration, perImage: true })
+    expect(perImage.map((r) => r.sigmaFocal)).toEqual([2.5, 2.5, null])
+  })
+
+  it('leaves the lens σ out where the lens written is not the one solved', () => {
+    // An older model: radial terms on top of the sensor's own lens. The focal and
+    // principal point's σ hold; the lens terms' σ belong to the correction, not to k1…
+    const frameModel = () => ({ dist: null, selfCal: { k1: 0.003, k2: -0.001, k3: 0 } })
+    const rows = estimatedCalibration({ cameras, images, sensors, frameModel, calibration })
+    expect(rows[0]).toMatchObject({ sigmaFocal: 2.5, sigmaCx: 0.8, sigmaK1: null, sigmaP1: null })
+    // A model saved before the lens σ were kept has the focal's alone.
+    const old = { groups: [{ sensorId: 's1', focalSigmaPx: 3.1 }] }
+    const before = estimatedCalibration({ cameras, images, sensors, calibration: old })
+    expect(before[0]).toMatchObject({ sigmaFocal: 3.1, sigmaCx: null, sigmaK1: null })
+    // Without the model's calibration, no σ at all.
+    expect(estimatedCalibration({ cameras, images, sensors })[0].sigmaFocal).toBe(null)
+  })
 })
 
 describe('opkAtCameraGrid', () => {

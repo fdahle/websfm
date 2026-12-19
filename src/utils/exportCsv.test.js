@@ -163,4 +163,37 @@ describe('export options', () => {
     const { sensors } = buildSensors(rows, mapping)
     expect(sensors[0]).toMatchObject({ focal: 3005.5, cx: 2001, cy: 1499, k1: -0.1 })
   })
+
+  it("writes the estimated lens's σ in their own columns, which the import does not read as the lens", () => {
+    const row = (label, extra) => ({
+      label,
+      width: 4000,
+      height: 3000,
+      focal: 3005.5,
+      focalUnit: 'px',
+      cx: 2001,
+      cy: 1499,
+      distortionModel: 'brown',
+      k1: -0.1,
+      k2: 0.02,
+      source: 'estimated',
+      cameras: 10,
+      ...extra,
+    })
+    const csv = buildSensorsCsv([
+      row('Body', { sigmaFocal: 2.5, sigmaCx: 0.8, sigmaCy: 0.9, sigmaK1: 4e-4, sigmaK2: 2e-3 }),
+      row('Other', { sigmaFocal: 1.5 }),
+    ])
+    const [header, ...rows] = parseRows(csv, sniffDelimiter(csv))
+    // Only the terms some row has a σ for get a column.
+    expect(header.slice(-5)).toEqual(['sigma_focal', 'sigma_cx', 'sigma_cy', 'sigma_k1', 'sigma_k2'])
+    expect(rows[0].slice(-5).map(Number)).toEqual([2.5, 0.8, 0.9, 4e-4, 2e-3])
+    expect(rows[1].slice(-4)).toEqual(['', '', '', ''])
+    const mapping = guessMapping(header, header.length, true)
+    for (const role of ['focal', 'cx', 'cy', 'k1', 'k2']) expect(header[mapping[role]]).toBe(role)
+    const { sensors } = buildSensors(rows, mapping)
+    expect(sensors[0]).toMatchObject({ focal: 3005.5, cx: 2001, k1: -0.1, k2: 0.02 })
+    // An entered calibration has no σ columns.
+    expect(buildSensorsCsv([{ ...row('Body', { sigmaFocal: 2.5 }), source: 'entered' }])).not.toContain('sigma_')
+  })
 })

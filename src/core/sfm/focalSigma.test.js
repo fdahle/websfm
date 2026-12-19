@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOCAL_UNFIXED_SHARE, focalSigmaNote, focalSigmaShare } from './focalSigma.js'
+import { FOCAL_UNFIXED_SHARE, focalSigmaNote, focalSigmaShare, solvedLensSigma } from './focalSigma.js'
 
 describe('focalSigmaNote', () => {
   it('turns σ into the share of the camera-to-ground distance heights can move', () => {
@@ -24,5 +24,14 @@ describe('focalSigmaNote', () => {
     expect(focalSigmaNote(1000, NaN)).toBe('')
     expect(focalSigmaNote(1000, 0)).toBe('')
     expect(focalSigmaNote(0, 3)).toBe('')
+  })
+})
+
+describe('solvedLensSigma', () => {
+  it('keeps the solved terms, not a held one (NaN), a zero or the correlations', () => {
+    const row = { fx: 2.5, cx: 0.8, cy: NaN, k1: 4e-4, k2: 0, p1: 1e-5, correlations: [['fx', 'k1', 0.7]] }
+    expect(solvedLensSigma(row)).toEqual({ fx: 2.5, cx: 0.8, k1: 4e-4, p1: 1e-5 })
+    expect(solvedLensSigma({ fx: NaN })).toBe(null)
+    expect(solvedLensSigma(null)).toBe(null)
   })
 })

@@ -31,3 +31,10 @@ The lens columns hold the lens the model was solved with: the group's own, or th
 WebSfM may instead have radial terms fitted *on top* of the group's own lens; they are
 written apart, as `selfcal_k1` to `selfcal_k3`, and cannot be added to its k1 to k3. The import leaves these columns alone, so the file brings back
 the focal length, principal point and the group's own lens model.
+
+Each camera group's row also gives the [standard deviation](help:a-posteriori-precision)
+of every term bundle adjustment solved, as `sigma_focal`, `sigma_cx` and `sigma_cy` in
+pixels and `sigma_k1`, `sigma_p1` … for the lens: how firmly the photos fix each value.
+A term held fixed has none. A large `sigma_focal` beside a flat block flown at one height
+says the focal length, and the heights with it, are not fixed by these photos. The import
+leaves these columns alone too.

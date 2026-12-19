@@ -83,6 +83,10 @@ export function buildSensorsCsv(sensors, { delimiter = ',' } = {}) {
   const perImage = sensors.some((s) => s.image != null)
   const estimated = sensors.some((s) => s.source === 'estimated')
   const extra = estimated ? ['focal_y', 'cameras', 'selfcal_k1', 'selfcal_k2', 'selfcal_k3'] : []
+  // The estimated calibration's standard deviations (cameraEstimated.js
+  // estimatedCalibration), a column for each term some row has one for. The import
+  // leaves them alone.
+  const sigmas = estimated ? SIGMA_COLUMNS.filter(([, key]) => sensors.some((s) => s[key] != null)) : []
   const rows = sensors.map((s) => [
     ...(perImage ? [s.image] : []),
     s.label,
@@ -104,9 +108,17 @@ export function buildSensorsCsv(sensors, { delimiter = ',' } = {}) {
     s.pixelSize,
     s.source,
     ...(estimated ? [s.focalY, s.cameras, s.selfcalK1, s.selfcalK2, s.selfcalK3] : []),
+    ...sigmas.map(([, key]) => s[key]),
   ])
-  return toCsv([...(perImage ? ['image'] : []), ...header, ...extra], rows, delimiter)
+  return toCsv([...(perImage ? ['image'] : []), ...header, ...extra, ...sigmas.map(([col]) => col)], rows, delimiter)
 }
+
+const SIGMA_COLUMNS = [
+  ['sigma_focal', 'sigmaFocal'],
+  ['sigma_cx', 'sigmaCx'],
+  ['sigma_cy', 'sigmaCy'],
+  ...['k1', 'k2', 'k3', 'k4', 'p1', 'p2'].map((k) => [`sigma_${k}`, `sigma${k.toUpperCase()}`]),
+]
 
 // Image fiducials: one row per (image, mark) in scan pixels, readable back by
 // core/io/fiducialObs.js: the image's slot detections.

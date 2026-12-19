@@ -1744,6 +1744,10 @@ describe('reconstruct — self-calibration propagation and bookkeeping', () => {
       const [rec] = out.summary.intrinsics
       expect(rec.fxFinal).toBeCloseTo(out.cameras[0].K.fx, 3)
       expect(Math.abs(rec.fxFinal - sc.truth.Ktrue.fx) / sc.truth.Ktrue.fx).toBeLessThan(0.02)
+      // Each solved term's σ is kept, and only those: the focal's is the run's focal σ,
+      // the principal point has one only when it was solved, the held lens none.
+      expect(rec.lensSigma.fx).toBe(rec.fxSigma)
+      expect(Object.keys(rec.lensSigma).sort()).toEqual(mode.includes('cxcy') ? ['cx', 'cy', 'fx'] : ['fx'])
     }, 120_000)
   }
 

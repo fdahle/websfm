@@ -35,3 +35,18 @@ export function focalSigmaNote(fx, sigmaPx) {
     `± ${focalSigmaPct(share)} % of the distance from the cameras to the ground`
   )
 }
+
+/**
+ * The σ of each solved lens term from the solver's per-group row (reconstruction.js
+ * bundleAdjust ▸ lensSigma: { fx, cx, cy, k1…k4, p1, p2, correlations }): only the terms
+ * with a positive finite σ (a held term has none), fx, cx and cy in pixels. Null when
+ * no term is left.
+ */
+export function solvedLensSigma(row) {
+  const out = {}
+  for (const k of ['fx', 'cx', 'cy', 'k1', 'k2', 'k3', 'k4', 'p1', 'p2']) {
+    const v = row?.[k]
+    if (Number.isFinite(v) && v > 0) out[k] = v
+  }
+  return Object.keys(out).length ? out : null
+}

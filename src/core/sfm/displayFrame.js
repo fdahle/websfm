@@ -314,7 +314,8 @@ export function calibrationSnapshot({ resolve, images = [], source = 'run' }) {
 }
 
 /**
- * The calibration with each sensor group's solved focal σ (`focalSigmaPx`, pixels) and the
+ * The calibration with each sensor group's solved focal σ (`focalSigmaPx`, pixels), every
+ * solved term's σ (`lensSigma`, { fx, cx, cy, k1, … }, fx, cx and cy in pixels) and the
  * correlations of its solved lens terms (`lensCorrelations`, [[a, b, r], …]) from the run
  * that solved it (`summary.intrinsics[]`, bundle.rs ▸ lens σ). Groups the run has no σ for
  * are left as they are. Mutates and returns `calibration`.
@@ -327,6 +328,7 @@ export function withFocalSigma(calibration, summary) {
     const r = g.sensorId != null ? bySensor.get(g.sensorId) : null
     if (!r) continue
     g.focalSigmaPx = r.fxSigma
+    if (r.lensSigma) g.lensSigma = { ...r.lensSigma }
     if (r.lensCorrelations?.length) g.lensCorrelations = r.lensCorrelations.map((c) => [...c])
   }
   return calibration

@@ -254,13 +254,16 @@ describe('withFocalSigma: a model keeps how well its focal was fixed', () => {
     const calibration = { groups: [{ sensorId: 'a' }, { sensorId: 'b' }, { imageUuid: 'u1' }] }
     const summary = {
       intrinsics: [
-        { sensorId: 'a', fxSigma: 3.2 },
+        { sensorId: 'a', fxSigma: 3.2, lensSigma: { fx: 3.2, k1: 5e-4 } },
         { sensorId: 'b', fxSigma: null },
         { sensorId: null, fxSigma: 9 },
       ],
     }
     withFocalSigma(calibration, summary)
     expect(calibration.groups[0].focalSigmaPx).toBe(3.2)
+    expect(calibration.groups[0].lensSigma).toEqual({ fx: 3.2, k1: 5e-4 })
+    expect(calibration.groups[0].lensSigma).not.toBe(summary.intrinsics[0].lensSigma)
+    expect('lensSigma' in calibration.groups[1]).toBe(false)
     expect('focalSigmaPx' in calibration.groups[1]).toBe(false)
     expect('focalSigmaPx' in calibration.groups[2]).toBe(false)
     expect(withFocalSigma(null, summary)).toBe(null)

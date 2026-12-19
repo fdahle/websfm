@@ -123,6 +123,7 @@ export function createTabularExports({
               sensors: sensors.value,
             }),
             perImage: source === 'estimatedPerImage',
+            calibration: sparseCloud()?.calibration ? toRaw(sparseCloud().calibration) : null,
           })
     if (!rows.length) {
       log(`No ${source === 'entered' ? 'camera groups' : 'registered cameras'}`, 'warn', 'Export')

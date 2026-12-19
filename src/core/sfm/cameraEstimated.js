@@ -118,8 +118,26 @@ function gridEnu({ lon, lat, gamma }) {
 // `frameModel`, over the model's own calibration): the whole solved lens, or — for a
 // model solved before the lens was solved whole — the group's own model with the radial
 // terms self-calibration fitted on top of it as selfcalK1…selfcalK3.
-export function estimatedCalibration({ cameras, images, sensors = [], frameModel = null, perImage = false }) {
+//
+// With the model's `calibration` (its groups carry the solved σ, displayFrame.js
+// withFocalSigma), each camera group's row also has the standard deviations of what it
+// writes: sigmaFocal, sigmaCx, sigmaCy in pixels, and sigmaK1… of the lens terms when the
+// lens written is the one the σ belong to (solved whole, or the fisheye terms). A term
+// held in the solve, a camera without a group and an older model have none.
+export function estimatedCalibration({
+  cameras,
+  images,
+  sensors = [],
+  frameModel = null,
+  perImage = false,
+  calibration = null,
+}) {
   const sensorById = new Map(sensors.map((s) => [s.id, s]))
+  const sigmaBySensor = new Map(
+    (calibration?.groups ?? [])
+      .filter((g) => g.sensorId != null && (g.lensSigma || g.focalSigmaPx > 0))
+      .map((g) => [g.sensorId, { fx: g.focalSigmaPx, ...g.lensSigma }]),
+  )
   const groups = new Map()
   for (const img of images) {
     const K = estimatedIntrinsics(cameras?.get(img.uuid))
@@ -146,6 +164,11 @@ export function estimatedCalibration({ cameras, images, sensors = [], frameModel
             ...Object.fromEntries(DISTORTION_COEFFS.map((k) => [k, fm.dist?.[k] || null])),
           }
         : Object.fromEntries(['distortionModel', ...DISTORTION_COEFFS].map((k) => [k, sensor?.[k] ?? null]))
+    const sigma = img.sensorId != null ? (sigmaBySensor.get(img.sensorId) ?? null) : null
+    // The lens terms' σ belong to the lens the solve moved: not to a sensor's own lens
+    // with an older model's radial correction on top.
+    const lensSigma = sigma && (fisheye || whole) ? sigma : null
+    const sd = (s, k) => (s?.[k] > 0 ? s[k] : null)
     return {
       ...(perImage ? { image: img.name } : {}),
       label: sensor?.label ?? img.name,
@@ -163,6 +186,13 @@ export function estimatedCalibration({ cameras, images, sensors = [], frameModel
       selfcalK1: fm?.selfCal?.k1 ?? null,
       selfcalK2: fm?.selfCal?.k2 ?? null,
       selfcalK3: fm?.selfCal?.k3 ?? null,
+      sigmaFocal: sd(sigma, 'fx'),
+      sigmaCx: sd(sigma, 'cx'),
+      sigmaCy: sd(sigma, 'cy'),
+      ...Object.fromEntries(SIGMA_LENS_TERMS.map((k) => [`sigma${k.toUpperCase()}`, sd(lensSigma, k)])),
     }
   })
 }
+
+// The lens terms bundle adjustment reports a σ for (reconstruction.js LENS_SIGMA_KEYS).
+const SIGMA_LENS_TERMS = ['k1', 'k2', 'k3', 'k4', 'p1', 'p2']

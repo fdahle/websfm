@@ -23,7 +23,7 @@
 import { bundleAdjust } from './reconstruction.js'
 import { selfCalHolds, holdTermNames } from './selfCalHolds.js'
 import { validateSelfCalUpdate } from './selfCalGuard.js'
-import { focalSigmaNote } from './focalSigma.js'
+import { focalSigmaNote, solvedLensSigma } from './focalSigma.js'
 import { distortPixel } from './distortion.js'
 import {
   buildCameraPriorConstraints as buildSurveyPriorConstraints,
@@ -980,6 +980,9 @@ export function createBundleSession(ctx) {
           const rec = intrinsicsRecord.get(imageByUuid(uuidList[ci])?.sensorId ?? `image:${uuidList[ci]}`)
           if (rec) {
             rec.fxSigma = sigma > 0 ? sigma : null
+            // Every solved term's σ, { fx, cx, cy, k1, … } (px for fx, cx, cy; a held
+            // term has none): Export ▸ Calibration writes them beside the lens.
+            rec.lensSigma = sigma > 0 ? solvedLensSigma(result.lensSigma[ci]) : null
             // The correlations of the solved lens terms, [[a, b, r], …] (bundle.rs ▸ lens σ).
             const corr = result.lensSigma?.[ci]?.correlations
             rec.lensCorrelations = sigma > 0 && corr?.length ? corr : null
