@@ -3122,6 +3122,10 @@ window.bench = {
       timings: s?.timings ?? null,
       // Photos registered near the correspondence floor (the regression gate's warning).
       registrationMargin: s?.registrationMargin ?? null,
+      // The held solve's a posteriori precision and control check (core/sfm/controlTest.js
+      // precisionSummary), its per-camera σ left out: σ0 per observation group answers
+      // whether the declared accuracies (marks, GCPs, positions) fit the block.
+      precision: s?.precision ? { ...s.precision, cameras: undefined } : null,
       positionCheck,
       appCameraCheck,
       demCheck: demCheckResult,

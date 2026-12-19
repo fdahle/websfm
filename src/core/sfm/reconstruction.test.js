@@ -1139,11 +1139,65 @@ describe('controlOutliers', () => {
     const prior = (ci, x) => [ci, x, 0, 0, ...W, ...[1, 0, 0, 0, 1, 0, 0, 0, 1], ...Array(9).fill(0)]
     const priorFlat = Float64Array.from([...prior(0, 0.01), ...prior(1, -0.01), ...prior(2, 1)])
     const out = controlOutliers(camFlat, new Float64Array(0), new Float64Array(0), new Float32Array(0), priorFlat)
-    expect(out.delta).toBe(3)
+    expect(out.delta.positions).toBe(3)
+    expect(out.delta.gcps).toBe(Infinity)
     expect(out.priors).toEqual([2])
     expect(
       controlOutliers(camFlat, new Float64Array(0), new Float64Array(0), new Float32Array(0), priorFlat, 0).priors,
     ).toEqual([])
+  })
+
+  it('takes each kind against its own median, as the crate does', async () => {
+    const { controlOutliers } = await import('./reconstruction.js')
+    // Twenty GPS positions at 20 m σ, all 40 m off (2 σ: a datum), and four GCPs at 1 cm σ,
+    // all 10 cm off (10 σ), with one 1 m off: pooled, the positions' median would set
+    // 6 σ and cut every GCP. A tie point held to a DEM (rank one) is a kind of its own.
+    const nCam = 20
+    const camFlat = new Float64Array(12 * nCam)
+    for (let c = 0; c < nCam; c++) camFlat.set([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], 12 * c)
+    const wPos = 1 / 400
+    const prior = (ci) => [
+      ci,
+      0,
+      0,
+      40,
+      wPos,
+      0,
+      0,
+      0,
+      wPos,
+      0,
+      0,
+      0,
+      wPos,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      ...Array(9).fill(0),
+    ]
+    const priorFlat = Float64Array.from(Array.from({ length: nCam }, (_, ci) => prior(ci)).flat())
+    const ptsFlat = new Float64Array(3 * 5)
+    const anchors = [],
+      weights = []
+    const gcpW = [1e4, 0, 0, 0, 1e4, 0, 0, 0, 1e4]
+    ;[0.1, 0.1, -0.1, 1].forEach((z, i) => {
+      anchors.push(i, 0, 0, z)
+      weights.push(...gcpW)
+    })
+    anchors.push(4, 0, 0, 0.5) // the DEM-held tie point, 50 cm off at 1 m σ vertically
+    weights.push(0, 0, 0, 0, 0, 0, 0, 0, 1)
+    const out = controlOutliers(camFlat, ptsFlat, Float64Array.from(anchors), Float32Array.from(weights), priorFlat)
+    expect(out.delta.positions).toBeCloseTo(6, 6)
+    expect(out.delta.gcps).toBeCloseTo(30, 6)
+    expect(out.delta.dem).toBe(3)
+    expect(out.anchors).toEqual([3])
+    expect(out.priors).toEqual([])
   })
 })
 

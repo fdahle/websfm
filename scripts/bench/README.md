@@ -243,7 +243,10 @@ Booleans go in a config file: on the command line `--gpu false` is the string "f
   `{ "pcgRelTol": 1e-10, "pcgMaxIter": 2000, "pcgAcceptPartial": false }` (the exact solve)
   and `{ "pcgPreconditioner": "ic0" }` (block incomplete Cholesky).
   The result JSON carries `baSolver` (solves, CG iterations, fallbacks, BA seconds)
-  and `timings`.
+  and `timings`, and after a solve held to positions, GCPs or a DEM `precision`: the
+  a posteriori precision and control check (`core/sfm/controlTest.js` precisionSummary,
+  without the per-camera list), whose `groups.<kind>.sigma0` says whether a kind of
+  observation (tie points, marks, GCPs, positions) is as accurate as declared.
 - `recon.posePriors: false`: disable every camera pose for that run. That includes the
   EXIF GNSS positions the app imports automatically, which otherwise constrain bundle
   adjustment as camera priors. The recon result's `positionsInSolve` says which positions

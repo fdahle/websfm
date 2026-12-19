@@ -1644,32 +1644,40 @@ export function createBundleSession(ctx) {
 }
 
 // The line for the control a solve weighed less (reconstruction.js controlOutliers):
-// `dw` = { delta, anchors: [anchor index], priors: [camera index] }; the first
-// `demCount` anchors are tie points held to a reference DEM, the rest GCPs. Held tie
-// points alone are the robust loss doing its work (ground that changed since the DEM,
-// vegetation, a DEM error), not a value the user typed: a record at info. A camera
-// position or a GCP is the usual sign of a wrong value: a warning, unless the control check
-// tests them after the solve (`checked`) and warns itself. → { line, level }
+// `dw` = { delta: { gcps, dem, positions }, anchors: [anchor index], priors: [camera
+// index] }, one threshold per kind; the first `demCount` anchors are tie points held to a
+// reference DEM, the rest GCPs. Held tie points alone are the robust loss doing its work
+// (ground that changed since the DEM, vegetation, a DEM error), not a value the user
+// typed: a record at info. A camera position or a GCP is the usual sign of a wrong value:
+// a warning, unless the control check tests them after the solve (`checked`) and warns
+// itself. → { line, level }
 export function controlNote(label, dw, demCount, nameOfCam, { checked = false } = {}) {
   const names = dw.priors.map(nameOfCam)
   const demHeld = dw.anchors.filter((i) => i < demCount).length
   const gcps = dw.anchors.length - demHeld
-  const what = [
-    names.length
-      ? `${pluralize(names.length, 'camera position')} (${names.slice(0, 6).join(', ')}${names.length > 6 ? ', …' : ''})`
-      : '',
-    gcps ? pluralize(gcps, 'GCP') : '',
-    demHeld ? pluralize(demHeld, 'tie point held to the DEM', 'tie points held to the DEM') : '',
-  ]
-    .filter(Boolean)
-    .join(' and ')
+  const parts = [
+    names.length && {
+      text: `${pluralize(names.length, 'camera position')} (${names.slice(0, 6).join(', ')}${names.length > 6 ? ', …' : ''})`,
+      delta: dw.delta.positions,
+    },
+    gcps && { text: pluralize(gcps, 'GCP'), delta: dw.delta.gcps },
+    demHeld && {
+      text: pluralize(demHeld, 'tie point held to the DEM', 'tie points held to the DEM'),
+      delta: dw.delta.dem,
+    },
+  ].filter(Boolean)
+  const what = parts.map((x) => x.text).join(' and ')
+  const past =
+    parts.length === 1
+      ? `their residual is past ${parts[0].delta.toFixed(1)} σ, far beyond the others'`
+      : `their residuals are past ${parts.map((x) => `${x.delta.toFixed(1)} σ`).join(' and ')}, far beyond the others of their kind`
   const demOnly = !names.length && !gcps
   const line =
-    `${capitalize(label)}: ${what} weighed less: their residual is past ${dw.delta.toFixed(1)} σ, far beyond ` +
+    `${capitalize(label)}: ${what} weighed less: ${past}. ` +
     (demOnly
-      ? "the others'. The ground there may differ from the reference DEM (changed since, vegetation, a DEM error)"
+      ? 'The ground there may differ from the reference DEM (changed since, vegetation, a DEM error)'
       : checked
-        ? "the others'. The control check after the solve tests them"
-        : "the others'. Check them for a wrong value (Quality Report ▸ GCP and pose tables)")
+        ? 'The control check after the solve tests them'
+        : 'Check them for a wrong value (Quality Report ▸ GCP and pose tables)')
   return { line, level: demOnly || checked ? 'info' : 'warn' }
 }

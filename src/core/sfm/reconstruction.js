@@ -16,6 +16,7 @@ import { SFM_TUNING } from '../tuning.js'
 import { isKnownAerialFilmWidth, scanWidthPx, usesFormatWidth } from './filmFormat.js'
 import { isFisheyeModel } from './distortion.js'
 import { orientationNumber } from '../io/metadata.js'
+import { eigSym3 } from './rotations.js'
 
 // Re-exported: the known-width list now lives with the sensor table's format helpers.
 export { isKnownAerialFilmWidth }
@@ -1030,22 +1031,31 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
   }
 }
 
-// Which GCP anchors and camera-centre priors start past the control's Huber threshold
-// (bundle/problem.rs control_lengths / control_delta, replicated on the flat inputs the
-// crate gets): → { delta, anchors: [anchor index], priors: [camera index] }.
+// Which anchors and camera-centre priors start past the control's Huber threshold
+// (bundle/problem.rs control_lengths / ControlDelta, replicated on the flat inputs the
+// crate gets). One threshold per kind, each from its own median, as the crate weighs
+// them: GCPs (full-rank anchors), tie points held to a DEM (partial rank) and camera
+// positions; pooled, a hundred loose GPS positions would set the threshold for a few
+// centimetre GCPs. → { delta: { gcps, dem, positions } (Infinity for a kind not there),
+// anchors: [anchor index], priors: [camera index] }.
 export function controlOutliers(camFlat, ptsFlat, anchorFlat, anchorWFlat, priorFlat, factor = 3) {
-  const lengths = [],
-    who = []
+  const kinds = { gcps: [], dem: [], positions: [] }
   const mahal = (d, W) => {
     let s = 0
     for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) s += d[a] * W[3 * a + b] * d[b]
     return Math.sqrt(Math.max(0, s))
   }
+  // Rank 3 as precision_range decides it: every eigenvalue past 1e-6 of the largest.
+  const fullRank = (W) => {
+    const m = [0, 1, 2].map((a) => [0, 1, 2].map((b) => 0.5 * (W[3 * a + b] + W[3 * b + a])))
+    const e = eigSym3(m)
+    return e[0] > 0 && e[2] > 1e-6 * e[0]
+  }
   for (let i = 0; 4 * i < anchorFlat.length; i++) {
     const pi = anchorFlat[4 * i]
+    const W = anchorWFlat.subarray(9 * i, 9 * i + 9)
     const d = [0, 1, 2].map((k) => ptsFlat[3 * pi + k] - anchorFlat[4 * i + 1 + k])
-    lengths.push(mahal(d, anchorWFlat.subarray(9 * i, 9 * i + 9)))
-    who.push(['anchors', i])
+    kinds[fullRank(W) ? 'gcps' : 'dem'].push([mahal(d, W), 'anchors', i])
   }
   for (let i = 0; 31 * i < priorFlat.length; i++) {
     const b = 31 * i,
@@ -1054,16 +1064,18 @@ export function controlOutliers(camFlat, ptsFlat, anchorFlat, anchorWFlat, prior
     const R = (r, k) => camFlat[c + 3 * r + k]
     const C = [0, 1, 2].map((k) => -(R(0, k) * camFlat[c + 9] + R(1, k) * camFlat[c + 10] + R(2, k) * camFlat[c + 11]))
     const d = [0, 1, 2].map((k) => C[k] - priorFlat[b + 1 + k])
-    lengths.push(mahal(d, priorFlat.subarray(b + 4, b + 13)))
-    who.push(['priors', ci])
+    kinds.positions.push([mahal(d, priorFlat.subarray(b + 4, b + 13)), 'priors', ci])
   }
-  const out = { delta: Infinity, anchors: [], priors: [] }
-  if (!(factor > 0) || !lengths.length) return out
-  const sorted = [...lengths].sort((a, b) => a - b)
-  out.delta = Math.max(3, factor * sorted[Math.floor(sorted.length / 2)])
-  lengths.forEach((m, j) => {
-    if (m > out.delta) out[who[j][0]].push(who[j][1])
-  })
+  const out = { delta: { gcps: Infinity, dem: Infinity, positions: Infinity }, anchors: [], priors: [] }
+  if (!(factor > 0)) return out
+  for (const [kind, items] of Object.entries(kinds)) {
+    if (!items.length) continue
+    const sorted = items.map((x) => x[0]).sort((a, b) => a - b)
+    const delta = Math.max(3, factor * sorted[Math.floor(sorted.length / 2)])
+    out.delta[kind] = delta
+    for (const [m, list, idx] of items) if (m > delta) out[list].push(idx)
+  }
+  out.anchors.sort((a, b) => a - b)
   return out
 }
 
