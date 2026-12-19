@@ -287,9 +287,11 @@ function demBounds() {
 const refSampler = shallowRef(null)
 const refError = ref('')
 // The newest choice wins: a sampler that loads after the base or the product changed is
-// dropped (a kind check alone missed a CRS or datum change of the same base).
+// dropped (a kind check alone missed a CRS or datum change of the same base). The extent
+// is watched too: a DEM rebuilt in place over another area needs the terrain under it.
 let refSeq = 0
-watch([baseKind, () => props.product?.crs, () => props.product?.verticalDatum], async ([kind, crs]) => {
+const demBoundsKey = computed(() => demBounds()?.join(',') ?? '')
+watch([baseKind, () => props.product?.crs, () => props.product?.verticalDatum, demBoundsKey], async ([kind, crs]) => {
   const seq = ++refSeq
   const current = () => seq === refSeq
   refSampler.value = null

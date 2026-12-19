@@ -56,6 +56,7 @@ Notable changes to WebSfM. The format follows
 - **Larger depth maps of film scans in the same memory.** Build Depth Maps now plans greyscale scans with the memory they really take, about half of a colour photo's, so a project of large scans gets a larger size before it has to step down. A greyscale scan is read and kept as its one channel, never widened to colour, and matched on its grey value itself.
 
 ### Fixed
+- **Volume against the background terrain after a DEM is rebuilt.** Measure ▸ Volume with the background terrain as its base now reads the terrain again when the DEM it measures is rebuilt over another area, instead of leaving the new part unmeasured.
 - **The log names only the control a solve weighed less.** When ground control and camera GPS positions held one solve, the log could name GCPs as weighed less that the solve had weighed in full. The line now judges each kind of control against its own kind, as the solve does, and gives each kind's threshold.
 - **Mesh area & volume opens at once on a large mesh.** The mesh is measured in the background, so the window no longer freezes while a mesh of millions of triangles is read; the dialog says it is measuring until the figures are in.
 - **Files dropped anywhere are imported.** Photos and data files can now be dropped anywhere in the window, not only on the sidebar, and the drop area says what the drag holds ("Drop 212 photos"). A file dropped outside the sidebar used to be opened by the browser in place of the app.
