@@ -10,6 +10,7 @@ import { settingFields } from './workflow.js'
 
 // The dialog each run block's settings come from (the guide's article is its op).
 const DIALOG = {
+  'mask-rules': 'images/AutoMaskModal',
   'image-quality': 'images/ImageQualityModal',
   'detect-features': 'pipeline/DetectFeaturesModal',
   'match-features': 'pipeline/MatchFeaturesModal',
@@ -32,6 +33,9 @@ const DIALOG = {
 }
 // Settings a run block types that no dialog field shows: the block's own.
 const BLOCK_ONLY = new Set(['texture-mesh.decimateTo'])
+// Settings a dialog shows in other inputs than its own key's, with the binding they carry:
+// Masks types the strip on each of four sides, each bound to the block's one width.
+const DRAWN_AS = { 'mask-rules.border': /v-bind="inputRange\(R\.border\)"/ }
 // Fields the dialog draws in a shared component, with the table's entry it binds.
 const SHARED = { 'gen-dem': ['gsd', 'longSide'], 'gen-ortho': ['gsd', 'longSide'] }
 
@@ -152,6 +156,10 @@ describe('settingRanges: the dialogs bind the table', () => {
       const src = source(rel)
       for (const key of Object.keys(SETTING_RANGES[id])) {
         if (BLOCK_ONLY.has(`${id}.${key}`)) continue
+        if (DRAWN_AS[`${id}.${key}`]) {
+          expect(src, `${id}.${key}`).toMatch(DRAWN_AS[`${id}.${key}`])
+          continue
+        }
         const inputs = inputsOf(src, key)
         if (SHARED[id]?.includes(key)) expect(inputs, `${id}.${key}: drawn by the shared field`).toEqual([])
         else expect(inputs.length, `${id}.${key}: an input in ${rel}`).toBeGreaterThan(0)

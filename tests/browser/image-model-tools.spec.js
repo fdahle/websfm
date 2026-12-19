@@ -195,3 +195,39 @@ test('run optimize gradual refines the focal length, then drops the points off b
   expect(got.points).toBe(150)
   expect(errors).toEqual([])
 })
+
+test('run masks applies the rules of Masks to every photo', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await createProject(page)
+  await addQualityImages(page)
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const { useImagesStore } = await import('/src/stores/useImagesStore.js')
+        return useImagesStore().images.filter((img) => img.meta?.width === 640).length
+      }),
+    )
+    .toBe(4)
+  await typeCommand(page, 'run masks edges=strip border=40')
+  await expect(page.locator('.console-body')).toContainText('Workflow complete', { timeout: 30_000 })
+  // Masked (alpha > 127) in the 40 px strip along the edges, not in the middle.
+  const masks = await page.evaluate(async () => {
+    const { useImagesStore } = await import('/src/stores/useImagesStore.js')
+    const out = []
+    for (const img of useImagesStore().images) {
+      if (!img.mask?.blob) {
+        out.push(null)
+        continue
+      }
+      const bmp = await createImageBitmap(img.mask.blob)
+      const g = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d')
+      g.drawImage(bmp, 0, 0)
+      const at = (x, y) => g.getImageData(x, y, 1, 1).data[3] > 127
+      out.push({ edge: at(20, 240), corner: at(630, 470), middle: at(320, 240) })
+    }
+    return out
+  })
+  expect(masks).toEqual(Array(4).fill({ edge: true, corner: true, middle: false }))
+  expect(errors).toEqual([])
+})

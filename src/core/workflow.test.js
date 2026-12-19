@@ -411,6 +411,23 @@ describe('tool blocks', () => {
     expect(errorsOf(workflowPreflight(bad, { images: true, sparse: true }))).toHaveLength(2)
   })
 
+  it('Masks (rules) sends the dialog’s request, the strip on all four sides, and checks its rules', () => {
+    const req = resolveWorkflowSettings('mask-rules', { edges: 'strip', border: 25, text: true })
+    expect(req.sides).toEqual({ top: 25, right: 25, bottom: 25, left: 25 })
+    expect(req).toMatchObject({ edges: 'strip', text: true, existing: 'merge' })
+    expect(req.border).toBeUndefined()
+    const errs = (settings, state = { images: true }) =>
+      errorsOf(workflowPreflight(graph([['mask-rules', '', settings]]), state))
+    expect(errs({})).toEqual([expect.stringMatching(/turn on at least one rule/)])
+    expect(errs({ edges: 'strip', border: 0 })).toEqual([expect.stringMatching(/turn on at least one rule/)])
+    expect(errs({ edges: 'frame' })).toEqual([])
+    expect(errs({ colour: 'pick', colourPick: 'white' })).toEqual([expect.stringMatching(/#rrggbb/)])
+    expect(errs({ colour: 'pick', colourPick: '#ff00aa' })).toEqual([])
+    expect(errs({ object: 'model' })).toEqual([expect.stringMatching(/sparse/i)])
+    expect(errs({ object: 'model' }, { images: true, sparse: true })).toEqual([])
+    expect(errs({ edges: 'strip', border: -2, text: true })).toEqual([expect.stringMatching(/at least 0/)])
+  })
+
   it('ICP needs a named reference', () => {
     expect(errorsOf(workflowPreflight(graph([['align-icp']]), { dense: true }))[0]).toMatch(/name the reference/)
     expect(errorsOf(workflowPreflight(graph([['align-icp', '', { reference: 'scan' }]]), { dense: true }))).toEqual([])

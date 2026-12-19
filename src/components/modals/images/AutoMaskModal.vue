@@ -1,5 +1,6 @@
 <script setup>
 import { checkNumberFields } from '../../../utils/numberFields.js'
+import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsField from '../ui/SettingsField.vue'
@@ -60,6 +61,8 @@ const props = defineProps({
 const emit = defineEmits(['close', 'run', 'import'])
 
 const SIDE_KEYS = ['top', 'right', 'bottom', 'left']
+// The number fields' ranges, shared with the Masks (rules) workflow block (core/settingRanges.js).
+const R = blockRanges('mask-rules')
 const D = AUTO_MASK_DEFAULTS
 
 // Kept outside `settings` (an object, and the source): saved with the run and a preset.
@@ -190,16 +193,16 @@ const numbers = computed(() => {
       ...Object.fromEntries(
         SIDE_KEYS.map((k) => [
           `side_${k}`,
-          { label: { key: `autoMask.edges.side.${k}` }, min: 0, integer: true, when: s.edges === 'strip' },
+          { label: { key: `autoMask.edges.side.${k}` }, ...R.border, when: s.edges === 'strip' },
         ]),
       ),
-      frameInset: { label: { key: 'autoMask.edges.inset' }, min: 0, max: 10, when: s.edges === 'frame' },
-      textPad: { label: { key: 'autoMask.text.pad' }, min: 0, integer: true, when: !!s.text },
-      colourTolerance: { label: { key: 'autoMask.colour.tolerance' }, min: 0, max: 100, when: s.colour !== 'off' },
-      colourGrow: { label: { key: 'autoMask.colour.grow' }, min: 0, integer: true, when: s.colour !== 'off' },
-      flatThreshold: { label: { key: 'autoMask.flat.threshold' }, min: 0, max: 255, when: !!s.flat },
-      flatGrow: { label: { key: 'autoMask.flat.grow' }, min: 0, integer: true, when: !!s.flat },
-      objectMargin: { label: { key: 'autoMask.object.margin' }, min: 0, integer: true, when: s.object !== 'off' },
+      frameInset: { label: { key: 'autoMask.edges.inset' }, ...R.frameInset, when: s.edges === 'frame' },
+      textPad: { label: { key: 'autoMask.text.pad' }, ...R.textPad, when: !!s.text },
+      colourTolerance: { label: { key: 'autoMask.colour.tolerance' }, ...R.colourTolerance, when: s.colour !== 'off' },
+      colourGrow: { label: { key: 'autoMask.colour.grow' }, ...R.colourGrow, when: s.colour !== 'off' },
+      flatThreshold: { label: { key: 'autoMask.flat.threshold' }, ...R.flatThreshold, when: !!s.flat },
+      flatGrow: { label: { key: 'autoMask.flat.grow' }, ...R.flatGrow, when: !!s.flat },
+      objectMargin: { label: { key: 'autoMask.object.margin' }, ...R.objectMargin, when: s.object !== 'off' },
     },
   )
 })
@@ -400,10 +403,9 @@ provideStepLayout('auto-mask')
             <label v-for="k in SIDE_KEYS" :key="k" class="side">
               <span class="side-label">{{ t(`autoMask.edges.side.${k}`) }}</span>
               <input
+                v-bind="inputRange(R.border)"
                 class="field-input"
                 type="number"
-                min="0"
-                step="1"
                 :value="sides[k]"
                 @input="onSideInput(k, $event)"
               />
@@ -429,13 +431,11 @@ provideStepLayout('auto-mask')
               ></template
             >
             <input
+              v-bind="inputRange(R.frameInset)"
               id="am-inset"
               v-model.number="settings.frameInset"
               class="field-input"
               type="number"
-              min="0"
-              max="10"
-              step="0.1"
             />
           </SettingsField>
         </template>
@@ -468,7 +468,13 @@ provideStepLayout('auto-mask')
                   >{{ t('autoMask.text.pad') }}</FieldHelp
                 ></template
               >
-              <input id="am-pad" v-model.number="settings.textPad" class="field-input" type="number" min="0" step="1" />
+              <input
+                v-bind="inputRange(R.textPad)"
+                id="am-pad"
+                v-model.number="settings.textPad"
+                class="field-input"
+                type="number"
+              />
             </SettingsField>
             <label class="checkbox-row"
               ><input v-model="settings.textRecurring" type="checkbox" class="checkbox" />
@@ -521,13 +527,11 @@ provideStepLayout('auto-mask')
             ></template
           >
           <input
+            v-bind="inputRange(R.colourTolerance)"
             id="am-tol"
             v-model.number="settings.colourTolerance"
             class="field-input"
             type="number"
-            min="0"
-            max="100"
-            step="1"
           />
         </SettingsField>
 
@@ -554,12 +558,11 @@ provideStepLayout('auto-mask')
                 ></template
               >
               <input
+                v-bind="inputRange(R.colourGrow)"
                 id="am-cgrow"
                 v-model.number="settings.colourGrow"
                 class="field-input"
                 type="number"
-                min="0"
-                step="1"
               />
             </SettingsField>
           </template>
@@ -591,13 +594,11 @@ provideStepLayout('auto-mask')
             ></template
           >
           <input
+            v-bind="inputRange(R.flatThreshold)"
             id="am-flat"
             v-model.number="settings.flatThreshold"
             class="field-input"
             type="number"
-            min="0"
-            max="255"
-            step="0.5"
           />
         </SettingsField>
 
@@ -624,12 +625,11 @@ provideStepLayout('auto-mask')
                 ></template
               >
               <input
+                v-bind="inputRange(R.flatGrow)"
                 id="am-fgrow"
                 v-model.number="settings.flatGrow"
                 class="field-input"
                 type="number"
-                min="0"
-                step="1"
               />
             </SettingsField>
           </template>
@@ -661,12 +661,11 @@ provideStepLayout('auto-mask')
             ></template
           >
           <input
+            v-bind="inputRange(R.objectMargin)"
             id="am-omargin"
             v-model.number="settings.objectMargin"
             class="field-input"
             type="number"
-            min="0"
-            step="1"
           />
         </SettingsField>
       </SettingsStep>

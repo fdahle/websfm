@@ -13,6 +13,7 @@ import { rangeProblem } from '../settingRanges.js'
 const STAGE_WORDS = {
   'detect-features': ['detect'],
   'match-features': ['match'],
+  'mask-rules': ['masks', 'mask'],
   'image-quality': ['imagequality', 'blur'],
   'reconstruct': ['sparse', 'reconstruct'],
   'gradual-selection': ['gradual'],

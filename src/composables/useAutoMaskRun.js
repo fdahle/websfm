@@ -150,6 +150,7 @@ export function useAutoMaskRun(progress) {
    *        colourTolerance, colourEdge, colourGrow, flat, flatThreshold, flatEdge,
    *        flatGrow, object: 'off' | 'centre' | 'model', objectMargin,
    *        existing: 'merge' | 'replace' }
+   * → { ok, cancelled, reason?, detail? } (a workflow block's result; the dialog ignores it)
    */
   async function runAutoMask(req) {
     const ids = new Set(req.imageIds)
@@ -157,15 +158,17 @@ export function useAutoMaskRun(progress) {
     const sized = images.filter((img) => img.meta?.width > 0 && img.meta?.height > 0)
     const unsized = images.length - sized.length
     const { edges, content, object } = rulesOf(req)
-    if (!sized.length || (edges === 'off' && !req.text && !content && object === 'off')) return
+    if (!sized.length) return { ok: false, cancelled: false, reason: 'Masks: no photo of known size' }
+    if (edges === 'off' && !req.text && !content && object === 'off')
+      return { ok: false, cancelled: false, reason: 'Masks: every rule is off' }
     if (unsized) log(`Masks: ${pluralize(unsized, 'photo')} of unknown size skipped`, 'warn', 'Images')
     if (!(await textModelsReady(req, sized))) {
       log('Masks: the text models were not downloaded; nothing was masked', 'warn', 'Images')
-      return
+      return { ok: false, cancelled: false, reason: 'Masks: the text models were not downloaded' }
     }
     if (!(await objectModelReady(req))) {
       log('Masks: the segmentation model was not downloaded; nothing was masked', 'warn', 'Images')
-      return
+      return { ok: false, cancelled: false, reason: 'Masks: the segmentation model was not downloaded' }
     }
 
     // A preview still in the rules holds them (each rule runs one call at a time).
@@ -189,7 +192,8 @@ export function useAutoMaskRun(progress) {
       { unit: 'photos', steps },
     )
     let parts = null
-    let ok = true
+    let ok = true,
+      failure = ''
     try {
       parts = await applyRules(
         sized,
@@ -201,15 +205,16 @@ export function useAutoMaskRun(progress) {
     } catch (err) {
       ok = false
       const why = err?.message ?? String(err)
+      failure = why
       log(`Masks failed: ${why}`, 'error', 'Images')
       showToast(t('autoMask.failed'), { detail: txError(err), kind: 'error', ms: 6000 })
     } finally {
       await progress.close(ok)
     }
-    if (!ok) return
+    if (!ok) return { ok: false, cancelled: false, reason: `Masks failed: ${failure}` }
     if (!parts) {
       log('Masks cancelled; the photos masked so far keep their masks', 'info', 'Images')
-      return
+      return { ok: false, cancelled: true, reason: 'Cancelled' }
     }
     log(
       `Masks: rules run on ${pluralize(sized.length, 'photo')} in ${((performance.now() - t0) / 1000).toFixed(1)} s` +
@@ -222,6 +227,7 @@ export function useAutoMaskRun(progress) {
         detail: [...parts, ...(unsized ? [t('autoMask.done.unsized', { n: unsized })] : [])].join(' · '),
         ms: 6000,
       })
+    return { ok: true, cancelled: false, detail: `Rules run on ${pluralize(sized.length, 'photo')}` }
   }
 
   // A preview in the dialog: one at a time, cancelled by the next, by closing the dialog

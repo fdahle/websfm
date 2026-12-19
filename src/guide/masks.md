@@ -50,7 +50,10 @@ The dialog keeps the last run's settings in the project, and named presets for a
 of project you come back to. **Run** writes the masks in the progress window; check them
 with the **Mask** toggle on the photo, or in **View ▸ Masks**. For film whose frame
 shifts between scans, **Generate background masks** in
-[Detect Fiducials](guide:film-fiducials) is another way.
+[Detect Fiducials](guide:film-fiducials) is another way. In a
+[workflow](guide:workflow-builder) the rules are the **Masks (rules)** block, typed as
+`run masks edges=frame text=true`: they run on every photo, with one strip width for all
+four sides; files and painting stay in this dialog.
 
 ## Edges
 <!-- param: edges  default: Off -->

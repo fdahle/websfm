@@ -75,7 +75,7 @@ export const DIALOG_SETTINGS = {
   'estimate-normals': { defaults: NORMALS_DEFAULTS, stage: 'normals' },
   'classify-ground': { defaults: CLASSIFY_POINTS_DEFAULTS, stage: 'classify' },
   'film-fiducials': { defaults: FIDUCIAL_SPOT_DEFAULTS },
-  'masks': { defaults: AUTO_MASK_DEFAULTS },
+  'masks': { defaults: AUTO_MASK_DEFAULTS, stage: 'masks' },
 }
 
 /**

@@ -30,6 +30,18 @@ export const RASTER_SIZE_RANGES = {
 }
 
 export const SETTING_RANGES = {
+  // Masks ▸ Rules: the strip (one width for all four sides in a workflow; the dialog
+  // binds it on each side), the inset in % of the long side, the rest in px or grey levels.
+  'mask-rules': {
+    border: { min: 0, integer: true, step: 1 },
+    frameInset: { min: 0, max: 10, step: 0.1 },
+    textPad: { min: 0, integer: true, step: 1 },
+    colourTolerance: { min: 0, max: 100, step: 1 },
+    colourGrow: { min: 0, integer: true, step: 1 },
+    flatThreshold: { min: 0, max: 255, step: 0.5 },
+    flatGrow: { min: 0, integer: true, step: 1 },
+    objectMargin: { min: 0, integer: true, step: 1 },
+  },
   // A share of the photos' median sharpness (Tools ▸ Images ▾ ▸ Image quality).
   'image-quality': {
     minRelative: { min: 0.05, max: 1, step: 0.05 },

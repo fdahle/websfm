@@ -47,6 +47,15 @@ describe('consoleRun', () => {
     expect(parseRunArgs(['optimize', 'refine=k1']).error).toMatch(/refine is one of f, f,cxcy, full/)
   })
 
+  it('runs Masks’ rules as a stage', () => {
+    const { stages } = parseRunArgs(['masks', 'edges=strip', 'border=30', 'colour=pick', 'colourPick=#00ff00'])
+    expect(stages).toEqual([
+      { id: 'mask-rules', settings: { edges: 'strip', border: 30, colour: 'pick', colourPick: '#00ff00' } },
+    ])
+    expect(parseRunArgs(['masks', 'frameInset=12']).error).toMatch(/frameInset is at most 10/)
+    expect(parseRunArgs(['masks', 'object=sky']).error).toMatch(/object is one of off, centre, model/)
+  })
+
   it('lists a stage’s settings with their defaults', () => {
     const lines = runStageHelp('dem')
     expect(lines[0]).toMatch(/^run dem — /)

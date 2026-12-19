@@ -27,7 +27,9 @@ import {
   IMAGE_QUALITY_DEFAULTS,
   GRADUAL_SELECTION_DEFAULTS,
   OPTIMIZE_CAMERAS_DEFAULTS,
+  AUTO_MASK_DEFAULTS,
 } from './defaults.user.js'
+import { autoMaskDoesSomething } from './stepEffects/autoMask.js'
 import { DETECTOR_IDS } from './features/learnedDetectors.js'
 import {
   depthRunSettings,
@@ -143,11 +145,40 @@ const control = (id, label, settings, fields) => ({
 
 const PRESETS = ['low', 'medium', 'high', 'custom']
 
+// Masks ▸ Rules as a block: the dialog's settings, the strip one width on all four sides
+// (`linked` is the dialog's own way of typing them).
+const { linked: _linked, ...MASK_RULE_SETTINGS } = AUTO_MASK_DEFAULTS
+const MASK_SIDES = ['top', 'right', 'bottom', 'left']
+const HEX_COLOUR = /^#[0-9a-f]{6}$/i
+
 // One registry powers the builder palette, validation and executor. IDs deliberately
 // equal the existing ribbon/console dispatch IDs so interactive blocks never invent a
 // second command vocabulary.
 export const WORKFLOW_BLOCKS = [
   interactive('auto-mask', 'Masks', 'Preparation', ['images']),
+  // The rules of Masks on every photo, as the dialog's Run applies them
+  // (useAutoMaskRun.js); mask files and painting stay in the dialog (the Masks block
+  // above opens it). The object at the model's point needs a sparse model (preflight).
+  automated('mask-rules', 'Masks (rules)', 'Preparation', ['images'], [], { ...MASK_RULE_SETTINGS }, [
+    { key: 'edges', label: 'Edges', type: 'select', options: ['off', 'strip', 'frame'] },
+    { key: 'border', label: 'Edges: strip on each side (px)', type: 'number' },
+    { key: 'frameInset', label: 'Edges: inset inside the frame (% of the long side)', type: 'number' },
+    { key: 'text', label: 'Text', type: 'boolean' },
+    { key: 'textPad', label: 'Text: padding (px)', type: 'number' },
+    { key: 'textRecurring', label: "Text: at the same place on a sensor's photos", type: 'boolean' },
+    { key: 'colour', label: 'Colour', type: 'select', options: ['off', 'dark', 'bright', 'pick'] },
+    { key: 'colourPick', label: 'Colour: picked (#rrggbb)', type: 'text' },
+    { key: 'colourTolerance', label: 'Colour: tolerance (%)', type: 'number' },
+    { key: 'colourEdge', label: "Colour: only areas touching the photo's edge", type: 'boolean' },
+    { key: 'colourGrow', label: 'Colour: grow by (px)', type: 'number' },
+    { key: 'flat', label: 'Flat areas', type: 'boolean' },
+    { key: 'flatThreshold', label: 'Flat areas: threshold (grey levels)', type: 'number' },
+    { key: 'flatEdge', label: "Flat areas: only areas touching the photo's edge", type: 'boolean' },
+    { key: 'flatGrow', label: 'Flat areas: grow by (px)', type: 'number' },
+    { key: 'object', label: 'Object', type: 'select', options: ['off', 'centre', 'model'] },
+    { key: 'objectMargin', label: 'Object: margin (px)', type: 'number' },
+    { key: 'existing', label: 'Earlier masks', type: 'select', options: ['merge', 'replace'] },
+  ]),
   interactive('detect-fiducials', 'Detect Fiducials', 'Preparation', ['images']),
   interactive('calibrate-fiducials', 'Calibrate Fiducials', 'Preparation'),
   interactive('footprints-from-poses', 'Footprints from Poses', 'Preparation'),
@@ -590,6 +621,7 @@ export const WORKFLOW_CATEGORIES = [...new Set(WORKFLOW_BLOCKS.map((b) => b.cate
 // image's file can still be read (useImagesStore.probeImageSources).
 export const PIXEL_BLOCKS = new Set([
   'auto-mask',
+  'mask-rules',
   'image-quality',
   'detect-fiducials',
   'detect-features',
@@ -899,6 +931,14 @@ export function workflowPreflight(workflow, initial = {}, { fromIndex = 0, onlyI
     if (block.type === 'gate') items.push(...gateProblems(block, available, label(block)))
     if (block.type === 'align-icp' && !String(block.settings.reference ?? '').trim())
       check('error', block.id, 'icpReference', block)
+    if (block.type === 'mask-rules') {
+      const rules = resolveWorkflowSettings('mask-rules', block.settings)
+      if (!autoMaskDoesSomething(rules)) check('error', block.id, 'maskNothing', block)
+      if (rules.colour === 'pick' && !HEX_COLOUR.test(String(rules.colourPick ?? '')))
+        check('error', block.id, 'maskColour', block)
+      if (rules.object === 'model' && !available.has('sparse'))
+        check('error', block.id, 'requires', block, { needs: [needRef('sparse')] })
+    }
     const out = new Set(available)
     addOutputs(out, spec)
     for (const s of successors[i]) {
@@ -1022,6 +1062,12 @@ export function resolveWorkflowSettings(type, settings = {}, runtime = {}) {
     // Decimating first is the block's own step (useWorkflowWiring.js runTextureBlock).
     const decimateTo = Math.max(0, Math.round(value.decimateTo || 0))
     return { ...textureRunSettings(value, runtime), decimateTo }
+  }
+  // The request the Masks dialog emits, but for its photos (all of them, at run time).
+  if (type === 'mask-rules') {
+    const { border, ...s } = { ...MASK_RULE_SETTINGS, ...value }
+    const side = Math.max(0, Number(border) || 0)
+    return { ...s, sides: Object.fromEntries(MASK_SIDES.map((k) => [k, side])) }
   }
   if (type === 'image-quality') {
     const s = { ...IMAGE_QUALITY_DEFAULTS, ...value }
@@ -1163,6 +1209,8 @@ export const BLOCK_PRESET_OP = {
   'texture-mesh': 'texture-mesh',
   'filter-cloud': 'filter-cloud',
   'align-icp': 'align-icp',
+  'mask-rules': 'masks',
+  'gradual-selection': 'gradual-selection',
   'classify-ground': 'classify-ground',
   'clean-mesh': 'clean-mesh',
   'smooth-mesh': 'smooth-mesh',

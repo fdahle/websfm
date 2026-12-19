@@ -19,6 +19,7 @@ import { useLog } from './useLog.js'
 import { useQualityReport } from './useQualityReport.js'
 import { useWorkflowRunner } from './useWorkflowRunner.js'
 import { useCloudToolRequests } from './useCloudToolRequests.js'
+import { useAutoMaskRun } from './useAutoMaskRun.js'
 import { msg } from '../core/i18n/msg.js'
 import { render } from '../core/i18n/index.js'
 import { tx } from './useI18n.js'
@@ -53,6 +54,8 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
   } = pipeline
   const imagesStore = useImagesStore()
   const { images } = storeToRefs(imagesStore)
+  // Masks ▸ Rules as a block: the dialog's run, behind the same progress window.
+  const { runAutoMask } = useAutoMaskRun(progress)
   const { matchRun, usableMatchCount } = storeToRefs(useMatchesStore())
   const { currentSceneType } = storeToRefs(useProjectsStore())
   const {
@@ -135,6 +138,7 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
     if (autoPairing) log(`Match Features pairing is automatic → ${settings.strategy}`, 'info', 'Workflow')
     if (WORKFLOW_BLOCK_BY_ID.get(type)?.tool) return runToolBlock(type, settings, context, rawSettings)
     if (type === 'image-quality') return runImageQualityBlock(settings)
+    if (type === 'mask-rules') return runAutoMask({ ...settings, imageIds: images.value.map((img) => img.id) })
     if (type === 'gradual-selection' || type === 'optimize-cameras') return runModelBlock(type, settings)
     const targets =
       type === 'detect-features'

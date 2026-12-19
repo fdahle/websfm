@@ -48,7 +48,10 @@ was cut from; a line left at 0, 0 → 0, 0 runs across the middle of the cloud, 
 download its profile. Crop and Merge stay interactive.
 
 ## Photo and model blocks
-**Image Quality** (under Preparation) scores the photos that have no score yet, or every
+**Masks (rules)** (under Preparation) runs the rules of [Masks](guide:masks) on every
+photo: the edges, the text, a colour, the flat areas, the object. The strip is one width
+for all four sides; mask files and painting stay in the dialog, which the **Masks** block
+opens. **Image Quality** (under Preparation) scores the photos that have no score yet, or every
 photo with *Score again*, and puts the ones it flags in the *Low image quality* image
 group; it removes none. **Gradual Selection** and **Optimize Cameras** (under Sparse) edit
 the main sparse model in place, as their dialogs do: put them after Sparse Model and
