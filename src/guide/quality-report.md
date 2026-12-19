@@ -80,6 +80,15 @@ A control point's own residual always shrinks when it is used, so it never count
 an error measured on other points than before is shown as not comparable. **Every fit**
 lists the history; each fit also writes its numbers, and the ones before, to the log.
 
+**Precision**, after a run held by camera positions, GCPs or a reference DEM, gives that
+solve's own [a posteriori precision](help:a-posteriori-precision). The tiles show σ0, the
+median σ of the camera positions, orientations and tie points, and the control check's
+count. The first table gives σ0 for each kind of observation: well above 1, that kind is
+less accurate than declared. The second tests each camera position and GCP against
+where the rest of the solve puts it. Past 1 in *Test / limit*, it disagrees beyond its
+accuracy. Failing camera positions were left out; failing GCPs are kept, so check their
+coordinates and marks. Precision is not accuracy: checkpoints measure that.
+
 ## Dense
 Review depth-map completion, valid-pixel fractions, and consistency before fusion.
 One weak image is often cheaper to exclude or mask than to make every threshold loose.

@@ -138,6 +138,23 @@ impl Layout {
     #[inline]
     pub(crate) fn p_live(&self, g: usize) -> bool { self.group_lens[g].0 == 0 }
 
+    /// Group g's slots with no Jacobian, pinned in S (unit diagonal, zero gradient) so
+    /// their offsets solve to exactly 0: a k or p term its lens lacks, ω for a group with no
+    /// lens offset (the rig's reference lens), and whatever the group holds
+    /// (bundle_adjust_held). The rest are the unknowns the solve frees.
+    pub(crate) fn pinned(&self, g: usize, mut f: impl FnMut(usize)) {
+        let mut pin = |idx: isize, on: bool| if idx >= 0 && on { f(idx as usize) };
+        for j in 0..4 { pin(self.idx_k[j], !self.k_live(g, j) || self.held(g, HOLD_K1 << j)); }
+        pin(self.idx_p1, !self.p_live(g) || self.held(g, HOLD_P1));
+        pin(self.idx_p2, !self.p_live(g) || self.held(g, HOLD_P2));
+        let rig_off = !self.group_has_off[g] || self.held(g, HOLD_RIG);
+        if self.idx_rig >= 0 { for k in 0..3 { pin(self.idx_rig + k, rig_off); } }
+        pin(self.idx_s, self.held(g, HOLD_F));
+        pin(self.idx_dcx, self.held(g, HOLD_CX));
+        pin(self.idx_dcy, self.held(g, HOLD_CY));
+        pin(self.idx_rs, self.held(g, HOLD_RS));
+    }
+
     /// The reduced system's sparsity: camera c couples with every camera that shares a
     /// point with it, and with those cameras' intrinsics groups; a group with whatever its
     /// cameras couple with. Built once, the observations do not change. Uncoupled

@@ -527,6 +527,73 @@ export const BA_SOLVER_KEYS = [
 // (pixels for fx, cx, cy), NaN for a term the call did not refine.
 export const LENS_SIGMA_KEYS = ['fx', 'cx', 'cy', 'k1', 'k2', 'k3', 'k4', 'p1', 'p2']
 
+// bundle/precision.rs: the a posteriori precision section (solver slot 14), after the lens
+// σ. Groups in output order; per group the weighted squares Σ v·P·v, the redundancy and the
+// count of observations (anchors, cameras).
+export const PRECISION_GROUP_KEYS = ['ties', 'marks', 'gcps', 'dem', 'positions', 'orientations']
+const PRECISION_STATUS = ['ok', 'no-datum', 'too-large', 'singular']
+const PRECISION_HEAD = 3 + 3 * PRECISION_GROUP_KEYS.length
+const PRECISION_CAM = 12
+const PRECISION_PT = 2
+const PRECISION_CONTROL = 7
+
+// The precision section of a bundle_adjust output from `start` → { precision, end }, or
+// null when it does not fit. Covariances are in the solver's frame and units, unscaled by
+// σ0² (a caller multiplies by it for the empirical precision):
+//   cameras: Float64Array, per camera [centre xx, xy, xz, yy, yz, zz, orientation (rad², about
+//     the camera's x, y, z axes) xx, xy, xz, yy, yz, zz];
+//   points: Float64Array, per point [trace, variance along `up`] (NaN where unknown);
+//   anchors / priors: per control item { index (point / camera), T, dof, r, d: [x, y, z] },
+//     T the leave-one-out test statistic (χ² with dof degrees of freedom under σ0 = 1), r
+//     its redundancy number, d where the rest of the solve puts it less its target.
+export function parsePrecision(raw, start) {
+  if (!raw || raw.length < start + PRECISION_HEAD + 4) return null
+  const status = PRECISION_STATUS[raw[start]] ?? 'singular'
+  const groups = Object.fromEntries(
+    PRECISION_GROUP_KEYS.map((k, i) => {
+      const b = start + 3 + i * 3
+      return [k, { vpv: raw[b], r: raw[b + 1], n: raw[b + 2] }]
+    }),
+  )
+  let at = start + PRECISION_HEAD
+  const take = (stride) => {
+    const n = raw[at]
+    if (!(n >= 0) || raw.length < at + 1 + n * stride) return null
+    const out = Float64Array.from(raw.slice(at + 1, at + 1 + n * stride))
+    at += 1 + n * stride
+    return out
+  }
+  const control = (flat) =>
+    Array.from({ length: flat.length / PRECISION_CONTROL }, (_, i) => {
+      const b = i * PRECISION_CONTROL
+      return {
+        index: flat[b],
+        T: flat[b + 1],
+        dof: flat[b + 2],
+        r: flat[b + 3],
+        d: [flat[b + 4], flat[b + 5], flat[b + 6]],
+      }
+    })
+  const cameras = take(PRECISION_CAM)
+  const points = cameras && take(PRECISION_PT)
+  const anchors = points && take(PRECISION_CONTROL)
+  const priors = anchors && take(PRECISION_CONTROL)
+  if (!priors) return null
+  return {
+    precision: {
+      status,
+      sigma0Sq: raw[start + 1],
+      redundancy: raw[start + 2],
+      groups,
+      cameras,
+      points,
+      anchors: control(anchors),
+      priors: control(priors),
+    },
+    end: at,
+  }
+}
+
 // bundle.rs `build_groups`: each camera's lens group, numbered by first appearance;
 // a camera without a sensor id (< 0) is a group of its own.
 export function lensGroupOfCamera(sensorIds) {
@@ -543,8 +610,10 @@ export function lensGroupOfCamera(sensorIds) {
 const BA_LOSS_SLOT = { 'huber': 0, 'cauchy': 1, 'geman-mcclure': 2 }
 
 // bundle.rs `solver_flat`; NaN keeps that slot's crate default. `lensSigma` (slot 9) asks
-// for the refined lens terms' standard deviations (bundleAdjust ▸ lensSigma).
-export function baSolverFlat(solver = {}, { lensSigma = false } = {}) {
+// for the refined lens terms' standard deviations (bundleAdjust ▸ lensSigma), `precision`
+// (slot 14) for the a posteriori precision, `up` (slots 15–17) the direction its points'
+// vertical variance is taken along.
+export function baSolverFlat(solver = {}, { lensSigma = false, precision = false, up = null } = {}) {
   const num = (v) => (v == null || v === '' ? NaN : Number(v))
   const {
     pcgMinN,
@@ -587,6 +656,8 @@ export function baSolverFlat(solver = {}, { lensSigma = false } = {}) {
     BA_LOSS_SLOT[loss] ?? NaN,
     // Slot 13: the control's robust threshold factor (bundle/solve.rs `control`).
     num(controlHuber),
+    precision ? 1 : NaN,
+    ...(up && up.every(Number.isFinite) ? up : [NaN, NaN, NaN]),
   )
 }
 
@@ -639,6 +710,11 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
     // LENS_SIGMA_KEYS) after the solve, marginal over every pose and point (bundle.rs
     // ▸ lens σ). One extra undamped factorisation; null when nothing was refined.
     lensSigma = false,
+    // Also return `precision` (parsePrecision): the solve's a posteriori precision and the
+    // outlier test of its control, from one more undamped factorisation and its selected
+    // inverse; `precisionUp` the solver-frame direction of a point's vertical variance.
+    precision = false,
+    precisionUp = null,
   } = opts
   let { cameraPriors = [] } = opts
   const refineMode =
@@ -814,7 +890,7 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
     maxIters,
     sensorFlat,
     refineMode,
-    baSolverFlat(solver, { lensSigma }),
+    baSolverFlat(solver, { lensSigma, precision, up: precisionUp }),
     fixedMask,
     fisheyeFlat,
     ...(holdFlat
@@ -834,14 +910,18 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
   // Layout: cameras(nCam×12), points(nPts×3), intrinsics(nCam×8 = fx,fy,cx,cy,k1,k2,k3,k4;
   // ×10 with p1,p2 under `fullLens`), costBefore, costAfter, anchorRmsAfter,
   // cameraPriorRmsAfter, the solver stats (BA_SOLVER_KEYS), with `lensSigma` the lens
-  // groups' σ ([groups, then LENS_SIGMA_KEYS per group]), the readout times (rolling
-  // shutter), then a variable-length per-iteration RMS convergence trace.
+  // groups' σ ([groups, then LENS_SIGMA_KEYS per group]), with `precision` its section
+  // (parsePrecision), the readout times (rolling shutter), then a variable-length
+  // per-iteration RMS convergence trace.
   const intrStride = fullLens ? 10 : 8
   const intrBase = nCam * 12 + nPts * 3
   const base = intrBase + nCam * intrStride
   const sigmaBase = base + 4 + BA_SOLVER_KEYS.length
   const nSigmaGroups = lensSigma && raw && raw.length > sigmaBase ? raw[sigmaBase] : 0
-  const readoutBase = sigmaBase + (lensSigma ? 1 + nSigmaGroups * LENS_SIGMA_KEYS.length : 0)
+  const precisionBase = sigmaBase + (lensSigma ? 1 + nSigmaGroups * LENS_SIGMA_KEYS.length : 0)
+  const parsedPrecision = precision ? parsePrecision(raw, precisionBase) : null
+  if (precision && !parsedPrecision) return null
+  const readoutBase = parsedPrecision ? parsedPrecision.end : precisionBase
   const traceBase = readoutBase + (rsCams ? nCam : 0)
   if (!raw || raw.length < traceBase) return null
   let outLensSigma = null
@@ -928,6 +1008,7 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
     cameraPriorRmsAfter,
     solver: solverStats,
     lensSigma: outLensSigma,
+    ...(parsedPrecision ? { precision: parsedPrecision.precision } : {}),
     ms,
     threads: threaded ? threadedThreads : 1,
     ...(readout ? { readout } : {}),

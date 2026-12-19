@@ -171,6 +171,11 @@ pub(crate) const PCG_MIN_N: usize = 600;
 //                   wrong position or GCP pulls with a bounded force while a block offset
 //                   that every position shares (a datum, a lever arm) weighs as before.
 //                   Absent / NaN ⇒ 3; 0 ⇒ plain least squares on them, the original.
+//   precision       slot 14: 1 ⇒ also report the solve's precision (precision.rs): σ0²,
+//                   the variance components, each camera's and point's covariance and the
+//                   control's outlier tests, from one more pass at the solution. Slots
+//                   15–17: a vertical direction in solver axes (the points' vertical
+//                   variance; absent ⇒ NaN there).
 //   memory          slot 10, MiB: the most the direct solve may predict it holds at its
 //                   peak (`direct_bytes`); absent ⇒ BA_MEMORY_BUDGET. Past it the reduced
 //                   system is never stored: PCG runs on S implicitly (Ceres'
@@ -190,10 +195,14 @@ pub(crate) struct SolverOpts {
     pub loss: Loss,
     // Slot 13: the control's robust threshold factor (0: none). See above.
     pub control: f64,
+    // Slot 14: also report the solve's precision (precision.rs), with slots 15–17 a
+    // vertical direction in solver axes for the points' vertical variance.
+    pub precision: bool,
+    pub up: Option<V3>,
 }
 
 impl SolverOpts {
-    pub(crate) const DEFAULT: SolverOpts = SolverOpts { pcg_min_n: PCG_MIN_N, rel_tol: 1e-10, max_iter: 2000, accept_partial: false, function_tol: 0.0, precond: 0, direct: 0, warm: 0, huber: None, covariance: false, memory: BA_MEMORY_BUDGET, sigma_units: false, loss: Loss::Huber, control: 3.0 };
+    pub(crate) const DEFAULT: SolverOpts = SolverOpts { pcg_min_n: PCG_MIN_N, rel_tol: 1e-10, max_iter: 2000, accept_partial: false, function_tol: 0.0, precond: 0, direct: 0, warm: 0, huber: None, covariance: false, memory: BA_MEMORY_BUDGET, sigma_units: false, loss: Loss::Huber, control: 3.0, precision: false, up: None };
 
     pub(crate) fn from_flat(f: &[f32]) -> SolverOpts {
         let d = SolverOpts::DEFAULT;
@@ -214,6 +223,15 @@ impl SolverOpts {
             sigma_units: slot(11).map_or(d.sigma_units, |v| v != 0.0),
             loss: slot(12).map_or(d.loss, |v| if v == 1.0 { Loss::Cauchy } else if v == 2.0 { Loss::GemanMcClure } else { Loss::Huber }),
             control: slot(13).unwrap_or(d.control),
+            precision: slot(14).map_or(d.precision, |v| v == 1.0),
+            up: {
+                // Negative components are valid here, unlike the other slots.
+                let c = |i: usize| f.get(i).map(|&v| v as f64).filter(|v| v.is_finite());
+                match (c(15), c(16), c(17)) {
+                    (Some(x), Some(y), Some(z)) if x * x + y * y + z * z > 0.0 => Some(normalize3(&[x, y, z])),
+                    _ => d.up,
+                }
+            },
         }
     }
 }
@@ -238,8 +256,11 @@ pub(crate) struct SolveStats {
 // Output floats after [cost_before, cost_after, anchor_rms, prior_rms]:
 // [n, solves, cholesky, pcg_converged, pcg_partial, pcg_fallback, pcg_npd,
 //  pcg_iters, pcg_iters_max, implicit, point_fail_tries, point_fail_points], then, when the solver's slot 9 asks for it, the lens
-// groups' standard deviations ([groups, then LENS_SIGMA_LEN per group]), then the
-// readout times (bundle_adjust_rs), then the per-iteration RMS trace.
+// groups' standard deviations ([groups, then LENS_SIGMA_LEN per group]), then, when slot 14
+// asks for it, the precision section (precision.rs: PRECISION_HEAD floats, then n_cam and
+// PRECISION_CAM a camera, n_pts and PRECISION_PT a point, the anchors and the camera priors
+// with their count and PRECISION_CONTROL each), then the readout times (bundle_adjust_rs),
+// then the per-iteration RMS trace.
 pub(crate) const BA_STATS_LEN: usize = 12;
 // Per lens group: σ of fx, cx, cy, k1, k2, k3, k4, p1, p2 (pixels for the first three);
 // NaN for a term the call did not refine.

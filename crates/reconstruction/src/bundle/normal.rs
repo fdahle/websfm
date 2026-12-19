@@ -216,6 +216,9 @@ impl Work {
 
 /// The undamped normal equations besides S (in `Work::smat`): the reduced gradient, and
 /// each point's C (3×3) and gradient.
+// The covariance pass's floor on each point's diagonal, a share of its trace (eliminate).
+const COV_POINT_FLOOR: f64 = 1e-9;
+
 pub(crate) struct Normal {
     pub gr: Vec<f64>,
     pub cmat: Vec<M3>,
@@ -478,18 +481,7 @@ pub(crate) fn assemble(m: &Model, plan: &Plan, st: &State, dh: f64, w: &mut Work
     if refine {
         for g in 0..l.g_count {
             let dg = pattern.diag_at[n_free + g];
-            let mut pin = |idx: isize, on: bool| if idx >= 0 && on { let a = idx as usize; smat[dg + a*kdim + a] += 1.0; };
-            for j in 0..4 { pin(l.idx_k[j], !l.k_live(g, j) || l.held(g, HOLD_K1 << j)); }
-            pin(l.idx_p1, !l.p_live(g) || l.held(g, HOLD_P1));
-            pin(l.idx_p2, !l.p_live(g) || l.held(g, HOLD_P2));
-            // Likewise ω for a group with no lens offset (the rig's reference lens).
-            let rig_off = !l.group_has_off[g] || l.held(g, HOLD_RIG);
-            if l.idx_rig >= 0 { for k in 0..3 { pin(l.idx_rig + k, rig_off); } }
-            // And whatever the group holds (bundle_adjust_held).
-            pin(l.idx_s, l.held(g, HOLD_F));
-            pin(l.idx_dcx, l.held(g, HOLD_CX));
-            pin(l.idx_dcy, l.held(g, HOLD_CY));
-            pin(l.idx_rs, l.held(g, HOLD_RS));
+            l.pinned(g, |a| smat[dg + a*kdim + a] += 1.0);
         }
     }
     Normal { gr, cmat, gpv }
@@ -513,6 +505,11 @@ pub(crate) fn eliminate(m: &Model, plan: &Plan, st: &State, dh: f64, lambda: f64
         for i in 0..d { s[base + i*d + i] = s[base + i*d + i] * (1.0 + lambda) + 1e-12; }
     }
 
+    // The covariance pass (λ = 0, nowhere else) floors each point's diagonal at a 10⁻⁹ share
+    // of its trace: a point the photos leave free along one direction (its ray, seen once,
+    // or a nearly parallel pair) has E·d = 0 along it, so the floor changes nothing in S,
+    // where at λ = 0 its C would not invert and the pass would give nothing.
+    let pfloor = if lambda == 0.0 { COV_POINT_FLOOR / 3.0 } else { 0.0 };
     let mut cinv_store: Vec<Option<M3>> = vec![None; n_pts];
     let (ok, failed_points);
     if let Some(rp) = plan.range_plan.as_ref() {
@@ -538,7 +535,7 @@ pub(crate) fn eliminate(m: &Model, plan: &Plan, st: &State, dh: f64, lambda: f64
                 point_eblocks(m, plan, ec, ev, pi, st, dh, &mut el);
                 if el.is_empty() && !anchored[pi] { continue; }
                 let mut cp = cmat[pi];
-                for i in 0..3 { cp[i][i] = cp[i][i] * (1.0 + lambda) + 1e-12; }
+                for i in 0..3 { cp[i][i] = cp[i][i] * (1.0 + lambda) + 1e-12 + pfloor * (cmat[pi][0][0] + cmat[pi][1][1] + cmat[pi][2][2]); }
                 let owner = rp.owner[pi] as usize == r;
                 // A point whose block cannot be inverted fails the try; every range
                 // counts it once (its owner), and the others go on for the count alone.
@@ -625,7 +622,7 @@ pub(crate) fn eliminate(m: &Model, plan: &Plan, st: &State, dh: f64, lambda: f64
                 // computed so the back-substitution moves it toward the anchor.
                 if el.is_empty() && !anchored[pi] { continue; }
                 let mut cp = cmat[pi];
-                for i in 0..3 { cp[i][i] = cp[i][i] * (1.0 + lambda) + 1e-12; }
+                for i in 0..3 { cp[i][i] = cp[i][i] * (1.0 + lambda) + 1e-12 + pfloor * (cmat[pi][0][0] + cmat[pi][1][1] + cmat[pi][2][2]); }
                 let Some(cinv) = inv3(&cp) else { failed.fetch_add(1, std::sync::atomic::Ordering::Relaxed); continue };
                 let tmp = mat3_vec(&cinv, &gpv[pi]); // C⁻¹·gp
                 // SAFETY (all writes below): chunk c alone writes its shares and its points.

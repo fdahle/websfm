@@ -39,13 +39,15 @@ describe('references', () => {
     for (const k of Object.keys(REFERENCES)) expect(cited.has(k), k).toBe(true)
   })
 
+  // Sources published in print only, with no DOI or stable copy online.
+  const PRINT_ONLY = new Set(['brown1966', 'baarda1968', 'forstner1979', 'takahashi1973'])
   it('every entry is complete and links somewhere (DOI or URL), except a print-only source', () => {
     for (const [k, r] of Object.entries(REFERENCES)) {
       expect(r.authors.length, k).toBeGreaterThan(0)
       expect(r.year, k).toBeGreaterThan(1900)
       expect(r.title && r.venue, k).toBeTruthy()
       if (r.doi) expect(r.doi, k).toMatch(/^10\.\d{4,}\//)
-      if (k !== 'brown1966') expect(referenceUrl(k), k).toMatch(/^https:\/\//)
+      if (!PRINT_ONLY.has(k)) expect(referenceUrl(k), k).toMatch(/^https:\/\//)
     }
   })
 

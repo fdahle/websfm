@@ -759,6 +759,71 @@ describe('bundleAdjust', () => {
     expect(sig[0].fx).not.toBe(sig[2].fx)
   })
 
+  it('reports the precision and tests the control without changing the solve', async () => {
+    const rng = mulberry32(53)
+    const centers = [
+      [0, 0, 0],
+      [2, 0.3, 0],
+      [-1.5, 0.5, 0.4],
+      [0.6, -0.8, 0.3],
+      [1.2, 1.1, -0.2],
+      [-0.8, -1.2, 0.1],
+    ]
+    const rots = [rotY(0), rotY(0.2), rotY(-0.18), rotY(0.1), rotY(0.05), rotY(-0.08)]
+    const poses = rots.map((R, i) => ({ R, t: poseFromCenter(R, centers[i]) }))
+    const world = Array.from({ length: 80 }, () => [(rng() - 0.5) * 4, (rng() - 0.5) * 3, 8 + rng() * 4])
+    const cameras = poses.map(({ R, t }) => ({ R, t }))
+    const intrinsics = poses.map(() => ({ ...KPIX }))
+    const points3d = world.map(([x, y, z]) => ({ x, y, z }))
+    const observations = []
+    points3d.forEach((P, ptIdx) =>
+      poses.forEach((p, camIdx) => {
+        const o = projectPix(p.R, p.t, [P.x, P.y, P.z])
+        observations.push({ camIdx, ptIdx, x: o.x + (rng() - 0.5), y: o.y + (rng() - 0.5) })
+      }),
+    )
+    // Camera 4's position is 0.5 off: 25 σ of its 2 cm prior.
+    const cameraPriors = centers.map((c, camIdx) => ({
+      camIdx,
+      target: camIdx === 4 ? [c[0] + 0.5, c[1], c[2]] : c,
+      weights: [2500, 2500, 2500],
+    }))
+    const opts = { maxIters: 40, refineIntrinsics: 'f', sensorOfCam: [3, 3, 3, 3, 3, 3], cameraPriors, lensSigma: true }
+    const plain = await bundleAdjust(cameras, intrinsics, points3d, observations, opts)
+    const res = await bundleAdjust(cameras, intrinsics, points3d, observations, {
+      ...opts,
+      precision: true,
+      precisionUp: [0, -1, 0],
+    })
+    expect(plain.precision).toBeUndefined()
+    expect(res.cameras).toEqual(plain.cameras)
+    expect(res.costTrace).toEqual(plain.costTrace)
+    expect(res.lensSigma).toEqual(plain.lensSigma)
+    const p = res.precision
+    expect(p.status).toBe('ok')
+    expect(p.cameras).toHaveLength(6 * 12)
+    expect(p.points).toHaveLength(80 * 2)
+    expect(p.anchors).toEqual([])
+    expect(p.priors.map((q) => q.index)).toEqual([0, 1, 2, 3, 4, 5])
+    // Every camera's centre variance is positive and below its prior's.
+    for (let c = 0; c < 6; c++) {
+      for (const k of [0, 3, 5]) {
+        expect(p.cameras[c * 12 + k]).toBeGreaterThan(0)
+        expect(p.cameras[c * 12 + k]).toBeLessThan(1 / 2500)
+      }
+    }
+    // A point's vertical variance is a part of its trace.
+    for (let i = 0; i < 80; i++) expect(p.points[i * 2 + 1]).toBeLessThan(p.points[i * 2])
+    // The wrong position fails its test, the others pass, and the offset finds it.
+    const worst = p.priors.reduce((a, b) => (b.T > a.T ? b : a))
+    expect(worst.index).toBe(4)
+    expect(worst.T).toBeGreaterThan(16.27)
+    expect(worst.d[0]).toBeLessThan(-0.3)
+    const groups = Object.values(p.groups)
+    expect(groups.reduce((a, g) => a + g.r, 0)).toBeCloseTo(p.redundancy, 6)
+    expect(p.groups.positions.n).toBe(6)
+  })
+
   it('numbers the lens groups as the crate does', () => {
     expect(lensGroupOfCamera([-1, 5, 5, -1, 2, 5])).toEqual([0, 1, 1, 2, 3, 1])
   })

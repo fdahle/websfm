@@ -24,6 +24,8 @@ pub(crate) struct Problem {
     // Camera-pose priors: pose block, target centre, position precision, and an optional
     // (target rotation, orientation precision) pair.
     pub camera_priors: Vec<(usize, V3, M3, Option<(M3, M3)>)>,
+    // Per camera prior, the camera its row named (the precision section reports it by that).
+    pub camera_prior_cams: Vec<usize>,
     // Base (seed) intrinsics, held fixed; refinement is relative to these.
     pub ks: Vec<(f64, f64, f64, f64)>,
     // Floats a camera in `fisheye_flat`: 5, or 7 with the decentring pair.
@@ -128,7 +130,7 @@ impl Problem {
         let anchor_range = anchors.iter().map(|a| precision_range(&a.2)).collect();
 
         let n_camera_prior = camera_prior_flat.len() / 31;
-        let camera_priors: Vec<(usize, V3, M3, Option<(M3, M3)>)> = (0..n_camera_prior).filter_map(|i| {
+        let (camera_prior_cams, camera_priors): (Vec<usize>, Vec<(usize, V3, M3, Option<(M3, M3)>)>) = (0..n_camera_prior).filter_map(|i| {
             let b = i * 31;
             let ci = camera_prior_flat[b] as usize;
             let target = [camera_prior_flat[b+1], camera_prior_flat[b+2], camera_prior_flat[b+3]];
@@ -157,8 +159,8 @@ impl Problem {
                 Some((target_r, precision))
             } else { None };
             // On the camera's pose block: a capture's prior moves the capture.
-            Some((pb[ci], target, weight, orientation))
-        }).collect();
+            Some((ci, (pb[ci], target, weight, orientation)))
+        }).unzip();
 
         let cams_in: Vec<(M3, V3)> = (0..n_cam).map(|c| {
             let b = c * 12;
@@ -244,7 +246,7 @@ impl Problem {
 
         let w_ref = reference_weight(&obs);
         let problem = Problem {
-            n_cam, n_pts, off, pb, n_pb, anchors, anchor_range, anchored, camera_priors, ks, lens_stride, lens, rs, rs_any, obs,
+            n_cam, n_pts, off, pb, n_pb, anchors, anchor_range, anchored, camera_priors, camera_prior_cams, ks, lens_stride, lens, rs, rs_any, obs,
             pt_start, pt_obs, pb_dup, w_ref,
         };
         Some((problem, cams, pts))

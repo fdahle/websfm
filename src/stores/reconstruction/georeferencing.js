@@ -96,6 +96,9 @@ export function createGeoreferencing({
   // 'aerial' | 'object' | null: an aerial project's photos look down, which fixes the
   // roll of a single strip placed by its camera positions (fitPosePairs).
   sceneType = () => null,
+  // The uuids of the images whose camera positions the run's control check left out
+  // (core/sfm/controlTest.js): the pose fit leaves them out too.
+  positionsLeftOut = () => [],
 }) {
   const inPinhole = (list) =>
     gcpsInPinholeFrame(list, {
@@ -204,11 +207,12 @@ export function createGeoreferencing({
     const imgById = new Map(images.value.map((im) => [im.id, im]))
     const unitsPerMetre = 1 / (metresPerCrsUnit(currentCrs()) ?? 1)
     const leverArmFor = leverArms()
+    const leftOut = new Set(positionsLeftOut())
     const pairs = []
     for (const p of poses()) {
       if (p.enabled === false || p.imageId == null || !finite3d(p)) continue
       const im = imgById.get(p.imageId)
-      if (!im) continue
+      if (!im || leftOut.has(im.uuid)) continue
       const cam = cams.get(im.uuid)
       if (!cam) continue
       // Per-axis σ when the pose has them (RTK: horizontal ≪ vertical), not only a

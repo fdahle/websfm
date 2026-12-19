@@ -312,7 +312,7 @@ export async function buildGcpAnchors({ cameras, qualifying, camIdxOf, firstPoin
     if (!precision) continue
     const ptIdx = firstPointIndex + anchorPts.length
     anchorPts.push({ x: t.x, y: t.y, z: t.z })
-    anchors.push({ ptIdx, target: frame.toSfm([g.x, g.y, g.z]), precision })
+    anchors.push({ ptIdx, target: frame.toSfm([g.x, g.y, g.z]), precision, name: g.name ?? null })
     for (const o of obsWithCam) {
       const camIdx = camIdxOf.get(o.uuid)
       if (camIdx != null)
@@ -341,7 +341,7 @@ export async function buildGcpAnchors({ cameras, qualifying, camIdxOf, firstPoin
     if (!target.every(Number.isFinite)) continue
     const ptIdx = firstPointIndex + anchorPts.length
     anchorPts.push({ x: target[0], y: target[1], z: target[2] })
-    anchors.push({ ptIdx, target, precision })
+    anchors.push({ ptIdx, target, precision, name: g.name ?? null })
     observations.push({
       camIdx,
       ptIdx,

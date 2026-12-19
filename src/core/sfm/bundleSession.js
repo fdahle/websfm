@@ -363,7 +363,7 @@ export function createBundleSession(ctx) {
   const buildCameraPriorConstraints = (uuidList, reference = null) =>
     buildSurveyPriorConstraints({
       cameras,
-      cameraPriors,
+      cameraPriors: excludedPositions.size ? cameraPriors.filter((p) => !excludedPositions.has(p.uuid)) : cameraPriors,
       uuidList,
       minCameras: cfg.cameraPriorBaMinCameras,
       reference,
@@ -465,6 +465,32 @@ export function createBundleSession(ctx) {
   // Whether a solve held by GCPs (or a DEM) was kept: the ground's height is then
   // controlled, not only the cameras' (focalHeight.js).
   let controlHeld = false
+  // The a posteriori precision of the last kept survey-held solve, asked for on each
+  // stage's last round (reconstruction.js parsePrecision; controlTest.js reads it):
+  // { stage: 'positions' | 'gcps' | 'dem', precision, uuids (the solve's cameras), fit
+  // (SfM → survey), nTies (its points before the GCP points), anchorNames, demCount }.
+  let lastPrecision = null
+  // Camera positions left out after they failed the control check (controlTest.js).
+  const excludedPositions = new Set()
+  // The request for a solve in the survey frame `fit`: the up direction in the solver's
+  // frame is the third row of its rotation.
+  const precisionAsk = (fit) => (fit?.R ? { up: [...fit.R[2]] } : null)
+  const notePrecision = (stage, result, { uuidList, fit, nTies, anchors = [], demCount = 0 }) => {
+    // A kept solve without it (an earlier round) leaves no record: the last one would be stale.
+    if (!result?.precision) {
+      lastPrecision = null
+      return
+    }
+    lastPrecision = {
+      stage,
+      precision: result.precision,
+      uuids: uuidList.slice(),
+      fit: { scale: fit.scale, R: fit.R.map((row) => [...row]) },
+      nTies,
+      anchorNames: anchors.map((a) => a.name ?? null),
+      demCount,
+    }
+  }
   const LOSS_LABEL = { 'huber': 'Huber', 'cauchy': 'Cauchy', 'geman-mcclure': 'Geman–McClure' }
   // `warm`: the model is already converged (a re-solve after a filter, a
   // retriangulation or with survey constraints added), so the solve may stop earlier.
@@ -489,7 +515,16 @@ export function createBundleSession(ctx) {
     label,
     iters,
     refineMode = refineIntrinsics,
-    { cameraPriors = null, refineOnly = null, gcp = null, warm = false, lensSigma = false, preFilter = false } = {},
+    {
+      cameraPriors = null,
+      refineOnly = null,
+      gcp = null,
+      warm = false,
+      lensSigma = false,
+      preFilter = false,
+      // { up }: also return the a posteriori precision (precisionAsk), as `result.precision`.
+      precision = null,
+    } = {},
   ) {
     // Any solve replaces the record of the last one; it is set again below only when
     // this one leaves a converged model (refinePipeline.js skips a re-solve of it).
@@ -659,6 +694,7 @@ export function createBundleSession(ctx) {
         // The lens terms' σ: only on the solves that settle the lens (post-filter, and
         // those held by priors, GCPs or a DEM), not the many interim ones.
         lensSigma: lensSigma && mode !== 'none',
+        ...(precision ? { precision: true, precisionUp: precision.up } : {}),
       })
     let result = await solve(refineMode)
     noteBaSolver(label, result)
@@ -975,7 +1011,8 @@ export function createBundleSession(ctx) {
     log(`${capitalize(label)} reprojection — ${fmtStats(modelReprojStats())}`, 'info', 'Sparse')
     // Converged: LM stopped on its own rule before the iteration cap.
     lastSolve = { mode: refineMode, converged: trace.length > 0 && trace.length < iters }
-    return result
+    // With the precision: the cameras and the tie points it is indexed by.
+    return precision ? { ...result, solveUuids: uuidList, solveTies: ptIds.length } : result
   }
 
   // ── Atmospheric refraction (refraction.js) ─────────────────────────────────────
@@ -1068,6 +1105,7 @@ export function createBundleSession(ctx) {
     ))
       return
     for (let round = 0; round < cfg.cameraPriorBaRounds; round++) {
+      const lastRound = round === cfg.cameraPriorBaRounds - 1
       const uuidList = [...cameras.keys()]
       const constrained = buildCameraPriorConstraints(uuidList)
       if (!constrained) {
@@ -1106,9 +1144,15 @@ export function createBundleSession(ctx) {
           `camera-prior bundle adjustment (round ${round + 1}, calibration '${mode}')`,
           baIterations,
           mode,
-          { cameraPriors: constrained.priors, warm: true, lensSigma: true },
+          {
+            cameraPriors: constrained.priors,
+            warm: true,
+            lensSigma: true,
+            precision: lastRound ? precisionAsk(constrained.fit) : null,
+          },
         )
         if (!r) return
+        notePrecision('positions', r, { uuidList: r.solveUuids ?? uuidList, fit: constrained.fit, nTies: r.solveTies })
         log(
           `Camera-prior bundle adjustment centre residual → ` +
             `${(r.cameraPriorRmsAfter * constrained.fit.scale).toPrecision(3)} project units`,
@@ -1132,6 +1176,7 @@ export function createBundleSession(ctx) {
         cameraPriors: constrained.priors,
         ...(rig ? { rig: rig.attach(uuidList) } : {}),
         solver: baSolver,
+        ...(lastRound ? { precision: true, precisionUp: precisionAsk(constrained.fit)?.up } : {}),
       })
       noteBaSolver(`camera-prior bundle adjustment (round ${round + 1})`, result)
       noteControl('camera-prior bundle adjustment', result, uuidList)
@@ -1148,6 +1193,7 @@ export function createBundleSession(ctx) {
       }
       uuidList.forEach((uuid, ci) => cameras.set(uuid, { ...cameras.get(uuid), ...result.cameras[ci] }))
       setTrackPositions(ptIds, result.pos)
+      notePrecision('positions', result, { uuidList, fit: constrained.fit, nTies: ptIds.length })
       log(
         `Camera-prior bundle adjustment RMS ${result.costBefore.toFixed(2)}px → ` +
           `${result.costAfter.toFixed(2)}px; centre residual → ` +
@@ -1184,6 +1230,7 @@ export function createBundleSession(ctx) {
     // The last solve that held the camera heights with the GCPs, checked after both rounds.
     let heldHeights = null
     for (let round = 0; round < 2; round++) {
+      const lastRound = round === 1
       const uuidList = [...cameras.keys()]
       prepareRollingShutter()
       const camList = uuidList.map((u) => cameras.get(u))
@@ -1238,9 +1285,15 @@ export function createBundleSession(ctx) {
           `GCP-anchored bundle adjustment (round ${round + 1}, calibration '${gcpMode}')`,
           baIterations,
           gcpMode,
-          { cameraPriors: constrainedCameras?.priors ?? null, gcp: setup, lensSigma: true },
+          {
+            cameraPriors: constrainedCameras?.priors ?? null,
+            gcp: setup,
+            lensSigma: true,
+            precision: lastRound ? precisionAsk(fit) : null,
+          },
         )
         if (!r) break
+        notePrecision('gcps', r, { uuidList: r.solveUuids ?? uuidList, fit, nTies: r.solveTies, anchors })
         controlHeld = true
         heldHeights = constrainedCameras?.heights?.held ? { uuidList, frame } : null
         log(
@@ -1267,6 +1320,7 @@ export function createBundleSession(ctx) {
         cameraPriors: constrainedCameras?.priors ?? [],
         ...(rig ? { rig: rig.attach(uuidList) } : {}),
         solver: baSolver,
+        ...(lastRound ? { precision: true, precisionUp: precisionAsk(fit)?.up } : {}),
       })
       noteBaSolver(`GCP-anchored bundle adjustment (round ${round + 1})`, result)
       noteControl('GCP-anchored bundle adjustment', result, uuidList)
@@ -1295,6 +1349,7 @@ export function createBundleSession(ctx) {
       // Only the original (non-anchor) points are kept — the synthetic anchor
       // points were scratch space for this BA pass, not real SIFT tracks.
       setTrackPositions(ptIds, result.pos)
+      notePrecision('gcps', result, { uuidList, fit, nTies: ptIds.length, anchors })
       controlHeld = true
       heldHeights = constrainedCameras?.heights?.held ? { uuidList, frame } : null
       log(
@@ -1451,9 +1506,21 @@ export function createBundleSession(ctx) {
         `DEM-held bundle adjustment (round ${round + 1}, calibration '${mode}')`,
         baIterations,
         mode,
-        { cameraPriors: held.priorSet?.priors ?? null, gcp, lensSigma: true },
+        {
+          cameraPriors: held.priorSet?.priors ?? null,
+          gcp,
+          lensSigma: true,
+          precision: round === rounds - 1 ? precisionAsk(held.fit) : null,
+        },
       )
       if (!r) return record.rounds.length > 1 ? record : null
+      notePrecision('dem', r, {
+        uuidList: r.solveUuids ?? uuidList,
+        fit: held.fit,
+        nTies: r.solveTies,
+        anchors: gcp.anchors,
+        demCount: gcp.demCount,
+      })
     }
     // Where the tie points sit against the DEM now, in the frame they were held in.
     const uuidList = [...cameras.keys()]
@@ -1560,6 +1627,10 @@ export function createBundleSession(ctx) {
     solverTotals: baSolverTotals,
     // The readout trial's verdict: 'kept', 'dropped', or null (not run).
     readoutVerdict: () => readoutVerdict,
+    // The a posteriori precision of the last kept survey-held solve, or null (notePrecision).
+    lastPrecision: () => lastPrecision,
+    // Leave these camera positions out of every later solve held to positions.
+    excludePositions: (uuids) => uuids.forEach((u) => excludedPositions.add(u)),
   }
 }
 

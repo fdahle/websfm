@@ -52,6 +52,7 @@ guide (`src/guide/`) and glossary (`src/glossary/`). Parameters are named as in
   - [6.9 Control candidates from a reference orthophoto or DEM](#69-control-candidates-from-a-reference-orthophoto-or-dem)
   - [6.10 DEM co-registration to a reference DEM](#610-dem-co-registration-to-a-reference-dem)
   - [6.11 Atmospheric refraction](#611-atmospheric-refraction)
+  - [6.12 Precision and the control check](#612-precision-and-the-control-check)
 - [7. Dense multi-view stereo](#7-dense-multi-view-stereo)
   - [7.1 Depth maps](#71-depth-maps)
   - [7.2 Method: Fast and Full](#72-method-fast-and-full)
@@ -1690,6 +1691,53 @@ on a vertical film block with its lens held to the certificate, removing the ref
 the bend past the last GCP column worse (an opposite, larger radial error left uncovered);
 with the lens self-calibrated it changed nothing.
 
+### 6.12 Precision and the control check
+
+The last round of each held stage (camera positions, GCPs, reference DEM; §6.4, §6.5)
+asks the solver for its a posteriori precision (`bundle/precision.rs`, solver slot 14),
+and `core/sfm/controlTest.js` reads it.
+
+- **Covariances.** The solve ends with an undamped pass at the solution. Its reduced
+  camera system S (poses and lens terms, points eliminated) is factorised by the sparse
+  supernodal Cholesky (§4.5), and the **selected inversion** (Takahashi, Fagan & Chen 1973;
+  supernodal as in Lin et al. 2011, `sparse_chol.rs` `selected_inverse`) gives every
+  block of S⁻¹ on the factor's pattern, in place, for about the work of the factorisation.
+  That pattern covers every pose-pose and pose-lens pair that shares a point. From it come
+  the poses' covariances: the centre through C = −Rᵀt, the orientation about the camera's
+  own axes. The points' come through the Schur complement:
+  Σ_X = C⁻¹ + C⁻¹EᵀS⁻¹EC⁻¹. A point seen once is regularised along its ray, where it moves
+  no residual. The covariances are cofactors (σ0 = 1). The summary scales them by σ̂0² and
+  takes them into the survey frame (s²RΣRᵀ, the fit of that stage), in metres. A solve
+  too large to store S (the implicit path) reports `too-large`, one without a datum
+  `no-datum`.
+- **Variance components** (Förstner 1979, one step). σ̂0² = Σ vᵀPv / r overall and per
+  group: tie points, GCP marks, GCP coordinates, DEM heights, camera positions and
+  orientations. r_k is the group's redundancy, Σ(rank − w·tr(PΣ_l̂)) over its
+  observations, with w the robust (Huber) weight. The ties take the remainder of the
+  total n − u, so the groups sum to it. One step is biased when another group's weight
+  is far off, so a group's σ0 is a diagnostic, not a reweighting.
+- **Leave-one-out test** (Baarda 1968 data snooping, independent of the Huber weight).
+  For a control item with residual v, weighted covariance Σ_eff = Σ_ll / w = LLᵀ and the
+  covariance of its adjusted value Σ_l̂: Q_vv = Σ_eff − Σ_l̂, and M = L⁻¹Q_vvL⁻ᵀ = Σ sⱼuⱼuⱼᵀ.
+  Only the directions with sⱼ > 0.05 are checked: a GCP in one photo has none along its
+  ray, so it is tested across it alone. With eⱼ = uⱼᵀL⁻¹v / sⱼ, the statistic is
+  T = Σ eⱼ² / (w + 1/sⱼ − 1), χ²(dof) under the null hypothesis. The leave-one-out offset is
+  −L·Σ eⱼuⱼ: where the rest of the solve puts the item, less its target.
+- **Verdicts.** α = `controlCheckAlpha` (0.001: χ²(1/2/3) 10.8/13.8/16.3). Declared
+  accuracies are often optimistic. With at least `controlCheckMinItems` items checked,
+  each group's statistics are divided by s² = max(1, median(T / median χ²(dof))) first,
+  so a group-wide excess does not fail every item. If more than
+  `controlCheckMaxExcludedShare` of the camera positions fail, the error is a shared one
+  (a datum, a lever arm, a time offset): a warning names it and none is left out.
+  Otherwise the failing positions are left out (`bundleSession.js` `excludePositions`)
+  and that stage is solved again, up to `controlCheckRounds` times. They stay out of the
+  post-hoc pose fit (§6.3) and Optimize cameras (`summary.positionsLeftOut`). GCPs are
+  only named.
+- **Checked on synthetic blocks** (`bundle/tests/precision_tests.rs`): camera and point
+  σ match their spread over repeated noise draws to within ±15 %. The sparse direct and
+  dense paths agree. σ̂0² per group is 1 ± 0.1 for correctly weighted groups. A camera
+  position 12 σ off and a GCP 10 σ off vertically fail and are located, the rest pass.
+
 ---
 
 ## 7. Dense multi-view stereo
@@ -2573,6 +2621,7 @@ Report's *Methods and references*). A unit test keeps this section in step with 
 - Arandjelović, R. & Zisserman, A. (2012). Three things everyone should know to improve object retrieval. IEEE Conference on Computer Vision and Pattern Recognition (CVPR). https://doi.org/10.1109/CVPR.2012.6248018
 - Arandjelović, R. & Zisserman, A. (2013). All about VLAD. IEEE Conference on Computer Vision and Pattern Recognition (CVPR), 1578–1585. https://doi.org/10.1109/CVPR.2013.207
 - ASPRS (2023). ASPRS Positional Accuracy Standards for Digital Geospatial Data, Edition 2, Version 1.0. American Society for Photogrammetry and Remote Sensing. https://publicdocuments.asprs.org/PositionalAccuracyStd-Ed2-V1
+- Baarda, W. (1968). A testing procedure for use in geodetic networks. Netherlands Geodetic Commission, Publications on Geodesy, New Series 2(5), Delft.
 - Barath, D., Noskova, J., Ivashechkin, M. & Matas, J. (2020). MAGSAC++, a fast, reliable and accurate robust estimator. IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR). https://arxiv.org/abs/1912.05909
 - Benassi, F., Dall'Asta, E., Diotri, F., Forlani, G., Morra di Cella, U., Roncella, R. & Santise, M. (2017). Testing accuracy and repeatability of UAV blocks oriented with GNSS-supported aerial triangulation. Remote Sensing 9(2), 172. https://doi.org/10.3390/rs9020172
 - Besl, P. J. & McKay, N. D. (1992). A method for registration of 3-D shapes. IEEE Transactions on Pattern Analysis and Machine Intelligence 14(2), 239–256. https://doi.org/10.1109/34.121791
@@ -2589,6 +2638,7 @@ Report's *Methods and references*). A unit test keeps this section in step with 
 - DeTone, D., Malisiewicz, T. & Rabinovich, A. (2018). SuperPoint: self-supervised interest point detection and description. CVPR Workshops. https://doi.org/10.1109/CVPRW.2018.00060
 - Edlén, B. (1966). The refractive index of air. Metrologia 2(2), 71–80. https://doi.org/10.1088/0026-1394/2/2/002
 - Fischler, M. A. & Bolles, R. C. (1981). Random sample consensus: a paradigm for model fitting with applications to image analysis and automated cartography. Communications of the ACM 24(6), 381–395. https://doi.org/10.1145/358669.358692
+- Förstner, W. (1979). Ein Verfahren zur Schätzung von Varianz- und Kovarianzkomponenten. Allgemeine Vermessungs-Nachrichten 86, 446–453.
 - Galliani, S., Lasinger, K. & Schindler, K. (2015). Massively parallel multiview stereopsis by surface normal diffusion. IEEE International Conference on Computer Vision (ICCV). https://doi.org/10.1109/ICCV.2015.106
 - Graves, A., Fernández, S., Gomez, F. & Schmidhuber, J. (2006). Connectionist temporal classification: labelling unsegmented sequence data with recurrent neural networks. International Conference on Machine Learning (ICML), 369–376. https://doi.org/10.1145/1143844.1143891
 - Garland, M. & Heckbert, P. S. (1997). Surface simplification using quadric error metrics. SIGGRAPH 97, 209–216. https://doi.org/10.1145/258734.258849
@@ -2601,6 +2651,7 @@ Report's *Methods and references*). A unit test keeps this section in step with 
 - Kannala, J. & Brandt, S. S. (2006). A generic camera model and calibration method for conventional, wide-angle, and fish-eye lenses. IEEE Transactions on Pattern Analysis and Machine Intelligence 28(8), 1335–1340. https://doi.org/10.1109/TPAMI.2006.153
 - Kazhdan, M. & Hoppe, H. (2013). Screened Poisson surface reconstruction. ACM Transactions on Graphics 32(3), 29. https://doi.org/10.1145/2487228.2487237
 - Liao, M., Wan, Z., Yao, C., Chen, K. & Bai, X. (2020). Real-time scene text detection with differentiable binarization. AAAI Conference on Artificial Intelligence 34(07), 11474–11481. https://doi.org/10.1609/aaai.v34i07.6812
+- Lin, L., Yang, C., Meza, J. C., Lu, J., Ying, L. & E, W. (2011). SelInv — an algorithm for selected inversion of a sparse symmetric matrix. ACM Transactions on Mathematical Software 37(4), 40. https://doi.org/10.1145/1916461.1916464
 - Lindenberger, P., Sarlin, P.-E. & Pollefeys, M. (2023). LightGlue: local feature matching at light speed. IEEE/CVF International Conference on Computer Vision (ICCV), 17581–17592. https://doi.org/10.1109/ICCV51070.2023.01616
 - Lindenberger, P., Sarlin, P.-E., Miksik, O. & Pollefeys, M. (2026). FlexGlue: sparse-to-dense feature matching and visual disambiguation. arXiv preprint 2610.32976. https://arxiv.org/abs/2610.32976
 - Lowe, D. G. (2004). Distinctive image features from scale-invariant keypoints. International Journal of Computer Vision 60(2), 91–110. https://doi.org/10.1023/B:VISI.0000029664.99615.94
@@ -2615,6 +2666,7 @@ Report's *Methods and references*). A unit test keeps this section in step with 
 - Schönberger, J. L. & Frahm, J.-M. (2016). Structure-from-motion revisited. IEEE Conference on Computer Vision and Pattern Recognition (CVPR). https://doi.org/10.1109/CVPR.2016.445
 - Schönberger, J. L., Zheng, E., Frahm, J.-M. & Pollefeys, M. (2016). Pixelwise view selection for unstructured multi-view stereo. European Conference on Computer Vision (ECCV). https://doi.org/10.1007/978-3-319-46487-9_31
 - Nuth, C. & Kääb, A. (2011). Co-registration and bias corrections of satellite elevation data sets for quantifying glacier thickness change. The Cryosphere 5(1), 271–290. https://doi.org/10.5194/tc-5-271-2011
+- Takahashi, K., Fagan, J. & Chen, M.-S. (1973). Formation of a sparse bus impedance matrix and its application to short circuit study. Proceedings of the 8th Power Industry Computer Applications Conference (PICA), 63–69.
 - Vautherin, J., Rutishauser, S., Schneider-Zapp, K., Choi, H. F., Chovancova, V., Glass, A. & Strecha, C. (2016). Photogrammetric accuracy and modeling of rolling shutter cameras. ISPRS Annals of the Photogrammetry, Remote Sensing and Spatial Information Sciences III-3, 139–146. https://doi.org/10.5194/isprs-annals-III-3-139-2016
 - Wang, J. & Olson, E. (2016). AprilTag 2: Efficient and robust fiducial detection. IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS), 4193–4198. https://doi.org/10.1109/IROS.2016.7759617
 - xDEM contributors (2026). xDEM: analysis of digital elevation models for geosciences. Software, Zenodo. https://doi.org/10.5281/zenodo.4809697

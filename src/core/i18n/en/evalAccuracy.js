@@ -1,5 +1,6 @@
 // Quality Report ▸ Accuracy (components/modals/eval/EvalAccuracySection.vue): GCP and
-// pose residuals, scale bars, the DEM against the GCPs and a reference DEM hold.
+// pose residuals, scale bars, the DEM against the GCPs, a reference DEM hold and the
+// precision and control check of the held solve.
 export default {
   tab: {
     gcps: 'GCP Accuracy',
@@ -7,6 +8,7 @@ export default {
     scale: 'Scale Bars',
     dem: 'DEM vs GCPs',
     hold: 'Reference DEM Hold',
+    precision: 'Precision',
   },
   tile: {
     rmse: '{basis, select, check {Checkpoint RMSE} loo {Leave-one-out RMSE} other {Control fit RMSE}}',
@@ -54,6 +56,16 @@ export default {
     vsDem: 'height vs DEM',
     medianAfter: 'Median after',
     minusDem: 'height − DEM',
+    sigma0: 'σ0',
+    sigma0Hint: '≈1: the observations are as precise as declared',
+    camSigma: 'Camera σ E / N / Up',
+    camSigmaHint: 'median over the cameras',
+    oriSigma: 'Orientation σ tilt / swing',
+    oriSigmaHint: 'median over the cameras',
+    tieSigma: 'Tie point σ horizontal / vertical',
+    tieSigmaHint: 'median of {n, number}; 95 % within {h} / {v} m',
+    controlCheck: 'Control failing / left out',
+    controlCheckHint: '{n, plural, one {# item checked} other {# items checked}}',
   },
   pairOf: '{a} / {b}',
   col: {
@@ -78,7 +90,22 @@ export default {
     gcp: 'GCP',
     demZ: 'DEM Z',
     gcpZ: 'GCP Z',
+    kind: 'Kind',
+    count: 'Count',
+    redundancy: 'Redundancy',
+    testRatio: 'Test / limit',
+    verdict: 'Verdict',
   },
+  group: {
+    ties: 'Tie points',
+    marks: 'GCP marks',
+    gcps: 'GCP coordinates',
+    dem: 'Reference DEM heights',
+    positions: 'Camera positions',
+    orientations: 'Camera orientations',
+  },
+  controlKind: { position: 'Camera position', gcp: 'GCP' },
+  verdict: { pass: 'pass', fail: 'fails', excluded: 'left out', unchecked: 'not checked' },
   exif: 'EXIF GPS',
   imported: 'Imported',
   yes: 'yes',
@@ -103,6 +130,11 @@ export default {
     "Every bar is reported, whether or not it defined the scale — a georeferenced project's bars are independent checks against the CRS fit, and a bar excluded from the fit still shows its residual. Bars with no declared 1σ are equally weighted, not surveyed.",
   holdNote:
     "Tie points over stable ground held to “{reference}” (± {sigma} {unit}) in the frame of the {frame, select, gcps {GCPs} other {camera positions}}: their height minus the DEM's, as the solve saw them. A falling NMAD is the bend taken out; the median is what the DEM and the control disagree by.",
+  precisionNone:
+    'No precision for this run: {why, select, tooLarge {the model is too large to invert in the memory budget} singular {the held solve is not determined, a weak network} other {nothing fixes its position, rotation and scale}}.',
+  noControl: 'No camera positions or GCPs held the solve.',
+  precisionNote:
+    'The precision of the last solve held by {stage, select, gcps {GCPs} dem {the reference DEM} other {camera positions}}, scaled by its σ0. σ0 per kind compares each kind’s residuals with its declared accuracy: well above 1, that kind is less accurate than declared. Each camera position and GCP is tested against where the rest of the solve puts it (Δ, in metres); past 1 it disagrees beyond its accuracy. Failing camera positions are left out and the model solved again; GCPs are kept, check their coordinates and marks.',
   noDem: 'Build a DEM first.',
   noDemGcps: 'No enabled GCPs with coordinates.',
   demNote:

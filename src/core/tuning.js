@@ -582,6 +582,33 @@ export const SFM_TUNING = {
   //
   // See demHoldRounds.
   demHoldGridSide: 400,
+  // ── Control check ──
+  // Rounds of the control check after the solves held to camera positions, GCPs or a DEM:
+  // each leaves out the camera positions that disagree with the photos and solves again.
+  // 0 only reports them.
+  //
+  // controlTest.js runControlCheck: Baarda's data snooping on the leave-one-out offset of
+  // each control item from the selected inverse (bundle/precision.rs). GCPs are never left
+  // out, only named. A round costs one more held stage. Synthetic checks: a 12 σ camera
+  // position and a 10 σ vertical GCP error are found and located
+  // (bundle/tests/precision_tests.rs), the others pass.
+  controlCheckRounds: 2,
+  // How unlikely a control item's offset must be, if it were right, to fail the check.
+  // Lower finds fewer, only the clearest, errors.
+  //
+  // α of the χ² test with the item's checked directions as its degrees of freedom (1–3);
+  // 0.001 is χ²(3) 16.3, the usual choice in geodetic networks.
+  controlCheckAlpha: 0.001,
+  // From this many checked items of a kind on, their declared precision is scaled to the
+  // median disagreement, so a precision given too small does not fail them all.
+  //
+  // The group scale s² = max(1, median(T / median χ²(dof))) (controlTest.js groupScale).
+  controlCheckMinItems: 5,
+  // When more than this share of the camera positions fail, none is left out: so many point
+  // to a shared error (a datum, an antenna offset, a time offset), which a warning names.
+  //
+  // controlTest.js controlVerdicts `systematic`.
+  controlCheckMaxExcludedShare: 0.1,
   // ── Self-calibration ──
   // From this many photos on, the bundle adjustments during registration refine a shared
   // focal and radial distortion (k1), instead of leaving them to the passes after it.

@@ -44,6 +44,13 @@ control, some oblique photos, or a second flight at another height, or hold a ca
 from a block flown with control (**Import ▸ Calibration**, or **Estimated** ▸ **Use for
 next run** in the Sensor table); keep some GCPs as checkpoints to measure it.
 
+After the solve held to them, Sparse Model tests each camera position against where the
+photos put it (the [control check](help:a-posteriori-precision)). One far off, such as a
+GNSS jump or a wrong row, is left out and the model solved again, and the log names it.
+When many disagree together, none is left out and a warning points at a shared cause: a
+datum, the antenna offset or a time offset. GCPs that fail the same test are named and
+kept. Quality Report ▸ Accuracy ▸ Precision lists every one.
+
 Positions along one straight line (a single strip, a corridor) do not fix how the model
 is rolled about that line. In an aerial project the photos looking down fix it, as do
 orientation angles (omega, phi, kappa) imported with the positions; otherwise

@@ -40,6 +40,7 @@ import { isFisheyeModel } from './distortion.js'
 import { numStats, fmtStats, modelResiduals as residualsOf, trackHist } from './modelStats.js'
 import { createSelfCalFold } from './selfCalFold.js'
 import { createBundleSession } from './bundleSession.js'
+import { runControlCheck } from './controlTest.js'
 import { readoutSummary } from './rollingShutter.js'
 import { createRigModel } from './rigModel.js'
 import { resolveK } from './reconstruction.js'
@@ -817,6 +818,22 @@ export async function reconstructSingleModel(input, hooks = {}) {
       report('gcpBundle', 1, msg('progress.label.demHold'), { done: cameras.size, total: imgs.length })
       demHoldRecord = await bundles.runDemAnchoredBundleAdjust()
     }
+    // The control check and the precision of the last held solve (controlTest.js): camera
+    // positions that fail it are left out and that stage is solved again.
+    const precisionRecord = surveyHeld
+      ? await runControlCheck({
+          session: bundles,
+          cfg,
+          log,
+          nameOfCam: (u) => imageByUuid(u)?.name ?? u,
+          metresPerUnit: refractionFrame?.metresPerUnit ?? 1,
+          rerun: async (stage) => {
+            if (stage === 'positions') await bundles.runCameraPriorBundleAdjust()
+            else if (stage === 'gcps') await bundles.runGcpAnchoredBundleAdjust()
+            else demHoldRecord = (await bundles.runDemAnchoredBundleAdjust()) ?? demHoldRecord
+          },
+        })
+      : null
     // The coarse tie points the held solves left out (coarseTies.js), back in the model.
     const coarseRestore = bundles.restoreCoarsePoints()
     if (coarseRestore) refreshTracks()
@@ -966,6 +983,12 @@ export async function reconstructSingleModel(input, hooks = {}) {
     }
     summary.registrationCheck = registrationCheck
     if (demHoldRecord) summary.demHold = demHoldRecord
+    // The a posteriori precision and the control check of the last held solve (controlTest.js).
+    if (precisionRecord) summary.precision = precisionRecord
+    // The camera positions the control check left out: the pose georeference and
+    // Optimize cameras leave them out too.
+    const leftOut = precisionRecord?.positions?.filter((q) => q.verdict === 'excluded').map((q) => q.uuid) ?? []
+    if (leftOut.length) summary.positionsLeftOut = leftOut
     if (coarseRestore) summary.heldCoarseTies = coarseRestore
     if (rig) summary.rig = { bands: rig.summary(), placed: rigCompleted.length }
     // Solves held to camera positions, GCPs or a DEM that the safety bound refused: the

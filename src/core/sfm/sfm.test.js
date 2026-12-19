@@ -1060,6 +1060,41 @@ describe('reconstruct — held to a reference DEM (F13)', () => {
 })
 
 // A3: retriangulation + track merging (pure helpers, tested directly).
+describe('reconstruct — control check and precision', () => {
+  // A 4×6 block with camera positions at 5 cm, one of them 1 m off (20 σ): the check
+  // finds it, leaves it out and solves again; the others pass, and the summary carries
+  // the precision of the held solve.
+  it('leaves out the wrong camera position and reports the precision', async () => {
+    const sc = aerialBlock({ seed: 11, rows: 4, cols: 6, nPoints: 2500, priors: true })
+    const wrong = sc.cameraPriors[9]
+    const cameraPriors = sc.cameraPriors.map((p) => (p === wrong ? { ...p, x: p.x + 1 } : p))
+    const name = sc.images.find((im) => im.uuid === wrong.uuid).name
+    const logs = []
+    const out = await reconstruct(
+      { images: sc.images, pairs: sc.pairs, cameraPriors, settings: { secondaryModels: false } },
+      { onLog: (m, level) => logs.push([level, String(m)]) },
+    )
+    expect(out.status).toBe('done')
+    const warned = logs.filter(([l, m]) => l === 'warn' && m.startsWith('Control check'))
+    expect(warned).toHaveLength(1)
+    expect(warned[0][1]).toContain(name)
+    const p = out.summary.precision
+    expect(p.status).toBe('ok')
+    expect(p.positions.filter((q) => q.verdict === 'excluded').map((q) => q.uuid)).toEqual([wrong.uuid])
+    expect(p.positions.filter((q) => q.verdict === 'fail')).toEqual([])
+    expect(out.summary.positionsLeftOut).toEqual([wrong.uuid])
+    // Where the photos put it: about 1 m west of its given position.
+    const out1 = p.positions.find((q) => q.uuid === wrong.uuid)
+    expect(out1.d[0]).toBeLessThan(-0.7)
+    expect(out1.d[0]).toBeGreaterThan(-1.3)
+    expect(p.cameras).toHaveLength(24)
+    expect(p.cameraStats.e).toBeGreaterThan(0)
+    expect(p.cameraStats.e).toBeLessThan(0.05)
+    expect(p.ties.n).toBeGreaterThan(500)
+    expect(logs.some(([l, m]) => l === 'info' && m.startsWith('A posteriori precision'))).toBe(true)
+  }, 120_000)
+})
+
 describe('retriangulatePairs / mergeSplitTracks (A3)', () => {
   // Three cameras looking at a world point W; keypoint index 0 in each is W's
   // exact projection, so reprojection is zero and gates always pass.

@@ -459,7 +459,8 @@ export function createCloudEdits({
       const result = unpackReconstructionResult(
         await run(packed, {
           gcps: survey.gcps,
-          cameraPriors: survey.cameraPriors,
+          // Not the camera positions the run's control check left out.
+          cameraPriors: survey.cameraPriors.filter((p) => !summary.value?.positionsLeftOut?.includes(p.uuid)),
           ...(demHold ? { demHold } : {}),
           ...(rig ? { rig } : {}),
           // Ties weigh one detection pixel, as in the run (core/sfm/baObservations.js).
@@ -501,6 +502,7 @@ export function createCloudEdits({
           selfCalDistortion: summary.value?.selfCalDistortion ?? [],
           fiducialTransforms: summary.value?.fiducialTransforms ?? [],
           refraction: summary.value?.refraction ?? [],
+          ...(summary.value?.positionsLeftOut ? { positionsLeftOut: summary.value.positionsLeftOut } : {}),
         }
       healthDirty.value++
       reconStatus.value = 'done'

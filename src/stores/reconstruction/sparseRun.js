@@ -155,6 +155,7 @@ export function createSparseRun({
           .map((g) => gcpToSurveyFrame(g, surveyFrame))
           .map((g) => ({
             role: 'control',
+            name: g.name ?? null,
             x: g.x,
             y: g.y,
             z: g.z,

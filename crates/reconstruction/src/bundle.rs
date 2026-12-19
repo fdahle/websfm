@@ -14,6 +14,7 @@ mod model;
 mod normal;
 mod implicit;
 mod sigma;
+mod precision;
 pub(crate) use solve::*;
 pub(crate) use camera::*;
 use schur::*;
@@ -23,6 +24,7 @@ use model::*;
 use normal::*;
 use implicit::*;
 use sigma::*;
+use precision::*;
 
 // LM damping: its floor and cap, and how many tries one iteration may take to reach
 // the cap (×4 each try, 31 from the floor). A step under PARAM_TOL of the model's size
@@ -333,9 +335,13 @@ fn bundle_adjust_impl(
     // the reduced matrix at the solution without damping (`cov_pass`), keeps it and stops.
     // The last accepted step's own matrix will not do: a converged solve rejects steps to
     // rounding, raising λ, and may then accept a last tiny one at a large λ.
-    let want_cov = solver.covariance && refine;
+    // The precision (solver slot 14) reads the same pass, with the points' C and the
+    // loss threshold of it.
+    let want_lens = solver.covariance && refine;
+    let want_cov = want_lens || solver.precision;
     let mut cov_pass = false;
     let mut last_s: Option<Vec<f64>> = None;
+    let mut last_cmat: Option<(Vec<M3>, f64)> = None;
     // The implicit solve's counterpart: B, S's diagonal blocks, the points' C⁻¹.
     let mut last_implicit: Option<(Vec<f64>, Vec<f64>, Vec<Option<M3>>)> = None;
     let mut lambda = 1e-3f64;              // LM damping
@@ -470,7 +476,7 @@ fn bundle_adjust_impl(
                 lambda = (lambda * 4.0).min(LAMBDA_MAX);
             }
         }
-        if cov_pass { break; }
+        if cov_pass { last_cmat = Some((nrm.cmat, dh)); break; }
         // No step lowers the cost, even at the largest damping.
         let done = if !accepted { true } else {
             trace.push(if keep { Model::rms_of(&w.res) } else { m.rms(&st) });
@@ -488,7 +494,14 @@ fn bundle_adjust_impl(
     let cost_after = if keep { Model::rms_of(&w.res) } else { m.rms(&st) };
     let anchor_rms_after = problem.anchor_rms(&st.pts);
     let camera_prior_rms_after = problem.camera_prior_rms(&st.cams);
-    let cov_state = if !want_cov { None } else if let Some(s) = last_s.take() { Some((s, None)) }
+    // The precision first: it reads S, which the lens σ then take (and change).
+    let prec = if !solver.precision { Vec::new() } else {
+        match (last_s.as_ref(), last_cmat.as_ref()) {
+            (Some(s), Some((cmat, dh))) => precision(&m, &plan, &st, s, cmat, *dh, solver.up, solver.memory),
+            _ => precision_failed(if plan.implicit { PRECISION_TOO_LARGE } else { PRECISION_SINGULAR }),
+        }
+    };
+    let cov_state = if !want_lens { None } else if let Some(s) = last_s.take() { Some((s, None)) }
         else { last_implicit.take().map(|(b, pre, cinv)| (pre, Some((b, cinv)))) };
     let sigmas = match cov_state {
         Some((s, imp)) => lens_sigmas(&m, &plan, &st, &solver, s, imp, &mut w),
@@ -527,6 +540,7 @@ fn bundle_adjust_impl(
         out.push((sigmas.len() / LENS_SIGMA_LEN) as f64);
         out.extend_from_slice(&sigmas);
     }
+    out.extend_from_slice(&prec);
     if !rs_flat.is_empty() { for c in 0..n_cam { out.push(m.tau_of(c, &st.gpar)); } }
     out.extend_from_slice(&trace);
     prof::add(14, t0);
@@ -591,3 +605,6 @@ mod lens_sigma_tests;
 #[cfg(test)]
 #[path = "bundle/tests/robust_sigma_tests.rs"]
 mod robust_sigma_tests;
+#[cfg(test)]
+#[path = "bundle/tests/precision_tests.rs"]
+mod precision_tests;

@@ -267,6 +267,32 @@ export const REFERENCES = {
     doi: '10.1364/JOSAA.4.000629',
   },
 
+  // The a posteriori precision and the control check of a held bundle adjustment.
+  baarda1968: {
+    authors: ['Willem Baarda'],
+    year: 1968,
+    title: 'A testing procedure for use in geodetic networks',
+    venue: 'Netherlands Geodetic Commission, Publications on Geodesy, New Series 2(5), Delft',
+  },
+  forstner1979: {
+    authors: ['Wolfgang Förstner'],
+    year: 1979,
+    title: 'Ein Verfahren zur Schätzung von Varianz- und Kovarianzkomponenten',
+    venue: 'Allgemeine Vermessungs-Nachrichten 86, 446–453',
+  },
+  takahashi1973: {
+    authors: ['Kazuhiro Takahashi', 'John Fagan', 'Mo-Shing Chen'],
+    year: 1973,
+    title: 'Formation of a sparse bus impedance matrix and its application to short circuit study',
+    venue: 'Proceedings of the 8th Power Industry Computer Applications Conference (PICA), 63–69',
+  },
+  lin2011: {
+    authors: ['Lin Lin', 'Chao Yang', 'Juan C. Meza', 'Jianfeng Lu', 'Lexing Ying', 'Weinan E'],
+    year: 2011,
+    title: 'SelInv — an algorithm for selected inversion of a sparse symmetric matrix',
+    venue: 'ACM Transactions on Mathematical Software 37(4), 40',
+    doi: '10.1145/1916461.1916464',
+  },
   // ── Dense reconstruction ──
   bleyer2011: {
     authors: ['Michael Bleyer', 'Christoph Rhemann', 'Carsten Rother'],

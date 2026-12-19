@@ -668,7 +668,7 @@ impl Symbolic {
     }
 }
 
-impl Factor<'_> {
+impl<'a> Factor<'a> {
     /// The factor's storage, for the next `factor_reusing`.
     pub(crate) fn into_vals(self) -> Vec<f64> { self.vals }
 
@@ -726,6 +726,123 @@ impl Factor<'_> {
             x[pat.offs[blk]..pat.offs[blk] + s.dims[k]].copy_from_slice(&y[s.off[k]..s.off[k + 1]]);
         }
         x
+    }
+
+    /// The inverse of A on the factor's own pattern, in place of the factor: every block
+    /// (i, j) of A⁻¹ where L has a block, which is every diagonal block and every pair of
+    /// blocks coupled in A (Takahashi, Fagan & Chen 1973; by supernodes, as in SelInv, Lin
+    /// et al. 2011). Supernode J from the root down, its rows R a clique of later columns:
+    ///   B = L_RJ·L_JJ⁻¹,  Z_RJ = −Z_RR·B,  Z_JJ = L_JJ⁻ᵀ·L_JJ⁻¹ − Bᵀ·Z_RJ,
+    /// Z_RR read from J's ancestors, already inverted. Each panel is written by its own
+    /// supernode alone, reading only its ancestors', so the schedule's waves (reversed)
+    /// and subtree tasks (each top-down) run side by side, with the same bits as one loop.
+    /// About the work of one factorisation; no memory beyond a panel's Z_RR.
+    pub(crate) fn selected_inverse(self) -> SelInv<'a> {
+        let s = self.sym;
+        let mut vals = self.vals;
+        let vp = SyncPtr::of(&mut vals);
+        let sch = &s.sched;
+        for wv in (0..sch.wave_ptr.len().saturating_sub(1)).rev() {
+            let wave = &sch.wave_sn[sch.wave_ptr[wv]..sch.wave_ptr[wv + 1]];
+            if wave.len() == 1 { s.invert_one(vp, wave[0] as usize) }
+            else { for_each_index(wave.len(), |k| s.invert_one(vp, wave[k] as usize)) }
+        }
+        for_each_index(sch.task_ptr.len().saturating_sub(1), |k| {
+            for &t in sch.task_sn[sch.task_ptr[k]..sch.task_ptr[k + 1]].iter().rev() { s.invert_one(vp, t as usize) }
+        });
+        let mut pos = vec![0usize; s.order.len()];
+        for (k, &b) in s.order.iter().enumerate() { pos[b] = k }
+        SelInv { sym: s, vals, pos }
+    }
+}
+
+/// A⁻¹ on the pattern of A's factor (`Factor::selected_inverse`).
+pub(crate) struct SelInv<'a> {
+    sym: &'a Symbolic,
+    vals: Vec<f64>,
+    pos: Vec<usize>, // BlockPattern block → position
+}
+
+impl SelInv<'_> {
+    /// Block (a, b) of A⁻¹ (BlockPattern block ids) into `out`, dims[a] × dims[b] row-major;
+    /// false when the factor has no place for it (two blocks never coupled in A, nor by fill).
+    pub(crate) fn block(&self, a: usize, b: usize, out: &mut [f64]) -> bool {
+        let s = self.sym;
+        let (pa, pb) = (self.pos[a], self.pos[b]);
+        let (hi, lo) = if pa >= pb { (pa, pb) } else { (pb, pa) };
+        let t = s.sn_of[lo];
+        let row0 = if s.sn_of[hi] == t { s.off[hi] - s.off[s.sn_start[t]] } else {
+            match s.rows[s.rows_ptr[t]..s.rows_ptr[t + 1]].binary_search(&(hi as u32)) {
+                Ok(e) => s.width[t] + s.rows_soff[s.rows_ptr[t] + e],
+                Err(_) => return false,
+            }
+        };
+        let (w, base, col0) = (s.width[t], s.panel_at[t], s.off[lo] - s.off[s.sn_start[t]]);
+        let (dh, dl) = (s.dims[hi], s.dims[lo]);
+        let v = &self.vals;
+        for i in 0..dh { for j in 0..dl {
+            let x = v[base + (row0 + i) * w + col0 + j];
+            if pa >= pb { out[i * dl + j] = x } else { out[j * dh + i] = x }
+        } }
+        true
+    }
+}
+
+impl Symbolic {
+    // Supernode t of the selected inverse (`Factor::selected_inverse`): its panel holds L
+    // on entry and Z on return; its ancestors' panels hold Z already.
+    fn invert_one(&self, vp: SyncPtr<f64>, t: usize) {
+        let (w, h, p) = (self.width[t], self.height[t], self.panel_at[t]);
+        // SAFETY: t's panel has this one writer; its ancestors' panels are only read.
+        let panel = unsafe { vp.slice(p, (w + h) * w) };
+        // L_JJ⁻¹ (lower), kept transposed: row c of `lit` is column c of L_JJ⁻¹.
+        let mut lit = vec![0f64; w * w];
+        for c in 0..w {
+            lit[c * w + c] = 1.0 / panel[c * w + c];
+            for i in c + 1..w {
+                let mut acc = 0.0;
+                for k in c..i { acc += panel[i * w + k] * lit[c * w + k] }
+                lit[c * w + i] = -acc / panel[i * w + i];
+            }
+        }
+        // Bᵀ (w × h): column r of B = L_RJ row r · L_JJ⁻¹.
+        let mut bt = vec![0f64; w * h];
+        for r in 0..h {
+            let lrow = &panel[(w + r) * w..(w + r + 1) * w];
+            for c in 0..w { bt[c * h + r] = dot(&lrow[c..], &lit[c * w + c..(c + 1) * w]) }
+        }
+        // Z_RR (h × h, both triangles) from the ancestors' panels.
+        let rows = &self.rows[self.rows_ptr[t]..self.rows_ptr[t + 1]];
+        let soff = &self.rows_soff[self.rows_ptr[t]..self.rows_ptr[t + 1]];
+        let mut zrr = vec![0f64; h * h];
+        for (ib, &rb) in rows.iter().enumerate() {
+            let (rb, db, ob) = (rb as usize, self.dims[rb as usize], soff[ib]);
+            let u = self.sn_of[rb];
+            let (wu, col0) = (self.width[u], self.off[rb] - self.off[self.sn_start[u]]);
+            // SAFETY: u is an ancestor of t (rb is one of t's rows): finished, only read.
+            let pu = unsafe { vp.slice_ref(self.panel_at[u], (wu + self.height[u]) * wu) };
+            for ia in ib..rows.len() {
+                let ra = rows[ia] as usize;
+                let (da, oa, row0) = (self.dims[ra], soff[ia], self.panel_row(u, ra));
+                for i in 0..da { for j in 0..db {
+                    let x = pu[(row0 + i) * wu + col0 + j];
+                    zrr[(oa + i) * h + ob + j] = x;
+                    zrr[(ob + j) * h + oa + i] = x;
+                } }
+            }
+        }
+        // Z_RJ = −Z_RR·B (h × w), kept transposed too for Z_JJ.
+        let mut zrj_t = vec![0f64; w * h];
+        for r in 0..h { for c in 0..w { zrj_t[c * h + r] = -dot(&zrr[r * h..(r + 1) * h], &bt[c * h..(c + 1) * h]) } }
+        // Z_JJ = L_JJ⁻ᵀ·L_JJ⁻¹ − Bᵀ·Z_RJ, both triangles.
+        for i in 0..w { for j in 0..=i {
+            let k0 = i.max(j);
+            let z = dot(&lit[i * w + k0..(i + 1) * w], &lit[j * w + k0..(j + 1) * w])
+                - dot(&bt[i * h..(i + 1) * h], &zrj_t[j * h..(j + 1) * h]);
+            panel[i * w + j] = z;
+            panel[j * w + i] = z;
+        } }
+        for r in 0..h { for c in 0..w { panel[(w + r) * w + c] = zrj_t[c * h + r] } }
     }
 }
 
@@ -1076,6 +1193,61 @@ mod tests {
                 Symbolic::new_or_kept(&pat3, usize::MAX);
                 if forget { Symbolic::forget() }
                 assert_eq!(Symbolic::new_or_kept(&pat3, max).is_some(), Symbolic::new(&pat3, max).is_some(), "max_blocks {max}");
+            }
+        }
+    }
+
+    // A⁻¹ by Gauss–Jordan with partial pivoting: the reference for the selected inverse.
+    fn dense_inverse(n: usize, a: &[f64]) -> Vec<f64> {
+        let mut m = a.to_vec();
+        let mut inv = vec![0f64; n * n];
+        for i in 0..n { inv[i * n + i] = 1.0 }
+        for c in 0..n {
+            let p = (c..n).max_by(|&x, &y| m[x * n + c].abs().total_cmp(&m[y * n + c].abs())).unwrap();
+            for k in 0..n { m.swap(c * n + k, p * n + k); inv.swap(c * n + k, p * n + k) }
+            let d = m[c * n + c];
+            for k in 0..n { m[c * n + k] /= d; inv[c * n + k] /= d }
+            for r in 0..n {
+                if r == c { continue }
+                let f = m[r * n + c];
+                if f == 0.0 { continue }
+                for k in 0..n { m[r * n + k] -= f * m[c * n + k]; inv[r * n + k] -= f * inv[c * n + k] }
+            }
+        }
+        inv
+    }
+
+    #[test]
+    fn selected_inverse_is_the_inverse_on_the_pattern() {
+        for &(rows, cols, radius, kdim, seed) in &[(3, 4, 1, 5, 11u64), (6, 7, 1, 7, 1), (9, 8, 2, 3, 5)] {
+            let (pat, vals) = aerial(rows, cols, radius, kdim, seed);
+            let n = pat.n;
+            let want = dense_inverse(n, &pat.to_dense(&vals));
+            let scale = want.iter().fold(0f64, |m, x| m.max(x.abs()));
+            let mut sym = Symbolic::new(&pat, usize::MAX).unwrap();
+            let mut first: Option<Vec<f64>> = None;
+            // As the app schedules it, all in waves, in one task: the same bits each way.
+            for share in [TASK_SHARE, 1e-12, 1.0] {
+                sym.sched = sym.schedule(share);
+                let z = sym.factor(&pat, &vals).unwrap().selected_inverse();
+                let mut buf = vec![0f64; 13 * 13];
+                let nb = pat.dims.len();
+                for a in 0..nb {
+                    for k in pat.row_ptr[a]..pat.row_ptr[a + 1] {
+                        let b = pat.cols[k] as usize;
+                        assert!(z.block(a, b, &mut buf), "{rows}×{cols}: block ({a}, {b}) of A has no place in the inverse");
+                        let (da, db) = (pat.dims[a], pat.dims[b]);
+                        for i in 0..da { for j in 0..db {
+                            let w = want[(pat.offs[a] + i) * n + pat.offs[b] + j];
+                            assert!((buf[i * db + j] - w).abs() <= 1e-10 * scale,
+                                "{rows}×{cols} r{radius} share {share}: ({a},{b})[{i},{j}] {} vs {w}", buf[i * db + j]);
+                        } }
+                    }
+                }
+                match &first {
+                    None => first = Some(z.vals.clone()),
+                    Some(f) => assert!(f.iter().zip(&z.vals).all(|(x, y)| x.to_bits() == y.to_bits()), "share {share}: other bits"),
+                }
             }
         }
     }

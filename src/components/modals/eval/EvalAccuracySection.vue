@@ -30,7 +30,17 @@ const tab = ref('gcps')
 // The reference-DEM hold (Georeference ▸ Hold to a reference DEM) of the last run, when
 // it had one (core/sfm/bundleSession.js runDemAnchoredBundleAdjust).
 const hold = computed(() => recon.summary?.demHold ?? null)
-const TABS = computed(() => ['gcps', 'poses', 'scale', 'dem', ...(hold.value ? ['hold'] : [])])
+// The a posteriori precision and control check of the last held solve
+// (core/sfm/controlTest.js precisionSummary), when the run was held by control.
+const precision = computed(() => recon.summary?.precision ?? null)
+const TABS = computed(() => [
+  'gcps',
+  'poses',
+  'scale',
+  'dem',
+  ...(hold.value ? ['hold'] : []),
+  ...(precision.value ? ['precision'] : []),
+])
 
 const projects = useProjectsStore()
 const crsUnit = computed(() => linearCrsUnit(projects.currentCrs))
@@ -469,6 +479,101 @@ const holdColumns = [
   { key: 'median', label: C('medianDh'), align: 'right', format: fmtM },
   { key: 'nmad', label: 'NMAD', align: 'right', format: fmtM },
 ]
+// ── Precision and control check ──
+const imageNameByUuid = (u) => imagesStore.images.find((im) => im.uuid === u)?.name ?? u
+const fmtDeg = (v) => (v == null ? '—' : sig(v, 2))
+const fmtF = (v) => (v == null ? '—' : fix(v, 2))
+const precisionTiles = computed(() => {
+  const p = precision.value
+  if (p?.status !== 'ok') return []
+  const cs = p.cameraStats
+  const tested = [...p.positions, ...p.gcps]
+  const failing = tested.filter((q) => q.verdict === 'fail').length
+  const excluded = tested.filter((q) => q.verdict === 'excluded').length
+  return [
+    {
+      label: t('evalAccuracy.tile.sigma0'),
+      value: fmtF(p.sigma0),
+      hint: t('evalAccuracy.tile.sigma0Hint'),
+    },
+    ...(cs
+      ? [
+          {
+            label: t('evalAccuracy.tile.camSigma'),
+            value: [cs.e, cs.n, cs.u].map(fmtM).join(' / '),
+            unit: 'm',
+            hint: t('evalAccuracy.tile.camSigmaHint'),
+          },
+          {
+            label: t('evalAccuracy.tile.oriSigma'),
+            value: pair(fmtDeg(cs.tilt), fmtDeg(cs.swing)),
+            unit: '°',
+            hint: t('evalAccuracy.tile.oriSigmaHint'),
+          },
+        ]
+      : []),
+    ...(p.ties.n
+      ? [
+          {
+            label: t('evalAccuracy.tile.tieSigma'),
+            value: pair(fmtM(p.ties.h.median), fmtM(p.ties.v.median)),
+            unit: 'm',
+            hint: t('evalAccuracy.tile.tieSigmaHint', {
+              h: fmtM(p.ties.h.p95),
+              v: fmtM(p.ties.v.p95),
+              n: p.ties.n,
+            }),
+          },
+        ]
+      : []),
+    {
+      label: t('evalAccuracy.tile.controlCheck'),
+      value: pair(failing, excluded),
+      tone: failing ? 'warn' : excluded ? 'warn' : 'ok',
+      hint: t('evalAccuracy.tile.controlCheckHint', { n: tested.filter((q) => q.verdict !== 'unchecked').length }),
+    },
+  ]
+})
+const GROUP_ORDER = ['ties', 'marks', 'gcps', 'dem', 'positions', 'orientations']
+const groupRows = computed(() =>
+  GROUP_ORDER.filter((k) => precision.value?.groups?.[k]).map((k) => ({
+    id: k,
+    kind: t(`evalAccuracy.group.${k}`),
+    ...precision.value.groups[k],
+  })),
+)
+const groupColumns = [
+  { key: 'kind', label: C('kind') },
+  { key: 'n', label: C('count'), align: 'right' },
+  { key: 'r', label: C('redundancy'), align: 'right', format: (v) => fix(v, 1) },
+  { key: 'sigma0', label: 'σ0', align: 'right', format: fmtF },
+]
+const controlRows = computed(() => {
+  const p = precision.value
+  if (p?.status !== 'ok') return []
+  const row = (q, kind, i) => ({
+    id: `${kind}:${q.uuid ?? q.name ?? i}`,
+    name: kind === 'position' ? imageNameByUuid(q.uuid) : (q.name ?? '—'),
+    kind: t(`evalAccuracy.controlKind.${kind}`),
+    dE: q.d?.[0] ?? null,
+    dN: q.d?.[1] ?? null,
+    dU: q.d?.[2] ?? null,
+    dTotal: q.d ? Math.hypot(...q.d) : null,
+    ratio: q.ratio ?? null,
+    verdict: t(`evalAccuracy.verdict.${q.verdict}`),
+  })
+  return [...p.positions.map((q, i) => row(q, 'position', i)), ...p.gcps.map((q, i) => row(q, 'gcp', i))]
+})
+const controlColumns = [
+  { key: 'name', label: C('name'), truncate: true },
+  { key: 'kind', label: C('kind') },
+  { key: 'dE', label: 'ΔE', align: 'right', format: fmtM },
+  { key: 'dN', label: 'ΔN', align: 'right', format: fmtM },
+  { key: 'dU', label: 'ΔUp', align: 'right', format: fmtM },
+  { key: 'dTotal', label: C('total'), align: 'right', format: fmtM },
+  { key: 'ratio', label: C('testRatio'), align: 'right', format: fmtF },
+  { key: 'verdict', label: C('verdict') },
+]
 const demColumns = [
   { key: 'name', label: C('gcp'), truncate: true },
   { key: 'demZ', label: C('demZ'), align: 'right', format: fmtM },
@@ -572,6 +677,25 @@ const demColumns = [
         })
       }}
     </p>
+  </template>
+
+  <!-- Precision and control check -->
+  <template v-else-if="tab === 'precision' && precision">
+    <div v-if="precision.status !== 'ok'" class="eval-loading">
+      {{ t('evalAccuracy.precisionNone', { why: precision.status === 'too-large' ? 'tooLarge' : precision.status }) }}
+    </div>
+    <template v-else>
+      <StatTiles :tiles="precisionTiles" />
+      <DataTable :columns="groupColumns" :rows="groupRows" />
+      <DataTable
+        :columns="controlColumns"
+        :rows="controlRows"
+        sort-key="ratio"
+        sort-dir="desc"
+        :empty-text="t('evalAccuracy.noControl')"
+      />
+      <p class="eval-note">{{ t('evalAccuracy.precisionNote', { stage: precision.stage }) }}</p>
+    </template>
   </template>
 
   <!-- DEM vs GCPs -->
