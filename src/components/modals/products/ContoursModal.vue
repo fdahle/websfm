@@ -1,6 +1,9 @@
 <script setup>
 import FieldHelp from '../../guide/FieldHelp.vue'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
+import SettingsGroup from '../ui/SettingsGroup.vue'
+import SourcePicker from '../ui/SourcePicker.vue'
+import { useSourcePick, rasterOptionLabel } from '../../../composables/useSourcePick.js'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'
 import { useDialogSettings } from '../../../composables/useDialogSettings.js'
@@ -26,23 +29,32 @@ import I18nText from '../../I18nText.vue'
 // layers, so its contours are always downloaded. The DEM itself is not changed.
 // Heights and the interval are in the DEM's own vertical unit.
 const props = defineProps({
-  dem: { type: Object, default: null },
+  // The project's DEMs, the main one first: the one to trace is picked under Source.
+  dems: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['close', 'run'])
 
 // The last run's settings in this project, and saved presets (useDialogSettings).
 const dialog = useDialogSettings('contours', CONTOUR_DEFAULTS, { exclude: ['format'] })
 const settings = dialog.settings
-const onMap = computed(() => !!props.dem?.crs && props.dem.crs !== 'local')
-if (!onMap.value && settings.value.format === 'none') settings.value.format = 'geojson'
+const { id: demId, item: dem } = useSourcePick(() => props.dems)
+const onMap = computed(() => !!dem.value?.crs && dem.value.crs !== 'local')
+// A DEM without a place on the map's layers is always downloaded.
+watch(
+  onMap,
+  (on) => {
+    if (!on && settings.value.format === 'none') settings.value.format = 'geojson'
+  },
+  { immediate: true },
+)
 const unit = computed(() =>
-  props.dem?.unit === 'model' ? t('contours.unit.model') : props.dem?.unit || t('common.units'),
+  dem.value?.unit === 'model' ? t('contours.unit.model') : dem.value?.unit || t('common.units'),
 )
 
 // ≈ 25 levels over the height range, rounded to a 1·2·5 × 10ⁿ step — the interval a
 // cartographer would pick, not 3.7183.
 const autoInterval = computed(() => {
-  const span = (props.dem?.zMax ?? 0) - (props.dem?.zMin ?? 0)
+  const span = (dem.value?.zMax ?? 0) - (dem.value?.zMin ?? 0)
   if (!(span > 0)) return 1
   const raw = span / 25
   const p = 10 ** Math.floor(Math.log10(raw))
@@ -52,7 +64,7 @@ const autoInterval = computed(() => {
 const interval = computed(() => (settings.value.interval > 0 ? settings.value.interval : autoInterval.value))
 const levelCount = computed(() => {
   try {
-    return contourLevels({ min: props.dem.zMin, max: props.dem.zMax }, { interval: interval.value }).length
+    return contourLevels({ min: dem.value.zMin, max: dem.value.zMax }, { interval: interval.value }).length
   } catch {
     return Infinity
   }
@@ -70,7 +82,7 @@ const numbers = computed(() =>
 )
 // Why the run button is greyed out.
 const blocked = computed(() =>
-  !props.dem
+  !dem.value
     ? t('common.need.dem')
     : !numbers.value.valid
       ? t('common.invalidNumbers', { fields: numbers.value.invalid.map((f) => f.label) })
@@ -92,21 +104,21 @@ const effects = computed(() =>
       interval: interval.value,
       levels: levelCount.value,
       max: MAX_CONTOUR_LEVELS,
-      zMin: props.dem?.zMin ?? 0,
-      zMax: props.dem?.zMax ?? 0,
+      zMin: dem.value?.zMin ?? 0,
+      zMax: dem.value?.zMax ?? 0,
       unit: unit.value,
       onMap: onMap.value,
-      gsd: props.dem?.gsd ?? 0,
+      gsd: dem.value?.gsd ?? 0,
     }),
     contoursShorts(settings.value, {
       interval: interval.value,
       levels: levelCount.value,
       max: MAX_CONTOUR_LEVELS,
-      zMin: props.dem?.zMin ?? 0,
-      zMax: props.dem?.zMax ?? 0,
+      zMin: dem.value?.zMin ?? 0,
+      zMax: dem.value?.zMax ?? 0,
       unit: unit.value,
       onMap: onMap.value,
-      gsd: props.dem?.gsd ?? 0,
+      gsd: dem.value?.gsd ?? 0,
     }),
   ),
 )
@@ -122,6 +134,7 @@ function run() {
     minCells: s.minCells,
     format: s.format,
     fileName: fileName.value,
+    demId: demId.value,
   })
 }
 
@@ -137,6 +150,15 @@ provideStepLayout('contours')
     </template>
     <WarnBox v-if="!dem"><I18nText k="contours.noDem" /></WarnBox>
     <template v-else>
+      <SettingsGroup :title="t('common.source')">
+        <SourcePicker
+          id="ct-dem"
+          v-model="demId"
+          :label="t('clipRaster.dem')"
+          :items="dems"
+          :option-label="rasterOptionLabel"
+        />
+      </SettingsGroup>
       <SettingsStep step="1" :title="t('contours.step.levels')" :effect="effects.levels">
         <SettingsField
           label-for="ct-int"

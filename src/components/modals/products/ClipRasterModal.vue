@@ -6,7 +6,9 @@ import SettingsField from '../ui/SettingsField.vue'
 import SettingsGroup from '../ui/SettingsGroup.vue'
 import SettingsStep from '../ui/SettingsStep.vue'
 import WarnBox from '../ui/WarnBox.vue'
-import { useSourcePick } from '../../../composables/useSourcePick.js'
+import { useSourcePick, rasterOptionLabel } from '../../../composables/useSourcePick.js'
+import SourcePicker from '../ui/SourcePicker.vue'
+import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 import { measuredOn } from '../../../core/products/measurementRecord.js'
 import { polygonsFromGeoJSON, geojsonCrs } from '../../../core/products/rasterClip.js'
 import { clipRasterEffects } from '../../../core/stepEffects/clipRaster.js'
@@ -22,30 +24,35 @@ import { t, tx } from '../../../composables/useI18n.js'
 // that product, or a GeoJSON file already in the product's coordinates — nothing is
 // reprojected here, so a file in another CRS would clip the wrong place.
 const props = defineProps({
-  dem: { type: Object, default: null },
-  ortho: { type: Object, default: null },
+  // The project's DEMs and orthophotos, the main one first: Product picks the kind, and
+  // the one of that kind under it.
+  dems: { type: Array, default: () => [] },
+  orthos: { type: Array, default: () => [] },
   // Saved raster measurements (useMeasurementsStore records).
   measurements: { type: Array, default: () => [] },
 })
 const emit = defineEmits(['close', 'run'])
 
-const kind = ref(props.dem ? 'dem' : 'ortho')
-const product = computed(() => (kind.value === 'ortho' ? props.ortho : props.dem))
+const kind = ref(props.dems.length ? 'dem' : 'ortho')
+const ofKind = computed(() => (kind.value === 'ortho' ? props.orthos : props.dems))
+const { id: productId, item: product } = useSourcePick(ofKind)
+const recon = useReconstructionStore()
 const candidates = computed(() =>
   props.measurements.filter(
     (m) =>
       (m.kind === 'area' || m.kind === 'volume') &&
-      // The main product's (a processing tool's input), by id or, saved earlier, its kind.
-      measuredOn(m, kind.value, product.value, true) &&
+      // This product's, by id or, saved earlier on the main one, by its kind.
+      measuredOn(m, kind.value, product.value, recon.isMainProduct(product.value)) &&
       (m.world?.length ?? 0) >= 3,
   ),
 )
 const sourceMode = ref(candidates.value.length ? 'measurement' : 'file')
 // Always one of THIS product's measurements (the first, unless the user picked another).
 const { id: measurementId } = useSourcePick(candidates)
-// The measurements are per product: switching DEM ↔ orthophoto re-decides the polygon
-// source from the new product's own, instead of keeping a mode with nothing to pick.
-watch(kind, () => {
+// The measurements are per product: switching DEM ↔ orthophoto, or to another one,
+// re-decides the polygon source from the new product's own, instead of keeping a mode
+// with nothing to pick.
+watch([kind, productId], () => {
   sourceMode.value = candidates.value.length ? 'measurement' : 'file'
 })
 const filePolygons = ref(null)
@@ -116,6 +123,7 @@ function run() {
   emit('run', {
     fileName: fileName.value,
     kind: kind.value,
+    productId: productId.value,
     polygons: JSON.parse(JSON.stringify(polygons.value)),
     polygonsCrs: sourceMode.value === 'file' ? fileCrs.value : null,
     compression: compression.value,
@@ -125,19 +133,31 @@ function run() {
 
 <template>
   <ModalShell :title="t('clipRaster.title')" @close="emit('close')">
-    <WarnBox v-if="!dem && !ortho">{{ t('clipRaster.noProduct') }}</WarnBox>
+    <WarnBox v-if="!dems.length && !orthos.length">{{ t('clipRaster.noProduct') }}</WarnBox>
     <template v-else>
       <SettingsGroup :title="t('common.source')">
         <SettingsField :label="t('clipRaster.product')" label-for="clip-kind">
           <select id="clip-kind" v-model="kind" class="field-select">
-            <option value="dem" :disabled="!dem" :title="dem ? null : t('common.need.dem')">
+            <option value="dem" :disabled="!dems.length" :title="dems.length ? null : t('common.need.dem')">
               {{ t('clipRaster.dem') }}
             </option>
-            <option value="ortho" :disabled="!ortho" :title="ortho ? null : t('clipRaster.disabled.noOrtho')">
+            <option
+              value="ortho"
+              :disabled="!orthos.length"
+              :title="orthos.length ? null : t('clipRaster.disabled.noOrtho')"
+            >
               {{ t('clipRaster.ortho') }}
             </option>
           </select>
         </SettingsField>
+        <SourcePicker
+          v-if="ofKind.length > 1"
+          id="clip-src"
+          v-model="productId"
+          :label="kind === 'ortho' ? t('clipRaster.ortho') : t('clipRaster.dem')"
+          :items="ofKind"
+          :option-label="rasterOptionLabel"
+        />
       </SettingsGroup>
       <SettingsStep step="1" :title="t('clipRaster.step.polygon')" :effect="effects.polygon">
         <SettingsField>

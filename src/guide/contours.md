@@ -5,10 +5,11 @@ summary: Trace contour lines of a DEM at a fixed interval, with index contours, 
 category: Tools
 order: 140
 ---
-**Tools ▸ Products ▾ ▸ Contours…** traces [contour lines](help:contour-lines) of the
-main DEM: lines of equal height at a fixed interval, with every few lines an index
-contour. On a georeferenced DEM they go on the map as a layer; they can also be
-downloaded for GIS or CAD.
+**Tools ▸ Products ▾ ▸ Contours…** traces [contour lines](help:contour-lines) of a
+DEM: lines of equal height at a fixed interval, with every few lines an index contour.
+On a georeferenced DEM they go on the map as a layer; they can also be downloaded for
+GIS or CAD. **Source** picks the DEM, the main one to start with: a bare-earth DTM
+gives the contours of the ground, a surface DSM those of the roofs and trees too.
 
 ## Interval
 <!-- param: interval  default: 0 (auto) -->

@@ -6,8 +6,9 @@ category: Tools
 order: 141
 ---
 **Tools ▸ Products ▾ ▸ Slope, aspect, hillshade…** computes
-[terrain derivatives](help:terrain-derivatives) of the main DEM and saves each as a
+[terrain derivatives](help:terrain-derivatives) of a DEM and saves each as a
 GeoTIFF: how steep each cell is, which way it faces, and a shaded relief for maps.
+**Source** picks the DEM, the main one to start with.
 
 ## Slope units
 <!-- param: slopeUnits  default: Degrees -->

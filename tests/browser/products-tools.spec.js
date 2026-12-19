@@ -30,6 +30,46 @@ async function download(page, click) {
   return { name: d.suggestedFilename(), bytes: await readFile(await d.path()) }
 }
 
+// With two DEMs (a surface and a bare-earth one), Contours traces the one picked under
+// Source, not always the main one.
+test('Contours traces the DEM picked under Source', async ({ page }) => {
+  await createProject(page)
+  await page.evaluate(async () => {
+    const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
+    const recon = useReconstructionStore()
+    const W = 60
+    const grid = (f, name) => {
+      const data = new Float32Array(W * W)
+      for (let r = 0; r < W; r++) for (let c = 0; c < W; c++) data[r * W + c] = f(c, r)
+      return {
+        width: W,
+        height: W,
+        gsd: 1,
+        originX: 0,
+        originY: W,
+        data,
+        mask: new Uint8Array(W * W).fill(1),
+        zMin: Math.min(...data),
+        zMax: Math.max(...data),
+        unit: 'm',
+        crs: 'local',
+        name,
+      }
+    }
+    // The main DEM: a cone below 30 m. The other: a slope from 0 to 59 m along X.
+    recon.dem = grid((c, r) => 30 - Math.hypot(c - 29.5, r - 29.5), 'DSM')
+    recon.rasterProducts = [...recon.rasterProducts, { ...grid((c) => c, 'DTM'), kind: 'dem', id: 'dem-dtm' }]
+  })
+  await openTool(page, 'Products', /Contours/)
+  const ct = page.getByRole('dialog', { name: 'Contour Lines' })
+  await selectByText(ct.getByLabel('DEM', { exact: true }), 'DTM')
+  await ct.getByLabel('Interval').fill('10')
+  const geo = await download(page, () => ct.getByRole('button', { name: 'Create contours', exact: true }).click())
+  const levels = [...new Set(JSON.parse(geo.bytes.toString('utf8')).features.map((f) => f.properties.elevation))]
+  // The slope's levels, 10 to 50 m; the cone never reaches 40 m.
+  expect(levels.sort((a, b) => a - b)).toEqual([10, 20, 30, 40, 50])
+})
+
 test('Products ▾ exports contours, terrain derivatives and a polygon clip of the DEM', async ({ page }) => {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))

@@ -573,8 +573,9 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
   // Contours go on the map as a line layer (listed in Products) when the DEM has a CRS, and
   // are downloaded in `format` unless it is 'none'. A DEM in the local frame has no
   // place on the map's layers, so it is always downloaded (ContoursModal).
-  async function exportContours({ interval, indexEvery, smooth, generalize, minCells, format, fileName }) {
-    const grid = dem.value
+  // `product`: the DEM the dialog picked (Source), else the main one; the same below.
+  async function exportContours({ interval, indexEvery, smooth, generalize, minCells, format, fileName, product }) {
+    const grid = product ?? dem.value
     if (!grid) return
     const { input, transfer } = demToolInput(grid)
     const info = crsInfo(grid)
@@ -611,9 +612,18 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
     if (layer) showToast(msg('toast.contoursAdded'), { detail: msg('toast.contoursWhere', { name: layer.name }) })
   }
 
-  async function exportTerrain({ products, slopeUnits, azimuth, altitude, multidirectional, compression, fileName }) {
+  async function exportTerrain({
+    products,
+    slopeUnits,
+    azimuth,
+    altitude,
+    multidirectional,
+    compression,
+    fileName,
+    product: picked,
+  }) {
     const base = exportFileName(fileName, defaultExportName('terrain', { base: projectBase() }))
-    const grid = dem.value
+    const grid = picked ?? dem.value
     if (!grid || !products?.length) return
     const k = await gridScaleFactor(grid)
     if (k !== 1)
@@ -641,8 +651,8 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
     log(`Terrain: exported ${products.join(', ')} as GeoTIFF`, 'success', 'Export')
   }
 
-  async function exportClipped({ kind, polygons, polygonsCrs = null, compression, fileName }) {
-    const product = kind === 'ortho' ? ortho.value : dem.value
+  async function exportClipped({ kind, polygons, polygonsCrs = null, compression, fileName, product: picked }) {
+    const product = picked ?? (kind === 'ortho' ? ortho.value : dem.value)
     if (!product || !polygons?.length || (kind === 'ortho' && !product.cog)) return
     const geo = product
     // A GeoJSON in another CRS (lon/lat, as RFC 7946 has it) is moved into the raster's.

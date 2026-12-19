@@ -413,6 +413,17 @@ const demProducts = computed(() => {
   const all = reconstructionStore.rasterProducts.filter((p) => p.kind === 'dem')
   return [...all.filter((p) => p.id === dem.value?.id), ...all.filter((p) => p.id !== dem.value?.id)]
 })
+// Clip to polygon's orthophotos, the main one first: those with their GeoTIFF, which the
+// clip reads a window of.
+const orthoProducts = computed(() => {
+  const all = reconstructionStore.rasterProducts.filter((p) => p.kind === 'ortho' && p.cog)
+  return [...all.filter((p) => p.id === ortho.value?.id), ...all.filter((p) => p.id !== ortho.value?.id)]
+})
+// A product tool's settings with the DEM or orthophoto its dialog picked (by id).
+const withProduct = (settings, id) => ({
+  ...settings,
+  product: reconstructionStore.rasterProducts.find((p) => p.id === id) ?? null,
+})
 const polygonLayers = computed(() => footprintsStore.sets.filter((s) => s.kind !== 'lines'))
 const { builtIn, removeFromGeoreference } = useDemCoregistration()
 const exportingFootprints = computed(
@@ -772,9 +783,9 @@ const exportingFootprints = computed(
     />
     <ContoursModal
       v-else-if="toolModal === 'dem-contours'"
-      :dem="dem"
+      :dems="demProducts"
       @close="toolModal = null"
-      @run="(s) => onProductToolRun(exportContours, s, 'contours')"
+      @run="(s) => onProductToolRun(exportContours, withProduct(s, s.demId), 'contours')"
     />
     <CoregisterDemModal
       v-else-if="toolModal === 'coregister-dem'"
@@ -796,9 +807,9 @@ const exportingFootprints = computed(
     />
     <TerrainModal
       v-else-if="toolModal === 'dem-derivatives'"
-      :dem="dem"
+      :dems="demProducts"
       @close="toolModal = null"
-      @run="(s) => onProductToolRun(exportTerrain, s, 'terrain')"
+      @run="(s) => onProductToolRun(exportTerrain, withProduct(s, s.demId), 'terrain')"
     />
     <OptimizeCamerasModal
       v-else-if="toolModal === 'optimize-cameras'"
@@ -829,11 +840,11 @@ const exportingFootprints = computed(
     />
     <ClipRasterModal
       v-else-if="toolModal === 'clip-raster'"
-      :dem="dem"
-      :ortho="ortho"
+      :dems="demProducts"
+      :orthos="orthoProducts"
       :measurements="measurementsStore.records"
       @close="toolModal = null"
-      @run="(s) => onProductToolRun(exportClipped, s, 'clip')"
+      @run="(s) => onProductToolRun(exportClipped, withProduct(s, s.productId), 'clip')"
     />
   </Teleport>
 

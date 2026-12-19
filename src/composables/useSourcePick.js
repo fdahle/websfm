@@ -72,6 +72,15 @@ export const cloudOptionLabel = (c) =>
 /** "Name — 1,234 triangles" (a mesh's `count` is its triangle count) */
 export const meshOptionLabel = (m) =>
   t('common.sourceOption.mesh', { name: m.name, count: m.count ?? 0, tags: statusTags(m) })
+/** A DEM or orthophoto by name, the main one and an outdated one said so. */
+export function rasterOptionLabel(p) {
+  const recon = useReconstructionStore()
+  const tags = [recon.isMainProduct(p) && 'main', recon.productStatus(p).outdated && 'outdated']
+    .filter(Boolean)
+    .map((tag) => ` · ${t(`common.sourceOption.${tag}`)}`)
+    .join('')
+  return t('common.sourceOption.reference', { name: p.name, tags })
+}
 /** A reference: a cloud by name, a mesh marked " (mesh)". */
 export const referenceOptionLabel = (c) =>
   t(c.kind === 'mesh' ? 'common.sourceOption.referenceMesh' : 'common.sourceOption.reference', {
