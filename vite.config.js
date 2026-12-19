@@ -152,8 +152,9 @@ export default defineConfig(({ mode }) => {
           // never go through here.
           // The geoid grids (core/verticalDatum.js: EGM96 1.6 MB, EGM2008 5.8 MB) convert
           // heights offline.
+          // The town names (core/places.js, 0.7 MB) say where a project is, offline too.
           // LICENSE, so About's license link opens offline too.
-          globPatterns: ['**/*.{html,js,css,wasm,json,svg,png,woff2}', 'geoid/*.z', 'LICENSE'],
+          globPatterns: ['**/*.{html,js,css,wasm,json,svg,png,woff2}', 'geoid/*.z', 'places/*.z', 'LICENSE'],
           // The third-party notices (~3 MB, mostly license texts) load when About ▸
           // Licenses opens.
           // version.json must always come from the site (writeVersionJson).

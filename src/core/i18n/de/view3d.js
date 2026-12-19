@@ -49,6 +49,24 @@ export default {
     backTitle: 'Das Foto verlassen und zur vorigen Ansicht zurückkehren',
     hint: 'Wo Foto und Modell auseinandergehen, sitzt die Kamera oder das Modell nicht richtig. Die Verzeichnung wird nicht herausgerechnet, an den Rändern weichen sie daher etwas ab. Ziehen verlässt die Ansicht.',
   },
+  rays: {
+    title: 'Verknüpfungspunkt',
+    close: 'Strahlen ausblenden',
+    seenBy: '{n, plural, one {Von # Foto gesehen} other {Von # Fotos gesehen}}',
+    angle: 'Größter Winkel zwischen seinen Strahlen: {deg, number, ::.0}°',
+    angleTitle:
+      'Strahlen, die nur wenige Grad auseinanderliegen, legen die Tiefe des Punkts schlecht fest; ein größerer Winkel ist stärker',
+    more: '{n, plural, one {und # weiteres} other {und # weitere}}',
+    hint: '{click} auf einen anderen Verknüpfungspunkt zeigt seine Strahlen; {esc} blendet sie aus.',
+  },
+  replay: {
+    title: 'Wiedergabe',
+    close: 'Wiedergabe beenden',
+    progress: 'Foto {k, number} von {n, number}',
+    again: 'Noch einmal',
+    againTitle: 'Die Wiedergabe noch einmal ab dem ersten Paar abspielen',
+    hint: 'Die Fotos kommen in der Reihenfolge hinzu, in der das Sparse-Modell sie aufgenommen hat; jeder Verknüpfungspunkt erscheint, sobald zwei seiner Fotos dabei sind. Ziehen dreht die Ansicht während der Wiedergabe.',
+  },
   turntable: {
     title: 'Drehteller',
     close: 'Drehteller anhalten',

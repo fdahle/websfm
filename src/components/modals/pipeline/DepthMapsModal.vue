@@ -7,6 +7,7 @@ import { useDialogSettings } from '../../../composables/useDialogSettings.js'
 import SettingsField from '../ui/SettingsField.vue'
 import SettingsStep from '../ui/SettingsStep.vue'
 import ShowAdvancedSettings from '../ui/ShowAdvancedSettings.vue'
+import RunTimeHint from '../ui/RunTimeHint.vue'
 import { provideStepLayout } from '../../../composables/useStepLayout.js'
 import PresetCards from '../ui/PresetCards.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
@@ -506,6 +507,7 @@ function run() {
 
     <template #footer>
       <ShowAdvancedSettings />
+      <RunTimeHint step="depth" :settings="settings" />
       <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button class="btn btn-primary" :disabled="!numbers.valid" :title="runReason" @click="run">
         {{ t('depthMaps.run') }}

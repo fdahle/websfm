@@ -5,6 +5,8 @@ import { useImagesStore } from '../../stores/useImagesStore.js'
 import { lastImport } from '../../composables/useImportSummary.js'
 import { importSummary, summaryText, trackInBox } from '../../core/io/importSummary.js'
 import { t, tx } from '../../composables/useI18n.js'
+import { usePlaceName } from '../../composables/usePlaceName.js'
+import { photosLocation } from '../../core/places.js'
 
 // The card an import of photos ends with: how many, from which camera, when, how
 // much data, and a small map of where they were taken, its track drawn in the order
@@ -48,6 +50,13 @@ const summary = computed(() => {
   return s
 })
 const text = computed(() => (summary.value ? summaryText(summary.value) : null))
+// The nearest town (core/places.js), once the table has loaded.
+const where = computed(() =>
+  summary.value?.track.length
+    ? photosLocation(summary.value.track.map(([gpsLon, gpsLat]) => ({ gpsLon, gpsLat })))
+    : null,
+)
+const place = usePlaceName(() => where.value)
 
 const map = computed(() => {
   const track = summary.value?.track ?? []
@@ -93,6 +102,7 @@ const map = computed(() => {
             ×
           </button>
         </div>
+        <div v-if="place" class="import-place">{{ tx(place) }}</div>
         <svg
           v-if="map"
           class="import-map"
@@ -178,6 +188,10 @@ const map = computed(() => {
 }
 .import-close:hover {
   color: var(--text);
+}
+.import-place {
+  margin: -4px 0 8px 26px;
+  color: var(--text-dim);
 }
 .import-map {
   display: block;

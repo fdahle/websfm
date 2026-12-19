@@ -115,6 +115,14 @@ const TABLE = [
     does: 'Orbit about the point under the pointer, and bring it to the centre; on a camera, look through it, with its photo over the model',
     where: 'Viewer3D',
   },
+  {
+    id: 'view3d.rays',
+    group: 'view3d',
+    keys: ['Alt+Click'],
+    does: 'On a tie point of a sparse model: draw its rays to the cameras that see it',
+    where: 'Viewer3D',
+  },
+  { id: 'view3d.raysHide', group: 'view3d', keys: ['Escape'], does: 'Hide the rays of a tie point' },
 
   // ── Mask editing (composables/useMaskEditor.js; Escape is App's) ──
   { id: 'mask.brush', group: 'mask', keys: ['B'], does: 'Brush: paint the mask' },

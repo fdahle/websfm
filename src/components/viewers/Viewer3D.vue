@@ -10,6 +10,10 @@ import { estimateUpFromCameras } from '../../core/sfm/geometry.js'
 import CloudLegend from './CloudLegend.vue'
 import Measure3dToolbox from './Measure3dToolbox.vue'
 import TurntableToolbox from './TurntableToolbox.vue'
+import ReplayToolbox from './ReplayToolbox.vue'
+import TieRaysToolbox from './TieRaysToolbox.vue'
+import { useReplay } from './useReplay.js'
+import { useTieRays } from './useTieRays.js'
 import SelectionToolbox from './SelectionToolbox.vue'
 import SavedViewsToolbox from './SavedViewsToolbox.vue'
 import { msg } from '../../core/i18n/msg.js'
@@ -94,6 +98,7 @@ const emit = defineEmits([
   'turntable',
   'ortho',
   'saved-views',
+  'replay',
 ])
 
 const container = ref(null)
@@ -207,7 +212,9 @@ const {
   setCameras,
   afterFrame: frustumsAfterFrame,
   cameraUnder,
+  cameraCentre,
   hideCamera,
+  showOnlyCameras,
   dispose: disposeFrustums,
 } = useCameraFrustums({
   view,
@@ -313,6 +320,24 @@ const {
   requestRender,
   emit,
 })
+// View ▸ Camera ▸ Replay: the sparse model built again photo by photo (useReplay.js).
+const { replayOn, replayShown, replayTotal, startReplay, stepReplay, stopReplay, toggleReplay } = useReplay({
+  view,
+  layers: () => cloudLayers,
+  showCameras: showOnlyCameras,
+  requestRender,
+  emit,
+})
+const replayBox = reactive({ replayShown, replayTotal, startReplay, stopReplay })
+// Alt+click a tie point: its rays to the cameras that see it (useTieRays.js).
+const { rays, showRaysAt, hideRays } = useTieRays({
+  view,
+  nearestPointAt: (e, use) => nearestPointAt(e, use),
+  cameraCentre,
+  imageName: (uuid) => props.images.find((i) => i.uuid === uuid)?.name ?? null,
+  requestRender,
+})
+const raysBox = reactive({ rays, hideRays })
 // What each toolbox shows and calls (Measure3dToolbox, TurntableToolbox,
 // SelectionToolbox), as one reactive object each: its refs read as values there.
 const measureBox = reactive({
@@ -653,6 +678,9 @@ let fittedRadius = 0
 function setCloudLayers(clouds, { follow = false } = {}) {
   lastClouds = clouds
   if (!scene) return
+  // The layers are about to change under a replay: it ends, and the layer shows again.
+  stopReplay()
+  hideRays()
   const hadContent = cloudLayers.size > 0 || frustumGroup.children.length > 0
   const addedCloud = clouds.some((c) => c.visible !== false && !knownCloudIds.has(c.id))
   // Read against the layers as last drawn, before this update reconciles them.
@@ -805,6 +833,10 @@ function onSelectKey(e) {
       finishMeasure()
       return
     }
+  }
+  if (matches(e, 'view3d.raysHide') && !selectTool.value && hideRays()) {
+    e.preventDefault()
+    return
   }
   if (matches(e, 'select3d.clear') && abortStroke()) {
     e.preventDefault()
@@ -1304,12 +1336,15 @@ defineExpose({
   toggleMeasureTool,
   exitTools,
   toggleTurntable,
+  toggleReplay,
   toggleOrtho,
   toggleViews,
   saveCurrentView,
   goToView,
   lookThroughImage,
   snapshot,
+  // Whether the view shows anything but the grid (a picture for the project list).
+  hasContent: () => cloudLayers.size > 0,
 })
 
 function onResize() {
@@ -1354,6 +1389,7 @@ function renderFrame() {
   const now = performance.now()
   const gliding = stepGlide(now)
   const turning = stepTurntable(now)
+  const replaying = stepReplay(now)
   // Damping: update() keeps moving the camera for a while after the gesture ends and
   // returns true while it does; its 'change' event re-requests the next frame.
   controls.update()
@@ -1365,7 +1401,7 @@ function renderFrame() {
   }
   renderer.render(scene, camera)
   frustumsAfterFrame()
-  if (turning || gliding) requestRender()
+  if (turning || gliding || replaying) requestRender()
 }
 
 watch(
@@ -1425,23 +1461,25 @@ watch(
 // While `pickMode` is set, a click WITHOUT a drag (a drag still orbits) picks the
 // drawn point nearest the camera within a few pixels (core/products/screenPick.js,
 // on the Float32 render buffer and the matrix that drew it) and emits its EXACT
-// Float64 source coordinates: { cloudId, index, position:[x,y,z] }.
+// Float64 source coordinates: { cloudId, index, position:[x,y,z] }. With no tool,
+// Alt+click on a tie point shows its rays (view3d.rays, useTieRays.js).
 let pickDown = null
 function onPickPointerDown(e) {
-  if ((!props.pickMode && !measureTool.value) || e.button !== 0 || !renderer || e.target !== renderer.domElement) {
+  const rays = !props.pickMode && !measureTool.value && !selectTool.value && gesture(e, 'view3d.rays')
+  if (
+    (!props.pickMode && !measureTool.value && !rays) ||
+    e.button !== 0 ||
+    !renderer ||
+    e.target !== renderer.domElement
+  ) {
     pickDown = null
     return
   }
-  pickDown = { x: e.clientX, y: e.clientY }
+  pickDown = { x: e.clientX, y: e.clientY, rays }
 }
-function onPickPointerUp(e) {
-  const down = pickDown
-  pickDown = null
-  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return
-  if (!props.pickMode) {
-    if (measureTool.value) measureClick(e)
-    return
-  }
+// The drawn point nearest the camera within PICK_RADIUS_PX of the pointer, among the
+// layers `use(id, layer)` allows: { id, layer, index, depth } or null.
+function nearestPointAt(e, use) {
   const [px, py] = pointerPx(e)
   const w = container.value.clientWidth,
     h = container.value.clientHeight
@@ -1451,11 +1489,10 @@ function onPickPointerUp(e) {
     tolY = (2 * PICK_RADIUS_PX) / h
   camera.updateMatrixWorld()
   const viewProj = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-  const allowed = props.pickMode.cloudIds ? new Set(props.pickMode.cloudIds) : null
   let best = null
   for (const [id, layer] of cloudLayers) {
     // A level-of-detail layer draws nodes, not the cloud's indexed points.
-    if (layer.lod || !layer.object.visible || (allowed && !allowed.has(id))) continue
+    if (layer.lod || !layer.object.visible || !use(id, layer)) continue
     layer.object.updateMatrixWorld()
     const matrix = viewProj.clone().multiply(layer.object.matrixWorld).elements
     const geometry = layer.object.geometry
@@ -1471,6 +1508,19 @@ function onPickPointerUp(e) {
     })
     if (hit && (!best || hit.depth < best.depth)) best = { ...hit, id, layer }
   }
+  return best
+}
+function onPickPointerUp(e) {
+  const down = pickDown
+  pickDown = null
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return
+  if (!props.pickMode) {
+    if (measureTool.value) measureClick(e)
+    else if (down.rays) showRaysAt(e)
+    return
+  }
+  const allowed = props.pickMode.cloudIds ? new Set(props.pickMode.cloudIds) : null
+  const best = nearestPointAt(e, (id) => !allowed || allowed.has(id))
   if (!best) return
   const src = best.layer.positions
   const i = best.index
@@ -1626,6 +1676,10 @@ onBeforeUnmount(() => {
     <!-- The turntable (View ▸ Camera ▸ Turntable): its speed, and one turn recorded as
          a video. -->
     <TurntableToolbox v-if="turntableOn" :tt="turntableBox" />
+
+    <!-- The replay (View ▸ Camera ▸ Replay): the model built again photo by photo. -->
+    <ReplayToolbox v-if="replayOn" :rp="replayBox" />
+    <TieRaysToolbox v-if="rays" :tr="raysBox" />
 
     <!-- A photo looked through (double-click a camera), over the model where its
          camera saw it. -->

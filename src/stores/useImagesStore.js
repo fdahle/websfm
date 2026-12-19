@@ -1,4 +1,5 @@
 import { computeSourceOf, pyramidSource } from '../utils/image.js'
+import { photosLocation } from '../core/places.js'
 import { needsPyramid } from '../core/io/rasterPyramid.js'
 import { ref, markRaw, computed } from 'vue'
 import { createIngest } from './images/ingest.js'
@@ -1082,6 +1083,8 @@ export const useImagesStore = defineStore('images', () => {
       }
     })
     if (generation === restoreGeneration && projectId === projects.currentProjectId) {
+      // A project made before the index kept a location gets one when it opens.
+      projects.setProjectLocation(photosLocation(images.value.map((img) => img.meta)))
       log(
         `Project assets ready: ${images.value.length} image${images.value.length !== 1 ? 's' : ''}`,
         'success',

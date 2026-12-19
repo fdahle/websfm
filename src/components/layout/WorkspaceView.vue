@@ -77,6 +77,7 @@ const {
   selectTool3d,
   measureTool3d,
   turntable3d,
+  replay3d,
   ortho3d,
   savedViews3d,
   mapGcpEdit,
@@ -354,6 +355,11 @@ watch(activeTabId, (id) => {
         @turntable="
           (on) => {
             turntable3d = on
+          }
+        "
+        @replay="
+          (on) => {
+            replay3d = on
           }
         "
         @ortho="

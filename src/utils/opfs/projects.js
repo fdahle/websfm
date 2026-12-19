@@ -338,3 +338,20 @@ export async function measureTree(dirHandle, { skip = null } = {}) {
   }
   return { files, bytes }
 }
+
+// A small picture of the project's 3D view, for the project list
+// (composables/useProjectPreview.js). Not part of the project document: a project
+// without one simply shows none.
+export const PREVIEW_FILE = 'preview.jpg'
+export async function saveProjectPreview(projectId, blob) {
+  await writeFileIn(await getProjectDir(projectId, true), PREVIEW_FILE, blob)
+}
+// The picture in a project's directory (getProjectDir, or the folder the list may read),
+// or null.
+export async function loadProjectPreview(dir) {
+  try {
+    return await (await dir.getFileHandle(PREVIEW_FILE)).getFile()
+  } catch {
+    return null
+  }
+}

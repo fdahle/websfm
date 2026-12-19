@@ -204,6 +204,16 @@ export const INCLUDED = [
           'grid thinned to 5′, as PROJ distributes them.',
       },
       {
+        // public/places/, made by scripts/build-places.mjs (core/places.js)
+        name: 'GeoNames',
+        license: 'CC BY 4.0',
+        url: 'https://www.geonames.org',
+        use: 'The names of towns, to say near which town a project’s photos were taken',
+        notice:
+          'Place names and positions from GeoNames (geonames.org), under the Creative Commons Attribution 4.0 License.',
+        textFiles: ['licenses/data/CC-BY-4.0.txt'],
+      },
+      {
         // scripts/figures/antarctica-110m.json, drawn into src/glossary/assets/crs-polar.svg
         name: 'Natural Earth coastlines',
         license: 'Public domain',

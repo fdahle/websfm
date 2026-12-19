@@ -533,6 +533,10 @@ export default {
     'view-preset-back': { label: 'Hinten' },
     'reset-view': { label: 'Ansicht\nzurücksetzen' },
     'view-toggle-turntable': { label: 'Drehteller' },
+    'view-toggle-replay': {
+      label: 'Wiedergabe',
+      tip: 'Das Sparse-Modell noch einmal vor Ihren Augen aufbauen, Foto für Foto, in der Reihenfolge, in der es entstand',
+    },
     'view-toggle-cameras': { label: 'Kameras' },
     'view-toggle-grid': { label: 'Gitter' },
     'view-toggle-legend': { label: 'Legende' },

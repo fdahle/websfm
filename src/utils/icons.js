@@ -48,6 +48,10 @@ export const icons = {
     <rect x="9" y="9" width="6" height="7.5" rx="1" />
     <path d="M5 7.5a8 3 0 0 1 14 0" />
     <path d="M19.7 5l-.7 2.5-2.2-1.5" />`,
+  // A play triangle in a circle: the reconstruction replayed.
+  'replay': `
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M10 8.5v7l5.5-3.5z" />`,
   'grid': `
     <rect x="4" y="4" width="16" height="16" rx="1.5" />
     <path d="M4 10h16M4 14h16M10 4v16M14 4v16" />`,

@@ -65,6 +65,7 @@ export const STORED_KEYS = {
   'websfm.ui.lastProject': 'state',
   'websfm.ui.openingProject': 'state',
   'websfm.ui.tabs': 'state',
+  'websfm.runTimes': 'state',
   'websfm-workflow-templates-v1': 'state',
 }
 

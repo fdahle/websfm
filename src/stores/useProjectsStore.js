@@ -779,6 +779,24 @@ export const useProjectsStore = defineStore('projects', () => {
     return id
   }
 
+  // Where the open project's photos were taken ([lon, lat], core/places.js
+  // photosLocation), kept in the project index so the project list can name the town
+  // without opening the project. Written when it moved by more than its rounding.
+  function setProjectLocation(lonLat) {
+    const p = currentProject.value
+    if (!p) return
+    const same =
+      (!lonLat && !p.location) ||
+      (lonLat &&
+        p.location &&
+        Math.abs(lonLat[0] - p.location[0]) < 0.002 &&
+        Math.abs(lonLat[1] - p.location[1]) < 0.002)
+    if (same) return
+    if (lonLat) p.location = lonLat
+    else delete p.location
+    saveIndex()
+  }
+
   async function touchProject() {
     const p = currentProject.value
     if (!p) return
@@ -819,5 +837,6 @@ export const useProjectsStore = defineStore('projects', () => {
     exportProject,
     importProject,
     touchProject,
+    setProjectLocation,
   }
 })

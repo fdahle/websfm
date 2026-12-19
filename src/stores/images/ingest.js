@@ -10,6 +10,7 @@ import { pluralize } from '../../core/textFormat.js'
 import { uniqueImageLabel } from '../../core/io/imageDuplicates.js'
 import { IMPORT_TUNING } from '../../core/tuning.js'
 import { announceImport } from '../../composables/useImportSummary.js'
+import { photosLocation } from '../../core/places.js'
 
 const READ_BACK_CONCURRENCY = IMPORT_TUNING.readBackConcurrency
 
@@ -392,7 +393,10 @@ export function createIngest({
     await Promise.allSettled(batchWrites)
     if (stored.length) await readBackFromStorage(projectId, stored, originalUrls, { release: fromStorage })
     if (added > 1) log(`Added ${added} images`, 'success', 'Images')
-    if (projects.currentProjectId === projectId) announceImport(addedUuids, addedBytes)
+    if (projects.currentProjectId === projectId) {
+      announceImport(addedUuids, addedBytes)
+      projects.setProjectLocation(photosLocation(images.value.map((img) => img.meta)))
+    }
     if (persistImport) await save(projectId)
   }
 

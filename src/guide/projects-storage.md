@@ -11,8 +11,11 @@ copied into the project, so moving the originals later changes nothing. There is
 hand: **Ctrl+S** only waits for the last change to be written and says so.
 
 The project list shows under each name where the project is kept (a folder or browser
-icon), its CRS, its size and when it was edited. **Project settings ▸ Where it is
-saved** has the buttons to move or export it.
+icon), its CRS, its size and when it was edited. Beside it is a small picture of the 3D
+view, taken when a run finishes with the 3D view in front and when the list opens, and
+under the name the town the photos were taken near, from their GPS positions and a
+table of towns that ships with WebSfM, so nothing is looked up online. **Project
+settings ▸ Where it is saved** has the buttons to move or export it.
 
 When WebSfM starts, it opens the project you had open last, with its open tabs: photos,
 GCPs, DEMs, orthophotos and reference rasters. Each project keeps its own tabs, so

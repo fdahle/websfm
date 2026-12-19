@@ -55,6 +55,7 @@ import { installScriptApi } from './composables/useOperations.js'
 import { useSidebarActions } from './composables/useSidebarActions.js'
 import { useBeforeUnload } from './composables/useBeforeUnload.js'
 import { useRunAttention } from './composables/useRunAttention.js'
+import { useProjectPreview } from './composables/useProjectPreview.js'
 import { useReconstructionStore } from './stores/useReconstructionStore.js'
 import { useExternalStore } from './stores/useExternalStore.js'
 import { useGcpsStore } from './stores/useGcpsStore.js'
@@ -421,6 +422,7 @@ const {
   selectTool3d,
   measureTool3d,
   turntable3d,
+  replay3d,
   ortho3d,
   savedViews3d,
   mapGcpEdit,
@@ -792,6 +794,7 @@ const {
     runEditClouds,
     runTextureMesh,
     exportProgress,
+    lastRun,
   },
   openImageTab,
   refreshGcpReport,
@@ -885,6 +888,9 @@ useRunAttention({
     consoleOpen.value = true
   },
 })
+
+// The picture of the project in the project list (useProjectPreview.js).
+useProjectPreview({ viewerRef, lastRun, pickerOpen: () => useModalsStore().projectPickerOpen })
 
 // ── ImageViewer refs (for imperative mask ops) ────────────────────────────────
 const imageViewerRefs = reactive({})
@@ -1184,6 +1190,7 @@ provideAppContext({
   tabs,
   toggleOrientPick,
   turntable3d,
+  replay3d,
   ortho3d,
   savedViews3d,
   usedKeysOf,

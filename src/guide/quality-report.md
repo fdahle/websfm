@@ -118,6 +118,11 @@ Export produces a self-contained HTML report with no external assets or scripts.
 it in a browser and print to PDF if needed. It captures the current state, so export it
 after the final reconstruction and alignment.
 
+**Save summary image** saves a PNG of the 3D view, as it is in front, beside the
+project's name, where the photos were taken and its main figures: photos aligned, tie
+points, the mean reprojection error and, with GCPs, the checkpoint error. It is made
+in the browser and only saved, for you to show or share as you choose.
+
 **Report language**, beside Export, sets the language the report is written in, with
 that language's numbers and dates. It starts as English, whatever the interface
 language, since a report is often handed to people who read another; the choice is

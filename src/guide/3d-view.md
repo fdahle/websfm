@@ -30,6 +30,12 @@ so near the photo's edges they may part a little even when all is well. Any drag
 a preset or **Esc** leaves the photo; **Back** also returns to the view you came from.
 In the console, `view through <photo>` does the same.
 
+## The rays of a tie point
+**Alt+click** a point of a sparse model to draw its rays: a line from the point to each
+camera that sees it. A box names those photos and gives the widest angle between the
+rays. Rays only a few degrees apart fix the point's depth poorly, as at the far edge of
+a block or along a single strip; wider is stronger. **Esc** hides them.
+
 To bring one cloud or mesh into view, right-click it in the sidebar and choose
 **Zoom to**. **Symbology…** in the same menu sets how it is coloured: its texture or
 RGB, one colour, its height or another field, or **Normal direction**, which shows which
@@ -74,3 +80,12 @@ WebM.
 How long one full turn takes, and so the length of a recorded video. Slower turns look
 calmer and give a large cloud time to load its detail as it comes into view; 20–30
 seconds suits most models. The value is kept in this browser.
+
+## Replay
+**View ▸ Camera ▸ Replay** builds the sparse model again before your eyes: the photos
+join in the order the reconstruction added them, from the first pair on, and each tie
+point appears once two of its photos are in. It takes a few seconds, a little longer for
+a large block, and shows how the model grew: a part that joined late, or a strip that
+came in on its own, often explains a bend or a gap. Drag to turn the view as it plays;
+**Again** starts it over, and the toolbox's × (or the ribbon button again) shows the
+whole model.

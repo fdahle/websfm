@@ -8,6 +8,7 @@ import { useDialogSettings } from '../../../composables/useDialogSettings.js'
 import SettingsField from '../ui/SettingsField.vue'
 import SettingsStep from '../ui/SettingsStep.vue'
 import ShowAdvancedSettings from '../ui/ShowAdvancedSettings.vue'
+import RunTimeHint from '../ui/RunTimeHint.vue'
 import { provideStepLayout } from '../../../composables/useStepLayout.js'
 import WarnBox from '../ui/WarnBox.vue'
 import SettingsGroup from '../ui/SettingsGroup.vue'
@@ -425,6 +426,7 @@ provideStepLayout('sparse-reconstruction')
 
     <template #footer>
       <ShowAdvancedSettings />
+      <RunTimeHint step="sparse" :settings="settings" />
 
       <button class="btn" @click="emit('close')">{{ t('sparse.cancel') }}</button>
       <button

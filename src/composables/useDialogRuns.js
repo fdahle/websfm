@@ -15,6 +15,7 @@ import { showToast } from './useToasts.js'
 import { useProjectMerge } from './useProjectMerge.js'
 import { useDetectTargets } from './useDetectTargets.js'
 import { useAutoMaskRun } from './useAutoMaskRun.js'
+import { startRunTime, watchRunTimes } from './useRunTimes.js'
 
 // What each run-style dialog does on Run, lifted out of App.vue: close the dialog,
 // then hand the settings to the pipeline (usePipeline) — and, for the few that
@@ -22,7 +23,7 @@ import { useAutoMaskRun } from './useAutoMaskRun.js'
 // download a section profile).
 //
 // Injected: `pipeline` (usePipeline's runners + its progress contract as
-// `exportProgress`), `openImageTab` (useTabs), `refreshGcpReport` (useGcpEditing),
+// `exportProgress`, and `lastRun`), `openImageTab` (useTabs), `refreshGcpReport` (useGcpEditing),
 // `requestRemoveImages` (useConfirmations).
 export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, requestRemoveImages }) {
   const {
@@ -67,6 +68,8 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
   } = storeToRefs(useModalsStore())
   const demCoregistration = useDemCoregistration()
   const { patchImageView } = useImageViewSettings()
+  // How long each step took, for the hint before its next Run (useRunTimes.js).
+  if (pipeline.lastRun) watchRunTimes(pipeline.lastRun)
 
   function onDetectRun(settings) {
     detectFeaturesOpen.value = false
@@ -89,6 +92,7 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
     demHoldRequest.value = null
   }
   async function onReconstructRun(settings) {
+    startRunTime('sparse')
     const finishGeoreference = georeferenceAfterReconstruct.value
     const demHold = demHoldRequest.value
     reconstructOpen.value = false
@@ -122,24 +126,29 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
     patchImageView({ showDepth: false, showMask: true })
   }
   function onDepthMapsRun(settings) {
+    startRunTime('depth')
     depthMapsOpen.value = false
     runComputeDepthMaps(settings)
   }
   function onDenseRun(settings) {
+    startRunTime('dense')
     denseOpen.value = false
     runDensify(settings)
   }
   // Products: generation just produces the product; the user opens it via the
   // Products sidebar section (double-click / "Open in tab") when they want to inspect it.
   async function onDemRun(settings) {
+    startRunTime('dem')
     demOpen.value = false
     await runGenerateDem(settings)
   }
   async function onOrthoRun(settings) {
+    startRunTime('ortho')
     orthoOpen.value = false
     await runGenerateOrtho(settings)
   }
   async function onMeshRun(settings) {
+    startRunTime('mesh')
     meshOpen.value = false
     await runGenerateMesh(settings)
   }

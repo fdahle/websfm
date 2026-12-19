@@ -2,6 +2,9 @@
 // reference: every other language has a subset of these keys with the same arguments.
 import attention from './attention.js'
 import importSummary from './importSummary.js'
+import places from './places.js'
+import runTime from './runTime.js'
+import shareCard from './shareCard.js'
 import about from './about.js'
 import whatsNew from './whatsNew.js'
 import newProject from './newProject.js'
@@ -110,6 +113,9 @@ import shortcuts from './shortcuts.js'
 export default {
   attention,
   importSummary,
+  places,
+  runTime,
+  shareCard,
   whatsNew,
   newProject,
   dense,

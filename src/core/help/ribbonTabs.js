@@ -1369,8 +1369,29 @@ export const CAMERA_GROUP = {
       ],
     },
     { id: 'reset-view', guide: '3d-view', label: 'Reset\nView', icon: 'view-reset', shortcut: 'view3d.reset' },
-    // The camera circles the scene; its toolbox holds the speed and the recording.
-    { id: 'view-toggle-turntable', guide: '3d-view', label: 'Turntable', icon: 'turntable', activeKey: 'turntable' },
+    // Stacked, so the group stays as wide as it was. The camera circles the scene (its
+    // toolbox holds the speed and the recording); the sparse model is built again photo
+    // by photo, in the order it was made.
+    {
+      pair: [
+        {
+          id: 'view-toggle-turntable',
+          guide: '3d-view',
+          label: 'Turntable',
+          icon: 'turntable',
+          activeKey: 'turntable',
+        },
+        {
+          id: 'view-toggle-replay',
+          guide: '3d-view',
+          label: 'Replay',
+          icon: 'replay',
+          activeKey: 'replay',
+          needs: ['sparse'],
+          tip: 'Build the sparse model again before your eyes, photo by photo, in the order it was made',
+        },
+      ],
+    },
     {
       id: 'view-toggle-ortho',
       guide: '3d-view',

@@ -72,7 +72,9 @@ to your area. Right-click a result ▸ **Show information** for what it holds an
 was made.
 
 ## Leaving a long run
-Dense clouds and fine orthophotos can take hours. The tab title shows the stage and its
+Dense clouds and fine orthophotos can take hours. Once a step has run in a project, its
+dialog says beside **Run** how long it took, scaled to the photos there are now when the
+settings are the same, so you know before you start. The tab title shows the stage and its
 progress, a ring round the tab's icon fills as it goes, and the screen is kept on while
 the tab is visible (Settings ▸ Compute). **Notify when a run ends** sends a desktop
 notification when a run ends or a workflow needs you; **Chime when a run ends** plays two

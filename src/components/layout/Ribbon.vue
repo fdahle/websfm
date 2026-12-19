@@ -181,6 +181,7 @@ const VIEW_KEYS = new Set([
   'selectLasso',
   'mapModelFrame',
   'turntable',
+  'replay',
   'ortho',
   'savedViews',
 ])

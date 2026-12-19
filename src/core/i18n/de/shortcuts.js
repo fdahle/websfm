@@ -42,6 +42,8 @@ export default {
       redo: 'Die eben rückgängig gemachte Punktbearbeitung wiederherstellen',
       focus:
         'Um den Punkt unter dem Zeiger kreisen und ihn in die Mitte holen; auf einer Kamera durch sie blicken, ihr Foto über dem Modell',
+      rays: 'Auf einem Verknüpfungspunkt eines Sparse-Modells: seine Strahlen zu den Kameras zeichnen, die ihn sehen',
+      raysHide: 'Die Strahlen eines Verknüpfungspunkts ausblenden',
     },
     mask: {
       brush: 'Pinsel: Maske malen',

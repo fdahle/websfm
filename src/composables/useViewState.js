@@ -41,6 +41,8 @@ export function useViewState({ mapMode, mapFrame }) {
   // Measure in 3D's tool, reported up the same way: null | 'distance' | 'polyline' | 'area'.
   const measureTool3d = ref(null)
   const turntable3d = ref(false)
+  // The replay (View ▸ Camera ▸ Replay), playing or not.
+  const replay3d = ref(false)
   // The 3D view's orthographic camera (View ▸ Camera ▸ Orthographic), reported up too.
   const ortho3d = ref(false)
   // Its Views toolbox (View ▸ Camera ▸ Views), open or not.
@@ -74,6 +76,7 @@ export function useViewState({ mapMode, mapFrame }) {
     selectLasso: selectTool3d.value === 'lasso',
     measure3d: !!measureTool3d.value,
     turntable: turntable3d.value,
+    replay: replay3d.value,
     ortho: ortho3d.value,
     savedViews: savedViews3d.value,
     mapGcpEdit: mapGcpEdit.value,
@@ -94,6 +97,7 @@ export function useViewState({ mapMode, mapFrame }) {
     selectTool3d,
     measureTool3d,
     turntable3d,
+    replay3d,
     ortho3d,
     savedViews3d,
     mapGcpEdit,

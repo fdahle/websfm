@@ -50,6 +50,23 @@ export default {
     backTitle: 'Leave the photo and go back to where the view was',
     hint: 'Where the photo and the model part, the camera or the model is off. Lens distortion is not taken out, so the edges may part a little. Drag to leave.',
   },
+  rays: {
+    title: 'Tie point',
+    close: 'Hide the rays',
+    seenBy: '{n, plural, one {Seen by # photo} other {Seen by # photos}}',
+    angle: 'Widest angle between its rays: {deg, number, ::.0}°',
+    angleTitle: 'Rays a few degrees apart fix the point’s depth poorly; wider is stronger',
+    more: '{n, plural, one {and # more} other {and # more}}',
+    hint: '{click} on another tie point shows its rays; {esc} hides them.',
+  },
+  replay: {
+    title: 'Replay',
+    close: 'Stop the replay',
+    progress: 'Photo {k, number} of {n, number}',
+    again: 'Again',
+    againTitle: 'Play the replay again from the first pair',
+    hint: 'The photos join in the order the sparse model added them; each tie point appears once two of its photos are in. Drag to turn the view as it plays.',
+  },
   turntable: {
     title: 'Turntable',
     close: 'Stop the turntable',

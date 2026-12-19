@@ -11,6 +11,7 @@ import FrameCrsField from '../ui/FrameCrsField.vue'
 import RasterSizeField from '../ui/RasterSizeField.vue'
 import SettingsStep from '../ui/SettingsStep.vue'
 import ShowAdvancedSettings from '../ui/ShowAdvancedSettings.vue'
+import RunTimeHint from '../ui/RunTimeHint.vue'
 import { provideStepLayout } from '../../../composables/useStepLayout.js'
 import PresetCards from '../ui/PresetCards.vue'
 import { usePresetSettings } from '../../../composables/usePresetSettings.js'
@@ -483,6 +484,7 @@ provideStepLayout('orthophoto')
 
     <template #footer>
       <ShowAdvancedSettings />
+      <RunTimeHint step="ortho" :settings="settings" />
 
       <button class="btn" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button

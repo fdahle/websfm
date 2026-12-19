@@ -4,10 +4,12 @@ const sizeCache = new Map()
 </script>
 
 <script setup>
-import { t, tOr, uiLocale, txError, fmtBytes } from '../../composables/useI18n.js'
+import { t, tx, tOr, uiLocale, txError, fmtBytes } from '../../composables/useI18n.js'
+import { previewVersion } from '../../composables/useProjectPreview.js'
+import { placeAt } from '../../composables/usePlaceName.js'
 import I18nText from '../I18nText.vue'
 import { useModalStackEntry } from '../../composables/useModalStack.js'
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { FOLDER_BROWSERS, isFolderProject } from '../../core/io/folderProject.js'
 import { EXAMPLES } from '../../core/examples.js'
 import BetaBadge from './BetaBadge.vue'
@@ -59,6 +61,33 @@ async function measureSizes() {
     sizes.value = new Map(sizes.value).set(p.id, sizeCache.get(key))
   }
 }
+// Each project's picture (useProjectPreview.js) and the town it is near (core/places.js),
+// read in the background like the sizes. A project without either shows neither.
+const previews = ref(new Map()) // id → object URL
+const places = ref(new Map()) // id → message
+async function readPreviews() {
+  for (const p of props.projects) {
+    try {
+      const dir = await projectDir(p)
+      const file = dir && (await opfs.loadProjectPreview(dir))
+      if (!file) continue
+      const old = previews.value.get(p.id)
+      previews.value = new Map(previews.value).set(p.id, URL.createObjectURL(file))
+      if (old) URL.revokeObjectURL(old)
+    } catch {
+      continue
+    }
+  }
+}
+async function readPlaces() {
+  for (const p of props.projects) {
+    if (!p.location) continue
+    const m = await placeAt(p.location)
+    if (m) places.value = new Map(places.value).set(p.id, m)
+  }
+}
+watch(previewVersion, readPreviews)
+
 // { usage, durable } of this browser's storage for the whole site, or null.
 const browserStorage = ref(null)
 const durableNote = ref('')
@@ -215,11 +244,14 @@ onMounted(() => {
   document.addEventListener('keydown', onKey)
   measureSizes()
   readBrowserStorage()
+  readPreviews()
+  readPlaces()
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('mousedown', onOutsideClick)
   document.removeEventListener('keydown', onKey)
+  for (const url of previews.value.values()) URL.revokeObjectURL(url)
 })
 </script>
 
@@ -259,6 +291,16 @@ onBeforeUnmount(() => {
             </template>
             <template v-else>
               <span class="check">{{ project.id === currentProjectId ? '✓' : '' }}</span>
+              <img
+                v-if="previews.get(project.id)"
+                class="project-thumb"
+                :src="previews.get(project.id)"
+                alt=""
+                @click="emit('switch', project.id)"
+              />
+              <span v-else class="project-thumb project-thumb-empty" aria-hidden="true"
+                ><Icon :name="project.sceneType === 'object' ? 'cube' : 'map-pin'"
+              /></span>
               <button type="button" class="project-main" :title="rowTitle(project)" @click="emit('switch', project.id)">
                 <div class="project-name-row">
                   <span class="scene-badge">
@@ -267,6 +309,7 @@ onBeforeUnmount(() => {
                   <span class="project-name">{{ project.name }}</span>
                   <span v-if="otherVersion(project)" class="project-version">v{{ project.createdWithVersion }}</span>
                 </div>
+                <span v-if="places.get(project.id)" class="project-place">{{ tx(places.get(project.id)) }}</span>
                 <span class="project-meta">
                   <span class="storage-icon" :title="storageTitle(project)"
                     ><Icon :name="isFolderProject(project) ? 'folder' : 'browser'"
@@ -558,6 +601,36 @@ onBeforeUnmount(() => {
 
 .project-main:hover .project-name {
   color: var(--accent);
+}
+
+.project-thumb {
+  width: 64px;
+  height: 40px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--panel-border);
+  background: var(--detail-bg);
+  cursor: pointer;
+}
+.project-thumb-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+  opacity: 0.5;
+  cursor: default;
+}
+.project-thumb-empty :deep(svg) {
+  width: 16px;
+  height: 16px;
+}
+.project-place {
+  font-size: 11px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .scene-badge {

@@ -234,7 +234,7 @@ export function useCameraFrustums({ view, images, requestRender }) {
         if (!entry.url) thumbRequestsPending = true
       }
       placeFrustum(obj, frustumDepth)
-      obj.visible = uuid !== hiddenUuid
+      obj.visible = glyphVisible(uuid)
       frustumGroup.add(obj)
     }
   }
@@ -292,9 +292,19 @@ export function useCameraFrustums({ view, images, requestRender }) {
   // Hide one camera's glyph (the one looked through: it sits right in front of the
   // view and would show through the photo), or none. Kept across rebuilds.
   let hiddenUuid = null
+  // Only these cameras' glyphs (a replay shows the photos added so far), or all.
+  let shownSet = null
+  const glyphVisible = (uuid) => uuid !== hiddenUuid && (!shownSet || shownSet.has(uuid))
+  function syncGlyphs() {
+    for (const obj of frustumGroup.children) obj.visible = glyphVisible(obj.userData.uuid)
+  }
   function hideCamera(uuid) {
     hiddenUuid = uuid ?? null
-    for (const obj of frustumGroup.children) obj.visible = obj.userData.uuid !== hiddenUuid
+    syncGlyphs()
+  }
+  function showOnlyCameras(set) {
+    shownSet = set ?? null
+    syncGlyphs()
   }
 
   // The camera whose glyph is under the ray (a THREE.Raycaster set from the pointer),
@@ -310,11 +320,17 @@ export function useCameraFrustums({ view, images, requestRender }) {
     return lastCams.find((c) => c.uuid === uuid) ?? null
   }
 
+  // A camera's centre in the scene (a copy), or null when it is not drawn.
+  function cameraCentre(uuid) {
+    const cam = lastCams.find((c) => c.uuid === uuid)
+    return cam ? cam.centre.clone().applyMatrix4(frustumGroup.matrixWorld) : null
+  }
+
   function dispose() {
     if (thumbSyncRaf) cancelAnimationFrame(thumbSyncRaf)
     clearTimeout(frustumRebuildTimer)
     disposeFrustumResources()
   }
 
-  return { frustumGroup, setCameras, afterFrame, cameraUnder, hideCamera, dispose }
+  return { frustumGroup, setCameras, afterFrame, cameraUnder, cameraCentre, hideCamera, showOnlyCameras, dispose }
 }
