@@ -80,6 +80,9 @@ test('a streamed LAS import is drawn, gridded, cropped and exported from its oct
       settings: { min: [480000, 5200000, null], max: [480100, 5200050, null] },
       name: 'corner',
     })
+    // A crop hides its source (its result replaces it in the view); the checks below
+    // draw the streamed cloud again, as a user would by showing it.
+    store.setCloudVisible(c.id, true)
     const { blob } = await store.exportCloudLod(c, { format: 'las' })
     const head = new DataView(await blob.slice(0, 375).arrayBuffer())
     return {
@@ -107,12 +110,18 @@ test('a streamed LAS import is drawn, gridded, cropped and exported from its oct
     const store = useReconstructionStore()
     store.setCloudStyle(store.clouds[0].id, { field: 'attribute:classification' })
   })
+  // The streamed cloud's own layer, by its id: shown again after the crop, it is drawn
+  // after the crop's result.
+  const sourceId = await page.evaluate(async () => {
+    const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
+    return useReconstructionStore().clouds[0].id
+  })
   await expect
     .poll(() =>
-      viewer.evaluate((el) => {
-        const l = [...el.__vueParentComponent.setupState.cloudLayers.values()][0]
-        return l.legend?.entries?.map((e) => [e.value, e.count])
-      }),
+      viewer.evaluate((el, id) => {
+        const l = el.__vueParentComponent.setupState.cloudLayers.get(id)
+        return l?.legend?.entries?.map((e) => [e.value, e.count])
+      }, sourceId),
     )
     .toEqual([
       [2, 150_500],

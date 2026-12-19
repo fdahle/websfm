@@ -89,6 +89,9 @@ test('a COPC reference cloud is read in place, drawn through its own octree, use
       settings: { min: [480040, 5200020, null], max: [480070, 5200050, null], invert: true },
       name: 'around',
     })
+    // A crop hides its source (its result replaces it in the view); the reload below
+    // checks the COPC cloud is drawn again from its own octree, so show it, as a user would.
+    store.setCloudVisible(c.id, true)
     const { blob } = await store.exportCloudLod(c, { format: 'las' })
     const head = new DataView(await blob.slice(0, 375).arrayBuffer())
     return {
