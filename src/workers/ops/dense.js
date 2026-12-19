@@ -6,7 +6,8 @@ import {
   readDepthCrop,
 } from '../../core/dense/depthFileReader.js'
 import {
-  selectSourceViews,
+  depthRunViews,
+  depthRasterMasked,
   scaleK,
   resolveViewSelection,
   fuseDepthMaps,
@@ -21,7 +22,6 @@ import {
 } from '../../core/dense/mvs.js'
 import { depthCoverage } from '../../core/dense/depthMapCodec.js'
 import { FUSION_PLAN_SHARE, fusionPrepassSteps } from '../../core/dense/fusionPlan.js'
-import { viewIndex } from '../../core/dense/sparseInput.js'
 import { hasDistortion } from '../../core/sfm/distortion.js'
 import { fisheyeCanvas } from '../../core/products/undistort.js'
 import { isGpuAvailable, ensureDevice } from '../gpu/device.js'
@@ -176,8 +176,6 @@ export function makeDenseOps({ rasterize }) {
     const startedOnGpu = !!bk.backend
     const perImage = [] // { ms, coveragePct, costMedian }
 
-    const cameras = new Map(images.map((im) => [im.uuid, { R: im.R, t: im.t, K: im.K }]))
-
     // Pre-flight memory budget (Step 5): project the peak allocation and refuse to
     // start when it exceeds the budget, rather than letting the browser OOM-kill the
     // tab mid-run (Safari can't be observed or intercepted). Working dims from each
@@ -185,14 +183,21 @@ export function makeDenseOps({ rasterize }) {
     const budget = settings.memBudgetBytes > 0 ? settings.memBudgetBytes : DEFAULT_BUDGET_BYTES
     // With wasm planes the whole run is held to the RAM limit and its buffers to `budget`.
     const ramBudget = wasmPlanes && settings.ramBudgetBytes > budget ? settings.ramBudgetBytes : budget
-    // A fisheye's widened canvas (undistortRaster) at the photo's working scale.
-    const workPixels = order
-      .map((i) => images[i])
-      .map((im) => {
-        const px = workingPixels(im.width, im.height, maxDim)
-        const c = !im.fid && !hasDistortion(im.selfCal) ? fisheyeCanvas(im.K, im.dist, im.width, im.height) : null
-        return c ? Math.round((px * (c.width * c.height)) / (im.width * im.height)) : px
-      })
+    // Each map's source views, chosen once (they also drive the raster cache's
+    // refcounts, so it drops a raster the moment no later map needs it), and the rasters
+    // each map reads, which the pre-flight replays to charge those held at once.
+    const {
+      views: srcUuidsByImg,
+      uses: rasterUses,
+      index: sparseIndex, // image → the points it sees, once per run
+    } = depthRunViews({ images, sparse, order, maxSources, minAngleDeg })
+    // A fisheye's widened canvas (undistortRaster) at the photo's working scale, for every
+    // image (a source may be outside this worker's share of the maps).
+    const workPixels = images.map((im) => {
+      const px = workingPixels(im.width, im.height, maxDim)
+      const c = !im.fid && !hasDistortion(im.selfCal) ? fisheyeCanvas(im.K, im.dist, im.width, im.height) : null
+      return c ? Math.round((px * (c.width * c.height)) / (im.width * im.height)) : px
+    })
     // The finished maps that may wait unsaved on the page (a map's planes, 15 B/px).
     const unsavedLimit = depthMapsUnsavedFor(15 * Math.max(0, ...workPixels))
     const proj = projectDensePeakBytes({
@@ -201,7 +206,9 @@ export function makeDenseOps({ rasterize }) {
       nSources: maxSources,
       backend: bk.backend ? 'gpu' : 'wasm',
       pixels: workPixels,
-      grey: order.map((i) => !!images[i].grey),
+      grey: images.map((im) => !!im.grey),
+      masked: images.map(depthRasterMasked),
+      rasterUses,
       retainedMaps: streamMaps ? streamedRetainedMaps(unsavedLimit) : order.length,
       // The in-memory cross-view filter below; streamed maps are filtered by its own pass.
       filterMaps: geomConsistency && !streamMaps ? order.length : 0,
@@ -239,10 +246,6 @@ export function makeDenseOps({ rasterize }) {
       )
     }
 
-    // Precompute each image's source views once (also drives the raster refcounts),
-    // so the cache can evict a raster the moment it's no longer needed — keeping the
-    // resident working set small instead of holding every image's pixels at once.
-    const sparseIndex = viewIndex(sparse) // image → the points it sees, once per run
     // The flat xyz of the points a photo sees; the whole cloud when it sees fewer than
     // OWN_SEED_MIN (a range from a handful of points is no range).
     const OWN_SEED_MIN = 20
@@ -257,12 +260,6 @@ export function makeDenseOps({ rasterize }) {
       }
       return out
     }
-    const srcUuidsByImg = new Map(
-      order.map((i) => [
-        i,
-        selectSourceViews(cameras, sparse, images[i].uuid, { maxSources, minAngleDeg }, sparseIndex),
-      ]),
-    )
     const { ready, prefetch, releaseAfter, imageByUuid, ledger, prepMs } = createRasterCache({
       rasterize,
       images,

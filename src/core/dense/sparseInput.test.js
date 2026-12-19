@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { packSparseForDense, viewIndex, positionsInRegion } from './sparseInput.js'
-import { selectSourceViews } from './mvs.js'
+import { selectSourceViews, depthRunViews, depthRasterMasked } from './mvs.js'
 import { makePackedPoints } from '../sfm/resultCodec.js'
 import { SparsePoints } from '../sfm/sparsePoints.js'
 
@@ -86,4 +86,42 @@ it('selectSourceViews ranks the views that share the reference’s points', () =
   const s = packSparseForDense(points)
   // a shares points 0 and 2 with b, point 2 with c.
   expect(selectSourceViews(cameras, s, 'a', { minAngleDeg: 0, maxAngleDeg: 90 })).toEqual(['b', 'c'])
+})
+
+it('depthRunViews gives each map the views selectSourceViews picks, and the rasters it reads', () => {
+  const cam = (uuid, cx) => ({
+    uuid,
+    R: [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ],
+    t: [-cx, 0, 0],
+    K: { fx: 100, fy: 100, cx: 50, cy: 50 },
+  })
+  const images = [cam('a', 0), cam('b', 1), cam('c', 2), cam('d', 3)] // d sees nothing
+  const s = packSparseForDense(points)
+  const opts = { maxSources: 6, minAngleDeg: 0 }
+  const { views, uses } = depthRunViews({ images, sparse: s, ...opts })
+  const cameras = new Map(images.map((im) => [im.uuid, im]))
+  for (const [i, im] of images.entries())
+    expect(views.get(i)).toEqual(selectSourceViews(cameras, s, im.uuid, { ...opts, maxAngleDeg: 90 }))
+  // Its own raster first, then its sources' (best first: c shares two points with b, one
+  // with a), as indices into `images`.
+  expect(uses).toEqual([[0, 1, 2], [1, 0, 2], [2, 1, 0], [3]])
+  // A share of the maps, in its order: sources may lie outside it.
+  expect(depthRunViews({ images, sparse: s, order: [2, 0], ...opts }).uses).toEqual([
+    [2, 1, 0],
+    [0, 1, 2],
+  ])
+})
+
+it('depthRasterMasked: a mask file, or the off-photo pixels of an undistorted photo', () => {
+  expect(depthRasterMasked({})).toBe(false)
+  expect(depthRasterMasked({ mask: {} })).toBe(true)
+  // Undistorted on its own grid: the corners it leaves off the photo are masked.
+  for (const k of ['dist', 'selfCal', 'rs', 'refraction']) expect(depthRasterMasked({ [k]: {} })).toBe(true)
+  // A film scan warps its mask only when it has one.
+  expect(depthRasterMasked({ fid: {}, dist: {} })).toBe(false)
+  expect(depthRasterMasked({ fid: {}, mask: {} })).toBe(true)
 })

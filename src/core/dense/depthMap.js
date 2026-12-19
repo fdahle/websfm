@@ -68,6 +68,40 @@ export function selectSourceViews(cameras, sparse, refUuid, opts = {}, index = v
     .map(([u]) => u)
 }
 
+/**
+ * Whether an image's depth raster carries a mask (1 B/px) in the raster cache
+ * (workers/ops/depthRasters.js): its mask file, or, for a photo undistorted on its own
+ * grid (a lens, a self-calibration, a rolling-shutter or refraction correction), the
+ * pixels the undistortion leaves off the photo (`outside`), even without a mask file.
+ * A film scan warps its mask only when it has one.
+ */
+export const depthRasterMasked = (im) => !!(im.mask || (!im.fid && (im.dist || im.selfCal || im.rs || im.refraction)))
+
+/**
+ * Each map's source views for a depth run, and the rasters each map reads: `views`
+ * Map<image index, source uuids> (selectSourceViews over the run's one view index) and
+ * `uses`, per map in `order`, the indices into `images` of its own raster and its
+ * sources', which the raster cache keeps (workers/ops/depthRasters.js) and the memory
+ * plan replays (memBudget.js peakLiveRasterBytes). `images`: [{ uuid, R, t, K }].
+ */
+export function depthRunViews({ images, sparse, order = null, maxSources, minAngleDeg }) {
+  const cameras = new Map(images.map((im) => [im.uuid, { R: im.R, t: im.t, K: im.K }]))
+  const indexOf = new Map(images.map((im, i) => [im.uuid, i]))
+  const index = viewIndex(sparse)
+  const run = order ?? images.map((_, i) => i)
+  const views = new Map(
+    run.map((i) => [i, selectSourceViews(cameras, sparse, images[i].uuid, { maxSources, minAngleDeg }, index)]),
+  )
+  const uses = run.map((i) => [
+    i,
+    ...views
+      .get(i)
+      .map((u) => indexOf.get(u))
+      .filter((j) => j != null),
+  ])
+  return { views, uses, index }
+}
+
 // Seed a depth map + depth range for a reference image from the sparse cloud:
 // project every point (`pos`, flat xyz: the points the photo sees, workers/ops/dense.js)
 // in front of the reference camera, splat its depth to the nearest working pixel; where
@@ -863,11 +897,13 @@ export function fitDepthQuality({
   tilePx = 0,
   tileOverlap = 0,
   wasmPlanes = false,
+  uses = null,
 }) {
   const nativeLong = sizes.reduce((m, s) => Math.max(m, s.width || 0, s.height || 0), 0)
   const project = (maxDim) =>
     projectDepthRun({
       sizes,
+      uses,
       maxDim,
       backend,
       nSources,
@@ -903,12 +939,15 @@ export function fitDepthQuality({
 }
 
 // A depth run's projected peak at `maxDim` (memBudget.js projectDensePeakBytes over the
-// images' working sizes), with `tilePx` the tiled run's. A map whose largest plane would
+// images' working sizes), with `tilePx` the tiled run's. `uses` (per map in run order,
+// the indices into `sizes` of the rasters it reads) charges the rasters held at once
+// instead of every one; `sizes[i].masked` adds a colour photo's mask. A map whose largest plane would
 // pass one buffer cannot be held at all: its total is Infinity. Whole, that is the
 // kernel's normals (12 B a pixel); tiled, the normals are octahedral (4 B) and the largest
 // planes are the depth, the cost and the photo's RGBA raster (4 B each).
 function projectDepthRun({
   sizes,
+  uses = null,
   maxDim,
   backend,
   nSources,
@@ -927,6 +966,8 @@ function projectDepthRun({
     backend,
     pixels,
     grey: sizes.map((s) => !!s.grey),
+    masked: sizes.map((s) => !!s.masked),
+    rasterUses: uses,
     retainedMaps: streamMaps ? streamedRetainedMaps(depthMapsUnsavedFor(15 * Math.max(0, ...pixels))) : sizes.length,
     filterMaps: geomConsistency && !streamMaps ? sizes.length : 0,
     planarPrior: full,
@@ -956,12 +997,14 @@ export const depthWasmPlanesAvailable = () => bigArrayCaps().shared
 // depthWasmPlanesAvailable) and streamed maps: when the plan in buffers does not reach the
 // size, a tiled plan with its planes in WebAssembly memory (`wasmPlanes`), outside the
 // pool, is tried within `ramBudget`, its buffers still within `budget`; it is taken when it
-// keeps a larger size. Returns { maxDim, tilePx (0 = whole), proj, reduced, wasmPlanes }
+// keeps a larger size. `uses`: each map's rasters, as projectDepthRun takes them (null:
+// every raster held for the whole run). Returns { maxDim, tilePx (0 = whole), proj, reduced, wasmPlanes }
 // or null when not even Low's size fits.
 export function planDepthRun({
   quality,
   maxDim = null,
   sizes,
+  uses = null,
   budget,
   ramBudget = 0,
   wasmOk = false,
@@ -975,7 +1018,7 @@ export function planDepthRun({
   tileOverlap = DENSE_TUNING.depthTileOverlap,
 }) {
   const nativeLong = sizes.reduce((m, s) => Math.max(m, s.width || 0, s.height || 0), 0)
-  const base = { sizes, backend, nSources, streamMaps, geomConsistency, full }
+  const base = { sizes, uses, backend, nSources, streamMaps, geomConsistency, full }
   const tiling = { tilePx, tileOverlap }
   const overTex = (d) => backend === 'gpu' && texLimit > 0 && Math.min(d, nativeLong) > texLimit
   const canWasm = wasmOk && streamMaps && tilePx > 0 && ramBudget > budget

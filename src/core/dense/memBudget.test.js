@@ -4,6 +4,7 @@ import { DENSE_TUNING } from '../tuning.js'
 import {
   createMemLedger,
   projectDensePeakBytes,
+  peakLiveRasterBytes,
   projectDensifyPeakBytes,
   projectDensifyPoolBytes,
   accumulatorCellLimit,
@@ -122,14 +123,14 @@ describe('projectDensePeakBytes', () => {
       pixels: [100, 400],
     })
     expect(mixed.store).toBe(15 * 400)
-    expect(mixed.raster).toBe(4 * 500)
+    expect(mixed.raster).toBe(5 * 500)
   })
 
   it('sums store + raster with no GPU term on the WASM path', () => {
     const npix = 1000 * 1000
     const p = projectDensePeakBytes({ nImages: 5, maxDim: 1000, backend: 'wasm' })
     expect(p.store).toBe(5 * 15 * npix) // depth 4 + cost 4 + rgb 3 + octahedral normals 4
-    expect(p.raster).toBe(5 * 4 * npix)
+    expect(p.raster).toBe(5 * 5 * npix) // RGBA + grey plane
     expect(p.gpu).toBe(0)
     expect(p.total).toBe(p.store + p.raster + p.filter)
   })
@@ -169,15 +170,76 @@ describe('projectDensePeakBytes', () => {
   it('charges a grey image 2 B/px held and, with any grey image, one read at 4 B/px of the largest', () => {
     const pixels = [100, 300, 200]
     const colour = projectDensePeakBytes({ nImages: 3, maxDim: 20, pixels })
-    expect(colour.raster).toBe(4 * 600)
+    expect(colour.raster).toBe(5 * 600)
     const mixed = projectDensePeakBytes({ nImages: 3, maxDim: 20, pixels, grey: [true, false, true] })
-    expect(mixed.raster).toBe(2 * 100 + 4 * 300 + 2 * 200 + 4 * 200)
-    // Four film scans of P px: 12 P, not 16 P.
+    expect(mixed.raster).toBe(2 * 100 + 5 * 300 + 2 * 200 + 4 * 200)
+    // Four film scans of P px: 12 P, not the 20 P four colour photos hold.
     const film = projectDensePeakBytes({ nImages: 4, maxDim: 20, pixels: [50, 50, 50, 50], grey: [1, 1, 1, 1] })
     expect(film.raster).toBe(12 * 50)
     expect(film.total - film.raster).toBe(
-      projectDensePeakBytes({ nImages: 4, maxDim: 20, pixels: [50, 50, 50, 50] }).total - 16 * 50,
+      projectDensePeakBytes({ nImages: 4, maxDim: 20, pixels: [50, 50, 50, 50] }).total - 20 * 50,
     )
+  })
+})
+
+describe('peakLiveRasterBytes: the rasters the depth loop holds at once', () => {
+  it('holds a raster from the map before its first use to the map after its last', () => {
+    // Five images in a strip, each map reading itself and its two neighbours.
+    const bytes = [1, 10, 100, 1000, 10000]
+    const uses = [
+      [0, 1],
+      [1, 0, 2],
+      [2, 1, 3],
+      [3, 2, 4],
+      [4, 3],
+    ]
+    // Map 2 runs with 0 (map 1, its last, still finishing), 1, 2, 3 and the prefetched 4:
+    // all five. Map 3 runs with 1 … 4 (0 released once map 1 finished).
+    expect(peakLiveRasterBytes(bytes, uses)).toBe(11111)
+    expect(peakLiveRasterBytes(bytes, uses.slice(0, 2))).toBe(111)
+    // A brute-force replay of the loop agrees on random orders and views.
+    let seed = 7
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31
+    for (let trial = 0; trial < 50; trial++) {
+      const n = 3 + Math.floor(rnd() * 12)
+      const b = Array.from({ length: n }, () => 1 + Math.floor(rnd() * 100))
+      const u = Array.from({ length: n }, (_, k) => [k, ...Array.from({ length: 3 }, () => Math.floor(rnd() * n))])
+      let peak = 0
+      for (let k = 0; k < n; k++) {
+        let live = 0
+        for (let r = 0; r < n; r++) {
+          const ks = u.flatMap((list, j) => (list.includes(r) ? [j] : []))
+          if (ks.length && ks[0] <= k + 1 && ks[ks.length - 1] >= k - 1) live += b[r]
+        }
+        peak = Math.max(peak, live)
+      }
+      expect(peakLiveRasterBytes(b, u)).toBe(peak)
+    }
+  })
+
+  it('is what the projection charges with the views given, never more than every raster', () => {
+    const pixels = Array(40).fill(1000)
+    // A strip of 40 photos, each map with its 3 neighbours on each side.
+    const rasterUses = pixels.map((_, k) => [
+      k,
+      ...[-3, -2, -1, 1, 2, 3].map((d) => k + d).filter((j) => j >= 0 && j < 40),
+    ])
+    const all = projectDensePeakBytes({ nImages: 40, maxDim: 40, pixels })
+    const live = projectDensePeakBytes({ nImages: 40, maxDim: 40, pixels, rasterUses })
+    expect(all.raster).toBe(40 * 5 * 1000)
+    // While map k runs: k − 4 … k + 4 (map k − 1's k − 4 still held while it finishes, the
+    // next map's k + 4 prefetched), 9 photos.
+    expect(live.raster).toBe(9 * 5 * 1000)
+    expect(live.total).toBe(all.total - all.raster + live.raster)
+    // A mask adds its byte a pixel to the colour photos that have one.
+    const masked = projectDensePeakBytes({
+      nImages: 40,
+      maxDim: 40,
+      pixels,
+      rasterUses,
+      masked: pixels.map(() => true),
+    })
+    expect(masked.raster).toBe(9 * 6 * 1000)
   })
 })
 

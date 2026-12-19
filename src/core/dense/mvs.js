@@ -28,6 +28,8 @@ export { cameraCenter, scaleK, rgbaToGray } from '../sfm/geometry.js'
 export { relativePose } from './denseGeometry.js'
 export {
   selectSourceViews,
+  depthRunViews,
+  depthRasterMasked,
   seedDepthFromSparse,
   depthMapForImage,
   geomDepthMapForImage,

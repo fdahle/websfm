@@ -1813,6 +1813,17 @@ into the source views. Optional `filterDepthMap` (median and speckle cleanup).
   (`planarPrior.js` `planarSupport` / `drawPlanarPrior`): a textureless area cut by a tile
   edge is still spanned from its far side. The synthetic PatchMatch cases pass the same
   bounds tiled as whole (`patchmatchQuality.test.js`).
+- **Rasters in the plan** (`memBudget.js` `peakLiveRasterBytes`): the loop decodes each
+  photo once and keeps it (RGBA and its grey plane, 5 B/px, and a mask of 1 B/px, which an
+  undistorted photo has for the pixels off the photo even without a mask file; a grey scan
+  2 B/px) from the map before its first use, prefetched while that map matches, to the
+  map after its last, which is finished behind the loop (`depthRasters.js`
+  `createRasterCache`). The plan (`planDepthRun`, the worker's pre-flight) replays that
+  order with each map's source views (`depthRunViews`, the selection the run makes) and
+  charges the most held at once, not every photo of the run: on a block of many strips that
+  is about two strips of photos, whatever the block's length.
+  `depthRasters.liveset.test.js` drives the cache as the loop does and holds the replay to
+  its ledger.
 - **Normals** of a finished map are kept octahedral (`core/dense/octNormals.js`; Cigolle et
   al. 2014): two Int16 per pixel instead of three Float32, within 0.01° of the kernel's
   unit normal, so a map's planes are 15 B/px instead of 23 and a tiled map's largest plane

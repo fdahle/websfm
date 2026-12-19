@@ -143,9 +143,53 @@ export function depthMapsUnsavedFor(mapBytes) {
   return Math.max(0, Math.min(DENSE_TUNING.depthMapsUnsaved, byBytes))
 }
 
-// A grey raster held (its channel, also its grey plane, and its mask), and one being read.
+// A raster the depth loop holds (workers/ops/depthRasters.js createRasterCache, whose
+// ledger tracks the same): a colour photo's RGBA and its grey plane, 5 B/px, and its mask
+// (1 B/px) when it has one; a grey one its channel, also its grey plane, and its mask
+// (charged whether it has one or not). Plus, with any grey image, one being read.
+const COLOUR_RASTER_BYTES_PER_PX = 5
+const MASK_BYTES_PER_PX = 1
 const GREY_RASTER_BYTES_PER_PX = 2
 const GREY_DECODE_BYTES_PER_PX = 4
+
+/**
+ * The most bytes of rasters the depth loop holds at once (createRasterCache): a raster is
+ * prepared when the map before its first use starts (the loop prefetches the next map's
+ * images while one matches), and released when its last map is finished, which runs
+ * behind the loop (workers/ops/dense.js finishMap: filtered and saved while the next map
+ * matches), so it is held through the map after its last. `bytes[r]` is raster r's size,
+ * `uses[k]` the rasters map k reads (its own and its sources'), in run order. A raster no
+ * map reads is never held.
+ */
+export function peakLiveRasterBytes(bytes, uses) {
+  const n = bytes.length
+  const first = new Int32Array(n).fill(-1)
+  const last = new Int32Array(n).fill(-1)
+  uses.forEach((list, k) => {
+    for (const r of list) {
+      if (!(r >= 0 && r < n)) continue
+      if (first[r] < 0) first[r] = k
+      last[r] = k
+    }
+  })
+  // Held while map k runs: prepared by then (first use ≤ k + 1), not yet released
+  // (last use ≥ k − 1). A difference array over k: +bytes from max(0, first − 1),
+  // −bytes from last + 2.
+  const m = uses.length
+  const delta = new Float64Array(m + 2)
+  for (let r = 0; r < n; r++) {
+    if (first[r] < 0) continue
+    delta[Math.max(0, first[r] - 1)] += bytes[r]
+    delta[last[r] + 2] -= bytes[r]
+  }
+  let live = 0,
+    peak = 0
+  for (let k = 0; k < m; k++) {
+    live += delta[k]
+    if (live > peak) peak = live
+  }
+  return peak
+}
 
 // Project the peak resident bytes of a Build-Depth-Maps run, so the pre-flight over-
 // rather than under-counts:
@@ -153,12 +197,15 @@ const GREY_DECODE_BYTES_PER_PX = 4
 //     planes: 15 B/px × `retainedMaps`. Without streaming every map is retained to the end
 //     (retainedMaps = nImages); a streamed run hands each map off as it finishes, so
 //     only the one in flight is resident (retainedMaps = 1).
-//   • worker raster cache — each image's raster for the whole batch (depthRasters.js
-//     createRasterCache): a colour photo `rasterBytesPerPx` (RGBA, 4), a grey one
+//   • worker raster cache (depthRasters.js createRasterCache): a colour photo 5 B/px
+//     (RGBA and its grey plane) and 1 more with a mask (`masked[i]`), a grey one
 //     (`grey[i]`, a film scan) 2 B/px, its one channel, which is also its grey plane,
 //     and its mask; plus, with any grey image, one being read (4 B/px of the largest
 //     grey one: a decoded file's RGBA before it is cut to one channel, or the scan
-//     before the film warp beside its warped copy).
+//     before the film warp beside its warped copy). With `rasterUses` (per map in run
+//     order, the indices into `pixels` of the rasters it reads: its own and its
+//     sources') the rasters held at once (peakLiveRasterBytes); without, every raster
+//     for the whole batch, which a small block does hold and a large one never does.
 //   • GPU transient (gpu backend only) — for the image in flight: state (16) +
 //     readback (16) + JS-heap slice (16) + source textures (4 B/px × nSources).
 //   • cross-view filter masks — the in-memory filter (mvs.js filterDepthMapsGeometric)
@@ -191,8 +238,9 @@ export function projectDensePeakBytes({
   maxDim,
   nSources = 6,
   backend = 'wasm',
-  rasterBytesPerPx = 4,
   grey = null,
+  masked = null,
+  rasterUses = null,
   retainedMaps = nImages,
   filterMaps = retainedMaps,
   pixels = null,
@@ -212,12 +260,13 @@ export function projectDensePeakBytes({
   // `count` maps of the largest size, or all of them when every map is held.
   const some = (count) => (count >= px.length ? sum : count * largest)
   const store = 15 * some(retainedMaps) // depth 4 + cost 4 + rgb 3 + normals 4 (octahedral)
-  let raster = 0
+  const rasterBytes = px.map(
+    (p, i) =>
+      (grey?.[i] ? GREY_RASTER_BYTES_PER_PX : COLOUR_RASTER_BYTES_PER_PX + (masked?.[i] ? MASK_BYTES_PER_PX : 0)) * p,
+  )
+  let raster = rasterUses ? peakLiveRasterBytes(rasterBytes, rasterUses) : rasterBytes.reduce((a, b) => a + b, 0)
   let greyMax = 0
-  for (let i = 0; i < px.length; i++) {
-    raster += (grey?.[i] ? GREY_RASTER_BYTES_PER_PX : rasterBytesPerPx) * px[i]
-    if (grey?.[i]) greyMax = Math.max(greyMax, px[i])
-  }
+  for (let i = 0; i < px.length; i++) if (grey?.[i]) greyMax = Math.max(greyMax, px[i])
   raster += GREY_DECODE_BYTES_PER_PX * greyMax
   const crop = tilePx > 0 ? (tilePx + 2 * tileOverlap) ** 2 : Infinity
   const tiled = largest > crop

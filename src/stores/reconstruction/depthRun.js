@@ -14,6 +14,9 @@ import {
   qualityToMaxDim,
   holdToTextureLimit,
   planDepthRun,
+  depthRunViews,
+  depthRasterMasked,
+  depthMapSettings,
   depthStepDownText,
   depthWasmPlanesAvailable,
   filterConfig,
@@ -349,6 +352,15 @@ export function createDepthRun({
         // planes in wasm memory up to it (planDepthRun wasmPlanes).
         const ramBudget = settings.ramBudgetBytes > budget ? settings.ramBudgetBytes : budget
         const explicit = resolved.maxDim > 0 ? resolved.maxDim : null
+        // The views the worker will choose (the same rule, inputs and settings): the plan
+        // charges the rasters held at once as the run goes, not every photo's.
+        const { maxSources: viewsMax, minAngleDeg } = depthMapSettings(settings)
+        const { uses } = depthRunViews({
+          images: inputImages,
+          sparse,
+          maxSources: Math.min(16, viewsMax),
+          minAngleDeg,
+        })
         const plan = (quality, cap, ram = ramBudget) =>
           planDepthRun({
             quality,
@@ -356,7 +368,13 @@ export function createDepthRun({
             budget: cap,
             ramBudget: ram,
             wasmOk: depthWasmPlanesAvailable(),
-            sizes: inputImages.map((im) => ({ width: im.width, height: im.height, grey: im.grey })),
+            sizes: inputImages.map((im) => ({
+              width: im.width,
+              height: im.height,
+              grey: im.grey,
+              masked: depthRasterMasked(im),
+            })),
+            uses,
             backend: settings.useGpu ? 'gpu' : 'wasm',
             texLimit: onGpu ? backend.maxTextureDim : null,
             nSources: Math.min(16, settings.maxSources ?? 6),

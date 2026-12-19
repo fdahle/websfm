@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { planDepthTiles, sourceCropRect, cropK, cropPlane, pasteCore } from './depthTiles.js'
 import { relativePose } from './denseGeometry.js'
 import { planDepthRun, fitDepthQuality, depthStepDownText } from './depthMap.js'
-import { MAX_BUDGET_BYTES } from './memBudget.js'
+import { MAX_BUDGET_BYTES, workingPixels } from './memBudget.js'
 import { DENSE_TUNING } from '../tuning.js'
 import { MAX_BUFFER_BYTES } from '../bufferLimit.js'
 
@@ -178,10 +178,28 @@ describe('planDepthRun', () => {
       const g = planDepthRun({ ...opts, sizes: grey })
       expect(g.maxDim).toBeGreaterThan(c.maxDim + 500)
       expect(g.proj.total).toBeLessThanOrEqual((o.ramBudget ?? o.budget) + 1)
-      // At the same size, three quarters of the colour raster term (12 of 16 B per scan's px).
+      // At the same size, three fifths of the colour raster term (12 of the 20 B per scan's
+      // px four colour photos hold: RGBA and a grey plane each).
       const same = planDepthRun({ ...opts, sizes: grey, maxDim: c.maxDim })
-      expect(same.proj.raster).toBeCloseTo(0.75 * c.proj.raster, -3)
+      expect(same.proj.raster).toBeCloseTo(0.6 * c.proj.raster, -3)
     }
+  })
+
+  it('a large colour block is charged the rasters held at once, so its asked size fits', () => {
+    // 300 drone photos of 20 MP in a strip, each map with its 3 neighbours on each side.
+    const drone = Array.from({ length: 300 }, () => ({ width: 5472, height: 3648 }))
+    const uses = drone.map((_, k) => [k, ...[-3, -2, -1, 1, 2, 3].map((d) => k + d).filter((j) => j >= 0 && j < 300)])
+    const opts = { ...base, sizes: drone, quality: 'high', budget: 4 * GiB, texLimit: 16384, nSources: 6 }
+    const every = planDepthRun(opts)
+    const live = planDepthRun({ ...opts, uses })
+    // Every raster at once: 300 × 5 B a px at High is past 4 GiB, so the size steps down.
+    expect(every.reduced).toBe(true)
+    expect(live.reduced).toBe(false)
+    expect(live.maxDim).toBeGreaterThan(every.maxDim)
+    expect(live.proj.total).toBeLessThanOrEqual(4 * GiB)
+    // The raster term is nine photos (k − 4 … k + 4: the map before still finishing, the
+    // next map's prefetched).
+    expect(live.proj.raster).toBe(9 * 5 * workingPixels(5472, 3648, live.maxDim))
   })
 
   it('a project that fits the buffer share runs exactly as before, whatever the RAM limit', () => {
