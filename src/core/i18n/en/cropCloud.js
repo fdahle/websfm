@@ -25,6 +25,8 @@ export default {
     allInside:
       'The box holds every one of its {mesh, select, true {vertices} other {points}}: shrink it, or turn off Keep outside the box',
     noneKept: 'The crop keeps no {mesh, select, true {vertices} other {points}}: move or resize the region',
+    // {axis}: X, Y or Z.
+    crossed: 'The minimum {axis} is above the maximum {axis}: swap them',
   },
   effect: {
     // {x}, {y}, {z}: one side each (side.*).

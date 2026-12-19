@@ -57,15 +57,17 @@ function fillFromBounds() {
       ? cloudBounds(source.value)
       : null
   if (!b) return
-  const r = (v) => Number(v.toFixed(3))
+  // Rounded outwards to 3 decimals, so the untouched box keeps the outermost points.
+  const lo = (v) => Number((Math.floor(v * 1000) / 1000).toFixed(3))
+  const hi = (v) => Number((Math.ceil(v * 1000) / 1000).toFixed(3))
   settings.value = {
     ...settings.value,
-    minX: r(b.minX),
-    minY: r(b.minY),
-    minZ: r(b.minZ),
-    maxX: r(b.maxX),
-    maxY: r(b.maxY),
-    maxZ: r(b.maxZ),
+    minX: lo(b.minX),
+    minY: lo(b.minY),
+    minZ: lo(b.minZ),
+    maxX: hi(b.maxX),
+    maxY: hi(b.maxY),
+    maxZ: hi(b.maxZ),
   }
 }
 watch(source, fillFromBounds, { immediate: true })
@@ -140,15 +142,23 @@ function run() {
 }
 
 const kind = computed(() => (props.mesh ? 'mesh' : 'cloud'))
+// An axis whose minimum is above its maximum (checked without the live count, which a
+// large or streamed cloud skips).
+const crossedAxis = computed(() => {
+  const s = settings.value
+  return AXES.find((a) => Number.isFinite(s[a.min]) && Number.isFinite(s[a.max]) && s[a.min] > s[a.max])?.key ?? null
+})
 // Why Crop is greyed out, in the user's terms (null when it can run).
 const blocked = computed(() =>
   !source.value
     ? t(props.mesh ? 'common.need.mesh' : 'common.need.denseCloud')
-    : liveKept.value === 0
-      ? t(settings.value.invert ? 'cropCloud.disabled.allInside' : 'cropCloud.disabled.noneKept', {
-          mesh: props.mesh ? 'true' : 'false',
-        })
-      : null,
+    : crossedAxis.value
+      ? t('cropCloud.disabled.crossed', { axis: crossedAxis.value })
+      : liveKept.value === 0
+        ? t(settings.value.invert ? 'cropCloud.disabled.allInside' : 'cropCloud.disabled.noneKept', {
+            mesh: props.mesh ? 'true' : 'false',
+          })
+        : null,
 )
 </script>
 

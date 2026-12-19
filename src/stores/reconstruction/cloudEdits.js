@@ -49,9 +49,13 @@ const STREAMED_EDIT_MODES = new Set(['crop', 'mask', 'classify', 'filter', 'clas
 const MESH_EDIT_MODES = new Set(['mesh-clean', 'mesh-smooth', 'mesh-decimate', 'mesh-crop', 'mesh-sample'])
 // … these take [source, reference], where the reference may be a cloud or a mesh …
 const REFERENCE_MODES = new Set(['icp', 'distance'])
-// … and these produce a replacement view of their source (an aligned or
-// recoloured copy), so the source is hidden like a selection edit's.
+// … and these produce a replacement view of their source (a cleaned, cut, aligned or
+// recoloured copy), so the source is hidden like a selection edit's, and the result is
+// not left underneath it. A section's slice stays a side product beside its cloud.
 const REPLACES_SOURCE_VIEW = new Set([
+  'filter',
+  'crop',
+  'merge',
   'transform',
   'icp',
   'distance',
@@ -60,7 +64,23 @@ const REPLACES_SOURCE_VIEW = new Set([
   'mesh-clean',
   'mesh-smooth',
   'mesh-decimate',
+  'mesh-crop',
+  'mesh-sample',
 ])
+// The edits whose result keeps its source's points and fields, and so its colouring
+// (a classified cloud stays coloured by class after a crop or a move).
+const KEEPS_SOURCE_STYLE = new Set([
+  'filter',
+  'crop',
+  'transform',
+  'icp',
+  'normals',
+  'mesh-clean',
+  'mesh-smooth',
+  'mesh-decimate',
+  'mesh-crop',
+])
+const copyStyle = (style) => JSON.parse(JSON.stringify(style))
 
 // What Classify Points ran on a cloud, for the Quality Report's methods (saved with the
 // cloud; absent on any other cloud, and on clouds classified before it was recorded).
@@ -685,14 +705,18 @@ export function createCloudEdits({
         imported: !!source.imported,
         from: [source],
       })
-      if (source.style) cloud.style = JSON.parse(JSON.stringify(source.style))
+      if (source.style) cloud.style = copyStyle(source.style)
+      source.visible = false
+      if (!plan.complete)
+        log(
+          `Crop: thinned to ${plan.spacing.toPrecision(3)}-unit spacing to stay within ` +
+            `${(STREAMED_CROP_MAX_POINTS / 1e6).toFixed(0)} M points; crop a smaller box for full detail`,
+          'warn',
+          'Products',
+        )
       log(
-        `Crop: copied ${flat.count.toLocaleString('en')} points of the streamed cloud into "${cloud.name}"` +
-          (plan.complete
-            ? ''
-            : ` — thinned to ${plan.spacing.toPrecision(3)}-unit spacing to stay within ` +
-              `${(STREAMED_CROP_MAX_POINTS / 1e6).toFixed(0)} M points; crop a smaller box for full detail`),
-        plan.complete ? 'success' : 'warn',
+        `Crop: copied ${flat.count.toLocaleString('en')} points of the streamed cloud into "${cloud.name}"`,
+        'success',
         'Products',
       )
       reconStatus.value = 'done'
@@ -904,6 +928,7 @@ export function createCloudEdits({
       imported: !!source.imported,
       from: [source],
     })
+    if (KEEPS_SOURCE_STYLE.has(mode) && source.style) cloud.style = copyStyle(source.style)
     if (REPLACES_SOURCE_VIEW.has(mode)) source.visible = false
     log(`Cloud edit: added "${cloud.name}" — ${cloud.count.toLocaleString('en')} points`, 'success', 'Products')
     return cloud
@@ -1008,6 +1033,7 @@ export function createCloudEdits({
       imported: !!source.imported,
       from: [source],
     })
+    if (source.style) mesh.style = copyStyle(source.style)
     if (REPLACES_SOURCE_VIEW.has('mesh-decimate')) source.visible = false
     log(`Cloud edit: added "${mesh.name}" — ${mesh.count.toLocaleString('en')} triangles`, 'success', 'Products')
     return mesh
@@ -1460,12 +1486,14 @@ export function createCloudEdits({
               ? style(extra ?? null)
               : style
         if (startStyle) cloud.style = startStyle
+        else if (KEEPS_SOURCE_STYLE.has(mode) && sources[0].style) cloud.style = copyStyle(sources[0].style)
         if (mode === 'classify-ground') cloud.classifiedBy = classifiedBy(settings)
         // A section's slice is a side product: a workflow's tool chain never picks it up.
         if (mode === 'section') cloud.section = true
         // Show the edit in place of its source; the source stays one visibility
         // toggle away for comparison or to start over.
-        if (mode === 'mask' || mode === 'classify' || REPLACES_SOURCE_VIEW.has(mode)) sources[0].visible = false
+        if (mode === 'merge') for (const c of sources) c.visible = false
+        else if (mode === 'mask' || mode === 'classify' || REPLACES_SOURCE_VIEW.has(mode)) sources[0].visible = false
         if (mode === 'mask' || mode === 'classify')
           history.record({
             kind: 'fork',

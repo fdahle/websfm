@@ -10,7 +10,7 @@ that cannot run yet stays greyed with the reason.
 
 Every tool adds a new cloud named after its source and hides the source, which stays
 in the sidebar. Sparse clouds are edited with
-[gradual selection](guide:sparse-reconstruction) instead. Filter, Estimate normals
+[gradual selection](guide:gradual-selection) instead. Filter, Estimate normals
 and Align to reference (ICP) are also [Workflow Builder](guide:workflow-builder)
 blocks. Lengths you type are in the cloud's own units; the dialogs say what that means.
 

@@ -1,6 +1,8 @@
 <script setup>
+import { useDialogSettings } from '../../../composables/useDialogSettings.js'
+import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsField from '../ui/SettingsField.vue'
 import SettingsGroup from '../ui/SettingsGroup.vue'
@@ -21,13 +23,16 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'run'])
 
-const settings = ref({ ...SAMPLE_MESH_DEFAULTS })
+// The last run's settings in this project, and presets (useDialogSettings.js).
+const dialog = useDialogSettings('sample-mesh', SAMPLE_MESH_DEFAULTS)
+const settings = dialog.settings
 const { id: sourceId, item: source } = useSourcePick(() => props.meshes, { initialId: props.initialId })
 const MAX = 50_000_000
 // What the step does to this mesh (core/stepEffects/sampleMesh.js).
 const effects = computed(() => sampleMeshEffects(settings.value, { triangles: source.value?.count ?? 0 }))
 
 function run() {
+  dialog.remember()
   emit('run', {
     sourceIds: [sourceId.value],
     settings: { count: Math.round(settings.value.count), seed: 1 },
@@ -38,6 +43,9 @@ function run() {
 
 <template>
   <ModalShell :title="t('dialog.sampleMesh.title')" @close="emit('close')">
+    <template #actions>
+      <SettingsPresetsMenu :dialog="dialog" />
+    </template>
     <NoSourceWarn v-if="!meshes.length" kind="mesh" />
     <template v-else>
       <SettingsGroup :title="t('common.source')">

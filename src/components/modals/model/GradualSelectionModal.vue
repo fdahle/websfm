@@ -11,11 +11,27 @@ import { sparseMetrics } from '../../../workers/computeClient.js'
 import { packSparseCloud } from '../../../core/sfm/resultCodec.js'
 import { selectedSparseIndices } from '../../../core/sfm/gradualSelection.js'
 import { gradualSelectionEffects } from '../../../core/stepEffects/gradualSelection.js'
+import { GRADUAL_SELECTION_DEFAULTS } from '../../../core/defaults.user.js'
+import { useDialogSettings } from '../../../composables/useDialogSettings.js'
+import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'
+import FieldHelp from '../../guide/FieldHelp.vue'
+
+// Gradual Selection (Tools ▸ Model ▾): select the main model's tie points by a criterion
+// and a threshold, then delete them and adjust the model again (stores/reconstruction/
+// cloudEdits.js mode 'sparse'). The last run's settings and presets (useDialogSettings).
 const props = defineProps({ cloud: { type: Object, required: true } })
 const emit = defineEmits(['close', 'run'])
-const metric = ref('error'),
-  threshold = ref(3),
-  metrics = ref(null),
+const dialog = useDialogSettings('gradual-selection', GRADUAL_SELECTION_DEFAULTS)
+const settings = dialog.settings
+const metric = computed({
+  get: () => settings.value.metric,
+  set: (v) => (settings.value.metric = v),
+})
+const threshold = computed({
+  get: () => settings.value.threshold,
+  set: (v) => (settings.value.threshold = v),
+})
+const metrics = ref(null),
   error = ref('')
 const selected = computed(() =>
   metrics.value && Number.isFinite(threshold.value)
@@ -51,6 +67,7 @@ onMounted(async () => {
   }
 })
 function run() {
+  dialog.remember()
   emit('run', {
     mode: 'sparse',
     sourceIds: [props.cloud.id],
@@ -60,20 +77,37 @@ function run() {
 </script>
 <template>
   <ModalShell :title="t('gradualSelection.title')" @close="emit('close')">
+    <template #actions>
+      <SettingsPresetsMenu :dialog="dialog" />
+    </template>
     <SettingsGroup :title="t('common.source')">
       <p class="source-line">
         <I18nText k="gradualSelection.source" :params="{ name: cloud.name, n: cloud.points.length }" />
       </p>
     </SettingsGroup>
     <SettingsStep step="1" :title="t('gradualSelection.step.select')" :effect="effects.select">
-      <SettingsField :label="t('gradualSelection.field.metric.label')" label-for="gs-metric">
+      <SettingsField label-for="gs-metric">
+        <template #label
+          ><FieldHelp op="gradual-selection" param="metric">{{
+            t('gradualSelection.field.metric.label')
+          }}</FieldHelp></template
+        >
         <select id="gs-metric" v-model="metric" class="field-select">
           <option value="error">{{ t('gradualSelection.field.metric.option.error') }}</option>
           <option value="track">{{ t('gradualSelection.field.metric.option.track') }}</option>
           <option value="angle">{{ t('gradualSelection.field.metric.option.angle') }}</option>
         </select>
       </SettingsField>
-      <SettingsField :label="t('gradualSelection.field.threshold.label')" label-for="gs-threshold" :unit="units">
+      <SettingsField label-for="gs-threshold" :unit="units">
+        <template #label
+          ><FieldHelp
+            op="gradual-selection"
+            param="threshold"
+            :value="threshold"
+            :default-value="GRADUAL_SELECTION_DEFAULTS.threshold"
+            >{{ t('gradualSelection.field.threshold.label') }}</FieldHelp
+          ></template
+        >
         <input
           id="gs-threshold"
           v-model.number="threshold"

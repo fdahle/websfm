@@ -47,7 +47,10 @@ export const NEED_CHECKS = {
     ok: (s) => s.editableCloudCount > 0,
     reason: 'Needs a dense cloud in memory: crop the streamed cloud first',
   },
-  twoClouds: { ok: (s) => s.editableCloudCount >= 2, reason: 'Needs at least two dense clouds' },
+  twoClouds: {
+    ok: (s) => s.editableCloudCount >= 2,
+    reason: 'Needs two dense clouds in memory: crop a streamed cloud first',
+  },
   mesh: { ok: (s) => s.meshReady, reason: 'Build a mesh first' },
   dem: { ok: (s) => s.demReady, reason: 'Build a DEM first' },
   // Only a DEM placed on the Earth has a reference DEM or a terrain under it.

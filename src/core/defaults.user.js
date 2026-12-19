@@ -805,6 +805,13 @@ export const NORMALS_DEFAULTS = {
 export const OPTIMIZE_CAMERAS_DEFAULTS = {
   refine: 'f',
 }
+// Tools ▸ Model ▾ ▸ Gradual selection (core/sfm/gradualSelection.js): the criterion the
+// tie points are selected by ('error' above, 'track' or 'angle' below the threshold) and
+// the threshold, in px, views or degrees by the criterion.
+export const GRADUAL_SELECTION_DEFAULTS = {
+  metric: 'error',
+  threshold: 3,
+}
 // Sparse Model ▸ Add to the model (core/sfm/extendModel.js). Existing cameras: 'auto'
 // keeps them fixed when depth maps, clouds or rasters were built from them (those stay
 // current), and lets them move with the new ones (Optimize cameras) when nothing was.

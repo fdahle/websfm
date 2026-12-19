@@ -1,7 +1,9 @@
 <script setup>
+import { useDialogSettings } from '../../../composables/useDialogSettings.js'
+import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'
 import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import FieldHelp from '../../guide/FieldHelp.vue'
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsField from '../ui/SettingsField.vue'
 import SettingsGroup from '../ui/SettingsGroup.vue'
@@ -27,7 +29,9 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'run'])
 
-const settings = ref({ ...DECIMATE_MESH_DEFAULTS })
+// The last run's settings in this project, and presets (useDialogSettings.js).
+const dialog = useDialogSettings('decimate-mesh', DECIMATE_MESH_DEFAULTS)
+const settings = dialog.settings
 const { id: sourceId, item: source } = useSourcePick(() => props.meshes, { initialId: props.initialId })
 const MODES = computed(() => [
   { id: 'ratio', label: t('decimateMesh.field.targetMode.option.ratio') },
@@ -52,6 +56,7 @@ const blocked = computed(() =>
 )
 
 function run() {
+  dialog.remember()
   const s = settings.value
   emit('run', {
     sourceIds: [sourceId.value],
@@ -66,6 +71,9 @@ function run() {
 
 <template>
   <ModalShell :title="t('decimateMesh.title')" @close="emit('close')">
+    <template #actions>
+      <SettingsPresetsMenu :dialog="dialog" />
+    </template>
     <NoSourceWarn v-if="!meshes.length" kind="mesh" />
     <template v-else>
       <SettingsGroup :title="t('common.source')">

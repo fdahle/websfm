@@ -8,7 +8,7 @@ order: 135
 **Tools ▸ Model ▾ ▸ Optimize cameras…** runs [bundle adjustment](help:bundle-adjustment)
 on the sparse model again, with the calibration terms you choose free, as Metashape's
 *Optimize Cameras* does. Use it after removing poor points with
-[gradual selection](guide:sparse-reconstruction), or after adding control, when the
+[gradual selection](guide:gradual-selection), or after adding control, when the
 residuals suggest a slightly wrong calibration. It refuses a change over 20 % and a
 solve that makes the residuals worse. Like gradual selection, it retires the depth maps
 and the georeference.

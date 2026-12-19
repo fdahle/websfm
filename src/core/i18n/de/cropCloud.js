@@ -24,6 +24,7 @@ export default {
       'Die Box enthält alle {mesh, select, true {Vertices} other {Punkte}}: Verkleinern Sie sie, oder schalten Sie „Stattdessen außerhalb der Box behalten“ aus',
     noneKept:
       'Der Zuschnitt behält keine {mesh, select, true {Vertices} other {Punkte}}: Verschieben oder verkleinern Sie den Bereich',
+    crossed: 'Das Minimum von {axis} liegt über dem Maximum von {axis}: Vertauschen Sie die beiden',
   },
   effect: {
     box: 'X {x} · Y {y} · Z {z}.',

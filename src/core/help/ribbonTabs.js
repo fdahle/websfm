@@ -685,7 +685,7 @@ export const TABS = [
               },
               {
                 id: 'gradual-selection',
-                guide: 'sparse-reconstruction',
+                guide: 'gradual-selection',
                 label: 'Gradual selection…',
                 icon: 'sparse-model',
                 needs: ['sparse'],

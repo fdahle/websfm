@@ -110,17 +110,13 @@ cause. In **View ▸ Inspect ▸ Matches** the Model column marks it *may be fal
 it there and run Sparse Model again.
 
 ## Sparse gradual selection
-**Tools ▸ Model ▾ ▸ Gradual selection** removes points by reprojection error (above a
-threshold), track length or triangulation angle (below), previews the counts, and
-**Delete selected + refine** re-adjusts the model, held to the same control. It
-replaces the model and retires its depth maps and georeference; other products are
-kept, marked [outdated](help:main-product). Save a copy first to keep the old solution.
+**Tools ▸ Model ▾ ▸ Gradual selection** deletes the tie points with a high reprojection
+error, a short track or a small triangulation angle and adjusts the model again, held to
+the same control ([Gradual Selection](guide:gradual-selection)).
 
 ## Optimize cameras
-**Tools ▸ Model ▾ ▸ Optimize cameras** re-runs bundle adjustment with the focal length
-(optionally the principal point) free per sensor, held to the same control. Use it after
-adding control or gradual selection when residuals suggest a slightly wrong
-calibration. It refuses changes over 20 % and solves that make the residual worse.
-Lens distortion stays; re-run the reconstruction with self-calibration to change it.
-Like gradual selection, it retires the depth maps and georeference
-([Optimize Cameras](guide:optimize-cameras)).
+**Tools ▸ Model ▾ ▸ Optimize cameras** runs bundle adjustment again with the focal
+length, the principal point or the whole lens free per camera group, held to the same
+control, after adding control or gradual selection when the residuals suggest a slightly
+wrong calibration ([Optimize Cameras](guide:optimize-cameras)). Like gradual selection,
+it retires the depth maps and georeference.

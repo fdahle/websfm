@@ -1,7 +1,9 @@
 <script setup>
+import { useDialogSettings } from '../../../composables/useDialogSettings.js'
+import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'
 import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import FieldHelp from '../../guide/FieldHelp.vue'
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SettingsField from '../ui/SettingsField.vue'
 import SettingsGroup from '../ui/SettingsGroup.vue'
@@ -29,7 +31,9 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'run'])
 
-const settings = ref({ ...NORMALS_DEFAULTS })
+// The last run's settings in this project, and presets (useDialogSettings.js).
+const dialog = useDialogSettings('estimate-normals', NORMALS_DEFAULTS)
+const settings = dialog.settings
 const { id: sourceId, item: source } = useSourcePick(() => props.clouds, { initialId: props.initialId })
 const normalsOptionLabel = (c) =>
   c.nrm ? t('normals.hasNormals', { label: cloudOptionLabel(c) }) : cloudOptionLabel(c)
@@ -53,6 +57,7 @@ const blocked = computed(() =>
 )
 
 function run() {
+  dialog.remember()
   const kind = resolvedOrient.value
   let orient
   if (kind === 'cameras') {
@@ -72,6 +77,9 @@ function run() {
 
 <template>
   <ModalShell :title="t('normals.title')" @close="emit('close')">
+    <template #actions>
+      <SettingsPresetsMenu :dialog="dialog" />
+    </template>
     <NoSourceWarn v-if="!clouds.length" kind="cloud" />
     <template v-else>
       <SettingsGroup :title="t('common.source')">

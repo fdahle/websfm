@@ -83,7 +83,7 @@ export default {
     cloudOrMesh: 'Zuerst eine Punktwolke oder ein Mesh erstellen',
     dense: 'Zuerst eine dichte Punktwolke erstellen',
     residentCloud: 'Braucht eine dichte Punktwolke im Speicher: die gestreamte Punktwolke zuerst zuschneiden',
-    twoClouds: 'Braucht mindestens zwei dichte Punktwolken',
+    twoClouds: 'Braucht zwei dichte Punktwolken im Speicher: eine gestreamte Punktwolke zuerst zuschneiden',
     mesh: 'Zuerst ein Mesh erstellen',
     dem: 'Zuerst ein DEM erstellen',
     demCrs: 'Zuerst das Modell georeferenzieren und das DEM neu erstellen',

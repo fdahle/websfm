@@ -85,7 +85,7 @@ product or an imported raster is open in front.
 | Tools ▸ Images | Detect reseau… | Measure the reseau crosses: scan placement and film deformation per scan. | [Detect Reseau](../src/guide/reseau.md) |
 | Tools ▸ Images | Split panoramic strips… | Cut panoramic (optical-bar) scans into frame-camera segments. | [Split Panoramic Strips](../src/guide/panoramic.md) |
 | Tools ▸ Model | Optimize cameras… | Re-run bundle adjustment with chosen lens parameters. | [Optimize Cameras](../src/guide/optimize-cameras.md) |
-| Tools ▸ Model | Gradual selection… | Remove weak tie points by error, views or angle. | [Sparse Reconstruction](../src/guide/sparse-reconstruction.md) |
+| Tools ▸ Model | Gradual selection… | Remove weak tie points by error, views or angle. | [Gradual Selection](../src/guide/gradual-selection.md) |
 | Tools ▸ Model | Region… | A box that limits depth maps, fusion, mesh and DEM. | [Image Quality, Region and Orientation](../src/guide/model-tools.md) |
 | Tools ▸ Model | Orient model… | Level the model and set its origin (projects without CRS). | [Image Quality, Region and Orientation](../src/guide/model-tools.md) |
 | Tools ▸ Model | Footprints from poses… | Project image outlines onto the ground. Aerial projects only. | [Footprints from Poses](../src/guide/footprints-from-poses.md) |

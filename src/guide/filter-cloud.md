@@ -12,7 +12,7 @@ clusters, statistical outliers) and adds the result as a new cloud; the source s
 
 Run it before meshing or a DEM when the cloud shows floating specks, or to make a large
 cloud lighter to view and export. Sparse models are cleaned with
-[gradual selection](guide:sparse-reconstruction) instead.
+[gradual selection](guide:gradual-selection) instead.
 
 ## Preset
 <!-- param: preset  default: Balanced -->

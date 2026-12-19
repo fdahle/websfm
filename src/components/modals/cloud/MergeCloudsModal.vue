@@ -1,4 +1,6 @@
 <script setup>
+import { useDialogSettings } from '../../../composables/useDialogSettings.js'
+import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { ref, computed } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
@@ -20,7 +22,9 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'run'])
 
-const settings = ref({ ...MERGE_CLOUDS_DEFAULTS })
+// The last run's settings in this project, and presets (useDialogSettings.js).
+const dialog = useDialogSettings('merge-clouds', MERGE_CLOUDS_DEFAULTS)
+const settings = dialog.settings
 const selected = ref(props.clouds.slice(0, 2).map((c) => c.id))
 
 function toggle(id) {
@@ -38,6 +42,7 @@ const losesNormals = computed(() => chosen.value.some((c) => c.nrm) && !chosen.v
 const effects = computed(() => mergeCloudsEffects(settings.value, { chosen: chosen.value, mergeCell: props.mergeCell }))
 
 function run() {
+  dialog.remember()
   emit('run', {
     sourceIds: [...selected.value],
     settings: { cell: settings.value.cell },
@@ -48,6 +53,9 @@ function run() {
 
 <template>
   <ModalShell :title="t('dialog.mergeClouds.title')" @close="emit('close')">
+    <template #actions>
+      <SettingsPresetsMenu :dialog="dialog" />
+    </template>
     <WarnBox v-if="clouds.length < 2">{{ t('dialog.mergeClouds.needsTwo') }}</WarnBox>
 
     <template v-else>
