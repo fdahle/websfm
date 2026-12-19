@@ -1990,7 +1990,11 @@ from the same per-pixel reach. One reach for the whole scene, from its farthest 
 the halo of an oblique block wider than a slab. A slab is cut so that its own cells and its halo's fit the
 accumulator it is given (`planFusionSlabs`), so no accumulator grows past the plan's memory.
 Slabs run on several workers from 16 maps, or `fuseParallelMinPx` pixels of maps, on: each
-worker holds its slab's reference planes. When whole planes leave room for one worker only (a
+worker holds its slab's reference planes. The parallel plan sizes its slabs from the input a
+slab holds (its references' pixels in it, `planStreamedInput`), starting from the least and
+re-planning from the plan's own a few times, in whole rounds of the workers
+(`balancedFusionSlabs`); where the pool's workers cannot each hold a slab side by side, it
+takes the most that can, down to two. When whole planes leave room for one worker only (a
 few very large film frames), each slab reads just its outline's pixel box of each map
 (`readDepthCrop`, `boxedStreamedInput`) and the plan tries more workers; the pixels a box leaves
 out are counted for the summary from the outline pass, so the counts match a whole read. A

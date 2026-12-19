@@ -561,6 +561,29 @@ export function planFusionSlabs(hist, cap, halo = 0) {
   return slabs
 }
 
+/**
+ * Slabs for `workers` workers running whole slabs at once: the fewest that keep every
+ * accumulator within `cap` (planFusionSlabs), their count rounded up to a whole number of
+ * rounds, and the smallest cap that still gives no more than that many, so the cells are
+ * spread evenly and no worker is left with one large slab while the others wait.
+ */
+export function balancedFusionSlabs(hist, cap, halo = 0, workers = 1) {
+  const fewest = planFusionSlabs(hist, cap, halo)
+  const k = Math.max(1, workers)
+  const count = Math.ceil(fewest.length / k) * k
+  let total = 0
+  for (const c of hist.values()) total += c
+  let lo = Math.max(1, Math.floor(total / count)),
+    hi = cap
+  if (!(lo < hi)) return fewest
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2)
+    if (planFusionSlabs(hist, mid, halo).length <= count) hi = mid
+    else lo = mid + 1
+  }
+  return planFusionSlabs(hist, lo, halo)
+}
+
 // Where a kept point sits ('mean' | 'own'): an explicit choice wins; 'auto', blank or
 // unknown follows the project's scene type (DENSE_POSITION_AUTO, aerial when unknown).
 export function resolveFusePosition(position, sceneType) {
@@ -926,33 +949,53 @@ function* planSteps(maps, opts, onLog, hooks) {
   // the finished slabs.
   const parallel = Math.max(1, Math.floor(opts.parallel ?? 1))
   if (parallel > 1 && est.hist.size > 1) {
-    const cap = maxFusionTileCells({ inputBytes, cells: estCells, budget: budget || Infinity, workers: parallel })
-    // One slab per worker, balanced by cells: every extra cut makes the maps that span
-    // it read and unprojected once more (17 slabs on quarry ran slower than one).
-    const planned =
-      cap > 0 ? planFusionSlabs(scaledHist(), Math.min(cap, Math.ceil(estCells / parallel), slabMax), slabHalo) : []
-    if (planned.length > 1) {
-      const largest = Math.max(...planned.map((s) => s.accCells))
-      const inp = inputFor(planned)
-      const parProj = projectDensifyPeakBytes({
-        inputBytes: inp,
-        cells: estCells,
-        tileCells: largest,
-        workers: Math.min(parallel, planned.length),
-      })
-      if (fits(parProj, inp)) {
-        slabs = planned
-        proj = parProj
-        planInput = inp
-        workers = Math.min(parallel, planned.length)
-        onLog(
-          `Fusion: ${slabs.length} slabs along ${axKey} on ${workers} workers (≤ ${Math.ceil(largest).toLocaleString('en')} cells each); ` +
-            `projected peak ≈ ${formatBytes(proj.total)} (accumulators ${formatBytes(proj.accumulator)} + finished slabs ` +
-            `${formatBytes(proj.finished)}; joining ${formatBytes(proj.assemble)})`,
-          'info',
-          'Dense',
+    // Each worker holds one slab's input and accumulator. Streamed, a slab's input is its
+    // references' share, less than the whole cloud's: plan from the least input, then
+    // from the plan's own until it fits (a few rounds), as one worker's slabs are below.
+    // Planned from the whole cloud's input, very large maps (four film scans of 200 MP)
+    // left no room for a second worker at 32 GB and ran on one.
+    // Fewer workers when that many do not fit side by side (each holds its own input): the
+    // most that fit, down to two.
+    const tryWorkers = (k) => {
+      let inp = inputFloor
+      for (let round = 0; round < 4; round++) {
+        const cap = Math.min(
+          maxFusionTileCells({ inputBytes: inp, cells: estCells, budget: budget || Infinity, workers: k }),
+          slabMax,
         )
+        if (!(cap > 0)) break
+        // One slab per worker when they fit, balanced by cells: every extra cut makes the maps
+        // that span it read and unprojected once more (17 slabs on quarry ran slower than
+        // one). Smaller than that, as few as fit, in whole rounds of the workers, balanced.
+        const planned = balancedFusionSlabs(scaledHist(), cap, slabHalo, k)
+        if (planned.length < 2) break
+        inp = inputFor(planned)
+        const parProj = projectDensifyPeakBytes({
+          inputBytes: inp,
+          cells: estCells,
+          tileCells: Math.max(...planned.map((s) => s.accCells)),
+          workers: Math.min(k, planned.length),
+        })
+        if (fits(parProj, inp)) return { planned, parProj, inp, k }
       }
+      return null
+    }
+    let found = null
+    for (let k = parallel; k >= 2 && !found; k--) found = tryWorkers(k)
+    if (found) {
+      const { planned, parProj, inp, k } = found
+      const largest = Math.max(...planned.map((s) => s.accCells))
+      slabs = planned
+      proj = parProj
+      planInput = inp
+      workers = Math.min(k, planned.length)
+      onLog(
+        `Fusion: ${slabs.length} slabs along ${axKey} on ${workers} workers (≤ ${Math.ceil(largest).toLocaleString('en')} cells each); ` +
+          `projected peak ≈ ${formatBytes(proj.total)} (accumulators ${formatBytes(proj.accumulator)} + finished slabs ` +
+          `${formatBytes(proj.finished)}; joining ${formatBytes(proj.assemble)})`,
+        'info',
+        'Dense',
+      )
     }
   }
   // Over budget in one piece: build the cloud slab by slab, so only one slab's
@@ -1179,6 +1222,9 @@ function* planSteps(maps, opts, onLog, hooks) {
     visits,
     firstSlab,
     estCells,
+    // The input one worker holds under this plan, and the whole cloud's in one piece.
+    inputBytes: planInput,
+    inputWholeBytes: inputBytes,
     slabCorners,
     slabBoxes,
     gateCounts,

@@ -1,5 +1,5 @@
 import { setBigArrayCaps } from '../bigArray.js'
-import { DENSIFY_CELL_BYTES } from './memBudget.js'
+import { DENSIFY_CELL_BYTES, maxFusionTileCells } from './memBudget.js'
 import { describe, it, expect } from 'vitest'
 import { fuseDepthMaps, fuseDepthMapsStreamed, finishFusion, mergeFusionCounters } from './mvs.js'
 import { orthorectify, orthorectifyStreamed, orthorectifyTiled } from '../products/ortho.js'
@@ -366,6 +366,61 @@ describe('bounded map loading', () => {
     expect(tiled.summary.slabs).toBeGreaterThan(2)
     expect(rows(tiled)).toEqual(rows(one))
   })
+  // Several workers each hold one slab's input, which streamed is its references' share:
+  // planned from the whole cloud's input instead, very large maps left no room for a
+  // second worker and the whole cloud ran on one.
+  it("plans slabs for several workers from the slabs' own input, balanced in whole rounds", async () => {
+    const ms = [...maps(), ...maps().map((m, j) => ({ ...m, uuid: `far${j}`, t: [m.t[0] - 30, 0, 10] }))]
+    const opts = { removeIsolated: false, mergeCell: 0.02, cacheBytes: 3 * 32 * 32 * 4, parallel: 4 }
+    const entries = files(ms),
+      load = (i) => readDepthFiles(entries[i])
+    const one = await fuseDepthMapsStreamed(entries, load, { ...opts, parallel: 1 })
+    const whole = await fuseDepthMapsStreamed(entries, load, { ...opts, planOnly: true })
+    let newlyParallel = null
+    for (let b = 2 * 1024 * 1024; b > 64 * 1024; b = Math.floor(b * 0.9)) {
+      const plan = await fuseDepthMapsStreamed(entries, load, { ...opts, memBudgetBytes: b, planOnly: true })
+      if (!(plan.workers > 1)) continue
+      expect(plan.slabs.length, `budget ${b}`).toBeGreaterThanOrEqual(plan.workers)
+      // Planned from the whole cloud's input, no slab would have fitted beside 4 workers.
+      const old = maxFusionTileCells({
+        inputBytes: plan.inputWholeBytes,
+        cells: plan.estCells,
+        budget: b,
+        workers: 4,
+      })
+      if (old === 0 && plan.inputBytes < plan.inputWholeBytes) newlyParallel ??= b
+    }
+    expect(whole.workers).toBe(4)
+    expect(newlyParallel).not.toBe(null)
+    // And the cloud is the one a single piece fuses.
+    const tiled = await fuseDepthMapsStreamed(entries, load, { ...opts, memBudgetBytes: newlyParallel })
+    expect(tiled.summary.slabs).toBeGreaterThan(1)
+    expect(rows(tiled)).toEqual(rows(one))
+  })
+
+  // Where the pool's workers cannot each hold a slab side by side, fewer still can: the
+  // plan took all of them or one, and very large maps fused on one worker.
+  it('takes fewer workers when the pool does not fit side by side', async () => {
+    const ms = [...maps(), ...maps().map((m, j) => ({ ...m, uuid: `far${j}`, t: [m.t[0] - 30, 0, 10] }))]
+    const opts = { removeIsolated: false, mergeCell: 0.02, cacheBytes: 3 * 32 * 32 * 4, parallel: 8 }
+    const entries = files(ms),
+      load = (i) => readDepthFiles(entries[i])
+    const one = await fuseDepthMapsStreamed(entries, load, { ...opts, parallel: 1 })
+    let fewer = null
+    for (let b = 2 * 1024 * 1024; b > 64 * 1024; b = Math.floor(b * 0.9)) {
+      const plan = await fuseDepthMapsStreamed(entries, load, { ...opts, memBudgetBytes: b, planOnly: true })
+      if (!(plan.workers > 1 && plan.workers < 8)) continue
+      expect(plan.slabs.length, `budget ${b}`).toBeGreaterThanOrEqual(plan.workers)
+      // Eight such slabs would not have fitted: each worker holds its own input.
+      expect(maxFusionTileCells({ inputBytes: plan.inputBytes, cells: plan.estCells, budget: b, workers: 8 })).toBe(0)
+      fewer ??= b
+    }
+    expect(fewer).not.toBe(null)
+    const tiled = await fuseDepthMapsStreamed(entries, load, { ...opts, memBudgetBytes: fewer })
+    expect(tiled.summary.slabs).toBeGreaterThan(1)
+    expect(rows(tiled)).toEqual(rows(one))
+  })
+
   // A slab's accumulator also holds the cells of its halo; planned from its own cells
   // alone, it grew (doubling its arrays) past the memory the plan had projected.
   it('no slab accumulator grows past the capacity its plan gave it', async () => {

@@ -5,6 +5,7 @@ import {
   fusionPrepassSteps,
   mergeCellEstimates,
   planFusionSlabs,
+  balancedFusionSlabs,
   runWithMaps,
 } from './fusionPlan.js'
 
@@ -170,5 +171,46 @@ describe('planFusionSlabs', () => {
       1,
     )
     expect(slabs.map((s) => s.cells)).toEqual([5, 50, 5])
+  })
+})
+
+describe('balancedFusionSlabs', () => {
+  const hist = new Map()
+  for (let ia = -40; ia < 400; ia++) if (ia % 37 < 29) hist.set(ia, 1 + ((ia * 7 + 3) % 9))
+  const total = [...hist.values()].reduce((a, b) => a + b, 0)
+
+  it.each([
+    [2, 0],
+    [4, 0],
+    [4, 25],
+    [3, 3],
+  ])(
+    '%i workers, halo %i: whole rounds, every accumulator within the cap, the cells spread evenly',
+    (workers, halo) => {
+      for (const cap of [total, 900, 400, 300, 200]) {
+        const fewest = planFusionSlabs(hist, cap, halo)
+        const slabs = balancedFusionSlabs(hist, cap, halo, workers)
+        const rounds = Math.ceil(fewest.length / workers) * workers
+        expect(slabs.length).toBeLessThanOrEqual(rounds)
+        expect(slabs.reduce((n, s) => n + s.cells, 0)).toBe(total)
+        // Within the cap, or what the fewest slabs reach where a halo alone passes it.
+        const bound = Math.max(cap, ...fewest.map((s) => s.accCells))
+        for (const s of slabs) expect(s.accCells).toBeLessThanOrEqual(bound)
+        // Balanced, where the cap can be met: one cell less on the largest slab's
+        // accumulator would need more slabs than the rounds allow.
+        if (bound === cap) {
+          const largest = Math.max(...slabs.map((s) => s.accCells))
+          expect(planFusionSlabs(hist, largest - 1, halo).length).toBeGreaterThan(rounds)
+        }
+      }
+    },
+  )
+
+  it('splits a greedy 3 + 1 into 4 even slabs for 4 workers', () => {
+    const even = new Map(Array.from({ length: 100 }, (_, i) => [i, 10]))
+    expect(planFusionSlabs(even, 300).map((s) => s.cells)).toEqual([300, 300, 300, 100])
+    expect(balancedFusionSlabs(even, 300, 0, 4).map((s) => s.cells)).toEqual([250, 250, 250, 250])
+    // One worker: the fewest slabs, as before.
+    expect(balancedFusionSlabs(even, 300, 0, 1).map((s) => s.cells)).toEqual([250, 250, 250, 250])
   })
 })
