@@ -6,6 +6,8 @@ import { useComputeSettings } from './useComputeSettings.js'
 import { useLog } from './useLog.js'
 import { storeMaskTarget } from './maskTarget.js'
 import { cancelRun } from '../workers/computeClient.js'
+import { holdDialogRun } from './useDialogBusy.js'
+import { msg } from '../core/i18n/msg.js'
 import { buildPolygonMask } from '../utils/maskCanvas.js'
 import { storedToLines, sharedCoords, textMaskPlan, MAX_TEXT_SHARE } from '../core/ocr/textRun.js'
 import { pluralize } from '../core/textFormat.js'
@@ -69,9 +71,12 @@ export function useTextMask() {
     if (busy.value || !images.length) return null
     busy.value = true
     cancelled = false
+    // The dialog's own run: the app is busy until it ends (useDialogBusy.js).
+    const release = holdDialogRun(msg('readText.title'))
     try {
       return await readPhase(images, force)
     } finally {
+      release()
       busy.value = false
       progress.value = null
     }

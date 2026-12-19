@@ -419,6 +419,7 @@ export function createCloudEdits({
     describe,
     calibrationOf = null,
     keepSummary = false,
+    onProgress = null,
   }) {
     const original = mainSparseCloud.value
     if (!original || original.id !== sourceId || original.createdAt !== createdAt) return null
@@ -453,6 +454,8 @@ export function createCloudEdits({
         if (reconStatus.value === 'running') reconStatus.value = statusBefore
         return null
       }
+      // One solve with no count to give: the bar says what it is doing.
+      onProgress?.(0, 1, msg('progress.label.bundleCameras', { n: original.cameras.size }))
       const result = unpackReconstructionResult(
         await run(packed, {
           gcps: survey.gcps,
@@ -1103,6 +1106,7 @@ export function createCloudEdits({
         label: 'Gradual selection',
         sourceId: sourceIds[0],
         createdAt: settings.createdAt,
+        onProgress,
         run: (packed, survey) =>
           workerRefineSparse(packed, { metric: settings.metric, threshold: settings.threshold }, survey),
         describe: (r) => `removed ${r.removed} points`,
@@ -1126,6 +1130,7 @@ export function createCloudEdits({
         label: 'Optimize cameras',
         sourceId: sourceIds[0],
         createdAt: settings.createdAt,
+        onProgress,
         // Fisheye cameras (and, for the full lens, every camera) solve in recorded
         // pixels with their lens, and their observations are re-derived about the new
         // K and lens (gradualSelection.js).

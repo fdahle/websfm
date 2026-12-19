@@ -14,6 +14,8 @@ import { panoramicEffects } from '../../../core/stepEffects/panoramic.js'
 import { checkNumberFields } from '../../../utils/numberFields.js'
 import { showToast } from '../../../composables/useToasts.js'
 import { t, txError } from '../../../composables/useI18n.js'
+import { holdDialogRun } from '../../../composables/useDialogBusy.js'
+import { msg } from '../../../core/i18n/msg.js'
 
 // Tools ▸ Images ▾ ▸ Split panoramic strips (plan-satellite ▸ group 2): every scan of a
 // panoramic (optical-bar) sensor cut into segments, each an exact pinhole image of the
@@ -90,6 +92,8 @@ async function run() {
   busy.value = true
   cancel = false
   results.value = null
+  // The dialog's own run: the app is busy until it ends (useDialogBusy.js).
+  const release = holdDialogRun(msg('panoramic.title'))
   try {
     const { strips: rows, images } = await imagesStore.splitPanoramicForSensor({
       sensor: sensor.value,
@@ -115,6 +119,7 @@ async function run() {
   } catch (err) {
     showToast(t('panoramic.toast.failed'), { detail: txError(err), kind: 'error', ms: 6000 })
   } finally {
+    release()
     busy.value = false
   }
 }

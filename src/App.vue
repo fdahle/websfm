@@ -71,6 +71,7 @@ import { loadChangelog } from './composables/useWhatsNew.js'
 import { isModalOpen, viewerMayHandleKey } from './utils/keyRouting.js'
 import { showToast } from './composables/useToasts.js'
 import { t } from './composables/useI18n.js'
+import { msg } from './core/i18n/msg.js'
 
 // These dialogs pull in large reports, Markdown/KaTeX, or diagnostic code and are
 // not needed for the initial workspace. Load them on first open instead of putting
@@ -701,10 +702,24 @@ const {
 // Footprints from imported camera poses: build one "footprints" set, then open
 // the map and zoom to it so the result is immediately visible (and any "they
 // landed somewhere unexpected" problem is obvious).
+// On the terrain the run reads a DEM or downloads terrain tiles first, which can take a
+// while: it shows in the progress window, whose Cancel stops the download.
 async function onFootprintFromPoses(settings) {
   footprintFromPosesOpen.value = false
-  const { computed: n, setId } = await computeFootprints(settings)
-  if (n > 0 && setId) zoomToVectorSet(setId)
+  if (settings.ground !== 'dem') {
+    const { computed: n, setId } = await computeFootprints(settings)
+    if (n > 0 && setId) zoomToVectorSet(setId)
+    return
+  }
+  const controller = new AbortController()
+  exportProgress.open(msg('progress.title.footprints'), 1, () => controller.abort(), { indeterminate: true })
+  let result = null
+  try {
+    result = await computeFootprints(settings, { signal: controller.signal })
+  } finally {
+    await exportProgress.close(!!result && !result.cancelled && result.computed > 0)
+  }
+  if (result.computed > 0 && result.setId) zoomToVectorSet(result.setId)
 }
 
 // ── Export (camera params + products) ───────────────────────────────────────────

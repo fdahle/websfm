@@ -169,6 +169,8 @@ export default {
   },
   meshMeasure: {
     title: 'Mesh-Fläche und -Volumen',
+    measuring: 'Das Mesh wird vermessen…',
+    failed: 'Das Mesh konnte nicht vermessen werden: {error}',
     mesh: 'Mesh',
     area: 'Oberfläche',
     volume: 'Volumen',

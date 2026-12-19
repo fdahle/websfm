@@ -89,7 +89,7 @@ test('Point Cloud ▾ and Mesh ▾ tools add derived results through the worker'
   expect(decimated.count).toBeLessThan(source.count)
   expect(source.count).toBe(29 * 29 * 2)
 
-  // Area & volume reads the selected mesh synchronously.
+  // Area & volume measures the selected mesh on a worker as it opens.
   await openTool(page, 'Measure', /Mesh area & volume/)
   const measure = page.getByRole('dialog', { name: 'Mesh Area & Volume' })
   await expect(measure.getByText('Surface area')).toBeVisible()

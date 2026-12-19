@@ -71,3 +71,29 @@ it('Cancel during a run cancels the workers once and closes the modal', async ()
   expect(result).toMatchObject({ ok: false, cancelled: true })
   spy.mockRestore()
 })
+
+it("a dialog's own run (Read text) holds back another run until it ends", async () => {
+  setActivePinia(createPinia())
+  const { holdDialogRun } = await import('./useDialogBusy.js')
+  const { msg } = await import('../core/i18n/msg.js')
+  const editClouds = vi.fn(async () => ({ id: 'c' }))
+  const p = usePipeline({
+    images: ref([]),
+    detectAll: stub(),
+    matchAll: stub(),
+    reconstruct: stub(),
+    computeDepthMaps: stub(),
+    densify: stub(),
+    generateDem: stub(),
+    generateOrtho: stub(),
+    generateMesh: stub(),
+    editClouds,
+    textureMesh: stub(),
+  })
+  const release = holdDialogRun(msg('readText.title'))
+  expect(await p.runEditClouds({ mode: 'filter' })).toMatchObject({ ok: false, reason: 'Another run is in progress' })
+  expect(editClouds).not.toHaveBeenCalled()
+  release()
+  expect(await p.runEditClouds({ mode: 'filter' })).toMatchObject({ ok: true })
+  expect(editClouds).toHaveBeenCalledOnce()
+})

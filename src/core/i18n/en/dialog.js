@@ -171,6 +171,8 @@ export default {
   // Area & Volume (modals/mesh/MeshMeasureModal.vue).
   meshMeasure: {
     title: 'Mesh Area & Volume',
+    measuring: 'Measuring the mesh…',
+    failed: 'The mesh could not be measured: {error}',
     mesh: 'Mesh',
     area: 'Surface area',
     volume: 'Volume',

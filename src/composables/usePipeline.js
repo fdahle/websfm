@@ -9,6 +9,7 @@ import { MATCH_DEFAULTS } from '../core/defaults.user.js'
 import { FUSION_STEPS, SPARSE_STEPS } from '../core/runSteps.js'
 import { isMsg, msg } from '../core/i18n/msg.js'
 import { render } from '../core/i18n/index.js'
+import { dialogRunTitle } from './useDialogBusy.js'
 
 // A progress label is a string or a message; a message is a new object on every report,
 // so two are the same label when they say the same thing.
@@ -253,9 +254,11 @@ export function usePipeline({
   async function withProgress(title, total, onCancel, opts, body) {
     // One run at a time: a second one (typed in the console, a double click) would take
     // over the first's progress card and its Cancel. Refused, as open and delete are.
-    if (progressOpen.value) {
+    // A dialog's own run (Read text, Split panoramic strips) holds the workers just the same.
+    const running = progressOpen.value ? progressTitle.value : dialogRunTitle.value
+    if (running) {
       useLog().log(
-        `${render(title)}: not started while "${render(progressTitle.value)}" runs — wait for it, or cancel it`,
+        `${render(title)}: not started while "${render(running)}" runs — wait for it, or cancel it`,
         'warn',
         opts.source,
       )

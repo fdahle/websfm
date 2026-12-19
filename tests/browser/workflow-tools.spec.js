@@ -1385,6 +1385,20 @@ test("footprints from poses follow the terrain tiles, in the cameras' vertical d
   expect(spans.ellipsoidal / spans.terrain).toBeLessThan(0.96)
   expect(spans.sets).toBe(1)
 
+  // Cancel (the progress window aborts the signal): the download stops and no layer is added.
+  const stopped = await page.evaluate(async () => {
+    const { footprints } = window.workflowTools
+    const controller = new AbortController()
+    controller.abort()
+    const before = footprints.sets.length
+    const r = await footprints.computeFootprints(
+      { intrinsics: { focal: 1000, width: 1000, height: 800 }, ground: 'dem', demSource: 'terrain' },
+      { signal: controller.signal },
+    )
+    return { cancelled: r.cancelled, added: footprints.sets.length - before }
+  })
+  expect(stopped).toEqual({ cancelled: true, added: 0 })
+
   // The dialog: terrain is the default ground, the plane modes swap in their own field.
   await page.getByRole('button', { name: 'Footprints', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Terrain model', pressed: true })).toBeVisible()

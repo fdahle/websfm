@@ -340,17 +340,26 @@ export const useFootprintsStore = registerProjectStore(
     //   intrinsics   manual { focal(px), width, height } fallback when a pose has no
     //                calibrated sensor (e.g. poses imported without their images)
     // Returns a summary { computed, skipped, reasons:{...}, setId }.
-    async function computeFootprints({
-      ground = FOOTPRINT_DEFAULTS.ground,
-      groundElev = FOOTPRINT_DEFAULTS.groundElev,
-      agl = FOOTPRINT_DEFAULTS.agl,
-      demSource = FOOTPRINT_DEFAULTS.demSource,
-      poseDatum = FOOTPRINT_DEFAULTS.poseDatum,
-      assumeNadir = FOOTPRINT_DEFAULTS.assumeNadir,
-      intrinsics = null,
-    } = {}) {
+    async function computeFootprints(
+      {
+        ground = FOOTPRINT_DEFAULTS.ground,
+        groundElev = FOOTPRINT_DEFAULTS.groundElev,
+        agl = FOOTPRINT_DEFAULTS.agl,
+        demSource = FOOTPRINT_DEFAULTS.demSource,
+        poseDatum = FOOTPRINT_DEFAULTS.poseDatum,
+        assumeNadir = FOOTPRINT_DEFAULTS.assumeNadir,
+        intrinsics = null,
+      } = {},
+      { signal = null } = {},
+    ) {
+      // `signal`: Cancel in the progress window (App.vue) — stops the terrain download
+      // and adds no layer.
       const reasons = { noPose: 0, noElevation: 0, noAngles: 0, noSensor: 0, belowPlane: 0, diverges: 0, offTerrain: 0 }
       const none = () => ({ computed: 0, skipped: poses.value.length, reasons, setId: null })
+      const cancelled = () => {
+        log('Footprints from poses cancelled; no layer was added', 'info', 'Poses')
+        return { ...none(), cancelled: true }
+      }
       const valid = poses.value.filter((p) => p.enabled !== false && p.x != null && p.y != null)
 
       // Footprint synthesis casts camera rays onto the ground in metres. In a
@@ -391,15 +400,18 @@ export const useFootprintsStore = registerProjectStore(
       let surface = null
       if (ground === 'dem') {
         try {
-          surface = await groundSurface({ demSource, poseDatum, crs, local, valid })
+          surface = await groundSurface({ demSource, poseDatum, crs, local, valid, signal })
         } catch (err) {
+          if (signal?.aborted) return cancelled()
           log(`Cannot compute footprints on the terrain — ${err?.message ?? err}`, 'error', 'Poses')
           return none()
         }
       }
 
+      if (signal?.aborted) return cancelled()
       const footprints = []
       for (const pose of poses.value) {
+        if (signal?.aborted) return cancelled()
         if (pose.enabled === false) continue
         if (pose.x == null || pose.y == null) {
           reasons.noPose++
@@ -500,7 +512,7 @@ export const useFootprintsStore = registerProjectStore(
     // heights in `poseDatum` when the DEM's datum converts to it. Throws with a
     // user-facing reason.
     // → { heightAt, describe() → text for the log, error: first tile failure | null }
-    async function groundSurface({ demSource, poseDatum, crs, local, valid }) {
+    async function groundSurface({ demSource, poseDatum, crs, local, valid, signal = null }) {
       if (!valid.length) throw new Error('no poses with a position')
       const frame = local ?? crs
       const target = poseDatum && poseDatum !== 'unknown' ? poseDatum : null
@@ -535,7 +547,9 @@ export const useFootprintsStore = registerProjectStore(
       }
       const pad = Math.max(0.02, 0.25 * Math.max(e - w, n - s))
       const box = [w - pad, Math.max(-85, s - pad), e + pad, Math.min(85, n + pad)]
-      const sampler = terrainSampler(terrainZoom(box), { loadTile: fetchTerrariumTile })
+      const sampler = terrainSampler(terrainZoom(box), {
+        loadTile: (z, x, y) => fetchTerrariumTile(z, x, y, { signal }),
+      })
       await sampler.prefetch(box)
       const shiftAt = target ? await heightShifter(TERRAIN_DATUM, target) : null
       if (target && !shiftAt) {

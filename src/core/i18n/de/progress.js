@@ -160,6 +160,7 @@ export default {
     clip: 'Raster wird zugeschnitten',
     exporting: 'Export',
     imageQuality: 'Bildqualität wird bewertet',
+    footprints: 'Footprints aus Posen',
     maskImport: 'Masken werden importiert',
     reflectance: 'Reflexionskarte wird erzeugt',
     coregister: 'DEM wird koregistriert',

@@ -9,7 +9,7 @@ import {
   cloudCount,
   sorNeighbourMeans,
 } from '../../core/products/cloudEdit.js'
-import { cleanMesh, taubinSmooth, cropMesh, sampleMesh } from '../../core/products/meshEdit.js'
+import { cleanMesh, taubinSmooth, cropMesh, sampleMesh, meshMeasure } from '../../core/products/meshEdit.js'
 import { sectionCloud } from '../../core/products/cloudSection.js'
 import { estimateNormals } from '../../core/products/cloudNormals.js'
 import { decimateMesh } from '../../core/products/meshDecimate.js'
@@ -312,5 +312,12 @@ export function makeCloudOps() {
     return { result: { cloud: out, error, home, extra }, transfer: [...new Set(transfer)] }
   }
 
-  return { editCloud }
+  // Mesh area & volume (Tools ▸ Mesh ▾): read-only, but the weld and the topology take
+  // seconds on a mesh of millions of triangles, so off the main thread. `mesh` is a copy
+  // of { pos, idx, count, nVerts } (structured clone; nothing transferred, the store keeps its own).
+  function measureMesh([mesh]) {
+    return { result: meshMeasure(mesh), transfer: [] }
+  }
+
+  return { editCloud, measureMesh }
 }

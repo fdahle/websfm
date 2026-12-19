@@ -7,14 +7,15 @@ import NoSourceWarn from '../ui/NoSourceWarn.vue'
 import SourcePicker from '../ui/SourcePicker.vue'
 import { useSourcePick, meshOptionLabel } from '../../../composables/useSourcePick.js'
 import StatTiles from '../ui/StatTiles.vue'
-import { meshMeasure } from '../../../core/products/meshEdit.js'
+import { measureMesh } from '../../../workers/computeClient.js'
 import { cloudUnits, formatMeasure } from '../../../core/products/cloudUnits.js'
 import I18nText from '../../I18nText.vue'
-import { useI18n } from '../../../composables/useI18n.js'
+import { useI18n, txError } from '../../../composables/useI18n.js'
 
 // Area & Volume (Tools ▸ Mesh ▾) — read-only. One linear pass over the triangles
 // (core/products/meshEdit.js `meshMeasure`, topology read on a welded copy so an
-// STL-style import is not all boundary), cheap enough to run on open. Volume is
+// STL-style import is not all boundary), on a worker: the weld takes seconds on a mesh
+// of millions of triangles, which would freeze the window as it opens. Volume is
 // reported only for a watertight, consistently wound mesh; anything else would be
 // a number with no meaning, so the dialog says why instead.
 const props = defineProps({
@@ -29,10 +30,26 @@ const { t, tx } = useI18n()
 const { id: sourceId, item: source } = useSourcePick(() => props.meshes, { initialId: props.initialId })
 const units = computed(() => cloudUnits(source.value, props.frameSignature))
 const result = ref(null)
+const measuring = ref(false)
+const error = ref('')
+// The latest request wins: a mesh picked while another is measured replaces it.
+let asked = 0
 watch(
   source,
-  (m) => {
-    result.value = m ? meshMeasure(m) : null
+  async (m) => {
+    const ask = ++asked
+    result.value = null
+    error.value = ''
+    if (!m) return
+    measuring.value = true
+    try {
+      const r = await measureMesh(m)
+      if (ask === asked) result.value = r
+    } catch (err) {
+      if (ask === asked) error.value = txError(err)
+    } finally {
+      if (ask === asked) measuring.value = false
+    }
   },
   { immediate: true },
 )
@@ -74,6 +91,8 @@ const whyNoVolume = computed(() => {
           :option-label="meshOptionLabel"
         />
       </SettingsGroup>
+      <p v-if="measuring" class="field-hint">{{ t('dialog.meshMeasure.measuring') }}</p>
+      <WarnBox v-else-if="error">{{ t('dialog.meshMeasure.failed', { error }) }}</WarnBox>
       <StatTiles :tiles="tiles" />
       <WarnBox v-if="whyNoVolume">
         <I18nText k="dialog.meshMeasure.noVolume" :params="{ why: whyNoVolume }" />

@@ -14,6 +14,7 @@ import { useWorkspaceState } from './useWorkspaceState.js'
 import { useRibbonState } from './useRibbonState.js'
 import { useWorkflowWiring } from './useWorkflowWiring.js'
 import { useConsoleEnv } from './useConsoleEnv.js'
+import { dialogRunTitle } from './useDialogBusy.js'
 
 // The window's state, as a page without one has it: no tab, no map, no film tools.
 const headlessUi = () => ({
@@ -113,8 +114,9 @@ export function usePipelineHost({ ui = headlessUi(), dispatch = null } = {}) {
     openInteractive: (...args) => send(...args),
   })
 
-  // Work in flight (a run's progress modal, or a workflow): open, switch and delete wait.
-  const isBusy = () => pipeline.progressOpen.value || workflow.workflowRunning.value
+  // Work in flight (a run's progress modal, a workflow, or a dialog's own run such as Read
+  // text): open, switch and delete wait.
+  const isBusy = () => pipeline.progressOpen.value || workflow.workflowRunning.value || !!dialogRunTitle.value
 
   // The console's command line acts through this: the same dispatch and guard state as
   // the ribbon, plus the workflow runner and the stores its verbs read (run, stats, set,

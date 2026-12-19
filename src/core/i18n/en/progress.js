@@ -163,6 +163,7 @@ export default {
     clip: 'Clipping Raster',
     exporting: 'Exporting',
     imageQuality: 'Scoring Image Quality',
+    footprints: 'Footprints from Poses',
     maskImport: 'Importing Masks',
     reflectance: 'Building Reflectance Map',
     coregister: 'Co-registering DEM',

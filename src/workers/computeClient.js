@@ -895,6 +895,11 @@ export const importCopc = streamingOp('importCopc')
 // `home[]` (keyed by cloud id) so the store can re-attach them. Resolves to
 // { cloud:{ count, pos, col?, nrm? }, home }.
 export const editCloud = streamingOp('editCloud')
+// Mesh area & volume (core/products/meshEdit.js meshMeasure) on a worker: { pos, idx } is
+// cloned, not transferred, with the counts in use (the buffers may hold more).
+// → { area, volume, triangles, components, … }.
+export const measureMesh = (mesh) =>
+  call('measureMesh', [{ pos: mesh.pos, idx: mesh.idx, count: mesh.count, nVerts: mesh.nVerts }])
 
 // Import — parse a point-cloud / mesh file (PLY / LAS / LAZ / XYZ text) off the
 // main thread. The File goes over as a handle (never read on this thread); the
