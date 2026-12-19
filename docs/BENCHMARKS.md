@@ -135,6 +135,30 @@ accuracies (`prep/quarry_marks.py`, `ref/metashape_checkpoints.py`).
   ETRS89 with swisstopo's CHENyx06 and CHGeo2004 grids, the camera heights are the drone's
   ellipsoidal RTK heights: a datum offset between the two would show the same in both tools.
 
+### Tie points against the control (2026-12-19)
+
+The held solves report how accurate each kind of observation was against its declared
+accuracy (Quality Report ▸ Accuracy ▸ Precision). Tie points, weighed as one detection pixel,
+come out at σ0 0.37–0.46 on every block, so a variance-component reweighting would weigh them
+2.7–7× more against the control. Each block's sparse model built four times on the same
+matches, the ties weighed ×1 (as shipped), ×2.7, ×7.3 and ×20 (`SFM_TUNING.tieWeightScale`),
+scored on checkpoints (RTK blocks: every GCP; film: every fourth GCP; RSH-5: one GCP left out
+in turn). Commit dba1a7ca with the flag, `exp/2026-12-19-tie-weight`.
+
+| block | checkpoints | tie σ0 | ×1 | ×2.7 | ×7.3 | ×20 |
+| --- | --- | --- | --- | --- | --- | --- |
+| PUTI, RTK | 15 | 0.44 | 3.3 / 8.8 cm | 3.5 / 8.7 cm | 3.6 / 9.1 cm | 3.7 / 9.9 cm |
+| Quarry, RTK | 9 | 0.45 | 3.5 / 11.9 cm | 4.0 / 13.5 cm | 6.1 / 14.3 cm | 10.1 / 14.8 cm |
+| EuroSDR P4, RTK | 58 | 0.41 | 0.9 / 1.7 cm | 1.1 / 1.6 cm | 1.5 / 2.0 cm | 6.1 / 5.9 cm |
+| Casa Grande, GCPs | 11 | 0.37 | 1.07 / 0.98 m | 1.10 / 1.03 m | 1.16 / 1.06 m | 1.24 / 1.07 m |
+| Iceland, GCPs | 18 | 0.46 | 1.80 / 1.10 m | 1.92 / 1.33 m | 1.99 / 1.75 m | 2.03 / 2.31 m |
+| RSH-5, 4 GCPs (5 splits) | 1 each | 0.37 | unchanged at every weight (±2 mm) | | | |
+
+Heavier ties are worse wherever the control is redundant, and neutral where it only fixes
+the datum and the focal (RSH-5). The tie residuals are what the fit leaves, after it has
+absorbed their systematic part (lens residuals, matching bias); the control sees that part,
+so the residual σ0 understates what a tie point is worth against it. One detection pixel stays.
+
 ### Fisheye: FIORD MeetingRoom (200° lens)
 
 106 images of 3264² px from one lens of a 200° camera (FIORD, CC BY 4.0). WebSfM

@@ -96,7 +96,7 @@ export function createBundleSession(ctx) {
   const { baIterations, refineIntrinsics } = cfg
   // Ties weigh what one detection pixel measures against the survey terms (tieWeightOf),
   // and, with tieScaleWeightCap, less for a coarser keypoint (tieScaleWeight).
-  const tieWeight = tieWeightOf(cfg.detectScaleFactor)
+  const tieWeight = tieWeightOf(cfg.detectScaleFactor) * (cfg.tieWeightScale > 0 ? cfg.tieWeightScale : 1)
   const tieScaleCap = cfg.tieScaleWeightCap > 1 ? cfg.tieScaleWeightCap : 0
   // With scale weights the robust loss reads each observation in its own σ (bundle/model.rs
   // `sig`), so a coarse keypoint is not cut by a threshold made for the fine ones.
@@ -165,7 +165,10 @@ export function createBundleSession(ctx) {
 
   if (tieWeight !== 1 && (cameraPriors?.length || gcps?.length || demHold))
     log(
-      `Bundle adjustment: a tie point counts as ${Math.sqrt(1 / tieWeight).toFixed(2)} px (one detection pixel) ` +
+      `Bundle adjustment: a tie point counts as ${Math.sqrt(1 / tieWeight).toFixed(2)} px ` +
+        (cfg.tieWeightScale > 0 && cfg.tieWeightScale !== 1
+          ? `(one detection pixel, weighed ${cfg.tieWeightScale}× more) `
+          : '(one detection pixel) ') +
         'against the GCPs and camera positions',
       'info',
       'Sparse',
