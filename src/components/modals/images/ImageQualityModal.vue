@@ -10,6 +10,7 @@ import { IMAGE_QUALITY_DEFAULTS } from '../../../core/defaults.user.js'
 import { qualityVerdicts } from '../../../core/features/imageQuality.js'
 import { t } from '../../../composables/useI18n.js'
 import { numberFieldError } from '../../../utils/numberFields.js'
+import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 
 // Image Quality (Tools ▸ Images ▾) — sharpness and exposure per image, judged
 // against THIS batch's median (an absolute Laplacian variance depends on the
@@ -26,9 +27,10 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'estimate', 'group', 'remove'])
 
+const R = blockRanges('image-quality')
 const minRelative = ref(IMAGE_QUALITY_DEFAULTS.minRelative)
 // A blank or out-of-range threshold flags nothing until it is fixed (its input says so).
-const thresholdError = computed(() => numberFieldError(minRelative.value, { min: 0.05, max: 1 }))
+const thresholdError = computed(() => numberFieldError(minRelative.value, { ...R.minRelative }))
 const threshold = computed(() => (thresholdError.value ? null : minRelative.value))
 const scored = computed(() => props.images.filter((img) => img.quality?.sharpness != null))
 const verdicts = computed(() => {
@@ -114,13 +116,11 @@ function groupFlagged() {
             ></template
           >
           <input
+            v-bind="inputRange(R.minRelative)"
             id="iq-min"
             v-model.number="minRelative"
             :aria-invalid="!!thresholdError"
             type="number"
-            min="0.05"
-            max="1"
-            step="0.05"
             class="field-input"
           />
         </SettingsField>

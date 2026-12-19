@@ -71,7 +71,7 @@ export const DIALOG_SETTINGS = {
   'decimate-mesh': { defaults: DECIMATE_MESH_DEFAULTS, stage: 'decimate' },
   'sample-mesh': { defaults: SAMPLE_MESH_DEFAULTS },
   'merge-clouds': { defaults: MERGE_CLOUDS_DEFAULTS },
-  'gradual-selection': { defaults: GRADUAL_SELECTION_DEFAULTS },
+  'gradual-selection': { defaults: GRADUAL_SELECTION_DEFAULTS, stage: 'gradual' },
   'estimate-normals': { defaults: NORMALS_DEFAULTS, stage: 'normals' },
   'classify-ground': { defaults: CLASSIFY_POINTS_DEFAULTS, stage: 'classify' },
   'film-fiducials': { defaults: FIDUCIAL_SPOT_DEFAULTS },

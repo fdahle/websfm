@@ -47,6 +47,15 @@ Section adds its slice beside the chain, so the next block still works on the cl
 was cut from; a line left at 0, 0 → 0, 0 runs across the middle of the cloud, and it can
 download its profile. Crop and Merge stay interactive.
 
+## Photo and model blocks
+**Image Quality** (under Preparation) scores the photos that have no score yet, or every
+photo with *Score again*, and puts the ones it flags in the *Low image quality* image
+group; it removes none. **Gradual Selection** and **Optimize Cameras** (under Sparse) edit
+the main sparse model in place, as their dialogs do: put them after Sparse Model and
+before Depth Maps, since the products built before them are marked outdated. Like the
+cleanup blocks, they run every time, so a second run removes the points that now pass
+the threshold. A Gradual Selection that selects no point leaves the model as it is.
+
 ## Quality gates and branching
 A **Quality Gate** (under **Control**) measures one of the
 [Quality Report](guide:quality-report)'s numbers against a threshold. On failure it can

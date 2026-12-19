@@ -108,6 +108,7 @@ export function usePipelineHost({ ui = headlessUi(), dispatch = null } = {}) {
       runEditClouds: pipeline.runEditClouds,
       runTextureMesh: pipeline.runTextureMesh,
       cancelRun: pipeline.cancelRun,
+      progress: pipeline.progress,
     },
     openInteractive: (...args) => send(...args),
   })

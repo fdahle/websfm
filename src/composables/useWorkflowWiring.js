@@ -9,6 +9,10 @@ import { useWorkflowsStore } from '../stores/useWorkflowsStore.js'
 import { createWorkflow, resolveWorkflowSettings, WORKFLOW_BLOCK_BY_ID } from '../core/workflow.js'
 import { gateMetricValue, GATE_METRIC_BY_ID } from '../core/workflowGate.js'
 import { cameraCenter } from '../core/sfm/geometry.js'
+import { qualityVerdicts } from '../core/features/imageQuality.js'
+import { selectedSparseIndices } from '../core/sfm/gradualSelection.js'
+import { packSparseCloud } from '../core/sfm/resultCodec.js'
+import { cancelRun as cancelWorkers, sparseMetrics } from '../workers/computeClient.js'
 import { useComputeSettings } from './useComputeSettings.js'
 import { useDatasetRecommendations } from './useDatasetRecommendations.js'
 import { useLog } from './useLog.js'
@@ -25,7 +29,7 @@ import { tx } from './useI18n.js'
 //
 // Injected: `ready` (useWorkspaceState's readiness flags, and `posedImageCount` for
 // the Match block's automatic pairing), `pipeline` (usePipeline's
-// runners + cancelRun), `openInteractive(id)` (the command dispatch — an interactive
+// runners, cancelRun and its progress contract as `progress`), `openInteractive(id)` (the command dispatch — an interactive
 // block opens its command's own dialog).
 export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
   const { log } = useLog()
@@ -45,6 +49,7 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
     runEditClouds,
     runTextureMesh,
     cancelRun,
+    progress,
   } = pipeline
   const imagesStore = useImagesStore()
   const { images } = storeToRefs(imagesStore)
@@ -129,6 +134,8 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
     })
     if (autoPairing) log(`Match Features pairing is automatic → ${settings.strategy}`, 'info', 'Workflow')
     if (WORKFLOW_BLOCK_BY_ID.get(type)?.tool) return runToolBlock(type, settings, context, rawSettings)
+    if (type === 'image-quality') return runImageQualityBlock(settings)
+    if (type === 'gradual-selection' || type === 'optimize-cameras') return runModelBlock(type, settings)
     const targets =
       type === 'detect-features'
         ? settings.overwrite
@@ -195,6 +202,90 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
   function meshFromChain(settings, context) {
     const id = context.cloudId
     return id && meshSources.value.some((s) => s.id === id) ? { ...settings, sourceId: id } : settings
+  }
+
+  // Image quality as a block: the dialog's scoring behind the shared bar, then its verdicts
+  // at the block's threshold, the flagged photos filed in the dialog's image group.
+  async function runImageQualityBlock({ rescore, minRelative, group }) {
+    if (!images.value.length) return { ok: false, cancelled: false, reason: 'Image Quality: no photos to score' }
+    const ids = images.value.filter((img) => rescore || img.quality?.sharpness == null).map((img) => img.id)
+    if (ids.length) {
+      progress.open(msg('progress.title.imageQuality'), ids.length, () => cancelWorkers('image quality cancelled'), {
+        unit: 'images',
+      })
+      let ok = false,
+        cancelled
+      try {
+        await imagesStore.estimateImageQuality(ids, {
+          onProgress: (d, t) => progress.report(d, t, msg('progress.label.scoringImages')),
+          isCancelled: () => progress.aborted.value,
+        })
+        cancelled = progress.aborted.value
+        ok = !cancelled
+      } catch (err) {
+        cancelled = progress.aborted.value
+        if (!cancelled) {
+          log(`Scoring image quality failed: ${err?.message ?? err}`, 'error', 'Images')
+          return { ok: false, cancelled: false, reason: `Image Quality: ${err?.message ?? err}` }
+        }
+      } finally {
+        await progress.close(ok)
+      }
+      if (cancelled) return { ok: false, cancelled: true, reason: 'Cancelled' }
+    } else log('Image quality: every photo has its score already; judged on those', 'info', 'Images')
+    const scored = images.value.filter((img) => img.quality?.sharpness != null)
+    const verdicts = qualityVerdicts(
+      scored.map((img) => ({ id: img.id, ...img.quality })),
+      { minRelative },
+    )
+    const flagged = verdicts.filter((v) => !v.ok).map((v) => v.id)
+    const groupName = tx(msg('toast.lowQualityGroup'))
+    if (group && flagged.length) imagesStore.createImageGroup({ name: groupName, imageIds: flagged })
+    const detail = `${flagged.length.toLocaleString('en')} of ${scored.length.toLocaleString('en')} photos flagged`
+    log(
+      `Image quality: ${detail} (sharper than ${Math.round(minRelative * 100)}% of the median, and well exposed, ` +
+        `passes)${group && flagged.length ? `; filed in the image group "${groupName}"` : ''}`,
+      'info',
+      'Images',
+    )
+    return { ok: true, cancelled: false, detail }
+  }
+
+  // Gradual selection and Optimize cameras as blocks: the request their dialogs emit, on the
+  // main sparse model, which they edit in place (stores/reconstruction/cloudEdits.js).
+  async function runModelBlock(type, settings) {
+    const label = WORKFLOW_BLOCK_BY_ID.get(type).label
+    const model = mainSparseCloud.value
+    if (!model) return { ok: false, cancelled: false, reason: `${label}: no sparse model to work on` }
+    let selected = 0
+    if (type === 'gradual-selection') {
+      // What the dialog counts before Run: no point selected is nothing to do, not a failure.
+      const metrics = await sparseMetrics(packSparseCloud(model).result)
+      selected = selectedSparseIndices(metrics, settings).length
+      if (!selected) return { ok: true, cancelled: false, detail: 'Kept every tie point: none was selected' }
+      if (model.points.length - selected < 6)
+        return { ok: false, cancelled: false, reason: `${label}: it would leave fewer than six tie points` }
+    }
+    const result = await runEditClouds({
+      mode: type === 'gradual-selection' ? 'sparse' : 'optimize',
+      sourceIds: [model.id],
+      settings: { ...settings, createdAt: model.createdAt },
+    })
+    if (result?.cancelled) return result
+    if (result?.ok === false || mainSparseCloud.value === model)
+      return {
+        ok: false,
+        cancelled: false,
+        reason: result?.reason || `${label} did not change the model (see the log)`,
+      }
+    return {
+      ok: true,
+      cancelled: false,
+      detail:
+        type === 'gradual-selection'
+          ? `${selected.toLocaleString('en')} tie points removed`
+          : `Cameras refined (${settings.refine})`,
+    }
   }
 
   // Tools-tab edits as blocks (core/workflow.js `tool`): the same request the dialog

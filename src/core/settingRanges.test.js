@@ -10,9 +10,11 @@ import { settingFields } from './workflow.js'
 
 // The dialog each run block's settings come from (the guide's article is its op).
 const DIALOG = {
+  'image-quality': 'images/ImageQualityModal',
   'detect-features': 'pipeline/DetectFeaturesModal',
   'match-features': 'pipeline/MatchFeaturesModal',
   'reconstruct': 'pipeline/ReconstructModal',
+  'gradual-selection': 'model/GradualSelectionModal',
   'compute-depth': 'pipeline/DepthMapsModal',
   'dense': 'pipeline/DenseModal',
   'gen-dem': 'products/DemModal',

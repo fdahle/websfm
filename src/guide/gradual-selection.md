@@ -11,7 +11,9 @@ pass a threshold, shows how many, and **Delete selected + refine** deletes them 
 positions, as Metashape's *Gradual Selection* does. It replaces the model and retires its
 depth maps and georeference; other products are kept, marked
 [outdated](help:main-product). Follow it with [Optimize cameras](guide:optimize-cameras)
-when the calibration may have been pulled by the points removed.
+when the calibration may have been pulled by the points removed. In a
+[workflow](guide:workflow-builder) it is the **Gradual Selection** block, typed as
+`run gradual threshold=2`; when no point passes the threshold, it leaves the model as it is.
 
 ## Criterion
 <!-- param: metric  default: Reprojection error -->

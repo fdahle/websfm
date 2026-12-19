@@ -15,6 +15,7 @@ import { GRADUAL_SELECTION_DEFAULTS } from '../../../core/defaults.user.js'
 import { useDialogSettings } from '../../../composables/useDialogSettings.js'
 import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
+import { inputRange, settingRange } from '../../../core/settingRanges.js'
 
 // Gradual Selection (Tools ▸ Model ▾): select the main model's tie points by a criterion
 // and a threshold, then delete them and adjust the model again (stores/reconstruction/
@@ -38,6 +39,8 @@ const selected = computed(() =>
     ? selectedSparseIndices(metrics.value, { metric: metric.value, threshold: Math.max(0, threshold.value) }).length
     : 0,
 )
+// The table's range (core/settingRanges.js); views step by whole numbers.
+const thresholdRange = computed(() => settingRange('gradual-selection', 'threshold', metric.value))
 const max = computed(() => (metric.value === 'error' ? 20 : metric.value === 'angle' ? 30 : 20))
 const units = computed(() => t(`gradualSelection.unit.${metric.value}`))
 // Why the run button is greyed out, in the order the dialog checks it.
@@ -109,22 +112,19 @@ function run() {
           ></template
         >
         <input
+          v-bind="inputRange(thresholdRange)"
           id="gs-threshold"
           v-model.number="threshold"
           type="number"
-          min="0"
-          :max="max"
-          :step="metric === 'track' ? 1 : 0.1"
           class="field-input"
         />
       </SettingsField>
       <input
+        v-bind="inputRange(thresholdRange)"
         v-model.number="threshold"
         :aria-label="t('gradualSelection.field.threshold.aria')"
         type="range"
-        min="0"
         :max="max"
-        :step="metric === 'track' ? 1 : 0.1"
         class="field-input range"
       />
     </SettingsStep>

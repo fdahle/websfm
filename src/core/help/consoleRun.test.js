@@ -25,6 +25,28 @@ describe('consoleRun', () => {
     expect(stages[1].settings).toEqual({ ax: 10, download: 'csv' })
   })
 
+  it('runs Image quality, Gradual selection and Optimize cameras as stages, in their ranges', () => {
+    const { stages } = parseRunArgs([
+      'imagequality',
+      'minRelative=0.4',
+      'group=off',
+      'gradual',
+      'metric=track',
+      'threshold=3',
+      'optimize',
+      'refine=full',
+    ])
+    expect(stages.map((s) => s.id)).toEqual(['image-quality', 'gradual-selection', 'optimize-cameras'])
+    expect(stages.map((s) => s.settings)).toEqual([
+      { minRelative: 0.4, group: false },
+      { metric: 'track', threshold: 3 },
+      { refine: 'full' },
+    ])
+    expect(parseRunArgs(['gradual', 'threshold=-1']).error).toMatch(/threshold is at least 0/)
+    expect(parseRunArgs(['imagequality', 'minRelative=2']).error).toMatch(/minRelative is at most 1/)
+    expect(parseRunArgs(['optimize', 'refine=k1']).error).toMatch(/refine is one of f, f,cxcy, full/)
+  })
+
   it('lists a stage’s settings with their defaults', () => {
     const lines = runStageHelp('dem')
     expect(lines[0]).toMatch(/^run dem — /)

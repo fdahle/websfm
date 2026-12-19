@@ -30,6 +30,10 @@ export const RASTER_SIZE_RANGES = {
 }
 
 export const SETTING_RANGES = {
+  // A share of the photos' median sharpness (Tools ▸ Images ▾ ▸ Image quality).
+  'image-quality': {
+    minRelative: { min: 0.05, max: 1, step: 0.05 },
+  },
   'detect-features': {
     maxDim: { min: 100, integer: true, step: 100 },
     maxKeypoints: { min: 100, integer: true, step: 100, variants: { learned: { min: 128, step: 128 } } },
@@ -57,6 +61,10 @@ export const SETTING_RANGES = {
     baIterations: { min: 0, max: 200, integer: true, step: 5 },
     minMatchesForRegistration: { min: 6, max: 500, integer: true, step: 1 },
     reprjThreshold: { min: 0.5, max: 20, step: 0.5 },
+  },
+  // In px, views or degrees by the criterion; views are counted in whole steps.
+  'gradual-selection': {
+    threshold: { min: 0, step: 0.1, variants: { track: { step: 1 } } },
   },
   'compute-depth': {
     maxSources: { min: 1, max: 16, integer: true, step: 1 },

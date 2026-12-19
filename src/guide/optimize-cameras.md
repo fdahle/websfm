@@ -11,7 +11,8 @@ on the sparse model again, with the calibration terms you choose free, as Metash
 [gradual selection](guide:gradual-selection), or after adding control, when the
 residuals suggest a slightly wrong calibration. It refuses a change over 20 % and a
 solve that makes the residuals worse. Like gradual selection, it retires the depth maps
-and the georeference.
+and the georeference. In a [workflow](guide:workflow-builder) it is the **Optimize
+Cameras** block, typed as `run optimize refine=f,cxcy`.
 
 ## Free parameters
 <!-- param: refine  default: Focal length -->

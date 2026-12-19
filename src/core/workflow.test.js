@@ -12,7 +12,13 @@ import {
 } from './workflow.js'
 import { workflowRecipeText } from './workflowRecipe.js'
 import { render } from './i18n/index.js'
-import { GROUND_DEFAULTS, CLASSIFY_DEFAULTS } from './defaults.user.js'
+import {
+  GROUND_DEFAULTS,
+  CLASSIFY_DEFAULTS,
+  IMAGE_QUALITY_DEFAULTS,
+  GRADUAL_SELECTION_DEFAULTS,
+  OPTIMIZE_CAMERAS_DEFAULTS,
+} from './defaults.user.js'
 
 // A workflow from [type, name?, settings?] rows.
 function graph(rows, initialName = 'g') {
@@ -373,6 +379,36 @@ describe('tool blocks', () => {
     expect(
       resolveWorkflowSettings('cloud-section', { ax: 1, ay: 2, bx: 3, by: 'x', thickness: 0.5, download: 'csv' }),
     ).toEqual({ line: [1, 2, 3, 0], thickness: 0.5, extend: false, download: 'csv' })
+  })
+
+  it('Image quality, Gradual selection and Optimize cameras run with their dialogs’ defaults', () => {
+    expect(resolveWorkflowSettings('image-quality', createWorkflowBlock('image-quality').settings)).toEqual({
+      rescore: false,
+      minRelative: IMAGE_QUALITY_DEFAULTS.minRelative,
+      group: true,
+    })
+    expect(resolveWorkflowSettings('gradual-selection', createWorkflowBlock('gradual-selection').settings)).toEqual(
+      GRADUAL_SELECTION_DEFAULTS,
+    )
+    expect(resolveWorkflowSettings('optimize-cameras', createWorkflowBlock('optimize-cameras').settings)).toEqual(
+      OPTIMIZE_CAMERAS_DEFAULTS,
+    )
+  })
+
+  it('the model edits need a sparse model, Image quality photos, and each takes only its range', () => {
+    expect(errorsOf(workflowPreflight(graph([['gradual-selection'], ['optimize-cameras']]), { images: true }))).toEqual(
+      [expect.stringMatching(/sparse/i), expect.stringMatching(/sparse/i)],
+    )
+    expect(errorsOf(workflowPreflight(graph([['gradual-selection'], ['optimize-cameras']]), { sparse: true }))).toEqual(
+      [],
+    )
+    expect(errorsOf(workflowPreflight(graph([['image-quality']]), {}))).toHaveLength(1)
+    expect(errorsOf(workflowPreflight(graph([['image-quality']]), { images: true }))).toEqual([])
+    const bad = graph([
+      ['image-quality', '', { minRelative: 2 }],
+      ['gradual-selection', '', { threshold: -1 }],
+    ])
+    expect(errorsOf(workflowPreflight(bad, { images: true, sparse: true }))).toHaveLength(2)
   })
 
   it('ICP needs a named reference', () => {

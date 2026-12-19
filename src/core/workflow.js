@@ -24,6 +24,9 @@ import {
   CLEAN_MESH_DEFAULTS,
   SMOOTH_MESH_DEFAULTS,
   DECIMATE_MESH_DEFAULTS,
+  IMAGE_QUALITY_DEFAULTS,
+  GRADUAL_SELECTION_DEFAULTS,
+  OPTIMIZE_CAMERAS_DEFAULTS,
 } from './defaults.user.js'
 import { DETECTOR_IDS } from './features/learnedDetectors.js'
 import {
@@ -148,6 +151,22 @@ export const WORKFLOW_BLOCKS = [
   interactive('detect-fiducials', 'Detect Fiducials', 'Preparation', ['images']),
   interactive('calibrate-fiducials', 'Calibrate Fiducials', 'Preparation'),
   interactive('footprints-from-poses', 'Footprints from Poses', 'Preparation'),
+  // Tools ▸ Images ▾ ▸ Image quality: scores the photos not scored yet (every photo with
+  // Score again) and files the ones it flags in the "Low image quality" image group, which
+  // only sorts the list: no photo is removed (useWorkflowWiring.js runImageQualityBlock).
+  automated(
+    'image-quality',
+    'Image Quality',
+    'Preparation',
+    ['images'],
+    [],
+    { rescore: false, ...IMAGE_QUALITY_DEFAULTS, group: true },
+    [
+      { key: 'rescore', label: 'Score again photos already scored', type: 'boolean' },
+      { key: 'minRelative', label: 'Blurry below (× median sharpness)', type: 'number' },
+      { key: 'group', label: 'Group the flagged photos', type: 'boolean' },
+    ],
+  ),
 
   automated(
     'detect-features',
@@ -244,6 +263,15 @@ export const WORKFLOW_BLOCKS = [
       { key: 'cameraRig', type: 'select', options: ['on', 'off'] },
     ].map((f) => advancedField(f, SPARSE_LABEL_KEYS[f.key])),
   ),
+  // Tools ▸ Model ▾: edits of the main sparse model in place, as the dialogs make them; the
+  // products built on it stay, marked outdated. No reusable output, so they always run.
+  automated('gradual-selection', 'Gradual Selection', 'Sparse', ['sparse'], [], { ...GRADUAL_SELECTION_DEFAULTS }, [
+    { key: 'metric', label: 'Criterion', type: 'select', options: ['error', 'track', 'angle'] },
+    { key: 'threshold', label: 'Threshold (px above; views or ° below)', type: 'number' },
+  ]),
+  automated('optimize-cameras', 'Optimize Cameras', 'Sparse', ['sparse'], [], { ...OPTIMIZE_CAMERAS_DEFAULTS }, [
+    { key: 'refine', label: 'Free parameters', type: 'select', options: ['f', 'f,cxcy', 'full'] },
+  ]),
   // Between Sparse and Dense, as in the ribbon: a GCP adjustment invalidates
   // depth maps and everything after them.
   interactive('scale-bars', 'Scale Bars', 'Referencing', ['sparse']),
@@ -562,6 +590,7 @@ export const WORKFLOW_CATEGORIES = [...new Set(WORKFLOW_BLOCKS.map((b) => b.cate
 // image's file can still be read (useImagesStore.probeImageSources).
 export const PIXEL_BLOCKS = new Set([
   'auto-mask',
+  'image-quality',
   'detect-fiducials',
   'detect-features',
   'compute-depth',
@@ -994,6 +1023,15 @@ export function resolveWorkflowSettings(type, settings = {}, runtime = {}) {
     const decimateTo = Math.max(0, Math.round(value.decimateTo || 0))
     return { ...textureRunSettings(value, runtime), decimateTo }
   }
+  if (type === 'image-quality') {
+    const s = { ...IMAGE_QUALITY_DEFAULTS, ...value }
+    return { rescore: !!s.rescore, minRelative: s.minRelative, group: s.group !== false }
+  }
+  if (type === 'gradual-selection') {
+    const s = { ...GRADUAL_SELECTION_DEFAULTS, ...value }
+    return { metric: s.metric, threshold: s.threshold }
+  }
+  if (type === 'optimize-cameras') return { refine: value.refine ?? OPTIMIZE_CAMERAS_DEFAULTS.refine }
   // The tool blocks build the same request settings their dialogs emit.
   if (type === 'filter-cloud') {
     const s = withPresetValues(FILTER_CLOUD_DEFAULTS, FILTER_CLOUD_PRESETS, value)
