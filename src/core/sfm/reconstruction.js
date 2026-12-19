@@ -526,12 +526,17 @@ export const BA_SOLVER_KEYS = [
 // bundle.rs LENS_SIGMA_LEN: per lens group, the standard deviations of these terms
 // (pixels for fx, cx, cy), NaN for a term the call did not refine.
 export const LENS_SIGMA_KEYS = ['fx', 'cx', 'cy', 'k1', 'k2', 'k3', 'k4', 'p1', 'p2']
+// bundle/solve.rs LENS_CORR_LEN: after every group's σ, per group the correlation of each
+// pair of those terms, in this order (lens_corr_pairs), NaN where either is not solved.
+export const LENS_CORR_PAIRS = LENS_SIGMA_KEYS.flatMap((a, i) => LENS_SIGMA_KEYS.slice(i + 1).map((b) => [a, b]))
 
 // bundle/precision.rs: the a posteriori precision section (solver slot 14), after the lens
 // σ. Groups in output order; per group the weighted squares Σ v·P·v, the redundancy and the
 // count of observations (anchors, cameras).
 export const PRECISION_GROUP_KEYS = ['ties', 'marks', 'gcps', 'dem', 'positions', 'orientations']
-const PRECISION_STATUS = ['ok', 'no-datum', 'too-large', 'singular']
+// 'approximate': too large to invert, so σ0 and the control check alone, from covariances
+// conditional on the rest of the block (no camera or point σ, no redundancies).
+const PRECISION_STATUS = ['ok', 'no-datum', 'too-large', 'singular', 'approximate']
 const PRECISION_HEAD = 3 + 3 * PRECISION_GROUP_KEYS.length
 const PRECISION_CAM = 12
 const PRECISION_PT = 2
@@ -708,7 +713,8 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
     fullLens = false,
     // Also return `lensSigma`: per camera, its lens group's standard deviations (keys
     // LENS_SIGMA_KEYS) after the solve, marginal over every pose and point (bundle.rs
-    // ▸ lens σ). One extra undamped factorisation; null when nothing was refined.
+    // ▸ lens σ), with `correlations` [[a, b, r], …] of the solved terms (LENS_CORR_PAIRS).
+    // One extra undamped factorisation; null when nothing was refined.
     lensSigma = false,
     // Also return `precision` (parsePrecision): the solve's a posteriori precision and the
     // outlier test of its control, from one more undamped factorisation and its selected
@@ -918,7 +924,8 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
   const base = intrBase + nCam * intrStride
   const sigmaBase = base + 4 + BA_SOLVER_KEYS.length
   const nSigmaGroups = lensSigma && raw && raw.length > sigmaBase ? raw[sigmaBase] : 0
-  const precisionBase = sigmaBase + (lensSigma ? 1 + nSigmaGroups * LENS_SIGMA_KEYS.length : 0)
+  const precisionBase =
+    sigmaBase + (lensSigma ? 1 + nSigmaGroups * (LENS_SIGMA_KEYS.length + LENS_CORR_PAIRS.length) : 0)
   const parsedPrecision = precision ? parsePrecision(raw, precisionBase) : null
   if (precision && !parsedPrecision) return null
   const readoutBase = parsedPrecision ? parsedPrecision.end : precisionBase
@@ -934,7 +941,15 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
         ),
       ),
     )
-    outLensSigma = group.map((g) => perGroup[g] ?? null)
+    // Per group, the correlations of its solved terms: [[a, b, r], …].
+    const corrBase = sigmaBase + 1 + nSigmaGroups * LENS_SIGMA_KEYS.length
+    const corrOf = Array.from({ length: nSigmaGroups }, (_, g) =>
+      LENS_CORR_PAIRS.flatMap(([a, b], k) => {
+        const r = raw[corrBase + g * LENS_CORR_PAIRS.length + k]
+        return Number.isFinite(r) ? [[a, b, r]] : []
+      }),
+    )
+    outLensSigma = group.map((g) => (perGroup[g] ? { ...perGroup[g], correlations: corrOf[g] } : null))
   }
   const readout = rsCams ? cameras.map((c, i) => (c?.rs?.h > 0 ? raw[readoutBase + i] : null)) : null
   const costBefore = raw[base]

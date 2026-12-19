@@ -44,4 +44,17 @@ describe('controlNote', () => {
       "GCP-anchored bundle adjustment: 2 camera positions (IMG_3, IMG_5) and 1 GCP weighed less: their residual is past 4.3 σ, far beyond the others'. Check them for a wrong value (Quality Report ▸ GCP and pose tables)",
     )
   })
+
+  it('is a record at info when the control check tests them after the solve', () => {
+    const { line, level } = controlNote(
+      'camera-prior bundle adjustment',
+      { delta: 5.7, anchors: [], priors: [9] },
+      0,
+      name,
+      { checked: true },
+    )
+    expect(level).toBe('info')
+    expect(line).toContain('1 camera position (IMG_9) weighed less')
+    expect(line).toContain('The control check after the solve tests them')
+  })
 })

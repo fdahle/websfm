@@ -54,7 +54,9 @@ many free calibration parameters. The ± after the refined focal is how well the
 fixed it: heights move by that share of the camera-to-ground distance. It is the
 precision the solve gives with its lens model and the accuracies you entered, not a
 bound on the error: check points tell you that. A nadir block without camera positions
-or GCPs cannot fix the focal at all; add either, or oblique photos.
+or GCPs cannot fix the focal at all; add either, or oblique photos. When two lens terms
+are strongly correlated (such as the focal and k1), the card names them: the photos tell
+them apart only weakly, and an error in one is taken up by the other.
 
 ## Accuracy
 Residuals for GCPs, camera positions, scale evidence, and reference DEM checks are only
@@ -87,7 +89,10 @@ count. The first table gives σ0 for each kind of observation: well above 1, tha
 less accurate than declared. The second tests each camera position and GCP against
 where the rest of the solve puts it. Past 1 in *Test / limit*, it disagrees beyond its
 accuracy. Failing camera positions were left out; failing GCPs are kept, so check their
-coordinates and marks. Precision is not accuracy: checkpoints measure that.
+coordinates and marks. Precision is not accuracy: checkpoints measure that. A model too
+large to invert in the memory budget gives σ0 and the tests only, each item read against
+the rest of the block as it is: that test can miss a borderline error, but does not fail
+a right value.
 
 ## Dense
 Review depth-map completion, valid-pixel fractions, and consistency before fusion.

@@ -25,6 +25,8 @@ const sensorsStore = useSensorsStore()
 
 const FIT_RMS_WARN = EVAL_THRESHOLDS.selfCalFitRmsPx.warn
 const FOCAL_WARN = EVAL_THRESHOLDS.focalDeltaPct.warn
+// Lens-term correlations from this size on are named: two terms the photos barely tell apart.
+const CORR_SHOWN = 0.8
 
 const own = computed(() => recon.mainSparseCloud?.calibration ?? null)
 // Per sensor: { k1…, p1, p2 (or a fisheye's k4), whole, fitRmsPx? }. `whole`: the lens
@@ -66,6 +68,11 @@ const rows = computed(() => {
       const focalSigma = own.value?.groups?.find((g) => g.sensorId === sensor.id)?.focalSigmaPx ?? null
       const sigmaShare = focalSigmaShare(refinedFx, focalSigma)
       const focalHeight = own.value?.groups?.find((g) => g.sensorId === sensor.id)?.focalHeight ?? null
+      // The solved lens terms that trade off (|r| ≥ CORR_SHOWN), strongest first.
+      const correlated = (own.value?.groups?.find((g) => g.sensorId === sensor.id)?.lensCorrelations ?? [])
+        .filter(([, , r]) => Math.abs(r) >= CORR_SHOWN)
+        .sort((x, y) => Math.abs(y[2]) - Math.abs(x[2]))
+        .slice(0, 4)
       return {
         id: sensor.id,
         label: sensor.label,
@@ -74,6 +81,7 @@ const rows = computed(() => {
         focalSigma,
         sigmaShare,
         focalHeight,
+        correlated,
         nominalFx,
         delta,
         dist,
@@ -163,6 +171,14 @@ const drAtEdge = (curve) => (curve.length ? curve[curve.length - 1].dr : null)
       </div>
       <div v-else-if="s.sigmaShare != null" class="cal-note">
         {{ t('quality.calibration.focalSigmaNote', { pct: sigmaPct(s.sigmaShare) }) }}
+      </div>
+
+      <div v-if="s.correlated.length" class="cal-note">
+        {{
+          t('quality.calibration.correlations', {
+            pairs: s.correlated.map(([a, b, r]) => t('quality.calibration.correlationPair', { a, b, r })).join(', '),
+          })
+        }}
       </div>
 
       <template v-if="s.dist">

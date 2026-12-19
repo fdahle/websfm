@@ -256,7 +256,7 @@ pub(crate) struct SolveStats {
 // Output floats after [cost_before, cost_after, anchor_rms, prior_rms]:
 // [n, solves, cholesky, pcg_converged, pcg_partial, pcg_fallback, pcg_npd,
 //  pcg_iters, pcg_iters_max, implicit, point_fail_tries, point_fail_points], then, when the solver's slot 9 asks for it, the lens
-// groups' standard deviations ([groups, then LENS_SIGMA_LEN per group]), then, when slot 14
+// groups' standard deviations ([groups, then LENS_SIGMA_LEN per group, then LENS_CORR_LEN per group]), then, when slot 14
 // asks for it, the precision section (precision.rs: PRECISION_HEAD floats, then n_cam and
 // PRECISION_CAM a camera, n_pts and PRECISION_PT a point, the anchors and the camera priors
 // with their count and PRECISION_CONTROL each), then the readout times (bundle_adjust_rs),
@@ -265,6 +265,12 @@ pub(crate) const BA_STATS_LEN: usize = 12;
 // Per lens group: σ of fx, cx, cy, k1, k2, k3, k4, p1, p2 (pixels for the first three);
 // NaN for a term the call did not refine.
 pub(crate) const LENS_SIGMA_LEN: usize = 9;
+// Per group after the σ: the correlation of each pair of those terms, in lens_corr_pairs'
+// order (NaN where either is not solved).
+pub(crate) const LENS_CORR_LEN: usize = LENS_SIGMA_LEN * (LENS_SIGMA_LEN - 1) / 2;
+pub(crate) fn lens_corr_pairs() -> impl Iterator<Item = (usize, usize)> {
+    (0..LENS_SIGMA_LEN).flat_map(|a| (a + 1..LENS_SIGMA_LEN).map(move |b| (a, b)))
+}
 
 // Solve the reduced system: preconditioned CG when it is large, dense Cholesky
 // otherwise or whenever CG does not converge (unless `accept_partial`), so the worst

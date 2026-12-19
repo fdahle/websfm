@@ -133,6 +133,8 @@ export default {
   precisionNone:
     'No precision for this run: {why, select, tooLarge {the model is too large to invert in the memory budget} singular {the held solve is not determined, a weak network} other {nothing fixes its position, rotation and scale}}.',
   noControl: 'No camera positions or GCPs held the solve.',
+  precisionApprox:
+    'This model is too large to invert in the memory budget, so the σ of its cameras and tie points are not given, and each camera position and GCP is tested against the rest of the block held as it is. That test can miss a borderline error, but does not fail a right value.',
   precisionNote:
     'The precision of the last solve held by {stage, select, gcps {GCPs} dem {the reference DEM} other {camera positions}}, scaled by its σ0. σ0 per kind compares each kind’s residuals with its declared accuracy: well above 1, that kind is less accurate than declared. Each camera position and GCP is tested against where the rest of the solve puts it (Δ, in metres); past 1 it disagrees beyond its accuracy. Failing camera positions are left out and the model solved again; GCPs are kept, check their coordinates and marks.',
   noDem: 'Build a DEM first.',

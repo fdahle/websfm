@@ -15,7 +15,9 @@ use super::*;
 /// leaves their marginals as they are: hold one camera and the scale along one baseline.
 /// In the implicit solve (`imp`: B and the points' C⁻¹), S is B less the points' terms:
 /// the datum holds go into B (the product) and S's diagonal blocks (`s`, the
-/// preconditioner) alike. Returns LENS_SIGMA_LEN floats per sensor group.
+/// preconditioner) alike. Returns LENS_SIGMA_LEN floats per sensor group, then
+/// LENS_CORR_LEN per group: the correlations of its terms (lens_corr_pairs), from the same
+/// solves (each one gives a whole column of S⁻¹).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn lens_sigmas(m: &Model, plan: &Plan, st: &State, solver: &SolverOpts, mut s: Vec<f64>,
                           mut imp: Option<(Vec<f64>, Vec<Option<M3>>)>, w: &mut Work) -> Vec<f64> {
@@ -53,6 +55,13 @@ pub(crate) fn lens_sigmas(m: &Model, plan: &Plan, st: &State, solver: &SolverOpt
     }
     let n_lens = g_count * kdim;
     let mut var = vec![f64::NAN; n_lens];
+    // Per lens term, its column of S⁻¹ over its own group's terms.
+    let mut col = vec![f64::NAN; n_lens * kdim];
+    let mut keep = |i: usize, x: &[f64], var: &mut [f64]| {
+        var[i] = x[group_off + i];
+        let g0 = group_off + (i / kdim) * kdim;
+        col[i * kdim..(i + 1) * kdim].copy_from_slice(&x[g0..g0 + kdim]);
+    };
     let unit = |i: usize| { let mut e = vec![0f64; n]; e[group_off + i] = 1.0; e };
     let mut stats = SolveStats::default();
     if let Some((b, cinv)) = imp.as_ref() {
@@ -67,19 +76,19 @@ pub(crate) fn lens_sigmas(m: &Model, plan: &Plan, st: &State, solver: &SolverOpt
                 implicit_product(m, plan, b, cinv, &w.jcache, &mut shares.borrow_mut(), st, dh, x, y)
             };
             if let PcgResult::Converged(x, _) = pcg_core_with(n, matvec, &diag, None, &unit(i), IMPLICIT_SIGMA_TOL, IMPLICIT_SIGMA_MAX_ITER) {
-                var[i] = x[group_off + i];
+                keep(i, &x, &mut var);
             }
         }
         w.share_r = shares.into_inner();
     } else if let Some(f) = plan.direct.as_ref().and_then(|sym| sym.factor(pattern, &s)) {
-        for i in 0..n_lens { var[i] = f.solve(pattern, &unit(i))[group_off + i]; }
+        for i in 0..n_lens { keep(i, &f.solve(pattern, &unit(i)), &mut var); }
     } else {
         let ic = if solver.precond == 1 && (n >= solver.pcg_min_n || n > DENSE_MAX_N) { BlockIc::new(pattern, &s) } else { None };
         let exact = SolverOpts { accept_partial: false, rel_tol: 1e-10, max_iter: 2000, ..*solver };
         for i in 0..n_lens {
             if let Some(x) = solve_reduced_with(n, |x, y| pattern.matvec(&s, x, y), &pattern.diag_blocks(&s), ic.as_ref(),
                                                 || pattern.to_dense(&s), n <= DENSE_MAX_N, &unit(i), &exact, &mut stats) {
-                var[i] = x[group_off + i];
+                keep(i, &x, &mut var);
             }
         }
     }
@@ -92,7 +101,8 @@ pub(crate) fn lens_sigmas(m: &Model, plan: &Plan, st: &State, solver: &SolverOpt
     let unknowns = 6 * n_free + 3 * p.n_pts + n_lens;
     let s0 = if mm > unknowns { m.robust_cost(st, dh) / (mm - unknowns) as f64 } else { f64::NAN };
     // Per group in the output's order; the focal slot is a scale on fx.
-    let mut out = vec![f64::NAN; g_count * LENS_SIGMA_LEN];
+    let mut out = vec![f64::NAN; g_count * (LENS_SIGMA_LEN + LENS_CORR_LEN)];
+    let corr_base = g_count * LENS_SIGMA_LEN;
     let first_cam = |g: usize| (0..p.n_cam).find(|&c| l.grp[c] == g).unwrap_or(0);
     for g in 0..g_count {
         let sd = |idx: isize| if idx >= 0 { (s0 * var[g * kdim + idx as usize]).max(0.0).sqrt() } else { f64::NAN };
@@ -104,6 +114,20 @@ pub(crate) fn lens_sigmas(m: &Model, plan: &Plan, st: &State, solver: &SolverOpt
         o[2] = sh(l.idx_dcy, HOLD_CY);
         for j in 0..4 { o[3 + j] = if l.k_live(g, j) { sh(l.idx_k[j], HOLD_K1 << j) } else { f64::NAN }; }
         if l.p_live(g) { o[7] = sh(l.idx_p1, HOLD_P1); o[8] = sh(l.idx_p2, HOLD_P2); }
+        // The output terms' indices in the group (−1: not solved), then each pair's
+        // correlation, the mean of the two columns' entries over the two σ (scale-free, so
+        // the focal's scale needs no factor).
+        let mut at = [-1isize; LENS_SIGMA_LEN];
+        let idx = [l.idx_s, l.idx_dcx, l.idx_dcy, l.idx_k[0], l.idx_k[1], l.idx_k[2], l.idx_k[3], l.idx_p1, l.idx_p2];
+        for (t, a) in at.iter_mut().enumerate() { if out[g * LENS_SIGMA_LEN + t].is_finite() { *a = idx[t]; } }
+        for (k, (a, b)) in lens_corr_pairs().enumerate() {
+            let (ia, ib) = (at[a], at[b]);
+            if ia < 0 || ib < 0 { continue; }
+            let (ia, ib) = (g * kdim + ia as usize, g * kdim + ib as usize);
+            let c = 0.5 * (col[ia * kdim + ib % kdim] + col[ib * kdim + ia % kdim]);
+            let d = (var[ia] * var[ib]).sqrt();
+            if d > 0.0 && c.is_finite() { out[corr_base + g * LENS_CORR_LEN + k] = (c / d).clamp(-1.0, 1.0); }
+        }
     }
     out
 }

@@ -265,6 +265,20 @@ describe('withFocalSigma: a model keeps how well its focal was fixed', () => {
     expect('focalSigmaPx' in calibration.groups[2]).toBe(false)
     expect(withFocalSigma(null, summary)).toBe(null)
   })
+
+  it('carries the correlations of the lens terms with the σ, as a copy', () => {
+    const corr = [['fx', 'k1', 0.93]]
+    const calibration = { groups: [{ sensorId: 'a' }, { sensorId: 'b' }] }
+    withFocalSigma(calibration, {
+      intrinsics: [
+        { sensorId: 'a', fxSigma: 3.2, lensCorrelations: corr },
+        { sensorId: 'b', fxSigma: null, lensCorrelations: corr },
+      ],
+    })
+    expect(calibration.groups[0].lensCorrelations).toEqual(corr)
+    expect(calibration.groups[0].lensCorrelations[0]).not.toBe(corr[0])
+    expect('lensCorrelations' in calibration.groups[1]).toBe(false)
+  })
 })
 
 describe('atmospheric refraction in the frame chain', () => {

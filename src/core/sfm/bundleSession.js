@@ -457,7 +457,11 @@ export function createBundleSession(ctx) {
   const noteControl = (label, result, uuidList, demCount = 0) => {
     const dw = result?.controlDownweighted
     if (!dw) return
-    const { line, level } = controlNote(label, dw, demCount, (ci) => imageByUuid(uuidList[ci])?.name ?? uuidList[ci])
+    // The held stages are followed by the control check (controlTest.js), which gives the
+    // verdict: this line is the record of the robust loss at work.
+    const { line, level } = controlNote(label, dw, demCount, (ci) => imageByUuid(uuidList[ci])?.name ?? uuidList[ci], {
+      checked: true,
+    })
     if (controlLogged.has(line)) return
     controlLogged.add(line)
     log(line, level, 'Sparse')
@@ -971,7 +975,12 @@ export function createBundleSession(ctx) {
           // The last solve of the focal is the run's σ (finaliseIntrinsics keeps the row);
           // one that moved it without a σ leaves none rather than an earlier solve's.
           const rec = intrinsicsRecord.get(imageByUuid(uuidList[ci])?.sensorId ?? `image:${uuidList[ci]}`)
-          if (rec) rec.fxSigma = sigma > 0 ? sigma : null
+          if (rec) {
+            rec.fxSigma = sigma > 0 ? sigma : null
+            // The correlations of the solved lens terms, [[a, b, r], …] (bundle.rs ▸ lens σ).
+            const corr = result.lensSigma?.[ci]?.correlations
+            rec.lensCorrelations = sigma > 0 && corr?.length ? corr : null
+          }
           if (sigma > 0) log(`${capitalize(label)}: ${focalSigmaNote(fx1, sigma)}`, 'info', 'Sparse')
         }
       }
@@ -1639,8 +1648,9 @@ export function createBundleSession(ctx) {
 // `demCount` anchors are tie points held to a reference DEM, the rest GCPs. Held tie
 // points alone are the robust loss doing its work (ground that changed since the DEM,
 // vegetation, a DEM error), not a value the user typed: a record at info. A camera
-// position or a GCP is the usual sign of a wrong value: a warning. → { line, level }
-export function controlNote(label, dw, demCount, nameOfCam) {
+// position or a GCP is the usual sign of a wrong value: a warning, unless the control check
+// tests them after the solve (`checked`) and warns itself. → { line, level }
+export function controlNote(label, dw, demCount, nameOfCam, { checked = false } = {}) {
   const names = dw.priors.map(nameOfCam)
   const demHeld = dw.anchors.filter((i) => i < demCount).length
   const gcps = dw.anchors.length - demHeld
@@ -1658,6 +1668,8 @@ export function controlNote(label, dw, demCount, nameOfCam) {
     `${capitalize(label)}: ${what} weighed less: their residual is past ${dw.delta.toFixed(1)} σ, far beyond ` +
     (demOnly
       ? "the others'. The ground there may differ from the reference DEM (changed since, vegetation, a DEM error)"
-      : "the others'. Check them for a wrong value (Quality Report ▸ GCP and pose tables)")
-  return { line, level: demOnly ? 'info' : 'warn' }
+      : checked
+        ? "the others'. The control check after the solve tests them"
+        : "the others'. Check them for a wrong value (Quality Report ▸ GCP and pose tables)")
+  return { line, level: demOnly || checked ? 'info' : 'warn' }
 }

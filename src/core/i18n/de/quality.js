@@ -33,6 +33,8 @@ export default {
     focalUnfixed:
       'Diese Fotos legen die Brennweite nicht fest (± {pct, number} %), und die Höhen des Modells skalieren mit ihr. ' +
       'Kamerapositionen mit ihren Genauigkeiten, GCPs oder einige Schrägaufnahmen legen sie fest.',
+    correlations: 'Stark korrelierte Terme: {pairs}. Diese Fotos trennen jedes Paar nur schwach.',
+    correlationPair: '{a} ↔ {b} {r, number, ::.00}',
     focalSigmaNote:
       'Das ± der Brennweite ist, wie weit sich die Höhen allein durch sie verschieben können: etwa ± {pct, number} % ' +
       'des Abstands der Kameras zum Boden.',

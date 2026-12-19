@@ -143,3 +143,65 @@ fn the_implicit_solve_reports_the_direct_solves_sigma() {
         assert!((si - sd).abs() < 1e-3 * sd, "{what}: σ {si} vs direct {sd}");
     }
 }
+
+// The reported correlation of two lens terms is the one their solved values show: over
+// noise draws, the focal and k1 refined together correlate as reported, and a term not
+// refined has none.
+#[test]
+fn the_focal_k1_correlation_is_their_draws_correlation() {
+    for (prior, tilt, what) in [(Some(0.03), 0.0, "nadir, camera priors"), (None, 10.0, "tilted, no control")] {
+        let mut rng = Rng(5);
+        let runs: Vec<[f64; 3]> = (0..60).map(|_| {
+            let (cams, pts) = truth(tilt);
+            let (n_cam, n_pts) = (cams.len(), pts.len());
+            let (mut obs_idx, mut obs_px) = (Vec::new(), Vec::new());
+            for (ci, (r, t)) in cams.iter().enumerate() {
+                for (pi, x) in pts.iter().enumerate() {
+                    let p = mat3_vec(r, x);
+                    let c = [p[0] + t[0], p[1] + t[1], p[2] + t[2]];
+                    let (u, v) = (F * c[0] / c[2] + W / 2.0, F * c[1] / c[2] + H / 2.0);
+                    if u < 0.0 || u > W || v < 0.0 || v > H { continue; }
+                    obs_idx.extend_from_slice(&[ci as u32, pi as u32]);
+                    obs_px.extend_from_slice(&[(u + 0.5 * rng.gauss()) as f32, (v + 0.5 * rng.gauss()) as f32]);
+                }
+            }
+            let cam_flat: Vec<f32> = cams.iter().flat_map(|(r, t)| r.iter().flatten().chain(t.iter()).map(|&v| v as f32).collect::<Vec<_>>()).collect();
+            let k_flat: Vec<f32> = (0..n_cam).flat_map(|_| [F as f32, F as f32, (W / 2.0) as f32, (H / 2.0) as f32]).collect();
+            let pt_flat: Vec<f32> = pts.iter().flat_map(|x| x.map(|v| v as f32)).collect();
+            let obs_w = vec![4.0f32; obs_px.len()];
+            let mut prior_flat = Vec::new();
+            if let Some(sc) = prior {
+                for (ci, (r, t)) in cams.iter().enumerate() {
+                    let c = mat3_vec(&mat3_transpose(r), t);
+                    prior_flat.push(ci as f32);
+                    for k in 0..3 { prior_flat.push((-c[k] + sc * rng.gauss()) as f32); }
+                    let w = (1.0 / (sc * sc)) as f32;
+                    prior_flat.extend_from_slice(&[w, 0.0, 0.0, 0.0, w, 0.0, 0.0, 0.0, w]);
+                    prior_flat.extend(std::iter::repeat_n(0f32, 18));
+                }
+            }
+            let mut solver = vec![f32::NAN; 11];
+            solver[8] = 0.0;
+            solver[9] = 1.0;
+            let out = bundle_adjust(&cam_flat, &k_flat, &pt_flat, &obs_idx, &obs_px, &obs_w, &[], &[], &prior_flat, 50,
+                                    &vec![0i32; n_cam], 1 | 4, &solver, &[], &[]);
+            let ib = n_cam * 12 + n_pts * 3;
+            let at = ib + n_cam * 8 + 4 + BA_STATS_LEN;
+            assert_eq!(out[at], 1.0, "one lens group");
+            let corr = at + 1 + LENS_SIGMA_LEN;
+            // Pairs (0,1), (0,2), (0,3): fx–cx, fx–cy unsolved, fx–k1 the third.
+            assert!(out[corr].is_nan() && out[corr + 1].is_nan(), "{what}: cx, cy were not refined");
+            [out[ib] as f64, out[ib + 4] as f64, out[corr + 2] as f64]
+        }).collect();
+        let n = runs.len() as f64;
+        let mean = |k: usize| runs.iter().map(|r| r[k]).sum::<f64>() / n;
+        let (mf, mk) = (mean(0), mean(1));
+        let cov = runs.iter().map(|r| (r[0] - mf) * (r[1] - mk)).sum::<f64>();
+        let sf = runs.iter().map(|r| (r[0] - mf).powi(2)).sum::<f64>().sqrt();
+        let sk = runs.iter().map(|r| (r[1] - mk).powi(2)).sum::<f64>().sqrt();
+        let observed = cov / (sf * sk);
+        let reported = mean(2);
+        // 60 draws pin a correlation to about ±0.25 near 0, closer near ±1.
+        assert!((reported - observed).abs() < 0.25, "{what}: reported {reported:.3} vs observed {observed:.3}");
+    }
+}

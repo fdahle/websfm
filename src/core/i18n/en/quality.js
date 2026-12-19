@@ -42,6 +42,9 @@ export default {
     focalSigmaNote:
       'The focal’s ± is how far heights can move from it alone: about ± {pct, number} % of the distance from the ' +
       'cameras to the ground.',
+    // The correlations of the solved lens terms (bundle.rs ▸ lens σ).
+    correlations: 'Strongly correlated terms: {pairs}. Each pair is told apart only weakly by these photos.',
+    correlationPair: '{a} ↔ {b} {r, number, ::.00}',
     // The focal–height check of the run (core/sfm/focalHeight.js).
     focalHeight:
       'Survey-grade camera positions fix the cameras but not this focal length: they span {spread, number, ::.0} m ' +

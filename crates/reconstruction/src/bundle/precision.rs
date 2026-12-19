@@ -36,11 +36,17 @@ pub(crate) const PRECISION_OK: f64 = 0.0;
 // No datum: without camera positions, anchors or two fixed cameras the block's position,
 // rotation and scale are free, and a camera's precision depends on which datum is chosen.
 pub(crate) const PRECISION_NO_DATUM: f64 = 1.0;
-// The reduced system was solved implicitly (too large to store), or its factor does not
-// fit the memory.
-pub(crate) const PRECISION_TOO_LARGE: f64 = 2.0;
+// 2.0 is not given (it was "too large", now PRECISION_APPROX).
 // The reduced system at the solution is singular.
 pub(crate) const PRECISION_SINGULAR: f64 = 3.0;
+// The reduced system was solved implicitly (too large to store), or its factor does not fit
+// the memory: the control check only, each item's
+// covariance taken conditional on the rest of the block (a camera's from its own block of
+// S, a GCP point's from its own C), which is never larger than its marginal, so a test can
+// miss a borderline error but not fail a right value. σ0 and the weighted squares per
+// group are exact; the cameras', points' and groups' redundancies are not given (n_cam and
+// n_pts 0, redundancies NaN).
+pub(crate) const PRECISION_APPROX: f64 = 4.0;
 
 // A direction of a control item is tested when its observation keeps at least this share
 // of its variance there in the residual (an eigenvalue of Q_vv against Σ_eff): one the solve
@@ -143,11 +149,38 @@ fn point_parts(m: &Model, st: &State, dh: f64, cmat: &[M3], pi: usize) -> Option
     })
 }
 
+// What the covariances come from: the selected inverse of S, or (past the memory) S's own
+// diagonal blocks, for covariances conditional on the rest of the block (PRECISION_APPROX).
+enum Inverse<'a> { Selected(SelInv<'a>), Conditional(&'a BlockPattern, &'a [f64]) }
+
+impl Inverse<'_> {
+    // Block (a, b) of S⁻¹ (conditional: only a == b, and only a pose block, inverted).
+    fn block(&self, a: usize, b: usize, out: &mut [f64]) -> bool {
+        match self {
+            Inverse::Selected(z) => z.block(a, b, out),
+            Inverse::Conditional(pat, s) => {
+                if a != b || pat.dims[a] != 6 { return false; }
+                let base = pat.diag_at[a];
+                let m: [[f64; 6]; 6] = std::array::from_fn(|i| std::array::from_fn(|j| s[base + i * 6 + j]));
+                for c in 0..6 {
+                    let mut e = [0f64; 6];
+                    e[c] = 1.0;
+                    let Some(x) = solve6(&m, &e) else { return false };
+                    for r in 0..6 { out[r * 6 + c] = x[r]; }
+                }
+                true
+            }
+        }
+    }
+    fn approx(&self) -> bool { matches!(self, Inverse::Conditional(..)) }
+}
+
 // Σ_X = C⁻¹ + Σ_ab (E_a·C⁻¹)ᵀ·Z_ab·(E_b·C⁻¹), and with `cross` each block's Cov(θ_a, X) =
-// −Σ_b Z_ab·(E_b·C⁻¹), its rows at the block's `at`.
-fn point_cov(z: &SelInv, pp: &PointParts, mut cross: Option<&mut Vec<[f64; 3]>>) -> M3 {
+// −Σ_b Z_ab·(E_b·C⁻¹), its rows at the block's `at`. Conditional: C⁻¹ alone.
+fn point_cov(z: &Inverse, pp: &PointParts, mut cross: Option<&mut Vec<[f64; 3]>>) -> M3 {
     let mut sig = pp.cinv;
     if let Some(c) = cross.as_deref_mut() { c.clear(); c.resize(pp.y.len(), [0.0; 3]); }
+    if z.approx() { return sig; }
     let mut zb = [0f64; BLK_MAX * BLK_MAX];
     for &(a, da, at_a) in &pp.blocks {
         for &(b, db, at_b) in &pp.blocks {
@@ -166,28 +199,36 @@ fn point_cov(z: &SelInv, pp: &PointParts, mut cross: Option<&mut Vec<[f64; 3]>>)
 }
 
 /// The section (see PRECISION_*) at the solution `st`: `s` the reduced matrix there
-/// (undamped, its lower triangle at least), `cmat` the points' C (with their anchors), `dh`
-/// the loss threshold of that pass, `up` a unit vertical in solver axes for the points'
-/// vertical variance, `memory` the bytes a factor of `s` may take when the solve had none.
+/// (undamped, its lower triangle at least; in the implicit solve its diagonal blocks only),
+/// `cmat` the points' C (with their anchors), `dh` the loss threshold of that pass, `up` a
+/// unit vertical in solver axes for the points' vertical variance, `memory` the bytes a
+/// factor of `s` may take when the solve had none. Past that, or implicit: PRECISION_APPROX.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn precision(m: &Model, plan: &Plan, st: &State, s: &[f64], cmat: &[M3], dh: f64, up: Option<V3>, memory: u64) -> Vec<f64> {
     let (p, l) = (m.p, m.l);
     let n_fixed = p.n_pb - l.n_free;
     if p.camera_priors.is_empty() && p.anchors.is_empty() && n_fixed < 2 { return precision_failed(PRECISION_NO_DATUM); }
-    if plan.implicit { return precision_failed(PRECISION_TOO_LARGE); }
     let own;
-    let sym = match plan.direct.as_ref() {
-        Some(sym) => sym,
-        None => {
-            let max_blocks = (memory / (8 * 36)).min(usize::MAX as u64) as usize;
-            match Symbolic::new(&plan.pattern, max_blocks) {
-                Some(sym) if sym.factor_bytes() as u64 <= memory => { own = sym; &own }
-                _ => return precision_failed(PRECISION_TOO_LARGE),
+    let sym = if plan.implicit { None } else {
+        match plan.direct.as_ref() {
+            Some(sym) => Some(sym),
+            None => {
+                let max_blocks = (memory / (8 * 36)).min(usize::MAX as u64) as usize;
+                match Symbolic::new(&plan.pattern, max_blocks) {
+                    Some(sym) if sym.factor_bytes() as u64 <= memory => { own = sym; Some(&own) }
+                    _ => None,
+                }
             }
         }
     };
-    let Some(f) = sym.factor(&plan.pattern, s) else { return precision_failed(PRECISION_SINGULAR) };
-    let z = f.selected_inverse();
+    let z = match sym {
+        Some(sym) => match sym.factor(&plan.pattern, s) {
+            Some(f) => Inverse::Selected(f.selected_inverse()),
+            None => return precision_failed(PRECISION_SINGULAR),
+        },
+        None => Inverse::Conditional(&plan.pattern, s),
+    };
+    let approx = z.approx();
     let (n_free, slot, pb) = (l.n_free, &l.slot, &p.pb);
     let mut g = [[0f64; 3]; PRECISION_GROUPS]; // (Σ v·P·v, redundancy, count)
     const TIES: usize = 0; const MARKS: usize = 1; const GCPS: usize = 2; const DEM: usize = 3; const POS: usize = 4; const ORI: usize = 5;
@@ -231,7 +272,7 @@ pub(crate) fn precision(m: &Model, plan: &Plan, st: &State, s: &[f64], cmat: &[M
         Some((zz, centre, rot))
     };
     let mut cams_out = Vec::with_capacity(p.n_cam * PRECISION_CAM);
-    for c in 0..p.n_cam {
+    for c in 0..if approx { 0 } else { p.n_cam } {
         match pose_cov(pb[c]) {
             None => cams_out.extend_from_slice(&[f64::NAN; PRECISION_CAM]),
             Some((_, centre, rot)) => {
@@ -247,7 +288,7 @@ pub(crate) fn precision(m: &Model, plan: &Plan, st: &State, s: &[f64], cmat: &[M
     }
 
     // ── Points: trace and vertical variance of each.
-    let pts_cov = map_indexed(p.n_pts, |pi| -> [f64; 2] {
+    let pts_cov = map_indexed(if approx { 0 } else { p.n_pts }, |pi| -> [f64; 2] {
         let Some(pp) = point_parts(m, st, dh, cmat, pi) else { return [f64::NAN; 2] };
         let sig = point_cov(&z, &pp, None);
         [sig[0][0] + sig[1][1] + sig[2][2], up.map_or(f64::NAN, |u| quad(&u, &sig))]
@@ -260,7 +301,7 @@ pub(crate) fn precision(m: &Model, plan: &Plan, st: &State, s: &[f64], cmat: &[M
         let Some(pp) = point_parts(m, st, dh, cmat, pi) else { return (None, 0.0) };
         let mut cross = Vec::new();
         let sig = point_cov(&z, &pp, Some(&mut cross));
-        if !gcp_point[pi] { return (Some(sig), 0.0); }
+        if !gcp_point[pi] || approx { return (Some(sig), 0.0); }
         // Each mark: Σ_l̂ = J·Cov(pose, lens, X)·Jᵀ (2×2), r = 2 − tr(W·Σ_l̂).
         let mut r_marks = 0.0;
         let mut zb = [0f64; BLK_MAX * BLK_MAX];
@@ -322,7 +363,7 @@ pub(crate) fn precision(m: &Model, plan: &Plan, st: &State, s: &[f64], cmat: &[M
         if let Some(sig) = cov_of_point(pi) {
             let r = rank as f64 - w * trace_mul(&prec, &sig);
             g[k][1] += r;
-            row[3] = r;
+            row[3] = if approx { f64::NAN } else { r };
             if rank == 3 {
                 if let Some((t, dof, d)) = inv3(&prec).and_then(|sll| loo_test(&v, &sll, w, &sig)) {
                     row[1] = t; row[2] = dof as f64; row[4..7].copy_from_slice(&d);
@@ -362,7 +403,7 @@ pub(crate) fn precision(m: &Model, plan: &Plan, st: &State, s: &[f64], cmat: &[M
         if let Some((_, centre, rot)) = pose_cov(b) {
             let r = 3.0 - w * trace_mul(&wmat, &centre);
             g[POS][1] += r;
-            row[3] = r;
+            row[3] = if approx { f64::NAN } else { r };
             if let Some((t, dof, d)) = inv3(&wmat).and_then(|sll| loo_test(&v, &sll, w, &centre)) {
                 row[1] = t; row[2] = dof as f64; row[4..7].copy_from_slice(&d);
             }
@@ -380,15 +421,17 @@ pub(crate) fn precision(m: &Model, plan: &Plan, st: &State, s: &[f64], cmat: &[M
     let unknowns = 6 * n_free + 3 * p.n_pts + lens_live;
     let redundancy = rows as f64 - unknowns as f64;
     g[TIES][1] = redundancy - (1..PRECISION_GROUPS).map(|k| g[k][1]).sum::<f64>();
+    // Conditional covariances overstate each item's redundancy: none is given.
+    if approx { for x in g.iter_mut() { x[1] = f64::NAN; } }
     let total: f64 = g.iter().map(|x| x[0]).sum();
     let s0 = if redundancy > 0.0 { total / redundancy } else { f64::NAN };
 
     let mut out = Vec::with_capacity(PRECISION_HEAD + 4 + cams_out.len() + pts_cov.len() * PRECISION_PT + anchors_out.len() + priors_out.len());
-    out.extend_from_slice(&[PRECISION_OK, s0, redundancy]);
+    out.extend_from_slice(&[if approx { PRECISION_APPROX } else { PRECISION_OK }, s0, redundancy]);
     for x in &g { out.extend_from_slice(x); }
-    out.push(p.n_cam as f64);
+    out.push((cams_out.len() / PRECISION_CAM) as f64);
     out.extend_from_slice(&cams_out);
-    out.push(p.n_pts as f64);
+    out.push(pts_cov.len() as f64);
     for x in &pts_cov { out.extend_from_slice(x); }
     out.push(p.anchors.len() as f64);
     out.extend_from_slice(&anchors_out);

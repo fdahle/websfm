@@ -314,16 +314,20 @@ export function calibrationSnapshot({ resolve, images = [], source = 'run' }) {
 }
 
 /**
- * The calibration with each sensor group's solved focal σ (`focalSigmaPx`, pixels) from
- * the run that solved it (`summary.intrinsics[].fxSigma`, bundle.rs ▸ lens σ). Groups the
- * run has no σ for are left as they are. Mutates and returns `calibration`.
+ * The calibration with each sensor group's solved focal σ (`focalSigmaPx`, pixels) and the
+ * correlations of its solved lens terms (`lensCorrelations`, [[a, b, r], …]) from the run
+ * that solved it (`summary.intrinsics[]`, bundle.rs ▸ lens σ). Groups the run has no σ for
+ * are left as they are. Mutates and returns `calibration`.
  */
 export function withFocalSigma(calibration, summary) {
   const bySensor = new Map(
-    (summary?.intrinsics ?? []).filter((r) => r.sensorId != null && r.fxSigma > 0).map((r) => [r.sensorId, r.fxSigma]),
+    (summary?.intrinsics ?? []).filter((r) => r.sensorId != null && r.fxSigma > 0).map((r) => [r.sensorId, r]),
   )
   for (const g of calibration?.groups ?? []) {
-    if (g.sensorId != null && bySensor.has(g.sensorId)) g.focalSigmaPx = bySensor.get(g.sensorId)
+    const r = g.sensorId != null ? bySensor.get(g.sensorId) : null
+    if (!r) continue
+    g.focalSigmaPx = r.fxSigma
+    if (r.lensCorrelations?.length) g.lensCorrelations = r.lensCorrelations.map((c) => [...c])
   }
   return calibration
 }

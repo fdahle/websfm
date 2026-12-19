@@ -131,6 +131,8 @@ export default {
   precisionNone:
     'Keine Präzision für diesen Lauf: {why, select, tooLarge {das Modell ist zu groß, um es im Speicherbudget zu invertieren} singular {die gehaltene Ausgleichung ist nicht bestimmt, ein schwaches Netz} other {nichts legt Lage, Drehung und Maßstab fest}}.',
   noControl: 'Keine Kamerapositionen oder GCPs haben die Ausgleichung gehalten.',
+  precisionApprox:
+    'Dieses Modell ist zu groß, um es im Speicherbudget zu invertieren: Die σ seiner Kameras und Verknüpfungspunkte fehlen, und jede Kameraposition und jeder GCP wird gegen den Rest des Blocks geprüft, so wie er ist. Dieser Test kann einen knappen Fehler übersehen, verwirft aber keinen richtigen Wert.',
   precisionNote:
     'Die Präzision der letzten Ausgleichung, gehalten von {stage, select, gcps {GCPs} dem {dem Referenz-DEM} other {Kamerapositionen}}, skaliert mit ihrem σ0. σ0 je Art vergleicht die Residuen dieser Art mit ihrer angegebenen Genauigkeit: deutlich über 1 ist sie ungenauer als angegeben. Jede Kameraposition und jeder GCP wird dagegen geprüft, wo der Rest der Ausgleichung sie hinlegt (Δ, in Metern); über 1 weicht sie mehr ab, als ihre Genauigkeit erlaubt. Verworfene Kamerapositionen werden weggelassen und das Modell neu ausgeglichen; GCPs bleiben, prüfen Sie ihre Koordinaten und Markierungen.',
   noDem: 'Erstellen Sie zuerst ein DEM.',

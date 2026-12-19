@@ -25,6 +25,9 @@ too small for them all, which is taken out first, so only those that stand out f
 Failing camera positions are left out and the solve is run again. Failing GCPs are
 named and kept; check their coordinates and marks. A position or GCP that only one
 photo sees is checked only across its ray, and one nothing else checks is not tested.
+On a model too large to invert, the σ are not given and each item is tested against the
+rest of the block held as it is: a test that can miss a borderline error but does not
+fail a right value.
 
 The precision says how well the photos and the control fit together, not how accurate
 the result is: a shared error (a datum, an antenna offset, the focal length over a flat

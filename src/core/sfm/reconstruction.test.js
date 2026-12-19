@@ -757,6 +757,18 @@ describe('bundleAdjust', () => {
     expect(sig[0]).toEqual(sig[1]) // one sensor, one σ
     expect(sig[2]).toEqual(sig[3])
     expect(sig[0].fx).not.toBe(sig[2].fx)
+    // One solved term has no pair to correlate with; two have one, in the crate's order.
+    expect(sig[0].correlations).toEqual([])
+    const both = await bundleAdjust(cameras, intrinsics, points3d, observations, {
+      ...opts,
+      refineIntrinsics: 'f,k1',
+      lensSigma: true,
+    })
+    const pairs = both.lensSigma[0].correlations
+    expect(pairs.map(([a, b]) => `${a}-${b}`)).toEqual(['fx-k1'])
+    expect(Math.abs(pairs[0][2])).toBeGreaterThan(0)
+    expect(Math.abs(pairs[0][2])).toBeLessThanOrEqual(1)
+    expect(both.lensSigma[0].k1).toBeGreaterThan(0)
   })
 
   it('reports the precision and tests the control without changing the solve', async () => {
@@ -822,6 +834,19 @@ describe('bundleAdjust', () => {
     const groups = Object.values(p.groups)
     expect(groups.reduce((a, g) => a + g.r, 0)).toBeCloseTo(p.redundancy, 6)
     expect(p.groups.positions.n).toBe(6)
+    // Past the memory budget (the implicit solve): σ0 and the tests only, the same position found.
+    const big = await bundleAdjust(cameras, intrinsics, points3d, observations, {
+      ...opts,
+      solver: { pcgMinN: 0, direct: 'implicit', functionTolerance: 1e-12 },
+      precision: true,
+      precisionUp: [0, -1, 0],
+    })
+    const q = big.precision
+    expect(q.status).toBe('approximate')
+    expect(q.cameras).toHaveLength(0)
+    expect(q.points).toHaveLength(0)
+    expect(q.sigma0Sq).toBeCloseTo(p.sigma0Sq, 2)
+    expect(q.priors.reduce((a, b) => (b.T > a.T ? b : a)).index).toBe(4)
   })
 
   it('numbers the lens groups as the crate does', () => {

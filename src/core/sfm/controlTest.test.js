@@ -150,6 +150,51 @@ describe('precisionSummary', () => {
   })
 })
 
+describe('a model too large to invert', () => {
+  // bundle/precision.rs PRECISION_APPROX: σ0 and the tests, no camera or point σ, no
+  // redundancies.
+  const uuids = Array.from({ length: 12 }, (_, i) => `c${i}`)
+  const approx = () => {
+    const p = section({ nCam: 0, priors: uuids.map((_, i) => item(i, i === 4 ? 300 : 1 + (i % 4) * 0.5)) })
+    for (const g of Object.values(p.groups)) g.r = NaN
+    return { ...p, status: 'approximate', priors: p.priors.map((q) => ({ ...q, r: NaN })) }
+  }
+
+  it('still judges the control, and gives σ0 but no camera or tie point σ', () => {
+    const rec = { stage: 'positions', precision: approx(), uuids, fit: { scale: 1, R: I }, nTies: 0 }
+    const v = controlVerdicts(rec)
+    expect(v.positions.excluded.map((q) => q.uuid)).toEqual(['c4'])
+    const s = precisionSummary(rec, v)
+    expect(s.status).toBe('approximate')
+    expect(s.sigma0).toBeCloseTo(1, 12)
+    expect(s.cameras).toEqual([])
+    expect(s.cameraStats).toBeNull()
+    expect(s.ties.n).toBe(0)
+    expect(s.groups.ties.sigma0).toBeNull()
+    expect(s.positions.find((q) => q.uuid === 'c4').verdict).toBe('fail')
+    expect(s.positions[0].r).toBeNull()
+  })
+
+  it('leaves the failing position out and says the check was approximate', async () => {
+    let rec = { stage: 'dem', precision: approx(), uuids, fit: { scale: 1, R: I }, nTies: 0 }
+    const lines = []
+    const left = []
+    await runControlCheck({
+      session: { lastPrecision: () => rec, excludePositions: (u) => left.push(...u) },
+      rerun: async () => {
+        const p = approx()
+        p.priors[4].T = 1
+        rec = { ...rec, precision: p }
+      },
+      cfg: {},
+      log: (line, level) => lines.push([level, line]),
+      nameOfCam: (u) => u,
+    })
+    expect(left).toEqual(['c4'])
+    expect(lines.some(([l, t]) => l === 'info' && t.includes('too large to invert'))).toBe(true)
+  })
+})
+
 describe('runControlCheck', () => {
   const uuids = Array.from({ length: 12 }, (_, i) => `c${i}`)
   const record = (bad) => ({

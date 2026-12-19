@@ -748,7 +748,11 @@ over the redundancy: two per tie or mark observation, one per direction an ancho
 its orientation), less the unknowns (six per free camera, three
 per point, the free lens terms). The seven gauge freedoms of a solve without control are
 not subtracted, which lowers σ0 by a negligible share on any real block
-(`bundle/sigma.rs`). So each σ is marginal over every pose and point. Without control S is singular
+(`bundle/sigma.rs`). So each σ is marginal over every pose and point. Each solve S·x = eᵢ gives
+the whole column i of S⁻¹, so the same solves give the correlations of a group's terms,
+rᵢⱼ = (S⁻¹)ᵢⱼ / √((S⁻¹)ᵢᵢ(S⁻¹)ⱼⱼ) (mean of the two columns' entries; `LENS_CORR_LEN` per group
+after the σ). Quality Report ▸ Calibration names the pairs with |r| ≥ 0.8; a unit test checks
+the focal–k1 correlation against that of the solved values over 60 noise draws. Without control S is singular
 along the seven similarity directions, which move no lens term; the solve holds one camera
 and the scale along one baseline, which leaves the lens marginals as they are. Unit tests
 check the σ against the spread of the solved focal over 40 noise draws, and against a
@@ -1733,10 +1737,20 @@ and `core/sfm/controlTest.js` reads it.
   and that stage is solved again, up to `controlCheckRounds` times. They stay out of the
   post-hoc pose fit (§6.3) and Optimize cameras (`summary.positionsLeftOut`). GCPs are
   only named.
+- **Past the memory** (the implicit solve, or a factor of S over the budget; status
+  `approximate`): no inverse, so σ0 (exact: it needs none) and the control check alone.
+  Each item's covariance is taken conditional on the rest of the block: a camera's pose
+  from its own diagonal block of S inverted, a GCP point's from its own C⁻¹. These are
+  never larger than the marginals, so Σ_l̂ is underestimated, s and Q_vv are
+  overestimated, and T is at most the full one's: the check can miss a borderline error
+  but does not fail a right value. Redundancies, group components and the cameras' and
+  points' σ are not given.
 - **Checked on synthetic blocks** (`bundle/tests/precision_tests.rs`): camera and point
   σ match their spread over repeated noise draws to within ±15 %. The sparse direct and
   dense paths agree. σ̂0² per group is 1 ± 0.1 for correctly weighted groups. A camera
   position 12 σ off and a GCP 10 σ off vertically fail and are located, the rest pass.
+  On the implicit path every item's T is at most the full one's (the 12 σ position 94.1
+  against 94.6), and the wrong position is still found.
 
 ---
 

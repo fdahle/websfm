@@ -33,6 +33,9 @@ const hold = computed(() => recon.summary?.demHold ?? null)
 // The a posteriori precision and control check of the last held solve
 // (core/sfm/controlTest.js precisionSummary), when the run was held by control.
 const precision = computed(() => recon.summary?.precision ?? null)
+// The precision carries the control check: in full, or approximate for a model too large
+// to invert (σ0 and the tests only).
+const tested = computed(() => ['ok', 'approximate'].includes(precision.value?.status))
 const TABS = computed(() => [
   'gcps',
   'poses',
@@ -485,7 +488,7 @@ const fmtDeg = (v) => (v == null ? '—' : sig(v, 2))
 const fmtF = (v) => (v == null ? '—' : fix(v, 2))
 const precisionTiles = computed(() => {
   const p = precision.value
-  if (p?.status !== 'ok') return []
+  if (!tested.value) return []
   const cs = p.cameraStats
   const tested = [...p.positions, ...p.gcps]
   const failing = tested.filter((q) => q.verdict === 'fail').length
@@ -550,7 +553,7 @@ const groupColumns = [
 ]
 const controlRows = computed(() => {
   const p = precision.value
-  if (p?.status !== 'ok') return []
+  if (!tested.value) return []
   const row = (q, kind, i) => ({
     id: `${kind}:${q.uuid ?? q.name ?? i}`,
     name: kind === 'position' ? imageNameByUuid(q.uuid) : (q.name ?? '—'),
@@ -681,12 +684,13 @@ const demColumns = [
 
   <!-- Precision and control check -->
   <template v-else-if="tab === 'precision' && precision">
-    <div v-if="precision.status !== 'ok'" class="eval-loading">
+    <div v-if="!tested" class="eval-loading">
       {{ t('evalAccuracy.precisionNone', { why: precision.status === 'too-large' ? 'tooLarge' : precision.status }) }}
     </div>
     <template v-else>
+      <div v-if="precision.status === 'approximate'" class="warn-box">{{ t('evalAccuracy.precisionApprox') }}</div>
       <StatTiles :tiles="precisionTiles" />
-      <DataTable :columns="groupColumns" :rows="groupRows" />
+      <DataTable v-if="precision.status === 'ok'" :columns="groupColumns" :rows="groupRows" />
       <DataTable
         :columns="controlColumns"
         :rows="controlRows"

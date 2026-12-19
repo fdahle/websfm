@@ -126,7 +126,12 @@ impl Solved {
         let b = PRECISION_HEAD + 2 + self.n_cam * PRECISION_CAM + i * PRECISION_PT;
         &self.prec[b..b + PRECISION_PT]
     }
-    fn anchors_at(&self) -> usize { PRECISION_HEAD + 2 + self.n_cam * PRECISION_CAM + self.n_pts * PRECISION_PT }
+    // By the section's own counts (0 cameras and points when approximate).
+    fn anchors_at(&self) -> usize {
+        let n_cam = self.prec[PRECISION_HEAD] as usize;
+        let at_pts = PRECISION_HEAD + 1 + n_cam * PRECISION_CAM;
+        at_pts + 1 + self.prec[at_pts] as usize * PRECISION_PT
+    }
     fn anchor(&self, i: usize) -> &[f64] { let b = self.anchors_at() + 1 + i * PRECISION_CONTROL; &self.prec[b..b + PRECISION_CONTROL] }
     fn prior(&self, i: usize) -> &[f64] {
         let n_anchor = self.prec[self.anchors_at()] as usize;
@@ -193,9 +198,44 @@ fn the_sparse_direct_solve_reports_the_dense_solves_precision() {
         if a.is_nan() { assert!(b.is_nan()); continue; }
         assert!((a - b).abs() <= 1e-5 * a.abs() + 1e-9, "{a} vs {b}");
     }
-    // The implicit solve stores no S: no precision, said so.
-    let implicit = solve(&mut Rng(9), &Setup { solver_slots: vec![(0, 0.0), (6, 2.0)], ..Setup::default() });
-    assert_eq!(implicit.status(), PRECISION_TOO_LARGE);
+}
+
+// The implicit solve (past the memory budget) stores no S: it says so, gives the exact σ0
+// and the control check from conditional covariances. Those are never larger than the
+// marginals, so each item's statistic is at most the full one's: a wrong camera position
+// still fails and is found, a right one never fails where the full check passes it.
+#[test]
+fn past_the_memory_the_control_check_is_conservative_and_still_finds_a_blunder() {
+    let blunder = [0.0, 0.6, 0.0];
+    let gcps = vec![0, 13, 140, 153, 266, 279, 70, 210];
+    let setup = |slots: Vec<(usize, f32)>| Setup {
+        prior_blunder: Some((9, blunder)),
+        gcps: gcps.clone(),
+        gcp_blunder: Some((140, [0.0, 0.0, 0.2])),
+        solver_slots: slots,
+        ..Setup::default()
+    };
+    let full = solve(&mut Rng(31), &setup(vec![(0, 0.0), (4, 1e-12), (6, 1.0)]));
+    let approx = solve(&mut Rng(31), &setup(vec![(0, 0.0), (4, 1e-12), (6, 2.0)]));
+    assert_eq!(full.status(), PRECISION_OK);
+    assert_eq!(approx.status(), PRECISION_APPROX);
+    assert_eq!(approx.prec[PRECISION_HEAD], 0.0, "no camera σ");
+    assert!((approx.s0() - full.s0()).abs() < 1e-3 * full.s0(), "σ0² {} vs {}", approx.s0(), full.s0());
+    assert!(approx.group(0)[1].is_nan(), "no redundancy per group");
+    for c in 0..24 {
+        let (a, f) = (approx.prior(c), full.prior(c));
+        assert_eq!(a[0], c as f64);
+        assert!(a[3].is_nan(), "no redundancy per item");
+        assert!(a[1] <= f[1] * 1.001 + 1e-9, "position {c}: approximate T {} above the full {}", a[1], f[1]);
+        if c != 9 { assert!(a[1] < 16.3, "position {c}: T {}", a[1]); }
+    }
+    let bad = approx.prior(9);
+    assert!(bad[1] > 16.3, "the wrong position: T {}", bad[1]);
+    for k in 0..3 { assert!((bad[4 + k] + blunder[k]).abs() < 0.3, "offset {:?}", &bad[4..7]); }
+    for i in 0..gcps.len() {
+        let (a, f) = (approx.anchor(i), full.anchor(i));
+        assert!(a[1].is_nan() || a[1] <= f[1] * 1.001 + 1e-9, "GCP {}: approximate T {} above the full {}", gcps[i], a[1], f[1]);
+    }
 }
 
 // Asking for the precision changes nothing in the solve.

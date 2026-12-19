@@ -44,6 +44,9 @@ export function chi2Critical(dof, alpha) {
   }
   return (lo + hi) / 2
 }
+// The statuses whose control items carry a test: the full precision, and the approximate one
+// of a model too large to invert (bundle/precision.rs PRECISION_APPROX).
+const TESTED = new Set(['ok', 'approximate'])
 const CHI2_MEDIAN = [NaN, chi2Critical(1, 0.5), chi2Critical(2, 0.5), chi2Critical(3, 0.5)]
 
 // The group scale s² ≥ 1: the median of T / median χ²(dof) over the checked items, when at
@@ -67,7 +70,7 @@ export function groupScale(items, minItems) {
 export function controlVerdicts(rec, { alpha = 0.001, minItems = 5, maxExcludedShare = 0.1 } = {}) {
   const p = rec?.precision
   const empty = { checked: 0, scale: 1, failing: [] }
-  if (!p || p.status !== 'ok') return { positions: { ...empty, excluded: [], systematic: false }, gcps: empty }
+  if (!p || !TESTED.has(p.status)) return { positions: { ...empty, excluded: [], systematic: false }, gcps: empty }
   const crit = [NaN, chi2Critical(1, alpha), chi2Critical(2, alpha), chi2Critical(3, alpha)]
   const judge = (items) => {
     const checked = items.filter((q) => q.dof > 0 && Number.isFinite(q.T))
@@ -129,7 +132,7 @@ const DEG = 180 / Math.PI
 export function precisionSummary(rec, verdicts, { metresPerUnit = 1, excluded = [], alpha = 0.001 } = {}) {
   const p = rec?.precision
   if (!p) return null
-  if (p.status !== 'ok') return { stage: rec.stage, status: p.status }
+  if (!TESTED.has(p.status)) return { stage: rec.stage, status: p.status }
   const s0 = p.sigma0Sq > 0 ? p.sigma0Sq : 1
   const m = metresPerUnit || 1
   const fit = rec.fit
@@ -193,7 +196,7 @@ export function precisionSummary(rec, verdicts, { metresPerUnit = 1, excluded = 
   const demCount = rec.demCount ?? 0
   return {
     stage: rec.stage,
-    status: 'ok',
+    status: p.status,
     sigma0: Math.sqrt(s0),
     redundancy: p.redundancy,
     groups,
@@ -266,7 +269,7 @@ export async function runControlCheck({ session, rerun, cfg, log, nameOfCam, met
   if (!rec) return null
   let verdicts = controlVerdicts(rec, opts)
   const excluded = []
-  for (let round = 0; round < rounds && rec.precision.status === 'ok'; round++) {
+  for (let round = 0; round < rounds && TESTED.has(rec.precision.status); round++) {
     const out = verdicts.positions.excluded
     if (!out.length) break
     for (const q of out) excluded.push(excludedRecord(q, rec.fit, metresPerUnit))
@@ -340,6 +343,15 @@ export async function runControlCheck({ session, rerun, cfg, log, nameOfCam, met
             `${summary.ties.n.toLocaleString('en')})`
           : '') +
         (groups.length ? `; σ0 by kind: ${groups.join(', ')}` : ''),
+      'info',
+      'Sparse',
+    )
+  } else if (summary?.status === 'approximate') {
+    log(
+      `A posteriori precision of the held solve: σ0 ${summary.sigma0.toFixed(2)} (redundancy ` +
+        `${Math.round(summary.redundancy).toLocaleString('en')}). The model is too large to invert in the memory ` +
+        "budget, so the cameras' and tie points' σ are not given, and the control check reads each item against the " +
+        'rest of the block held as it is: it may miss a borderline error, but does not fail a right value',
       'info',
       'Sparse',
     )

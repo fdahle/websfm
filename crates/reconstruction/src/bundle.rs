@@ -496,9 +496,11 @@ fn bundle_adjust_impl(
     let camera_prior_rms_after = problem.camera_prior_rms(&st.cams);
     // The precision first: it reads S, which the lens σ then take (and change).
     let prec = if !solver.precision { Vec::new() } else {
-        match (last_s.as_ref(), last_cmat.as_ref()) {
+        // The implicit solve keeps S's diagonal blocks only (its preconditioner).
+        let s = last_s.as_ref().or(last_implicit.as_ref().map(|(_, pre, _)| pre));
+        match (s, last_cmat.as_ref()) {
             (Some(s), Some((cmat, dh))) => precision(&m, &plan, &st, s, cmat, *dh, solver.up, solver.memory),
-            _ => precision_failed(if plan.implicit { PRECISION_TOO_LARGE } else { PRECISION_SINGULAR }),
+            _ => precision_failed(PRECISION_SINGULAR),
         }
     };
     let cov_state = if !want_lens { None } else if let Some(s) = last_s.take() { Some((s, None)) }
@@ -537,7 +539,7 @@ fn bundle_adjust_impl(
     }
     if solver.covariance {
         // An empty section (no lens refined, or no accepted step) is [0].
-        out.push((sigmas.len() / LENS_SIGMA_LEN) as f64);
+        out.push((sigmas.len() / (LENS_SIGMA_LEN + LENS_CORR_LEN)) as f64);
         out.extend_from_slice(&sigmas);
     }
     out.extend_from_slice(&prec);
