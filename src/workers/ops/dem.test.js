@@ -86,7 +86,7 @@ describe('a DEM in blocks on several workers', () => {
     expect(split.mask).toEqual(one.mask)
     expect(split.support).toEqual(one.support)
     expect(new Uint8Array(await split.cog.arrayBuffer())).toEqual(new Uint8Array(await one.cog.arrayBuffer()))
-  })
+  }, 90_000) // ~14 s alone; past 30 s beside the full suite on every core
 
   it('stays on one worker when its points are not in shared memory', async () => {
     const ops = workerOps()
