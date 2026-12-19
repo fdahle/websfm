@@ -490,9 +490,9 @@ const precisionTiles = computed(() => {
   const p = precision.value
   if (!tested.value) return []
   const cs = p.cameraStats
-  const tested = [...p.positions, ...p.gcps]
-  const failing = tested.filter((q) => q.verdict === 'fail').length
-  const excluded = tested.filter((q) => q.verdict === 'excluded').length
+  const items = [...p.positions, ...p.gcps]
+  const failing = items.filter((q) => q.verdict === 'fail').length
+  const excluded = items.filter((q) => q.verdict === 'excluded').length
   return [
     {
       label: t('evalAccuracy.tile.sigma0'),
@@ -533,7 +533,7 @@ const precisionTiles = computed(() => {
       label: t('evalAccuracy.tile.controlCheck'),
       value: pair(failing, excluded),
       tone: failing ? 'warn' : excluded ? 'warn' : 'ok',
-      hint: t('evalAccuracy.tile.controlCheckHint', { n: tested.filter((q) => q.verdict !== 'unchecked').length }),
+      hint: t('evalAccuracy.tile.controlCheckHint', { n: items.filter((q) => q.verdict !== 'unchecked').length }),
     },
   ]
 })
