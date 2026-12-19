@@ -152,9 +152,9 @@ Booleans go in a config file: on the command line `--gpu false` is the string "f
   `run texture` and `run decimate` take (**help run depth** in the console lists
   them; a blank field of the dialog is `"auto"` or `null`), and the run's log starts with
   the console line it ran. A key that is no setting but an internal tuning value
-  (`recon`: `secondaryMinImages`, `baSolver: { "direct": true }`; `depth`: `coarseLong` …;
-  `dense`: `consistencyPx` …; `mesh`: `holeAreaRatio` …) is set as Debug ▸ Flags sets `sfm.…`,
-  `depth.…`, `fuse.…` or `mesh.…` for that stage only (`dem`, `ortho`, `texture` and
+  (`match`: `bridgeVerifier` …; `recon`: `secondaryMinImages`, `baSolver: { "direct": true }`;
+  `depth`: `coarseLong` …; `dense`: `consistencyPx` …; `mesh`: `holeAreaRatio` …) is set as
+  Debug ▸ Flags sets `match.…`, `sfm.…`, `depth.…`, `fuse.…` or `mesh.…` for that stage only (`dem`, `ortho`, `texture` and
   `decimate` have no flags), and logged as a
   changed flag; a key that is neither fails the stage. `memBudgetBytes` and `useGpu` in
   these stages are Settings ▸ Compute for that stage (the memory limit, the GPU), as the app

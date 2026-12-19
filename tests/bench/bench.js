@@ -2763,15 +2763,27 @@ window.bench = {
   // `run match overwrite=true` with the config's settings, through the operation
   // registry, as `detect`. Pairing is the config's `strategy`, else the app's Auto (as the
   // dialog opens on: Preselect with camera positions …); a suite that compares runs pins it.
+  // Keys `run match` does not take are `match.…` flags for this stage (setFlags:
+  // `bridgeVerifier`, `bridgeRatioThreshold` …).
   async match({ preset = null, fresh = false, ...overrides } = {}) {
     if (fresh) matches.clear({ purge: true })
-    const settings = { overwrite: true, ...(preset ? { preset } : {}), ...overrides }
+    const matchKeys = workflowSettingKeys('match-features')
+    const input = {},
+      flags = {}
+    for (const [k, v] of Object.entries(overrides)) (matchKeys.has(k) ? input : flags)[k] = v
+    const settings = { overwrite: true, ...(preset ? { preset } : {}), ...input }
     if (settings.matcher === 'lightglue') {
       await provideModels([lightGlueModelIdFor(images.images.find((i) => i.kpStatus === 'done')?.detector)])
     }
     if (settings.matcher === 'flexglue') await provideModels(flexGlueModelIds(settings.fgDepth ?? 'full'))
     const t0 = performance.now()
-    const run = await runOperation('run_match', settings)
+    const restoreFlags = setFlags('match', flags)
+    let run
+    try {
+      run = await runOperation('run_match', settings)
+    } finally {
+      restoreFlags()
+    }
     let accepted = 0,
       inliers = 0
     // Per pair "status:nMatches:weak", keyed by image NAMES (uuids differ between runs),
@@ -2843,7 +2855,7 @@ window.bench = {
       }
     }
     return {
-      settings,
+      settings: { ...settings, ...flags },
       console: run.console,
       seconds: (performance.now() - t0) / 1000,
       pairs: matches.matchStore.size,
