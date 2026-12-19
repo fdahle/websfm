@@ -3,6 +3,8 @@
 export default {
   title: 'Clip to Polygon',
   noProduct: 'Build a DEM or orthophoto first.',
+  noOverlap:
+    'The polygon does not overlap the raster: check that it is in the raster’s CRS, or say which CRS it is in.',
   product: 'Product',
   dem: 'DEM',
   ortho: 'Orthophoto',

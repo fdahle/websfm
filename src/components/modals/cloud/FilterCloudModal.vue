@@ -70,15 +70,17 @@ const { baseId, activePreset, selectPreset } = usePresetSettings({
   ownedKeys: Object.keys(FILTER_CLOUD_DEFAULTS),
 })
 
-// 0 ⇒ auto. Voxel auto uses the dense merge cell when we know it; the core module
-// falls back to its own estimate otherwise.
-const voxelAuto = computed(() => (settings.value.voxelCell > 0 ? settings.value.voxelCell : props.mergeCell))
+// 0 ⇒ auto. Voxel auto uses the dense run's merge cell on a cloud of the dense run (its
+// cell is in the model's units); the core sizes one from the point spacing otherwise
+// (cloudEdit.js autoVoxelCell), an imported cloud's too.
+const sourceMergeCell = computed(() => (source.value && !source.value.imported ? props.mergeCell : 0))
+const voxelAuto = computed(() => (settings.value.voxelCell > 0 ? settings.value.voxelCell : sourceMergeCell.value))
 // What each step does to this cloud (core/stepEffects/filterCloud.js): messages,
 // SettingsStep draws them in the user's language.
 const effects = computed(() =>
   withShorts(
-    filterCloudEffects(settings.value, { mergeCell: props.mergeCell }),
-    filterCloudShorts(settings.value, { mergeCell: props.mergeCell }),
+    filterCloudEffects(settings.value, { mergeCell: sourceMergeCell.value }),
+    filterCloudShorts(settings.value, { mergeCell: sourceMergeCell.value }),
   ),
 )
 
@@ -248,8 +250,8 @@ provideStepLayout('filter-cloud')
               label-for="filter-voxel"
               :unit="t('common.units')"
               :hint="
-                mergeCell > 0 && !(settings.voxelCell > 0)
-                  ? t('filterCloud.field.voxelCell.hintMerge', { cell: mergeCell })
+                sourceMergeCell > 0 && !(settings.voxelCell > 0)
+                  ? t('filterCloud.field.voxelCell.hintMerge', { cell: sourceMergeCell })
                   : t('filterCloud.field.voxelCell.hintAuto')
               "
             >

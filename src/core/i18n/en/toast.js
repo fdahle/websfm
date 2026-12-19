@@ -25,7 +25,6 @@ export default {
   contoursAdded: 'Contours added to the map',
   contoursWhere:
     '“{name}” is in the sidebar under Products and in View ▸ Map ▸ Layers. Its right-click menu downloads them as GeoJSON.',
-  noContours: 'No contour lines',
   noContoursDetail: 'No level crosses the DEM at this interval.',
   readFailed: 'Could not read {what}',
   read: {

@@ -36,7 +36,7 @@ import { demRef } from '../../core/products/demWindow.js'
 import { METRES_PER_DEGREE } from '../../core/constants.js'
 import { gridAligned } from '../../core/products/warp.js'
 import { heightShifter, datumLabel, shiftRange } from '../../core/verticalDatum.js'
-import { msg } from '../../core/i18n/msg.js'
+import { msg, userError } from '../../core/i18n/msg.js'
 import { deflateBytes } from '../../utils/deflate.js'
 
 // The raster exports, split out of useExports: DEM and orthophoto (GeoTIFF / COG,
@@ -589,6 +589,8 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
       },
       { transfer, onLog: (m, l, c) => log(m, l, c ?? 'Export') },
     )
+    // No line: nothing to put on the map or download (an empty file), said as the run's failure.
+    if (!paths.length) throw userError(msg('toast.noContoursDetail'))
     const unit = unitLabelOf(grid)
     let layer = null
     if (info.crs && paths.length) layer = await addLineSet(paths, info.crs, `Contours ${interval} ${unit}`)
@@ -607,7 +609,6 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
       'Export',
     )
     if (layer) showToast(msg('toast.contoursAdded'), { detail: msg('toast.contoursWhere', { name: layer.name }) })
-    else if (!paths.length) showToast(msg('toast.noContours'), { detail: msg('toast.noContoursDetail'), kind: 'error' })
   }
 
   async function exportTerrain({ products, slopeUnits, azimuth, altitude, multidirectional, compression, fileName }) {
@@ -686,10 +687,8 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
         ? []
         : [input.grid.data.buffer, ...(input.grid.mask ? [input.grid.mask.buffer] : [])]
     const { raster } = await workerDemTool(input, { transfer: buffers, onLog: (m, l, c) => log(m, l, c ?? 'Export') })
-    if (!raster) {
-      log('Clip: the polygon does not overlap the raster', 'warn', 'Export')
-      return
-    }
+    // Nothing to write: a failure the run says, not a filled bar with no file.
+    if (!raster) throw userError(msg('clipRaster.noOverlap'))
     const info = crsInfo(geo)
     const deflate = compression === 'none' ? null : deflateBytes
     const tif =

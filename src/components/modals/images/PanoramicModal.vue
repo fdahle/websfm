@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import { useSensorsStore } from '../../../stores/useSensorsStore.js'
@@ -79,6 +79,11 @@ const busy = ref(false)
 const progress = ref({ done: 0, total: 0, name: '' })
 const results = ref(null)
 let cancel = false
+// Closing is held while a split runs (Cancel stops it); a dialog closed anyway (the
+// project switched) stops its split, so nothing is added or removed behind it.
+onBeforeUnmount(() => {
+  cancel = true
+})
 
 async function run() {
   if (!sensor.value || busy.value) return
@@ -123,7 +128,7 @@ const runReason = computed(() => {
 </script>
 
 <template>
-  <ModalShell :title="t('panoramic.title')" width="540px" @close="emit('close')">
+  <ModalShell :title="t('panoramic.title')" width="540px" :dismissible="!busy" @close="emit('close')">
     <p v-if="!candidates.length" class="empty">{{ t('panoramic.noSensor') }}</p>
     <template v-else>
       <SettingsGroup :title="t('common.source')">

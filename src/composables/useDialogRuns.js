@@ -235,6 +235,7 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
     try {
       await imagesStore.estimateImageQuality(ids, {
         onProgress: (d, t) => exportProgress.report(d, t, msg('progress.label.scoringImages')),
+        isCancelled: () => exportProgress.aborted.value,
       })
       ok = true
     } catch (err) {

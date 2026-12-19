@@ -628,6 +628,16 @@ export function voxelDownsample(cloud, { cell = 0 } = {}, onLog) {
 }
 
 /**
+ * Filter ▸ Voxel's automatic cell (a cell of 0): one point spacing of the cloud, read as
+ * a surface (estimateSurfaceSpacing), so the density evens out with little loss. Never
+ * larger than the true spacing of a closed object, whose surface is more than its box's
+ * two largest sides. 0 for fewer than two points.
+ */
+export function autoVoxelCell(bounds, n) {
+  return estimateSurfaceSpacing(bounds, n)
+}
+
+/**
  * Filter dispatch — one entry point so the worker op and the modal share a vocabulary.
  * `methods` is an ordered list; each runs on the previous one's output, which is what
  * lets "voxel then outlier" cost a fraction of "outlier then voxel".
@@ -639,8 +649,14 @@ export function filterCloud(cloud, opts = {}, onLog) {
   let out = cloud
   for (const m of methods) {
     if (m === 'range') out = filterRange(out, opts.range || {}, onLog)
-    else if (m === 'voxel') out = voxelDownsample(out, opts.voxel || {}, onLog)
-    else if (m === 'isolated') out = removeIsolated(out, opts.isolated || {}, onLog)
+    else if (m === 'voxel') {
+      // 0 = auto: the cloud's own spacing, as it reaches this step (after the range).
+      const given = opts.voxel?.cell
+      const cell = given > 0 ? given : autoVoxelCell(cloudBounds(out), cloudCount(out))
+      if (!(given > 0) && cell > 0)
+        onLog?.(`Filter (voxel): automatic cell ${cell.toPrecision(3)}, about one point spacing`, 'info', 'Products')
+      out = voxelDownsample(out, { ...(opts.voxel || {}), cell }, onLog)
+    } else if (m === 'isolated') out = removeIsolated(out, opts.isolated || {}, onLog)
     else if (m === 'sor') out = statisticalOutlierFilter(out, opts.sor || {}, onLog)
     else onLog?.(`Filter: unknown method "${m}" — skipped`, 'warn', 'Products')
   }

@@ -10,6 +10,7 @@ import {
   textureBakeAdd,
   textureFinish,
   textureAbort,
+  isAbort,
 } from '../../workers/computeClient.js'
 import { computeSourceOf } from '../../utils/image.js'
 import { relativeQuality } from '../../core/features/imageQuality.js'
@@ -74,6 +75,12 @@ export function createMeshTexture({
       await save()
       return cloud
     } catch (err) {
+      // Cancel ends the workers: the run stopped, it did not fail.
+      if (isAbort(err)) {
+        log('Texture cancelled', 'info', 'Products')
+        reconStatus.value = 'idle'
+        return null
+      }
       log(`Texture failed: ${err?.message ?? err}`, 'error', 'Products')
       reconStatus.value = 'error'
       return null

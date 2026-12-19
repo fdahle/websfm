@@ -2,6 +2,8 @@
 export default {
   title: 'Auf Polygon zuschneiden',
   noProduct: 'Erstellen Sie zuerst ein DEM oder ein Orthofoto.',
+  noOverlap:
+    'Das Polygon überlappt das Raster nicht: Prüfen Sie, ob es im CRS des Rasters vorliegt, oder geben Sie sein CRS an.',
   product: 'Produkt',
   dem: 'DEM',
   ortho: 'Orthofoto',

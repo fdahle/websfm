@@ -10,7 +10,7 @@
 
 import { msg } from '../i18n/msg.js'
 import { screenSelectMask } from '../products/screenSelect.js'
-import { filterCloud, sorNeighbourMeans, estimateSpacing, outlierLimit } from '../products/cloudEdit.js'
+import { filterCloud, sorNeighbourMeans, estimateSpacing, outlierLimit, autoVoxelCell } from '../products/cloudEdit.js'
 import { classifyCloudGround } from '../products/groundFilter.js'
 import { transformCloud, applyTransform } from '../products/rigidTransform.js'
 import { planExtract, extractPoints } from './extract.js'
@@ -258,7 +258,12 @@ export function planTiledEdit(lod, nodes, mode, settings = {}, { tilePoints = se
   //             resident run's own bounds give it).
   // The margin holds them all one after another (a filter's input near the margin's
   // edge is what the one before it left).
-  const voxel = methods.includes('voxel') ? (settings.voxel?.cell ?? 0) : 0
+  // An automatic voxel cell (0) is the whole cloud's spacing, as for a resident cloud.
+  const voxel = methods.includes('voxel')
+    ? settings.voxel?.cell > 0
+      ? settings.voxel.cell
+      : Math.max(autoVoxelCell(box3, lod.points), 1e-9)
+    : 0
   const isoCell = methods.includes('isolated')
     ? settings.isolated?.cell > 0
       ? settings.isolated.cell
@@ -269,7 +274,11 @@ export function planTiledEdit(lod, nodes, mode, settings = {}, { tilePoints = se
     mode === 'classify-ground'
       ? Math.max(30, 40 * (settings.clothResolution ?? 1)) / (settings.metresPerUnit ?? 1)
       : Math.max(20 * spacing, voxel + 3 * isoCell + reach)
-  const run = isoCell ? { ...settings, isolated: { ...settings.isolated, cell: isoCell } } : settings
+  const run = {
+    ...settings,
+    ...(isoCell ? { isolated: { ...settings.isolated, cell: isoCell } } : {}),
+    ...(voxel ? { voxel: { ...settings.voxel, cell: voxel } } : {}),
+  }
   const tiles = planTiles(lod, { tilePoints, halo, align: voxel, nodes })
   return {
     mode,

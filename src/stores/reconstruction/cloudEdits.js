@@ -15,6 +15,7 @@ import {
   optimizeSparse as workerOptimizeSparse,
   anchorSparse as workerAnchorSparse,
   editCloud as workerEditCloud,
+  isAbort,
   POOL_SIZE,
 } from '../../workers/computeClient.js'
 import { pluralize } from '../../core/textFormat.js'
@@ -25,6 +26,7 @@ import { cloudBounds, estimateSpacing } from '../../core/products/cloudEdit.js'
 import { CLOUD_EDIT_TUNING } from '../../core/tuning.js'
 import { editCommand } from '../../core/help/consoleEdits.js'
 import { msg, render } from '../../core/i18n/index.js'
+import { t } from '../../composables/useI18n.js'
 
 // Sizes that decide how an edit runs (core/tuning.js CLOUD_EDIT_TUNING says why).
 const {
@@ -74,6 +76,23 @@ const classifiedBy = (settings) => ({
 // built on it.
 //
 // Deps are the store's own refs and helpers; the store keeps the state.
+// The catalogue name each edit's dialog gives its result ('{name} (filtered)' …).
+const RESULT_NAME_KEYS = {
+  'filter': 'filterCloud.resultName',
+  'normals': 'normals.resultName',
+  'classify-ground': 'classifyGround.name',
+  'transform': 'transformCloud.resultName',
+  'icp': 'alignIcp.resultName',
+  'distance': 'cloudDistance.resultName',
+  'section': 'cloudSection.resultName',
+  'crop': 'cropCloud.resultName',
+  'mesh-clean': 'cleanMesh.resultName',
+  'mesh-smooth': 'smoothMesh.resultName',
+  'mesh-decimate': 'decimateMesh.resultName',
+  'mesh-crop': 'cropCloud.resultName',
+  'mesh-sample': 'dialog.sampleMesh.name',
+}
+
 export function createCloudEdits({
   lastModelChange = null,
   clouds,
@@ -345,6 +364,28 @@ export function createCloudEdits({
   //   run(packed, { gcps, cameraPriors, detectScaleFactor }) → worker result (packed)
   //   describe(result) → the log line's middle part
   //   calibrationOf(result) → the edited model's calibration, or null to keep the one it had
+  // A result's name when the caller gives none (a workflow block, a script): the name
+  // its dialog would give it, in the UI language.
+  function resultName(mode, source, settings = {}) {
+    const key = RESULT_NAME_KEYS[mode]
+    if (mode === 'classify-ground')
+      return t(key, {
+        name: source.name,
+        classified: settings.aboveGround?.vegetation || settings.aboveGround?.buildings ? 'yes' : 'no',
+      })
+    return key ? t(key, { name: source.name }) : `${source.name} (${mode})`
+  }
+
+  // Cancel ends the workers (computeClient cancelRun): the edit stopped, it did not
+  // fail. → true when `err` was the cancel, logged as such, with the status set back
+  // (`status` null: left as it is).
+  function editCancelled(err, what, { area = 'Products', status = 'idle' } = {}) {
+    if (!isAbort(err)) return false
+    log(`${what} cancelled`, 'info', area)
+    if (status != null) reconStatus.value = status
+    return true
+  }
+
   async function refineMainSparse({
     label,
     sourceId,
@@ -466,6 +507,9 @@ export function createCloudEdits({
         reconStatus.value = statusBefore === 'running' ? 'done' : statusBefore
         return null
       }
+      // Nothing was committed: the model stands as it was.
+      if (editCancelled(err, label, { area: 'Sparse', status: statusBefore === 'running' ? 'done' : statusBefore }))
+        return null
       log(`${label} stopped: ${err?.message ?? err}`, 'error', 'Sparse')
       reconStatus.value = 'error'
       return null
@@ -650,6 +694,7 @@ export function createCloudEdits({
       await save()
       return cloud
     } catch (err) {
+      if (editCancelled(err, 'Crop')) return null
       log(`Crop failed: ${err?.message ?? err}`, 'error', 'Products')
       reconStatus.value = 'error'
       return null
@@ -688,6 +733,7 @@ export function createCloudEdits({
       )
       return { ...flat, id: reference.id, name: reference.name, kind: 'dense' }
     } catch (err) {
+      if (editCancelled(err, 'Cloud edit', { status: null })) return null
       log(`Cloud edit failed: ${err?.message ?? err}`, 'error', 'Products')
       return null
     }
@@ -847,7 +893,7 @@ export function createCloudEdits({
     }
     if (!result?.count) return null
     const cloud = addDerivedCloud(result, {
-      name: name || `${source.name} (${mode})`,
+      name: name || resultName(mode, source, settings),
       imported: !!source.imported,
       from: [source],
     })
@@ -951,11 +997,12 @@ export function createCloudEdits({
     const out = await decimateOnPool(source, settings, onProgress)
     if (!out) return out
     const mesh = addDerivedMesh(out, {
-      name: name || `${source.name} (mesh-decimate)`,
+      name: name || resultName('mesh-decimate', source),
       imported: !!source.imported,
       from: [source],
     })
     if (REPLACES_SOURCE_VIEW.has('mesh-decimate')) source.visible = false
+    log(`Cloud edit: added "${mesh.name}" — ${mesh.count.toLocaleString('en')} triangles`, 'success', 'Products')
     return mesh
   }
 
@@ -1102,6 +1149,7 @@ export function createCloudEdits({
             maxDistance: 10 * (estimateSpacing(anyCloudBounds(streamedSource), streamedSource.count) || 1),
           }
       } catch (err) {
+        if (editCancelled(err, 'Cloud edit', { status: null })) return null
         log(`Cloud edit failed: ${err?.message ?? err}`, 'error', 'Products')
         return null
       }
@@ -1153,7 +1201,13 @@ export function createCloudEdits({
         const refine = selection && streamed.derived
         const cloud = await editStreamedCloud(
           streamed,
-          { mode, settings, name: refine ? streamed.name : name || `${streamed.name} (${label})` },
+          {
+            mode,
+            settings,
+            name: refine
+              ? streamed.name
+              : name || (selection ? `${streamed.name} (${label})` : resultName(mode, streamed, settings)),
+          },
           onProgress,
         )
         if (cloud && mode === 'classify-ground') {
@@ -1172,7 +1226,6 @@ export function createCloudEdits({
             streamed: true,
           })
           syncHistory()
-          await save()
         } else if (cloud && (selection || REPLACES_SOURCE_VIEW.has(mode))) {
           streamed.visible = false
           if (selection) {
@@ -1187,6 +1240,9 @@ export function createCloudEdits({
             syncHistory()
           }
         }
+        // editStreamedCloud saved the new cloud as it added it; what is set on it and on
+        // its source since (the classes' colouring, the source hidden) is saved here.
+        if (cloud) await save()
         reconStatus.value = cloud ? 'done' : 'error'
         if (cloud)
           log(
@@ -1196,6 +1252,7 @@ export function createCloudEdits({
           )
         return cloud
       } catch (err) {
+        if (editCancelled(err, 'Cloud edit')) return null
         log(`Cloud edit failed: ${err?.message ?? err}`, 'error', 'Products')
         reconStatus.value = 'error'
         return null
@@ -1223,6 +1280,7 @@ export function createCloudEdits({
           return cloud
         }
       } catch (err) {
+        if (editCancelled(err, 'Cloud edit')) return null
         log(`Cloud edit failed: ${err?.message ?? err}`, 'error', 'Products')
         reconStatus.value = 'error'
         return null
@@ -1304,10 +1362,18 @@ export function createCloudEdits({
       if (streamedSource) {
         const cloud = await editStreamedCloud(
           streamedSource,
-          { mode: 'transform', settings: { transform: extra.transform }, name: name || `${streamedSource.name} (icp)` },
+          {
+            mode: 'transform',
+            settings: { transform: extra.transform },
+            name: name || resultName('icp', streamedSource),
+          },
           onProgress,
         )
-        if (cloud) streamedSource.visible = false
+        if (cloud) {
+          // The aligned copy shows in place of its source, and stays so after a reload.
+          streamedSource.visible = false
+          await save()
+        }
         reconStatus.value = cloud ? 'done' : 'error'
         if (cloud)
           log(
@@ -1351,7 +1417,10 @@ export function createCloudEdits({
       } else {
         const opts = {
           name:
-            name || `${sources[0].name} (${mode === 'mask' ? 'edited' : mode === 'classify' ? 'classified' : mode})`,
+            name ||
+            (mode === 'mask' || mode === 'classify'
+              ? `${sources[0].name} (${mode === 'mask' ? 'edited' : 'classified'})`
+              : resultName(mode, sources[0], settings)),
           // Provenance follows the SOURCE (slot 0) — a reference only informs the edit.
           imported: REFERENCE_MODES.has(mode) ? !!sources[0].imported : sources.every((c) => c.imported),
           from: REFERENCE_MODES.has(mode) ? [sources[0]] : sources,
@@ -1397,6 +1466,7 @@ export function createCloudEdits({
       await save()
       return cloud
     } catch (err) {
+      if (editCancelled(err, 'Cloud edit')) return null
       log(`Cloud edit failed: ${err?.message ?? err}`, 'error', 'Products')
       reconStatus.value = 'error'
       return null

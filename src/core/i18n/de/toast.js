@@ -24,7 +24,6 @@ export default {
   contoursAdded: 'Höhenlinien zur Karte hinzugefügt',
   contoursWhere:
     '„{name}“ steht in der Seitenleiste unter Produkte und in Ansicht ▸ Karte ▸ Ebenen. Sein Kontextmenü lädt sie als GeoJSON herunter.',
-  noContours: 'Keine Höhenlinien',
   noContoursDetail: 'Keine Stufe schneidet das DEM bei diesem Abstand.',
   readFailed: '{what} konnte nicht gelesen werden',
   read: {

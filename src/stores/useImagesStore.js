@@ -1097,7 +1097,8 @@ export const useImagesStore = defineStore('images', () => {
   // (core/features/imageQuality.js, in the worker) and keep the raw numbers on the
   // image (`quality`, persisted). The batch-relative verdict is derived where it is
   // shown, never stored: it changes whenever images are added or removed.
-  async function estimateImageQuality(ids = null, { onProgress } = {}) {
+  // `isCancelled`: polled before each image; the images already scored keep their scores.
+  async function estimateImageQuality(ids = null, { onProgress, isCancelled = () => false } = {}) {
     const wanted = ids ? new Set(ids) : null
     const targets = images.value.filter((img) => !wanted || wanted.has(img.id))
     if (!targets.length) return 0
@@ -1111,6 +1112,7 @@ export const useImagesStore = defineStore('images', () => {
     let done = 0,
       failed = 0
     await mapConcurrent(targets, workers, async (img) => {
+      if (isCancelled()) return
       try {
         await whenComputeReady(img)
         const q = await imageQualityWorker(computeSourceOf(img), { mask: img.mask?.blob ?? null })
@@ -1126,11 +1128,22 @@ export const useImagesStore = defineStore('images', () => {
           at: new Date().toISOString(),
         }
       } catch (err) {
+        // Cancel ends the workers' current images: not a failure of theirs.
+        if (isCancelled()) return
         failed++
         log(`Image quality of ${img.name} failed: ${err?.message ?? err}`, 'error', 'Images')
       }
       onProgress?.(++done, targets.length)
     })
+    if (isCancelled()) {
+      log(
+        `Image quality cancelled; the ${pluralize(done - failed, 'image')} scored so far keep their scores`,
+        'info',
+        'Images',
+      )
+      save()
+      return done - failed
+    }
     log(
       `Image quality: scored ${targets.length - failed} of ${pluralize(targets.length, 'image')}`,
       failed ? 'warn' : 'success',

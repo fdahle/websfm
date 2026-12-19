@@ -322,6 +322,21 @@ describe('filterCloud dispatch', () => {
     expect(xyzOf(out)).toEqual([[0, 0, 0]])
   })
 
+  // Subsample ▸ cell 0 on a cloud with no dense run behind it (an import): the cell is
+  // the cloud's own spacing, so a dense clump thins while the even part keeps its points.
+  it('voxel with no cell evens the density at about one point spacing', () => {
+    const pts = []
+    for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) pts.push([i, j, 0])
+    // 400 points in a 0.2 × 0.2 clump between grid points.
+    for (let k = 0; k < 400; k++) pts.push([4.4 + 0.2 * ((k % 20) / 19), 4.4 + 0.2 * (Math.floor(k / 20) / 19), 0])
+    const logs = []
+    const out = filterCloud(makeCloud(pts), { methods: ['voxel'], voxel: { cell: 0 } }, (m) => logs.push(m))
+    // Spacing over the 9 × 9 extent: √(81 / 500) ≈ 0.40, smaller than the grid's 1.
+    expect(out.count).toBeGreaterThan(100)
+    expect(out.count).toBeLessThanOrEqual(104)
+    expect(logs.some((m) => /automatic cell 0\.40/.test(m))).toBe(true)
+  })
+
   it('warns on an unknown method instead of throwing', () => {
     const logs = []
     const out = filterCloud(makeCloud([[0, 0, 0]]), { methods: ['nope'] }, (m, l) => logs.push(l))

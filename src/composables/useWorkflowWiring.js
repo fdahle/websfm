@@ -128,7 +128,7 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
         : {}),
     })
     if (autoPairing) log(`Match Features pairing is automatic → ${settings.strategy}`, 'info', 'Workflow')
-    if (WORKFLOW_BLOCK_BY_ID.get(type)?.tool) return runToolBlock(type, settings, context)
+    if (WORKFLOW_BLOCK_BY_ID.get(type)?.tool) return runToolBlock(type, settings, context, rawSettings)
     const targets =
       type === 'detect-features'
         ? settings.overwrite
@@ -199,7 +199,7 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
 
   // Tools-tab edits as blocks (core/workflow.js `tool`): the same request the dialog
   // emits, on the chain's cloud or mesh. The new derived cloud continues the chain.
-  async function runToolBlock(type, settings, context) {
+  async function runToolBlock(type, settings, context, rawSettings = {}) {
     const spec = WORKFLOW_BLOCK_BY_ID.get(type)
     const { kind, mode } = spec.tool
     const source = chainSource(kind === 'mesh' ? 'mesh' : 'dense', context)
@@ -210,6 +210,10 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
         reason: `${spec.label}: no ${kind === 'mesh' ? 'mesh' : 'dense cloud'} to work on`,
       }
     let request = { settings, sourceIds: [source.id] }
+    // An automatic voxel cell on an imported cloud is its own spacing (the core's),
+    // not the dense run's merge cell, which is in the model's units (FilterCloudModal).
+    if (type === 'filter-cloud' && source.imported && !(Number(rawSettings.voxelCell) > 0))
+      request = { ...request, settings: { ...settings, voxel: { ...settings.voxel, cell: 0 } } }
     if (type === 'estimate-normals') request = { ...request, settings: normalsSettings(settings, source) }
     if (type === 'align-icp') {
       const { reference, ...rest } = settings

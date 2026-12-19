@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount } from 'vue'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import { useSensorsStore } from '../../../stores/useSensorsStore.js'
 import ModalShell from '../ui/ModalShell.vue'
@@ -42,6 +42,10 @@ const againReason = computed(() =>
   reader.busy.value ? t('readText.disabled.busy') : !images.value.length ? t('readText.disabled.noImages') : null,
 )
 
+// Closing is held while the photos are read (Cancel stops it), so no read goes on
+// behind a closed dialog; one closed anyway (the project switched) stops its read.
+onBeforeUnmount(() => reader.cancel())
+
 const readUnread = () => reader.readText(unread.value)
 const readAll = () => reader.readText(images.value, { force: true })
 
@@ -81,7 +85,15 @@ const rows = computed(() =>
 </script>
 
 <template>
-  <ModalShell class="read-text" :title="t('readText.title')" width="680px" flush :scroll="false" @close="emit('close')">
+  <ModalShell
+    class="read-text"
+    :title="t('readText.title')"
+    width="680px"
+    flush
+    :scroll="false"
+    :dismissible="!reader.busy.value"
+    @close="emit('close')"
+  >
     <div class="controls">
       <p class="intro"><I18nText k="readText.intro" /> <ExperimentalBadge id="textMask" /></p>
       <div class="actions">
