@@ -43,7 +43,7 @@ export function useProjectPreview({ viewerRef, lastRun, pickerOpen }) {
         resizeQuality: 'high',
       })
       const canvas = new OffscreenCanvas(WIDTH, height)
-      canvas.getContext('2d').drawImage(bmp, 0, 0)
+      canvas.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0)
       bmp.close()
       const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 })
       await opfs.saveProjectPreview(id, blob)

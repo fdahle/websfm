@@ -31,7 +31,7 @@ export function drawShareCard({ view, title, place, facts, footer }) {
   const canvas = document.createElement('canvas')
   canvas.width = CARD_W
   canvas.height = CARD_H
-  const ctx = canvas.getContext('2d')
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
 
   // The view, filling its part (cropped to cover), over a dark ground.
   const viewW = CARD_W - PANEL_W
