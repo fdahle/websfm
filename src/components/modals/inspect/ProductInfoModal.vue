@@ -22,6 +22,7 @@ import {
   matchesInfo,
 } from '../../../core/products/productInfo.js'
 import ModalShell from '../ui/ModalShell.vue'
+import { vCopy } from '../../../utils/copyValue.js'
 
 // Right-click ▸ Show information on a sidebar row: a sparse, dense or mesh cloud
 // ({ cloudId }), a DEM / orthophoto ({ productId }), a reference raster
@@ -112,7 +113,7 @@ watch(info, (now) => {
     <dl class="meta">
       <template v-for="row in info.rows" :key="row.id">
         <dt>{{ tx(row.label) }}</dt>
-        <dd>{{ tx(row.value) }}</dd>
+        <dd v-copy>{{ tx(row.value) }}</dd>
       </template>
     </dl>
   </ModalShell>

@@ -170,6 +170,18 @@ html[data-reduce-motion] *::after {
   cursor: not-allowed;
 }
 
+/* A value a click copies (utils/copyValue.js ▸ v-copy). */
+.copyable {
+  cursor: copy;
+  border-radius: 3px;
+  /* Room for the hover tint, without moving the text. */
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
+.copyable:hover {
+  background: var(--hover-bg);
+}
+
 /* A glossary figure still loading (core/help/helpMarkdown.js): hold its place. */
 .glossary-fig-pending {
   display: block;

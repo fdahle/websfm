@@ -126,7 +126,7 @@ With a DEM or orthophoto open, or the 2D map, **Tools ▸ Measure ▾** offers *
 **Profile** and **Volume** (the last two need heights, so a DEM). Click vertices;
 **Enter** finishes, **Backspace** removes the last point, **Esc** clears. One window
 holds the tool and its result: the value appears under the buttons as soon as there are
-two points. On the 2D map its **Layer** field picks the raster to measure, so you can
+two points; click a value to copy it. On the 2D map its **Layer** field picks the raster to measure, so you can
 draw over the orthophoto and read heights from the DEM; Profile and Volume start on the
 map's DEM.
 

@@ -6,6 +6,7 @@ import FloatingToolbox from './FloatingToolbox.vue'
 import I18nText from '../I18nText.vue'
 import { keyLabel } from '../../utils/shortcutLabels.js'
 import { useI18n } from '../../composables/useI18n.js'
+import { vCopy } from '../../utils/copyValue.js'
 
 defineProps({ m: { type: Object, required: true } })
 const emit = defineEmits(['command'])
@@ -37,7 +38,7 @@ const KINDS = ['distance', 'polyline', 'area']
     </div>
     <template v-if="m.measureResult?.line">
       <div class="tb-line">
-        <span class="tb-count">{{ m.fmt(m.measureResult.line.length, m.measureResult.units) }}</span>
+        <span v-copy class="tb-count">{{ m.fmt(m.measureResult.line.length, m.measureResult.units) }}</span>
         <template v-if="m.measureResult.line.segments.length > 1">
           {{ t('view3d.measure.overSegments', { n: m.measureResult.line.segments.length }) }}
         </template>
@@ -58,7 +59,7 @@ const KINDS = ['distance', 'polyline', 'area']
           :params="{ area: m.fmt(m.measureResult.area.area, m.measureResult.units, 2) }"
         >
           <template #count="{ text }">
-            <span class="tb-count">{{ text }}</span>
+            <span v-copy class="tb-count">{{ text }}</span>
           </template>
         </I18nText>
       </div>

@@ -35,6 +35,7 @@ import { productDescriptor } from '../../core/io/rasterSource.js'
 import { readDemWindow } from '../../workers/computeClient.js'
 import { terrainSurface, TERRAIN_SURFACE_NAME } from '../../core/terrainSurface.js'
 import { fetchTerrariumTile } from '../../utils/terrainTiles.js'
+import { vCopy } from '../../utils/copyValue.js'
 
 // Raster measurements over the active ProductViewer. The tool is CHOSEN from the
 // Ribbon's contextual DEM/Orthophoto tab (Measure group) — this component only
@@ -801,11 +802,11 @@ defineExpose({ pick, active: computed(() => tool.value !== 'pan'), state, setToo
         <p v-if="result.error" class="mp-error">{{ result.error }}</p>
         <template v-else>
           <div class="mp-label">{{ result.label }}</div>
-          <div class="mp-value">{{ result.value }}</div>
+          <div v-copy class="mp-value">{{ result.value }}</div>
           <dl v-if="result.rows.length" class="mp-rows">
             <template v-for="[k, v] in result.rows" :key="k"
               ><dt>{{ k }}</dt>
-              <dd>{{ v }}</dd></template
+              <dd v-copy>{{ v }}</dd></template
             >
           </dl>
           <p v-if="result.warn" class="mp-note" role="status">{{ result.warn }}</p>

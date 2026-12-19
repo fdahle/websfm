@@ -7,7 +7,8 @@ order: 110
 ---
 The Quality Report derives diagnostics from the current project. Use it after matching,
 after sparse reconstruction, and again after alignment or dense work. A green overview
-is a useful screen, not a guarantee of survey accuracy.
+is a useful screen, not a guarantee of survey accuracy. Click a figure in a tile to copy
+it, without its unit.
 
 ## Overview
 Start here for stage health and prerequisites. Grey sections simply mean the required

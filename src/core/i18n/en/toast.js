@@ -12,6 +12,7 @@ export default {
     summary: 'system summary',
   },
   clipboard: 'Clipboard unavailable',
+  clickToCopy: 'Click to copy',
   qualityFailed: 'Scoring image quality failed',
   maskImportFailed: 'Importing the masks failed',
   reflectanceFailed: 'Reflectance map failed',

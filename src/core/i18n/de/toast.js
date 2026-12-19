@@ -10,6 +10,7 @@ export default {
     summary: 'Systemübersicht',
   },
   clipboard: 'Zwischenablage nicht verfügbar',
+  clickToCopy: 'Zum Kopieren klicken',
   qualityFailed: 'Bewertung der Bildqualität fehlgeschlagen',
   maskImportFailed: 'Import der Masken fehlgeschlagen',
   reflectanceFailed: 'Reflektanzkarte fehlgeschlagen',

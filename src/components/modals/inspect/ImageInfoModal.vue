@@ -4,6 +4,7 @@ import { FIELD_DEFS } from '../../../core/io/metadata.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import ModalShell from '../ui/ModalShell.vue'
 import { t, tx } from '../../../composables/useI18n.js'
+import { vCopy } from '../../../utils/copyValue.js'
 
 const props = defineProps({
   image: { type: Object, required: true },
@@ -67,7 +68,7 @@ const gpsUrl = computed(() => {
     <dl v-else class="meta">
       <template v-for="row in rows" :key="row.key">
         <dt>{{ row.label }}</dt>
-        <dd v-if="row.value">{{ tx(row.value) }}</dd>
+        <dd v-if="row.value" v-copy>{{ tx(row.value) }}</dd>
         <dd v-else-if="row.important" class="missing">{{ t('dialog.imageInfo.missing') }}</dd>
         <dd v-else class="na">—</dd>
       </template>

@@ -5,8 +5,10 @@
 // tiles: [{ label, value, unit?, hint?, tone?: 'ok'|'warn'|'bad' }]. `value` is
 // rendered as-is (pre-formatted string or number; use '—' for missing). `tone`
 // colours the value; `hint` is a small caption under the label.
-// A tile's value, unit, label and hint: a string or a message (core/i18n).
+// A tile's value, unit, label and hint: a string or a message (core/i18n). A click on
+// the value copies it, without its unit (v-copy).
 import { tx } from '../../../composables/useI18n.js'
+import { vCopy } from '../../../utils/copyValue.js'
 defineProps({
   tiles: { type: Array, default: () => [] },
 })
@@ -15,7 +17,7 @@ defineProps({
 <template>
   <div class="tiles">
     <div v-for="(t, i) in tiles" :key="i" class="tile" :class="t.tone ? `tone-${t.tone}` : ''">
-      <div class="tile-value">
+      <div v-copy="tx(t.value)" class="tile-value">
         {{ tx(t.value) }}<span v-if="t.unit" class="tile-unit">{{ tx(t.unit) }}</span>
       </div>
       <div class="tile-label">{{ tx(t.label) }}</div>

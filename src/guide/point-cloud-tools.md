@@ -39,8 +39,8 @@ blocks. Lengths you type are in the cloud's own units; the dialogs say what that
 In **Tools ▸ Measure ▾**:
 - **Measure in 3D**: **Distance**, **Polyline** or **Area** by clicking on a cloud or
   mesh. Lengths are split into horizontal and height parts; an area gives its surface
-  and its footprint. **Save** keeps a measurement; **Export…** writes them as CSV or
-  GeoJSON.
+  and its footprint. Click a length or area to copy it. **Save** keeps a measurement;
+  **Export…** writes them as CSV or GeoJSON.
 - **Distance to reference…** gives every point its distance to another cloud or a mesh,
   signed where the reference has normals, coloured blue → red for change detection.
   The distance is kept as an attribute and exported with the cloud
