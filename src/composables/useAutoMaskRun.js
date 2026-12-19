@@ -3,7 +3,7 @@ import { useModelsStore } from '../stores/useModelsStore.js'
 import { buildBorderMask } from '../utils/maskCanvas.js'
 import { maskGroups } from '../utils/maskGroups.js'
 import { cancelRun, maskCompose } from '../workers/computeClient.js'
-import { autoMaskSteps } from '../core/runSteps.js'
+import { autoMaskSteps, sharedSteps } from '../core/runSteps.js'
 import { contentRules } from '../core/stepEffects/autoMask.js'
 import { pluralize } from '../core/textFormat.js'
 import { useContentMask } from './useContentMask.js'
@@ -38,14 +38,14 @@ export function useAutoMaskRun(progress) {
   const { log } = useLog()
 
   // A fixed strip along the edges of every photo (in its own pixels).
-  async function maskStrip(images, sides, merge, isCancelled, target) {
+  async function maskStrip(images, sides, merge, isCancelled, target, report) {
     const { log } = target
     let done = 0
     for (const img of images) {
       if (isCancelled()) return { cancelled: true }
       const base = merge ? target.baseOf(img) : null
       await target.write(img, await buildBorderMask(img.meta.width, img.meta.height, { ...sides }, base))
-      progress.report(++done, images.length, t('autoMask.progress.strip'), null, 'edges')
+      report(++done, images.length, t('autoMask.progress.strip'), null, 'edges')
     }
     log(`Masks ▸ Strip: ${pluralize(done, 'photo')}, ${SIDES.map((k) => sides[k]).join('/')} px`, 'info', 'Images')
     return { masked: done }
@@ -82,7 +82,7 @@ export function useAutoMaskRun(progress) {
     const parts = []
     const merge = req.existing === 'merge'
     if (edges === 'strip') {
-      const r = await maskStrip(sized, req.sides, merge, isCancelled, target)
+      const r = await maskStrip(sized, req.sides, merge, isCancelled, target, report)
       if (r.cancelled) return null
       parts.push(t('autoMask.done.strip', r))
     } else if (edges === 'frame') {
@@ -136,6 +136,14 @@ export function useAutoMaskRun(progress) {
     return isCancelled() ? null : parts
   }
 
+  // Each step of a run counts its photos from 0 again, and the bar never goes back: each
+  // fills its share instead, weighed by roughly how long it takes a photo (a guess; the
+  // dialog measures each step's rate afresh). A strip is a moment, the segmentation
+  // model the slowest; reading the text is skipped where the photos were read before.
+  const STEP_WEIGHT = { strips: 0.1, frames: 1, read: 2, mask: 0.5, content: 1, object: 3 }
+  const stepWeight = (edges) => (s) =>
+    STEP_WEIGHT[s.id === 'edges' ? (edges === 'strip' ? 'strips' : 'frames') : s.id] ?? 1
+
   /**
    * req: { imageIds, edges: 'off' | 'strip' | 'frame', sides, frameInset, text, textPad,
    *        textRecurring, colour: 'off' | 'dark' | 'bright' | 'pick', colourPick,
@@ -166,6 +174,7 @@ export function useAutoMaskRun(progress) {
     let cancelled = false
     const isCancelled = () => cancelled || progress.aborted.value
     const t0 = performance.now()
+    const steps = autoMaskSteps({ edges, text: req.text, content, object: object !== 'off' })
     progress.open(
       t('autoMask.title'),
       sized.length,
@@ -177,12 +186,18 @@ export function useAutoMaskRun(progress) {
         objectMask.cancel()
         cancelRun('Masks cancelled')
       },
-      { unit: 'photos', steps: autoMaskSteps({ edges, text: req.text, content, object: object !== 'off' }) },
+      { unit: 'photos', steps },
     )
     let parts = null
     let ok = true
     try {
-      parts = await applyRules(sized, req, storeMaskTarget(imagesStore), isCancelled, progress.report)
+      parts = await applyRules(
+        sized,
+        req,
+        storeMaskTarget(imagesStore),
+        isCancelled,
+        sharedSteps(progress.report, steps, stepWeight(edges)),
+      )
     } catch (err) {
       ok = false
       const why = err?.message ?? String(err)

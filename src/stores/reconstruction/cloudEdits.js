@@ -27,6 +27,7 @@ import { CLOUD_EDIT_TUNING } from '../../core/tuning.js'
 import { editCommand } from '../../core/help/consoleEdits.js'
 import { msg, render } from '../../core/i18n/index.js'
 import { t } from '../../composables/useI18n.js'
+import { progressShare } from '../../core/runSteps.js'
 
 // Sizes that decide how an edit runs (core/tuning.js CLOUD_EDIT_TUNING says why).
 const {
@@ -76,6 +77,10 @@ const classifiedBy = (settings) => ({
 // built on it.
 //
 // Deps are the store's own refs and helpers; the store keeps the state.
+// The bar's share of reading a streamed source or reference before an alignment or a
+// distance (a guess: a read of a few million points, against the worker's iterations).
+const READ_SHARE = 0.2
+
 // The catalogue name each edit's dialog gives its result ('{name} (filtered)' …).
 const RESULT_NAME_KEYS = {
   'filter': 'filterCloud.resultName',
@@ -846,6 +851,8 @@ export function createCloudEdits({
       const reach = sor.reach > 0 ? sor.reach : 4 * estimateSpacing(cloudBounds(cloud), cloud.count)
       const mean = new Float64Array(cloud.count),
         lonely = new Uint8Array(cloud.count)
+      // The slabs' share of the bar: the filters before them and the cut after them
+      // (one worker each, no count) take the rest, so the bar does not stand full.
       const used = await runOverSlabs(
         cloud,
         { mode: 'part-sor', settings: { k: sor.k ?? 12, reach }, halo: reach },
@@ -855,7 +862,7 @@ export function createCloudEdits({
             lonely[part.idx[j]] = out.attributes.lonely[j]
           }
         },
-        onProgress,
+        progressShare(onProgress, before.length ? 0.1 : 0, before.length ? 0.8 : 0.9),
       )
       let cnt = 0,
         s1 = 0,
@@ -1118,6 +1125,15 @@ export function createCloudEdits({
     // A streamed source of an alignment: found on a sample of it, then applied to all of
     // it by the streamed Transform (below, once the worker has the transform).
     const streamedSource = mode === 'icp' && isStreamed(resolved[0]) && editStreamedCloud ? resolved[0] : null
+    // A streamed source or reference is read before the worker runs, and a streamed
+    // source moved after it: each part counts from 0 and the bar never goes back, so
+    // each fills its own share (READ_SHARE a read, the move the same as the alignment).
+    let barAt = 0
+    const barPart = (share) => {
+      const part = progressShare(onProgress, barAt, share)
+      barAt += share
+      return part
+    }
     if (streamedSource) {
       if (!extractCloudPoints || !resolved[1] || resolved[1].id === streamedSource.id) {
         log('Cloud edit: choose a reference other than the source', 'warn', 'Products')
@@ -1127,7 +1143,7 @@ export function createCloudEdits({
         const { cloud: flat, plan } = await extractCloudPoints(
           streamedSource,
           { maxPoints: STREAMED_ICP_SAMPLE_POINTS },
-          onProgress,
+          barPart(READ_SHARE),
         )
         if (!flat.count) return null
         log(
@@ -1157,7 +1173,7 @@ export function createCloudEdits({
     // A streamed reference (an imported survey too large to hold): only the part around
     // the source matters, read from its octree as a resident cloud for this run.
     if (REFERENCE_MODES.has(mode) && isStreamed(resolved[1]) && resolved[0]?.pos && extractCloudPoints) {
-      const ref = await streamedReference(resolved[1], resolved[0], settings, onProgress)
+      const ref = await streamedReference(resolved[1], resolved[0], settings, barPart(READ_SHARE))
       if (!ref) return null
       resolved = [resolved[0], ref]
     }
@@ -1339,6 +1355,13 @@ export function createCloudEdits({
       }
       transfer.push(settings.mask.buffer)
     }
+    // The worker's share: all that is left, or with a streamed source to move after it,
+    // half of it. Without a read before it, the worker's own fraction is the bar.
+    const workerBar = streamedSource
+      ? barPart((1 - barAt) / 2)
+      : barAt > 0
+        ? barPart(1 - barAt)
+        : (d, t, lbl, f) => onProgress?.(d, t, lbl, f)
     reconStatus.value = 'running'
     try {
       const {
@@ -1349,7 +1372,7 @@ export function createCloudEdits({
         { mode, clouds: payload, settings },
         {
           onLog: (m, l, c) => log(m, l, c ?? 'Products'),
-          onProgress: (d, t, lbl, f) => onProgress?.(d, t, lbl, f),
+          onProgress: workerBar,
           transfer,
         },
       )
@@ -1367,7 +1390,7 @@ export function createCloudEdits({
             settings: { transform: extra.transform },
             name: name || resultName('icp', streamedSource),
           },
-          onProgress,
+          barPart(1 - barAt),
         )
         if (cloud) {
           // The aligned copy shows in place of its source, and stays so after a reload.

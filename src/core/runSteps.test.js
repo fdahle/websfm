@@ -10,6 +10,7 @@ import {
   orthoSteps,
   phaseUnit,
   progressShare,
+  sharedSteps,
   stepStates,
 } from './runSteps.js'
 import { SFM_PHASES } from './sfm/progressPlan.js'
@@ -114,5 +115,30 @@ describe('run steps', () => {
     expect(phaseUnit(steps, 'turn-probe', 'pairs')).toBe('')
     expect(phaseUnit(steps, 'turn-match', 'pairs')).toBe('pairs')
     expect(phaseUnit(steps, 'pairs', 'pairs')).toBe('pairs')
+  })
+})
+
+describe('sharedSteps', () => {
+  // Masks with the text (read 1, mask 3 by weight): each rule counts its photos from 0,
+  // and the bar must rise through both without standing full in the first.
+  it("maps each step's count into its share, in order", () => {
+    const got = []
+    const report = sharedSteps(
+      (d, t, l, f, p) => got.push([f, p]),
+      [{ id: 'read' }, { id: 'mask' }],
+      (s) => (s.id === 'read' ? 1 : 3),
+    )
+    report(5, 10, '', null, 'read')
+    report(10, 10, '', null, 'read')
+    report(0, 10, '', null, 'mask')
+    report(10, 10, '', null, 'mask')
+    expect(got.map(([f]) => f)).toEqual([0.125, 0.25, 0.25, 1])
+    expect(got.map(([, p]) => p)).toEqual(['read', 'read', 'mask', 'mask'])
+  })
+
+  it('passes a phase no step owns through unchanged', () => {
+    const got = []
+    sharedSteps((d, t, l, f) => got.push(f), [{ id: 'a' }])(1, 2, '', 0.7, 'other')
+    expect(got).toEqual([0.7])
   })
 })

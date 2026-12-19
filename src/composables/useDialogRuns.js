@@ -320,10 +320,16 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
     const label = render(title)
     toolModal.value = null
     let cancelled = false
-    exportProgress.open(title, 1, () => {
-      cancelled = true
-      cancelRun(`${label.toLowerCase()} cancelled`)
-    })
+    // One worker call with no count of its own: the bar is animated, not left at 0 %.
+    exportProgress.open(
+      title,
+      1,
+      () => {
+        cancelled = true
+        cancelRun(`${label.toLowerCase()} cancelled`)
+      },
+      { indeterminate: true },
+    )
     let ok = false
     try {
       await fn(settings)
@@ -372,7 +378,7 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
     toolModal.value = null
     coregisterInitial.value = null
     // Busy while it runs (it samples the reference on this thread: no Cancel).
-    exportProgress.open(msg('progress.title.coregister'), 1, () => {})
+    exportProgress.open(msg('progress.title.coregister'), 1, () => {}, { indeterminate: true })
     let ok = false
     try {
       const { result, record, unit } = await demCoregistration.run(settings)

@@ -175,3 +175,19 @@ export function phaseUnit(steps, phase, unit) {
   const step = steps.find((s) => ownsPhase(s, phase))
   return step?.units && phase in step.units ? step.units[phase] : unit
 }
+
+/**
+ * A run whose steps each count from 0 (Masks: photo by photo, rule after rule): each
+ * step's reports, named by their phase, fill the step's share of the bar, weighed by
+ * `weight(step)`. A report of a phase no step owns passes as it is.
+ */
+export function sharedSteps(onProgress, steps, weight = () => 1) {
+  const total = steps.reduce((a, s) => a + weight(s), 0) || 1
+  const parts = {}
+  let from = 0
+  for (const s of steps) {
+    parts[s.id] = progressShare(onProgress, from / total, weight(s) / total, s.id)
+    from += weight(s)
+  }
+  return (done, count, label, fraction, phase) => (parts[phase] ?? onProgress)?.(done, count, label, fraction, phase)
+}

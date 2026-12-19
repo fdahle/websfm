@@ -24,6 +24,7 @@ import { clothNote, classCountsLine } from '../../core/lod/clothNote.js'
 import { DEFAULT_BUDGET_BYTES } from '../../core/dense/memBudget.js'
 import { pluralize } from '../../core/textFormat.js'
 import { stampOf } from '../../core/products/productSet.js'
+import { progressShare } from '../../core/runSteps.js'
 
 // A neighbourhood edit of a streamed cloud (Filter, Classify ground) runs tile by tile;
 // with more than one tile the tiles go to the whole pool. Each worker holds one tile at
@@ -47,6 +48,11 @@ const CHUNK_BYTES_PER_POINT = 150
 //
 // A COPC file (core/lod/copc.js) needs no octree of ours: it is copied into lod/ as it
 // is and read in place (`lod.format === 'copc'`, the file is `lod.dataFile`).
+// An octree built over the pool (buildOnPool): the bar's share of reading the source,
+// then of building the chunks; joining them takes the rest. A guess: the read decodes
+// or transforms every point, a chunk only sorts its own, the join copies.
+const OCTREE_SHARES = [0.5, 0.4]
+
 export function createCloudLod({
   clouds,
   log,
@@ -95,16 +101,23 @@ export function createCloudLod({
   // it comes back with chunks, every worker builds the next one until none is left, and
   // one worker joins them into the data file. `report`: the log line's kind, as the op
   // writes it (workers/ops/lod.js reportOctree). → the octree's metadata
+  //
+  // The three parts each count from 0 and the bar never goes back, so each fills its
+  // share of `onProgress`: the read, the chunks, the join (OCTREE_SHARES, a guess from
+  // the read being the longest). `first(pool, report)` reports through `report`.
   async function buildOnPool(first, { dir, name, report }, onProgress) {
-    if (POOL_SIZE < 2) return first(null)
+    if (POOL_SIZE < 2) return first(null, onProgress)
     const startedAt = Date.now()
     const tmpDir = `build-${name}`
     const chunkMax = Math.max(
       1_000_000,
       Math.min(CHUNK_MAX, Math.floor(DEFAULT_BUDGET_BYTES / POOL_SIZE / CHUNK_BYTES_PER_POINT)),
     )
-    const r = await first({ tmpDir, chunkMax })
+    const [readShare, chunkShare] = OCTREE_SHARES
+    const r = await first({ tmpDir, chunkMax }, progressShare(onProgress, 0, readShare))
     if (!r?.pooled) return r
+    const chunkBar = progressShare(onProgress, readShare, chunkShare)
+    const joinBar = progressShare(onProgress, readShare + chunkShare, 1 - readShare - chunkShare)
     const { chunks, ...state } = r.pooled
     const n = chunks.length
     const workers = Math.min(POOL_SIZE, n)
@@ -121,7 +134,7 @@ export function createCloudLod({
             const part = await workerBuildLodChunk({ tmpDir, state, chunk: chunks[index], index }, { worker: w })
             parts[index] = { index, ...part }
             built += chunks[index].count
-            onProgress?.(built, total, msg('progress.label.buildingOctree'), built / total)
+            chunkBar(built, total, msg('progress.label.buildingOctree'), built / total)
           }
         } catch (err) {
           failed = true
@@ -131,7 +144,7 @@ export function createCloudLod({
     )
     return workerFinishLodPool(
       { tmpDir, state, parts, dir, name, extra: r.extra, report: { ...report, startedAt, workers } },
-      { onLog: (m, l, c) => log(m, l, c ?? 'Products'), onProgress: (d, t, lbl, f) => onProgress?.(d, t, lbl, f) },
+      { onLog: (m, l, c) => log(m, l, c ?? 'Products'), onProgress: (d, t, lbl, f) => joinBar(d, t, lbl, f) },
     )
   }
 
@@ -162,12 +175,12 @@ export function createCloudLod({
     try {
       const dir = await opfs.lodDir(pid)
       const meta = await buildOnPool(
-        (pool) =>
+        (pool, report) =>
           workerBuildLod(
             { cloud: { count: cloud.count, pos, col, attributes }, dir, name, pool },
             {
               onLog: (m, l, c) => log(m, l, c ?? 'Products'),
-              onProgress: (d, t, lbl, f) => onProgress?.(d, t, lbl, f),
+              onProgress: (d, t, lbl, f) => report?.(d, t, lbl, f),
               transfer,
             },
           ),
@@ -219,12 +232,12 @@ export function createCloudLod({
         'Import',
       )
       const meta = await buildOnPool(
-        (pool) =>
+        (pool, report) =>
           workerBuildLod(
             { file, dir, name, pool },
             {
               onLog: (m, l, c) => log(m, l, c ?? 'Products'),
-              onProgress: (d, t, lbl, f) => onProgress?.(d, t, lbl, f),
+              onProgress: (d, t, lbl, f) => report?.(d, t, lbl, f),
             },
           ),
         { dir, name, report: { kind: 'import' } },
@@ -548,18 +561,18 @@ export function createCloudLod({
       'info',
       'Products',
     )
+    // The tiles filled n / (n + 1) of the bar; the octree of their outputs fills the rest.
     return buildOnPool(
-      (pool) =>
+      (pool, report) =>
         workerTransformLod(
           { ...input, tiles: { dir, plan, limit }, pool },
           {
             onLog: (m, l, c) => log(m, l, c ?? 'Products'),
-            onProgress: (d, t) =>
-              onProgress?.(n + d / Math.max(1, t), n + 1, msg('progress.label.sortingOctree'), (n + d / t) / (n + 1)),
+            onProgress: (d, t) => report?.(d, t, msg('progress.label.sortingOctree'), d / Math.max(1, t)),
           },
         ),
       { dir: input.dir, name: input.name, report: { kind: 'edit', sourcePoints: input.lod.points } },
-      onProgress,
+      progressShare(onProgress, n / (n + 1), 1 / (n + 1)),
     )
   }
 
@@ -587,12 +600,12 @@ export function createCloudLod({
       const meta =
         (await editTilesOnPool(input, onProgress)) ??
         (await buildOnPool(
-          (pool) =>
+          (pool, report) =>
             workerTransformLod(
               { ...input, pool },
               {
                 onLog: (m, l, c) => log(m, l, c ?? 'Products'),
-                onProgress: (d, t, lbl, f) => onProgress?.(d, t, lbl, f),
+                onProgress: (d, t, lbl, f) => report?.(d, t, lbl, f),
               },
             ),
           { dir, name: fileName, report: { kind: 'edit', sourcePoints: source.lod.points } },
