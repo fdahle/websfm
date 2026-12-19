@@ -744,6 +744,9 @@ export function createSparseRun({
                   k6: s.k6,
                   p1: s.p1,
                   p2: s.p2,
+                  // The frame's affinity and non-orthogonality (px), part of the lens.
+                  b1: s.b1,
+                  b2: s.b2,
                   distortionModel: s.distortionModel,
                   // Film-scan interior orientation (F4): kind + fiducial calibration.
                   // The sfm ingest fits a per-image transform and builds one canonical

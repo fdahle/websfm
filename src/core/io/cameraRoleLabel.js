@@ -19,6 +19,6 @@ export function cameraRoleLabel(id) {
   }
   const acc = /^accuracy(\w+)$/.exec(id)
   if (acc && ACCURACY_AXES.has(acc[1])) return msg('importCameras.role.accuracy', { axis: acc[1] })
-  if (/^[kp]\d$/.test(id)) return msg('importCameras.role.distortion', { coeff: id })
+  if (/^[kpb]\d$/.test(id)) return msg('importCameras.role.distortion', { coeff: id })
   return msg(`importCameras.role.${id}`)
 }

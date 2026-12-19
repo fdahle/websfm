@@ -441,8 +441,9 @@ drone block's focal can drift a third below its EXIF value over the first few do
 and every later solve that moved it back would be refused). A guessed focal is no measurement (a 153 mm lens on 230 mm film sits
 33 % below the guess), so it gets wide bounds instead: 60 % per pass, within [0.3, 1.7] ×
 the guess. The lens may move a photo's corner by at most 25 % of its diagonal, counting the
-decentring terms with the radial ones (as `distort_norm` applies them), and p1, p2 may not
-exceed 0.01 (real lenses: a few 10⁻⁴). They free with the principal point, earlier than k3,
+decentring terms with the radial ones (as `distort_norm` applies them) and the frame's b1,
+b2, and p1, p2 may not exceed 0.01 (real lenses: a few 10⁻⁴), nor b1, b2 2 % of the focal
+(`affinity`). They free with the principal point, earlier than k3,
 and trade against it; a radial-only corner check passed p1 = p2 = 0.1, 876 px at the corner
 of a 4,000 × 3,000 photo.
 
@@ -701,15 +702,23 @@ free) is available but off: it bought nothing measurable.
 Bundle adjustment can refine a **shared** set of intrinsics per **sensor group** (cameras
 sharing a sensor id; unassigned cameras are their own group). The terms are a bitmask
 (`bundle.rs` `refine_mask`: 1 = f, 2 = cxcy, 4 = k1, 8 = k2, 16 = k3, 32 = k4 (fisheye),
-64 = rolling-shutter τ (§4.7), 128 = rig offsets (§4.8), 256 = p1, p2; JS `refineModeMask`
-parses strings such as `'f,cxcy,p,k1,k2,k3'`):
+64 = rolling-shutter τ (§4.7), 128 = rig offsets (§4.8), 256 = p1, p2, 512 = b1,
+1024 = b2; JS `refineModeMask` parses strings such as `'f,cxcy,p,k1,k2,k3'`):
 - `f`: a focal **scale** (init 1, multiplies fx and fy), which keeps per-camera seed
   differences while sharing one DOF;
 - `cxcy`: shared principal-point offsets;
 - `k1,k2,k3` and `p` (Brown 1966, OpenCV convention): `x' = x·m + 2p1·xy + p2·(r² + 2x²)`,
   `y' = y·m + p1·(r² + 2y²) + 2p2·xy`, `m = 1 + k1·r² + k2·r⁴ + k3·r⁶`, `u = fx·x' + cx`,
   with exact analytic Jacobians (`distort_jac`, tested against central differences); a
-  fisheye group's terms are its Kannala–Brandt k1–k4.
+  fisheye group's terms are its Kannala–Brandt k1–k4;
+- `b1`, `b2`: the frame's affinity and non-orthogonality in pixels, Metashape's terms,
+  after the lens: `u = (fx + b1)·x' + b2·y' + cx` (`camera.rs frame_u`), `v` unchanged.
+  With `e_x = 1 + b1/fx`, `e_y = b2/fx`, every u-row derivative through the lens becomes
+  `fx·(e_x·∂x' + e_y·∂y')`, and `∂u/∂b1 = x'`, `∂u/∂b2 = y'`. A Brown-family group only (a
+  fisheye has none); at b = 0 the code takes the plain branch, so a solve without them is
+  unchanged bit for bit. They are seeded from the sensor (the lens list's slots 7–8) and
+  held unless the refine string names them; Auto never does. `frame_affinity_tests.rs`
+  recovers them from a pinhole seed.
 
 **On by default.** `refineIntrinsics: 'auto'` resolves per run (`sfm.js`): **staged** when
 no sensor has a calibrated distortion model (EXIF-only cameras, film scans), `'none'` when a
@@ -991,6 +1000,17 @@ self-calibration guard rejects such a lens (`radial-fold`).
 `RADIAL_FISHEYE`, `OPENCV_FISHEYE`). `distortionOf` applies only the active model's
 coefficients, so a stale k3 cannot leak; a sensor with no model set uses all five Brown
 terms.
+
+**Frame terms** b1 (affinity) and b2 (non-orthogonality), in pixels, belong to the image
+frame rather than the lens: any Brown-family model carries them when the sensor has them
+(`FRAME_COEFFS`), a fisheye never. They act at the pixel level only: `distortPixel` maps
+the distorted normalised point to `u = (fx + b1)·x_d + b2·y_d + cx`, `v = fy·y_d + cy`, and
+`undistortPixel` inverts them exactly first (`y_d = (v − cy)/fy`, then
+`x_d = (u − cx − b2·y_d)/(fx + b1)`), the same operations as `distort.rs
+undistort_brown_pixels`, so the crate's fold is bit-identical. `distortNormalized` leaves
+them out. This is Metashape's frame model with `f` as fx, so its calibrations import and
+export with them (`metashapeXml.js`); COLMAP and transforms.json get pinhole cameras with
+the keypoints already undistorted, as for every lens.
 
 **A pinhole view of the recorded pixels** (the load-bearing design choice): the pipeline
 reads each image's keypoints undistorted by its group's current lens (`undistortPixel`), so
@@ -2552,7 +2572,7 @@ model).
 | SfM type | incremental | incremental | same family |
 | Resection | **P3P Lambda-Twist** + MSAC + GN | P3P + RANSAC | |
 | BA | LM + Schur + adaptive Huber (from scratch) | LM + Schur (Ceres) | no external solver |
-| Self-cal | shared f / cx,cy / k1–k3, p1, p2, staged by model size, the full lens in BA | full intrinsic groups | bitmask-selected; on by default (`auto`) |
+| Self-cal | shared f / cx,cy / k1–k3, p1, p2 (b1, b2 when chosen), staged by model size, the full lens in BA | full intrinsic groups | bitmask-selected; on by default (`auto`) |
 | Distortion | Brown / rational / fisheye; BA fits the recorded pixels with the full lens | same models, in BA | the rest reads a pinhole view (§5) |
 | Dense | PatchMatch MVS (CPU + WebGPU), ACMH + planar priors in Full | PatchMatch MVS | GPU path is WGSL |
 | Georef | Horn 7-param + camera/GCP/DEM-constrained BA | model_aligner / GCP | |

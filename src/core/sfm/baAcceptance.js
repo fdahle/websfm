@@ -61,11 +61,16 @@ function projectFullGlobal(cam, K, x, y, z) {
     // Brown's decentring terms (OpenCV's p1, p2; bundle.rs distort_norm).
     const p1 = K.p1 ?? 0,
       p2 = K.p2 ?? 0
+    let xd = a * d,
+      yd = b * d
     if (p1 || p2) {
-      const xd = a * d + 2 * p1 * a * b + p2 * (r2 + 2 * a * a)
-      const yd = b * d + p1 * (r2 + 2 * b * b) + 2 * p2 * a * b
-      return { x: K.fx * xd + K.cx, y: K.fy * yd + K.cy }
+      xd += 2 * p1 * a * b + p2 * (r2 + 2 * a * a)
+      yd += p1 * (r2 + 2 * b * b) + 2 * p2 * a * b
     }
+    // The frame's affinity and non-orthogonality (bundle/camera.rs frame_u).
+    const b1 = K.b1 ?? 0,
+      b2 = K.b2 ?? 0
+    if (p1 || p2 || b1 || b2) return { x: (K.fx + b1) * xd + b2 * yd + K.cx, y: K.fy * yd + K.cy }
   }
   return { x: K.fx * a * d + K.cx, y: K.fy * b * d + K.cy }
 }

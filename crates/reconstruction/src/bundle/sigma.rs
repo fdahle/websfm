@@ -113,12 +113,16 @@ pub(crate) fn lens_sigmas(m: &Model, plan: &Plan, st: &State, solver: &SolverOpt
         o[1] = sh(l.idx_dcx, HOLD_CX);
         o[2] = sh(l.idx_dcy, HOLD_CY);
         for j in 0..4 { o[3 + j] = if l.k_live(g, j) { sh(l.idx_k[j], HOLD_K1 << j) } else { f64::NAN }; }
-        if l.p_live(g) { o[7] = sh(l.idx_p1, HOLD_P1); o[8] = sh(l.idx_p2, HOLD_P2); }
+        if l.p_live(g) {
+            o[7] = sh(l.idx_p1, HOLD_P1); o[8] = sh(l.idx_p2, HOLD_P2);
+            o[9] = sh(l.idx_b1, HOLD_B1); o[10] = sh(l.idx_b2, HOLD_B2);
+        }
         // The output terms' indices in the group (−1: not solved), then each pair's
         // correlation, the mean of the two columns' entries over the two σ (scale-free, so
         // the focal's scale needs no factor).
         let mut at = [-1isize; LENS_SIGMA_LEN];
-        let idx = [l.idx_s, l.idx_dcx, l.idx_dcy, l.idx_k[0], l.idx_k[1], l.idx_k[2], l.idx_k[3], l.idx_p1, l.idx_p2];
+        let idx = [l.idx_s, l.idx_dcx, l.idx_dcy, l.idx_k[0], l.idx_k[1], l.idx_k[2], l.idx_k[3], l.idx_p1, l.idx_p2,
+                   l.idx_b1, l.idx_b2];
         for (t, a) in at.iter_mut().enumerate() { if out[g * LENS_SIGMA_LEN + t].is_finite() { *a = idx[t]; } }
         for (k, (a, b)) in lens_corr_pairs().enumerate() {
             let (ia, ib) = (at[a], at[b]);

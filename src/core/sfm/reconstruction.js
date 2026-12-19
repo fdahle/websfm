@@ -89,11 +89,22 @@ export async function startThreadPool(cap) {
 // loaded yet, and the caller then takes the JS path.
 //   xy: Float64Array of every image's points, image after image; starts: Uint32Array,
 //   each image's first point plus the total; k: Float64Array [fx, fy, cx, cy] per image;
-//   d: the bag ({k1…k6, p1, p2}, absent terms 0).
+//   d: the bag ({k1…k6, p1, p2, b1, b2}, absent terms 0).
 export function undistortBrownPixels(xy, starts, k, d, iters = 20) {
   const run = threadedModule?.undistort_brown_pixels ?? (wasmReady ? undistort_brown_pixels : null)
   if (!run) return null
-  const bag = Float64Array.of(d.k1 ?? 0, d.k2 ?? 0, d.k3 ?? 0, d.k4 ?? 0, d.k5 ?? 0, d.k6 ?? 0, d.p1 ?? 0, d.p2 ?? 0)
+  const bag = Float64Array.of(
+    d.k1 ?? 0,
+    d.k2 ?? 0,
+    d.k3 ?? 0,
+    d.k4 ?? 0,
+    d.k5 ?? 0,
+    d.k6 ?? 0,
+    d.p1 ?? 0,
+    d.p2 ?? 0,
+    d.b1 || 0,
+    d.b2 || 0,
+  )
   return run(xy, starts, k, bag, iters)
 }
 
@@ -448,9 +459,10 @@ export async function solvePnp(pts3d, pts2d, K, opts = {}) {
 // `opts`:
 //   maxIters          — outer LM iterations (default 30)
 //   refineIntrinsics  — comma-separated self-calibration terms, any subset of
-//                       'f','cxcy','k1','k2','k3','k4' (e.g. 'f,k1' or 'f,cxcy,k1,k2,k3');
-//                       'none'/'' disables. Parsed to the crate's refine BITMASK
-//                       (1=f, 2=cxcy, 4=k1, 8=k2, 16=k3, 32=k4) by refineModeMask. On a
+//                       'f','cxcy','k1','k2','k3','k4','p','b1','b2' (e.g. 'f,k1' or
+//                       'f,cxcy,k1,k2,k3'); 'none'/'' disables. Parsed to the crate's
+//                       refine BITMASK (1=f, 2=cxcy, 4=k1, 8=k2, 16=k3, 32=k4, 256=p,
+//                       512=b1, 1024=b2) by refineModeMask; p, b1, b2 need `fullLens`. On a
 //                       fisheye camera the k terms are its own Kannala–Brandt terms
 //                       (k4 exists only there).
 //   intrinsics        — { fx, fy, cx, cy } per camera; a FISHEYE camera also carries
@@ -490,14 +502,30 @@ export async function solvePnp(pts3d, pts2d, K, opts = {}) {
 // capture is kept (the reference camera's where it has one).
 // `opts.fullLens`: the observations are the pixels the lens recorded and each camera's
 // intrinsics carry its whole lens: Brown `k1`–`k3`, `p1`, `p2` (OpenCV's), or a fisheye's
-// `k1`–`k4`. The crate then fits that lens as the seed (refine bit `p` = 256 frees
-// p1, p2) and the result's intrinsics carry `p1`, `p2` too. Without it the call is the
-// pinhole-frame one: Brown coefficients in `intrinsics` are ignored.
-const REFINE_BIT = { f: 1, cxcy: 2, k1: 4, k2: 8, k3: 16, k4: 32, p: 256 }
+// `k1`–`k4`, and a Brown camera the frame's `b1`, `b2` (pixels, distortion.js). The crate
+// then fits that lens as the seed (refine bit `p` = 256 frees p1, p2; `b1` = 512 and
+// `b2` = 1024 the frame terms) and the result's intrinsics carry `p1`, `p2`, `b1`, `b2`
+// too. Without it the call is the pinhole-frame one: Brown coefficients in `intrinsics`
+// are ignored.
+const REFINE_BIT = { f: 1, cxcy: 2, k1: 4, k2: 8, k3: 16, k4: 32, p: 256, b1: 512, b2: 1024 }
 // bundle.rs `bundle_adjust_held` ▸ `hold_of_cam`: the refine bits with the principal point
 // and the decentring pair split per axis, so one entered value may be held alone.
-export const HOLD_BIT = { f: 1, cx: 2, cy: 512, k1: 4, k2: 8, k3: 16, k4: 32, readout: 64, rig: 128, p1: 256, p2: 1024 }
-export const HOLD_LENS = 1 | 2 | 512 | 4 | 8 | 16 | 32 | 256 | 1024
+export const HOLD_BIT = {
+  f: 1,
+  cx: 2,
+  cy: 512,
+  k1: 4,
+  k2: 8,
+  k3: 16,
+  k4: 32,
+  readout: 64,
+  rig: 128,
+  p1: 256,
+  p2: 1024,
+  b1: 2048,
+  b2: 4096,
+}
+export const HOLD_LENS = 1 | 2 | 512 | 4 | 8 | 16 | 32 | 256 | 1024 | 2048 | 4096
 // Parse a refine-terms string into the crate's bitmask. Unknown / 'none' tokens
 // contribute nothing (so 'none', '', undefined → 0).
 export function refineModeMask(spec) {
@@ -526,7 +554,7 @@ export const BA_SOLVER_KEYS = [
 
 // bundle.rs LENS_SIGMA_LEN: per lens group, the standard deviations of these terms
 // (pixels for fx, cx, cy), NaN for a term the call did not refine.
-export const LENS_SIGMA_KEYS = ['fx', 'cx', 'cy', 'k1', 'k2', 'k3', 'k4', 'p1', 'p2']
+export const LENS_SIGMA_KEYS = ['fx', 'cx', 'cy', 'k1', 'k2', 'k3', 'k4', 'p1', 'p2', 'b1', 'b2']
 // bundle/solve.rs LENS_CORR_LEN: after every group's σ, per group the correlation of each
 // pair of those terms, in this order (lens_corr_pairs), NaN where either is not solved.
 export const LENS_CORR_PAIRS = LENS_SIGMA_KEYS.flatMap((a, i) => LENS_SIGMA_KEYS.slice(i + 1).map((b) => [a, b]))
@@ -789,15 +817,17 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
     kFlat.set([fx, fy, cx, cy], c * 4)
   })
   // bundle.rs `fisheye_flat`: [terms, k1, k2, k3, k4] per camera, empty when no camera
-  // is a fisheye (the crate then runs exactly as before); with `fullLens`, 7 a camera,
-  // [terms, k1, k2, k3, k4, p1, p2], a Brown camera's terms 0 and its coefficients the seed.
+  // is a fisheye (the crate then runs exactly as before); with `fullLens`, 9 a camera,
+  // [terms, k1, k2, k3, k4, p1, p2, b1, b2], a Brown camera's terms 0 and its coefficients
+  // the seed.
   const anyFisheye = intrinsics.some((k) => k?.fisheye)
-  const lensStride = fullLens ? 7 : 5
+  const lensStride = fullLens ? 9 : 5
   const fisheyeFlat = new Float64Array(fullLens || anyFisheye ? nCam * lensStride : 0)
   intrinsics.forEach((k, c) => {
     const at = c * lensStride
     if (k?.fisheye) fisheyeFlat.set([k.fisheyeTerms || 4, k.k1 || 0, k.k2 || 0, k.k3 || 0, k.k4 || 0], at)
-    else if (fullLens) fisheyeFlat.set([0, k?.k1 || 0, k?.k2 || 0, k?.k3 || 0, 0, k?.p1 || 0, k?.p2 || 0], at)
+    else if (fullLens)
+      fisheyeFlat.set([0, k?.k1 || 0, k?.k2 || 0, k?.k3 || 0, 0, k?.p1 || 0, k?.p2 || 0, k?.b1 || 0, k?.b2 || 0], at)
   })
 
   // Points about the centroid.
@@ -915,12 +945,12 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
   )
   const ms = performance.now() - tCall
   // Layout: cameras(nCam×12), points(nPts×3), intrinsics(nCam×8 = fx,fy,cx,cy,k1,k2,k3,k4;
-  // ×10 with p1,p2 under `fullLens`), costBefore, costAfter, anchorRmsAfter,
+  // ×12 with p1,p2,b1,b2 under `fullLens`), costBefore, costAfter, anchorRmsAfter,
   // cameraPriorRmsAfter, the solver stats (BA_SOLVER_KEYS), with `lensSigma` the lens
   // groups' σ ([groups, then LENS_SIGMA_KEYS per group]), with `precision` its section
   // (parsePrecision), the readout times (rolling shutter), then a variable-length
   // per-iteration RMS convergence trace.
-  const intrStride = fullLens ? 10 : 8
+  const intrStride = fullLens ? 12 : 8
   const intrBase = nCam * 12 + nPts * 3
   const base = intrBase + nCam * intrStride
   const sigmaBase = base + 4 + BA_SOLVER_KEYS.length
@@ -999,7 +1029,9 @@ export async function bundleAdjust(cameras, intrinsics, points3d, observations, 
       k2: raw[b + 5],
       k3: raw[b + 6],
       k4: raw[b + 7],
-      ...(fullLens && !intrinsics[c]?.fisheye ? { p1: raw[b + 8], p2: raw[b + 9] } : {}),
+      ...(fullLens && !intrinsics[c]?.fisheye
+        ? { p1: raw[b + 8], p2: raw[b + 9], b1: raw[b + 10], b2: raw[b + 11] }
+        : {}),
     }
     return intrinsics[c]?.fisheye ? { ...k, fisheye: true, fisheyeTerms: intrinsics[c].fisheyeTerms } : k
   })

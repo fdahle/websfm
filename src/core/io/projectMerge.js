@@ -36,6 +36,8 @@ const SENSOR_FIELDS = [
   'k6',
   'p1',
   'p2',
+  'b1',
+  'b2',
   'pixelSize',
   'sensorWidthMm',
   'distortionModel',

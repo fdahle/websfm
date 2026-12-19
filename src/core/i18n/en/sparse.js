@@ -53,6 +53,7 @@ export default {
     fk1: 'Focal + radial k1',
     fcxcyk123: 'Focal + principal point + k1,k2,k3',
     fcxcyk1234: 'Focal + principal point + k1–k4 (fisheye)',
+    fcxcyk123pb: 'Full frame: + p1, p2, b1, b2',
   },
   selfCalHint: {
     auto:
@@ -67,6 +68,10 @@ export default {
     fcxcyk1234:
       'Solve focal, principal point and all four fisheye terms of a Fisheye (k1–k4) lens; on any other lens the ' +
       'same as k1,k2,k3.',
+    fcxcyk123pb:
+      'Solve focal, principal point, k1–k3, the decentring p1, p2 and the frame terms b1 (affinity) and b2 ' +
+      '(non-orthogonality), as Metashape’s full calibration does. For film scans and calibration-grade blocks; ' +
+      'b1, b2 are near zero on a digital camera.',
   },
   rollingShutter: 'Rolling shutter',
   rollingShutterOption: { off: 'Off', on: 'Estimate the readout time' },
@@ -121,6 +126,7 @@ export default {
       fk1: 'the focal length and radial k1',
       fck3: 'the focal length, principal point and radial k1–k3',
       fck4: 'the focal length, principal point and k1–k4 on a fisheye lens (k1–k3 on any other)',
+      fck3pb: 'the focal length, principal point, k1–k3, p1, p2 and the frame’s b1, b2',
     },
     rollingShutter: {
       off: 'Off: every row of a photo is taken as read at the same instant, right for a mechanical or global shutter.',

@@ -384,13 +384,14 @@ export function metashapeSensor(sensor, images = []) {
     // Metashape's p1/p2 are OpenCV's p2/p1.
     p1: fisheye ? null : c.p2 || null,
     p2: fisheye ? null : c.p1 || null,
+    // The frame's affinity and non-orthogonality, in pixels as WebSfM's (distortion.js).
+    b1: fisheye ? null : c.b1 || null,
+    b2: fisheye ? null : c.b2 || null,
     pixelSize: sensor.pixelSize ?? null,
     distortionModel: fisheye ? 'fisheye' : metashapeCoeffs(c) ? 'brown' : 'pinhole',
     marks: null,
   }
-  const dropped = fisheye
-    ? ['b1', 'b2', 'p1', 'p2', 'p3'].filter((k) => c[k])
-    : ['k4', 'b1', 'b2', 'p3'].filter((k) => c[k])
+  const dropped = fisheye ? ['b1', 'b2', 'p1', 'p2', 'p3'].filter((k) => c[k]) : ['k4', 'p3'].filter((k) => c[k])
   const shift = fisheye ? null : cornerShiftPx({ ...c, width, height }, dropped)
   return { sensor: out, dropped, droppedPx: shift }
 }
@@ -595,14 +596,14 @@ export function scaleSensorTo(sensor, width, height) {
 
 // ── Writing ───────────────────────────────────────────────────────────────────
 
-// Metashape's frame model u = W/2 + cx + x'·f, v = H/2 + cy + y'·f (pixel edges),
-// with its k1–k3 and p1/p2 (core of the reader above), at normalised point (x, y).
+// Metashape's frame model u = W/2 + cx + x'·(f + b1) + y'·b2, v = H/2 + cy + y'·f (pixel
+// edges), with its k1–k3 and p1/p2 (core of the reader above), at normalised point (x, y).
 function metashapeProject(c, x, y, W, H) {
   const r2 = x * x + y * y
   const rad = 1 + r2 * (c.k1 + r2 * (c.k2 + r2 * c.k3))
   const xd = x * rad + c.p1 * (r2 + 2 * x * x) + 2 * c.p2 * x * y
   const yd = y * rad + c.p2 * (r2 + 2 * y * y) + 2 * c.p1 * x * y
-  return [W / 2 + c.cx + xd * c.f, H / 2 + c.cy + yd * c.f]
+  return [W / 2 + c.cx + xd * (c.f + (c.b1 || 0)) + yd * (c.b2 || 0), H / 2 + c.cy + yd * c.f]
 }
 
 const FRAME_TERMS = ['f', 'cx', 'cy', 'k1', 'k2', 'k3', 'p1', 'p2']
@@ -611,8 +612,11 @@ const FRAME_TERMS = ['f', 'cx', 'cy', 'k1', 'k2', 'k3', 'p1', 'p2']
 // and `toMark`, the camera's pixel → photo mark pixel (pixel edges) through its whole
 // lens (displayFrame.js makePinholeToMark: the group's own model, any self-calibrated
 // terms on top, which no single model holds exactly). Fitted over a grid that covers
-// the photo; → { calibration, rmsPx, maxPx } with the misfit in photo pixels.
-export function fitMetashapeFrame(toMark, K, width, height, { grid = 24 } = {}) {
+// the photo; → { calibration, rmsPx, maxPx } with the misfit in photo pixels. `frameTerms`
+// also fits the frame's b1, b2 (a lens that has them): left out otherwise, so a lens
+// without them is written without them.
+export function fitMetashapeFrame(toMark, K, width, height, { grid = 24, frameTerms = false } = {}) {
+  const terms = frameTerms ? [...FRAME_TERMS, 'b1', 'b2'] : FRAME_TERMS
   const pts = []
   for (let i = 0; i <= grid; i++) {
     for (let j = 0; j <= grid; j++) {
@@ -625,25 +629,26 @@ export function fitMetashapeFrame(toMark, K, width, height, { grid = 24 } = {}) 
     }
   }
   const c = { f: K.fy, cx: K.cx + 0.5 - width / 2, cy: K.cy + 0.5 - height / 2, k1: 0, k2: 0, k3: 0, p1: 0, p2: 0 }
+  if (frameTerms) Object.assign(c, { b1: 0, b2: 0 })
   const residuals = (p) =>
     pts.flatMap((q) => {
       const [u, v] = metashapeProject(p, q.x, q.y, width, height)
       return [u - q.mx, v - q.my]
     })
-  // Gauss–Newton with a numeric Jacobian: eight terms, a few hundred points.
+  // Gauss–Newton with a numeric Jacobian: eight (ten) terms, a few hundred points.
   for (let it = 0; it < 20; it++) {
     const r0 = residuals(c)
-    const J = FRAME_TERMS.map((k) => {
-      const h = k === 'f' || k === 'cx' || k === 'cy' ? 1e-4 : 1e-7
+    const J = terms.map((k) => {
+      const h = k === 'f' || k === 'cx' || k === 'cy' || k === 'b1' || k === 'b2' ? 1e-4 : 1e-7
       const r1 = residuals({ ...c, [k]: c[k] + h })
       return r1.map((v, i) => (v - r0[i]) / h)
     })
-    const n = FRAME_TERMS.length
+    const n = terms.length
     const A = Array.from({ length: n }, (_, a) => Array.from({ length: n }, (_, b) => dot(J[a], J[b])))
     const g = J.map((col) => dot(col, r0))
     const step = solve(A, g)
     if (!step) break
-    FRAME_TERMS.forEach((k, i) => (c[k] -= step[i]))
+    terms.forEach((k, i) => (c[k] -= step[i]))
     if (Math.max(...step.map(Math.abs)) < 1e-12) break
   }
   const r = residuals(c)
@@ -937,7 +942,7 @@ export function buildMetashapeXml({
     }
     L.push(`        <calibration type="${s.type ?? 'frame'}" class="adjusted">`)
     if (!s.film) L.push(`          <resolution width="${s.width}" height="${s.height}"/>`)
-    for (const k of ['f', 'cx', 'cy', 'k1', 'k2', 'k3', 'k4', 'p1', 'p2']) {
+    for (const k of ['f', 'cx', 'cy', 'b1', 'b2', 'k1', 'k2', 'k3', 'k4', 'p1', 'p2']) {
       const v = term(c[k])
       if ((k === 'f' || k === 'cx' || k === 'cy' || v) && finite(v)) L.push(`          <${k}>${n17(v)}</${k}>`)
     }

@@ -195,4 +195,4 @@ export function estimatedCalibration({
 }
 
 // The lens terms bundle adjustment reports a σ for (reconstruction.js LENS_SIGMA_KEYS).
-const SIGMA_LENS_TERMS = ['k1', 'k2', 'k3', 'k4', 'p1', 'p2']
+const SIGMA_LENS_TERMS = ['k1', 'k2', 'k3', 'k4', 'p1', 'p2', 'b1', 'b2']

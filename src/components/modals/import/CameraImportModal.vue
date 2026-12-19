@@ -177,7 +177,7 @@ function describeSensor(s) {
   if (s.pixelSize != null) part('pixel', { size: fmt(s.pixelSize) })
   if (s.cx != null || s.cy != null || s.ppxMm != null || s.ppyMm != null) part('principal')
   if (s.distortionModel) part('lens', { model: s.distortionModel })
-  if (['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'p1', 'p2'].some((k) => s[k] != null)) part('distortion')
+  if (['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'p1', 'p2', 'b1', 'b2'].some((k) => s[k] != null)) part('distortion')
   if (s.marks) part('marks', { n: s.marks.length })
   return parts.join(' · ')
 }

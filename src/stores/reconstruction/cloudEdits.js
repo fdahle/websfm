@@ -595,7 +595,15 @@ export function createCloudEdits({
         out[img.uuid] = { ...dist }
         continue
       }
-      const brown = (d) => ({ k1: d?.k1 || 0, k2: d?.k2 || 0, k3: d?.k3 || 0, p1: d?.p1 || 0, p2: d?.p2 || 0 })
+      const brown = (d) => ({
+        k1: d?.k1 || 0,
+        k2: d?.k2 || 0,
+        k3: d?.k3 || 0,
+        p1: d?.p1 || 0,
+        p2: d?.p2 || 0,
+        b1: d?.b1 || 0,
+        b2: d?.b2 || 0,
+      })
       if (selfCal && hasDistortion(selfCal)) {
         // An older run's radial correction on top of the sensor's lens: the recorded pixel
         // is the view with the correction, then the lens, put back; the solve starts from
@@ -608,6 +616,8 @@ export function createCloudEdits({
           k3: a.k3 + b.k3,
           p1: a.p1,
           p2: a.p2,
+          b1: a.b1,
+          b2: a.b2,
           layers: [b, ...(dist ? [a] : [])],
         }
       } else out[img.uuid] = dist ? brown(dist) : null
@@ -634,7 +644,9 @@ export function createCloudEdits({
   function lensLine(lenses) {
     const lens = Object.values(lenses ?? {}).find(Boolean)
     if (!lens) return 'lens unchanged'
-    const terms = lens.fisheye ? ['k1', 'k2', 'k3', 'k4'] : ['k1', 'k2', 'k3', 'p1', 'p2']
+    const terms = lens.fisheye
+      ? ['k1', 'k2', 'k3', 'k4']
+      : ['k1', 'k2', 'k3', 'p1', 'p2', ...(lens.b1 || lens.b2 ? ['b1', 'b2'] : [])]
     return `lens ${terms.map((k) => `${k} ${(lens[k] ?? 0).toPrecision(4)}`).join(', ')}`
   }
 

@@ -97,6 +97,41 @@ describe('distortion (Brown–Conrady)', () => {
     }
   })
 
+  // Metashape's frame terms: u = (fx + b1)·xd + b2·yd + cx, after the lens, in pixels.
+  it('applies the frame terms b1, b2 after the lens, and inverts them exactly', () => {
+    const K = { fx: 3000, fy: 3000, cx: 2000, cy: 1500 }
+    const only = { b1: 12, b2: -8 }
+    // No lens: the point at (1, 0.5) normalised moves by b1·1 + b2·0.5 in x only.
+    const p = distortPixel(5000, 3000, K, only)
+    expect(p.x).toBeCloseTo(5000 + 12 - 4, 9)
+    expect(p.y).toBe(3000)
+    for (const d of [only, { k1: -0.12, k2: 0.01, p1: 0.002, p2: -0.001, b1: 20, b2: -15 }]) {
+      let maxErr = 0
+      for (const [u, v] of [
+        [0, 0],
+        [4000, 3000],
+        [0, 3000],
+        [4000, 0],
+        [1000, 2500],
+      ]) {
+        const dp = distortPixel(u, v, K, d)
+        const up = undistortPixel(dp.x, dp.y, K, d)
+        maxErr = Math.max(maxErr, Math.hypot(up.x - u, up.y - v))
+      }
+      expect(maxErr).toBeLessThan(1e-6)
+    }
+  })
+
+  it('carries b1, b2 for a Brown-family lens and leaves them off a fisheye', () => {
+    expect(hasDistortion({ b1: 0.5 })).toBe(true)
+    expect(distortionOf({ k1: -0.1, b1: 3, b2: -1 })).toMatchObject({ k1: -0.1, b1: 3, b2: -1 })
+    expect(distortionOf({ distortionModel: 'fisheye', k1: 0.1, b1: 3 })?.b1).toBeUndefined()
+    // A fisheye ignores them even when handed them.
+    const K = { fx: 1000, fy: 1000, cx: 500, cy: 500 }
+    const fe = { fisheye: true, k1: 0.01 }
+    expect(distortPixel(700, 600, K, { ...fe, b1: 50 })).toEqual(distortPixel(700, 600, K, fe))
+  })
+
   it('normalized inverse recovers the forward input', () => {
     const [xd, yd] = distortNormalized(0.4, -0.3, D)
     const [x, y] = undistortNormalized(xd, yd, D)

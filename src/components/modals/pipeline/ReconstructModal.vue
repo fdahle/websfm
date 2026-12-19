@@ -144,6 +144,7 @@ const SELF_CAL_MODES = [
   ['f,k1', 'fk1'],
   ['f,cxcy,k1,k2,k3', 'fcxcyk123'],
   ['f,cxcy,k1,k2,k3,k4', 'fcxcyk1234'],
+  ['f,cxcy,k1,k2,k3,p,b1,b2', 'fcxcyk123pb'],
 ]
 const selfCalKey = (v) => SELF_CAL_MODES.find(([m]) => m === v)?.[1] ?? null
 // Why a setting of the run cannot change now (its control's title), or null.

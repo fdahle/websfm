@@ -262,9 +262,9 @@ pub(crate) struct SolveStats {
 // with their count and PRECISION_CONTROL each), then the readout times (bundle_adjust_rs),
 // then the per-iteration RMS trace.
 pub(crate) const BA_STATS_LEN: usize = 12;
-// Per lens group: σ of fx, cx, cy, k1, k2, k3, k4, p1, p2 (pixels for the first three);
+// Per lens group: σ of fx, cx, cy, k1, k2, k3, k4, p1, p2, b1, b2 (pixels for fx, cx, cy, b1, b2);
 // NaN for a term the call did not refine.
-pub(crate) const LENS_SIGMA_LEN: usize = 9;
+pub(crate) const LENS_SIGMA_LEN: usize = 11;
 // Per group after the σ: the correlation of each pair of those terms, in lens_corr_pairs'
 // order (NaN where either is not solved).
 pub(crate) const LENS_CORR_LEN: usize = LENS_SIGMA_LEN * (LENS_SIGMA_LEN - 1) / 2;

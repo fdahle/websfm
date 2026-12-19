@@ -93,6 +93,22 @@ describe('validateSelfCalUpdate', () => {
     })
   })
 
+  describe('frame terms b1, b2', () => {
+    const at = (b) =>
+      validateSelfCalUpdate({
+        before: { fx: 3000, fy: 3000, cx: 2000, cy: 1500 },
+        proposed: { fx: 3000, fy: 3000, cx: 2000, cy: 1500, ...b },
+        nominalFx: 3000,
+        width: 4000,
+        height: 3000,
+      })
+    it('rejects an affinity no frame has, keeps a real one', () => {
+      expect(at({ b1: 0.03 * 3000 }).code).toBe('affinity')
+      expect(at({ b2: -0.03 * 3000 }).code).toBe('affinity')
+      expect(at({ b1: 4.2, b2: -1.3 }).ok).toBe(true)
+    })
+  })
+
   it('rejects a folded radial curve and a runaway principal point', () => {
     expect(validateSelfCalUpdate(input({ k1: -10 })).code).toBe('radial-fold')
     expect(validateSelfCalUpdate(input({ cx: 2200 })).code).toBe('principal-point')

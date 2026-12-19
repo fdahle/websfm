@@ -27,7 +27,8 @@ For a film camera, the values are in pixels of the film frame its fiducials defi
 not of the scan.
 
 The lens columns hold the lens the model was solved with: the group's own, or the one
-[self-calibration](help:self-calibration) solved. A model from an older version of
+[self-calibration](help:self-calibration) solved. `b1` and `b2` are the frame's affinity
+and non-orthogonality in pixels, Metashape's terms; most cameras leave them empty. A model from an older version of
 WebSfM may instead have radial terms fitted *on top* of the group's own lens; they are
 written apart, as `selfcal_k1` to `selfcal_k3`, and cannot be added to its k1 to k3. The import leaves these columns alone, so the file brings back
 the focal length, principal point and the group's own lens model.

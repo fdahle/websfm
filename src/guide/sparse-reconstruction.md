@@ -58,9 +58,11 @@ from too few iterations.
 <!-- param: refineIntrinsics default: Auto -->
 **Auto** works per camera group: one with lens distortion entered keeps it, the
 others solve focal length and distortion as their photos allow. **None**
-solves nothing; terms ticked **Fixed** in Sensors are always held. A weak network, or a
-block with no GCPs or camera positions, can bend into a dome under Auto: add control, or
-choose None, if checkpoint errors grow towards the edges. RTK positions over nadir photos
+solves nothing; terms ticked **Fixed** in Sensors are always held. **Full frame** also
+solves decentring and the frame's b1, b2 ([lens distortion](help:lens-distortion)), for
+film scans and calibration blocks. A weak network, or a block with no control, can bend
+into a dome under Auto: add control, or choose None, if checkpoint errors grow towards the
+edges. RTK positions over nadir photos
 at one height leave the focal loose
 ([focal–height correlation](help:focal-height-correlation)): add GCPs or a known
 calibration.

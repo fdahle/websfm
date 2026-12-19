@@ -18,6 +18,10 @@ export const SELF_CAL_GUARD_DEFAULTS = {
   // free with the principal point, earlier than k3, where the two trade off; 0.1 moves a
   // 4000×3000 corner by 876 px and still passed the radial-only corner check.
   maxDecentring: 0.01,
+  // The frame's affinity and non-orthogonality b1, b2 as a share of the focal: a real
+  // frame's are a few pixels on a focal of thousands (~0.1%); more is a solve trading them
+  // against the poses of a weak block.
+  maxFrameAffinityFrac: 0.02,
   // When the starting focal is resolveK's default-FOV guess (fx = max(w,h): no EXIF focal,
   // no sensor format), that "nominal" is not evidence. A 153 mm lens on a 230 mm film
   // frame sits 33% below it, an 88 mm super-wide 62%. The 25% / 35% bounds above rejected
@@ -161,6 +165,13 @@ export function validateSelfCalUpdate({ before, proposed, nominalFx, width, heig
       return bad ? fail(bad.reason, bad.code) : { ok: true, code: null, reason: null, stepFrac, nominalFrac }
     }
 
+    const bFrac = Math.max(Math.abs(proposed.b1 || 0), Math.abs(proposed.b2 || 0)) / Math.abs(proposed.fx)
+    if (!finite(bFrac) || bFrac > c.maxFrameAffinityFrac) {
+      return fail(
+        `frame affinity |b| ${(100 * bFrac).toFixed(2)}% of the focal exceeds the ${(100 * c.maxFrameAffinityFrac).toFixed(0)}% plausibility limit`,
+        'affinity',
+      )
+    }
     const pMax = Math.max(Math.abs(proposed.p1 || 0), Math.abs(proposed.p2 || 0))
     if (!finite(pMax) || pMax > c.maxDecentring) {
       return fail(
@@ -171,7 +182,8 @@ export function validateSelfCalUpdate({ before, proposed, nominalFx, width, heig
 
     // Check the proposed forward lens map at all four corners. A negative radial scale
     // folds the image; a very large displacement is almost always thin-block overfit.
-    // The shift counts the decentring terms with the radial ones (bundle.rs distort_norm).
+    // The shift counts the decentring terms with the radial ones (bundle.rs distort_norm),
+    // and the frame's b1, b2 (camera.rs frame_u: u moves by b1·xd + b2·yd).
     let maxShift = 0
     for (const [x, y] of [
       [0, 0],
@@ -193,7 +205,8 @@ export function validateSelfCalUpdate({ before, proposed, nominalFx, width, heig
         p1: proposed.p1,
         p2: proposed.p2,
       })
-      maxShift = Math.max(maxShift, Math.hypot((xd - nx) * proposed.fx, (yd - ny) * proposed.fy))
+      const du = (xd - nx) * proposed.fx + (proposed.b1 || 0) * xd + (proposed.b2 || 0) * yd
+      maxShift = Math.max(maxShift, Math.hypot(du, (yd - ny) * proposed.fy))
     }
     const shiftFrac = maxShift / Math.hypot(width, height)
     if (!(shiftFrac <= c.maxCornerShiftFrac)) {

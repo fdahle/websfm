@@ -975,6 +975,55 @@ describe('bundleAdjust', () => {
       }
     })
 
+    // The frame's affinity b1 and non-orthogonality b2 (px), Metashape's convention:
+    // u = (fx + b1)·xd + b2·yd + cx. Rendered by distortPixel, fitted by the crate.
+    const framed = { ...lens, b1: 20, b2: -15 }
+    const framedScene = () => {
+      const { cameras, points3d, observations, n } = scene()
+      for (const o of observations) {
+        const ideal = undistortPixel(o.x, o.y, KPIX, lens)
+        const f = distortPixel(ideal.x, ideal.y, KPIX, framed)
+        o.x = f.x
+        o.y = f.y
+      }
+      return { cameras, points3d, observations, n }
+    }
+
+    it('projects the frame terms b1, b2 as distortPixel does', async () => {
+      const { cameras, points3d, observations, n } = framedScene()
+      const intrinsics = cameras.map(() => ({ ...KPIX, ...framed }))
+      const res = await bundleAdjust(cameras, intrinsics, points3d, observations, { maxIters: 5, fullLens: true })
+      expect(res.costBefore).toBeLessThan(1e-3)
+      expect(res.intrinsics).toHaveLength(n)
+      expect(res.intrinsics[0].b1).toBe(framed.b1)
+      expect(res.intrinsics[0].b2).toBe(framed.b2)
+      // Without them the same seed misses by pixels: they are part of the projection.
+      const plain = await bundleAdjust(
+        cameras,
+        cameras.map(() => ({ ...KPIX, ...lens })),
+        points3d,
+        observations,
+        { maxIters: 0, fullLens: true },
+      )
+      expect(plain.costBefore).toBeGreaterThan(1)
+    })
+
+    it('recovers b1 and b2 with the lens from a pinhole seed', async () => {
+      const { cameras, points3d, observations, n } = framedScene()
+      const res = await bundleAdjust(
+        cameras,
+        cameras.map(() => ({ ...KPIX })),
+        points3d,
+        observations,
+        { maxIters: 200, fullLens: true, refineIntrinsics: 'f,k1,k2,p,b1,b2', sensorOfCam: Array(n).fill(0) },
+      )
+      expect(res.costAfter).toBeLessThan(0.05)
+      for (const k of res.intrinsics) {
+        expect(Math.abs(k.b1 - framed.b1)).toBeLessThan(1)
+        expect(Math.abs(k.b2 - framed.b2)).toBeLessThan(1)
+      }
+    })
+
     it('without fullLens ignores Brown coefficients in the intrinsics, as before', async () => {
       const { cameras, intrinsics, points3d, observations } = exactScene()
       const withK = intrinsics.map((k) => ({ ...k, k1: 0.3, p1: 0.01 }))
@@ -1045,6 +1094,8 @@ describe('undistortBrownPixels', () => {
       { k1: -0.2, k2: 0.05, k3: -0.01 },
       { k1: 0.12, k2: -0.03, k3: 0.004, p1: 1e-3, p2: -5e-4 },
       { k1: -0.05, k2: 0.01, k3: 0, k4: 0.02, k5: -0.003, k6: 1e-4, p1: 0, p2: 2e-4 },
+      // The frame's b1, b2 (px), inverted before the lens.
+      { k1: -0.08, k2: 0.02, k3: 0, p1: 2e-4, p2: 0, b1: 12.5, b2: -7.25 },
     ]
     let seed = 7
     const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648

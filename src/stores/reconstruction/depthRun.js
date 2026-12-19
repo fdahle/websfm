@@ -250,7 +250,7 @@ export function createDepthRun({
       if (disabled) log(`${pluralize(disabled, 'disabled image')} left out of the depth maps`, 'info', 'Dense')
       if (ownLens.length) {
         const terms = (d) =>
-          ['k1', 'k2', 'k3', 'k4', 'p1', 'p2']
+          ['k1', 'k2', 'k3', 'k4', 'p1', 'p2', 'b1', 'b2']
             .filter((k) => d?.[k])
             .map((k) => `${k} ${d[k].toFixed(5)}`)
             .join(', ')

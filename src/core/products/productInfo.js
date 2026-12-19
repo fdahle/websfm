@@ -258,7 +258,7 @@ export function vectorSetInfo(set, ctx = {}) {
  *   `lens`: the lens model's label when it changes anything (SensorsSection's lensLabel).
  */
 export function sensorInfo(s, ctx = {}) {
-  const coeffs = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'p1', 'p2']
+  const coeffs = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'p1', 'p2', 'b1', 'b2']
     .filter((k) => Number.isFinite(s[k]) && s[k] !== 0)
     .map((k) => `${k} ${s[k].toPrecision(3)}`)
   const rows = [

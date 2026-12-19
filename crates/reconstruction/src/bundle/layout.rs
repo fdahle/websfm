@@ -20,12 +20,15 @@ pub(crate) const HOLD_RS: u32 = 64;
 pub(crate) const HOLD_RIG: u32 = 128;
 pub(crate) const HOLD_P1: u32 = 256;
 pub(crate) const HOLD_P2: u32 = 1024;
+pub(crate) const HOLD_B1: u32 = 2048;
+pub(crate) const HOLD_B2: u32 = 4096;
 // Cameras per pool task when the pattern is built.
 const PATTERN_CAMS: usize = 32;
 
 pub(crate) struct Layout {
     // The per-group param vector is the ordered subset [s?, dcx?, dcy?, k1?, k2?, k3?, k4?,
-    // p1?, p2?, τ?, ω?] of the refine bits; `idx_*` is a param's slot in it (−1: bit clear).
+    // p1?, p2?, b1?, b2?, τ?, ω?] of the refine bits; `idx_*` is a param's slot in it (−1:
+    // bit clear).
     pub kdim: usize,
     pub idx_s: isize,
     pub idx_dcx: isize,
@@ -33,6 +36,8 @@ pub(crate) struct Layout {
     pub idx_k: [isize; 4],
     pub idx_p1: isize,
     pub idx_p2: isize,
+    pub idx_b1: isize,
+    pub idx_b2: isize,
     pub idx_rs: isize,
     // The offset rotation ω: three consecutive slots from here.
     pub idx_rig: isize,
@@ -65,7 +70,7 @@ pub(crate) struct Layout {
 
 impl Layout {
     /// `refine_mask`: 1 = f, 2 = cx/cy, 4 = k1, 8 = k2, 16 = k3, 32 = k4, 64 = τ
-    /// (bundle_adjust_rs), 128 = ω (bundle_adjust_rig), 256 = p1, p2.
+    /// (bundle_adjust_rs), 128 = ω (bundle_adjust_rig), 256 = p1, p2, 512 = b1, 1024 = b2.
     /// `hold_of_cam`: per camera, HOLD_* bits its group keeps at the seed (empty: none).
     pub(crate) fn new(p: &Problem, sensor_of_cam: &[i32], refine_mask: u32, fixed_cam: &[u8], hold_of_cam: &[u32]) -> Layout {
         let n_cam = p.n_cam;
@@ -76,6 +81,8 @@ impl Layout {
         let has_k3 = refine_mask & 16 != 0;
         let has_k4 = refine_mask & 32 != 0;
         let has_p = refine_mask & 256 != 0;
+        let has_b1 = refine_mask & 512 != 0;
+        let has_b2 = refine_mask & 1024 != 0;
         let has_rs = refine_mask & 64 != 0 && p.rs_any;
         let has_rig = refine_mask & 128 != 0 && p.off.iter().any(|o| o.is_some());
         let mut kdim = 0usize;
@@ -89,6 +96,8 @@ impl Layout {
         let idx_k4  = alloc(has_k4);
         let idx_p1  = alloc(has_p);
         let idx_p2  = alloc(has_p);
+        let idx_b1  = alloc(has_b1);
+        let idx_b2  = alloc(has_b2);
         let idx_rs  = alloc(has_rs);
         let idx_rig = alloc(has_rig); alloc(has_rig); alloc(has_rig);
         let idx_k = [idx_k1, idx_k2, idx_k3, idx_k4];
@@ -118,7 +127,7 @@ impl Layout {
         let n = group_off + if refine { g_count * kdim } else { 0 };
         let n_groups = if refine { g_count } else { 0 };
         Layout {
-            kdim, idx_s, idx_dcx, idx_dcy, idx_k, idx_p1, idx_p2, idx_rs, idx_rig, grp, g_count, refine, group_lens,
+            kdim, idx_s, idx_dcx, idx_dcy, idx_k, idx_p1, idx_p2, idx_b1, idx_b2, idx_rs, idx_rig, grp, g_count, refine, group_lens,
             group_tau0, group_has_off, group_hold, slot, free_cams, n_free, group_off, n, n_groups,
         }
     }
@@ -139,7 +148,7 @@ impl Layout {
     pub(crate) fn p_live(&self, g: usize) -> bool { self.group_lens[g].0 == 0 }
 
     /// Group g's slots with no Jacobian, pinned in S (unit diagonal, zero gradient) so
-    /// their offsets solve to exactly 0: a k or p term its lens lacks, ω for a group with no
+    /// their offsets solve to exactly 0: a k, p or b term its lens lacks, ω for a group with no
     /// lens offset (the rig's reference lens), and whatever the group holds
     /// (bundle_adjust_held). The rest are the unknowns the solve frees.
     pub(crate) fn pinned(&self, g: usize, mut f: impl FnMut(usize)) {
@@ -147,6 +156,9 @@ impl Layout {
         for j in 0..4 { pin(self.idx_k[j], !self.k_live(g, j) || self.held(g, HOLD_K1 << j)); }
         pin(self.idx_p1, !self.p_live(g) || self.held(g, HOLD_P1));
         pin(self.idx_p2, !self.p_live(g) || self.held(g, HOLD_P2));
+        // The frame's b1, b2 are a Brown camera's (a fisheye's frame has none).
+        pin(self.idx_b1, !self.p_live(g) || self.held(g, HOLD_B1));
+        pin(self.idx_b2, !self.p_live(g) || self.held(g, HOLD_B2));
         let rig_off = !self.group_has_off[g] || self.held(g, HOLD_RIG);
         if self.idx_rig >= 0 { for k in 0..3 { pin(self.idx_rig + k, rig_off); } }
         pin(self.idx_s, self.held(g, HOLD_F));

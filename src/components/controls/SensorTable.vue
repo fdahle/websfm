@@ -3,7 +3,13 @@ import { ref, computed, watch } from 'vue'
 import { estimatedIntrinsics } from '../../core/sfm/cameraEstimated.js'
 import { resolveK, sensorWidthMm } from '../../core/sfm/reconstruction.js'
 import { filmFormatStatus, scanWidthPx } from '../../core/sfm/filmFormat.js'
-import { DISTORTION_MODELS, DISTORTION_COEFFS, coeffsForModel, isFisheyeModel } from '../../core/sfm/distortion.js'
+import {
+  DISTORTION_MODELS,
+  DISTORTION_COEFFS,
+  FRAME_COEFFS,
+  coeffsForModel,
+  isFisheyeModel,
+} from '../../core/sfm/distortion.js'
 import GlossaryTerm from '../glossary/GlossaryTerm.vue'
 import { parseRows, sniffDelimiter } from '../../core/io/gcp.js'
 import { t, tOr } from '../../composables/useI18n.js'
@@ -389,6 +395,8 @@ const NUM_COLS = [
   { key: 'k6', label: 'k6', lockable: true },
   { key: 'p1', label: 'p1', lockable: true },
   { key: 'p2', label: 'p2', lockable: true },
+  { key: 'b1', label: 'b1', lockable: true },
+  { key: 'b2', label: 'b2', lockable: true },
 ]
 
 // 'mm' unless explicitly pixels — a focal in mm needs a pixel size or format
@@ -399,9 +407,11 @@ const focalInMm = (s) => s.focalUnit !== 'px'
 // coefficient input outside the active model is disabled (a stale value would not
 // be applied anyway — distortionOf ignores it). No explicit model ⇒ the five Brown
 // coefficients are live (back-compat with sensors saved before models existed).
-// A fisheye model's k1…k4 are terms in the ray angle θ, not in the radius.
+// A fisheye model's k1…k4 are terms in the ray angle θ, not in the radius. The frame's
+// b1, b2 (pixels) belong to every model but a fisheye.
 const COEFF_KEYS = new Set(DISTORTION_COEFFS)
-const activeCoeffs = (s) => new Set(coeffsForModel(s.distortionModel))
+const activeCoeffs = (s) =>
+  new Set([...coeffsForModel(s.distortionModel), ...(isFisheyeModel(s.distortionModel) ? [] : FRAME_COEFFS)])
 const coeffOff = (s, key) => COEFF_KEYS.has(key) && !activeCoeffs(s).has(key)
 const coeffTitle = (s, key) => {
   if (coeffOff(s, key)) return t('sensorTable.coeffOff', { model: modelLabel(s) })

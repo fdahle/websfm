@@ -11,8 +11,8 @@ use super::*;
 // ── Reduced-variable coupling blocks (Schur assembly) ─────────────────────────
 
 // Largest reduced block: a camera's 6 rows, or an intrinsic group's
-// [s, dcx, dcy, k1, k2, k3, k4, τ, ωx, ωy, ωz] (≤ 11; ω: bundle_adjust_rig).
-pub(crate) const BLK_MAX: usize = 13;
+// [s, dcx, dcy, k1, k2, k3, k4, p1, p2, b1, b2, τ, ωx, ωy, ωz] (≤ 15; ω: bundle_adjust_rig).
+pub(crate) const BLK_MAX: usize = 15;
 // SolverOpts::huber 0: the Huber δ that makes the loss plain least squares.
 pub(crate) const NO_LOSS_DELTA: f64 = 1e12;
 

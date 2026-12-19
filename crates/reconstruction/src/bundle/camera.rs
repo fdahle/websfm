@@ -71,15 +71,23 @@ pub(crate) fn distort_jac(a: f64, b: f64, k: &[f64; 4], p: &[f64; 2], fisheye: b
     }
 }
 
+// The frame's affinity and non-orthogonality (Metashape's b1, b2, in pixels) on the
+// distorted normalised point: u = (fx + b1)·xd + b2·yd + cx, v = fy·yd + cy
+// (distortion.js distortPixel). With both 0 it is fx·xd + cx, the same bits.
+#[inline]
+pub(crate) fn frame_u(fx: f64, b: &[f64; 2], xd: f64, yd: f64, cx: f64) -> f64 {
+    if b[0] == 0.0 && b[1] == 0.0 { fx * xd + cx } else { (fx + b[0]) * xd + b[1] * yd + cx }
+}
+
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn project_full(r: &M3, t: &V3, fx: f64, fy: f64, cx: f64, cy: f64, k: &[f64; 4], p: &[f64; 2], fisheye: bool, x: &V3) -> (f64, f64) {
+pub(crate) fn project_full(r: &M3, t: &V3, fx: f64, fy: f64, cx: f64, cy: f64, k: &[f64; 4], p: &[f64; 2], b: &[f64; 2], fisheye: bool, x: &V3) -> (f64, f64) {
     let pc = mat3_vec(r, x);
     let (xc, yc, zc) = (pc[0] + t[0], pc[1] + t[1], pc[2] + t[2]);
     if zc.abs() < 1e-9 { return (f64::NAN, f64::NAN); }
-    let a = xc / zc; let b = yc / zc;
-    let (m, _, _) = lens_factor(a * a + b * b, k, fisheye);
-    let (xd, yd) = distort_norm(a, b, m, p);
-    (fx * xd + cx, fy * yd + cy)
+    let a = xc / zc; let bn = yc / zc;
+    let (m, _, _) = lens_factor(a * a + bn * bn, k, fisheye);
+    let (xd, yd) = distort_norm(a, bn, m, p);
+    (frame_u(fx, b, xd, yd, cx), fy * yd + cy)
 }
 
 // Principal rotation vector Log(R), with magnitude in [0, π]. Camera orientation

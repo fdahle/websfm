@@ -28,10 +28,13 @@ pub(crate) struct Problem {
     pub camera_prior_cams: Vec<usize>,
     // Base (seed) intrinsics, held fixed; refinement is relative to these.
     pub ks: Vec<(f64, f64, f64, f64)>,
-    // Floats a camera in `fisheye_flat`: 5, or 7 with the decentring pair.
+    // Floats a camera in `fisheye_flat`: 5, 7 with the decentring pair, 9 with b1, b2 too.
     pub lens_stride: usize,
     // Per camera: (refinable fisheye terms, seed coefficients, Brown p1/p2).
     pub lens: Vec<(usize, [f64; 4], [f64; 2])>,
+    // Per camera: the frame's seed b1, b2 in pixels (camera.rs frame_u); 0 for a fisheye
+    // and without a 9-float lens list.
+    pub frame_b: Vec<[f64; 2]>,
     // Rolling shutter per camera: (velocity, frame height, seed readout time), or None.
     pub rs: Vec<Option<(V3, f64, f64, u8)>>,
     pub rs_any: bool,
@@ -193,8 +196,9 @@ impl Problem {
             (intrinsics_flat[b], intrinsics_flat[b+1], intrinsics_flat[b+2], intrinsics_flat[b+3])
         }).collect();
         // terms 0 ⇒ Brown (pinhole when every coefficient is 0). A 7-float list also
-        // returns p1/p2.
-        let lens_stride = if n_cam > 0 && fisheye_flat.len() >= n_cam * 7 { 7 } else { 5 };
+        // returns p1/p2, a 9-float one b1, b2 too.
+        let lens_stride = if n_cam > 0 && fisheye_flat.len() >= n_cam * 9 { 9 }
+            else if n_cam > 0 && fisheye_flat.len() >= n_cam * 7 { 7 } else { 5 };
         let lens: Vec<(usize, [f64; 4], [f64; 2])> = (0..n_cam).map(|c| {
             let b = c * lens_stride;
             let val = |j: usize| -> f64 {
@@ -203,10 +207,18 @@ impl Problem {
             };
             let terms = fisheye_flat.get(b).copied().unwrap_or(0.0);
             let k = [1, 2, 3, 4].map(val);
-            let p = if lens_stride == 7 { [val(5), val(6)] } else { [0.0; 2] };
+            let p = if lens_stride >= 7 { [val(5), val(6)] } else { [0.0; 2] };
             // A Brown camera's slots seed its k1…k3 and p1/p2.
             if !(terms >= 1.0) { return (0, [k[0], k[1], k[2], 0.0], p); }
             ((terms as usize).min(4), k, [0.0; 2])
+        }).collect();
+        let frame_b: Vec<[f64; 2]> = (0..n_cam).map(|c| {
+            let b = c * lens_stride;
+            let val = |j: usize| -> f64 {
+                let v = fisheye_flat.get(b + j).copied().unwrap_or(0.0);
+                if v.is_finite() { v } else { 0.0 }
+            };
+            if lens_stride < 9 || lens[c].0 > 0 { [0.0; 2] } else { [val(7), val(8)] }
         }).collect();
         // Five values a camera, or six with the readout axis (0 rows, 1 rows bottom-up, 2
         // columns, 3 columns right-to-left: the sensor's rows in the decoded photo).
@@ -246,7 +258,7 @@ impl Problem {
 
         let w_ref = reference_weight(&obs);
         let problem = Problem {
-            n_cam, n_pts, off, pb, n_pb, anchors, anchor_range, anchored, camera_priors, camera_prior_cams, ks, lens_stride, lens, rs, rs_any, obs,
+            n_cam, n_pts, off, pb, n_pb, anchors, anchor_range, anchored, camera_priors, camera_prior_cams, ks, lens_stride, lens, frame_b, rs, rs_any, obs,
             pt_start, pt_obs, pb_dup, w_ref,
         };
         Some((problem, cams, pts))

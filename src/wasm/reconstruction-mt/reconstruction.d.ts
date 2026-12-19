@@ -101,7 +101,9 @@ export class GuidedSearch {
  *   coefficients, observed in the pixels the lens recorded, of which the first `terms`
  *   may be self-calibrated (the k bits then refine the fisheye's own polynomial).
  *   Cameras sharing a sensor group must share a lens. Empty ⇒ every camera pinhole,
- *   the original behaviour exactly.
+ *   the original behaviour exactly. 7 doubles a camera add a Brown camera's p1, p2; 9
+ *   add the frame's b1, b2 in pixels too (camera.rs frame_u), and the output's
+ *   intrinsics then carry p1, p2 (10 a camera) or p1, p2, b1, b2 (12).
  *
  * # Output
  * Doubles: `[cameras_flat(n_cam×12), pts_flat(n_pts×3), intrinsics_flat(n_cam×8),
@@ -125,7 +127,8 @@ export function bundle_adjust(cameras_flat: Float64Array, intrinsics_flat: Float
  *
  * - `hold_of_cam`: n_cam u32 bit sets; a group holds the OR of its cameras'. The bits are
  *   the refine bits with the principal point and decentring pair split: 1 = focal,
- *   2 = cx, 512 = cy, 4/8/16/32 = k1…k4, 64 = τ, 128 = ω, 256 = p1, 1024 = p2. A held
+ *   2 = cx, 512 = cy, 4/8/16/32 = k1…k4, 64 = τ, 128 = ω, 256 = p1, 1024 = p2, 2048 = b1,
+ *   4096 = b2. A held
  *   term keeps its seed (its slot has no Jacobian and is pinned, as a term the group's
  *   lens lacks) and returns no σ. Empty (or all zero) ⇒ `bundle_adjust_rig` exactly.
  *
@@ -242,8 +245,10 @@ export function triangulate_dlt(pts_a: Float32Array, pts_b: Float32Array, p_a: F
  * `xy`: every image's keypoints, [x0, y0, x1, y1, …], image after image; `starts`: the
  * first point of each image, plus the total (n_images + 1 entries); `k`: [fx, fy, cx, cy]
  * per image, the K each image's pixels are normalised about; `d`: [k1, k2, k3, k4, k5,
- * k6, p1, p2]; `iters`: the Newton step cap. A point whose x is NaN (a missing
- * keypoint) stays NaN. The images run on the thread pool in the threaded build.
+ * k6, p1, p2], and optionally the frame's b1, b2 in pixels (bundle/camera.rs frame_u:
+ * u = (fx + b1)·xd + b2·yd + cx, inverted exactly before the lens); `iters`: the Newton
+ * step cap. A point whose x is NaN (a missing keypoint) stays NaN. The images run on the
+ * thread pool in the threaded build.
  */
 export function undistort_brown_pixels(xy: Float64Array, starts: Uint32Array, k: Float64Array, d: Float64Array, iters: number): Float64Array;
 

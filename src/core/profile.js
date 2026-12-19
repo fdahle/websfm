@@ -30,7 +30,7 @@ const megapixels = (m) => (isFiniteNum(m?.width) && isFiniteNum(m?.height) ? (m.
 // declared, non-zero number. A null (unknown) or an explicit 0 (pinhole) does not
 // count — self-calibration would still have to solve for it.
 function sensorHasDistortion(s) {
-  return ['k1', 'k2', 'k3', 'p1', 'p2'].some((k) => isFiniteNum(s?.[k]) && s[k] !== 0)
+  return ['k1', 'k2', 'k3', 'p1', 'p2', 'b1', 'b2'].some((k) => isFiniteNum(s?.[k]) && s[k] !== 0)
 }
 
 // Do the image names look like a capture sequence (a flight strip / video frames)?

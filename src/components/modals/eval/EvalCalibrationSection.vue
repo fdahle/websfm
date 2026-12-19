@@ -97,6 +97,7 @@ const num = (key, v) => (v == null ? '—' : t(key, { v }))
 const sigmaPct = (share) => Number(focalSigmaPct(share))
 const BROWN = ['k1', 'k2', 'k3']
 const DECENTRING = ['p1', 'p2']
+const FRAME = ['b1', 'b2']
 
 function polyline(curve) {
   if (!curve.length) return ''
@@ -195,6 +196,12 @@ const drAtEdge = (curve) => (curve.length ? curve[curve.length - 1].dr : null)
             <div v-for="k in DECENTRING" :key="k" class="cal-item">
               <div class="cal-k">{{ k }}</div>
               <div class="cal-v">{{ num('quality.calibration.termP', s.dist[k]) }}</div>
+            </div>
+          </template>
+          <template v-if="!s.dist.fisheye && (s.dist.b1 || s.dist.b2)">
+            <div v-for="k in FRAME" :key="k" class="cal-item">
+              <div class="cal-k">{{ k }}</div>
+              <div class="cal-v">{{ num('quality.calibration.termPx', s.dist[k] ?? 0) }}</div>
             </div>
           </template>
           <div v-if="!s.dist.whole && s.dist.fitRmsPx != null" class="cal-item">

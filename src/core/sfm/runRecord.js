@@ -477,7 +477,8 @@ export function assembleSummary({
     unregisteredComponents: remainingComponents,
     perPairInitReproj,
     // The solved lens of every self-calibration group whose lens the run changed: the
-    // WHOLE lens (`full: true`; Brown k1–k3, p1, p2, or a fisheye's k1–k4 with `fisheye:
+    // WHOLE lens (`full: true`; Brown k1–k3, p1, p2 with the frame's b1, b2 (px) when it has
+    // them, or a fisheye's k1–k4 with `fisheye:
     // true`), which replaces the sensor's for dense and the exports
     // (displayFrame.js makeFrameModelResolver), about the final camera K. An image
     // without a sensor self-calibrates alone: its row carries `sensorId: null` and its

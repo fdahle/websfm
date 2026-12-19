@@ -16,6 +16,12 @@
 // A *bag* is what distortionOf returns and every consumer passes around: the active
 // coefficients as plain numbers, plus `fisheye: true` for the Kannala–Brandt family.
 // A bag without that flag is Brown/rational (the self-cal bags are always Brown).
+//
+// A Brown/rational bag may also carry the frame's affinity and non-orthogonality, `b1`
+// and `b2` in pixels (Metashape's): u = (fx + b1)·xd + b2·yd + cx, v = fy·yd + cy, on
+// the distorted normalised point (xd, yd). They are a property of the frame, not of the
+// lens model, so the pixel functions apply them (undistortPixel inverts them exactly
+// before the lens); the normalised ones leave them out.
 
 import { msg } from '../i18n/msg.js'
 
@@ -23,8 +29,11 @@ import { msg } from '../i18n/msg.js'
 // fisheye bag always does: with every k zero it is still the equidistant
 // projection r = f·θ, nothing like a pinhole.
 export function hasDistortion(d) {
-  return !!d && !!(d.fisheye || d.k1 || d.k2 || d.k3 || d.p1 || d.p2 || d.k4 || d.k5 || d.k6)
+  return !!d && !!(d.fisheye || d.k1 || d.k2 || d.k3 || d.p1 || d.p2 || d.k4 || d.k5 || d.k6 || d.b1 || d.b2)
 }
+
+// The frame terms a sensor can carry beside its lens model's coefficients (pixels).
+export const FRAME_COEFFS = ['b1', 'b2']
 
 // ── Distortion models (D3) ───────────────────────────────────────────────────
 // A sensor declares which lens model it uses: the projection family and which
@@ -66,8 +75,9 @@ export const DISTORTION_MODELS = [
 ]
 const MODEL_BY_ID = new Map(DISTORTION_MODELS.map((m) => [m.id, m]))
 const BROWN_COEFFS = ['k1', 'k2', 'k3', 'p1', 'p2']
-// Every coefficient a sensor can carry, in display order.
-export const DISTORTION_COEFFS = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'p1', 'p2']
+// Every coefficient a sensor can carry, in display order: the lens models' terms, then
+// the frame's b1, b2 (FRAME_COEFFS), live for every model but a fisheye.
+export const DISTORTION_COEFFS = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'p1', 'p2', 'b1', 'b2']
 
 // Active coefficient keys for a model id. An unknown/undefined model returns the
 // Brown set — back-compat for sensors saved before models existed (their non-zero
@@ -283,10 +293,16 @@ export function undistortKeypoint(u, v, K, d) {
 
 // Undistort a DISTORTED pixel (as observed) into the ideal pinhole pixel it should
 // occupy under intrinsics K. Returns { x, y } in pixels; a no-op when d is zero.
+// The frame's b1, b2 are inverted first, exactly (crates/reconstruction/src/distort.rs
+// does the same, operation for operation).
 export function undistortPixel(u, v, K, d) {
   if (!hasDistortion(d)) return { x: u, y: v }
   const { fx, fy, cx, cy } = K
-  const [x, y] = undistortNormalized((u - cx) / fx, (v - cy) / fy, d)
+  const yn = (v - cy) / fy
+  const b1 = (!d.fisheye && d.b1) || 0,
+    b2 = (!d.fisheye && d.b2) || 0
+  const xn = b1 || b2 ? (u - cx - b2 * yn) / (fx + b1) : (u - cx) / fx
+  const [x, y] = undistortNormalized(xn, yn, d)
   return { x: fx * x + cx, y: fy * y + cy }
 }
 
@@ -296,7 +312,9 @@ export function distortPixel(u, v, K, d) {
   if (!hasDistortion(d)) return { x: u, y: v }
   const { fx, fy, cx, cy } = K
   const [xd, yd] = distortNormalized((u - cx) / fx, (v - cy) / fy, d)
-  return { x: fx * xd + cx, y: fy * yd + cy }
+  const b1 = (!d.fisheye && d.b1) || 0,
+    b2 = (!d.fisheye && d.b2) || 0
+  return { x: b1 || b2 ? (fx + b1) * xd + b2 * yd + cx : fx * xd + cx, y: fy * yd + cy }
 }
 
 // Pull the coefficients the sensor's lens model uses into a plain bag (or null when
@@ -304,7 +322,8 @@ export function distortPixel(u, v, K, d) {
 // Coefficients outside the active model are treated as zero (a model switch can't
 // leave a stale term applied). No `distortionModel` ⇒ the five Brown terms (pre-model
 // back-compat). A Brown bag has exactly k1,k2,k3,p1,p2; the rational model adds
-// k4…k6; a fisheye bag is { fisheye: true, k1, k2, k3, k4 } and is never null.
+// k4…k6; either adds the frame's b1, b2 when the sensor has them (any frame model,
+// pinhole included); a fisheye bag is { fisheye: true, k1, k2, k3, k4 } and is never null.
 export function distortionOf(sensor) {
   if (!sensor) return null
   const model = MODEL_BY_ID.get(sensor.distortionModel)
@@ -317,6 +336,7 @@ export function distortionOf(sensor) {
   const d = { k1: 0, k2: 0, k3: 0, p1: 0, p2: 0 }
   if (model?.id === 'rational') Object.assign(d, { k4: 0, k5: 0, k6: 0 })
   for (const k of active) d[k] = sensor[k] || 0
+  if (sensor.b1 || sensor.b2) Object.assign(d, { b1: sensor.b1 || 0, b2: sensor.b2 || 0 })
   return hasDistortion(d) ? d : null
 }
 

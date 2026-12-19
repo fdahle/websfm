@@ -33,6 +33,20 @@ describe('guessMapping', () => {
     })
   })
 
+  it('maps the frame terms b1, b2 by their names and aliases', () => {
+    expect(guessMapping(['label', 'b1', 'b2'], 3, true)).toMatchObject({ b1: 1, b2: 2 })
+    expect(guessMapping(['label', 'affinity', 'skew'], 3, true)).toMatchObject({ b1: 1, b2: 2 })
+    const { sensors } = buildSensors([['CamA', '4000', '3000', '3500', '0.8', '-0.3']], {
+      label: 0,
+      width: 1,
+      height: 2,
+      focal: 3,
+      b1: 4,
+      b2: 5,
+    })
+    expect(sensors[0]).toMatchObject({ b1: 0.8, b2: -0.3 })
+  })
+
   it('recognises intrinsic aliases', () => {
     const m = guessMapping(['camera', 'cols', 'rows', 'fl', 'u0', 'v0'], 6, true)
     expect(m).toMatchObject({ label: 0, width: 1, height: 2, focal: 3, cx: 4, cy: 5 })

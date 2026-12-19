@@ -133,9 +133,13 @@ describe('metashapeSensor', () => {
       p3: 0,
       p4: 0,
     }
-    const r = metashapeSensor({ ...base, calibration: { ...c, b1: 0.6, b2: 0 } })
-    expect(r.dropped).toEqual(['b1'])
-    expect(r.droppedPx).toBeCloseTo(0.6 * (2000 / 3000), 9)
+    // A frame camera keeps b1, b2 (the lens carries them); k4 and p3 it cannot.
+    const kept = metashapeSensor({ ...base, calibration: { ...c, b1: 0.6, b2: -0.4 } })
+    expect(kept.dropped).toEqual([])
+    expect(kept.sensor).toMatchObject({ b1: 0.6, b2: -0.4 })
+    const r = metashapeSensor({ ...base, calibration: { ...c, k4: 0.01 } })
+    expect(r.dropped).toEqual(['k4'])
+    expect(r.droppedPx).toBeGreaterThan(0)
     expect(render(metashapeSensor({ ...base, type: 'spherical', calibration: c }).skip)).toMatch(/spherical/)
     expect(render(metashapeSensor({ ...base, calibration: null }).skip)).toMatch(/no calibration/)
   })
@@ -256,6 +260,21 @@ describe('writing Metashape XML', () => {
     expect(c.cx).toBeCloseTo(msCal.cx, 6)
     expect(c.cy).toBeCloseTo(msCal.cy, 6)
     for (const k of ['k1', 'k2', 'k3', 'p1', 'p2']) expect(c[k]).toBeCloseTo(msCal[k], 8)
+  })
+
+  it('fits b1, b2 back when the lens carries them', () => {
+    const cal = { ...msCal, b1: 6.5, b2: -2.25 }
+    const { sensor } = metashapeSensor({ ...chunk.sensors[0], calibration: cal })
+    expect(sensor).toMatchObject({ b1: 6.5, b2: -2.25 })
+    const K = { fx: sensor.focal, fy: sensor.focal, cx: sensor.cx, cy: sensor.cy }
+    const toMark = makePinholeToMark({ K, dist: distortionOf(sensor) })
+    const { calibration: c, rmsPx } = fitMetashapeFrame(toMark, K, 2400, 1800, { frameTerms: true })
+    expect(rmsPx).toBeLessThan(1e-6)
+    expect(c.b1).toBeCloseTo(cal.b1, 6)
+    expect(c.b2).toBeCloseTo(cal.b2, 6)
+    expect(c.f).toBeCloseTo(cal.f, 6)
+    // Without the frame terms the same lens misses by about their size.
+    expect(fitMetashapeFrame(toMark, K, 2400, 1800).rmsPx).toBeGreaterThan(0.5)
   })
 
   it('writes cameras and markers that read back to the same poses and marks', () => {

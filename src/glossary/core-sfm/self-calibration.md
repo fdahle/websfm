@@ -49,7 +49,8 @@ clearly lower the reprojection error, as they do for a decentred drone lens. Und
 RTK or PPK camera positions they stay without the test: with the camera heights held, even
 a decentring too small to show in the reprojection error moves the ground heights. When a
 sensor already carries a calibrated distortion model, self-calibration is switched off
-instead and the calibration is kept.
+instead and the calibration is kept. The frame's b1 and b2 are never part of the
+schedule: they are solved only when chosen, with the full set of terms.
 
 Bundle adjustment fits the observations **in the pixels the lens recorded**, with the
 whole lens as unknowns, as COLMAP and Metashape do. The steps before it work on a

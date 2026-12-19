@@ -255,8 +255,10 @@ function resolverFromSummary(summary, sensors) {
     }
     if (sc?.full) {
       const lens = { k1: sc.k1 || 0, k2: sc.k2 || 0, k3: sc.k3 || 0, p1: sc.p1 || 0, p2: sc.p2 || 0 }
+      // The frame's b1, b2 ride with the solved lens when the run solved or kept them.
+      if (sc.b1 || sc.b2) Object.assign(lens, { b1: sc.b1 || 0, b2: sc.b2 || 0 })
       return {
-        dist: lens.k1 || lens.k2 || lens.k3 || lens.p1 || lens.p2 ? lens : null,
+        dist: hasDistortion(lens) ? lens : null,
         selfCal: null,
         fiducial,
         refraction,

@@ -13,6 +13,7 @@ const TERMS = {
   'f,k1': 'fk1',
   'f,cxcy,k1,k2,k3': 'fck3',
   'f,cxcy,k1,k2,k3,k4': 'fck4',
+  'f,cxcy,k1,k2,k3,p,b1,b2': 'fck3pb',
 }
 
 // project: { linkedImages (images in a usable matched pair), pairs (usable pairs),

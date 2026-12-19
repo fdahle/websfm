@@ -27,3 +27,11 @@ are undistorted up front so that triangulation and bundle adjustment can treat e
 camera as an ideal pinhole, and the dense stages resample each photo the same way. This
 keeps the core math simple and uniform rather than threading distortion parameters
 through every stage.
+
+Two more terms describe the image frame rather than the lens, as Metashape writes them:
+**b1**, the *affinity* (the x axis scaled differently from y), and **b2**, the
+*non-orthogonality* (the axes not quite at right angles), both in pixels, applied after
+the lens: $u = (f + b_1)\,x_d + b_2\,y_d + c_x$. A digital sensor has them close to
+zero; a film scan, through its scanner, can have small ones. A sensor may carry them, and
+self-calibration solves them only when Self-calibration is set to the full frame. A
+fisheye lens has none.

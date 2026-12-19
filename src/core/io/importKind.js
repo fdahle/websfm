@@ -19,7 +19,7 @@ import { IMAGE_COLUMN } from './nameMatch.js'
 // GCP-specific vs. image/photo-specific header tokens (the shared 'label' token
 // is deliberately excluded — it tells us nothing either way).
 const GCP_NAME_TOKEN = /^(name|id|gcp|point|pt|marker|target)$|^(gcp|point|pt|marker|target)_?(name|id|label)$/i
-const INTRINSIC_KEYS = ['focal', 'k1', 'k2', 'k3', 'p1', 'p2', 'cx', 'cy', 'ppxMm', 'ppyMm', 'pixelSize']
+const INTRINSIC_KEYS = ['focal', 'k1', 'k2', 'k3', 'p1', 'p2', 'b1', 'b2', 'cx', 'cy', 'ppxMm', 'ppyMm', 'pixelSize']
 
 // A COLMAP sparse model is a *set* of files recognised by name, not content —
 // `cameras.txt` / `images.txt` / `points3D.txt` (or their `.bin` variants). Detected

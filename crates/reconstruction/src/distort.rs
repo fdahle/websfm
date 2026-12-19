@@ -77,8 +77,10 @@ fn undistort_normalized(xd: f64, yd: f64, d: &[f64; 8], iters: u32) -> (f64, f64
 /// `xy`: every image's keypoints, [x0, y0, x1, y1, …], image after image; `starts`: the
 /// first point of each image, plus the total (n_images + 1 entries); `k`: [fx, fy, cx, cy]
 /// per image, the K each image's pixels are normalised about; `d`: [k1, k2, k3, k4, k5,
-/// k6, p1, p2]; `iters`: the Newton step cap. A point whose x is NaN (a missing
-/// keypoint) stays NaN. The images run on the thread pool in the threaded build.
+/// k6, p1, p2], and optionally the frame's b1, b2 in pixels (bundle/camera.rs frame_u:
+/// u = (fx + b1)·xd + b2·yd + cx, inverted exactly before the lens); `iters`: the Newton
+/// step cap. A point whose x is NaN (a missing keypoint) stays NaN. The images run on the
+/// thread pool in the threaded build.
 #[wasm_bindgen]
 pub fn undistort_brown_pixels(xy: &[f64], starts: &[u32], k: &[f64], d: &[f64], iters: u32) -> Vec<f64> {
     let n_img = starts.len().saturating_sub(1);
@@ -88,6 +90,8 @@ pub fn undistort_brown_pixels(xy: &[f64], starts: &[u32], k: &[f64], d: &[f64], 
     // overlap: `starts` from the caller must not decrease. Refuse it otherwise.
     if starts.windows(2).any(|w| w[1] < w[0]) { return out; }
     let bag: [f64; 8] = [d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]];
+    let (b1, b2) = if d.len() >= 10 { (d[8], d[9]) } else { (0.0, 0.0) };
+    let has_b = b1 != 0.0 || b2 != 0.0;
     let p = SyncPtr::of(&mut out);
     for_each_index(n_img, |im| {
         let (a, b) = (starts[im] as usize, (starts[im + 1] as usize).min(xy.len() / 2));
@@ -98,7 +102,9 @@ pub fn undistort_brown_pixels(xy: &[f64], starts: &[u32], k: &[f64], d: &[f64], 
         for (j, q) in (a..b).enumerate() {
             let (u, v) = (xy[2 * q], xy[2 * q + 1]);
             if u.is_nan() { continue; } // stays NaN
-            let (x, y) = undistort_normalized((u - cx) / fx, (v - cy) / fy, &bag, iters);
+            let yn = (v - cy) / fy;
+            let xn = if has_b { (u - cx - b2 * yn) / (fx + b1) } else { (u - cx) / fx };
+            let (x, y) = undistort_normalized(xn, yn, &bag, iters);
             dst[2 * j] = fx * x + cx;
             dst[2 * j + 1] = fy * y + cy;
         }
@@ -132,6 +138,29 @@ mod tests {
                 }
             }
         }
+    }
+
+    // The frame's b1, b2 (bundle/camera.rs frame_u) are inverted before the lens: a pixel
+    // projected through lens and frame comes back to its pinhole pixel.
+    #[test]
+    fn the_undistortion_inverts_the_frames_b1_and_b2() {
+        let (fx, fy, cx, cy) = (1200.0, 1200.0, 640.0, 480.0);
+        let d = [-0.1, 0.02, 0.0, 0.0, 0.0, 0.0, 5e-4, -3e-4, 6.0, -4.0];
+        let mut xy = Vec::new();
+        let mut truth = Vec::new();
+        for i in 0..9 { for j in 0..7 {
+            let (u, v) = (40.0 + 150.0 * i as f64, 30.0 + 140.0 * j as f64);
+            let (a, b) = ((u - cx) / fx, (v - cy) / fy);
+            let (xd, yd) = brown_forward(a, b, &[d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]]);
+            xy.extend_from_slice(&[(fx + d[8]) * xd + d[9] * yd + cx, fy * yd + cy]);
+            truth.extend_from_slice(&[u, v]);
+        }}
+        let n = (xy.len() / 2) as u32;
+        let out = undistort_brown_pixels(&xy, &[0, n], &[fx, fy, cx, cy], &d, 20);
+        for (o, t) in out.iter().zip(&truth) { assert!((o - t).abs() < 1e-8, "{o} vs {t}"); }
+        // Without the two floats the frame is plain: the same call on an 8-float bag differs.
+        let plain = undistort_brown_pixels(&xy, &[0, n], &[fx, fy, cx, cy], &d[..8], 20);
+        assert!((plain[0] - truth[0]).abs() > 1e-3);
     }
 
     #[test]

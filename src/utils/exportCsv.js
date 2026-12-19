@@ -77,6 +77,8 @@ export function buildSensorsCsv(sensors, { delimiter = ',' } = {}) {
     'k6',
     'p1',
     'p2',
+    'b1',
+    'b2',
     'pixel_size',
     'source',
   ]
@@ -105,6 +107,8 @@ export function buildSensorsCsv(sensors, { delimiter = ',' } = {}) {
     s.k6,
     s.p1,
     s.p2,
+    s.b1,
+    s.b2,
     s.pixelSize,
     s.source,
     ...(estimated ? [s.focalY, s.cameras, s.selfcalK1, s.selfcalK2, s.selfcalK3] : []),
@@ -117,7 +121,7 @@ const SIGMA_COLUMNS = [
   ['sigma_focal', 'sigmaFocal'],
   ['sigma_cx', 'sigmaCx'],
   ['sigma_cy', 'sigmaCy'],
-  ...['k1', 'k2', 'k3', 'k4', 'p1', 'p2'].map((k) => [`sigma_${k}`, `sigma${k.toUpperCase()}`]),
+  ...['k1', 'k2', 'k3', 'k4', 'p1', 'p2', 'b1', 'b2'].map((k) => [`sigma_${k}`, `sigma${k.toUpperCase()}`]),
 ]
 
 // Image fiducials: one row per (image, mark) in scan pixels, readable back by

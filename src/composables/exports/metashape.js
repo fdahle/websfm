@@ -21,6 +21,9 @@ import { downloadBlob } from '../../utils/download.js'
 import { defaultExportName, exportFileName } from '../../core/exportNames.js'
 import { pluralize } from '../../core/textFormat.js'
 
+// A lens with the frame's b1, b2 (distortion.js): Metashape's frame model holds them.
+const hasFrameTerms = (d) => !!d && !d.fisheye && !!(d.b1 || d.b2)
+
 // Export ▸ SfM Project ▸ Metashape XML: the registered cameras, their calibration and
 // the GCPs with their marks and the scale bars between them, as the document Metashape's Export Markers writes
 // (core/io/metashapeXml.js buildMetashapeXml), so File ▸ Import ▸ Import Cameras and
@@ -116,7 +119,7 @@ export function createMetashapeExport({
       const base = { id: g.id, label, width: g.width, height: g.height, pixelSize: s?.pixelSize ?? null }
       if (g.frame) {
         const toMark = makePinholeToMark({ K: g.K, dist: g.fm.dist, selfCal: g.fm.selfCal })
-        const fit = fitMetashapeFilm(toMark, g.K, g.frame)
+        const fit = fitMetashapeFilm(toMark, g.K, g.frame, { frameTerms: hasFrameTerms(g.fm.dist) })
         if (fit.rmsPx > 0.05)
           log(
             `Metashape export: the lens of ${label} fits Metashape's model to ${fit.rmsPx.toFixed(2)} px RMS ` +
@@ -145,7 +148,7 @@ export function createMetashapeExport({
         continue
       }
       const toMark = makePinholeToMark({ K: g.K, dist: g.fm.dist, selfCal: g.fm.selfCal })
-      const fit = fitMetashapeFrame(toMark, g.K, g.width, g.height)
+      const fit = fitMetashapeFrame(toMark, g.K, g.width, g.height, { frameTerms: hasFrameTerms(g.fm.dist) })
       if (fit.rmsPx > 0.05)
         log(
           `Metashape export: the lens of ${label} fits Metashape's model to ${fit.rmsPx.toFixed(2)} px RMS ` +

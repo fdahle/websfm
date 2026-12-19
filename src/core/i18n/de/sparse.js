@@ -53,6 +53,7 @@ export default {
     fk1: 'Brennweite + radial k1',
     fcxcyk123: 'Brennweite + Hauptpunkt + k1,k2,k3',
     fcxcyk1234: 'Brennweite + Hauptpunkt + k1–k4 (Fisheye)',
+    fcxcyk123pb: 'Volle Kalibrierung: + p1, p2, b1, b2',
   },
   selfCalHint: {
     auto:
@@ -68,6 +69,10 @@ export default {
     fcxcyk1234:
       'Brennweite, Hauptpunkt und alle vier Fisheye-Terme eines Fisheye-Objektivs (k1–k4) bestimmen; bei jedem anderen ' +
       'Objektiv wie k1,k2,k3.',
+    fcxcyk123pb:
+      'Brennweite, Hauptpunkt, k1–k3, die Dezentrierung p1, p2 und die Bildterme b1 (Affinität) und b2 ' +
+      '(Nichtorthogonalität) bestimmen, wie Metashapes volle Kalibrierung. Für Filmscans und Kalibrierblöcke; ' +
+      'bei einer Digitalkamera sind b1, b2 nahe null.',
   },
   rollingShutter: 'Rolling Shutter',
   rollingShutterOption: { off: 'Aus', on: 'Auslesezeit schätzen' },
@@ -122,6 +127,7 @@ export default {
       fk1: 'die Brennweite und radial k1',
       fck3: 'die Brennweite, der Hauptpunkt und radial k1–k3',
       fck4: 'die Brennweite, der Hauptpunkt und k1–k4 bei einem Fisheye (k1–k3 bei jedem anderen)',
+      fck3pb: 'die Brennweite, der Hauptpunkt, k1–k3, p1, p2 und b1, b2 des Bildes',
     },
     rollingShutter: {
       off: 'Aus: Jede Zeile eines Fotos gilt als im selben Moment gelesen, richtig für einen mechanischen oder Global Shutter.',

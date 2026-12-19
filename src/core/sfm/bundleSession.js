@@ -263,7 +263,8 @@ export function createBundleSession(ctx) {
   // The frame a solve runs in: every camera's observations in the pixels its lens
   // recorded — the view re-distorted with the K and lens it was undistorted about, which
   // recovers them exactly — with that whole lens on its K (selfCalFold.js baLensOf), so
-  // bundle.rs fits the lens itself: Brown k1–k3, p1, p2 or a fisheye's Kannala–Brandt
+  // bundle.rs fits the lens itself: Brown k1–k3, p1, p2 (and the frame's b1, b2) or a
+  // fisheye's Kannala–Brandt
   // k1–k4. An honest pixel error at any field angle, and self-calibration solves the
   // lens rather than a correction to it. A rational lens's camera stays in the pinhole
   // view. Returns the solve's kList, observations and whether it needs `fullLens`.
@@ -271,9 +272,11 @@ export function createBundleSession(ctx) {
     const lenses = uuidList.map((u) => selfCal.baLensOf(u))
     const fullLens = lenses.some((l) => l && !l.fisheye)
     if (!lenses.some(Boolean)) return { kList, observations, fullLens }
-    const distorts = (l) => !!l && (l.fisheye || !!(l.k1 || l.k2 || l.k3 || l.p1 || l.p2))
+    const distorts = (l) => !!l && (l.fisheye || !!(l.k1 || l.k2 || l.k3 || l.p1 || l.p2 || l.b1 || l.b2))
     return {
-      kList: kList.map((K, ci) => (lenses[ci] ? { ...K, ...lenses[ci] } : { ...K, k1: 0, k2: 0, k3: 0, p1: 0, p2: 0 })),
+      kList: kList.map((K, ci) =>
+        lenses[ci] ? { ...K, ...lenses[ci] } : { ...K, k1: 0, k2: 0, k3: 0, p1: 0, p2: 0, b1: 0, b2: 0 },
+      ),
       observations: mapObservations(observations, (ci) => {
         const lens = lenses[ci],
           K = kList[ci]
@@ -955,13 +958,15 @@ export function createBundleSession(ctx) {
         const cxcy = wantsCxcy
           ? `, cx ${kList[ci].cx.toFixed(1)}→${rk.cx.toFixed(1)}, cy ${kList[ci].cy.toFixed(1)}→${rk.cy.toFixed(1)}`
           : ''
-        // The group's whole solved lens: Brown k1–k3, p1, p2 (the non-zero ones), or a
-        // fisheye's Kannala–Brandt terms, before → after.
+        // The group's whole solved lens: Brown k1–k3, p1, p2 and the frame's b1, b2 (the
+        // non-zero ones), or a fisheye's Kannala–Brandt terms, before → after.
         const kterms = rk.fisheye
           ? ['k1', 'k2', 'k3', 'k4']
               .slice(0, rk.fisheyeTerms || 4)
               .map((k) => `${k} ${(kList[ci][k] ?? 0).toFixed(5)}→${(rk[k] ?? 0).toFixed(5)}`)
-          : ['k1', 'k2', 'k3', 'p1', 'p2'].filter((k) => rk[k]).map((k) => `${k} ${rk[k].toFixed(5)}`)
+          : ['k1', 'k2', 'k3', 'p1', 'p2', 'b1', 'b2']
+              .filter((k) => rk[k])
+              .map((k) => `${k} ${rk[k].toFixed(k[0] === 'b' ? 2 : 5)}${k[0] === 'b' ? ' px' : ''}`)
         const kdist = kterms.length ? `, ${rk.fisheye ? 'fisheye ' : ''}${kterms.join(', ')}` : ''
         // A sensorless camera is a group of its own: one line each, so debug-level
         // (a sensorless set would otherwise print a line per image per pass).

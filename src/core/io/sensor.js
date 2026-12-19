@@ -43,6 +43,9 @@ const PATTERNS = {
   distortionModel: /^(distortion_?model|lens_?model|camera_?model|projection(_?type)?|model_?type)$/i,
   p1: /^(p1|tangential1)$/i,
   p2: /^(p2|tangential2)$/i,
+  // The frame's affinity and non-orthogonality in pixels (Metashape's b1, b2).
+  b1: /^(b1|affinity)$/i,
+  b2: /^(b2|skew|non_?orthogonality)$/i,
   pixelSize: /^(pixelsize|pixel|psize|pitch|mm_per_px|pixel_?(size|pitch)(_?mm)?|scan_?(pitch|resolution)_?mm)$/i,
 }
 
@@ -76,6 +79,8 @@ export const SENSOR_ROLES = [
   'k6',
   'p1',
   'p2',
+  'b1',
+  'b2',
   'distortionModel',
   'pixelSize',
   ...FIDUCIAL_ROLES,
@@ -133,6 +138,8 @@ const VALUE_FIELDS = [
   'k6',
   'p1',
   'p2',
+  'b1',
+  'b2',
   'pixelSize',
 ]
 

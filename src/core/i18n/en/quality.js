@@ -57,6 +57,7 @@ export default {
     fitRmsValue: '{v, number, ::.000} px',
     term: '{v, number, ::.0000}',
     termP: '{v, number, ::.00000}',
+    termPx: '{v, number, ::.00} px',
     curve: 'Δr(r): {dr, number, ::.000} at the edge (r ≈ {r, number, ::.00})',
     noLens: 'No lens distortion for this camera group.',
   },

@@ -41,8 +41,23 @@ describe('selfCalHolds', () => {
   it('keeps a calibrated sensor while the other self-calibrates', () => {
     const s = solve()
     const { holdOfCam } = selfCalHolds({ ...s, mode: 'f,cxcy,p,k1,k2,k3', keptSensorIds: new Set(['A']) })
-    expect(holdOfCam[0] & HOLD_LENS).toBe(HOLD_LENS & ~HOLD_BIT.k4)
+    expect(holdOfCam[0] & HOLD_LENS).toBe(HOLD_LENS & ~(HOLD_BIT.k4 | HOLD_BIT.b1 | HOLD_BIT.b2))
     expect(holdOfCam.at(-1)).toBe(0)
+  })
+
+  it('holds the frame terms b1, b2 of a calibrated sensor when the solve frees them', () => {
+    const s = solve()
+    const { holdOfCam } = selfCalHolds({ ...s, mode: 'f,cxcy,k1,k2,k3,p,b1,b2', keptSensorIds: new Set(['A']) })
+    expect(holdOfCam[0] & HOLD_BIT.b1).toBe(HOLD_BIT.b1)
+    expect(holdOfCam[0] & HOLD_BIT.b2).toBe(HOLD_BIT.b2)
+    expect(holdOfCam.at(-1)).toBe(0)
+  })
+
+  it('holds b1 or b2 alone when ticked Fixed', () => {
+    const s = solve({ fixedB: ['b2'] })
+    const { holdOfCam, groups } = selfCalHolds({ ...s, mode: 'f,cxcy,k1,k2,k3,p,b1,b2' })
+    expect(holdOfCam.at(-1)).toBe(HOLD_BIT.b2)
+    expect(holdTermNames(groups.find((g) => g.held).held)).toBe('b2')
   })
 
   it("gates a small second camera on its own photos, not the main camera's", () => {

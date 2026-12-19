@@ -165,7 +165,9 @@ pub(crate) mod prof {
 ///   coefficients, observed in the pixels the lens recorded, of which the first `terms`
 ///   may be self-calibrated (the k bits then refine the fisheye's own polynomial).
 ///   Cameras sharing a sensor group must share a lens. Empty ⇒ every camera pinhole,
-///   the original behaviour exactly.
+///   the original behaviour exactly. 7 doubles a camera add a Brown camera's p1, p2; 9
+///   add the frame's b1, b2 in pixels too (camera.rs frame_u), and the output's
+///   intrinsics then carry p1, p2 (10 a camera) or p1, p2, b1, b2 (12).
 ///
 /// # Output
 /// Doubles: `[cameras_flat(n_cam×12), pts_flat(n_pts×3), intrinsics_flat(n_cam×8),
@@ -257,7 +259,8 @@ pub fn bundle_adjust_rig(
 ///
 /// - `hold_of_cam`: n_cam u32 bit sets; a group holds the OR of its cameras'. The bits are
 ///   the refine bits with the principal point and decentring pair split: 1 = focal,
-///   2 = cx, 512 = cy, 4/8/16/32 = k1…k4, 64 = τ, 128 = ω, 256 = p1, 1024 = p2. A held
+///   2 = cx, 512 = cy, 4/8/16/32 = k1…k4, 64 = τ, 128 = ω, 256 = p1, 1024 = p2, 2048 = b1,
+///   4096 = b2. A held
 ///   term keeps its seed (its slot has no Jacobian and is pinned, as a term the group's
 ///   lens lacks) and returns no σ. Empty (or all zero) ⇒ `bundle_adjust_rig` exactly.
 ///
@@ -512,11 +515,12 @@ fn bundle_adjust_impl(
 
     // Pack output: cameras (12 each), points (3 each), refined effective intrinsics
     // (8 each: fx,fy,cx,cy,k1,k2,k3,k4 — a pinhole camera's Brown residual, 0 for the
-    // bits not in refine_mask; a fisheye's full Kannala–Brandt coefficients),
+    // bits not in refine_mask; a fisheye's full Kannala–Brandt coefficients; +p1,p2 with a
+    // 7-float lens list, +p1,p2,b1,b2 with a 9-float one),
     // [cost_before, cost_after, anchor_rms_after, camera_prior_rms_after], then trace.
     let t0 = prof::now();
     let n_cam = problem.n_cam;
-    let intr_stride = if problem.lens_stride == 7 { 10 } else { 8 };
+    let intr_stride = match problem.lens_stride { 9 => 12, 7 => 10, _ => 8 };
     let mut out = Vec::with_capacity(n_cam * 12 + n_pts * 3 + n_cam * intr_stride + 4 + BA_STATS_LEN + trace.len());
     for c in 0..n_cam {
         let (r, t) = m.pose_of(c, &st.cams, &st.gpar);
@@ -528,7 +532,8 @@ fn bundle_adjust_impl(
         let e = m.eff(c, &st.gpar);
         out.extend_from_slice(&[e.fx, e.fy, e.cx, e.cy]);
         out.extend_from_slice(&e.k[..4]);
-        if intr_stride == 10 { out.extend_from_slice(&e.p); }
+        if intr_stride >= 10 { out.extend_from_slice(&e.p); }
+        if intr_stride == 12 { out.extend_from_slice(&e.b); }
     }
     out.extend_from_slice(&[cost_before, cost_after, anchor_rms_after, camera_prior_rms_after]);
     let ss = &solve_stats;
@@ -610,3 +615,6 @@ mod robust_sigma_tests;
 #[cfg(test)]
 #[path = "bundle/tests/precision_tests.rs"]
 mod precision_tests;
+#[cfg(test)]
+#[path = "bundle/tests/frame_affinity_tests.rs"]
+mod frame_affinity_tests;

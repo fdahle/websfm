@@ -72,8 +72,9 @@ fn median_threshold(mut es: Vec<f64>) -> f64 {
     (2.5 * *m).max(1.0)
 }
 
-/// Effective K, lens coefficients (k1..k4, p1, p2) and whether the camera is a fisheye.
-pub(crate) struct Eff { pub fx: f64, pub fy: f64, pub cx: f64, pub cy: f64, pub k: [f64; 4], pub p: [f64; 2], pub fisheye: bool }
+/// Effective K, lens coefficients (k1..k4, p1, p2), the frame's b1, b2 (pixels, camera.rs
+/// frame_u) and whether the camera is a fisheye.
+pub(crate) struct Eff { pub fx: f64, pub fy: f64, pub cx: f64, pub cy: f64, pub k: [f64; 4], pub p: [f64; 2], pub b: [f64; 2], pub fisheye: bool }
 
 /// One observation linearised: its residual, IRLS weights and the camera (6), point (3)
 /// and intrinsics (kdim) Jacobian rows.
@@ -121,14 +122,16 @@ impl Model<'_> {
         let l = self.l;
         let (fx0, fy0, cx0, cy0) = self.p.ks[ci];
         let (terms, k0, p0) = self.p.lens[ci];
+        let b0 = self.p.frame_b[ci];
         let fisheye = terms > 0;
-        if !l.refine { return Eff { fx: fx0, fy: fy0, cx: cx0, cy: cy0, k: k0, p: p0, fisheye }; }
+        if !l.refine { return Eff { fx: fx0, fy: fy0, cx: cx0, cy: cy0, k: k0, p: p0, b: b0, fisheye }; }
         let g = gpar[l.grp[ci]];
         let get = |idx: isize| -> f64 { if idx >= 0 { g[idx as usize] } else { 0.0 } };
         let s = if l.idx_s >= 0 { g[l.idx_s as usize] } else { 1.0 };
         let k = [0, 1, 2, 3].map(|j| k0[j] + get(l.idx_k[j]));
         let p = if fisheye { [0.0; 2] } else { [p0[0] + get(l.idx_p1), p0[1] + get(l.idx_p2)] };
-        Eff { fx: s * fx0, fy: s * fy0, cx: cx0 + get(l.idx_dcx), cy: cy0 + get(l.idx_dcy), k, p, fisheye }
+        let b = if fisheye { [0.0; 2] } else { [b0[0] + get(l.idx_b1), b0[1] + get(l.idx_b2)] };
+        Eff { fx: s * fx0, fy: s * fy0, cx: cx0 + get(l.idx_dcx), cy: cy0 + get(l.idx_dcy), k, p, b, fisheye }
     }
 
     /// Camera ci's readout time under the group params (0 without rolling shutter).
@@ -189,7 +192,7 @@ impl Model<'_> {
         let (r, t) = &pose;
         let e = self.eff(ci, &st.gpar);
         let x = if self.p.rs_any { self.seen_point(o, &st.pts, &st.gpar).0 } else { st.pts[pi] };
-        let (px, py) = project_full(r, t, e.fx, e.fy, e.cx, e.cy, &e.k, &e.p, e.fisheye, &x);
+        let (px, py) = project_full(r, t, e.fx, e.fy, e.cx, e.cy, &e.k, &e.p, &e.b, e.fisheye, &x);
         if px.is_nan() { f64::NAN } else { (px - ox).powi(2) + (py - oy).powi(2) }
     }
 
@@ -212,7 +215,7 @@ impl Model<'_> {
         let (r, t) = &pose;
         let e = self.eff(ci, &st.gpar);
         let x = if self.p.rs_any { self.seen_point(o, &st.pts, &st.gpar).0 } else { st.pts[pi] };
-        let (px, py) = project_full(r, t, e.fx, e.fy, e.cx, e.cy, &e.k, &e.p, e.fisheye, &x);
+        let (px, py) = project_full(r, t, e.fx, e.fy, e.cx, e.cy, &e.k, &e.p, &e.b, e.fisheye, &x);
         if px.is_nan() { return [f64::NAN, -1.0, -1.0]; }
         let dx = px - ox; let dy = py - oy;
         let s = dx*dx + dy*dy;
@@ -280,7 +283,7 @@ impl Model<'_> {
             let (r, t) = &pose;
             let e = self.eff(ci, &st.gpar);
             let x = if self.p.rs_any { self.seen_point(o, &st.pts, &st.gpar).0 } else { st.pts[pi] };
-            let (px, py) = project_full(r, t, e.fx, e.fy, e.cx, e.cy, &e.k, &e.p, e.fisheye, &x);
+            let (px, py) = project_full(r, t, e.fx, e.fy, e.cx, e.cy, &e.k, &e.p, &e.b, e.fisheye, &x);
             if px.is_nan() { return dh * dh; }
             let dx=px-ox; let dy=py-oy; let s=dx*dx+dy*dy;
             // The loss the IRLS weight actually descends (`Loss`): for Huber ρ = q·(2r − r²)
@@ -318,7 +321,7 @@ impl Model<'_> {
         let gpar = &st.gpar;
         let (ci, pi, ox, oy, obs_wx, obs_wy) = p.ob(o);
         let (r, t) = &st.cams[p.pb[ci]];
-        let Eff { fx, fy, cx, cy, k, p: tp, fisheye } = self.eff(ci, gpar);
+        let Eff { fx, fy, cx, cy, k, p: tp, b: fb, fisheye } = self.eff(ci, gpar);
         let (xs, sdir) = if p.rs_any { self.seen_point(o, &st.pts, gpar) } else { (st.pts[pi], [0.0; 3]) };
         let pc = mat3_vec(r, &xs); // R·X (the rolling-shutter-shifted X)
         // A lens with an offset sees R_o·q + t_o of the capture-frame point q = R·X + t
@@ -336,9 +339,14 @@ impl Model<'_> {
         // Normalised coords and the lens's radial factor m (lens_factor): m ≡ 1, and
         // every derivative reduces to the pinhole case, for a pinhole with all k = 0.
         let a = xc * inv; let b = yc * inv;
-        let DistJac { xd, yd, j: [[xa, xb], [ya, yb]], dk, dp } = distort_jac(a, b, &k, &tp, fisheye);
-        let ru = fx * xd + cx - ox;
+        let DistJac { xd, yd, j: [[xa0, xb0], [ya, yb]], dk, dp } = distort_jac(a, b, &k, &tp, fisheye);
+        let ru = frame_u(fx, &fb, xd, yd, cx) - ox;
         let rv = fy * yd + cy - oy;
+        // The frame's b1, b2 (frame_u): u = fx·xe + cx with xe = (1 + b1/fx)·xd + (b2/fx)·yd,
+        // so ∂u through the lens is fx·∂xe, ∂xe = ex·∂xd + ey·∂yd. Both 0: the same bits.
+        let has_b = fb[0] != 0.0 || fb[1] != 0.0;
+        let (ex, ey) = if has_b { (1.0 + fb[0] / fx, fb[1] / fx) } else { (1.0, 0.0) };
+        let (xa, xb) = if has_b { (ex * xa0 + ey * ya, ex * xb0 + ey * yb) } else { (xa0, xb0) };
         // ∂proj/∂x_cam (2×3), exact analytic: the distorted point's 2×2 Jacobian in (a, b)
         // (distort_jac) through ∂a/∂(xc,yc,zc) = (1, 0, −a)/zc, ∂b/… = (0, 1, −b)/zc.
         let dudc = [fx * inv * xa, fx * inv * xb, -fx * inv * (xa*a + xb*b)];
@@ -373,18 +381,24 @@ impl Model<'_> {
                 (l.idx_s, l.idx_dcx, l.idx_dcy, l.idx_k, l.idx_p1, l.idx_p2, l.idx_rs, l.idx_rig);
             // A term the group holds (`held`, bundle_adjust_held) gets no column.
             let g = l.grp[ci];
+            // The focal scale moves fx and fy, not b1, b2: ∂u/∂s = fx0·xd.
             if idx_s   >= 0 && !l.held(g, HOLD_F) { jku[idx_s   as usize] = fx0 * xd; jkv[idx_s   as usize] = fy0 * yd; }
             if idx_dcx >= 0 && !l.held(g, HOLD_CX) { jku[idx_dcx as usize] = 1.0; }
             if idx_dcy >= 0 && !l.held(g, HOLD_CY) { jkv[idx_dcy as usize] = 1.0; }
             for j in 0..4 {
                 if idx_k[j] >= 0 && l.k_live(g, j) && !l.held(g, HOLD_K1 << j) {
-                    jku[idx_k[j] as usize] = fx * a * dk[j]; jkv[idx_k[j] as usize] = fy * b * dk[j];
+                    jku[idx_k[j] as usize] = fx * (ex * a + ey * b) * dk[j]; jkv[idx_k[j] as usize] = fy * b * dk[j];
                 }
             }
             // ∂/∂p1 = (fx·2ab, fy·(r² + 2b²)), ∂/∂p2 = (fx·(r² + 2a²), fy·2ab): Brown only.
             if idx_p1 >= 0 && l.p_live(g) {
-                if !l.held(g, HOLD_P1) { jku[idx_p1 as usize] = fx * dp[0][0]; jkv[idx_p1 as usize] = fy * dp[1][0]; }
-                if !l.held(g, HOLD_P2) { jku[idx_p2 as usize] = fx * dp[0][1]; jkv[idx_p2 as usize] = fy * dp[1][1]; }
+                if !l.held(g, HOLD_P1) { jku[idx_p1 as usize] = fx * (ex * dp[0][0] + ey * dp[1][0]); jkv[idx_p1 as usize] = fy * dp[1][0]; }
+                if !l.held(g, HOLD_P2) { jku[idx_p2 as usize] = fx * (ex * dp[0][1] + ey * dp[1][1]); jkv[idx_p2 as usize] = fy * dp[1][1]; }
+            }
+            // ∂u/∂b1 = xd, ∂u/∂b2 = yd (pixels); v does not move. Brown only.
+            if l.p_live(g) {
+                if l.idx_b1 >= 0 && !l.held(g, HOLD_B1) { jku[l.idx_b1 as usize] = xd; }
+                if l.idx_b2 >= 0 && !l.held(g, HOLD_B2) { jku[l.idx_b2 as usize] = yd; }
             }
             // ∂/∂τ: the camera-frame point moves by R·(−s·v) per unit τ.
             if idx_rs >= 0 && p.rs[ci].is_some() && !l.held(g, HOLD_RS) {

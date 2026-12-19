@@ -3,7 +3,8 @@
 //
 // The solve frees one set of terms (`mode`, the refine string), shared by every group;
 // a group holds some of them where:
-//   - the Sensors table ticks them Fixed (`sensor.fixed`: focal, cx, cy, k1–k4, p1, p2);
+//   - the Sensors table ticks them Fixed (`sensor.fixed`: focal, cx, cy, k1–k4, p1, p2,
+//     b1, b2);
 //   - Auto keeps its calibration (`keptSensorIds`: a sensor with a calibrated lens, in a
 //     project where another sensor self-calibrates, runRecord.js resolveRefineIntrinsics);
 //   - under the Auto schedule (`staged`), the group itself is too small for a term the
@@ -31,13 +32,18 @@ const FIXED_BITS = {
   k4: HOLD_BIT.k4,
   p1: HOLD_BIT.p1,
   p2: HOLD_BIT.p2,
+  b1: HOLD_BIT.b1,
+  b2: HOLD_BIT.b2,
 }
 
-// The refine bits as hold bits: cx and cy, p1 and p2 apart.
+// The refine bits as hold bits: cx and cy, p1 and p2 apart; b1 (refine 512) and b2
+// (1024) on their own hold bits.
 function refineAsHold(mask) {
   let h = mask & (HOLD_BIT.f | HOLD_BIT.k1 | HOLD_BIT.k2 | HOLD_BIT.k3 | HOLD_BIT.k4)
   if (mask & 2) h |= HOLD_BIT.cx | HOLD_BIT.cy
   if (mask & 256) h |= HOLD_BIT.p1 | HOLD_BIT.p2
+  if (mask & 512) h |= HOLD_BIT.b1
+  if (mask & 1024) h |= HOLD_BIT.b2
   return h
 }
 
@@ -118,5 +124,6 @@ export function holdTermNames(bits) {
   if (bits & HOLD_BIT.p1 && bits & HOLD_BIT.p2) names.push('p1, p2')
   else if (bits & HOLD_BIT.p1) names.push('p1')
   else if (bits & HOLD_BIT.p2) names.push('p2')
+  for (const b of ['b1', 'b2']) if (bits & HOLD_BIT[b]) names.push(b)
   return names.join(', ')
 }

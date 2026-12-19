@@ -8,7 +8,8 @@
 // recorded pixels undistorted by the group's current lens about the image's current K.
 // Every bundle adjustment fits the recorded pixels with the whole lens
 // (bundleSession.js lensFrame, bundleAdjust `fullLens`), so self-calibration solves
-// the lens itself, Brown k1–k3 and p1/p2 or a fisheye's k1–k4, and an accepted solve
+// the lens itself, Brown k1–k3 and p1/p2 (with the frame's b1, b2) or a fisheye's k1–k4,
+// and an accepted solve
 // re-derives the view from the record (`fold`). Nothing is corrected on top of an
 // earlier correction, and the lens the summary stores is the one the solve found.
 // A photo high above the ground also has its atmospheric refraction removed, last, in
@@ -32,13 +33,14 @@ import { removeRefraction } from './refraction.js'
 import { capitalize, pluralize } from '../textFormat.js'
 
 const kChanged = (a, b) => a.fx !== b.fx || a.fy !== b.fy || a.cx !== b.cx || a.cy !== b.cy
-const LENS_TERMS = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'p1', 'p2']
+const LENS_TERMS = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'p1', 'p2', 'b1', 'b2']
 const lensChanged = (a, b) => LENS_TERMS.some((t) => (a?.[t] || 0) !== (b?.[t] || 0))
 const anyTerm = (l) => !!l && LENS_TERMS.some((t) => l[t])
 
 // A sensor's calibrated lens as the run's lens state: { kind, …coefficients }.
 //   'fisheye'   Kannala–Brandt k1–k4 (`terms`: how many its model lets self-cal refine)
-//   'brown'     k1–k3, p1, p2 (the solver's Brown model; all zero = a pinhole lens)
+//   'brown'     k1–k3, p1, p2 and the frame's b1, b2 (the solver's Brown model; all zero =
+//               a pinhole lens)
 //   'rational'  k1–k6, p1, p2: kept as calibrated, solved in the pinhole view
 function lensFromSensor(sensor) {
   const d = distortionOf(sensor)
@@ -53,7 +55,16 @@ function lensFromSensor(sensor) {
     }
   }
   if (d && (d.k4 || d.k5 || d.k6)) return { kind: 'rational', ...d }
-  return { kind: 'brown', k1: d?.k1 || 0, k2: d?.k2 || 0, k3: d?.k3 || 0, p1: d?.p1 || 0, p2: d?.p2 || 0 }
+  return {
+    kind: 'brown',
+    k1: d?.k1 || 0,
+    k2: d?.k2 || 0,
+    k3: d?.k3 || 0,
+    p1: d?.p1 || 0,
+    p2: d?.p2 || 0,
+    b1: d?.b1 || 0,
+    b2: d?.b2 || 0,
+  }
 }
 // The bag distortion.js undistorts with (null for a lens that changes nothing).
 const bagOf = (lens) =>
@@ -103,7 +114,7 @@ export function createSelfCalFold({
   }
   // The lens a bundle adjustment fits on this image's recorded pixels, as bundleAdjust's
   // intrinsics carry it: a fisheye's (`fisheye`, `fisheyeTerms`, k1–k4), a Brown one's
-  // (k1–k3, p1, p2, all zero for a pinhole lens), or null for a rational lens (its
+  // (k1–k3, p1, p2, b1, b2, all zero for a pinhole lens), or null for a rational lens (its
   // camera solves in the pinhole view).
   function baLensOf(uuid) {
     if (!imgByUuid.has(uuid)) return null
@@ -111,7 +122,14 @@ export function createSelfCalFold({
     if (l.kind === 'fisheye')
       return { fisheye: true, fisheyeTerms: l.terms, k1: l.k1 || 0, k2: l.k2 || 0, k3: l.k3 || 0, k4: l.k4 || 0 }
     if (l.kind === 'rational') return null
-    return { k1: l.k1, k2: l.k2, k3: l.k3, p1: l.p1, p2: l.p2 }
+    return {
+      k1: l.k1,
+      k2: l.k2,
+      k3: l.k3,
+      p1: l.p1,
+      p2: l.p2,
+      ...(l.b1 || l.b2 ? { b1: l.b1 || 0, b2: l.b2 || 0 } : {}),
+    }
   }
   // The fisheye lens of an image (the BA's Kannala–Brandt seed and what dense pairs with
   // its K), or null.
@@ -236,7 +254,16 @@ export function createSelfCalFold({
           ? lensBefore
           : lensBefore.kind === 'fisheye'
             ? { ...lensBefore, k1: rk0.k1 ?? 0, k2: rk0.k2 ?? 0, k3: rk0.k3 ?? 0, k4: rk0.k4 ?? 0 }
-            : { kind: 'brown', k1: rk0.k1 ?? 0, k2: rk0.k2 ?? 0, k3: rk0.k3 ?? 0, p1: rk0.p1 ?? 0, p2: rk0.p2 ?? 0 }
+            : {
+                kind: 'brown',
+                k1: rk0.k1 ?? 0,
+                k2: rk0.k2 ?? 0,
+                k3: rk0.k3 ?? 0,
+                p1: rk0.p1 ?? 0,
+                p2: rk0.p2 ?? 0,
+                b1: rk0.b1 ?? 0,
+                b2: rk0.b2 ?? 0,
+              }
       const changedLens = lensChanged(lensBefore, lensAfter)
       const rebuild = []
       for (const img of imgsBySelfCalGroup.get(key) ?? []) {
@@ -257,7 +284,7 @@ export function createSelfCalFold({
         // neither has its record for its view whatever its K.
         if (changedLens || (k && kChanged(k, Kc) && (anyTerm(lensAfter) || refractionByUuid.has(img.uuid))))
           rebuild.push({ img, Kc })
-        if (k) Kmap.set(img.uuid, { ...k, ...Kc, k1: 0, k2: 0, k3: 0, p1: 0, p2: 0 })
+        if (k) Kmap.set(img.uuid, { ...k, ...Kc, k1: 0, k2: 0, k3: 0, p1: 0, p2: 0, b1: 0, b2: 0 })
       }
       if (changedLens) {
         lensByGroup.set(key, lensAfter)
@@ -297,7 +324,17 @@ export function createSelfCalFold({
       return whos.map((who) =>
         lens.kind === 'fisheye'
           ? { ...who, full: true, fisheye: true, k1: lens.k1, k2: lens.k2, k3: lens.k3, k4: lens.k4, fitRmsPx: 0 }
-          : { ...who, full: true, k1: lens.k1, k2: lens.k2, k3: lens.k3, p1: lens.p1, p2: lens.p2, fitRmsPx: 0 },
+          : {
+              ...who,
+              full: true,
+              k1: lens.k1,
+              k2: lens.k2,
+              k3: lens.k3,
+              p1: lens.p1,
+              p2: lens.p2,
+              ...(lens.b1 || lens.b2 ? { b1: lens.b1, b2: lens.b2 } : {}),
+              fitRmsPx: 0,
+            },
       )
     })
   }
