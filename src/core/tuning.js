@@ -253,15 +253,17 @@ export const SFM_TUNING = {
   tieScaleWeightCap: 0,
   // How much more a tie point weighs against the GCPs, their marks and the camera
   // positions than one detection pixel gives it. Above 1, the ties hold the block's shape
-  // more firmly and the control bends it less; heavier ties made the checkpoints worse on
-  // every block measured, so leave it at 1.
+  // more firmly and the control bends it less. Heavier ties made the checkpoints worse on
+  // every block measured; lighter ones helped some blocks and cost others their heights.
   //
   // bundleSession.js: multiplies tieWeightOf(detectScaleFactor) in every solve; a solve
   // without control is unchanged by it (all ties share the factor). Measured 2026-12-19
   // (exp/2026-12-19-tie-weight, docs/BENCHMARKS.md ▸ Tie points against the control): the
   // held solves report a tie σ0 of 0.37–0.46 detection px, but weighing the ties by it
   // (×7.3) or more worsens checkpoints on PUTI, quarry, EuroSDR P4, Casa Grande and Iceland
-  // (quarry H 3.5 → 6.1 cm, Iceland V 1.10 → 1.75 m) and leaves RSH-5 as it is.
+  // (quarry H 3.5 → 6.1 cm, Iceland V 1.10 → 1.75 m) and leaves RSH-5 as it is. Lighter
+  // (exp/2026-12-19-tie-weight-light), ×0.25: Iceland H 1.80 → 1.61 m, quarry V 11.9 →
+  // 9.6 cm, Casa Grande V 0.98 → 0.92 m, but PUTI V 8.8 → 9.3 and EuroSDR V 1.7 → 2.1 cm.
   tieWeightScale: 1,
   // ── Coarse points in held solves ──
   // Above 1, the bundle adjustments held to survey data (survey-grade camera positions,

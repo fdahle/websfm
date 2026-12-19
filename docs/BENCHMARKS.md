@@ -157,7 +157,21 @@ in turn). Commit dba1a7ca with the flag, `exp/2026-12-19-tie-weight`.
 Heavier ties are worse wherever the control is redundant, and neutral where it only fixes
 the datum and the focal (RSH-5). The tie residuals are what the fit leaves, after it has
 absorbed their systematic part (lens residuals, matching bias); the control sees that part,
-so the residual σ0 understates what a tie point is worth against it. One detection pixel stays.
+so the residual σ0 understates what a tie point is worth against it.
+
+Lighter ties, on the same blocks (`exp/2026-12-19-tie-weight-light`, commit e147cc3b; ×1
+repeats the run above to the millimetre):
+
+| block | ×1 | ×0.5 | ×0.25 |
+| --- | --- | --- | --- |
+| Casa Grande, GCPs | 1.07 / 0.98 m | 1.06 / 0.94 m | 1.05 / 0.92 m |
+| Iceland, GCPs | 1.80 / 1.10 m | 1.70 / 1.05 m | 1.61 / 1.05 m |
+| Quarry, RTK | 3.5 / 11.9 cm | 3.4 / 10.8 cm | 3.2 / 9.6 cm |
+| PUTI, RTK | 3.3 / 8.8 cm | 3.2 / 9.0 cm | 3.1 / 9.3 cm |
+| EuroSDR P4, RTK | 0.9 / 1.7 cm | 0.9 / 1.9 cm | 0.9 / 2.1 cm |
+
+The film blocks and quarry gain, PUTI and EuroSDR lose height: a trade-off by block, not a
+better default. One detection pixel stays.
 
 ### Fisheye: FIORD MeetingRoom (200° lens)
 
