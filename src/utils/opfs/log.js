@@ -1,6 +1,6 @@
 // The developer console's persisted log.
 import { trackPersistence, ignoreMissing } from '../persistence.js'
-import { getProjectDir, writeBin, writeFileIn } from './base.js'
+import { getProjectDir, moveFile, writeFileIn } from './base.js'
 import {
   INTERNAL_DIR,
   LOG_NAME,
@@ -19,7 +19,7 @@ async function logDir(projectId, create = false) {
   if (!adopted.has(projectId)) {
     adopted.add(projectId)
     try {
-      const old = await root.getFileHandle(LOG_NAME)
+      await root.getFileHandle(LOG_NAME)
       const dir = await root.getDirectoryHandle(INTERNAL_DIR, { create: true })
       let present = true
       try {
@@ -27,13 +27,7 @@ async function logDir(projectId, create = false) {
       } catch {
         present = false
       }
-      if (!present) {
-        if (typeof old.move === 'function') await old.move(dir)
-        else {
-          await writeBin(dir, LOG_NAME, await (await old.getFile()).arrayBuffer())
-          await root.removeEntry(LOG_NAME)
-        }
-      }
+      if (!present) await moveFile(root, LOG_NAME, dir)
     } catch {
       // No old log, or it could not be moved: the log starts afresh in internal/.
     }
@@ -85,22 +79,12 @@ async function sizeOf(dir, name) {
   }
 }
 
-// log.ndjson → the next segment (a rename where the browser has one, else a copy, which
-// the fresh write after it truncates), then the oldest past the limit removed.
+// log.ndjson → the next segment (a rename where the browser has one, else a copy and the
+// original removed: base.js moveFile), then the oldest past the limit removed.
 async function rollOver(dir) {
   const numbers = await segmentNumbers(dir)
   const next = (numbers.at(-1) ?? 0) + 1
-  const fh = await dir.getFileHandle(LOG_NAME)
-  let moved = false
-  if (typeof fh.move === 'function') {
-    try {
-      await fh.move(logSegmentName(next))
-      moved = true
-    } catch {
-      // Not on this storage: copied below.
-    }
-  }
-  if (!moved) await writeBin(dir, logSegmentName(next), await (await fh.getFile()).arrayBuffer())
+  await moveFile(dir, LOG_NAME, dir, logSegmentName(next))
   for (const n of [...numbers, next].slice(0, -LOG_KEEP_SEGMENTS)) {
     await dir.removeEntry(logSegmentName(n)).catch(() => {})
   }

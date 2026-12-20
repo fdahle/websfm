@@ -1,7 +1,7 @@
 // Depth-map planes (Stage A) and their index.
 import { trackPersistence, ignoreMissing } from '../persistence.js'
 import { DEPTH_BIN_KEYS, planeBytes } from '../../core/dense/depthMapCodec.js'
-import { getSubDir, readJson, removeFileIn, writeBin, writeJson } from './base.js'
+import { getSubDir, moveFile, readJson, removeFileIn, writeBin, writeJson } from './base.js'
 
 // ── Depth-map planes ──────────────────────────────────────────────────────────
 // The dense Stage A output: minutes of PatchMatch per image, so it is persisted
@@ -91,20 +91,14 @@ export async function promoteStagedDepthPlanes(projectId, uuids, tag = 'g') {
       for (const key of DEPTH_BIN_KEYS) {
         const staged = `${uuid}.${tag}.${key}.bin`,
           name = `${uuid}.${key}.bin`
-        let handle
         try {
-          handle = await dir.getFileHandle(staged)
+          await dir.getFileHandle(staged)
         } catch (error) {
           ignoreMissing(error)
           continue
         }
         await removeFileIn(dir, name)
-        if (typeof handle.move === 'function') {
-          await handle.move(name)
-        } else {
-          await writeBin(dir, name, await (await handle.getFile()).arrayBuffer())
-          await removeFileIn(dir, staged)
-        }
+        await moveFile(dir, staged, dir, name)
       }
     }
   })

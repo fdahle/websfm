@@ -412,3 +412,40 @@ describe('tree walks during writes', () => {
     expect(await opfs.measureTree(tree, { skip: (p) => p === 'project.json' })).toEqual({ files: 1, bytes: 100 })
   })
 })
+
+describe('moving a file (base.js moveFile)', () => {
+  // A handle whose move takes only (directory, name), as Safari's does: one argument is
+  // "Not enough arguments".
+  const safariMove = (parent, handle) => {
+    handle.move = async function (dir, newName) {
+      if (arguments.length < 2) throw new TypeError('Not enough arguments')
+      parent.files.delete(handle.name)
+      handle.name = newName
+      dir.files.set(newName, handle)
+    }
+  }
+  const stagePlane = async () => {
+    await opfs.saveStagedDepthPlane('p1', 'u1', { depth: new Uint8Array([1, 2, 3, 4]).buffer }, 'g')
+    return await getSubDir('p1', 'depthmaps')
+  }
+
+  it('promotes a staged depth plane where move takes a directory and a name', async () => {
+    const dir = await stagePlane()
+    safariMove(dir, dir.files.get('u1.g.depth.bin'))
+    await opfs.promoteStagedDepthPlanes('p1', ['u1'], 'g')
+    expect(dir.files.has('u1.g.depth.bin')).toBe(false)
+    expect(dir.files.get('u1.depth.bin')?.data.length).toBe(4)
+  })
+
+  it('copies where the browser has no move, or refuses it', async () => {
+    let dir = await stagePlane()
+    await opfs.promoteStagedDepthPlanes('p1', ['u1'], 'g')
+    expect([dir.files.has('u1.g.depth.bin'), dir.files.get('u1.depth.bin')?.data.length]).toEqual([false, 4])
+    dir = await stagePlane()
+    dir.files.get('u1.g.depth.bin').move = async () => {
+      throw Object.assign(new Error('not supported'), { name: 'NotSupportedError' })
+    }
+    await opfs.promoteStagedDepthPlanes('p1', ['u1'], 'g')
+    expect([dir.files.has('u1.g.depth.bin'), dir.files.get('u1.depth.bin')?.data.length]).toEqual([false, 4])
+  })
+})

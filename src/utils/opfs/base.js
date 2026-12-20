@@ -198,6 +198,28 @@ export async function removeFileIn(dir, filename) {
   })
 }
 
+// Move file `name` of `fromDir` to `toDir` as `newName` (a rename when the two are one
+// directory). Through FileSystemHandle.move where the browser has it, in its two-argument
+// form, the one every engine with `move` takes (Safari has no move(name) or move(dir):
+// "Not enough arguments"); where it has none, or refuses, the file is copied and the
+// original removed, unless `copy` is false (a file too large to read whole: it throws).
+// A file already at `newName` is replaced.
+export async function moveFile(fromDir, name, toDir, newName = name, { copy = true } = {}) {
+  const handle = await fromDir.getFileHandle(name)
+  if (typeof handle.move === 'function') {
+    try {
+      await handle.move(toDir, newName)
+      return
+    } catch (error) {
+      if (error?.name === 'NotFoundError' || !copy) throw error
+      // Not on this storage or engine: copied below.
+    }
+  }
+  if (!copy) throw new Error('this browser cannot move a file')
+  await writeBin(toDir, newName, await (await handle.getFile()).arrayBuffer())
+  await removeFileIn(fromDir, name)
+}
+
 // An ArrayBuffer; a file past the browser's largest ArrayBuffer (a cloud of more than
 // 178 M points) comes as a shareable Uint8Array (core/bigArray.js) read in chunks, which
 // readers take with viewAs. With `shared`, a file from LOCAL_MIN_BYTES comes in shared
