@@ -716,14 +716,16 @@ export function* meshToStlParts(mesh, { shift = null, partBytes = PART_BYTES } =
 // the texture, darkening it by the vertex colours.
 //
 // `origin` is subtracted from every position (a 3D Tiles payload is tile-local);
-// `yUp` turns Z-up into glTF's Y-up (x, z, −y), which 3D Tiles content expects;
+// `yUp` (default) turns Z-up into glTF's Y-up (x, z, −y), as glTF 2.0 defines its axes
+// and 3D Tiles content expects (Blender and three.js turn it back on import); false
+// keeps Z-up, for a caller that rotates by itself;
 // `translation` (Z-up, like `origin`) becomes the node's translation, so a tile of a
 // hierarchy stores Float32 positions around its own centre (see tiles3d.js).
 // Yields Uint8Array parts: the container header + JSON chunk + BIN chunk header,
 // then the BIN sections.
 export function* meshToGlbParts(
   mesh,
-  { color = true, texture = null, origin = null, yUp = false, translation = null, partBytes = PART_BYTES } = {},
+  { color = true, texture = null, origin = null, yUp = true, translation = null, partBytes = PART_BYTES } = {},
 ) {
   const nV = mesh.nVerts ?? mesh.pos.length / 3
   const nIdx = mesh.idx.length

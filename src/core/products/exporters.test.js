@@ -94,8 +94,9 @@ describe('meshToGlb', () => {
     const posAcc = json.accessors[prim.attributes.POSITION]
     expect(posAcc.count).toBe(3)
     expect(posAcc.type).toBe('VEC3')
-    expect(posAcc.max).toEqual([2, 4, 0])
-    expect(posAcc.min).toEqual([0, 0, 0])
+    // Y-up, as glTF defines its axes: (x, y, z) → (x, z, −y).
+    expect(posAcc.max).toEqual([2, 0, 0])
+    expect(posAcc.min).toEqual([0, 0, -4])
     // Indices accessor: 3 scalars, u32.
     const idxAcc = json.accessors[prim.indices]
     expect(idxAcc.count).toBe(3)
@@ -676,7 +677,7 @@ describe('CRS-sized coordinates in binary exports', () => {
     close(v.flat(), P.flat())
   })
 
-  it('GLB positions plus the node translation give the CRS position', () => {
+  it('GLB positions plus the node translation give the CRS position, Y-up', () => {
     const shift = meshExportShift(mesh)
     const bytes = meshToGlb(mesh, { color: false, origin: shift, translation: shift })
     const dv = new DataView(bytes.buffer, bytes.byteOffset)
@@ -689,7 +690,10 @@ describe('CRS-sized coordinates in binary exports', () => {
     const off = binStart + (view.byteOffset ?? 0) + (acc.byteOffset ?? 0)
     const v = []
     for (let i = 0; i < 9; i++) v.push(dv.getFloat32(off + i * 4, true) + t[i % 3])
-    close(v, P.flat())
+    // glTF's Y-up (x, z, −y) back to Z-up, as Blender imports it: (x, −z, y).
+    const zUp = []
+    for (let i = 0; i < 9; i += 3) zUp.push(v[i], -v[i + 2], v[i + 1])
+    close(zUp, P.flat())
   })
 
   it('a small mesh needs no shift', () => {
