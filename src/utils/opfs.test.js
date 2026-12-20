@@ -270,6 +270,46 @@ describe('a document there but unreadable', () => {
   })
 })
 
+describe('octree temporary files', () => {
+  // Web Locks as the browser grants them: one holder per name, `ifAvailable` refused
+  // while it is held.
+  function fakeLocks() {
+    const held = new Set()
+    return {
+      async request(name, opts, work) {
+        if (typeof opts === 'function') [work, opts] = [opts, {}]
+        if (held.has(name)) {
+          if (opts.ifAvailable) return work(null)
+          throw new Error('fake locks: a waiting request is not modelled')
+        }
+        held.add(name)
+        try {
+          return await work({ name })
+        } finally {
+          held.delete(name)
+        }
+      },
+    }
+  }
+
+  it("removes the folders of builds no tab runs, and leaves another tab's alone", async () => {
+    const { holdLock } = await import('./heldLock.js')
+    vi.stubGlobal('navigator', { storage: { getDirectory: async () => root }, locks: fakeLocks() })
+    await opfs.saveGcps('t1', { gcps: [] }) // makes the project
+    const tmp = await (await root.getDirectoryHandle('websfm')).getDirectoryHandle('tmp', { create: true })
+    for (const n of ['build-a1', 'edit-b2', 'lod-c3']) await tmp.getDirectoryHandle(n, { create: true })
+    // Another tab builds b2 (holds its lock); a1 and c3 were left by a tab that closed.
+    const release = holdLock(opfs.lodBuildLock('b2'))
+    await tick()
+    await opfs.pruneLodFiles('t1', new Set())
+    expect([...tmp.dirs.keys()]).toEqual(['edit-b2'])
+    release()
+    await tick()
+    await opfs.pruneLodFiles('t1', new Set())
+    expect([...tmp.dirs.keys()]).toEqual([])
+  })
+})
+
 describe('match files of the old layout', () => {
   it('counts the per-pair files of a format-1 project, not the packed document', async () => {
     const dir = await getSubDir('old', 'matches')

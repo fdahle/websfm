@@ -123,6 +123,7 @@ export {
   deleteReconstruction,
   loadLodFile,
   loadReconstruction,
+  lodBuildLock,
   lodDir,
   pruneLodFiles,
   saveReconstruction,

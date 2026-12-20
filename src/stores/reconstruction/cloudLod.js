@@ -25,6 +25,7 @@ import { DEFAULT_BUDGET_BYTES } from '../../core/dense/memBudget.js'
 import { pluralize } from '../../core/textFormat.js'
 import { stampOf } from '../../core/products/productSet.js'
 import { progressShare } from '../../core/runSteps.js'
+import { holdLock } from '../../utils/heldLock.js'
 
 // A neighbourhood edit of a streamed cloud (Filter, Classify ground) runs tile by tile;
 // with more than one tile the tiles go to the whole pool. Each worker holds one tile at
@@ -63,7 +64,14 @@ export function createCloudLod({
   projectCrs = () => null,
   heldLodFiles = () => [],
 }) {
-  const building = new Set() // octree names being written (kept by pruning)
+  // Octree names being written, kept by pruning; each holds the Web Lock of its name
+  // (opfs.lodBuildLock) while it does, so another tab's prune leaves its temporary files alone.
+  const building = new Map() // name → release
+  const startBuilding = (name) => building.set(name, holdLock(opfs.lodBuildLock(name)))
+  const endBuilding = (name) => {
+    building.get(name)?.()
+    building.delete(name)
+  }
 
   async function prune() {
     const pid = projectId()
@@ -72,7 +80,7 @@ export function createCloudLod({
     for (const c of clouds.value) if (c.lod) for (const f of lodFileNames(c.lod)) keep.add(f)
     // Octrees an undo step can bring back (cloudEdits.js).
     for (const f of heldLodFiles()) keep.add(f)
-    for (const name of building) {
+    for (const name of building.keys()) {
       keep.add(`${name}.lod`)
       keep.add(`${name}.hier`)
       keep.add(`${name}.copc.laz`)
@@ -171,7 +179,7 @@ export function createCloudLod({
     const attributes = {}
     for (const [k, a] of Object.entries(cloud.attributes ?? {})) attributes[k] = postableCopy(a, cloud.count)
     const transfer = [pos.buffer, ...(col ? [col.buffer] : []), ...Object.values(attributes).map((a) => a.buffer)]
-    building.add(name)
+    startBuilding(name)
     try {
       const dir = await opfs.lodDir(pid)
       const meta = await buildOnPool(
@@ -203,7 +211,7 @@ export function createCloudLod({
       log(`Level of detail failed: ${err?.message ?? err}`, 'error', 'Products')
       return null
     } finally {
-      building.delete(name)
+      endBuilding(name)
       await prune().catch(() => {})
     }
   }
@@ -223,7 +231,7 @@ export function createCloudLod({
     }
     const id = makeCloudId()
     const name = `${id}-${Date.now().toString(36)}`
-    building.add(name)
+    startBuilding(name)
     try {
       const dir = await opfs.lodDir(pid)
       log(
@@ -276,7 +284,7 @@ export function createCloudLod({
       log(`Cloud import of ${file.name} failed: ${err?.message ?? err}`, 'error', 'Import')
       return null
     } finally {
-      building.delete(name)
+      endBuilding(name)
       await prune().catch(() => {})
     }
   }
@@ -293,7 +301,7 @@ export function createCloudLod({
     }
     const id = makeCloudId()
     const name = `${id}-${Date.now().toString(36)}`
-    building.add(name)
+    startBuilding(name)
     try {
       const dir = await opfs.lodDir(pid)
       log(`Cloud import: ${file.name} is a COPC file — reading its octree in place`, 'info', 'Import')
@@ -347,7 +355,7 @@ export function createCloudLod({
       log(`Cloud import of ${file.name} failed: ${err?.message ?? err}`, 'error', 'Import')
       return null
     } finally {
-      building.delete(name)
+      endBuilding(name)
       await prune().catch(() => {})
     }
   }
@@ -584,7 +592,7 @@ export function createCloudLod({
     if (!source?.lod || !pid) return null
     const id = makeCloudId()
     const fileName = `${id}-${Date.now().toString(36)}`
-    building.add(fileName)
+    startBuilding(fileName)
     try {
       const { data, hierarchy } = await lodFiles(pid, source.lod)
       const dir = await opfs.lodDir(pid)
@@ -636,7 +644,7 @@ export function createCloudLod({
       await save()
       return cloud
     } finally {
-      building.delete(fileName)
+      endBuilding(fileName)
       await prune().catch(() => {})
     }
   }

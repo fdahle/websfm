@@ -2,6 +2,7 @@
 import { trackPersistence, persistenceLock, ignoreMissing } from '../persistence.js'
 import { writeBinaryDocument, readBinaryDocument } from '../binaryDocument.js'
 import { mapConcurrent } from '../concurrency.js'
+import { ifLockFree } from '../heldLock.js'
 import { getProjectDir, getRoot, getSubDir, readBin, removeFileIn, writeBin, writeJson } from './base.js'
 import { RECONSTRUCTION_DIR, RECONSTRUCTION_DOCUMENT } from '../../core/projectLayout.js'
 
@@ -238,8 +239,15 @@ export async function loadLodFile(projectId, name) {
   return (await dir.getFileHandle(name)).getFile()
 }
 
-// Remove every octree file not named in `keepNames`, and chunk files left in OPFS by
-// a build that never finished (a closed tab) unless `building`.
+/** The Web Lock an octree build holds while its files (lod/ and tmp/) are in use. */
+export const lodBuildLock = (name) => `lod-build:${name}`
+// A tmp/ folder's octree: tmp/build-<name>, tmp/edit-<name>, tmp/lod-<name> (workers/ops/lod.js).
+const tmpOctree = (entry) => entry.replace(/^(build|edit|lod)-/, '')
+
+// Remove every octree file not named in `keepNames`, and the temporary folders (tmp/,
+// shared by every tab of the origin) of builds no tab is running: a build holds its
+// lodBuildLock, which the browser lets go of when its tab closes. Without Web Locks,
+// tmp/ goes whole unless this tab is `building`.
 export async function pruneLodFiles(projectId, keepNames, { building = false } = {}) {
   return trackPersistence('pruneLodFiles:' + String(projectId), async () => {
     const dir = await getSubDir(projectId, 'lod')
@@ -247,9 +255,23 @@ export async function pruneLodFiles(projectId, keepNames, { building = false } =
     for await (const name of dir.keys())
       if (/\.(lod|hier)$|\.copc\.laz$/.test(name) && !keepNames.has(name)) stale.push(name)
     for (const name of stale) await removeFileIn(dir, name)
-    if (!building) {
-      const root = await getRoot()
-      await root.removeEntry('tmp', { recursive: true }).catch(ignoreMissing)
+    let tmp = null
+    try {
+      tmp = await (await getRoot()).getDirectoryHandle('tmp')
+    } catch (error) {
+      ignoreMissing(error)
+    }
+    if (tmp) {
+      const entries = []
+      for await (const name of tmp.keys()) entries.push(name)
+      for (const name of entries)
+        await ifLockFree(
+          lodBuildLock(tmpOctree(name)),
+          () => tmp.removeEntry(name, { recursive: true }).catch(() => {}),
+          {
+            fallback: !building,
+          },
+        )
     }
     return stale.length
   })
