@@ -70,11 +70,17 @@ export function installModalFocus(doc = document) {
       if (returnTarget?.isConnected && (!top || top.contains(returnTarget)) && visible(returnTarget))
         returnTarget.focus()
       else if (top) focusInitial(top)
-    } else if (top && !top.contains(doc.activeElement)) focusInitial(top)
+    } else if (top && !allowed(doc.activeElement)) focusInitial(top)
   }
   // An exempt popup over the dialog (a pinned help box, the update prompt) keeps the
   // focus it is given, and Tab moves inside it as the browser would.
   const exempt = (node) => !!node?.closest?.('[data-modal-exempt]')
+  // Where focus may stay while `top` is open: in it, in an element it keeps, in an exempt
+  // popup. Anywhere else (the page behind, or nowhere) it goes back to the dialog; a
+  // change to the page (a log line, a progress tick) must not pull it out of a kept view,
+  // where Space would then press the dialog's Cancel.
+  const allowed = (node) =>
+    !!node && node !== doc.body && (top.contains(node) || keeps.some((k) => k.contains(node)) || exempt(node))
   const onKey = (event) => {
     if (!top || event.key !== 'Tab' || exempt(doc.activeElement)) return
     const items = focusables(top)
@@ -90,8 +96,7 @@ export function installModalFocus(doc = document) {
     }
   }
   const onFocus = (event) => {
-    if (top && !top.contains(event.target) && !keeps.some((k) => k.contains(event.target)) && !exempt(event.target))
-      focusInitial(top)
+    if (top && !allowed(event.target)) focusInitial(top)
   }
   const observer = new MutationObserver(update)
   observer.observe(doc.body, {

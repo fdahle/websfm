@@ -48,6 +48,14 @@ test('a modal keeps the elements it names usable and the rest inert', async ({ p
   // Focus may go to the kept view without the dialog taking it back.
   await page.locator('#k-view').focus()
   await expect(page.locator('#k-view')).toBeFocused()
+  // Nor when the page changes under it (a log line, the progress): Space there must not
+  // reach the dialog's Cancel.
+  await page.evaluate(() => {
+    document.getElementById('k-tabs').append(document.createElement('span'))
+    document.getElementById('k-dialog').append(document.createElement('span'))
+  })
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 50)))
+  await expect(page.locator('#k-view')).toBeFocused()
   await page.evaluate(() => document.getElementById('k-dialog').removeAttribute('data-modal-keep'))
   await expect.poll(inert).toMatchObject({ 'k-app': true })
   await page.evaluate(() => document.getElementById('k-dialog').remove())
