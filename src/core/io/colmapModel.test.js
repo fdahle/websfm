@@ -131,7 +131,7 @@ describe('serialize → parse round-trip', () => {
         q: rotationToQuat(R30),
         t: [3, 4, 5],
         cameraId: 2,
-        name: 'b.jpg',
+        name: 'Straße_ü.jpg', // a name beyond ASCII: UTF-8 in both encodings
         points2D: [], // image with zero observations → empty POINTS2D line
       },
     ],
@@ -174,6 +174,19 @@ describe('serialize → parse round-trip', () => {
     const fromTxt = parseColmapModel(serializeColmapModel(model))
     const fromBin = parseColmapModelBin(serializeColmapModelBin(model))
     expect(fromBin).toEqual(fromTxt)
+  })
+
+  it('binary reads a name that is no UTF-8 as Latin-1 (an old code-page file)', () => {
+    const one = {
+      cameras: [{ cameraId: 1, model: 'PINHOLE', width: 640, height: 480, params: [1000, 1000, 320, 240] }],
+      images: [{ imageId: 1, q: [1, 0, 0, 0], t: [0, 0, 5], cameraId: 1, name: 'a_X.jpg', points2D: [] }],
+      points3D: [],
+    }
+    const files = serializeColmapModelBin(one)
+    const bytes = files['images.bin']
+    // 'X' → 0xDF, 'ß' in Latin-1 and a lone continuation byte in UTF-8.
+    bytes[bytes.indexOf(0x58)] = 0xdf
+    expect(parseColmapModelBin(files).images[0].name).toBe('a_ß.jpg')
   })
 
   it('binary emits the three .bin files as bytes', () => {

@@ -439,6 +439,8 @@ export function serializeColmapModelBinParts(model, { partBytes = PART_BYTES } =
   }
 }
 
+const UTF8 = new TextDecoder('utf-8', { fatal: true })
+
 // A little-endian reader with a u64→Number guard (COLMAP counts fit Number in
 // practice, but a corrupt/huge field must fail loudly, not silently truncate).
 function makeReader(buffer) {
@@ -479,11 +481,20 @@ function makeReader(buffer) {
       p += 8
       return v
     },
+    // A NUL-terminated name: UTF-8, as COLMAP and serializeImagesBin write it; bytes
+    // that are no UTF-8 (an old file written in a Windows code page) read as Latin-1.
     strZ() {
-      let s = ''
-      while (p < bytes.length && bytes[p] !== 0) s += String.fromCharCode(bytes[p++])
+      const start = p
+      while (p < bytes.length && bytes[p] !== 0) p++
+      const raw = bytes.subarray(start, p)
       p++
-      return s
+      try {
+        return UTF8.decode(raw)
+      } catch {
+        let s = ''
+        for (const b of raw) s += String.fromCharCode(b)
+        return s
+      }
     },
   }
 }
