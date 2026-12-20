@@ -51,24 +51,32 @@ export function lasEpsg(lod) {
   return wkt ? wktEpsg(new TextDecoder().decode(bytesOf(wkt)).replace(/\0+$/, '')) : null
 }
 
-// The EPSG code of a WKT CRS: the authority of its projected CRS, else of its
-// geographic one (each is the last EPSG authority inside that CRS's brackets; a
-// compound CRS's own authority, after its vertical part, is skipped).
+// The EPSG code of a WKT CRS: the authority of its projected CRS, else, when it has no
+// projected CRS, of its geographic one; null when that CRS names none of its own. Only
+// the CRS's own authority counts (the one directly in its brackets): the codes deeper
+// in name its unit, datum or base CRS, so a custom projection on WGS 84 must not read
+// as EPSG:9001 (the metre) or EPSG:4326 (its base). A compound CRS's own authority,
+// after its vertical part, is skipped.
+const AUTHORITY_AT = /(?:AUTHORITY|ID)\["EPSG",\s*"?(\d+)"?\]/y
 export function wktEpsg(wkt) {
   for (const re of [/\b(PROJCS|PROJCRS|PROJECTEDCRS)\[/, /\b(GEOGCS|GEOGCRS|GEODCRS|GEOGRAPHICCRS)\[/]) {
     const m = re.exec(wkt)
     if (!m) continue
-    let depth = 0,
-      end = wkt.length
+    let depth = 0
     for (let i = m.index + m[0].length - 1; i < wkt.length; i++) {
-      if (wkt[i] === '[') depth++
-      else if (wkt[i] === ']' && --depth === 0) {
-        end = i
-        break
+      const c = wkt[i]
+      if (c === '"') {
+        i = wkt.indexOf('"', i + 1)
+        if (i < 0) break
+      } else if (c === '[') depth++
+      else if (c === ']' && --depth === 0) break
+      else if (depth === 1 && (c === 'A' || c === 'I')) {
+        AUTHORITY_AT.lastIndex = i
+        const a = AUTHORITY_AT.exec(wkt)
+        if (a && /[\s,[]/.test(wkt[i - 1])) return Number(a[1])
       }
     }
-    const codes = [...wkt.slice(m.index, end).matchAll(/(?:AUTHORITY|ID)\["EPSG",\s*"?(\d+)"?\]/g)]
-    if (codes.length) return Number(codes[codes.length - 1][1])
+    return null
   }
   return null
 }

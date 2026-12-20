@@ -241,6 +241,24 @@ describe('lasEpsg', () => {
     expect(wktEpsg('GEOGCRS["WGS 84",DATUM["x"],ID["EPSG",4326]]')).toBe(4326)
     expect(wktEpsg('LOCAL_CS["x"]')).toBe(null)
   })
+
+  it("wktEpsg reads only the CRS's own authority, not its unit's or base's", () => {
+    // A custom projection (as QGIS writes a .prj) on WGS 84: no code of its own.
+    const custom =
+      'PROJCS["Custom TM",GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563,' +
+      'AUTHORITY["EPSG","7030"]],AUTHORITY["EPSG","6326"]],AUTHORITY["EPSG","4326"]],PROJECTION["Transverse_Mercator"],' +
+      'PARAMETER["central_meridian",15],UNIT["metre",1,AUTHORITY["EPSG","9001"]]]'
+    expect(wktEpsg(custom)).toBe(null)
+    // WKT2: the base CRS and the conversion carry IDs deeper in; the CRS's ID comes last.
+    const wkt2 =
+      'PROJCRS["WGS 84 / UTM zone 33N",BASEGEOGCRS["WGS 84",DATUM["World Geodetic System 1984",' +
+      'ELLIPSOID["WGS 84",6378137,298.257223563]],ID["EPSG",4326]],CONVERSION["UTM zone 33N",' +
+      'METHOD["Transverse Mercator",ID["EPSG",9807]]],CS[Cartesian,2],LENGTHUNIT["metre",1],' +
+      'USAGE[SCOPE["x"],AREA["y"]],ID["EPSG",32633]]'
+    expect(wktEpsg(wkt2)).toBe(32633)
+    // A name with ID["EPSG",…] in it is a name, not an authority.
+    expect(wktEpsg('GEOGCS["ETRS89 ID[""EPSG"",1]",AUTHORITY["EPSG","4258"]]')).toBe(4258)
+  })
 })
 
 describe('tilesSubject / defaultTiling', () => {
