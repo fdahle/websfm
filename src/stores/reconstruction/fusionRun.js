@@ -397,6 +397,17 @@ export function createFusionRun({
       // saved index: a retry rehydrates from OPFS instead of forcing a Stage A re-run.
       depthMaps.value = new Map()
       const recovered = await loadDepthIndexIntoMeta()
+      // A Cancel is a cancel here too (the parallel path's rule), whatever went with it.
+      if (cancelled(err, 'Dense cloud', 'Dense')) {
+        if (!recovered)
+          log(
+            'The depth maps were held in memory only and ended with the cancelled run: run Depth Maps again ' +
+              'before Dense Cloud',
+            'warn',
+            'Dense',
+          )
+        return
+      }
       log(
         `Dense cloud failed: ${densifyErrorText(err)}. Depth maps were released to the worker` +
           (recovered

@@ -81,3 +81,56 @@ describe('fusion over the pool', () => {
     expect(cancelRun).not.toHaveBeenCalled()
   })
 })
+
+describe('fusion on one worker', () => {
+  // One in-memory map: fusion runs on one worker, its buffers transferred there.
+  const map = () => ({
+    uuid: 'a',
+    width: 2,
+    height: 1,
+    depth: new Float32Array(2),
+    cost: new Float32Array(2),
+    rgb: new Uint8Array(6),
+  })
+  const runs = (log, reconStatus, recovered) =>
+    createFusionRun({
+      // As dense.js words it: a cancel is logged at info and leaves the status idle.
+      cancelled: (err, what, area) => {
+        if (err?.name !== 'AbortError') return false
+        log(`${what} cancelled`, 'info', area)
+        reconStatus.value = 'idle'
+        return true
+      },
+      depthMapInput: async () => ({ streamed: false, maps: [map()] }),
+      depthMaps: { value: new Map() },
+      images: { value: [] },
+      loadDepthIndexIntoMeta: async () => recovered,
+      log,
+      mainSparseCloud: { value: {} },
+      pageHeldBytes: () => ({ pageBytes: 0, pagePoolBytes: 0 }),
+      projects: { currentProjectId: 'p', currentSceneType: null },
+      reconStatus,
+      withRegion: (s) => s,
+    })
+
+  it('logs a Cancel as a cancel, not a failure, and says when the maps went with it', async () => {
+    workerDensify.mockRejectedValue(Object.assign(new Error('densify cancelled'), { name: 'AbortError' }))
+    const log = vi.fn(),
+      reconStatus = { value: 'idle' }
+    await runs(log, reconStatus, false).densify({ position: 'own' })
+    const levels = log.mock.calls.map(([, level]) => level)
+    expect(levels).not.toContain('error')
+    expect(log).toHaveBeenCalledWith('Dense cloud cancelled', 'info', 'Dense')
+    expect(log.mock.calls.some(([m, l]) => l === 'warn' && /Depth Maps again/.test(m))).toBe(true)
+    expect(reconStatus.value).toBe('idle')
+  })
+
+  it('still reports a real failure as one', async () => {
+    workerDensify.mockRejectedValue(new Error('out of memory'))
+    const log = vi.fn(),
+      reconStatus = { value: 'idle' }
+    await runs(log, reconStatus, true).densify({ position: 'own' })
+    expect(log.mock.calls.some(([m, l]) => l === 'error' && /Dense cloud failed: out of memory/.test(m))).toBe(true)
+    expect(reconStatus.value).toBe('error')
+  })
+})
