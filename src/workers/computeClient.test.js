@@ -104,6 +104,56 @@ describe('cancelRun', () => {
   })
 })
 
+describe("stopRun (a run's Cancel button)", () => {
+  it('refuses the next job of a run that had none in flight, once, as a cancel', async () => {
+    client.terminateAll('reset for this test')
+    client.resetRun()
+    // Nothing in flight (the run is reading files): no slot reset, the next job refused.
+    expect(client.stopRun('reconstruction cancelled')).toBe(0)
+    const err = await client.matchGpuBegin({}).catch((e) => e)
+    expect(client.isAbort(err)).toBe(true)
+    expect(err.message).toBe('reconstruction cancelled')
+    // Once: the clean-up after it reaches the workers.
+    const sent = made.flatMap((w) => w.sent).length
+    client.matchGpuBegin({}).catch(() => {})
+    expect(made.flatMap((w) => w.sent).length).toBe(sent + 1)
+    client.terminateAll('reset for this test')
+  })
+
+  it('does not refuse background work, nor anything after the run ended', async () => {
+    client.terminateAll('reset for this test')
+    client.resetRun()
+    client.stopRun('cancelled')
+    const sent = made.flatMap((w) => w.sent).length
+    client.readDemWindow({}).catch(() => {})
+    expect(made.flatMap((w) => w.sent).length).toBe(sent + 1)
+    client.resetRun()
+    client.matchGpuBegin({}).catch(() => {})
+    expect(made.flatMap((w) => w.sent).length).toBe(sent + 2)
+    client.terminateAll('reset for this test')
+  })
+
+  it('leaves a committed run alone, and an internal cancelRun never refuses a job', async () => {
+    client.terminateAll('reset for this test')
+    client.resetRun()
+    client.commitRun()
+    expect(client.runCommitted()).toBe(true)
+    client.stopRun('cancelled')
+    let sent = made.flatMap((w) => w.sent).length
+    client.matchGpuBegin({}).catch(() => {})
+    expect(made.flatMap((w) => w.sent).length).toBe(sent + 1)
+    client.terminateAll('reset for this test')
+    client.resetRun()
+    expect(client.runCommitted()).toBe(false)
+    // A failed slab ends its siblings (cancelRun) and the run goes on with the next job.
+    client.cancelRun('fusion stopped: another slab failed')
+    sent = made.flatMap((w) => w.sent).length
+    client.matchGpuBegin({}).catch(() => {})
+    expect(made.flatMap((w) => w.sent).length).toBe(sent + 1)
+    client.terminateAll('reset for this test')
+  })
+})
+
 describe('a worker that errors', () => {
   it('is respawned on its next call, at most three times in a row, then calls fail with the cause', async () => {
     client.terminateAll('reset for this test')

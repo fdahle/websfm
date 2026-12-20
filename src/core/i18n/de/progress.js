@@ -22,6 +22,7 @@ export default {
   hint: 'Ziehen Sie, um sich im wachsenden Modell umzusehen. Der Rest der App wird frei, wenn der Lauf fertig ist.',
   alreadyCancelling: 'Wird bereits abgebrochen',
   cancelling: 'Wird abgebrochen…',
+  tooLate: 'Das Ergebnis wird gespeichert – Abbrechen ist nicht mehr möglich',
   label: {
     importingMasks: 'Maskendateien werden importiert…',
     copyingAtlas: 'Fotopixel werden in den Atlas kopiert…',

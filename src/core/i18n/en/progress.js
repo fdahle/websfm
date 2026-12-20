@@ -23,6 +23,7 @@ export default {
   hint: 'Drag to look around the model as it grows. The rest of the app unlocks when the run finishes.',
   alreadyCancelling: 'Already cancelling',
   cancelling: 'Cancelling…',
+  tooLate: 'Saving the result — too late to cancel',
   // What the run is doing now, as workers and stores report it (the line under the bar).
   label: {
     importingMasks: 'Importing mask files…',

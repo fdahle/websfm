@@ -39,7 +39,7 @@ it('closes the progress modal when a store run rejects before its own try', asyn
 it('Cancel during a run cancels the workers once and closes the modal', async () => {
   setActivePinia(createPinia())
   const workers = await import('../workers/computeClient.js')
-  const spy = vi.spyOn(workers, 'cancelRun').mockReturnValue(1)
+  const spy = vi.spyOn(workers, 'stopRun').mockReturnValue(1)
   let release
   const generateDem = vi.fn(
     () =>
@@ -128,4 +128,62 @@ it('a job on the bare progress card is refused while another run holds it, and a
   expect(await run).toMatchObject({ ok: true })
   expect(p.lastRun.value).toMatchObject({ ok: true })
   expect(p.progress.open('Image quality', 3, null, { source: 'Images' })).toBe(true)
+})
+
+const pipelineWith = (generateDem) =>
+  usePipeline({
+    images: ref([]),
+    detectAll: stub(),
+    matchAll: stub(),
+    reconstruct: stub(),
+    computeDepthMaps: stub(),
+    densify: stub(),
+    generateDem,
+    generateOrtho: stub(),
+    generateMesh: stub(),
+    editClouds: stub(),
+    textureMesh: stub(),
+  })
+
+it('a run past its point of no return finishes when Cancel comes, and says so', async () => {
+  setActivePinia(createPinia())
+  vi.useFakeTimers()
+  const workers = await import('../workers/computeClient.js')
+  const { useLog } = await import('./useLog.js')
+  const stop = vi.spyOn(workers, 'stopRun')
+  let release
+  const p = pipelineWith(
+    vi.fn(() => {
+      workers.commitRun() // the result is being applied
+      return new Promise((resolve) => (release = resolve))
+    }),
+  )
+  const run = p.runGenerateDem({})
+  await Promise.resolve()
+  p.cancelRun()
+  expect(stop).not.toHaveBeenCalled()
+  expect(render(p.progressLabel.value)).toMatch(/too late to cancel/)
+  expect(useLog().entries.value.at(-1)).toMatchObject({ level: 'info', source: 'Products' })
+  release()
+  await vi.runAllTimersAsync()
+  expect(await run).toMatchObject({ ok: true, cancelled: false })
+  // The run's end resets it: the next run can be cancelled again.
+  expect(workers.runCommitted()).toBe(false)
+  stop.mockRestore()
+  vi.useRealTimers()
+})
+
+it('a Cancel that ended no job is forgotten when its run ends', async () => {
+  setActivePinia(createPinia())
+  const workers = await import('../workers/computeClient.js')
+  let release
+  const p = pipelineWith(vi.fn(() => new Promise((resolve) => (release = resolve))))
+  const run = p.runGenerateDem({})
+  await Promise.resolve()
+  const reset = vi.spyOn(workers, 'resetRun')
+  p.cancelRun() // nothing in flight (the fake run holds no job): its next job would be refused
+  release()
+  await run
+  expect(reset).toHaveBeenCalled()
+  reset.mockRestore()
 })

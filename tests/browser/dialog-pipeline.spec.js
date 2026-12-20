@@ -123,3 +123,45 @@ test('Sparse Model, Depth Maps, Dense Cloud and DEM run from their dialogs with 
 
   expect(errors).toEqual([])
 })
+
+// Cancel while Sparse Model reads its inputs (no worker job in flight) stops it before the
+// solve: no new model, no success line, logged as a cancel.
+test('Cancel while Sparse Model reads its keypoints stops the run there', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'one browser is enough')
+  test.setTimeout(240_000)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await openFixture(page)
+  const before = await page.evaluate(async () => {
+    const { useImagesStore } = await import('/src/stores/useImagesStore.js')
+    const images = useImagesStore()
+    const read = images.readKeypoints
+    window.__reading = false
+    window.__gate = new Promise((resolve) => (window.__release = resolve))
+    images.readKeypoints = async (img) => {
+      window.__reading = true
+      await window.__gate
+      return read(img)
+    }
+    const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
+    return useReconstructionStore().summary?.date ?? null
+  })
+  const dialog = await openFromRibbon(page, 'Sparse Model', 'Sparse Reconstruction')
+  await dialog.getByRole('button', { name: 'Run Reconstruction' }).click()
+  await expect.poll(() => page.evaluate(() => window.__reading)).toBe(true)
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.evaluate(() => window.__release())
+  const log = async () =>
+    page.evaluate(async () => {
+      const { useLog } = await import('/src/composables/useLog.js')
+      return useLog().entries.value.map((e) => `${e.level} ${e.message ?? ''}`)
+    })
+  await expect.poll(async () => (await log()).some((l) => /^info Reconstruction cancelled/.test(l))).toBe(true)
+  expect((await log()).some((l) => /^success Sparse model: /.test(l))).toBe(false)
+  const after = await page.evaluate(async () => {
+    const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
+    return useReconstructionStore().summary?.date ?? null
+  })
+  expect(after).toBe(before)
+  expect(errors).toEqual([])
+})

@@ -23,6 +23,7 @@ import {
 } from '../../core/sfm/memBudget.js'
 import {
   cancelRun,
+  commitRun,
   isAbort,
   releaseIdleWorkers,
   reconstruct as workerReconstruct,
@@ -886,6 +887,9 @@ export function createSparseRun({
         },
         transfer: reconstructionTransfers,
       })
+      // From here the run applies its result (the dependents are invalidated, the model
+      // saved): a Cancel now would leave it half applied, so it finishes (computeClient).
+      commitRun()
       // The last snapshot stays on screen until the run ends (finally), so the view
       // goes from the live model to the finished one without the earlier clouds between.
       stopMemoryWatchdog()

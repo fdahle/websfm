@@ -1,6 +1,7 @@
 import { ref } from 'vue'
-// The pool's cancel (computeClient.js); `cancelRun` below is the Cancel button's.
-import { cancelRun as cancelWorkers } from '../workers/computeClient.js'
+// The pool's cancel for a run's Cancel button (computeClient.js stopRun: ends the run's jobs,
+// or refuses its next one); `cancelRun` below is the button itself.
+import { stopRun as cancelWorkers, resetRun, runCommitted } from '../workers/computeClient.js'
 import { useModelsStore } from '../stores/useModelsStore.js'
 import { useLog } from './useLog.js'
 import { learnedDetector, lightGlueModelFor } from '../core/features/learnedDetectors.js'
@@ -171,8 +172,15 @@ export function usePipeline({
     return useModelsStore().ensureReady(ids)
   }
 
-  function openProgress(title, total = 0, onCancel = null, { indeterminate = false, unit = '', steps = [] } = {}) {
+  function openProgress(
+    title,
+    total = 0,
+    onCancel = null,
+    { indeterminate = false, unit = '', steps = [], source = 'System' } = {},
+  ) {
     cancelScheduledFlush()
+    resetRun()
+    runSource = source
     progressTitle.value = title
     progressSteps.value = steps
     progressSeen.value = []
@@ -198,12 +206,15 @@ export function usePipeline({
   }
   // The session's error-line count when the run started (finishRun).
   let errorsAtStart = 0
+  // The console source of the running run (its opts.source).
+  let runSource = 'System'
 
   // Land on a filled bar, hold briefly, then close. Without the hold the modal
   // disappears mid-fill and the run never visibly finishes; with it, 100% means
   // "done" exactly once per run (the modal itself caps in-flight progress at 99%).
   async function closeProgress(ok = true) {
     cancelScheduledFlush()
+    resetRun()
     lastRun.value = {
       title: progressTitle.value,
       ok,
@@ -227,6 +238,12 @@ export function usePipeline({
   // Invoked by the progress modal's Cancel button.
   function cancelRun() {
     if (!progressOpen.value) return
+    // Past its point of no return (it is applying its result): it finishes, as it says.
+    if (runCommitted()) {
+      progressLabel.value = msg('progress.tooLate')
+      useLog().log('Too late to cancel: the run is saving its result', 'info', runSource)
+      return
+    }
     aborted.value = true
     progressCancelling.value = true
     progressLabel.value = msg('progress.cancelling')

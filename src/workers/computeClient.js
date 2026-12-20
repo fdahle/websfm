@@ -202,6 +202,33 @@ export function cancelRun(reason = 'cancelled') {
   return hit.size
 }
 
+// The Cancel button of a run (usePipeline). A run spends stretches between worker jobs,
+// reading files or assembling the next job, and a Cancel there ends no job: the run went on
+// and finished as if never cancelled. So a Cancel that ended no job of the run refuses the
+// run's next job, as a cancel (AbortError), and the run stops there by the same path as a
+// job the Cancel ended. Once: the run's clean-up after it (reloading the saved model) may
+// use the workers. Internal calls of cancelRun (ending a failed run's other jobs) never
+// set it, and nor does a Cancel after the run passed its point of no return (commitRun).
+let pendingCancel = null
+let committed = false
+/** A run begins or ends: no Cancel pending, not committed. */
+export function resetRun() {
+  pendingCancel = null
+  committed = false
+}
+/** The run is applying its result: a Cancel now would leave it half applied. */
+export function commitRun() {
+  committed = true
+  pendingCancel = null
+}
+export const runCommitted = () => committed
+/** The user's Cancel: end the run's jobs, or refuse its next one. → slots reset. */
+export function stopRun(reason = 'cancelled') {
+  const hit = cancelRun(reason)
+  if (!hit && !committed) pendingCancel = reason
+  return hit
+}
+
 // Drop an idle pool so its workers' memory is returned before a run that needs a lot
 // of it. All of a tab's workers draw ArrayBuffers from one per-tab pool (memBudget.js
 // TAB_BUFFER_POOL_BYTES), and garbage in an idle worker is never collected, because only
@@ -285,6 +312,11 @@ function leastLoadedSlot(pool, avoid) {
 }
 
 function call(op, args, { transfer = [], onEvent, onTiming, worker: pinned, avoid } = {}) {
+  if (pendingCancel !== null && !BACKGROUND_OPS.has(op)) {
+    const reason = pendingCancel
+    pendingCancel = null
+    return Promise.reject(abortError(reason))
+  }
   const pool = getPool()
   // `pinned` forces a specific worker (learned backends load a heavy per-worker
   // runtime once — see detectKeypoints); otherwise the least busy worker, skipping
