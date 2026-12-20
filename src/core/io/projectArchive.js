@@ -13,6 +13,7 @@
 // newer app, and (c) name the project without first parsing `project.json`.
 
 import { formatBytes } from '../formatBytes.js'
+import { isLogPath } from '../projectLayout.js'
 
 export const PROJECT_ARCHIVE_FORMAT = 'websfm-project'
 export const PROJECT_ARCHIVE_VERSION = 1
@@ -22,7 +23,8 @@ export const MANIFEST_NAME = 'manifest.json'
 // Never archived. The dev-console stream is a record of a *session*, not project
 // data — it is often the largest text file in the tree and means nothing in
 // another browser.
-// internal/log.ndjson from format version 3 (core/projectLayout.js), at the top before.
+// internal/log.ndjson from format version 3 (core/projectLayout.js), at the top before; its
+// moved-aside segments (internal/log-0001.ndjson …) too (isLogPath).
 export const ARCHIVE_EXCLUDE = ['internal/log.ndjson', 'log.ndjson', 'log.json']
 // The copies a format migration keeps (utils/opfs/formatMigration.js) undo it in this
 // browser only: the archived documents are already in the new format.
@@ -39,7 +41,7 @@ export function shouldArchivePath(relPath, { includeDerived = true } = {}) {
   const path = String(relPath || '')
   if (!path) return false
   const top = path.split('/')[0]
-  if (ARCHIVE_EXCLUDE.includes(path)) return false
+  if (ARCHIVE_EXCLUDE.includes(path) || isLogPath(path)) return false
   if (MIGRATION_LEFTOVER.test(path)) return false
   // A run journal (core/runJournal.js) belongs to the tab that ran it.
   if (top === 'runs' || path.startsWith('internal/runs/')) return false

@@ -29,6 +29,24 @@ export const DATA_DOCUMENTS = [
 export const RECONSTRUCTION_DOCUMENT = 'reconstruction.json'
 export const DIALOGS_PATH = `${INTERNAL_DIR}/dialogs.json`
 export const LOG_NAME = 'log.ndjson'
+// The console log in segments (utils/opfs/log.js): LOG_NAME is the one appended to; once
+// it holds LOG_SEGMENT_BYTES it moves aside as log-0001.ndjson, log-0002.ndjson …, and the
+// oldest past LOG_KEEP_SEGMENTS go. The browser copies a file to append to it, so an
+// append then copies one segment at most, and the record stays bounded (about 64 MB).
+export const LOG_SEGMENT_BYTES = 4 * 1024 * 1024
+export const LOG_KEEP_SEGMENTS = 15
+export const logSegmentName = (n) => `log-${String(n).padStart(4, '0')}.ndjson`
+/** A moved-aside segment's number from its file name, or null for any other name. */
+export function logSegmentNumber(name) {
+  const m = /^log-(\d+)\.ndjson$/.exec(name)
+  return m ? Number(m[1]) : null
+}
+/** Whether a path in a project's folder is the console log: its segments, or where version 2 and earlier kept it. */
+export function isLogPath(relPath) {
+  if (relPath === LOG_NAME || relPath === 'log.json') return true
+  const [dir, name, more] = String(relPath).split('/')
+  return dir === INTERNAL_DIR && more === undefined && (name === LOG_NAME || logSegmentNumber(name) != null)
+}
 export const RUNS_DIR = 'runs' // inside internal/
 export const BACKUPS_DIR = 'backups' // inside internal/
 export const MIGRATION_STATE = 'format-migration.json' // inside internal/

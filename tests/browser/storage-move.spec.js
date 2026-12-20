@@ -95,6 +95,16 @@ test('a project moved to a folder and back still reads its images and masks', as
   await expect(page.locator('.loading-overlay')).toHaveCount(0)
   await expect.poll(() => readable(page)).toEqual(['a.jpg url true', 'a.jpg mask true', 'b.jpg url true'])
 
+  // The log as it is on disk before the moves (its ids), to find again after them.
+  const logIds = () =>
+    page.evaluate(async () => {
+      const { useProjectsStore } = await import('/src/stores/useProjectsStore.js')
+      const { readLog } = await import('/src/utils/opfs.js')
+      const id = useProjectsStore().projects.find((p) => p.name === 'Move me').id
+      return ((await readLog(id)) ?? []).map((e) => e.id)
+    })
+  const loggedBefore = await logIds()
+  expect(loggedBefore.length).toBeGreaterThan(0)
   await app(page, 'moveCurrentProjectToFolder()')
   await expect(page.locator('.toast', { hasText: 'Project moved to folder' })).toBeVisible()
   await expect(page.locator('.loading-overlay')).toHaveCount(0)
@@ -114,6 +124,9 @@ test('a project moved to a folder and back still reads its images and masks', as
           .storage,
     ),
   ).not.toBe('folder')
+  // The log came along both ways: every line on disk before the moves reads back.
+  const loggedAfter = new Set(await logIds())
+  expect(loggedBefore.filter((id) => !loggedAfter.has(id))).toEqual([])
   expect(errors).toEqual([])
 })
 

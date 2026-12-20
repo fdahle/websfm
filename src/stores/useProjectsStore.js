@@ -6,7 +6,6 @@ import { defineStore } from 'pinia'
 import * as opfs from '../utils/opfs.js'
 import { exportProjectArchive, importProjectArchive, peekArchiveManifest } from '../utils/projectFile.js'
 import {
-  ARCHIVE_EXCLUDE,
   buildManifest,
   validateManifest,
   archiveFileName,
@@ -26,6 +25,7 @@ import {
 } from '../core/io/folderProject.js'
 import { saveProjectHandle, loadProjectHandle, deleteProjectHandle } from '../utils/handleStore.js'
 import { useLog } from '../composables/useLog.js'
+import { INTERNAL_DIR, isLogPath } from '../core/projectLayout.js'
 import { editCommand } from '../core/help/consoleEdits.js'
 
 // A project's capture types (setSceneType); what a project lacking one is: aerial.
@@ -516,12 +516,21 @@ export const useProjectsStore = defineStore('projects', () => {
   // The console log is appended to while a move runs (the move logs, so does a run), so
   // a copy that counted it would never verify: the tree is checked without it, and the
   // log follows as it is then (copyLogs).
-  const isLogFile = (relPath) => ARCHIVE_EXCLUDE.includes(relPath)
+  const isLogFile = (relPath) => isLogPath(relPath)
   async function copyLogs(from, to) {
-    for (const name of ARCHIVE_EXCLUDE) {
+    // The log's files at the top (version 2 and earlier) and in internal/ (its segments).
+    const files = []
+    for (const name of ['log.ndjson', 'log.json']) files.push([name, from, name])
+    try {
+      const internal = await from.getDirectoryHandle(INTERNAL_DIR)
+      for await (const name of internal.keys())
+        if (isLogPath(`${INTERNAL_DIR}/${name}`)) files.push([`${INTERNAL_DIR}/${name}`, internal, name])
+    } catch {
+      /* no internal/ folder */
+    }
+    for (const [path, dir, name] of files) {
       try {
-        const file = await (await from.getFileHandle(name)).getFile()
-        await opfs.writeFileAt(to, name, file)
+        await opfs.writeFileAt(to, path, await (await dir.getFileHandle(name)).getFile())
       } catch {
         /* no log, or it could not be copied: the project does not need it */
       }

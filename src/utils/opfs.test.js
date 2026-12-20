@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import * as opfs from './opfs.js'
+import { shouldArchivePath } from '../core/io/projectArchive.js'
+
+// Small log segments, so a roll-over and the retention run on a few lines.
+vi.mock('../core/projectLayout.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  LOG_SEGMENT_BYTES: 1000,
+  LOG_KEEP_SEGMENTS: 3,
+}))
 import { getSubDir } from './opfs/base.js'
 
 // A minimal in-memory File System Access backend that reproduces the behaviour
@@ -198,6 +206,40 @@ describe('write serialization', () => {
     expect(tail).toHaveLength(25)
     expect(tail[0].i).toBe(2975)
     expect(tail[24].i).toBe(2999)
+  })
+
+  it('rolls the log into segments: an append copies one at most, every line reads back in order', async () => {
+    const line = (i) => ({ i, m: 'x'.repeat(80) }) // ~100 bytes a line, 10 to a segment
+    for (let i = 0; i < 25; i++) await opfs.appendLog('p6', [line(i)])
+    const names = () => [...internalDir('p6').files.keys()].sort()
+    expect(names()).toEqual(['log-0001.ndjson', 'log-0002.ndjson', 'log.ndjson'])
+    for (const name of names()) expect(internalDir('p6').files.get(name).data.length).toBeLessThan(1200)
+    expect((await opfs.readLog('p6')).map((e) => e.i)).toEqual([...Array(25).keys()])
+    // The tail reads back into the segments before when the newest holds too few.
+    expect((await opfs.readLogTail('p6', 12)).map((e) => e.i)).toEqual([...Array(12).keys()].map((k) => k + 13))
+    // Two appends at once still lose nothing across a roll-over.
+    await Promise.all([opfs.appendLog('p6', [line(25)]), opfs.appendLog('p6', [line(26)])])
+    expect((await opfs.readLog('p6')).map((e) => e.i).sort((a, b) => a - b)).toEqual([...Array(27).keys()])
+  })
+
+  it('keeps the newest segments only, and a truncate or delete takes them all', async () => {
+    for (let i = 0; i < 80; i++) await opfs.appendLog('p8', [{ i, m: 'x'.repeat(80) }])
+    const segments = [...internalDir('p8').files.keys()].filter((n) => n !== 'log.ndjson').sort()
+    expect(segments).toHaveLength(3)
+    expect(segments.at(-1)).toBe('log-0007.ndjson')
+    const kept = (await opfs.readLog('p8')).map((e) => e.i)
+    expect(kept.at(-1)).toBe(79)
+    expect(kept[0]).toBeGreaterThan(0) // the oldest went
+    await opfs.truncateLog('p8')
+    expect([...internalDir('p8').files.keys()]).toEqual(['log.ndjson'])
+    expect(await opfs.readLog('p8')).toEqual([])
+    await opfs.appendLog('p8', [{ i: 0 }])
+    await opfs.deleteLog('p8')
+    expect([...internalDir('p8').files.keys()]).toEqual([])
+    // Neither the log nor its segments go into a project file.
+    expect(shouldArchivePath('internal/log-0007.ndjson')).toBe(false)
+    expect(shouldArchivePath('internal/log.ndjson')).toBe(false)
+    expect(shouldArchivePath('internal/dialogs.json')).toBe(true)
   })
 
   it('survives two overlapping removals of the same files', async () => {
