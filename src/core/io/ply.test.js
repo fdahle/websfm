@@ -106,6 +106,41 @@ describe('parsePly — spec edge cases', () => {
     expect([...out.idx]).toEqual([0, 1, 2, 0, 2, 3])
   })
 
+  it('finds the vertex list wherever it stands among the face properties (ascii and binary)', () => {
+    // A face with a flag before its indices and a texcoord list first, as some exporters write.
+    const head = (format) =>
+      `ply\nformat ${format} 1.0\nelement vertex 4\nproperty float x\nproperty float y\nproperty float z\n` +
+      'element face 2\nproperty list uchar float texcoord\nproperty uchar flags\n' +
+      'property list uchar int vertex_indices\nend_header\n'
+    const ascii = parsePly(
+      head('ascii') + '0 0 0\n1 0 0\n1 1 0\n0 1 0\n' + '6 0 0 1 0 1 1 7 3 0 1 2\n' + '0 7 4 0 1 2 3\n',
+    )
+    expect([...ascii.idx]).toEqual([0, 1, 2, 0, 1, 2, 0, 2, 3])
+
+    const hb = new TextEncoder().encode(head('binary_little_endian'))
+    const faces = [
+      [
+        [0, 0, 1, 0, 1, 1],
+        [0, 1, 2],
+      ],
+      [[], [0, 1, 2, 3]],
+    ]
+    const bytes = 4 * 12 + faces.reduce((n, [uv, ix]) => n + 1 + 4 * uv.length + 1 + 1 + 4 * ix.length, 0)
+    const out = new Uint8Array(hb.length + bytes)
+    out.set(hb)
+    const dv = new DataView(out.buffer, hb.length)
+    let p = 0
+    for (const v of [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]) (dv.setFloat32(p, v, true), (p += 4))
+    for (const [uv, ix] of faces) {
+      dv.setUint8(p++, uv.length)
+      for (const u of uv) (dv.setFloat32(p, u, true), (p += 4))
+      dv.setUint8(p++, 7)
+      dv.setUint8(p++, ix.length)
+      for (const i of ix) (dv.setInt32(p, i, true), (p += 4))
+    }
+    expect([...parsePly(out).idx]).toEqual([0, 1, 2, 0, 1, 2, 0, 2, 3])
+  })
+
   it('scales 16-bit colour (ushort, as PDAL writes it) to bytes', () => {
     const head = (props) =>
       'ply\nformat ascii 1.0\nelement vertex 2\nproperty float x\nproperty float y\nproperty float z\n' +

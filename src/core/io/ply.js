@@ -196,7 +196,12 @@ function colourBytes(col) {
   return out
 }
 
-const isFaceList = (el) => el.name === 'face' && el.props.some((p) => p.type === 'list' && FACE_LIST_NAMES.has(p.name))
+// A face element's vertex list: the list named as one (vertex_indices, vertex_index),
+// wherever it stands among the element's properties (a colour or texcoord list may come
+// first). Null for an element without one.
+const faceListOf = (el) =>
+  el.name === 'face' ? (el.props.find((p) => p.type === 'list' && FACE_LIST_NAMES.has(p.name)) ?? null) : null
+const isFaceList = (el) => !!faceListOf(el)
 
 // The ASCII body, one line at a time, walking element by element: push(text) any
 // number of times (partial lines are carried), then finish().
@@ -226,12 +231,23 @@ function plyAsciiBody(st) {
       if (col) for (let c = 0; c < 3; c++) col[i * 3 + c] = colByte(Number(t[layout.col[c].index]), layout.col[c].type)
       if (nrm) for (let c = 0; c < 3; c++) nrm[i * 3 + c] = Number(t[layout.nrm[c].index])
     } else if (isFaceList(el)) {
+      // Walk the properties in order: a scalar is one token, a list its count and items.
       const t = l.trim().split(/\s+/).map(Number)
-      const k = t[0]
-      for (let v = 2; v < k; v++) {
-        tris.push(t[1])
-        tris.push(t[v])
-        tris.push(t[v + 1])
+      const faceList = faceListOf(el)
+      let at = 0
+      for (const pr of el.props) {
+        if (pr.type !== 'list') {
+          at++
+          continue
+        }
+        const k = t[at]
+        if (pr === faceList)
+          for (let v = 2; v < k; v++) {
+            tris.push(t[at + 1])
+            tris.push(t[at + v])
+            tris.push(t[at + v + 1])
+          }
+        at += 1 + k
       }
     } // else: an element we do not read, skipped line by line
     ri++
@@ -281,7 +297,7 @@ function plyBinaryBody(st, bytes, bodyOffset) {
     } else {
       // Walk any list-bearing element record by record (fixed stride otherwise).
       const listProp = el.props.find((pr) => pr.type === 'list')
-      const isFace = el.name === 'face' && listProp && FACE_LIST_NAMES.has(listProp.name)
+      const faceList = faceListOf(el)
       if (!listProp) {
         p += el.count * el.props.reduce((s, pr) => s + SCALAR_BYTES[pr.type], 0)
         continue
@@ -294,7 +310,7 @@ function plyBinaryBody(st, bytes, bodyOffset) {
           }
           const k = readScalar(dv, p, pr.listCountType)
           p += SCALAR_BYTES[pr.listCountType]
-          if (isFace && pr === listProp) {
+          if (pr === faceList) {
             const idx = new Array(k)
             for (let v = 0; v < k; v++) {
               idx[v] = readScalar(dv, p, pr.listItemType)
