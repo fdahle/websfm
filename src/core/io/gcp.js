@@ -51,12 +51,75 @@ export function isGroundControl(gcp, { precision = () => true } = {}) {
   return precision(gcp) != null && precision(gcp) !== false
 }
 
-// Strip comment (#) and blank lines.
-function contentLines(text) {
+const isComment = (l) => l.trimStart().startsWith('#')
+
+// The cells of a row without the empty ones a trailing delimiter leaves.
+function cellCount(line, delimId) {
+  const cells = splitRow(line, delimId)
+  let n = cells.length
+  while (n > 0 && cells[n - 1] === '') n--
+  return n
+}
+
+const NUMERIC = /^[+-]?(\d+[.,]?\d*|[.,]\d+)([eE][+-]?\d+)?$/
+
+// A comment line that is the header of the data under it: Agisoft / GeoScan camera
+// files write `# file<TAB>WGS84_lat …`, Metashape reference CSVs `#Label,X/Easting,…`.
+// It must sit right above the first data row, name its columns in words, and have as
+// many cells as that row (whitespace) or no more, and at least half as many (a
+// delimiter, whose rows may carry empty trailing cells); and that row must hold a
+// number, so it is data and not a header of its own.
+function commentHeader(comment, firstRow) {
+  const text = comment.trimStart().slice(1).trim()
+  const delimId = sniffDelimiter(firstRow, { headerFree: true })
+  const n = cellCount(text, delimId),
+    m = cellCount(firstRow, delimId)
+  if (n < 2 || (delimId === 'space' ? n !== m : n > m || n * 2 < m)) return null
+  const head = splitRow(text, delimId),
+    row = splitRow(firstRow, delimId)
+  if (!head.some((c) => /\p{L}/u.test(c)) || head.every((c) => NUMERIC.test(c))) return null
+  if (!row.some((c) => NUMERIC.test(c))) return null
   return text
-    .split(/\r?\n/)
-    .map((l) => l.trimEnd())
-    .filter((l) => l.trim() && !l.trimStart().startsWith('#'))
+}
+
+// Blank lines and comments (#) dropped, except a comment that is the header of the
+// data under it (commentHeader), which comes back without its '#'.
+function contentLines(text) {
+  const lines = text.split(/\r?\n/).map((l) => l.trimEnd())
+  const out = []
+  let prev = ''
+  for (const l of lines) {
+    if (!l.trim()) {
+      prev = ''
+      continue
+    }
+    if (isComment(l)) {
+      prev = out.length ? '' : l
+      continue
+    }
+    if (!out.length && prev) {
+      const head = commentHeader(prev, l)
+      if (head) out.push(head)
+    }
+    out.push(l)
+  }
+  return out
+}
+
+/**
+ * A number cell as people write them: '512345.12', and with a decimal comma
+ * ('512345,12') where the file's delimiter is not the comma (a cell of a comma-separated
+ * file holds no comma). NaN for an empty or non-numeric cell.
+ * @param {*} cell
+ */
+export function cellNumber(cell) {
+  if (cell == null || cell === '') return NaN
+  // The fast path first: XYZ clouds parse millions of cells.
+  const v = Number(cell)
+  if (Number.isFinite(v)) return v !== 0 || String(cell).trim() !== '' ? v : NaN
+  const s = String(cell).trim()
+  if (/^[+-]?\d*,\d+([eE][+-]?\d+)?$/.test(s)) return Number(s.replace(',', '.'))
+  return NaN
 }
 
 // One content line → trimmed cells (exported for the streaming XYZ reader, which
@@ -67,17 +130,52 @@ export function splitRow(line, delimId) {
   return line.split(char).map((c) => c.trim())
 }
 
-// Pick the delimiter that yields the most columns on the first content line.
-export function sniffDelimiter(text) {
-  const lines = contentLines(text)
+const SNIFF_LINES = 20
+// Ties go to the earlier one. The semicolon before the comma: a semicolon file's
+// numbers may carry decimal commas (never more commas than semicolons), a comma
+// file's cells hold no semicolon. Whitespace last and only when no other splits the
+// lines alike, as names and headers hold spaces ("Point ID", "2019.08.06 09:26:06").
+const SNIFF_ORDER = ['tab', 'semicolon', 'comma', 'space']
+
+// The number of cells most of `lines` split into with `id` (a header or a last line
+// may differ), or 0 when they do not agree.
+function steadyCount(lines, id) {
+  const counts = new Map()
+  for (const l of lines) {
+    const n = cellCount(l, id)
+    counts.set(n, (counts.get(n) ?? 0) + 1)
+  }
+  const [mode, seen] = [...counts].reduce((a, b) => (b[1] > a[1] || (b[1] === a[1] && b[0] > a[0]) ? b : a))
+  return mode >= 2 && seen * 10 >= lines.length * 6 ? mode : 0
+}
+
+// The delimiter of a file: of tab, semicolon and comma, the one that splits most of its
+// first lines into the same, largest number (≥ 2) of cells; whitespace when none does;
+// else the one that splits the first line into the most. `headerFree` scores the
+// lines as they are, for commentHeader.
+export function sniffDelimiter(text, { headerFree = false } = {}) {
+  const lines = (headerFree ? text.split(/\r?\n/).filter((l) => l.trim() && !isComment(l)) : contentLines(text)).slice(
+    0,
+    SNIFF_LINES,
+  )
   if (!lines.length) return 'comma'
+  let steady = null,
+    steadyN = 0
+  for (const id of SNIFF_ORDER) {
+    const n = steadyCount(lines, id)
+    if (n > steadyN && (id !== 'space' || !steady)) {
+      steady = id
+      steadyN = n
+    }
+  }
+  if (steady) return steady
   let best = 'comma',
     bestCount = 0
-  for (const d of DELIMITERS) {
-    const n = splitRow(lines[0], d.id).length
+  for (const id of SNIFF_ORDER) {
+    const n = splitRow(lines[0], id).length
     if (n > bestCount) {
       bestCount = n
-      best = d.id
+      best = id
     }
   }
   return best
@@ -231,8 +329,7 @@ export function normalizeGcpRole(value) {
 // ── Build GCP objects ─────────────────────────────────────────────────────────
 
 function num(cell) {
-  if (cell == null || cell === '') return null
-  const v = Number(cell)
+  const v = cellNumber(cell)
   return Number.isFinite(v) ? v : null
 }
 

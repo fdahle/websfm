@@ -12,7 +12,7 @@
 // coordinates. The caller transforms positions from the chosen source CRS into
 // the project CRS (angles pass through unchanged).
 
-import { sniffDelimiter, parseRows } from './gcp.js'
+import { sniffDelimiter, parseRows, cellNumber } from './gcp.js'
 import { IMAGE_COLUMN } from './nameMatch.js'
 import { droneYprToOpk } from './metadata.js'
 import { fillByPosition, headerColumns } from './columnGuess.js'
@@ -103,8 +103,7 @@ export function guessMapping(headerCells, columnCount, hasHeader, { positional =
 }
 
 function num(cell) {
-  if (cell == null || cell === '') return null
-  const v = Number(cell)
+  const v = cellNumber(cell)
   return Number.isFinite(v) ? v : null
 }
 

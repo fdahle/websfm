@@ -7,7 +7,7 @@
 import { MAX_BUFFER_BYTES } from '../bufferLimit.js'
 import { maxShareableArrayBytes, shareableArray } from '../bigArray.js'
 import { flatAxes } from '../products/flatAxes.js'
-import { sniffDelimiter, splitRow } from './gcp.js'
+import { sniffDelimiter, splitRow, cellNumber } from './gcp.js'
 import { PART_CHARS, lineParts } from './parts.js'
 import { pluralize } from '../textFormat.js'
 
@@ -100,9 +100,9 @@ export function createXyzParser({ onLog } = {}) {
       skipped++
       return
     }
-    const x = Number(cells[0]),
-      y = Number(cells[1]),
-      z = Number(cells[2])
+    const x = cellNumber(cells[0]),
+      y = cellNumber(cells[1]),
+      z = cellNumber(cells[2])
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
       skipped++
       return
@@ -111,14 +111,14 @@ export function createXyzParser({ onLog } = {}) {
     xs.push(y)
     xs.push(z)
     if (k === 4 || k === 7) {
-      const v = Number(cells[3])
+      const v = cellNumber(cells[3])
       intensities.push(v)
       if (Number.isFinite(v)) anyIntensity = true
     } else intensities.push(NaN)
     if (k >= 6) {
-      const r = Number(cells[k - 3]),
-        g = Number(cells[k - 2]),
-        b = Number(cells[k - 1])
+      const r = cellNumber(cells[k - 3]),
+        g = cellNumber(cells[k - 2]),
+        b = cellNumber(cells[k - 1])
       if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
         cols.push(r)
         cols.push(g)

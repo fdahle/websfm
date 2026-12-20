@@ -12,7 +12,7 @@
 //   - exifSignature/sensorGroupOf/sensorFromExif: derive/group sensors from image
 //     EXIF (and, for film scans, from the roll in the file name).
 
-import { sniffDelimiter, parseRows } from './gcp.js'
+import { sniffDelimiter, parseRows, cellNumber } from './gcp.js'
 import { IMAGE_COLUMN, makeNameResolver } from './nameMatch.js'
 import { FIDUCIAL_POSITIONS, fiducialColumnPattern } from './fiducialColumns.js'
 import { parseDistortionModelName } from '../sfm/distortion.js'
@@ -97,8 +97,7 @@ export function guessMapping(headerCells, columnCount, hasHeader, { positional =
 }
 
 function num(cell) {
-  if (cell == null || cell === '') return null
-  const v = Number(cell)
+  const v = cellNumber(cell)
   return Number.isFinite(v) ? v : null
 }
 

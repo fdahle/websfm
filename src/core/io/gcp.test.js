@@ -8,6 +8,7 @@ import {
   hasGcpElevation,
   normalizeGcpRole,
   isGroundControl,
+  cellNumber,
 } from './gcp.js'
 
 describe('hasGcpElevation', () => {
@@ -63,6 +64,40 @@ describe('sniffDelimiter', () => {
     expect(sniffDelimiter('')).toBe('comma')
     expect(sniffDelimiter('# only a comment')).toBe('comma')
   })
+
+  it('reads a comma file whose header names hold spaces as comma-separated', () => {
+    // The header alone splits into more cells at the spaces; the data rows decide.
+    expect(sniffDelimiter('Point ID, Easting, Northing, Elevation\nP1, 512345.12, 5000000.5, 312.4\nP2, 1, 2, 3')).toBe(
+      'comma',
+    )
+  })
+
+  it('takes the semicolon of a file with decimal commas', () => {
+    expect(sniffDelimiter('name;x;y;z\nP1;512345,12;5000000,50;312,40\nP2;512346,1;5000001,2;313,3')).toBe('semicolon')
+  })
+
+  it('takes the tab of a file whose cells hold spaces', () => {
+    const text = 'IMG_1.JPG\t59.8\t31.4\t2019.08.06 09:26:06\nIMG_2.JPG\t59.9\t31.5\t2019.08.06 09:26:07'
+    expect(sniffDelimiter(text)).toBe('tab')
+  })
+})
+
+describe('cellNumber', () => {
+  it('reads a decimal point and a decimal comma', () => {
+    expect(cellNumber('512345.12')).toBe(512345.12)
+    expect(cellNumber('512345,12')).toBe(512345.12)
+    expect(cellNumber(' -0,5 ')).toBe(-0.5)
+    expect(cellNumber('1,5e3')).toBe(1500)
+  })
+
+  it('reads blank and non-numeric cells as NaN, not 0', () => {
+    expect(cellNumber('')).toBeNaN()
+    expect(cellNumber('   ')).toBeNaN()
+    expect(cellNumber(null)).toBeNaN()
+    expect(cellNumber('1,234,567')).toBeNaN()
+    expect(cellNumber('abc')).toBeNaN()
+    expect(cellNumber('0')).toBe(0)
+  })
 })
 
 describe('parseRows', () => {
@@ -93,6 +128,38 @@ describe('parseRows', () => {
 
   it('collapses runs of whitespace for the space delimiter', () => {
     expect(parseRows('A    1   2', 'space')).toEqual([['A', '1', '2']])
+  })
+
+  it('keeps a # header right above the data (Agisoft / GeoScan camera file)', () => {
+    // As Agisoft writes it: tabs, CRLF, a trailing tab on the header and blank cells after the data.
+    const text =
+      '# file\t WGS84_lat\t WGS84_lon\t WGS84_H\t\r\n' +
+      'f001.JPG\t59.84507804\t31.46683755\t225.157\t \t \r\n' +
+      'f002.JPG\t59.84484605\t31.46683651\t224.29\t \t \r\n'
+    const rows = parseRows(text, sniffDelimiter(text))
+    expect(rows[0].slice(0, 4)).toEqual(['file', 'WGS84_lat', 'WGS84_lon', 'WGS84_H'])
+    expect(rows[1][0]).toBe('f001.JPG')
+    expect(rows).toHaveLength(3)
+  })
+
+  it('keeps a #Label header under a comment line (Metashape reference CSV)', () => {
+    const text =
+      '# CoordinateSystem: WGS 84 (EPSG::4326)\n#Label,X/Easting,Y/Northing,Z/Altitude\npoint 1,31.4,59.8,225.1'
+    expect(parseRows(text, sniffDelimiter(text))).toEqual([
+      ['Label', 'X/Easting', 'Y/Northing', 'Z/Altitude'],
+      ['point 1', '31.4', '59.8', '225.1'],
+    ])
+  })
+
+  it('drops a comment that is no header: other cell count, or above a header row', () => {
+    expect(parseRows('# exported 2026\nA,1,2,3\nB,4,5,6', 'comma')).toEqual([
+      ['A', '1', '2', '3'],
+      ['B', '4', '5', '6'],
+    ])
+    expect(parseRows('# name,x\nname,x\nA,1', 'comma')).toEqual([
+      ['name', 'x'],
+      ['A', '1'],
+    ])
   })
 })
 

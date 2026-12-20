@@ -15,7 +15,7 @@
 // upserts each observation. The pixel x/y are marks, in the pixel-edge convention every
 // stored fiducial detection uses (core/sfm/pixelConvention.js), as Metashape writes them.
 
-import { sniffDelimiter, parseRows } from './gcp.js'
+import { sniffDelimiter, parseRows, cellNumber } from './gcp.js'
 import { fiducialColumns } from './fiducialColumns.js'
 import { IMAGE_COLUMN, makeNameResolver } from './nameMatch.js'
 import { observationsToDetections } from '../sfm/fiducialModel.js'
@@ -66,8 +66,8 @@ export function parseFiducialObs(text) {
   const mapping = guessMapping(header, columnCount, hasHeader)
   const body = hasHeader ? grid.slice(1) : grid
   const rows = []
-  // Empty cells coerce to 0 via Number(''), so treat blank pixel cells as missing.
-  const num = (v) => (v === '' || v == null ? NaN : Number(v))
+  // Blank pixel cells are missing (NaN), not 0.
+  const num = cellNumber
   for (const cells of body) {
     const px = num(cells[mapping.px])
     const py = num(cells[mapping.py])
@@ -81,7 +81,7 @@ export function parseFiducialObs(text) {
 }
 
 function parseWide(body, { image, columns }) {
-  const num = (v) => (v === '' || v == null ? NaN : Number(v))
+  const num = cellNumber
   const rows = []
   for (const cells of body) {
     const imageName = String(cells[image] ?? '').trim()

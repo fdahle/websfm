@@ -8,7 +8,7 @@
 // Only fiducial + x_mm + y_mm are required. A headerless file is read as
 // `id, xMm, yMm` per line, the same as the sensor table's paste box.
 
-import { sniffDelimiter, parseRows } from './gcp.js'
+import { sniffDelimiter, parseRows, cellNumber } from './gcp.js'
 
 const PATTERNS = {
   sensor: /^(sensor|camera|sensor_?label|camera_?label)$/i,
@@ -56,7 +56,7 @@ export function parseFiducialMarks(text) {
   const hasHeader = guessMapping(header).fiducial != null
   const mapping = hasHeader ? guessMapping(header) : { ...guessMapping([]), fiducial: 0, xMm: 1, yMm: 2 }
   const body = hasHeader ? grid.slice(1) : grid
-  const num = (v) => (v === '' || v == null ? NaN : Number(v))
+  const num = cellNumber
   const at = (cells, role) => (mapping[role] != null ? String(cells[mapping[role]] ?? '').trim() : '')
   const groups = new Map()
   for (const cells of body) {
