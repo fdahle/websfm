@@ -19,6 +19,7 @@ function makeFile(name) {
       return {
         size: data.length,
         text: async () => data,
+        arrayBuffer: async () => new TextEncoder().encode(data).buffer,
         slice: (start = 0) => ({ text: async () => data.slice(start) }),
       }
     },
@@ -37,7 +38,7 @@ function makeFile(name) {
         },
         async write(chunk) {
           await tick()
-          buf = buf.slice(0, pos) + String(chunk)
+          buf = buf.slice(0, pos) + (typeof chunk === 'string' ? chunk : new TextDecoder().decode(chunk))
           pos = buf.length
         },
         async close() {
@@ -59,14 +60,14 @@ function makeDir(name) {
     dirs,
     async getDirectoryHandle(n, opts) {
       if (!dirs.has(n)) {
-        if (!opts?.create) throw new Error(`no dir ${n}`)
+        if (!opts?.create) throw Object.assign(new Error(`no dir ${n}`), { name: 'NotFoundError' })
         dirs.set(n, makeDir(n))
       }
       return dirs.get(n)
     },
     async getFileHandle(n, opts) {
       if (!files.has(n)) {
-        if (!opts?.create) throw new Error(`no file ${n}`)
+        if (!opts?.create) throw Object.assign(new Error(`no file ${n}`), { name: 'NotFoundError' })
         files.set(n, makeFile(n))
       }
       return files.get(n)
@@ -224,6 +225,51 @@ describe('write serialization', () => {
 })
 
 // The .websfm save archives each binary document under the lock its saves hold.
+describe('a document there but unreadable', () => {
+  const told = []
+  beforeEach(() => {
+    told.length = 0
+    opfs.onUnreadableDocument((x) => told.push(x))
+  })
+
+  it('reads a missing document as none, and says nothing', async () => {
+    await opfs.saveGcps('m0', { gcps: [] })
+    expect(await opfs.loadSensors('m0')).toBeNull()
+    expect(told).toEqual([])
+  })
+
+  it('sets a corrupt document aside before the project goes on without it', async () => {
+    await opfs.saveSensors('m1', { sensors: [{ id: 's', focal: 35 }] })
+    const fh = dataDir('m1').files.get('sensors.json')
+    fh.data = '{"sensors": [{"id": "s", "foc' // a write cut short
+    expect(await opfs.loadSensors('m1')).toBeNull()
+    expect(told).toHaveLength(1)
+    expect(told[0]).toMatchObject({ name: 'data/sensors.json', keptAs: 'sensors.unreadable.json' })
+    expect(dataDir('m1').files.get('sensors.unreadable.json').data).toBe(fh.data)
+    // Its bytes are safe, so a save may go ahead.
+    await opfs.saveSensors('m1', { sensors: [] })
+    expect(dataDir('m1').files.get('sensors.unreadable.json').data).toContain('"foc')
+  })
+
+  it('holds a document whose bytes cannot be read: no save over it until it reads again', async () => {
+    await opfs.saveSensors('m2', { sensors: [{ id: 's', focal: 35 }] })
+    const fh = dataDir('m2').files.get('sensors.json')
+    const realGetFile = fh.getFile.bind(fh)
+    fh.getFile = async () => {
+      throw Object.assign(new Error('The file is locked'), { name: 'NotReadableError' })
+    }
+    expect(await opfs.loadSensors('m2')).toBeNull()
+    expect(told[0]).toMatchObject({ name: 'data/sensors.json', keptAs: null })
+    await expect(opfs.saveSensors('m2', { sensors: [] })).rejects.toThrow(/could not be read when the project opened/)
+    await expect(opfs.deleteSensors('m2')).rejects.toThrow(/could not be read/)
+    // The sync client lets go: the next open reads it, and saves work again.
+    fh.getFile = realGetFile
+    expect((await opfs.loadSensors('m2')).sensors[0].focal).toBe(35)
+    await opfs.saveSensors('m2', { sensors: [] })
+    expect(JSON.parse(fh.data).sensors).toEqual([])
+  })
+})
+
 describe('match files of the old layout', () => {
   it('counts the per-pair files of a format-1 project, not the packed document', async () => {
     const dir = await getSubDir('old', 'matches')

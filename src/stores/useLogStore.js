@@ -86,6 +86,18 @@ export const useLogStore = registerProjectStore(
     // Every logged line schedules a flush; the queue itself lives in useLog.
     onLog(schedule)
 
+    // A project document there but unreadable when the project opened (utils/opfs/documents.js).
+    opfs.onUnreadableDocument(({ name, error, keptAs }) =>
+      log(
+        `Reading ${name} failed: ${error?.message ?? error}. The project opened without it; ` +
+          (keptAs
+            ? `the file is kept as ${name.replace(/[^/]+$/, keptAs)}`
+            : 'it is left as it was and nothing is saved over it: reopen the project to load it'),
+        'error',
+        'Project',
+      ),
+    )
+
     // Await all queued lines onto disk — used before reading the stream (export /
     // scroll-back) so the file reflects everything currently displayed.
     async function flushNow() {

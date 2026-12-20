@@ -30,6 +30,42 @@ export async function readJson(dir, filename) {
   }
 }
 
+/**
+ * A JSON document that may be there but unreadable, which is not the same as missing:
+ * a sync client (OneDrive, Dropbox) holding the file a moment, or a write cut short.
+ * → { data } (null when the file is missing), or, when it is there and still cannot be
+ * read or parsed after `tries` attempts, { data: null, error, keptAs }: its bytes copied
+ * to `<stem>.unreadable.json` beside it (keptAs, the name, or null when even its bytes
+ * could not be read), so a store that goes on without it cannot write over the only copy.
+ */
+export async function readJsonDocument(dir, filename, { tries = 3, waitMs = 250 } = {}) {
+  let error = null
+  for (let k = 0; k < tries; k++) {
+    if (k) await new Promise((r) => setTimeout(r, waitMs))
+    let fh
+    try {
+      fh = await dir.getFileHandle(filename)
+    } catch (e) {
+      if (e?.name === 'NotFoundError') return { data: null }
+      error = e
+      continue
+    }
+    try {
+      return { data: JSON.parse(await (await fh.getFile()).text()) }
+    } catch (e) {
+      error = e
+    }
+  }
+  const keptAs = filename.replace(/\.json$/i, '') + '.unreadable.json'
+  try {
+    const bytes = await (await (await dir.getFileHandle(filename)).getFile()).arrayBuffer()
+    await writeBin(dir, keptAs, bytes)
+    return { data: null, error, keptAs }
+  } catch {
+    return { data: null, error, keptAs: null }
+  }
+}
+
 // ── Serialized writes ─────────────────────────────────────────────────────────
 // `createWritable()` does not write in place: Chromium stages the bytes in a
 // sibling `<name>.crswap` file and renames it over the target on close(). Two

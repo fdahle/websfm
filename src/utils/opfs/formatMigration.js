@@ -11,7 +11,7 @@
 // list rather than from the half-migrated documents. The copies stay afterwards, so a bad
 // migration can still be undone by hand.
 import { trackPersistence, persistenceLock, ignoreMissing } from '../persistence.js'
-import { getProjectDir, readJson, writeJson } from './base.js'
+import { getProjectDir, readJson, readJsonDocument, writeJson } from './base.js'
 import { BACKUPS_DIR, INTERNAL_DIR, MIGRATION_STATE } from '../../core/projectLayout.js'
 import { PROJECT_FORMAT_VERSION, projectFormatOf } from '../../core/projectFormat.js'
 import {
@@ -94,8 +94,12 @@ export async function migrateProjectFormat(
       const paths = await expandDocuments(root, planDocuments(plan), from)
       if (resumed) for (const p of state.present) if (!paths.includes(p)) paths.push(p)
 
-      // The documents as they were before any migration touched them.
+      // The documents as they were before any migration touched them. One there but
+      // unreadable is not taken for missing (it would stay unmigrated, at an older
+      // format than project.json says): when its bytes could be set aside it is
+      // migrated as absent and the notes say so; when not, nothing is migrated.
       const docs = {}
+      const setAside = []
       for (const path of paths) {
         const { dir, name } = splitDocumentPath(path)
         const handle = await dirOrNull(root, dir)
@@ -107,7 +111,18 @@ export async function migrateProjectFormat(
         const kept =
           (backups ? await readJson(backups, backupName(name, from)) : null) ??
           (handle ? await readJson(handle, backupName(name, from)) : null)
-        docs[path] = kept ?? (handle ? await readJson(handle, name) : null)
+        if (kept != null || !handle) {
+          docs[path] = kept ?? null
+          continue
+        }
+        const read = await readJsonDocument(handle, name)
+        if (read.error && (!read.keptAs || path === 'project.json'))
+          throw new Error(
+            `${path} could not be read (${read.error?.message ?? read.error}); the project was left as it was: ` +
+              'open it again',
+          )
+        if (read.error) setAside.push(`${path} could not be read; it is kept as ${path.replace(/[^/]+$/, read.keptAs)}`)
+        docs[path] = read.data
       }
       if (!docs['project.json']) throw new Error('project.json is missing or unreadable')
       const present = paths.filter((p) => docs[p] != null)
@@ -126,6 +141,7 @@ export async function migrateProjectFormat(
       }
 
       const { docs: next, notes } = applyMigrations(docs, plan)
+      notes.push(...setAside)
       for (const path of changedDocuments(docs, next)) {
         if (path === 'project.json') continue
         const { dir, name } = splitDocumentPath(path)

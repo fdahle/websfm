@@ -84,6 +84,7 @@ cannot be recomputed at all.
 | `internal/runs/<stage>.json` | the stage's run (detect, match, depth) | a run journal while the run is under way ([`runJournal.js`](../src/core/runJournal.js)); left behind by a tab that died, it lets the run continue; never archived | — |
 | `internal/log.ndjson` | `useLogStore` | the console, one line per entry; never archived | — |
 | `internal/backups/<path>.v<n>.bak`, `internal/format-migration.json` | format migration | the copies a migration kept, and its progress while it runs; never archived | — |
+| `data/<name>.unreadable.json`, `<path>.unreadable.json` | opening or migrating a project | a document that was there but could not be read or parsed, set aside before the project went on without it ([`base.js`](../src/utils/opfs/base.js) `readJsonDocument`); one whose bytes could not even be copied is not written over in that session, and a migration stops before it | user data |
 
 Some documents carry their own `version` field as well (`reconstruction/reconstruction.json`,
 `depthmaps/index.json`, `external/index.json`, `measurements.json`, fiducial

@@ -107,6 +107,7 @@ export {
   loadScaleBars,
   loadSensors,
   loadWorkflows,
+  onUnreadableDocument,
   saveFootprints,
   saveGcps,
   saveMeasurements,

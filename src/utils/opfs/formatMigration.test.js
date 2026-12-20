@@ -34,13 +34,18 @@ function makeDir(name) {
       const entry = files.get(n)
       return {
         async getFile() {
-          return { size: entry.data.length, text: async () => entry.data }
+          if (entry.unreadable) throw Object.assign(new Error('The file is locked'), { name: 'NotReadableError' })
+          return {
+            size: entry.data.length,
+            text: async () => entry.data,
+            arrayBuffer: async () => new TextEncoder().encode(entry.data).buffer,
+          }
         },
         async createWritable() {
           let buf = ''
           return {
             async write(chunk) {
-              buf += String(chunk)
+              buf += typeof chunk === 'string' ? chunk : new TextDecoder().decode(chunk)
             },
             async close() {
               if (writes++ >= failAfter) throw new Error('tab killed')
@@ -110,6 +115,36 @@ beforeEach(() => {
 })
 
 describe('migrateProjectFormat', () => {
+  it('migrates past a corrupt document only once its bytes are set aside, and says so', async () => {
+    const root = makeProject()
+    root.dirs.get('products').files.set('dem.json', { data: '{"width": 4, "he' })
+    setProjectRoot('p1', root)
+    try {
+      const { notes } = await openProject(root)
+      expect(notes).toContain('products/dem.json could not be read; it is kept as products/dem.unreadable.json')
+      expect(root.dirs.get('products').files.get('dem.unreadable.json').data).toBe('{"width": 4, "he')
+      expect(get(root, 'project.json').formatVersion).toBe(2)
+    } finally {
+      clearProjectRoot('p1')
+    }
+  })
+
+  it('migrates nothing while a document cannot be read at all', async () => {
+    const root = makeProject()
+    root.files.get('gcps.json').unreadable = true
+    setProjectRoot('p1', root)
+    try {
+      await expect(openProject(root)).rejects.toThrow(/gcps\.json could not be read/)
+      expect(get(root, 'project.json').formatVersion).toBeUndefined()
+      root.files.get('gcps.json').unreadable = false
+      const { data } = await openProject(root)
+      expect(data.formatVersion).toBe(2)
+      expect(get(root, 'gcps.json').gcps[0].coordinates).toEqual([1, 2, 3])
+    } finally {
+      clearProjectRoot('p1')
+    }
+  })
+
   it('migrates the documents, keeps a copy of each and writes the version last', async () => {
     const root = makeProject()
     setProjectRoot('p1', root)
