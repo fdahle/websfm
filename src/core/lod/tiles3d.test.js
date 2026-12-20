@@ -238,6 +238,8 @@ describe('lasEpsg', () => {
         },
       }),
     ).toBe(32618)
+    // With GeoKeys beside it, the WKT names the CRS (LAS 1.4), as the COPC reader takes it.
+    expect(lasEpsg({ file: { projection: [vlr(geoKeysForEpsg(4326, true)), rec(utm)] } })).toBe(32618)
     expect(wktEpsg('GEOGCRS["WGS 84",DATUM["x"],ID["EPSG",4326]]')).toBe(4326)
     expect(wktEpsg('LOCAL_CS["x"]')).toBe(null)
   })

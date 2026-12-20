@@ -38,17 +38,19 @@ export function exportOrigin(bounds, sim = null) {
 
 /**
  * The EPSG code a streamed LAS names (its LASF_Projection records, kept as
- * `lod.file.projection`): from the GeoKey directory (34735), else the OGC WKT (2112,
- * LAS 1.4) — the projected CRS, else the geographic one; null when it names none.
+ * `lod.file.projection`): from the OGC WKT (2112, LAS 1.4), else the GeoKey directory
+ * (34735) — the projected CRS, else the geographic one; null when it names none.
  */
 export function lasEpsg(lod) {
   const records = lod?.file?.projection ?? []
   const bytesOf = (v) => Uint8Array.from(atob(v.data), (c) => c.charCodeAt(0))
-  const keys = records.find((v) => v.recordId === 34735)
-  const fromKeys = keys ? geoKeyEpsg(bytesOf(keys)) : null
-  if (fromKeys) return fromKeys
+  // The WKT first, as LAS 1.4 makes it the CRS when both are there and as the COPC reader
+  // (copc.js crsFromVlrs) reads it; the GeoKeys when it names no code.
   const wkt = records.find((v) => v.recordId === 2112)
-  return wkt ? wktEpsg(new TextDecoder().decode(bytesOf(wkt)).replace(/\0+$/, '')) : null
+  const fromWkt = wkt ? wktEpsg(new TextDecoder().decode(bytesOf(wkt)).replace(/\0+$/, '')) : null
+  if (fromWkt) return fromWkt
+  const keys = records.find((v) => v.recordId === 34735)
+  return keys ? geoKeyEpsg(bytesOf(keys)) : null
 }
 
 // The EPSG code of a WKT CRS: the authority of its projected CRS, else, when it has no

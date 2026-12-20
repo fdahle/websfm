@@ -563,7 +563,8 @@ export function makeLodOps({ lazCodec = null } = {}) {
     } else if (format === 'laz') {
       if (!lazCodec) throw new Error('LAZ export: the lazcodec module is not available')
       await lazCodec.ensure()
-      const compressor = lazCodec.createCompressor(2, lasPlanFor(lod).recordLength)
+      const lasPlan = lasPlanFor(lod)
+      const compressor = lazCodec.createCompressor(lasPlan.format, lasPlan.recordLength)
       try {
         const laz = lodToLas(reader, lod, { onProgress, compressor, filter, tally, ...place })
         if (laz.dropped.length) {

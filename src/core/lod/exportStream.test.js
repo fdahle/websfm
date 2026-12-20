@@ -11,7 +11,7 @@ import { parseLaz } from '../io/laz.js'
 import initLaz from '../../wasm/lazcodec/lazcodec.js'
 import { makeLazCodec } from '../../workers/ops/laz.js'
 
-async function lodOf({ n, classMax = 6 }) {
+async function lodOf({ n, classMax = 6, gps = false }) {
   const pos = new Float64Array(3 * n),
     col = new Uint8Array(3 * n)
   const attrs = {
@@ -19,8 +19,13 @@ async function lodOf({ n, classMax = 6 }) {
     classification: new Uint8Array(n),
     returnNumber: new Uint8Array(n),
     numberOfReturns: new Uint8Array(n),
+    ...(gps ? { gpsTime: new Float64Array(n), pointSourceId: new Uint16Array(n) } : {}),
   }
   for (let i = 0; i < n; i++) {
+    if (gps) {
+      attrs.gpsTime[i] = 3.5e8 + i * 0.001 // adjusted standard GPS time
+      attrs.pointSourceId[i] = 7
+    }
     pos[3 * i] = 650000 + (i % 400) * 0.25
     pos[3 * i + 1] = 5100000 + Math.floor(i / 400) * 0.25
     pos[3 * i + 2] = 300 + (i % 9) * 0.01
@@ -69,7 +74,7 @@ async function lodOf({ n, classMax = 6 }) {
       colour: true,
       attributes: Object.entries(attrs).map(([name, a]) => ({
         name,
-        type: a instanceof Uint16Array ? 'uint16' : 'uint8',
+        type: a instanceof Float64Array ? 'float64' : a instanceof Uint16Array ? 'uint16' : 'uint8',
       })),
       async *batches() {
         yield { count: n, pos, col, attributes: attrs }
@@ -206,6 +211,39 @@ describe('streamed cloud export', () => {
     })
     expect(back.count).toBe(3000)
     expect(Math.max(...back.attributes.classification)).toBe(40)
+  })
+
+  it('writes GPS time and the other standard fields natively, as point format 3, LAS and LAZ', async () => {
+    // As the in-memory writer does: not format 2 with the time in extra bytes.
+    const { lod, reader } = await lodOf({ n: 3000, gps: true })
+    const plan = lasPlanFor(lod)
+    expect(plan.format).toBe(3)
+    expect(plan.extra).toEqual([])
+    const las = lodToLas(reader, lod)
+    const parts = []
+    for await (const p of las.parts) parts.push(p)
+    const bytes = new Uint8Array(await new Blob([las.header(), ...parts]).arrayBuffer())
+    expect(bytes[104]).toBe(3) // point data format
+    expect(new DataView(bytes.buffer).getUint16(6, true) & 1).toBe(1) // standard GPS time
+    const back = parseLas(bytes)
+    const times = [...back.attributes.gpsTime].sort((a, b) => a - b)
+    expect(times[0]).toBeCloseTo(3.5e8, 6)
+    expect(times.at(-1)).toBeCloseTo(3.5e8 + 2.999, 6)
+    expect(back.attributes.pointSourceId[0]).toBe(7)
+
+    await initLaz({
+      module_or_path: await readFile(fileURLToPath(new URL('../../wasm/lazcodec/lazcodec_bg.wasm', import.meta.url))),
+    })
+    const codec = makeLazCodec()
+    const laz = lodToLas(reader, lod, { compressor: codec.createCompressor(plan.format, plan.recordLength) })
+    const lparts = []
+    for await (const p of laz.parts) lparts.push(p)
+    const { header, first, tail } = laz.lazEnds()
+    const lback = parseLaz(new Uint8Array(await new Blob([header, first, ...lparts, tail]).arrayBuffer()), {
+      decompress: codec.decompress,
+    })
+    expect(lback.count).toBe(3000)
+    expect([...lback.attributes.gpsTime].sort((a, b) => a - b)[0]).toBeCloseTo(3.5e8, 6)
   })
 
   it('writes one PLY header for the whole cloud, and XYZ lines', async () => {

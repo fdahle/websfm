@@ -488,7 +488,9 @@ export const LAS_VLR_HEADER_SIZE = VLR_HEADER_SIZE
 // EVERY value is an integer in range (gpsTime: any finite number); otherwise it is
 // written as extra bytes under its own name, unchanged. Silently clamping an
 // imported class 40 to 8 would be worse than a field the reader has to look for.
-const NATIVE_FIELDS = {
+// The standard fields of point formats 2 and 3 with their range (null: any finite
+// value, GPS time, which only format 3 holds); the streamed export plans by it too.
+export const NATIVE_FIELDS = {
   intensity: [0, 65535],
   returnNumber: [0, 7],
   numberOfReturns: [0, 7],

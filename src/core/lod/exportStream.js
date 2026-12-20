@@ -21,16 +21,25 @@
 
 import { applySimilarity } from '../products/georef.js'
 import { geoKeysForEpsg } from '../products/geotiff.js'
-import { encodeLasPoints, writeLasHeader, extraBytesVlr, LAS_RECORD_F2, gpsTimeIsStandard } from '../io/las.js'
+import {
+  encodeLasPoints,
+  writeLasHeader,
+  extraBytesVlr,
+  LAS_RECORD_F2,
+  LAS_RECORD_F3,
+  NATIVE_FIELDS,
+  gpsTimeIsStandard,
+} from '../io/las.js'
 import { LASZIP_VLR_USER_ID, LASZIP_VLR_RECORD_ID } from '../io/laz.js'
 import { cloudToPlyParts, FLOAT32_EXACT_ABS } from '../products/exporters.js'
 import { cloudToXyzParts } from '../io/cloudText.js'
 import { createE57Writer } from '../io/e57.js'
 import { keptPoints, newTally } from '../products/exportFilter.js'
 
-// The standard LAS fields a streamed cloud's attributes can go in, with their range;
-// a cloud whose values fall outside (a class over 31) writes that one as extra bytes.
-const NATIVE = { intensity: [0, 65535], classification: [0, 31], returnNumber: [0, 7], numberOfReturns: [0, 7] }
+// The standard LAS fields a streamed cloud's attributes go in, by the in-memory writer's
+// table (io/las.js NATIVE_FIELDS), judged on the octree's value ranges; a cloud whose
+// values fall outside one (a class over 31) writes it as extra bytes. A GPS time makes
+// the file point format 3, as the in-memory writer makes it.
 const EXTRA_TYPE = { uint8: 1, int8: 2, uint16: 3, int16: 4, uint32: 5, int32: 6, float32: 9, float64: 10 }
 const EXTRA_SIZE = { 1: 1, 2: 1, 3: 2, 4: 2, 5: 4, 6: 4, 9: 4, 10: 8 }
 
@@ -48,8 +57,13 @@ export function lasPlanFor(lod) {
   let offset = 0
   for (const a of lod.layout.attributes) {
     const r = lod.stats?.ranges?.[a.name],
-      range = NATIVE[a.name]
-    if (range && r && Number.isInteger(r.min) && Number.isInteger(r.max) && r.min >= range[0] && r.max <= range[1]) {
+      range = NATIVE_FIELDS[a.name]
+    const fits =
+      r &&
+      (range === null
+        ? Number.isFinite(r.min) && Number.isFinite(r.max)
+        : range && Number.isInteger(r.min) && Number.isInteger(r.max) && r.min >= range[0] && r.max <= range[1])
+    if (fits) {
       native.push(a.name)
       continue
     }
@@ -61,10 +75,17 @@ export function lasPlanFor(lod) {
     extra.push({ name: a.name, source: a.name, dataType, size: EXTRA_SIZE[dataType], offset })
     offset += EXTRA_SIZE[dataType]
   }
-  return { format: 2, recordLength: LAS_RECORD_F2 + offset, native, extra, dropped }
+  const format = native.includes('gpsTime') ? 3 : 2
+  return { format, recordLength: (format === 3 ? LAS_RECORD_F3 : LAS_RECORD_F2) + offset, native, extra, dropped }
 }
 
 export { newTally }
+
+// Whether the cloud's GPS times are standard (adjusted) GPS time, from its range.
+const gpsStandardOf = (lod) => {
+  const r = lod.stats?.ranges?.gpsTime
+  return r ? gpsTimeIsStandard(null, [r.min, r.max]) : false
+}
 
 // The nodes' points in absolute coordinates, each cut to what `filter` keeps.
 async function* nodes(reader, filter = null, tally = newTally()) {
@@ -171,7 +192,8 @@ export function lodToLas(
       compressed: !!lazVlr,
       format: plan.format,
       recordLength: plan.recordLength,
-      gpsStandard: gpsTimeIsStandard(null, lod.stats?.ranges?.gpsTime ?? null),
+      // The range is { min, max }; gpsTimeIsStandard reads [min, max].
+      gpsStandard: gpsStandardOf(lod),
       pointsByReturn: lod.layout.attributes.some((a) => a.name === 'returnNumber') ? byReturn : null,
     })
   }
