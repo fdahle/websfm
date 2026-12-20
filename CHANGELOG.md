@@ -61,7 +61,6 @@ Notable changes to WebSfM. The format follows
 - **Larger depth maps of film scans in the same memory.** Build Depth Maps now plans greyscale scans with the memory they really take, about half of a colour photo's, so a project of large scans gets a larger size before it has to step down. A greyscale scan is read and kept as its one channel, never widened to colour, and matched on its grey value itself.
 
 ### Fixed
-- **Depth maps build in Safari again.** Build Depth Maps no longer stops in Safari with "Depth maps failed: Not enough arguments" when it saves the second pass; other files the app renames are handled the same way there.
 - **Optimize cameras keeps the views in step with the new focal length, and a film frame's affinity.** After Optimize cameras refines the focal length (or the focal length and principal point) of a camera with lens distortion, the model's views now match the photos as dense and the GCP marks undistort them with the new values, and the lens is held in the solve rather than ignored. Full lens keeps a scanned frame's b1, b2 as calibrated, instead of fitting them away into the other terms and dropping them.
 - **Rolling-shutter photos keep their points at the frame edges.** Points added between rolling-shutter photos during Sparse Model are now placed using where the camera was when it read each row, as bundle adjustment models it, so points near the top and bottom of the frame are no longer thrown out as poorly fitting.
 - **Kept depth maps follow their neighbours too.** With Keep valid depth maps on, a saved map is now computed again when a photo it was matched against has moved, changed its lens or mask, or left the run, not only when its own photo has. Maps saved by earlier versions are kept only when no photo changed at all.
@@ -119,6 +118,11 @@ Notable changes to WebSfM. The format follows
 - **Clip to polygon and Contours say when they make nothing.** A polygon that misses the raster, or an interval at which no contour crosses the DEM, now ends the run with the reason instead of a full progress bar and no file.
 - **Crop keeps the outermost points of an untouched box.** The box Crop starts with is rounded outwards, so cropping without changing it no longer drops the points at the very edge of the cloud, and a box with a minimum above its maximum is refused with the reason, also on clouds too large to count live.
 - **Tools in a workflow name their results as their dialogs do.** A cloud or mesh made by a workflow's tool block is named like the dialog's result, such as *Mesh (decimated)*, in the language of the app.
+
+## [1.1.1] — 2026-12-20
+
+### Fixed
+- **Depth maps build in Safari again.** Build Depth Maps no longer stops in Safari with "Depth maps failed: Not enough arguments" when it saves the second pass; other files the app renames are handled the same way there.
 
 ## [1.1.0] — 2026-12-14
 
