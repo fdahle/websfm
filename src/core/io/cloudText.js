@@ -46,7 +46,10 @@ const byte = (v) => Math.max(0, Math.min(255, Math.round(v ?? 0)))
 // Tolerates 3–7 columns: the first 3 numeric columns are x/y/z; when ≥6 columns
 // exist the LAST 3 are taken as r/g/b (covers both "x y z r g b" and the common
 // "x y z intensity r g b"). Color range is auto-detected: all values ≤ 1 → 0–1
-// floats scaled ×255, else 0–255. Non-numeric rows (headers, comments) are
+// floats scaled ×255, any above 255 → 16-bit (0–65535, as PDAL writes LAS colour)
+// scaled ÷257, else 0–255. A negative value there is no colour: those columns are
+// normals ("x y z nx ny nz", CloudCompare), and the cloud is read without colour.
+// Non-numeric rows (headers, comments) are
 // skipped and counted. The delimiter is sniffed from the first content line (the
 // GCP reader's rule). Returns { count, pos: Float64Array, col?, skipped,
 // attributes?: { intensity } }.
@@ -88,6 +91,7 @@ export function createXyzParser({ onLog } = {}) {
     delim = null,
     skipped = 0,
     colMax = 0,
+    colMin = 0,
     anyIntensity = false
 
   function row(raw) {
@@ -124,6 +128,7 @@ export function createXyzParser({ onLog } = {}) {
         cols.push(g)
         cols.push(b)
         colMax = Math.max(colMax, r, g, b)
+        colMin = Math.min(colMin, r, g, b)
       } else {
         cols.push(200)
         cols.push(200)
@@ -146,15 +151,23 @@ export function createXyzParser({ onLog } = {}) {
       const pos = xs.take()
       // Only emit color when every point carried one (a partial column would misalign).
       let col
-      if (count > 0 && cols.length === count * 3) {
-        const scale01 = colMax <= 1.0001
+      const range = colMax <= 1.0001 ? '0–1' : colMax > 255 ? '0–65535' : '0–255'
+      const normals = colMin < 0
+      if (count > 0 && cols.length === count * 3 && !normals) {
+        const scale = range === '0–1' ? 255 : range === '0–65535' ? 1 / 257 : 1
         const raw = cols.view()
         col = shareableArray(Uint8Array, count * 3)
-        for (let i = 0; i < col.length; i++) col[i] = byte(scale01 ? raw[i] * 255 : raw[i])
+        for (let i = 0; i < col.length; i++) col[i] = byte(raw[i] * scale)
       }
+      if (normals && cols.length)
+        onLog?.(
+          'XYZ: the last three columns hold negative values, so they are normals, not colours: read without colour',
+          'info',
+          'Import',
+        )
       onLog?.(
         `XYZ: read ${count.toLocaleString('en')} points` +
-          `${col ? ` with color (${colMax <= 1.0001 ? '0–1' : '0–255'} range)` : ''}` +
+          `${col ? ` with color (${range} range)` : ''}` +
           `${skipped ? `, skipped ${pluralize(skipped, 'non-numeric row')}` : ''}`,
         'info',
         'Import',

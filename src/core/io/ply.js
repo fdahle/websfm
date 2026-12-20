@@ -146,7 +146,7 @@ function plyState({ format, elements }) {
     stride,
     n,
     pos: new Float64Array(n * 3),
-    col: hasCol ? new Uint8Array(n * 3) : null,
+    col: hasCol ? new (layout.col.some((s) => WIDE_TYPES.has(s.type)) ? Uint16Array : Uint8Array)(n * 3) : null,
     nrm: hasNrm ? new Float32Array(n * 3) : null,
     attributes: Object.fromEntries(scalarFields.map((field) => [field.name, new Float64Array(n)])),
     tris: growableU32(), // flat triangle indices (fanned)
@@ -174,15 +174,27 @@ function growableU32() {
   }
 }
 
-// Color scale: uchar is the norm; float 0–1 colors appear in the wild.
+// Color scale: uchar is the norm; float 0–1 colors appear in the wild. 16-bit colour
+// (ushort, as PDAL writes LAS colour) is read as it is into a Uint16Array and scaled
+// to bytes when the file is read (colourBytes), as only then is it known whether it
+// spans 0–65535 or holds 8-bit values in 16-bit fields, as LAS files may.
+const FLOAT_TYPES = new Set(['float', 'double', 'float32', 'float64'])
+const WIDE_TYPES = new Set(['ushort', 'uint16', 'uint', 'uint32', 'int', 'int32'])
 const colByte = (v, type) =>
-  Math.max(
-    0,
-    Math.min(
-      255,
-      Math.round(type === 'float' || type === 'double' || type === 'float32' || type === 'float64' ? v * 255 : v),
-    ),
-  )
+  WIDE_TYPES.has(type)
+    ? Math.max(0, Math.min(65535, Math.round(v)))
+    : Math.max(0, Math.min(255, Math.round(FLOAT_TYPES.has(type) ? v * 255 : v)))
+
+// 16-bit colour as bytes: 0–65535 scaled (65535 → 255), or 8-bit values as they are.
+function colourBytes(col) {
+  if (!(col instanceof Uint16Array)) return col
+  let max = 0
+  for (let i = 0; i < col.length; i++) if (col[i] > max) max = col[i]
+  const out = new Uint8Array(col.length)
+  if (max > 255) for (let i = 0; i < col.length; i++) out[i] = Math.round(col[i] / 257)
+  else out.set(col)
+  return out
+}
 
 const isFaceList = (el) => el.name === 'face' && el.props.some((p) => p.type === 'list' && FACE_LIST_NAMES.has(p.name))
 
@@ -303,7 +315,8 @@ function plyBinaryBody(st, bytes, bodyOffset) {
 }
 
 function plyResult(st, { onLog }) {
-  const { format, faceEl, n, pos, col, nrm, attributes, tris } = st
+  const { format, faceEl, n, pos, nrm, attributes, tris } = st
+  const col = colourBytes(st.col)
   if (faceEl && tris.length) {
     onLog?.(
       `PLY: read mesh — ${n.toLocaleString('en')} vertices, ${(tris.length / 3).toLocaleString('en')} triangles` +

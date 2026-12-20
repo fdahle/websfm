@@ -106,6 +106,31 @@ describe('parsePly — spec edge cases', () => {
     expect([...out.idx]).toEqual([0, 1, 2, 0, 2, 3])
   })
 
+  it('scales 16-bit colour (ushort, as PDAL writes it) to bytes', () => {
+    const head = (props) =>
+      'ply\nformat ascii 1.0\nelement vertex 2\nproperty float x\nproperty float y\nproperty float z\n' +
+      props +
+      'end_header\n'
+    const wide = 'property ushort red\nproperty ushort green\nproperty ushort blue\n'
+    expect([...parsePly(head(wide) + '0 0 0 65535 32896 0\n1 1 1 257 0 65535\n').col]).toEqual([255, 128, 0, 1, 0, 255])
+    // 8-bit values in 16-bit fields (as LAS files may hold them) stay as they are.
+    expect([...parsePly(head(wide) + '0 0 0 255 128 0\n1 1 1 1 0 255\n').col]).toEqual([255, 128, 0, 1, 0, 255])
+    // Binary: the same through the binary reader.
+    const bin = new TextEncoder().encode(head(wide).replace('ascii', 'binary_little_endian'))
+    const body = new DataView(new ArrayBuffer(2 * 18))
+    ;[
+      [0, 0, 0, 65535, 32896, 0],
+      [1, 1, 1, 257, 0, 65535],
+    ].forEach((v, i) => {
+      for (let a = 0; a < 3; a++) body.setFloat32(i * 18 + a * 4, v[a], true)
+      for (let c = 0; c < 3; c++) body.setUint16(i * 18 + 12 + c * 2, v[3 + c], true)
+    })
+    const bytes = new Uint8Array(bin.length + 36)
+    bytes.set(bin)
+    bytes.set(new Uint8Array(body.buffer), bin.length)
+    expect([...parsePly(bytes).col]).toEqual([255, 128, 0, 1, 0, 255])
+  })
+
   it('rejects big-endian binary with a clear error', () => {
     const text =
       'ply\nformat binary_big_endian 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n'

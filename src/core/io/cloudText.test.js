@@ -39,6 +39,19 @@ describe('cloudToXyz / parseXyzText', () => {
     expect([...out.col]).toEqual([255, 128, 0, 0, 64, 255])
   })
 
+  it('scales 16-bit colour (0–65535) to 0–255', () => {
+    const out = parseXyzText('0 0 0 65535 32896 0\n1 1 1 257 0 65535')
+    expect([...out.col]).toEqual([255, 128, 0, 1, 0, 255])
+  })
+
+  it('reads x y z nx ny nz as normals, not colour', () => {
+    const lines = []
+    const out = parseXyzText('0 0 0 0.6 -0.8 0\n1 1 1 0 0 1', { onLog: (m) => lines.push(m) })
+    expect(out.count).toBe(2)
+    expect(out.col).toBeUndefined()
+    expect(lines.some((m) => /normals/.test(m))).toBe(true)
+  })
+
   it('takes the last 3 of 7 columns as color (x y z i r g b)', () => {
     const out = parseXyzText('1 2 3 999 10 20 30\n')
     expect(out.count).toBe(1)
