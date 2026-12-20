@@ -1000,7 +1000,9 @@ export function* demToAsciiGridParts(dem, { nodata = -9999, partChars = PART_CHA
 // compressor; when given, the strip is DEFLATE-compressed (TIFF Compression tag
 // 8) — the compressor is injected because CompressionStream is DOM/worker-only,
 // not this pure path (so demToGeoTiff becomes async only when compressing).
-export async function demToGeoTiff(dem, { crs = {}, nodata = -9999, deflate = null } = {}) {
+// `vertical` (optional): { datum, unit } of the heights, tagged as geoKeysForEpsg does, so
+// the file re-imports with its datum.
+export async function demToGeoTiff(dem, { crs = {}, nodata = -9999, deflate = null, vertical = null } = {}) {
   const { width, height, gsd, originX, originY, data } = dem
   const buf = new Float32Array(width * height)
   for (let i = 0; i < buf.length; i++) buf[i] = Number.isFinite(data[i]) ? data[i] : nodata
@@ -1020,7 +1022,7 @@ export async function demToGeoTiff(dem, { crs = {}, nodata = -9999, deflate = nu
     compression,
     pixelScale: [gsd, gsd, 0],
     tiepoint: [0, 0, 0, originX, originY, 0],
-    geoKeys: geoKeysForEpsg(crs.code, crs.geographic),
+    geoKeys: geoKeysForEpsg(crs.code, crs.geographic, vertical),
     gdalNoData: nodata,
   })
 }
@@ -1061,7 +1063,10 @@ export async function demSupportToGeoTiff(dem, { crs = {}, deflate = null } = {}
 // preview (or one window) with a couple of range requests instead of the whole
 // file. writeCogDeflate takes the SAME injected `deflate` callback as above —
 // it just calls it once per tile per level rather than once for the image.
-export async function demToCog(dem, { crs = {}, nodata = -9999, deflate = null, tileSize = 512 } = {}) {
+export async function demToCog(
+  dem,
+  { crs = {}, nodata = -9999, deflate = null, tileSize = 512, vertical = null } = {},
+) {
   const { width, height, gsd, originX, originY, data } = dem
   const buf = new Float32Array(width * height)
   for (let i = 0; i < buf.length; i++) buf[i] = Number.isFinite(data[i]) ? data[i] : nodata
@@ -1078,7 +1083,7 @@ export async function demToCog(dem, { crs = {}, nodata = -9999, deflate = null, 
       tileSize,
       pixelScale: [gsd, gsd, 0],
       tiepoint: [0, 0, 0, originX, originY, 0],
-      geoKeys: geoKeysForEpsg(crs.code, crs.geographic),
+      geoKeys: geoKeysForEpsg(crs.code, crs.geographic, vertical),
       gdalNoData: nodata,
     },
     deflate,

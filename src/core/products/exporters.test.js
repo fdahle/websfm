@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { fromArrayBuffer } from 'geotiff'
 import {
   demSupportToGeoTiff,
+  demToGeoTiff,
+  demToCog,
   SUPPORT_NODATA,
   cloudToPlyParts,
   meshToPlyParts,
@@ -630,6 +632,25 @@ describe('demSupportToGeoTiff', () => {
 
   it('refuses a DEM built before support was recorded', async () => {
     await expect(demSupportToGeoTiff({ width: 1, height: 1, mask: Uint8Array.of(1) })).rejects.toThrow(/support/)
+  })
+})
+
+describe('single-plane DEM GeoTIFF and COG', () => {
+  it("tag the heights' datum and unit, as the tiled DEM does", async () => {
+    const dem = { width: 2, height: 1, gsd: 1, originX: 0, originY: 0, data: Float32Array.of(1, 2) }
+    const crs = { code: 32633, geographic: false }
+    const vertical = { datum: 'geoid:EGM2008', unit: 'm' }
+    for (const bytes of [
+      await demToGeoTiff(dem, { crs, vertical }),
+      await demToCog(dem, { crs, vertical, tileSize: 16 }),
+    ]) {
+      const img = await (
+        await fromArrayBuffer(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
+      ).getImage()
+      const keys = img.getGeoKeys()
+      expect(keys.VerticalCSTypeGeoKey).toBe(3855) // EGM2008 height
+      expect(keys.VerticalUnitsGeoKey).toBe(9001) // metre
+    }
   })
 })
 

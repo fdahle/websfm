@@ -302,6 +302,11 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
         nodata,
       })
     const info = crsInfo(d)
+    // The heights' datum and unit, tagged as the tiled and regridded exports tag them.
+    const vertical = {
+      datum: d.verticalDatum ?? null,
+      unit: !info.crs ? null : isGeographic(info.crs) ? 'm' : linearCrsUnit(info.crs),
+    }
     const name = exportFileName(fileName, defaultExportName('dem', { format, base: projectBase() }))
     if (format === 'support') {
       // On the plane grid: a DEM past one plane records support on its overview.
@@ -352,14 +357,14 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
       // than the baseline one for no benefit, and the whole point of the format
       // is cheap partial reads.
       const deflate = compression === 'none' ? null : deflateBytes
-      const tif = await demToCog(d, { crs: info, nodata, deflate })
+      const tif = await demToCog(d, { crs: info, nodata, deflate, vertical })
       downloadBlob(`${name}.tif`, tif, 'image/tiff')
       log(`DEM export: Cloud-Optimized GeoTIFF${deflate ? ' (DEFLATE)' : ''}`, 'success', 'Export')
       return
     }
     if (format === 'geotiff') {
       const deflate = compression === 'deflate' ? deflateBytes : null
-      const tif = await demToGeoTiff(d, { crs: info, nodata, deflate })
+      const tif = await demToGeoTiff(d, { crs: info, nodata, deflate, vertical })
       downloadBlob(`${name}.tif`, tif, 'image/tiff')
       log(`DEM export: GeoTIFF${deflate ? ' (DEFLATE)' : ''}`, 'success', 'Export')
       return

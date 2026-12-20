@@ -150,8 +150,9 @@ export function worldToPixel(desc, x, y) {
   return { col: (x - originX) / scaleX, row: (y - originY) / scaleY }
 }
 
-// Fractional pixel coordinate → world coordinate, at the *cell centre* of the
-// pixel containing it. The exact inverse convention of worldToPixel.
+// Fractional pixel coordinate → world coordinate: the exact inverse of worldToPixel,
+// with no snapping, so (0, 0) is the raster's top-left EDGE and a cell's centre is at
+// (col + 0.5, row + 0.5). rasterBounds relies on it.
 export function pixelToWorld(desc, col, row) {
   const { originX, originY, scaleX, scaleY } = desc?.geoTransform || {}
   if (!scaleX || !scaleY) return null
