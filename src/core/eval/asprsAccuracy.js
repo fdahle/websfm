@@ -15,7 +15,9 @@
 // - The standard asks for at least 30 checkpoints, recommends a mean error under 25 % of
 //   the target RMSE, and treats a residual over 3 × the target RMSE in any axis as a
 //   blunder. Without a target, the measured RMSE stands in for it here (said so in the
-//   report).
+//   report); for the blunder screen, the RMSE of the OTHER checkpoints on that axis
+//   (leave one out), as the RMSE with the blunder in can never be exceeded three times
+//   by one residual among nine or fewer (|vᵢ| ≤ √n · RMSE).
 //
 // The report sections are worded in the language the report is exported in.
 import { msg } from '../i18n/msg.js'
@@ -86,8 +88,9 @@ export function asprsAccuracy(checks = []) {
       ['y', c.dy, y],
       ['z', c.dz, z],
     ]) {
-      if (finite(value) && s.rmse > 0 && s.n > 2 && Math.abs(value) > ASPRS_BLUNDER_FACTOR * s.rmse)
-        blunders.push({ name: c.name, axis, value })
+      if (!finite(value) || !(s.rmse > 0) || s.n <= 2) continue
+      const others = Math.sqrt(Math.max(0, (s.n * s.rmse * s.rmse - value * value) / (s.n - 1)))
+      if (Math.abs(value) > ASPRS_BLUNDER_FACTOR * others) blunders.push({ name: c.name, axis, value })
     }
   }
 

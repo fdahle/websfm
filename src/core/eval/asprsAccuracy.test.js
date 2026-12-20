@@ -70,6 +70,15 @@ describe('asprsAccuracy', () => {
     const withBlunder = [...alternating(30), { name: 'B', dx: 0, dy: 0, dz: 0.5, sx: 0.019, sy: 0.019, sz: 0.02 }]
     expect(asprsAccuracy(withBlunder).blunders).toEqual([{ name: 'B', axis: 'z', value: 0.5 }])
   })
+
+  it('finds a blunder among a few checkpoints, against the RMSE of the others', () => {
+    // Five checkpoints, one 10 cm off on 1 cm of noise: the RMSE with it in (4.5 cm) is
+    // never exceeded three times by it, the RMSE of the other four (1 cm) is.
+    const few = [0.01, -0.01, 0.01, -0.01, 0.1].map((dz, i) => ({ name: `C${i}`, dx: 0, dy: 0, dz }))
+    expect(asprsAccuracy(few).blunders).toEqual([{ name: 'C4', axis: 'z', value: 0.1 }])
+    // Plain noise has none.
+    expect(asprsAccuracy(few.slice(0, 4)).blunders).toEqual([])
+  })
 })
 
 describe('asprsStatement', () => {

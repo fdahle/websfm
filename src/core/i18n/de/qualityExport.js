@@ -141,7 +141,7 @@ export default {
     demMeanShift:
       'Mittlerer Fehler über 25 % des RMSE: eine Höhenverschiebung zwischen DEM und Checkpoints, die der ' +
       'Standard zuerst zu beseitigen verlangt.',
-    blunders: 'Über 3 × RMSE (grobe Fehler nach dem Standard): {list}.',
+    blunders: 'Über 3 × RMSE der übrigen Kontrollpunkte (grobe Fehler nach dem Standard): {list}.',
     off: '{n, plural, one {# Checkpoint} other {# Checkpoints}} außerhalb des DEM oder in einer Lücke, ausgelassen.',
   },
 

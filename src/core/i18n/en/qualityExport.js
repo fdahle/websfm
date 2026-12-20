@@ -143,7 +143,7 @@ export default {
     demMeanShift:
       'Mean error over 25 % of the RMSE: a vertical shift between the DEM and the checkpoints the ' +
       'standard asks to remove first.',
-    blunders: 'Over 3 × the RMSE (blunders by the standard): {list}.',
+    blunders: 'Over 3 × the RMSE of the other checkpoints (blunders by the standard): {list}.',
     off: '{n, plural, one {# checkpoint} other {# checkpoints}} outside the DEM or on a gap, left out.',
   },
 

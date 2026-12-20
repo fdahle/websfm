@@ -22,4 +22,6 @@ using their declared accuracies as the survey error. The first set describes the
 block. When there is a DEM, a second set tests the DEM itself at the same checkpoints,
 its height there against the surveyed one: the standard's **non-vegetated vertical
 accuracy (NVA)**, which assumes checkpoints on open ground. The orthophoto's horizontal
-accuracy is not tested yet.
+accuracy is not tested yet. Without a target RMSE from the project, a residual is named as a blunder when it is
+over three times the RMSE of the other checkpoints, so one far-off point stands out even
+among a few.

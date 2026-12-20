@@ -2645,7 +2645,9 @@ nothing, to show the user *where* a reconstruction is weak.
   checkpoint's declared 1σ (RMSE_X₂ = √(mean σx²), likewise Y, Z; RMSE_H₂ = √(RMSE_X₂² +
   RMSE_Y₂²)). The standard's "tested to meet … accuracy class" sentence is written only with
   ≥ 30 checkpoints and their declared accuracy; the screens for a mean error over 25 % and a
-  residual over 3 × the RMSE use the measured RMSE, as no target is known. The residuals test
+  residual over 3 × the RMSE use the measured RMSE, as no target is known; the blunder screen
+  that of the other checkpoints (leave one out), since one residual among n ≤ 9 can never
+  exceed three times an RMSE it is part of. The residuals test
   the photogrammetric adjustment, not a product: a DEM or orthophoto adds its own error.
 
 ## 12. Known limitations
