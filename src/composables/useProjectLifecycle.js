@@ -1,6 +1,6 @@
 import { prefGet, prefSet, prefRemove } from '../utils/localPrefs.js'
 import { msg } from '../core/i18n/msg.js'
-import { flushPersistence, pendingPersistence, retryPersistence } from '../utils/persistence.js'
+import { flushPersistence, pendingPersistence, retryPersistence, discardProjectFailures } from '../utils/persistence.js'
 import * as opfs from '../utils/opfs.js'
 import { computed, nextTick, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -96,6 +96,20 @@ export function useProjectLifecycle({
   const { clearSensors, restoreSensors } = sensorsStore
 
   const logStore = useLogStore()
+
+  // The project left behind takes its failed saves with it: the user went on without
+  // them (flushBeforeLeaving), and the next project's "Unsaved changes" card and Retry
+  // are about its own.
+  watch(currentProjectId, (id, left) => {
+    if (!left || left === id) return
+    const n = discardProjectFailures(left)
+    if (n)
+      log(
+        `${n.toLocaleString('en')} unsaved ${n === 1 ? 'change' : 'changes'} of the project left behind ${n === 1 ? 'was' : 'were'} let go`,
+        'warn',
+        'Project',
+      )
+  })
 
   // Runs before currentProjectId moves, so every queued write — console lines
   // included — still lands in the project that produced it.
@@ -255,8 +269,6 @@ export function useProjectLifecycle({
       folderPrompt.value = { id, action: plan.action, error: '' }
       return false
     }
-    // A move during a run whose tab closed before the run ended left its browser copy.
-    await dropBrowserCopy(id).catch(() => {})
     let projectData
     try {
       projectData = await switchProject(id)
@@ -275,6 +287,9 @@ export function useProjectLifecycle({
       })
       return false
     }
+    // A move during a run whose tab closed before the run ended left its browser copy.
+    // Only now, with this tab holding the project's lease, can no other tab be using it.
+    await dropBrowserCopy(id).catch(() => {})
     // endSwitch runs inside once the old project is cleared; the finally covers a
     // failure before that, so saving is never left held.
     try {

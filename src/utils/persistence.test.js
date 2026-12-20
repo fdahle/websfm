@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import {
   discardAllPersistenceFailures,
+  discardProjectFailures,
   flushPersistence,
   persistenceFailures,
   retryPersistence,
@@ -77,4 +78,17 @@ it('a write begun while the question is open fails without waiting on it', async
   release(false)
   await expect(first).rejects.toThrow('Storage is full')
   expect(handler).toHaveBeenCalledTimes(1)
+})
+
+it("a project left behind takes its failed saves with it; another project's and the index's stay", async () => {
+  const fail = async () => {
+    throw new Error('disk gone')
+  }
+  for (const key of ['saveGcps:p1', 'sensors:p1', 'appendLog:p10', 'sensors:p2', 'project-index'])
+    await trackPersistence(key, fail).catch(() => {})
+  expect(discardProjectFailures('p1')).toBe(2)
+  // p10 is not p1, though it starts so.
+  expect(persistenceFailures.value.map((f) => f.key)).toEqual(['appendLog:p10', 'sensors:p2', 'project-index'])
+  expect(discardProjectFailures('p1')).toBe(0)
+  await expect(flushPersistence()).rejects.toThrow(/Unsaved changes/)
 })

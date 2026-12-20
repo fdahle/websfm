@@ -78,6 +78,30 @@ export function discardAllPersistenceFailures() {
   clearStorageFullDecline()
 }
 
+/**
+ * Forget the failed saves of a project that is no longer open (its id ends the key,
+ * `<what>:<projectId>`); → how many. Leaving it, the user chose to go on without them
+ * ("Unsaved changes"), and they can no longer be written: a retry of a document's save
+ * would find another project open and write nothing, yet count as saved. Saves that are
+ * no project's ('project-index') stay.
+ */
+export function discardProjectFailures(projectId) {
+  const id = String(projectId)
+  let n = 0
+  for (const key of [...failures.keys()]) {
+    const at = key.lastIndexOf(':')
+    if (at >= 0 && key.slice(at + 1) === id) {
+      failures.delete(key)
+      n++
+    }
+  }
+  if (n) {
+    persistenceFailures.value = [...failures.values()]
+    if (!failures.size) clearStorageFullDecline()
+  }
+  return n
+}
+
 export async function retryPersistence() {
   for (const { key, retry } of [...failures.values()]) {
     if (failures.has(key)) await trackPersistence(key, retry).catch(() => {})
