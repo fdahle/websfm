@@ -1,7 +1,7 @@
 {
   "name": "websfm",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Structure-from-Motion and photogrammetry, entirely in the browser",
   "license": "MIT",
   "repository": {
