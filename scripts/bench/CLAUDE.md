@@ -67,3 +67,7 @@ reaching the GPU*). The traps below each cost a run before they were written dow
   disk on close (~500 ms a file on /data1's HDD, ~25 ms on the NVMe). run-bench puts a
   Firefox run's own profile in `~/.cache/websfm-bench` since 2026-12-17; Firefox runs from
   before that, and any config with a `profile` on /data1, carry the disk's time.
+- A kept `profile` keeps localStorage. Since 2026-12-20 run-bench clears the stored pool size
+  and memory budget when a config has no `workers` / `memBudgetGb`; before, one `workers: 1`
+  config held every later run on that profile to one worker (CG MC fusion 12-17 … 12-19).
+  Check a parallel run's log says how many workers it used.

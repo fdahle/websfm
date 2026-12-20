@@ -354,13 +354,18 @@ let heap = null // worker heap sampler (lib/worker-heap.mjs), started with the p
 try {
   const page = browser.pages()[0] ?? (await browser.newPage())
   // `workers: <n>`: the worker-pool size, as Settings ▸ Compute stores it (capped at the
-  // app's maximum); without it the app takes its automatic size.
-  if (cfg.workers > 0)
-    await page.addInitScript((n) => localStorage.setItem('websfm.compute.workerCount', String(n)), cfg.workers)
-  // `memBudgetGb: <n>`: the memory budget, as Settings ▸ Compute stores it; without it the
-  // app's default (depth-map quality is lowered to fit it).
-  if (cfg.memBudgetGb > 0)
-    await page.addInitScript((n) => localStorage.setItem('websfm.dense.memBudgetGb', String(n)), cfg.memBudgetGb)
+  // app's maximum); without it the app takes its automatic size. `memBudgetGb: <n>`: the
+  // memory budget, as Settings ▸ Compute stores it; without it the app's default
+  // (depth-map quality is lowered to fit it). Without the key the stored value is cleared:
+  // a kept `profile` keeps localStorage, and one run's `workers: 1` held every later run
+  // on that profile to one worker.
+  const stored = (key, n) =>
+    page.addInitScript(
+      ([k, v]) => (v > 0 ? localStorage.setItem(k, String(v)) : localStorage.removeItem(k)),
+      [key, n > 0 ? n : 0],
+    )
+  await stored('websfm.compute.workerCount', cfg.workers)
+  await stored('websfm.dense.memBudgetGb', cfg.memBudgetGb)
   // Worker heap per SfM segment: closed by the solver's `stage "…" took` and
   // `memory mark "…"` debug lines (sfm.js), reported with each recon stage.
   // (DevTools protocol: Chrome only; Firefox gets an empty one.)
