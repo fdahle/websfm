@@ -32,7 +32,10 @@ import {
   DEFAULT_BUDGET_BYTES,
   streamedRetainedMaps,
   depthMapsUnsavedFor,
+  depthRasterBytes,
+  peakLiveRasterBytes,
 } from '../../core/dense/memBudget.js'
+import { depthRunOrderFor } from '../../core/dense/depthOrder.js'
 import { pluralize } from '../../core/textFormat.js'
 import { DENSE_TUNING } from '../../core/tuning.js'
 import { joinCloudParts } from '../../core/dense/cloudParts.js'
@@ -92,7 +95,8 @@ export function makeDenseOps({ rasterize }) {
     // the pool (core/dense/depthSplit.js) gives each worker every image, so source views
     // are chosen among all cameras as in a single run, and its own share to compute.
     const { images, sparse, settings = {} } = input
-    const order = input.refs ?? images.map((_, i) => i)
+    // The maps to compute, in image order; reordered below to hold fewer rasters at once.
+    let order = input.refs ?? images.map((_, i) => i)
     // Every knob through the engine-boundary checks (core/dense/mvs.js depthMapSettings):
     // a blank / non-finite / out-of-range value takes its default.
     const {
@@ -188,7 +192,7 @@ export function makeDenseOps({ rasterize }) {
     // each map reads, which the pre-flight replays to charge those held at once.
     const {
       views: srcUuidsByImg,
-      uses: rasterUses,
+      uses: usesInOrder,
       index: sparseIndex, // image → the points it sees, once per run
     } = depthRunViews({ images, sparse, order, maxSources, minAngleDeg })
     // A fisheye's widened canvas (undistortRaster) at the photo's working scale, for every
@@ -198,6 +202,25 @@ export function makeDenseOps({ rasterize }) {
       const c = !im.fid && !hasDistortion(im.selfCal) ? fisheyeCanvas(im.K, im.dist, im.width, im.height) : null
       return c ? Math.round((px * (c.width * c.height)) / (im.width * im.height)) : px
     })
+    // The order the maps run in: along the view graph where that holds fewer rasters at
+    // once (core/dense/depthOrder.js). Each map is the same whenever it runs, and the maps
+    // are handed back in image order.
+    const { perm, uses: rasterUses } = depthRunOrderFor(images, usesInOrder)
+    const imageOrder = order
+    order = perm.map((k) => imageOrder[k])
+    if (perm.some((k, j) => k !== j)) {
+      const bytes = depthRasterBytes(
+        workPixels,
+        images.map((im) => !!im.grey),
+        images.map(depthRasterMasked),
+      )
+      emit('log', [
+        `Depth maps: run along the view graph, at most ${formatBytes(peakLiveRasterBytes(bytes, rasterUses))} ` +
+          `of photos held at once (${formatBytes(peakLiveRasterBytes(bytes, usesInOrder))} in image order)`,
+        'info',
+        'Dense',
+      ])
+    }
     // The finished maps that may wait unsaved on the page (a map's planes, 15 B/px).
     const unsavedLimit = depthMapsUnsavedFor(15 * Math.max(0, ...workPixels))
     const proj = projectDensePeakBytes({
@@ -478,6 +501,12 @@ export function makeDenseOps({ rasterize }) {
       }
       await postChain
       if (postError) throw postError
+    }
+    // Back in image order, as the maps were made before the run order: the filter and
+    // fusion (which keeps the first point per cell) see them as before.
+    if (maps.length > 1) {
+      const at = new Map(imageOrder.map((i, k) => [images[i].uuid, k]))
+      maps.sort((a, b) => at.get(a.uuid) - at.get(b.uuid))
     }
 
     emit('log', [

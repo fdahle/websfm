@@ -3,7 +3,7 @@ id: depth-map
 title: Depth Map
 aliases: depth maps, depthmap, depthmaps
 summary: A per-pixel array of scene depths for one image, produced by dense stereo before fusion into a point cloud.
-refs: cigolle2014
+refs: cigolle2014, cuthill1969, george1979
 ---
 A **depth map** is one image's worth of geometry: an array the same size as the
 photo, where each cell holds the distance from that camera to the surface seen
@@ -32,6 +32,11 @@ to the reference would agree with any depth); and finally fusion. That middle pa
 and vegetation, because both correlate well photometrically — a textured bush
 matches itself, and smooth sky matches at *any* depth — and give themselves away
 only by disagreeing between views.
+
+The maps are computed in an order that follows which photos see each other, not
+the order of the file names, so a photo is held in memory only while the maps of
+its neighbours are made, and a large block needs far less memory for the same
+maps.
 
 Fusion then merges the surviving pixels from every map into one dense
 [point cloud](help:point-cloud), collapsing the near-coincident copies of each

@@ -41,6 +41,7 @@ import {
 } from '../../workers/computeClient.js'
 import * as opfs from '../../utils/opfs.js'
 import { serializeDepthMap } from '../../core/dense/depthMapCodec.js'
+import { depthRunOrderFor } from '../../core/dense/depthOrder.js'
 import {
   DEFAULT_BUDGET_BYTES,
   formatBytes,
@@ -355,12 +356,16 @@ export function createDepthRun({
         // The views the worker will choose (the same rule, inputs and settings): the plan
         // charges the rasters held at once as the run goes, not every photo's.
         const { maxSources: viewsMax, minAngleDeg } = depthMapSettings(settings)
-        const { uses } = depthRunViews({
-          images: inputImages,
-          sparse,
-          maxSources: Math.min(16, viewsMax),
-          minAngleDeg,
-        })
+        // In the order the worker runs them (core/dense/depthOrder.js).
+        const { uses } = depthRunOrderFor(
+          inputImages,
+          depthRunViews({
+            images: inputImages,
+            sparse,
+            maxSources: Math.min(16, viewsMax),
+            minAngleDeg,
+          }).uses,
+        )
         const plan = (quality, cap, ram = ramBudget) =>
           planDepthRun({
             quality,
@@ -595,6 +600,14 @@ export function createDepthRun({
       let stageSummary = aSummary ?? journal?.summary ?? null
       if (run) {
         await run.settled()
+        // The maps arrive in the order they were run (along the view graph, and a split
+        // run's in finishing order). Keep the input order, so the second pass, the filter
+        // and fusion (which keeps the first point per cell) see them as one worker in
+        // image order would have written them, and the result depends on neither.
+        {
+          const at = new Map(inputImages.map((im, k) => [im.uuid, k]))
+          run.metas.sort((a, b) => at.get(a.uuid) - at.get(b.uuid))
+        }
         if (!reached('pass1')) {
           journal.summary = stageSummary
           journal.loopShare = loopShare
@@ -664,11 +677,6 @@ export function createDepthRun({
           )
           await setPhase('filter')
         }
-        // A split run's maps arrive in finishing order. Keep the input order, so the
-        // filter and fusion (which keeps the first point per cell) see the maps as one
-        // worker would have written them, and the result does not depend on the split.
-        const at = new Map(inputImages.map((im, k) => [im.uuid, k]))
-        run.metas.sort((a, b) => at.get(a.uuid) - at.get(b.uuid))
         if (settings.geomConsistency !== false && run.metas.length) {
           if (!reached('filter')) {
             // The depth workers hold their last rasters until a collection that may not

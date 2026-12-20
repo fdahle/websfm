@@ -153,6 +153,17 @@ const GREY_RASTER_BYTES_PER_PX = 2
 const GREY_DECODE_BYTES_PER_PX = 4
 
 /**
+ * Each image's raster in the depth loop's cache (createRasterCache), from its working
+ * `pixels`: 5 B/px colour (+1 with a mask, `masked[i]`), 2 B/px grey (`grey[i]`).
+ */
+export function depthRasterBytes(pixels, grey = null, masked = null) {
+  return pixels.map(
+    (p, i) =>
+      (grey?.[i] ? GREY_RASTER_BYTES_PER_PX : COLOUR_RASTER_BYTES_PER_PX + (masked?.[i] ? MASK_BYTES_PER_PX : 0)) * p,
+  )
+}
+
+/**
  * The most bytes of rasters the depth loop holds at once (createRasterCache): a raster is
  * prepared when the map before its first use starts (the loop prefetches the next map's
  * images while one matches), and released when its last map is finished, which runs
@@ -260,10 +271,7 @@ export function projectDensePeakBytes({
   // `count` maps of the largest size, or all of them when every map is held.
   const some = (count) => (count >= px.length ? sum : count * largest)
   const store = 15 * some(retainedMaps) // depth 4 + cost 4 + rgb 3 + normals 4 (octahedral)
-  const rasterBytes = px.map(
-    (p, i) =>
-      (grey?.[i] ? GREY_RASTER_BYTES_PER_PX : COLOUR_RASTER_BYTES_PER_PX + (masked?.[i] ? MASK_BYTES_PER_PX : 0)) * p,
-  )
+  const rasterBytes = depthRasterBytes(px, grey, masked)
   let raster = rasterUses ? peakLiveRasterBytes(rasterBytes, rasterUses) : rasterBytes.reduce((a, b) => a + b, 0)
   let greyMax = 0
   for (let i = 0; i < px.length; i++) if (grey?.[i]) greyMax = Math.max(greyMax, px[i])

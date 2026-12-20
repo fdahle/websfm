@@ -1840,10 +1840,21 @@ into the source views. Optional `filterDepthMap` (median and speckle cleanup).
   map after its last, which is finished behind the loop (`depthRasters.js`
   `createRasterCache`). The plan (`planDepthRun`, the worker's pre-flight) replays that
   order with each map's source views (`depthRunViews`, the selection the run makes) and
-  charges the most held at once, not every photo of the run: on a block of many strips that
-  is about two strips of photos, whatever the block's length.
+  charges the most held at once, not every photo of the run.
   `depthRasters.liveset.test.js` drives the cache as the loop does and holds the replay to
   its ledger.
+- **Run order** (`core/dense/depthOrder.js` `depthRunOrder`): which photos are held at once
+  depends on the order the maps run in. In file order a flight strip's photos wait for the
+  next strip's maps, which read them as sources, and on a block whose sources reach far
+  across the strips most of the block is held. The run tries file order, a Cuthill–McKee
+  order over the graph "shares a raster" (breadth first from a pseudo-peripheral map,
+  neighbours by rising degree; Cuthill and McKee 1969, George and Liu 1979) and a greedy
+  order that next takes the map bringing the fewest new bytes net of those it releases, and
+  runs the one the replay above charges least, file order on a tie. The order is found once
+  from the photos' native sizes (`depthRunOrderFor`), so the page's plan and the worker
+  replay the same one. A map does not depend on when it runs (its random streams are
+  seeded from the photo), and the maps go to the filter and fusion in image order, so the
+  order changes the memory and nothing the run makes.
 - **Normals** of a finished map are kept octahedral (`core/dense/octNormals.js`; Cigolle et
   al. 2014): two Int16 per pixel instead of three Float32, within 0.01° of the kernel's
   unit normal, so a map's planes are 15 B/px instead of 23 and a tiled map's largest plane
@@ -2688,11 +2699,13 @@ Report's *Methods and references*). A unit test keeps this section in step with 
 - Cigolle, Z. H., Donow, S., Evangelakos, D., Mara, M., McGuire, M. & Meyer, Q. (2014). A survey of efficient representations for independent unit vectors. Journal of Computer Graphics Techniques 3(2), 1–30. https://jcgt.org/published/0003/02/01/
 - Chen, Y. & Medioni, G. (1992). Object modelling by registration of multiple range images. Image and Vision Computing 10(3), 145–155. https://doi.org/10.1016/0262-8856(92)90066-C
 - Chum, O. & Matas, J. (2005). Matching with PROSAC – progressive sample consensus. IEEE Conference on Computer Vision and Pattern Recognition (CVPR). https://doi.org/10.1109/CVPR.2005.221
+- Cuthill, E. & McKee, J. (1969). Reducing the bandwidth of sparse symmetric matrices. Proceedings of the 24th National Conference of the ACM, 157–172. https://doi.org/10.1145/800195.805928
 - DeTone, D., Malisiewicz, T. & Rabinovich, A. (2018). SuperPoint: self-supervised interest point detection and description. CVPR Workshops. https://doi.org/10.1109/CVPRW.2018.00060
 - Edlén, B. (1966). The refractive index of air. Metrologia 2(2), 71–80. https://doi.org/10.1088/0026-1394/2/2/002
 - Fischler, M. A. & Bolles, R. C. (1981). Random sample consensus: a paradigm for model fitting with applications to image analysis and automated cartography. Communications of the ACM 24(6), 381–395. https://doi.org/10.1145/358669.358692
 - Förstner, W. (1979). Ein Verfahren zur Schätzung von Varianz- und Kovarianzkomponenten. Allgemeine Vermessungs-Nachrichten 86, 446–453.
 - Galliani, S., Lasinger, K. & Schindler, K. (2015). Massively parallel multiview stereopsis by surface normal diffusion. IEEE International Conference on Computer Vision (ICCV). https://doi.org/10.1109/ICCV.2015.106
+- George, A. & Liu, J. W. H. (1979). An implementation of a pseudoperipheral node finder. ACM Transactions on Mathematical Software 5(3), 284–295. https://doi.org/10.1145/355841.355845
 - Graves, A., Fernández, S., Gomez, F. & Schmidhuber, J. (2006). Connectionist temporal classification: labelling unsegmented sequence data with recurrent neural networks. International Conference on Machine Learning (ICML), 369–376. https://doi.org/10.1145/1143844.1143891
 - Garland, M. & Heckbert, P. S. (1997). Surface simplification using quadric error metrics. SIGGRAPH 97, 209–216. https://doi.org/10.1145/258734.258849
 - Garrido-Jurado, S., Muñoz-Salinas, R., Madrid-Cuevas, F. J. & Marín-Jiménez, M. J. (2014). Automatic generation and detection of highly reliable fiducial markers under occlusion. Pattern Recognition 47(6), 2280–2292. https://doi.org/10.1016/j.patcog.2014.01.005

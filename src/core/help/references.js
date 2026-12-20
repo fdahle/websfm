@@ -336,6 +336,20 @@ export const REFERENCES = {
     venue: 'Journal of Computer Graphics Techniques 3(2), 1–30',
     url: 'https://jcgt.org/published/0003/02/01/',
   },
+  cuthill1969: {
+    authors: ['E. Cuthill', 'J. McKee'],
+    year: 1969,
+    title: 'Reducing the bandwidth of sparse symmetric matrices',
+    venue: 'Proceedings of the 24th National Conference of the ACM, 157–172',
+    doi: '10.1145/800195.805928',
+  },
+  george1979: {
+    authors: ['Alan George', 'Joseph W. H. Liu'],
+    year: 1979,
+    title: 'An implementation of a pseudoperipheral node finder',
+    venue: 'ACM Transactions on Mathematical Software 5(3), 284–295',
+    doi: '10.1145/355841.355845',
+  },
   rusu2008: {
     authors: ['Radu Bogdan Rusu', 'Zoltan Csaba Marton', 'Nico Blodow', 'Mihai Dolha', 'Michael Beetz'],
     year: 2008,
