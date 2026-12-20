@@ -59,8 +59,8 @@ from too few iterations.
 **Auto** works per camera group: one with lens distortion entered keeps it, the
 others solve focal length and distortion as their photos allow. **None**
 solves nothing; terms ticked **Fixed** in Sensors are always held. **Full frame** also
-solves decentring and the frame's b1, b2 ([lens distortion](help:lens-distortion)), for
-film scans and calibration blocks. A weak network, or a block with no control, can bend
+solves decentring and the frame's b1, b2 ([lens distortion](help:lens-distortion)); it
+needs a strong calibration block, and a film scan's fiducials already take them out. A weak network, or a block with no control, can bend
 into a dome under Auto: add control, or choose None, if checkpoint errors grow towards the
 edges. RTK positions over nadir photos
 at one height leave the focal loose

@@ -32,6 +32,8 @@ Two more terms describe the image frame rather than the lens, as Metashape write
 **b1**, the *affinity* (the x axis scaled differently from y), and **b2**, the
 *non-orthogonality* (the axes not quite at right angles), both in pixels, applied after
 the lens: $u = (f + b_1)\,x_d + b_2\,y_d + c_x$. A digital sensor has them close to
-zero; a film scan, through its scanner, can have small ones. A sensor may carry them, and
-self-calibration solves them only when Self-calibration is set to the full frame. A
+zero, and on a film scan the [fiducials](help:fiducial-marks) already take them out: each
+scan is fitted to them with its own affine transform, which absorbs the scanner's scale and
+shear. They matter for a calibration made elsewhere, such as Metashape's, which a sensor
+keeps; self-calibration solves them only when Self-calibration is set to the full frame. A
 fisheye lens has none.

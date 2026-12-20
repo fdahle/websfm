@@ -70,8 +70,8 @@ export default {
       'same as k1,k2,k3.',
     fcxcyk123pb:
       'Solve focal, principal point, k1–k3, the decentring p1, p2 and the frame terms b1 (affinity) and b2 ' +
-      '(non-orthogonality), as Metashape’s full calibration does. For film scans and calibration-grade blocks; ' +
-      'b1, b2 are near zero on a digital camera.',
+      '(non-orthogonality), as Metashape’s full calibration does. Needs a strong calibration block; a film scan’s ' +
+      'fiducials already take its affinity out. Check the result against checkpoints.',
   },
   rollingShutter: 'Rolling shutter',
   rollingShutterOption: { off: 'Off', on: 'Estimate the readout time' },

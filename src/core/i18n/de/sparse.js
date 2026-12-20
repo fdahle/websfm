@@ -71,8 +71,8 @@ export default {
       'Objektiv wie k1,k2,k3.',
     fcxcyk123pb:
       'Brennweite, Hauptpunkt, k1–k3, die Dezentrierung p1, p2 und die Bildterme b1 (Affinität) und b2 ' +
-      '(Nichtorthogonalität) bestimmen, wie Metashapes volle Kalibrierung. Für Filmscans und Kalibrierblöcke; ' +
-      'bei einer Digitalkamera sind b1, b2 nahe null.',
+      '(Nichtorthogonalität) bestimmen, wie Metashapes volle Kalibrierung. Braucht einen starken Kalibrierblock; ' +
+      'bei einem Filmscan nehmen die Rahmenmarken die Affinität schon heraus. Das Ergebnis an Checkpoints prüfen.',
   },
   rollingShutter: 'Rolling Shutter',
   rollingShutterOption: { off: 'Aus', on: 'Auslesezeit schätzen' },
