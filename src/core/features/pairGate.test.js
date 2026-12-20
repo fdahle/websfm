@@ -30,6 +30,19 @@ describe('evaluatePairAcceptance', () => {
     expect(v.weak).toBe(false)
   })
 
+  it('reads a homography that was not fitted as unknown, not as "not planar"', () => {
+    // Below the accept floor, so verify skipped its homography (null).
+    const v = evaluatePairAcceptance({
+      result: result(SETTINGS.minMatches - 1, null),
+      rawCount: 30,
+      spread: goodSpread(SETTINGS.minMatches - 1),
+      settings: SETTINGS,
+    })
+    expect(v.hInlierCount).toBeNull()
+    expect(v.hfRatio).toBeNull()
+    expect(v.degenerate).toBe(false)
+  })
+
   it('accepts via the absolute-inlier override below the ratio floor', () => {
     // 35/200 = 0.175 ratio (< 0.25) but ≥ overrideInliers (30).
     const v = evaluatePairAcceptance({

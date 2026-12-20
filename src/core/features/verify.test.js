@@ -69,13 +69,13 @@ describe('verifyMatches (F + H-vs-F degeneracy)', () => {
     const base = await verifyMatches(K(kpsA), K(kpsB), matches, { ransacThreshPx: 2.0, maxIters: 2000 })
     expect(base.hInlierCount).toBeGreaterThan(0)
 
-    // Floor above this pair's F-inlier count ⇒ H skipped ⇒ reported 0, F untouched.
+    // Floor above this pair's F-inlier count ⇒ H skipped ⇒ unknown (null), F untouched.
     const skipped = await verifyMatches(K(kpsA), K(kpsB), matches, {
       ransacThreshPx: 2.0,
       maxIters: 2000,
       hSkipBelow: base.inlierCount + 1,
     })
-    expect(skipped.hInlierCount).toBe(0)
+    expect(skipped.hInlierCount).toBeNull()
     expect(skipped.inlierCount).toBe(base.inlierCount)
   })
 

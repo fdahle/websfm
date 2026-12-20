@@ -22,7 +22,7 @@ function ensureWasm() {
  * @param {Keypoints} kpsB - typed keypoints of image B
  * @param {Array<{ia,ib}>} matches - putative match pairs (indices into kpsA/kpsB)
  * @param {object} options
- * @returns {Promise<{ F: number[][], inlierMask: Float32Array, inlierCount: number, hInlierCount: number } | null>}
+ * @returns {Promise<{ F: number[][], inlierMask: Float32Array, inlierCount: number, hInlierCount: number | null } | null>}
  */
 export async function verifyMatches(kpsA, kpsB, matches, options = {}) {
   const { ptsA, ptsB } = packMatchedPoints(kpsA, kpsB, matches)
@@ -105,9 +105,11 @@ export async function verifyPointPairs(ptsA, ptsB, options = {}) {
     [raw[3], raw[4], raw[5]],
     [raw[6], raw[7], raw[8]],
   ]
-  const hInlierCount = raw[9]
   const inlierMask = raw.slice(10)
   const inlierCount = inlierMask.reduce((s, v) => s + (v > 0.5 ? 1 : 0), 0)
+  // Below `hSkipBelow` the homography was not fitted: its count is unknown (null), not
+  // zero, which would read as "clearly not planar".
+  const hInlierCount = inlierCount < hSkipBelow ? null : raw[9]
 
   return { F, inlierMask, inlierCount, hInlierCount }
 }

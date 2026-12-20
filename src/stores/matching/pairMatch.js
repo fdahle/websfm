@@ -565,7 +565,7 @@ export function createPairMatcher({
           `Match ${imgA.name} ↔ ${imgB.name} — ${raw.length} putatives → ` +
             `${result?.inlierCount ?? 0} inliers (ratio ${ratio.toFixed(2)}, gate ${settings.minInlierRatio}` +
             `${overrode ? `, ratio-override on ${result.inlierCount}≥${settings.overrideInliers} inliers` : ''}), ` +
-            `H/F ${hfRatio.toFixed(2)}${entry.degenerate ? ' (degenerate — planar/pure-rotation, poor seed)' : ''}, ` +
+            `H/F ${hfRatio == null ? 'not fitted' : hfRatio.toFixed(2)}${entry.degenerate ? ' (degenerate — planar/pure-rotation, poor seed)' : ''}, ` +
             `${spread ? `spread ${spread.uniqueA}/${spread.uniqueB} unique, ${spread.extentA.toFixed(0)}/${spread.extentB.toFixed(0)}px` : 'spread n/a'}` +
             `${verdict.spreadDegenerate ? ' (positional collapse: rejected)' : ''}` +
             `${verdict.weak ? ' (WEAK — PnP bridge only)' : ''}, ` +

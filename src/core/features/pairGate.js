@@ -47,9 +47,11 @@ export function evaluatePairAcceptance({ result, rawCount, spread, settings, con
   // H-vs-F degeneracy: when a homography captures nearly as many inliers as the
   // fundamental matrix, the scene is planar / the motion a pure rotation — such pairs
   // still bridge the graph but make poor SfM seeds. A quality label, not a rejection.
-  const hInlierCount = result?.hInlierCount ?? 0
-  const hfRatio = result && inlierCount > 0 ? hInlierCount / inlierCount : 0
-  const degenerate = result != null && hfRatio >= hfDegenerateRatio
+  // Not fitted (verify.js hSkipBelow: below the accept floor) → unknown: no ratio, and
+  // not labelled degenerate.
+  const hInlierCount = result ? (result.hInlierCount ?? null) : 0
+  const hfRatio = !result ? 0 : hInlierCount == null ? null : inlierCount > 0 ? hInlierCount / inlierCount : 0
+  const degenerate = hfRatio != null && result != null && hfRatio >= hfDegenerateRatio
 
   // Positional-degeneracy reject (core/features/verify.js inlierSpread): enough inliers,
   // clears every count/ratio/H-F gate, yet the inlier positions collapse in one image —
