@@ -142,6 +142,9 @@ export async function finishDepthMap(
     K: ref.K,
     R: img.R,
     t: img.t,
+    // The views it was matched against: a map stays valid only while they are as they were
+    // (core/dense/depthReuse.js).
+    sources: [...srcUuids],
     // Per-pixel converged plane normals (camera-frame, unit, nz<0). Kept
     // alongside depth for fusion → Poisson meshing. Holes are defined by
     // depth<=0 everywhere downstream, so stale normals under a zeroed depth are

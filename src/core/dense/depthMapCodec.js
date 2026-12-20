@@ -106,6 +106,7 @@ export function serializeDepthMap(m) {
       K: { fx: m.K.fx, fy: m.K.fy, cx: m.K.cx, cy: m.K.cy },
       R: m.R.map((row) => [...row]),
       t: [...m.t],
+      ...(m.sources ? { sources: [...m.sources] } : {}),
       hasNormals: !!m.normals,
       ...(m.normals && isOct(m.normals) ? { normalsOct: true } : {}),
       validPx: cov.validPx,

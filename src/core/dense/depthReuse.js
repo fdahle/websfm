@@ -5,9 +5,11 @@
 // camera solution (the index's stamp, which Add to the model ▸ Fixed keeps), the same
 // settings that shape a map, and this map's camera exactly as the run handed it to the
 // worker (pose, K, lens and film frame: `depthCameraKey`; the map's own meta holds the K
-// of its working resolution, so it cannot say). A map whose camera moved, or that has
-// none now, is computed again; so are the maps of images the last run did not have. The
-// kept maps are filtered again with the new ones.
+// of its working resolution, so it cannot say), and so are the cameras and masks of the
+// views it was matched against (its meta's `sources`). A map whose camera or a source
+// moved, or that has none now, is computed again; so are the maps of images the last run
+// did not have. A map saved without its sources is kept only when no camera changed at
+// all. The kept maps are filtered again with the new ones.
 import { journalKey } from '../runJournal.js'
 import { resolveDepthMethod, qualityToMaxDim } from './depthMap.js'
 import { isDepthIndexStale } from './depthMapCodec.js'
@@ -70,5 +72,7 @@ export const depthCameraKey = (c) =>
 export function reusableDepthMaps({ index, cloud, key, cameraKeys }) {
   if (!index?.maps?.length || !cloud || isDepthIndexStale(index, cloud) || index.mapsKey !== key) return []
   const was = index.cameraKeys ?? {}
-  return index.maps.filter((m) => cameraKeys[m.uuid] != null && was[m.uuid] === cameraKeys[m.uuid])
+  const same = (u) => cameraKeys[u] != null && was[u] === cameraKeys[u]
+  const allSame = Object.keys(cameraKeys).every(same)
+  return index.maps.filter((m) => same(m.uuid) && (m.sources ? m.sources.every(same) : allSame))
 }

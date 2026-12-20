@@ -10,7 +10,7 @@ const cam = (x) => ({
   t: [x, 0, 0],
   K: { fx: 1000, fy: 1000, cx: 500, cy: 400 },
 })
-const meta = (uuid) => ({ uuid, width: 100, height: 80 })
+const meta = (uuid, sources) => ({ uuid, width: 100, height: 80, ...(sources ? { sources } : {}) })
 
 describe('depthMapsKey of depthRunShape', () => {
   const key = (s, o) => depthMapsKey(depthRunShape(s, { nativeLong: 4000, ...o }))
@@ -50,12 +50,25 @@ describe('reusableDepthMaps', () => {
     sparseCloudId: 's',
     sparseCreatedAt: 5,
     mapsKey: key,
-    cameraKeys: keys({ a: cam(0), b: cam(1.5), gone: cam(3) }),
-    maps: [meta('a'), meta('b'), meta('gone')],
+    cameraKeys: keys({ a: cam(0), b: cam(1.5), c: cam(2), gone: cam(3) }),
+    maps: [meta('a', ['c']), meta('b', ['a']), meta('gone', ['a'])],
   }
   const now = keys({ a: cam(0), b: cam(1), c: cam(2) })
   it('keeps a map whose camera is unchanged, not one that moved or left', () => {
     expect(reusableDepthMaps({ index, cloud, key, cameraKeys: now }).map((m) => m.uuid)).toEqual(['a'])
+  })
+  it('computes a map again when a view it was matched against moved or left', () => {
+    // c's mask changed: a was matched against c, so a is computed again.
+    const masked = keys({ a: cam(0), b: cam(1), c: { ...cam(2), maskKey: 99 } })
+    expect(reusableDepthMaps({ index, cloud, key, cameraKeys: masked })).toEqual([])
+    // c is no longer in the run: neither is a's source.
+    expect(reusableDepthMaps({ index, cloud, key, cameraKeys: keys({ a: cam(0), b: cam(1) }) })).toEqual([])
+  })
+  it('keeps a map saved without its sources only when no camera changed', () => {
+    const old = { ...index, maps: [meta('a'), meta('c')] }
+    expect(reusableDepthMaps({ index: old, cloud, key, cameraKeys: now })).toEqual([])
+    const same = keys({ a: cam(0), b: cam(1.5), c: cam(2) })
+    expect(reusableDepthMaps({ index: old, cloud, key, cameraKeys: same }).map((m) => m.uuid)).toEqual(['a', 'c'])
   })
   it('sees a lens or mask change as a moved camera', () => {
     const lens = keys({ a: { ...cam(0), selfCal: { k1: 0.01 } } })

@@ -380,7 +380,8 @@ test('a detection run killed partway continues where it stopped', async ({ brows
 
 // Keep valid depth maps (core/dense/depthReuse.js): a second run with the same settings
 // keeps every map and computes nothing; after one camera moves (the model's stamp kept,
-// as Add to the model ▸ Fixed keeps it), only that camera's map is computed.
+// as Add to the model ▸ Fixed keeps it), that camera's map and the maps matched against
+// it (their recorded sources) are computed, and only they.
 test('a depth run keeps the maps whose camera and settings did not change', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'reads OPFS through the Chromium layout helper')
   test.setTimeout(300_000)
@@ -429,19 +430,31 @@ test('a depth run keeps the maps whose camera and settings did not change', asyn
   await expect(dialog.getByText(/All 5 saved depth maps are kept/)).toBeVisible()
   await dialog.getByRole('button', { name: 'Cancel' }).click()
 
-  // One camera moves by a hair; the stamp stays, as after a Fixed extension.
-  const moved = await page.evaluate(async () => {
+  // One camera moves by a hair; the stamp stays, as after a Fixed extension. The one
+  // fewest maps were matched against, so that some maps can be kept.
+  const sources = await page.evaluate(async (id) => {
+    const opfs = await import('/src/utils/opfs.js')
+    return Object.fromEntries(((await opfs.loadDepthIndex(id))?.maps ?? []).map((m) => [m.uuid, m.sources]))
+  }, id)
+  for (const list of Object.values(sources)) expect(list?.length).toBeGreaterThan(0)
+  const uses = (u) => Object.values(sources).filter((list) => list.includes(u)).length
+  const moved = Object.keys(sources).sort((a, b) => uses(a) - uses(b))[0]
+  await page.evaluate(async (uuid) => {
     const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
     const cloud = useReconstructionStore().mainSparseCloud
-    const [uuid, cam] = [...cloud.cameras][0]
+    const cam = cloud.cameras.get(uuid)
     cloud.cameras.set(uuid, { ...cam, t: [cam.t[0] + 1e-6, cam.t[1], cam.t[2]] })
-    return uuid
-  })
+  }, moved)
+  const kept = Object.keys(sources).filter((u) => u !== moved && !sources[u].includes(moved))
   await run()
-  expect(await lastDense()).toMatch(/^4 depth maps of 5 kept .*computing 1 map/)
+  if (kept.length)
+    expect(await lastDense()).toMatch(
+      new RegExp(`^${kept.length} depth maps? of 5 kept .*computing ${5 - kept.length} map`),
+    )
+  else expect(await lastDense()).toMatch(/^All 5 depth maps kept/) // the second run's line: none kept now
   const third = await savedMaps(page, id)
   expect(Object.keys(third).sort()).toEqual(Object.keys(first).sort())
-  expect(third[moved]).toBeTruthy()
+  for (const u of kept) expect(third[u]).toEqual(first[u])
   expect(errors).toEqual([])
 })
 
