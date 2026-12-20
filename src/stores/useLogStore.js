@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { useLog } from '../composables/useLog.js'
 import * as opfs from '../utils/opfs.js'
 import { registerProjectStore } from './projectStores.js'
+import { quietTimer } from '../utils/quietTimer.js'
 import { useProjectsStore } from './useProjectsStore.js'
 
 // Project-scoped persistence for the dev console.
@@ -23,23 +24,26 @@ export const useLogStore = registerProjectStore(
     const isPersisting = () => projects.isPersisting
 
     // Debounced, single-flight appender. Logging bursts (hundreds of lines during
-    // a pipeline), so coalesce into batched appends ~0.8s after activity. Appends
-    // must serialise — each reads the file size to seek to the end — so keep ≤1 in
-    // flight with a trailing re-run, like the document saver (utils/documentSaver.js), but appending.
-    let timer = null
+    // a pipeline), so coalesce into batched appends ~0.8s after activity, but at most
+    // 5 s after a burst's first line: a stage that logs a line per pair for minutes is
+    // never quiet, and a tab that crashes then would lose the whole stage's record.
+    // Appends must serialise — each reads the file size to seek to the end — so keep ≤1
+    // in flight with a trailing re-run, like the document saver (utils/documentSaver.js),
+    // but appending.
+    const timer = quietTimer(() => flush(), { quietMs: 800, maxWaitMs: 5000 })
     let inFlight = false
     let again = false
-    function cancelTimer() {
-      if (timer) {
-        clearTimeout(timer)
-        timer = null
-      }
-    }
+    const cancelTimer = () => timer.cancel()
     function schedule() {
       if (!isPersisting()) return
-      cancelTimer()
-      timer = setTimeout(flush, 800)
+      timer.poke()
     }
+    // A tab put in the background may be closed or discarded without another chance:
+    // write what is queued now.
+    if (typeof document !== 'undefined')
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden' && timer.pending()) flush()
+      })
     async function flush() {
       cancelTimer()
       if (inFlight) {
