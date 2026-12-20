@@ -5,6 +5,9 @@ Notable changes to WebSfM. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Depth maps build in Safari again.** Build Depth Maps no longer stops in Safari with "Depth maps failed: Not enough arguments" when it saves the second pass; other files the app renames are handled the same way there.
+
 ## [1.1.0] — 2026-12-14
 
 ### Added

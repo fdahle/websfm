@@ -2,7 +2,7 @@
 import { trackPersistence, persistenceLock, ignoreMissing } from '../persistence.js'
 import { writeBinaryDocument, readBinaryDocument } from '../binaryDocument.js'
 import { mapConcurrent } from '../concurrency.js'
-import { getProjectDir, getRoot, getSubDir, readBin, removeFileIn, writeBin, writeJson } from './base.js'
+import { getProjectDir, getRoot, getSubDir, moveFile, readBin, removeFileIn, writeBin, writeJson } from './base.js'
 import { RECONSTRUCTION_DIR, RECONSTRUCTION_DOCUMENT } from '../../core/projectLayout.js'
 
 // reconstruction/ in the project folder (core/projectLayout.js). Before format version 3
@@ -158,9 +158,7 @@ export async function loadReconstruction(projectId) {
     if (dir && atTop.size) {
       for (const name of [...atTop]) {
         try {
-          const handle = await root.getFileHandle(name)
-          if (typeof handle.move !== 'function') break
-          await handle.move(dir)
+          await moveFile(root, name, dir, name, { copy: false })
           atTop.delete(name)
         } catch {
           break // left at the top; the next save rewrites it
