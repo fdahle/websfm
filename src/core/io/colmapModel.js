@@ -10,8 +10,10 @@
 //   • websfm's model is pinhole (the lens removed from its observations), so we
 //     export the **PINHOLE** model (`fx fy cx cy`) with undistorted observations. On
 //     import, each camera's lens (SIMPLE_RADIAL / RADIAL / OPENCV / FULL_OPENCV /
-//     OPENCV_FISHEYE) is read (lensFromCamera), the observations are undistorted with
-//     it, and the imported cloud records it as its calibration.
+//     OPENCV_FISHEYE / SIMPLE_RADIAL_FISHEYE / RADIAL_FISHEYE) is read
+//     (lensFromCamera), the observations are undistorted with it, and the imported
+//     cloud records it as its calibration. Every other COLMAP model is read as
+//     pinhole, with a warning when its lens bends anything.
 //
 // The intermediate "ColmapModel" mirrors the on-disk shape exactly so
 // serialize→parse is a clean round-trip:
@@ -97,6 +99,16 @@ const CAMERA_MODELS = {
   OPENCV: { params: ['fx', 'fy', 'cx', 'cy', 'k1', 'k2', 'p1', 'p2'] },
   FULL_OPENCV: { params: ['fx', 'fy', 'cx', 'cy', 'k1', 'k2', 'p1', 'p2', 'k3', 'k4', 'k5', 'k6'] },
   OPENCV_FISHEYE: { params: ['fx', 'fy', 'cx', 'cy', 'k1', 'k2', 'k3', 'k4'] },
+  // COLMAP's other models (src/colmap/sensor/models.h): the two radial fisheyes are
+  // Kannala–Brandt with fewer terms; the rest are read with their focal length and
+  // principal point, their lens left out (read as pinhole, with a warning).
+  FOV: { params: ['fx', 'fy', 'cx', 'cy', 'omega'] },
+  SIMPLE_RADIAL_FISHEYE: { params: ['f', 'cx', 'cy', 'k'] },
+  RADIAL_FISHEYE: { params: ['f', 'cx', 'cy', 'k1', 'k2'] },
+  THIN_PRISM_FISHEYE: { params: ['fx', 'fy', 'cx', 'cy', 'k1', 'k2', 'p1', 'p2', 'k3', 'k4', 'sx1', 'sy1'] },
+  RAD_TAN_THIN_PRISM_FISHEYE: {
+    params: ['fx', 'fy', 'cx', 'cy', 'k0', 'k1', 'k2', 'k3', 'k4', 'k5', 'p0', 'p1', 's0', 's1', 's2', 's3'],
+  },
 }
 
 // A COLMAP camera's lens as WebSfM's lens (core/sfm/distortion.js), or null for a
@@ -113,6 +125,8 @@ export function lensFromCamera({ model, params }) {
     OPENCV: () => ({ k1: p.k1, k2: p.k2, k3: 0, p1: p.p1, p2: p.p2 }),
     FULL_OPENCV: () => ({ k1: p.k1, k2: p.k2, k3: p.k3, k4: p.k4, k5: p.k5, k6: p.k6, p1: p.p1, p2: p.p2 }),
     OPENCV_FISHEYE: () => ({ fisheye: true, k1: p.k1, k2: p.k2, k3: p.k3, k4: p.k4 }),
+    SIMPLE_RADIAL_FISHEYE: () => ({ fisheye: true, k1: p.k, k2: 0, k3: 0, k4: 0 }),
+    RADIAL_FISHEYE: () => ({ fisheye: true, k1: p.k1, k2: p.k2, k3: 0, k4: 0 }),
   }[model]?.()
   if (!lens) return null
   return lens.fisheye || Object.entries(lens).some(([, v]) => v) ? lens : null
@@ -337,10 +351,10 @@ function parsePoints3D(text) {
 //   points3D.bin: u64 count; per point: u64 point3D_id, f64 x,y,z, u8 r,g,b,
 //                 f64 error, u64 track_len, then per elem: i32 image_id, i32 point2D_idx.
 
-// COLMAP numeric model ids (we write PINHOLE=1; read the pinhole subset of the
-// common models, warning on any that carry distortion). paramCount is what the
-// binary stream carries, so the reader steps correctly even for models we don't
-// fully support.
+// COLMAP numeric model ids (we write PINHOLE=1; read every model's focal length and
+// principal point, and the lenses lensFromCamera knows, warning on any other that
+// carries distortion). paramCount is what the binary stream carries, so the reader
+// steps correctly even for models we don't fully support.
 const MODEL_BY_ID = {
   0: { name: 'SIMPLE_PINHOLE', paramCount: 3 },
   1: { name: 'PINHOLE', paramCount: 4 },
@@ -353,6 +367,7 @@ const MODEL_BY_ID = {
   8: { name: 'SIMPLE_RADIAL_FISHEYE', paramCount: 4 },
   9: { name: 'RADIAL_FISHEYE', paramCount: 5 },
   10: { name: 'THIN_PRISM_FISHEYE', paramCount: 12 },
+  11: { name: 'RAD_TAN_THIN_PRISM_FISHEYE', paramCount: 16 },
 }
 const ID_BY_MODEL = Object.fromEntries(Object.entries(MODEL_BY_ID).map(([id, m]) => [m.name, Number(id)]))
 
@@ -677,7 +692,9 @@ export function readColmapModel(model) {
     const cam = camById.get(im.cameraId)
     const K = cam ? intrinsicsFromCamera(cam) : { fx: 0, fy: 0, cx: 0, cy: 0, dropped: [] }
     const lens = cam ? lensFromCamera(cam) : null
-    if (K.dropped?.length && !lens && cam.params.slice(4).some((v) => v)) droppedDistortion.add(cam.model)
+    // A lens left out that bends anything (any of its terms not zero) is worth a warning.
+    const spec = cam ? CAMERA_MODELS[cam.model] : null
+    if (!lens && K.dropped?.some((name) => cam.params[spec.params.indexOf(name)])) droppedDistortion.add(cam.model)
     return {
       imageId: im.imageId,
       name: im.name,

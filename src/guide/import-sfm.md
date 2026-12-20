@@ -22,7 +22,8 @@ camera calibration, the keypoints, compatible SIFT descriptors and the matches, 
 the verified inliers or the raw matches. Matches need the keypoints imported with them,
 since they count keypoints by their place in COLMAP's list. A ZIP or folder with an
 `images/` folder can also add the photos the project lacks. A sparse model keeps each
-camera's lens (COLMAP's SIMPLE_RADIAL, RADIAL, OPENCV, FULL_OPENCV or OPENCV_FISHEYE):
+camera's lens (COLMAP's SIMPLE_RADIAL, RADIAL, OPENCV, FULL_OPENCV, OPENCV_FISHEYE,
+SIMPLE_RADIAL_FISHEYE or RADIAL_FISHEYE; any other model keeps its focal length, with a warning):
 the imported model carries it, and depth maps and other products built from it use it,
 whatever lens the project's camera groups have.
 

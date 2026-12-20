@@ -222,6 +222,56 @@ describe('COLMAP binary — non-PINHOLE cameras keep their lens', () => {
     expect(images[0].lens).toEqual({ k1: 0.01, k2: -0.002, k3: 0, p1: 0, p2: 0 })
     expect(droppedDistortion).toEqual([])
   })
+
+  const oneCamera = (model, params) => ({
+    cameras: [{ cameraId: 3, model, width: 2000, height: 2000, params }],
+    images: [{ imageId: 1, q: [1, 0, 0, 0], t: [0, 0, 0], cameraId: 3, name: 'f.jpg', points2D: [[1200, 900, -1]] }],
+    points3D: [],
+  })
+
+  it('reads the radial fisheyes as Kannala–Brandt lenses with the missing terms zero', () => {
+    // COLMAP's RADIAL_FISHEYE is θd = θ(1 + k1θ² + k2θ⁴): OPENCV_FISHEYE with k3 = k4 = 0.
+    for (const [model, params, lens] of [
+      ['SIMPLE_RADIAL_FISHEYE', [700, 1000, 1000, 0.03], { fisheye: true, k1: 0.03, k2: 0, k3: 0, k4: 0 }],
+      ['RADIAL_FISHEYE', [700, 1000, 1000, 0.03, -0.004], { fisheye: true, k1: 0.03, k2: -0.004, k3: 0, k4: 0 }],
+    ]) {
+      const { images, droppedDistortion } = readColmapModel(
+        parseColmapModelBin(serializeColmapModelBin(oneCamera(model, params))),
+      )
+      expect(images[0].K).toEqual({ fx: 700, fy: 700, cx: 999.5, cy: 999.5 })
+      expect(images[0].lens).toEqual(lens)
+      expect(droppedDistortion).toEqual([])
+      // A ray 50° off axis, projected as COLMAP's models.h does, comes back to its pinhole pixel.
+      const th = (50 * Math.PI) / 180,
+        dir = [0.6, 0.8]
+      const thd = th * (1 + lens.k1 * th ** 2 + lens.k2 * th ** 4)
+      const Kc = { fx: 700, fy: 700, cx: 1000, cy: 1000 }
+      const back = undistortPixel(1000 + 700 * thd * dir[0], 1000 + 700 * thd * dir[1], Kc, images[0].lens)
+      expect(back.x).toBeCloseTo(1000 + 700 * Math.tan(th) * dir[0], 6)
+      expect(back.y).toBeCloseTo(1000 + 700 * Math.tan(th) * dir[1], 6)
+    }
+  })
+
+  it('reads the other models with their focal length and warns of the lens it leaves out', () => {
+    const fov = readColmapModel(
+      parseColmapModelBin(serializeColmapModelBin(oneCamera('FOV', [800, 810, 1000, 990, 0.9]))),
+    )
+    expect(fov.images[0].K).toEqual({ fx: 800, fy: 810, cx: 999.5, cy: 989.5 })
+    expect(fov.images[0].lens).toBeNull()
+    expect(fov.droppedDistortion).toEqual(['FOV'])
+
+    const prism = Array.from({ length: 16 }, (_, i) => (i < 4 ? [900, 900, 1000, 1000][i] : 0))
+    const flat = readColmapModel(
+      parseColmapModelBin(serializeColmapModelBin(oneCamera('RAD_TAN_THIN_PRISM_FISHEYE', prism))),
+    )
+    expect(flat.images[0].K).toEqual({ fx: 900, fy: 900, cx: 999.5, cy: 999.5 })
+    expect(flat.droppedDistortion).toEqual([]) // every lens term zero: nothing left out
+    prism[14] = 1e-4
+    const bent = readColmapModel(
+      parseColmapModelBin(serializeColmapModelBin(oneCamera('RAD_TAN_THIN_PRISM_FISHEYE', prism))),
+    )
+    expect(bent.droppedDistortion).toEqual(['RAD_TAN_THIN_PRISM_FISHEYE'])
+  })
 })
 
 describe('parse tolerance', () => {
