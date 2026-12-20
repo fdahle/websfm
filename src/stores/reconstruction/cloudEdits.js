@@ -159,6 +159,9 @@ export function createCloudEdits({
     history.entries().flatMap((e) => (e.streamed && e.cloud?.lod ? lodFileNames(e.cloud.lod) : []))
   // { undo, redo }: what the next step each way would undo or redo (a message), or null.
   const cloudHistory = ref({ undo: null, redo: null })
+  // A step whose cloud was removed goes. An 'unfork' stays: it is the redo of an undone
+  // fork, and the copy it holds is out of the clouds on purpose (the redo puts it back,
+  // whether or not its source is still there).
   const syncHistory = () => {
     history.filter((e) => clouds.value.some((c) => c.id === e.cloudId) || e.kind === 'unfork')
     cloudHistory.value = history.peek()
