@@ -98,10 +98,12 @@ export const EDITS = [
     needs: ['sensors'],
     actions: {
       set: {
+        overwrites: true,
         args: ['item', 'fields'],
         help: 'Set sensor fields: kind=film|digital, label, focalMm, ppxMm, ppyMm, gnssLeverArmX|Y|Z (m)',
       },
       film: {
+        overwrites: true,
         args: ['item', 'number'],
         names: ['sensor', 'widthMm'],
         help: 'Set the film format of a film sensor, width in mm',
@@ -178,6 +180,7 @@ export const EDITS = [
         help: 'Add a GCP (control, the default), a checkpoint (check) or a marker',
       },
       set: {
+        overwrites: true,
         args: ['item', 'fields'],
         help:
           'Set a GCP: x=, y=, z= (no value clears it), accuracy= a preset (rtk-fixed, rtk-float, ' +
@@ -222,6 +225,7 @@ export const EDITS = [
     needs: ['sparse'],
     actions: {
       set: {
+        overwrites: true,
         args: ['numbers6'],
         help: 'Set the region box in model coordinates: min x y z, then max x y z',
       },
@@ -333,6 +337,11 @@ export function findNamed(items, query, noun = 'item') {
 // operation registry marks it destructive.
 const REMOVING_ACTIONS = new Set(['remove', 'clear', 'delete'])
 export const editRemoves = (action) => REMOVING_ACTIONS.has(action)
+
+// An edit that writes over what the user entered, which no command brings back (a GCP's
+// surveyed coordinates, a calibration, a drawn region): marked `overwrites: true` on its
+// action. The assistant's card asks before it runs one too.
+export const editOverwrites = (noun, action) => !!EDITS.find((e) => e.noun === noun)?.actions[action]?.overwrites
 
 /** A key=value value: a number, true/false, an empty value (clears), else the text. */
 export function fieldValue(raw) {

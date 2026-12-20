@@ -5,7 +5,7 @@
 // (core/help/console.js checkConsoleLine) in the state `env` gives.
 
 import { checkConsoleLine } from '../help/console.js'
-import { editRemoves } from '../help/consoleEdits.js'
+import { editRemoves, editOverwrites } from '../help/consoleEdits.js'
 
 // Console verbs that do nothing for the project: the assistant reads the help itself
 // (console_help), and the language and a clear console are the user's own business.
@@ -16,10 +16,23 @@ const NOT_PROPOSED = new Set(['help', 'clear', 'lang'])
 // steered it there, and the user may not read the line before clicking.
 export const proposalRemoves = (cmd) => cmd?.verb === 'edit' && editRemoves(cmd.edit?.action)
 
+// A line that writes over something the user set, which no command brings back: an edit
+// marked so (a GCP's coordinates, a calibration, the region), or a tuning value changed
+// for the session (`set <group>.<key> <value>`, `set default`). Its card asks too.
+export function proposalOverwrites(cmd, line) {
+  if (cmd?.verb === 'edit') return editOverwrites(cmd.edit?.noun, cmd.edit?.action)
+  if (cmd?.verb !== 'set') return false
+  const args = String(line ?? '')
+    .trim()
+    .split(/\s+/)
+    .slice(1)
+  return args[0] === 'default' || args.length >= 2
+}
+
 /**
  * A proposed command checked: it must be a line the console would run now.
  * `env`: the console's environment (state, items, workflows), or null.
- * → { command, removes } | { error: why not, for the model }
+ * → { command, removes, overwrites } | { error: why not, for the model }
  */
 export function checkProposal(command, env) {
   const line = String(command ?? '')
@@ -29,7 +42,7 @@ export function checkProposal(command, env) {
   if (r.error) return { error: `It would not run: ${r.error}. Check the command with console_help.` }
   if (NOT_PROPOSED.has(r.cmd.verb))
     return { error: `"${r.name}" is not a command to propose; use console_help to read the help yourself.` }
-  return { command: r.line, removes: proposalRemoves(r.cmd) }
+  return { command: r.line, removes: proposalRemoves(r.cmd), overwrites: proposalOverwrites(r.cmd, r.line) }
 }
 
 // The model reads at most this many of a run's log lines: the closing line and the

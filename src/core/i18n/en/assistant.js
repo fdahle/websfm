@@ -41,6 +41,9 @@ export default {
     void: 'Not run: the answer did not finish.',
     confirmTitle: 'Run a command that removes something?',
     confirmMessage: 'The assistant proposes “{command}”, which removes something from the project. Run it?',
+    confirmOverwriteTitle: 'Run a command that writes over a value?',
+    confirmOverwriteMessage:
+      'The assistant proposes “{command}”, which replaces a value set in the project or a tuning value, and no command brings the old one back. Run it?',
   },
   // A processing dialog's Suggest… (beside Presets ▾) and the card of settings it suggests.
   suggest: {

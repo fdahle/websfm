@@ -400,15 +400,17 @@ export function useAssistant() {
   // any other line (a menu command, a workflow, a verb) is typed into the console as the
   // user would. Dismiss leaves it. The waiting answer reads what came of it; a card of an
   // answer that is not waiting is told with the next question. A line that removes
-  // something asks first.
+  // something, or writes over what the user set (proposals.js), asks first.
   const operations = useOperations()
   let proposalRunning = false
   async function runProposal(part) {
     if (part?.status !== 'pending') return
-    if (part.removes) {
+    if (part.removes || part.overwrites) {
       const ok = await confirmDialog({
-        title: t('assistant.proposal.confirmTitle'),
-        message: t('assistant.proposal.confirmMessage', { command: part.command }),
+        title: part.removes ? t('assistant.proposal.confirmTitle') : t('assistant.proposal.confirmOverwriteTitle'),
+        message: part.removes
+          ? t('assistant.proposal.confirmMessage', { command: part.command })
+          : t('assistant.proposal.confirmOverwriteMessage', { command: part.command }),
         confirmLabel: t('assistant.proposal.run'),
       })
       if (!ok || part.status !== 'pending') return

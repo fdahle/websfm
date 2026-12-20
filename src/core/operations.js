@@ -20,7 +20,7 @@
 
 import { settingFields } from './workflow.js'
 import { RUN_BLOCKS, readFieldValue, stageName } from './help/consoleRun.js'
-import { EDITS, LIST_NOUNS, quoteArg, fieldValue, editRemoves } from './help/consoleEdits.js'
+import { EDITS, LIST_NOUNS, quoteArg, fieldValue, editRemoves, editOverwrites } from './help/consoleEdits.js'
 import { TOOLS, checkToolInput } from './assistant/tools.js'
 
 // The assistant's tools that act in the chat rather than read: not operations.
@@ -169,7 +169,7 @@ const editOps = EDITS.flatMap((edit) =>
         additionalProperties: false,
       },
       readOnly: false,
-      destructive: editRemoves(action),
+      destructive: editRemoves(action) || editOverwrites(edit.noun, action),
       needs: [...edit.needs],
       console: { verb: 'edit', noun: edit.noun, action },
     }

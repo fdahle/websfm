@@ -34,15 +34,27 @@ const env = {
 
 describe('checkProposal', () => {
   it('takes a line the console would run, as typed', () => {
-    expect(checkProposal('run dense minViews=3', env)).toEqual({ command: 'run dense minViews=3', removes: false })
-    expect(checkProposal('› gcp disable "GCP 1"', env)).toEqual({ command: 'gcp disable "GCP 1"', removes: false })
+    const plain = { removes: false, overwrites: false }
+    expect(checkProposal('run dense minViews=3', env)).toEqual({ command: 'run dense minViews=3', ...plain })
+    expect(checkProposal('› gcp disable "GCP 1"', env)).toEqual({ command: 'gcp disable "GCP 1"', ...plain })
   })
 
   it('marks a line that removes something, so its card asks before it runs', () => {
-    expect(checkProposal('gcp remove "GCP 1"', env)).toEqual({ command: 'gcp remove "GCP 1"', removes: true })
+    expect(checkProposal('gcp remove "GCP 1"', env)).toMatchObject({ command: 'gcp remove "GCP 1"', removes: true })
     expect(checkProposal('matches remove', env).removes).toBe(true)
     expect(checkProposal('region clear', env).removes).toBe(true)
     expect(checkProposal('gcp enable "GCP 1"', env).removes).toBe(false)
+  })
+
+  it('marks a line that writes over what the user set, so its card asks too', () => {
+    // A name or log line the assistant read could steer it to replace surveyed coordinates.
+    expect(checkProposal('gcp set "GCP 1" z=12.5', env)).toMatchObject({ removes: false, overwrites: true })
+    expect(checkProposal('region set 0 0 0 1 1 1', env).overwrites).toBe(true)
+    expect(checkProposal('set sfm.minInliers 30', env).overwrites).toBe(true)
+    expect(checkProposal('set default', env).overwrites).toBe(true)
+    // Reading the tuning values, or an edit another command undoes, writes over nothing.
+    for (const line of ['set', 'set sfm', 'gcp disable "GCP 1"', 'gcp role "GCP 1" check'])
+      expect(checkProposal(line, env).overwrites, line).toBe(false)
   })
 
   it('refuses what would not run, and the help verbs, saying why', () => {
@@ -74,7 +86,12 @@ describe('propose_command', () => {
   it('hands the chat a card and tells the model nothing ran', async () => {
     const r = await runTool('propose_command', { command: 'run dense minViews=3', reason: ' Cleaner cloud. ' }, sources)
     expect(r.isError).toBe(false)
-    expect(r.proposal).toEqual({ command: 'run dense minViews=3', reason: 'Cleaner cloud.', removes: false })
+    expect(r.proposal).toEqual({
+      command: 'run dense minViews=3',
+      reason: 'Cleaner cloud.',
+      removes: false,
+      overwrites: false,
+    })
     expect(r.content).toMatch(/has not run/)
     expect(r.label).toBeNull()
   })
@@ -119,6 +136,7 @@ describe('propose_command', () => {
       command: 'run dense',
       reason: 'Next step.',
       removes: false,
+      overwrites: false,
     })
     expect(r.history.find((h) => h.role === 'tool').results[0].content).toMatch(/has not run/)
   })
@@ -168,7 +186,7 @@ describe('a proposal the turn waits for', () => {
     await new Promise((r) => setTimeout(r, 0))
     // Waiting at the card: one request so far.
     expect(provider.seen).toHaveLength(1)
-    expect(decided).toEqual([{ command: 'run dense', reason: 'Next step.', removes: false }])
+    expect(decided).toEqual([{ command: 'run dense', reason: 'Next step.', removes: false, overwrites: false }])
     settle('The user ran it; it finished in 12.5 s.')
     const r = await turn
     expect(r.stop).toBe('end')

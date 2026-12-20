@@ -38,6 +38,9 @@ export default {
     void: 'Nicht ausgeführt: die Antwort wurde nicht fertig.',
     confirmTitle: 'Einen Befehl ausführen, der etwas entfernt?',
     confirmMessage: 'Der Assistent schlägt „{command}“ vor. Er entfernt etwas aus dem Projekt. Ausführen?',
+    confirmOverwriteTitle: 'Einen Befehl ausführen, der einen Wert überschreibt?',
+    confirmOverwriteMessage:
+      'Der Assistent schlägt „{command}“ vor. Er ersetzt einen im Projekt gesetzten Wert oder einen Tuning-Wert, und kein Befehl holt den alten zurück. Ausführen?',
   },
   suggest: {
     button: 'Vorschlagen…',

@@ -325,7 +325,7 @@ export async function runTool(name, input, sources) {
           'Shown to the user as a card with Run and Dismiss. It has not run: the user decides, and their choice comes with their next message.',
         isError: false,
         label: null,
-        proposal: { command: r.command, reason: args.reason.trim(), removes: r.removes },
+        proposal: { command: r.command, reason: args.reason.trim(), removes: r.removes, overwrites: r.overwrites },
       }
     }
     if (name === 'suggest_settings') {

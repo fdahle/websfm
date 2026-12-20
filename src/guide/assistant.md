@@ -30,7 +30,9 @@ click) or an edit runs to its end: the card shows its time, the log shows the co
 the assistant's, and the assistant reads how it went and carries on its answer. A menu
 command opens its dialog for you to review; the assistant does not see what you do there.
 **Stop** ends the answer and the step it started. A command that removes something from
-the project asks you once more before it runs. When an answer breaks off before it
+the project, or writes over a value you set that no command brings back (a GCP's
+coordinates, a camera's calibration, the region, a tuning value), asks you once more
+before it runs. When an answer breaks off before it
 finishes, its cards are marked as not run and cannot be used; ask again.
 
 ## Suggested settings
