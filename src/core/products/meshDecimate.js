@@ -596,50 +596,61 @@ export function decimateMesh(mesh, opts = {}, onLog) {
   // and slivers — a 200k planar grid took ~100 s). Shortest edge first instead
   // decimates a flat region uniformly. Float32 is ample for a tie-break. 4-ary: half
   // the depth of a binary heap, and most of a sift's cost is the 5-array move per level.
+  // An entry is two interleaved arrays, so a sift touches two cache lines a level, not five,
+  // and the four children of a node share one: `hkl` its error and length² (rounded to
+  // Float32, ample for a tie-break), `hab` its endpoints and push time.
   let cap = 1024
-  let hk = new Float64Array(cap),
-    hl = new Float32Array(cap)
-  let ha = new Uint32Array(cap),
-    hb = new Uint32Array(cap),
-    ht = new Uint32Array(cap)
+  let hkl = new Float64Array(2 * cap),
+    hab = new Uint32Array(3 * cap)
   let hn = 0
   let time = 0
   const modTime = new Uint32Array(nV)
   const entryValid = (i) => {
-    const a = ha[i],
-      b = hb[i],
-      T = ht[i]
+    const a = hab[3 * i],
+      b = hab[3 * i + 1],
+      T = hab[3 * i + 2]
     return alive[a] === 1 && alive[b] === 1 && modTime[a] <= T && modTime[b] <= T
   }
-  const less = (i, j) => hk[i] < hk[j] || (hk[i] === hk[j] && hl[i] < hl[j])
   const move = (to, from) => {
-    hk[to] = hk[from]
-    hl[to] = hl[from]
-    ha[to] = ha[from]
-    hb[to] = hb[from]
-    ht[to] = ht[from]
+    hkl[2 * to] = hkl[2 * from]
+    hkl[2 * to + 1] = hkl[2 * from + 1]
+    hab[3 * to] = hab[3 * from]
+    hab[3 * to + 1] = hab[3 * from + 1]
+    hab[3 * to + 2] = hab[3 * from + 2]
+  }
+  const put = (i, k, l2, a, b, T) => {
+    hkl[2 * i] = k
+    hkl[2 * i + 1] = l2
+    hab[3 * i] = a
+    hab[3 * i + 1] = b
+    hab[3 * i + 2] = T
   }
   const siftDown = (i) => {
-    const k = hk[i],
-      l2 = hl[i],
-      a = ha[i],
-      b = hb[i],
-      T = ht[i]
+    const k = hkl[2 * i],
+      l2 = hkl[2 * i + 1],
+      a = hab[3 * i],
+      b = hab[3 * i + 1],
+      T = hab[3 * i + 2]
     for (;;) {
       const l = i * 4 + 1
       if (l >= hn) break
-      let m = l
+      let m = l,
+        mk = hkl[2 * l],
+        ml = hkl[2 * l + 1]
       const end = l + 4 < hn ? l + 4 : hn
-      for (let j = l + 1; j < end; j++) if (less(j, m)) m = j
-      if (!(hk[m] < k || (hk[m] === k && hl[m] < l2))) break
+      for (let j = l + 1; j < end; j++) {
+        const jk = hkl[2 * j]
+        if (jk < mk || (jk === mk && hkl[2 * j + 1] < ml)) {
+          m = j
+          mk = jk
+          ml = hkl[2 * j + 1]
+        }
+      }
+      if (!(mk < k || (mk === k && ml < l2))) break
       move(i, m)
       i = m
     }
-    hk[i] = k
-    hl[i] = l2
-    ha[i] = a
-    hb[i] = b
-    ht[i] = T
+    put(i, k, l2, a, b, T)
   }
   const ensureRoom = () => {
     if (hn < cap) return
@@ -650,50 +661,39 @@ export function decimateMesh(mesh, opts = {}, onLog) {
     for (let i = (hn - 2) >> 2; i >= 0; i--) siftDown(i)
     if (hn > cap * 0.6) {
       const nc = Math.ceil(cap * 1.5) + 16
-      const k2 = new Float64Array(nc)
-      k2.set(hk.subarray(0, hn))
-      hk = k2
-      const l2 = new Float32Array(nc)
-      l2.set(hl.subarray(0, hn))
-      hl = l2
-      const a2 = new Uint32Array(nc)
-      a2.set(ha.subarray(0, hn))
-      ha = a2
-      const b2 = new Uint32Array(nc)
-      b2.set(hb.subarray(0, hn))
-      hb = b2
-      const t2 = new Uint32Array(nc)
-      t2.set(ht.subarray(0, hn))
-      ht = t2
+      const kl = new Float64Array(2 * nc)
+      kl.set(hkl.subarray(0, 2 * hn))
+      hkl = kl
+      const ab = new Uint32Array(3 * nc)
+      ab.set(hab.subarray(0, 3 * hn))
+      hab = ab
       cap = nc
     }
   }
   // Push the edge (a,b) with the error `evaluate` just returned (its length² is in candL2).
   const push = (k, a, b) => {
     ensureRoom()
+    // Compared unrounded, stored as Float32 (as the tie-break always was).
     const l2 = candL2
     let i = hn++
     while (i > 0) {
       const p = (i - 1) >> 2
-      if (!(k < hk[p] || (k === hk[p] && l2 < hl[p]))) break
+      const pk = hkl[2 * p]
+      if (!(k < pk || (k === pk && l2 < hkl[2 * p + 1]))) break
       move(i, p)
       i = p
     }
-    hk[i] = k
-    hl[i] = l2
-    ha[i] = a
-    hb[i] = b
-    ht[i] = time
+    put(i, k, Math.fround(l2), a, b, time)
   }
   let popK = 0,
     popA = 0,
     popB = 0,
     popT = 0
   const pop = () => {
-    popK = hk[0]
-    popA = ha[0]
-    popB = hb[0]
-    popT = ht[0]
+    popK = hkl[0]
+    popA = hab[0]
+    popB = hab[1]
+    popT = hab[2]
     hn--
     if (hn > 0) {
       move(0, hn)
@@ -706,11 +706,8 @@ export function decimateMesh(mesh, opts = {}, onLog) {
     hn = 0
     if (cap < live * 1.5 + 1024) {
       cap = Math.ceil(live * 1.6) + 1024
-      hk = new Float64Array(cap)
-      hl = new Float32Array(cap)
-      ha = new Uint32Array(cap)
-      hb = new Uint32Array(cap)
-      ht = new Uint32Array(cap)
+      hkl = new Float64Array(2 * cap)
+      hab = new Uint32Array(3 * cap)
     }
     for (let t = 0; t < nT; t++) {
       if (dead[t]) continue
