@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  crossesAntimeridian,
   copDemSearchBody,
   copDemTiles,
   signedHref,
@@ -69,5 +70,24 @@ describe('joining tiles', () => {
     const b = { west: 2, north: 2, dx: 1, dy: 1, width: 1, height: 2, data: Float32Array.from([5, 6]) }
     const out = mosaicDem([a, b], { west: 0, north: 2, dx: 1, dy: 1, width: 4, height: 2 })
     expect([...out]).toEqual([1, 2, 5, NaN, 3, NaN, 6, NaN])
+  })
+})
+
+describe('paddedBox across the 180° meridian', () => {
+  it('reads the corners around their centre and says the box crosses', () => {
+    const box = paddedBox([
+      [179.9, -16.9],
+      [-179.9, -16.7],
+    ])
+    // Not the band around the globe from -179.9 to 179.9.
+    expect(box[2] - box[0]).toBeLessThan(1)
+    expect(crossesAntimeridian(box)).toBe(true)
+    // A box near the meridian, not across it, is clamped as before.
+    const near = paddedBox([
+      [179.5, -16.9],
+      [179.995, -16.7],
+    ])
+    expect(crossesAntimeridian(near)).toBe(false)
+    expect(near[2]).toBe(180)
   })
 })

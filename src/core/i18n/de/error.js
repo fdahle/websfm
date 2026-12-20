@@ -54,6 +54,8 @@ export default {
     noCrs:
       'Das DEM hat kein Koordinatensystem: Georeferenzieren Sie das Modell und erstellen Sie das DEM im Projekt-CRS',
     noArea: 'Das Projekt hat keine Kamerapositionen oder GCPs, um die das Copernicus-DEM geladen werden könnte',
+    antimeridian:
+      'Das Gebiet reicht über den 180. Meridian, wo das Copernicus-DEM nicht zu einer Referenz zusammengesetzt werden kann; importieren Sie stattdessen ein Referenz-DEM des Gebiets',
     noTile: 'Das Copernicus-DEM hat über diesem Gebiet keine Kachel (auf offener See gibt es keine)',
     offline: 'Copernicus DEM: keine Verbindung zum Planetary Computer',
   },

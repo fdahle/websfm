@@ -13,7 +13,8 @@ the Copernicus DEM is free for anyone.
 Co-register DEM can fetch it over your DEM (**Copernicus DEM (30 m)**) and use it as the
 reference: WebSfM reads only the tiles' part it needs, declares the datum, and the
 accuracy the product states (under 6 m horizontally and 4 m vertically at 90 %, so
-σ 2.8 m and 2.4 m).
+σ 2.8 m and 2.4 m). An area that reaches across the 180° meridian (Fiji, the Aleutians)
+cannot be fetched as one reference: import a reference DEM of it instead.
 
 How far to trust it: it is a surface model, so canopy and buildings are in it. The
 radar reaches a few metres into dry snow and firn, and the data is from 2011–2015, so

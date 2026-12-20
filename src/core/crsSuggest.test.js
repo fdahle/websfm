@@ -60,3 +60,14 @@ describe('formatLatLon', () => {
     expect(formatLatLon(-77.85, -166.67)).toBe('77.8500°S 166.6700°W')
   })
 })
+
+describe('suggestProjectedCrs across the 180° meridian', () => {
+  it('takes the zone of the block, not of the far side of the globe', () => {
+    // Photos over Taveuni, Fiji, on both sides of 180°: a plain median of the longitudes
+    // lands near 0° (UTM 31); the block lies in zones 60 and 1.
+    const pts = [179.97, 179.99, -179.99, -179.97].map((lon) => ({ lat: -16.8, lon }))
+    const s = suggestProjectedCrs(pts)
+    expect(Math.abs(s.lon)).toBeGreaterThan(179.9)
+    expect(['EPSG:32760', 'EPSG:32701']).toContain(s.code)
+  })
+})

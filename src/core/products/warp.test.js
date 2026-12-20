@@ -316,3 +316,17 @@ describe('latticeAt (a datum shift between lattice nodes)', () => {
     expect(latticeAt(lattice, 100, 0)).toBeCloseTo(2 + 0.01 * 32, 5)
   })
 })
+
+describe('warpGrid into degrees across the 180° meridian', () => {
+  it('builds the grid there, east past 180, not around the globe', () => {
+    // 2 km square in UTM 60S centred on 180° E (zone 60's central meridian is 177° E).
+    const utm = '+proj=utm +zone=60 +south +datum=WGS84 +units=m +no_defs'
+    const conv = proj4(utm, 'EPSG:4326')
+    const [x, y] = proj4('EPSG:4326', utm).forward([180, -16.8])
+    const src = { width: 200, height: 200, gsd: 10, originX: x - 1000, originY: y + 1000 }
+    const out = warpGrid(src, (a, b) => conv.forward([a, b]), { geographic: true })
+    expect(out.width * out.gsd).toBeLessThan(0.1) // degrees: ~2 km, not 360°
+    expect(out.originX).toBeLessThan(180)
+    expect(out.originX + out.width * out.gsd).toBeGreaterThan(180)
+  })
+})

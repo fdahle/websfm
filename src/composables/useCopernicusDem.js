@@ -10,6 +10,7 @@ import {
   copDemSearchBody,
   copDemTiles,
   paddedBox,
+  crossesAntimeridian,
   signedHref,
 } from '../core/copernicusDem.js'
 import { COP_DEM_TUNING } from '../core/tuning.js'
@@ -33,6 +34,7 @@ async function lonLatBox(dem) {
       points.push(dem.crs === 'EPSG:4326' ? [x, y] : transform([x, y], dem.crs, 'EPSG:4326'))
     }
   const box = paddedBox(points, COP_DEM_TUNING)
+  if (crossesAntimeridian(box)) throw userError(msg('error.copernicus.antimeridian'))
   if (!box || box[0] >= box[2]) throw new Error('The DEM could not be placed in longitude and latitude')
   return box
 }
@@ -59,6 +61,7 @@ export async function fetchCopernicusDem(dem, opts = {}) {
 export async function fetchCopernicusDemAround(lonLats, name, opts = {}) {
   const bbox = paddedBox(lonLats, { ...COP_DEM_TUNING, pad: 0.5 })
   if (!bbox) throw userError(msg('error.copernicus.noArea'))
+  if (crossesAntimeridian(bbox)) throw userError(msg('error.copernicus.antimeridian'))
   return fetchCopernicusDemIn(bbox, name, opts)
 }
 

@@ -7,6 +7,8 @@
 // (workers/ops/io.js fetchCopDemMosaic). AWS holds the same tiles, but sends no CORS
 // headers, so a browser cannot read them. Pure: plain data in, plain data out.
 
+import { centralLongitude, unwrapLongitude } from './longitude.js'
+
 export const COP_DEM_SEARCH_URL = 'https://planetarycomputer.microsoft.com/api/stac/v1/search'
 export const COP_DEM_COLLECTION = 'cop-dem-glo-30'
 export const COP_DEM_TOKEN_URL = `https://planetarycomputer.microsoft.com/api/sas/v1/token/${COP_DEM_COLLECTION}`
@@ -41,23 +43,31 @@ export const signedHref = (href, token) => `${href}${href.includes('?') ? '&' : 
 
 // The box to fetch around a DEM: its lon/lat corners, padded by `pad` of the larger
 // side (at least `minPadDeg`), so a shifted DEM still lies on the reference.
-// → [west, south, east, north], or null without corners.
+// → [west, south, east, north], or null without corners. Corners on both sides of the
+// 180° meridian are read around their centre: the box then has west < −180 or east > 180
+// (crossesAntimeridian), which the tiles, each within ±180, cannot be joined over.
 export function paddedBox(lonLats, { pad = 0.1, minPadDeg = 0.01 } = {}) {
+  const ok = lonLats.filter(([lon, lat]) => Number.isFinite(lon) && Number.isFinite(lat))
+  if (!ok.length) return null
+  const centre = centralLongitude(ok.map(([lon]) => lon))
   let w = Infinity,
     s = Infinity,
     e = -Infinity,
     n = -Infinity
-  for (const [lon, lat] of lonLats) {
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue
+  for (const [rawLon, lat] of ok) {
+    const lon = unwrapLongitude(rawLon, centre)
     w = Math.min(w, lon)
     e = Math.max(e, lon)
     s = Math.min(s, lat)
     n = Math.max(n, lat)
   }
-  if (!Number.isFinite(w)) return null
+  if (w < -180 || e > 180) return [w, s, e, n]
   const p = Math.max(minPadDeg, pad * Math.max(e - w, n - s))
   return [Math.max(-180, w - p), Math.max(-90, s - p), Math.min(180, e + p), Math.min(90, n + p)]
 }
+
+/** Whether a box (paddedBox) reaches across the 180° meridian. */
+export const crossesAntimeridian = (box) => !!box && (box[0] < -180 || box[2] > 180)
 
 // The pixel window of one tile over `bbox`: { x0, y0, x1, y1 } (end exclusive), or
 // null when they do not meet. A tile is { west, north, dx, dy, width, height }, dy

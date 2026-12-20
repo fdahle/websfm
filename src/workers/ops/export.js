@@ -472,7 +472,8 @@ export function makeExportOps({ lazCodec = null } = {}) {
         }
       }
     }
-    const out = reproject ? warpGrid(geo, forward, { gsd, snap }) : regridGeometry(geo, gsd, { snap })
+    const geographic = !!to?.geographic
+    const out = reproject ? warpGrid(geo, forward, { gsd, snap, geographic }) : regridGeometry(geo, gsd, { snap })
     const ortho = kind === 'ortho'
     const what = ortho ? 'orthophoto' : 'DEM'
     if (Math.max(out.width, out.height) > MAX_RASTER_SIDE) {
@@ -483,7 +484,7 @@ export function makeExportOps({ lazCodec = null } = {}) {
       )
     }
     // Output cells per source cell, at the centre (the source's own size when reprojected).
-    const native = reproject ? warpGrid(geo, forward).gsd : geo.gsd
+    const native = reproject ? warpGrid(geo, forward, { geographic }).gsd : geo.gsd
     const ratio = out.gsd / native
     // The level to read: a stored COG's overview when the output cells are at least twice
     // as coarse (its cells are 2 × 2 box averages of the level below), else level 0.

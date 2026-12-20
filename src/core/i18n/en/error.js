@@ -51,6 +51,8 @@ export default {
   copernicus: {
     noCrs: 'The DEM has no coordinate system: georeference the model and build the DEM in the project CRS',
     noArea: 'The project has no camera positions or GCPs to fetch the Copernicus DEM around',
+    antimeridian:
+      'The area reaches across the 180° meridian, where the Copernicus DEM cannot be joined into one reference; import a reference DEM of the area instead',
     noTile: 'The Copernicus DEM has no tile over this area (open sea has none)',
     offline: 'Copernicus DEM: no connection to the Planetary Computer',
   },

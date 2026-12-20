@@ -12,9 +12,11 @@
 //   • Polar stereographic outside it — EPSG:3031 south, EPSG:3413 north — the
 //     frames REMA and ArcticDEM ship in, so an imported reference DEM matches.
 // The median keeps one stray position (a GPS glitch, a mislabelled image) from
-// moving the zone.
+// moving the zone. Longitudes are taken around their own centre, so a block across
+// the 180° meridian lands in its own zone, not on the far side of the globe.
 
 import { median } from './stats.js'
+import { centralLongitude, unwrapLongitude, wrapLongitude } from './longitude.js'
 
 // UTM zone number (1–60) for a WGS 84 position, honouring the two standard
 // exceptions to the 6° grid.
@@ -40,7 +42,8 @@ export function suggestProjectedCrs(positions) {
   )
   if (!pts.length) return null
   const lat = median(pts.map((p) => p.lat))
-  const lon = median(pts.map((p) => p.lon))
+  const centre = centralLongitude(pts.map((p) => p.lon))
+  const lon = wrapLongitude(median(pts.map((p) => unwrapLongitude(p.lon, centre))))
   const base = { lat, lon, count: pts.length }
   if (lat < -80) return { ...base, code: 'EPSG:3031', name: 'Antarctic Polar Stereographic' }
   if (lat >= 84) return { ...base, code: 'EPSG:3413', name: 'Arctic Polar Stereographic (NSIDC)' }

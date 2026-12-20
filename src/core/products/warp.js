@@ -10,6 +10,8 @@
 // integer values at cell centres (u = (x − originX) / gsd − ½), which is what a
 // bilinear sample needs.
 
+import { unwrapLongitude } from '../longitude.js'
+
 const EDGE_SAMPLES = 64
 
 // Snapping a grid: its cell edges on whole multiples of the cell size, so grids from
@@ -37,15 +39,26 @@ export function gridAligned(geo, g = 0) {
  *  outline (each edge densified, so a curved edge still bounds), and a cell of the same
  *  ground size as the source's at its centre unless `gsd` is given; with `snap`, the box
  *  widened to whole multiples of the cell. Throws when the outline does not transform
- *  (outside the target CRS's domain). */
-export function warpGrid(src, forward, { gsd = 0, snap = false } = {}) {
+ *  (outside the target CRS's domain). With `geographic` (the target is in degrees),
+ *  longitudes are taken next to the centre's, so a raster across the 180° meridian gets
+ *  a grid there (east past 180) rather than one around the globe. */
+export function warpGrid(src, forward, { gsd = 0, snap = false, geographic = false } = {}) {
   const { width: W, height: H, gsd: g, originX: ox, originY: oy } = src
+  const cx = ox + (W * g) / 2,
+    cy = oy - (H * g) / 2
+  const centreLon = geographic ? forward(cx, cy)[0] : 0
+  const fwd = geographic
+    ? (x, y) => {
+        const [tx, ty] = forward(x, y)
+        return [unwrapLongitude(tx, centreLon), ty]
+      }
+    : forward
   let minX = Infinity,
     maxX = -Infinity,
     minY = Infinity,
     maxY = -Infinity
   const add = (x, y) => {
-    const [tx, ty] = forward(x, y)
+    const [tx, ty] = fwd(x, y)
     if (!Number.isFinite(tx) || !Number.isFinite(ty))
       throw new Error("the raster's outline lies outside the target CRS")
     if (tx < minX) minX = tx
@@ -63,11 +76,9 @@ export function warpGrid(src, forward, { gsd = 0, snap = false } = {}) {
   let cell = gsd
   if (!(cell > 0)) {
     // The source centre cell's image is a parallelogram; keep its area.
-    const cx = ox + (W * g) / 2,
-      cy = oy - (H * g) / 2
-    const p0 = forward(cx, cy),
-      px = forward(cx + g, cy),
-      py = forward(cx, cy - g)
+    const p0 = fwd(cx, cy),
+      px = fwd(cx + g, cy),
+      py = fwd(cx, cy - g)
     cell = Math.sqrt(Math.abs((px[0] - p0[0]) * (py[1] - p0[1]) - (px[1] - p0[1]) * (py[0] - p0[0])))
   }
   if (!(cell > 0)) throw new Error('the raster has no extent in the target CRS')
