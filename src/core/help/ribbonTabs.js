@@ -1202,6 +1202,7 @@ export const TABS = [
           },
           {
             id: 'export-undistorted',
+            guide: 'export-undistorted',
             tip: 'The photos with the lens distortion removed, as JPEG or PNG',
             label: 'Undistorted\nImages',
             icon: 'image',

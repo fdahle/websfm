@@ -713,21 +713,27 @@ watch(
 
       <!-- Undistorted images -->
       <template v-else-if="kind === 'undistorted'">
-        <SettingsField
-          :label="t('export.undistorted.border')"
-          label-for="umode"
-          :hint="t('export.undistorted.borderHint')"
-        >
+        <SettingsField label-for="umode" :hint="t('export.undistorted.borderHint')">
+          <template #label
+            ><FieldHelp op="export-undistorted" param="undistortMode">{{
+              t('export.undistorted.border')
+            }}</FieldHelp></template
+          >
           <select id="umode" v-model="settings.undistortMode" class="field-input field-select">
             <option value="crop">{{ t('export.undistorted.crop') }}</option>
             <option value="full">{{ t('export.undistorted.full') }}</option>
           </select>
         </SettingsField>
-        <SettingsField
-          v-if="settings.format === 'jpeg'"
-          :label="t('export.undistorted.quality', { q: settings.undistortQuality })"
-          label-for="uq"
-        >
+        <SettingsField v-if="settings.format === 'jpeg'" label-for="uq">
+          <template #label>
+            <FieldHelp
+              op="export-undistorted"
+              param="undistortQuality"
+              :value="settings.undistortQuality"
+              :default-value="EXPORT_DEFAULTS.undistortQuality"
+              >{{ t('export.undistorted.quality', { q: settings.undistortQuality }) }}</FieldHelp
+            >
+          </template>
           <input
             id="uq"
             v-model.number="settings.undistortQuality"
@@ -738,11 +744,16 @@ watch(
             class="field-input range"
           />
         </SettingsField>
-        <SettingsField
-          :label="t('export.undistorted.maxDim')"
-          label-for="umax"
-          :hint="t('export.undistorted.maxDimHint')"
-        >
+        <SettingsField label-for="umax" :hint="t('export.undistorted.maxDimHint')">
+          <template #label>
+            <FieldHelp
+              op="export-undistorted"
+              param="undistortMaxDim"
+              :value="settings.undistortMaxDim"
+              :default-value="EXPORT_DEFAULTS.undistortMaxDim"
+              >{{ t('export.undistorted.maxDim') }}</FieldHelp
+            >
+          </template>
           <input
             id="umax"
             v-model.number="settings.undistortMaxDim"

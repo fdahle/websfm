@@ -391,6 +391,24 @@ to 10 cm, and 5.1 cm / 78 % without the bowl.
 
 ---
 
+### Gaussian splatting from the undistorted images (2026-12-20)
+
+South Building (128 photos): WebSfM's sparse model and Export ▸ Undistorted Images at
+1,600 px (crop), commit 4d848a9a, against COLMAP's model of the same photos (the dataset's
+poses, triangulated with COLMAP 4.0.3 and undistorted by its `image_undistorter` at
+1,600 px). pycolmap 4.2.1 reads WebSfM's workspace as it comes (128 PINHOLE cameras, the
+images the size of their cameras, tie points reprojecting 0.21 px on average). Brush 0.3.0,
+7,000 steps, every eighth photo held out (the same 16 in both), exp/2026-12-20-splat-export:
+
+| workspace | tie points | held-out PSNR | SSIM |
+| --- | --- | --- | --- |
+| WebSfM | 124,366 | 22.49 dB | 0.750 |
+| COLMAP | 61,098 | 21.21 dB | 0.678 |
+
+Not a measure of camera accuracy alone: WebSfM's workspace seeds the splats with twice as
+many tie points. It shows the export trains in a splatting tool with no conversion, and at
+least as well as COLMAP's own workspace.
+
 ## Historical aerial film
 
 Casa Grande and Iceland are two of the image sets of
@@ -437,6 +455,23 @@ Metashape leads: it aligns all 125 scans against WebSfM's 124, its checkpoints a
 closer horizontally and level in height, and its DEM covers 66 against 64 % with a lower
 NMAD (1.38 against 1.41 m). On the same ground Metashape's DEM is the better too (RMSE /
 NMAD 14.57 / 1.29 against 20.36 / 1.41 m).
+
+### Self-calibration ▸ Full frame on film (2026-12-20)
+
+The frame terms b1, b2 freed with the rest of the lens (`f,cxcy,k1,k2,k3,p,b1,b2`) against
+Auto and `f,cxcy,k1,k2,k3`, same matches per block, GCPs in the solve, checkpoints RMS
+H / V (m), commit 425f13b1 (exp/2026-12-20-full-frame-film).
+
+| block | Auto | f,cxcy,k1–k3 | Full frame | b1, b2 solved |
+| --- | --- | --- | --- | --- |
+| Casa Grande 1978 (11 checks) | 1.073 / 0.985 | 1.074 / 0.986 | 0.695 / 1.088 | 0.39, 0.99 px |
+| Iceland 1980 (18 checks) | 1.804 / 1.104 | 1.806 / 1.100 | 1.801 / 1.130 | −1.83, −0.07 px |
+
+b1, b2 stay within 2 px: each scan's fiducial affine already takes out the scanner's scale
+and shear. On Casa Grande the extra terms let the GCP-anchored solve move the focal 5.7 %
+below the certificate (6,115 → 5,766 px, ± 109), which trades horizontal for vertical
+error; on Iceland the control fits better and the checkpoints do not. Full frame stays a
+setting for calibration blocks, off by default.
 
 ### Antarctic trimetrogon film (TMA), no ground control
 
