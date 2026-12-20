@@ -214,9 +214,13 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
     if (!images.value.length) return { ok: false, cancelled: false, reason: 'Image Quality: no photos to score' }
     const ids = images.value.filter((img) => rescore || img.quality?.sharpness == null).map((img) => img.id)
     if (ids.length) {
-      progress.open(msg('progress.title.imageQuality'), ids.length, () => cancelWorkers('image quality cancelled'), {
-        unit: 'images',
-      })
+      const opened = progress.open(
+        msg('progress.title.imageQuality'),
+        ids.length,
+        () => cancelWorkers('image quality cancelled'),
+        { unit: 'images', source: 'Images' },
+      )
+      if (!opened) return { ok: false, cancelled: false, reason: 'Another run is in progress' }
       let ok = false,
         cancelled
       try {

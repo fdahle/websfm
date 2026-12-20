@@ -58,7 +58,7 @@ const REQ = {
 }
 
 const progress = () => ({
-  open: vi.fn(),
+  open: vi.fn(() => true), // the card was free (usePipeline openIfFree)
   report: vi.fn(),
   close: vi.fn(async () => {}),
   aborted: ref(false),

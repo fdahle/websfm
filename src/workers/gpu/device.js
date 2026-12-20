@@ -35,9 +35,22 @@ export function isGpuAvailable() {
 // Resolve to { device, adapter, info, limits } or null. Cached; safe to call per
 // depth-map run. On device loss the cache is dropped so the next call re-inits
 // (or, if the GPU is gone for good, falls back to WASM).
-export function ensureDevice() {
+// A failed acquisition (no adapter, the device refused) is tried again once
+// RETRY_AFTER_MS has passed: the GPU may come back (its process restarting after a loss),
+// and a worker lives for the session. Not on every call, so a machine without a usable
+// GPU does not ask for an adapter per image.
+const RETRY_AFTER_MS = 30_000
+let failedAt = 0
+export function ensureDevice({ now = Date.now } = {}) {
   if (!isGpuAvailable()) return Promise.resolve(null)
-  if (!devicePromise) devicePromise = initDevice()
+  if (devicePromise && failedAt && now() - failedAt >= RETRY_AFTER_MS) devicePromise = null
+  if (!devicePromise) {
+    failedAt = 0
+    devicePromise = initDevice().then((state) => {
+      if (!state) failedAt = now()
+      return state
+    })
+  }
   return devicePromise
 }
 

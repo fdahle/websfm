@@ -97,3 +97,35 @@ it("a dialog's own run (Read text) holds back another run until it ends", async 
   expect(await p.runEditClouds({ mode: 'filter' })).toMatchObject({ ok: true })
   expect(editClouds).toHaveBeenCalledOnce()
 })
+
+it('a job on the bare progress card is refused while another run holds it, and a typo in the console fails no run', async () => {
+  setActivePinia(createPinia())
+  const { useLog } = await import('./useLog.js')
+  let finish
+  const p = usePipeline({
+    images: ref([]),
+    detectAll: stub(),
+    matchAll: stub(),
+    reconstruct: stub(),
+    computeDepthMaps: stub(),
+    densify: stub(),
+    generateDem: stub(),
+    generateOrtho: stub(),
+    generateMesh: stub(),
+    editClouds: vi.fn(() => new Promise((r) => (finish = r))),
+    textureMesh: stub(),
+  })
+  const run = p.runEditClouds({ mode: 'filter' })
+  await Promise.resolve()
+  expect(p.progressOpen.value).toBe(true)
+  const title = p.progressTitle.value
+  // Image quality and masks open the card themselves (progress.open): not over this run.
+  expect(p.progress.open('Image quality', 3, null, { source: 'Images' })).toBe(false)
+  expect(p.progressTitle.value).toBe(title)
+  // An error typed beside the run is the console's, not the run's.
+  useLog().log('Unknown command: flter.', 'error', 'Console')
+  finish({ id: 'c' })
+  expect(await run).toMatchObject({ ok: true })
+  expect(p.lastRun.value).toMatchObject({ ok: true })
+  expect(p.progress.open('Image quality', 3, null, { source: 'Images' })).toBe(true)
+})

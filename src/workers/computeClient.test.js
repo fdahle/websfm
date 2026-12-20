@@ -126,6 +126,27 @@ describe('a worker that errors', () => {
     expect(slot).toBe(0)
   })
 
+  it('leaves a slot that gave up out of the unpinned calls while another worker lives', async () => {
+    if (client.POOL_SIZE === 1) return
+    // Slot 0 failed three times in a row (above): it holds no worker and no job, so it
+    // looked the least loaded and took every other call, which then failed.
+    const results = await Promise.all(
+      Array.from({ length: 2 * client.POOL_SIZE }, () => {
+        const job = client.readDemWindow({})
+        const sent = new Promise((r) => setTimeout(() => r('sent'), 0))
+        return Promise.race([
+          job.then(
+            () => 'answered',
+            (e) => e.message,
+          ),
+          sent,
+        ])
+      }),
+    )
+    expect(results.filter((r) => /failed 3 times/.test(r))).toEqual([])
+    client.terminateAll('reset for this test')
+  })
+
   it('fails its jobs when a reply cannot be read, instead of leaving them pending', async () => {
     client.terminateAll('reset for this test')
     const job = client.matchGpuBegin({}).catch((e) => e)

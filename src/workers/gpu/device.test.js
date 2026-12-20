@@ -55,3 +55,29 @@ describe('lossDetail', () => {
     expect(device.lossDetail()).toBe('')
   })
 })
+
+describe('a failed acquisition', () => {
+  it('is tried again after a while, not on every call', async () => {
+    vi.resetModules()
+    const fake = fakeGpu()
+    let adapters = 0
+    const working = fake.gpu.requestAdapter
+    let gone = true // the GPU process restarting: no adapter for now
+    vi.stubGlobal('navigator', {
+      gpu: { requestAdapter: async () => (adapters++, gone ? null : working()) },
+    })
+    const device = await import('./device.js')
+    let t = 1_000_000
+    const now = () => t
+    expect(await device.ensureDevice({ now })).toBeNull()
+    t += 5_000
+    expect(await device.ensureDevice({ now })).toBeNull()
+    expect(adapters).toBe(1) // within the pause: the failure stands
+    gone = false
+    t += 30_000
+    expect(await device.ensureDevice({ now })).toMatchObject({ device: fake.devices[0] })
+    expect(adapters).toBe(2)
+    await device.ensureDevice({ now })
+    expect(adapters).toBe(2) // a device in hand is kept
+  })
+})

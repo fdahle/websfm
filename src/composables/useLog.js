@@ -23,9 +23,14 @@ const shared = import.meta.hot?.data?.logState ?? {
   listeners: new Set(),
   seq: 0,
   errors: 0, // `error` lines logged this session (errorCount: did a run fail?)
+  // Of them, those no run writes: a command typed beside a run, the viewer's (errorCount).
+  asideErrors: 0,
 }
 if (import.meta.hot) import.meta.hot.data.logState = shared
 const entries = shared.entries
+// Sources whose errors are never a run's: typed commands and their replies, and the 3D
+// view or map failing to show something. A run judges itself by the rest (errorCount).
+const ASIDE_SOURCES = new Set(['Console', 'Viewer'])
 const NOTIFY_MS = 50
 let notifyTimer = null
 function notifySoon() {
@@ -101,7 +106,10 @@ export function useLog() {
       channel,
       ...(opts.command ? { command: opts.command } : {}),
     }
-    if (level === 'error') shared.errors = (shared.errors ?? 0) + 1
+    if (level === 'error') {
+      shared.errors = (shared.errors ?? 0) + 1
+      if (ASIDE_SOURCES.has(source)) shared.asideErrors = (shared.asideErrors ?? 0) + 1
+    }
     const buf = entries.value
     buf.push(entry)
     if (buf.length > MAX_BUFFER) buf.splice(0, buf.length - (MAX_BUFFER - TRIM_CHUNK))
@@ -128,7 +136,9 @@ export function useLog() {
 
   // How many `error` lines this session has logged: a run compares it before and after
   // (usePipeline.js finishRun), since a store catches its own failures and logs them.
-  const errorCount = () => shared.errors ?? 0
+  // The error lines a run may have written: every one but those from sources no run
+  // logs under (a typo in the console during a run is not the run failing).
+  const errorCount = () => (shared.errors ?? 0) - (shared.asideErrors ?? 0)
 
   return { entries, log, clear, onLog, takePending, errorCount, MAX_BUFFER }
 }

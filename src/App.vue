@@ -47,6 +47,7 @@ import { useModelTools } from './composables/useModelTools.js'
 import { useFiducialTools } from './composables/useFiducialTools.js'
 import { useRasterTabs } from './composables/useRasterTabs.js'
 import { useDialogRuns } from './composables/useDialogRuns.js'
+import { dialogRunTitle } from './composables/useDialogBusy.js'
 import { useViewState } from './composables/useViewState.js'
 import { useCommandDispatch } from './composables/useCommandDispatch.js'
 import { bindConsole } from './composables/useCommands.js'
@@ -867,6 +868,8 @@ const {
 const workInFlight = computed(
   () =>
     progressOpen.value ||
+    // A dialog's own run (Read text, Split panoramic strips) shows no progress card.
+    !!dialogRunTitle.value ||
     // Between a workflow's stages no progress card is up, but the run is not done.
     workflowRunning.value ||
     projectLoading.value ||
@@ -878,7 +881,7 @@ const workInFlight = computed(
 useBeforeUnload(() => workInFlight.value)
 // Which of those holds the tab, as an id UpdatePrompt words ("… once the project is saved").
 const workInFlightReason = computed(() => {
-  if (progressOpen.value) return 'run'
+  if (progressOpen.value || dialogRunTitle.value) return 'run'
   if (workflowRunning.value) return 'workflow'
   if (projectLoading.value) return 'opening'
   if (pendingImageWork.value > 0) return 'images'

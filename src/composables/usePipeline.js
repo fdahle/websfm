@@ -244,6 +244,22 @@ export function usePipeline({
     return cancelled ? refused('Cancelled', true) : { ok, cancelled: false, ...(reason ? { reason } : {}) }
   }
 
+  // Open the progress card unless another run holds it (or the workers, as a dialog's
+  // own run does), which is refused with a log line under `opts.source`. → opened.
+  function openIfFree(title, total, onCancel, opts = {}) {
+    const running = progressOpen.value ? progressTitle.value : dialogRunTitle.value
+    if (running) {
+      useLog().log(
+        `${render(title)}: not started while "${render(running)}" runs — wait for it, or cancel it`,
+        'warn',
+        opts.source,
+      )
+      return false
+    }
+    openProgress(title, total, onCancel, opts)
+    return true
+  }
+
   // Open the progress modal, run `body`, and always close it again. Most store runs
   // catch their own errors, but some await before their `try` (a frame lookup, a
   // model read): a rejection there would skip finishRun, leave the modal open and
@@ -255,16 +271,7 @@ export function usePipeline({
     // One run at a time: a second one (typed in the console, a double click) would take
     // over the first's progress card and its Cancel. Refused, as open and delete are.
     // A dialog's own run (Read text, Split panoramic strips) holds the workers just the same.
-    const running = progressOpen.value ? progressTitle.value : dialogRunTitle.value
-    if (running) {
-      useLog().log(
-        `${render(title)}: not started while "${render(running)}" runs — wait for it, or cancel it`,
-        'warn',
-        opts.source,
-      )
-      return refused('Another run is in progress')
-    }
-    openProgress(title, total, onCancel, opts)
+    if (!openIfFree(title, total, onCancel, opts)) return refused('Another run is in progress')
     try {
       return await body()
     } catch (err) {
@@ -523,6 +530,7 @@ export function usePipeline({
     // a frozen UI with no bar. Exposed rather than reimplemented so there stays
     // exactly one place that clamps the fraction monotonically and lands on 100%
     // once (see ProgressModal's 99% cap).
-    progress: { open: openProgress, report, close: closeProgress, aborted },
+    // `open` refuses (false, logged) while another run holds the card, as withProgress does.
+    progress: { open: openIfFree, report, close: closeProgress, aborted },
   }
 }

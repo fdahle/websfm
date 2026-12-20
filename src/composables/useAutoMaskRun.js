@@ -178,7 +178,7 @@ export function useAutoMaskRun(progress) {
     const isCancelled = () => cancelled || progress.aborted.value
     const t0 = performance.now()
     const steps = autoMaskSteps({ edges, text: req.text, content, object: object !== 'off' })
-    progress.open(
+    const opened = progress.open(
       t('autoMask.title'),
       sized.length,
       () => {
@@ -189,8 +189,9 @@ export function useAutoMaskRun(progress) {
         objectMask.cancel()
         cancelRun('Masks cancelled')
       },
-      { unit: 'photos', steps },
+      { unit: 'photos', steps, source: 'Images' },
     )
+    if (!opened) return { ok: false, cancelled: false, reason: 'Another run is in progress' }
     let parts = null
     let ok = true,
       failure = ''

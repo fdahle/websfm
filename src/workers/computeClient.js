@@ -266,15 +266,19 @@ export function configureWorkerPoolSize(value) {
 // skipping `avoid` when any other worker is there. Round-robin alone sent a call to a
 // worker still busy with a long one while another stood idle: quarry's 1,909 CPU match
 // pairs kept the pool's 8 workers busy only 61 % of the time.
+// A slot that gave up (MAX_START_FAILURES in a row, workerAt) holds no worker and no job,
+// so it would look the least loaded and take every call; it is skipped while any slot lives.
 function leastLoadedSlot(pool, avoid) {
   const inFlight = new Map(pool.map((w) => [w, 0]))
   for (const { worker } of pending.values()) if (inFlight.has(worker)) inFlight.set(worker, inFlight.get(worker) + 1)
   const skip = avoid != null && pool.length > 1 ? avoid % pool.length : -1
+  const gaveUp = (slot) => !pool[slot] && (startFailures[slot] ?? 0) >= MAX_START_FAILURES
+  const anyLive = pool.some((_, slot) => !gaveUp(slot))
   const from = rr++ % pool.length
   let best = -1
   for (let k = 0; k < pool.length; k++) {
     const slot = (from + k) % pool.length
-    if (slot === skip) continue
+    if (slot === skip || (anyLive && gaveUp(slot))) continue
     if (best < 0 || inFlight.get(pool[slot]) < inFlight.get(pool[best])) best = slot
   }
   return best
