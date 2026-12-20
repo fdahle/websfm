@@ -3,7 +3,9 @@ import { computed, ref } from 'vue'
 import { useModalStackEntry } from '../../../composables/useModalStack.js'
 import { t } from '../../../composables/useI18n.js'
 // Shared modal chrome (WS5): overlay + centered panel + header (title/close) + scrollable
-// body slot + footer slot. Clicking the backdrop closes (@click.self) and Escape closes
+// body slot + footer slot. Clicking the backdrop closes, a press and release both on it
+// (a drag that selects text in a field and ends outside the panel makes the browser
+// fire its click on the overlay, which must not close the dialog), and Escape closes
 // (@keydown.esc, stopped here so App's global Escape handler does not also act). While
 // mounted, the shell is on the modal stack (composables/useModalStack.js), so Escape
 // with the focus outside it closes it too when it is the newest modal.
@@ -45,11 +47,26 @@ const panelStyle = computed(() => ({
 function close() {
   if (props.dismissible) emit('close')
 }
+// Whether the last press began on the backdrop itself (see the header).
+let pressedOnBackdrop = false
+function onPress(onBackdrop = false) {
+  pressedOnBackdrop = onBackdrop
+}
+function onBackdropClick() {
+  if (pressedOnBackdrop) close()
+  pressedOnBackdrop = false
+}
 useModalStackEntry(close)
 </script>
 
 <template>
-  <div class="overlay" :class="{ over }" @click.self="close" @keydown.esc.stop="close">
+  <div
+    class="overlay"
+    :class="{ over }"
+    @pointerdown="onPress($event.target === $event.currentTarget)"
+    @click.self="onBackdropClick"
+    @keydown.esc.stop="close"
+  >
     <div
       ref="modal"
       class="modal"

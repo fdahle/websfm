@@ -114,3 +114,28 @@ test('Show advanced settings is greyed out where no step has advanced fields', a
   await expect(advanced).not.toBeChecked()
   await expect(advanced).toHaveAttribute('title', 'There are no advanced settings here')
 })
+
+test('a drag that ends on the backdrop keeps the dialog open; a click there closes it', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'pointer logic: one browser is enough')
+  test.setTimeout(120_000)
+  await openFixture(page)
+  await page.evaluate(async () => {
+    const { useModalsStore } = await import('/src/stores/useModalsStore.js')
+    useModalsStore().depthMapsOpen = true
+  })
+  const dialog = page.getByRole('dialog', { name: 'Build Depth Maps' })
+  await expect(dialog).toBeVisible()
+  // Press inside the panel (as when selecting a field's text), release on the backdrop.
+  const box = await dialog.boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + 20)
+  await page.mouse.down()
+  await page.mouse.move(5, 5, { steps: 5 })
+  await page.mouse.up()
+  await expect(dialog).toBeVisible()
+  // A plain click on the backdrop still closes it.
+  await page.mouse.click(5, 5)
+  await expect(dialog).toBeHidden()
+})
