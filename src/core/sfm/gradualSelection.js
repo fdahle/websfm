@@ -17,6 +17,13 @@ function recordedPixel(x, y, K, lens) {
   for (const layer of lens.layers) p = distortPixel(p.x, p.y, K, layer)
   return p
 }
+// Its inverse: the recorded pixel → the camera's view, the layers taken out in turn.
+function viewPixel(x, y, K, lens) {
+  if (!lens?.layers) return undistortPixel(x, y, K, lens)
+  let p = { x, y }
+  for (const layer of [...lens.layers].reverse()) p = undistortPixel(p.x, p.y, K, layer)
+  return p
+}
 
 // points: SparsePoints. Per point, as columns (transferable, no object per point):
 //   error  RMS reprojection error in px (NaN: no stored observation; Infinity: behind a camera)
@@ -187,6 +194,10 @@ async function constrainedRefine(cameras, kept, bundleAdjust, constraints, { sub
             k3: lenses[i]?.k3 || 0,
             p1: lenses[i]?.p1 || 0,
             p2: lenses[i]?.p2 || 0,
+            // A film frame's affinity: held at its value (no refine bit), and in the
+            // result, so it is neither fitted away into the other terms nor dropped.
+            b1: lenses[i]?.b1 || 0,
+            b2: lenses[i]?.b2 || 0,
           }
         : c.K,
   )
@@ -317,18 +328,20 @@ export async function anchorSparseModel(cameras, points, bundleAdjust, constrain
 // cleaning points.
 //
 // The model is pinhole by invariant (CLAUDE.md ▸ Pipelines ▸ 3): its observations are
-// the recorded pixels with the lens taken out. 'f' and 'f,cxcy' solve in that view and
-// keep the lens. 'full' (Metashape's f, cx, cy, k1–k3, p1, p2) puts each camera's lens
-// back on its observations, as Sparse Model's solves do (bundleSession.js lensFrame),
-// solves the whole lens with the poses and points, and re-derives the view with the new
-// lens about the new K; the caller records the new lens in the model's calibration, so
-// dense, the GCP marks and every view of the photos use it.
+// the recorded pixels with the lens taken out about K. Every mode puts each camera's lens
+// back on its observations, as Sparse Model's solves do (bundleSession.js lensFrame), and
+// re-derives the view about the new K, since a view undistorted about the old K no longer
+// matches what dense undistorts with the new one. 'f' and 'f,cxcy' hold the lens (a lens
+// of more than one layer, or a rational one, the solve cannot carry: that camera solves
+// in its view, which is still re-derived). 'full' (Metashape's f, cx, cy, k1–k3, p1, p2)
+// solves the whole lens with the poses and points; the caller records the new lens in
+// the model's calibration, so dense, the GCP marks and every view of the photos use it.
 //
 // settings: { refine: 'f' | 'f,cxcy' | 'full', sensorOfUuid: { [uuid]: int },
 //   holdOfUuid: { [uuid]: hold bits } — the Sensors table's Fixed ticks (selfCalHolds.js),
-//   lensOfUuid: { [uuid]: lens } — the model's lens per camera: a fisheye's for every
-//   mode, a Brown one ({ k1, k2, k3, p1, p2 }) too for 'full', which may carry `layers`
-//   (recordedPixel) when its view was undistorted by more than one lens }
+//   lensOfUuid: { [uuid]: lens } — the model's lens per camera: a fisheye's, a Brown one
+//   ({ k1, k2, k3, p1, p2, b1, b2 }), which may carry `layers` (recordedPixel) when its view
+//   was undistorted by more than one lens, or ('f', 'f,cxcy') a rational one }
 export const OPTIMIZE_REFINE_MODES = ['f', 'f,cxcy', 'full']
 // A focal that moves more than this is a runaway, not a refinement (the B4 seed
 // went fx 2389 → 4796 while the cost fell): refuse rather than commit it.
@@ -345,7 +358,13 @@ export async function optimizeCameras(cameras, points, settings, bundleAdjust, c
   const holdOf = settings.holdOfUuid || {}
   const full = refine === 'full'
   const lensOfUuid = settings.lensOfUuid || {}
-  const lensOf = (id) => (lensOfUuid[id]?.fisheye || (full && lensOfUuid[id]) ? lensOfUuid[id] : null)
+  // The lens each camera's view was undistorted by, and the one the solve puts back.
+  const viewLensOf = (id) => lensOfUuid[id] ?? null
+  const lensOf = (id) => {
+    const l = viewLensOf(id)
+    if (!l || l.fisheye || full) return l
+    return l.layers || l.k4 || l.k5 || l.k6 ? null : l
+  }
   const anyFisheye = [...cameras.keys()].some((id) => lensOfUuid[id]?.fisheye)
   // The whole lens: Brown k1–k3 with p1, p2 (bit p), a fisheye's k1–k4.
   const baRefine = full ? `f,cxcy,k1,k2,k3,p${anyFisheye ? ',k4' : ''}` : refine
@@ -380,13 +399,20 @@ export async function optimizeCameras(cameras, points, settings, bundleAdjust, c
   // The lens each camera has after the solve: the solved one for 'full', else its own.
   const newLens = new Map(
     entries.map(([id], i) => {
-      if (!full) return [id, lensOf(id)]
+      if (!full) return [id, viewLensOf(id)]
       const r = intr[i]
       return [
         id,
         r.fisheye
           ? { fisheye: true, k1: r.k1 || 0, k2: r.k2 || 0, k3: r.k3 || 0, k4: r.k4 || 0 }
-          : { k1: r.k1 || 0, k2: r.k2 || 0, k3: r.k3 || 0, p1: r.p1 || 0, p2: r.p2 || 0 },
+          : {
+              k1: r.k1 || 0,
+              k2: r.k2 || 0,
+              k3: r.k3 || 0,
+              p1: r.p1 || 0,
+              p2: r.p2 || 0,
+              ...(r.b1 || r.b2 ? { b1: r.b1 || 0, b2: r.b2 || 0 } : {}),
+            },
       ]
     }),
   )
@@ -399,12 +425,12 @@ export async function optimizeCameras(cameras, points, settings, bundleAdjust, c
   // lens; dense pairs the lens with the camera's K, so a moved K or a new lens re-derives
   // them (old K and lens → recorded pixel → new K and lens), as selfCalFold.js does.
   const remapPixel = (id, x, y) => {
-    const lens0 = lensOf(id),
+    const lens0 = viewLensOf(id),
       lens1 = newLens.get(id),
       K0 = cameras.get(id)?.K
     if ((!lens0 && !lens1) || !K0) return null
     const raw = lens0 ? recordedPixel(x, y, K0, lens0) : { x, y }
-    const q = lens1 ? undistortPixel(raw.x, raw.y, newK.get(id), lens1) : raw
+    const q = lens1 ? viewPixel(raw.x, raw.y, newK.get(id), lens1) : raw
     return [q.x, q.y]
   }
   return {

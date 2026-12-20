@@ -56,6 +56,39 @@ export function rowCamera(cam, row, col = cam.K?.cx) {
   }
 }
 
+// A two-view point seen at pixels `a` in camA and `b` in camB ({ x, y }), solved through
+// the cameras each observation was read by (rowCamera), so a rolling-shutter photo's rows
+// are seen from where it was when it read them; with two global-shutter cameras, the plain
+// two-view solve. Linear least squares on the DLT's equations, in normalized coordinates.
+// → { x, y, z }, or null when the rays are parallel.
+export function rowTriangulate(camA, a, camB, b) {
+  const A = [],
+    rhs = []
+  for (const [cam, p] of [
+    [rowCamera(camA, a.y, a.x), a],
+    [rowCamera(camB, b.y, b.x), b],
+  ]) {
+    const { R, t, K } = cam
+    const xn = (p.x - K.cx) / K.fx,
+      yn = (p.y - K.cy) / K.fy
+    A.push([0, 1, 2].map((j) => xn * R[2][j] - R[0][j]))
+    rhs.push(t[0] - xn * t[2])
+    A.push([0, 1, 2].map((j) => yn * R[2][j] - R[1][j]))
+    rhs.push(t[1] - yn * t[2])
+  }
+  // Normal equations, 3 × 3, by Cramer's rule.
+  const N = [0, 1, 2].map((i) => [0, 1, 2].map((j) => A.reduce((s, row) => s + row[i] * row[j], 0)))
+  const v = [0, 1, 2].map((i) => A.reduce((s, row, k) => s + row[i] * rhs[k], 0))
+  const det = (m) =>
+    m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) -
+    m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) +
+    m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])
+  const d = det(N)
+  if (!(Math.abs(d) > 1e-18)) return null
+  const col = (j) => det(N.map((row, i) => row.map((x, k) => (k === j ? v[i] : x))))
+  return { x: col(0) / d, y: col(1) / d, z: col(2) / d }
+}
+
 // Project a world point through { R, t, K } to pixel coords. Returns { u, v } or
 // null when the point lies on the camera plane (|z_cam| ≈ 0). Points *behind* the
 // camera still project (negative depth) — callers gate cheirality separately.

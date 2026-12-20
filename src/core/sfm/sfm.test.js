@@ -1166,6 +1166,35 @@ describe('retriangulatePairs / mergeSplitTracks (A3)', () => {
     expect(tracks.liveCount()).toBe(0)
   })
 
+  it('solves a rolling-shutter pair through the cameras each row was read by', async () => {
+    const { triangulateDlt } = await import('./reconstruction.js')
+    // The camera moves 0.6 units across one readout, 10 units from the points: its edge
+    // rows are seen from well off the frame's middle pose.
+    const rs = { v: [12, 0, 0], h: META.height, tau: 0.05 }
+    const rsCams = new Map(uuids.map((u, i) => [u, { R: Rs[i], t: ts[i], K: Kobj, rs }]))
+    const world = []
+    for (let i = 0; i < 25; i++) world.push([((i % 5) - 2) * 1.2, (Math.floor(i / 5) - 2) * 1.2, 10])
+    const seen = (u) => world.map((X) => projectPoint(rsCams.get(u), ...X)).map((p) => ({ x: p.u, y: p.v }))
+    const sets = [keypointSetFrom(seen('c0')), keypointSetFrom(seen('c1'))]
+    const { tracks, ids } = tracksFrom([], uuids)
+    const { added } = await retriangulatePairs({
+      tracks,
+      ids,
+      cameras: rsCams,
+      pairs: [{ idA: 'c0', idB: 'c1', matches: world.map((_, i) => [i, i]) }],
+      keypointsAt: (img) => sets[img] ?? null,
+      maxReprojPx: 1,
+      triangulate: triangulateDlt,
+    })
+    expect(added).toBe(world.length)
+    let worst = 0
+    for (const p of pointsOf(tracks, ids)) {
+      const X = world[p.views.get('c0')]
+      worst = Math.max(worst, Math.hypot(p.x - X[0], p.y - X[1], p.z - X[2]))
+    }
+    expect(worst).toBeLessThan(1e-6)
+  })
+
   it('triangulates only the matches `only` accepts (the rescue’s pass for stalled photos)', async () => {
     const triangulate = async () => [{ x: W[0], y: W[1], z: W[2], srcIdx: 0 }]
     const run = async (only) => {

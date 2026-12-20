@@ -476,6 +476,127 @@ it('optimizeCameras with the full lens solves a lens the model did not have, and
   expect(focal.costAfter).toBeGreaterThan(10 * result.costAfter)
 })
 
+it("optimizeCameras with the full lens keeps a film frame's affinity b1, b2", async () => {
+  const { bundleAdjust } = await import('./reconstruction.js')
+  const { distortPixel, undistortPixel } = await import('./distortion.js')
+  // The photos were taken through this lens, with a frame affinity (pixels); the model
+  // holds that lens and a 3 % wrong focal, its views undistorted about them.
+  const lens = { k1: -0.08, k2: 0.012, k3: 0, p1: 0.0008, p2: -0.0005, b1: 6, b2: -2.5 }
+  const trueK = { fx: 1000, fy: 1000, cx: 0, cy: 0 },
+    seedK = { fx: 970, fy: 970, cx: 0, cy: 0 }
+  const cams = new Map()
+  for (let i = 0; i < 9; i++) {
+    const a = ((i % 3) - 1) * 0.2,
+      b = (Math.floor(i / 3) - 1) * 0.2
+    const [ca, sa, cb, sb] = [Math.cos(-a), Math.sin(-a), Math.cos(b), Math.sin(b)]
+    const R = [
+      [ca, sa * sb, sa * cb],
+      [0, cb, -sb],
+      [-sa, ca * sb, ca * cb],
+    ]
+    const C = [10 * Math.sin(a), -10 * Math.sin(b), 10 - 10 * Math.cos(a) * Math.cos(b)]
+    cams.set(`f${i}`, { R, t: R.map((row) => -(row[0] * C[0] + row[1] * C[1] + row[2] * C[2])), K: seedK })
+  }
+  let seed = 5
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const pts = SparsePoints.fromRecords(
+    Array.from({ length: 300 }, (_, j) => {
+      const w = [rnd() * 14 - 7, rnd() * 10 - 5, 10 + rnd() * 6 - 3]
+      const viewsPx = new Map(
+        [...cams].map(([id, c]) => {
+          const p = c.R.map((row, k) => row[0] * w[0] + row[1] * w[1] + row[2] * w[2] + c.t[k])
+          const r = distortPixel((trueK.fx * p[0]) / p[2], (trueK.fy * p[1]) / p[2], trueK, lens)
+          const q = undistortPixel(r.x, r.y, seedK, lens)
+          return [id, [q.x, q.y]]
+        }),
+      )
+      return { x: w[0], y: w[1], z: w[2], views: new Map([...cams.keys()].map((id) => [id, j])), viewsPx }
+    }),
+  )
+  const ids = [...cams.keys()]
+  const result = await optimizeCameras(
+    cams,
+    pts,
+    {
+      refine: 'full',
+      sensorOfUuid: Object.fromEntries(ids.map((id) => [id, 0])),
+      lensOfUuid: Object.fromEntries(ids.map((id) => [id, lens])),
+    },
+    bundleAdjust,
+  )
+  const got = result.lenses.f0
+  expect(got.b1).toBe(lens.b1)
+  expect(got.b2).toBe(lens.b2)
+  // With the affinity held, the rest of the lens and the focal come back as they were.
+  expect(Math.abs(result.cameras.get('f0').K.fx / 1000 - 1)).toBeLessThan(0.005)
+  expect(got.k1).toBeCloseTo(lens.k1, 2)
+  expect(result.costAfter).toBeLessThan(0.05)
+})
+
+it('optimizeCameras on the focal alone holds a Brown lens and re-derives the views about the new K', async () => {
+  const { bundleAdjust } = await import('./reconstruction.js')
+  const { distortPixel, undistortPixel } = await import('./distortion.js')
+  // The model has the right lens but a 3 % wrong focal; its views were undistorted about it.
+  const lens = { k1: -0.1, k2: 0.015, k3: 0, p1: 0.0006, p2: -0.0004 }
+  const trueK = { fx: 1000, fy: 1000, cx: 0, cy: 0 },
+    seedK = { fx: 970, fy: 970, cx: 0, cy: 0 }
+  const cams = new Map()
+  for (let i = 0; i < 9; i++) {
+    const a = ((i % 3) - 1) * 0.2,
+      b = (Math.floor(i / 3) - 1) * 0.2
+    const [ca, sa, cb, sb] = [Math.cos(-a), Math.sin(-a), Math.cos(b), Math.sin(b)]
+    const R = [
+      [ca, sa * sb, sa * cb],
+      [0, cb, -sb],
+      [-sa, ca * sb, ca * cb],
+    ]
+    const C = [10 * Math.sin(a), -10 * Math.sin(b), 10 - 10 * Math.cos(a) * Math.cos(b)]
+    cams.set(`g${i}`, { R, t: R.map((row) => -(row[0] * C[0] + row[1] * C[1] + row[2] * C[2])), K: seedK })
+  }
+  let seed = 23
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const raw = new Map([...cams.keys()].map((id) => [id, []]))
+  const pts = SparsePoints.fromRecords(
+    Array.from({ length: 300 }, (_, j) => {
+      const w = [rnd() * 14 - 7, rnd() * 10 - 5, 10 + rnd() * 6 - 3]
+      const viewsPx = new Map(
+        [...cams].map(([id, c]) => {
+          const p = c.R.map((row, k) => row[0] * w[0] + row[1] * w[1] + row[2] * w[2] + c.t[k])
+          const r = distortPixel((trueK.fx * p[0]) / p[2], (trueK.fy * p[1]) / p[2], trueK, lens)
+          raw.get(id)[j] = r
+          const q = undistortPixel(r.x, r.y, seedK, lens)
+          return [id, [q.x, q.y]]
+        }),
+      )
+      return { x: w[0], y: w[1], z: w[2], views: new Map([...cams.keys()].map((id) => [id, j])), viewsPx }
+    }),
+  )
+  const ids = [...cams.keys()]
+  const result = await optimizeCameras(
+    cams,
+    pts,
+    {
+      refine: 'f',
+      sensorOfUuid: Object.fromEntries(ids.map((id) => [id, 0])),
+      lensOfUuid: Object.fromEntries(ids.map((id) => [id, lens])),
+    },
+    bundleAdjust,
+  )
+  expect(result.lenses).toBeUndefined() // the lens is held, not written
+  expect(Math.abs(result.cameras.get('g0').K.fx / 1000 - 1)).toBeLessThan(0.002)
+  expect(result.costAfter).toBeLessThan(0.05)
+  // Each view is the recorded pixel undistorted with the same lens about the new K, as
+  // dense undistorts the photo.
+  let worst = 0
+  for (let j = 0; j < result.points.length; j++) {
+    result.points.forEachPixel(j, (id, px, py) => {
+      const q = undistortPixel(raw.get(id)[j].x, raw.get(id)[j].y, result.cameras.get(id).K, lens)
+      worst = Math.max(worst, Math.hypot(q.x - px, q.y - py))
+    })
+  }
+  expect(worst).toBeLessThan(5e-4)
+})
+
 it('optimizeCameras with the full lens takes a view undistorted by two lenses back to the recorded pixels', async () => {
   const { bundleAdjust } = await import('./reconstruction.js')
   const { distortPixel, undistortPixel } = await import('./distortion.js')

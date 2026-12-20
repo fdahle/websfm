@@ -7,7 +7,7 @@ import { DECIMATE_MESH_DEFAULTS } from '../../core/defaults.user.js'
 import { createEditHistory } from '../../core/editHistory.js'
 import { rawTexture } from './meshTexture.js'
 import { facePages, regroupByPage } from '../../core/products/texture/carry.js'
-import { isFisheyeModel, hasDistortion } from '../../core/sfm/distortion.js'
+import { hasDistortion } from '../../core/sfm/distortion.js'
 import { makeFrameModelResolver, calibrationSnapshot } from '../../core/sfm/displayFrame.js'
 import { packSparseCloud, unpackReconstructionResult } from '../../core/sfm/resultCodec.js'
 import {
@@ -549,28 +549,6 @@ export function createCloudEdits({
     }
   }
 
-  // The lens each fisheye camera of the main model was solved with — the run's
-  // (self-calibrated) lens where it has one, else its sensor's (displayFrame.js
-  // resolver) — as plain data for the worker. Empty without fisheye sensors.
-  function fisheyeLensByUuid() {
-    const cams = mainSparseCloud.value?.cameras
-    const fisheyeIds = new Set((sensors?.value ?? []).filter((s) => isFisheyeModel(s.distortionModel)).map((s) => s.id))
-    if (!cams || !fisheyeIds.size) return {}
-    const own = mainSparseCloud.value?.calibration
-    const frameModel = makeFrameModelResolver({
-      calibration: own ? toRaw(own) : null,
-      summary: toRaw(summary.value),
-      sensors: sensors.value,
-    })
-    const out = {}
-    for (const img of imagesStore.images) {
-      if (!fisheyeIds.has(img.sensorId) || !cams.has(img.uuid)) continue
-      const { dist } = frameModel(img)
-      if (dist?.fisheye) out[img.uuid] = { ...dist }
-    }
-    return out
-  }
-
   // The main model's lens join, as dense and the GCP marks read it.
   function currentFrameModel() {
     const own = mainSparseCloud.value?.calibration
@@ -581,10 +559,11 @@ export function createCloudEdits({
     })
   }
 
-  // Every registered camera's whole lens, for Optimize cameras ▸ Full lens: Brown
-  // (k1–k3, p1, p2) or a fisheye's; null for a camera without distortion. Throws for a
-  // lens the solve cannot fit: a rational one (k4–k6).
-  function modelLensByUuid() {
+  // Every registered camera's whole lens, for Optimize cameras: Brown (k1–k3, p1, p2, b1,
+  // b2) or a fisheye's; null for a camera without distortion. A rational lens (k4–k6) the
+  // full-lens solve cannot fit: it throws, unless `rational` (focal and principal point
+  // only, which hold the lens and need it only to re-derive the views).
+  function modelLensByUuid({ rational = false } = {}) {
     const cams = mainSparseCloud.value?.cameras
     if (!cams) return {}
     const frameModel = currentFrameModel()
@@ -592,12 +571,6 @@ export function createCloudEdits({
     for (const img of imagesStore.images) {
       if (!cams.has(img.uuid)) continue
       const { dist, selfCal } = frameModel(img)
-      if (dist && !dist.fisheye && (dist.k4 || dist.k5 || dist.k6))
-        throw new Error(`the lens of ${img.name} is a rational model (k4–k6), which this solve cannot refine`)
-      if (dist?.fisheye) {
-        out[img.uuid] = { ...dist }
-        continue
-      }
       const brown = (d) => ({
         k1: d?.k1 || 0,
         k2: d?.k2 || 0,
@@ -607,6 +580,17 @@ export function createCloudEdits({
         b1: d?.b1 || 0,
         b2: d?.b2 || 0,
       })
+      if (dist && !dist.fisheye && (dist.k4 || dist.k5 || dist.k6)) {
+        if (!rational)
+          throw new Error(`the lens of ${img.name} is a rational model (k4–k6), which this solve cannot refine`)
+        out[img.uuid] =
+          selfCal && hasDistortion(selfCal) ? { ...dist, layers: [brown(selfCal), { ...dist }] } : { ...dist }
+        continue
+      }
+      if (dist?.fisheye) {
+        out[img.uuid] = { ...dist }
+        continue
+      }
       if (selfCal && hasDistortion(selfCal)) {
         // An older run's radial correction on top of the sensor's lens: the recorded pixel
         // is the view with the correction, then the lens, put back; the solve starts from
@@ -1133,7 +1117,7 @@ export function createCloudEdits({
       const full = settings.refine === 'full'
       let lensOfUuid
       try {
-        lensOfUuid = full ? modelLensByUuid() : fisheyeLensByUuid()
+        lensOfUuid = modelLensByUuid({ rational: !full })
       } catch (err) {
         log(`Optimize cameras stopped: ${err.message}`, 'error', 'Sparse')
         return null
@@ -1148,9 +1132,9 @@ export function createCloudEdits({
         sourceId: sourceIds[0],
         createdAt: settings.createdAt,
         onProgress,
-        // Fisheye cameras (and, for the full lens, every camera) solve in recorded
-        // pixels with their lens, and their observations are re-derived about the new
-        // K and lens (gradualSelection.js).
+        // Every camera solves in recorded pixels with its lens (held, or for the full
+        // lens solved), and its observations are re-derived about the new K and lens
+        // (gradualSelection.js).
         run: (packed, survey) =>
           workerOptimizeSparse(
             packed,

@@ -495,11 +495,20 @@ pub fn solve_pnp(
     if best_count < 4 { return vec![]; }
 
     // Gauss-Newton polish on the inliers, re-selecting the inlier set after the
-    // first refinement so a slightly-off seed can still recruit its true support.
+    // first refinement so a slightly-off seed can still recruit its true support. A
+    // polish is kept only when it does not raise the MSAC cost the hypothesis won by
+    // (over every correspondence, so it cannot trade support for a tighter fit on fewer
+    // points): the fixed-damping steps can overshoot on a weak inlier set.
+    let msac = |r: &M3, t: &V3| -> f64 {
+        (0..n).map(|i| chei_err2(r, t, i).min(thresh2)).sum()
+    };
     let mut inliers = vec![false; n];
     for i in 0..n { inliers[i] = chei_err2(&best_r, &best_t, i) < thresh2; }
     for _ in 0..2 {
         let (r, t) = refine_pose(best_r, best_t, &pts3, &pts2, &inliers, fx64, fy64, cx64, cy64, 10);
+        let cost = msac(&r, &t);
+        if !(cost <= best_cost) { break; }
+        best_cost = cost;
         best_r = r;
         best_t = t;
         for i in 0..n { inliers[i] = chei_err2(&best_r, &best_t, i) < thresh2; }

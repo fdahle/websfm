@@ -21,7 +21,7 @@
 // `refreshTracks` (which renumbers them) runs only where that cache is invalidated.
 import { msg } from '../i18n/msg.js'
 import { pnpSamplesFor, solvePnp, triangulateDlt } from './reconstruction.js'
-import { projectPoint, triangulationAngle, cameraCenter } from './geometry.js'
+import { projectPoint, triangulationAngle, cameraCenter, rowTriangulate } from './geometry.js'
 import { toNorm, camToP34flat, retriangulatePairs } from './tracks.js'
 import {
   distortionIdentifiable,
@@ -390,7 +390,22 @@ export async function registerImages(ctx) {
 
       const newTri = await triangulateDlt(nNew, nReg, Pnew, Preg)
       triTotal += newTri.length
-      for (const { x, y, z, srcIdx } of newTri) {
+      // A rolling-shutter photo saw each keypoint from where it was at that row: its points
+      // are solved through those cameras, as the reprojection gate projects them.
+      const rs = newCam.rs?.h > 0 || regCam.rs?.h > 0
+      for (const t of newTri) {
+        const srcIdx = t.srcIdx
+        let { x, y, z } = t
+        if (rs) {
+          const kn = newKpOf(pairsToTri[srcIdx]),
+            kr = regKpOf(pairsToTri[srcIdx])
+          const q = rowTriangulate(newCam, { x: kpX(img.kp, kn), y: kpY(img.kp, kn) }, regCam, {
+            x: kpX(regImg.kp, kr),
+            y: kpY(regImg.kp, kr),
+          })
+          if (!q) continue
+          ;({ x, y, z } = q)
+        }
         if (projDepth(Pnew, x, y, z) > 0 && projDepth(Preg, x, y, z) > 0) {
           // P4.4: cheirality alone admits near-parallel-ray points whose depth is
           // wildly uncertain — those bursts poisoned interim BA (max residual

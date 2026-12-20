@@ -518,7 +518,9 @@ The essential-matrix conditioning σ2/σ1 (well below 1 ⇒ wrong focal) is logg
   singular values as zero relative to the largest. Chosen over DLT resection because it is
   far more stable on the **near-planar** geometry of aerial and terrain scenes.
 - **MSAC** scoring over the P3P hypotheses (Fischler & Bolles 1981, truncated cost).
-- **Gauss–Newton** pose polish on the inliers.
+- **Gauss–Newton** pose polish on the inliers, each round kept only when it does not raise
+  the MSAC cost over every correspondence (the fixed-damping steps can overshoot on a weak
+  inlier set).
 
 **Correspondence hygiene** (`collectCorrespondences`): a 2D–3D correspondence is used only
 when **bijective**. Many→one (ambiguous) and one→many (split track, repetitive structure)
@@ -822,7 +824,10 @@ principal row; a fixed row keeps a pose meaning the same moment when self-calibr
 moves the principal point; the angular rate is taken as zero (a gimbal
 holds the camera). In the solver the shift goes on the point,
 x_cam = R·(X − τ·s·v) + t, with s from the **observed** row, so the pose and point
-Jacobians keep their form and τ adds one column, −s·R·v.
+Jacobians keep their form and τ adds one column, −s·R·v. New points between a
+rolling-shutter photo and another (`tracks.js` `retriangulatePairs`, `register.js`) are
+triangulated through the camera each observation was read by (`geometry.js` `rowCamera`,
+`rowTriangulate`), as the reprojection gate then projects them.
 
 Unlike Vautherin et al., who solve each image's velocities, WebSfM takes v from the
 camera's neighbours and capture times (a least-squares line through the centres of up to
@@ -941,8 +946,12 @@ under-supported camera or a missing observation rejects the operation before com
 Calibration transforms survive; derived geometry and the georeference are invalidated.
 
 **Optimize cameras** (Metashape's *Optimize Cameras*) is the same re-solve without the
-deletion, freeing the focal length or the focal length and principal point per sensor
-(`OPTIMIZE_CAMERAS_DEFAULTS.refine`); the lens terms stay as the sparse run solved them.
+deletion, freeing the focal length, the focal length and principal point, or the whole lens
+(k1–k3, p1, p2; a fisheye's k1–k4) per sensor (`OPTIMIZE_CAMERAS_DEFAULTS.refine`). Each
+camera's observations go back to the pixels it recorded with its lens, which the solve holds
+(or, for the whole lens, fits; a film frame's b1, b2 stay held), and the views are re-derived
+with the lens about the new K, so they match what dense undistorts. A camera whose view was
+undistorted by two lenses, or by a rational one, solves the focal in its view instead.
 Both re-solves keep the GCP anchors and camera priors of the original solve (§6.4, through
 `core/sfm/surveyConstraints.js`), its tie weight (one detection pixel, `tieWeightOf` with the
 run's `detectScaleFactor`) and its acceptance rule: an unconstrained solve may not

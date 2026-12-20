@@ -1,5 +1,5 @@
 import { makeP34flat } from './reconstruction.js'
-import { cameraCenter, projectWithDepth, triangulationAngle, projectPoint } from './geometry.js'
+import { cameraCenter, projectWithDepth, triangulationAngle, projectPoint, rowTriangulate } from './geometry.js'
 import { hasKp, kpX, kpY } from './keypointSet.js'
 import { asPairList } from './matchCodec.js'
 
@@ -93,12 +93,20 @@ export async function retriangulatePairs({
     }
     if (!keep.length) continue
 
+    // A rolling-shutter photo saw each keypoint from where it was at that row: its points
+    // are solved through those cameras, as the reprojection gate below projects them.
+    const rs = camA.rs?.h > 0 || camB.rs?.h > 0
     const tri = await triangulate(nA, nB, PA, PB) // [{ x, y, z, srcIdx }]
-    for (const { x, y, z, srcIdx } of tri) {
-      const ia = m.a(keep[srcIdx]),
-        ib = m.b(keep[srcIdx])
+    for (const t of tri) {
+      const ia = m.a(keep[t.srcIdx]),
+        ib = m.b(keep[t.srcIdx])
       // A point added earlier in this batch may already own one endpoint.
       if (tracks.pointAt(iA, ia) >= 0 || tracks.pointAt(iB, ib) >= 0) continue
+      const pt = rs
+        ? rowTriangulate(camA, { x: kpX(sA, ia), y: kpY(sA, ia) }, camB, { x: kpX(sB, ib), y: kpY(sB, ib) })
+        : t
+      if (!pt) continue
+      const { x, y, z } = pt
       if (reprojErrAt(camA, x, y, z, sA, ia) > maxReprojPx) continue
       if (reprojErrAt(camB, x, y, z, sB, ib) > maxReprojPx) continue
       // Reprojection alone cannot constrain depth when the viewing rays are almost
