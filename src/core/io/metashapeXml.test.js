@@ -174,6 +174,16 @@ describe('metashapeChunkToImport', () => {
     expect(out.poses[0].accuracyX).toBeGreaterThan(0)
   })
 
+  it('tags camera heights ellipsoidal under a geoid CRS too, and unknown on a non-WGS 84 ellipsoid', () => {
+    // Heights come from the geocentric position: the CRS's geoid applies to markers only.
+    const geoid = metashapeChunkToImport({ ...chunk, crs: { ...chunk.crs, verticalDatum: 'geoid:EGM96' } }, opts)
+    expect(geoid.poses[0].verticalDatum).toBe('ellipsoidal')
+    const grs80 = metashapeChunkToImport(chunk, { ...opts, ellipsoid: { a: 6378137, f: 1 / 298.257222101 } })
+    expect(grs80.poses[0].verticalDatum).toBe('ellipsoidal')
+    const bessel = metashapeChunkToImport(chunk, { ...opts, ellipsoid: { a: 6377397.155, f: 1 / 299.1528128 } })
+    expect(bessel.poses[0].verticalDatum).toBe('unknown')
+  })
+
   it('gives the markers as GCPs with their pinned marks, a disabled one as a check', () => {
     expect(out.gcps.map((g) => [g.name, g.role, g.observations.length])).toEqual([
       ['GCP1', 'control', 17],

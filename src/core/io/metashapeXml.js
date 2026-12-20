@@ -452,6 +452,12 @@ export function metashapeChunkToImport(
   if (!chunk.crs.local && !georef && aligned.length)
     warnings.push(W('posesCrs', { crs: chunk.crs.epsg ?? W('unnamed') }))
   else if (chunk.crs.local && aligned.length) warnings.push(W('posesLocal'))
+  // A camera's height comes from its geocentric position, so it is ellipsoidal whatever
+  // vertical datum the chunk's CRS names (the markers carry that one). It is a WGS 84
+  // ellipsoidal height when the datum's ellipsoid is WGS 84 or GRS80 (they differ by
+  // under a millimetre in height); on another ellipsoid (Bessel, Clarke …) it is not.
+  const wgs84Sized = georef && Math.abs(ellipsoid.a - WGS84_A) < 1e-3 && Math.abs(ellipsoid.f - WGS84_F) < 1e-9
+  const cameraDatum = wgs84Sized ? 'ellipsoidal' : 'unknown'
   if (georef) {
     for (const cam of aligned) {
       const g = cameraInGeocentric(cam, frameOf)
@@ -488,7 +494,7 @@ export function metashapeChunkToImport(
         accuracyPhi: null,
         accuracyKappa: null,
         accAngle: null,
-        verticalDatum: chunk.crs.verticalDatum === 'ellipsoidal' ? 'ellipsoidal' : 'unknown',
+        verticalDatum: cameraDatum,
         enabled: cam.enabled,
       }
       if (metric && cam.locationCovariance.length === 9) {

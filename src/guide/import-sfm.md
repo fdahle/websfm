@@ -42,7 +42,8 @@ You choose what comes:
   far they move a corner of the photo.
 - **Camera positions and orientations** of the aligned cameras, in the project's
   coordinate system, as priors for [Sparse Model](guide:sparse-reconstruction). The
-  heights are ellipsoidal. A chunk in a local frame has no coordinates to give, so its
+  heights are ellipsoidal, also when the chunk's coordinate system has a geoid (its
+  geoid heights are the markers'). A chunk in a local frame has no coordinates to give, so its
   cameras stay behind.
 - **GCPs and markers** with the marks placed in Metashape. A marker whose reference is
   turned off comes as a check point, one without coordinates as a marker. Points join
