@@ -91,7 +91,9 @@ sparse reconstruction. `select IMG_0012` selects an image in the sidebar. A name
 only be long enough to be unique; put a name with spaces in quotes
 (`gcp disable "GCP 12"`). **help edit** lists the edits with their arguments, and
 **help gcp** (or any of them) one kind. Each edit appears in Activity as it does when
-you click.
+you click. While a step runs, an edit to the project waits for it, as the app does;
+showing, hiding or styling a product or layer and the saved views work at any time, and
+a workflow paused for you takes the edits it waits for.
 
 ## Session tuning
 `set` changes an internal tuning value that no dialog shows, for this session only:

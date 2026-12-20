@@ -32,9 +32,14 @@ export const EDITS = [
     list: 'views',
     needs: ['project'],
     actions: {
-      save: { args: ['name?'], help: 'Save where the 3D view’s camera stands, under a name (View ▸ Camera ▸ Views)' },
-      go: { args: ['item'], help: 'Put the 3D view’s camera where a saved view has it' },
+      save: {
+        anytime: true,
+        args: ['name?'],
+        help: 'Save where the 3D view’s camera stands, under a name (View ▸ Camera ▸ Views)',
+      },
+      go: { anytime: true, args: ['item'], help: 'Put the 3D view’s camera where a saved view has it' },
       through: {
+        anytime: true,
         args: ['images'],
         help: 'Look through a photo’s camera in the 3D view, with the photo laid over the model (the first photo named)',
       },
@@ -144,9 +149,10 @@ export const EDITS = [
       main: { args: ['item'], help: 'Set a model, cloud, mesh, DEM or orthophoto as the main one' },
       rename: { args: ['item', 'name'], help: 'Rename a product' },
       remove: { args: ['item'], help: 'Remove a product' },
-      show: { args: ['item'], help: 'Show a product' },
-      hide: { args: ['item'], help: 'Hide a product' },
+      show: { anytime: true, args: ['item'], help: 'Show a product' },
+      hide: { anytime: true, args: ['item'], help: 'Hide a product' },
       style: {
+        anytime: true,
         args: ['item', 'fields'],
         help: 'Restyle a DEM or orthophoto: brightness=, contrast=, gamma=, or a DEM style field',
       },
@@ -159,8 +165,8 @@ export const EDITS = [
     actions: {
       rename: { args: ['item', 'name'], help: 'Rename a vector layer (footprints, polygons, lines)' },
       remove: { args: ['item'], help: 'Remove a vector layer' },
-      show: { args: ['item'], help: 'Show a vector layer on the map' },
-      hide: { args: ['item'], help: 'Hide a vector layer on the map' },
+      show: { anytime: true, args: ['item'], help: 'Show a vector layer on the map' },
+      hide: { anytime: true, args: ['item'], help: 'Hide a vector layer on the map' },
       box: {
         args: ['number', 'number', 'number', 'number', 'name?'],
         names: ['west', 'south', 'east', 'north', 'name'],
@@ -337,6 +343,41 @@ export function findNamed(items, query, noun = 'item') {
 // operation registry marks it destructive.
 const REMOVING_ACTIONS = new Set(['remove', 'clear', 'delete'])
 export const editRemoves = (action) => REMOVING_ACTIONS.has(action)
+
+// An edit that changes only what is on screen (a view, a product shown or hidden, its
+// style), marked `anytime: true`, goes on while a step computes; every other waits, as the
+// result being computed reads the project, or saves over it.
+export const editAnytime = (noun, action) => !!EDITS.find((e) => e.noun === noun)?.actions[action]?.anytime
+
+// What `sensor set` takes: field → what its value is. A value the store cannot take is
+// refused here, so the console never reports an edit the store left undone.
+const SENSOR_SET_FIELDS = {
+  kind: 'kind',
+  label: 'name',
+  focalMm: 'number',
+  ppxMm: 'number',
+  ppyMm: 'number',
+  gnssLeverArmX: 'offset',
+  gnssLeverArmY: 'offset',
+  gnssLeverArmZ: 'offset',
+}
+
+/** Why `sensor set` cannot take these fields (fieldValue's values), or null. */
+export function sensorFieldsError(fields) {
+  const keys = Object.keys(fields)
+  if (!keys.length) return 'Give a field to set, as field=value'
+  const unknown = keys.filter((k) => !SENSOR_SET_FIELDS[k])
+  if (unknown.length) return `Not a sensor field: ${unknown.join(', ')}`
+  for (const k of keys) {
+    const v = fields[k],
+      want = SENSOR_SET_FIELDS[k]
+    if (want === 'kind' && v !== 'film' && v !== 'digital') return 'kind= is film or digital'
+    if (want === 'name' && !String(v).trim()) return 'label= needs a name'
+    if (want === 'number' && !Number.isFinite(v)) return `${k}= takes a number, in mm`
+    if (want === 'offset' && v !== '' && !Number.isFinite(v)) return `${k}= takes a number, in m (no value clears it)`
+  }
+  return null
+}
 
 // An edit that writes over what the user entered, which no command brings back (a GCP's
 // surveyed coordinates, a calibration, a drawn region): marked `overwrites: true` on its

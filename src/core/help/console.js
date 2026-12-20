@@ -23,7 +23,7 @@
 
 import { resolveCommand, consoleReason, helpLines, helpFor, getCommand } from './commands.js'
 import { RUN_STAGE_NAMES, parseRunArgs, runStageHelp } from './consoleRun.js'
-import { EDITS, parseEditArgs, findNamed, quoteArg } from './consoleEdits.js'
+import { EDITS, parseEditArgs, findNamed, quoteArg, editAnytime } from './consoleEdits.js'
 import { createWorkflow } from '../workflow.js'
 import { render } from '../i18n/index.js'
 import { stepValue } from './ribbonTabs.js'
@@ -268,7 +268,19 @@ export function applyEdit(noun, action, tokens, env) {
   const e = EDITS.find((x) => x.noun === noun)
   const parsed = parseEditArgs(e, action, tokens, (list) => env.items(list))
   if (parsed.error) return { error: parsed.error }
+  if (!editAnytime(noun, action) && editWaits(env)) return { error: EDIT_WAITS }
   return { reply: env.edit(e.noun, action, parsed.args) }
+}
+
+// An edit to the project waits while a step computes, whose result reads the project or
+// saves over it; while a workflow waits for the user (a pause), it goes on, since a
+// paused workflow may wait for exactly that edit. `computing` is absent in a bare env:
+// then `busy`, less a pause.
+const EDIT_WAITS = 'A run is in progress — wait for it to finish, or cancel it, before editing the project'
+function editWaits(env) {
+  const s = env.workflowStatus?.() ?? {}
+  if (env.computing) return !!env.computing() || (!!s.running && !s.pause)
+  return !!env.busy?.() && !s.pause
 }
 
 export function runConsoleLine(raw, env) {

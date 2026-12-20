@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { EDITS, editCommand, editUsage, findNamed, parseEditArgs, quoteArg } from './consoleEdits.js'
+import {
+  EDITS,
+  editCommand,
+  editUsage,
+  findNamed,
+  parseEditArgs,
+  quoteArg,
+  fieldValue,
+  sensorFieldsError,
+} from './consoleEdits.js'
 import { splitArgs } from './console.js'
 import { getCommand } from './commands.js'
 
@@ -71,5 +80,30 @@ describe('consoleEdits', () => {
     expect(findNamed(items, 'ort', 'product').item).toBe(items[2])
     expect(findNamed(items, 'em', 'product').error).toMatch(/matches 2 products/)
     expect(findNamed([{ name: 'A' }, { name: 'a' }], 'a', 'GCP').error).toBe('2 of the GCPs are named "a"')
+  })
+})
+
+describe('sensorFieldsError: what sensor set refuses before the store would ignore it', () => {
+  // The fields as the console reads them (fieldValue), so "abc" is text and "" clears.
+  const read = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, fieldValue(v)]))
+  it('takes good values', () => {
+    for (const f of [
+      { kind: 'film', focalMm: '152.3' },
+      { label: 'RC30' },
+      { ppxMm: '-0.01', ppyMm: '0.02' },
+      { gnssLeverArmZ: '' },
+      { gnssLeverArmX: '0.12' },
+    ])
+      expect(sensorFieldsError(read(f)), JSON.stringify(f)).toBeNull()
+  })
+  it('refuses what the store would leave undone', () => {
+    expect(sensorFieldsError(read({ kind: 'films' }))).toMatch(/film or digital/)
+    expect(sensorFieldsError(read({ focalMm: 'abc' }))).toMatch(/focalMm= takes a number/)
+    // An empty focal length would be read as 0 mm, not cleared.
+    expect(sensorFieldsError(read({ focalMm: '' }))).toMatch(/focalMm= takes a number/)
+    expect(sensorFieldsError(read({ gnssLeverArmY: 'up' }))).toMatch(/gnssLeverArmY= takes a number/)
+    expect(sensorFieldsError(read({ label: '' }))).toMatch(/needs a name/)
+    expect(sensorFieldsError(read({ iso: '100' }))).toMatch(/Not a sensor field: iso/)
+    expect(sensorFieldsError({})).toMatch(/Give a field/)
   })
 })

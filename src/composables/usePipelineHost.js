@@ -116,7 +116,8 @@ export function usePipelineHost({ ui = headlessUi(), dispatch = null } = {}) {
 
   // Work in flight (a run's progress modal, a workflow, or a dialog's own run such as Read
   // text): open, switch and delete wait.
-  const isBusy = () => pipeline.progressOpen.value || workflow.workflowRunning.value || !!dialogRunTitle.value
+  const isComputing = () => pipeline.progressOpen.value || !!dialogRunTitle.value
+  const isBusy = () => isComputing() || workflow.workflowRunning.value
 
   // The console's command line acts through this: the same dispatch and guard state as
   // the ribbon, plus the workflow runner and the stores its verbs read (run, stats, set,
@@ -127,6 +128,7 @@ export function usePipelineHost({ ui = headlessUi(), dispatch = null } = {}) {
     workflowRunner: workflow.workflowRunner,
     matchStats: workspace.matchStats,
     isBusy,
+    isComputing,
     workflowState: workflow.workflowState,
   })
 

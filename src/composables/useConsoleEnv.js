@@ -17,6 +17,7 @@ import { tuningOverrides, setTuningOverride } from '../stores/tuningOverrides.js
 import { useLog } from './useLog.js'
 import { msg, render } from '../core/i18n/index.js'
 import { useI18n } from './useI18n.js'
+import { sensorFieldsError } from '../core/help/consoleEdits.js'
 
 const SOURCE = 'Console'
 
@@ -27,14 +28,16 @@ const SOURCE = 'Console'
 //
 // Injected: dispatch (handleCommand), commandState (useRibbonState), workflowRunner
 // (useWorkflowWiring), matchStats (useWorkspaceState), isBusy (App: a run or workflow
-// in flight) and workflowState (useWorkflowWiring: what the runner's preflight reads);
-// the operation registry's check reads both (core/operationRun.js).
+// in flight), isComputing (a step computing: the progress window or a dialog's run, which
+// an edit waits for) and workflowState (useWorkflowWiring: what the runner's preflight
+// reads); the operation registry's check reads them (core/operationRun.js).
 export function useConsoleEnv({
   dispatch,
   commandState,
   workflowRunner,
   matchStats,
   isBusy = () => false,
+  isComputing = () => false,
   workflowState = null,
 }) {
   const { log, clear } = useLog()
@@ -66,15 +69,6 @@ export function useConsoleEnv({
   }
   const isRaster = (p) => p.ref.kind === 'dem' || p.ref.kind === 'ortho'
   const ids = (items) => items.map((i) => i.id)
-  const SENSOR_FIELDS = new Set([
-    'label',
-    'focalMm',
-    'ppxMm',
-    'ppyMm',
-    'gnssLeverArmX',
-    'gnssLeverArmY',
-    'gnssLeverArmZ',
-  ])
 
   // One edit per noun and action; the store call logs its Activity line. A return value
   // is the console's reply (for an edit the store does not confirm, or a refusal).
@@ -96,16 +90,29 @@ export function useConsoleEnv({
     },
     sensor: {
       set([sensor, fields]) {
-        const bad = Object.keys(fields).filter((k) => k !== 'kind' && !SENSOR_FIELDS.has(k))
-        if (bad.length) return { text: `Not a sensor field: ${bad.join(', ')}`, level: 'error' }
+        const bad = sensorFieldsError(fields)
+        if (bad) return { text: bad, level: 'error' }
         for (const [k, v] of Object.entries(fields)) {
-          if (k === 'kind') sensors.setSensorsKind([sensor.id], String(v))
+          if (k === 'kind') sensors.setSensorsKind([sensor.id], v)
           else sensors.updateSensor(sensor.id, k, v)
         }
+        const s = sensor.ref
+        const now = { kind: s.kind ?? 'digital', label: s.label, ...s.fiducialCalibration }
+        const arm = s.gnssLeverArm ?? [0, 0, 0]
+        const shown = Object.keys(fields).map((k) => {
+          const i = ['gnssLeverArmX', 'gnssLeverArmY', 'gnssLeverArmZ'].indexOf(k)
+          return `${k} ${i >= 0 ? arm[i] : (now[k] ?? '—')}`
+        })
+        return `Sensor "${s.label}": ${shown.join(', ')}`
       },
-      film: ([sensor, mm]) => void sensors.applyFilmFormat(sensor.id, mm),
-      assign: ([sensor, list]) => void sensors.assignImagesToSensor(ids(list), sensor.id),
-      new: ([list]) => void sensors.newSensorForImages(ids(list)),
+      film: ([sensor, mm]) =>
+        mm > 0
+          ? void sensors.applyFilmFormat(sensor.id, mm)
+          : { text: 'The film format is a width in mm, more than 0', level: 'error' },
+      assign: ([sensor, list]) =>
+        sensors.assignImagesToSensor(ids(list), sensor.id) ? undefined : `These photos are on "${sensor.name}" already`,
+      new: ([list]) =>
+        sensors.newSensorForImages(ids(list)) ? undefined : { text: 'No photo to put on a new sensor', level: 'error' },
     },
     fiducial: {
       'accept': ([img, slot]) =>
@@ -258,6 +265,7 @@ export function useConsoleEnv({
     workflowStatus: () => ({ running: workflowRunner.running.value, pause: workflowRunner.pause.value }),
     workflowOutcome: () => workflowRunner.lastOutcome.value,
     busy: isBusy,
+    computing: isComputing,
     ...(workflowState ? { workflowState: () => workflowState.value } : {}),
     respond: (action) => workflowRunner.respond(action),
     stopWorkflow: () => workflowRunner.stop(),

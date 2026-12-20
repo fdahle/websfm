@@ -656,6 +656,30 @@ describe('edit commands', () => {
     expect(last(env)).toEqual(['error', 'Not a sensor field: iso'])
   })
 
+  it('wait while a step computes, except a change to what is on screen; go on in a paused workflow', () => {
+    const computing = fakeEnv({ computing: () => true })
+    runConsoleLine('gcp disable "GCP 1"', computing)
+    expect(last(computing)).toEqual(['error', expect.stringMatching(/run is in progress/)])
+    expect(computing.edit).not.toHaveBeenCalled()
+    runConsoleLine('product hide "Dense cloud"', computing)
+    expect(computing.edit).toHaveBeenCalledWith('product', 'hide', [{ id: 'p1', name: 'Dense cloud' }])
+
+    const running = fakeEnv({ computing: () => false, workflowStatus: () => ({ running: true, pause: null }) })
+    runConsoleLine('gcp disable "GCP 1"', running)
+    expect(running.edit).not.toHaveBeenCalled()
+    // A workflow waiting at an interactive step waits for the user's edits.
+    const paused = fakeEnv({
+      computing: () => false,
+      workflowStatus: () => ({ running: true, pause: { kind: 'interactive' } }),
+    })
+    runConsoleLine('gcp disable "GCP 1"', paused)
+    expect(paused.edit).toHaveBeenCalled()
+    // Without `computing`, the env's busy() decides.
+    const busy = fakeEnv({ busy: () => true })
+    runConsoleLine('gcp disable "GCP 1"', busy)
+    expect(busy.edit).not.toHaveBeenCalled()
+  })
+
   it('complete the name being typed, quoted when it has a space', () => {
     const args = argCompletionsFor(fakeEnv())
     expect(completions('gcp disable "GCP 1" ma', args)).toEqual(['gcp disable "GCP 1" "Marker 1"'])
