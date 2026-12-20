@@ -2025,10 +2025,19 @@ worker holds its slab's reference planes. The parallel plan sizes its slabs from
 slab holds (its references' pixels in it, `planStreamedInput`), starting from the least and
 re-planning from the plan's own a few times, in whole rounds of the workers
 (`balancedFusionSlabs`); where the pool's workers cannot each hold a slab side by side, it
-takes the most that can, down to two. When whole planes leave room for one worker only (a
-few very large film frames), each slab reads just its outline's pixel box of each map
-(`readDepthCrop`, `boxedStreamedInput`) and the plan tries more workers; the pixels a box leaves
-out are counted for the summary from the outline pass, so the counts match a whole read. A
+takes the most that can, down to two. Every slab reads again each map it spans, so a plan on
+k workers is taken only while it reads no more of the saved maps than k times one piece
+(`planReadBytes`: each map's planes, or its box, and its views' depth planes per slab that
+visits it, cache hits left out): many thin slabs over a few very large maps read each map once
+per slab, and four film frames planned for six workers came to thousands of slabs. When whole
+planes leave room for one worker only (a few very large film frames), slabs are planned for
+box reads: each slab reads just its outline's pixel box of each map (`readDepthCrop`,
+`boxedStreamedInput`). The boxes are guessed from the estimate's per-map bins as bands across
+the maps (`guessedBoxedInput`) to size slabs for k workers, then measured by the outline pass;
+the plan is taken on as many workers as the measured boxes fit and the read limit allows, and
+otherwise the slabs planned for one worker run as before, one outline pass later. A slab
+planned for one worker is also tried with boxes on more. The pixels a box leaves out are
+counted for the summary from the outline pass, so the counts match a whole read. A
 strip-shaped slab's box spans most rows of a map, and a row-major file then costs its whole
 read and a copy, so boxes are read only when they buy workers.
 The streamed check takes a reference's pixels in a slab in bands of rows of at most

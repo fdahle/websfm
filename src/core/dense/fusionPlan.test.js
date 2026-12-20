@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { fuseDepthMaps } from './mvs.js'
 import {
   boxedStreamedInput,
+  guessedBoxedInput,
+  planReadBytes,
   fusionPrepassSteps,
   mergeCellEstimates,
   planFusionSlabs,
@@ -122,6 +124,70 @@ describe('boxedStreamedInput', () => {
     expect(boxedStreamedInput(maps, boxes, bins, slabs)).toBe(5000 * (15 + 54))
     const many = [Float64Array.from([0, 9999]), null]
     expect(boxedStreamedInput(maps, [boxes[0], [null, null]], many, slabs)).toBe(200 * (15 + 54))
+  })
+})
+
+describe('guessedBoxedInput', () => {
+  // Two 100×50 maps with octahedral normals (15 B/px of planes); the check holds 54 B per
+  // pixel of the slab. Bins are 16 merge cells wide: [bin, pixels, …].
+  const maps = [0, 1].map(() => ({ width: 100, height: 50, hasNormals: true, normalsOct: true }))
+  const slabs = [
+    { lo: 0, hi: 32 },
+    { lo: 32, hi: 64 },
+  ]
+  it("guesses a map's box in a slab as its share of the map's pixels there", () => {
+    // Map 0: 1,000 pixels past the gates, 250 in slab 0, 750 in slab 1: its boxes a quarter
+    // and three quarters of the map. Map 1 lies wholly in slab 1: the whole map.
+    const bins = [Float64Array.from([0, 100, 1, 150, 2, 300, 3, 450]), Float64Array.from([3, 4000])]
+    expect(guessedBoxedInput(maps, bins, slabs)).toBe(5000 * 15 + 4000 * 54)
+    expect(guessedBoxedInput([maps[0]], [bins[0]], slabs)).toBe(3750 * 15 + 750 * 54)
+    expect(guessedBoxedInput([maps[0]], [bins[0]], [slabs[0]])).toBe(1250 * 15 + 250 * 54)
+  })
+  it('charges a map without bins whole, and a map with no pixels in a slab nothing there', () => {
+    expect(guessedBoxedInput([maps[0]], [null], [slabs[0]])).toBe(5000 * (15 + 54))
+    expect(guessedBoxedInput([maps[0]], [Float64Array.from([3, 10])], [slabs[0]])).toBe(0)
+  })
+})
+
+describe('planReadBytes', () => {
+  // Two 100×50 maps (15 B/px of planes, a 4 B/px depth plane to compare with), map 0 over
+  // cells 0…40, map 1 over 30…70.
+  const maps = [0, 1].map(() => ({ width: 100, height: 50, hasNormals: true, normalsOct: true }))
+  const lo = [0, 30],
+    hi = [40, 70]
+  it('reads each map once in one piece, and again in every slab it spans', () => {
+    // One piece: each map read (5,000·15) and compared with the other (5,000·4).
+    const one = 2 * (5000 * 15 + 5000 * 4)
+    expect(planReadBytes(maps, lo, hi, [{ lo: -Infinity, hi: Infinity }])).toBe(one)
+    // Two slabs cut at 35: both maps span both, so both are read twice.
+    const two = [
+      { lo: -Infinity, hi: 35 },
+      { lo: 35, hi: Infinity },
+    ]
+    expect(planReadBytes(maps, lo, hi, two)).toBe(2 * one)
+    // Cut at 20: map 1 lies in the second slab only, and the first compares map 0 with nothing.
+    const apart = [
+      { lo: -Infinity, hi: 20 },
+      { lo: 20, hi: Infinity },
+    ]
+    expect(planReadBytes(maps, lo, hi, apart)).toBe(5000 * 15 + one)
+    // A halo of 15 cells reaches map 1 from the first slab too.
+    expect(planReadBytes(maps, lo, hi, apart, 15)).toBe(2 * one)
+  })
+  it('reads only a box where the plan reads boxes, and no more views than maxViews', () => {
+    const boxes = [
+      [
+        [0, 9, 0, 9],
+        [0, 99, 0, 49],
+      ],
+    ] // 100 px of map 0, all of map 1
+    expect(planReadBytes(maps, lo, hi, [{ lo: -Infinity, hi: Infinity }], 0, { boxes })).toBe(
+      100 * 15 + 5000 * 15 + 2 * 5000 * 4,
+    )
+    const three = [...maps, maps[0]]
+    const all = planReadBytes(three, [0, 30, 0], [40, 70, 40], [{ lo: -Infinity, hi: Infinity }])
+    const capped = planReadBytes(three, [0, 30, 0], [40, 70, 40], [{ lo: -Infinity, hi: Infinity }], 0, { maxViews: 1 })
+    expect(all - capped).toBe(3 * 5000 * 4)
   })
 })
 

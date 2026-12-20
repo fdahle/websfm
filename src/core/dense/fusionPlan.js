@@ -367,6 +367,55 @@ export function boxedStreamedInput(
   return peak
 }
 
+// boxedStreamedInput before the outlines pass has measured the boxes: each map's box in a
+// slab guessed as the share of its pixels past the gates that the estimate's bins put in
+// the slab (and its halo and reach), of the whole map, as a band across it. Right where
+// the slab axis runs along a map's rows or columns, short where it runs across them at an
+// angle (a band's box is larger than the band): only a guess to plan from, which the
+// outlines pass then measures. Pure.
+export function guessedBoxedInput(maps, mapBins, slabs, halo = 0, mapReach = null, batchPx = DENSIFY_CHECK_BATCH_PX) {
+  let peak = 0
+  maps.forEach((m, mi) => {
+    const px = m.width * m.height
+    const flat = mapBins?.[mi]
+    let all = 0
+    if (flat) for (let i = 1; i < flat.length; i += 2) all += flat[i]
+    for (const s of slabs) {
+      const inS = flat ? eligibleIn(flat, s, halo + (mapReach?.[mi] ?? 0)) : px
+      if (!inS) continue
+      const box = flat && all ? Math.min(px, Math.ceil((px * inS) / all)) : px
+      peak = Math.max(peak, box * depthPlaneBytesPerPx(m) + Math.min(batchPx, inS) * DENSIFY_STREAMED_ELIG_BYTES)
+    }
+  })
+  return peak
+}
+
+// About how many bytes a slab plan reads from the saved maps: per slab, each map it visits
+// (one whose pixels may land in the slab or its halo, `mapLo`/`mapHi` from the estimate)
+// read as a reference, whole or, with `boxes`, its box, and compared with as many of the
+// other visiting maps as `maxViews` allows (0: all), a whole depth plane each, cache hits
+// left out. Every slab that a map spans reads it again: a plan of many thin slabs over a
+// few large maps reads each of them once per slab. Pure.
+export function planReadBytes(maps, mapLo, mapHi, slabs, halo = 0, { boxes = null, maxViews = 0 } = {}) {
+  let total = 0
+  slabs.forEach((s, ti) => {
+    const vis = []
+    for (let mi = 0; mi < maps.length; mi++)
+      if (mapLo[mi] <= mapHi[mi] && mapHi[mi] >= s.lo - halo && mapLo[mi] < s.hi + halo) vis.push(mi)
+    if (!vis.length) return
+    const planes = vis.reduce((a, mi) => a + 4 * maps[mi].width * maps[mi].height, 0)
+    const views = maxViews > 0 ? Math.min(vis.length - 1, maxViews) : vis.length - 1
+    for (const mi of vis) {
+      const m = maps[mi]
+      const b = boxes?.[ti]?.[mi]
+      const px = b ? (b[1] - b[0] + 1) * (b[3] - b[2] + 1) : m.width * m.height
+      total += px * depthPlaneBytesPerPx(m)
+      if (views > 0) total += (views * (planes - 4 * m.width * m.height)) / (vis.length - 1)
+    }
+  })
+  return total
+}
+
 // The cost samples and the scene-bounds grid of `refs`, in one read of each map (the
 // plan's first pass). Cost: every valid pixel whose index among all maps' valid pixels
 // (from `starts[mi]`, the valid pixels of the maps before mi) is a multiple of
@@ -948,6 +997,16 @@ function* planSteps(maps, opts, onLog, hooks) {
   // worker, each small enough that every worker can hold one slab's accumulator beside
   // the finished slabs.
   const parallel = Math.max(1, Math.floor(opts.parallel ?? 1))
+  // A plan on `k` workers is only worth its slabs while it reads no more of the saved maps
+  // than `k` times what one piece reads (planReadBytes): each worker then reads no more than
+  // one worker alone would. Many thin slabs over a few very large maps read every map once
+  // per slab: four film scans planned for six workers came to 6,057 slabs.
+  const readOpts = { maxViews: capViews ? maxViews : 0 }
+  const oneRead = hooks.streaming
+    ? planReadBytes(maps, est.mapLo, est.mapHi, [{ lo: -Infinity, hi: Infinity }], 0, readOpts)
+    : 0
+  const readsWithin = (plan, k, boxes = null) =>
+    !hooks.streaming || planReadBytes(maps, est.mapLo, est.mapHi, plan, slabHalo, { ...readOpts, boxes }) <= k * oneRead
   if (parallel > 1 && est.hist.size > 1) {
     // Each worker holds one slab's input and accumulator. Streamed, a slab's input is its
     // references' share, less than the whole cloud's: plan from the least input, then
@@ -969,6 +1028,8 @@ function* planSteps(maps, opts, onLog, hooks) {
         // one). Smaller than that, as few as fit, in whole rounds of the workers, balanced.
         const planned = balancedFusionSlabs(scaledHist(), cap, slabHalo, k)
         if (planned.length < 2) break
+        // Smaller slabs only read more: past the guard, no later round helps.
+        if (!readsWithin(planned, k)) break
         inp = inputFor(planned)
         const parProj = projectDensifyPeakBytes({
           inputBytes: inp,
@@ -996,6 +1057,90 @@ function* planSteps(maps, opts, onLog, hooks) {
         'info',
         'Dense',
       )
+    }
+  }
+  // Very large maps (a few film scans) that no worker can hold whole beside another: slabs
+  // planned for box reads, each reading only its part of each map, so several workers fit
+  // where the plans above found one. The boxes are guessed from the estimate's bins to size
+  // the slabs (guessedBoxedInput), then measured by the outlines pass; the plan is taken
+  // only when the measured boxes fit, on as many workers as they do, down to two. Otherwise
+  // the run goes on below as before, one read of every map later. `opts.boxPlan: false`
+  // leaves it out.
+  // The comparison cache holds at least one whole depth plane.
+  const cachePlane = Math.max(opts.cacheBytes ?? 0, ...maps.map((m) => 4 * m.width * m.height))
+  let boxed = null
+  if (
+    workers === 1 &&
+    parallel > 1 &&
+    hooks.streaming &&
+    est.hist.size > 1 &&
+    opts.boxPlan !== false &&
+    (!fits(proj) || !onePieceFits)
+  ) {
+    let guess = null
+    for (let k = parallel; k >= 2 && !guess; k--) {
+      let inp = cachePlane
+      for (let round = 0; round < 4; round++) {
+        const cap = Math.min(
+          maxFusionTileCells({ inputBytes: inp, cells: estCells, budget: budget || Infinity, workers: k }),
+          slabMax,
+        )
+        if (!(cap > 0)) break
+        const planned = balancedFusionSlabs(scaledHist(), cap, slabHalo, k)
+        if (planned.length < 2) break
+        inp = guessedBoxedInput(maps, est.mapBins, planned, slabHalo, est.mapReach, batchPx) + cachePlane
+        const largest = Math.max(...planned.map((sl) => sl.accCells))
+        const p = projectDensifyPeakBytes({ inputBytes: inp, cells: estCells, tileCells: largest, workers: k })
+        if (fits(p, inp)) {
+          // Whether its reads stay within the guard is known only with the measured boxes.
+          guess = { planned, k }
+          break
+        }
+      }
+    }
+    if (guess) {
+      const outlines = perMap(
+        yield* prepass('outlines', {
+          slabs: guess.planned,
+          halo: slabHalo,
+          reach,
+          step,
+          maxCost,
+          cell: mergeCell,
+          axis,
+          mapLo: est.mapLo,
+          mapHi: est.mapHi,
+        }),
+      )
+      const boxes = guess.planned.map((_, ti) => outlines.map((o) => o?.slabs[ti]?.box ?? null))
+      const inp =
+        boxedStreamedInput(maps, boxes, est.mapBins, guess.planned, slabHalo, est.mapReach, batchPx) + cachePlane
+      const largest = Math.max(...guess.planned.map((sl) => sl.accCells))
+      for (let k = Math.min(guess.k, guess.planned.length); k > 1 && !boxed; k--) {
+        const p = projectDensifyPeakBytes({ inputBytes: inp, cells: estCells, tileCells: largest, workers: k })
+        if (fits(p, inp) && readsWithin(guess.planned, k, boxes))
+          boxed = { slabs: guess.planned, outlines, inp, proj: p, k }
+      }
+      if (boxed) {
+        slabs = boxed.slabs
+        proj = boxed.proj
+        planInput = boxed.inp
+        workers = boxed.k
+        onLog(
+          `Fusion: ${slabs.length} slabs along ${axKey} on ${workers} workers, each reading only its part of each map ` +
+            `(≤ ${formatBytes(boxed.inp)} per worker with its cache, ≤ ${Math.ceil(largest).toLocaleString('en')} cells ` +
+            `each); projected peak ≈ ${formatBytes(proj.total)} (accumulators ${formatBytes(proj.accumulator)} + ` +
+            `finished slabs ${formatBytes(proj.finished)}; joining ${formatBytes(proj.assemble)})`,
+          'info',
+          'Dense',
+        )
+      } else
+        onLog(
+          `Fusion: ${guess.planned.length} slabs reading only their parts of the maps would need ` +
+            `${formatBytes(inp)} per worker, more than ${guess.k} workers can hold; fusing as planned for one worker`,
+          'info',
+          'Dense',
+        )
     }
   }
   // Over budget in one piece: build the cloud slab by slab, so only one slab's
@@ -1153,21 +1298,23 @@ function* planSteps(maps, opts, onLog, hooks) {
   let slabCorners = null,
     slabBoxes = null,
     gateCounts = null,
-    cropReads = opts.cropReads === true
+    cropReads = opts.cropReads === true || !!boxed
   if (tiled && hooks.streaming) {
-    const outlines = perMap(
-      yield* prepass('outlines', {
-        slabs,
-        halo,
-        reach,
-        step,
-        maxCost,
-        cell: mergeCell,
-        axis,
-        mapLo: est.mapLo,
-        mapHi: est.mapHi,
-      }),
-    )
+    const outlines =
+      boxed?.outlines ??
+      perMap(
+        yield* prepass('outlines', {
+          slabs,
+          halo,
+          reach,
+          step,
+          maxCost,
+          cell: mergeCell,
+          axis,
+          mapLo: est.mapLo,
+          mapHi: est.mapHi,
+        }),
+      )
     slabCorners = slabs.map((_, ti) => outlines.map((o) => o?.slabs[ti]?.corners ?? null))
     slabBoxes = slabs.map((_, ti) => outlines.map((o) => o?.slabs[ti]?.box ?? null))
     gateCounts = outlines.map((o) => o?.gates ?? null)

@@ -7,7 +7,7 @@ import { resampleSurface, resampledGeometry } from '../products/surface.js'
 import { orthoStats } from '../eval/orthoStats.js'
 import { serializeDepthMap } from './depthMapCodec.js'
 import { readDepthFiles, readDepthOnly, readDepthCostMap, readDepthCrop, cropMapPlanes } from './depthFileReader.js'
-import { fusionPrepassSteps } from './fusionPlan.js'
+import { fusionPrepassSteps, planReadBytes } from './fusionPlan.js'
 import { checkBands } from './fusion.js'
 import { pixelReach, pixelUnprojector } from './denseGeometry.js'
 import { createVoxelAccumulator } from './voxelAccumulator.js'
@@ -409,15 +409,67 @@ describe('bounded map loading', () => {
     let fewer = null
     for (let b = 2 * 1024 * 1024; b > 64 * 1024; b = Math.floor(b * 0.9)) {
       const plan = await fuseDepthMapsStreamed(entries, load, { ...opts, memBudgetBytes: b, planOnly: true })
+      if (plan.workers > 1) {
+        // No plan on k workers reads more of the saved maps than k times one piece.
+        const reads = (slabs, halo, boxes) =>
+          planReadBytes(entries, plan.est.mapLo, plan.est.mapHi, slabs, halo, { boxes })
+        const one = reads([{ lo: -Infinity, hi: Infinity }], 0, null)
+        expect(reads(plan.slabs, plan.halo, plan.cropReads ? plan.slabBoxes : null)).toBeLessThanOrEqual(
+          plan.workers * one,
+        )
+      }
       if (!(plan.workers > 1 && plan.workers < 8)) continue
       expect(plan.slabs.length, `budget ${b}`).toBeGreaterThanOrEqual(plan.workers)
-      // Eight such slabs would not have fitted: each worker holds its own input.
-      expect(maxFusionTileCells({ inputBytes: plan.inputBytes, cells: plan.estCells, budget: b, workers: 8 })).toBe(0)
+      // Fewer for the memory: eight such slabs would not have fitted, as each worker holds its
+      // own input. (Elsewhere fewer for the reads: eight workers' thinner slabs would read
+      // more than the guard allows, planReadBytes.)
+      if (maxFusionTileCells({ inputBytes: plan.inputBytes, cells: plan.estCells, budget: b, workers: 8 }) > 0) continue
       fewer ??= b
     }
     expect(fewer).not.toBe(null)
     const tiled = await fuseDepthMapsStreamed(entries, load, { ...opts, memBudgetBytes: fewer })
     expect(tiled.summary.slabs).toBeGreaterThan(1)
+    expect(rows(tiled)).toEqual(rows(one))
+  })
+
+  // Where no worker can hold whole maps beside another, slabs planned for box reads can:
+  // each reads only its part of each map (very large maps, a few film scans).
+  it('plans slabs for box reads where whole maps fit one worker only, and fuses the same cloud', async () => {
+    const ms = [...maps(), ...maps().map((m, j) => ({ ...m, uuid: `far${j}`, t: [m.t[0] - 30, 0, 10] }))]
+    const opts = { removeIsolated: false, mergeCell: 0.02, cacheBytes: 32 * 32 * 4, parallel: 4 }
+    const entries = files(ms),
+      load = (i) => readDepthFiles(entries[i])
+    const one = await fuseDepthMapsStreamed(entries, load, { ...opts, parallel: 1 })
+    let found = null
+    for (let b = 2 * 1024 * 1024; b > 32 * 1024 && !found; b = Math.floor(b * 0.93)) {
+      const plan = await fuseDepthMapsStreamed(entries, load, { ...opts, memBudgetBytes: b, planOnly: true })
+      if (!(plan.workers > 1 && plan.cropReads)) continue
+      // Without the box plan the same budget runs on one worker.
+      const without = await fuseDepthMapsStreamed(entries, load, {
+        ...opts,
+        memBudgetBytes: b,
+        planOnly: true,
+        boxPlan: false,
+      })
+      if (without.workers !== 1) continue
+      found = { b, plan }
+    }
+    expect(found).not.toBe(null)
+    expect(found.plan.slabs.length).toBeGreaterThanOrEqual(found.plan.workers)
+    let whole = 0
+    const tiled = await fuseDepthMapsStreamed(
+      entries,
+      (i) => (whole++, load(i)),
+      { ...opts, memBudgetBytes: found.b },
+      () => {},
+      {
+        loadDepth: (i) => readDepthOnly(entries[i]),
+        loadLight: (i) => readDepthCostMap(entries[i]),
+        loadCrop: (i, box) => readDepthCrop(entries[i], box),
+      },
+    )
+    expect(tiled.summary.slabs).toBe(found.plan.slabs.length)
+    expect(whole).toBe(0) // no reference read whole
     expect(rows(tiled)).toEqual(rows(one))
   })
 
