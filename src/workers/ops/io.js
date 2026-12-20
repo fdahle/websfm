@@ -4,7 +4,7 @@ import { GeoTIFF, fromArrayBuffer, fromBlob, fromUrl } from 'geotiff'
 import { stretchBands } from '../../core/sentinel2.js'
 import { mosaicDem, mosaicGrid, tileWindow } from '../../core/copernicusDem.js'
 import { rasterWindow, overviewLayout } from '../../core/io/rasterWindow.js'
-import { edgeOriginFromTags, nodataForSampleType } from '../../core/io/rasterSample.js'
+import { geoTransformFromTags, nodataForSampleType } from '../../core/io/rasterSample.js'
 import { parseCloudSource, cloudStats, sniffCloudFormat } from '../../core/io/cloudImport.js'
 import {
   MAX_BUFFER_BYTES,
@@ -98,16 +98,20 @@ export function makeIoOps({ lazCodec = null } = {}) {
       await Promise.all(
         hrefs.map(async (href) => {
           const image = await (await fromUrl(href)).getImage()
-          const [west, south, east, north] = image.getBoundingBox()
+          // From the tags, PixelIsPoint included: the Copernicus tiles name their samples'
+          // centres on whole degrees, which getBoundingBox() would take for the edges,
+          // half a cell (≈ 15 m) off.
+          const geo = await readGeoTransform(image, image.fileDirectory)
+          if (!geo) throw new Error('a Copernicus DEM tile carries no geotransform')
           const width = image.getWidth(),
             height = image.getHeight()
-          const tile = { west, north, dx: (east - west) / width, dy: (north - south) / height, width, height }
+          const tile = { west: geo.originX, north: geo.originY, dx: geo.scaleX, dy: -geo.scaleY, width, height }
           const win = tileWindow(tile, bbox)
           if (!win) return null
           const [data] = await image.readRasters({ window: [win.x0, win.y0, win.x1, win.y1], samples: [0] })
           return {
-            west: west + win.x0 * tile.dx,
-            north: north - win.y0 * tile.dy,
+            west: tile.west + win.x0 * tile.dx,
+            north: tile.north - win.y0 * tile.dy,
             dx: tile.dx,
             dy: tile.dy,
             width: win.x1 - win.x0,
@@ -711,30 +715,21 @@ export function sampleBytes(bitsPerSample) {
   return b <= 8 ? 1 : b <= 16 ? 2 : b <= 32 ? 4 : 8
 }
 
-// ModelTiepoint + ModelPixelScale, or an axis-aligned ModelTransformation.
-// geotiff's accessors resolve both forms and preserve the north-up Y convention;
-// non-axis-aligned matrices are rejected because the raster model has no affine
-// cross-terms.
+// ModelTiepoint + ModelPixelScale, or an axis-aligned ModelTransformation, read from the
+// tags themselves (core/io/rasterSample.js geoTransformFromTags: geotiff's
+// getResolution() flips the matrix's y step). Non-axis-aligned matrices are rejected
+// because the raster model has no affine cross-terms.
 async function readGeoTransform(image, fd) {
   const matrix = await readTiffTag(fd, 'ModelTransformation')
   if (matrix?.length && !isAxisAlignedModelTransformation(matrix)) {
     throw new Error('rotated, sheared or perspective GeoTIFF transforms are not supported')
   }
-  try {
-    const [scaleX, scaleY] = image.getResolution()
-    const tiepoint = matrix?.length ? null : await readTiffTag(fd, 'ModelTiepoint')
-    const [originX, originY] = edgeOriginFromTags({
-      tiepoint,
-      origin: image.getOrigin(),
-      scaleX,
-      scaleY,
-      rasterType: image.getGeoKeys?.()?.GTRasterTypeGeoKey ?? 1,
-    })
-    if (![originX, originY, scaleX, scaleY].every(Number.isFinite) || !scaleX || !scaleY) return null
-    return { originX, originY, scaleX, scaleY }
-  } catch {
-    return null // no tiepoint/pixelscale/transformation ⇒ not georeferenced
-  }
+  return geoTransformFromTags({
+    matrix: matrix?.length ? matrix : null,
+    pixelScale: await readTiffTag(fd, 'ModelPixelScale'),
+    tiepoint: await readTiffTag(fd, 'ModelTiepoint'),
+    rasterType: image.getGeoKeys?.()?.GTRasterTypeGeoKey ?? 1,
+  })
 }
 
 // The horizontal CRS as an EPSG string. Projected wins over geographic; 32767

@@ -177,7 +177,7 @@ export function rasterBounds(desc) {
  *   - GTRasterTypeGeoKey = 2 (PixelIsPoint) — the model coordinate names the
  *     CENTRE of pixel (I, J), so the edge is half a cell further back
  *     (GDAL's default reading; 15 m on a 30 m DEM if ignored).
- * `scaleY` is the signed north-up step (negative), as getResolution() returns it.
+ * `scaleY` is the signed y step of a row (negative for a north-up raster).
  */
 export function edgeOriginFromTags({ tiepoint = null, origin, scaleX, scaleY, rasterType = 1 }) {
   let [x, y] = origin
@@ -190,4 +190,30 @@ export function edgeOriginFromTags({ tiepoint = null, origin, scaleX, scaleY, ra
     y -= 0.5 * scaleY
   }
   return [x, y]
+}
+
+/**
+ * The raster's { originX, originY, scaleX, scaleY } (pixel-edge origin, signed steps:
+ * scaleY < 0 for a north-up raster) from its GeoTIFF tags, or null when they hold no
+ * axis-aligned transform. A ModelTransformation's m[5] IS the signed y step (y = m4·col
+ * + m5·row + m7), negative north-up; ModelPixelScale holds it unsigned, north-up by
+ * convention. (geotiff.js getResolution() returns −m[5] for the matrix, positive for a
+ * north-up file, which read every such file mirrored.) A rotated matrix is the caller's
+ * to refuse (utils/tiff.js isAxisAlignedModelTransformation).
+ */
+export function geoTransformFromTags({ matrix = null, pixelScale = null, tiepoint = null, rasterType = 1 }) {
+  let scaleX, scaleY, origin
+  if (matrix?.length >= 16) {
+    ;[scaleX, scaleY, origin, tiepoint] = [
+      Number(matrix[0]),
+      Number(matrix[5]),
+      [matrix[3], matrix[7]].map(Number),
+      null,
+    ]
+  } else if (pixelScale?.length >= 2 && tiepoint?.length >= 6) {
+    ;[scaleX, scaleY, origin] = [Number(pixelScale[0]), -Number(pixelScale[1]), [tiepoint[3], tiepoint[4]].map(Number)]
+  } else return null
+  const [originX, originY] = edgeOriginFromTags({ tiepoint, origin, scaleX, scaleY, rasterType })
+  if (![originX, originY, scaleX, scaleY].every(Number.isFinite) || !scaleX || !scaleY) return null
+  return { originX, originY, scaleX, scaleY }
 }

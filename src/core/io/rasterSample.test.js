@@ -5,6 +5,7 @@ import {
   pixelToWorld,
   rasterBounds,
   edgeOriginFromTags,
+  geoTransformFromTags,
   nodataForSampleType,
 } from './rasterSample.js'
 
@@ -159,6 +160,44 @@ describe('nodataForSampleType', () => {
     // −9999.9 as a half is −10000 (spacing 8 at that magnitude); 0.1 → 0.0999755859375.
     expect(nodataForSampleType(-9999.9, 3, 16)).toBe(-10000)
     expect(nodataForSampleType(0.1, 3, 16)).toBe(0.0999755859375)
+  })
+})
+
+describe('geoTransformFromTags', () => {
+  // A 10 m north-up grid whose top-left corner is at (500000, 5000000).
+  const north = { originX: 500000, originY: 5000000, scaleX: 10, scaleY: -10 }
+
+  it('reads a north-up ModelTransformation as north-up, not mirrored', () => {
+    // x = 10·col + 500000, y = −10·row + 5000000 (row-major 4×4).
+    const matrix = [10, 0, 0, 500000, 0, -10, 0, 5000000, 0, 0, 0, 0, 0, 0, 0, 1]
+    expect(geoTransformFromTags({ matrix })).toEqual(north)
+  })
+
+  it('reads ModelPixelScale + ModelTiepoint the same way', () => {
+    expect(geoTransformFromTags({ pixelScale: [10, 10, 0], tiepoint: [0, 0, 0, 500000, 5000000, 0] })).toEqual(north)
+  })
+
+  it('moves a PixelIsPoint origin half a cell back, either encoding', () => {
+    const matrix = [10, 0, 0, 500005, 0, -10, 0, 4999995, 0, 0, 0, 0, 0, 0, 0, 1]
+    expect(geoTransformFromTags({ matrix, rasterType: 2 })).toEqual(north)
+    // As a Copernicus GLO-30 tile names it: sample centres on whole degrees.
+    const geo = geoTransformFromTags({
+      pixelScale: [1 / 2400, 1 / 3600, 0],
+      tiepoint: [0, 0, 0, 10, 51, 0],
+      rasterType: 2,
+    })
+    expect(geo.originX).toBeCloseTo(10 - 0.5 / 2400, 12)
+    expect(geo.originY).toBeCloseTo(51 + 0.5 / 3600, 12)
+  })
+
+  it('keeps a south-up matrix south-up (positive y step), for the caller to refuse', () => {
+    const matrix = [10, 0, 0, 500000, 0, 10, 0, 4000000, 0, 0, 0, 0, 0, 0, 0, 1]
+    expect(geoTransformFromTags({ matrix }).scaleY).toBe(10)
+  })
+
+  it('is null without a transform', () => {
+    expect(geoTransformFromTags({})).toBeNull()
+    expect(geoTransformFromTags({ tiepoint: [0, 0, 0, 1, 2, 0] })).toBeNull()
   })
 })
 
