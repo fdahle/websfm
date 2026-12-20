@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onBeforeUnmount } from 'vue'
+import { ref, shallowRef, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { getParam } from '../../core/help/guide.js'
 import { useGlossarySettings } from '../../composables/useGlossarySettings.js'
 import { openHelp, leaveHelp, dropHelp, paramSpec } from '../../composables/useHelpStack.js'
@@ -22,6 +22,11 @@ import { openHelp, leaveHelp, dropHelp, paramSpec } from '../../composables/useH
 // The cue is a small "?" after the label, not an underline: a dotted underline
 // means a glossary concept (GlossaryTerm, `help:` links in prose), a "?" means
 // advice on this setting. The whole label stays the hover target.
+//
+// Keyboard: when the label belongs to a control (a <label for> or one wrapping it),
+// the control's keyboard focus opens the help, as a tooltip does, and the label is
+// no Tab stop of its own; one Tab per field. A label with no control is the stop.
+// A click into the control opens nothing: the pointer already hovers the label.
 const props = defineProps({
   op: { type: String, required: true },
   param: { type: String, required: true },
@@ -32,6 +37,8 @@ const props = defineProps({
 const { glossaryTermsEnabled } = useGlossarySettings()
 const active = computed(() => glossaryTermsEnabled.value && !!getParam(props.op, props.param))
 const anchorEl = ref(null)
+const control = shallowRef(null)
+const tabStop = computed(() => active.value && !control.value)
 
 function show() {
   if (!active.value) return
@@ -43,8 +50,45 @@ function show() {
 function onLeave() {
   leaveHelp(anchorEl.value)
 }
+// Focus left the field: close the help even once pinned (a keyboard user has no
+// click outside to close it), unless focus went into the popup.
+function onBlur(e) {
+  if (e.relatedTarget?.closest?.('.glossary-tooltip')) return
+  dropHelp(anchorEl.value)
+}
 
-onBeforeUnmount(() => dropHelp(anchorEl.value))
+function onControlFocus() {
+  if (keyboardFocus) show()
+}
+
+onMounted(async () => {
+  watchModality()
+  await nextTick()
+  const el = anchorEl.value?.closest('label')?.control
+  if (!el) return
+  control.value = el
+  el.addEventListener('focus', onControlFocus)
+  el.addEventListener('blur', onBlur)
+})
+
+onBeforeUnmount(() => {
+  control.value?.removeEventListener('focus', onControlFocus)
+  control.value?.removeEventListener('blur', onBlur)
+  dropHelp(anchorEl.value)
+})
+</script>
+
+<script>
+// Whether the last input was a key (Tab, arrows) rather than a pointer, so a click into
+// a field does not open its help a second time. One pair of listeners for every label.
+let keyboardFocus = false
+let watching = false
+function watchModality() {
+  if (watching || typeof document === 'undefined') return
+  watching = true
+  document.addEventListener('keydown', () => (keyboardFocus = true), true)
+  document.addEventListener('pointerdown', () => (keyboardFocus = false), true)
+}
 </script>
 
 <template>
@@ -52,11 +96,11 @@ onBeforeUnmount(() => dropHelp(anchorEl.value))
     ref="anchorEl"
     class="field-help"
     :class="{ 'field-help-plain': !active }"
-    :tabindex="active ? 0 : undefined"
+    :tabindex="tabStop ? 0 : undefined"
     @mouseenter="show"
     @mouseleave="onLeave"
     @focus="show"
-    @blur="onLeave"
+    @blur="onBlur"
     ><slot /><span v-if="active" class="field-help-icon" aria-hidden="true">?</span></span
   >
 </template>
@@ -84,7 +128,11 @@ onBeforeUnmount(() => dropHelp(anchorEl.value))
 .field-help:hover,
 .field-help:focus-visible {
   color: var(--accent);
-  outline: none;
+}
+.field-help:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 .field-help:hover .field-help-icon,
 .field-help:focus-visible .field-help-icon {

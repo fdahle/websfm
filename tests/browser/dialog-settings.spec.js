@@ -129,3 +129,42 @@ test('Detect Features saves a preset with its detector and resolution', async ({
   await expect(dialog.locator('#maxDim')).toHaveValue('3200')
   expect(errors).toEqual([])
 })
+
+// A setting's help label is no Tab stop when it labels a control: the control's keyboard
+// focus opens the help (one Tab per field), a click into it does not. A label with no
+// control of its own stays the stop, with a visible focus ring.
+test('a help label opens on its control keyboard focus', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'focus logic: one browser is enough')
+  await openFixture(page)
+  await page.getByRole('tab', { name: 'Reconstruct', exact: true }).click()
+  await page
+    .locator('.ribbon')
+    .getByRole('button', { name: /Detect\s*Features/ })
+    .click()
+  const dialog = page.getByRole('dialog', { name: 'Detect Features' })
+  await expect(dialog).toBeVisible()
+  const label = dialog.locator('label[for="detector-sel"] .field-help')
+  await expect(label).not.toHaveAttribute('tabindex')
+  const tip = page.locator('.glossary-tooltip')
+
+  await dialog.locator('#detector-sel').click()
+  await page.keyboard.press('Escape')
+  await expect(tip).toHaveCount(0)
+
+  await dialog.locator('#detector-sel').evaluate((el) => el.blur())
+  await page.keyboard.press('Shift')
+  await dialog.locator('#detector-sel').focus()
+  await expect(tip).toHaveCount(1)
+  const title = await tip.locator('.tt-title').textContent()
+  // Tab on: the detector's help closes (the next field may open its own).
+  await page.waitForTimeout(1000) // past the ring: the popup has pinned
+  await page.keyboard.press('Tab')
+  await expect(dialog.locator('#detector-sel')).not.toBeFocused()
+  await expect(page.locator('.glossary-tooltip .tt-title', { hasText: new RegExp(`^${title}$`) })).toHaveCount(0)
+
+  const lone = dialog.locator('.field-label:not([for]) .field-help').first()
+  await expect(lone).toHaveAttribute('tabindex', '0')
+  await lone.focus()
+  const ring = await lone.evaluate((el) => getComputedStyle(el).outlineStyle)
+  expect(ring).not.toBe('none')
+})

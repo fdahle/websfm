@@ -16,7 +16,8 @@ export function installModalFocus(doc = document) {
   const known = new Map(),
     inert = new Map()
   let top = null,
-    keeps = []
+    keeps = [],
+    recheck = 0
   const restoreInert = () => {
     for (const [el, value] of inert) el.inert = value
     inert.clear()
@@ -70,7 +71,15 @@ export function installModalFocus(doc = document) {
       if (returnTarget?.isConnected && (!top || top.contains(returnTarget)) && visible(returnTarget))
         returnTarget.focus()
       else if (top) focusInitial(top)
-    } else if (top && !allowed(doc.activeElement)) focusInitial(top)
+    } else if (top && !allowed(doc.activeElement)) {
+      // Between a blur and the next focus nothing has focus (activeElement is <body>), and
+      // a change to the page then (a help popup closing on blur) must not pull focus back
+      // to the dialog's first field: look again once the focus change has finished.
+      clearTimeout(recheck)
+      recheck = setTimeout(() => {
+        if (top && !allowed(doc.activeElement)) focusInitial(top)
+      })
+    }
   }
   // An exempt popup over the dialog (a pinned help box, the update prompt) keeps the
   // focus it is given, and Tab moves inside it as the browser would.
@@ -110,6 +119,7 @@ export function installModalFocus(doc = document) {
   update()
   return () => {
     observer.disconnect()
+    clearTimeout(recheck)
     restoreInert()
     doc.removeEventListener('keydown', onKey, true)
     doc.removeEventListener('focusin', onFocus, true)
