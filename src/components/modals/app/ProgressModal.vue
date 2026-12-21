@@ -198,7 +198,12 @@ const DISP_EASE = 0.25 // per-tick easing of the displayed value toward the raw 
 // neighbours first), and extrapolating them shows an ETA wrong by an order of
 // magnitude — worse than no number at all.
 const MIN_FRACTION = 0.02
+// …or half of it once that many results are in: a long run of slow items (depth maps of
+// a large block) is not kept waiting for a tenth of them.
+const EARLY_FRACTION = 0.01
+const EARLY_ADVANCES = 5
 const MIN_ELAPSED_S = 3
+let anchorAdvances = 0
 // Count of genuine advances, not a rate — the overrun review below needs to tell
 // "the model revised upward because the workload changed" from "the estimate is
 // inflating because nothing is happening", and only an advance distinguishes them.
@@ -237,6 +242,7 @@ watch(
     if (!anchored.value) {
       // The phase's first result: start-up ends here, the measured rate starts here.
       anchored.value = true
+      anchorAdvances = advances.value
       phaseAt.value = stamp
       phaseFraction.value = val
     } else if (lastStamp.value) {
@@ -258,7 +264,11 @@ const etaSeconds = computed(() => {
   const f = props.fraction,
     f0 = phaseFraction.value
   if (props.indeterminate || f <= 0) return null
-  if (f - f0 < MIN_FRACTION * (1 - f0) || elapsedS < MIN_ELAPSED_S || !lastStamp.value) return null
+  const done = f - f0
+  const enough =
+    done >= MIN_FRACTION * (1 - f0) ||
+    (done >= EARLY_FRACTION * (1 - f0) && advances.value - anchorAdvances >= EARLY_ADVANCES)
+  if (!enough || elapsedS < MIN_ELAPSED_S || !lastStamp.value) return null
   if (f >= 1) return 0
   const cumRate = (f - f0) / elapsedS
   if (!(cumRate > 0)) return null

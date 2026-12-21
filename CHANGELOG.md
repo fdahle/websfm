@@ -87,6 +87,7 @@ Notable changes to WebSfM. The format follows
 - **Larger depth maps of film scans in the same memory.** Build Depth Maps now plans greyscale scans with the memory they really take, about half of a colour photo's, so a project of large scans gets a larger size before it has to step down. A greyscale scan is read and kept as its one channel, never widened to colour, and matched on its grey value itself.
 
 ### Fixed
+- **The progress card shows a run's steps and time left sooner.** Match Features lists all its steps while it is still finding similar images, and on a long run of slow items, such as the depth maps of a large block, the time left appears after the first handful instead of after a fiftieth of them.
 - **The help names a Mac's keys.** Shortcuts in the guide articles and the Smart Select hint now show ⌥ and ⌘ on a Mac, as the tooltips do, instead of Alt and Ctrl.
 - **A workflow can texture the mesh it just built.** A Texture Mesh block after Build Mesh now textures that mesh again, as the Texture Mesh dialog does, instead of stopping with no mesh to texture because Build Mesh had already textured it.
 - **Cancel stops a run at once while it reads files or waits for photos.** Sparse Model reading keypoints, Depth Maps between its stages, and Orthophoto, Depth Maps and Texture waiting for photos still being prepared now stop at the next photo when you press Cancel, instead of reading everything first.

@@ -580,6 +580,38 @@ export function createMatchAll({
     const ready = images.filter((img) => img.kpStatus === 'done' && (img.kpCount ?? 0) > 0)
     const strategy = settings.strategy ?? 'exhaustive'
 
+    // The gate rescue and bridge repair that may follow the pair pass each get a part of
+    // the bar of their own, so it keeps moving and the dialog keeps its time estimate
+    // through them (core/features/matchProgress.js).
+    const canRescue =
+      (settings.subsetGateRescueDegree ?? 0) > 0 &&
+      settings.subsetGate !== false &&
+      settings.matcher !== 'lightglue' &&
+      settings.matcher !== 'flexglue' &&
+      !settings._skipSubsetGate
+    const bridgeRounds = settings.repairSplits === false ? 0 : (settings.bridgeRounds ?? 1)
+    // Whether detecting the gaps again at full size can follow bridge repair: some SIFT
+    // images were detected under gapMaxScale of their size. A run on a selection never
+    // starts one (that run is how it matches its photos again).
+    const gapPossible =
+      settings.gapRedetect !== false &&
+      bridgeRounds > 0 &&
+      !settings.onlyIds?.length &&
+      settings.matcher !== 'lightglue' &&
+      ready.some((im) => (im.detector ?? 'sift') === 'sift' && (im.detectScale ?? 1) < settings.gapMaxScale)
+    // Whether the photos of pieces still apart can be looked at for a turn: learned
+    // features only (SIFT turns with the photo), not on a selection (that run is how it
+    // matches turned photos again).
+    const turnPossible =
+      settings.turnSearch !== false &&
+      bridgeRounds > 0 &&
+      !settings.onlyIds?.length &&
+      ready.some((im) => learnedDetector(im.detector))
+    // The progress dialog's step list (core/runSteps.js matchSteps): every pass that can
+    // run here, sent with the first report, the search for similar photos when it runs.
+    const runSteps = (retrieval) =>
+      matchSteps({ retrieval, rescue: canRescue, bridge: bridgeRounds > 0, gap: gapPossible, turn: turnPossible })
+
     // LightGlue's weights are trained per detector (SIFT, SuperPoint 256-d, DISK and
     // ALIKED 128-d): refuse a mix, which would silently produce garbage.
     if (settings.matcher === 'lightglue') {
@@ -634,7 +666,8 @@ export function createMatchAll({
         }),
         log,
         isCancelled: () => !!shouldCancel?.(),
-        onProgress: (f) => onProgress?.(0, 0, msg('progress.label.retrievalPct', { f }), 0, 'retrieval'),
+        onProgress: (f) =>
+          onProgress?.(0, 0, msg('progress.label.retrievalPct', { f }), 0, 'retrieval', runSteps(true)),
       })
     }
     let pairs = []
@@ -876,46 +909,13 @@ export function createMatchAll({
       }
     }
     let done = 0
-    // The gate rescue and bridge repair that may follow the pair pass each get a part of
-    // the bar of their own, so it keeps moving and the dialog keeps its time estimate
-    // through them (core/features/matchProgress.js).
-    const canRescue =
-      (settings.subsetGateRescueDegree ?? 0) > 0 &&
-      settings.subsetGate !== false &&
-      !lightglue &&
-      !flexglue &&
-      !settings._skipSubsetGate
-    const bridgeRounds = settings.repairSplits === false ? 0 : (settings.bridgeRounds ?? 1)
-    // Whether detecting the gaps again at full size can follow bridge repair: some SIFT
-    // images were detected under gapMaxScale of their size. A run on a selection never
-    // starts one (that run is how it matches its photos again).
-    const gapPossible =
-      settings.gapRedetect !== false &&
-      bridgeRounds > 0 &&
-      !settings.onlyIds?.length &&
-      !lightglue &&
-      ready.some((im) => (im.detector ?? 'sift') === 'sift' && (im.detectScale ?? 1) < settings.gapMaxScale)
-    // Whether the photos of pieces still apart can be looked at for a turn: learned
-    // features only (SIFT turns with the photo), not on a selection (that run is how it
-    // matches turned photos again).
-    const turnPossible =
-      settings.turnSearch !== false &&
-      bridgeRounds > 0 &&
-      !settings.onlyIds?.length &&
-      ready.some((im) => learnedDetector(im.detector))
     const pairSpan = [0, pairPassEnd({ rescue: canRescue, bridgeRounds, postShare: settings.progressPostShare })]
     let barAt = 0
     // The progress dialog's step list (core/runSteps.js matchSteps), sent with the pair
     // pass's first report: only the passes that can run here. A run on a selection inside
     // another (Detect gaps again, turned photos) reports through its caller, which keeps
     // the outer list.
-    let steps = matchSteps({
-      retrieval: retrievalRan,
-      rescue: canRescue,
-      bridge: bridgeRounds > 0,
-      gap: gapPossible,
-      turn: turnPossible,
-    })
+    let steps = runSteps(retrievalRan)
     const progress = (k, n, span, label, phase) => {
       barAt = Math.max(barAt, spanFraction(span, k, n))
       onProgress?.(k, n, label, barAt, phase, steps ?? undefined)
