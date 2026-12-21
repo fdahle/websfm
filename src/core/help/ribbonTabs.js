@@ -1383,20 +1383,16 @@ export const CAMERA_GROUP = {
   label: 'Camera',
   dynamic: '3D',
   commands: [
-    // The six standard directions in one menu (the keys of the common ones stay: 7, 3, 1).
+    // The six standard directions, as three stacked pairs of small buttons (the keys of
+    // the common ones: 7, 3, 1).
     {
-      id: 'menu-standard-views',
-      guide: '3d-view',
-      label: 'Standard\nViews',
-      icon: 'view-front',
-      tip: 'Look at the scene straight from above, below or one of its four sides',
-      menu: [
+      pair: [
         {
           id: 'view-preset-top',
           guide: '3d-view',
           label: 'Top',
           icon: 'view-top',
-          blurb: 'Looking straight down',
+          tip: 'Looking straight down',
           shortcut: 'view3d.top',
         },
         {
@@ -1404,14 +1400,18 @@ export const CAMERA_GROUP = {
           guide: '3d-view',
           label: 'Bottom',
           icon: 'view-bottom',
-          blurb: 'Looking straight up',
+          tip: 'Looking straight up',
         },
+      ],
+    },
+    {
+      pair: [
         {
           id: 'view-preset-front',
           guide: '3d-view',
           label: 'Front',
           icon: 'view-front',
-          blurb: 'Level, from the front side',
+          tip: 'Level, from the front side',
           shortcut: 'view3d.front',
         },
         {
@@ -1419,34 +1419,43 @@ export const CAMERA_GROUP = {
           guide: '3d-view',
           label: 'Back',
           icon: 'view-back',
-          blurb: 'Level, from the back side',
+          tip: 'Level, from the back side',
         },
+      ],
+    },
+    {
+      pair: [
         {
           id: 'view-preset-left',
           guide: '3d-view',
           label: 'Left',
           icon: 'view-left',
-          blurb: 'Level, from the left side',
+          tip: 'Level, from the left side',
         },
         {
           id: 'view-preset-right',
           guide: '3d-view',
           label: 'Right',
           icon: 'view-right',
-          blurb: 'Level, from the right side',
+          tip: 'Level, from the right side',
           shortcut: 'view3d.right',
         },
       ],
     },
-    { id: 'reset-view', guide: '3d-view', label: 'Reset\nView', icon: 'view-reset', shortcut: 'view3d.reset' },
+    // Stacked: back to the overview, and the parallel view.
     {
-      id: 'view-toggle-ortho',
-      guide: '3d-view',
-      label: 'Ortho-\ngraphic',
-      icon: 'cube',
-      activeKey: 'ortho',
-      tip: 'A parallel view without perspective: heights and distances read the same everywhere in it',
-      shortcut: 'view3d.ortho',
+      pair: [
+        { id: 'reset-view', guide: '3d-view', label: 'Reset\nView', icon: 'view-reset', shortcut: 'view3d.reset' },
+        {
+          id: 'view-toggle-ortho',
+          guide: '3d-view',
+          label: 'Ortho-\ngraphic',
+          icon: 'cube',
+          activeKey: 'ortho',
+          tip: 'A parallel view without perspective: heights and distances read the same everywhere in it',
+          shortcut: 'view3d.ortho',
+        },
+      ],
     },
     {
       id: 'view-toggle-views',
@@ -1802,7 +1811,6 @@ export function rasterTab(r) {
 // so (Ribbon.vue ▸ disabledReason). Replay is left out: it rebuilds the 3D scene from
 // a model the run may be changing.
 export const RUN_SAFE_IDS = new Set([
-  'menu-standard-views',
   ...['top', 'bottom', 'left', 'right', 'front', 'back'].map((v) => `view-preset-${v}`),
   'reset-view',
   'view-toggle-turntable',

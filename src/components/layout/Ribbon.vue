@@ -294,6 +294,8 @@ function cmdLabel(cmd) {
   const n = cmd.countKey && props.imageViewState?.[cmd.countKey]
   return n ? t(cmdKey(cmd, 'countLabel'), { n }) : words.label(cmd)
 }
+// A small button's label on one line: a big button's break ("Ortho-\ngraphic") joined.
+const oneLine = (label) => label.replace(/-\n/g, '').replace(/\n/g, ' ')
 
 function run(cmd) {
   if (isDisabled(cmd)) return
@@ -421,7 +423,7 @@ function step(cmd, dir) {
                     @click="run(cmd)"
                   >
                     <Icon :name="cmd.icon" class="cmd-icon-sm" />
-                    <span class="cmd-label-sm">{{ cmdLabel(cmd) }}</span>
+                    <span class="cmd-label-sm">{{ oneLine(cmdLabel(cmd)) }}</span>
                   </button>
                 </template>
               </div>
@@ -583,7 +585,7 @@ function step(cmd, dir) {
 .group {
   display: flex;
   flex-direction: column;
-  padding: 0 8px;
+  padding: 0 6px;
   border-right: 1px solid var(--panel-border);
 }
 
@@ -671,9 +673,9 @@ function step(cmd, dir) {
   flex: 1;
   flex-direction: row;
   justify-content: flex-start;
-  gap: 6px;
-  min-width: 64px;
-  padding: 4px 8px;
+  gap: 5px;
+  min-width: 56px;
+  padding: 4px 6px;
 }
 
 .cmd-icon-sm {

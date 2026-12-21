@@ -31,7 +31,7 @@ a preset or **Esc** leaves the photo; **Back** also returns to the view you came
 In the console, `view through <photo>` does the same.
 
 ## The rays of a tie point
-**Alt+click** a point of a sparse model to draw its rays: a line from the point to each
+[Alt+click](key:view3d.rays) a point of a sparse model to draw its rays: a line from the point to each
 camera that sees it. A box names those photos and gives the widest angle between the
 rays. Rays only a few degrees apart fix the point's depth poorly, as at the far edge of
 a block or along a single strip; wider is stronger. **Esc** hides them.
@@ -48,8 +48,8 @@ shows where the block is held loosely. For a mesh, **Show triangles** draws the 
 of its triangles, to see its resolution.
 
 ## Camera and scene
-- **Standard Views** looks at the whole scene from **Top**, **Bottom**, **Left**,
-  **Right**, **Front** or **Back**, level with the scene's up direction (from the cameras, or
+- **Top**, **Bottom**, **Front**, **Back**, **Left** and **Right** look at the whole scene
+  from that side, level with the scene's up direction (from the cameras, or
   from **Tools ▸ Model ▾ ▸ Orient model**). **Reset View** returns to the oblique
   overview. The number keys do the same: **7** top, **1** front, **3** right, **9** the
   opposite side of the last one, **0** the overview.

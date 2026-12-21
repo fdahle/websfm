@@ -18,12 +18,12 @@ product or an imported raster is open in front.
 | View ▸ Inspect | Camera Poses | Each photo's camera position and orientation, imported or estimated. |  |
 | View ▸ Inspect | Control & Markers | GCPs, checkpoints and markers: their coordinates, marks and residuals. |  |
 | View ▸ Inspect | Matches | Every image pair and its matches; leave a pair out of the reconstruction. |  |
-| View ▸ Camera ▸ Standard Views | Top | Looking straight down. | [The 3D View](../src/guide/3d-view.md) |
-| View ▸ Camera ▸ Standard Views | Bottom | Looking straight up. | [The 3D View](../src/guide/3d-view.md) |
-| View ▸ Camera ▸ Standard Views | Front | Level, from the front side. | [The 3D View](../src/guide/3d-view.md) |
-| View ▸ Camera ▸ Standard Views | Back | Level, from the back side. | [The 3D View](../src/guide/3d-view.md) |
-| View ▸ Camera ▸ Standard Views | Left | Level, from the left side. | [The 3D View](../src/guide/3d-view.md) |
-| View ▸ Camera ▸ Standard Views | Right | Level, from the right side. | [The 3D View](../src/guide/3d-view.md) |
+| View ▸ Camera | Top | Looking straight down. | [The 3D View](../src/guide/3d-view.md) |
+| View ▸ Camera | Bottom | Looking straight up. | [The 3D View](../src/guide/3d-view.md) |
+| View ▸ Camera | Front | Level, from the front side. | [The 3D View](../src/guide/3d-view.md) |
+| View ▸ Camera | Back | Level, from the back side. | [The 3D View](../src/guide/3d-view.md) |
+| View ▸ Camera | Left | Level, from the left side. | [The 3D View](../src/guide/3d-view.md) |
+| View ▸ Camera | Right | Level, from the right side. | [The 3D View](../src/guide/3d-view.md) |
 | View ▸ Camera | Reset View | Move around the model, frame it with the view presets, and let it turn on its own — or record one turn as a video. | [The 3D View](../src/guide/3d-view.md) |
 | View ▸ Camera | Orthographic | A parallel view without perspective: heights and distances read the same everywhere in it. | [The 3D View](../src/guide/3d-view.md) |
 | View ▸ Camera | Views | Save where the camera stands under a name, and go back to it later. | [The 3D View](../src/guide/3d-view.md) |
