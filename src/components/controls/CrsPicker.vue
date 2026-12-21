@@ -6,8 +6,11 @@ import {
   ensureProjection,
   crsTransformProblem,
   crsDatumFallback,
+  crsFallbackGrid,
+  crsGridsInUse,
   crsAxisReason,
 } from '../../core/crs.js'
+import { datumGridTick, loadDatumGridFile } from '../../composables/useDatumGrids.js'
 import { showToast } from '../../composables/useToasts.js'
 import { loadCrsRegistry, searchCrsRecords } from '../../core/crsRegistry.js'
 import { t, tx, txError } from '../../composables/useI18n.js'
@@ -29,6 +32,41 @@ const loading = ref(false)
 const applying = ref(false)
 const error = ref('')
 const activeIndex = ref(-1)
+// A CRS refused for want of its grid file: { record, grid }, offered a Load grid file….
+const missingGrid = ref(null)
+// The chosen CRS's datum shift: the grid a Helmert shift stands in for, or the grids it
+// uses. Read once the code is defined in this session (a project's CRS may not be yet).
+const definedTick = ref(0)
+watch(
+  () => props.modelValue,
+  (code) =>
+    ensureProjection(code)
+      .catch(() => {})
+      .finally(() => definedTick.value++),
+  { immediate: true },
+)
+const gridState = computed(() => {
+  void datumGridTick.value
+  void definedTick.value
+  return { fallback: crsFallbackGrid(props.modelValue), inUse: crsGridsInUse(props.modelValue) }
+})
+const loadingGrid = ref(false)
+// Load the grid file `grid` names; then choose the CRS it was missing for, if any.
+async function loadGrid(grid, retry = null) {
+  loadingGrid.value = true
+  try {
+    const codes = await loadDatumGridFile(grid)
+    if (codes == null) return
+    missingGrid.value = null
+    error.value = ''
+    showToast(t('crs.grid.loaded', { grid, codes: codes.length ? codes.join(', ') : 'none' }), { ms: 6000 })
+    if (retry) await choose(retry)
+  } catch (err) {
+    error.value = txError(err) || String(err)
+  } finally {
+    loadingGrid.value = false
+  }
+}
 
 // The result list is teleported to <body> and positioned `fixed` against the
 // input: hosts like ModalShell scroll their body (overflow clips an absolute
@@ -139,12 +177,16 @@ function onInput(event) {
 async function choose(record) {
   applying.value = true
   error.value = t('crs.validating')
+  missingGrid.value = null
   try {
     await ensureProjection(record.code, record.def ? record : null)
     // A definition that needs a grid-shift file transforms to nothing: refuse it here,
     // before GCPs, poses or photo positions turn into NaN.
     const problem = crsTransformProblem(record.code)
-    if (problem) throw new Error(t('crs.gridShift', { code: record.code, grid: problem.grid || 'none' }))
+    if (problem) {
+      if (problem.grid) missingGrid.value = { record, grid: problem.grid }
+      throw new Error(t('crs.gridShift', { code: record.code, grid: problem.grid || 'none' }))
+    }
     // Axes west/south (Lo zones, S-JTSK Krovak): computed as east/north, they would mirror
     // every coordinate a GIS reads or writes.
     const axisReason = crsAxisReason(record.code)
@@ -267,6 +309,24 @@ function onFocusout(event) {
 
     <p class="crs-hint">{{ t('crs.hint') }}</p>
     <p v-if="error" class="crs-error" aria-live="polite">{{ error }}</p>
+    <!-- A datum grid: the one a refused CRS needs, or the chosen CRS's stand-in. -->
+    <p v-if="missingGrid || (!error && gridState.fallback)" class="crs-grid">
+      <span v-if="!missingGrid">{{ t('crs.grid.standIn', { grid: gridState.fallback }) }}</span>
+      <button
+        type="button"
+        class="btn"
+        :disabled="disabled || loadingGrid"
+        :title="
+          disabled ? ($attrs.title ?? t('crs.applying')) : loadingGrid ? t('crs.grid.reading') : t('crs.grid.loadTip')
+        "
+        @click="loadGrid(missingGrid?.grid ?? gridState.fallback, missingGrid?.record ?? null)"
+      >
+        {{ t('crs.grid.load') }}
+      </button>
+    </p>
+    <p v-else-if="!error && gridState.inUse.length" class="crs-hint">
+      {{ t('crs.grid.inUse', { grid: gridState.inUse.join(', ') }) }}
+    </p>
   </div>
 </template>
 
@@ -402,6 +462,16 @@ function onFocusout(event) {
 }
 .crs-error {
   color: #e06c6c;
+}
+.crs-grid {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+}
+.crs-grid .btn {
+  padding: 3px 8px;
+  font-size: 11px;
 }
 .crs-empty {
   padding: 10px 8px;

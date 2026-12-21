@@ -38,6 +38,7 @@ import {
 import { fromBlob } from 'geotiff'
 import { cutJpegTile, jpegSubsampling, jpegTiffIfds, assembleTiledTiff } from '../../core/products/jpegTiff.js'
 import proj4 from 'proj4'
+import { loadDatumGrids } from '../../core/datumGrids.js'
 import { MAX_ORTHO_IMAGE_CELLS as MAX_IMAGE_CELLS } from '../../core/products/exporters.js'
 import { openRaster, readWindowBytes, rowsPerBand } from '../cogRead.js'
 import { pluralize } from '../../core/textFormat.js'
@@ -461,6 +462,9 @@ export function makeExportOps({ lazCodec = null } = {}) {
     let forward = (x, y) => [x, y],
       inverse = (x, y) => [x, y]
     if (reproject) {
+      // A definition that keeps a datum grid (the user loaded it): read it here too.
+      await loadDatumGrids(from.def)
+      await loadDatumGrids(to.def)
       proj4.defs(from.code, from.def)
       proj4.defs(to.code, to.def)
       const conv = proj4(from.code, to.code)

@@ -48,5 +48,7 @@ export const FILE_PICKERS = {
   sfmFolder: { directory: true, multiple: true },
   cloud: { accept: '.ply,.las,.laz,.xyz,.pts' },
   raster: { accept: '.tif,.tiff' },
+  // A datum grid shift file: NTv2, or PROJ's GeoTIFF grids.
+  datumGrid: { accept: '.gsb,.tif,.tiff' },
   project: { accept: '.websfm,.zip' },
 }

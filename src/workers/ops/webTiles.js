@@ -1,5 +1,6 @@
 import { msg } from '../../core/i18n/msg.js'
 import proj4 from 'proj4'
+import { loadDatumGrids } from '../../core/datumGrids.js'
 import { openRaster, readWindowBytes } from '../cogRead.js'
 import { zipStream } from '../../utils/zip.js'
 import {
@@ -35,6 +36,7 @@ export function makeWebTilesOps() {
     const t0 = performance.now()
     const image = await openRaster(file)
     const bands = image.getSamplesPerPixel()
+    await loadDatumGrids(from.def) // a datum grid the definition keeps
     const toCrs = proj4('WGS84', from.def)
     const toSource = (lon, lat) => {
       const [X, Y] = toCrs.forward([lon, lat])

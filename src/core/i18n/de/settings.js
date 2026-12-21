@@ -198,6 +198,18 @@ export default {
     removed: 'Die heruntergeladenen KI-Modelle wurden entfernt.',
     failed: 'Das Entfernen der heruntergeladenen Modelle ist fehlgeschlagen: {error}',
   },
+  grids: {
+    label: 'Datumsgitter',
+    none: 'Keine geladen. Ein CRS, dessen Datumsverschiebung eine Gitterdatei braucht, bietet in seiner Auswahl Gitterdatei laden… an.',
+    some: 'Geladen: {names} ({size}). Sie gelten für alle Projekte.',
+    clear: 'Gitter entfernen',
+    nothing: 'Es sind keine Datumsgitter geladen',
+    confirmTitle: 'Datumsgitter entfernen?',
+    confirmMessage:
+      'Die geladenen Datumsgitter entfernen? Koordinatensysteme, die eines verwendet haben, nutzen wieder die Helmert-Näherung, auf wenige Meter genau. Koordinaten, die schon in einem Projekt sind, ändern sich nicht.',
+    removed: 'Die Datumsgitter wurden entfernt.',
+    failed: 'Das Entfernen der Datumsgitter ist fehlgeschlagen: {error}',
+  },
   presets: {
     label: 'Dialog-Presets',
     desc: '{n, plural, one {# Preset} other {# Presets}}, gespeichert mit Presets ▾ in der Titelleiste eines Dialogs. Sie gehören zu diesem Browser; Exportieren nimmt sie mit.',

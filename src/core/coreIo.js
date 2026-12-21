@@ -16,6 +16,8 @@ const PARTS = {
   // readAppJson(name) → parsed JSON or null; writeAppJson(name, data)
   readAppJson: 'app storage',
   writeAppJson: 'app storage',
+  // readDatumGrid(name) → a stored datum grid file's bytes (ArrayBuffer) or null
+  readDatumGrid: 'app storage',
   // loadModelBytes(model, onLog, label) → Uint8Array (cache first, then the network)
   loadModelBytes: 'the model cache',
 }

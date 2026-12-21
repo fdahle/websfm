@@ -82,6 +82,60 @@ export async function writeAppJson(filename, data) {
   })
 }
 
+// ── Datum grids ──────────────────────────────────────────────────────────────
+// Grid shift files the user loaded for a CRS (core/crs.js addDatumGrid), in
+// `websfm/datum-grids/`, one file per grid under the name its definitions give in
+// `+nadgrids` (encoded, so a name is always one file name). App-wide: a grid serves
+// every project in its area. Readable from a worker, which loads them itself.
+const GRID_DIR = 'datum-grids'
+const gridFile = (name) => encodeURIComponent(name)
+async function gridDir(create) {
+  const root = await getRoot()
+  try {
+    return await root.getDirectoryHandle(GRID_DIR, { create })
+  } catch (error) {
+    if (!create && error?.name === 'NotFoundError') return null
+    throw error
+  }
+}
+
+/** A stored grid's bytes (ArrayBuffer), or null. */
+export async function readDatumGrid(name) {
+  const dir = await gridDir(false)
+  if (!dir) return null
+  try {
+    return await (await (await dir.getFileHandle(gridFile(name))).getFile()).arrayBuffer()
+  } catch (error) {
+    if (error?.name === 'NotFoundError') return null
+    throw error
+  }
+}
+
+export async function writeDatumGrid(name, bytes) {
+  return trackPersistence('writeDatumGrid:' + String(name), async () => {
+    await writeFileIn(await gridDir(true), gridFile(name), bytes)
+  })
+}
+
+/** The stored grids: [{ name, bytes }]. */
+export async function listDatumGrids() {
+  const dir = await gridDir(false)
+  if (!dir) return []
+  const out = []
+  for await (const [file, handle] of dir.entries()) {
+    if (handle.kind !== 'file') continue
+    out.push({ name: decodeURIComponent(file), bytes: (await handle.getFile()).size })
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export async function removeDatumGrids() {
+  const root = await getRoot()
+  await root.removeEntry(GRID_DIR, { recursive: true }).catch((error) => {
+    if (error?.name !== 'NotFoundError') throw error
+  })
+}
+
 // ── Project ───────────────────────────────────────────────────────────────────
 
 export async function readProject(projectId) {

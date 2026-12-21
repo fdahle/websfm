@@ -200,6 +200,18 @@ export default {
     removed: 'The downloaded AI models were removed.',
     failed: 'Removing the downloaded models failed: {error}',
   },
+  grids: {
+    label: 'Datum grids',
+    none: 'None loaded. A CRS whose datum shift needs a grid file offers Load grid file… in its picker.',
+    some: 'Loaded: {names} ({size}). They serve every project.',
+    clear: 'Remove grids',
+    nothing: 'No datum grids are loaded',
+    confirmTitle: 'Remove the datum grids?',
+    confirmMessage:
+      'Remove the loaded datum grids? Coordinate systems that used one go back to the Helmert approximation, good to a few metres. Coordinates already in a project do not change.',
+    removed: 'The datum grids were removed.',
+    failed: 'Removing the datum grids failed: {error}',
+  },
   presets: {
     label: 'Dialog presets',
     desc: '{n, plural, one {# preset} other {# presets}}, saved with Presets ▾ in a dialog’s title bar. They belong to this browser; Export takes them along.',

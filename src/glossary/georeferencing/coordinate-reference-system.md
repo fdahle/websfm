@@ -32,8 +32,19 @@ become unusable near the poles, and a default assumption of "WGS84 or UTM"
 silently breaks Antarctic projects. WebSfM takes an arbitrary proj4 or EPSG
 definition instead of a fixed list.
 
-**Two kinds are refused.** A CRS whose datum shift needs a grid file WebSfM does
-not have would turn every coordinate into nothing. A CRS whose axes point west and
+**Datum grids.** Some datums (OSGB36, DHDN, NZGD49, NAD27 and others) are tied to
+modern ones by a grid of shifts rather than a formula. Where WebSfM has no grid file,
+it uses the EPSG Helmert transformation for that datum instead, good to a few metres,
+and the CRS picker says so. **Load grid file…** under the picker takes the grid the
+definition names, as an NTv2 (`.gsb`) or PROJ GeoTIFF (`.tif`) file from the survey
+agency or cdn.proj.org; conversions to and from that CRS are then as good as the grid,
+usually centimetres. The grid stays in the browser for every project (Settings ▸
+Storage lists and removes them). Coordinates already in a project are not converted
+again: load the grid before importing positions in another datum.
+
+**Two kinds are refused.** A CRS whose datum shift needs a grid file WebSfM has
+neither loaded nor a Helmert stand-in for would turn every coordinate into nothing;
+the picker then offers to load the grid. A CRS whose axes point west and
 south (the South African Lo zones, S-JTSK in its original Krovak form) would come
 out mirrored, since WebSfM works in east and north: use the same system in east and
 north instead (S-JTSK / Krovak East North, EPSG:5514), or the area's UTM zone.

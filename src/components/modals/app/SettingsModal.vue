@@ -19,6 +19,7 @@ import { BASEMAPS, SATELLITE, basemapLabel } from '../../../core/basemaps.js'
 import { PLANNED_LANGUAGES, msg } from '../../../core/i18n/index.js'
 import { MODELS, MODEL_CACHE_NAME, modelUrl, modelLabel } from '../../../core/models/registry.js'
 import { isModelCached } from '../../../utils/modelCache.js'
+import { removeDatumGrids } from '../../../composables/useDatumGrids.js'
 import * as opfs from '../../../utils/opfs.js'
 import { confirmDialog, closeUnlessDirty } from '../../../composables/useConfirmations.js'
 import ModalShell from '../ui/ModalShell.vue'
@@ -287,10 +288,36 @@ async function deletePresetFromSettings(op, name) {
   if (ok) await writeDialogPresets(withoutPreset(dialogPresets.value, op, name))
 }
 
+// The datum grids loaded for a CRS (composables/useDatumGrids.js). null while checking.
+const datumGrids = ref(null)
+async function refreshGrids() {
+  datumGrids.value = await opfs.listDatumGrids().catch(() => [])
+}
+async function clearGrids() {
+  if (
+    !(await confirmDialog({
+      title: t('settings.grids.confirmTitle'),
+      message: t('settings.grids.confirmMessage'),
+    }))
+  )
+    return
+  storageBusy.value = true
+  try {
+    await removeDatumGrids()
+    await Promise.all([refreshStorage(), refreshGrids()])
+    storageMessage.value = msg('settings.grids.removed')
+  } catch (err) {
+    storageMessage.value = msg('settings.grids.failed', { error: errorText(err) })
+  } finally {
+    storageBusy.value = false
+  }
+}
+
 onMounted(() => {
   loadDialogPresets()
   refreshStorage()
   refreshModels()
+  refreshGrids()
 })
 
 // A number field shows what is stored: a value the setter refused (blank, out of
@@ -862,6 +889,30 @@ function keepValid(e, set, stored, key) {
             @click="clearModelCache"
           >
             {{ t('settings.models.clear') }}
+          </button>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">{{ t('settings.grids.label') }}</span>
+            <span class="setting-desc">{{
+              datumGrids == null
+                ? t('settings.models.checking')
+                : datumGrids.length
+                  ? t('settings.grids.some', {
+                      names: datumGrids.map((g) => g.name).join(', '),
+                      size: fmtBytes(datumGrids.reduce((n, g) => n + g.bytes, 0)),
+                    })
+                  : t('settings.grids.none')
+            }}</span>
+          </div>
+          <button
+            class="btn"
+            :disabled="storageBusy || !datumGrids?.length"
+            :title="storageBusy ? t('settings.durable.busy') : !datumGrids?.length ? t('settings.grids.nothing') : null"
+            @click="clearGrids"
+          >
+            {{ t('settings.grids.clear') }}
           </button>
         </div>
 

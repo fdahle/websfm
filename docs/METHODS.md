@@ -2578,9 +2578,13 @@ No step works in latitude/longitude. Each project has a working CRS (proj4); GCP
 footprints and camera positions are stored in it and reprojected when it changes. A
 datum change goes through proj4: a 3- or 7-parameter Helmert shift from the EPSG
 definition (`+towgs84`), or none at all, a datum without a shift being taken as WGS 84;
-there are no grid shifts: where a CRS names one, the EPSG Helmert transformation for its
-datum stands in (OSGB36, DHDN, NAD27, NZGD49, AGD84; metre-level, the picker says so), and a
-CRS whose datum has none is refused when picked. There are no epochs. An
+a grid shift only once its file is loaded: the user loads the grid a CRS names (NTv2 `.gsb`
+or PROJ GeoTIFF), proj4 reads it (`proj4.nadgrid`), it is kept in app storage and every
+worker reads it from there (`crs.js loadDatumGrids`). Until then the EPSG Helmert
+transformation for the datum stands in (OSGB36, DHDN, NAD27, NZGD49, AGD84; metre-level, the
+picker says so and offers the grid), and a CRS whose datum has neither is refused when
+picked. Loaded or removed, a grid re-defines the codes that name it; coordinates already
+stored are not converted again. There are no epochs. An
 import whose CRS is not the project's logs which it was (`crs.js datumTransformation`).
 A non-conformal CRS (Web Mercator, Albers, an equal-area projection) is refused for the
 georeference: the frame below holds only where the grid is locally a similarity. The target
@@ -2704,8 +2708,9 @@ nothing, to show the user *where* a reconstruction is weak.
 - **Datums**: proj4's transformations only (§9): a Helmert shift where the EPSG
   definition gives one, else none. Realisations of one datum (GDA94 and GDA2020, 1.8 m;
   ITRF epochs) are not shifted, and a CRS that needs a grid-shift file goes through the
-  datum's Helmert shift instead (metre-level against the grid's centimetres), or cannot be
-  chosen where EPSG gives none (Corrêgo Alegre).
+  datum's Helmert shift (metre-level against the grid's centimetres) until the user loads
+  the grid, or cannot be chosen without it where EPSG gives none (Corrêgo Alegre). WebSfM
+  ships no grids.
 - **Fisheye**: rays beyond 75° off-axis are dropped at ingest and depth maps use 60° (§5),
   so a 200° lens keeps fewer keypoints than COLMAP and registers a few images fewer.
 - **Panoramic satellite cameras** are split into frame segments; motion during the scan is

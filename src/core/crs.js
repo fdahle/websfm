@@ -15,6 +15,8 @@ import proj4 from 'proj4'
 import { coreIo } from './coreIo.js'
 import { findCrsRecord } from './crsRegistry.js'
 import { msg } from './i18n/msg.js'
+import { clearGrids, gridLoaded, loadDatumGrids, mandatoryGrids, readGrid } from './datumGrids.js'
+export { loadDatumGrids, mandatoryGrids }
 
 // ── Catalog ─────────────────────────────────────────────────────────────────
 // Curated entries shown in the CRS picker. Any other EPSG code can still be used
@@ -368,7 +370,41 @@ const HELMERT_FOR_GRID = [
   [/National_?\s?84/i, 'AGD84', '-117.763,-51.51,139.061,0.292,0.443,0.277,-0.191'],
   [/NTv2_0|CQ77NA83|May76v20|NB7783v2|conus|ntv1_can/i, 'NAD27', '-8,160,176'],
 ]
-const datumFallbacks = new Map() // code → datum name, where the Helmert shift stands in
+const datumFallbacks = new Map() // code → { datum, grid }, where the Helmert shift stands in
+
+// ── Datum grids ──────────────────────────────────────────────────────────────
+// Grid shift files the user loaded (core/datumGrids.js reads them into proj4). A
+// definition whose grids are all loaded keeps them, so it transforms at the grid's
+// centimetre level; otherwise the Helmert stand-in above.
+const givenDefs = new Map() // code → its definition as given, before any stand-in
+
+/**
+ * A grid file the user chose, for the grid `name` a definition names: read into proj4
+ * (it throws when the file is not a grid) and every code that names it defined again,
+ * now with it. The caller stores the bytes. → { subgrids, nodes, codes }
+ */
+export async function addDatumGrid(name, bytes) {
+  const info = await readGrid(name, bytes)
+  const codes = []
+  for (const [code, def] of givenDefs)
+    if (mandatoryGrids(def).includes(name)) {
+      applyDef(code, def, defOptions.get(code))
+      codes.push(code)
+    }
+  return { ...info, codes }
+}
+
+/** Forget the loaded grids (they were removed from storage): back to the stand-ins. */
+export function forgetDatumGrids() {
+  clearGrids()
+  for (const [code, def] of givenDefs) if (mandatoryGrids(def).length) applyDef(code, def, defOptions.get(code))
+}
+
+/** The grid files `code` (ensured) transforms with, or []. */
+export function crsGridsInUse(code) {
+  const def = defStrings.get(code)
+  return mandatoryGrids(def).filter(gridLoaded)
+}
 
 // A definition with a mandatory grid shift we have a Helmert transformation for: the grid
 // replaced by it. → { def, datum } or null.
@@ -380,21 +416,28 @@ export function helmertForGridDef(def) {
   if (!grid) return null
   const hit = HELMERT_FOR_GRID.find(([re]) => re.test(grid))
   if (!hit) return null
-  return { def: def.replace(m[0], `+towgs84=${hit[2]}`), datum: hit[1] }
+  return { def: def.replace(m[0], `+towgs84=${hit[2]}`), datum: hit[1], grid }
 }
 
 /** The datum whose Helmert shift stands in for a grid file in `code`, or null. */
 export function crsDatumFallback(code) {
-  return datumFallbacks.get(code) ?? null
+  return datumFallbacks.get(code)?.datum ?? null
+}
+
+/** The grid file a Helmert shift stands in for in `code` (crsDatumFallback), or null. */
+export function crsFallbackGrid(code) {
+  return datumFallbacks.get(code)?.grid ?? null
 }
 
 function applyDef(code, def, opts) {
-  // A grid shift proj4 cannot read: the EPSG Helmert transformation instead, if known.
-  const fallback = helmertForGridDef(def)
+  givenDefs.set(code, def)
+  // A grid shift without its file: the EPSG Helmert transformation instead, if known.
+  const grids = mandatoryGrids(def)
+  const fallback = grids.every(gridLoaded) ? null : helmertForGridDef(def)
   if (fallback) {
     def = fallback.def
-    datumFallbacks.set(code, fallback.datum)
-  }
+    datumFallbacks.set(code, { datum: fallback.datum, grid: fallback.grid })
+  } else datumFallbacks.delete(code)
   defStrings.set(code, def)
   proj4.defs(code, def)
   registered.add(code)
@@ -419,12 +462,14 @@ export async function ensureProjection(code, supplied = null) {
       basemap: 'osm',
       worldExtent: supplied.worldExtent,
     })
+    await loadDatumGrids(supplied.def)
     applyDef(code, supplied.def, { worldExtent: supplied.worldExtent })
     return true
   }
 
   const cat = catalogByCode.get(code)
   if (cat?.def) {
+    await loadDatumGrids(cat.def)
     applyDef(code, cat.def, { extent: cat.extent, worldExtent: cat.worldExtent })
     return true
   }
@@ -437,6 +482,7 @@ export async function ensureProjection(code, supplied = null) {
 
   const cache = await loadDefCache()
   if (cache[code]) {
+    await loadDatumGrids(cache[code])
     applyDef(code, cache[code])
     onFetchedDef?.(code, cache[code])
     return true
@@ -465,6 +511,7 @@ export async function ensureProjection(code, supplied = null) {
   if (!def.startsWith('+')) throw new Error(`Invalid definition for ${code}`)
   cache[code] = def
   await saveDefCache()
+  await loadDatumGrids(def)
   applyDef(code, def)
   onFetchedDef?.(code, def)
   return true
