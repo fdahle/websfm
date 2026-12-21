@@ -8,6 +8,7 @@ import {
   assembleCog,
   geoKeysForEpsg,
   createCogBuilder,
+  demGdalMetadata,
   gdalBandNames,
   assembleStripTiff,
 } from './geotiff.js'
@@ -715,6 +716,7 @@ describe('createCogBuilder (a COG from blocks)', () => {
       tiepoint: [0, 0, 0, 5e5, 4e6, 0],
       geoKeys: geoKeysForEpsg(32612, false),
       gdalNoData: 'nan',
+      gdalMetadata: (stats) => demGdalMetadata({ stats, unit: 'm' }),
     }
     const builder = createCogBuilder(demSpec, { blockSize: 16, previewMaxDim: 20 })
     for (let row0 = 0; row0 < h; row0 += 16)
@@ -736,6 +738,18 @@ describe('createCogBuilder (a COG from blocks)', () => {
     const full = await (await tiff.getImage(0)).readRasters({ interleave: true })
     expect(full[0]).toBeNaN()
     expect(full[w * 13 + 39]).toBe(139)
+    // The statistics of every height, over the blocks in whatever order they came, not
+    // of an overview; the hole is neither a value nor counted as valid.
+    const heights = Array.from(data).filter((v) => !Number.isNaN(v))
+    const mean = heights.reduce((a, v) => a + v, 0) / heights.length
+    const sd = Math.sqrt(heights.reduce((a, v) => a + (v - mean) ** 2, 0) / heights.length)
+    const md = await (await tiff.getImage(0)).getGDALMetadata(0)
+    expect(Number(md.STATISTICS_MINIMUM)).toBe(100)
+    expect(Number(md.STATISTICS_MAXIMUM)).toBe(139)
+    expect(Number(md.STATISTICS_MEAN)).toBeCloseTo(mean, 6)
+    expect(Number(md.STATISTICS_STDDEV)).toBeCloseTo(sd, 6)
+    expect(Number(md.STATISTICS_VALID_PERCENT)).toBe(87.5)
+    expect(md.UNITTYPE).toBe('metre')
     // The coarsest level, halved from the accumulated one: hole still NaN, heights still means.
     const coarse = await (await tiff.getImage(2)).readRasters({ interleave: true })
     expect(coarse[0]).toBeNaN()
@@ -895,5 +909,14 @@ describe('band names', () => {
     expect(md).toContain('LWIR &lt;°C&gt;')
     const [, b1] = await image.readRasters()
     expect(b1[9]).toBeCloseTo(2.8, 5) // pixel 9, band 1: index 9·3 + 1 = 28
+  })
+})
+
+describe('demGdalMetadata', () => {
+  it('names no unit a local frame does not have, and no statistics for an empty DEM', () => {
+    expect(demGdalMetadata({ unit: null, stats: null })).toBe(
+      '<GDALMetadata><Item name="DESCRIPTION" sample="0" role="description">Height</Item></GDALMetadata>',
+    )
+    expect(demGdalMetadata({ unit: 'US-ft' })).toContain('role="unittype">US survey foot</Item>')
   })
 })

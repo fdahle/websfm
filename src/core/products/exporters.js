@@ -5,7 +5,7 @@
 
 import { flatAxes } from './flatAxes.js'
 import { MAX_FLOAT64_XYZ_POINTS } from '../bufferLimit.js'
-import { writeGeoTiff, writeCogDeflate, geoKeysForEpsg } from './geotiff.js'
+import { writeGeoTiff, writeCogDeflate, geoKeysForEpsg, demGdalMetadata, rasterStats } from './geotiff.js'
 import { bigSet } from '../bigCollections.js'
 import { applySimilarity } from './georef.js'
 import { srgbToLinear } from './colourGains.js'
@@ -1024,6 +1024,7 @@ export async function demToGeoTiff(dem, { crs = {}, nodata = -9999, deflate = nu
     tiepoint: [0, 0, 0, originX, originY, 0],
     geoKeys: geoKeysForEpsg(crs.code, crs.geographic, vertical),
     gdalNoData: nodata,
+    gdalMetadata: demGdalMetadata({ stats: rasterStats(buf, 1, nodata), unit: vertical?.unit }),
   })
 }
 
@@ -1085,6 +1086,7 @@ export async function demToCog(
       tiepoint: [0, 0, 0, originX, originY, 0],
       geoKeys: geoKeysForEpsg(crs.code, crs.geographic, vertical),
       gdalNoData: nodata,
+      gdalMetadata: (stats) => demGdalMetadata({ stats, unit: vertical?.unit }),
     },
     deflate,
   )

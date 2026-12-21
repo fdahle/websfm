@@ -18,7 +18,7 @@ import { cloudToXyzParts } from '../../core/io/cloudText.js'
 import { cloudToE57Parts } from '../../core/io/e57.js'
 import { writeGeoPackage } from '../../core/io/vectorFormats.js'
 import { partsToBlob } from '../../utils/blobParts.js'
-import { assembleStripTiff, geoKeysForEpsg, createCogBuilder } from '../../core/products/geotiff.js'
+import { assembleStripTiff, geoKeysForEpsg, createCogBuilder, demGdalMetadata } from '../../core/products/geotiff.js'
 import { MAX_RASTER_SIDE } from '../../core/products/rasterSize.js'
 import {
   warpGrid,
@@ -526,7 +526,13 @@ export function makeExportOps({ lazCodec = null } = {}) {
               photometric: 2,
               extraSamples: [2],
             }
-          : { ArrayType: Float32Array, samples: [{ bits: 32, format: 3 }], photometric: 1, gdalNoData: 'nan' }),
+          : {
+              ArrayType: Float32Array,
+              samples: [{ bits: 32, format: 3 }],
+              photometric: 1,
+              gdalNoData: 'nan',
+              gdalMetadata: (stats) => demGdalMetadata({ stats, unit: vertical?.unit }),
+            }),
         pixelScale: [out.gsd, out.gsd, 0],
         tiepoint: [0, 0, 0, out.originX, out.originY, 0],
         geoKeys: geoKeysForEpsg(

@@ -16,7 +16,13 @@ import {
 } from '../../core/products/dem.js'
 import { DEM_DEFAULTS } from '../../core/defaults.user.js'
 import { isSharedArray } from '../../core/bigArray.js'
-import { createCogBuilder, geoKeysForEpsg, crsTagInfo, planCogFromTiles } from '../../core/products/geotiff.js'
+import {
+  createCogBuilder,
+  geoKeysForEpsg,
+  crsTagInfo,
+  planCogFromTiles,
+  demGdalMetadata,
+} from '../../core/products/geotiff.js'
 import { DEM_PLANE_MAX, DEM_TILE, demAutoMaxSide } from '../../core/products/rasterSize.js'
 import { DEFAULT_BUDGET_BYTES, formatBytes } from '../../core/dense/memBudget.js'
 import { unitName as frameUnitName } from '../../core/products/rasterUnits.js'
@@ -277,6 +283,8 @@ export function makeDemOps() {
         samples: [{ bits: 32, format: 3 }],
         photometric: 1,
         gdalNoData: 'nan',
+        // The heights' unit and statistics, so GIS software styles the file at once.
+        gdalMetadata: (stats) => demGdalMetadata({ stats, unit: tags.geographic ? 'm' : frame.unit }),
         pixelScale: [geom.gsd, geom.gsd, 0],
         tiepoint: [0, 0, 0, geom.originX, geom.originY, 0],
         // The heights' datum and unit (settings.verticalDatum: the georeference's).

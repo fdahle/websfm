@@ -59,6 +59,7 @@ export function writeGeoTiff(spec) {
     tiepoint,
     geoKeys,
     gdalNoData,
+    gdalMetadata = null,
     compression = 1,
   } = spec
   const spp = samples.length
@@ -102,6 +103,7 @@ export function writeGeoTiff(spec) {
   const dir = [1, 1, 0, geoKeys.length]
   for (const k of geoKeys) dir.push(k[0], k[1], k[2], k[3])
   extern(34735, TYPE.SHORT, dir.length, shortArrayBytes(dir)) // GeoKeyDirectory
+  if (gdalMetadata) asciiTag(entries, extern, 42112, gdalMetadata) // GDAL_METADATA
   if (gdalNoData != null) asciiTag(entries, extern, 42113, String(gdalNoData))
 
   const nEntries = entries.length
@@ -486,6 +488,7 @@ export function planCog(spec) {
     tiepoint,
     geoKeys,
     gdalNoData,
+    gdalMetadata = null,
     tileSize = 256,
     maxOverviews = Infinity,
   } = spec
@@ -535,6 +538,7 @@ export function planCog(spec) {
     tiepoint,
     geoKeys,
     gdalNoData,
+    gdalMetadata: typeof gdalMetadata === 'function' ? gdalMetadata(rasterStats(data, spp, gdalNoData)) : gdalMetadata,
     tileSize,
   }
   return { plan, tiles }
@@ -772,7 +776,8 @@ export function planCogFromTiles({ width, height, tileSize = 256, maxOverviews =
 }
 
 // spec: planCog's, minus `data`, plus `ArrayType` (the samples' TypedArray constructor,
-// default Uint8Array) and `gdalMetadata` (a GDAL_METADATA XML string, gdalBandNames).
+// default Uint8Array) and `gdalMetadata` (a GDAL_METADATA XML string, gdalBandNames, or a
+// function of the first band's statistics → that string, demGdalMetadata).
 // options:
 //   blockSize    the block grid, a multiple of tileSize (default 2048)
 //   compress     async (Uint8Array) → Uint8Array | { length, part } — one tile's DEFLATE
@@ -808,6 +813,9 @@ export function createCogBuilder(spec, { blockSize = 2048, compress = null, prev
   const float = isFloatFormat(format)
   const nodata = nodataValue(gdalNoData, float)
   const alpha = alphaSample(extraSamples, spp)
+  // A GDAL_METADATA given as a function of the first band's statistics (demGdalMetadata)
+  // gets them from the full-resolution blocks as they arrive.
+  const stats = typeof gdalMetadata === 'function' ? createRasterStats(spp, gdalNoData) : null
 
   // Levels cut per block, then the accumulated level (if the pyramid goes that far).
   let blockLevels = 0
@@ -844,6 +852,7 @@ export function createCogBuilder(spec, { blockSize = 2048, compress = null, prev
     )
       throw new Error(`createCogBuilder: block at ${col0},${row0} (${bw}×${bh}) is not on the ${blockSize} grid`)
     if (data.length !== bw * bh * spp) throw new Error('createCogBuilder: block data length mismatch')
+    stats?.add(data)
     let cur = { data, width: bw, height: bh }
     const last = accLevel >= 0 ? accLevel : levels.length - 1
     for (let k = 0; k <= last; k++) {
@@ -896,7 +905,7 @@ export function createCogBuilder(spec, { blockSize = 2048, compress = null, prev
       tiepoint,
       geoKeys,
       gdalNoData,
-      gdalMetadata,
+      gdalMetadata: stats ? gdalMetadata(stats.result()) : gdalMetadata,
       tileSize,
     }
     const parts = assembleCog(plan, buffers, { compression: compress ? 8 : 1, parts: true })
@@ -904,6 +913,85 @@ export function createCogBuilder(spec, { blockSize = 2048, compress = null, prev
   }
 
   return { addBlock, finish, layout }
+}
+
+// ── Band statistics and a DEM's GDAL_METADATA ──
+// GDAL keeps a band's statistics, unit and description in the GDAL_METADATA tag; QGIS
+// and gdalinfo read them, so a DEM opens with its height range stretched and its unit
+// named instead of scanning the whole file first.
+
+/** Statistics of the first band, skipping nodata (and NaN): add blocks, then result(). */
+export function createRasterStats(spp = 1, gdalNoData = null) {
+  const nd = gdalNoData == null || String(gdalNoData).toLowerCase() === 'nan' ? null : Number(gdalNoData)
+  let n = 0,
+    total = 0,
+    min = Infinity,
+    max = -Infinity,
+    ref = null,
+    sum = 0,
+    sum2 = 0
+  return {
+    add(data) {
+      for (let i = 0; i < data.length; i += spp) {
+        total++
+        const v = data[i]
+        if (v !== v || v === nd || !Number.isFinite(v)) continue
+        // Shifted sums: heights of a few hundred metres keep the variance exact.
+        ref ??= v
+        const d = v - ref
+        n++
+        sum += d
+        sum2 += d * d
+        if (v < min) min = v
+        if (v > max) max = v
+      }
+    },
+    /** { min, max, mean, stddev, validPercent }, or null when no cell holds a value. */
+    result() {
+      if (!n) return null
+      const m = sum / n
+      return {
+        min,
+        max,
+        mean: ref + m,
+        stddev: Math.sqrt(Math.max(0, sum2 / n - m * m)),
+        validPercent: (100 * n) / total,
+      }
+    },
+  }
+}
+
+/** The first band's statistics of a whole raster (createRasterStats). */
+export function rasterStats(data, spp = 1, gdalNoData = null) {
+  const s = createRasterStats(spp, gdalNoData)
+  s.add(data)
+  return s.result()
+}
+
+// GDAL's unit type names for the frame units WebSfM writes (VERTICAL_UNITS).
+const GDAL_UNIT_TYPES = { 'm': 'metre', 'ft': 'foot', 'US-ft': 'US survey foot' }
+
+/**
+ * GDAL_METADATA for a DEM's one band: its description, its unit (`m`, `ft`, `US-ft`;
+ * none in a local frame without one) and, when known, its statistics as GDAL writes
+ * them (STATISTICS_MINIMUM … VALID_PERCENT, which QGIS styles from).
+ */
+export function demGdalMetadata({ stats = null, unit = null, description = 'Height' } = {}) {
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const item = (name, value, role) =>
+    `<Item name="${name}" sample="0"${role ? ` role="${role}"` : ''}>${esc(value)}</Item>`
+  const num = (v) => String(Number(v.toPrecision(10)))
+  const items = []
+  if (description) items.push(item('DESCRIPTION', description, 'description'))
+  if (GDAL_UNIT_TYPES[unit]) items.push(item('UNITTYPE', GDAL_UNIT_TYPES[unit], 'unittype'))
+  if (stats) {
+    items.push(item('STATISTICS_MAXIMUM', num(stats.max)))
+    items.push(item('STATISTICS_MEAN', num(stats.mean)))
+    items.push(item('STATISTICS_MINIMUM', num(stats.min)))
+    items.push(item('STATISTICS_STDDEV', num(stats.stddev)))
+    items.push(item('STATISTICS_VALID_PERCENT', num(stats.validPercent)))
+  }
+  return `<GDALMetadata>${items.join('')}</GDALMetadata>`
 }
 
 // GDAL_METADATA naming each band (GDAL, QGIS: the band's description).

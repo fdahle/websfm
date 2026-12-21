@@ -654,6 +654,34 @@ describe('single-plane DEM GeoTIFF and COG', () => {
   })
 })
 
+describe('DEM GeoTIFF statistics and unit (GDAL_METADATA)', () => {
+  it("carry the heights' range, mean, spread, valid share and unit, skipping holes", async () => {
+    // Heights 100, 102, 104, a hole, 106: min 100, max 106, mean 103, σ √5, 80 % valid.
+    const data = Float32Array.of(100, 102, 104, NaN, 106, NaN, NaN, NaN)
+    const dem = { width: 4, height: 2, gsd: 1, originX: 0, originY: 0, data }
+    const crs = { code: 32633, geographic: false }
+    const vertical = { datum: 'geoid:EGM2008', unit: 'm' }
+    for (const bytes of [
+      await demToGeoTiff(dem, { crs, vertical }),
+      await demToCog(dem, { crs, vertical, tileSize: 16 }),
+    ]) {
+      const img = await (
+        await fromArrayBuffer(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
+      ).getImage()
+      const md = await img.getGDALMetadata(0)
+      expect(Number(md.STATISTICS_MINIMUM)).toBe(100)
+      expect(Number(md.STATISTICS_MAXIMUM)).toBe(106)
+      expect(Number(md.STATISTICS_MEAN)).toBe(103)
+      expect(Number(md.STATISTICS_STDDEV)).toBeCloseTo(Math.sqrt(5), 9)
+      expect(Number(md.STATISTICS_VALID_PERCENT)).toBe(50)
+      expect(md.DESCRIPTION).toBe('Height')
+      expect(md.UNITTYPE).toBe('metre')
+      // The nodata tag is still there and still read.
+      expect(img.getGDALNoData()).toBe(-9999)
+    }
+  })
+})
+
 describe('CRS-sized coordinates in binary exports', () => {
   // A UTM-sized position: float32 spacing at 5.4e6 is 0.5 m.
   const P = [

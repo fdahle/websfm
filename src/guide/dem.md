@@ -119,7 +119,9 @@ log warns that cells between its points are interpolated or left empty.
 
 ## Inspect before export
 Look for spikes, pits, extrapolated edges and bridges across gaps, and check the height
-range. Export a GeoTIFF when the DEM has a CRS.
+range. Export a GeoTIFF when the DEM has a CRS. The file carries the heights' unit and
+statistics (minimum, maximum, mean, spread, share of cells with a height), so QGIS and
+GDAL stretch its colours to the height range as soon as it opens.
 
 ## Measure a raster
 With a DEM or orthophoto open, or the 2D map, **Tools ▸ Measure ▾** offers **Ruler**, **Area**,
