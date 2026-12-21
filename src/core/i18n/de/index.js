@@ -39,6 +39,7 @@ import flags from './flags.js'
 import gcpImport from './gcpImport.js'
 import gcps from './gcps.js'
 import note from './note.js'
+import projectCheck from './projectCheck.js'
 import glossary from './glossary.js'
 import guide from './guide.js'
 import importCameras from './importCameras.js'
@@ -154,6 +155,7 @@ export default {
   gcpImport,
   gcps,
   note,
+  projectCheck,
   glossary,
   guide,
   importCameras,

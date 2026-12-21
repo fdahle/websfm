@@ -15,6 +15,8 @@ export const useModalsStore = defineStore('modals', () => {
   const projectSettingsOpen = ref(false)
   const aboutOpen = ref(false)
   const systemInfoOpen = ref(false)
+  // Project ▸ Check and Repair (components/modals/project/ProjectCheckModal.vue).
+  const projectCheckOpen = ref(false)
   const reportProblemOpen = ref(false) // the bug button, Other ▸ App ▸ Report a problem
   const shortcutsOpen = ref(false) // Help ▸ Shortcuts, or ?
   const whatsNewOpen = ref(false)
@@ -162,6 +164,7 @@ export const useModalsStore = defineStore('modals', () => {
     projectSettingsOpen,
     aboutOpen,
     systemInfoOpen,
+    projectCheckOpen,
     reportProblemOpen,
     shortcutsOpen,
     whatsNewOpen,

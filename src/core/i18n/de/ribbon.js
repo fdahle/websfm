@@ -503,6 +503,10 @@ export default {
       label: 'Projekt\nexportieren',
       tip: 'Das ganze Projekt als eine .websfm-Datei speichern, zum Sichern oder Umziehen',
     },
+    'check-project': {
+      label: 'Prüfen und\nreparieren…',
+      tip: 'Die Dateien dieses Projekts auf fehlende Teile und zurückgebliebene Dateien prüfen und reparieren, was sich reparieren lässt',
+    },
     'toggle-console': { label: 'Konsole', tip: 'Das Protokoll jedes Laufs und eine Befehlszeile' },
     'toggle-assistant': {
       label: 'Assistent',

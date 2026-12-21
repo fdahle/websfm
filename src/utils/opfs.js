@@ -25,6 +25,7 @@ export {
   readJsonAt,
   readProject,
   removeDatumGrids,
+  removeProjectFile,
   requestDurable,
   saveProjectPreview,
   updateProject,

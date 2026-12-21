@@ -1,0 +1,156 @@
+// Project ▸ Check and Repair: a project's files held against what its documents say.
+// Pure: it takes a listing of the project folder and the documents read from it, and
+// returns what it found, each finding with what may be done about it. The composable
+// (composables/useProjectCheck.js) gathers the input and carries out the repairs.
+//
+// What it finds:
+//   - a document's binary part that is missing or cut short (the data it holds is lost:
+//     the finding says which step makes it again; no repair);
+//   - a photo the project lists whose original is not in the folder (no repair);
+//   - depth maps the index lists without their files (repair: leave them out of the
+//     index, so Depth Maps makes them again);
+//   - files nothing refers to: binary parts no document names, depth planes of maps no
+//     index lists, a stage's staged planes with no run left to promote them, and per-photo
+//     files (keypoints, descriptors, masks, previews, originals) of photos no longer in
+//     the project (repair: remove them).
+// A file younger than ORPHAN_MIN_AGE_MS is never taken for a left-over: a save in another
+// tab writes its parts before the document that names them.
+import { msg } from './i18n/msg.js'
+
+export const ORPHAN_MIN_AGE_MS = 10 * 60 * 1000
+
+const UUID = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i
+// The folders that hold one or more files per photo, named by its uuid.
+const PER_PHOTO_DIRS = ['images', 'images-derived', 'keypoints', 'keypoint_colors', 'descriptors', 'masks']
+// A depth map's planes: the three every map has, and its normals when the index says so.
+const DEPTH_PLANES = ['depth', 'cost', 'rgb']
+// What makes a document's data again, by its folder (a key of projectCheck.redo).
+const REDO = { reconstruction: 'reconstruction', matches: 'matches', products: 'products', depthmaps: 'depth' }
+
+const dirOf = (path) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
+const nameOf = (path) => path.slice(path.lastIndexOf('/') + 1)
+const join = (dir, name) => (dir ? `${dir}/${name}` : name)
+
+/**
+ * @param {object} input
+ * @param {{ path: string, bytes: number, modified?: number }[]} input.files  every file
+ *   of the project folder, '/'-joined paths relative to it
+ * @param {Record<string, object>} input.docs  the documents with binary parts, by path
+ *   (their parsed JSON, `binaryFiles` among it)
+ * @param {string[]} input.imageUuids  the photos project.json lists
+ * @param {object|null} input.depthIndex  depthmaps/index.json, or null
+ * @param {string[]} [input.journals]  the stages with a run journal (internal/runs/)
+ * @param {number} input.now  the time of the listing (ms)
+ * @returns {{ findings: object[], files: number, bytes: number }}
+ */
+export function checkProject({ files, docs, imageUuids, depthIndex, journals = [], now }) {
+  const byPath = new Map(files.map((f) => [f.path, f]))
+  const old = (f) => !(Number.isFinite(f.modified) && now - f.modified < ORPHAN_MIN_AGE_MS)
+  const findings = []
+  const sum = (list) => list.reduce((n, f) => n + (f.bytes ?? 0), 0)
+  const orphan = (kind, list, params = {}) => {
+    if (list.length)
+      findings.push({
+        kind,
+        level: 'info',
+        fix: 'remove',
+        paths: list.map((f) => f.path),
+        bytes: sum(list),
+        message: msg(`projectCheck.found.${kind}`, { n: list.length, ...params }),
+      })
+  }
+
+  // ── Documents and their binary parts ──
+  const named = new Set()
+  for (const [path, doc] of Object.entries(docs)) {
+    const dir = dirOf(path)
+    const missing = []
+    for (const [key, file] of Object.entries(doc?.binaryFiles ?? {})) {
+      if (!file?.name || /[/\\]/.test(file.name)) continue
+      // The model's parts may still sit at the folder's top (docs/project-format.md).
+      const at = [join(dir, file.name), ...(dir === 'reconstruction' ? [file.name] : [])]
+      at.forEach((p) => named.add(p))
+      const found = at.map((p) => byPath.get(p)).find(Boolean)
+      if (!found || (Number.isSafeInteger(file.bytes) && found.bytes !== file.bytes)) missing.push(key)
+    }
+    if (missing.length)
+      findings.push({
+        kind: 'missingPart',
+        level: 'error',
+        fix: null,
+        paths: [path],
+        bytes: 0,
+        message: msg('projectCheck.found.missingPart', {
+          doc: path,
+          name: typeof doc?.name === 'string' && doc.name ? doc.name : 'none',
+          n: missing.length,
+          redo: msg(`projectCheck.redo.${REDO[dir.split('/')[0]] ?? 'other'}`),
+        }),
+      })
+  }
+  // A generation file (`<doc>.json.<generation>.<key>.bin`) no document names.
+  orphan(
+    'orphanParts',
+    files.filter((f) => /\.json\.[^/]+\.bin$/.test(nameOf(f.path)) && !named.has(f.path) && old(f)),
+  )
+
+  // ── Photos ──
+  const photos = new Set(imageUuids)
+  const originals = new Set(files.filter((f) => dirOf(f.path) === 'images').map((f) => nameOf(f.path)))
+  const lost = imageUuids.filter((u) => !originals.has(u))
+  if (lost.length)
+    findings.push({
+      kind: 'missingPhotos',
+      level: 'error',
+      fix: null,
+      paths: lost.map((u) => `images/${u}`),
+      bytes: 0,
+      message: msg('projectCheck.found.missingPhotos', { n: lost.length }),
+    })
+  orphan(
+    'orphanPhotoFiles',
+    files.filter((f) => {
+      const dir = dirOf(f.path),
+        m = UUID.exec(nameOf(f.path))
+      return PER_PHOTO_DIRS.includes(dir) && m && !photos.has(m[1]) && old(f)
+    }),
+  )
+
+  // ── Depth maps ──
+  const mapped = new Map((depthIndex?.maps ?? []).filter((m) => m?.uuid).map((m) => [m.uuid, m]))
+  const depthFiles = files.filter((f) => dirOf(f.path) === 'depthmaps' && UUID.test(nameOf(f.path)))
+  const has = new Set(depthFiles.map((f) => nameOf(f.path)))
+  const incomplete = [...mapped.values()].filter((m) =>
+    [...DEPTH_PLANES, ...(m.hasNormals ? ['nrm'] : [])].some((k) => !has.has(`${m.uuid}.${k}.bin`)),
+  )
+  if (incomplete.length)
+    findings.push({
+      kind: 'depthIncomplete',
+      level: 'warn',
+      fix: 'dropDepthMaps',
+      uuids: incomplete.map((m) => m.uuid),
+      paths: ['depthmaps/index.json'],
+      bytes: 0,
+      message: msg('projectCheck.found.depthIncomplete', { n: incomplete.length }),
+    })
+  // While a depth run's journal is there, its planes and staged planes are its own.
+  if (!journals.includes('depth')) {
+    orphan(
+      'orphanDepth',
+      depthFiles.filter((f) => {
+        const name = nameOf(f.path)
+        const uuid = UUID.exec(name)[1]
+        const staged = /^[^.]+\.[gf]\.[a-z]+\.bin$/.test(name)
+        return (staged || !mapped.has(uuid)) && old(f)
+      }),
+    )
+  }
+
+  return { findings, files: files.length, bytes: sum(files) }
+}
+
+/** The index without the maps `uuids` (a depthIncomplete repair). */
+export function depthIndexWithout(index, uuids) {
+  const drop = new Set(uuids)
+  return { ...index, maps: (index?.maps ?? []).filter((m) => !drop.has(m.uuid)) }
+}

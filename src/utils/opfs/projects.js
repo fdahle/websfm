@@ -1,7 +1,7 @@
 // Storage availability, the project index, app-level JSON, project records, the
 // whole-project walk, binary documents and directory-handle utilities.
 import { trackPersistence, persistenceLock, ignoreMissing } from '../persistence.js'
-import { getProjectDir, getRoot, projectRoots, readJson, writeFileIn, writeJson } from './base.js'
+import { getProjectDir, getRoot, projectRoots, readJson, removeFileIn, writeFileIn, writeJson } from './base.js'
 import { PROJECT_FORMAT_VERSION } from '../../core/projectFormat.js'
 
 // ── Availability ─────────────────────────────────────────────────────────────
@@ -304,6 +304,28 @@ export async function getProjectFile(projectId, relPath) {
     if (error?.name === 'NotFoundError' || error?.name === 'TypeMismatchError') return null
     throw error
   }
+}
+
+/**
+ * Remove the project file at `relPath` ('/'-joined; Project ▸ Check and Repair). A binary
+ * part goes under its document's lock, so it never races a save of that document; a
+ * file already gone is not an error.
+ */
+export async function removeProjectFile(projectId, relPath) {
+  const parts = String(relPath).split('/')
+  if (parts.some((p) => !p || p === '.' || p === '..')) throw new Error(`unsafe project path "${relPath}"`)
+  const remove = async () => {
+    let dir = await getProjectDir(projectId)
+    try {
+      for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part)
+    } catch (error) {
+      return ignoreMissing(error)
+    }
+    await removeFileIn(dir, parts[parts.length - 1])
+  }
+  return trackPersistence('removeProjectFile:' + String(projectId) + ':' + relPath, () =>
+    binaryDocumentOf(relPath) ? withBinaryDocumentLock(projectId, binaryDocumentOf(relPath), remove) : remove(),
+  )
 }
 
 // Remove only artifacts that are safe to regenerate. Source images,

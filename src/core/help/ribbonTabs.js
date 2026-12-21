@@ -1266,6 +1266,14 @@ export const TABS = [
             icon: 'save',
             needs: ['project'],
           },
+          {
+            id: 'check-project',
+            guide: 'projects-storage',
+            tip: "Check this project's files for missing parts and left-over files, and repair what can be",
+            label: 'Check and\nRepair…',
+            icon: 'quality',
+            needs: ['project'],
+          },
         ],
       },
       {

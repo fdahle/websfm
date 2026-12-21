@@ -53,6 +53,15 @@ card at the lower left with the number of unsaved changes and **Move to folder�
 folders aren't possible, free space (delete a project, or clear derived data in
 **Project settings**) and **Retry saving**. **Dismiss** drops the unsaved changes.
 
+## Check and repair
+**Other ▸ Check and Repair…** compares the files in the project's storage with what the
+project says it holds. It lists parts that are missing or cut short, with the step that
+makes them again, and files left behind that nothing uses: those of removed photos,
+replaced results or a run that did not finish. **Repair** removes the left-over files and
+leaves incomplete depth maps out, so Depth Maps makes them again; nothing changes until
+you choose it. Files changed in the last few minutes are left alone. Run it when a
+project fails to open a result, or to win back space.
+
 ## Export project file
 **Other ▸ Export Project** writes the whole project (images, features, matches, model,
 clouds, meshes, control, measurements, settings) into one `.websfm` file, a copy to keep
