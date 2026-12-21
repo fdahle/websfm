@@ -179,6 +179,10 @@ fn planeCost(si : u32, u : u32, v : u32, depth : f32, n : vec3<f32>) -> f32 {
       if (xi < 0 || yi < 0 || xi >= i32(params.refW) || yi >= i32(params.refH)) { continue; }
       let xs = A * f32(xi) + B * f32(yi) + C;
       if (abs(xs.z) < 1e-9) { continue; }
+      // As mvs.rs plane_cost: xs = (n·ray / d) · X_src, so a plane point behind the source
+      // (xs.z · (n·ray / d) < 0) would project mirrored: no measurement from this source.
+      let nr = n.x * (f32(xi) - params.rcx) / params.rfx + n.y * (f32(yi) - params.rcy) / params.rfy + n.z;
+      if (xs.z * (nr / d) < 0.0) { return INVALID; }
       let iz = 1.0 / xs.z;
       let su = xs.x * iz;
       let sv = xs.y * iz;

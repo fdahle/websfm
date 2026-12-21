@@ -274,7 +274,13 @@ pub(crate) fn plane_cost(
                 src.r[1][0]*ray[0] + src.r[1][1]*ray[1] + src.r[1][2]*ray[2] + src.t[1]*nr/d,
                 src.r[2][0]*ray[0] + src.r[2][1]*ray[1] + src.r[2][2]*ray[2] + src.t[2]*nr/d,
             ];
+            // xs = (n·ray / d) · X_src, the tap's plane point in the source frame scaled by
+            // a factor of the sign of its reference depth: projecting xs projects X_src
+            // either way, unless X_src lies behind the source (z·(n·ray/d) < 0), where it
+            // would land mirrored and could correlate. Such a source sees nothing of the
+            // patch there: no measurement, as in geom_error and like a warp off its frame.
             if xs[2].abs() < 1e-9 { x += step; continue; }
+            if xs[2] * (nr / d) < 0.0 { return INVALID; }
             let su = src.fx * (xs[0] / xs[2]) + src.cx;
             let sv_ = src.fy * (xs[1] / xs[2]) + src.cy;
             if su < 0.0 || sv_ < 0.0 || su >= src.w as f64 || sv_ >= src.h as f64 {
@@ -443,16 +449,16 @@ fn window_cost(src: &SrcView, win: &[WinSample], d: f64) -> f64 {
             src.r[1][0]*ray[0] + src.r[1][1]*ray[1] + src.r[1][2]*ray[2] + src.t[1]*nr/d,
             src.r[2][0]*ray[0] + src.r[2][1]*ray[1] + src.r[2][2]*ray[2] + src.t[2]*nr/d,
         ];
+        // As plane_cost: a plane point behind the source is no measurement.
         if xs[2].abs() < 1e-9 { continue; }
+        if xs[2] * (nr / d) < 0.0 { return INVALID; }
         let su = src.fx * (xs[0] / xs[2]) + src.cx;
         let sv_ = src.fy * (xs[1] / xs[2]) + src.cy;
         if su < 0.0 || sv_ < 0.0 || su >= src.w as f64 || sv_ >= src.h as f64 {
             return INVALID;
         }
-        if !src.mask.is_empty() {
-            let mi = sv_ as usize * src.w + su as usize;
-            if mi < src.mask.len() && src.mask[mi] != 0 { return INVALID; }
-        }
+        // Any of the four texels the bilinear sample weighs, as plane_cost and the GPU.
+        if mask_hit(src.mask, src.w, src.h, su, sv_) { return INVALID; }
         let (r0, wt) = (w.r0, w.wt);
         let s0 = sample_gray(src.gray, src.w, src.h, su, sv_);
         if cnt == 0.0 { k_r = r0; k_s = s0; }
@@ -956,8 +962,8 @@ mod tests {
         assert_eq!(depth_at(&depth, w, h, 1.3, 2.6), depth[3 * w + 1] as f64);
     }
 
-    const DEPTH_DIGEST: u64 = 0xe4f1_f875_fda8_638a;
-    const DEPTH_DIGEST_ACMH: u64 = 0x269f_6f5d_0c56_66cb;
+    const DEPTH_DIGEST: u64 = 0x257f_dde0_8c58_59e3;
+    const DEPTH_DIGEST_ACMH: u64 = 0xefbf_0080_0d37_1928;
 
     #[test]
     fn mean_best_costs_keeps_only_lowest_valid_k_without_allocation() {
@@ -1042,6 +1048,8 @@ mod tests {
     // became per pixel; before that, a skip of already-scored planes left it unchanged.
     // Re-pinned 2026-11-27: random and perturbed normals over the camera-facing hemisphere
     // about each pixel's ray (patchmatchQuality.test.js holds the accuracy).
+    // Re-pinned 2026-12-21: a plane point behind a source (and the reference) is no
+    // measurement from it; it projected mirrored.
     #[test]
     fn depth_map_bits_are_pinned() {
         let (w, h) = (48usize, 36usize);
@@ -1239,6 +1247,50 @@ mod tests {
         let flat = vec![255u8; 256];
         assert_eq!(cost_against(&flat, &textured), INVALID);
         assert_eq!(cost_against(&flat, &flat), INVALID);
+    }
+
+    // A source turned half round sees the plane from behind: (x, y, z) ↦ (−x, y, −z)
+    // projects every tap onto the reference's own pixel, so the same image correlated
+    // perfectly. It is no measurement, in both cost paths.
+    #[test]
+    fn a_source_behind_the_plane_is_no_measurement() {
+        let (w, h) = (16usize, 16usize);
+        let img = ramp();
+        let behind = SrcView {
+            gray: &img, mask: &[], w, h,
+            fx: 20.0, fy: 20.0, cx: 8.0, cy: 8.0,
+            r: [[-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]],
+            t: [0.0, 0.0, 0.0],
+            depth: &[],
+        };
+        let patch = Patch::new(2, 1, Bilateral::new(0.0, 0.0));
+        let n = [0.0, 0.0, -1.0];
+        assert_eq!(plane_cost(&img, w, h, 20.0, 20.0, 8.0, 8.0, &behind, 8, 8, 5.0, &n, patch), INVALID);
+        assert_eq!(agg_cost(&img, w, h, 20.0, 20.0, 8.0, 8.0, std::slice::from_ref(&behind), 1, 8, 8, 5.0, &n, patch), 2.0);
+        assert!(cost_against(&img, &img) < 1e-9, "the same source in front still matches");
+    }
+
+    // The window path (agg_cost) rejects a warp whose bilinear sample weighs a masked
+    // texel one column past the truncated position, as plane_cost does.
+    #[test]
+    fn the_window_path_reads_the_four_mask_texels() {
+        let (w, h) = (16usize, 16usize);
+        let img = ramp();
+        let mut mask = vec![0u8; w * h];
+        for y in 0..h { mask[y * w + 11] = 1; } // taps land on x + 0.5, x ∈ 6..=10
+        let view = |mask| SrcView {
+            gray: &img, mask, w, h,
+            fx: 20.0, fy: 20.0, cx: 8.5, cy: 8.0,
+            r: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            t: [0.0, 0.0, 0.0],
+            depth: &[],
+        };
+        let patch = Patch::new(2, 1, Bilateral::new(0.0, 0.0));
+        let n = [0.0, 0.0, -1.0];
+        let cost = |src: SrcView| agg_cost(&img, w, h, 20.0, 20.0, 8.0, 8.0, &[src], 1, 8, 8, 5.0, &n, patch);
+        assert_eq!(plane_cost(&img, w, h, 20.0, 20.0, 8.0, 8.0, &view(&mask), 8, 8, 5.0, &n, patch), INVALID);
+        assert_eq!(cost(view(&mask)), 2.0);
+        assert!(cost(view(&[])) < 2.0);
     }
 
     #[test]

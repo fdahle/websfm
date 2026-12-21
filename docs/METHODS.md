@@ -1811,7 +1811,11 @@ into the source views. Optional `filterDepthMap` (median and speckle cleanup).
   levels (`DENSE_TUNING.bilateralSigmaColor`; COLMAP uses 51). Narrower bands trade
   completeness for accuracy; 25 was the best of a sweep.
 - **Aggregation**: best-K over sources that actually *measured* the pixel: a warp leaving
-  the source, a masked texel or < 4 overlapping samples is excluded. A flat **reference**
+  the source, a plane point behind its camera, a masked texel (any of the four a bilinear
+  sample weighs) or < 4 overlapping samples is excluded. The warp gives `xs = (n·ray/d)·X_src`,
+  whose projection is `X_src`'s whatever the factor's sign, except where `X_src` lies behind
+  the source (`xs.z·(n·ray/d) < 0`): there it lands mirrored and can correlate, so the source
+  is excluded, as `geom_error` treats it. A flat **reference**
   patch (variance < 1e-6 on 0..255, identical in both kernels) is unmeasurable and
   excluded; a textured reference warped onto a flat **source** patch (saturated snow, sky,
   shadow) is evidence against the hypothesis and costs the maximum 2.0. Excluding it would
