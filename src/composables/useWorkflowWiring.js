@@ -425,14 +425,18 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
     return gateMetricValue(metric, { rows, ...counts })
   }
 
-  // Texture Mesh: the chain's mesh (a cleanup block's output), else the main mesh
-  // (else the newest untextured one), decimated first when asked and larger than the target.
+  // Texture Mesh: the chain's mesh (a Build Mesh or cleanup block's output, textured
+  // already or not: Build Mesh textures by default, and the block textures it again with
+  // its own settings, as the dialog does), else the newest untextured one, else the main
+  // mesh; decimated first when asked and larger than the target.
   async function runTextureBlock({ decimateTo, ...settings }, context = {}) {
-    const meshes = clouds.value.filter((c) => c.kind === 'mesh' && c.count > 0 && !c.texture)
+    const meshes = clouds.value.filter((c) => c.kind === 'mesh' && c.count > 0)
+    const untextured = meshes.filter((c) => !c.texture)
     let source =
       meshes.find((c) => c.id === context.meshId) ??
-      meshes.find((c) => c.id === mainMeshCloud.value?.id) ??
-      meshes[meshes.length - 1]
+      untextured.find((c) => c.id === mainMeshCloud.value?.id) ??
+      untextured[untextured.length - 1] ??
+      meshes.find((c) => c.id === mainMeshCloud.value?.id)
     if (!source) return { ok: false, cancelled: false, reason: 'Texture Mesh: no mesh to texture' }
     if (decimateTo > 0 && source.count > decimateTo) {
       const before = new Set(clouds.value.map((c) => c.id))
