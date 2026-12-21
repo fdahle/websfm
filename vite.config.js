@@ -71,6 +71,31 @@ function writeVersionJson() {
   }
 }
 
+// pinned-notice.js: the "a newer version exists" notice of the pinned versions
+// (src/pinnedNotice/main.js). The Worker adds it to every pinned page from the site's
+// root, so it is one small script of its own under a fixed name, bundled apart from the
+// app (a second Rollup entry would split the catalogues it shares out of the app's
+// chunk). Only the root build needs it; a pinned build skips it.
+function pinnedNoticeScript(base) {
+  return {
+    name: 'websfm:pinned-notice',
+    apply: 'build',
+    async generateBundle() {
+      if (base !== '/' || process.env.BENCH_OUT_DIR) return
+      const { build } = await import('esbuild')
+      const out = await build({
+        entryPoints: ['src/pinnedNotice/main.js'],
+        bundle: true,
+        format: 'iife',
+        minify: true,
+        target: 'es2020',
+        write: false,
+      })
+      this.emitFile({ type: 'asset', fileName: 'pinned-notice.js', source: out.outputFiles[0].text })
+    },
+  }
+}
+
 // A Workbox runtime-caching rule: `CacheFirst` keeps an entry until its cache
 // evicts it; CORS-only (status 200), because an opaque response cannot be checked
 // and Chrome counts each one as ~7 MB of quota.
@@ -103,6 +128,7 @@ export default defineConfig(({ mode }) => {
       excludeRestrictedModels(),
       dropUnusedOrtWasm(),
       writeVersionJson(),
+      pinnedNoticeScript(base),
       notices,
       // Serve ORT's wasm runtime at /ort/ (dev middleware + build copy). ORT
       // dynamically imports its wasm-loader .mjs at runtime and feature-detects

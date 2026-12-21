@@ -33,3 +33,38 @@ export function otherVersions(json, current) {
   if (!Array.isArray(list)) return null
   return list.filter((v) => typeof v === 'string' && pinnedVersionOf(pinnedUrl(v)) && v !== current)
 }
+
+// ── The notice in a pinned version ──
+// A pinned copy says, once it starts, that a newer version exists (a link from a paper
+// or a bookmark opens it without the user choosing it). The Worker adds the script that
+// shows it to every pinned page (deploy/cloudflare/worker.js), so copies made before the
+// notice existed show it too; it comes from the site's root, the newest code.
+
+/** The script the Worker adds to a pinned page, served from the site's root. */
+export const PINNED_NOTICE_SCRIPT = '/pinned-notice.js'
+
+/** The pinned version of a page from its path (`/v/1.0.0/…`), or null. */
+export function pinnedVersionOfPath(path) {
+  return /^\/v\/(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\//.exec(path ?? '')?.[1] ?? null
+}
+
+/** The versions in the stored list (a JSON array), or [] when it is missing or broken. */
+export function hiddenNoticeVersions(stored) {
+  try {
+    const list = JSON.parse(stored ?? '[]')
+    return Array.isArray(list) ? list.filter((v) => typeof v === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Whether a pinned page shows the notice, and the newest version it names: only when
+ * the site's version.json names a later version and the user has not hidden the notice
+ * for this pinned version. `{ show: false }` on anything unexpected.
+ */
+export function pinnedNotice({ pinned, latestJson, hidden = [] }) {
+  const latest = latestJson?.version
+  if (!pinned || typeof latest !== 'string' || hidden.includes(pinned)) return { show: false }
+  return isNewerVersion(latest, pinned) ? { show: true, latest } : { show: false }
+}

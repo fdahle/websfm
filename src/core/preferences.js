@@ -22,6 +22,8 @@ export const STORED_KEYS = {
   'websfm.ui.openLastProject': 'portable',
   'browserWarningDismissed': 'portable',
   'browserWarningDismissedFor': 'portable',
+  // The pinned versions (/v/<version>/) whose "newer version" notice is hidden.
+  'websfm.pinnedNotice.hidden': 'portable',
   'mobileWarningAcknowledged': 'portable',
   'mapBasemap': 'portable',
   'mapSatelliteUrl': 'portable',

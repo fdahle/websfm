@@ -10,10 +10,13 @@
 // version, so /v/<version>/ort/<ort version>/… reads ort/<ort version>/… . Its models
 // and example datasets load from /models/ and /examples/ (built with those base URLs).
 // /v/versions.json lists the versions R2 holds, newest first, for About ▸ Versions.
+// A pinned page (its index.html) gets the root's /pinned-notice.js added, which says when
+// the site has a newer version (core/appVersion.js ▸ The notice in a pinned version).
 //
 // _headers does not apply to responses built here, so its headers are set again
 // (cloudflareWorker.test.js checks they match).
 import { compareVersions } from '../../src/core/help/changelog.js'
+import { PINNED_NOTICE_SCRIPT } from '../../src/core/appVersion.js'
 
 const ISOLATION = {
   'Cross-Origin-Opener-Policy': 'same-origin',
@@ -54,6 +57,15 @@ export function pinnedKey(path) {
   if (rest === '/') return { key: `v/${version}/index.html` }
   if (rest.startsWith('/ort/')) return { key: rest.slice(1) }
   return { key: `v/${version}${rest}` }
+}
+
+const NOTICE_TAG = `<script src="${PINNED_NOTICE_SCRIPT}" defer></script>`
+
+/** A pinned page's HTML with the notice script added before </head> (once). */
+export function withPinnedNotice(html) {
+  if (html.includes(NOTICE_TAG)) return html
+  const at = html.indexOf('</head>')
+  return at < 0 ? html : html.slice(0, at) + NOTICE_TAG + html.slice(at)
 }
 
 async function listVersions(bucket) {
@@ -108,7 +120,14 @@ export default {
       if (target?.redirect) return Response.redirect(new URL(target.redirect, request.url).href, 301)
       const object = target && (await env.LARGE_FILES.get(target.key, { onlyIf: request.headers }))
       if (!object) return new Response('Not found', { status: 404, headers: ISOLATION })
-      return fromR2(object, request, `/${target.key}`, PAGE_HEADERS)
+      const response = fromR2(object, request, `/${target.key}`, PAGE_HEADERS)
+      if (!target.key.endsWith('/index.html') || !('body' in object) || request.method === 'HEAD') return response
+      // The page itself, changed: a new length, and an ETag of its own (W/: not R2's bytes).
+      const html = withPinnedNotice(await new Response(object.body).text())
+      const headers = new Headers(response.headers)
+      headers.set('Content-Length', String(new TextEncoder().encode(html).length))
+      headers.set('ETag', `W/${object.httpEtag.replace(/^W\//, '')}`)
+      return new Response(html, { headers })
     }
 
     const object = await env.LARGE_FILES.get(path.slice(1), { onlyIf: request.headers })

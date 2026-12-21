@@ -41,6 +41,15 @@ export default {
       'All versions share your projects. A version does not open a project a newer one has opened: saving it ' +
       'there could lose what the newer one added.',
   },
+  pinnedNotice: {
+    title: 'A newer WebSfM is available',
+    body:
+      'This is WebSfM {version}, kept unchanged at its own address so a result can be made again. ' +
+      'The newest version is {latest}.',
+    open: 'Open the newest version',
+    close: 'Close',
+    hide: 'Don’t show this again for {version}',
+  },
   badge: {
     beta: 'Beta',
     betaTitle:

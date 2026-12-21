@@ -43,6 +43,15 @@ export default {
       'Alle Versionen teilen Ihre Projekte. Eine Version öffnet kein Projekt, das eine neuere geöffnet hat: ' +
       'Speichern könnte dort verlieren, was die neuere hinzugefügt hat.',
   },
+  pinnedNotice: {
+    title: 'Eine neuere Version von WebSfM ist verfügbar',
+    body:
+      'Dies ist WebSfM {version}, unverändert unter einer eigenen Adresse aufbewahrt, damit sich ein Ergebnis ' +
+      'wieder erzeugen lässt. Die neueste Version ist {latest}.',
+    open: 'Neueste Version öffnen',
+    close: 'Schließen',
+    hide: 'Für {version} nicht mehr anzeigen',
+  },
   badge: {
     beta: 'Beta',
     betaTitle:

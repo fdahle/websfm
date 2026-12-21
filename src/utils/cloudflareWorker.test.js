@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import worker, { PAGE_HEADERS, pinnedKey } from '../../deploy/cloudflare/worker.js'
+import worker, { PAGE_HEADERS, pinnedKey, withPinnedNotice } from '../../deploy/cloudflare/worker.js'
 
 // A bucket holding `files` ({ key: text }), with R2's list() by delimiter.
 function bucket(files = {}) {
@@ -57,6 +57,24 @@ it('serves a pinned version from R2 with its page headers, and 404s what it lack
   const moved = await get('/v/0.9.0', files)
   expect(moved.status).toBe(301)
   expect(moved.headers.get('Location')).toBe('https://websfm.app/v/0.9.0/')
+})
+
+it('adds the newer-version notice to a pinned page, and to nothing else', async () => {
+  const html = '<html><head><title>WebSfM</title></head><body></body></html>'
+  const files = { 'v/1.0.0/index.html': html, 'v/1.0.0/assets/a-1.js': 'x</head>' }
+  const page = await get('/v/1.0.0/', files)
+  const text = await page.text()
+  expect(text).toBe(
+    '<html><head><title>WebSfM</title><script src="/pinned-notice.js" defer></script></head><body></body></html>',
+  )
+  expect(Number(page.headers.get('Content-Length'))).toBe(new TextEncoder().encode(text).length)
+  expect(page.headers.get('ETag')).toBe('W/"e"')
+  expect(page.headers.get('Content-Type')).toMatch(/^text\/html/)
+  // A script of the pinned version is served as it is.
+  expect(await (await get('/v/1.0.0/assets/a-1.js', files)).text()).toBe('x</head>')
+  // Added once, and a page without a head is left alone.
+  expect(withPinnedNotice(text)).toBe(text)
+  expect(withPinnedNotice('<p>')).toBe('<p>')
 })
 
 it('lists the pinned versions newest first', async () => {

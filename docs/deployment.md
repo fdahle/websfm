@@ -265,6 +265,12 @@ installed. About lists the versions the site holds.
 - **The service worker** of the newest version answers only its own page from the
   cache and leaves `/v/` alone (`navigateFallbackAllowlist` in `vite.config.js`); each
   pinned version has its own, scoped to its path, which never sees an update.
+- **A notice says when there is a newer version.** A pinned page opened from a link or a
+  bookmark says, once it starts, which version is the newest, with *Open the newest
+  version* and a box to hide the notice for that pinned version. The Worker adds
+  `/pinned-notice.js` (built from `src/pinnedNotice/main.js`) from the site's root to every
+  pinned page, so versions pinned before the notice existed show it too, and it always
+  runs the newest notice code. The version it names comes from the root's `version.json`.
 - **No fixes.** A pinned version is frozen: a bug in 0.7.0 is fixed in a later
   release, not in `/v/0.7.0/`. A future browser change may eventually break an old one.
 - **Not bit-identical.** The same version runs the same algorithms with the same
