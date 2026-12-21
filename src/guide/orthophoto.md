@@ -159,6 +159,13 @@ The grey level (0 black – 255 white) of empty pixels without an alpha band. Re
 of exactly that colour are shifted by one level so they don't read as holes. JPEG
 always uses it.
 
+## STAC Item
+<!-- param: stac default: off -->
+Also writes a small `.stac.json` beside a GeoTIFF, COG, PNG, JPEG or ASCII grid of a DEM
+or orthophoto: a [STAC](https://stacspec.org) Item with its footprint, CRS, grid, the
+photos' capture dates, the resolution and the product's note, which catalogues, data
+portals and QGIS's STAC browser read. Keep it beside the file it names.
+
 ## Export coordinate system
 <!-- param: rasterCrs default: As built -->
 **As built** writes the orthophoto in its own CRS. **Another CRS…** writes a reprojected

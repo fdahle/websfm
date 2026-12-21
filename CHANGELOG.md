@@ -6,6 +6,7 @@ Notable changes to WebSfM. The format follows
 ## [Unreleased]
 
 ### Added
+- **STAC Items for DEMs and orthophotos.** Export DEM and Export Orthophoto can write a `.stac.json` beside a one-file export, a STAC Item with the footprint, coordinate system, grid, capture dates, resolution and the product's note, for catalogues, data portals and QGIS's STAC browser.
 - **Notes on photos, GCPs and products.** Right-click one and choose Note… to write down what the next person should know, such as a GCP that was moved or the light on the day; a mark beside the name shows the note on hover, and notes are saved with the project and in the project file.
 - **Field Check.** Reconstruct ▸ Field Check opens a workflow for checking on site, offline, that the photos align and cover the area: Image Quality, a quick alignment at the Low presets, then the Coverage map, so a gap shows while more photos can still be taken.
 - **Near-duplicate photos found before matching.** Tools ▸ Images ▾ ▸ Image quality also flags photos taken one after another with nearly the same view, as a hovering drone or a burst takes them, and keeps the sharpest of each run unflagged, so Remove flagged leaves one of each. Images scored by an earlier version are checked for near-duplicates after they are scored again.

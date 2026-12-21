@@ -342,6 +342,7 @@ export default {
     maxDimHint: 'Längste Ausgabeseite in Pixeln; 0 = native Auflösung. Senken für eine kleinere ZIP.',
   },
   raster: {
+    stac: 'STAC-Item (.stac.json)',
     nodata: 'NODATA-Wert',
     nodataHint: 'Für leere Zellen geschrieben (Löcher ohne Messung).',
     compression: 'Kompression',

@@ -25,7 +25,7 @@ import { vectorsToDxf, vectorsToShapefiles, gpkgTableName, splitFeatures } from 
 import { exportGeoPackage } from '../workers/computeClient.js'
 import { crsWkt } from '../core/crsRegistry.js'
 import { zipParts } from '../utils/zip.js'
-import { ensureProjection, transform } from '../core/crs.js'
+import { ensureProjection, transform, metresPerCrsUnit, linearCrsUnit, isGeographic } from '../core/crs.js'
 import { similarityForExport } from '../core/products/exportFrame.js'
 import { pluralize } from '../core/textFormat.js'
 import { fileSafe, exportFileName } from '../core/exportNames.js'
@@ -35,6 +35,10 @@ import { annotationPage, georeferenceAnnotation, iiifImageUri, resolveIiifImages
 import { PHOTO_GRID_TUNING, EXPORT_TUNING } from '../core/tuning.js'
 import { msg } from '../core/i18n/msg.js'
 import { txError } from './useI18n.js'
+import { stacItem, rasterAssetFile } from '../core/products/stacItem.js'
+import { defaultExportName } from '../core/exportNames.js'
+import { captureSeconds } from '../core/sfm/rollingShutter.js'
+import { APP_VERSION } from '../utils/appBuild.js'
 
 // Camera-params + product export funnel, lifted out of App.vue. Owns `exportKind`
 // (which export dialog is open); the Ribbon command dispatch sets it and the
@@ -437,6 +441,64 @@ export function useExports({
     )
   }
 
+  // Export DEM / Orthophoto ▸ STAC Item: `<file>.stac.json` beside the raster
+  // (core/products/stacItem.js), with its footprint in longitude and latitude, the CRS,
+  // the grid when written as built, the photos' capture span and the product's note.
+  async function writeStacItem(kind, settings, product) {
+    const d = product ?? (kind === 'dem' ? recon.dem : recon.ortho)
+    const file = rasterAssetFile(kind, settings.format)
+    if (!d || !file) return
+    // The dialog sends outputCrs only for a reprojection, a cellSize only for a new one.
+    const reproject = !!settings.outputCrs
+    const crs = reproject ? settings.outputCrs : d.crs
+    if (!crs || crs === 'local') {
+      log('STAC Item not written: a product in the local frame has no place on the globe', 'warn', 'Export')
+      return
+    }
+    const name = exportFileName(
+      settings.fileName,
+      defaultExportName(kind, { format: settings.format, base: projectBase(), crs: reproject ? crs : null }),
+    )
+    // The product's corners, in its own CRS, to longitude and latitude.
+    const full = d.cog && (settings.format === 'cog' || settings.format === 'geotiff')
+    const w = full ? d.fullWidth : d.width,
+      h = full ? d.fullHeight : d.height,
+      gsd = full ? (d.fullGsd ?? d.gsd) : d.gsd
+    await ensureProjection(d.crs)
+    const toLonLat = (x, y) => transform([x, y], d.crs, 'EPSG:4326')
+    const x0 = d.originX,
+      y0 = d.originY,
+      x1 = x0 + w * gsd,
+      y1 = y0 - h * gsd
+    const corners = [toLonLat(x0, y0), toLonLat(x1, y0), toLonLat(x1, y1), toLonLat(x0, y1)]
+    const resampled = reproject || settings.cellSize != null
+    const times = imagesStore.images.map((img) => captureSeconds(img.meta)).filter(Number.isFinite)
+    const item = stacItem({
+      id: name,
+      kind,
+      title: d.name || (kind === 'dem' ? 'DEM' : 'Orthophoto'),
+      crs,
+      corners,
+      grid: resampled ? null : { width: w, height: h, originX: x0, originY: y0, gsd },
+      gsd: resampled || !metresPerCrsUnit(d.crs) ? null : gsd * metresPerCrsUnit(d.crs),
+      captured: times.length ? [Math.min(...times), Math.max(...times)] : null,
+      created: new Date().toISOString(),
+      software: `WebSfM ${APP_VERSION}`,
+      asset: { href: `${name}.${file.ext}`, type: file.type },
+      band:
+        kind === 'dem'
+          ? {
+              nodata: settings.nodata ?? null,
+              unit: isGeographic(crs) ? 'm' : linearCrsUnit(crs).replace('CRS units', ''),
+            }
+          : null,
+      verticalDatum: d.verticalDatum ?? null,
+      description: d.note ?? null,
+    })
+    downloadBlob(`${name}.stac.json`, JSON.stringify(item, null, 2), 'application/geo+json')
+    log(`STAC Item written beside "${name}.${file.ext}" ("${name}.stac.json")`, 'info', 'Export')
+  }
+
   async function onExportRun(settings) {
     const kind = exportKind.value,
       target = exportTargetCloud.value,
@@ -462,6 +524,7 @@ export function useExports({
       else if (kind === 'matches') await doExportMatches(settings)
       else if (kind === 'vectors') await doExportVectors(settings, vectorSet)
       else if (kind === 'allmaps') await doExportAllmaps(settings)
+      if ((kind === 'dem' || kind === 'ortho') && settings.stac) await writeStacItem(kind, settings, product)
     } catch (err) {
       const detail = String(err?.message ?? err)
       log(`Export failed: ${detail}`, 'error', 'Export')

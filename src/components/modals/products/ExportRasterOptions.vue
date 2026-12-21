@@ -6,6 +6,7 @@ import SettingsField from '../ui/SettingsField.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { EXPORT_DEFAULTS } from '../../../core/defaults.user.js'
 import { t } from '../../../composables/useI18n.js'
+import { rasterAssetFile } from '../../../core/products/stacItem.js'
 
 defineProps({
   kind: { type: String, required: true },
@@ -107,6 +108,11 @@ const settings = defineModel('settings', { type: Object, required: true })
       />
     </SettingsField>
   </template>
+  <!-- A catalogue record beside a one-file export (core/products/stacItem.js). -->
+  <label v-if="rasterAssetFile(kind, settings.format)" class="checkbox-row">
+    <input v-model="settings.stac" type="checkbox" class="checkbox" />
+    <FieldHelp op="orthophoto" param="stac">{{ t('export.raster.stac') }}</FieldHelp>
+  </label>
 </template>
 
 <style scoped>

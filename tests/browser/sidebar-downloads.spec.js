@@ -108,6 +108,26 @@ test('sidebar context menus download clouds, products and polygon layers', async
   const asc = await download(page, () => demDialog.getByRole('button', { name: 'Export', exact: true }).click())
   expect(asc.name).toBe('terrain.asc')
 
+  // Again with a STAC Item beside it: a catalogue record naming the grid file.
+  await page.locator('.item-name', { hasText: /^DEM$/ }).click({ button: 'right' })
+  await page.locator('.ctx-menu').getByRole('button', { name: 'Download…' }).click()
+  await demDialog.getByRole('radiogroup', { name: 'Format' }).locator('[data-id="asc"]').click()
+  await demDialog.getByLabel('File name').fill('terrain')
+  await demDialog.getByLabel('STAC Item (.stac.json)').check()
+  const files = new Map()
+  const collect = async (d) => files.set(d.suggestedFilename(), await readFile(await d.path()))
+  page.on('download', collect)
+  await demDialog.getByRole('button', { name: 'Export', exact: true }).click()
+  await expect.poll(() => files.has('terrain.stac.json')).toBe(true)
+  page.off('download', collect)
+  const item = JSON.parse(files.get('terrain.stac.json').toString())
+  expect(item).toMatchObject({ type: 'Feature', stac_version: '1.0.0', id: 'terrain' })
+  expect(item.assets.data.href).toBe('terrain.asc')
+  expect(item.properties['proj:code']).toBe('EPSG:32632')
+  expect(item.properties['proj:shape']).toEqual([8, 8])
+  // UTM 32N at 500,000 E lies on 9° E.
+  expect(item.bbox[0]).toBeCloseTo(9, 3)
+
   // A polygon file (in Reference Data, open already) as GeoJSON in the project CRS.
   await page.locator('.list-item').filter({ hasText: 'Site outline' }).click({ button: 'right' })
   await page.locator('.ctx-menu').getByRole('button', { name: 'Download…' }).click()

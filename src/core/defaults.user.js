@@ -562,6 +562,8 @@ export const EXPORT_DEFAULTS = {
   // DEM heights: 'product' = as built, else a core/verticalDatum.js id to convert into.
   heightDatum: 'product',
   resampling: 'bilinear', // 'bilinear' | 'nearest'
+  // DEM / orthophoto: a STAC Item (core/products/stacItem.js) beside a one-file export.
+  stac: false,
   // Saved measurements as GeoJSON (core/products/measurementExport.js): 'project' =
   // the project CRS in the legacy `crs` member, heights kept; 'wgs84' = RFC 7946.
   measurementCoords: 'project',
