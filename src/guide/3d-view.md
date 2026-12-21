@@ -39,8 +39,13 @@ a block or along a single strip; wider is stronger. **Esc** hides them.
 To bring one cloud or mesh into view, right-click it in the sidebar and choose
 **Zoom to**. **Symbology…** in the same menu sets how it is coloured: its texture or
 RGB, one colour, its height or another field, or **Normal direction**, which shows which
-way each surface faces and makes a flipped or rough patch stand out. For a mesh, **Show
-triangles** draws the edges of its triangles, to see its resolution.
+way each surface faces and makes a flipped or rough patch stand out. A sparse model's
+tie points can also be coloured by how well each is fixed: its
+[reprojection error](help:reprojection-error), how many photos see it, or the largest
+angle between the rays that meet in it, the measures
+[Gradual Selection](guide:gradual-selection) removes points by. A patch of weak points
+shows where the block is held loosely. For a mesh, **Show triangles** draws the edges
+of its triangles, to see its resolution.
 
 ## Camera and scene
 - **Top**, **Bottom**, **Left**, **Right**, **Front** and **Back** look at the whole

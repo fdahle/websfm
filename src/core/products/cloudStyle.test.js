@@ -248,3 +248,37 @@ describe('demPointClasses', () => {
     expect(demClassesLabel([2, 6, 5])).toBe('ground, building and high vegetation')
   })
 })
+
+describe('tie point measures', () => {
+  const sparse = (tieMetrics) => ({
+    id: 's',
+    kind: 'sparse',
+    cameras: new Map([['a', {}]]),
+    points: { length: 101, pos: new Float64Array(303), forEachPixel() {} },
+    count: 101,
+    ...(tieMetrics ? { tieMetrics } : {}),
+  })
+  const error = Float32Array.from({ length: 101 }, (_, i) => i / 10)
+  error[100] = Infinity // behind a camera
+
+  it('are offered for a sparse model only', () => {
+    const fields = (c) => styleFields(c).map((f) => f.value)
+    expect(fields(sparse())).toEqual(expect.arrayContaining(['tie:error', 'tie:track', 'tie:angle']))
+    expect(fields(cloud()).some((f) => f.startsWith('tie:'))).toBe(false)
+  })
+
+  it('range from 0 px to the 98th percentile, so a few wild points keep the rest apart', () => {
+    const range = scalarRange(sparse({ error }), 'tie:error')
+    expect(range.min).toBe(0)
+    // 100 finite values 0 … 9.9: the nearest-rank 98th percentile is the 98th, 9.7.
+    expect(range.max).toBeCloseTo(9.7, 5)
+  })
+
+  it('draw grey until the measures are there', () => {
+    const out = buildCloudStyle(sparse(), { field: 'tie:error' })
+    expect([...out.colors.slice(0, 3)]).toEqual([160, 160, 160])
+    const lit = buildCloudStyle(sparse({ error }), { field: 'tie:error' })
+    expect([...lit.colors.slice(0, 3)]).not.toEqual([160, 160, 160])
+    expect([...lit.colors.slice(300, 303)]).toEqual([160, 160, 160]) // Infinity has no colour
+  })
+})

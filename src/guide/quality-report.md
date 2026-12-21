@@ -94,7 +94,10 @@ lists the history; each fit also writes its numbers, and the ones before, to the
 solve's own [a posteriori precision](help:a-posteriori-precision). The tiles show σ0, the
 median σ of the camera positions, orientations and tie points, and the control check's
 count. The first table gives σ0 for each kind of observation: well above 1, that kind is
-less accurate than declared. The second tests each camera position and GCP against
+less accurate than declared. The camera table gives each camera's σ: east, north and up
+in metres, and its orientation about the camera's own axes, the least fixed first;
+**Export ▸ Camera Poses** writes the same numbers as the poses' accuracies. The control
+table tests each camera position and GCP against
 where the rest of the solve puts it. Past 1 in *Test / limit*, it disagrees beyond its
 accuracy. Failing camera positions were left out; failing GCPs are kept, so check their
 coordinates and marks. Precision is not accuracy: checkpoints measure that. A model too

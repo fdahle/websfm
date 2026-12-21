@@ -415,8 +415,10 @@ export default {
   poses: {
     orientation: 'Orientation (omega, phi, kappa)',
     accuracies: 'Accuracies',
-    accuraciesImported: 'Accuracies (imported poses only)',
-    onlyImported: 'Only imported poses carry accuracies',
+    accuraciesEstimated: 'Accuracies (σ from the solve)',
+    noPrecision:
+      'Estimated poses carry accuracies when the sparse model was solved with GCPs or camera positions and has a precision (the Precision tab of the Accuracy section in the Quality Report)',
+    needsGeoref: 'The accuracies are in the georeference: tick Georeference',
     coordinates: 'Coordinates',
     project: 'Project CRS ({crs}), heights kept',
     wgs84: 'WGS 84 longitude/latitude (RFC 7946), height as a property',

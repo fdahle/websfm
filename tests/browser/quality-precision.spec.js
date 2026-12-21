@@ -83,7 +83,10 @@ test('Quality Report shows the precision, the control check and correlated lens 
     sigma0: 1.07,
     redundancy: 812.4,
     groups: { ties: { sigma0: 1.05, r: 790.2, n: 2400 }, positions: { sigma0: 1.6, r: 9.1, n: 5 } },
-    cameras: [],
+    cameras: [
+      { uuid: uuids[0], e: 0.021, n: 0.024, u: 0.041, x: 0.0031, y: 0.0042, z: 0.0012 },
+      { uuid: uuids[1], e: 0.035, n: 0.033, u: 0.088, x: 0.0052, y: 0.0061, z: 0.0019 },
+    ],
     cameraStats: { e: 0.031, n: 0.029, u: 0.052, tilt: 0.004, swing: 0.002, eMax: 0.05, nMax: 0.05, uMax: 0.09 },
     ties: { n: 2400, h: { median: 0.08, p95: 0.21 }, v: { median: 0.14, p95: 0.4 } },
     positions: [pos(uuids[0], [0.02, -0.01, 0.03], 0.21, 'pass'), pos(uuids[1], [11.8, 0.3, 0.5], 22, 'excluded')],
@@ -99,6 +102,10 @@ test('Quality Report shows the precision, the control check and correlated lens 
   await expect(report.getByRole('cell', { name: 'GCP coordinates' })).toHaveCount(0) // no such group
   await expect(report.getByRole('cell', { name: 'Tie points' })).toBeVisible()
   await expect(report.locator('.tile-label').getByText('Control failing / left out')).toBeVisible()
+  // Each camera's σ, the least fixed (largest σUp) first.
+  await expect(report.getByRole('columnheader', { name: 'σ swing (°)' })).toBeVisible()
+  const sigmaTable = report.locator('table', { has: page.getByRole('columnheader', { name: 'σUp' }) })
+  await expect(sigmaTable.locator('tbody tr').first()).toContainText('0.088')
   await page.screenshot({ path: info.outputPath('precision-ok.png') })
 
   // ── Approximate: no per-kind table, the control check still shown ──

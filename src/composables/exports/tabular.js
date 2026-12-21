@@ -7,7 +7,7 @@ import { asPairList } from '../../core/sfm/matchCodec.js'
 import { hasPairMatches } from '../../core/features/matchStorage.js'
 import { estimatedPose, estimatedCalibration, opkAtCameraGrid } from '../../core/sfm/cameraEstimated.js'
 import { makeFrameModelResolver } from '../../core/sfm/displayFrame.js'
-import { ensureProjection, transform } from '../../core/crs.js'
+import { ensureProjection, metresToCrsUnits, transform } from '../../core/crs.js'
 import { defaultExportName, exportFileName } from '../../core/exportNames.js'
 import { pluralize } from '../../core/textFormat.js'
 import { toRaw } from 'vue'
@@ -61,10 +61,30 @@ export function createTabularExports({
       const origin = place(frame.sim.local.e0, frame.sim.local.n0)
       toCameraGrid = (p) => opkAtCameraGrid(p, place(p.x, p.y), origin)
     }
+    // Each camera's σ from the solve held to its control (core/sfm/controlTest.js
+    // precisionSummary: E, N, Up in metres, angles in degrees about the camera's axes),
+    // only in the georeference it was solved in.
+    const sigmas =
+      frame.source === 'georef' && frame.crs && frame.crs !== 'local'
+        ? new Map((summary?.value?.precision?.cameras ?? []).map((c) => [c.uuid, c]))
+        : new Map()
+    const inCrs = (m) => metresToCrsUnits(m, frame.crs)
     const out = []
     for (const img of images.value) {
       const p = cameras && estimatedPose(cameras.get(img.uuid), frame.sim)
-      if (p) out.push({ imageName: img.name, ...(toCameraGrid ? toCameraGrid(p) : p) })
+      if (!p) continue
+      const s = sigmas.get(img.uuid)
+      const accuracy = s
+        ? {
+            accuracyX: inCrs(s.e),
+            accuracyY: inCrs(s.n),
+            accuracyZ: inCrs(s.u),
+            accuracyOmega: s.x,
+            accuracyPhi: s.y,
+            accuracyKappa: s.z,
+          }
+        : {}
+      out.push({ imageName: img.name, ...(toCameraGrid ? toCameraGrid(p) : p), ...accuracy })
     }
     return { poses: out, frame }
   }
@@ -80,8 +100,11 @@ export function createTabularExports({
       return
     }
     const crs = frame.crs && frame.crs !== 'local' ? frame.crs : null
-    // Estimated poses have no accuracies of their own.
-    const opts = { orientation: !!orientation, accuracy: !estimated && !!accuracy }
+    // Estimated poses carry accuracies when the solve was held to control (precision).
+    const opts = {
+      orientation: !!orientation,
+      accuracy: !!accuracy && (!estimated || rows.some((r) => r.accuracyX != null)),
+    }
     const name = nameFor('poses', settings)
     if (format === 'geojson') {
       const wgs84 = coords === 'wgs84' && crs

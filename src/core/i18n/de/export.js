@@ -413,8 +413,10 @@ export default {
   poses: {
     orientation: 'Orientierung (Omega, Phi, Kappa)',
     accuracies: 'Genauigkeiten',
-    accuraciesImported: 'Genauigkeiten (nur importierte Posen)',
-    onlyImported: 'Nur importierte Posen tragen Genauigkeiten',
+    accuraciesEstimated: 'Genauigkeiten (σ aus der Ausgleichung)',
+    noPrecision:
+      'Geschätzte Posen tragen Genauigkeiten, wenn das Sparse-Modell mit Passpunkten oder Kamerapositionen gerechnet wurde und eine Präzision hat (Reiter Präzision im Abschnitt Genauigkeit des Qualitätsberichts)',
+    needsGeoref: 'Die Genauigkeiten gelten in der Georeferenzierung: Georeferenzieren ankreuzen',
     coordinates: 'Koordinaten',
     project: 'Projekt-CRS ({crs}), mit Höhen',
     wgs84: 'WGS 84 Länge/Breite (RFC 7946), Höhe als Eigenschaft',

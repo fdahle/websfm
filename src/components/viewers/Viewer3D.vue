@@ -43,6 +43,7 @@ import {
 import { useCameraFrustums } from './useCameraFrustums.js'
 import { sparseModelStats } from '../../core/eval/sparseStats.js'
 import { cameraColours } from '../../core/eval/cameraColour.js'
+import { tieMetricsOf, loadTieMetrics, tieMetricsVersion } from '../../utils/tieMetrics.js'
 import { cameraMoveAt, easeInOutCubic, CAMERA_MOVE_MS } from './cameraMove.js'
 import { lookThroughView } from './lookThrough.js'
 import { reducedMotion } from '../../composables/useUiSettings.js'
@@ -142,6 +143,8 @@ function applyCameraColours() {
   requestRender()
 }
 watch(cameraColour, applyCameraColours)
+// A sparse model's tie point measures landed: restyle the layers that wait for them.
+watch(tieMetricsVersion, () => lastClouds.length && setCloudLayers(lastClouds))
 let knownCloudIds = new Set()
 // The cloud ids a committed selection edit will rewrite: its result (a derived
 // fork of a computed/imported source, or the derived cloud refined in place)
@@ -762,6 +765,13 @@ function setCloudLayers(clouds, { follow = false } = {}) {
       layer.bounds = layerBounds(layer)
     }
     const style = resolveCloudStyle(cloud)
+    // Coloured by a tie point measure: styled with the measures once they are computed
+    // (utils/tieMetrics.js, in a worker), grey until then.
+    let tieMetrics = null
+    if (style.field.startsWith('tie:')) {
+      tieMetrics = tieMetricsOf(cloud)
+      if (!tieMetrics) loadTieMetrics(cloud)
+    }
     const sharedRange = style.field === 'elevation' && style.range === 'auto' ? elevationRange : null
     const rangeKey = sharedRange ? `${sharedRange.min}:${sharedRange.max}` : ''
     if (
@@ -769,9 +779,12 @@ function setCloudLayers(clouds, { follow = false } = {}) {
       layer.style !== cloud.style ||
       layer.source.col !== cloud.col ||
       layer.source.attributes !== cloud.attributes ||
-      layer.elevationRangeKey !== rangeKey
-    )
-      styleLayer(layer, cloud, sharedRange)
+      layer.elevationRangeKey !== rangeKey ||
+      layer.tieMetrics !== tieMetrics
+    ) {
+      styleLayer(layer, tieMetrics ? { ...cloud, tieMetrics } : cloud, sharedRange)
+      layer.tieMetrics = tieMetrics
+    }
     layer.source = cloud
   }
   legendLayers.value = [...cloudLayers].map(([id, layer]) => ({ id, name: layer.source.name, legend: layer.legend }))

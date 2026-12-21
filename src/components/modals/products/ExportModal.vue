@@ -21,6 +21,7 @@ import ExportGridStep from './ExportGridStep.vue'
 import ExportRasterOptions from './ExportRasterOptions.vue'
 import ExportSourceGroup from './ExportSourceGroup.vue'
 import { useExportRaster } from './exportRaster.js'
+import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 
 // One reusable export dialog, parameterised by `kind`. It collects a format + a
 // few settings and emits them on run; App.vue maps the result to the right
@@ -215,6 +216,15 @@ const trianglesEffect = computed(() =>
     : '',
 )
 const estimatedPoses = computed(() => props.kind === 'poses' && settings.value.poseSource === 'estimated')
+// Estimated poses carry each camera's σ from a solve held to its control
+// (summary.precision), in the georeference it was solved in; why not, otherwise.
+const recon = useReconstructionStore()
+const poseAccuracyReason = computed(() => {
+  if (!estimatedPoses.value) return null
+  if (!recon.summary?.precision?.cameras?.length) return t('export.poses.noPrecision')
+  if (!props.hasGeoref || !settings.value.applyGeoref) return t('export.poses.needsGeoref')
+  return null
+})
 // Estimated poses are in the export frame (georeferenced, scaled or oriented) with
 // Apply ticked, else in the model frame; imported ones in the project CRS.
 const posesCrs = computed(() =>
@@ -798,15 +808,15 @@ watch(
           <input type="checkbox" v-model="settings.poseOrientation" class="checkbox" />
           <FieldHelp op="export-camera-poses" param="poseOrientation">{{ t('export.poses.orientation') }}</FieldHelp>
         </label>
-        <label :title="estimatedPoses ? t('export.poses.onlyImported') : null" class="checkbox-row">
+        <label :title="poseAccuracyReason" class="checkbox-row">
           <input
             type="checkbox"
             v-model="settings.poseAccuracy"
-            :disabled="estimatedPoses"
-            :title="estimatedPoses ? t('export.poses.onlyImported') : null"
+            :disabled="!!poseAccuracyReason"
+            :title="poseAccuracyReason"
             class="checkbox"
           />
-          {{ t(estimatedPoses ? 'export.poses.accuraciesImported' : 'export.poses.accuracies') }}
+          {{ t(estimatedPoses ? 'export.poses.accuraciesEstimated' : 'export.poses.accuracies') }}
         </label>
         <label v-if="estimatedPoses && hasFrame" class="checkbox-row">
           <input type="checkbox" v-model="settings.applyGeoref" class="checkbox" /> {{ frameLabel }}

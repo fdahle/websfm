@@ -12,6 +12,7 @@ import {
   countOf,
 } from '../../../core/products/cloudStyle.js'
 import { useI18n } from '../../../composables/useI18n.js'
+import { tieMetricsOf, loadTieMetrics, tieMetricsVersion } from '../../../utils/tieMetrics.js'
 
 const props = defineProps({ cloud: { type: Object, required: true }, clouds: { type: Array, default: () => [] } })
 const emit = defineEmits(['close', 'apply'])
@@ -41,8 +42,20 @@ const automaticRange = computed(() => {
       { ...props.cloud, style: draft },
     ])
   }
+  if (draft.field.startsWith('tie:')) {
+    void tieMetricsVersion.value // re-read once the measures land
+    const tieMetrics = tieMetricsOf(props.cloud)
+    if (!tieMetrics) return null
+    return scalarRange({ ...props.cloud, tieMetrics }, draft.field)
+  }
   return scalarRange(props.cloud, draft.field)
 })
+// A tie point measure is computed in a worker the first time it is picked.
+watch(
+  () => draft.field,
+  (field) => field.startsWith('tie:') && loadTieMetrics(props.cloud),
+  { immediate: true },
+)
 const validRange = computed(
   () =>
     !isScalar.value ||

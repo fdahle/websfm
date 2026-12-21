@@ -98,6 +98,9 @@ export default {
     redundancy: 'Redundancy',
     testRatio: 'Test / limit',
     verdict: 'Verdict',
+    sigmaAboutX: 'σ about x (°)',
+    sigmaAboutY: 'σ about y (°)',
+    sigmaSwing: 'σ swing (°)',
   },
   group: {
     ties: 'Tie points',

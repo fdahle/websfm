@@ -610,6 +610,20 @@ const groupColumns = [
   { key: 'r', label: C('redundancy'), align: 'right', format: (v) => fix(v, 1) },
   { key: 'sigma0', label: 'σ0', align: 'right', format: fmtF },
 ]
+// Each camera's σ (precisionSummary: E, N, Up in m; angles in ° about the camera's own
+// axes, the last its swing), the least fixed first.
+const cameraSigmaRows = computed(() =>
+  tested.value ? (precision.value.cameras ?? []).map((c) => ({ id: c.uuid, name: imageNameByUuid(c.uuid), ...c })) : [],
+)
+const cameraSigmaColumns = [
+  { key: 'name', label: C('image'), truncate: true },
+  { key: 'e', label: 'σE', align: 'right', format: fmtM },
+  { key: 'n', label: 'σN', align: 'right', format: fmtM },
+  { key: 'u', label: 'σUp', align: 'right', format: fmtM },
+  { key: 'x', label: C('sigmaAboutX'), align: 'right', format: fmtDeg },
+  { key: 'y', label: C('sigmaAboutY'), align: 'right', format: fmtDeg },
+  { key: 'z', label: C('sigmaSwing'), align: 'right', format: fmtDeg },
+]
 const controlRows = computed(() => {
   const p = precision.value
   if (!tested.value) return []
@@ -759,6 +773,13 @@ const demColumns = [
         sort-key="ratio"
         sort-dir="desc"
         :empty-text="t('evalAccuracy.noControl')"
+      />
+      <DataTable
+        v-if="cameraSigmaRows.length"
+        :columns="cameraSigmaColumns"
+        :rows="cameraSigmaRows"
+        sort-key="u"
+        sort-dir="desc"
       />
       <p class="eval-note">{{ t('evalAccuracy.precisionNote', { stage: precision.stage }) }}</p>
     </template>

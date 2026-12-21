@@ -118,6 +118,13 @@ export function meshVertexNormals(mesh) {
   }
   return nrm
 }
+// A sparse model's tie points coloured by how well they are fixed (Gradual Selection's
+// measures, core/sfm/gradualSelection.js sparsePointMetrics): RMS reprojection error
+// (px), views and largest intersection angle (°). The viewer computes them in a worker
+// and hands them in as `cloud.tieMetrics` ({ error, track, angle }); until they are
+// there the points have no value and draw grey.
+export const TIE_FIELDS = { 'tie:error': 'tieError', 'tie:track': 'tieTrack', 'tie:angle': 'tieAngle' }
+export const hasTieMetrics = (cloud) => !!cloud?.points?.forEachPixel && cloud?.cameras?.size > 0
 export function styleFields(cloud) {
   return [
     ...(hasTexture(cloud) ? [{ value: 'texture', label: fieldLabel('texture') }] : []),
@@ -127,6 +134,9 @@ export function styleFields(cloud) {
     { value: 'elevation', label: fieldLabel('elevation') },
     { value: 'x', label: fieldLabel('x') },
     { value: 'y', label: fieldLabel('y') },
+    ...(hasTieMetrics(cloud)
+      ? Object.entries(TIE_FIELDS).map(([value, key]) => ({ value, label: fieldLabel(key) }))
+      : []),
     ...attributeNames(cloud).map((name) => ({
       value: `attribute:${name}`,
       label: NAMED_ATTRIBUTES.has(name) ? fieldLabel(name) : name,
@@ -156,6 +166,10 @@ export function resolveCloudStyle(cloud, input = cloud?.style || {}) {
 }
 // `origin`: added to positions stored relative to it (a level-of-detail node's).
 export function scalarAt(cloud, field, origin = null) {
+  if (field.startsWith('tie:')) {
+    const values = cloud.tieMetrics?.[field.slice(4)]
+    return values ? (i) => values[i] : () => NaN
+  }
   if (field.startsWith('attribute:')) {
     const values = cloud.attributes?.[field.slice(10)]
     return (i) => values?.[i] ?? NaN
@@ -172,6 +186,9 @@ export function scalarRange(cloud, field) {
     if (axis != null) return { min: cloud.lod.bounds.min[axis], max: cloud.lod.bounds.max[axis] }
     return cloud.lod.stats?.ranges?.[field.replace(/^attribute:/, '')] ?? { min: 0, max: 1 }
   }
+  // A tie point measure runs over the 2nd to 98th percentile (an error from 0 px): a few
+  // wild points would leave the rest in one colour.
+  if (field.startsWith('tie:')) return tieRange(cloud, field)
   const at = scalarAt(cloud, field)
   let min = Infinity,
     max = -Infinity
@@ -183,6 +200,16 @@ export function scalarRange(cloud, field) {
     }
   }
   return min === Infinity ? { min: 0, max: 1 } : { min, max }
+}
+
+function tieRange(cloud, field) {
+  const values = cloud.tieMetrics?.[field.slice(4)]
+  const finite = values ? Float64Array.from(values).filter(Number.isFinite).sort() : []
+  if (!finite.length) return { min: 0, max: 1 }
+  const at = (p) => finite[Math.min(finite.length - 1, Math.max(0, Math.ceil(p * finite.length) - 1))]
+  const min = field === 'tie:error' ? 0 : at(0.02)
+  const max = at(0.98)
+  return max > min ? { min, max } : { min, max: min + 1 }
 }
 
 // Automatic elevation uses one absolute Z scale across all participating clouds,

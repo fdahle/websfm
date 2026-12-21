@@ -96,6 +96,9 @@ export default {
     redundancy: 'Redundanz',
     testRatio: 'Test / Grenze',
     verdict: 'Ergebnis',
+    sigmaAboutX: 'σ um x (°)',
+    sigmaAboutY: 'σ um y (°)',
+    sigmaSwing: 'σ Verdrehung (°)',
   },
   group: {
     ties: 'Verknüpfungspunkte',

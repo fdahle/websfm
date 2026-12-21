@@ -146,3 +146,39 @@ test('Camera Colour colours the frustums by reprojection error, with its legend'
   await expect(page.locator('.cloud-legend', { hasText: 'Reprojection error' })).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+test("Symbology colours a sparse model's tie points by reprojection error", async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await openFixture(page)
+  const sparseColours = () =>
+    page.locator('.viewer').evaluate((el) => {
+      for (const l of el.__vueParentComponent.setupState.cloudLayers.values())
+        if (l.source?.kind === 'sparse') {
+          const c = l.object.geometry.getAttribute('color')
+          const seen = new Set()
+          for (let i = 0; i < Math.min(c.count, 500); i++) seen.add(`${c.getX(i)},${c.getY(i)},${c.getZ(i)}`)
+          return {
+            field: l.legend?.field,
+            colours: seen.size,
+            grey: seen.has(`${160 / 255},${160 / 255},${160 / 255}`),
+          }
+        }
+      return null
+    })
+  await page.evaluate(async () => {
+    const recon = (await import('/src/stores/useReconstructionStore.js')).useReconstructionStore()
+    const modals = (await import('/src/stores/useModalsStore.js')).useModalsStore()
+    modals.symbologyCloudId = recon.mainSparseCloud.id
+  })
+  const dialog = page.getByRole('dialog', { name: 'Point cloud symbology' })
+  await dialog.getByLabel('Colour by', { exact: true }).selectOption('tie:error')
+  // The measures come from a worker; the range reads 0 px up to their 98th percentile.
+  await expect(dialog.locator('.range-labels span').first()).toHaveText('0')
+  await expect(dialog.locator('.range-labels span').last()).not.toHaveText('')
+  await dialog.getByRole('button', { name: 'OK', exact: true }).click()
+  await expect.poll(async () => (await sparseColours())?.field).toBe('tie:error')
+  await expect.poll(async () => (await sparseColours()).colours).toBeGreaterThan(5)
+  expect((await sparseColours()).grey).toBe(false)
+  expect(errors).toEqual([])
+})

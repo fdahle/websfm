@@ -6,6 +6,7 @@ Notable changes to WebSfM. The format follows
 ## [Unreleased]
 
 ### Added
+- **Tie points coloured by quality, and each camera's precision.** Symbology can colour a sparse model's tie points by reprojection error, number of views or intersection angle, the measures Gradual Selection uses. Quality Report ▸ Accuracy ▸ Precision lists each camera's σ, and Export ▸ Camera Poses writes it as the estimated poses' accuracies.
 - **Residual vector fields per camera group.** Quality Report ▸ Calibration and the exported report draw each camera group's tie point residuals over the image as arrows, averaged in cells, so leftover lens distortion, a principal point that is off or mixed cameras show as a pattern.
 - **Cameras coloured by how well they fit.** View ▸ Scene ▸ **Camera Colour** colours each camera in the 3D view by its photo's reprojection error or by how many tie points it sees, on a colour-blind-safe scale shown in the legend, so a photo that does not fit stands out where it sits in the block.
 - **Planar pairs in the match list.** View ▸ Inspect ▸ Matches has an **H/F** column with each pair's homography-to-fundamental inlier ratio, and marks the pairs that are planar or a pure rotation, which link photos but cannot start a model. The ratio is now saved with the matches; matches saved by an earlier version show it after Match Features runs again.

@@ -129,3 +129,52 @@ describe('keypoints and matches read back', async () => {
     await expect(read()).rejects.toThrow(/without their matches/)
   })
 })
+
+describe('doExportPoses', () => {
+  const I = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ]
+  const setup = (precision) =>
+    createTabularExports({
+      images: ref([
+        { uuid: 'a', name: 'A.jpg' },
+        { uuid: 'b', name: 'B.jpg' },
+      ]),
+      sparseCloud: () => ({
+        cameras: new Map([
+          ['a', { R: I, t: [0, 0, -100], K: { fx: 1000, fy: 1000, cx: 500, cy: 400 } }],
+          ['b', { R: I, t: [-10, 0, -100], K: { fx: 1000, fy: 1000, cx: 500, cy: 400 } }],
+        ]),
+      }),
+      exportSimilarity: async () => ({ sim: null, unit: 'm', crs: 'EPSG:32632', source: 'georef' }),
+      summary: ref({ precision }),
+      log: () => {},
+      projectBase: () => 'site',
+    })
+
+  it("writes each estimated camera's σ from a solve held to control as its accuracies", async () => {
+    const ex = setup({ cameras: [{ uuid: 'a', e: 0.02, n: 0.03, u: 0.05, x: 0.01, y: 0.02, z: 0.004 }] })
+    await ex.doExportPoses({ source: 'estimated', format: 'csv', orientation: true, accuracy: true, applyGeoref: true })
+    const [header, a, b] = String(saved.at(-1).blob).trim().split('\r\n')
+    expect(header).toBe(
+      'image,X,Y,Z,omega,phi,kappa,accuracy_x,accuracy_y,accuracy_z,accuracy_omega,accuracy_phi,accuracy_kappa,crs',
+    )
+    expect(a.split(',').slice(7, 13).map(Number)).toEqual([0.02, 0.03, 0.05, 0.01, 0.02, 0.004])
+    // A camera the precision does not list has no accuracies: empty cells, not zeros.
+    expect(b.split(',').slice(7, 13)).toEqual(['', '', '', '', '', ''])
+  })
+
+  it('writes no accuracy columns without a precision', async () => {
+    const ex = setup(undefined)
+    await ex.doExportPoses({
+      source: 'estimated',
+      format: 'csv',
+      orientation: false,
+      accuracy: true,
+      applyGeoref: true,
+    })
+    expect(String(saved.at(-1).blob).split('\r\n')[0]).toBe('image,X,Y,Z,crs')
+  })
+})

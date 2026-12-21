@@ -29,7 +29,11 @@ model is [georeferenced](help:georeferencing), in metres when it has a
 [scale bar](help:scale-bar) fit, levelled when you have oriented it (**Orient model**),
 and in the model's own frame and units with none of these, or with the dialog's
 **Georeference** (or **Apply scale**, **Apply orientation**) box unticked. Estimated
-poses have no accuracies.
+poses carry accuracies when the sparse model was solved with GCPs or camera positions
+and has a [precision](help:a-posteriori-precision) (Quality Report ▸ Accuracy ▸
+Precision): each camera's σ in X, Y and Z in the CRS's units, and its orientation σ in
+degrees about the camera's own axes, which for a photo looking straight down are omega,
+phi and kappa.
 
 **Imported poses** writes the poses as you imported them (or as WebSfM read them from
 the photos' GPS), in the project CRS, with the accuracy each one was given.
@@ -37,8 +41,8 @@ the photos' GPS), in the project CRS, with the accuracy each one was given.
 ## Orientation
 <!-- param: poseOrientation  default: On -->
 Writes the omega, phi and kappa columns. Turn it off for camera positions alone, for
-example to compare them with GNSS positions of the same flight. **Accuracies** (imported
-poses only) then keeps the position accuracies alone.
+example to compare them with GNSS positions of the same flight. **Accuracies** then keeps
+the position accuracies alone.
 
 ## Coordinates
 <!-- param: geoJsonCoords  default: Project CRS -->
