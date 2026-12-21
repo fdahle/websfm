@@ -77,6 +77,7 @@ const {
   selectTool3d,
   measureTool3d,
   progressOpen,
+  progressFromTool,
   turntable3d,
   replay3d,
   ortho3d,
@@ -286,11 +287,13 @@ watch(
   },
 )
 // The 3D view stays usable during a run (ProgressModal's spotlight), for looking only:
-// a tool left open would put its toolbox, and its Delete or Export, within reach.
+// a tool left open would put its toolbox, and its Delete or Export, within reach. A run
+// the selection's own toolbox started (Delete, Keep only, Assign class) keeps it open,
+// so its Undo and Redo stay at hand.
 watch(
   () => progressOpen.value,
   (live) => {
-    if (!live) return
+    if (!live || progressFromTool.value) return
     viewerRef.value?.exitTools?.()
     closeModelTools()
   },

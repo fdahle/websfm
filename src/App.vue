@@ -321,6 +321,7 @@ const host = usePipelineHost({
 })
 const {
   progressOpen,
+  progressFromTool,
   progressTitle,
   progressCurrent,
   progressTotal,
@@ -1000,6 +1001,8 @@ installScriptApi()
 // (appContext.js).
 provideAppContext({
   activateTab,
+  // The 3D view keeps a tool open through a run its toolbox started (WorkspaceView).
+  progressFromTool,
   // The progress card leaves the log lit and opens it (ProjectModals).
   consoleOpen,
   activeImageGcpGuides,

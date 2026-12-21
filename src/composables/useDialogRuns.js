@@ -215,8 +215,14 @@ export function useDialogRuns({
       const pick = selection ? { selection } : { mask }
       const result =
         classValue != null
-          ? await runEditClouds({ mode: 'classify', sourceIds: [cloudId], settings: { ...pick, classValue } })
-          : await runEditClouds({ mode: 'mask', sourceIds: [cloudId], settings: { ...pick, keepSelected } })
+          ? await runEditClouds(
+              { mode: 'classify', sourceIds: [cloudId], settings: { ...pick, classValue } },
+              { fromTool: true },
+            )
+          : await runEditClouds(
+              { mode: 'mask', sourceIds: [cloudId], settings: { ...pick, keepSelected } },
+              { fromTool: true },
+            )
       if (result?.cancelled) break
     }
   }

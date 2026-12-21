@@ -46,6 +46,9 @@ export function usePipeline({
   textureMesh,
 }) {
   const progressOpen = ref(false)
+  // The run was started from a 3D tool's toolbox (Delete or Keep only of a selection):
+  // the 3D view keeps that tool open through it, where any other run closes its tools.
+  const progressFromTool = ref(false)
   const progressTitle = ref('')
   const progressCurrent = ref(0)
   const progressTotal = ref(0)
@@ -176,11 +179,12 @@ export function usePipeline({
     title,
     total = 0,
     onCancel = null,
-    { indeterminate = false, unit = '', steps = [], source = 'System' } = {},
+    { indeterminate = false, unit = '', steps = [], source = 'System', fromTool = false } = {},
   ) {
     cancelScheduledFlush()
     resetRun()
     runSource = source
+    progressFromTool.value = fromTool
     progressTitle.value = title
     progressSteps.value = steps
     progressSeen.value = []
@@ -463,7 +467,8 @@ export function usePipeline({
 
   // Tools — cloud editing (crop / filter / merge / 3D-viewer selection). Single worker call, same
   // cancel-by-terminate contract as the mesh run.
-  async function runEditClouds(request) {
+  // `opts.fromTool`: started from the 3D selection's toolbox, which stays open.
+  async function runEditClouds(request, { fromTool = false } = {}) {
     // Each mode's title is progress.title.edit.<mode> (core/i18n).
     const EDIT_MODES = new Set([
       'crop',
@@ -489,7 +494,7 @@ export function usePipeline({
       EDIT_MODES.has(request.mode) ? msg(`progress.title.edit.${request.mode}`) : msg('progress.title.editCloud'),
       1,
       () => cancelWorkers('cloud edit cancelled'),
-      { indeterminate: true, source: 'Products' },
+      { indeterminate: true, source: 'Products', fromTool },
       async () => {
         // ok ⇔ the store committed a result (it returns null for a refusal, an empty
         // result, a superseded run or an error) — callers act on the outcome, not on
@@ -517,6 +522,7 @@ export function usePipeline({
 
   return {
     progressOpen,
+    progressFromTool,
     progressTitle,
     progressCurrent,
     progressTotal,
