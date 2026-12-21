@@ -40,8 +40,10 @@ export async function detectSift(data, width, height, options = {}) {
   } = options
   await ensureWasm()
   const t0 = performance.now()
+  // The view's own bytes: a subarray (or a Uint8ClampedArray over a larger buffer)
+  // starts at its byteOffset, not at the buffer's start.
   const flat = detect_sift(
-    new Uint8Array(data.buffer),
+    new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
     width,
     height,
     contrastThreshold,
