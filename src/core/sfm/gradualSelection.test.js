@@ -8,6 +8,8 @@ import {
   refineSparseSelection,
   anchorSparseModel,
   optimizeCameras,
+  LENS_VARIANTS,
+  lensBic,
 } from './gradualSelection.js'
 import { SparsePoints } from './sparsePoints.js'
 // GCP anchoring triangulates through the wasm DLT.
@@ -751,4 +753,78 @@ it('a re-solve keeps the DEM hold and the camera rig the model was solved with',
   expect(opts.rig.offsets[1].t).toEqual([-1, 0, 0])
   expect(result.constraints).toMatchObject({ rig: true })
   expect(result.constraints.demAnchors).toBeGreaterThan(20)
+})
+
+// Optimize Cameras ▸ Best lens model: nine convergent views of a box of points, recorded
+// through `lens` with 0.3 px of noise and stored without a lens; the lens variants are
+// solved from the same start and the lowest BIC is kept.
+async function lensBlock(lens) {
+  const { distortPixel } = await import('./distortion.js')
+  const trueK = { fx: 1000, fy: 1000, cx: 0, cy: 0 },
+    seedK = { fx: 985, fy: 985, cx: 3, cy: -2 }
+  const rot = (a, b) => {
+    const [ca, sa, cb, sb] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)]
+    return [
+      [ca, sa * sb, sa * cb],
+      [0, cb, -sb],
+      [-sa, ca * sb, ca * cb],
+    ]
+  }
+  const cams = new Map()
+  for (let i = 0; i < 9; i++) {
+    const a = ((i % 3) - 1) * 0.2,
+      b = (Math.floor(i / 3) - 1) * 0.2
+    const R = rot(-a, b)
+    const C = [10 * Math.sin(a), -10 * Math.sin(b), 10 - 10 * Math.cos(a) * Math.cos(b)]
+    const t = R.map((row) => -(row[0] * C[0] + row[1] * C[1] + row[2] * C[2]))
+    cams.set(`b${i}`, { R, t, K: seedK })
+  }
+  let seed = 23
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd() || 1e-12)) * Math.cos(2 * Math.PI * rnd())
+  const pts = SparsePoints.fromRecords(
+    Array.from({ length: 400 }, (_, j) => {
+      const w = [rnd() * 14 - 7, rnd() * 10 - 5, 10 + rnd() * 6 - 3]
+      const viewsPx = new Map(
+        [...cams].map(([id, c]) => {
+          const p = c.R.map((row, k) => row[0] * w[0] + row[1] * w[1] + row[2] * w[2] + c.t[k])
+          const r = distortPixel((trueK.fx * p[0]) / p[2], (trueK.fy * p[1]) / p[2], trueK, lens)
+          return [id, [r.x + 0.3 * gauss(), r.y + 0.3 * gauss()]]
+        }),
+      )
+      return { x: w[0], y: w[1], z: w[2], views: new Map([...cams.keys()].map((id) => [id, j])), viewsPx }
+    }),
+  )
+  const sensorOfUuid = Object.fromEntries([...cams.keys()].map((id) => [id, 0]))
+  return { cams, pts, settings: { refine: 'best', sensorOfUuid, lensOfUuid: {} } }
+}
+
+it('Best lens model keeps the radial terms a lens has and leaves out the ones it lacks (BIC)', async () => {
+  const { bundleAdjust } = await import('./reconstruction.js')
+  const radial = await lensBlock({ k1: -0.08, k2: 0.012, k3: 0, p1: 0, p2: 0 })
+  const r = await optimizeCameras(radial.cams, radial.pts, radial.settings, bundleAdjust)
+  expect(r.lensChoice.chosen).toBe('k1k2')
+  expect(r.lensChoice.variants.map((v) => v.id)).toEqual(LENS_VARIANTS.map((v) => v.id))
+  // k1 alone leaves k2 in the residual; the larger models fit the noise a little better.
+  const rms = Object.fromEntries(r.lensChoice.variants.map((v) => [v.id, v.rms]))
+  expect(rms.k1).toBeGreaterThan(2 * rms.k1k2)
+  expect(rms.brown).toBeLessThanOrEqual(rms.k1k2 + 1e-9)
+  expect(r.lenses.b0.k2).toBeCloseTo(0.012, 2)
+  expect(r.lenses.b0.p1).toBe(0)
+  expect(r.lenses.b0.k3).toBe(0)
+
+  const decentred = await lensBlock({ k1: -0.08, k2: 0.012, k3: 0, p1: 0.002, p2: -0.0015 })
+  const d = await optimizeCameras(decentred.cams, decentred.pts, decentred.settings, bundleAdjust)
+  expect(d.lensChoice.chosen).toBe('brown')
+  expect(d.lenses.b0.p1).toBeCloseTo(0.002, 3)
+})
+
+it('lensBic charges ln(n) a term and is lower for the better fit', () => {
+  const n = 1000
+  expect(lensBic(1, n, 4)).toBeCloseTo(4 * Math.log(2 * n), 9)
+  expect(lensBic(0.5, n, 4)).toBeLessThan(lensBic(1, n, 4))
+  // One more term pays when it lowers 2n·ln(RMS²) by more than ln(2n).
+  expect(lensBic(0.999, n, 5)).toBeGreaterThan(lensBic(1, n, 4))
+  expect(lensBic(0.99, n, 5)).toBeLessThan(lensBic(1, n, 4))
+  expect(lensBic(0, n, 4)).toBe(Infinity)
 })

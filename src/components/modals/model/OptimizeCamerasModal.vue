@@ -62,6 +62,7 @@ function run() {
             <option value="f">{{ t('optimizeCameras.refine.f') }}</option>
             <option value="f,cxcy">{{ t('optimizeCameras.refine.fcxcy') }}</option>
             <option value="full">{{ t('optimizeCameras.refine.full') }}</option>
+            <option value="best">{{ t('optimizeCameras.refine.best') }}</option>
           </select>
         </SettingsField>
       </SettingsStep>

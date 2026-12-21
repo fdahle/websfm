@@ -7,6 +7,7 @@ export default {
       f: 'focal length',
       fcxcy: 'focal length and principal point',
       full: 'focal length, principal point and lens (k1–k3, p1, p2; a fisheye’s k1–k4)',
+      best: 'focal length, principal point and lens, solved as k1, k1–k2, k1–k3 and k1–k3 with p1, p2, keeping the one with the lowest BIC',
     },
     keepLens: 'distortion stays as calibrated.',
     replaceLens: 'the solved lens replaces the calibrated one.',
@@ -21,6 +22,7 @@ export default {
     f: 'Focal length',
     fcxcy: 'Focal length + principal point',
     full: 'Full lens (f, cx, cy, k1–k3, p1, p2)',
+    best: 'Best lens model (by BIC)',
   },
   replaces:
     'The model is replaced in place: its depth maps and georeference are cleared, and the dense cloud, mesh, DEM ' +

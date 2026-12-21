@@ -6,6 +6,7 @@ Notable changes to WebSfM. The format follows
 ## [Unreleased]
 
 ### Added
+- **Best lens model in Optimize cameras.** Optimize cameras ▸ Free parameters ▸ **Best lens model (by BIC)** solves the lens as k1, k1–k2, k1–k3 and k1–k3 with p1, p2 and keeps the one the Bayesian information criterion prefers, so a simple lens is not overfitted and a complex one still gets its terms; the log lists each model's fit and the choice.
 - **STAC Items for DEMs and orthophotos.** Export DEM and Export Orthophoto can write a `.stac.json` beside a one-file export, a STAC Item with the footprint, coordinate system, grid, capture dates, resolution and the product's note, for catalogues, data portals and QGIS's STAC browser.
 - **Notes on photos, GCPs and products.** Right-click one and choose Note… to write down what the next person should know, such as a GCP that was moved or the light on the day; a mark beside the name shows the note on hover, and notes are saved with the project and in the project file.
 - **Field Check.** Reconstruct ▸ Field Check opens a workflow for checking on site, offline, that the photos align and cover the area: Image Quality, a quick alignment at the Low presets, then the Coverage map, so a gap shows while more photos can still be taken.

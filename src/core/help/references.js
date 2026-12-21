@@ -14,6 +14,13 @@
  */
 export const REFERENCES = {
   // ── Features and matching ──
+  schwarz1978: {
+    authors: ['Gideon Schwarz'],
+    year: 1978,
+    title: 'Estimating the dimension of a model',
+    venue: 'The Annals of Statistics 6(2), 461–464',
+    doi: '10.1214/aos/1176344136',
+  },
   lowe2004: {
     authors: ['David G. Lowe'],
     year: 2004,

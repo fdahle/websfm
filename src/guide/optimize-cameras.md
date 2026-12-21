@@ -23,4 +23,7 @@ viewing angles; on a single strip it drifts. **Full lens** frees the focal lengt
 principal point and distortion (k1–k3, p1, p2; a fisheye's k1–k4; a film frame's b1, b2
 stay as calibrated), as Metashape's default set, and the solved lens replaces the
 calibrated one for every later step. It needs the same strong block, and a lower
-residual alone does not prove it is better: check it against checkpoints.
+residual alone does not prove it is better: check it against checkpoints. **Best lens
+model** solves the lens four ways (k1; k1–k2; k1–k3; k1–k3 with p1, p2) and keeps the
+one with the lowest [BIC](help:bic), so a term stays only when it explains clearly more
+than it adds; the console lists each fit.

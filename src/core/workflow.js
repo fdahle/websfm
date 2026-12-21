@@ -310,7 +310,7 @@ export const WORKFLOW_BLOCKS = [
     { key: 'threshold', label: 'Threshold (px above; views or ° below)', type: 'number' },
   ]),
   automated('optimize-cameras', 'Optimize Cameras', 'Sparse', ['sparse'], [], { ...OPTIMIZE_CAMERAS_DEFAULTS }, [
-    { key: 'refine', label: 'Free parameters', type: 'select', options: ['f', 'f,cxcy', 'full'] },
+    { key: 'refine', label: 'Free parameters', type: 'select', options: ['f', 'f,cxcy', 'full', 'best'] },
   ]),
   // Between Sparse and Dense, as in the ribbon: a GCP adjustment invalidates
   // depth maps and everything after them.

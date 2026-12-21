@@ -627,6 +627,20 @@ export function createCloudEdits({
     return calibrationSnapshot({ resolve, images: refs, source: 'run' })
   }
 
+  // Optimize cameras ▸ Best lens model: each variant's RMS and BIC, and the one kept.
+  function lensChoiceLine({ chosen, variants, observations, groups }) {
+    const shown = variants.map((v) =>
+      v.rms == null
+        ? `${v.id} failed (${v.error})`
+        : `${v.id} RMS ${v.rms.toFixed(3)} px, BIC ${Math.round(v.bic).toLocaleString('en')}`,
+    )
+    return (
+      `Optimize cameras: lens model ${chosen} kept, the lowest BIC over ` +
+      `${observations.toLocaleString('en')} observations and ${groups.toLocaleString('en')} camera ` +
+      `${groups === 1 ? 'group' : 'groups'} (${shown.join('; ')})`
+    )
+  }
+
   // The solved lens of the first camera group, for the log: "k1 −0.0812, k2 0.0119, …".
   function lensLine(lenses) {
     const lens = Object.values(lenses ?? {}).find(Boolean)
@@ -1114,7 +1128,8 @@ export function createCloudEdits({
       })
     }
     if (mode === 'optimize') {
-      const full = settings.refine === 'full'
+      const best = settings.refine === 'best'
+      const full = settings.refine === 'full' || best
       let lensOfUuid
       try {
         lensOfUuid = modelLensByUuid({ rational: !full })
@@ -1122,11 +1137,13 @@ export function createCloudEdits({
         log(`Optimize cameras stopped: ${err.message}`, 'error', 'Sparse')
         return null
       }
-      const what = full
-        ? 'focal length, principal point and lens'
-        : settings.refine === 'f,cxcy'
-          ? 'focal length and principal point'
-          : 'focal length'
+      const what = best
+        ? 'focal length, principal point and the lens model with the lowest BIC'
+        : full
+          ? 'focal length, principal point and lens'
+          : settings.refine === 'f,cxcy'
+            ? 'focal length and principal point'
+            : 'focal length'
       return refineMainSparse({
         label: 'Optimize cameras',
         sourceId: sourceIds[0],
@@ -1135,12 +1152,16 @@ export function createCloudEdits({
         // Every camera solves in recorded pixels with its lens (held, or for the full
         // lens solved), and its observations are re-derived about the new K and lens
         // (gradualSelection.js).
-        run: (packed, survey) =>
-          workerOptimizeSparse(
+        run: async (packed, survey) => {
+          const out = await workerOptimizeSparse(
             packed,
             { refine: settings.refine, sensorOfUuid: sensorIndexByUuid(), lensOfUuid, holdOfUuid: holdByUuid() },
             survey,
-          ),
+          )
+          const choice = out?.lensChoice
+          if (choice) log(lensChoiceLine(choice), 'info', 'Sparse')
+          return out
+        },
         describe: (r) =>
           `refined the ${what} (largest focal change ${((r.focalChange ?? 0) * 100).toFixed(2)}%)` +
           (full ? `; ${lensLine(r.lenses)}` : '') +

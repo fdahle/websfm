@@ -3,7 +3,7 @@
 // `optimizeCameras`). The line is a message (core/i18n): optimizeCameras.effect.*.
 import { msg } from '../i18n/msg.js'
 
-const REFINES = { 'f': 'f', 'f,cxcy': 'fcxcy', 'full': 'full' }
+const REFINES = { 'f': 'f', 'f,cxcy': 'fcxcy', 'full': 'full', 'best': 'best' }
 
 // project: { cameras, points, gcps }
 export function optimizeCamerasEffects(s, { cameras = 0, points = 0, gcps = 0 } = {}) {
@@ -13,7 +13,9 @@ export function optimizeCamerasEffects(s, { cameras = 0, points = 0, gcps = 0 } 
     points,
     gcps,
     what: msg(`optimizeCameras.effect.what.${id}`),
-    tail: msg(id === 'full' ? 'optimizeCameras.effect.replaceLens' : 'optimizeCameras.effect.keepLens'),
+    tail: msg(
+      id === 'full' || id === 'best' ? 'optimizeCameras.effect.replaceLens' : 'optimizeCameras.effect.keepLens',
+    ),
   })
   return { refine }
 }

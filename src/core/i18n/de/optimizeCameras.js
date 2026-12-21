@@ -7,6 +7,7 @@ export default {
       f: 'Brennweite',
       fcxcy: 'Brennweite und Hauptpunkt',
       full: 'Brennweite, Hauptpunkt und Objektiv (k1–k3, p1, p2; bei Fisheye k1–k4)',
+      best: 'Brennweite, Hauptpunkt und Objektiv, gelöst als k1, k1–k2, k1–k3 und k1–k3 mit p1, p2; das mit dem kleinsten BIC bleibt',
     },
     keepLens: 'die Verzeichnung bleibt wie kalibriert.',
     replaceLens: 'das gelöste Objektiv ersetzt das kalibrierte.',
@@ -21,6 +22,7 @@ export default {
     f: 'Brennweite',
     fcxcy: 'Brennweite + Hauptpunkt',
     full: 'Ganzes Objektiv (f, cx, cy, k1–k3, p1, p2)',
+    best: 'Bestes Objektivmodell (nach BIC)',
   },
   replaces:
     'Das Modell wird ersetzt: Seine Tiefenkarten und Georeferenzierung werden gelöscht, Dense Cloud, Mesh, DEM und ' +

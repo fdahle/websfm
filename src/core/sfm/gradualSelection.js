@@ -342,7 +342,9 @@ export async function anchorSparseModel(cameras, points, bundleAdjust, constrain
 //   lensOfUuid: { [uuid]: lens } — the model's lens per camera: a fisheye's, a Brown one
 //   ({ k1, k2, k3, p1, p2, b1, b2 }), which may carry `layers` (recordedPixel) when its view
 //   was undistorted by more than one lens, or ('f', 'f,cxcy') a rational one }
-export const OPTIMIZE_REFINE_MODES = ['f', 'f,cxcy', 'full']
+// 'best' solves the lens as 'full' does, once per variant of LENS_VARIANTS from the same
+// start, and keeps the one with the lowest BIC (chooseLensModel below).
+export const OPTIMIZE_REFINE_MODES = ['f', 'f,cxcy', 'full', 'best']
 // A focal that moves more than this is a runaway, not a refinement (the B4 seed
 // went fx 2389 → 4796 while the cost fell): refuse rather than commit it.
 export const OPTIMIZE_MAX_FOCAL_CHANGE = 0.2
@@ -350,6 +352,7 @@ export const OPTIMIZE_MAX_FOCAL_CHANGE = 0.2
 export async function optimizeCameras(cameras, points, settings, bundleAdjust, constraints = {}) {
   const refine = settings.refine ?? 'f'
   if (!OPTIMIZE_REFINE_MODES.includes(refine)) throw new Error(`Unsupported refinement "${refine}"`)
+  if (refine === 'best') return chooseLensModel(cameras, points, settings, bundleAdjust, constraints)
   const keptIdx = points.indicesWhere((i) => points.pixelCount(i) >= 2)
   const kept = points.select(keptIdx)
   if (kept.length < 6) throw userError(msg('error.model.sixPoints'))
@@ -366,8 +369,22 @@ export async function optimizeCameras(cameras, points, settings, bundleAdjust, c
     return l.layers || l.k4 || l.k5 || l.k6 ? null : l
   }
   const anyFisheye = [...cameras.keys()].some((id) => lensOfUuid[id]?.fisheye)
-  // The whole lens: Brown k1–k3 with p1, p2 (bit p), a fisheye's k1–k4.
-  const baRefine = full ? `f,cxcy,k1,k2,k3,p${anyFisheye ? ',k4' : ''}` : refine
+  // The whole lens: Brown k1–k3 with p1, p2 (bit p), a fisheye's k1–k4. A lens variant
+  // (chooseLensModel: `lensTerms`) frees only its terms and starts the others at zero,
+  // so the variants are nested models solved from the same start.
+  const variant = full && settings.lensTerms ? settings.lensTerms : null
+  const baRefine = variant ?? (full ? `f,cxcy,k1,k2,k3,p${anyFisheye ? ',k4' : ''}` : refine)
+  const freed = new Set(String(baRefine).split(','))
+  const zeroed = (lens) => {
+    if (!variant) return lens
+    const out = { ...lens }
+    for (const k of ['k1', 'k2', 'k3', 'k4']) if (k in out && !freed.has(k)) out[k] = 0
+    if (!freed.has('p')) {
+      if ('p1' in out) out.p1 = 0
+      if ('p2' in out) out.p2 = 0
+    }
+    return out
+  }
   const {
     result,
     entries,
@@ -376,7 +393,7 @@ export async function optimizeCameras(cameras, points, settings, bundleAdjust, c
     subject: 'model',
     // Sensors table ▸ Fixed: those terms keep their value (bundle_adjust_held).
     baOpts: { refineIntrinsics: baRefine, sensorOfCam, holdOfCam: [...cameras.keys()].map((id) => holdOf[id] ?? 0) },
-    lensOf: full ? (id) => lensOf(id) ?? { k1: 0, k2: 0, k3: 0, p1: 0, p2: 0 } : lensOf,
+    lensOf: full ? (id) => zeroed(lensOf(id) ?? { k1: 0, k2: 0, k3: 0, p1: 0, p2: 0 }) : lensOf,
   })
   if (!Array.isArray(result.intrinsics) || result.intrinsics.length !== entries.length)
     throw new Error('Refinement returned no intrinsics; the original model is unchanged')
@@ -458,4 +475,66 @@ export async function optimizeCameras(cameras, points, settings, bundleAdjust, c
     // 'full': the solved lens per camera, for the model's calibration.
     ...(full ? { lenses: Object.fromEntries(newLens) } : {}),
   }
+}
+
+// Optimize Cameras ▸ Best lens model: the lens variants it compares, nested, from the
+// fewest terms to Metashape's default set, with the terms each frees per camera group
+// (f, cx, cy and the distortion terms; a fisheye's k4 joins the last).
+export const LENS_VARIANTS = [
+  { id: 'k1', terms: 'f,cxcy,k1', count: 4 },
+  { id: 'k1k2', terms: 'f,cxcy,k1,k2', count: 5 },
+  { id: 'k1k2k3', terms: 'f,cxcy,k1,k2,k3', count: 6 },
+  { id: 'brown', terms: 'f,cxcy,k1,k2,k3,p', count: 8 },
+]
+
+/**
+ * The Bayesian information criterion of a solve, for comparing lens variants of one
+ * model: n·ln(RMS²) + k·ln(n), with n the residual components (two per observation) and
+ * k the lens terms freed over every camera group (the poses and points are the same in
+ * every variant, so they cancel). Lower is better; a term is worth its place when it
+ * lowers n·ln(RMS²) by more than ln(n).
+ */
+export function lensBic(rms, observations, terms) {
+  const n = 2 * observations
+  if (!(rms > 0) || !(n > 0)) return Infinity
+  return n * Math.log(rms * rms) + terms * Math.log(n)
+}
+
+// 'best': each variant solved from the same start; the lowest BIC is kept. A variant whose
+// solve fails (a runaway focal, no finite lens) is left out; with none left, the error of
+// the last one stands. → optimizeCameras' result, with `lensChoice: { chosen, variants:
+// [{ id, rms, bic, error? }] }`.
+export async function chooseLensModel(cameras, points, settings, bundleAdjust, constraints = {}) {
+  const sensorOf = settings.sensorOfUuid || {}
+  const groups = new Set(
+    [...cameras.keys()].map((id) => (Number.isInteger(sensorOf[id]) ? `s${sensorOf[id]}` : `c${id}`)),
+  ).size
+  let observations = 0
+  for (let i = 0; i < points.length; i++) if (points.pixelCount(i) >= 2) observations += points.pixelCount(i)
+  const anyFisheye = [...cameras.keys()].some((id) => settings.lensOfUuid?.[id]?.fisheye)
+  const variants = []
+  let best = null,
+    lastError = null
+  for (const [i, v] of LENS_VARIANTS.entries()) {
+    const last = i === LENS_VARIANTS.length - 1
+    const terms = last && anyFisheye ? `${v.terms},k4` : v.terms
+    const count = (last && anyFisheye ? v.count + 1 : v.count) * groups
+    try {
+      const r = await optimizeCameras(
+        cameras,
+        points,
+        { ...settings, refine: 'full', lensTerms: terms },
+        bundleAdjust,
+        constraints,
+      )
+      const bic = lensBic(r.costAfter, observations, count)
+      variants.push({ id: v.id, rms: r.costAfter, bic })
+      if (!best || bic < best.bic) best = { id: v.id, bic, result: r }
+    } catch (err) {
+      lastError = err
+      variants.push({ id: v.id, rms: null, bic: null, error: String(err?.message ?? err) })
+    }
+  }
+  if (!best) throw lastError ?? new Error('No lens variant could be solved; the original model is unchanged')
+  return { ...best.result, lensChoice: { chosen: best.id, variants, observations, groups } }
 }
