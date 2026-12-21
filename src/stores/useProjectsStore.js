@@ -1,4 +1,7 @@
-import { acquireProjectLease } from '../utils/projectLease.js'
+import { acquireProjectLease, projectsOpenElsewhere } from '../utils/projectLease.js'
+import { announceProjects, onProjectsAnnounced } from '../utils/projectChannel.js'
+import { projectIndexChanges } from '../core/projectIndexChanges.js'
+import { showToast } from '../composables/useToasts.js'
 import { persistenceLock, trackPersistence, flushPersistence, discardPersistenceFailure } from '../utils/persistence.js'
 import { mergeProjectIndex } from '../utils/projectIndex.ts'
 import { ref, computed } from 'vue'
@@ -87,6 +90,11 @@ export const useProjectsStore = defineStore('projects', () => {
   const endSwitch = () => {
     switching.value = false
   }
+  // Saves held until the next endSwitch, while a document put back on disk is read again
+  // (Other ▸ Earlier Versions): a saver firing meanwhile would write over it.
+  const holdSaves = () => {
+    if (currentProjectId.value) switching.value = true
+  }
 
   function setPersistenceAvailable(available) {
     persistenceAvailable.value = available
@@ -150,11 +158,65 @@ export const useProjectsStore = defineStore('projects', () => {
         const latest = await opfs.readIndex()
         const merged = mergeProjectIndex(latest?.projects ?? [], baseline, snapshot)
         await opfs.writeIndex({ version: 1, lastOpenedId, projects: merged })
+        announceProjects('index')
         // Preserve edits made locally while the disk operation was in flight.
         projects.value = mergeProjectIndex(merged, snapshot, snapshotOf(projects.value))
         indexBaseline = snapshotOf(merged)
       }),
     )
+  }
+
+  // ── Other tabs ──────────────────────────────────────────────────────────────
+  // Another tab that changed the project list, or opened or closed a project, says so
+  // (utils/projectChannel.js): this tab reads the index again, keeping its own edits not
+  // yet saved, names what happened to a project in a notice, and marks the projects
+  // open elsewhere in its project list.
+
+  const openElsewhere = ref([]) // ids of the projects another tab has open
+
+  async function refreshOpenElsewhere() {
+    openElsewhere.value = await projectsOpenElsewhere().catch(() => [])
+  }
+
+  // → the changes another tab made (core/projectIndexChanges.js)
+  function syncIndex() {
+    return persistenceLock('project-index', async () => {
+      const latest = (await opfs.readIndex())?.projects ?? []
+      const changes = projectIndexChanges(indexBaseline, latest)
+      projects.value = mergeProjectIndex(latest, indexBaseline, snapshotOf(projects.value))
+      indexBaseline = snapshotOf(latest)
+      return changes
+    })
+  }
+
+  const NOTICE = {
+    renamed: (c) => msg('projectPicker.elsewhere.renamed', { from: c.from, name: c.name }),
+    moved: (c) => msg('projectPicker.elsewhere.moved', { name: c.name, to: c.to }),
+    deleted: (c) => msg('projectPicker.elsewhere.deleted', { name: c.name }),
+  }
+
+  // Called once by the app's start (App.vue), after the index is loaded.
+  let stopSync = null
+  function startProjectSync() {
+    if (stopSync) return
+    stopSync = onProjectsAnnounced(async ({ kind }) => {
+      if (kind === 'lease') return refreshOpenElsewhere()
+      // A tab closing: its leases are released only once it has gone.
+      if (kind === 'closing') {
+        for (const ms of [300, 1500]) setTimeout(refreshOpenElsewhere, ms)
+        return
+      }
+      if (kind !== 'index') return
+      const changes = await syncIndex().catch(() => [])
+      for (const c of changes) if (NOTICE[c.kind]) showToast(NOTICE[c.kind](c), { kind: 'info', ms: 6000 })
+      refreshOpenElsewhere()
+    })
+    globalThis.addEventListener?.('pagehide', () => announceProjects('closing'))
+    // A tab that crashed releases its lease without a word.
+    globalThis.document?.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') refreshOpenElsewhere()
+    })
+    refreshOpenElsewhere()
   }
 
   // ── CRUD ────────────────────────────────────────────────────────────────────
@@ -823,8 +885,12 @@ export const useProjectsStore = defineStore('projects', () => {
     currentCrs,
     isPersisting,
     endSwitch,
+    holdSaves,
     setPersistenceAvailable,
     loadIndex,
+    openElsewhere,
+    refreshOpenElsewhere,
+    startProjectSync,
     saveIndex,
     createProject,
     setProjectCrs,

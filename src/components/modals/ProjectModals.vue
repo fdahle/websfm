@@ -1,6 +1,6 @@
 <script setup>
 import { t, tx } from '../../composables/useI18n.js'
-import { computed, defineAsyncComponent } from 'vue'
+import { computed, defineAsyncComponent, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProjectsStore } from '../../stores/useProjectsStore.js'
 import { useWorkflowsStore } from '../../stores/useWorkflowsStore.js'
@@ -25,6 +25,7 @@ const DebugSummaryModal = defineAsyncComponent(() => import('./app/DebugSummaryM
 const FlagsModal = defineAsyncComponent(() => import('./app/FlagsModal.vue'))
 const SystemInfoModal = defineAsyncComponent(() => import('./app/SystemInfoModal.vue'))
 const ProjectCheckModal = defineAsyncComponent(() => import('./project/ProjectCheckModal.vue'))
+const ProjectHistoryModal = defineAsyncComponent(() => import('./project/ProjectHistoryModal.vue'))
 const ReportProblemModal = defineAsyncComponent(() => import('./app/ReportProblemModal.vue'))
 const WhatsNewModal = defineAsyncComponent(() => import('./app/WhatsNewModal.vue'))
 const WorkflowBuilderModal = defineAsyncComponent(() => import('./pipeline/WorkflowBuilderModal.vue'))
@@ -33,8 +34,9 @@ const WorkflowBuilderModal = defineAsyncComponent(() => import('./pipeline/Workf
 // load overlay, the workflow builder, settings, the shared confirm dialogs and the
 // pipeline progress bar. The workflow builder comes first in DOM order: an
 // interactive workflow block opens its own dialog above it, then returns here.
-const { currentProject, currentProjectId, currentProjectName, projects } = storeToRefs(useProjectsStore())
-const { folderSupported, renameProject, setSceneType } = useProjectsStore()
+const { currentProject, currentProjectId, currentProjectName, projects, openElsewhere } =
+  storeToRefs(useProjectsStore())
+const { folderSupported, renameProject, setSceneType, refreshOpenElsewhere } = useProjectsStore()
 const {
   activeId: activeWorkflowId,
   runs: workflowRuns,
@@ -64,10 +66,13 @@ const {
   shortcutsOpen,
   systemInfoOpen,
   projectCheckOpen,
+  projectHistoryOpen,
   reportProblemOpen,
   whatsNewOpen,
   workflowBuilderOpen,
 } = storeToRefs(useModalsStore())
+// The project list marks the projects other tabs have open; a tab closed since says nothing.
+watch(projectPickerOpen, (open) => open && refreshOpenElsewhere(), { immediate: true })
 const { setTheme, theme, themePreference } = useTheme()
 const {
   addNewWorkflow,
@@ -125,6 +130,7 @@ const {
   activeTabId,
   workInFlight,
   consoleOpen,
+  reopenCurrentProject,
 } = useAppContext()
 
 // A run a script or the assistant started says so: "Script: Detect Features".
@@ -187,6 +193,7 @@ const progressOpenAreas = computed(() =>
     :current-project-id="currentProjectId"
     :dismissible="!!currentProjectId"
     :folder-supported="folderSupported"
+    :open-elsewhere="openElsewhere"
     @switch="handleSwitchProject"
     @rename="(id, name) => renameProject(id, name)"
     @delete="handleDeleteProject"
@@ -360,6 +367,13 @@ const progressOpenAreas = computed(() =>
       :busy="workInFlight"
       :reload-depth-index="() => reconstructionStore.loadDepthIndexIntoMeta()"
       @close="projectCheckOpen = false"
+    />
+    <ProjectHistoryModal
+      v-if="projectHistoryOpen"
+      :project-id="currentProjectId"
+      :busy="workInFlight"
+      :reopen="reopenCurrentProject"
+      @close="projectHistoryOpen = false"
     />
     <ReportProblemModal v-if="reportProblemOpen" @close="reportProblemOpen = false" />
     <ShortcutsModal v-if="shortcutsOpen" @close="shortcutsOpen = false" />

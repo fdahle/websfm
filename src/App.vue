@@ -85,7 +85,7 @@ const AssistantPanel = defineAsyncComponent(() => import('./components/layout/As
 // ── Projects ──────────────────────────────────────────────────────────────────
 const projectsStore = useProjectsStore()
 const { persistenceAvailable, projects, currentProjectName, currentSceneType, currentCrs } = storeToRefs(projectsStore)
-const { setPersistenceAvailable, loadIndex } = projectsStore
+const { setPersistenceAvailable, loadIndex, startProjectSync } = projectsStore
 
 // ── Images ────────────────────────────────────────────────────────────────────
 const imagesStore = useImagesStore()
@@ -497,6 +497,7 @@ const {
   handleDeleteProject,
   handleSetCrs,
   applyCrsSuggestion,
+  reopenCurrentProject,
 } = useProjectLifecycle({
   resetToViewer,
   // The scene, and every mode or draft of the project being left: a Region or
@@ -624,6 +625,7 @@ onMounted(async () => {
   }
 
   await loadIndex()
+  startProjectSync()
   // The first project's dialog, the last project (Settings ▸ General ▸ On start), or
   // the project list.
   await openOnStart({ openLast: openLastProject.value })
@@ -1038,6 +1040,7 @@ provideAppContext({
   deleteMessage,
   detectedImageCount,
   detectedMaxKeypoints,
+  reopenCurrentProject,
   duplicateProjectById,
   editMask,
   editableClouds,

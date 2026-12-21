@@ -45,6 +45,9 @@ export function shouldArchivePath(relPath, { includeDerived = true } = {}) {
   if (MIGRATION_LEFTOVER.test(path)) return false
   // A run journal (core/runJournal.js) belongs to the tab that ran it.
   if (top === 'runs' || path.startsWith('internal/runs/')) return false
+  // Earlier versions of the documents (core/documentHistory.js) stay in this browser:
+  // a project file or a copy carries the project as it is now.
+  if (path.startsWith('internal/history/')) return false
   if (!includeDerived && ARCHIVE_DERIVED_DIRS.includes(top)) return false
   return true
 }

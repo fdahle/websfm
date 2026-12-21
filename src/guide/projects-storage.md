@@ -62,6 +62,20 @@ leaves incomplete depth maps out, so Depth Maps makes them again; nothing change
 you choose it. Files changed in the last few minutes are left alone. Run it when a
 project fails to open a result, or to win back space.
 
+## Earlier versions
+**Other ▸ Earlier Versions…** puts back the GCPs, scale bars, sensors, camera positions,
+measurements, vector layers or workflows as they were earlier. A copy is kept before each
+burst of edits (when the last copy is a few minutes old) and before anything clears
+them, the last 20 of each. **Restore** reads the project again with that version; the
+version it replaces is kept too, so a restore can be undone the same way. Earlier
+versions stay in this browser or folder: a project file and a duplicate carry only the
+current state.
+
+## Other tabs
+A project can be open in one tab at a time. The project list of another tab marks it
+**open in another tab**, and a project renamed, moved or deleted in one tab shows so in
+the others' lists, with a notice.
+
 ## Export project file
 **Other ▸ Export Project** writes the whole project (images, features, matches, model,
 clouds, meshes, control, measurements, settings) into one `.websfm` file, a copy to keep

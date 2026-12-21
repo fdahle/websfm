@@ -49,6 +49,7 @@ export function isLogPath(relPath) {
 }
 export const RUNS_DIR = 'runs' // inside internal/
 export const BACKUPS_DIR = 'backups' // inside internal/
+export const HISTORY_DIR = 'history' // inside internal/: earlier versions of the data/ documents (core/documentHistory.js)
 export const MIGRATION_STATE = 'format-migration.json' // inside internal/
 
 /** Where version 2 and earlier kept each of the moved documents → where it is now. */

@@ -1849,6 +1849,19 @@ export const RESIDENT_TUNING = {
   matchReadWindowMiB: 32,
 }
 
+// Earlier versions of a project's small documents (GCPs, scale bars, sensors, camera
+// positions, measurements, vector layers, workflows), kept beside the project and put
+// back by Other ▸ Earlier Versions (core/documentHistory.js, utils/opfs/documents.js).
+export const HISTORY_TUNING = {
+  // How many earlier versions of each document are kept; the oldest goes first. Each
+  // is a copy of a small file.
+  versionsKept: 20,
+  // A version is kept when the newest one kept is at least this old (min), so a burst of
+  // edits keeps the state from before it rather than every step. Lower keeps more
+  // steps, over a shorter span.
+  minGapMinutes: 5,
+}
+
 // The turntable video (components/viewers/useTurntable.js): MediaRecorder bitrate from
 // the canvas size. Point clouds are all fine detail, which a low bitrate smears into
 // blocks; 4 bits per pixel and second is ~8 Mbit/s for a 1920×1080 view.

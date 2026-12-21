@@ -120,6 +120,9 @@ export {
   saveScaleBars,
   saveSensors,
   saveWorkflows,
+  listDocumentVersions,
+  readDocumentVersion,
+  restoreDocumentVersion,
 } from './opfs/documents.js'
 export { appendLog, deleteLog, readLog, readLogTail, truncateLog } from './opfs/log.js'
 export { migrateProjectFormat } from './opfs/formatMigration.js'

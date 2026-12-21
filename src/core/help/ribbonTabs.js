@@ -1274,6 +1274,14 @@ export const TABS = [
             icon: 'quality',
             needs: ['project'],
           },
+          {
+            id: 'document-history',
+            guide: 'projects-storage',
+            tip: 'Put back an earlier version of the GCPs, scale bars, sensors, camera positions, measurements, vector layers or workflows',
+            label: 'Earlier\nVersions…',
+            icon: 'undo',
+            needs: ['project'],
+          },
         ],
       },
       {

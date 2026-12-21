@@ -168,6 +168,7 @@ product or an imported raster is open in front.
 | Other ▸ Project | Project Settings | This project's name, coordinate system and other settings. | [Projects & Storage](../src/guide/projects-storage.md) |
 | Other ▸ Project | Export Project | Save the whole project as one .websfm file, to back it up or move it. | [Projects & Storage](../src/guide/projects-storage.md) |
 | Other ▸ Project | Check and Repair… | Check this project's files for missing parts and left-over files, and repair what can be. | [Projects & Storage](../src/guide/projects-storage.md) |
+| Other ▸ Project | Earlier Versions… | Put back an earlier version of the GCPs, scale bars, sensors, camera positions, measurements, vector layers or workflows. | [Projects & Storage](../src/guide/projects-storage.md) |
 | Other ▸ Panels | Console | The log of every run, and a command line. | [Command Console](../src/guide/command-console.md) |
 | Other ▸ Panels | Assistant | Ask about your project, a run or a setting, in a chat (with your own API key). | [Assistant](../src/guide/assistant.md) |
 | Other ▸ App | Glossary | The methods and terms, explained. |  |

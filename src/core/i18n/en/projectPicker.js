@@ -7,6 +7,13 @@ export default {
   empty: 'No projects yet.',
   new: '+ New project…',
   edited: 'edited {date}',
+  openElsewhere: 'open in another tab',
+  openElsewhereTip: 'Open in another tab of WebSfM. Close it there to open it here.',
+  elsewhere: {
+    renamed: '“{from}” was renamed to “{name}” in another tab',
+    moved: '“{name}” was moved {to, select, folder {to a folder} other {into this browser}} in another tab',
+    deleted: '“{name}” was deleted in another tab',
+  },
   local: 'Local',
   crsTip: 'Coordinate system {crs}',
   noCrsTip: 'No coordinate system: the model is in a local frame',

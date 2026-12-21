@@ -5,6 +5,14 @@ export default {
   empty: 'Noch keine Projekte.',
   new: '+ Neues Projekt…',
   edited: 'bearbeitet {date}',
+  openElsewhere: 'in anderem Tab geöffnet',
+  openElsewhereTip: 'In einem anderen Tab von WebSfM geöffnet. Dort schließen, um es hier zu öffnen.',
+  elsewhere: {
+    renamed: '„{from}“ wurde in einem anderen Tab in „{name}“ umbenannt',
+    moved:
+      '„{name}“ wurde in einem anderen Tab {to, select, folder {in einen Ordner} other {in diesen Browser}} verschoben',
+    deleted: '„{name}“ wurde in einem anderen Tab gelöscht',
+  },
   local: 'Lokal',
   crsTip: 'Koordinatensystem {crs}',
   noCrsTip: 'Kein Koordinatensystem: Das Modell liegt in einem lokalen Rahmen',

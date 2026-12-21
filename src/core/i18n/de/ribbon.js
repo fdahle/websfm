@@ -503,6 +503,10 @@ export default {
       label: 'Projekt\nexportieren',
       tip: 'Das ganze Projekt als eine .websfm-Datei speichern, zum Sichern oder Umziehen',
     },
+    'document-history': {
+      label: 'Frühere\nVersionen…',
+      tip: 'Eine frühere Version der GCPs, Maßstäbe, Sensoren, Kamerapositionen, Messungen, Vektorebenen oder Workflows zurückholen',
+    },
     'check-project': {
       label: 'Prüfen und\nreparieren…',
       tip: 'Die Dateien dieses Projekts auf fehlende Teile und zurückgebliebene Dateien prüfen und reparieren, was sich reparieren lässt',

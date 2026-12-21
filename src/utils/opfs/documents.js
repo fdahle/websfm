@@ -3,8 +3,15 @@
 // folder (core/projectLayout.js); a project saved before format version 3 had them at
 // its top, and its migration moved them.
 import { trackPersistence, ignoreMissing } from '../persistence.js'
-import { getProjectDir, readJsonDocument, writeJson } from './base.js'
-import { DATA_DIR } from '../../core/projectLayout.js'
+import { getProjectDir, readJsonDocument, writeJson, writeFileIn, removeFileIn } from './base.js'
+import { DATA_DIR, INTERNAL_DIR, HISTORY_DIR } from '../../core/projectLayout.js'
+import {
+  HISTORY_DOCUMENTS,
+  parseVersionName,
+  shouldKeepVersion,
+  versionName,
+  versionsToDrop,
+} from '../../core/documentHistory.js'
 
 // data/, created by a write; a read of a project without it finds nothing (NotFoundError).
 async function dataDir(projectId, create = false) {
@@ -48,6 +55,102 @@ function checkNotHeld(projectId, name) {
     )
 }
 
+// ── Earlier versions ───────────────────────────────────────────────────────────
+// Before a document is written over, the version on disk is copied to
+// internal/history/ when the newest copy there is old enough (core/documentHistory.js).
+// A copy that fails never stops the save. `newestKept` remembers the newest copy's time
+// per document, so most saves look at the history folder not at all.
+
+const newestKept = new Map() // `${projectId}/${doc}` → time, or null for none
+
+async function historyDir(projectId, create = false) {
+  const internal = await (await getProjectDir(projectId, create)).getDirectoryHandle(INTERNAL_DIR, { create })
+  return internal.getDirectoryHandle(HISTORY_DIR, { create })
+}
+
+async function versionTimes(hist, doc) {
+  const times = []
+  for await (const name of hist.keys()) {
+    const v = parseVersionName(name)
+    if (v?.doc === doc) times.push(v.time)
+  }
+  return times
+}
+
+/** Copy `doc` as it is on disk into the history; `force` copies it whatever its age. */
+async function keepVersion(projectId, doc, dir, { force = false } = {}) {
+  let file
+  try {
+    file = await (await dir.getFileHandle(doc)).getFile()
+  } catch {
+    return false
+  }
+  const key = `${projectId}/${doc}`
+  const time = file.lastModified
+  if (!force && newestKept.has(key) && !shouldKeepVersion(time, newestKept.get(key))) return false
+  const hist = await historyDir(projectId, true)
+  const times = await versionTimes(hist, doc)
+  const newest = times.length ? Math.max(...times) : null
+  newestKept.set(key, newest)
+  if (times.includes(time) || (!force && !shouldKeepVersion(time, newest))) return false
+  await writeFileIn(hist, versionName(doc, time), await file.arrayBuffer())
+  newestKept.set(key, Math.max(time, newest ?? time))
+  for (const t of versionsToDrop([...times, time])) await removeFileIn(hist, versionName(doc, t))
+  return true
+}
+
+async function writeDoc(projectId, doc, data) {
+  const dir = await dataDir(projectId, true)
+  if (HISTORY_DOCUMENTS.includes(doc)) await keepVersion(projectId, doc, dir).catch(() => {})
+  await writeJson(dir, doc, data)
+}
+
+/** The earlier versions kept: [{ doc, time, name, bytes }], newest first. */
+export async function listDocumentVersions(projectId) {
+  let hist
+  try {
+    hist = await historyDir(projectId)
+  } catch {
+    return []
+  }
+  const out = []
+  for await (const [name, handle] of hist.entries()) {
+    const v = parseVersionName(name)
+    if (!v || handle.kind !== 'file') continue
+    out.push({ ...v, name, bytes: (await handle.getFile()).size })
+  }
+  return out.sort((a, b) => b.time - a.time)
+}
+
+/** An earlier version's document, or null when it is gone or unreadable. */
+export async function readDocumentVersion(projectId, name) {
+  try {
+    const file = await (await (await historyDir(projectId)).getFileHandle(name)).getFile()
+    return JSON.parse(await file.text())
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Put the earlier version `name` back as its document. The document as it is now is
+ * kept as a version first, so the restore can itself be undone.
+ */
+export async function restoreDocumentVersion(projectId, name) {
+  const v = parseVersionName(name)
+  if (!v) throw new Error(`${name} is not an earlier version of a document`)
+  return trackPersistence('restoreDocumentVersion:' + String(projectId), async () => {
+    checkNotHeld(projectId, v.doc)
+    const file = await (await (await historyDir(projectId)).getFileHandle(name)).getFile()
+    const text = await file.text()
+    JSON.parse(text) // never put back what cannot be read
+    const dir = await dataDir(projectId, true)
+    await keepVersion(projectId, v.doc, dir, { force: true })
+    await writeFileIn(dir, v.doc, text)
+    return v.doc
+  })
+}
+
 // ── Ground Control Points ───────────────────────────────────────────────────────
 // JSON: { crs, importDefaults, gcps: [{ coordinates, covariance metadata,
 // observations with pixel sigmas, role, enabled }] }
@@ -55,8 +158,7 @@ function checkNotHeld(projectId, name) {
 export async function saveGcps(projectId, data) {
   return trackPersistence('saveGcps:' + String(projectId), async () => {
     checkNotHeld(projectId, 'gcps.json')
-    const dir = await dataDir(projectId, true)
-    await writeJson(dir, 'gcps.json', data)
+    await writeDoc(projectId, 'gcps.json', data)
   })
 }
 
@@ -69,6 +171,8 @@ export async function deleteGcps(projectId) {
     checkNotHeld(projectId, 'gcps.json')
     try {
       const dir = await dataDir(projectId)
+      // Its last version goes into the history first, whatever its age.
+      await keepVersion(projectId, 'gcps.json', dir, { force: true }).catch(() => {})
       await dir.removeEntry('gcps.json')
     } catch (error) {
       ignoreMissing(error)
@@ -83,8 +187,7 @@ export async function deleteGcps(projectId) {
 export async function saveFootprints(projectId, data) {
   return trackPersistence('saveFootprints:' + String(projectId), async () => {
     checkNotHeld(projectId, 'footprints.json')
-    const dir = await dataDir(projectId, true)
-    await writeJson(dir, 'footprints.json', data)
+    await writeDoc(projectId, 'footprints.json', data)
   })
 }
 
@@ -97,6 +200,8 @@ export async function deleteFootprints(projectId) {
     checkNotHeld(projectId, 'footprints.json')
     try {
       const dir = await dataDir(projectId)
+      // Its last version goes into the history first, whatever its age.
+      await keepVersion(projectId, 'footprints.json', dir, { force: true }).catch(() => {})
       await dir.removeEntry('footprints.json')
     } catch (error) {
       ignoreMissing(error)
@@ -117,8 +222,7 @@ export async function deleteFootprints(projectId) {
 export async function saveScaleBars(projectId, data) {
   return trackPersistence('saveScaleBars:' + String(projectId), async () => {
     checkNotHeld(projectId, 'scalebars.json')
-    const dir = await dataDir(projectId, true)
-    await writeJson(dir, 'scalebars.json', data)
+    await writeDoc(projectId, 'scalebars.json', data)
   })
 }
 
@@ -131,6 +235,8 @@ export async function deleteScaleBars(projectId) {
     checkNotHeld(projectId, 'scalebars.json')
     try {
       const dir = await dataDir(projectId)
+      // Its last version goes into the history first, whatever its age.
+      await keepVersion(projectId, 'scalebars.json', dir, { force: true }).catch(() => {})
       await dir.removeEntry('scalebars.json')
     } catch (error) {
       ignoreMissing(error)
@@ -141,7 +247,7 @@ export async function deleteScaleBars(projectId) {
 export async function saveMeasurements(projectId, data) {
   return trackPersistence('saveMeasurements:' + String(projectId), async () => {
     checkNotHeld(projectId, 'measurements.json')
-    await writeJson(await dataDir(projectId, true), 'measurements.json', data)
+    await writeDoc(projectId, 'measurements.json', data)
   })
 }
 export async function loadMeasurements(projectId) {
@@ -164,8 +270,7 @@ export async function deleteMeasurements(projectId) {
 export async function saveWorkflows(projectId, data) {
   return trackPersistence('saveWorkflows:' + String(projectId), async () => {
     checkNotHeld(projectId, 'workflows.json')
-    const dir = await dataDir(projectId, true)
-    await writeJson(dir, 'workflows.json', data)
+    await writeDoc(projectId, 'workflows.json', data)
   })
 }
 
@@ -178,6 +283,8 @@ export async function deleteWorkflows(projectId) {
     checkNotHeld(projectId, 'workflows.json')
     try {
       const dir = await dataDir(projectId)
+      // Its last version goes into the history first, whatever its age.
+      await keepVersion(projectId, 'workflows.json', dir, { force: true }).catch(() => {})
       await dir.removeEntry('workflows.json')
     } catch (error) {
       ignoreMissing(error)
@@ -193,8 +300,7 @@ export async function deleteWorkflows(projectId) {
 export async function saveSensors(projectId, data) {
   return trackPersistence('saveSensors:' + String(projectId), async () => {
     checkNotHeld(projectId, 'sensors.json')
-    const dir = await dataDir(projectId, true)
-    await writeJson(dir, 'sensors.json', data)
+    await writeDoc(projectId, 'sensors.json', data)
   })
 }
 
@@ -207,6 +313,8 @@ export async function deleteSensors(projectId) {
     checkNotHeld(projectId, 'sensors.json')
     try {
       const dir = await dataDir(projectId)
+      // Its last version goes into the history first, whatever its age.
+      await keepVersion(projectId, 'sensors.json', dir, { force: true }).catch(() => {})
       await dir.removeEntry('sensors.json')
     } catch (error) {
       ignoreMissing(error)
@@ -224,8 +332,7 @@ export async function deleteSensors(projectId) {
 export async function savePoses(projectId, data) {
   return trackPersistence('savePoses:' + String(projectId), async () => {
     checkNotHeld(projectId, 'poses.json')
-    const dir = await dataDir(projectId, true)
-    await writeJson(dir, 'poses.json', data)
+    await writeDoc(projectId, 'poses.json', data)
   })
 }
 
@@ -238,6 +345,8 @@ export async function deletePoses(projectId) {
     checkNotHeld(projectId, 'poses.json')
     try {
       const dir = await dataDir(projectId)
+      // Its last version goes into the history first, whatever its age.
+      await keepVersion(projectId, 'poses.json', dir, { force: true }).catch(() => {})
       await dir.removeEntry('poses.json')
     } catch (error) {
       ignoreMissing(error)

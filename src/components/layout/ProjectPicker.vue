@@ -30,6 +30,8 @@ const props = defineProps({
   // Chromium-only (showDirectoryPicker). Elsewhere the Open existing row is shown
   // disabled with the browsers it needs, and the ⋯ menu's folder items are hidden.
   folderSupported: { type: Boolean, default: false },
+  // Ids of the projects another tab has open (stores/useProjectsStore.js openElsewhere).
+  openElsewhere: { type: Array, default: () => [] },
 })
 
 // What each project takes, and the browser storage as a whole: the numbers that say
@@ -308,6 +310,12 @@ onBeforeUnmount(() => {
                   </span>
                   <span class="project-name">{{ project.name }}</span>
                   <span v-if="otherVersion(project)" class="project-version">v{{ project.createdWithVersion }}</span>
+                  <span
+                    v-if="openElsewhere.includes(project.id)"
+                    class="project-elsewhere"
+                    :title="t('projectPicker.openElsewhereTip')"
+                    >{{ t('projectPicker.openElsewhere') }}</span
+                  >
                 </div>
                 <span v-if="places.get(project.id)" class="project-place">{{ tx(places.get(project.id)) }}</span>
                 <span class="project-meta">
@@ -676,6 +684,11 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   font-size: 10px;
   color: var(--accent);
+}
+.project-elsewhere {
+  flex-shrink: 0;
+  font-size: 10px;
+  color: var(--tone-warn);
 }
 
 .icon-btn {

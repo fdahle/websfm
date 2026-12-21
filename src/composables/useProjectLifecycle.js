@@ -609,6 +609,13 @@ export function useProjectLifecycle({
   // the open path is the one place that fetches all of them.
   // Writes that failed before the move (browser storage full) are retried first: they
   // now land in the new root, and an open refuses to leave unsaved changes behind.
+  // Other ▸ Earlier Versions put a document back on disk: the open project is read again,
+  // as on open. → false when it could not be.
+  async function reopenCurrentProject() {
+    const id = currentProjectId.value
+    return id ? openProject(id) : false
+  }
+
   async function reopenMoved(id) {
     if (id !== currentProjectId.value) return
     await retryPersistence().catch((err) =>
@@ -1115,5 +1122,6 @@ export function useProjectLifecycle({
     handleDeleteProject,
     handleSetCrs,
     applyCrsSuggestion,
+    reopenCurrentProject,
   }
 }
