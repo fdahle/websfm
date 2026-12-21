@@ -689,8 +689,8 @@ function step(cmd, dir) {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 4px 2px 8px;
+  gap: 3px;
+  padding: 2px 3px 2px 5px;
   border: 1px solid transparent;
   border-radius: 5px;
   color: var(--text);
@@ -724,7 +724,7 @@ function step(cmd, dir) {
   cursor: default;
 }
 .step-val {
-  min-width: 30px;
+  min-width: 26px;
   text-align: center;
   font-size: 10px;
   font-variant-numeric: tabular-nums;

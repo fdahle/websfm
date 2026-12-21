@@ -216,20 +216,26 @@ export const TABS = [
             icon: 'table',
             needs: ['images'],
           },
+          // Stacked, so the View tab, with its 3D groups, fits a 1,280 px window in any
+          // system font.
           {
-            id: 'open-mask-manager',
-            tip: "Each photo's mask, to look at: which photos are masked, by rules or files and by hand",
-            label: 'Masks',
-            icon: 'mask',
-            needs: ['images'],
-          },
-          {
-            id: 'open-sensor-table',
-            guide: 'camera-groups',
-            tip: 'The cameras and their calibration; split a group that holds several cameras',
-            label: 'Sensors',
-            icon: 'camera',
-            needs: ['sensors'],
+            pair: [
+              {
+                id: 'open-mask-manager',
+                tip: "Each photo's mask, to look at: which photos are masked, by rules or files and by hand",
+                label: 'Masks',
+                icon: 'mask',
+                needs: ['images'],
+              },
+              {
+                id: 'open-sensor-table',
+                guide: 'camera-groups',
+                tip: 'The cameras and their calibration; split a group that holds several cameras',
+                label: 'Sensors',
+                icon: 'camera',
+                needs: ['sensors'],
+              },
+            ],
           },
           {
             id: 'open-pose-table',
