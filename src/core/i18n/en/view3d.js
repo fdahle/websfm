@@ -134,6 +134,7 @@ export default {
     redoTitle: 'Redo: {what} ({key})',
     nothingToUndo: 'Nothing to undo',
     nothingToRedo: 'Nothing to redo',
+    editRunning: 'Wait for the edit to finish',
     // LAS classes a selection can be set to (ASPRS LAS 1.4, table 17).
     class: {
       1: 'Unclassified',

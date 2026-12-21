@@ -716,30 +716,38 @@ export const useReconstructionStore = registerProjectStore(
     })
 
     // Crop / filter / merge / select and the other Tools-tab edits (reconstruction/cloudEdits.js).
-    const { editClouds, decimatedMesh, addDerivedMesh, cloudHistory, undoCloudEdit, redoCloudEdit, heldLodFiles } =
-      createCloudEdits({
-        lastModelChange,
-        clouds,
-        healthDirty,
-        imagesStore,
-        invalidateSparseDependents,
-        log,
-        mainSparseCloud,
-        makeCloudId,
-        save,
-        projects,
-        reconStatus,
-        selectedCloudId,
-        summary,
-        upsertSparseCloud,
-        sensors,
-        extractCloudPoints,
-        editStreamedCloud,
-        // Created below with the sparse run; resolved when an edit runs.
-        surveyConstraintInput: (opts) => surveyConstraintInput(opts),
-        demHoldInput: (request, survey) => demHoldInput(request, survey),
-        carryFrameStamps,
-      })
+    const {
+      editClouds,
+      decimatedMesh,
+      addDerivedMesh,
+      cloudHistory,
+      cloudEditsRunning,
+      undoCloudEdit,
+      redoCloudEdit,
+      heldLodFiles,
+    } = createCloudEdits({
+      lastModelChange,
+      clouds,
+      healthDirty,
+      imagesStore,
+      invalidateSparseDependents,
+      log,
+      mainSparseCloud,
+      makeCloudId,
+      save,
+      projects,
+      reconStatus,
+      selectedCloudId,
+      summary,
+      upsertSparseCloud,
+      sensors,
+      extractCloudPoints,
+      editStreamedCloud,
+      // Created below with the sparse run; resolved when an edit runs.
+      surveyConstraintInput: (opts) => surveyConstraintInput(opts),
+      demHoldInput: (request, survey) => demHoldInput(request, survey),
+      carryFrameStamps,
+    })
 
     // ── Georeferencing + products (DEM / orthophoto) ─────────────────────────────
 
@@ -1010,6 +1018,8 @@ export const useReconstructionStore = registerProjectStore(
       decimatedMesh,
       // Undo and redo of point edits in the 3D view (reconstruction/cloudEdits.js).
       cloudHistory,
+      // Above 0 while a cloud edit runs: undo and redo wait (the toolbox greys them).
+      cloudEditsRunning,
       undoCloudEdit,
       redoCloudEdit,
       textureMesh,

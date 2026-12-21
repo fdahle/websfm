@@ -205,6 +205,33 @@ describe('undo and redo of point edits', () => {
     ])
   })
 
+  it('waits with undo while an edit runs, which would write over what it put back', async () => {
+    const pos = Float32Array.from([0, 0, 0, 1, 1, 1, 2, 2, 2])
+    const { clouds, edits } = setup({ id: 'd', name: 'Mine', kind: 'dense', derived: true, count: 3, pos })
+    await edits.editClouds({
+      mode: 'mask',
+      sourceIds: ['d'],
+      settings: { mask: Uint8Array.of(1, 0, 0), keepSelected: false },
+    })
+    const afterA = clouds.value[0].pos
+    const running = edits.editClouds({
+      mode: 'mask',
+      sourceIds: ['d'],
+      settings: { mask: new Uint8Array(clouds.value[0].count).fill(1), keepSelected: false },
+    })
+    expect(edits.cloudEditsRunning.value).toBe(1)
+    const refused = edits.undoCloudEdit()
+    expect(clouds.value[0].pos).toBe(afterA)
+    expect(labels(edits.cloudHistory.value).undo).toBe('delete the selected points')
+    await running
+    expect(await refused).toBeNull()
+    expect(edits.cloudEditsRunning.value).toBe(0)
+    const afterB = clouds.value[0].pos
+    expect(afterB).not.toBe(afterA)
+    await edits.undoCloudEdit()
+    expect(clouds.value[0].pos).toBe(afterA)
+  })
+
   it('has nothing to undo once the cloud is removed', async () => {
     const { clouds, edits } = setup({
       id: 'd',

@@ -77,11 +77,13 @@ const recon = useReconstructionStore()
     <div v-if="recon.cloudHistory.undo || recon.cloudHistory.redo" class="tb-row">
       <button
         class="tb-textbtn"
-        :disabled="!recon.cloudHistory.undo"
+        :disabled="!recon.cloudHistory.undo || recon.cloudEditsRunning > 0"
         :title="
-          recon.cloudHistory.undo
-            ? t('view3d.select.undoTitle', { what: tx(recon.cloudHistory.undo), key: keyLabel('view3d.undo') })
-            : t('view3d.select.nothingToUndo')
+          recon.cloudEditsRunning > 0
+            ? t('view3d.select.editRunning')
+            : recon.cloudHistory.undo
+              ? t('view3d.select.undoTitle', { what: tx(recon.cloudHistory.undo), key: keyLabel('view3d.undo') })
+              : t('view3d.select.nothingToUndo')
         "
         @click="recon.undoCloudEdit()"
       >
@@ -89,11 +91,13 @@ const recon = useReconstructionStore()
       </button>
       <button
         class="tb-textbtn"
-        :disabled="!recon.cloudHistory.redo"
+        :disabled="!recon.cloudHistory.redo || recon.cloudEditsRunning > 0"
         :title="
-          recon.cloudHistory.redo
-            ? t('view3d.select.redoTitle', { what: tx(recon.cloudHistory.redo), key: keyLabel('view3d.redo') })
-            : t('view3d.select.nothingToRedo')
+          recon.cloudEditsRunning > 0
+            ? t('view3d.select.editRunning')
+            : recon.cloudHistory.redo
+              ? t('view3d.select.redoTitle', { what: tx(recon.cloudHistory.redo), key: keyLabel('view3d.redo') })
+              : t('view3d.select.nothingToRedo')
         "
         @click="recon.redoCloudEdit()"
       >

@@ -134,6 +134,7 @@ export default {
     redoTitle: 'Wiederholen: {what} ({key})',
     nothingToUndo: 'Nichts rückgängig zu machen',
     nothingToRedo: 'Nichts zu wiederholen',
+    editRunning: 'Warten Sie, bis die Bearbeitung fertig ist',
     class: {
       1: 'Nicht klassifiziert',
       2: 'Boden',

@@ -241,7 +241,9 @@ export function usePipeline({
 
   // Invoked by the progress modal's Cancel button.
   function cancelRun() {
-    if (!progressOpen.value) return
+    // The run is done and resetRun() has run: a Cancel in the 100 % hold would leave a
+    // pending cancel that refuses the next job outside a run.
+    if (!progressOpen.value || progressComplete.value) return
     // Past its point of no return (it is applying its result): it finishes, as it says.
     if (runCommitted()) {
       progressLabel.value = msg('progress.tooLate')

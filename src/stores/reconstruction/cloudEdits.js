@@ -159,6 +159,9 @@ export function createCloudEdits({
     history.entries().flatMap((e) => (e.streamed && e.cloud?.lod ? lodFileNames(e.cloud.lod) : []))
   // { undo, redo }: what the next step each way would undo or redo (a message), or null.
   const cloudHistory = ref({ undo: null, redo: null })
+  // Cloud edits in flight. An undo or redo waits for them: an edit writes a result
+  // computed from the cloud as it found it, over whatever an undo put back meanwhile.
+  const cloudEditsRunning = ref(0)
   // A step whose cloud was removed goes. An 'unfork' stays: it is the redo of an undone
   // fork, and the copy it holds is out of the clouds on purpose (the redo puts it back,
   // whether or not its source is still there).
@@ -188,6 +191,7 @@ export function createCloudEdits({
 
   // Undo (or redo, the same swap) one step. → the cloud now shown, or null.
   async function stepCloudHistory(direction) {
+    if (cloudEditsRunning.value > 0) return null
     const entry = direction === 'undo' ? history.takeUndo() : history.takeRedo()
     if (!entry) return null
     const back = direction === 'undo' ? (e) => history.undone(e) : (e) => history.redone(e)
@@ -1103,7 +1107,15 @@ export function createCloudEdits({
     return out
   }
 
-  async function editClouds({ mode, sourceIds = [], settings = {}, name, style = null } = {}, onProgress) {
+  async function editClouds(request, onProgress) {
+    cloudEditsRunning.value++
+    try {
+      return await editCloudsNow(request, onProgress)
+    } finally {
+      cloudEditsRunning.value--
+    }
+  }
+  async function editCloudsNow({ mode, sourceIds = [], settings = {}, name, style = null } = {}, onProgress) {
     // Model edits (Tools ▸ Model ▾): one shared commit path, refineMainSparse.
     // Sparse Model's last step for a model merged from pieces (sparseRun.js).
     if (mode === 'anchor') {
@@ -1555,6 +1567,7 @@ export function createCloudEdits({
     decimatedMesh,
     heldLodFiles,
     cloudHistory,
+    cloudEditsRunning,
     undoCloudEdit,
     redoCloudEdit,
     addDerivedCloud,
