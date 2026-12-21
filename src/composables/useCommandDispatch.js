@@ -42,7 +42,7 @@ export function useCommandDispatch({ tabs, viewers, view, map, tools, exports, r
   const { log } = useLog()
   const projects = useProjectsStore()
 
-  // View ▸ Camera ▸ Save Image: the 3D view as a PNG, at the canvas's pixel size.
+  // View ▸ Present ▸ Save Image: the 3D view as a PNG, at the canvas's pixel size.
   async function saveViewImage() {
     const shot = await viewerRef.value?.snapshot()
     if (!shot) {

@@ -1,5 +1,5 @@
 <script setup>
-// The toolbox of View ▸ Camera ▸ Replay, over the 3D view (Viewer3D.vue): how far the
+// The toolbox of View ▸ Present ▸ Replay, over the 3D view (Viewer3D.vue): how far the
 // replay has got, and Again / close. `rp` is the replay's state and actions
 // (useReplay.js), as one reactive object.
 import FloatingToolbox from './FloatingToolbox.vue'

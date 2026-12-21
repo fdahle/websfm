@@ -16,6 +16,7 @@ import { ribbonPlaces, searchRibbon } from '../../core/help/ribbonSearch.js'
 import {
   TABS,
   CAMERA_GROUP,
+  PRESENT_GROUP,
   SCENE_GROUP,
   MAP_GROUP,
   PICTURE_TAB,
@@ -132,7 +133,8 @@ function withContext(tab) {
     // an image detail tab is open activeView is neither, so no 3D/2D group applies.
     // Display only — the tools these views run are in the Tools tab.
     if (props.activeView === 'map') return { ...tab, groups: [...tab.groups, MAP_GROUP] }
-    if (props.activeView === 'viewer') return { ...tab, groups: [...tab.groups, CAMERA_GROUP, SCENE_GROUP] }
+    if (props.activeView === 'viewer')
+      return { ...tab, groups: [...tab.groups, CAMERA_GROUP, PRESENT_GROUP, SCENE_GROUP] }
   }
   return tab
 }
@@ -269,6 +271,8 @@ function menuRows(cmd) {
             ...row,
             label: words.label(row),
             blurb: words.blurb(row),
+            // A row with a shortcut shows its key (core/help/shortcuts.js).
+            key: row.shortcut ? keyLabel(row.shortcut) : null,
             reason: disabledReason(row),
             active: isToggleRow(row) ? isActive(row) : undefined,
           },

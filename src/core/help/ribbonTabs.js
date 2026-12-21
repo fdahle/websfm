@@ -1383,28 +1383,90 @@ export const CAMERA_GROUP = {
   label: 'Camera',
   dynamic: '3D',
   commands: [
+    // The six standard directions in one menu (the keys of the common ones stay: 7, 3, 1).
     {
-      pair: [
-        { id: 'view-preset-top', guide: '3d-view', label: 'Top', icon: 'view-top', shortcut: 'view3d.top' },
-        { id: 'view-preset-bottom', guide: '3d-view', label: 'Bottom', icon: 'view-bottom' },
-      ],
-    },
-    {
-      pair: [
-        { id: 'view-preset-left', guide: '3d-view', label: 'Left', icon: 'view-left' },
-        { id: 'view-preset-right', guide: '3d-view', label: 'Right', icon: 'view-right', shortcut: 'view3d.right' },
-      ],
-    },
-    {
-      pair: [
-        { id: 'view-preset-front', guide: '3d-view', label: 'Front', icon: 'view-front', shortcut: 'view3d.front' },
-        { id: 'view-preset-back', guide: '3d-view', label: 'Back', icon: 'view-back' },
+      id: 'menu-standard-views',
+      guide: '3d-view',
+      label: 'Standard\nViews',
+      icon: 'view-front',
+      tip: 'Look at the scene straight from above, below or one of its four sides',
+      menu: [
+        {
+          id: 'view-preset-top',
+          guide: '3d-view',
+          label: 'Top',
+          icon: 'view-top',
+          blurb: 'Looking straight down',
+          shortcut: 'view3d.top',
+        },
+        {
+          id: 'view-preset-bottom',
+          guide: '3d-view',
+          label: 'Bottom',
+          icon: 'view-bottom',
+          blurb: 'Looking straight up',
+        },
+        {
+          id: 'view-preset-front',
+          guide: '3d-view',
+          label: 'Front',
+          icon: 'view-front',
+          blurb: 'Level, from the front side',
+          shortcut: 'view3d.front',
+        },
+        {
+          id: 'view-preset-back',
+          guide: '3d-view',
+          label: 'Back',
+          icon: 'view-back',
+          blurb: 'Level, from the back side',
+        },
+        {
+          id: 'view-preset-left',
+          guide: '3d-view',
+          label: 'Left',
+          icon: 'view-left',
+          blurb: 'Level, from the left side',
+        },
+        {
+          id: 'view-preset-right',
+          guide: '3d-view',
+          label: 'Right',
+          icon: 'view-right',
+          blurb: 'Level, from the right side',
+          shortcut: 'view3d.right',
+        },
       ],
     },
     { id: 'reset-view', guide: '3d-view', label: 'Reset\nView', icon: 'view-reset', shortcut: 'view3d.reset' },
-    // Stacked, so the group stays as wide as it was. The camera circles the scene (its
-    // toolbox holds the speed and the recording); the sparse model is built again photo
-    // by photo, in the order it was made.
+    {
+      id: 'view-toggle-ortho',
+      guide: '3d-view',
+      label: 'Ortho-\ngraphic',
+      icon: 'cube',
+      activeKey: 'ortho',
+      tip: 'A parallel view without perspective: heights and distances read the same everywhere in it',
+      shortcut: 'view3d.ortho',
+    },
+    {
+      id: 'view-toggle-views',
+      guide: '3d-view',
+      label: 'Views',
+      icon: 'list',
+      activeKey: 'savedViews',
+      tip: 'Save where the camera stands under a name, and go back to it later',
+    },
+  ],
+}
+
+// Showing the model to others: the camera circling it, the sparse model built again,
+// a picture of the view.
+export const PRESENT_GROUP = {
+  label: 'Present',
+  dynamic: '3D',
+  commands: [
+    // Stacked: the camera circles the scene (its toolbox holds the speed and the
+    // recording); the sparse model is built again photo by photo, in the order it was made.
     {
       pair: [
         {
@@ -1424,23 +1486,6 @@ export const CAMERA_GROUP = {
           tip: 'Build the sparse model again before your eyes, photo by photo, in the order it was made',
         },
       ],
-    },
-    {
-      id: 'view-toggle-ortho',
-      guide: '3d-view',
-      label: 'Ortho-\ngraphic',
-      icon: 'cube',
-      activeKey: 'ortho',
-      tip: 'A parallel view without perspective: heights and distances read the same everywhere in it',
-      shortcut: 'view3d.ortho',
-    },
-    {
-      id: 'view-toggle-views',
-      guide: '3d-view',
-      label: 'Views',
-      icon: 'list',
-      activeKey: 'savedViews',
-      tip: 'Save where the camera stands under a name, and go back to it later',
     },
     {
       id: 'view-save-image',
@@ -1757,6 +1802,7 @@ export function rasterTab(r) {
 // so (Ribbon.vue ▸ disabledReason). Replay is left out: it rebuilds the 3D scene from
 // a model the run may be changing.
 export const RUN_SAFE_IDS = new Set([
+  'menu-standard-views',
   ...['top', 'bottom', 'left', 'right', 'front', 'back'].map((v) => `view-preset-${v}`),
   'reset-view',
   'view-toggle-turntable',
@@ -1816,6 +1862,7 @@ export function allGroups() {
   return [
     ...TABS.flatMap((t) => t.groups),
     CAMERA_GROUP,
+    PRESENT_GROUP,
     SCENE_GROUP,
     MAP_GROUP,
     ...PICTURE_TAB.groups,
@@ -1856,7 +1903,7 @@ export function ribbonEntries() {
   const sources = [
     ...TABS.map((t) => ({
       tab: t.label,
-      groups: t.id === 'view' ? [...t.groups, CAMERA_GROUP, SCENE_GROUP, MAP_GROUP] : t.groups,
+      groups: t.id === 'view' ? [...t.groups, CAMERA_GROUP, PRESENT_GROUP, SCENE_GROUP, MAP_GROUP] : t.groups,
     })),
     { tab: PICTURE_TAB.label, groups: PICTURE_TAB.groups },
     { tab: 'DEM / Orthophoto', groups: rasterTab({ kind: 'dem', imported: false }).groups },

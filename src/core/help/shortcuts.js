@@ -89,7 +89,7 @@ const TABLE = [
     does: 'Show the previous photo in the image list',
   },
 
-  // ── 3D view (Viewer3D.vue): the camera presets of View ▸ Camera, and the orbit centre ──
+  // ── 3D view (Viewer3D.vue): View ▸ Camera ▸ Standard Views, and the orbit centre ──
   { id: 'view3d.top', group: 'view3d', keys: ['7'], does: 'Look from the top' },
   { id: 'view3d.front', group: 'view3d', keys: ['1'], does: 'Look from the front' },
   { id: 'view3d.right', group: 'view3d', keys: ['3'], does: 'Look from the right' },

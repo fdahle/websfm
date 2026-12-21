@@ -1012,7 +1012,7 @@ export const MASK_IMPORT_DEFAULTS = {
   existing: 'replace', // 'replace' the base of the image's mask with the file | 'merge' (union)
 }
 
-// The 3D view's turntable (View ▸ Camera ▸ Turntable; src/guide/3d-view.md). Persisted
+// The 3D view's turntable (View ▸ Present ▸ Turntable; src/guide/3d-view.md). Persisted
 // per browser by useViewerSettings.
 export const TURNTABLE_DEFAULTS = {
   secondsPerTurn: 24, // one full turn; also the length of a recorded video

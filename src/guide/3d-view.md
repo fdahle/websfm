@@ -48,8 +48,8 @@ shows where the block is held loosely. For a mesh, **Show triangles** draws the 
 of its triangles, to see its resolution.
 
 ## Camera and scene
-- **Top**, **Bottom**, **Left**, **Right**, **Front** and **Back** look at the whole
-  scene from that side, level with the scene's up direction (from the cameras, or
+- **Standard Views** looks at the whole scene from **Top**, **Bottom**, **Left**,
+  **Right**, **Front** or **Back**, level with the scene's up direction (from the cameras, or
   from **Tools ▸ Model ▾ ▸ Orient model**). **Reset View** returns to the oblique
   overview. The number keys do the same: **7** top, **1** front, **3** right, **9** the
   opposite side of the last one, **0** the overview.
@@ -59,7 +59,7 @@ of its triangles, to see its resolution.
 - **Views** saves where the camera stands under a name, perspective or orthographic, and
   brings it back with a click. Views stay with the project; one saved on an earlier sparse
   model is shown in italics, as it may show another place now.
-- **Save Image** saves the view as a PNG, as it is on screen.
+- **Present ▸ Save Image** saves the view as a PNG, as it is on screen.
 - **Cameras**, **Grid** and **Legend** show or hide the camera frustums, the ground
   grid and the colour legend. The two steppers set the point size and the size of
   the camera frustums.
@@ -74,7 +74,7 @@ of its triangles, to see its resolution.
   advanced settings** on.
 
 ## Turntable
-**View ▸ Camera ▸ Turntable** turns the camera slowly around the centre of the view,
+**View ▸ Present ▸ Turntable** turns the camera slowly around the centre of the view,
 about the scene's up direction, so the model turns on its own: for showing a result, or
 for checking a dense cloud, where floating points and holes stand out once it moves.
 Drag to steer at any time; the turn carries on from there when you let go. The
@@ -93,7 +93,7 @@ calmer and give a large cloud time to load its detail as it comes into view; 20�
 seconds suits most models. The value is kept in this browser.
 
 ## Replay
-**View ▸ Camera ▸ Replay** builds the sparse model again before your eyes: the photos
+**View ▸ Present ▸ Replay** builds the sparse model again before your eyes: the photos
 join in the order the reconstruction added them, from the first pair on, and each tie
 point appears once two of its photos are in. It takes a few seconds, a little longer for
 a large block, and shows how the model grew: a part that joined late, or a strip that

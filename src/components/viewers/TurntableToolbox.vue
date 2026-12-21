@@ -1,5 +1,5 @@
 <script setup>
-// The toolbox of View ▸ Camera ▸ Turntable, over the 3D view (Viewer3D.vue): its speed,
+// The toolbox of View ▸ Present ▸ Turntable, over the 3D view (Viewer3D.vue): its speed,
 // and one turn recorded as a video. `tt` is the turntable's state and actions
 // (useTurntable.js), as one reactive object.
 import FloatingToolbox from './FloatingToolbox.vue'

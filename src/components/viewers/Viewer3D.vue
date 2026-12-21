@@ -89,7 +89,7 @@ const props = defineProps({
 // apply through the store's non-destructive cloud-edit path. `select-tool` reports
 // the active selection tool (null | 'rect' | 'lasso') so the ribbon's View ▸ Select
 // toggles can show it — the same up-reporting raster measuring uses. `turntable`
-// reports the turntable on or off, for View ▸ Camera ▸ Turntable, and `ortho` the
+// reports the turntable on or off, for View ▸ Present ▸ Turntable, and `ortho` the
 // orthographic view, for View ▸ Camera ▸ Orthographic; `saved-views` the Views toolbox.
 const emit = defineEmits([
   'command',
@@ -350,7 +350,7 @@ const {
   requestRender,
   emit,
 })
-// View ▸ Camera ▸ Replay: the sparse model built again photo by photo (useReplay.js).
+// View ▸ Present ▸ Replay: the sparse model built again photo by photo (useReplay.js).
 const { replayOn, replayShown, replayTotal, startReplay, stepReplay, stopReplay, toggleReplay } = useReplay({
   view,
   layers: () => cloudLayers,
@@ -1173,7 +1173,7 @@ function onDoubleClick(e) {
   glideTo({ position: camera.position.toArray(), target: [...hit.pos], up: camera.up.toArray() }, { turnOnly: true })
 }
 
-// Save Image (View ▸ Camera): a frame drawn now, as the PNG the canvas holds, at the
+// Save Image (View ▸ Present): a frame drawn now, as the PNG the canvas holds, at the
 // canvas's own pixel size. → { blob, width, height } or null.
 function snapshot() {
   if (!renderer || !container.value?.offsetParent) return Promise.resolve(null)
@@ -1719,11 +1719,11 @@ onBeforeUnmount(() => {
     <!-- 3D measuring (Tools ▸ Measure ▸ Measure in 3D). -->
     <Measure3dToolbox v-if="measureTool" :m="measureBox" @command="(...a) => emit('command', ...a)" />
 
-    <!-- The turntable (View ▸ Camera ▸ Turntable): its speed, and one turn recorded as
+    <!-- The turntable (View ▸ Present ▸ Turntable): its speed, and one turn recorded as
          a video. -->
     <TurntableToolbox v-if="turntableOn" :tt="turntableBox" />
 
-    <!-- The replay (View ▸ Camera ▸ Replay): the model built again photo by photo. -->
+    <!-- The replay (View ▸ Present ▸ Replay): the model built again photo by photo. -->
     <ReplayToolbox v-if="replayOn" :rp="replayBox" />
     <TieRaysToolbox v-if="rays" :tr="raysBox" />
 

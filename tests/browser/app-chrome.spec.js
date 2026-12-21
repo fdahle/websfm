@@ -16,21 +16,31 @@ async function createProject(page) {
 
 // A tab wider than the window scrolls, and its scroll bar makes the ribbon taller than
 // on the other tabs: the workspace below jumps on every switch to it and back.
-test('every ribbon tab fits a 1,280 px window and is as tall as the others', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 })
-  await createProject(page)
-  const heights = new Set()
-  for (const name of ['View', 'Import', 'Reconstruct', 'Tools', 'Evaluate', 'Export', 'Other']) {
-    await page.getByRole('tab', { name, exact: true }).click()
-    const { over, height } = await page.evaluate(() => {
-      const body = document.querySelector('.ribbon-body')
-      return { over: body.scrollWidth - body.clientWidth, height: document.querySelector('.ribbon').offsetHeight }
-    })
-    expect(over, `${name} is wider than the window`).toBeLessThanOrEqual(0)
-    heights.add(height)
-  }
-  expect([...heights]).toHaveLength(1)
-})
+for (const lang of ['en', 'de'])
+  test(`every ribbon tab fits a 1,280 px window and is as tall as the others (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.addInitScript((l) => localStorage.setItem('uiLanguage', l), lang)
+    await page.addInitScript(() => localStorage.setItem('consoleOpen', 'false'))
+    await page.goto('/')
+    const create = { en: 'Create project', de: 'Projekt erstellen' }[lang]
+    await page.getByRole('button', { name: create, exact: true }).click()
+    await expect(page.locator('.loading-overlay')).toHaveCount(0)
+    await expect(page.locator('.viewer')).toBeVisible()
+    const heights = new Set()
+    const tabs = page.locator('.ribbon [role=tab]')
+    const count = await tabs.count()
+    expect(count).toBeGreaterThan(5)
+    for (let i = 0; i < count; i++) {
+      await tabs.nth(i).click()
+      const { over, height } = await page.evaluate(() => {
+        const body = document.querySelector('.ribbon-body')
+        return { over: body.scrollWidth - body.clientWidth, height: document.querySelector('.ribbon').offsetHeight }
+      })
+      expect(over, `${await tabs.nth(i).innerText()} is wider than the window`).toBeLessThanOrEqual(0)
+      heights.add(height)
+    }
+    expect([...heights]).toHaveLength(1)
+  })
 
 test('Settings hides the bug-report button, and it stays hidden after a reload', async ({ page }) => {
   const errors = []

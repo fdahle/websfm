@@ -1,4 +1,4 @@
-// The turntable in the 3D view (Viewer3D.vue; View ▸ Camera ▸ Turntable): the camera
+// The turntable in the 3D view (Viewer3D.vue; View ▸ Present ▸ Turntable): the camera
 // circles the orbit centre about the scene's up axis, so the model turns
 // counter-clockwise seen from above. "Record one turn" saves exactly one turn of the
 // view as a video (core/products/turntable.js). `view` reads the renderer state live.

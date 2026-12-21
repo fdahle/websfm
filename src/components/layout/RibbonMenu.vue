@@ -10,7 +10,7 @@ import Icon from '../Icon.vue'
 
 // A ribbon dropdown (PowerPoint's "Shapes ▾"): one button per object family, a
 // menu of that family's tools. Rows are pre-resolved by Ribbon.vue so the gating
-// stays in one place: { id, label, icon, blurb, reason, active? } or { section }.
+// stays in one place: { id, label, icon, blurb, key?, reason, active? } or { section }.
 // `active` (boolean) is present on a row that is a mode (a selection or measuring
 // tool) or an option (a map measure target); the button lights up while one of
 // its tools runs.
@@ -173,6 +173,7 @@ onBeforeUnmount(() => close())
             <span class="rm-label">{{ row.label }}</span>
             <span class="rm-blurb">{{ row.reason || row.blurb }}</span>
           </span>
+          <kbd v-if="row.key" class="rm-key">{{ row.key }}</kbd>
         </button>
       </template>
     </div>
@@ -299,6 +300,13 @@ onBeforeUnmount(() => close())
   font-size: 12px;
 }
 .rm-blurb {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.rm-key {
+  margin-left: auto;
+  align-self: center;
+  font-family: inherit;
   font-size: 11px;
   color: var(--text-dim);
 }

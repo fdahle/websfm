@@ -1,4 +1,4 @@
-// The replay of a sparse model in the 3D view (View ▸ Camera ▸ Replay; Viewer3D.vue):
+// The replay of a sparse model in the 3D view (View ▸ Present ▸ Replay; Viewer3D.vue):
 // its photos join one after another in the order the reconstruction added them, each
 // tie point appearing once two of its photos are in (core/products/replay.js). The
 // model's own layer is hidden meanwhile and drawn again by a copy whose points are in

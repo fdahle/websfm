@@ -7,6 +7,7 @@ import {
   TABS,
   SCENE_GROUP,
   CAMERA_GROUP,
+  PRESENT_GROUP,
   MAP_GROUP,
   PICTURE_TAB,
   rasterTab,
@@ -209,6 +210,7 @@ describe('one home per tool', () => {
     const elsewhere = leafCommands([
       ...TABS.filter((t) => t.id !== 'tools').flatMap((t) => t.groups),
       CAMERA_GROUP,
+      PRESENT_GROUP,
       SCENE_GROUP,
       MAP_GROUP,
       ...PICTURE_TAB.groups,
@@ -224,6 +226,7 @@ describe('one home per tool', () => {
     const all = leafCommands([
       ...TABS.flatMap((t) => t.groups),
       CAMERA_GROUP,
+      PRESENT_GROUP,
       SCENE_GROUP,
       MAP_GROUP,
       ...PICTURE_TAB.groups,
@@ -309,7 +312,7 @@ describe('View tab toggles', () => {
     ),
   )
   it('answers every 3D and map toggle from the view state', () => {
-    const keys = leafCommands([CAMERA_GROUP, SCENE_GROUP, MAP_GROUP])
+    const keys = leafCommands([CAMERA_GROUP, PRESENT_GROUP, SCENE_GROUP, MAP_GROUP])
       .map((c) => c.activeKey)
       .filter(Boolean)
     expect(keys.filter((k) => !viewKeys.has(k))).toEqual([])

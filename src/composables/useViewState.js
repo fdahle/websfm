@@ -41,7 +41,7 @@ export function useViewState({ mapMode, mapFrame }) {
   // Measure in 3D's tool, reported up the same way: null | 'distance' | 'polyline' | 'area'.
   const measureTool3d = ref(null)
   const turntable3d = ref(false)
-  // The replay (View ▸ Camera ▸ Replay), playing or not.
+  // The replay (View ▸ Present ▸ Replay), playing or not.
   const replay3d = ref(false)
   // The 3D view's orthographic camera (View ▸ Camera ▸ Orthographic), reported up too.
   const ortho3d = ref(false)
