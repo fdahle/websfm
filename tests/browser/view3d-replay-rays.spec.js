@@ -125,9 +125,14 @@ test('Camera Colour colours the frustums by reprojection error, with its legend'
   await openFixture(page)
   const lineColours = () =>
     page.locator('.viewer').evaluate((el) => {
+      // One line object for every camera, a colour per vertex (16 vertices a camera).
       const out = new Set()
-      for (const obj of el.__vueParentComponent.setupState.frustumGroup.children)
-        for (const c of obj.children) if (c.isLineSegments) out.add(c.material.color.getHex())
+      for (const c of el.__vueParentComponent.setupState.frustumGroup.children)
+        if (c.isLineSegments) {
+          const a = c.geometry.attributes.color
+          const Colour = c.material.color.constructor
+          for (let v = 0; v < a.count; v += 16) out.add(new Colour().fromArray(a.array, v * 3).getHex())
+        }
       return [...out]
     })
   expect(await lineColours()).toEqual([0xff8844])
