@@ -101,3 +101,33 @@ export function stacItem(o) {
     assets: { data: asset },
   }
 }
+
+/**
+ * What a DEM or orthophoto export writes, as its STAC Item must describe it (the rules
+ * of composables/exports/rasters.js): the grid, whether it was regridded, the nodata
+ * value and the heights' datum.
+ * @param {'dem'|'ortho'} kind
+ * @param {object} d  the product record ({ cog, width, height, gsd, fullWidth?, … })
+ * @param {object} s  the export's settings ({ format, outputCrs, cellSize, snapGrid,
+ *   heightDatum, nodata })
+ * @param {{ aligned: boolean }} o  whether the product's corner lies on whole cells
+ *   (core/products/warp.js gridAligned), which decides if Snap regrids
+ * @returns {{ regridded: boolean, width: number, height: number, gsd: number,
+ *   nodata: number|string|null, verticalDatum: string|null }}
+ */
+export function exportedRaster(kind, d, s, { aligned }) {
+  const tiff = s.format === 'cog' || s.format === 'geotiff'
+  const regridded = !!s.outputCrs || s.cellSize > 0 || (kind === 'dem' && !!s.heightDatum) || (!!s.snapGrid && !aligned)
+  // A stored COG (every orthophoto, a DEM past one plane) goes out as the full grid, and
+  // a DEM's ASCII grid is written from it too; other formats are its overview.
+  const full = !!d.cog && (tiff || (kind === 'dem' && s.format === 'asc'))
+  return {
+    regridded,
+    width: full ? (d.fullWidth ?? d.width) : d.width,
+    height: full ? (d.fullHeight ?? d.height) : d.height,
+    gsd: full ? (d.fullGsd ?? d.gsd) : d.gsd,
+    // A TIFF written from the stored COG or regridded marks nodata as NaN.
+    nodata: kind !== 'dem' ? null : tiff && (regridded || d.cog) ? 'nan' : (s.nodata ?? null),
+    verticalDatum: (kind === 'dem' && s.heightDatum) || d.verticalDatum || null,
+  }
+}

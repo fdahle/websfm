@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { stacItem, rasterAssetFile, STAC_VERSION } from './stacItem.js'
+import { exportedRaster, stacItem, rasterAssetFile, STAC_VERSION } from './stacItem.js'
 
 const corners = [
   [8.5, 47.4],
@@ -56,5 +56,45 @@ describe('stacItem', () => {
     expect(rasterAssetFile('ortho', 'jpeg')).toEqual({ ext: 'jpg', type: 'image/jpeg' })
     expect(rasterAssetFile('dem', 'asc').ext).toBe('asc')
     expect(rasterAssetFile('ortho', 'mbtiles')).toBeNull()
+  })
+})
+
+describe('exportedRaster', () => {
+  const ortho = { cog: new Blob(), width: 3000, height: 2000, gsd: 0.05, originX: 0, originY: 0 }
+  const dem = { width: 600, height: 400, gsd: 0.5, verticalDatum: 'ellipsoid' }
+  const bigDem = { ...dem, cog: new Blob(), fullWidth: 6000, fullHeight: 4000, fullGsd: 0.05 }
+  const tif = { format: 'geotiff', nodata: -9999 }
+
+  it("takes an orthophoto's own size: it is its stored COG, with no full-grid fields", () => {
+    // fullWidth undefined used to give a footprint of NaN corners.
+    expect(exportedRaster('ortho', ortho, tif, { aligned: true })).toMatchObject({
+      width: 3000,
+      height: 2000,
+      gsd: 0.05,
+      regridded: false,
+      nodata: null,
+    })
+  })
+
+  it('describes a DEM past one plane by its full grid, in GeoTIFF and in the ASCII grid', () => {
+    expect(exportedRaster('dem', bigDem, tif, { aligned: true })).toMatchObject({ width: 6000, nodata: 'nan' })
+    expect(exportedRaster('dem', bigDem, { format: 'asc', nodata: -9999 }, { aligned: true })).toMatchObject({
+      width: 6000,
+      gsd: 0.05,
+      nodata: -9999,
+    })
+    expect(exportedRaster('dem', bigDem, { format: 'png' }, { aligned: true }).width).toBe(600)
+  })
+
+  it('names the datum the heights were shifted to, and a regrid by Snap alone', () => {
+    const shifted = exportedRaster('dem', dem, { ...tif, heightDatum: 'EGM2008' }, { aligned: true })
+    expect(shifted).toMatchObject({ verticalDatum: 'EGM2008', regridded: true, nodata: 'nan' })
+    expect(exportedRaster('dem', dem, tif, { aligned: true })).toMatchObject({
+      verticalDatum: 'ellipsoid',
+      regridded: false,
+      nodata: -9999,
+    })
+    expect(exportedRaster('dem', dem, { ...tif, snapGrid: true }, { aligned: false }).regridded).toBe(true)
+    expect(exportedRaster('dem', dem, { ...tif, snapGrid: true }, { aligned: true }).regridded).toBe(false)
   })
 })

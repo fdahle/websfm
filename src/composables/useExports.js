@@ -35,7 +35,8 @@ import { annotationPage, georeferenceAnnotation, iiifImageUri, resolveIiifImages
 import { PHOTO_GRID_TUNING, EXPORT_TUNING } from '../core/tuning.js'
 import { msg } from '../core/i18n/msg.js'
 import { txError } from './useI18n.js'
-import { stacItem, rasterAssetFile } from '../core/products/stacItem.js'
+import { stacItem, rasterAssetFile, exportedRaster } from '../core/products/stacItem.js'
+import { gridAligned } from '../core/products/warp.js'
 import { defaultExportName } from '../core/exportNames.js'
 import { captureSeconds } from '../core/sfm/rollingShutter.js'
 import { APP_VERSION } from '../utils/appBuild.js'
@@ -459,11 +460,16 @@ export function useExports({
       settings.fileName,
       defaultExportName(kind, { format: settings.format, base: projectBase(), crs: reproject ? crs : null }),
     )
-    // The product's corners, in its own CRS, to longitude and latitude.
-    const full = d.cog && (settings.format === 'cog' || settings.format === 'geotiff')
-    const w = full ? d.fullWidth : d.width,
-      h = full ? d.fullHeight : d.height,
-      gsd = full ? (d.fullGsd ?? d.gsd) : d.gsd
+    // The grid the file holds, as the export writes it (core/products/stacItem.js).
+    const aligned = gridAligned({
+      originX: d.originX,
+      originY: d.originY,
+      gsd: kind === 'dem' && d.cog ? (d.fullGsd ?? d.gsd) : d.gsd,
+    })
+    const out = exportedRaster(kind, d, settings, { aligned })
+    const w = out.width,
+      h = out.height,
+      gsd = out.gsd
     await ensureProjection(d.crs)
     const toLonLat = (x, y) => transform([x, y], d.crs, 'EPSG:4326')
     const x0 = d.originX,
@@ -471,7 +477,7 @@ export function useExports({
       x1 = x0 + w * gsd,
       y1 = y0 - h * gsd
     const corners = [toLonLat(x0, y0), toLonLat(x1, y0), toLonLat(x1, y1), toLonLat(x0, y1)]
-    const resampled = reproject || settings.cellSize != null
+    const resampled = out.regridded
     const times = imagesStore.images.map((img) => captureSeconds(img.meta)).filter(Number.isFinite)
     const item = stacItem({
       id: name,
@@ -488,11 +494,11 @@ export function useExports({
       band:
         kind === 'dem'
           ? {
-              nodata: settings.nodata ?? null,
+              nodata: out.nodata,
               unit: isGeographic(crs) ? 'm' : linearCrsUnit(crs).replace('CRS units', ''),
             }
           : null,
-      verticalDatum: d.verticalDatum ?? null,
+      verticalDatum: out.verticalDatum,
       description: d.note ?? null,
     })
     downloadBlob(`${name}.stac.json`, JSON.stringify(item, null, 2), 'application/geo+json')
