@@ -120,6 +120,36 @@ describe('checkProject', () => {
     expect(kinds(checkProject({ ...p, journals: ['depth'] }))).toEqual(['depthIncomplete'])
   })
 
+  it('offers nothing for removal that an unreadable document may name', () => {
+    // Every photo, model part and depth plane would be "left over" if the documents
+    // that name them read as empty: a sync client holding project.json must not cost
+    // the user their photos.
+    const p = project()
+    p.files.push({ path: `keypoints/${GONE}.bin`, bytes: 10, modified: OLD })
+    const r = checkProject({
+      ...p,
+      docs: { ...p.docs, 'reconstruction/reconstruction.json': null },
+      imageUuids: [],
+      depthIndex: null,
+      unreadable: ['project.json', 'depthmaps/index.json'],
+    })
+    expect(kinds(r)).toEqual(['unreadable'])
+    expect(r.findings[0]).toMatchObject({ level: 'error', fix: null })
+    expect(r.findings[0].paths).toEqual(['project.json', 'depthmaps/index.json', 'reconstruction/reconstruction.json'])
+    expect(renderAll([r.findings[0].message])[0]).toMatch(
+      /^3 documents, project\.json among them, are there but could not be read/,
+    )
+    // Read again, the same folder offers the left-over keypoints of the photo gone.
+    expect(kinds(checkProject(p))).toEqual(['orphanPhotoFiles'])
+  })
+
+  it('keeps depth planes while an earlier version’s run journal (runs/) is there', () => {
+    const p = project()
+    p.files.push({ path: `depthmaps/${B}.depth.bin`, bytes: 40, modified: OLD })
+    expect(kinds(checkProject(p))).toEqual(['orphanDepth'])
+    expect(kinds(checkProject({ ...p, journals: ['depth'] }))).toEqual([])
+  })
+
   it('leaves the index without the maps a repair drops', () => {
     const index = { version: 1, mapsKey: 'k', maps: [{ uuid: A }, { uuid: B }] }
     expect(depthIndexWithout(index, [A])).toEqual({ version: 1, mapsKey: 'k', maps: [{ uuid: B }] })

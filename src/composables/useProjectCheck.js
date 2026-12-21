@@ -33,15 +33,23 @@ export async function runProjectCheck(projectId) {
       files.push({ path: relPath, bytes: file.size, modified: file.lastModified })
     const docs = {}
     for (const f of files) if (BINARY_DOC.test(f.path)) docs[f.path] = await readJsonFile(projectId, f.path)
-    const project = await opfs.readProject(projectId)
+    const present = new Set(files.map((f) => f.path))
+    const project = await opfs.readProject(projectId).catch(() => null)
     const depthIndex = await opfs.loadDepthIndex(projectId).catch(() => null)
-    const journals = files.map((f) => /^internal\/runs\/([^/]+)\.json$/.exec(f.path)?.[1]).filter(Boolean)
+    // There but not read: what they list is unknown, so nothing they name is removed.
+    const unreadable = [
+      ...(present.has('project.json') && !project ? ['project.json'] : []),
+      ...(present.has('depthmaps/index.json') && !depthIndex ? ['depthmaps/index.json'] : []),
+    ]
+    // A run journal: internal/runs/, or runs/ where an earlier version kept it.
+    const journals = files.map((f) => /^(?:internal\/)?runs\/([^/]+)\.json$/.exec(f.path)?.[1]).filter(Boolean)
     const result = checkProject({
       files,
       docs,
       imageUuids: (project?.images ?? []).map((im) => im.uuid).filter(Boolean),
       depthIndex,
       journals,
+      unreadable,
       now: Date.now(),
     })
     const count = (level) => result.findings.filter((f) => f.level === level).length

@@ -18,6 +18,8 @@ export default {
   found: {
     missingPart:
       '{name, select, none {{doc}} other {„{name}“}}: {n, plural, one {Ein gespeicherter Teil fehlt} other {# gespeicherte Teile fehlen}} oder {n, plural, one {ist} other {sind}} abgeschnitten, daher lassen sich die Daten nicht lesen. {redo}',
+    unreadable:
+      '{n, plural, one {{doc} ist vorhanden, ließ sich aber nicht lesen} other {# Dokumente, darunter {doc}, sind vorhanden, ließen sich aber nicht lesen}}; daher wird nichts, was davon abhängt, zum Entfernen angeboten. Wenn ein Sync-Programm (OneDrive, Dropbox) den Projektordner gerade hält, warten Sie und prüfen Sie erneut.',
     missingPhotos:
       '{n, plural, one {Die Originaldatei von # Foto fehlt} other {Die Originaldateien von # Fotos fehlen}} im Projekt. Entfernen Sie {n, plural, one {das Foto} other {sie}} und importieren Sie {n, plural, one {es} other {sie}} erneut.',
     depthIncomplete:

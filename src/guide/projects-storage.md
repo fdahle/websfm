@@ -66,7 +66,8 @@ project says it holds. It lists parts that are missing or cut short, with the st
 makes them again, and files left behind that nothing uses: those of removed photos,
 replaced results or a run that did not finish. **Repair** removes the left-over files and
 leaves incomplete depth maps out, so Depth Maps makes them again; nothing changes until
-you choose it. Files changed in the last few minutes are left alone. Run it when a
+you choose it. Files changed in the last few minutes are left alone, and so is everything
+a document that cannot be read may name. Run it when a
 project fails to open a result, or to win back space.
 
 ## Earlier versions

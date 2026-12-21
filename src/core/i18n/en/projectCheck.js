@@ -16,6 +16,8 @@ export default {
   frees: 'frees {size}',
   level: { error: 'Missing', warn: 'Incomplete', info: 'Left over' },
   found: {
+    unreadable:
+      '{n, plural, one {{doc} is there but could not be read} other {# documents, {doc} among them, are there but could not be read}}, so nothing that depends on {n, plural, one {it} other {them}} is offered for removal. If a sync program (OneDrive, Dropbox) holds the project folder, wait for it and check again.',
     missingPart:
       '{name, select, none {{doc}} other {“{name}”}}: {n, plural, one {a saved part is} other {# saved parts are}} missing or cut short, so its data cannot be read. {redo}',
     missingPhotos:

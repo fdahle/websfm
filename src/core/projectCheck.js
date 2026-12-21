@@ -39,11 +39,14 @@ const join = (dir, name) => (dir ? `${dir}/${name}` : name)
  *   (their parsed JSON, `binaryFiles` among it)
  * @param {string[]} input.imageUuids  the photos project.json lists
  * @param {object|null} input.depthIndex  depthmaps/index.json, or null
- * @param {string[]} [input.journals]  the stages with a run journal (internal/runs/)
+ * @param {string[]} [input.journals]  the stages with a run journal (internal/runs/ or runs/)
+ * @param {string[]} [input.unreadable]  documents that are there but could not be read now
+ *   (project.json, depthmaps/index.json; a `docs` entry that is null counts too): what
+ *   they would name is unknown, so nothing that depends on them is offered for removal
  * @param {number} input.now  the time of the listing (ms)
  * @returns {{ findings: object[], files: number, bytes: number }}
  */
-export function checkProject({ files, docs, imageUuids, depthIndex, journals = [], now }) {
+export function checkProject({ files, docs, imageUuids, depthIndex, journals = [], unreadable = [], now }) {
   const byPath = new Map(files.map((f) => [f.path, f]))
   const old = (f) => !(Number.isFinite(f.modified) && now - f.modified < ORPHAN_MIN_AGE_MS)
   const findings = []
@@ -59,6 +62,19 @@ export function checkProject({ files, docs, imageUuids, depthIndex, journals = [
         message: msg(`projectCheck.found.${kind}`, { n: list.length, ...params }),
       })
   }
+
+  // A document there but unreadable (a sync client holding it, a broken write) names
+  // nothing: what depends on it is not left over, it is unknown.
+  const unread = new Set([...unreadable, ...Object.keys(docs).filter((p) => docs[p] == null)])
+  if (unread.size)
+    findings.push({
+      kind: 'unreadable',
+      level: 'error',
+      fix: null,
+      paths: [...unread],
+      bytes: 0,
+      message: msg('projectCheck.found.unreadable', { n: unread.size, doc: [...unread][0] }),
+    })
 
   // ── Documents and their binary parts ──
   const named = new Set()
@@ -88,16 +104,19 @@ export function checkProject({ files, docs, imageUuids, depthIndex, journals = [
         }),
       })
   }
-  // A generation file (`<doc>.json.<generation>.<key>.bin`) no document names.
-  orphan(
-    'orphanParts',
-    files.filter((f) => /\.json\.[^/]+\.bin$/.test(nameOf(f.path)) && !named.has(f.path) && old(f)),
-  )
+  // A generation file (`<doc>.json.<generation>.<key>.bin`) no document names, unless a
+  // document could not be read (it may name it).
+  if (![...unread].some((p) => p in docs))
+    orphan(
+      'orphanParts',
+      files.filter((f) => /\.json\.[^/]+\.bin$/.test(nameOf(f.path)) && !named.has(f.path) && old(f)),
+    )
 
   // ── Photos ──
   const photos = new Set(imageUuids)
   const originals = new Set(files.filter((f) => dirOf(f.path) === 'images').map((f) => nameOf(f.path)))
-  const lost = imageUuids.filter((u) => !originals.has(u))
+  const projectRead = !unread.has('project.json')
+  const lost = projectRead ? imageUuids.filter((u) => !originals.has(u)) : []
   if (lost.length)
     findings.push({
       kind: 'missingPhotos',
@@ -110,6 +129,7 @@ export function checkProject({ files, docs, imageUuids, depthIndex, journals = [
   orphan(
     'orphanPhotoFiles',
     files.filter((f) => {
+      if (!projectRead) return false
       const dir = dirOf(f.path),
         m = UUID.exec(nameOf(f.path))
       return PER_PHOTO_DIRS.includes(dir) && m && !photos.has(m[1]) && old(f)
@@ -117,6 +137,7 @@ export function checkProject({ files, docs, imageUuids, depthIndex, journals = [
   )
 
   // ── Depth maps ──
+  const indexRead = !unread.has('depthmaps/index.json')
   const mapped = new Map((depthIndex?.maps ?? []).filter((m) => m?.uuid).map((m) => [m.uuid, m]))
   const depthFiles = files.filter((f) => dirOf(f.path) === 'depthmaps' && UUID.test(nameOf(f.path)))
   const has = new Set(depthFiles.map((f) => nameOf(f.path)))
@@ -134,7 +155,7 @@ export function checkProject({ files, docs, imageUuids, depthIndex, journals = [
       message: msg('projectCheck.found.depthIncomplete', { n: incomplete.length }),
     })
   // While a depth run's journal is there, its planes and staged planes are its own.
-  if (!journals.includes('depth')) {
+  if (indexRead && !journals.includes('depth')) {
     orphan(
       'orphanDepth',
       depthFiles.filter((f) => {
