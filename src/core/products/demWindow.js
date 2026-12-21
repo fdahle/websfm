@@ -1,12 +1,14 @@
 // Windows of a block-built DEM's COG (SAT-3) as plain height grids — pure.
 //
 // A DEM past one plane keeps its full grid only in its COG; its level k is exactly
-// 2^k cells of level 0 on a side (createCogBuilder halves with floor), same origin,
+// 2^k cells of level 0 on a side (createCogBuilder halves, rounding up), same origin,
 // GSD fullGsd · 2^k. A tool that needs heights asks for a world rectangle (or the
 // whole DEM) and a cell budget, and gets the FINEST level whose window fits, as the
 // same { width, height, gsd, originX, originY } grid every plane reader takes — so
 // profile, volume, contours, terrain, clip and the ortho surface run unchanged on a
 // window, and only the cell budget decides how fine.
+
+import { overviewSize } from './geotiff.js'
 
 // dem: { originX, originY, fullGsd } (the record); levels: [{ width, height }] of the
 // COG, level 0 first; rect: { minX, minY, maxX, maxY } in the DEM's frame, or null
@@ -48,13 +50,15 @@ export function planDemWindow(dem, levels, rect, maxCells) {
 }
 
 // The levels a COG of fullWidth × fullHeight has, as createCogBuilder makes them
-// (planCogFromTiles: halve with floor until one tile covers the level).
+// (planCogFromTiles: halve, rounding up, until one tile covers the level). A DEM written
+// before the overviews rounded up has smaller levels: a reader of the file takes the
+// sizes it holds (workers/ops/productsShared.js readDemGrid).
 export function demCogLevels(fullWidth, fullHeight, tileSize = 512) {
   const levels = [{ width: fullWidth, height: fullHeight }]
   for (;;) {
     const l = levels[levels.length - 1]
     if ((l.width <= tileSize && l.height <= tileSize) || (l.width <= 1 && l.height <= 1)) return levels
-    levels.push({ width: Math.max(1, l.width >> 1), height: Math.max(1, l.height >> 1) })
+    levels.push({ width: overviewSize(l.width), height: overviewSize(l.height) })
   }
 }
 

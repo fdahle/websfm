@@ -98,6 +98,21 @@ describe('writeGeoTiff', () => {
     expect(geoKeysForEpsg(32632, false, { datum: 'unknown', unit: 'm' })).toHaveLength(3)
   })
 
+  it('names ellipsoidal heights by the 3D geographic CRS of the horizontal datum', () => {
+    const vcs = (code, geographic = false) =>
+      geoKeysForEpsg(code, geographic, { datum: 'ellipsoidal', unit: 'm' }).find(([k]) => k === 4096)?.[3] ?? null
+    // EPSG: WGS 84 3D is 4979, ETRS89 3D 4937, GDA2020 3D 7843.
+    expect(vcs(4326, true)).toBe(4979)
+    expect(vcs(32632)).toBe(4979)
+    expect(vcs(32733)).toBe(4979)
+    expect(vcs(25832)).toBe(4937) // ETRS89 / UTM 32N: not WGS 84's heights
+    expect(vcs(3035)).toBe(4937)
+    expect(vcs(7855)).toBe(7843) // GDA2020 / MGA 55
+    // A datum not known here: no vertical key, rather than another datum's.
+    expect(vcs(2056)).toBe(null)
+    expect(geoKeysForEpsg(2056, false, { datum: 'ellipsoidal', unit: 'm' })).toHaveLength(3)
+  })
+
   it('writes an RGBA raster with 4 samples + alpha extra-sample', () => {
     const rgba = new Uint8Array([10, 20, 30, 255, 40, 50, 60, 128]) // 2×1
     const tif = writeGeoTiff({

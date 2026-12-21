@@ -347,8 +347,13 @@ function alphaSample(extraSamples, spp) {
   return k < 0 ? -1 : spp - extraSamples.length + k
 }
 
+// Half the size rounded up, as GDAL sizes an overview: an odd last column or row is kept
+// (averaged alone) rather than dropped. planCogFromTiles and the import's COG
+// conversion (workers/ops/io.js) size the levels alike.
+export const overviewSize = (n) => Math.max(1, Math.ceil(n / 2))
+
 function downsampleHalf(src, w, h, spp, nodata, float, alpha = -1) {
-  return downsampleTo(src, w, h, Math.max(1, w >> 1), Math.max(1, h >> 1), spp, nodata, float, alpha)
+  return downsampleTo(src, w, h, overviewSize(w), overviewSize(h), spp, nodata, float, alpha)
 }
 
 // downsampleHalf into explicit output dims. A window of a level halves into the
@@ -759,7 +764,7 @@ export function planCogFromTiles({ width, height, tileSize = 256, maxOverviews =
     const last = levels[levels.length - 1]
     if (last.width <= tileSize && last.height <= tileSize) break
     if (last.width <= 1 && last.height <= 1) break
-    levels.push({ width: Math.max(1, last.width >> 1), height: Math.max(1, last.height >> 1) })
+    levels.push({ width: overviewSize(last.width), height: overviewSize(last.height) })
   }
   const across = levels.map((l) => Math.ceil(l.width / tileSize))
   const tileCounts = levels.map((l, li) => across[li] * Math.ceil(l.height / tileSize))
@@ -926,7 +931,32 @@ export function crsTagInfo(source) {
 
 // VerticalCSTypeGeoKey for a height datum of core/verticalDatum.js (the codes the
 // import reads back, workers/ops/io.js readVerticalDatum); null for one without a code.
-const VERTICAL_CS = { 'ellipsoidal': 4979, 'geoid:EGM96': 5773, 'geoid:EGM2008': 3855 }
+// Ellipsoidal heights have no vertical CRS: GeoTIFF names the 3D geographic CRS of the
+// horizontal CRS's datum instead (as GDAL writes it), so it depends on `code` below.
+const VERTICAL_CS = { 'geoid:EGM96': 5773, 'geoid:EGM2008': 3855 }
+// The 3D geographic CRS of a horizontal EPSG code's datum, for the datums whose codes
+// are known here (WGS 84, ETRS89, GDA2020); null for any other, which then writes no
+// vertical key rather than another datum's.
+const GEOGRAPHIC_3D = [
+  // WGS 84: geographic, UTM north and south, UPS, Pseudo-Mercator, World Mercator,
+  // the polar stereographics.
+  [
+    4979,
+    (c) =>
+      c === 4326 ||
+      (c >= 32601 && c <= 32661) ||
+      (c >= 32701 && c <= 32761) ||
+      [3857, 3395, 3031, 3413, 3995].includes(c),
+  ],
+  // ETRS89: geographic, UTM 28N–38N, LCC and LAEA Europe.
+  [4937, (c) => c === 4258 || (c >= 25828 && c <= 25838) || c === 3034 || c === 3035],
+  // GDA2020: geographic, MGA zones 46–59.
+  [7843, (c) => c === 7844 || (c >= 7846 && c <= 7859)],
+]
+export const ELLIPSOIDAL_VERTICAL_CODES = [...GEOGRAPHIC_3D.map(([g]) => g), 5030, 7030]
+export function geographic3dOf(code) {
+  return GEOGRAPHIC_3D.find(([, has]) => has(code))?.[0] ?? null
+}
 // VerticalUnitsGeoKey: EPSG linear units by the frame's unit.
 const VERTICAL_UNITS = { 'm': 9001, 'ft': 9002, 'US-ft': 9003 }
 
@@ -942,7 +972,7 @@ export function geoKeysForEpsg(code, geographic, vertical = null) {
       [1024, 0, 1, 32767],
       [1025, 0, 1, 1],
     ]
-  const vcs = VERTICAL_CS[vertical?.datum] ?? null
+  const vcs = (vertical?.datum === 'ellipsoidal' ? geographic3dOf(code) : VERTICAL_CS[vertical?.datum]) ?? null
   const vunit = VERTICAL_UNITS[vertical?.unit ?? (vcs ? 'm' : '')] ?? null
   const v = [...(vcs ? [[4096, 0, 1, vcs]] : []), ...(vcs && vunit ? [[4099, 0, 1, vunit]] : [])]
   return geographic

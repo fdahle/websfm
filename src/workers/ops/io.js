@@ -1,4 +1,10 @@
-import { assembleCog, geoKeysForEpsg, writeCogDeflate } from '../../core/products/geotiff.js'
+import {
+  assembleCog,
+  geoKeysForEpsg,
+  writeCogDeflate,
+  ELLIPSOIDAL_VERTICAL_CODES,
+  overviewSize,
+} from '../../core/products/geotiff.js'
 import { attributeBuffers } from '../../core/io/cloudAttributes.js'
 import { GeoTIFF, fromArrayBuffer, fromBlob, fromUrl } from 'geotiff'
 import { stretchBands } from '../../core/sentinel2.js'
@@ -578,7 +584,7 @@ export function makeIoOps({ lazCodec = null } = {}) {
       levels = [{ width: meta.width, height: meta.height }]
     while (levels.at(-1).width > tileSize || levels.at(-1).height > tileSize) {
       const last = levels.at(-1)
-      levels.push({ width: Math.ceil(last.width / 2), height: Math.ceil(last.height / 2) })
+      levels.push({ width: overviewSize(last.width), height: overviewSize(last.height) })
     }
     const tileCounts = levels.map((l) => Math.ceil(l.width / tileSize) * Math.ceil(l.height / tileSize))
     const order = [],
@@ -748,7 +754,8 @@ function readCrs(geoKeys) {
 function readVerticalDatum(geoKeys) {
   const v = geoKeys.VerticalCSTypeGeoKey ?? geoKeys.VerticalDatumGeoKey
   if (v == null) return 'unknown'
-  if (v === 5030 || v === 4979 || v === 7030) return 'ellipsoidal'
+  // A 3D geographic CRS (ellipsoidal heights, as GDAL writes them) or the WGS 84 ellipsoid.
+  if (ELLIPSOIDAL_VERTICAL_CODES.includes(v)) return 'ellipsoidal'
   if (v === 5773) return 'geoid:EGM96'
   if (v === 3855) return 'geoid:EGM2008'
   return 'orthometric'

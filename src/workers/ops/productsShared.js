@@ -4,7 +4,7 @@
 import { frameFromSpec, describeFrame } from '../../core/products/frameSpec.js'
 import { coreExtent } from '../../core/products/dem.js'
 import { MAX_RASTER_SIDE } from '../../core/products/rasterSize.js'
-import { planDemWindow, demCogLevels, maskFromNaN } from '../../core/products/demWindow.js'
+import { planDemWindow, maskFromNaN } from '../../core/products/demWindow.js'
 import { fromBlob } from 'geotiff'
 
 // The raster sizes (tile sizes, the DEM plane cap, the side cap, the classic-TIFF
@@ -18,10 +18,14 @@ export const MAX_ORTHO_SIDE = MAX_RASTER_SIDE
 // fullWidth, fullHeight }. → { width, height, gsd, originX, originY, data (Float32,
 // NaN = nodata), mask, level } or null when the rectangle misses the DEM.
 export async function readDemGrid(dem, rect, maxCells) {
-  const plan = planDemWindow(dem, demCogLevels(dem.fullWidth, dem.fullHeight, dem.tileSize ?? 512), rect, maxCells)
-  if (!plan) return null
   const tiff = await fromBlob(dem.cog)
-  const image = await tiff.getImage(plan.level)
+  // The levels as the file holds them: a DEM written before the overviews rounded up
+  // has smaller ones than demCogLevels gives now.
+  const images = await Promise.all(Array.from({ length: await tiff.getImageCount() }, (_, k) => tiff.getImage(k)))
+  const levels = images.map((im) => ({ width: im.getWidth(), height: im.getHeight() }))
+  const plan = planDemWindow(dem, levels, rect, maxCells)
+  if (!plan) return null
+  const image = images[plan.level]
   const [c0, r0, c1, r1] = plan.window
   const [data] = await image.readRasters({ window: [c0, r0, c1, r1], samples: [0], interleave: false })
   const plane = data instanceof Float32Array ? data : Float32Array.from(data)
