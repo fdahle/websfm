@@ -19,15 +19,16 @@ test('new project workflow supports editing, reordering, templates and persisten
   await dialog.getByLabel('Workflow name', { exact: true }).fill('My sparse workflow')
   await dialog.getByLabel('Workflow name', { exact: true }).press('Tab')
   await dialog.getByRole('button', { name: 'Add Detect Features', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Match Features Automatic', exact: true }).click()
-  await dialog.getByRole('button', { name: 'Sparse Model Automatic', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Match Features', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Sparse Model', exact: true }).click()
   await expect(dialog.locator('.workflow-block')).toHaveCount(3)
   await expect(dialog.getByText('Detect Features: needs photos', { exact: true })).toBeVisible()
-  await dialog.getByRole('combobox', { name: 'Preset', exact: true }).selectOption('high')
+  // A short choice is buttons, as in the dialogs, with the options' names.
+  await dialog.locator('.inspector').getByRole('button', { name: 'High', exact: true }).click()
   await dialog.locator('.workflow-block').last().getByTitle('Move up', { exact: true }).click()
   await expect(dialog.locator('.workflow-block').nth(1)).toContainText('Sparse Model')
   await dialog.locator('.workflow-block').nth(1).getByTitle('Move down', { exact: true }).click()
-  await expect(dialog.locator('.workflow-block').last()).toContainText('Preset: high')
+  await expect(dialog.locator('.workflow-block').last()).toContainText('Preset: High')
   await page.screenshot({ path: testInfo.outputPath('builder-desktop.png') })
   await dialog.getByRole('button', { name: 'Save template', exact: true }).click()
   await dialog.getByRole('button', { name: 'Recipe', exact: true }).click()
@@ -36,15 +37,15 @@ test('new project workflow supports editing, reordering, templates and persisten
   )
   await dialog.getByRole('button', { name: 'Blocks', exact: true }).click()
   await page.setViewportSize({ width: 1024, height: 768 })
-  await expect(dialog.getByRole('combobox', { name: 'Preset', exact: true })).toBeVisible()
-  await dialog.getByRole('combobox', { name: 'Preset', exact: true }).selectOption('low')
-  await expect(dialog.locator('.workflow-block').last()).toContainText('Preset: low')
+  await expect(dialog.locator('.inspector').getByRole('button', { name: 'Low', exact: true })).toBeVisible()
+  await dialog.locator('.inspector').getByRole('button', { name: 'Low', exact: true }).click()
+  await expect(dialog.locator('.workflow-block').last()).toContainText('Preset: Low')
   await page.screenshot({ path: testInfo.outputPath('builder-compact.png') })
   await dialog.getByRole('button', { name: 'New', exact: true }).click()
   await expect(dialog.getByText('Build your workflow', { exact: true })).toBeVisible()
   await dialog.getByRole('button', { name: 'My sparse workflow', exact: true }).click()
   await expect(dialog.locator('.workflow-block')).toHaveCount(3)
-  await expect(dialog.locator('.workflow-block').last()).toContainText('Preset: high')
+  await expect(dialog.locator('.workflow-block').last()).toContainText('Preset: High')
   // Wait for real OPFS writes, then verify the same app restore path users take.
   await expect
     .poll(() =>
@@ -90,12 +91,7 @@ test('quality gate branches to a named block and the recipe text edits the same 
   await page.getByRole('button', { name: 'Create project', exact: true }).click()
   const dialog = await openBuilder(page)
   await dialog.getByRole('button', { name: 'Add Detect Features', exact: true }).click()
-  for (const name of [
-    'Match Features Automatic',
-    'Sparse Model Automatic',
-    'Quality Gate Control',
-    'Sparse Model Automatic',
-  ]) {
+  for (const name of ['Match Features', 'Sparse Model', 'Quality Gate Control', 'Sparse Model']) {
     await dialog.getByRole('button', { name, exact: true }).click()
   }
   const blocks = dialog.locator('.workflow-block')

@@ -2,6 +2,7 @@
 import { closeUnlessDirty, confirmDialog } from '../../../composables/useConfirmations.js'
 import { computed, ref, watch } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
+import SegmentedControl from '../ui/SegmentedControl.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import {
   BLOCK_PRESET_OP,
@@ -87,7 +88,8 @@ function optionText(field, option) {
     return unit ? `${metricLabel(value)} (${unitLabel(unit)})` : metricLabel(value)
   }
   if (field.key === 'onFail') return tOr(`workflowBuilder.failAction.${value}`, optionLabel(option))
-  return typeof value === 'string' ? tOr(`workflowBuilder.opt.${value}`, optionLabel(option)) : optionLabel(option)
+  if (typeof value !== 'string') return optionLabel(option)
+  return tOr(`workflowBuilder.optIn.${field.key}.${value}`, tOr(`workflowBuilder.opt.${value}`, optionLabel(option)))
 }
 const visiblePalette = computed(() =>
   WORKFLOW_BLOCKS.filter((b) => {
@@ -293,6 +295,12 @@ const blockIntro = computed(() => {
   if (spec?.tool) return t('workflowBuilder.inspector.introTool', { kind: spec.tool.kind })
   return t(`workflowBuilder.inspector.${spec?.automated ? 'introAuto' : 'introPause'}`)
 })
+// A short choice of a few short words (Low · Medium · High) shows as buttons, as the
+// dialogs show them; a longer one stays a list.
+function segmented(field) {
+  const labels = (field.options ?? []).map((o) => optionText(field, o))
+  return labels.length >= 2 && labels.length <= 4 && labels.join('').length <= 28
+}
 function fieldDefault(field) {
   if (field.key === 'threshold' && activeBlock.value?.type === 'gate')
     return gateDefaults(activeBlock.value.settings.metric).threshold
@@ -372,7 +380,7 @@ function summary(block) {
   }
   if (block.type === 'goto') return t('workflowBuilder.summary.continueAt', { target: block.settings.target || '?' })
   const fields = spec?.fields?.slice(0, workflow.value.displayLevel === 'guided' ? 2 : 4) ?? []
-  const values = fields.map((f) => `${fieldLabel(block.type, f)}: ${formatValue(block.settings[f.key])}`)
+  const values = fields.map((f) => `${fieldLabel(block.type, f)}: ${fieldValue(f, block.settings[f.key])}`)
   return values.join(' · ') || t(`workflowBuilder.summary.${spec?.automated ? 'defaults' : 'pauses'}`)
 }
 function plannedStatus(block) {
@@ -385,6 +393,12 @@ function plannedStatus(block) {
   if (!blockOutputValid(block.type, props.state)) return status('run')
   const reuse = block.reusePolicy === 'inherit' ? workflow.value.defaults.reusePolicy : block.reusePolicy
   return status(reuse === 'valid' ? 'reuse' : reuse === 'ask' ? 'ask' : 'rerun')
+}
+// A setting's value as its field's options word it: "SIFT", "Brute force", not the ids.
+function fieldValue(field, value) {
+  if (!field.options || value == null || value === '') return formatValue(value)
+  if (Array.isArray(value)) return value.map((v) => optionText(field, v)).join(', ') || formatValue(value)
+  return optionText(field, field.options.find((o) => optionValue(o) === value) ?? value)
 }
 function formatValue(value) {
   if (value === true) return t('workflowBuilder.value.on')
@@ -576,10 +590,8 @@ function gateSummary(run) {
                 :title="running ? t('workflowBuilder.waitForRun') : null"
                 @click="addBlock(block.id)"
               >
-                <span>{{ blockLabel(block.id) }}</span><small>{{
-                  t(
-                    `workflowBuilder.palette.${block.control ? 'control' : block.automated ? 'automatic' : 'interactive'}`,
-                  )
+                <span>{{ blockLabel(block.id) }}</span><small v-if="block.control || !block.automated" class="kind">{{
+                  t(`workflowBuilder.palette.${block.control ? 'control' : 'interactive'}`)
                 }}</small>
               </button>
             </section>
@@ -705,53 +717,55 @@ function gateSummary(run) {
                 ? t(`workflowBuilder.status.${statuses[block.id].status}`)
                 : plannedStatus(block)
             }}</span>
-            <div class="reorder-actions">
+            <div class="row-actions">
+              <div class="reorder-actions">
+                <button
+                  type="button"
+                  class="btn icon-button"
+                  :disabled="running || index === 0"
+                  :title="t('workflowBuilder.blockRow.moveUp')"
+                  @click.stop="moveBy(block.id, -1)"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  class="btn icon-button"
+                  :disabled="running || index === workflow.blocks.length - 1"
+                  :title="t('workflowBuilder.blockRow.moveDown')"
+                  @click.stop="moveBy(block.id, 1)"
+                >
+                  ↓
+                </button>
+              </div>
               <button
                 type="button"
-                class="btn icon-button"
-                :disabled="running || index === 0"
-                :title="t('workflowBuilder.blockRow.moveUp')"
-                @click.stop="moveBy(block.id, -1)"
+                class="btn block-action"
+                :disabled="running"
+                :title="block.enabled ? t('workflowBuilder.blockRow.disable') : t('workflowBuilder.blockRow.enable')"
+                @click.stop="patchBlock(block.id, { enabled: !block.enabled })"
               >
-                ↑
+                {{ block.enabled ? t('workflowBuilder.blockRow.on') : t('workflowBuilder.blockRow.off') }}
               </button>
               <button
                 type="button"
                 class="btn icon-button"
-                :disabled="running || index === workflow.blocks.length - 1"
-                :title="t('workflowBuilder.blockRow.moveDown')"
-                @click.stop="moveBy(block.id, 1)"
+                :disabled="running"
+                :title="t('workflowBuilder.blockRow.duplicate')"
+                @click.stop="duplicateBlock(block.id)"
               >
-                ↓
+                ⧉
+              </button>
+              <button
+                type="button"
+                class="btn icon-button"
+                :disabled="running"
+                :title="t('workflowBuilder.blockRow.remove')"
+                @click.stop="removeBlock(block.id)"
+              >
+                ×
               </button>
             </div>
-            <button
-              type="button"
-              class="btn block-action"
-              :disabled="running"
-              :title="block.enabled ? t('workflowBuilder.blockRow.disable') : t('workflowBuilder.blockRow.enable')"
-              @click.stop="patchBlock(block.id, { enabled: !block.enabled })"
-            >
-              {{ block.enabled ? t('workflowBuilder.blockRow.on') : t('workflowBuilder.blockRow.off') }}
-            </button>
-            <button
-              type="button"
-              class="btn icon-button"
-              :disabled="running"
-              :title="t('workflowBuilder.blockRow.duplicate')"
-              @click.stop="duplicateBlock(block.id)"
-            >
-              ⧉
-            </button>
-            <button
-              type="button"
-              class="btn icon-button"
-              :disabled="running"
-              :title="t('workflowBuilder.blockRow.remove')"
-              @click.stop="removeBlock(block.id)"
-            >
-              ×
-            </button>
           </article>
 
           <section v-if="workflow.blocks.length" class="preflight">
@@ -819,7 +833,12 @@ function gateSummary(run) {
                     <span>{{ optionText(field, option) }}</span>
                   </label>
                 </fieldset>
-                <label v-else class="field" :title="running ? t('workflowBuilder.waitForRun') : null">
+                <component
+                  :is="field.type === 'select' && segmented(field) ? 'div' : 'label'"
+                  v-else
+                  class="field"
+                  :title="running ? t('workflowBuilder.waitForRun') : null"
+                >
                   <span class="field-label">
                     <FieldHelp
                       v-if="field.help && field.type === 'number'"
@@ -834,8 +853,21 @@ function gateSummary(run) {
                     }}</FieldHelp>
                     <template v-else>{{ fieldLabel(activeBlock.type, field) }}</template>
                   </span>
+                  <SegmentedControl
+                    v-if="field.type === 'select' && segmented(field)"
+                    :model-value="activeBlock.settings[field.key]"
+                    :options="
+                      field.options.map((o) => ({
+                        id: optionValue(o),
+                        label: optionText(field, o),
+                        disabled: running,
+                        reason: running ? t('workflowBuilder.waitForRun') : null,
+                      }))
+                    "
+                    @update:model-value="(v) => patchSetting(field.key, v, field.type)"
+                  />
                   <select
-                    v-if="field.type === 'select'"
+                    v-else-if="field.type === 'select'"
                     class="field-input field-select"
                     :disabled="running"
                     :title="running ? t('workflowBuilder.waitForRun') : null"
@@ -899,7 +931,7 @@ function gateSummary(run) {
                     :checked="activeBlock.settings[field.key]"
                     @change="patchSetting(field.key, $event.target.checked, field.type)"
                   />
-                </label>
+                </component>
               </template>
             </template>
             <template v-if="!activeSpec.control">
@@ -1054,20 +1086,21 @@ function gateSummary(run) {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  font-size: 13px;
 }
 .builder-toolbar {
   display: flex;
   gap: 8px;
-  align-items: flex-end;
-  padding: 10px 12px;
+  align-items: center;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--panel-border);
 }
 .workflow-identity,
 .workflow-switcher,
 .detail-select {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 6px;
 }
 .workflow-name {
   width: 210px;
@@ -1101,12 +1134,12 @@ function gateSummary(run) {
   min-height: 0;
   flex: 1;
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr) 260px;
+  grid-template-columns: 200px minmax(0, 1fr) 300px;
 }
 .palette,
 .inspector {
   overflow: auto;
-  padding: 14px;
+  padding: 12px;
   background: var(--panel);
 }
 .palette {
@@ -1120,9 +1153,11 @@ h3 {
   font-size: 13px;
 }
 h4 {
-  margin: 16px 0 6px;
+  margin: 14px 0 4px;
+  padding: 0 6px;
   color: var(--text-dim);
   font-size: 10px;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -1133,20 +1168,21 @@ h4 {
 .block-option {
   width: 100%;
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   text-align: left;
-  margin: 4px 0;
-  padding: 7px 8px;
-  background: var(--bg);
-  border: 1px solid var(--panel-border);
-  border-radius: 5px;
+  margin: 0;
+  padding: 4px 6px;
+  background: none;
+  border: 0;
+  border-radius: 4px;
   color: var(--text);
   font: inherit;
+  font-size: 12.5px;
   cursor: pointer;
 }
 .block-option:hover:not(:disabled) {
-  border-color: var(--text-dim);
   background: var(--hover-bg);
 }
 .block-option:disabled {
@@ -1155,6 +1191,7 @@ h4 {
 }
 .palette small {
   color: var(--text-dim);
+  font-size: 10.5px;
 }
 .template-row {
   display: grid;
@@ -1193,18 +1230,17 @@ h4 {
 }
 .workflow-lane {
   overflow: auto;
-  padding: 14px 18px 40px;
+  padding: 12px 18px 40px;
   background: var(--bg);
 }
 .policy-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 10px 12px;
-  margin-bottom: 12px;
-  background: var(--panel);
-  border: 1px solid var(--panel-border);
-  border-radius: 7px;
+  gap: 16px;
+  padding: 0 2px 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--panel-border);
+  font-size: 12px;
 }
 .policy-row .field-select {
   min-width: 0;
@@ -1215,22 +1251,22 @@ h4 {
   gap: 8px;
 }
 .workflow-block {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 9px;
-  margin: 7px 0;
-  padding: 10px;
-  border: 1px solid var(--panel-border);
-  border-radius: 7px;
-  background: var(--panel);
+  gap: 10px;
+  margin: 0;
+  padding: 8px 10px 8px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
   cursor: pointer;
 }
 .workflow-block:hover {
-  border-color: var(--text-dim);
+  background: var(--hover-bg);
 }
 .workflow-block.selected {
   border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--detail-bg);
 }
 .workflow-block.disabled {
   opacity: 0.55;
@@ -1290,43 +1326,100 @@ h4 {
   color: var(--text-dim);
 }
 .step {
-  width: 24px;
-  height: 24px;
+  flex: none;
+  width: 22px;
+  height: 22px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--hover-bg);
+  background: var(--accent);
+  color: #fff;
   font-size: 11px;
+  font-weight: 600;
+  position: relative;
+  z-index: 1;
 }
 .block-copy {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 1px;
 }
 .block-copy small {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--text-dim);
+  font-size: 12px;
 }
 .badge,
 .status {
-  font-size: 11px;
-  padding: 2px 6px;
-  border-radius: 10px;
-  background: var(--hover-bg);
+  flex: none;
+  font-size: 10.5px;
+  padding: 1px 7px;
+  border-radius: 9px;
+  border: 1px solid var(--panel-border);
+  color: var(--text-dim);
 }
 .block-action {
-  padding: 4px 7px;
+  padding: 2px 7px;
+}
+/* A row's buttons show while it is hovered, selected or holds the focus, so the lane
+   reads as a list of steps; a step turned off says so all the time. */
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  visibility: hidden;
+}
+.workflow-block:hover .row-actions,
+.workflow-block.selected .row-actions,
+.workflow-block:focus-within .row-actions {
+  visibility: visible;
+}
+.row-actions .icon-button {
+  width: 26px;
+  padding: 2px;
+}
+/* The steps hang on one line, as a dialog's numbered steps do. */
+.workflow-block + .workflow-block::before {
+  content: '';
+  position: absolute;
+  left: 36px;
+  top: -9px;
+  height: 18px;
+  border-left: 1px solid var(--panel-border);
+}
+.workflow-block .block-copy strong {
+  font-weight: 600;
+  font-size: 13px;
+}
+.inspector h3 {
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+.inspector > p {
+  margin: 0 0 10px;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.inspector .field-label {
+  font-size: 12px;
+}
+.palette h3 {
+  padding: 0 6px;
+}
+.palette-search {
+  margin-bottom: 4px;
 }
 .reorder-actions {
   display: flex;
-  flex-direction: column;
   gap: 2px;
 }
 .reorder-actions .btn {
-  padding: 0 4px;
+  padding: 2px 6px;
 }
 .inspector .field {
   margin: 12px 0;
@@ -1348,9 +1441,11 @@ h4 {
   font-size: 11px;
 }
 .preflight {
-  margin-top: 18px;
-  border-top: 1px solid var(--panel-border);
-  padding-top: 12px;
+  margin-top: 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  background: var(--panel);
 }
 .preflight p {
   margin: 5px 0;
@@ -1438,7 +1533,7 @@ h4 {
 }
 .empty-lane h3 {
   color: var(--text);
-  font-size: 17px;
+  font-size: 15px;
 }
 .empty-lane p {
   line-height: 1.5;
