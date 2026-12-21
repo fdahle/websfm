@@ -18,7 +18,10 @@ reconstructions, and it is hard to spot in thumbnails.
 the ranking within one set means anything), leaving masked areas out, and the
 transparent background of a photo whose background was removed. Images below
 **Blurry below**, or with over a quarter of their pixels black or blown out, are
-flagged. **Group flagged** groups them for review; **Remove flagged** removes them (after asking).
+flagged. So are near-duplicates: photos taken one after another with nearly the same
+view, as a hovering drone or a burst takes them, which add no baseline and only cost
+matching time; of each run the sharpest stays unflagged. **Group flagged** groups them
+for review; **Remove flagged** removes them (after asking).
 Check a flagged image before removing it: shallow depth of field can trigger it. In a
 [workflow](guide:workflow-builder), the **Image Quality** block (`run imagequality`)
 scores the images that have no score yet and groups the flagged ones; it removes none.

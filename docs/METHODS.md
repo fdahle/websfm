@@ -2496,6 +2496,10 @@ nothing feeds back into the solve.
   millimetre.
 - **Image quality** (`core/features/imageQuality.js`): variance of the 3×3 Laplacian of luma
   on a fixed-size downsampled grid (longest side 1024), judged against the batch median.
+  Near-duplicates (`nearDuplicates`): each photo keeps a 40-px luma thumbnail; its
+  band-pass (3×3 box less 7×7 box, zero-mean, unit length) is correlated with the next
+  eight photos in capture order, links at ≥ 0.8 (a move under about 2 % of the frame)
+  join runs, and all but the sharpest of a run are flagged.
 - **Region** (`region.js`): an axis-aligned box in the model frame. Depth maps seed their
   depth range only from sparse points inside it, fusion drops points outside it, and mesh
   and DEM inputs are clipped to it.

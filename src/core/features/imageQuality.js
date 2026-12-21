@@ -142,9 +142,13 @@ const percentile = (values, p) => (values.length ? quantile(values, p) : null)
  *   `mask` is w·h at the raster's resolution, nonzero = usable. A transparent
  *   pixel of an RGBA raster is never usable (a removed background). An analysis
  *   pixel is valid only if every source pixel it covers is usable.
+ * Signature: the luma again, area-resampled to `signatureDim` on its long side, as
+ * bytes (0..255), for `nearDuplicates`.
+ *
  * @returns {{ sharpness:number|null, sharpnessP90:number|null, meanLuma:number|null,
  *   overexposed:number|null, underexposed:number|null,
- *   analysisWidth:number, analysisHeight:number, scale:number }}
+ *   analysisWidth:number, analysisHeight:number, scale:number,
+ *   signature:Uint8Array, signatureWidth:number, signatureHeight:number }}
  *   Fields are null when no pixel (or no 3×3 neighbourhood) is valid.
  */
 export function analyzeImageQuality(raster, opts = {}) {
@@ -254,7 +258,139 @@ export function analyzeImageQuality(raster, opts = {}) {
     analysisWidth: aw,
     analysisHeight: ah,
     scale,
+    ...signatureOf(luma, aw, ah),
   }
+}
+
+// The thumbnail `nearDuplicates` compares: the analysis luma (0..1) area-resampled to
+// `signatureDim` on its long side, as bytes.
+function signatureOf(luma, aw, ah) {
+  const k = Math.min(1, T.signatureDim / Math.max(aw, ah))
+  const sw = Math.max(1, Math.round(aw * k)),
+    sh = Math.max(1, Math.round(ah * k))
+  const small = resampleArea(luma, aw, ah, sw, sh, 255)
+  const signature = new Uint8Array(sw * sh)
+  for (let i = 0; i < sw * sh; i++) signature[i] = Math.max(0, Math.min(255, Math.round(small[i])))
+  return { signature, signatureWidth: sw, signatureHeight: sh }
+}
+
+// A signature as text for the project file, and back.
+export function encodeSignature(bytes) {
+  let bin = ''
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i])
+  return btoa(bin)
+}
+export function decodeSignature(text) {
+  if (typeof text !== 'string' || !text) return null
+  try {
+    const bin = atob(text)
+    const out = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+    return out
+  } catch {
+    return null
+  }
+}
+
+// A signature's fine detail, zero-mean and of unit length: a 3×3 box blur less a 7×7 one
+// (a band-pass, so an exposure change or a gradient across the sky does not count, and a
+// move of a pixel or two does). Null for a featureless thumbnail (water, fog), which
+// is no one's duplicate.
+function bandPass(sig, w, h) {
+  const box = (r) => {
+    const out = new Float64Array(w * h)
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        let sum = 0,
+          n = 0
+        for (let dy = -r; dy <= r; dy++) {
+          const yy = Math.min(h - 1, Math.max(0, y + dy))
+          for (let dx = -r; dx <= r; dx++) {
+            sum += sig[yy * w + Math.min(w - 1, Math.max(0, x + dx))]
+            n++
+          }
+        }
+        out[y * w + x] = sum / n
+      }
+    return out
+  }
+  const fine = box(1),
+    coarse = box(3)
+  const v = new Float64Array(w * h)
+  let mean = 0
+  for (let i = 0; i < v.length; i++) mean += v[i] = fine[i] - coarse[i]
+  mean /= v.length
+  let norm = 0
+  for (let i = 0; i < v.length; i++) norm += (v[i] -= mean) ** 2
+  norm = Math.sqrt(norm)
+  // Under about one grey level of detail per pixel: nothing to compare.
+  if (!(norm > Math.sqrt(v.length) * 0.5)) return null
+  for (let i = 0; i < v.length; i++) v[i] /= norm
+  return v
+}
+
+/**
+ * Near-duplicate photos: those taken one after another with nearly the same view (a
+ * drone hovering, a burst), which add no baseline and only cost matching time. Each
+ * photo is compared with the next `window` in capture order (by `t` where every photo
+ * has one, else as given) of the same thumbnail size; two whose band-passed thumbnails
+ * correlate at least `minSimilarity` are linked, and in each linked run the sharpest
+ * stays while the rest are duplicates of it.
+ *
+ * @param {Array<{ id:any, t?:number|null, signature:Uint8Array|null, signatureWidth:number,
+ *   signatureHeight:number, sharpness?:number|null }>} items
+ * @param {{ minSimilarity?:number, window?:number }} [opts]
+ * @returns {Map<any, { of:any, similarity:number }>} the duplicates only, by id
+ */
+export function nearDuplicates(items, opts = {}) {
+  const { minSimilarity = T.duplicateSimilarity, window = T.duplicateWindow } = opts
+  const list = items.filter((it) => it.signature?.length === it.signatureWidth * it.signatureHeight)
+  if (list.every((it) => Number.isFinite(it.t))) list.sort((a, b) => a.t - b.t)
+  const bp = list.map((it) => bandPass(it.signature, it.signatureWidth, it.signatureHeight))
+  const parent = list.map((_, i) => i)
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])))
+  const sim = new Map() // `i,j` → correlation, for the links
+  for (let i = 0; i < list.length; i++) {
+    if (!bp[i]) continue
+    for (let j = i + 1; j <= i + window && j < list.length; j++) {
+      const a = list[i],
+        b = list[j]
+      if (!bp[j] || a.signatureWidth !== b.signatureWidth || a.signatureHeight !== b.signatureHeight) continue
+      let dot = 0
+      for (let k = 0; k < bp[i].length; k++) dot += bp[i][k] * bp[j][k]
+      if (dot >= minSimilarity) {
+        sim.set(`${i},${j}`, dot)
+        parent[find(j)] = find(i)
+      }
+    }
+  }
+  const groups = new Map()
+  for (let i = 0; i < list.length; i++) {
+    const r = find(i)
+    if (!groups.has(r)) groups.set(r, [])
+    groups.get(r).push(i)
+  }
+  const out = new Map()
+  const sharp = (i) => (Number.isFinite(list[i].sharpness) ? list[i].sharpness : -Infinity)
+  for (const g of groups.values()) {
+    if (g.length < 2) continue
+    const keep = g.reduce((a, b) => (sharp(b) > sharp(a) ? b : a))
+    for (const i of g) {
+      if (i === keep) continue
+      // The correlation with the photo kept, or the best link it had to the run.
+      const [lo, hi] = i < keep ? [i, keep] : [keep, i]
+      let s = sim.get(`${lo},${hi}`)
+      if (s == null) {
+        s = 0
+        for (const [key, v] of sim) {
+          const [x, y] = key.split(',').map(Number)
+          if (x === i || y === i) s = Math.max(s, v)
+        }
+      }
+      out.set(list[i].id, { of: list[keep].id, similarity: s })
+    }
+  }
+  return out
 }
 
 // The usable pixels: `mask`'s, less the transparent ones of an RGBA raster (alpha
@@ -305,17 +441,23 @@ export function relativeQuality(scores) {
  * not blurry). `ok` = no flags.
  *
  * @param {Array<{ id:any, sharpness:number|null, overexposed?:number|null, underexposed?:number|null }>} results
- * @param {{ minRelative?:number, maxClipped?:number }} [opts]
- * @returns {Array<{ id:any, relative:number|null, flags:Array<'blurry'|'overexposed'|'underexposed'>, ok:boolean }>}
+ * `duplicate` when `duplicates` (from `nearDuplicates`) names the image, with
+ * `duplicateOf` the id of the photo kept.
+ *
+ * @param {{ minRelative?:number, maxClipped?:number, duplicates?:Map<any,{of:any}> }} [opts]
+ * @returns {Array<{ id:any, relative:number|null,
+ *   flags:Array<'blurry'|'overexposed'|'underexposed'|'duplicate'>, duplicateOf:any, ok:boolean }>}
  */
 export function qualityVerdicts(results, opts = {}) {
-  const { minRelative = IMAGE_QUALITY_DEFAULTS.minRelative, maxClipped = T.maxClipped } = opts
+  const { minRelative = IMAGE_QUALITY_DEFAULTS.minRelative, maxClipped = T.maxClipped, duplicates = null } = opts
   const rel = relativeQuality(results.map((r) => r.sharpness))
   return results.map((r, i) => {
     const flags = []
     if (rel[i] != null && rel[i] < minRelative) flags.push('blurry')
     if (r.overexposed != null && r.overexposed > maxClipped) flags.push('overexposed')
     if (r.underexposed != null && r.underexposed > maxClipped) flags.push('underexposed')
-    return { id: r.id, relative: rel[i], flags, ok: flags.length === 0 }
+    const dup = duplicates?.get(r.id) ?? null
+    if (dup) flags.push('duplicate')
+    return { id: r.id, relative: rel[i], flags, duplicateOf: dup?.of ?? null, ok: flags.length === 0 }
   })
 }

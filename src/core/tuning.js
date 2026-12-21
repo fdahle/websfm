@@ -1895,6 +1895,23 @@ export const IMAGE_QUALITY_TUNING = {
   minTileSamples: 16,
   // Over- or underexposed when that share of valid pixels is clipped.
   maxClipped: 0.25,
+  // Near-duplicates are found on a thumbnail of each photo this many pixels on its long
+  // side. Larger tells smaller moves apart, and costs more to keep with the project.
+  //
+  // 40 px keeps the signature at 1.2 kB a photo (saved with the scores); a pixel is then
+  // 2.5 % of the frame, so the band-pass correlation falls off over a move of about that.
+  signatureDim: 40,
+  // Two photos are near-duplicates when their thumbnails' fine detail correlates at least
+  // this well. Lower it to also flag photos a little further apart.
+  //
+  // Synthetic multi-scale terrain (imageQuality.test.js): 1.00 at the same view with noise
+  // and an exposure change, 0.94 after a move of 1 % of the frame, 0.78 at 2 %, 0.58 at
+  // 3 %, 0.17 at 5 %: 0.8 flags moves under about 2 % of the frame, a base under about
+  // 1/40 of the distance, which adds no usable intersection angle.
+  duplicateSimilarity: 0.8,
+  // Each photo is compared with this many photos taken after it (capture time, else
+  // import order): a hovering drone's repeats come one after another.
+  duplicateWindow: 8,
 }
 
 // Quality Report ▸ Sparse ▸ Not registered, and the photos a Sparse Model run left

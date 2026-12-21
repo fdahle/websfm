@@ -1,6 +1,13 @@
 import { describe, it, expect } from 'vitest'
 
-import { analyzeImageQuality, relativeQuality, qualityVerdicts } from './imageQuality.js'
+import {
+  analyzeImageQuality,
+  relativeQuality,
+  qualityVerdicts,
+  nearDuplicates,
+  encodeSignature,
+  decodeSignature,
+} from './imageQuality.js'
 
 // Deterministic LCG → 0..1.
 function rng(seed) {
@@ -238,5 +245,111 @@ describe('qualityVerdicts', () => {
     ]
     expect(qualityVerdicts(rs)[0].ok).toBe(true)
     expect(qualityVerdicts(rs, { minRelative: 0.8, maxClipped: 0.05 })[0].flags).toEqual(['blurry', 'overexposed'])
+  })
+})
+
+// A multi-scale random terrain (blurred noise at radii 2 to 60 px), larger than a photo, so
+// photos are windows onto it moved by a known share of the frame.
+function terrain(W, H, seed) {
+  const r = rng(seed)
+  const g = new Float64Array(W * H).fill(128)
+  for (const rad of [2, 6, 20, 60]) {
+    const n = new Float64Array(W * H)
+    for (let i = 0; i < W * H; i++) n[i] = r() * 255
+    const b = boxBlur(n, W, H, rad)
+    let m = 0,
+      v = 0
+    for (let i = 0; i < W * H; i++) m += b[i]
+    m /= W * H
+    for (let i = 0; i < W * H; i++) v += (b[i] - m) ** 2
+    const sd = Math.sqrt(v / (W * H))
+    for (let i = 0; i < W * H; i++) g[i] += ((b[i] - m) / sd) * 15
+  }
+  return g
+}
+
+describe('nearDuplicates', () => {
+  const W = 1500,
+    H = 1100,
+    w = 1000,
+    h = 750
+  const ground = terrain(W, H, 3)
+  // A photo of the terrain from (dx, dy), with an exposure gain and sensor noise.
+  const photo = (dx, dy, { gain = 1, noise: amp = 0, seed = 9 } = {}) => {
+    const r = rng(seed)
+    const d = new Uint8ClampedArray(w * h)
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) d[y * w + x] = ground[(y + dy) * W + x + dx] * gain + (r() - 0.5) * 2 * amp
+    return analyzeImageQuality({ width: w, height: h, data: d, channels: 1 })
+  }
+  const base = photo(200, 200)
+  const pair = (q) =>
+    nearDuplicates([
+      { id: 'a', ...base, sharpness: 2 },
+      { id: 'b', ...q, sharpness: 1 },
+    ])
+
+  it('finds the same view again through noise and an exposure change, and keeps the sharper', () => {
+    const d = pair(photo(200, 200, { gain: 1.2, noise: 8 }))
+    expect(d.get('b')).toMatchObject({ of: 'a' })
+    expect(d.get('b').similarity).toBeGreaterThan(0.97)
+    expect(d.has('a')).toBe(false)
+  })
+
+  it('links a drift of 1 % of the frame, not a move of 3 %', () => {
+    expect(pair(photo(210, 200)).has('b')).toBe(true) // 1 %
+    expect(pair(photo(230, 200)).size).toBe(0) // 3 %
+    expect(pair(photo(250, 200)).size).toBe(0) // 5 %
+  })
+
+  it('keeps the sharpest of a run and compares only within the window, in capture order', () => {
+    const same = [0, 1, 2].map((k) => photo(200, 200, { noise: 4, seed: 20 + k }))
+    const other = photo(600, 300)
+    const items = [
+      { id: 'late', t: 30, ...same[2], sharpness: 1 },
+      { id: 'other', t: 20, ...other, sharpness: 9 },
+      { id: 'first', t: 10, ...same[0], sharpness: 1 },
+      { id: 'best', t: 40, ...same[1], sharpness: 5 },
+    ]
+    const d = nearDuplicates(items)
+    expect([...d.keys()].sort()).toEqual(['first', 'late'])
+    expect(d.get('first').of).toBe('best')
+    // Window 1: 'first' (t 10) and 'late' (t 30) have 'other' between them.
+    expect(nearDuplicates(items, { window: 1 }).size).toBe(1)
+  })
+
+  it('never calls a featureless photo, or one of another size, a duplicate', () => {
+    const flat = { signature: new Uint8Array(30 * 23).fill(90), signatureWidth: 30, signatureHeight: 23 }
+    expect(
+      nearDuplicates([
+        { id: 'a', ...flat },
+        { id: 'b', ...flat },
+      ]).size,
+    ).toBe(0)
+    const sig = base.signature
+    expect(
+      nearDuplicates([
+        { id: 'a', ...base },
+        { id: 'b', signature: sig, signatureWidth: base.signatureHeight, signatureHeight: base.signatureWidth },
+      ]).size,
+    ).toBe(0)
+  })
+
+  it('keeps a signature through the project file, and flags the duplicate in the verdicts', () => {
+    expect(base.signatureWidth).toBe(40)
+    expect(base.signatureHeight).toBe(30)
+    expect(decodeSignature(encodeSignature(base.signature))).toEqual(base.signature)
+    expect(decodeSignature('')).toBeNull()
+    const v = qualityVerdicts(
+      [
+        { id: 'a', sharpness: 1 },
+        { id: 'b', sharpness: 1 },
+      ],
+      {
+        duplicates: new Map([['b', { of: 'a', similarity: 0.99 }]]),
+      },
+    )
+    expect(v[1]).toMatchObject({ flags: ['duplicate'], duplicateOf: 'a', ok: false })
+    expect(v[0]).toMatchObject({ flags: [], duplicateOf: null, ok: true })
   })
 })

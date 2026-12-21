@@ -122,7 +122,9 @@ test('Image quality scores sharp and blurred images and flags the blurred one', 
   // The images are scored in parallel: "blurry" can be flagged before a.png has its score,
   // so wait for all four before reading them.
   await expect(dialog.getByText('1 of 4 scored images flagged.')).toBeVisible({ timeout: 20_000 })
-  await expect(dialog.getByText('blurry', { exact: true })).toBeVisible()
+  // blurry.png is a.png blurred: the same view, so a near-duplicate of the sharper one too.
+  await expect(dialog.getByText('blurry, near-duplicate of a.png', { exact: true })).toBeVisible()
+  await expect(dialog.getByText(/1 image repeats the view of a photo/)).toBeVisible()
   const scored = await page.evaluate(async () => {
     const { useImagesStore } = await import('/src/stores/useImagesStore.js')
     return Object.fromEntries(useImagesStore().images.map((img) => [img.name, img.quality?.sharpness]))

@@ -7,7 +7,8 @@ import WarnBox from '../ui/WarnBox.vue'
 import DataTable from '../ui/DataTable.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { IMAGE_QUALITY_DEFAULTS } from '../../../core/defaults.user.js'
-import { qualityVerdicts } from '../../../core/features/imageQuality.js'
+import { qualityVerdicts, nearDuplicates, decodeSignature } from '../../../core/features/imageQuality.js'
+import { captureSeconds } from '../../../core/sfm/rollingShutter.js'
 import { t } from '../../../composables/useI18n.js'
 import { numberFieldError } from '../../../utils/numberFields.js'
 import { blockRanges, inputRange } from '../../../core/settingRanges.js'
@@ -17,6 +18,8 @@ import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 // scene's texture, so only the ranking within a flight means anything). Blurry
 // frames from a moving drone are a common silent cause of thin or failed
 // reconstructions. Scores persist on the images; the verdicts are recomputed here.
+// Near-duplicates (a drone hovering, a burst: photos one after another with nearly the
+// same view) are flagged too, all but the sharpest of each run.
 //
 // Two follow-ups, both through existing paths: put the flagged images in an image
 // group (display only — reversible), or remove them from the project (the usual
@@ -33,10 +36,38 @@ const minRelative = ref(IMAGE_QUALITY_DEFAULTS.minRelative)
 const thresholdError = computed(() => numberFieldError(minRelative.value, { ...R.minRelative }))
 const threshold = computed(() => (thresholdError.value ? null : minRelative.value))
 const scored = computed(() => props.images.filter((img) => img.quality?.sharpness != null))
+// Signatures decoded once per score (the score object changes when the image is rescored).
+const decoded = new WeakMap()
+const signatureOf = (q) => {
+  if (!decoded.has(q)) decoded.set(q, decodeSignature(q.signature))
+  return decoded.get(q)
+}
+const duplicates = computed(() =>
+  nearDuplicates(
+    scored.value.map((img) => ({
+      id: img.id,
+      t: captureSeconds(img.meta),
+      signature: signatureOf(img.quality),
+      signatureWidth: img.quality.signatureWidth,
+      signatureHeight: img.quality.signatureHeight,
+      sharpness: img.quality.sharpness,
+    })),
+  ),
+)
+const oldScores = computed(() => scored.value.filter((img) => !img.quality.signature).length)
+const nameById = computed(() => new Map(props.images.map((img) => [img.id, img.name])))
+const flagText = (v) =>
+  v.flags
+    .map((f) =>
+      f === 'duplicate'
+        ? t('dialog.imageQuality.flag.duplicateOf', { name: nameById.value.get(v.duplicateOf) ?? '' })
+        : t(`dialog.imageQuality.flag.${f}`),
+    )
+    .join(', ')
 const verdicts = computed(() => {
   const list = qualityVerdicts(
     scored.value.map((img) => ({ id: img.id, ...img.quality })),
-    { minRelative: threshold.value ?? 0 },
+    { minRelative: threshold.value ?? 0, duplicates: duplicates.value },
   )
   return new Map(list.map((v) => [v.id, v]))
 })
@@ -50,11 +81,7 @@ const rows = computed(() =>
       relative: v?.relative ?? null,
       sharpness: q?.sharpness ?? null,
       exposure: q ? t('dialog.imageQuality.exposure', { dark: q.underexposed ?? 0, blown: q.overexposed ?? 0 }) : '—',
-      flags: v
-        ? v.flags.length
-          ? v.flags.join(', ')
-          : t('dialog.imageQuality.ok')
-        : t('dialog.imageQuality.notScored'),
+      flags: v ? (v.flags.length ? flagText(v) : t('dialog.imageQuality.ok')) : t('dialog.imageQuality.notScored'),
       ok: v?.ok ?? null,
     }
   }),
@@ -135,7 +162,9 @@ function groupFlagged() {
       </DataTable>
       <p v-if="scored.length" class="field-hint">
         {{ t('dialog.imageQuality.flagged', { n: flagged.length, total: scored.length }) }}
+        <template v-if="duplicates.size">{{ t('dialog.imageQuality.duplicates', { n: duplicates.size }) }}</template>
       </p>
+      <p v-if="oldScores" class="field-hint">{{ t('dialog.imageQuality.oldScores', { n: oldScores }) }}</p>
     </template>
     <template #footer>
       <button

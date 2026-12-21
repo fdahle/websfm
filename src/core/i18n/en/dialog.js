@@ -336,6 +336,16 @@ export default {
     grouped: 'Grouped ✓',
     group: 'Group flagged',
     remove: 'Remove flagged',
+    flag: {
+      blurry: 'blurry',
+      overexposed: 'overexposed',
+      underexposed: 'underexposed',
+      duplicateOf: 'near-duplicate of {name}',
+    },
+    duplicates:
+      '{n, plural, one {# image repeats} other {# images repeat}} the view of a photo taken just before or after; the sharpest of each run is kept.',
+    oldScores:
+      '{n, plural, one {# image was} other {# images were}} scored before near-duplicates were looked for: rescore to include them.',
   },
   // A photo's details (modals/inspect/ImageInfoModal.vue).
   imageInfo: {

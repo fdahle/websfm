@@ -244,7 +244,7 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
     const scored = images.value.filter((img) => img.quality?.sharpness != null)
     const verdicts = qualityVerdicts(
       scored.map((img) => ({ id: img.id, ...img.quality })),
-      { minRelative },
+      { minRelative, duplicates: imagesStore.imageDuplicates() },
     )
     const flagged = verdicts.filter((v) => !v.ok).map((v) => v.id)
     const groupName = tx(msg('toast.lowQualityGroup'))
@@ -252,7 +252,7 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
     const detail = `${flagged.length.toLocaleString('en')} of ${scored.length.toLocaleString('en')} photos flagged`
     log(
       `Image quality: ${detail} (sharper than ${Math.round(minRelative * 100)}% of the median, and well exposed, ` +
-        `passes)${group && flagged.length ? `; filed in the image group "${groupName}"` : ''}`,
+        `passes, as does the sharpest of photos with nearly the same view)${group && flagged.length ? `; filed in the image group "${groupName}"` : ''}`,
       'info',
       'Images',
     )

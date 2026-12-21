@@ -19,6 +19,8 @@ import {
   maskCompose,
   maskPaintLayer,
 } from '../workers/computeClient.js'
+import { encodeSignature, decodeSignature, nearDuplicates } from '../core/features/imageQuality.js'
+import { captureSeconds } from '../core/sfm/rollingShutter.js'
 import { dataUrlToBlob } from '../utils/maskCanvas.js'
 import { useLog } from '../composables/useLog.js'
 import * as opfs from '../utils/opfs.js'
@@ -1124,6 +1126,11 @@ export const useImagesStore = defineStore('images', () => {
           underexposed: q.underexposed,
           analysisWidth: q.analysisWidth,
           analysisHeight: q.analysisHeight,
+          // The thumbnail near-duplicates are found on (core/features/imageQuality.js
+          // nearDuplicates), as base64 text; absent in scores saved before it.
+          signature: q.signature ? encodeSignature(q.signature) : null,
+          signatureWidth: q.signatureWidth ?? null,
+          signatureHeight: q.signatureHeight ?? null,
           masked: !!img.mask,
           at: new Date().toISOString(),
         }
@@ -1144,13 +1151,33 @@ export const useImagesStore = defineStore('images', () => {
       save()
       return done - failed
     }
+    const dups = imageDuplicates()
     log(
-      `Image quality: scored ${targets.length - failed} of ${pluralize(targets.length, 'image')}`,
+      `Image quality: scored ${targets.length - failed} of ${pluralize(targets.length, 'image')}` +
+        (dups.size ? `; ${pluralize(dups.size, 'near-duplicate')} of a photo taken just before or after` : ''),
       failed ? 'warn' : 'success',
       'Images',
     )
     save()
     return targets.length - failed
+  }
+
+  // Near-duplicates over every scored image (core/features/imageQuality.js
+  // nearDuplicates): Map image id → { of: the id kept, similarity }. The Image Quality
+  // dialog flags them the same way.
+  function imageDuplicates() {
+    return nearDuplicates(
+      images.value
+        .filter((img) => img.quality?.signature)
+        .map((img) => ({
+          id: img.id,
+          t: captureSeconds(img.meta),
+          signature: decodeSignature(img.quality.signature),
+          signatureWidth: img.quality.signatureWidth,
+          signatureHeight: img.quality.signatureHeight,
+          sharpness: img.quality.sharpness,
+        })),
+    )
   }
 
   // A photo's original file, as imported: the File the import still holds, or after
@@ -1170,6 +1197,7 @@ export const useImagesStore = defineStore('images', () => {
     selectedId,
     imageGroups,
     estimateImageQuality,
+    imageDuplicates,
     readPhotoTexts,
     hasPhotoText,
     keypointReadyImages,

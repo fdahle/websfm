@@ -324,6 +324,16 @@ export default {
     grouped: 'Gruppiert ✓',
     group: 'Markierte gruppieren',
     remove: 'Markierte entfernen',
+    flag: {
+      blurry: 'unscharf',
+      overexposed: 'überbelichtet',
+      underexposed: 'unterbelichtet',
+      duplicateOf: 'fast gleich wie {name}',
+    },
+    duplicates:
+      '{n, plural, one {# Bild wiederholt} other {# Bilder wiederholen}} die Ansicht eines kurz davor oder danach aufgenommenen Fotos; das schärfste jeder Folge bleibt.',
+    oldScores:
+      '{n, plural, one {# Bild wurde} other {# Bilder wurden}} bewertet, bevor nach fast gleichen Bildern gesucht wurde: neu bewerten, um sie einzubeziehen.',
   },
   imageInfo: {
     decoding: 'Bild wird dekodiert…',
