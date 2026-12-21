@@ -54,6 +54,14 @@ export const EVAL_THRESHOLDS = {
   // Refined vs nominal focal disagreement — a large gap flags a wrong sensor size /
   // EXIF focal (self-cal absorbed it, but the nominal was wrong).
   focalDeltaPct: { warn: 5, bad: 15, dir: 'low-abs' },
+  // The worst GCP's residual over the median of the others'. Residuals of good marks
+  // spread by a factor of two or so; one at three times the rest is usually a mismark
+  // or a typo in its coordinates, at five almost always. Needs four GCPs to compare.
+  gcpOutlierRatio: { warn: 3, bad: 5, dir: 'low' },
+  // Share of the ground the photos cover that only one or two photos see (aerial
+  // blocks): two rays always meet, so such ground has no check on its heights. The
+  // edges of every block are like this; more than a fifth is a gap in the flight plan.
+  twoPhotoPct: { warn: 20, bad: 40, dir: 'low' },
 }
 
 // Classify a value against a threshold row. null value → 'missing' (prerequisite not
@@ -110,8 +118,14 @@ function rmse(rows, sel) {
 //   demCheck:   [{ dz }] | null,
 //   depth:    { coveragePct, mapCount } | null,         // mean per-map valid %
 //   crsUnit:  'm' (georef CRS unit label),
+//   georef:   the georeference's CRS code, or null (the model in its own frame);
+//             undefined leaves the row out.  hasPositions / hasGcps: what it could use
+//   overlapShares: { one, two, threePlus } | null       // coverage.js overlapGrid (aerial)
 // }
-// → rows: [{ id, section, label, value, unit, status, hint }], label and hint messages
+// → rows: [{ id, section, label, value, unit, status, hint, action? }], label and hint
+//   messages. `action`, on a row that has a next step: { command } (a ribbon command
+//   id) or { gcp } (a GCP id, for the GCP view).
+const ACTION_STATUS = new Set(['warn', 'bad', 'missing'])
 export function projectHealth(snapshot = {}) {
   const s = snapshot
   const rows = []
@@ -120,6 +134,8 @@ export function projectHealth(snapshot = {}) {
   const push = (id, section, labelId, value, u, thr, opts = {}) => {
     const label = H(`label.${labelId}`)
     const status = opts.status ?? classify(value, thr)
+    // The next step: one for a missing prerequisite, another for a warning.
+    const action = ACTION_STATUS.has(status) ? (status === 'missing' ? opts.missingAction : opts.action) : null
     rows.push({
       id,
       section,
@@ -128,6 +144,7 @@ export function projectHealth(snapshot = {}) {
       unit: u || '',
       status,
       hint: status === 'missing' ? (opts.missingHint ?? H('missing.noData')) : (opts.hint ?? thresholdHintMsg(thr, u)),
+      ...(action ? { action } : {}),
     })
   }
 
@@ -141,6 +158,7 @@ export function projectHealth(snapshot = {}) {
   // Reprojection median
   push('reproj', 'sparse', 'reproj', s.reproj?.median ?? null, 'px', EVAL_THRESHOLDS.reprojMedianPx, {
     missingHint: H('missing.sparse'),
+    missingAction: s.graph ? { command: 'reconstruct' } : null,
   })
 
   // ≥3-view track %
@@ -160,6 +178,9 @@ export function projectHealth(snapshot = {}) {
   push('graph', 'matching', 'graph', nComp, '', EVAL_THRESHOLDS.graphComponents, {
     missingHint: H('missing.matching'),
     hint: nComp == null ? undefined : nComp > 1 ? H('split', { n: isolated }) : H('connected'),
+    // Split: match more pairs (an exhaustive or wider search joins the groups).
+    action: { command: 'match-features' },
+    missingAction: s.imageCount ? { command: 'match-features' } : null,
   })
 
   // Dense-warp approximation RMS (worst sensor).
@@ -189,7 +210,25 @@ export function projectHealth(snapshot = {}) {
   push('gcp', 'accuracy', checks.length ? 'checkRmse' : 'controlRmse', gcpRmse, unit, EVAL_THRESHOLDS.gcpRmse, {
     missingHint: H('missing.gcps'),
     hint: checks.length ? H('independent') : controls.length ? H('notIndependent') : undefined,
+    missingAction: s.registeredCount ? { command: 'import-gcps' } : null,
   })
+
+  // One GCP far off the rest: its residual over the median of the others'.
+  const marked = (s.gcpReport ?? []).filter((r) => r.dTotal != null && Number.isFinite(r.dTotal))
+  if (marked.length >= 4) {
+    const worst = marked.reduce((a, b) => (b.dTotal > a.dTotal ? b : a))
+    const others = marked
+      .filter((r) => r !== worst)
+      .map((r) => r.dTotal)
+      .sort((a, b) => a - b)
+    const half = others.length >> 1
+    const mid = others.length % 2 ? others[half] : (others[half - 1] + others[half]) / 2
+    if (mid > 0)
+      push('gcpOutlier', 'accuracy', 'gcpOutlier', worst.dTotal / mid, '×', EVAL_THRESHOLDS.gcpOutlierRatio, {
+        hint: H('gcpOutlier', { name: worst.name ?? '', d: worst.dTotal, unit }),
+        action: worst.gcpId != null ? { gcp: worst.gcpId } : null,
+      })
+  }
 
   // Pose RMSE
   const poseRmse = s.poseReport ? rmse(s.poseReport, (r) => r.dTotal) : null
@@ -206,7 +245,27 @@ export function projectHealth(snapshot = {}) {
   // Depth-map coverage
   push('depth', 'dense', 'depth', s.depth?.coveragePct ?? null, '%', EVAL_THRESHOLDS.depthCoveragePct, {
     missingHint: H('missing.depth'),
+    missingAction: s.registeredCount ? { command: 'compute-depth' } : null,
   })
+
+  // Ground only one or two photos see (aerial blocks).
+  const sh = s.overlapShares
+  if (sh)
+    push('overlap', 'coverage', 'overlap', (sh.one + sh.two) * 100, '%', EVAL_THRESHOLDS.twoPhotoPct, {
+      hint: H('overlapHint'),
+    })
+
+  // Georeferenced: a model left in its own frame while camera positions or GCPs could
+  // place it is the next step; with neither, there is nothing to do yet.
+  if (s.georef !== undefined && s.registeredCount) {
+    const st = s.georef ? 'ok' : s.hasPositions || s.hasGcps ? 'warn' : 'missing'
+    push('georef', 'accuracy', 'georef', s.georef || null, '', null, {
+      status: st,
+      hint: s.georef ? H('georefSet') : H('georefNone'),
+      missingHint: H('missing.georef'),
+      action: { command: 'georeference' },
+    })
+  }
 
   return rows
 }

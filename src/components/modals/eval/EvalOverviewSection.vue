@@ -5,13 +5,17 @@ import { useReconstructionStore } from '../../../stores/useReconstructionStore.j
 import { useQualityReport } from '../../../composables/useQualityReport.js'
 import { diffSummaries } from '../../../core/eval/compareRuns.js'
 import { createLatest } from '../../../utils/latestOnly.js'
+import { ribbonCommandFor } from '../../../core/help/commands.js'
+import { cmdKey } from '../../../core/help/ribbonText.js'
 
 // Quality Report ▸ Overview (WS1). One status list answering "is my project healthy,
 // where is it bad" — dot + label + value + hint per metric; click jumps to the owning
 // section. The GCP report is async, so rows load lazily and recompute when
 // recon.healthDirty moves (a GCP prune / refit). A compact "vs previous run" strip
-// (WS5) sits on top when a run history exists.
-const emit = defineEmits(['go'])
+// (WS5) sits on top when a run history exists. A row with a next step (a missing
+// measure, a warning) has a button for it: the ribbon command that makes or fixes it,
+// or the GCP view on the GCP that stands out; it emits `action` for the dialog to run.
+const emit = defineEmits(['go', 'action'])
 const recon = useReconstructionStore()
 const { computeHealth } = useQualityReport()
 
@@ -38,6 +42,20 @@ const counts = computed(() => {
   for (const r of rows.value) c[r.status] = (c[r.status] ?? 0) + 1
   return c
 })
+
+// The button's words: the ribbon command's own label, or "GCP view".
+function actionLabel(a) {
+  if (a.gcp != null) return t('quality.overview.openGcp')
+  const cmd = ribbonCommandFor({ dispatch: a.command })
+  return cmd ? t(cmdKey(cmd, 'label')).replace(/-\n/g, '').replace(/\n/g, ' ') : a.command
+}
+
+// Its hover text: what the ribbon command does, as the ribbon's tooltip says it.
+function actionTip(a) {
+  if (a.gcp != null) return null
+  const cmd = ribbonCommandFor({ dispatch: a.command })
+  return cmd?.tip ? t(cmdKey(cmd, 'tip')) : null
+}
 
 const fmtVal = (r) => {
   if (r.value == null) return '—'
@@ -75,15 +93,20 @@ function fmtDelta(d) {
     </div>
 
     <div class="health-list">
-      <button v-for="r in rows" :key="r.id" class="hrow" :class="`st-${r.status}`" @click="emit('go', r.section)">
-        <span class="dot"></span>
-        <span class="hlabel">{{ tx(r.label) }}</span>
-        <span class="hval"
-          >{{ fmtVal(r) }}<span v-if="r.unit && r.value != null" class="hunit">{{ r.unit }}</span></span
-        >
-        <span class="hhint">{{ tx(r.hint) }}</span>
-        <span class="harrow">›</span>
-      </button>
+      <div v-for="r in rows" :key="r.id" class="hline" :class="`st-${r.status}`" :data-row="r.id">
+        <button class="hrow" @click="emit('go', r.section)">
+          <span class="dot"></span>
+          <span class="hlabel">{{ tx(r.label) }}</span>
+          <span class="hval"
+            >{{ fmtVal(r) }}<span v-if="r.unit && r.value != null" class="hunit">{{ r.unit }}</span></span
+          >
+          <span class="hhint">{{ tx(r.hint) }}</span>
+          <span class="harrow">›</span>
+        </button>
+        <button v-if="r.action" class="btn hact" :title="actionTip(r.action)" @click="emit('action', r.action)">
+          {{ actionLabel(r.action) }}
+        </button>
+      </div>
     </div>
 
     <div v-if="runDiff" class="run-strip">
@@ -132,7 +155,20 @@ function fmtDelta(d) {
   flex-direction: column;
   gap: 2px;
 }
+.hline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hact {
+  flex: none;
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 3px 10px;
+}
 .hrow {
+  flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: 14px 180px 90px 1fr 14px;
   align-items: center;
@@ -164,7 +200,7 @@ function fmtDelta(d) {
 .st-bad .dot {
   background: var(--tone-bad);
 }
-.st-missing {
+.st-missing .hrow {
   opacity: 0.55;
 }
 .hlabel {

@@ -124,4 +124,55 @@ describe('projectHealth', () => {
     expect(row.value).toBeCloseTo(Math.sqrt(10), 6)
     expect(render(row.hint)).toBe('independent accuracy')
   })
+
+  // Each row that has a next step names it; a row that is fine names none.
+  describe('next steps', () => {
+    const byId = (snap) => Object.fromEntries(projectHealth(snap).map((r) => [r.id, r]))
+
+    it('flags the one GCP far off the rest and points at it', () => {
+      const gcpReport = [0.02, 0.03, 0.025, 0.03, 0.2].map((d, i) => ({ dTotal: d, gcpId: `g${i}`, name: `P${i}` }))
+      const r = byId({ gcpReport }).gcpOutlier
+      expect(r.value).toBeCloseTo(0.2 / 0.0275, 6) // worst over the median of the other four
+      expect(r.status).toBe('bad')
+      expect(r.action).toEqual({ gcp: 'g4' })
+      expect(render(r.hint)).toContain('"P4"')
+      // Even residuals: no outlier, no action.
+      const even = byId({ gcpReport: gcpReport.slice(0, 4) }).gcpOutlier
+      expect(even.status).toBe('ok')
+      expect(even.action).toBeUndefined()
+      // Fewer than four GCPs: no robust "rest" to compare with.
+      expect(byId({ gcpReport: gcpReport.slice(2) }).gcpOutlier).toBeUndefined()
+    })
+
+    it('measures ground seen by one or two photos, on aerial blocks only', () => {
+      const r = byId({ overlapShares: { one: 0.1, two: 0.15, threePlus: 0.75 } }).overlap
+      expect(r.value).toBeCloseTo(25, 6)
+      expect(r.status).toBe('warn')
+      expect(byId({ overlapShares: null }).overlap).toBeUndefined()
+    })
+
+    it('asks to georeference a model left in its own frame when it could be placed', () => {
+      const base = { registeredCount: 10, georef: null }
+      expect(byId({ ...base, hasPositions: true }).georef).toMatchObject({
+        status: 'warn',
+        action: { command: 'georeference' },
+      })
+      expect(byId({ ...base, hasGcps: true }).georef.status).toBe('warn')
+      expect(byId(base).georef.status).toBe('missing') // nothing to place it with
+      expect(byId(base).georef.action).toBeUndefined()
+      const done = byId({ ...base, georef: 'EPSG:32632', hasGcps: true }).georef
+      expect(done).toMatchObject({ status: 'ok', value: 'EPSG:32632' })
+      expect(done.action).toBeUndefined()
+      expect(byId({ registeredCount: 0, georef: null, hasGcps: true }).georef).toBeUndefined()
+    })
+
+    it('names the step that makes a missing measure', () => {
+      const rows = byId({ imageCount: 10, registeredCount: 8, graph: { components: [[1, 2]] } })
+      expect(rows.gcp.action).toEqual({ command: 'import-gcps' })
+      expect(rows.depth.action).toEqual({ command: 'compute-depth' })
+      // Nothing registered: no GCP or depth step offered yet.
+      const none = byId({ imageCount: 10, registeredCount: 0 })
+      expect(none.depth.action).toBeUndefined()
+    })
+  })
 })

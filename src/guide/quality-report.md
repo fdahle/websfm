@@ -15,6 +15,13 @@ Start here for stage health and prerequisites. Grey sections simply mean the req
 result has not been built yet. Follow warnings into the detailed section rather than
 changing settings blindly.
 
+A row with a next step has a button for it: the command that builds a missing result
+(**Depth Maps**, **GCP File**), **Georeference** when the photos have positions or there
+are GCPs but the model is still in its own frame, or **GCP view** on the one GCP whose
+residual is several times the others' (check its marks and coordinates first). On an
+aerial block the list also shows how much ground only one or two photos see, where the
+heights have no check.
+
 ## Matching
 Look for disconnected components, fragile bridge pairs, and images with unusually few
 verified matches. A high raw match count is not enough; spatially spread geometric

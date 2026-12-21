@@ -176,6 +176,7 @@ const {
   fiducialDetectSensor,
   fillGcpZFromReferenceDem,
   gcpReport,
+  handleCommand,
   hasSparse,
   matchNodePositions,
   matchSummaries,
@@ -197,6 +198,7 @@ const {
   onRasterStyleApply,
   onVideoImport,
   onImportProject,
+  openGcpView,
   openImageTab,
   openImageWithResiduals,
   pickInteropSource,
@@ -208,6 +210,13 @@ const {
   sfmImportSession,
   usedKeysOf,
 } = useAppContext()
+// Quality Report ▸ Overview: a row's next step. The report closes so the dialog or the
+// GCP view it opens is in front.
+function runHealthAction(a) {
+  qualityOpen.value = false
+  if (a.gcp != null) openGcpView(a.gcp)
+  else if (a.command) handleCommand(a.command)
+}
 const splitSensorTarget = computed(() => sensors.value.find((s) => s.id === splitSensorId.value) ?? null)
 const symbologyProduct = computed(() => rasterProducts.value.find((p) => p.id === symbologyProductId.value) ?? null)
 const symbologyCloud = computed(() => clouds.value.find((c) => c.id === symbologyCloudId.value) ?? null)
@@ -623,6 +632,7 @@ const infoImage = computed(() => (infoImageId.value ? imagesStore.imageById(info
           matchListOpen = true
         }
       "
+      @action="runHealthAction"
     />
   </Teleport>
 

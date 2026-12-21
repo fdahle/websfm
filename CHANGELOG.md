@@ -6,6 +6,7 @@ Notable changes to WebSfM. The format follows
 ## [Unreleased]
 
 ### Added
+- **Next steps in the Quality Report's overview.** Each row of Quality Report ▸ Overview that has a next step has a button for it: the command that builds a missing result, Georeference for a model left in its own frame, or the GCP view on a GCP that stands out from the rest. The overview also flags that one GCP, the share of ground only one or two photos see on aerial blocks, and whether the model is georeferenced.
 - **High contrast, colour-blind-safe colours and keyboard GCP marking.** Settings ▸ General has **High contrast** and **Colour-blind-safe colours** (blue, orange and vermillion for good, warning and bad, in the app and the exported report), and in the GCP view the arrow keys move the highlighted crosshair before **A** places the mark, so points can be marked without a mouse.
 - **Tie points coloured by quality, and each camera's precision.** Symbology can colour a sparse model's tie points by reprojection error, number of views or intersection angle, the measures Gradual Selection uses. Quality Report ▸ Accuracy ▸ Precision lists each camera's σ, and Export ▸ Camera Poses writes it as the estimated poses' accuracies.
 - **Residual vector fields per camera group.** Quality Report ▸ Calibration and the exported report draw each camera group's tie point residuals over the image as arrows, averaged in cells, so leftover lens distortion, a principal point that is off or mixed cameras show as a pattern.

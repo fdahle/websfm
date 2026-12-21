@@ -50,3 +50,42 @@ test('Quality Report ▸ Sparse shows the model in the words of the catalogue', 
   await page.screenshot({ path: info.outputPath('quality-sparse-de.png') })
   expect(errors).toEqual([])
 })
+
+// Quality Report ▸ Overview: a row with a next step has a button for it, named as the
+// ribbon names the command; it closes the report and opens that command's dialog.
+test('Quality Report ▸ Overview runs a row’s next step', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('/')
+  await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?._instance?.setupState)
+  await page.evaluate((b64) => {
+    const bin = atob(b64)
+    const u8 = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i)
+    document
+      .querySelector('#app')
+      .__vue_app__._instance.setupState.importProjectFile(new File([u8], 'aukerman-5.websfm'))
+  }, fixture.toString('base64'))
+  if (await page.evaluate(() => typeof window.showDirectoryPicker === 'function')) {
+    await page
+      .getByRole('dialog', { name: 'Open project file' })
+      .getByRole('button', { name: 'In this browser' })
+      .click()
+  }
+  await expect(page.locator('.toast', { hasText: 'Project opened' })).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('.loading-overlay')).toHaveCount(0)
+
+  await page.evaluate(async () => {
+    const m = (await import('/src/stores/useModalsStore.js')).useModalsStore()
+    m.qualitySection = 'overview'
+    m.qualityOpen = true
+  })
+  const report = page.getByRole('dialog', { name: 'Quality Report', exact: true })
+  // The fixture's GCPs are not yet used: the row offers to georeference the model.
+  const georef = report.locator('[data-row="georef"]')
+  await expect(georef).toContainText('georeference the model')
+  await georef.getByRole('button', { name: 'Georeference', exact: true }).click()
+  await expect(report).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Georeference', exact: true })).toBeVisible()
+  expect(errors).toEqual([])
+})

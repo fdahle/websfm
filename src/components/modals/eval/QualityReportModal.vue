@@ -30,7 +30,7 @@ import { placeAt } from '../../../composables/usePlaceName.js'
 const props = defineProps({
   section: { type: String, default: 'overview' },
 })
-const emit = defineEmits(['close', 'open-image', 'open-match-list', 'open-image-residuals'])
+const emit = defineEmits(['close', 'open-image', 'open-match-list', 'open-image-residuals', 'action'])
 
 const recon = useReconstructionStore()
 const matchesStore = useMatchesStore()
@@ -182,6 +182,7 @@ async function onSaveCard() {
           @open-image="emit('open-image', $event)"
           @open-image-residuals="emit('open-image-residuals', $event)"
           @open-match-list="emit('open-match-list')"
+          @action="emit('action', $event)"
         />
       </div>
     </div>

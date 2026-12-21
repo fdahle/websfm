@@ -1148,6 +1148,7 @@ provideAppContext({
   onWorkflowRun,
   onWorkflowUpdate,
   openExample,
+  openGcpView,
   openImageTab,
   openImageWithResiduals,
   openProjectFolder,

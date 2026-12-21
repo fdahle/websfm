@@ -16,6 +16,7 @@ import { useSensorsStore } from '../stores/useSensorsStore.js'
 import { useGcpsStore } from '../stores/useGcpsStore.js'
 import { useExternalStore } from '../stores/useExternalStore.js'
 import { useFootprintsStore } from '../stores/useFootprintsStore.js'
+import { usePosesStore } from '../stores/usePosesStore.js'
 import { demLayerTest } from './demLayerTest.js'
 import { sparseModelStats } from '../core/eval/sparseStats.js'
 import { completedMatchGraphHealth } from '../core/eval/matchGraph.js'
@@ -230,6 +231,23 @@ export function useQualityReport() {
       demCheck,
       depth: depth.value,
       crsUnit: crsUnit.value,
+      // Georeferencing is an aerial step (the ribbon offers it there only).
+      georef:
+        projects.currentSceneType === 'object'
+          ? undefined
+          : recon.validGeoref
+            ? (recon.validGeoref.crs ?? projects.currentCrs)
+            : null,
+      hasGcps: gcpsStore.gcps.some((g) => g.enabled !== false),
+      hasPositions: usePosesStore().poses.some(
+        (p) => p.enabled !== false && Number.isFinite(p.x) && Number.isFinite(p.y),
+      ),
+      // Photos per patch of ground: an aerial block's measure only (around an object
+      // the top-down map means nothing).
+      overlapShares:
+        projects.currentSceneType !== 'object' && points.value.length && overlap.value?.cols
+          ? overlap.value.shares
+          : null,
     }
     // The reports come back with the rows so callers that need both (the export)
     // don't pull them a second time: gcpAccuracyReport re-triangulates every GCP,
