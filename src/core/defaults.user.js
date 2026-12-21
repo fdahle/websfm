@@ -809,6 +809,11 @@ export const NORMALS_DEFAULTS = {
 }
 // Classify ground (core/products/groundFilter.js, cloth simulation). Lengths in
 // metres; a project without metric scale is refused. Mirrored by ClassifyGroundModal.vue.
+// Reconstruct ▸ Field Check (FieldCheckModal.vue): whether the photos are scored for
+// sharpness and near-duplicates before the quick alignment.
+export const FIELD_CHECK_DEFAULTS = {
+  imageQuality: true,
+}
 // Tools ▸ Model ▾ ▸ Optimize cameras (OptimizeCamerasModal.vue): which intrinsics the
 // re-solve frees: 'f' (focal length) | 'f,cxcy' (and the principal point).
 export const OPTIMIZE_CAMERAS_DEFAULTS = {

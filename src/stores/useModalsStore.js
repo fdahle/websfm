@@ -27,6 +27,8 @@ export const useModalsStore = defineStore('modals', () => {
   const newProjectCanCancel = ref(true)
   const saveProjectOpen = ref(false) // Export project file (.websfm) options
   const workflowBuilderOpen = ref(false)
+  // Reconstruct ▸ Field Check (components/modals/pipeline/FieldCheckModal.vue).
+  const fieldCheckOpen = ref(false)
   // Right-click ▸ Note…: { kind: 'image' | 'gcp' | 'product', id }; null ⇒ closed.
   const noteTarget = ref(null)
   const detectFeaturesOpen = ref(false)
@@ -176,6 +178,7 @@ export const useModalsStore = defineStore('modals', () => {
     newProjectCanCancel,
     saveProjectOpen,
     workflowBuilderOpen,
+    fieldCheckOpen,
     detectFeaturesOpen,
     matchFeaturesOpen,
     imageTableOpen,

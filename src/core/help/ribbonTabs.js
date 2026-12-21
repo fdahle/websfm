@@ -452,10 +452,10 @@ export const TABS = [
             needs: ['outdated'],
           },
           {
-            // A quick alignment on site at the Low presets, then the Coverage map, opened
-            // in the Workflow Builder (composables/useFieldCheck.js).
+            // A quick alignment on site at the Low presets, then the Coverage map, in its
+            // own dialog (components/modals/pipeline/FieldCheckModal.vue).
             id: 'field-check',
-            guide: 'workflow-builder',
+            guide: 'field-check',
             tip: 'Check on site that the photos align and cover the area: a quick alignment at low resolution, then the coverage map',
             label: 'Field\nCheck',
             icon: 'footprint',

@@ -5,10 +5,9 @@ import { createWorkflow } from '../core/workflow.js'
 import { fieldCheckBlocks, FIELD_CHECK_STEPS } from '../core/fieldCheck.js'
 import { useLog } from './useLog.js'
 
-// Reconstruct ▸ Field Check: a quick look on site, before leaving, at whether the
-// photos align and cover the area (core/fieldCheck.js), as a workflow opened in the
-// Workflow Builder to run. It runs offline like the rest of the app once it has been
-// opened. The one before it, by the same name, is replaced.
+// Reconstruct ▸ Field Check ▸ Open in Workflow Builder (FieldCheckModal.vue): the same
+// steps (core/fieldCheck.js) as a workflow in the builder, to change or add a step; the
+// dialog's own Run keeps no workflow. The one before it, by the same name, is replaced.
 const WORKFLOW_NAME = 'Field check'
 
 export function openFieldCheckWorkflow() {

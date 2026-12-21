@@ -89,24 +89,52 @@ test('a changed model offers Rebuild Outdated, whose workflow rebuilds the produ
   expect(errors).toEqual([])
 })
 
-// Reconstruct ▸ Field Check: a workflow of the quick on-site steps, opened in the builder.
-test('Field Check opens the quick on-site workflow in the builder', async ({ page, browserName }) => {
+// Reconstruct ▸ Field Check: its own dialog of the quick on-site steps. Run goes through
+// them without storing a workflow and opens the coverage map; Open in Workflow Builder
+// puts the same steps in the builder.
+test('Field Check runs its quick steps from its own dialog and opens the coverage map', async ({
+  page,
+  browserName,
+}) => {
   test.skip(browserName !== 'chromium', 'one browser is enough')
+  test.setTimeout(120_000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await openFixture(page)
-  await page.getByRole('tab', { name: 'Reconstruct', exact: true }).click()
-  await page
-    .locator('.ribbon')
-    .getByRole('button', { name: /Field\s*Check/ })
-    .click()
+  const openDialog = async () => {
+    await page.getByRole('tab', { name: 'Reconstruct', exact: true }).click()
+    await page
+      .locator('.ribbon')
+      .getByRole('button', { name: /Field\s*Check/ })
+      .click()
+    const dialog = page.getByRole('dialog', { name: 'Field Check' })
+    await expect(dialog).toBeVisible()
+    return dialog
+  }
+  const workflowsNamed = () =>
+    page.evaluate(async () => {
+      const { useWorkflowsStore } = await import('/src/stores/useWorkflowsStore.js')
+      return useWorkflowsStore()
+        .workflows.filter((x) => x.name === 'Field check')
+        .map((x) => x.blocks.map((b) => `${b.type}${b.settings.preset ? `:${b.settings.preset}` : ''}`))
+    })
+
+  let dialog = await openDialog()
+  await expect(dialog.getByText('Quick alignment')).toBeVisible()
+  await expect(dialog.getByText(/a sparse model of 5 photos at the Low presets/)).toBeVisible()
+  await expect(page.getByRole('dialog', { name: /Workflow Builder/ })).toHaveCount(0)
+  // The fixture's model is valid, so the quick steps keep it; Image Quality scores the photos.
+  await dialog.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Quality Report' })).toBeVisible({ timeout: 90_000 })
+  expect(await workflowsNamed()).toEqual([])
+  await page.keyboard.press('Escape')
+
+  dialog = await openDialog()
+  await expect(dialog.getByText(/All 5 photos are scored already/)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Open in Workflow Builder' }).click()
   await expect(page.getByRole('dialog', { name: /Workflow Builder/ })).toBeVisible()
-  const wf = await page.evaluate(async () => {
-    const { useWorkflowsStore } = await import('/src/stores/useWorkflowsStore.js')
-    const w = useWorkflowsStore().workflows.filter((x) => x.name === 'Field check')
-    return w.map((x) => x.blocks.map((b) => `${b.type}${b.settings.preset ? `:${b.settings.preset}` : ''}`))
-  })
-  expect(wf).toEqual([
+  expect(await workflowsNamed()).toEqual([
     ['image-quality', 'detect-features:low', 'match-features:low', 'reconstruct:low', 'eval-coverage'],
   ])
   expect(errors).toEqual([])

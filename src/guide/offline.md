@@ -13,7 +13,7 @@ complete. From then on WebSfM starts without a connection, in a tab at the same
 address or as an installed app.
 
 On site, **Reconstruct ▸ Field Check** aligns the photos quickly and shows the coverage
-map, to find a gap before you leave ([Workflow Builder](guide:workflow-builder)).
+map, to find a gap before you leave ([Field Check](guide:field-check)).
 
 ## Install the app
 Browsers that support it offer to install WebSfM (an install icon in the address bar,

@@ -55,6 +55,7 @@ import mask from './mask.js'
 import maskManager from './maskManager.js'
 import matchList from './matchList.js'
 import optimizeCameras from './optimizeCameras.js'
+import fieldCheck from './fieldCheck.js'
 import loading from './loading.js'
 import productInfo from './productInfo.js'
 import projectPicker from './projectPicker.js'
@@ -172,6 +173,7 @@ export default {
   maskManager,
   matchList,
   optimizeCameras,
+  fieldCheck,
   loading,
   productInfo,
   projectPicker,

@@ -6,6 +6,8 @@ import { useProjectsStore } from '../../stores/useProjectsStore.js'
 import { useWorkflowsStore } from '../../stores/useWorkflowsStore.js'
 import { useReconstructionStore } from '../../stores/useReconstructionStore.js'
 import { useModalsStore } from '../../stores/useModalsStore.js'
+import { useImagesStore } from '../../stores/useImagesStore.js'
+import { openFieldCheckWorkflow } from '../../composables/useFieldCheck.js'
 import { useTheme } from '../../composables/useTheme.js'
 import { useAppContext } from '../../appContext.js'
 import { altPendingConfirm } from '../../composables/useConfirmations.js'
@@ -29,6 +31,7 @@ const ProjectHistoryModal = defineAsyncComponent(() => import('./project/Project
 const ReportProblemModal = defineAsyncComponent(() => import('./app/ReportProblemModal.vue'))
 const WhatsNewModal = defineAsyncComponent(() => import('./app/WhatsNewModal.vue'))
 const WorkflowBuilderModal = defineAsyncComponent(() => import('./pipeline/WorkflowBuilderModal.vue'))
+const FieldCheckModal = defineAsyncComponent(() => import('./pipeline/FieldCheckModal.vue'))
 
 // The project-level dialogs, lifted out of App.vue: the project picker and its
 // load overlay, the workflow builder, settings, the shared confirm dialogs and the
@@ -70,7 +73,9 @@ const {
   reportProblemOpen,
   whatsNewOpen,
   workflowBuilderOpen,
+  fieldCheckOpen,
 } = storeToRefs(useModalsStore())
+const { images } = storeToRefs(useImagesStore())
 // The project list marks the projects other tabs have open; a tab closed since says nothing.
 watch(projectPickerOpen, (open) => open && refreshOpenElsewhere(), { immediate: true })
 const { setTheme, theme, themePreference } = useTheme()
@@ -99,6 +104,7 @@ const {
   onSaveProject,
   onWorkflowRun,
   onWorkflowUpdate,
+  runFieldCheck,
   openExample,
   openProjectFolder,
   pendingConfirm,
@@ -226,6 +232,23 @@ const shownProgressTitle = computed(() =>
     @close="projectPickerOpen = false"
     @example="openExample"
   />
+
+  <Teleport to="body">
+    <FieldCheckModal
+      v-if="fieldCheckOpen"
+      :images="images"
+      :state="workflowState"
+      :busy="progressOpen || workflowRunning"
+      @close="fieldCheckOpen = false"
+      @run="runFieldCheck"
+      @open-builder="
+        () => {
+          fieldCheckOpen = false
+          openFieldCheckWorkflow()
+        }
+      "
+    />
+  </Teleport>
 
   <!-- Kept before the command modals in DOM order: an interactive workflow block
        opens its existing modal above the builder, then returns here to continue. -->
