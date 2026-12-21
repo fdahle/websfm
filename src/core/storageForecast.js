@@ -52,13 +52,18 @@ export function forecastRunBytes(stage, input = {}) {
 /**
  * Whether `needBytes` fits in the browser's storage as `estimate` ({ usage, quota },
  * navigator.storage.estimate()) reports it. → { short, needBytes (with the margin),
- * freeBytes }; `short` only when the free space is below what the browser reports
- * regardless of the disk (reportedFreeCapGiB), so it is a real limit.
+ * freeBytes }. In Chromium (`chromium`), `short` only when the free space is below what
+ * Chromium reports regardless of the disk (reportedFreeCapGiB), so it is a real limit;
+ * Firefox's and Safari's quota is the limit itself.
  */
 export function storageShortfall(
   needBytes,
   estimate,
-  { margin = STORAGE_FORECAST_TUNING.margin, capBytes = STORAGE_FORECAST_TUNING.reportedFreeCapGiB * 1024 ** 3 } = {},
+  {
+    margin = STORAGE_FORECAST_TUNING.margin,
+    chromium = true,
+    capBytes = chromium ? STORAGE_FORECAST_TUNING.reportedFreeCapGiB * 1024 ** 3 : Infinity,
+  } = {},
 ) {
   const need = Math.round(Math.max(0, needBytes || 0) * margin)
   if (!estimate || !Number.isFinite(estimate.quota)) return { short: false, needBytes: need, freeBytes: null }

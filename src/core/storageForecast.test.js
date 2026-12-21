@@ -46,6 +46,12 @@ describe('storageShortfall', () => {
     expect(storageShortfall(50 * GiB, atCap, { capBytes: 9.5 * GiB }).short).toBe(false)
   })
 
+  it('takes Firefox’s and Safari’s quota as the limit, at any size', () => {
+    const tenFree = { usage: 1 * GiB, quota: 11 * GiB }
+    expect(storageShortfall(50 * GiB, tenFree, { chromium: false }).short).toBe(true)
+    expect(storageShortfall(50 * GiB, tenFree).short).toBe(false)
+  })
+
   it('is never short without an estimate', () => {
     expect(storageShortfall(1e12, null).short).toBe(false)
     expect(storageShortfall(1e12, { usage: 1 }).short).toBe(false)

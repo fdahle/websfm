@@ -1879,7 +1879,8 @@ export const STORAGE_FORECAST_TUNING = {
   // writes beside the ones it keeps until it commits. Higher asks sooner.
   margin: 1.25,
   // Chrome reports at most about this much free (GiB) whatever the disk holds, and grants
-  // more as a site writes; free space at or above it is not taken as a limit.
+  // more as a site writes; free space at or above it is not taken as a limit there.
+  // Firefox's and Safari's reported quota is the limit itself.
   //
   // utils/projectFile.js importProjectArchive: 12.9 GB written raised the reported quota
   // from usage + 10 GiB to 23.6 GB.

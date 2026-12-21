@@ -11,6 +11,7 @@ import * as opfs from '../utils/opfs.js'
 import { chooseDialog, confirmDialog } from './useConfirmations.js'
 import { t, fmtBytes } from './useI18n.js'
 import { useLog } from './useLog.js'
+import { useBrowserWarning } from './useBrowserWarning.js'
 
 // The steps, as the log names them.
 const STEP = {
@@ -33,7 +34,7 @@ export function useStorageForecast({ moveCurrentProjectToFolder }) {
     const bytes = forecastRunBytes(stage, input)
     if (!bytes) return true
     const estimate = await opfs.getQuota().catch(() => null)
-    const v = storageShortfall(bytes, estimate)
+    const v = storageShortfall(bytes, estimate, { chromium: useBrowserWarning().isChromium })
     if (!v.short) return true
     log(
       `${STEP[stage]} will write about ${formatBytes(v.needBytes)}, and browser storage reports ` +
