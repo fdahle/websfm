@@ -1,6 +1,8 @@
 // Der Fortschrittsdialog eines Laufs (components/modals/app/ProgressModal.vue).
 export default {
   locked: 'Verfügbar, wenn der Lauf fertig ist',
+  showLog: 'Protokoll zeigen',
+  showLogTitle: 'Das Protokoll öffnen, um dem Lauf zu folgen; die 3D-Ansicht und das Protokoll bleiben solange nutzbar',
   by: '{caller}: {title}',
   caller: { script: 'Skript', assistant: 'Assistent' },
   steps: 'Schritte',
@@ -19,7 +21,7 @@ export default {
     '{kind, select, under {weniger als eine Minute} minutes {{m, plural, one {# Minute} other {# Minuten}}} other {{h, number} h{m, plural, =0 {} other { {m, number} min}}}}',
   overrunTip: 'Der Lauf hat seine Schätzung überschritten',
   overrun: 'länger als erwartet',
-  hint: 'Ziehen Sie, um sich im wachsenden Modell umzusehen. Der Rest der App wird frei, wenn der Lauf fertig ist.',
+  hint: 'Ziehen Sie, um sich im Modell umzusehen; das Protokoll bleibt lesbar. Der Rest der App wird frei, wenn der Lauf fertig ist.',
   alreadyCancelling: 'Wird bereits abgebrochen',
   cancelling: 'Wird abgebrochen…',
   tooLate: 'Das Ergebnis wird gespeichert – Abbrechen ist nicht mehr möglich',

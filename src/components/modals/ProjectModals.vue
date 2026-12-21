@@ -49,7 +49,7 @@ const {
   setActive: setActiveWorkflow,
 } = useWorkflowsStore()
 const reconstructionStore = useReconstructionStore()
-const { crsSuggestion, sparseRunning } = storeToRefs(reconstructionStore)
+const { crsSuggestion } = storeToRefs(reconstructionStore)
 const {
   aboutOpen,
   debugSummaryOpen,
@@ -122,6 +122,7 @@ const {
   workflowStatuses,
   activeTabId,
   workInFlight,
+  consoleOpen,
 } = useAppContext()
 
 // A run a script or the assistant started says so: "Script: Detect Features".
@@ -130,13 +131,14 @@ const shownProgressTitle = computed(() =>
     ? msg('progress.by', { caller: msg(`progress.caller.${operationCaller.value}`), title: progressTitle.value })
     : progressTitle.value,
 )
-// A sparse run draws its model as it grows (liveSparse): over the 3D view, that view
-// stays lit and orbitable, the rest is dimmed and locked, and the bar docks in its
-// corner. For the whole run (sparseRunning), not only while a model shows: the card
-// would otherwise start centred, dock with the first cameras and go back for the end.
-const progressSpotlight = computed(() =>
-  sparseRunning.value && activeTabId.value === 'viewer' ? '[data-run-spotlight]' : '',
-)
+// During a run the 3D view stays lit and orbitable (a sparse run draws its model there
+// as it grows), the log stays readable, the rest is dimmed and locked, and the bar docks
+// in the view's corner whenever the 3D tab is in front (the tab strip is locked for the
+// run, so it stays where it starts, before a model shows too). The view's tools
+// are closed for the run (WorkspaceView), so it is for looking only; the console's
+// command line waits for the run (DevConsole runLocked).
+const progressSpotlight = computed(() => (activeTabId.value === 'viewer' ? '[data-run-spotlight]' : ''))
+const progressOpenAreas = computed(() => (consoleOpen.value ? '[data-run-log]' : ''))
 </script>
 
 <template>
@@ -294,7 +296,10 @@ const progressSpotlight = computed(() =>
       :cancelling="progressCancelling"
       :cancelable="true"
       :spotlight="progressSpotlight"
+      :open-areas="progressOpenAreas"
+      :log-closed="!consoleOpen"
       @cancel="cancelRun"
+      @show-log="consoleOpen = true"
     />
   </Teleport>
 

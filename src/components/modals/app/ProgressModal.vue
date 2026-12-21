@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { formatClock, remainingMessage } from '../../../utils/timeFormat.js'
 import { t, tOr, tx } from '../../../composables/useI18n.js'
 import { useModalStackEntry } from '../../../composables/useModalStack.js'
@@ -31,9 +31,14 @@ const props = defineProps({
   // clicks, since nothing else may start during a run, and the card docks in that
   // element's corner. Empty, or no such element on screen: the usual centred dialog.
   spotlight: { type: String, default: '' },
+  // CSS selector(s) of further elements left lit and usable, without the card docking
+  // there: the log console, readable through a long run (its command line waits).
+  openAreas: { type: String, default: '' },
+  // The log console is closed: the card offers to open it.
+  logClosed: { type: Boolean, default: false },
 })
 const labelText = computed(() => tx(props.label))
-const emit = defineEmits(['cancel'])
+const emit = defineEmits(['cancel', 'show-log'])
 
 // A bar that shows 100% while work is still running is what teaches users the bar
 // lies, so in-flight progress is capped at 99% and only `complete` (set by
@@ -101,44 +106,57 @@ const elapsed = computed(() => formatClock((now.value - startedAt.value) / 1000)
 // whole app grey around the view. The scrim now dims lightly and says "locked"
 // (cursor, title) everywhere except the lit element, whose own input (orbit, zoom) passes
 // straight through: clip-path also clips hit-testing, so the hole is genuinely open.
-const hole = ref(null) // { x, y, w, h } in viewport px
+const hole = ref(null) // { x, y, w, h } in viewport px: the docking element
+const openHoles = ref([]) // the same for each element of `openAreas`
 let holeObserver = null
 // Once docked, the card stays docked until it closes: the run's last moment (the bar
 // filled, `complete`) comes after the store has said the run is over, and undocking
 // then would send the card to the middle just before it goes.
 let docked = ''
 const spotlightSelector = () => props.spotlight || docked
+// Every element left lit, for the focus trap (modalFocus `data-modal-keep`).
+const keptSelector = computed(() => [spotlightSelector(), props.openAreas].filter(Boolean).join(', ') || null)
+const rectOf = (el) => {
+  const r = el?.getBoundingClientRect()
+  return r && r.width > 0 && r.height > 0 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null
+}
+const openElements = () => (props.openAreas ? [...document.querySelectorAll(props.openAreas)] : [])
 function measureHole() {
   const sel = spotlightSelector()
-  const el = sel ? document.querySelector(sel) : null
-  const r = el?.getBoundingClientRect()
-  hole.value = r && r.width > 0 && r.height > 0 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null
+  hole.value = rectOf(sel ? document.querySelector(sel) : null)
   if (hole.value && props.spotlight) docked = props.spotlight
+  openHoles.value = openElements().map(rectOf).filter(Boolean)
 }
 function watchHole() {
   holeObserver?.disconnect()
   holeObserver = null
   measureHole()
   const sel = spotlightSelector()
-  const el = sel ? document.querySelector(sel) : null
-  if (el && typeof ResizeObserver !== 'undefined') {
+  const els = [sel ? document.querySelector(sel) : null, ...openElements()].filter(Boolean)
+  if (els.length && typeof ResizeObserver !== 'undefined') {
     holeObserver = new ResizeObserver(measureHole)
-    holeObserver.observe(el)
+    for (const el of els) holeObserver.observe(el)
   }
 }
-watch(() => props.spotlight, watchHole)
+watch(
+  () => [props.spotlight, props.openAreas],
+  () => nextTick(watchHole),
+)
 
-// Even-odd polygon: the window, then the hole traced inside it.
+// Even-odd polygon: the window, then each hole traced inside it and back to the corner
+// (the joining edges enclose nothing). The holes are laid out side by side (the view
+// above the console), never overlapping, which even-odd would fill again.
+const holes = computed(() => [hole.value, ...openHoles.value].filter(Boolean))
 const scrimStyle = computed(() => {
-  const h = hole.value
-  if (!h) return null
-  const x0 = `${h.x}px`,
-    y0 = `${h.y}px`,
-    x1 = `${h.x + h.w}px`,
-    y1 = `${h.y + h.h}px`
-  return {
-    clipPath: `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${x0} ${y0}, ${x0} ${y1}, ${x1} ${y1}, ${x1} ${y0}, ${x0} ${y0})`,
-  }
+  if (!holes.value.length) return null
+  const traced = holes.value.map((h) => {
+    const x0 = `${h.x}px`,
+      y0 = `${h.y}px`,
+      x1 = `${h.x + h.w}px`,
+      y1 = `${h.y + h.h}px`
+    return `${x0} ${y0}, ${x0} ${y1}, ${x1} ${y1}, ${x1} ${y0}, ${x0} ${y0}, 0 0`
+  })
+  return { clipPath: `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${traced.join(', ')})` }
 })
 const cardStyle = computed(() => {
   const h = hole.value
@@ -398,14 +416,14 @@ useModalStackEntry(() => {})
 
 <template>
   <!-- Exempt from the dialog's inert sweep: it is the blocker, and says so on hover. -->
-  <div v-if="hole" class="scrim" :style="scrimStyle" data-modal-exempt :title="t('progress.locked')"></div>
-  <div class="overlay" :class="{ docked: !!hole }">
+  <div v-if="holes.length" class="scrim" :style="scrimStyle" data-modal-exempt :title="t('progress.locked')"></div>
+  <div class="overlay" :class="{ docked: !!hole, lit: !hole && holes.length > 0 }">
     <div
       class="modal"
       role="dialog"
       aria-modal="true"
       aria-labelledby="progress-title"
-      :data-modal-keep="hole ? spotlightSelector() : null"
+      :data-modal-keep="holes.length ? keptSelector : null"
       :style="cardStyle"
     >
       <div id="progress-title" class="modal-title">{{ tx(title) }}</div>
@@ -456,8 +474,12 @@ useModalStackEntry(() => {})
       <div v-if="hole" class="progress-hint">
         {{ t('progress.hint') }}
       </div>
-      <div v-if="cancelable" class="progress-actions">
+      <div v-if="cancelable || logClosed" class="progress-actions">
+        <button v-if="logClosed" class="btn-log" :title="t('progress.showLogTitle')" @click="emit('show-log')">
+          {{ t('progress.showLog') }}
+        </button>
         <button
+          v-if="cancelable"
           class="btn-cancel"
           :disabled="cancelling"
           :title="cancelling ? t('progress.alreadyCancelling') : null"
@@ -491,8 +513,15 @@ useModalStackEntry(() => {})
   cursor: not-allowed;
 }
 
-/* The scrim does the blocking; this layer only places the card, so it must let the
-   lit element's input through. */
+/* The scrim does the blocking; this layer only places the card (docked, or centred
+   while only the log is lit), so it must let the lit elements' input through. */
+.overlay.lit {
+  background: transparent;
+  pointer-events: none;
+}
+.overlay.lit .modal {
+  pointer-events: auto;
+}
 .overlay.docked {
   background: transparent;
   pointer-events: none;
@@ -676,8 +705,10 @@ useModalStackEntry(() => {})
 .progress-actions {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
 }
 
+.btn-log,
 .btn-cancel {
   background: none;
   border: 1px solid var(--panel-border);
@@ -689,6 +720,7 @@ useModalStackEntry(() => {})
   cursor: pointer;
 }
 
+.btn-log:hover,
 .btn-cancel:hover:not(:disabled) {
   background: var(--hover-bg);
   color: var(--text);

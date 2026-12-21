@@ -1,6 +1,7 @@
 // Die Konsole (components/layout/DevConsole.vue): Reiter, Knöpfe und Filter. Die
 // Zeilen des Protokolls und die Antworten auf Befehle bleiben englisch.
 export default {
+  runLocked: 'Warten, bis der Lauf fertig ist',
   tab: {
     pipeline: 'Pipeline',
     activity: 'Aktivität',

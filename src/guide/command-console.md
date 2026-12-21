@@ -26,6 +26,11 @@ its source, the part of WebSfM it comes from (Detection, Matching, Sparse, Dense
 Products …); **Filter** shows only some. **Save TXT** writes the Pipeline lines, with
 Activity and Detail when you tick them.
 
+While a step runs, the log stays readable (scroll, filter, Detail, Save TXT) beside the 3D
+view, where you can look around the model; the rest of the window waits for the run, and
+so do the command line and **Clear**. With the console closed, **Show log** on the
+progress card opens it.
+
 ## Ribbon commands
 Every ribbon command is a console command, with the same prerequisites: a command
 that is greyed in the ribbon is refused here with the same reason. Type its short

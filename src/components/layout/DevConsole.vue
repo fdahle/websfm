@@ -19,6 +19,9 @@ import { useI18n } from '../../composables/useI18n.js'
 // the ribbon's dispatch and guard state, the workflow runner, the stores the verbs use).
 const props = defineProps({
   env: { type: Object, default: null },
+  // A run is going: the log stays readable (ProgressModal leaves it lit), but the
+  // command line and Clear wait for it, as the rest of the window does.
+  runLocked: { type: Boolean, default: false },
 })
 
 const { entries, log } = useLog()
@@ -385,7 +388,7 @@ async function saveTxt() {
 </script>
 
 <template>
-  <div class="console" :style="{ height: height + 'px' }">
+  <div class="console" data-run-log :style="{ height: height + 'px' }">
     <div class="resize-handle" @mousedown.prevent="onDragStart" />
     <div class="console-header">
       <div class="console-tabs">
@@ -452,7 +455,12 @@ async function saveTxt() {
             </label>
           </div>
         </div>
-        <button class="btn-clear" :title="t('console.clear.title')" @click="onClear">
+        <button
+          class="btn-clear"
+          :disabled="runLocked"
+          :title="runLocked ? t('console.runLocked') : t('console.clear.title')"
+          @click="onClear"
+        >
           {{ t('console.clear.label') }}
         </button>
       </div>
@@ -524,6 +532,8 @@ async function saveTxt() {
         autocomplete="off"
         autocapitalize="off"
         :placeholder="t('console.prompt')"
+        :disabled="runLocked"
+        :title="runLocked ? t('console.runLocked') : null"
         @keydown="onPromptKey"
       />
     </div>

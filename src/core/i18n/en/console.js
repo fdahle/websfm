@@ -2,6 +2,8 @@
 // The log lines and the command replies stay in English (docs/conventions.md ▸ Text in
 // the UI), so they are not here.
 export default {
+  // The command line and Clear while a run goes (the log stays readable).
+  runLocked: 'Wait for the run to finish',
   tab: {
     pipeline: 'Pipeline',
     activity: 'Activity',

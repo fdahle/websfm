@@ -16,9 +16,9 @@ verified matches. [Disabled](guide:getting-started) images are left out. Balance
 right first run; higher quality polishes a model but can't repair missing overlap.
 
 ## While it runs
-The 3D view draws the model as it grows, and you can orbit and zoom it. The rest of the
-app is lightly dimmed and locked until the run ends, with the progress card in the
-view's corner. The finished model then replaces the live one.
+The 3D view draws the model as it grows, and you can orbit and zoom it; the log stays
+readable too. The rest of the app is lightly dimmed and locked until the run ends, with
+the progress card in the view's corner. The finished model then replaces the live one.
 
 ## Mode
 <!-- param: addToModel  default: Add to the model when the model can take the new images, otherwise Rebuild -->

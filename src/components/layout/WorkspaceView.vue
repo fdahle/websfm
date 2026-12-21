@@ -76,6 +76,7 @@ const {
   mapLayersPanel,
   selectTool3d,
   measureTool3d,
+  progressOpen,
   turntable3d,
   replay3d,
   ortho3d,
@@ -284,10 +285,10 @@ watch(
     if (open) viewerRef.value?.exitTools?.()
   },
 )
-// The live view stays usable during the run (ProgressModal's spotlight), for looking
-// only: a tool left open would put its toolbox, and its Delete or Export, within reach.
+// The 3D view stays usable during a run (ProgressModal's spotlight), for looking only:
+// a tool left open would put its toolbox, and its Delete or Export, within reach.
 watch(
-  () => reconstructionStore.sparseRunning,
+  () => progressOpen.value,
   (live) => {
     if (!live) return
     viewerRef.value?.exitTools?.()

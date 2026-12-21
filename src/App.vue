@@ -997,6 +997,8 @@ installScriptApi()
 // (appContext.js).
 provideAppContext({
   activateTab,
+  // The progress card leaves the log lit and opens it (ProjectModals).
+  consoleOpen,
   activeImageGcpGuides,
   activeImageGcps,
   activeTab,
@@ -1358,7 +1360,7 @@ provideSidebar(sidebarContext)
       </svg>
     </button>
 
-    <DevConsole v-if="consoleOpen" ref="devConsoleRef" :env="consoleEnv" />
+    <DevConsole v-if="consoleOpen" ref="devConsoleRef" :env="consoleEnv" :run-locked="progressOpen" />
   </div>
 </template>
 

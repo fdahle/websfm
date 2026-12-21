@@ -165,3 +165,63 @@ test('Cancel while Sparse Model reads its keypoints stops the run there', async 
   expect(after).toBe(before)
   expect(errors).toEqual([])
 })
+
+// During a run the log stays readable and the 3D view lit; the rest of the window, the
+// console's command line and its Clear wait for the run; a closed log opens from the card.
+test('during a run the log and the 3D view stay usable, the rest waits', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'one browser is enough')
+  test.setTimeout(240_000)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await openFixture(page)
+  await page.evaluate(async () => {
+    const { useImagesStore } = await import('/src/stores/useImagesStore.js')
+    const images = useImagesStore()
+    const read = images.readKeypoints
+    window.__reading = false
+    window.__gate = new Promise((resolve) => (window.__release = resolve))
+    images.readKeypoints = async (img) => {
+      window.__reading = true
+      await window.__gate
+      return read(img)
+    }
+  })
+  const console_ = page.locator('[data-run-log]')
+  // Start with the log closed (Mod+`).
+  if (await console_.isVisible()) await page.keyboard.press('ControlOrMeta+Backquote')
+  await expect(console_).toHaveCount(0)
+  const dialog = await openFromRibbon(page, 'Sparse Model', 'Sparse Reconstruction')
+  await dialog.getByRole('button', { name: 'Run Reconstruction' }).click()
+  await expect.poll(() => page.evaluate(() => window.__reading)).toBe(true)
+
+  await page.getByRole('button', { name: 'Show log' }).click()
+  await expect(console_).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Show log' })).toHaveCount(0)
+  // Not swept inert by the run's lock, and its own controls answer a click.
+  await expect.poll(() => console_.evaluate((el) => !!el.closest('[inert]'))).toBe(false)
+  const detail = console_.getByRole('button', { name: 'Detail' })
+  const was = await detail.evaluate((b) => b.classList.contains('active'))
+  await detail.click()
+  await expect.poll(() => detail.evaluate((b) => b.classList.contains('active'))).toBe(!was)
+  // The command line and Clear wait, and say why.
+  const prompt = console_.locator('.prompt-input')
+  await expect(prompt).toBeDisabled()
+  await expect(prompt).toHaveAttribute('title', 'Wait for the run to finish')
+  await expect(console_.getByRole('button', { name: 'Clear' })).toBeDisabled()
+  // The 3D view is lit; the ribbon is not.
+  await expect.poll(() => page.locator('[data-run-spotlight]').evaluate((el) => !!el.closest('[inert]'))).toBe(false)
+  await expect
+    .poll(() =>
+      page
+        .locator('.ribbon')
+        .first()
+        .evaluate((el) => !!el.closest('[inert]')),
+    )
+    .toBe(true)
+
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.evaluate(() => window.__release())
+  await expect(prompt).toBeEnabled({ timeout: 60_000 })
+  await expect(console_.getByRole('button', { name: 'Clear' })).toBeEnabled()
+  expect(errors).toEqual([])
+})

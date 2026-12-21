@@ -1,6 +1,9 @@
 // The progress dialog of a run (components/modals/app/ProgressModal.vue).
 export default {
   locked: 'Available when the run finishes',
+  // While a run goes, the 3D view and the log stay usable; the console opens from the card.
+  showLog: 'Show log',
+  showLogTitle: 'Open the log to follow the run; the 3D view and the log stay usable meanwhile',
   // A run a script or the assistant started (composables/useOperations.js): "Script: Detect Features".
   by: '{caller}: {title}',
   caller: { script: 'Script', assistant: 'Assistant' },
@@ -20,7 +23,7 @@ export default {
     '{kind, select, under {less than a minute} minutes {{m, plural, one {# minute} other {# minutes}}} other {{h, number}h{m, plural, =0 {} other { {m, number}m}}}}',
   overrunTip: 'The run has exceeded its estimate',
   overrun: 'longer than expected',
-  hint: 'Drag to look around the model as it grows. The rest of the app unlocks when the run finishes.',
+  hint: 'Drag to look around the model; the log stays readable. The rest of the app unlocks when the run finishes.',
   alreadyCancelling: 'Already cancelling',
   cancelling: 'Cancelling…',
   tooLate: 'Saving the result — too late to cancel',
