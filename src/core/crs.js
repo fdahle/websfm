@@ -15,7 +15,17 @@ import proj4 from 'proj4'
 import { coreIo } from './coreIo.js'
 import { findCrsRecord } from './crsRegistry.js'
 import { msg } from './i18n/msg.js'
-import { clearGrids, gridLoaded, loadDatumGrids, mandatoryGrids, readGrid } from './datumGrids.js'
+import {
+  clearGrids,
+  gridEdgeDef,
+  gridLoaded,
+  helmertForGridDef,
+  loadDatumGrids,
+  mandatoryGrids,
+  readGrid,
+} from './datumGrids.js'
+
+export { gridEdgeDef, helmertForGridDef }
 export { loadDatumGrids, mandatoryGrids }
 
 // ── Catalog ─────────────────────────────────────────────────────────────────
@@ -356,20 +366,6 @@ export function onProjectionDefined(fn) {
   for (const [code, opts] of defOptions) fn(code, defStrings.get(code), opts)
 }
 
-// Datum shifts for definitions that need a grid file WebSfM does not have: the EPSG
-// dataset's Helmert transformation to WGS 84 for that datum (position vector, metres,
-// arc-seconds, ppm), keyed by the grid file the definition names. Metre-level where the
-// grid is centimetre-level: crsDatumFallback says so, and the CRS picker warns.
-//   OSTN15 → OSGB36 (EPSG:1314), BETA2007 → DHDN (EPSG:1777), nzgd2kgrid → NZGD49
-//   (EPSG:1564), National 84 → AGD84 (EPSG:1236), the NAD27 → NAD83 grids → NAD27,
-//   conterminous US mean (EPSG:1173).
-const HELMERT_FOR_GRID = [
-  [/OSTN15/i, 'OSGB36', '446.448,-125.157,542.06,0.15,0.247,0.842,-20.489'],
-  [/BETA2007/i, 'DHDN', '598.1,73.7,418.2,0.202,0.045,-2.455,6.7'],
-  [/nzgd2kgrid/i, 'NZGD49', '59.47,-5.04,187.44,0.47,-0.1,1.024,-4.5993'],
-  [/National_?\s?84/i, 'AGD84', '-117.763,-51.51,139.061,0.292,0.443,0.277,-0.191'],
-  [/NTv2_0|CQ77NA83|May76v20|NB7783v2|conus|ntv1_can/i, 'NAD27', '-8,160,176'],
-]
 const datumFallbacks = new Map() // code → { datum, grid }, where the Helmert shift stands in
 
 // ── Datum grids ──────────────────────────────────────────────────────────────
@@ -406,19 +402,6 @@ export function crsGridsInUse(code) {
   return mandatoryGrids(def).filter(gridLoaded)
 }
 
-// A definition with a mandatory grid shift we have a Helmert transformation for: the grid
-// replaced by it. → { def, datum } or null.
-export function helmertForGridDef(def) {
-  const m = /\+nadgrids=("[^"]+"|\S+)/.exec(def ?? '')
-  if (!m) return null
-  const grids = m[1].replace(/"/g, '').split(',')
-  const grid = grids.find((g) => !g.startsWith('@'))
-  if (!grid) return null
-  const hit = HELMERT_FOR_GRID.find(([re]) => re.test(grid))
-  if (!hit) return null
-  return { def: def.replace(m[0], `+towgs84=${hit[2]}`), datum: hit[1], grid }
-}
-
 /** The datum whose Helmert shift stands in for a grid file in `code`, or null. */
 export function crsDatumFallback(code) {
   return datumFallbacks.get(code)?.datum ?? null
@@ -429,11 +412,18 @@ export function crsFallbackGrid(code) {
   return datumFallbacks.get(code)?.grid ?? null
 }
 
+// code → gridEdgeDef, for a CRS registered with its grid.
+const edgeDefs = new Map()
+const finite2 = (p) => Number.isFinite(p[0]) && Number.isFinite(p[1])
+
 function applyDef(code, def, opts) {
   givenDefs.set(code, def)
   // A grid shift without its file: the EPSG Helmert transformation instead, if known.
   const grids = mandatoryGrids(def)
   const fallback = grids.every(gridLoaded) ? null : helmertForGridDef(def)
+  const edge = fallback ? null : gridEdgeDef(def)
+  if (edge) edgeDefs.set(code, edge)
+  else edgeDefs.delete(code)
   if (fallback) {
     def = fallback.def
     datumFallbacks.set(code, { datum: fallback.datum, grid: fallback.grid })
@@ -578,7 +568,11 @@ export function projDefinition(code) {
 // Both CRS must already be ensured. Returns a new array; z passes through.
 export function transform(coord, from, to) {
   if (from === to) return coord.slice()
-  const [x, y] = proj4(from, to, [coord[0], coord[1]])
+  let p = proj4(from, to, [coord[0], coord[1]])
+  // Outside a datum grid: the Helmert stand-in (gridEdgeDef).
+  if (!finite2(p) && (edgeDefs.has(from) || edgeDefs.has(to)))
+    p = proj4(edgeDefs.get(from) ?? from, edgeDefs.get(to) ?? to, [coord[0], coord[1]])
+  const [x, y] = p
   return coord.length > 2 ? [x, y, coord[2]] : [x, y]
 }
 
@@ -587,7 +581,13 @@ export function transform(coord, from, to) {
 export function transformer(from, to) {
   if (from === to) return (x, y) => [x, y]
   const conv = proj4(from, to)
-  return (x, y) => conv.forward([x, y])
+  if (!edgeDefs.has(from) && !edgeDefs.has(to)) return (x, y) => conv.forward([x, y])
+  // Outside a datum grid: the Helmert stand-in (gridEdgeDef).
+  const edge = proj4(edgeDefs.get(from) ?? from, edgeDefs.get(to) ?? to)
+  return (x, y) => {
+    const p = conv.forward([x, y])
+    return finite2(p) ? p : edge.forward([x, y])
+  }
 }
 
 // Ensure both endpoints, then transform. Async convenience wrapper.

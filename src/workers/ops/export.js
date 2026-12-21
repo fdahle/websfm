@@ -38,7 +38,7 @@ import {
 import { fromBlob } from 'geotiff'
 import { cutJpegTile, jpegSubsampling, jpegTiffIfds, assembleTiledTiff } from '../../core/products/jpegTiff.js'
 import proj4 from 'proj4'
-import { loadDatumGrids } from '../../core/datumGrids.js'
+import { gridEdgeDef, loadDatumGrids } from '../../core/datumGrids.js'
 import { MAX_ORTHO_IMAGE_CELLS as MAX_IMAGE_CELLS } from '../../core/products/exporters.js'
 import { openRaster, readWindowBytes, rowsPerBand } from '../cogRead.js'
 import { pluralize } from '../../core/textFormat.js'
@@ -468,8 +468,19 @@ export function makeExportOps({ lazCodec = null } = {}) {
       proj4.defs(from.code, from.def)
       proj4.defs(to.code, to.def)
       const conv = proj4(from.code, to.code)
-      forward = (x, y) => conv.forward([x, y])
-      inverse = (x, y) => conv.inverse([x, y])
+      // Outside a datum grid, the Helmert stand-in places a point (core/crs.js gridEdgeDef).
+      const edgeFrom = gridEdgeDef(from.def),
+        edgeTo = gridEdgeDef(to.def)
+      const edge = edgeFrom || edgeTo ? proj4(edgeFrom ?? from.code, edgeTo ?? to.code) : null
+      const ok = (p) => Number.isFinite(p[0]) && Number.isFinite(p[1])
+      forward = (x, y) => {
+        const p = conv.forward([x, y])
+        return ok(p) || !edge ? p : edge.forward([x, y])
+      }
+      inverse = (x, y) => {
+        const p = conv.inverse([x, y])
+        return ok(p) || !edge ? p : edge.inverse([x, y])
+      }
     }
     if (reproject && to.geographic) {
       // A pole inside the raster has no bounded box in degrees.

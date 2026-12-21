@@ -77,3 +77,38 @@ export async function loadDatumGrids(def) {
     await readGrid(name, bytes).catch(() => absentGrids.add(name))
   }
 }
+
+// Datum shifts for definitions that need a grid file WebSfM does not have: the EPSG
+// dataset's Helmert transformation to WGS 84 for that datum (position vector, metres,
+// arc-seconds, ppm), keyed by the grid file the definition names. Metre-level where the
+// grid is centimetre-level: crsDatumFallback says so, and the CRS picker warns.
+//   OSTN15 → OSGB36 (EPSG:1314), BETA2007 → DHDN (EPSG:1777), nzgd2kgrid → NZGD49
+//   (EPSG:1564), National 84 → AGD84 (EPSG:1236), the NAD27 → NAD83 grids → NAD27,
+//   conterminous US mean (EPSG:1173).
+const HELMERT_FOR_GRID = [
+  [/OSTN15/i, 'OSGB36', '446.448,-125.157,542.06,0.15,0.247,0.842,-20.489'],
+  [/BETA2007/i, 'DHDN', '598.1,73.7,418.2,0.202,0.045,-2.455,6.7'],
+  [/nzgd2kgrid/i, 'NZGD49', '59.47,-5.04,187.44,0.47,-0.1,1.024,-4.5993'],
+  [/National_?\s?84/i, 'AGD84', '-117.763,-51.51,139.061,0.292,0.443,0.277,-0.191'],
+  [/NTv2_0|CQ77NA83|May76v20|NB7783v2|conus|ntv1_can/i, 'NAD27', '-8,160,176'],
+]
+
+// A definition with a mandatory grid shift we have a Helmert transformation for: the grid
+// replaced by it. → { def, datum } or null.
+export function helmertForGridDef(def) {
+  const m = /\+nadgrids=("[^"]+"|\S+)/.exec(def ?? '')
+  if (!m) return null
+  const grids = m[1].replace(/"/g, '').split(',')
+  const grid = grids.find((g) => !g.startsWith('@'))
+  if (!grid) return null
+  const hit = HELMERT_FOR_GRID.find(([re]) => re.test(grid))
+  if (!hit) return null
+  return { def: def.replace(m[0], `+towgs84=${hit[2]}`), datum: hit[1], grid }
+}
+
+// A grid covers its datum's area only: outside it proj4 gives NaN. There a point is
+// placed by the EPSG Helmert transformation that stands in for the grid, as it was before
+// the grid was loaded. → the Helmert definition, or null.
+export function gridEdgeDef(def) {
+  return mandatoryGrids(def).length ? (helmertForGridDef(def)?.def ?? null) : null
+}

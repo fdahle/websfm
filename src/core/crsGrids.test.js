@@ -11,7 +11,9 @@ import {
   mandatoryGrids,
   projDefinition,
   transform,
+  transformer,
 } from './crs.js'
+import { gridEdgeDef } from './datumGrids.js'
 import { installCoreIo, resetCoreIo } from './coreIo.js'
 
 // An NTv2 file (the format proj4 reads; longitudes positive west, angles in seconds)
@@ -114,6 +116,32 @@ describe('datum grids', () => {
     const again = transform([400000, 300000], 'TEST:osgb', 'EPSG:4326')
     expect(again[0]).toBeCloseTo(helmert[0], 9)
     expect(again[1]).toBeCloseTo(helmert[1], 9)
+  })
+
+  it('places a point outside a loaded grid by the Helmert stand-in, not as NaN', async () => {
+    const def =
+      '+proj=tmerc +lat_0=49 +lon_0=-2 +k=0.9996012717 +x_0=400000 +y_0=-100000 +ellps=airy ' +
+      '+nadgrids=OSTN15_NTv2_OSGBtoETRS.gsb +units=m +no_defs'
+    await ensureProjection('TEST:osgbedge', { def, name: 'British National Grid (edge test)' })
+    // Before the grid: the Helmert shift everywhere.
+    const inside = transform([400000, 300000], 'TEST:osgbedge', 'EPSG:4326')
+    const outside = transform([400000, 1300000], 'TEST:osgbedge', 'EPSG:4326') // ~60.7° N
+    // A grid that covers 49–55° N only.
+    await addDatumGrid('OSTN15_NTv2_OSGBtoETRS.gsb', ntv2({ w: -8, e: 2, s: 49, n: 55 }))
+    const gridIn = transform([400000, 300000], 'TEST:osgbedge', 'EPSG:4326')
+    expect(Math.abs(gridIn[1] - inside[1]) * 111000).toBeGreaterThan(1) // the grid, not Helmert
+    const edge = transform([400000, 1300000], 'TEST:osgbedge', 'EPSG:4326')
+    expect(edge[0]).toBeCloseTo(outside[0], 9)
+    expect(edge[1]).toBeCloseTo(outside[1], 9)
+    const f = transformer('TEST:osgbedge', 'EPSG:4326')
+    expect(f(400000, 1300000)[1]).toBeCloseTo(outside[1], 9)
+    expect(f(400000, 300000)[1]).toBeCloseTo(gridIn[1], 9)
+    // And back: a WGS 84 point north of the grid.
+    const back = transform(outside, 'EPSG:4326', 'TEST:osgbedge')
+    expect(back[0]).toBeCloseTo(400000, 2)
+    expect(back[1]).toBeCloseTo(1300000, 2)
+    expect(gridEdgeDef(def)).toContain('+towgs84=446.448')
+    expect(gridEdgeDef('+proj=utm +zone=32 +datum=WGS84')).toBeNull()
   })
 
   it('reads a stored grid when a CRS that names it is defined (as a worker does)', async () => {
