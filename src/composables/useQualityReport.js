@@ -1,6 +1,6 @@
 import { render } from '../core/i18n/index.js'
 import { msg, scoped } from '../core/i18n/msg.js'
-import { linearCrsUnit } from '../core/crs.js'
+import { linearCrsUnit, metresPerCrsUnit } from '../core/crs.js'
 import { useProjectsStore } from '../stores/useProjectsStore.js'
 // Shared assembly for the Quality Report hub (PLAN-eval-quality-hub). Marshals the
 // reactive stores into the PLAIN snapshot the pure `core/eval/*` fns consume, so the
@@ -21,6 +21,8 @@ import { sparseModelStats } from '../core/eval/sparseStats.js'
 import { completedMatchGraphHealth } from '../core/eval/matchGraph.js'
 import { perImageResiduals, unregisteredReason, leftOutPhotos, secondaryModelOf } from '../core/eval/imageStats.js'
 import { sampleDemAtGcpsFull } from '../utils/demCogSample.js'
+import { geoidUndulationAt } from '../utils/geoidAt.js'
+import { datumMixFindings, datumMixMessage } from '../core/eval/datumMix.js'
 import { compareDemToReference } from '../core/eval/demCompare.js'
 import { rasterUnits } from '../core/products/rasterUnits.js'
 import { focalDelta } from '../core/eval/calibration.js'
@@ -408,7 +410,7 @@ export function useQualityReport() {
   // the hub shows. Async for the GCP report. `lang`: the language it is written in (the
   // caller loads it first; core/i18n/index.js ▸ loadLanguage).
   async function buildExportReport(projectName, lang = 'en') {
-    const { rows, gcpReport, demCheck } = await computeHealth()
+    const { rows, gcpReport, poseReport, demCheck } = await computeHealth()
     const { say, num: f2, int } = reportText(lang)
     // A geoid separation's range, signed, in metres ("+1.23 to +1.45 m").
     const withSign = (v) => `${v >= 0 ? '+' : '−'}${f2(Math.abs(v))}`
@@ -576,6 +578,25 @@ export function useQualityReport() {
     // CE90 / LE90 beside it: at the checkpoints, else the control points left out one at a time.
     const ceLe = circularLinearSection(gcpReport ?? [], gcpsStore.gcps, crsUnit.value, lang)
     if (ceLe) sections.push(ceLe)
+    // Heights offset by ±N against each other: ellipsoidal and geoid heights mixed.
+    const datumN = await geoidUndulationAt(gcpsStore.gcps, projects.currentCrs)
+    const datumFindings = datumMixFindings({
+      groups: [
+        { kind: 'poses', dz: (poseReport ?? []).map((r) => r.dz) },
+        {
+          kind: 'checkpoints',
+          dz: checkpointResiduals(gcpReport ?? [], gcpsStore.gcps).map((c) => c.dz),
+        },
+        { kind: 'demGcps', dz: (demCheck ?? []).map((r) => r.dz) },
+      ],
+      N: datumN,
+      metresPerUnit: metresPerCrsUnit(projects.currentCrs) ?? 1,
+    })
+    if (datumFindings.length)
+      sections.push({
+        title: say(msg('evalAccuracy.datumMix.title')),
+        note: datumFindings.map((f) => say(datumMixMessage(f, (v) => `${f2(v)} ${crsUnit.value}`))).join(' '),
+      })
     // The DEM itself at the same checkpoints (NVA): the product, not the adjustment.
     const demNva = demCheck ? asprsDemSection(demCheck, gcpsStore.gcps, crsUnit.value, lang) : null
     if (demNva) sections.push(demNva)

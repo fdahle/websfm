@@ -34,3 +34,9 @@ and convertible. When either is unknown, as with heights read from
 EXIF, it compares them: if they disagree by more than their noise, it moves the
 camera heights onto the GCPs' by the offset between the two. The GCPs then set the
 heights, the cameras' height differences still hold the block, and the log says so.
+
+Evaluate ▸ Accuracy checks for a mix-up left after that: when the camera positions, the
+checkpoints or the DEM sit apart from the GCPs by about the geoid undulation N at the
+site, nearly the same on every point, it says which side's heights look ellipsoidal and
+which orthometric, and the exported Quality Report says the same. Where N is only a few
+metres the two cannot be told apart from other errors, and it stays silent.

@@ -142,4 +142,17 @@ export default {
   noDemGcps: 'Keine aktivierten GCPs mit Koordinaten.',
   demNote:
     'DEM-Höhe an jedem GCP minus seine vermessene Höhe, die größten zuerst. Ein mittlerer Versatz ungleich null ist ein systematischer vertikaler Versatz.',
+  datumMix: {
+    title: 'Höhen mischen womöglich zwei Höhenbezüge',
+    finding:
+      '{kind, select, poses {Kamerapositionen gegenüber den berechneten Kameras} checkpoints {Checkpoints ' +
+      'gegenüber dem Modell} other {Das DEM gegenüber den GCPs}}: {n, plural, one {# Punkt liegt} other ' +
+      '{# Punkte liegen}} im Mittel {mean} auseinander, etwa die Geoidundulation hier ({geoid}). {kind, ' +
+      'select, poses {Die Höhen des Modells (aus den GCPs)} checkpoints {Die Höhen der GCPs} other {Die Höhen ' +
+      'des DEM}} wirken {sense, select, ellipsoidal {ellipsoidisch und die {kind, select, poses ' +
+      '{der Kamerapositionen} checkpoints {der Checkpoints} other {der GCPs}} orthometrisch (über dem Geoid)} ' +
+      'other {orthometrisch (über dem Geoid) und die {kind, select, poses {der Kamerapositionen} checkpoints ' +
+      '{der Checkpoints} other {der GCPs}} ellipsoidisch}}. Prüfen Sie, mit welchem Höhenbezug jeweils ' +
+      'importiert wurde.',
+  },
 }

@@ -144,4 +144,16 @@ export default {
   noDemGcps: 'No enabled GCPs with coordinates.',
   demNote:
     'DEM height at each GCP minus its surveyed Z, worst-first. A non-zero mean bias is a systematic vertical offset.',
+  datumMix: {
+    title: 'Heights may mix two vertical datums',
+    finding:
+      '{kind, select, poses {Camera positions against the solved cameras} checkpoints {Checkpoints against the ' +
+      'model} other {The DEM against the GCPs}}: {n, plural, one {# point sits} other {# points sit}} {mean} ' +
+      'apart on average, about the geoid undulation here ({geoid}). {kind, select, poses {The model’s heights ' +
+      '(from the GCPs)} checkpoints {The GCPs’ heights} other {The DEM’s heights}} look {sense, select, ' +
+      'ellipsoidal {ellipsoidal and {kind, select, poses {the camera positions’} checkpoints {the checkpoints’} ' +
+      'other {the GCPs’}} orthometric (above the geoid)} other {orthometric (above the geoid) and {kind, ' +
+      'select, poses {the camera positions’} checkpoints {the checkpoints’} other {the GCPs’}} ellipsoidal}}. ' +
+      'Check the vertical datum each was imported with.',
+  },
 }

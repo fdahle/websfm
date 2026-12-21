@@ -6,6 +6,7 @@ Notable changes to WebSfM. The format follows
 ## [Unreleased]
 
 ### Added
+- **A check for mixed vertical datums.** Evaluate ▸ Accuracy and the exported Quality Report warn when the camera positions, the checkpoints or the DEM sit apart from the GCPs by about the geoid undulation at the site on every point, the mark of ellipsoidal and orthometric heights mixed, and say which side's heights look which.
 - **CE90 and LE90 in the Quality Report.** Beside the ASPRS figures, the report gives the horizontal radius and the height error that hold 90 % and 95 % of the errors, from the RMSE and as observed at the points, and Evaluate ▸ Accuracy shows CE90 / LE90 as a tile. Without checkpoints, they come from the GCPs, each left out of the georeference in turn and predicted by the rest, and the report says so.
 - **DEMs open styled in GIS software.** A DEM's GeoTIFF now carries its heights' unit and statistics (minimum, maximum, mean, spread and the share of cells with a height) as GDAL writes them, so QGIS stretches it to the height range at once and gdalinfo names the unit, without scanning the whole file first.
 - **A pinned version says when there is a newer one.** A version opened at its own address (a link in a paper, a bookmark) shows a short notice naming the newest version, with a button to open it and a box to stop the notice for that version. The pinned version itself is unchanged, and every pinned version shows the notice, older ones too.

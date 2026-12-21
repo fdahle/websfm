@@ -1,5 +1,5 @@
 <script setup>
-import { linearCrsUnit } from '../../../core/crs.js'
+import { linearCrsUnit, metresPerCrsUnit } from '../../../core/crs.js'
 import { useProjectsStore } from '../../../stores/useProjectsStore.js'
 
 import { ref, computed, onMounted, shallowRef, watch } from 'vue'
@@ -20,6 +20,9 @@ import {
   LOO_MIN_CONTROLS,
 } from '../../../core/eval/asprsAccuracy.js'
 import { sampleDemAtGcpsFull } from '../../../utils/demCogSample.js'
+import { geoidUndulationAt } from '../../../utils/geoidAt.js'
+import { datumMixFindings, datumMixMessage } from '../../../core/eval/datumMix.js'
+import WarnBox from '../ui/WarnBox.vue'
 import { EVAL_THRESHOLDS as T } from '../../../core/eval/health.js'
 import { useLog } from '../../../composables/useLog.js'
 import { createLatest } from '../../../utils/latestOnly.js'
@@ -432,6 +435,33 @@ const demRows = computed(() =>
     absDz: r.dz == null ? null : Math.abs(r.dz),
   })),
 )
+// ── Vertical datum check (core/eval/datumMix.js): an offset of ±N between camera
+// positions, checkpoints or the DEM and the GCPs ──
+const geoidN = ref(null)
+watch(
+  // Every comparison here is against the GCPs, so N is taken at them.
+  [() => projects.currentCrs, () => gcpsStore.gcps.length],
+  async (_n, _o, onCleanup) => {
+    let stale = false
+    onCleanup(() => (stale = true))
+    const n = await geoidUndulationAt(gcpsStore.gcps, projects.currentCrs)
+    if (!stale) geoidN.value = n
+  },
+  { immediate: true },
+)
+const datumWarnings = computed(() => {
+  const groups = [
+    { kind: 'poses', dz: poseRows.value.map((r) => r.dz) },
+    { kind: 'checkpoints', dz: gcpRows.value.filter((r) => r.enabled && r.role === 'check').map((r) => r.dz) },
+    { kind: 'demGcps', dz: recon.dem ? demRows.value.map((r) => r.dz) : [] },
+  ]
+  const len = (v) => `${fix(v, 2)} ${crsUnit.value}`
+  return datumMixFindings({
+    groups,
+    N: geoidN.value,
+    metresPerUnit: metresPerCrsUnit(projects.currentCrs) ?? 1,
+  }).map((f) => datumMixMessage(f, len))
+})
 const demStats = computed(() => {
   const sampled = demRows.value.filter((r) => r.dz != null)
   const n = sampled.length
@@ -616,6 +646,9 @@ const demColumns = [
 </script>
 
 <template>
+  <WarnBox v-for="(m, i) in datumWarnings" :key="i">
+    <strong>{{ t('evalAccuracy.datumMix.title') }}.</strong> {{ tx(m) }}
+  </WarnBox>
   <div class="seg-row">
     <button v-for="id in TABS" :key="id" class="seg-btn" :class="{ active: tab === id }" @click="tab = id">
       {{ t(`evalAccuracy.tab.${id}`) }}
