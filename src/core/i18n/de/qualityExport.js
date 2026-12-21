@@ -75,6 +75,8 @@ export default {
     cams: 'Kameras',
     refined: 'fx ausgeglichen',
     nominal: 'fx nominell',
+    field:
+      '{sensor}: mittleres Bildresiduum jeder Zelle aus {n, number} Beobachtungen, {m, number}-fach vergrößert. Ein Muster ist ein Objektiv- oder Rahmenfehler, den das Modell nicht aufgenommen hat.',
   },
 
   gcp: {

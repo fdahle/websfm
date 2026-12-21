@@ -114,6 +114,26 @@ describe('buildReportHtml', () => {
     expect(html).not.toMatch(/https?:\/\/|javascript:|svg\+xml/)
   })
 
+  it('draws image-residual fields from their numbers, never from markup passed in', () => {
+    const field = {
+      x0: 0,
+      y0: 0,
+      w: 100,
+      h: 50,
+      cols: 2,
+      rows: 1,
+      magnify: 10,
+      nObs: 20,
+      cells: [{ i: 0, j: 0, du: 1, dv: 0, n: 10 }],
+    }
+    const html = buildReportHtml({
+      sections: [{ title: 'Calibration', fields: [{ field, caption: 'Cam <1>' }, { svg: '<script>x</script>' }] }],
+    })
+    expect(html.match(/<figure class="field"><svg /g)).toHaveLength(1)
+    expect(html).toContain('Cam &lt;1&gt;')
+    expect(html).not.toContain('<script')
+  })
+
   it('tolerates an empty report', () => {
     const html = buildReportHtml({})
     expect(html).toContain('Quality Report')

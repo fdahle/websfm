@@ -58,6 +58,9 @@ export default {
     term: '{v, number, ::.0000}',
     termP: '{v, number, ::.00000}',
     termPx: '{v, number, ::.00} px',
+    fieldTitle: 'Residuals over the image',
+    field:
+      'Mean residual of each cell over {n, number} observations, drawn {m, number}× enlarged. A pattern (a swirl, arrows outwards or all one way) is lens or frame error the model did not take up; short arrows in every direction are a lens that fits.',
     curve: 'Δr(r): {dr, number, ::.000} at the edge (r ≈ {r, number, ::.00})',
     noLens: 'No lens distortion for this camera group.',
   },

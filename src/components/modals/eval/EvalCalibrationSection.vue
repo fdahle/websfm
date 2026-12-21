@@ -9,6 +9,7 @@ import { radialCurve, focalDelta } from '../../../core/eval/calibration.js'
 import { EVAL_THRESHOLDS } from '../../../core/eval/health.js'
 import { FOCAL_UNFIXED_SHARE, focalSigmaShare, focalSigmaPct } from '../../../core/sfm/focalSigma.js'
 import { useI18n } from '../../../composables/useI18n.js'
+import { residualField, residualFieldSvg } from '../../../core/eval/residualField.js'
 import I18nText from '../../I18nText.vue'
 
 // Quality Report ▸ Calibration: per camera group the BA-refined focal vs nominal, the lens
@@ -91,6 +92,27 @@ const rows = computed(() => {
     })
     .filter((r) => r.nCams > 0 || r.dist)
 })
+
+// Each group's image-residual field (core/eval/residualField.js), kept per model: a
+// thumbnail landing must not re-project every observation.
+const fieldCache = new WeakMap() // points → Map(sensorId → { key, field, svg })
+function fieldOf(sensorId) {
+  const cloud = recon.mainSparseCloud
+  const points = cloud?.points
+  if (!points?.forEachPointOf) return null
+  const uuids = imagesStore.images.filter((im) => im.sensorId === sensorId).map((im) => im.uuid)
+  const key = `${cloud.cameras?.size}:${uuids.length}`
+  let bySensor = fieldCache.get(points)
+  if (!bySensor) fieldCache.set(points, (bySensor = new Map()))
+  let hit = bySensor.get(sensorId)
+  if (!hit || hit.key !== key) {
+    const field = residualField(recon.sparseCameras, points, uuids)
+    hit = { key, field, svg: field ? residualFieldSvg(field, { width: 320 }) : '' }
+    bySensor.set(sensorId, hit)
+  }
+  return hit.field ? hit : null
+}
+const fields = computed(() => new Map(rows.value.map((r) => [r.id, fieldOf(r.id)])))
 
 const num = (key, v) => (v == null ? '—' : t(key, { v }))
 // The focal σ as a percentage, rounded as the log writes it (focalSigma.js).
@@ -226,6 +248,19 @@ const drAtEdge = (curve) => (curve.length ? curve[curve.length - 1].dr : null)
         </div>
       </template>
       <div v-else class="cal-empty">{{ t('quality.calibration.noLens') }}</div>
+      <div v-if="fields.get(s.id)" class="field-wrap">
+        <div class="cal-k">{{ t('quality.calibration.fieldTitle') }}</div>
+        <!-- eslint-disable-next-line vue/no-v-html -- numbers only, drawn by core/eval/residualField.js -->
+        <div class="field" v-html="fields.get(s.id).svg"></div>
+        <div class="curve-cap">
+          {{
+            t('quality.calibration.field', {
+              n: fields.get(s.id).field.nObs,
+              m: fields.get(s.id).field.magnify,
+            })
+          }}
+        </div>
+      </div>
     </div>
   </template>
 </template>
@@ -291,6 +326,15 @@ const drAtEdge = (curve) => (curve.length ? curve[curve.length - 1].dr : null)
 .unit {
   font-size: 11px;
   color: var(--text-dim);
+}
+.field-wrap {
+  margin-top: 10px;
+}
+.field :deep(svg) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 4px 0;
 }
 .curve-wrap {
   display: flex;

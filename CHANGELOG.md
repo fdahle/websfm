@@ -6,6 +6,7 @@ Notable changes to WebSfM. The format follows
 ## [Unreleased]
 
 ### Added
+- **Residual vector fields per camera group.** Quality Report ▸ Calibration and the exported report draw each camera group's tie point residuals over the image as arrows, averaged in cells, so leftover lens distortion, a principal point that is off or mixed cameras show as a pattern.
 - **Cameras coloured by how well they fit.** View ▸ Scene ▸ **Camera Colour** colours each camera in the 3D view by its photo's reprojection error or by how many tie points it sees, on a colour-blind-safe scale shown in the legend, so a photo that does not fit stands out where it sits in the block.
 - **Planar pairs in the match list.** View ▸ Inspect ▸ Matches has an **H/F** column with each pair's homography-to-fundamental inlier ratio, and marks the pairs that are planar or a pure rotation, which link photos but cannot start a model. The ratio is now saved with the matches; matches saved by an earlier version show it after Match Features runs again.
 - **LAS 1.4 and the heights' datum in point clouds.** Export ▸ Point Cloud ▸ **LAS 1.4** writes the newer point formats 6 and 7, with classes up to 255 and the CRS as WKT, for software that asks for them. LAS, LAZ, LAS 1.4 and COPC files of a georeferenced cloud now also name the heights' vertical datum when the georeference declares one, so PDAL and QGIS know whether the heights are ellipsoidal, EGM96 or EGM2008.

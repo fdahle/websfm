@@ -58,6 +58,14 @@ or GCPs cannot fix the focal at all; add either, or oblique photos. When two len
 are strongly correlated (such as the focal and k1), the card names them: the photos tell
 them apart only weakly, and an error in one is taken up by the other.
 
+Each camera group also shows its residuals over the image: every tie point observation
+of its photos, averaged in cells, each cell's mean drawn as an arrow, enlarged. Short
+arrows pointing every which way are a lens that fits. A pattern is not: arrows pointing
+out of or into the centre are radial distortion left over, a swirl is tangential, and
+arrows all one way are a principal point or a scan frame off. Try a fuller lens model
+(Sparse Model ▸ [Self-calibration](guide:sparse-reconstruction)), or check that the
+group's photos come from one camera.
+
 ## Accuracy
 Residuals for GCPs, camera positions, scale evidence, and reference DEM checks are only
 meaningful in their stated units and frame. Look for directional or spatial patterns,

@@ -50,6 +50,9 @@ export default {
     term: '{v, number, ::.0000}',
     termP: '{v, number, ::.00000}',
     termPx: '{v, number, ::.00} px',
+    fieldTitle: 'Residuen über das Bild',
+    field:
+      'Mittleres Residuum jeder Zelle aus {n, number} Beobachtungen, {m, number}-fach vergrößert gezeichnet. Ein Muster (ein Wirbel, Pfeile nach außen oder alle in eine Richtung) ist ein Objektiv- oder Rahmenfehler, den das Modell nicht aufgenommen hat; kurze Pfeile in alle Richtungen zeigen ein passendes Objektiv.',
     curve: 'Δr(r): {dr, number, ::.000} am Rand (r ≈ {r, number, ::.00})',
     noLens: 'Keine Verzeichnung für diese Kameragruppe.',
   },

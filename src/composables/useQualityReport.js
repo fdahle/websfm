@@ -23,6 +23,7 @@ import { perImageResiduals, unregisteredReason, leftOutPhotos, secondaryModelOf 
 import { sampleDemAtGcpsFull } from '../utils/demCogSample.js'
 import { geoidUndulationAt } from '../utils/geoidAt.js'
 import { datumMixFindings, datumMixMessage } from '../core/eval/datumMix.js'
+import { residualField } from '../core/eval/residualField.js'
 import { compareDemToReference } from '../core/eval/demCompare.js'
 import { rasterUnits } from '../core/products/rasterUnits.js'
 import { focalDelta } from '../core/eval/calibration.js'
@@ -178,6 +179,7 @@ export function useQualityReport() {
       })
       .filter((r) => r.nCams > 0)
   })
+  const uuidsOfSensor = (id) => imagesStore.images.filter((im) => im.sensorId === id).map((im) => im.uuid)
   const focalDeltas = computed(() => sensorRows.value.map((r) => r.delta.deltaPct))
 
   // Mean per-map valid-depth coverage %, from the index meta (or live planes).
@@ -526,6 +528,13 @@ export function useQualityReport() {
           nominal: f2(s.nominalFx, 1),
           delta: f2(s.delta.deltaPct, 1),
         })),
+        fields: sensorRows.value
+          .map((s) => ({ s, field: residualField(cameras.value, points.value, uuidsOfSensor(s.id)) }))
+          .filter(({ field }) => field)
+          .map(({ s, field }) => ({
+            field,
+            caption: say(msg('qualityExport.calibration.field', { sensor: s.label, n: field.nObs, m: field.magnify })),
+          })),
       })
     }
 

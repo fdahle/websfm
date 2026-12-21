@@ -66,6 +66,11 @@ test('Quality Report shows the precision, the control check and correlated lens 
   await expect(report.locator('.cal-note', { hasText: 'Strongly correlated terms' })).toHaveText(
     'Strongly correlated terms: k2 ↔ k3 -0.98, k1 ↔ k2 -0.90. Each pair is told apart only weakly by these photos.',
   )
+  // The group's residuals over the image: arrows drawn from the model's observations.
+  const field = report.locator('.field-wrap')
+  await expect(field).toContainText('Residuals over the image')
+  await expect(field.locator('svg path').first()).toBeAttached()
+  await expect(field).toContainText(/over [\d,]+ observations, drawn \d+× enlarged/)
 
   // ── Accuracy ▸ Precision, in full ──
   const uuids = await page.evaluate(async () =>

@@ -15,12 +15,14 @@
 //     rows?:    [ { <key>: string|number } ],          // pre-formatted cells
 //     chart?:   { xLabel, yLabel, caption?, bars: [{ label, value, pct? }] },   // inline SVG bars
 //     figures?: [{ src, caption }],   // src a data:image/png|jpeg|webp URL; others are dropped
+//     fields?:  [{ field, caption }],   // image-residual fields (core/eval/residualField.js), drawn here
 //     note?: string,
 //   }],
 // }
 
 import { msg } from '../i18n/msg.js'
 import { reportText } from './reportText.js'
+import { residualFieldSvg } from '../eval/residualField.js'
 
 function esc(s) {
   return String(s ?? '').replace(
@@ -129,12 +131,26 @@ function figures(list) {
     .join('')}</div>`
 }
 
+// Image-residual fields as inline SVG: drawn here from the numbers, never passed in
+// as markup, so the document stays free of anything it did not make itself.
+function vectorFields(list) {
+  const ok = (list ?? []).filter((f) => f?.field?.cells?.length)
+  if (!ok.length) return ''
+  return `<div class="figs">${ok
+    .map(
+      (f) =>
+        `<figure class="field">${residualFieldSvg(f.field, { width: 300 })}<figcaption>${esc(f.caption)}</figcaption></figure>`,
+    )
+    .join('')}</div>`
+}
+
 function section(s, T) {
   return `<section>
     <h2>${esc(s.title)}</h2>
     ${tiles(s.tiles)}
     ${barChart(s.chart, T)}
     ${figures(s.figures)}
+    ${vectorFields(s.fields)}
     ${dataTable(s.columns, s.rows)}
     ${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}
   </section>`
@@ -171,6 +187,7 @@ const STYLE = `
   .chart .bv { font-size: 10px; fill: #444; } .chart .bl { font-size: 11px; fill: #444; } .chart .ax { font-size: 11px; fill: #666; }
   .figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
   .figs img { width: 100%; height: auto; border: 1px solid #e2e2e2; border-radius: 4px; background: #fafafa; }
+  .figs .field svg { width: 100%; height: auto; display: block; }
   .dt td.small { font-size: 11px; color: #444; }
   @media print { body { padding: 0; } h2 { break-after: avoid; } section { break-inside: avoid; } }
 `

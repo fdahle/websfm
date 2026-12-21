@@ -77,6 +77,8 @@ export default {
     cams: 'Cams',
     refined: 'Refined fx',
     nominal: 'Nominal fx',
+    field:
+      '{sensor}: mean image residual of each cell over {n, number} observations, drawn {m, number}× enlarged. A pattern is lens or frame error the model did not take up.',
   },
 
   gcp: {
