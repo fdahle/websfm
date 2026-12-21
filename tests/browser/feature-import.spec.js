@@ -132,6 +132,13 @@ test('matched points from a CSV become keypoints and verified matches', async ({
   await panel.click({ button: 'right' })
   await page.getByRole('button', { name: 'Rotate clockwise' }).click()
   await expect(photo).toHaveAttribute('style', /rotate\(90deg\)/)
+  // WebKit may lay the turned photo out a frame after the style changes.
+  await expect
+    .poll(async () => {
+      const b = await photo.boundingBox()
+      return b.height > b.width
+    })
+    .toBe(true)
   const after = await photo.boundingBox()
   const box = await panel.boundingBox()
   // Landscape turned to portrait, fitted inside its panel.

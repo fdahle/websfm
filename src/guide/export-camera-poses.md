@@ -31,7 +31,8 @@ and in the model's own frame and units with none of these, or with the dialog's
 **Georeference** (or **Apply scale**, **Apply orientation**) box unticked. Estimated
 poses carry accuracies when the sparse model was solved with GCPs or camera positions
 and has a [precision](help:a-posteriori-precision) (Quality Report ▸ Accuracy ▸
-Precision): each camera's σ in X, Y and Z in the CRS's units, and its orientation σ in
+Precision): each camera's σ in X, Y and Z in the CRS's units (metres in a geographic
+CRS), and its orientation σ in
 degrees about the camera's own axes, which for a photo looking straight down are omega,
 phi and kappa.
 
