@@ -19,6 +19,22 @@ import { nounFor, pluralize } from '../textFormat.js'
 import { localArrays } from '../bigArray.js'
 import { normalAt } from './octNormals.js'
 
+// Whether the rays from camera centres A and B to P open at least the angle whose
+// cosine is cosMin: a view under it does not count as seeing P for the two-photo rule,
+// as geomFilter.js counts its views (it cannot vouch for the depth there).
+function hasParallax(A, B, P, cosMin) {
+  const ax = P.x - A[0],
+    ay = P.y - A[1],
+    az = P.z - A[2]
+  const bx = P.x - B[0],
+    by = P.y - B[1],
+    bz = P.z - B[2]
+  return !(
+    ax * bx + ay * by + az * bz >
+    cosMin * Math.sqrt((ax * ax + ay * ay + az * az) * (bx * bx + by * by + bz * bz))
+  )
+}
+
 // Camera-frame depth (z) of world point X in map m.
 const refDepthOf = (m, X) => m.R[2][0] * X[0] + m.R[2][1] * X[1] + m.R[2][2] * X[2] + m.t[2]
 
@@ -194,7 +210,8 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
         slabCount = 1,
       } = request
       const C = cameraCenter(m),
-        rad = Math.max(0, Math.round(consistencyPx))
+        rad = Math.max(0, Math.round(consistencyPx)),
+        cosMinTri = Math.cos((minTriAngleDeg * Math.PI) / 180)
       if (slabIndex !== planSlab) {
         planSequence(request.plan, rad)
         planSlab = slabIndex
@@ -214,8 +231,8 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
       const [agree, angle, seen, open, dsum, nsum] = localArrays([
         [Uint32Array, n],
         [Float64Array, n],
-        // The maps the pixel's point falls inside (in front, within the frame), for
-        // the two-photo rule (fusionSlabSteps needHere).
+        // The maps the pixel's point falls inside (in front, within the frame, at the
+        // parallax gate), for the two-photo rule (fusionSlabSteps needHere), up to two.
         [Uint8Array, n],
         // The eligible pixels still open (not yet enough agreeing views, or no view with
         // the parallax), as positions in `elig`, compacted after every comparison. Once
@@ -261,7 +278,16 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
           const cu = Math.round(p.u),
             cv = Math.round(p.v),
             tol = depthTolRel * p.depth
-          if (cu >= 0 && cu < other.width && cv >= 0 && cv < other.height && seen[e] < 255) seen[e]++
+          // Only whether one view at most sees it matters (needHere): counted to two.
+          if (
+            seen[e] < 2 &&
+            cu >= 0 &&
+            cu < other.width &&
+            cv >= 0 &&
+            cv < other.height &&
+            (minTriAngleDeg <= 0 || hasParallax(C, otherC, P, cosMinTri))
+          )
+            seen[e]++
           let hit = false
           for (let dv = -rad; dv <= rad && !hit; dv++) {
             const y = cv + dv
@@ -470,6 +496,7 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
   const reach = tiled ? (plan.reach ?? 0) : 0
   const batchPx = plan.checkBatchPx ?? DENSIFY_CHECK_BATCH_PX
   const twoPhotoStereo = plan.twoPhotoStereo === true
+  const cosMinTri = Math.cos((minTriAngleDeg * Math.PI) / 180)
   const { onProgress } = hooks
   const inv = 1 / mergeCell,
     axKey = 'xyz'[axis]
@@ -687,7 +714,15 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
             if (!p) continue
             const cu = Math.round(p.u),
               cv = Math.round(p.v)
-            if (cu >= 0 && cu < c.m.width && cv >= 0 && cv < c.m.height) seen++
+            if (
+              seen < 2 &&
+              cu >= 0 &&
+              cu < c.m.width &&
+              cv >= 0 &&
+              cv < c.m.height &&
+              (minTriAngleDeg <= 0 || hasParallax(camCenters[mi], camCenters[ci], P, cosMinTri))
+            )
+              seen++
             const tol = depthTolRel * p.depth
             let hit = false
             for (let dv = -rad; dv <= rad && !hit; dv++) {

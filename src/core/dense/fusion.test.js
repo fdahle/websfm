@@ -240,6 +240,20 @@ describe.each(Object.keys(RUNNERS))('fusion on a known plane (%s)', (runner) => 
     for (const p of points(twoPhoto)) expect(offPlane(p)).toBeLessThan(1e-4)
   })
 
+  it('counts a view under the parallax gate as not seeing the point, as the filter does', async () => {
+    // A photo 2 cm beside the first (~0.1°, under the 2° gate) and one 1.5 m away, whose
+    // own pixels are left out (cost above maxCost) so it only checks the others: the
+    // first two each see the ground with one view that has the parallax, so the
+    // two-photo rule asks only that one, as with the pair alone.
+    const opts = { minViews: 3, minTriAngleDeg: 2, twoPhotoStereo: true, maxCost: 0.8 }
+    const checker = (C) => render(C, { cost: 0.9 })
+    const pair = await fuse([render([0, 0.4, 0.2]), checker([1.5, 0.4, 0.2])], opts)
+    expect(pair.count).toBeGreaterThan(300)
+    const twin = await fuse([render([0, 0.4, 0.2]), render([0.02, 0.4, 0.2]), checker([1.5, 0.4, 0.2])], opts)
+    expect(twin.count).toBeGreaterThan(0.9 * pair.count)
+    for (const p of points(twin)) expect(offPlane(p)).toBeLessThan(1e-4)
+  })
+
   it('culls pixels that agree only at too little parallax', async () => {
     // Cameras 2 cm apart at 10 m: ~0.1° between rays, under the 2° gate.
     const maps = row([-0.02, 0, 0.02]).map((C) => render(C))
