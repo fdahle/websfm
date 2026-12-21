@@ -103,8 +103,9 @@ test('a project moved to a folder and back still reads its images and masks', as
       const id = useProjectsStore().projects.find((p) => p.name === 'Move me').id
       return ((await readLog(id)) ?? []).map((e) => e.id)
     })
+  // The log reaches storage a moment after the project opens: slow on a busy CI runner.
+  await expect.poll(async () => (await logIds()).length, { timeout: 15_000 }).toBeGreaterThan(0)
   const loggedBefore = await logIds()
-  expect(loggedBefore.length).toBeGreaterThan(0)
   await app(page, 'moveCurrentProjectToFolder()')
   await expect(page.locator('.toast', { hasText: 'Project moved to folder' })).toBeVisible()
   await expect(page.locator('.loading-overlay')).toHaveCount(0)
