@@ -88,3 +88,26 @@ test('a changed model offers Rebuild Outdated, whose workflow rebuilds the produ
   expect(count).toBe(1)
   expect(errors).toEqual([])
 })
+
+// Reconstruct ▸ Field Check: a workflow of the quick on-site steps, opened in the builder.
+test('Field Check opens the quick on-site workflow in the builder', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'one browser is enough')
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await openFixture(page)
+  await page.getByRole('tab', { name: 'Reconstruct', exact: true }).click()
+  await page
+    .locator('.ribbon')
+    .getByRole('button', { name: /Field\s*Check/ })
+    .click()
+  await expect(page.getByRole('dialog', { name: /Workflow Builder/ })).toBeVisible()
+  const wf = await page.evaluate(async () => {
+    const { useWorkflowsStore } = await import('/src/stores/useWorkflowsStore.js')
+    const w = useWorkflowsStore().workflows.filter((x) => x.name === 'Field check')
+    return w.map((x) => x.blocks.map((b) => `${b.type}${b.settings.preset ? `:${b.settings.preset}` : ''}`))
+  })
+  expect(wf).toEqual([
+    ['image-quality', 'detect-features:low', 'match-features:low', 'reconstruct:low', 'eval-coverage'],
+  ])
+  expect(errors).toEqual([])
+})

@@ -26,6 +26,14 @@ first when the products were georeferenced and the fit is gone, then depth maps,
 cloud, mesh, DEM, orthophoto. Each starts from its dialog's last settings and runs again;
 check them, then **Run workflow**. Nothing starts by itself.
 
+## Check on site
+**Reconstruct ▸ Field Check** opens a workflow for the field, before you leave: Image
+Quality (blurry photos, near-duplicates), then detection, matching and the sparse model at
+their Low presets, then the Coverage map, so a gap in the flight or photos that will not
+align show while you can still take more. It runs [offline](guide:offline) once WebSfM has been opened with
+a connection. Its keypoints, matches and model are quick ones: at the office, run
+Detect and Match Features and Sparse Model again at your usual settings.
+
 ## Run a workflow
 **Preflight** checks that each block has its inputs, including those earlier blocks
 make. **Run workflow** runs them in order; you can also run one block or start from it.

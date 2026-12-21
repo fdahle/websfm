@@ -307,6 +307,10 @@ export default {
       label: 'Veraltete\nneu erstellen',
       tip: 'Die Produkte, die ein geändertes Modell veralten ließ, der Reihe nach mit ihren letzten Einstellungen neu erstellen',
     },
+    'field-check': {
+      label: 'Vor-Ort-\nPrüfung',
+      tip: 'Vor Ort prüfen, ob die Fotos sich ausrichten lassen und das Gebiet abdecken: eine schnelle Ausrichtung in niedriger Auflösung, dann die Abdeckungskarte',
+    },
     'menu-model': { label: 'Modell' },
     'optimize-cameras': {
       label: 'Kameras optimieren…',

@@ -445,6 +445,16 @@ export const TABS = [
             icon: 'redo',
             needs: ['outdated'],
           },
+          {
+            // A quick alignment on site at the Low presets, then the Coverage map, opened
+            // in the Workflow Builder (composables/useFieldCheck.js).
+            id: 'field-check',
+            guide: 'workflow-builder',
+            tip: 'Check on site that the photos align and cover the area: a quick alignment at low resolution, then the coverage map',
+            label: 'Field\nCheck',
+            icon: 'footprint',
+            needs: ['images'],
+          },
         ],
       },
       {
