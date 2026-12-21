@@ -1,5 +1,6 @@
 <script setup>
 import { useI18n } from '../../../composables/useI18n.js'
+import { useModalsStore } from '../../../stores/useModalsStore.js'
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
@@ -8,6 +9,7 @@ import { useExpandedSet } from '../../../composables/useExpandedSet.js'
 import { useInlineRename } from '../../../composables/useInlineRename.js'
 import ContextMenu from './ContextMenu.vue'
 import { useSidebar } from './sidebarContext.js'
+const modals = useModalsStore()
 
 // The cloud list rows, shared by the three provenance-split sections
 // (Reconstruction / Products / Reference Data). Renders a fragment of <li>s so
@@ -121,6 +123,12 @@ function fromMenu(fn) {
       />
       <span v-else class="item-name">{{ cloud.name }}</span>
       <span
+        v-if="cloud.note"
+        class="note-mark"
+        :title="t('note.mark', { text: cloud.note })"
+        :aria-label="t('note.mark', { text: cloud.note })"
+      ></span>
+      <span
         v-if="rowState.get(cloud.id)?.showMain"
         class="main-badge"
         :title="t(`sidebar.clouds.mainTitle.${cloud.kind}`)"
@@ -219,6 +227,9 @@ function fromMenu(fn) {
       </button>
       <button class="ctx-item" @click="fromMenu((c) => startRename(c.id, c.name))">
         {{ t('sidebar.clouds.menu.rename') }}
+      </button>
+      <button class="ctx-item" @click="fromMenu((c) => (modals.noteTarget = { kind: 'product', id: c.id }))">
+        {{ t('note.menu') }}
       </button>
       <div class="ctx-sep"></div>
       <button class="ctx-item danger" @click="fromMenu((c) => sidebar.removeCloud(c.id))">

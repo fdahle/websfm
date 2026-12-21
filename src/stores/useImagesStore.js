@@ -35,6 +35,7 @@ import { PROJECT_FORMAT_VERSION } from '../core/projectFormat.js'
 import { APP_VERSION } from '../utils/appBuild.js'
 import { imageIndexCsv } from '../core/io/imageIndex.js'
 import { editCommand } from '../core/help/consoleEdits.js'
+import { cleanNote, noteGist, noteForCommand } from '../core/notes.js'
 
 // Reading one byte forces the browser to validate the file behind a blob (a File
 // handle is re-checked on every read), so a moved or deleted file shows up here.
@@ -263,6 +264,8 @@ export const useImagesStore = defineStore('images', () => {
           detectSettings: img.detectSettings ?? null,
           // Tools ▸ Images ▾ ▸ Image quality; absent ⇒ never measured.
           quality: img.quality ?? null,
+          // Right-click ▸ Note… (core/notes.js); absent ⇒ none.
+          ...(img.note ? { note: img.note } : {}),
           // A photo still restoring has not loaded its mask or depth preview yet; a save
           // then (sensor auto-grouping during an open) keeps what its record said, or
           // the next open would never load them.
@@ -379,6 +382,20 @@ export const useImagesStore = defineStore('images', () => {
     log(`Renamed image "${previous}" → "${trimmed}"`, 'info', 'Images', {
       channel: 'activity',
       command: editCommand('image rename', [previous, trimmed]),
+    })
+    if (isPersisting()) save()
+    return true
+  }
+
+  // Right-click ▸ Note… (core/notes.js): a photo's note; blank text removes it.
+  function setImageNote(id, text) {
+    const img = imageById(id)
+    const note = cleanNote(text)
+    if (!img || note === (img.note ?? '')) return false
+    img.note = note || null
+    log(note ? `Note on "${img.name}": ${noteGist(note)}` : `Note on "${img.name}" removed`, 'info', 'Images', {
+      channel: 'activity',
+      command: editCommand('image note', note ? [img.name, noteForCommand(note)] : [img.name]),
     })
     if (isPersisting()) save()
     return true
@@ -891,6 +908,7 @@ export const useImagesStore = defineStore('images', () => {
       detectScale: record.detectScale ?? null,
       detectSettings: record.detectSettings ?? null,
       quality: record.quality ?? null,
+      note: typeof record.note === 'string' && record.note ? record.note : null,
       mask: null,
       // Known before the mask itself loads: what a depth run keys the mask by.
       hasMaskRecord: !!record.hasMask,
@@ -1213,6 +1231,7 @@ export const useImagesStore = defineStore('images', () => {
     addImages,
     removeImage,
     renameImage,
+    setImageNote,
     setImagesEnabled,
     createImageGroup,
     renameImageGroup,

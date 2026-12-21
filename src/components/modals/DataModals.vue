@@ -48,6 +48,7 @@ import RasterStyleModal from './products/RasterStyleModal.vue'
 import SensorTableModal from './inspect/SensorTableModal.vue'
 import SplitSensorModal from './inspect/SplitSensorModal.vue'
 const QualityReportModal = defineAsyncComponent(() => import('./eval/QualityReportModal.vue'))
+const NoteModal = defineAsyncComponent(() => import('./inspect/NoteModal.vue'))
 
 // The data dialogs, lifted out of App.vue: imports, the image / sensor / GCP /
 // pose / match tables, fiducials, symbology and the Quality Report hub.
@@ -59,6 +60,8 @@ const { cameras, clouds, rasterProducts, sparseCameras, canGeoreferenceGcps, val
   storeToRefs(reconstructionStore)
 const { setCloudStyle, setProductStyle } = reconstructionStore
 const imagesStore = useImagesStore()
+const gcpsStore = useGcpsStore()
+const modals = useModalsStore()
 const { images, selectedId } = storeToRefs(imagesStore)
 const { selectImage } = imagesStore
 const { importDefaults: gcpImportDefaults, gcps } = storeToRefs(useGcpsStore())
@@ -210,6 +213,22 @@ const {
   sfmImportSession,
   usedKeysOf,
 } = useAppContext()
+// Right-click ▸ Note…: the item it was opened on, and where its note is saved.
+const noteItem = computed(() => {
+  const target = modals.noteTarget
+  if (!target) return null
+  if (target.kind === 'image') {
+    const img = imagesStore.images.find((i) => i.id === target.id)
+    return img && { name: img.name, note: img.note ?? '', save: (text) => imagesStore.setImageNote(img.id, text) }
+  }
+  if (target.kind === 'gcp') {
+    const g = gcpsStore.gcps.find((x) => x.id === target.id)
+    return g && { name: g.name, note: g.note ?? '', save: (text) => gcpsStore.setGcpNote(g.id, text) }
+  }
+  const p = reconstructionStore.productById(target.id) ?? clouds.value.find((c) => c.id === target.id)
+  return p && { name: p.name, note: p.note ?? '', save: (text) => reconstructionStore.setProductNote(p.id, text) }
+})
+
 // Quality Report ▸ Overview: a row's next step. The report closes so the dialog or the
 // GCP view it opens is in front.
 function runHealthAction(a) {
@@ -633,6 +652,17 @@ const infoImage = computed(() => (infoImageId.value ? imagesStore.imageById(info
         }
       "
       @action="runHealthAction"
+    />
+  </Teleport>
+
+  <Teleport to="body">
+    <NoteModal
+      v-if="noteItem"
+      :kind="modals.noteTarget.kind"
+      :name="noteItem.name"
+      :note="noteItem.note"
+      @save="noteItem.save"
+      @close="modals.noteTarget = null"
     />
   </Teleport>
 

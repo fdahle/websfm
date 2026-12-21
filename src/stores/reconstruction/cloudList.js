@@ -10,6 +10,8 @@ import { isStreamed } from '../../core/lod/streamed.js'
 import { computed } from 'vue'
 import { mainOf } from '../../core/products/productSet.js'
 import { productLogSource } from '../../core/logRules.js'
+import { cleanNote, noteGist, noteForCommand } from '../../core/notes.js'
+import { editCommand } from '../../core/help/consoleEdits.js'
 import { scoped } from '../../core/i18n/msg.js'
 
 export function createCloudList({
@@ -254,7 +256,27 @@ export function createCloudList({
     return true
   }
 
+  // Right-click ▸ Note… (core/notes.js): a model's, cloud's or mesh's note; blank removes it.
+  function setCloudNote(id, text) {
+    const cloud = clouds.value.find((c) => c.id === id)
+    const note = cleanNote(text)
+    if (!cloud || note === (cloud.note ?? '')) return false
+    cloud.note = note || null
+    log(
+      note ? `Note on "${cloud.name}": ${noteGist(note)}` : `Note on "${cloud.name}" removed`,
+      'info',
+      productLogSource(cloud.kind),
+      {
+        channel: 'activity',
+        command: editCommand('product note', note ? [cloud.name, noteForCommand(note)] : [cloud.name]),
+      },
+    )
+    save()
+    return true
+  }
+
   return {
+    setCloudNote,
     makeCloudId,
     selectedCloud,
     cameras,

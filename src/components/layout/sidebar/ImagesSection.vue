@@ -29,6 +29,7 @@ import ContextMenu from './ContextMenu.vue'
 import { useI18n } from '../../../composables/useI18n.js'
 import { useSidebar } from './sidebarContext.js'
 import { hasExifGps } from '../../../core/io/gpsTag.js'
+const modals = useModalsStore()
 
 defineProps({
   open: { type: Boolean, default: true },
@@ -797,6 +798,12 @@ function revealRow(key) {
             @blur="commitRename"
           />
           <span v-else class="item-name">{{ row.img.name }}</span>
+          <span
+            v-if="row.img.note"
+            class="note-mark"
+            :title="t('note.mark', { text: row.img.note })"
+            :aria-label="t('note.mark', { text: row.img.note })"
+          ></span>
           <span v-if="!isImageEnabled(row.img)" class="off-tag" :title="t('sidebar.images.offTitle')">{{
             t('sidebar.images.off')
           }}</span>
@@ -934,6 +941,15 @@ function revealRow(key) {
           @click="fromMenu((img) => startRename(img.id, img.name))"
         >
           {{ t('sidebar.images.menu.rename') }}
+        </button>
+        <button
+          class="ctx-item"
+          :class="{ 'ctx-disabled': ctxIsMulti }"
+          :disabled="ctxIsMulti"
+          :title="ctxIsMulti ? t('sidebar.images.menu.oneImage') : null"
+          @click="fromMenu((img) => (modals.noteTarget = { kind: 'image', id: img.id }))"
+        >
+          {{ t('note.menu') }}
         </button>
         <div class="ctx-sep"></div>
         <button class="ctx-item" @click="ctxNewGroup">

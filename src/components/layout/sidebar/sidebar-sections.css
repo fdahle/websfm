@@ -524,3 +524,14 @@
     font-weight: 700;
   }
 }
+
+/* Right-click ▸ Note…: a mark on the row; the note shows on hover. */
+.note-mark {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--text-dim);
+  cursor: help;
+}
+.note-mark::before {
+  content: '✎';
+}

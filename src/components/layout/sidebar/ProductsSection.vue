@@ -13,6 +13,8 @@ import { productMapBlocker } from '../../../core/products/productLayers.js'
 import ContextMenu from './ContextMenu.vue'
 import { useSidebar } from './sidebarContext.js'
 import { t, tx } from '../../../composables/useI18n.js'
+import { useModalsStore } from '../../../stores/useModalsStore.js'
+const modals = useModalsStore()
 
 // Deliverables the app produced: computed dense/mesh clouds, the DEM/ortho rasters
 // and the contour lines traced from the DEM. Split from Reference Data by *provenance*, not data type — everything
@@ -151,6 +153,12 @@ function toggleMap(row) {
             @blur="commitRename"
           />
           <span v-else class="item-name">{{ row.name }}</span>
+          <span
+            v-if="row.product.note"
+            class="note-mark"
+            :title="t('note.mark', { text: row.product.note })"
+            :aria-label="t('note.mark', { text: row.product.note })"
+          ></span>
           <span v-if="row.showMain" class="main-badge" :title="t('sidebar.products.mainTitle')">{{
             t('sidebar.clouds.main')
           }}</span>
@@ -258,6 +266,9 @@ function toggleMap(row) {
         </button>
         <button class="ctx-item" @click="fromMenu((r) => startRename(r.id, r.name))">
           {{ t('sidebar.clouds.menu.rename') }}
+        </button>
+        <button class="ctx-item" @click="fromMenu((r) => (modals.noteTarget = { kind: 'product', id: r.id }))">
+          {{ t('note.menu') }}
         </button>
         <div class="ctx-sep"></div>
         <button class="ctx-item danger" @click="fromMenu((r) => sidebar.removeProduct(r.id))">

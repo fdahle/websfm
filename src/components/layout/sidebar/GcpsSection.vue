@@ -9,7 +9,9 @@ import { useSidebar } from './sidebarContext.js'
 import { gcpReadiness, controlReadiness, gcpsAwaitGeoreference } from '../../../core/gcpReadiness.js'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 import { t } from '../../../composables/useI18n.js'
+import { useModalsStore } from '../../../stores/useModalsStore.js'
 import { computed } from 'vue'
+const modals = useModalsStore()
 
 defineProps({
   open: { type: Boolean, default: true },
@@ -117,6 +119,12 @@ function reprojFor(gcpId, imageId) {
             :title="isExpanded(gcp.id) ? t('sidebar.gcps.collapse') : t('sidebar.gcps.expand')"
           ></button>
           <span class="item-name">{{ gcp.name }}</span>
+          <span
+            v-if="gcp.note"
+            class="note-mark"
+            :title="t('note.mark', { text: gcp.note })"
+            :aria-label="t('note.mark', { text: gcp.note })"
+          ></span>
           <span v-if="notReadyTitle(gcp)" class="ready-warn" :title="notReadyTitle(gcp)">⚠</span>
           <span class="role-badge" :class="roleBadge(gcp).cls" :title="roleBadge(gcp).title">
             {{ roleBadge(gcp).text }}
@@ -205,6 +213,9 @@ function reprojFor(gcpId, imageId) {
     <ContextMenu :menu="gcpCtx">
       <button class="ctx-item" @click="fromMenu((g) => sidebar.showProductInfo({ gcpId: g.id }))">
         {{ t('sidebar.gcps.showInfo') }}
+      </button>
+      <button class="ctx-item" @click="fromMenu((g) => (modals.noteTarget = { kind: 'gcp', id: g.id }))">
+        {{ t('note.menu') }}
       </button>
       <div class="ctx-sep"></div>
       <button class="ctx-item danger" @click="fromMenu((g) => sidebar.removeGcp(g.id))">

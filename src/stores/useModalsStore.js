@@ -23,6 +23,8 @@ export const useModalsStore = defineStore('modals', () => {
   const newProjectCanCancel = ref(true)
   const saveProjectOpen = ref(false) // Export project file (.websfm) options
   const workflowBuilderOpen = ref(false)
+  // Right-click ▸ Note…: { kind: 'image' | 'gcp' | 'product', id }; null ⇒ closed.
+  const noteTarget = ref(null)
   const detectFeaturesOpen = ref(false)
   const matchFeaturesOpen = ref(false)
   const imageTableOpen = ref(false)
@@ -154,6 +156,7 @@ export const useModalsStore = defineStore('modals', () => {
   const flagsOpen = ref(false)
 
   return {
+    noteTarget,
     settingsOpen,
     settingsTab,
     projectSettingsOpen,

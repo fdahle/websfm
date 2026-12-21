@@ -6,6 +6,7 @@ Notable changes to WebSfM. The format follows
 ## [Unreleased]
 
 ### Added
+- **Notes on photos, GCPs and products.** Right-click one and choose Note… to write down what the next person should know, such as a GCP that was moved or the light on the day; a mark beside the name shows the note on hover, and notes are saved with the project and in the project file.
 - **Field Check.** Reconstruct ▸ Field Check opens a workflow for checking on site, offline, that the photos align and cover the area: Image Quality, a quick alignment at the Low presets, then the Coverage map, so a gap shows while more photos can still be taken.
 - **Near-duplicate photos found before matching.** Tools ▸ Images ▾ ▸ Image quality also flags photos taken one after another with nearly the same view, as a hovering drone or a burst takes them, and keeps the sharpest of each run unflagged, so Remove flagged leaves one of each. Images scored by an earlier version are checked for near-duplicates after they are scored again.
 - **Next steps in the Quality Report's overview.** Each row of Quality Report ▸ Overview that has a next step has a button for it: the command that builds a missing result, Georeference for a model left in its own frame, or the GCP view on a GCP that stands out from the rest. The overview also flags that one GCP, the share of ground only one or two photos see on aerial blocks, and whether the model is georeferenced.

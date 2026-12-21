@@ -69,6 +69,13 @@ read from storage when needed, so the first overlay after opening may take a mom
 A project from an older version is upgraded when opened (the console says how) and then
 no longer opens in older versions; one from a newer version needs a page reload.
 
+## Notes
+Right-click a photo, a GCP or a product and choose **Note…** to write down what the next
+person should know: a GCP that was moved, the light, a camera setting, why a photo was
+left out. A ✎ beside the name shows the note on hover. Notes are saved with the project
+and in the project file; clear the text to remove one. In the console it is `image note`,
+`gcp note` or `product note`, with the name and the text in quotes.
+
 ## Your settings on another computer
 Settings are kept in the browser, not in a project. **Settings ▸ Storage ▸ Export** saves
 your preferences, dialog presets and workflow templates to `websfm-settings.json`;

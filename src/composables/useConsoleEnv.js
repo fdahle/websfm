@@ -75,6 +75,7 @@ export function useConsoleEnv({
   const EDIT = {
     image: {
       rename: ([img, name]) => imagesStore.renameImage(img.id, name) || `"${img.name}" keeps its name`,
+      note: ([img, text]) => imagesStore.setImageNote(img.id, text ?? '') || `"${img.name}": the note is unchanged`,
       enable: ([list]) => imagesStore.setImagesEnabled(ids(list), true) || 'Already enabled',
       disable: ([list]) => imagesStore.setImagesEnabled(ids(list), false) || 'Already disabled',
     },
@@ -127,6 +128,7 @@ export function useConsoleEnv({
     product: {
       main: ([p]) => (recon.setMainProduct(p.id) === false ? `"${p.name}" is already the main one` : undefined),
       rename: ([p, name]) => void (isRaster(p) ? recon.renameProduct(p.id, name) : recon.renameCloud(p.id, name)),
+      note: ([p, text]) => recon.setProductNote(p.id, text ?? '') || `"${p.name}": the note is unchanged`,
       remove: ([p]) => void (isRaster(p) ? recon.removeProduct(p.id) : recon.removeCloud(p.id)),
       show: ([p]) => (
         isRaster(p) ? recon.setProductVisible(p.id, true) : recon.setCloudVisible(p.id, true),
@@ -172,6 +174,7 @@ export function useConsoleEnv({
         return `GCP ${g.name}: x ${r.x ?? '—'}, y ${r.y ?? '—'}, z ${r.z ?? '—'}, accuracy ${r.accuracyStatus}, datum ${r.verticalDatum}`
       },
       role: ([g, role]) => void gcps.setGcpRole(g.id, role),
+      note: ([g, text]) => gcps.setGcpNote(g.id, text ?? '') || `${g.name}: the note is unchanged`,
       enable: ([list]) => list.forEach((g) => gcps.setGcpEnabled(g.id, true)),
       disable: ([list]) => list.forEach((g) => gcps.setGcpEnabled(g.id, false)),
       remove: ([list]) => list.forEach((g) => gcps.removeGcp(g.id)),

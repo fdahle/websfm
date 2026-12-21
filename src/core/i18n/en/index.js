@@ -38,6 +38,7 @@ import footprints from './footprints.js'
 import flags from './flags.js'
 import gcpImport from './gcpImport.js'
 import gcps from './gcps.js'
+import note from './note.js'
 import glossary from './glossary.js'
 import guide from './guide.js'
 import importCameras from './importCameras.js'
@@ -152,6 +153,7 @@ export default {
   flags,
   gcpImport,
   gcps,
+  note,
   glossary,
   guide,
   importCameras,

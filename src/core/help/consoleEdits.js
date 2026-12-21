@@ -73,6 +73,11 @@ export const EDITS = [
     needs: ['images'],
     actions: {
       rename: { args: ['item', 'name'], help: 'Rename a photo' },
+      note: {
+        args: ['item', 'name?'],
+        names: ['image', 'note'],
+        help: 'Write a note on a photo, saved with the project (no text removes it)',
+      },
       enable: { args: ['items'], help: 'Enable photos: later runs use them again' },
       disable: { args: ['items'], help: 'Disable photos: later runs leave them out' },
     },
@@ -148,6 +153,11 @@ export const EDITS = [
     actions: {
       main: { args: ['item'], help: 'Set a model, cloud, mesh, DEM or orthophoto as the main one' },
       rename: { args: ['item', 'name'], help: 'Rename a product' },
+      note: {
+        args: ['item', 'name?'],
+        names: ['product', 'note'],
+        help: 'Write a note on a product, saved with the project (no text removes it)',
+      },
       remove: { args: ['item'], help: 'Remove a product' },
       show: { anytime: true, args: ['item'], help: 'Show a product' },
       hide: { anytime: true, args: ['item'], help: 'Hide a product' },
@@ -197,6 +207,11 @@ export const EDITS = [
         names: ['gcp', 'role'],
         options: ['control', 'check', 'marker'],
         help: 'Make a GCP a control point, a checkpoint or a marker',
+      },
+      note: {
+        args: ['item', 'name?'],
+        names: ['gcp', 'note'],
+        help: 'Write a note on a GCP, saved with the project (no text removes it)',
       },
       enable: { args: ['items'], help: 'Use GCPs again' },
       disable: { args: ['items'], help: 'Leave GCPs out of the solution' },

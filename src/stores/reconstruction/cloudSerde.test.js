@@ -160,6 +160,16 @@ describe('sparse cloud round trip', () => {
     expect(flagged.secondary).toBe(true)
   })
 
+  it('keeps its note (Note…) through a save and a load, and writes none when blank', () => {
+    const back = deserializeCloud(
+      JSON.parse(JSON.stringify(serializeCloud(sparseCloud({ note: 'Flown at low sun' })))),
+      makeCloudId,
+    )
+    expect(back.note).toBe('Flown at low sun')
+    expect('note' in serializeCloud(sparseCloud({ note: null }))).toBe(false)
+    expect('note' in roundTrip(sparseCloud())).toBe(false)
+  })
+
   it("keeps the cloud's own calibration through a save (JSON) and a load", () => {
     const calibration = {
       groups: [

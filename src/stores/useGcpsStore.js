@@ -30,6 +30,7 @@ import { useProjectsStore } from './useProjectsStore.js'
 import { pluralize } from '../core/textFormat.js'
 import { REFERENCE_ACCURACY_DEFAULTS } from '../core/defaults.user.js'
 import { editCommand } from '../core/help/consoleEdits.js'
+import { cleanNote, noteGist, noteForCommand } from '../core/notes.js'
 
 // Default accuracy of image observations (marker projections), in pixels.
 // Ground-coordinate accuracy has no implicit default: it must be declared.
@@ -472,6 +473,21 @@ export const useGcpsStore = registerProjectStore(
       if (!g || !trimmed) return
       g.name = trimmed
       save()
+    }
+
+    // Right-click ▸ Note… (core/notes.js): a GCP's note; blank text removes it.
+    function setGcpNote(id, text) {
+      const g = gcps.value.find((x) => x.id === id)
+      const note = cleanNote(text)
+      if (!g || note === (g.note ?? '')) return false
+      if (note) g.note = note
+      else delete g.note
+      log(note ? `Note on ${g.name}: ${noteGist(note)}` : `Note on ${g.name} removed`, 'info', 'Georeferencing', {
+        channel: 'activity',
+        command: editCommand('gcp note', note ? [g.name, noteForCommand(note)] : [g.name]),
+      })
+      save()
+      return true
     }
 
     function setGcpRole(id, role) {
@@ -956,6 +972,7 @@ export const useGcpsStore = registerProjectStore(
       addPoint,
       addGcp,
       setGcpName,
+      setGcpNote,
       setGcpRole,
       setGcpEnabled,
       setGcpVerticalDatum,

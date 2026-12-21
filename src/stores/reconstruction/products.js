@@ -8,6 +8,7 @@ import { demPreview as workerDemPreview } from '../../workers/computeClient.js'
 import * as opfs from '../../utils/opfs.js'
 import { productMapBlocker } from '../../core/products/productLayers.js'
 import { editCommand } from '../../core/help/consoleEdits.js'
+import { cleanNote, noteGist, noteForCommand } from '../../core/notes.js'
 import { render } from '../../core/i18n/index.js'
 
 // The computed raster products (DEMs and orthophotos, several of each, one of each
@@ -57,6 +58,22 @@ export function createProducts({
       command: editCommand('product rename', [previous, trimmed]),
     })
     saveProductRecord(renamed)
+    return true
+  }
+
+  // Right-click ▸ Note… (core/notes.js): a DEM's or orthophoto's note; blank removes it.
+  function setProductNote(id, text) {
+    const product = productById(id)
+    const note = cleanNote(text)
+    if (!product || note === (product.note ?? '')) return false
+    const name = product.name || fallbackName(product.kind)
+    const next = { ...product, note: note || null }
+    replaceRecord(next)
+    log(note ? `Note on "${name}": ${noteGist(note)}` : `Note on "${name}" removed`, 'info', 'Products', {
+      channel: 'activity',
+      command: editCommand('product note', note ? [name, noteForCommand(note)] : [name]),
+    })
+    saveProductRecord(next)
     return true
   }
 
@@ -249,6 +266,7 @@ export function createProducts({
     productForKind,
     addCoregisteredDem,
     renameProduct,
+    setProductNote,
     setMainProduct,
     setProductStyle,
     saveProductRecord,

@@ -295,6 +295,7 @@ export const useReconstructionStore = registerProjectStore(
       setCloudVisible,
       removeCloud,
       renameCloud,
+      setCloudNote,
     } = createCloudList({
       clouds,
       dem,
@@ -357,6 +358,7 @@ export const useReconstructionStore = registerProjectStore(
     const {
       productById,
       renameProduct,
+      setProductNote: setRasterNote,
       setMainProduct: setMainRaster,
       setProductStyle,
       saveProductRecord,
@@ -1048,6 +1050,8 @@ export const useReconstructionStore = registerProjectStore(
       renameCloud,
       removeProduct,
       renameProduct,
+      // Right-click ▸ Note… on any product: a cloud, mesh or model, or a DEM / orthophoto.
+      setProductNote: (id, text) => (productById(id) ? setRasterNote(id, text) : setCloudNote(id, text)),
       setProductStyle,
       addCoregisteredDem,
       productLayers,
