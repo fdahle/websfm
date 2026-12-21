@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cloudToLasParts, parseLas, parseLasSource } from './las.js'
+import { cloudToLasParts, parseLas, parseLasSource, readLasHeader } from './las.js'
 import { blobSource } from '../../utils/blobParts.js'
 import { joinParts } from './parts.js'
 
@@ -440,5 +440,57 @@ describe('LAS return numbers round trip', () => {
     const read = parseLas(cloudToLas(cloud({ returnNumber, numberOfReturns })))
     expect([...read.attributes.returnNumber]).toEqual([1, 2, 0])
     expect([...read.attributes.numberOfReturns]).toEqual([1, 2, 3])
+  })
+})
+
+// The GeoKey directory a file's 34735 VLR holds, as [key, loc, count, value] rows.
+function geoKeysOf(las) {
+  const h = readLasHeader(las)
+  const v = h.vlrs.find((r) => r.recordId === 34735)
+  const dv = new DataView(v.data.buffer, v.data.byteOffset, v.data.byteLength)
+  const n = dv.getUint16(6, true)
+  return Array.from({ length: n }, (_, i) => [0, 1, 2, 3].map((j) => dv.getUint16(8 + i * 8 + j * 2, true)))
+}
+
+describe("the heights' datum and LAS 1.4", () => {
+  const flat = {
+    count: 3,
+    pos: Float64Array.from(PTS.flatMap((p) => [p.x, p.y, p.z])),
+    col: Uint8Array.from(PTS.flatMap((p) => p.color)),
+    attributes: {
+      classification: Uint8Array.of(2, 64, 200), // over 31: only formats 6-10 hold it
+      scanAngle: Float32Array.of(-12.5, 0, 30.25),
+    },
+  }
+
+  it('tags the vertical datum in the GeoKeys of a LAS 1.2 file', () => {
+    const keys = geoKeysOf(cloudToLas(PTS, { crsCode: 32633, vertical: { datum: 'geoid:EGM2008', unit: 'm' } }))
+    expect(keys).toContainEqual([4096, 0, 1, 3855]) // EGM2008 height
+    expect(keys).toContainEqual([4099, 0, 1, 9001]) // metre
+    // Unknown heights: no vertical key, as before.
+    expect(geoKeysOf(cloudToLas(PTS, { crsCode: 32633 })).some((k) => k[0] === 4096)).toBe(false)
+  })
+
+  it('writes point format 7 with a WKT VLR, and reads back classes over 31 and fractional scan angles', () => {
+    const wkt = 'COMPD_CS["WGS 84 / UTM zone 33N + EGM2008 height",PROJCS["x"],VERT_CS["EGM2008 height"]]'
+    const las = joinParts(cloudToLasParts(flat, { crsCode: 32633, las14: true, wkt }))
+    const h = readLasHeader(las)
+    expect([h.versionMajor, h.versionMinor, h.format, h.recordLength]).toEqual([1, 4, 7, 36])
+    const dv = new DataView(las.buffer, las.byteOffset)
+    expect(dv.getUint16(6, true) & 16).toBe(16) // global encoding: CRS is WKT
+    expect(h.vlrs.map((v) => v.recordId)).toEqual([2112]) // WKT only, no GeoKeys
+    const text = new TextDecoder().decode(h.vlrs[0].data).replace(/\0+$/, '')
+    expect(text).toBe(wkt)
+    const back = parseLas(las)
+    expect(Array.from(back.attributes.classification)).toEqual([2, 64, 200])
+    expect(Array.from(back.attributes.scanAngle)).toEqual([-12.5, 0, 30.25].map((v) => expect.closeTo(v, 2)))
+    expect(Array.from(back.col.slice(0, 3))).toEqual([10, 200, 30])
+    expect(back.pos[0]).toBeCloseTo(500000.123, 3)
+  })
+
+  it('in a 1.2 file the class over 31 goes to extra bytes instead (what the 1.4 option avoids)', () => {
+    const h = readLasHeader(joinParts(cloudToLasParts(flat, { crsCode: 32633 })))
+    expect(h.format).toBe(2)
+    expect(h.extraBytes.map((e) => e.name)).toContain('classification')
   })
 })

@@ -99,7 +99,7 @@ const emit = defineEmits(['close', 'run', 'target'])
 // catalogue (core/i18n/en/export.js ▸ format.<kind>.<id>): a label, a blurb under it,
 // and a hint for the Format step's line when the format needs more; else the kind's.
 const FORMATS = {
-  cloud: ['ply-binary', 'ply-ascii', 'las', 'laz', 'copc', 'e57', 'xyz'],
+  cloud: ['ply-binary', 'ply-ascii', 'las', 'las14', 'laz', 'copc', 'e57', 'xyz'],
   mesh: ['ply-binary', 'ply-ascii', 'glb', 'obj', 'stl'],
   model: ['json', 'transforms'],
   colmap: ['workspace', 'database', 'txt', 'bin', 'transforms', 'openmvg', 'nvm', 'metashape'],

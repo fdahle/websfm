@@ -26,6 +26,8 @@ export function similarityForExport(resolved) {
       unit: resolved.unit,
       crs: resolved.crs,
       source: 'georef',
+      // The heights' datum (the georeference's), for the files that can name it.
+      verticalDatum: resolved.verticalDatum ?? 'unknown',
     }
   }
   const f = resolved?.frameSpec

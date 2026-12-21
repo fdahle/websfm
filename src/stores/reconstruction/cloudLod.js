@@ -445,7 +445,17 @@ export function createCloudLod({
   // points the Points filters keep.
   async function exportCloudLod(
     cloud,
-    { format, color = true, sim = null, crsCode = null, geographic = false, filter = null, name, crsWkt = null } = {},
+    {
+      format,
+      color = true,
+      sim = null,
+      crsCode = null,
+      geographic = false,
+      vertical = null,
+      filter = null,
+      name,
+      crsWkt = null,
+    } = {},
     onProgress,
   ) {
     const pid = projectId()
@@ -461,6 +471,7 @@ export function createCloudLod({
         sim: sim ? JSON.parse(JSON.stringify(sim)) : null,
         crsCode,
         geographic,
+        vertical,
         filter: filter ? JSON.parse(JSON.stringify(filter)) : null,
         name: name ?? cloud.name,
         crsWkt,

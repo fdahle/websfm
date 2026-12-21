@@ -23,7 +23,10 @@ import { applySimilarity } from '../products/georef.js'
 import { geoKeysForEpsg } from '../products/geotiff.js'
 import {
   encodeLasPoints,
+  encodeLas14Points,
   writeLasHeader,
+  writeLas14Header,
+  wktBytes,
   extraBytesVlr,
   LAS_RECORD_F2,
   LAS_RECORD_F3,
@@ -31,6 +34,7 @@ import {
   gpsTimeIsStandard,
 } from '../io/las.js'
 import { LASZIP_VLR_USER_ID, LASZIP_VLR_RECORD_ID } from '../io/laz.js'
+import { copcPlanFor, lodWkt } from './copcWrite.js'
 import { cloudToPlyParts, FLOAT32_EXACT_ABS } from '../products/exporters.js'
 import { cloudToXyzParts } from '../io/cloudText.js'
 import { createE57Writer } from '../io/e57.js'
@@ -109,11 +113,17 @@ export function lodToLas(
     sim = null,
     crsCode = null,
     geographic = false,
+    vertical = null,
+    las14 = false,
+    wkt = null,
     filter = null,
     tally = newTally(),
   } = {},
 ) {
-  const plan = lasPlanFor(lod)
+  // LAS 1.4 (point format 6/7, its CRS in WKT): the plan COPC writes by, else 2/3.
+  const plan = las14
+    ? copcPlanFor(lod.layout.attributes ?? [], lod.stats?.ranges ?? {}, !!lod.layout.colour)
+    : lasPlanFor(lod)
   const placed = sim ? placedFrame(lod.bounds, sim) : null
   const { scale, offset } = placed ?? lod.layout
   const byReturn = [0, 0, 0, 0, 0]
@@ -130,7 +140,7 @@ export function lodToLas(
         const k = (rn ? rn[i] : 1) - 1
         if (k >= 0 && k < 5) byReturn[k]++
       }
-      const records = encodeLasPoints({
+      const records = (las14 ? encodeLas14Points : encodeLasPoints)({
         n: pts.count,
         getX: (i) => pts.pos[3 * i],
         getY: (i) => pts.pos[3 * i + 1],
@@ -156,11 +166,17 @@ export function lodToLas(
   }
   function header(lazVlr = null) {
     // Placed by a georeference: the project's CRS, not the source file's projection.
-    const vlrs = sim
-      ? crsCode
-        ? [geoKeyVlr(crsCode, geographic)]
+    // LAS 1.4 names its CRS in WKT only: the project's when placed, else the source's.
+    const sourceWkt = las14 && !sim ? lodWkt(lod) : null
+    const vlrs = las14
+      ? (sim ? wkt : sourceWkt)
+        ? [{ userId: 'LASF_Projection', recordId: 2112, description: 'OGC WKT', data: wktBytes(sim ? wkt : sourceWkt) }]
         : []
-      : (lod.file?.projection ?? []).map((v) => ({ ...v, data: fromBase64(v.data) }))
+      : sim
+        ? crsCode
+          ? [geoKeyVlr(crsCode, geographic, vertical)]
+          : []
+        : (lod.file?.projection ?? []).map((v) => ({ ...v, data: fromBase64(v.data) }))
     if (plan.extra.length) vlrs.push(extraBytesVlr(plan.extra))
     if (lazVlr)
       vlrs.push({ userId: LASZIP_VLR_USER_ID, recordId: LASZIP_VLR_RECORD_ID, description: 'lazcodec', data: lazVlr })
@@ -183,7 +199,7 @@ export function lodToLas(
       maxY: lod.bounds.max[1],
       maxZ: lod.bounds.max[2],
     }
-    return writeLasHeader({
+    return (las14 ? writeLas14Header : writeLasHeader)({
       n: written,
       vlrs,
       scale,
@@ -257,8 +273,8 @@ export function placedFrame(bounds, sim) {
 }
 
 // The GeoKeyDirectory VLR (LASF_Projection 34735) for an EPSG code, as io/las.js writes it.
-function geoKeyVlr(code, geographic) {
-  const keys = geoKeysForEpsg(code, geographic)
+function geoKeyVlr(code, geographic, vertical = null) {
+  const keys = geoKeysForEpsg(code, geographic, vertical)
   const dir = [1, 1, 0, keys.length]
   for (const k of keys) dir.push(k[0], k[1], k[2], k[3])
   const body = new Uint8Array(dir.length * 2)

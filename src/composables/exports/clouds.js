@@ -34,7 +34,7 @@ import { heightShifter } from '../../core/verticalDatum.js'
 import { EXPORT_DEFAULTS } from '../../core/defaults.user.js'
 import { EXPORT_TUNING } from '../../core/tuning.js'
 import { estimateExportBytes } from '../../core/io/exportSize.js'
-import { ensureProjection, transformAsync, metresPerCrsUnit } from '../../core/crs.js'
+import { ensureProjection, transformAsync, metresPerCrsUnit, linearCrsUnit } from '../../core/crs.js'
 import { zipParts } from '../../utils/zip.js'
 import { makeFrameModelResolver } from '../../core/sfm/displayFrame.js'
 import { hasDistortion } from '../../core/sfm/distortion.js'
@@ -205,7 +205,14 @@ export function createCloudExports({
     const region = insideRegion && !cloud.imported ? useReconstructionStore().activeRegion() : null
     const filtering = excludeClasses.length > 0 || !!region
     const name = exportFileName(fileName, cloudFileBase(cloud, target))
-    const ext = format === 'copc' ? 'copc.laz' : ['las', 'laz', 'xyz', 'e57'].includes(format) ? format : 'ply'
+    const ext =
+      format === 'copc'
+        ? 'copc.laz'
+        : format === 'las14'
+          ? 'las'
+          : ['las', 'laz', 'xyz', 'e57'].includes(format)
+            ? format
+            : 'ply'
     const out = await saveTarget(
       `${name}.${ext}`,
       { kind: 'cloud', format, points: cloud.count },
@@ -237,6 +244,10 @@ export function createCloudExports({
     // georeference names one.
     const m = frame.source === 'georef' && frame.crs ? /EPSG:(\d+)/i.exec(frame.crs) : null
     const crsCode = m ? Number(m[1]) : null
+    // The heights' datum, which LAS, LAZ, COPC and LAS 1.4 name beside the CRS.
+    const vertical = crsCode
+      ? { datum: frame.verticalDatum ?? null, unit: crsCode === 4326 ? 'm' : linearCrsUnit(frame.crs) }
+      : null
     // The dialog refuses this already (Export ▸ E57 holds metres); a console or workflow run
     // is refused here.
     if (format === 'e57' && e57CrsProblem(crsCode)) throw userError(msg('export.cloud.e57Units'))
@@ -246,7 +257,7 @@ export function createCloudExports({
     const sparseCopy = cloud.kind === 'dense' ? null : exportCloudCopy(cloud)
     // A dense cloud that goes through its octree even whole (below) is filtered there,
     // node by node in the worker: no pass over every point here first.
-    const octreeCapable = cloud.kind === 'dense' && (format === 'las' || format === 'laz' || format === 'e57') && !cell
+    const octreeCapable = cloud.kind === 'dense' && ['las', 'las14', 'laz', 'e57'].includes(format) && !cell
     const octreeWhole = octreeCapable && cloud.count * denseBytesPerPoint(cloud) > OCTREE_EXPORT_MIN_BYTES
     // The points the filters keep, checked and logged (null without filters).
     const keepMask = () => {
@@ -296,7 +307,8 @@ export function createCloudExports({
         sim: frame.sim,
         crsCode,
         geographic: crsCode === 4326,
-        crsWkt: format === 'e57' && crsCode ? await crsWkt(crsCode) : null,
+        vertical,
+        crsWkt: (format === 'e57' || format === 'las14') && crsCode ? await crsWkt(crsCode) : null,
         filter,
       })
       if (filter) {
@@ -351,8 +363,9 @@ export function createCloudExports({
         sim: frame.sim,
         cell,
         crsCode,
-        // COPC and E57 name their CRS in WKT: the EPSG catalog's where no template exists.
-        crsWkt: (format === 'copc' || format === 'e57') && crsCode ? await crsWkt(crsCode) : null,
+        vertical,
+        // COPC, E57 and LAS 1.4 name their CRS in WKT: the EPSG catalog's where no template exists.
+        crsWkt: ['copc', 'e57', 'las14'].includes(format) && crsCode ? await crsWkt(crsCode) : null,
         name: cloud.name,
         geographic: crsCode === 4326,
       },

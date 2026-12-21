@@ -47,13 +47,27 @@ function asciiField(dst, offset, text, width) {
 // written; without one (local frame) no CRS VLR is emitted. A flat cloud's
 // `attributes` are written as described at the top (attributes:false skips them).
 // Yields Uint8Array parts: the header (+ VLRs), then whole-record chunks.
+// `vertical` { datum, unit }: the heights' datum, tagged in the GeoKeys as a DEM's are.
+// `las14`: a LAS 1.4 file of point format 6 (7 with colour) instead, its CRS as the OGC
+// WKT the spec asks of those formats (`wkt`, compound with the heights' datum when that is
+// a geoid; withVerticalWkt), for software that reads only the newer formats or needs the
+// 8-bit classes, 15 returns and the scanner channel.
 /**
  * @param {*} points
- * @param {{ crsCode?: number | null, geographic?: boolean, attributes?: boolean, onLog?: (msg: string, level?: string, source?: string) => void, partBytes?: number }} [opts]
+ * @param {{ crsCode?: number | null, geographic?: boolean, attributes?: boolean, onLog?: (msg: string, level?: string, source?: string) => void, partBytes?: number, vertical?: { datum?: string | null, unit?: string | null } | null, las14?: boolean, wkt?: string | null }} [opts]
  */
 export function* cloudToLasParts(
   points,
-  { crsCode = null, geographic = false, attributes = true, onLog, partBytes = PART_BYTES } = {},
+  {
+    crsCode = null,
+    geographic = false,
+    attributes = true,
+    onLog,
+    partBytes = PART_BYTES,
+    vertical = null,
+    las14 = false,
+    wkt = null,
+  } = {},
 ) {
   const flat = points && points.pos ? points : null
   const n = flat ? (flat.count ?? flat.pos.length / 3) : points.length
@@ -93,9 +107,15 @@ export function* cloudToLasParts(
   const scale = [scaleFor(maxX - minX), scaleFor(maxY - minY), scaleFor(maxZ - minZ)]
   const offset = [minX, minY, minZ]
   onLog?.(
-    `LAS export: ${n.toLocaleString('en')} points, scale [${scale.map((s) => s.toPrecision(3)).join(', ')}], ` +
+    `LAS ${las14 ? '1.4' : ''}export: ${n.toLocaleString('en')} points, scale [${scale.map((s) => s.toPrecision(3)).join(', ')}], ` +
       `offset [${offset.map((o) => o.toPrecision(6)).join(', ')}]` +
-      (crsCode ? `, EPSG:${crsCode} GeoKey VLR` : ', no CRS VLR (local frame)'),
+      (!crsCode
+        ? ', no CRS VLR (local frame)'
+        : las14
+          ? wkt
+            ? `, EPSG:${crsCode} WKT VLR`
+            : `, no WKT for EPSG:${crsCode}, so no CRS VLR`
+          : `, EPSG:${crsCode} GeoKey VLR`),
     'info',
     'Export',
   )
@@ -103,8 +123,8 @@ export function* cloudToLasParts(
   // Optional CRS VLR: GeoKeyDirectory (record 34735) serialized as a u16 array
   // [1,1,0,nKeys, then 4 u16 per key] — same entries the GeoTIFF writer uses.
   let vlr = null
-  if (crsCode) {
-    const keys = geoKeysForEpsg(crsCode, geographic)
+  if (crsCode && !las14) {
+    const keys = geoKeysForEpsg(crsCode, geographic, vertical)
     const dir = [1, 1, 0, keys.length]
     for (const k of keys) dir.push(k[0], k[1], k[2], k[3])
     const body = new Uint8Array(dir.length * 2)
@@ -113,10 +133,13 @@ export function* cloudToLasParts(
     vlr = body
   }
   const vlrs = vlr ? [{ userId: 'LASF_Projection', recordId: 34735, description: 'GeoKeyDirectory', data: vlr }] : []
-  const plan = planLasAttributes(attributes && flat ? flat.attributes : null, n, { onLog })
+  if (las14 && crsCode && wkt)
+    vlrs.push({ userId: 'LASF_Projection', recordId: 2112, description: 'OGC WKT', data: wktBytes(wkt) })
+  const colour = !flat || !!flat.col
+  const plan = planLasAttributes(attributes && flat ? flat.attributes : null, n, { onLog, las14, colour })
   if (plan.extra.length) vlrs.push(extraBytesVlr(plan.extra))
 
-  yield writeLasHeader({
+  yield (las14 ? writeLas14Header : writeLasHeader)({
     n,
     vlrs,
     scale,
@@ -133,7 +156,7 @@ export function* cloudToLasParts(
   const per = Math.max(1, Math.floor(partBytes / plan.recordLength))
   for (let start = 0; start < n; start += per) {
     const len = Math.min(per, n - start)
-    yield encodeLasPoints({
+    yield (las14 ? encodeLas14Points : encodeLasPoints)({
       n: len,
       getX: (i) => getX(start + i),
       getY: (i) => getY(start + i),
@@ -545,6 +568,15 @@ export const EXTRA_BYTES_DESCRIPTOR_SIZE = 192
 const EXTRA_NAME_BYTES = 32
 const MAX_EXTRA_FIELDS = Math.floor(0xffff / EXTRA_BYTES_DESCRIPTOR_SIZE)
 
+// Every value within a range (a field held as a scaled number, the 1.4 scan angle).
+function inRange(values, n, range) {
+  for (let i = 0; i < n; i++) if (!(values[i] >= range[0] && values[i] <= range[1])) return false
+  return true
+}
+
+// An OGC WKT VLR's payload: the text, NUL-terminated (as COPC's).
+export const wktBytes = (wkt) => new TextEncoder().encode(`${wkt}\0`)
+
 function fitsNative(values, n, range) {
   for (let i = 0; i < n; i++) {
     const v = values[i]
@@ -566,24 +598,32 @@ function extraName(name, used) {
  * Decide where each attribute goes in a LAS record. Returns
  * `{ format, recordLength, native: { field: values }, extra: [{ name, source, values,
  *   dataType, size, offset }], dropped: [names] }` — `offset` is from the end of the
- * standard record. Format 3 is chosen exactly when a GPS time fits natively.
+ * standard record. Format 3 is chosen exactly when a GPS time fits natively; with
+ * `las14`, format 6 (7 with `colour`) by the 1.4 fields' ranges.
  * Attributes no extra-bytes type can hold (or past the VLR's 341 fields) are dropped.
  * @param {*} attributes
  * @param {number} n
- * @param {{ onLog?: (msg: string, level?: string, source?: string) => void }} [opts]
+ * @param {{ onLog?: (msg: string, level?: string, source?: string) => void, las14?: boolean, colour?: boolean }} [opts]
  */
-export function planLasAttributes(attributes, n, { onLog } = {}) {
+export function planLasAttributes(attributes, n, { onLog, las14 = false, colour = true } = {}) {
   const native = {},
     extra = [],
     dropped = []
   const used = new Set()
   let offset = 0
+  const table = las14 ? NATIVE_FIELDS_14 : NATIVE_FIELDS
   for (const [name, values] of Object.entries(attributes || {})) {
     if (!values || !(values.length >= n)) {
       dropped.push(name)
       continue
     }
-    if (Object.hasOwn(NATIVE_FIELDS, name) && fitsNative(values, n, NATIVE_FIELDS[name])) {
+    // Formats 6-10 keep the scan angle in 0.006° steps: any finite angle in range fits.
+    const fits =
+      Object.hasOwn(table, name) &&
+      (las14 && name === 'scanAngle'
+        ? fitsNative(values, n, null) && inRange(values, n, table[name])
+        : fitsNative(values, n, table[name]))
+    if (fits) {
       native[name] = values
       continue
     }
@@ -597,8 +637,9 @@ export function planLasAttributes(attributes, n, { onLog } = {}) {
     extra.push({ name: extraName(name, used), source: name, values, dataType, size, offset })
     offset += size
   }
-  const format = native.gpsTime ? 3 : 2
-  const recordLength = (format === 3 ? LAS_RECORD_F3 : LAS_RECORD_F2) + offset
+  const format = las14 ? (colour ? 7 : 6) : native.gpsTime ? 3 : 2
+  const recordLength =
+    (las14 ? (colour ? LAS_RECORD_F7 : LAS_RECORD_F6) : format === 3 ? LAS_RECORD_F3 : LAS_RECORD_F2) + offset
   if (Object.keys(native).length || extra.length || dropped.length) {
     onLog?.(
       `LAS attributes: point format ${format}, ${recordLength}-byte records` +

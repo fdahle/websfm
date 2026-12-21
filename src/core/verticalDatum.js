@@ -131,3 +131,27 @@ export function shiftRange({ min, max }, unit = 'm') {
   const f = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)}`
   return f(min) === f(max) ? `${f(min)} ${unit}` : `${f(min)} to ${f(max)} ${unit}`
 }
+
+// The two geoid height systems as WKT1 vertical CRSs (EPSG 5773 EGM96 height, 3855
+// EGM2008 height), for files whose CRS is WKT (LAS 1.4, COPC, E57).
+const VERT_CS_WKT = {
+  'geoid:EGM96':
+    'VERT_CS["EGM96 height",VERT_DATUM["EGM96 geoid",2005,AUTHORITY["EPSG","5171"]],' +
+    'UNIT["metre",1,AUTHORITY["EPSG","9001"]],AXIS["Gravity-related height",UP],AUTHORITY["EPSG","5773"]]',
+  'geoid:EGM2008':
+    'VERT_CS["EGM2008 height",VERT_DATUM["EGM2008 geoid",2005,AUTHORITY["EPSG","1027"]],' +
+    'UNIT["metre",1,AUTHORITY["EPSG","9001"]],AXIS["Gravity-related height",UP],AUTHORITY["EPSG","3855"]]',
+}
+
+/**
+ * A horizontal CRS's WKT1 with the heights' datum: a COMPD_CS of the two when the heights
+ * are a geoid's EGM96 or EGM2008 in metres, else the WKT as it is (ellipsoidal heights
+ * have no WKT1 compound form, and a national or unknown datum names nothing to write).
+ */
+export function withVerticalWkt(wkt, datum, unit = 'm') {
+  const vert = VERT_CS_WKT[datum]
+  if (!wkt || !vert || unit !== 'm' || !/^\s*(PROJCS|GEOGCS)\[/.test(wkt)) return wkt
+  const name = /^\s*\w+\["([^"]*)"/.exec(wkt)?.[1] ?? 'unnamed'
+  const vname = /^VERT_CS\["([^"]*)"/.exec(vert)[1]
+  return `COMPD_CS["${name} + ${vname}",${wkt},${vert}]`
+}

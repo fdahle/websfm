@@ -11,6 +11,7 @@ import {
 } from '../../core/products/exporters.js'
 import { zipParts } from '../../utils/zip.js'
 import { cloudToLasParts } from '../../core/io/las.js'
+import { withVerticalWkt } from '../../core/verticalDatum.js'
 import { cloudToLaz } from '../../core/io/laz.js'
 import { lodToCopc, memoryCopcSource, copcBlob } from '../../core/lod/copcWrite.js'
 import { epsgToWkt } from '../../core/products/wkt.js'
@@ -76,6 +77,7 @@ export function makeExportOps({ lazCodec = null } = {}) {
         crsCode = null,
         crsWkt = null,
         geographic = false,
+        vertical = null,
         name = 'points',
       },
     ],
@@ -93,6 +95,7 @@ export function makeExportOps({ lazCodec = null } = {}) {
         cloudToLaz(src, {
           crsCode,
           geographic,
+          vertical,
           compress: lazCodec.compress,
           createCompressor: lazCodec.createCompressor,
           onLog,
@@ -111,7 +114,7 @@ export function makeExportOps({ lazCodec = null } = {}) {
         attributes: src.attributes ?? {},
       }
       const { reader, lod } = memoryCopcSource(flat)
-      const wkt = crsCode ? (crsWkt ?? epsgToWkt(crsCode)) : null
+      const wkt = crsCode ? withVerticalWkt(crsWkt ?? epsgToWkt(crsCode), vertical?.datum, vertical?.unit) : null
       if (crsCode && !wkt) onLog(`COPC: no WKT for EPSG:${crsCode}, so the file names no CRS`, 'warn')
       let encoder = null
       const out = lodToCopc(reader, lod, {
@@ -127,8 +130,16 @@ export function makeExportOps({ lazCodec = null } = {}) {
         encoder?.free?.()
       }
       onLog(`COPC: ${reader.nodes.size.toLocaleString('en')} octree nodes, point format ${out.plan.format}`, 'info')
-    } else if (format === 'las') {
-      blob = partsToBlob(cloudToLasParts(src, { crsCode, geographic, onLog }), 'application/octet-stream')
+    } else if (format === 'las' || format === 'las14') {
+      // LAS 1.4 (point format 6/7) names its CRS in WKT, the heights' geoid compounded in.
+      const las14 = format === 'las14'
+      const wkt =
+        las14 && crsCode ? withVerticalWkt(crsWkt ?? epsgToWkt(crsCode), vertical?.datum, vertical?.unit) : null
+      if (las14 && crsCode && !wkt) onLog(`LAS 1.4: no WKT for EPSG:${crsCode}, so the file names no CRS`, 'warn')
+      blob = partsToBlob(
+        cloudToLasParts(src, { crsCode, geographic, vertical, las14, wkt, onLog }),
+        'application/octet-stream',
+      )
     } else if (format === 'xyz') {
       blob = partsToBlob(cloudToXyzParts(src, { color }), 'text/plain;charset=utf-8')
     } else if (format === 'e57') {

@@ -50,6 +50,14 @@ export default {
       'ply-binary': { label: 'PLY', blurb: 'binär (kompakt)' },
       'ply-ascii': { label: 'PLY', blurb: 'ASCII (Text)' },
       'las': { label: 'LAS', blurb: 'Vermessungsstandard' },
+      'las14': {
+        label: 'LAS 1.4',
+        blurb: 'Punktformat 6/7, CRS als WKT',
+        hint:
+          'Die neueren LAS-Punktformate: Klassen bis 255, bis zu 15 Echos, der Scannerkanal und das CRS als WKT ' +
+          '(mit dem Höhensystem des Geoids, wenn die Höhen EGM96 oder EGM2008 sind). Für Software, die LAS 1.4 ' +
+          'verlangt; einfaches LAS lesen mehr Programme.',
+      },
       'laz': { label: 'LAZ', blurb: 'komprimiertes LAS (5–10× kleiner)' },
       'copc': {
         label: 'COPC',

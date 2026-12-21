@@ -9,6 +9,8 @@ import { planExtract, extractPoints } from '../../core/lod/extract.js'
 import { transferList } from '../../core/bigArray.js'
 import { lodToLas, lodToText, lodToE57, lasPlanFor, newTally } from '../../core/lod/exportStream.js'
 import { lodToCopc, copcBlob, lodWkt } from '../../core/lod/copcWrite.js'
+import { withVerticalWkt } from '../../core/verticalDatum.js'
+import { epsgToWkt } from '../../core/products/wkt.js'
 import {
   streamedEditSource,
   planTiledEdit,
@@ -487,7 +489,17 @@ export function makeLodOps({ lazCodec = null } = {}) {
   // → { blob, count }
   async function exportLod([input], { emit }) {
     // `sim` places the points by the georeference (LAS, LAZ and E57; core/lod/exportStream.js).
-    const { lod, data, hierarchy, format, color = true, sim = null, crsCode = null, geographic = false } = input
+    const {
+      lod,
+      data,
+      hierarchy,
+      format,
+      color = true,
+      sim = null,
+      crsCode = null,
+      geographic = false,
+      vertical = null,
+    } = input
     const t0 = performance.now()
     const reader = await openSource(lod, { data, hierarchy })
     try {
@@ -497,7 +509,7 @@ export function makeLodOps({ lazCodec = null } = {}) {
         color,
         emit,
         t0,
-        place: { sim, crsCode, geographic },
+        place: { sim, crsCode, geographic, vertical },
         filter: input.filter ?? null,
         name: input.name ?? 'points',
         // E57 names its CRS: the project's when placed, else the one the source file names.
@@ -508,7 +520,7 @@ export function makeLodOps({ lazCodec = null } = {}) {
     }
   }
   async function writeLodExport(reader, { lod, format, color, emit, t0, place = {}, filter = null, name, crsWkt }) {
-    if (place.sim && !['las', 'laz', 'e57'].includes(format))
+    if (place.sim && !['las', 'las14', 'laz', 'e57'].includes(format))
       throw new Error(`a georeferenced octree export writes LAS, LAZ or E57, not ${format}`)
     const onProgress = (done, total) =>
       emit('progress', [done, total, msg('progress.label.writingPoints'), done / Math.max(1, total)])
@@ -530,8 +542,14 @@ export function makeLodOps({ lazCodec = null } = {}) {
     const body = () => [...(blob ? [blob] : []), ...batch]
     let type = 'application/octet-stream',
       written
-    if (format === 'las') {
-      const las = lodToLas(reader, lod, { onProgress, filter, tally, ...place })
+    if (format === 'las' || format === 'las14') {
+      // LAS 1.4: its CRS in WKT, the project's (with the heights' geoid) when placed.
+      const las14 = format === 'las14'
+      const wkt =
+        las14 && place.sim && place.crsCode
+          ? withVerticalWkt(crsWkt ?? epsgToWkt(place.crsCode), place.vertical?.datum, place.vertical?.unit)
+          : null
+      const las = lodToLas(reader, lod, { onProgress, filter, tally, ...place, las14, wkt })
       for await (const p of las.parts) add(p)
       blob = new Blob([las.header(), ...body()], { type })
       written = las.written()

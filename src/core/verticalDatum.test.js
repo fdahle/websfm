@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { unzlibSync } from 'fflate'
 import {
+  withVerticalWkt,
   geoidGrid,
   geoidNodes,
   datumShift,
@@ -83,4 +84,16 @@ it('formats the range of a conversion shift', async () => {
   expect(shiftRange({ min: 53.381, max: 53.384 })).toBe('+53.38 m')
   expect(shiftRange({ min: -1.5, max: 2.25 })).toBe('−1.50 to +2.25 m')
   expect(shiftRange({ min: 175.1, max: 175.1 }, 'US-ft')).toBe('+175.10 US-ft')
+})
+
+it('compounds a horizontal WKT with a geoid height system, and only that', () => {
+  const utm = 'PROJCS["WGS 84 / UTM zone 33N",GEOGCS["WGS 84"],AUTHORITY["EPSG","32633"]]'
+  const c = withVerticalWkt(utm, 'geoid:EGM2008')
+  expect(c.startsWith('COMPD_CS["WGS 84 / UTM zone 33N + EGM2008 height",PROJCS[')).toBe(true)
+  expect(c).toContain('AUTHORITY["EPSG","3855"]]]')
+  expect(withVerticalWkt(utm, 'geoid:EGM96')).toContain('"EPSG","5773"')
+  // Ellipsoidal, national, unknown, feet, no WKT: as it was.
+  for (const d of ['ellipsoidal', 'orthometric', 'unknown', null]) expect(withVerticalWkt(utm, d)).toBe(utm)
+  expect(withVerticalWkt(utm, 'geoid:EGM2008', 'ft')).toBe(utm)
+  expect(withVerticalWkt(null, 'geoid:EGM2008')).toBeNull()
 })

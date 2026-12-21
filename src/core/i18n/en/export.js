@@ -52,6 +52,14 @@ export default {
       'ply-binary': { label: 'PLY', blurb: 'binary (compact)' },
       'ply-ascii': { label: 'PLY', blurb: 'ASCII (text)' },
       'las': { label: 'LAS', blurb: 'surveying standard' },
+      'las14': {
+        label: 'LAS 1.4',
+        blurb: 'point format 6/7, CRS as WKT',
+        hint:
+          'The newer LAS point formats: classes up to 255, up to 15 returns, the scanner channel, and the CRS as ' +
+          'WKT (with the geoid heights’ system when the heights are EGM96 or EGM2008). For software that asks for ' +
+          'LAS 1.4; plain LAS reads in more programs.',
+      },
       'laz': { label: 'LAZ', blurb: 'compressed LAS (5–10× smaller)' },
       'copc': {
         label: 'COPC',

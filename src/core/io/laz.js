@@ -58,11 +58,20 @@ export const LAZ_CHUNK_POINTS = 50_000
 // uncompressed .las under a .laz name would be worse.
 /**
  * @param {*} points
- * @param {{ crsCode?: number | null, geographic?: boolean, attributes?: boolean, compress?: Function, createCompressor?: Function, onLog?: (msg: string, level?: string, source?: string) => void, parts?: boolean }} [opts]
+ * @param {{ crsCode?: number | null, geographic?: boolean, vertical?: { datum?: string | null, unit?: string | null } | null, attributes?: boolean, compress?: Function, createCompressor?: Function, onLog?: (msg: string, level?: string, source?: string) => void, parts?: boolean }} [opts]
  */
 export function cloudToLaz(
   points,
-  { crsCode = null, geographic = false, attributes = true, compress, createCompressor, onLog, parts = false } = {},
+  {
+    crsCode = null,
+    geographic = false,
+    vertical = null,
+    attributes = true,
+    compress,
+    createCompressor,
+    onLog,
+    parts = false,
+  } = {},
 ) {
   if (typeof compress !== 'function' && typeof createCompressor !== 'function') {
     throw new Error('cloudToLaz: no LAZ compressor supplied (the lazcodec WASM module failed to load)')
@@ -115,7 +124,7 @@ export function cloudToLaz(
       userId: 'LASF_Projection',
       recordId: 34735,
       description: 'GeoKeyDirectory',
-      data: geoKeyBytes(crsCode, geographic),
+      data: geoKeyBytes(crsCode, geographic, vertical),
     })
   if (plan.extra.length) vlrs.push(extraBytesVlr(plan.extra))
   // The LASzip VLR must be present for any reader to know how the points were
@@ -276,8 +285,8 @@ function quantization(n, getX, getY, getZ) {
   }
 }
 
-function geoKeyBytes(crsCode, geographic) {
-  const keys = geoKeysForEpsg(crsCode, geographic)
+function geoKeyBytes(crsCode, geographic, vertical = null) {
+  const keys = geoKeysForEpsg(crsCode, geographic, vertical)
   const dir = [1, 1, 0, keys.length]
   for (const k of keys) dir.push(k[0], k[1], k[2], k[3])
   const body = new Uint8Array(dir.length * 2)

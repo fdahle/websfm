@@ -6,7 +6,7 @@ import { openLodReader } from './reader.js'
 import { lodToLas, lodToText, lodToE57, lasPlanFor, newTally } from './exportStream.js'
 import { readE57 } from '../../../tests/fixtures/e57Readback.js'
 import { applySimilarity } from '../products/georef.js'
-import { parseLas } from '../io/las.js'
+import { parseLas, readLasHeader } from '../io/las.js'
 import { parseLaz } from '../io/laz.js'
 import initLaz from '../../wasm/lazcodec/lazcodec.js'
 import { makeLazCodec } from '../../workers/ops/laz.js'
@@ -191,6 +191,30 @@ describe('streamed cloud export', () => {
     const parts = []
     for await (const p of las.parts) parts.push(p)
     const back = parseLas(new Uint8Array(await new Blob([las.header(), ...parts]).arrayBuffer()))
+    expect(Math.max(...back.attributes.classification)).toBe(40)
+  })
+
+  it('writes LAS 1.4 point format 7 from the octree, the class over 31 in its own field and the CRS as WKT', async () => {
+    const { lod, reader } = await lodOf({ n: 3000, classMax: 40 })
+    const sim = {
+      scale: 1,
+      R: [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ],
+      t: [0, 0, 0],
+    }
+    const las = lodToLas(reader, lod, { sim, crsCode: 32633, las14: true, wkt: 'PROJCS["WGS 84 / UTM zone 33N"]' })
+    const parts = []
+    for await (const p of las.parts) parts.push(p)
+    const bytes = new Uint8Array(await new Blob([las.header(), ...parts]).arrayBuffer())
+    const h = readLasHeader(bytes)
+    expect([h.versionMinor, h.format, h.recordLength]).toEqual([4, 7, 36])
+    expect(h.extraBytes).toEqual([])
+    expect(h.vlrs.map((v) => v.recordId)).toEqual([2112])
+    const back = parseLas(bytes)
+    expect(back.count).toBe(3000)
     expect(Math.max(...back.attributes.classification)).toBe(40)
   })
 
