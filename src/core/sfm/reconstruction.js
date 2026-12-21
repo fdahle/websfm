@@ -17,6 +17,7 @@ import { isKnownAerialFilmWidth, scanWidthPx, usesFormatWidth } from './filmForm
 import { isFisheyeModel } from './distortion.js'
 import { orientationNumber } from '../io/metadata.js'
 import { eigSym3 } from './rotations.js'
+import { centredPrincipalPoint } from '../imageFrame.js'
 
 // Re-exported: the known-width list now lives with the sensor table's format helpers.
 export { isKnownAerialFilmWidth }
@@ -183,8 +184,8 @@ export function sensorWidthMm(meta) {
 export function resolveK(meta, sensor = null) {
   const w = scanWidthPx(meta, sensor)
   const h = sensor?.height || meta?.height || 1000
-  const cx = sensor?.cx ?? w / 2
-  const cy = sensor?.cy ?? h / 2
+  const cx = sensor?.cx ?? centredPrincipalPoint(w, h).cx
+  const cy = sensor?.cy ?? centredPrincipalPoint(w, h).cy
 
   // 0. Fiducial interior orientation (F4): a film sensor whose per-image affine
   //    fit gave a canonical pixel frame. sfm.js computes the frame and stashes it

@@ -13,6 +13,7 @@
 // caller's `input` is already this sub-run's own copy (sfm.js cloneSfmInput).
 
 import { resolveK } from './reconstruction.js'
+import { centredPrincipalPoint } from '../imageFrame.js'
 import { undistortPixel, undistortKeypoint, distortionOf, FISHEYE_MAX_RAY_DEG } from './distortion.js'
 import { fitFundamental } from './fundamental.js'
 import { canonicalFrame, scanToCanonical } from './fiducials.js'
@@ -227,15 +228,17 @@ export function resolveIntrinsics({ imgs, intrinsicsRecord, log }) {
     // principal point silently destroys every downstream geometry gate.
     const iw = img.sensor?.width || img.meta?.width
     const ih = img.sensor?.height || img.meta?.height
-    if (iw && ih && (Math.abs(K.cx - iw / 2) > 0.05 * iw || Math.abs(K.cy - ih / 2) > 0.05 * ih)) {
+    const centre = iw && ih ? centredPrincipalPoint(iw, ih) : null
+    if (centre && (Math.abs(K.cx - centre.cx) > 0.05 * iw || Math.abs(K.cy - centre.cy) > 0.05 * ih)) {
       const key = img.sensorId ?? img.uuid
       if (!ppWarned.has(key)) {
         ppWarned.add(key)
         log(
           `Principal point cx=${K.cx.toFixed(1)} cy=${K.cy.toFixed(1)} is far from ` +
-            `the image centre (${(iw / 2).toFixed(0)}, ${(ih / 2).toFixed(0)}) — the sensor table takes ` +
-            `absolute pixels (from the image corner). If this calibration came from Metashape (which reports centre offsets), ` +
-            `enter ${(iw / 2).toFixed(1)} + cx and ${(ih / 2).toFixed(1)} + cy instead.`,
+            `the image centre (${centre.cx.toFixed(1)}, ${centre.cy.toFixed(1)}) — the sensor table takes ` +
+            `absolute pixels (from the first pixel's centre). If this calibration came from Metashape (which reports offsets ` +
+            `from the centre, counted from the first pixel's corner), enter ${(iw / 2 - 0.5).toFixed(1)} + cx and ` +
+            `${(ih / 2 - 0.5).toFixed(1)} + cy instead.`,
           'warn',
           'Sparse',
         )

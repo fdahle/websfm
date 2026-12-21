@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { opkMatrix, focalPx, projectFootprint, projectPixelToGround, projectFootprintOnTerrain } from './footprint.js'
 
 // A square-pixel nadir sensor: 1000×800 px, 1000 px focal, principal point centred.
-const SENSOR = { focal: 1000, cx: 500, cy: 400, width: 1000, height: 800 }
+// Centred: pixel centres are whole numbers, so the frame runs from −½ to 999.5.
+const SENSOR = { focal: 1000, cx: 499.5, cy: 399.5, width: 1000, height: 800 }
 
 describe('opkMatrix', () => {
   it('is the identity at zero rotation', () => {

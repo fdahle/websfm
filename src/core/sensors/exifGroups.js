@@ -4,6 +4,7 @@
 // bound by hand is never touched: only photos without a live sensor are planned.
 // Pure: plain data in, plain data out.
 import { exifLabel, sameScanFormat, sensorFromExif, sensorGroupOf } from '../io/sensor.js'
+import { centredPrincipalPoint } from '../imageFrame.js'
 
 // images: [{ id, name, meta, sensorId }]; sensors: the project's sensors.
 // opts: { tolFrac (SENSOR_TUNING.formatTolFrac), newId () → id, nextNumber () → the
@@ -56,7 +57,8 @@ function groupLabel(meta, group, sameRoll, nextNumber) {
 // decode, so the first photo's size, and with it the principal point every K starts
 // from, changed from one import of the same photos to the next.
 // Only a sensor still on what the tags gave it moves: one made from them for a roll
-// (`source` 'exif', a `roll:` signature), centred, with no fiducials marked.
+// (`source` 'exif', a `roll:` signature), centred, with no fiducials marked. Centred is
+// (W − 1) / 2 (core/imageFrame.js), or W / 2 for a sensor made before that convention.
 // sensors: those to look at; images: [{ meta, sensorId }].
 // → [{ id, width, height, cx, cy }] for each sensor whose size changes.
 export function rollFormatUpdates(sensors, images) {
@@ -64,7 +66,10 @@ export function rollFormatUpdates(sensors, images) {
   for (const s of sensors) {
     if (s.source !== 'exif' || !String(s.signature ?? '').startsWith('roll:')) continue
     if (s.fiducialCalibration?.marks?.length) continue
-    if (!(s.width > 0 && s.height > 0) || s.cx !== s.width / 2 || s.cy !== s.height / 2) continue
+    if (!(s.width > 0 && s.height > 0)) continue
+    const centre = centredPrincipalPoint(s.width, s.height)
+    const centred = (s.cx === centre.cx && s.cy === centre.cy) || (s.cx === s.width / 2 && s.cy === s.height / 2)
+    if (!centred) continue
     const ws = [],
       hs = []
     for (const img of images) {
@@ -77,7 +82,7 @@ export function rollFormatUpdates(sensors, images) {
     const width = mid(ws),
       height = mid(hs)
     if (width === s.width && height === s.height) continue
-    out.push({ id: s.id, width, height, cx: width / 2, cy: height / 2 })
+    out.push({ id: s.id, width, height, ...centredPrincipalPoint(width, height) })
   }
   return out
 }

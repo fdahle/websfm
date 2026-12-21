@@ -70,7 +70,7 @@ describe('resolveK (intrinsics resolution)', () => {
     const K = resolveK(meta, { width: 10137, height: 9600, focal: 6758, focalUnit: 'px' })
     expect(K.fx).toBeCloseTo(6758, 6)
     expect(K.fy).toBeCloseTo(6758, 6)
-    expect(K.cx).toBeCloseTo(10137 / 2, 6)
+    expect(K.cx).toBeCloseTo((10137 - 1) / 2, 6) // pixel centres are whole numbers
   })
 
   it('converts an mm focal via pixel size', () => {

@@ -2,6 +2,7 @@ import { ref, watch, computed, toRaw } from 'vue'
 import { defineStore, storeToRefs } from 'pinia'
 import { useLog } from '../composables/useLog.js'
 import { sensorFromExif, sensorGroupOf } from '../core/io/sensor.js'
+import { centredPrincipalPoint } from '../core/imageFrame.js'
 import { planExifSensors, rollFormatUpdates } from '../core/sensors/exifGroups.js'
 import { SENSOR_TUNING } from '../core/tuning.js'
 import { DISTORTION_MODELS, DISTORTION_COEFFS, inferDistortionModel } from '../core/sfm/distortion.js'
@@ -233,8 +234,9 @@ export const useSensorsStore = defineStore('sensors', () => {
       // A digital sensor keeps its principal point in pixels: convert about the
       // image centre (mm y points up, pixel y down) when the sizes are known.
       else if (s.pixelSize > 0 && s.width > 0 && s.height > 0) {
-        s.cx = s.width / 2 + (raw.ppxMm ?? 0) / s.pixelSize
-        s.cy = s.height / 2 - (raw.ppyMm ?? 0) / s.pixelSize
+        const centre = centredPrincipalPoint(s.width, s.height)
+        s.cx = centre.cx + (raw.ppxMm ?? 0) / s.pixelSize
+        s.cy = centre.cy - (raw.ppyMm ?? 0) / s.pixelSize
         set.push('principal point (mm → px)')
       } else {
         log(

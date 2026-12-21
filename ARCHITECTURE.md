@@ -160,7 +160,8 @@ to the algorithm; the other steps differ only in file names.
   `src/core/defaults.user.js` and internal tuning values in `src/core/tuning.js`.
   The dialogs and the core code read the same objects. Fixed facts that several
   modules share (the WGS84 ellipsoid, Web Mercator's latitude limit, the NMAD factor)
-  are in `src/core/constants.js`.
+  are in `src/core/constants.js`; the pixel convention (whole-number pixel centres, the
+  image centre at `(W − 1)/2`) is in `src/core/imageFrame.js`.
 - **The Ribbon chooses; a floating toolbox runs.** Ribbon commands open a dialog or
   start a tool. The controls for a running tool live in its toolbox over the view.
 - **Keyboard shortcuts have one home.** `core/help/shortcuts.js` names every key and

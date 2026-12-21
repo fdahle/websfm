@@ -432,6 +432,11 @@ logged against the standard 230/240 mm aerial format). With nothing known, a
 **default-FOV guess** (`fx = image width`) is used and loudly warned, because wrong
 intrinsics both distort geometry and stop cameras from registering.
 
+Pixel centres are whole numbers (the first pixel's centre is 0, 0), so a principal point
+that nothing gives starts at `((W − 1)/2, (H − 1)/2)` (`core/imageFrame.js`), and the image
+frame runs from −½ to W − ½. Metashape and COLMAP count from the first pixel's corner; their
+imports and exports shift by ½.
+
 A focal-only **pre-solve** corrects that guess right after registration. Every
 self-calibration update passes a plausibility guard (`core/sfm/selfCalGuard.js`): one pass
 may move the focal by at most 25 % and end at most 35 % from the nominal focal, which stops

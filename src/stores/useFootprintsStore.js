@@ -2,6 +2,7 @@ import { ref, watch, computed } from 'vue'
 import { defineStore, storeToRefs } from 'pinia'
 import { useLog } from '../composables/useLog.js'
 import { FOOTPRINT_DEFAULTS } from '../core/defaults.user.js'
+import { centredPrincipalPoint } from '../core/imageFrame.js'
 import {
   ensureProjection,
   transform,
@@ -315,8 +316,7 @@ export const useFootprintsStore = registerProjectStore(
       if (fallback && fallback.focal > 0 && fallback.width > 0 && fallback.height > 0) {
         return {
           focal: fallback.focal,
-          cx: fallback.width / 2,
-          cy: fallback.height / 2,
+          ...centredPrincipalPoint(fallback.width, fallback.height),
           width: fallback.width,
           height: fallback.height,
         }

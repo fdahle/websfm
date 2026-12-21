@@ -17,6 +17,7 @@ import { IMAGE_COLUMN, makeNameResolver } from './nameMatch.js'
 import { FIDUCIAL_POSITIONS, fiducialColumnPattern } from './fiducialColumns.js'
 import { parseDistortionModelName } from '../sfm/distortion.js'
 import { fillByPosition, headerColumns } from './columnGuess.js'
+import { centredPrincipalPoint } from '../imageFrame.js'
 
 export { sniffDelimiter, parseRows }
 
@@ -335,8 +336,8 @@ export function sensorFromExif(meta) {
     height: meta?.height ?? null,
     focal: meta?.focalLength ?? null,
     focalUnit: 'mm',
-    cx: meta?.width != null ? meta.width / 2 : null,
-    cy: meta?.height != null ? meta.height / 2 : null,
+    cx: meta?.width != null ? centredPrincipalPoint(meta.width, 0).cx : null,
+    cy: meta?.height != null ? centredPrincipalPoint(0, meta.height).cy : null,
     k1: null,
     k2: null,
     k3: null,

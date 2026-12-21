@@ -177,8 +177,9 @@ describe('sensorFromExif', () => {
       height: 3648,
       focal: 8.8,
       focalUnit: 'mm',
-      cx: 2736,
-      cy: 1824,
+      // Pixel centres are whole numbers: the centre of 5,472 pixels is 2,735.5.
+      cx: 2735.5,
+      cy: 1823.5,
     })
     expect(s.k1).toBeNull()
     expect(s.pixelSize).toBeNull()

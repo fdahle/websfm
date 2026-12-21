@@ -168,8 +168,8 @@ describe('rollFormatUpdates', () => {
     const b = imported([4, 2, 1, 0, 3])
     expect(a).toHaveLength(1)
     // The median of each dimension: 6209, 6214, 6215, 6215, 6221 and 4137 … 4146.
-    expect(a[0]).toMatchObject({ width: 6215, height: 4140, cx: 3107.5, cy: 2070 })
-    expect(b[0]).toMatchObject({ width: 6215, height: 4140, cx: 3107.5, cy: 2070 })
+    expect(a[0]).toMatchObject({ width: 6215, height: 4140, cx: 3107, cy: 2069.5 })
+    expect(b[0]).toMatchObject({ width: 6215, height: 4140, cx: 3107, cy: 2069.5 })
   })
 
   it('leaves a sensor alone once its values are not the ones the tags gave', () => {
@@ -178,8 +178,19 @@ describe('rollFormatUpdates', () => {
       { ...scan('roll7-002.tif', 10010, 10010), sensorId: 's1' },
       { ...scan('roll7-003.tif', 10010, 10010), sensorId: 's1' },
     ]
-    const base = { id: 's1', source: 'exif', signature: 'roll:roll7', width: 10000, height: 10000, cx: 5000, cy: 5000 }
-    expect(rollFormatUpdates([base], images)).toEqual([{ id: 's1', width: 10010, height: 10010, cx: 5005, cy: 5005 }])
+    const base = {
+      id: 's1',
+      source: 'exif',
+      signature: 'roll:roll7',
+      width: 10000,
+      height: 10000,
+      cx: 4999.5,
+      cy: 4999.5,
+    }
+    const moved = [{ id: 's1', width: 10010, height: 10010, cx: 5004.5, cy: 5004.5 }]
+    expect(rollFormatUpdates([base], images)).toEqual(moved)
+    // A sensor made when the centre was W / 2 is still on what the tags gave it.
+    expect(rollFormatUpdates([{ ...base, cx: 5000, cy: 5000 }], images)).toEqual(moved)
     // A principal point of its own, fiducials marked, a camera's sensor, an imported one.
     expect(rollFormatUpdates([{ ...base, cx: 5012 }], images)).toEqual([])
     expect(rollFormatUpdates([{ ...base, fiducialCalibration: { marks: [{}] } }], images)).toEqual([])

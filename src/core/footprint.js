@@ -9,6 +9,8 @@
 // looking down −z) into object space, so its columns are the photo axes on the
 // ground and Rᵀ maps object space into the photo.
 
+import { centredPrincipalPoint, imageCorners } from './imageFrame.js'
+
 // The omega/phi/kappa rotation R = Rx(ω)·Ry(φ)·Rz(κ), photo → object. At
 // omega=phi=kappa=0 this is the identity, i.e. a nadir camera looking straight
 // down with image x→east, y→north. Row-major 3×3. Checked against Metashape's own
@@ -109,18 +111,15 @@ export function projectFootprint(pose, sensor, groundZ) {
   if (pose.x == null || pose.y == null || pose.z == null || groundZ == null) return { error: 'invalid' }
   if (groundZ >= pose.z) return { error: 'below_plane' } // camera must be above the plane
 
-  const cx = sensor.cx ?? width / 2
-  const cy = sensor.cy ?? height / 2
+  const cx = sensor.cx ?? centredPrincipalPoint(width, height).cx
+  const cy = sensor.cy ?? centredPrincipalPoint(width, height).cy
   const R = opkMatrix(pose.omega ?? 0, pose.phi ?? 0, pose.kappa ?? 0)
   const minSinDepression = Math.sin((MIN_RAY_DEPRESSION_DEG * Math.PI) / 180)
   const ctx = { R, center: [pose.x, pose.y, pose.z], focal, cx, cy, groundZ, minSinDepression }
 
-  const corners = [
-    [0, 0],
-    [width, 0],
-    [width, height],
-    [0, height],
-  ]
+  // The image's outer edges: pixel centres are whole numbers, so the frame runs from
+  // −½ to W − ½ (core/imageFrame.js).
+  const corners = imageCorners(width, height)
   const ring = []
   for (const [u, v] of corners) {
     const g = projectPixelToGround(u, v, ctx)
@@ -159,8 +158,8 @@ export async function projectFootprintOnTerrain(pose, sensor, heightAt) {
   if (first.error) return first
 
   const { width, height, focal } = sensor
-  const cx = sensor.cx ?? width / 2,
-    cy = sensor.cy ?? height / 2
+  const cx = sensor.cx ?? centredPrincipalPoint(width, height).cx,
+    cy = sensor.cy ?? centredPrincipalPoint(width, height).cy
   const R = opkMatrix(pose.omega ?? 0, pose.phi ?? 0, pose.kappa ?? 0)
   // Ray height above the terrain at parameter s along direction d, or null.
   const above = async (d, s) => {
@@ -169,12 +168,7 @@ export async function projectFootprintOnTerrain(pose, sensor, heightAt) {
   }
 
   const ring = []
-  for (const [u, v] of [
-    [0, 0],
-    [width, 0],
-    [width, height],
-    [0, height],
-  ]) {
+  for (const [u, v] of imageCorners(width, height)) {
     // Object-space direction R · [u − cx, −(v − cy), −focal], as projectPixelToGround.
     const r = [u - cx, -(v - cy), -focal]
     const d = R.map((row) => row[0] * r[0] + row[1] * r[1] + row[2] * r[2])

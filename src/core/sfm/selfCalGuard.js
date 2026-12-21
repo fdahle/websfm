@@ -6,6 +6,7 @@
 // before cameras, points, Kmap, or keypoints are mutated.
 
 import { distortNormalized } from './distortion.js'
+import { centredPrincipalPoint } from '../imageFrame.js'
 
 const finite = (v) => Number.isFinite(v)
 
@@ -151,8 +152,9 @@ export function validateSelfCalUpdate({ before, proposed, nominalFx, width, heig
     if (!finite(proposed.cx) || !finite(proposed.cy)) {
       return fail('self-calibration returned a non-finite principal point', 'invalid-principal-point')
     }
-    const ox = Math.abs(proposed.cx - width / 2) / width
-    const oy = Math.abs(proposed.cy - height / 2) / height
+    const centre = centredPrincipalPoint(width, height)
+    const ox = Math.abs(proposed.cx - centre.cx) / width
+    const oy = Math.abs(proposed.cy - centre.cy) / height
     if (Math.max(ox, oy) > c.maxPrincipalOffsetFrac) {
       return fail(
         `principal point moved ${(100 * Math.max(ox, oy)).toFixed(1)}% of the image size from centre`,
