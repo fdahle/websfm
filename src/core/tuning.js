@@ -1862,6 +1862,20 @@ export const HISTORY_TUNING = {
   minGapMinutes: 5,
 }
 
+// The storage forecast before a run (core/storageForecast.js): what a run will write,
+// held against the space the browser reports free, for a project in browser storage.
+export const STORAGE_FORECAST_TUNING = {
+  // The forecast is raised by this factor before it is compared, for the files a run
+  // writes beside the ones it keeps until it commits. Higher asks sooner.
+  margin: 1.25,
+  // Chrome reports at most about this much free (GiB) whatever the disk holds, and grants
+  // more as a site writes; free space at or above it is not taken as a limit.
+  //
+  // utils/projectFile.js importProjectArchive: 12.9 GB written raised the reported quota
+  // from usage + 10 GiB to 23.6 GB.
+  reportedFreeCapGiB: 9.5,
+}
+
 // The turntable video (components/viewers/useTurntable.js): MediaRecorder bitrate from
 // the canvas size. Point clouds are all fine detail, which a low bitrate smears into
 // blocks; 4 bits per pixel and second is ~8 Mbit/s for a 1920×1080 view.

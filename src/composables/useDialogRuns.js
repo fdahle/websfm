@@ -16,6 +16,9 @@ import { useProjectMerge } from './useProjectMerge.js'
 import { useDetectTargets } from './useDetectTargets.js'
 import { useAutoMaskRun } from './useAutoMaskRun.js'
 import { startRunTime, watchRunTimes } from './useRunTimes.js'
+import { useStorageForecast } from './useStorageForecast.js'
+import { isImageEnabled } from '../core/imageEnabled.js'
+import { qualityToMaxDim } from '../core/dense/depthMap.js'
 
 // What each run-style dialog does on Run, lifted out of App.vue: close the dialog,
 // then hand the settings to the pipeline (usePipeline) — and, for the few that
@@ -24,8 +27,15 @@ import { startRunTime, watchRunTimes } from './useRunTimes.js'
 //
 // Injected: `pipeline` (usePipeline's runners + its progress contract as
 // `exportProgress`, and `lastRun`), `openImageTab` (useTabs), `refreshGcpReport` (useGcpEditing),
-// `requestRemoveImages` (useConfirmations).
-export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, requestRemoveImages }) {
+// `requestRemoveImages` (useConfirmations), `moveCurrentProjectToFolder` (useProjectLifecycle,
+// offered before a run that will not fit in browser storage).
+export function useDialogRuns({
+  pipeline,
+  openImageTab,
+  refreshGcpReport,
+  requestRemoveImages,
+  moveCurrentProjectToFolder = async () => false,
+}) {
   const {
     runDetect,
     runMatch,
@@ -71,8 +81,25 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
   // How long each step took, for the hint before its next Run (useRunTimes.js).
   if (pipeline.lastRun) watchRunTimes(pipeline.lastRun)
 
-  function onDetectRun(settings) {
+  // What each run that writes much will write, for the storage forecast (useStorageForecast.js).
+  const { roomForRun } = useStorageForecast({ moveCurrentProjectToFolder })
+  const enabledImages = () => images.value.filter(isImageEnabled)
+  function depthInput(settings) {
+    const cams = reconstructionStore.mainSparseCloud?.cameras
+    const photos = enabledImages().filter((im) => cams?.has(im.uuid))
+    const sizes = photos.map((im) => ({ width: im.meta?.width || 0, height: im.meta?.height || 0 }))
+    const nativeLong = sizes.reduce((m, s) => Math.max(m, s.width, s.height), 0)
+    return { sizes, maxDim: settings.maxDim > 0 ? settings.maxDim : qualityToMaxDim(settings.quality, nativeLong) }
+  }
+  async function rasterInput(kind, settings) {
+    const size = await reconstructionStore.estimateRasterSize(kind, settings).catch(() => null)
+    return size?.width > 0 ? { width: size.width, height: size.height } : {}
+  }
+
+  async function onDetectRun(settings) {
     detectFeaturesOpen.value = false
+    const photos = settings.onlyIds?.length ?? enabledImages().length
+    if (!(await roomForRun('detect', { images: photos, maxKeypoints: settings.maxKeypoints }))) return
     runDetect(settings)
   }
   function onMatchRun(settings) {
@@ -125,26 +152,31 @@ export function useDialogRuns({ pipeline, openImageTab, refreshGcpReport, reques
     openImageTab(id)
     patchImageView({ showDepth: false, showMask: true })
   }
-  function onDepthMapsRun(settings) {
-    startRunTime('depth')
+  async function onDepthMapsRun(settings) {
     depthMapsOpen.value = false
+    if (!(await roomForRun('depth', depthInput(settings)))) return
+    startRunTime('depth')
     runComputeDepthMaps(settings)
   }
-  function onDenseRun(settings) {
-    startRunTime('dense')
+  async function onDenseRun(settings) {
     denseOpen.value = false
+    // A point seen in two maps at least: the forecast leans high.
+    if (!(await roomForRun('dense', { maps: reconstructionStore.depthMapsMeta, views: 2 }))) return
+    startRunTime('dense')
     runDensify(settings)
   }
   // Products: generation just produces the product; the user opens it via the
   // Products sidebar section (double-click / "Open in tab") when they want to inspect it.
   async function onDemRun(settings) {
-    startRunTime('dem')
     demOpen.value = false
+    if (!(await roomForRun('dem', await rasterInput('dem', settings)))) return
+    startRunTime('dem')
     await runGenerateDem(settings)
   }
   async function onOrthoRun(settings) {
-    startRunTime('ortho')
     orthoOpen.value = false
+    if (!(await roomForRun('ortho', await rasterInput('ortho', settings)))) return
+    startRunTime('ortho')
     await runGenerateOrtho(settings)
   }
   async function onMeshRun(settings) {

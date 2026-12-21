@@ -94,6 +94,22 @@ export default {
     confirm: 'Choose a folder…',
     cancel: 'Keep in browser',
   },
+  runStorage: {
+    title: 'Not enough browser storage?',
+    message:
+      '{step} will write about {need}, and the browser reports {free} free for WebSfM. Move the project to a folder on your disk first, where it has as much room as the disk? The run then starts there.',
+    messageNoFolder:
+      '{step} will write about {need}, and the browser reports {free} free for WebSfM. The run may stop when storage is full; free space first (delete a project, or clear derived data in Project settings), or run it anyway.',
+    move: 'Choose a folder…',
+    runAnyway: 'Run anyway',
+    step: {
+      detect: 'Detect Features',
+      depth: 'Depth Maps',
+      dense: 'Dense Model',
+      dem: 'DEM',
+      ortho: 'Orthophoto',
+    },
+  },
   storageFull: {
     title: 'Browser storage is full',
     running:

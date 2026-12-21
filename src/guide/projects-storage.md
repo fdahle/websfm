@@ -53,6 +53,13 @@ card at the lower left with the number of unsaved changes and **Move to folder�
 folders aren't possible, free space (delete a project, or clear derived data in
 **Project settings**) and **Retry saving**. **Dismiss** drops the unsaved changes.
 
+Before Detect Features, Depth Maps, Dense Model, DEM or Orthophoto starts, WebSfM
+estimates what the step will write. When that is more than the browser reports free, it
+asks first: **Choose a folder…** moves the project and runs the step there, **Run
+anyway** starts it in the browser, **Cancel** leaves it. The estimate leans high, and
+Chrome reports only part of the disk as free, so the question comes only when space is
+really short.
+
 ## Check and repair
 **Other ▸ Check and Repair…** compares the files in the project's storage with what the
 project says it holds. It lists parts that are missing or cut short, with the step that

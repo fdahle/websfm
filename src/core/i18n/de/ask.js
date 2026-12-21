@@ -99,6 +99,22 @@ export default {
     confirm: 'Ordner wählen…',
     cancel: 'Im Browser behalten',
   },
+  runStorage: {
+    title: 'Nicht genug Browserspeicher?',
+    message:
+      '{step} schreibt etwa {need}, und der Browser meldet {free} frei für WebSfM. Das Projekt zuerst in einen Ordner auf Ihrer Festplatte verschieben, wo es so viel Platz hat wie die Festplatte? Die Berechnung startet dann dort.',
+    messageNoFolder:
+      '{step} schreibt etwa {need}, und der Browser meldet {free} frei für WebSfM. Die Berechnung kann abbrechen, wenn der Speicher voll ist; zuerst Platz schaffen (ein Projekt löschen oder abgeleitete Daten in den Projekteinstellungen löschen) oder trotzdem starten.',
+    move: 'Ordner wählen…',
+    runAnyway: 'Trotzdem starten',
+    step: {
+      detect: 'Features erkennen',
+      depth: 'Tiefenkarten',
+      dense: 'Dense-Modell',
+      dem: 'DEM',
+      ortho: 'Orthophoto',
+    },
+  },
   storageFull: {
     title: 'Der Browserspeicher ist voll',
     running:

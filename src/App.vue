@@ -817,6 +817,7 @@ const {
   openImageTab,
   refreshGcpReport,
   requestRemoveImages: (ids) => requestRemoveImages(ids),
+  moveCurrentProjectToFolder: () => moveCurrentProjectToFolder(),
 })
 
 // ── Confirm-before-destroy ────────────────────────────────────────────────────
