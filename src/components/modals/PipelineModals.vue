@@ -337,6 +337,8 @@ const exportRasterGrid = computed(() => {
     originX: r.originX,
     originY: r.originY,
     unit: rasterUnits(r).horizontal,
+    // An ortho that keeps its source photos can export its seamlines.
+    sourceIndex: !!r.sourceLabels,
   }
 })
 // A tool dialog starts on the cloud/mesh the user has selected, when it fits.

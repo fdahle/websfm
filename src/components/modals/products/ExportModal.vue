@@ -108,7 +108,7 @@ const FORMATS = {
   undistorted: ['jpeg', 'png'],
   dem: ['geotiff', 'cog', 'asc', 'png', 'support'],
   measurements: ['csv', 'geojson'],
-  ortho: ['geotiff', 'cog', 'png', 'jpeg', 'mbtiles', 'xyz'],
+  ortho: ['geotiff', 'cog', 'png', 'jpeg', 'mbtiles', 'xyz', 'seamlines'],
   poses: ['csv', 'txt', 'geojson'],
   sensors: ['csv', 'txt'],
   cameraFiducials: ['csv', 'txt'],
@@ -131,6 +131,9 @@ const imageTooLarge = computed(
 // Why a format is offered greyed ('' when it is not): KML needs a CRS to convert from.
 function unavailable(value) {
   if (props.kind === 'vectors' && value === 'kml' && !props.projectCrs) return t('export.unavailable.needsCrs')
+  // Seamlines: only a mosaic keeps which photo coloured each cell.
+  if (props.kind === 'ortho' && value === 'seamlines' && props.rasterGrid && !props.rasterGrid.sourceIndex)
+    return t('export.unavailable.noSourceIndex')
   return ''
 }
 const cfg = computed(() => ({

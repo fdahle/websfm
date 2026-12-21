@@ -130,8 +130,11 @@ file. **GeoTIFF** is one plain file; uncompressed it is limited to 4 GiB. **PNG*
 the coordinate system, which QGIS and ArcGIS read; keep them beside the image. **MBTiles** and **XYZ tiles** cut it into Web Mercator map tiles, from the
 zoom that shows the whole area to the first one as fine as its pixels: MBTiles is one
 file for QGIS, QField or MapLibre (an offline field map), XYZ a zip of `{z}/{x}/{y}`
-files for a web server. Inspect seams, leaning objects, ghosting and holes at full
-resolution in the orthophoto's tab before use.
+files for a web server. **Seamlines (GeoPackage)** writes one polygon per area of the
+mosaic, named after the photo that coloured it; their shared edges are the seamlines,
+traced on a grid of at most 2,048 cells a side. A **Mosaic** or **Best match**
+orthophoto keeps what it needs; an **Average** one has no seams. Inspect seams, leaning
+objects, ghosting and holes at full resolution in the orthophoto's tab before use.
 
 ## GeoTIFF compression
 <!-- param: tiffCompression  default: None -->

@@ -155,6 +155,13 @@ export default {
         blurb: "'{z}/{x}/{y}'-Ordner",
         hint: 'Dieselben Kacheln als einzelne Dateien, für einen Webserver oder eine statische Webkarte.',
       },
+      seamlines: {
+        label: 'Schnittlinien (GeoPackage)',
+        blurb: 'das Quellfoto jeder Fläche',
+        hint:
+          'Ein Polygon je Fläche des Mosaiks mit dem Namen des Fotos, das sie eingefärbt hat; ihre gemeinsamen ' +
+          'Kanten sind die Schnittlinien. Zum Prüfen des Mosaiks im GIS, oder um zu finden, welches Foto eine Stelle zeigt.',
+      },
     },
     poses: {
       csv: { label: 'CSV', blurb: 'eine Zeile pro Kamera' },
@@ -214,6 +221,7 @@ export default {
   },
   unavailable: {
     needsCrs: 'braucht ein Projekt-CRS',
+    noSourceIndex: 'braucht ein neu gerechnetes Orthophoto mit Mosaik oder Beste Übereinstimmung',
   },
   frame: {
     georef: 'Georeferenzieren (ins Projekt-CRS transformieren)',

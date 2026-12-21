@@ -2293,6 +2293,15 @@ texture's per-image gains (§8.6, Texture) use the same fit and prior.
 **Streamed orthorectification** keeps the same best-view tie order or weighted average,
 rounding only after all views; gap filling runs after every source map has contributed.
 
+**Source index and seamlines.** A Mosaic or Best match ortho keeps the photo of each
+cell at one cell in `scale`, sampled at the centre of each `scale`×`scale` block so the
+index stays at most 2,048 a side (`orthoSourceIndex.js` createSourceIndex, filled from
+every block on the writing worker). Export ▸ Seamlines traces it into polygons: each
+label's boundary edges are chained into rings, turning right at a corner where two of its
+regions touch diagonally so each 4-connected region gets its own ring, and holes go to
+the smallest ring of the same label that contains them. The polygons' shared edges are
+the seamlines, at the index's resolution.
+
 ### 8.5 Mesh: screened Poisson surface reconstruction
 
 **Method**: **screened Poisson** (Kazhdan & Hoppe 2013), `crates/mesh` (WASM) and

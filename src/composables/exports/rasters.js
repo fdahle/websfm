@@ -19,7 +19,9 @@ import {
   demTool as workerDemTool,
   demAscii as workerDemAscii,
   warpRaster as workerWarpRaster,
+  exportGeoPackage,
 } from '../../workers/computeClient.js'
+import { sourceIndexPolygons } from '../../core/products/orthoSourceIndex.js'
 import {
   ensureProjection,
   projDefinition,
@@ -44,7 +46,7 @@ import { deflateBytes } from '../../utils/deflate.js'
 // terrain products and a polygon clip — computed in the worker from the DEM.
 //
 // Deps are useExports' injected refs and shared helpers.
-export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, projectBase }) {
+export function createRasterExports({ addLineSet, crsInfo, dem, images, log, ortho, projectBase }) {
   // The CRS of a `.prj` (ASCII grid) or a PNG/JPEG's `.aux.xml`: OGC WKT1 (a built
   // template, else the EPSG catalog's own, crsRegistry.js crsWkt), else the raw EPSG
   // string, which a .prj reader cannot read (GDAL reads it in an .aux.xml).
@@ -447,6 +449,46 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
     )
   }
 
+  // Export Orthophoto ▸ Seamlines: which photo coloured each part of a mosaic, one
+  // polygon per region with the photo's name (core/products/orthoSourceIndex.js), as a
+  // GeoPackage in the ortho's CRS. Their shared edges are the seamlines.
+  async function exportSeamlines(o, { fileName }) {
+    if (!o.sourceLabels || !o.sourceIndex) {
+      log(
+        `Seamlines export failed: "${o.name}" keeps no source photos (an Average blend, or built by an earlier version); build it again with Mosaic or Best match`,
+        'error',
+        'Export',
+      )
+      return
+    }
+    const t0 = performance.now()
+    const { uuids, scale } = o.sourceIndex
+    const nameOf = new Map((images?.value ?? []).map((im) => [im.uuid, im.name]))
+    const fc = {
+      type: 'FeatureCollection',
+      features: sourceIndexPolygons({ ...o.sourceIndex, labels: o.sourceLabels }, o, (l) => {
+        const uuid = uuids[l]
+        return nameOf.get(uuid) ?? uuid ?? String(l)
+      }),
+    }
+    const info = crsInfo(o)
+    const wkt = info.code ? await crsWkt(info.code) : null
+    if (info.code && !wkt)
+      log(`Seamlines: no definition found for ${info.crs}, so the file names no CRS`, 'warn', 'Export')
+    const srs = wkt ? { id: info.code, organization: 'EPSG', orgId: info.code, name: info.crs, wkt } : null
+    const name = exportFileName(fileName, defaultExportName('ortho', { format: 'seamlines', base: projectBase() }))
+    const { blob } = await exportGeoPackage({ fc, table: 'seamlines', srs, description: `${o.name}: source photos` })
+    downloadBlob(`${name}.gpkg`, blob)
+    const photos = new Set(fc.features.map((f) => f.properties.photo)).size
+    log(
+      `Seamlines of "${o.name}": ${pluralize(fc.features.length, 'region')} from ${pluralize(photos, 'photo')}, ` +
+        `traced every ${(o.gsd * scale).toLocaleString('en', { maximumFractionDigits: 3 })} ${rasterUnits(o).horizontal}, as GeoPackage` +
+        `${info.crs ? ` in ${info.crs}` : ''} in ${((performance.now() - t0) / 1000).toFixed(1)} s`,
+      'success',
+      'Export',
+    )
+  }
+
   async function doExportOrtho(
     {
       format,
@@ -466,6 +508,7 @@ export function createRasterExports({ addLineSet, crsInfo, dem, log, ortho, proj
     // `product`: the orthophoto to export (Download… on any one), else the main one.
     const o = product ?? ortho.value
     if (!o?.cog) return
+    if (format === 'seamlines') return exportSeamlines(o, { fileName })
     if (format === 'mbtiles' || format === 'xyz') return exportTiles(o, { format, tileFormat, jpegQuality, fileName })
     if (needsRegrid('ortho', o, { format, outputCrs, cellSize, snapGrid }))
       return exportRegridded('ortho', o, {

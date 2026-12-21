@@ -586,6 +586,7 @@ export function useExports({
     addLineSet: footprints.addLineSet,
     crsInfo,
     dem,
+    images,
     log,
     ortho,
     projectBase,

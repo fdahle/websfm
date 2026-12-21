@@ -6,6 +6,7 @@ Notable changes to WebSfM. The format follows
 ## [Unreleased]
 
 ### Added
+- **Seamlines of an orthophoto as a GeoPackage.** Export Orthophoto ▸ **Seamlines (GeoPackage)** writes one polygon per area of the mosaic with the name of the photo that coloured it, so the seams can be checked in a GIS and the photo behind any spot found. Orthophotos built with Mosaic or Best match now keep which photo coloured each part; one built by an earlier version needs building again.
 - **Best lens model in Optimize cameras.** Optimize cameras ▸ Free parameters ▸ **Best lens model (by BIC)** solves the lens as k1, k1–k2, k1–k3 and k1–k3 with p1, p2 and keeps the one the Bayesian information criterion prefers, so a simple lens is not overfitted and a complex one still gets its terms; the log lists each model's fit and the choice.
 - **STAC Items for DEMs and orthophotos.** Export DEM and Export Orthophoto can write a `.stac.json` beside a one-file export, a STAC Item with the footprint, coordinate system, grid, capture dates, resolution and the product's note, for catalogues, data portals and QGIS's STAC browser.
 - **Notes on photos, GCPs and products.** Right-click one and choose Note… to write down what the next person should know, such as a GCP that was moved or the light on the day; a mark beside the name shows the note on hover, and notes are saved with the project and in the project file.

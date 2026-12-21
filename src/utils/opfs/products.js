@@ -19,6 +19,9 @@ import { viewAs } from '../../core/bigArray.js'
 // handle at load, never read: the viewer and the map pull its tiles, exports copy or
 // stream it. Its record carries `cogSaved` ({ name, bytes }, the committed file),
 // which the next save of the same ortho (a rename) reuses instead of rewriting GBs.
+// A mosaicked ortho also keeps its source index (`sourceLabels`, Uint16, the photo of
+// each coarse cell; `sourceIndex` in the record says its grid and photos), read at
+// open; an averaged ortho, or one built by an earlier version, has none.
 
 function validateProduct(kind, product) {
   const n = product.width * product.height
@@ -49,13 +52,13 @@ export async function saveProduct(projectId, kind, product) {
       const dir = await getSubDir(projectId, 'products')
       // The preview PNG is a sidecar file (a Blob, written as is), never a string in
       // the JSON: a 4096² preview was ~100 MB of base64 parsed back at every open.
-      const { data, mask, support, cog, cogSaved, previewBlob, previewUrl: _url, ...meta } = product
+      const { data, mask, support, cog, cogSaved, previewBlob, previewUrl: _url, sourceLabels, ...meta } = product
       // Pass views, not their underlying buffer: subarrays may have a nonzero offset.
       const cogPart = cogSaved ? { reuse: cogSaved } : cog
       const buffers =
         kind === 'dem'
           ? { data, mask, ...(support ? { support } : {}), ...(cogPart ? { cog: cogPart } : {}) }
-          : { cog: cogPart }
+          : { cog: cogPart, ...(sourceLabels ? { sourceLabels } : {}) }
       buffers.preview = previewBlob ?? null
       let res = await writeBinaryDocument(dir, `${stem}.json`, meta, buffers, { writeJson, writeBin })
       // The reused file went missing (another tab's save collected it): write it out.
@@ -97,8 +100,14 @@ export async function loadProduct(projectId, kind, stem = kind) {
         // itself would die when a later save collects that file.
         const preview = await productFile(dir, meta, 'preview').catch(() => null)
         const previewBytes = preview ? await preview.file.arrayBuffer() : null
+        const source = meta.sourceIndex ? await productFile(dir, meta, 'sourceLabels').catch(() => null) : null
+        const sourceLabels = source ? new Uint16Array(await source.file.arrayBuffer()) : null
         delete meta.binaryFiles
         const product = { ...meta, cog: cog.file, cogSaved: cog.saved }
+        // An index that did not come back whole is left out: the export then says why.
+        if (sourceLabels?.length === meta.sourceIndex?.width * meta.sourceIndex?.height)
+          product.sourceLabels = sourceLabels
+        else product.sourceIndex = null
         validateProduct(kind, product)
         return previewBytes ? { ...product, previewBlob: new Blob([previewBytes], { type: 'image/png' }) } : product
       }

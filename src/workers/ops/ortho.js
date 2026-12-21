@@ -27,6 +27,7 @@ import { createBlockProgress, createStepProgress, createLogPacer } from '../../u
 import { deflateTile } from '../deflateTile.js'
 import { MAX_ORTHO_SIDE, readDemGrid, rebuildFrame, frameDescriptor, productBounds } from './productsShared.js'
 import { msg, userError } from '../../core/i18n/msg.js'
+import { createSourceIndex } from '../../core/products/orthoSourceIndex.js'
 
 // The browser refusing memory, however it says it: V8's RangeError, a canvas's "Out of
 // memory at ImageData creation", a Blob read's NotReadableError (core/bufferLimit.js), or
@@ -473,7 +474,10 @@ export function makeOrthoOps({ rasterize } = {}) {
       { blockSize: ctx.blockSize, compress: deflateTile, previewMaxDim: PREVIEW_MAX },
     )
   }
-  const addOrthoBlock = async (builder, settings, b) => {
+  // `index`: the run's source index (core/products/orthoSourceIndex.js), which keeps the
+  // block's labels at its coarse scale before the seams may be painted over them.
+  const addOrthoBlock = async (builder, settings, b, index) => {
+    index?.add(b)
     // `debugSeams` (bench only, not in the dialog): paint the seams magenta, so
     // side-by-sides show where each variant put them.
     if (settings.debugSeams && b.labels) paintSeams(b.rgba, b.labels, b.width, b.height)
@@ -484,8 +488,10 @@ export function makeOrthoOps({ rasterize } = {}) {
   // `res` is orthorectifyTiled's result (or the shares' merged), `decode` the colour
   // pass's photo loader figures ({ decoded, scaleSum, fellBack }), `statsDecode` the
   // survey's.
-  async function orthoSummary(ctx, builder, res, { decode, statsDecode, t0, workers = 1 }, emit) {
+  async function orthoSummary(ctx, builder, res, { decode, statsDecode, t0, workers = 1, index = null }, emit) {
     const { settings, maps, width, height, label, photoOf } = ctx
+    // Which photo coloured each cell, coarse: the seamlines' export reads it.
+    const source = index?.finish() ?? null
     emit('progress', [1, 1, msg('progress.label.writingGeotiff'), 0.96, 'write'])
     const { parts, preview } = await builder.finish()
     const cog = new Blob(parts, { type: 'image/tiff' })
@@ -651,6 +657,11 @@ export function makeOrthoOps({ rasterize } = {}) {
       // How the pixels were chosen: the blend, and for a mosaic its seam band and gains.
       blend: settings.blend ?? 'best',
       mosaic: res.mosaic ?? null,
+      // The labels are the maps' indices: `uuids` names each one's photo.
+      sourceIndex: source
+        ? { width: source.width, height: source.height, scale: source.scale, uuids: maps.map((m) => m.uuid) }
+        : null,
+      sourceLabels: source?.labels ?? null,
     }
   }
 
@@ -701,6 +712,7 @@ export function makeOrthoOps({ rasterize } = {}) {
     const ctx = await orthoSetup(input, emit)
     const t0 = performance.now()
     const builder = orthoBuilder(ctx)
+    const index = createSourceIndex(ctx.width, ctx.height)
     const from = ctx.built.label === 'mesh' ? ORTHO_SURFACE_SHARE : 0
     emit('progress', [0, 1, msg('progress.label.orthorectifying'), from, 'orthorectify'])
     const prog = orthoProgress(emit, from)
@@ -731,7 +743,7 @@ export function makeOrthoOps({ rasterize } = {}) {
           }
         },
         onBlock: async (b) => {
-          await addOrthoBlock(builder, ctx.settings, b)
+          await addOrthoBlock(builder, ctx.settings, b, index)
           prog.blockDone()
         },
       },
@@ -740,7 +752,7 @@ export function makeOrthoOps({ rasterize } = {}) {
       ctx,
       builder,
       res,
-      { decode: ctx.loadImage, statsDecode: ctx.loadStatsImage, t0 },
+      { decode: ctx.loadImage, statsDecode: ctx.loadStatsImage, t0, index },
       emit,
     )
     return { result }
@@ -803,7 +815,7 @@ export function makeOrthoOps({ rasterize } = {}) {
         'Products',
       ])
     }
-    orthoSession = { ctx, builder: orthoBuilder(ctx), t0 }
+    orthoSession = { ctx, builder: orthoBuilder(ctx), index: createSourceIndex(ctx.width, ctx.height), t0 }
     // Contiguous runs (neighbouring groups share maps, so each worker's cache carries
     // over), cut where the visit count reaches each share's part.
     const work = plan.groupVisits
@@ -863,7 +875,7 @@ export function makeOrthoOps({ rasterize } = {}) {
   // A block of a split ortho, into the planning worker's GeoTIFF.
   async function orthoCogAdd([b]) {
     if (!orthoSession) throw new Error('orthoCogAdd: no ortho in progress on this worker')
-    await addOrthoBlock(orthoSession.builder, orthoSession.ctx.settings, b)
+    await addOrthoBlock(orthoSession.builder, orthoSession.ctx.settings, b, orthoSession.index)
     return { result: true }
   }
 
@@ -909,6 +921,7 @@ export function makeOrthoOps({ rasterize } = {}) {
         decode,
         statsDecode: session.ctx.loadStatsImage,
         t0: session.t0,
+        index: session.index,
         workers: new Set(parts.map((p, i) => p.worker ?? i)).size,
       },
       emit,

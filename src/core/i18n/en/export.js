@@ -156,6 +156,13 @@ export default {
         blurb: "'{z}/{x}/{y}' folders",
         hint: 'The same tiles as loose files, for a web server or a static web map.',
       },
+      seamlines: {
+        label: 'Seamlines (GeoPackage)',
+        blurb: 'the source photo of each area',
+        hint:
+          'One polygon per area of the mosaic with the name of the photo that coloured it; their shared edges are ' +
+          'the seamlines. For checking the mosaic in a GIS, or finding which photo to look at for a spot.',
+      },
     },
     poses: {
       csv: { label: 'CSV', blurb: 'one row per camera' },
@@ -216,6 +223,7 @@ export default {
   // A format offered greyed, with why.
   unavailable: {
     needsCrs: 'needs a project CRS',
+    noSourceIndex: 'needs a Mosaic or Best match orthophoto, built again',
   },
   // Apply the model's frame to what is written (point cloud, mesh, estimated poses).
   frame: {

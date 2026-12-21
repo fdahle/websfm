@@ -205,6 +205,24 @@ describe('orthophoto (a COG file, never a plane)', () => {
     control.written = null
   })
 
+  it('keeps a mosaic’s source index beside it, out of the JSON', async () => {
+    const sourceLabels = Uint16Array.from([0, 1, 1, 65535, 2, 2])
+    const sourceIndex = { width: 3, height: 2, scale: 1000, uuids: ['a', 'b', 'c'] }
+    await opfs.saveProduct('binary-test', 'ortho', ortho({ sourceIndex, sourceLabels }))
+    const products = await dir.getDirectoryHandle('products')
+    const meta = JSON.parse(new TextDecoder().decode(products.files.get('ortho.json')))
+    expect(meta.sourceLabels).toBeUndefined()
+    expect(meta.sourceIndex).toEqual(sourceIndex)
+    const back = await opfs.loadProduct('binary-test', 'ortho')
+    expect(back.sourceIndex).toEqual(sourceIndex)
+    expect([...back.sourceLabels]).toEqual([...sourceLabels])
+    // An ortho without one loads as before.
+    await opfs.saveProduct('binary-test', 'ortho', ortho())
+    const plain = await opfs.loadProduct('binary-test', 'ortho')
+    expect(plain.sourceLabels).toBeUndefined()
+    expect(plain.sourceIndex ?? null).toBeNull()
+  })
+
   it('reports an ortho saved in the old whole-plane shape as outdated', async () => {
     const products = await dir.getDirectoryHandle('products')
     products.files.set('ortho.json', new TextEncoder().encode(JSON.stringify({ width: 1, height: 1, binaryFiles: {} })))
