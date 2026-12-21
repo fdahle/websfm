@@ -321,7 +321,7 @@ const drAtEdge = (curve) => (curve.length ? curve[curve.length - 1].dr : null)
   font-variant-numeric: tabular-nums;
 }
 .cal-v.warn {
-  color: #e6a01e;
+  color: var(--tone-warn);
 }
 .unit {
   font-size: 11px;

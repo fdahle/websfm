@@ -30,6 +30,14 @@ export default {
     followsSystem: 'Folgt dem Betriebssystem, derzeit {mode, select, light {hell} other {dunkel}}.',
     fixed: 'Gilt in der ganzen App.',
   },
+  highContrast: {
+    label: 'Hoher Kontrast',
+    desc: 'Text in voller Stärke, deutlichere Rahmen und ein kräftiger Fokusrahmen, im hellen wie im dunklen Design.',
+  },
+  colourSafe: {
+    label: 'Farbenblind-sichere Farben',
+    desc: 'Gut, Warnung und schlecht (Qualitätskacheln, Residuenpfeile, der Bericht) in Blau, Orange und Zinnober statt Grün, Gelb und Rot, die auch eine Rot-Grün-Sehschwäche unterscheidet.',
+  },
   motion: {
     label: 'Bewegung',
     desc: 'Dem Betriebssystem folgen oder Animationen der Oberfläche auf ein Minimum beschränken: die 3D-Ansicht springt dann zu einer neuen Ansicht, statt hinzugleiten.',

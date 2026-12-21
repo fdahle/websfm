@@ -21,8 +21,10 @@ import { viewerMayHandleKey } from '../../utils/keyRouting.js'
 //   through the georeference (useGcpPlaces). A click where the point is, or the
 //   crosshair dragged onto it, marks it there; ✓ marks it at the crosshair; × hides
 //   the square. Only a mark is ever stored, never a prediction.
-// - The keys (core/help/shortcuts.js gcpMarks.*) walk the detected marks, then the
-//   likely places: A accepts or marks, X removes or hides, S moves on.
+// - The keys (core/help/shortcuts.js gcpMarks.*) walk the detected marks and the likely
+//   places, and once none is left the marks already placed: A accepts or marks, X removes or hides, S
+//   moves on, and the arrow keys move the highlighted crosshair first (Shift: ten
+//   pixels), so a point can be marked without the mouse.
 const props = defineProps({
   gcp: { type: Object, default: null }, // { id, name, x, y, z, observations }
   images: { type: Array, default: () => [] }, // full image list (resolve imageId → url)
@@ -189,7 +191,15 @@ function place(p) {
 // ── Keyboard review: the detected marks, then the likely places ───────────────
 // One is highlighted, the first left after those skipped; A accepts or marks it, X
 // removes or hides it, S moves on.
-const queue = computed(() => [...detectedPanels.value, ...likelyPanels.value])
+// The detected marks and likely places to review; once none is left, the marks placed
+// already, to move with the arrow keys.
+const queue = computed(() => {
+  const review = [...detectedPanels.value, ...likelyPanels.value]
+  return review.length ? review : panels.value
+})
+// The highlighted crosshair moved by the arrow keys, in the photo's pixels: { key, dx, dy }.
+const nudge = ref(null)
+const nudgeOf = (p) => (nudge.value?.key === p.key ? nudge.value : null)
 const skipped = ref(new Set())
 const current = computed(() => queue.value.find((p) => !skipped.value.has(p.key)) ?? queue.value[0] ?? null)
 const gridEl = ref(null)
@@ -201,22 +211,38 @@ watch(current, async (p) => {
   await nextTick()
   gridEl.value?.querySelector(`[data-key="${p.key}"]`)?.scrollIntoView?.({ block: 'nearest' })
 })
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 function onKey(e) {
   if (!props.active || !props.gcp || !viewerMayHandleKey(e)) return
   const p = current.value
+  if (matches(e, 'gcpMarks.nudge')) {
+    if (!p) return
+    const [x, y] = ARROWS[e.key]
+    const step = e.shiftKey ? 10 : 1
+    const n = nudgeOf(p) ?? { key: p.key, dx: 0, dy: 0 }
+    nudge.value = { key: p.key, dx: n.dx + x * step, dy: n.dy + y * step }
+    e.preventDefault()
+    return
+  }
   if (matches(e, 'gcpMarks.acceptAll')) {
     if (!detectedPanels.value.length) return
     acceptAll()
   } else if (matches(e, 'gcpMarks.accept')) {
     if (!p) return
-    if (p.detected != null) accept(p)
-    else place(p)
+    const n = nudgeOf(p)
+    nudge.value = null
+    // Moved by the arrows: the mark goes where the crosshair is (accepted, if detected).
+    if (n) setMark(p, p.px + n.dx, p.py + n.dy)
+    else if (p.detected != null) accept(p)
+    else if (p.key.startsWith('l:')) place(p)
+    else return
   } else if (matches(e, 'gcpMarks.reject')) {
     if (!p) return
     if (p.detected != null) emit('remove-observation', { gcpId: props.gcp.id, imageId: p.imageId })
     else dismiss(p)
   } else if (matches(e, 'gcpMarks.skip')) {
     if (!p) return
+    nudge.value = null
     const next = new Set(skipped.value)
     next.add(p.key)
     // Past the last one, start again from the first.
@@ -262,7 +288,9 @@ function onPanelUp(e) {
 }
 function crosshairStyle(p) {
   const d = drag.value
-  return d && d.key === p.key ? { transform: `translate(${d.dx}px, ${d.dy}px)` } : null
+  if (d && d.key === p.key) return { transform: `translate(${d.dx}px, ${d.dy}px)` }
+  const n = nudgeOf(p)
+  return n ? { transform: `translate(${n.dx * zoom.value}px, ${n.dy * zoom.value}px)` } : null
 }
 
 onMounted(() => window.addEventListener('keydown', onKey))

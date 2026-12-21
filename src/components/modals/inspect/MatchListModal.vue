@@ -557,7 +557,7 @@ const selectedUsedKeys = computed(() =>
   color: var(--text);
 }
 .match-table th.hf-cell.planar {
-  color: #e0902c;
+  color: var(--tone-warn);
 }
 .planar-tag {
   margin-right: 4px;
@@ -607,7 +607,7 @@ const selectedUsedKeys = computed(() =>
 }
 
 .excluded-tag {
-  color: #e06060;
+  color: var(--tone-bad);
   margin-right: 3px;
 }
 
@@ -708,8 +708,8 @@ const selectedUsedKeys = computed(() =>
   color: var(--text);
 }
 .exclude-btn.on {
-  border-color: #e06060;
-  color: #e06060;
+  border-color: var(--tone-bad);
+  color: var(--tone-bad);
 }
 
 /* Fills the remaining preview height; ViewerMatch positions itself absolute inset:0 */

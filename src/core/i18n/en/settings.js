@@ -32,6 +32,14 @@ export default {
     followsSystem: 'Follows your operating system, now {mode, select, light {light} other {dark}}.',
     fixed: 'Used throughout the app.',
   },
+  highContrast: {
+    label: 'High contrast',
+    desc: 'Full-strength text, clearer borders and a thick focus ring, in the light or the dark theme.',
+  },
+  colourSafe: {
+    label: 'Colour-blind-safe colours',
+    desc: 'Show good, warning and bad (quality tiles, residual arrows, the report) in blue, orange and vermillion instead of green, amber and red, which red-green colour blindness tells apart.',
+  },
   motion: {
     label: 'Motion',
     desc: 'Follow the operating system, or keep the interface’s animation to a minimum: the 3D view then jumps to a new view instead of gliding.',

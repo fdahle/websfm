@@ -94,7 +94,11 @@ crosshair; drag in a square to move a mark. Below them, dashed squares show the 
 is likely in but not marked yet: where the model puts it, from two or more marks, or from
 its X, Y and Z once the model is georeferenced. Click where the point is (or drag the
 crosshair onto it) to mark it there; **✓** marks it at the crosshair, **×** hides the
-square. **A**, **X** and **S** work through them from the keyboard.
+square. From the keyboard, one square is highlighted: the detected marks first, then the
+likely places, and once none is left the marks you placed: the arrow keys move its crosshair by a
+pixel of the photo (**Shift** by ten), **A** puts the mark there (or accepts a detected
+mark, or marks a likely place where its crosshair is), **X** removes or hides it and
+**S** moves on, so a point can be marked without the mouse.
 
 ## Method
 <!-- param: method  default: Adjust with GCPs when three are marked -->

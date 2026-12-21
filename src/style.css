@@ -11,6 +11,11 @@
   --detail-bg: rgba(255, 255, 255, 0.05);
   --detail-border: #444;
   --danger: #e06767;
+  /* Status: good, warning, bad (tiles, health dots, residuals). Settings ▸ General ▸
+     Colour-blind-safe colours swaps them for blue, orange and vermillion below. */
+  --tone-good: #3fca77;
+  --tone-warn: #e6a01e;
+  --tone-bad: #e0533d;
   /* The workspace's tab bar (3D, Map …) and the assistant's header beside it, border
      included, so the two line up whatever the font. */
   --workspace-bar-height: 35px;
@@ -65,6 +70,44 @@
   --fig-yellow: #a87308;
   --fig-red: #c9302c;
   --fig-green: #1a7f37;
+}
+
+[data-palette='colour-safe'] {
+  --tone-good: #56b4e9;
+  --tone-warn: #e69f00;
+  --tone-bad: #d55e00;
+}
+
+/* Settings ▸ General ▸ High contrast: full-strength text, borders you can see and a
+   thick focus ring, over either theme. */
+[data-contrast='high'] {
+  --text: #ffffff;
+  --text-dim: #d0d0d0;
+  --panel-border: #9a9a9a;
+  --detail-border: #b0b0b0;
+  --console-text: #ffffff;
+  --console-text-dim: #b0b0b0;
+  --console-text-label: #d0d0d0;
+  --accent-hover: #3794ff;
+  --fig-label: #e0e0e0;
+  --fig-ink: #ffffff;
+}
+[data-theme='light'][data-contrast='high'] {
+  --text: #000000;
+  --text-dim: #2a2a2a;
+  --panel-border: #555555;
+  --detail-border: #444444;
+  --console-text: #000000;
+  --console-text-dim: #444444;
+  --console-text-label: #2a2a2a;
+  --accent: #004e8c;
+  --accent-hover: #003a6a;
+  --fig-label: #222222;
+  --fig-ink: #000000;
+}
+[data-contrast='high'] :focus-visible {
+  outline: 3px solid var(--accent-hover) !important;
+  outline-offset: 1px;
 }
 
 * {

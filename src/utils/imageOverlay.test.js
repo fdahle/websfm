@@ -1,3 +1,4 @@
+import { colourSafe } from '../composables/useUiSettings.js'
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import {
   overlayView,
@@ -220,6 +221,13 @@ describe('paintResiduals', () => {
     expect(of('moveTo')[0]).toEqual(['moveTo', 60, 70])
     expect(of('lineTo')[0]).toEqual(['lineTo', 60 + RESIDUAL_AMP * 0.5, 70])
     expect([0.5, 1, 2.5].map(residualColor)).toEqual(['#3fca77', '#e6a01e', '#e0533d'])
+    // Colour-blind-safe colours: blue, orange, vermillion instead of green, amber, red.
+    colourSafe.value = true
+    try {
+      expect([0.5, 1, 2.5].map(residualColor)).toEqual(['#56b4e9', '#e69f00', '#d55e00'])
+    } finally {
+      colourSafe.value = false
+    }
   })
 })
 

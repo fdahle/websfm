@@ -47,6 +47,11 @@ model), each run is listed with the images it added and those it could not place
 out once more, with looser registration gates filled in (fewer correspondences, a
 wider reprojection threshold); check what they place before relying on them.
 
+Colours that mean good, warning and bad (the tiles, the health dots, residual arrows in
+a photo) switch to blue, orange and vermillion with **Settings ▸ General ▸
+Colour-blind-safe colours**, which a red-green colour-blind eye tells apart; the exported
+report follows it. **High contrast** in the same place strengthens text and borders.
+
 ## Calibration
 Inspect focal-length change, principal point, and radial distortion. Large drift or
 implausible curves can mean weak camera geometry, mixed sensors, bad matches, or too

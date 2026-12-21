@@ -61,7 +61,7 @@
 /* A numeric field the dialog's Run is blocked on (utils/numberFields.js) — stays red
    while focused, so the field being fixed keeps saying it is the problem. */
 .modal .field-input[aria-invalid='true'] {
-  border-color: #e0533d;
+  border-color: var(--tone-bad);
 }
 /* A select is drawn by us, not the platform: the same box as a text field with our
    own chevron (#888 reads on both themes). It is as wide as its longest option, not
@@ -278,10 +278,10 @@
   color: var(--accent);
 }
 .modal .tile.tone-warn .tile-value {
-  color: #e6a01e;
+  color: var(--tone-warn);
 }
 .modal .tile.tone-bad .tile-value {
-  color: #e0533d;
+  color: var(--tone-bad);
 }
 
 /* ── Evaluate views: data table (DataTable.vue) ─────────────────────────────── */

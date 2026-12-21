@@ -33,6 +33,27 @@ test('Settings hides the bug-report button, and it stays hidden after a reload',
   expect(errors).toEqual([])
 })
 
+test('High contrast and colour-blind-safe colours apply at once and after a reload', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await createProject(page)
+  await page.getByRole('tab', { name: 'Other', exact: true }).click()
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
+  const tone = () =>
+    page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--tone-bad').trim())
+  expect(await tone()).toBe('#e0533d')
+  await settings.locator('.setting-row').filter({ hasText: 'Colour-blind-safe colours' }).locator('.slider').click()
+  await settings.locator('.setting-row').filter({ hasText: 'High contrast' }).locator('.slider').click()
+  expect(await tone()).toBe('#d55e00')
+  await expect(page.locator('html')).toHaveAttribute('data-contrast', 'high')
+  await page.reload()
+  await expect(page.locator('.loading-overlay')).toHaveCount(0)
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'colour-safe')
+  await expect(page.locator('html')).toHaveAttribute('data-contrast', 'high')
+  expect(errors).toEqual([])
+})
+
 test('Settings lists languages by how far they are translated, and switches to one', async ({ page }) => {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))

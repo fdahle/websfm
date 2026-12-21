@@ -7,6 +7,7 @@
 // report: {
 //   projectName, date (ISO string), crsUnit,
 //   lang?,   // the language it is written in (core/products/reportText.js), default English
+//   colourSafe?,   // status dots in blue, orange and vermillion (Settings ▸ Colour-blind-safe colours)
 //   health: [{ label, value, unit, status, hint }],   // projectHealth rows
 //   sections: [{
 //     title,
@@ -144,6 +145,12 @@ function vectorFields(list) {
     .join('')}</div>`
 }
 
+// The status dots and tags in Okabe & Ito's colour-blind-safe colours.
+const COLOUR_SAFE_STYLE = `
+  .health .st-ok .dot { background: #0072b2; } .health .st-warn .dot { background: #e69f00; }
+  .health .st-bad .dot { background: #d55e00; } .health .st-warn .tag { color: #a86f00; }
+  .health .st-bad .tag { color: #b34a00; } .field path, .field circle { stroke: #0072b2; fill: #0072b2; }`
+
 function section(s, T) {
   return `<section>
     <h2>${esc(s.title)}</h2>
@@ -205,7 +212,7 @@ export function buildReportHtml(report = {}) {
 <html lang="${esc(T.lang)}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
-<style>${STYLE}</style></head>
+<style>${STYLE}${report.colourSafe ? COLOUR_SAFE_STYLE : ''}</style></head>
 <body>
   <h1>${esc(title)}</h1>
   <p class="sub">${esc(generated)}</p>

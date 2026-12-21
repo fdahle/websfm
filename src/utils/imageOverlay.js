@@ -19,6 +19,7 @@
 
 import { depthColor } from '../core/products/colormap.js'
 import { clamp } from '../core/stats.js'
+import { statusColours } from './statusColours.js'
 
 /** The view of one repaint: viewport `w × h`, pan `tx/ty`, `scale`, native `frame`. */
 export function overlayView({ w, h, tx, ty, scale, frame }) {
@@ -202,7 +203,8 @@ export const RESIDUAL_AMP = 25
 
 /** Stroke colour of a residual vector by its raw magnitude (px). */
 export function residualColor(mag) {
-  return mag >= 2 ? '#e0533d' : mag >= 1 ? '#e6a01e' : '#3fca77'
+  const c = statusColours()
+  return mag >= 2 ? c.bad : mag >= 1 ? c.warn : c.good
 }
 
 /**

@@ -24,6 +24,7 @@ import { sampleDemAtGcpsFull } from '../utils/demCogSample.js'
 import { geoidUndulationAt } from '../utils/geoidAt.js'
 import { datumMixFindings, datumMixMessage } from '../core/eval/datumMix.js'
 import { residualField } from '../core/eval/residualField.js'
+import { colourSafe } from './useUiSettings.js'
 import { compareDemToReference } from '../core/eval/demCompare.js'
 import { rasterUnits } from '../core/products/rasterUnits.js'
 import { focalDelta } from '../core/eval/calibration.js'
@@ -746,6 +747,7 @@ export function useQualityReport() {
       lang,
       date: new Date().toISOString(),
       crsUnit: crsUnit.value,
+      colourSafe: colourSafe.value,
       health: renderHealthRows(rows, lang),
       sections,
     })

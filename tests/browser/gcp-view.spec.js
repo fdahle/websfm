@@ -137,3 +137,40 @@ test('the likely squares load photos never shown before, at any zoom', async ({ 
   await expect.poll(async () => (await loaded()).length).toBeGreaterThan(0)
   await expect.poll(async () => (await loaded()).every(Boolean)).toBe(true)
 })
+
+test('a point is marked from the keyboard: arrows move the crosshair, A puts the mark there', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'one browser is enough')
+  test.setTimeout(120_000)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await openFixture(page)
+  const removed = (await marksOf(page))['DSC00306.JPG']
+  await page.evaluate(async () => {
+    const { useGcpsStore } = await import('/src/stores/useGcpsStore.js')
+    const { useImagesStore } = await import('/src/stores/useImagesStore.js')
+    const store = useGcpsStore()
+    const g = store.gcps.find((x) => x.name === 'Bar end A')
+    store.removeObservation(g.id, useImagesStore().images.find((i) => i.name === 'DSC00306.JPG').id)
+    document.querySelector('#app').__vue_app__._instance.setupState.openGcpView(g.id)
+  })
+  const view = page.locator('.gcp-view')
+  const likely = view.locator('.gcp-panel.likely')
+  await expect(likely).toHaveCount(1)
+  // No detected marks: the likely place is highlighted first.
+  await expect(likely).toHaveClass(/current/)
+  // Keys typed into a field stay there: start from the page, as after a click in the view.
+  await page.evaluate(() => document.activeElement?.blur())
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Shift+ArrowDown')
+  // At zoom 2 the crosshair stands (2, 20) screen px off the centre.
+  await expect(likely.locator('.panel-crosshair')).toHaveAttribute('style', /translate\(2px, 20px\)/)
+  await page.keyboard.press('a')
+  await expect(view.locator('.gcp-panel.likely')).toHaveCount(0)
+  const placed = (await marksOf(page))['DSC00306.JPG']
+  // The prediction was within 3 px of the removed mark; the mark is 1 px right, 10 px down of it.
+  expect(Math.hypot(placed.px - 1 - removed.px, placed.py - 10 - removed.py)).toBeLessThan(3)
+  expect(errors).toEqual([])
+})

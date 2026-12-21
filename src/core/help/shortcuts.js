@@ -25,7 +25,7 @@ export const SHORTCUT_GROUPS = [
   { id: 'measure3d', title: '3D view · Measure' },
   { id: 'region3d', title: '3D view · Region' },
   { id: 'measure2d', title: 'DEM, orthophoto and map · Measure' },
-  { id: 'gcpMarks', title: 'GCP view · Detected marks and likely places' },
+  { id: 'gcpMarks', title: 'GCP view · Marks and likely places' },
   { id: 'console', title: 'Console' },
 ]
 
@@ -199,6 +199,12 @@ const TABLE = [
   },
   { id: 'gcpMarks.skip', group: 'gcpMarks', keys: ['S'], does: 'Leave it for now: highlight the next one' },
   { id: 'gcpMarks.acceptAll', group: 'gcpMarks', keys: ['Shift+A'], does: 'Accept every detected mark here' },
+  {
+    id: 'gcpMarks.nudge',
+    group: 'gcpMarks',
+    keys: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'],
+    does: "Move the highlighted square's crosshair by a pixel of the photo (Shift: ten); A then puts the mark there",
+  },
 
   // ── Measuring on a raster or the map (RasterMeasurements.vue) ──
   { id: 'measure2d.finish', group: 'measure2d', keys: ['Enter'], does: 'Finish the line or area' },

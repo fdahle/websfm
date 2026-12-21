@@ -61,6 +61,10 @@ const {
 const {
   motion,
   setMotion,
+  highContrast,
+  setHighContrast,
+  colourSafe,
+  setColourSafe,
   confirmRemoveMark,
   setConfirmRemoveMark,
   keepAwake,
@@ -341,6 +345,36 @@ function keepValid(e, set, stored, key) {
             :options="themeOptions"
             @update:model-value="emit('set-theme', $event)"
           />
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">{{ t('settings.highContrast.label') }}</span>
+            <span class="setting-desc">{{ t('settings.highContrast.desc') }}</span>
+          </div>
+          <label class="switch">
+            <input
+              type="checkbox"
+              :checked="highContrast"
+              :aria-label="t('settings.highContrast.label')"
+              @change="setHighContrast($event.target.checked)"
+            />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-label">{{ t('settings.colourSafe.label') }}</span>
+            <span class="setting-desc">{{ t('settings.colourSafe.desc') }}</span>
+          </div>
+          <label class="switch">
+            <input
+              type="checkbox"
+              :checked="colourSafe"
+              :aria-label="t('settings.colourSafe.label')"
+              @change="setColourSafe($event.target.checked)"
+            />
+            <span class="slider"></span>
+          </label>
         </div>
 
         <div class="setting-row">

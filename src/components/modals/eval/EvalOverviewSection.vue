@@ -121,10 +121,10 @@ function fmtDelta(d) {
   color: var(--accent);
 }
 .chip-warn {
-  color: #e6a01e;
+  color: var(--tone-warn);
 }
 .chip-bad {
-  color: #e0533d;
+  color: var(--tone-bad);
 }
 
 .health-list {
@@ -159,10 +159,10 @@ function fmtDelta(d) {
   background: var(--accent);
 }
 .st-warn .dot {
-  background: #e6a01e;
+  background: var(--tone-warn);
 }
 .st-bad .dot {
-  background: #e0533d;
+  background: var(--tone-bad);
 }
 .st-missing {
   opacity: 0.55;
@@ -222,7 +222,7 @@ function fmtDelta(d) {
 }
 .v-worse .rm-arrow,
 .v-worse .rm-delta {
-  color: #e0533d;
+  color: var(--tone-bad);
 }
 .v-same .rm-arrow {
   color: var(--text-dim);

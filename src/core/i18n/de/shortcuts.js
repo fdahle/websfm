@@ -9,7 +9,7 @@ export default {
     measure3d: '3D-Ansicht · Messen',
     region3d: '3D-Ansicht · Region',
     measure2d: 'DEM, Orthofoto und Karte · Messen',
-    gcpMarks: 'GCP-Ansicht · Erkannte Marken und wahrscheinliche Stellen',
+    gcpMarks: 'GCP-Ansicht · Marken und wahrscheinliche Stellen',
     console: 'Konsole',
   },
   does: {
@@ -79,6 +79,8 @@ export default {
       reject: 'Die hervorgehobene erkannte Marke entfernen oder die hervorgehobene wahrscheinliche Stelle ausblenden',
       skip: 'Vorerst lassen: die nächste hervorheben',
       acceptAll: 'Alle hier erkannten Marken übernehmen',
+      nudge:
+        'Das Fadenkreuz des hervorgehobenen Quadrats um ein Pixel des Fotos verschieben (Umschalt: zehn); A setzt die Marke dann dorthin',
     },
     measure2d: {
       finish: 'Die Linie oder Fläche abschließen',

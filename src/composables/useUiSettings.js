@@ -23,8 +23,23 @@ export function reducedMotion() {
   return motion.value === 'reduce' || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 }
 
+// highContrast: stronger text, borders and focus rings over either theme (style.css
+// [data-contrast]). colourSafe: the status and residual colours from a palette a
+// red-green colour-blind eye tells apart (blue, orange, vermillion; style.css
+// [data-palette], utils/statusColours.js for what is drawn in script). Both default off.
+const CONTRAST_KEY = 'websfm.ui.highContrast'
+const highContrast = ref(prefGet(CONTRAST_KEY) === 'true')
+const COLOUR_SAFE_KEY = 'websfm.ui.colourSafe'
+export const colourSafe = ref(prefGet(COLOUR_SAFE_KEY) === 'true')
+
 function applyUiPreferences() {
-  document.documentElement.toggleAttribute('data-reduce-motion', motion.value === 'reduce')
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  root.toggleAttribute('data-reduce-motion', motion.value === 'reduce')
+  if (highContrast.value) root.setAttribute('data-contrast', 'high')
+  else root.removeAttribute('data-contrast')
+  if (colourSafe.value) root.setAttribute('data-palette', 'colour-safe')
+  else root.removeAttribute('data-palette')
 }
 
 // confirmRemoveMark: ask before removing one image mark of a control point/marker.
@@ -69,6 +84,16 @@ export function useUiSettings() {
     if (!MOTION_VALUES.includes(v)) return
     motion.value = v
     prefSet(MOTION_KEY, v)
+    applyUiPreferences()
+  }
+  function setHighContrast(v) {
+    highContrast.value = !!v
+    prefSet(CONTRAST_KEY, String(!!v))
+    applyUiPreferences()
+  }
+  function setColourSafe(v) {
+    colourSafe.value = !!v
+    prefSet(COLOUR_SAFE_KEY, String(!!v))
     applyUiPreferences()
   }
   function setConfirmRemoveMark(v) {
@@ -118,6 +143,10 @@ export function useUiSettings() {
     setAdvancedSettingsExpanded: setAdvancedExpanded,
     motion,
     setMotion,
+    highContrast,
+    setHighContrast,
+    colourSafe,
+    setColourSafe,
     confirmRemoveMark,
     setConfirmRemoveMark,
     showBugButton,

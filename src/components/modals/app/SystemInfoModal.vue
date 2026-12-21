@@ -185,7 +185,7 @@ const copySummary = () => info.value && copyToClipboard(systemSummaryText(info.v
   font-size: 11px;
 }
 .ok {
-  color: #4caf50;
+  color: var(--tone-good);
 }
 .warn {
   color: #e8a820;
