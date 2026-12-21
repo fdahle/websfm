@@ -211,10 +211,16 @@ export function cancelRun(reason = 'cancelled') {
 // set it, and nor does a Cancel after the run passed its point of no return (commitRun).
 let pendingCancel = null
 let committed = false
-/** A run begins or ends: no Cancel pending, not committed. */
+// The run's own cancel token, for the stretches of its work on this thread: a store run
+// checks it between files it reads and before it applies a result (throwIfCancelled),
+// or hands the signal to what takes one, so a Cancel stops it there rather than at its
+// next worker job. One per run: resetRun makes a fresh one.
+let runController = new AbortController()
+/** A run begins or ends: no Cancel pending, not committed, a fresh cancel token. */
 export function resetRun() {
   pendingCancel = null
   committed = false
+  if (runController.signal.aborted) runController = new AbortController()
 }
 /** The run is applying its result: a Cancel now would leave it half applied. */
 export function commitRun() {
@@ -222,10 +228,22 @@ export function commitRun() {
   pendingCancel = null
 }
 export const runCommitted = () => committed
+/** The running run's AbortSignal: aborted by its Cancel, with an AbortError as reason. */
+export const runSignal = () => runController.signal
+/**
+ * A store run's checkpoint: throws the Cancel (an AbortError, which its catch logs as
+ * cancelled) when the user pressed it and the run has not committed; else nothing.
+ */
+export function throwIfCancelled() {
+  if (runController.signal.aborted && !committed) throw runController.signal.reason
+}
 /** The user's Cancel: end the run's jobs, or refuse its next one. → slots reset. */
 export function stopRun(reason = 'cancelled') {
   const hit = cancelRun(reason)
-  if (!hit && !committed) pendingCancel = reason
+  if (!committed) {
+    runController.abort(abortError(reason))
+    if (!hit) pendingCancel = reason
+  }
   return hit
 }
 

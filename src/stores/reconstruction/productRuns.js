@@ -27,6 +27,7 @@ import {
   demFinish as workerDemFinish,
   POOL_SIZE,
   isAbort,
+  throwIfCancelled,
 } from '../../workers/computeClient.js'
 import { ORTHO_BLOCK } from '../../core/products/ortho.js'
 import { createBlockProgress, createStepProgress, createLogPacer } from '../../utils/blockProgress.js'
@@ -628,6 +629,8 @@ export function createProductRuns({
       const rsWarps = sparse ? rollingShutterWarps(sparse.cameras, sparse.points) : new Map()
       const photos = []
       for (const m of maps) {
+        // Waiting for photos still being prepared can be long: a Cancel stops it here.
+        throwIfCancelled()
         const im = imgByUuid.get(m.uuid),
           cam = sparse?.cameras?.get(m.uuid)
         if (!im || !cam) continue

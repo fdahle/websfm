@@ -38,6 +38,7 @@ import {
   isWorkerCrash,
   releaseIdleWorkers,
   filterDepthMaps as workerFilterDepthMaps,
+  throwIfCancelled,
 } from '../../workers/computeClient.js'
 import * as opfs from '../../utils/opfs.js'
 import { serializeDepthMap } from '../../core/dense/depthMapCodec.js'
@@ -226,7 +227,9 @@ export function createDepthRun({
         }
         // A TIFF's lossless compute PNG may still be encoding right after ingest;
         // wait for it (rejects if its transcode failed) so dense reads the PNG,
-        // never the lossy display JPEG — see the computeUrl invariant.
+        // never the lossy display JPEG — see the computeUrl invariant. A Cancel while it
+        // waits stops the run here.
+        throwIfCancelled()
         await imagesStore.whenComputeReady(im)
         inputImages.push({
           uuid,
@@ -550,11 +553,15 @@ export function createDepthRun({
       const phase = journal?.phase ?? 'pass1'
       const order = ['pass1', 'pass2', 'promote', 'filter', 'promoteFilter']
       const reached = (p) => order.indexOf(phase) > order.indexOf(p)
+      // The journal reaches the next stage, then a Cancel pressed in the stage before it
+      // (between its last worker job and this) stops the run here: a resumed run starts
+      // at this stage.
       const setPhase = async (next) => {
         journal.phase = next
         journal.metas = run.metas.map((m) => ({ ...m }))
         journal.done = []
         await writer.flush(journal)
+        throwIfCancelled()
       }
       // The maps a run with these refs leaves out: those the journal says are saved.
       const remaining = (saved) =>

@@ -35,7 +35,9 @@ components/*.vue ──► stores/*.js ──► workers/computeClient.js ──
   The op handlers live in `workers/ops/<domain>.js`, one module per domain (`detect.js`,
   `match.js`, `sfm.js`, `dem.js` …; the folder is the list). WebGPU kernels are in
   `workers/gpu/`. A call carries no run identity: a run's Cancel resets the workers
-  holding a job that is not background work (`computeClient.js` `cancelRun`).
+  holding a job that is not background work (`computeClient.js` `cancelRun`) and aborts
+  the run's cancel token, which a store run checks between stretches of its own work
+  (`throwIfCancelled`, `runSignal`) until it commits its result (`commitRun`).
 - **`src/core/`**: pure computation with no Vue, Pinia, OPFS, DOM, OpenLayers or three.js
   (the lint enforces it, `.ts` included; `utils/olProjections.js` mirrors `core/crs.js`'s
   definitions into the map). It takes plain

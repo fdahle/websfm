@@ -11,6 +11,7 @@ import {
   textureFinish,
   textureAbort,
   isAbort,
+  throwIfCancelled,
 } from '../../workers/computeClient.js'
 import { computeSourceOf } from '../../utils/image.js'
 import { relativeQuality } from '../../core/features/imageQuality.js'
@@ -112,7 +113,9 @@ export function createMeshTexture({
         disabled++
         continue
       }
-      // A TIFF's lossless compute source may still be encoding right after ingest.
+      // A TIFF's lossless compute source may still be encoding right after ingest; a
+      // Cancel while it waits stops the run here.
+      throwIfCancelled()
       try {
         await imagesStore.whenComputeReady(im)
       } catch {

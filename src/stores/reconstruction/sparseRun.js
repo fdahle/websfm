@@ -25,6 +25,7 @@ import {
   cancelRun,
   commitRun,
   isAbort,
+  throwIfCancelled,
   releaseIdleWorkers,
   reconstruct as workerReconstruct,
 } from '../../workers/computeClient.js'
@@ -586,6 +587,8 @@ export function createSparseRun({
       const keypointSets = new Map()
       const missingKeypoints = []
       for (const img of imgs) {
+        // A Cancel while the files are read stops here, not at the worker job after them.
+        throwIfCancelled()
         const kps = await imagesStore.readKeypoints(img)
         if (!kps) {
           missingKeypoints.push(img.name)
@@ -618,6 +621,7 @@ export function createSparseRun({
         if (a != null && b != null) census.add(a, b, packed)
       })
       const tracks = census.finish()
+      throwIfCancelled()
 
       // 2. With the tracks counted: the worker, the solver's wasm memory and guided
       // extension's descriptors. When guided extension is what pushes the run past a

@@ -137,9 +137,11 @@ test('Cancel while Sparse Model reads its keypoints stops the run there', async 
     const images = useImagesStore()
     const read = images.readKeypoints
     window.__reading = false
+    window.__reads = 0
     window.__gate = new Promise((resolve) => (window.__release = resolve))
     images.readKeypoints = async (img) => {
       window.__reading = true
+      window.__reads++
       await window.__gate
       return read(img)
     }
@@ -163,6 +165,8 @@ test('Cancel while Sparse Model reads its keypoints stops the run there', async 
     return useReconstructionStore().summary?.date ?? null
   })
   expect(after).toBe(before)
+  // It stopped at the next photo (the run's cancel token), not after reading them all.
+  expect(await page.evaluate(() => window.__reads)).toBe(1)
   expect(errors).toEqual([])
 })
 

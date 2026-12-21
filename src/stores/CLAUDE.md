@@ -11,3 +11,6 @@
   in typed arrays (ARCHITECTURE ▸ *Conventions worth knowing*).
 - A change to what a project saves follows docs/project-format.md (a default for a new
   field, or a format migration with its fixture).
+- A run's loop that reads files or waits (keypoints, photos still being prepared) calls
+  `throwIfCancelled()` (computeClient) per item, or a Cancel waits for its next worker
+  job; after `commitRun()` it no longer throws.

@@ -133,6 +133,42 @@ describe("stopRun (a run's Cancel button)", () => {
     client.terminateAll('reset for this test')
   })
 
+  it("aborts the run's signal, which its checkpoints throw, until the next run", () => {
+    client.terminateAll('reset for this test')
+    client.resetRun()
+    const signal = client.runSignal()
+    expect(signal.aborted).toBe(false)
+    expect(() => client.throwIfCancelled()).not.toThrow()
+    let heard = 0
+    signal.addEventListener('abort', () => heard++)
+    client.stopRun('depth maps cancelled')
+    expect(signal.aborted).toBe(true)
+    expect(heard).toBe(1)
+    const err = (() => {
+      try {
+        client.throwIfCancelled()
+      } catch (e) {
+        return e
+      }
+    })()
+    expect(client.isAbort(err)).toBe(true)
+    expect(err.message).toBe('depth maps cancelled')
+    // Every later checkpoint of the same run throws too (the latch on jobs is once).
+    expect(() => client.throwIfCancelled()).toThrow('depth maps cancelled')
+    // The next run has a fresh token.
+    client.resetRun()
+    expect(client.runSignal()).not.toBe(signal)
+    expect(client.runSignal().aborted).toBe(false)
+    expect(() => client.throwIfCancelled()).not.toThrow()
+    // A committed run is not aborted by a late Cancel.
+    client.commitRun()
+    client.stopRun('cancelled')
+    expect(client.runSignal().aborted).toBe(false)
+    expect(() => client.throwIfCancelled()).not.toThrow()
+    client.resetRun()
+    client.terminateAll('reset for this test')
+  })
+
   it('leaves a committed run alone, and an internal cancelRun never refuses a job', async () => {
     client.terminateAll('reset for this test')
     client.resetRun()
