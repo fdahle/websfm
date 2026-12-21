@@ -30,7 +30,12 @@ import { resolveK } from '../core/sfm/reconstruction.js'
 import { buildReportHtml } from '../core/products/report.js'
 import { reportText } from '../core/products/reportText.js'
 import { runStripRows, trackLengthChart } from '../core/eval/reportExtras.js'
-import { asprsDemSection, asprsReportSection, checkpointResiduals } from '../core/eval/asprsAccuracy.js'
+import {
+  asprsDemSection,
+  asprsReportSection,
+  checkpointResiduals,
+  circularLinearSection,
+} from '../core/eval/asprsAccuracy.js'
 import { methodsUsed } from '../core/help/methodsUsed.js'
 import { citeShort, formatReference } from '../core/help/references.js'
 import { isFisheyeModel } from '../core/sfm/distortion.js'
@@ -568,6 +573,9 @@ export function useQualityReport() {
     // figures a surveyor hands on, with the checkpoints' survey error counted in.
     const asprs = asprsSection(gcpReport, lang)
     if (asprs) sections.push(asprs)
+    // CE90 / LE90 beside it: at the checkpoints, else the control points left out one at a time.
+    const ceLe = circularLinearSection(gcpReport ?? [], gcpsStore.gcps, crsUnit.value, lang)
+    if (ceLe) sections.push(ceLe)
     // The DEM itself at the same checkpoints (NVA): the product, not the adjustment.
     const demNva = demCheck ? asprsDemSection(demCheck, gcpsStore.gcps, crsUnit.value, lang) : null
     if (demNva) sections.push(demNva)

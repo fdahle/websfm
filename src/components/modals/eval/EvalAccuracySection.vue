@@ -10,7 +10,15 @@ import { useReconstructionStore } from '../../../stores/useReconstructionStore.j
 import { useGcpsStore } from '../../../stores/useGcpsStore.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import { sampleDemAtGcps } from '../../../core/eval/demCheck.js'
-import { asprsAccuracy, asprsLength, asprsUnitOk, checkpointResiduals } from '../../../core/eval/asprsAccuracy.js'
+import {
+  asprsAccuracy,
+  asprsLength,
+  asprsUnitOk,
+  checkpointResiduals,
+  circularLinearError,
+  leaveOneOutResiduals,
+  LOO_MIN_CONTROLS,
+} from '../../../core/eval/asprsAccuracy.js'
 import { sampleDemAtGcpsFull } from '../../../utils/demCogSample.js'
 import { EVAL_THRESHOLDS as T } from '../../../core/eval/health.js'
 import { useLog } from '../../../composables/useLog.js'
@@ -171,6 +179,15 @@ const asprs = computed(() => {
   const checks = checkpointResiduals(gcpRows.value, gcpsStore.gcps)
   return checks.length ? asprsAccuracy(checks) : null
 })
+// CE90 / LE90 at the checkpoints, else from the control points left out one at a time;
+// null from a fit's own residuals, which would flatter it.
+const ceLe = computed(() => {
+  if (!asprsUnitOk(crsUnit.value)) return null
+  const checks = checkpointResiduals(gcpRows.value, gcpsStore.gcps)
+  if (checks.length) return { basis: 'check', ...circularLinearError(checks) }
+  const loo = leaveOneOutResiduals(gcpRows.value, gcpsStore.gcps)
+  return loo.length >= LOO_MIN_CONTROLS ? { basis: 'loo', ...circularLinearError(loo) } : null
+})
 const gcpTiles = computed(() => {
   const s = gcpStats.value
   const tiles = [
@@ -196,6 +213,18 @@ const gcpTiles = computed(() => {
             ),
             tone: asprs.value.enoughPoints.h ? undefined : 'warn',
             hint: t('evalAccuracy.tile.asprsHint', { n: asprs.value.nH }),
+          },
+        ]
+      : []),
+    ...(ceLe.value
+      ? [
+          {
+            label: t('evalAccuracy.tile.ceLe'),
+            value: pair(
+              asprsLength(ceLe.value.ce90, crsUnit.value, uiLocale()),
+              asprsLength(ceLe.value.le90, crsUnit.value, uiLocale()),
+            ),
+            hint: t('evalAccuracy.tile.ceLeHint', { basis: ceLe.value.basis }),
           },
         ]
       : []),

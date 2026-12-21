@@ -18,6 +18,9 @@ export default {
     asprs: 'ASPRS RMSE_H / RMSE_V',
     asprsHint:
       '{n, plural, one {# checkpoint} other {# checkpoints}} (the standard asks for 30), their survey accuracy counted in',
+    ceLe: 'CE90 / LE90',
+    ceLeHint:
+      '{basis, select, check {At the checkpoints} other {From the control points left out one at a time}}: the radius and the height error that hold 90 % of the errors, from the RMSE of each axis',
     controlsChecks: 'Controls / checks',
     pointsTotal: '{n, plural, one {# point} other {# points}} total',
     normalizedRms: 'Normalized RMS',

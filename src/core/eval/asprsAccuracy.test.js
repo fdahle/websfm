@@ -9,6 +9,10 @@ import {
   checkpointResiduals,
   demCheckpointResiduals,
   ASPRS_MIN_CHECKPOINTS,
+  circularError,
+  circularLinearError,
+  circularLinearSection,
+  leaveOneOutResiduals,
 } from './asprsAccuracy.js'
 import { buildReportHtml } from '../products/report.js'
 import { loadLanguage } from '../i18n/index.js'
@@ -222,5 +226,76 @@ describe('asprsDemSection', () => {
       ),
     ).toBeNull()
     expect(asprsDemSection(rows, gcps, 'degree')).toBeNull()
+  })
+})
+
+describe('circular and linear error', () => {
+  it('gives the textbook radii for equal axes and the normal quantile for one axis', () => {
+    // σx = σy: CE90 = √(−2 ln 0.1) σ = 2.1460 σ, CE95 = 2.4477 σ (NSSDA's constants).
+    expect(circularError(0.9, 1, 1)).toBeCloseTo(Math.sqrt(-2 * Math.log(0.1)), 4)
+    expect(circularError(0.95, 2, 2)).toBeCloseTo(2 * 2.4477, 3)
+    // One axis only: the radius is |x|, so the two-sided normal quantile (1.6449 at 90 %).
+    expect(circularError(0.9, 1, 0)).toBeCloseTo(1.6449, 3)
+    expect(circularError(0.9, 0, 0)).toBe(0)
+  })
+
+  it('agrees with a simulation for unequal axes, where the 2.146 rule of thumb drifts', () => {
+    // A fixed-seed simulation of σx = 1, σy = 0.3 (Box–Muller on an LCG).
+    let seed = 12345
+    const u = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) + 0.5) / 2 ** 32
+    const r = []
+    for (let i = 0; i < 200000; i++) {
+      const m = Math.sqrt(-2 * Math.log(u())),
+        t = 2 * Math.PI * u()
+      r.push(Math.hypot(m * Math.cos(t), 0.3 * m * Math.sin(t)))
+    }
+    r.sort((a, b) => a - b)
+    const sim90 = r[Math.floor(0.9 * r.length)]
+    expect(circularError(0.9, 1, 0.3)).toBeCloseTo(sim90, 2)
+    expect(Math.abs(2.146 * 0.65 - sim90)).toBeGreaterThan(0.1)
+  })
+
+  it('reads LE90 from the vertical RMSE and the observed 90th percentile from the residuals', () => {
+    const checks = Array.from({ length: 10 }, (_, i) => ({ name: `C${i}`, dx: 0, dy: 0, dz: (i + 1) / 100 }))
+    const e = circularLinearError(checks)
+    const rmseZ = Math.sqrt(checks.reduce((a, c) => a + c.dz ** 2, 0) / 10)
+    expect(e.le90).toBeCloseTo(1.6448536 * rmseZ, 6)
+    expect(e.le95).toBeCloseTo(1.96 * rmseZ, 4)
+    expect(e.le90Observed).toBeCloseTo(0.09, 9) // nearest rank: the 9th of 10
+    expect(e.ce90).toBe(0)
+  })
+
+  it('falls back to the control points left out one at a time, and says so', () => {
+    const gcps = Array.from({ length: 5 }, (_, i) => ({
+      id: `g${i}`,
+      name: `G${i}`,
+      role: 'control',
+      accuracyX: 0.01,
+      accuracyY: 0.01,
+      accuracyZ: 0.02,
+    }))
+    const rows = gcps.map((g, i) => ({
+      gcpId: g.id,
+      name: g.name,
+      role: 'control',
+      dx: 0.001,
+      dy: 0,
+      dz: 0,
+      looDx: 0.02 * (i % 2 ? 1 : -1),
+      looDy: 0.01,
+      looDz: 0.03,
+    }))
+    expect(leaveOneOutResiduals(rows, gcps)).toHaveLength(5)
+    const section = circularLinearSection(rows, gcps, 'm')
+    expect(section.title).toMatch(/left out one at a time/)
+    expect(section.note).toMatch(/no checkpoints/)
+    expect(section.rows.map((r) => r.n)).toEqual([5, 5])
+    // Too few for leave-one-out, or no length unit: no section.
+    expect(circularLinearSection(rows.slice(0, 3), gcps, 'm')).toBeNull()
+    expect(circularLinearSection(rows, gcps, 'CRS units')).toBeNull()
+    // With a checkpoint, the checkpoints decide.
+    const withCheck = [...rows, { gcpId: 'c', name: 'C', role: 'check', dx: 0.05, dy: 0, dz: 0.01 }]
+    const cg = [...gcps, { id: 'c', name: 'C', role: 'check', accuracyX: 0.01, accuracyY: 0.01, accuracyZ: 0.02 }]
+    expect(circularLinearSection(withCheck, cg, 'm').rows[0].n).toBe(1)
   })
 })

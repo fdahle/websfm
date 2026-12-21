@@ -103,6 +103,27 @@ export default {
   },
 
   // ASPRS Positional Accuracy Standards, Edition 2 (core/eval/asprsAccuracy.js).
+  ceLe: {
+    title: 'Circular and linear error at the checkpoints (CE90, LE90)',
+    titleLoo: 'Circular and linear error, control points left out one at a time (CE90, LE90)',
+    checkpoints: 'Checkpoints',
+    controls: 'Control points',
+    measure: 'Measure',
+    p90: '90 %',
+    p95: '95 %',
+    observed: 'Observed 90 %',
+    ce: 'Circular error (horizontal)',
+    le: 'Linear error (vertical)',
+    note:
+      'CE is the radius and LE the height error that hold 90 % (95 %) of the errors, from the RMSE of each ' +
+      'axis assuming unbiased normal errors (the checkpoints’ survey accuracy counted in, as for ASPRS). ' +
+      'Observed 90 % is the 90th percentile of the residuals themselves, which assumes nothing but needs ' +
+      'many points to be stable.',
+    noteLoo:
+      'There are no checkpoints: each control point is predicted by the georeference fitted without it. ' +
+      'That tests the fit at points it did not use, but they still shaped the model, so it is not as ' +
+      'independent as a checkpoint.',
+  },
   asprs: {
     title: 'Accuracy at the checkpoints (ASPRS 2023)',
     demTitle: 'DEM accuracy at the checkpoints (ASPRS 2023, NVA)',

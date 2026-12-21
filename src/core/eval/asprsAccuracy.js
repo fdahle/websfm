@@ -304,3 +304,169 @@ export function asprsDemSection(demRows, gcps, unit, lang = 'en') {
     note: notes.join(' '),
   }
 }
+
+// ── Circular and linear error (CE90 / LE90) ──
+// The figures a map-accuracy statement outside ASPRS gives (NGA, ISO 19157, the NSSDA's
+// 95 %): the radius that holds 90 % (95 %) of the horizontal errors, and the height error
+// that holds 90 % (95 %) of the vertical ones. Two ways, side by side:
+// - from the RMSE, under the usual assumption of unbiased normal errors: LE_p = z_p ·
+//   RMSE_V (1.6449 at 90 %, 1.9600 at 95 %); CE_p the radius of the bivariate normal with
+//   σx = RMSE_X, σy = RMSE_Y holding p, computed exactly (for σx = σy it is the familiar
+//   2.1460 σ at 90 %, 2.4477 σ at 95 %), not the rule of thumb that drifts as they part;
+// - observed: the 90th percentile of the residuals themselves (nearest rank), which needs
+//   no assumption but many points to be stable.
+// The RMSEs are the product's (the checkpoint survey counted in, as asprsAccuracy).
+
+const Z90 = 1.6448536269514722
+const Z95 = 1.959963984540054
+
+// The standard normal CDF (erf after Abramowitz & Stegun 7.1.26, error under 1.5e-7).
+function normalCdf(z) {
+  const x = Math.abs(z) / Math.SQRT2
+  const t = 1 / (1 + 0.3275911 * x)
+  const erf =
+    1 -
+    ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)
+  return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2
+}
+
+// P(√(x² + y²) ≤ r) for independent zero-mean normals, σa ≥ σb: over x ~ N(0, σa), the
+// chance that |y| ≤ √(r² − x²) (Simpson). With σb → 0 it becomes P(|x| ≤ r), as it should.
+function circularCdf(r, sa, sb) {
+  const N = 2000
+  let sum = 0
+  for (let i = 0; i <= N; i++) {
+    const x = -r + (2 * r * i) / N
+    const half = Math.sqrt(Math.max(0, r * r - x * x))
+    const inner = sb > 0 ? 2 * normalCdf(half / sb) - 1 : 1
+    const f = (Math.exp(-((x / sa) ** 2) / 2) / (sa * Math.sqrt(2 * Math.PI))) * inner
+    sum += f * (i === 0 || i === N ? 1 : i % 2 ? 4 : 2)
+  }
+  return (sum * (2 * r)) / (3 * N)
+}
+
+/** The radius holding share `p` of bivariate normal errors with σx, σy; null without both. */
+export function circularError(p, sx, sy) {
+  if (!(sx >= 0 && sy >= 0)) return null
+  const sa = Math.max(sx, sy),
+    sb = Math.min(sx, sy)
+  if (sa === 0) return 0
+  let lo = 0,
+    hi = 10 * sa
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2
+    if (circularCdf(mid, sa, sb) < p) lo = mid
+    else hi = mid
+  }
+  return (lo + hi) / 2
+}
+
+// The nearest-rank percentile of non-negative values; null for none.
+function percentile(values, p) {
+  const v = values.filter(finite).sort((a, b) => a - b)
+  return v.length ? v[Math.min(v.length - 1, Math.ceil(p * v.length) - 1)] : null
+}
+
+/**
+ * CE90/CE95 and LE90/LE95 of residuals `checks` (asprsAccuracy's input), from the RMSE and
+ * observed. → { nH, nV, ce90, ce95, le90, le95, ce90Observed, le90Observed } (lengths in
+ * the residuals' unit; null where the axis has no residuals).
+ */
+export function circularLinearError(checks = []) {
+  const a = asprsAccuracy(checks)
+  const axis = (st, sigmas) => {
+    const s = surveyRmse(sigmas)
+    return st.rmse == null ? null : combine(st.rmse, s)
+  }
+  const pts = checks.filter((c) => finite(c.dx) && finite(c.dy))
+  const vpts = checks.filter((c) => finite(c.dz))
+  const sx = axis(
+    a.x,
+    pts.map((c) => c.sx),
+  )
+  const sy = axis(
+    a.y,
+    pts.map((c) => c.sy),
+  )
+  const hasH = sx != null && sy != null
+  return {
+    nH: a.nH,
+    nV: a.nV,
+    ce90: hasH ? circularError(0.9, sx, sy) : null,
+    ce95: hasH ? circularError(0.95, sx, sy) : null,
+    le90: a.v.product == null ? null : Z90 * a.v.product,
+    le95: a.v.product == null ? null : Z95 * a.v.product,
+    ce90Observed: percentile(
+      pts.map((c) => Math.hypot(c.dx, c.dy)),
+      0.9,
+    ),
+    le90Observed: percentile(
+      vpts.map((c) => Math.abs(c.dz)),
+      0.9,
+    ),
+  }
+}
+
+// The control points' leave-one-out residuals as circularLinearError takes them: each
+// enabled control point predicted by the georeference fitted without it
+// (stores/reconstruction/georeferencing.js looDx/looDy/looDz), with its declared σ. A
+// stand-in for checkpoints when there are none, never as independent as one.
+export function leaveOneOutResiduals(rows = [], gcps = []) {
+  const byId = new Map(gcps.map((g) => [g.id, g]))
+  return rows
+    .map((r) => ({ r, g: byId.get(r.gcpId ?? r.id) }))
+    .filter(({ r, g }) => g && g.enabled !== false && (r.role ?? g.role ?? 'control') === 'control')
+    .filter(({ r }) => finite(r.looDx) && finite(r.looDy))
+    .map(({ r, g }) => ({
+      name: r.name ?? g.name,
+      dx: r.looDx,
+      dy: r.looDy,
+      dz: r.looDz,
+      sx: g.accuracyX / (r.k > 0 ? r.k : 1),
+      sy: g.accuracyY / (r.k > 0 ? r.k : 1),
+      sz: g.accuracyZ,
+    }))
+}
+
+// Leave-one-out needs enough control points that each fit without one is still sound.
+export const LOO_MIN_CONTROLS = 4
+
+/**
+ * The export's CE/LE section: from the checkpoints when there are any, else from the
+ * control points' leave-one-out residuals (at least LOO_MIN_CONTROLS), said so in its
+ * title and note. null with neither, or without a linear unit.
+ */
+export function circularLinearSection(rows, gcps, unit, lang = 'en') {
+  if (!asprsUnitOk(unit)) return null
+  let checks = checkpointResiduals(rows ?? [], gcps)
+  let basis = 'check'
+  if (!checks.length) {
+    checks = leaveOneOutResiduals(rows ?? [], gcps)
+    basis = 'loo'
+    if (checks.length < LOO_MIN_CONTROLS) return null
+  }
+  const e = circularLinearError(checks)
+  const { say } = reportText(lang)
+  const S = (key, p) => say(msg(`qualityExport.ceLe.${key}`, p))
+  const len = (v) => asprsLength(v, unit, lang)
+  return {
+    title: S(basis === 'check' ? 'title' : 'titleLoo'),
+    tiles: [
+      { label: 'CE90', value: len(e.ce90) },
+      { label: 'LE90', value: len(e.le90) },
+      { label: S(basis === 'check' ? 'checkpoints' : 'controls'), value: String(Math.max(e.nH, e.nV)) },
+    ],
+    columns: [
+      { key: 'measure', label: S('measure') },
+      { key: 'n', label: 'n', align: 'right' },
+      { key: 'p90', label: S('p90'), align: 'right' },
+      { key: 'p95', label: S('p95'), align: 'right' },
+      { key: 'observed', label: S('observed'), align: 'right' },
+    ],
+    rows: [
+      { measure: S('ce'), n: e.nH, p90: len(e.ce90), p95: len(e.ce95), observed: len(e.ce90Observed) },
+      { measure: S('le'), n: e.nV, p90: len(e.le90), p95: len(e.le95), observed: len(e.le90Observed) },
+    ],
+    note: [S('note'), basis === 'loo' ? S('noteLoo') : null].filter(Boolean).join(' '),
+  }
+}

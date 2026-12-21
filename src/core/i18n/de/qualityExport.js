@@ -101,6 +101,27 @@ export default {
       'Kovarianz zuzüglich der des Ausgleichs.',
   },
 
+  ceLe: {
+    title: 'Kreis- und Linearfehler an den Checkpoints (CE90, LE90)',
+    titleLoo: 'Kreis- und Linearfehler, Passpunkte einzeln ausgelassen (CE90, LE90)',
+    checkpoints: 'Checkpoints',
+    controls: 'Passpunkte',
+    measure: 'Maß',
+    p90: '90 %',
+    p95: '95 %',
+    observed: 'Beobachtet 90 %',
+    ce: 'Kreisfehler (horizontal)',
+    le: 'Linearfehler (vertikal)',
+    note:
+      'CE ist der Radius und LE der Höhenfehler, die 90 % (95 %) der Fehler enthalten, aus dem RMSE jeder ' +
+      'Achse unter der Annahme unverzerrter, normalverteilter Fehler (die Vermessungsgenauigkeit der ' +
+      'Checkpoints eingerechnet, wie bei ASPRS). Beobachtet 90 % ist das 90. Perzentil der Residuen ' +
+      'selbst: ohne Annahme, aber erst bei vielen Punkten stabil.',
+    noteLoo:
+      'Es gibt keine Checkpoints: Jeder Passpunkt wird von der ohne ihn bestimmten Georeferenzierung ' +
+      'vorhergesagt. Das prüft die Anpassung an Punkten, die sie nicht verwendet hat; das Modell haben sie ' +
+      'aber mitgeformt, daher ist es nicht so unabhängig wie ein Checkpoint.',
+  },
   asprs: {
     title: 'Genauigkeit an den Checkpoints (ASPRS 2023)',
     demTitle: 'DEM-Genauigkeit an den Checkpoints (ASPRS 2023, NVA)',

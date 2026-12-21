@@ -16,6 +16,9 @@ export default {
     asprs: 'ASPRS RMSE_H / RMSE_V',
     asprsHint:
       '{n, plural, one {# Checkpoint} other {# Checkpoints}} (der Standard verlangt 30), ihre Vermessungsgenauigkeit eingerechnet',
+    ceLe: 'CE90 / LE90',
+    ceLeHint:
+      '{basis, select, check {An den Checkpoints} other {Aus den einzeln ausgelassenen Passpunkten}}: Radius und Höhenfehler, die 90 % der Fehler enthalten, aus dem RMSE jeder Achse',
     controlsChecks: 'Passpunkte / Checks',
     pointsTotal: '{n, plural, one {# Punkt} other {# Punkte}} insgesamt',
     normalizedRms: 'Normiertes RMS',
