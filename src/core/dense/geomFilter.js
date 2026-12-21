@@ -401,10 +401,14 @@ export function filterConfig(opts = {}) {
   // Where only one other view sees a pixel at all, one agreeing view is enough
   // (DENSE_TUNING.filterTwoPhotoStereo).
   const twoPhotoStereo = boolOpt(opts.twoPhotoStereo, DENSE_TUNING.filterTwoPhotoStereo)
+  // A pixel more views see through than confirm is dropped (DENSE_TUNING.filterFreeSpace).
+  const freeSpace = boolOpt(opts.freeSpace, DENSE_TUNING.filterFreeSpace)
   return {
     minNcc,
     maxViews,
     twoPhotoStereo,
+    freeSpace,
+    freeSpaceRatio: 1 + DENSE_TUNING.freeSpaceRelTol,
     maxGeomCost,
     minConsistent,
     minGeomAngleDeg,
@@ -419,7 +423,7 @@ export function filterConfig(opts = {}) {
 // count was lowered by requiredConsistentViews). Summed key by key when a split run
 // is merged.
 export function emptyFilterTotals() {
-  return { considered: 0, kept: 0, lowNcc: 0, inconsistent: 0, lowParallax: 0, clampedMaps: 0 }
+  return { considered: 0, kept: 0, lowNcc: 0, inconsistent: 0, lowParallax: 0, freeSpace: 0, clampedMaps: 0 }
 }
 
 // How many agreeing views one reference needs: `minConsistent`, but never more than
@@ -480,11 +484,12 @@ function referencePlan(ref, mi, others, centres, cfg, checkViews) {
 // → { add(ci, plane, others, params, centres), finish(mask, totals) → stats }
 function judgeByView(mi, ref, cand, plan, cfg, minConsistent) {
   const { width: w, height: h, depth, cost } = ref
-  const { maxCostGate, maxGeomCost, angleOn, cosMinAngle, twoPhotoStereo } = cfg
+  const { maxCostGate, maxGeomCost, angleOn, cosMinAngle, twoPhotoStereo, freeSpace, freeSpaceRatio } = cfg
   const bw = plan ? plan.bw : 1
   const lists = plan ? plan.lists : null
   const flatList = lists ? null : Int32Array.from(cand)
-  const [agree, flat, seen] = localArrays([
+  const [agree, flat, seen, free] = localArrays([
+    [Uint8Array, w * h],
     [Uint8Array, w * h],
     [Uint8Array, w * h],
     [Uint8Array, w * h],
@@ -523,7 +528,8 @@ function judgeByView(mi, ref, cand, plan, cfg, minConsistent) {
             for (let u = bx * FILTER_BLOCK; u < u1; u++) {
               const idx = v * w + u
               const d = depth[idx]
-              if (!(d > 0) || cost[idx] > maxCostGate || agree[idx] >= minConsistent) continue
+              // With the free-space test every view is asked, as judgeReference does.
+              if (!(d > 0) || cost[idx] > maxCostGate || (!freeSpace && agree[idx] >= minConsistent)) continue
               // From here as judgeReference's loop body, for this one view.
               const ax = ((u - mcx) / mfx) * d - mt0,
                 ay = ((v - mcy) / mfy) * d - mt1,
@@ -581,10 +587,13 @@ function judgeByView(mi, ref, cand, plan, cfg, minConsistent) {
               if (!(qz > 1e-9)) continue
               const qx = mR00 * Qx + mR01 * Qy + mR02 * Qz + mt0
               const qy = mR10 * Qx + mR11 * Qy + mR12 * Qz + mt1
-              if (Math.hypot(mfx * (qx / qz) + mcx - u, mfy * (qy / qz) + mcy - v) > maxGeomCost) continue
+              if (Math.hypot(mfx * (qx / qz) + mcx - u, mfy * (qy / qz) + mcy - v) > maxGeomCost) {
+                if (freeSpace && od > zc * freeSpaceRatio && free[idx] < 255) free[idx]++
+                continue
+              }
               if (lowParallax) {
                 if (flat[idx] < 255) flat[idx]++
-              } else agree[idx]++
+              } else if (agree[idx] < 255) agree[idx]++
             }
         }
     },
@@ -592,7 +601,8 @@ function judgeByView(mi, ref, cand, plan, cfg, minConsistent) {
       let considered = 0,
         lowNcc = 0,
         inconsistent = 0,
-        lowParallax = 0
+        lowParallax = 0,
+        seenThrough = 0
       for (let idx = 0; idx < w * h; idx++) {
         if (!(depth[idx] > 0)) continue
         considered++
@@ -615,14 +625,21 @@ function judgeByView(mi, ref, cand, plan, cfg, minConsistent) {
           }
           continue
         }
+        if (freeSpace && free[idx] > agree[idx]) {
+          mask[idx] = 1
+          totals.freeSpace++
+          seenThrough++
+          continue
+        }
         totals.kept++
       }
-      const kept = considered - lowNcc - inconsistent - lowParallax
+      const kept = considered - lowNcc - inconsistent - lowParallax - seenThrough
       return {
         considered,
         lowNcc,
         inconsistent,
         lowParallax,
+        freeSpace: seenThrough,
         kept,
         keptPct: considered ? (100 * kept) / considered : 0,
       }
@@ -647,7 +664,7 @@ function judgeReference(
   onTick,
 ) {
   const { width: w, height: h, depth, cost } = ref
-  const { maxCostGate, maxGeomCost, angleOn, cosMinAngle, twoPhotoStereo } = cfg
+  const { maxCostGate, maxGeomCost, angleOn, cosMinAngle, twoPhotoStereo, freeSpace, freeSpaceRatio } = cfg
   const bw = plan ? plan.bw : 1
   const lists = plan ? plan.lists : null
   const flatList = lists ? null : Int32Array.from(cand)
@@ -672,7 +689,8 @@ function judgeReference(
   const [mCx, mCy, mCz] = centres[mi]
   let mapLowNcc = 0,
     mapInconsistent = 0,
-    mapLowParallax = 0
+    mapLowParallax = 0,
+    mapFreeSpace = 0
   let tTick = Date.now()
   for (let v = 0; v < h; v++) {
     // Within-map progress (a map is seconds on a big set): time-throttled so a
@@ -718,10 +736,21 @@ function judgeReference(
       // only which bucket a rejected pixel is reported in, never the verdict. `seen`
       // counts the views that could vouch at all (P in front of them, inside their frame,
       // at enough parallax), for the two-photo rule below.
+      // `free` counts the views that see past P (their own surface lies beyond it, and does
+      // not round-trip): P would hide what they saw, so it floats in space they saw empty.
+      // Without the free-space test the loop stops once enough agree.
       let agree = 0,
         flat = 0,
-        seen = 0
-      for (let k = 0; k < list.length && agree < minConsistent; k++) {
+        seen = 0,
+        free = 0
+      // With it on, a pixel stops once it is kept whatever the views left say: enough
+      // agree, and more than could ever see through it.
+      for (
+        let k = 0;
+        k < list.length &&
+        (freeSpace ? !(agree >= minConsistent && agree > free + list.length - k) : agree < minConsistent);
+        k++
+      ) {
         const ci = list[k]
         const c = others[ci],
           pc = params[ci]
@@ -786,7 +815,10 @@ function judgeReference(
         if (!(qz > 1e-9)) continue
         const qx = mR00 * Qx + mR01 * Qy + mR02 * Qz + mt0
         const qy = mR10 * Qx + mR11 * Qy + mR12 * Qz + mt1
-        if (Math.hypot(mfx * (qx / qz) + mcx - u, mfy * (qy / qz) + mcy - v) > maxGeomCost) continue
+        if (Math.hypot(mfx * (qx / qz) + mcx - u, mfy * (qy / qz) + mcy - v) > maxGeomCost) {
+          if (freeSpace && od > zc * freeSpaceRatio) free++
+          continue
+        }
         if (lowParallax) {
           flat++
           continue
@@ -811,17 +843,25 @@ function judgeReference(
         }
         continue
       }
+      // Seen through by more views than confirm it: a floater (Merrell et al. 2007).
+      if (freeSpace && free > agree) {
+        mask[idx] = 1
+        totals.freeSpace++
+        mapFreeSpace++
+        continue
+      }
       totals.kept++
     }
   }
   let considered = 0
   for (let k = 0; k < depth.length; k++) if (depth[k] > 0) considered++
-  const kept = considered - mapLowNcc - mapInconsistent - mapLowParallax
+  const kept = considered - mapLowNcc - mapInconsistent - mapLowParallax - mapFreeSpace
   return {
     considered,
     lowNcc: mapLowNcc,
     inconsistent: mapInconsistent,
     lowParallax: mapLowParallax,
+    freeSpace: mapFreeSpace,
     kept,
     keptPct: considered ? (100 * kept) / considered : 0,
   }
@@ -833,7 +873,8 @@ function logReference(onLog, s, label, mi, nMaps, nCand, cfg, tMap) {
   onLog(
     `Depth filter: ${label || '?'} (${mi + 1}/${nMaps}) — kept ${s.keptPct.toFixed(1)}%; ` +
       `dropped ${s.lowNcc} of low correlation, ${s.inconsistent} inconsistent` +
-      `${cfg.angleOn ? `, ${s.lowParallax} low-parallax` : ''} px; ${nCand} candidate views, ` +
+      `${cfg.angleOn ? `, ${s.lowParallax} low-parallax` : ''}` +
+      `${cfg.freeSpace ? `, ${s.freeSpace ?? 0} seen through` : ''} px; ${nCand} candidate views, ` +
       `${((Date.now() - tMap) / 1000).toFixed(1)}s`,
     'debug',
     'Dense',
@@ -861,7 +902,8 @@ export function logFilterTotals(onLog, t, nMaps, cfg) {
     `Depth filter: ${t.considered} px with depth → ${t.kept} kept (${pct(t.kept)}%); dropped ` +
       `${t.lowNcc} with correlation < ${cfg.minNcc} (${pct(t.lowNcc)}%), ` +
       `${t.inconsistent} <${cfg.minConsistent} consistent views @${cfg.maxGeomCost}px (${pct(t.inconsistent)}%)` +
-      `${cfg.angleOn ? `, ${t.lowParallax} consistent only at <${cfg.minGeomAngleDeg}° parallax (${pct(t.lowParallax)}%)` : ''}`,
+      `${cfg.angleOn ? `, ${t.lowParallax} consistent only at <${cfg.minGeomAngleDeg}° parallax (${pct(t.lowParallax)}%)` : ''}` +
+      `${cfg.freeSpace ? `, ${t.freeSpace ?? 0} seen through by more views than confirm them (${pct(t.freeSpace ?? 0)}%)` : ''}`,
     'info',
     'Dense',
   )

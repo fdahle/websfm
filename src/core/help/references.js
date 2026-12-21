@@ -301,6 +301,22 @@ export const REFERENCES = {
     doi: '10.1145/1916461.1916464',
   },
   // ── Dense reconstruction ──
+  merrell2007: {
+    authors: [
+      'Paul Merrell',
+      'Amir Akbarzadeh',
+      'Liang Wang',
+      'Philippos Mordohai',
+      'Jan-Michael Frahm',
+      'Ruigang Yang',
+      'David Nistér',
+      'Marc Pollefeys',
+    ],
+    year: 2007,
+    title: 'Real-time visibility-based fusion of depth maps',
+    venue: 'IEEE International Conference on Computer Vision (ICCV)',
+    doi: '10.1109/ICCV.2007.4408984',
+  },
   bleyer2011: {
     authors: ['Michael Bleyer', 'Christoph Rhemann', 'Carsten Rother'],
     year: 2011,

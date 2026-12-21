@@ -71,3 +71,7 @@ reaching the GPU*). The traps below each cost a run before they were written dow
   and memory budget when a config has no `workers` / `memBudgetGb`; before, one `workers: 1`
   config held every later run on that profile to one worker (CG MC fusion 12-17 … 12-19).
   Check a parallel run's log says how many workers it used.
+- A `depth` tuning key read by the depth filter (`filterFreeSpace`, 2026-12-21) reached the
+  run but not the streamed filter's workers: the "off" runs came out bit-identical to "on".
+  Measure a filter change against a worktree at the base commit (copy the untracked
+  `configs/sb-*` in), and check its log line says what you set.

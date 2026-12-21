@@ -3,7 +3,7 @@ id: geometric-consistency
 title: Geometric Consistency
 aliases: cross-view consistency, cross-view geometric consistency, cross-view check, geometric consistency filter, forward-backward reprojection
 summary: The check that other views confirm a pixel's depth. Project the pixel into a neighbour, read that view's own depth, project back, and see whether you land where you started.
-refs: schonberger2016b
+refs: schonberger2016b, merrell2007
 ---
 A depth that only one image believes is a guess. **Geometric consistency** asks the
 other cameras to confirm it. It does not compare colours, which
@@ -38,7 +38,9 @@ WebSfM applies the check twice. In [Depth Maps](guide:depth-maps) it runs as its
 pass once every map exists: a view agrees when the round trip closes within 1 px, a
 pixel needs 2 agreeing views on an aerial project (1 where only two photos see the
 ground, so there is no second view to ask), and a view only counts at 3° of parallax or
-more.
+more. The same pass also counts the views that see *past* a depth: their own surface
+lies farther along the same line of sight, so the depth floats in space they saw empty.
+A depth that more views see past than confirm is dropped as a floater.
 Rejected pixels are erased from the stored maps themselves, so the orthophoto, which
 reuses the depth maps for visibility, is cleaned as well. The log's "Depth filter"
 lines say how many pixels failed for disagreement and how many for too little

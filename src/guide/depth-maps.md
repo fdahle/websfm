@@ -80,9 +80,9 @@ it if roof edges or façades come out frayed; lower it if spikes survive.
 ## Cross-view consistency
 <!-- param: geomConsistency  default: on -->
 Keep it on. Once all maps exist, each depth is checked against the overlapping maps and
-removed when they don't confirm it ([geometric consistency](help:geometric-consistency)).
-This removes most errors on sky, foliage, water and silhouettes, in the saved maps
-themselves.
+removed when they don't confirm it ([geometric consistency](help:geometric-consistency)),
+or when more of them see past it than confirm it (a floater). This removes most errors
+on sky, foliage, water and silhouettes, in the saved maps themselves.
 
 ## Agreement tolerance
 <!-- param: maxGeomCost  default: 1.0 px -->

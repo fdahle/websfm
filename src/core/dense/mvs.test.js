@@ -982,6 +982,38 @@ describe('filterDepthMapsGeometric (cross-view consistency)', () => {
     })
   })
 
+  // Five cameras in a row over the plane at depth 1 (centres at x 0, ±0.02, ±0.04), and a
+  // floater at depth 0.5 that a and b both put at the same point (a's pixel 16, b's 12):
+  // b confirms it, while c, d and e see the plane through it.
+  describe('free space (a depth other views see past)', () => {
+    const row = () => {
+      const maps = [0, 0.02, -0.02, 0.04, -0.04].map((x, i) => mkPlane('abcde'[i], -x))
+      maps[0].depth[CENTER] = 0.5
+      maps[1].depth[at(12, 16)] = 0.5
+      return maps
+    }
+    const run = (maps, opts) =>
+      filterDepthMapsGeometric(maps, { minConsistent: 1, minGeomAngleDeg: 0, cull: false, ...opts }, () => {})
+
+    for (const byView of [false, true])
+      it(`drops a floater more views see past than confirm${byView ? ' (one view at a time)' : ''}`, () => {
+        const maps = row()
+        const s = run(maps, { freeSpace: true, byView })
+        expect(maps[0].depth[CENTER]).toBe(0)
+        expect(maps[0].filterStats.freeSpace).toBe(1)
+        expect(s.freeSpace).toBeGreaterThanOrEqual(1)
+        // The plane beside it, which b sees hidden behind the floater, stays.
+        expect(maps[0].depth[at(14, 16)]).toBe(1)
+        expect(maps[0].depth[at(8, 16)]).toBe(1)
+      })
+
+    it('turned off, keeps the floater one view confirms', () => {
+      const maps = row()
+      run(maps, { freeSpace: false })
+      expect(maps[0].depth[CENTER]).toBe(0.5)
+    })
+  })
+
   it('skips the cross-view check for a single map rather than rejecting everything', () => {
     const maps = [mkPlane('a', 0)]
     const s = filterDepthMapsGeometric(maps, { minConsistent: 2 }, () => {})
@@ -1114,7 +1146,7 @@ describe('filterDepthMapsGeometric (cross-view consistency)', () => {
       [5, 6, 7, 8, 9, 10],
       [11, 12, 13, 14, 15, 16, 17],
     ]
-    const merged = { considered: 0, kept: 0, lowNcc: 0, inconsistent: 0, lowParallax: 0, clampedMaps: 0 }
+    const merged = { considered: 0, kept: 0, lowNcc: 0, inconsistent: 0, lowParallax: 0, freeSpace: 0, clampedMaps: 0 }
     for (const refs of chunks) {
       const p = await filterDepthMapsGeometricStreamed(
         metas,

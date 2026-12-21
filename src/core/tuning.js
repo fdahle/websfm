@@ -1528,6 +1528,16 @@ export const DENSE_TUNING = {
   // gaps along every strip; Metashape's DEM in those gaps was 97 % and 74 % within 5 m
   // of the reference. geomFilter.js judgeReference counts the views that see each pixel.
   filterTwoPhotoStereo: true,
+  // The depth filter drops a depth that more of the other photos see past than confirm:
+  // their own surface lies beyond it along the same line of sight, so it floats in space
+  // they saw empty. It removes floaters at the cost of asking every view about each pixel.
+  //
+  // Merrell et al. 2007 (visibility-based fusion). geomFilter.js judgeReference and
+  // judgeByView count the views that see past a pixel (`free`).
+  filterFreeSpace: true,
+  // A photo sees past a depth when its own depth there is beyond it by more than this share
+  // of the distance. Larger forgives noisier depth maps and drops fewer floaters.
+  freeSpaceRelTol: 0.02,
   // The cross-view filter over saved maps takes at most one worker per this many maps
   // (and no more than the pool or the memory budget holds): contiguous chunks keep each
   // worker's candidate planes warm.

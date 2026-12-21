@@ -1983,6 +1983,13 @@ plus an absolute `minNcc` floor.
   agree at too little parallax and that see it, at 3 B/px, and decides at the end. The
   verdict depends only on those counts, never on the views' order, so the masks are the
   same; a worker then holds one candidate plane beside the reference.
+- **Free space** (Merrell et al. 2007's visibility test): a source whose own depth at the
+  projection lies beyond `P` by more than `DENSE_TUNING.freeSpaceRelTol` (2 %) of `P`'s
+  depth there, and does not round-trip, has seen through `P`. A pixel that more sources
+  see through than agree with it is dropped (`DENSE_TUNING.filterFreeSpace`); a source
+  that sees something nearer says nothing (an occlusion). With it on every candidate is
+  asked about a kept pixel, until enough agree that the rest cannot outvote them, which
+  about doubles the filter's time per pixel. It trades a little completeness for accuracy.
 - **Order independence**: all maps are judged against the *unfiltered* planes (rejections
   staged in per-map masks, applied afterwards), as COLMAP filters against the pass-1 maps;
   filtering in place would cascade drops in map order.
@@ -2769,6 +2776,7 @@ Report's *Methods and references*). A unit test keeps this section in step with 
 - Lindenberger, P., Sarlin, P.-E., Miksik, O. & Pollefeys, M. (2026). FlexGlue: sparse-to-dense feature matching and visual disambiguation. arXiv preprint 2610.32976. https://arxiv.org/abs/2610.32976
 - Lowe, D. G. (2004). Distinctive image features from scale-invariant keypoints. International Journal of Computer Vision 60(2), 91–110. https://doi.org/10.1023/B:VISI.0000029664.99615.94
 - Malkov, Y. A. & Yashunin, D. A. (2020). Efficient and robust approximate nearest neighbor search using hierarchical navigable small world graphs. IEEE Transactions on Pattern Analysis and Machine Intelligence 42(4), 824–836. https://doi.org/10.1109/TPAMI.2018.2889473
+- Merrell, P., Akbarzadeh, A., Wang, L., Mordohai, P., Frahm, J.-M., Yang, R., Nistér, D. & Pollefeys, M. (2007). Real-time visibility-based fusion of depth maps. IEEE International Conference on Computer Vision (ICCV). https://doi.org/10.1109/ICCV.2007.4408984
 - Mark, R. K. (1992). Multidirectional, oblique-weighted, shaded-relief image of the Island of Hawaii. U.S. Geological Survey Open-File Report 92-422. https://pubs.usgs.gov/of/1992/of92-422/
 - MicaSense (2017). MicaSense RedEdge and Altum image processing tutorials (imageprocessing). GitHub, MIT licence. https://github.com/micasense/imageprocessing
 - Nash, S. G. & Sofer, A. (1990). Assessing a search direction within a truncated-Newton method. Operations Research Letters 9(4), 219–221. https://doi.org/10.1016/0167-6377(90)90065-D
