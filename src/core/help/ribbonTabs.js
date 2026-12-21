@@ -1682,6 +1682,51 @@ export function rasterTab(r) {
   }
 }
 
+// The commands that stay usable while a run holds the app (ProgressModal): they only
+// read or show: the 3D view's camera and display, the map's display, the Quality
+// Report's sections, help and the console. Everything else waits for the run, and says
+// so (Ribbon.vue ▸ disabledReason). Replay is left out: it rebuilds the 3D scene from
+// a model the run may be changing.
+export const RUN_SAFE_IDS = new Set([
+  ...['top', 'bottom', 'left', 'right', 'front', 'back'].map((v) => `view-preset-${v}`),
+  'reset-view',
+  'view-toggle-turntable',
+  'view-toggle-ortho',
+  'view-toggle-views',
+  'view-save-image',
+  'view-toggle-cameras',
+  'view-toggle-grid',
+  'view-toggle-legend',
+  'view-point-size',
+  'view-camera-scale',
+  'map-fit-view',
+  'map-toggle-layers',
+  'map-toggle-grid',
+  'map-toggle-cameras',
+  'map-toggle-gcps',
+  'map-toggle-footprints',
+  'map-toggle-photos',
+  'menu-basemap',
+  ...['auto', 'streets', 'satellite', 'terrain', 'none'].map((b) => `map-basemap:${b}`),
+  'map-toggle-model-frame',
+  'eval-overview',
+  'eval-match-graph',
+  'eval-reconstruction',
+  'eval-calibration',
+  'eval-gcps',
+  'eval-coverage',
+  'eval-depth-coverage',
+  'eval-dem-reference',
+  'toggle-console',
+  'open-glossary',
+  'open-guide',
+  'open-shortcuts',
+  'open-whats-new',
+  'open-system-info',
+  'open-report-problem',
+  'open-about',
+])
+
 /** Every leaf command in a list of groups (pairs and menus flattened). */
 export function leafCommands(groups) {
   const out = []

@@ -168,7 +168,10 @@ test('Cancel while Sparse Model reads its keypoints stops the run there', async 
 
 // During a run the log stays readable and the 3D view lit; the rest of the window, the
 // console's command line and its Clear wait for the run; a closed log opens from the card.
-test('during a run the log and the 3D view stay usable, the rest waits', async ({ page, browserName }) => {
+test('during a run the log, the 3D view and the reading commands stay usable, the rest waits', async ({
+  page,
+  browserName,
+}) => {
   test.skip(browserName !== 'chromium', 'one browser is enough')
   test.setTimeout(240_000)
   const errors = []
@@ -208,16 +211,23 @@ test('during a run the log and the 3D view stay usable, the rest waits', async (
   await expect(prompt).toBeDisabled()
   await expect(prompt).toHaveAttribute('title', 'Wait for the run to finish')
   await expect(console_.getByRole('button', { name: 'Clear' })).toBeDisabled()
-  // The 3D view is lit; the ribbon is not.
+  // The 3D view and the ribbon are lit.
   await expect.poll(() => page.locator('[data-run-spotlight]').evaluate((el) => !!el.closest('[inert]'))).toBe(false)
-  await expect
-    .poll(() =>
-      page
-        .locator('.ribbon')
-        .first()
-        .evaluate((el) => !!el.closest('[inert]')),
-    )
-    .toBe(true)
+  await expect.poll(() => page.locator('[data-run-ribbon]').evaluate((el) => !!el.closest('[inert]'))).toBe(false)
+  // A command that changes the project waits, and says why; one that reads opens.
+  const ribbon = page.locator('[data-run-ribbon]')
+  await ribbon.getByRole('tab', { name: 'Reconstruct', exact: true }).click()
+  const sparse = ribbon.getByRole('button', { name: 'Sparse Model', exact: true })
+  await expect(sparse).toHaveAttribute('aria-disabled', 'true')
+  await expect(sparse).toHaveAttribute('title', 'Wait for the run to finish')
+  await ribbon.getByRole('tab', { name: 'Other', exact: true }).click()
+  await ribbon.getByRole('button', { name: 'Shortcuts', exact: true }).click()
+  const shortcuts = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+  await expect(shortcuts).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(shortcuts).toHaveCount(0)
+  // The run's card is still there.
+  await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.evaluate(() => window.__release())

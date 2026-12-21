@@ -27,8 +27,9 @@ Products …); **Filter** shows only some. **Save TXT** writes the Pipeline line
 Activity and Detail when you tick them.
 
 While a step runs, the log stays readable (scroll, filter, Detail, Save TXT) beside the 3D
-view, where you can look around the model; the rest of the window waits for the run, and
-so do the command line and **Clear**. With the console closed, **Show log** on the
+view, where you can look around the model. The ribbon's commands that only show or read
+(the view's camera and display, the Evaluate tab's Quality Report, help) work too; the
+rest wait for the run and say so, and so do the command line and **Clear**. With the console closed, **Show log** on the
 progress card opens it.
 
 ## Ribbon commands

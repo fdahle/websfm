@@ -5,7 +5,7 @@
 //   ribbon.cmd.<id>.label | tip | blurb | countLabel   a command; a reused entry that
 //                                                      relabels itself names a `labelId`
 //   ribbon.section.<slug> · ribbon.group.<slug> · ribbon.tab.<slug>   by their English
-//   ribbon.need.<NEED_CHECKS key> · ribbon.reason.comingSoon | aerialOnly
+//   ribbon.need.<NEED_CHECKS key> · ribbon.reason.comingSoon | aerialOnly | running
 // so another language words the ribbon in core/i18n/<lang>/ribbon.js and the unit tests
 // check it like any other message. Pure, and no import of core/i18n: the English
 // catalogue imports this.
@@ -38,7 +38,7 @@ export function ribbonCatalogue() {
     group: {},
     tab: {},
     need: {},
-    reason: { comingSoon: 'Coming soon', aerialOnly: AERIAL_ONLY_REASON },
+    reason: { comingSoon: 'Coming soon', aerialOnly: AERIAL_ONLY_REASON, running: 'Wait for the run to finish' },
   }
   const conflicts = []
   const put = (obj, key, text, where) => {

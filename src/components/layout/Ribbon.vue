@@ -22,6 +22,7 @@ import {
   rasterTab as buildRasterTab,
   menuReason,
   stepValue,
+  RUN_SAFE_IDS,
 } from '../../core/help/ribbonTabs.js'
 
 // Renders the command tables in core/help/ribbonTabs.js. The ribbon only CHOOSES
@@ -74,6 +75,9 @@ const props = defineProps({
   persistenceEnabled: { type: Boolean, default: false },
   currentProjectName: { type: String, default: null },
   sceneType: { type: String, default: null },
+  // A run holds the app (ProgressModal): only the commands that read or show
+  // (RUN_SAFE_IDS) stay usable; the rest say to wait.
+  runLocked: { type: Boolean, default: false },
 })
 
 // `command` carries (id) or, for a stepper, (id, newValue).
@@ -220,6 +224,7 @@ function isDisabled(cmd) {
 }
 
 function disabledReason(cmd) {
+  if (props.runLocked && !RUN_SAFE_IDS.has(cmd.id)) return t('ribbon.reason.running')
   // Coming-soon, aerial-only and prerequisites: the console's checks too.
   const base = commandReasonKey(cmd, { ...props.state, sceneType: props.sceneType })
   if (base) return t(base)
@@ -305,7 +310,7 @@ function step(cmd, dir) {
 </script>
 
 <template>
-  <div class="ribbon">
+  <div class="ribbon" data-run-ribbon>
     <div class="ribbon-tabs">
       <button
         v-if="persistenceEnabled"

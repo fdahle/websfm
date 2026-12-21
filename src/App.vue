@@ -1303,6 +1303,7 @@ provideSidebar(sidebarContext)
       :persistence-enabled="persistenceAvailable"
       :current-project-name="currentProjectName"
       :scene-type="currentSceneType"
+      :run-locked="progressOpen"
       @command="handleCommand"
     />
 

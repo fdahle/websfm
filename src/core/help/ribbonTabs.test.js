@@ -15,6 +15,7 @@ import {
   leafCommands,
   menuReason,
   stepValue,
+  RUN_SAFE_IDS,
 } from './ribbonTabs.js'
 
 const leaves = leafCommands(allGroups())
@@ -329,5 +330,16 @@ describe('guide links', () => {
       .filter((d) => d.category !== 'Start here' && !linked.has(d.id))
       .map((d) => d.id)
     expect(orphans).toEqual([])
+  })
+})
+
+describe('commands usable during a run', () => {
+  it('names only ribbon commands, and none that starts a run or edits the project', () => {
+    const ids = new Set(leafCommands(allGroups()).map((c) => c.id))
+    for (const g of allGroups()) for (const c of g.commands) if (c.menu) ids.add(c.id)
+    expect([...RUN_SAFE_IDS].filter((id) => !ids.has(id))).toEqual([])
+    // Spot checks: steps, imports, exports and edits wait.
+    for (const id of ['reconstruct', 'dense', 'import-images', 'export-cloud', 'open-settings', 'view-toggle-replay'])
+      expect(RUN_SAFE_IDS.has(id)).toBe(false)
   })
 })

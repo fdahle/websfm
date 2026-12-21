@@ -116,6 +116,7 @@ export default {
   reason: {
     comingSoon: 'Demnächst',
     aerialOnly: 'Nur für Luftbildprojekte — eine Objektaufnahme hat kein Koordinatensystem',
+    running: 'Warten, bis der Lauf fertig ist',
   },
   ui: {
     tabs: 'Menüband-Reiter',

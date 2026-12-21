@@ -23,7 +23,7 @@ export default {
     '{kind, select, under {less than a minute} minutes {{m, plural, one {# minute} other {# minutes}}} other {{h, number}h{m, plural, =0 {} other { {m, number}m}}}}',
   overrunTip: 'The run has exceeded its estimate',
   overrun: 'longer than expected',
-  hint: 'Drag to look around the model; the log stays readable. The rest of the app unlocks when the run finishes.',
+  hint: 'Drag to look around the model; the log, the Quality Report and help stay open to you. What changes the project unlocks when the run finishes.',
   alreadyCancelling: 'Already cancelling',
   cancelling: 'Cancelling…',
   tooLate: 'Saving the result — too late to cancel',

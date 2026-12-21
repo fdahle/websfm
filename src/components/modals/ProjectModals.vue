@@ -138,7 +138,11 @@ const shownProgressTitle = computed(() =>
 // are closed for the run (WorkspaceView), so it is for looking only; the console's
 // command line waits for the run (DevConsole runLocked).
 const progressSpotlight = computed(() => (activeTabId.value === 'viewer' ? '[data-run-spotlight]' : ''))
-const progressOpenAreas = computed(() => (consoleOpen.value ? '[data-run-log]' : ''))
+// The ribbon stays lit too: its commands that only read or show work during a run, the
+// rest say to wait (ribbonTabs.js ▸ RUN_SAFE_IDS).
+const progressOpenAreas = computed(() =>
+  ['[data-run-ribbon]', consoleOpen.value && '[data-run-log]'].filter(Boolean).join(', '),
+)
 </script>
 
 <template>
