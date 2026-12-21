@@ -216,3 +216,10 @@ frame.
 - **Clip to polygon…** exports the DEM or orthophoto cropped to a saved Area or Volume
   measurement or a GeoJSON polygon, reprojected when the file names its CRS
   ([Clip to Polygon](guide:clip-raster)).
+
+## For experts
+<!-- methods: 82-dem -->
+The dense heights are binned into a grid over the cloud's dense core, one value per cell
+by median (or max, mean, min), at Auto about one point per cell. Gaps are filled by
+Shepard's inverse-distance weighting; with Fill enclosed gaps, nodata not connected to the
+border is filled by pull–push interpolation (Gortler et al.).

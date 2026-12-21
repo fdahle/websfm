@@ -241,3 +241,11 @@ photo, before anything is written.
 A file with transparency: transparent pixels are kept, opaque ones masked (as WebSfM
 saves masks). A file without: black is masked and white kept, as in Metashape and
 COLMAP; a 0/1 raster reads the same way. TIFF masks, 1-bit CCITT G4 included, work too.
+
+## For experts
+<!-- methods: 54-text-on-the-photos -->
+The rules are image measurements: the film frame from median edge profiles thresholded
+between frame and photo levels; text with PaddleOCR's PP-OCRv5 models (DB text detection,
+CTC recognition), optionally clustering lines that recur per camera; a colour key on luma
+or RGB distance; flat areas by mean gradient magnitude over a 29 × 29 window. Each mask is
+cleaned by morphological opening and closing.

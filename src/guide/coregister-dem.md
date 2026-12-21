@@ -68,3 +68,11 @@ ground is spread over the DEM.
 
 Terrain-dependent biases (along track, with elevation or curvature) are not corrected
 yet.
+
+## For experts
+<!-- methods: 610-dem-co-registration-to-a-reference-dem -->
+Nuth & Kääb co-registration: the horizontal shift is fitted iteratively from the height
+differences against the reference's slope and aspect. Optional steps follow in xDEM's
+order: a uniform scale by Gauss–Newton, a vertical shift (median difference) and a first-
+or second-order polynomial deramp, each fitted on cells within 3 NMAD. The georeference is
+refitted as a Horn similarity.

@@ -81,3 +81,11 @@ keep their calibration until it does.
 A group of fewer than 10 photos is marked: self-calibration then leaves its principal
 point where it is, and it holds its other terms less well. Prefer fewer, larger groups
 unless the cameras really differ.
+
+## For experts
+<!-- methods: 46-self-calibration -->
+A group is one set of intrinsics shared in bundle adjustment: a focal scale,
+principal-point offsets, Brown–Conrady k1–k3 and p1, p2 (Kannala–Brandt k1–k4 for a
+fisheye) and, when chosen, the frame terms b1, b2. On Auto the terms are freed in stages
+as the model grows, and the solve reports each term's standard deviation and their
+correlations.

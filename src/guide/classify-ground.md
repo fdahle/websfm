@@ -89,3 +89,11 @@ class** (see [Dense cloud](guide:dense-cloud)).
 ## Low points and noise
 Single points far below the ground are ignored as noise, but a cluster of them holds the
 cloth down. Run **Remove outliers…** first when the cloud has such clusters.
+
+## For experts
+<!-- methods: 86-point-cloud-mesh-and-raster-tools -->
+Ground comes from the Cloth Simulation Filter (Zhang et al.), mirrored in z so the cloth
+rises beneath the cloud, with Verlet integration and the paper's slope post-processing;
+points within a tolerance of the cloth are ground. Buildings and vegetation follow rules
+on voxel covariance features (planarity, scatter, normal; Weinmann et al.), planar region
+growing, height, area and the excess-green index.

@@ -8,6 +8,7 @@ import { useHelpLinkPreview } from '../../composables/useHelpLinkPreview.js'
 import { helpLinkFrom, followLink } from '../../composables/useHelpStack.js'
 import { getGuideDoc, getAllGuideDocs, searchGuide } from '../../core/help/guide.js'
 import { renderGuide } from '../../core/help/helpMarkdown.js'
+import { methodsUrl } from '../../utils/methodsLink.js'
 import HelpTabStrip from '../glossary/HelpTabStrip.vue'
 import ModalShell from '../modals/ui/ModalShell.vue'
 import { t } from '../../composables/useI18n.js'
@@ -47,6 +48,13 @@ const sections = computed(() =>
         return { key: k, label: p.label, html: renderGuide(p.body), defaultText: p.defaultText }
       })
     : [],
+)
+
+// The method behind the operation, for experts, with its section of docs/METHODS.md.
+const experts = computed(() =>
+  activeDoc.value?.experts
+    ? { html: renderGuide(activeDoc.value.experts.body), url: methodsUrl(activeDoc.value.experts.anchor) }
+    : null,
 )
 
 const stripTabs = computed(() => tabs.value.map((id) => ({ id, title: getGuideDoc(id)?.title ?? id })))
@@ -157,6 +165,13 @@ function onBodyClick(e) {
                 {{ t('guide.default') }} <code>{{ s.defaultText }}</code>
               </p>
             </section>
+            <aside v-if="experts" class="guide-experts" data-param="experts">
+              <h3 class="param-label">{{ t('guide.experts') }}</h3>
+              <div v-html="experts.html"></div>
+              <a class="experts-link" :href="experts.url" target="_blank" rel="noopener noreferrer">{{
+                t('guide.expertsLink')
+              }}</a>
+            </aside>
           </div>
         </template>
 
@@ -167,6 +182,23 @@ function onBodyClick(e) {
 </template>
 
 <style scoped>
+.guide-experts {
+  margin-top: 18px;
+  padding: 10px 14px 12px;
+  border: 1px solid var(--panel-border);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  background: var(--detail-bg);
+  font-size: 12.5px;
+}
+.guide-experts .param-label {
+  margin-top: 0;
+}
+.experts-link {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--accent);
+}
 .search {
   margin-left: auto;
   width: 220px;

@@ -212,3 +212,11 @@ with no raster at all, with **Map** as the Layer (see [Build DEM](guide:dem)).
 An imported raster first shows a preview, then full-resolution tiles as a tiled copy
 is prepared in the background and saved with the project. Band mapping, grayscale,
 indices and gamma change only the display, never the values used for matching.
+
+## For experts
+<!-- methods: 84-the-mosaic-which-photo-colours-a-cell -->
+A true orthophoto: it walks a surface (DEM, mesh or plane) and tests each photo's
+visibility against the dense depth maps as a z-buffer. Seams are placed by graph cut
+(alpha-expansion with Boykov–Kolmogorov max-flow, data cost from the foreshortened
+footprint), exposure is levelled by log-domain gain compensation with an EXIF exposure
+prior, and seams are blended with a multiband Laplacian pyramid (Burt & Adelson).

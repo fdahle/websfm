@@ -31,3 +31,10 @@ The number of triangles to reduce to, with **Triangle count**.
 <!-- param: preserveBoundary  default: On -->
 Keeps an open surface's outline, such as a terrain edge or a cut, from being eaten
 away. Turn it off only for a closed object, where there is no boundary.
+
+## For experts
+<!-- methods: 86-point-cloud-mesh-and-raster-tools -->
+Quadric edge-collapse decimation (Garland & Heckbert) with boundary-constraint quadrics.
+Each collapse must pass the link condition, a normal-flip test and a degenerate-triangle
+test, and the new vertex is the better of the quadric's 3×3 solution and the best point on
+the edge, which keeps flat regions flat and straight borders straight.

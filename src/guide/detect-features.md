@@ -107,3 +107,11 @@ settings.
 SIFT spreads images over every worker the memory budget (Settings ▸ Compute) allows;
 very large images run one at a time. The log reports how many ran in parallel. Cancel
 stops new work and discards unfinished results.
+
+## For experts
+<!-- methods: 2-feature-detection -->
+WebSfM's own SIFT (Lowe): a Difference-of-Gaussians scale space, sub-pixel and sub-scale
+extremum refinement, one dominant orientation per keypoint and 128-d gradient-histogram
+descriptors, matched as RootSIFT (the Hellinger kernel). The keypoint cap keeps the coarse
+scales first, as COLMAP does. SuperPoint, DISK and ALIKED are the learned alternatives,
+run as ONNX models and matched with LightGlue.

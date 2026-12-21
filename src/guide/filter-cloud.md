@@ -66,3 +66,10 @@ judge a wider surrounding and are slower; 8–20 suits most clouds.
 A point goes when its mean neighbour distance is more than this many standard deviations
 above the cloud's mean. Lower removes more (1.0 is strong, and bites into edges and thin
 detail); higher removes only clear flyers (2.5).
+
+## For experts
+<!-- methods: 86-point-cloud-mesh-and-raster-tools -->
+The steps run in a fixed order: a z and Rec. 709 luma range, voxel thinning (colours and
+normals averaged), isolated clusters by grid occupancy of the 26-neighbourhood, then
+statistical outlier removal after Rusu et al.: a point is dropped when its mean distance
+to its k nearest neighbours, from an exact k-d tree, exceeds μ + r·σ over the cloud.

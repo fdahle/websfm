@@ -283,3 +283,11 @@ without control lets the block tilt; the log names them, so check them for chang
 A **Control point** takes part in the fit. A **Checkpoint** is left out, and the
 Quality Report measures the model's error at it, the honest accuracy test. Keep about
 one in five as checkpoints when you have enough.
+
+## For experts
+<!-- methods: 6-ground-control-points--georeferencing -->
+Transform only fits a 7-parameter similarity by Horn's closed-form absolute orientation,
+in a local metric frame that divides out the projection's scale factor. Adjust with GCPs
+re-runs bundle adjustment with camera-position priors and GCP anchors weighted by their
+full precision matrices, Huber-robust in σ units; Hold to a reference DEM adds rank-one
+height anchors on tie points.

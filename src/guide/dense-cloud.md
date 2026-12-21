@@ -107,3 +107,11 @@ several workers, with the same result; if even the finished cloud won't fit, it 
 the points wider, then doubles the point step, and warns. To fit yourself: raise **Point density**, set a Region
 (Tools ▸ Model), or build the depth maps at a lower Quality. The log's "Fusion timing"
 line shows where the time went.
+
+## For experts
+<!-- methods: 74-fusion -->
+Fusion keeps a depth only if it reprojects consistently into enough neighbouring maps,
+within a relative depth tolerance, and passes a matching-cost gate; it is placed at its
+own depth or at the mean of the agreeing views'. Points are merged per voxel, normals come
+from the PatchMatch planes rotated to world, and filters drop low-parallax,
+grazing-incidence and isolated points.

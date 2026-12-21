@@ -4,6 +4,62 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { parseGuideDoc, getAllGuideDocs, getGuideDoc, getParam } from './guide.js'
 import { getGlossaryEntry } from './glossary.js'
 
+// GitHub's heading anchor: lower case, every character but letters, digits, spaces,
+// hyphens and underscores dropped, each space a hyphen.
+const githubSlug = (heading) =>
+  heading
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N} _-]/gu, '')
+    .replace(/ /g, '-')
+
+describe('For experts', () => {
+  it('is parsed out of the settings, with its METHODS.md anchor', () => {
+    const doc = parseGuideDoc(
+      [
+        '---',
+        'id: x',
+        '---',
+        'Intro.',
+        '## Ratio',
+        '<!-- param: ratio -->',
+        'Text.',
+        '## For experts',
+        '<!-- methods: 45-bundle-adjustment -->',
+        'Levenberg–Marquardt.',
+      ].join('\n'),
+    )
+    expect(doc.order).toEqual(['ratio'])
+    expect(doc.experts).toEqual({ anchor: '45-bundle-adjustment', body: 'Levenberg–Marquardt.' })
+  })
+  it('links to a heading METHODS.md has', () => {
+    const methods = readFileSync(new URL('../../../docs/METHODS.md', import.meta.url), 'utf8')
+    const anchors = new Set(
+      methods
+        .split('\n')
+        .filter((l) => /^#{2,4} /.test(l))
+        .map((l) => githubSlug(l.replace(/^#+ /, '').trim())),
+    )
+    expect(anchors.has('4-sparse-sfm--incremental-reconstruction')).toBe(true)
+    const docs = getAllGuideDocs().filter((d) => d.experts)
+    for (const d of docs) expect(anchors, `${d.id}: #${d.experts.anchor}`).toContain(d.experts.anchor)
+  })
+  it('is in every article of a pipeline step', () => {
+    for (const id of [
+      'detect-features',
+      'match-features',
+      'sparse-reconstruction',
+      'georeferencing',
+      'depth-maps',
+      'dense-cloud',
+      'mesh',
+      'texture-mesh',
+      'dem',
+      'orthophoto',
+    ])
+      expect(getGuideDoc(id)?.experts?.body, id).toBeTruthy()
+  })
+})
+
 describe('parseGuideDoc', () => {
   const raw = [
     '---',

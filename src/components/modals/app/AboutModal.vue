@@ -16,6 +16,7 @@ import { getAllGlossaryEntries } from '../../../core/help/glossary.js'
 import { followLink, helpLinkFrom } from '../../../composables/useHelpStack.js'
 import { useI18n } from '../../../composables/useI18n.js'
 import { APP_VERSION } from '../../../utils/appBuild.js'
+import { methodsUrl } from '../../../utils/methodsLink.js'
 import { useModalsStore } from '../../../stores/useModalsStore.js'
 
 const emit = defineEmits(['close'])
@@ -116,6 +117,10 @@ const tabs = ['about', 'credits', 'references', 'licenses']
         </a>
         <!-- Report a problem, as the bottom-right bug button (which Settings can hide). -->
         <button class="chip" @click="reportProblem"><Icon name="bug" /> {{ t('about.reportBug') }}</button>
+        <!-- How each step works, for experts (docs/METHODS.md, of this version). -->
+        <a class="chip" :href="methodsUrl()" target="_blank" rel="noopener noreferrer">
+          <Icon name="book" /> {{ t('about.methods') }}
+        </a>
         <a class="chip" :href="licenseUrl" target="_blank" rel="noopener noreferrer">
           <Icon name="file" /> {{ t('about.mitLicense') }}
         </a>

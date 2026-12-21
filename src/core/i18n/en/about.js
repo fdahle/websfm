@@ -14,6 +14,8 @@ export default {
     'orthophotos — that runs entirely in your browser. No server, no upload: your images never leave your machine.',
   github: 'GitHub',
   reportBug: 'Report a problem',
+  // A link to the description of every method (docs/METHODS.md on GitHub).
+  methods: 'Methods',
   mitLicense: 'MIT License',
   creditsLede: 'WebSfM stands on decades of open research and software. Its methods draw on:',
   referencesLede:

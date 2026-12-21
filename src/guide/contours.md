@@ -44,3 +44,9 @@ noise. **0** keeps every line.
 layers. **No download** only puts the lines on the map; its right-click **Download…**
 writes them later, also as GeoPackage or Shapefile with each line's elevation, in the
 project CRS or in WGS 84 longitude and latitude.
+
+## For experts
+<!-- methods: 86-point-cloud-mesh-and-raster-tools -->
+Marching squares on cell centres: a saddle is resolved by the mean of the quad's corners,
+a level equal to a sample counts as above, quads touching nodata are skipped, and segments
+are joined into lines by exact integer edge ids.

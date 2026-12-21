@@ -27,3 +27,11 @@ residual alone does not prove it is better: check it against checkpoints. **Best
 model** solves the lens four ways (k1; k1–k2; k1–k3; k1–k3 with p1, p2) and keeps the
 one with the lowest [BIC](help:bic), so a term stays only when it explains clearly more
 than it adds; the console lists each fit.
+
+## For experts
+<!-- methods: 411-sparse-cleanup-and-optimize-cameras -->
+A bundle adjustment re-solve without deleting points, like Metashape's Optimize Cameras,
+freeing per sensor the focal, the focal and principal point, or the whole lens (Brown
+k1–k3, p1, p2; Kannala–Brandt k1–k4). It fits the recorded pixels and keeps the GCP
+anchors and camera priors; an unconstrained solve may not raise the reprojection cost, and
+a focal change over 20 % is refused.

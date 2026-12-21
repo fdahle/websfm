@@ -81,3 +81,11 @@ becomes **Film** and is calibrated at once. **Import ▸ Camera Fiducials** take
 per mark. The dialog shows which sensor each row updates (by label, the only sensor,
 the images named, or a new sensor) and lets you change it; only the values in the file
 are set.
+
+## For experts
+<!-- methods: 51-interior-orientation-for-film-scans -->
+Each scan gets a least-squares 2-D transform from scan pixels to camera millimetres fitted
+to its fiducials (conformal, affine by default, or projective), giving its pixel pitch and
+RMS residual; every scan of a sensor is then mapped into one canonical pixel frame with
+one K. Detection checks marks by opposite-pair midpoints and batch consensus, and retries
+missing ones by ZNCC template matching.

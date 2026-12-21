@@ -13,4 +13,8 @@ export default {
   // Before a setting's default value, under its section.
   default: 'Default:',
   notFound: 'No guide found for “{id}”.',
+  // The box at the end of an article: the method behind the operation, and a link to
+  // its section of the method description on GitHub.
+  experts: 'For experts',
+  expertsLink: 'The method in full, on GitHub ↗',
 }

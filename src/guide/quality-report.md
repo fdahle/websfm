@@ -175,4 +175,13 @@ orthophoto.
 
 It ends with **Methods and references**: each step the project ran, how, and the papers
 it follows, for the methods section of a paper or report. About ▸ References lists every
-method WebSfM implements.
+method WebSfM implements, and About ▸ **Methods** opens the full description of each; the
+end of each step's guide article says in short which method it uses.
+
+## For experts
+<!-- methods: 11-quality-diagnostics -->
+Diagnostics read from the finished model: match-graph bridges by Tarjan's low-link
+algorithm, coverage as per-cell tie-point and maximum view counts, Nuth & Kääb
+co-registration against a reference DEM, and checkpoint accuracy after the ASPRS
+Positional Accuracy Standards (Edition 2), with the checkpoints' own survey error
+included. Lens σ and correlations come from the inverse of the reduced camera system.

@@ -35,3 +35,10 @@ varied terrain, less dramatic on gentle ground.
 <!-- param: compression  default: DEFLATE -->
 **DEFLATE** makes the GeoTIFFs smaller without losing data; **None** only for software
 that cannot read compressed TIFFs.
+
+## For experts
+<!-- methods: 86-point-cloud-mesh-and-raster-tools -->
+Slope and aspect from Horn's 3×3 gradient, as gdaldem computes it, with the horizontal
+spacing corrected for the projection's scale factor (heights unscaled). Aspect is the
+downhill bearing clockwise from north; the hillshade is Lambertian, with GDAL's byte
+encoding and Mark's multidirectional weighting.

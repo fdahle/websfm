@@ -14,6 +14,10 @@ const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/
 // `<!-- param: ratioThreshold  default: 0.75 -->` — key is required, default
 // optional (fallback prose only; prefer passing the live value from the modal).
 const PARAM_RE = /<!--\s*param:\s*([A-Za-z0-9_]+)(?:\s+default:\s*([^>]*?))?\s*-->/
+// `<!-- methods: 45-bundle-adjustment -->` marks the article's For experts section: the
+// method in a few sentences, with the anchor of its section in docs/METHODS.md, which
+// the Guide links to (utils/methodsLink.js). The section is not a setting.
+const METHODS_RE = /<!--\s*methods:\s*([a-z0-9_-]+)\s*-->/
 
 // Strip a leading HTML comment (schema doc) so frontmatter needn't be byte 0.
 // The schema doc itself contains a nested `<!-- param: … -->` example, so a plain
@@ -45,10 +49,16 @@ export function parseGuideDoc(raw, sourcePath = '<string>') {
   const intro = chunks.shift().trim()
   const params = new Map() // key -> { key, label, defaultText, body, bound }
   const order = [] // param keys in document order
+  let experts = null // { anchor, body }
   for (const chunk of chunks) {
     const nl = chunk.indexOf('\n')
     const label = (nl === -1 ? chunk : chunk.slice(0, nl)).trim()
     let secBody = nl === -1 ? '' : chunk.slice(nl + 1)
+    const mm = METHODS_RE.exec(secBody)
+    if (mm) {
+      experts = { anchor: mm[1], body: secBody.replace(METHODS_RE, '').trim() }
+      continue
+    }
     const pm = PARAM_RE.exec(secBody)
     // Fall back to a slug of the heading if no explicit param marker is present.
     const key = pm?.[1] ?? label.toLowerCase().replace(/\s+/g, '-')
@@ -68,6 +78,7 @@ export function parseGuideDoc(raw, sourcePath = '<string>') {
     intro,
     params,
     order,
+    experts,
   }
 }
 
@@ -113,6 +124,7 @@ export function searchGuide(query) {
     const inBody =
       d.summary.toLowerCase().includes(q) ||
       d.intro.toLowerCase().includes(q) ||
+      !!d.experts?.body.toLowerCase().includes(q) ||
       [...d.params.values()].some((p) => p.label.toLowerCase().includes(q) || p.body.toLowerCase().includes(q))
     if (inTitle) scored.push({ d, rank: 0 })
     else if (inBody) scored.push({ d, rank: 1 })

@@ -82,3 +82,11 @@ and STL are geometry only. **Export ▸ 3D Tiles** keeps it too
 **Crop**, **Smooth** and **Clean** keep the texture, except a Clean that fills holes
 (untick **Fill holes**). **Decimate** removes it, so decimate first, then texture.
 **Texture** again starts afresh. **Sample to points** takes colour from the texture.
+
+## For experts
+<!-- methods: 86-point-cloud-mesh-and-raster-tools -->
+Texturing after Waechter et al., simplified: per-view z-buffer visibility, one view per
+face chosen with a Potts smoothness term by loopy belief propagation, an optional
+photo-consistency check, charts of connected same-view faces with UVs from their
+projection, and atlas packing. Per-image gains are fitted in linear light, in the log
+domain with an EXIF exposure prior, followed by seam levelling.

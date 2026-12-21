@@ -38,3 +38,10 @@ if the log says it stopped at the limit.
 Measures each pair's distance along the reference's surface normal, which converges
 faster and slides along flat areas. It needs a reference with normals; turn it off for
 point-to-point, which pins down scale and position better on flat scenes.
+
+## For experts
+<!-- methods: 86-point-cloud-mesh-and-raster-tools -->
+Trimmed ICP (Besl & McKay), keeping 90 % of the pairs: point-to-plane (Chen & Medioni)
+with a linearised 6-DoF step when the reference has normals, otherwise point-to-point with
+Horn's closed-form absolute orientation. Nearest neighbours come from an exact k-d tree;
+the method is local and needs an initial overlap within the search radius.

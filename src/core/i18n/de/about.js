@@ -15,6 +15,7 @@ export default {
     'Rechner nie.',
   github: 'GitHub',
   reportBug: 'Problem melden',
+  methods: 'Methoden',
   mitLicense: 'MIT-Lizenz',
   creditsLede: 'WebSfM baut auf Jahrzehnten offener Forschung und Software auf. Seine Methoden stützen sich auf:',
   referencesLede:

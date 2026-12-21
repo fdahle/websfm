@@ -125,3 +125,12 @@ With a **Region** set (**Tools ▸ Model ▾ ▸ Region**, see
 [Image Quality, Region and Orientation](guide:model-tools)), depths are searched only
 inside it, images that see little of it are skipped, and fusion drops what lies
 outside.
+
+## For experts
+<!-- methods: 7-dense-multi-view-stereo -->
+Multi-view PatchMatch stereo with slanted planes: red–black checkerboard propagation,
+random refinement decaying coarse to fine, and bilaterally weighted ZNCC through the
+plane-induced homography, aggregated over the best K sources. Full adds ACMH view
+selection, ACMP planar priors from Delaunay-triangulated support points and a
+geometric-consistency pass. A cross-view filter then keeps pixels whose forward–backward
+reprojection agrees in enough views.

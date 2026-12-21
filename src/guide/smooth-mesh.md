@@ -30,3 +30,9 @@ per pass.
 <!-- param: mu  default: -0.53 -->
 The inflating step after each smoothing one. It must be more negative than −λ, or the
 mesh shrinks with every pass; slightly more negative (as the default) keeps the volume.
+
+## For experts
+<!-- methods: 86-point-cloud-mesh-and-raster-tools -->
+Taubin λ|μ smoothing: each pass takes a Laplacian step with λ (0.5) and then an inflating
+step with μ (−0.53), which avoids the shrinkage of repeated Laplacian smoothing. The
+boundary of an open surface can be held fixed.

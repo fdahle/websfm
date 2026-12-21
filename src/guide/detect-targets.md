@@ -70,3 +70,12 @@ log. A tag's score is 1 when it read without error, lower for each corrected bit
 <!-- param: replaceDetected  default: on -->
 A new run replaces marks an earlier run detected. Marks you placed, moved or accepted
 always stay.
+
+## For experts
+<!-- methods: 67-detecting-gcp-targets -->
+Checker mats are searched only where the model predicts a GCP, as maxima of the saddle
+response (the negative Hessian determinant) with alternating quadrants, refined to
+sub-pixel accuracy from the gradients, as OpenCV does. AprilTags (tag36h11) follow AprilTag 2 in outline: adaptive
+threshold, quadrilaterals with sub-pixel total-least-squares edges, a homography and
+nearest-code decoding. ArUco dictionaries use the same detector; the centre is the
+homography's image of the box centre.

@@ -133,3 +133,11 @@ length, the principal point or the whole lens free per camera group, held to the
 control, after adding control or gradual selection when the residuals suggest a slightly
 wrong calibration ([Optimize Cameras](guide:optimize-cameras)). Like gradual selection,
 it retires the depth maps and georeference.
+
+## For experts
+<!-- methods: 4-sparse-sfm--incremental-reconstruction -->
+Incremental SfM in the COLMAP tradition: a two-view seed from F→E and a RANSAC five-point
+essential matrix, DLT triangulation, then Lambda Twist P3P resection scored by MSAC and
+polished by Gauss–Newton. Bundle adjustment is sparse Levenberg–Marquardt with the Schur
+complement, analytic Jacobians and an adaptive Huber loss, interleaved as the model grows,
+with staged self-calibration of each camera group's shared intrinsics.

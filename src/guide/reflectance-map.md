@@ -36,3 +36,11 @@ when it has both. **None** keeps radiance.
 The map's pixel on the ground. **0** takes the reference band's own
 [ground sample distance](help:ground-sample-distance), measured over the DEM. A coarser
 cell makes a smaller file and averages nothing: each cell still reads one pixel.
+
+## For experts
+<!-- methods: 87-reflectance-map -->
+Each DEM cell takes the capture whose reference-band photo sees it nearest its principal
+point; every band's raw DN is read bilinearly through the lens model and converted to
+radiance by MicaSense's radiometric model (vignetting polynomial, black level, gain,
+exposure and row-dependent terms). Reflectance comes from a calibration panel, the
+downwelling light sensor's irradiance, or both; there is no occlusion test.

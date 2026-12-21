@@ -132,3 +132,11 @@ Clean, Smooth and Decimate are also [Workflow Builder](guide:workflow-builder) b
 - **Texture…** paints the mesh with the photos ([Texture Mesh](guide:texture-mesh)).
 - **Mesh area & volume…** (in **Tools ▸ Measure ▾**) reports the area and, for a closed
   mesh, the volume; an open mesh reports its open edges instead.
+
+## For experts
+<!-- methods: 85-mesh-screened-poisson-surface-reconstruction -->
+Screened Poisson surface reconstruction (Kazhdan & Hoppe) on an octree, solved by a
+cascadic multigrid with conjugate gradients and extracted by marching cubes, using the
+oriented PatchMatch normals. The iso-level is the support-weighted mean at the samples;
+low-support triangles are trimmed, as PoissonRecon's trimming step does, small closed
+holes are refilled and floating pieces are dropped by their support.

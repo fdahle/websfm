@@ -261,3 +261,12 @@ subset gate off.
 After matching, the log gives wall time and the summed time of each stage (loading,
 matching, verification). Stage totals can exceed wall time because pairs run in
 parallel.
+
+## For experts
+<!-- methods: 3-feature-matching--geometric-verification -->
+Pairs come from exhaustive matching, camera positions, a capture-order window or image
+retrieval (VLAD over a codebook learned from the project's own descriptors). Brute force
+matches mutual nearest neighbours under Lowe's ratio test; LightGlue and FlexGlue are
+learned alternatives. Each pair is verified by fundamental-matrix RANSAC (normalised
+eight-point, with local optimisation; MAGSAC++ optional), then by inlier-ratio and
+positional-spread gates.

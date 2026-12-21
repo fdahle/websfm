@@ -47,3 +47,9 @@ strip together. 0 cuts edge to edge.
 Removes each strip from the project once its segments are added, so reconstruction
 uses only the segments. Turn it off to keep the strips for viewing, and leave them out
 of reconstruction then.
+
+## For experts
+<!-- methods: 12-known-limitations -->
+Each optical-bar strip is cut into segments, each resampled into the image a frame camera
+at the same focal length would record, and reconstructed as a frame camera with its own
+pose. Motion during the scan is not modelled and there is no RPC model.

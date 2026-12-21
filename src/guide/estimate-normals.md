@@ -22,3 +22,10 @@ model's camera positions and suits clouds of this project, walls and overhangs i
 **Upwards (+Z)** suits terrain; **Keep existing side** keeps the side of normals the
 cloud already has. **Automatic** points a computed cloud towards the cameras and an
 imported one upwards. A mesh built from wrongly facing normals comes out inside out.
+
+## For experts
+<!-- methods: 86-point-cloud-mesh-and-raster-tools -->
+Each normal is the smallest eigenvector of the covariance of the point's k nearest
+neighbours (PCA, cyclic Jacobi in double precision, neighbours from an exact k-d tree).
+Each is oriented on its own, towards the nearest camera or +Z, without spanning-tree
+propagation, so the result is deterministic.

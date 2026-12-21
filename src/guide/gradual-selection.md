@@ -28,3 +28,10 @@ In pixels, photos or degrees, as the criterion says. Lower the error threshold, 
 the others, to delete more; the effect line counts the points before you run. Deleting
 more than a few percent rarely helps: a model with too few points left adjusts worse, and
 the dialog refuses to leave fewer than six.
+
+## For experts
+<!-- methods: 411-sparse-cleanup-and-optimize-cameras -->
+Tie points are removed by reprojection RMS, track length or maximum ray angle, and the
+survivors are re-solved by bundle adjustment with the intrinsics fixed, keeping the
+original solve's GCP anchors, camera priors and tie weighting. The edit is refused before
+it is applied if it would disconnect the graph or leave a camera under-supported.

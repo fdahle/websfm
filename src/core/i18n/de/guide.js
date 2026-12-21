@@ -11,4 +11,6 @@ export default {
   noMatch: 'Keine Arbeitsschritte zu „{query}“.',
   default: 'Standard:',
   notFound: 'Keine Anleitung zu „{id}“.',
+  experts: 'Für Fachleute',
+  expertsLink: 'Die Methode ausführlich, auf GitHub (Englisch) ↗',
 }
