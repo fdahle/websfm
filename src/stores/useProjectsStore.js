@@ -607,7 +607,7 @@ export const useProjectsStore = defineStore('projects', () => {
     dirHandle,
     { confirmed = false, onProgress = null, keepBrowserCopy = false } = {},
   ) {
-    const entry = projectEntry(id)
+    let entry = projectEntry(id)
     if (!entry) return { ok: false, error: msg('error.folder.projectNotFound') }
     if (isFolderProject(entry)) return { ok: false, error: msg('error.folder.alreadyInFolder') }
 
@@ -626,6 +626,10 @@ export const useProjectsStore = defineStore('projects', () => {
     }
     await copyLogs(source, dirHandle)
 
+    // The entry as it is now: another tab's change to the list during the copy replaced
+    // the objects (syncIndex), and a change to the old one would never be saved.
+    entry = projectEntry(id)
+    if (!entry) return { ok: false, error: msg('error.folder.projectNotFound') }
     opfs.setProjectRoot(id, dirHandle)
     await saveProjectHandle(id, dirHandle)
     entry.storage = STORAGE_FOLDER
@@ -642,12 +646,13 @@ export const useProjectsStore = defineStore('projects', () => {
     const entry = projectEntry(id)
     if (!entry?.browserCopyLeft || !isFolderProject(entry)) return
     await opfs.deleteOpfsProjectTree(id)
-    delete entry.browserCopyLeft
+    const now = projectEntry(id) // as it is after the delete (syncIndex may replace it)
+    if (now) delete now.browserCopyLeft
     await saveIndex()
   }
 
   async function moveProjectToBrowser(id, { onProgress = null } = {}) {
-    const entry = projectEntry(id)
+    let entry = projectEntry(id)
     if (!entry) return { ok: false, error: msg('error.folder.projectNotFound') }
     if (!isFolderProject(entry)) return { ok: false, error: msg('error.folder.alreadyInBrowser') }
 
@@ -667,6 +672,9 @@ export const useProjectsStore = defineStore('projects', () => {
     }
     await copyLogs(source, target)
 
+    // The entry as it is now (another tab may have replaced it during the copy).
+    entry = projectEntry(id)
+    if (!entry) return { ok: false, error: msg('error.folder.projectNotFound') }
     opfs.clearProjectRoot(id)
     await deleteProjectHandle(id)
     entry.storage = STORAGE_OPFS
