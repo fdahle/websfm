@@ -24,7 +24,7 @@ on its crosshair ([the GCP view](guide:georeferencing)). **✓** accepts a detec
 is then yours), dragging in its square moves it, **×** removes it,
 and **Accept** in the header takes the rest. From the keyboard, one detected mark is
 highlighted: **A** accepts it, **X** removes it, **S** leaves it for later, and
-**Shift+A** accepts them all.
+[Shift+A](key:gcpMarks.acceptAll) accepts them all.
 
 ## Target type
 <!-- param: kind  default: Checker mat -->

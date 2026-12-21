@@ -89,7 +89,7 @@ const TABLE = [
     does: 'Show the previous photo in the image list',
   },
 
-  // ── 3D view (Viewer3D.vue): View ▸ Camera ▸ Standard Views, and the orbit centre ──
+  // ── 3D view (Viewer3D.vue): View ▸ Camera's six view buttons, and the orbit centre ──
   { id: 'view3d.top', group: 'view3d', keys: ['7'], does: 'Look from the top' },
   { id: 'view3d.front', group: 'view3d', keys: ['1'], does: 'Look from the front' },
   { id: 'view3d.right', group: 'view3d', keys: ['3'], does: 'Look from the right' },
@@ -321,7 +321,15 @@ export function comboLabel(c, mac = false) {
 }
 
 // The first combo of shortcut `id`, for a tooltip ("Undo (Ctrl+Z)").
-export function shortcutLabel(id, mac = false) {
+// Which platform's key names a label without `mac` uses: the browser sets it once
+// (utils/shortcutLabels.js), so help text rendered in core names the keys as tooltips do.
+let macKeys = false
+export function setMacKeys(mac) {
+  macKeys = !!mac
+}
+export const usesMacKeys = () => macKeys
+
+export function shortcutLabel(id, mac = macKeys) {
   return comboLabel(shortcut(id).combos[0], mac)
 }
 

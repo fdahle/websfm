@@ -204,7 +204,7 @@ the photos the same way, so one reading serves both.
 
 ## Paint a mask
 Open a photo and choose **Edit Mask** on its **Picture** tab. The toolbox's **Paint** row
-has **Brush** (B), **Eraser** (E), **Rectangle** (R, Alt-drag erases) and **Smart
+has **Brush** (B), **Eraser** (E), **Rectangle** (R, [Alt+drag](key:mask.rectErase) erases) and **Smart
 Select** (S); its **Whole mask** row has **Invert** (I), **Rules and files…** and
 **Clear**; **Undo** and **Redo** sit in its title bar and go back ten steps on the photo
 shown. **Opacity** sets how strongly the mask covers the photo; **Size** shows with Brush
@@ -217,7 +217,7 @@ Rules and files…, Invert and Clear work on them.
 
 ## Smart Select
 Click an object to outline it with SAM2, a segmentation model that runs in the browser
-(a one-time download of about 155 MB, with your permission). Alt-click carves away
+(a one-time download of about 155 MB, with your permission). [Alt+click](key:mask.smartCarve) carves away
 parts. The outline changes nothing until you choose: **Mask this** (Enter) masks it,
 **Keep only this** (K) masks the rest of the photo. An outline left unchosen is dropped
 when you move to another photo. Check it first: it may stop at a shadow or spill into

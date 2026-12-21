@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { shortcut } from './shortcuts.js'
 import { readFileSync, readdirSync } from 'node:fs'
 import { parseGuideDoc, getAllGuideDocs, getGuideDoc, getParam } from './guide.js'
 import { getGlossaryEntry } from './glossary.js'
@@ -97,6 +98,13 @@ describe('bundled guide', () => {
       for (const match of markdown.matchAll(/\]\(help:([^)]+)\)/g)) {
         expect(getGlossaryEntry(match[1]), `${doc.id} links to missing help:${match[1]}`).not.toBeNull()
       }
+      for (const match of markdown.matchAll(/\]\(key:([^)]+)\)/g)) {
+        expect(() => shortcut(match[1]), `${doc.id} names missing key:${match[1]}`).not.toThrow()
+      }
+      // A key is named through a key: link, so a Mac shows ⌥ and ⌘ (core/help/shortcuts.js).
+      expect(markdown.replace(/\[[^\]]*\]\(key:[^)]+\)/g, ''), `${doc.id} types a modifier key`).not.toMatch(
+        /\b(Ctrl|Alt)[+-]/,
+      )
     }
   })
 

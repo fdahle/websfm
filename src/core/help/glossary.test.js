@@ -8,6 +8,7 @@ import {
   getAllGlossaryEntries,
 } from './glossary.js'
 import { renderHelpMarkdown } from './helpMarkdown.js'
+import { setMacKeys } from './shortcuts.js'
 
 describe('parseGlossaryEntry', () => {
   it('parses frontmatter and body', () => {
@@ -106,6 +107,20 @@ describe('renderHelpMarkdown', () => {
     expect(html).toContain('class="glossary-link"')
     expect(html).toContain('data-help-id="bundle-adjustment"')
     expect(html).not.toContain('href="help:bundle-adjustment"')
+  })
+
+  it('draws a key: link as the shortcut’s key on this platform', () => {
+    expect(renderHelpMarkdown('[Alt+click](key:view3d.rays) a point.')).toContain(
+      '<kbd class="help-key">Alt+Click</kbd>',
+    )
+    setMacKeys(true)
+    try {
+      expect(renderHelpMarkdown('[Alt+click](key:view3d.rays) a point.')).toContain(
+        '<kbd class="help-key">⌥+Click</kbd>',
+      )
+    } finally {
+      setMacKeys(false)
+    }
   })
 
   it('leaves external links as normal anchors opening in a new tab', () => {

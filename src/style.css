@@ -234,3 +234,18 @@ html[data-reduce-motion] *::after {
   border-radius: 6px;
   background: var(--hover-bg);
 }
+
+/* A shortcut named in help text (`key:` links, core/help/helpMarkdown.js): a small keycap,
+   as the Shortcuts dialog draws them. */
+kbd.help-key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  line-height: 1;
+  padding: 1px 4px;
+  border: 1px solid var(--panel-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  white-space: nowrap;
+}

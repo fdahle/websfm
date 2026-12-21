@@ -29,7 +29,7 @@ export default {
   opacityTip: 'How strongly the mask shows over the photo',
   percent: '{n, number, percent}',
   smart: {
-    hint: 'Click = outline · Alt-click = carve away · drag = pan',
+    hint: 'Click = outline · {carve} = carve away · drag = pan',
     add: 'Mask this',
     addTip: 'Mask the outlined area ({key})',
     keep: 'Keep only this',

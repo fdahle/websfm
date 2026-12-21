@@ -89,13 +89,13 @@ Inspect the cloud in the 3D view for floating clusters, edge shells and holes. C
 defects are better fixed in the depth maps, masks or images than by filtering.
 
 To clean by hand, pick **Select (rectangle)** or **Select (lasso)** in **Tools ▸ Point
-Cloud ▾** and drag around points in the 3D view. Shift adds, Alt removes, a click
+Cloud ▾** and drag around points in the 3D view. [Shift+drag](key:select3d.add) adds, [Alt+drag](key:select3d.subtract) removes, a click
 clears; selected points turn pink. **Delete** or **Keep only** acts on them, and
 **Assign class** gives them a LAS class instead. Selection goes through the cloud, so
 rotate first if you only want the front layer; hidden points are never selected. The
 first edit makes an "(edited)" copy and hides the original; later edits refine that
-copy. **Ctrl+Z** in the 3D view (or **Undo** in the selection toolbox) takes the last
-edits back, **Ctrl+Shift+Z** redoes them, for as long as the project is open. A cloud
+copy. [Ctrl+Z](key:view3d.undo) in the 3D view (or **Undo** in the selection toolbox) takes the last
+edits back, [Ctrl+Shift+Z](key:view3d.redo) redoes them, for as long as the project is open. A cloud
 streamed from storage keeps its last three edits: its earlier version stays on disk until
 then.
 

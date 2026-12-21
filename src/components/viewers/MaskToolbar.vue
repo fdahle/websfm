@@ -180,7 +180,7 @@ function pickTool(id) {
         {{ t('mask.smart.notAdded', { name: smartNotAdded }) }}
       </div>
       <div class="mt-smart-status">{{ t(`mask.smart.status.${smartStatus || 'idle'}`) }}</div>
-      <div class="mt-hint">{{ t('mask.smart.hint') }}</div>
+      <div class="mt-hint">{{ t('mask.smart.hint', { carve: keyLabel('mask.smartCarve') }) }}</div>
       <div class="mt-row mt-smart-actions">
         <button
           class="mt-textbtn add"

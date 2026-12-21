@@ -6,6 +6,7 @@
 import { Marked } from 'marked'
 import markedKatex from 'marked-katex-extension'
 import { autoLinkHtml } from './glossary.js'
+import { shortcutLabel } from './shortcuts.js'
 
 // Markdown renderer. Internal `[label](help:other-id)` links become plain
 // anchors carrying data-help-id so the modal can intercept the click (open a
@@ -23,6 +24,10 @@ const markdown = new Marked({
       if (href && href.startsWith('guide:')) {
         return `<a href="#" class="guide-link" data-guide-id="${escapeAttr(href.slice(6))}">${text}</a>`
       }
+      // `key:shortcut-id` names a shortcut's key as this platform does (⌥ on a Mac), from
+      // core/help/shortcuts.js, so help never types "Ctrl" or "Alt" by hand.
+      if (href && href.startsWith('key:'))
+        return `<kbd class="help-key">${escapeAttr(shortcutLabel(href.slice(4)))}</kbd>`
       // Only web and mail links leave the app; anything else (javascript:, data:) is text.
       if (!/^(https?:|mailto:)/i.test(href ?? '')) return text
       return `<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer">${text}</a>`

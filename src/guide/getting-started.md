@@ -92,7 +92,7 @@ step through the photos in the image list's order, in the same tab.
 
 The filter over the image list shows only the photos whose name holds what you type, or
 those in one state: not aligned, disabled, without keypoints, not loaded. With a filter on,
-the arrow keys step through only those photos, and Ctrl+A (after clicking a photo in the
+the arrow keys step through only those photos, and [Ctrl+A](key:images.selectAll) (after clicking a photo in the
 list) selects them all, for a right-click on all of them at once.
 
 The Reconstruct dialogs (Detect Features, Match Features, Sparse Model, Depth Maps,

@@ -26,7 +26,7 @@ export default {
   opacityTip: 'Wie stark die Maske über dem Foto erscheint',
   percent: '{n, number, percent}',
   smart: {
-    hint: 'Klick = umranden · Alt-Klick = wegschneiden · Ziehen = verschieben',
+    hint: 'Klick = umranden · {carve} = wegschneiden · Ziehen = verschieben',
     add: 'Maskieren',
     addTip: 'Den umrandeten Bereich maskieren ({key})',
     keep: 'Nur das behalten',
