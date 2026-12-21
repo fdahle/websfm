@@ -29,8 +29,9 @@ Activity and Detail when you tick them.
 While a step runs, the log stays readable (scroll, filter, Detail, Save TXT) beside the 3D
 view, where you can look around the model. The ribbon's commands that only show or read
 (the view's camera and display, the Evaluate tab's Quality Report, help) work too; the
-rest wait for the run and say so, and so do the command line and **Clear**. With the console closed, **Show log** on the
-progress card opens it.
+rest wait for the run and say so, and so do the sidebar's edits, the command line and **Clear**.
+The progress card sits in the view's corner; **–** shrinks it to a bar and a click on the
+bar brings it back. With the console closed, **Show log** on the progress card opens it.
 
 ## Ribbon commands
 Every ribbon command is a console command, with the same prerequisites: a command

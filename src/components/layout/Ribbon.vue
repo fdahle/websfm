@@ -76,7 +76,7 @@ const props = defineProps({
   persistenceEnabled: { type: Boolean, default: false },
   currentProjectName: { type: String, default: null },
   sceneType: { type: String, default: null },
-  // A run holds the app (ProgressModal): only the commands that read or show
+  // A run is going (ProgressModal): only the commands that read or show
   // (RUN_SAFE_IDS) stay usable; the rest say to wait.
   runLocked: { type: Boolean, default: false },
 })

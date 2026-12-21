@@ -562,7 +562,7 @@ const ctxHasMask = computed(() => ctxTargets.value.some((img) => img.mask || ima
 function ctxMasks() {
   const ids = ctxTargets.value.map((img) => img.id)
   closeMenu()
-  useModalsStore().openMaskDialog({ imageIds: ids, scope: 'selected' })
+  if (!sidebar.waitsForRun()) useModalsStore().openMaskDialog({ imageIds: ids, scope: 'selected' })
 }
 async function ctxClearMasks() {
   const ids = ctxTargets.value.filter((img) => img.mask || imagesStore.hasMaskPaint(img)).map((img) => img.id)
@@ -573,7 +573,7 @@ async function ctxClearMasks() {
     message: t('sidebar.images.menu.clearMasksMessage', { n: ids.length }),
     confirmLabel: t('sidebar.images.menu.clearMasksConfirm'),
   })
-  if (ok) imagesStore.clearMasks(ids)
+  if (ok && !sidebar.waitsForRun()) imagesStore.clearMasks(ids)
 }
 function ctxDeleteKp() {
   // Pass the whole target set at once so App confirms a batch with a single

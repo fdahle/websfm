@@ -56,8 +56,8 @@ it('every modal component is on the modal stack', () => {
     }
   }
   walk(root)
-  // A run is cancelled with its button, never by Escape; the mobile gate is dismissed
-  // only by its button, on purpose.
+  // A run's card is not modal (the window stays usable beside it) and is cancelled with
+  // its button; the mobile gate is dismissed only by its button, on purpose.
   const exempt = new Set(['modals/app/ProgressModal.vue', 'layout/MobileWarning.vue'])
   const modal = (src, rel) => /(Modal|Dialog)\.vue$/.test(rel) || /aria-modal|<div[^>]*class="overlay"/.test(src)
   const missing = files

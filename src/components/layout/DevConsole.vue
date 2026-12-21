@@ -19,8 +19,8 @@ import { useI18n } from '../../composables/useI18n.js'
 // the ribbon's dispatch and guard state, the workflow runner, the stores the verbs use).
 const props = defineProps({
   env: { type: Object, default: null },
-  // A run is going: the log stays readable (ProgressModal leaves it lit), but the
-  // command line and Clear wait for it, as the rest of the window does.
+  // A run is going: the log stays readable, but the command line and Clear wait for it,
+  // as every edit does.
   runLocked: { type: Boolean, default: false },
 })
 

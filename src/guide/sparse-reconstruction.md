@@ -19,7 +19,8 @@ right first run; higher quality polishes a model but can't repair missing overla
 The 3D view draws the model as it grows, and you can orbit and zoom it; the log stays
 readable too, and the ribbon's commands that only show or read (camera presets, display
 toggles, the Quality Report, help) still work. Everything that changes the project waits
-until the run ends, with the progress card in the view's corner. The finished model then replaces the live one.
+until the run ends, with the progress card in the view's corner (**–** shrinks it to a bar).
+The finished model then replaces the live one.
 
 ## Mode
 <!-- param: addToModel  default: Add to the model when the model can take the new images, otherwise Rebuild -->

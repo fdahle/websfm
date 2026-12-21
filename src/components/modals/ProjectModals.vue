@@ -127,7 +127,6 @@ const {
   workflowRunning,
   workflowState,
   workflowStatuses,
-  activeTabId,
   workInFlight,
   consoleOpen,
   reopenCurrentProject,
@@ -139,18 +138,11 @@ const shownProgressTitle = computed(() =>
     ? msg('progress.by', { caller: msg(`progress.caller.${operationCaller.value}`), title: progressTitle.value })
     : progressTitle.value,
 )
-// During a run the 3D view stays lit and orbitable (a sparse run draws its model there
-// as it grows), the log stays readable, the rest is dimmed and locked, and the bar docks
-// in the view's corner whenever the 3D tab is in front (the tab strip is locked for the
-// run, so it stays where it starts, before a model shows too). The view's tools
-// are closed for the run (WorkspaceView), so it is for looking only; the console's
-// command line waits for the run (DevConsole runLocked).
-const progressSpotlight = computed(() => (activeTabId.value === 'viewer' ? '[data-run-spotlight]' : ''))
-// The ribbon stays lit too: its commands that only read or show work during a run, the
-// rest say to wait (ribbonTabs.js ▸ RUN_SAFE_IDS).
-const progressOpenAreas = computed(() =>
-  ['[data-run-ribbon]', consoleOpen.value && '[data-run-log]'].filter(Boolean).join(', '),
-)
+// During a run the card sits at the workspace's bottom right (WorkspaceView
+// data-run-dock) and the window stays usable for looking and reading: the 3D view (its
+// tools close for the run), the tabs, the Quality Report and help, the log. What would
+// change the project waits and says so where it is: the ribbon (RUN_SAFE_IDS), the
+// sidebar's actions (useSidebarActions), the console's command line (DevConsole runLocked).
 </script>
 
 <template>
@@ -308,8 +300,7 @@ const progressOpenAreas = computed(() =>
       :complete="progressComplete"
       :cancelling="progressCancelling"
       :cancelable="true"
-      :spotlight="progressSpotlight"
-      :open-areas="progressOpenAreas"
+      dock="[data-run-dock]"
       :log-closed="!consoleOpen"
       @cancel="cancelRun"
       @show-log="consoleOpen = true"

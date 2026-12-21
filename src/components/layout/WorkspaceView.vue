@@ -286,16 +286,21 @@ watch(
     if (open) viewerRef.value?.exitTools?.()
   },
 )
-// The 3D view stays usable during a run (ProgressModal's spotlight), for looking only:
-// a tool left open would put its toolbox, and its Delete or Export, within reach. A run
-// the selection's own toolbox started (Delete, Keep only, Assign class) keeps it open,
-// so its Undo and Redo stay at hand.
+// The window stays usable during a run (ProgressModal is not modal), for looking only:
+// a tool left open would put its toolbox, and its Delete or Export, within reach, and a
+// photo's mask or GCP editing would change what the run reads. A run the selection's own
+// toolbox started (Delete, Keep only, Assign class) keeps it open, so its Undo and Redo
+// stay at hand.
 watch(
   () => progressOpen.value,
   (live) => {
     if (!live || progressFromTool.value) return
     viewerRef.value?.exitTools?.()
     closeModelTools()
+    if (imageViewPrefs.value.maskEdit) patchImageView({ maskEdit: false })
+    if (imageViewPrefs.value.gcpEdit) exitGcpEdit()
+    mapGcpEdit.value = false
+    rasterGcpEdit.value = false
   },
 )
 watch(activeTabId, (id) => {
@@ -330,10 +335,9 @@ watch(activeTabId, (id) => {
       </button>
     </div>
 
-    <div class="content">
+    <div class="content" data-run-dock>
       <Viewer3D
         :ref="setViewer"
-        data-run-spotlight
         v-show="activeTabId === 'viewer'"
         :theme="theme"
         :images="images"

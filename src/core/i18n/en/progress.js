@@ -1,9 +1,17 @@
 // The progress dialog of a run (components/modals/app/ProgressModal.vue).
 export default {
-  locked: 'Available when the run finishes',
-  // While a run goes, the 3D view and the log stay usable; the console opens from the card.
+  // The card can shrink to a bar in the workspace's corner, out of the way.
+  minimize: 'Minimize',
+  minimizeTitle: 'Shrink to a bar in the corner; click the bar to open the card again',
+  cantMinimize: 'Open a project to keep working beside the run',
+  restore: 'Show the progress of {title}',
+  restoreTitle: 'Show the run’s progress and its Cancel button',
+  // An edit tried during a run (a sidebar action): it waits; reading and looking go on.
+  waitEdit: 'Wait for {title} to finish',
+  waitEditDetail: 'Changes to the project wait for the run; looking around and reading work meanwhile.',
+  // While a run goes, the window stays usable; the console opens from the card.
   showLog: 'Show log',
-  showLogTitle: 'Open the log to follow the run; the 3D view and the log stay usable meanwhile',
+  showLogTitle: 'Open the log to follow the run',
   // A run a script or the assistant started (composables/useOperations.js): "Script: Detect Features".
   by: '{caller}: {title}',
   caller: { script: 'Script', assistant: 'Assistant' },
@@ -23,7 +31,6 @@ export default {
     '{kind, select, under {less than a minute} minutes {{m, plural, one {# minute} other {# minutes}}} other {{h, number}h{m, plural, =0 {} other { {m, number}m}}}}',
   overrunTip: 'The run has exceeded its estimate',
   overrun: 'longer than expected',
-  hint: 'Drag to look around the model; the log, the Quality Report and help stay open to you. What changes the project unlocks when the run finishes.',
   alreadyCancelling: 'Already cancelling',
   cancelling: 'Cancelling…',
   tooLate: 'Saving the result — too late to cancel',

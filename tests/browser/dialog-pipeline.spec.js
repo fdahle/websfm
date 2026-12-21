@@ -170,9 +170,10 @@ test('Cancel while Sparse Model reads its keypoints stops the run there', async 
   expect(errors).toEqual([])
 })
 
-// During a run the log stays readable and the 3D view lit; the rest of the window, the
-// console's command line and its Clear wait for the run; a closed log opens from the card.
-test('during a run the log, the 3D view and the reading commands stay usable, the rest waits', async ({
+// During a run the window stays usable for looking and reading: the card is not modal,
+// shrinks to a bar and back, a dialog opened meanwhile closes; what changes the project
+// (a ribbon step, a sidebar edit, the console's command line) waits and says why.
+test('during a run the window stays usable for reading, edits wait, and the card minimizes', async ({
   page,
   browserName,
 }) => {
@@ -215,9 +216,9 @@ test('during a run the log, the 3D view and the reading commands stay usable, th
   await expect(prompt).toBeDisabled()
   await expect(prompt).toHaveAttribute('title', 'Wait for the run to finish')
   await expect(console_.getByRole('button', { name: 'Clear' })).toBeDisabled()
-  // The 3D view and the ribbon are lit.
-  await expect.poll(() => page.locator('[data-run-spotlight]').evaluate((el) => !!el.closest('[inert]'))).toBe(false)
-  await expect.poll(() => page.locator('[data-run-ribbon]').evaluate((el) => !!el.closest('[inert]'))).toBe(false)
+  // Nothing is swept inert or dimmed: the card is not modal.
+  await expect(page.locator('[aria-modal="true"]')).toHaveCount(0)
+  await expect.poll(() => page.locator('[data-run-dock]').evaluate((el) => !!el.closest('[inert]'))).toBe(false)
   // A command that changes the project waits, and says why; one that reads opens.
   const ribbon = page.locator('[data-run-ribbon]')
   await ribbon.getByRole('tab', { name: 'Reconstruct', exact: true }).click()
@@ -230,7 +231,29 @@ test('during a run the log, the 3D view and the reading commands stay usable, th
   await expect(shortcuts).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(shortcuts).toHaveCount(0)
-  // The run's card is still there.
+  // The Quality Report opens, and its Close button closes it.
+  await ribbon.getByRole('tab', { name: 'Evaluate', exact: true }).click()
+  await ribbon.getByRole('button', { name: 'Quality Report', exact: true }).click()
+  const report = page.getByRole('dialog', { name: 'Quality Report' })
+  await expect(report).toBeVisible()
+  await report.getByRole('button', { name: 'Close', exact: true }).last().click()
+  await expect(report).toHaveCount(0)
+  // A sidebar edit waits and says why; selecting a photo works.
+  const row = page.locator('.sidebar .list-item').first()
+  if (!(await row.isVisible()))
+    await page
+      .locator('.section-hd', { hasText: /Images/i })
+      .first()
+      .click()
+  await row.click({ button: 'right' })
+  const menu = page.locator('.ctx-menu')
+  await menu.getByRole('button', { name: 'Disable', exact: true }).click()
+  await expect(page.locator('.toast', { hasText: 'Wait for Sparse Reconstruction to finish' })).toBeVisible()
+  // The card shrinks to a bar and comes back; the run's card is still there.
+  const card = page.getByRole('region', { name: 'Sparse Reconstruction' })
+  await card.getByRole('button', { name: 'Minimize', exact: true }).click()
+  await expect(card).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show the progress of Sparse Reconstruction' }).click()
   await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()

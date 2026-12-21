@@ -1253,6 +1253,8 @@ const { context: sidebarContext, zoomToVectorSet } = useSidebarActions({
     alignedUuids,
     hasSparse,
     openTabIds,
+    runLocked: progressOpen,
+    runTitle: progressTitle,
   },
   actions: {
     addImagesRouted,

@@ -1805,7 +1805,7 @@ export function rasterTab(r) {
   }
 }
 
-// The commands that stay usable while a run holds the app (ProgressModal): they only
+// The commands that stay usable while a run is going (ProgressModal): they only
 // read or show: the 3D view's camera and display, the map's display, the Quality
 // Report's sections, help and the console. Everything else waits for the run, and says
 // so (Ribbon.vue ▸ disabledReason). Replay is left out: it rebuilds the 3D scene from

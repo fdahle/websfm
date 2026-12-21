@@ -53,7 +53,8 @@ const filmGuessText = computed(() => {
   const why = ['noCamera', ...g.signs].map((k) => ({ key: `sidebar.sensors.filmSign.${k}` }))
   return t('sidebar.sensors.filmGuess', { n: g.images, why })
 })
-const answerFilmGuess = (kind) => sensorsStore.setSensorsKind(filmGuess.value?.sensorIds ?? [], kind)
+const answerFilmGuess = (kind) =>
+  sidebar.waitsForRun() || sensorsStore.setSensorsKind(filmGuess.value?.sensorIds ?? [], kind)
 
 function countTitle(id) {
   const n = sidebar.sensorImageCount(id)

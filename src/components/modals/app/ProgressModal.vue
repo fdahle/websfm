@@ -2,7 +2,6 @@
 import { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { formatClock, remainingMessage } from '../../../utils/timeFormat.js'
 import { t, tOr, tx } from '../../../composables/useI18n.js'
-import { useModalStackEntry } from '../../../composables/useModalStack.js'
 import { phaseUnit, stepStates } from '../../../core/runSteps.js'
 
 const props = defineProps({
@@ -26,14 +25,11 @@ const props = defineProps({
   complete: { type: Boolean, default: false },
   cancelling: { type: Boolean, default: false },
   cancelable: { type: Boolean, default: false },
-  // CSS selector of an element left lit and usable during the run (the 3D view while
-  // a sparse run draws its model live): the rest of the window is dimmed and blocks
-  // clicks, since nothing else may start during a run, and the card docks in that
-  // element's corner. Empty, or no such element on screen: the usual centred dialog.
-  spotlight: { type: String, default: '' },
-  // CSS selector(s) of further elements left lit and usable, without the card docking
-  // there: the log console, readable through a long run (its command line waits).
-  openAreas: { type: String, default: '' },
+  // CSS selector of the element the card sits in, at its bottom right (the workspace):
+  // the window stays usable around it, for reading and looking while the run works
+  // (what would change the project waits, and says so where it is). No such element on
+  // screen (no project open): a centred dialog over a dimmed window.
+  dock: { type: String, default: '' },
   // The log console is closed: the card offers to open it.
   logClosed: { type: Boolean, default: false },
 })
@@ -100,68 +96,46 @@ let ticker = null
 
 const elapsed = computed(() => formatClock((now.value - startedAt.value) / 1000))
 
-// ── Spotlight: dim and lock everything but one element ───────────────────────
-// A transparent click-blocker over a fully visible app read as "the bar is just
-// sitting there, go ahead and click" — then nothing answered; a dark one turned the
-// whole app grey around the view. The scrim now dims lightly and says "locked"
-// (cursor, title) everywhere except the lit element, whose own input (orbit, zoom) passes
-// straight through: clip-path also clips hit-testing, so the hole is genuinely open.
+// ── Docking: the card at the workspace's bottom right ─────────────────────────
+// The card is not modal: the window around it stays usable during the run (the ribbon's
+// reading commands, the 3D view, the Quality Report, help, the log), and what would
+// change the project says to wait where it is (ribbonTabs.js RUN_SAFE_IDS, the
+// sidebar's actions, the console's command line). It can be shrunk to a bar in the
+// same corner, out of the way of what it covers.
 const hole = ref(null) // { x, y, w, h } in viewport px: the docking element
-const openHoles = ref([]) // the same for each element of `openAreas`
 let holeObserver = null
-// Once docked, the card stays docked until it closes: the run's last moment (the bar
-// filled, `complete`) comes after the store has said the run is over, and undocking
-// then would send the card to the middle just before it goes.
-let docked = ''
-const spotlightSelector = () => props.spotlight || docked
-// Every element left lit, for the focus trap (modalFocus `data-modal-keep`).
-const keptSelector = computed(() => [spotlightSelector(), props.openAreas].filter(Boolean).join(', ') || null)
 const rectOf = (el) => {
   const r = el?.getBoundingClientRect()
   return r && r.width > 0 && r.height > 0 ? { x: r.left, y: r.top, w: r.width, h: r.height } : null
 }
-const openElements = () => (props.openAreas ? [...document.querySelectorAll(props.openAreas)] : [])
 function measureHole() {
-  const sel = spotlightSelector()
-  hole.value = rectOf(sel ? document.querySelector(sel) : null)
-  if (hole.value && props.spotlight) docked = props.spotlight
-  openHoles.value = openElements().map(rectOf).filter(Boolean)
+  hole.value = rectOf(props.dock ? document.querySelector(props.dock) : null)
 }
 function watchHole() {
   holeObserver?.disconnect()
   holeObserver = null
   measureHole()
-  const sel = spotlightSelector()
-  const els = [sel ? document.querySelector(sel) : null, ...openElements()].filter(Boolean)
-  if (els.length && typeof ResizeObserver !== 'undefined') {
+  const el = props.dock ? document.querySelector(props.dock) : null
+  if (el && typeof ResizeObserver !== 'undefined') {
     holeObserver = new ResizeObserver(measureHole)
-    for (const el of els) holeObserver.observe(el)
+    holeObserver.observe(el)
   }
 }
 watch(
-  () => [props.spotlight, props.openAreas],
+  () => props.dock,
   () => nextTick(watchHole),
 )
-
-// Even-odd polygon: the window, then each hole traced inside it and back to the corner
-// (the joining edges enclose nothing). The holes are laid out side by side (the view
-// above the console), never overlapping, which even-odd would fill again.
-const holes = computed(() => [hole.value, ...openHoles.value].filter(Boolean))
-const scrimStyle = computed(() => {
-  if (!holes.value.length) return null
-  const traced = holes.value.map((h) => {
-    const x0 = `${h.x}px`,
-      y0 = `${h.y}px`,
-      x1 = `${h.x + h.w}px`,
-      y1 = `${h.y + h.h}px`
-    return `${x0} ${y0}, ${x0} ${y1}, ${x1} ${y1}, ${x1} ${y0}, ${x0} ${y0}, 0 0`
-  })
-  return { clipPath: `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${traced.join(', ')})` }
-})
 const cardStyle = computed(() => {
   const h = hole.value
   if (!h) return null
   return { right: `${window.innerWidth - (h.x + h.w) + 16}px`, bottom: `${window.innerHeight - (h.y + h.h) + 16}px` }
+})
+// Shrunk to a bar (title, bar, percent): only where it docks, since a centred card is
+// over a window that cannot be used meanwhile. Each run starts with the card open.
+const minimized = ref(false)
+const canMinimize = computed(() => !!hole.value)
+watch(canMinimize, (v) => {
+  if (!v) minimized.value = false
 })
 
 // ── ETA: cumulative mean anchored, EMA-reactive, display-smoothed ────────────
@@ -418,25 +392,53 @@ onBeforeUnmount(() => {
   holeObserver?.disconnect()
   window.removeEventListener('resize', measureHole)
 })
-
-// On the modal stack as a blocker: Escape stops here (a run is cancelled with its
-// button), instead of closing a dialog under the card or leaving an edit mode.
-useModalStackEntry(() => {})
 </script>
 
 <template>
-  <!-- Exempt from the dialog's inert sweep: it is the blocker, and says so on hover. -->
-  <div v-if="holes.length" class="scrim" :style="scrimStyle" data-modal-exempt :title="t('progress.locked')"></div>
-  <div class="overlay" :class="{ docked: !!hole, lit: !hole && holes.length > 0 }">
+  <div class="overlay" :class="{ docked: !!hole }">
+    <!-- Shrunk: a bar in the corner; a click opens the card again. -->
+    <button
+      v-if="minimized"
+      class="run-pill"
+      :style="cardStyle"
+      :title="t('progress.restoreTitle')"
+      :aria-label="t('progress.restore', { title: tx(title) })"
+      @click="minimized = false"
+    >
+      <span class="pill-title">{{ tx(title) }}</span>
+      <span class="pill-track">
+        <span
+          v-if="indeterminate && !complete"
+          class="progress-fill indeterminate busy-motion"
+          :class="{ cancelling }"
+        ></span>
+        <span v-else class="progress-fill" :class="{ cancelling, complete }" :style="{ width: pct + '%' }"></span>
+      </span>
+      <span class="pill-pct">{{ indeterminate && !complete ? '' : pct + '%' }}</span>
+      <span v-if="eta" class="pill-eta">{{ eta }}</span>
+    </button>
     <div
+      v-else
       class="modal"
-      role="dialog"
-      aria-modal="true"
+      :role="hole ? 'region' : 'dialog'"
+      :aria-modal="hole ? null : 'true'"
       aria-labelledby="progress-title"
-      :data-modal-keep="holes.length ? keptSelector : null"
       :style="cardStyle"
     >
-      <div id="progress-title" class="modal-title">{{ tx(title) }}</div>
+      <div class="card-head">
+        <div id="progress-title" class="modal-title">{{ tx(title) }}</div>
+        <button
+          class="btn-minimize"
+          :disabled="!canMinimize"
+          :aria-label="t('progress.minimize')"
+          :title="canMinimize ? t('progress.minimizeTitle') : t('progress.cantMinimize')"
+          @click="minimized = true"
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M3 12h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
       <div class="progress-row">
         <div class="progress-track">
           <div
@@ -481,9 +483,6 @@ useModalStackEntry(() => {})
           >
         </span>
       </div>
-      <div v-if="hole" class="progress-hint">
-        {{ t('progress.hint') }}
-      </div>
       <div v-if="cancelable || logClosed" class="progress-actions">
         <button v-if="logClosed" class="btn-log" :title="t('progress.showLogTitle')" @click="emit('show-log')">
           {{ t('progress.showLog') }}
@@ -513,35 +512,95 @@ useModalStackEntry(() => {})
   z-index: 300;
 }
 
-/* Light: the panels stay readable during the run; the not-allowed cursor and the
-   card's hint say they are locked. */
-.scrim {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.16);
-  z-index: 300;
-  cursor: not-allowed;
-}
-
-/* The scrim does the blocking; this layer only places the card (docked, or centred
-   while only the log is lit), so it must let the lit elements' input through. */
-.overlay.lit {
-  background: transparent;
-  pointer-events: none;
-}
-.overlay.lit .modal {
-  pointer-events: auto;
-}
 .overlay.docked {
   background: transparent;
   pointer-events: none;
   display: block;
 }
 
-.overlay.docked .modal {
+.overlay.docked .modal,
+.overlay.docked .run-pill {
   position: fixed;
   pointer-events: auto;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card-head .modal-title {
+  flex: 1;
+  min-width: 0;
+}
+.btn-minimize {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px -6px -4px 0;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.btn-minimize:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--text);
+}
+.btn-minimize:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The shrunk card: one line in the corner, the whole of it a button. */
+.run-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 300px;
+  max-width: 90vw;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.run-pill:hover {
+  border-color: var(--accent);
+}
+.pill-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.pill-track {
+  flex: 1 0 60px;
+  height: 5px;
+  background: var(--hover-bg);
+  border-radius: 3px;
+  overflow: hidden;
+  display: block;
+}
+.pill-track .progress-fill {
+  display: block;
+}
+.pill-pct,
+.pill-eta {
+  flex-shrink: 0;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
 }
 
 .modal {
@@ -703,13 +762,6 @@ useModalStackEntry(() => {})
 .progress-time {
   color: var(--text-dim);
   white-space: nowrap;
-}
-
-.progress-hint {
-  font-size: 11.5px;
-  line-height: 1.4;
-  color: var(--text-dim);
-  margin-top: -6px;
 }
 
 .progress-actions {
