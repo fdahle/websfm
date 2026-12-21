@@ -14,6 +14,7 @@ import { cameraCenter } from '../../../core/sfm/geometry.js'
 import { useLog } from '../../../composables/useLog.js'
 import { useI18n } from '../../../composables/useI18n.js'
 import { VERDICT_RANK } from '../../../core/sfm/pairAgreement.js'
+import { MATCH_TUNING } from '../../../core/tuning.js'
 
 const props = defineProps({
   matchSummaries: { type: Array, default: () => [] },
@@ -89,7 +90,13 @@ function verdictText(check) {
       : t('matchList.verdictLong.agreesPoints', { n: check.inModel })
   return t(`matchList.verdictLong.${v}`)
 }
-const colCount = computed(() => 3 + (props.hasSparse ? 1 : 0) + (hasCheck.value ? 1 : 0))
+// The H/F column: shown once any pair has a ratio (a document saved before the ratio
+// was kept has none). A pair at the matcher's threshold or above is planar or a pure
+// rotation (core/features/pairGate.js): a label, it still links the photos.
+const hasHf = computed(() => props.matchSummaries.some((m) => m.hfRatio != null))
+const HF_PLANAR = MATCH_TUNING.hfDegenerateRatio
+const isPlanar = (m) => m.hfRatio != null && m.hfRatio >= HF_PLANAR
+const colCount = computed(() => 3 + (props.hasSparse ? 1 : 0) + (hasHf.value ? 1 : 0) + (hasCheck.value ? 1 : 0))
 
 // ── Filtering + sorting ───────────────────────────────────────────────────────
 // Filter by *participating* image, not by column: which of a pair's two images
@@ -134,7 +141,7 @@ const filteredSummaries = computed(() => {
   })
 })
 
-// Sorted by Image A on open; 'nameA' | 'nameB' | 'inlierCount' | 'usedCount' | 'check'.
+// Sorted by Image A on open; 'nameA' | 'nameB' | 'inlierCount' | 'usedCount' | 'hfRatio' | 'check'.
 // Names sort on their lower-cased trimmed key with plain `<` (compareRaw) — no
 // collation, which matters at 10⁵ pairs. The name map is read once per sort (in the
 // rows getter), not reactively per comparison. 'check' sorts by VERDICT_RANK (may be
@@ -144,6 +151,7 @@ function sortValue(m, key) {
   if (key === 'nameA') return sortNames.get(m.pairId).aKey
   if (key === 'nameB') return sortNames.get(m.pairId).bKey
   if (key === 'check') return VERDICT_RANK[m.check?.verdict] ?? 0
+  if (key === 'hfRatio') return m.hfRatio ?? -1
   return m[key]
 }
 const {
@@ -323,6 +331,14 @@ const selectedUsedKeys = computed(() =>
                   >
                     {{ t('matchList.col.used') }}<span class="arrow">{{ sortArrow('usedCount') }}</span>
                   </th>
+                  <th
+                    v-if="hasHf"
+                    class="sortable num-col"
+                    :title="t('matchList.col.hfTip', { limit: HF_PLANAR })"
+                    @click="sortBy('hfRatio')"
+                  >
+                    {{ t('matchList.col.hf') }}<span class="arrow">{{ sortArrow('hfRatio') }}</span>
+                  </th>
                   <th v-if="hasCheck" class="sortable" :title="t('matchList.col.checkTip')" @click="sortBy('check')">
                     {{ t('matchList.col.check') }}<span class="arrow">{{ sortArrow('check') }}</span>
                   </th>
@@ -355,6 +371,12 @@ const selectedUsedKeys = computed(() =>
                   <td class="name-cell" :title="m.nameB">{{ trimExt(m.nameB) }}</td>
                   <td class="num-col">{{ m.inlierCount }}</td>
                   <td v-if="hasSparse" class="num-col" :class="{ dim: !m.usedCount }">{{ m.usedCount }}</td>
+                  <td v-if="hasHf" class="num-col hf-cell" :class="{ planar: isPlanar(m) }">
+                    <template v-if="m.hfRatio != null">
+                      <span v-if="isPlanar(m)" class="planar-tag">{{ t('matchList.planar') }}</span>
+                      {{ t('matchList.hfValue', { v: m.hfRatio }) }}
+                    </template>
+                  </td>
                   <td v-if="hasCheck" class="check-cell" :class="m.check ? `verdict-${m.check.verdict}` : ''">
                     {{ m.check ? t(`matchList.verdict.${m.check.verdict}`) : '' }}
                   </td>
@@ -534,7 +556,14 @@ const selectedUsedKeys = computed(() =>
 .match-table th.sortable:hover {
   color: var(--text);
 }
-.match-table th.num-col {
+.match-table th.hf-cell.planar {
+  color: #e0902c;
+}
+.planar-tag {
+  margin-right: 4px;
+  font-size: 0.85em;
+}
+.num-col {
   text-align: right;
 }
 .arrow {

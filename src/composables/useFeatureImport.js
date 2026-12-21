@@ -233,6 +233,7 @@ export function useFeatureImport() {
         inlierCount: result.inlierCount,
         verified: true,
         weak: verdict.weak,
+        hfRatio: verdict.hfRatio,
       }
     })
     return { entries: out.filter(Boolean), rejected, weak, workers }

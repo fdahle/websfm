@@ -24,7 +24,12 @@ export default {
     usedTip: 'Matches that became tie points in the sparse model',
     check: 'Model',
     checkTip: 'How the pair sits in the sparse model, checked when Sparse Model ran',
+    hf: 'H/F',
+    hfTip:
+      'Share of the inliers a homography explains as well. From {limit, number, ::percent} the pair is planar or a pure rotation: it links the photos but does not start a model',
   },
+  hfValue: '{v, number, ::percent}',
+  planar: 'planar',
   excluded: 'Excluded from reconstruction',
   verdict: {
     holds: 'may be false',

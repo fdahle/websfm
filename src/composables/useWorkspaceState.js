@@ -176,6 +176,8 @@ export function useWorkspaceState() {
         rawCount: entry.rawCount,
         usedCount: usedCountsByPair.value.get(pid) ?? 0,
         enabled: entry.enabled !== false,
+        // H/F inlier ratio (core/features/pairGate.js), null when it was not fitted.
+        hfRatio: entry.hfRatio ?? null,
         // { verdict, heldName, heldShare, epiAgreeFrac, … } or null (not checked)
         check: checkOf(verdicts?.get(pid), byUuid),
       })

@@ -31,6 +31,7 @@ const entries = () =>
         status: 'done',
         enabled: true,
         weak: false,
+        hfRatio: 0.875,
       },
     ],
     [
@@ -119,6 +120,18 @@ describe('match document', () => {
   it('keeps flags in their own buffer, in pair order', () => {
     const kept = [...entries().values()].slice(0, 2)
     expect([...packMatchFlags(kept)]).toEqual([4, 3])
+  })
+
+  it('keeps the H/F ratio, and reads a document saved without it as not fitted', () => {
+    const doc = packMatchDocument(entries())
+    const back = new Map(unpackMatchIndex(doc.meta, doc.buffers))
+    expect(back.get('a--b').hfRatio).toBe(0.875) // exact in float32
+    expect(back.get('a--c').hfRatio).toBeNull() // never fitted
+    const { hf: _hf, ...older } = doc.buffers
+    const old = new Map(unpackMatchIndex(doc.meta, older))
+    expect(old.get('a--b').hfRatio).toBeNull()
+    expect(old.get('a--b').inlierCount).toBe(3)
+    expect(() => unpackMatchIndex(doc.meta, { ...doc.buffers, hf: new Float32Array(2) })).toThrow(/Incomplete/)
   })
 
   it('refuses a document whose sizes disagree', () => {

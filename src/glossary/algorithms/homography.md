@@ -34,3 +34,9 @@ terrain, which for polar and desert surveys means most of the block. The
 distinction matters enough that pairs falling below the hard acceptance floor
 skip the H fit entirely: they are rejected on their own merits, and their
 meaningless H/F ratio is never read.
+
+The match list (View ▸ Inspect ▸ Matches) shows each pair's ratio in its **H/F**
+column and marks the pairs at or above the threshold *planar*. Sorting by it finds
+the pairs that cannot start a model; when nearly every pair is planar, Sparse Model
+has few good pairs to start from. Matches saved before the ratio was kept show no
+value until Match Features runs again.

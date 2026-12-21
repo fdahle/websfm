@@ -7,6 +7,7 @@ import { createMatchAll } from './matching/matchAll.js'
 import {
   packMatchDocument,
   packMatchFlags,
+  packMatchHf,
   unpackMatchIndex,
   toMatchArray,
   MATCH_HEAVY_KEYS,
@@ -313,7 +314,8 @@ export const useMatchesStore = registerProjectStore(
             layout = null
           if (reuse) {
             meta = committed.meta
-            buffers = { flags: packMatchFlags([...matchStore.value.values()].filter(persistable)) }
+            const kept = [...matchStore.value.values()].filter(persistable)
+            buffers = { flags: packMatchFlags(kept), hf: packMatchHf(kept) }
             for (const key of MATCH_HEAVY_KEYS) buffers[key] = { reuse: committed.files[key] }
           } else {
             const packed = packMatchDocument(matchStore.value, { matchesOf: documentPart })
@@ -514,6 +516,8 @@ export const useMatchesStore = registerProjectStore(
           enabled: matchStore.value.get(pid)?.enabled !== false,
           // A pair the gate kept as a registration bridge only (pairGate.js), or one never verified.
           weak: src.weak ?? src.verified === false,
+          // The H/F inlier ratio, when the import verified the pair (symmetric: no flip).
+          hfRatio: src.hfRatio ?? null,
           source: src.source ?? 'external',
         }
         holdMatches(pid, entry, matches)

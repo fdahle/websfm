@@ -22,7 +22,12 @@ export default {
     usedTip: 'Matches, die im Sparse-Modell zu Verknüpfungspunkten wurden',
     check: 'Modell',
     checkTip: 'Wie das Paar im Sparse-Modell sitzt, geprüft beim Lauf des Sparse-Modells',
+    hf: 'H/F',
+    hfTip:
+      'Anteil der Inlier, den auch eine Homographie erklärt. Ab {limit, number, ::percent} ist das Paar eben oder eine reine Drehung: Es verbindet die Bilder, startet aber kein Modell',
   },
+  hfValue: '{v, number, ::percent}',
+  planar: 'eben',
   excluded: 'Aus der Rekonstruktion herausgenommen',
   verdict: {
     holds: 'evtl. falsch',

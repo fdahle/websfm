@@ -120,6 +120,10 @@ test('matched points from a CSV become keypoints and verified matches', async ({
   await page.getByRole('tab', { name: 'View', exact: true }).click()
   await page.locator('.ribbon').getByRole('button', { name: 'Matches', exact: true }).click()
   const list = page.getByRole('dialog', { name: 'Match list' })
+  // The pair's H/F ratio: points at depths of 4–6 m, so not planar.
+  await expect(list.locator('th', { hasText: 'H/F' })).toBeVisible()
+  await expect(list.locator('td.hf-cell').first()).toHaveText(/^\s*\d+%$/)
+  await expect(list.locator('td.hf-cell.planar')).toHaveCount(0)
   await list.locator('tbody tr').filter({ hasText: 'left' }).first().click()
   const panel = list.locator('.panel').first()
   const photo = panel.locator('img')

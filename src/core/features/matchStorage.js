@@ -14,8 +14,12 @@
 //   counts  Uint32 3P   rawCount, inlierCount, match count (in pairs)
 //   flags   Uint8   P   bit 0 excluded (enabled: false) · bit 1 weak · bit 2 has F
 //   F       Float64 9P  row-major; zero when the flag says there is none
+//   hf      Float32  P  the H/F inlier ratio (pairGate.js); NaN when not fitted.
+//                       Optional: a document saved without it reads as unknown.
 //   matches Uint32 2M   every pair's matches, concatenated in pair order
-// `flags` is its own buffer so excluding a pair rewrites P bytes, not the matches.
+// `flags` is its own buffer so excluding a pair rewrites P bytes, not the matches;
+// `hf` is written with it (4P bytes), so a save that reuses the heavy columns of a
+// document written before `hf` existed still writes one.
 //
 // The matches column is never read whole. A project opens on the INDEX (every column
 // but `matches`: ~93 B per pair), and a pair's matches are one byte range of the
@@ -25,7 +29,7 @@
 export const MATCH_DOC_VERSION = 1
 export const MATCH_HEAVY_KEYS = ['pairs', 'counts', 'F', 'matches']
 // The columns a project open reads (everything but the matches themselves).
-export const MATCH_INDEX_KEYS = ['pairs', 'counts', 'flags', 'F']
+export const MATCH_INDEX_KEYS = ['pairs', 'counts', 'flags', 'F', 'hf']
 
 const FLAG_EXCLUDED = 1,
   FLAG_WEAK = 2,
@@ -109,7 +113,13 @@ export function packMatchDocument(entries, { matchesOf = (_pid, e) => toMatchArr
   })
   return {
     meta: { version: MATCH_DOC_VERSION, images, count: P },
-    buffers: { pairs, counts, flags: packMatchFlags(keep.map(([, e]) => e)), F },
+    buffers: {
+      pairs,
+      counts,
+      flags: packMatchFlags(keep.map(([, e]) => e)),
+      F,
+      hf: packMatchHf(keep.map(([, e]) => e)),
+    },
     matchParts,
     layout,
     matchElements: off,
@@ -123,6 +133,15 @@ export function packMatchFlags(keptEntries) {
     flags[p] = (e.enabled === false ? FLAG_EXCLUDED : 0) | (e.weak ? FLAG_WEAK : 0) | (e.F ? FLAG_HAS_F : 0)
   })
   return flags
+}
+
+/** The H/F ratio column, in the same pair order (NaN: not fitted). */
+export function packMatchHf(keptEntries) {
+  const hf = new Float32Array(keptEntries.length)
+  keptEntries.forEach((e, p) => {
+    hf[p] = Number.isFinite(e.hfRatio) ? e.hfRatio : NaN
+  })
+  return hf
 }
 
 /**
@@ -140,7 +159,15 @@ export function unpackMatchIndex(meta, buffers, { matchBytes } = {}) {
     counts = u32(buffers.counts)
   const flags = buffers.flags ? new Uint8Array(buffers.flags) : new Uint8Array(0)
   const F = buffers.F ? new Float64Array(buffers.F) : new Float64Array(0)
-  if (pairs.length !== 2 * P || counts.length !== 3 * P || flags.length !== P || F.length !== 9 * P) {
+  // `hf` is optional (documents saved before it): absent reads as not fitted.
+  const hf = buffers.hf ? new Float32Array(buffers.hf) : null
+  if (
+    pairs.length !== 2 * P ||
+    counts.length !== 3 * P ||
+    flags.length !== P ||
+    F.length !== 9 * P ||
+    (hf && hf.length !== P)
+  ) {
     throw new Error('Incomplete match document')
   }
   let total = 0
@@ -168,6 +195,7 @@ export function unpackMatchIndex(meta, buffers, { matchBytes } = {}) {
         status: 'done',
         enabled: !(f & FLAG_EXCLUDED),
         weak: !!(f & FLAG_WEAK),
+        hfRatio: hf && Number.isFinite(hf[p]) ? hf[p] : null,
       },
     ])
     o += 2 * n
