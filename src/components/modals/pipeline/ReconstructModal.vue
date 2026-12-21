@@ -247,7 +247,7 @@ provideStepLayout('sparse-reconstruction')
       @select="selectPreset"
     />
 
-    <SettingsStep step="1" :title="t('sparse.step.register')" :effect="effects.register" :more="2">
+    <SettingsStep step="1" :title="t('sparse.step.register')" :effect="effects.register" :more="3">
       <template #tuning>
         <SettingsField label-for="minMatches" :unit="t('sparse.pts')" :hint="t('sparse.minMatchesHint')">
           <template #label>
@@ -287,6 +287,22 @@ provideStepLayout('sparse-reconstruction')
             type="number"
             class="field-input"
           />
+        </SettingsField>
+
+        <SettingsField label-for="guidedMatching">
+          <template #label>
+            <FieldHelp op="sparse-reconstruction" param="guidedMatching">{{ t('sparse.guidedMatching') }}</FieldHelp>
+          </template>
+          <select
+            id="guidedMatching"
+            v-model="settings.guidedMatching"
+            class="field-input field-select"
+            :disabled="adding"
+            :title="adding ? t('sparse.fixedWhileAdding') : null"
+          >
+            <option value="off">{{ t('sparse.guidedMatchingOption.off') }}</option>
+            <option value="on">{{ t('sparse.guidedMatchingOption.on') }}</option>
+          </select>
         </SettingsField>
       </template>
     </SettingsStep>

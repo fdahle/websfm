@@ -273,6 +273,13 @@ export const RECONSTRUCT_DEFAULTS = {
   // band at its lens offset (core/sfm/rigModel.js). Acts only on band photos (MicaSense);
   // the lenses are rigidly mounted, so a pose per band photo only adds unknowns.
   cameraRig: 'on',
+  // 'off' | 'on': once the photos are placed, each verified pair searches its free
+  // keypoints again along the stretch of the epipolar line their neighbours' depths
+  // allow (core/sfm/epipolarGuided.js), for the matches look-alike features hid from
+  // matching. A setting, not always on: on the SfM gate it lowered the median camera
+  // error on three sets (−6 to −10 %), left one as it was and raised it slightly on three
+  // (+1 to +4 %), for about half again the SfM time.
+  guidedMatching: 'off',
 }
 
 // Products ▸ Reflectance map (core/products/reflectanceMap.js): a multispectral camera's

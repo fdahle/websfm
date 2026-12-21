@@ -80,6 +80,8 @@ export default {
   rigOption: { on: 'Eine Pose je Aufnahme', off: 'Eine Pose je Foto' },
   refraction: 'Atmosphärische Refraktion',
   refractionOption: { on: 'Korrigieren', off: 'Aus' },
+  guidedMatching: 'Geführtes Matching',
+  guidedMatchingOption: { off: 'Aus', on: 'Paare erneut durchsuchen' },
   fixedWhileAdding: 'Fest, solange Bilder zum Modell hinzugefügt werden: zum Ändern neu berechnen',
   needsBa: 'Braucht die Bündelausgleichung: ihre Iterationen über 0 setzen',
   noRig: 'Kein Multispektral-Rig unter den Bildern',
@@ -105,6 +107,8 @@ export default {
         '{n, plural, one {# Bild} other {# Bilder}}, verbunden durch {pairs, plural, one {# gematchtes Paar} other {# gematchte Paare}}, {n, plural, one {kann} other {können}} ins Modell kommen. ' +
         'Ein Bild wird aufgenommen, sobald mindestens {min, number} seiner Verknüpfungspunkte Punkte sehen, die schon im Modell sind, und RANSAC ' +
         'daraus seine Pose auf {px, number} px genau in der Detektionsauflösung findet.',
+      guided:
+        '{line} Sobald die Fotos platziert sind, wird jedes Paar erneut entlang der Linie durchsucht, auf der der Partner eines Features liegen muss.',
     },
     ba: {
       on: 'Kameras und Punkte werden gemeinsam verfeinert, bis zu {it, plural, one {# Iteration} other {# Iterationen}} bei jeder Ausgleichung des Modells.',
@@ -188,6 +192,7 @@ export default {
     },
     matchFirst: 'zuerst matchen',
     register: '{n, plural, one {# Bild} other {# Bilder}} · {px, number} px',
+    guided: '{line} · geführt',
     ba: '≤ {n, plural, one {# Iteration} other {# Iterationen}}',
     notUsed: 'nicht genutzt',
     auto: 'auto',

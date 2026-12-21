@@ -18,6 +18,15 @@ describe('sparseEffects', () => {
     expect(sparseEffects(RECONSTRUCT_DEFAULTS, {}).register).toMatch(/^Match features first/)
   })
 
+  it('says when guided matching searches the pairs again', () => {
+    expect(sparseEffects(RECONSTRUCT_DEFAULTS, project).register).not.toMatch(/searched again/)
+    const on = { ...RECONSTRUCT_DEFAULTS, guidedMatching: 'on' }
+    expect(sparseEffects(on, project).register).toMatch(/each pair is searched again/)
+    expect(sparseEffects(on, {}).register).toMatch(/^Match features first/)
+    expect(sparseShorts(on, project).register).toMatch(/ · guided$/)
+    expect(sparseShorts(RECONSTRUCT_DEFAULTS, project).register).not.toMatch(/guided/)
+  })
+
   it('ties self-calibration to bundle adjustment', () => {
     expect(sparseEffects({ ...RECONSTRUCT_DEFAULTS, refineIntrinsics: 'f' }, project).calibration).toBe(
       'Solved for each sensor (1 sensor): the focal length.',

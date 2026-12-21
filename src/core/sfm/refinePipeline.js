@@ -30,7 +30,8 @@ import {
   withoutDistortionTerms,
 } from './selfCalSchedule.js'
 import { adaptiveReprojThreshold, CLEANUP_THRESHOLD_DEFAULTS } from './cleanupThreshold.js'
-import { guidedExtendTracks, auditGuidedAdditions } from './guidedExtension.js'
+import { guidedExtendTracks, auditGuidedAdditions, trackDistanceThreshold } from './guidedExtension.js'
+import { epipolarGuidedMatches } from './epipolarGuided.js'
 import { hasKp, kpX, kpY } from './keypointSet.js'
 import { trackHist } from './modelStats.js'
 import { capitalize, pluralize } from '../textFormat.js'
@@ -297,18 +298,68 @@ export async function refineModel(ctx) {
       // self-calibrated BA has folded the distortion, so projections and keypoints
       // share the final pinhole frame, and the pass-2 filter + BA below treat the
       // additions like any other observation (guidedExtension.js).
-      if (round === 2 && cfg.guidedTrackExtension && imgs.some((im) => im.descU8)) {
-        refreshTracks()
-        const before = trackHist(tracks)
-        // Search radius: the filter gate, capped at a multiple of the model's own p90
-        // residual (a coarse detection scale makes the native-px gate far wider than
-        // what the model actually resolves — tuning.js guidedRadiusP90Mult).
+      // Search radius of both guided searches: the filter gate, capped at a multiple of the
+      // model's own p90 residual (a coarse detection scale makes the native-px gate far
+      // wider than what the model actually resolves — tuning.js guidedRadiusP90Mult).
+      const guidedGatePx = () => {
         let gatePx = filterMaxReprojPx
         if (cfg.guidedRadiusP90Mult > 0) {
           const res = Float64Array.from(modelResiduals()).sort()
           const p90 = res.length ? res[Math.floor(0.9 * (res.length - 1))] : Infinity
           gatePx = Math.min(filterMaxReprojPx, cfg.guidedRadiusP90Mult * p90)
         }
+        return gatePx
+      }
+      const descOfImg = (img, k) => {
+        const d = images[img]?.descU8
+        return d && (k + 1) * 128 <= d.length ? { arr: d, off: k * 128 } : null
+      }
+      // Epipolar-guided matching first (epipolarGuided.js): new two-view points from the
+      // verified pairs' keypoints no track uses, which the guided extension below then
+      // lengthens like any other.
+      if (round === 2 && cfg.guidedMatching === 'on' && imgs.some((im) => im.descU8)) {
+        refreshTracks()
+        const t0 = Date.now()
+        const gatePx = guidedGatePx()
+        const tau2 = trackDistanceThreshold(tracks, descOfImg, { quantile: cfg.guidedQuantile ?? 0.9 })
+        const e = epipolarGuidedMatches({
+          tracks,
+          ids,
+          cameras,
+          pairs: donePairs,
+          keypointsAt,
+          descriptorsAt: (img) => images[img]?.descU8 ?? null,
+          gatePx,
+          maxDist2: tau2,
+          ratio: cfg.guidedRatio ?? 0.8,
+        })
+        const { added, lowParallax } = e.pairs.length
+          ? await retriangulatePairs({
+              tracks,
+              ids,
+              cameras,
+              pairs: e.pairs,
+              keypointsAt,
+              maxReprojPx: gatePx,
+              minTriAngleDeg: filterMinTriAngleDeg,
+              triangulate: triangulateDlt,
+            })
+          : { added: 0, lowParallax: 0 }
+        log(
+          `Epipolar-guided matching +${pluralize(added, 'point')} from ${pluralize(e.stats.matches, 'new match', 'new matches')} ` +
+            `on ${pluralize(e.stats.pairs, 'pair')} (≤${gatePx.toFixed(1)}px from the epipolar line, ` +
+            `${pluralize(e.stats.searched, 'keypoint')} searched` +
+            `${lowParallax ? `, ${pluralize(lowParallax, 'low-parallax candidate')} rejected` : ''}) in ` +
+            `${((Date.now() - t0) / 1000).toFixed(1)} s`,
+          'info',
+          'Sparse',
+        )
+        memoryMark('epipolar-guided matching')
+      }
+      if (round === 2 && cfg.guidedTrackExtension && imgs.some((im) => im.descU8)) {
+        refreshTracks()
+        const before = trackHist(tracks)
+        const gatePx = guidedGatePx()
         const g = guidedExtendTracks({
           tracks,
           ids,
@@ -318,10 +369,7 @@ export async function refineModel(ctx) {
           ratio: cfg.guidedRatio ?? 0.8,
           quantile: cfg.guidedQuantile ?? 0.9,
           onAdd: (p, img, kp) => guidedAdds.push({ uuid: ids.uuid(img), kp }),
-          descOf: (img, k) => {
-            const d = images[img]?.descU8
-            return d && (k + 1) * 128 <= d.length ? { arr: d, off: k * 128 } : null
-          },
+          descOf: descOfImg,
           descriptorsAt: (img) => images[img]?.descU8 ?? null,
         })
         const after = trackHist(tracks)

@@ -79,6 +79,8 @@ export default {
   rigOption: { on: 'One pose per capture', off: 'One pose per photo' },
   refraction: 'Atmospheric refraction',
   refractionOption: { on: 'Correct', off: 'Off' },
+  guidedMatching: 'Guided matching',
+  guidedMatchingOption: { off: 'Off', on: 'Search the pairs again' },
   fixedWhileAdding: 'Fixed while adding images to the model: Rebuild to change it',
   needsBa: 'Needs bundle adjustment: set its iterations above 0',
   noRig: 'No multispectral camera rig among the images',
@@ -104,6 +106,8 @@ export default {
         '{n, plural, one {# image} other {# images}} linked by {pairs, plural, one {# matched pair} other {# matched pairs}} can join the model. ' +
         'An image is added once at least {min, number} of its tie points see points already in it, and RANSAC finds its pose ' +
         'from them to within {px, number} px at the detection resolution.',
+      guided:
+        '{line} Once the photos are placed, each pair is searched again along the line where a feature’s partner must lie.',
     },
     ba: {
       on: 'Cameras and points are refined together, up to {it, plural, one {# iteration} other {# iterations}} each time the model is adjusted.',
@@ -188,6 +192,7 @@ export default {
     },
     matchFirst: 'match first',
     register: '{n, plural, one {# image} other {# images}} · {px, number} px',
+    guided: '{line} · guided',
     ba: '≤ {n, plural, one {# iteration} other {# iterations}}',
     notUsed: 'not used',
     auto: 'auto',

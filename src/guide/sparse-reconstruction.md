@@ -49,6 +49,15 @@ The largest [reprojection error](help:reprojection-error), in detection pixels, 
 observation may have and still count. Lower is stricter; raise it cautiously for
 imprecise features.
 
+## Guided matching
+<!-- param: guidedMatching default: Off -->
+**Search the pairs again** looks, once the photos are placed, for the matches that
+look-alike features hid from matching (they fail the [ratio test](help:lowe-ratio-test)):
+each free keypoint is compared only with the keypoints near the stretch of its epipolar
+line where its partner must lie.
+It adds tie points on repetitive façades and large blocks, and often makes the cameras
+a little more accurate, for about half again the time of this step.
+
 ## Bundle adjustment iterations
 <!-- param: baIterations default: 30 -->
 Solver iterations per bundle adjustment. A large error that more iterations don't

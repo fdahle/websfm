@@ -82,6 +82,7 @@ const SPARSE_LABEL_KEYS = {
   reprjThreshold: 'sparse.reprj',
   rollingShutter: 'sparse.rollingShutter',
   cameraRig: 'sparse.rig',
+  guidedMatching: 'sparse.guidedMatching',
 }
 const ADVANCED_LABEL_KEYS = {
   preselectMethod: 'matchFeatures.preselect.label',
@@ -301,6 +302,7 @@ export const WORKFLOW_BLOCKS = [
       { key: 'reprjThreshold', type: 'number' },
       { key: 'rollingShutter', type: 'select', options: ['off', 'on'] },
       { key: 'cameraRig', type: 'select', options: ['on', 'off'] },
+      { key: 'guidedMatching', type: 'select', options: ['off', 'on'] },
     ].map((f) => advancedField(f, SPARSE_LABEL_KEYS[f.key])),
   ),
   // Tools ▸ Model ▾: edits of the main sparse model in place, as the dialogs make them; the

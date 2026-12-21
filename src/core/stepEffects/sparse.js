@@ -52,7 +52,8 @@ export function sparseEffects(
     }
   }
   const ba = s.baIterations > 0
-  const register = !pairs ? S('effect.register.noPairs') : S('effect.register.on', { n: linkedImages, pairs, ...gates })
+  let register = !pairs ? S('effect.register.noPairs') : S('effect.register.on', { n: linkedImages, pairs, ...gates })
+  if (pairs && s.guidedMatching === 'on') register = S('effect.register.guided', { line: register })
 
   const per = sensors ? S('effect.sensors', { n: sensors }) : ''
   const v = s.refineIntrinsics
@@ -135,7 +136,11 @@ export function sparseShorts(
   const v = s.refineIntrinsics
   const cal = !ba ? S('short.notUsed') : v === 'none' ? off : v === 'auto' ? S('short.auto') : v.replace(/,/g, ', ')
   return {
-    register: !pairs ? S('short.matchFirst') : S('short.register', { n: linkedImages, px: s.reprjThreshold }),
+    register: !pairs
+      ? S('short.matchFirst')
+      : s.guidedMatching === 'on'
+        ? S('short.guided', { line: S('short.register', { n: linkedImages, px: s.reprjThreshold }) })
+        : S('short.register', { n: linkedImages, px: s.reprjThreshold }),
     ba: ba ? S('short.ba', { n: s.baIterations }) : off,
     calibration: unheldCalibration(s, control) ? S('short.noControl', { cal }) : cal,
     rollingShutter: s.rollingShutter !== 'on' ? off : timedImages < 3 ? S('short.noTimes') : S('short.readout'),

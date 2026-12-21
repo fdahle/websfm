@@ -918,6 +918,23 @@ observation. The search runs per camera on the threaded crate
 the filter gate capped at 3 × the model's p90 residual: on a coarse detection scale the
 native-pixel gate is far wider than what the model resolves.
 
+**Epipolar-guided pair matching** (`core/sfm/epipolarGuided.js`; COLMAP's guided matching
+in spirit, run inside the refinement; Sparse Model ▸ Guided matching, `guidedMatching`, off
+by default). The guided extension lengthens tracks that exist;
+a pair whose near-twin features all failed the global ratio test has no track there to
+lengthen. In the second refinement pass, before the guided extension, each verified pair
+between registered cameras searches, for every keypoint of the first photo no tie point
+uses, the segment of its epipolar line in the second photo between the depths its
+neighbouring tie points lie at (the cells of 64 px around it, widened by 15 %; the photo's
+2 %–98 % depth range, widened by 25 %, where fewer than six are near). Unused keypoints
+within the guided radius of that segment are compared by descriptor, with the same 0.9
+quantile threshold and ratio 0.8 as the extension; proposals are resolved best first, one
+to one per pair, triangulated as new two-view points (`retriangulatePairs`, same angle and
+reprojection gates), and then lengthened by the extension, filtered and adjusted like any
+other. The search walks only the grid cells the widened segment crosses. It is a setting,
+not always on: it costs about half again the SfM time, and its gain in camera accuracy is
+not the same on every scene.
+
 **Two-view points at output**: they are kept while the incremental solve needs them, but
 omitted from the final model when it has a healthy core of ≥3-view tracks. This removes
 false matches that slide along an epipolar line, which reproject well in two images but

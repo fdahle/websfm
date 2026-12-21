@@ -6,6 +6,7 @@ Notable changes to WebSfM. The format follows
 ## [Unreleased]
 
 ### Added
+- **Guided matching for Sparse Model.** A new advanced setting, Guided matching, searches each matched pair again once its photos are placed, along the line where a feature's partner must lie, and finds matches that look-alike features had hidden from matching. It adds tie points on repetitive façades and large blocks and often makes the cameras a little more accurate, at about half again the time of the step; it is off by default.
 - **A warning before a run that will not fit in browser storage.** Detect Features, Depth Maps, Dense Model, DEM and Orthophoto estimate what they will write before they start, and when browser storage is short they offer to move the project to a folder on disk first, to run anyway or to cancel, instead of stopping halfway with storage full.
 - **Earlier versions of GCPs, sensors and other edits.** Other ▸ **Earlier Versions…** puts back the GCPs, scale bars, sensors, camera positions, measurements, vector layers or workflows as they were before a burst of edits or before they were cleared, from the last 20 versions of each; the version a restore replaces is kept too.
 - **Tabs keep each other's project list true.** The project list marks a project open in another tab, and a project renamed, moved or deleted in one tab shows so in the others at once, with a notice.
