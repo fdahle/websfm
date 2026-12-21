@@ -34,6 +34,7 @@ export const STORED_KEYS = {
   'viewer3dPointBudget': 'portable',
   'viewer3dPointSize': 'portable',
   'viewer3dCameraScale': 'portable',
+  'viewer3dCameraColour': 'portable',
   'viewer3dTurntableSeconds': 'portable',
   'websfm.images.groupBy': 'portable',
   'whatsNewMode': 'portable',

@@ -1,7 +1,7 @@
 <script setup>
 import { relativePositions } from '../../core/products/pointView.ts'
 import { MAX_BUFFER_BYTES } from '../../core/bufferLimit.js'
-import { onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { useViewerSettings } from '../../composables/useViewerSettings.js'
@@ -41,6 +41,8 @@ import {
   releaseStyleBuffers,
 } from './threeResources.js'
 import { useCameraFrustums } from './useCameraFrustums.js'
+import { sparseModelStats } from '../../core/eval/sparseStats.js'
+import { cameraColours } from '../../core/eval/cameraColour.js'
 import { cameraMoveAt, easeInOutCubic, CAMERA_MOVE_MS } from './cameraMove.js'
 import { lookThroughView } from './lookThrough.js'
 import { reducedMotion } from '../../composables/useUiSettings.js'
@@ -51,7 +53,7 @@ import { useRegionGizmo } from './useRegionGizmo.js'
 import { useTurntable } from './useTurntable.js'
 
 // pointSize is set from the ribbon's View ▸ Scene steppers.
-const { gridZ, background, nearClip, pointSize, pointBudget } = useViewerSettings()
+const { gridZ, background, nearClip, pointSize, pointBudget, cameraColour } = useViewerSettings()
 
 const props = defineProps({
   theme: { type: String, default: 'dark' },
@@ -116,6 +118,30 @@ const cloudLayers = new Map()
 const selectableCount = ref(0)
 const legendLayers = ref([])
 let lastCameraMaps = []
+// The drawn clouds that carry cameras, for View ▸ Scene ▸ Camera Colour: a sparse
+// model's per-photo residuals (core/eval/sparseStats.js, memoised per model and shared
+// with the Quality Report) colour its frustums (core/eval/cameraColour.js).
+let lastCameraClouds = []
+const cameraLegend = ref(null)
+const shownLegends = computed(() =>
+  cameraLegend.value
+    ? [...legendLayers.value, { id: 'cameras', name: t('view3d.legend.cameras'), legend: cameraLegend.value }]
+    : legendLayers.value,
+)
+function applyCameraColours() {
+  const mode = cameraColour.value
+  const rows = []
+  if (mode !== 'plain')
+    for (const c of lastCameraClouds) {
+      if (c.points?.forEachPixel) rows.push(...sparseModelStats(c.cameras, c.points).perImage)
+      else for (const uuid of c.cameras.keys()) rows.push({ uuid, nObs: 0, rmsPx: null })
+    }
+  const result = cameraColours(rows, mode)
+  setCameraColours(result?.colours ?? null)
+  cameraLegend.value = result?.legend ?? null
+  requestRender()
+}
+watch(cameraColour, applyCameraColours)
 let knownCloudIds = new Set()
 // The cloud ids a committed selection edit will rewrite: its result (a derived
 // fork of a computed/imported source, or the derived cloud refined in place)
@@ -210,6 +236,7 @@ const view = {
 const {
   frustumGroup,
   setCameras,
+  setCameraColours,
   afterFrame: frustumsAfterFrame,
   cameraUnder,
   cameraCentre,
@@ -487,7 +514,7 @@ function init() {
 // whose points are in memory is drawn whole again (a streamed one cannot be).
 const reconStore = useReconstructionStore()
 const { log } = useLog()
-const { tx } = useI18n()
+const { t, tx } = useI18n()
 const needsAllPoints = () => !!selectTool.value || !!props.pickMode
 // A cloud past 178 M points (its positions in shared memory, core/bigArray.js) cannot be
 // drawn whole: the GPU copy would be one Float32 buffer over the browser's 2 GiB. It is
@@ -750,10 +777,16 @@ function setCloudLayers(clouds, { follow = false } = {}) {
   legendLayers.value = [...cloudLayers].map(([id, layer]) => ({ id, name: layer.source.name, legend: layer.legend }))
   updateLayerBounds()
   updateGrid()
+  const cameraClouds = visible.filter((c) => c.cameras)
+  const residualsChanged =
+    cameraClouds.length !== lastCameraClouds.length ||
+    cameraClouds.some((c, i) => c.points !== lastCameraClouds[i].points)
+  lastCameraClouds = cameraClouds
   if (camerasChanged) {
     lastCameraMaps = cameraMaps
     setCameras(cameras)
   }
+  if (camerasChanged || residualsChanged) applyCameraColours()
   // Fit newly added layers together, including distant survey tiles. Selection,
   // symbology and visibility toggles preserve the user's camera position.
   const fit = (!hadContent || (addedCloud && !edit.editResult)) && cloudLayers.size
@@ -1315,8 +1348,8 @@ const toggleViews = () => setViewsOpen(!viewsOpen.value)
 
 // Select and Measure take the same clicks: starting Select leaves Measure (starting
 // Measure leaves Select, useMeasure3d.toggleMeasureTool).
-watch(selectTool, (t) => {
-  if (t && measureTool.value) exitMeasure()
+watch(selectTool, (tool) => {
+  if (tool && measureTool.value) exitMeasure()
 })
 
 // Leave selecting and measuring (a run's live view keeps orbit and zoom only).
@@ -1406,12 +1439,12 @@ function renderFrame() {
 
 watch(
   () => props.theme,
-  (t) => {
+  (theme) => {
     if (!scene) return
     scene.background = new THREE.Color(backgroundColor())
     scene.remove(grid)
     disposeObject(grid)
-    grid = makeGrid(t)
+    grid = makeGrid(theme)
     updateGrid()
     scene.add(grid)
     requestRender()
@@ -1653,7 +1686,7 @@ onBeforeUnmount(() => {
       <div class="gl-error-box">{{ tx(glError) }}</div>
     </div>
 
-    <CloudLegend v-if="showLegend" :layers="legendLayers" />
+    <CloudLegend v-if="showLegend" :layers="shownLegends" />
 
     <svg v-if="drawShape" class="select-shape" aria-hidden="true">
       <rect

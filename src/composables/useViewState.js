@@ -50,7 +50,7 @@ export function useViewState({ mapMode, mapFrame }) {
   const mapGcpEdit = ref(false)
   // GCP editing on an imported reference raster's tab (the one in front).
   const rasterGcpEdit = ref(false)
-  const { pointSize, setPointSize, cameraScale, setCameraScale } = useViewerSettings()
+  const { pointSize, setPointSize, cameraScale, setCameraScale, cameraColour } = useViewerSettings()
   const { basemap: mapBasemap, setBasemap: setMapBasemap } = useMapSettings()
   // Why each base layer is unavailable in the map's current frame ('' = available).
   const mapBasemapReasons = computed(() => {
@@ -72,6 +72,7 @@ export function useViewState({ mapMode, mapFrame }) {
     showMapPhotos: !!imageLayer.value?.visible,
     pointSize: pointSize.value,
     cameraScale: cameraScale.value,
+    cameraColour: cameraColour.value,
     selectRect: selectTool3d.value === 'rect',
     selectLasso: selectTool3d.value === 'lasso',
     measure3d: !!measureTool3d.value,

@@ -206,6 +206,7 @@ function isActive(cmd) {
   if (VIEW_KEYS.has(cmd.activeKey)) return !!props.viewState[cmd.activeKey]
   if (cmd.activeKey === 'rasterVisible') return !!props.activeRaster?.visible
   if (cmd.basemap) return props.viewState.mapBasemap === cmd.basemap
+  if (cmd.cameraColour) return props.viewState.cameraColour === cmd.cameraColour
   // Edit GCPs is one mode per view: the map's own flag, else the image view's.
   if (cmd.activeKey === 'gcpEdit' && props.activeView === 'map') return !!props.viewState.mapGcpEdit
   if (cmd.activeKey === 'gcpEdit' && props.activeRaster?.imported) return !!props.viewState.rasterGcpEdit
@@ -253,7 +254,7 @@ function disabledReason(cmd) {
 }
 
 // A row that is a mode (it has an on state) or an option (a base layer).
-const isToggleRow = (row) => !!(row.activeKey || row.measureTool || row.basemap)
+const isToggleRow = (row) => !!(row.activeKey || row.measureTool || row.basemap || row.cameraColour)
 
 // A menu's rows, resolved: each real row carries its own disabled reason (printed
 // inline in the menu) and, for a mode, whether it is on; sections pass through;

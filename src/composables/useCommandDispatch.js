@@ -9,6 +9,7 @@ import { useReconstructionStore } from '../stores/useReconstructionStore.js'
 import { FILE_PICKERS, pickFiles } from '../utils/pickFiles.js'
 import { useImageViewSettings } from './useImageViewSettings.js'
 import { useTheme } from './useTheme.js'
+import { useViewerSettings } from './useViewerSettings.js'
 import { useFeatureImport } from './useFeatureImport.js'
 import { useLog } from './useLog.js'
 import { assistantOpen } from './useAssistant.js'
@@ -318,6 +319,16 @@ export function useCommandDispatch({ tabs, viewers, view, map, tools, exports, r
     }
     // Measure groups: 'measure-length' → the ruler of the viewer in front (a raster
     // tab, or the 2D map), etc. The map's measuring window picks which raster it measures.
+    // View ▸ Scene ▸ Camera Colour: a colour shows the cameras and the legend that reads it.
+    if (id.startsWith('view-camera-colour:')) {
+      const mode = id.slice('view-camera-colour:'.length)
+      useViewerSettings().setCameraColour(mode)
+      if (mode !== 'plain') {
+        showCameras.value = true
+        showLegend.value = true
+      }
+      return
+    }
     if (id.startsWith('map-basemap:')) {
       setMapBasemap(id.slice('map-basemap:'.length))
       return

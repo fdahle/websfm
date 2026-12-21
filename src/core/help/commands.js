@@ -368,7 +368,11 @@ function buildCommands() {
   for (const { cmd, tab, path } of ribbonEntries()) {
     if (cmd.disabled) continue
     const short = CONSOLE_NAMES[cmd.id] ?? []
-    const basemap = cmd.id.startsWith('map-basemap:') ? [`basemap ${cmd.id.slice('map-basemap:'.length)}`] : []
+    const basemap = cmd.id.startsWith('map-basemap:')
+      ? [`basemap ${cmd.id.slice('map-basemap:'.length)}`]
+      : cmd.id.startsWith('view-camera-colour:')
+        ? [`camera colour ${cmd.id.slice('view-camera-colour:'.length)}`]
+        : []
     const keys = [...new Set([...short, ...basemap, idWords(cmd.id), cmd.id].map((k) => k.toLowerCase()))]
     const where = `${path} ▸ ${labelText(cmd)}`
     out.push({

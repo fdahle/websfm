@@ -541,6 +541,19 @@ export default {
     'view-toggle-cameras': { label: 'Kameras' },
     'view-toggle-grid': { label: 'Gitter' },
     'view-toggle-legend': { label: 'Legende' },
+    'menu-camera-colour': {
+      label: 'Kamera-\nfarbe',
+      tip: 'Färbt die Kameras danach, wie gut ihr Foto zum Modell passt',
+    },
+    'view-camera-colour:plain': { label: 'Einfarbig', blurb: 'Eine Farbe für alle Kameras' },
+    'view-camera-colour:error': {
+      label: 'Reprojektionsfehler',
+      blurb: 'RMS der Verknüpfungspunkt-Residuen des Fotos, in px',
+    },
+    'view-camera-colour:observations': {
+      label: 'Beobachtungen',
+      blurb: 'Wie viele Verknüpfungspunkte das Foto sieht',
+    },
     'view-point-size': { label: 'Punkte' },
     'view-camera-scale': { label: 'Kameras' },
     'map-fit-view': { label: 'Ansicht\neinpassen' },

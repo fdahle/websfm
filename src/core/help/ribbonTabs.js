@@ -1429,6 +1429,37 @@ export const SCENE_GROUP = {
     { id: 'view-toggle-cameras', guide: '3d-view', label: 'Cameras', icon: 'camera', activeKey: 'showCameras' },
     { id: 'view-toggle-grid', guide: '3d-view', label: 'Grid', icon: 'grid', activeKey: 'showGrid' },
     { id: 'view-toggle-legend', guide: '3d-view', label: 'Legend', icon: 'layers', activeKey: 'showLegend' },
+    // `view-camera-colour:<mode>` rows colour the camera frustums (core/eval/cameraColour.js).
+    {
+      id: 'menu-camera-colour',
+      guide: '3d-view',
+      label: 'Camera\nColour',
+      icon: 'camera',
+      tip: 'Colour the cameras by how well their photo fits the model',
+      menu: [
+        {
+          id: 'view-camera-colour:plain',
+          label: 'Plain',
+          icon: 'camera',
+          blurb: 'One colour for every camera',
+          cameraColour: 'plain',
+        },
+        {
+          id: 'view-camera-colour:error',
+          label: 'Reprojection error',
+          icon: 'target',
+          blurb: "The RMS of the photo's tie point residuals, in px",
+          cameraColour: 'error',
+        },
+        {
+          id: 'view-camera-colour:observations',
+          label: 'Observations',
+          icon: 'keypoints',
+          blurb: 'How many tie points the photo sees',
+          cameraColour: 'observations',
+        },
+      ],
+    },
     {
       pair: [
         {
@@ -1707,6 +1738,8 @@ export const RUN_SAFE_IDS = new Set([
   'map-toggle-footprints',
   'map-toggle-photos',
   'menu-basemap',
+  'menu-camera-colour',
+  ...['plain', 'error', 'observations'].map((m) => `view-camera-colour:${m}`),
   ...['auto', 'streets', 'satellite', 'terrain', 'none'].map((b) => `map-basemap:${b}`),
   'map-toggle-model-frame',
   'eval-overview',

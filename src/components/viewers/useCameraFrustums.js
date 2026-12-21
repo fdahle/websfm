@@ -30,6 +30,17 @@ export function useCameraFrustums({ view, images, requestRender }) {
   let frustumLineMat = null,
     frustumLineGeo = null,
     frustumPlaneGeo = null
+  // View ▸ Scene ▸ Camera Colour: uuid → 0xRRGGBB (core/eval/cameraColour.js), or
+  // null for the plain colour. One line material per colour, shared by the glyphs.
+  let cameraColourOf = null
+  const colourMats = new Map()
+  function lineMaterial(uuid) {
+    const colour = cameraColourOf?.get(uuid)
+    if (colour == null) return frustumLineMat
+    let mat = colourMats.get(colour)
+    if (!mat) colourMats.set(colour, (mat = new THREE.LineBasicMaterial({ color: colour })))
+    return mat
+  }
 
   // Removes the glyphs only; geometry, materials and thumbnails are shared/cached.
   function clearFrustums() {
@@ -49,6 +60,8 @@ export function useCameraFrustums({ view, images, requestRender }) {
     thumbCache.clear()
     thumbQueue.length = 0
     frustumLineMat?.dispose()
+    for (const mat of colourMats.values()) mat.dispose()
+    colourMats.clear()
     frustumLineGeo?.dispose()
     frustumPlaneGeo?.dispose()
     frustumLineMat = frustumLineGeo = frustumPlaneGeo = null
@@ -225,7 +238,7 @@ export function useCameraFrustums({ view, images, requestRender }) {
       const obj = new THREE.Object3D()
       obj.matrixAutoUpdate = false
       obj.userData = { R, centre, uuid }
-      obj.add(new THREE.LineSegments(frustumLineGeo, frustumLineMat))
+      obj.add(new THREE.LineSegments(frustumLineGeo, lineMaterial(uuid)))
       const img = imgByUuid.get(uuid)
       if (img) {
         const entry = thumbEntry(uuid)
@@ -284,6 +297,15 @@ export function useCameraFrustums({ view, images, requestRender }) {
     buildFrustums(lastCams, lastBaseDepth * cameraScale.value)
   }
 
+  // Colour the glyphs (uuid → 0xRRGGBB), or back to the plain colour (null). Only the
+  // line materials change; the glyphs stay where they are.
+  function setCameraColours(colours) {
+    cameraColourOf = colours ?? null
+    if (!frustumLineMat) return
+    for (const obj of frustumGroup.children)
+      for (const child of obj.children) if (child.isLineSegments) child.material = lineMaterial(obj.userData.uuid)
+  }
+
   // Called after each frame: thumbnails are asked for only once the glyphs are drawn.
   function afterFrame() {
     if (thumbRequestsPending && frustumGroup.visible) requestMissingThumbs()
@@ -332,5 +354,15 @@ export function useCameraFrustums({ view, images, requestRender }) {
     disposeFrustumResources()
   }
 
-  return { frustumGroup, setCameras, afterFrame, cameraUnder, cameraCentre, hideCamera, showOnlyCameras, dispose }
+  return {
+    frustumGroup,
+    setCameras,
+    setCameraColours,
+    afterFrame,
+    cameraUnder,
+    cameraCentre,
+    hideCamera,
+    showOnlyCameras,
+    dispose,
+  }
 }

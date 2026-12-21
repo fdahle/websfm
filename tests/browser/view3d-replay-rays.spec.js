@@ -117,3 +117,32 @@ test('Save summary image downloads a 1200×630 PNG', async ({ page }, info) => {
   expect(bytes.length).toBeGreaterThan(20_000) // a view and text, not a blank card
   expect(errors).toEqual([])
 })
+
+test('Camera Colour colours the frustums by reprojection error, with its legend', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.addInitScript(() => localStorage.removeItem('viewer3dCameraColour'))
+  await openFixture(page)
+  const lineColours = () =>
+    page.locator('.viewer').evaluate((el) => {
+      const out = new Set()
+      for (const obj of el.__vueParentComponent.setupState.frustumGroup.children)
+        for (const c of obj.children) if (c.isLineSegments) out.add(c.material.color.getHex())
+      return [...out]
+    })
+  expect(await lineColours()).toEqual([0xff8844])
+  await page.getByRole('tab', { name: 'View', exact: true }).click()
+  await page.locator('.ribbon').getByRole('button', { name: 'Camera Colour' }).click()
+  await page.getByRole('menuitemcheckbox', { name: /Reprojection error/ }).click()
+  // Five photos with different residuals: more than one colour, none the plain one.
+  await expect.poll(async () => (await lineColours()).length).toBeGreaterThan(1)
+  expect(await lineColours()).not.toContain(0xff8844)
+  const legend = page.locator('.cloud-legend')
+  await expect(legend).toContainText('Reprojection error (px, RMS)')
+  await expect(legend).toContainText('Cameras')
+  await page.locator('.ribbon').getByRole('button', { name: 'Camera Colour' }).click()
+  await page.getByRole('menuitemcheckbox', { name: /Plain/ }).click()
+  await expect.poll(lineColours).toEqual([0xff8844])
+  await expect(page.locator('.cloud-legend', { hasText: 'Reprojection error' })).toHaveCount(0)
+  expect(errors).toEqual([])
+})

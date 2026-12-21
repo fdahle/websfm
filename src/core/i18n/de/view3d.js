@@ -5,6 +5,13 @@ export default {
     title: 'Legende',
     allPoints: 'Alle Punkte',
     clouds: '{n, plural, one {# Punktwolke} other {# Punktwolken}}',
+    cameras: 'Kameras',
+  },
+  cameraColour: {
+    legend: {
+      error: 'Reprojektionsfehler (px, RMS)',
+      observations: 'Beobachtungen je Foto',
+    },
   },
   glError:
     'Die 3D-Ansicht ist nicht verfügbar: Dieser Browser oder diese Umgebung konnte keinen WebGL-Kontext erstellen. Das passiert oft über Remotedesktop oder wenn die Hardwarebeschleunigung in den Browsereinstellungen ausgeschaltet ist. Der Rest der App ist nicht betroffen.',

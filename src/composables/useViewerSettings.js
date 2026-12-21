@@ -2,6 +2,7 @@ import { prefGet, prefSet } from '../utils/localPrefs.js'
 import { ref } from 'vue'
 import { TURNTABLE_DEFAULTS } from '../core/defaults.user.js'
 import { TURNTABLE_TUNING } from '../core/tuning.js'
+import { CAMERA_COLOUR_MODES } from '../core/eval/cameraColour.js'
 
 // 3D-viewer display preferences. Persisted to localStorage (like useTheme /
 // useGlossarySettings) so they survive reloads, held in a single shared ref so the
@@ -21,6 +22,12 @@ const background = ref(BACKGROUND_VALUES.includes(storedBackground) ? storedBack
 const NEAR_KEY = 'viewer3dNearClip'
 const storedNear = Number(prefGet(NEAR_KEY))
 const nearClip = ref(Number.isFinite(storedNear) && storedNear >= 0 && storedNear <= 1000 ? storedNear : 0)
+
+// What colours the camera frustums (View ▸ Scene ▸ Camera Colour): plain, the
+// photo's reprojection error, or its observations (core/eval/cameraColour.js).
+const CAMERA_COLOUR_KEY = 'viewer3dCameraColour'
+const storedCameraColour = prefGet(CAMERA_COLOUR_KEY)
+const cameraColour = ref(CAMERA_COLOUR_MODES.includes(storedCameraColour) ? storedCameraColour : 'plain')
 
 // Point-cloud dot size (px, no size attenuation) and the multiplier on the auto
 // camera-frustum size. Set from the ribbon's View ▸ Scene steppers.
@@ -88,6 +95,11 @@ export function useViewerSettings() {
     cameraScale.value = v
     writeValue(CAMERA_SCALE_KEY, v)
   }
+  function setCameraColour(mode) {
+    if (!CAMERA_COLOUR_MODES.includes(mode)) return
+    cameraColour.value = mode
+    prefSet(CAMERA_COLOUR_KEY, mode)
+  }
   function setTurntableSeconds(value) {
     const v = Number(value)
     if (!Number.isFinite(v) || v < TURN_MIN || v > TURN_MAX) return
@@ -105,6 +117,8 @@ export function useViewerSettings() {
     setPointSize,
     cameraScale,
     setCameraScale,
+    cameraColour,
+    setCameraColour,
     pointBudget,
     setPointBudget,
     turntableSeconds,

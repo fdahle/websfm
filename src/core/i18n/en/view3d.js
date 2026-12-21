@@ -7,6 +7,13 @@ export default {
     title: 'Legend',
     allPoints: 'All points',
     clouds: '{n, plural, one {# cloud} other {# clouds}}',
+    cameras: 'Cameras',
+  },
+  cameraColour: {
+    legend: {
+      error: 'Reprojection error (px, RMS)',
+      observations: 'Observations per photo',
+    },
   },
   glError:
     'The 3D view is unavailable: this browser or environment could not create a WebGL context. This often happens over Remote Desktop, or when hardware acceleration is turned off in the browser settings. The rest of the app is unaffected.',

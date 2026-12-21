@@ -58,6 +58,12 @@ triangles** draws the edges of its triangles, to see its resolution.
 - **Cameras**, **Grid** and **Legend** show or hide the camera frustums, the ground
   grid and the colour legend. The two steppers set the point size and the size of
   the camera frustums.
+- **Camera Colour** colours each camera frustum by its photo's
+  [reprojection error](help:reprojection-error) (the RMS of its tie point residuals, in
+  px) or by how many tie points it sees, from dark purple to yellow, and adds the scale
+  to the legend. A camera that stands out is the photo to look up in Evaluate ▸ Sparse
+  Model's table of photos; one with few observations is held by little. Plain draws them all in one
+  colour again. A camera with no tie points left is grey.
 - The background colour, the grid's height and the point budget are in
   **Settings ▸ Map & 3D**; the near clipping distance is there too, with **Show
   advanced settings** on.

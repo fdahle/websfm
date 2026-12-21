@@ -24,6 +24,9 @@ product or an imported raster is open in front.
 | View ▸ Camera | Views | Save where the camera stands under a name, and go back to it later. | [The 3D View](../src/guide/3d-view.md) |
 | View ▸ Camera | Save Image | Save the 3D view as a PNG image, as it is on screen. | [The 3D View](../src/guide/3d-view.md) |
 | View ▸ Scene | Cameras, Grid, Legend, Points | Move around the model, frame it with the view presets, and let it turn on its own — or record one turn as a video. | [The 3D View](../src/guide/3d-view.md) |
+| View ▸ Scene ▸ Camera Colour | Plain | One colour for every camera. |  |
+| View ▸ Scene ▸ Camera Colour | Reprojection error | The RMS of the photo's tie point residuals, in px. |  |
+| View ▸ Scene ▸ Camera Colour | Observations | How many tie points the photo sees. |  |
 | View ▸ Map | Fit View, Layers, Grid, Cameras, GCPs, Model Frame |  |  |
 | View ▸ Map | Footprints | Outline the ground each image covers from its camera pose, before any matching, for match preselection and a first look at coverage. | [Footprints from Poses](../src/guide/footprints-from-poses.md) |
 | View ▸ Map | Photos | Lay the photos themselves on the 2D map, placed by their aligned cameras or by their footprints, to check coverage and fit at a glance. | [Photos on the Map](../src/guide/map-photos.md) |
