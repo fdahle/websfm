@@ -76,7 +76,7 @@ describe('menuReason', () => {
 })
 
 describe('stepValue', () => {
-  const [points, cams] = SCENE_GROUP.commands.find((c) => c.pair).pair
+  const [points, cams] = SCENE_GROUP.commands.find((c) => c.pair?.[0].stepper).pair
 
   it('steps and clamps', () => {
     expect(stepValue(points, 3, 1)).toBe(4)

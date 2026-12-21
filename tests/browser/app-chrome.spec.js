@@ -4,7 +4,8 @@ import { test, expect } from './fixtures.js'
 // Settings ▸ General ▸ Language lists the languages by how far they are translated,
 // Settings' advanced rows show with its footer switch, the Guide's tab strip keeps to one row however many operations are open,
 // What's New leaves glossary terms unlinked, the ribbon's search runs a command and shows a greyed one's place and reason, and
-// the assistant's header lines up with the workspace's tab bar.
+// the assistant's header lines up with the workspace's tab bar, and every ribbon tab fits a
+// 1,280 px window at one height.
 
 async function createProject(page) {
   await page.addInitScript(() => localStorage.setItem('consoleOpen', 'false'))
@@ -12,6 +13,24 @@ async function createProject(page) {
   await page.getByRole('button', { name: 'Create project', exact: true }).click()
   await expect(page.locator('.loading-overlay')).toHaveCount(0)
 }
+
+// A tab wider than the window scrolls, and its scroll bar makes the ribbon taller than
+// on the other tabs: the workspace below jumps on every switch to it and back.
+test('every ribbon tab fits a 1,280 px window and is as tall as the others', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await createProject(page)
+  const heights = new Set()
+  for (const name of ['View', 'Import', 'Reconstruct', 'Tools', 'Evaluate', 'Export', 'Other']) {
+    await page.getByRole('tab', { name, exact: true }).click()
+    const { over, height } = await page.evaluate(() => {
+      const body = document.querySelector('.ribbon-body')
+      return { over: body.scrollWidth - body.clientWidth, height: document.querySelector('.ribbon').offsetHeight }
+    })
+    expect(over, `${name} is wider than the window`).toBeLessThanOrEqual(0)
+    heights.add(height)
+  }
+  expect([...heights]).toHaveLength(1)
+})
 
 test('Settings hides the bug-report button, and it stays hidden after a reload', async ({ page }) => {
   const errors = []

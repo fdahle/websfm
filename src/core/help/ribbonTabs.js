@@ -1453,8 +1453,14 @@ export const SCENE_GROUP = {
   dynamic: '3D',
   commands: [
     { id: 'view-toggle-cameras', guide: '3d-view', label: 'Cameras', icon: 'camera', activeKey: 'showCameras' },
-    { id: 'view-toggle-grid', guide: '3d-view', label: 'Grid', icon: 'grid', activeKey: 'showGrid' },
-    { id: 'view-toggle-legend', guide: '3d-view', label: 'Legend', icon: 'layers', activeKey: 'showLegend' },
+    // Stacked, so the View tab fits a 1,280 px window without a scroll bar (which would
+    // make it taller than the other tabs, and the workspace jump on switching).
+    {
+      pair: [
+        { id: 'view-toggle-grid', guide: '3d-view', label: 'Grid', icon: 'grid', activeKey: 'showGrid' },
+        { id: 'view-toggle-legend', guide: '3d-view', label: 'Legend', icon: 'layers', activeKey: 'showLegend' },
+      ],
+    },
     // `view-camera-colour:<mode>` rows colour the camera frustums (core/eval/cameraColour.js).
     {
       id: 'menu-camera-colour',
