@@ -14,6 +14,7 @@ import { useModalsStore } from '../../stores/useModalsStore.js'
 import { useImageViewSettings } from '../../composables/useImageViewSettings.js'
 import { useTabDrag } from '../../composables/useTabDrag.js'
 import { useTheme } from '../../composables/useTheme.js'
+import { afterRun, commandWaitsForRun } from '../../composables/useRunLock.js'
 import { imageResidualVectors } from '../../core/eval/imageStats.js'
 import { normalizeOrientation } from '../../core/products/orientation.js'
 import { makeCanonicalToScan, makeFrameModelResolver } from '../../core/sfm/displayFrame.js'
@@ -147,6 +148,23 @@ const scaleBarPoint = computed(() => {
   return g ? { name: g.name, marked: (g.observations ?? []).map((o) => o.imageName) } : null
 })
 const modals = useModalsStore()
+
+// What a viewer's menu, keys or marks change waits for a running step and says so
+// (useRunLock); its commands that only show or read pass. Painted masks are left out: the
+// strokes made before the run are still saved when it closes the mask editor.
+const viewerCommand = (id, value) => {
+  if (!commandWaitsForRun(id)) handleCommand(id, value)
+}
+const viewerEdits = {
+  setGcpPosition: afterRun(setGcpGroundPosition),
+  addGcpAt: afterRun(addGcpAtCoord),
+  pickGcp: afterRun(pickGcpFromReference),
+  markGcp: afterRun(assignGcpObservation),
+  addGcp: afterRun(addGcpAtObservation),
+  removeGcp: afterRun(confirmRemoveGcp),
+  removeMark: afterRun(confirmRemoveGcpObservation),
+  markFiducial: afterRun(markDisplayedFiducial),
+}
 function backToScaleBars() {
   exitGcpEdit()
   modals.scaleBarsOpen = true
@@ -346,7 +364,7 @@ watch(activeTabId, (id) => {
         :show-legend="showLegend"
         :scene-up="viewerSceneUp"
         :frame-signature="reconstructionStore.currentFrameSignature"
-        @command="handleCommand"
+        @command="viewerCommand"
         @edit-selection="onEditSelection"
         @select-tool="
           (t) => {
@@ -472,11 +490,11 @@ watch(activeTabId, (id) => {
         :load-raster="ensureRasterLoaded"
         @select="selectImage"
         @open-image="(id) => openImageTab(id)"
-        @command="handleCommand"
+        @command="viewerCommand"
         @select-gcp="selectGcp"
-        @set-gcp-position="setGcpGroundPosition"
-        @add-gcp-at="addGcpAtCoord"
-        @delete-gcp="confirmRemoveGcp"
+        @set-gcp-position="viewerEdits.setGcpPosition"
+        @add-gcp-at="viewerEdits.addGcpAt"
+        @delete-gcp="viewerEdits.removeGcp"
       />
       <template v-for="tab in tabs" :key="tab.id">
         <ViewerImage
@@ -508,11 +526,11 @@ watch(activeTabId, (id) => {
           :fiducial-marks="fiducialDisplayForImage(tab.imageId).marks"
           :fiducial-obs="fiducialDisplayForImage(tab.imageId).obs"
           :fiducial-transform="fiducialDisplayForImage(tab.imageId).transform"
-          @mark-gcp="(pt) => assignGcpObservation(tab.imageId, imageById(tab.imageId)?.name, pt)"
-          @add-gcp="(pt) => addGcpAtObservation(tab.imageId, imageById(tab.imageId)?.name, pt)"
+          @mark-gcp="(pt) => viewerEdits.markGcp(tab.imageId, imageById(tab.imageId)?.name, pt)"
+          @add-gcp="(pt) => viewerEdits.addGcp(tab.imageId, imageById(tab.imageId)?.name, pt)"
           @select-gcp="selectGcp"
-          @delete-gcp="confirmRemoveGcp"
-          @mark-fiducial="(event) => markDisplayedFiducial(tab.imageId, event)"
+          @delete-gcp="viewerEdits.removeGcp"
+          @mark-fiducial="(event) => viewerEdits.markFiducial(tab.imageId, event)"
         />
         <ViewerGcp
           v-else-if="tab.type === 'gcp'"
@@ -522,8 +540,8 @@ watch(activeTabId, (id) => {
           :report="gcpReport.find((r) => r.gcpId === tab.gcpId) ?? null"
           :active="activeTabId === tab.id"
           @jump-to-image="jumpToImage"
-          @remove-observation="confirmRemoveGcpObservation"
-          @set-mark="(m) => assignGcpObservation(m.imageId, m.imageName, { gcpId: m.gcpId, px: m.px, py: m.py })"
+          @remove-observation="viewerEdits.removeMark"
+          @set-mark="(m) => viewerEdits.markGcp(m.imageId, m.imageName, { gcpId: m.gcpId, px: m.px, py: m.py })"
         />
         <ProductViewer
           v-else-if="tab.type === 'product'"
@@ -537,7 +555,7 @@ watch(activeTabId, (id) => {
           :kind="tab.productKind"
           :product="reconstructionStore.productById(tab.productId)"
           :frame-status="reconstructionStore.productFrameStatus(reconstructionStore.productById(tab.productId))"
-          @command="handleCommand"
+          @command="viewerCommand"
         />
         <!-- Same viewer, imported raster instead of a computed product. -->
         <ProductViewer
@@ -555,10 +573,10 @@ watch(activeTabId, (id) => {
           :selected-gcp="gcps.find((g) => g.id === selectedGcpId) ?? null"
           :gcp-edit="rasterGcpEdit && activeTabId === tab.id"
           :gcps="gcps"
-          @command="handleCommand"
-          @pick-gcp="(pick) => pickGcpFromReference(tab.rasterId, pick)"
+          @command="viewerCommand"
+          @pick-gcp="(pick) => viewerEdits.pickGcp(tab.rasterId, pick)"
           @select-gcp="selectGcp"
-          @delete-gcp="confirmRemoveGcp"
+          @delete-gcp="viewerEdits.removeGcp"
           @exit-gcp-edit="rasterGcpEdit = false"
         />
       </template>

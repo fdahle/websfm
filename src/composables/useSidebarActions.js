@@ -7,8 +7,7 @@ import { useModalsStore } from '../stores/useModalsStore.js'
 import { useReconstructionStore } from '../stores/useReconstructionStore.js'
 import { useSensorsStore } from '../stores/useSensorsStore.js'
 import { vectorLayerId } from '../core/products/vectorLayers.js'
-import { t, tx } from './useI18n.js'
-import { showToast } from './useToasts.js'
+import { afterRun, waitsForRun } from './useRunLock.js'
 
 // The sidebar's context (components/layout/sidebar/sidebarContext.js), lifted out of
 // App.vue: what each row action does, plus the App-level state the sections show.
@@ -352,20 +351,10 @@ export function useSidebarActions({ tabs, viewers, state, actions }) {
     'setRasterVisible',
     'setRasterOpacity',
   ])
-  const { runLocked, runTitle } = state
-  // → true (and a word to the user) when an edit must wait for the running step.
-  context.waitsForRun = () => {
-    if (!runLocked?.value) return false
-    showToast(t('progress.waitEdit', { title: tx(runTitle.value) }), {
-      detail: t('progress.waitEditDetail'),
-      kind: 'info',
-    })
-    return true
-  }
-  context.runLocked = runLocked
+  context.waitsForRun = waitsForRun
   for (const [key, fn] of Object.entries(context)) {
     if (typeof fn !== 'function' || RUN_SAFE.has(key) || key === 'waitsForRun') continue
-    context[key] = (...args) => (context.waitsForRun() ? undefined : fn(...args))
+    context[key] = afterRun(fn)
   }
 
   return { context, zoomToVectorSet }

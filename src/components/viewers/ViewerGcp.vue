@@ -5,6 +5,7 @@ import { useImagesStore } from '../../stores/useImagesStore.js'
 import { useGcpsStore } from '../../stores/useGcpsStore.js'
 import { useReconstructionStore } from '../../stores/useReconstructionStore.js'
 import { useGcpPlaces } from '../../composables/useGcpPlaces.js'
+import { waitsForRun } from '../../composables/useRunLock.js'
 import { t } from '../../composables/useI18n.js'
 import { matches } from '../../core/help/shortcuts.js'
 import { keyLabel } from '../../utils/shortcutLabels.js'
@@ -92,9 +93,11 @@ const panels = computed(() => {
 const gcpsStore = useGcpsStore()
 const detectedPanels = computed(() => panels.value.filter((p) => p.detected != null))
 function accept(p) {
+  if (waitsForRun()) return
   gcpsStore.setObservation(props.gcp.id, p.imageId, p.name, p.px, p.py, null)
 }
 function acceptAll() {
+  if (waitsForRun()) return
   for (const p of detectedPanels.value) accept(p)
 }
 function setMark(p, px, py) {

@@ -11,6 +11,7 @@ import { useExternalStore } from '../../../stores/useExternalStore.js'
 import { useFootprintsStore } from '../../../stores/useFootprintsStore.js'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { useQualityReport } from '../../../composables/useQualityReport.js'
+import { waitsForRun } from '../../../composables/useRunLock.js'
 import { differenceHistogram, differenceRange, differenceRgba } from '../../../core/eval/demCompare.js'
 import { rdBuColor } from '../../../core/products/colormap.js'
 
@@ -81,6 +82,7 @@ const canCoregister = computed(
     Math.hypot(...result.value.coreg.shift) > 0.5,
 )
 function openCoregister() {
+  if (waitsForRun()) return
   coregisterInitial.value = {
     demId: recon.dem?.id ?? null,
     referenceId: refId.value,

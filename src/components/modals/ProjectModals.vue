@@ -148,7 +148,8 @@ const shownProgressTitle = computed(() =>
 // data-run-dock) and the window stays usable for looking and reading: the 3D view (its
 // tools close for the run), the tabs, the Quality Report and help, the log. What would
 // change the project waits and says so where it is: the ribbon (RUN_SAFE_IDS), the
-// sidebar's actions (useSidebarActions), the console's command line (DevConsole runLocked).
+// sidebar's actions, the viewers and the Quality Report (useRunLock.js), the console's command
+// line (DevConsole runLocked).
 </script>
 
 <template>

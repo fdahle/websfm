@@ -262,3 +262,124 @@ test('during a run the window stays usable for reading, edits wait, and the card
   await expect(console_.getByRole('button', { name: 'Clear' })).toBeEnabled()
   expect(errors).toEqual([])
 })
+
+// What is reached in the views and the Quality Report, outside the ribbon and the sidebar,
+// waits for a run too: undo in the 3D view, the map's and a photo's right-click menus, the
+// marks of a GCP's tab, the GCP accuracy table. The same edits work once the run is over.
+test('during a run the edits in the views and the Quality Report wait', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'one browser is enough')
+  test.setTimeout(240_000)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await openFixture(page)
+  await page.evaluate(async () => {
+    const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
+    const { useGcpsStore } = await import('/src/stores/useGcpsStore.js')
+    const { useImagesStore } = await import('/src/stores/useImagesStore.js')
+    // An edit of a cloud, to undo.
+    const recon = useReconstructionStore()
+    recon.clouds.push({
+      id: 'lock-cloud',
+      name: 'Dense',
+      kind: 'dense',
+      count: 4,
+      visible: true,
+      cameras: new Map(),
+      pos: Float32Array.from([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]),
+      col: null,
+    })
+    const mask = Uint8Array.of(1, 0, 0, 0)
+    await recon.editClouds({ mode: 'mask', sourceIds: ['lock-cloud'], settings: { mask, keepSelected: false } })
+    // A detected mark, to accept.
+    const g = useGcpsStore().gcps.find((x) => x.name === 'Bar end A')
+    const o = g.observations[0]
+    const images = useImagesStore()
+    const name = images.images.find((i) => i.id === o.imageId).name
+    useGcpsStore().setObservation(g.id, o.imageId, name, o.px, o.py, { source: 'detected', score: 0.9 })
+    const read = images.readKeypoints
+    window.__reading = false
+    window.__gate = new Promise((resolve) => (window.__release = resolve))
+    images.readKeypoints = async (img) => {
+      window.__reading = true
+      await window.__gate
+      return read(img)
+    }
+  })
+  // The clouds, and every GCP with its marks.
+  const state = () =>
+    page.evaluate(async () => {
+      const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
+      const { useGcpsStore } = await import('/src/stores/useGcpsStore.js')
+      return {
+        clouds: useReconstructionStore().clouds.map((c) => [c.id, c.count]),
+        gcps: JSON.parse(JSON.stringify(useGcpsStore().gcps)),
+      }
+    })
+  const setup = (name, ...args) =>
+    page.evaluate(
+      ([n, a]) => void document.querySelector('#app').__vue_app__._instance.setupState[n](...a),
+      [name, args],
+    )
+  const before = await state()
+  expect(before.gcps.some((g) => g.observations.some((o) => o.source === 'detected'))).toBe(true)
+  const gcpId = before.gcps.find((g) => g.name === 'Bar end A').id
+
+  const dialog = await openFromRibbon(page, 'Sparse Model', 'Sparse Reconstruction')
+  await dialog.getByRole('button', { name: 'Run Reconstruction' }).click()
+  await expect.poll(() => page.evaluate(() => window.__reading)).toBe(true)
+
+  const toast = page.locator('.toast', { hasText: 'Wait for Sparse Reconstruction to finish' })
+  // The edit said to wait, and nothing changed; its toast goes before the next one.
+  const waited = async () => {
+    await expect(toast.first()).toBeVisible()
+    expect(await state()).toEqual(before)
+    await expect(toast).toHaveCount(0, { timeout: 20_000 })
+  }
+  const content = await page.locator('.content').boundingBox()
+  const rightClick = () =>
+    page.mouse.click(content.x + content.width / 2, content.y + content.height / 3, { button: 'right' })
+  const undo = async () => {
+    await page.locator('.tabstrip .tab').first().click()
+    await page.evaluate(() => document.activeElement?.blur())
+    await page.keyboard.press('ControlOrMeta+z')
+  }
+
+  await undo()
+  await waited()
+
+  await page.locator('.tabstrip .tab').nth(1).click()
+  await expect(async () => {
+    await rightClick()
+    await page.getByText('Add GCP here').click({ timeout: 1000 })
+  }).toPass()
+  await waited()
+
+  await setup('openImageTab', before.gcps[0].observations[0].imageId)
+  await expect(async () => {
+    await rightClick()
+    await page.getByText('Add control/marker here…').click({ timeout: 1000 })
+  }).toPass()
+  await page.locator('.ctx-menu .ctx-item.add').first().click()
+  await waited()
+
+  await setup('openGcpView', gcpId)
+  await page.locator('.gcp-view .panel-accept').first().click()
+  await waited()
+
+  await setup('openQuality', 'accuracy')
+  const report = page.getByRole('dialog', { name: 'Quality Report' })
+  await expect(report).toBeVisible()
+  const used = report.locator('input[type="checkbox"]').first()
+  await expect(used).toBeDisabled()
+  await expect(used).toHaveAttribute('title', 'Wait for the run to finish')
+  await page.keyboard.press('Escape')
+  await expect(report).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.evaluate(() => window.__release())
+  await expect(page.getByRole('region', { name: 'Sparse Reconstruction' })).toHaveCount(0, { timeout: 60_000 })
+  await undo()
+  await expect.poll(async () => (await state()).clouds).not.toEqual(before.clouds)
+  await expect(toast).toHaveCount(0)
+  expect(errors).toEqual([])
+})

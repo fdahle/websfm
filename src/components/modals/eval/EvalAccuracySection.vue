@@ -25,6 +25,7 @@ import { datumMixFindings, datumMixMessage } from '../../../core/eval/datumMix.j
 import WarnBox from '../ui/WarnBox.vue'
 import { EVAL_THRESHOLDS as T } from '../../../core/eval/health.js'
 import { useLog } from '../../../composables/useLog.js'
+import { runLocked } from '../../../composables/useRunLock.js'
 import { createLatest } from '../../../utils/latestOnly.js'
 import { t, tx, uiLocale } from '../../../composables/useI18n.js'
 import { scoped } from '../../../core/i18n/msg.js'
@@ -119,7 +120,7 @@ onMounted(() => {
 // while one is in flight (`toggling`), and the guard below backs that up.
 const toggling = ref(false)
 async function onToggle(row) {
-  if (toggling.value) return
+  if (toggling.value || runLocked.value) return
   toggling.value = true
   try {
     gcpsStore.setGcpEnabled(row.id, !row.enabled)
@@ -687,8 +688,8 @@ const demColumns = [
             type="checkbox"
             class="checkbox"
             :checked="row.enabled"
-            :disabled="toggling"
-            :title="toggling ? t('evalAccuracy.refitting') : ''"
+            :disabled="toggling || runLocked"
+            :title="toggling ? t('evalAccuracy.refitting') : runLocked ? t('ribbon.reason.running') : ''"
             @click.stop="onToggle(row)"
           />
         </template>

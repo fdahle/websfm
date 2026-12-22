@@ -11,6 +11,7 @@ import { FUSION_STEPS, SPARSE_STEPS } from '../core/runSteps.js'
 import { isMsg, msg } from '../core/i18n/msg.js'
 import { render } from '../core/i18n/index.js'
 import { dialogRunTitle } from './useDialogBusy.js'
+import { runLocked, runLockTitle } from './useRunLock.js'
 
 // A progress label is a string or a message; a message is a new object on every report,
 // so two are the same label when they say the same thing.
@@ -207,6 +208,8 @@ export function usePipeline({
     cancelImpl = onCancel
     errorsAtStart = useLog().errorCount()
     progressOpen.value = true
+    runLockTitle.value = title
+    runLocked.value = true
   }
   // The session's error-line count when the run started (finishRun).
   let errorsAtStart = 0
@@ -229,6 +232,7 @@ export function usePipeline({
     // A cancelled or failed run did not complete — don't reward it with a full bar.
     if (aborted.value || !ok) {
       progressOpen.value = false
+      runLocked.value = false
       return
     }
     pendingProgress = { ...pendingProgress, fraction: 1 }
@@ -237,6 +241,7 @@ export function usePipeline({
     progressComplete.value = true
     await new Promise((resolve) => setTimeout(resolve, COMPLETE_HOLD_MS))
     progressOpen.value = false
+    runLocked.value = false
   }
 
   // Invoked by the progress modal's Cancel button.

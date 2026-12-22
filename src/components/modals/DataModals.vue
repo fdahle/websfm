@@ -15,6 +15,7 @@ import { useMatchesStore } from '../../stores/useMatchesStore.js'
 import { useExternalStore } from '../../stores/useExternalStore.js'
 import { useModalsStore } from '../../stores/useModalsStore.js'
 import { useAppContext } from '../../appContext.js'
+import { afterRun, commandWaitsForRun } from '../../composables/useRunLock.js'
 import AutoMaskModal from './images/AutoMaskModal.vue'
 import ReadTextModal from './images/ReadTextModal.vue'
 import CameraImportModal from './import/CameraImportModal.vue'
@@ -232,6 +233,7 @@ const noteItem = computed(() => {
 // Quality Report ▸ Overview: a row's next step. The report closes so the dialog or the
 // GCP view it opens is in front.
 function runHealthAction(a) {
+  if (a.gcp == null && a.command && commandWaitsForRun(a.command)) return
   qualityOpen.value = false
   if (a.gcp != null) openGcpView(a.gcp)
   else if (a.command) handleCommand(a.command)
@@ -627,7 +629,7 @@ const infoImage = computed(() => (infoImageId.value ? imagesStore.imageById(info
       :aligned-uuids="alignedUuids"
       :used-keys-of="usedKeysOf"
       :node-positions="matchNodePositions"
-      @set-pair-enabled="setPairEnabled"
+      @set-pair-enabled="afterRun(setPairEnabled)"
       @close="matchListOpen = false"
     />
   </Teleport>

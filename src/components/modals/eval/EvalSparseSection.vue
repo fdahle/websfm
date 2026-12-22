@@ -6,6 +6,7 @@ import ImageNameList from './ImageNameList.vue'
 import { useReconstructionStore } from '../../../stores/useReconstructionStore.js'
 import { useImagesStore } from '../../../stores/useImagesStore.js'
 import { useQualityReport } from '../../../composables/useQualityReport.js'
+import { waitsForRun } from '../../../composables/useRunLock.js'
 import { unregisteredReasonKind, leftOutPhotos, secondaryModelOf } from '../../../core/eval/imageStats.js'
 import { EVAL_THRESHOLDS, classify, thresholdHintMsg } from '../../../core/eval/health.js'
 import { useModalsStore } from '../../../stores/useModalsStore.js'
@@ -62,6 +63,7 @@ const stillOut = computed(() => {
 })
 // Try again…: Sparse Reconstruction, Add to the model with looser registration gates.
 function retryAdd() {
+  if (waitsForRun()) return
   const m = useModalsStore()
   m.reconstructPrefill = { addToModel: true, ...EXTEND_DEFAULTS.retryGates }
   m.qualityOpen = false

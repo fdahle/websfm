@@ -54,6 +54,7 @@ import { bindConsole } from './composables/useCommands.js'
 import { usePipelineHost } from './composables/usePipelineHost.js'
 import { installScriptApi } from './composables/useOperations.js'
 import { useSidebarActions } from './composables/useSidebarActions.js'
+import { afterRun, waitsForRun } from './composables/useRunLock.js'
 import { useBeforeUnload } from './composables/useBeforeUnload.js'
 import { useRunAttention } from './composables/useRunAttention.js'
 import { useProjectPreview } from './composables/useProjectPreview.js'
@@ -591,6 +592,7 @@ onMounted(async () => {
       // Point edits in the 3D view (reconstruction/cloudEdits.js); a photo's tab has its
       // own undo, the mask editor's.
       e.preventDefault()
+      if (waitsForRun()) return
       if (matches(e, 'view3d.redo')) reconstructionStore.redoCloudEdit()
       else reconstructionStore.undoCloudEdit()
     } else if (
@@ -1255,8 +1257,6 @@ const { context: sidebarContext, zoomToVectorSet } = useSidebarActions({
     alignedUuids,
     hasSparse,
     openTabIds,
-    runLocked: progressOpen,
-    runTitle: progressTitle,
   },
   actions: {
     addImagesRouted,
@@ -1294,7 +1294,7 @@ provideSidebar(sidebarContext)
   <div class="app">
     <UnsavedChangesCard
       :move-to-folder="() => moveCurrentProjectToFolder()"
-      :open-project-settings="() => (projectSettingsOpen = true)"
+      :open-project-settings="afterRun(() => (projectSettingsOpen = true))"
     />
     <MobileWarning />
     <BrowserWarning />
