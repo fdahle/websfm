@@ -37,7 +37,7 @@ export default {
     desc: 'Arbeits-CRS für Karten, GCPs, Footprints und Kamerapositionen. Eine Änderung projiziert die räumlichen Daten des Projekts um.',
   },
   history:
-    'GCPs, Maßstäbe, Sensoren, Kamerapositionen, Messungen, Vektorebenen und Workflows, wie sie waren, bevor Sie sie geändert haben.',
+    'Etwas versehentlich gelöscht oder geändert? WebSfM sichert GCPs, Maßstäbe, Sensoren, Kamerapositionen, Messungen, Vektorebenen und Workflows, bevor Sie sie ändern.',
   storage: {
     title: 'Projektspeicher',
     desc: 'Nur die Dateien dieses Projekts.',
@@ -56,7 +56,7 @@ export default {
       keypointColours: 'Keypoint-Farben',
       masks: 'Masken',
       data: 'GCPs, Kamerapositionen & andere Änderungen',
-      internal: 'Protokoll, Änderungsverlauf & Dialogeinstellungen',
+      internal: 'Protokoll, automatische Sicherungen & Dialogeinstellungen',
     },
     recomputable: 'Neu berechenbare Daten',
     recomputableDesc: 'Bildumwandlungen, Tiefenkarten, DEMs und Orthofotos.',

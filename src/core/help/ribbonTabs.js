@@ -1259,7 +1259,7 @@ export const TABS = [
           {
             id: 'open-project-settings',
             guide: 'projects-storage',
-            tip: "This project's name, coordinate system, where it is saved, its edit history and its files",
+            tip: "This project's name, coordinate system, where it is saved, its automatic backups and its files",
             label: 'Project\nSettings',
             icon: 'settings',
             needs: ['project'],

@@ -1,26 +1,28 @@
-// Projekteinstellungen ▸ Änderungsverlauf (en/history.js ist die Referenz).
+// Projekteinstellungen ▸ Automatische Sicherungen (en/history.js ist die Referenz).
 export default {
-  title: 'Änderungsverlauf',
+  title: 'Automatische Sicherungen',
   intro:
-    'Was Sie von Hand bearbeiten, wird so aufbewahrt, wie es vor jeder Runde von Änderungen war. So können Sie dahin zurück, etwa nachdem Sie GCPs gelöscht oder Messungen geleert haben.',
-  open: 'Änderungsverlauf öffnen…',
-  loading: 'Der Verlauf wird gelesen…',
-  none: 'Noch nichts, wohin Sie zurückkönnen. Eine Version wird aufbewahrt, wenn Sie GCPs, Maßstäbe, Sensoren, Kamerapositionen, Messungen, Vektorebenen oder Workflows ändern, ab der zweiten Runde von Änderungen.',
+    'Etwas versehentlich gelöscht oder geändert? WebSfM sichert, was Sie von Hand eingeben, bevor Sie es ändern, und Sie können es hier wiederherstellen. Eine Liste wiederherzustellen, etwa die GCPs, lässt alles andere, wie es ist.',
+  notAll:
+    'Fotos, Modelle und Produkte sind nicht in diesen Sicherungen. Projekt exportieren speichert das ganze Projekt.',
+  open: 'Sicherung wiederherstellen…',
+  loading: 'Die Sicherungen werden gelesen…',
+  none: 'Noch keine Sicherungen. WebSfM legt von selbst eine an, wenn Sie früher eingegebene GCPs, Maßstäbe, Sensoren, Kamerapositionen, Messungen, Vektorebenen oder Workflows ändern.',
   now: 'Jetzt',
   nothingNow: 'keine',
-  since: 'seitdem {list}',
-  same: 'wie jetzt',
+  effect: 'Wiederherstellen {list}',
+  same: 'Wie jetzt',
   change: {
-    added: '{n, number} hinzugefügt',
-    changed: '{n, number} geändert',
-    removed: '{n, number} entfernt',
+    removed: 'holt {n, number} zurück',
+    added: 'entfernt {n, number} seitdem hinzugefügte',
+    changed: 'macht Änderungen an {n, number} rückgängig',
   },
-  restore: 'Dahin zurück',
-  sameReason: 'Diese Version ist dieselbe wie jetzt',
+  restore: 'Wiederherstellen',
+  sameReason: 'Diese Sicherung ist dieselbe wie Ihr jetziger Stand',
   unreadable: 'ließ sich nicht lesen',
   close: 'Schließen',
   busy: 'Warten, bis der Lauf fertig ist',
-  working: 'Version wird zurückgeholt…',
+  working: 'Die Sicherung wird wiederhergestellt…',
   noProject: 'Zuerst ein Projekt öffnen',
   doc: {
     gcps: 'GCPs',
@@ -41,9 +43,9 @@ export default {
     workflows: '{n, plural, one {# Workflow} other {# Workflows}}',
   },
   confirm: {
-    title: 'Zu dieser Version zurück?',
+    title: 'Diese Sicherung wiederherstellen?',
     message:
-      '{doc}: zurück zur Version vom {when}. Sonst ändert sich nichts im Projekt. Die jetzige Version bleibt in dieser Liste, sodass Sie zu ihr zurückkehren können.',
-    restore: 'Zurück',
+      'Stand vom {when}: {then}. {now, select, none {} other {Ersetzt wird, was Sie jetzt haben: {now}. }}Das Projekt wird neu geladen; sonst ändert sich nichts darin. Ihr jetziger Stand wird vorher gesichert, sodass Sie zurückwechseln können.',
+    restore: 'Wiederherstellen',
   },
 }

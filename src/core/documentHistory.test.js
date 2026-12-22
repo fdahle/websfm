@@ -91,12 +91,12 @@ describe('changesSince', () => {
     }
     const c = changesSince('gcps.json', v, now)
     expect(c).toEqual({ added: 2, removed: 1, changed: 1 })
-    expect(say(c)).toBe('2 added, 1 changed, and 1 removed since')
+    expect(say(c)).toBe('Restoring brings back 1, removes 2 added since, and undoes changes to 1')
   })
 
   it('takes a document that is gone as everything removed, and an equal one as the same', () => {
     expect(changesSince('gcps.json', v, null)).toEqual({ added: 0, removed: 3, changed: 0 })
-    expect(say(changesSince('gcps.json', v, structuredClone(v)))).toBe('the same as now')
+    expect(say(changesSince('gcps.json', v, structuredClone(v)))).toBe('Same as now')
   })
 
   it('knows camera positions by their photo', () => {

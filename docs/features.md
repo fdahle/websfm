@@ -173,7 +173,7 @@ product or an imported raster is open in front.
 
 | Where | Command | What it does | Guide |
 | --- | --- | --- | --- |
-| Other ▸ Project | Project Settings | This project's name, coordinate system, where it is saved, its edit history and its files. | [Projects & Storage](../src/guide/projects-storage.md) |
+| Other ▸ Project | Project Settings | This project's name, coordinate system, where it is saved, its automatic backups and its files. | [Projects & Storage](../src/guide/projects-storage.md) |
 | Other ▸ Project | Export Project | Save the whole project as one .websfm file, to back it up or move it. | [Projects & Storage](../src/guide/projects-storage.md) |
 | Other ▸ Panels | Console | The log of every run, and a command line. | [Command Console](../src/guide/command-console.md) |
 | Other ▸ Panels | Assistant | Ask about your project, a run or a setting, in a chat (with your own API key). | [Assistant](../src/guide/assistant.md) |

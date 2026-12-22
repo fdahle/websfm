@@ -73,14 +73,19 @@ changes nothing by itself:
 Files changed in the last few minutes are left alone. Run it when a project fails to open a
 result, or when it takes more room than it should.
 
-## Go back to an earlier version of your edits
-**Other ▸ Project Settings ▸ Edit History** keeps the GCPs, scale bars, sensors, camera
-positions, measurements, vector layers and workflows as they were before each round of
-edits (a few minutes apart) and before they were cleared, the last 20 of each. Each version
-says what was added, changed or removed since. **Go back to this** puts it back and reads
-the project again; only that list changes, and the version it replaces is kept too, so you
-can return to it. The history stays in this browser or folder: a project file and a
-duplicate carry only the current state.
+## Restore something you deleted or changed
+Deleted a GCP by mistake, or cleared the measurements? WebSfM makes a backup by itself of
+what you enter by hand before you change it: GCPs, scale bars, sensors, camera positions,
+measurements, vector layers and workflows. **Other ▸ Project Settings ▸ Restore a backup…**
+lists them by kind, and each says what restoring it does, such as *brings back 3*.
+
+**Restore** replaces that one list and loads the project again; everything else stays as it
+is. What you had is backed up first, so you can switch back. A backup is made when you start
+editing again after a few minutes and before a list is cleared, and the last 20 of each are
+kept.
+
+Photos, models and products are not in these backups, and the backups stay in this browser
+or folder. To back up the whole project, use **Other ▸ Export Project**.
 
 ## Other tabs
 A project can be open in one tab at a time. The project list of another tab marks it

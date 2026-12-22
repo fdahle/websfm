@@ -37,7 +37,7 @@ export default {
     desc: 'Working CRS for maps, GCPs, footprints and camera positions. Changing it reprojects the spatial data the project has.',
   },
   history:
-    'GCPs, scale bars, sensors, camera positions, measurements, vector layers and workflows, as they were before you changed them.',
+    'Deleted or changed something by mistake? WebSfM backs up GCPs, scale bars, sensors, camera positions, measurements, vector layers and workflows before you change them.',
   storage: {
     title: 'Project storage',
     desc: 'Files of this project only.',
@@ -56,7 +56,7 @@ export default {
       keypointColours: 'Keypoint colours',
       masks: 'Masks',
       data: 'GCPs, camera positions & other edits',
-      internal: 'Log, edit history & dialog settings',
+      internal: 'Log, automatic backups & dialog settings',
     },
     recomputable: 'Recomputable data',
     recomputableDesc: 'Image transcodes, depth maps, DEMs and orthophotos.',

@@ -498,7 +498,7 @@ export default {
     },
     'open-project-settings': {
       label: 'Projekt-\neinstellungen',
-      tip: 'Name, Koordinatensystem, Speicherort, Änderungsverlauf und Dateien dieses Projekts',
+      tip: 'Name, Koordinatensystem, Speicherort, automatische Sicherungen und Dateien dieses Projekts',
     },
     'save-project-file': {
       label: 'Projekt\nexportieren',

@@ -15,7 +15,7 @@ export const useModalsStore = defineStore('modals', () => {
   const projectSettingsOpen = ref(false)
   const aboutOpen = ref(false)
   const systemInfoOpen = ref(false)
-  // Project settings ▸ Edit history (components/modals/project/ProjectHistoryModal.vue).
+  // Project settings ▸ Automatic backups (components/modals/project/ProjectHistoryModal.vue).
   const projectHistoryOpen = ref(false)
   const reportProblemOpen = ref(false) // the bug button, Other ▸ App ▸ Report a problem
   const shortcutsOpen = ref(false) // Help ▸ Shortcuts, or ?

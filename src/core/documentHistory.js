@@ -2,7 +2,7 @@
 // before a save writes over a document, the version on disk is copied to
 // internal/history/<stem>.<time>.json when the newest copy there is older than
 // HISTORY_TUNING.minGapMinutes, and the copies past HISTORY_TUNING.versionsKept go,
-// oldest first (utils/opfs/documents.js). Project settings ▸ Edit history lists them and
+// oldest first (utils/opfs/documents.js). Project settings ▸ Automatic backups lists them and
 // puts one back (composables/useDocumentHistory.js). `<time>` is when that version was
 // saved, in ms since 1970.
 import { HISTORY_TUNING } from './tuning.js'
@@ -86,11 +86,11 @@ export function changesSince(doc, version, now) {
   return { added, removed: before.size, changed }
 }
 
-/** Those changes in a few words (a message): "2 added and 1 changed since". */
+/** What restoring the version would do about them (a message): "Restoring brings back 3 …". */
 export function changesText(changes) {
   if (!changes) return null
-  const parts = ['added', 'changed', 'removed'].filter((k) => changes[k] > 0)
+  const parts = ['removed', 'added', 'changed'].filter((k) => changes[k] > 0)
   return parts.length
-    ? msg('history.since', { list: parts.map((k) => msg(`history.change.${k}`, { n: changes[k] })) })
+    ? msg('history.effect', { list: parts.map((k) => msg(`history.change.${k}`, { n: changes[k] })) })
     : msg('history.same')
 }

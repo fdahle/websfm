@@ -319,7 +319,7 @@ const shownProgressTitle = computed(() =>
       :title="pendingConfirm.title"
       :message="pendingConfirm.message"
       :confirm-label="pendingConfirm.confirmLabel || 'Remove'"
-      :cancel-label="pendingConfirm.cancelLabel || 'Cancel'"
+      :cancel-label="pendingConfirm.cancelLabel || ''"
       :dont-ask="!!pendingConfirm.onDontAsk"
       :danger="pendingConfirm.danger ?? true"
       :alt-label="pendingConfirm.altLabel || ''"

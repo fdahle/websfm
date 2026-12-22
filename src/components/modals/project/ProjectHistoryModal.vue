@@ -1,7 +1,7 @@
 <script setup>
-// Project settings ▸ Edit history: the versions of the project's small documents (GCPs,
+// Project settings ▸ Automatic backups: the versions of the project's small documents (GCPs,
 // scale bars, sensors …) kept as they were saved, a tab for each kind that has some, with
-// what has changed since each, and going back to one (composables/useDocumentHistory.js,
+// what restoring each would do, and restoring one (composables/useDocumentHistory.js,
 // core/documentHistory.js).
 import { computed, onMounted, ref } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'
@@ -62,8 +62,14 @@ async function load() {
 async function restore(g, version) {
   const ok = await confirmDialog({
     title: t('history.confirm.title'),
-    message: t('history.confirm.message', { doc: docName(g.doc), when: full(version.time) }),
+    message: t('history.confirm.message', {
+      now: g.now ? tx(g.now) : 'none',
+      then: tx(version.summary),
+      when: full(version.time),
+    }),
     confirmLabel: t('history.confirm.restore'),
+    // What it replaces is backed up first.
+    danger: false,
   })
   if (!ok) return
   working.value = true
@@ -121,6 +127,7 @@ onMounted(load)
           </button>
         </li>
       </ul>
+      <p class="ph-note">{{ t('history.notAll') }}</p>
     </template>
     <template #footer>
       <button class="btn" @click="emit('close')">{{ t('history.close') }}</button>
@@ -133,6 +140,12 @@ onMounted(load)
   margin: 0 0 10px;
   color: var(--text-dim);
   font-size: 12px;
+  line-height: 1.45;
+}
+.ph-note {
+  margin: 10px 0 0;
+  color: var(--text-dim);
+  font-size: 11px;
   line-height: 1.45;
 }
 .ph-dim {

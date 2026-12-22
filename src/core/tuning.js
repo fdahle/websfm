@@ -1859,16 +1859,16 @@ export const RESIDENT_TUNING = {
   matchReadWindowMiB: 32,
 }
 
-// Earlier versions of a project's small documents (GCPs, scale bars, sensors, camera
-// positions, measurements, vector layers, workflows), kept beside the project and put
-// back by Project Settings ▸ Edit History (core/documentHistory.js, utils/opfs/documents.js).
+// Automatic backups of what is entered by hand (GCPs, scale bars, sensors, camera
+// positions, measurements, vector layers, workflows), kept beside the project and restored
+// in Project Settings ▸ Restore a backup… (core/documentHistory.js, utils/opfs/documents.js).
 export const HISTORY_TUNING = {
-  // How many earlier versions of each document are kept; the oldest goes first. Each
-  // is a copy of a small file.
+  // How many backups of each kind are kept; the oldest goes first. Each is a copy of a
+  // small file.
   versionsKept: 20,
-  // A version is kept when the newest one kept is at least this old (min), so a burst of
-  // edits keeps the state from before it rather than every step. Lower keeps more
-  // steps, over a shorter span.
+  // A backup is made when the newest one is at least this old (min), so a burst of edits
+  // keeps the state from before it rather than every step. Lower keeps more steps, over a
+  // shorter span.
   minGapMinutes: 5,
 }
 

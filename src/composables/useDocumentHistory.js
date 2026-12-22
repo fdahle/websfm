@@ -1,4 +1,4 @@
-// Project settings ▸ Edit history: the versions of the project's small documents kept in
+// Project settings ▸ Automatic backups: the versions of the project's small documents kept in
 // its history (core/documentHistory.js, utils/opfs/documents.js), and putting one back.
 // The dialog (ProjectHistoryModal.vue) shows both.
 import * as opfs from '../utils/opfs.js'
@@ -44,8 +44,8 @@ export async function restoreVersion(projectId, version, { reopen, holdSaves, en
   try {
     await opfs.restoreDocumentVersion(projectId, version.name)
     log(
-      `Earlier version of ${version.doc} put back, as saved ${new Date(version.time).toISOString()}; ` +
-        'the version it replaced is kept among the earlier versions',
+      `Backup of ${version.doc} restored, as saved ${new Date(version.time).toISOString()}; ` +
+        'what it replaced is kept among the automatic backups',
       'success',
       'Project',
     )
