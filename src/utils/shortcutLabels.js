@@ -2,8 +2,10 @@
 // Components write a tooltip as `Undo (${keyLabel('mask.undo')})`.
 import { setMacKeys, shortcutLabel } from '../core/help/shortcuts.js'
 
+// Chrome and Edge name the platform 'macOS' (userAgentData), Safari and Firefox 'MacIntel'
+// (platform), so the case must not matter.
 const nav = globalThis.navigator
-export const IS_MAC = /Mac|iPhone|iPad/.test(nav?.userAgentData?.platform || nav?.platform || nav?.userAgent || '')
+export const IS_MAC = /mac|iphone|ipad/i.test(nav?.userAgentData?.platform || nav?.platform || nav?.userAgent || '')
 
 setMacKeys(IS_MAC)
 
