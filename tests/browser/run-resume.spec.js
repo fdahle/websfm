@@ -498,6 +498,8 @@ test('detect and match features on a selection touch only those images', async (
   for (const im of afterDetect.images.slice(1)) expect(im.rev).toBe(before.images.find((b) => b.id === im.id).rev)
   // Its pairs went with its old keypoints; the others stay.
   expect(afterDetect.pairs.filter((p) => p.includes(one.uuid))).toEqual([])
+  // The keypoints are in before the step has ended, and a second run would be refused.
+  await expect(page.locator('#progress-title')).toHaveCount(0, { timeout: 60_000 })
 
   await page.evaluate(async (id) => {
     const { useModalsStore } = await import('/src/stores/useModalsStore.js')

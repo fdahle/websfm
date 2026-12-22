@@ -176,6 +176,8 @@ test('Classify points labels a cloud and Build DEM ▸ Ground only makes a DTM u
   expect(counts.building).toBe(25 * 25)
   expect(counts.above).toBe(0)
   expect(counts.ground).toBe(81 * 81 - 25 * 25)
+  // The cloud shows before the step has ended, and a second run would be refused.
+  await expect(page.locator('#progress-title')).toHaveCount(0)
 
   await page.evaluate(async () => {
     const { useModalsStore } = await import('/src/stores/useModalsStore.js')
@@ -201,6 +203,7 @@ test('Classify points labels a cloud and Build DEM ▸ Ground only makes a DTM u
       }),
     )
     .toEqual({ points: 'ground', interior: 0, holes: true, roofGone: true })
+  await expect(page.locator('#progress-title')).toHaveCount(0)
 
   // Points ▸ Classes… ▸ Building alone: a DEM of the roof only.
   await page.evaluate(async () => {

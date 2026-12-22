@@ -141,9 +141,9 @@ test('rectangle and lasso selection edit a dense cloud non-destructively', async
   list = await clouds()
   expect(list).toHaveLength(2) // refined in place, no third copy
 
-  // The edit ran behind the progress dialog; while any dialog is up the viewer
-  // leaves keys to it (utils/keyRouting.js), so Escape waits for it to close.
-  await expect(page.locator('[role="dialog"][aria-modal="true"]')).toHaveCount(0)
+  // The new count shows before the edit has recorded its step, and an undo waits for the
+  // running step (useRunLock.js): so wait for its progress card to go.
+  await expect(page.locator('#progress-title')).toHaveCount(0)
 
   // Undo the Keep only (Ctrl+Z in the 3D view), then redo it from the toolbox.
   const count = async () => (await clouds()).find((c) => c.id === editedId)?.count

@@ -222,6 +222,9 @@ export function usePipeline({
   async function closeProgress(ok = true) {
     cancelScheduledFlush()
     resetRun()
+    // The step is done and its result kept: an edit made while the full bar is still up
+    // (an undo right after a filter) need not wait for the card to go.
+    runLocked.value = false
     lastRun.value = {
       title: progressTitle.value,
       ok,
@@ -232,7 +235,6 @@ export function usePipeline({
     // A cancelled or failed run did not complete — don't reward it with a full bar.
     if (aborted.value || !ok) {
       progressOpen.value = false
-      runLocked.value = false
       return
     }
     pendingProgress = { ...pendingProgress, fraction: 1 }
@@ -241,7 +243,6 @@ export function usePipeline({
     progressComplete.value = true
     await new Promise((resolve) => setTimeout(resolve, COMPLETE_HOLD_MS))
     progressOpen.value = false
-    runLocked.value = false
   }
 
   // Invoked by the progress modal's Cancel button.

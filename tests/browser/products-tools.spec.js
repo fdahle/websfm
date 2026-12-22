@@ -219,7 +219,9 @@ test('contours of a georeferenced DEM go on the map as a line layer', async ({ p
   expect(layer.onMap).toBe(true)
   expect(downloaded).toBe(false)
 
-  // The row in Products: a map checkbox, and a GeoJSON download of the lines.
+  // The row in Products: a map checkbox, and a GeoJSON download of the lines. The toast
+  // shows before the step has ended, and the row's actions wait for it (useRunLock.js).
+  await expect(page.locator('#progress-title')).toHaveCount(0)
   await page.locator('.section-hd', { hasText: 'Products' }).click()
   await expect(page.getByRole('checkbox', { name: "Add Contours 5 m to the map's layers" })).toBeChecked()
   await page.locator('.item-name', { hasText: 'Contours 5 m' }).click({ button: 'right' })

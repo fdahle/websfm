@@ -3,6 +3,7 @@ import { render } from '../core/i18n/index.js'
 import { ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { usePipeline } from './usePipeline.js'
+import { runLocked } from './useRunLock.js'
 
 const stub = () => vi.fn(async () => {})
 
@@ -186,4 +187,35 @@ it('a Cancel that ended no job is forgotten when its run ends', async () => {
   await run
   expect(reset).toHaveBeenCalled()
   reset.mockRestore()
+})
+
+it('edits wait while a step runs, and not for its full bar to go', async () => {
+  setActivePinia(createPinia())
+  vi.useFakeTimers()
+  let finish
+  const p = usePipeline({
+    images: ref([]),
+    detectAll: stub(),
+    matchAll: stub(),
+    reconstruct: stub(),
+    computeDepthMaps: stub(),
+    densify: stub(),
+    generateDem: vi.fn(() => new Promise((resolve) => (finish = resolve))),
+    generateOrtho: stub(),
+    generateMesh: stub(),
+    editClouds: stub(),
+    textureMesh: stub(),
+  })
+  const run = p.runGenerateDem({})
+  await vi.advanceTimersByTimeAsync(1)
+  expect(runLocked.value).toBe(true)
+  finish()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(p.progressComplete.value).toBe(true)
+  expect(p.progressOpen.value).toBe(true)
+  expect(runLocked.value).toBe(false)
+  await vi.runAllTimersAsync()
+  await run
+  expect(p.progressOpen.value).toBe(false)
+  vi.useRealTimers()
 })

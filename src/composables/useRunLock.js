@@ -9,7 +9,8 @@ import { showToast } from './useToasts.js'
 // and the console's command line grey out instead.) A new way to change the project
 // outside a dialog needs the same check.
 
-// A run holds the progress card, and its title. Written by usePipeline alone.
+// A step is running, and its title. Written by usePipeline alone; off as soon as the step
+// is done, a moment before its card goes.
 export const runLocked = ref(false)
 export const runLockTitle = ref('')
 
