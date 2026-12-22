@@ -91,7 +91,7 @@ export const useProjectsStore = defineStore('projects', () => {
     switching.value = false
   }
   // Saves held until the next endSwitch, while a document put back on disk is read again
-  // (Other ▸ Earlier Versions): a saver firing meanwhile would write over it.
+  // (Project Settings ▸ Edit History): a saver firing meanwhile would write over it.
   const holdSaves = () => {
     if (currentProjectId.value) switching.value = true
   }

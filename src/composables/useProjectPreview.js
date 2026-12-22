@@ -16,7 +16,7 @@ const AFTER_RUN_MS = 1500
 let currentViewer = null
 
 // The 3D view as a PNG, as it is on screen ({ blob, width, height }), or null when it
-// is empty or not in front: for the Quality Report's summary image.
+// is empty or not in front: for the summary image (useSummaryImage.js).
 export async function viewSnapshot() {
   const viewer = currentViewer?.value
   if (!viewer?.hasContent?.()) return null

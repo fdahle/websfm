@@ -1,9 +1,6 @@
-// The summary image of a project (Quality Report ▸ Save summary image; core/eval/shareCard.js).
+// The summary image of a project (View ▸ Present ▸ Summary Image; core/eval/shareCard.js).
 export default {
   untitled: 'Project',
-  saving: 'Saving the image…',
-  save: 'Save summary image',
-  saveTitle: 'Save a picture of the 3D view with the project’s main figures, to show or share',
   photos: 'Photos aligned',
   photosValue: '{k, number} of {n, number}',
   tiePoints: 'Tie points',

@@ -30,6 +30,7 @@ product or an imported raster is open in front.
 | View ▸ Present | Turntable | Move around the model, frame it with the view presets, and let it turn on its own — or record one turn as a video. | [The 3D View](../src/guide/3d-view.md) |
 | View ▸ Present | Replay | Build the sparse model again before your eyes, photo by photo, in the order it was made. | [The 3D View](../src/guide/3d-view.md) |
 | View ▸ Present | Save Image | Save the 3D view as a PNG image, as it is on screen. | [The 3D View](../src/guide/3d-view.md) |
+| View ▸ Present | Summary Image | Save the 3D view as a PNG image with the project’s name and main figures beside it, ready to show. | [The 3D View](../src/guide/3d-view.md) |
 | View ▸ Scene | Cameras, Grid, Legend, Points | Move around the model, frame it with the view presets, and let it turn on its own — or record one turn as a video. | [The 3D View](../src/guide/3d-view.md) |
 | View ▸ Scene ▸ Camera Colour | Plain | One colour for every camera. |  |
 | View ▸ Scene ▸ Camera Colour | Reprojection error | The RMS of the photo's tie point residuals, in px. |  |
@@ -66,7 +67,7 @@ product or an imported raster is open in front.
 | Where | Command | What it does | Guide |
 | --- | --- | --- | --- |
 | Reconstruct ▸ Workflow | Workflow Builder | Run several stages in one go, with quality checks between them. | [Workflow Builder](../src/guide/workflow-builder.md) |
-| Reconstruct ▸ Workflow | Rebuild Outdated | Rebuild the products a changed model outdated, in order, with their last settings. | [Workflow Builder](../src/guide/workflow-builder.md) |
+| Reconstruct ▸ Workflow | Rebuild Outdated | Rebuild the products a changed model outdated, in order, with their last settings. | [Rebuild Outdated](../src/guide/rebuild-outdated.md) |
 | Reconstruct ▸ Workflow | Field Check | Check on site that the photos align and cover the area: a quick alignment at low resolution, then the coverage map. | [Field Check](../src/guide/field-check.md) |
 | Reconstruct ▸ Features | Detect Features | Find keypoints in every photo, with SIFT or a learned detector. | [Detect Features](../src/guide/detect-features.md) |
 | Reconstruct ▸ Features | Match Features | Match keypoints between image pairs and verify each pair geometrically. | [Match Features](../src/guide/match-features.md) |
@@ -172,10 +173,8 @@ product or an imported raster is open in front.
 
 | Where | Command | What it does | Guide |
 | --- | --- | --- | --- |
-| Other ▸ Project | Project Settings | This project's name, coordinate system and other settings. | [Projects & Storage](../src/guide/projects-storage.md) |
+| Other ▸ Project | Project Settings | This project's name, coordinate system, where it is saved, its edit history and its files. | [Projects & Storage](../src/guide/projects-storage.md) |
 | Other ▸ Project | Export Project | Save the whole project as one .websfm file, to back it up or move it. | [Projects & Storage](../src/guide/projects-storage.md) |
-| Other ▸ Project | Check and Repair… | Check this project's files for missing parts and left-over files, and repair what can be. | [Projects & Storage](../src/guide/projects-storage.md) |
-| Other ▸ Project | Earlier Versions… | Put back an earlier version of the GCPs, scale bars, sensors, camera positions, measurements, vector layers or workflows. | [Projects & Storage](../src/guide/projects-storage.md) |
 | Other ▸ Panels | Console | The log of every run, and a command line. | [Command Console](../src/guide/command-console.md) |
 | Other ▸ Panels | Assistant | Ask about your project, a run or a setting, in a chat (with your own API key). | [Assistant](../src/guide/assistant.md) |
 | Other ▸ App | Glossary | The methods and terms, explained. |  |

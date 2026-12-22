@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ORPHAN_MIN_AGE_MS, checkProject, depthIndexWithout } from './projectCheck.js'
+import { ORPHAN_MIN_AGE_MS, checkProject, checkRows, depthIndexWithout } from './projectCheck.js'
 import { renderAll } from './i18n/index.js'
 
 const A = '11111111-1111-4111-8111-111111111111'
@@ -63,8 +63,8 @@ describe('checkProject', () => {
     const r = checkProject(p)
     expect(kinds(r)).toEqual(['missingPart', 'missingPart'])
     const text = renderAll(r.findings.map((x) => x.message))
-    expect(text[0]).toMatch(/^matches\/matches\.json: a saved part is missing or cut short.*Run Match Features again/)
-    expect(text[1]).toMatch(/^“Ortho 1”: a saved part is missing.*Build the DEM or orthophoto again/)
+    expect(text[0]).toMatch(/^The matches: a file is missing or cut short.*Run Match Features again/)
+    expect(text[1]).toMatch(/^“Ortho 1”: a file is missing.*Build the DEM or orthophoto again/)
     expect(r.findings.every((x) => x.fix === null && x.level === 'error')).toBe(true)
   })
 
@@ -137,7 +137,7 @@ describe('checkProject', () => {
     expect(r.findings[0]).toMatchObject({ level: 'error', fix: null })
     expect(r.findings[0].paths).toEqual(['project.json', 'depthmaps/index.json', 'reconstruction/reconstruction.json'])
     expect(renderAll([r.findings[0].message])[0]).toMatch(
-      /^3 documents, project\.json among them, are there but could not be read/,
+      /^3 files, project\.json among them, are there but could not be read/,
     )
     // Read again, the same folder offers the left-over keypoints of the photo gone.
     expect(kinds(checkProject(p))).toEqual(['orphanPhotoFiles'])
@@ -153,5 +153,30 @@ describe('checkProject', () => {
   it('leaves the index without the maps a repair drops', () => {
     const index = { version: 1, mapsKey: 'k', maps: [{ uuid: A }, { uuid: B }] }
     expect(depthIndexWithout(index, [A])).toEqual({ version: 1, mapsKey: 'k', maps: [{ uuid: B }] })
+  })
+})
+
+describe('checkRows', () => {
+  it('puts every kind of left-over file in one row with one button, after what is missing', () => {
+    const p = project()
+    p.files = p.files.filter((f) => f.path !== `images/${B}` && f.path !== `depthmaps/${A}.nrm.bin`)
+    p.files.push(
+      { path: `keypoints/${GONE}.bin`, bytes: 30, modified: OLD },
+      { path: 'products/gone.json.g0.data.bin', bytes: 50, modified: OLD },
+      { path: `depthmaps/${B}.depth.bin`, bytes: 40, modified: OLD },
+    )
+    const rows = checkRows(checkProject(p))
+    expect(rows.map((r) => [r.id, r.action])).toEqual([
+      ['missingPhotos', null],
+      ['depthIncomplete', 'takeOut'],
+      ['unused', 'remove'],
+    ])
+    expect(rows[2].bytes).toBe(120)
+    expect(rows[2].findings.flatMap((f) => f.paths)).toHaveLength(3)
+    expect(renderAll([rows[2].message])[0]).toMatch(/^3 files are not used any more/)
+  })
+
+  it('has no rows for a healthy project', () => {
+    expect(checkRows(checkProject(project()))).toEqual([])
   })
 })

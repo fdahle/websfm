@@ -60,24 +60,27 @@ anyway** starts it in the browser, **Cancel** leaves it. The estimate leans high
 Chrome reports only part of the disk as free, so the question comes only when space is
 really short.
 
-## Check and repair
-**Other ▸ Check and Repair…** compares the files in the project's storage with what the
-project says it holds. It lists parts that are missing or cut short, with the step that
-makes them again, and files left behind that nothing uses: those of removed photos,
-replaced results or a run that did not finish. **Repair** removes the left-over files and
-leaves incomplete depth maps out, so Depth Maps makes them again; nothing changes until
-you choose it. Files changed in the last few minutes are left alone, and so is everything
-a document that cannot be read may name. Run it when a
-project fails to open a result, or to win back space.
+## Check the project's files
+**Other ▸ Project Settings ▸ Project storage ▸ Check files** looks for two things, and
+changes nothing by itself:
 
-## Earlier versions
-**Other ▸ Earlier Versions…** puts back the GCPs, scale bars, sensors, camera positions,
-measurements, vector layers or workflows as they were earlier. A copy is kept before each
-burst of edits (when the last copy is a few minutes old) and before anything clears
-them, the last 20 of each. **Restore** reads the project again with that version; the
-version it replaces is kept too, so a restore can be undone the same way. Earlier
-versions stay in this browser or folder: a project file and a duplicate carry only the
-current state.
+- **Files that are missing or cut short**, after a disk or sync problem. Each says what to
+  do: import the photo again, or run the step that makes the result again. Incomplete depth
+  maps have a **Take out** button, so that Depth Maps makes them again.
+- **Files nothing uses any more**, left from removed photos, replaced results or a run that
+  did not finish. **Remove** deletes them to win back space; the project stays as it is.
+
+Files changed in the last few minutes are left alone. Run it when a project fails to open a
+result, or when it takes more room than it should.
+
+## Go back to an earlier version of your edits
+**Other ▸ Project Settings ▸ Edit History** keeps the GCPs, scale bars, sensors, camera
+positions, measurements, vector layers and workflows as they were before each round of
+edits (a few minutes apart) and before they were cleared, the last 20 of each. Each version
+says what was added, changed or removed since. **Go back to this** puts it back and reads
+the project again; only that list changes, and the version it replaces is kept too, so you
+can return to it. The history stays in this browser or folder: a project file and a
+duplicate carry only the current state.
 
 ## Other tabs
 A project can be open in one tab at a time. The project list of another tab marks it

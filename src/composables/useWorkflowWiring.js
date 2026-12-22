@@ -8,6 +8,7 @@ import { useReconstructionStore } from '../stores/useReconstructionStore.js'
 import { useWorkflowsStore } from '../stores/useWorkflowsStore.js'
 import { createWorkflow, resolveWorkflowSettings, WORKFLOW_BLOCK_BY_ID } from '../core/workflow.js'
 import { fieldCheckWorkflow } from '../core/fieldCheck.js'
+import { rebuildWorkflow } from './useRebuildOutdated.js'
 import { gateMetricValue, GATE_METRIC_BY_ID } from '../core/workflowGate.js'
 import { cameraCenter } from '../core/sfm/geometry.js'
 import { qualityVerdicts } from '../core/features/imageQuality.js'
@@ -23,7 +24,8 @@ import { useCloudToolRequests } from './useCloudToolRequests.js'
 import { useAutoMaskRun } from './useAutoMaskRun.js'
 import { msg } from '../core/i18n/msg.js'
 import { render } from '../core/i18n/index.js'
-import { tx } from './useI18n.js'
+import { t, tx } from './useI18n.js'
+import { showToast } from './useToasts.js'
 
 // Workflow execution wired to the app, lifted out of App.vue: the state the runner
 // preflights against, how an automated block runs (and how it is judged to have
@@ -506,16 +508,27 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
   function onWorkflowRun({ workflow, fromIndex, onlyIds }) {
     workflowRunner.start(workflow, { fromIndex, onlyIds: onlyIds ? new Set(onlyIds) : null })
   }
-  // Reconstruct ▸ Field Check's Run (FieldCheckModal.vue): its steps through the runner,
-  // without a stored workflow, then the Coverage map. A preflight error the dialog did
-  // not foresee is logged and cleared, since no builder is open to show it.
-  async function runFieldCheck(settings) {
-    const ok = await workflowRunner.start(fieldCheckWorkflow(settings))
-    if (ok) openInteractive('eval-coverage')
-    else if (workflowRunner.pause.value?.kind === 'blocked') {
-      log(`Field Check failed: ${render(workflowRunner.pause.value.message)}`, 'error', 'Workflow')
+  // A dialog's own steps (Field Check, Rebuild Outdated) through the runner, without a
+  // stored workflow. A preflight error the dialog did not foresee is logged and cleared,
+  // since no builder is open to show it. → whether every step completed.
+  async function runUnstored(workflow, label) {
+    const ok = await workflowRunner.start(workflow)
+    if (!ok && workflowRunner.pause.value?.kind === 'blocked') {
+      log(`${label} failed: ${render(workflowRunner.pause.value.message)}`, 'error', 'Workflow')
       workflowRunner.respond('dismiss')
     }
+    return ok
+  }
+  // Reconstruct ▸ Field Check's Run (FieldCheckModal.vue): its steps, then the Coverage map.
+  async function runFieldCheck(settings) {
+    const ok = await runUnstored(fieldCheckWorkflow(settings), 'Field Check')
+    if (ok) openInteractive('eval-coverage')
+    return ok
+  }
+  // Reconstruct ▸ Rebuild Outdated's Run (RebuildModal.vue): { kinds, names, replace }.
+  async function runRebuild(request) {
+    const ok = await runUnstored(await rebuildWorkflow(request), 'Rebuild Outdated')
+    if (ok) showToast(t('rebuild.done', { n: request.kinds.length }), { detail: request.names?.join(', ') })
     return ok
   }
 
@@ -531,5 +544,6 @@ export function useWorkflowWiring({ ready, pipeline, openInteractive }) {
     closeWorkflowBuilder,
     onWorkflowRun,
     runFieldCheck,
+    runRebuild,
   }
 }

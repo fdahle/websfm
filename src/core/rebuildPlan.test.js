@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { rebuildPlan } from './rebuildPlan.js'
+import { REBUILD_ORDER, rebuildFacts, rebuildPlan, staysOutdated } from './rebuildPlan.js'
+import { WORKFLOW_BLOCK_BY_ID } from './workflow.js'
 
 it('rebuilds nothing when nothing is outdated', () => {
   expect(rebuildPlan({ outdated: [], depthMaps: 0 })).toEqual([])
@@ -28,4 +29,28 @@ it('keeps current depth maps: only a dense cloud or orthophoto without them asks
   expect(rebuildPlan({ outdated: [{ kind: 'dense' }], depthMaps: 42 })).toEqual(['dense'])
   expect(rebuildPlan({ outdated: [{ kind: 'ortho' }], depthMaps: 0 })).toEqual(['compute-depth', 'gen-ortho'])
   expect(rebuildPlan({ outdated: [{ kind: 'dem' }, { kind: 'mesh' }], depthMaps: 0 })).toEqual(['gen-mesh', 'gen-dem'])
+})
+
+it('a product rebuilt from an outdated one that is left stays outdated, down the chain', () => {
+  const outdated = [
+    { id: 'd', kind: 'dense', name: 'Cloud', basedOn: ['s'] },
+    { id: 'e', kind: 'dem', name: 'DEM', basedOn: ['d'] },
+    { id: 'o', kind: 'ortho', name: 'Ortho', basedOn: ['e', 's'] },
+  ]
+  expect([...staysOutdated(outdated, ['dense', 'dem', 'ortho'])]).toEqual([])
+  expect([...staysOutdated(outdated, ['dem', 'ortho'])]).toEqual([
+    ['dem', 'Cloud'],
+    ['ortho', 'Cloud'],
+  ])
+  expect([...staysOutdated(outdated, ['dense', 'ortho'])]).toEqual([['ortho', 'DEM']])
+  expect([...staysOutdated(outdated, ['dense'])]).toEqual([])
+})
+
+it('names settings every rebuilt block really has', () => {
+  for (const type of REBUILD_ORDER.filter((t) => t !== 'georeference')) {
+    const spec = WORKFLOW_BLOCK_BY_ID.get(type)
+    const keys = [...spec.fields, ...(spec.advanced ?? [])].map((f) => f.key)
+    for (const sizeBy of ['gsd', 'px'])
+      for (const key of rebuildFacts(type, { sizeBy })) expect(keys, `${type}.${key}`).toContain(key)
+  }
 })

@@ -23,6 +23,7 @@ import { END_TARGET, GATE_METRIC_BY_ID, gateDefaults, gateNumber, gateUnit } fro
 import { parseWorkflowRecipe, workflowRecipeText } from '../../../core/workflowRecipe.js'
 import { dialogPresets, loadDialogPresets } from '../../../composables/dialogPresets.js'
 import { t, tOr, tx } from '../../../composables/useI18n.js'
+import { fieldLabel, fieldValue, metricLabel, optionText, optionValue } from '../../../composables/blockFieldText.js'
 import I18nText from '../../I18nText.vue'
 
 const props = defineProps({
@@ -77,20 +78,6 @@ const errorsTitle = computed(() => {
 // Names in the user's language, by id; the core table's English where the catalogue has none.
 const blockLabel = (type) => tOr(`workflowBuilder.block.${type}`, WORKFLOW_BLOCK_BY_ID.get(type)?.label ?? type)
 const categoryLabel = (c) => tOr(`workflowBuilder.category.${c.toLowerCase().replace(/[^a-z]/g, '')}`, c)
-const fieldLabel = (type, field) =>
-  tOr(`workflowBuilder.fieldIn.${type}.${field.key}`, tOr(`workflowBuilder.field.${field.key}`, field.label))
-const unitLabel = (unit) => (unit === 'CRS units' ? t('workflowBuilder.crsUnits') : unit)
-const metricLabel = (id) => tOr(`workflowBuilder.metric.${id}`, GATE_METRIC_BY_ID.get(id)?.label ?? id)
-function optionText(field, option) {
-  const value = optionValue(option)
-  if (field.key === 'metric') {
-    const unit = GATE_METRIC_BY_ID.get(value)?.unit
-    return unit ? `${metricLabel(value)} (${unitLabel(unit)})` : metricLabel(value)
-  }
-  if (field.key === 'onFail') return tOr(`workflowBuilder.failAction.${value}`, optionLabel(option))
-  if (typeof value !== 'string') return optionLabel(option)
-  return tOr(`workflowBuilder.optIn.${field.key}.${value}`, tOr(`workflowBuilder.opt.${value}`, optionLabel(option)))
-}
 const visiblePalette = computed(() =>
   WORKFLOW_BLOCKS.filter((b) => {
     const q = paletteSearch.value.trim().toLowerCase()
@@ -213,8 +200,6 @@ function toggleMulti(field, option, on) {
   const values = optionValues(field).filter((o) => (o === option ? on : current.includes(o)))
   patchSetting(field.key, values, 'multi')
 }
-const optionValue = (o) => (o && typeof o === 'object' ? o.value : o)
-const optionLabel = (o) => (o && typeof o === 'object' ? o.label : String(o))
 const optionValues = (field) => (field.options ?? []).map(optionValue)
 
 // ── Names and jumps ──────────────────────────────────────────────────────────
@@ -395,19 +380,6 @@ function plannedStatus(block) {
   return status(reuse === 'valid' ? 'reuse' : reuse === 'ask' ? 'ask' : 'rerun')
 }
 // A setting's value as its field's options word it: "SIFT", "Brute force", not the ids.
-function fieldValue(field, value) {
-  if (!field.options || value == null || value === '') return formatValue(value)
-  if (Array.isArray(value)) return value.map((v) => optionText(field, v)).join(', ') || formatValue(value)
-  return optionText(field, field.options.find((o) => optionValue(o) === value) ?? value)
-}
-function formatValue(value) {
-  if (value === true) return t('workflowBuilder.value.on')
-  if (value === false) return t('workflowBuilder.value.off')
-  if (Array.isArray(value)) return value.join(', ') || t('workflowBuilder.value.none')
-  if (value == null || value === '') return t('workflowBuilder.value.auto')
-  if (typeof value === 'number') return t('workflowBuilder.num', { n: value })
-  return typeof value === 'string' ? tOr(`workflowBuilder.opt.${value}`, value) : String(value)
-}
 async function copyRecipe() {
   await navigator.clipboard?.writeText(recipeDraft.value)
 }

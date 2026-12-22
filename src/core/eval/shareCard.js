@@ -1,4 +1,4 @@
-// The figures on a project's summary image (Quality Report ▸ Save summary image;
+// The figures on a project's summary image (View ▸ Present ▸ Summary Image;
 // utils/shareCard.js draws it): how many photos aligned, the tie points, the mean
 // reprojection error and, with GCPs, the checkpoint (or control) RMSE. Pure: plain
 // numbers in, messages out; a figure the project does not have is left out.

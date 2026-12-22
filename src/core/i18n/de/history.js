@@ -1,11 +1,23 @@
-// Weiteres ▸ Frühere Versionen (components/modals/project/ProjectHistoryModal.vue).
+// Projekteinstellungen ▸ Änderungsverlauf (en/history.js ist die Referenz).
 export default {
-  title: 'Frühere Versionen',
+  title: 'Änderungsverlauf',
   intro:
-    'GCPs, Maßstäbe, Sensoren, Kamerapositionen, Messungen, Vektorebenen und Workflows werden so aufbewahrt, wie sie vor jeder Reihe von Änderungen waren, die letzten 20 von jedem. Eine zurückzuholen liest das Projekt neu; die ersetzte Version wird ebenfalls aufbewahrt.',
-  loading: 'Frühere Versionen werden gelesen…',
-  none: 'Noch keine früheren Versionen: Sie werden ab der ersten Änderung nach einigen Minuten aufbewahrt.',
-  restore: 'Wiederherstellen',
+    'Was Sie von Hand bearbeiten, wird so aufbewahrt, wie es vor jeder Runde von Änderungen war. So können Sie dahin zurück, etwa nachdem Sie GCPs gelöscht oder Messungen geleert haben.',
+  open: 'Änderungsverlauf öffnen…',
+  loading: 'Der Verlauf wird gelesen…',
+  none: 'Noch nichts, wohin Sie zurückkönnen. Eine Version wird aufbewahrt, wenn Sie GCPs, Maßstäbe, Sensoren, Kamerapositionen, Messungen, Vektorebenen oder Workflows ändern, ab der zweiten Runde von Änderungen.',
+  now: 'Jetzt',
+  nothingNow: 'keine',
+  since: 'seitdem {list}',
+  same: 'wie jetzt',
+  change: {
+    added: '{n, number} hinzugefügt',
+    changed: '{n, number} geändert',
+    removed: '{n, number} entfernt',
+  },
+  restore: 'Dahin zurück',
+  sameReason: 'Diese Version ist dieselbe wie jetzt',
+  unreadable: 'ließ sich nicht lesen',
   close: 'Schließen',
   busy: 'Warten, bis der Lauf fertig ist',
   working: 'Version wird zurückgeholt…',
@@ -29,9 +41,9 @@ export default {
     workflows: '{n, plural, one {# Workflow} other {# Workflows}}',
   },
   confirm: {
-    title: 'Frühere Version wiederherstellen?',
+    title: 'Zu dieser Version zurück?',
     message:
-      'Die {doc} werden so zurückgeholt, wie sie am {when} gespeichert waren, und das Projekt wird neu gelesen. Die {doc} von jetzt bleiben unter den früheren Versionen.',
-    restore: 'Wiederherstellen',
+      '{doc}: zurück zur Version vom {when}. Sonst ändert sich nichts im Projekt. Die jetzige Version bleibt in dieser Liste, sodass Sie zu ihr zurückkehren können.',
+    restore: 'Zurück',
   },
 }

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 
 // On a saved project with a sparse model: View ▸ Camera ▸ Replay plays the photos in to
 // the last one, Alt+click on a tie point draws its rays to the cameras that see it, and
-// Quality Report ▸ Save summary image downloads a 1200×630 PNG. Run in every engine
+// View ▸ Present ▸ Summary Image downloads a 1200×630 PNG. Run in every engine
 // (canvas, WebGL and download paths differ between them).
 const fixture = readFileSync(new URL('../fixtures/projects/v1/aukerman-5.websfm', import.meta.url))
 
@@ -93,19 +93,17 @@ test('Alt+click on a tie point draws its rays to the cameras that see it', async
   expect(errors).toEqual([])
 })
 
-test('Save summary image downloads a 1200×630 PNG', async ({ page }, info) => {
+test('Summary Image downloads a 1200×630 PNG', async ({ page }, info) => {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await openFixture(page)
-  await page.evaluate(async () => {
-    const m = (await import('/src/stores/useModalsStore.js')).useModalsStore()
-    m.qualitySection = 'sparse'
-    m.qualityOpen = true
-  })
-  const report = page.getByRole('dialog', { name: 'Quality Report', exact: true })
+  await page.getByRole('tab', { name: 'View', exact: true }).click()
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    report.getByRole('button', { name: 'Save summary image' }).click(),
+    page
+      .locator('.ribbon')
+      .getByRole('button', { name: /Summary\s*Image/ })
+      .click(),
   ])
   expect(download.suggestedFilename()).toMatch(/_summary\.png$/)
   await download.saveAs(info.outputPath('summary.png'))

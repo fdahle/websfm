@@ -121,6 +121,7 @@ export {
   saveSensors,
   saveWorkflows,
   listDocumentVersions,
+  loadDocument,
   readDocumentVersion,
   restoreDocumentVersion,
 } from './opfs/documents.js'

@@ -402,6 +402,7 @@ const {
   closeWorkflowBuilder,
   onWorkflowRun,
   runFieldCheck,
+  runRebuild,
 } = host.workflow
 
 // After a step outdated the products: a toast offering Rebuild Outdated.
@@ -1158,6 +1159,7 @@ provideAppContext({
   onWorkflowRun,
   onWorkflowUpdate,
   runFieldCheck,
+  runRebuild,
   openExample,
   openGcpView,
   openImageTab,

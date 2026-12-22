@@ -1,43 +1,47 @@
-// Projekt ▸ Prüfen und reparieren (components/modals/project/ProjectCheckModal.vue,
-// core/projectCheck.js).
+// Projekteinstellungen ▸ Projektspeicher ▸ Dateien prüfen (en/projectCheck.js ist die Referenz).
 export default {
-  title: 'Projekt prüfen und reparieren',
-  intro:
-    'Vergleicht die Dateien im Speicher dieses Projekts mit dem, was das Projekt enthalten soll: Teile, die fehlen, und zurückgebliebene Dateien, die nichts mehr nutzt. Geändert wird erst, wenn Sie Reparieren wählen.',
-  checking: 'Die Dateien des Projekts werden geprüft…',
-  checked: '{files, number} Dateien, {size} geprüft.',
-  allGood: 'Alles, worauf das Projekt verweist, ist da, und nichts ist zurückgeblieben.',
-  again: 'Erneut prüfen',
-  repair: '{n, plural, one {# Eintrag reparieren} other {# Einträge reparieren}}',
-  repairing: 'Wird repariert…',
-  nothingToRepair: 'Hier lässt sich nichts reparieren; die Einträge oben sagen, was zu tun ist',
+  title: 'Prüfung der Projektdateien',
+  label: 'Projektdateien',
+  desc: 'Sucht nach fehlenden Dateien und nach Dateien, die nichts mehr nutzt. Die Prüfung ändert nichts.',
+  check: 'Dateien prüfen',
+  checking: 'Wird geprüft…',
+  allGood: '{files, number} Dateien geprüft: Alle sind da, und keine ist übrig.',
   busy: 'Warten Sie, bis der Lauf fertig ist',
-  noProject: 'Öffnen Sie zuerst ein Projekt',
-  frees: 'gibt {size} frei',
-  level: { error: 'Fehlt', warn: 'Unvollständig', info: 'Übrig' },
+  remove: '{size} entfernen',
+  takeOut: 'Herausnehmen',
+  working: 'Wird ausgeführt…',
+  confirm: {
+    title: 'Ungenutzte Dateien entfernen?',
+    message:
+      'Entfernt {n, plural, one {# Datei} other {# Dateien}} ({size}), die nichts in diesem Projekt nutzt. Das Projekt bleibt, wie es ist; die Dateien lassen sich nicht zurückholen.',
+    remove: 'Entfernen',
+  },
+  removed: '{n, plural, one {# Datei} other {# Dateien}} entfernt, {size} freigegeben.',
+  takenOut: 'Herausgenommen. Führen Sie Tiefenkarten aus, um sie neu zu berechnen.',
+  what: {
+    reconstruction: 'Die Modelle, Punktwolken und Meshes',
+    matches: 'Die Matches',
+    products: 'Ein DEM oder Orthofoto',
+    other: 'Einige Daten',
+  },
   found: {
-    missingPart:
-      '{name, select, none {{doc}} other {„{name}“}}: {n, plural, one {Ein gespeicherter Teil fehlt} other {# gespeicherte Teile fehlen}} oder {n, plural, one {ist} other {sind}} abgeschnitten, daher lassen sich die Daten nicht lesen. {redo}',
+    unused:
+      '{n, plural, one {# Datei wird} other {# Dateien werden}} nicht mehr genutzt, übrig von entfernten Fotos, ersetzten Ergebnissen oder nicht beendeten Läufen.',
     unreadable:
-      '{n, plural, one {{doc} ist vorhanden, ließ sich aber nicht lesen} other {# Dokumente, darunter {doc}, sind vorhanden, ließen sich aber nicht lesen}}; daher wird nichts, was davon abhängt, zum Entfernen angeboten. Wenn ein Sync-Programm (OneDrive, Dropbox) den Projektordner gerade hält, warten Sie und prüfen Sie erneut.',
+      '{n, plural, one {{doc} ist vorhanden, ließ sich aber nicht lesen} other {# Dateien, darunter {doc}, sind vorhanden, ließen sich aber nicht lesen}}. Wenn ein Sync-Programm (OneDrive, Dropbox) den Projektordner gerade hält, warten Sie und prüfen Sie erneut. Bis dahin werden Dateien, auf die sie verweisen könnten, nicht zum Entfernen angeboten.',
+    missingPart:
+      '{name, select, none {{what}} other {„{name}“}}: {n, plural, one {Eine Datei fehlt} other {# Dateien fehlen}} oder {n, plural, one {ist} other {sind}} abgeschnitten, daher lässt sich das nicht öffnen. {redo}',
     missingPhotos:
-      '{n, plural, one {Die Originaldatei von # Foto fehlt} other {Die Originaldateien von # Fotos fehlen}} im Projekt. Entfernen Sie {n, plural, one {das Foto} other {sie}} und importieren Sie {n, plural, one {es} other {sie}} erneut.',
+      '{n, plural, one {# Foto fehlt} other {# Fotos fehlen}} im Speicher des Projekts. Entfernen Sie {n, plural, one {es} other {sie}} aus dem Projekt und importieren Sie {n, plural, one {es} other {sie}} erneut.',
     depthIncomplete:
-      '{n, plural, one {# Tiefenkarte fehlen} other {# Tiefenkarten fehlen}} einige Dateien. Reparieren lässt {n, plural, one {sie} other {sie}} weg, sodass Tiefenkarten {n, plural, one {sie} other {sie}} neu berechnet.',
-    orphanParts: '{n, plural, one {# gespeicherter Teil} other {# gespeicherte Teile}}, die kein Dokument mehr nutzt.',
-    orphanPhotoFiles:
-      '{n, plural, one {# Datei} other {# Dateien}} (Keypoints, Deskriptoren, Masken, Vorschauen oder Originale) von Fotos, die nicht mehr im Projekt sind.',
-    orphanDepth:
-      '{n, plural, one {# Tiefenkarten-Datei} other {# Tiefenkarten-Dateien}} von Karten, die der Tiefenkarten-Index nicht führt, oder von einem nicht beendeten Lauf zwischengespeichert.',
+      '{n, plural, one {# Tiefenkarte ist} other {# Tiefenkarten sind}} unvollständig. Nehmen Sie sie heraus und führen Sie dann Tiefenkarten aus, um sie neu zu berechnen.',
   },
   redo: {
     reconstruction:
-      'Führen Sie den Schritt, der sie erzeugt hat, erneut aus (Sparse-Modell, Dense-Modell oder Mesh), oder entfernen Sie sie.',
+      'Führen Sie den Schritt, der das erzeugt hat, erneut aus (Sparse-Modell, Dense-Modell oder Mesh), oder entfernen Sie es.',
     matches: 'Führen Sie Features matchen erneut aus.',
-    products: 'Berechnen Sie das DEM oder Orthophoto neu, oder entfernen Sie es.',
+    products: 'Berechnen Sie das DEM oder Orthofoto neu, oder entfernen Sie es.',
     depth: 'Führen Sie Tiefenkarten erneut aus.',
-    other: 'Führen Sie den Schritt, der sie erzeugt hat, erneut aus.',
+    other: 'Führen Sie den Schritt, der das erzeugt hat, erneut aus.',
   },
-  repaired:
-    '{n, plural, one {# Eintrag repariert} other {# Einträge repariert}}{size, select, none {} other {, {size} freigegeben}}.',
 }

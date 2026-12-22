@@ -1,5 +1,5 @@
-// Project ▸ Check and Repair: reads the open project's folder for core/projectCheck.js
-// and carries out the repairs it offers. The dialog (ProjectCheckModal.vue) shows both.
+// Project settings ▸ Project storage ▸ Check files: reads the open project's folder for core/projectCheck.js
+// and carries out the repairs it offers (ProjectFilesCheck.vue shows both).
 import * as opfs from '../utils/opfs.js'
 import { checkProject, depthIndexWithout } from '../core/projectCheck.js'
 import { useLog } from './useLog.js'

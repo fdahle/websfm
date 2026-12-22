@@ -1,6 +1,6 @@
 // What to run again after a step outdated the products (Reconstruct ▸ Rebuild Outdated,
-// composables/useRebuildOutdated.js): the Workflow Builder blocks that rebuild the main
-// products, in the order they depend on each other.
+// its dialog RebuildModal.vue, composables/useRebuildOutdated.js): the workflow blocks that
+// rebuild the main products, in the order they depend on each other.
 //
 // A sparse model that changed (Optimize Cameras, gradual selection, Adjust with GCPs)
 // deletes the depth maps and drops the georeference (stores/useReconstructionStore.js
@@ -11,7 +11,7 @@
 
 // The blocks, in run order (core/workflow.js WORKFLOW_BLOCKS ids).
 export const REBUILD_ORDER = ['georeference', 'compute-depth', 'dense', 'gen-mesh', 'gen-dem', 'gen-ortho']
-const BLOCK_OF = { dense: 'dense', mesh: 'gen-mesh', dem: 'gen-dem', ortho: 'gen-ortho' }
+export const BLOCK_OF = { dense: 'dense', mesh: 'gen-mesh', dem: 'gen-dem', ortho: 'gen-ortho' }
 
 /**
  * @param {{ outdated: { kind: 'dense'|'mesh'|'dem'|'ortho', georeferenced?: boolean }[],
@@ -30,6 +30,54 @@ export function rebuildPlan({ outdated = [], depthMaps = 0, georeferenced = fals
   // Depth maps feed the dense cloud and the orthophoto's photo selection.
   if ((want.has('dense') || want.has('gen-ortho')) && !(depthMaps > 0)) want.add('compute-depth')
   return REBUILD_ORDER.filter((t) => want.has(t))
+}
+
+/**
+ * The products that stay outdated although they are rebuilt, because the outdated product
+ * they were built from is left as it is: kind → that product's name.
+ * @param {{ kind: string, id: string, name: string, basedOn?: string[] }[]} outdated
+ *   the main products that are outdated, each with the ids it was built from
+ * @param {Iterable<string>} picked  the kinds to rebuild
+ * @returns {Map<string, string>}
+ */
+export function staysOutdated(outdated, picked) {
+  const chosen = new Set(picked)
+  const byId = new Map(outdated.map((p) => [p.id, p]))
+  const from = (p, seen = new Set()) => {
+    if (seen.has(p.id)) return null
+    seen.add(p.id)
+    for (const id of p.basedOn ?? []) {
+      const src = byId.get(id)
+      if (!src) continue
+      if (!chosen.has(src.kind)) return src.name
+      const deeper = from(src, seen)
+      if (deeper) return deeper
+    }
+    return null
+  }
+  const out = new Map()
+  for (const p of outdated) {
+    const name = chosen.has(p.kind) ? from(p) : null
+    if (name) out.set(p.kind, name)
+  }
+  return out
+}
+
+/**
+ * The settings of a block worth naming before a rebuild: what decides the product's
+ * detail and look. → field keys of the block (core/workflow.js), in order.
+ */
+export function rebuildFacts(type, settings = {}) {
+  const size = settings.sizeBy === 'px' ? 'longSide' : 'gsd'
+  return (
+    {
+      'compute-depth': ['quality', 'geomConsistency'],
+      'dense': ['auto', 'position'],
+      'gen-mesh': ['depth', 'texture'],
+      'gen-dem': [size, 'aggregate'],
+      'gen-ortho': ['surface', size, 'blend'],
+    }[type] ?? []
+  )
 }
 
 // The dialog whose last-run settings each block starts from (composables/useDialogSettings.js).

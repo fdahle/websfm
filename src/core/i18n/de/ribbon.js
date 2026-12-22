@@ -498,19 +498,11 @@ export default {
     },
     'open-project-settings': {
       label: 'Projekt-\neinstellungen',
-      tip: 'Name, Koordinatensystem und weitere Einstellungen dieses Projekts',
+      tip: 'Name, Koordinatensystem, Speicherort, Änderungsverlauf und Dateien dieses Projekts',
     },
     'save-project-file': {
       label: 'Projekt\nexportieren',
       tip: 'Das ganze Projekt als eine .websfm-Datei speichern, zum Sichern oder Umziehen',
-    },
-    'document-history': {
-      label: 'Frühere\nVersionen…',
-      tip: 'Eine frühere Version der GCPs, Maßstäbe, Sensoren, Kamerapositionen, Messungen, Vektorebenen oder Workflows zurückholen',
-    },
-    'check-project': {
-      label: 'Prüfen und\nreparieren…',
-      tip: 'Die Dateien dieses Projekts auf fehlende Teile und zurückgebliebene Dateien prüfen und reparieren, was sich reparieren lässt',
     },
     'toggle-console': { label: 'Konsole', tip: 'Das Protokoll jedes Laufs und eine Befehlszeile' },
     'toggle-assistant': {
@@ -597,6 +589,10 @@ export default {
     'view-save-image': {
       label: 'Bild\nspeichern',
       tip: 'Die 3D-Ansicht als PNG-Bild speichern, wie sie auf dem Bildschirm ist',
+    },
+    'view-save-summary': {
+      label: 'Übersichts-\nbild',
+      tip: 'Die 3D-Ansicht als PNG-Bild speichern, daneben der Name und die wichtigsten Zahlen des Projekts, zum Zeigen',
     },
     'img-prev': { label: 'Zurück', tip: 'Das vorige Foto der Bildliste zeigen' },
     'img-next': { label: 'Weiter', tip: 'Das nächste Foto der Bildliste zeigen' },

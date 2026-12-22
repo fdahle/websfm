@@ -1,12 +1,24 @@
-// Other ▸ Earlier Versions (components/modals/project/ProjectHistoryModal.vue,
+// Project settings ▸ Edit history (components/modals/project/ProjectHistoryModal.vue,
 // core/documentHistory.js).
 export default {
-  title: 'Earlier Versions',
+  title: 'Edit History',
   intro:
-    'GCPs, scale bars, sensors, camera positions, measurements, vector layers and workflows are kept as they were before each burst of edits, the last 20 of each. Putting one back reads the project again; the version it replaces is kept too.',
-  loading: 'Reading the earlier versions…',
-  none: 'No earlier versions yet: they are kept from the first edit after a few minutes.',
-  restore: 'Restore',
+    'What you edit by hand is kept as it was before each round of edits, so you can go back to it, for example after deleting GCPs or clearing measurements.',
+  open: 'Open edit history…',
+  loading: 'Reading the history…',
+  none: 'Nothing to go back to yet. A version is kept when you change GCPs, scale bars, sensors, camera positions, measurements, vector layers or workflows, from the second round of edits on.',
+  now: 'Now',
+  nothingNow: 'none',
+  since: '{list} since',
+  same: 'the same as now',
+  change: {
+    added: '{n, number} added',
+    changed: '{n, number} changed',
+    removed: '{n, number} removed',
+  },
+  restore: 'Go back to this',
+  sameReason: 'This version is the same as now',
+  unreadable: 'could not be read',
   close: 'Close',
   busy: 'Wait for the run to finish',
   working: 'Putting the version back…',
@@ -30,9 +42,9 @@ export default {
     workflows: '{n, plural, one {# workflow} other {# workflows}}',
   },
   confirm: {
-    title: 'Restore an earlier version?',
+    title: 'Go back to this version?',
     message:
-      'The {doc} go back to how they were saved on {when}, and the project is read again. The {doc} as they are now are kept among the earlier versions.',
-    restore: 'Restore',
+      '{doc}: back to the version of {when}. Nothing else in the project changes. The current version is kept in this list, so you can return to it.',
+    restore: 'Go back',
   },
 }

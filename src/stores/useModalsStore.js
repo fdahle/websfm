@@ -15,9 +15,7 @@ export const useModalsStore = defineStore('modals', () => {
   const projectSettingsOpen = ref(false)
   const aboutOpen = ref(false)
   const systemInfoOpen = ref(false)
-  // Project ▸ Check and Repair (components/modals/project/ProjectCheckModal.vue).
-  const projectCheckOpen = ref(false)
-  // Other ▸ Earlier Versions (components/modals/project/ProjectHistoryModal.vue).
+  // Project settings ▸ Edit history (components/modals/project/ProjectHistoryModal.vue).
   const projectHistoryOpen = ref(false)
   const reportProblemOpen = ref(false) // the bug button, Other ▸ App ▸ Report a problem
   const shortcutsOpen = ref(false) // Help ▸ Shortcuts, or ?
@@ -29,6 +27,8 @@ export const useModalsStore = defineStore('modals', () => {
   const workflowBuilderOpen = ref(false)
   // Reconstruct ▸ Field Check (components/modals/pipeline/FieldCheckModal.vue).
   const fieldCheckOpen = ref(false)
+  // Reconstruct ▸ Rebuild Outdated (components/modals/pipeline/RebuildModal.vue).
+  const rebuildOpen = ref(false)
   // Right-click ▸ Note…: { kind: 'image' | 'gcp' | 'product', id }; null ⇒ closed.
   const noteTarget = ref(null)
   const detectFeaturesOpen = ref(false)
@@ -168,7 +168,6 @@ export const useModalsStore = defineStore('modals', () => {
     projectSettingsOpen,
     aboutOpen,
     systemInfoOpen,
-    projectCheckOpen,
     projectHistoryOpen,
     reportProblemOpen,
     shortcutsOpen,
@@ -179,6 +178,7 @@ export const useModalsStore = defineStore('modals', () => {
     saveProjectOpen,
     workflowBuilderOpen,
     fieldCheckOpen,
+    rebuildOpen,
     detectFeaturesOpen,
     matchFeaturesOpen,
     imageTableOpen,

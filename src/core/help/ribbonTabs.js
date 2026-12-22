@@ -442,10 +442,10 @@ export const TABS = [
             needs: ['project'],
           },
           {
-            // A workflow of the steps that rebuild the outdated products, opened in the
-            // Workflow Builder (composables/useRebuildOutdated.js).
+            // The steps that rebuild the outdated products, in their own dialog
+            // (components/modals/pipeline/RebuildModal.vue).
             id: 'rebuild-outdated',
-            guide: 'workflow-builder',
+            guide: 'rebuild-outdated',
             tip: 'Rebuild the products a changed model outdated, in order, with their last settings',
             label: 'Rebuild\nOutdated',
             icon: 'redo',
@@ -1259,7 +1259,7 @@ export const TABS = [
           {
             id: 'open-project-settings',
             guide: 'projects-storage',
-            tip: "This project's name, coordinate system and other settings",
+            tip: "This project's name, coordinate system, where it is saved, its edit history and its files",
             label: 'Project\nSettings',
             icon: 'settings',
             needs: ['project'],
@@ -1270,22 +1270,6 @@ export const TABS = [
             tip: 'Save the whole project as one .websfm file, to back it up or move it',
             label: 'Export\nProject',
             icon: 'save',
-            needs: ['project'],
-          },
-          {
-            id: 'check-project',
-            guide: 'projects-storage',
-            tip: "Check this project's files for missing parts and left-over files, and repair what can be",
-            label: 'Check and\nRepair…',
-            icon: 'quality',
-            needs: ['project'],
-          },
-          {
-            id: 'document-history',
-            guide: 'projects-storage',
-            tip: 'Put back an earlier version of the GCPs, scale bars, sensors, camera positions, measurements, vector layers or workflows',
-            label: 'Earlier\nVersions…',
-            icon: 'undo',
             needs: ['project'],
           },
         ],
@@ -1496,12 +1480,25 @@ export const PRESENT_GROUP = {
         },
       ],
     },
+    // Stacked: a picture of the view alone, or with the project's name and figures.
     {
-      id: 'view-save-image',
-      guide: '3d-view',
-      label: 'Save\nImage',
-      icon: 'image',
-      tip: 'Save the 3D view as a PNG image, as it is on screen',
+      pair: [
+        {
+          id: 'view-save-image',
+          guide: '3d-view',
+          label: 'Save\nImage',
+          icon: 'image',
+          tip: 'Save the 3D view as a PNG image, as it is on screen',
+        },
+        {
+          id: 'view-save-summary',
+          guide: '3d-view',
+          label: 'Summary\nImage',
+          icon: 'summary',
+          needs: ['sparse'],
+          tip: 'Save the 3D view as a PNG image with the project’s name and main figures beside it, ready to show',
+        },
+      ],
     },
   ],
 }
@@ -1817,6 +1814,7 @@ export const RUN_SAFE_IDS = new Set([
   'view-toggle-ortho',
   'view-toggle-views',
   'view-save-image',
+  'view-save-summary',
   'view-toggle-cameras',
   'view-toggle-grid',
   'view-toggle-legend',

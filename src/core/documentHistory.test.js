@@ -5,6 +5,8 @@ import {
   shouldKeepVersion,
   versionName,
   versionsToDrop,
+  changesSince,
+  changesText,
   versionSummary,
 } from './documentHistory.js'
 import { render } from './i18n/index.js'
@@ -65,5 +67,49 @@ describe('versionSummary', () => {
   it('says nothing for a document it cannot read', () => {
     expect(versionSummary('gcps.json', null)).toBe(null)
     expect(versionSummary('other.json', {})).toBe(null)
+  })
+})
+
+describe('changesSince', () => {
+  const v = {
+    gcps: [
+      { id: 1, z: 5 },
+      { id: 2, z: 6 },
+      { id: 3, z: 7 },
+    ],
+  }
+  const say = (c) => render(changesText(c))
+
+  it('counts what was added, changed and removed between the version and now', () => {
+    const now = {
+      gcps: [
+        { id: 1, z: 5 },
+        { id: 3, z: 9 },
+        { id: 4, z: 1 },
+        { id: 5, z: 1 },
+      ],
+    }
+    const c = changesSince('gcps.json', v, now)
+    expect(c).toEqual({ added: 2, removed: 1, changed: 1 })
+    expect(say(c)).toBe('2 added, 1 changed, and 1 removed since')
+  })
+
+  it('takes a document that is gone as everything removed, and an equal one as the same', () => {
+    expect(changesSince('gcps.json', v, null)).toEqual({ added: 0, removed: 3, changed: 0 })
+    expect(say(changesSince('gcps.json', v, structuredClone(v)))).toBe('the same as now')
+  })
+
+  it('knows camera positions by their photo', () => {
+    const poses = (...p) => ({ poses: p.map(([imageId, x]) => ({ imageId, x })) })
+    expect(changesSince('poses.json', poses(['a', 1], ['b', 2]), poses(['b', 2], ['a', 3]))).toEqual({
+      added: 0,
+      removed: 0,
+      changed: 1,
+    })
+  })
+
+  it('says nothing for a version it cannot read', () => {
+    expect(changesSince('gcps.json', null, v)).toBe(null)
+    expect(changesText(null)).toBe(null)
   })
 })

@@ -807,8 +807,11 @@ export const NORMALS_DEFAULTS = {
   // 'auto' ⇒ towards the cameras for a computed cloud, +Z (up) for an imported one.
   orient: 'auto', // 'auto' | 'cameras' | 'up' | 'existing'
 }
-// Classify ground (core/products/groundFilter.js, cloth simulation). Lengths in
-// metres; a project without metric scale is refused. Mirrored by ClassifyGroundModal.vue.
+// Reconstruct ▸ Rebuild Outdated (RebuildModal.vue): whether the rebuilt products take the
+// place of the outdated ones. Off, as each step's own replaceMain: nothing is lost by default.
+export const REBUILD_DEFAULTS = {
+  replace: false,
+}
 // Reconstruct ▸ Field Check (FieldCheckModal.vue): whether the photos are scored for
 // sharpness and near-duplicates before the quick alignment.
 export const FIELD_CHECK_DEFAULTS = {
@@ -835,6 +838,8 @@ export const EXTEND_DEFAULTS = {
   // with for the photos a run could not place (the defaults: 20 and 4 px).
   retryGates: { minMatchesForRegistration: 12, reprjThreshold: 6 },
 }
+// Classify ground (core/products/groundFilter.js, cloth simulation). Lengths in
+// metres; a project without metric scale is refused. Mirrored by ClassifyGroundModal.vue.
 export const GROUND_DEFAULTS = {
   // Cloth particle spacing. 1 m spans roofs up to ~40 m and follows slopes up to
   // ~30 %; a large hall needs 2 m, steep mountain terrain 0.5 m.

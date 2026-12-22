@@ -1,7 +1,8 @@
-// Project ▸ Check and Repair: a project's files held against what its documents say.
+// Project settings ▸ Project storage ▸ Check files: a project's files held against what
+// its documents say.
 // Pure: it takes a listing of the project folder and the documents read from it, and
-// returns what it found, each finding with what may be done about it. The composable
-// (composables/useProjectCheck.js) gathers the input and carries out the repairs.
+// returns what it found, each finding with what may be done about it, and the rows the
+// user reads (checkRows). The composable (composables/useProjectCheck.js) gathers the input and carries out the repairs.
 //
 // What it finds:
 //   - a document's binary part that is missing or cut short (the data it holds is lost:
@@ -27,6 +28,9 @@ const DEPTH_PLANES = ['depth', 'cost', 'rgb']
 // What makes a document's data again, by its folder (a key of projectCheck.redo).
 const REDO = { reconstruction: 'reconstruction', matches: 'matches', products: 'products', depthmaps: 'depth' }
 
+// The folders whose data has a name of its own (a key of projectCheck.what).
+const WHAT = new Set(['reconstruction', 'matches', 'products'])
+
 const dirOf = (path) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '')
 const nameOf = (path) => path.slice(path.lastIndexOf('/') + 1)
 const join = (dir, name) => (dir ? `${dir}/${name}` : name)
@@ -51,7 +55,7 @@ export function checkProject({ files, docs, imageUuids, depthIndex, journals = [
   const old = (f) => !(Number.isFinite(f.modified) && now - f.modified < ORPHAN_MIN_AGE_MS)
   const findings = []
   const sum = (list) => list.reduce((n, f) => n + (f.bytes ?? 0), 0)
-  const orphan = (kind, list, params = {}) => {
+  const orphan = (kind, list) => {
     if (list.length)
       findings.push({
         kind,
@@ -59,7 +63,6 @@ export function checkProject({ files, docs, imageUuids, depthIndex, journals = [
         fix: 'remove',
         paths: list.map((f) => f.path),
         bytes: sum(list),
-        message: msg(`projectCheck.found.${kind}`, { n: list.length, ...params }),
       })
   }
 
@@ -97,7 +100,7 @@ export function checkProject({ files, docs, imageUuids, depthIndex, journals = [
         paths: [path],
         bytes: 0,
         message: msg('projectCheck.found.missingPart', {
-          doc: path,
+          what: msg(`projectCheck.what.${WHAT.has(dir.split('/')[0]) ? dir.split('/')[0] : 'other'}`),
           name: typeof doc?.name === 'string' && doc.name ? doc.name : 'none',
           n: missing.length,
           redo: msg(`projectCheck.redo.${REDO[dir.split('/')[0]] ?? 'other'}`),
@@ -168,6 +171,38 @@ export function checkProject({ files, docs, imageUuids, depthIndex, journals = [
   }
 
   return { findings, files: files.length, bytes: sum(files) }
+}
+
+/**
+ * The findings as the rows the user reads, each with at most one thing to do: every kind
+ * of left-over file is one row (which folder it sat in does not matter to them), what is
+ * missing comes first.
+ * @param {{ findings: object[] }} result  checkProject's
+ * @returns {{ id: string, level: string, message: object, action: 'remove'|'takeOut'|null,
+ *   findings: object[], bytes: number }[]}
+ */
+export function checkRows({ findings }) {
+  const rows = findings
+    .filter((f) => f.fix !== 'remove')
+    .map((f) => ({
+      id: f.kind,
+      level: f.level,
+      message: f.message,
+      action: f.fix === 'dropDepthMaps' ? 'takeOut' : null,
+      findings: [f],
+      bytes: 0,
+    }))
+  const unused = findings.filter((f) => f.fix === 'remove')
+  if (unused.length)
+    rows.push({
+      id: 'unused',
+      level: 'info',
+      message: msg('projectCheck.found.unused', { n: unused.reduce((n, f) => n + f.paths.length, 0) }),
+      action: 'remove',
+      findings: unused,
+      bytes: unused.reduce((n, f) => n + f.bytes, 0),
+    })
+  return rows
 }
 
 /** The index without the maps `uuids` (a depthIncomplete repair). */

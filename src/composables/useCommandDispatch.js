@@ -1,5 +1,4 @@
 import { nextTick } from 'vue'
-import { openRebuildWorkflow } from './useRebuildOutdated.js'
 import { storeToRefs } from 'pinia'
 import { useGlossaryStore } from '../stores/useGlossaryStore.js'
 import { useGuideStore } from '../stores/useGuideStore.js'
@@ -15,6 +14,7 @@ import { useLog } from './useLog.js'
 import { assistantOpen } from './useAssistant.js'
 import { useProjectsStore } from '../stores/useProjectsStore.js'
 import { downloadBlob } from '../utils/download.js'
+import { useSummaryImage } from './useSummaryImage.js'
 import { fileSafe } from '../core/exportNames.js'
 import { render } from '../core/i18n/index.js'
 
@@ -40,6 +40,7 @@ export function useCommandDispatch({ tabs, viewers, view, map, tools, exports, r
   const { openFeatureImport } = useFeatureImport()
   const { log } = useLog()
   const projects = useProjectsStore()
+  const { saveSummaryImage } = useSummaryImage()
 
   // View ▸ Present ▸ Save Image: the 3D view as a PNG, at the canvas's pixel size.
   async function saveViewImage() {
@@ -130,9 +131,8 @@ export function useCommandDispatch({ tabs, viewers, view, map, tools, exports, r
     projectSettingsOpen,
     aboutOpen,
     systemInfoOpen,
-    projectCheckOpen,
     fieldCheckOpen,
-    projectHistoryOpen,
+    rebuildOpen,
     reportProblemOpen,
     shortcutsOpen,
     whatsNewOpen,
@@ -225,9 +225,8 @@ export function useCommandDispatch({ tabs, viewers, view, map, tools, exports, r
     'open-project-settings': projectSettingsOpen,
     'open-about': aboutOpen,
     'open-system-info': systemInfoOpen,
-    'check-project': projectCheckOpen,
     'field-check': fieldCheckOpen,
-    'document-history': projectHistoryOpen,
+    'rebuild-outdated': rebuildOpen,
     'open-report-problem': reportProblemOpen,
     'open-shortcuts': shortcutsOpen,
     'open-whats-new': whatsNewOpen,
@@ -519,6 +518,9 @@ export function useCommandDispatch({ tabs, viewers, view, map, tools, exports, r
       case 'view-save-image':
         saveViewImage()
         break
+      case 'view-save-summary':
+        saveSummaryImage()
+        break
       case 'view-toggle-cameras':
         showCameras.value = !showCameras.value
         break
@@ -552,9 +554,6 @@ export function useCommandDispatch({ tabs, viewers, view, map, tools, exports, r
         recon.setImageLayer({ visible: !recon.imageLayer?.visible })
         break
       }
-      case 'rebuild-outdated':
-        openRebuildWorkflow()
-        break
       // Reconstruct ▸ Georeferencing ▸ Edit GCPs: the mode of the view in front.
       case 'edit-gcps':
         if (activeView.value === 'map') mapGcpEdit.value = !mapGcpEdit.value

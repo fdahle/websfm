@@ -1,4 +1,4 @@
-// Draws a project's summary image (Quality Report ▸ Save summary image): the 3D view on
+// Draws a project's summary image (View ▸ Present ▸ Summary Image): the 3D view on
 // the left, the project's name, place and figures (core/eval/shareCard.js) on the
 // right, 1200 × 630 px, the size link previews use. Text comes in rendered; the image
 // is saved by the caller, never sent anywhere.

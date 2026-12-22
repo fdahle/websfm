@@ -59,7 +59,10 @@ of its triangles, to see its resolution.
 - **Views** saves where the camera stands under a name, perspective or orthographic, and
   brings it back with a click. Views stay with the project; one saved on an earlier sparse
   model is shown in italics, as it may show another place now.
-- **Present ▸ Save Image** saves the view as a PNG, as it is on screen.
+- **Present ▸ Save Image** saves the view as a PNG, as it is on screen. **Summary Image**
+  saves it beside the project's name, where the photos were taken and its main figures:
+  photos aligned, tie points, the mean reprojection error and, with GCPs, the checkpoint
+  error. It is made in the browser and only saved, for you to show or share.
 - **Cameras**, **Grid** and **Legend** show or hide the camera frustums, the ground
   grid and the colour legend. The two steppers set the point size and the size of
   the camera frustums.

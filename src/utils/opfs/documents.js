@@ -122,6 +122,11 @@ export async function listDocumentVersions(projectId) {
   return out.sort((a, b) => b.time - a.time)
 }
 
+/** The document `doc` (gcps.json …) as it is saved now, or null for none. */
+export async function loadDocument(projectId, doc) {
+  return HISTORY_DOCUMENTS.includes(doc) ? loadDoc(projectId, doc) : null
+}
+
 /** An earlier version's document, or null when it is gone or unreadable. */
 export async function readDocumentVersion(projectId, name) {
   try {

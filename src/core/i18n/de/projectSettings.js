@@ -36,6 +36,8 @@ export default {
     title: 'Koordinatensystem',
     desc: 'Arbeits-CRS für Karten, GCPs, Footprints und Kamerapositionen. Eine Änderung projiziert die räumlichen Daten des Projekts um.',
   },
+  history:
+    'GCPs, Maßstäbe, Sensoren, Kamerapositionen, Messungen, Vektorebenen und Workflows, wie sie waren, bevor Sie sie geändert haben.',
   storage: {
     title: 'Projektspeicher',
     desc: 'Nur die Dateien dieses Projekts.',
@@ -49,6 +51,12 @@ export default {
       depthmaps: 'Tiefenkarten',
       products: 'DEM- & Orthofoto-Produkte',
       project: 'Projektmetadaten',
+      reconstruction: 'Modelle, Punktwolken & Meshes',
+      descriptors: 'Deskriptoren',
+      keypointColours: 'Keypoint-Farben',
+      masks: 'Masken',
+      data: 'GCPs, Kamerapositionen & andere Änderungen',
+      internal: 'Protokoll, Änderungsverlauf & Dialogeinstellungen',
     },
     recomputable: 'Neu berechenbare Daten',
     recomputableDesc: 'Bildumwandlungen, Tiefenkarten, DEMs und Orthofotos.',

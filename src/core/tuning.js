@@ -1861,7 +1861,7 @@ export const RESIDENT_TUNING = {
 
 // Earlier versions of a project's small documents (GCPs, scale bars, sensors, camera
 // positions, measurements, vector layers, workflows), kept beside the project and put
-// back by Other ▸ Earlier Versions (core/documentHistory.js, utils/opfs/documents.js).
+// back by Project Settings ▸ Edit History (core/documentHistory.js, utils/opfs/documents.js).
 export const HISTORY_TUNING = {
   // How many earlier versions of each document are kept; the oldest goes first. Each
   // is a copy of a small file.

@@ -18,10 +18,6 @@ import EvalProductsSection from './EvalProductsSection.vue'
 import { useI18n } from '../../../composables/useI18n.js'
 import { LANGUAGES, loadLanguage } from '../../../core/i18n/index.js'
 import { prefGet, prefSet } from '../../../utils/localPrefs.js'
-import { shareCardFacts, shareCardFileName } from '../../../core/eval/shareCard.js'
-import { drawShareCard } from '../../../utils/shareCard.js'
-import { viewSnapshot } from '../../../composables/useProjectPreview.js'
-import { placeAt } from '../../../composables/usePlaceName.js'
 
 // The Quality Report hub (PLAN-eval-quality-hub WS0): one wide modal, a left section
 // nav, an Overview landing page, and the eight former eval modals folded into section
@@ -35,9 +31,9 @@ const emit = defineEmits(['close', 'open-image', 'open-match-list', 'open-image-
 const recon = useReconstructionStore()
 const matchesStore = useMatchesStore()
 const projects = useProjectsStore()
-const { buildExportReport, computeHealth } = useQualityReport()
+const { buildExportReport } = useQualityReport()
 const { log } = useLog()
-const { t, tx } = useI18n()
+const { t } = useI18n()
 
 const active = ref(props.section || 'overview')
 
@@ -111,46 +107,6 @@ async function onExport() {
     exporting.value = false
   }
 }
-
-// Save summary image: the 3D view (when it is in front) with the project's main
-// figures, as a PNG for the user to show (core/eval/shareCard.js, utils/shareCard.js).
-const savingCard = ref(false)
-async function onSaveCard() {
-  savingCard.value = true
-  try {
-    const { snapshot, rows } = await computeHealth()
-    const facts = shareCardFacts({
-      imageCount: snapshot.imageCount,
-      registeredCount: snapshot.registeredCount,
-      tiePoints: recon.mainSparseCloud?.points?.length ?? 0,
-      reproj: snapshot.reproj,
-      rows,
-    })
-    const shot = await viewSnapshot()
-    const view = shot ? await createImageBitmap(shot.blob) : null
-    const place = await placeAt(projects.currentProject?.location ?? null)
-    const blob = await drawShareCard({
-      view,
-      title: projects.currentProjectName || t('shareCard.untitled'),
-      place: place ? tx(place) : '',
-      facts: facts.map((f) => ({ label: tx(f.label), value: tx(f.value) })),
-      footer: t('shareCard.made'),
-    })
-    view?.close()
-    const name = shareCardFileName(projects.currentProjectName)
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = name
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 2000)
-    log(`Saved summary image "${name}" (${view ? 'with' : 'without'} the 3D view)`, 'success', 'Evaluate')
-  } catch (err) {
-    log(`Saving the summary image failed: ${err?.message ?? err}`, 'error', 'Evaluate')
-  } finally {
-    savingCard.value = false
-  }
-}
 </script>
 
 <template>
@@ -201,14 +157,6 @@ async function onSaveCard() {
         @click="onExport"
       >
         {{ exporting ? t('quality.hub.exporting') : t('quality.hub.export') }}
-      </button>
-      <button
-        class="btn"
-        :disabled="savingCard"
-        :title="savingCard ? t('shareCard.saving') : t('shareCard.saveTitle')"
-        @click="onSaveCard"
-      >
-        {{ t('shareCard.save') }}
       </button>
       <button class="btn" @click="emit('close')">{{ t('common.close') }}</button>
     </template>

@@ -956,7 +956,7 @@ export const useReconstructionStore = registerProjectStore(
       depthCameraKeys,
       // The region a run applies right now, or null (Keep valid depth maps keys on it).
       activeRegion,
-      // Project ▸ Check and Repair reads the depth index again after a repair.
+      // Project Settings ▸ Check files reads the depth index again after a repair.
       loadDepthIndexIntoMeta,
       forgetDepthMap,
       depthMapCount,

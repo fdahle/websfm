@@ -8,6 +8,7 @@ import { useReconstructionStore } from '../../stores/useReconstructionStore.js'
 import { useModalsStore } from '../../stores/useModalsStore.js'
 import { useImagesStore } from '../../stores/useImagesStore.js'
 import { openFieldCheckWorkflow } from '../../composables/useFieldCheck.js'
+import { openRebuildWorkflow } from '../../composables/useRebuildOutdated.js'
 import { useTheme } from '../../composables/useTheme.js'
 import { useAppContext } from '../../appContext.js'
 import { altPendingConfirm } from '../../composables/useConfirmations.js'
@@ -26,12 +27,12 @@ import SettingsModal from './app/SettingsModal.vue'
 const DebugSummaryModal = defineAsyncComponent(() => import('./app/DebugSummaryModal.vue'))
 const FlagsModal = defineAsyncComponent(() => import('./app/FlagsModal.vue'))
 const SystemInfoModal = defineAsyncComponent(() => import('./app/SystemInfoModal.vue'))
-const ProjectCheckModal = defineAsyncComponent(() => import('./project/ProjectCheckModal.vue'))
 const ProjectHistoryModal = defineAsyncComponent(() => import('./project/ProjectHistoryModal.vue'))
 const ReportProblemModal = defineAsyncComponent(() => import('./app/ReportProblemModal.vue'))
 const WhatsNewModal = defineAsyncComponent(() => import('./app/WhatsNewModal.vue'))
 const WorkflowBuilderModal = defineAsyncComponent(() => import('./pipeline/WorkflowBuilderModal.vue'))
 const FieldCheckModal = defineAsyncComponent(() => import('./pipeline/FieldCheckModal.vue'))
+const RebuildModal = defineAsyncComponent(() => import('./pipeline/RebuildModal.vue'))
 
 // The project-level dialogs, lifted out of App.vue: the project picker and its
 // load overlay, the workflow builder, settings, the shared confirm dialogs and the
@@ -68,12 +69,12 @@ const {
   settingsOpen,
   shortcutsOpen,
   systemInfoOpen,
-  projectCheckOpen,
   projectHistoryOpen,
   reportProblemOpen,
   whatsNewOpen,
   workflowBuilderOpen,
   fieldCheckOpen,
+  rebuildOpen,
 } = storeToRefs(useModalsStore())
 const { images } = storeToRefs(useImagesStore())
 // The project list marks the projects other tabs have open; a tab closed since says nothing.
@@ -105,6 +106,8 @@ const {
   onWorkflowRun,
   onWorkflowUpdate,
   runFieldCheck,
+  runRebuild,
+  handleCommand,
   openExample,
   openProjectFolder,
   pendingConfirm,
@@ -251,6 +254,24 @@ const shownProgressTitle = computed(() =>
     />
   </Teleport>
 
+  <!-- Before the command modals too: Georeference opens above it, then returns here. -->
+  <Teleport to="body">
+    <RebuildModal
+      v-if="rebuildOpen"
+      :state="workflowState"
+      :busy="progressOpen || workflowRunning"
+      @close="rebuildOpen = false"
+      @run="runRebuild"
+      @georeference="handleCommand('georeference')"
+      @open-builder="
+        (request) => {
+          rebuildOpen = false
+          openRebuildWorkflow(request)
+        }
+      "
+    />
+  </Teleport>
+
   <!-- Kept before the command modals in DOM order: an interactive workflow block
        opens its existing modal above the builder, then returns here to continue. -->
   <Teleport to="body">
@@ -344,6 +365,13 @@ const shownProgressTitle = computed(() =>
       v-if="projectSettingsOpen && currentProject"
       :project="currentProject"
       :clear-derived="clearCurrentProjectDerived"
+      :reload-depth-index="() => reconstructionStore.loadDepthIndexIntoMeta()"
+      @open-history="
+        () => {
+          projectSettingsOpen = false
+          projectHistoryOpen = true
+        }
+      "
       @close="projectSettingsOpen = false"
       @rename="(name) => renameProject(currentProjectId, name)"
       :busy="workInFlight"
@@ -376,13 +404,6 @@ const shownProgressTitle = computed(() =>
   <Teleport to="body">
     <AboutModal v-if="aboutOpen" @close="aboutOpen = false" />
     <SystemInfoModal v-if="systemInfoOpen" @close="systemInfoOpen = false" />
-    <ProjectCheckModal
-      v-if="projectCheckOpen"
-      :project-id="currentProjectId"
-      :busy="workInFlight"
-      :reload-depth-index="() => reconstructionStore.loadDepthIndexIntoMeta()"
-      @close="projectCheckOpen = false"
-    />
     <ProjectHistoryModal
       v-if="projectHistoryOpen"
       :project-id="currentProjectId"

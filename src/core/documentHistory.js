@@ -2,8 +2,8 @@
 // before a save writes over a document, the version on disk is copied to
 // internal/history/<stem>.<time>.json when the newest copy there is older than
 // HISTORY_TUNING.minGapMinutes, and the copies past HISTORY_TUNING.versionsKept go,
-// oldest first (utils/opfs/documents.js). Other ▸ Earlier Versions lists them and puts
-// one back (composables/useDocumentHistory.js). `<time>` is when that version was
+// oldest first (utils/opfs/documents.js). Project settings ▸ Edit history lists them and
+// puts one back (composables/useDocumentHistory.js). `<time>` is when that version was
 // saved, in ms since 1970.
 import { HISTORY_TUNING } from './tuning.js'
 import { DATA_DOCUMENTS } from './projectLayout.js'
@@ -42,19 +42,55 @@ export function versionsToDrop(times, { keep = HISTORY_TUNING.versionsKept } = {
   return [...times].sort((a, b) => b - a).slice(Math.max(0, keep))
 }
 
-const count = (v) => (Array.isArray(v) ? v.length : v && typeof v === 'object' ? Object.keys(v).length : 0)
+// Where each document keeps its list, and what identifies an entry of it.
+const LISTS = {
+  'gcps.json': ['gcps', 'id'],
+  'sensors.json': ['sensors', 'id'],
+  'poses.json': ['poses', 'imageId'],
+  'scalebars.json': ['bars', 'id'],
+  'measurements.json': ['records', 'id'],
+  'footprints.json': ['sets', 'id'],
+  'workflows.json': ['workflows', 'id'],
+}
+const listOf = (doc, data) => {
+  const v = data?.[LISTS[doc]?.[0]]
+  return Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : []
+}
 
 /** What a version holds, in a few words (a message), or null when it cannot tell. */
 export function versionSummary(doc, data) {
-  if (!data || typeof data !== 'object') return null
-  const n = {
-    'gcps.json': () => count(data.gcps),
-    'sensors.json': () => count(data.sensors),
-    'poses.json': () => count(data.poses),
-    'scalebars.json': () => count(data.bars),
-    'measurements.json': () => count(data.records),
-    'footprints.json': () => count(data.sets),
-    'workflows.json': () => count(data.workflows),
-  }[doc]?.()
-  return n == null ? null : msg(`history.summary.${stemOf(doc)}`, { n })
+  if (!data || typeof data !== 'object' || !LISTS[doc]) return null
+  return msg(`history.summary.${stemOf(doc)}`, { n: listOf(doc, data).length })
+}
+
+/**
+ * What happened to a document's entries between a version and now (`now` null: the
+ * document is gone, so everything in the version was removed since).
+ * @returns {{ added: number, removed: number, changed: number }|null}  null when the
+ *   version cannot be read
+ */
+export function changesSince(doc, version, now) {
+  if (!version || typeof version !== 'object' || !LISTS[doc]) return null
+  const key = LISTS[doc][1]
+  const before = new Map(listOf(doc, version).map((x, i) => [x?.[key] ?? `#${i}`, x]))
+  let added = 0,
+    changed = 0
+  for (const [i, x] of listOf(doc, now).entries()) {
+    const id = x?.[key] ?? `#${i}`
+    if (!before.has(id)) added++
+    else {
+      if (JSON.stringify(before.get(id)) !== JSON.stringify(x)) changed++
+      before.delete(id)
+    }
+  }
+  return { added, removed: before.size, changed }
+}
+
+/** Those changes in a few words (a message): "2 added and 1 changed since". */
+export function changesText(changes) {
+  if (!changes) return null
+  const parts = ['added', 'changed', 'removed'].filter((k) => changes[k] > 0)
+  return parts.length
+    ? msg('history.since', { list: parts.map((k) => msg(`history.change.${k}`, { n: changes[k] })) })
+    : msg('history.same')
 }

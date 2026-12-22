@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import CrsPicker from '../../controls/CrsPicker.vue'
 import CrsSuggestion from '../ui/CrsSuggestion.vue'
+import ProjectFilesCheck from './ProjectFilesCheck.vue'
 import ModalShell from '../ui/ModalShell.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import { ARCHIVE_DERIVED_DIRS } from '../../../core/io/projectArchive.js'
@@ -20,6 +21,8 @@ const props = defineProps({
   crsSuggestion: { type: Object, default: null },
   // Chromium-only (showDirectoryPicker): moving between browser storage and a folder.
   folderSupported: { type: Boolean, default: false },
+  // Reads the depth index again after Check files took maps out of it.
+  reloadDepthIndex: { type: Function, default: null },
   // A run is in flight (App's workInFlight): the capture type, which runs read, waits.
   busy: { type: Boolean, default: false },
 })
@@ -32,6 +35,7 @@ const emit = defineEmits([
   'move-to-folder',
   'move-to-browser',
   'export-file',
+  'open-history',
 ])
 const { t, tx, locale } = useI18n()
 const inFolder = computed(() => isFolderProject(props.project))
@@ -78,6 +82,12 @@ const SECTION_KEYS = {
   'depthmaps': 'depthmaps',
   'products': 'products',
   'project': 'project',
+  'reconstruction': 'reconstruction',
+  'descriptors': 'descriptors',
+  'keypoint_colors': 'keypointColours',
+  'masks': 'masks',
+  'data': 'data',
+  'internal': 'internal',
 }
 const sectionLabel = (id) => (SECTION_KEYS[id] ? t(`projectSettings.storage.section.${SECTION_KEYS[id]}`) : id)
 const errorText = (err) => txError(err)
@@ -223,6 +233,14 @@ onMounted(measure)
       </section>
 
       <section class="section">
+        <h3>{{ t('history.title') }}</h3>
+        <p>{{ t('projectSettings.history') }}</p>
+        <div class="action-row">
+          <button class="btn" @click="emit('open-history')">{{ t('history.open') }}</button>
+        </div>
+      </section>
+
+      <section class="section">
         <div class="section-heading">
           <div>
             <h3>{{ t('projectSettings.storage.title') }}</h3>
@@ -265,6 +283,12 @@ onMounted(measure)
           </button>
         </div>
         <div v-if="error" class="error" aria-live="polite">{{ tx(error) }}</div>
+        <ProjectFilesCheck
+          :project-id="project.id"
+          :busy="busy"
+          :reload-depth-index="reloadDepthIndex"
+          @changed="measure"
+        />
       </section>
     </div>
     <template #footer>

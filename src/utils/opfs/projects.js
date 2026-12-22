@@ -307,7 +307,7 @@ export async function getProjectFile(projectId, relPath) {
 }
 
 /**
- * Remove the project file at `relPath` ('/'-joined; Project ▸ Check and Repair). A binary
+ * Remove the project file at `relPath` ('/'-joined; Project Settings ▸ Check files). A binary
  * part goes under its document's lock, so it never races a save of that document; a
  * file already gone is not an error.
  */
