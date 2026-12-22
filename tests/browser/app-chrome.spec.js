@@ -26,6 +26,8 @@ for (const lang of ['en', 'de'])
     await page.getByRole('button', { name: create, exact: true }).click()
     await expect(page.locator('.loading-overlay')).toHaveCount(0)
     await expect(page.locator('.viewer')).toBeVisible()
+    // The widest common system font (CI's), so a label too long fails on every machine.
+    await page.addStyleTag({ content: ".ribbon * { font-family: 'DejaVu Sans', Verdana, sans-serif !important }" })
     const heights = new Set()
     const tabs = page.locator('.ribbon [role=tab]')
     const count = await tabs.count()

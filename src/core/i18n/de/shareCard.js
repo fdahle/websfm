@@ -1,4 +1,4 @@
-// Das Übersichtsbild eines Projekts (Ansicht ▸ Präsentieren ▸ Übersichtsbild; core/eval/shareCard.js).
+// Das Infobild eines Projekts (Ansicht ▸ Präsentieren ▸ Infobild; core/eval/shareCard.js).
 export default {
   untitled: 'Projekt',
   photos: 'Ausgerichtete Fotos',

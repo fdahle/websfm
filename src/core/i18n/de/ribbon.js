@@ -587,11 +587,11 @@ export default {
       tip: 'Den Kamerastandpunkt unter einem Namen speichern und später dorthin zurückkehren',
     },
     'view-save-image': {
-      label: 'Bild\nspeichern',
+      label: '3D-Bild',
       tip: 'Die 3D-Ansicht als PNG-Bild speichern, wie sie auf dem Bildschirm ist',
     },
     'view-save-summary': {
-      label: 'Übersichts-\nbild',
+      label: 'Infobild',
       tip: 'Die 3D-Ansicht als PNG-Bild speichern, daneben der Name und die wichtigsten Zahlen des Projekts, zum Zeigen',
     },
     'img-prev': { label: 'Zurück', tip: 'Das vorige Foto der Bildliste zeigen' },
