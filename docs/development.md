@@ -204,7 +204,7 @@ main`), or `npm run test:browser` locally. A tag whose browser tests fail does n
 deploy.
 
 A release with a new model or ONNX Runtime version needs its files in the R2 bucket first;
-the deploy does not upload them ([deployment.md](deployment.md#once-cloudflare-and-github),
+the deploy does not upload them, and stops when one is missing ([deployment.md](deployment.md#once-cloudflare-and-github),
 step 4).
 
 `npm run release` lists the `feat` / `fix` / `perf` commits since the last tag (add an entry for any

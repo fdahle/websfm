@@ -266,7 +266,8 @@ jobs:
   # after all three, and then the tag's pinned copy at websfm.app/v/<version>/
   # (docs/deployment.md ▸ Cloudflare).
   # The R2 files (models, ORT's WebGPU wasm) are not uploaded here: run
-  # `deploy-cloudflare.mjs --upload` by hand after a model or ORT change.
+  # `deploy-cloudflare.mjs --upload` by hand after a model or ORT change. The deploy
+  # stops when one is missing.
   deploy:
     needs: [lint, unit, build, rust, interop, browser]
     # A skipped job would skip this one too, so the results are tested by hand: a tag

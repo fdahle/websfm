@@ -235,7 +235,8 @@ git push -f origin main:experimental    # undo: back to main
    curl -I https://websfm.app/models/<file>   # 200, not 404
    ```
 
-   The deploy does not notice a missing model: the site works, and its download fails.
+   Every deploy without `--upload` first asks websfm.app for these files and stops,
+   naming them, when one is missing or has other bytes (`scripts/live-files.mjs`).
    The first deploy of each creates its custom domain
    (`websfm.app`, `dev.websfm.app`, `experimental.websfm.app`).
 

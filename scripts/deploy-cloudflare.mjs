@@ -15,6 +15,8 @@
 // --upload puts them there; the bucket is shared by all environments. A model file
 // already in the bucket is never replaced by different bytes: the pinned versions
 // still load it by that name, so new weights get a new file name (registry.js).
+// Without --upload the deploy stops when the bucket lacks one of those files or holds other
+// bytes: the site would go up with a download that fails.
 //
 // --pinned builds the app again under /v/<version>/ (its own directory, not dist/) and
 // puts it in the bucket under v/<version>/, where worker.js serves it: the copy of a
@@ -22,13 +24,12 @@
 // from the site's /models/ and /examples/; its ORT files go to the bucket's ort/, which
 // all versions share (they are named by ORT's version).
 import { spawn, spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
 import { readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import packageJson from '../package.json' with { type: 'json' }
+import { compareWithLive, filesNotLive } from './live-files.mjs'
 
 const WRANGLER = 'wrangler@4'
 const BUCKET = 'websfm-data'
@@ -62,30 +63,6 @@ async function listFiles(dir) {
       // relative(), not a slice: a top-level entry's parentPath keeps the trailing slash.
       .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join('/'))
   )
-}
-
-function md5(file) {
-  return new Promise((resolve, reject) => {
-    const hash = createHash('md5')
-    createReadStream(file)
-      .on('data', (chunk) => hash.update(chunk))
-      .on('end', () => resolve(hash.digest('hex')))
-      .on('error', reject)
-  })
-}
-
-// 'new' (not in the bucket), 'same' (these bytes are there) or the reason it differs.
-// R2's ETag is the MD5 of a single-part upload; a multipart one ("…-N") is compared by size.
-async function compareWithLive(file, path) {
-  const res = await fetch(`${LIVE}/${file}`, { method: 'HEAD' })
-  if (res.status === 404) return 'new'
-  if (!res.ok) throw new Error(`HEAD ${LIVE}/${file}: HTTP ${res.status}`)
-  const etag = (res.headers.get('ETag') ?? '').replace(/^W\//, '').replaceAll('"', '')
-  const size = Number(res.headers.get('Content-Length'))
-  const local = (await stat(path)).size
-  if (local !== size) return `${size.toLocaleString('en')} bytes there, ${local.toLocaleString('en')} here`
-  if (/^[0-9a-f]{32}$/.test(etag) && etag !== (await md5(path))) return 'same size, different bytes'
-  return 'same'
 }
 
 function putObject(key, file) {
@@ -180,7 +157,7 @@ for (const { file, size } of large) console.log(`  ${file} (${(size / 2 ** 20).t
 if (upload) {
   for (const { file } of large) {
     if (file.startsWith('models/')) {
-      const state = await compareWithLive(file, dist + file)
+      const state = await compareWithLive(LIVE, file, dist + file)
       if (state === 'same') {
         console.log(`  ${file}: already in the bucket`)
         continue
@@ -195,8 +172,26 @@ if (upload) {
     }
     run('npx', ['--yes', WRANGLER, 'r2', 'object', 'put', `${BUCKET}/${file}`, '--file', dist + file, '--remote'])
   }
-} else if (!dryRun) {
-  console.log('(not uploaded: pass --upload after a model or ORT change)')
+} else {
+  const missing = await filesNotLive(
+    LIVE,
+    large.map((l) => l.file),
+    dist,
+  )
+  if (missing.length) {
+    console.error(`✗ Not deployed: ${LIVE} does not serve ${missing.length} of the files this build needs from R2:`)
+    for (const { file, state } of missing) {
+      console.error(`  ${file}: ${state === 'new' ? 'missing' : state}`)
+      if (state === 'new')
+        console.error(`    npx ${WRANGLER} r2 object put ${BUCKET}/${file} --file dist/${file} --remote`)
+    }
+    console.error(
+      'Upload a missing file with the command under it (npm run fetch:models && npm run build:release puts ' +
+        'it in dist/), then run the deploy again. New weights need a new file name (src/core/models/registry.js).',
+    )
+    process.exit(1)
+  }
+  console.log(`✓ ${LIVE} serves all ${large.length}`)
 }
 
 run('npx', ['--yes', WRANGLER, 'deploy', '--config', config, `--env=${env}`, ...(dryRun ? ['--dry-run'] : [])])
