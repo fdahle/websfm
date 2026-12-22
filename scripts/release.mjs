@@ -20,7 +20,7 @@ import { bumpVersion, cutRelease, stampCitation } from '../src/core/help/changel
 
 const args = process.argv.slice(2)
 const dryRun = args.includes('--dry-run')
-const kind = args.find((a) => !a.startsWith('--')) ?? 'minor'
+const kind = args.find((a) => !a.startsWith('-')) ?? 'minor'
 
 const root = new URL('../', import.meta.url)
 const FILES = ['CHANGELOG.md', 'package.json', 'package-lock.json', 'CITATION.cff']
@@ -46,6 +46,11 @@ function fail(message) {
   console.error(`release: ${message}`)
   process.exit(1)
 }
+
+// Anything else is refused: an ignored `--help` cut a real release once.
+const unknown = args.filter((a) => a !== '--dry-run' && a !== kind)
+if (unknown.length)
+  fail(`unknown argument ${unknown.join(' ')}. Usage: npm run release -- [minor|patch|major|x.y.z] [--dry-run]`)
 
 // Only the release files must be clean; other work in progress may stay uncommitted.
 const dirty = git('status', '--porcelain', '--', ...FILES)

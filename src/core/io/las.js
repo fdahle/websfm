@@ -107,7 +107,7 @@ export function* cloudToLasParts(
   const scale = [scaleFor(maxX - minX), scaleFor(maxY - minY), scaleFor(maxZ - minZ)]
   const offset = [minX, minY, minZ]
   onLog?.(
-    `LAS ${las14 ? '1.4' : ''}export: ${n.toLocaleString('en')} points, scale [${scale.map((s) => s.toPrecision(3)).join(', ')}], ` +
+    `LAS ${las14 ? '1.4 ' : ''}export: ${n.toLocaleString('en')} points, scale [${scale.map((s) => s.toPrecision(3)).join(', ')}], ` +
       `offset [${offset.map((o) => o.toPrecision(6)).join(', ')}]` +
       (!crsCode
         ? ', no CRS VLR (local frame)'
