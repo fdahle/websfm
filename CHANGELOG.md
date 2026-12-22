@@ -5,6 +5,8 @@ Notable changes to WebSfM. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-22
+
 ### Added
 - **Guided matching for Sparse Model.** A new advanced setting, Guided matching, searches each matched pair again once its photos are placed, along the line where a feature's partner must lie, and finds matches that look-alike features had hidden from matching. It adds tie points on repetitive façades and large blocks and often makes the cameras a little more accurate, at about half again the time of the step; it is off by default.
 - **A warning before a run that will not fit in browser storage.** Detect Features, Depth Maps, Dense Model, DEM and Orthophoto estimate what they will write before they start, and when browser storage is short they offer to move the project to a folder on disk first, to run anyway or to cancel, instead of stopping halfway with storage full.
