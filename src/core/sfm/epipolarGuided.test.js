@@ -85,6 +85,35 @@ describe('epipolarGuidedMatches', () => {
     expect(run(scene(), { maxDist2: null }).pairs).toEqual([])
   })
 
+  // Keypoints a little outside the photo's left edge (undistortion puts some there) belong to
+  // its first column. Twenty tie points 10 m away sit there and bound the search of the free
+  // keypoint beside them, so the same feature seen again at 30 m, on the same epipolar line,
+  // is not searched; without that bound the two are ambiguous and nothing matches.
+  it("counts tie points outside the photo's left edge as its first column", () => {
+    const right = { R: I, t: [1, 0, 0], K }
+    const inA = [...Array.from({ length: 20 }, (_, i) => [-1, 194 + 3 * i, 10]), [600, 220, 40], [1, 220, 10]]
+    const inB = inA.map(([u, v, z]) => [u + K.fx / z, v])
+    inB.push([1 + K.fx / 30, 220])
+    const desc = (i) => Array.from({ length: 128 }, (_, j) => (37 * i + 11 * j * (i + 1)) % 200)
+    const kps = [inA, inB].map((list) => ({
+      xy: Float32Array.from(list.flatMap((p) => p.slice(0, 2))),
+      n: list.length,
+    }))
+    const descs = [
+      Uint8Array.from(inA.flatMap((_, i) => desc(i))),
+      Uint8Array.from(inB.flatMap((_, i) => desc(i === 22 ? 21 : i))),
+    ]
+    const tracks = createTrackStore([kps[0].n, kps[1].n])
+    for (let i = 0; i < 21; i++) {
+      const [u, v, z] = inA[i]
+      const p = tracks.addPoint(((u - K.cx) / K.fx) * z, ((v - K.cy) / K.fy) * z, z)
+      tracks.addView(p, 0, i)
+      tracks.addView(p, 1, i)
+    }
+    const { pairs } = run({ tracks, kps, descs }, { cameras: new Map([...cameras, ['b', right]]) })
+    expect(pairs.map((p) => [...p.matches])).toEqual([[21, 21]])
+  })
+
   it('needs both photos registered', () => {
     const s = scene()
     const res = epipolarGuidedMatches({

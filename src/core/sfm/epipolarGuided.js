@@ -130,8 +130,8 @@ function tieDepthGrid(tracks, img, kps, cam, cell) {
     if (p < 0) continue
     const zc = depthIn(cam, tracks.x(p), tracks.y(p), tracks.z(p))
     if (!(zc > 0)) continue
-    const c = Math.min(cols - 1, Math.floor(kps.xy[2 * k] / cell)),
-      r = Math.min(rows - 1, Math.floor(kps.xy[2 * k + 1] / cell))
+    const c = Math.min(cols - 1, Math.max(0, Math.floor(kps.xy[2 * k] / cell))),
+      r = Math.min(rows - 1, Math.max(0, Math.floor(kps.xy[2 * k + 1] / cell)))
     const i = r * cols + c
     if (zc < lo[i]) lo[i] = zc
     if (zc > hi[i]) hi[i] = zc
