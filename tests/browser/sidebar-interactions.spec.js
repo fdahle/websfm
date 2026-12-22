@@ -89,9 +89,15 @@ test('sidebar rows rename, expand and confirm through the shared primitives', as
     },
     { h: viewport.height },
   )
-  const box = await menu.boundingBox()
-  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height)
-  expect(box.y).toBeGreaterThan(0)
+  // It opens at the cursor and is lifted before the next paint; a box read in between is
+  // the one at the cursor, so ask until it is placed.
+  await expect
+    .poll(async () => {
+      const box = await menu.boundingBox()
+      return box && box.y + box.height
+    })
+    .toBeLessThanOrEqual(viewport.height)
+  expect((await menu.boundingBox()).y).toBeGreaterThan(0)
 
   // Remove asks first; Cancel keeps the cloud.
   await menu.getByRole('button', { name: 'Remove' }).click()
