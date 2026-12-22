@@ -53,13 +53,13 @@ same vertical datum. **Auto** tries them in that order and the log says which pl
 Each block keeps its own shape and its own lens. [Optimize Cameras](guide:optimize-cameras) adjusts the two
 together; the [georeference](help:georeferencing) is fitted again on the merged model,
 from the GCPs of both. Where the blocks overlap, Match Features with **Match only new
-pairs** and then Sparse Reconstruction ▸ **Add to the model** tie them with matches too.
+pairs** and then Sparse Model ▸ **Add to the model** tie them with matches too.
 
 ## Leaving the model behind
 The imported photos are matched among themselves, but not yet with this project's.
 1. **Match Features** with **Match only new pairs** on (it starts on by itself here):
    only the pairs between the two blocks are matched.
-2. **Sparse Reconstruction ▸ Add to the model** places the imported photos into the
+2. **Sparse Model ▸ Add to the model** places the imported photos into the
    model. With **Existing cameras ▸ Fixed** this project's cameras stay where they are,
    and so do its depth maps, clouds and rasters; **Refined** lets every camera move
    with the new ones. Without a model yet, **Rebuild** makes one from all photos.

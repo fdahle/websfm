@@ -67,6 +67,10 @@ components/*.vue ──► stores/*.js ──► workers/computeClient.js ──
   project format and its migrations (a step that needs old code keeps a frozen copy in
   `core/migrations/`), and the operation registry (`core/operations.js`).
 
+- **`src/pinnedNotice/`**: the notice an old version at `/v/<version>/` shows when there is
+  a newer one. The build emits it as a script of its own and the Worker adds it to those
+  pages ([docs/deployment.md](docs/deployment.md#pinned-versions)), so it shares no code
+  with the app it runs in.
 - **`crates/`**: six Rust crates compiled to WASM: `sift`, `matching`,
   `reconstruction` (PnP, bundle adjustment, PatchMatch), `mesh` (screened Poisson),
   `imagecodec` (TIFF decode) and `lazcodec` (LAZ). See [`crates/README.md`](crates/README.md).
@@ -105,7 +109,7 @@ a change to one keeps older projects opening (format migrations).
 
 ## Following one operation through the code
 
-Every pipeline step takes the same path. Here is **Products ▸ DEM**, from the button
+Every pipeline step takes the same path. Here is **Reconstruct ▸ DEM**, from the button
 to the algorithm; the other steps differ only in file names.
 
 | Layer | File | What it does there |
@@ -136,7 +140,7 @@ to the algorithm; the other steps differ only in file names.
 | add an import format | a reader in `core/io/` | `composables/useImportRouting.js` (and `core/io/importKind.js` for dropped files) |
 | add an export format | a writer in `core/products/exporters.js` or `core/io/` | `components/modals/products/ExportModal.vue`, `workers/ops/export.js` |
 | add per-project state | a store in `stores/` | register it with `registerProjectStore` (`stores/projectStores.js`) so it saves and reopens with the project |
-| change a WebGPU kernel | `workers/gpu/`.| PatchMatch exists twice (WGSL, Rust `mvs.rs`) and changes in both; `tests/bench/patchmatchCases.js` holds both to the same accuracy (`npm test` for Rust, the nightly browser suite and `scripts/bench/checks/gpu-depth-check.mjs` for WGSL) ([`workers/gpu/README.md`](src/workers/gpu/README.md)) |
+| change a WebGPU kernel | `workers/gpu/` | PatchMatch exists twice (WGSL, Rust `mvs.rs`) and changes in both; `tests/bench/patchmatchCases.js` holds both to the same accuracy (`npm test` for Rust, the nightly browser suite and `scripts/bench/checks/gpu-depth-check.mjs` for WGSL) ([`workers/gpu/README.md`](src/workers/gpu/README.md)) |
 | add or change a processing dialog | its `SettingsStep`s in `components/modals/` | the effect lines in `core/stepEffects/<dialog>.js` and their test ([conventions](docs/conventions.md#dialogs-of-a-processing-step)) |
 | mark a feature experimental | an entry in `core/help/experimental.js` | an `ExperimentalBadge` where the feature shows; remove both once it is checked on real data |
 | explain a concept | a new entry in `src/glossary/<category>/` | aliases auto-link it in all help text |

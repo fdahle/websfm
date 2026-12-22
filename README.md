@@ -101,14 +101,16 @@ methods behind each stage.
 | --- | --- |
 | **Import** | Photos, video (frames picked by camera motion and sharpness), masks, camera poses and calibration, GCPs, polygon and line layers (CSV, GeoJSON, GeoPackage, Shapefile), reference DEMs and orthophotos, point clouds and meshes; projects from COLMAP, Metashape, OpenSfM, OpenMVG, NVM and Bundler |
 | **Alignment** | SIFT or learned detectors (ALIKED, DISK, SuperPoint); brute-force, LightGlue or FlexGlue matching with RANSAC verification; incremental reconstruction with bundle adjustment and self-calibration, fisheye lenses included; the Workflow Builder runs the stages in one go, with quality gates between them |
-| **Georeferencing** | GCPs marked in the photos or on the map, or found automatically against a reference orthophoto or a free Sentinel-2 image; RTK and EXIF camera positions; scale bars; any CRS (proj4); DEM co-registration |
+| **Masks** | By rule (the photo's edges, printed text, a colour, flat areas such as sky or water, everything but the object), from mask files, or painted by hand with Smart Select's help |
+| **Georeferencing** | GCPs marked in the photos or on the map, or found automatically against a reference orthophoto or a free Sentinel-2 image; RTK and EXIF camera positions; scale bars; any CRS (proj4), with datum grids you load for centimetre-level shifts; camera positions that disagree with the rest found and left out; DEM co-registration |
 | **Dense** | PatchMatch depth maps on the graphics card (WebGPU) or the CPU, fused into a dense point cloud |
 | **Products** | DSM and bare-earth DTM, true orthophoto, screened-Poisson mesh with texture, reflectance maps from multispectral cameras, contours, slope, aspect and hillshade |
 | **Clouds and meshes** | Filter, remove outliers, subsample, crop, merge, transform, align by point pairs or ICP, classify ground, estimate normals; clean, smooth, decimate and texture meshes |
 | **Measure** | Distances, areas, profiles and volumes on the map and in 3D, DEM of difference, cloud-to-reference distances, sections |
 | **Historical imagery** | Film scans: fiducial detection and calibration, reseau grids, half-frame scans, panoramic satellite strips |
-| **Quality** | The Quality Report: matching, sparse model, calibration, checkpoint accuracy, coverage, depth coverage, DEM against a reference |
-| **Export** | Point clouds as PLY, LAS, LAZ, COPC, E57 or XYZ, leaving out classes or what lies outside the Region; meshes as PLY, glTF, OBJ or STL; Cesium 3D Tiles; DEMs as GeoTIFF, Cloud-Optimized GeoTIFF or ESRI ASCII; orthophotos as GeoTIFF, Cloud-Optimized GeoTIFF, PNG or JPEG with a world file, MBTiles or XYZ tiles; both in another CRS or at another cell size; vector layers and footprints as GeoJSON, KML, GeoPackage, Shapefile or DXF; camera poses and calibration; projects for COLMAP, OpenMVG, VisualSFM, Metashape and NeRF tools (transforms.json); undistorted images |
+| **Quality** | The Quality Report: matching, sparse model, calibration, checkpoint accuracy, the precision of cameras and tie points, coverage, depth coverage, DEM against a reference; Field Check, a quick alignment on site that shows gaps while more photos can still be taken |
+| **Export** | Point clouds as PLY, LAS, LAZ, COPC, E57 or XYZ, leaving out classes or what lies outside the Region; meshes as PLY, glTF, OBJ or STL; Cesium 3D Tiles; DEMs as GeoTIFF, Cloud-Optimized GeoTIFF or ESRI ASCII; orthophotos as GeoTIFF, Cloud-Optimized GeoTIFF, PNG or JPEG with a world file, MBTiles or XYZ tiles; both in another CRS or at another cell size; an orthophoto's seamlines, and STAC Items beside a DEM or orthophoto; vector layers and footprints as GeoJSON, KML, GeoPackage, Shapefile or DXF; camera poses and calibration; projects for COLMAP, OpenMVG, VisualSFM, Metashape and NeRF tools (transforms.json); undistorted images with their cameras for Gaussian splatting |
+| **Automation** | The Workflow Builder; a console that types every command, processing step and edit; the same operations from a script in the browser (`window.websfm`) |
 | **Languages** | The interface in English or German (Settings ▸ General ▸ Language); the guide, the glossary, logs and bug reports in English |
 | **Help** | A guide article for every operation, a glossary of the methods with their references, What's New, and an optional assistant that explains a run and suggests settings: off until you turn it on in Settings ▸ Assistant with your own API key, never changing the project by itself, and needed by nothing else in the app |
 
@@ -125,8 +127,8 @@ listed in [docs/features.md](docs/features.md).
   suite runs in it as well as in Chromium. The suite also runs in WebKit, Safari's
   engine; **Safari** itself has not been tried on real data. The app lists what a
   browser lacks, and what it costs, when it starts.
-- The learned backends (ALIKED, DISK, SuperPoint, LightGlue, FlexGlue, Smart Select) download their model
-  weights on first use — you'll be asked to confirm, and each file is cached
+- The learned models (ALIKED, DISK, SuperPoint, LightGlue, FlexGlue, Smart Select,
+  reading text) download their weights on first use — you'll be asked to confirm, and each file is cached
   locally afterwards (see [Model files](docs/deployment.md#model-files)).
 
 ## How it's tested
@@ -171,8 +173,9 @@ on Iceland Metashape aligns every scan and its DEM covers nearly twice the area.
 
 Not yet verified:
 
-- Safari on real data. Firefox and WebKit (Safari's engine) run the browser test
-  suite; real datasets have only been run in Chromium.
+- Safari on real data, and Firefox on large datasets. Both Firefox and WebKit (Safari's
+  engine) run the browser test suite, and Firefox has taken the example project as far as
+  its depth maps; every result above was made in Chromium.
 - WebGPU on other GPUs. Every GPU number above comes from one NVIDIA GPU.
 - Exported meshes and 3D Tiles opened in viewers (Blender, MeshLab, Cesium). (In CI,
   GDAL, PDAL and COLMAP read back the DEMs and orthophotos as COG, LAS, LAZ, COPC, E57,
@@ -187,14 +190,17 @@ Not yet verified:
 
 ## Roadmap
 
-Recently shipped: the whole interface in German, an opt-in assistant that explains a
-run and suggests settings, GeoPackage and Shapefile import and export, E57 and DXF
-export, search areas for automatic ground control marked on a map, atmospheric refraction
-corrected for high-altitude and oblique photos, depth maps of very large scans in tiles,
-an image-overlap map, dense clouds fused from the saved depth maps when they don't fit
-in memory, meshes built in tiles, bundle adjustment held to a reference DEM, automatic
-ground control from a reference orthophoto, bare-earth DTMs, fisheye lenses, and
-satellite film cameras (reseau grids, half-frame scans).
+Recently shipped: FlexGlue and LightGlue for SIFT features, masks by rule, a precision
+and control check of every camera position and GCP, automatic backups of what you enter
+by hand, datum grids, Field Check, a scripting interface, the whole interface in German,
+an opt-in assistant that explains a run and suggests settings, GeoPackage and Shapefile
+import and export, E57 and DXF export, search areas for automatic ground control marked
+on a map, atmospheric refraction corrected for high-altitude and oblique photos, depth
+maps of very large scans in tiles, an image-overlap map, dense clouds fused from the
+saved depth maps when they don't fit in memory, meshes built in tiles, bundle adjustment
+held to a reference DEM, automatic ground control from a reference orthophoto,
+bare-earth DTMs, fisheye lenses, and satellite film cameras (reseau grids, half-frame
+scans).
 
 **Now**
 - Checking recent features in real browsers on real datasets, so "shipped" also
@@ -226,7 +232,7 @@ page stays responsive during a run.
 | Workers | [`src/workers/`](src/workers/) | Run every processing step off the page, spread over all CPU cores; WebGPU kernels for matching and depth maps |
 | Core | [`src/core/`](src/core/) | The pipeline's computation in plain JavaScript: tracks, depth-map filtering and fusion, DEMs, orthophotos, georeferencing, readers and writers. It touches no interface or storage (a lint rule checks), so it runs in the workers and in the Node tests alike |
 | Rust | [`crates/`](crates/), compiled to [`src/wasm/`](src/wasm/) | The numerical kernels: SIFT, matching and geometric verification, camera pose, multi-threaded bundle adjustment, PatchMatch, Poisson meshing, LAZ and image codecs |
-| Models | ONNX Runtime Web | The learned detectors and matchers (ALIKED, DISK, SuperPoint, LightGlue, FlexGlue) and Smart Select masks |
+| Models | ONNX Runtime Web | The learned detectors and matchers (ALIKED, DISK, SuperPoint, LightGlue, FlexGlue), Smart Select's masks and reading text on photos |
 
 [ARCHITECTURE.md](ARCHITECTURE.md) follows one operation through these layers and
 says which files a change touches.

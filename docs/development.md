@@ -20,12 +20,12 @@ Two kinds of large files are not in the repository and are optional for developm
 
 ```bash
 npm run fetch:examples   # the example datasets of "Try an example" (~50 MB)
-npm run fetch:models     # learned-model weights (ALIKED, DISK, LightGlue, SAM2; ~300 MB)
+npm run fetch:models     # learned-model weights (ALIKED, DISK, LightGlue, FlexGlue, SAM2, PP-OCR; ~650 MB)
 ```
 
 Without the examples, **Try an example** reports that they are not on the server.
-Without the models, the learned detectors and Smart Select ask for a download that
-fails. SIFT, matching and everything after it work without either. See
+Without the models, the learned detectors and matchers, Smart Select and reading text ask for a
+download that fails. SIFT, matching and everything after it work without either. See
 [Model files](deployment.md#model-files) for what each model is for.
 
 ## Tests & type-checking
@@ -45,6 +45,9 @@ npm run test:browser:firefox  # the same suite in Firefox (~20 min); Chromium-on
 npm run test:browser:webkit   # and in WebKit, Safari's engine (~15 min)
 cargo test --manifest-path crates/Cargo.toml --workspace --release
 npm run test:mutation   # how many deliberate bugs the tests catch (Stryker, by hand)
+npm run gate:sfm        # regression gate, sparse model only, recorded matches (CPU, ~10 min)
+npm run gate            # regression gate from the photos on, one block of each kind (GPU, ~15 min);
+                        # both need the bench datasets (scripts/bench/README.md)
 ```
 
 `npm test` also keeps the documentation in step with the code: every file a doc links
@@ -200,7 +203,11 @@ fails). Run them before a release, so a failure shows before the tag exists:
 main`), or `npm run test:browser` locally. A tag whose browser tests fail does not
 deploy.
 
-It lists the `feat` / `fix` / `perf` commits since the last tag (add an entry for any
+A release with a new model or ONNX Runtime version needs its files in the R2 bucket first;
+the deploy does not upload them ([deployment.md](deployment.md#once-cloudflare-and-github),
+step 4).
+
+`npm run release` lists the `feat` / `fix` / `perf` commits since the last tag (add an entry for any
 user-visible one it is missing first), then the hand-written documents (README.md,
 ARCHITECTURE.md, docs/METHODS.md …) with how often each changed since that tag: read
 them against the new `[Unreleased]` section in the dry run and fix what it made untrue

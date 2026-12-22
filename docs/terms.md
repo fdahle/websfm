@@ -155,6 +155,12 @@ saved as one file.
 _Avoid_: workspace, chunk, document
 _German_: Projekt; .websfm-Datei
 
+**Automatic backup**:
+A copy WebSfM makes by itself of what the user entered by hand, before it changes
+(Project Settings ▸ Restore a backup…). It holds no photos, models or products.
+_Avoid_: edit history, earlier version, snapshot
+_German_: automatische Sicherung
+
 **Run**:
 One execution of a processing step, from its dialog's Run button or a workflow.
 _Avoid_: job, task, process

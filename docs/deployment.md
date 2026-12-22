@@ -93,12 +93,13 @@ Configure the production host as follows:
   service worker does not precache them.
 
 Before sharing a release, verify the real production URL rather than only the Vite
-preview server:
+preview server (ONNX Runtime's folder carries its version, `onnxruntime-web` in
+`package-lock.json`):
 
 ```bash
 curl -I https://websfm.example/
 curl -I https://websfm.example/assets/NAME.wasm
-curl -I https://websfm.example/ort/1.27.0/ort-wasm-simd-threaded.wasm
+curl -I https://websfm.example/ort/1.31.1/ort-wasm-simd-threaded.wasm
 curl -I https://websfm.example/models/disk.onnx
 ```
 
@@ -134,6 +135,8 @@ directly; the host must serve its own copy. The files are:
 | `flexglue_matcher_l5_v1.onnx` | FlexGlue matcher, Fast | 106 MB | same script, 5 layers |
 | `sam2_encoder.onnx` | Smart Select (SAM2) | 134 MB | [onnx-community/sam2-hiera-tiny](https://huggingface.co/onnx-community/sam2-hiera-tiny) `onnx/vision_encoder.onnx` |
 | `sam2_decoder.onnx` | Smart Select (SAM2) | 21 MB | same repo, `onnx/prompt_encoder_mask_decoder.onnx` |
+| `ppocr_det.onnx` | Masks ▸ Text, Read text (finds the text) | 5 MB | exported by `scripts/models/export-ppocr.py` from [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)'s PP-OCRv5 mobile detector |
+| `ppocr_rec_en.onnx` | Masks ▸ Text, Read text (reads it) | 8 MB | same script, the English PP-OCRv5 mobile recogniser |
 
 The two SAM2 files need their internal `value_info` entries removed before ONNX
 Runtime accepts them (see [`src/core/segment/README.md`](../src/core/segment/README.md)). The two ALIKED files are
@@ -164,7 +167,7 @@ those under their usual paths on the same origin, so the build needs no
 `VITE_MODEL_BASE_URL`. [`public/_headers`](../public/_headers) sets the
 cross-origin isolation and caching headers for the static assets.
 
-Three sites, from one Worker config ([`wrangler.jsonc`](../deploy/cloudflare/wrangler.jsonc)):
+Three sites, and a pinned copy of every release, from one Worker config ([`wrangler.jsonc`](../deploy/cloudflare/wrangler.jsonc)):
 
 | Site | Shows | Deployed when |
 | --- | --- | --- |
@@ -173,7 +176,7 @@ Three sites, from one Worker config ([`wrangler.jsonc`](../deploy/cloudflare/wra
 | dev.websfm.app | the latest `main`, behind a login | `main` is pushed |
 | experimental.websfm.app | the `experimental` branch, behind a login | `experimental` is pushed |
 
-GitHub Actions deploys both (the `deploy` job in
+GitHub Actions deploys them all (the `deploy` job in
 [`.github/workflows/verify.yml`](../.github/workflows/verify.yml)), after the tests
 pass: for `main` the lint, unit, WASM, build, Rust and export checks, for a tag the browser tests
 as well (they also run every night on `main`, without deploying)
@@ -223,7 +226,17 @@ git push -f origin main:experimental    # undo: back to main
    node scripts/deploy-cloudflare.mjs --upload
    ```
 
-   All sites share the bucket. The first deploy of each creates its custom domain
+   All sites share the bucket. `--upload` also deploys the build, to websfm.app unless
+   `--env dev` is given: for models a coming release needs, upload before the tag with
+   `--env dev`, or put the files alone, which deploys nothing:
+
+   ```bash
+   npx wrangler@4 r2 object put websfm-data/models/<file> --file public/models/<file> --remote
+   curl -I https://websfm.app/models/<file>   # 200, not 404
+   ```
+
+   The deploy does not notice a missing model: the site works, and its download fails.
+   The first deploy of each creates its custom domain
    (`websfm.app`, `dev.websfm.app`, `experimental.websfm.app`).
 
 ### Deploying by hand
@@ -249,7 +262,7 @@ installed. About lists the versions the site holds.
 
 - **How it is served.** After a tag's deploy, `deploy-cloudflare.mjs --pinned` builds
   the release again with the base path `/v/<version>/` and uploads it to the R2 bucket
-  under `v/<version>/` (about 175 files, 30 MB). The Worker serves `/v/*` from there
+  under `v/<version>/` (about 260 files, 37 MB). The Worker serves `/v/*` from there
   ([`worker.js`](../deploy/cloudflare/worker.js)), and `/v/versions.json` lists the
   versions the bucket holds. Its ORT files go to the bucket's `ort/<ORT version>/`,
   which all versions share. Its models and example datasets load from the site's
@@ -312,5 +325,5 @@ Check the live headers as above, with the R2 paths among them:
 ```bash
 curl -I https://websfm.app/
 curl -I https://websfm.app/models/disk.onnx
-curl -I https://websfm.app/ort/1.27.0/ort-wasm-simd-threaded.jsep.wasm
+curl -I https://websfm.app/ort/1.31.1/ort-wasm-simd-threaded.jsep.wasm
 ```

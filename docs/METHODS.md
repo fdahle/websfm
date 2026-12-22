@@ -40,6 +40,7 @@ guide (`src/guide/`) and glossary (`src/glossary/`). Parameters are named as in
   - [5.3 The film frame](#53-the-film-frame)
   - [5.4 Text on the photos](#54-text-on-the-photos)
   - [5.5 Colours and flat areas](#55-colours-and-flat-areas)
+  - [5.6 The object](#56-the-object)
 - [6. Ground control points & georeferencing](#6-ground-control-points--georeferencing)
   - [6.1 A GCP's shape](#61-a-gcps-shape)
   - [6.2 GCP triangulation](#62-gcp-triangulation)
@@ -318,7 +319,7 @@ outer ring of the frame. An unknown lens, the usual drone case, is verified as r
    misses inliers uniform sampling finds) and gained nothing on real data. Uniform sampling
    registers those cameras at a few per cent more matching time. A homography is also fitted, for an
    **H-vs-F** degeneracy signal. It is logged and flags the pair (`entry.degenerate`), but
-   no gate reads it: seed selection (§4.2) guards against planar and low-parallax pairs by
+   no gate reads it, and the match list shows the ratio (View ▸ Inspect ▸ Matches): seed selection (§4.2) guards against planar and low-parallax pairs by
    its parallax floor and the calibrated five-point solve instead.
    **MAGSAC++** (opt-in, `verifier: 'magsac'`, `crates/matching/src/magsac.rs`; Barath et
    al. 2020): the same samples scored by the σ-marginalised loss (σ uniform on
@@ -942,7 +943,7 @@ have no independent confirmation of depth. Tiny or genuinely two-camera models k
 
 ### 4.10 Adding images to a saved model
 
-`core/sfm/extendModel.js`. Sparse Reconstruction ▸ *Add to the model* starts the
+`core/sfm/extendModel.js`. Sparse Model ▸ *Add to the model* starts the
 incremental pipeline from the saved model instead of a seed pair, and registers and refines
 (§4.3–4.9) only the images it lacks.
 
@@ -981,6 +982,13 @@ raise the reprojection cost, a constrained one may within the survey allowance. 
 the constraints a re-solve would pass its own gate while undoing a GCP doming correction. A
 focal change over 20 % is refused as a runaway, which a cost gate cannot see (the cost can
 fall while f doubles).
+
+**Best lens model** (`chooseLensModel`) runs the whole-lens solve four times from the same
+start, with k1; k1, k2; k1–k3; and k1–k3, p1, p2 (a fisheye's k4 joins the last), and keeps
+the variant with the lowest Bayesian information criterion (Schwarz 1978), n·ln(RMS²) + k·ln n:
+n the residual components, two per observation, and k the focal length, principal point and
+lens terms freed over all camera groups. The poses and points are the same in every variant
+and cancel. A variant whose solve is refused is left out.
 
 ---
 
@@ -1155,7 +1163,7 @@ detections do not affect reconstruction.
 
 ### 5.3 The film frame
 
-**Auto Mask ▸ Frame** (`core/maskFrame.js`, `composables/useFrameMask.js`) masks the film
+**Masks ▸ Edges, Film frame** (`core/maskFrame.js`, `composables/useFrameMask.js`) masks the film
 frame per scan without fiducials. The scan is read at 1,024 px; per side, the profile
 running inward is the median of each row or column over the middle 60 % of the other axis
 (a white data card or dial on the frame stays out of a median). With the photograph's level
@@ -1172,7 +1180,7 @@ drawn from the fiducial corners, with slightly more points and a lower registrat
 
 ### 5.4 Text on the photos
 
-**Auto Mask ▸ Text** (`core/ocr/`, `composables/useTextMask.js`) masks the text printed on
+**Masks ▸ Text** (`core/ocr/`, `composables/useTextMask.js`) masks the text printed on
 or beside the photograph (frame numbers, the data strip, data cards, annotations), whose
 identical copies on every frame of a camera would otherwise match between frames. The
 photo is read at most 2,560 px on its long side (about 1/4 of a 10k film scan, where the
@@ -1211,7 +1219,7 @@ photograph.
 
 ### 5.5 Colours and flat areas
 
-**Auto Mask ▸ Colour** and **▸ Flat areas** (`core/maskContent.js`,
+**Masks ▸ Colour** and **▸ Flat areas** (`core/maskContent.js`,
 `composables/useContentMask.js`) mask by what a photo shows, one photo per worker, on the
 photo reduced to 2,048 px on its long side; the 0/1 mask is scaled up to the photo with
 bilinear filtering and cut at one half, so its edge is not blocky.
@@ -1231,6 +1239,18 @@ grain is dropped before it can be joined into an area), islands and holes smalle
 photo's border are kept: a sky, a backdrop and a scanner bed touch it, a shadow or a wall
 inside the scene does not. The rest is grown by the margin asked for (native px times the
 reduction). A photo whose mask would cover more than 90 % is left as it was and logged.
+
+### 5.6 The object
+
+**Masks ▸ Object** (`core/objectMask.js`, `composables/useObjectMask.js`) masks everything
+but the object. The segmentation model of Smart Select (SAM 2) is prompted with one point per
+photo: the photo's centre, or the point the sparse model's cameras look at, projected into the
+photo through its lens. That point is the least-squares point nearest every camera's viewing
+axis, Σ (I − d dᵀ)(p − c) = 0, and is refused with fewer than three cameras, with axes close to
+parallel, or when it lies behind more than a fifth of the cameras. Of the model's three
+candidates (a part of a part, a part, the whole) the largest that can still be an object is
+taken, since the most confident is often only a part. The segment is grown by the margin and
+inverted; one under 1 % or over 95 % of the photo is no object, and the photo is left as it was.
 
 ---
 
@@ -2134,14 +2154,16 @@ synthetic scenes (`tests/bench/patchmatchCases.js`; WGSL on SwiftShader nightly)
 
 ### 7.6 Keeping valid depth maps
 
-`core/dense/depthReuse.js`. A saved map is kept when the index's sparse stamp still
-matches the model (Add to the model ▸ Fixed keeps it), the run's shape hashes to `mapsKey`
+`core/dense/depthReuse.js`. A saved map is kept when the index's sparse stamp still matches
+the model (Add to the model ▸ Fixed keeps it), the run's shape hashes to `mapsKey`
 (`depthRunShape`: the settings that shape a map, Auto resolved, the working resolution, the
 scene type, the region), and the map's camera (pose, K, lens, film transform, mask) hashes
-to its `cameraKeys` entry. The index is cut to the kept maps first, so a stopped run never
-names an overwritten plane. Only the other maps are computed (the kept ones read as pass-2
-neighbours) and filtered (§7.3, against every map). Kept maps are not recomputed with new
-neighbours as a full run would, so reuse is a setting (on).
+to its `cameraKeys` entry, and so does the camera of every source view it was matched
+against (its `sources`; a map saved without them is kept only when no camera changed at
+all). The index is cut to the kept maps first, so a stopped run never names an overwritten
+plane. Only the other maps are computed (the kept ones read as pass-2 neighbours) and
+filtered (§7.3, against every map). Kept maps are not recomputed with new neighbours as a
+full run would, so reuse is a setting (on).
 
 ---
 
@@ -2604,7 +2626,8 @@ datum change goes through proj4: a 3- or 7-parameter Helmert shift from the EPSG
 definition (`+towgs84`), or none at all, a datum without a shift being taken as WGS 84;
 a grid shift only once its file is loaded: the user loads the grid a CRS names (NTv2 `.gsb`
 or PROJ GeoTIFF), proj4 reads it (`proj4.nadgrid`), it is kept in app storage and every
-worker reads it from there (`crs.js loadDatumGrids`). Until then the EPSG Helmert
+worker reads it from there (`crs.js loadDatumGrids`). Until then, and for a point
+outside the loaded grid, the EPSG Helmert
 transformation for the datum stands in (OSGB36, DHDN, NAD27, NZGD49, AGD84; metre-level, the
 picker says so and offers the grid), and a CRS whose datum has neither is refused when
 picked. Loaded or removed, a grid re-defines the codes that name it; coordinates already
@@ -2708,6 +2731,22 @@ nothing, to show the user *where* a reconstruction is weak.
   that of the other checkpoints (leave one out), since one residual among n ≤ 9 can never
   exceed three times an RMSE it is part of. The residuals test
   the photogrammetric adjustment, not a product: a DEM or orthophoto adds its own error.
+- **CE90 and LE90** (`asprsAccuracy.js` `circularError`), with their 95 % values, from the
+  same residuals in two ways. From the RMSE (the survey's error counted in), for unbiased
+  normal errors: LE_p = z_p · RMSE_V (1.645 and 1.960), and CE_p the radius that holds p of
+  the bivariate normal with σx = RMSE_X and σy = RMSE_Y, integrated rather than taken from
+  the rule for equal axes. Observed: the nearest-rank percentile of the residuals. Without
+  checkpoints the residuals are those of the GCPs, each left out of the georeference in
+  turn.
+- **Mixed vertical datums** (`core/eval/datumMix.js`): the height differences of the camera
+  positions, the checkpoints or the DEM against the GCPs. A mean over three times its standard
+  deviation, and within 15 % (at least 0.5 m, or two standard deviations) of the geoid
+  undulation N there, is named as ellipsoidal and geoid heights mixed; its sign says which side
+  is which. Nothing is said where |N| < 3 m.
+- **Residual field** (`core/eval/residualField.js`): a camera group's tie point residuals
+  averaged in cells over the image (16 columns, at least five observations a cell) and drawn as
+  magnified arrows. A radial or swirling pattern is distortion the lens model did not take up;
+  arrows all one way, a principal point that is off.
 
 ## 12. Known limitations
 
