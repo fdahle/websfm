@@ -163,197 +163,192 @@ function jacobiEig(Ain) {
   return { values: order.map((i) => vals[i]), vectors: order.map((i) => V.map((r) => r[i])) }
 }
 
-// Real eigenvalues of a general real matrix: Hessenberg reduction + Francis
-// double-shift QR (after Numerical Recipes' elmhes/hqr). Complex pairs are dropped.
-function realEigenvalues(Min) {
-  const n = Min.length
-  const a = Min.map((r) => Float64Array.from(r))
-  // elmhes: Gaussian elimination with pivoting to upper Hessenberg form.
+// Real eigenvalues of a general real matrix: Householder reduction to Hessenberg form,
+// then Francis double-shift QR. Ported from JAMA 1.0.3 (The MathWorks and NIST, public
+// domain; EigenvalueDecomposition.java, orthes and hqr2, themselves after EISPACK), less
+// what only the eigenvectors need. Complex pairs are dropped, except a pair so close to
+// the real axis that rounding split a double root. Throws when QR does not converge.
+const QR_EPS = 2 ** -52
+const QR_MAX_ITERATIONS = 60 // per eigenvalue; JAMA has no limit
+const PAIR_IMAG_TOL = 1e-9
+
+export function realEigenvalues(A) {
+  const H = A.map((r) => Float64Array.from(r))
+  toHessenberg(H)
+  return hessenbergEigenvalues(H)
+}
+
+// JAMA's orthes, in place.
+function toHessenberg(H) {
+  const n = H.length
+  const u = new Float64Array(n)
   for (let m = 1; m < n - 1; m++) {
-    let x = 0,
-      i = m
-    for (let j = m; j < n; j++)
-      if (Math.abs(a[j][m - 1]) > Math.abs(x)) {
-        x = a[j][m - 1]
-        i = j
-      }
-    if (i !== m) {
-      for (let j = m - 1; j < n; j++) {
-        const t = a[i][j]
-        a[i][j] = a[m][j]
-        a[m][j] = t
-      }
-      for (let j = 0; j < n; j++) {
-        const t = a[j][i]
-        a[j][i] = a[j][m]
-        a[j][m] = t
+    let scale = 0
+    for (let i = m; i < n; i++) scale += Math.abs(H[i][m - 1])
+    if (scale === 0) continue
+    let h = 0
+    for (let i = n - 1; i >= m; i--) {
+      u[i] = H[i][m - 1] / scale
+      h += u[i] * u[i]
+    }
+    const g = u[m] > 0 ? -Math.sqrt(h) : Math.sqrt(h)
+    h -= u[m] * g
+    u[m] -= g
+    // H = (I − u·uᵀ/h)·H·(I − u·uᵀ/h)
+    for (let j = m; j < n; j++) {
+      let f = 0
+      for (let i = n - 1; i >= m; i--) f += u[i] * H[i][j]
+      f /= h
+      for (let i = m; i < n; i++) H[i][j] -= f * u[i]
+    }
+    for (let i = 0; i < n; i++) {
+      let f = 0
+      for (let j = n - 1; j >= m; j--) f += u[j] * H[i][j]
+      f /= h
+      for (let j = m; j < n; j++) H[i][j] -= f * u[j]
+    }
+    H[m][m - 1] = scale * g
+    for (let i = m + 1; i < n; i++) H[i][m - 1] = 0
+  }
+}
+
+// JAMA's hqr2 up to its back-substitution, on rows and columns l…n of the active block
+// only: the rest of the Schur form serves the eigenvectors. Destroys H.
+function hessenbergEigenvalues(H) {
+  const real = []
+  let norm = 0
+  for (let i = 0; i < H.length; i++) for (let j = Math.max(i - 1, 0); j < H.length; j++) norm += Math.abs(H[i][j])
+
+  let n = H.length - 1
+  let shifted = 0 // what the exceptional shifts have taken off the diagonal so far
+  let iter = 0
+  while (n >= 0) {
+    // A single small subdiagonal element splits the active block off at l. (JAMA tests
+    // with <, which never ends on a zero matrix.)
+    let l = n
+    while (l > 0) {
+      const s = Math.abs(H[l - 1][l - 1]) + Math.abs(H[l][l]) || norm
+      if (Math.abs(H[l][l - 1]) <= QR_EPS * s) break
+      l--
+    }
+
+    if (l === n) {
+      real.push(H[n][n] + shifted)
+      n--
+      iter = 0
+      continue
+    }
+    if (l === n - 1) {
+      const w = H[n][n - 1] * H[n - 1][n]
+      const p = (H[n - 1][n - 1] - H[n][n]) / 2
+      const q = p * p + w
+      const x = H[n][n] + shifted
+      let z = Math.sqrt(Math.abs(q))
+      if (q >= 0) {
+        z = p >= 0 ? p + z : p - z
+        real.push(x + z, z !== 0 ? x - w / z : x)
+      } else if (z <= PAIR_IMAG_TOL * (1 + Math.abs(x + p))) real.push(x + p, x + p)
+      n -= 2
+      iter = 0
+      continue
+    }
+
+    if (iter === QR_MAX_ITERATIONS) throw new Error('five-point: QR did not converge')
+    let x = H[n][n]
+    let y = H[n - 1][n - 1]
+    let w = H[n][n - 1] * H[n - 1][n]
+    if (iter === 10) {
+      // Wilkinson's exceptional shift
+      shifted += x
+      for (let i = 0; i <= n; i++) H[i][i] -= x
+      const s = Math.abs(H[n][n - 1]) + Math.abs(H[n - 1][n - 2])
+      x = y = 0.75 * s
+      w = -0.4375 * s * s
+    }
+    if (iter === 30) {
+      // MATLAB's exceptional shift
+      const half = (y - x) / 2
+      let s = half * half + w
+      if (s > 0) {
+        s = y < x ? -Math.sqrt(s) : Math.sqrt(s)
+        s = x - w / (half + s)
+        for (let i = 0; i <= n; i++) H[i][i] -= s
+        shifted += s
+        x = y = w = 0.964
       }
     }
-    if (x !== 0) {
-      for (i = m + 1; i < n; i++) {
-        let y = a[i][m - 1]
-        if (y !== 0) {
-          y /= x
-          a[i][m - 1] = y
-          for (let j = m; j < n; j++) a[i][j] -= y * a[m][j]
-          for (let j = 0; j < n; j++) a[j][m] += y * a[j][i]
+    iter++
+
+    // Two consecutive small subdiagonal elements let the step start at m > l.
+    let p = 0
+    let q = 0
+    let r = 0
+    let m = n - 2
+    for (; m >= l; m--) {
+      const z = H[m][m]
+      const dx = x - z
+      const dy = y - z
+      p = (dx * dy - w) / H[m + 1][m] + H[m][m + 1]
+      q = H[m + 1][m + 1] - z - dx - dy
+      r = H[m + 2][m + 1]
+      const s = Math.abs(p) + Math.abs(q) + Math.abs(r)
+      p /= s
+      q /= s
+      r /= s
+      if (m === l) break
+      const beside = Math.abs(H[m - 1][m - 1]) + Math.abs(z) + Math.abs(H[m + 1][m + 1])
+      if (Math.abs(H[m][m - 1]) * (Math.abs(q) + Math.abs(r)) < QR_EPS * Math.abs(p) * beside) break
+    }
+    for (let i = m + 2; i <= n; i++) {
+      H[i][i - 2] = 0
+      if (i > m + 2) H[i][i - 3] = 0
+    }
+
+    // Double QR step on rows l…n and columns m…n
+    for (let k = m; k < n; k++) {
+      const three = k !== n - 1 // the last reflector spans two rows
+      let size = 1
+      if (k !== m) {
+        p = H[k][k - 1]
+        q = H[k + 1][k - 1]
+        r = three ? H[k + 2][k - 1] : 0
+        size = Math.abs(p) + Math.abs(q) + Math.abs(r)
+        if (size === 0) continue
+        p /= size
+        q /= size
+        r /= size
+      }
+      const s = (p < 0 ? -1 : 1) * Math.sqrt(p * p + q * q + r * r)
+      if (s === 0) continue
+      if (k !== m) H[k][k - 1] = -s * size
+      else if (l !== m) H[k][k - 1] = -H[k][k - 1]
+      p += s
+      const vx = p / s
+      const vy = q / s
+      const vz = r / s
+      q /= p
+      r /= p
+      for (let j = k; j <= n; j++) {
+        let f = H[k][j] + q * H[k + 1][j]
+        if (three) {
+          f += r * H[k + 2][j]
+          H[k + 2][j] -= f * vz
         }
+        H[k][j] -= f * vx
+        H[k + 1][j] -= f * vy
+      }
+      for (let i = l; i <= Math.min(n, k + 3); i++) {
+        let f = vx * H[i][k] + vy * H[i][k + 1]
+        if (three) {
+          f += vz * H[i][k + 2]
+          H[i][k + 2] -= f * r
+        }
+        H[i][k] -= f
+        H[i][k + 1] -= f * q
       }
     }
   }
-  for (let i = 2; i < n; i++) for (let j = 0; j < i - 1; j++) a[i][j] = 0
-  // hqr
-  const wr = new Float64Array(n),
-    wi = new Float64Array(n)
-  let anorm = 0
-  for (let i = 0; i < n; i++) for (let j = Math.max(i - 1, 0); j < n; j++) anorm += Math.abs(a[i][j])
-  let nn = n - 1,
-    t = 0
-  while (nn >= 0) {
-    let its = 0,
-      l
-    do {
-      for (l = nn; l >= 1; l--) {
-        const s = Math.abs(a[l - 1][l - 1]) + Math.abs(a[l][l])
-        if (Math.abs(a[l][l - 1]) <= 1e-15 * (s || anorm)) {
-          a[l][l - 1] = 0
-          break
-        }
-      }
-      const x = a[nn][nn]
-      if (l === nn) {
-        wr[nn] = x + t
-        wi[nn--] = 0
-      } else {
-        const y = a[nn - 1][nn - 1],
-          w = a[nn][nn - 1] * a[nn - 1][nn]
-        if (l === nn - 1) {
-          const p = 0.5 * (y - x),
-            q = p * p + w,
-            z = Math.sqrt(Math.abs(q))
-          const xx = x + t
-          if (q >= 0) {
-            const zz = p + (p >= 0 ? Math.abs(z) : -Math.abs(z))
-            wr[nn - 1] = wr[nn] = xx + zz
-            if (zz) wr[nn] = xx - w / zz
-            wi[nn - 1] = wi[nn] = 0
-          } else {
-            wr[nn - 1] = wr[nn] = xx + p
-            wi[nn - 1] = -(wi[nn] = z)
-          }
-          nn -= 2
-        } else {
-          if (its === 60) throw new Error('five-point: QR did not converge')
-          let xs = x,
-            ys = y,
-            ws = w
-          if (its === 10 || its === 20) {
-            t += x
-            for (let i = 0; i <= nn; i++) a[i][i] -= x
-            const s = Math.abs(a[nn][nn - 1]) + Math.abs(a[nn - 1][nn - 2])
-            xs = ys = 0.75 * s
-            ws = -0.4375 * s * s
-          }
-          ++its
-          let m, p, q, r, z
-          for (m = nn - 2; m >= l; m--) {
-            z = a[m][m]
-            r = xs - z
-            const s0 = ys - z
-            p = (r * s0 - ws) / a[m + 1][m] + a[m][m + 1]
-            q = a[m + 1][m + 1] - z - r - s0
-            r = a[m + 2][m + 1]
-            const s = Math.abs(p) + Math.abs(q) + Math.abs(r)
-            p /= s
-            q /= s
-            r /= s
-            if (m === l) break
-            const u = Math.abs(a[m][m - 1]) * (Math.abs(q) + Math.abs(r))
-            const v = Math.abs(p) * (Math.abs(a[m - 1][m - 1]) + Math.abs(z) + Math.abs(a[m + 1][m + 1]))
-            if (u <= 1e-15 * v) break
-          }
-          for (let i = m + 2; i <= nn; i++) {
-            a[i][i - 2] = 0
-            if (i !== m + 2) a[i][i - 3] = 0
-          }
-          for (let k = m; k <= nn - 1; k++) {
-            if (k !== m) {
-              p = a[k][k - 1]
-              q = a[k + 1][k - 1]
-              r = 0
-              if (k !== nn - 1) r = a[k + 2][k - 1]
-              const xx = Math.abs(p) + Math.abs(q) + Math.abs(r)
-              if (xx !== 0) {
-                p /= xx
-                q /= xx
-                r /= xx
-              } else continue
-              const s = (p >= 0 ? 1 : -1) * Math.sqrt(p * p + q * q + r * r)
-              if (s === 0) continue
-              a[k][k - 1] = -s * xx
-              p += s
-              const xk = p / s,
-                yk = q / s,
-                zk = r / s
-              q /= p
-              r /= p
-              for (let j = k; j <= nn; j++) {
-                p = a[k][j] + q * a[k + 1][j]
-                if (k !== nn - 1) {
-                  p += r * a[k + 2][j]
-                  a[k + 2][j] -= p * zk
-                }
-                a[k + 1][j] -= p * yk
-                a[k][j] -= p * xk
-              }
-              const mmin = nn < k + 3 ? nn : k + 3
-              for (let i = l; i <= mmin; i++) {
-                p = xk * a[i][k] + yk * a[i][k + 1]
-                if (k !== nn - 1) {
-                  p += zk * a[i][k + 2]
-                  a[i][k + 2] -= p * r
-                }
-                a[i][k + 1] -= p * q
-                a[i][k] -= p
-              }
-            } else {
-              const s = (p >= 0 ? 1 : -1) * Math.sqrt(p * p + q * q + r * r)
-              if (s === 0) continue
-              if (l !== m) a[k][k - 1] = -a[k][k - 1]
-              p += s
-              const xk = p / s,
-                yk = q / s,
-                zk = r / s
-              q /= p
-              r /= p
-              for (let j = k; j <= nn; j++) {
-                p = a[k][j] + q * a[k + 1][j]
-                if (k !== nn - 1) {
-                  p += r * a[k + 2][j]
-                  a[k + 2][j] -= p * zk
-                }
-                a[k + 1][j] -= p * yk
-                a[k][j] -= p * xk
-              }
-              const mmin = nn < k + 3 ? nn : k + 3
-              for (let i = l; i <= mmin; i++) {
-                p = xk * a[i][k] + yk * a[i][k + 1]
-                if (k !== nn - 1) {
-                  p += zk * a[i][k + 2]
-                  a[i][k + 2] -= p * r
-                }
-                a[i][k + 1] -= p * q
-                a[i][k] -= p
-              }
-            }
-          }
-        }
-      }
-    } while (l < nn - 1)
-  }
-  const out = []
-  for (let i = 0; i < n; i++) if (Math.abs(wi[i]) <= 1e-9 * (1 + Math.abs(wr[i]))) out.push(wr[i])
-  return out
+  return real
 }
 
 // Right null vector of (M − λI) (10×10): smallest-eigenvalue eigenvector of BᵀB.

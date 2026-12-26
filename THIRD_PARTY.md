@@ -31,6 +31,9 @@ publishes no license text, [`licenses/packages/`](licenses/packages/) or
 | `src/core/sfm/tags/tag36h11.js` | The AprilTag tag36h11 codes (University of Michigan) | BSD-2-Clause | [`licenses/code/AprilTag.txt`](licenses/code/AprilTag.txt) |
 | `src/core/sfm/tags/aruco.js` | OpenCV's ArUco dictionaries (`predefined_dictionaries.hpp`) | Apache-2.0 | [`licenses/code/OpenCV.txt`](licenses/code/OpenCV.txt) |
 | `src/core/radiometry/micasense.js` | A port of MicaSense's `imageprocessing` radiometric model | MIT | [`licenses/code/MicaSense.txt`](licenses/code/MicaSense.txt) |
+| `src/core/sfm/essential.js` (`realEigenvalues`) | A port of JAMA 1.0.3's eigenvalue routines `orthes` and `hqr2` (The MathWorks and NIST), without the eigenvectors | Public domain | [JAMA's copyright notice](https://math.nist.gov/javanumerics/jama/) |
+| `src/core/products/groundFilter.js` | The simulation constants of CSF, the Cloth Simulation Filter (Beijing Normal University); the code is WebSfM's own, after the paper | Apache-2.0 | [`licenses/code/CSF.txt`](licenses/code/CSF.txt) |
+| `crates/matching/src/magsac.rs` | The cut-off constant of the MAGSAC++ reference code (Daniel Barath and others); the code is WebSfM's own, after the paper | BSD-3-Clause | [`licenses/code/MAGSAC.txt`](licenses/code/MAGSAC.txt) |
 
 The rest of `src/` and `crates/` is WebSfM's own code. Where it implements a published
 method, the paper is cited in [`src/core/help/references.js`](src/core/help/references.js)
