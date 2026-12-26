@@ -5,6 +5,9 @@ Notable changes to WebSfM. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **Clearer licensing of two numerical routines.** Two small routines that followed a textbook whose license does not allow its code to be passed on are replaced by freely licensed ones; results stay the same in practice. They serve the relative pose of two photos and the scoring of matches. Other ▸ About ▸ Licenses now also credits JAMA, CSF and MAGSAC++. Thanks to the DroneDB developers, whose license review of their fork pointed this out.
+
 ## [1.2.0] — 2026-12-22
 
 ### Added
