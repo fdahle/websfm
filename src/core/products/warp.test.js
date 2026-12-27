@@ -177,7 +177,13 @@ describe('resampling at another cell size', () => {
     expect(overviewForRatio(levels, 2)).toEqual({ level: 1, scale: 2 })
     expect(overviewForRatio(levels, 7.5)).toEqual({ level: 2, scale: 4 })
     expect(overviewForRatio(levels, 100)).toEqual({ level: 3, scale: 8 })
-    // Not halved the WebSfM way: taken as covering the same extent.
+    // Odd sizes, halved again and again and rounded up (the WebSfM builders, GDAL) or down:
+    // cells are 2^L as large either way, never W / w.
+    for (const round of [Math.ceil, Math.floor]) {
+      const odd = [0, 1, 2, 3, 4].map((L) => ({ width: round(20001 / 2 ** L), height: round(15003 / 2 ** L) }))
+      for (const L of [1, 2, 3, 4]) expect(overviewForRatio(odd, 2 ** L)).toEqual({ level: L, scale: 2 ** L })
+    }
+    // Not halved: taken as covering the same extent.
     expect(
       overviewForRatio(
         [

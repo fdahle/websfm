@@ -48,8 +48,8 @@ export function windowToNative(layout, x, y) {
   ]
 }
 
-// Native pixels per pixel of a reduced-resolution level. Overviews are halvings
-// (ours floor the size, GDAL's ceil it), so a ratio within 2 % of a power of two
+// Native pixels per pixel of a reduced-resolution level. Overviews are halvings (ours
+// and GDAL's round the size up, some writers down), so a ratio within 2 % of a power of two
 // is that power: W / levelW itself drifts by up to a native pixel across the image.
 export function levelFactor(full, level) {
   return [full.width / level.width, full.height / level.height].map((f) => {

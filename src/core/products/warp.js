@@ -10,6 +10,7 @@
 // integer values at cell centres (u = (x − originX) / gsd − ½), which is what a
 // bilinear sample needs.
 
+import { levelFactor } from '../io/rasterWindow.js'
 import { unwrapLongitude } from '../longitude.js'
 
 const EDGE_SAMPLES = 64
@@ -230,21 +231,14 @@ export function latticeAt(lattice, u, v) {
 /** Which of a COG's levels to read for output cells `ratio` times the size of level 0's:
  *  the coarsest whose cells are no larger than the output's, so every output cell still
  *  covers at least one of them. `levels`: each level's { width, height }, level 0 first.
- *  A level halved by the WebSfM builders (floor of half) has cells exactly 2^L as large;
- *  any other is taken as covering the same extent. → { level, scale } (cell size / level 0's) */
+ *  A halved level has cells exactly 2^L as large, whichever way its size was rounded
+ *  (levelFactor); any other is taken as covering the same extent.
+ *  → { level, scale } (cell size / level 0's) */
 export function overviewForRatio(levels, ratio) {
-  const { width: W, height: H } = levels[0]
   let best = { level: 0, scale: 1 }
   for (let L = 1; L < levels.length; L++) {
-    const { width: w, height: h } = levels[L]
-    let scale
-    if (w === Math.max(1, W >> L) && h === Math.max(1, H >> L)) scale = 2 ** L
-    else {
-      const sx = W / w,
-        sy = H / h
-      if (Math.abs(sx - sy) > 1e-3 * sx) continue
-      scale = sx
-    }
+    const [scale, sy] = levelFactor(levels[0], levels[L])
+    if (Math.abs(scale - sy) > 1e-3 * scale) continue
     if (scale <= ratio * (1 + 1e-9) && scale > best.scale) best = { level: L, scale }
   }
   return best
