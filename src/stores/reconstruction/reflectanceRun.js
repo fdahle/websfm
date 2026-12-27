@@ -15,6 +15,7 @@ import { reflectanceStyle } from '../../core/products/reflectanceStyle.js'
 import { pluralize } from '../../core/textFormat.js'
 import {
   POOL_SIZE,
+  isAbort,
   reflectancePanels,
   reflectanceBegin,
   reflectanceAdd,
@@ -262,7 +263,12 @@ export function createReflectanceRun({ dem, frameModelFor, images, log, mainSpar
       )
       return live
     } catch (err) {
-      say(err?.message ?? String(err), 'error')
+      if (isAbort(err)) {
+        log('Reflectance map cancelled', 'info', 'Products')
+        reconStatus.value = 'idle'
+        return null
+      }
+      log(`Reflectance map failed: ${err?.message ?? err}`, 'error', 'Products')
       reconStatus.value = 'error'
       return null
     } finally {

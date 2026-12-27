@@ -4,7 +4,10 @@ import { demPreview } from '../../workers/computeClient.js'
 
 // The DEM preview re-bake is faked with promises the test settles by hand, so the
 // two Applies can finish in either order.
-vi.mock('../../workers/computeClient.js', () => ({ demPreview: vi.fn() }))
+vi.mock('../../workers/computeClient.js', () => ({
+  demPreview: vi.fn(),
+  isAbort: (err) => err?.name === 'AbortError',
+}))
 
 function setup() {
   const rasterProducts = {
@@ -101,6 +104,18 @@ it('reports only the failure of the newest Apply', async () => {
   expect(await newer).toBe(false)
   const errors = log.mock.calls.filter(([, level]) => level === 'error').map(([msg]) => msg)
   expect(errors).toEqual(['DEM symbology failed: fresh'])
+})
+
+it('bakes a style again when the Cancel of another run ended its worker', async () => {
+  const { dem, log, api } = setup()
+  const bakes = deferredBakes()
+  const run = api.setProductStyle('d1', { ramp: 'viridis' })
+  bakes[0].reject(Object.assign(new Error('cloud edit cancelled'), { name: 'AbortError' }))
+  await vi.waitFor(() => expect(bakes).toHaveLength(2))
+  bakes[1].resolve({ previewBlob: new Blob(['a']) })
+  expect(await run).toBe(true)
+  expect(dem.value.style.ramp).toBe('viridis')
+  expect(log.mock.calls.filter(([, level]) => level === 'error')).toEqual([])
 })
 
 it('makes the newest one left the main one when the main is removed', async () => {

@@ -4,7 +4,7 @@ import {
   resolveDemStyle,
   describeDemStyle,
 } from '../../core/products/productStyle.js'
-import { demPreview as workerDemPreview } from '../../workers/computeClient.js'
+import { demPreview as workerDemPreview, isAbort } from '../../workers/computeClient.js'
 import * as opfs from '../../utils/opfs.js'
 import { productMapBlocker } from '../../core/products/productLayers.js'
 import { editCommand } from '../../core/help/consoleEdits.js'
@@ -103,7 +103,7 @@ export function createProducts({
       .filter(([, v]) => v != null && typeof v !== 'object')
       .map(([k, v]) => `${k}=${v}`)
 
-  async function setProductStyle(id, style) {
+  async function setProductStyle(id, style, { retry = true } = {}) {
     const product = productById(id)
     if (!product) return false
     const seq = (productStyleSeq.get(id) ?? 0) + 1
@@ -149,6 +149,8 @@ export function createProducts({
       saveProductRecord(styled)
       return true
     } catch (err) {
+      // The Cancel of a run beside it ended the workers, not the user this: baked again.
+      if (isAbort(err) && retry && seq === productStyleSeq.get(id)) return setProductStyle(id, style, { retry: false })
       // A superseded bake's failure is moot — the newer Apply reports its own.
       if (seq === productStyleSeq.get(id)) log(`${label} symbology failed: ${err?.message ?? err}`, 'error', 'Products')
       return false
