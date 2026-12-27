@@ -1,7 +1,17 @@
 // Storage availability, the project index, app-level JSON, project records, the
 // whole-project walk, binary documents and directory-handle utilities.
 import { trackPersistence, persistenceLock, ignoreMissing } from '../persistence.js'
-import { getProjectDir, getRoot, projectRoots, readJson, removeFileIn, writeFileIn, writeJson } from './base.js'
+import {
+  getProjectDir,
+  getRoot,
+  projectRoots,
+  readJson,
+  readJsonDocument,
+  readJsonStrict,
+  removeFileIn,
+  writeFileIn,
+  writeJson,
+} from './base.js'
 import { PROJECT_FORMAT_VERSION } from '../../core/projectFormat.js'
 
 // ── Availability ─────────────────────────────────────────────────────────────
@@ -51,9 +61,39 @@ export async function getQuota() {
 
 // ── Index (project list) ──────────────────────────────────────────────────────
 
+// The list, or null when there is none yet. One that is there but cannot be read just now
+// (held by another program) throws: taken for missing, the next save would write a list
+// without the projects. One whose content is damaged is set aside and answers
+// { damaged: true, error, keptAs }, so the caller can go on from what it knows.
 export async function readIndex() {
   const root = await getRoot()
-  return readJson(root, 'index.json')
+  const { data, error, keptAs } = await readJsonDocument(root, 'index.json')
+  if (!error) return data
+  if (!keptAs) throw new Error(`the project list could not be read: ${error?.message ?? error}`, { cause: error })
+  return { damaged: true, error, keptAs }
+}
+
+/**
+ * The projects in browser storage by their own project.json, for a list that was lost:
+ * [{ id, data }]. One without a readable project.json is left out.
+ */
+export async function listStoredProjects() {
+  const root = await getRoot()
+  let projects
+  try {
+    projects = await root.getDirectoryHandle('projects')
+  } catch (error) {
+    ignoreMissing(error)
+    return []
+  }
+  const ids = []
+  for await (const [name, handle] of projects.entries()) if (handle.kind === 'directory') ids.push(name)
+  const out = []
+  for (const id of ids) {
+    const data = await readJson(await projects.getDirectoryHandle(id), 'project.json')
+    if (data && typeof data === 'object') out.push({ id, data })
+  }
+  return out
 }
 
 // The project store tracks the complete locked read/merge/write transaction.
@@ -141,7 +181,7 @@ export async function removeDatumGrids() {
 export async function readProject(projectId) {
   try {
     const dir = await getProjectDir(projectId)
-    return readJson(dir, 'project.json')
+    return await readJsonStrict(dir, 'project.json')
   } catch {
     return null
   }
@@ -163,12 +203,16 @@ export async function writeProject(projectId, data) {
 }
 
 // Read-modify-write: `update(data)` returns the new document. False when there is
-// no project.json to update.
+// no project.json to update, or its content is damaged; one that cannot be read just now
+// throws, so the change stays an unsaved one to try again rather than being lost.
 export async function updateProject(projectId, update) {
   return trackPersistence('updateProject:' + String(projectId), () =>
     persistenceLock(`project:${projectId}`, async () => {
       const dir = await getProjectDir(projectId)
-      const data = await readJson(dir, 'project.json')
+      const data = await readJsonStrict(dir, 'project.json').catch((error) => {
+        if (error instanceof SyntaxError) return null
+        throw error
+      })
       if (!data) return false
       await writeJson(dir, 'project.json', update(data))
       return true

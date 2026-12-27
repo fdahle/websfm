@@ -17,6 +17,7 @@ export {
   getQuota,
   isAvailable,
   listDatumGrids,
+  listStoredProjects,
   loadProjectPreview,
   measureTree,
   readAppJson,

@@ -20,6 +20,11 @@ export default {
   coregFailed: 'Co-Registrierung fehlgeschlagen',
   targetsFailed: 'Zielmarken erkennen fehlgeschlagen',
   reconUnreadable: 'Gespeicherte Rekonstruktion konnte nicht gelesen werden',
+  projectListUnread: 'Die Projektliste konnte nicht gelesen werden',
+  projectListUnreadDetail: 'Ihre Projekte sind noch im Speicher. Laden Sie die Seite neu, um sie aufzulisten.',
+  projectListRebuilt: 'Die Projektliste wurde wiederhergestellt',
+  projectListRebuiltDetail:
+    '{n, plural, one {# Projekt} other {# Projekte}} im Browserspeicher gefunden. Ein Projekt in einem Ordner kommt über „Vorhandenes öffnen“, dann „Projektordner“ zurück.',
   modelFailed: 'Modell-Download fehlgeschlagen',
   contoursAdded: 'Höhenlinien zur Karte hinzugefügt',
   contoursWhere:

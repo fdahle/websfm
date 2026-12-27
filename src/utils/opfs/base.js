@@ -38,32 +38,55 @@ export async function readJson(dir, filename) {
  * to `<stem>.unreadable.json` beside it (keptAs, the name, or null when even its bytes
  * could not be read), so a store that goes on without it cannot write over the only copy.
  */
-export async function readJsonDocument(dir, filename, { tries = 3, waitMs = 250 } = {}) {
-  let error = null
-  for (let k = 0; k < tries; k++) {
-    if (k) await new Promise((r) => setTimeout(r, waitMs))
-    let fh
-    try {
-      fh = await dir.getFileHandle(filename)
-    } catch (e) {
-      if (e?.name === 'NotFoundError') return { data: null }
-      error = e
-      continue
-    }
-    try {
-      return { data: JSON.parse(await (await fh.getFile()).text()) }
-    } catch (e) {
-      error = e
-    }
-  }
-  const keptAs = filename.replace(/\.json$/i, '') + '.unreadable.json'
+export async function readJsonDocument(dir, filename, retries) {
+  const read = await tryReadJson(dir, filename, retries)
+  if (!read.error) return read
+  const { error } = read
+  const keptAs = unreadableName(filename)
   try {
     const bytes = await (await (await dir.getFileHandle(filename)).getFile()).arrayBuffer()
+    // The file may have been let go since the last attempt: then it is read, not set aside.
+    try {
+      return { data: JSON.parse(new TextDecoder().decode(bytes)) }
+    } catch {
+      /* its content is damaged */
+    }
     await writeBin(dir, keptAs, bytes)
     return { data: null, error, keptAs }
   } catch {
     return { data: null, error, keptAs: null }
   }
+}
+
+/** The name an unreadable document's bytes are kept under (readJsonDocument). */
+export const unreadableName = (filename) => filename.replace(/\.json$/i, '') + '.unreadable.json'
+
+// → { data } (null when the file is missing) or { error }, after `tries` attempts.
+async function tryReadJson(dir, filename, { tries = 3, waitMs = 250 } = {}) {
+  let error = null
+  for (let k = 0; k < tries; k++) {
+    if (k) await new Promise((r) => setTimeout(r, waitMs))
+    try {
+      const fh = await dir.getFileHandle(filename)
+      return { data: JSON.parse(await (await fh.getFile()).text()) }
+    } catch (e) {
+      if (e?.name === 'NotFoundError') return { data: null }
+      error = e
+    }
+  }
+  return { error }
+}
+
+/**
+ * A JSON file that is read to be written again, or whose absence means "none yet": null
+ * only when it is missing. One that is there but cannot be read, after a few attempts,
+ * throws (a SyntaxError when its content is damaged), so no caller takes it for missing
+ * and writes over it.
+ */
+export async function readJsonStrict(dir, filename, retries) {
+  const { data, error } = await tryReadJson(dir, filename, retries)
+  if (error) throw error
+  return data
 }
 
 // ── Serialized writes ─────────────────────────────────────────────────────────

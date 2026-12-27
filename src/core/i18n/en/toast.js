@@ -21,6 +21,11 @@ export default {
   coregFailed: 'Co-registration failed',
   targetsFailed: 'Detect targets failed',
   reconUnreadable: 'Saved reconstruction could not be read',
+  projectListUnread: 'The project list could not be read',
+  projectListUnreadDetail: 'Your projects are still in storage. Reload the page to list them.',
+  projectListRebuilt: 'The project list was rebuilt',
+  projectListRebuiltDetail:
+    '{n, plural, one {# project} other {# projects}} found in browser storage. A project kept in a folder comes back with Open existing, then Project folder.',
   modelFailed: 'Model download failed',
   contoursAdded: 'Contours added to the map',
   contoursWhere:
