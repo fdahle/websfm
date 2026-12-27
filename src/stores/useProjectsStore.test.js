@@ -5,6 +5,9 @@ import * as opfs from '../utils/opfs.js'
 import { discardAllPersistenceFailures, persistenceFailures, retryPersistence } from '../utils/persistence.js'
 import { memoryDir, memoryPath } from '../utils/testing/memoryFs.js'
 
+const archive = vi.hoisted(() => ({ exportProjectArchive: vi.fn() }))
+vi.mock('../utils/projectFile.js', async (original) => ({ ...(await original()), ...archive }))
+
 let websfm
 const entry = (id, over = {}) => ({
   id,
@@ -111,5 +114,22 @@ describe('project.json while it cannot be read', () => {
     dir.locked.add('project.json')
     setTimeout(() => dir.locked.clear(), 100)
     expect(await opfs.readProject('a')).toMatchObject({ id: 'a' })
+  })
+})
+
+describe('exporting a project to a file', () => {
+  it('keeps the export date when the list is read anew meanwhile', async () => {
+    await storeProjects('a', 'bb')
+    const store = useProjectsStore()
+    await store.loadIndex()
+    archive.exportProjectArchive.mockImplementationOnce(async () => {
+      await store.loadIndex() // another tab changed the list during a long export
+      return { cancelled: false }
+    })
+    await store.exportProject('a')
+    const saved = (id) => websfm.json('index.json').projects.find((p) => p.id === id).lastExportedAt
+    expect(Date.parse(saved('a'))).toBeGreaterThan(Date.now() - 60_000)
+    expect(store.projects.find((p) => p.id === 'a').lastExportedAt).toBe(saved('a'))
+    expect(saved('bb')).toBeUndefined()
   })
 })

@@ -853,7 +853,10 @@ export const useProjectsStore = defineStore('projects', () => {
     // When it was last written to a project file, the backup a browser-stored project
     // has (Project settings shows it).
     if (res && !res.cancelled) {
-      project.lastExportedAt = new Date().toISOString()
+      // Looked up again: the list may have been read anew during a long export (another
+      // tab's change), and the entry from before it is no longer in it.
+      const entry = projects.value.find((p) => p.id === id)
+      if (entry) entry.lastExportedAt = new Date().toISOString()
       await saveIndex().catch((err) => log(`Saving the export date failed: ${err?.message ?? err}`, 'warn', 'Project'))
     }
     return res
