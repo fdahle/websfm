@@ -1,6 +1,7 @@
 // External reference rasters: the index, height planes, sources and COGs.
 import { trackPersistence, ignoreMissing } from '../persistence.js'
-import { getSubDir, readBin, readJson, removeFileIn, writeBin, writeFileIn, writeJson } from './base.js'
+import { getSubDir, readBin, removeFileIn, unreadableName, writeBin, writeFileIn, writeJson } from './base.js'
+import { checkNotHeld, loadGuarded } from './unreadable.js'
 
 // ── External reference rasters ────────────────────────────────────────────────
 // Imported georeferenced DEMs / orthophotos: evidence the user brought in, which
@@ -17,20 +18,27 @@ import { getSubDir, readBin, readJson, removeFileIn, writeBin, writeFileIn, writ
 //   flip is a re-decode, not a relabel). Same arrangement as an ingested TIFF,
 //   whose original stays in OPFS behind the derived display/compute blobs.
 
+const INDEX_PATH = 'external/index.json'
+const UNREADABLE_INDEX = unreadableName('index.json')
+
 export async function saveExternalIndex(projectId, index) {
   return trackPersistence('saveExternalIndex:' + String(projectId), async () => {
+    checkNotHeld(projectId, INDEX_PATH)
     const dir = await getSubDir(projectId, 'external')
     await writeJson(dir, 'index.json', index)
   })
 }
 
+// null when the project has none, or it is there but cannot be read (opfs/unreadable.js
+// keeps it, and the rasters' files stay too: see pruneExternalPlanes).
 export async function loadExternalIndex(projectId) {
+  let dir
   try {
-    const dir = await getSubDir(projectId, 'external')
-    return await readJson(dir, 'index.json')
+    dir = await getSubDir(projectId, 'external')
   } catch {
     return null
   }
+  return loadGuarded(projectId, dir, 'external', 'index.json')
 }
 
 // Write one raster's plane. Does not detach `buffer` (matching saveDepthPlanes),
@@ -106,29 +114,40 @@ export async function loadExternalSource(projectId, id) {
   }
 }
 
-// Drop every raster sidecar (plane + original) not in `keepIds`.
+// Drop every raster sidecar (plane + original) not in `keepIds`. While an index that
+// could not be read lies beside them (UNREADABLE_INDEX), the rasters it lists are not in
+// `keepIds` though they are the user's: nothing is dropped then.
 export async function pruneExternalPlanes(projectId, keepIds) {
   return trackPersistence('pruneExternalPlanes:' + String(projectId), async () => {
     try {
       const dir = await getSubDir(projectId, 'external')
-      const stale = []
-      for await (const name of dir.keys()) {
-        const m = name.match(/^(.+)\.(?:bin|src|cog)$/)
-        if (m && !keepIds.has(m[1])) stale.push(name)
-      }
-      for (const name of stale) await removeFileIn(dir, name)
+      const names = []
+      for await (const name of dir.keys()) names.push(name)
+      if (names.includes(UNREADABLE_INDEX)) return
+      await removeSidecars(dir, names, keepIds)
     } catch (error) {
       ignoreMissing(error)
     }
   })
 }
 
+async function removeSidecars(dir, names, keepIds) {
+  for (const name of names) {
+    const m = name.match(/^(.+)\.(?:bin|src|cog)$/)
+    if (m && !keepIds.has(m[1])) await removeFileIn(dir, name)
+  }
+}
+
 export async function deleteExternalAll(projectId) {
   return trackPersistence('deleteExternalAll:' + String(projectId), async () => {
+    checkNotHeld(projectId, INDEX_PATH)
     try {
       const dir = await getSubDir(projectId, 'external')
+      const names = []
+      for await (const name of dir.keys()) names.push(name)
       await removeFileIn(dir, 'index.json')
-      await pruneExternalPlanes(projectId, new Set())
+      await removeFileIn(dir, UNREADABLE_INDEX)
+      await removeSidecars(dir, names, new Set())
     } catch (error) {
       ignoreMissing(error)
     }

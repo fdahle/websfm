@@ -11,6 +11,7 @@ Notable changes to WebSfM. The format follows
 ### Fixed
 - **The project list is no longer lost when its file cannot be read for a moment.** A save that met the list held by another program, or damaged, took it for empty and wrote a list without your projects; it now waits, tries again and otherwise says the change is unsaved. A list already lost is rebuilt at the next start from the projects in browser storage, and a project kept in a folder comes back with Open existing ▸ Project folder.
 - **Large orthophotos and DEMs export at their own size again.** Export could refuse a raster at the largest size WebSfM builds, although its cell size was left as built, because rounding counted one column or row too many. The same rounding could add an empty column or row to an export at another cell size, on whole cells or in another coordinate system, and build a raster one cell past the size limit; a raster built that way now exports as built too. Thanks to @lukashelmke for the report and the fix ([#38](https://github.com/fdahle/websfm/issues/38)).
+- **Reference rasters are kept when their list cannot be read.** A project whose list of reference DEMs and orthophotos was held by another program, or damaged, when it opened went on without them, and the next import wrote over the list and later deleted their files. The list is now left as it was, or set aside if it is damaged, and the files stay.
 
 ## [1.2.0] — 2026-12-22
 
