@@ -47,6 +47,7 @@ use crate::{
     adaptive_iters, fundamental_8pt_w, homography_dlt_w, sample4, sample8, sampson_sq, transfer_sq,
     Xorshift, M3, RANSAC_CONFIDENCE,
 };
+use libm::erfc;
 use std::sync::OnceLock;
 
 /// 0.99 quantile of the χ distribution with 4 degrees of freedom: √13.2767.
@@ -58,21 +59,10 @@ const HARD_ROUNDS: usize = 4;
 /// Loss / weight table resolution over q = r²/r_max² ∈ [0, 1].
 const LUT_N: usize = 4096;
 
-// erfc, Numerical Recipes' Chebyshev fit (fractional error < 1.2e-7 everywhere):
-// plenty for a score, and the same bits on every run.
-fn erfc(x: f64) -> f64 {
-    let z = x.abs();
-    let t = 1.0 / (1.0 + 0.5 * z);
-    let ans = t * (-z * z - 1.26551223
-        + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806
-        + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223
-        + t * 0.17087277))))))))).exp();
-    if x >= 0.0 { ans } else { 2.0 - ans }
-}
-
 const SQRT_PI: f64 = 1.772_453_850_905_516;
 
-// Γ(3/2, x) = (√π/2)·erfc(√x) + √x·e^{−x}
+// Γ(3/2, x) = (√π/2)·erfc(√x) + √x·e^{−x}. erfc is libm's (musl's, after FreeBSD's
+// msun), compiled in, so it gives the same bits on every run.
 fn upper_gamma_3_2(x: f64) -> f64 {
     let s = x.sqrt();
     0.5 * SQRT_PI * erfc(s) + s * (-x).exp()
@@ -359,6 +349,22 @@ mod tests {
             let lower = quad(&|t: f64| t * t.sqrt() * (-t).exp(), 0.0, x);
             assert!((upper_gamma_3_2(x) - upper).abs() < 1e-6, "Γ(3/2,{x}): {} vs {upper}", upper_gamma_3_2(x));
             assert!((lower_gamma_5_2(x) - lower).abs() < 1e-6, "γ(5/2,{x}): {} vs {lower}", lower_gamma_5_2(x));
+        }
+    }
+
+    // Γ(3/2, x) from its series, γ(3/2, x) = x^{3/2}·e^{−x}·Σ xⁿ / (3/2·5/2·…·(3/2+n)):
+    // the closed form is as exact as a double holds over the table's range.
+    #[test]
+    fn upper_gamma_matches_its_series() {
+        for i in 0..=100 {
+            let x = K_CHI * K_CHI / 2.0 * i as f64 / 100.0;
+            let (mut term, mut sum) = (1.0 / 1.5, 0.0);
+            for n in 1..200 {
+                sum += term;
+                term *= x / (1.5 + n as f64);
+            }
+            let want = 0.5 * SQRT_PI - x * x.sqrt() * (-x).exp() * sum;
+            assert!((upper_gamma_3_2(x) - want).abs() < 4e-15, "Γ(3/2,{x}): {} vs {want}", upper_gamma_3_2(x));
         }
     }
 
