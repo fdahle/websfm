@@ -8,6 +8,15 @@ describe('fileSafe', () => {
     expect(fileSafe('site.tif')).toBe('site')
     expect(fileSafe('')).toBe('')
   })
+
+  it('keeps a date or a number at the end: only an extension goes', () => {
+    expect(fileSafe('Flight 12.05.2026')).toBe('Flight_12.05.2026')
+    expect(fileSafe('Block 3.25')).toBe('Block_3.25')
+    expect(fileSafe('Ortho 0.25m')).toBe('Ortho_0.25m')
+    expect(fileSafe('Flight 12.05.2026.tif')).toBe('Flight_12.05.2026')
+    expect(fileSafe('scan.3ds')).toBe('scan')
+    expect(fileSafe('site.mp4')).toBe('site')
+  })
 })
 
 describe('exportFileName', () => {

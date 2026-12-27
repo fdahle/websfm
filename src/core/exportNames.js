@@ -6,13 +6,14 @@
 
 // A name as a file name: letters (any script), digits, `_ . -`; the rest becomes `_`.
 // A trailing extension is dropped, so "south.laz" or a typed "site.tif" does not read
-// as the export's own format.
+// as the export's own format. An extension starts with a letter (but .3ds):
+// "Flight 12.05.2026" keeps its year.
 export function fileSafe(name) {
   return String(name ?? '')
     .trim()
     .replace(/[^\p{L}\p{N}_.-]+/gu, '_')
     .replace(/^_+|_+$/g, '')
-    .replace(/\.[a-z0-9]{2,4}$/i, '')
+    .replace(/\.(3ds|[a-z][a-z0-9]{1,3})$/i, '')
     .slice(0, 80)
 }
 
