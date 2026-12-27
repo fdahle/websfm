@@ -265,3 +265,42 @@ describe('parsePlySource — the streaming reader', () => {
     expect(() => parsePly(text)).toThrow(/truncated/)
   })
 })
+
+// NaN coordinates mark a missed return in the clouds PCL and depth cameras write.
+describe('points without valid coordinates', () => {
+  const header = (n, faces) =>
+    `ply\nformat ascii 1.0\nelement vertex ${n}\nproperty float x\nproperty float y\nproperty float z\n` +
+    'property uchar red\nproperty uchar green\nproperty uchar blue\nproperty float quality\n' +
+    `${faces ? `element face ${faces}\nproperty list uchar int vertex_indices\n` : ''}end_header\n`
+  const rows =
+    '1 2 3 10 11 12 0.1\nnan nan nan 0 0 0 0\n4 5 6 20 21 22 0.2\n7 inf 9 0 0 0 0\n7 8 9 30 31 32 0.3\n0 1 0 1 1 1 1\n'
+
+  it('are left out with their colour and attributes, and counted in the log', () => {
+    const lines = []
+    const out = parsePly(header(6) + rows, { onLog: (m, level) => lines.push([level, m]) })
+    expect(out.count).toBe(4)
+    expect([...out.pos]).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 0])
+    expect([...out.col.slice(0, 9)]).toEqual([10, 11, 12, 20, 21, 22, 30, 31, 32])
+    expect([...out.attributes.quality]).toEqual([0.1, 0.2, 0.3, 1])
+    expect(lines[0]).toEqual(['warn', 'PLY: left out 2 points of 6 without valid coordinates'])
+  })
+
+  it('take their triangles with them, and the others keep their corners', () => {
+    const out = parsePly(header(6, 3) + rows + '3 0 1 2\n3 0 2 4\n3 2 4 5\n')
+    expect(out.nVerts).toBe(4)
+    expect(out.count).toBe(2)
+    const corner = (k) => [...out.pos.slice(out.idx[k] * 3, out.idx[k] * 3 + 3)]
+    expect([0, 1, 2, 3, 4, 5].map(corner)).toEqual([
+      [1, 2, 3],
+      [4, 5, 6],
+      [7, 8, 9],
+      [4, 5, 6],
+      [7, 8, 9],
+      [0, 1, 0],
+    ])
+  })
+
+  it('a file of nothing else is refused', () => {
+    expect(() => parsePly(header(1) + 'nan nan nan 0 0 0 0\n')).toThrow(/no point has valid coordinates/)
+  })
+})

@@ -14,6 +14,7 @@ Notable changes to WebSfM. The format follows
 - **Reference rasters are kept when their list cannot be read.** A project whose list of reference DEMs and orthophotos was held by another program, or damaged, when it opened went on without them, and the next import wrote over the list and later deleted their files. The list is now left as it was, or set aside if it is damaged, and the files stay.
 - **Saved matches are kept when they cannot be read.** A project whose saved matches were held by another program when it opened looked as if it had never been matched, and the next save wrote over them. They now stay on disk, a notice says so, and reopening the project reads them again; only new matches replace them.
 - **Matching again no longer loses the earlier matches.** Matching every pair again (Match only new pairs off) dropped each pair's earlier matches before the new ones existed, so a run that failed or was cancelled could leave a matched project without them. Each pair now keeps its earlier matches until its new result is there, and the closing line says how many kept them.
+- **Point clouds with missing points in a PLY file import cleanly.** Depth cameras and some tools mark a missing point with NaN coordinates, and such a PLY file gave a cloud on which DEM and Filter failed and whose LAS export held points that do not exist. Those points are now left out, with the mesh triangles that use them, and the log says how many.
 
 ## [1.2.0] — 2026-12-22
 

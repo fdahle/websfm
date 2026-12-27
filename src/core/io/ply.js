@@ -11,6 +11,8 @@
 // nrm?: Float32Array(3N) } or, with faces, a mesh { nVerts, count /* tris */,
 // pos, idx: Uint32Array(3T), col? }.
 
+import { pluralize } from '../textFormat.js'
+
 const SCALAR_BYTES = {
   char: 1,
   uchar: 1,
@@ -330,9 +332,55 @@ function plyBinaryBody(st, bytes, bodyOffset) {
   }
 }
 
-function plyResult(st, { onLog }) {
-  const { format, faceEl, n, pos, nrm, attributes, tris } = st
+// Points without finite coordinates: NaN marks a missed return in the clouds PCL and
+// depth cameras write. They have no place, and one would spoil the cloud's extent, so
+// they are left out (as cloudText.js does), with the triangles that use them.
+function withoutInvalidPoints(st) {
+  const { pos, nrm, attributes, n } = st
   const col = colourBytes(st.col)
+  const valid = (i) => Number.isFinite(pos[i * 3]) && Number.isFinite(pos[i * 3 + 1]) && Number.isFinite(pos[i * 3 + 2])
+  let kept = 0
+  for (let i = 0; i < n; i++) if (valid(i)) kept++
+  const tris = st.tris.take()
+  if (kept === n) return { n, pos, col, nrm, attributes, tris, dropped: 0 }
+  if (!kept) throw new Error('PLY: no point has valid coordinates')
+  const at = new Int32Array(n).fill(-1) // old index → new
+  for (let i = 0, k = 0; i < n; i++) if (valid(i)) at[i] = k++
+  const pick = (from, width) => {
+    if (!from) return null
+    const out = new from.constructor(kept * width)
+    for (let i = 0; i < n; i++)
+      if (at[i] >= 0) for (let c = 0; c < width; c++) out[at[i] * width + c] = from[i * width + c]
+    return out
+  }
+  let t = 0
+  for (let i = 0; i + 2 < tris.length; i += 3) {
+    const [a, b, c] = [at[tris[i]], at[tris[i + 1]], at[tris[i + 2]]]
+    if (!(a >= 0 && b >= 0 && c >= 0)) continue
+    tris[t++] = a
+    tris[t++] = b
+    tris[t++] = c
+  }
+  return {
+    n: kept,
+    pos: pick(pos, 3),
+    col: pick(col, 3),
+    nrm: pick(nrm, 3),
+    attributes: Object.fromEntries(Object.entries(attributes).map(([name, values]) => [name, pick(values, 1)])),
+    tris: tris.slice(0, t),
+    dropped: n - kept,
+  }
+}
+
+function plyResult(st, { onLog }) {
+  const { format, faceEl } = st
+  const { n, pos, col, nrm, attributes, tris, dropped } = withoutInvalidPoints(st)
+  if (dropped)
+    onLog?.(
+      `PLY: left out ${pluralize(dropped, 'point')} of ${st.n.toLocaleString('en')} without valid coordinates`,
+      'warn',
+      'Import',
+    )
   if (faceEl && tris.length) {
     onLog?.(
       `PLY: read mesh — ${n.toLocaleString('en')} vertices, ${(tris.length / 3).toLocaleString('en')} triangles` +
@@ -340,7 +388,7 @@ function plyResult(st, { onLog }) {
       'info',
       'Import',
     )
-    return { attributes, nVerts: n, count: tris.length / 3, pos, idx: tris.take(), ...(col ? { col } : {}) }
+    return { attributes, nVerts: n, count: tris.length / 3, pos, idx: tris, ...(col ? { col } : {}) }
   }
   onLog?.(
     `PLY: read ${n.toLocaleString('en')} points (${format}${col ? ', color' : ''}${nrm ? ', normals' : ''})`,
