@@ -112,7 +112,8 @@ faster. Footprints are approximate, so keep a margin.
 <!-- param: onlyNewPairs  default: on when some images with features are in no pair yet, otherwise off -->
 Pairs that already have a result keep it, and only the others are matched: after adding
 photos, only the new ones are matched with the rest. Turn it off to match every pair
-again with these settings. Then run [Sparse Reconstruction](guide:sparse-reconstruction)
+again with these settings; a pair that fails, or that Cancel leaves out, keeps its
+earlier result. Then run [Sparse Reconstruction](guide:sparse-reconstruction)
 with **Add to the model**.
 
 ## Matcher

@@ -413,8 +413,9 @@ export const useMatchesStore = registerProjectStore(
     })
 
     // Every way out of a pair — accepted, rejected, gated, missing descriptors, an
-    // error — saves, so a superseded result can never resurrect: inside matchAll on
-    // the periodic schedule, alone before returning.
+    // error — saves, so the document holds the result the store does (a replaced one can
+    // never come back at the next open): inside matchAll on the periodic schedule, alone
+    // before returning.
     async function matchPair(...args) {
       const projectId = projects.currentProjectId
       try {

@@ -10,16 +10,18 @@ const en = (n) => n.toLocaleString('en')
  * @param {number} pairs  the run's pair count
  * @param {{ matched: number, weak: number, rejected: number, skipped: number, gated: number,
  *   inliers: number, ratios: number[], degenerate: number, stationary: number }} stats
- * @param {{ failed?: number, seconds: number, filterStationary?: boolean }} run
+ * @param {{ failed?: number, keptEarlier?: number, seconds: number, filterStationary?: boolean }} run
+ *   keptEarlier: of the failed pairs, those that keep an earlier run's matches
  * @returns {{ level: 'success' | 'error', message: string }}
  */
-export function matchRunClosing(pairs, stats, { failed = 0, seconds, filterStationary = false }) {
+export function matchRunClosing(pairs, stats, { failed = 0, keptEarlier = 0, seconds, filterStationary = false }) {
   if (pairs > 0 && failed >= pairs) {
     return {
       level: 'error',
       message:
         `Matching failed: none of the ${pluralize(pairs, 'pair')} could be matched (the errors above say why)` +
-        ' — run Detect Features again',
+        ' — run Detect Features again' +
+        (keptEarlier ? `; the earlier matches of ${pluralize(keptEarlier, 'pair')} are kept` : ''),
     }
   }
   const meanRatio = stats.ratios.length ? stats.ratios.reduce((s, r) => s + r, 0) / stats.ratios.length : 0
@@ -32,6 +34,7 @@ export function matchRunClosing(pairs, stats, { failed = 0, seconds, filterStati
       `, ${en(stats.rejected)} rejected, ${en(stats.skipped)} skipped` +
       `${stats.gated ? `, ${en(stats.gated)} gated (subset pre-test)` : ''}` +
       `${failed ? `, ${en(failed)} failed` : ''}` +
+      `${keptEarlier ? ` (earlier matches kept for ${en(keptEarlier)})` : ''}` +
       `${filterStationary ? `; ${en(stats.stationary)} stationary putatives dropped` : ''}` +
       `; ${en(stats.inliers)} inliers in all, mean inlier ratio ${meanRatio.toFixed(2)}` +
       `${
