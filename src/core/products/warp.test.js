@@ -148,6 +148,23 @@ describe('resampling at another cell size', () => {
     expect(regridGeometry({ ...src, gsd: 0.1 }, 0.2)).toMatchObject({ width: 20, height: 15 })
   })
 
+  // Far from the origin (UTM), a corner's rounding is a visible part of a millimetre cell.
+  it('keeps the size of a fine grid at UTM coordinates, as built and at a multiple of its cell', () => {
+    const utm = { originX: 568141.8333379875, originY: 5747086.512890815, gsd: 0.006651278733819476 }
+    expect(regridGeometry({ ...utm, width: 65535, height: 45000 })).toMatchObject({ width: 65535, height: 45000 })
+    for (let i = 0; i < 2000; i++) {
+      const gsd = 0.002 + 0.00001 * i
+      const s = { originX: 200000 + 271.8281 * i, originY: 9000000 - 3141.5927 * i, gsd, width: 60000, height: 48000 }
+      expect(regridGeometry(s)).toMatchObject({ width: 60000, height: 48000 })
+      expect(regridGeometry(s, 3 * gsd)).toMatchObject({ width: 20000, height: 16000 })
+      // A real part of a cell still gets its row and column.
+      expect(regridGeometry({ ...s, width: 60001, height: 48001 }, 3 * gsd)).toMatchObject({
+        width: 20001,
+        height: 16001,
+      })
+    }
+  })
+
   it('reads the coarsest overview whose cells are no larger than the output cells', () => {
     const levels = [
       { width: 1001, height: 601 },
@@ -280,6 +297,19 @@ describe('snapping a grid to whole cells', () => {
     expect(snapTo(13800002 * 0.05, 0.05, 'floor')).toBe(690000.1)
     expect(snapTo(-12.3, 1, 'floor')).toBe(-13)
     expect(snapTo(-12.3, 1, 'ceil')).toBe(-12)
+  })
+
+  it('adds no row or column to a fine grid at UTM coordinates that is already on whole cells', () => {
+    const same = (x, y) => [x, y]
+    for (const gsd of [0.002, 0.005, 0.01, 0.05])
+      for (let i = 0; i < 500; i++) {
+        const originX = snapTo(200000 + 271.8281 * i, gsd, 'floor')
+        const originY = snapTo(9000000 - 3141.5927 * i, gsd, 'ceil')
+        const s = { originX, originY, gsd, width: 60000 + i, height: 48000 - i }
+        const size = { width: s.width, height: s.height, originX, originY }
+        expect(regridGeometry(s, 0, { snap: true })).toMatchObject(size)
+        expect(warpGrid(s, same, { gsd, snap: true })).toMatchObject(size)
+      }
   })
 
   it('widens a reprojected box to whole cells', () => {

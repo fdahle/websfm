@@ -8,6 +8,9 @@ Notable changes to WebSfM. The format follows
 ### Changed
 - **Clearer licensing of two numerical routines.** Two small routines that followed a textbook whose license does not allow its code to be passed on are replaced by freely licensed ones; results stay the same in practice. They serve the relative pose of two photos and the scoring of matches. Other ▸ About ▸ Licenses now also credits JAMA, CSF and MAGSAC++. Thanks to the DroneDB developers, whose license review of their fork pointed this out.
 
+### Fixed
+- **Large orthophotos and DEMs export at their own size again.** Export could refuse a raster at the largest size WebSfM builds, although its cell size was left as built, because rounding counted one column or row too many. The same rounding could add an empty column or row to an export at another cell size, on whole cells or in another coordinate system, and build a raster one cell past the size limit; a raster built that way now exports as built too. Thanks to @lukashelmke for the report and the fix ([#38](https://github.com/fdahle/websfm/issues/38)).
+
 ## [1.2.0] — 2026-12-22
 
 ### Added

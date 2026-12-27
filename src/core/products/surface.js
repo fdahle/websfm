@@ -30,8 +30,10 @@ export function gridGeometry(minX, minY, maxX, maxY, gsd, maxGrid = MAX_GRID) {
   if (!(maxX > minX) || !(maxY > minY) || !(gsd > 0)) return null
   const spanMax = Math.max(maxX - minX, maxY - minY)
   if (spanMax / gsd > maxGrid - 1) gsd = spanMax / (maxGrid - 1)
-  const width = Math.max(1, Math.ceil((maxX - minX) / gsd) + 1)
-  const height = Math.max(1, Math.ceil((maxY - minY) / gsd) + 1)
+  // A cell size grown to the cap divides the span into maxGrid − 1 cells only up to rounding,
+  // which must not add one past the cap.
+  const width = Math.min(maxGrid, Math.max(1, Math.ceil((maxX - minX) / gsd) + 1))
+  const height = Math.min(maxGrid, Math.max(1, Math.ceil((maxY - minY) / gsd) + 1))
   return {
     width,
     height,

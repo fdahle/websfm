@@ -19,6 +19,11 @@ const EDGE_SAMPLES = 64
 // significant digits so 13,800,002 × 0.05 is written 690000.1, not 690000.1000000001.
 const SNAP_TOL = 1e-6
 const clean = (v) => Number(v.toPrecision(15))
+// The cells of size `g` covering `extent`. The part of a cell this small is rounding, not
+// ground: a coordinate of millions of metres holds about 1e-9 m (a snapped one 5e-9 m), which
+// is millionths of a cell of a few millimetres and must not add a row or column.
+const EXTENT_TOL = 1e-5
+const cellsOver = (extent, g) => Math.max(1, Math.ceil(extent / g - EXTENT_TOL))
 /** `v` moved to a whole multiple of `g`: down (`floor`) or up (`ceil`), a hair's
  *  tolerance kept so a coordinate already on one stays put. */
 export function snapTo(v, g, dir) {
@@ -89,8 +94,8 @@ export function warpGrid(src, forward, { gsd = 0, snap = false, geographic = fal
     minY = snapTo(minY, cell, 'floor')
   }
   return {
-    width: Math.max(1, Math.ceil((maxX - minX) / cell)),
-    height: Math.max(1, Math.ceil((maxY - minY) / cell)),
+    width: cellsOver(maxX - minX, cell),
+    height: cellsOver(maxY - minY, cell),
     gsd: cell,
     originX: minX,
     originY: maxY,
@@ -191,11 +196,11 @@ export function regridGeometry(src, gsd = 0, { snap = false } = {}) {
   const g = gsd > 0 ? gsd : src.gsd
   const originX = snap ? snapTo(src.originX, g, 'floor') : src.originX
   const originY = snap ? snapTo(src.originY, g, 'ceil') : src.originY
-  // A cell size that divides the extent exactly must not gain a column to rounding.
-  const span = (extent) => Math.max(1, Math.ceil(extent / g - 1e-9))
+  // The extent plus the corner's move, not the difference of two far corners: that would
+  // bring the coordinates' rounding in.
   return {
-    width: span(src.originX + src.width * src.gsd - originX),
-    height: span(originY - (src.originY - src.height * src.gsd)),
+    width: cellsOver(src.width * src.gsd + (src.originX - originX), g),
+    height: cellsOver(src.height * src.gsd + (originY - src.originY), g),
     gsd: g,
     originX,
     originY,

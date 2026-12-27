@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { meshSurface, fitPlane, planeSurface, resampleSurface } from './surface.js'
-import { rasterizeDem, cellCenter } from './dem.js'
+import { gridGeometry, meshSurface, fitPlane, planeSurface, resampleSurface } from './surface.js'
+import { demGeometry, rasterizeDem, cellCenter } from './dem.js'
 
 // A unit square in the z=5 plane, split into two triangles, spanning x,y ∈ [0,10].
 function flatQuad(z = 5) {
@@ -94,6 +94,23 @@ describe('meshSurface', () => {
     const g = meshSurface(flatQuad(), { gsd: 0.01, maxGrid: 64 })
     expect(Math.max(g.width, g.height)).toBeLessThanOrEqual(64)
     expect(g.gsd).toBeGreaterThan(0.01)
+  })
+})
+
+describe('the cap on the longer side', () => {
+  it('is met exactly by a cell size grown to it, whatever the span', () => {
+    for (let i = 0; i < 2000; i++) {
+      const x = 300000 + 271.8281 * i,
+        y = 5000000 + 314.1593 * i,
+        w = 100 + 0.7071 * i
+      const g = gridGeometry(x, y, x + w, y + w / 2, 1e-4, 65535)
+      expect(g.width).toBe(65535)
+      const pts = [
+        { x, y, z: 0 },
+        { x: x + w / 2, y: y + w, z: 0 },
+      ]
+      expect(demGeometry(pts, { gsd: 1e-4, maxGrid: 65535 }).height).toBe(65535)
+    }
   })
 })
 

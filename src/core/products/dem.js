@@ -302,8 +302,9 @@ export function demGeometry(allPoints, opts = {}) {
   // Cap the grid: grow gsd so the longer side (ceil(span/gsd)+1) stays ≤ maxGrid.
   if (spanMax / gsd > maxGrid - 1) gsd = spanMax / (maxGrid - 1)
 
-  const width = Math.max(1, Math.ceil((maxX - minX) / gsd) + 1)
-  const height = Math.max(1, Math.ceil((maxY - minY) / gsd) + 1)
+  // Held at the cap against rounding, as surface.js gridGeometry.
+  const width = Math.min(maxGrid, Math.max(1, Math.ceil((maxX - minX) / gsd) + 1))
+  const height = Math.min(maxGrid, Math.max(1, Math.ceil((maxY - minY) / gsd) + 1))
   // Top-left origin: row 0 is the max-Y edge.
   return { points, width, height, gsd, originX: minX, originY: maxY, requestedGsd }
 }

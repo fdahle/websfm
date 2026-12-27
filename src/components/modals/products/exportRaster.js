@@ -116,12 +116,13 @@ export function useExportRaster(props, settings) {
     if (!g || reprojecting.value) return null
     return regridGeometry(g, cellChanged.value ? settings.value.cellSize : 0, { snap: snapMoves.value })
   })
-  // Why the grid cannot be written ('' when it can): past the longest side a raster may
-  // have, or an orthophoto image past what a canvas holds.
+  // Why the grid cannot be written ('' when it can): resampled past the longest side a raster
+  // may have (one written as built is copied, whatever its size), or an orthophoto image past
+  // what a canvas holds.
   const gridProblem = computed(() => {
     const o = outGrid.value ?? (cellChanged.value ? null : props.rasterGrid)
     if (!gridShown.value || !o) return ''
-    if (Math.max(o.width, o.height) > MAX_RASTER_SIDE)
+    if (regridding.value && Math.max(o.width, o.height) > MAX_RASTER_SIDE)
       return t('export.raster.tooManyCells', { w: o.width, h: o.height, side: MAX_RASTER_SIDE })
     const image = props.kind === 'ortho' && (settings.value.format === 'png' || settings.value.format === 'jpeg')
     if (image && o.width * o.height > MAX_ORTHO_IMAGE_CELLS) {
