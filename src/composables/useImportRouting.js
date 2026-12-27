@@ -106,6 +106,12 @@ export function useImportRouting({
     })
   }
 
+  // A file read without trouble that holds nothing of what was asked for.
+  function nothingIn(fileName, what, source = 'Import') {
+    log(`${fileName}: ${render(what)}`, 'warn', source)
+    showToast(msg('toast.nothingImported', { file: fileName }), { detail: what, kind: 'error', ms: 6000 })
+  }
+
   // Text files past this size are routed by their head (see openDroppedImport).
   const LARGE_TEXT_BYTES = 64 * 1024 * 1024
 
@@ -149,7 +155,7 @@ export function useImportRouting({
   // project CRS.
   function routeFeatures(parsed, fileName) {
     if (parsed.kind === 'empty') {
-      log(`${fileName}: no point, line or polygon features to import`, 'warn', 'Import')
+      nothingIn(fileName, msg('toast.nothing.features'))
       return
     }
     if (parsed.hasPolygons || parsed.hasLines) {
@@ -197,7 +203,7 @@ export function useImportRouting({
       if (kind === 'gpkg') {
         const { layers } = await readGeoPackageFile({ file })
         if (!layers.length) {
-          log(`${file.name}: the GeoPackage has no feature table`, 'warn', 'Import')
+          nothingIn(file.name, msg('toast.nothing.gpkg'))
           return true
         }
         // One import, one CRS: the layers in the first layer's CRS are joined.
@@ -595,7 +601,7 @@ export function useImportRouting({
       importCloudData.value = { parsed, stats, fileName: file.name }
       importCloudOpen.value = true
     } catch (err) {
-      log(`Cloud import failed: ${err?.message ?? err}`, 'error', 'Import')
+      readFailed('cloud', file, err)
     }
   }
 
@@ -686,7 +692,7 @@ export function useImportRouting({
     }
     const { rows, layout } = parseFiducialObs(text)
     if (!rows.length) {
-      log(`Image fiducials: no mark in ${file.name} has a pixel position`, 'warn', 'Fiducials')
+      nothingIn(file.name, msg('toast.nothing.imageMarks'), 'Fiducials')
       return
     }
     fiducialImportData.value = { kind: 'image', fileName: file.name, rows, layout }
@@ -705,7 +711,7 @@ export function useImportRouting({
     }
     const { groups } = parseFiducialMarks(text)
     if (!groups.length) {
-      log('Camera fiducials: no mark has an x_mm and y_mm position', 'warn', 'Sensors')
+      nothingIn(file.name, msg('toast.nothing.cameraMarks'), 'Sensors')
       return
     }
     fiducialImportData.value = { kind: 'camera', fileName: file.name, groups }
@@ -828,7 +834,7 @@ export function useImportRouting({
     try {
       metashapeImportData.value = await readMetashapeProject(list)
     } catch (err) {
-      readFailed('the Metashape project', { name }, err)
+      readFailed('metashape', { name }, err)
     }
   }
 

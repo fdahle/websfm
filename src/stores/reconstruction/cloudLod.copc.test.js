@@ -18,9 +18,13 @@ vi.mock('../../utils/opfs.js', () => ({
   loadLodFile: vi.fn(async (pid, name) => new Blob([name])),
 }))
 const importCopc = vi.fn()
-vi.mock('../../workers/computeClient.js', () => ({ importCopc: (...a) => importCopc(...a) }))
+vi.mock('../../workers/computeClient.js', () => ({
+  importCopc: (...a) => importCopc(...a),
+  isAbort: (err) => err?.name === 'AbortError',
+}))
 
 const { createCloudLod } = await import('./cloudLod.js')
+const { toasts } = await import('../../composables/useToasts.js')
 
 const meta = (name) => ({
   format: 'copc',
@@ -101,6 +105,20 @@ describe('importCopcCloud', () => {
     expect(await ctx.store.importCopcCloud(new File(['x'], 'survey.copc.laz'))).toBe(null)
     expect(removed).toEqual([expect.stringMatching(/\.copc\.laz$/)])
     expect(ctx.clouds.value).toEqual([])
+  })
+
+  it('tells the user of a failure, and takes a Cancel for one', async () => {
+    const { log, store, clouds } = setup()
+    toasts.value = []
+    importCopc.mockRejectedValueOnce(new Error('the file ends early'))
+    expect(await store.importCopcCloud({ name: 'a.copc.laz' })).toBeNull()
+    expect(log).toHaveBeenCalledWith('Cloud import of a.copc.laz failed: the file ends early', 'error', 'Import')
+    expect(toasts.value.map((x) => x.detail)).toEqual(['a.copc.laz: the file ends early'])
+    importCopc.mockRejectedValueOnce(Object.assign(new Error('import cancelled'), { name: 'AbortError' }))
+    expect(await store.importCopcCloud({ name: 'b.copc.laz' })).toBeNull()
+    expect(log).toHaveBeenLastCalledWith('Cloud import of b.copc.laz cancelled', 'info', 'Import')
+    expect(toasts.value).toHaveLength(1)
+    expect(clouds.value).toEqual([])
   })
 
   it('needs a saved project', async () => {

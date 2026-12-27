@@ -20,6 +20,7 @@ Notable changes to WebSfM. The format follows
 - **Tables with quoted cells import.** GCP, camera position, calibration and fiducial tables whose cells are in quotes, as spreadsheets and WebSfM's own exports write a name with a comma, gave no points or split the name in two. A quoted cell is now read as one, in comma, semicolon, tab and space separated files.
 - **Very large keypoint and match files import.** Importing a file with more than about a hundred thousand matched points or keypoints for one photo could stop with an error. There is no such limit any more.
 - **Shapefile column names keep their umlauts.** Attribute names with letters such as ö or é came in garbled from a shapefile whose table is in UTF-8 or another encoding; they are now decoded as the table's text is.
+- **A failed import says so on screen.** A point cloud that could not be read, a vector file without features and a fiducial file without marks only left a line in the console; a notice now names the file and the reason.
 
 ## [1.2.0] — 2026-12-22
 
