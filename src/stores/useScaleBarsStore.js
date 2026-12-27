@@ -51,6 +51,9 @@ export const useScaleBarsStore = registerProjectStore(
       onError: (err) => log(`Scale bar save failed: ${err?.message ?? err}`, 'error', 'Georeferencing'),
     })
 
+    // A length or an accuracy in metres: a positive number, else null (none entered).
+    const positiveMetres = (value, unit) => (Number(value) > 0 ? toMetres(Number(value), unit) : null)
+
     const enabledBars = computed(() => bars.value.filter((b) => b.enabled !== false))
 
     function addBar({ a = null, b = null, knownDistance = null, unit = 'm', accuracy = null, name = null } = {}) {
@@ -61,10 +64,10 @@ export const useScaleBarsStore = registerProjectStore(
         name: name?.trim() || `Bar ${n}`,
         a: a ? { kind: a.kind, id: a.id } : null,
         b: b ? { kind: b.kind, id: b.id } : null,
-        knownDistanceM: toMetres(knownDistance, unit),
+        knownDistanceM: positiveMetres(knownDistance, unit),
         // 1σ in metres, or null = "equal weight" (labelled as such in the report —
         // never presented as surveyed uncertainty).
-        accuracyM: accuracy != null ? toMetres(accuracy, unit) : null,
+        accuracyM: positiveMetres(accuracy, unit),
         displayUnit: LENGTH_UNITS[unit] ? unit : 'm',
         enabled: true,
       })
@@ -97,8 +100,7 @@ export const useScaleBarsStore = registerProjectStore(
         bar.displayUnit = patch.displayUnit
       }
       if ('knownDistance' in patch) {
-        const v = Number(patch.knownDistance)
-        bar.knownDistanceM = Number.isFinite(v) && v > 0 ? toMetres(v, bar.displayUnit) : null
+        bar.knownDistanceM = positiveMetres(patch.knownDistance, bar.displayUnit)
       }
       if ('accuracy' in patch) {
         const raw = String(patch.accuracy ?? '').trim()

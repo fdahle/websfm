@@ -180,13 +180,16 @@ export function useConsoleEnv({
       remove: ([list]) => list.forEach((g) => gcps.removeGcp(g.id)),
     },
     scalebar: {
-      add: ([a, b, length, unit]) =>
-        void scaleBars.addBar({
+      add: ([a, b, length, unit]) => {
+        if (a.id === b.id) return { text: 'A scale bar needs two different points', level: 'error' }
+        if (!(length > 0)) return { text: "A scale bar's length must be greater than zero", level: 'error' }
+        scaleBars.addBar({
           a: { kind: 'marker', id: a.id },
           b: { kind: 'marker', id: b.id },
           knownDistance: length,
           unit: unit ?? 'm',
-        }),
+        })
+      },
       enable: ([list]) => list.forEach((b) => scaleBars.setBarEnabled(b.id, true)),
       disable: ([list]) => list.forEach((b) => scaleBars.setBarEnabled(b.id, false)),
       remove: ([list]) => list.forEach((b) => scaleBars.removeBar(b.id)),

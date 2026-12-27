@@ -24,6 +24,7 @@ Notable changes to WebSfM. The format follows
 - **Cancelling is no longer reported as an error.** Cancelling a reflectance map or the import of a large point cloud was logged as a failure, and cancelling another step while a DEM was being recoloured lost the new colours with an error. The log now says cancelled, and the DEM gets its colours.
 - **Detect Features counts the photos that failed.** The closing line named every photo as done, also those whose detection had failed. It now counts the photos that have features and those that failed, and a run in which none got features closes as an error.
 - ****Find GCPs words its number of candidates correctly while you type.**** A negative or half-typed number of candidates made the step's description read NaN. It now counts as none until the number is valid.
+- ****A scale bar without a usable length is never kept with one.**** The console's scalebar add took a length of zero or less, and the same point twice, and kept a scale bar that could not work. It now says what is wrong, and a length that is not a positive number counts as not entered, as it does in the Scale Bars dialog.
 
 ## [1.2.0] — 2026-12-22
 
