@@ -16,6 +16,7 @@ Notable changes to WebSfM. The format follows
 - **Matching again no longer loses the earlier matches.** Matching every pair again (Match only new pairs off) dropped each pair's earlier matches before the new ones existed, so a run that failed or was cancelled could leave a matched project without them. Each pair now keeps its earlier matches until its new result is there, and the closing line says how many kept them.
 - **Point clouds with missing points in a PLY file import cleanly.** Depth cameras and some tools mark a missing point with NaN coordinates, and such a PLY file gave a cloud on which DEM and Filter failed and whose LAS export held points that do not exist. Those points are now left out, with the mesh triangles that use them, and the log says how many.
 - **Exports at a much coarser cell size line up with the original.** Exporting a DEM or orthophoto at twice its cell size or coarser could stretch the raster slightly, by up to a few of its original pixels toward the far edges, more at coarser sizes. The reduced copy such an export reads is now placed exactly.
+- **Photo names with spaces in VisualSFM and Bundler files.** An exported NVM file whose photo names held spaces could not be read by other software, and importing one gave wrong cameras. Names are now written the way VisualSFM writes them, and read back from NVM files and from Bundler's list.txt.
 
 ## [1.2.0] — 2026-12-22
 

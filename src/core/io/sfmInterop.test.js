@@ -80,6 +80,36 @@ describe('SfM interop readers', () => {
     expect(parsed.viewsCentered).toBe(true)
   })
 
+  it("reads an NVM camera whose name holds spaces, as VisualSFM's quotes or as they are", () => {
+    const line = (name) => `NVM_V3\n1\n${name} 1000 1 0 0 0 1 2 3 0 0\n0\n0`
+    for (const [written, name] of [
+      ['my"photo"2.jpg', 'my photo 2.jpg'],
+      ['my photo 2.jpg', 'my photo 2.jpg'],
+      ['scan 12', 'scan 12'],
+    ]) {
+      const [im] = parseNvm(line(written)).images
+      expect(im).toMatchObject({ name, K: { fx: 1000 }, t: [-1, -2, -3] })
+    }
+    expect(() => parseNvm(line('a.jpg x'))).not.toThrow()
+    expect(() => parseNvm('NVM_V3\n1\na.jpg 1000 1 0\n0\n0')).toThrow(/Not an NVM camera line: a\.jpg/)
+  })
+
+  it('writes a name with spaces as one word, and reads it back', () => {
+    const R = [
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ]
+    const im = { imageId: 1, name: 'Flight 2 (west).jpg', q: [1, 0, 0, 0], t: [-1, -2, -3], R }
+    const text = joinParts(
+      buildNvmParts({ images: [{ ...im, K: { fx: 900, cx: 5, cy: 5 }, points2D: [] }], points3D: [] }),
+    )
+    // <file name> <focal> <quaternion> <centre> <radial> 0: eleven words.
+    expect(text.split('\n')[3].split(' ')).toHaveLength(11)
+    expect(text).toContain('Flight"2"(west).jpg 900 ')
+    expect(parseNvm(text).images[0]).toMatchObject({ name: im.name, K: { fx: 900 }, t: im.t })
+  })
+
   it('round-trips an NVM measurement to the same pixel', () => {
     // A model as sfmProject.js builds it: points2D in COLMAP's pixels (+½), K in WebSfM's;
     // a WebSfM pixel (59.5, 49.5) about the centre of a 100 × 80 image.
@@ -242,6 +272,13 @@ describe('parseBundler', () => {
     expect((K.fx * c[0]) / c[2] + w / 2).toBeCloseTo(view.x + w / 2, 6)
     expect((K.fy * c[1]) / c[2] + h / 2).toBeCloseTo(view.y + h / 2, 6)
     expect(m.points[0].color).toEqual([200, 100, 50])
+  })
+
+  it('reads names with spaces from list.txt', () => {
+    const list = 'images/Flight 2 a.jpg 0 812.5\n'
+    expect(parseBundler(text, list).images[0].name).toBe(
+      parseBundler(text, 'images/x.jpg').images[0].name.replace('x', 'Flight 2 a'),
+    )
   })
 
   it('says when list.txt is missing', () => {

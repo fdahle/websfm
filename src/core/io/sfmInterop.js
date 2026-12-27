@@ -100,6 +100,17 @@ export function parseTransformsJson(data) {
   }
 }
 
+// A camera line is `<name> <f> <qw qx qy qz> <Cx Cy Cz> <r> 0` (some writers leave the
+// last 0 out). VisualSFM writes the spaces of a name as `"` (ccwu.me/vsfm/doc.html ▸
+// N-View Match), COLMAP as they are, so the numbers are read from the line's end.
+const NVM_CAMERA = /^(.+?)((?:\s+[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?){9,10})$/i
+const nvmCamera = (line) => {
+  const m = NVM_CAMERA.exec(line ?? '')
+  if (!m) throw new Error(`Not an NVM camera line: ${String(line ?? '(missing)').slice(0, 80)}`)
+  return [m[1].replaceAll('"', ' '), ...m[2].trim().split(/\s+/)]
+}
+const nvmName = (name) => name.replace(/\s/g, '"')
+
 export function parseNvm(text) {
   const lines = String(text)
     .split(/\r?\n/)
@@ -111,12 +122,12 @@ export function parseNvm(text) {
     images = []
   let distorted = 0
   for (let i = 0; i < n; i++) {
-    const a = lines[p++].split(/\s+/),
+    const a = nvmCamera(lines[p++]),
       focal = Number(a[1]),
       R = quatToRotation(/** @type {[number, number, number, number]} */ (a.slice(2, 6).map(Number))),
       C = a.slice(6, 9).map(Number)
-    // `<name> <f> <qw qx qy qz> <Cx Cy Cz> <r> 0`: r, VisualSFM's radial term, is the
-    // inverse of a Brown k1 (it maps measured pixels to undistorted ones) and is not read.
+    // r, VisualSFM's radial term, is the inverse of a Brown k1 (it maps measured pixels
+    // to undistorted ones) and is not read.
     if (Number(a[9]) !== 0 && Number.isFinite(Number(a[9]))) distorted++
     images.push({
       externalId: i,
@@ -328,7 +339,7 @@ export function parseBundler(text, listText = null) {
   const names = listText
     ? String(listText)
         .split(/\r?\n/)
-        .map((l) => l.trim().split(/\s+/)[0])
+        .map((l) => l.trim().replace(/\s+\d+\s+[\d.e+-]+$/i, '')) // a name may hold spaces
         .filter(Boolean)
     : []
   const warnings = []
@@ -393,7 +404,7 @@ export function* buildNvmParts(model, { partChars = PART_CHARS } = {}) {
       if (k < nCam) {
         const im = model.images[k],
           c = cameraCenter({ R: im.R, t: im.t })
-        return `${im.name} ${im.K.fx} ${im.q.join(' ')} ${c.join(' ')} 0 0`
+        return `${nvmName(im.name)} ${im.K.fx} ${im.q.join(' ')} ${c.join(' ')} 0 0`
       }
       if (k === nCam) return `\n${nPts}`
       const p = model.points3D[k - nCam - 1]
