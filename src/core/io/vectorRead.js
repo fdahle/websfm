@@ -161,7 +161,7 @@ const LDID = {
 
 /**
  * The records of a .dbf table as property objects, in file order (a deleted record
- * gives null). Text is decoded by the .cpg when given, else by the table's language
+ * gives null). Text and column names are decoded by the .cpg when given, else by the table's language
  * driver byte, else as UTF-8 when it is valid UTF-8, else as Windows-1252. Numbers are numbers (null when blank), logicals booleans.
  * → { fields: [{ name, type }], records }
  */
@@ -192,7 +192,8 @@ export function readDbf(bytes, { cpg = null } = {}) {
   for (let f = 32; f + 32 <= headerLength && bytes[f] !== 0x0d; f += 32) {
     let len = 0
     while (len < 11 && bytes[f + len]) len++
-    const name = new TextDecoder('latin1').decode(bytes.subarray(f, f + len))
+    // In the table's own encoding, as its text; a UTF-8 name may be cut inside a letter.
+    const name = decode(bytes.subarray(f, f + len)).replace(/\uFFFD$/, '')
     fields.push({ name, type: String.fromCharCode(bytes[f + 11]), offset: at, length: bytes[f + 16] })
     at += bytes[f + 16]
   }

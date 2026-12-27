@@ -195,6 +195,21 @@ describe('readDbf', () => {
     dbf[29] = 0xc9 // Windows-1251: the Latin-1 bytes of "ö" and "ß" read as Cyrillic
     expect(readDbf(dbf).records.map((r) => r.name)).toEqual(['GCP 1', 'Grцяe'.replace('я', 'Я')])
   })
+  // The fixture's "name" column renamed to `bytes` (at most 11, NUL-padded).
+  const renamed = (bytes) => {
+    const dbf = fixture('gcps.dbf')
+    dbf.fill(0, 32, 43)
+    dbf.set(bytes, 32)
+    return dbf
+  }
+  it("decodes column names as it does the table's text", () => {
+    const utf8 = new TextEncoder().encode('Höhe')
+    expect(readDbf(renamed(utf8), { cpg: 'UTF-8' }).fields[0].name).toBe('Höhe')
+    expect(readDbf(renamed([0x48, 0xf6, 0x68, 0x65]), { cpg: '1252' }).fields[0].name).toBe('Höhe')
+    // Ten bytes of "Übergröße" in UTF-8 end inside the ß: the half letter goes.
+    const cut = new TextEncoder().encode('Übergrößen').subarray(0, 10)
+    expect(readDbf(renamed(cut), { cpg: 'UTF-8' }).fields[0].name).toBe('Übergrö')
+  })
   it('falls back to UTF-8, then Windows-1252, for a code page the browser cannot decode', () => {
     const dbf = fixture('gcps.dbf')
     dbf[29] = 0 // no language driver

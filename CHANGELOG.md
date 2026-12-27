@@ -19,6 +19,7 @@ Notable changes to WebSfM. The format follows
 - **Photo names with spaces in VisualSFM and Bundler files.** An exported NVM file whose photo names held spaces could not be read by other software, and importing one gave wrong cameras. Names are now written the way VisualSFM writes them, and read back from NVM files and from Bundler's list.txt.
 - **Tables with quoted cells import.** GCP, camera position, calibration and fiducial tables whose cells are in quotes, as spreadsheets and WebSfM's own exports write a name with a comma, gave no points or split the name in two. A quoted cell is now read as one, in comma, semicolon, tab and space separated files.
 - **Very large keypoint and match files import.** Importing a file with more than about a hundred thousand matched points or keypoints for one photo could stop with an error. There is no such limit any more.
+- **Shapefile column names keep their umlauts.** Attribute names with letters such as ö or é came in garbled from a shapefile whose table is in UTF-8 or another encoding; they are now decoded as the table's text is.
 
 ## [1.2.0] — 2026-12-22
 
