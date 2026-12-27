@@ -34,7 +34,8 @@ export const useModelsStore = defineStore('models', () => {
   // Set while a request is open so a second caller (e.g. a queued op) awaits the
   // same modal rather than opening a second one for overlapping ids.
   let pending = null // { promise, resolve, ids }
-  let decision = null // resolver for approve()/decline()
+  let decision = null // resolver for approve()/decline()/cancel(): true, false or 'cancelled'
+  let abort = null // AbortController of the downloads in progress
 
   const totalLoaded = computed(() => {
     let l = 0,
@@ -52,7 +53,7 @@ export const useModelsStore = defineStore('models', () => {
   // Stream one model into Cache Storage, updating progress as bytes arrive.
   async function download(id) {
     const url = modelUrl(id)
-    const resp = await fetch(url)
+    const resp = await fetch(url, { signal: abort.signal })
     if (!resp.ok) throw new Error(`${MODELS[id].label}: HTTP ${resp.status}`)
     // A missing file can still answer 200 with the host's index.html. Refuse an
     // HTML content type before streaming; the bytes are checked again below.
@@ -153,20 +154,31 @@ export const useModelsStore = defineStore('models', () => {
     const promise = new Promise((resolve) => {
       decision = resolve
     }).then(async (approved) => {
+      if (approved === 'cancelled') {
+        log('Model download cancelled', 'info', 'Models')
+        request.value = null
+        return false
+      }
       if (!approved) {
         log('Model download declined — this feature needs its weights to run.', 'warn', 'Models')
         request.value = null
         return false
       }
       downloading.value = true
+      abort = new AbortController()
       try {
         // User-supplied items are already cached by provideModelFile.
         for (const id of missing.filter((i) => isRedistributable(i))) {
           log(`Downloading ${MODELS[id].label} (~${toMB(MODELS[id].approxBytes)} MB)…`, 'info', 'Models')
           await download(id)
         }
+        abort.signal.throwIfAborted() // stopped while the last file was being stored
         return true
       } catch (err) {
+        if (abort.signal.aborted) {
+          log('Model download cancelled', 'info', 'Models')
+          return false
+        }
         errorMsg.value = String(err?.message ?? err)
         log(`Model download failed: ${errorMsg.value}`, 'error', 'Models')
         // The dialog closes with the request: the toast is what the user sees.
@@ -193,6 +205,12 @@ export const useModelsStore = defineStore('models', () => {
   }
   function decline() {
     if (!downloading.value) decision?.(false)
+  }
+  /** The run that asked was stopped: close the question, or end the download, as cancelled. */
+  function cancel() {
+    if (!request.value) return
+    if (downloading.value) abort.abort()
+    else decision?.('cancelled')
   }
 
   /**
@@ -241,6 +259,7 @@ export const useModelsStore = defineStore('models', () => {
     ensureReady,
     approve,
     decline,
+    cancel,
     provideModelFile,
     toMB,
   }

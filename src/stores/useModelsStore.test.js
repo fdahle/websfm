@@ -69,3 +69,37 @@ it('downloads redistributable models as before', async () => {
   expect(await ready).toBe(true)
   expect(store.has(modelUrl('disk'))).toBe(true)
 })
+
+it('a stopped run closes the question, and the next run asks again', async () => {
+  const models = useModelsStore()
+  models.cancel() // nothing asked: nothing to do
+  const ready = models.ensureReady(['disk'])
+  await vi.waitFor(() => expect(models.request).not.toBeNull())
+  models.cancel()
+  expect(await ready).toBe(false)
+  expect(models.request).toBeNull()
+  const again = models.ensureReady(['disk'])
+  await vi.waitFor(() => expect(models.request).not.toBeNull())
+  models.decline()
+  expect(await again).toBe(false)
+})
+
+it('a run stopped during the download ends it and stores nothing', async () => {
+  const fetchSpy = vi.fn(
+    (_url, { signal }) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason))
+      }),
+  )
+  vi.stubGlobal('fetch', fetchSpy)
+  const models = useModelsStore()
+  const ready = models.ensureReady(['disk'])
+  await vi.waitFor(() => expect(models.request).not.toBeNull())
+  models.approve()
+  await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledOnce())
+  models.cancel()
+  expect(await ready).toBe(false)
+  expect(models.request).toBeNull()
+  expect(models.errorMsg).toBe('')
+  expect(store.size).toBe(0)
+})

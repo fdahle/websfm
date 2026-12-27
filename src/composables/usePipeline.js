@@ -247,6 +247,8 @@ export function usePipeline({
 
   // Invoked by the progress modal's Cancel button.
   function cancelRun() {
+    // A run waiting for its model files has no progress window yet: end the question.
+    useModelsStore().cancel()
     // The run is done and resetRun() has run: a Cancel in the 100 % hold would leave a
     // pending cancel that refuses the next job outside a run.
     if (!progressOpen.value || progressComplete.value) return

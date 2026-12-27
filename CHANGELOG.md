@@ -27,6 +27,7 @@ Notable changes to WebSfM. The format follows
 - ****A scale bar without a usable length is never kept with one.**** The console's scalebar add took a length of zero or less, and the same point twice, and kept a scale bar that could not work. It now says what is wrong, and a length that is not a positive number counts as not entered, as it does in the Scale Bars dialog.
 - ****A date at the end of a project's name stays in the file names.**** A name such as "Flight 12.05.2026" lost its year in every exported file's name, because the year was taken for a file extension. Only a real extension is dropped now.
 - ****The date of the last export is kept.**** When another tab changed the project list while a project was being written to a project file, Project settings went on showing the earlier export date, or none. The date is now always saved.
+- ****Stopping a run also closes its question about model files.**** Typing stop, or a script's cancel, while a run asked to download its model files left the question open and the run waiting. The question now closes and the run ends as cancelled, and a download already going stops.
 
 ## [1.2.0] — 2026-12-22
 
