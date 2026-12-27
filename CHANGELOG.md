@@ -18,6 +18,7 @@ Notable changes to WebSfM. The format follows
 - **Exports at a much coarser cell size line up with the original.** Exporting a DEM or orthophoto at twice its cell size or coarser could stretch the raster slightly, by up to a few of its original pixels toward the far edges, more at coarser sizes. The reduced copy such an export reads is now placed exactly.
 - **Photo names with spaces in VisualSFM and Bundler files.** An exported NVM file whose photo names held spaces could not be read by other software, and importing one gave wrong cameras. Names are now written the way VisualSFM writes them, and read back from NVM files and from Bundler's list.txt.
 - **Tables with quoted cells import.** GCP, camera position, calibration and fiducial tables whose cells are in quotes, as spreadsheets and WebSfM's own exports write a name with a comma, gave no points or split the name in two. A quoted cell is now read as one, in comma, semicolon, tab and space separated files.
+- **Very large keypoint and match files import.** Importing a file with more than about a hundred thousand matched points or keypoints for one photo could stop with an error. There is no such limit any more.
 
 ## [1.2.0] — 2026-12-22
 

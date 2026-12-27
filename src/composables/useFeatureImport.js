@@ -29,6 +29,11 @@ import { msg } from '../core/i18n/msg.js'
 const session = ref(null)
 let generation = 0
 
+// One by one: push(...list) passes every item as an argument, which fails past ~100,000.
+const append = (list, items) => {
+  for (const x of items) list.push(x)
+}
+
 export function useFeatureImport() {
   const imagesStore = useImagesStore()
   const matchesStore = useMatchesStore()
@@ -54,8 +59,7 @@ export function useFeatureImport() {
             if (fileKeypoints.has(im.name)) warnings.push(msg('importWarn.twoFiles', { name: im.name }))
             fileKeypoints.set(im.name, im)
           }
-        else if (r.kind === 'matches') indexPairs.push(...r.pairs)
-        else pointPairs.push(...r.pairs)
+        else append(r.kind === 'matches' ? indexPairs : pointPairs, r.pairs)
       } catch (err) {
         warnings.push(msg('importWarn.fileLeftOut', { name: file.name, error: String(err?.message ?? err) }))
       }
@@ -88,8 +92,8 @@ export function useFeatureImport() {
         if (!have) keypoints.set(uuid, { x: [...kp.x], y: [...kp.y], scale: null, angle: null })
         else {
           offset.set(name, have.x.length)
-          have.x.push(...kp.x)
-          have.y.push(...kp.y)
+          append(have.x, kp.x)
+          append(have.y, kp.y)
           // Matched points have no scale or orientation.
           if (have.scale) have.scale = Float32Array.from([...have.scale, ...new Float32Array(kp.x.length)])
           if (have.angle) have.angle = Float32Array.from([...have.angle, ...new Float32Array(kp.x.length)])
