@@ -22,6 +22,7 @@ Notable changes to WebSfM. The format follows
 - **Shapefile column names keep their umlauts.** Attribute names with letters such as ö or é came in garbled from a shapefile whose table is in UTF-8 or another encoding; they are now decoded as the table's text is.
 - **A failed import says so on screen.** A point cloud that could not be read, a vector file without features and a fiducial file without marks only left a line in the console; a notice now names the file and the reason.
 - **Cancelling is no longer reported as an error.** Cancelling a reflectance map or the import of a large point cloud was logged as a failure, and cancelling another step while a DEM was being recoloured lost the new colours with an error. The log now says cancelled, and the DEM gets its colours.
+- **Detect Features counts the photos that failed.** The closing line named every photo as done, also those whose detection had failed. It now counts the photos that have features and those that failed, and a run in which none got features closes as an error.
 
 ## [1.2.0] — 2026-12-22
 

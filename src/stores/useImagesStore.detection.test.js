@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useImagesStore } from './useImagesStore.js'
 import { useProjectsStore } from './useProjectsStore.js'
 import { useModelsStore } from './useModelsStore.js'
+import { useLog } from '../composables/useLog.js'
 import { detectKeypoints } from '../workers/computeClient.js'
 vi.mock('../workers/computeClient.js', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -133,4 +134,29 @@ it('keeps a fresh detection resident and pinned until both keypoint sidecars are
   release()
   await vi.waitFor(() => expect(store.keypointCacheStats().pinned).toBe(0))
   expect(store.residentKeypoints(img).length).toBe(2) // still resident, now evictable
+})
+
+// One closing line per run (docs/conventions.md ▸ The console): what came of the photos.
+it('counts only the photos with features, and a run without any as failed', async () => {
+  const last = () =>
+    useLog()
+      .entries.value.filter((l) => l.source === 'Detection')
+      .at(-1)
+  let store = setup(5)
+  let n = 0
+  detectKeypoints.mockImplementation(async () => {
+    if (n++ < 2) throw new Error('the photo cannot be read')
+    return result()
+  })
+  await store.detectAll({ maxDim: 1200 })
+  expect(last()).toMatchObject({ level: 'success' })
+  expect(last().message).toMatch(/features on 3 of 5 images in .*; 2 failed/)
+  expect(store.detectRun).toMatchObject({ images: 3 })
+  setActivePinia(createPinia())
+  useProjectsStore().persistenceAvailable = false
+  store = setup(5)
+  detectKeypoints.mockRejectedValue(new Error('the photo cannot be read'))
+  await store.detectAll({ maxDim: 1200 })
+  expect(last()).toMatchObject({ level: 'error' })
+  expect(last().message).toMatch(/none of 5 images got features/)
 })
