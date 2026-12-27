@@ -23,6 +23,7 @@ Notable changes to WebSfM. The format follows
 - **A failed import says so on screen.** A point cloud that could not be read, a vector file without features and a fiducial file without marks only left a line in the console; a notice now names the file and the reason.
 - **Cancelling is no longer reported as an error.** Cancelling a reflectance map or the import of a large point cloud was logged as a failure, and cancelling another step while a DEM was being recoloured lost the new colours with an error. The log now says cancelled, and the DEM gets its colours.
 - **Detect Features counts the photos that failed.** The closing line named every photo as done, also those whose detection had failed. It now counts the photos that have features and those that failed, and a run in which none got features closes as an error.
+- ****Find GCPs words its number of candidates correctly while you type.**** A negative or half-typed number of candidates made the step's description read NaN. It now counts as none until the number is valid.
 
 ## [1.2.0] — 2026-12-22
 

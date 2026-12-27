@@ -38,9 +38,10 @@ export function findGcpsEffects(
       sift: s.matcher === 'sift' ? 'yes' : 'no',
     })
 
-  const g = Math.max(1, Math.round(Math.sqrt(s.candidates || 1)))
+  const candidates = s.candidates > 0 ? s.candidates : 0 // the field's own check refuses the rest
+  const g = Math.max(1, Math.round(Math.sqrt(candidates)))
   const pick = E('pick', {
-    n: s.candidates || 0,
+    n: candidates,
     terrain: terrain ? 'yes' : 'no',
     g,
     stable: stableName ? E('pickStable', { n: stablePolygons, name: stableName }) : E('pickAnywhere'),

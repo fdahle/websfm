@@ -36,6 +36,13 @@ describe('findGcpsEffects', () => {
     )
   })
 
+  it('a negative or empty number of candidates is worded as none, never as NaN', () => {
+    for (const candidates of [-5, NaN, null, ''])
+      expect(findGcpsEffects({ ...S, candidates }).pick, String(candidates)).toMatch(
+        /^Up to 0 sparse tracks .* 1 × 1 grid/,
+      )
+  })
+
   it('counts the review and the missing heights', () => {
     expect(findGcpsEffects(S).review).toMatch(/^Find candidates first/)
     const found = { total: 40, selected: 12, control: 10, check: 2, withoutZ: 5 }
