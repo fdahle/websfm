@@ -123,11 +123,46 @@ export function cellNumber(cell) {
 }
 
 // One content line → trimmed cells (exported for the streaming XYZ reader, which
-// applies the same rule line by line).
+// applies the same rule line by line). A quoted cell is one cell without its quotes, as
+// CSV writes a name that holds the delimiter ("Smith, east") or a quote ("6"" pipe").
 export function splitRow(line, delimId) {
-  if (delimId === 'space') return line.trim().split(/\s+/)
-  const char = DELIMITERS.find((d) => d.id === delimId)?.char ?? ','
-  return line.split(char).map((c) => c.trim())
+  const char = delimId === 'space' ? null : (DELIMITERS.find((d) => d.id === delimId)?.char ?? ',')
+  if (line.includes('"')) {
+    const cells = splitQuoted(char ? line : line.trim(), char)
+    if (cells) return cells
+  }
+  return char ? line.split(char).map((c) => c.trim()) : line.trim().split(/\s+/)
+}
+
+/**
+ * The trimmed cells of a line that may hold quoted ones, split at `char` (null: any run of
+ * white space). A quote opens a cell only at its start, so 33" (seconds, inches) stays
+ * text. Null when a quoted cell does not close: its quote is then no CSV quote.
+ */
+export function splitQuoted(line, char) {
+  const out = []
+  let cell = '',
+    quoted = false
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i]
+    if (quoted) {
+      if (c !== '"') cell += c
+      else if (line[i + 1] === '"') {
+        cell += '"'
+        i++
+      } else quoted = false
+    } else if (c === '"' && !cell.trim()) {
+      cell = ''
+      quoted = true
+    } else if (char ? c === char : /\s/.test(c)) {
+      out.push(cell.trim())
+      cell = ''
+      if (!char) while (i + 1 < line.length && /\s/.test(line[i + 1])) i++
+    } else cell += c
+  }
+  if (quoted) return null
+  out.push(cell.trim())
+  return out
 }
 
 const SNIFF_LINES = 20

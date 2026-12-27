@@ -24,6 +24,7 @@
 // of spaces; a quoted cell ("IMG 1.jpg", "B,2.jpg") is one cell, as CSV writes it.
 // `#` starts a comment line.
 
+import { splitQuoted } from './gcp.js'
 import { IMAGE_COLUMN, stem } from './nameMatch.js'
 
 const isNum = (s) => s !== '' && Number.isFinite(Number(s))
@@ -40,26 +41,7 @@ function splitterFor(firstLine) {
   const delim = [',', ';', '\t'].find((d) => firstLine.includes(d))
   if (!delim) return (line) => line.trim().split(/\s+/).filter(Boolean)
   return (line) => {
-    const out = []
-    let cell = '',
-      quoted = false
-    for (let i = 0; i < line.length; i++) {
-      const c = line[i]
-      if (quoted) {
-        if (c !== '"') cell += c
-        else if (line[i + 1] === '"') {
-          cell += '"'
-          i++
-        } else quoted = false
-      } else if (c === '"' && !cell.trim()) {
-        cell = ''
-        quoted = true
-      } else if (c === delim) {
-        out.push(cell.trim())
-        cell = ''
-      } else cell += c
-    }
-    out.push(cell.trim())
+    const out = splitQuoted(line, delim) ?? line.split(delim).map((c) => c.trim())
     while (out.length && out.at(-1) === '') out.pop()
     return out
   }

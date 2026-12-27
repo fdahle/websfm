@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
+import { detectFileKind } from './importKind.js'
 import {
   sniffDelimiter,
+  splitRow,
   parseRows,
   guessMapping,
   guessGcpCrs,
@@ -478,5 +480,35 @@ describe('buildGcps — image observations only', () => {
   it('still skips a row without coordinates when the file has ground columns', () => {
     const mapping = { name: 0, x: 1, y: 2, z: null, image: null, px: null, py: null }
     expect(buildGcps([['A', '', '']], mapping)).toMatchObject({ gcps: [], skipped: 1 })
+  })
+})
+
+describe('quoted cells', () => {
+  it.each([
+    ['comma', 'name,x,y,z\n"Smith, east",1.5,2,3\n"6"" pipe",4,5,6\nP3,7,8,9'],
+    ['semicolon', 'name;x;y;z\n"Smith, east";1.5;2;3\n"6"" pipe";4;5;6\nP3;7;8;9'],
+    ['tab', '"name"\t"x"\t"y"\t"z"\n"Smith, east"\t"1.5"\t"2"\t"3"\n"6"" pipe"\t"4"\t"5"\t"6"\n"P3"\t"7"\t"8"\t"9"'],
+    ['space', 'name x y z\n"Smith, east"  1.5 2 3\n"6"" pipe" 4 5 6\nP3 7 8 9'],
+  ])('are one cell without their quotes (%s)', (delim, text) => {
+    expect(sniffDelimiter(text)).toBe(delim)
+    expect(parseRows(text, delim)).toEqual([
+      ['name', 'x', 'y', 'z'],
+      ['Smith, east', '1.5', '2', '3'],
+      ['6" pipe', '4', '5', '6'],
+      ['P3', '7', '8', '9'],
+    ])
+  })
+
+  it('a quote inside a cell, or one never closed, stays text', () => {
+    expect(splitRow('P1,48°12\'33.5",7°1\'2"', 'comma')).toEqual(['P1', '48°12\'33.5"', '7°1\'2"'])
+    expect(splitRow('"P1,1,2', 'comma')).toEqual(['"P1', '1', '2'])
+  })
+
+  it('a fully quoted file gives its points', () => {
+    const text = '"point_id","easting","northing","elevation"\r\n"A","500000.5","5300000.25","412"\r\n'
+    const [header, ...rows] = parseRows(text, sniffDelimiter(text))
+    const built = buildGcps(rows, guessMapping(header, 4, true))
+    expect((built.gcps ?? built)[0]).toMatchObject({ name: 'A', x: 500000.5, y: 5300000.25, z: 412 })
+    expect(detectFileKind(text, 'points.csv').kind).toBe('gcp')
   })
 })
