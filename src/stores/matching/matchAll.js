@@ -1379,6 +1379,9 @@ export function createMatchAll({
       filterStationary: !!settings.filterStationary,
     })
     log(closing.message, closing.level, 'Matching')
+    // Every pair failed: there is no result to describe, and a workflow's next step must
+    // not go on as if there were (matchRun is the output it looks for).
+    if (closing.level === 'error') return
     if (stats.siblingMerged || stats.siblingAmbiguous) {
       log(
         `SIFT orientation siblings: ${pluralize(stats.siblingMerged, 'duplicate putative')} merged onto their dominant ` +

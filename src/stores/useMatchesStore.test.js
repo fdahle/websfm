@@ -618,7 +618,9 @@ describe('a second run over matched pairs', () => {
 
   it('a run in which every pair fails changes nothing and closes as an error', async () => {
     fail = () => true
+    const summary = store.matchRun
     await run()
+    expect(store.matchRun).toBe(summary) // no output for a workflow to go on with
     expect(inliers()).toEqual({ 'a--b': 20, 'a--c': 20, 'b--c': 20 })
     expect(line('error').message).toMatch(/none of the 3 pairs could be matched.*earlier matches of 3 pairs are kept/)
   })
