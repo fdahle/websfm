@@ -6,7 +6,7 @@ import {
   getProjectDir,
   getSubDir,
   readBin,
-  readJson,
+  readJsonStrict,
   removeFileIn,
   writeBin,
   writeFileIn,
@@ -163,13 +163,8 @@ export async function saveMatchDocument(projectId, meta, buffers) {
 // document is there but unreadable (a buffer missing or the wrong size).
 export async function loadMatchIndex(projectId, indexKeys) {
   return persistenceLock(`matches:${projectId}`, async () => {
-    let dir, meta
-    try {
-      dir = await getSubDir(projectId, 'matches')
-      meta = await readJson(dir, 'matches.json')
-    } catch {
-      return null
-    }
+    const dir = await getSubDir(projectId, 'matches')
+    const meta = await readJsonStrict(dir, 'matches.json')
     if (!meta?.binaryFiles) return null
     const files = meta.binaryFiles
     const index = Object.fromEntries(Object.entries(files).filter(([key]) => indexKeys.includes(key)))

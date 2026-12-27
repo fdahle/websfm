@@ -26,6 +26,7 @@ export default {
   projectListRebuilt: 'The project list was rebuilt',
   projectListRebuiltDetail:
     '{n, plural, one {# project} other {# projects}} found in browser storage. A project kept in a folder comes back with Open existing, then Project folder.',
+  matchesUnreadable: 'Saved matches could not be read',
   modelFailed: 'Model download failed',
   contoursAdded: 'Contours added to the map',
   contoursWhere:

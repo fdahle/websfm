@@ -1,9 +1,10 @@
-import { beforeEach, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useProjectsStore } from './useProjectsStore.js'
 import { useMatchesStore } from './useMatchesStore.js'
 import * as opfs from '../utils/opfs.js'
 import { useLog } from '../composables/useLog.js'
+import { memoryDir, memoryPath } from '../utils/testing/memoryFs.js'
 import * as workers from '../workers/computeClient.js'
 import { packMatchDocument, toMatchArray } from '../core/features/matchStorage.js'
 import { keypointsFromObjects as K } from '../core/features/keypoints.js'
@@ -68,6 +69,51 @@ it.each(['rejected', 'cancelled', 'missing'])('does not resurrect old matches af
     await store.restore({ projectId: 'match-test' })
     expect(store.getMatch('a', 'b')).toBeNull()
   }
+})
+
+describe('saved matches that cannot be read', () => {
+  // The real document in an in-memory project folder, held by another program at open.
+  let dir, store
+  const pair = (idA, idB) => ({
+    idA,
+    idB,
+    rawCount: 1,
+    inlierCount: 1,
+    matches: toMatchArray([[0, 0]]),
+    F: null,
+    status: 'done',
+  })
+  beforeEach(async () => {
+    const project = memoryDir('match-test')
+    opfs.setProjectRoot('match-test', project)
+    dir = await memoryPath(project, 'matches')
+    const { meta, buffers } = commit(new Map([['a--b', pair('a', 'b')]]))
+    await opfs.saveMatchDocument('match-test', meta, buffers)
+    dir.locked.add('matches.json')
+    store = useMatchesStore()
+    await store.restore({ projectId: 'match-test' })
+  })
+  afterEach(() => opfs.clearProjectRoot('match-test'))
+
+  it('stay on disk, whatever is saved without new matches, and read at the next open', async () => {
+    expect(useLog().entries.value.some((l) => l.level === 'error' && /left on disk unchanged/.test(l.message))).toBe(
+      true,
+    )
+    dir.locked.clear()
+    vi.spyOn(opfs, 'loadDescriptors').mockResolvedValue(null) // a run that matches nothing
+    await store.matchPair(image('a'), image('c'), { subsetGate: false })
+    await store.restore({ projectId: 'match-test' })
+    expect(store.getMatch('a', 'b')).toMatchObject({ inlierCount: 1, nMatches: 1 })
+  })
+
+  it('are replaced by the first new match', async () => {
+    dir.locked.clear()
+    vi.spyOn(opfs, 'loadDescriptors').mockResolvedValue(new Float32Array(128))
+    vi.spyOn(workers, 'matchDescriptors').mockResolvedValue({ matches: [] })
+    await store.matchPair(image('a'), image('c'), { subsetGate: false })
+    await store.restore({ projectId: 'match-test' })
+    expect([...store.matchStore.keys()]).toEqual(['a--c'])
+  })
 })
 
 it("posts only the putatives' packed coordinates to verification", async () => {

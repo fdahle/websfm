@@ -25,6 +25,7 @@ export default {
   projectListRebuilt: 'Die Projektliste wurde wiederhergestellt',
   projectListRebuiltDetail:
     '{n, plural, one {# Projekt} other {# Projekte}} im Browserspeicher gefunden. Ein Projekt in einem Ordner kommt über „Vorhandenes öffnen“, dann „Projektordner“ zurück.',
+  matchesUnreadable: 'Gespeicherte Matches konnten nicht gelesen werden',
   modelFailed: 'Modell-Download fehlgeschlagen',
   contoursAdded: 'Höhenlinien zur Karte hinzugefügt',
   contoursWhere:

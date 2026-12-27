@@ -18,6 +18,7 @@ import {
 } from '../core/features/matchStorage.js'
 import { createByteLru } from '../utils/byteLru.js'
 import { useLog } from '../composables/useLog.js'
+import { showToast } from '../composables/useToasts.js'
 import { siblingCanonicalMap } from '../core/features/orientationSiblings.js'
 import { RESIDENT_TUNING } from '../core/tuning.js'
 import { registerProjectStore } from './projectStores.js'
@@ -288,6 +289,9 @@ export const useMatchesStore = registerProjectStore(
         if (v?.entry === entry) matchCache.unpin(pairId, v)
       }
     }
+    // The project whose saved matches were there but could not be read when it opened.
+    // They stay on disk until new matches replace them: save() declines an empty document.
+    let unreadableProjectId = null
     function save() {
       if (!isPersisting()) return Promise.resolve()
       if (saveTimer != null) {
@@ -307,6 +311,8 @@ export const useMatchesStore = registerProjectStore(
         do {
           saveAgain = false
           if (projectId !== projects.currentProjectId) return
+          // Never an empty document over one that could not be read (restore).
+          if (projectId === unreadableProjectId && ![...matchStore.value.values()].some(persistable)) return
           const version = heavyVersion
           const reuse = committed?.projectId === projectId && committed.heavyVersion === version
           let meta,
@@ -333,6 +339,7 @@ export const useMatchesStore = registerProjectStore(
           } // a reused file went: write in full
           if (res?.files) {
             committed = { projectId, heavyVersion: version, meta, files: res.files }
+            unreadableProjectId = null
             await adoptCommit(projectId, res.files, layout)
           }
         } while (saveAgain)
@@ -546,7 +553,8 @@ export const useMatchesStore = registerProjectStore(
       let doc
       try {
         doc = await opfs.loadMatchIndex(projectId, MATCH_INDEX_KEYS)
-      } catch {
+      } catch (err) {
+        log(`Reading the other project's matches failed: ${err?.message ?? err}`, 'warn', 'Matching')
         doc = null
       }
       if (!doc) return 0
@@ -598,6 +606,7 @@ export const useMatchesStore = registerProjectStore(
     // Project-store contract.
     async function restore({ projectId, report = () => {} }) {
       const generation = ++restoreGeneration
+      unreadableProjectId = null
       matchStore.value = new Map()
       matchCache.clear()
       matchLoads.clear()
@@ -629,7 +638,15 @@ export const useMatchesStore = registerProjectStore(
           matchesFile = doc.matchesFile
         } catch (err) {
           restored = []
-          log(`The saved matches cannot be read (${err.message}) — run Match Features again`, 'error', 'Matching')
+          unreadableProjectId = projectId
+          const detail = String(err?.message ?? err)
+          log(
+            `Reading the saved matches failed: ${detail}. They are left on disk unchanged: reopen the project ` +
+              'to try again, or run Match Features to replace them',
+            'error',
+            'Matching',
+          )
+          showToast(msg('toast.matchesUnreadable'), { detail, kind: 'error', ms: 8000 })
         }
       } else {
         // No match document: a project saved before it (format 1) may still hold one
@@ -660,6 +677,7 @@ export const useMatchesStore = registerProjectStore(
       matchCache.clear()
       matchLoads.clear()
       matchRun.value = null
+      unreadableProjectId = null
       committed = null
       matchesFile = null
       if (saveTimer != null) {
