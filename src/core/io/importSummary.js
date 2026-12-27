@@ -1,4 +1,5 @@
 import { msg } from '../i18n/msg.js'
+import { joinLongitudes } from '../longitude.js'
 
 // What a batch of imported photos holds, for the card the app shows when an import
 // ends: how many, from which cameras, when they were taken (and in how many
@@ -56,7 +57,8 @@ export function trackInBox(track, w, h, pad = 8) {
   if (!track.length) return []
   const meanLat = track.reduce((s, p) => s + p[1], 0) / track.length
   const k = Math.cos((meanLat * Math.PI) / 180)
-  const pts = track.map(([lon, lat]) => [lon * k, -lat])
+  const lons = joinLongitudes(track.map((p) => p[0])) // a track over the 180° meridian stays in one piece
+  const pts = track.map(([, lat], i) => [lons[i] * k, -lat])
   let x0 = Infinity,
     x1 = -Infinity,
     y0 = Infinity,

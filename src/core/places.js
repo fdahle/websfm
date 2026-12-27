@@ -5,6 +5,7 @@
 import { unzlibSync } from 'fflate'
 import { coreIo } from './coreIo.js'
 import { msg } from './i18n/msg.js'
+import { joinLongitudes, wrapLongitude } from './longitude.js'
 
 export const PLACES_FILE = 'places5000.bin.z'
 // Closer than this, the project is "near" the town; up to FAR_KM it is "so far from" it;
@@ -90,7 +91,7 @@ export function photosLocation(metas) {
     return a.length % 2 ? a[h] : (a[h - 1] + a[h]) / 2
   }
   const round = (v) => Math.round(v * 1000) / 1000
-  return [round(median(lons)), round(median(lats))]
+  return [round(wrapLongitude(median([...joinLongitudes(lons)]))), round(median(lats))]
 }
 
 // The words for a place found: a message, with the country as the caller names it in the

@@ -89,6 +89,21 @@ describe('trackInBox', () => {
     ])
     expect(trackInBox([], 120, 80)).toEqual([])
   })
+
+  it('draws a track over the 180° meridian as the same track elsewhere', () => {
+    const shape = [-0.02, -0.01, 0, 0.01, 0.02]
+    const box = (lon0) =>
+      trackInBox(
+        shape.map((d, i) => [((lon0 + d + 540) % 360) - 180, 10 + (i % 2) * 0.01]),
+        120,
+        80,
+      )
+    const there = box(20)
+    box(180).forEach((p, i) => {
+      expect(p[0]).toBeCloseTo(there[i][0], 4)
+      expect(p[1]).toBeCloseTo(there[i][1], 4)
+    })
+  })
 })
 
 describe('summaryText', () => {

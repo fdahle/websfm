@@ -28,6 +28,7 @@ Notable changes to WebSfM. The format follows
 - ****A date at the end of a project's name stays in the file names.**** A name such as "Flight 12.05.2026" lost its year in every exported file's name, because the year was taken for a file extension. Only a real extension is dropped now.
 - ****The date of the last export is kept.**** When another tab changed the project list while a project was being written to a project file, Project settings went on showing the earlier export date, or none. The date is now always saved.
 - ****Stopping a run also closes its question about model files.**** Typing stop, or a script's cancel, while a run asked to download its model files left the question open and the run waiting. The question now closes and the run ends as cancelled, and a download already going stops.
+- ****Photos on both sides of the 180° meridian are placed where they are.**** For a block that crosses it, in Fiji or the Aleutians, the project's place could name a town on the other side of the globe and the small map after an import squeezed the track to its two edges. Both now read the longitudes around the block.
 
 ## [1.2.0] — 2026-12-22
 

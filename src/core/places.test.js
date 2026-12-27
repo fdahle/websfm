@@ -92,4 +92,10 @@ describe('photosLocation', () => {
     expect(photosLocation(metas)).toEqual([4.37, 52.0])
     expect(photosLocation([{}, null])).toBeNull()
   })
+
+  it('photos on both sides of the 180° meridian are there, not on the far side of the globe', () => {
+    const at = (gpsLon) => ({ gpsLon, gpsLat: -16.8 })
+    expect(photosLocation([179.99, 179.98, -179.98, -179.97].map(at))[0]).toSatisfy((l) => Math.abs(l) > 179.96)
+    expect(photosLocation([179.99, -179.95, -179.93].map(at))).toEqual([-179.95, -16.8])
+  })
 })

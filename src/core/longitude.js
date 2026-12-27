@@ -20,3 +20,16 @@ export const wrapLongitude = (lon) => ((((lon + 180) % 360) + 360) % 360) - 180
 
 /** `lon` moved by whole turns into [ref − 180, ref + 180): next to `ref`, past ±180 if need be. */
 export const unwrapLongitude = (lon, ref) => ref + wrapLongitude(lon - ref)
+
+/** Longitudes that can be compared: as they are, or next to their centre when they lie on both sides of ±180. */
+export function joinLongitudes(lons) {
+  let lo = Infinity,
+    hi = -Infinity
+  for (const lon of lons) {
+    if (lon < lo) lo = lon
+    if (lon > hi) hi = lon
+  }
+  if (!(hi - lo > 180)) return lons
+  const centre = centralLongitude(lons)
+  return lons.map((lon) => unwrapLongitude(lon, centre))
+}
