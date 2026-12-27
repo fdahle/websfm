@@ -113,8 +113,8 @@ test('a zoom typed into the status bar applies, and Esc keeps the old one', asyn
   await field.press('Enter')
   await expect(readout).toHaveText('250%')
   const img = page.locator('.image-viewer img.image')
-  // 400 px wide at 250 %.
-  expect(Math.round((await img.boundingBox()).width)).toBe(1000)
+  // 400 px wide at 250 %. Polled: WebKit can answer with the box from before the zoom.
+  await expect.poll(async () => Math.round((await img.boundingBox()).width)).toBe(1000)
 
   await readout.click()
   await field.fill('10')
