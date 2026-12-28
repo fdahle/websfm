@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { exportedRaster, stacItem, rasterAssetFile, STAC_VERSION } from './stacItem.js'
+import { exportedRaster, lonLatFootprint, stacItem, rasterAssetFile, STAC_VERSION } from './stacItem.js'
 
 const corners = [
   [8.5, 47.4],
@@ -50,6 +50,62 @@ describe('stacItem', () => {
     expect(item.properties.datetime).toBe(base.created)
     expect(item.assets.data['raster:bands']).toBeUndefined()
     expect(item.stac_extensions.some((e) => e.includes('/raster/'))).toBe(false)
+  })
+
+  it('cuts a footprint over the 180° meridian in two, as GeoJSON asks', () => {
+    const item = stacItem({
+      ...base,
+      corners: [
+        [179.9, -16.7],
+        [-179.8, -16.7],
+        [-179.8, -16.9],
+        [179.9, -16.9],
+      ],
+    })
+    expect(item.bbox).toEqual([179.9, -16.9, -179.8, -16.7]) // west above east: over the meridian
+    expect(item.geometry.type).toBe('MultiPolygon')
+    const span = (poly) => {
+      const lons = poly[0].map((c) => c[0])
+      expect(poly[0][0]).toEqual(poly[0].at(-1))
+      return [Math.min(...lons), Math.max(...lons)]
+    }
+    expect(item.geometry.coordinates.map(span)).toEqual([
+      [179.9, 180],
+      [-180, -179.8],
+    ])
+  })
+
+  it('gives the same two parts whichever corner comes first, and one when the edge only touches it', () => {
+    const c = [
+      [179.9, -16.7],
+      [-179.8, -16.75],
+      [-179.8, -16.9],
+      [179.9, -16.9],
+    ]
+    const parts = (corners) =>
+      lonLatFootprint(corners).geometry.coordinates.map((p) => p[0].slice(1).map(String).sort())
+    expect(parts([c[1], c[2], c[3], c[0]])).toHaveLength(2)
+    expect(lonLatFootprint([c[1], c[2], c[3], c[0]]).bbox).toEqual(lonLatFootprint(c).bbox)
+    const touching = [
+      [-180, 10],
+      [-180, 9],
+      [179.5, 9],
+      [179.5, 10],
+    ]
+    expect(lonLatFootprint(touching)).toMatchObject({ bbox: [179.5, 9, 180, 10], geometry: { type: 'Polygon' } })
+  })
+
+  it('closes a footprint around a pole along the edge of the map', () => {
+    const { bbox, geometry } = lonLatFootprint([-45, 45, 135, -135].map((lon) => [lon, -85]))
+    expect(bbox).toEqual([-180, -90, 180, -85])
+    expect(geometry.type).toBe('Polygon')
+    const ring = geometry.coordinates[0]
+    expect(ring).toContainEqual([-180, -90])
+    expect(ring).toContainEqual([180, -90])
+    expect(ring).toContainEqual([180, -85])
+    // Counterclockwise, as an outer ring is.
+    const area = ring.slice(1).reduce((s, q, i) => s + (ring[i][0] * q[1] - q[0] * ring[i][1]) / 2, 0)
+    expect(area).toBeCloseTo(360 * 5, 6)
   })
 
   it('names the file of each single-file format, and none for web tiles', () => {

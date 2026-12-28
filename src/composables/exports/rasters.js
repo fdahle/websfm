@@ -26,11 +26,12 @@ import {
   ensureProjection,
   projDefinition,
   isGeographic,
+  xTurn,
   transformer,
   metresPerCrsUnit,
   linearCrsUnit,
 } from '../../core/crs.js'
-import { zoomRange } from '../../core/products/webTiles.js'
+import { tilesBox, zoomRange } from '../../core/products/webTiles.js'
 import { rasterGroundScale, rasterUnits } from '../../core/products/rasterUnits.js'
 import { productDescriptor } from '../../core/io/rasterSource.js'
 import { pluralize } from '../../core/textFormat.js'
@@ -405,8 +406,7 @@ export function createRasterExports({ addLineSet, crsInfo, dem, images, log, ort
     await ensureProjection(info.crs)
     const toLonLat = transformer(info.crs, 'EPSG:4326')
     // The outline's box in degrees, from points along its edges (a projection bends them).
-    const lons = [],
-      lats = []
+    const outline = []
     const W = o.width * o.gsd,
       H = o.height * o.gsd
     for (let k = 0; k <= 16; k++) {
@@ -415,13 +415,10 @@ export function createRasterExports({ addLineSet, crsInfo, dem, images, log, ort
         [k / 16, 1],
         [0, k / 16],
         [1, k / 16],
-      ]) {
-        const [lon, lat] = toLonLat(o.originX + fx * W, o.originY - fy * H)
-        lons.push(lon)
-        lats.push(lat)
-      }
+      ])
+        outline.push(toLonLat(o.originX + fx * W, o.originY - fy * H))
     }
-    const bbox = [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)]
+    const bbox = tilesBox(outline)
     const gsd = o.gsd * (isGeographic(info.crs) ? METRES_PER_DEGREE : metresPerCrsUnit(info.crs) || 1)
     const { minZoom, maxZoom } = zoomRange({ gsd, lat: (bbox[1] + bbox[3]) / 2, bbox })
     const name = exportFileName(fileName, defaultExportName('ortho', { format, base: projectBase() }))
@@ -429,7 +426,7 @@ export function createRasterExports({ addLineSet, crsInfo, dem, images, log, ort
       {
         file: o.cog,
         geo: { width: o.width, height: o.height, gsd: o.gsd, originX: o.originX, originY: o.originY },
-        from: { def: projDefinition(info.crs) },
+        from: { def: projDefinition(info.crs), turn: xTurn(info.crs) },
         bbox,
         minZoom,
         maxZoom,

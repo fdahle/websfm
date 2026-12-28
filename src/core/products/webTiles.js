@@ -6,6 +6,7 @@
 // encodes.
 
 import { WEB_MERCATOR_MAX_LAT, WGS84_A } from '../constants.js'
+import { crossesAntimeridian, lonLatBox } from '../longitude.js'
 
 export const TILE = 256
 const R = WGS84_A // the sphere Web Mercator projects
@@ -50,14 +51,29 @@ export function zoomRange({ gsd, lat, bbox, cap = 23 }) {
   return { minZoom, maxZoom }
 }
 
+// The box in degrees of an orthophoto's outline (points along its edges), as tileRange
+// takes it: over the 180° meridian its west or east lies past ±180. One around a pole
+// touches every longitude.
+export function tilesBox(lonLats) {
+  const box = lonLatBox(lonLats)
+  return box && box[2] - box[0] > 180 ? [-180, box[1], 180, box[3]] : box
+}
+
 // Tiles covering bbox [west, south, east, north] at zoom z: { x0, x1, y0, y1 } inclusive.
+// Over the 180° meridian x runs past an end of the map (−1 is the last column, tileColumn),
+// so the columns stay neighbours; never more of them than the map has.
 export function tileRange([w, s, e, n], z) {
-  const [x0, y0] = lonLatToTile(w, n, z)
-  const [x1, y1] = lonLatToTile(e, s, z)
+  const [xw, y0] = lonLatToTile(w, n, z)
+  const [xe, y1] = lonLatToTile(e, s, z)
   const last = 2 ** z - 1
   const c = (v) => Math.max(0, Math.min(last, v))
-  return { x0: c(Math.floor(x0)), x1: c(Math.ceil(x1) - 1), y0: c(Math.floor(y0)), y1: c(Math.ceil(y1) - 1) }
+  const x0 = w < -180 ? Math.floor(xw) : c(Math.floor(xw)),
+    x1 = e > 180 ? Math.ceil(xe) - 1 : c(Math.ceil(xe) - 1)
+  return { x0, x1: Math.min(x1, x0 + last), y0: c(Math.floor(y0)), y1: c(Math.ceil(y1) - 1) }
 }
+
+// The column a tile is stored under: x of tileRange on the one map.
+export const tileColumn = (x, z) => ((x % 2 ** z) + 2 ** z) % 2 ** z
 
 // The source position of every pixel centre of tile (z, x, y): `toSource(lon, lat)` →
 // [col, row] in the source raster (or null off its projection), evaluated exactly on a
@@ -191,7 +207,8 @@ export function downsampleChildren(children) {
   return out
 }
 
-// MBTiles 1.3 metadata rows for an orthophoto.
+// MBTiles 1.3 metadata rows for an orthophoto. Its bounds are west ≤ east within ±180, so
+// tiles on both sides of the 180° meridian are bounded by the whole turn.
 export function mbtilesMetadata({ name, format, bbox, minZoom, maxZoom, description = '' }) {
   const [w, s, e, n] = bbox
   const fmt = (v) => Number(v.toFixed(7))
@@ -201,7 +218,7 @@ export function mbtilesMetadata({ name, format, bbox, minZoom, maxZoom, descript
     ['type', 'overlay'],
     ['version', '1.0'],
     ['description', description],
-    ['bounds', [w, s, e, n].map(fmt).join(',')],
+    ['bounds', (crossesAntimeridian(bbox) ? [-180, s, 180, n] : bbox).map(fmt).join(',')],
     ['center', [fmt((w + e) / 2), fmt((s + n) / 2), Math.min(maxZoom, minZoom + 3)].join(',')],
     ['minzoom', String(minZoom)],
     ['maxzoom', String(maxZoom)],

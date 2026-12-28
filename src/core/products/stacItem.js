@@ -3,6 +3,8 @@
 // data portals and QGIS's STAC browser read for its footprint, CRS, grid, capture
 // dates, resolution and the software that made it. Pure: plain data in, an object out.
 
+import { nextTo, wrapLongitude } from '../longitude.js'
+
 export const STAC_VERSION = '1.0.0'
 const PROJECTION_EXT = 'https://stac-extensions.github.io/projection/v2.0.0/schema.json'
 const RASTER_EXT = 'https://stac-extensions.github.io/raster/v1.1.0/schema.json'
@@ -21,6 +23,72 @@ export function rasterAssetFile(kind, format) {
 
 const round = (v, d) => Math.round(v * 10 ** d) / 10 ** d
 const iso = (s) => new Date(s * 1000).toISOString()
+
+// The part of a lon/lat ring (open) on one side of the meridian `at`: `side` 1 east of it,
+// −1 west (Sutherland–Hodgman against one line).
+function clipAtLongitude(ring, at, side) {
+  const out = []
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % ring.length]
+    const inP = side * (p[0] - at) >= 0,
+      inQ = side * (q[0] - at) >= 0
+    if (inP) out.push(p)
+    if (inP !== inQ) out.push([at, p[1] + ((q[1] - p[1]) * (at - p[0])) / (q[0] - p[0])])
+  })
+  return out
+}
+
+/**
+ * A quadrilateral's corners in longitude and latitude (each within ±180) as GeoJSON has it
+ * (RFC 7946 §3.1.9, §5.2, §5.3): { bbox, geometry }. Over the 180° meridian the polygon
+ * is cut there into two, and the bbox runs from its west edge to a smaller east; around a
+ * pole it is closed along the map's edge and spans every longitude.
+ */
+export function lonLatFootprint(corners) {
+  const closed = (ring) => [...ring, ring[0]].map(([x, y]) => [round(x, 7), round(y, 7)])
+  const lats = corners.map((c) => c[1])
+  const south = Math.min(...lats),
+    north = Math.max(...lats)
+  // Around the ring by the shorter way from corner to corner.
+  let lon = corners[0][0]
+  const ring = [corners[0]]
+  for (let i = 1; i < corners.length; i++) {
+    lon = nextTo(corners[i][0], lon)
+    ring.push([lon, corners[i][1]])
+  }
+  if (Math.abs(nextTo(corners[0][0], lon) - corners[0][0]) > 180) {
+    // A whole turn: the pole is inside.
+    const pole = lats[0] < 0 ? -90 : 90
+    const pts = corners.map(([x, y]) => [wrapLongitude(x), y]).sort((a, b) => a[0] - b[0])
+    const [first, last] = [pts[0], pts[pts.length - 1]]
+    const edge = last[1] + ((first[1] - last[1]) * (180 - last[0])) / (first[0] + 360 - last[0])
+    const around = [[-180, edge], ...pts, [180, edge], [180, pole], [-180, pole]]
+    return {
+      bbox: [-180, pole < 0 ? -90 : south, 180, pole < 0 ? north : 90].map((v) => round(v, 7)),
+      geometry: { type: 'Polygon', coordinates: [closed(pole < 0 ? around.reverse() : around)] },
+    }
+  }
+  // One that only touches the meridian from its far side is on this one.
+  const xs = ring.map((c) => c[0])
+  const turn = Math.max(...xs) <= -180 ? 360 : Math.min(...xs) >= 180 ? -360 : 0
+  for (const c of ring.keys()) ring[c] = [ring[c][0] + turn, ring[c][1]]
+  const west = Math.min(...xs) + turn,
+    east = Math.max(...xs) + turn
+  if (west >= -180 && east <= 180)
+    return {
+      bbox: [west, south, east, north].map((v) => round(v, 7)),
+      geometry: { type: 'Polygon', coordinates: [closed(ring)] },
+    }
+  const at = west < -180 ? -180 : 180
+  const beyond = (r) => r.map(([x, y]) => [x - 2 * at, y])
+  const inside = clipAtLongitude(ring, at, -Math.sign(at)),
+    outside = beyond(clipAtLongitude(ring, at, Math.sign(at)))
+  const [westPart, eastPart] = at > 0 ? [inside, outside] : [outside, inside]
+  return {
+    bbox: [west < -180 ? west + 360 : west, south, east > 180 ? east - 360 : east, north].map((v) => round(v, 7)),
+    geometry: { type: 'MultiPolygon', coordinates: [[closed(westPart)], [closed(eastPart)]] },
+  }
+}
 
 /**
  * @param {object} o
@@ -41,10 +109,7 @@ const iso = (s) => new Date(s * 1000).toISOString()
  * @param {string|null} [o.description]  the product's note
  */
 export function stacItem(o) {
-  const lons = o.corners.map((c) => c[0]),
-    lats = o.corners.map((c) => c[1])
-  const bbox = [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)].map((v) => round(v, 7))
-  const ring = [...o.corners, o.corners[0]].map(([x, y]) => [round(x, 7), round(y, 7)])
+  const { bbox, geometry } = lonLatFootprint(o.corners)
   const [name, version] = String(o.software).split(' ')
   const props = {
     'title': o.title,
@@ -95,7 +160,7 @@ export function stacItem(o) {
     stac_extensions: [PROJECTION_EXT, PROCESSING_EXT, ...(asset['raster:bands'] ? [RASTER_EXT] : [])],
     id: o.id,
     bbox,
-    geometry: { type: 'Polygon', coordinates: [ring] },
+    geometry,
     properties: props,
     links: [],
     assets: { data: asset },

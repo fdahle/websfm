@@ -1,11 +1,13 @@
 import { msg } from '../../core/i18n/msg.js'
 import proj4 from 'proj4'
 import { loadDatumGrids } from '../../core/datumGrids.js'
+import { nextTo } from '../../core/longitude.js'
 import { openRaster, readWindowBytes } from '../cogRead.js'
 import { zipStream } from '../../utils/zip.js'
 import {
   TILE,
   tileRange,
+  tileColumn,
   tileSourceGrid,
   sampleTile,
   downsampleChildren,
@@ -27,20 +29,25 @@ export const MAX_WEB_TILES = 400000
 
 export function makeWebTilesOps() {
   // input { file (the orthophoto's COG Blob), geo: { width, height, gsd, originX, originY }
-  //   (CRS units, top-left corner), from: { def } (its proj4 definition), bbox [w, s, e, n]
+  //   (CRS units, top-left corner), from: { def, turn } (its proj4 definition and
+  //   core/crs.js xTurn), bbox [w, s, e, n]
   //   (degrees), minZoom, maxZoom, tileFormat: 'png' | 'jpeg' | 'webp', quality,
   //   container: 'mbtiles' | 'xyz', name }
   // → { blob, tiles, minZoom, maxZoom }
   async function exportWebTiles([input], { emit }) {
+    const { turn = null } = input.from
     const { file, geo, from, bbox, minZoom, maxZoom, tileFormat = 'png', quality = 0.85, container, name } = input
     const t0 = performance.now()
     const image = await openRaster(file)
     const bands = image.getSamplesPerPixel()
     await loadDatumGrids(from.def) // a datum grid the definition keeps
     const toCrs = proj4('WGS84', from.def)
+    // An orthophoto in degrees or Web Mercator over the 180° meridian counts x past it.
+    const centreX = geo.originX + (geo.width * geo.gsd) / 2
     const toSource = (lon, lat) => {
-      const [X, Y] = toCrs.forward([lon, lat])
-      if (!Number.isFinite(X) || !Number.isFinite(Y)) return null
+      const [x, Y] = toCrs.forward([lon, lat])
+      if (!Number.isFinite(x) || !Number.isFinite(Y)) return null
+      const X = turn ? nextTo(x, centreX, turn) : x
       return [(X - geo.originX) / geo.gsd - 0.5, (geo.originY - Y) / geo.gsd - 0.5]
     }
     const ranges = []
@@ -80,7 +87,7 @@ export function makeWebTilesOps() {
       return new Uint8Array(await blob.arrayBuffer())
     }
     const put = async (z, x, y, rgba) => {
-      await sink.add(z, x, y, await encode(new Uint8ClampedArray(rgba)))
+      await sink.add(z, tileColumn(x, z), y, await encode(new Uint8ClampedArray(rgba)))
       written++
     }
 

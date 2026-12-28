@@ -7,6 +7,8 @@ import {
   tmsRow,
   zoomRange,
   tileRange,
+  tileColumn,
+  tilesBox,
   tileSourceGrid,
   sampleTile,
   downsampleChildren,
@@ -37,6 +39,48 @@ describe('tile maths', () => {
     expect(finer.x1 - finer.x0 > 1 || finer.y1 - finer.y0 > 1).toBe(true)
     expect(minZoom).toBeLessThan(maxZoom)
     expect(zoomRange({ gsd: 1e-6, lat: 0, bbox, cap: 20 }).maxZoom).toBe(20)
+  })
+})
+
+describe('an orthophoto over the 180° meridian', () => {
+  const outline = (lon0) =>
+    [-0.001, 0, 0.0012].flatMap((d) => {
+      const lon = lon0 + d
+      return [
+        [lon > 180 ? lon - 360 : lon, -17.001],
+        [lon > 180 ? lon - 360 : lon, -17],
+      ]
+    })
+  it('takes as many tiles and zooms as the same one elsewhere', () => {
+    const zooms = (lon0) => zoomRange({ gsd: 0.05, lat: -17, bbox: tilesBox(outline(lon0)) })
+    const here = zooms(180)
+    // The 0° meridian is a tile edge at every zoom too.
+    expect(here).toEqual(zooms(0))
+    for (let z = here.minZoom; z <= here.maxZoom; z++) {
+      const a = tileRange(tilesBox(outline(180)), z),
+        b = tileRange(tilesBox(outline(0)), z)
+      expect([a.x1 - a.x0, a.y0, a.y1]).toEqual([b.x1 - b.x0, b.y0, b.y1])
+      const cols = []
+      for (let x = a.x0; x <= a.x1; x++) cols.push(tileColumn(x, z))
+      expect(cols).toContain(0)
+      expect(cols).toContain(2 ** z - 1)
+      expect(new Set(cols).size).toBe(cols.length)
+    }
+  })
+
+  it('never writes a column twice, and one around a pole takes them all', () => {
+    expect(tileRange([170, -20, 190, -10], 0)).toEqual({ x0: 0, x1: 0, y0: 0, y1: 0 })
+    const polar = tilesBox([-170, -90, 0, 90, 170].map((lon) => [lon, -80]))
+    expect([polar[0], polar[2]]).toEqual([-180, 180])
+    expect(tileRange(polar, 2)).toMatchObject({ x0: 0, x1: 3 })
+  })
+
+  it('has bounds that read west to east within ±180', () => {
+    const meta = Object.fromEntries(
+      mbtilesMetadata({ name: 'a', format: 'png', bbox: tilesBox(outline(180)), minZoom: 14, maxZoom: 20 }),
+    )
+    expect(meta.bounds).toBe('-180,-17.001,180,-17')
+    expect(Math.abs(Number(meta.center.split(',')[0]))).toBeCloseTo(180, 2)
   })
 })
 
