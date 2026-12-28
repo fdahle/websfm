@@ -32,7 +32,7 @@ import {
   buildGcpAnchors,
   priorHeightResidual,
 } from './surveyConstraints.js'
-import { surveyGradePositions } from './cameraPriors.js'
+import { surveyGradePositions } from './priorRules.js'
 import { compareRobustCost, projectFullXYZ, solveVerdict } from './baAcceptance.js'
 import {
   buildBaObservations,

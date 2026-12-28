@@ -1,5 +1,5 @@
 import { msg } from '../../core/i18n/msg.js'
-import { orientationNumber } from '../../core/io/metadata.js'
+import { orientationNumber } from '../../core/io/exifOrientation.js'
 import { toRaw } from 'vue'
 import { computeSourceOf } from '../../utils/image.js'
 import { expectsFilmFrame, makeFrameModelResolver, makeScanCentreToPinhole } from '../../core/sfm/displayFrame.js'

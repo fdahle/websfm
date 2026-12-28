@@ -11,11 +11,10 @@ import {
 } from '../../workers/computeClient.js'
 import { flexGlueKeypoints, selectQueryKeypoints } from '../../core/features/flexglue.js'
 import { computeSourceOf } from '../../utils/image.js'
-import { inlierSpread, packMatchedPoints, qualityOrder } from '../../core/features/verify.js'
-import { makeVerifyMapper, mapVerifyPoints, expandInlierMask } from '../../core/features/verifyFrame.js'
+import { makeVerifyMapper } from '../../core/features/verifyFrame.js'
+import { verifyPair } from '../../core/features/verifyPair.js'
 import { distortionOf } from '../../core/sfm/distortion.js'
 import { resolveK } from '../../core/sfm/reconstruction.js'
-import { evaluatePairAcceptance, inlierConfidenceMedian } from '../../core/features/pairGate.js'
 import { filterStationaryMatches, stationaryTolPx } from '../../core/features/stationary.js'
 import {
   pickSpreadIndices,
@@ -31,7 +30,6 @@ import { learnedDetector, lightGlueModelIdFor } from '../../core/features/learne
 import { MATCH_DEFAULTS } from '../../core/defaults.user.js'
 import { MATCH_TUNING } from '../../core/tuning.js'
 import { applyTuningOverrides } from '../tuningOverrides.js'
-import { pairScaleContext, resolveScaledPx } from '../../core/scaleContext.js'
 import { useImagesStore } from '../useImagesStore.js'
 import { useSensorsStore } from '../useSensorsStore.js'
 import * as opfs from '../../utils/opfs.js'
@@ -509,54 +507,21 @@ export function createPairMatcher({
       }
 
       if (settings.geometricVerification !== false) {
-        // The RANSAC gate is in DETECTION pixels, but kpsA/kpsB are in native
-        // pixels (detect.js maps them back), so resolve it against this pair's
-        // detection scale. Per pair, not per run: two images may have been detected
-        // at different scales, and the coarser one sets the epipolar noise floor.
-        // Both at full resolution ⇒ factor 1 ⇒ the configured value, unchanged.
-        const scaleCtx = pairScaleContext(srcA, srcB)
-        const ransacPx = resolveScaledPx(settings.ransacThreshPx, scaleCtx)
-        // A fisheye image verifies in its pinhole frame (core/features/verifyFrame.js);
-        // `keep` maps the verified rows back to `raw` when off-axis putatives were left out.
         // Each side through its own lens: the matching roles (srcA/srcB, whose keypoints
         // these are), not the order matchPairOnce was called with.
-        const packed = packMatchedPoints(kpsA, kpsB, raw)
-        const { ptsA, ptsB, keep } = mapVerifyPoints(
-          packed.ptsA,
-          packed.ptsB,
-          verifyMapperFor(srcA),
-          verifyMapperFor(srcB),
-        )
-        const verified = await verifyPointPairs(
-          ptsA,
-          ptsB,
+        const { result, spread, verdict, ransacPx, scaleCtx } = await verifyPair(
           {
-            ransacThreshPx: ransacPx,
-            maxIters: settings.maxIters,
-            verifier: settings.verifier,
-            // Skip H-RANSAC on pairs below the hard acceptance floor: they're rejected
-            // regardless of H, so the H/F degeneracy label is never consulted (see
-            // verify_matches_hf). minMatches is the one un-overridable accept gate.
-            hSkipBelow: minMatches,
-            // Uniform sampling unless MATCH_TUNING.prosacSampling (best first, PROSAC):
-            // see its note for why it is off.
-            order: MATCH_TUNING.prosacSampling ? qualityOrder(raw, keep) : null,
+            kpsA,
+            kpsB,
+            raw,
+            imageA: srcA,
+            imageB: srcB,
+            mapA: verifyMapperFor(srcA),
+            mapB: verifyMapperFor(srcB),
           },
-          { ...timing('verificationMs'), avoidWorker },
+          settings,
+          (ptsA, ptsB, options) => verifyPointPairs(ptsA, ptsB, options, { ...timing('verificationMs'), avoidWorker }),
         )
-        const result =
-          verified && keep
-            ? { ...verified, inlierMask: expandInlierMask(verified.inlierMask, keep, raw.length) }
-            : verified
-        // Classify via the pure gate (core/features/pairGate.js): accept / weak / reject.
-        // `spread` is computed here (needs the store's keypoints); everything else is a
-        // plain-data decision the gate owns so it can be unit-tested in isolation.
-        const spread = result ? inlierSpread(kpsA, kpsB, raw, result.inlierMask) : null
-        // LightGlue scores its matches: the inliers' median confidence exposes repeated
-        // structure matched to the wrong stretch (core/features/pairGate.js).
-        const confMedian =
-          result && settings.matcher === 'lightglue' ? inlierConfidenceMedian(raw, result.inlierMask) : null
-        const verdict = evaluatePairAcceptance({ result, rawCount: raw.length, spread, settings, confMedian })
         const { ratio, hfRatio, overrode } = verdict
         entry.hInlierCount = verdict.hInlierCount
         entry.hfRatio = hfRatio

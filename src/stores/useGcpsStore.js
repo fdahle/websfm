@@ -13,12 +13,8 @@ import {
   transform,
 } from '../core/crs.js'
 import { pointScaleFactor } from '../core/products/localFrame.js'
-import {
-  GCP_ACCURACY_PRESETS,
-  confidenceToSigma,
-  precisionFromGcp,
-  reprojectGcpWithAccuracy,
-} from '../core/gcpAccuracy.js'
+import { GCP_ACCURACY_PRESETS, confidenceToSigma, precisionFromGcp } from '../core/gcpAccuracy.js'
+import { reprojectGcpWithAccuracy } from '../core/gcpReproject.js'
 import { hasGcpElevation, normalizeGcpRole } from '../core/io/gcp.js'
 import { isVerticalDatum } from '../core/verticalDatum.js'
 import { makeNameResolver, relinkImageRecord } from '../core/io/nameMatch.js'

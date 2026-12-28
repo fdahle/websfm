@@ -1,6 +1,7 @@
 import exifr from 'exifr'
 import { filmScannerOf } from './scanners.js'
 import { exifLonLat } from './gpsTag.js'
+import { orientationNumber } from './exifOrientation.js'
 import { scoped } from '../i18n/msg.js'
 
 const normalizedTag = (key) =>
@@ -185,19 +186,6 @@ export function droneYprToOpk(yawDeg, pitchDeg, rollDeg) {
   const rolledY = right.map((v, i) => sr * v + cr * photoY[i])
   return opkFromMatrix([0, 1, 2].map((i) => [photoX[i], rolledY[i], photoZ[i]]))
 }
-
-// The EXIF orientation tag as a number (exifr writes it in words unless asked not to).
-const ORIENTATION_NUMBER = {
-  'Horizontal (normal)': 1,
-  'Mirror horizontal': 2,
-  'Rotate 180': 3,
-  'Mirror vertical': 4,
-  'Mirror horizontal and rotate 270 CW': 5,
-  'Rotate 90 CW': 6,
-  'Mirror horizontal and rotate 90 CW': 7,
-  'Rotate 270 CW': 8,
-}
-export const orientationNumber = (o) => (typeof o === 'number' ? o : (ORIENTATION_NUMBER[o] ?? 1))
 
 // Omega/phi/kappa of the stored sensor frame in the decoded (displayed) photo's frame: a
 // photo turned 90° clockwise to display (Orientation 6) has its x axis along the

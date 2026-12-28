@@ -15,7 +15,7 @@
 // projectRollingShutter). Pure.
 
 import { cameraCenter, jacobiEigen3, readoutFraction } from './geometry.js'
-import { orientationNumber } from '../io/metadata.js'
+import { orientationNumber } from '../io/exifOrientation.js'
 
 // Capture time in seconds (any fixed origin), or null. EXIF DateTimeOriginal holds whole
 // seconds; SubSecTimeOriginal ("45" = .45 s), where the camera writes it, adds the rest.

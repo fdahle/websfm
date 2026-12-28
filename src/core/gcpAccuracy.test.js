@@ -7,8 +7,8 @@ import {
   covarianceFields,
   normalizedGroundResidual,
   precisionInSfmFrame,
-  reprojectGcpWithAccuracy,
 } from './gcpAccuracy.js'
+import { reprojectGcpWithAccuracy } from './gcpReproject.js'
 
 beforeAll(() => ensureProjection('EPSG:32632'))
 

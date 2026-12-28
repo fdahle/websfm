@@ -38,7 +38,7 @@ export function estimatedCenter(cam) {
 // similarity `sim` maps the model into ({ scale, R, t, local? }, as
 // products/exportFrame.js gives it), or in the model frame when `sim` is null.
 // The solver's camera looks along +z with y down; a photogrammetric one along −z with
-// y up, hence the flip D = diag(1, −1, −1) of cameraPriors.js orientationPriorInSfm:
+// y up, hence the flip D = diag(1, −1, −1) of priorRules.js orientationPriorInSfm:
 // the photo → object rotation the angles describe is (D·R)ᵀ. Angles are null at
 // phi = ±90°.
 export function estimatedPose(cam, sim = null) {

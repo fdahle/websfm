@@ -812,7 +812,7 @@ decentring does not tell the cases apart, the RMS gain does. On a lens that need
 remove most of a GCP-free nadir block's dome
 ([BENCHMARKS](BENCHMARKS.md#drone-blocks-no-positions-in-the-solve)). Under **survey-grade
 camera positions** (at least half the priors within `selfCalDecentringHeldSigma`, 0.1 m, on
-every axis, and enough of them for a prior solve; `cameraPriors.js surveyGradePositions`)
+every axis, and enough of them for a prior solve; `priorRules.js surveyGradePositions`)
 p1, p2 stay without a trial. The positions hold the camera heights, and a decentring too
 small to lower the RMS still trades with the focal and so with the ground height under
 them: on an RTK-only block that gains nothing in RMS, keeping them gives the decentring

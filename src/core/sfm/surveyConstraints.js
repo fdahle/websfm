@@ -12,7 +12,7 @@
 
 import { cameraCenter } from './geometry.js'
 import { triangulateGcp } from './gcpTriangulation.js'
-import { orientationPriorInSfm } from './cameraPriors.js'
+import { orientationPriorInSfm } from './priorRules.js'
 import { fitSimilarity, frameFromSimilarity, stripRollOpen, viewAxisPairs } from '../products/georef.js'
 import { opkMatrix } from '../footprint.js'
 import { precisionFromGcp, precisionInSfmFrame } from '../gcpAccuracy.js'

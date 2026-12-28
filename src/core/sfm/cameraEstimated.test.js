@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { estimatedIntrinsics, estimatedCenter, estimatedPose, estimatedCalibration } from './cameraEstimated.js'
-import { orientationPriorInSfm } from './cameraPriors.js'
+import { orientationPriorInSfm } from './priorRules.js'
 
 const mulM3 = (A, B) => A.map((row) => B[0].map((_, c) => row.reduce((s, v, k) => s + v * B[k][c], 0)))
 

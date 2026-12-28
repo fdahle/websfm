@@ -57,7 +57,7 @@ import {
   assembleSummary,
 } from './runRecord.js'
 import { pluralize } from '../textFormat.js'
-import { surveyRotationFromOpk } from './cameraPriors.js'
+import { surveyRotationFromOpk } from './priorRules.js'
 import { focalHeightCheck } from './focalHeight.js'
 import { trackPositions } from './baObservations.js'
 import { sparseSnapshot, createSnapshotPacer } from './liveSnapshot.js'

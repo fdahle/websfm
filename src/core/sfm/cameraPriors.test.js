@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  buildCameraPriors,
-  orientationPriorInSfm,
-  surveyFrameFor,
-  gcpToSurveyFrame,
-  surveyGradePositions,
-} from './cameraPriors.js'
+import { buildCameraPriors, surveyFrameFor, gcpToSurveyFrame } from './cameraPriors.js'
+import { orientationPriorInSfm, surveyGradePositions } from './priorRules.js'
 import { ensureProjection } from '../crs.js'
 import { estimatedPose } from './cameraEstimated.js'
 

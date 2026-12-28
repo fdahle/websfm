@@ -18,7 +18,7 @@
 import { NMAD_K } from '../constants.js'
 import { cameraCenter } from './geometry.js'
 import { fitSimilarity } from '../products/georef.js'
-import { surveyGradePositions } from './cameraPriors.js'
+import { surveyGradePositions } from './priorRules.js'
 import { SFM_TUNING } from '../tuning.js'
 
 const median = (values) => {

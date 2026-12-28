@@ -15,7 +15,7 @@ import { isObservationList } from './baObservations.js'
 import { SFM_TUNING } from '../tuning.js'
 import { isKnownAerialFilmWidth, scanWidthPx, usesFormatWidth } from './filmFormat.js'
 import { isFisheyeModel } from './distortion.js'
-import { orientationNumber } from '../io/metadata.js'
+import { orientationNumber } from '../io/exifOrientation.js'
 import { eigSym3 } from './rotations.js'
 import { centredPrincipalPoint } from '../imageFrame.js'
 
