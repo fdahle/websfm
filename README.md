@@ -267,6 +267,7 @@ npm run check            # formatting, types, lint and unit tests, as CI runs th
 | [`src/`](src/) | the app: Vue components, Pinia stores, the web workers, and [`src/core/`](src/core/), the pure computation that also runs in the tests |
 | [`src/guide/`](src/guide/), [`src/glossary/`](src/glossary/) | the in-app help, as Markdown |
 | [`crates/`](crates/) | the Rust code (SIFT, matching, reconstruction, dense, mesh, codecs), compiled to WebAssembly in [`src/wasm/`](src/wasm/) |
+| [`packages/`](packages/) | [`websfm-core`](packages/websfm-core/), the detector, matcher and solver as a library for other projects (a preview, not on npm yet) |
 | [`tests/`](tests/) | browser tests (Playwright) and the headless pipeline bench; unit tests sit beside their code as `*.test.js` |
 | [`scripts/`](scripts/) | developer tools: the bench, model and example downloads, WASM builds, releases, deploys |
 | [`public/`](public/) | static files served as they are: icons, geoid grids, hosting headers |

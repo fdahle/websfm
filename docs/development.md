@@ -36,6 +36,7 @@ npm test                # unit and store regression tests (Vitest, Node)
 npm run typecheck       # TypeScript, Vue template bindings, ESLint
 npm run test:wasm       # real LAZ WASM round-trip across compressor chunks
 npm run check:wasm      # Rust source / committed WASM freshness
+npm run test:core       # the websfm-core package packed, installed elsewhere and run in Node and Chromium (~20 s)
 npm run check:interop   # exports read by GDAL, PDAL, COLMAP, MeshLab and the glTF / 3D Tiles validators (Docker, or set GDAL_PYTHON / PDAL_BIN / COLMAP_BIN; MESHLAB_PYTHON and METASHAPE_PYTHON add MeshLab and Metashape; the validators install with npm)
 npx playwright install chromium firefox webkit
 npm run test:browser    # browser storage, keyboard, import/export and multi-tab tests (Chromium;
@@ -149,6 +150,23 @@ On Windows, install Rust via [`rustup-init.exe`](https://rustup.rs), then
 `cargo install wasm-pack`. Commit the regenerated `src/wasm/*` bindings alongside
 the Rust change so fresh clones keep working without a toolchain; CI checks that
 they match. [`crates/README.md`](../crates/README.md) describes the crates.
+
+## The websfm-core package
+
+`packages/websfm-core/` offers detection, matching and the sparse solver to other projects
+([its README](../packages/websfm-core/README.md)). It is not a copy: `npm run build:core`
+bundles the modules of `src/core/` it needs into `packages/websfm-core/dist/` (not
+committed), with the WebAssembly, the types and the third-party notices.
+
+- Its interface is `src/*.js` there and `src/index.d.ts`, written by hand: a changed option or
+  result changes both.
+- The build stops when a module it bundles needs an npm package. Move what needs the package
+  out of the solver's reach, as `sfm/priorRules.js` is kept apart from `sfm/cameraPriors.js`.
+- `npm run test:core` uses it as another project would and checks that Node and the browser,
+  with and without threads, give the same model.
+- It has its own version, in its `package.json`. To publish one: a clean tree, the gate
+  passed, then `npm publish` in `packages/websfm-core/` (it builds first). Nothing publishes
+  it by itself.
 
 ## Storage and limits
 

@@ -80,6 +80,11 @@ components/*.vue ──► stores/*.js ──► workers/computeClient.js ──
   `imagecodec` (TIFF decode) and `lazcodec` (LAZ). See [`crates/README.md`](crates/README.md).
   The generated bindings in `src/wasm/` are committed, so the front end runs without
   a Rust toolchain.
+- **`packages/websfm-core/`**: detection, matching and the sparse solver as a library for
+  other projects. It holds only an interface of plain data over `src/core/` and a build
+  (`npm run build:core`) that bundles those modules with their WebAssembly; the algorithms
+  stay in `src/core/`. What the solver, SIFT and matching import must stay free of npm
+  packages (map projections, EXIF reading), or that build stops.
 
 ## The pipeline
 
@@ -210,7 +215,7 @@ to the algorithm; the other steps differ only in file names.
 ## Tests
 
 ```bash
-npm test             # Vitest: src/core, utils, stores, composables, components, workers; scripts/licenses
+npm test             # Vitest: src/core, utils, stores, composables, components, workers; packages; scripts/licenses
 npm run typecheck    # tsc on the few .ts files and the io parsers in tsconfig.io.json, vue-tsc
                      # on .vue templates (checkJs off), the template-binding check, ESLint
                      # on .js and .vue

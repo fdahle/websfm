@@ -1,0 +1,46 @@
+{
+  "name": "websfm-core",
+  "version": "0.1.0",
+  "description": "Structure-from-Motion in the browser and Node: SIFT, matching and incremental reconstruction from WebSfM, in WebAssembly",
+  "license": "MIT",
+  "author": "Felix Dahle",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fdahle/websfm.git",
+    "directory": "packages/websfm-core"
+  },
+  "homepage": "https://github.com/fdahle/websfm/tree/main/packages/websfm-core#readme",
+  "bugs": {
+    "url": "https://github.com/fdahle/websfm/issues"
+  },
+  "keywords": [
+    "photogrammetry",
+    "structure-from-motion",
+    "sfm",
+    "sift",
+    "bundle-adjustment",
+    "colmap",
+    "webassembly"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "node": "./dist/node.js",
+      "default": "./dist/index.js"
+    },
+    "./wasm/*": "./dist/wasm/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "node build.mjs"
+  }
+}

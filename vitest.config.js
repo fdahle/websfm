@@ -45,6 +45,8 @@ export default defineConfig({
       'scripts/bench/lib/bench-tables.test.mjs',
       // The plain-Node scripts reach no import only Vite resolves (`?url`, import.meta.glob).
       'scripts/nodeImports.test.mjs',
+      // The websfm-core package's interface over src/core.
+      'packages/**/*.test.js',
     ],
   },
 })

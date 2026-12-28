@@ -1,0 +1,145 @@
+// Builds the websfm-core package into dist/ from the app's own modules (src/core/) and
+// WebAssembly (src/wasm/): one JavaScript file, the WebAssembly beside it, the types and
+// the licenses. `npm run build:core` in the repository.
+import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { dirname, join, relative, resolve } from 'node:path'
+import process from 'node:process'
+import { fileURLToPath } from 'node:url'
+import { INCLUDED } from '../../src/core/help/licenses.js'
+import { buildNotices } from '../../scripts/licenses/notices.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const root = resolve(here, '../..')
+const wasmDir = join(root, 'src/wasm')
+// The build tool Vite brings with it.
+const esbuild = createRequire(createRequire(join(root, 'package.json')).resolve('vite'))('esbuild')
+
+const MODULES = ['detection', 'matching', 'reconstruction', 'reconstruction-mt']
+const CRATES = ['sift', 'matching', 'reconstruction']
+// Entries of core/help/licenses.js whose code is in these modules.
+const HAND_TAKEN = ['JAMA', 'MAGSAC++']
+
+/** Bundles `entry` as one ES module; the WebAssembly glue stays outside, in ./wasm/. */
+async function bundle(entry, outfile, external = []) {
+  const { metafile } = await esbuild.build({
+    absWorkingDir: root,
+    entryPoints: [join(here, 'src', entry)],
+    outfile,
+    bundle: true,
+    format: 'esm',
+    target: 'es2022',
+    platform: 'neutral',
+    metafile: true,
+    logLevel: 'warning',
+    external: ['node:*', ...external],
+    plugins: [
+      {
+        name: 'wasm-beside-the-code',
+        setup(b) {
+          b.onResolve({ filter: /\/wasm\/[\w-]+\/[\w-]+\.js$/ }, (a) => {
+            const path = relative(wasmDir, resolve(a.resolveDir, a.path)).replace(/\\/g, '/')
+            if (!MODULES.includes(path.split('/')[0]))
+              throw new Error(`${a.importer} needs ${path}, not in the package`)
+            return { path: `./wasm/${path}`, external: true }
+          })
+        },
+      },
+    ],
+  })
+  // The package has no dependencies: a module that starts to need one stops the build.
+  const foreign = Object.keys(metafile.inputs).filter((f) => f.includes('node_modules/'))
+  if (foreign.length) throw new Error(`The package would bundle npm code: ${foreign.join(', ')}`)
+}
+
+async function copyWasm(dist) {
+  for (const name of MODULES) {
+    const to = join(dist, 'wasm', name)
+    await cp(join(wasmDir, name), to, {
+      recursive: true,
+      filter: (f) => !/(package\.json|\.gitignore|_bg\.wasm\.d\.ts)$/.test(f),
+    })
+  }
+  // The threads' helper imports the folder it is in, which only a bundler resolves; the
+  // file's own name works without one too.
+  const snippets = join(dist, 'wasm/reconstruction-mt/snippets')
+  for (const dir of await readdir(snippets)) {
+    const file = join(snippets, dir, 'src/workerHelpers.js')
+    const code = await readFile(file, 'utf8')
+    if (!code.includes("import('../../..')")) throw new Error(`${file} no longer imports '../../..'`)
+    await writeFile(file, code.replace("import('../../..')", "import('../../../reconstruction.js')"))
+  }
+}
+
+/** The crates `names` are built from, by name, out of Cargo.lock. */
+async function cratesOf(names) {
+  const lock = await readFile(join(root, 'crates/Cargo.lock'), 'utf8')
+  const deps = new Map()
+  for (const block of lock.split('[[package]]').slice(1)) {
+    const name = /^name = "(.+)"$/m.exec(block)[1]
+    const list = /^dependencies = \[([\s\S]*?)^\]/m.exec(block)?.[1] ?? ''
+    const own = [...list.matchAll(/^ "([^" ]+)/gm)].map((m) => m[1])
+    deps.set(name, [...(deps.get(name) ?? []), ...own])
+  }
+  const found = new Set()
+  const visit = (name) => {
+    if (!deps.has(name)) throw new Error(`Cargo.lock has no crate ${name}`)
+    if (found.has(name)) return
+    found.add(name)
+    for (const d of deps.get(name)) visit(d)
+  }
+  names.forEach(visit)
+  return found
+}
+
+async function writeNotices(dist) {
+  const { crates, texts } = JSON.parse(await readFile(join(wasmDir, 'third-party.json'), 'utf8'))
+  const wanted = await cratesOf(CRATES)
+  const hand = INCLUDED.flatMap((g) => g.items).filter((it) => HAND_TAKEN.includes(it.name))
+  if (hand.length !== HAND_TAKEN.length) throw new Error('core/help/licenses.js no longer names all of HAND_TAKEN')
+  const { txt } = buildNotices(
+    [
+      {
+        group: 'Code in websfm-core’s own source',
+        items: await Promise.all(
+          hand.map(async ({ textFiles = [], ...it }) => ({
+            ...it,
+            texts: await Promise.all(
+              textFiles.map(async (file) => ({ file, text: await readFile(join(root, file), 'utf8') })),
+            ),
+          })),
+        ),
+      },
+      {
+        group: 'Rust crates (in the WebAssembly modules)',
+        items: crates
+          .filter((c) => c.name === 'Rust standard library' || wanted.has(c.name))
+          .map(({ authors: _a, vendored: _v, texts: refs, ...c }) => ({
+            ...c,
+            texts: refs.map(({ file, id }) => ({ file, text: texts[id] })),
+          })),
+      },
+    ],
+    { title: 'Third-party software in websfm-core' },
+  )
+  await writeFile(join(dist, 'THIRD_PARTY_NOTICES.txt'), txt)
+  await cp(join(root, 'LICENSE'), join(dist, 'LICENSE'))
+}
+
+export async function build(dist = join(here, 'dist')) {
+  await rm(dist, { recursive: true, force: true })
+  await mkdir(dist, { recursive: true })
+  await Promise.all([
+    bundle('index.js', join(dist, 'index.js')),
+    bundle('node.js', join(dist, 'node.js'), ['./index.js']),
+    copyWasm(dist),
+    writeNotices(dist),
+    cp(join(here, 'src/index.d.ts'), join(dist, 'index.d.ts')),
+  ])
+  return dist
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const dist = await build()
+  console.log(`websfm-core built into ${relative(process.cwd(), dist) || dist}`)
+}

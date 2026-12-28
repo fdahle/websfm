@@ -96,6 +96,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # The websfm-core package, installed into an empty project (in Chromium too: browser-main).
+      - run: npm run test:core -- --node
 
   # The exports opened by the tools users open them in (scripts/interop/check.mjs): GDAL's
   # COG validator on the DEM and ortho, PDAL on the LAS / LAZ / COPC, COLMAP's bundle
@@ -253,6 +255,8 @@ jobs:
       - if: steps.pw-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
       - run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/3
+      - if: matrix.shard == 1
+        run: npm run test:core
       - uses: actions/upload-artifact@v6
         if: failure()
         with:

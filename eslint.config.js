@@ -4,7 +4,16 @@ import pluginVue from 'eslint-plugin-vue'
 import tsParser from '@typescript-eslint/parser'
 export default [
   // Alone in its object, so the patterns are ignored everywhere (generated wasm glue included).
-  { ignores: ['node_modules/**', 'dist/**', 'src/wasm/**', 'test-results/**', 'playwright-report/**'] },
+  {
+    ignores: [
+      'node_modules/**',
+      'dist/**',
+      'packages/*/dist/**',
+      'src/wasm/**',
+      'test-results/**',
+      'playwright-report/**',
+    ],
+  },
   { linterOptions: { reportUnusedDisableDirectives: 'off' } },
   // ESLint's recommended rules (errors that are bugs, not style; Prettier formats) for
   // plain scripts and components alike; the objects below adjust them.
