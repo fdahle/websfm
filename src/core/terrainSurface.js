@@ -7,6 +7,7 @@ import { ensureProjection, transformer } from './crs.js'
 import { terrainSampler, terrainZoom, TERRAIN_DATUM } from './terrainHeights.js'
 import { heightShifter } from './verticalDatum.js'
 import { WEB_MERCATOR_MAX_LAT } from './constants.js'
+import { lonLatBox } from './longitude.js'
 import { msg, userError } from './i18n/msg.js'
 
 export const TERRAIN_SURFACE_NAME = 'Background terrain'
@@ -15,22 +16,12 @@ const MAX_LAT = WEB_MERCATOR_MAX_LAT
 
 // The lon/lat box of a projected box: a grid of points over it, since its edges
 // curve in longitude/latitude (and a polar box holds its pole inside).
-function lonLatBox([x0, y0, x1, y1], toLonLat) {
-  let w = Infinity,
-    s = Infinity,
-    e = -Infinity,
-    n = -Infinity
+function outlineBox([x0, y0, x1, y1], toLonLat) {
+  const points = []
   const N = 8
   for (let i = 0; i <= N; i++)
-    for (let j = 0; j <= N; j++) {
-      const [lon, lat] = toLonLat(x0 + ((x1 - x0) * i) / N, y0 + ((y1 - y0) * j) / N)
-      if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue
-      w = Math.min(w, lon)
-      e = Math.max(e, lon)
-      s = Math.min(s, lat)
-      n = Math.max(n, lat)
-    }
-  return Number.isFinite(w) ? [w, s, e, n] : null
+    for (let j = 0; j <= N; j++) points.push(toLonLat(x0 + ((x1 - x0) * i) / N, y0 + ((y1 - y0) * j) / N))
+  return lonLatBox(points)
 }
 
 // `bounds` [xmin, ymin, xmax, ymax] of the DEM in `crs`; `datum` its vertical datum
@@ -41,10 +32,10 @@ export async function terrainSurface({ crs, bounds, datum = null, loadTile }) {
   if (!crs || crs === 'local') throw userError(msg('error.terrain.noCrs'))
   await ensureProjection(crs)
   const toLonLat = transformer(crs, 'EPSG:4326')
-  const box = lonLatBox(bounds, toLonLat)
+  const box = outlineBox(bounds, toLonLat)
   if (!box) throw userError(msg('error.terrain.noLonLat'))
   if (box[1] > MAX_LAT || box[3] < -MAX_LAT) throw userError(msg('error.terrain.pastLat'))
-  // A box across the antimeridian or around a pole spans all longitudes: read it whole.
+  // A box around a pole spans all longitudes: read it whole.
   const full = box[2] - box[0] > 180
   const clipped = [full ? -180 : box[0], Math.max(-MAX_LAT, box[1]), full ? 180 : box[2], Math.min(MAX_LAT, box[3])]
   const sampler = terrainSampler(terrainZoom(clipped), { loadTile })

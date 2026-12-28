@@ -4,7 +4,7 @@
 //
 // Moved verbatim from the store: everything it shares comes in by name.
 
-import { crsAxisReason, ensureProjection, transform } from '../../core/crs.js'
+import { crsAxisReason, ensureProjection, transform, xTurn } from '../../core/crs.js'
 import { render } from '../../core/i18n/index.js'
 import { createFlatRasterSource } from '../../core/io/rasterSource.js'
 import { projectRasterWindow } from '../../core/io/projectRasterWindow.js'
@@ -86,6 +86,7 @@ export function createRasterImport({
       width: meta.width,
       height: meta.height,
       cellBytes: meta.cellBytes,
+      turn: xTurn(crs),
     })
   }
 
@@ -131,6 +132,14 @@ export function createRasterImport({
           factor > 1 ? 'warn' : 'info',
           'Import',
         )
+        if (fit.cut)
+          log(
+            `Reference raster ${file.name} ends at the 180° meridian and the project lies on both sides of it: only ` +
+              'the side with more of the project is read. Import a raster of the area in a projected coordinate ' +
+              'system to cover both.',
+            'warn',
+            'Import',
+          )
         ;({ meta, plane } = await parseRasterFile(file, file.name, {
           forceKind,
           previewOnly: true,

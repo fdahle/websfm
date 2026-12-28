@@ -14,6 +14,7 @@ import { useFootprintsStore } from '../stores/useFootprintsStore.js'
 import { useScaleBarsStore } from '../stores/useScaleBarsStore.js'
 import { useProjectsStore } from '../stores/useProjectsStore.js'
 import { tuningOverrides, setTuningOverride } from '../stores/tuningOverrides.js'
+import { boxFromDegrees } from '../core/areaBox.js'
 import { useLog } from './useLog.js'
 import { msg, render } from '../core/i18n/index.js'
 import { useI18n } from './useI18n.js'
@@ -149,9 +150,13 @@ export function useConsoleEnv({
       show: ([l]) => void footprints.setSetVisible(l.id, true),
       hide: ([l]) => void footprints.setSetVisible(l.id, false),
       box([w, s, e, n, name]) {
-        if (!(w < e && s < n) || s < -90 || n > 90 || w < -180 || e > 180)
-          return { text: 'Give west < east and south < north, in degrees', level: 'error' }
-        void footprints.addSearchArea([w, s, e, n], name ?? undefined)
+        const box = boxFromDegrees([w, s, e, n])
+        if (!box)
+          return {
+            text: 'Give west < east and south < north, in degrees; west > east only for a box over the 180° meridian',
+            level: 'error',
+          }
+        void footprints.addSearchArea(box, name ?? undefined)
       },
     },
     gcp: {

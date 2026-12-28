@@ -12,11 +12,23 @@ import {
   transformer,
   isGeographic,
   metresToCrsUnits,
+  xTurn,
 } from '../../core/crs.js'
+import { nextTo } from '../../core/longitude.js'
 import { rasterBounds } from '../../core/io/rasterSample.js'
 import { referencePick } from '../../core/sfm/referenceGcps.js'
 import { heightShifter } from '../../core/verticalDatum.js'
 import { msg, userError } from '../../core/i18n/msg.js'
+
+// Where x repeats around the globe (degrees, Web Mercator), a raster beside the 180°
+// meridian may count it past ±180 or from the other side: x moved next to the raster.
+export function besideRaster(meta, crs) {
+  const turn = xTurn(meta.crs || crs)
+  const b = turn && rasterBounds({ width: meta.width, height: meta.height, geoTransform: meta.geoTransform })
+  if (!b) return (xy) => xy
+  const centre = (b[0] + b[2]) / 2
+  return ([x, y]) => [nextTo(x, centre, turn), y]
+}
 
 export function createRasterSampling({
   currentCrs,
@@ -119,6 +131,7 @@ export function createRasterSampling({
       await ensureProjection(fromCrs)
       toRaster = transformer(fromCrs, meta.crs)
     }
+    const beside = besideRaster(meta, fromCrs)
     const source = await ensureRasterLoaded(meta.id)
     if (!source) throw userError(msg('error.rasterUnavailable', { name: meta.name }))
     const vOffset = meta.vOffset || 0
@@ -151,7 +164,7 @@ export function createRasterSampling({
       sample(x, y) {
         let rx, ry
         try {
-          ;[rx, ry] = toRaster(x, y)
+          ;[rx, ry] = beside(toRaster(x, y))
         } catch {
           return null
         }
@@ -242,10 +255,10 @@ export function createRasterSampling({
   function toRasterCoords(meta, x, y) {
     if (meta.crsUnresolved) return null
     if (!meta.crs || !currentCrs.value || meta.crs === currentCrs.value) {
-      return [x, y]
+      return besideRaster(meta, currentCrs.value)([x, y])
     }
     try {
-      return transform([x, y], currentCrs.value, meta.crs)
+      return besideRaster(meta, currentCrs.value)(transform([x, y], currentCrs.value, meta.crs))
     } catch {
       return null
     }

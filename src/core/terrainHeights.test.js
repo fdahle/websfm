@@ -62,6 +62,25 @@ describe('terrainSampler', () => {
     expect(s.error).toBe('offline')
   })
 
+  it('reads a box over the 180° meridian from the tiles of both sides only', async () => {
+    const seen = new Set()
+    const s = terrainSampler(8, {
+      loadTile: (z, x, y) => {
+        seen.add(x)
+        // Each tile flat at its column's height.
+        return { elev: new Float32Array(16).fill(x), w: 4, h: 4 }
+      },
+    })
+    await s.prefetch([179.9, -17, 180.1, -16.9])
+    expect([...seen].sort((a, b) => a - b)).toEqual([0, 255])
+    for (const lon of [180.05, -179.95]) {
+      expect(await s.heightAt(lon, -16.95)).toBeCloseTo(0, 9)
+      expect(s.heightAtLoaded(lon, -16.95)).toBeCloseTo(0, 9)
+    }
+    expect(s.heightAtLoaded(179.95, -16.95)).toBeCloseTo(255, 6)
+    expect(seen.size).toBe(2)
+  })
+
   it('prefetches every tile of a box', async () => {
     const seen = new Set()
     const s = terrainSampler(3, {

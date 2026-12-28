@@ -87,7 +87,8 @@ too, as `<what> <action> <names>`:
 - `product main|rename|remove|show|hide`, and `product style "DEM 1" hillshade=true` for a
   DEM or orthophoto
 - `layer rename|remove|show|hide` for vector layers, and `layer box west south east north`
-  to add a search area of a box in degrees
+  to add a search area of a box in degrees (a west above the east reaches over the 180°
+  meridian: `layer box 179.9 -17 -179.9 -16.9`)
 - `gcp add|set|role|enable|disable|remove`, `scalebar add|enable|disable|remove`
 - `region set|clear`, `orientation clear`, `matches remove`, `template save`
 - `fiducial accept|reject <image> <slot>` for a mark waiting for review, and

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
-  crossesAntimeridian,
+  aroundPole,
+  tileNextTo,
   copDemSearchBody,
   copDemTiles,
   signedHref,
@@ -73,21 +74,34 @@ describe('joining tiles', () => {
   })
 })
 
-describe('paddedBox across the 180° meridian', () => {
-  it('reads the corners around their centre and says the box crosses', () => {
-    const box = paddedBox([
-      [179.9, -16.9],
-      [-179.9, -16.7],
+describe('an area over the 180° meridian', () => {
+  const corners = (lon) => [
+    [lon, -16.9],
+    [lon + 0.2 > 180 ? lon - 359.8 : lon + 0.2, -16.7],
+  ]
+  it('has the box it would have anywhere else', () => {
+    const there = paddedBox(corners(20)),
+      here = paddedBox(corners(179.9))
+    expect(here[2] - here[0]).toBeCloseTo(there[2] - there[0], 9)
+    expect(here[0] < -180 || here[2] > 180).toBe(true)
+    expect(aroundPole(here)).toBe(false)
+    // Cameras all around the pole: no mosaic of it.
+    expect(aroundPole(paddedBox([0, 90, 180, -90].map((lon) => [lon, -89])))).toBe(true)
+  })
+
+  it('is joined from the tiles of both sides', () => {
+    const bbox = [179.5, -17, 180.5, -16]
+    // The last tile before the meridian holds 1, the first after it 2.
+    const tiles = [179, -180].map((west, i) => ({
+      ...tileNextTo({ west, north: -16, dx: 0.25, dy: 0.25, width: 4, height: 4 }, bbox),
+      data: new Float32Array(16).fill(i + 1),
+    }))
+    expect(tiles.map((t) => tileWindow(t, bbox))).toEqual([
+      { x0: 2, y0: 0, x1: 4, y1: 4 },
+      { x0: 0, y0: 0, x1: 2, y1: 4 },
     ])
-    // Not the band around the globe from -179.9 to 179.9.
-    expect(box[2] - box[0]).toBeLessThan(1)
-    expect(crossesAntimeridian(box)).toBe(true)
-    // A box near the meridian, not across it, is clamped as before.
-    const near = paddedBox([
-      [179.5, -16.9],
-      [179.995, -16.7],
-    ])
-    expect(crossesAntimeridian(near)).toBe(false)
-    expect(near[2]).toBe(180)
+    const grid = mosaicGrid(tiles, bbox)
+    expect([grid.west, grid.width, grid.height]).toEqual([179.5, 4, 4])
+    expect([...mosaicDem(tiles, grid).slice(0, 4)]).toEqual([1, 1, 2, 2])
   })
 })

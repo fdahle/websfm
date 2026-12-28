@@ -8,6 +8,7 @@
 // (utils/olProjections.js, through onProjectionDefined), so its View and transforms
 // understand each code; core itself does not import OpenLayers.
 
+import { WGS84_A } from './constants.js'
 import proj4 from 'proj4'
 // crs.js is one of the documented cross-cutting stragglers, not a pure core
 // module (it already carries OpenLayers registration and an epsg.io fetch), so
@@ -126,6 +127,16 @@ export function isGeographic(code) {
   if (!def) return false
   if (typeof def === 'string') return /\+proj=(longlat|latlong)\b/i.test(def)
   return def.projName === 'longlat' || def.projName === 'latlong'
+}
+
+/**
+ * How far x runs in a whole turn around the globe, in a CRS whose x simply repeats there:
+ * 360 in degrees, the equator in Web Mercator. Null in one that does not repeat (UTM, a
+ * polar grid), where a place has one x. For nextTo / joinLongitudes (core/longitude.js).
+ */
+export function xTurn(code) {
+  if (code === 'EPSG:3857') return 2 * Math.PI * WGS84_A
+  return isGeographic(code) ? 360 : null
 }
 
 // Linear scale of a projected CRS. Returns metres represented by one CRS unit,

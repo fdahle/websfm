@@ -62,7 +62,11 @@ function tileHeight({ elev, w, h }, tx, ty, x, y) {
 export function terrainSampler(zoom, { loadTile }) {
   const tiles = new Map()
   const loaded = new Map()
-  const tileAt = (x, y) => {
+  // A column past either end of the map is the same place a turn around the globe away.
+  const n = 2 ** zoom
+  const column = (x) => ((x % n) + n) % n
+  const tileAt = (col, y) => {
+    const x = column(col)
     const key = `${x}/${y}`
     if (!tiles.has(key)) {
       tiles.set(
@@ -103,7 +107,7 @@ export function terrainSampler(zoom, { loadTile }) {
       const [tx, ty] = tileCoords(lon, lat, zoom)
       const x = Math.floor(tx),
         y = Math.floor(ty)
-      const tile = loaded.get(`${x}/${y}`)
+      const tile = loaded.get(`${column(x)}/${y}`)
       return tile ? tileHeight(tile, tx, ty, x, y) : null
     },
     get tileCount() {

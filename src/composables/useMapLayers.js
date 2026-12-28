@@ -28,7 +28,7 @@ import VectorSource from 'ol/source/Vector'
 import Static from 'ol/source/ImageStatic'
 import LayerGroup from 'ol/layer/Group'
 import { get as getOlProjection, transformExtent } from 'ol/proj'
-import '../utils/olProjections.js'
+import { rasterProjection } from '../utils/olProjections.js'
 import { useExternalStore } from '../stores/useExternalStore.js'
 import { createGpuRasterLayer, gpuRasterStyle, disposeRasterLayer } from '../components/viewers/raster/gpuRaster.js'
 import { orthoAdjustFilter } from '../utils/orthoFilter.js'
@@ -139,7 +139,7 @@ export function useMapLayers(ctx, { layers: wanted, modelCode, selectedId = () =
     }
     const bounds = rasterBounds({ width: r.width, height: r.height, geoTransform: r.geoTransform })
     if (!bounds) return null
-    const projection = getOlProjection(r.crs)
+    const projection = rasterProjection(r.crs, bounds)
     if (!projection) return null
     const layer = new ImageLayer({
       source: new Static({

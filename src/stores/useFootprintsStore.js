@@ -26,7 +26,8 @@ import { usePosesStore } from './usePosesStore.js'
 import { useProjectsStore } from './useProjectsStore.js'
 import { useExternalStore } from './useExternalStore.js'
 import { pluralize } from '../core/textFormat.js'
-import { boxRing, bboxCentre, bboxSizeKm } from '../core/areaBox.js'
+import { boxRing, bboxCentre, bboxSizeKm, boxToDegrees } from '../core/areaBox.js'
+import { joinLongitudes, lonLatBox, nextTo } from '../core/longitude.js'
 import { formatLatLon } from '../core/crsSuggest.js'
 import { isFootprintSet } from '../core/products/vectorLayers.js'
 import { editCommand } from '../core/help/consoleEdits.js'
@@ -208,7 +209,7 @@ export const useFootprintsStore = registerProjectStore(
         `Search area "${set.name}": ${width.toFixed(1)} × ${height.toFixed(1)} km around ${formatLatLon(lat, lon)}`,
         'info',
         'Georeferencing',
-        { channel: 'activity', command: editCommand('layer box', [...bbox.map(deg), set.name]) },
+        { channel: 'activity', command: editCommand('layer box', [...boxToDegrees(bbox).map(deg), set.name]) },
       )
       await save()
       return set.id
@@ -380,12 +381,16 @@ export const useFootprintsStore = registerProjectStore(
           return none()
         }
         try {
-          const cx = valid.reduce((s, p) => s + p.x, 0) / valid.length
+          const cx = joinLongitudes(valid.map((p) => p.x)).reduce((s, x) => s + x, 0) / valid.length
           const cy = valid.reduce((s, p) => s + p.y, 0) / valid.length
           const [lon0, lat0] = transform([cx, cy], crs, 'EPSG:4326') // centre in lon/lat
           local = localMetricFrame(lon0, lat0)
           toLocal = (p) => transform([p.x, p.y], crs, local) // → metres
-          fromLocal = (c) => transform(c, local, crs) // metres → project CRS
+          // Metres → project CRS; a ring over the 180° meridian stays in one piece.
+          fromLocal = (c) => {
+            const [lon, lat] = transform(c, local, crs)
+            return [nextTo(lon, cx), lat]
+          }
         } catch (err) {
           log(
             `Cannot compute footprints — failed to build a local metric frame for ${crs} (${err?.message ?? err})`,
@@ -538,13 +543,7 @@ export const useFootprintsStore = registerProjectStore(
       const lonLats = valid.map((p) => transform([p.x, p.y], crs, 'EPSG:4326'))
       // Corners reach past the cameras by about the flying height; pad the box by
       // a quarter of its size and at least ~2 km so the edge tiles come in at once.
-      let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity]
-      for (const [lon, lat] of lonLats) {
-        w = Math.min(w, lon)
-        e = Math.max(e, lon)
-        s = Math.min(s, lat)
-        n = Math.max(n, lat)
-      }
+      const [w, s, e, n] = lonLatBox(lonLats)
       const pad = Math.max(0.02, 0.25 * Math.max(e - w, n - s))
       const box = [w - pad, Math.max(-85, s - pad), e + pad, Math.min(85, n + pad)]
       const sampler = terrainSampler(terrainZoom(box), {

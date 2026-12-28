@@ -7,6 +7,8 @@ import {
   boxAround,
   boxRing,
   normalizeBox,
+  boxFromDegrees,
+  boxToDegrees,
   placeSearchUrl,
   placesFromAnswer,
 } from './areaBox.js'
@@ -70,14 +72,33 @@ describe('boxAround and boxRing', () => {
     expect(bboxCentre(b)[0]).toBeCloseTo(4.36, 10)
   })
 
-  it('keeps a box on one world: a repeated copy moves back, the antimeridian cuts it', () => {
+  it('keeps a box on one world: a repeated copy moves back, one over the 180° meridian stays whole', () => {
     const fiji = boxAround([179.9, -17.5], 50)
-    expect(fiji[2]).toBe(180)
-    expect(fiji[0]).toBeLessThan(179.9)
+    expect(bboxSizeKm(fiji).width).toBeCloseTo(50, 1)
+    expect(fiji[2]).toBeGreaterThan(180)
+    // The same box drawn from the other side of the world, or a turn away.
+    normalizeBox([fiji[0] - 360, fiji[1], fiji[2] - 360, fiji[3]]).forEach((v, i) => expect(v).toBeCloseTo(fiji[i], 9))
+    expect(normalizeBox([-200, 10, 200, 20])).toEqual([-180, 10, 180, 20])
     // Drawn one world to the east, the same box comes back.
     expect(normalizeBox([364, 52, 365, 53])).toEqual([4, 52, 5, 53])
     expect(normalizeBox([-200, 10, -190, 20])).toEqual([160, 10, 170, 20])
     expect(normalizeBox([4, -95, 5, 95])).toEqual([4, -90, 5, 90])
+  })
+
+  it('reads and writes a box over the 180° meridian with its west above its east', () => {
+    expect(boxFromDegrees([4, 52, 5, 53])).toEqual([4, 52, 5, 53])
+    const box = boxFromDegrees([179.5, -17, -179, -16])
+    expect(box[2] - box[0]).toBeCloseTo(1.5, 9)
+    boxToDegrees(box).forEach((v, i) => expect(v).toBeCloseTo([179.5, -17, -179, -16][i], 9))
+    // A west and an east swapped by mistake is no box around the rest of the globe.
+    for (const bad of [
+      [5, 52, 4, 53],
+      [4, 53, 5, 52],
+      [4, 52, 4, 53],
+      [179, -17, 181, -16],
+      [4, NaN, 5, 53],
+    ])
+      expect(boxFromDegrees(bad), bad.join(' ')).toBeNull()
   })
 
   it('rings a box with points along every edge, closed', () => {

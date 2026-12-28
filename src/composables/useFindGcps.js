@@ -35,6 +35,7 @@ import {
   polygonSetPoints,
 } from '../core/sfm/referenceMatch.js'
 import { worldToPixel } from '../core/io/rasterSample.js'
+import { besideRaster } from '../stores/external/rasterSampling.js'
 import { exifLonLat, hasExifGps } from '../core/io/gpsTag.js'
 import { makePinholeToMark, makeFrameModelResolver } from '../core/sfm/displayFrame.js'
 import { ensureProjection, transform, isGeographic, metresToCrsUnits } from '../core/crs.js'
@@ -136,8 +137,9 @@ export async function searchAreaPoints(searchSetId = null) {
 async function searchArea(refRaster, searchSetId) {
   const area = await searchAreaPoints(searchSetId)
   if (!area) return { region: null, source: null }
+  const beside = besideRaster(refRaster)
   const pixels = area.points
-    .map((p) => transform(p, area.crs, refRaster.crs))
+    .map((p) => beside(transform(p, area.crs, refRaster.crs)))
     .map(([x, y]) => {
       const px = worldToPixel(refRaster, x, y)
       return [px.col, px.row]
@@ -159,8 +161,9 @@ const VERTICAL_DEG = 20
 async function orthoPrior(ortho, cloud, refRaster) {
   const toRef = async (pts, crs) => {
     await ensureProjection(crs)
+    const beside = besideRaster(refRaster)
     return pts.map((p) => {
-      const [x, y] = transform(p, crs, refRaster.crs)
+      const [x, y] = beside(transform(p, crs, refRaster.crs))
       const px = worldToPixel(refRaster, x, y)
       return px ? [px.col, px.row] : [NaN, NaN]
     })

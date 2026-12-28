@@ -1,6 +1,8 @@
 import GeoTIFF from 'ol/source/GeoTIFF.js'
 import WebGLTile from 'ol/layer/WebGLTile.js'
 import { gpuRasterStyle } from '../../../core/io/rasterGpuStyle.js'
+import { rasterBounds } from '../../../core/io/rasterSample.js'
+import { rasterProjection } from '../../../utils/olProjections.js'
 export { gpuRasterStyle }
 
 export async function createGpuRasterLayer(meta, file) {
@@ -8,7 +10,7 @@ export async function createGpuRasterLayer(meta, file) {
     sources: [{ blob: file }],
     normalize: false,
     interpolate: false,
-    projection: meta.crs || undefined,
+    projection: meta.crs ? (rasterProjection(meta.crs, rasterBounds(meta)) ?? meta.crs) : undefined,
     convertToRGB: 'auto',
   })
   try {

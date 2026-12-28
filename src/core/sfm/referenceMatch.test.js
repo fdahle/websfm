@@ -163,6 +163,14 @@ it('rejects a tile whose consistent matches are bunched together', () => {
   expect(acceptTile({ ...fit, inlierCount: 9 }, spread, { tileSize: 512 })).toBe(false)
 })
 
+it('outlines GPS positions over the 180° meridian as around the block, not the globe', () => {
+  const lons = gpsSearchOutline([
+    [179.999, -17],
+    [-179.999, -17.001],
+  ]).map((p) => p[0])
+  expect(Math.max(...lons) - Math.min(...lons)).toBeLessThan(0.01)
+})
+
 it('outlines GPS positions with a metric floor and refuses a footprint off the raster', () => {
   const outline = gpsSearchOutline([
     [10, -75],

@@ -9,9 +9,8 @@ const I = [
 ]
 
 // A 4×4 grid of cameras 30 m apart near Eclépens (the quarry set), 300 m up.
-function scene({ noise = () => 0, bend = 0 } = {}) {
-  const lat0 = 46.655,
-    lon0 = 6.537
+function scene({ noise = () => 0, bend = 0, lon0 = 6.537 } = {}) {
+  const lat0 = 46.655
   // Meridian and prime-vertical radii of WGS84, so the grid is metric to sub-mm.
   const f = 1 / 298.257223563,
     e2 = f * (2 - f),
@@ -38,6 +37,19 @@ function scene({ noise = () => 0, bend = 0 } = {}) {
 }
 
 describe('cameraPositionCheck', () => {
+  it('measures a block over the 180° meridian as the same block elsewhere', () => {
+    const at = (lon0) => {
+      const { cameras, positions } = scene({ lon0, bend: 0.001 })
+      for (const p of positions.values()) if (p.lon > 180) p.lon -= 360
+      return cameraPositionCheck(cameras, positions)
+    }
+    const there = at(6.537),
+      here = at(179.9995)
+    expect(here.scale).toBeCloseTo(there.scale, 6)
+    expect(here.rms3d).toBeCloseTo(there.rms3d, 4)
+    expect(Math.abs(here.origin.lon)).toBeCloseTo(180, 2)
+  })
+
   it('ENU frame is metric and centred', () => {
     const toEnu = makeEnuFrame(46.655, 6.537, 780)
     const p = toEnu(geodeticToEcef(46.655 + 1 / 111_200, 6.537, 780))

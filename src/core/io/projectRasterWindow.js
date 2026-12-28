@@ -5,6 +5,7 @@
 
 import { MAX_BUFFER_BYTES } from '../bufferLimit.js'
 import { METRES_PER_DEGREE } from '../constants.js'
+import { joinLongitudes, lonLatBox } from '../longitude.js'
 
 const M_PER_DEG = METRES_PER_DEGREE
 
@@ -16,7 +17,9 @@ const M_PER_DEG = METRES_PER_DEGREE
  * has no extent). Returns { window: [x0, y0, x1, y1] in pixels of the full raster,
  * clamped to it, factor } — `factor` the whole number of cells read as one so the window
  * fits one plane at `cellBytes` a cell (1 = full resolution; a block of GCPs spanning a
- * 30 km DEM at 1 m reads at 2 m) — or { reason: 'no-points' | 'outside' }.
+ * 30 km DEM at 1 m reads at 2 m), `cut` when the raster ends at the 180° meridian with the
+ * area on both sides, of which one is read — or { reason: 'no-points' | 'outside' }.
+ * `turn`: how far x runs around the globe in the raster's CRS (core/crs.js xTurn), or null.
  */
 export function projectRasterWindow({
   points,
@@ -27,19 +30,11 @@ export function projectRasterWindow({
   cellBytes = 4,
   marginFrac = 0.5,
   minMarginM = 1000,
+  turn = null,
 }) {
-  const ok = (points ?? []).filter(([lon, lat]) => Number.isFinite(lon) && Number.isFinite(lat))
-  if (!ok.length) return { reason: 'no-points' }
-  let lon0 = Infinity,
-    lon1 = -Infinity,
-    lat0 = Infinity,
-    lat1 = -Infinity
-  for (const [lon, lat] of ok) {
-    lon0 = Math.min(lon0, lon)
-    lon1 = Math.max(lon1, lon)
-    lat0 = Math.min(lat0, lat)
-    lat1 = Math.max(lat1, lat)
-  }
+  const box = lonLatBox(points ?? [])
+  if (!box) return { reason: 'no-points' }
+  let [lon0, lat0, lon1, lat1] = box
   const midLat = (lat0 + lat1) / 2
   const mLat = minMarginM / M_PER_DEG,
     mLon = minMarginM / (M_PER_DEG * Math.max(0.05, Math.cos((midLat * Math.PI) / 180)))
@@ -51,10 +46,8 @@ export function projectRasterWindow({
   lat1 = Math.min(90, lat1 + dLat)
   // The area's outline, sampled (a projection bends the box's edges), in raster pixels.
   const { originX, originY, scaleX, scaleY } = geoTransform
-  let c0 = Infinity,
-    c1 = -Infinity,
-    r0 = Infinity,
-    r1 = -Infinity
+  const xs = [],
+    ys = []
   const N = 16
   for (let i = 0; i <= N; i++) {
     const f = i / N
@@ -66,20 +59,38 @@ export function projectRasterWindow({
     ]) {
       const [x, y] = toRaster(lon, lat)
       if (!Number.isFinite(x) || !Number.isFinite(y)) continue
-      const c = (x - originX) / scaleX,
-        r = (y - originY) / scaleY
-      c0 = Math.min(c0, c)
-      c1 = Math.max(c1, c)
-      r0 = Math.min(r0, r)
-      r1 = Math.max(r1, r)
+      xs.push(x)
+      ys.push(y)
     }
   }
-  const x0 = Math.max(0, Math.floor(c0)),
-    y0 = Math.max(0, Math.floor(r0)),
-    x1 = Math.min(width, Math.ceil(c1)),
+  let r0 = Infinity,
+    r1 = -Infinity
+  for (const y of ys) {
+    r0 = Math.min(r0, (y - originY) / scaleY)
+    r1 = Math.max(r1, (y - originY) / scaleY)
+  }
+  const y0 = Math.max(0, Math.floor(r0)),
     y1 = Math.min(height, Math.ceil(r1))
+  // Where x repeats every `turn`, the area may lie a whole turn off the raster, or on both
+  // of its ends (a raster cut at the 180° meridian): the side with more of it is read.
+  let x0 = 0,
+    x1 = 0,
+    sides = 0
+  const joined = turn ? joinLongitudes(xs, turn) : xs
+  for (const by of turn ? [0, -turn, turn] : [0]) {
+    let c0 = Infinity,
+      c1 = -Infinity
+    for (const x of joined) {
+      c0 = Math.min(c0, (x + by - originX) / scaleX)
+      c1 = Math.max(c1, (x + by - originX) / scaleX)
+    }
+    const a = Math.max(0, Math.floor(c0)),
+      b = Math.min(width, Math.ceil(c1))
+    if (b > a) sides++
+    if (b - a > x1 - x0) [x0, x1] = [a, b]
+  }
   if (!(x1 > x0 && y1 > y0)) return { reason: 'outside' }
   let factor = 1
   while (Math.ceil((x1 - x0) / factor) * Math.ceil((y1 - y0) / factor) * cellBytes > MAX_BUFFER_BYTES) factor++
-  return { window: [x0, y0, x1, y1], factor }
+  return { window: [x0, y0, x1, y1], factor, ...(sides > 1 ? { cut: true } : {}) }
 }

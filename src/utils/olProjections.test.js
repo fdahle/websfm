@@ -23,3 +23,25 @@ it('mirrors codes defined before and after it loads into OpenLayers, with their 
   expect(x).toBeCloseTo(500000, 3)
   expect(y).toBeCloseTo(0, 3)
 })
+
+it('draws a raster over the 180° meridian around its own centre, whatever the map is in', async () => {
+  const { rasterProjection } = await import('./olProjections.js')
+  await ensureProjection('EPSG:32760')
+  // Within ±180 it is the plain CRS, and so it is where x does not repeat.
+  expect(rasterProjection('EPSG:4326', [179, -17, 180, -16])).toBe(getOlProjection('EPSG:4326'))
+  expect(rasterProjection('EPSG:32760', [8e5, 8e6, 9e5, 8.1e6])).toBe(getOlProjection('EPSG:32760'))
+  const beside = rasterProjection('EPSG:4326', [179.9, -17, 180.1, -16])
+  expect(beside).not.toBe(getOlProjection('EPSG:4326'))
+  await ensureProjection('EPSG:32701') // a map's projection defined after it
+  for (const code of ['EPSG:32760', 'EPSG:32701', 'EPSG:3857', 'EPSG:4326'])
+    for (const lon of [179.95, -179.95]) {
+      const onMap = olTransform([lon, -16.5], 'EPSG:4326', code)
+      const [x, y] = olTransform(onMap, code, beside)
+      expect(x, `${code} ${lon}`).toBeCloseTo(lon < 0 ? lon + 360 : lon, 6)
+      expect(y).toBeCloseTo(-16.5, 6)
+    }
+  const [e, n] = olTransform([180.05, -16.5], beside, 'EPSG:32760')
+  const there = olTransform([-179.95, -16.5], 'EPSG:4326', 'EPSG:32760')
+  expect(e).toBeCloseTo(there[0], 3)
+  expect(n).toBeCloseTo(there[1], 3)
+})

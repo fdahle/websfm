@@ -63,4 +63,39 @@ describe('projectRasterWindow', () => {
     expect(huge.window).toEqual([0, 0, 40000, 40000])
     expect(huge.factor).toBe(2)
   })
+
+  describe('over the 180° meridian', () => {
+    // Photos on both sides of it, as their GPS has them; 0.01° cells.
+    const points = [
+      [179.9, -17.1],
+      [-179.8, -16.9],
+    ]
+    const window = (originX, width, turn = 360) =>
+      projectRasterWindow({
+        points,
+        toRaster: identity,
+        geoTransform: { originX, originY: -16, scaleX: 0.01, scaleY: -0.01 },
+        width,
+        height: 200,
+        minMarginM: 0,
+        turn,
+      })
+
+    it('finds the photos in a raster that counts past 180° or past -180°', () => {
+      // lon 179.75–180.35.
+      for (const originX of [179, -181]) {
+        const r = window(originX, 200)
+        const want = [75, 80, 135, 120]
+        r.window.forEach((v, i) => expect(Math.abs(v - want[i])).toBeLessThanOrEqual(1))
+        expect(r.cut).toBeUndefined()
+      }
+    })
+
+    it('reads the larger side of a raster that ends there, and says so', () => {
+      const r = window(-180, 36000)
+      expect(r.window[0]).toBe(0)
+      expect(Math.abs(r.window[2] - 35)).toBeLessThanOrEqual(1)
+      expect(r.cut).toBe(true)
+    })
+  })
 })

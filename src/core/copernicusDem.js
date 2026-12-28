@@ -7,7 +7,7 @@
 // (workers/ops/io.js fetchCopDemMosaic). AWS holds the same tiles, but sends no CORS
 // headers, so a browser cannot read them. Pure: plain data in, plain data out.
 
-import { centralLongitude, unwrapLongitude } from './longitude.js'
+import { lonLatBox, nextTo } from './longitude.js'
 
 export const COP_DEM_SEARCH_URL = 'https://planetarycomputer.microsoft.com/api/stac/v1/search'
 export const COP_DEM_COLLECTION = 'cop-dem-glo-30'
@@ -23,7 +23,8 @@ export const copDemAttribution = () =>
   'Contains Copernicus DEM GLO-30 data, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH ' +
   '2014–2018, provided under COPERNICUS by the European Union and ESA'
 
-// The catalogue query: the tiles over `bbox` [west, south, east, north] (degrees).
+// The catalogue query: the tiles over `bbox` [west, south, east, north] (degrees within
+// ±180: an area over the 180° meridian is asked in two, core/longitude.js splitBox).
 export function copDemSearchBody(bbox) {
   return { collections: [COP_DEM_COLLECTION], bbox, limit: 100 }
 }
@@ -43,31 +44,24 @@ export const signedHref = (href, token) => `${href}${href.includes('?') ? '&' : 
 
 // The box to fetch around a DEM: its lon/lat corners, padded by `pad` of the larger
 // side (at least `minPadDeg`), so a shifted DEM still lies on the reference.
-// → [west, south, east, north], or null without corners. Corners on both sides of the
-// 180° meridian are read around their centre: the box then has west < −180 or east > 180
-// (crossesAntimeridian), which the tiles, each within ±180, cannot be joined over.
+// → [west, south, east, north], or null without corners. Over the 180° meridian the box
+// has a west or east past ±180 (core/longitude.js lonLatBox).
 export function paddedBox(lonLats, { pad = 0.1, minPadDeg = 0.01 } = {}) {
-  const ok = lonLats.filter(([lon, lat]) => Number.isFinite(lon) && Number.isFinite(lat))
-  if (!ok.length) return null
-  const centre = centralLongitude(ok.map(([lon]) => lon))
-  let w = Infinity,
-    s = Infinity,
-    e = -Infinity,
-    n = -Infinity
-  for (const [rawLon, lat] of ok) {
-    const lon = unwrapLongitude(rawLon, centre)
-    w = Math.min(w, lon)
-    e = Math.max(e, lon)
-    s = Math.min(s, lat)
-    n = Math.max(n, lat)
-  }
-  if (w < -180 || e > 180) return [w, s, e, n]
+  const box = lonLatBox(lonLats)
+  if (!box) return null
+  const [w, s, e, n] = box
   const p = Math.max(minPadDeg, pad * Math.max(e - w, n - s))
-  return [Math.max(-180, w - p), Math.max(-90, s - p), Math.min(180, e + p), Math.min(90, n + p)]
+  return [w - p, Math.max(-90, s - p), e + p, Math.min(90, n + p)]
 }
 
-/** Whether a box (paddedBox) reaches across the 180° meridian. */
-export const crossesAntimeridian = (box) => !!box && (box[0] < -180 || box[2] > 180)
+/** Whether a box reaches around a pole: more of the globe than a mosaic of tiles joins. */
+export const aroundPole = (box) => !!box && box[2] - box[0] > 180
+
+// A tile next to `bbox`: its west as the box counts longitudes, past ±180 over the meridian.
+export function tileNextTo(tile, [west, , east]) {
+  const half = (tile.width * tile.dx) / 2
+  return { ...tile, west: nextTo(tile.west + half, (west + east) / 2) - half }
+}
 
 // The pixel window of one tile over `bbox`: { x0, y0, x1, y1 } (end exclusive), or
 // null when they do not meet. A tile is { west, north, dx, dy, width, height }, dy

@@ -8,7 +8,7 @@ import {
 import { attributeBuffers } from '../../core/io/cloudAttributes.js'
 import { GeoTIFF, fromArrayBuffer, fromBlob, fromUrl } from 'geotiff'
 import { stretchBands } from '../../core/sentinel2.js'
-import { mosaicDem, mosaicGrid, tileWindow } from '../../core/copernicusDem.js'
+import { mosaicDem, mosaicGrid, tileNextTo, tileWindow } from '../../core/copernicusDem.js'
 import { rasterWindow, overviewLayout } from '../../core/io/rasterWindow.js'
 import { geoTransformFromTags, nodataForSampleType } from '../../core/io/rasterSample.js'
 import { parseCloudSource, cloudStats, sniffCloudFormat } from '../../core/io/cloudImport.js'
@@ -111,7 +111,8 @@ export function makeIoOps({ lazCodec = null } = {}) {
           if (!geo) throw new Error('a Copernicus DEM tile carries no geotransform')
           const width = image.getWidth(),
             height = image.getHeight()
-          const tile = { west: geo.originX, north: geo.originY, dx: geo.scaleX, dy: -geo.scaleY, width, height }
+          const at = { west: geo.originX, north: geo.originY, dx: geo.scaleX, dy: -geo.scaleY, width, height }
+          const tile = tileNextTo(at, bbox)
           const win = tileWindow(tile, bbox)
           if (!win) return null
           const [data] = await image.readRasters({ window: [win.x0, win.y0, win.x1, win.y1], samples: [0] })

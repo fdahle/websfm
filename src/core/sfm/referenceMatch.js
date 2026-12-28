@@ -1,5 +1,6 @@
 import { applyHomography } from '../features/guidedTiles.js'
 import { METRES_PER_DEGREE } from '../constants.js'
+import { lonLatBox } from '../longitude.js'
 
 // Geometry of the coarse-to-fine ortho-to-reference matcher (workers/ops/
 // referenceGcps.js runs the features; this decides where to look). Every
@@ -339,16 +340,7 @@ export function matchConfidence({ ratio, inliers, residual, observations }) {
 export function gpsSearchOutline(lonLats, { minPadMetres = 300, perEdge = 8 } = {}) {
   const pts = lonLats.filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]))
   if (pts.length < 2) return null
-  let lon0 = Infinity,
-    lat0 = Infinity,
-    lon1 = -Infinity,
-    lat1 = -Infinity
-  for (const [lon, lat] of pts) {
-    lon0 = Math.min(lon0, lon)
-    lat0 = Math.min(lat0, lat)
-    lon1 = Math.max(lon1, lon)
-    lat1 = Math.max(lat1, lat)
-  }
+  const [lon0, lat0, lon1, lat1] = lonLatBox(pts)
   const midLat = (((lat0 + lat1) / 2) * Math.PI) / 180
   const padLat = Math.max(0.5 * (lat1 - lat0), minPadMetres / METRES_PER_DEGREE)
   const padLon = Math.max(0.5 * (lon1 - lon0), minPadMetres / (METRES_PER_DEGREE * Math.max(0.01, Math.cos(midLat))))

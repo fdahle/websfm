@@ -5,6 +5,9 @@ Notable changes to WebSfM. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Projects over the 180° meridian work throughout.** For a block in Fiji, the Aleutians or Chukotka, the search areas, reference rasters, footprints and exports that took the area for a band around the whole globe now take it as it is. The Copernicus DEM and Sentinel-2 images are fetched from both sides of the meridian, a search area can be drawn or typed over it, a reference raster in degrees or Web Mercator is read and drawn on both sides, footprints and volumes on the background terrain use the terrain at its full detail, web map tiles hold only the tiles of the orthophoto, and a STAC Item's footprint is cut at the meridian, or closed around a pole, as GeoJSON asks.
+
 ## [1.2.1] — 2026-12-27
 
 ### Changed

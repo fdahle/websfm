@@ -2,6 +2,7 @@ import { cameraCenter } from '../sfm/geometry.js'
 import { fitSimilarity, applySimilarity } from '../products/georef.js'
 import { WGS84_A, WGS84_E2 } from '../constants.js'
 import { quantileRank } from '../stats.js'
+import { joinLongitudes } from '../longitude.js'
 
 // ── Camera centres vs independent GNSS positions (pure) ──────────────────────
 // When the images carry positions the reconstruction never saw (EXIF GNSS, with no
@@ -70,13 +71,13 @@ export function cameraPositionCheck(cameras, positions, { leverArm = null } = {}
     return p && Number.isFinite(p.lat) && Number.isFinite(p.lon) && Number.isFinite(p.alt)
   })
   if (ids.length < 3) return null
+  // Next to each other over the 180° meridian too, where a plain mean is a world away.
+  const lon0 = joinLongitudes(ids.map((u) => positions.get(u).lon)).reduce((s, lon) => s + lon, 0)
   let lat0 = 0,
-    lon0 = 0,
     h0 = 0
   for (const u of ids) {
     const p = positions.get(u)
     lat0 += p.lat
-    lon0 += p.lon
     h0 += p.alt
   }
   const origin = { lat: lat0 / ids.length, lon: lon0 / ids.length, h: h0 / ids.length }

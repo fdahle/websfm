@@ -66,15 +66,30 @@ export function bboxFacts(bbox) {
   return { width, height, lat: Math.abs(lat), ns: lat < 0 ? 's' : 'n', lon: Math.abs(lon), ew: lon < 0 ? 'w' : 'e' }
 }
 
-// A box on the one world a search takes, [west, south, east, north] within ±180° and
-// ±90°: a box drawn on a repeated copy of the map moves back by whole turns (its centre
-// within ±180°), and one that crosses the antimeridian is cut there, since a west above
-// its east would mean the rest of the globe.
+// A box moved to the one world, [west, south, east, north] with its centre within ±180°
+// and its latitudes within ±90°: a box drawn on a repeated copy of the map moves back by
+// whole turns. One over the 180° meridian keeps its size, west or east past ±180
+// (core/longitude.js lonLatBox).
 export function normalizeBox([w, s, e, n]) {
-  const turns = Math.round((w + e) / 2 / 360)
-  const shift = -360 * turns
-  return [Math.max(-180, w + shift), Math.max(-90, s), Math.min(180, e + shift), Math.min(90, n)]
+  const lat = [Math.max(-90, s), Math.min(90, n)]
+  if (e - w >= 360) return [-180, lat[0], 180, lat[1]]
+  const shift = -360 * Math.floor(((w + e) / 2 + 180) / 360)
+  return [w + shift, lat[0], e + shift, lat[1]]
 }
+
+// A box typed as west, south, east, north within ±180°; a west above the east reaches over
+// the 180° meridian ("179.9 -17 -179.9 -16", as GeoJSON writes it). → the box as
+// normalizeBox gives it, or null when it is none. Over the meridian at most half the
+// globe: more is a west and an east swapped by mistake.
+export function boxFromDegrees([w, s, e, n]) {
+  if (![w, s, e, n].every(Number.isFinite)) return null
+  if (!(s < n) || s < -90 || n > 90 || Math.abs(w) > 180 || Math.abs(e) > 180 || w === e) return null
+  if (w < e) return [w, s, e, n]
+  return e + 360 - w <= 180 ? normalizeBox([w, s, e + 360, n]) : null
+}
+
+// The reverse: a box as those four numbers within ±180°.
+export const boxToDegrees = ([w, s, e, n]) => [w < -180 ? w + 360 : w, s, e > 180 ? e - 360 : e, n]
 
 // A box `km` a side around [lon, lat]: [west, south, east, north].
 export function boxAround([lon, lat], km) {
