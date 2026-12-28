@@ -50,6 +50,11 @@ Drop-in for the WASM `match_descriptors`, selected by the same "Use GPU" setting
   per-column top-2. The ratio test and mutual filter run in JS —
   `core/features/nnSelect.js` `selectMatches` — so the decision rule exists once
   and is unit-tested against the crate. Readback is 16 B per keypoint.
+- **Two element types, one kernel.** `match.wgsl` is compiled with a short prelude from
+  `matchGpu.js`: floats, or stored uint8 RootSIFT compared as packed bytes
+  (`dot4U8Packed`, where `wgslLanguageFeatures` has it), 2–2.5× the pairs a second in
+  Chrome on a Turing card and 1.5× in Firefox. The integer sums are exact in f32, so both
+  give the same bits. A pair of one byte and one float side widens the bytes on the GPU.
 - **Tie rule:** every reduction uses (s, index) lexicographic order with a
   multiset second (`merge` in the shader, `mergeTop2` in JS). That reproduces the
   crate's ascending strict-`<` scan in any reduction order; on integer

@@ -5,19 +5,28 @@ const rnd = () => {
   s = (s * 1664525 + 1013904223) >>> 0
   return s / 2 ** 32
 }
-const desc = (n, dim) => {
+const desc = (n, dim, kind) => {
+  if (kind === 'u8') return Uint8Array.from({ length: n * dim }, () => Math.floor(rnd() * rnd() * 256))
   const d = new Float32Array(n * dim)
   for (let i = 0; i < d.length; i++) d[i] = rnd()
   return d
 }
-async function run({ images = 24, full = 10000, gate = 800, gateCalls = 400, fullCalls = 120, concurrency = 8 }) {
+async function run({
+  images = 24,
+  full = 10000,
+  gate = 800,
+  gateCalls = 400,
+  fullCalls = 120,
+  concurrency = 8,
+  kind = 'u8',
+}) {
   const st = await ensureDevice()
   const info = st?.info ?? {}
   const dim = 128
   const b = await beginGpuMatchRun({ runId: 'speed', cacheBudgetBytes: 1024 * 2 ** 20 })
   if (!b.ok) return { error: b.reason }
-  const F = Array.from({ length: images }, () => desc(full, dim))
-  const G = Array.from({ length: images }, () => desc(gate, dim))
+  const F = Array.from({ length: images }, () => desc(full, dim, kind))
+  const G = Array.from({ length: images }, () => desc(gate, dim, kind))
   // Warm the cache: every image uploaded once (the app uploads once per run too).
   for (let i = 0; i < images; i++) {
     await matchDescriptorsGpu({
@@ -72,6 +81,7 @@ async function run({ images = 24, full = 10000, gate = 800, gateCalls = 400, ful
   endGpuMatchRun({ runId: 'speed' })
   return {
     adapter: `${info.vendor ?? '?'} ${info.architecture ?? ''}`,
+    kind,
     calls: jobs.length,
     concurrency,
     wallS: +(wall / 1000).toFixed(2),

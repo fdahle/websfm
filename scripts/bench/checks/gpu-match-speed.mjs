@@ -5,7 +5,8 @@
 // bench's GPU flags (README ▸ Linux); Firefox reaches the GPU headless.
 //
 //   node scripts/bench/checks/gpu-match-speed.mjs [--firefox] ['{"concurrency":32}' …]
-//   options: images, full, gate (keypoints), gateCalls, fullCalls, concurrency
+//   options: images, full, gate (keypoints), gateCalls, fullCalls, concurrency,
+//   kind ('u8': stored SIFT, the default, or 'f32')
 import { chromium, firefox } from 'playwright'
 import { spawn } from 'node:child_process'
 import { dirname, join } from 'node:path'

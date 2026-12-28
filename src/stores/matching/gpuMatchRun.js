@@ -76,6 +76,7 @@ export async function createGpuMatchRun({
   log(
     `GPU matching: backend = WebGPU (${init.adapter}) — brute-force nearest neighbours on ${g.tileA}×${g.tileB} tiles ` +
       `(${g.workgroup} threads, ${g.microTile} per thread, k-chunk ${g.kChunk}), ` +
+      `SIFT descriptors compared as ${init.bytesDirect ? 'bytes (integer dot products)' : 'floats'}, ` +
       `≤${(init.macPerDispatch / 1e9).toFixed(1)} GMAC per dispatch; descriptor cache ${Math.round(init.budgetBytes / MiB)} MB ` +
       `(requested ${Math.round(cacheBudgetBytes / MiB)} MB); ratio test and mutual nearest neighbours in JS. ` +
       'Verification stays on WASM.',

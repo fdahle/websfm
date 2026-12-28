@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { GPU_UPLOAD_CHUNK_BYTES } from './upload.js'
 
 // A fake WebGPU device that models the FIFO queue and BAR1 staging reclamation:
@@ -271,6 +271,72 @@ describe('matchGpu BAR1 staging discipline', () => {
     fakeDevice.stepGpu()
     await Promise.all([p1, p2, p3])
     endGpuMatchRun({ runId: 'r-pipe' })
+  })
+
+  // The WGSL itself runs in scripts/bench/checks/gpu-match-check.mjs; these hold which
+  // kernel a pair takes and what it uploads.
+  describe('with packed integer dot products', () => {
+    const dim = 128
+    const n = 100
+    const u8 = () => new Uint8Array(n * dim).fill(3)
+    const f32 = () => new Float32Array(n * dim).fill(3 / 512)
+    const pair = (runId, idA, descA, idB, descB) =>
+      pumpUntilDone(matchDescriptorsGpu({ runId, idA, idB, descA, descB, dim, ratioThreshold: 0.8, crossCheck: true }))
+    let passes
+    const begin = async (runId, features = ['packed_4x8_integer_dot_product']) => {
+      vi.stubGlobal('navigator', { gpu: { wgslLanguageFeatures: new Set(features) } })
+      passes = []
+      fakeDevice.createShaderModule = ({ code }) => ({ bytes: code.includes('dot4U8Packed') })
+      fakeDevice.createComputePipeline = ({ compute }) => ({
+        name: compute.entryPoint + (compute.module.bytes ? ' bytes' : ''),
+        getBindGroupLayout: () => ({}),
+      })
+      const encoder = fakeDevice.createCommandEncoder
+      fakeDevice.createCommandEncoder = () => {
+        const enc = encoder()
+        const begin = enc.beginComputePass
+        enc.beginComputePass = () => ({ ...begin(), setPipeline: (p) => passes.push(p.name) })
+        return enc
+      }
+      return beginGpuMatchRun({ runId, cacheBudgetBytes: 128 * 2 ** 20 })
+    }
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('uploads stored bytes as they are and matches them on the byte kernel', async () => {
+      expect((await begin('r-u8')).bytesDirect).toBe(true)
+      await pair('r-u8', 'a', u8(), 'b', u8())
+      expect(passes).toEqual(['nn2Tile bytes', 'colReduce'])
+      expect(endGpuMatchRun({ runId: 'r-u8' }).uploadBytes).toBe(2 * n * (dim + 4))
+    })
+
+    it('widens the bytes of a mixed pair on the GPU, once per image', async () => {
+      await begin('r-mix')
+      await pair('r-mix', 'a', u8(), 'f', f32())
+      await pair('r-mix', 'f', null, 'a', null)
+      expect(passes).toEqual(['widen', 'nn2Tile', 'colReduce', 'nn2Tile', 'colReduce'])
+      const s = endGpuMatchRun({ runId: 'r-mix' })
+      expect(s.uploads).toBe(2)
+      expect(s.peakBytes).toBe(n * (dim + 4) + n * (dim + 1) * 4 + n * dim * 4)
+    })
+
+    it('matches on floats in a browser without them, or one that refuses the shader', async () => {
+      expect((await begin('r-old', [])).bytesDirect).toBe(false)
+      await pair('r-old', 'a', u8(), 'b', u8())
+      expect(passes).toEqual(['nn2Tile', 'colReduce'])
+      endGpuMatchRun({ runId: 'r-old' })
+
+      fakeDevice = createFakeDevice()
+      const verdicts = [null, { message: 'unknown function' }]
+      fakeDevice.popErrorScope = async () => verdicts.shift() ?? null
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const init = await begin('r-refused')
+      expect(init).toMatchObject({ ok: true, bytesDirect: false })
+      expect(warn).toHaveBeenCalledOnce()
+      warn.mockRestore()
+      await pair('r-refused', 'a', u8(), 'b', u8())
+      expect(passes).toEqual(['nn2Tile', 'colReduce'])
+      endGpuMatchRun({ runId: 'r-refused' })
+    })
   })
 
   it('reports a cache miss without uploading the other side prematurely', async () => {

@@ -25,7 +25,8 @@
 // a Float32Array is an older project's, stamped as above. Matching widens the bytes
 // (`descriptorsAsFloat`, ÷ 512, exact in a float): every dot product of two widened
 // rows is then a multiple of 2⁻¹⁸ below 2⁶, so it is exact in Float32 whatever the
-// summation order, and the WebGPU and WASM matchers agree bit for bit.
+// summation order, and the WebGPU and WASM matchers agree bit for bit. (The WebGPU matcher
+// skips the widening where it can and sums the bytes' products as integers: same numbers.)
 
 /** Normalisation stamps for SIFT descriptors. */
 export const SIFT_DESC_NORM = Object.freeze({ L2: 'l2', ROOT: 'root' })
