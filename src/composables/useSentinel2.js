@@ -4,16 +4,18 @@ import { fetchSentinel2Window } from '../workers/computeClient.js'
 import { ensureProjection, transform } from '../core/crs.js'
 import {
   S2_SEARCH_URL,
+  S2_COLLECTION_1,
   s2SearchBody,
   s2Scenes,
   rankScenes,
   sceneWindow,
   windowOnTile,
-  lonLatBbox,
+  joinAnswers,
   s2RasterName,
   s2Attribution,
 } from '../core/sentinel2.js'
 import { bboxCentre, bboxSizeKm } from '../core/areaBox.js'
+import { lonLatBox, splitBox } from '../core/longitude.js'
 import { SENTINEL2_DEFAULTS } from '../core/defaults.user.js'
 import { SENTINEL2_TUNING } from '../core/tuning.js'
 import { formatLatLon } from '../core/crsSuggest.js'
@@ -28,11 +30,15 @@ export async function sentinel2Area(searchSetId = null) {
   const area = await searchAreaPoints(searchSetId)
   if (!area?.points.length) return null
   const points = area.crs === 'EPSG:4326' ? area.points : area.points.map((p) => transform(p, area.crs, 'EPSG:4326'))
-  const bbox = lonLatBbox(points)
+  const bbox = lonLatBox(points)
   return bbox ? { points, bbox, source: area.source, kind: area.kind, name: area.name } : null
 }
 
-async function askCatalogue(body) {
+// The scenes over `bbox`: asked once, or once each side of the 180° meridian.
+async function askCatalogue({ bbox, ...query }) {
+  return joinAnswers(await Promise.all(splitBox(bbox).map((part) => askOnce(s2SearchBody({ ...query, bbox: part })))))
+}
+async function askOnce(body) {
   const res = await fetch(S2_SEARCH_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -52,12 +58,17 @@ export async function searchSentinel2(
   { onLog } = {},
 ) {
   const { bbox } = area
-  const found = await askCatalogue(s2SearchBody({ bbox, maxCloud, from, to, limit: SENTINEL2_TUNING.searchLimit }))
-  const scenes = rankScenes(s2Scenes(found, bbox))
+  const query = { bbox, maxCloud, from, to, limit: SENTINEL2_TUNING.searchLimit }
+  let found = await askCatalogue(query)
+  let scenes = rankScenes(s2Scenes(found, bbox))
+  if (!scenes.length && found.features.length) {
+    found = await askCatalogue({ ...query, collection: S2_COLLECTION_1 })
+    scenes = rankScenes(s2Scenes(found, bbox))
+  }
   let anyScene = true
   if (!scenes.length) {
     const filtered = maxCloud < 100 || !!from || !!to
-    const any = filtered ? await askCatalogue(s2SearchBody({ bbox, maxCloud: null, limit: 1 })) : found
+    const any = filtered ? await askCatalogue({ bbox, maxCloud: null, limit: 1 }) : found
     anyScene = (any?.features?.length ?? 0) > 0
   }
   // Where it looked, so a log shows an area in the wrong place (a search with none found).

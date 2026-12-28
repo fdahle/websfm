@@ -5,7 +5,7 @@ import {
   rankScenes,
   sceneWindow,
   stretchBands,
-  lonLatBbox,
+  joinAnswers,
   bboxCoverage,
   s2RasterName,
   s2Attribution,
@@ -92,6 +92,14 @@ describe('s2Scenes and rankScenes', () => {
     expect(s2Scenes(fc, null)).toHaveLength(1)
   })
 
+  it('leaves out a scene whose bands a browser cannot read', () => {
+    const jp2 = item('jp2', { 'eo:cloud_cover': 0 })
+    jp2.assets = Object.fromEntries(
+      Object.entries(jp2.assets).map(([k, a]) => [k, { ...a, href: `s3://sentinel-s2-l2a/${k}.jp2` }]),
+    )
+    expect(s2Scenes({ features: [jp2, item('cog', {})] }, null).map((s) => s.id)).toEqual(['cog'])
+  })
+
   it('puts a scene covering the whole area first, then the least cloud, then the newest', () => {
     const bbox = [-62.6, -64.9, -62.4, -64.8]
     const fc = {
@@ -118,13 +126,25 @@ describe('s2Scenes and rankScenes', () => {
   it('names the raster and attributes Copernicus', () => {
     expect(s2RasterName({ date: '2025-03-23', tile: '20DNP' })).toBe('Sentinel-2 2025-03-23 20DNP.tif')
     expect(s2Attribution(2025)).toBe('Contains modified Copernicus Sentinel data 2025')
-    expect(
-      lonLatBbox([
-        [1, 2],
-        [3, -1],
-        [NaN, 0],
-      ]),
-    ).toEqual([1, -1, 3, 2])
+  })
+
+  it('measures the coverage of an area over the 180° meridian, from footprints cut there', () => {
+    // As the catalogue writes them: a tile of zone 60 west of it, one of zone 1 cut in two.
+    const zone60 = square(178.9, -17.2, 179.9, -16.2)
+    const zone1 = {
+      type: 'MultiPolygon',
+      coordinates: [square(179.2, -17.2, 180, -16.2).coordinates, square(-180, -17.2, -179.7, -16.2).coordinates],
+    }
+    expect(bboxCoverage(zone1, [179.9, -16.9, 180.1, -16.7])).toBe(1)
+    expect(bboxCoverage(zone1, [-180.1, -16.9, -179.9, -16.7])).toBe(1)
+    expect(bboxCoverage(zone60, [179.9, -16.9, 180.1, -16.7])).toBe(0)
+    expect(bboxCoverage(zone1, [179.4, -16.9, 180.6, -16.7])).toBeCloseTo(7 / 9, 5)
+  })
+
+  it('joins the answers of a search asked in two, each scene once', () => {
+    const f = (id) => ({ id })
+    const joined = joinAnswers([{ features: [f('a'), f('b')] }, { features: [f('b'), f('c')] }, {}])
+    expect(joined.features.map((x) => x.id)).toEqual(['a', 'b', 'c'])
   })
 })
 

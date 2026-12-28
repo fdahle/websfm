@@ -6,20 +6,26 @@
 // Pure: plain data in, plain data out.
 
 import { bboxSizeKm } from './areaBox.js'
+import { wrapLongitude } from './longitude.js'
 
 export const S2_SEARCH_URL = 'https://earth-search.aws.element84.com/v1/search'
 export const S2_COLLECTION = 'sentinel-2-l2a'
+// The same scenes reprocessed as Collection 1: asked where the first has none that a
+// browser can read (some of its scenes, and all of some tiles beside the 180° meridian,
+// name only the JPEG 2000 originals in a bucket that needs an AWS account).
+export const S2_COLLECTION_1 = 'sentinel-2-c1-l2a'
 // The 10 m visible bands, in RGB order (Earth Search asset keys).
 export const S2_RGB_ASSETS = ['red', 'green', 'blue']
 
 export const s2Attribution = (year) => `Contains modified Copernicus Sentinel data ${year}`
 
-// The catalogue query: scenes over `bbox` [west, south, east, north] (degrees) with
+// The catalogue query: scenes over `bbox` [west, south, east, north] (degrees within
+// ±180: a search over the 180° meridian is asked in two, core/longitude.js splitBox) with
 // less than `maxCloud` % cloud (null: any), optionally between two ISO dates, least
 // cloudy first.
-export function s2SearchBody({ bbox, from = '', to = '', maxCloud = 20, limit = 50 }) {
+export function s2SearchBody({ bbox, from = '', to = '', maxCloud = 20, limit = 50, collection = S2_COLLECTION }) {
   const body = {
-    collections: [S2_COLLECTION],
+    collections: [collection],
     bbox,
     limit,
     sortby: [{ field: 'properties.eo:cloud_cover', direction: 'asc' }],
@@ -29,20 +35,11 @@ export function s2SearchBody({ bbox, from = '', to = '', maxCloud = 20, limit = 
   return body
 }
 
-// The lon/lat box of some lon/lat points: [west, south, east, north].
-export function lonLatBbox(points) {
-  let w = Infinity,
-    s = Infinity,
-    e = -Infinity,
-    n = -Infinity
-  for (const [lon, lat] of points) {
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue
-    w = Math.min(w, lon)
-    e = Math.max(e, lon)
-    s = Math.min(s, lat)
-    n = Math.max(n, lat)
-  }
-  return Number.isFinite(w) ? [w, s, e, n] : null
+// The answers of one search asked in parts (splitBox) as one: each scene once.
+export function joinAnswers(answers) {
+  const byId = new Map()
+  for (const a of answers) for (const f of a?.features ?? []) if (!byId.has(f.id)) byId.set(f.id, f)
+  return { features: [...byId.values()] }
 }
 
 // How wide, in km, the window a fetch reads over a lon/lat box would be: its larger
@@ -73,26 +70,31 @@ function inGeometry(geometry, x, y) {
   return polys.some((rings) => inRing(rings[0], x, y) && !rings.slice(1).some((hole) => inRing(hole, x, y)))
 }
 
-// The share of a lon/lat box inside a scene's footprint, on a 9 × 9 grid of points.
+// The share of a lon/lat box inside a scene's footprint, on a 9 × 9 grid of points. A box
+// over the 180° meridian has points past ±180, which the footprint holds a turn away.
 export function bboxCoverage(geometry, [w, s, e, n], N = 9) {
   let hit = 0
   for (let i = 0; i < N; i++)
-    for (let j = 0; j < N; j++)
-      if (inGeometry(geometry, w + ((e - w) * (i + 0.5)) / N, s + ((n - s) * (j + 0.5)) / N)) hit++
+    for (let j = 0; j < N; j++) {
+      const lon = wrapLongitude(w + ((e - w) * (i + 0.5)) / N)
+      if (inGeometry(geometry, lon, s + ((n - s) * (j + 0.5)) / N)) hit++
+    }
   return hit / (N * N)
 }
+
+const overHttp = (href) => /^https?:/.test(href ?? '')
 
 // The catalogue's answer as scenes: { id, date, tile, cloud, snow, nodata, coverage
 // (share of `bbox`), epsg, transform, shape, hrefs: { red, green, blue }, thumbnail }.
 // `thumbnail` is the catalogue's small JPEG of the whole tile (343 px, about 45 KB,
-// served with CORS), or null. Scenes without the three 10 m bands or a projection are
-// left out.
+// served with CORS), or null. Scenes without a projection or the three 10 m bands over
+// HTTP are left out.
 export function s2Scenes(featureCollection, bbox) {
   const out = []
   for (const f of featureCollection?.features ?? []) {
     const p = f.properties ?? {},
       a = f.assets ?? {}
-    if (!S2_RGB_ASSETS.every((k) => a[k]?.href)) continue
+    if (!S2_RGB_ASSETS.every((k) => overHttp(a[k]?.href))) continue
     const red = a.red
     const epsg = p['proj:epsg'] ?? red['proj:epsg'] ?? Number(String(p['proj:code'] ?? '').split(':')[1])
     if (!Number.isFinite(epsg) || !red['proj:transform'] || !red['proj:shape']) continue
@@ -108,7 +110,7 @@ export function s2Scenes(featureCollection, bbox) {
       transform: red['proj:transform'],
       shape: red['proj:shape'],
       hrefs: Object.fromEntries(S2_RGB_ASSETS.map((k) => [k, a[k].href])),
-      thumbnail: a.thumbnail?.href ?? null,
+      thumbnail: overHttp(a.thumbnail?.href) ? a.thumbnail.href : null,
     })
   }
   return out
