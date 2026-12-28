@@ -410,3 +410,39 @@ describe('an imported line layer', () => {
     ])
   })
 })
+
+describe('a polygon cut at the 180° meridian', () => {
+  // A MultiPolygon, one part with a hole, beside a plain one.
+  const hole = [...square(181 - 360, 1, 0.5)].reverse()
+  const parts = [[square(179, 0, 1)], [square(-180, 0, 2), hole]]
+  const layer = {
+    type: 'FeatureCollection',
+    features: [
+      { type: 'Feature', properties: { name: 'a' }, geometry: { type: 'MultiPolygon', coordinates: parts } },
+      { type: 'Feature', properties: { name: 'b' }, geometry: { type: 'Polygon', coordinates: [square(170, 0, 1)] } },
+    ],
+  }
+  const shape = (f) =>
+    (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).map((rings) =>
+      rings.map((r) => new Set(r.map(String))),
+    )
+
+  it('keeps its parts and holes in a Shapefile, as one record', () => {
+    const files = vectorsToShapefiles(layer, { base: 'p' })
+    const data = (ext) => files.find((f) => f.name === `p.${ext}`).data
+    const { features } = readShapefile({ shp: data('shp'), dbf: data('dbf'), cpg: 'UTF-8' })
+    expect(features.map((f) => f.properties.name)).toEqual(['a', 'b'])
+    expect(features.map(shape)).toEqual(layer.features.map(shape))
+  })
+
+  it('keeps them in a GeoPackage, whose column then holds only MultiPolygons', async () => {
+    const sqlite3 = await sqlite3InitModule({ print: () => {}, printErr: () => {} })
+    const [read] = readGeoPackage(sqlite3, writeGeoPackage(sqlite3, layer, { table: 'p' }))
+    expect(read.features.map((f) => f.geometry.type)).toEqual(['MultiPolygon', 'MultiPolygon'])
+    expect(read.features.map(shape)).toEqual(layer.features.map(shape))
+  })
+
+  it('draws every ring in a DXF', () => {
+    expect(vectorsToDxf(layer).match(/^POLYLINE$/gm)).toHaveLength(4)
+  })
+})

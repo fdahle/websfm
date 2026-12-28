@@ -17,12 +17,15 @@ export function lineParts(f) {
   return parts.filter((p) => p?.length > 1)
 }
 
-/** The FeatureCollection's polygons and lines (LineString or MultiLineString). */
+/** A polygon feature's polygons, each its rings (a Polygon has one, a MultiPolygon several). */
+const polygonParts = (f) => (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates)
+
+/** The FeatureCollection's polygons (Polygon or MultiPolygon) and lines (LineString or MultiLineString). */
 export function splitFeatures(fc) {
   const polygons = [],
     lines = []
   for (const f of fc?.features ?? []) {
-    if (f.geometry?.type === 'Polygon' && f.geometry.coordinates.length) polygons.push(f)
+    if (['Polygon', 'MultiPolygon'].includes(f.geometry?.type) && f.geometry.coordinates.length) polygons.push(f)
     else if (lineParts(f).length) lines.push(f)
   }
   return { polygons, lines }
@@ -39,7 +42,7 @@ export function vectorsToDxf(fc, { layer: name = 'VECTORS' } = {}) {
   const { polygons, lines } = splitFeatures(fc)
   const polylines = []
   for (const f of polygons)
-    for (const ring of f.geometry.coordinates) {
+    for (const ring of polygonParts(f).flat()) {
       const open = sameXY(ring[0], ring.at(-1)) ? ring.slice(0, -1) : ring
       polylines.push({ layer, points: open, closed: true })
     }
@@ -210,11 +213,13 @@ export function vectorsToShapefiles(fc, { base = 'vectors', prj = null } = {}) {
   }
   if (polygons.length || !lines.length) {
     const rings = (f) =>
-      f.geometry.coordinates.map((ring, i) => {
-        const r = closed(ring.map((c) => [c[0], c[1]]))
-        const ccw = signedArea2(r) > 0
-        return (i === 0) === ccw ? r.reverse() : r // outer clockwise, holes counter-clockwise
-      })
+      polygonParts(f).flatMap((part) =>
+        part.map((ring, i) => {
+          const r = closed(ring.map((c) => [c[0], c[1]]))
+          const ccw = signedArea2(r) > 0
+          return (i === 0) === ccw ? r.reverse() : r // outer clockwise, holes counter-clockwise
+        }),
+      )
     add(
       base,
       shpFiles(polygons, SHP_POLYGON, rings),
@@ -248,20 +253,19 @@ const WGS84_WKT =
   'AUTHORITY["EPSG","9122"]],AXIS["Latitude",NORTH],AXIS["Longitude",EAST],AUTHORITY["EPSG","4326"]]'
 
 // A GeoPackage geometry: the 'GP' header with its SRS and envelope [minx, maxx, miny,
-// maxy], then little-endian WKB (2 LineString, 3 Polygon, 5 MultiLineString: a count,
-// then each part as a LineString with its own byte order and type).
+// maxy], then little-endian WKB (2 LineString, 3 Polygon; 5 MultiLineString and 6
+// MultiPolygon: a count, then each part with its own byte order and type).
+const WKB_TYPE = { LineString: 2, Polygon: 3, MultiLineString: 5, MultiPolygon: 6 }
 export function gpkgGeometry(geometry, srsId) {
-  const multi = geometry.type === 'MultiLineString'
-  // A WKB ring is closed: its last point repeats its first.
-  const parts =
-    geometry.type === 'Polygon'
-      ? geometry.coordinates.map(closed)
-      : multi
-        ? geometry.coordinates
-        : [geometry.coordinates]
-  const n = parts.reduce((a, p) => a + p.length, 0)
-  const wkb =
-    geometry.type === 'Polygon' ? 9 + parts.length * 4 + n * 16 : multi ? 9 + parts.length * 9 + n * 16 : 9 + n * 16
+  const { type, coordinates } = geometry
+  const multi = type.startsWith('Multi')
+  const polygon = type.endsWith('Polygon')
+  // Per part its point lists; a WKB ring is closed: its last point repeats its first.
+  const parts = (multi ? coordinates : [coordinates]).map((c) => (polygon ? c.map(closed) : [c]))
+  const lists = parts.flat()
+  const n = lists.reduce((a, p) => a + p.length, 0)
+  // Each part: byte order and type, a polygon's ring count, a point count per list.
+  const wkb = (multi ? 9 : 0) + parts.length * (polygon ? 9 : 5) + lists.length * 4 + n * 16
   const out = new Uint8Array(40 + wkb)
   const dv = new DataView(out.buffer)
   out[0] = 0x47 // G
@@ -273,7 +277,7 @@ export function gpkgGeometry(geometry, srsId) {
     minY = Infinity,
     maxX = -Infinity,
     maxY = -Infinity
-  for (const p of parts)
+  for (const p of lists)
     for (const [x, y] of p) {
       if (x < minX) minX = x
       if (x > maxX) maxX = x
@@ -282,25 +286,28 @@ export function gpkgGeometry(geometry, srsId) {
     }
   ;[minX, maxX, minY, maxY].forEach((v, i) => dv.setFloat64(8 + 8 * i, v, true))
   let o = 40
-  out[o] = 1 // little-endian WKB
-  dv.setUint32(o + 1, geometry.type === 'Polygon' ? 3 : multi ? 5 : 2, true)
-  o += 5
-  if (geometry.type === 'Polygon' || multi) {
-    dv.setUint32(o, parts.length, true)
+  const uint = (v) => {
+    dv.setUint32(o, v, true)
     o += 4
   }
-  for (const p of parts) {
-    if (multi) {
-      out[o] = 1
-      dv.setUint32(o + 1, 2, true)
-      o += 5
-    }
-    dv.setUint32(o, p.length, true)
-    o += 4
-    for (const [x, y] of p) {
-      dv.setFloat64(o, x, true)
-      dv.setFloat64(o + 8, y, true)
-      o += 16
+  const head = (code) => {
+    out[o++] = 1 // little-endian WKB
+    uint(code)
+  }
+  if (multi) {
+    head(WKB_TYPE[type])
+    uint(parts.length)
+  }
+  for (const part of parts) {
+    head(polygon ? WKB_TYPE.Polygon : WKB_TYPE.LineString)
+    if (polygon) uint(part.length)
+    for (const p of part) {
+      uint(p.length)
+      for (const [x, y] of p) {
+        dv.setFloat64(o, x, true)
+        dv.setFloat64(o + 8, y, true)
+        o += 16
+      }
     }
   }
   return { bytes: out, box: [minX, minY, maxX, maxY] }
@@ -404,8 +411,18 @@ export function writeGeoPackage(sqlite3, fc, { table = 'vectors', srs = null, de
         bind: [name, 'geom', type, srsId],
       })
     }
+    // A column holds one geometry type: all MultiPolygon once any polygon has parts.
+    const parted = polygons.some((f) => f.geometry.type === 'MultiPolygon')
     if (polygons.length || !lines.length)
-      layer(table, 'POLYGON', polygons, [['name', 'TEXT']], (f) => [f.properties?.name ?? null])
+      layer(
+        table,
+        parted ? 'MULTIPOLYGON' : 'POLYGON',
+        parted
+          ? polygons.map((f) => ({ ...f, geometry: { type: 'MultiPolygon', coordinates: polygonParts(f) } }))
+          : polygons,
+        [['name', 'TEXT']],
+        (f) => [f.properties?.name ?? null],
+      )
     // Imported lines carry a name; contours have none, and get no name column.
     const named = lines.some((f) => f.properties?.name != null)
     if (lines.length)

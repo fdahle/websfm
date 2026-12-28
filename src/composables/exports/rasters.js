@@ -1,3 +1,4 @@
+import { cutFeatures } from '../../core/io/antimeridian.js'
 import { crsWkt } from '../../core/crsRegistry.js'
 import {
   demToCog,
@@ -474,7 +475,13 @@ export function createRasterExports({ addLineSet, crsInfo, dem, images, log, ort
       log(`Seamlines: no definition found for ${info.crs}, so the file names no CRS`, 'warn', 'Export')
     const srs = wkt ? { id: info.code, organization: 'EPSG', orgId: info.code, name: info.crs, wkt } : null
     const name = exportFileName(fileName, defaultExportName('ortho', { format: 'seamlines', base: projectBase() }))
-    const { blob } = await exportGeoPackage({ fc, table: 'seamlines', srs, description: `${o.name}: source photos` })
+    const cut = info.code ? cutFeatures(fc, xTurn(info.crs)) : fc
+    const { blob } = await exportGeoPackage({
+      fc: cut,
+      table: 'seamlines',
+      srs,
+      description: `${o.name}: source photos`,
+    })
     downloadBlob(`${name}.gpkg`, blob)
     const photos = new Set(fc.features.map((f) => f.properties.photo)).size
     log(

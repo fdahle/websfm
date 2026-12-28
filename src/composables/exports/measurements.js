@@ -17,7 +17,8 @@ import {
   rasterRecordCrs,
 } from '../../core/products/measurementExport.js'
 import { cloudUnits } from '../../core/products/cloudUnits.js'
-import { ensureProjection, transform } from '../../core/crs.js'
+import { ensureProjection, transform, xTurn } from '../../core/crs.js'
+import { cutFeatures } from '../../core/io/antimeridian.js'
 import { downloadBlob } from '../../utils/download.js'
 import { pluralize } from '../../core/textFormat.js'
 import { defaultExportName, exportFileName } from '../../core/exportNames.js'
@@ -141,7 +142,8 @@ export function createMeasurementExports({ currentCrs, effectiveFrameSpec, expor
       await ensureProjection(code)
     }
     const reproject = (coords, from, to) => coords.map((c) => transform(c, from, to))
-    const fc = measurementsGeoJson(rows, { mode, targetCrs, reproject })
+    const outCrs = mode === 'wgs84' ? 'EPSG:4326' : targetCrs
+    const fc = cutFeatures(measurementsGeoJson(rows, { mode, targetCrs, reproject }), outCrs ? xTurn(outCrs) : null)
     downloadBlob(`${base}.geojson`, JSON.stringify(fc), 'application/geo+json')
     const unplaced = fc.features.filter((f) => !f.geometry).length
     log(

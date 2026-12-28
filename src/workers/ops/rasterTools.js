@@ -1,6 +1,8 @@
 // Tools ▸ Products ops on a built DEM or ortho: contours, terrain, clip, window reads
 // and ASCII grids. Product helpers shared with the DEM and ortho ops are in products.js.
 
+import { cutFeatures } from '../../core/io/antimeridian.js'
+import { xTurn } from '../../core/crs.js'
 import { traceContours, contoursToGeoJSON, contoursToDxf } from '../../core/products/contours.js'
 import { terrainProducts } from '../../core/products/terrain.js'
 import { clipDem, clipOrtho, polygonPixelWindow, windowGeometry } from '../../core/products/rasterClip.js'
@@ -50,7 +52,12 @@ export function makeRasterToolOps() {
     if (tool === 'contours') {
       const result = traceContours(input.grid, settings, log)
       const fc = contoursToGeoJSON(result, { crs: input.crs || undefined })
-      const text = input.format === 'dxf' ? contoursToDxf(result) : input.format === 'none' ? null : JSON.stringify(fc)
+      const text =
+        input.format === 'dxf'
+          ? contoursToDxf(result)
+          : input.format === 'none'
+            ? null
+            : JSON.stringify(cutFeatures(fc, input.crs ? xTurn(input.crs) : null))
       // The lines for the map layer: the GeoJSON's coordinates, closed rings closed.
       const paths = fc.features.map((f) => ({
         path: f.geometry.coordinates,

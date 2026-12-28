@@ -20,12 +20,13 @@ import { useGcpsStore } from '../stores/useGcpsStore.js'
 import { useScaleBarsStore } from '../stores/useScaleBarsStore.js'
 import { storeToRefs } from 'pinia'
 import { polygonSetToGeoJson } from '../core/io/geojson.js'
+import { cutFeatures } from '../core/io/antimeridian.js'
 import { vectorSetToKml } from '../core/io/kml.js'
 import { vectorsToDxf, vectorsToShapefiles, gpkgTableName, splitFeatures } from '../core/io/vectorFormats.js'
 import { exportGeoPackage } from '../workers/computeClient.js'
 import { crsWkt } from '../core/crsRegistry.js'
 import { zipParts } from '../utils/zip.js'
-import { ensureProjection, transform, metresPerCrsUnit, linearCrsUnit, isGeographic } from '../core/crs.js'
+import { ensureProjection, transform, metresPerCrsUnit, linearCrsUnit, isGeographic, xTurn } from '../core/crs.js'
 import { similarityForExport } from '../core/products/exportFrame.js'
 import { pluralize } from '../core/textFormat.js'
 import { fileSafe, exportFileName } from '../core/exportNames.js'
@@ -298,7 +299,8 @@ export function useExports({
     if (format === 'kml') {
       downloadBlob(`${name}.kml`, vectorSetToKml(set, { toLonLat }), 'application/vnd.google-earth.kml+xml')
     } else {
-      const fc = polygonSetToGeoJson(set, { crs, reproject: toLonLat })
+      // Over the 180° meridian, cut there (in WGS 84, or a project CRS whose x ends there).
+      const fc = cutFeatures(polygonSetToGeoJson(set, { crs, reproject: toLonLat }), outCrs ? xTurn(outCrs) : null)
       if (format === 'dxf') downloadBlob(`${name}.dxf`, vectorsToDxf(fc, { layer: set.name }), 'application/dxf')
       else if (format === 'shp') {
         const files = vectorsToShapefiles(fc, { base: name, prj: wkt })
