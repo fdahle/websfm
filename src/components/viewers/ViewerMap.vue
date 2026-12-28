@@ -6,16 +6,17 @@ import OlMap from 'ol/Map'
 import View from 'ol/View'
 import VectorLayer from 'ol/layer/Vector'
 import VectorSource from 'ol/source/Vector'
-import Polygon from 'ol/geom/Polygon'
-import MultiLineString from 'ol/geom/MultiLineString'
 import { get as getOlProjection, addProjection } from 'ol/proj'
 import Projection from 'ol/proj/Projection'
 import { Attribution } from 'ol/control'
 import Translate from 'ol/interaction/Translate'
 import DoubleClickZoom from 'ol/interaction/DoubleClickZoom'
 import { createEmpty, extend, isEmpty as extentIsEmpty } from 'ol/extent'
-import '../../utils/olProjections.js'
-import { ensureProjection, transform, crsInfo } from '../../core/crs.js'
+import { meridianProjection } from '../../utils/olProjections.js'
+import { ensureProjection, transform, crsInfo, xTurn } from '../../core/crs.js'
+import { nextTo, overMeridian } from '../../core/longitude.js'
+import { rasterBounds } from '../../core/io/rasterSample.js'
+import { besideRaster } from '../../stores/external/rasterSampling.js'
 import { createGeneration } from '../../utils/generation.js'
 import { productDescriptor } from '../../core/io/rasterSource.js'
 import { chooseBasemap } from '../../core/basemapChoice.js'
@@ -44,6 +45,7 @@ import {
   makeGcpFeature,
   makeFootprintFeature,
   makePoseFeature,
+  placeFeature,
 } from './map/mapFeatures.js'
 import { makeBasemapLayer, makeGibsLayer } from './map/mapBasemaps.js'
 import { watchTileFailures } from '../../utils/tileFailures.js'
@@ -185,6 +187,58 @@ function addBasemap(map, layer) {
 }
 const hover = ref(null) // { text, x, y }
 
+// ── Over the 180° meridian ────────────────────────────────────────────────────
+// In a CRS whose x ends there (degrees, Web Mercator), content on both sides of it would
+// be drawn at the two ends of the map. The map is then built around the meridian, x from 0
+// to a whole turn (utils/olProjections.js meridianProjection): `toMap` places a point of the
+// project CRS on it, `fromMap` gives one read off it back within ±180°.
+const crsDefined = ref(0) // a CRS's kind is known once defined
+const turn = computed(() => {
+  crsDefined.value // eslint-disable-line no-unused-expressions -- see above
+  return isModel.value || !props.crs ? null : xTurn(props.crs)
+})
+const layerXs = new Map() // vector layer id → { rev, xs }: read once per change, not per opacity step
+function xsOfLayer(l) {
+  if (l.images) return []
+  if (!l.vector) {
+    const b = l.crs === props.crs && rasterBounds(l)
+    // One around the whole globe says nothing about where the project is.
+    return b && b[2] - b[0] < turn.value * 0.99 ? [b[0], b[2]] : []
+  }
+  let held = layerXs.get(l.id)
+  if (held?.rev !== l.rev) {
+    held = { rev: l.rev, xs: l.features().flatMap(xRange) }
+    layerXs.set(l.id, held)
+  }
+  return held.xs
+}
+function xRange(fp) {
+  let lo = Infinity,
+    hi = -Infinity
+  for (const path of fp.lines ?? fp.rings ?? [])
+    for (const [x] of path) {
+      if (x < lo) lo = x
+      if (x > hi) hi = x
+    }
+  return lo <= hi ? [lo, hi] : []
+}
+const over = computed(() => {
+  if (!turn.value) return false
+  const gps = gpsImages.value.map((i) => projectLonLat(i.meta.gpsLon, i.meta.gpsLat, props.crs)[0])
+  const points = [...mapGcps.value, ...mapPoses.value].map((p) => p.x)
+  return overMeridian(
+    [...gps, ...points, ...mapFootprints.value.flatMap(xRange), ...props.layers.flatMap(xsOfLayer)],
+    turn.value,
+  )
+})
+let builtOver = false // what the map on screen was built for
+function toMap(p) {
+  return over.value ? [nextTo(p[0], turn.value / 2, turn.value), p[1]] : p
+}
+function fromMap(p) {
+  return over.value ? [nextTo(p[0], 0, turn.value), p[1]] : p
+}
+
 // Every OpenLayers handle of the current build (map, sources, layers, the grid,
 // the GCP drag interaction): replaced by build(), nulled by destroy(), and read
 // as `ctx.<handle>` at call time everywhere else — see map/mapContext.js.
@@ -195,6 +249,7 @@ const stackLayers = useMapLayers(ctx, {
   layers: () => props.layers,
   modelCode: () => props.modelFrame?.code,
   selectedId: () => props.selectedId,
+  place: toMap,
 })
 
 // ── Status bar ────────────────────────────────────────────────────────────────
@@ -228,7 +283,7 @@ const ctxImage = ref(null)
 // The right-click landed on an image footprint (the overlay, not a polygon layer).
 const ctxFootprint = ref(false)
 function onContextMenu(e) {
-  ctxCoord.value = ctx.map ? ctx.map.getEventCoordinate(e) : null
+  ctxCoord.value = ctx.map ? fromMap(ctx.map.getEventCoordinate(e)) : null
   const hit = ctx.map && !measuring.value ? pickFeature(ctx.map.getEventPixel(e)) : null
   ctxImage.value = hit ? linkedImageOf(hit, props.images) : null
   ctxFootprint.value = !!hit?.get('footprint')
@@ -294,17 +349,22 @@ const measureView = computed(() => {
   const from = target.layer?.crs,
     to = props.modelFrame?.code ?? props.crs
   const same = !off && from === to
-  const toMap = (x, y) => (off ? [x + off[0], y + off[1]] : same ? [x, y] : transform([x, y], from, to))
-  const fromMap = (x, y) => (off ? [x - off[0], y - off[1]] : same ? [x, y] : transform([x, y], to, from))
+  // A raster may count its own x past ±180°.
+  const beside = off ? null : besideRaster(target.layer, from)
+  const ontoMap = (x, y) => toMap(off ? [x + off[0], y + off[1]] : same ? [x, y] : transform([x, y], from, to))
+  const offMap = (p) => {
+    const [x, y] = fromMap(p)
+    return off ? [x - off[0], y - off[1]] : beside(same ? [x, y] : transform([x, y], to, from))
+  }
   return {
     toScreen(wx, wy) {
-      const p = ctx.map?.getPixelFromCoordinate(toMap(wx, wy))
+      const p = ctx.map?.getPixelFromCoordinate(ontoMap(wx, wy))
       return p ? { x: p[0], y: p[1] } : { x: NaN, y: NaN }
     },
     fromScreen(sx, sy) {
       const c = ctx.map?.getCoordinateFromPixel([sx, sy])
       if (!c) return null
-      const [x, y] = fromMap(c[0], c[1])
+      const [x, y] = offMap(c)
       return { x, y }
     },
   }
@@ -346,7 +406,7 @@ const mapGcps = computed(() => (isModel.value ? modelMarkerGcps(props.modelMarke
 const mapFootprints = computed(() => (isModel.value ? [] : plottedFootprints(props.footprints)))
 // An overlay feature is marked, so a right-click can tell it from a polygon layer's.
 function footprintFeature(fp) {
-  const f = makeFootprintFeature(fp)
+  const f = placeFeature(makeFootprintFeature(fp), toMap)
   f.set('footprint', true)
   return f
 }
@@ -356,7 +416,9 @@ const mapPoses = computed(() => (isModel.value ? modelCameraPoses(props.modelCam
 
 // Read by the style functions at render time.
 const featureUnaligned = (feature) => isUnaligned(feature.get('uuid'), props.hasSparse, props.alignedUuids)
-const imageFeature = (img) => makeImageFeature(img, props.crs)
+const imageFeature = (img) => placeFeature(makeImageFeature(img, props.crs), toMap)
+const gcpFeature = (g) => placeFeature(makeGcpFeature(g), toMap)
+const poseFeature = (p) => placeFeature(makePoseFeature(p), toMap)
 
 // ── Marker refresh ────────────────────────────────────────────────────────────
 
@@ -374,7 +436,7 @@ let gcpPlacementKey = ''
 function refreshGcps() {
   if (!ctx.gcpSource) return
   ctx.gcpSource.clear(true)
-  ctx.gcpSource.addFeatures(mapGcps.value.map(makeGcpFeature))
+  ctx.gcpSource.addFeatures(mapGcps.value.map(gcpFeature))
   const placement = gcpPlacement(mapGcps.value)
   const moved = placement !== gcpPlacementKey
   gcpPlacementKey = placement
@@ -393,7 +455,7 @@ function refreshFootprints() {
 function refreshPoses() {
   if (!ctx.poseSource) return
   ctx.poseSource.clear(true)
-  ctx.poseSource.addFeatures(mapPoses.value.map(makePoseFeature))
+  ctx.poseSource.addFeatures(mapPoses.value.map(poseFeature))
   fitToMarkers()
 }
 
@@ -456,19 +518,23 @@ async function build(keepView = null) {
   const model = props.modelFrame
   if (!model) await ensureProjection(props.crs).catch(() => {})
   if (!mapBuild.isCurrent(token) || !mapEl.value) return
+  crsDefined.value++
+  builtOver = over.value
   // Synchronous from here on: nothing below awaits, so the handles this build
   // writes into `ctx` are never interleaved with another build's.
   const info = model
     ? { geographic: false, basemap: null, extent: model.extent, gridUnit: model.unit, gridAxes: ['X', 'Y'] }
     : crsInfo(props.crs)
-  const projection = model ? modelProjection(model) : getOlProjection(props.crs)
+  const projection = model
+    ? modelProjection(model)
+    : (builtOver && meridianProjection(props.crs)) || getOlProjection(props.crs)
   // crs.js gives every projection an extent; fall back to the catalog value.
   const viewExtent = projection?.getExtent() || info.extent || null
   basemapNote.value = ''
   resetBasemapState()
 
   ctx.vSource = new VectorSource({ features: gpsImages.value.map(imageFeature) })
-  ctx.gcpSource = new VectorSource({ features: mapGcps.value.map(makeGcpFeature) })
+  ctx.gcpSource = new VectorSource({ features: mapGcps.value.map(gcpFeature) })
   gcpPlacementKey = gcpPlacement(mapGcps.value)
   ctx.footprintSource = new VectorSource({ features: mapFootprints.value.map(footprintFeature) })
   ctx.footprintLayer = new VectorLayer({
@@ -476,7 +542,7 @@ async function build(keepView = null) {
     style: (f) => footprintStyle(f, props.selectedId),
     visible: props.showFootprints,
   })
-  ctx.poseSource = new VectorSource({ features: mapPoses.value.map(makePoseFeature) })
+  ctx.poseSource = new VectorSource({ features: mapPoses.value.map(poseFeature) })
   ctx.vLayer = new VectorLayer({
     source: ctx.vSource,
     style: (f) => imageStyle(f, props.selectedId, featureUnaligned),
@@ -504,7 +570,7 @@ async function build(keepView = null) {
       zoom: viewExtent ? 3 : 2,
       // A CRS view stays inside the CRS's validity area; the model frame has no
       // such edge, and its projection extent is only the zoom-out bound.
-      extent: model ? undefined : info.extent || undefined,
+      extent: model ? undefined : builtOver ? viewExtent : info.extent || undefined,
     }),
     controls: [new Attribution({ collapsible: true })],
   })
@@ -553,7 +619,7 @@ async function build(keepView = null) {
   ctx.gcpTranslate.on('translateend', (e) => {
     e.features.forEach((f) => {
       const id = f.get('gcpId')
-      const [x, y] = f.getGeometry().getCoordinates()
+      const [x, y] = fromMap(f.getGeometry().getCoordinates())
       if (id) emit('set-gcp-position', { id, x, y })
     })
   })
@@ -583,14 +649,15 @@ function onMapClick(e) {
   }
   // Empty-map click while editing: place the selected GCP here, or add a new one.
   if (editMode.value) {
-    const [x, y] = e.coordinate
+    const [x, y] = fromMap(e.coordinate)
     if (placeableSelectedId.value) emit('set-gcp-position', { id: placeableSelectedId.value, x, y })
     else emit('add-gcp-at', { x, y })
   }
 }
 
 function onPointerMove(e) {
-  cursor.value = { x: e.coordinate[0], y: e.coordinate[1] }
+  const [x, y] = fromMap(e.coordinate)
+  cursor.value = { x, y }
   const hit = measuring.value ? null : pickFeature(e.pixel)
   ctx.map.getViewport().style.cursor = measuring.value ? 'crosshair' : hit ? 'pointer' : ''
   hover.value = hit ? { text: hoverText(hit, featureUnaligned(hit)), x: e.pixel[0], y: e.pixel[1] } : null
@@ -713,6 +780,14 @@ watch(
   },
 )
 
+// The content came to lie over the 180° meridian, or no longer does.
+watch(over, async (now) => {
+  if (now === builtOver) return
+  destroy()
+  await build()
+  ctx.map?.updateSize()
+})
+
 // A basemap preference change is immediately visible in an already-open map;
 // so is a new satellite source while Satellite is showing. The projection stays,
 // so the view stays where the user left it.
@@ -774,7 +849,7 @@ function zoomToImage(imgId) {
     }
   }
   if (!coord) return
-  ctx.map.getView().animate({ center: coord, zoom: 17, duration: 300 })
+  ctx.map.getView().animate({ center: toMap(coord), zoom: 17, duration: 300 })
 }
 
 // Fit the view to one vector set's polygons (its combined extent). `polygons`
@@ -784,8 +859,8 @@ function zoomToFootprints(polygons) {
   if (!ctx.map || !polygons?.length) return
   let extent = createEmpty()
   for (const p of polygons) {
-    if (p.rings?.length) extend(extent, new Polygon(p.rings).getExtent())
-    else if (p.lines?.length) extend(extent, new MultiLineString(p.lines).getExtent())
+    if (p.rings?.length || p.lines?.length)
+      extend(extent, placeFeature(makeFootprintFeature(p), toMap).getGeometry().getExtent())
   }
   if (!extentIsEmpty(extent)) {
     ctx.map.getView().fit(extent, { padding: [48, 48, 48, 48], maxZoom: 18, duration: 300 })

@@ -9,6 +9,7 @@ import { attributeBuffers } from '../../core/io/cloudAttributes.js'
 import { GeoTIFF, fromArrayBuffer, fromBlob, fromUrl } from 'geotiff'
 import { stretchBands } from '../../core/sentinel2.js'
 import { mosaicDem, mosaicGrid, tileNextTo, tileWindow } from '../../core/copernicusDem.js'
+import { splitWindow } from '../../core/io/projectRasterWindow.js'
 import { rasterWindow, overviewLayout } from '../../core/io/rasterWindow.js'
 import { geoTransformFromTags, nodataForSampleType } from '../../core/io/rasterSample.js'
 import { parseCloudSource, cloudStats, sniffCloudFormat } from '../../core/io/cloudImport.js'
@@ -222,8 +223,22 @@ export function makeIoOps({ lazCodec = null } = {}) {
   // too large for one plane, cropped to the project: useExternalStore importRasterNow),
   // `factor` cells as one (resampled bilinearly) when even that part needs it to fit one
   // plane. The meta then describes what was read (its size, its geotransform) and names it.
+  // `around` (columns in a turn): the window goes on over the 180° meridian at the raster's
+  // first column (projectRasterWindow.js); a DEM's only, as only a DEM is read in a window.
   async function parseRaster(
-    [{ buffer, file, name, forceKind = null, style = null, previewOnly = false, window = null, factor = 1 }],
+    [
+      {
+        buffer,
+        file,
+        name,
+        forceKind = null,
+        style = null,
+        previewOnly = false,
+        window = null,
+        factor = 1,
+        around = null,
+      },
+    ],
     { emit },
   ) {
     const t0 = performance.now()
@@ -253,13 +268,16 @@ export function makeIoOps({ lazCodec = null } = {}) {
       ? [
           Math.max(0, Math.floor(window[0])),
           Math.max(0, Math.floor(window[1])),
-          Math.min(fullWidth, Math.ceil(window[2])),
+          Math.min(around ? around + fullWidth : fullWidth, Math.ceil(window[2])),
           Math.min(fullHeight, Math.ceil(window[3])),
         ]
       : null
     if (win && !(win[2] > win[0] && win[3] > win[1])) throw new Error(`${name}: the project lies outside the raster`)
     const f = win ? Math.max(1, Math.floor(factor)) : 1
-    const width = win ? Math.ceil((win[2] - win[0]) / f) : fullWidth
+    const parts = win ? splitWindow(win, around, f) : null
+    if (parts?.length > 1 && forceKind === 'ortho')
+      throw new Error(`${name}: an image is not read in two parts over the 180° meridian`)
+    const width = parts ? parts.reduce((n, p) => n + p.width, 0) : fullWidth
     const height = win ? Math.ceil((win[3] - win[1]) / f) : fullHeight
     const geoTransform = win
       ? {
@@ -342,7 +360,10 @@ export function makeIoOps({ lazCodec = null } = {}) {
       }
     } else if (kind === 'dem') {
       dtype = 'float32'
-      const [band] = await image.readRasters({ samples: [0], interleave: false, ...rd })
+      const [band] =
+        parts?.length > 1
+          ? [await readJoined(image, parts, width, height)]
+          : await image.readRasters({ samples: [0], interleave: false, ...rd })
       plane = new Float32Array(width * height)
       let lo = Infinity,
         hi = -Infinity,
@@ -455,7 +476,20 @@ export function makeIoOps({ lazCodec = null } = {}) {
       crs,
       geoTransform,
       // The part of the file this describes, when it is a window of a larger raster.
-      ...(win ? { window: { x0: win[0], y0: win[1], x1: win[2], y1: win[3], factor: f, fullWidth, fullHeight } } : {}),
+      ...(win
+        ? {
+            window: {
+              x0: win[0],
+              y0: win[1],
+              x1: win[2],
+              y1: win[3],
+              factor: f,
+              fullWidth,
+              fullHeight,
+              ...(around ? { around } : {}),
+            },
+          }
+        : {}),
       rawNodata: nodata,
       nodata: kind === 'dem' ? null : nodata, // folded to NaN for DEMs
       zMin,
@@ -560,6 +594,8 @@ export function makeIoOps({ lazCodec = null } = {}) {
       image = await tiff.getImage()
     const count = await tiff.getImageCount()
     if (image.isTiled && count > 1) return { result: { file, reused: true, ms: performance.now() - started } }
+    // The conversion below reads the file from its first cell, and the meta describes a part of it.
+    if (meta.window) throw new Error('Only a window of this raster was read')
     const gt = meta.geoTransform
     if (!(gt.scaleX > 0 && gt.scaleY < 0)) throw new Error('Tiled conversion requires a north-up raster')
     const fd = image.getFileDirectory(),
@@ -661,6 +697,27 @@ export function makeIoOps({ lazCodec = null } = {}) {
 }
 
 // ── helpers ───────────────────────────────────────────────────────────────────
+
+// Band 0 of a window read in parts (splitWindow), side by side in one plane.
+async function readJoined(image, parts, width, height) {
+  let plane = null,
+    at = 0
+  for (const p of parts) {
+    const [band] = await image.readRasters({
+      samples: [0],
+      interleave: false,
+      window: p.window,
+      width: p.width,
+      height,
+      resampleMethod: 'bilinear',
+    })
+    plane ??= new band.constructor(width * height)
+    for (let row = 0; row < height; row++)
+      plane.set(band.subarray(row * p.width, (row + 1) * p.width), row * width + at)
+    at += p.width
+  }
+  return plane
+}
 
 // A bounded raw read of a GeoTIFF window (rasterWindow.js). `overviews` lets a
 // downsampled read come from the coarsest reduced-resolution IFD that still has

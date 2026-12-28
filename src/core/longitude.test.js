@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { crossesAntimeridian, joinLongitudes, lonLatBox, nextTo, splitBox, wrapLongitude } from './longitude.js'
+import {
+  crossesAntimeridian,
+  joinLongitudes,
+  lonLatBox,
+  nextTo,
+  splitBox,
+  wrapLongitude,
+  overMeridian,
+} from './longitude.js'
 import { transform, xTurn } from './crs.js'
 
 describe('joinLongitudes', () => {
@@ -80,5 +88,18 @@ describe('nextTo and xTurn', () => {
     const x = (lon) => transform([lon, 0], 'EPSG:4326', 'EPSG:3857')[0]
     expect(xTurn('EPSG:3857')).toBeCloseTo(4 * x(90), 3)
     expect(xTurn('EPSG:32760')).toBeNull()
+  })
+})
+
+describe('overMeridian', () => {
+  it('tells content on both sides of 180° from content that only spans much of the globe', () => {
+    expect(overMeridian([179.9, -179.8])).toBe(true)
+    expect(overMeridian([179.9, 180.2])).toBe(true) // counted past it
+    expect(overMeridian([179.9, -179.8, 0])).toBe(true) // with a point left at 0, 0
+    expect(overMeridian([-75, 10, 80])).toBe(false)
+    expect(overMeridian([179, 180])).toBe(false)
+    expect(overMeridian([NaN])).toBe(false)
+    expect(overMeridian([])).toBe(false)
+    expect(overMeridian([90, -95], 200)).toBe(true)
   })
 })

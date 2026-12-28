@@ -38,20 +38,31 @@ onProjectionDefined((code, def, opts) => {
   const { world, extent } = projectionExtents(code, def, opts)
   proj.setWorldExtent(world)
   if (extent) proj.setExtent(extent)
-  for (const b of beside.values()) if (b.crs === code || !b.joined.has(code)) joinBeside(b, code)
+  let again = false
+  for (const b of beside.values())
+    if (b.crs === code || !b.joined.has(code)) {
+      joinBeside(b, code)
+      again ||= b.crs === code
+    }
+  // Those between two of them go through the CRS that changed.
+  if (again) for (const b of beside.values()) for (const other of beside.keys()) joinBeside(b, other)
 })
 
 // The transforms between a projection of `beside` and `code`: those of its CRS, with x
 // counted next to the raster.
 function joinBeside(b, code) {
-  const from = getOlProjection(code),
+  const from = beside.get(code)?.projection ?? getOlProjection(code),
     base = getOlProjection(b.crs)
-  if (!from || !base) return
+  if (!from || !base || from === b.projection) return
   const same = (xy) => [xy[0], xy[1]]
   const into = code === b.crs ? same : getTransform(from, base),
     back = code === b.crs ? same : getTransform(base, from)
   if (!into || !back) return
   b.joined.add(code)
+  // Off it, x is back within the other CRS's own world: OpenLayers finds no basemap tile
+  // for one past it. Only longitudes go on past ±180°, which the graticule needs.
+  const turn = beside.has(code) ? null : xTurn(code),
+    around = code === 'EPSG:4326' ? (b.centre / b.turn) * 360 : 0
   addCoordinateTransforms(
     from,
     b.projection,
@@ -59,32 +70,51 @@ function joinBeside(b, code) {
       const [x, y] = into([xy[0], xy[1]], undefined, 2)
       return [nextTo(x, b.centre, b.turn), y]
     },
-    (xy) => back([xy[0], xy[1]], undefined, 2),
+    (xy) => {
+      const [x, y] = back([xy[0], xy[1]], undefined, 2)
+      return [turn ? nextTo(x, around, turn) : x, y]
+    },
   )
 }
 
 /**
  * The OpenLayers projection to draw a raster in: its CRS's, or, for one whose bounds
  * ([minX, minY, maxX, maxY]) reach over the 180° meridian, the same with x counted around
- * the raster. Null when the CRS is not defined.
+ * the raster. A raster of the whole globe gets one of its own on a map that begins elsewhere
+ * (`view`, the map's projection), whose places past the raster's end are found at its other
+ * one. Null when the CRS is not defined.
  */
-export function rasterProjection(crs, bounds) {
+export function rasterProjection(crs, bounds, view = null) {
   const base = getOlProjection(crs)
   const turn = xTurn(crs)
-  if (!base || !turn || !bounds || (bounds[0] >= -turn / 2 && bounds[2] <= turn / 2)) return base
-  const centre = (bounds[0] + bounds[2]) / 2
-  const code = `${crs}@${centre}`
+  if (!base || !turn || !bounds) return base
+  const globe = bounds[2] - bounds[0] >= turn * 0.99 && beside.has(view?.getCode())
+  if (!globe && bounds[0] >= -turn / 2 && bounds[2] <= turn / 2) return base
+  const centre = globe ? 0 : (bounds[0] + bounds[2]) / 2
+  const code = `${crs}@${globe ? 'globe' : centre}`
   if (!beside.has(code)) {
-    const e = base.getExtent()
+    const e = base.getExtent(),
+      world = base.getWorldExtent()
     const projection = new Projection({
       code,
       units: base.getUnits(),
       extent: [centre - turn / 2, e?.[1] ?? -turn / 4, centre + turn / 2, e?.[3] ?? turn / 4],
-      global: false,
+      global: globe,
+      // The graticule of a map in it.
+      worldExtent: [(centre / turn) * 360 - 180, world?.[1] ?? -90, (centre / turn) * 360 + 180, world?.[3] ?? 90],
     })
     const b = { crs, projection, centre, turn, joined: new Set() }
     beside.set(code, b)
-    for (const other of new Set([...mirrored, 'EPSG:4326', 'EPSG:3857', crs])) joinBeside(b, other)
+    for (const other of new Set([...mirrored, 'EPSG:4326', 'EPSG:3857', crs, ...beside.keys()])) joinBeside(b, other)
   }
   return beside.get(code).projection
+}
+
+/**
+ * The projection of a map in `crs` whose content lies over the 180° meridian: the CRS with
+ * the meridian in the middle, x from 0 to a whole turn. Null where x does not repeat.
+ */
+export function meridianProjection(crs) {
+  const turn = xTurn(crs)
+  return turn ? rasterProjection(crs, [0, 0, turn, 0]) : null
 }

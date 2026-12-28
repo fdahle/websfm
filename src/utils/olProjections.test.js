@@ -45,3 +45,35 @@ it('draws a raster over the 180° meridian around its own centre, whatever the m
   expect(e).toBeCloseTo(there[0], 3)
   expect(n).toBeCloseTo(there[1], 3)
 })
+
+it('maps a CRS around the 180° meridian, joined to the rasters drawn on it', async () => {
+  const { meridianProjection, rasterProjection } = await import('./olProjections.js')
+  await ensureProjection('EPSG:32760')
+  expect(meridianProjection('EPSG:32760')).toBeNull()
+  const map = meridianProjection('EPSG:4326')
+  expect(map.getExtent()).toEqual([0, -90, 360, 90])
+  expect(map.getWorldExtent()).toEqual([0, -90, 360, 90])
+  for (const lon of [179.9, -179.9]) {
+    const utm = olTransform([lon, -17], 'EPSG:4326', 'EPSG:32760')
+    const [x, y] = olTransform(utm, 'EPSG:32760', map)
+    expect(x).toBeCloseTo(lon < 0 ? lon + 360 : lon, 6)
+    expect(y).toBeCloseTo(-17, 6)
+  }
+  // A raster that counts from the other side, in each of the two CRSs whose x ends there.
+  const degrees = rasterProjection('EPSG:4326', [-180.2, -17, -179.8, -16])
+  expect(olTransform([-180.1, -16.5], degrees, map)[0]).toBeCloseTo(179.9, 9)
+  expect(olTransform([180.1, -16.5], map, degrees)[0]).toBeCloseTo(-179.9, 9)
+  const mercator = meridianProjection('EPSG:3857')
+  const [mx] = olTransform([180.1, -16.5], map, mercator)
+  expect(mx).toBeCloseTo((180.1 / 180) * Math.PI * 6378137, 3)
+  // Off the map, a place past the meridian is where the other CRS has it (a basemap's tiles).
+  expect(olTransform([180.1, -16.5], map, 'EPSG:3857')[0]).toBeCloseTo((-179.9 / 180) * Math.PI * 6378137, 3)
+  // … but longitudes run on, as the graticule draws its parallels.
+  expect(olTransform([180.1, -16.5], map, 'EPSG:4326')[0]).toBeCloseTo(180.1, 9)
+  // A raster of the whole globe is read at its other end there; on a plain map it stays as it is.
+  const globe = rasterProjection('EPSG:4326', [-180, -90, 180, 90], map)
+  expect(globe.canWrapX()).toBe(true)
+  expect(olTransform([180.1, -16.5], map, globe)[0]).toBeCloseTo(-179.9, 9)
+  const plain = getOlProjection('EPSG:4326')
+  expect(rasterProjection('EPSG:4326', [-180, -90, 180, 90], plain)).toBe(plain)
+})

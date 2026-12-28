@@ -118,7 +118,7 @@ export function createRasterImport({
                 : 'The project has no image positions or GCPs yet to crop it to; import them first, or crop the raster.'),
           )
         }
-        const { window, factor } = fit
+        const { window, factor, around = null } = fit
         const cell = Math.abs(meta.geoTransform.scaleX)
         log(
           `Reference raster ${file.name}: ${meta.width.toLocaleString('en')} × ${meta.height.toLocaleString('en')} cells ` +
@@ -134,7 +134,7 @@ export function createRasterImport({
         )
         if (fit.cut)
           log(
-            `Reference raster ${file.name} ends at the 180° meridian and the project lies on both sides of it: only ` +
+            `Reference raster ${file.name} ends beside the 180° meridian and the project lies on both sides of it: only ` +
               'the side with more of the project is read. Import a raster of the area in a projected coordinate ' +
               'system to cover both.',
             'warn',
@@ -145,6 +145,7 @@ export function createRasterImport({
           previewOnly: true,
           window,
           factor,
+          around,
           onLog: (m, l, c) => log(m, l, c ?? 'Import'),
         }))
       }
@@ -382,6 +383,7 @@ export function createRasterImport({
         // A raster read as a window over the project (importRasterNow) re-reads that window.
         window: meta.window ? [meta.window.x0, meta.window.y0, meta.window.x1, meta.window.y1] : null,
         factor: meta.window?.factor ?? 1,
+        around: meta.window?.around ?? null,
         // A plain copy: the record is reactive, and a proxy cannot be posted to the worker.
         style: JSON.parse(JSON.stringify(meta.style ?? null)),
         onLog: (m, l, c) => log(m, l, c ?? 'Import'),

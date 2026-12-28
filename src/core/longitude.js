@@ -78,6 +78,10 @@ export function lonLatBox(points) {
   return [w, s, e, n]
 }
 
+/** Whether values (longitudes, or a map's x with its `turn`) lie on both sides of ±180°, or past it. */
+export const overMeridian = (xs, turn = 360) =>
+  joinLongitudes(xs.filter(Number.isFinite), turn).some((x) => Math.abs(x) > turn / 2)
+
 /** Whether a box (lonLatBox) reaches over the 180° meridian. */
 export const crossesAntimeridian = (box) => !!box && (box[0] < -180 || box[2] > 180)
 

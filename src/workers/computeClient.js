@@ -974,11 +974,12 @@ export function parseCloudFile(file, { onLog } = {}) {
 // parseCloudFile exists to avoid. `forceKind` ('dem'|'ortho') skips the sniff.
 // Resolves to { meta, plane }; `plane` is transferred both ways (no clone).
 // `window` ([x0, y0, x1, y1] pixels): read only that part of the raster, `factor` cells as
-// one (workers/ops/io.js).
+// one (workers/ops/io.js); `around`: the columns in a turn, for a window that goes on over
+// the 180° meridian at the raster's other end (core/io/projectRasterWindow.js).
 export function parseRasterFile(
   buffer,
   name,
-  { forceKind = null, style = null, previewOnly = false, window = null, factor = 1, onLog } = {},
+  { forceKind = null, style = null, previewOnly = false, window = null, factor = 1, around = null, onLog } = {},
 ) {
   return call(
     'parseRaster',
@@ -991,6 +992,7 @@ export function parseRasterFile(
         previewOnly,
         window,
         factor,
+        around,
       },
     ],
     {

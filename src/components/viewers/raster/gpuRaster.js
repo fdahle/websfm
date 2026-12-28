@@ -5,12 +5,26 @@ import { rasterBounds } from '../../../core/io/rasterSample.js'
 import { rasterProjection } from '../../../utils/olProjections.js'
 export { gpuRasterStyle }
 
-export async function createGpuRasterLayer(meta, file) {
+// The bounds of the file drawn: a raster read as a window of it (meta.window) is only a part.
+function fileBounds(meta) {
+  const w = meta.window
+  if (!w) return rasterBounds(meta)
+  const gt = meta.geoTransform
+  const scaleX = gt.scaleX / w.factor,
+    scaleY = (gt.scaleY * meta.height) / (w.y1 - w.y0)
+  return rasterBounds({
+    width: w.fullWidth,
+    height: w.fullHeight,
+    geoTransform: { originX: gt.originX - w.x0 * scaleX, originY: gt.originY - w.y0 * scaleY, scaleX, scaleY },
+  })
+}
+
+export async function createGpuRasterLayer(meta, file, view = null) {
   const source = new GeoTIFF({
     sources: [{ blob: file }],
     normalize: false,
     interpolate: false,
-    projection: meta.crs ? (rasterProjection(meta.crs, rasterBounds(meta)) ?? meta.crs) : undefined,
+    projection: meta.crs ? (rasterProjection(meta.crs, fileBounds(meta), view) ?? meta.crs) : undefined,
     convertToRGB: 'auto',
   })
   try {

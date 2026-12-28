@@ -27,26 +27,43 @@ import VectorLayer from 'ol/layer/Vector'
 import VectorSource from 'ol/source/Vector'
 import Static from 'ol/source/ImageStatic'
 import LayerGroup from 'ol/layer/Group'
-import { get as getOlProjection, transformExtent } from 'ol/proj'
-import { rasterProjection } from '../utils/olProjections.js'
+import { transformExtent } from 'ol/proj'
+import { meridianProjection, rasterProjection } from '../utils/olProjections.js'
 import { useExternalStore } from '../stores/useExternalStore.js'
 import { createGpuRasterLayer, gpuRasterStyle, disposeRasterLayer } from '../components/viewers/raster/gpuRaster.js'
 import { orthoAdjustFilter } from '../utils/orthoFilter.js'
 import { reconcileList } from '../core/products/mapOrder.js'
-import { ensureProjection } from '../core/crs.js'
+import { ensureProjection, xTurn } from '../core/crs.js'
 import { rasterBounds } from '../core/io/rasterSample.js'
-import { makeFootprintFeature } from '../components/viewers/map/mapFeatures.js'
+import { makeFootprintFeature, placeFeature } from '../components/viewers/map/mapFeatures.js'
 import { footprintStyle } from '../components/viewers/map/mapStyles.js'
 import { createImageOverlay } from '../components/viewers/map/mapImageLayer.js'
+
+// An image (a data URL) with its left and right halves exchanged.
+async function swapHalves(url) {
+  const img = new Image()
+  img.src = url
+  await img.decode()
+  const canvas = document.createElement('canvas')
+  const w = (canvas.width = img.naturalWidth)
+  canvas.height = img.naturalHeight
+  const g = canvas.getContext('2d', { willReadFrequently: true }),
+    half = Math.round(w / 2)
+  g.drawImage(img, -half, 0)
+  g.drawImage(img, w - half, 0)
+  return canvas.toDataURL()
+}
 
 /**
  * `ctx`: the map context (components/viewers/map/mapContext.js). `layers()`: the
  * layers on the map, in stacking order, bottom first. `modelCode()`: the model frame's
  * projection code while the map shows it (registered by build(), so never looked
  * up remotely), else undefined. `selectedId()`: the selected image, which a polygon
- * linked to it is highlighted for.
+ * linked to it is highlighted for. `place([x, y])`: a point of the project CRS where the map
+ * has it (ViewerMap.vue toMap: a map over the 180° meridian counts x on past it).
  */
-export function useMapLayers(ctx, { layers: wanted, modelCode, selectedId = () => null }) {
+export function useMapLayers(ctx, { layers: wanted, modelCode, selectedId = () => null, place = (p) => p }) {
+  const vectorFeatures = (v) => v.features().map((fp) => placeFeature(makeFootprintFeature(fp), place))
   const external = useExternalStore()
   let group = null
   const layers = new Map() // id → OpenLayers layer
@@ -61,7 +78,7 @@ export function useMapLayers(ctx, { layers: wanted, modelCode, selectedId = () =
   // A vector layer, tagged with the revision of the features it was built from.
   function makeVectorLayer(v) {
     const layer = new VectorLayer({
-      source: new VectorSource({ features: v.features().map(makeFootprintFeature) }),
+      source: new VectorSource({ features: vectorFeatures(v) }),
       style: (f) => footprintStyle(f, selectedId()),
       opacity: v.opacity ?? 1,
     })
@@ -75,7 +92,7 @@ export function useMapLayers(ctx, { layers: wanted, modelCode, selectedId = () =
 
   // The Photos layer, carrying its overlay handle (items, extent, dispose).
   function makeImagesLayer(entry) {
-    const overlay = createImageOverlay({ opacity: entry.opacity ?? 1, request: entry.request })
+    const overlay = createImageOverlay({ opacity: entry.opacity ?? 1, request: entry.request, place })
     overlay.setItems(entry.items())
     overlay.layer.set('overlay', overlay)
     overlay.layer.set('rev', entry.rev)
@@ -115,6 +132,8 @@ export function useMapLayers(ctx, { layers: wanted, modelCode, selectedId = () =
     map.render()
   }
 
+  const viewProjection = () => ctx.map?.getView?.().getProjection() ?? null
+
   async function makeRasterLayer(r) {
     if (r.vector) return makeVectorLayer(r)
     if (r.images) return makeImagesLayer(r)
@@ -125,7 +144,7 @@ export function useMapLayers(ctx, { layers: wanted, modelCode, selectedId = () =
       try {
         const file = r.product ? r.cog : await external.displayFile(r.id)
         if (file) {
-          const layer = await createGpuRasterLayer(r, file)
+          const layer = await createGpuRasterLayer(r, file, viewProjection())
           layer.set('fileKey', r.fileKey ?? r.id)
           layer.set('styleKey', JSON.stringify(gpuRasterStyle(r)))
           layer.once('postrender', () => {
@@ -139,12 +158,22 @@ export function useMapLayers(ctx, { layers: wanted, modelCode, selectedId = () =
     }
     const bounds = rasterBounds({ width: r.width, height: r.height, geoTransform: r.geoTransform })
     if (!bounds) return null
-    const projection = rasterProjection(r.crs, bounds)
+    let projection = rasterProjection(r.crs, bounds, viewProjection()),
+      extent = bounds,
+      url = r.previewDataUrl
     if (!projection) return null
+    if (projection.canWrapX() && projection !== rasterProjection(r.crs, bounds)) {
+      // The whole globe on a map around the 180° meridian: one image is placed once, so its
+      // halves change places and it begins at the middle of the raster.
+      const half = (bounds[2] - bounds[0]) / 2
+      projection = meridianProjection(r.crs)
+      extent = [bounds[0] + half, bounds[1], bounds[2] + half, bounds[3]]
+      url = await swapHalves(url)
+    }
     const layer = new ImageLayer({
       source: new Static({
-        url: r.previewDataUrl,
-        imageExtent: bounds,
+        url,
+        imageExtent: extent,
         projection,
         // The preview is a decimated view of the raster, so let OL scale it up
         // rather than refuse to draw past its native size.
@@ -205,7 +234,7 @@ export function useMapLayers(ctx, { layers: wanted, modelCode, selectedId = () =
           // The same features stay; new ones (a re-projection, a relink) are swapped in.
           if (existing.get('rev') !== r.rev) {
             existing.getSource().clear(true)
-            existing.getSource().addFeatures(r.features().map(makeFootprintFeature))
+            existing.getSource().addFeatures(vectorFeatures(r))
             tagVector(existing, r)
           }
           continue
@@ -294,8 +323,11 @@ export function useMapLayers(ctx, { layers: wanted, modelCode, selectedId = () =
     }
     const view = ctx.map?.getView().getProjection()
     const b = rasterBounds({ width: r.width, height: r.height, geoTransform: r.geoTransform })
-    const proj = r.crs ? getOlProjection(r.crs) : null
+    const proj = r.crs ? rasterProjection(r.crs, b) : null
     if (!b || !proj || !view) return null
+    // A raster of the whole globe, on a map that begins elsewhere.
+    const turn = xTurn(r.crs)
+    if (turn && b[2] - b[0] >= turn * 0.99 && proj !== view) return view.getExtent()
     try {
       return transformExtent(b, proj, view)
     } catch {

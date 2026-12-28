@@ -84,7 +84,8 @@ export const useExternalStore = registerProjectStore(
         meta = rasterById(id)
       if (!meta) return null
       const task = (async () => {
-        let file = isPersisting() ? await opfs.loadExternalCog(projectId, id) : null
+        // None is stored for a raster read as a window (prepareRasterCog).
+        let file = isPersisting() && !meta.window ? await opfs.loadExternalCog(projectId, id) : null
         if (!file) {
           const original = await originalFile(id)
           if (!original) return null
@@ -108,8 +109,13 @@ export const useExternalStore = registerProjectStore(
                 )
                 return result.file
               } catch (err) {
-                log(`Raster ${meta.name}: ${err.message}; displaying the original GeoTIFF`, 'info', 'Import')
-                return original
+                // A window's preview shows what was read; the original is too large to draw untiled.
+                log(
+                  `Raster ${meta.name}: ${err.message}; displaying ${meta.window ? 'its preview' : 'the original GeoTIFF'}`,
+                  'info',
+                  'Import',
+                )
+                return meta.window ? null : original
               }
             })
           conversionQueue = run

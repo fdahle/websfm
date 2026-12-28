@@ -17,8 +17,11 @@ const M_PER_DEG = METRES_PER_DEGREE
  * has no extent). Returns { window: [x0, y0, x1, y1] in pixels of the full raster,
  * clamped to it, factor } — `factor` the whole number of cells read as one so the window
  * fits one plane at `cellBytes` a cell (1 = full resolution; a block of GCPs spanning a
- * 30 km DEM at 1 m reads at 2 m), `cut` when the raster ends at the 180° meridian with the
- * area on both sides, of which one is read — or { reason: 'no-points' | 'outside' }.
+ * 30 km DEM at 1 m reads at 2 m) — or { reason: 'no-points' | 'outside' }. Over the 180°
+ * meridian in a raster that goes once around the globe and ends there, x1 lies past its
+ * width and `around` is the number of columns in a whole turn: the window goes on at the
+ * raster's first column (splitWindow). In a raster with both ends there but a gap between
+ * them, one side is read and `cut` is true.
  * `turn`: how far x runs around the globe in the raster's CRS (core/crs.js xTurn), or null.
  */
 export function projectRasterWindow({
@@ -75,7 +78,11 @@ export function projectRasterWindow({
   // of its ends (a raster cut at the 180° meridian): the side with more of it is read.
   let x0 = 0,
     x1 = 0,
-    sides = 0
+    sides = 0,
+    around = null
+  // Columns in a whole turn, when the raster holds one and its ends meet on a cell's edge.
+  const cols = turn ? Math.round(turn / Math.abs(scaleX)) : 0
+  const meets = cols > 0 && width >= cols && Math.abs(turn / Math.abs(scaleX) - cols) < 0.1
   const joined = turn ? joinLongitudes(xs, turn) : xs
   for (const by of turn ? [0, -turn, turn] : [0]) {
     let c0 = Infinity,
@@ -84,13 +91,43 @@ export function projectRasterWindow({
       c0 = Math.min(c0, (x + by - originX) / scaleX)
       c1 = Math.max(c1, (x + by - originX) / scaleX)
     }
+    if (meets && c0 >= 0 && c0 < cols && c1 > width && c1 - c0 < cols) {
+      ;[x0, x1, around] = [Math.floor(c0), Math.ceil(c1), cols]
+      break
+    }
     const a = Math.max(0, Math.floor(c0)),
       b = Math.min(width, Math.ceil(c1))
     if (b > a) sides++
     if (b - a > x1 - x0) [x0, x1] = [a, b]
   }
   if (!(x1 > x0 && y1 > y0)) return { reason: 'outside' }
+  const fits = (cols, rows) => cols * rows * cellBytes <= MAX_BUFFER_BYTES
+  if (around) {
+    // Whole read cells on each side of the join, so it falls between two of them.
+    for (let factor = 1; ; factor++) {
+      const west = Math.min(Math.ceil((around - x0) / factor), Math.floor(around / factor)),
+        east = Math.ceil((x1 - around) / factor)
+      if (!fits(west + east, Math.ceil((y1 - y0) / factor))) continue
+      return { window: [around - west * factor, y0, around + east * factor, y1], factor, around }
+    }
+  }
   let factor = 1
-  while (Math.ceil((x1 - x0) / factor) * Math.ceil((y1 - y0) / factor) * cellBytes > MAX_BUFFER_BYTES) factor++
+  while (!fits(Math.ceil((x1 - x0) / factor), Math.ceil((y1 - y0) / factor))) factor++
   return { window: [x0, y0, x1, y1], factor, ...(sides > 1 ? { cut: true } : {}) }
+}
+
+/**
+ * A window ([x0, y0, x1, y1]) that may run on around the globe (`around` columns a turn) as
+ * the parts to read, west to east: [{ window, width }], `width` the columns each has when
+ * read `factor` cells as one.
+ */
+export function splitWindow([x0, y0, x1, y1], around = null, factor = 1) {
+  const parts =
+    around && x1 > around
+      ? [
+          [x0, y0, around, y1],
+          [0, y0, x1 - around, y1],
+        ]
+      : [[x0, y0, x1, y1]]
+  return parts.map((window) => ({ window, width: Math.ceil((window[2] - window[0]) / factor) }))
 }

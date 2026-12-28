@@ -30,9 +30,10 @@ const SEAM_PX = 0.75
 
 /**
  * `request(imageId)`: asks for a thumbnail not made yet (the item's `url` is null).
+ * `place([x, y])`: a ground point of the project CRS where the map has it.
  * → { layer, setItems(items), extent(), dispose() }
  */
-export function createImageOverlay({ opacity = 1, request = () => {} } = {}) {
+export function createImageOverlay({ opacity = 1, request = () => {}, place = (p) => p } = {}) {
   let items = []
   const meshes = new Map() // imageId → { key, full, mesh, extent }
   const bitmaps = new Map() // url → HTMLImageElement | ImageBitmap | null (loading) | 'failed'
@@ -49,7 +50,7 @@ export function createImageOverlay({ opacity = 1, request = () => {} } = {}) {
       const mesh = item.grid
         ? gridMesh(item.grid, { step: item.full ? 1 : GRID_THUMB_STEP })
         : warpMesh(item.quad, item.full ? MESH_FULL : MESH_THUMB)
-      m = { key, full: item.full, mesh }
+      m = { key, full: item.full, mesh: mesh.map((t) => ({ ...t, dst: t.dst.map(place) })) }
       m.extent = pointsExtent(m.mesh.flatMap((t) => t.dst))
       meshes.set(item.imageId, m)
     }

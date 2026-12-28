@@ -15,6 +15,15 @@ export function projectLonLat(lon, lat, crs) {
   return transform([lon, lat], 'EPSG:4326', crs)
 }
 
+/** A feature with every point where `place([x, y])` puts it. */
+export function placeFeature(f, place) {
+  f.getGeometry().applyTransform((flat, out = flat, dim = 2) => {
+    for (let i = 0; i < flat.length; i += dim) [out[i], out[i + 1]] = place([flat[i], flat[i + 1]])
+    return out
+  })
+  return f
+}
+
 export function makeImageFeature({ id, uuid, name, meta }, crs) {
   const f = new Feature({ geometry: new Point(projectLonLat(meta.gpsLon, meta.gpsLat, crs)) })
   f.set('imgId', id)

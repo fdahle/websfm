@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { projectRasterWindow } from './projectRasterWindow.js'
+import { projectRasterWindow, splitWindow } from './projectRasterWindow.js'
 
 // A geographic raster, 0.0001° cells, north-up, its corner at (10°E, 50°N).
 const geo = { originX: 10, originY: 50, scaleX: 0.0001, scaleY: -0.0001 }
@@ -91,8 +91,41 @@ describe('projectRasterWindow', () => {
       }
     })
 
-    it('reads the larger side of a raster that ends there, and says so', () => {
-      const r = window(-180, 36000)
+    it('goes on at the first column of a raster of the whole globe', () => {
+      for (const width of [36000, 36001]) {
+        // (one whose last column repeats its first too)
+        const r = window(-180, width)
+        const want = [35975, 80, 36035, 120]
+        r.window.forEach((v, i) => expect(Math.abs(v - want[i])).toBeLessThanOrEqual(1))
+        expect(r.around).toBe(36000)
+        expect(r.cut).toBeUndefined()
+        const parts = splitWindow(r.window, r.around, r.factor)
+        expect(parts.map((p) => p.window[2])).toEqual([36000, r.window[2] - 36000])
+        expect(parts[1].window[0]).toBe(0)
+        expect(parts[0].width + parts[1].width).toBe(r.window[2] - r.window[0])
+      }
+    })
+
+    it('reads such a window coarser with the join between two cells', () => {
+      const r = projectRasterWindow({
+        points,
+        toRaster: identity,
+        geoTransform: { originX: -180, originY: -16, scaleX: 0.00001, scaleY: -0.00001 },
+        width: 36e6,
+        height: 200000,
+        minMarginM: 0,
+        turn: 360,
+      })
+      expect(r.factor).toBeGreaterThan(1)
+      const parts = splitWindow(r.window, r.around, r.factor)
+      for (const p of parts) expect((p.window[2] - p.window[0]) % r.factor).toBe(0)
+      const rows = Math.ceil((r.window[3] - r.window[1]) / r.factor)
+      expect((parts[0].width + parts[1].width) * rows * 4).toBeLessThanOrEqual(2 ** 31)
+    })
+
+    it('reads the larger side of a raster with a gap at the meridian, and says so', () => {
+      const r = window(-180, 35990)
+      expect(r.around).toBeUndefined()
       expect(r.window[0]).toBe(0)
       expect(Math.abs(r.window[2] - 35)).toBeLessThanOrEqual(1)
       expect(r.cut).toBe(true)
