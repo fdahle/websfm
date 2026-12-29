@@ -22,6 +22,8 @@ Notable changes to WebSfM. The format follows
 - **An orthophoto on a flat plane no longer tilts.** With Plane as its surface, a plane far above or below height zero could come out tilted when buildings or stray points were left out of it, and most of the orthophoto stayed empty. The plane now follows the ground at any height.
 - **Very large reference DEMs are drawn in the right place.** The map could show another part of the file where a DEM too large to read whole was read only around the project. It now shows the part that was read. Heights taken from the DEM were not affected.
 - **Undistorted photos and their tie points match again for moving cameras.** Export ▸ Undistorted Images corrects photos solved with a rolling shutter for the camera's motion, but left the tie points where the uncorrected photos show them, off by up to a few pixels. They are now moved with the photo, for tools that start from the tie points or check the cameras with them. Cameras, photos and the points themselves were right.
+- **OpenMVG opens the exported project.** OpenMVG refused the file that Export ▸ SfM Project writes for it, because it lacked numbers OpenMVG keeps for every photo and camera. They are now in it.
+- **Every camera of an OpenMVG project keeps its lens on import.** OpenMVG names a lens model only at the first camera that has it, and WebSfM read the later ones as having no lens distortion. Import such a project again to get the lenses.
 
 ## [1.2.1] — 2026-12-27
 

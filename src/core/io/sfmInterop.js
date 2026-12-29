@@ -162,13 +162,26 @@ export function parseNvm(text) {
   }
 }
 
+// The numbers of the library OpenMVG reads and writes its files with (cereal): an object or
+// a type name has a number of its own, plus this at its first mention; a view is of the type
+// its list holds, which has a flag instead of a name.
+const CEREAL_FIRST = 0x80000000
+const CEREAL_SAME_TYPE = 0x40000000
+
 export function parseOpenMvg(data) {
   const root = typeof data === 'string' ? JSON.parse(data) : data
   if (!Array.isArray(root?.views) || !Array.isArray(root?.extrinsics)) throw new Error('Not OpenMVG sfm_data.json')
+  // OpenMVG writes a lens model's name once, at its first intrinsic; later ones give its number.
+  const names = new Map()
+  for (const { value } of root.intrinsics ?? [])
+    if (value?.polymorphic_name) names.set(value.polymorphic_id % CEREAL_FIRST, value.polymorphic_name)
   const intrinsics = new Map(
     (root.intrinsics ?? []).map((x) => [
       x.key,
-      { ...(x.value?.ptr_wrapper?.data ?? x.value?.data ?? x.value), type: x.value?.polymorphic_name ?? null },
+      {
+        ...(x.value?.ptr_wrapper?.data ?? x.value?.data ?? x.value),
+        type: x.value?.polymorphic_name ?? names.get(x.value?.polymorphic_id) ?? null,
+      },
     ]),
   )
   const unsupported = new Set()
@@ -428,39 +441,35 @@ export function* buildNvmParts(model, { partChars = PART_CHARS } = {}) {
 // OpenMVG sfm_data, with `structure` as a lazyArray: serialize with jsonParts,
 // which writes one point (and its observations) at a time.
 export function buildOpenMvg(model) {
+  const pointer = (n, data) => ({ ptr_wrapper: { id: CEREAL_FIRST + n, data } })
   return {
     sfm_data_version: '0.3',
     root_path: '',
-    views: model.images.map((im) => ({
+    views: model.images.map((im, i) => ({
       key: im.imageId,
       value: {
-        ptr_wrapper: {
-          id: im.imageId,
-          data: {
-            local_path: '',
-            filename: im.name,
-            width: im.width,
-            height: im.height,
-            id_view: im.imageId,
-            id_intrinsic: im.cameraId,
-            id_pose: im.imageId,
-          },
-        },
+        polymorphic_id: CEREAL_SAME_TYPE,
+        ...pointer(i + 1, {
+          local_path: '',
+          filename: im.name,
+          width: im.width,
+          height: im.height,
+          id_view: im.imageId,
+          id_intrinsic: im.cameraId,
+          id_pose: im.imageId,
+        }),
       },
     })),
-    intrinsics: model.images.map((im) => ({
+    intrinsics: model.images.map((im, i) => ({
       key: im.cameraId,
       value: {
-        ptr_wrapper: {
-          id: im.cameraId,
-          data: {
-            width: im.width,
-            height: im.height,
-            focal_length: im.K.fx,
-            principal_point: [im.K.cx, im.K.cy],
-            disto_k3: [0, 0, 0],
-          },
-        },
+        ...(i ? { polymorphic_id: 1 } : { polymorphic_id: CEREAL_FIRST + 1, polymorphic_name: 'pinhole' }),
+        ...pointer(model.images.length + i + 1, {
+          width: im.width,
+          height: im.height,
+          focal_length: im.K.fx,
+          principal_point: [im.K.cx, im.K.cy],
+        }),
       },
     })),
     extrinsics: model.images.map((im) => ({

@@ -40,4 +40,8 @@ The two validators are npm packages pinned in `check.mjs` and installed with npm
 `VALIDATORS_DIR` (default `<outDir>/.validators`, reused when the versions match); they
 are not project dependencies.
 
+OpenMVG's sfm_data.json is not in the script, since OpenMVG has no package or image to run: its
+`openMVG_main_ConvertSfM_DataFormat`, built from the v2.1 source, read the same scene's file and
+wrote it back with every number as it was. Without `polymorphic_id` it refuses the file.
+
 Not covered yet: meshes opened in Blender or MeshLab (OBJ / PLY).

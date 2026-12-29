@@ -369,3 +369,74 @@ describe('imported lenses (transforms.json, OpenMVG, NVM)', () => {
     expect(parseNvm('NVM_V3\n1\na.jpg 1000 1 0 0 0 1 2 3 0 0\n0\n0').warnings).toHaveLength(1)
   })
 })
+
+describe('OpenMVG sfm_data as OpenMVG itself reads and writes it', () => {
+  // The intrinsics of a file OpenMVG 2.1 wrote: a lens model is named at its first camera only.
+  const intrinsic = (key, id, name, data) => ({
+    key,
+    value: {
+      polymorphic_id: id,
+      ...(name ? { polymorphic_name: name } : {}),
+      ptr_wrapper: { id: 2147483650 + key, data: { width: 80, height: 60, focal_length: 90, ...data } },
+    },
+  })
+  const file = {
+    sfm_data_version: '0.3',
+    views: [1, 2, 3].map((k) => ({
+      key: k,
+      value: {
+        polymorphic_id: 1073741824,
+        ptr_wrapper: {
+          id: 2147483648 + k,
+          data: { filename: `${k}.jpg`, width: 80, height: 60, id_view: k, id_intrinsic: k, id_pose: k },
+        },
+      },
+    })),
+    intrinsics: [
+      intrinsic(3, 2147483649, 'pinhole_brown_t2', { disto_t2: [-0.3, 0, 0, 0.001, 0.002] }),
+      intrinsic(2, 2147483650, 'pinhole_radial_k3', { disto_k3: [-0.2, 0.03, 0] }),
+      intrinsic(1, 2, null, { disto_k3: [-0.1, 0.02, 0] }),
+    ],
+    extrinsics: [1, 2, 3].map((key) => ({
+      key,
+      value: {
+        rotation: [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1],
+        ],
+        center: [key, 0, 0],
+      },
+    })),
+  }
+
+  it('reads the lens of every camera, not only the first of its model', () => {
+    const { images, warnings } = parseOpenMvg(file)
+    expect(images.map((im) => im.lens)).toEqual([
+      { k1: -0.1, k2: 0.02, k3: 0, p1: 0, p2: 0 },
+      { k1: -0.2, k2: 0.03, k3: 0, p1: 0, p2: 0 },
+      { k1: -0.3, k2: 0, k3: 0, p1: 0.001, p2: 0.002 },
+    ])
+    expect(warnings).toEqual([])
+  })
+
+  it('writes what OpenMVG asks of each view and camera: a type, and a number of its own', () => {
+    const R = file.extrinsics[0].value.rotation
+    const model = {
+      images: [1, 2].map((k) => ({
+        ...{ imageId: k, cameraId: k, name: `${k}.jpg`, width: 80, height: 60, points2D: [] },
+        ...{ R, t: [0, 0, k], K: { fx: 90, fy: 90, cx: 39.5, cy: 29.5 } },
+      })),
+      points3D: [],
+    }
+    const doc = buildOpenMvg(model)
+    const first = 0x80000000
+    expect(doc.views.map((v) => v.value.polymorphic_id)).toEqual([0x40000000, 0x40000000])
+    expect(doc.intrinsics.map(({ value: v }) => [v.polymorphic_id, v.polymorphic_name])).toEqual([
+      [first + 1, 'pinhole'],
+      [1, undefined],
+    ])
+    const ids = [...doc.views, ...doc.intrinsics].map((x) => x.value.ptr_wrapper.id)
+    expect(ids).toEqual([first + 1, first + 2, first + 3, first + 4])
+  })
+})
