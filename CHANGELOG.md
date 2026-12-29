@@ -25,6 +25,7 @@ Notable changes to WebSfM. The format follows
 - **OpenMVG opens the exported project.** OpenMVG refused the file that Export ▸ SfM Project writes for it, because it lacked numbers OpenMVG keeps for every photo and camera. They are now in it.
 - **Every camera of an OpenMVG project keeps its lens on import.** OpenMVG names a lens model only at the first camera that has it, and WebSfM read the later ones as having no lens distortion. Import such a project again to get the lenses.
 - **A warning when an export format loses part of the calibration.** OpenMVG and NVM keep one focal length per camera; when a camera has a different one along the other axis, the export now says how many pixels that costs, and which format keeps both.
+- **No false warning about the principal point of film scans.** Sparse Model compared the principal point of the calibration certificate with the middle of the whole scan, border included, and advised to change a calibration that was right. For scans with fiducial marks that comparison is left out.
 
 ## [1.2.1] — 2026-12-27
 

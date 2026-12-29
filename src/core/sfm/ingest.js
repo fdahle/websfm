@@ -225,9 +225,11 @@ export function resolveIntrinsics({ imgs, intrinsicsRecord, log }) {
     // far outside that is virtually always a convention mix-up — Metashape and
     // friends export cx/cy as OFFSETS from the centre, while websfm's sensor
     // table takes absolute pixels. Warn once per sensor, loudly: a corner
-    // principal point silently destroys every downstream geometry gate.
-    const iw = img.sensor?.width || img.meta?.width
-    const ih = img.sensor?.height || img.meta?.height
+    // principal point silently destroys every downstream geometry gate. A film scan's K is
+    // its certificate's, in the film's own frame: the scan's size says nothing about it.
+    const film = !!img.sensor?._fiducialK
+    const iw = film ? 0 : img.sensor?.width || img.meta?.width
+    const ih = film ? 0 : img.sensor?.height || img.meta?.height
     const centre = iw && ih ? centredPrincipalPoint(iw, ih) : null
     if (centre && (Math.abs(K.cx - centre.cx) > 0.05 * iw || Math.abs(K.cy - centre.cy) > 0.05 * ih)) {
       const key = img.sensorId ?? img.uuid

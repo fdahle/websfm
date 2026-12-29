@@ -10,6 +10,25 @@ const rgbOf = (set, k) => (set?.hasColor?.[k] ? Array.from(set.rgb.subarray(3 * 
 const quiet = () => {}
 
 describe('ingest', () => {
+  it("compares a principal point with the photo's middle, but not a film scan's, whose K is in the film's frame", () => {
+    const warnings = (sensor) => {
+      const lines = []
+      const img = { uuid: 'a', name: 'a', sensorId: 's', meta: { width: 5273, height: 4936 }, sensor }
+      resolveIntrinsics({
+        imgs: [img],
+        intrinsicsRecord: new Map(),
+        log: (m, level) => level === 'warn' && lines.push(m),
+      })
+      return lines
+    }
+    // The middle of a 4600 px film frame inside a scan with a wide border.
+    const K = { fx: 3300, fy: 3300, cx: 2299.5, cy: 2299.5 }
+    expect(warnings({ focalUnit: 'px', focal: 3300, cx: K.cx, cy: K.cy })).toEqual([
+      expect.stringMatching(/far from the image centre/),
+    ])
+    expect(warnings({ _fiducialK: K })).toEqual([])
+  })
+
   it("moves only the named image's GCP marks", () => {
     const gcps = [
       {
