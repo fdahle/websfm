@@ -169,6 +169,11 @@ third-party notices.
   Move what needs the package out of reach, as `sfm/priorRules.js` is kept apart from
   `sfm/cameraPriors.js`, or let the caller pass it, as ONNX Runtime (`features/ort.js` ▸
   `useOrt`).
+- The app's stores and the package put the steps together separately, so a step, setting or
+  unit added to one can be missing in the other. `tests/browser/core-parity.spec.js` runs the
+  same photos through both and compares keypoints, matches, the sparse model and its
+  georeference; a change to a run's steps in `src/stores/` usually needs its twin in
+  `packages/websfm-core/src/`. The later stages (dense, products) are not compared yet.
 - `npm run test:core` uses it as another project would and checks that Node and the browser,
   with and without threads, give the same model and make every product from it.
 - It has its own version, in its `package.json`. To publish one: a clean tree, the gate
