@@ -19,7 +19,7 @@ import { makeNameResolver, relinkImageRecord } from '../core/io/nameMatch.js'
 import { pluralize } from '../core/textFormat.js'
 import { useImagesStore } from './useImagesStore.js'
 import { useProjectsStore } from './useProjectsStore.js'
-import { exifPoseFromMetadata, projectExifPose, opkTrueNorthToGrid } from '../core/io/exifPose.js'
+import { exifPoseFromMetadata, projectExifPose, opkTrueNorthToGrid, takeoffHeights } from '../core/io/exifPose.js'
 import { suggestProjectedCrs, formatLatLon } from '../core/crsSuggest.js'
 import { REFERENCE_ACCURACY_DEFAULTS } from '../core/defaults.user.js'
 
@@ -513,6 +513,15 @@ export const usePosesStore = registerProjectStore(
       const { projectId, byCrs } = pendingExif
       pendingExif = null
       if (projectId !== projects.currentProjectId) return
+      const above = takeoffHeights(images.value.map((im) => im.meta))
+      if (above)
+        log(
+          `The GPS heights of ${pluralize(above.n, 'photo')} (median ${above.median.toFixed(1)} m) are the drone's heights above ` +
+            'its take-off point, not above sea level. Without GCPs, the model, DEM and measured heights are too low ' +
+            'by the ground height at take-off; use GCPs or import camera positions with true heights',
+          'warn',
+          'Poses',
+        )
       for (const [crs, added] of byCrs) {
         log(`EXIF GPS: ${pluralize(added, 'camera position')} added in ${crs}`, 'success', 'Poses')
         // Positions land in degrees, so nothing can be georeferenced until the user

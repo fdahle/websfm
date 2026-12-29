@@ -156,6 +156,27 @@ describe('EXIF pose synchronization', () => {
     expect(lines[1]).toContain('EPSG:32632')
   })
 
+  it('warns once per import when the GPS heights are heights above take-off', async () => {
+    openTransientProject('EPSG:32631')
+    const images = useImagesStore()
+    const poses = usePosesStore()
+    const { entries } = useLog()
+    const warned = () => entries.value.filter((e) => /above its take-off point/.test(e.message))
+    const before = warned().length
+    images.pendingWorkCount = 1
+    images.images = [80, 90, 100].map((h, i) => ({
+      id: `low-${i}`,
+      uuid: `low-${i}`,
+      name: `low-${i}.jpg`,
+      meta: { gpsLat: 52 + i * 1e-4, gpsLon: 4, gpsAlt: h, altAboveTakeoff: h },
+    }))
+    await vi.waitFor(() => expect(poses.poses).toHaveLength(3))
+    images.pendingWorkCount = 0
+    await vi.waitFor(() => expect(warned()).toHaveLength(before + 1))
+    expect(warned().at(-1)).toMatchObject({ level: 'warn' })
+    expect(warned().at(-1).message).toContain('3 photos (median 90.0 m)')
+  })
+
   it('an EXIF pose synced again keeps the angle accuracies a reopened project gives it', async () => {
     // The georeference's evidence includes the poses: a pose that differs after a reopen
     // (null here, the default on load) retired every pose-fitted georeference.

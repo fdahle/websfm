@@ -273,6 +273,8 @@ export function normalizeExifMetadata(e = {}, dims = null, fileSize = null) {
     gpsAlt: e.GPSAltitude ?? metadataNumber(e, ['AbsoluteAltitude']) ?? null,
     // exifr hands this byte back as a 1-element Uint8Array view (see below).
     gpsAltRef: scalarTag(e.GPSAltitudeRef),
+    // DJI's height above the take-off point (exifPose.js takeoffHeights).
+    altAboveTakeoff: metadataNumber(e, ['RelativeAltitude']),
     gpsHorizontalAccuracy: horizontalAccuracy,
     gpsAccuracyX: accuracyX,
     gpsAccuracyY: accuracyY,

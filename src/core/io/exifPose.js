@@ -104,6 +104,27 @@ export function exifPoseFromMetadata(meta = {}) {
   }
 }
 
+// Photos whose GPS altitude is their height above the take-off point: some drones (DJI's
+// Mavic Air 2, for one) write that in place of the height above sea level, so every height
+// is off by the ground's at take-off. Told from the height above take-off they write beside
+// it, on every photo that has both; a take-off at sea level looks the same and is no harm.
+//   metas  the photos' metadata
+// → { n: photos with both, median: their median height (m) }, or null
+const TAKEOFF_MIN_PHOTOS = 3
+const TAKEOFF_SAME_M = 0.05
+export function takeoffHeights(metas) {
+  const heights = []
+  for (const meta of metas) {
+    const altitude = exifPoseFromMetadata(meta)?.altitude
+    if (altitude == null || !finite(meta.altAboveTakeoff)) continue
+    if (Math.abs(altitude - Number(meta.altAboveTakeoff)) > TAKEOFF_SAME_M) return null
+    heights.push(altitude)
+  }
+  if (heights.length < TAKEOFF_MIN_PHOTOS) return null
+  heights.sort((a, b) => a - b)
+  return { n: heights.length, median: heights[heights.length >> 1] }
+}
+
 // Convert a normalized EXIF record into the project's horizontal CRS. EXIF
 // altitude and positioning errors are physical metres; projected CRSs may use
 // another linear unit (notably feet), while geographic projects deliberately

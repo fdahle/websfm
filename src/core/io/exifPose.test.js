@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import proj4 from 'proj4'
-import { exifPoseFromMetadata, projectExifPose } from './exifPose.js'
+import { exifPoseFromMetadata, projectExifPose, takeoffHeights } from './exifPose.js'
 
 describe('exifPoseFromMetadata', () => {
   it('normalizes a valid GPS position with conservative defaults', () => {
@@ -180,5 +180,29 @@ describe('opkTrueNorthToGrid', () => {
     expect(Math.abs(g.kappa)).toBeLessThan(2.8)
     // On the central meridian there is nothing to turn.
     expect(opkTrueNorthToGrid({ omega: 0, phi: 0, kappa: 10 }, 9, 60, 'EPSG:32632').kappa).toBeCloseTo(10, 6)
+  })
+})
+
+describe('takeoffHeights', () => {
+  const photo = (gpsAlt, altAboveTakeoff, more = {}) => ({
+    gpsLat: -7.1,
+    gpsLon: -34.8,
+    gpsAlt,
+    altAboveTakeoff,
+    ...more,
+  })
+
+  it('tells GPS heights that are heights above the take-off point', () => {
+    const metas = [photo(84.9, 84.9), photo(85.2, 85.2), photo(80.1, 80.1), { gpsLat: 1, gpsLon: 2, gpsAlt: 300 }, null]
+    expect(takeoffHeights(metas)).toEqual({ n: 3, median: 84.9 })
+  })
+
+  it('says nothing where one photo has a height of its own, or none is written beside it', () => {
+    expect(takeoffHeights([photo(283.8, 49), photo(282.9, 49), photo(283.5, 49)])).toBeNull()
+    expect(takeoffHeights([photo(85, 85), photo(85, 85), photo(86, 85)])).toBeNull()
+    expect(takeoffHeights([photo(85, null), photo(85, undefined), photo(85)])).toBeNull()
+    expect(takeoffHeights([photo(85, 85), photo(85, 85)])).toBeNull()
+    // 85 m below sea level.
+    expect(takeoffHeights(Array(3).fill(photo(85, 85, { gpsAltRef: 1 })))).toBeNull()
   })
 })

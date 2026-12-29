@@ -52,6 +52,12 @@ describe('normalizeExifMetadata', () => {
     expect(views).toEqual([])
   })
 
+  it('keeps the height above take-off a drone writes beside its GPS height', () => {
+    const out = normalizeExifMetadata({ latitude: 1, longitude: 2, GPSAltitude: 84.9, RelativeAltitude: '+84.90' })
+    expect(out).toMatchObject({ gpsAlt: 84.9, altAboveTakeoff: 84.9 })
+    expect(normalizeExifMetadata({ GPSAltitude: 84.9 }).altAboveTakeoff).toBeNull()
+  })
+
   it('reads namespaced DJI gimbal and per-axis RTK metadata', () => {
     const out = normalizeExifMetadata(
       {

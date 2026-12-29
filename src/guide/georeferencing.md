@@ -180,6 +180,10 @@ Declaring a datum doesn't change the numbers; **Convert heights to…** in the G
 toolbar does (ellipsoidal, EGM96, EGM2008). Heights read from a DEM are converted to
 the GCP's datum. Control in mixed datums biases the fit, and the log warns.
 
+Some drones write the height above their take-off point as the photos' GPS height. The log
+says so when the photos are added. With GCPs that does no harm: they set the heights. Without
+them, the whole model lies too low by the ground height at take-off.
+
 ## Reference raster accuracy
 <!-- param: horizontalAccuracy default: unknown -->
 Right-click a raster in **Reference Data** ▸ **Accuracy & datum…** to declare its

@@ -393,7 +393,7 @@ export function createBundleSession(ctx) {
         : `their heights sit ${m(Math.abs(heights.offset))} ${heights.offset > 0 ? 'above' : 'below'} the cameras ` +
           `the GCPs place (median of ${heights.n}), more than noise or a focal error explains ` +
           `(${m(heights.limit)}): most likely another vertical datum, such as ellipsoidal heights from ` +
-          `the drone and orthometric heights from the survey`
+          `the drone and orthometric heights from the survey, or the drone's heights above its take-off point`
     log(
       `GCP-anchored bundle adjustment: the camera heights are moved by ${m(-heights.offset)} onto the GCPs', ` +
         `as ${why}. The GCPs set the heights; the cameras' height differences still hold the block`,
