@@ -255,3 +255,15 @@ export function rollingShutterPixel(warp, K, x, y) {
   }
   return { x: u, y: v }
 }
+
+// The way back: a pixel of the photo → where the photo resampled onto the principal row's
+// pose shows the same point. The shift changes by a few thousandths of itself from one pixel
+// to the next, so a few steps of moving by it converge.
+export function principalRowPixel(warp, K, x, y) {
+  let p = { x, y }
+  for (let i = 0; i < 6; i++) {
+    const at = rollingShutterPixel(warp, K, p.x, p.y)
+    p = { x: p.x + x - at.x, y: p.y + y - at.y }
+  }
+  return p
+}

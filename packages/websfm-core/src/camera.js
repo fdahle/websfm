@@ -12,6 +12,7 @@ import { emptyFiducialCalibration } from '../../../src/core/sfm/fiducialModel.js
 import { centreToMarkPx } from '../../../src/core/sfm/pixelConvention.js'
 import { filmScannerOf } from '../../../src/core/io/scanners.js'
 import { exposureOf } from '../../../src/core/products/colourGains.js'
+import { warpOf } from './shutter.js'
 
 const MODELS = new Set(DISTORTION_MODELS.map((m) => m.id))
 const FIXABLE = ['focal', 'cx', 'cy', ...DISTORTION_COEFFS]
@@ -39,6 +40,9 @@ function metaOf(tags, width, height) {
     make: exif.Make ?? null,
     model: exif.Model ?? null,
     orientation: tags?.Orientation ?? null,
+    // The solver takes how fast a camera moved from these (core/sfm/rollingShutter.js).
+    dateTime: exif.DateTimeOriginal ?? exif.CreateDate ?? exif.DateTimeDigitized ?? null,
+    subSecTime: exif.SubSecTimeOriginal ?? exif.SubSecTime ?? null,
   }
 }
 
@@ -57,7 +61,7 @@ export function exposureOfTags(exif) {
 
 /** A photo's camera data that two photos of one camera share: its EXIF tags but for the picture's own. */
 export function sharedCameraData({ exif, ...camera }) {
-  const { orientation: _, width: _w, height: _h, ...tags } = metaOf(exif)
+  const { orientation: _, width: _w, height: _h, dateTime: _d, subSecTime: _s, ...tags } = metaOf(exif)
   return { ...camera, tags }
 }
 
@@ -151,5 +155,6 @@ export const solvedCamera = (c) => ({
   fid: c.film ?? null,
   fiducial: c.film ?? null,
   refraction: c.refraction ?? null,
+  rs: warpOf(c),
   exposure: c.exposure ?? null,
 })

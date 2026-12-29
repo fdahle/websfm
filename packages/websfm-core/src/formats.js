@@ -176,8 +176,8 @@ export function undistortPhoto(photo, camera, { keepLens = false } = {}) {
   if (width !== camera.width || height !== camera.height)
     throw new RangeError(`The photo is ${width} × ${height}, its camera ${camera.width} × ${camera.height}`)
   const size = frameSize(camera)
-  const { K, dist, fiducial, refraction } = solvedCamera(camera)
-  const map = makeSampleMap({ K, fiducial, ...(keepLens ? {} : { dist, refraction }) })
+  const { K, dist, fiducial, refraction, rs } = solvedCamera(camera)
+  const map = makeSampleMap({ K, fiducial, ...(keepLens ? {} : { dist, refraction, rs }) })
   if (!map) return { data: Uint8ClampedArray.from(data), width, height }
   const out = resampleRgbaMarked({ data, width, height }, map, size.width, size.height)
   for (let i = 0; i < (out.outside?.length ?? 0); i++) if (out.outside[i]) out.data.fill(0, 4 * i, 4 * i + 3)

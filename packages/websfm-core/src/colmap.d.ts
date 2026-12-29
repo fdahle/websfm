@@ -30,8 +30,8 @@ export interface ColmapModel {
 
 /**
  * The model as COLMAP's three tables. COLMAP has no term for a lens's b2: such a model needs
- * `undistorted`. Nor has it one for the refraction of the air (Camera.refraction), which only `undistorted`
- * takes out.
+ * `undistorted`. Nor has it one for the refraction of the air (Camera.refraction) or a rolling
+ * shutter (Camera.rollingShutter), which only `undistorted` takes out.
  */
 export function toColmap(model: Model, options?: ColmapOptions): ColmapModel
 

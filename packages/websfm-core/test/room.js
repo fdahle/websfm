@@ -41,7 +41,11 @@ export const ROOM = { width: 640, height: 480, focal: 560, lens: { k1: -0.08, k2
 
 const K = { fx: ROOM.focal, fy: ROOM.focal, cx: (ROOM.width - 1) / 2, cy: (ROOM.height - 1) / 2 }
 
-/** Photos from `cameras` ([{ id, center, R }]) of what `colorAt(center, direction)` sees: r, g, b. */
+// Where a moving camera was when it read row y: `shutter` is { velocity (units/s), readout (s) }.
+const centerAt = ({ center, shutter }, y) =>
+  shutter ? center.map((c, j) => c + shutter.readout * (y / ROOM.height - 0.5) * shutter.velocity[j]) : center
+
+/** Photos from `cameras` ([{ id, center, R, shutter }]) of what `colorAt(center, direction)` sees: r, g, b. */
 function draw(cameras, lens, colorAt) {
   const { width, height } = ROOM
   // Every photo has the same lens, so the rays are worked out once.
@@ -52,19 +56,20 @@ function draw(cameras, lens, colorAt) {
       rays[2 * (y * width + x)] = (p.x - K.cx) / K.fx
       rays[2 * (y * width + x) + 1] = (p.y - K.cy) / K.fy
     }
-  return cameras.map(({ id, center, R }) => {
+  return cameras.map((camera) => {
+    const { R } = camera
     const data = new Uint8ClampedArray(4 * width * height)
     for (let k = 0; k < width * height; k++) {
       const u = rays[2 * k],
         v = rays[2 * k + 1]
       const color = colorAt(
-        center,
+        centerAt(camera, Math.floor(k / width)),
         [0, 1, 2].map((j) => R[0][j] * u + R[1][j] * v + R[2][j]),
       )
       for (let j = 0; j < 3; j++) data[4 * k + j] = color[j]
       data[4 * k + 3] = 255
     }
-    return { id, center, R, data, width, height }
+    return { ...camera, data, width, height }
   })
 }
 
@@ -104,10 +109,14 @@ export function groundColor(x, y) {
   return groundHeight(x, y) ? [value, 0.4 * value, 60] : [0.5 * value, value, 0.5 * value]
 }
 
-/** Nine photos straight down from 3 m, 0.7 m apart. */
-export function drawGround(lens = ROOM.lens) {
+/**
+ * Nine photos straight down from 3 m, 0.7 m apart. With a `readout` (s) they are taken in flight,
+ * 0.35 m/s along x and a pause after each strip, and read row by row; `seconds` says when.
+ */
+export function drawGround(lens = ROOM.lens, { readout = 0 } = {}) {
   const cameras = Array.from({ length: 9 }, (_, i) => ({
     id: `ground-${i}`,
+    ...(readout ? { seconds: 2 * i + 20 * Math.floor(i / 3), shutter: { velocity: [0.35, 0, 0], readout } } : {}),
     center: [0.7 * ((i % 3) - 1), 0.7 * (Math.floor(i / 3) - 1), 3],
     // x to the east, y to the south, z down.
     R: [
@@ -166,9 +175,16 @@ export function trueModel(photos, at, lens = ROOM.lens) {
     camera = [],
     pixels = []
   for (const P of at) {
-    cameras.forEach(({ R, t, width, height }, c) => {
-      const [x, y, z] = R.map((r, i) => r[0] * P[0] + r[1] * P[1] + r[2] * P[2] + t[i])
-      const p = distortPixel(K.cx + (K.fx * x) / z, K.cy + (K.fy * y) / z, K, lens)
+    cameras.forEach(({ R, width, height }, c) => {
+      let p = { x: K.cx, y: K.cy },
+        z = 0
+      // The row a moving camera shows the point in says where it was, and that the row.
+      for (let i = 0; i < 10; i++) {
+        const from = centerAt(photos[c], p.y)
+        const d = R.map((r) => r.reduce((sum, v, j) => sum + v * (P[j] - from[j]), 0))
+        z = d[2]
+        p = distortPixel(K.cx + (K.fx * d[0]) / z, K.cy + (K.fy * d[1]) / z, K, lens)
+      }
       if (!(z > 0) || p.x < 0 || p.y < 0 || p.x > width - 1 || p.y > height - 1) return
       camera.push(c)
       pixels.push(p.x, p.y)

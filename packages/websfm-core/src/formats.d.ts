@@ -47,7 +47,8 @@ export function demToGeotiff(dem: Dem): Promise<Blob>
 
 /**
  * The cameras as nerfstudio's transforms.json, in the model's coordinates, the photos as they are.
- * It has no term for the refraction of the air (Camera.refraction).
+ * It has no term for the refraction of the air (Camera.refraction) or a rolling shutter
+ * (Camera.rollingShutter).
  */
 export function transformsJson(model: Model): {
   camera_model: 'OPENCV' | 'OPENCV_FISHEYE'
@@ -55,8 +56,8 @@ export function transformsJson(model: Model): {
 }
 
 /**
- * The photo without its lens and the refraction of the air, for programs that read none (colmapFiles with `undistorted`):
- * same size, same K. A film scan comes back laid straight, as large as `camera.film.frame`;
+ * The photo without its lens, the refraction of the air and the rolling shutter, for programs
+ * that read none (colmapFiles with `undistorted`): same size, same K. A film scan comes back laid straight, as large as `camera.film.frame`;
  * colmapFiles and transformsJson describe those pictures, with `keepLens` where they write
  * the lens.
  */

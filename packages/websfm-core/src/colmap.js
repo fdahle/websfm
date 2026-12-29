@@ -9,6 +9,7 @@ import {
 } from '../../../src/core/io/colmapModel.js'
 import { makeScanCentreToPinhole } from '../../../src/core/sfm/displayFrame.js'
 import { solvedCamera } from './camera.js'
+import { ontoOneInstant } from './shutter.js'
 import { frameSize, intoFrame } from './filmFrame.js'
 
 // The lens as { model, params } with COLMAP's parameter order.
@@ -47,7 +48,11 @@ export function toColmap(model, { undistorted = false } = {}) {
       points2D: [],
     }
   })
-  const toFrame = model.cameras.map((c) => (undistorted ? makeScanCentreToPinhole(solvedCamera(c)) : intoFrame(c)))
+  const straight = (c) => {
+    const [toPinhole, toInstant] = [makeScanCentreToPinhole(solvedCamera(c)), ontoOneInstant(c)]
+    return (x, y) => toInstant(toPinhole(x, y))
+  }
+  const toFrame = model.cameras.map((c) => (undistorted ? straight(c) : intoFrame(c)))
   const points3D = Array.from({ length: points.count }, (_, i) => {
     const track = []
     for (let k = obs.start[i]; k < obs.start[i + 1]; k++) {

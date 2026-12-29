@@ -2,9 +2,12 @@ import { reconstruct as solve } from '../../../src/core/sfm/sfm.js'
 import { inNameOrder, wrapPackedMatches } from '../../../src/core/sfm/matchCodec.js'
 import { makeFrameModelResolver, makeSampleMap } from '../../../src/core/sfm/displayFrame.js'
 import { hasDistortion } from '../../../src/core/sfm/distortion.js'
+import { projectPoint } from '../../../src/core/sfm/geometry.js'
+import { rollingShutterWarps } from '../../../src/core/sfm/rollingShutter.js'
 import { KP_STRIDE } from '../../../src/core/features/keypoints.js'
 import { SIFT_DESC_LEN } from '../../../src/core/features/siftFeatures.js'
 import { cameraInput, exposureOfTags, fiducialInput, sharedCameraData, solvedCamera } from './camera.js'
+import { plainShutter, shutterOf } from './shutter.js'
 import { placeModel, readSurvey, solverSurvey } from './survey.js'
 
 // The photos that share one lens: the caller's camera.id, else the same size and camera.
@@ -90,6 +93,7 @@ const plainRefraction = ({ up, k, cameraM, groundM }) => ({ up: [...up], k, came
 function plainModel(result, images, features) {
   const byId = new Map(images.map((im) => [im.uuid, im]))
   const frameOf = makeFrameModelResolver({ summary: result.summary, sensors: images.map((im) => im.sensor) })
+  const warps = rollingShutterWarps(new Map(result.cameras.map((c) => [c.uuid, c])), result.points)
   const cameras = result.cameras.map((c) => {
     const im = byId.get(c.uuid)
     const { dist, selfCal, fiducial, refraction, filmMissing } = frameOf(im)
@@ -100,6 +104,7 @@ function plainModel(result, images, features) {
     const R = c.R.map((row) => [...row]),
       t = [...c.t]
     const { id, camera } = features.get(c.uuid)
+    const rollingShutter = plainShutter(c, warps.get(c.uuid))
     const exposure = camera?.film ? null : exposureOfTags(camera?.exif)
     return {
       id,
@@ -113,6 +118,7 @@ function plainModel(result, images, features) {
       lens: lensOf(dist),
       ...(fiducial ? { film: structuredClone({ transform: fiducial.transform, frame: fiducial.frame }) } : {}),
       ...(refraction ? { refraction: plainRefraction(refraction) } : {}),
+      ...(rollingShutter ? { rollingShutter } : {}),
       ...(exposure ? { exposure } : {}),
     }
   })
@@ -128,7 +134,9 @@ function plainModel(result, images, features) {
     pixels: new Float32Array(2 * total),
   }
   const errors = new Float32Array(p.length)
-  const toPhoto = cameras.map((c) => makeSampleMap(solvedCamera(c)) ?? ((x, y) => ({ x, y })))
+  // A point is seen from where the camera was when it read the row, whatever the point's distance.
+  const seenBy = cameras.map((c) => ({ R: c.R, t: c.t, K: c.K, rs: shutterOf(c) }))
+  const toPhoto = cameras.map((c) => makeSampleMap({ ...solvedCamera(c), rs: null }) ?? ((x, y) => ({ x, y })))
   for (let i = 0; i < p.length; i++) {
     let sum = 0
     const X = p.pos[3 * i],
@@ -140,10 +148,7 @@ function plainModel(result, images, features) {
       const o = KP_STRIDE * observations.keypoint[k]
       observations.pixels[2 * k] = kps[o]
       observations.pixels[2 * k + 1] = kps[o + 1]
-      const { R, t, K } = cam
-      const z = R[2][0] * X + R[2][1] * Y + R[2][2] * Z + t[2]
-      const u = (K.fx * (R[0][0] * X + R[0][1] * Y + R[0][2] * Z + t[0])) / z + K.cx
-      const v = (K.fy * (R[1][0] * X + R[1][1] * Y + R[1][2] * Z + t[1])) / z + K.cy
+      const { u, v } = projectPoint(seenBy[observations.camera[k]], X, Y, Z)
       const px = toPhoto[observations.camera[k]](u, v)
       sum += Math.hypot(px.x - kps[o], px.y - kps[o + 1])
     }

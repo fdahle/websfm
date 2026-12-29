@@ -21,6 +21,7 @@ import { opkMatrix } from '../../../src/core/footprint.js'
 import { REFERENCE_ACCURACY_DEFAULTS } from '../../../src/core/defaults.user.js'
 import { WGS84_A, WGS84_F } from '../../../src/core/constants.js'
 import { solvedCamera } from './camera.js'
+import { shutterOf } from './shutter.js'
 
 const finite = (...v) => v.every(Number.isFinite)
 const triple = (v, what, fallback) => {
@@ -206,11 +207,12 @@ function pinholeOf(model) {
 
 async function triangulated(gcps, model) {
   const { cameras, straight } = pinholeOf(model)
+  const seenBy = new Map([...cameras].map(([id, c]) => [id, { ...c, rs: shutterOf(c) }]))
   return Promise.all(
     gcps.map(async (g) => {
       const marks = g.marks.filter((m) => cameras.has(m.image)).map(straight)
       const usable = marks.filter((m) => finite(m.px, m.py))
-      return { g, point: usable.length >= 2 ? await triangulateGcp(usable, cameras) : null }
+      return { g, point: usable.length >= 2 ? await triangulateGcp(usable, seenBy) : null }
     }),
   )
 }

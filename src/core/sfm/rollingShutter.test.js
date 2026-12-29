@@ -9,6 +9,7 @@ import {
   readoutSummary,
   rollingShutterWarps,
   rollingShutterPixel,
+  principalRowPixel,
 } from './rollingShutter.js'
 import { SparsePoints } from './sparsePoints.js'
 import { makeSampleMap } from './displayFrame.js'
@@ -290,5 +291,26 @@ describe('readout axis from the EXIF orientation', () => {
     expect(readoutAxis('Rotate 90 CW')).toBe(3)
     expect(readoutAxis(8)).toBe(2)
     expect(readoutAxis(null)).toBe(0)
+  })
+})
+
+describe('principalRowPixel', () => {
+  it('undoes rollingShutterPixel, over a tilted plane and for every way of reading', () => {
+    const K = { fx: 1000, fy: 1000, cx: 500, cy: 375 }
+    // About 20 px over the readout, the camera sinking or climbing too.
+    const n = [0.2, -0.1, Math.sqrt(0.95)]
+    for (const axis of [0, 1, 2, 3]) {
+      const warp = { w: [30, -20, 4], tau: 0.03, h: axis >= 2 ? 1000 : 750, axis, depth: 50, plane: { n, d: 49 } }
+      for (const [x, y] of [
+        [0, 0],
+        [999, 10],
+        [420, 380],
+        [80, 749],
+      ]) {
+        const seen = rollingShutterPixel(warp, K, x, y)
+        const back = principalRowPixel(warp, K, seen.x, seen.y)
+        expect(Math.hypot(back.x - x, back.y - y)).toBeLessThan(1e-6)
+      }
+    }
   })
 })

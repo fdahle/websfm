@@ -85,7 +85,8 @@ export interface CameraInput {
   fixed?: boolean | ('focal' | 'cx' | 'cy' | 'k1' | 'k2' | 'k3' | 'k4' | 'k5' | 'k6' | 'p1' | 'p2' | 'b1' | 'b2')[]
   /**
    * EXIF tags by their usual names. The focal length is read from them when `focal` is not
-   * given, and the exposure, by which an orthophoto and a texture match the photos' colours.
+   * given, the exposure, by which an orthophoto and a texture match the photos' colours, and
+   * the capture time, by which the solver corrects for a rolling shutter.
    */
   exif?: {
     FocalLength?: number
@@ -94,7 +95,12 @@ export interface CameraInput {
     FocalPlaneResolutionUnit?: number | string
     Make?: string
     Model?: string
+    /** The turn that decoding applied, as browsers do; leave it out for pixels as they are stored. */
     Orientation?: number | string
+    /** 'YYYY:MM:DD HH:MM:SS', an ISO time or a Date. */
+    DateTimeOriginal?: string | Date
+    /** What DateTimeOriginal leaves out, as a decimal: '45' is 0.45 s. */
+    SubSecTimeOriginal?: string
     /** In seconds. */
     ExposureTime?: number
     ISO?: number
@@ -292,6 +298,8 @@ export interface Camera {
   film?: FilmPlacement
   /** What the air bends the rays by, for a photo high enough that it shows. */
   refraction?: Refraction
+  /** For a photo read row by row while the camera moved: R, t and center are then those of its middle. */
+  rollingShutter?: RollingShutter
   /** From the EXIF tags given: what the products match the photos' colours by. */
   exposure?: { exposureTime: number | null; iso: number | null; fNumber: number | null }
 }
@@ -308,6 +316,22 @@ export interface Refraction {
   /** Heights above the sea, in metres. */
   cameraM: number
   groundM: number
+}
+
+/** How the camera moved while its sensor was read. */
+export interface RollingShutter {
+  /** From the first row to the last, in seconds; the same for all photos of a camera. */
+  readout: number
+  /** Of the camera, in the model's units a second, along the model's axes. */
+  velocity: number[]
+  /** Which way the photo was read, as it is shown: 'down' unless EXIF says it was turned. */
+  direction: 'down' | 'up' | 'right' | 'left'
+  /**
+   * What the photo shows, in the camera's axes: the plane n · X = d through its sparse points, or
+   * their median depth where they are not flat. How far a pixel moved depends on it, so the
+   * photo is corrected on it. Null when the motion is too small to show.
+   */
+  surface: { depth: number; plane: { n: number[]; d: number } | null } | null
 }
 
 export interface Points {

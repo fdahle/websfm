@@ -249,6 +249,15 @@ without ids, photos of the same size with the same camera data do; of the EXIF t
 those of the camera and its lens count. An orthophoto and a texture also use the exposure in
 the tags, to match the photos' colours.
 
+Most drones and phones read a photo row by row while the camera moves on, which bends a model
+that takes the photo as one instant. The solver corrects this by itself when the EXIF tags say
+when each photo was taken (`DateTimeOriginal`, and `SubSecTimeOriginal` where the camera writes
+it): it takes the speed from neighbouring photos and estimates one readout time per camera. Each
+photo it holds for has both in `camera.rollingShutter`, and the depth maps and products use them.
+`settings: { rollingShutter: 'off' }` turns it off. The files for other programs have no term for
+it, so give those photos from `undistortPhoto` and `colmapFiles(model, { undistorted: true })`,
+which take it out with the lens.
+
 A calibration from Metashape fits in, its `b1` and `b2` for a sensor with uneven or skewed
 pixels included. The principal point and `p1`, `p2` are written differently:
 
@@ -326,9 +335,8 @@ export default {
 ## What is not in it
 
 Reading photos: decode them yourself (`createImageBitmap` and a canvas, or `sharp` in Node)
-and pass the pixels. Of WebSfM's processing, these are only in the app: FlexGlue, the
-correction for a rolling shutter, réseau and panoramic film, reflectance, cross sections, 3D
-Tiles and COPC, and everything you edit by hand.
+and pass the pixels. Of WebSfM's processing, these are only in the app: FlexGlue, réseau and
+panoramic film, reflectance, cross sections, 3D Tiles and COPC, and everything you edit by hand.
 
 ## Development
 
