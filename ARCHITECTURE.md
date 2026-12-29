@@ -84,7 +84,10 @@ components/*.vue ──► stores/*.js ──► workers/computeClient.js ──
   mesh, as a library for other projects. It holds only an interface of plain data over
   `src/core/` and the worker operations (`src/workers/ops/`), and a build (`npm run
   build:core`) that bundles those modules with their WebAssembly; the algorithms stay where
-  they are. What it takes in must stay free of npm packages (map projections, EXIF reading,
+  they are. So `src/core/` is the source, which the app imports directly, and `websfm-core`
+  its published form, which the app does not use: a change in `src/core/` is in the package
+  from its next build, and on npm from the next version published. A new step or setting
+  reaches the package's users only once its interface offers it. What it takes in must stay free of npm packages (map projections, EXIF reading,
   ONNX Runtime) but the few its build allows, or that build stops.
 
 ## The pipeline
