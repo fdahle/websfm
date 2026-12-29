@@ -171,9 +171,12 @@ third-party notices.
   `useOrt`).
 - The app's stores and the package put the steps together separately, so a step, setting or
   unit added to one can be missing in the other. `tests/browser/core-parity.spec.js` runs the
-  same photos through both and compares keypoints, matches, the sparse model and its
-  georeference; a change to a run's steps in `src/stores/` usually needs its twin in
-  `packages/websfm-core/src/`. The later stages (dense, products) are not compared yet.
+  same photos through both and compares every stage: keypoints, matches, the sparse model and
+  its georeference, then depth maps, dense cloud, DEM, orthophoto, mesh and texture, which
+  must be equal to the last bit. A change to a run's steps in `src/stores/` usually needs its
+  twin in `packages/websfm-core/src/`. It runs without a graphics card, on photos small enough
+  that neither side makes them smaller: the app does that with the browser's canvas, the
+  package with its own mean, and their pixels differ.
 - `npm run test:core` uses it as another project would and checks that Node and the browser,
   with and without threads, give the same model and make every product from it.
 - It has its own version, in its `package.json`. To publish one: a clean tree, the gate

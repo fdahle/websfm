@@ -9,26 +9,39 @@ import { test, expect } from './fixtures.js'
 test.describe.configure({ mode: 'parallel' })
 
 const UTM = 'EPSG:32632'
-// The drawn ground is 3 m under the cameras: at this scale the flight is 120 m high, too low for
-// the air's refraction, which only the app corrects (the package's README says so).
-const GROUND = { scale: 40, at: [412000, 5300000, 200] }
+// The drawn ground is 3 m under the cameras: at this scale the flight is 3 km high, where the air
+// bends the rays. In photos this small that is a hundredth of a pixel, which `refractAll` has both
+// correct all the same.
+const GROUND = { scale: 1000, at: [412000, 5300000, 200] }
+const refractAll = { refractionMinShiftPx: 0 }
 
-/** Draws the scene in the page, imports it into a new project of the app and keeps it at `window.scene`. */
-async function setUp(page, { scene, type, lensKnown }) {
+/**
+ * Draws the scene in the page, imports it into a new project of the app and keeps it at
+ * `window.scene`. `size`: the photos' size as a share of the drawn one's.
+ */
+async function setUp(page, { scene, type, lensKnown, size = 1 }) {
+  // On a graphics card the app may compute depth maps and texture another way.
+  await page.addInitScript(() => localStorage.setItem('websfm.compute.useGpu', 'false'))
   await page.goto('/')
   await expect(page.locator('.loading-overlay')).toHaveCount(0)
   await page.evaluate(
-    async ({ scene, type, lensKnown, crs }) => {
+    async ({ scene, type, lensKnown, size, crs, tuning }) => {
       const room = await import('/packages/websfm-core/test/room.js')
       const { useProjectsStore } = await import('/src/stores/useProjectsStore.js')
       const { useImagesStore } = await import('/src/stores/useImagesStore.js')
       const { useSensorsStore } = await import('/src/stores/useSensorsStore.js')
+      const { setTuningOverride } = await import('/src/stores/tuningOverrides.js')
+      const { shrink } = await import('/packages/websfm-core/src/photos.js')
+      for (const [key, value] of Object.entries(tuning)) setTuningOverride('sfm', [key], value)
       const projects = useProjectsStore()
       const project = await projects.createProject('Parity', type, crs)
       const id = project?.id ?? projects.projects.at(-1).id
       if (projects.currentProjectId !== id) await projects.openProject(id)
 
-      const photos = (scene === 'room' ? room.drawRoom(6) : room.drawGround()).map((p) => ({ ...p, id: `${p.id}.png` }))
+      const photos = (scene === 'room' ? room.drawRoom(6) : room.drawGround()).map((p) => {
+        const [width, height] = [size * p.width, size * p.height]
+        return { ...p, id: `${p.id}.png`, data: shrink(p, width, height), width, height }
+      })
       const files = []
       for (const { id, data, width, height } of photos) {
         const canvas = new OffscreenCanvas(width, height)
@@ -37,7 +50,7 @@ async function setUp(page, { scene, type, lensKnown }) {
       }
       await useImagesStore().addImages(files)
       const sensors = useSensorsStore()
-      const lens = lensKnown ? { focal: room.ROOM.focal, ...room.ROOM.lens } : null
+      const lens = lensKnown ? { focal: size * room.ROOM.focal, ...room.ROOM.lens } : null
       if (lens)
         for (const s of sensors.sensors) {
           sensors.updateSensor(s.id, 'focalUnit', 'px')
@@ -47,7 +60,7 @@ async function setUp(page, { scene, type, lensKnown }) {
       const { focal, ...terms } = lens ?? {}
       window.scene = { photos, camera: lens ? { focal, lens: { model: 'brown', ...terms } } : undefined }
     },
-    { scene, type, lensKnown, crs: UTM },
+    { scene, type, lensKnown, size, crs: UTM, tuning: refractAll },
   )
 }
 
@@ -130,7 +143,7 @@ async function compareMatching(page, detect) {
 async function compareModels(page, survey = null) {
   await run(page, 'run_sparse')
   return page.evaluate(
-    async ({ survey, crs }) => {
+    async ({ survey, crs, settings }) => {
       const core = await import('/packages/websfm-core/src/index.js')
       const { useImagesStore } = await import('/src/stores/useImagesStore.js')
       const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
@@ -141,21 +154,24 @@ async function compareModels(page, survey = null) {
       await ensureProjection(crs)
       const s = useReconstructionStore()
       const { images, pairs } = window.scene
-      const own = await core.reconstruct({
-        images: images.map((im) => ({ ...im, position: survey?.positions?.[im.id] })),
-        pairs,
-        scene: useProjectsStore().currentSceneType,
-        ...(survey
-          ? {
-              gcps: survey.gcps ?? [],
-              crs: {
-                epsg: 32632,
-                toLonLat: (p) => transform(p, crs, 'EPSG:4326'),
-                fromLonLat: (p) => transform(p, 'EPSG:4326', crs),
-              },
-            }
-          : {}),
-      })
+      const own = await core.reconstruct(
+        {
+          images: images.map((im) => ({ ...im, position: survey?.positions?.[im.id] })),
+          pairs,
+          scene: useProjectsStore().currentSceneType,
+          ...(survey
+            ? {
+                gcps: survey.gcps ?? [],
+                crs: {
+                  epsg: 32632,
+                  toLonLat: (p) => transform(p, crs, 'EPSG:4326'),
+                  fromLonLat: (p) => transform(p, 'EPSG:4326', crs),
+                },
+              }
+            : {}),
+        },
+        { settings },
+      )
       if (survey) await s.georeference()
 
       const cloud = s.clouds.find((c) => c.id === s.mainSparseId)
@@ -164,7 +180,8 @@ async function compareModels(page, survey = null) {
         .map((im) => {
           const c = cloud.cameras.get(im.uuid)
           const center = [0, 1, 2].map((j) => -(c.R[0][j] * c.t[0] + c.R[1][j] * c.t[1] + c.R[2][j] * c.t[2]))
-          return { id: im.name, R: c.R, center, K: c.K, dist: s.frameModelFor(im).dist }
+          const { dist, refraction } = s.frameModelFor(im)
+          return { id: im.name, R: c.R, center, K: c.K, dist, refraction }
         })
         .sort((a, b) => (a.id < b.id ? -1 : 1))
       const ours = [...own.cameras].sort((a, b) => (a.id < b.id ? -1 : 1))
@@ -204,6 +221,13 @@ async function compareModels(page, survey = null) {
           ),
         ),
       }
+      // The bend at 45° from the vertical (its tangent is 1), and the vertical it is counted from.
+      const bends = (list) => list.map((c) => c.refraction?.k ?? 0)
+      out.refraction = {
+        app: bends(app),
+        off: max(app.map((c, i) => Math.abs((c.refraction?.k ?? 0) - (ours[i].refraction?.k ?? 0)))),
+        up: max(app.map((c, i) => far(c.refraction?.up ?? [0], ours[i].refraction?.up ?? [0]))),
+      }
       if (!survey) return out
       const world = core.toWorld(own.georeference, Float64Array.from(ours.flatMap((c) => c.center)))
       const inWorld = ours.map((_, i) => [...world.subarray(3 * i, 3 * i + 3)])
@@ -219,7 +243,7 @@ async function compareModels(page, survey = null) {
       out.offTruth = max(ours.map((c, i) => far(inWorld[i], survey.truth[c.id])))
       return out
     },
-    { survey, crs: UTM },
+    { survey, crs: UTM, settings: refractAll },
   )
 }
 
@@ -231,13 +255,168 @@ function expectSameModel(r) {
   expect(r.centers).toBeLessThan(1e-9)
   expect(r.rotations).toBeLessThan(1e-9)
   expect(r.lensPx).toBeLessThan(1e-6)
+  expect(r.refraction.off).toBeLessThan(1e-12)
+  expect(r.refraction.up).toBeLessThan(1e-9)
 }
 
 function expectSameGeoreference(r, method, count) {
   expect(r.georeference.app).toEqual({ method, count })
   expect(r.georeference.core).toEqual({ method, count })
-  expect(r.georeference.rms).toBeLessThan(1e-6)
-  expect(r.georeference.metres).toBeLessThan(1e-5)
+  expect(r.georeference.rms).toBeLessThan(1e-5)
+  expect(r.georeference.metres).toBeLessThan(1e-4)
+  // 34 µrad at 3 km, by the standard atmosphere.
+  for (const k of r.refraction.app) expect(k).toBeCloseTo(34e-6, 6)
+}
+
+/**
+ * Every stage after the sparse model from both, on the app's own model so that each stage
+ * starts from the same numbers. → what differs, how much there was to compare.
+ */
+async function compareProducts(page) {
+  // Fewer steps than the dialog's defaults, for the time they take; the same on both sides.
+  const quick = { quality: 'high', method: 'fast', maxSources: 3, iterations: 2 }
+  await run(page, 'run_depth', { ...quick, maxDim: 320 })
+  await run(page, 'run_dense')
+  await run(page, 'run_dem')
+  await run(page, 'run_ortho')
+  await run(page, 'run_mesh', { preset: 'low', texture: false })
+  await run(page, 'run_texture')
+  return page.evaluate(async ({ iterations, ...quick }) => {
+    const { useProjectsStore } = await import('/src/stores/useProjectsStore.js')
+    const { useImagesStore } = await import('/src/stores/useImagesStore.js')
+    const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
+    const { loadDepthFiles, loadDepthIndex } = await import('/src/utils/opfs.js')
+    const { readDepthFiles } = await import('/src/core/dense/depthFileReader.js')
+    const { readDepthMap } = await import('/packages/websfm-core/src/dense.js')
+    const { exposureOfTags } = await import('/packages/websfm-core/src/camera.js')
+    const s = useReconstructionStore()
+    const { photos, exif } = window.scene
+    const plain = (v) => JSON.parse(JSON.stringify(v))
+
+    // The app's model as reconstruct() would return it.
+    const cloud = s.clouds.find((c) => c.id === s.mainSparseId)
+    const byUuid = new Map(useImagesStore().images.map((im) => [im.uuid, im]))
+    const uuids = [...cloud.cameras.keys()]
+    const { points } = cloud
+    const toCamera = points.viewUuids.map((u) => uuids.indexOf(u))
+    const model = {
+      cameras: uuids.map((uuid) => {
+        const im = byUuid.get(uuid)
+        const { R, t, K } = plain(cloud.cameras.get(uuid))
+        const { dist, refraction } = plain(s.frameModelFor(im))
+        const { width, height } = photos[0]
+        const lens = dist && { model: 'brown', ...dist }
+        return {
+          id: im.name,
+          name: im.name,
+          width,
+          height,
+          R,
+          t,
+          K,
+          lens,
+          refraction,
+          exposure: exposureOfTags(exif[im.name]),
+        }
+      }),
+      points: {
+        count: points.length,
+        positions: Float64Array.from(points.pos.subarray(0, 3 * points.length)),
+        observations: {
+          start: Uint32Array.from(points.vstart.subarray(0, points.length + 1)),
+          camera: Uint32Array.from(points.vcam.subarray(0, points.viewTotal), (v) => toCamera[v]),
+        },
+      },
+      georeference: { ...plain(s.georef.sim), epsg: 32632, metresPerUnit: 1 },
+    }
+
+    const worker = new Worker('/tests/browser/fixtures/core-worker.js', { type: 'module' })
+    const core = (module, fn, ...args) =>
+      new Promise((resolve, reject) => {
+        worker.onmessage = ({ data }) => (data.error ? reject(new Error(`${fn}: ${data.error}`)) : resolve(data.result))
+        worker.onerror = (e) => reject(new Error(`${fn}: ${e.message}`))
+        worker.postMessage({ module, fn, args })
+      })
+    const differ = []
+    const compare = (what, app, own) => {
+      if (!(app?.length > 0) || app.length !== own?.length)
+        return differ.push(`${what}: ${app?.length} / ${own?.length}`)
+      let count = 0,
+        most = 0
+      for (let i = 0; i < app.length; i++) {
+        if (Object.is(app[i], own[i])) continue
+        count++
+        most = Math.max(most, Math.abs(app[i] - own[i]))
+      }
+      if (count) differ.push(`${what}: ${count} of ${app.length} values, by up to ${most}`)
+    }
+    const bytes = async (blob) => new Uint8Array(await blob.arrayBuffer())
+
+    const maps = await core(
+      'dense',
+      'depthMaps',
+      { model, photos },
+      {
+        ...{ ...quick, maxSize: 320, settings: { iterations } },
+        ...{ scene: 'aerial', gpu: false },
+      },
+    )
+    const project = useProjectsStore().currentProjectId
+    const saved = await loadDepthFiles(project, (await loadDepthIndex(project)).maps)
+    if (saved.map((m) => byUuid.get(m.uuid).name).join() !== maps.map((m) => m.id).join())
+      differ.push('maps: their order')
+    for (const [i, m] of maps.entries()) {
+      const [a, b] = [await readDepthFiles(saved[i]), await readDepthMap(m)]
+      compare(`${m.id}: depth`, a.depth, b.depth)
+      compare(`${m.id}: cost`, a.cost, b.cost)
+      compare(`${m.id}: colours`, a.rgb, b.colors)
+    }
+
+    const dense = await core('dense', 'fuseDepthMaps', maps, { scene: 'aerial' })
+    const appDense = s.clouds.find((c) => c.kind === 'dense')
+    compare('cloud: positions', appDense.pos, dense.positions)
+    compare('cloud: colours', appDense.col, dense.colors)
+    compare('cloud: normals', appDense.nrm, dense.normals)
+
+    const place = (r) => [r.width, r.height, r.gsd, r.originX, r.originY]
+    const dem = await core('products', 'buildDem', { cloud: dense, model }, {})
+    compare('DEM: place', place(s.dem), place(dem))
+    compare('DEM: heights', s.dem.data, dem.heights)
+
+    const ortho = await core('products', 'buildOrthophoto', { surface: dem, maps, model, photos }, {})
+    compare('orthophoto: place', place(s.ortho), place(ortho))
+    compare('orthophoto: photo of each cell', s.ortho.sourceLabels, ortho.sources.labels)
+    compare('orthophoto: file', await bytes(s.ortho.cog), await bytes(ortho.geotiff))
+
+    const mesh = await core('products', 'buildMesh', dense, { quality: 'low' })
+    const [appMesh, appTextured] = [false, true].map((t) =>
+      s.clouds.find((c) => c.kind === 'mesh' && !!c.texture === t),
+    )
+    compare('mesh: positions', appMesh.pos, mesh.positions)
+    compare('mesh: triangles', appMesh.idx, mesh.indices)
+    compare('mesh: colours', appMesh.col, mesh.colors)
+
+    const textured = await core('products', 'textureMesh', { mesh, model, photos }, { gpu: false })
+    compare('texture: positions', appTextured.pos, textured.positions)
+    compare('texture: coordinates', appTextured.uv, textured.uvs)
+    const { data, pages } = appTextured.texture
+    if (pages.length !== textured.texture.pages.length) differ.push('texture: pages')
+    for (const [i, { offset, length }] of pages.entries())
+      compare(
+        `texture: page ${i}`,
+        data.subarray(offset, offset + length),
+        await bytes(textured.texture.pages[i].image),
+      )
+    worker.terminate()
+    return {
+      differ,
+      refracted: model.cameras.filter((c) => c.refraction).length,
+      maps: maps.length,
+      points: dense.count,
+      cells: dem.heights.filter((h) => !Number.isNaN(h)).length,
+      triangles: mesh.triangleCount,
+    }
+  }, quick)
 }
 
 test('photos alone: the app and websfm-core give the same model', async ({ page }) => {
@@ -268,10 +447,7 @@ test('an aerial block: the app and websfm-core place it the same by GCPs and by 
     const world = (P) => P.map((v, i) => at[i] + scale * v)
     const truth = Object.fromEntries(photos.map((p) => [p.id, world(p.center)]))
     const positions = Object.fromEntries(
-      photos.map((p) => [
-        p.id,
-        { ...Object.fromEntries(world(p.center).map((v, i) => ['xyz'[i], v])), accuracy: 0.05 },
-      ]),
+      photos.map((p) => [p.id, { ...Object.fromEntries(world(p.center).map((v, i) => ['xyz'[i], v])), accuracy: 1 }]),
     )
     const targets = [
       [-0.9, -0.8],
@@ -287,7 +463,7 @@ test('an aerial block: the app and websfm-core place it the same by GCPs and by 
       const marks = []
       for (let k = o.start[i]; k < o.start[i + 1]; k++)
         marks.push({ image: photos[o.camera[k]].id, x: o.pixels[2 * k], y: o.pixels[2 * k + 1], accuracy: 0.5 })
-      return { name: `G${i}`, x, y, z, accuracy: 0.02, marks, check: i === 5 }
+      return { name: `G${i}`, x, y, z, accuracy: 0.5, marks, check: i === 5 }
     })
     await usePosesStore().addPoses(
       photos.map((p) => {
@@ -322,7 +498,7 @@ test('an aerial block: the app and websfm-core place it the same by GCPs and by 
   expectSameModel(byGcps)
   expectSameGeoreference(byGcps, 'gcps', 5)
   // Both could be wrong alike: the model also lies where the photos were drawn from (m).
-  expect(byGcps.offTruth).toBeLessThan(0.1)
+  expect(byGcps.offTruth).toBeLessThan(2.5)
 
   await page.evaluate(async () => {
     const { useGcpsStore } = await import('/src/stores/useGcpsStore.js')
@@ -331,5 +507,51 @@ test('an aerial block: the app and websfm-core place it the same by GCPs and by 
   const byPositions = await compareModels(page, { ...survey, gcps: [] })
   expectSameModel(byPositions)
   expectSameGeoreference(byPositions, 'poses', 9)
-  expect(byPositions.offTruth).toBeLessThan(0.02)
+  expect(byPositions.offTruth).toBeLessThan(0.5)
+})
+
+test('the later stages: the app and websfm-core make the same products from one model', async ({
+  page,
+  browserName,
+}) => {
+  // About one run in five stops there inside the app's first depth map, with one thread or
+  // several, and never ends; the others give the same products too.
+  test.skip(browserName === 'webkit', "Playwright's WebKit on Linux sometimes hangs in a depth map")
+  test.setTimeout(240_000)
+  await setUp(page, { scene: 'ground', type: 'aerial', lensKnown: true, size: 0.5 })
+  await page.evaluate(async ({ scale, at }) => {
+    const { useImagesStore } = await import('/src/stores/useImagesStore.js')
+    const { usePosesStore } = await import('/src/stores/usePosesStore.js')
+    const { useProjectsStore } = await import('/src/stores/useProjectsStore.js')
+    const { photos } = window.scene
+    // The photos are equally bright, so exposures that say otherwise show in the colours: both
+    // start their matching of them from there.
+    window.scene.exif = Object.fromEntries(
+      photos.map((p, i) => [p.id, { ExposureTime: 1 / (200 + 40 * i), ISO: 100, FNumber: 4 }]),
+    )
+    for (const im of useImagesStore().images) {
+      const { ExposureTime: exposureTime, ISO: iso, FNumber: fNumber } = window.scene.exif[im.name]
+      im.meta = { ...im.meta, exposureTime, iso, fNumber }
+    }
+    await usePosesStore().addPoses(
+      photos.map((p) => {
+        const [x, y, z] = p.center.map((v, i) => at[i] + scale * v)
+        return { imageName: p.id, x, y, z, accXYZ: 1 }
+      }),
+      useProjectsStore().currentCrs,
+    )
+  }, GROUND)
+  await run(page, 'run_detect', { maxKeypoints: 800 })
+  await run(page, 'run_match', { strategy: 'exhaustive' })
+  await run(page, 'run_sparse')
+  await page.evaluate(async () => {
+    const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
+    await useReconstructionStore().georeference()
+  })
+  const r = await compareProducts(page)
+  expect(r.differ).toEqual([])
+  expect(r).toMatchObject({ refracted: 9, maps: 9 })
+  expect(r.points).toBeGreaterThan(50_000)
+  expect(r.cells).toBeGreaterThan(50_000)
+  expect(r.triangles).toBeGreaterThan(2000)
 })
