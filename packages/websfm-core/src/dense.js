@@ -275,5 +275,6 @@ export async function fuseDepthMaps(maps, options = {}) {
     positions: pos.subarray(0, 3 * count),
     colors: col.subarray(0, 3 * count),
     normals: nrm.subarray(0, 3 * count),
+    spacing: result.summary?.mergeCell ?? null,
   }
 }

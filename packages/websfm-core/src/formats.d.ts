@@ -1,0 +1,52 @@
+// Types of websfm-core/formats.
+import type { Georeference, Model } from './index.js'
+import type { Cloud, Dem, Mesh, TexturedMesh } from './products.js'
+
+export interface WorldOptions {
+  /** Write the coordinates of this survey instead of the model's own. */
+  georeference?: Georeference | null
+}
+
+/** With colours, normals and point classes where the cloud has them. */
+export function cloudToPly(cloud: Cloud, options?: WorldOptions & { /** Default true. */ binary?: boolean }): Blob
+
+/** LAS 1.2. Classes go to `classification`, heights above ground to an extra field. */
+export function cloudToLas(
+  cloud: Cloud,
+  options?: WorldOptions & { /** Default: the survey's. */ epsg?: number | null },
+): Blob
+
+export function meshToPly(mesh: Mesh, options?: WorldOptions & { binary?: boolean }): Blob
+
+/** The files by name: the OBJ, and for a textured mesh its MTL and pictures. */
+export function meshToObj(
+  mesh: Mesh | TexturedMesh,
+  options?: WorldOptions & { /** Default 'mesh'. */ name?: string },
+): Record<string, Blob>
+
+export interface ShiftedOptions extends WorldOptions {
+  /** Written around this point. Default: a round one near the middle where the coordinates are large. */
+  origin?: [number, number, number]
+}
+/** Add `origin` to the file's coordinates to get the mesh's. */
+export interface Shifted {
+  file: Blob
+  origin: [number, number, number]
+}
+
+export function meshToStl(mesh: Mesh, options?: ShiftedOptions): Shifted
+
+/** A binary glTF, the texture inside. */
+export function meshToGlb(
+  mesh: Mesh | TexturedMesh,
+  options?: ShiftedOptions & { /** Turn z up into glTF's y up. Default true. */ yUp?: boolean },
+): Promise<Shifted>
+
+/** A Cloud-Optimized GeoTIFF. An orthophoto is one already: `orthophoto.geotiff`. */
+export function demToGeotiff(dem: Dem): Promise<Blob>
+
+/** The cameras as nerfstudio's transforms.json, in the model's coordinates, the photos as they are. */
+export function transformsJson(model: Model): {
+  camera_model: 'OPENCV' | 'OPENCV_FISHEYE'
+  frames: ({ file_path: string; transform_matrix: number[][] } & Record<string, number | string | number[][]>)[]
+}

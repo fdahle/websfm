@@ -43,6 +43,16 @@
       "node": "./dist/node/dense.js",
       "default": "./dist/dense.js"
     },
+    "./products": {
+      "types": "./dist/products.d.ts",
+      "node": "./dist/node/products.js",
+      "default": "./dist/products.js"
+    },
+    "./formats": {
+      "types": "./dist/formats.d.ts",
+      "node": "./dist/node/formats.js",
+      "default": "./dist/formats.js"
+    },
     "./colmap": {
       "types": "./dist/colmap.d.ts",
       "node": "./dist/node/colmap.js",

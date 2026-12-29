@@ -279,9 +279,13 @@ export type WasmSource = string | URL | Request | Response | BufferSource | WebA
  * bundler or server keeps the files where the package has them.
  */
 export function initWasm(sources?: {
-  detection?: WasmSource
-  matching?: WasmSource
-  reconstruction?: WasmSource
+  'detection'?: WasmSource
+  'matching'?: WasmSource
+  'reconstruction'?: WasmSource
+  /** For websfm-core/products, which builds meshes with it. */
+  'mesh'?: WasmSource
+  /** The same for meshes too large for 4 GB, where the browser has 64-bit WebAssembly. */
+  'mesh-64'?: WasmSource
 }): Promise<void>
 
 /** Finds SIFT keypoints. */

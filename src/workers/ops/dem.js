@@ -25,7 +25,7 @@ import {
 } from '../../core/products/geotiff.js'
 import { DEM_PLANE_MAX, DEM_TILE, demAutoMaxSide } from '../../core/products/rasterSize.js'
 import { DEFAULT_BUDGET_BYTES, formatBytes } from '../../core/dense/memBudget.js'
-import { unitName as frameUnitName } from '../../core/products/rasterUnits.js'
+import { unitName as frameUnitName } from '../../core/products/unitName.js'
 import { pluralize } from '../../core/textFormat.js'
 import { createBlockProgress } from '../../utils/blockProgress.js'
 import { deflateTile } from '../deflateTile.js'
@@ -53,7 +53,8 @@ export function makeDemOps() {
   // Build a DEM: transform the (dense) points into the chosen frame, rasterise a
   // height grid, and bake a hillshaded preview. Pure compute lives in
   // core/{projection,georef,dem}.js. Returns the grid (+ its frame descriptor so
-  // the ortho pass reuses the exact same frame).
+  // the ortho pass reuses the exact same frame). settings.previews false: no preview
+  // picture (websfm-core, which may have no canvas to draw it on).
   async function generateDem([input], { emit }) {
     const { points, cameras = [], frame: frameSpec, settings = {} } = input
     const camMap = new Map(cameras.map((c) => [c.uuid, { R: c.R, t: c.t, K: c.K }]))
@@ -133,7 +134,7 @@ export function makeDemOps() {
 
     // A rebuild keeps the previous DEM's symbology (an automatic range follows the new
     // heights; a manual one is the user's and stays).
-    const previewBlob = await demPreviewPng(grid, settings.style)
+    const previewBlob = settings.previews === false ? null : await demPreviewPng(grid, settings.style)
     const unitLabel = frameUnitName(frame.unit)
     emit('log', [
       `${label}: ${grid.width}×${grid.height} @ ${grid.gsd.toPrecision(3)} ${unitLabel}/px, ` +
@@ -385,7 +386,7 @@ export function makeDemOps() {
     // The builder's overview must be the level the support was binned to.
     const support =
       ovLevels[ovIndex].width === ov.width && ovLevels[ovIndex].height === ov.height ? supportOv.finish() : null
-    const previewBlob = await demPreviewPng(grid, settings.style)
+    const previewBlob = settings.previews === false ? null : await demPreviewPng(grid, settings.style)
     emit('log', [
       `${label}: ${geom.width}×${geom.height} @ ${geom.gsd.toPrecision(3)} ${unit}/px in ` +
         `${pluralize(res.blocks, 'block')} of ${DEM_BLOCK}² on ${pluralize(session.workers, 'worker')}, ` +

@@ -9,12 +9,9 @@
 import { ensureProjection, isGeographic, linearCrsUnit, metresPerCrsUnit, transform } from '../crs.js'
 import { pixelToWorld } from '../io/rasterSample.js'
 import { pointScaleFactor } from './localFrame.js'
+import { unitName } from './unitName.js'
 
-/** A product/frame `unit` field as a label: 'model' → 'model units'; empty → null. */
-export function unitName(unit) {
-  if (!unit) return null
-  return unit === 'model' ? 'model units' : unit
-}
+export { unitName }
 
 /**
  * Horizontal and vertical unit labels of a raster record. An explicit `unit`

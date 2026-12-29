@@ -21,7 +21,7 @@ import { createCogBuilder, geoKeysForEpsg, crsTagInfo } from '../../core/product
 import { ORTHO_TILE, orthoGridFor } from '../../core/products/rasterSize.js'
 import { TAB_BUFFER_POOL_BYTES, isBufferAllocationFailure } from '../../core/bufferLimit.js'
 import { DEFAULT_BUDGET_BYTES, formatBytes } from '../../core/dense/memBudget.js'
-import { unitName as frameUnitName } from '../../core/products/rasterUnits.js'
+import { unitName as frameUnitName } from '../../core/products/unitName.js'
 import { nounFor, ordinal, pluralize } from '../../core/textFormat.js'
 import { createBlockProgress, createStepProgress, createLogPacer } from '../../utils/blockProgress.js'
 import { deflateTile } from '../deflateTile.js'
@@ -495,11 +495,11 @@ export function makeOrthoOps({ rasterize } = {}) {
     emit('progress', [1, 1, msg('progress.label.writingGeotiff'), 0.96, 'write'])
     const { parts, preview } = await builder.finish()
     const cog = new Blob(parts, { type: 'image/tiff' })
-    const previewBlob = await rasterToPng(
-      new ImageData(preview.data, preview.width, preview.height),
-      preview.width,
-      preview.height,
-    )
+    // As in dem.js: settings.previews false leaves the picture out.
+    const previewBlob =
+      settings.previews === false
+        ? null
+        : await rasterToPng(new ImageData(preview.data, preview.width, preview.height), preview.width, preview.height)
 
     const { covered, sampled, filled, surfaceCells, stats } = res
     if (decode) {

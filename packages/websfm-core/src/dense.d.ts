@@ -112,6 +112,8 @@ export interface PointCloud {
   /** r, g, b. */
   colors: Uint8Array
   normals: Float32Array
+  /** About how far apart the points are, in units of the model. */
+  spacing: number | null
 }
 
 export interface FuseOptions extends RunOptions {

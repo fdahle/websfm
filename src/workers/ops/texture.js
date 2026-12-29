@@ -177,11 +177,12 @@ export function makeTextureOps({ rasterize } = {}) {
     run.pages = null
     // Encode the pages (JPEG) into one buffer, with each page's slice.
     const quality = run.settings.jpegQuality ?? TEXTURE_TUNING.jpegQuality
+    // settings.encodePage(page, quality) → a Blob: another encoder (websfm-core, which may
+    // run where there is no canvas).
+    const encode = run.settings.encodePage ?? jpegPage
     const blobs = []
     for (const p of out.pages) {
-      const canvas = new OffscreenCanvas(p.width, p.height)
-      canvas.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(p.data, p.width, p.height), 0, 0)
-      blobs.push(await canvas.convertToBlob({ type: 'image/jpeg', quality }))
+      blobs.push(await encode(p, quality))
       p.data = null
     }
     const total = blobs.reduce((a, b) => a + b.size, 0)
@@ -195,13 +196,13 @@ export function makeTextureOps({ rasterize } = {}) {
         height: out.pages[i].height,
         offset: off,
         length: blobs[i].size,
-        type: 'image/jpeg',
+        type: blobs[i].type,
       })
       off += blobs[i].size
     }
     emit('log', [
       `Texture: ${out.count.toLocaleString('en')} triangles, ${out.nVerts.toLocaleString('en')} vertices, ` +
-        `${pages.length} page${pages.length === 1 ? '' : 's'} (${(total / 1e6).toFixed(1)} MB JPEG) ` +
+        `${pages.length} page${pages.length === 1 ? '' : 's'} (${(total / 1e6).toFixed(1)} MB) ` +
         `in ${((performance.now() - run.t0) / 1000).toFixed(1)} s`,
       'info',
       'Products',
@@ -231,6 +232,13 @@ export function makeTextureOps({ rasterize } = {}) {
     textureFinish: textureFinishOp,
     textureAbort: textureAbortOp,
   }
+}
+
+// An atlas page (RGBA) as a JPEG.
+function jpegPage(p, quality) {
+  const canvas = new OffscreenCanvas(p.width, p.height)
+  canvas.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(p.data, p.width, p.height), 0, 0)
+  return canvas.convertToBlob({ type: 'image/jpeg', quality })
 }
 
 // A run's log and progress through `emit` (the request now running on it).

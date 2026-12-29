@@ -15,8 +15,8 @@ const wasmDir = join(root, 'src/wasm')
 // The build tool Vite brings with it.
 const esbuild = createRequire(createRequire(join(root, 'package.json')).resolve('vite'))('esbuild')
 
-const MODULES = ['detection', 'matching', 'reconstruction', 'reconstruction-mt']
-const CRATES = ['sift', 'matching', 'reconstruction']
+const MODULES = ['detection', 'matching', 'reconstruction', 'reconstruction-mt', 'mesh', 'mesh-64']
+const CRATES = ['sift', 'matching', 'reconstruction', 'mesh']
 // Entries of core/help/licenses.js whose code is in these modules.
 const HAND_TAKEN = ['JAMA', 'MAGSAC++']
 
@@ -25,7 +25,13 @@ const HAND_TAKEN = ['JAMA', 'MAGSAC++']
 const BUNDLED = ['delaunator', 'robust-predicates']
 
 // What a user imports: websfm-core, and websfm-core/<name> for the others.
-const ENTRIES = ['index', 'colmap', 'gpu', 'dense']
+const ENTRIES = ['index', 'colmap', 'gpu', 'dense', 'products', 'formats']
+// Entries that need WebAssembly in Node which the others do not.
+const NODE_ALSO = { products: ['node-mesh'] }
+
+// The app reads GeoTIFFs with the npm package geotiff; here only the package's own files are
+// read back, by a small reader in its place.
+const REPLACED = { geotiff: join(here, 'src/ownTiff.js') }
 
 /**
  * Bundles the entries as ES modules; the WebAssembly glue stays outside, in ./wasm/.
@@ -34,7 +40,9 @@ const ENTRIES = ['index', 'colmap', 'gpu', 'dense']
 async function bundle(dist) {
   const { metafile } = await esbuild.build({
     absWorkingDir: root,
-    entryPoints: [...ENTRIES, 'node'].map((name) => join(here, 'src', `${name}.js`)),
+    entryPoints: [...ENTRIES, 'node', ...Object.values(NODE_ALSO).flat()].map((name) =>
+      join(here, 'src', `${name}.js`),
+    ),
     outdir: dist,
     entryNames: '[name]',
     chunkNames: 'shared-[hash]',
@@ -50,6 +58,8 @@ async function bundle(dist) {
       {
         name: 'wasm-beside-the-code',
         setup(b) {
+          for (const [name, path] of Object.entries(REPLACED))
+            b.onResolve({ filter: new RegExp(`^${name}$`) }, () => ({ path }))
           b.onResolve({ filter: /\/wasm\/[\w-]+\/[\w-]+\.js$/ }, (a) => {
             const path = relative(wasmDir, resolve(a.resolveDir, a.path)).replace(/\\/g, '/')
             if (!MODULES.includes(path.split('/')[0]))
@@ -75,9 +85,10 @@ async function bundle(dist) {
   // In Node an entry waits for the WebAssembly to be read from disk.
   await mkdir(join(dist, 'node'))
   await Promise.all(
-    ENTRIES.map((name) =>
-      writeFile(join(dist, 'node', `${name}.js`), `import '../node.js'\nexport * from '../${name}.js'\n`),
-    ),
+    ENTRIES.map((name) => {
+      const first = ['node', ...(NODE_ALSO[name] ?? [])].map((file) => `import '../${file}.js'\n`)
+      return writeFile(join(dist, 'node', `${name}.js`), `${first.join('')}export * from '../${name}.js'\n`)
+    }),
   )
   return [...npm.values()]
 }
