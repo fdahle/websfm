@@ -79,6 +79,8 @@ export interface CameraInput {
   cy?: number
   /** A lens with distortion counts as calibrated: the solver keeps it, and the focal length with it. */
   lens?: Lens
+  /** For scanned film: the camera's calibration certificate, instead of focal, cx and cy. */
+  film?: FilmCamera
   /** What the solver may not change in a camera it refines: true for all of it, or a list of terms. */
   fixed?: boolean | ('focal' | 'cx' | 'cy' | 'k1' | 'k2' | 'k3' | 'k4' | 'k5' | 'k6' | 'p1' | 'p2' | 'b1' | 'b2')[]
   /** EXIF tags by their usual names; the focal length is read from them when `focal` is not given. */
@@ -92,6 +94,37 @@ export interface CameraInput {
     Orientation?: number | string
     [tag: string]: unknown
   }
+}
+
+/** A fiducial mark in a scan, in pixels. */
+export interface FiducialMark {
+  /** The same name as the camera's mark (FilmCamera.marks). */
+  name: string
+  x: number
+  y: number
+}
+
+/** A film camera as its calibration certificate gives it, in millimetres. */
+export interface FilmCamera {
+  focal: number
+  /** In the marks' coordinates. Default [0, 0]. */
+  principalPoint?: [number, number]
+  /**
+   * The fiducial marks, with y up or down. Named as findFiducials names them ('corner-tl' …
+   * for where a mark is on an upright scan), scans turned or mirrored on the scanner are
+   * recognised from the small differences between the marks' distances. Where all are the
+   * same, name the marks of a turned scan as they are on the film. Other names work too.
+   */
+  marks: { name: string; x: number; y: number }[]
+  /** How a scan may differ from the film. Default 'affine'. */
+  transform?: 'conformal' | 'affine' | 'projective'
+}
+
+/** How a film scan lies on its film: plain data for the package's other functions. */
+export interface FilmPlacement {
+  transform: { model: string; forward: number[]; inverse: number[]; rmsUm: number; [more: string]: unknown }
+  /** The pictures K describes: the film at `pitchMm` a pixel, the same for all scans of a camera. */
+  frame: { width: number; height: number; pitchMm: number; originX: number; originY: number; [more: string]: unknown }
 }
 
 export interface MatchOptions {
@@ -193,6 +226,8 @@ export interface ImageInput {
   name?: string
   features: Features
   camera?: CameraInput
+  /** A film scan's fiducial marks; findFiducials of websfm-core/film finds them. */
+  fiducials?: FiducialMark[]
   position?: Position
 }
 
@@ -242,6 +277,8 @@ export interface Camera {
   K: { fx: number; fy: number; cx: number; cy: number }
   /** The solved lens; null when it has no distortion. */
   lens: Lens | null
+  /** Only for scanned film: K and the lens are those of its frame, not of the scan's pixels. */
+  film?: FilmPlacement
 }
 
 export interface Points {

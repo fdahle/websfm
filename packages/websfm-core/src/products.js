@@ -20,7 +20,8 @@ import { makeDemOps } from '../../../src/workers/ops/dem.js'
 import { makeMeshOps } from '../../../src/workers/ops/mesh.js'
 import { makeOrthoOps } from '../../../src/workers/ops/ortho.js'
 import { makeTextureOps } from '../../../src/workers/ops/texture.js'
-import { depthEntries, solvedCamera } from './dense.js'
+import { solvedCamera } from './camera.js'
+import { depthEntries } from './dense.js'
 import { photoSource } from './photos.js'
 import { pngBlob } from './png.js'
 import { opContext, runtimeOf } from './run.js'
@@ -228,7 +229,7 @@ export async function buildOrthophoto({ surface, maps, model, photos }, options 
     ? entries.map((m) => {
         const c = byId.get(m.uuid)
         if (!c) throw new Error(`The model has no camera for the depth map "${m.uuid}"`)
-        return { ...solvedCamera(c), url: source.urlOf(c), selfCal: null, fiducial: null }
+        return { ...solvedCamera(c), url: source.urlOf(c), selfCal: null }
       })
     : []
   const { result: o } = await makeOrthoOps({ rasterize: source?.rasterize }).generateOrtho(
@@ -346,7 +347,6 @@ export async function textureMesh({ mesh, model, photos }, options = {}) {
     ...solvedCamera(c),
     url: source.urlOf(c),
     selfCal: null,
-    fiducial: null,
     exposure: null,
     mask: source.maskOf(c),
   }))

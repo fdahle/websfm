@@ -6,7 +6,10 @@ import {
   FRAME_COEFFS,
   coeffsForModel,
   isFisheyeModel,
+  distortionOf,
 } from '../../../src/core/sfm/distortion.js'
+import { emptyFiducialCalibration } from '../../../src/core/sfm/fiducialModel.js'
+import { centreToMarkPx } from '../../../src/core/sfm/pixelConvention.js'
 
 const MODELS = new Set(DISTORTION_MODELS.map((m) => m.id))
 const FIXABLE = ['focal', 'cx', 'cy', ...DISTORTION_COEFFS]
@@ -35,8 +38,54 @@ function metaOf(exif = {}, width, height) {
   }
 }
 
+const TRANSFORMS = { conformal: 2, affine: 3, projective: 4 }
+
+// A film camera's certificate as the app's sensor keeps one (core/sfm/fiducialModel.js). A
+// mark's name is both its place on the scan and its place on the certificate.
+function filmCalibration(film) {
+  const { focal, principalPoint = [0, 0], marks, transform = 'affine' } = film
+  if (!(focal > 0)) throw new TypeError('camera.film.focal is the focal length in millimetres')
+  if (!Object.hasOwn(TRANSFORMS, transform))
+    throw new RangeError(`camera.film.transform is ${Object.keys(TRANSFORMS).join(', ')}`)
+  if (!Array.isArray(marks) || marks.length < 3) throw new TypeError('camera.film.marks needs at least three marks')
+  for (const m of marks)
+    if (m.name == null || !Number.isFinite(m.x) || !Number.isFinite(m.y))
+      throw new TypeError('A mark of camera.film needs name, x and y (millimetres)')
+  if (new Set(marks.map((m) => String(m.name))).size !== marks.length)
+    throw new Error('Two marks of camera.film have the same name')
+  return {
+    ...emptyFiducialCalibration(focal),
+    transform,
+    slotMap: Object.fromEntries(marks.map((m) => [String(m.name), String(m.name)])),
+    marks: marks.map((m) => ({ id: String(m.name), xMm: m.x, yMm: m.y })),
+    ppxMm: principalPoint[0],
+    ppyMm: principalPoint[1],
+  }
+}
+
+/** A film scan's marks as the solver takes them; undefined for any other photo. */
+export function fiducialInput(image) {
+  const film = image.camera?.film
+  if (!film) return undefined
+  const names = new Set(film.marks.map((m) => String(m.name)))
+  const marks = (image.fiducials ?? []).filter((m) => names.has(String(m.name)))
+  const need = Math.max(3, TRANSFORMS[film.transform ?? 'affine'])
+  if (marks.length < need)
+    throw new Error(
+      `The film scan "${image.id}" has ${marks.length} of its camera's fiducial marks and needs ${need}: ` +
+        'add marks to its fiducials, or leave it out',
+    )
+  return marks.map((m) => {
+    if (!Number.isFinite(m.x) || !Number.isFinite(m.y))
+      throw new TypeError(`A fiducial mark of "${image.id}" needs x and y`)
+    return { slot: String(m.name), px: centreToMarkPx(m.x), py: centreToMarkPx(m.y) }
+  })
+}
+
 export function cameraInput(camera, width, height) {
   const c = camera ?? {}
+  if (c.film && [c.focal, c.cx, c.cy].some((v) => v != null))
+    throw new TypeError('A film camera has its focal length and principal point in camera.film, in millimetres')
   const lens = c.lens ?? {}
   const model = lens.model ?? 'brown'
   if (!MODELS.has(model)) throw new RangeError(`Unknown lens model "${model}": use ${[...MODELS].join(', ')}`)
@@ -49,16 +98,33 @@ export function cameraInput(camera, width, height) {
   return {
     meta: metaOf(c.exif, width, height),
     sensor: {
-      kind: 'digital',
+      kind: c.film ? 'film' : 'digital',
+      ...(c.film ? { fiducialCalibration: filmCalibration(c.film) } : {}),
       focal,
       focalUnit: 'px',
       cx: number(c.cx, 'camera.cx'),
       cy: number(c.cy, 'camera.cy'),
-      width,
-      height,
+      // Each scan of one film camera has a size of its own.
+      width: c.film ? null : width,
+      height: c.film ? null : height,
       ...Object.fromEntries(DISTORTION_COEFFS.map((k) => [k, number(lens[k], `camera.lens.${k}`) ?? 0])),
       distortionModel: model,
       fixed: [...fixed],
     },
   }
 }
+
+/** A camera of the model as the operations take it, without its pixels. */
+export const solvedCamera = (c) => ({
+  uuid: String(c.id),
+  name: c.name ?? String(c.id),
+  R: c.R,
+  t: c.t,
+  K: c.K,
+  dist: c.lens ? distortionOf(cameraInput({ lens: c.lens }, c.width, c.height).sensor) : null,
+  width: c.width,
+  height: c.height,
+  // How a film scan lies on its film, by the two names the operations have for it.
+  fid: c.film ?? null,
+  fiducial: c.film ?? null,
+})

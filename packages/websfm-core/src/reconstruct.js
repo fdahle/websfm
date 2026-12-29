@@ -4,13 +4,15 @@ import { makeFrameModelResolver } from '../../../src/core/sfm/displayFrame.js'
 import { distortPixel, hasDistortion } from '../../../src/core/sfm/distortion.js'
 import { KP_STRIDE } from '../../../src/core/features/keypoints.js'
 import { SIFT_DESC_LEN } from '../../../src/core/features/siftFeatures.js'
-import { cameraInput } from './camera.js'
+import { cameraInput, fiducialInput } from './camera.js'
+import { outOfFrame } from './filmFrame.js'
 import { placeModel, readSurvey, solverSurvey } from './survey.js'
 
 // The photos that share one lens: the caller's camera.id, else the same size and camera.
 function groupKey(image) {
   if (image.camera?.id != null) return `id:${image.camera.id}`
-  return `like:${JSON.stringify([image.features.width, image.features.height, image.camera ?? null])}`
+  const size = image.camera?.film ? [] : [image.features.width, image.features.height]
+  return `like:${JSON.stringify([...size, image.camera ?? null])}`
 }
 
 function solverImages(images) {
@@ -41,6 +43,7 @@ function solverImages(images) {
         : {}),
       meta,
       sensor: { ...sensor, id: groups.get(key).id },
+      ...(im.camera?.film ? { fiducialDetections: fiducialInput(im) } : {}),
     }
   })
 }
@@ -88,7 +91,9 @@ function plainModel(result, images, features) {
   const frameOf = makeFrameModelResolver({ summary: result.summary, sensors: images.map((im) => im.sensor) })
   const cameras = result.cameras.map((c) => {
     const im = byId.get(c.uuid)
-    const { dist, selfCal } = frameOf(im)
+    const { dist, selfCal, fiducial, filmMissing } = frameOf(im)
+    if (filmMissing)
+      throw new Error(`The fiducial marks of the film scan "${c.uuid}" do not fit its camera: they may lie on one line`)
     // Runs before the solver took over the whole lens left a second correction; none does now.
     if (selfCal) throw new Error('The solver returned a lens in two parts')
     const R = c.R.map((row) => [...row]),
@@ -103,6 +108,7 @@ function plainModel(result, images, features) {
       center: [0, 1, 2].map((j) => -(R[0][j] * t[0] + R[1][j] * t[1] + R[2][j] * t[2])),
       K: { fx: c.K.fx, fy: c.K.fy, cx: c.K.cx, cy: c.K.cy },
       lens: lensOf(dist),
+      ...(fiducial ? { film: structuredClone({ transform: fiducial.transform, frame: fiducial.frame }) } : {}),
       dist,
     }
   })
@@ -118,6 +124,7 @@ function plainModel(result, images, features) {
     pixels: new Float32Array(2 * total),
   }
   const errors = new Float32Array(p.length)
+  const toPhoto = cameras.map(outOfFrame)
   for (let i = 0; i < p.length; i++) {
     let sum = 0
     const X = p.pos[3 * i],
@@ -133,7 +140,8 @@ function plainModel(result, images, features) {
       const z = R[2][0] * X + R[2][1] * Y + R[2][2] * Z + t[2]
       const u = (K.fx * (R[0][0] * X + R[0][1] * Y + R[0][2] * Z + t[0])) / z + K.cx
       const v = (K.fy * (R[1][0] * X + R[1][1] * Y + R[1][2] * Z + t[1])) / z + K.cy
-      const px = cam.dist ? distortPixel(u, v, K, cam.dist) : { x: u, y: v }
+      const bent = cam.dist ? distortPixel(u, v, K, cam.dist) : { x: u, y: v }
+      const px = toPhoto[observations.camera[k]](bent.x, bent.y)
       sum += Math.hypot(px.x - kps[o], px.y - kps[o + 1])
     }
     errors[i] = sum / Math.max(1, observations.start[i + 1] - observations.start[i])

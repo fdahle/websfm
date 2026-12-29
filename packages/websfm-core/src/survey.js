@@ -19,6 +19,7 @@ import { geocentricToGeodetic } from '../../../src/core/ellipsoid.js'
 import { opkMatrix } from '../../../src/core/footprint.js'
 import { REFERENCE_ACCURACY_DEFAULTS } from '../../../src/core/defaults.user.js'
 import { WGS84_A, WGS84_F } from '../../../src/core/constants.js'
+import { intoFrame } from './filmFrame.js'
 
 const finite = (...v) => v.every(Number.isFinite)
 const triple = (v, what, fallback) => {
@@ -179,8 +180,10 @@ const weightOf = (s) => 3 / s.reduce((sum, v) => sum + v * v, 0)
 function pinholeOf(model) {
   const cameras = new Map(model.cameras.map((c) => [String(c.id), c]))
   const straight = (m) => {
-    const { K, lens } = cameras.get(m.image)
-    const p = lens ? undistortPixel(m.x, m.y, K, { ...lens, fisheye: lens.model === 'fisheye' }) : m
+    const camera = cameras.get(m.image)
+    const { K, lens } = camera
+    const at = intoFrame(camera)(m.x, m.y)
+    const p = lens ? undistortPixel(at.x, at.y, K, { ...lens, fisheye: lens.model === 'fisheye' }) : at
     return { imageId: m.image, px: p.x, py: p.y, accuracyX: m.accuracy, accuracyY: m.accuracy }
   }
   return { cameras, straight }

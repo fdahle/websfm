@@ -63,6 +63,11 @@
       "node": "./dist/node/learned.js",
       "default": "./dist/learned.js"
     },
+    "./film": {
+      "types": "./dist/film.d.ts",
+      "node": "./dist/node/film.js",
+      "default": "./dist/film.js"
+    },
     "./colmap": {
       "types": "./dist/colmap.d.ts",
       "node": "./dist/node/colmap.js",

@@ -66,7 +66,8 @@ export function featuresOf(a, b) {
 
 // The lens a photo's putatives are straightened with before the epipolar fit; null: none known.
 function mapperOf(camera, features) {
-  if (!camera) return null
+  // A film camera's lens holds in the film's frame, which only the solve knows.
+  if (!camera || camera.film) return null
   const { meta, sensor } = cameraInput(camera, features.width, features.height)
   const dist = distortionOf(sensor)
   return dist ? makeVerifyMapper(resolveK(meta, sensor), dist) : null

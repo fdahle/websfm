@@ -1,6 +1,10 @@
 // The package's entry websfm-core/formats: the clouds, meshes and DEMs of the other entries as
 // files, written by the app's own writers (core/products/exporters.js, core/io/las.js). Each
 // comes as a Blob, or as a record of name → Blob where a format needs several files.
+import { makeSampleMap } from '../../../src/core/sfm/displayFrame.js'
+import { resampleRgbaMarked } from '../../../src/core/products/undistort.js'
+import { solvedCamera } from './camera.js'
+import { frameSize } from './filmFrame.js'
 import {
   cloudToPlyParts,
   demToCog,
@@ -148,7 +152,7 @@ export function transformsJson(model) {
   const fisheye = cameras.filter((c) => c.lens?.model === 'fisheye').length
   if (fisheye && fisheye < cameras.length)
     throw new Error('transforms.json has one kind of lens: these are fisheye and other cameras together')
-  const images = cameras.map((c) => ({ ...c, K: { ...c.K, fx: c.K.fx + (c.lens?.b1 ?? 0) } }))
+  const images = cameras.map((c) => ({ ...c, ...frameSize(c), K: { ...c.K, fx: c.K.fx + (c.lens?.b1 ?? 0) } }))
   const { frames } = buildTransformsJson({ images })
   return {
     camera_model: fisheye ? 'OPENCV_FISHEYE' : 'OPENCV',
@@ -159,4 +163,23 @@ export function transformsJson(model) {
       return { file_path: f.file_path, transform_matrix: f.transform_matrix, ...pinhole, ...transformsLens(images[i]) }
     }),
   }
+}
+
+/**
+ * A photo with the camera's lens taken out, the same size and with the same K; a film scan
+ * laid straight in its film's frame, the size `frame` gives. What is off the photo is black.
+ */
+export function undistortPhoto(photo, camera, { keepLens = false } = {}) {
+  const { data, width, height } = photo ?? {}
+  if (!(width > 0 && height > 0) || !ArrayBuffer.isView(data) || data.byteLength !== 4 * width * height)
+    throw new TypeError('undistortPhoto needs { data, width, height }: RGBA pixels, as ImageData holds them')
+  if (width !== camera.width || height !== camera.height)
+    throw new RangeError(`The photo is ${width} × ${height}, its camera ${camera.width} × ${camera.height}`)
+  const size = frameSize(camera)
+  const { K, dist, fiducial } = solvedCamera(camera)
+  const map = makeSampleMap({ K, dist: keepLens ? null : dist, fiducial })
+  if (!map) return { data: Uint8ClampedArray.from(data), width, height }
+  const out = resampleRgbaMarked({ data, width, height }, map, size.width, size.height)
+  for (let i = 0; i < (out.outside?.length ?? 0); i++) if (out.outside[i]) out.data.fill(0, 4 * i, 4 * i + 3)
+  return { data: out.data, ...size }
 }

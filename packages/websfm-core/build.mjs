@@ -25,7 +25,7 @@ const HAND_TAKEN = ['JAMA', 'MAGSAC++']
 const BUNDLED = ['delaunator', 'robust-predicates']
 
 // What a user imports: websfm-core, and websfm-core/<name> for the others.
-const ENTRIES = ['index', 'colmap', 'gpu', 'dense', 'products', 'tools', 'formats', 'learned']
+const ENTRIES = ['index', 'colmap', 'gpu', 'dense', 'products', 'tools', 'formats', 'learned', 'film']
 // Entries that need WebAssembly in Node which the others do not.
 const NODE_ALSO = { products: ['node-mesh'] }
 

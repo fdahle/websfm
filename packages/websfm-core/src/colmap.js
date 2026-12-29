@@ -8,6 +8,7 @@ import {
   toColmapPx,
 } from '../../../src/core/io/colmapModel.js'
 import { undistortPixel } from '../../../src/core/sfm/distortion.js'
+import { frameSize, intoFrame } from './filmFrame.js'
 
 // The lens as { model, params } with COLMAP's parameter order.
 function colmapLens({ K, lens }) {
@@ -29,11 +30,12 @@ export function toColmap(model, { undistorted = false } = {}) {
   const cameras = []
   const idOf = new Map()
   const images = model.cameras.map((c, i) => {
+    const { width, height } = frameSize(c)
     const lens = colmapLens(undistorted ? { K: c.K, lens: null } : c)
-    const key = JSON.stringify([c.width, c.height, lens])
+    const key = JSON.stringify([width, height, lens])
     if (!idOf.has(key)) {
       idOf.set(key, cameras.length + 1)
-      cameras.push({ cameraId: cameras.length + 1, ...lens, width: c.width, height: c.height })
+      cameras.push({ cameraId: cameras.length + 1, ...lens, width, height })
     }
     return {
       imageId: i + 1,
@@ -47,12 +49,12 @@ export function toColmap(model, { undistorted = false } = {}) {
   const bags = model.cameras.map((c) =>
     undistorted && c.lens ? { ...c.lens, fisheye: c.lens.model === 'fisheye' } : null,
   )
+  const toFrame = model.cameras.map(intoFrame)
   const points3D = Array.from({ length: points.count }, (_, i) => {
     const track = []
     for (let k = obs.start[i]; k < obs.start[i + 1]; k++) {
       const cam = obs.camera[k]
-      let x = obs.pixels[2 * k],
-        y = obs.pixels[2 * k + 1]
+      let { x, y } = toFrame[cam](obs.pixels[2 * k], obs.pixels[2 * k + 1])
       if (bags[cam]) ({ x, y } = undistortPixel(x, y, model.cameras[cam].K, bags[cam]))
       const { points2D } = images[cam]
       track.push([cam + 1, points2D.length])

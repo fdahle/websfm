@@ -50,3 +50,15 @@ export function transformsJson(model: Model): {
   camera_model: 'OPENCV' | 'OPENCV_FISHEYE'
   frames: ({ file_path: string; transform_matrix: number[][] } & Record<string, number | string | number[][]>)[]
 }
+
+/**
+ * The photo without its lens, for programs that read none (colmapFiles with `undistorted`):
+ * same size, same K. A film scan comes back laid straight, as large as `camera.film.frame`;
+ * colmapFiles and transformsJson describe those pictures, with `keepLens` where they write
+ * the lens.
+ */
+export function undistortPhoto(
+  photo: Photo,
+  camera: Camera,
+  options?: { /** Only lay a film scan straight. Default false. */ keepLens?: boolean },
+): { data: Uint8ClampedArray; width: number; height: number }

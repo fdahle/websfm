@@ -15,9 +15,8 @@ import {
 } from '../../../src/core/dense/depthMap.js'
 import { depthRunOrderFor } from '../../../src/core/dense/depthOrder.js'
 import { asFloatNormals } from '../../../src/core/dense/octNormals.js'
-import { distortionOf } from '../../../src/core/sfm/distortion.js'
 import { makeDenseOps } from '../../../src/workers/ops/dense.js'
-import { cameraInput } from './camera.js'
+import { solvedCamera } from './camera.js'
 import { photoSource } from './photos.js'
 import { opContext, runtimeOf } from './run.js'
 
@@ -27,18 +26,6 @@ const oneOf = (value, list, what) => {
   if (value != null && !list.includes(value)) throw new RangeError(`${what} is ${list.map((v) => `'${v}'`).join(', ')}`)
   return value
 }
-
-/** A camera of the model as the operations take it, without its pixels. */
-export const solvedCamera = (c) => ({
-  uuid: String(c.id),
-  name: c.name ?? String(c.id),
-  R: c.R,
-  t: c.t,
-  K: c.K,
-  dist: c.lens ? distortionOf(cameraInput({ lens: c.lens }, c.width, c.height).sensor) : null,
-  width: c.width,
-  height: c.height,
-})
 
 // The sparse points and which photo sees them (core/dense/sparseInput.js). Copies: the
 // operations read them only, but a run may hold them past the caller's next step.
