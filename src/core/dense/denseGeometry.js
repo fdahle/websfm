@@ -6,6 +6,12 @@
 
 import { projectWithDepth } from '../sfm/geometry.js'
 
+// The depth of a masked pixel (a film scan's frame, a mask, the canvas off a fisheye photo).
+// Any depth <= 0 is a pixel without one; this value tells it from a hole (0), where the
+// photo saw the ground and matching found nothing. The two-photo rule of the filter and of
+// fusion counts the photos that see a point: a hole counts, a masked pixel does not.
+export const MASKED_DEPTH = -1
+
 // ── Geometry helpers ────────────────────────────────────────────────────────────
 
 // Pose of the source camera relative to the reference: maps a point expressed in

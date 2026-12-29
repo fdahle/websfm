@@ -26,6 +26,7 @@ import {
   streamedEligible,
   requiredConsistentViews,
 } from './mvs.js'
+import { MASKED_DEPTH } from './denseGeometry.js'
 import { packSparseForDense } from './sparseInput.js'
 import { SparsePoints } from '../sfm/sparsePoints.js'
 import { DENSE_TUNING } from '../tuning.js'
@@ -965,6 +966,30 @@ describe('filterDepthMapsGeometric (cross-view consistency)', () => {
       run(maps, true)
       expect(maps[0].depth[at(28, 16)]).toBe(0)
       expect(maps[0].depth[at(12, 16)]).toBeGreaterThan(0)
+    })
+
+    it('does not count a photo that is masked there', async () => {
+      // c's left half shows the camera's frame: at a's column 28 (c's column 3) only b sees
+      // the ground, and agrees. A hole there is another matter: c looked and found nothing.
+      const maps = row(),
+        holes = row()
+      for (let v = 0; v < H; v++)
+        for (let u = 0; u < W / 2; u++) {
+          maps[2].depth[at(u, v)] = MASKED_DEPTH
+          holes[2].depth[at(u, v)] = 0
+        }
+      const metas = maps.map(({ depth, cost, ...meta }) => meta)
+      const planes = maps.map((m) => ({ depth: Float32Array.from(m.depth), cost: m.cost }))
+      const io = { loadReference: async (i) => planes[i], loadDepth: async (i) => planes[i].depth }
+      const opts = { minConsistent: 2, twoPhotoStereo: true, cull: false }
+      run(maps, true)
+      run(holes, true)
+      for (const byView of [false, true]) {
+        const { masks } = await filterDepthMapsGeometricStreamed(metas, io, { ...opts, byView }, () => {})
+        expect(applyPackedMask(Float32Array.from(planes[0].depth), masks[0])).toEqual(maps[0].depth)
+      }
+      expect(maps[0].depth[at(28, 16)]).toBeGreaterThan(0)
+      expect(holes[0].depth[at(28, 16)]).toBe(0)
     })
 
     it('drops a flyer in the two-photo area', () => {

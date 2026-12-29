@@ -285,6 +285,7 @@ export async function fuseDepthMapsStreamed(metas, loadMap, opts = {}, onLog = (
             cu < other.width &&
             cv >= 0 &&
             cv < other.height &&
+            !(other.depth[cv * other.width + cu] < 0) && // masked there (MASKED_DEPTH)
             (minTriAngleDeg <= 0 || hasParallax(C, otherC, P, cosMinTri))
           )
             seen[e]++
@@ -720,6 +721,7 @@ function* fusionSlabSteps(maps, plan, slabIdx, onLog, hooks) {
               cu < c.m.width &&
               cv >= 0 &&
               cv < c.m.height &&
+              !(c.m.depth[cv * c.m.width + cu] < 0) && // masked there (MASKED_DEPTH)
               (minTriAngleDeg <= 0 || hasParallax(camCenters[mi], camCenters[ci], P, cosMinTri))
             )
               seen++

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { finishDepthMap } from './depthMapFinish.js'
+import { MASKED_DEPTH } from '../../core/dense/denseGeometry.js'
 import { isSharedArray } from '../../core/bigArray.js'
 import { encodeOctNormals } from '../../core/dense/octNormals.js'
 
@@ -63,6 +64,17 @@ const opts = (wasmPlanes) => ({
 })
 
 describe('finishDepthMap', () => {
+  it('marks the masked pixels, apart from the holes', async () => {
+    const dm = computedMap()
+    const refMask = new Uint8Array(dm.width * dm.height).map((_, i) => (i % dm.width < 5 ? 1 : 0))
+    const { map } = await finishDepthMap(dm, { ...ctx(dm), refMask }, { ...opts(false), speckleFilter: false })
+    for (let i = 0; i < refMask.length; i++) {
+      if (refMask[i]) expect(map.depth[i]).toBe(MASKED_DEPTH)
+      else if (i % 53 === 0) expect(map.depth[i]).toBe(0)
+      else expect(map.depth[i]).toBeGreaterThan(0)
+    }
+  })
+
   it('with wasm planes, the same map in shared memory, nothing to transfer', async () => {
     const plain = await finishDepthMap(computedMap(), ctx(computedMap()), opts(false))
     const wasm = await finishDepthMap(computedMap(), ctx(computedMap()), opts(true))

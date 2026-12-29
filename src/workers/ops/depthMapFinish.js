@@ -3,6 +3,7 @@
 // and its log line. Moved from workers/ops/dense.js (R2).
 
 import { filterDepthMapChunked } from '../../core/dense/mvs.js'
+import { MASKED_DEPTH } from '../../core/dense/denseGeometry.js'
 import { isOct, encodeOctNormals } from '../../core/dense/octNormals.js'
 import { FISHEYE_DENSE_MAX_DEG } from '../../core/products/undistort.js'
 import { costStats } from '../../core/dense/costStats.js'
@@ -76,8 +77,8 @@ export async function finishDepthMap(
       'Dense',
     ])
   }
-  // Drop masked regions from the dense cloud: zero the depth there so fusion
-  // (which treats depth <= 0 as "no data") skips those pixels.
+  // Drop masked regions from the dense cloud: a masked pixel has no depth (<= 0) for
+  // every reader, and its value says that the photo does not see the ground there.
   // The mask moves with the raster (undistortion, or the fisheye canvas, whose pixels
   // off the photo are dropped too).
   if (out && dm.depth !== out.depth) {
@@ -90,7 +91,7 @@ export async function finishDepthMap(
   }
   const maskLut = refMask
   if (maskLut && maskLut.length === dm.depth.length) {
-    for (let k = 0; k < dm.depth.length; k++) if (maskLut[k]) dm.depth[k] = 0
+    for (let k = 0; k < dm.depth.length; k++) if (maskLut[k]) dm.depth[k] = MASKED_DEPTH
   }
   const rgb = rRef.channel
     ? rgbFromChannel(rRef.channel, out?.rgb)

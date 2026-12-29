@@ -558,8 +558,9 @@ function judgeByView(mi, ref, cand, plan, cfg, minConsistent) {
                 const ss = sx * sx + sy * sy + sz * sz
                 lowParallax = rx * sx + ry * sy + rz * sz > cosMinAngle * Math.sqrt(rr * ss)
               }
-              if (!lowParallax && seen[idx] < 255) seen[idx]++
               let od = dm[cv * c.width + cu]
+              if (od < 0) continue
+              if (!lowParallax && seen[idx] < 255) seen[idx]++
               if (!(od > 0)) continue
               {
                 const x0 = Math.floor(fu),
@@ -735,7 +736,7 @@ function judgeReference(
       // `flat` counts views that round-trip but at too little parallax: they decide
       // only which bucket a rejected pixel is reported in, never the verdict. `seen`
       // counts the views that could vouch at all (P in front of them, inside their frame,
-      // at enough parallax), for the two-photo rule below.
+      // not masked there, at enough parallax), for the two-photo rule below.
       // `free` counts the views that see past P (their own surface lies beyond it, and does
       // not round-trip): P would hide what they saw, so it floats in space they saw empty.
       // Without the free-space test the loop stops once enough agree.
@@ -778,9 +779,10 @@ function judgeReference(
           const ss = sx * sx + sy * sy + sz * sz
           lowParallax = rx * sx + ry * sy + rz * sz > cosMinAngle * Math.sqrt(rr * ss)
         }
-        if (!lowParallax) seen++
         const dm = depths[ci]
         let od = dm[cv * c.width + cu]
+        if (od < 0) continue // masked there (MASKED_DEPTH): it does not see P
+        if (!lowParallax) seen++
         if (!(od > 0)) continue // source has no depth here — no evidence either way
         // Its depth at (fu, fv): bilinear in inverse depth (linear across a plane, as
         // fusion.js depthAt) where the four neighbours have one, else the nearest pixel's.

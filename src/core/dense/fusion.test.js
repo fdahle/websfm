@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { fuseDepthMaps, fuseDepthMapsStreamed, consensusDepth } from './fusion.js'
-import { MEAN_REACH } from './denseGeometry.js'
+import { MASKED_DEPTH, MEAN_REACH } from './denseGeometry.js'
 import { encodeOctNormals } from './octNormals.js'
 
 // Fusion against a scene whose answer is known: a tilted plane seen by cameras with full
@@ -238,6 +238,22 @@ describe.each(Object.keys(RUNNERS))('fusion on a known plane (%s)', (runner) => 
     expect(twoPhoto.count).toBeGreaterThan(0)
     expect(twoPhoto.count).toBeLessThan(two.count)
     for (const p of points(twoPhoto)) expect(offPlane(p)).toBeLessThan(1e-4)
+  })
+
+  it('does not count a photo that is masked there, as the filter does', async () => {
+    // Three photos of the same ground, the third masked but for one row: the first two each
+    // have one view that can vouch, so the two-photo rule asks only that one. With holes in
+    // place of the mask the third looked and found nothing, and two are asked for.
+    const opts = { minViews: 3, twoPhotoStereo: true }
+    const scene = (blank) =>
+      row([-0.5, 0, 0.5]).map((C, i) => render(C, i === 2 ? { depthOf: (u, v, d) => (v === 0 ? d : blank) } : {}))
+    const pair = await fuse(scene(0).slice(0, 2), opts)
+    expect(pair.count).toBeGreaterThan(300)
+    const masked = await fuse(scene(MASKED_DEPTH), opts)
+    expect(masked.count).toBeGreaterThan(0.9 * pair.count)
+    for (const p of points(masked)) expect(offPlane(p)).toBeLessThan(1e-4)
+    const holes = await fuse(scene(0), opts)
+    expect(holes.count).toBeLessThan(0.5 * pair.count)
   })
 
   it('counts a view under the parallax gate as not seeing the point, as the filter does', async () => {

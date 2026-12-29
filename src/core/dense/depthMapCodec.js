@@ -9,7 +9,7 @@
 //
 // Layout, per map, mirroring the reconstruction cloud sidecars:
 //   meta    → an entry in depthmaps/index.json
-//   depth   Float32  W·H     metres along the camera ray; <= 0 means "no data"
+//   depth   Float32  W·H     metres along the camera ray; <= 0 means "no data", < 0 masked
 //   cost    Float32  W·H     ZNCC matching cost (fusion's maxCost gate reads it)
 //   nrm     Int16    2·W·H   camera-frame unit plane normals, octahedral (octNormals.js;
 //                            meta normalsOct). Maps saved before hold Float32 3·W·H here;
