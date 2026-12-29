@@ -1,8 +1,8 @@
 # websfm-core
 
 Structure-from-Motion as a JavaScript library: photos in, camera poses and a sparse point
-cloud out. It runs in the browser and in Node, on the CPU, in WebAssembly, and has no
-dependencies.
+cloud out. It runs in the browser and in Node, in WebAssembly, with matching on the GPU where
+there is WebGPU, and has no dependencies.
 
 It is the detector, matcher and solver of [WebSfM](https://github.com/fdahle/websfm), the
 photogrammetry app, built from the same source files, so both give the same results from
@@ -94,15 +94,29 @@ worker.
 
 The solver itself uses several threads when it runs in a worker of a
 [cross-origin isolated](https://developer.mozilla.org/en-US/docs/Web/API/Window/crossOriginIsolated)
-page, and one thread anywhere else, Node included. The result is the same.
+page, and one thread anywhere else, Node included. The result is the same. Between Chrome or
+Node and Firefox or Safari, whose arithmetic rounds differently, it can differ in the last
+digits.
 
 ### What takes the time
 
 Matching: at 10,000 keypoints a photo, a pair takes one to two seconds on one thread.
 `quickReject` compares a sample first and drops most pairs that do not overlap in a small
 part of that. Fewer keypoints (`maxKeypoints`) help more than anything else, and pairs you
-know do not overlap need no matching at all. A matcher of your own, on the GPU for
-instance, goes through `verify`.
+know do not overlap need no matching at all.
+
+In a browser with WebGPU, match on the graphics card, with the same result:
+
+```js
+import { createGpuMatcher } from 'websfm-core/gpu'
+
+const gpu = await createGpuMatcher() // null where there is no WebGPU
+const result = await (gpu?.match ?? match)(a, b, { quickReject: true })
+gpu?.close()
+```
+
+Its first pair is checked against the CPU, which takes over if the card fails or answers
+differently. A matcher of your own goes through `verify`.
 
 Make large photos smaller before `detect` (WebSfM uses 2,400 px on the long side) and pass
 their own size as `nativeWidth` and `nativeHeight`: keypoints and cameras then come back in
@@ -185,7 +199,7 @@ export default {
 
 ## What is not in it
 
-Matching on the GPU, the learned detectors and matchers, film cameras, and everything after the sparse model (depth
+The learned detectors and matchers, film cameras, and everything after the sparse model (depth
 maps, dense cloud, mesh, DEM, orthophoto). WebSfM has them.
 
 ## Development
@@ -193,7 +207,8 @@ maps, dense cloud, mesh, DEM, orthophoto). WebSfM has them.
 The package is built from the WebSfM repository, from
 [`packages/websfm-core/`](https://github.com/fdahle/websfm/tree/main/packages/websfm-core):
 `npm run build:core` writes `dist/`, `npm run test:core` packs it, installs it into an empty
-project and runs it in Node and in Chromium. Please report problems in the
+project and runs it in Node and in Chromium (`npm run test:core -- --all`: in Firefox and
+WebKit too). Please report problems in the
 [WebSfM issues](https://github.com/fdahle/websfm/issues).
 
 ## License

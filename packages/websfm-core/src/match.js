@@ -98,8 +98,12 @@ async function judge(a, b, kpsA, kpsB, raw, settings, options) {
   }
 }
 
-/** Match two photos' features and verify the matches, as Match Features does for a pair. */
-export async function match(a, b, options = {}) {
+/**
+ * Match two photos' features and verify the matches, as Match Features does for a pair.
+ * `search(descA, descB, options, kind)` finds the nearest neighbours: on the CPU here, on
+ * the GPU in gpu.js; kind is 'full', or 'gate' for the sample of `quickReject`.
+ */
+export async function matchWith(search, a, b, options = {}) {
   const settings = settingsOf(options)
   const kpsA = keypointsOf(a, 'The first photo'),
     kpsB = keypointsOf(b, 'The second photo')
@@ -121,16 +125,18 @@ export async function match(a, b, options = {}) {
     const sA = sample(kpsA, descA),
       sB = sample(kpsB, descB)
     if (sA && sB) {
-      const { count } = await matchDescriptors(sA, sB, nearest)
+      const { count } = await search(sA, sB, nearest, 'gate')
       if (count < settings.subsetGateThreshold)
         return rejected(`only ${count} matches between a sample of the keypoints`, count)
     }
   }
 
-  const { matches } = await matchDescriptors(descA, descB, nearest)
+  const { matches } = await search(descA, descB, nearest, 'full')
   const raw = canonicalizeMatches(matches, siblingCanonicalMap(kpsA), siblingCanonicalMap(kpsB)).matches
   return judge(a, b, kpsA, kpsB, raw, settings, options)
 }
+
+export const match = (a, b, options) => matchWith(matchDescriptors, a, b, options)
 
 /** Verify matches another matcher found: `pairs` is [a0, b0, a1, b1, …]. */
 export async function verify(a, b, pairs, options = {}) {

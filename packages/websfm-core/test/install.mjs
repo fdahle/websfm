@@ -3,7 +3,7 @@
 // up as the README says) and in a browser with no bundler,
 // with and without the cross-origin isolation the solver's threads need. Every way must give
 // the same model, bit for bit. `npm run test:core`; needs Playwright's Chromium
-// (`--node` leaves the browser out).
+// (`--node` leaves the browsers out, `--all` adds Firefox and WebKit).
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -17,6 +17,7 @@ import { drawRoom } from './room.js'
 const pkg = resolve(fileURLToPath(new URL('..', import.meta.url)))
 const root = resolve(pkg, '../..')
 const withBrowser = !process.argv.includes('--node')
+const otherBrowsers = process.argv.includes('--all') ? ['firefox', 'webkit'] : []
 const dir = await mkdtemp(join(tmpdir(), 'websfm-core-'))
 const run = (cmd, args, cwd = dir) =>
   execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
@@ -25,13 +26,18 @@ const run = (cmd, args, cwd = dir) =>
 const SOLVE = `
 import { detect, match, reconstruct } from 'websfm-core'
 import { colmapFiles } from 'websfm-core/colmap'
-export async function solve(photos) {
+import { createGpuMatcher } from 'websfm-core/gpu'
+export async function solve(photos, gpu = false) {
+  const log = []
+  const matcher = gpu ? await createGpuMatcher({ onLog: (e) => log.push(e.message) }) : { match }
   const images = []
   for (const p of photos) images.push({ id: p.id, features: await detect(p, { maxKeypoints: 1200 }) })
   const pairs = []
   for (let i = 0; i < images.length; i++)
     for (let j = i + 1; j < images.length; j++)
-      pairs.push({ a: images[i].id, b: images[j].id, ...(await match(images[i].features, images[j].features)) })
+      pairs.push({ a: images[i].id, b: images[j].id, ...(await matcher.match(images[i].features, images[j].features, { quickReject: gpu })) })
+  if (gpu && matcher?.backend !== 'gpu') throw new Error('not matched on the GPU: ' + log.join('; '))
+  matcher.close?.()
   const model = await reconstruct({ images, pairs }, { onProgress: () => {}, onLog: () => {} })
   return colmapFiles(model, { format: 'txt' })
 }
@@ -39,9 +45,12 @@ export async function solve(photos) {
 const TYPES = `
 import { detect, match, reconstruct, type Features, type Reconstruction } from 'websfm-core'
 import { colmapFiles } from 'websfm-core/colmap'
+import { createGpuMatcher } from 'websfm-core/gpu'
 export async function solve(photos: ImageData[]): Promise<Uint8Array> {
   const features: Features[] = await Promise.all(photos.map((p) => detect(p, { maxKeypoints: 1000 })))
   const pair = await match(features[0], features[1], { cameraA: { focal: 900, lens: { model: 'brown', k1: 0.1 } } })
+  const matcher = await createGpuMatcher()
+  if (matcher) console.log(matcher.adapter, (await matcher.match(features[0], features[1])).inliers)
   const model: Reconstruction = await reconstruct(
     { images: features.map((f, id) => ({ id, features: f })), pairs: [{ a: 0, b: 1, ...pair }] },
     { onProgress: ({ fraction }) => console.log(fraction.toFixed(2)) },
@@ -54,12 +63,12 @@ export async function solve(photos: ImageData[]): Promise<Uint8Array> {
 `
 const WORKER = `
 import { solve } from './solve.js'
-onmessage = async () => {
+onmessage = async ({ data }) => {
   try {
     const list = await (await fetch('/photos.json')).json()
     const photos = await Promise.all(list.map(async (p) =>
       ({ ...p, data: new Uint8ClampedArray(await (await fetch('/' + p.file)).arrayBuffer()) })))
-    postMessage({ files: await solve(photos) })
+    postMessage({ files: await solve(photos, data.gpu) })
   } catch (err) { postMessage({ error: String(err.stack ?? err) }) }
 }
 `
@@ -67,9 +76,30 @@ const PAGE = `
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
 window.result = new Promise((done) => { worker.onmessage = (e) => done(e.data) })
 worker.onerror = (e) => console.error(e.message)
-worker.postMessage(null)
+worker.postMessage({ gpu: location.search === '?gpu' })
 `
 const digest = (files) => createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 16)
+
+// Each camera's rotation (as a quaternion) and translation, by name.
+const posesOf = (files) =>
+  new Map(
+    files['images.txt']
+      .split('\n')
+      .map((l) => l.split(' '))
+      .filter((f) => f.length === 10 && f[9].startsWith('room-'))
+      .map((f) => [f[9], f.slice(1, 8).map(Number)]),
+  )
+
+// Firefox and Safari round Math.sin and its like differently from Chrome and Node, so their
+// model is the same only to the solver's own precision.
+function checkClose(name, files, reference) {
+  const want = posesOf(reference)
+  let worst = 0
+  for (const [id, pose] of posesOf(files))
+    pose.forEach((v, i) => (worst = Math.max(worst, Math.abs(v - want.get(id)[i]))))
+  if (posesOf(files).size !== 5 || !(worst < 1e-3)) throw new Error(`${name}: poses ${worst} from those in Node`)
+  console.log(`${name}: 5 cameras, poses within ${worst.toExponential(0)} of those in Node`)
+}
 
 function check(name, files, wanted) {
   const cameras = files['images.txt'].split('\n').filter((l) => l.endsWith('jpg') || /room-\d$/.test(l)).length
@@ -80,9 +110,9 @@ function check(name, files, wanted) {
   return got
 }
 
-async function browser(wanted) {
+async function browser(wanted, reference) {
   const vite = await import('vite')
-  const { chromium } = await import('@playwright/test')
+  const playwright = await import('@playwright/test')
   await writeFile(join(dir, 'index.html'), '<!doctype html><script type="module" src="./page.js"></script>')
   await vite.build({
     root: dir,
@@ -95,8 +125,8 @@ async function browser(wanted) {
   await mkdir(join(dir, 'plain'))
   await cp(join(dir, 'node_modules/websfm-core/dist'), join(dir, 'plain/websfm-core'), { recursive: true })
   const plain = SOLVE.replace("'websfm-core'", "'./websfm-core/index.js'").replace(
-    "'websfm-core/colmap'",
-    "'./websfm-core/colmap.js'",
+    /'websfm-core\/(\w+)'/g,
+    "'./websfm-core/$1.js'",
   )
   await writeFile(join(dir, 'plain/solve.js'), plain)
   for (const f of ['worker.js', 'page.js', 'index.html']) await cp(join(dir, f), join(dir, 'plain', f))
@@ -145,17 +175,26 @@ async function browser(wanted) {
   dev.middlewares.use((req, _res, next) => (served.add(req.url), next()))
   dev.middlewares.stack.unshift(dev.middlewares.stack.pop())
   await dev.listen()
-  const chrome = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined })
+  // WebGPU in software, which every machine has.
+  const chrome = await playwright.chromium.launch({
+    channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
+    args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'],
+  })
+  const others = []
   try {
-    for (const [name, url, threads] of [
+    for (const name of otherBrowsers) others.push([name, await playwright[name].launch()])
+    for (const [name, url, threads, engine = chrome] of [
       ['Browser, Vite build, threads', `${own}/bundled/`, true],
       ['Browser, Vite development server, threads', dev.resolvedUrls.local[0], true],
       ['Browser, no bundler, threads', `${own}/plain/`, true],
       ['Browser, no bundler, one thread', `${own}/plain/`, false],
+      ['Browser, Vite build, matched on the GPU', `${own}/bundled/?gpu`, true],
+      ...others.map(([name, b]) => [`${name}, Vite build, threads`, `${own}/bundled/`, true, b]),
+      ...others.map(([name, b]) => [`${name}, no bundler, one thread`, `${own}/plain/`, false, b]),
     ]) {
       isolated = threads
       served.clear()
-      const page = await (await chrome.newContext()).newPage()
+      const page = await (await engine.newContext()).newPage()
       const problems = []
       page.on('console', (m) => ['error', 'warning'].includes(m.type()) && problems.push(m.text()))
       page.on('pageerror', (e) => problems.push(e.message))
@@ -167,7 +206,8 @@ async function browser(wanted) {
         ]),
       )
       if (result.error) throw new Error(`${name}: ${result.error}\n${problems.join('\n')}`)
-      check(name, result.files, wanted)
+      if (engine === chrome) check(name, result.files, wanted)
+      else checkClose(name, result.files, reference)
       // The threaded build starts only with isolation, and then its helper has to be there.
       const helper = [...served].some((p) => /workerHelpers/.test(p))
       if (helper !== threads)
@@ -177,7 +217,7 @@ async function browser(wanted) {
       await page.close()
     }
   } finally {
-    await chrome.close()
+    await Promise.all([chrome, ...others.map(([, b]) => b)].map((b) => b.close()))
     server.close()
     await dev.close()
   }
@@ -206,13 +246,14 @@ const list = JSON.parse(readFileSync('photos.json', 'utf8'))
 const files = await solve(list.map((p) => ({ ...p, data: new Uint8Array(readFileSync(p.file)) })))
 process.stdout.write(JSON.stringify(files))`,
   )
-  const wanted = check('Node', JSON.parse(run(process.execPath, ['node.js'])))
+  const reference = JSON.parse(run(process.execPath, ['node.js']))
+  const wanted = check('Node', reference)
 
   await writeFile(join(dir, 'types.ts'), TYPES)
   const options = '--noEmit --strict --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom'
   run(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), ...options.split(' '), 'types.ts'])
   console.log('Types: a TypeScript project compiles against them')
-  if (withBrowser) await browser(wanted)
+  if (withBrowser) await browser(wanted, reference)
 } finally {
   await rm(dir, { recursive: true, force: true })
 }

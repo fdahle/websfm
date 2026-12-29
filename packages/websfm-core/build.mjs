@@ -1,6 +1,6 @@
 // Builds the websfm-core package into dist/ from the app's own modules (src/core/) and
-// WebAssembly (src/wasm/): one JavaScript file per entry, the WebAssembly beside them, the
-// types and the licenses. `npm run build:core` in the repository.
+// WebAssembly (src/wasm/): the entries (package.json ▸ exports) with the chunks they
+// share, the WebAssembly beside them, the types and the licenses. `npm run build:core` in the repository.
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve } from 'node:path'
@@ -20,19 +20,25 @@ const CRATES = ['sift', 'matching', 'reconstruction']
 // Entries of core/help/licenses.js whose code is in these modules.
 const HAND_TAKEN = ['JAMA', 'MAGSAC++']
 
-/** Bundles `entry` as one ES module; the WebAssembly glue stays outside, in ./wasm/. */
-async function bundle(entry, outfile, external = []) {
+// What a user imports: websfm-core, and websfm-core/<name> for the others.
+const ENTRIES = ['index', 'colmap', 'gpu']
+
+/** Bundles the entries as ES modules; the WebAssembly glue stays outside, in ./wasm/. */
+async function bundle(dist) {
   const { metafile } = await esbuild.build({
     absWorkingDir: root,
-    entryPoints: [join(here, 'src', entry)],
-    outfile,
+    entryPoints: [...ENTRIES, 'node'].map((name) => join(here, 'src', `${name}.js`)),
+    outdir: dist,
+    entryNames: '[name]',
+    chunkNames: 'shared-[hash]',
     bundle: true,
+    splitting: true,
     format: 'esm',
     target: 'es2022',
     platform: 'neutral',
     metafile: true,
     logLevel: 'warning',
-    external: ['node:*', ...external],
+    external: ['node:*'],
     plugins: [
       {
         name: 'wasm-beside-the-code',
@@ -43,6 +49,9 @@ async function bundle(entry, outfile, external = []) {
               throw new Error(`${a.importer} needs ${path}, not in the package`)
             return { path: `./wasm/${path}`, external: true }
           })
+          // Vite's `?raw`: a WebGPU shader as text.
+          b.onResolve({ filter: /\.wgsl\?raw$/ }, (a) => ({ path: resolve(a.resolveDir, a.path.slice(0, -4)) }))
+          b.onLoad({ filter: /\.wgsl$/ }, async (a) => ({ contents: await readFile(a.path, 'utf8'), loader: 'text' }))
         },
       },
     ],
@@ -50,6 +59,13 @@ async function bundle(entry, outfile, external = []) {
   // The package has no dependencies: a module that starts to need one stops the build.
   const foreign = Object.keys(metafile.inputs).filter((f) => f.includes('node_modules/'))
   if (foreign.length) throw new Error(`The package would bundle npm code: ${foreign.join(', ')}`)
+  // In Node an entry waits for the WebAssembly to be read from disk.
+  await mkdir(join(dist, 'node'))
+  await Promise.all(
+    ENTRIES.map((name) =>
+      writeFile(join(dist, 'node', `${name}.js`), `import '../node.js'\nexport * from '../${name}.js'\n`),
+    ),
+  )
 }
 
 async function copyWasm(dist) {
@@ -130,12 +146,10 @@ export async function build(dist = join(here, 'dist')) {
   await rm(dist, { recursive: true, force: true })
   await mkdir(dist, { recursive: true })
   await Promise.all([
-    bundle('index.js', join(dist, 'index.js')),
-    bundle('node.js', join(dist, 'node.js'), ['./index.js']),
-    bundle('colmap.js', join(dist, 'colmap.js')),
+    bundle(dist),
     copyWasm(dist),
     writeNotices(dist),
-    ...['index.d.ts', 'colmap.d.ts'].map((f) => cp(join(here, 'src', f), join(dist, f))),
+    ...ENTRIES.map((name) => cp(join(here, 'src', `${name}.d.ts`), join(dist, `${name}.d.ts`))),
   ])
   return dist
 }

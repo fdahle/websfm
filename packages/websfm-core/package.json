@@ -30,11 +30,17 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "node": "./dist/node.js",
+      "node": "./dist/node/index.js",
       "default": "./dist/index.js"
+    },
+    "./gpu": {
+      "types": "./dist/gpu.d.ts",
+      "node": "./dist/node/gpu.js",
+      "default": "./dist/gpu.js"
     },
     "./colmap": {
       "types": "./dist/colmap.d.ts",
+      "node": "./dist/node/colmap.js",
       "default": "./dist/colmap.js"
     },
     "./wasm/*": "./dist/wasm/*",

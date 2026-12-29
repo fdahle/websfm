@@ -1,5 +1,5 @@
-// The package's entry in Node (package.json ▸ exports): the same API, with the WebAssembly
-// read from disk, since Node's fetch does not read files.
+// In Node, every entry of the package loads this first (package.json ▸ exports): the
+// WebAssembly read from disk, since Node's fetch does not read files.
 import { readFile } from 'node:fs/promises'
 import { initWasm } from './index.js'
 
@@ -10,5 +10,3 @@ const [detection, matching, reconstruction] = await Promise.all([
   bytes('./wasm/reconstruction/reconstruction_bg.wasm'),
 ])
 await initWasm({ detection, matching, reconstruction })
-
-export * from './index.js'
