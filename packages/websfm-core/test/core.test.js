@@ -260,6 +260,47 @@ describe('reconstruct', () => {
     expect([...m.points.errors].sort((a, b) => a - b)[m.points.count >> 1]).toBeLessThan(0.6)
   }, 60_000)
 
+  it('takes the uneven, skewed pixels of a sensor (b1, b2)', async () => {
+    const frame = { b1: 10, b2: -7 }
+    const drawn = drawRoom(5, { ...ROOM.lens, ...frame })
+    const solveWith = async (lens, { focal = ROOM.focal, fixed = true, settings } = {}) => {
+      const camera = { focal, cx: 319.5, cy: 239.5, lens, fixed }
+      const list = found.map((f, i) => ({ id: drawn[i].id, features: f, camera }))
+      const pairs = []
+      for (let i = 0; i < 5; i++)
+        for (let j = i + 1; j < 5; j++) {
+          const pair = await match(found[i], found[j], { cameraA: camera, cameraB: camera })
+          pairs.push({ a: list[i].id, b: list[j].id, ...pair })
+        }
+      const m = await reconstruct({ images: list, pairs }, { settings })
+      const centers = new Map(drawn.map((p) => [p.id, p.center]))
+      const { rms } = fitSimilarity(m.cameras.map((c) => ({ src: c.center, dst: centers.get(c.id) })))
+      return { m, rms, error: [...m.points.errors].sort((a, b) => a - b)[m.points.count >> 1] }
+    }
+    const found = []
+    for (const p of drawn) found.push(await detect(p, { maxKeypoints: 1200 }))
+    const known = { model: 'radial2', ...ROOM.lens, ...frame }
+    for (const [lens, options] of [
+      [known, {}],
+      // A rational lens takes another way through the solver.
+      [{ model: 'rational', ...ROOM.lens, k4: 1e-6, ...frame }, {}],
+      // Asked to refine a focal length 2 % off and k1, the solver keeps b1 and b2.
+      [known, { focal: 1.02 * ROOM.focal, fixed: false, settings: { refineIntrinsics: 'f,k1' } }],
+    ]) {
+      const { m, rms, error } = await solveWith(lens, options)
+      expect(m.cameras).toHaveLength(5)
+      expect(rms).toBeLessThan(0.002)
+      expect(error).toBeLessThan(0.18)
+      for (const c of m.cameras) {
+        expect(c.lens).toMatchObject(frame)
+        expect(Math.abs(c.K.fx / ROOM.focal - 1)).toBeLessThan(0.005)
+      }
+    }
+    // Left out, they show: the terms do the work above, not the tolerance.
+    const without = await solveWith({ model: 'radial2', ...ROOM.lens })
+    expect(without.rms).toBeGreaterThan(0.004)
+  }, 60_000)
+
   it('reports the photos nothing connects', async () => {
     const lone = { id: 7, features: features[0] }
     const m = await reconstruct({ images: [...images(), lone], pairs })
@@ -280,6 +321,10 @@ describe('reconstruct', () => {
     const lens = { model: 'fisheye', p1: 1 }
     await expect(reconstruct({ images: [{ ...a, camera: { lens } }, b], pairs: [pair] })).rejects.toThrow(
       'no term "p1"',
+    )
+    const skewed = { model: 'fisheye', b2: 1 }
+    await expect(reconstruct({ images: [{ ...a, camera: { lens: skewed } }, b], pairs: [pair] })).rejects.toThrow(
+      'no term "b2"',
     )
   })
 })
@@ -330,6 +375,11 @@ describe('COLMAP', () => {
       if (lens) expect(lensFromCamera(camera)).toMatchObject(terms)
       else expect(lensFromCamera(camera)).toBeNull()
     }
+    // An uneven frame is a second focal length to COLMAP.
+    const uneven = { ...model, cameras: model.cameras.map((c) => ({ ...c, lens: { model: 'brown', b1: 3 } })) }
+    const [camera] = toColmap(uneven).cameras
+    expect(camera.params[0] - model.cameras[0].K.fx).toBeCloseTo(3, 9)
+    expect(camera.params[1]).toBe(model.cameras[0].K.fy)
     const skewed = { ...model, cameras: model.cameras.map((c) => ({ ...c, lens: { model: 'brown', b2: 3 } })) }
     expect(() => toColmap(skewed)).toThrow('undistorted')
     expect(toColmap(skewed, { undistorted: true }).cameras[0].model).toBe('PINHOLE')

@@ -28,7 +28,7 @@ export interface ColmapModel {
   }[]
 }
 
-/** The model as COLMAP's three tables. */
+/** The model as COLMAP's three tables. COLMAP has no term for a lens's b2: such a model needs `undistorted`. */
 export function toColmap(model: Model, options?: ColmapOptions): ColmapModel
 
 /** The model as the files COLMAP reads, by file name. */

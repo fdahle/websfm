@@ -54,6 +54,13 @@ export interface Lens {
   k6?: number
   p1?: number
   p2?: number
+  /**
+   * The sensor's affinity (b1) and skew (b2) in pixels, as Metashape defines them, for every
+   * lens but a fisheye: with (x, y) the distorted point at depth 1,
+   * u = (focal + b1) · x + b2 · y + cx and v = focal · y + cy. The solver keeps them as given.
+   */
+  b1?: number
+  b2?: number
 }
 
 /** What is known about a photo's camera. All of it is optional. */
@@ -64,9 +71,10 @@ export interface CameraInput {
   focal?: number
   cx?: number
   cy?: number
+  /** A lens with distortion counts as calibrated: the solver keeps it, and the focal length with it. */
   lens?: Lens
-  /** What the solver may not change: true for all of it, or a list of terms. */
-  fixed?: boolean | ('focal' | 'cx' | 'cy' | 'k1' | 'k2' | 'k3' | 'k4' | 'k5' | 'k6' | 'p1' | 'p2')[]
+  /** What the solver may not change in a camera it refines: true for all of it, or a list of terms. */
+  fixed?: boolean | ('focal' | 'cx' | 'cy' | 'k1' | 'k2' | 'k3' | 'k4' | 'k5' | 'k6' | 'p1' | 'p2' | 'b1' | 'b2')[]
   /** EXIF tags by their usual names; the focal length is read from them when `focal` is not given. */
   exif?: {
     FocalLength?: number
@@ -162,7 +170,7 @@ export interface Camera {
   center: number[]
   K: { fx: number; fy: number; cx: number; cy: number }
   /** The solved lens; null when it has no distortion. */
-  lens: (Lens & { b1?: number; b2?: number }) | null
+  lens: Lens | null
 }
 
 export interface Points {

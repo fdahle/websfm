@@ -81,7 +81,7 @@ colmapFiles(model, { format: 'txt' }) // the same as text
 
 `toColmap(model)` gives the same tables as data. Both write each lens as COLMAP's own model of
 it; with `{ undistorted: true }` they write pinhole cameras instead, for photos you have
-undistorted yourself.
+undistorted yourself. A lens with a `b2` needs that, since COLMAP has no term for it.
 
 ### Run it in a worker
 
@@ -110,10 +110,26 @@ the pixels of the full photo.
 ### Focal length and lens
 
 Give each image what you know in `camera`: the EXIF tags (`camera.exif`), or a focal length
-in pixels and a lens. The solver refines them unless they are `fixed`. Without any of it, it
-starts from a common field of view, which often works and sometimes does not. Photos with
-the same `camera.id` share one lens; without ids, photos of the same size with the same
-camera data do.
+in pixels and a lens. A lens you give with its distortion counts as calibrated, and the
+solver keeps it with its focal length. Any other camera's focal length and lens it refines,
+except what is `fixed`. Without any of it, it starts from a common field of view, which
+often works and sometimes does not. Photos with the same `camera.id` share one lens;
+without ids, photos of the same size with the same camera data do.
+
+A calibration from Metashape fits in, its `b1` and `b2` for a sensor with uneven or skewed
+pixels included. The principal point and `p1`, `p2` are written differently:
+
+```js
+const camera = {
+  focal: f,
+  cx: width / 2 + cx - 0.5, // Metashape counts from the photo's middle
+  cy: height / 2 + cy - 0.5,
+  lens: { model: 'brown', k1, k2, k3, p1: p2, p2: p1, b1, b2 }, // p1 and p2 exchanged
+}
+```
+
+The solver never estimates `b1` and `b2` by itself. The `k4` of a Metashape frame camera has
+no counterpart: `k4` here is a term of another lens model.
 
 ### Coordinates
 
