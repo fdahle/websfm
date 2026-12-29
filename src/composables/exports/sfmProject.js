@@ -18,7 +18,7 @@ import { buildTransformsJson } from '../../core/io/transforms.js'
 import { undistortImage } from '../../workers/computeClient.js'
 import { toScaledPx } from '../../core/sfm/geometry.js'
 import { pluralize } from '../../core/textFormat.js'
-import { hasMovingShutter, rollingShutterWarps } from '../../core/sfm/rollingShutter.js'
+import { hasMovingShutter, principalRowPixel, rollingShutterWarps } from '../../core/sfm/rollingShutter.js'
 import { defaultExportName, exportFileName } from '../../core/exportNames.js'
 
 // The SfM project exports, split out of useExports: a COLMAP model (text or
@@ -448,7 +448,8 @@ export function createSfmProjectExports({
 
       // Move each observation onto its image's output grid: the model's marks are
       // in K's full-resolution pinhole frame, the images are scaled by `outScale`
-      // and then cropped, so the same affine applies to both.
+      // and then cropped, so the same affine applies to both. A rolling-shutter photo was
+      // moved onto its principal row's pose first, and its marks move with it.
       const gridByUuid = new Map(outImages.map((o) => [o.uuid, o]))
       const kept = new Set(outImages.map((o) => o.uuid))
       const sp = cloud.points
@@ -458,8 +459,10 @@ export function createSfmProjectExports({
           if (!kept.has(u)) return
           const g = gridByUuid.get(u)
           // Centre-aligned like the resample and scaleK (geometry.js toScaledPx).
-          const x = toScaledPx(px, g.outScale) - g.rect.x
-          const y = toScaledPx(py, g.outScale) - g.rect.y
+          const warp = rsWarps.get(u)
+          const m = warp ? principalRowPixel(warp, cloud.cameras.get(u).K, px, py) : { x: px, y: py }
+          const x = toScaledPx(m.x, g.outScale) - g.rect.x
+          const y = toScaledPx(m.y, g.outScale) - g.rect.y
           // A mark that the crop cut away is no longer observable in the
           // exported image; dropping it keeps the model self-consistent.
           if (x < 0 || y < 0 || x > g.width - 1 || y > g.height - 1) return

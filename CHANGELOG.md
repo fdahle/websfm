@@ -20,6 +20,7 @@ Notable changes to WebSfM. The format follows
 - **Sentinel-2 scenes that cannot be downloaded are no longer offered.** The catalogue lists some scenes only as files a browser cannot read, at times as the best match, and fetching one failed. They are now left out, and where no other scene is left, a newer edition of the catalogue is searched, which also covers places that had none.
 - **An orthophoto on a flat plane no longer tilts.** With Plane as its surface, a plane far above or below height zero could come out tilted when buildings or stray points were left out of it, and most of the orthophoto stayed empty. The plane now follows the ground at any height.
 - **Very large reference DEMs are drawn in the right place.** The map could show another part of the file where a DEM too large to read whole was read only around the project. It now shows the part that was read. Heights taken from the DEM were not affected.
+- **Undistorted photos and their tie points match again for moving cameras.** Export ▸ Undistorted Images corrects photos solved with a rolling shutter for the camera's motion, but left the tie points where the uncorrected photos show them, off by up to a few pixels. They are now moved with the photo, for tools that start from the tie points or check the cameras with them. Cameras, photos and the points themselves were right.
 
 ## [1.2.1] — 2026-12-27
 
