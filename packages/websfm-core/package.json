@@ -48,6 +48,11 @@
       "node": "./dist/node/products.js",
       "default": "./dist/products.js"
     },
+    "./tools": {
+      "types": "./dist/tools.d.ts",
+      "node": "./dist/node/tools.js",
+      "default": "./dist/tools.js"
+    },
     "./formats": {
       "types": "./dist/formats.d.ts",
       "node": "./dist/node/formats.js",
