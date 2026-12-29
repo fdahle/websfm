@@ -193,48 +193,52 @@ export function fitPlane(points, opts = {}) {
   const n0 = points?.length ?? 0
   if (n0 < 3) return null
 
-  let mx = 0,
-    my = 0
-  for (const p of points) {
-    mx += p.x
-    my += p.y
-  }
-  mx /= n0
-  my /= n0
-
-  // Solve over a subset (`use` = null ⇒ all points).
+  // Solve over a subset (`use` = null ⇒ all points), about that subset's own mean: about
+  // another point the sums hold its offset times the mean height, which tilts the plane.
   const solve = (use) => {
+    let mx = 0,
+      my = 0,
+      mz = 0,
+      n = 0
+    for (let i = 0; i < n0; i++) {
+      if (use && !use[i]) continue
+      const p = points[i]
+      mx += p.x
+      my += p.y
+      mz += p.z
+      n++
+    }
+    if (n < 3) return null
+    mx /= n
+    my /= n
+    mz /= n
     let sxx = 0,
       sxy = 0,
       syy = 0,
       sxz = 0,
-      syz = 0,
-      sz = 0,
-      n = 0
+      syz = 0
     for (let i = 0; i < n0; i++) {
       if (use && !use[i]) continue
       const p = points[i]
       const x = p.x - mx,
         y = p.y - my,
-        z = p.z
+        z = p.z - mz
       sxx += x * x
       sxy += x * y
       syy += y * y
       sxz += x * z
       syz += y * z
-      sz += z
-      n++
     }
-    if (n < 3) return null
     const det = sxx * syy - sxy * sxy
-    const cz = sz / n
     // Collinear / single-column support: no gradient is determined, so fall back
     // to the horizontal plane through the mean height rather than a wild tilt.
-    if (!(Math.abs(det) > 1e-12 * (sxx * syy + 1))) return { a: 0, b: 0, cz, n }
+    if (!(Math.abs(det) > 1e-12 * (sxx * syy + 1))) return { a: 0, b: 0, mx, my, mz, n }
     return {
       a: (sxz * syy - syz * sxy) / det,
       b: (syz * sxx - sxz * sxy) / det,
-      cz,
+      mx,
+      my,
+      mz,
       n,
     }
   }
@@ -248,7 +252,7 @@ export function fitPlane(points, opts = {}) {
     const abs = new Float64Array(n0)
     for (let i = 0; i < n0; i++) {
       const p = points[i]
-      res[i] = p.z - (fit.a * (p.x - mx) + fit.b * (p.y - my) + fit.cz)
+      res[i] = p.z - (fit.a * (p.x - fit.mx) + fit.b * (p.y - fit.my) + fit.mz)
       abs[i] = Math.abs(res[i])
     }
     const sorted = Float64Array.from(abs).sort()
@@ -274,14 +278,14 @@ export function fitPlane(points, opts = {}) {
 
   let ss = 0
   for (const p of points) {
-    const r = p.z - (fit.a * (p.x - mx) + fit.b * (p.y - my) + fit.cz)
+    const r = p.z - (fit.a * (p.x - fit.mx) + fit.b * (p.y - fit.my) + fit.mz)
     ss += r * r
   }
   return {
     a: fit.a,
     b: fit.b,
     // Shift the centred intercept back to frame origin.
-    c: fit.cz - fit.a * mx - fit.b * my,
+    c: fit.mz - fit.a * fit.mx - fit.b * fit.my,
     rms: Math.sqrt(ss / n0),
     n: fit.n,
     dropped,

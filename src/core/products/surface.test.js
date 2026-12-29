@@ -156,6 +156,16 @@ describe('fitPlane', () => {
     expect(Math.hypot(plain.a, plain.b)).toBeGreaterThan(1)
   })
 
+  it('stays level at any height when the points it drops lie to one side', () => {
+    const pts = []
+    for (let x = 0; x < 12; x++) for (let y = 0; y < 12; y++) pts.push({ x, y, z: 2500 + 0.01 * ((x * 7 + y * 5) % 3) })
+    for (let i = 0; i < 12; i++) pts.push({ x: 11, y: i, z: 2540 })
+    const p = fitPlane(pts)
+    expect(p.dropped).toBe(12)
+    expect(Math.hypot(p.a, p.b)).toBeLessThan(0.001)
+    expect(p.a * 5 + p.b * 5 + p.c).toBeCloseTo(2500.01, 2)
+  })
+
   it('falls back to a horizontal plane on collinear support', () => {
     const pts = [
       { x: 0, y: 0, z: 1 },
