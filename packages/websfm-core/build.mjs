@@ -25,13 +25,14 @@ const HAND_TAKEN = ['JAMA', 'MAGSAC++']
 const BUNDLED = ['delaunator', 'robust-predicates']
 
 // What a user imports: websfm-core, and websfm-core/<name> for the others.
-const ENTRIES = ['index', 'colmap', 'gpu', 'dense', 'products', 'tools', 'formats']
+const ENTRIES = ['index', 'colmap', 'gpu', 'dense', 'products', 'tools', 'formats', 'learned']
 // Entries that need WebAssembly in Node which the others do not.
 const NODE_ALSO = { products: ['node-mesh'] }
 
 // The app reads GeoTIFFs with the npm package geotiff; here only the package's own files are
 // read back, by a small reader in its place.
-const REPLACED = { geotiff: join(here, 'src/ownTiff.js') }
+// ONNX Runtime is the caller's (learned.js).
+const REPLACED = { 'geotiff': join(here, 'src/ownTiff.js'), 'onnxruntime-web/webgpu': join(here, 'src/noOrt.js') }
 
 /**
  * Bundles the entries as ES modules; the WebAssembly glue stays outside, in ./wasm/.

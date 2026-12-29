@@ -38,11 +38,16 @@ export function makeKeypointOps({ rasterize }) {
   // bundle. Descriptor width is the spec's (SuperPoint 256, DISK and ALIKED 128) — carried
   // through as descLen so persistence and matching read the width off the buffer
   // rather than a hardcoded const.
-  async function runLearned(spec, data, width, height, { maxKeypoints, onLog }) {
+  async function runLearned(spec, data, width, height, { maxKeypoints, model, modelKey, onLog }) {
     // Planar float [0,1]: luma for SuperPoint, RGB for DISK and ALIKED.
     const pixels = rgbaToPlanar(data, width, height, spec.channels)
     const t0 = performance.now()
-    const { keypoints, descriptors, dim } = await detectLearned(spec, pixels, width, height, { maxKeypoints, onLog })
+    const { keypoints, descriptors, dim } = await detectLearned(spec, pixels, width, height, {
+      maxKeypoints,
+      model,
+      modelKey,
+      onLog,
+    })
     const ms = performance.now() - t0
 
     const n = keypoints.length
@@ -104,7 +109,7 @@ export function makeKeypointOps({ rasterize }) {
     raster,
     detector,
     tileSize,
-    { contrastThreshold, maxKeypoints, maxOrientations, subpixel, capRule, overlap, maskLut, onLog },
+    { contrastThreshold, maxKeypoints, maxOrientations, subpixel, capRule, overlap, maskLut, model, modelKey, onLog },
   ) {
     const { data, width, height } = raster
     const spec = learnedDetector(detector)
@@ -130,7 +135,7 @@ export function makeKeypointOps({ rasterize }) {
       const tile = tiles[ti]
       const sub = sliceRaster(data, width, height, tile)
       const bundle = spec
-        ? await runLearned(spec, sub, tile.w, tile.h, { maxKeypoints, onLog })
+        ? await runLearned(spec, sub, tile.w, tile.h, { maxKeypoints, model, modelKey, onLog })
         : await runSift(sub, tile.w, tile.h, { contrastThreshold, maxOrientations, subpixel })
       descLen = bundle.descLen
       totalMs += bundle.ms
@@ -244,6 +249,10 @@ export function makeKeypointOps({ rasterize }) {
       // Clockwise quarter turns of the raster before detecting (core/features/turn.js):
       // the keypoints come back in the photo's own pixels, the descriptors as turned.
       turn = 0,
+      // A learned detector's weights as bytes, and their name in the session cache (the
+      // websfm-core package). The app leaves both out: the registry's file.
+      model,
+      modelKey,
     } = options
     const read = await rasterize(url, maxDim)
     // The resize's actual per-axis factors (the raster size is rounded), unturned.
@@ -278,10 +287,12 @@ export function makeKeypointOps({ rasterize }) {
           capRule,
           overlap,
           maskLut,
+          model,
+          modelKey,
           onLog,
         })
       : spec
-        ? await runLearned(spec, data, width, height, { maxKeypoints, onLog })
+        ? await runLearned(spec, data, width, height, { maxKeypoints, model, modelKey, onLog })
         : await siftWithRetry(data, width, height, {
             contrastThreshold,
             maxOrientations,

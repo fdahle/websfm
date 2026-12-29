@@ -42,9 +42,26 @@ const keypointsOf = (f, what) => {
 }
 
 const descriptorsOf = (f, n, what) => {
-  if (f.descriptors?.length !== n * SIFT_DESC_LEN)
-    throw new TypeError(`${what} needs ${SIFT_DESC_LEN} descriptor values per keypoint`)
+  const size = f.descriptorSize ?? SIFT_DESC_LEN
+  if (f.descriptors?.length !== n * size) throw new TypeError(`${what} needs ${size} descriptor values per keypoint`)
   return f.descriptors
+}
+
+const detectorOf = (f) => f.detector ?? 'sift'
+
+/** Two photos' keypoints and descriptors, checked: found by one detector. */
+export function featuresOf(a, b) {
+  const kpsA = keypointsOf(a, 'The first photo'),
+    kpsB = keypointsOf(b, 'The second photo')
+  if (detectorOf(a) !== detectorOf(b))
+    throw new TypeError(`Features of ${detectorOf(a)} and ${detectorOf(b)} cannot be matched with each other`)
+  return {
+    kpsA,
+    kpsB,
+    descA: descriptorsOf(a, kpsA.length, 'The first photo'),
+    descB: descriptorsOf(b, kpsB.length, 'The second photo'),
+    dim: a.descriptorSize ?? SIFT_DESC_LEN,
+  }
 }
 
 // The lens a photo's putatives are straightened with before the epipolar fit; null: none known.
@@ -105,12 +122,9 @@ async function judge(a, b, kpsA, kpsB, raw, settings, options) {
  */
 export async function matchWith(search, a, b, options = {}) {
   const settings = settingsOf(options)
-  const kpsA = keypointsOf(a, 'The first photo'),
-    kpsB = keypointsOf(b, 'The second photo')
-  const descA = descriptorsOf(a, kpsA.length, 'The first photo'),
-    descB = descriptorsOf(b, kpsB.length, 'The second photo')
-  if (!kpsA.length || !kpsB.length) return rejected('a photo has no keypoints', 0)
-  const nearest = { ratioThreshold: settings.ratioThreshold, crossCheck: settings.crossCheck, dim: SIFT_DESC_LEN }
+  const { kpsA, kpsB, descA, descB, dim } = featuresOf(a, b)
+  if (!kpsA.length || !kpsB.length) return noKeypoints()
+  const nearest = { ratioThreshold: settings.ratioThreshold, crossCheck: settings.crossCheck, dim }
 
   if (options.quickReject) {
     // The app's subset gate (core/features/subsetGate.js) at the size an aerial project
@@ -120,7 +134,7 @@ export async function matchWith(search, a, b, options = {}) {
     const sizes = { fraction: k * fraction, minSize: k * minSize, maxSize: k * maxSize }
     const sample = (kps, desc) => {
       const { size } = resolveSubsetGateSize(kps.length, kps.length, sizes)
-      return kps.length > size * 1.5 ? sliceDescriptorRows(desc, pickSpreadIndices(kps, size), SIFT_DESC_LEN) : null
+      return kps.length > size * 1.5 ? sliceDescriptorRows(desc, pickSpreadIndices(kps, size), dim) : null
     }
     const sA = sample(kpsA, descA),
       sB = sample(kpsB, descB)
@@ -132,9 +146,25 @@ export async function matchWith(search, a, b, options = {}) {
   }
 
   const { matches } = await search(descA, descB, nearest, 'full')
-  const raw = canonicalizeMatches(matches, siblingCanonicalMap(kpsA), siblingCanonicalMap(kpsB)).matches
-  return judge(a, b, kpsA, kpsB, raw, settings, options)
+  return judgeFound(a, b, kpsA, kpsB, matches, settings, options)
 }
+
+const judgeFound = (a, b, kpsA, kpsB, matches, settings, options) =>
+  judge(
+    a,
+    b,
+    kpsA,
+    kpsB,
+    canonicalizeMatches(matches, siblingCanonicalMap(kpsA), siblingCanonicalMap(kpsB)).matches,
+    settings,
+    options,
+  )
+
+/** Verify what LightGlue found ([{ ia, ib, score }]), by the rules the app has for it. */
+export const judgeLightGlue = (a, b, kpsA, kpsB, matches, options) =>
+  judgeFound(a, b, kpsA, kpsB, matches, { ...settingsOf(options), matcher: 'lightglue' }, options)
+
+export const noKeypoints = () => rejected('a photo has no keypoints', 0)
 
 export const match = (a, b, options) => matchWith(matchDescriptors, a, b, options)
 

@@ -38,8 +38,11 @@ function similar(images, { neighbors = MATCH_DEFAULTS.retrievalNeighbors }) {
   const n = images.length,
     k = Math.max(1, Math.floor(neighbors)),
     width = k + spreadExtras(k)
+  const kindOf = ({ features: f }) => `${f?.detector ?? 'sift'} ${f?.descriptorSize ?? SIFT_DESC_LEN}`
+  if (images.some((im) => kindOf(im) !== kindOf(images[0])))
+    throw new TypeError("method 'similar' needs features of one detector")
   if (n <= width + 1) return everyPair(n)
-  const dim = SIFT_DESC_LEN
+  const dim = images[0].features?.descriptorSize ?? SIFT_DESC_LEN
   const floats = (im) => {
     const d = im.features?.descriptors
     if (!d) throw new TypeError(`Image "${im.id}" has no descriptors: pass what detect() returned`)

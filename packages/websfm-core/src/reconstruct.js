@@ -36,7 +36,9 @@ function solverImages(images) {
       sensorId: groups.get(key).id,
       keypoints: { data: f.keypoints, rgb: f.colors ?? null },
       // Guided track extension reads the descriptors; without them it is skipped.
-      ...(f.descriptors?.length === count * SIFT_DESC_LEN ? { descU8: f.descriptors } : {}),
+      ...(f.descriptors instanceof Uint8Array && f.descriptors.length === count * SIFT_DESC_LEN
+        ? { descU8: f.descriptors }
+        : {}),
       meta,
       sensor: { ...sensor, id: groups.get(key).id },
     }

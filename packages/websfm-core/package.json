@@ -58,6 +58,11 @@
       "node": "./dist/node/formats.js",
       "default": "./dist/formats.js"
     },
+    "./learned": {
+      "types": "./dist/learned.d.ts",
+      "node": "./dist/node/learned.js",
+      "default": "./dist/learned.js"
+    },
     "./colmap": {
       "types": "./dist/colmap.d.ts",
       "node": "./dist/node/colmap.js",

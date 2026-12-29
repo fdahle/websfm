@@ -53,6 +53,22 @@ export function getOrt(onLog) {
 // WebGPU to ORT on Chromium (UA contains "Chrome/" — Chrome/Edge/Brave/Opera,
 // but not Safari or Firefox) with an actual adapter; everyone else uses CPU WASM.
 let backendPromise = null
+// The CPU's name to ORT, or the providers of a runtime the caller handed in.
+let cpuProviders = ['wasm']
+
+/**
+ * Use an ONNX Runtime the caller loaded and set up (the websfm-core package, which ships
+ * none) instead of the app's own.
+ * @param {object} ort the module: onnxruntime-web or onnxruntime-node
+ * @param {{ gpu?: boolean, executionProviders?: any[] }} [options] `gpu`: WebGPU where
+ *   resolveBackend finds it; `executionProviders`: what sessions run on when it does not
+ */
+export function useOrt(ort, { gpu = false, executionProviders = ['cpu'] } = {}) {
+  ortPromise = Promise.resolve(ort)
+  backendPromise = gpu ? null : Promise.resolve('wasm')
+  cpuProviders = executionProviders
+}
+
 export function resolveBackend() {
   if (!backendPromise) {
     backendPromise = (async () => {
@@ -98,7 +114,7 @@ export async function createSession(model, opts = {}, onLog, backendOverride) {
   const t = performance.now()
   try {
     const session = await ort.InferenceSession.create(model, {
-      executionProviders: backend === 'webgpu' ? ['webgpu', 'wasm'] : ['wasm'],
+      executionProviders: backend === 'webgpu' ? ['webgpu', ...cpuProviders] : cpuProviders,
       graphOptimizationLevel: 'all',
       // Suppress the per-session "VerifyEachNodeIsAssignedToAnEp" warning — it's
       // session-scoped (not covered by env.logLevel) and expected (shape ops run

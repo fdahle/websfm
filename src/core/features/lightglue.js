@@ -114,6 +114,18 @@ function getSession(model, modelKey, backend, onLog) {
   return sessions.get(key)
 }
 
+/** Free the sessions of a model key, once the matches under way are done. */
+export function releaseLightGlue(modelKey) {
+  return serialized(async () => {
+    const open = ['webgpu', 'wasm'].map((backend) => `${modelKey}:${backend}`).filter((key) => sessions.has(key))
+    const held = open.map((key) => sessions.get(key))
+    for (const key of open) sessions.delete(key)
+    warmedUp.delete(modelKey)
+    pinnedWasm.delete(modelKey)
+    for (const s of await Promise.allSettled(held)) await s.value?.release()
+  })
+}
+
 // Race a promise against a timeout so a hung WebGPU warm-up can't wedge the whole
 // match run. The underlying run() can't actually be cancelled — on timeout we
 // abandon it and switch to CPU — but that leak is one-time and only on failure.

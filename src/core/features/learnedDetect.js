@@ -105,6 +105,16 @@ function getSession(label, model, modelKey, backend, onLog, reason = '') {
   return sessions.get(key)
 }
 
+/** Free the sessions of a model key; its next detection starts new ones. */
+export async function releaseDetector(modelKey) {
+  const open = ['webgpu', 'wasm'].map((backend) => `${modelKey}:${backend}`).filter((key) => sessions.has(key))
+  const held = open.map((key) => sessions.get(key))
+  for (const key of open) sessions.delete(key)
+  warmedUp.delete(modelKey)
+  gpuFailedAtPx.delete(modelKey)
+  for (const s of await Promise.allSettled(held)) await s.value?.release()
+}
+
 // Coerce a tensor's data (Float32Array / BigInt64Array / Int32Array) to plain
 // number access without materialising a whole copy.
 function num(data, i) {

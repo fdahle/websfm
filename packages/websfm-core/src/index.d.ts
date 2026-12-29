@@ -35,8 +35,14 @@ export interface Features {
   keypoints: Float32Array
   /** The photo's colour at each keypoint: r, g, b. */
   colors: Uint8Array | null
-  /** RootSIFT × 512, 128 bytes a keypoint, as COLMAP stores it. */
-  descriptors: Uint8Array
+  /** RootSIFT × 512, 128 bytes a keypoint, as COLMAP stores it; a learned detector's are floats. */
+  descriptors: Uint8Array | Float32Array
+  /** Values a descriptor has. Default 128. */
+  descriptorSize?: number
+  /** What found them. Default 'sift'. Only features of one detector match each other. */
+  detector?: 'sift' | 'aliked' | 'disk' | 'superpoint'
+  /** Degrees clockwise a learned detector saw the photo turned by. */
+  turn?: 0 | 90 | 180 | 270
   /** The size detection ran at, as a share of the photo's own. */
   detectScale: number
 }
