@@ -1,7 +1,7 @@
 // A made-up scene with known cameras, drawn as photos: the corner of a room, two walls and
 // a floor with a random pattern, seen by a lens with radial distortion. The package's tests
 // detect, match and solve it from the pixels and compare with the cameras drawn from.
-import { undistortPixel } from '../../../src/core/sfm/distortion.js'
+import { distortPixel, undistortPixel } from '../../../src/core/sfm/distortion.js'
 
 const hash = (x, y, s) => {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 1274126177)
@@ -39,10 +39,11 @@ function lookAt(center, target) {
 
 export const ROOM = { width: 640, height: 480, focal: 560, lens: { k1: -0.08, k2: 0.01 } }
 
-/** `count` photos on an arc, through `lens` (core/sfm/distortion.js), its pattern by `seed`: [{ id, center, R, data, width, height }]. */
-export function drawRoom(count = 7, lens = ROOM.lens, seed = 0) {
-  const { width, height, focal } = ROOM
-  const K = { fx: focal, fy: focal, cx: (width - 1) / 2, cy: (height - 1) / 2 }
+const K = { fx: ROOM.focal, fy: ROOM.focal, cx: (ROOM.width - 1) / 2, cy: (ROOM.height - 1) / 2 }
+
+/** Photos from `cameras` ([{ id, center, R }]) of what `colorAt(center, direction)` sees: r, g, b. */
+function draw(cameras, lens, colorAt) {
+  const { width, height } = ROOM
   // Every photo has the same lens, so the rays are worked out once.
   const rays = new Float64Array(2 * width * height)
   for (let y = 0; y < height; y++)
@@ -51,32 +52,150 @@ export function drawRoom(count = 7, lens = ROOM.lens, seed = 0) {
       rays[2 * (y * width + x)] = (p.x - K.cx) / K.fx
       rays[2 * (y * width + x) + 1] = (p.y - K.cy) / K.fy
     }
-  return Array.from({ length: count }, (_, i) => {
-    const angle = 0.35 + (0.9 * i) / (count - 1)
-    const center = [3.2 * Math.cos(angle), 3.2 * Math.sin(angle), 1.3 + 0.35 * Math.sin(2.1 * i)]
-    const R = lookAt(center, [0.35, 0.35, 0.8])
+  return cameras.map(({ id, center, R }) => {
     const data = new Uint8ClampedArray(4 * width * height)
     for (let k = 0; k < width * height; k++) {
       const u = rays[2 * k],
         v = rays[2 * k + 1]
-      const d = [0, 1, 2].map((j) => R[0][j] * u + R[1][j] * v + R[2][j])
-      // The first of the planes x = 0, y = 0 and z = 0 on the ray.
-      let axis = 0,
-        dist = Infinity
-      for (let j = 0; j < 3; j++) {
-        const s = -center[j] / d[j]
-        if (s > 0 && s < dist) {
-          dist = s
-          axis = j
-        }
-      }
-      const at = center.map((c, j) => c + dist * d[j])
-      const value = 255 * pattern(at[(axis + 1) % 3], at[(axis + 2) % 3], seed + 10 * axis)
-      data[4 * k] = value
-      data[4 * k + 1] = 0.6 * value + 80
-      data[4 * k + 2] = axis === 2 ? 40 : value
+      const color = colorAt(
+        center,
+        [0, 1, 2].map((j) => R[0][j] * u + R[1][j] * v + R[2][j]),
+      )
+      for (let j = 0; j < 3; j++) data[4 * k + j] = color[j]
       data[4 * k + 3] = 255
     }
-    return { id: `room-${i}`, center, R, data, width, height }
+    return { id, center, R, data, width, height }
   })
+}
+
+/** `count` photos on an arc, through `lens` (core/sfm/distortion.js), its pattern by `seed`: [{ id, center, R, data, width, height }]. */
+export function drawRoom(count = 7, lens = ROOM.lens, seed = 0) {
+  const cameras = Array.from({ length: count }, (_, i) => {
+    const angle = 0.35 + (0.9 * i) / (count - 1)
+    const center = [3.2 * Math.cos(angle), 3.2 * Math.sin(angle), 1.3 + 0.35 * Math.sin(2.1 * i)]
+    return { id: `room-${i}`, center, R: lookAt(center, [0.35, 0.35, 0.8]) }
+  })
+  return draw(cameras, lens, (center, d) => {
+    // The first of the planes x = 0, y = 0 and z = 0 on the ray.
+    let axis = 0,
+      dist = Infinity
+    for (let j = 0; j < 3; j++) {
+      const s = -center[j] / d[j]
+      if (s > 0 && s < dist) {
+        dist = s
+        axis = j
+      }
+    }
+    const at = center.map((c, j) => c + dist * d[j])
+    const value = 255 * pattern(at[(axis + 1) % 3], at[(axis + 2) % 3], seed + 10 * axis)
+    return [value, 0.6 * value + 80, axis === 2 ? 40 : value]
+  })
+}
+
+// ── Ground seen from above, with a block standing on it ────────────────────────
+
+/** A square block from (min, min) to (max, max), its top at `height`. */
+export const BLOCK = { min: -0.4, max: 0.4, height: 0.3 }
+export const groundHeight = (x, y) =>
+  x > BLOCK.min && x < BLOCK.max && y > BLOCK.min && y < BLOCK.max ? BLOCK.height : 0
+/** The ground's and the block's top's colour at (x, y). */
+export function groundColor(x, y) {
+  const value = 255 * pattern(x + 50, y + 50, 90)
+  return groundHeight(x, y) ? [value, 0.4 * value, 60] : [0.5 * value, value, 0.5 * value]
+}
+
+/** Nine photos straight down from 3 m, 0.7 m apart. */
+export function drawGround(lens = ROOM.lens) {
+  const cameras = Array.from({ length: 9 }, (_, i) => ({
+    id: `ground-${i}`,
+    center: [0.7 * ((i % 3) - 1), 0.7 * (Math.floor(i / 3) - 1), 3],
+    // x to the east, y to the south, z down.
+    R: [
+      [1, 0, 0],
+      [0, -1, 0],
+      [0, 0, -1],
+    ],
+  }))
+  const { min, max, height } = BLOCK
+  return draw(cameras, lens, (center, d) => {
+    // The first side of the block the ray enters by, else the ground.
+    let enter = 0,
+      leave = Infinity,
+      side = 2
+    const box = [
+      [min, max],
+      [min, max],
+      [0, height],
+    ]
+    box.forEach(([lo, hi], j) => {
+      const a = (lo - center[j]) / d[j],
+        b = (hi - center[j]) / d[j]
+      if (Math.min(a, b) > enter) {
+        enter = Math.min(a, b)
+        side = j
+      }
+      leave = Math.min(leave, Math.max(a, b))
+    })
+    const onBlock = enter < leave
+    const s = onBlock ? enter : -center[2] / d[2]
+    const at = center.map((c, j) => c + s * d[j])
+    if (!onBlock) return groundColor(at[0], at[1])
+    if (side === 2) return groundColor(at[0], at[1])
+    const value = 255 * pattern(at[1 - side], at[2], 120 + side)
+    return [60, 0.4 * value, value]
+  })
+}
+
+/**
+ * The drawn photos' true cameras with sparse points at `at` (x, y, z each), as
+ * reconstruct() returns a model.
+ */
+export function trueModel(photos, at, lens = ROOM.lens) {
+  const cameras = photos.map(({ id, center, R, width, height }) => ({
+    id,
+    name: `${id}.jpg`,
+    width,
+    height,
+    R,
+    t: R.map((r) => -(r[0] * center[0] + r[1] * center[1] + r[2] * center[2])),
+    center,
+    K,
+    lens: { model: 'brown', ...lens },
+  }))
+  const start = [0],
+    camera = [],
+    pixels = []
+  for (const P of at) {
+    cameras.forEach(({ R, t, width, height }, c) => {
+      const [x, y, z] = R.map((r, i) => r[0] * P[0] + r[1] * P[1] + r[2] * P[2] + t[i])
+      const p = distortPixel(K.cx + (K.fx * x) / z, K.cy + (K.fy * y) / z, K, lens)
+      if (!(z > 0) || p.x < 0 || p.y < 0 || p.x > width - 1 || p.y > height - 1) return
+      camera.push(c)
+      pixels.push(p.x, p.y)
+    })
+    start.push(camera.length)
+  }
+  return {
+    cameras,
+    points: {
+      count: at.length,
+      positions: Float64Array.from(at.flat()),
+      colors: null,
+      errors: new Float32Array(at.length),
+      observations: {
+        start: Uint32Array.from(start),
+        camera: Uint32Array.from(camera),
+        keypoint: new Uint32Array(camera.length),
+        pixels: Float32Array.from(pixels),
+      },
+    },
+  }
+}
+
+/** Points of the ground and the block's top on a grid. */
+export function groundPoints(half = 1.4, step = 0.2) {
+  const out = []
+  for (let x = -half; x <= half + 1e-9; x += step)
+    for (let y = -half; y <= half + 1e-9; y += step) out.push([x, y, groundHeight(x, y)])
+  return out
 }

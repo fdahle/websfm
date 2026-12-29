@@ -38,6 +38,11 @@
       "node": "./dist/node/gpu.js",
       "default": "./dist/gpu.js"
     },
+    "./dense": {
+      "types": "./dist/dense.d.ts",
+      "node": "./dist/node/dense.js",
+      "default": "./dist/dense.js"
+    },
     "./colmap": {
       "types": "./dist/colmap.d.ts",
       "node": "./dist/node/colmap.js",

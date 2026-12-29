@@ -28,12 +28,13 @@ function sharedPlanes(n, withNormals) {
 // image, `rRef` / `refMask` its raster and mask, `ref` its matching frame (K), `srcUuids`
 // its source views, `imgBestK` and `imgMs` for the log. `yieldNow` pauses between the
 // steps so the next map's GPU work keeps being submitted.
-// `wasmPlanes`: the map's planes are made in shared memory (sharedPlanes).
+// `wasmPlanes`: the map's planes are made in shared memory (sharedPlanes). `previews`: false
+// leaves the preview PNG out (websfm-core, which shows nothing and may have no canvas).
 // → { map, planes (its transferable buffers), cs (costStats over its depth) }
 export async function finishDepthMap(
   dm,
   { img, rRef, refMask, ref, srcUuids, imgBestK, imgMs },
-  { speckleFilter, filterRadius, filterRelTol, emit, yieldNow, wasmPlanes = false },
+  { speckleFilter, filterRadius, filterRelTol, emit, yieldNow, wasmPlanes = false, previews = true },
 ) {
   const out = wasmPlanes ? sharedPlanes(dm.depth.length, !!dm.normals) : null
   // P2.1: invalidate "no measurement" pixels before filtering. A pixel no source
@@ -95,7 +96,7 @@ export async function finishDepthMap(
     ? rgbFromChannel(rRef.channel, out?.rgb)
     : rgbFromRgba(rRef.data, rRef.width, rRef.height, out?.rgb)
   await yieldNow()
-  const displayBlob = await depthToPng(dm.depth, dm.width, dm.height)
+  const displayBlob = previews ? await depthToPng(dm.depth, dm.width, dm.height) : null
   // F4: for film images the depth preview is in the canonical frame, not scan
   // space, so it won't line up with the scan in the viewer (v1 limitation).
   if (rRef.fid) {

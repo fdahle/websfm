@@ -82,7 +82,10 @@ export async function maskFromSource(source, nativeW, nativeH, { base = null } =
 // Rasterize a stored mask (Blob or URL) to a w×h "is-masked" lookup. Used by the
 // compute worker to test keypoint / depth-map pixels against the mask.
 // A working size past the canvas limit is rasterized reduced and upsampled.
+// A source with a `lookup(w, h)` of its own gives the table itself (websfm-core, whose
+// masks are plain pixels and which runs where there is no canvas).
 export async function buildMaskLookup(source, w, h) {
+  if (typeof source.lookup === 'function') return source.lookup(w, h)
   const bmp = await createImageBitmap(await maskBlob(source))
   const s = maskStorageSize(w, h)
   const canvas = new OffscreenCanvas(s.w, s.h)

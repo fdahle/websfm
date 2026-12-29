@@ -473,7 +473,7 @@ export function makeDenseOps({ rasterize }) {
           const { map, planes, cs } = await finishDepthMap(
             dm,
             { img, rRef, refMask, ref, srcUuids, imgBestK, imgMs },
-            { speckleFilter, filterRadius, filterRelTol, emit, yieldNow, wasmPlanes },
+            { speckleFilter, filterRadius, filterRelTol, emit, yieldNow, wasmPlanes, previews: settings.previews },
           )
           perImage.push({
             ms: imgMs,

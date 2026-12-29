@@ -7,7 +7,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { INCLUDED } from '../../src/core/help/licenses.js'
-import { buildNotices } from '../../scripts/licenses/notices.mjs'
+import { buildNotices, packageEntry, packageOfModuleId } from '../../scripts/licenses/notices.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '../..')
@@ -20,10 +20,17 @@ const CRATES = ['sift', 'matching', 'reconstruction']
 // Entries of core/help/licenses.js whose code is in these modules.
 const HAND_TAKEN = ['JAMA', 'MAGSAC++']
 
-// What a user imports: websfm-core, and websfm-core/<name> for the others.
-const ENTRIES = ['index', 'colmap', 'gpu']
+// The npm packages whose code may go into the package (small, without dependencies outside
+// this list, their licenses in its notices). It has no dependencies to install.
+const BUNDLED = ['delaunator', 'robust-predicates']
 
-/** Bundles the entries as ES modules; the WebAssembly glue stays outside, in ./wasm/. */
+// What a user imports: websfm-core, and websfm-core/<name> for the others.
+const ENTRIES = ['index', 'colmap', 'gpu', 'dense']
+
+/**
+ * Bundles the entries as ES modules; the WebAssembly glue stays outside, in ./wasm/.
+ * → the folders of the npm packages in them.
+ */
 async function bundle(dist) {
   const { metafile } = await esbuild.build({
     absWorkingDir: root,
@@ -56,8 +63,14 @@ async function bundle(dist) {
       },
     ],
   })
-  // The package has no dependencies: a module that starts to need one stops the build.
-  const foreign = Object.keys(metafile.inputs).filter((f) => f.includes('node_modules/'))
+  // A module that starts to need another npm package stops the build.
+  const npm = new Map(
+    Object.keys(metafile.inputs)
+      .filter((f) => f.includes('node_modules/'))
+      .map((f) => packageOfModuleId(join(root, f)))
+      .map(({ name, dir }) => [name, dir]),
+  )
+  const foreign = [...npm.keys()].filter((name) => !BUNDLED.includes(name))
   if (foreign.length) throw new Error(`The package would bundle npm code: ${foreign.join(', ')}`)
   // In Node an entry waits for the WebAssembly to be read from disk.
   await mkdir(join(dist, 'node'))
@@ -66,6 +79,7 @@ async function bundle(dist) {
       writeFile(join(dist, 'node', `${name}.js`), `import '../node.js'\nexport * from '../${name}.js'\n`),
     ),
   )
+  return [...npm.values()]
 }
 
 async function copyWasm(dist) {
@@ -108,7 +122,7 @@ async function cratesOf(names) {
   return found
 }
 
-async function writeNotices(dist) {
+async function writeNotices(dist, packageDirs) {
   const { crates, texts } = JSON.parse(await readFile(join(wasmDir, 'third-party.json'), 'utf8'))
   const wanted = await cratesOf(CRATES)
   const hand = INCLUDED.flatMap((g) => g.items).filter((it) => HAND_TAKEN.includes(it.name))
@@ -125,6 +139,10 @@ async function writeNotices(dist) {
             ),
           })),
         ),
+      },
+      {
+        group: 'npm packages (bundled)',
+        items: packageDirs.map((dir) => packageEntry(dir, { root })),
       },
       {
         group: 'Rust crates (in the WebAssembly modules)',
@@ -146,9 +164,8 @@ export async function build(dist = join(here, 'dist')) {
   await rm(dist, { recursive: true, force: true })
   await mkdir(dist, { recursive: true })
   await Promise.all([
-    bundle(dist),
+    bundle(dist).then((packageDirs) => writeNotices(dist, packageDirs)),
     copyWasm(dist),
-    writeNotices(dist),
     ...ENTRIES.map((name) => cp(join(here, 'src', `${name}.d.ts`), join(dist, `${name}.d.ts`))),
   ])
   return dist
