@@ -192,6 +192,19 @@ export function createSfmProjectExports({
       im.width = exportImages[i].width
       im.height = exportImages[i].height
     })
+    if (format === 'nvm' || format === 'openmvg') {
+      // How far (px) the photo's top and bottom edge move when fy is taken to be fx.
+      const off = model.images.map((im) => (Math.abs(im.K.fy / im.K.fx - 1) * im.height) / 2)
+      const n = off.filter((px) => px > 0.5).length
+      if (n)
+        log(
+          `${format === 'nvm' ? 'NVM' : 'OpenMVG'} keeps one focal length per camera: ${pluralize(n, 'camera')} ` +
+            `with a different one along y ${n === 1 ? 'is' : 'are'} up to ${Math.max(...off.filter(Number.isFinite)).toFixed(1)} px off ` +
+            'at the top and bottom of the photo. Export as COLMAP to keep both.',
+          'warn',
+          'Export',
+        )
+    }
     if (format === 'nvm') {
       downloadBlob(`${name}.nvm`, partsToBlob(buildNvmParts(model), 'text/plain;charset=utf-8'))
       log(`NVM export: ${model.images.length} cameras, ${model.points3D.length} points`, 'success', 'Export')

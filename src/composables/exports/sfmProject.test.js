@@ -119,3 +119,32 @@ describe('Export ▸ Undistorted Images', () => {
     expect(asked[0].rs.tau).toBe(0.03)
   })
 })
+
+describe('Export ▸ SfM Project in a format with one focal length per camera', () => {
+  async function warnings(format, fy) {
+    const cloud = sparse(false)
+    for (const cam of cloud.cameras.values()) cam.K = { ...K, fy }
+    const lines = []
+    const { doExportColmap } = createSfmProjectExports({
+      images: ref(
+        [...cloud.cameras.keys()].map((uuid) => ({ uuid, name: `${uuid}.jpg`, meta: { width: 1000, height: 750 } })),
+      ),
+      sensors: ref([]),
+      sparseCloud: () => cloud,
+      projectBase: () => 'flight',
+      imagesStore: { readKeypoints: async () => [] },
+      saveJson: () => {},
+      log: (text, level) => level === 'warn' && lines.push(text),
+    })
+    await doExportColmap({ format })
+    return lines
+  }
+
+  it.each(['nvm', 'openmvg'])('%s: says how far a camera with two is off', async (format) => {
+    const [line, ...more] = await warnings(format, 1020)
+    // 2% of the 375 px from the middle to the edge.
+    expect(line).toMatch(/3 cameras .* up to 7\.5 px off/)
+    expect(more).toEqual([])
+    expect(await warnings(format, 1000.5)).toEqual([])
+  })
+})

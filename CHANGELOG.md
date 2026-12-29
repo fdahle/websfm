@@ -24,6 +24,7 @@ Notable changes to WebSfM. The format follows
 - **Undistorted photos and their tie points match again for moving cameras.** Export ▸ Undistorted Images corrects photos solved with a rolling shutter for the camera's motion, but left the tie points where the uncorrected photos show them, off by up to a few pixels. They are now moved with the photo, for tools that start from the tie points or check the cameras with them. Cameras, photos and the points themselves were right.
 - **OpenMVG opens the exported project.** OpenMVG refused the file that Export ▸ SfM Project writes for it, because it lacked numbers OpenMVG keeps for every photo and camera. They are now in it.
 - **Every camera of an OpenMVG project keeps its lens on import.** OpenMVG names a lens model only at the first camera that has it, and WebSfM read the later ones as having no lens distortion. Import such a project again to get the lenses.
+- **A warning when an export format loses part of the calibration.** OpenMVG and NVM keep one focal length per camera; when a camera has a different one along the other axis, the export now says how many pixels that costs, and which format keeps both.
 
 ## [1.2.1] — 2026-12-27
 
