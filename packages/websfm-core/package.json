@@ -33,6 +33,10 @@
       "node": "./dist/node.js",
       "default": "./dist/index.js"
     },
+    "./colmap": {
+      "types": "./dist/colmap.d.ts",
+      "default": "./dist/colmap.js"
+    },
     "./wasm/*": "./dist/wasm/*",
     "./package.json": "./package.json"
   },

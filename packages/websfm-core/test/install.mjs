@@ -23,7 +23,8 @@ const run = (cmd, args, cwd = dir) =>
 
 // What each of them runs: the photos' pixels to a model, summed up as text.
 const SOLVE = `
-import { colmapFiles, detect, match, reconstruct } from 'websfm-core'
+import { detect, match, reconstruct } from 'websfm-core'
+import { colmapFiles } from 'websfm-core/colmap'
 export async function solve(photos) {
   const images = []
   for (const p of photos) images.push({ id: p.id, features: await detect(p, { maxKeypoints: 1200 }) })
@@ -36,7 +37,8 @@ export async function solve(photos) {
 }
 `
 const TYPES = `
-import { colmapFiles, detect, match, reconstruct, type Features, type Reconstruction } from 'websfm-core'
+import { detect, match, reconstruct, type Features, type Reconstruction } from 'websfm-core'
+import { colmapFiles } from 'websfm-core/colmap'
 export async function solve(photos: ImageData[]): Promise<Uint8Array> {
   const features: Features[] = await Promise.all(photos.map((p) => detect(p, { maxKeypoints: 1000 })))
   const pair = await match(features[0], features[1], { cameraA: { focal: 900, lens: { model: 'brown', k1: 0.1 } } })
@@ -92,7 +94,11 @@ async function browser(wanted) {
   // No bundler: the package's files as they are, its name resolved by hand (a worker has no import map).
   await mkdir(join(dir, 'plain'))
   await cp(join(dir, 'node_modules/websfm-core/dist'), join(dir, 'plain/websfm-core'), { recursive: true })
-  await writeFile(join(dir, 'plain/solve.js'), SOLVE.replace("'websfm-core'", "'./websfm-core/index.js'"))
+  const plain = SOLVE.replace("'websfm-core'", "'./websfm-core/index.js'").replace(
+    "'websfm-core/colmap'",
+    "'./websfm-core/colmap.js'",
+  )
+  await writeFile(join(dir, 'plain/solve.js'), plain)
   for (const f of ['worker.js', 'page.js', 'index.html']) await cp(join(dir, f), join(dir, 'plain', f))
 
   const served = new Set()

@@ -20,7 +20,7 @@ npm install websfm-core
 ## Use
 
 ```js
-import { detect, match, reconstruct, colmapFiles } from 'websfm-core'
+import { detect, match, reconstruct } from 'websfm-core'
 
 // photos: [{ name, data, width, height }], RGBA pixels as ImageData holds them
 const images = []
@@ -43,7 +43,6 @@ const model = await reconstruct(
 
 model.cameras[0].center // [x, y, z]
 model.points.positions // Float64Array: x, y, z of every point
-colmapFiles(model) // { 'cameras.bin', 'images.bin', 'points3D.bin' }
 ```
 
 | Function | Does |
@@ -52,10 +51,37 @@ colmapFiles(model) // { 'cameras.bin', 'images.bin', 'points3D.bin' }
 | `match(a, b, options)` | matches two photos' descriptors and verifies the matches |
 | `verify(a, b, pairs, options)` | verifies matches your own matcher found |
 | `reconstruct({ images, pairs }, options)` | solves the poses, focal lengths, lenses and points |
-| `toColmap(model)`, `colmapFiles(model)` | the model as COLMAP's tables, or as its files (`bin` or `txt`) |
 | `initWasm(sources)` | loads the WebAssembly early, or from another address |
 
 Every option and result is described in the types (`index.d.ts`), which your editor shows.
+
+### The result
+
+What `reconstruct` returns is the package's output, complete and tied to no other tool:
+
+- `cameras`: each photo's rotation, translation, position, focal length and lens;
+- `points`: the sparse points' positions, colours and errors, and which photo sees each of
+  them at which pixel;
+- `unregistered`: the photos that are not in the model;
+- `others`: photos that form models of their own, each in its own coordinates.
+
+It is plain data, so you can write any format from it.
+
+### File formats
+
+Writers for other tools' files are extras, each in an entry of its own that the solver does
+not need. There is one so far, for COLMAP, whose format many other tools read too:
+
+```js
+import { colmapFiles } from 'websfm-core/colmap'
+
+colmapFiles(model) // { 'cameras.bin', 'images.bin', 'points3D.bin' }
+colmapFiles(model, { format: 'txt' }) // the same as text
+```
+
+`toColmap(model)` gives the same tables as data. Both write each lens as COLMAP's own model of
+it; with `{ undistorted: true }` they write pinhole cameras instead, for photos you have
+undistorted yourself.
 
 ### Run it in a worker
 
@@ -92,7 +118,7 @@ camera data do.
 ### Coordinates
 
 - Pixels count from the centre of the top-left pixel, (0, 0), as in OpenCV. COLMAP calls
-  that point (0.5, 0.5); `toColmap` and `colmapFiles` convert.
+  that point (0.5, 0.5); `websfm-core/colmap` converts.
 - `R` and `t` take a world point to the camera: `x = R · X + t`, with x to the right, y down
   and z along the view.
 - The model has no real scale, position or orientation: nothing in photos alone gives them.

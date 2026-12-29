@@ -1,6 +1,6 @@
 /**
  * Pixels are counted from the centre of the top-left pixel, which is (0, 0), as in OpenCV.
- * COLMAP calls that point (0.5, 0.5); toColmap and colmapFiles add the half pixel.
+ * COLMAP calls that point (0.5, 0.5); websfm-core/colmap adds the half pixel.
  */
 
 /** A decoded photo, as `ImageData` holds one. */
@@ -115,7 +115,7 @@ export interface PairResult {
 
 export interface ImageInput {
   id: string | number
-  /** The file name, as COLMAP should see it. Default: the id. */
+  /** The file name. Default: the id. */
   name?: string
   features: Features
   camera?: CameraInput
@@ -223,37 +223,3 @@ export function verify(a: Features, b: Features, pairs: ArrayLike<number>, optio
  * or orientation. Rejects when the photos give no model.
  */
 export function reconstruct(input: ReconstructInput, options?: ReconstructOptions): Promise<Reconstruction>
-
-export interface ColmapOptions {
-  /** Write PINHOLE cameras and straightened observations, for undistorted photos. Default false. */
-  undistorted?: boolean
-}
-
-export interface ColmapModel {
-  cameras: { cameraId: number; model: string; width: number; height: number; params: number[] }[]
-  images: {
-    imageId: number
-    /** qw, qx, qy, qz. */
-    q: number[]
-    t: number[]
-    cameraId: number
-    name: string
-    /** x, y, point3D id. */
-    points2D: [number, number, number][]
-  }[]
-  points3D: {
-    point3dId: number
-    xyz: number[]
-    rgb: number[]
-    error: number
-    /** Image id, index into its points2D. */
-    track: [number, number][]
-  }[]
-}
-
-/** The model as COLMAP's three tables. */
-export function toColmap(model: Model, options?: ColmapOptions): ColmapModel
-
-/** The model as the files COLMAP reads, by file name. */
-export function colmapFiles(model: Model, options?: ColmapOptions & { format?: 'bin' }): Record<string, Uint8Array>
-export function colmapFiles(model: Model, options: ColmapOptions & { format: 'txt' }): Record<string, string>

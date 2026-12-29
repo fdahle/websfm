@@ -1,11 +1,14 @@
 import { readFile } from 'node:fs/promises'
 import { isDeepStrictEqual } from 'node:util'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { colmapFiles, detect, initWasm, match, reconstruct, toColmap, verify } from '../src/index.js'
+import * as core from '../src/index.js'
+import { colmapFiles, toColmap } from '../src/colmap.js'
 import { fitSimilarity } from '../../../src/core/products/georef.js'
 import { parseColmapModel, parseColmapModelBin, lensFromCamera } from '../../../src/core/io/colmapModel.js'
 import { distortPixel } from '../../../src/core/sfm/distortion.js'
 import { ROOM, drawRoom } from './room.js'
+
+const { detect, initWasm, match, reconstruct, verify } = core
 
 const wasm = (path) => readFile(new URL(`../../../src/wasm/${path}`, import.meta.url))
 
@@ -282,6 +285,10 @@ describe('reconstruct', () => {
 })
 
 describe('COLMAP', () => {
+  it('is an entry of its own: the solver names no file format', () => {
+    expect(Object.keys(core).sort()).toEqual(['detect', 'initWasm', 'match', 'reconstruct', 'verify'])
+  })
+
   it('writes files that read back as the model', () => {
     const colmap = toColmap(model)
     expect(parseColmapModel(colmapFiles(model, { format: 'txt' }))).toEqual(colmap)

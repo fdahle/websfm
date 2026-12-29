@@ -1,6 +1,6 @@
 // Builds the websfm-core package into dist/ from the app's own modules (src/core/) and
-// WebAssembly (src/wasm/): one JavaScript file, the WebAssembly beside it, the types and
-// the licenses. `npm run build:core` in the repository.
+// WebAssembly (src/wasm/): one JavaScript file per entry, the WebAssembly beside them, the
+// types and the licenses. `npm run build:core` in the repository.
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve } from 'node:path'
@@ -132,9 +132,10 @@ export async function build(dist = join(here, 'dist')) {
   await Promise.all([
     bundle('index.js', join(dist, 'index.js')),
     bundle('node.js', join(dist, 'node.js'), ['./index.js']),
+    bundle('colmap.js', join(dist, 'colmap.js')),
     copyWasm(dist),
     writeNotices(dist),
-    cp(join(here, 'src/index.d.ts'), join(dist, 'index.d.ts')),
+    ...['index.d.ts', 'colmap.d.ts'].map((f) => cp(join(here, 'src', f), join(dist, f))),
   ])
   return dist
 }
