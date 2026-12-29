@@ -78,7 +78,9 @@ export function photoSource(photos, cameras) {
       )
       const width = Math.round(natW * scale),
         height = Math.round(natH * scale)
-      const data = shrink(photo, width, height)
+      // The operations take over the buffer they are given, so never the caller's own.
+      const small = shrink(photo, width, height)
+      const data = small === photo.data ? Uint8ClampedArray.from(small) : small
       return { data, width, height, scale, scaleXY: resizeScale(width, height, natW, natH), natW, natH }
     },
   }

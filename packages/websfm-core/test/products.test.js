@@ -108,6 +108,19 @@ describe('buildOrthophoto', () => {
     expect(sources.ids[sources.labels[middle]]).toBe('ground-4')
   }, 60_000)
 
+  it('reads the photos as they are more than once, and leaves them to the caller', async () => {
+    const before = photos[4].data.slice()
+    const log = []
+    // One photo pixel a cell: too fine for smaller copies. The seams' cut reads each photo first.
+    const ortho = await buildOrthophoto(
+      { surface: dem, maps, model, photos },
+      { gsd: 3 / 560, onLog: (e) => log.push(e.message) },
+    )
+    expect(log.filter((m) => /unavailable/.test(m))).toEqual([])
+    expect((await colorsOff(ortho)).off).toBeLessThan(8)
+    expect(photos[4].data).toEqual(before)
+  }, 60_000)
+
   it('takes a mesh or a plane as the surface, and the maps’ colours without photos', async () => {
     const mesh = await buildMesh(cloud, { depth: 6 })
     const over = await buildOrthophoto({ surface: mesh, maps, model }, { gsd: 0.02, quality: 'fast' })
