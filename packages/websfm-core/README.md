@@ -316,9 +316,10 @@ export default {
 ## What is not in it
 
 Reading photos: decode them yourself (`createImageBitmap` and a canvas, or `sharp` in Node)
-and pass the pixels. Of WebSfM's processing, these are only in the app: FlexGlue, rolling
-shutter and refraction settings, réseau and panoramic film, reflectance, cross sections, 3D
-Tiles and COPC, and everything you edit by hand.
+and pass the pixels. Of WebSfM's processing, these are only in the app: FlexGlue, the
+corrections for a rolling shutter and for the refraction of the air (which matters from
+about a kilometre up), réseau and panoramic film, reflectance, cross sections, 3D Tiles and
+COPC, and everything you edit by hand.
 
 ## Development
 

@@ -15,6 +15,7 @@ import { fromSfmPacked } from '../../../src/core/products/projection.js'
 import { triangulateGcp } from '../../../src/core/sfm/gcpTriangulation.js'
 import { gridPlace, opkAtFrameOrigin } from '../../../src/core/sfm/cameraEstimated.js'
 import { undistortPixel } from '../../../src/core/sfm/distortion.js'
+import { centreToMarkPx } from '../../../src/core/sfm/pixelConvention.js'
 import { geocentricToGeodetic } from '../../../src/core/ellipsoid.js'
 import { opkMatrix } from '../../../src/core/footprint.js'
 import { REFERENCE_ACCURACY_DEFAULTS } from '../../../src/core/defaults.user.js'
@@ -163,8 +164,9 @@ export function solverSurvey({ positions, gcps, local, crs }) {
           verticalDatum: 'unknown',
           observations: g.marks.map((m) => ({
             uuid: m.image,
-            px: m.x,
-            py: m.y,
+            // The solver takes marks as the app keeps them, from the picture's corner.
+            px: centreToMarkPx(m.x),
+            py: centreToMarkPx(m.y),
             accuracyX: m.accuracy,
             accuracyY: m.accuracy,
           })),
