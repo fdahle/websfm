@@ -20,12 +20,8 @@ import {
 import { createGpuMatchRun } from './gpuMatchRun.js'
 import { createDescriptorCache } from '../../core/features/descriptorCache.js'
 import { SUBSET_GATE_SIZE_DEFAULTS, subsetGateSceneScale } from '../../core/features/subsetGate.js'
-import {
-  preselectPairs,
-  positionsForProximity,
-  preselectByFootprintOverlap,
-  footprintOverlap,
-} from '../../core/features/preselect.js'
+import { preselectPairs, preselectByFootprintOverlap, footprintOverlap } from '../../core/features/preselect.js'
+import { positionsForProximity } from '../../core/features/proximityFrame.js'
 import { planBridgeRepair, bridgeKey, graphPieces, retryIsWorse } from '../../core/features/bridgeRepair.js'
 import { gapDetectSettings, planGapRedetect } from '../../core/features/gapRedetect.js'
 import { decideTurns, planTurnProbes, turnSearchPieces } from '../../core/features/turnSearch.js'

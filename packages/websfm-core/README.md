@@ -20,7 +20,7 @@ npm install websfm-core
 ## Use
 
 ```js
-import { detect, match, reconstruct } from 'websfm-core'
+import { detect, match, reconstruct, selectPairs } from 'websfm-core'
 
 // photos: [{ name, data, width, height }], RGBA pixels as ImageData holds them
 const images = []
@@ -28,12 +28,10 @@ for (const photo of photos) {
   images.push({ id: photo.name, name: photo.name, features: await detect(photo) })
 }
 
+const features = new Map(images.map((image) => [image.id, image.features]))
 const pairs = []
-for (let i = 0; i < images.length; i++) {
-  for (let j = i + 1; j < images.length; j++) {
-    const result = await match(images[i].features, images[j].features, { quickReject: true })
-    pairs.push({ a: images[i].id, b: images[j].id, ...result })
-  }
+for (const { a, b } of selectPairs(images)) {
+  pairs.push({ a, b, ...(await match(features.get(a), features.get(b), { quickReject: true })) })
 }
 
 const model = await reconstruct(
@@ -48,9 +46,11 @@ model.points.positions // Float64Array: x, y, z of every point
 | Function | Does |
 | --- | --- |
 | `detect(photo, options)` | finds SIFT keypoints and their descriptors in one photo |
+| `selectPairs(images, options)` | says which photos to match: all, neighbours in order, by position, or those that look alike |
 | `match(a, b, options)` | matches two photos' descriptors and verifies the matches |
 | `verify(a, b, pairs, options)` | verifies matches your own matcher found |
-| `reconstruct({ images, pairs }, options)` | solves the poses, focal lengths, lenses and points |
+| `reconstruct({ images, pairs, gcps, crs }, options)` | solves the poses, focal lengths, lenses and points |
+| `localFrame(origin)`, `toWorld`, `fromWorld` | convert GPS positions to metres, and the model to the world and back |
 | `initWasm(sources)` | loads the WebAssembly early, or from another address |
 
 Every option and result is described in the types (`index.d.ts`), which your editor shows.
@@ -63,7 +63,8 @@ What `reconstruct` returns is the package's output, complete and tied to no othe
 - `points`: the sparse points' positions, colours and errors, and which photo sees each of
   them at which pixel;
 - `unregistered`: the photos that are not in the model;
-- `others`: photos that form models of their own, each in its own coordinates.
+- `others`: photos that form models of their own, each in its own coordinates;
+- `georeference`: where the model lies in the world, if you gave positions or control points.
 
 It is plain data, so you can write any format from it.
 
@@ -131,13 +132,41 @@ const camera = {
 The solver never estimates `b1` and `b2` by itself. The `k4` of a Metashape frame camera has
 no counterpart: `k4` here is a term of another lens model.
 
+### Real scale and position
+
+Give the photos a `position`, or `reconstruct` ground control points, and the model gets its
+real scale and place. Both also hold the solve itself, which keeps a long block from bending.
+
+```js
+const frame = localFrame({ lon: 8.55, lat: 47.37, height: 400 }) // metres around this place
+images[0].position = { ...frame.toLocal(gps), accuracy: 3 } // metres, 1 sigma
+
+const model = await reconstruct({
+  images,
+  pairs,
+  gcps: [
+    { name: 'P1', x: 12.31, y: 40.02, z: 1.5, accuracy: 0.02, marks: [{ image: 'a.jpg', x: 812.4, y: 1033.9 }] },
+    { name: 'C1', x: 55.1, y: 9.7, z: 1.2, accuracy: 0.02, marks: [], check: true }, // measured, not used
+  ],
+})
+model.georeference.rms // metres
+toWorld(model.georeference, model.points.positions)
+```
+
+Three control points, each marked in two photos or more, place the model; without them the
+positions do, unless they lie in one line. For coordinates of a map projection pass `crs` with
+its conversions, from [proj4](https://github.com/proj4js/proj4js) for instance:
+`{ epsg: 32632, toLonLat: (p) => proj4(utm, 'WGS84', p) }`. Its scale factor and the Earth's
+curvature are then taken into account.
+
 ### Coordinates
 
 - Pixels count from the centre of the top-left pixel, (0, 0), as in OpenCV. COLMAP calls
   that point (0.5, 0.5); `websfm-core/colmap` converts.
 - `R` and `t` take a world point to the camera: `x = R · X + t`, with x to the right, y down
   and z along the view.
-- The model has no real scale, position or orientation: nothing in photos alone gives them.
+- Without positions or control points the model has no real scale, position or orientation:
+  nothing in photos alone gives them.
 
 ## Bundlers
 
@@ -156,8 +185,7 @@ export default {
 
 ## What is not in it
 
-Matching on the GPU, the learned detectors and matchers, choosing which photos to match,
-ground control points and GPS, film cameras, and everything after the sparse model (depth
+Matching on the GPU, the learned detectors and matchers, film cameras, and everything after the sparse model (depth
 maps, dense cloud, mesh, DEM, orthophoto). WebSfM has them.
 
 ## Development

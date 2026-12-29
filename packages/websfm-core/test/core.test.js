@@ -331,7 +331,7 @@ describe('reconstruct', () => {
 
 describe('COLMAP', () => {
   it('is an entry of its own: the solver names no file format', () => {
-    expect(Object.keys(core).sort()).toEqual(['detect', 'initWasm', 'match', 'reconstruct', 'verify'])
+    expect(Object.keys(core).filter((name) => /colmap|file|write/i.test(name))).toEqual([])
   })
 
   it('writes files that read back as the model', () => {

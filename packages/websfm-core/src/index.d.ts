@@ -121,12 +121,73 @@ export interface PairResult {
   putatives: number
 }
 
+/** Where a photo was taken: metres in one Cartesian frame (localFrame), or coordinates of `crs`. */
+export interface Position {
+  x: number
+  y: number
+  z: number
+  /** 1 σ, one number or per axis. Default 5 m. */
+  accuracy?: number | [number, number, number]
+  /** The photo's orientation in degrees, as photogrammetry has it: all three or none. */
+  omega?: number
+  phi?: number
+  kappa?: number
+  /** 1 σ of the angles in degrees. Default 2. */
+  angleAccuracy?: number | [number, number, number]
+  /** The position is that of a GNSS antenna this far from the camera, in metres along x right, y down, z ahead. */
+  antenna?: [number, number, number]
+}
+
+/** A ground control point: a known place, marked in the photos that show it. */
+export interface Gcp {
+  name?: string
+  x: number
+  y: number
+  z: number
+  /** 1 σ, one number or per axis. */
+  accuracy: number | [number, number, number]
+  /** A checkpoint: only measured, never used. */
+  check?: boolean
+  /** Where a photo shows it, in the photo's pixels; accuracy in pixels, default 1. */
+  marks: { image: string | number; x: number; y: number; accuracy?: number }[]
+}
+
+/** A conformal map projection (UTM, a national grid), given by its conversions, from proj4 for instance. */
+export interface Crs {
+  epsg?: number
+  toLonLat(p: [number, number]): [number, number]
+  /** Needed only for positions with omega, phi and kappa. */
+  fromLonLat?(p: [number, number]): [number, number]
+  /** Metres in one unit of x, y and z. Default 1. */
+  metresPerUnit?: number
+}
+
+/** Where a model lies in the world: toWorld and fromWorld apply it. */
+export interface Georeference {
+  scale: number
+  R: number[][]
+  t: number[]
+  /** With a `crs`: the metric frame the fit was made in. */
+  local: Record<string, unknown> | null
+  epsg: number | null
+  metresPerUnit: number
+  /** What placed it: three or more GCPs, else the camera positions. */
+  from: 'gcps' | 'positions'
+  count: number
+  /** Weighted, in metres. */
+  rms: number
+  /** Model minus survey, x, y, z; null for a point seen in fewer than two photos. */
+  gcps: { name: string; check: boolean; residual: number[] | null; pixels: number | null }[]
+  positions: { id: string | number; residual: number[] }[]
+}
+
 export interface ImageInput {
   id: string | number
   /** The file name. Default: the id. */
   name?: string
   features: Features
   camera?: CameraInput
+  position?: Position
 }
 
 export interface PairInput {
@@ -142,6 +203,10 @@ export interface PairInput {
 export interface ReconstructInput {
   images: ImageInput[]
   pairs: PairInput[]
+  /** Ground control points and checkpoints. Three GCPs or more hold the solve and place the model. */
+  gcps?: Gcp[]
+  /** The map projection of the positions and GCPs. Without it, they are metres in one Cartesian frame. */
+  crs?: Crs | null
   /** 'aerial' when the photos look down on the ground from the air; it settles a start on flat ground. */
   scene?: 'aerial' | 'object' | null
 }
@@ -203,6 +268,8 @@ export interface Reconstruction extends Model {
   unregistered: (string | number)[]
   /** Photos that form models of their own, each in its own coordinates. */
   others: Model[]
+  /** Null without three GCPs or positions that are not in one line. */
+  georeference: Georeference | null
 }
 
 export type WasmSource = string | URL | Request | Response | BufferSource | WebAssembly.Module
@@ -231,3 +298,38 @@ export function verify(a: Features, b: Features, pairs: ArrayLike<number>, optio
  * or orientation. Rejects when the photos give no model.
  */
 export function reconstruct(input: ReconstructInput, options?: ReconstructOptions): Promise<Reconstruction>
+
+export type PairMethod =
+  /** Every pair (the default). */
+  | { method?: 'all' }
+  /** Each photo with the next `overlap` (10) in order; `closed` joins the end to the start. */
+  | { method: 'sequence'; overlap?: number; closed?: boolean }
+  /** Each photo with its `neighbors` (10) nearest by position, at most `maxDistance` away. */
+  | { method: 'position'; neighbors?: number; maxDistance?: number }
+  /** Each photo with the `neighbors` (20) that look most like it, and some that spread over the set. */
+  | { method: 'similar'; neighbors?: number }
+
+/** The pairs worth matching, for sets too large to match every pair of. */
+export function selectPairs(
+  images: { id: string | number; features?: Features; position?: { x: number; y: number } }[],
+  options?: PairMethod,
+): { a: string | number; b: string | number }[]
+
+export interface LonLat {
+  lon: number
+  lat: number
+  /** Above the WGS84 ellipsoid, as GPS measures it. */
+  height?: number
+}
+
+/** Metres east, north and up at `origin`, for positions given as longitude and latitude. */
+export function localFrame(origin: LonLat): {
+  origin: Required<LonLat>
+  toLocal(p: LonLat): { x: number; y: number; z: number }
+  toLonLat(p: { x: number; y: number; z: number }): Required<LonLat>
+}
+
+/** Points of the model (x, y, z each) in the coordinates of its survey. */
+export function toWorld(georeference: Georeference, positions: ArrayLike<number>): Float64Array
+/** The other way. */
+export function fromWorld(georeference: Georeference, positions: Float64Array): Float64Array

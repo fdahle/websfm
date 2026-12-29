@@ -39,8 +39,8 @@ function lookAt(center, target) {
 
 export const ROOM = { width: 640, height: 480, focal: 560, lens: { k1: -0.08, k2: 0.01 } }
 
-/** `count` photos on an arc, through `lens` (core/sfm/distortion.js): [{ id, center, R, data, width, height }]. */
-export function drawRoom(count = 7, lens = ROOM.lens) {
+/** `count` photos on an arc, through `lens` (core/sfm/distortion.js), its pattern by `seed`: [{ id, center, R, data, width, height }]. */
+export function drawRoom(count = 7, lens = ROOM.lens, seed = 0) {
   const { width, height, focal } = ROOM
   const K = { fx: focal, fy: focal, cx: (width - 1) / 2, cy: (height - 1) / 2 }
   // Every photo has the same lens, so the rays are worked out once.
@@ -71,7 +71,7 @@ export function drawRoom(count = 7, lens = ROOM.lens) {
         }
       }
       const at = center.map((c, j) => c + dist * d[j])
-      const value = 255 * pattern(at[(axis + 1) % 3], at[(axis + 2) % 3], 10 * axis)
+      const value = 255 * pattern(at[(axis + 1) % 3], at[(axis + 2) % 3], seed + 10 * axis)
       data[4 * k] = value
       data[4 * k + 1] = 0.6 * value + 80
       data[4 * k + 2] = axis === 2 ? 40 : value

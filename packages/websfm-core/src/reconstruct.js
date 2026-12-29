@@ -5,6 +5,7 @@ import { distortPixel, hasDistortion } from '../../../src/core/sfm/distortion.js
 import { KP_STRIDE } from '../../../src/core/features/keypoints.js'
 import { SIFT_DESC_LEN } from '../../../src/core/features/siftFeatures.js'
 import { cameraInput } from './camera.js'
+import { placeModel, readSurvey, solverSurvey } from './survey.js'
 
 // The photos that share one lens: the caller's camera.id, else the same size and camera.
 function groupKey(image) {
@@ -149,7 +150,10 @@ function plainModel(result, images, features) {
 }
 
 /** Solve the cameras and the sparse cloud, as Sparse Model does. */
-export async function reconstruct({ images, pairs, scene = null }, { onProgress, onLog, settings = {} } = {}) {
+export async function reconstruct(
+  { images, pairs, gcps = [], crs = null, scene = null },
+  { onProgress, onLog, settings = {} } = {},
+) {
   if (!Array.isArray(images) || images.length < 2) throw new TypeError('reconstruct needs at least two images')
   if (!Array.isArray(pairs)) throw new TypeError('reconstruct needs pairs')
   if (scene != null && scene !== 'aerial' && scene !== 'object') throw new RangeError("scene is 'aerial' or 'object'")
@@ -157,10 +161,11 @@ export async function reconstruct({ images, pairs, scene = null }, { onProgress,
   const features = new Map(images.map((im) => [String(im.id), im]))
   const usable = solverPairs(pairs, input)
   if (!usable.length) throw new Error('No pair of images has matches to solve from')
+  const survey = readSurvey(images, gcps, crs)
 
   let problem = null
   const result = await solve(
-    { images: input, pairs: usable, gcps: [], cameraPriors: [], sceneType: scene, settings },
+    { images: input, pairs: usable, ...solverSurvey(survey), sceneType: scene, settings },
     {
       onLog: (message, level = 'info') => {
         if (level === 'error' || (level === 'warn' && !problem)) problem = message
@@ -181,5 +186,6 @@ export async function reconstruct({ images, pairs, scene = null }, { onProgress,
     unregistered: images.filter((im) => !placed.has(String(im.id))).map((im) => im.id),
     // Photos that form a model of their own, each in its own coordinates.
     others: (result.secondaryModels ?? []).map((m) => plainModel(m, input, features)),
+    georeference: await placeModel(model, survey, scene),
   }
 }

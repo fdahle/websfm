@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { preselectPairs, positionsForProximity, footprintOverlap, preselectByFootprintOverlap } from './preselect.js'
+import { preselectPairs, footprintOverlap, preselectByFootprintOverlap } from './preselect.js'
+import { positionsForProximity } from './proximityFrame.js'
 
 describe('preselectPairs', () => {
   // Five cameras evenly spaced along a line (a flight strip).

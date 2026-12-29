@@ -9,7 +9,6 @@ import {
   metashapeSensor,
   ellipsoidOf,
   geographicDefOf,
-  geocentricToGeodetic,
   scaleSensorTo,
   fitMetashapeFrame,
   fitMetashapeFilm,
@@ -21,6 +20,7 @@ import {
   metashapeGeoFrame,
   geodeticToGeocentric,
 } from './metashapeXml.js'
+import { geocentricToGeodetic } from '../ellipsoid.js'
 import { opkMatrix } from '../footprint.js'
 import { canonicalFrame } from '../sfm/fiducials.js'
 import { buildMetricFrame } from '../products/localFrame.js'
