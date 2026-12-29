@@ -1088,7 +1088,9 @@ export const TABS = [
     groups: [
       // Keep the same data-oriented vocabulary and pipeline order as Import,
       // Reconstruct, and Evaluate. Interchange models are reconstruction data;
-      // point clouds and meshes are geometry; DEM/ortho are mapping products.
+      // point clouds and meshes are geometry, and so are measurements (points, lines and
+      // areas taken on any layer); DEM/ortho are mapping products. The web page shows
+      // several of them at once, so it is with the formats other viewers open.
       // Every export opens its dialog (ExportModal.vue), so no label here needs the
       // "…" that marks a command asking for more before it acts.
       {
@@ -1187,22 +1189,6 @@ export const TABS = [
             icon: 'cube',
             needs: ['mesh'],
           },
-        ],
-      },
-      {
-        label: 'Products',
-        commands: [
-          EXPORT_DEM,
-          EXPORT_ORTHO,
-          // The results as a page for any web host (core/products/sharePage.js).
-          {
-            id: 'export-web-page',
-            guide: 'web-page',
-            tip: 'The orthophoto, the DEM and a 3D model as a web page to share, with its own viewer',
-            label: 'Web\nPage',
-            icon: 'browser',
-            needs: ['shareable'],
-          },
           // Saved ruler / area / profile / volume / 3D measurements as CSV or GeoJSON.
           {
             id: 'export-measurements',
@@ -1213,6 +1199,10 @@ export const TABS = [
             needs: ['measurements'],
           },
         ],
+      },
+      {
+        label: 'Products',
+        commands: [EXPORT_DEM, EXPORT_ORTHO],
       },
       {
         label: 'Interoperability',
@@ -1240,6 +1230,15 @@ export const TABS = [
             label: '3D Tiles',
             icon: 'layers',
             needs: ['cloudOrMesh'],
+          },
+          // The results as a page for any web host (core/products/sharePage.js).
+          {
+            id: 'export-web-page',
+            guide: 'web-page',
+            tip: 'The orthophoto, the DEM and a 3D model as a web page to share, with its own viewer',
+            label: 'Web\nPage',
+            icon: 'browser',
+            needs: ['shareable'],
           },
           // Each aligned photo as a Georeference Annotation (core/io/allmaps.js).
           {
