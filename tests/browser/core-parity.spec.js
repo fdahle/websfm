@@ -14,10 +14,14 @@ const UTM = 'EPSG:32632'
 // correct all the same.
 const GROUND = { scale: 1000, at: [412000, 5300000, 200] }
 const refractAll = { refractionMinShiftPx: 0 }
+// The aerial photos are taken in flight and read row by row in this time (s): the ground
+// moves by three pixels meanwhile.
+const READOUT = 0.05
 
 /**
  * Draws the scene in the page, imports it into a new project of the app and keeps it at
- * `window.scene`. `size`: the photos' size as a share of the drawn one's.
+ * `window.scene`. `size`: the photos' size as a share of the drawn one's. The ground's photos
+ * have their capture times on both sides.
  */
 async function setUp(page, { scene, type, lensKnown, size = 1 }) {
   // On a graphics card the app may compute depth maps and texture another way.
@@ -25,7 +29,7 @@ async function setUp(page, { scene, type, lensKnown, size = 1 }) {
   await page.goto('/')
   await expect(page.locator('.loading-overlay')).toHaveCount(0)
   await page.evaluate(
-    async ({ scene, type, lensKnown, size, crs, tuning }) => {
+    async ({ scene, type, lensKnown, size, crs, tuning, readout }) => {
       const room = await import('/packages/websfm-core/test/room.js')
       const { useProjectsStore } = await import('/src/stores/useProjectsStore.js')
       const { useImagesStore } = await import('/src/stores/useImagesStore.js')
@@ -38,7 +42,7 @@ async function setUp(page, { scene, type, lensKnown, size = 1 }) {
       const id = project?.id ?? projects.projects.at(-1).id
       if (projects.currentProjectId !== id) await projects.openProject(id)
 
-      const photos = (scene === 'room' ? room.drawRoom(6) : room.drawGround()).map((p) => {
+      const photos = (scene === 'room' ? room.drawRoom(6) : room.drawGround(undefined, { readout })).map((p) => {
         const [width, height] = [size * p.width, size * p.height]
         return { ...p, id: `${p.id}.png`, data: shrink(p, width, height), width, height }
       })
@@ -58,9 +62,18 @@ async function setUp(page, { scene, type, lensKnown, size = 1 }) {
           for (const [k, v] of Object.entries(lens)) sensors.updateSensor(s.id, k, v)
         }
       const { focal, ...terms } = lens ?? {}
-      window.scene = { photos, camera: lens ? { focal, lens: { model: 'brown', ...terms } } : undefined }
+      // As an EXIF reader gives them to the package, and as the app's import keeps them.
+      const exif = {}
+      for (const { id, seconds } of photos) {
+        if (seconds == null) continue
+        const DateTimeOriginal = `2026:05:01 10:00:${String(seconds % 60).padStart(2, '0')}`
+        exif[id] = { DateTimeOriginal, SubSecTimeOriginal: '25' }
+        const im = useImagesStore().images.find((i) => i.name === id)
+        im.meta = { ...im.meta, dateTime: DateTimeOriginal, subSecTime: '25' }
+      }
+      window.scene = { photos, exif, camera: lens ? { focal, lens: { model: 'brown', ...terms } } : undefined }
     },
-    { scene, type, lensKnown, size, crs: UTM, tuning: refractAll },
+    { scene, type, lensKnown, size, crs: UTM, tuning: refractAll, readout: READOUT },
   )
 }
 
@@ -83,7 +96,7 @@ async function compareMatching(page, detect) {
     const { loadDescriptors } = await import('/src/utils/opfs.js')
     const imagesStore = useImagesStore(),
       matches = useMatchesStore()
-    const { photos, camera } = window.scene
+    const { photos, camera, exif } = window.scene
     const same = (a, b) => a?.length === b?.length && a.every((v, i) => v === b[i])
     const differ = []
 
@@ -91,7 +104,7 @@ async function compareMatching(page, detect) {
     let keypoints = 0
     for (const p of photos) {
       const features = await core.detect(p, detect)
-      images.push({ id: p.id, name: p.id, features, camera })
+      images.push({ id: p.id, name: p.id, features, camera: exif[p.id] ? { ...camera, exif: exif[p.id] } : camera })
       keypoints += features.count
       const im = imagesStore.images.find((i) => i.name === p.id)
       const kps = await imagesStore.readKeypoints(im)
@@ -150,6 +163,7 @@ async function compareModels(page, survey = null) {
       const { useProjectsStore } = await import('/src/stores/useProjectsStore.js')
       const { fitSimilarity, applySimilarity } = await import('/src/core/products/georef.js')
       const { distortPixel } = await import('/src/core/sfm/distortion.js')
+      const { rollingShutterWarps } = await import('/src/core/sfm/rollingShutter.js')
       const { ensureProjection, transform } = await import('/src/core/crs.js')
       await ensureProjection(crs)
       const s = useReconstructionStore()
@@ -175,13 +189,14 @@ async function compareModels(page, survey = null) {
       if (survey) await s.georeference()
 
       const cloud = s.clouds.find((c) => c.id === s.mainSparseId)
+      const warps = rollingShutterWarps(cloud.cameras, cloud.points)
       const app = useImagesStore()
         .images.filter((im) => cloud.cameras.has(im.uuid))
         .map((im) => {
           const c = cloud.cameras.get(im.uuid)
           const center = [0, 1, 2].map((j) => -(c.R[0][j] * c.t[0] + c.R[1][j] * c.t[1] + c.R[2][j] * c.t[2]))
           const { dist, refraction } = s.frameModelFor(im)
-          return { id: im.name, R: c.R, center, K: c.K, dist, refraction }
+          return { id: im.name, R: c.R, center, K: c.K, dist, refraction, rs: c.rs, warp: warps.get(im.uuid) }
         })
         .sort((a, b) => (a.id < b.id ? -1 : 1))
       const ours = [...own.cameras].sort((a, b) => (a.id < b.id ? -1 : 1))
@@ -228,6 +243,20 @@ async function compareModels(page, survey = null) {
         off: max(app.map((c, i) => Math.abs((c.refraction?.k ?? 0) - (ours[i].refraction?.k ?? 0)))),
         up: max(app.map((c, i) => far(c.refraction?.up ?? [0], ours[i].refraction?.up ?? [0]))),
       }
+      const shutters = ours.map((c) => c.rollingShutter)
+      out.shutter = {
+        app: app.map((c) => c.rs?.tau ?? 0),
+        core: shutters.map((r) => r?.readout ?? 0),
+        // Both velocities in the package's model, and the surface the photos are corrected on.
+        velocity: max(
+          app.map((c, i) => {
+            const turnedV = fit.R.map((q) => fit.scale * q.reduce((sum, v, k) => sum + v * (c.rs?.v[k] ?? 0), 0))
+            return far(turnedV, shutters[i]?.velocity ?? [0, 0, 0])
+          }),
+        ),
+        depth: max(app.map((c, i) => Math.abs(fit.scale * (c.warp?.depth ?? 0) - (shutters[i]?.surface?.depth ?? 0)))),
+        surfaces: shutters.filter((r) => r?.surface).length,
+      }
       if (!survey) return out
       const world = core.toWorld(own.georeference, Float64Array.from(ours.flatMap((c) => c.center)))
       const inWorld = ours.map((_, i) => [...world.subarray(3 * i, 3 * i + 3)])
@@ -257,6 +286,9 @@ function expectSameModel(r) {
   expect(r.lensPx).toBeLessThan(1e-6)
   expect(r.refraction.off).toBeLessThan(1e-12)
   expect(r.refraction.up).toBeLessThan(1e-9)
+  r.shutter.core.forEach((s, i) => expect(s).toBeCloseTo(r.shutter.app[i], 12))
+  expect(r.shutter.velocity).toBeLessThan(1e-9)
+  expect(r.shutter.depth).toBeLessThan(1e-9)
 }
 
 function expectSameGeoreference(r, method, count) {
@@ -266,6 +298,8 @@ function expectSameGeoreference(r, method, count) {
   expect(r.georeference.metres).toBeLessThan(1e-4)
   // 34 µrad at 3 km, by the standard atmosphere.
   for (const k of r.refraction.app) expect(k).toBeCloseTo(34e-6, 6)
+  for (const s of r.shutter.app) expect(Math.abs(s - READOUT)).toBeLessThan(0.01)
+  expect(r.shutter.surfaces).toBe(9)
 }
 
 /**
@@ -289,6 +323,8 @@ async function compareProducts(page) {
     const { readDepthFiles } = await import('/src/core/dense/depthFileReader.js')
     const { readDepthMap } = await import('/packages/websfm-core/src/dense.js')
     const { exposureOfTags } = await import('/packages/websfm-core/src/camera.js')
+    const { plainShutter } = await import('/packages/websfm-core/src/shutter.js')
+    const { rollingShutterWarps } = await import('/src/core/sfm/rollingShutter.js')
     const s = useReconstructionStore()
     const { photos, exif } = window.scene
     const plain = (v) => JSON.parse(JSON.stringify(v))
@@ -298,11 +334,12 @@ async function compareProducts(page) {
     const byUuid = new Map(useImagesStore().images.map((im) => [im.uuid, im]))
     const uuids = [...cloud.cameras.keys()]
     const { points } = cloud
+    const warps = rollingShutterWarps(cloud.cameras, points)
     const toCamera = points.viewUuids.map((u) => uuids.indexOf(u))
     const model = {
       cameras: uuids.map((uuid) => {
         const im = byUuid.get(uuid)
-        const { R, t, K } = plain(cloud.cameras.get(uuid))
+        const { R, t, K, rs } = plain(cloud.cameras.get(uuid))
         const { dist, refraction } = plain(s.frameModelFor(im))
         const { width, height } = photos[0]
         const lens = dist && { model: 'brown', ...dist }
@@ -317,6 +354,7 @@ async function compareProducts(page) {
           lens,
           refraction,
           exposure: exposureOfTags(exif[im.name]),
+          rollingShutter: plainShutter({ rs }, warps.get(uuid)),
         }
       }),
       points: {
@@ -411,6 +449,7 @@ async function compareProducts(page) {
     return {
       differ,
       refracted: model.cameras.filter((c) => c.refraction).length,
+      moving: model.cameras.filter((c) => c.rollingShutter?.surface).length,
       maps: maps.length,
       points: dense.count,
       cells: dem.heights.filter((h) => !Number.isNaN(h)).length,
@@ -428,6 +467,7 @@ test('photos alone: the app and websfm-core give the same model', async ({ page 
   const r = await compareModels(page)
   expectSameModel(r)
   expect(r.placed.app).toHaveLength(6)
+  expect(r.shutter.app).toEqual(Array(6).fill(0))
   expect(r.points.app).toBeGreaterThan(800)
 })
 
@@ -526,8 +566,8 @@ test('the later stages: the app and websfm-core make the same products from one 
     const { photos } = window.scene
     // The photos are equally bright, so exposures that say otherwise show in the colours: both
     // start their matching of them from there.
-    window.scene.exif = Object.fromEntries(
-      photos.map((p, i) => [p.id, { ExposureTime: 1 / (200 + 40 * i), ISO: 100, FNumber: 4 }]),
+    photos.forEach((p, i) =>
+      Object.assign(window.scene.exif[p.id], { ExposureTime: 1 / (200 + 40 * i), ISO: 100, FNumber: 4 }),
     )
     for (const im of useImagesStore().images) {
       const { ExposureTime: exposureTime, ISO: iso, FNumber: fNumber } = window.scene.exif[im.name]
@@ -550,7 +590,7 @@ test('the later stages: the app and websfm-core make the same products from one 
   })
   const r = await compareProducts(page)
   expect(r.differ).toEqual([])
-  expect(r).toMatchObject({ refracted: 9, maps: 9 })
+  expect(r).toMatchObject({ refracted: 9, moving: 9, maps: 9 })
   expect(r.points).toBeGreaterThan(50_000)
   expect(r.cells).toBeGreaterThan(50_000)
   expect(r.triangles).toBeGreaterThan(2000)
