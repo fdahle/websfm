@@ -28,6 +28,7 @@ import { isStreamed } from '../lod/streamed.js'
 import { MAX_FLOAT64_XYZ_POINTS } from '../bufferLimit.js'
 import { EXPORT_DEFAULTS } from '../defaults.user.js'
 import { WGS84_A, WGS84_E2 } from '../constants.js'
+import { LINEAR_U16 } from './colourGains.js'
 
 // Geodetic (lon°, lat°, ellipsoidal height m) → earth-centred earth-fixed
 // (EPSG:4978) metres — the frame every 3D Tiles transform lands in.
@@ -252,7 +253,7 @@ export function cloudToGlbPoints(
       return { name, arr, componentType, metaType, off: 0 }
     })
   const posBytes = n * 12
-  const colBytes = hasCol ? n * 4 : 0
+  const colBytes = hasCol ? n * 8 : 0
   const posOff = 0
   const colOff = align4(posBytes)
   // A vertex attribute's elements start on 4-byte boundaries: a 1- or 2-byte property
@@ -291,11 +292,10 @@ export function cloudToGlbPoints(
     maxX = maxY = maxZ = 0
   }
   if (hasCol) {
+    // glTF reads COLOR_0 as linear light; in 8 bits that would band the shadows.
     for (let i = 0; i < n; i++) {
-      bin[colOff + i * 4] = cloud.col[i * 3]
-      bin[colOff + i * 4 + 1] = cloud.col[i * 3 + 1]
-      bin[colOff + i * 4 + 2] = cloud.col[i * 3 + 2]
-      bin[colOff + i * 4 + 3] = 255
+      for (let k = 0; k < 3; k++) bv.setUint16(colOff + i * 8 + 2 * k, LINEAR_U16[cloud.col[i * 3 + k]], true)
+      bv.setUint16(colOff + i * 8 + 6, 65535, true)
     }
   }
 
@@ -318,7 +318,7 @@ export function cloudToGlbPoints(
   const attributes = { POSITION: 0 }
   if (hasCol) {
     attributes.COLOR_0 = accessors.length
-    accessors.push({ bufferView: bufferViews.length, componentType: 5121, normalized: true, count: n, type: 'VEC4' })
+    accessors.push({ bufferView: bufferViews.length, componentType: 5123, normalized: true, count: n, type: 'VEC4' })
     bufferViews.push({ buffer: 0, byteOffset: colOff, byteLength: colBytes, target: 34962 })
   }
   for (const p of props) {

@@ -158,6 +158,19 @@ describe('cloudToGlbPoints', () => {
     expect(json.accessors[1].normalized).toBe(true)
   })
 
+  it('writes colours as linear light, which is how glTF reads COLOR_0', () => {
+    const col = new Uint8Array([0, 128, 255])
+    const { json, bin } = readGlb(cloudToGlbPoints({ count: 1, pos: new Float64Array(3), col }))
+    const { byteOffset } = json.bufferViews[json.accessors[1].bufferView]
+    expect(json.accessors[1].componentType).toBe(5123) // unsigned short
+    const dv = new DataView(bin.buffer, bin.byteOffset + byteOffset, 8)
+    const [r, g, b, a] = [0, 2, 4, 6].map((o) => dv.getUint16(o, true) / 65535)
+    expect(r).toBe(0)
+    expect(g).toBeCloseTo(0.2159, 3) // IEC 61966-2-1: ((128/255 + 0.055) / 1.055)^2.4
+    expect(b).toBe(1)
+    expect(a).toBe(1)
+  })
+
   it('converts the Z-up tile frame to the Y-up content convention', () => {
     // 3D Tiles rotates glTF content Y-up→Z-up on load, so (E,N,U) must be written
     // as (E,U,−N). Getting this wrong lays the model on its side.

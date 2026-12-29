@@ -25,6 +25,8 @@ export function srgbToLinear(v) {
   const f = Math.floor(v)
   return SRGB_LIN[f] + (SRGB_LIN[f + 1] - SRGB_LIN[f]) * (v - f)
 }
+/** sRGB byte → linear light in 16 bits, as glTF vertex colours (COLOR_0) are read. */
+export const LINEAR_U16 = Uint16Array.from({ length: 256 }, (_, v) => Math.round(65535 * srgbToLinear(v)))
 export function linearToSrgb(l) {
   return LIN_SRGB[l > 0 ? (l < 1 ? Math.round(l * LIN_STEPS) : LIN_STEPS) : 0]
 }

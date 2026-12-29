@@ -1,3 +1,4 @@
+import { linearToSrgb } from '../products/colourGains.js'
 import { describe, it, expect } from 'vitest'
 import { lodToTiles, memoryLodReader, exportOrigin, lasEpsg, wktEpsg } from './tiles3d.js'
 import { buildLod } from './build.js'
@@ -118,7 +119,8 @@ describe('lodToTiles', () => {
       const colView = json.bufferViews[json.accessors[prim.attributes.COLOR_0].bufferView]
       const clsView = json.bufferViews[json.accessors[prim.attributes._CLASSIFICATION].bufferView]
       out.forEach((p, k) => {
-        const c = bin.subarray(colView.byteOffset + 4 * k, colView.byteOffset + 4 * k + 3)
+        const at = new DataView(bin.buffer, bin.byteOffset + colView.byteOffset + 8 * k, 8)
+        const c = [0, 2, 4].map((o) => linearToSrgb(at.getUint16(o, true) / 65535))
         const i = c[0] | (c[1] << 8) | (c[2] << 16)
         seen[i]++
         for (let a = 0; a < 3; a++) {

@@ -8,7 +8,7 @@ import { MAX_FLOAT64_XYZ_POINTS } from '../bufferLimit.js'
 import { writeGeoTiff, writeCogDeflate, geoKeysForEpsg, demGdalMetadata, rasterStats } from './geotiff.js'
 import { bigSet } from '../bigCollections.js'
 import { applySimilarity } from './georef.js'
-import { srgbToLinear } from './colourGains.js'
+import { LINEAR_U16 } from './colourGains.js'
 import { createVoxelAccumulator } from '../dense/voxelAccumulator.js'
 import { PART_BYTES, PART_CHARS, lineParts, recordParts, lazyArray } from '../io/parts.js'
 import { cameraCenter as centreOf } from '../sfm/geometry.js'
@@ -893,16 +893,13 @@ export function* meshToGlbParts(
   )
   yield* pad(nV * 12)
   if (hasCol) {
-    // sRGB byte → linear u16, one table for the 256 values.
-    const LIN = new Uint16Array(256)
-    for (let v = 0; v < 256; v++) LIN[v] = Math.round(65535 * srgbToLinear(v))
     yield* recordParts(
       nV,
       8,
       (bv, o, i) => {
-        bv.setUint16(o, LIN[byte(mesh.col[i * 3])], true)
-        bv.setUint16(o + 2, LIN[byte(mesh.col[i * 3 + 1])], true)
-        bv.setUint16(o + 4, LIN[byte(mesh.col[i * 3 + 2])], true)
+        bv.setUint16(o, LINEAR_U16[byte(mesh.col[i * 3])], true)
+        bv.setUint16(o + 2, LINEAR_U16[byte(mesh.col[i * 3 + 1])], true)
+        bv.setUint16(o + 4, LINEAR_U16[byte(mesh.col[i * 3 + 2])], true)
         bv.setUint16(o + 6, 65535, true)
       },
       partBytes,
