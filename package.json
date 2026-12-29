@@ -47,6 +47,7 @@
     "screenshots": "node scripts/screenshots/shoot.mjs",
     "test:mutation": "stryker run",
     "gate": "node scripts/bench/suites/gate.mjs",
+    "cli": "node scripts/cli/websfm.mjs",
     "bench": "node scripts/bench/cli.mjs",
     "gate:sfm": "WEBSFM_SFM_GATE=1 vitest run src/core/sfm/sfmGate.test.js",
     "hooks": "git config core.hooksPath .githooks"

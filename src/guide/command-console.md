@@ -147,3 +147,14 @@ whether it worked, why not, its time, the console line that does the same and th
 logged. A warning does not pause a script's run; it is in those lines. The log shows
 `Script › run dense minViews=3`, and the progress window says a script started it.
 `websfm.read('read_log', {})` reads, `websfm.cancel()` stops. One run at a time.
+
+A script can also start and finish a project. `await websfm.newProject({ name, type, crs })`
+creates and opens one: `type` is `aerial` or `object`, and without a `crs` an aerial project
+takes the UTM zone of its first photos. `await websfm.addPhotos(files)` adds photos (`File`
+objects, from a file field for instance) and leaves out those the project has already.
+`await websfm.exportResult('cloud', { format: 'laz' })` downloads a result as Export writes it
+at its defaults: `cloud`, `mesh`, `dem`, `ortho`, `poses`, `sensors`, `colmap`, `undistorted` or
+`model`.
+
+To process a folder of photos without opening the app, WebSfM's source code has a command
+line: `docs/command-line.md`.

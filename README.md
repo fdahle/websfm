@@ -110,7 +110,7 @@ methods behind each stage.
 | **Historical imagery** | Film scans: fiducial detection and calibration, reseau grids, half-frame scans, panoramic satellite strips |
 | **Quality** | The Quality Report: matching, sparse model, calibration, checkpoint accuracy, the precision of cameras and tie points, coverage, depth coverage, DEM against a reference; Field Check, a quick alignment on site that shows gaps while more photos can still be taken |
 | **Export** | Point clouds as PLY, LAS, LAZ, COPC, E57 or XYZ, leaving out classes or what lies outside the Region; meshes as PLY, glTF, OBJ or STL; Cesium 3D Tiles; DEMs as GeoTIFF, Cloud-Optimized GeoTIFF or ESRI ASCII; orthophotos as GeoTIFF, Cloud-Optimized GeoTIFF, PNG or JPEG with a world file, MBTiles or XYZ tiles; both in another CRS or at another cell size; a web page with a map and a 3D view of the results, to put on any web host; an orthophoto's seamlines, and STAC Items beside a DEM or orthophoto; vector layers and footprints as GeoJSON, KML, GeoPackage, Shapefile or DXF; camera poses and calibration; projects for COLMAP, OpenMVG, VisualSFM, Metashape and NeRF tools (transforms.json); undistorted images with their cameras for Gaussian splatting |
-| **Automation** | The Workflow Builder; a console that types every command, processing step and edit; the same operations from a script in the browser (`window.websfm`) |
+| **Automation** | The Workflow Builder; a console that types every command, processing step and edit; the same operations from a script in the browser (`window.websfm`), or from the [command line](docs/command-line.md) (first version) |
 | **Languages** | The interface in English or German (Settings ▸ General ▸ Language); the guide, the glossary, logs and bug reports in English |
 | **Help** | A guide article for every operation, a glossary of the methods with their references, What's New, and an optional assistant that explains a run and suggests settings: off until you turn it on in Settings ▸ Assistant with your own API key, never changing the project by itself, and needed by nothing else in the app |
 
@@ -269,7 +269,7 @@ npm run check            # formatting, types, lint and unit tests, as CI runs th
 | [`crates/`](crates/) | the Rust code (SIFT, matching, reconstruction, dense, mesh, codecs), compiled to WebAssembly in [`src/wasm/`](src/wasm/) |
 | [`packages/`](packages/) | [`websfm-core`](packages/websfm-core/), the processing as a library for other projects (a preview, not on npm yet) |
 | [`tests/`](tests/) | browser tests (Playwright) and the headless pipeline bench; unit tests sit beside their code as `*.test.js` |
-| [`scripts/`](scripts/) | developer tools: the bench, model and example downloads, WASM builds, releases, deploys |
+| [`scripts/`](scripts/) | the [command line](docs/command-line.md) (`cli/`) and developer tools: the bench, model and example downloads, WASM builds, releases, deploys |
 | [`public/`](public/) | static files served as they are: icons, geoid grids, hosting headers |
 | [`deploy/`](deploy/) | hosting configs: the Cloudflare Worker of websfm.app, an nginx config for your own server |
 | [`docs/`](docs/) | the documentation above, and the README's images |

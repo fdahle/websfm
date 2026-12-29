@@ -86,10 +86,14 @@ const copy = (x) => (x == null ? x : structuredClone(x))
  *   websfm.run(id, input)     run it and wait → { ok, cancelled, reason?, seconds, console, log, … }
  *   websfm.read(id, input)    a read (read_log, project_summary …) → { ok, text | reason }
  *   websfm.cancel()           stop the running operation, as the console's `stop` does
+ * and, from `project` (scriptProject.js), what comes before and after the steps:
+ *   websfm.newProject({ name, type, crs })   → { ok, id | reason }
+ *   websfm.addPhotos(files)                  File objects → { ok, added, skipped, photos, crs }
+ *   websfm.exportResult(kind, { format })    downloads the file → { ok, message | reason }
  * A run is logged as the line that does the same ("Script › run dense"), and the
  * progress dialog says a script started it. Set up once by App.vue.
  */
-export function installScriptApi(target = window) {
+export function installScriptApi(target = window, project = {}) {
   const ops = useOperations()
   target.websfm = Object.freeze({
     version: APP_VERSION,
@@ -109,6 +113,7 @@ export function installScriptApi(target = window) {
       return copy(await ops.run(id, copy(input ?? {}), { via: 'script' }))
     },
     cancel: () => ops.cancel(),
+    ...project,
   })
   return target.websfm
 }

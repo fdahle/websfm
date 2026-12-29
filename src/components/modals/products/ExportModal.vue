@@ -7,6 +7,7 @@ import SettingsStep from '../ui/SettingsStep.vue'
 import ChoiceCards from '../ui/ChoiceCards.vue'
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { EXPORT_DEFAULTS } from '../../../core/defaults.user.js'
+import { EXPORT_FORMATS } from '../../../core/exportFormats.js'
 import { MAX_ORTHO_IMAGE_CELLS } from '../../../core/products/exporters.js'
 import { defaultTiling, singleTileFits } from '../../../core/products/tiles3d.js'
 import { defaultExportName } from '../../../core/exportNames.js'
@@ -96,28 +97,8 @@ const frameLabel = computed(() => {
 })
 const emit = defineEmits(['close', 'run', 'target'])
 
-// Per kind, its formats in the order they are offered (the cards). Their words are in the
-// catalogue (core/i18n/en/export.js ▸ format.<kind>.<id>): a label, a blurb under it,
-// and a hint for the Format step's line when the format needs more; else the kind's.
-const FORMATS = {
-  cloud: ['ply-binary', 'ply-ascii', 'las', 'las14', 'laz', 'copc', 'e57', 'xyz'],
-  mesh: ['ply-binary', 'ply-ascii', 'glb', 'obj', 'stl'],
-  model: ['json', 'transforms'],
-  colmap: ['workspace', 'database', 'txt', 'bin', 'transforms', 'openmvg', 'nvm', 'metashape'],
-  tiles3d: ['tileset'],
-  undistorted: ['jpeg', 'png'],
-  dem: ['geotiff', 'cog', 'asc', 'png', 'support'],
-  measurements: ['csv', 'geojson'],
-  ortho: ['geotiff', 'cog', 'png', 'jpeg', 'mbtiles', 'xyz', 'seamlines'],
-  poses: ['csv', 'txt', 'geojson'],
-  sensors: ['csv', 'txt'],
-  cameraFiducials: ['csv', 'txt'],
-  imageFiducials: ['csv', 'txt'],
-  keypoints: ['json', 'csv'],
-  matches: ['json', 'csv'],
-  vectors: ['geojson', 'kml', 'gpkg', 'shp', 'dxf'],
-  allmaps: ['annotations'],
-}
+// A format's words in the catalogue: a label, a blurb under it, and a hint for the Format
+// step's line when it needs more; else the kind's.
 // A catalogue text that only some formats or kinds have: '' where there is none.
 const optional = (key, params) => (key in CATALOGS.en ? t(key, params) : '')
 
@@ -139,7 +120,7 @@ function unavailable(value) {
 const cfg = computed(() => ({
   title: t(`export.title.${props.kind === 'vectors' && props.footprints ? 'footprints' : props.kind}`),
   hint: optional(`export.hint.${props.kind}`),
-  formats: (FORMATS[props.kind] ?? []).map((value) => {
+  formats: (EXPORT_FORMATS[props.kind] ?? []).map((value) => {
     const base = `export.format.${props.kind}.${value}`
     return {
       value,

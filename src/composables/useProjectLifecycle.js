@@ -942,13 +942,20 @@ export function useProjectLifecycle({
       }))
     )
       return false
+    await changeCrs(crs)
+    return true
+  }
+
+  // The change itself: the project's CRS, with what is in it moved along.
+  async function changeCrs(crs) {
+    await ensureProjection(crs).catch(() => {})
+    const prevCrs = projects.value.find((p) => p.id === currentProjectId.value)?.crs || 'EPSG:4326'
     await setProjectCrs(currentProjectId.value, crs, async (fromCrs, toCrs) => {
       await gcpsStore.reprojectGcps(fromCrs, toCrs)
       await footprintsStore.reprojectFootprints(fromCrs, toCrs)
       await posesStore.reprojectPoses(fromCrs, toCrs)
     })
     log(`Project CRS: ${prevCrs} → ${crs}`, 'info', 'Project')
-    return true
   }
 
   function crsChangeMessage(fromCrs, toCrs) {
@@ -1121,6 +1128,7 @@ export function useProjectLifecycle({
     handleSwitchProject,
     handleDeleteProject,
     handleSetCrs,
+    changeCrs,
     applyCrsSuggestion,
     reopenCurrentProject,
   }

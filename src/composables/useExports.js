@@ -552,6 +552,16 @@ export function useExports({
     }
   }
 
+  // The same without the dialog, for a script (scriptProject.js): `id` a cloud, mesh or
+  // raster, or null for the main one. onExportRun reads kind and target before it waits.
+  async function runExport(kind, settings, id = null) {
+    exportKind.value = kind
+    exportTarget.value = id
+    const done = onExportRun(settings)
+    exportTarget.value = null
+    await done
+  }
+
   // Clouds, meshes, the model JSON and 3D Tiles (exports/clouds.js).
   const {
     sparseCloud,
@@ -664,6 +674,7 @@ export function useExports({
     openMeasurementExport,
     measurementExportCrs,
     onExportRun,
+    runExport,
     openCloudExport,
     openProductExport,
     downloadRasterOriginal,

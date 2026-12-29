@@ -52,7 +52,8 @@ import { useViewState } from './composables/useViewState.js'
 import { useCommandDispatch } from './composables/useCommandDispatch.js'
 import { bindConsole } from './composables/useCommands.js'
 import { usePipelineHost } from './composables/usePipelineHost.js'
-import { installScriptApi } from './composables/useOperations.js'
+import { installScriptApi, tapLog } from './composables/useOperations.js'
+import { createScriptProject } from './composables/scriptProject.js'
 import { useSidebarActions } from './composables/useSidebarActions.js'
 import { afterRun, waitsForRun } from './composables/useRunLock.js'
 import { useBeforeUnload } from './composables/useBeforeUnload.js'
@@ -85,7 +86,8 @@ const AssistantPanel = defineAsyncComponent(() => import('./components/layout/As
 
 // ── Projects ──────────────────────────────────────────────────────────────────
 const projectsStore = useProjectsStore()
-const { persistenceAvailable, projects, currentProjectName, currentSceneType, currentCrs } = storeToRefs(projectsStore)
+const { persistenceAvailable, projects, currentProjectId, currentProjectName, currentSceneType, currentCrs } =
+  storeToRefs(projectsStore)
 const { setPersistenceAvailable, loadIndex, startProjectSync } = projectsStore
 
 // ── Images ────────────────────────────────────────────────────────────────────
@@ -150,6 +152,7 @@ const {
   ortho,
   georef,
   summary: reconSummary,
+  crsSuggestion,
 } = storeToRefs(reconstructionStore)
 const {
   importColmapModel,
@@ -500,6 +503,7 @@ const {
   handleSwitchProject,
   handleDeleteProject,
   handleSetCrs,
+  changeCrs,
   applyCrsSuggestion,
   reopenCurrentProject,
 } = useProjectLifecycle({
@@ -734,6 +738,7 @@ async function onFootprintFromPoses(settings) {
 const {
   exportKind,
   onExportRun,
+  runExport,
   exportTargetCloud,
   exportTargetProduct,
   exportTargetVectorSet,
@@ -997,7 +1002,23 @@ const consoleEnv = host.consoleEnv
 // The assistant's proposals run through it too, as typed lines (useAssistant.js).
 bindConsole({ env: consoleEnv, show: () => (consoleOpen.value = true) })
 // window.websfm: the operation registry for a script or browser agent in this tab.
-installScriptApi()
+installScriptApi(
+  window,
+  createScriptProject({
+    currentProjectId,
+    images,
+    clouds,
+    dem,
+    ortho,
+    busy: () => isBusy.value,
+    createProject: handleCreateProject,
+    addImages,
+    suggestCrs: () => crsSuggestion.value,
+    setCrs: changeCrs,
+    runExport,
+    tapLog,
+  }),
+)
 
 // ── Dialog hosts ──────────────────────────────────────────────────────────────
 // WorkspaceView and the dialog hosts (ProjectModals / PipelineModals / DataModals)

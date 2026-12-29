@@ -113,3 +113,51 @@ test('a script lists, checks and runs operations through window.websfm, and read
   ).not.toBe('changed')
   expect(errors).toEqual([])
 })
+
+test('a script creates a project, adds photos to it and exports, without a dialog', async ({ page }) => {
+  await page.goto('/')
+  await page.waitForFunction(() => window.websfm?.newProject)
+  const r = await page.evaluate(async () => {
+    const { websfm } = window
+    const photo = async (name, hue) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 240 })
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = `hsl(${hue} 60% 50%)`
+      ctx.fillRect(0, 0, 320, 240)
+      const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg'))
+      return new File([blob], name, { type: 'image/jpeg' })
+    }
+    const files = [await photo('A.JPG', 20), await photo('B.JPG', 200)]
+    return {
+      early: await websfm.addPhotos(files),
+      project: await websfm.newProject({ name: 'From a script', type: 'aerial', crs: 'EPSG:32632' }),
+      added: await websfm.addPhotos(files),
+      again: await websfm.addPhotos(files.slice(0, 1)),
+      noCloud: await websfm.exportResult('cloud', { format: 'laz' }),
+      noFormat: await websfm.exportResult('cloud', { format: 'doc' }),
+    }
+  })
+  expect(r.early).toMatchObject({ ok: false, reason: 'No project is open' })
+  expect(r.project.ok).toBe(true)
+  expect(r.added).toEqual({ ok: true, added: 2, skipped: 0, photos: 2, crs: null })
+  expect(r.again).toEqual({ ok: true, added: 0, skipped: 1, photos: 2, crs: null })
+  expect(r.noCloud).toEqual({ ok: false, reason: 'There is no dense cloud' })
+  expect(r.noFormat.reason).toMatch(/has no format "doc"/)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // A dense cloud, as Dense Cloud leaves one, goes out as a download.
+  await page.evaluate(async () => {
+    const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
+    useReconstructionStore().clouds.push({
+      ...{ id: 'd', name: 'Dense cloud', kind: 'dense', createdAt: 1, count: 3 },
+      pos: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+      col: new Uint8Array(9).fill(128),
+      nrm: new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+    })
+  })
+  const download = page.waitForEvent('download')
+  const out = await page.evaluate(() => window.websfm.exportResult('cloud', { format: 'ply-ascii' }))
+  expect(out).toMatchObject({ ok: true })
+  expect((await download).suggestedFilename()).toMatch(/\.ply$/)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})

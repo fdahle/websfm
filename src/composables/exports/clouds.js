@@ -183,15 +183,26 @@ export function createCloudExports({
   // any await), and a small one, or a browser without the dialog, downloads.
   // → { save(blob) } or null when the user cancelled.
   async function saveTarget(filename, estimate, mime) {
-    if (estimateExportBytes(estimate) < EXPORT_TUNING.savePickerMinMiB * 1024 ** 2) {
-      return { save: (blob) => downloadBlob(filename, blob) }
-    }
+    const small = estimateExportBytes(estimate) < EXPORT_TUNING.savePickerMinMiB * 1024 ** 2
     const ext = filename.slice(filename.lastIndexOf('.'))
-    const target = await pickSaveTarget(filename, [
-      { description: `${ext.slice(1).toUpperCase()} file`, accept: { [mime]: [ext] } },
-    ])
-    if (!target) log(`Export of ${filename} cancelled`, 'info', 'Export')
-    return target
+    const target = small
+      ? { save: (blob) => downloadBlob(filename, blob) }
+      : await pickSaveTarget(filename, [
+          { description: `${ext.slice(1).toUpperCase()} file`, accept: { [mime]: [ext] } },
+        ])
+    if (!target) {
+      log(`Export of ${filename} cancelled`, 'info', 'Export')
+      return null
+    }
+    const t0 = performance.now()
+    return {
+      // The closing line of every cloud and mesh export.
+      async save(blob) {
+        await target.save(blob)
+        const seconds = ((performance.now() - t0) / 1000).toFixed(1)
+        log(`Exported "${filename}": ${(blob.size / 1e6).toFixed(1)} MB in ${seconds} s`, 'success', 'Export')
+      },
+    }
   }
 
   async function doExportCloud(

@@ -37,6 +37,7 @@ npm run typecheck       # TypeScript, Vue template bindings, ESLint
 npm run test:wasm       # real LAZ WASM round-trip across compressor chunks
 npm run check:wasm      # Rust source / committed WASM freshness
 npm run test:core       # the websfm-core package packed, installed elsewhere and run in Node and Chromium (~20 s; `-- --all`: Firefox and WebKit too)
+npm run cli -- <folder>  # photos to products without a window ([command-line.md](command-line.md))
 npm run check:interop   # exports read by GDAL, PDAL, COLMAP, MeshLab and the glTF / 3D Tiles validators (Docker, or set GDAL_PYTHON / PDAL_BIN / COLMAP_BIN; MESHLAB_PYTHON and METASHAPE_PYTHON add MeshLab and Metashape; the validators install with npm)
 npx playwright install chromium firefox webkit
 npm run test:browser    # browser storage, keyboard, import/export and multi-tab tests (Chromium;
