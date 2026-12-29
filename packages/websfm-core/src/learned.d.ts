@@ -6,7 +6,7 @@ export type LearnedDetector = 'aliked' | 'disk' | 'superpoint'
 type LogEntry = { level: 'debug' | 'info' | 'warn' | 'error'; message: string }
 
 export interface ModelOptions {
-  /** The ONNX Runtime module you load: onnxruntime-web in a browser, onnxruntime-node or -web in Node. One per worker. */
+  /** The ONNX Runtime module you load: onnxruntime-web, in a browser or Node. One per worker. */
   ort: unknown
   /** The bytes of the ONNX file. WebSfM's exports are in its repository's release models-v1; SuperPoint's are not there, for its license. */
   model: ArrayBuffer | Uint8Array

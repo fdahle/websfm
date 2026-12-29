@@ -1,5 +1,5 @@
 // Types of websfm-core/formats.
-import type { Georeference, Model } from './index.js'
+import type { Camera, Georeference, Model, Photo } from './index.js'
 import type { Cloud, Dem, Mesh, TexturedMesh } from './products.js'
 
 export interface WorldOptions {

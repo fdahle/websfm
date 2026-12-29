@@ -39,13 +39,65 @@ export async function solve(photos, gpu = false) {
   if (gpu && matcher?.backend !== 'gpu') throw new Error('not matched on the GPU: ' + log.join('; '))
   matcher.close?.()
   const model = await reconstruct({ images, pairs }, { onProgress: () => {}, onLog: () => {} })
-  return colmapFiles(model, { format: 'txt' })
+  return { model, files: colmapFiles(model, { format: 'txt' }) }
+}
+`
+// The other entries: everything made from the model, small and quick, summed up in numbers.
+const PRODUCTS = `
+import { depthMaps, fuseDepthMaps } from 'websfm-core/dense'
+import { buildDem, buildMesh, buildOrthophoto, textureMesh } from 'websfm-core/products'
+import { filterCloud, measureMesh } from 'websfm-core/tools'
+import { cloudToLas, demToGeotiff, meshToGlb } from 'websfm-core/formats'
+import { createDetector } from 'websfm-core/learned'
+import { findFiducials } from 'websfm-core/film'
+export async function make(photos, model) {
+  const maps = await depthMaps({ model, photos }, { maxSize: 160, maxSources: 3, scene: 'object', gpu: false, settings: { iterations: 2 } })
+  const cloud = await filterCloud(await fuseDepthMaps(maps, { scene: 'object' }))
+  const dem = await buildDem({ cloud, model }, { longSide: 120 })
+  const ortho = await buildOrthophoto({ surface: dem, maps, model, photos }, { longSide: 120 })
+  const mesh = await buildMesh(cloud, { depth: 6 })
+  const textured = await textureMesh({ mesh, model, photos }, { pageSize: 512, gpu: false })
+  const refused = await Promise.allSettled([(async () => createDetector({}))(), findFiducials([])])
+  return {
+    maps: maps.length,
+    points: cloud.count,
+    demCells: dem.heights.reduce((n, h) => n + (Number.isNaN(h) ? 0 : 1), 0),
+    orthoCells: ortho.coveredCells,
+    triangles: mesh.triangleCount,
+    area: measureMesh(mesh).area,
+    pages: textured.texture.pages.length,
+    files: [ortho.geotiff, cloudToLas(cloud), await demToGeotiff(dem), (await meshToGlb(textured)).file].map((b) => b?.size ?? 0),
+    refused: refused.map((r) => r.reason?.message ?? ''),
+  }
 }
 `
 const TYPES = `
 import { detect, match, reconstruct, type Features, type Reconstruction } from 'websfm-core'
 import { colmapFiles } from 'websfm-core/colmap'
 import { createGpuMatcher } from 'websfm-core/gpu'
+import { depthMaps, fuseDepthMaps } from 'websfm-core/dense'
+import { buildDem, buildMesh, buildOrthophoto, textureMesh, type Dem } from 'websfm-core/products'
+import { filterCloud, traceContourLines } from 'websfm-core/tools'
+import { cloudToLas, undistortPhoto } from 'websfm-core/formats'
+import { createDetector, createLightGlue } from 'websfm-core/learned'
+import { filmFromScans, findFiducials, frameMask } from 'websfm-core/film'
+export async function later(model: Reconstruction, photos: (ImageData & { id: number })[], ort: unknown): Promise<Blob[]> {
+  const maps = await depthMaps({ model, photos: async (c) => photos[Number(c.id)] }, { quality: 'low' })
+  const cloud = await filterCloud(await fuseDepthMaps(maps))
+  const dem: Dem = await buildDem({ cloud, model }, { gsd: 0.1 })
+  await traceContourLines(dem, { interval: 1 })
+  const ortho = await buildOrthophoto({ surface: dem, maps, model, photos })
+  const textured = await textureMesh({ mesh: await buildMesh(cloud), model, photos })
+  const aliked = createDetector({ ort, model: new Uint8Array(8), detector: 'aliked' })
+  const glue = createLightGlue({ ort, model: new ArrayBuffer(8) })
+  const pair = await glue.match(await aliked.detect(photos[0]), await aliked.detect(photos[1], { turn: 90 }))
+  const scans = await findFiducials(photos.map((p) => ({ id: p.id, load: () => p })))
+  const film = filmFromScans(scans, { pixelSize: 0.02, focal: 152 })
+  const features = await detect(photos[0], { mask: frameMask(scans[0]) })
+  await reconstruct({ images: [{ id: 0, features, camera: { film }, fiducials: scans[0].marks }], pairs: [{ a: 0, b: 1, ...pair }] })
+  undistortPhoto(photos[0], model.cameras[0])
+  return [ortho.geotiff, cloudToLas(cloud), textured.texture.pages[0].image]
+}
 export async function solve(photos: ImageData[]): Promise<Uint8Array> {
   const features: Features[] = await Promise.all(photos.map((p) => detect(p, { maxKeypoints: 1000 })))
   const pair = await match(features[0], features[1], { cameraA: { focal: 900, lens: { model: 'brown', k1: 0.1 } } })
@@ -63,12 +115,14 @@ export async function solve(photos: ImageData[]): Promise<Uint8Array> {
 `
 const WORKER = `
 import { solve } from './solve.js'
+import { make } from './products.js'
 onmessage = async ({ data }) => {
   try {
     const list = await (await fetch('/photos.json')).json()
     const photos = await Promise.all(list.map(async (p) =>
       ({ ...p, data: new Uint8ClampedArray(await (await fetch('/' + p.file)).arrayBuffer()) })))
-    postMessage({ files: await solve(photos, data.gpu) })
+    const { model, files } = await solve(photos, data.gpu)
+    postMessage({ files, made: data.products ? await make(photos, model) : null })
   } catch (err) { postMessage({ error: String(err.stack ?? err) }) }
 }
 `
@@ -76,7 +130,7 @@ const PAGE = `
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
 window.result = new Promise((done) => { worker.onmessage = (e) => done(e.data) })
 worker.onerror = (e) => console.error(e.message)
-worker.postMessage({ gpu: location.search === '?gpu' })
+worker.postMessage({ gpu: location.search === '?gpu', products: location.search === '?products' })
 `
 const digest = (files) => createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 16)
 
@@ -101,6 +155,20 @@ function checkClose(name, files, reference) {
   console.log(`${name}: 5 cameras, poses within ${worst.toExponential(0)} of those in Node`)
 }
 
+// Everything was made, and each other entry answers; the numbers go into the log.
+function checkMade(name, made, like) {
+  const { files, refused, ...n } = made
+  const all = { ...n, geotiff: files[0], las: files[1], dem: files[2], glb: files[3] }
+  const none = Object.entries(all).filter(([, v]) => !(v > 0))
+  if (none.length || made.maps !== 5) throw new Error(`${name}: products ${JSON.stringify(made)}`)
+  if (!/needs ort/.test(refused[0]) || !/list of scans/.test(refused[1])) throw new Error(`${name}: ${refused}`)
+  // Threads and rounding move single points: the amounts are what has to agree.
+  for (const key of ['points', 'demCells', 'orthoCells', 'area'])
+    if (like && Math.abs(made[key] / like[key] - 1) > 0.02)
+      throw new Error(`${name}: ${key} ${made[key]}, in Node ${like[key]}`)
+  console.log(`${name}: ${made.points} points, ${made.triangles} triangles, DEM, orthophoto, texture and files`)
+}
+
 function check(name, files, wanted) {
   const cameras = files['images.txt'].split('\n').filter((l) => l.endsWith('jpg') || /room-\d$/.test(l)).length
   const got = digest(files)
@@ -110,7 +178,7 @@ function check(name, files, wanted) {
   return got
 }
 
-async function browser(wanted, reference) {
+async function browser(wanted, reference, made) {
   const vite = await import('vite')
   const playwright = await import('@playwright/test')
   await writeFile(join(dir, 'index.html'), '<!doctype html><script type="module" src="./page.js"></script>')
@@ -129,6 +197,7 @@ async function browser(wanted, reference) {
     "'./websfm-core/$1.js'",
   )
   await writeFile(join(dir, 'plain/solve.js'), plain)
+  await writeFile(join(dir, 'plain/products.js'), PRODUCTS.replace(/'websfm-core\/(\w+)'/g, "'./websfm-core/$1.js'"))
   for (const f of ['worker.js', 'page.js', 'index.html']) await cp(join(dir, f), join(dir, 'plain', f))
 
   const served = new Set()
@@ -184,10 +253,10 @@ async function browser(wanted, reference) {
   try {
     for (const name of otherBrowsers) others.push([name, await playwright[name].launch()])
     for (const [name, url, threads, engine = chrome] of [
-      ['Browser, Vite build, threads', `${own}/bundled/`, true],
+      ['Browser, Vite build, threads', `${own}/bundled/?products`, true],
       ['Browser, Vite development server, threads', dev.resolvedUrls.local[0], true],
       ['Browser, no bundler, threads', `${own}/plain/`, true],
-      ['Browser, no bundler, one thread', `${own}/plain/`, false],
+      ['Browser, no bundler, one thread', `${own}/plain/?products`, false],
       ['Browser, Vite build, matched on the GPU', `${own}/bundled/?gpu`, true],
       ...others.map(([name, b]) => [`${name}, Vite build, threads`, `${own}/bundled/`, true, b]),
       ...others.map(([name, b]) => [`${name}, no bundler, one thread`, `${own}/plain/`, false, b]),
@@ -208,6 +277,7 @@ async function browser(wanted, reference) {
       if (result.error) throw new Error(`${name}: ${result.error}\n${problems.join('\n')}`)
       if (engine === chrome) check(name, result.files, wanted)
       else checkClose(name, result.files, reference)
+      if (url.endsWith('?products')) checkMade(name, result.made, made)
       // The threaded build starts only with isolation, and then its helper has to be there.
       const helper = [...served].some((p) => /workerHelpers/.test(p))
       if (helper !== threads)
@@ -236,24 +306,28 @@ try {
   const list = photos.map(({ id, width, height }) => ({ id, width, height, file: `${id}.rgba` }))
   await writeFile(join(dir, 'photos.json'), JSON.stringify(list))
   await writeFile(join(dir, 'solve.js'), SOLVE)
+  await writeFile(join(dir, 'products.js'), PRODUCTS)
   await writeFile(join(dir, 'worker.js'), WORKER)
   await writeFile(join(dir, 'page.js'), PAGE)
   await writeFile(
     join(dir, 'node.js'),
     `import { readFileSync } from 'node:fs'
 import { solve } from './solve.js'
+import { make } from './products.js'
 const list = JSON.parse(readFileSync('photos.json', 'utf8'))
-const files = await solve(list.map((p) => ({ ...p, data: new Uint8Array(readFileSync(p.file)) })))
-process.stdout.write(JSON.stringify(files))`,
+const photos = list.map((p) => ({ ...p, data: new Uint8Array(readFileSync(p.file)) }))
+const { model, files } = await solve(photos)
+process.stdout.write(JSON.stringify({ files, made: await make(photos, model) }))`,
   )
-  const reference = JSON.parse(run(process.execPath, ['node.js']))
+  const { files: reference, made } = JSON.parse(run(process.execPath, ['node.js']))
   const wanted = check('Node', reference)
+  checkMade('Node', made)
 
   await writeFile(join(dir, 'types.ts'), TYPES)
   const options = '--noEmit --strict --target es2022 --module esnext --moduleResolution bundler --lib es2022,dom'
   run(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), ...options.split(' '), 'types.ts'])
   console.log('Types: a TypeScript project compiles against them')
-  if (withBrowser) await browser(wanted, reference)
+  if (withBrowser) await browser(wanted, reference, made)
 } finally {
   await rm(dir, { recursive: true, force: true })
 }

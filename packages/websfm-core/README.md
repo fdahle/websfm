@@ -1,12 +1,11 @@
 # websfm-core
 
-Structure-from-Motion as a JavaScript library: photos in, camera poses and a sparse point
-cloud out. It runs in the browser and in Node, in WebAssembly, with matching on the GPU where
-there is WebGPU, and has no dependencies.
+Photogrammetry as a JavaScript library: photos in; camera poses, point clouds, elevation
+models, orthophotos and textured meshes out. It runs in the browser and in Node, in
+WebAssembly, on the GPU where there is WebGPU, and has no dependencies.
 
-It is the detector, matcher and solver of [WebSfM](https://github.com/fdahle/websfm), the
-photogrammetry app, built from the same source files, so both give the same results from
-the same input.
+It is the processing of [WebSfM](https://github.com/fdahle/websfm), the photogrammetry app,
+without its interface, built from the same source files.
 
 > **Preview.** The interface may change in any 0.x version. Pin the exact version you test
 > with.
@@ -55,6 +54,20 @@ model.points.positions // Float64Array: x, y, z of every point
 
 Every option and result is described in the types (`index.d.ts`), which your editor shows.
 
+What comes after the cameras, and what few projects need, is in entries of its own, so a
+bundler takes only what you import:
+
+| Entry | Has |
+| --- | --- |
+| [`websfm-core/dense`](#depth-maps-and-the-dense-cloud) | depth maps and the dense cloud |
+| [`websfm-core/products`](#dem-orthophoto-and-mesh) | DEM, orthophoto, mesh, texture, ground classes |
+| [`websfm-core/tools`](#tools) | filter, crop, merge, align and compare clouds; clean and measure meshes; contours |
+| [`websfm-core/formats`](#file-formats) | PLY, LAS, OBJ, STL, glTF, GeoTIFF, transforms.json |
+| [`websfm-core/colmap`](#file-formats) | COLMAP's model files |
+| [`websfm-core/gpu`](#what-takes-the-time) | matching on the graphics card |
+| [`websfm-core/learned`](#learned-detectors-and-lightglue) | ALIKED, DISK, SuperPoint and LightGlue |
+| [`websfm-core/film`](#scanned-film) | the fiducial marks of film scans |
+
 ### The result
 
 What `reconstruct` returns is the package's output, complete and tied to no other tool:
@@ -68,10 +81,113 @@ What `reconstruct` returns is the package's output, complete and tied to no othe
 
 It is plain data, so you can write any format from it.
 
+### Depth maps and the dense cloud
+
+```js
+import { depthMaps, fuseDepthMaps } from 'websfm-core/dense'
+
+// photos: [{ id, data, width, height, mask }], the ids those of the model's cameras
+const maps = await depthMaps({ model, photos }, { quality: 'medium' })
+const cloud = await fuseDepthMaps(maps)
+cloud.positions // Float32Array: x, y, z in the model's coordinates
+```
+
+- **Many photos:** pass a function, `photos: (camera) => decode(camera.name)`, and each photo
+  is read when it is needed. `memoryMB` (4,096) is what a run may hold; the size of the maps
+  follows from it.
+- **On disk:** a map's values are Blobs. Write them to files and pass the files back in
+  `map.files` to keep them out of memory.
+- **Several workers:** give each some of the cameras in `only`, then pass all maps to
+  `filterDepthMaps`, which drops what the maps contradict in each other. `only` needs
+  `method: 'fast'`.
+- **Speed:** on WebGPU, else on the threads of an isolated page. Node computes on one
+  thread, so use small maps there, or `only` in worker threads.
+
+A run differs from the app's only in how it makes photos smaller: the app lets the browser
+do it, the package averages the pixels itself, the same everywhere.
+
+### DEM, orthophoto and mesh
+
+```js
+import { buildDem, buildMesh, buildOrthophoto, textureMesh } from 'websfm-core/products'
+
+const dem = await buildDem({ cloud, model }, { gsd: 0.05 })
+const ortho = await buildOrthophoto({ surface: dem, maps, model, photos })
+ortho.geotiff // a Blob: a Cloud-Optimized GeoTIFF
+
+const mesh = await buildMesh(cloud)
+const textured = await textureMesh({ mesh, model, photos })
+```
+
+A DEM and an orthophoto are in the coordinates of your survey when the model has a
+`georeference`, and otherwise in the model's own, turned upright by its cameras. Clouds and
+meshes stay in the model's; `toWorld` moves them. `classifyPoints` finds the ground, so
+`buildDem` with `classes: [2]` makes a terrain model without houses and trees.
+
+### Tools
+
+`websfm-core/tools` works on clouds and meshes from here or anywhere else: `filterCloud`,
+`cropCloud`, `mergeClouds`, `estimateNormals`, `alignCloud` (ICP), `measureDistances`,
+`cleanMesh`, `smoothMesh`, `cropMesh`, `sampleMesh`, `measureMesh` (area and volume) and
+`traceContourLines` with `contoursToGeoJson` and `contoursToDxf`.
+
+### Learned detectors and LightGlue
+
+They can match photos that SIFT cannot, of plain walls or from very different views. The
+package has neither ONNX Runtime nor the models: you load both and pass them.
+
+```js
+import * as ort from 'onnxruntime-web/webgpu'
+import { createDetector, createLightGlue } from 'websfm-core/learned'
+
+const aliked = createDetector({ ort, detector: 'aliked', model: await bytes('aliked.onnx'), gpu: true })
+const glue = createLightGlue({ ort, detector: 'aliked', model: await bytes('lightglue_aliked.onnx'), gpu: true })
+
+const a = await aliked.detect(photoA) // takes the photo at full size
+const b = await aliked.detect(photoB)
+const pair = await glue.match(a, b) // verified, for reconstruct
+```
+
+The model files are in the
+[`models-v1` release](https://github.com/fdahle/websfm/releases/tag/models-v1) of WebSfM,
+each under its own license; SuperPoint's is not there, since its license allows only
+research. SIFT has a LightGlue too (`detector: 'sift'`), for what `detect` finds. `onnxruntime-web` runs in
+Node as well; `onnxruntime-node` has the same interface but is not tested.
+
+### Scanned film
+
+A film camera is described by its calibration certificate, and each scan by where its
+fiducial marks are:
+
+```js
+import { filmFromScans, findFiducials, frameMask } from 'websfm-core/film'
+
+const scans = await findFiducials(photos) // all scans of one camera together
+const film = {
+  focal: 153.21, // millimetres, as all of it
+  principalPoint: [0.004, -0.011],
+  marks: [{ name: 'corner-tl', x: -106.0, y: 106.0 }, /* … */],
+}
+// Without a certificate: filmFromScans(scans, { pixelSize: 0.021, focal: 153 })
+
+images[0].camera = { film }
+images[0].fiducials = scans[0].marks
+images[0].features = await detect(photos[0], { mask: frameMask(scans[0]) }) // not the film's border
+```
+
+Every scan may lie differently on the scanner. The cameras' `K` then holds in a frame of the
+film that all scans of a camera share, and `camera.film` says how the scan lies in it; the
+package's other functions take the scans as they are. For other programs,
+`undistortPhoto(scan, camera)` of `websfm-core/formats` lays a scan straight.
+
 ### File formats
 
-Writers for other tools' files are extras, each in an entry of its own that the solver does
-not need. There is one so far, for COLMAP, whose format many other tools read too:
+`websfm-core/formats` writes `cloudToPly`, `cloudToLas`, `meshToPly`, `meshToObj`,
+`meshToStl`, `meshToGlb`, `demToGeotiff` and `transformsJson` (nerfstudio, Gaussian
+splatting). An orthophoto is a GeoTIFF already. `undistortPhoto` takes the lens out of a photo
+for programs that know none.
+
+COLMAP's model, which many other tools read too, has an entry of its own:
 
 ```js
 import { colmapFiles } from 'websfm-core/colmap'
@@ -199,8 +315,10 @@ export default {
 
 ## What is not in it
 
-The learned detectors and matchers, film cameras, and everything after the sparse model (depth
-maps, dense cloud, mesh, DEM, orthophoto). WebSfM has them.
+Reading photos: decode them yourself (`createImageBitmap` and a canvas, or `sharp` in Node)
+and pass the pixels. Of WebSfM's processing, these are only in the app: FlexGlue, rolling
+shutter and refraction settings, réseau and panoramic film, reflectance, cross sections, 3D
+Tiles and COPC, and everything you edit by hand.
 
 ## Development
 

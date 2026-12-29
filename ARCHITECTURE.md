@@ -80,11 +80,12 @@ components/*.vue ──► stores/*.js ──► workers/computeClient.js ──
   `imagecodec` (TIFF decode) and `lazcodec` (LAZ). See [`crates/README.md`](crates/README.md).
   The generated bindings in `src/wasm/` are committed, so the front end runs without
   a Rust toolchain.
-- **`packages/websfm-core/`**: detection, matching and the sparse solver as a library for
-  other projects. It holds only an interface of plain data over `src/core/` and a build
-  (`npm run build:core`) that bundles those modules with their WebAssembly; the algorithms
-  stay in `src/core/`. What the solver, SIFT and matching import must stay free of npm
-  packages (map projections, EXIF reading), or that build stops.
+- **`packages/websfm-core/`**: the processing, from detection to orthophoto and textured
+  mesh, as a library for other projects. It holds only an interface of plain data over
+  `src/core/` and the worker operations (`src/workers/ops/`), and a build (`npm run
+  build:core`) that bundles those modules with their WebAssembly; the algorithms stay where
+  they are. What it takes in must stay free of npm packages (map projections, EXIF reading,
+  ONNX Runtime) but the few its build allows, or that build stops.
 
 ## The pipeline
 

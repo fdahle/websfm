@@ -153,17 +153,24 @@ they match. [`crates/README.md`](../crates/README.md) describes the crates.
 
 ## The websfm-core package
 
-`packages/websfm-core/` offers detection, matching and the sparse solver to other projects
+`packages/websfm-core/` offers the app's processing to other projects
 ([its README](../packages/websfm-core/README.md)). It is not a copy: `npm run build:core`
-bundles the modules of `src/core/` it needs into `packages/websfm-core/dist/` (not
-committed), with the WebAssembly, the types and the third-party notices.
+bundles the modules of `src/core/` and `src/workers/ops/` it needs into
+`packages/websfm-core/dist/` (not committed), with the WebAssembly, the types and the
+third-party notices.
 
-- Its interface is `src/*.js` there and `src/index.d.ts`, written by hand: a changed option or
-  result changes both.
-- The build stops when a module it bundles needs an npm package. Move what needs the package
-  out of the solver's reach, as `sfm/priorRules.js` is kept apart from `sfm/cameraPriors.js`.
+- Its interface is `src/<entry>.js` there with `src/<entry>.d.ts`, written by hand: a changed
+  option or result changes both. A new entry is also a line in `ENTRIES` (`build.mjs`) and in
+  `package.json` ▸ `exports`.
+- The later stages run the app's own worker operations on the calling thread, with a
+  `rasterize` over the caller's pixels (`src/photos.js`), so a change to an operation reaches
+  the package too: `packages/websfm-core/test/` is part of the unit tests.
+- The build stops when a module it bundles needs an npm package other than those in `BUNDLED`.
+  Move what needs the package out of reach, as `sfm/priorRules.js` is kept apart from
+  `sfm/cameraPriors.js`, or let the caller pass it, as ONNX Runtime (`features/ort.js` ▸
+  `useOrt`).
 - `npm run test:core` uses it as another project would and checks that Node and the browser,
-  with and without threads, give the same model.
+  with and without threads, give the same model and make every product from it.
 - It has its own version, in its `package.json`. To publish one: a clean tree, the gate
   passed, then `npm publish` in `packages/websfm-core/` (it builds first). Nothing publishes
   it by itself.
