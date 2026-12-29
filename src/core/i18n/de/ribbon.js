@@ -91,6 +91,7 @@ export default {
     referenceDem: 'Zuerst ein Referenz-DEM importieren (Import ▸ Referenz-DEM / Ortho)',
     surface: 'Zuerst ein DEM oder ein Mesh erstellen',
     ortho: 'Zuerst ein Orthofoto erstellen',
+    shareable: 'Zuerst ein Orthofoto, ein DEM, eine Punktwolke oder ein Mesh erstellen',
     products: 'Zuerst ein DEM oder Orthofoto erstellen',
     poses: 'Zuerst Kameraposen importieren',
     sparseGeoref: 'Zuerst das Sparse-Modell georeferenzieren',
@@ -490,6 +491,10 @@ export default {
     'export-undistorted': {
       label: 'Entzerrte\nBilder',
       tip: 'Die Fotos ohne Objektivverzeichnung, als JPEG oder PNG',
+    },
+    'export-web-page': {
+      label: 'Web-\nseite',
+      tip: 'Orthofoto, DEM und ein 3D-Modell als Webseite zum Teilen, mit eigenem Viewer',
     },
     'export-tiles3d': { label: '3D Tiles', tip: 'Eine Punktwolke oder ein Mesh als Cesium 3D Tiles' },
     'export-allmaps': {

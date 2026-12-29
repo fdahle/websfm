@@ -331,6 +331,7 @@ export function createTabularExports({
   }
 
   return {
+    estimatedPoses,
     doExportPoses,
     doExportSensors,
     doExportCameraFiducials,

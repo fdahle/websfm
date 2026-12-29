@@ -52,6 +52,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
     "@sqlite.org/sqlite-wasm": "^3.53.0-build1",
+    "3d-tiles-renderer": "^0.5.5",
     "delaunator": "5.1.0",
     "epsg-index": "^2.0.0",
     "exifr": "^7.1.3",

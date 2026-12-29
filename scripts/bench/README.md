@@ -366,6 +366,8 @@ node scripts/bench/score/classify-score.mjs --ply site.ply --label label --map '
 - An export spec may name the cloud: `{ kind, cloud, cloudName }` exports the cloud of
   that kind with that exact name (a derived or edited copy) instead of the computed one.
   For `kind: "tiles3d"` it selects that cloud or mesh first (3D Tiles writes the selection).
+  `kind: "webPage"` puts the main orthophoto, DEM, mesh and dense cloud on the page; its
+  `settings` may name others (`orthoId` …, `""` for none).
 - `reseau[:tag]`: Tools ▸ Images ▾ ▸ Detect reseau on the block's sensor (settings from
   `cfg.reseau`, film size from the scans) and applies the 'reseau' calibration; with
   `reseauTruth: <truth.json>` (a `synth_sat.py --reseau-mm … --film-warp-um …` block) each

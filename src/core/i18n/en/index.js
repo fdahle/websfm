@@ -92,6 +92,7 @@ import classifyGround from './classifyGround.js'
 import cleanMesh from './cleanMesh.js'
 import contours from './contours.js'
 import clipRaster from './clipRaster.js'
+import webPage from './webPage.js'
 import terrain from './terrain.js'
 import coregister from './coregister.js'
 import georeference from './georeference.js'
@@ -210,6 +211,7 @@ export default {
   cleanMesh,
   contours,
   clipRaster,
+  webPage,
   terrain,
   coregister,
   georeference,

@@ -62,6 +62,11 @@ export const NEED_CHECKS = {
   // An ortho reprojects onto a SURFACE — a DEM or a mesh, not a DEM specifically.
   surface: { ok: (s) => s.demReady || s.meshReady, reason: 'Build a DEM or a mesh first' },
   ortho: { ok: (s) => s.orthoReady, reason: 'Build an orthophoto first' },
+  // Export ▸ Web Page shows any of them.
+  shareable: {
+    ok: (s) => s.productReady || s.cloudReady || s.meshReady,
+    reason: 'Build an orthophoto, a DEM, a point cloud or a mesh first',
+  },
   products: { ok: (s) => s.productReady, reason: 'Build a DEM or orthophoto first' },
   poses: { ok: (s) => s.poseCount > 0, reason: 'Import camera poses first' },
   // Export ▸ Camera Poses writes the imported poses or the estimated ones.

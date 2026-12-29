@@ -162,6 +162,99 @@ export function sampleTile(grid, src, w, h, x0, y0, out) {
   return any
 }
 
+// The heights of a tile (Float32, 256², NaN where there is none), sampled like
+// sampleTile from a window of heights with NaN for nodata. → whether any was set.
+export function sampleHeights(grid, src, w, h, x0, y0, out) {
+  let any = false
+  for (let p = 0; p < TILE * TILE; p++) {
+    out[p] = NaN
+    const sx = grid[2 * p] - x0,
+      sy = grid[2 * p + 1] - y0
+    if (!(sx > -0.5 && sy > -0.5 && sx < w - 0.5 && sy < h - 0.5)) continue
+    const cx = Math.min(w - 1, Math.max(0, sx)),
+      cy = Math.min(h - 1, Math.max(0, sy))
+    const i = Math.max(0, Math.min(w - 2, Math.floor(cx))),
+      j = Math.max(0, Math.min(h - 2, Math.floor(cy)))
+    const tx = cx - i,
+      ty = cy - j
+    let sum = 0,
+      wsum = 0
+    for (let q = 0; q < 4; q++) {
+      const di = q & 1,
+        dj = q >> 1
+      const wt = (di ? tx : 1 - tx) * (dj ? ty : 1 - ty)
+      if (wt <= 0) continue
+      const z = src[Math.min(h - 1, j + dj) * w + Math.min(w - 1, i + di)]
+      if (Number.isNaN(z)) continue
+      sum += z * wt
+      wsum += wt
+    }
+    if (wsum < 0.25) continue
+    out[p] = sum / wsum
+    any = true
+  }
+  return any
+}
+
+// downsampleChildren for heights: each 2 × 2 block's mean height, NaN where it has none.
+export function downsampleHeights(children) {
+  if (children.every((c) => !c)) return null
+  const out = new Float32Array(TILE * TILE).fill(NaN)
+  const half = TILE / 2
+  children.forEach((c, q) => {
+    if (!c) return
+    const ox = (q % 2) * half,
+      oy = Math.floor(q / 2) * half
+    for (let y = 0; y < half; y++)
+      for (let x = 0; x < half; x++) {
+        let sum = 0,
+          n = 0
+        for (let k = 0; k < 4; k++) {
+          const z = c[(2 * y + (k >> 1)) * TILE + 2 * x + (k & 1)]
+          if (Number.isNaN(z)) continue
+          sum += z
+          n++
+        }
+        if (n) out[(oy + y) * TILE + ox + x] = sum / n
+      }
+  })
+  return out
+}
+
+// The reduced height grid of a DEM's tiles: the pixels of `bbox` at the finest zoom (up to
+// `maxZoom`) where neither side passes `side` px. → { zoom, x0, y0, width, height }, x0 and
+// y0 in that zoom's pixels (over the 180° meridian x0 lies past an end of the map).
+export function heightGridPlan([w, s, e, n], { maxZoom, side }) {
+  for (let zoom = maxZoom; ; zoom--) {
+    const [xw, yn] = lonLatToTile(w, n, zoom),
+      [xe, ys] = lonLatToTile(e, s, zoom)
+    const x0 = Math.floor(xw * TILE),
+      y0 = Math.floor(yn * TILE)
+    const width = Math.max(1, Math.ceil(xe * TILE) - x0),
+      height = Math.max(1, Math.ceil(ys * TILE) - y0)
+    if (zoom === 0 || (width <= side && height <= side)) return { zoom, x0, y0, width, height }
+  }
+}
+
+// Heights as 16-bit steps between their lowest and highest (HEIGHT_NONE where there is
+// none): half the size of Float32, and finer than a millimetre over 60 m of relief.
+// → { data: Uint16Array, min, step }
+export const HEIGHT_NONE = 65535
+export function packHeights(heights) {
+  let min = Infinity,
+    max = -Infinity
+  for (const z of heights) {
+    if (z < min) min = z
+    if (z > max) max = z
+  }
+  if (min > max) min = max = 0
+  const step = (max - min) / (HEIGHT_NONE - 1) || 1
+  const data = new Uint16Array(heights.length)
+  for (let i = 0; i < heights.length; i++)
+    data[i] = Number.isNaN(heights[i]) ? HEIGHT_NONE : Math.round((heights[i] - min) / step)
+  return { data, min, step }
+}
+
 // A parent tile from its four children (null where a child is empty), each 2 × 2 block
 // averaged over its opaque pixels. `children` in order [top-left, top-right,
 // bottom-left, bottom-right]. → RGBA, or null when every child is empty.

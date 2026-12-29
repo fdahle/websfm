@@ -54,6 +54,7 @@ import ReconstructModal from './pipeline/ReconstructModal.vue'
 import SampleMeshModal from './mesh/SampleMeshModal.vue'
 import ScaleBarsModal from './georef/ScaleBarsModal.vue'
 import SectionModal from './cloud/SectionModal.vue'
+import WebPageModal from './products/WebPageModal.vue'
 import SmoothMeshModal from './mesh/SmoothMeshModal.vue'
 import TerrainModal from './products/TerrainModal.vue'
 import TransformCloudModal from './cloud/TransformCloudModal.vue'
@@ -64,6 +65,8 @@ import { useDemCoregistration } from '../../composables/useDemCoregistration.js'
 import { isImageEnabled, disabledUuids } from '../../core/imageEnabled.js'
 import { smallDetection } from '../../core/stepEffects/match.js'
 import { learnedDetector } from '../../core/features/learnedDetectors.js'
+import { captureSeconds } from '../../core/sfm/rollingShutter.js'
+import { captureDates, texturePixels } from '../../core/products/sharePage.js'
 import { rasterUnits } from '../../core/products/rasterUnits.js'
 const FindGcpsModal = defineAsyncComponent(() => import('./georef/FindGcpsModal.vue'))
 
@@ -421,6 +424,16 @@ const orthoProducts = computed(() => {
   const all = reconstructionStore.rasterProducts.filter((p) => p.kind === 'ortho' && p.cog)
   return [...all.filter((p) => p.id === ortho.value?.id), ...all.filter((p) => p.id !== ortho.value?.id)]
 })
+// Export ▸ Web Page: the texture pages of each mesh, for the page's size, and the day or days
+// the photos were taken, as a suggestion for its date.
+const meshTextures = computed(() =>
+  Object.fromEntries(
+    reconstructionStore.clouds
+      .filter((c) => c.texture?.pages?.length)
+      .map((c) => [c.id, { pages: c.texture.pages.length, pixels: texturePixels(c.texture.pages) }]),
+  ),
+)
+const captureDays = computed(() => captureDates(images.value.map((img) => captureSeconds(img.meta))))
 // A product tool's settings with the DEM or orthophoto its dialog picked (by id).
 const withProduct = (settings, id) => ({
   ...settings,
@@ -532,8 +545,20 @@ const exportingFootprints = computed(
   </Teleport>
 
   <Teleport to="body">
+    <WebPageModal
+      v-if="exportKind === 'webPage'"
+      :orthos="orthoProducts"
+      :dems="demProducts"
+      :models="exportChoices"
+      :textures="meshTextures"
+      :has-georef="!!georef"
+      :name-base="exportNameBase"
+      :captured="captureDays"
+      @close="exportKind = null"
+      @run="onExportRun"
+    />
     <ExportModal
-      v-if="exportKind"
+      v-else-if="exportKind"
       :kind="exportKind"
       :has-georef="!!georef"
       :has-scale="scaleFitValid || georef?.crs === currentCrs"

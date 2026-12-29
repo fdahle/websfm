@@ -10,6 +10,7 @@ import {
   zipCentralHeader,
   zipEndRecords,
   zipStream,
+  joinZips,
 } from './zip.js'
 
 // Parse zipStore's own output structurally: signatures at the recorded offsets, name
@@ -241,5 +242,30 @@ describe('zipStream — one entry at a time', () => {
     }
     expect(out).toEqual(zipStore(entries))
     expect(z.entries).toBe(2)
+  })
+})
+
+describe('joinZips', () => {
+  const zipOf = async (entries) => new Blob(await zipParts(entries))
+  it('is the archive its entries would have made together, byte for byte', async () => {
+    const a = [
+      { name: 'index.html', data: '<p>ü</p>' },
+      { name: 'share.json', data: '{}' },
+    ]
+    const b = [{ name: 'dem/12/1/2.webp', data: new Uint8Array([1, 2, 3]) }]
+    const c = [{ name: 'mesh/tüten.glb', data: new Uint8Array(1000).fill(7) }]
+    const joined = await joinZips([await zipOf(a), await zipOf(b), await zipOf(c)])
+    const whole = new Uint8Array(await (await zipOf([...a, ...b, ...c])).arrayBuffer())
+    expect(new Uint8Array(await joined.arrayBuffer())).toEqual(whole)
+    const index = await readZipIndex(joined)
+    expect(index.map((e) => e.name)).toEqual([...a, ...b, ...c].map((e) => e.name))
+    expect(await (await zipEntryBlob(joined, index[0])).text()).toBe('<p>ü</p>')
+  })
+  it('refuses a compressed entry, which it could not place', async () => {
+    const bytes = new Uint8Array(await (await zipOf([{ name: 'a', data: 'x' }])).arrayBuffer())
+    const index = await readZipIndex(new Blob([bytes]))
+    const cd = index[0].offset + 30 + 1 + 1
+    new DataView(bytes.buffer).setUint16(cd + 10, 8, true)
+    await expect(joinZips([new Blob([bytes])])).rejects.toThrow('compressed')
   })
 })

@@ -1372,7 +1372,8 @@ window.bench = {
       currentProjectName,
       currentCrs,
       summary,
-      progress: null,
+      // No progress bar here, and nothing to cancel.
+      progress: { open() {}, report() {}, close() {}, aborted: { value: false } },
       effectiveFrameSpec: recon.effectiveFrameSpec,
     })
     // Without showSaveFilePicker (removed here, as on Firefox and Safari) a .websfm or a
@@ -1417,8 +1418,18 @@ window.bench = {
         ex.exportKind.value = kind
       } else if (target) ex.openCloudExport(target.id)
       else ex.exportKind.value = kind
+      // The web page takes the products by id: the main ones, unless the spec names others.
+      const picked =
+        kind === 'webPage'
+          ? {
+              orthoId: ortho.value?.id,
+              demId: dem.value?.id,
+              meshId: clouds.value.find((c) => c.kind === 'mesh')?.id,
+              cloudId: clouds.value.find((c) => c.kind === 'dense')?.id,
+            }
+          : {}
       const t0 = performance.now()
-      await ex.onExportRun(settings)
+      await ex.onExportRun({ ...picked, ...settings })
       return { seconds: (performance.now() - t0) / 1000 }
     }
   },

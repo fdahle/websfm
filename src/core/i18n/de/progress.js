@@ -176,6 +176,7 @@ export default {
     targets: 'Marker werden erkannt',
     videoFrames: 'Videobilder werden extrahiert',
     importCloud: 'Punktwolke wird importiert',
+    webPage: 'Webseite wird exportiert',
     undistorted: '{n, plural, one {# entzerrtes Bild wird} other {# entzerrte Bilder werden}} exportiert',
   },
   failed: '{title} fehlgeschlagen',

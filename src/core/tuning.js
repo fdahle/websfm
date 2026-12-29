@@ -1915,6 +1915,16 @@ export const EXPORT_TUNING = {
   iiifInfoTimeoutMs: 15_000,
 }
 
+// Export ▸ Web Page (composables/exports/webPage.js).
+export const SHARE_PAGE_TUNING = {
+  // The quality of the page's map tiles (0 to 1): lower makes smaller files and visible
+  // blocks in the picture.
+  tileQuality: 0.85,
+  // The longest side (cells) of the reduced height grid the page reads the height under the
+  // cursor from. More makes that height closer to the DEM's and the page slower to open.
+  heightGridSide: 1024,
+}
+
 // Tools ▸ Images ▸ Image quality (core/features/imageQuality.js). The sharpness score is
 // the Laplacian variance of the image resampled to `analysisMaxDim` (a fixed unit across
 // cameras), over a `tiles`×`tiles` grid. The blur threshold is a user setting

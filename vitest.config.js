@@ -33,6 +33,8 @@ export default defineConfig({
       'src/components/**/*.test.{js,ts}',
       // Worker ops whose browser globals are Node's too (fetch, Blob, CompressionStream).
       'src/workers/**/*.test.{js,ts}',
+      // The shared page's viewer: its pure parts.
+      'src/shareViewer/**/*.test.{js,ts}',
       // The build's third-party notices (scripts/licenses/): plain Node helpers.
       'scripts/licenses/**/*.test.{js,mjs}',
       // The scoreboard's tabulation (scripts/bench/suites/scoreboard.mjs): plain functions.

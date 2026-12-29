@@ -1194,6 +1194,15 @@ export const TABS = [
         commands: [
           EXPORT_DEM,
           EXPORT_ORTHO,
+          // The results as a page for any web host (core/products/sharePage.js).
+          {
+            id: 'export-web-page',
+            guide: 'web-page',
+            tip: 'The orthophoto, the DEM and a 3D model as a web page to share, with its own viewer',
+            label: 'Web\nPage',
+            icon: 'browser',
+            needs: ['shareable'],
+          },
           // Saved ruler / area / profile / volume / 3D measurements as CSV or GeoJSON.
           {
             id: 'export-measurements',

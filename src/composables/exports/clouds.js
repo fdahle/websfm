@@ -519,19 +519,22 @@ export function createCloudExports({
   // so its heights are ellipsoidal: a geoid height (EGM96, EGM2008) is converted with
   // the geoid separation at the origin, the same over a tileset's few kilometres to a
   // centimetre or so; a datum that does not convert is written as it is, with a warning.
-  async function tileTransform(origin, crs, datum = 'unknown') {
+  // `globe`: false for a viewer that places the tiles itself, so what would only shift them
+  // on a globe goes unsaid.
+  async function tileTransform(origin, crs, datum = 'unknown', globe = true) {
     if (!crs || crs === 'local') {
-      log(
-        '3D Tiles: no georeference — the tileset has no place on the globe. ' +
-          'Georeference the model first for a viewer to position it.',
-        'warn',
-        'Export',
-      )
+      if (globe)
+        log(
+          '3D Tiles: no georeference — the tileset has no place on the globe. ' +
+            'Georeference the model first for a viewer to position it.',
+          'warn',
+          'Export',
+        )
       return null
     }
     await ensureProjection(crs)
     const shift = datum !== 'ellipsoidal' ? await heightShifter(datum, 'ellipsoidal').catch(() => null) : null
-    if (datum !== 'ellipsoidal' && !shift)
+    if (datum !== 'ellipsoidal' && !shift && globe)
       log(
         `3D Tiles: heights written as they are (${datum === 'unknown' ? 'an undeclared datum' : datum}), not converted ` +
           'to ellipsoidal: a globe viewer may show the tileset off by the geoid height (tens of metres)',
@@ -650,6 +653,21 @@ export function createCloudExports({
   // A streamed cloud is in its own coordinates, as its LAS/LAZ export: placed in the
   // CRS its file names, else the project's.
   async function exportCloudTiles(cloud, g, includeColor, name) {
+    const made = await cloudTiles(cloud, g, { includeColor })
+    if (!made) return
+    const { res, where } = made
+    downloadBlob(`${name}.zip`, res.blob)
+    log(
+      `3D Tiles export: "${cloud.name}", ${res.points.toLocaleString('en')} points in ${res.contentTiles.toLocaleString('en')} tiles ` +
+        `(${res.levels} levels), ${where}`,
+      'success',
+      'Export',
+    )
+  }
+
+  // → { res: the worker's answer, where: its place in words, metric }, or null (logged).
+  // `prefix`: the folder of the zip its files go under (Export ▸ Web Page).
+  async function cloudTiles(cloud, g, { includeColor = true, prefix = '', globe = true, onProgress } = {}) {
     const store = useReconstructionStore()
     const streamed = isStreamed(cloud)
     let sim = g?.sim ?? null,
@@ -681,20 +699,21 @@ export function createCloudExports({
           'error',
           'Export',
         )
-        return
+        return null
       }
       const flat = toFlatCloud(raw)
       input = { cloud: flat, bounds: localBounds(flat) }
     }
     const origin = exportOrigin(input.bounds, sim)
-    const transform = await placement(origin, crs, streamed ? 'unknown' : g?.verticalDatum)
+    const transform = await placement(origin, crs, streamed ? 'unknown' : g?.verticalDatum, globe)
     const curvatureR = transform ? await tileCurvatureR(origin, crs) : 0
-    const opts = { sim: plain(sim), origin, transform, curvatureR, color: includeColor }
+    const opts = { sim: plain(sim), origin, transform, curvatureR, color: includeColor, prefix }
     const res = input.cloud
       ? await workerExportPointTiles(
           { cloud: input.cloud, ...opts },
           {
             onLog: (m, l, c) => log(m, l, c ?? 'Export'),
+            onProgress,
             transfer: [
               input.cloud.pos.buffer,
               ...(input.cloud.col ? [input.cloud.col.buffer] : []),
@@ -702,24 +721,42 @@ export function createCloudExports({
             ],
           },
         )
-      : await store.exportCloudTiles(cloud, opts)
-    downloadBlob(`${name}.zip`, res.blob)
-    log(
-      `3D Tiles export: "${cloud.name}", ${res.points.toLocaleString('en')} points in ${res.contentTiles.toLocaleString('en')} tiles ` +
-        `(${res.levels} levels), ${transform ? `placed in ${crs}` : 'local frame (unplaced)'}`,
-      'success',
-      'Export',
-    )
+      : await store.exportCloudTiles(cloud, opts, onProgress)
+    return { res, where: transform ? `placed in ${crs}` : 'local frame (unplaced)', placed: !!transform }
   }
 
   // A mesh as a hierarchy of tiles: split in space, decimated per level, the leaves
   // the mesh itself (textured: with its texture).
   async function exportMeshTiles(cloud, g, includeColor, tileTriangles, name) {
+    const { res, where } = await meshTiles(cloud, g, { includeColor, tileTriangles })
+    downloadBlob(`${name}.zip`, res.blob)
+    log(
+      `3D Tiles export: mesh "${cloud.name}", ${cloud.count.toLocaleString('en')} triangles in ${res.tiles.toLocaleString('en')} tiles ` +
+        `(${res.levels} levels${res.textured ? ', textured leaves' : ''}), ${where}`,
+      'success',
+      'Export',
+    )
+  }
+
+  // As cloudTiles, of a mesh. `maxTexture`: the longest side of a texture page, px (0: as
+  // it is).
+  async function meshTiles(
+    cloud,
+    g,
+    {
+      includeColor = true,
+      tileTriangles = EXPORT_DEFAULTS.tileTriangles,
+      maxTexture = 0,
+      prefix = '',
+      globe = true,
+      onProgress,
+    } = {},
+  ) {
     const textured = !!(cloud.uv && cloud.texture)
     const crs = g?.crs ?? null
     const vertices = { count: cloud.nVerts, pos: cloud.pos }
     const origin = exportOrigin(localBounds(vertices), g?.sim ?? null)
-    const transform = await placement(origin, crs, g?.verticalDatum)
+    const transform = await placement(origin, crs, g?.verticalDatum, globe)
     const curvatureR = transform ? await tileCurvatureR(origin, crs) : 0
     const mesh = {
       nVerts: cloud.nVerts,
@@ -746,9 +783,12 @@ export function createCloudExports({
         curvatureR,
         color: includeColor,
         tileTriangles,
+        maxTexture,
+        prefix,
       },
       {
         onLog: (m, l, c) => log(m, l, c ?? 'Export'),
+        onProgress,
         transfer: [
           mesh.pos.buffer,
           mesh.idx.buffer,
@@ -758,19 +798,13 @@ export function createCloudExports({
         ],
       },
     )
-    downloadBlob(`${name}.zip`, res.blob)
-    log(
-      `3D Tiles export: mesh "${cloud.name}", ${cloud.count.toLocaleString('en')} triangles in ${res.tiles.toLocaleString('en')} tiles ` +
-        `(${res.levels} levels${res.textured ? ', textured leaves' : ''}), ${transform ? `placed in ${crs}` : 'local frame (unplaced)'}`,
-      'success',
-      'Export',
-    )
+    return { res, where: transform ? `placed in ${crs}` : 'local frame (unplaced)', placed: !!transform }
   }
 
   // The tile transform, or null when there is no CRS or it cannot be loaded (logged).
-  async function placement(origin, crs, datum) {
+  async function placement(origin, crs, datum, globe) {
     try {
-      return await tileTransform(origin, crs, datum)
+      return await tileTransform(origin, crs, datum, globe)
     } catch (err) {
       log(
         `3D Tiles: ${crs} could not be loaded (${err?.message ?? err}) — the tileset has no place on the globe`,
@@ -840,6 +874,8 @@ export function createCloudExports({
     doExportMesh,
     doExportModel,
     doExportTiles3d,
+    cloudTiles,
+    meshTiles,
     cloudExportBase,
     cloudHasPoints,
   }

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>WebSfM</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="viewer/page.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1 id="title"></h1>
+        <p id="note"></p>
+      </div>
+      <nav id="tabs"></nav>
+    </header>
+    <main>
+      <div id="map"></div>
+      <div id="model" hidden></div>
+      <div id="panel"></div>
+      <output id="readout"></output>
+      <p id="message" role="status"></p>
+    </main>
+    <footer><span id="facts"></span><span id="links"></span></footer>
+    <noscript>This page needs JavaScript.</noscript>
+    <script type="module" src="viewer/main.js"></script>
+  </body>
+</html>

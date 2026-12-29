@@ -182,6 +182,7 @@ export default {
     targets: 'Detecting Targets',
     videoFrames: 'Extracting video frames',
     importCloud: 'Importing point cloud',
+    webPage: 'Exporting Web Page',
     undistorted: 'Exporting {n, plural, one {# undistorted image} other {# undistorted images}}',
   },
   failed: '{title} failed',

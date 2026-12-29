@@ -49,6 +49,8 @@ export function defaultExportName(
       return `${base}-colmap-${format === 'bin' ? 'bin' : 'txt'}`
     case 'tiles3d':
       return `${base}-3dtiles`
+    case 'webPage':
+      return `${base}-web-page`
     case 'undistorted':
       return `${base}-undistorted`
     case 'dem':

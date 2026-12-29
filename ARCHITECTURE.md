@@ -71,6 +71,10 @@ components/*.vue ──► stores/*.js ──► workers/computeClient.js ──
   a newer one. The build emits it as a script of its own and the Worker adds it to those
   pages ([docs/deployment.md](docs/deployment.md#pinned-versions)), so it shares no code
   with the app it runs in.
+- **`src/shareViewer/`**: the page Export ▸ Web Page writes (map, 3D view, measuring), a small
+  program of its own without Vue. `scripts/share-viewer/` bundles it into `share-viewer.json`,
+  which the export unpacks beside the data, so a page keeps the viewer it was made with. It
+  may import pure helpers from `src/core/`, nothing else of the app.
 - **`crates/`**: six Rust crates compiled to WASM: `sift`, `matching`,
   `reconstruction` (PnP, bundle adjustment, PatchMatch), `mesh` (screened Poisson),
   `imagecodec` (TIFF decode) and `lazcodec` (LAZ). See [`crates/README.md`](crates/README.md).
@@ -139,6 +143,7 @@ to the algorithm; the other steps differ only in file names.
 | add or change a keyboard shortcut | its entry in `core/help/shortcuts.js` | the handler asks `matches(e, id)`, a tooltip shows `keyLabel(id)` (`utils/shortcutLabels.js`); the Shortcuts dialog lists it by itself |
 | add an import format | a reader in `core/io/` | `composables/useImportRouting.js` (and `core/io/importKind.js` for dropped files) |
 | add an export format | a writer in `core/products/exporters.js` or `core/io/` | `components/modals/products/ExportModal.vue`, `workers/ops/export.js` |
+| change the page Export ▸ Web Page writes | `src/shareViewer/` for what a visitor sees, `core/products/sharePage.js` for what `share.json` says | `composables/exports/webPage.js` (puts the parts together), `workers/ops/webTiles.js`, `workers/ops/tiles3d.js`; `tests/browser/web-page.spec.js` opens an exported page |
 | add per-project state | a store in `stores/` | register it with `registerProjectStore` (`stores/projectStores.js`) so it saves and reopens with the project |
 | change a WebGPU kernel | `workers/gpu/` | PatchMatch exists twice (WGSL, Rust `mvs.rs`) and changes in both; `tests/bench/patchmatchCases.js` holds both to the same accuracy (`npm test` for Rust, the nightly browser suite and `scripts/bench/checks/gpu-depth-check.mjs` for WGSL) ([`workers/gpu/README.md`](src/workers/gpu/README.md)) |
 | add or change a processing dialog | its `SettingsStep`s in `components/modals/` | the effect lines in `core/stepEffects/<dialog>.js` and their test ([conventions](docs/conventions.md#dialogs-of-a-processing-step)) |

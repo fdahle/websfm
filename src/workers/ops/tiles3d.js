@@ -9,7 +9,9 @@ import { msg } from '../../core/i18n/msg.js'
 // every tile goes into the zip as soon as it is made, and the zip into a Blob a batch
 // at a time, so neither the tiles nor the archive are ever held whole. The placement
 // (origin, ECEF transform) comes from the page, which has the CRS registry.
-function zipBlob() {
+// `prefix`: a folder every entry goes under, for an export that joins this one with others
+// (Export ▸ Web Page).
+function zipBlob(prefix = '') {
   const zip = zipStream()
   let blob = null,
     batch = [],
@@ -26,24 +28,59 @@ function zipBlob() {
     }
   }
   return {
-    emit: (name, bytes) => add(zip.add(name, bytes)),
+    emit: (name, bytes) => add(zip.add(prefix + name, bytes)),
     // tileset.json and the external tilesets, then the central directory.
     finish(tileset, external) {
-      add(zip.add('tileset.json', JSON.stringify(tileset)))
-      for (const e of external) add(zip.add(e.name, JSON.stringify(e.json)))
+      add(zip.add(`${prefix}tileset.json`, JSON.stringify(tileset)))
+      for (const e of external) add(zip.add(prefix + e.name, JSON.stringify(e.json)))
       add(zip.finish())
       return new Blob(blob ? [blob, ...batch] : batch, { type: 'application/zip' })
     },
   }
 }
 
+// Texture pages scaled down to `maxSide` px on their longest side (0 or none: as they
+// are). A page is unpacked in the viewer's memory at 4 bytes a pixel, whatever its file
+// size, so a phone cannot hold many at full size.
+async function fitPages(pages, maxSide, emit) {
+  if (!(maxSide > 0)) return pages
+  let scaled = 0
+  const out = []
+  for (const page of pages) {
+    const type = page.type ?? 'image/jpeg'
+    const bmp = await createImageBitmap(new Blob([page.bytes], { type }))
+    const f = maxSide / Math.max(bmp.width, bmp.height)
+    if (f >= 1) {
+      bmp.close()
+      out.push(page)
+      continue
+    }
+    const canvas = new OffscreenCanvas(Math.max(1, Math.round(bmp.width * f)), Math.max(1, Math.round(bmp.height * f)))
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+    bmp.close()
+    const blob = await canvas.convertToBlob({ type, quality: 0.9 })
+    out.push({ ...page, bytes: new Uint8Array(await blob.arrayBuffer()) })
+    scaled++
+  }
+  if (scaled)
+    emit('log', [
+      `3D Tiles: ${scaled.toLocaleString('en')} of ${pages.length.toLocaleString('en')} texture pages scaled down to ` +
+        `${maxSide.toLocaleString('en')} px`,
+      'info',
+      'Export',
+    ])
+  return out
+}
+
 export function makeTiles3dOps({ lazCodec = null } = {}) {
   // A point cloud from its octree (`lod`, `data`, `hierarchy`: a streamed cloud, a
   // resident one with an octree, or a COPC file read in place) or from its points (`cloud`, an octree built here).
-  // input { lod?, data?, hierarchy?, cloud?, sim, origin, transform, color }
+  // input { lod?, data?, hierarchy?, cloud?, sim, origin, transform, color, prefix? }
   // → { blob, tiles, contentTiles, points, levels }
   async function exportPointTiles([input], { emit }) {
-    const { sim = null, origin, transform = null, color = true, curvatureR = 0 } = input
+    const { sim = null, origin, transform = null, color = true, curvatureR = 0, prefix } = input
     const t0 = performance.now()
     let reader, lod
     if (input.lod) {
@@ -52,7 +89,7 @@ export function makeTiles3dOps({ lazCodec = null } = {}) {
     } else {
       ;({ reader, lod } = memoryLodReader(input.cloud))
     }
-    const out = zipBlob()
+    const out = zipBlob(prefix)
     let res
     try {
       res = await lodToTiles(reader, lod, {
@@ -84,7 +121,7 @@ export function makeTiles3dOps({ lazCodec = null } = {}) {
 
   // A mesh, split and decimated per level. input { mesh: { nVerts, count, pos, idx,
   // col?, uv? }, texture?: { data, pages, groups }, sim, origin, transform, color,
-  // tileTriangles } → { blob, tiles, levels, textured }
+  // tileTriangles, maxTexture? (the longest side of a texture page, px), prefix? } → { blob, tiles, levels, textured }
   async function exportMeshTiles([input], { emit }) {
     const { mesh, texture = null, sim = null, origin, transform = null, color = true, tileTriangles } = input
     const t0 = performance.now()
@@ -94,14 +131,18 @@ export function makeTiles3dOps({ lazCodec = null } = {}) {
     const tex =
       texture && mesh.uv
         ? {
-            pages: texture.pages.map((p) => ({
-              type: p.type,
-              bytes: texture.data.subarray(p.offset, p.offset + p.length),
-            })),
+            pages: await fitPages(
+              texture.pages.map((p) => ({
+                type: p.type,
+                bytes: texture.data.subarray(p.offset, p.offset + p.length),
+              })),
+              input.maxTexture,
+              emit,
+            ),
             groups: texture.groups,
           }
         : null
-    const out = zipBlob()
+    const out = zipBlob(input.prefix)
     const res = await meshToTiles(src, tex, {
       origin,
       color,

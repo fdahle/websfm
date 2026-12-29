@@ -111,6 +111,30 @@ export function zipStream() {
   }
 }
 
+// Several archives this module wrote (entries stored, records back to back, distinct
+// names) as one: their bodies end to end, and one central directory for all of them. Only
+// the directories are read, so archives of any size join at once. → a Blob.
+export async function joinZips(blobs) {
+  const enc = new TextEncoder()
+  const bodies = [],
+    central = []
+  let off = 0
+  for (const blob of blobs) {
+    const entries = await readZipIndex(blob)
+    let end = 0
+    for (const e of entries) {
+      if (e.method !== 0) throw new Error(`joinZips: "${e.name}" is compressed`)
+      const nameBytes = enc.encode(e.name)
+      end = Math.max(end, e.offset + zipLocalHeader(nameBytes, e).length + e.size)
+      central.push(zipCentralHeader(nameBytes, { crc: e.crc, size: e.size, offset: off + e.offset }))
+    }
+    bodies.push(blob.slice(0, end))
+    off += end
+  }
+  const cdSize = central.reduce((n, h) => n + h.length, 0)
+  return new Blob([...bodies, ...central, zipEndRecords(central.length, off, cdSize)], { type: 'application/zip' })
+}
+
 function byteParts(data, enc) {
   if (data instanceof Uint8Array) return [data]
   if (typeof data === 'string') return [enc.encode(data)]

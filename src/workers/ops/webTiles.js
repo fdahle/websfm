@@ -1,4 +1,5 @@
 import { msg } from '../../core/i18n/msg.js'
+import { hillshadeRgba } from '../../core/products/colormap.js'
 import proj4 from 'proj4'
 import { loadDatumGrids } from '../../core/datumGrids.js'
 import { nextTo } from '../../core/longitude.js'
@@ -10,7 +11,11 @@ import {
   tileColumn,
   tileSourceGrid,
   sampleTile,
+  sampleHeights,
   downsampleChildren,
+  downsampleHeights,
+  heightGridPlan,
+  packHeights,
   mbtilesMetadata,
   tmsRow,
 } from '../../core/products/webTiles.js'
@@ -33,13 +38,24 @@ export function makeWebTilesOps() {
   //   core/crs.js xTurn), bbox [w, s, e, n]
   //   (degrees), minZoom, maxZoom, tileFormat: 'png' | 'jpeg' | 'webp', quality,
   //   container: 'mbtiles' | 'xyz', name }
-  // → { blob, tiles, minZoom, maxZoom }
+  // For Export ▸ Web Page also:
+  //   prefix: a folder the zip's entries go under;
+  //   tileFormat 'auto': WebP, or PNG where the browser cannot write WebP (Safari);
+  //   renderZoom: the zoom the raster is read at, when maxZoom, the finest one written, is
+  //     coarser: those tiles are averages of what is under them, not single samples;
+  //   dem: { style, zMin, zMax, gsd, plane?, side }: `file` is a DEM's COG (NaN nodata), or
+  //     `plane` its heights in memory; coloured with colormap.js hillshadeRgba (`style`: its
+  //     options; `gsd`: the cell in the heights' unit), and its heights reduced to at most
+  //     `side` px come along as <prefix>heights.bin (packHeights).
+  // → { blob, tiles, minZoom, maxZoom, ext, heights? }
   async function exportWebTiles([input], { emit }) {
     const { turn = null } = input.from
-    const { file, geo, from, bbox, minZoom, maxZoom, tileFormat = 'png', quality = 0.85, container, name } = input
+    const { file, geo, from, bbox, minZoom, maxZoom, quality = 0.85, container, name, prefix = '', dem = null } = input
+    const renderZoom = Math.max(maxZoom, input.renderZoom ?? maxZoom)
+    const tileFormat = input.tileFormat === 'auto' ? await smallFormat() : (input.tileFormat ?? 'png')
     const t0 = performance.now()
-    const image = await openRaster(file)
-    const bands = image.getSamplesPerPixel()
+    const image = file ? await openRaster(file) : null
+    const bands = image?.getSamplesPerPixel()
     await loadDatumGrids(from.def) // a datum grid the definition keeps
     const toCrs = proj4('WGS84', from.def)
     // An orthophoto in degrees or Web Mercator over the 180° meridian counts x past it.
@@ -51,14 +67,16 @@ export function makeWebTilesOps() {
       return [(X - geo.originX) / geo.gsd - 0.5, (geo.originY - Y) / geo.gsd - 0.5]
     }
     const ranges = []
-    let total = 0
-    for (let z = minZoom; z <= maxZoom; z++) {
+    let total = 0,
+      toWrite = 0
+    for (let z = minZoom; z <= renderZoom; z++) {
       ranges[z] = tileRange(bbox, z)
       total += (ranges[z].x1 - ranges[z].x0 + 1) * (ranges[z].y1 - ranges[z].y0 + 1)
+      if (z === maxZoom) toWrite = total
     }
-    if (total > MAX_WEB_TILES)
+    if (toWrite > MAX_WEB_TILES)
       throw new Error(
-        `${total.toLocaleString('en')} tiles from zoom ${minZoom} to ${maxZoom} is more than ${MAX_WEB_TILES.toLocaleString('en')}: ` +
+        `${toWrite.toLocaleString('en')} tiles from zoom ${minZoom} to ${maxZoom} is more than ${MAX_WEB_TILES.toLocaleString('en')}: ` +
           'export fewer zooms (a lower finest zoom)',
       )
     const inRange = (z, x, y) => {
@@ -67,7 +85,11 @@ export function makeWebTilesOps() {
     }
 
     const sink =
-      container === 'mbtiles' ? await mbtilesSink(name, tileFormat, bbox, minZoom, maxZoom) : xyzSink(EXT[tileFormat])
+      container === 'mbtiles'
+        ? await mbtilesSink(name, tileFormat, bbox, minZoom, maxZoom)
+        : xyzSink(EXT[tileFormat], prefix)
+    const heights = dem ? heightGridPlan(bbox, { maxZoom: renderZoom, side: dem.side }) : null
+    if (heights) heights.data = new Float32Array(heights.width * heights.height).fill(NaN)
     const canvas = new OffscreenCanvas(TILE, TILE)
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     let written = 0,
@@ -91,7 +113,27 @@ export function makeWebTilesOps() {
       written++
     }
 
-    // A finest-zoom tile, resampled from the orthophoto.
+    // The DEM's heights in a window of cells.
+    const readHeights = async (x0, y0, x1, y1) => {
+      if (image) return image.readRasters({ window: [x0, y0, x1, y1], interleave: true })
+      const out = new Float32Array((x1 - x0) * (y1 - y0))
+      for (let r = y0; r < y1; r++)
+        out.set(dem.plane.subarray(r * geo.width + x0, r * geo.width + x1), (r - y0) * (x1 - x0))
+      return out
+    }
+    // A tile's part of the reduced height grid.
+    const keepHeights = (x, y, z) => {
+      for (let py = 0; py < TILE; py++) {
+        const r = y * TILE + py - heights.y0
+        if (r < 0 || r >= heights.height) continue
+        for (let px = 0; px < TILE; px++) {
+          const c = x * TILE + px - heights.x0
+          if (c >= 0 && c < heights.width) heights.data[r * heights.width + c] = z[py * TILE + px]
+        }
+      }
+    }
+
+    // A finest-zoom tile, resampled from the raster. → { rgba, z? } or null
     const render = async (z, x, y) => {
       const grid = tileSourceGrid(z, x, y, toSource)
       let c0 = Infinity,
@@ -105,23 +147,36 @@ export function makeWebTilesOps() {
         r0 = Math.min(r0, grid[i + 1])
         r1 = Math.max(r1, grid[i + 1])
       }
-      const x0 = Math.max(0, Math.floor(c0) - 1),
-        y0 = Math.max(0, Math.floor(r0) - 1)
-      const x1 = Math.min(geo.width, Math.ceil(c1) + 2),
-        y1 = Math.min(geo.height, Math.ceil(r1) + 2)
+      // One cell more for a DEM: its hillshade takes the slope from a cell's neighbours.
+      const pad = dem ? 2 : 1
+      const x0 = Math.max(0, Math.floor(c0) - pad),
+        y0 = Math.max(0, Math.floor(r0) - pad)
+      const x1 = Math.min(geo.width, Math.ceil(c1) + pad + 1),
+        y1 = Math.min(geo.height, Math.ceil(r1) + pad + 1)
       if (!(x1 > x0 && y1 > y0)) return null
-      let src = await readWindowBytes(image, x0, y0, x1, y1)
-      if (bands === 3) src = rgbToRgba(src)
-      const out = new Uint8ClampedArray(TILE * TILE * 4)
-      return sampleTile(grid, src, x1 - x0, y1 - y0, x0, y0, out) ? out : null
+      const w = x1 - x0,
+        h = y1 - y0
+      let src,
+        heightsAt = null
+      if (dem) {
+        const data = await readHeights(x0, y0, x1, y1)
+        src = hillshadeRgba({ width: w, height: h, data, gsd: dem.gsd, zMin: dem.zMin, zMax: dem.zMax }, dem.style)
+        heightsAt = new Float32Array(TILE * TILE)
+        sampleHeights(grid, data, w, h, x0, y0, heightsAt)
+      } else {
+        src = await readWindowBytes(image, x0, y0, x1, y1)
+        if (bands === 3) src = rgbToRgba(src)
+      }
+      const rgba = new Uint8ClampedArray(TILE * TILE * 4)
+      return sampleTile(grid, src, w, h, x0, y0, rgba) ? { rgba, z: heightsAt } : null
     }
 
     // Depth first: a tile's children, then the tile from them.
     const build = async (z, x, y) => {
       visited++
       if (visited % 64 === 0) emit('progress', [visited, total, msg('progress.label.webTiles')])
-      let rgba
-      if (z === maxZoom) rgba = await render(z, x, y)
+      let tile
+      if (z === renderZoom) tile = await render(z, x, y)
       else {
         const children = []
         for (const [dx, dy] of [
@@ -134,10 +189,15 @@ export function makeWebTilesOps() {
             cy = 2 * y + dy
           children.push(inRange(z + 1, cx, cy) ? await build(z + 1, cx, cy) : null)
         }
-        rgba = downsampleChildren(children)
+        const rgba = downsampleChildren(children.map((c) => c?.rgba ?? null))
+        tile = rgba && {
+          rgba,
+          z: z >= (heights?.zoom ?? Infinity) ? downsampleHeights(children.map((c) => c?.z)) : null,
+        }
       }
-      if (rgba) await put(z, x, y, rgba)
-      return rgba
+      if (tile && z <= maxZoom) await put(z, x, y, tile.rgba)
+      if (tile?.z && z === heights.zoom) keepHeights(x, y, tile.z)
+      return tile
     }
     const r = ranges[minZoom]
     // A run that throws (a read, a cancel) frees the SQLite statement and database it holds.
@@ -148,17 +208,39 @@ export function makeWebTilesOps() {
       throw err
     }
 
+    let packed = null
+    if (heights) {
+      const { data, min, step } = packHeights(heights.data)
+      sink.addFile('heights.bin', new Uint8Array(data.buffer))
+      packed = {
+        zoom: heights.zoom,
+        x0: heights.x0,
+        y0: heights.y0,
+        width: heights.width,
+        height: heights.height,
+        min,
+        step,
+      }
+    }
     const blob = await sink.finish()
     emit('log', [
-      `Web map tiles: ${written.toLocaleString('en')} ${EXT[tileFormat].toUpperCase()} tiles, zoom ${minZoom}–${maxZoom}, ` +
+      `${dem ? 'DEM' : 'Web'} map tiles: ${written.toLocaleString('en')} ${EXT[tileFormat].toUpperCase()} tiles, zoom ${minZoom}–${maxZoom}, ` +
         `${(blob.size / 1024 ** 2).toFixed(1)} MB in ${((performance.now() - t0) / 1000).toFixed(1)} s`,
       'info',
       'Export',
     ])
-    return { result: { blob, tiles: written, minZoom, maxZoom } }
+    return { result: { blob, tiles: written, minZoom, maxZoom, ext: EXT[tileFormat], heights: packed } }
   }
 
   return { exportWebTiles }
+}
+
+// WebP when this browser's canvas writes it, else PNG (Safari answers with a PNG).
+async function smallFormat() {
+  const canvas = new OffscreenCanvas(1, 1)
+  canvas.getContext('2d', { willReadFrequently: true })
+  const blob = await canvas.convertToBlob({ type: MIME.webp }).catch(() => null)
+  return blob?.type === MIME.webp ? 'webp' : 'png'
 }
 
 function rgbToRgba(rgb) {
@@ -174,7 +256,7 @@ function rgbToRgba(rgb) {
 }
 
 // {z}/{x}/{y}.ext in a zip, folded into a Blob a batch at a time.
-function xyzSink(ext) {
+function xyzSink(ext, prefix = '') {
   const zip = zipStream()
   const parts = []
   let blob = null,
@@ -190,7 +272,10 @@ function xyzSink(ext) {
   }
   return {
     async add(z, x, y, bytes) {
-      fold(zip.add(`${z}/${x}/${y}.${ext}`, bytes))
+      fold(zip.add(`${prefix}${z}/${x}/${y}.${ext}`, bytes))
+    },
+    addFile(name, bytes) {
+      fold(zip.add(prefix + name, bytes))
     },
     async finish() {
       fold(zip.finish())

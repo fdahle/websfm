@@ -5,6 +5,9 @@ Notable changes to WebSfM. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Results as a web page.** Export ▸ Web Page writes the orthophoto, the DEM, a mesh and a point cloud as a small website that you put on any web host and share as a link. Visitors see a map and a 3D view in any current browser, on a phone too, read positions and heights, and measure distances and areas, without an account or WebSfM. WebSfM uploads nothing: the export is one .zip to unpack on the host. The photos are never in it, and where they were taken, a street map from another site and the files for download are only added when you ask for them. The dialog shows how large the page gets and says when it is too large for common free hosts.
+
 ### Performance
 - **Faster SIFT matching on the GPU.** Match Features compares SIFT descriptors on the GPU in the compact form they are stored in, which takes clearly less time per pair of photos, with exactly the same matches. It also needs a quarter of the graphics memory for them. Learned descriptors, and SIFT from projects made before the compact form, are matched as before, as is everything in a browser without the instructions for it.
 

@@ -1,6 +1,7 @@
 import { ref, computed, watch } from 'vue'
 import { createRasterExports } from './exports/rasters.js'
 import { createSfmProjectExports } from './exports/sfmProject.js'
+import { createWebPageExport } from './exports/webPage.js'
 import { createMetashapeExport } from './exports/metashape.js'
 import { createCloudExports } from './exports/clouds.js'
 import { createTabularExports } from './exports/tabular.js'
@@ -52,8 +53,8 @@ import { APP_VERSION } from '../utils/appBuild.js'
 //   dem, ortho, georef, currentProjectName, currentCrs, summary
 // plus `effectiveFrameSpec` — THE unit resolver (useReconstructionStore). Export
 // must not decide independently what a coordinate means.
-// plus `progress` — usePipeline's progress handle, for the one export (undistorted
-// images) that is minutes of work rather than a serialization.
+// plus `progress` — usePipeline's progress handle, for the exports (undistorted images,
+// the web page) that are minutes of work rather than a serialization.
 export function useExports({
   poses,
   sensors,
@@ -99,6 +100,7 @@ export function useExports({
   }
   // Poses, calibration, fiducials, keypoints, matches (exports/tabular.js).
   const {
+    estimatedPoses,
     doExportPoses,
     doExportSensors,
     doExportCameraFiducials,
@@ -150,7 +152,7 @@ export function useExports({
     main: main.has(c.id),
   })
   function choicesFor(kind) {
-    if (kind === 'cloud' || kind === 'mesh' || kind === 'tiles3d') {
+    if (kind === 'cloud' || kind === 'mesh' || kind === 'tiles3d' || kind === 'webPage') {
       const main = mainIds()
       const fits = kind === 'cloud' ? isPointCloud : kind === 'mesh' ? isMesh : (c) => isMesh(c) || isPointCloud(c)
       // Meshes first for 3D Tiles (the usual deliverable), then dense before sparse.
@@ -532,6 +534,16 @@ export function useExports({
       else if (kind === 'matches') await doExportMatches(settings)
       else if (kind === 'vectors') await doExportVectors(settings, vectorSet)
       else if (kind === 'allmaps') await doExportAllmaps(settings)
+      else if (kind === 'webPage') {
+        const product = (id) => recon.rasterProducts.find((p) => p.id === id) ?? null
+        const model = (id) => clouds.value.find((c) => c.id === id) ?? null
+        await doExportWebPage(settings, {
+          ortho: product(settings.orthoId),
+          dem: product(settings.demId),
+          mesh: model(settings.meshId),
+          cloud: model(settings.cloudId),
+        })
+      }
       if ((kind === 'dem' || kind === 'ortho') && settings.stac) await writeStacItem(kind, settings, product)
     } catch (err) {
       const detail = String(err?.message ?? err)
@@ -541,22 +553,43 @@ export function useExports({
   }
 
   // Clouds, meshes, the model JSON and 3D Tiles (exports/clouds.js).
-  const { sparseCloud, doExportCloud, doExportMesh, doExportModel, doExportTiles3d, cloudExportBase } =
-    createCloudExports({
-      cloudFileBase,
-      clouds,
-      currentCrs,
-      effectiveFrameSpec,
-      exportSimilarity,
-      images,
-      log,
-      mainSparseCloud,
-      projectBase,
-      saveJson,
-      selectedCloud,
-      sensors,
-      summary,
-    })
+  const {
+    sparseCloud,
+    doExportCloud,
+    doExportMesh,
+    doExportModel,
+    doExportTiles3d,
+    cloudTiles,
+    meshTiles,
+    cloudExportBase,
+  } = createCloudExports({
+    cloudFileBase,
+    clouds,
+    currentCrs,
+    effectiveFrameSpec,
+    exportSimilarity,
+    images,
+    log,
+    mainSparseCloud,
+    projectBase,
+    saveJson,
+    selectedCloud,
+    sensors,
+    summary,
+  })
+
+  // The results as a page for any web host (exports/webPage.js).
+  const { doExportWebPage } = createWebPageExport({
+    cloudTiles,
+    crsInfo,
+    effectiveFrameSpec,
+    estimatedPoses,
+    exportSimilarity,
+    log,
+    meshTiles,
+    progress,
+    projectBase,
+  })
 
   // COLMAP / interchange projects and undistorted images (exports/sfmProject.js).
   const { doExportMetashape } = createMetashapeExport({

@@ -11,7 +11,12 @@ import {
   tilesBox,
   tileSourceGrid,
   sampleTile,
+  sampleHeights,
   downsampleChildren,
+  downsampleHeights,
+  heightGridPlan,
+  packHeights,
+  HEIGHT_NONE,
   mbtilesMetadata,
 } from './webTiles.js'
 
@@ -128,5 +133,57 @@ describe('mbtilesMetadata', () => {
       mbtilesMetadata({ name: 'site', format: 'jpg', bbox: [1, 2, 3, 4], minZoom: 14, maxZoom: 21 }),
     )
     expect(m).toMatchObject({ format: 'jpg', bounds: '1,2,3,4', minzoom: '14', maxzoom: '21', center: '2,3,17' })
+  })
+})
+
+describe('a DEM as map tiles', () => {
+  const identity = (dx = 0, dy = 0) => {
+    const g = new Float64Array(TILE * TILE * 2)
+    for (let y = 0; y < TILE; y++)
+      for (let x = 0; x < TILE; x++) {
+        g[2 * (y * TILE + x)] = x + dx
+        g[2 * (y * TILE + x) + 1] = y + dy
+      }
+    return g
+  }
+  it('samples a plane exactly, and leaves its holes out instead of blending them in', () => {
+    const w = 300,
+      h = 280
+    const src = Float32Array.from({ length: w * h }, (_, i) => 10 + 0.5 * (i % w) - 0.25 * Math.floor(i / w))
+    src[50 * w + 60] = NaN
+    const out = new Float32Array(TILE * TILE)
+    expect(sampleHeights(identity(0.25, 0.5), src, w, h, 0, 0, out)).toBe(true)
+    expect(out[20 * TILE + 30]).toBeCloseTo(10 + 0.5 * 30.25 - 0.25 * 20.5, 4)
+    // Beside the hole: from the three cells that have a height, all within 1 m of it.
+    expect(Math.abs(out[50 * TILE + 60] - (10 + 0.5 * 60 - 0.25 * 50))).toBeLessThan(1)
+    expect(sampleHeights(identity(5000, 0), src, w, h, 0, 0, out)).toBe(false)
+    expect(out.every(Number.isNaN)).toBe(true)
+  })
+  it('averages four heights into one, over those there are', () => {
+    const child = new Float32Array(TILE * TILE).fill(NaN)
+    child[0] = 2
+    child[1] = 4
+    child[TILE] = 6
+    const out = downsampleHeights([null, child, null, null])
+    expect(out[TILE / 2]).toBe(4)
+    expect(out.filter((z) => !Number.isNaN(z))).toHaveLength(1)
+    expect(downsampleHeights([null, null, null, null])).toBeNull()
+  })
+  it('plans the finest height grid within its side', () => {
+    const bbox = [8, 50, 8.01, 50.004]
+    const g = heightGridPlan(bbox, { maxZoom: 22, side: 1024 })
+    expect(Math.max(g.width, g.height)).toBeLessThanOrEqual(1024)
+    expect(Math.max(g.width, g.height)).toBeGreaterThan(512)
+    // A small DEM is not made finer than its own tiles.
+    expect(heightGridPlan(bbox, { maxZoom: 16, side: 1024 }).zoom).toBe(16)
+  })
+  it('packs heights to within half a step', () => {
+    const z = Float32Array.from([-12.5, 0, 87.25, NaN])
+    const { data, min, step } = packHeights(z)
+    expect(data[3]).toBe(HEIGHT_NONE)
+    for (let i = 0; i < 3; i++) expect(Math.abs(min + data[i] * step - z[i])).toBeLessThanOrEqual(step / 2 + 1e-5)
+    expect(step).toBeLessThan(0.002)
+    expect([...packHeights(new Float32Array([5, 5])).data]).toEqual([0, 0])
+    expect(packHeights(new Float32Array([NaN])).data[0]).toBe(HEIGHT_NONE)
   })
 })

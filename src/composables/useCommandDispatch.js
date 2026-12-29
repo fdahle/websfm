@@ -451,6 +451,9 @@ export function useCommandDispatch({ tabs, viewers, view, map, tools, exports, r
       case 'export-tiles3d':
         exportKind.value = 'tiles3d'
         break
+      case 'export-web-page':
+        exportKind.value = 'webPage'
+        break
       case 'export-allmaps':
         exportKind.value = 'allmaps'
         break

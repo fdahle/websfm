@@ -40,6 +40,7 @@ await Promise.all([
   requireFile('icons/maskable-512.png', 1_000),
   requireFile('manifest.webmanifest', 100),
   requireFile('sw.js', 1_000),
+  requireFile('share-viewer.json', 500_000),
   requireFile(`ort/${ortVersion}/ort-wasm-simd-threaded.mjs`, 1_000),
   requireFile(`ort/${ortVersion}/ort-wasm-simd-threaded.wasm`, 1_000_000),
 ])
@@ -76,6 +77,7 @@ try {
   for (const name of [
     'vue',
     'onnxruntime-web',
+    '3d-tiles-renderer', // only in the shared page's viewer (scripts/share-viewer/)
     'Rust standard library',
     'nalgebra',
     'EPSG Geodetic Parameter Dataset',

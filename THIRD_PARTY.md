@@ -14,6 +14,8 @@ notice text:
   service worker;
 - every Rust crate compiled into the WebAssembly modules, and the Rust standard library
   (`src/wasm/third-party.json`, written by `npm run build:wasm`);
+- the packages in the viewer that Export ▸ Web Page puts beside its data; each exported
+  page carries their texts itself, in `viewer/licenses.txt`;
 - the entries below that no tool can find, kept in
   [`src/core/help/licenses.js`](src/core/help/licenses.js).
 

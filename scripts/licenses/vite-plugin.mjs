@@ -73,9 +73,14 @@ function includedGroups(root) {
   }))
 }
 
-/** The notices from a set of package directories. */
-export function makeNotices({ root, version, packageDirs, packagesNote }) {
+/** The notices from a set of package directories; `packagesOnly`: of these alone (what the
+ *  shared page's viewer bundles, scripts/share-viewer/). */
+export function makeNotices({ root, version, packageDirs, packagesNote, packagesOnly = false }) {
   const own = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).name
+  if (packagesOnly)
+    return buildNotices([{ group: 'JavaScript packages', items: packageGroup(root, packageDirs, own) }], {
+      title: `WebSfM ${version}, the viewer of a shared page: third-party notices`,
+    })
   const [code, ...rest] = includedGroups(root)
   return buildNotices(
     [
@@ -92,7 +97,8 @@ export function makeNotices({ root, version, packageDirs, packagesNote }) {
   )
 }
 
-/** [plugin for the app, plugin factory for `worker.plugins`]. */
+/** [plugin for the app, plugin factory for `worker.plugins`, a function that adds the
+ *  package directories of a program bundled apart (scripts/share-viewer/)]. */
 export function thirdPartyNotices({ root, version }) {
   const dirs = new Set()
   const missing = new Set()
@@ -156,5 +162,5 @@ export function thirdPartyNotices({ root, version }) {
       })
     },
   }
-  return [app, collector]
+  return [app, collector, (more) => more.forEach((dir) => dirs.add(dir))]
 }

@@ -605,6 +605,16 @@ export const EXPORT_DEFAULTS = {
   iiifVersion: 2,
 }
 
+// Export ▸ Web Page (WebPageModal.vue, core/products/sharePage.js; src/guide/web-page.md).
+export const WEB_PAGE_DEFAULTS = {
+  zoomsLess: 0, // leave out this many of the finest zooms: 0 = the raster's own cell size
+  textureSide: 2048, // a mesh's texture pages scaled to this long side, px; 0 = as they are
+  downloads: false, // the orthophoto and DEM as GeoTIFF files beside the page
+  cameras: false, // where the photos were taken, on the map
+  background: false, // a street map from OpenStreetMap behind the products
+  madeWith: true, // "Made with WebSfM" in the page's footer
+}
+
 // Point-cloud / mesh import (ImportCloudModal.vue → useReconstructionStore.importCloud).
 // Coordinates import verbatim into the current frame — no CRS reprojection.
 export const IMPORT_CLOUD_DEFAULTS = {

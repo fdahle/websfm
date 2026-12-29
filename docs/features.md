@@ -163,6 +163,7 @@ product or an imported raster is open in front.
 | Export ▸ Geometry | Mesh | A mesh as PLY, glTF, OBJ or STL. | [Export Mesh](../src/guide/export-mesh.md) |
 | Export ▸ Products | DEM | A DEM as GeoTIFF, Cloud-Optimized GeoTIFF, ESRI ASCII grid or hillshade PNG. Aerial projects only. | [Build DEM](../src/guide/dem.md) |
 | Export ▸ Products | Ortho | An orthophoto as GeoTIFF, Cloud-Optimized GeoTIFF, PNG or JPEG, MBTiles or XYZ tiles. Aerial projects only. | [Build Orthophoto](../src/guide/orthophoto.md) |
+| Export ▸ Products | Web Page | The orthophoto, the DEM and a 3D model as a web page to share, with its own viewer. | [Share a web page](../src/guide/web-page.md) |
 | Export ▸ Products | Measurements | Saved measurements as CSV or GeoJSON. | [Build DEM](../src/guide/dem.md) |
 | Export ▸ Interoperability | SfM Project | The cameras, features and sparse model for COLMAP, OpenMVG, VisualSFM, Metashape or NeRF tools. | [Import an SfM project](../src/guide/import-sfm.md) |
 | Export ▸ Interoperability | Undistorted Images | The photos with the lens distortion removed, as JPEG or PNG. | [Export Undistorted Images](../src/guide/export-undistorted.md) |

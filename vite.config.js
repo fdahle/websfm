@@ -7,6 +7,7 @@ import { viteStaticCopy } from 'vite-plugin-static-copy'
 import { VitePWA } from 'vite-plugin-pwa'
 import { GIBS_CAPABILITIES, ORT_RUNTIME, TILE_CACHES, appPagePattern } from './src/core/offlineCache.js'
 import { MODELS, isRedistributable } from './src/core/models/registry.js'
+import { shareViewer } from './scripts/share-viewer/vite-plugin.mjs'
 import { NOTICES_JSON, thirdPartyNotices } from './scripts/licenses/vite-plugin.mjs'
 import packageJson from './package.json' with { type: 'json' }
 
@@ -115,7 +116,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const base = env.VITE_BASE_PATH || '/'
   // The third-party notices: the app's plugin, and a collector for each worker build.
-  const [notices, noticesCollector] = thirdPartyNotices({ root: process.cwd(), version: packageJson.version })
+  const root = process.cwd()
+  const [notices, noticesCollector, addPackages] = thirdPartyNotices({ root, version: packageJson.version })
 
   if (!base.startsWith('/') || !base.endsWith('/')) {
     throw new Error('VITE_BASE_PATH must start and end with "/" (for example, "/websfm/")')
@@ -129,6 +131,7 @@ export default defineConfig(({ mode }) => {
       dropUnusedOrtWasm(),
       writeVersionJson(),
       pinnedNoticeScript(base),
+      shareViewer({ root, version: packageJson.version, addPackages }),
       notices,
       // Serve ORT's wasm runtime at /ort/ (dev middleware + build copy). ORT
       // dynamically imports its wasm-loader .mjs at runtime and feature-detects
