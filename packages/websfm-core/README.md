@@ -245,7 +245,9 @@ in pixels and a lens. A lens you give with its distortion counts as calibrated, 
 solver keeps it with its focal length. Any other camera's focal length and lens it refines,
 except what is `fixed`. Without any of it, it starts from a common field of view, which
 often works and sometimes does not. Photos with the same `camera.id` share one lens;
-without ids, photos of the same size with the same camera data do.
+without ids, photos of the same size with the same camera data do; of the EXIF tags, only
+those of the camera and its lens count. An orthophoto and a texture also use the exposure in
+the tags, to match the photos' colours.
 
 A calibration from Metashape fits in, its `b1` and `b2` for a sensor with uneven or skewed
 pixels included. The principal point and `p1`, `p2` are written differently:
@@ -274,6 +276,7 @@ images[0].position = { ...frame.toLocal(gps), accuracy: 3 } // metres, 1 sigma
 const model = await reconstruct({
   images,
   pairs,
+  crs: frame, // what the coordinates are in
   gcps: [
     { name: 'P1', x: 12.31, y: 40.02, z: 1.5, accuracy: 0.02, marks: [{ image: 'a.jpg', x: 812.4, y: 1033.9 }] },
     { name: 'C1', x: 55.1, y: 9.7, z: 1.2, accuracy: 0.02, marks: [], check: true }, // measured, not used
@@ -288,6 +291,13 @@ positions do, unless they lie in one line. For coordinates of a map projection p
 its conversions, from [proj4](https://github.com/proj4js/proj4js) for instance:
 `{ epsg: 32632, toLonLat: (p) => proj4(utm, 'WGS84', p) }`. Its scale factor and the Earth's
 curvature are then taken into account.
+
+Air bends the rays of photos from high above the ground, which matters from about a
+kilometre up. With a `crs`, a projection or the `localFrame`, the heights are known and the
+solver takes the bend out; each photo it matters for has it in `camera.refraction`, and the
+depth maps and products use it. `undistortPhoto` and `colmapFiles(model, { undistorted: true })`
+take it out with the lens. The other files have no term for it, so for photos from high up
+export undistorted ones. `settings: { atmosphericRefraction: 'off' }` turns it off.
 
 ### Coordinates
 
@@ -317,9 +327,8 @@ export default {
 
 Reading photos: decode them yourself (`createImageBitmap` and a canvas, or `sharp` in Node)
 and pass the pixels. Of WebSfM's processing, these are only in the app: FlexGlue, the
-corrections for a rolling shutter and for the refraction of the air (which matters from
-about a kilometre up), réseau and panoramic film, reflectance, cross sections, 3D Tiles and
-COPC, and everything you edit by hand.
+correction for a rolling shutter, réseau and panoramic film, reflectance, cross sections, 3D
+Tiles and COPC, and everything you edit by hand.
 
 ## Development
 

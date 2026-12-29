@@ -239,6 +239,25 @@ describe('reconstruct', () => {
     expect(toColmap(m).cameras).toHaveLength(2)
   }, 60_000)
 
+  it('takes the photos of one camera together, whatever else their EXIF tags say', async () => {
+    const tags = (i) => ({
+      ...{ Make: 'Maker', Model: 'One', FocalLengthIn35mmFormat: 31.5 },
+      ...{ ExposureTime: 1 / (100 + 50 * i), ISO: 200, FNumber: 4, DateTimeOriginal: `2026:01:01 10:00:0${i}` },
+    })
+    const m = await reconstruct({
+      images: images().map((im, i) => ({ ...im, camera: { exif: tags(i) } })),
+      pairs,
+    })
+    expect(new Set(m.cameras.map((c) => JSON.stringify([c.K, c.lens]))).size).toBe(1)
+    expect(m.cameras[2].exposure).toEqual({ exposureTime: 1 / 200, iso: 200, fNumber: 4 })
+    // Two makes are two cameras, and a scanner's exposure is not the photo's.
+    const two = images().map((im, i) => ({ ...im, camera: { exif: { ...tags(i), Make: i % 2 ? 'A' : 'Microtek' } } }))
+    const n = await reconstruct({ images: two, pairs })
+    expect(new Set(n.cameras.map((c) => c.K.fx)).size).toBe(2)
+    const make = (c) => two.find((im) => im.id === c.id).camera.exif.Make
+    expect(n.cameras.map((c) => !!c.exposure)).toEqual(n.cameras.map((c) => make(c) === 'A'))
+  }, 60_000)
+
   it('solves photos through a fisheye lens', async () => {
     const lens = { k1: 0.04, k2: -0.01 }
     const drawn = drawRoom(5, { fisheye: true, ...lens })

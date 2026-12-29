@@ -14,13 +14,13 @@ import { precisionFromGcp } from '../../../src/core/gcpAccuracy.js'
 import { fromSfmPacked } from '../../../src/core/products/projection.js'
 import { triangulateGcp } from '../../../src/core/sfm/gcpTriangulation.js'
 import { gridPlace, opkAtFrameOrigin } from '../../../src/core/sfm/cameraEstimated.js'
-import { undistortPixel } from '../../../src/core/sfm/distortion.js'
+import { makeScanCentreToPinhole } from '../../../src/core/sfm/displayFrame.js'
 import { centreToMarkPx } from '../../../src/core/sfm/pixelConvention.js'
 import { geocentricToGeodetic } from '../../../src/core/ellipsoid.js'
 import { opkMatrix } from '../../../src/core/footprint.js'
 import { REFERENCE_ACCURACY_DEFAULTS } from '../../../src/core/defaults.user.js'
 import { WGS84_A, WGS84_F } from '../../../src/core/constants.js'
-import { intoFrame } from './filmFrame.js'
+import { solvedCamera } from './camera.js'
 
 const finite = (...v) => v.every(Number.isFinite)
 const triple = (v, what, fallback) => {
@@ -98,20 +98,35 @@ function metricFrame(points, crs) {
   return frame
 }
 
-/** The checked positions and GCPs of a run, with the metric frame they share. */
+// The Earth's mean radius (m), for coordinates of localFrame.
+const EARTH_RADIUS = (3 * WGS84_A - WGS84_A * WGS84_F) / 3
+
+/**
+ * The checked positions and GCPs of a run, with the metric frame they share. `crs` is a map
+ * projection, or what localFrame gave: Cartesian metres already, at a known place.
+ */
 export function readSurvey(images, gcps = [], crs = null) {
   const ids = new Set(images.map((im) => String(im.id)))
   const positions = images.map(checkedPosition).filter(Boolean)
   const control = gcps.map((g, i) => checkedGcp(g, i, ids))
+  if (crs?.toLocal) return { positions, gcps: control, local: null, crs: null, above: crs.origin.height }
   const local = metricFrame([...positions, ...control.filter((g) => !g.check)], crs)
-  return { positions, gcps: control, local, crs }
+  return { positions, gcps: control, local, crs, above: null }
 }
 
 const inFrame = (p, local) => (local ? gridToLocal([p.x, p.y, p.z], local) : [p.x, p.y, p.z])
 
 /** The survey as the solver takes it (core/sfm/surveyConstraints.js). */
-export function solverSurvey({ positions, gcps, local, crs }) {
+export function solverSurvey({ positions, gcps, local, crs, above }) {
   const h = local ? 1 / local.k : 1
+  // The bend of the rays in the air depends on the height above the sea, so it is corrected
+  // only where that is known (core/sfm/refraction.js). The solver's z is that height.
+  const lift = above ?? 0
+  const refractionFrame = local
+    ? { earthRadius: local.R, metresPerUnit: crs.metresPerUnit ?? 1 }
+    : above != null
+      ? { earthRadius: EARTH_RADIUS, metresPerUnit: 1 }
+      : null
   const unitsPerMetre = 1 / (crs?.metresPerUnit ?? 1)
   let turned = (p) => p
   if (local && positions.some((p) => p.hasAngles)) {
@@ -121,6 +136,7 @@ export function solverSurvey({ positions, gcps, local, crs }) {
     turned = (p) => (p.hasAngles ? opkAtFrameOrigin(p, place(p.x, p.y), origin) : p)
   }
   return {
+    refractionFrame,
     cameraPriors: positions.map((raw) => {
       const p = turned(raw)
       const [x, y, z] = inFrame(p, local)
@@ -129,7 +145,7 @@ export function solverSurvey({ positions, gcps, local, crs }) {
         uuid: p.id,
         x,
         y,
-        z,
+        z: z + lift,
         accuracyX: p.accuracy[0] * h,
         accuracyY: p.accuracy[1] * h,
         accuracyZ: p.accuracy[2],
@@ -157,7 +173,7 @@ export function solverSurvey({ positions, gcps, local, crs }) {
           name: g.name,
           x,
           y,
-          z,
+          z: z + lift,
           accuracyX: g.accuracy[0] * h,
           accuracyY: g.accuracy[1] * h,
           accuracyZ: g.accuracy[2],
@@ -178,14 +194,11 @@ export function solverSurvey({ positions, gcps, local, crs }) {
 const diagonal = (s) => s.map((v, i) => [0, 1, 2].map((j) => (i === j ? 1 / v ** 2 : 0)))
 const weightOf = (s) => 3 / s.reduce((sum, v) => sum + v * v, 0)
 
-// The cameras by id, and a mark moved to where a lens without distortion would show it.
+// The cameras by id, and a mark moved to where a lens without distortion would show it in a vacuum.
 function pinholeOf(model) {
   const cameras = new Map(model.cameras.map((c) => [String(c.id), c]))
   const straight = (m) => {
-    const camera = cameras.get(m.image)
-    const { K, lens } = camera
-    const at = intoFrame(camera)(m.x, m.y)
-    const p = lens ? undistortPixel(at.x, at.y, K, { ...lens, fisheye: lens.model === 'fisheye' }) : at
+    const p = makeScanCentreToPinhole(solvedCamera(cameras.get(m.image)))(m.x, m.y)
     return { imageId: m.image, px: p.x, py: p.y, accuracyX: m.accuracy, accuracyY: m.accuracy }
   }
   return { cameras, straight }

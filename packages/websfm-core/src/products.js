@@ -347,7 +347,6 @@ export async function textureMesh({ mesh, model, photos }, options = {}) {
     ...solvedCamera(c),
     url: source.urlOf(c),
     selfCal: null,
-    exposure: null,
     mask: source.maskOf(c),
   }))
   const ops = makeTextureOps({ rasterize: source.rasterize })

@@ -83,7 +83,10 @@ export interface CameraInput {
   film?: FilmCamera
   /** What the solver may not change in a camera it refines: true for all of it, or a list of terms. */
   fixed?: boolean | ('focal' | 'cx' | 'cy' | 'k1' | 'k2' | 'k3' | 'k4' | 'k5' | 'k6' | 'p1' | 'p2' | 'b1' | 'b2')[]
-  /** EXIF tags by their usual names; the focal length is read from them when `focal` is not given. */
+  /**
+   * EXIF tags by their usual names. The focal length is read from them when `focal` is not
+   * given, and the exposure, by which an orthophoto and a texture match the photos' colours.
+   */
   exif?: {
     FocalLength?: number
     FocalLengthIn35mmFormat?: number
@@ -92,6 +95,10 @@ export interface CameraInput {
     Make?: string
     Model?: string
     Orientation?: number | string
+    /** In seconds. */
+    ExposureTime?: number
+    ISO?: number
+    FNumber?: number
     [tag: string]: unknown
   }
 }
@@ -246,8 +253,12 @@ export interface ReconstructInput {
   pairs: PairInput[]
   /** Ground control points and checkpoints. Three GCPs or more hold the solve and place the model. */
   gcps?: Gcp[]
-  /** The map projection of the positions and GCPs. Without it, they are metres in one Cartesian frame. */
-  crs?: Crs | null
+  /**
+   * The map projection of the positions and GCPs, or the localFrame they are in. Without it,
+   * they are metres in some Cartesian frame, and the refraction of the air is not corrected:
+   * that needs the height above the sea.
+   */
+  crs?: Crs | LocalFrame | null
   /** 'aerial' when the photos look down on the ground from the air; it settles a start on flat ground. */
   scene?: 'aerial' | 'object' | null
 }
@@ -279,6 +290,24 @@ export interface Camera {
   lens: Lens | null
   /** Only for scanned film: K and the lens are those of its frame, not of the scan's pixels. */
   film?: FilmPlacement
+  /** What the air bends the rays by, for a photo high enough that it shows. */
+  refraction?: Refraction
+  /** From the EXIF tags given: what the products match the photos' colours by. */
+  exposure?: { exposureTime: number | null; iso: number | null; fNumber: number | null }
+}
+
+/**
+ * The refraction of the air between a photo and its ground: each ray shows a little farther
+ * from the vertical than the straight line to its point, by about k · tan(angle from the vertical).
+ */
+export interface Refraction {
+  /** The vertical at the camera, upwards, in the camera's axes. */
+  up: number[]
+  /** In radians. */
+  k: number
+  /** Heights above the sea, in metres. */
+  cameraM: number
+  groundM: number
 }
 
 export interface Points {
@@ -369,12 +398,14 @@ export interface LonLat {
   height?: number
 }
 
-/** Metres east, north and up at `origin`, for positions given as longitude and latitude. */
-export function localFrame(origin: LonLat): {
+export interface LocalFrame {
   origin: Required<LonLat>
   toLocal(p: LonLat): { x: number; y: number; z: number }
   toLonLat(p: { x: number; y: number; z: number }): Required<LonLat>
 }
+
+/** Metres east, north and up at `origin`, for positions given as longitude and latitude. */
+export function localFrame(origin: LonLat): LocalFrame
 
 /** Points of the model (x, y, z each) in the coordinates of its survey. */
 export function toWorld(georeference: Georeference, positions: ArrayLike<number>): Float64Array

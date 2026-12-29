@@ -7,7 +7,8 @@ import {
   serializeColmapModelParts,
   toColmapPx,
 } from '../../../src/core/io/colmapModel.js'
-import { undistortPixel } from '../../../src/core/sfm/distortion.js'
+import { makeScanCentreToPinhole } from '../../../src/core/sfm/displayFrame.js'
+import { solvedCamera } from './camera.js'
 import { frameSize, intoFrame } from './filmFrame.js'
 
 // The lens as { model, params } with COLMAP's parameter order.
@@ -46,16 +47,12 @@ export function toColmap(model, { undistorted = false } = {}) {
       points2D: [],
     }
   })
-  const bags = model.cameras.map((c) =>
-    undistorted && c.lens ? { ...c.lens, fisheye: c.lens.model === 'fisheye' } : null,
-  )
-  const toFrame = model.cameras.map(intoFrame)
+  const toFrame = model.cameras.map((c) => (undistorted ? makeScanCentreToPinhole(solvedCamera(c)) : intoFrame(c)))
   const points3D = Array.from({ length: points.count }, (_, i) => {
     const track = []
     for (let k = obs.start[i]; k < obs.start[i + 1]; k++) {
       const cam = obs.camera[k]
-      let { x, y } = toFrame[cam](obs.pixels[2 * k], obs.pixels[2 * k + 1])
-      if (bags[cam]) ({ x, y } = undistortPixel(x, y, model.cameras[cam].K, bags[cam]))
+      const { x, y } = toFrame[cam](obs.pixels[2 * k], obs.pixels[2 * k + 1])
       const { points2D } = images[cam]
       track.push([cam + 1, points2D.length])
       points2D.push([toColmapPx(x), toColmapPx(y), i + 1])

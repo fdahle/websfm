@@ -10,6 +10,8 @@ import {
 } from '../../../src/core/sfm/distortion.js'
 import { emptyFiducialCalibration } from '../../../src/core/sfm/fiducialModel.js'
 import { centreToMarkPx } from '../../../src/core/sfm/pixelConvention.js'
+import { filmScannerOf } from '../../../src/core/io/scanners.js'
+import { exposureOf } from '../../../src/core/products/colourGains.js'
 
 const MODELS = new Set(DISTORTION_MODELS.map((m) => m.id))
 const FIXABLE = ['focal', 'cx', 'cy', ...DISTORTION_COEFFS]
@@ -22,8 +24,10 @@ const number = (v, what) => {
   return v
 }
 
-// EXIF tags as an EXIF reader names them → the names the solver reads.
-function metaOf(exif = {}, width, height) {
+// EXIF tags as an EXIF reader names them → the names the solver reads. A film scan's may
+// describe the scanner, which says nothing about the photo (core/io/metadata.js).
+function metaOf(tags, width, height) {
+  const exif = tags && !filmScannerOf(tags.Make, tags.Model) ? tags : {}
   const unit = exif.FocalPlaneResolutionUnit
   return {
     width,
@@ -34,8 +38,27 @@ function metaOf(exif = {}, width, height) {
     focalPlaneResUnit: { inches: 2, inch: 2, cm: 3, centimeters: 3, mm: 4 }[unit] ?? unit ?? null,
     make: exif.Make ?? null,
     model: exif.Model ?? null,
-    orientation: exif.Orientation ?? null,
+    orientation: tags?.Orientation ?? null,
   }
+}
+
+/** What a photo's EXIF tags say of its exposure, which the products match colours by; null without. */
+export function exposureOfTags(exif) {
+  if (!exif || filmScannerOf(exif.Make, exif.Model)) return null
+  // Some readers give the ISO as a list, and each its own name.
+  const first = (v) => Number(Array.isArray(v) || ArrayBuffer.isView(v) ? v[0] : v) || null
+  const found = exposureOf({
+    exposureTime: first(exif.ExposureTime),
+    iso: first(exif.ISO ?? exif.ISOSpeedRatings ?? exif.PhotographicSensitivity),
+    fNumber: first(exif.FNumber),
+  })
+  return Object.values(found).some((v) => v > 0) ? found : null
+}
+
+/** A photo's camera data that two photos of one camera share: its EXIF tags but for the picture's own. */
+export function sharedCameraData({ exif, ...camera }) {
+  const { orientation: _, width: _w, height: _h, ...tags } = metaOf(exif)
+  return { ...camera, tags }
 }
 
 const TRANSFORMS = { conformal: 2, affine: 3, projective: 4 }
@@ -127,4 +150,6 @@ export const solvedCamera = (c) => ({
   // How a film scan lies on its film, by the two names the operations have for it.
   fid: c.film ?? null,
   fiducial: c.film ?? null,
+  refraction: c.refraction ?? null,
+  exposure: c.exposure ?? null,
 })

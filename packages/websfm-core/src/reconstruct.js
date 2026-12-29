@@ -1,18 +1,17 @@
 import { reconstruct as solve } from '../../../src/core/sfm/sfm.js'
 import { inNameOrder, wrapPackedMatches } from '../../../src/core/sfm/matchCodec.js'
-import { makeFrameModelResolver } from '../../../src/core/sfm/displayFrame.js'
-import { distortPixel, hasDistortion } from '../../../src/core/sfm/distortion.js'
+import { makeFrameModelResolver, makeSampleMap } from '../../../src/core/sfm/displayFrame.js'
+import { hasDistortion } from '../../../src/core/sfm/distortion.js'
 import { KP_STRIDE } from '../../../src/core/features/keypoints.js'
 import { SIFT_DESC_LEN } from '../../../src/core/features/siftFeatures.js'
-import { cameraInput, fiducialInput } from './camera.js'
-import { outOfFrame } from './filmFrame.js'
+import { cameraInput, exposureOfTags, fiducialInput, sharedCameraData, solvedCamera } from './camera.js'
 import { placeModel, readSurvey, solverSurvey } from './survey.js'
 
 // The photos that share one lens: the caller's camera.id, else the same size and camera.
 function groupKey(image) {
   if (image.camera?.id != null) return `id:${image.camera.id}`
   const size = image.camera?.film ? [] : [image.features.width, image.features.height]
-  return `like:${JSON.stringify([...size, image.camera ?? null])}`
+  return `like:${JSON.stringify([...size, sharedCameraData(image.camera ?? {})])}`
 }
 
 function solverImages(images) {
@@ -85,21 +84,25 @@ function lensOf(dist) {
   return { model, ...Object.fromEntries(LENS_TERMS.filter((k) => dist[k]).map((k) => [k, dist[k]])) }
 }
 
+const plainRefraction = ({ up, k, cameraM, groundM }) => ({ up: [...up], k, cameraM, groundM })
+
 // One solved model as plain data, its pixels those of the photos as they were given.
 function plainModel(result, images, features) {
   const byId = new Map(images.map((im) => [im.uuid, im]))
   const frameOf = makeFrameModelResolver({ summary: result.summary, sensors: images.map((im) => im.sensor) })
   const cameras = result.cameras.map((c) => {
     const im = byId.get(c.uuid)
-    const { dist, selfCal, fiducial, filmMissing } = frameOf(im)
+    const { dist, selfCal, fiducial, refraction, filmMissing } = frameOf(im)
     if (filmMissing)
       throw new Error(`The fiducial marks of the film scan "${c.uuid}" do not fit its camera: they may lie on one line`)
     // Runs before the solver took over the whole lens left a second correction; none does now.
     if (selfCal) throw new Error('The solver returned a lens in two parts')
     const R = c.R.map((row) => [...row]),
       t = [...c.t]
+    const { id, camera } = features.get(c.uuid)
+    const exposure = camera?.film ? null : exposureOfTags(camera?.exif)
     return {
-      id: features.get(c.uuid).id,
+      id,
       name: im.name,
       width: im.meta.width,
       height: im.meta.height,
@@ -109,7 +112,8 @@ function plainModel(result, images, features) {
       K: { fx: c.K.fx, fy: c.K.fy, cx: c.K.cx, cy: c.K.cy },
       lens: lensOf(dist),
       ...(fiducial ? { film: structuredClone({ transform: fiducial.transform, frame: fiducial.frame }) } : {}),
-      dist,
+      ...(refraction ? { refraction: plainRefraction(refraction) } : {}),
+      ...(exposure ? { exposure } : {}),
     }
   })
 
@@ -124,7 +128,7 @@ function plainModel(result, images, features) {
     pixels: new Float32Array(2 * total),
   }
   const errors = new Float32Array(p.length)
-  const toPhoto = cameras.map(outOfFrame)
+  const toPhoto = cameras.map((c) => makeSampleMap(solvedCamera(c)) ?? ((x, y) => ({ x, y })))
   for (let i = 0; i < p.length; i++) {
     let sum = 0
     const X = p.pos[3 * i],
@@ -140,13 +144,11 @@ function plainModel(result, images, features) {
       const z = R[2][0] * X + R[2][1] * Y + R[2][2] * Z + t[2]
       const u = (K.fx * (R[0][0] * X + R[0][1] * Y + R[0][2] * Z + t[0])) / z + K.cx
       const v = (K.fy * (R[1][0] * X + R[1][1] * Y + R[1][2] * Z + t[1])) / z + K.cy
-      const bent = cam.dist ? distortPixel(u, v, K, cam.dist) : { x: u, y: v }
-      const px = toPhoto[observations.camera[k]](bent.x, bent.y)
+      const px = toPhoto[observations.camera[k]](u, v)
       sum += Math.hypot(px.x - kps[o], px.y - kps[o + 1])
     }
     errors[i] = sum / Math.max(1, observations.start[i + 1] - observations.start[i])
   }
-  for (const c of cameras) delete c.dist
   return {
     cameras,
     points: {

@@ -45,14 +45,17 @@ export function meshToGlb(
 /** A Cloud-Optimized GeoTIFF. An orthophoto is one already: `orthophoto.geotiff`. */
 export function demToGeotiff(dem: Dem): Promise<Blob>
 
-/** The cameras as nerfstudio's transforms.json, in the model's coordinates, the photos as they are. */
+/**
+ * The cameras as nerfstudio's transforms.json, in the model's coordinates, the photos as they are.
+ * It has no term for the refraction of the air (Camera.refraction).
+ */
 export function transformsJson(model: Model): {
   camera_model: 'OPENCV' | 'OPENCV_FISHEYE'
   frames: ({ file_path: string; transform_matrix: number[][] } & Record<string, number | string | number[][]>)[]
 }
 
 /**
- * The photo without its lens, for programs that read none (colmapFiles with `undistorted`):
+ * The photo without its lens and the refraction of the air, for programs that read none (colmapFiles with `undistorted`):
  * same size, same K. A film scan comes back laid straight, as large as `camera.film.frame`;
  * colmapFiles and transformsJson describe those pictures, with `keepLens` where they write
  * the lens.
