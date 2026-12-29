@@ -14,7 +14,11 @@ export const test = base.extend({
   context: async ({ browserName, context, playwright, baseURL }, use) => {
     if (browserName !== 'webkit') return use(context)
     const profile = mkdtempSync(join(tmpdir(), 'websfm-webkit-'))
-    const persistent = await playwright.webkit.launchPersistentContext(profile, { baseURL })
+    // Playwright's WebKit on Linux can stop for good while it collects garbage beside a
+    // depth map: its collector and marking threads wait for each other, no code of ours on
+    // any stack. Without the concurrent collector it does not (docs/development.md).
+    const env = { ...process.env, JSC_useConcurrentGC: '0' }
+    const persistent = await playwright.webkit.launchPersistentContext(profile, { baseURL, env })
     try {
       await use(persistent)
     } finally {

@@ -550,13 +550,7 @@ test('an aerial block: the app and websfm-core place it the same by GCPs and by 
   expect(byPositions.offTruth).toBeLessThan(0.5)
 })
 
-test('the later stages: the app and websfm-core make the same products from one model', async ({
-  page,
-  browserName,
-}) => {
-  // About one run in five stops there inside the app's first depth map, with one thread or
-  // several, and never ends; the others give the same products too.
-  test.skip(browserName === 'webkit', "Playwright's WebKit on Linux sometimes hangs in a depth map")
+test('the later stages: the app and websfm-core make the same products from one model', async ({ page }) => {
   test.setTimeout(240_000)
   await setUp(page, { scene: 'ground', type: 'aerial', lensKnown: true, size: 0.5 })
   await page.evaluate(async ({ scale, at }) => {
