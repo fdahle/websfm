@@ -142,5 +142,6 @@ export async function build(dist = join(here, 'dist')) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const dist = await build()
-  console.log(`websfm-core built into ${relative(process.cwd(), dist) || dist}`)
+  // On stderr: `npm pack --json` prints its result on stdout, and npm 10 lets this through.
+  console.error(`websfm-core built into ${relative(process.cwd(), dist) || dist}`)
 }
