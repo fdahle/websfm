@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Conservative scheduling estimate, not a measurement of browser peak memory.
 // Allow room for the SIFT pyramid/scratch arrays and full-size image decoding.
 import { resolveDetectMaxDim } from './detectResolution.js'

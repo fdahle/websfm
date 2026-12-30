@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { ortVersion } from './ort-version.mjs'
 import { access, readFile, stat } from 'node:fs/promises'
 import { MODELS, isRedistributable } from '../src/core/models/registry.js'

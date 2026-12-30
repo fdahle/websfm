@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Der exportierte Qualitätsbericht (Evaluate ▸ Quality Report ▸ Export report), wenn er auf
 // Deutsch exportiert wird. Zahlen kommen in deutscher Schreibweise; Namen, Einstellungen
 // (`key=value`) und Symbole (ΔX, RMSE₁, σ) bleiben wie im Englischen.

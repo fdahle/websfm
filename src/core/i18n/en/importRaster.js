@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Import Reference Raster (components/modals/import/ImportRasterModal.vue): confirm
 // whether a reference raster is a DEM or an orthophoto, and declare its accuracy.
 export default {

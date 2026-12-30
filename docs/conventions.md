@@ -121,6 +121,12 @@ the tests; the rest goes stale unless the change that makes it untrue fixes it.
 
 ## Third-party code and data
 
+Every source file of WebSfM's own starts with a two-line notice (name, address, copyright,
+license), so a file copied into another project still says where it comes from. `npm run
+notices` adds it to new files; a unit test fails on one without. Code and data taken from
+others never get it: a file that is theirs goes on the `NOT_OURS` list in
+`scripts/licenses/file-notices.mjs`.
+
 Every build ships `THIRD_PARTY_NOTICES.txt` and About ▸ Licenses, made by
 `scripts/licenses/` ([THIRD_PARTY.md](../THIRD_PARTY.md) says what is in them):
 

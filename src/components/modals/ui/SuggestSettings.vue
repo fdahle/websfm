@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // The dialog header's Suggest… (beside Presets ▾), there only while the assistant is on:
 // asks the assistant which settings suit this project for this dialog, and shows its

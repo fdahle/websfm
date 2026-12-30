@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Segment-Anything-2 wrapper (F12) — click-to-segment "smart mask selection".
 // Pure worker-side module, same lazy/cached/serialized session pattern as
 // core/features/lightglue.js and learnedDetect.js (all three go through

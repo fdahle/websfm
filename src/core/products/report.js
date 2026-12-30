@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure quality-report HTML assembler (PLAN-eval-quality-hub WS6 / TODO F8). Takes a
 // plain report object — assembled by the store from the SAME snapshot + pure eval
 // fns the Quality Report hub renders, so the exported document and the hub can't

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // External reference rasters: the index, height planes, sources and COGs.
 import { trackPersistence, ignoreMissing } from '../persistence.js'
 import { getSubDir, readBin, removeFileIn, unreadableName, writeBin, writeFileIn, writeJson } from './base.js'

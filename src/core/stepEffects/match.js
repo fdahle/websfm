@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What the steps of Detect and Match Features do to this project
 // (MatchFeaturesModal.vue). The split-graph repair and Match only new pairs are here so
 // far; the other steps' lines are still computed in the dialog. Each line is a message

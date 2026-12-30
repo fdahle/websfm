@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { test, expect } from './fixtures.js'
 
 // Duplicate in the project list: a browser project is copied into browser storage, a

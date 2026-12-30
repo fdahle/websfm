@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { isGeographic, metresPerCrsUnit, transform } from './crs.js'
 import { covarianceFields, covarianceFromGcp, transformCovariance } from './gcpAccuracy.js'
 

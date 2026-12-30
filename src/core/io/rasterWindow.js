@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Validate an explicit bounded read before a decoder allocates output planes.
 export function rasterWindow(meta, rect = {}, maxDim = 2048, bands = [0]) {
   if (!Number.isInteger(maxDim) || maxDim < 1 || maxDim > 4096)

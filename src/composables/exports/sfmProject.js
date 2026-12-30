@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { msg } from '../../core/i18n/msg.js'
 import { orientationNumber } from '../../core/io/exifOrientation.js'
 import { toRaw } from 'vue'

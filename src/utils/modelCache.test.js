@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { it, expect, vi, afterEach } from 'vitest'
 import { MIN_MODEL_BYTES } from '../core/models/modelCache.js'
 import { readCachedModel, isModelCached, loadModelBytes } from './modelCache.js'

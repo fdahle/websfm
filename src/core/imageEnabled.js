@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A disabled photo (image list ▸ Disable, or Tools ▸ Reduce overlap) keeps its features,
 // matches, pose and any saved depth map, but every run started afterwards leaves it out:
 // Sparse Reconstruction, depth maps, the dense cloud, the orthophoto and mesh texture.

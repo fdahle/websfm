@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // About ▸ Version: which WebSfM this is (the newest, or a pinned copy of a release at
 // /v/<version>/, docs/deployment.md ▸ Pinned versions), a link to keep using this

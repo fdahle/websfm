@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { test, expect } from './fixtures.js'
 
 // COPC read in place (core/lod/copc.js): a COPC file is a level-of-detail octree

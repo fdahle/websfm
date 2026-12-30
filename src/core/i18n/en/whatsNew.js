@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Other ▸ What's New (components/modals/app/WhatsNewModal.vue). The entries themselves
 // are CHANGELOG.md's, in English.
 export default {

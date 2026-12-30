@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Model ▸ Gradual Selection (components/modals/model/GradualSelectionModal.vue) and its step
 // effects (core/stepEffects/gradualSelection.js).
 export default {

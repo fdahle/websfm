@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { detectSift } from '../../core/features/sift.js'
 import { matchDescriptors } from '../../core/features/bruteforce.js'
 import { estimateHomographyRansac, applyHomography } from '../../core/features/guidedTiles.js'

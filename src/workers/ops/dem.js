@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // DEM ops: build a DEM (whole or in blocks) from a cloud, a mesh or a plane, and its
 // preview. Product helpers shared with the ortho and the DEM tools are in products.js.
 

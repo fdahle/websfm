@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { cloudToLaz, parseLaz, decompressLazRecords, LASZIP_VLR_RECORD_ID } from './laz.js'
 import { cloudToLasParts, parseLas, readLasHeader } from './las.js'

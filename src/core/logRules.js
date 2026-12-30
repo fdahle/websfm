@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What a console line may be: its source, level and channel. The one table the console
 // (DevConsole: badge colours, the source filter, its order) and the logging rules test
 // (logRules.test.js) read. The rules themselves are in docs/conventions.md ▸ The console.

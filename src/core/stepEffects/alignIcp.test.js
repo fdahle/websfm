@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { alignIcpEffects as effects, alignIcpShorts as shorts } from './alignIcp.js'
 import { ICP_DEFAULTS } from '../defaults.user.js'

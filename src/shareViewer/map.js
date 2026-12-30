@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The shared page's map: the coloured DEM over the orthophoto, position and height under the
 // cursor, and distances and areas on the ellipsoid.
 import OlMap from 'ol/Map.js'

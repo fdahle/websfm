@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { msg } from '../core/i18n/msg.js'
 
 // What a drag of files over the window will import, as the drop overlay says it

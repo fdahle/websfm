@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Local metric frame for georeferencing in a projected CRS. Pure, no proj4 —
 // the caller supplies a grid→geographic callback once, when the frame is built;
 // every later mapping is closed-form, so frames, workers and exporters need no

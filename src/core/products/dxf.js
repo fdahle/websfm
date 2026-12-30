@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Minimal ASCII DXF writer — pure, no Vue/Pinia/OPFS/DOM. Emits AutoCAD R12
 // (AC1009), the dialect every CAD/GIS reader still accepts: HEADER (version +
 // extents), TABLES (LTYPE CONTINUOUS + LAYER), ENTITIES (POLYLINE/VERTEX/SEQEND

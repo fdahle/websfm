@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Which base layer a map frame gets, from the user's preference and the frame.
 // Pure — components/viewers/map/mapBasemaps.js builds the OpenLayers layer for
 // the returned kind; the catalogue itself is core/basemaps.js.

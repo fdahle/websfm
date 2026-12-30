@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Smooth Mesh: Taubin λ|μ smoothing (core/products/meshEdit.js). Pure.
 
 import { medianEdgeLength } from './meshWeld.js'

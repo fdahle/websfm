@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Editing a streamed cloud (dev/planning/plan-lod.md ▸ L5): its points go through the
 // edit and on into a new octree, never all in memory. Pure helpers; the worker
 // (workers/ops/lod.js) runs them.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Where a matching run's passes sit on the progress bar.
 //
 // The pair pass is followed by passes whose size is known only when they start: the

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Sentinel-2 L2A scenes as a Find GCPs reference: the Earth Search catalogue (STAC,
 // keyless, CORS) lists the scenes over the search area, and their bands are
 // Cloud-Optimised GeoTIFFs on AWS Open Data, read a window at a time over HTTP ranges

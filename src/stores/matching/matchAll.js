@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A whole matching run: pair selection (exhaustive, sequential, by position or
 // footprint), the subset gate, the worker pool and the WebGPU router, progress and
 // one save at the end. Split out of useMatchesStore; `deps` are the store's state

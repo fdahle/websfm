@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Nearest-neighbour queries over a flat point cloud — the ONE index behind normal
 // estimation, cloud-to-cloud distance and ICP. Pure, no Vue/Pinia/OPFS/DOM.
 //

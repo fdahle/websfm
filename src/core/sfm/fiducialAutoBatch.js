@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The batch half of generic fiducial detection (marks found automatically): what runs
 // once every scan of a flight has its first-pass marks (fiducialAuto.js). Pure
 // orchestration: the two image reads the flight stage needs (patches at donor marks, an

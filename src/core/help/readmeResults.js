@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The README's results table, made from the tables of docs/BENCHMARKS.md so the two
 // cannot disagree: every number below is read out of a BENCHMARKS table cell (or
 // computed from cells), never typed here. `npm run docs:readme` writes it between the

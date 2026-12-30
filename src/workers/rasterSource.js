@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 /* global FileReaderSync */
 // Compute-image sources for the workers: a plain image URL (decoded whole, as
 // always) or a tiled pyramid (core/io/rasterPyramid.js) for an image past the canvas

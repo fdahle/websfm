@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A monotonically increasing revision counter for "latest wins" async work.
 //
 // Every mutation of a piece of state bumps the revision; async work captures the

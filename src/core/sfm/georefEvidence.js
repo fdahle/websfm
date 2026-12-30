@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The evidence a georeference was fitted on, as one string: the georeference is kept
 // while the model, the photos, the GCPs and the camera positions are what they were
 // (stores/reconstruction/georeferencing.js), and saved with that string.

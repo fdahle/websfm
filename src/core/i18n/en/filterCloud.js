@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Filter Cloud (components/modals/cloud/FilterCloudModal.vue) and its step effects
 // (core/stepEffects/filterCloud.js).
 export default {

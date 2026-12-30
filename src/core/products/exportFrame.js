@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The similarity an export applies to model-frame coordinates, from THE resolver's
 // answer (stores/reconstruction/frames.js effectiveFrameSpec). Pure, so the cloud,
 // mesh and measurement exports all place coordinates by the same rule:

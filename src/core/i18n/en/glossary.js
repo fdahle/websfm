@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The Glossary window (components/glossary/GlossaryModal.vue). The entries themselves
 // are the help's markdown (src/glossary/).
 export default {

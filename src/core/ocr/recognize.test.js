@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { ctcDecode, cropQuad, readingOrders, recInput, recognizeText, REC_HEIGHT, REC_MIN_WIDTH } from './recognize.js'
 import { EN_DICT } from './dictEn.js'

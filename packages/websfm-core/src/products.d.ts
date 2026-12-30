@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Types of websfm-core/products.
 import type { Georeference, Model } from './index.js'
 import type { DepthMap, LogEntry, Photos, PointCloud, Region, RunOptions } from './dense.js'

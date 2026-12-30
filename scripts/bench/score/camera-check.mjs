@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Camera centres of a bench run against reference cameras in COLMAP's images.txt
 // (ETH3D's dslr_calibration_undistorted, COLMAP's own South Building model, …).
 //

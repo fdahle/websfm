@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { createGridGraph, gridNode, gridMaxflow, inSinkSet, resetGridGraph } from './gridMaxflow.js'
 import { seamGrid, createSeamSurvey, addSeamCandidate, solveSeams, NO_LABEL } from './seamCut.js'

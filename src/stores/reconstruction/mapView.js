@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The 2D map's view state kept in reconstruction.json: each product's layer
 // (visible, opacity), the layer stack, the unticked layers and the Photos layer; and,
 // beside the Photos layer, where the photos are served from (Export ▸ Allmaps).

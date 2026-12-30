@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Camera groups that may hold photos of more than one camera (Sidebar ▸ Sensors ▸
 // Split camera group…). A group shares one focal length, principal point, lens
 // distortion and, for film, one fiducial layout; photos of another camera in it bend

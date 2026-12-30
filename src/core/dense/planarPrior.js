@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Planar priors for PatchMatch (ACMP: Xu & Tao, AAAI 2020). After the photometric sweeps,
 // the credible pixels of a depth map — the cheapest of each grid cell, if its cost is
 // below `maxCost` — are triangulated in the image (Delaunay), and every triangle's three

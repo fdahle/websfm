@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Basemap reachability from an OpenLayers tile source's load events. Pure: the
 // source only needs `on(type, listener)`, so this runs under the node test suite.
 

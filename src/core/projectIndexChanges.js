@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What another tab changed in the project list: the difference between the index this
 // tab last read and the one in storage now (stores/useProjectsStore.js syncIndex). The
 // project list then shows it, and a notice says what happened to a project.

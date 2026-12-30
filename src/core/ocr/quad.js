@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Rotated-rectangle geometry for text boxes: the convex hull of a pixel set, its
 // minimum-area rectangle (rotating calipers, as OpenCV's minAreaRect), the corner order
 // PaddleOCR uses, and growing a rectangle outward. Pure; points are [x, y] pairs.

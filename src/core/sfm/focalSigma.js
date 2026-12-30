@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What a solved focal's standard deviation means for the model (bundle.rs ▸ lens σ).
 // With the cameras where they are, a focal off by a share ε puts every height off by
 // about ε of the distance from the cameras to the ground: on a nadir block the focal and

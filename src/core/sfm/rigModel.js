@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A run's multispectral rigs (Sparse Model ▸ Camera rig; plan-after-0.7 ▸ MSP-1). The
 // photos of one capture share one pose in bundle adjustment, each band seen from its
 // lens offset to the reference band (bundle.rs bundle_adjust_rig). The offsets start

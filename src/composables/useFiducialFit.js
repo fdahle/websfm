@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { computed } from 'vue'
 import { fitFiducialAffine, mmToScan } from '../core/sfm/fiducials.js'
 import { fitFiducialTransform, applyFiducialTransform } from '../core/sfm/fiducialCalibration.js'

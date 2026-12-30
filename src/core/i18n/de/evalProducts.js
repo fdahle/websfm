@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Qualitätsbericht ▸ Produkte (components/modals/eval/EvalProductsSection.vue).
 export default {
   title: 'DEM gegen Referenz-DEM',

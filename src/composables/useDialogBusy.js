@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { computed, shallowRef } from 'vue'
 
 // Runs a dialog carries out itself, outside the progress window (Read text, Split

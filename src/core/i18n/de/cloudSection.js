@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Deutsch: Profilschnitt (en/cloudSection.js ist die Referenz).
 export default {
   title: 'Profilschnitt',

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { beforeEach, expect, it, vi } from 'vitest'
 import { createProducts } from './products.js'
 import { demPreview } from '../../workers/computeClient.js'

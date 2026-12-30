@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 # Glossary figures (src/glossary/assets/*.svg), drawn from computed geometry in the style
 # of epipolar-geometry.svg (dark ground, its palette): distortion from the Brown radial
 # model, uncertainty ellipses from the rays' information matrices, RANSAC by scoring every

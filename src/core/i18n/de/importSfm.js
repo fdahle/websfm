@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 export default {
   title: 'SfM-Projekt importieren',
   format: { colmap: 'COLMAP', metashape: 'Metashape', other: 'Andere SfM' },

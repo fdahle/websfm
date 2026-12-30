@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Deutsch: GCPs finden ▸ Sentinel-2… (en/sentinel2.js ist die Referenz).
 export default {
   title: 'Sentinel-2-Referenz',

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What Optimize Cameras does (OptimizeCamerasModal.vue): a bundle adjustment of the
 // finished model with the chosen intrinsics free (core/sfm/gradualSelection.js
 // `optimizeCameras`). The line is a message (core/i18n): optimizeCameras.effect.*.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { rootCube, nodeCube, buildOctree, buildSubtree, subsample, keyString, GRID } from './octree.js'
 import { encodeNode, decodeNode, nodeBytes, typeName } from './nodeCodec.js'

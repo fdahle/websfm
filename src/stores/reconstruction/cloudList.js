@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The reconstruction store's cloud list: the selected and main clouds, the
 // sources each build offers (demSource, meshSource, orthoSurfaces …: a dialog
 // renders them and its run consumes them, so the two cannot disagree), and the

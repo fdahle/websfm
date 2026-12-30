@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Framing the 3D view (Viewer3D.vue): how big the camera glyphs are, and robust
 // bounds of a cloud for the view presets and the grid.
 import * as THREE from 'three'

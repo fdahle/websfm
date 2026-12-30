@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The internal tuning values (Debug ▸ Flags, core/tuning.js) as the assistant reads them:
 // each value with the help Debug ▸ Flags shows, the value in force and its default, so it
 // can tell when a value someone changed explains a result. Pure: the entries, the parsed

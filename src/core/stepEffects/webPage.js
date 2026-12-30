@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Export ▸ Web Page does (WebPageModal.vue): what the page shows, how large
 // it gets, what it tells its visitors. Messages from core/i18n/<lang>/webPage.js.
 import { scoped } from '../i18n/msg.js'

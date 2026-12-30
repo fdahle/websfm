@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Marker styles of the 2D map. The Style objects are shared module constants
 // (OL styles are immutable in use); the style functions pick one per feature from
 // the state ViewerMap passes in (selection, alignment), so they hold no state.

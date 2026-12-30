@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The vector sets of stores/useFootprintsStore.js as the 2D map and the sidebar use
 // them. A computed polygon set is the image footprints: camera geometry, drawn as an
 // overlay above everything (View ▸ Map ▸ Footprints), with no sidebar row. Every

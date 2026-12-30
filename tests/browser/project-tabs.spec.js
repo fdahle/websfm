@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { test, expect } from './fixtures.js'
 
 // Two tabs of WebSfM: the second tab's project list marks the project the first has

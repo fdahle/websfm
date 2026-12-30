@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // The footer's "About 4 min, as the last run" (core/runTimes.js): how long this step
 // took last in this project, scaled to the photos there are now. While its dialog is

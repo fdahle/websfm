@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { fuseDepthMaps, fuseDepthMapsStreamed, consensusDepth } from './fusion.js'
 import { MASKED_DEPTH, MEAN_REACH } from './denseGeometry.js'

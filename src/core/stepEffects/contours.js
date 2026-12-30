@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Contour Lines does (ContoursModal.vue): pick the levels, trace
 // and shape the lines, then place or download them (core/products/contours.js).
 // Messages from core/i18n/<lang>/contours.js.

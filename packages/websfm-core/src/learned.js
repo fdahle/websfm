@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The package's entry websfm-core/learned: the learned detectors (ALIKED, DISK, SuperPoint)
 // and LightGlue. ONNX Runtime and the weights are the caller's: the package ships neither.
 import { LIGHTGLUE_DEFAULTS, runDetector } from './learnedRun.js'

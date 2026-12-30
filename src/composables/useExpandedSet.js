@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { ref } from 'vue'
 
 // Which rows of a list show their detail card. Ids only, so the state survives

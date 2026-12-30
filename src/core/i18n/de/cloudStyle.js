@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Symbolik… einer Punktwolke oder eines Mesh.
 export default {
   title: 'Symbolik der Punktwolke',

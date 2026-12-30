@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Internal tuning knobs — the developer control panel. These are NOT exposed in any
 // modal; the user never sees them. Collected here so they can be swept during
 // development without hunting through the pipeline code (the rationale comments moved

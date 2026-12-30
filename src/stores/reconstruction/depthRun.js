@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Dense Stage A — Build Depth Maps (reconstruction/dense.js): the depth run over the
 // worker pool, its frames and cameras, and the filter over saved maps.
 //

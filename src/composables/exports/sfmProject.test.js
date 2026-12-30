@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Export ▸ Undistorted Images: the .zip's cameras, tie points and photos agree.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'

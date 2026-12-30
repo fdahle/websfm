@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Reconstruct ▸ Field Check (FieldCheckModal.vue): a quick alignment on site, before
 // leaving, to see that the photos align and cover the area: Image Quality, then
 // detection, matching and the sparse model at their Low presets, then the Coverage

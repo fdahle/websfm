@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Georeferencing — fit a 7-parameter similarity (scale + rotation + translation)
 // from the arbitrary SfM world frame to a real-world CRS, so DEM/ortho products
 // can be emitted in projected coordinates with true scale. Pure, no

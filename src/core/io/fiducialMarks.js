@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Camera fiducial-mark file parsing (F4): a film camera's calibration
 // certificate as a delimited table, one row per mark with its calibrated
 // position in millimetres. Distinct from fiducialObs.js, whose rows are scan

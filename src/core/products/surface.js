@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Surface grids for orthorectification — pure, no Vue/Pinia/OPFS/DOM.
 //
 // An orthophoto needs a HEIGHT PER GROUND CELL, not a DEM specifically:

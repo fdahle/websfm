@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // A named group of fields (WS5, redesign): a small caps heading over a set of related
 // SettingsFields, so the modal reads as purpose-grouped sections ("Registration",

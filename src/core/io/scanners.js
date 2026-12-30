@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Film scanners that write their own make and model into a scan's tags. A scan of an
 // aerial photograph carries the tags of the device that digitised the film (the TMA
 // scans: XMP tiff:Make "Better Light", tiff:Model "Model Super10K", a scanning back),

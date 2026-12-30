@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // three.js resources of the 3D view (Viewer3D.vue): the shader patch every cloud
 // material shares, and freeing GPU memory without re-uploading what stays.
 

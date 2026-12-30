@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The page a shared result opens in (Export ▸ Web Page): a header, the map and the 3D view,
 // each loaded when it is first shown. A small program of its own, bundled apart from the app
 // (scripts/share-viewer/vite-plugin.mjs): the export puts it in the folder beside the data,

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The implicit solve (S never stored): the Jacobian cache and the product S·x through the
 // points, for PCG in the LM steps and for the lens σ after them.
 

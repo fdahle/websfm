@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { OPERATIONS, getOperation, validateInput, consoleLine, isDestructive, editArgNames } from './operations.js'
 import { RUN_BLOCKS, parseRunArgs, runStageHelp, stageName } from './help/consoleRun.js'

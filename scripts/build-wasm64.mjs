@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The Memory64 build of crates/mesh → src/wasm/mesh-64 (crates/README.md ▸ Memory64). Part
 // of `npm run build:wasm`. The 32-bit build's heap stops at 4 GiB; this one's at 16 GiB, for
 // a Poisson solve that does not fit (workers/ops/mesh.js picks it). It needs nightly Rust

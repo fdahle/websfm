@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Write docs/features.md from the ribbon tables and the guide articles
 // (src/core/help/features.js says what goes in it).
 //

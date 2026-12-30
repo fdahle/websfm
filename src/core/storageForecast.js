@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What a run will write to project storage, roughly, and whether the space the browser
 // reports free holds it (composables/useStorageForecast.js asks before the run). The
 // forecasts lean high: a run that fits by a little is let through without a question,

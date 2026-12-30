@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Points out of an octree into memory (dev/planning/plan-lod.md ▸ L5): what a tool
 // that needs resident points reads from a streamed cloud. Pure over a reader
 // (core/lod/reader.js).

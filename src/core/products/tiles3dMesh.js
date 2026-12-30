@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A mesh as a hierarchical 3D Tiles tileset: split in space, decimated per level.
 // Pure; the caller places the result (core/products/tiles3d.js) and writes the files.
 //

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { ref, shallowRef, watch } from 'vue'
 import { depthColor } from '../core/products/colormap.js'
 import { createRevision } from '../utils/revision.js'

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { attributeBuffers } from '../../core/io/cloudAttributes.js'
 import { pageBytes } from '../../core/bigArray.js'
 import {

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Domain boundary between anonymous image-space detections and metric camera
 // calibration. Pure so restore/import/reconstruction share one interpretation.
 //

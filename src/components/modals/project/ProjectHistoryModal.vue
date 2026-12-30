@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // Project settings ▸ Automatic backups: the versions of the project's small documents (GCPs,
 // scale bars, sensors …) kept as they were saved, a tab for each kind that has some, with

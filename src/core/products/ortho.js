@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Orthophoto by true image reprojection — pure, no Vue/Pinia/OPFS/DOM.
 //
 // Given a DEM (a height per ground cell) we know each cell's full 3D position, so

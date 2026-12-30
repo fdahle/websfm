@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import * as opfs from './opfs.js'
 import { shouldArchivePath } from '../core/io/projectArchive.js'

@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // The toolbox of Tools ▸ Measure ▸ Measure in 3D, over the 3D view (Viewer3D.vue).
 // `m` is the measuring state and its actions (useMeasure3d.js), as one reactive object;

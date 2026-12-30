@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Dense geometry primitives shared by Stage A, the cross-view filter and fusion: the
 // relative pose, the in-front projector alias and its exact inverse (unprojectPixel),
 // and the frustum-slice cull (sliceCorners / sliceMisses / CULL_MARGIN). Every caller

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure COLMAP SQLite row/blob adapters, and the database writer. SQLite itself lives in
 // a dedicated worker (passed in to the writer); this module owns the on-disk
 // conventions so they remain unit-testable.

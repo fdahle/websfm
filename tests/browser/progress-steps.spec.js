@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { test, expect } from './fixtures.js'
 
 // The progress dialog's step list (core/runSteps.js): a run of several steps lists them

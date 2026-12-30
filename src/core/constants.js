@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Fixed facts the code shares: properties of the Earth models and of the statistics it
 // uses. Not settings and never tuned (those are in defaults.user.js and tuning.js); each
 // is defined here once so two copies cannot drift apart. Format constants (a LAS header

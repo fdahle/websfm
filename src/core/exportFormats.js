@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What Export writes, per kind: the formats in the order the dialog offers them, and what
 // the dialog hands its exporter when nothing in it is changed (for a script, which has no
 // dialog). Their words are in core/i18n/en/export.js ▸ format.<kind>.<id>.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Report a problem (Other ▸ App, the bug button): the report's text and the open issues
 // to check first. Pure. Nothing here sends anything: the dialog loads the list of open
 // issues (titles only, nothing of the user's goes with the request), ranks them here by

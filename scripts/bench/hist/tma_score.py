@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """Score a TMA glacier DEM the way the hist_sfm2 paper does, beside the paper's own.
 
     python tma_score.py --glacier "Rachel Glacier" --dem websfm.dem.tif [--support websfm.support.tif]

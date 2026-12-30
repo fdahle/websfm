@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Datum grid files (core/crs.js ▸ Datum grids): a grid the user picks for the grid name a
 // CRS definition gives, read into proj4, stored in app storage for every later session
 // and project, and removed again from Settings ▸ Storage.

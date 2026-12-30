@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The pixel convention every K in WebSfM uses: pixel centres are whole numbers (the
 // first pixel's centre is 0, 0), as the calibration imports convert to (Metashape and
 // COLMAP count from the first pixel's corner and subtract ½).

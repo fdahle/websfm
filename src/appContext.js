@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { inject, provide } from 'vue'
 
 // What App.vue composes (the feature composables' state and handlers) for the

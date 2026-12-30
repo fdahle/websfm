@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What the app's worker operations (src/workers/ops/) are run with here.
 
 const DEFAULT_MEMORY_MB = 4096

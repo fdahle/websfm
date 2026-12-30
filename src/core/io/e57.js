@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // ASTM E57 writer: one point cloud (data3D) with Cartesian coordinates as doubles and,
 // when the cloud has colour, 8-bit RGB. Written from the standard (ASTM E2807) and
 // checked against libE57Format's reader (PDAL readers.e57, CloudCompare).

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // How close the registered photos came to the correspondence floor
 // (minMatchesForRegistration): a photo that registered with barely more 3D points than PnP
 // needs is one any small change upstream (matching, triangulation) can cost, and when other

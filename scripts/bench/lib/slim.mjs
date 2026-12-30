@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Slimming a finished run to its evidence: `npm run bench -- clean --slim <folder>`.
 //
 // A run's numbers live in a few small files (summaries, logs, notes, scores, configs). The

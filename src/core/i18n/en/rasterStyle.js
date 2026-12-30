@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Style bands (components/modals/products/RasterStyleModal.vue) and the one-line summary
 // of a raster's style (core/io/rasterStyle.js styleMessage).
 export default {

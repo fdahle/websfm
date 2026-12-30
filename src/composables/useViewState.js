@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProjectsStore } from '../stores/useProjectsStore.js'

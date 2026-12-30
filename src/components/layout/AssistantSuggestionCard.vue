@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // Settings the assistant suggests for a dialog (core/assistant/suggestions.js), as a card:
 // each change with its old and new value and its reason, ticked to apply. Apply fills the

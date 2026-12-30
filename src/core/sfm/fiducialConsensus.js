@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Batch consistency for anonymous fiducial detection.
 //
 // A flight's scans come off the same camera, so a given slot's mark sits at

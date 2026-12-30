@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Detection ops (SIFT / learned: SuperPoint, DISK, ALIKED) and the photo-quality score.
 // `rasterize` (OffscreenCanvas pixel decode) stays in the worker and is injected; the
 // STRIDE parse + shared feature-bundle shape live here next to the two detector runners.

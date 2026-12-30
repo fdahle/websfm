@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Test helpers (imported by *.test.js only): write fixtures in the old literal shape
 // `[{ x, y, z, views: Map<uuid, kp> }]` and read a TrackStore back in that shape.
 

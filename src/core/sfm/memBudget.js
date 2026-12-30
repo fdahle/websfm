@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Sparse-SfM memory preflight. Unlike a thrown JS exception, renderer OOM is not
 // catchable: the browser kills the whole tab, and a worker that runs out of heap dies
 // silently. Estimate the peak before constructing the worker input and refuse — or,

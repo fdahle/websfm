@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // One image pair's putative matches through geometric verification and the acceptance
 // gate: which matches are inliers of a fundamental matrix, and whether the pair is
 // accepted, kept as a weak bridge or rejected (pairGate.js). Shared by the match store

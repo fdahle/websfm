@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A caller's camera as the solver's EXIF record and sensor (core/sfm/reconstruction.js
 // resolveK, core/sfm/distortion.js).
 import {

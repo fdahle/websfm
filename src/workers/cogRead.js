@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { fromBlob } from 'geotiff'
 
 // Window reads of a stored raster file (a computed orthophoto's COG) inside a worker:

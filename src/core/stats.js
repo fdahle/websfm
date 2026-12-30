@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Small order statistics shared across the code: medians, quantiles, the NMAD and a
 // clamp. Each convention has its own name, so a caller keeps the one it was tuned with
 // (the SfM golden test pins them) and two copies of the same formula cannot drift apart.

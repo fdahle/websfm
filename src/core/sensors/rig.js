@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Multispectral camera rigs (plan-after-0.7 ▸ MSP-1/2). A rig is one shutter and
 // several lenses: each capture is one moment with one image per band, and every band's
 // lens sits at a fixed offset from the reference band's. The bands are read from the

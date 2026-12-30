@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What Rebuild Outdated does (RebuildModal.vue), step by step: core/rebuildPlan.js says
 // which steps, this says each in words. The lines are messages (core/i18n):
 // rebuild.effect.* and rebuild.short.*.

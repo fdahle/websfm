@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Filter Cloud does to this project (FilterCloudModal.vue): the
 // one-line effects under its numbered steps, in the order core/products/cloudEdit.js
 // runs the enabled filters — range, voxel, isolated clusters, statistical outliers.

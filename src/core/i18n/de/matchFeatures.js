@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Features matchen (components/modals/pipeline/MatchFeaturesModal.vue), die Wirkung
 // seiner Schritte (core/stepEffects/match.js) und die Gründe des Teilmengen-Filters
 // (core/features/matchPlan.js).

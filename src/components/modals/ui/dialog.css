@@ -1,3 +1,6 @@
+/* Part of WebSfM, https://github.com/fdahle/websfm
+   Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT */
+
 /* The fields, cards, tiles and tables of every dialog: one global sheet, loaded once by
    main.js. Each rule is limited to a dialog's content (`.modal`, ModalShell's frame), so
    a viewer's own `.overlay` or a map's `.tile` outside a dialog is not touched, and it

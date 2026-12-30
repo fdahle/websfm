@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """Synthetic satellite frame-camera blocks with known truth (dev/planning/plan-satellite.md ▸ SAT-0).
 
 Renders a strip of frame-camera scans of a fractal terrain on the WGS84 ellipsoid, the

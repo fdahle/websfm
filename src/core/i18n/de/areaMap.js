@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Deutsch: GCPs finden ▸ Auf der Karte markieren… (en/areaMap.js ist die Referenz).
 export default {
   open: 'Auf der Karte markieren…',

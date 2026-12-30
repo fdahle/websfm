@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Example datasets a new user can open from the project picker ("Try an example").
 //
 // Like the model weights (core/models/registry.js), the images are not committed:

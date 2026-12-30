@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The reduced height grid of a shared page (core/products/webTiles.js packHeights): 16-bit
 // steps on the pixels of one Web Mercator zoom. Pure.
 import { HEIGHT_NONE, TILE, lonLatToTile } from '../core/products/webTiles.js'

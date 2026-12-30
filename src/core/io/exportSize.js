@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A rough size of a cloud or mesh export before it is written, from the element counts
 // and each format's bytes per element (the writers in core/products/exporters.js and
 // core/io/las.js). It only decides whether the export asks for a save location first

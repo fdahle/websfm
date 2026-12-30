@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Products ▸ Reflectance map (plan-after-0.7 ▸ MSP-4; core/products/reflectanceMap.js,
 // workers/ops/reflectance.js): one Float32 band per lens of a multispectral camera, on
 // the DEM, in reflectance. The map goes into the project as a reference raster

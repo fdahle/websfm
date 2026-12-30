@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Calibrated relative pose: the five-point essential-matrix solver (Stewénius,
 // Engels & Nistér 2006, action-matrix form) inside a deterministic RANSAC.
 //

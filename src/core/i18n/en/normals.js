@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Tools ▸ Point Cloud ▾ ▸ Estimate Normals (components/modals/cloud/NormalsModal.vue) and its
 // step effects (core/stepEffects/normals.js).
 export default {

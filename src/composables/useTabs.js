@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { ref, computed, watch } from 'vue'
 
 const VIEWER_TAB = { id: 'viewer', type: 'viewer', title: '3D', closable: false }

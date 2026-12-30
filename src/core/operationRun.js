@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Running an operation of the registry (core/operations.js): checked as the console
 // checks the same line, carried out by the console's own path, and answered with a
 // result a caller can read, not only a line in the log. The composable that binds it

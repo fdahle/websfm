@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Find GCPs ▸ Mark on a map… (components/modals/georef/SearchAreaMapModal.vue).
 export default {
   open: 'Mark on a map…',

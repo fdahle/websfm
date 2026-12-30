@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What the reads of the operation registry take (core/operations.js, the assistant's
 // tools in core/assistant/tools.js): the console's lines, the project summary (Other ▸
 // Project Summary), the help and the methods document, the internal tuning values

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Bundle adjustment's camera model: the Brown and Kannala–Brandt lens factor and its
 // Jacobians, the full projection, and Log(R) for the orientation priors.
 

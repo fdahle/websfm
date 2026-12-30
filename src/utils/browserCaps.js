@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Probes what this browser offers, for core/browserSupport.js. Once per page: the
 // answers do not change while it is open.
 import { bigArrayCaps } from '../core/bigArray.js'

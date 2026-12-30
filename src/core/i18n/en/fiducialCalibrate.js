@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Calibrate Fiducials (components/modals/images/FiducialCalibrateModal.vue): a film
 // camera's fiducial layout, from its certificate or estimated from the scans.
 export default {

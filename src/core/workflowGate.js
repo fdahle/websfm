@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Quality gates for the Workflow Builder: which recorded Quality Report metrics a
 // gate block can test, and how a measured value is judged. Pure (no Vue/stores);
 // useWorkflowWiring measures the values from the same snapshot the Quality Report

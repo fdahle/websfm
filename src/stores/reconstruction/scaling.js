@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { computed } from 'vue'
 import { fitScale, weightFromAccuracy, scaleEvidenceDigest } from '../../core/products/scale.js'
 import { cameraCenter } from '../../core/sfm/geometry.js'

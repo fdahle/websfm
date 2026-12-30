@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A synthetic SfM run inside a worker (tests/browser/ba-scale.spec.js): the bundle
 // adjustment's threaded build only starts in a worker of a cross-origin isolated page.
 import { aerialBlock } from '/src/core/sfm/syntheticScene.testutil.js'

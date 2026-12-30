@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The ranges of the processing steps' number settings: what each dialog's field takes
 // (its input's min, max and step, and the check that keeps Run disabled while a value
 // is outside them), and what `run`, the operation registry, a workflow's recipe and its

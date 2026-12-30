@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Overrides of internal tuning knobs ("flags"), set from the console (`set
 // sfm.minPnpInlierRatio 0.5`, core/help/consoleSettings.js) or Debug ▸ Flags
 // (FlagsModal.vue): one store for both. Never saved with the project: they are an

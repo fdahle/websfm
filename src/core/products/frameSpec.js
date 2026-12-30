@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Frame specs ↔ frames. Pure, shared by the products worker (which builds rasters
 // in a frame) and the main thread (which places those rasters on the map), so
 // both rebuild a recorded frame identically. Frames carry closures and cannot

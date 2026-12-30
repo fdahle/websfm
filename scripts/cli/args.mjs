@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The command line's arguments (websfm.mjs): plain functions, tested in args.test.mjs.
 import { parseRunArgs, stageName } from '../../src/core/help/consoleRun.js'
 import { SCRIPT_EXPORTS, scriptExportSettings } from '../../src/core/exportFormats.js'

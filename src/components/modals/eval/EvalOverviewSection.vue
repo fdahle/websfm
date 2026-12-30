@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 import { t, tx, uiLocale } from '../../../composables/useI18n.js'
 import { ref, watch, computed } from 'vue'

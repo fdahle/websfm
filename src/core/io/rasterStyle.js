@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // How an imported multi-band reference raster is turned into displayable RGBA.
 //
 // The problem this exists for: geotiff's `readRGB()` scales samples by the

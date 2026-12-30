@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The console's `set` and Debug ▸ Flags: session overrides of the internal tuning knobs
 // (tuning.js), validated against their defaults. Pure: the overrides object is passed in
 // and returned, never held here (stores/tuningOverrides.js keeps it for the session, and

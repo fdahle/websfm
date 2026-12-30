@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { msg } from '../../core/i18n/msg.js'
 import { hillshadeRgba } from '../../core/products/colormap.js'
 import proj4 from 'proj4'

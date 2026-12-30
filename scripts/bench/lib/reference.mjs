@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Reference data for accuracy checks: camera positions, GCPs and their image marks,
 // loaded on the node side and handed to the bench page as plain JSON.
 //

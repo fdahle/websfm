@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What the 2D map plots, as plain data: which images / GCPs / footprints / poses
 // get a marker, the hover text a marker shows, and the image it links to. Pure —
 // components/viewers/ViewerMap.vue turns these into OpenLayers features.

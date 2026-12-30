@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 import FieldHelp from '../../guide/FieldHelp.vue'
 import { ref, computed } from 'vue'

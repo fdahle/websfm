@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Depth maps on a slow GPU: one map is computed on the CPU to compare, and the run goes
 // on with the faster (workers/ops/dense.js). That CPU map gives up after a pyramid level
 // once it cannot win, instead of finishing a map the GPU does many times faster.

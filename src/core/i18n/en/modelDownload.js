@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The model download prompt (components/modals/app/ModelDownloadModal.vue): opened the first
 // time a learned method needs model weights this browser has not cached.
 export default {

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { makeSampleMap } from '../../core/sfm/displayFrame.js'
 import { scaleK } from '../../core/sfm/geometry.js'
 import {

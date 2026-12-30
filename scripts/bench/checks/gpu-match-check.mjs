@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Does the WebGPU brute-force matcher agree with WASM on this machine? Planted
 // descriptor pairs from one tile (64×64) to 9000×9000, cached and uncached buffers,
 // with and without the cross-check (tests/bench/gpuMatchCheck.js). Exit 1 on any

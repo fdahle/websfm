@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // SAT-5 acceptance: each image's fitted reseau transform (scan px → camera mm) against
 // the synthetic block's truth (synth_sat.py film_warp / scan_to_film, ported here).
 // Error in scan pixels at random points inside the frame; the target is < 0.5 px.

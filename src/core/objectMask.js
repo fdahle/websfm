@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Masks ▸ Object (composables/useObjectMask.js): the object a capture is about stays
 // unmasked and everything around it is masked. A segmentation model (core/segment/sam2.js)
 // is prompted with one point on the object in each photo: the photo's centre (a turntable,

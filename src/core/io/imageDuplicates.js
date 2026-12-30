@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Picked files that duplicate an image already in the project, or an earlier file
 // in the same pick. The ingest's own id (name-size-lastModified, utils/image.js)
 // catches only the very same file picked again: a copy keeps its name and bytes

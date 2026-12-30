@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Clean Mesh does (CleanMeshModal.vue): the chain of
 // core/products/meshEdit.js `cleanMesh`, in its fixed order, each step on the
 // previous one's result. Messages from core/i18n/<lang>/cleanMesh.js.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Products ▸ Reflectance map (components/modals/products/ReflectanceMapModal.vue) and its
 // step effects (core/stepEffects/reflectance.js).
 export default {

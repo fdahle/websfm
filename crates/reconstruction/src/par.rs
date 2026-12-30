@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Data parallelism for the bundle adjustment, with one code path for both builds.
 //
 // The threaded build (`--features threads`: wasm atomics + shared memory, a rayon pool

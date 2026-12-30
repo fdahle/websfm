@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The hand-kept third-party entries (licenses.js) and what the build reads beside them:
 // every license text is in the repository, every model the app can download is covered,
 // and the committed Rust crate list has a text for each crate.

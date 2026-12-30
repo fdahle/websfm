@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Estimate Normals does (NormalsModal.vue): fit a plane to each
 // point's neighbours, then turn every normal to one side (core/products/cloudNormals.js).
 // Each line is a message (core/i18n); its words are in core/i18n/<lang>/normals.js.

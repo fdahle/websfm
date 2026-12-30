@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // View ▸ Masks (components/modals/inspect/MaskManagerModal.vue): every photo's mask, to
 // look at, and the image groups Masks ▸ Film frame checks together (utils/maskGroups.js).
 export default {

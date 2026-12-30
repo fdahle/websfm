@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Detection working resolution — resolving `maxDim` against the actual image size.
 //
 // ── The problem with an absolute cap ──────────────────────────────────────────

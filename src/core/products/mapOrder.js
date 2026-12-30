@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The stacking order of the 2D map's raster layers (Sidebar ▸ Map layers). Imported
 // reference rasters and the computed DEM / orthophoto stack in one list, whatever
 // sidebar section they belong to. `order` is the user's list of layer ids, top first,

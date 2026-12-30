@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Mill19 (Mega-NeRF's Building / Rubble drone sets) → bench reference data.
 //
 //   node scripts/bench/prep/mill19-prep.mjs <mill19 dir> [building|rubble …]

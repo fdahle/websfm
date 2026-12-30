@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Deutsch: die Teile, die viele Dialoge teilen (en/dialog.js ist die Referenz).
 export default {
   noSource: {

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Computed DEM/orthophoto as map layers (CLAUDE.md ▸ useExternalStore, map raster layers).
 // Pure: the store keeps the per-product layer state, this turns a product + that
 // state into the same layer descriptor ViewerMap draws for an imported raster, so

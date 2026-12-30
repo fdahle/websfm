@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Mesh basics shared by the editing steps (core/products/meshEdit.js): counts, the
 // coincident-vertex join of a textured mesh, triangle selection, union-find components,
 // and the topology report (boundaries, non-manifold edges, pieces). Pure; see

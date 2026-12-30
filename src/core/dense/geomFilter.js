@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The cross-view geometric consistency filter (COLMAP's `filter` pass) over Stage A's
 // depth maps: candidate views (exact frustum cull + nearest-first order), the shared
 // per-reference kernel (judgeReference), the in-memory and streamed drivers, packed

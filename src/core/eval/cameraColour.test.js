@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { cameraColours, CAMERA_COLOUR_STEPS, NO_VALUE_COLOUR } from './cameraColour.js'
 import { viridisColor } from '../products/colormap.js'

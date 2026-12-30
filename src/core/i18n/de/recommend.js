@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Die für diesen Datensatz vorgeschlagenen Einstellungen (core/recommend.js) und ihre
 // Karte (core/recommendUi.js).
 export default {

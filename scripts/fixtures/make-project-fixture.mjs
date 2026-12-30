@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A saved project of this format version, for tests/browser/project-format.spec.js:
 // every later version must still open it (core/formatMigrations.js).
 //

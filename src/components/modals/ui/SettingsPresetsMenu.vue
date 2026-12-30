@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // The dialog header's Presets ▾ (composables/useDialogSettings.js): apply or delete a
 // saved preset, save the current settings as one, or reset to the defaults. Beside it,

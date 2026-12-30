@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Download the example datasets ("Try an example", src/core/examples.js) into
 // public/examples/<id>/ for a deploy. Each one is a zip on the `examples-v1` GitHub
 // release (built with scripts/examples/make-example.py); like the models, the host

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { trackPersistence } from './persistence.js'
 
 // One project document (sensors.json, gcps.json, project.json, …) written from the

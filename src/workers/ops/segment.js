@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { encode, decode } from '../../core/segment/sam2.js'
 
 // SAM2 smart-mask ops (F12). Two-phase, mirroring how the plan (TODO.md F12)

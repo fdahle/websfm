@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Masks ▸ Colour and Flat areas: masks from what a photo shows. A colour key masks
 // the pixels near one colour or past a brightness cut (a black or white scanner bed,
 // blown-out highlights, a backdrop); the flat-area rule masks where the photo has no

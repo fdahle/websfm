@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The figures on a project's summary image (View ▸ Present ▸ Summary Image;
 // utils/shareCard.js draws it): how many photos aligned, the tie points, the mean
 // reprojection error and, with GCPs, the checkpoint (or control) RMSE. Pure: plain

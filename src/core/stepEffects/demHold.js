@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What Georeference ▸ Hold to a reference DEM does (GeoreferenceModal.vue): the tie
 // points over stable ground held to a reference DEM in the bundle adjustment
 // (core/sfm/bundleSession.js runDemAnchoredBundleAdjust, core/sfm/demAnchors.js).

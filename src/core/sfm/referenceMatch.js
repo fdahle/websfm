@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { applyHomography } from '../features/guidedTiles.js'
 import { METRES_PER_DEGREE } from '../constants.js'
 import { lonLatBox } from '../longitude.js'

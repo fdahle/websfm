@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Every keyboard shortcut and modifier gesture in the app, in one table. It is the
 // source for three things that must agree:
 //   • the key handlers, which ask `matches(e, id)` instead of testing e.key / e.ctrlKey

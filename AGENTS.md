@@ -19,6 +19,8 @@ Rules that are easy to miss:
   `src/core/constants.js`.
 - After a change under `crates/`, run `npm run build:wasm` and commit `src/wasm/`
   with it (it also rewrites the crate list of the third-party notices).
+- A new source file starts with the notice `npm run notices` puts there; a file of someone
+  else's goes on that script's `NOT_OURS` list instead.
 - Third-party code, tables, models or data taken in by hand get an entry in
   `src/core/help/licenses.js`, their license text under `licenses/` and a line in
   [THIRD_PARTY.md](THIRD_PARTY.md). npm packages and crates are listed by the build

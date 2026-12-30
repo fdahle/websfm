@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 import { linearCrsUnit, metresPerCrsUnit } from '../../../core/crs.js'
 import { useProjectsStore } from '../../../stores/useProjectsStore.js'

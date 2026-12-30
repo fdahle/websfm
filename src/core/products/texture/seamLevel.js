@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Global seam levelling (plan-texture T4; Waechter, Moehrle & Goesele 2014, §5). Pure.
 //
 // Per-image gains match photos on average, but each seam still shows a colour step:

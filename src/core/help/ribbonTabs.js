@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The ribbon's command tables — pure data, so a test can pin them (every `needs`
 // key exists in NEED_CHECKS, ids are unique, every menu has a working row).
 // Ribbon.vue renders them; App.vue `handleCommand(id, value)` dispatches them.

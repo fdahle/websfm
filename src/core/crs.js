@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Coordinate Reference System helpers.
 //
 // A project has one "working" CRS. Everything (image GPS, GCPs, cameras) is

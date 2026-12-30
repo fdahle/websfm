@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Compute worker: runs the heavy wasm (SIFT detection, descriptor matching,
 // geometric verification) off the main thread so the UI stays responsive while
 // a batch runs. Driven by computeClient.js via a tiny request/response protocol:

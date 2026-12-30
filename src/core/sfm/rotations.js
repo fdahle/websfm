@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // 3×3 rotation / symmetric-eigen helpers, factored out of sfm.js so its
 // sub-modules (initPair.js) can share them. Pure, no module state.
 

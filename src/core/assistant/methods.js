@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // docs/METHODS.md as the assistant reads it: one document per section (4.5 Bundle
 // adjustment, 7.3 Cross-view consistency filter …), so a search returns the section
 // that explains a step and a read sends that section alone, not the whole file. Pure:

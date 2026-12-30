@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Process ▸ Workflow builder (components/modals/pipeline/WorkflowBuilderModal.vue). Block,
 // field and option names are looked up by id (`block.<id>`, `field.<key>`, `fieldIn.<block>.<key>`
 // where a key means different things in different blocks, `opt.<value>`); a name missing here

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Where to look for each GCP target in one photo (Tools ▸ Images ▸ Detect targets,
 // core/sfm/targetDetect.js finds it there). Pure.
 //

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The learned (ONNX) keypoint detectors and what each one implies downstream.
 //
 // SIFT is the built-in WASM detector; every other detector id is a learned one

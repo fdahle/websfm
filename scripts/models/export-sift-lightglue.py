@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """Export cvg's SIFT LightGlue to ONNX for websfm's LightGlue runner.
 
   lightglue_sift_v1.onnx  kpts0 [1,N0,4], kpts1 [1,N1,4] float: x, y normalised as

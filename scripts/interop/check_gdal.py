@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """GDAL reads WebSfM's raster and vector exports (scripts/interop/README.md).
 
 Run in GDAL's image:  python3 check_gdal.py <outDir>

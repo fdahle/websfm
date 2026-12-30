@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Tiled detection — the pure geometry/merge helpers behind native-resolution
 // keypoint extraction. Running the detector on the whole (downsampled) image
 // caps a learned detector at its output-grid density and OOMs the WebGPU EP on

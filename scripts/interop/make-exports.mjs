@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Exports for the interop check (scripts/interop/README.md): known synthetic data
 // written through the SAME functions the app's Export menu calls, plus what each file
 // must contain (expected.json). The other tools (GDAL, PDAL, COLMAP) then read the files

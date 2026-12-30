@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Folder-backed projects — the pure rules. The handle plumbing is in
 // utils/handleStore.js, the wiring in useProjectsStore.
 //

@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // Collapsible "Advanced" section (WS5), harvested from the DetectFeaturesModal <details>
 // pattern. A link-styled toggle reveals its slotted fields. `open` is internal state;

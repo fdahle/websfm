@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Minimal OGC WKT1 CRS strings for `.prj` sidecars. proj4 does not ship WKT
 // definitions, and we have no embedded EPSG parameter database, so this covers
 // the cases whose parameters are either well-known (WGS84 geographic) or

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Draws a project's summary image (View ▸ Present ▸ Summary Image): the 3D view on
 // the left, the project's name, place and figures (core/eval/shareCard.js) on the
 // right, 1200 × 630 px, the size link previews use. Text comes in rendered; the image

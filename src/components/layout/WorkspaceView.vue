@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 import { t } from '../../composables/useI18n.js'
 import { computed, defineAsyncComponent, ref, toRaw, watch } from 'vue'

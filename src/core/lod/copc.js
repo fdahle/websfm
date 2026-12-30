@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A COPC file (Cloud Optimized Point Cloud, copc.io) read in place as a cloud source
 // (core/lod/cloudSource.js): a LAZ 1.4 file whose points are already stored as a
 // level-of-detail octree, so it needs no octree of ours. Pure: the file is injected

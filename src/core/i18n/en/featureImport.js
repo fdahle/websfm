@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Import ▸ Keypoints or Matches (components/modals/import/FeatureImportModal.vue).
 export default {
   title: 'Import Keypoints & Matches',

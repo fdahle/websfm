@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Score Classify Points (core/products/pointClasses.js after groundFilter.js) against a
 // labelled point cloud: per-class IoU, precision, recall and F1 (dev/planning/
 // plan-maturity.md ▸ CL-3). Runs the same code the app runs, in Node.

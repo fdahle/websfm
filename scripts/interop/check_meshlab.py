@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """WebSfM's mesh exports in MeshLab (scripts/interop/README.md): each PLY, OBJ and STL
 loaded with MeshLab's own readers (pymeshlab), against what expected.json ▸ meshes says
 is in it: the counts, every vertex (an STL's shift added back), the faces, the colours,

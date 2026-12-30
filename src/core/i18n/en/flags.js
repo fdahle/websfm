@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Debug ▸ Flags (components/modals/app/FlagsModal.vue), the status bar's flags marker
 // (components/layout/FlagsMarker.vue) and the note the Quality Report and the Project
 // Summary show (components/layout/FlagsNote.vue). The flags' names, values and help are

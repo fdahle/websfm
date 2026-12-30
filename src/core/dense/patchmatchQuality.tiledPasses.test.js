@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { beforeAll, describe, expect, it } from 'vitest'
 import { PATCHMATCH_CASES, caseFailures } from '../../../tests/bench/patchmatchCases.js'
 import { loadRustKernel, runTiled } from '../../../tests/bench/patchmatchRust.js'

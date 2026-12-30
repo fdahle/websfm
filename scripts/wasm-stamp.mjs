@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Source/artifact freshness gate. The build:wasm command writes this only after
 // all six builds succeed; CI rejects changed Rust sources or generated artifacts
 // without a corresponding rebuild. Runtime parity tests validate the codec ABI.

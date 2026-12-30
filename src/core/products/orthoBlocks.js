@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The block size and the memory a tiled orthophoto needs (core/products/ortho.js
 // orthorectifyTiled walks the grid in these blocks). Pure.
 

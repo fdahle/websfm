@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Drag handles for the region box (Tools ▸ Model ▾ ▸ Region) in the 3D view. Pure:
 // the geometry of the handles and of a drag, no three.js or DOM; Viewer3D supplies
 // the pointer ray and the projection.

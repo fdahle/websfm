@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { afterEach, expect, it, vi } from 'vitest'
 import {
   discardAllPersistenceFailures,

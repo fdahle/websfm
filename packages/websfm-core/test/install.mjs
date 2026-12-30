@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The package as someone else gets it: packed, installed into an empty project and used
 // from there, in Node, in a browser through Vite (its build and its development server, set
 // up as the README says) and in a browser with no bundler,

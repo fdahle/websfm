@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Fiducial marks waiting for review: the drafts a detection run could not accept by
 // itself (a weak or doubled peak, an uncertain frame, a batch outlier, a slot with
 // nothing found). They stay on the image record until accepted, rejected or replaced

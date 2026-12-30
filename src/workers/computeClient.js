@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Typed client for the compute worker (compute.worker.js). Exposes drop-in
 // async replacements for the old main-thread wasm wrappers — same signatures and
 // return shapes — so the stores only had to swap their import. The heavy work now

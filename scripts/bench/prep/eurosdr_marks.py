@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """Checkpoint inputs for the EuroSDR RPAS benchmark (Wards Hill Quarry, Newcastle University;
 Zenodo 10.5281/zenodo.10059050, CC BY 4.0): image marks for its 59 surveyed points and the
 RTK camera table, so WebSfM and Metashape are scored on the same checkpoints

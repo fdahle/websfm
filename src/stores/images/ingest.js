@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { extractMetadata } from '../../core/io/metadata.js'
 import { createImage } from '../../utils/image.js'
 import * as opfs from '../../utils/opfs.js'

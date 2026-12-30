@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What the solver itself does with a camera prior: an orientation prior turned into its
 // own frame, and whether the positions hold the block. No map projection here, so the
 // solver does not load one: cameraPriors.js makes the priors from a project's poses.

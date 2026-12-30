@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { GIBS_CAPABILITIES, ORT_RUNTIME, TILE_CACHE_MAX_ZOOM, appPagePattern, tileCacheFor } from './offlineCache.js'
 import { SATELLITE, TERRAIN } from './basemaps.js'

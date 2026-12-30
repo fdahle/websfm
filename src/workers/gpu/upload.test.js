@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect, vi } from 'vitest'
 import { GPU_UPLOAD_CHUNK_BYTES, writeBufferChunked, writeR8TextureLayerChunked } from './upload.js'
 

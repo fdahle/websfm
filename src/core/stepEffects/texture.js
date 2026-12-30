@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Texture Mesh does to this project (TextureMeshModal.vue): the
 // one-line effects under its numbered steps, in the order core/products/texture/
 // texture.js runs them — visibility, view selection, charts and packing, then the

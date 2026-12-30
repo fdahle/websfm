@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Quality Report ▸ Accuracy (components/modals/eval/EvalAccuracySection.vue): GCP and
 // pose residuals, scale bars, the DEM against the GCPs, a reference DEM hold and the
 // precision and control check of the held solve.

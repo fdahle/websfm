@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // One modal-scoped COLMAP SQLite session. `dispose()` terminates the worker and
 // releases the uploaded database even if SQLite cannot unlink its temporary VFS file.
 import { userError } from '../core/i18n/msg.js'

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Dense Stage A's backend: WebGPU or the CPU (WASM) for the depth maps, chosen per run
 // from the request, the device and what this session measured on it, and made ready
 // before the first map (the GPU shader compiled, or the CPU threads started). Moved from

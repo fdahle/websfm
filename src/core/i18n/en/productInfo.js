@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Right-click ▸ Show information (core/products/productInfo.js, ProductInfoModal.vue):
 // the rows' labels, and the words and numbers of their values.
 export default {

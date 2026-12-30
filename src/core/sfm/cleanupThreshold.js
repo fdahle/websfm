@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Bounded-damage reprojection thresholds for track cleanup.
 //
 // The track filter's job is to remove the outlier tail that bundle adjustment can

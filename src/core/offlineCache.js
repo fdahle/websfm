@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What the service worker keeps for offline use beyond the app itself: the
 // ONNX Runtime wasm (on first use) and basemap tiles the user has already viewed.
 // Pure data, imported by vite.config.js, which hands it to Workbox. Workbox

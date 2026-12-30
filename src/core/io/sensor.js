@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Sensor (shared camera intrinsics) parsing + EXIF grouping.
 //
 // A "sensor" is the calibration shared by many images: focal length, principal

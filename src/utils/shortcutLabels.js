@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The browser side of core/help/shortcuts.js: which platform's key names to show.
 // Components write a tooltip as `Undo (${keyLabel('mask.undo')})`.
 import { setMacKeys, shortcutLabel } from '../core/help/shortcuts.js'

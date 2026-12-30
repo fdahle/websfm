@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Deutsch: Schrittweise Auswahl (en/gradualSelection.js ist die Referenz).
 export default {
   title: 'Schrittweise Auswahl',

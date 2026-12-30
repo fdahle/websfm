@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Detection ops for the compute worker: keypoints (SIFT and learned detectors, photo
 // quality), film scans (fiducials, réseau, panoramic strips) and targets, joined into one
 // op table. Their shared bitmap reads are detectBitmaps.js.

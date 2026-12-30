@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Runs only for /models/*, /ort/* and /v/* (wrangler.jsonc ▸ run_worker_first); every
 // other path is a static asset that never reaches this code.
 //

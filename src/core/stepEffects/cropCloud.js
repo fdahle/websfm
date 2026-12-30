@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Crop Cloud / Crop Mesh does (CropCloudModal.vue): the box, then
 // what is kept, with the dialog's live count (core/products/cloudEdit.js `cropCloud`,
 // meshEdit.js `cropMesh`). Each line is a message (core/i18n); its words are in

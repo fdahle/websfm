@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // An assistant's answer, Markdown → HTML for the chat. The answer is the model's text,
 // which can echo what the log or a file name held, so it is treated as untrusted:
 //   - raw HTML in it shows as text, never as markup;

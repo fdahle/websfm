@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { detTiles, detInput, stitchTile, dbBoxes, detectText, DET_MEAN, DET_STD } from './detect.js'
 import { polyBounds, minAreaRect } from './quad.js'

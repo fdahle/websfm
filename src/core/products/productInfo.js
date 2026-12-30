@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What right-click ▸ Show information lists for a sidebar row: a cloud (sparse,
 // dense, mesh), a raster product (DEM, orthophoto), a reference raster, a vector
 // layer, a sensor, a control point or the matches. The record's own facts as

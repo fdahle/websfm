@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // The raster size of Build DEM / Build Orthophoto: by cell size or by pixels on the
 // longer side (`sizeBy`), one field for the chosen one, and a readout of the size the run

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Export ▸ Webseite (components/modals/products/WebPageModal.vue).
 export default {
   title: 'Webseite exportieren',

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Image-name → image-id matching. THE one home for the rule.
 //
 // Four import paths need to associate a name written by some other tool with an

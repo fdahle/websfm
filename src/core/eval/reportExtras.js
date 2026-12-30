@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pieces of the exported Quality Report (core/products/report.js) built from the run
 // records the store keeps: the run strip (each stage's settings and wall time) and the
 // track-length chart. Pure: plain records in, plain rows out, in the language the report

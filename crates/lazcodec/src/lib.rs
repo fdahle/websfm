@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 //! LASzip (LAZ) compression for point-cloud export/import.
 //!
 //! websfm writes LAS 1.2 point format 2 (`core/io/las.js`), and LAS 1.4 point format

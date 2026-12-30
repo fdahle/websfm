@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { planDemWindow, demCogLevels, maskFromNaN } from './demWindow.js'
 import { planCogFromTiles } from './geotiff.js'

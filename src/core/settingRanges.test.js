@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { SETTING_RANGES, RASTER_SIZE_RANGES, settingRange, rangeProblem, inputRange } from './settingRanges.js'

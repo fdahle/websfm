@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Reconstructions (sparse and dense clouds, meshes) and level-of-detail octrees.
 import { trackPersistence, persistenceLock, ignoreMissing } from '../persistence.js'
 import { writeBinaryDocument, readBinaryDocument } from '../binaryDocument.js'

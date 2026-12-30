@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The assistant's proposals: a console command it suggests, shown in the chat as a card
 // the user runs with a click or dismisses. Nothing runs by the assistant's hand; a
 // proposal is a line the user could have typed, and it runs as one, so the log records

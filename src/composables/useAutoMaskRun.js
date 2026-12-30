@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { useImagesStore } from '../stores/useImagesStore.js'
 import { useModelsStore } from '../stores/useModelsStore.js'
 import { buildBorderMask } from '../utils/maskCanvas.js'

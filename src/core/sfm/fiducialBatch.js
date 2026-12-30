@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The batch half of spot fiducial detection (the non-generic mark types): what runs
 // once every scan of a flight has its own first detections. Pure orchestration: the
 // two image reads it needs (cropping a donor's template, matching templates near

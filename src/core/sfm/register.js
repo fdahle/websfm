@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Incremental registration stage of the SfM pipeline (pure compute). Extracted
 // from sfm.js (the incremental-resection sweep + its correspondence helpers) so the
 // orchestrator stays readable, following the initPair.js precedent.

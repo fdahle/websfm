@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Run the real websfm pipeline headlessly on a folder of images and record the run.
 //
 //   node scripts/bench/websfm/run-bench.mjs --config scripts/bench/configs/sb-default.json

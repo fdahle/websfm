@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The tabs of WebSfM in one browser tell each other when the project list changed
 // (a project created, renamed, moved, duplicated or deleted) or a project was opened or
 // closed, so every tab's project list stays true without a reload

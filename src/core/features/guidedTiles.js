@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Coarse-to-fine guided tiling — the pure geometry behind full-density LightGlue
 // matching. LightGlue attention is O(N²) in keypoints, so a pair is normally
 // capped to the strongest ~2048 (lgMaxKeypoints), throwing away most of what tiled

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The package's entry websfm-core/tools: what the app's Tools menu does to clouds, meshes and
 // DEMs, through its own operation (src/workers/ops/cloud.js). Nothing changes its input. The
 // mesh tools leave a texture out: texture the mesh they return.

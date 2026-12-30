@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Coordinate readers for a flat cloud { pos, origin? }. `origin` (3) is set when the
 // positions are stored relative to it — prepareCloudForExport's Float32 form for a
 // cloud past the 2 GiB buffer wall (core/bufferLimit.js). Without it the readers

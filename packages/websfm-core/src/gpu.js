@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The package's entry websfm-core/gpu: matching with WebGPU, many times faster than on the
 // CPU and with the same result.
 import { beginGpuMatchRun, endGpuMatchRun, matchDescriptorsGpu } from '../../../src/workers/gpu/matchGpu.js'

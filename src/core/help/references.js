@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The bibliography: every published method WebSfM implements or follows, written once
 // and cited by key — from a glossary entry's `refs:` frontmatter (its "Sources" list),
 // the About dialog's acknowledgments and the Quality Report's "Methods used". A test

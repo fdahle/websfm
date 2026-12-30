@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The size of the raster a DEM or ortho run builds — pure, shared by the products
 // worker (which builds it) and the DEM / Orthophoto dialogs (which show it before the
 // run), so the readout and the run cannot drift apart.

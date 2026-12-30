@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What an import of another tool's results left out or could not read: the lists in the
 // Metashape, SfM interop and feature import dialogs (core/io/metashapeXml.js,
 // metashapeProject.js, sfmInterop.js; composables/useSfmInterop.js, useFeatureImport.js).

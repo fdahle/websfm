@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Distance to Reference does (CloudDistanceModal.vue): find each
 // point's nearest reference, then sign the distance (core/products/cloudDistance.js).
 // Each line is a message (core/i18n); its words are in core/i18n/<lang>/cloudDistance.js.

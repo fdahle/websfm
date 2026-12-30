@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Import from Metashape (components/modals/import/MetashapeImportModal.vue): what one
 // chunk of a Metashape XML export or project brings in.
 export default {

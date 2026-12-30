@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The order a depth run computes its maps in. A map reads its own photo's raster and its
 // source views'; the raster cache (workers/ops/depthRasters.js) holds each raster from the
 // map before its first use to the map after its last, so the order decides how many photos

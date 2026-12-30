@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The frame geometric verification runs in (pure).
 //
 // F-RANSAC assumes straight epipolar lines, which only a pinhole camera has. A lens

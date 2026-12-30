@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Merge another project's solved model into this one's (Import ▸ WebSfM Project ▸
 // Model: merge it into this model). Pure: plain data in, plain data out.
 //

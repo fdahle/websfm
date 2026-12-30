@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Merge Clouds does (MergeCloudsModal.vue): join the picked clouds
 // in order, then collapse the double-density overlap (core/products/cloudEdit.js
 // `mergeClouds`).

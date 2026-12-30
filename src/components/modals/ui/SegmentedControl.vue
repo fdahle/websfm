@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // A row of mutually-exclusive option buttons (WS5), harvested from the repeated
 // detector-row/detector-btn pattern. v-model binds the selected option id.

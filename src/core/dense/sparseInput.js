@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The sparse model as dense Stage A reads it: packed typed arrays, transferred to
 // the worker — never one { x, y, z, views: [[uuid, kp], …] } object per point
 // (2–3 GB on EACH side of the postMessage at 5 M points).

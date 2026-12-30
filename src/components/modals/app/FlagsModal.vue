@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // Debug ▸ Flags: the internal tuning values (core/tuning.js) the console's `set` reaches,
 // as a registry-style dialog. A tree of the groups (and the sections tuning.js marks with

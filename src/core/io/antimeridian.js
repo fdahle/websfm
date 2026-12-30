@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Vector geometry over the 180° meridian, cut there into parts for a file (RFC 7946
 // §3.1.9): a reader draws the edge from 179.9° to -179.9° across the whole map otherwise.
 // Pure: GeoJSON in, GeoJSON out.

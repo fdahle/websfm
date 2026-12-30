@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The 3D view (components/viewers/Viewer3D.vue) and its toolboxes: Measure in 3D
 // (Measure3dToolbox.vue), the turntable (TurntableToolbox.vue), Select points
 // (SelectionToolbox.vue). {key} parameters are a shortcut's key, as keyLabel names it.

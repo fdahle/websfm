@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What a model download must look like: the checks that tell ONNX weights from the
 // web page a host serves for a missing file. Pure; the Cache Storage side (reading,
 // evicting, the fetch fallback) is utils/modelCache.js, which core reaches through

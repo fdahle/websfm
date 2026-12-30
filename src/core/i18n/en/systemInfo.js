@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Other ▸ System info (components/modals/app/SystemInfoModal.vue), and the browser's
 // features as core/browserSupport.js lists them (also the start warning,
 // components/layout/BrowserWarning.vue). The bug-report text stays in English

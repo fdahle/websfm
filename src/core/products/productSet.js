@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Several products of a kind (dense clouds, meshes, DEMs, orthophotos), one of them
 // the main one, and which were built on inputs that have changed since.
 //

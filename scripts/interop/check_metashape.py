@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """WebSfM's Metashape XML in Metashape (scripts/interop/README.md): a chunk with one
 placeholder photo per camera, File ▸ Import ▸ Import Cameras of the file, then each
 probe point through Metashape's own camera.project, against the pixel WebSfM projects

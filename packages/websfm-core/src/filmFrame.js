@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A film scan's camera is that of the film, not of the scan: its K holds in a frame of film
 // millimetres shared by the photos of one camera (core/sfm/fiducials.js canonicalFrame),
 // and `camera.film` says how the scan lies in it. For any other camera the two are one.

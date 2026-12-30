@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { shallowRef, watch } from 'vue'
 import { useReconstructionStore } from '../stores/useReconstructionStore.js'
 import { frameFromSpec, describeFrame } from '../core/products/frameSpec.js'

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { ref } from 'vue'
 // The pool's cancel for a run's Cancel button (computeClient.js stopRun: ends the run's jobs,
 // or refuses its next one); `cancelRun` below is the button itself.

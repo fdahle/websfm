@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 /**
  * Pixels are counted from the centre of the top-left pixel, which is (0, 0), as in OpenCV.
  * COLMAP calls that point (0.5, 0.5); websfm-core/colmap adds the half pixel.

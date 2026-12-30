@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The README's screenshots, taken in the real app from the example project, so they can
 // be made again after the interface changes instead of captured by hand.
 //

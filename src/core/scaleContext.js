@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Detection-scale context — resolves a pixel threshold expressed in *detection*
 // pixels into the *native* pixel frame every downstream stage actually works in.
 //

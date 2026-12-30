@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // List thumbnails: one small JPEG per image, made once and persisted
 // (`images-derived/{uuid}.thumb`, utils/opfs.js), so lists, tables, grids and the 3D
 // view's camera glyphs never decode the full-resolution photo per row. The pixel

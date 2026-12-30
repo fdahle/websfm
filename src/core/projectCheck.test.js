@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { ORPHAN_MIN_AGE_MS, checkProject, checkRows, depthIndexWithout } from './projectCheck.js'
 import { renderAll } from './i18n/index.js'

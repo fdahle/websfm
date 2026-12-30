@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { computeSourceOf, pyramidSource } from '../utils/image.js'
 import { photosLocation } from '../core/places.js'
 import { needsPyramid } from '../core/io/rasterPyramid.js'

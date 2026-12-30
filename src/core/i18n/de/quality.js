@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Der Qualitätsbericht (components/modals/eval/): die Beschriftungen seiner Abschnitte.
 export default {
   overview: {

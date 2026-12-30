@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What WebSfM needs from the browser, and what each missing piece costs the user. One
 // table for the warning at start (components/layout/BrowserWarning.vue), System info and
 // the guide's Supported browsers section, so the three say the same thing. Pure: the

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Deutsch: Überlappung reduzieren (en/reduceOverlap.js ist die Referenz).
 export default {
   title: 'Überlappung reduzieren',

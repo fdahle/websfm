@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Incremental Structure-from-Motion — the public entry. Pure compute, no Vue/Pinia/
 // OPFS. Lifted verbatim from useReconstructionStore so it can run inside the
 // compute worker (off the main thread). Side effects are injected as hooks:

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Metric interpretation of anonymous fiducial detections. Detection is a strict
 // upstream input; this module never changes detected pixel centres.
 

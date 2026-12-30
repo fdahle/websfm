@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The regression gate: one block of each kind (gate.json) through detection, matching and
 // the sparse model, compared with the committed baseline (gate-baseline.json). Run it for
 // any change to detection, matching, verification or SfM, and give its table in the commit

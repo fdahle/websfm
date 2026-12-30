@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // PatchMatch refinement schedule — how large the random depth/normal proposals are on
 // each sweep. Both kernels apply it the same way (mvs.rs computes the scale from
 // `perturbStart`; patchmatch.wgsl receives it per sweep from depthMapGpu.js):

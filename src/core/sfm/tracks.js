@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { makeP34flat } from './reconstruction.js'
 import { cameraCenter, projectWithDepth, triangulationAngle, projectPoint, rowTriangulate } from './geometry.js'
 import { hasKp, kpX, kpY } from './keypointSet.js'

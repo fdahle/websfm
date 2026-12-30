@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 import { ref, shallowRef, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { getParam } from '../../core/help/guide.js'

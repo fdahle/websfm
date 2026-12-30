@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect, vi, beforeAll } from 'vitest'
 
 // A stand-in Worker: records what the pool does with it, never answers.

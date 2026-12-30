@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Cheap deterministic fingerprints for diagnostics baselines. These are not security
 // hashes; they answer whether two runs consumed the same feature coordinates and
 // verified-match payload, which counts/settings alone cannot establish.

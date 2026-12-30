@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // ── Projection-guided track extension (pure) ─────────────────────────────────
 // Every South Building run discarded 46–73k two-view points that had no verified
 // correspondence into a third registered image (MAT-06): matching missed those

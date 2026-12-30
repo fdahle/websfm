@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Mesh rechnen (components/modals/mesh/MeshModal.vue) und die Wirkung seiner Schritte
 // (core/stepEffects/mesh.js).
 export default {

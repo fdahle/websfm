@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { createRasterCache } from './depthRasters.js'
 import { peakLiveRasterBytes } from '../../core/dense/memBudget.js'

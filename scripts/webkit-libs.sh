@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 # Playwright's WebKit on Linux needs a few system libraries that `npx playwright
 # install-deps` installs with root. Without root, this fetches the Debian/Ubuntu
 # packages with `apt-get download` and unpacks their libraries into the browser's own

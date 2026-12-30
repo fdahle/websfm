@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { msg, userError } from '../../core/i18n/msg.js'
 import { distributeLod, buildChunks, finishLod } from '../../core/lod/build.js'
 import { typeName } from '../../core/lod/nodeCodec.js'

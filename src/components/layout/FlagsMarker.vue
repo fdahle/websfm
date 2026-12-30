@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // The status-bar marker of Debug ▸ Flags: shown while any internal tuning value is
 // changed (stores/tuningOverrides.js), so a result is never judged without knowing it;

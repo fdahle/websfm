@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Shared ONNX Runtime Web bootstrap for the learned-feature backends
 // (SuperPoint detection, LightGlue matching). One place owns the runtime config
 // and the lazy-init pattern, mirroring the `initPromise` that core/features/bruteforce.js

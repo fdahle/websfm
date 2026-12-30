@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // View ▸ Map ▸ Layers (components/viewers/map/MapLayersPanel.vue): the layers on the 2D
 // map, top first, and the selected layer's settings.
 export default {

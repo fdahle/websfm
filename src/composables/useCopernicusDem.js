@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { useExternalStore } from '../stores/useExternalStore.js'
 import { fetchCopDemMosaic } from '../workers/computeClient.js'
 import { ensureProjection, transform } from '../core/crs.js'

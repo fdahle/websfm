@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The reconstruction store's frame state that is not a fit: the REGION box
 // (Tools ▸ Model ▾ ▸ Region, core/products/region.js) and the user ORIENTATION of
 // the local frame (Tools ▸ Model ▾ ▸ Orient model, core/products/orientation.js),

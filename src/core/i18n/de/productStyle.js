@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Produkte ▸ Rechtsklick ▸ Symbolik… für ein DEM oder ein Orthofoto.
 export default {
   title: { dem: 'DEM-Symbolik', ortho: 'Orthofoto-Symbolik' },

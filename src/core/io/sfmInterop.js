@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Small, pure readers for browser-friendly SfM interchange formats. They all
 // normalize to the same world-to-camera/OpenCV boundary consumed by the store.
 

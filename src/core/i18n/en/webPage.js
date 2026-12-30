@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Export ▸ Web Page (components/modals/products/WebPageModal.vue), its step effects
 // (core/stepEffects/webPage.js) and the export's failures (composables/exports/webPage.js).
 // The page's own words are in src/shareViewer/text.js.

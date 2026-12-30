@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Registration plausibility: does each registered camera agree with the epipolar
 // geometry of its strongest verified pairs? (pure, operates on the run's own state)
 //

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Third-party notices: what others made that a WebSfM build hands to its users, with
 // each license and notice text. Three sources feed one list:
 //

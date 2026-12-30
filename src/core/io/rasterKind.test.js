@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { render } from '../i18n/index.js'
 import { classifyRasterKind, SAMPLE_FORMAT_IEEEFP, SAMPLE_FORMAT_INT } from './rasterKind.js'

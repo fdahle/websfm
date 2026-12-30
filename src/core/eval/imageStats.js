@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure per-image residual statistics for Evaluate ▸ Image Errors
 // (PLAN-eval-views step 3). Cameras + points in, one row per registered camera out
 // — uuids in, uuids out (name joins happen in the modal, keeping core pure).

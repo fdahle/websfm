@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The WebGPU PatchMatch kernel (patchmatch.wgsl) on the synthetic cases the Rust kernel is
 // held to (patchmatchCases.js): each case's depth against the truth, and the GPU's final
 // cost against the Rust cost of the same planes (the run-time A/B check). Run by the

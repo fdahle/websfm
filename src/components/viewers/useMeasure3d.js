@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Measuring in the 3D view (Tools ▸ Measure ▸ Measure in 3D, Viewer3D.vue): points
 // picked on the surface, the live result, the overlay and saved 3D measurements.
 // `view` reads the viewer's renderer state live; `cloudLayers` is its layer map.

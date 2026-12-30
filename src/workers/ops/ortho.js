@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Orthophoto ops: the single and the tiled ortho, and the split run (plan, shares,
 // COG assembly). `rasterize` (injected) decodes the source photos. Product helpers
 // shared with the DEM ops are in products.js.

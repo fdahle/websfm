@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // Small right-click context menu shared by the 3D, 2D (map) and match viewers. Purely
 // presentational: the owner opens/closes it (via useContextMenu, which also wires

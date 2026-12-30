@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Sparse bundle adjustment: Levenberg–Marquardt with the Schur complement
 // (points eliminated against the cameras) and adaptive Huber robustification.
 use wasm_bindgen::prelude::*;

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Build Dense Cloud (reconstruction/dense.js): fusion of the depth maps into the dense
 // cloud, streamed over the worker pool when the maps are on disk.
 //

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { expect, it } from 'vitest'
 import { REBUILD_ORDER, rebuildFacts, rebuildPlan, staysOutdated } from './rebuildPlan.js'
 import { WORKFLOW_BLOCK_BY_ID } from './workflow.js'

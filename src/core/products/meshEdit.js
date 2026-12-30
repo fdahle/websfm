@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure triangle-mesh editing: cleanup, hole filling, smoothing, crop, surface
 // sampling and measurement. No Vue/Pinia/OPFS/DOM — plain data in, plain data out,
 // side effects via an injected `onLog(message, level, 'Products')`.

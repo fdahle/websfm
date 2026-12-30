@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What Reconstruct ▸ Georeference… does with each method (GeoreferenceModal.vue): adjust
 // the reconstruction with GCPs, hold it to a reference DEM (demHold.js), or only fit
 // a similarity into the project CRS (stores/reconstruction/georeferencing.js). Messages

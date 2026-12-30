@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Compact reconstruction-input match list. A large project can contain millions
 // of [keypointA,keypointB] tuples; structured-cloning those nested arrays duplicates
 // hundreds of MB before SfM even starts. Uint32PairList keeps the Array-like read

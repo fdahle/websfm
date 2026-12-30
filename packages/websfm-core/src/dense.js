@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The package's entry websfm-core/dense: depth maps, the check across them and the dense
 // cloud. It runs the app's own worker operations (src/workers/ops/dense.js) on the calling
 // thread, with the finished maps held as Blobs where the app has files.

@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """Metashape's whole pipeline at its API defaults, positions in the solve, as a user runs it:
 the full-run column beside WebSfM and ODM (docs/BENCHMARKS.md ▸ WebSfM against ODM).
 

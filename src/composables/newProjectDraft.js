@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { shallowRef } from 'vue'
 
 // What the user last submitted in the New Project dialog, kept only when that

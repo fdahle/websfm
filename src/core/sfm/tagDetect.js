@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // AprilTag tag36h11 or ArUco targets in a grey image (Tools ▸ Images ▸ Detect targets, plan-after-
 // 0.7 ▸ TGT): each tag's id and centre, without knowing where to look. Pure: grey in,
 // detections out (the worker reads the photo, core/sfm/tags/tag36h11.js holds the codes).

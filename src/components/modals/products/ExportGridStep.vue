@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // Export DEM / Export Orthophoto ▸ Grid: the file on another grid (another CRS, another
 // cell size, whole cells, another height datum), resampled block by block in the export

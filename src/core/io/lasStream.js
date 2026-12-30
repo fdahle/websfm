@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A LAS or LAZ file as a stream of point batches (dev/planning/plan-lod.md ▸ L4), so a
 // file larger than memory can be imported straight into a level-of-detail octree.
 // Pure: the file is injected I/O ({ size, read(start, end) → Uint8Array }, see

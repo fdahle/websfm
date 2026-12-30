@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Die Konsole (components/layout/DevConsole.vue): Reiter, Knöpfe und Filter. Die
 // Zeilen des Protokolls und die Antworten auf Befehle bleiben englisch.
 export default {

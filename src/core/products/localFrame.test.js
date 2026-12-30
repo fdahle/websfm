@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { gridToLocal, localToGrid, buildMetricFrame, precisionToLocal, NON_CONFORMAL_LIMIT } from './localFrame.js'
 import { fitGeoreference, fitSimilarity, applySimilarity, frameFromSimilarity } from './georef.js'

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Clean Mesh ▸ weld and compact (core/products/meshEdit.js): join coincident vertices
 // within a tolerance, then drop unused vertices and degenerate triangles. Pure.
 

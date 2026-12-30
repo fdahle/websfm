@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A small keyed task queue with bounded concurrency, used for background work that
 // many callers may ask for at once (one thumbnail per image, requested by every row
 // that scrolls into view). Requests for a key that is already queued or running

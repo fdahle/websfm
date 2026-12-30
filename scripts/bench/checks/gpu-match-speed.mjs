@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // How many WebGPU match calls a second this machine's browser makes under the app's load
 // shape (tests/bench/gpuMatchSpeed.js: subset-gate 800² and full 10,000² calls from a
 // worker, `concurrency` in flight). Firefox answers each GPU read on a 100 ms tick, so

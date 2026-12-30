@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The run record of one single-model run: what it was asked to do and what it measured.
 // Up front — the requested knobs (captured before anything mutates `cfg`), the
 // detect-px → native-px gate resolution and the 'auto' self-calibration resolution

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { useLog } from './useLog.js'
 import { useUiSettings } from './useUiSettings.js'

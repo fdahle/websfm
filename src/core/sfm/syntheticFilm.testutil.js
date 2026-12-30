@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A synthetic scan of an aerial film frame, for the fiducial detection tests: a
 // textured photograph (fields and noise) inside a dark camera frame, light ring-with-
 // cross marks in the frame at the four corners and the four mid-sides, and a data strip

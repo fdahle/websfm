@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The published methods one project's run used, for the Quality Report's "Methods and
 // references" section — what a methods section of a paper would cite. Pure: the
 // composable (useQualityReport.js) reads the project's state into the flags below.

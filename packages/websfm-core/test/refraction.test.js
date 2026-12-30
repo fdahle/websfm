@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A flight 3 km up whose photos show every point where the air bends its ray to: the solve
 // gives back the cameras it was made from, and the photos without the bend.
 import { readFile } from 'node:fs/promises'

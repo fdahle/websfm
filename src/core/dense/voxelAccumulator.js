@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // World-space voxel merge of fused points: the one-shot mergePointsSpatial, the
 // streaming createVoxelAccumulator fusion feeds pixel by pixel, the float64-exact
 // packed-key guard (boundsCellProduct / clampCellForBounds) and the mix32 hash the

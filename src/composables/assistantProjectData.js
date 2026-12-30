@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The rows of the assistant's read_project_data tool (core/assistant/projectTables.js),
 // gathered from the stores and the Quality Report's figures (useQualityReport.js), so
 // the assistant reads the same numbers the report shows. Only names, counts and

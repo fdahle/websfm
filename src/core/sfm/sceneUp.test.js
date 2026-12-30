@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { it, expect } from 'vitest'
 import { estimateUpFromCameras, planeUpOverride } from './geometry.js'
 import { sceneUpFromCameras, buildLocalFrame, aerialUpRotation, camerasLookUp } from '../products/projection.js'

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { computeSourceOf } from '../utils/image.js'
 import { ref, shallowRef } from 'vue'
 import { logitsToBinaryMask } from '../core/segment/sam2.js'

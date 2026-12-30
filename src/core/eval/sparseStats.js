@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Quality Report statistics of one sparse model, computed ONCE per model.
 // Each hub section used to derive its own copy on every mount — switching
 // Overview → Sparse → Coverage re-projected every observation of a 10⁶-point model

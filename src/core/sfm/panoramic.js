@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Panoramic (optical-bar) strips as frame-camera segments (plan-satellite ▸ group 2, the
 // stopgap): KH-9 PC, KH-4 Corona and alike sweep a lens across track and expose a film
 // held on a cylinder of radius f round the lens's axis, so a frame is a strip 15–20

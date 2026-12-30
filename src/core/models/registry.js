@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Central registry of the learned-model weights the app can fetch on demand.
 //
 // The ONNX weights (SuperPoint, DISK, ALIKED, LightGlue, SAM2 encoder/decoder, the

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Does the WebGPU PatchMatch kernel reach the bounds the Rust kernel is held to, and does
 // its cost agree with the Rust cost, on this machine's GPU? The synthetic cases of
 // tests/bench/patchmatchCases.js (tests/bench/gpuDepthCheck.js). The nightly browser suite

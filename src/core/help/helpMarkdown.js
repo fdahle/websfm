@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Help markdown → HTML for the glossary and the Guide: marked + KaTeX, then
 // glossary auto-linking. Split from glossary.js/guide.js so marked and KaTeX
 // (~300 KB minified) stay out of the entry chunk: the help dialogs import this

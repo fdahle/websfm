@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // App identity + acknowledgments (courtesy credit for prior art) + third-party
 // license notices (a legal obligation for the code, models and data we ship). Hardware /

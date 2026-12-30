@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // 3 × 3 matrices as nested arrays ([[a, b, c], [d, e, f], [g, h, i]]), shared by the
 // geometry in core/sfm, core/products, core/io and core/eval. Pure. The flat 9-element
 // forms (features/guidedTiles.js, sfm/referenceMatch.js) and the solvers chosen for

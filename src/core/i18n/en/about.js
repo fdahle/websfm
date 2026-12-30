@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // About (components/modals/app/AboutModal.vue), its Version block (VersionsPanel.vue),
 // and the badges beside the app's name (layout/BetaBadge.vue).
 export default {

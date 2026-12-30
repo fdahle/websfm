@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // COLMAP sparse-model interop (text format): read/write the three files
 // `cameras.txt`, `images.txt`, `points3D.txt`. Pure — text ↔ plain data, no
 // DOM/store/wasm. The store/composable layer resolves uuid↔name and keypoint

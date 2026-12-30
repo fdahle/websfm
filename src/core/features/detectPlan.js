@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What a detection run will do to the project's images, in the order it does it —
 // the live readout behind DetectFeaturesModal's step layout. Pure: the modal hands in
 // image sizes + its settings, nothing here touches the worker.

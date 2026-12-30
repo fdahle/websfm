@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Film format width vs scan pixel pitch — the two ways the sensor table can turn a
 // focal in mm into a focal in pixels, and the "implied film width" check between them.
 //

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Golden-output gate for representation refactors of the SfM core
 // (changes to how the solver stores data must not change its output).
 //

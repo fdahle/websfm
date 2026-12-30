@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A small XML reader for the interchange files WebSfM imports (Metashape cameras and
 // markers). Core code has no DOMParser (it runs in workers and the Node tests), and
 // these files are plain data: elements, attributes and text, no DTDs or namespaces

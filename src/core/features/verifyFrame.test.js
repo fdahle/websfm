@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { makeVerifyMapper, mapVerifyPoints, expandInlierMask } from './verifyFrame.js'
 import { distortPixel, FISHEYE_MAX_RAY_DEG } from '../sfm/distortion.js'

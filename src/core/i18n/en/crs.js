@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The coordinate system picker (components/controls/CrsPicker.vue) and why a CRS
 // cannot be used (core/crs.js).
 export default {

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { MATCH_DEFAULTS } from '../../../src/core/defaults.user.js'
 import { MATCH_TUNING } from '../../../src/core/tuning.js'
 import { matchDescriptors } from '../../../src/core/features/bruteforce.js'

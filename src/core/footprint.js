@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Footprint synthesis: project an image's four corners onto a horizontal ground
 // plane from a known camera pose (exterior orientation) + intrinsics. Used when
 // positions/rotations are available but no footprint polygons were imported.

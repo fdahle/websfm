@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The streamed ground filter's word on its tiles (core/lod/transform.js editTile): each
 // tile coarsens its own cloth past groundFilter.js's particle cap, and counts the classes
 // it wrote. Pure, and small, so the store can import it.

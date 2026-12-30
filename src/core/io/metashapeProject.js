@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A whole Agisoft Metashape project (Import ▸ SfM Project ▸ Metashape ▸ Project file): a .psz file (one
 // zip: doc.xml and every asset beside it) or a .psx with its .files folder (a zip per
 // part: project.zip → <n>/chunk.zip → <n>/<f>/frame.zip → point_cloud/point_cloud.zip,

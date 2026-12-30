@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // WebGPU brute-force descriptor matcher — drop-in for core/features/bruteforce.js
 // `matchDescriptors` (same `{ matches, count }` result). The GPU computes only the
 // per-row/per-column top-2 (match.wgsl); the ratio test + mutual filter are

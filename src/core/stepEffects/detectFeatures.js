@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Detect Features does (DetectFeaturesModal.vue): resize each photo to
 // its detection size, cut a large one into tiles, run the detector, keep the strongest
 // keypoints (core/features/detectPlan.js planDetection). Messages from

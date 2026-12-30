@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // An in-memory File System Access directory for the unit tests: files hold bytes, a
 // missing entry throws NotFoundError, and a file in `locked` is there but cannot be
 // read, as when a sync client or another program holds it.

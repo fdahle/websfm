@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The orthophoto's low-level geometry, shared by every pass (ortho.js) and the mosaic
 // (orthoMosaic.js): projecting into a map, sampling a photo, a ground cell's 3D point,
 // the window's tiles of linearised cells, and the conservative map/box cull.

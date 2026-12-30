@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What the assistant can look at, and the one thing it can do: propose a console
 // command, which the chat shows as a card the user runs or dismisses
 // (core/assistant/proposals.js). It never runs anything itself. Each read shows in the

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Turn normalized EXIF GPS metadata into a conservative camera-position record,
 // then project it on request. Pure: persistence belongs to usePosesStore.
 

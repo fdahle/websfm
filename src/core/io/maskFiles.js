@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Mask files → images, by file name. Pure: plain data in, plain data out.
 //
 // Tools write a folder of per-image masks under one of three naming schemes:

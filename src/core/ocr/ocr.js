@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Finding and reading the text on a photograph: the detector (core/ocr/detect.js) and
 // the recogniser (core/ocr/recognize.js) on their ONNX Runtime sessions. The sessions
 // load once per worker, from the model cache (core/models/), and run on CPU WASM: OCR

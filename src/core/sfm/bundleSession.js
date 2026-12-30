@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Every bundle adjustment one single-model run performs, over that run's shared model
 // state: the local window solve, the guarded global solve (acceptance, self-cal
 // validation before commit, the self-cal report and the distortion fold via

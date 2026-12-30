@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import GeoTIFF from 'ol/source/GeoTIFF.js'
 import WebGLTile from 'ol/layer/WebGLTile.js'
 import { gpuRasterStyle } from '../../../core/io/rasterGpuStyle.js'

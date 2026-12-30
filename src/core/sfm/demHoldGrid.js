@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // F13 — the reference DEM a reconstruction is held to (demAnchors.js), as a plain grid
 // of heights the compute worker can sample. The reference itself (a raster in its own
 // CRS and vertical datum, a stable-ground layer) lives on the main thread; the solve

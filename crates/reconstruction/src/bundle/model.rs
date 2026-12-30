@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The observation model at a state of the solve: each camera's effective intrinsics and
 // pose under the group params, the reprojection error, the robust cost the LM descends,
 // and one observation's residual and Jacobian rows.

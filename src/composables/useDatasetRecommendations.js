@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { computed } from 'vue'
 import { profileDataset } from '../core/profile.js'
 import { useGcpsStore } from '../stores/useGcpsStore.js'

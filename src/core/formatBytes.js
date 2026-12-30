@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Bytes → a short human size, the one formatter for the UI and the logs: binary
 // units, one decimal below 10 and whole numbers above (512 B, 2.0 KB, 50 MB,
 // 1.2 GB). A missing or non-numeric value reads '—'. Dependency-free on purpose,

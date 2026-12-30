@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Transform Cloud does (TransformCloudModal.vue): rotate and scale
 // about the pivot, then move (core/products/rigidTransform.js `transformFromEuler`); or
 // the pasted matrix as given. Messages from core/i18n/<lang>/transformCloud.js.

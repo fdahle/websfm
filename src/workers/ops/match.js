@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { matchDescriptors } from '../../core/features/bruteforce.js'
 import { asKeypoints } from '../../core/features/keypoints.js'
 import { matchLightGlue, matchLightGlueTiled } from '../../core/features/lightglue.js'

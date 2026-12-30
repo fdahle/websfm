@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Dense reconstruction (Multi-View Stereo) — pure compute, no Vue/Pinia/OPFS/DOM.
 // Mirrors core/sfm/sfm.js: plain data in, plain data out, side effects via hooks. The
 // worker (compute.worker.js) decodes image pixels (OffscreenCanvas) and calls

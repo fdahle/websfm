@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { nextTick, ref } from 'vue'
 
 // One row at a time renamed in place (sidebar rows, the project picker). The

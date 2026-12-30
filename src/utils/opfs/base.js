@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The storage plumbing every other opfs module builds on: the OPFS root, a
 // project's directory (OPFS or a picked folder), and serialized, quota-aware writes.
 

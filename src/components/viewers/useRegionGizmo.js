@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The reconstruction region in the 3D view (Viewer3D.vue): its box, and while the
 // Region toolbox is open, drag handles that edit the draft (core/products/regionGizmo.js).
 // `view` reads the viewer's renderer state live.

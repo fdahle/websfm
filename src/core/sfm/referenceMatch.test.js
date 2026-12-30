@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { expect, it } from 'vitest'
 import { applyHomography } from '../features/guidedTiles.js'
 import {

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A binary document commits by replacing ONE metadata file after writing immutable
 // generation files. Readers/writers hold the same lock through buffer hydration.
 // Failed writes leave the previous document intact. Orphan files are removed by

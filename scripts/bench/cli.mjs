@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The bench's one way in: every run (an experiment, a scoreboard, the gate) starts here, so
 // it lands in the right folder with its record, and `ls` finds it again.
 //

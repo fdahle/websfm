@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Features erkennen (components/modals/pipeline/DetectFeaturesModal.vue) und die
 // Wirkung seiner Schritte.
 export default {

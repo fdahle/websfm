@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Persistent storage for `FileSystemDirectoryHandle`s — one tiny IndexedDB
 // database, keyed by project id.
 //

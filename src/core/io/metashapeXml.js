@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Agisoft Metashape interchange: the XML that Metashape writes with File ▸ Export ▸
 // Export Cameras (sensors and aligned cameras) and Export Markers (the same document
 // plus markers and their image marks). Version 1.x keeps markers in the cameras file;

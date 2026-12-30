@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // WebGPU depth pass for the mesh texture (plan-texture T2): the mesh's z-buffer per
 // view, the one stage of texturing whose cost is views × faces. The first render
 // pipeline here; the other kernels are compute-only. Worker-only (navigator.gpu).

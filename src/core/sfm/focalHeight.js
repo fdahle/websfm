@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Whether a solved model's focal length is weakly fixed by its geometry: the focal–height
 // correlation of a flat nadir block held by survey-grade camera positions alone.
 //

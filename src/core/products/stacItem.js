@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A STAC Item (SpatioTemporal Asset Catalog, stacspec.org, version 1.0.0) for an
 // exported DEM or orthophoto: a small JSON file beside the raster that catalogues,
 // data portals and QGIS's STAC browser read for its footprint, CRS, grid, capture

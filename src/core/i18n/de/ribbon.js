@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Deutsch: das Menüband (die englischen Texte stehen in core/help/ribbonTabs.js und
 // commands.js; core/help/ribbonText.js macht daraus die Schlüssel). Fachbegriffe, die
 // man auch im Deutschen englisch sagt (Sparse, Dense, Fiducials …), bleiben englisch

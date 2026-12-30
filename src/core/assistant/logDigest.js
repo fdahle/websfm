@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The log as the assistant reads it (its read_log tool): the console's lines, filtered
 // and cut to fit a request. Pure: the lines come in as the console's entries
 // ({ time, level, source, message, channel }).

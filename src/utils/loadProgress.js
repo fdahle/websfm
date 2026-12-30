@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What the project-load overlay shows, from the phases still running.
 //
 // Images and the project stores restore concurrently (useProjectLifecycle). The

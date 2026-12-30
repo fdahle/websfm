@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Seed ref/ from scoreboard runs made before records existed (one-off, kept for the next
 // such import): each reference job of the current manifest whose old folder finished, whose
 // config (its paths mapped to today's layout) decides the same result, and whose runner has

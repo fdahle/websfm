@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Settings (components/modals/app/SettingsModal.vue): the preferences of this browser,
 // by tab and group. A row is { label, desc }; a select's options sit beside them.
 export default {

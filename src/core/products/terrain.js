@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Terrain derivatives of a DEM — slope, aspect and hillshade as exportable data
 // rasters. Pure, no Vue/Pinia/OPFS/DOM.
 //

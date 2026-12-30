@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // v-help-figures: on a container that shows rendered help HTML (v-html), swaps each
 // glossary figure placeholder (`data-fig`, written by core/help/helpMarkdown.js before
 // the figure is fetched) for the figure itself. Each figure is its own chunk, so a

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Control & Markers ▸ Residuals CSV: every control point and checkpoint with its
 // residuals against the georeference, as the GCP table and the Quality Report show
 // them (stores/reconstruction/georeferencing.js gcpAccuracyReport). Pure.

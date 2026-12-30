@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // nerfstudio / instant-ngp / 3D Gaussian Splatting `transforms.json` export.
 // Pure — plain data in, a plain JS object out (the caller JSON-stringifies and
 // downloads). websfm is pinhole post-ingest, so distortion coeffs are 0.

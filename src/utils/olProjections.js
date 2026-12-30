@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Mirror every CRS that core/crs.js defines into OpenLayers, so the map's View, its
 // transforms and the graticule know each code. core/ stays free of OpenLayers (the
 // purity rule in eslint.config.js): it only reports each definition, and the map code

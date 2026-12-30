@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The words of the shared page (Export ▸ Web Page), in its reader's language. A catalogue of
 // its own: the page is a separate small program and carries none of the app's.
 const TEXT = {

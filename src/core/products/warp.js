@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Resampling a raster onto another grid — into another CRS, at another cell size, or
 // both — pure: the caller supplies the two point transforms (proj4 in the export worker,
 // workers/ops/export.js warpRaster; the identity for a cell size alone), so this module

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { ref, computed, watch, onBeforeUnmount, nextTick, unref } from 'vue'
 import { computeWindow, prefixOffsets, scrollToReveal } from '../utils/virtualWindow.js'
 

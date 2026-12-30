@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { resolveRasterStyle, bandsUsedBy } from './rasterStyle.js'
 import { rampByName } from '../products/colormap.js'
 import { orthoGpuAdjustments } from '../products/productStyle.js'

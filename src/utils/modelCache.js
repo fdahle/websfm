@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Cache-aware model loading, shared by the compute worker's feature backends.
 //
 // Cache Storage is populated by the MAIN thread (stores/useModelsStore.js) after

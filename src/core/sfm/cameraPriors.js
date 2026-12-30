@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { gridPlace, opkAtFrameOrigin } from './cameraEstimated.js'
 import { isGeographic, localMetricFrame, transform, metresPerCrsUnit } from '../crs.js'
 import { buildMetricFrame, gridToLocal } from '../products/localFrame.js'

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Mesh decimation (quadric edge collapse) — pure, no Vue/Pinia/OPFS/DOM. A
 // products-stage concern beside mesh.js: Poisson meshes come out at millions of
 // triangles, far more than a viewer, a GLB export or a 3D Tiles payload wants, and

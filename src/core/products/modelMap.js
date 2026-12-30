@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The 2D map in the MODEL frame (CLAUDE.md ▸ map raster layers):
 // a top-down view of the sparse model's local frame, for projects that have no
 // CRS position. Pure geometry; the map viewer registers MODEL_MAP_CRS as a plain

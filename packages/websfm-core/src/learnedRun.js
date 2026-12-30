@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What learned.js runs with: the app's detection operation over the caller's pixels, and
 // the settings Match Features gives LightGlue.
 import { makeKeypointOps } from '../../../src/workers/ops/keypoints.js'

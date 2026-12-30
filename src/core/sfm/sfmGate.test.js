@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The CPU half of the regression gate (`npm run gate:sfm`): every saved SfM input of the
 // gate's sets (scripts/bench/suites/gate.json ▸ dumpDir, made by `gate.mjs --dump`) replayed in
 // Node, scored against the sets' reference cameras and held to the gate's baseline

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure reconstruction statistics for the Evaluate ▸ Recon Report view
 // (PLAN-eval-views step 2). No Vue/Pinia/DOM — sparse cameras + points in, plain
 // stats out. The central rule of the eval tab: DERIVE from the cloud, don't extend

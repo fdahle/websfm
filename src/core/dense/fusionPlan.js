@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Stage B's plan: every pre-pass over the depth maps before the consistency pass —
 // cost statistics, the auto merge cell, scene bounds, the measured cell estimate —
 // the memory preflight and the slab layout (planFusionSlabs), plus fusion's per-pixel

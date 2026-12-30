@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Which points a point-cloud export writes (Export Point Cloud ▸ Points): every class
 // but the ones unticked, and, when asked, only those inside the reconstruction Region.
 // Pure; the subset itself is cloudEdit.js selectPoints.

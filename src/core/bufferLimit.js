@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The largest single ArrayBuffer the browser hands out. Chrome 155 (Linux, page and
 // workers alike) refuses any buffer past 2³¹ − 2 MiB = 2,145,386,496 bytes with "Array
 // buffer allocation failed", however much memory is free (bisected 2026-10-17). It is

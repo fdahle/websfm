@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { acquireProjectLease, projectsOpenElsewhere } from '../utils/projectLease.js'
 import { announceProjects, onProjectsAnnounced } from '../utils/projectChannel.js'
 import { projectIndexChanges } from '../core/projectIndexChanges.js'

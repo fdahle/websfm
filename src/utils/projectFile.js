@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // `.websfm` project file I/O — the impure half of core/io/projectArchive.js.
 // Owns the archive format (through utils/zip.js), OPFS reads/writes, and the File System Access
 // save target. Everything about *what* goes in the archive is in the core module.

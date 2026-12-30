@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Out-of-core octree build (plan-lod ▸ L2), PotreeConverter 2's scheme. Pure: the
 // point source and the file storage are injected, so the same code runs in the
 // worker (OPFS) and in tests (memory).

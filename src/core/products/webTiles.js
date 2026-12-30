@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Web map tiles of an orthophoto (Export ▸ Orthophoto ▸ MBTiles / XYZ tiles): the
 // Web Mercator (EPSG:3857) tile pyramid every web map, QGIS and QField read, 256 px
 // tiles, x east from 180° W, y south from the top (XYZ; MBTiles stores rows from the

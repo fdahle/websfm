@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // UI-layer download helpers (DOM). Pure encoders live in core/products/exporters.js; these
 // wrap the bytes/text/Blob in an object URL and trigger a browser download.
 

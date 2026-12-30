@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Notes on photos, GCPs and products (core/notes.js; modals/inspect/NoteModal.vue).
 export default {
   title: 'Note',

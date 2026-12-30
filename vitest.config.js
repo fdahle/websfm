@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { defineConfig } from 'vitest/config'
 
 // Tests live alongside the pure compute layer in src/core/ (plus a few pure

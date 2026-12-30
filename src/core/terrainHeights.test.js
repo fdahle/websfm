@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { tileCoords, terrainZoom, terrainSampler, TERRAIN_MAX_ZOOM, TERRAIN_MAX_TILES } from './terrainHeights.js'
 

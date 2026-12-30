@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A sparse model's per-point measures (core/sfm/gradualSelection.js sparsePointMetrics:
 // reprojection error, views, intersection angle) for colouring its tie points (Symbology
 // ▸ Colour by, core/products/cloudStyle.js TIE_FIELDS). Computed once per model in a

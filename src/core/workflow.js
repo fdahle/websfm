@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import {
   DETECT_SIFT_DEFAULTS,
   DETECT_SIFT_PRESETS,

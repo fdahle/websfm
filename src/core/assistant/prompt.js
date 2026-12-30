@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The assistant's system prompt. Fixed text but for the language, and WebSfM's word list
 // (docs/terms.md) appended, so the API caches it across a conversation (a change of
 // language starts a new cache, nothing more).

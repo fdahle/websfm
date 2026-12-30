@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Dense Stage A's rasters: each photo decoded at the working size and moved into the
 // pinhole frame the sparse cameras use (distortion folded out, a film scan warped to its
 // canonical frame, a fisheye onto a wider canvas), its mask moved the same way, and the

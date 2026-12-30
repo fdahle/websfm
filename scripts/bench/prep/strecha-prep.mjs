@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Strecha's multi-view sets (fountain-P11, Herz-Jesu-P8/P25, castle-P19/P30, entry-P10) as
 // reference cameras for camera-check.mjs: one COLMAP images.txt per scene.
 //

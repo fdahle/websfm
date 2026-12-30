@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Positional accuracy at checkpoints after the ASPRS Positional Accuracy Standards for
 // Digital Geospatial Data, Edition 2 (2023): the statistics and the accuracy class a
 // surveyor reports, from the checkpoints' residuals and their declared survey accuracy.

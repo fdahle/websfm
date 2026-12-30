@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // Sidebar ▸ Sensors ▸ Split camera group…: split one sensor into several, by the
 // suggestion (core/sensors/splitSuggestions.js), by scan format or by roll. The groups

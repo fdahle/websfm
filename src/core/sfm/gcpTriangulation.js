@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Triangulate GCP (ground control point) image observations into the current
 // SfM frame, so they can be compared against their surveyed CRS position (the
 // georeferencing fit + accuracy report) and, optionally, anchored into bundle

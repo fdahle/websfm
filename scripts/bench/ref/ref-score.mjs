@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Camera centres of a reference run (COLMAP, Metashape) against the positions the bench
 // scores WebSfM with: the config's reference file, else each photo's EXIF GPS, exactly
 // the bench's choice (tests/bench/bench.js reconstruct()). Shared by ref/colmap.mjs and

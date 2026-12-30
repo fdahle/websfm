@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The reconstruction store's persistence: reconstruction.json written (only the
 // clouds that changed) and read back, the guards that keep a save from
 // overwriting a model this session could not read or has released for a rerun,

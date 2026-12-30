@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Types of websfm-core/gpu.
 import type { Features, MatchOptions, PairResult } from './index.js'
 

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Find GCPs ▸ Sentinel-2… (components/modals/georef/Sentinel2Modal.vue).
 export default {
   title: 'Sentinel-2 Reference',

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Subset gate: a cheap coarse pre-test that rejects non-overlapping image pairs
 // before paying for full O(Na·Nb) descriptor matching. For each pair we match a
 // small, spatially-uniform subset of each image's keypoints; if too few survive,

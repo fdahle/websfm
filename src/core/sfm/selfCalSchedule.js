@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { pluralize } from '../textFormat.js'
 // Staged self-calibration schedule (WS2). Which shared intrinsic terms bundle
 // adjustment is allowed to refine depends on how well the model constrains them:

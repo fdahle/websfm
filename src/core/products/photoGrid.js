@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Each aligned photo cast onto the ground as a grid of (photo pixel → map point)
 // pairs: what the 2D map's Photos layer draws a photo with (mapImageLayer.js), and
 // what a georeference annotation can list as its control points. Pure: no Vue,

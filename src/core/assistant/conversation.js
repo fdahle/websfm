@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // One turn of the assistant: the user's question, then as many requests as the model
 // needs (it reads the log, the summary or the help through the tools, then answers),
 // streamed as it writes. Provider-neutral: the requests and the message format are the

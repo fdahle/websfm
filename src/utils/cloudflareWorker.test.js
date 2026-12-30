@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import worker, { PAGE_HEADERS, pinnedKey, withPinnedNotice } from '../../deploy/cloudflare/worker.js'

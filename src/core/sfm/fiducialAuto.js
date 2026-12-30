@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Automatic fiducial detection on one film scan: the candidates for each slot, their
 // check at full resolution, and the choice of one mark per slot.
 //

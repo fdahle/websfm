@@ -159,7 +159,8 @@ version you test with.
 | steer the open app from a script | `window.websfm` (in the app: Guide ▸ Command console ▸ Scripting) |
 | build photogrammetry into your own program | [`websfm-core`](packages/websfm-core/README.md) |
 
-**Giving credit.** The license asks you to keep the copyright notice. Beyond that, please say
+**Giving credit.** The license asks you to keep the copyright notice, which
+WebSfM's own source files have at their top. Beyond that, please say
 where your users can see it that your project is built with WebSfM, with a link. If you copy
 code instead of installing the package, say that it comes from WebSfM and from which version.
 In a paper, cite it with **Cite this repository** on GitHub ([CITATION.cff](CITATION.cff)).

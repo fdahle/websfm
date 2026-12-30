@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Rectangle / lasso selection of dense-cloud points in the 3D view (Viewer3D.vue),
 // and what is done with a selection (delete, keep only, assign a class). `view` reads
 // the viewer's renderer state live; `cloudLayers` is its layer map.

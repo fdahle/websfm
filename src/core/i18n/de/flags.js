@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Deutsch: Debug ▸ Flags (en/flags.js ist die Referenz). Namen, Werte und Hilfe der Flags
 // sind Code (tuning.js) und bleiben englisch, wie in der Konsole.
 export default {

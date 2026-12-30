@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Client for workers/thumbnail.worker.js: one lazily-spawned worker, promise per
 // request. Concurrency is the caller's (useImagesStore's thumbnail queue), so this
 // stays a plain request/response pipe. A worker crash rejects what it held and the

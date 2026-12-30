@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // COPC node reads for the 3D view (core/lod/copc.js): a node is one LASzip chunk, and
 // decoding it is too slow for the main thread at a view's pace (tens of ms per node).
 // Its own worker, not the compute pool: a long job there (an edit, a DEM) would hold

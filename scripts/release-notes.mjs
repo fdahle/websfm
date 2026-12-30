@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The GitHub release notes of one version, from CHANGELOG.md: its section as written,
 // then a link to the app. CI's deploy job runs it for a pushed v* tag
 // (.github/workflows/verify.yml) and makes the release from its output.

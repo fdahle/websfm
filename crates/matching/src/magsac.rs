@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // ─── MAGSAC++ two-view verification ──────────────────────────────────────────
 // MAGSAC++ (Barath, Noskova, Ivashechkin & Matas, CVPR 2020), the alternative to
 // the RANSAC + LO path in lib.rs for the fundamental matrix and the H-vs-F

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The camera positions pair preselection (preselect.js) compares, in one metric frame.
 // Apart from it because it needs the map projections, which the websfm-core package
 // leaves out (its callers give metric positions).

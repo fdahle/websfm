@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """Score exported clouds (run-bench `exportCloudsProject`) against a synthetic block's
 truth surface: height error of every point vs truth_dem.tif (bilinear), overall and by
 view count for the sparse cloud.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { createKeyedQueue, QueueCancelled } from './keyedQueue.js'
 import { thumbnailSize, decodeResizeOptions } from './thumbnail.js'

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The image list's filter (Images ▸ filter field and state): which photos it shows.
 // Pure: the list hands in what it knows about each photo (aligned or not, enabled).
 

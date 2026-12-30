@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Contour lines from a DEM height grid — pure, no Vue/Pinia/OPFS/DOM.
 //
 // Input is the app's DEM grid (dem.js): { width, height, data:Float32Array

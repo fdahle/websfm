@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 use super::*;
 
 // Three nadir strips 50–62 m over hilly ground (as lens_sigma_tests), f 1000 px on a

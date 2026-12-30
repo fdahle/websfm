@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Face adjacency of a triangle mesh. Pure, typed arrays only (a few million faces).
 //
 // Edge k of face f runs from corner k to corner (k + 1) % 3. adj[3f + k] is the face

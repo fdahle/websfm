@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Mask canvas I/O: decoding a mask source, drawing it at a working size and encoding
 // the PNG. The pixel rules (what is excluded, how sizes reduce) are pure and live in
 // core/mask.js; this file only moves pixels in and out of canvases. Works on the main

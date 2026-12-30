@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // A folder-backed project can only be read once the browser has granted this
 // site read/write access to that directory — and `requestPermission` is rejected

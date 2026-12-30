@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Reduce Overlap does to this project (ReduceOverlapModal.vue): the
 // one-line effects under its numbered steps, from core/sfm/reduceOverlap.js, which the
 // dialog runs on the current settings (`kept`: null while it counts). Each line is a

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { TERRAIN } from './basemaps.js'
 import { TILE_CACHE_MAX_ZOOM } from './offlineCache.js'
 import { WEB_MERCATOR_MAX_LAT } from './constants.js'

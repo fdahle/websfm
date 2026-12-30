@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Where a project is, in words: "Near Delft, Netherlands", "12 km from Ithaca, United
 // States", from the nearest town of 5,000 people or more (GeoNames, public/places/,
 // built by scripts/build-places.mjs). The table is read once, offline (the service

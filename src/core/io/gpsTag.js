@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A photo's EXIF GPS position, as every reader of it takes it. Pure.
 
 const finite = (v) => v != null && v !== '' && Number.isFinite(Number(v))

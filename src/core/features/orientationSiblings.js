@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // SIFT orientation siblings → one feature per physical point.
 //
 // With `max_orientations` > 1 the detector (crates/sift) emits, for an extremum whose

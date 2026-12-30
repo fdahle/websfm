@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Detect Targets does to this project (DetectTargetsModal.vue):
 // the target's size in these photos, where the search runs, and which marks it keeps.
 // Each line is a message (core/i18n); its words are in core/i18n/<lang>/detectTargets.js.

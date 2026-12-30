@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The 2D map's layer stack: imported DEMs/orthos, computed products and the vector
 // layers (contours, imported polygon files), drawn in one list under the project's
 // own markers (ViewerMap.vue). Two things make the rasters cheap enough to be a

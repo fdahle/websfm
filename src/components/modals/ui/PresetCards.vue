@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // Quality-preset cards (WS5, redesign): the hero control of a pipeline modal. Each preset
 // is a card — a bold label + a one-line "what you get" blurb — and one is always active.

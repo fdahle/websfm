@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A source mask as the PatchMatch kernel reads it (patchmatch.wgsl maskHit).
 //
 // A tap is rejected when any of the four source texels its bilinear sample weighs is

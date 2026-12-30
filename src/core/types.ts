@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Core value types for the SfM pipeline.
 //
 // These are the vocabulary the compute modules speak in. They exist mainly to

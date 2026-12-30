@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Scale constraints — turn known real-world distances ("scale bars") into the one
 // number an up-to-scale SfM model is missing. Pure, no Vue/Pinia/OPFS/DOM.
 //

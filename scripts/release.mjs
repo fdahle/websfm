@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Cut a release: move CHANGELOG.md's [Unreleased] entries under a new version with
 // today's date, set that version in package.json (and package-lock.json) and in
 // CITATION.cff, commit those files and tag the commit `v<version>`. Nothing is pushed. Run it for every

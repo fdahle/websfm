@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What WebSfM opens when it starts, and the tabs each project keeps between visits.
 // Pure: the composables (useProjectLifecycle, useTabMemory) read and write the browser's
 // storage and hand the values in.

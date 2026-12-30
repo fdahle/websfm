@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The words for a column role in Import ▸ Camera Parameters' column mapping
 // (core/io/pose.js POSE_ROLES, sensor.js SENSOR_ROLES), as a message: one catalogue
 // entry per kind of column (importCameras.role), with the axis, the distortion

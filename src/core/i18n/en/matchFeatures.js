@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Match Features (components/modals/pipeline/MatchFeaturesModal.vue), its step effects
 // (core/stepEffects/match.js) and the subset gate's reasons (core/features/matchPlan.js).
 export default {

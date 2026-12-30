@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Repair of a split match graph: which pairs to match again, harder, so that groups
 // of images connected among themselves but not to the main block join it. Pure.
 //

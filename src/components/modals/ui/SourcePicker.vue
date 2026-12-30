@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // The cloud / mesh a tool dialog acts on: a labelled <select> over `items`, bound to
 // the `id` of composables/useSourcePick.js (which keeps it on a valid item).

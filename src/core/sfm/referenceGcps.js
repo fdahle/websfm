@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { makeFrame, frameFromScaledLocal } from '../products/projection.js'
 import { frameFromSimilarity } from '../products/georef.js'
 import { applyHomography } from '../features/guidedTiles.js'

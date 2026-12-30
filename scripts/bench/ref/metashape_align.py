@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """Metashape's sparse alignment of one photo set at its own defaults, for the scoreboard
 beside WebSfM and COLMAP (ref/metashape.mjs runs it and scores the result).
 

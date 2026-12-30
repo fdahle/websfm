@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Stage A over the worker pool (stores/reconstruction/depthRun.js). On the CPU path each
 // depth map is one single-threaded WASM PatchMatch, so a run spreads its images over
 // the pool's workers, each with its share of the memory budget. On the GPU one worker

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Classify Points (components/modals/cloud/ClassifyGroundModal.vue) and the effects of
 // its steps (core/stepEffects/classifyGround.js).
 export default {

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Warum eine Wolke oder ein Produkt veraltet ist, und warum der Bezugsrahmen eines DEM
 // oder Orthofotos nicht mehr der des Projekts ist.
 export default {

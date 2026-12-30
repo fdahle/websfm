@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // The toolbox of View ▸ Present ▸ Turntable, over the 3D view (Viewer3D.vue): its speed,
 // and one turn recorded as a video. `tt` is the turntable's state and actions

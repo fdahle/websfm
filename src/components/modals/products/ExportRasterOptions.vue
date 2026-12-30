@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // Export DEM / Export Orthophoto ▸ the Options step's fields: no-data, compression, the
 // alpha band, web map tiles and JPEG quality, as the format and grid allow them

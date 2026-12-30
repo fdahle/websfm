@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Where a DEM or orthophoto lies on a web map: its box in degrees and its cell in metres
 // (Export ▸ Orthophoto's web map tiles, Export ▸ Web Page).
 import { ensureProjection, isGeographic, metresPerCrsUnit, projDefinition, transformer, xTurn } from '../../core/crs.js'

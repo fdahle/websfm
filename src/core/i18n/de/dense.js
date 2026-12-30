@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Dichte Punktwolke erstellen (components/modals/pipeline/DenseModal.vue) und die Wirkung
 // ihrer Schritte (core/stepEffects/dense.js).
 export default {

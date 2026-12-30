@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The assistant's proposed commands: checked against the console before the user sees
 // them, shown as a card (never run by the assistant), and what the user did told back.
 import { describe, it, expect } from 'vitest'

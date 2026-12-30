@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // A small picture of what one fiducial-mark family looks like on film — the example
 // shown on each Detection-type card in FiducialDetectModal.

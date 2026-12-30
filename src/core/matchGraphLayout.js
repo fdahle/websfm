@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Where the match graph view (components/viewers/MatchGraph.vue) draws each photo.
 // Pure: nodes are indices 0…n-1, edges carry the pair's inlier count, the result is
 // plain coordinates. Deterministic: the same graph always gets the same picture, so

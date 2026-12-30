@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { rgbaToGray } from '../../core/sfm/geometry.js'
 import { findText } from '../../core/ocr/ocr.js'
 import { OCR_TUNING } from '../../core/tuning.js'

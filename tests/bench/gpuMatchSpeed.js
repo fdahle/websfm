@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Throughput of the WebGPU matcher under the app's load shape, in a worker like the app
 // (scripts/bench/checks/gpu-match-speed.mjs):
 // many small subset-gate calls and fewer full 10,000 × 10,000 calls, `concurrency` in flight.

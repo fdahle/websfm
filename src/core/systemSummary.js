@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The short text System info ▸ Copy for bug report puts on the clipboard, and the head
 // of the console's Save TXT: what a bug report needs to know about the machine, and
 // nothing about the project (no names, paths, coordinates or images), but the internal

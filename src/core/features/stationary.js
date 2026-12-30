@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Stationary-match filter (Metashape's "filter stationary points"): drop putative
 // matches whose keypoint sits at (almost) the same pixel position in both images.
 //

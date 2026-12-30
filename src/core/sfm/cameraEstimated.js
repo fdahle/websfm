@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pull "estimated" (bundle-adjusted) camera parameters out of a reconstruction
 // camera record: { R: [[3×3]], t: [3], K: { fx, fy, cx, cy } }.
 //

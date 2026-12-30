@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Where Masks ▸ Rules write (useAutoMaskRun.js and the rules it runs): the photos' masks,
 // or a preview kept aside for the dialog. A rule reads the base it adds to with
 // `baseOf(img)` and hands its result to `write(img, blob)` (a PNG Blob, or null for no

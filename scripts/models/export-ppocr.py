@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """Export PaddleOCR's PP-OCRv5 mobile text detector and English recogniser to ONNX.
 
 WebSfM finds and reads the text printed on scanned aerial photographs (frame numbers,

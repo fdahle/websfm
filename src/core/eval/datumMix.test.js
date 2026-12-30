@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { datumMixFindings, datumMixMessage } from './datumMix.js'
 import { render, loadLanguage } from '../i18n/index.js'

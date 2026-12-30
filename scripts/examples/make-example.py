@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """Build an example dataset for the app's "Try an example" list (src/core/examples.js).
 
 Downscales a set of photos to the detector's default resolution, keeps their EXIF

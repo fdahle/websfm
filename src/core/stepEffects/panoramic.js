@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What Split Panoramic Strips does (PanoramicModal.vue): each long panoramic scan is cut
 // into frame segments, each an exact pinhole of the certificate focal
 // (core/sfm/panoramic.js), so the rest of the pipeline treats them as frame photos.

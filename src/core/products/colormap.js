@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Shared colour ramps for visualising scalar fields (depth maps, costs, …).
 // Pure, no Vue/Pinia/OPFS/DOM/WASM — used by both the compute worker (when it
 // bakes generated depth maps to PNG) and ViewerImage.vue (imported depth maps),

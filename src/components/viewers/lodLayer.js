@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import * as THREE from 'three'
 import { buildCloudStyle, resolveCloudStyle } from '../../core/products/cloudStyle.js'
 import { pickNearestPoint } from '../../core/products/screenPick.js'

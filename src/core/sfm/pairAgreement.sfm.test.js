@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The pair check end to end: the real reconstruct() and wasm on a synthetic aerial
 // block (pairAgreement.test.js tests the rules alone).
 import { readFile } from 'node:fs/promises'

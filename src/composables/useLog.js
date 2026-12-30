@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { shallowRef, triggerRef } from 'vue'
 import { LOG_SOURCE_IDS, LOG_LEVEL_IDS } from '../core/logRules.js'
 // Re-export the pure formatter so existing consumers keep importing it from here;

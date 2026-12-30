@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Vertical section (cross-section) of a point cloud — pure, no
 // Vue/Pinia/OPFS/DOM. Cuts a slab of `thickness` around a horizontal line a→b
 // out of a flat cloud ({ count, pos:Float32Array|Float64Array(3N),

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The sensors photos join as they are added (stores/useSensorsStore ensureExifSensors):
 // each photo not yet bound to a sensor joins the sensor of its group (core/io/sensor.js
 // sensorGroupOf), and a group with no sensor yet gets a new one. A sensor the user

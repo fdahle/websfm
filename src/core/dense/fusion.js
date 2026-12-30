@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Stage B's run: the slab pass (fusionSlabSteps — consistency check, normals, gates,
 // voxel merge), the orchestration (fusionSteps: plan → slabs → finish), the counters a
 // split run merges, finishFusion, and the two runners — resident fuseDepthMaps and

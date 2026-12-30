@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The SfM worker's tracks: 3D points and the keypoints that observe them (pure).
 //
 // A point is a dense integer id `p`, an image is its dense index `img` in the run's

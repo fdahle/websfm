@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Blob side of the chunked export/import path (core/io/parts.js is the pure side).
 // Works in the page and in workers: Blob, slice and arrayBuffer are all there.
 

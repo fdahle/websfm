@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What Smooth Mesh does (SmoothMeshModal.vue): Taubin λ/μ passes
 // (core/products/meshEdit.js `taubinSmooth`). Each line is a message (core/i18n); its
 // words are in core/i18n/<lang>/smoothMesh.js.

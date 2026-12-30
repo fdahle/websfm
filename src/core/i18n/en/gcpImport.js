@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Import ▸ GCP File (components/modals/import/GcpImportModal.vue): ground control from
 // a delimited text file or GeoJSON points.
 export default {

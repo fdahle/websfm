@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Browsers other than Safari (Chrome/Skia, Firefox) can't decode TIFF in an
 // <img>, new Image(), or createImageBitmap — Safari only works because WebKit
 // hands decoding to Apple's system ImageIO. Since the whole app (viewer,

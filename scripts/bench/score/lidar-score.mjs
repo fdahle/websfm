@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Score an outside point cloud (a LAS file in the LiDAR's CRS: Metashape's or ODM's
 // dense cloud, a dataset's own MVS cloud) against a bench LiDAR reference, with the
 // same check the bench runs on WebSfM's clouds (lidar.mjs lidarCheckGrid): a fitted

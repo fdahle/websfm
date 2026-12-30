@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { RUN_TIME_PROJECTS, recordRunTime, roughDuration, runTimeHint, settingsSignature } from './runTimes.js'
 import { render } from './i18n/index.js'

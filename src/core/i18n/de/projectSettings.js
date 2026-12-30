@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Deutsch: Projekteinstellungen (ProjectSettingsModal.vue); en/projectSettings.js ist die Referenz.
 export default {
   title: 'Projekteinstellungen',

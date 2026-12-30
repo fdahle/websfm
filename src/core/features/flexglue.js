@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // FlexGlue matcher (cvg/FlexGlue; Lindenberger, Sarlin, Miksik & Pollefeys 2026): a
 // learned matcher that takes ANY detector's keypoints. Each photo is described once by
 // a dense feature map (a frozen DINOv3 ConvNeXt-B, 256 × 64 × 64 from a 512 × 512 view

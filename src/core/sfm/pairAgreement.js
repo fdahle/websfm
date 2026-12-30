@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pairs checked against the finished sparse model. Pure: no Vue, Pinia,
 // OPFS or DOM.
 //

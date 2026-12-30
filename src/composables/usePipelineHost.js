@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What runs a processing step, without the window around it: the runs with their progress
 // (usePipeline), the state they read (useWorkspaceState, useRibbonState), the workflow
 // runner (useWorkflowWiring) and the console's environment the operation registry acts

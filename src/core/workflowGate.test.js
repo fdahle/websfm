@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { EVAL_THRESHOLDS, classify, projectHealth } from './eval/health.js'
 import { render } from './i18n/index.js'

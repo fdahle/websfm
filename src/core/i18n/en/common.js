@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Words many dialogs share. ICU MessageFormat: `{n, number}` formats a number in the
 // user's language, `{n, plural, one {…} other {…}}` picks the form.
 export default {

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { detectionConcurrency, fiducialDetectionConcurrency } from './detectConcurrency.js'
 const images = (size, n = 10) => Array.from({ length: n }, () => ({ meta: { width: size, height: size } }))

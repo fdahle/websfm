@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { crsWkt } from '../../core/crsRegistry.js'
 import { toRaw } from 'vue'
 import { isStreamed } from '../../core/lod/streamed.js'

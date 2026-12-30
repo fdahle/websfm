@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Reseau crosses (SAT-5) — pure detection math, no Vue / OPFS / DOM.
 //
 // A reseau camera (the KH-9 mapping camera: a 1 cm grid on a glass plate in front of

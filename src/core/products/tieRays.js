@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The rays of one tie point (View ▸ 3D, Alt+click a tie point): the cameras that see it
 // and the widest angle between its rays, the strength of its intersection. Pure.
 

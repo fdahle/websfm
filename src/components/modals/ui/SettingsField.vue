@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // A single labelled setting (WS5): label (+ optional glossary/help affordance in the
 // `label` slot) · control (default slot) · optional unit · optional hint. The control is

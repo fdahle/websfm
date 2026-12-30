@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Realen Maßstab setzen (components/modals/georef/ScaleBarsModal.vue) und warum ein
 // Maßstab nicht gemessen werden kann (stores/reconstruction/scaling.js).
 export default {

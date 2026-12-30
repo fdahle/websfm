@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Filling the atlas from the photos (plan-texture ▸ Pipeline 5–6). Pure.
 //
 // Views are visited in order and each photo is decoded once (the caller's loadPhoto, at

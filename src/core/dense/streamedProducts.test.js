@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { setBigArrayCaps } from '../bigArray.js'
 import { DENSIFY_CELL_BYTES, maxFusionTileCells } from './memBudget.js'
 import { describe, it, expect } from 'vitest'

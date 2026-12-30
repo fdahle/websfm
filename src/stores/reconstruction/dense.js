@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { createDepthRun } from './depthRun.js'
 import { createMeshRun } from './meshRun.js'
 import { createFusionRun } from './fusionRun.js'

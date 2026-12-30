@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What the matches allow the sparse solver to hold, counted before the run: the keypoints
 // that are in some match (no point can observe any other, guided track extension aside)
 // and the tracks they join into (union-find over every match). The run assigns a

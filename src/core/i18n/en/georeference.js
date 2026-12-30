@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Reconstruct ▸ Georeference… (components/modals/georef/GeoreferenceModal.vue) and its
 // effects (core/stepEffects/georeference.js, core/stepEffects/demHold.js).
 export default {

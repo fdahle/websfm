@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The ribbon. Its commands, menus, groups, tabs and prerequisite reasons are worded in
 // their tables (core/help/ribbonTabs.js, commands.js) and taken in from there
 // (core/help/ribbonText.js); `ui` holds the ribbon's own words around them.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The RasterSource boundary.
 //
 // Every consumer of an imported reference raster (GCP Z fill, the raster tab,

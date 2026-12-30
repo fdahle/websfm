@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script>
 // Module scope (not <script setup>, which is per instance): only one ribbon menu
 // is open at a time, so opening one closes whichever was open.

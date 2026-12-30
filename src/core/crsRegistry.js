@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Searchable EPSG coordinate-reference-system registry.
 //
 // The full index is deliberately loaded on demand: most sessions never open a

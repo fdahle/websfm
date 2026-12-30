@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Mask groups: the image list split by resolution, as the Mask Manager and Auto
 // Mask dialogs show it. A mask is a raster at the image's own pixel size, so one
 // mask (an imported file, a border in px) can only be shared by images of the

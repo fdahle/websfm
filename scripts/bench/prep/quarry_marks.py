@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """Checkpoint inputs for the Pix4D quarry (347 S.O.D.A. images, nine surveyed targets that
 come with no image marks): the GCPs in ETRS89, their image marks, and the RTK camera
 table, so WebSfM and Metashape are scored on the same checkpoints (docs/BENCHMARKS.md).

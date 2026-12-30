@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The viewers: a DEM or orthophoto (components/viewers/ProductViewer.vue), a photo
 // (ViewerImage.vue), the map (ViewerMap.vue) and measuring on a raster or the map
 // (RasterMeasurements.vue).

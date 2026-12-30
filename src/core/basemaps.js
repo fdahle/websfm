@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The 2D map's base layers: the catalogue the ribbon (View ▸ Map ▸ Basemap ▾) and
 // Settings list, which of them a frame can show, and the terrain hillshade.
 // Pure — ViewerMap builds the OpenLayers layers from this.

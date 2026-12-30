@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // 16-bit image samples → 8-bit RGBA by a linear percentile stretch (pure).
 //
 // Why not the high byte: a 16-bit sensor rarely fills its range. A MicaSense

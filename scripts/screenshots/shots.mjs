@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The README's screenshots: what each one shows and how to open it (shoot.mjs takes them).
 // `take(page)` opens the view the way a user would, through the ribbon and the sidebar,
 // and returns what to capture (shoot.mjs ▸ the shot loop); `after(page)` closes it again.

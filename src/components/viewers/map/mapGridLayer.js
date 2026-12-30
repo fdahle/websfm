@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The 2D map's grid layer: OL's graticule for a geographic CRS, our own
 // projected grid (core/mapGrid.js) otherwise. On a geographic CRS the projected
 // grid and the meridians/parallels are the same lines, so drawing ours would be a

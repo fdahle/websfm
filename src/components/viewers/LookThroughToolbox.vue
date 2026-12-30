@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // The toolbox of a photo looked through in the 3D view (Viewer3D.vue ▸ double-click a
 // camera): how strongly the photo covers the model, and the way back. `lt` is the

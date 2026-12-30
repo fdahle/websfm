@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Bundle adjustment's Schur assembly helpers: the per-point coupling blocks, the
 // camera ranges the assembly runs over in parallel, and the CSR and group indices.
 

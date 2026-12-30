@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // Hardware / capability / storage diagnostics. Split out of the About modal
 // (which is now identity + acknowledgments + licenses) because this is a

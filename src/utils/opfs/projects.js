@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Storage availability, the project index, app-level JSON, project records, the
 // whole-project walk, binary documents and directory-handle utilities.
 import { trackPersistence, persistenceLock, ignoreMissing } from '../persistence.js'

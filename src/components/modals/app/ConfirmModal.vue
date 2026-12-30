@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup lang="ts">
 import { ref } from 'vue'
 import ModalShell from '../ui/ModalShell.vue'

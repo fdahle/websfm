@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Choosing between the planar twins of a seed pair (pure).
 //
 // Over a plane the calibrated two-view problem has two solutions that explain the

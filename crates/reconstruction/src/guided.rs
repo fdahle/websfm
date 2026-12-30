@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Projection-guided track extension's search (src/core/sfm/guidedExtension.js): for each
 // registered camera, project every point it may see, take the unused keypoints within
 // the gate and keep the best by descriptor distance when it passes the threshold and the

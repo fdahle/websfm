@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The 3D viewer frames the scene when a new cloud appears (an import), but not
 // when the new cloud is the result of the user's own selection edit: that result
 // replaces the cloud they were zoomed into. A committed edit therefore latches the

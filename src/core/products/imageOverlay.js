@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Source images drawn on the 2D map (View ▸ Map ▸ Photos). Pure geometry;
 // components/viewers/map/mapImageLayer.js draws with it. A photo the aligned model
 // places is drawn on its ground grid (photoGrid.js), which follows the relief and the

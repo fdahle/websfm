@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect, beforeEach } from 'vitest'
 import { migrateProjectFormat } from './formatMigration.js'
 import { clearProjectRoot, setProjectRoot } from './base.js'

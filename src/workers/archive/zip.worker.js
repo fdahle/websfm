@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { readBoundedZip } from '../../core/io/boundedZip.js'
 self.onmessage = async ({ data: { file, wanted } }) => {
   try {

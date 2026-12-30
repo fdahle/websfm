@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Which image pairs' matches became tie-points in a sparse model.
 //
 // A pair of observations on one tie-point is a "used correspondence" of that

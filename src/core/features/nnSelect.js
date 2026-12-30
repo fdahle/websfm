@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Ratio-test + mutual-NN selection from per-row / per-column top-2 arrays — the
 // part of brute-force matching that is NOT the distance matrix. The WASM crate
 // (`crates/matching` `match_descriptors`) does the whole thing internally; the

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Raster resampling into the pinhole frame the whole pipeline computes in. Pure —
 // no Vue/Pinia/OPFS/DOM, so the worker and the tests run the same code.
 //

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Keep the near plane close as the user approaches the orbit target. The far
 // plane still includes the entire scene when panning or zooming out.
 export function viewerClipping(radius, distance, manualNear = 0) {

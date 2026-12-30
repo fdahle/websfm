@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Type-check the listed src/core/io parsers (tsconfig.io.json `files`) and fail on an
 // error in one of them. tsc also checks every file they import; those errors are not
 // this check's business (most of src/core is not typed yet), so they are dropped.

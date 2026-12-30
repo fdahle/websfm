@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The exported Quality Report (Evaluate ▸ Quality Report ▸ Export report): the HTML
 // document a user hands on, in the language picked beside Export (English by default).
 // Numbers come in formatted in that language; names, settings (`key=value`) and symbols

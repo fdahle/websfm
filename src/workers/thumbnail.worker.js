@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Thumbnail worker. A dedicated, wasm-free worker rather than an op on
 // the compute pool: compute workers can be pinned to a ten-minute SfM / GPU matching
 // run, and a list thumbnail must not queue behind one. Each job decodes one image,

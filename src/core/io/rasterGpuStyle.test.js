@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { parse, ColorType, newParsingContext } from 'ol/expr/expression.js'
 import { gpuRasterStyle, safeStretchRange } from './rasterGpuStyle.js'

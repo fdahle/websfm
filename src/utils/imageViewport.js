@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure view math for the image viewer (components/viewers/ViewerImage.vue).
 //
 // Every coordinate the viewer emits or draws — GCP and fiducial observations,

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 export function readSfmZip(file, { wanted, signal } = {}) {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./zip.worker.js', import.meta.url), { type: 'module' })

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { ref, computed } from 'vue'
 
 // Header-click sorting for a table — the one implementation behind DataTable,

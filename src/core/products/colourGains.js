@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Per-image colour gains from overlapping observations, and the sRGB ↔ linear-light
 // tables they work in. Pure. Shared by the mosaicked orthophoto (ortho.js) and the
 // mesh texture (texture/), which both pick one photo per surface patch and must make

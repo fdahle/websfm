@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Whether a cloud's CRS can be written as E57. Kept apart from the writer (e57.js):
 // crs.js reaches the CRS registry, whose index is a Vite `?url` import, and the writer
 // is also loaded by plain Node scripts (scripts/check-laz-wasm.mjs, scripts/interop/).

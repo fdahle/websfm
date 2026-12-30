@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // Export project file — the only choice is whether to carry the recomputable-but-
 // expensive data (transcoded image blobs, depth maps, DEM/ortho products). The live

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Longitudes near the 180° meridian: a set of points on both sides of it (Fiji, the
 // Aleutians, Chukotka) has a min and max a world apart and a median on the far side of
 // the globe. These read them around their own centre instead. Inside WebSfM a box over the

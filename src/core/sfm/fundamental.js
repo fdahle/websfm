@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure fundamental-matrix estimation (normalized 8-point + trimmed re-fit).
 //
 // Why this exists: pairwise F is fitted during MATCHING, on keypoints in raw

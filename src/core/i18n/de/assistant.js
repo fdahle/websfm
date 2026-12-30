@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Der Assistent: Chat-Fenster (components/layout/AssistantPanel.vue), sein Reiter in den
 // Einstellungen (components/modals/app/SettingsModal.vue) und die Zeilen seiner
 // Nachschlagen im Chat (core/assistant/tools.js). en/assistant.js ist die Referenz.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The card that sums up a batch of imported photos (layout/ImportSummaryCard.vue).
 export default {
   title: '{n, plural, one {# photo imported} other {# photos imported}}',

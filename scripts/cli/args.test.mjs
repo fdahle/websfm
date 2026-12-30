@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { getOperation, validateInput } from '../../src/core/operations.js'
 import { DEFAULT_RUN, parseCli } from './args.mjs'

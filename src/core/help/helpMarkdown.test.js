@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The glossary's SVG figures are inlined with their palette colours as theme
 // variables, so they follow the light or dark theme (helpMarkdown.js ▸ themedSvg).
 import { describe, it, expect } from 'vitest'

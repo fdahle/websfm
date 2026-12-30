@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A camera move of the 3D view (Viewer3D.vue: the view presets, Reset View, a saved
 // view, a double-click's new orbit centre, looking through a photo's camera) glides
 // instead of jumping, so the eye keeps track of where it went. Pure: plain [x, y, z]

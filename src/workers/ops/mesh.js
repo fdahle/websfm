@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import init, * as mesh32 from '../../wasm/mesh/mesh.js'
 import {
   completeMesh,

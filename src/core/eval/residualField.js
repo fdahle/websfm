@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The image-residual vector field of one camera group (Quality Report ▸ Calibration and
 // the exported report): every observation of the group's photos, binned over the image,
 // the mean residual of each cell drawn as an arrow. A swirl or a radial pattern is lens

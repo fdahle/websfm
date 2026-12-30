@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Saved viewpoints of the 3D view (View ▸ Camera ▸ Views), kept with the project in
 // reconstruction.json (`savedViews`, [] when absent). Pure: the viewer reads and sets
 // the camera, the reconstruction store keeps the list.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The questions asked before an action that cannot be undone or that needs a choice
 // (useConfirmations.js and the composables that call confirmDialog).
 export default {

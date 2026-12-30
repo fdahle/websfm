@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The project's start and end for a script (window.websfm, useOperations.js): a new project,
 // photos into it, a result out of it. The steps between are the operation registry's
 // (core/operations.js). Each goes through the call its dialog makes, without the dialog.

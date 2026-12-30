@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Hand-rolled, dependency-free (only wasm-bindgen) Structure-from-Motion compute,
 // compiled to WASM. Split into focused modules; crate-internal items are re-exported
 // here so the integration tests (and any in-crate caller) see a flat namespace.

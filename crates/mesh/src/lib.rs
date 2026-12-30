@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Screened Poisson surface reconstruction → WASM. Wraps the vendored (rayon-free)
 // `poisson_reconstruction` crate behind flat-buffer wasm-bindgen entry points,
 // matching the byte-buffer style of the other crates. Input is the dense cloud's

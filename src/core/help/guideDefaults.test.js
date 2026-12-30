@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The guide's `<!-- param: key  default: … -->` markers against the defaults the app
 // runs with. A marker is prose a person wrote, and a default changed in
 // `core/defaults.user.js` leaves it behind silently: the hover box would then show the

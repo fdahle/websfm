@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The Quality Report (components/modals/eval/): its sections' labels. Numbers come in
 // as parameters, so they get the language's decimal sign.
 export default {

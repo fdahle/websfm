@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Units and ground scale of a raster (computed DEM/ortho or imported reference
 // raster) — the ONE place every raster readout, measurement and export asks.
 //

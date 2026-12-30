@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Import ▸ Project into this project: what of another project (B) joins this one (A).
 // Pure, no Vue/Pinia/OPFS/DOM; the store (stores/projectMerge.js) carries the plan out.
 //

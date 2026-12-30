@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // This build of WebSfM: its version, and whether it is the pinned copy of a release
 // (/v/<version>/, core/appVersion.js) rather than the newest one at the site's root.
 import { version } from '../../package.json'

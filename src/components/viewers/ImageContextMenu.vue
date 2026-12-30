@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // The image viewer's right-click menu (ViewerImage.vue). Two-stage: a general
 // 'main' menu whose "Add control/marker here…" / "Mark fiducial…" entries switch

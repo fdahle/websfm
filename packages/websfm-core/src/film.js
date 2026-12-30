@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The package's entry websfm-core/film: the fiducial marks of film scans, found as Detect
 // Fiducials finds them, and a film camera made from them when there is no certificate.
 // reconstruct() takes both (camera.film and an image's fiducials).

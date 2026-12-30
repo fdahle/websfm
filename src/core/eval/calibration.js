@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure calibration-check math for Evaluate ▸ Calibration (PLAN-eval-views step 4).
 
 // Radial distortion displacement curve Δr(r) for a Brown k-bag, sampled n+1 points

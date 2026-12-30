@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Set Real-World Scale (components/modals/georef/ScaleBarsModal.vue) and why a scale
 // bar cannot be measured (stores/reconstruction/scaling.js).
 export default {

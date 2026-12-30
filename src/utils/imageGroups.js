@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Image groups: user-named folders in the sidebar's image list.
 //
 // A group is a VIEW over the image list and nothing else. The pipeline never

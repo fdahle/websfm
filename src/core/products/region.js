@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The reconstruction REGION (Tools ▸ Model ▾ ▸ Region): an axis-aligned box in the
 // sparse model's frame that bounds the dense stages. Pure, no Vue/Pinia/OPFS/DOM.
 //

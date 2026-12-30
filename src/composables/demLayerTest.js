@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { toRaw } from 'vue'
 import { ensureProjection, transform } from '../core/crs.js'
 import { polygonAreaTest } from '../core/products/vectorLayers.js'

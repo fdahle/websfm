@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { cameraCenter, projectWithDepth, triangulationAngle } from './geometry.js'
 import { buildCameraPriorConstraints, qualifyingGcps, singleMarkGcps, buildGcpAnchors } from './surveyConstraints.js'
 import { SFM_TUNING } from '../tuning.js'

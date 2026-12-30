@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Rekonstruktion ▸ Georeferenzieren… (components/modals/georef/GeoreferenceModal.vue).
 export default {
   title: 'Georeferenzieren',

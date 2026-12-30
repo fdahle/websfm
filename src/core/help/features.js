@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // docs/features.md: every ribbon command, where it is and what it does, made from the
 // ribbon tables (ribbonTabs.js `ribbonEntries`) and the guide articles they link
 // (`guide`). `npm run docs:features` writes it; features.test.js fails when the file

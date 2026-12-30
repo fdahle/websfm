@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // DEM (Digital Elevation / Surface Model) rasterisation — pure, no
 // Vue/Pinia/OPFS/DOM. Turns a point set already expressed in a projection frame
 // (x,y = ground plane, z = height; see projection.js / georef.js) into a regular

@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """ETH3D's own evaluator (github.com/ETH3D/multi-view-evaluation) on one dense cloud, its
 result written in eth3d_score.py's JSON shape, so the scoreboard reads either:
 

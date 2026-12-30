@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Typed arrays past the browser's ArrayBuffer limits, held in WebAssembly memory.
 //
 // Chrome caps one ArrayBuffer at 2 GiB − 2 MiB and holds 16 GiB of them per tab

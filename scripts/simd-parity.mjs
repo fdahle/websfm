@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Runs the built wasm SIFT (simd128 kernels) on the same fixed input as the crate's
 // `parity_digest` test and prints the same digest. Native `cargo test` compiles the
 // scalar fallbacks (x86 has no simd128 target-feature), so the f32x4 blur kernels are

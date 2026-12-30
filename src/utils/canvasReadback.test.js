@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A canvas whose pixels are read back (encoded to a file, probed, measured) is
 // CPU-backed: getContext('2d', { willReadFrequently: true }). With a GPU-backed canvas,
 // Chrome on Linux with Vulkan read back all black: every thumbnail of a project came out

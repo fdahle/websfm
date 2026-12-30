@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // GCPs and markers in the views: the Points toolbox over a photo or the map
 // (components/viewers/GcpToolbar.vue).
 export default {

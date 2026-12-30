@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import init, { decode_tiff } from '../../wasm/imagecodec/imagecodec.js'
 import { tiffToDisplayBlob, decodeTiffRgba, isTiff } from '../../utils/tiff.js'
 import { maskFromSource } from '../../utils/maskCanvas.js'

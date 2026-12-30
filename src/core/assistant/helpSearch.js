@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The help as the assistant reads it (its search_help and read_help tools): the Guide's
 // articles (src/guide/, core/help/guide.js), the glossary's entries (src/glossary/,
 // core/help/glossary.js) and the sections of the methods document (docs/METHODS.md,

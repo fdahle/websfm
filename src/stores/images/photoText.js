@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { readPhotoText, POOL_SIZE, releaseIdleWorkers } from '../../workers/computeClient.js'
 import { computeSourceOf } from '../../utils/image.js'
 import { mapConcurrent } from '../../utils/concurrency.js'

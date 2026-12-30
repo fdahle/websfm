@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Mask helpers shared by the compute worker (consuming masks during SIFT/MVS),
 // the Mask Manager modal, and the image viewer's inline import.
 //

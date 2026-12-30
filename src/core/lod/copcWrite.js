@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A cloud's level-of-detail octree written as a COPC file (Cloud Optimized Point Cloud,
 // copc.io, COPC 1.0): the counterpart of core/lod/copc.js, which reads one in place. Pure
 // over a reader (core/lod/reader.js, or tiles3d.js memoryLodReader) and an injected

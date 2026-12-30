@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // OpenLayers features for the 2D map's markers, one factory per kind. The
 // properties set here are what the map's hit-testing reads back: `imgId` (select /
 // open image), `gcpId` (select / drag a GCP), and the name properties the hover

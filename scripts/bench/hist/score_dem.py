@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """Score a DEM GeoTIFF against a reference DEM, the way the HistoriX historical-image
 benchmark evaluation did it (historic_sfm ▸ dem_diff.json): the test DEM is resampled
 bilinearly onto the reference grid over their overlap, and dem - ref is summarised over

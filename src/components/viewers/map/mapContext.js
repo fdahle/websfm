@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The OpenLayers handles of ONE built map (ViewerMap.vue's build()), in one place.
 //
 // ViewerMap rebuilds the whole map whenever its frame changes (OpenLayers can't

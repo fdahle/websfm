@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The 2D map's base layers as OpenLayers layers. OSM, satellite and terrain are
 // Web-Mercator tiles (auto-reprojected by OL) for Mercator-compatible CRS; NASA
 // GIBS WMTS for polar CRS. Which one a frame gets is core/basemapChoice.js; the

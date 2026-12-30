@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure top-down coverage/overlap binning for the Quality Report ▸ Coverage section
 // (PLAN-eval-quality-hub WS4). Answers "where is my survey thin" — bins tie points
 // into an XY grid and reports, per cell, the point count and the MAX view count

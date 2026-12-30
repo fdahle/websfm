@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Die CRS-Auswahl (components/controls/CrsPicker.vue) und warum ein CRS nicht
 // verwendbar ist (core/crs.js).
 export default {

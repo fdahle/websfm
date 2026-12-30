@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // One raster to its SIFT features: the crate's flat buffer read into a feature bundle, the
 // mask and the cap, the second look at a faint image, and the typed arrays that are kept.
 // Shared by the detect worker (workers/ops/keypoints.js) and the websfm-core package.

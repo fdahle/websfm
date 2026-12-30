@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { reactive, markRaw } from 'vue'
 import { getGlossaryEntry } from '../core/help/glossary.js'
 import { getGuideDoc, getParam } from '../core/help/guide.js'

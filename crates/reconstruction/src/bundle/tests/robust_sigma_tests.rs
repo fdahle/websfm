@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The robust loss in σ units (SolverOpts::sigma_units, Model::sig, Problem::w_ref).
 use super::*;
 use super::f32_entry::{bundle_adjust, wide};

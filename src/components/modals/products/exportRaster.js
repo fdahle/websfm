@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A DEM's or orthophoto's export on another grid (ExportModal.vue ▸ Grid, and the raster
 // options that depend on it): another CRS, another cell size, whole cells, another height
 // datum. → a reactive object (its refs unwrap in a template, as fields of a prop).

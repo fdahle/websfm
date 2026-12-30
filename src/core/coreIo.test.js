@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { afterEach, describe, expect, it } from 'vitest'
 import { coreIo, installCoreIo, resetCoreIo } from './coreIo.js'
 import { ensureProjection, projDefinition } from './crs.js'

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Build Mesh does to this project (MeshModal.vue): the one-line
 // effects under its numbered steps, in the order core/products/mesh.js runs them —
 // solve, trim, refill small holes, drop floating pieces, colour — then the texture

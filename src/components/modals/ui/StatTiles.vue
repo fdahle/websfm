@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // A row of headline stat tiles — the "here's the number that matters" strip above
 // the DataTable in the Evaluate views (step 0 of PLAN-eval-views).

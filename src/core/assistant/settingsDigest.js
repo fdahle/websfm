@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A processing dialog's settings as the assistant reads them (its read_settings tool):
 // each setting the dialog's guide article explains, in the article's order (the dialog's
 // run order), with the default the app runs with, the value this project's last run of

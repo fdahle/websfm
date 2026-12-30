@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A posteriori precision of a solve (solver slot 14): the variance factor σ0², a variance
 // component per kind of observation, each camera's position and orientation covariance,
 // each tie point's horizontal and vertical variance, and a leave-one-out outlier test of

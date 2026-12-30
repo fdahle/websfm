@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { inject, provide, reactive } from 'vue'
 
 // What the sidebar sections need from App.vue, handed down once instead of as

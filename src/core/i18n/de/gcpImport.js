@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Import ▸ GCP-Datei (components/modals/import/GcpImportModal.vue): Passpunkte aus einer
 // Textdatei mit Trennzeichen oder aus GeoJSON-Punkten.
 export default {

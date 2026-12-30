@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure text helpers for user-facing strings (log lines, hints, report copy).
 //
 // Lives in core/ rather than utils/ for one reason: core modules must be able to

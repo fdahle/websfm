@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure formatting helpers for the console log. No Vue or DOM (only core/logRules.js), so
 // they live here and are unit-testable under the pure-module test scope, while
 // the reactive log singleton stays in composables/useLog.js.

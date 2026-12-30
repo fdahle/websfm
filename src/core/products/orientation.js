@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // User ORIENTATION of the local product frame (Tools ▸ Model ▾ ▸ Orient model) —
 // which way is up, where the origin is and which way X points, for a project with
 // no georeference (object capture, an indoor scene, a scale-bar-only survey).

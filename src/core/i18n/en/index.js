@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The English catalogue, one file per area; a key is `<area>.<path>`. English is the
 // reference: every other language has a subset of these keys with the same arguments.
 import attention from './attention.js'

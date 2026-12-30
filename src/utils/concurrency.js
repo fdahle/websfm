@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Run async work with a bounded number of operations in flight. File System
 // Access calls are especially sensitive to an unbounded Promise.all: OPFS can
 // tolerate it, while real folder-backed projects often serialize internally and

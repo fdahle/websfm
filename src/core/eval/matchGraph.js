@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure match-graph health for Evaluate ▸ Graph Health (PLAN-eval-views step 5).
 // Union-find over ACCEPTED edges only — an excluded pair (`enabled: false`) is a user exclusion and a
 // `weak` pair is a PnP registration bridge, not verified geometry. Counting weak

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Screened Poisson in tiles, for a scene too large for one solve's heap (plan D5,
 // dev/planning/plan-dense-past-one-tab.md). Pure: plain arrays in and out.
 //

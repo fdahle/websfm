@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Export ▸ Web Page: a folder with the orthophoto, the DEM and 3D models and a small viewer
 // (src/shareViewer/), to put on any static web host. Pure: what share.json says, the page's
 // HTML head, the zooms its tiles are written at, and how large the folder gets. The parts are

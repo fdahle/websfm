@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { CAP_CELL, facePages, paintCaps, regroupByPage } from './carry.js'
 import { cropMesh, cleanMesh, taubinSmooth, sampleMesh, weldVertices, UNTEXTURED } from '../meshEdit.js'

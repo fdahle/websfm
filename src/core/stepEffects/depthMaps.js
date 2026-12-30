@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Build Depth Maps does to this project (DepthMapsModal.vue): the
 // one-line effects under its numbered steps, from the same rules the run applies
 // (stores/reconstruction/depthRun.js resolves Quality with qualityToMaxDim over the

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { ref, computed } from 'vue'
 
 // Tab drag-reorder + right-click context menu. Injected deps:

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure command registry for the DevConsole command line (power-user front end).
 //
 // A text front end over the SAME command dispatch the ribbon uses (`handleCommand(id)`

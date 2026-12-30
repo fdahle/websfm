@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Canonical/pinhole pixel → the raw scan pixel a viewer actually draws on. Pure,
 // no Vue/Pinia/OPFS/DOM.
 //

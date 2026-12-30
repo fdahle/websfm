@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Slope, Aspect, Hillshade does (TerrainModal.vue): one GeoTIFF
 // per product from Horn's 3 × 3 gradient on the DEM's grid (core/products/terrain.js).
 // Messages from core/i18n/<lang>/terrain.js.

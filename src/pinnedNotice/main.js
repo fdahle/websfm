@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The notice a pinned version (/v/<version>/) shows when the site has a newer one
 // (core/appVersion.js ▸ The notice in a pinned version). It is not part of the app: the
 // build emits it on its own as /pinned-notice.js (vite.config.js ▸ pinnedNoticeScript),

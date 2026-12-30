@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 import { blockRanges, inputRange } from '../../../core/settingRanges.js'
 import { linearCrsUnit } from '../../../core/crs.js'

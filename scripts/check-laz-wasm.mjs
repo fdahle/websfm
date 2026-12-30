@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import init, { LazEncoder, LazDecoder, decompress_points } from '../src/wasm/lazcodec/lazcodec.js'

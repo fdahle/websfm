@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Values printed on aerial photographs, from the text lines read on them (core/ocr/):
 // the calibrated focal length and the date of the flight. A single reading is often
 // incomplete or a little wrong, so the photos of one camera vote. A port of the focal

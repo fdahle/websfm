@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Linear-algebra & geometry primitives shared across the crate: fixed-size matrix
 // and vector ops, Jacobi eigendecomposition, 3×3 SVD, rotation utilities,
 // essential-matrix decomposition, single-point triangulation, an xorshift RNG,

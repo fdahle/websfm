@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The tab actions the Guide and the Glossary share (useGuideStore, useGlossaryStore):
 // their tabs are plain ids after a fixed Home tab, and the strip reorders and closes
 // them as the workspace's tabs do (composables/useTabs.js).

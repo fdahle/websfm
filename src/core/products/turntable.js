@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The 3D view's turntable (components/viewers/useTurntable.js): how far the camera
 // turns in one frame, and how a recording of one full turn is encoded.
 import { TURNTABLE_TUNING } from '../tuning.js'

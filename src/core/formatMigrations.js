@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Format migrations: how a saved project of one format version (core/projectFormat.js)
 // becomes the next. Pure: a step takes the parsed JSON documents it names and returns
 // them changed. The storage layer (utils/opfs/formatMigration.js) reads them, keeps a

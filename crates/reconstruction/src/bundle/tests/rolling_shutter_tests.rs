@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 use super::*;
 use super::f32_entry::{bundle_adjust, bundle_adjust_rs};
 

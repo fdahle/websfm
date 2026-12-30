@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Detect Fiducials does (FiducialDetectModal.vue): search the
 // expected slots around the film frame, match the template, then store the marks
 // (useImagesStore.detectFiducialsForSensor). Generic marks are detected automatically

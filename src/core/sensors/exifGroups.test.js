@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { planExifSensors, rollFormatUpdates } from './exifGroups.js'
 import { sensorGroupOf, sameScanFormat } from '../io/sensor.js'

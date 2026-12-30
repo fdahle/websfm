@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Turn search: which photos of a match graph's pieces are turned against its main block
 // (pure; stores/matching/matchAll.js runs it).
 //

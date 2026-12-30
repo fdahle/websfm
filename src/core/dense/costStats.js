@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The matching-cost statistics a depth map's log line and the run summary report.
 
 // Median / p95 of the matching cost over the pixels with depth. A histogram, not a

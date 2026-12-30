@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Neues Projekt (components/modals/project/NewProjectModal.vue).
 export default {
   title: 'Neues Projekt',

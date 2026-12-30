@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Synthetic SfM scenes for tests (imported by *.test.js only; never by app code).
 //
 // `aerialBlock` builds a nadir photo block over gently rolling terrain, shaped like

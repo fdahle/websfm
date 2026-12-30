@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 // A fake WebGPU: each device can be lost by hand, with the reason the browser gives.

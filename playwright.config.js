@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { defineConfig } from '@playwright/test'
 import { availableParallelism } from 'node:os'
 // PW_PORT gives each checkout its own dev server: with the default reuse, two worktrees

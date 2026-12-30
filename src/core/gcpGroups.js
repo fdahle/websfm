@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The Points toolbox's list (components/viewers/GcpToolbar.vue): the project's
 // points in role groups, control first, each in the project's order. On the map a
 // click sets a ground position, which a marker does not have, so there the markers

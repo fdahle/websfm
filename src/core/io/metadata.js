@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import exifr from 'exifr'
 import { filmScannerOf } from './scanners.js'
 import { exifLonLat } from './gpsTag.js'

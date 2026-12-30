@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { gridGeometry, meshSurface, fitPlane, planeSurface, resampleSurface } from './surface.js'
 import { demGeometry, rasterizeDem, cellCenter } from './dem.js'

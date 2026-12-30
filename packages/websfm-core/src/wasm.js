@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Loading the WebAssembly modules. Each one loads itself on first use, from the file next
 // to the package's code; initWasm is for a page that serves them from somewhere else, and
 // for Node (node.js), whose fetch cannot read a file.

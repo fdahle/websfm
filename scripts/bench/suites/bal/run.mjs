@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The bundle adjustment against Ceres on the BAL problems (Bundle Adjustment in the
 // Large, grail.cs.washington.edu/projects/bal): the same objective (½·Σ‖r‖², no robust
 // loss, BAL's camera with its own focal, k1, k2), the same start, both on every core.

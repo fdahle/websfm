@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { buildPosesCsv, buildSensorsCsv, buildFiducialMarksCsv, buildFiducialObsCsv } from '../../utils/exportCsv.js'
 import { downloadBlob } from '../../utils/download.js'
 import { partsToBlob } from '../../utils/blobParts.js'

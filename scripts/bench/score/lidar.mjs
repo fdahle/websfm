@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // LiDAR reference surface for the bench: decode LAZ strips into a height grid once
 // (cached), then measure how well a reconstruction's points lie on it.
 //

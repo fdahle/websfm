@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Decide whether a delimited camera file is intrinsics ('sensor') or exterior
 // orientation ('pose'), so the import modal can open in the right mode. The
 // modal lets the user override, so this only needs to be a good first guess.

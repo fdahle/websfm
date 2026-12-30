@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // One octree node's points on disk (plan-lod ▸ L1). Pure.
 //
 // Layout, each section padded to 4 bytes:

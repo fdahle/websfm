@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Keep valid depth maps (Build Depth Maps ▸ Keep valid depth maps): which saved maps a
 // new run can keep instead of computing them again. Pure.
 //

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Die Abfrage zum Herunterladen von Modellgewichten.
 export default {
   title: 'Modelldateien herunterladen',

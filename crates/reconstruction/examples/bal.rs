@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The bundle adjustment on a BAL problem (Bundle Adjustment in the Large, Agarwal et al.
 // 2010, grail.cs.washington.edu/projects/bal), for comparing it with Ceres on the same
 // objective (scripts/bench/suites/bal/run.mjs). Prints one JSON line.

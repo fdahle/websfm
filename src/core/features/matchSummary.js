@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The closing line of a matching run (stores/matching/matchAll.js): what the pairs came
 // to. A pair that could not be matched at all (keypoints or descriptors missing, a
 // worker error) has status 'error' and its own error line; the run counts them, and a

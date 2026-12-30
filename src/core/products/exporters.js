@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure exporters: turn reconstruction / product data into standard interchange
 // formats. No DOM/Blob here. The writers whose output scales with points / faces /
 // cells are generators of bounded PARTS (core/io/parts.js); the caller folds them

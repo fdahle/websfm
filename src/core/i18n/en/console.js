@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The console panel (components/layout/DevConsole.vue): its tabs, buttons and filter.
 // The log lines and the command replies stay in English (docs/conventions.md ▸ Text in
 // the UI), so they are not here.

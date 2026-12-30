@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Golden-output runner for sfmGolden.test.js (see there). Kept free of vitest so a
 // plain node script can drive the same scenes (timing, heap probes).
 

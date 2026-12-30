@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { it, expect } from 'vitest'
 import { normalizeProductLayers, productMapBlocker, placeProductLayer } from './productLayers.js'
 import { MODEL_MAP_CRS } from './modelMap.js'

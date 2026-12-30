@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // GCP accuracies as covariances. No map projection here (the solver reads this file):
 // moving a GCP to another CRS with its accuracy is gcpReproject.js.
 

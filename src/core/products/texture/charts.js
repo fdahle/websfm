@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Texture charts (plan-texture ▸ Pipeline 3). Pure.
 //
 // A chart is a connected group of faces that took the same view. Its UVs are where its

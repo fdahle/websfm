@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The browser's file chooser without a permanently mounted <input type=file>. The
 // input is attached (hidden) only while the chooser is open — a detached one can be
 // collected before it fires — and removed on `change` or `cancel`. `onPick` gets

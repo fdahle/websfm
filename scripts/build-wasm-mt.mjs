@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The threaded build of crates/reconstruction → src/wasm/reconstruction-mt (crates/README.md
 // ▸ Threads). Part of `npm run build:wasm`. It needs nightly Rust with rust-src and the
 // wasm32 target (`rustup component add rust-src --toolchain nightly`, `rustup target add

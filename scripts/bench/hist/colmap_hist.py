@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """COLMAP reference run for a historical aerial / satellite frame set with surveyed GCPs
 (HistoriX benchmark layout: preprocessed_images/, image_mask.tif, gcp.csv,
 camera_model_intrinsics.csv), scored the same way as websfm and Metashape:

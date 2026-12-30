@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Which WebSfM a page is: the newest release at the site's root, or the pinned copy of
 // a release at /v/<version>/, which stays as it is when the site moves on
 // (docs/deployment.md ▸ Pinned versions). All of them share the origin, so they share

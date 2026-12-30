@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure pairwise-match acceptance decision, extracted from useMatchesStore.matchPair
 // so the gate can be unit-tested in isolation (plain data in, verdict out — no Vue /
 // OPFS / worker). Given a geometric-verification result (F-RANSAC inliers + H/F

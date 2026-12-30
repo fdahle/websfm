@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { formatClock, formatRemaining } from './timeFormat.js'
 import { pluralize, nounFor } from '../core/textFormat.js'
 import { msg } from '../core/i18n/msg.js'

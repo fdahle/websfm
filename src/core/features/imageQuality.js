@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Per-image quality: a sharpness score for finding blurry frames, plus exposure
 // diagnostics. The Metashape "Estimate Image Quality" analogue. Pure: a decoded
 // raster in, plain numbers out — the worker owns decoding.

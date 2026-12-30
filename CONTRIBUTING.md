@@ -50,6 +50,7 @@ tests, the headless pipeline bench and rebuilding the WASM.
 
 ```bash
 npm run format      # Prettier: formats the files
+npm run notices     # adds the copyright notice to new source files
 npm run check       # what CI checks: format:check, typecheck (with ESLint), unit tests
 ```
 

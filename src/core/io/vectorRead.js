@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Vector files read into GeoJSON features, for the same import as a GeoJSON file
 // (core/io/geojson.js classifyFeatures): points become GCPs, polygons a polygon layer.
 // Written from the specifications: the ESRI Shapefile Technical Description (1998) with

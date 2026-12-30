@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { REFERENCES, citeShort, formatReference, referenceUrl, parseRefKeys } from './references.js'

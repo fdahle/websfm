@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Texture lab: rerun the mesh texture (core/products/texture/) in Node on a real
 // project, in seconds instead of a browser pipeline run per change.
 //

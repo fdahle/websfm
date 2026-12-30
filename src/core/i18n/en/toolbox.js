@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The floating toolboxes over the 3D view and the photos (components/viewers/*Toolbox.vue).
 export default {
   scaleBar: {

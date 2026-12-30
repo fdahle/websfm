@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // User-facing default settings — single source of truth for values a *user* can
 // change from a modal. The rule (see CLAUDE.md ▸ Conventions): every knob here is
 // prefilled by its modal AND used as the core fallback, so the two can never drift.

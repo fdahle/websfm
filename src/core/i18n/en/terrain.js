@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Tools ▸ Products ▾ ▸ Slope, Aspect, Hillshade (components/modals/products/TerrainModal.vue)
 // and its step effects (core/stepEffects/terrain.js).
 export default {

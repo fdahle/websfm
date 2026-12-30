@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Project settings ▸ Project storage ▸ Check files: reads the open project's folder for core/projectCheck.js
 // and carries out the repairs it offers (ProjectFilesCheck.vue shows both).
 import * as opfs from '../utils/opfs.js'

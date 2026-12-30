@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { cutFeatures } from '../../core/io/antimeridian.js'
 import { crsWkt } from '../../core/crsRegistry.js'
 import {

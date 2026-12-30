@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Keypoints and matches from plain text or CSV (Import ▸ Keypoints, Import ▸ Matches): what
 // another detector or matcher writes, without its own project format. Pure: text in,
 // plain arrays out; the import (composables/useFeatureImport.js) matches the names to

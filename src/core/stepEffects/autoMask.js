@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Masks… does to these photos (AutoMaskModal.vue): with Rules, the
 // edges, the text, the colour key, the flat areas and all but the object, in the order
 // composables/useAutoMaskRun.js runs them; with Files, the mask files and how they pair

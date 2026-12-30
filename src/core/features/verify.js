@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import init, { verify_matches_hf } from '../../wasm/matching/matching.js'
 
 // Geometric verification gate shared by BOTH matcher paths — brute-force

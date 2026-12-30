@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Project storage: the Origin Private File System, or a folder the user picked
 // (setProjectRoot). One module per kind of data under ./opfs/; this file is the
 // public surface, so callers keep `import * as opfs from '…/utils/opfs.js'`.

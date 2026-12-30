@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Preserve the source identity, numeric frame and units; display styling never
 // invalidates a measurement. Coordinates and sampled heights are snapshots.
 // An imported reference raster (useExternalStore) carries a geoTransform; a computed DEM

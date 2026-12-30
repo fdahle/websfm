@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Per-image files: originals, derived blobs (display, compute, thumb, pyramid),
 // masks and depth-map previews.
 import { trackPersistence, ignoreMissing } from '../persistence.js'

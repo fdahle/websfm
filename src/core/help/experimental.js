@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Features that work but have not yet been checked on enough real data to trust their
 // results without a second look. Each shows an "Experimental" badge where it is chosen
 // (ExperimentalBadge, SettingsStep's `experimental`); the hover text says what has not

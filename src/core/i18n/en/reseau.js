@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Detect Reseau (components/modals/images/ReseauModal.vue): the reseau crosses of film
 // scans, as a per-scan correction, or to stitch scans made in two halves.
 export default {

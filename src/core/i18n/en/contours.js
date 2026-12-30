@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Tools ▸ Products ▾ ▸ Contour Lines (components/modals/products/ContoursModal.vue) and its
 // step effects (core/stepEffects/contours.js).
 export default {

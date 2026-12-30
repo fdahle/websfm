@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Sparse gradual selection does (GradualSelectionModal.vue): select
 // tie points by a quality criterion, then delete them and re-adjust
 // (core/sfm/gradualSelection.js). Each line is a message (core/i18n); its words are in

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Products ▸ right-click ▸ Symbology… for a DEM or an orthophoto
 // (components/modals/products/ProductSymbologyModal.vue). The ramp names are
 // cloudStyle.ramps.

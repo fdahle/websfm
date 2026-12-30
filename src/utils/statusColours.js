@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The status colours for what is drawn in script (canvas overlays): good, warning and
 // bad, in the palette Settings ▸ General ▸ Colour-blind-safe colours picks. The same
 // colours as style.css --tone-good/--tone-warn/--tone-bad, for the DOM.

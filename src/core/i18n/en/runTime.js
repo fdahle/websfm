@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // How long a step took last time, in the footer of its dialog (core/runTimes.js).
 export default {
   seconds: '{n, number} s',

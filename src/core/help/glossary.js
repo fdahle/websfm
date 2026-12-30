@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // In-app glossary content: markdown files under src/glossary/, each with a
 // small frontmatter block (id/title/summary/aliases) and a markdown body.
 // Parsing is a pure function (no Vue/DOM) so it stays unit-testable and the

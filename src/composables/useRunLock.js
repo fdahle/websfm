@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { ref } from 'vue'
 import { RUN_SAFE_IDS } from '../core/help/ribbonTabs.js'
 import { t, tx } from './useI18n.js'

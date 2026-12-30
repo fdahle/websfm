@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Before a run that writes much (Detect Features, Depth Maps, Dense Model, DEM,
 // Orthophoto) into a project in browser storage: the forecast of what it writes
 // (core/storageForecast.js) against the space the browser reports free. When it will

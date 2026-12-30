@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A vector layer (polygons such as image footprints, or lines such as contours) as DXF,
 // ESRI Shapefile and OGC GeoPackage. Pure: each writer takes the layer's GeoJSON
 // FeatureCollection (core/io/geojson.js polygonSetToGeoJson, already in the CRS the file

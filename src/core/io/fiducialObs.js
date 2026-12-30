@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Fiducial-mark pixel-observation file parsing (F4).
 //
 // Scanner software / prior tooling exports clicked fiducial positions as a

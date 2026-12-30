@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Symbology of the computed DEM / orthophoto (Products ▸ right-click ▸ Symbology…).
 // Pure: the modal, the products worker and the viewers all read the same resolved
 // style, so the sidebar preview, the tab and the map can never disagree.

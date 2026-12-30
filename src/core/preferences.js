@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Every key WebSfM keeps in this browser's localStorage, by what Settings ▸ Storage ▸
 // Reset all settings and Export settings do with it. preferences.test.js fails on a key
 // the code uses that is not listed here, so a new preference is never left out.

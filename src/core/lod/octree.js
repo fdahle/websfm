@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Level-of-detail octree for point clouds (dev/planning/plan-lod.md ▸ L1). Pure: no
 // Vue, Pinia, OPFS or DOM; plain typed arrays in and out.
 //

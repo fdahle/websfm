@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Fiducial template matching on film scans (F4 follow-up).
 //
 // Within one scan batch the film frame lands in nearly the same scan position

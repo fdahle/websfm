@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The external store's sampling: heights from a reference DEM at project coordinates
 // (the query is reprojected, the raster keeps its CRS: useExternalStore.js ▸ invariant
 // 2), a sampler for many points, GCP picking and the raster under a map position.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The package's entry websfm-core/colmap: the solved model as COLMAP keeps one. The app
 // exports straightened (undistorted) photos with PINHOLE cameras; here the photos stay as
 // they are, so the default writes each lens as COLMAP's own model of it.

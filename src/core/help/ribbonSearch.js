@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The ribbon's command search (Ribbon ▸ Search commands): every command the ribbon shows,
 // with where it lives, and the ones a typed query finds, best first. Pure: the ribbon
 // passes its tabs and its words (the user's language), so the places read as the ribbon

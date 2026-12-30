@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Co-register DEM does (CoregisterDemModal.vue): the stable ground it
 // compares, the horizontal shift, the scale, the vertical shift, the tilt, and what it is applied
 // to (core/products/demCoregistration.js). Messages from core/i18n/<lang>/coregister.js.

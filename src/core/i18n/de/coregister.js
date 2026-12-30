@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Werkzeuge ▸ Produkte ▾ ▸ DEM ko-registrieren.
 export default {
   title: 'DEM ko-registrieren',

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Minimal dependency-free ZIP writer (STORE method, no compression). Two forms
 // over the same records:
 //   zipStore(entries)        — sync, Uint8Array in → Uint8Array out, for small sets.

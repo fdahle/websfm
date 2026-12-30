@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { isStorageFull } from './opfs/base.js'
 
 // A browser-stored project that runs out of space can move to a folder on disk and

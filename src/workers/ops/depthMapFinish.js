@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A finished depth map made ready to hand on (Dense Stage A): the pixels no source
 // measured and the speckles dropped, the mask applied, its colours and preview PNG made,
 // and its log line. Moved from workers/ops/dense.js (R2).

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Mesh to Points: area-weighted random samples of a mesh surface, coloured by vertex
 // colour or texture (core/products/meshEdit.js). Pure.
 

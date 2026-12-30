@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // CHANGELOG.md as data, for Help ▸ What's New and for `npm run release`
 // (scripts/release.mjs). The file follows Keep a Changelog:
 //

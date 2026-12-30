@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // SIFT descriptor space — which normalisation a stored descriptor buffer is in, and
 // the one conversion between them.
 //

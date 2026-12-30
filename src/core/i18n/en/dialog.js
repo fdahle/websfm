@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The parts many dialogs share (components/modals/ui/): raster size, output step,
 // Presets ▾, coordinate frame, CRS suggestion, Import as, file name, "nothing to act on".
 // {kind} selects a product: dem, ortho, mesh, dense.

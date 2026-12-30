@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The mask toolbar over a photo in mask edit (components/viewers/MaskToolbar.vue,
 // composables/useMaskEditor.js, composables/useSmartSelect.js).
 export default {

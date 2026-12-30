@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Dense reconstruction: PatchMatch multi-view-stereo depth maps (slanted-plane
 // hypotheses, red-black propagation, plane-induced-homography ZNCC).
 use wasm_bindgen::prelude::*;

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Decide whether an imported georeferenced raster is a DEM (elevation) or an
 // orthophoto (imagery), so the import can route without forcing the user to
 // declare it first. Mirrors importKind.js's contract — { kind, confidence,

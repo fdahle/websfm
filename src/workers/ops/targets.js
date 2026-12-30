@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Target ops: checker targets at predicted positions and printed tags (AprilTag, ArUco).
 
 import { fromScaledPx } from '../../core/sfm/geometry.js'

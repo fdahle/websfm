@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The operation registry: one list of what WebSfM can do, for every caller that is not
 // the mouse. The assistant, `window.websfm` (a script or browser agent in the tab) and,
 // once browsers ship it, WebMCP all take their operations from here

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Interior orientation for scanned film (F4).
 //
 // Scanned historical film has scan geometry ≠ camera geometry: every scan places

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Look through a photo's camera (Viewer3D.vue ▸ double-click a camera): where the 3D
 // view's camera goes, and where on screen the photo lies over the model. Pure.
 //

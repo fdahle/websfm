@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // ── Interim bundle-adjustment acceptance (pure) ───────────────────────────────
 // The crate's Levenberg–Marquardt descends a Huber-robustified cost (bundle.rs
 // `robust_cost`, δ = 2.5 × median residual), but reports PLAIN RMS before and after.

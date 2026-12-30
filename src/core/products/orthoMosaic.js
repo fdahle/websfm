@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The orthophoto mosaic (blend 'mosaic', plan-ortho-mosaic O2–O5): per-cell labels by
 // geometry, majority smoothing, gains, feathering and the seam survey. ortho.js
 // orthorectifyTiled drives these per block. Pure: no Vue/Pinia/OPFS/DOM.

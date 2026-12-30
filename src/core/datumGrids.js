@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Datum grid shift files the user loaded (an NTv2 .gsb, or PROJ's GeoTIFF grids from
 // cdn.proj.org), kept in app storage by the name a definition gives in `+nadgrids`
 // (coreIo readDatumGrid) and read into proj4 here, on the page and in each worker.

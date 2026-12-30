@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Find GCPs (components/modals/georef/FindGcpsModal.vue) and the effects of its steps
 // (core/stepEffects/findGcps.js).
 export default {

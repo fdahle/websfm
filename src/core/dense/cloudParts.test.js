@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { afterEach, describe, it, expect } from 'vitest'
 import { joinCloudParts } from './cloudParts.js'
 import { isSharedArray, setBigArrayCaps } from '../bigArray.js'

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // An image's keypoints as typed arrays — never one JS object per keypoint
 //. An object per keypoint ({x, y, nx, ny, scale, response, color}) was
 // ~150 B of V8 heap each: 0.39 GB for quarry's 2.56 M keypoints, and the heap ceiling

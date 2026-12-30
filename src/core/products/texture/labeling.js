@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // One source view per face (plan-texture ▸ Pipeline 2). Pure.
 //
 // A Markov random field over the face adjacency: the data term prefers each face's

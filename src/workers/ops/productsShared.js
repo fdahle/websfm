@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What the product ops (dem.js, ortho.js, rasterTools.js) share: the frame rebuild,
 // the product extent, the side cap and reading a block-built DEM back as a grid.
 

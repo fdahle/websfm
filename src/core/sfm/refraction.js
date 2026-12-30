@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Atmospheric refraction of the rays between the ground and a camera high above it.
 // Pure, no Vue/Pinia/OPFS/DOM.
 //

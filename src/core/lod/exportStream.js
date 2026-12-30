@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A streamed cloud written out node by node (dev/planning/plan-lod.md ▸ L5): the
 // octree is read one node at a time, so the file is never in memory whole. Pure over
 // a reader (core/lod/reader.js); yields parts for a Blob, the header last for LAS

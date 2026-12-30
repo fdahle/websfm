@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { computed, shallowRef } from 'vue'
 
 // Help HTML for the always-mounted inline help (GlossaryTerm, FieldHelp) without

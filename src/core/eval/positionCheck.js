@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { cameraCenter } from '../sfm/geometry.js'
 import { fitSimilarity, applySimilarity } from '../products/georef.js'
 import { WGS84_A, WGS84_E2 } from '../constants.js'

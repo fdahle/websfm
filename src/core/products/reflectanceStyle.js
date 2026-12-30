@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The style a reflectance map opens with (Reference Data ▸ Style bands…), from its band
 // names: NDVI where it has NIR and red, else true colour, else its first band in grey.
 import { bandForRole, indexBands } from '../io/rasterStyle.js'

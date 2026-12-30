@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Classify Points does (ClassifyGroundModal.vue): drop a cloth onto
 // the upside-down cloud, label the points by their distance to it
 // (core/products/groundFilter.js), then find buildings and vegetation among the points

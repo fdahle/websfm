@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Guided GCP marking — predict where a GCP should land in an image the user is
 // about to mark on, using the poses of the current sparse cloud. Pure, no
 // Vue/Pinia/OPFS/DOM.

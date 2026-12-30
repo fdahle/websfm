@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The processing dialogs open now, as the assistant sees them: each dialog that keeps its
 // settings (useDialogSettings.js) is entered here while it is open, with what it holds,
 // what its steps say they will do (SettingsStep's effects) and how to fill its fields.

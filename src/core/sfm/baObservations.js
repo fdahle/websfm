@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Bundle-adjustment observation lists (pure).
 //
 // One observation = one point seen by one camera at one keypoint. Every SfM bundle

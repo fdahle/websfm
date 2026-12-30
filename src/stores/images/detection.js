@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { computeSourceOf } from '../../utils/image.js'
 import { learnedDetector, detectorLabel } from '../../core/features/learnedDetectors.js'
 import { useModelsStore } from '../useModelsStore.js'

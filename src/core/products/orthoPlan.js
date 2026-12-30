@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // How a tiled orthophoto visits its maps: block groups, the visit sequence, the
 // replayed MIN cache that prices a grouping, and the cache log. ortho.js
 // orthorectifyTiled plans with these. Pure: no Vue/Pinia/OPFS/DOM.

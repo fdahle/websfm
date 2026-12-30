@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // The toolbox of the point selection (Tools ▸ Point Cloud ▾ ▸ Select), over the 3D view
 // (Viewer3D.vue): what is selected and what to do with it, and undo / redo of the

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Film-scan ops: fiducial template matching and spot detection, réseau detection,
 // growth and stitching, and splitting a panoramic strip (F4 auto-measurement).
 

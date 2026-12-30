@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The Guide window (components/guide/GuideModal.vue). The articles themselves are the
 // help's markdown (src/guide/).
 export default {

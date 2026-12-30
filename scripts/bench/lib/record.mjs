@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // record.json: the conditions one run ran under, written beside its results by every
 // runner the CLI and the scoreboard start. Two numbers compare only when their records
 // agree on what should not differ (the config, the photos, the machine, the backend);

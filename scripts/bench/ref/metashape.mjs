@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Metashape reference run on a bench config's images: Metashape's sparse alignment at its
 // own defaults (metashape_align.py), timed per stage with its peak memory, and scored with
 // the SAME camera-position check the bench applies to WebSfM (ref/ref-score.mjs), so the tools

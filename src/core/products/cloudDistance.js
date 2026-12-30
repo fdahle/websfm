@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Cloud-to-cloud (C2C) and cloud-to-mesh (C2M) distances — change detection
 // between epochs, checking a cloud against a reference model. Pure, no
 // Vue/Pinia/OPFS/DOM — plain data in, plain data out, side effects via the

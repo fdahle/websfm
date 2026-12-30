@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Referenzraster importieren (components/modals/import/ImportRasterModal.vue).
 export default {
   title: { accuracy: '{name} — Genauigkeit & Höhenbezug', confirm: 'Referenzraster — Typ bestätigen' },

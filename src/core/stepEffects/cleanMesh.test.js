@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { cleanMeshEffects as effects, cleanMeshShorts as shorts } from './cleanMesh.js'
 import { CLEAN_MESH_DEFAULTS } from '../defaults.user.js'

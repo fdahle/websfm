@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Project settings ▸ Project storage ▸ Check files: a project's files held against what
 // its documents say.
 // Pure: it takes a listing of the project folder and the documents read from it, and

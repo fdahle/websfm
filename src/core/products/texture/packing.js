@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Rectangle packing into atlas pages (plan-texture ▸ Pipeline 4). Pure.
 //
 // Skyline, bottom-left: each page keeps its skyline, the top edge of what has been

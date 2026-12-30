@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { textureEffects as effects, textureShorts as shorts } from './texture.js'
 import { TEXTURE_DEFAULTS } from '../defaults.user.js'

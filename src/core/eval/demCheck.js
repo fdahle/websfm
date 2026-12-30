@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure DEM-vs-GCP vertical check for Evaluate ▸ DEM vs GCPs (PLAN-eval-views
 // step 7). An independent end-to-end accuracy check (DEM height vs surveyed GCP Z),
 // not a fit residual — the most valuable number in the tab.

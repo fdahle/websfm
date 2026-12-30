@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Reference runs kept for reuse: ref/<tool>-<version>/<job id>-<key>/.
 //
 // COLMAP, Metashape and ODM do not change when WebSfM does, so a scoreboard run takes their

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Coarse tie points out of the survey-held solves (pure).
 //
 // A tie point found at a coarse level of the keypoint pyramid is a large blob whose

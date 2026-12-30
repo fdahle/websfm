@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Chunked export output. A writer here yields bounded PARTS (strings or
 // Uint8Arrays) instead of one string or one buffer, and the caller folds them into
 // a Blob (utils/blobParts.js `partsToBlob`). Two V8 limits make this load-bearing

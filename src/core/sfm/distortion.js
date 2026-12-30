@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Lens models: Brown–Conrady (radial k1,k2,k3 + tangential p1,p2), its rational
 // extension (k4,k5,k6 in a denominator, OpenCV's CALIB_RATIONAL_MODEL) and the
 // Kannala–Brandt fisheye (OpenCV fisheye / COLMAP *_FISHEYE).

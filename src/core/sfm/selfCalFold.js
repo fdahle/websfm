@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The run's lens state for one single-model run: which images share a calibration (a
 // sensor, or a sensorless image alone), each group's complete lens, each image's
 // K-frame size, and the pinhole view of every image's keypoints and GCP marks.

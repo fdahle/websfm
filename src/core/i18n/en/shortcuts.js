@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The Keyboard Shortcuts dialog's words, read from the table the key handlers use
 // (core/help/shortcuts.js), so its English is written once: shortcuts.group.<group id>
 // and shortcuts.does.<shortcut id>. Another language words them in <lang>/shortcuts.js.

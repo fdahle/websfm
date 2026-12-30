@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { colourSafe } from '../composables/useUiSettings.js'
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import {

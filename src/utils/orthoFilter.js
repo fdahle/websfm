@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { orthoFilterSteps } from '../core/products/productStyle.js'
 
 // An orthophoto's brightness/contrast/gamma (core/products/productStyle.js) as a

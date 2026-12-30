@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { beforeAll, describe, expect, it } from 'vitest'
 import { computeDepthMap } from '../sfm/reconstruction.js'
 import { depthMapForImage } from './mvs.js'

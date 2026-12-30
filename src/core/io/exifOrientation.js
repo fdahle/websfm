@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The EXIF orientation tag as a number (exifr writes it in words unless asked not to).
 const ORIENTATION_NUMBER = {
   'Horizontal (normal)': 1,

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Find GCPs does (FindGcpsModal.vue): match the orthophoto to the
 // reference coarse to fine (or fit the sparse cloud to a reference DEM), keep sparse
 // tracks near the matches spread over the block, then review them and fill their

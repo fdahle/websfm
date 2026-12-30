@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // A row of selectable option cards — SegmentedControl's richer sibling, for a setting
 // whose options are easier to recognise than to read (each card can carry a small

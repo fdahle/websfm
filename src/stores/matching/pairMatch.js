@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // One image pair through the matcher: descriptors or LightGlue, the subset gate,
 // the ratio test and cross-check, the fundamental-matrix verification and the
 // acceptance gate, and the entry it leaves in the match store. Split out of

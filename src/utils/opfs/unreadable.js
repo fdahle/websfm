@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A document there but unreadable when the project opened (base.js readJsonDocument)
 // loads as none, and the store goes on without it, so it is never taken for missing
 // and written over: its bytes are set aside as <stem>.unreadable.json first, and one

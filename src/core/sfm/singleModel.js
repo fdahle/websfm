@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // One incremental SfM model from one seed (reconstructSingleModel): owns the run's
 // model state — the camera Map, the track store, the image ids — and wires the stages
 // over it in order: run record + gates (runRecord.js), ingest (ingest.js), seed

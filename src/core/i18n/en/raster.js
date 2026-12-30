@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Build DEM (components/modals/products/DemModal.vue) and Build Orthophoto
 // (OrthoModal.vue), their step effects (core/stepEffects/raster.js) and the surfaces an
 // orthophoto can be built on (stores/reconstruction/cloudList.js).

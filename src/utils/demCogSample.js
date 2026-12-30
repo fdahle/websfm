@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { sampleDemAtGcps, sampleDem } from '../core/eval/demCheck.js'
 import { demRef } from '../core/products/demWindow.js'
 import { readDemWindow } from '../workers/computeClient.js'

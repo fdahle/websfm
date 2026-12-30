@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A small dense linear system A·x = b, by Gauss-Jordan elimination with partial
 // pivoting: the normal equations of the fiducial fits (a few unknowns). Pure.
 // → x, or null when a pivot falls below 1e-12 (the system is singular).

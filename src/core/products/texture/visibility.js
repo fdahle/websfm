@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Which views see which faces, and how well (plan-texture ▸ Pipeline 1). Pure.
 //
 // Per view the mesh is rasterised into a depth buffer (its own z-buffer, not the depth

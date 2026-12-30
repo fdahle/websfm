@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Screen-space point selection for the 3D viewer's rectangle / lasso tool. Pure:
 // plain typed arrays + a 4×4 matrix in, a Uint8Array mask out. No three.js, so the
 // same function can run on the main thread (live highlight) or in a worker.

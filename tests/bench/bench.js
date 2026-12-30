@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Headless pipeline bench: the real Pinia stores, worker pool and WebGPU matcher,
 // driven without the UI. scripts/bench/websfm/run-bench.mjs loads this page in Chrome and
 // calls window.bench.* in order. Every useLog line is mirrored to the browser console

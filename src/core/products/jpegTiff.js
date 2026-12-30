@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // An orthophoto as a JPEG-compressed tiled GeoTIFF, the form GDAL writes for imagery
 // (COMPRESS=JPEG, PHOTOMETRIC=YCBCR): several times smaller than DEFLATE on photographs,
 // at a small loss. Transparency is an internal mask, a 1-bit DEFLATE image beside each

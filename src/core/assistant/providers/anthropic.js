@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The assistant on Anthropic's API (Claude). One provider of core/assistant/providers/:
 // it turns the generic turn of conversation.js into Anthropic's requests and its replies
 // back into tool calls, and keeps the conversation in Anthropic's own message format,

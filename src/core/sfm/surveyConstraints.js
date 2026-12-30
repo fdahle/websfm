@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Survey constraints for bundle adjustment — camera-position/orientation priors
 // and GCP anchors — built from a model and the external evidence. Pure: the
 // incremental pipeline (bundleSession.js) and the gradual-selection refinement

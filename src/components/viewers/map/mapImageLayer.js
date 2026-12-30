@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The Photos layer of the 2D map (View ▸ Map ▸ Photos): source images drawn on their
 // ground grids from the aligned model (core/products/photoGrid.js), or into their
 // footprints by the homography of core/products/imageOverlay.js. One

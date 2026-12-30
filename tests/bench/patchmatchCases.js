@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // PatchMatch on synthetic scenes with a known depth: the cases both kernels, the Rust one
 // (mvs.rs, src/core/dense/patchmatchQuality.test.js on every push) and the WebGPU one
 // (patchmatch.wgsl, tests/bench/gpuDepthCheck.js, the nightly browser suite), are held to.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The external store's edits to a raster: its kind (DEM / ortho), its display style
 // (with the preview repaint) and its accuracy and vertical datum.
 //

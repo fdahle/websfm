@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Sensors ▸ Camera groups: the camera group table (components/controls/SensorTable.vue).
 export default {
   mode: {

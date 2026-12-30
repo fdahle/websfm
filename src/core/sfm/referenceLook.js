@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The learned coarse look of Find GCPs (workers/ops/referenceGcps.js): which scales
 // and rotations to try, and the rotated raster each one matches. Pure.
 //

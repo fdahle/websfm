@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The match list (components/modals/inspect/MatchListModal.vue) and its graph view
 // (components/viewers/MatchGraph.vue): every verified pair, how it sits in the sparse
 // model, and excluding a pair from reconstruction.

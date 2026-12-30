@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure DEM-vs-reference-DEM comparison for Quality Report ▸ Products (TODO.md ▸
 // A-6). The computed DEM minus an imported reference DEM over their overlap: an
 // independent, area-wide accuracy check where DEM vs GCPs is a handful of points.

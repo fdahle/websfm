@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The time each processing step took last in each project, kept in this browser
 // (core/runTimes.js says what is said with it). The open dialog's footer hint
 // (RunTimeHint.vue) arms what its Run would time: the step, the project, the photos and

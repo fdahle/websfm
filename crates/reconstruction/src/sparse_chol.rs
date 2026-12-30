@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 //! Sparse supernodal Cholesky of the reduced camera system (plan-sfm-scale ▸ S2).
 //!
 //! The reduced system of a bundle adjustment is sparse: a camera couples only with the

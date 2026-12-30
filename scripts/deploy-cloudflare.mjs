@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Deploy dist/ to Cloudflare (deploy/cloudflare/, docs/deployment.md ▸ Cloudflare).
 // Build first, with the models and examples fetched:
 //

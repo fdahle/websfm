@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Qualitätsbericht ▸ Genauigkeit (components/modals/eval/EvalAccuracySection.vue).
 export default {
   tab: {

@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """Metashape's checkpoint error on a finished alignment: the GCPs as check points, from the
 same image marks the WebSfM bench uses (docs/BENCHMARKS.md ▸ positions in the solve).
 

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { REPO_URL } from '../core/bugReport.js'
 import { APP_VERSION, BUILD_ID, BUILD_SITE } from './appBuild.js'
 

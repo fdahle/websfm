@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Do the photos of a camera group look like scanned film? (pure)
 //
 // A sensor is film only when the user says so (Sensors ▸ Kind, or a calibration

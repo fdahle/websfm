@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // The note the Quality Report and the Project Summary show while internal tuning values
 // are changed (Debug ▸ Flags, stores/tuningOverrides.js): which ones, and their defaults,

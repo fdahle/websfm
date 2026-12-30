@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Multiband (Laplacian pyramid) seam blending for the mosaicked orthophoto (plan O4b).
 // Pure, typed arrays, one block window at a time.
 //

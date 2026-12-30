@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A mesh split into blocks for the worker pool, as Decimate runs it on a large mesh: each
 // worker decimates one block with the vertices it shares with another block LOCKED
 // (meshDecimate.js `locked`: never moved or removed), so the blocks still meet vertex

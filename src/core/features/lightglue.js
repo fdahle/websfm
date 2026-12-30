@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // LightGlue matcher wrapper — the learned joint matcher, one network per detector.
 // Replaces brute-force NN + Lowe ratio: it takes BOTH images' keypoints +
 // descriptors and emits correspondences directly. Runs via core/features/ort.js (same

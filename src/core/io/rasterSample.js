@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // THE raster sampler. One bilinear implementation, shared by the computed-DEM
 // check (core/eval/demCheck.js) and the imported reference rasters
 // (core/io/rasterSource.js) — a second sampler would be a second set of

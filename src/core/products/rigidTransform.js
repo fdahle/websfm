@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Rigid and similarity transforms of clouds: the one transform representation,
 // manual transforms (a matrix, Euler angles), composition and the point-pair fit. ICP
 // is core/products/icp.js. Pure, no Vue/Pinia/OPFS/DOM — plain data in, plain data out.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Why a cloud or a product is outdated (core/products/productSet.js outdatedReasons) and
 // why a DEM's or orthophoto's frame is no longer the project's (stores/reconstruction/
 // frames.js productFrameStatus). Lower case: they follow "Outdated: " and the frame banner.

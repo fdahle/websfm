@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The console's `run`: every processing step a workflow can run unattended is a stage
 // it takes, with that step's settings as key=value (docs/conventions.md ▸ The console ▸
 // Everything can be typed). Derived from the workflow blocks (core/workflow.js), so a

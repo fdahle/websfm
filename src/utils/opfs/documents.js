@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The small per-project JSON documents: control points, shapefiles, scale bars,
 // measurements, workflows, sensors and camera poses. They live in the project's data/
 // folder (core/projectLayout.js); a project saved before format version 3 had them at

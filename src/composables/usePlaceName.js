@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { ref, watch } from 'vue'
 import { loadPlaces, nearestPlace, placeMessage } from '../core/places.js'
 import { uiLocale } from './useI18n.js'

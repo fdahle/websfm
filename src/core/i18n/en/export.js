@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Every Export ▸ … dialog (components/modals/products/ExportModal.vue): one per kind of
 // export, with its formats as cards (`label`, `blurb` under it, `hint` for the step's
 // line when the format needs more than its blurb), the kind's own settings and the file.

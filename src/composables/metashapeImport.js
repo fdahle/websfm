@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Import ▸ Interoperability ▸ Metashape Cameras: one chunk of a Metashape XML export
 // (core/io/metashapeXml.js) in the project's coordinate system. The CRS work needs the
 // proj4 registry, so it lives here; the conversion itself is pure.

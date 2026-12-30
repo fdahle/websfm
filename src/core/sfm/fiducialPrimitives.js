@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Shared low-level primitives for template-free fiducial search.
 //
 // Three primitives: generate an analytic prototype, measure the film rectangle,

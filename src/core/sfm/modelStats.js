@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Read-only health measures of a single-model run's current state (singleModel.js and
 // the stages it wires): residual summaries, the per-observation reprojection residuals
 // and the track-length histogram. Pure — every input is passed in; nothing is mutated.

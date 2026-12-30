@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Coordinates are already in the raster's recorded frame. No implicit scaling.
 import { sampleRaster, worldToPixel } from '../io/rasterSample.js'
 import { polygonSpans } from './polygonSpans.js'

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The control check and the a posteriori precision of the last survey-held bundle
 // adjustment (bundle/precision.rs through reconstruction.js parsePrecision).
 //

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Weiteres ▸ Systeminfo, und die Browserfunktionen aus core/browserSupport.js (auch der
 // Hinweis beim Start).
 export default {

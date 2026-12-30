@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Image retrieval for pair selection: which photos look alike, before any pair is
 // matched. Each photo's local descriptors are summarised in one VLAD vector (Jégou et al.
 // 2010): every descriptor is assigned to its nearest word of a small codebook, and the

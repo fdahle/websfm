@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """COPC test files, written by PDAL (the reference COPC writer).
 
     conda create -n copc_tools -c conda-forge pdal python-pdal numpy

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { orthorectify, orthorectifyStreamed, orthorectifyTiled, orthoTiledWorkingBytes } from './ortho.js'
 import { smoothLabels, chamferTo, mosaicSeamCells, orthoHalo } from './orthoMosaic.js'

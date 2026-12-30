@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Import Video (components/modals/import/ImportVideoModal.vue): which frames of a
 // video become images.
 export default {

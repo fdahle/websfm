@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The assistant's read tools beyond the log and the help: a dialog's settings, the
 // project's tables, the console's reference and System info.
 import { describe, it, expect } from 'vitest'

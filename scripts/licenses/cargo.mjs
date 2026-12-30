@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The Rust crates compiled into WebSfM's WebAssembly modules, with their license texts:
 // src/wasm/third-party.json, which the build merges into the third-party notices
 // (notices.mjs). `npm run build:wasm` runs this after the modules are built, so the list

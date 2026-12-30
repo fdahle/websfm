@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The rays of one tie point in the 3D view (Alt+click a point of a sparse model,
 // view3d.rays; Viewer3D.vue): a line from the point to each camera that sees it,
 // drawn over the model, and a toolbox with how many photos see it, which, and the

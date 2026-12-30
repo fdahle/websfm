@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A workflow block's settings in the user's words: the Workflow Builder shows them, and
 // Rebuild Outdated names the ones a step runs with. The names are in
 // core/i18n/<lang>/workflowBuilder.js; the core table's English stands in where the

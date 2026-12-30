@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Download the redistributable ONNX weights into public/models/ for a deploy.
 // They live as assets on the `models-v1` GitHub release (the SAM2 encoder alone is
 // over GitHub's 100 MB per-file limit, so they cannot be committed), and a release

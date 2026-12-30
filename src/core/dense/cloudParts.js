@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The finished slabs of a fusion run joined into one dense cloud, in slab order (so a
 // run is deterministic for a given plan). Pure.
 //

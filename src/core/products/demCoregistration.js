@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Co-registration of a DEM to a reference DEM (Tools ▸ Products ▸ Co-register DEM…):
 // the chain xDEM runs (xDEM contributors), each step optional, on cells of stable
 // ground. Pure.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Mesh generation (screened Poisson) — pure, no Vue/Pinia/OPFS/DOM. A products-stage
 // concern like dem.js / ortho.js. Takes the flat dense cloud (pos/col/nrm), runs the
 // wasm Poisson solver (injected — the worker wires the real one; tests pass a stub),

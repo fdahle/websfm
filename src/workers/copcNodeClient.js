@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Client for workers/copcNode.worker.js: the 3D view's COPC node reads, off the main
 // thread. Two lazily spawned workers, round robin (the view keeps a few loads in
 // flight). A worker crash rejects what it held; the next request spawns a fresh one.

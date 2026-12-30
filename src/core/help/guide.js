@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // In-app "Guide": task-oriented help for the pipeline *operations* and their
 // parameters — the "how do I choose this value" companion to the concept-oriented
 // glossary (src/glossary/**, core/help/glossary.js). One markdown file per operation lives

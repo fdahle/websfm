@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { beforeAll, describe, it, expect } from 'vitest'
 import fc from 'fast-check'
 import { fitSimilarity } from './georef.js'

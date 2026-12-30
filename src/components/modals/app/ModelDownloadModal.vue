@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // Consent + progress for the on-demand ONNX model download (useModelsStore).
 // Opened automatically the first time a learned backend (SuperPoint / LightGlue /

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Anonymous fiducial-spot detection. This module deliberately knows nothing
 // about camera certificates, metric marks, focal length or principal point.
 //

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Graph-cut seamlines for the mosaicked orthophoto (plan O5). Pure.
 //
 // The nearest-nadir partition puts every seam halfway between two photos' nadir

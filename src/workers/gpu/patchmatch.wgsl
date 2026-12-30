@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // PatchMatch MVS — WebGPU compute shader.
 //
 // PHASE 2b: multi-source PatchMatch ported from crates/reconstruction/src/mvs.rs.

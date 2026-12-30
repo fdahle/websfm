@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The repository's own documentation (README, ARCHITECTURE, AGENTS, CONTRIBUTING,
 // docs/, the folder READMEs) points at files: relative links, and paths in backticks
 // such as `core/products/dem.js`. A rename or a deleted module leaves those behind, and

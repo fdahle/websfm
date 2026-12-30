@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { ensureProjection, isGeographic, metresPerCrsUnit, transform } from '../../core/crs.js'
 import { WGS84_A, WGS84_F } from '../../core/constants.js'
 import { isGroundControl } from '../../core/io/gcp.js'

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // One routing rule for keyboard shortcuts that several window/document keydown
 // listeners would otherwise all answer. The viewers (3D selection, raster/map
 // measuring) register before App's global handler (a child mounts before its

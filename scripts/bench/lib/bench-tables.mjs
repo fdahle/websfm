@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The tables of docs/BENCHMARKS.md, written from docs/benchmarks.json (the scores of the
 // published run, suites/publish.mjs). Pure: data in, markdown out, so a unit test can hold
 // BENCHMARKS.md to the data without the bench disk.

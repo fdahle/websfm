@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The turntable in the 3D view (Viewer3D.vue; View ▸ Present ▸ Turntable): the camera
 // circles the orbit centre about the scene's up axis, so the model turns
 // counter-clockwise seen from above. "Record one turn" saves exactly one turn of the

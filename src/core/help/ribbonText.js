@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The ribbon's words as catalogue entries (core/i18n). The tables stay the English
 // source, readable where the commands are defined: ribbonTabs.js (labels, tips, menu
 // blurbs, sections, groups, tabs) and commands.js (the prerequisite reasons). This turns

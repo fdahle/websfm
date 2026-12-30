@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What a long run says to someone not looking at it: the tab title, the desktop
 // notification when it ends, the toast when it logged errors (utils/runAttention.js).
 export default {

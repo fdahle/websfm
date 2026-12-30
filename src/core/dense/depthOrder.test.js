@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { cuthillMcKeeOrder, depthRunOrder, depthRunOrderFor, greedyOrder } from './depthOrder.js'
 import { peakLiveRasterBytes } from './memBudget.js'

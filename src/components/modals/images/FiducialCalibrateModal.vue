@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 import { closeUnlessDirty } from '../../../composables/useConfirmations.js'
 import { ref, computed, watch } from 'vue'

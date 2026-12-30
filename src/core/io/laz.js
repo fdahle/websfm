@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // LAZ (compressed LAS) interop. Pure — the arithmetic coder is **injected**, the
 // same way core/products/geotiff.js takes its `deflate`, so this module stays
 // testable in the node test environment with no wasm loaded.

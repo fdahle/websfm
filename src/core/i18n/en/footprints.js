@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Footprints from Poses (components/modals/model/FootprintFromPosesModal.vue) and the
 // effects of its steps (core/stepEffects/footprintsFromPoses.js).
 export default {

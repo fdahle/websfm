@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The project list: the start screen and the Projects dropdown
 // (components/layout/ProjectPicker.vue).
 export default {

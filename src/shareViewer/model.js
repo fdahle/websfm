@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The shared page's 3D view: the mesh or the point cloud as the 3D Tiles the export wrote,
 // loaded level by level (3d-tiles-renderer), with orbiting and a distance between two points.
 import {

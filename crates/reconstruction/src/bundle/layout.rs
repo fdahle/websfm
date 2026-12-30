@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The reduced system's variables: which pose blocks are free (6 slots each, in order),
 // then each sensor group's self-calibration parameters (kdim slots each), and the block
 // sparsity between them.

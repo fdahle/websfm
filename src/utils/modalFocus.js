@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // One focus owner for both legacy dialogs and ModalShell, including teleported
 // and nested dialogs. Background elements are inert only while a modal is open,
 // except layers marked `data-modal-exempt`, which must stay clickable over any

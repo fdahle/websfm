@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Bundle adjustment's linear algebra: the 3×3 point-block inverse, dense Cholesky,
 // the solver options, the block-sparse reduced camera system and its PCG with the
 // block-Jacobi and block IC(0) preconditioners.

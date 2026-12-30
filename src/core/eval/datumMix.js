@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Vertical datum check: heights compared against each other (camera positions, checkpoints,
 // the DEM at the GCPs) that differ by one near-constant amount the size of the geoid
 // undulation N there are the classic mix-up of ellipsoidal and orthometric (geoid) heights:

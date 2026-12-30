@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Phase-weighted progress for the sparse SfM run.
 //
 // The bar used to be driven by the registered-camera count, which is not a measure

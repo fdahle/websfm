@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Reduce overlap (Tools ▸ Images ▾): the subset of the enabled photos that dense
 // matching actually needs on a heavily overlapping block, the rest disabled
 // (core/imageEnabled.js). The same idea as Metashape's Reduce Overlap, with the sparse

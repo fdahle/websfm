@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Project settings ▸ Automatic backups: the versions of the project's small documents kept in
 // its history (core/documentHistory.js, utils/opfs/documents.js), and putting one back.
 // The dialog (ProjectHistoryModal.vue) shows both.

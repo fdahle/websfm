@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Import ▸ Camera Parameters (components/modals/import/CameraImportModal.vue): camera
 // positions and orientations, or calibrations, from a delimited text file.
 export default {

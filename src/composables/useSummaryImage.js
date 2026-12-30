@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // View ▸ Present ▸ Summary Image: the 3D view with the project's name, where it was taken
 // and its main figures, as a PNG for the user to show (core/eval/shareCard.js says which
 // figures, utils/shareCard.js draws it). It is saved, never sent anywhere.

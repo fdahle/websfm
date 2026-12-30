@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """ETH3D dense accuracy / completeness, a fast twin of scripts/bench/score/eth3d.mjs (same
 definitions: scan-box crop grown by the largest tolerance, voxel thinning at min(tol)/2
 keeping the first point per cell, accuracy / completeness / F1 per tolerance), with

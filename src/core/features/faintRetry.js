@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A faint image: SIFT at the set contrast threshold finds fewer than
 // DETECT_TUNING.siftFaintRetryShare of the keypoint cap (a white wall, an office, a
 // low-sun field). Such an image is detected again at siftFaintRetryContrast × that

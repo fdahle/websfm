@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Optimize Cameras (components/modals/model/OptimizeCamerasModal.vue).
 export default {
   effect: {

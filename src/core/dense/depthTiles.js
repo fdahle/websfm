@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Tiled depth maps: a depth-map level too large for one kernel call (the GPU's texture
 // side, the GPU's or WebAssembly's memory) runs as overlapping tiles, each its own small
 // reference image. Pure geometry and plane copies; depthMap.js runs the tiles.

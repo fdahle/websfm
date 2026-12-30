@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The replay of a sparse model (View ▸ Present ▸ Replay, Viewer3D.vue): its photos join
 // the model one after another, in the order the reconstruction added them, and each
 // tie point appears as soon as two of its photos are in. Pure: the order and the

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { DETECT_SIFT_DEFAULTS } from '../../../src/core/defaults.user.js'
 import { DETECT_TUNING, SIFT_TUNING } from '../../../src/core/tuning.js'
 import { packFeatures, siftWithRetry, SIFT_DESC_LEN } from '../../../src/core/features/siftFeatures.js'

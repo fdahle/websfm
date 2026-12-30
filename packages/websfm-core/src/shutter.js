@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A rolling shutter as the model's cameras carry it (Camera.rollingShutter), and as the
 // app's code takes it (core/sfm/rollingShutter.js): `rs: { v, h, tau, axis }` where a point
 // is projected, a warp where a photo's pixels are read.

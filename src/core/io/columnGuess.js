@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Guessing which column of a CSV/text file holds what, shared by the table imports
 // (GCPs, camera poses, sensors, fiducial marks). Pure.
 

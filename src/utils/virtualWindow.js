@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure window math for virtualised lists (composables/useVirtualList.js). A list
 // of N rows renders only the slice that intersects the viewport plus an overscan
 // margin; two spacers (padTop/padBottom) stand in for the rest so the scrollbar

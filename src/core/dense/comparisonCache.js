@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The streamed consistency check's comparison cache (fusion.js fuseDepthMapsStreamed):
 // depth planes held up to `cacheBytes`, evicting the plane wanted furthest ahead in the
 // known request sequence (Belady's MIN). Each slab plans its own sequence (each visited

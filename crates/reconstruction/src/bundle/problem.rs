@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The bundle adjustment's inputs, parsed once from the flat arrays the caller passes
 // (bundle_adjust's doc lists them): pose blocks (a rig's captures), lens, rolling shutter,
 // anchors, camera priors and the observations. The solve reads them and never changes them.

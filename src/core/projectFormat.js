@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The saved-project format version, written into project.json as `formatVersion`.
 // One number for the whole project (project.json, reconstruction.json, matches,
 // products …), checked when a project is opened or imported from a .websfm file.

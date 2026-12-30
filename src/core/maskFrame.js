@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Masks ▸ Frame: where the photograph on a film scan begins, per side. A scan holds
 // the photograph inside a dark film border (the frame, with its fiducials, data strip,
 // dials), often inside a bright band of scanner bed; masking the frame keeps its marks,

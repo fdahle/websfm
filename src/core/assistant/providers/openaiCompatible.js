@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The assistant on any API that speaks OpenAI's Chat Completions: OpenAI itself, Google
 // Gemini, Mistral, OpenRouter (many companies' models behind one key) and a server the
 // user names (a local Ollama or LM Studio, or another hosted service). One provider of

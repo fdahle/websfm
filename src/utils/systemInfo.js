@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What System info shows and the bug-report summary says (core/systemSummary.js), probed
 // once per call: GPU, browser and OS, capabilities, storage, and the changed flags. Nothing
 // about the project beyond where it is stored.

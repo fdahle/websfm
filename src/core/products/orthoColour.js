@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Colouring an orthophoto window from one depth map and its photo (core/products/ortho.js):
 // the run defaults, the grid's projection quantities (the affine linearisation of
 // toSfm, each map's footprint per cell), the per-cell visibility test and colour

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // SfM ingest (pure): everything that moves keypoints ONCE, before reconstruction
 // starts, so the rest of the pipeline is pinhole in one pixel frame per sensor.
 // Lifted verbatim from `reconstructSingleModel` (singleModel.js), in the order it runs there:

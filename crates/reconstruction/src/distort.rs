@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Brown–Conrady undistortion of many keypoints at once: the self-calibration fold
 // (src/core/sfm/selfCalFold.js) moves every keypoint of a sensor's images on each
 // self-calibrating solve, 2.5 M points per pass on a 347-image block.

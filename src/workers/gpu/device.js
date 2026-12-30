@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // WebGPU device lifecycle for the compute worker. Lazy singleton that mirrors the
 // wasm init pattern (`siftReady ??= initSift()`): the first caller acquires an
 // adapter + device, everyone after reuses it. Worker-only — this touches

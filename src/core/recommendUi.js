@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure U3 helpers. A recommendation is shown only when it differs from the
 // stage's static default; applying it remains an explicit UI action. Keeping the
 // comparison here pins that policy without importing Vue into core.

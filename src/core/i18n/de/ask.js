@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 export default {
   removeImages: {
     one: '„{name}“ entfernen? Damit werden auch seine Keypoints, Maske, Tiefenkarte und Matches gelöscht. Das lässt sich nicht rückgängig machen.',

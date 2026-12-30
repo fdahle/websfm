@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A tiled orthophoto's visit cache (core/products/ortho.js orthorectifyTiled): the run
 // visits each group's maps once per pass, in a sequence known in advance, so a map's
 // planes and photo stay while a later visit wants them and the one wanted furthest

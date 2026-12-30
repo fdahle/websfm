@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 import { computed, reactive, watch } from 'vue'
 import FieldHelp from '../../guide/FieldHelp.vue'

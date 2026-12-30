@@ -1,3 +1,6 @@
+/* Part of WebSfM, https://github.com/fdahle/websfm
+   Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT */
+
 /* Settings (SettingsModal.vue and its tabs): rows of a label, its description and a control. */
 .settings-body {
   padding: 8px 0;

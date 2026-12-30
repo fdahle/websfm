@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Nuth & Kääb (2011) co-registration of a DEM to a reference DEM: the horizontal
 // shift that best explains the height differences on slopes. Pure.
 //

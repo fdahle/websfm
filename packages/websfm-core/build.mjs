@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Builds the websfm-core package into dist/ from the app's own modules (src/core/) and
 // WebAssembly (src/wasm/): the entries (package.json ▸ exports) with the chunks they
 // share, the WebAssembly beside them, the types and the licenses. `npm run build:core` in the repository.
@@ -54,6 +57,10 @@ async function bundle(dist) {
     platform: 'neutral',
     metafile: true,
     logLevel: 'warning',
+    // Each file says where it comes from; `/*!` keeps it through another project's minifier.
+    banner: {
+      js: '/*! websfm-core, part of WebSfM (https://github.com/fdahle/websfm). Copyright (c) 2026 Felix Dahle. MIT License. */',
+    },
     external: ['node:*'],
     plugins: [
       {

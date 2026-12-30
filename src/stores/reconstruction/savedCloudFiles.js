@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Which committed sidecar files already hold a cloud's heavy data, so a save only
 // writes the clouds that changed. Without it every save() re-serialised and
 // rewrote every cloud: a single 3D lasso stroke cost > 1 GB of widening, copying and

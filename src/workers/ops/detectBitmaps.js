@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Reading a photo or film scan for the detection ops without a full-resolution raster:
 // a film scan is routinely 10k×10k, and one full RGBA raster of that is ~400 MB, so an
 // op decodes to an ImageBitmap ONCE and pulls only the small rectangles it correlates

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // One image's keypoints for the SfM worker, as typed arrays (pure).
 //
 //   { n, xy: Float64Array(2n), scale: Float32Array(n) | null,

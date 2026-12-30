@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Ground lengths and areas on the WGS84 ellipsoid, for measuring on the 2D map itself
 // (Tools ▸ Measure with the map as the layer): no raster under the drawing, so no
 // grid to measure in, and a map in degrees has no linear unit at all. Every value is

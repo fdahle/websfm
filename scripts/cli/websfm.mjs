@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // WebSfM from the command line: a folder of photos in, the files Export writes out.
 //
 //   npm run cli -- photos --run "detect match sparse depth quality=low dense dem ortho"

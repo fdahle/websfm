@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Align to Reference does (AlignIcpModal.vue): pair points with
 // their nearest reference point, then solve the motion, iterating
 // (core/products/icp.js `icpAlign`). Messages from core/i18n/<lang>/alignIcp.js.

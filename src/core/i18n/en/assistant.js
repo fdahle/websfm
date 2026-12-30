@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The assistant: its chat panel (components/layout/AssistantPanel.vue, Other ▸ Panels ▸
 // Assistant), its tab in Settings (components/modals/app/SettingsModal.vue) and the
 // lines its look-ups show in the chat (core/assistant/tools.js).

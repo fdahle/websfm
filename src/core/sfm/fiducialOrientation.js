@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // How each scan of a film batch lies on the scanner: turned by quarter-turns, mirrored
 // (scanned through the base), or as the batch's slot map assumes. Pure.
 //

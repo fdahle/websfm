@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { nextGroupName, moveListEntry } from '../../utils/imageGroups.js'
 import { editCommand } from '../../core/help/consoleEdits.js'
 

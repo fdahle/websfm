@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """COLMAP's camera models as a reference for WebSfM's lens models.
 
 Writes tests/fixtures/colmap/cameras.json: for each COLMAP model WebSfM has an

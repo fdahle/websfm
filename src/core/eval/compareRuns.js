@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure run-to-run summary diff for the Quality Report ▸ run comparison
 // (PLAN-eval-quality-hub WS5). "Did that settings tweak help?" — compares two run
 // summaries metric-by-metric. History is summaries only (cheap JSON); no cloud

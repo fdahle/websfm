@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Find GCPs by terrain (Coarse matcher ▸ Terrain): the sparse cloud aligned to a
 // reference DEM by ICP, for when the photos and any reference image share too little
 // to match (snow, cloud, a reference with only elevation). Pure.

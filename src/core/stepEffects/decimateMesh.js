@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What Decimate Mesh does (DecimateMeshModal.vue): quadric edge collapse
 // (core/products/meshDecimate.js), flat areas first. Each line is a message (core/i18n);
 // its words are in core/i18n/<lang>/decimateMesh.js.

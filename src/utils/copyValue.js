@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // v-copy: a number or value a click copies, with the toast that echoes what landed on
 // the clipboard (useToasts.js ▸ copyToClipboard). `v-copy` copies the element's text
 // as shown; `v-copy="text"` copies `text` instead (a value without its unit). A click

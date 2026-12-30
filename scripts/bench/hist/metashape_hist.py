@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """Plain Metashape reference run for a historical frame set with surveyed GCPs (HistoriX
 benchmark layout), with Metashape's own defaults so it sits beside websfm and COLMAP as a
 method comparison: High accuracy matching (40k key / 4k tie points, generic

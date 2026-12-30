@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Chunked CPU → GPU uploads for WebGPU buffers and 8-bit 2D / 2D-array textures.
 //
 // Why: wgpu (Firefox's WebGPU engine, via gpu-allocator) places every queue.writeBuffer

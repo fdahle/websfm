@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The image table (components/modals/inspect/ImageTableModal.vue): each photo's EXIF,
 // camera and pose, as read and as estimated.
 export default {

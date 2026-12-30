@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Reads back the GeoTIFFs this package writes (core/products/geotiff.js createCogBuilder: one
 // band or RGBA, tiled, DEFLATE), with the part of the npm package geotiff's interface the
 // app's code uses: the build puts this in its place (build.mjs), so an orthophoto over a DEM

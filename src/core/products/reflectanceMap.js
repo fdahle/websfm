@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The reflectance map of a multispectral camera (plan-after-0.7 ▸ MSP-4): one Float32
 // plane per band on the DEM, in reflectance (0–1; °C for a thermal band; radiance
 // when there is nothing to calibrate with), NaN where no photo sees the ground.

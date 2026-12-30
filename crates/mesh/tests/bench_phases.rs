@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Phase timings for the screened-Poisson solve. `#[ignore]`d — this is a measurement
 // harness, not a correctness test (crates/mesh/src/lib.rs holds those). Run with:
 //   cargo test -p mesh --release --test bench_phases -- --ignored --nocapture

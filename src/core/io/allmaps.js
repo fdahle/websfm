@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Aligned photos as Georeference Annotations (the IIIF georeference extension,
 // https://iiif.io/api/extension/georef/), the format Allmaps reads: Allmaps Viewer
 // warps each photo from its IIIF image server with these control points. Pure: no

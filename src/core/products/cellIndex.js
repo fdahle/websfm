@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Packed voxel-cell key → int value, in typed arrays (open addressing, linear probing,
 // grows at half load). It exists because a JS Map stops at 2^24 entries ("Map maximum
 // size exceeded") and keeps every entry on the V8 heap: a dense cloud of 29 M points

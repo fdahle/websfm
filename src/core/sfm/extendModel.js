@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Extending a saved sparse model with images it does not hold (Sparse Model ▸ Add to the
 // model): the model's cameras and points become the run's starting state in place of a
 // seed pair, and registration, the refinement and the registration check then work on

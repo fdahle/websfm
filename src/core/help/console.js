@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The console's executor: one typed line → resolve, guard, act. Pure in the sense that
 // matters here: everything it touches arrives in `env`, so the whole dispatch, verbs
 // included, is unit-tested with a fake (console.test.js). The impure environment is

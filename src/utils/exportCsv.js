@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Small CSV writers for camera parameters. Each builds a CSV string. Numbers keep
 // full precision; empty/unknown fields are written as blank cells. `delimiter` ','
 // writes CSV, '\t' tab-separated text; the imports sniff either (core/io/gcp.js

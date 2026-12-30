@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Notes on photos, GCPs and products (right-click ▸ Note…, or `image note`, `gcp note`,
 // `product note` in the console): free text saved with the project, for what the
 // field crew or the next person should know ("GCP 7 moved by the farmer", "flown at

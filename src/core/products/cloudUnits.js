@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What a length means on a given cloud or mesh — the one rule every Point Cloud ▾
 // / Mesh ▾ tool uses to label its distance fields and its results. Pure.
 //

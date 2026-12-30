@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Generate the favicon and the installed-app (PWA) icons from one drawing: two
 // camera frustums whose rays meet at a reconstructed point (triangulation).
 // The outputs are committed; rerun after changing the geometry or colours here:

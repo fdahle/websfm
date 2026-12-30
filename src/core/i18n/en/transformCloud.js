@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Tools ▸ Point Cloud ▾ ▸ Transform (components/modals/cloud/TransformCloudModal.vue), its
 // step effects (core/stepEffects/transformCloud.js) and why a pasted matrix cannot be used
 // (core/products/rigidTransform.js).

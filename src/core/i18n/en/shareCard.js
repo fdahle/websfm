@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The summary image of a project (View ▸ Present ▸ Summary Image; core/eval/shareCard.js).
 export default {
   untitled: 'Project',

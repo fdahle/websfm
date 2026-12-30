@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Acknowledgments and the hand-kept part of the third-party notices.
 //
 //  1. ACKNOWLEDGMENTS: credit for the ideas and prior art WebSfM is built on (COLMAP,

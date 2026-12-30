@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { reconstruct as solve } from '../../../src/core/sfm/sfm.js'
 import { inNameOrder, wrapPackedMatches } from '../../../src/core/sfm/matchCodec.js'
 import { makeFrameModelResolver, makeSampleMap } from '../../../src/core/sfm/displayFrame.js'

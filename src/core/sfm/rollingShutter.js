@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Rolling shutter (plan-after-0.7 ▸ RSH): a CMOS sensor without a mechanical shutter
 // reads its rows one after another over the readout time τ, so a camera that moves
 // while it does sees the top and the bottom of the photo from different places. A

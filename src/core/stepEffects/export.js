@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What the steps of an export do (ExportModal.vue): which points go into a cloud's
 // file, how many triangles a mesh's file keeps, and the size of a raster's grid.
 // Messages from core/i18n/<lang>/export.js.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Build the geoid undulation grids the app ships in public/geoid/ (core/verticalDatum.js)
 // from NGA's grids as PROJ distributes them (public domain):
 //

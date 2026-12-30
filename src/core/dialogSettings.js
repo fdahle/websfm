@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Saved dialog settings (last used per project, named presets per browser) brought back
 // into a dialog safely: only the keys the dialog still has, each only when its value is
 // of the same kind as the default's and, for a choice, one of the options the dialog

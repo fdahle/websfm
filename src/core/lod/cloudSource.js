@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The cloud-source boundary: a cloud whose points live in an octree on disk, read node
 // by node. The point-cloud counterpart of the raster sources (core/io/rasterSource.js):
 // the viewer, box reads (crop, DEM), export and the streamed edits take a source and a

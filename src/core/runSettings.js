@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What a processing dialog's settings become when a run starts (pure).
 //
 // The dialogs show settings in the user's units (a tolerance in %, 0 for "auto", the

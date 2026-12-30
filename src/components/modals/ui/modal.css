@@ -1,3 +1,6 @@
+/* Part of WebSfM, https://github.com/fdahle/websfm
+   Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT */
+
 /* A dialog's frame: the overlay, the box, its header, body and footer. ModalShell.vue
    alone draws them and includes this sheet (scoped). The fields inside every dialog are
    dialog.css, loaded once for the whole app. */

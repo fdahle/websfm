@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // Debug ▸ Project Summary (PLAN-debug-summary). A compact, copy-pasteable digest of
 // the whole project's reconstruction health — the same classified numbers the Quality

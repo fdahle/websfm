@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The `.websfm` project file — pure rules only (no OPFS, no zip library, no DOM).
 // The I/O half lives in `utils/projectFile.js`.
 //

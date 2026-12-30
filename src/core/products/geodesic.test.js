@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { AUTHALIC_RADIUS, authalicLatitude, ellipsoidArea, geodesicDistance, geodesicLength } from './geodesic.js'
 import { WGS84_A } from '../constants.js'

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A polygon or line layer (useFootprintsStore set) → KML, for Google Earth and other
 // globe viewers. KML is longitude/latitude on WGS 84 only, so the caller passes
 // `toLonLat` ([x, y] in the project CRS → [lon, lat]). Polygons are named by their

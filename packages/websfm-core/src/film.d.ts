@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Types of websfm-core/film.
 import type { FiducialMark, FilmCamera, Photo } from './index.js'
 

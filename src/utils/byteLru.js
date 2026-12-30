@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A byte-bounded LRU for per-item buffers that live on disk and are read on demand
 // (an image's keypoints, a pair's matches). Plain data, never
 // reactive: what a viewer re-renders on is the record's count/status, not this.

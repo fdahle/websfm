@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // ICP (`icpAlign`) and the alignment report, in the transform representation of
 // core/products/rigidTransform.js. Pure, no Vue/Pinia/OPFS/DOM — plain data in, plain
 // data out, side effects via the injected `onLog` / `onProgress`.

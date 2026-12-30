@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Tools ▸ Point Cloud ▾ ▸ Distance to Reference (components/modals/cloud/CloudDistanceModal.vue)
 // and its step effects (core/stepEffects/cloudDistance.js).
 export default {

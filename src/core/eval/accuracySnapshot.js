@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // How accurate the georeferenced model is, kept after every fit, so a change can be
 // compared with the one before it (Evaluate ▸ Accuracy ▸ Since the last fit, and the
 // log line each Georeference writes). stores/reconstruction/georeferencing.js records one

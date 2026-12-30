@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The interop check (scripts/interop/README.md): WebSfM's exports opened by the tools
 // users open them in. Writes the exports (make-exports.mjs), then
 //   GDAL   its COG validator (full check), CRS, geotransform, nodata, values; its

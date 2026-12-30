@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Cesium 3D Tiles 1.1 output — `tileset.json` plus glTF-binary content. Pure: no
 // proj4, no DOM. The caller supplies the geodetic probe points (it owns the CRS
 // registry); everything here is ellipsoid maths, glTF packing and JSON.

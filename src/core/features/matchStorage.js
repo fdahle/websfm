@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The persisted match store: one columnar binary document for every pair, instead of
 // one JSON file per pair.
 //

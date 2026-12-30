@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // docs/BENCHMARKS.md's generated tables are the ones docs/benchmarks.json makes
 // (npm run bench -- publish), and a number in the data reaches the page.
 import { describe, expect, it } from 'vitest'

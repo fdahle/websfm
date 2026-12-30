@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // COLMAP reference run on a bench config's images: the same set through COLMAP's CLI
 // (features → matching → mapper, optionally undistort → PatchMatch → fusion), timed per
 // stage and scored with the SAME positionCheck the bench applies to websfm, so the two

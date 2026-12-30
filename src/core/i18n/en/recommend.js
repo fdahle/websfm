@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The settings suggested for this dataset (core/recommend.js) and their card
 // (core/recommendUi.js): each reason says why the value suits the photos.
 export default {

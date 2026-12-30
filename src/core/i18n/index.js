@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // UI text by language. Code never writes a user-visible sentence itself: it names a
 // message, `msg('filterCloud.effect.sor', { k: 12 })`, and the UI renders that in the
 // user's language (`composables/useI18n.js`). The messages are ICU MessageFormat

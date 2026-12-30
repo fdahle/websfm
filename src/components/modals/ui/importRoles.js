@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 /* Sizing for the per-column role <select> of the tabular import dialogs
    (ColumnMappingTable.vue, used by CameraImportModal and GcpImportModal) — the JS
    half of its `.role-select` rule.

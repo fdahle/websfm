@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 import { relativePositions } from '../../core/products/pointView.ts'
 import { MAX_BUFFER_BYTES } from '../../core/bufferLimit.js'

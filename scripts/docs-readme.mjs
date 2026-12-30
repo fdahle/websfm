@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Write the README's results table from the tables of docs/BENCHMARKS.md
 // (src/core/help/readmeResults.js says which cells go where).
 //

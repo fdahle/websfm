@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // An export's Source group (ExportModal.vue): which cloud, mesh or raster it writes (a
 // select when there are several), or the one a sidebar Download… aimed it at; camera poses

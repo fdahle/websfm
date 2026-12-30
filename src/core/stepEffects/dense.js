@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Build Dense Cloud does to this project (DenseModal.vue): the
 // one-line effects under its numbered steps, with Auto's thresholds as fusion picks
 // them (core/dense/fusionPlan.js: minViews = min(2, maps − 1), the default cost gate),

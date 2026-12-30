@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Uniform black & white outline icon set.
 //
 // Each entry is the *inner* SVG markup for a 24x24 viewBox. They are rendered by

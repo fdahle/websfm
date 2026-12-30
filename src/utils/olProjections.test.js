@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { expect, it } from 'vitest'
 import { get as getOlProjection, transform as olTransform } from 'ol/proj'
 import { ensureProjection } from '../core/crs.js'

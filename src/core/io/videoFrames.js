@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Video import: which frames of a video become images. Pure — the browser side
 // (utils/videoSource.js) seeks the <video>, draws a reduced frame and hands the
 // luma here; this module scores it and chooses the frames.

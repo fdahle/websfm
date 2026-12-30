@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Run journals (core/runJournal.js): `internal/runs/<stage>.json`, one per long stage
 // while it runs. A journal left in a project is a run a dead tab did not finish. Before
 // format version 3 they were in `runs/` at the folder's top, which is still read, so a

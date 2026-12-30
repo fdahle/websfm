@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Which photos to match: every pair, neighbours in capture order, the nearest cameras, or
 // the photos that look alike (Match Features ▸ Pairing).
 import { preselectPairs } from '../../../src/core/features/preselect.js'

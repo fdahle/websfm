@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Photos turned by a quarter turn before a learned detector reads them (pure).
 //
 // SuperPoint, DISK and ALIKED with LightGlue hold about ±15° of rotation. Flights in

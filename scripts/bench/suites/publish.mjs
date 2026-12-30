@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Publish a scoreboard run: its scores to docs/benchmarks.json and its tables into
 // docs/BENCHMARKS.md, so BENCHMARKS.md, the README (made from BENCHMARKS) and the paper
 // (publication/tables/make-tables.mjs reads the same pin) all carry one run's numbers.

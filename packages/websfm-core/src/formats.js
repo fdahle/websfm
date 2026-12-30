@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The package's entry websfm-core/formats: the clouds, meshes and DEMs of the other entries as
 // files, written by the app's own writers (core/products/exporters.js, core/io/las.js). Each
 // comes as a Blob, or as a record of name → Blob where a format needs several files.

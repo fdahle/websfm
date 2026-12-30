@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Fehler, die der Nutzer beheben kann (userError, core/i18n/msg.js).
 export default {
   chooseFilmSensor: 'Wählen Sie einen Filmsensor',

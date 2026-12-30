@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // The assistant's chat (Other ▸ Panels ▸ Assistant), docked at the right of the
 // workspace. It answers from the log, the project summary and the help, and shows each

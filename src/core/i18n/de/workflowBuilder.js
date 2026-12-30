@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Verarbeiten ▸ Workflow-Builder (components/modals/pipeline/WorkflowBuilderModal.vue).
 export default {
   waitForRun: 'Warten, bis der Workflow fertig ist',

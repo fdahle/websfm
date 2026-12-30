@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Werkzeuge ▸ Produkte ▾ ▸ Neigung, Exposition, Schummerung.
 export default {
   title: 'Neigung, Exposition, Schummerung',

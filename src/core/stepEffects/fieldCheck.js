@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What Field Check does (FieldCheckModal.vue): Image Quality, a quick alignment at the
 // Low presets and the Coverage map (core/fieldCheck.js). The lines are messages
 // (core/i18n): fieldCheck.effect.* and fieldCheck.short.*.

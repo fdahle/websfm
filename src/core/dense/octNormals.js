@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Depth-map normals in 4 B a pixel: the octahedral encoding (Meyer et al. 2010; Cigolle et
 // al. 2014), two signed 16-bit values per unit normal, within about 0.005° of the
 // original. A map's normals plane is either this (Int16Array, 2 values a pixel) or, as

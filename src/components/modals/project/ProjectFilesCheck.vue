@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // Project settings ▸ Project storage ▸ Check files: the open project's files against what
 // its documents say (core/projectCheck.js), each thing found with the one button that puts

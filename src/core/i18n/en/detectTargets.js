@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Tools ▸ Images ▾ ▸ Detect Targets (components/modals/images/DetectTargetsModal.vue) and its
 // step effects (core/stepEffects/detectTargets.js).
 export default {

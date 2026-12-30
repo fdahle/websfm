@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Export ▸ Web Page: the orthophoto, the DEM and 3D models as one .zip with a small viewer,
 // to unpack on any static web host (core/products/sharePage.js says what is in it). The parts
 // are the app's own tile exports, each written by its worker under its own folder of the zip

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Each internal tuning knob's help, read from the comments above it in tuning.js, so the
 // help Debug ▸ Flags shows is the code's own and cannot drift from it. The dialog passes
 // the file's text (a Vite `?raw` import, loaded with the dialog); the parse is here, pure

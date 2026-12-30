@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Build DEM and Build Orthophoto does to this project (DemModal.vue,
 // OrthoModal.vue): the one-line effects under their numbered steps, as messages
 // (core/i18n/<lang>/raster.js). The grid line reads the store's size estimate

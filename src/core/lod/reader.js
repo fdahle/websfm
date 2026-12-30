@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Read an octree's nodes from its two files (plan-lod ▸ L3), any Blob: an OPFS
 // File, a picked-folder File, or a Blob in tests. Only the hierarchy is read whole;
 // a node is one slice of the data file.

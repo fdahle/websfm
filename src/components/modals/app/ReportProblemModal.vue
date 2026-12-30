@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // Report a problem: the bug button, Other ▸ App ▸ Report a problem and About's link. It
 // opens no issue by itself. The user describes the problem, sees the open issues (those

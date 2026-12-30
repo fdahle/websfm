@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Projection frame for DEM / orthophoto products — pure, no Vue/Pinia/OPFS/DOM.
 //
 // The sparse/dense SfM output lives in an arbitrary "world" frame (up-to-scale,

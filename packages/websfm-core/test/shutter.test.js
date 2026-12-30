@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A drone that photographs without stopping, its sensor read row by row: every point is where
 // the camera saw it from when it read that row. The solve gives back the readout time, the
 // speed and the cameras, and the photos as taken at one instant.

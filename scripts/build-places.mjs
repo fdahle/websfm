@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Build the table of towns the app names a project's place from (core/places.js):
 // GeoNames' "cities5000", every populated place of 5,000 people or more (CC BY 4.0,
 // https://www.geonames.org):

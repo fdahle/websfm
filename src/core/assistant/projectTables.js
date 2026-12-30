@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The project's data as tables the assistant reads (its read_project_data tool): one row
 // per photo, sensor or GCP, with the figures the Quality Report shows for it,
 // filtered, sorted and cut to fit a request. The summary (project_summary) gives the

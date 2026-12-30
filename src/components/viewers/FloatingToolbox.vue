@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script>
 // Positions survive unmounts for the session, per toolbox id (module scope, not
 // <script setup>, which is per instance): leaving and re-entering a tool, or

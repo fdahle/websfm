@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Text recognition with PaddleOCR's English PP-OCRv5 mobile recogniser (SVTR with a
 // CTC head, Du et al. 2022): each text box is cut out upright at 48 px high, the network
 // gives every 8-px column a distribution over the characters, and the greedy CTC

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Marks vs keypoints: two pixel conventions.
 //
 // Marks (GCP / marker / scale-bar clicks, imported Metashape marks, Find-GCPs

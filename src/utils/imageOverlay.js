@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure painters for the image viewer's overlay canvas (components/viewers/
 // ViewerImage.vue). Each takes the 2D context, the current `view` and its own
 // data, and draws one layer; the component's renderOverlay decides which layers

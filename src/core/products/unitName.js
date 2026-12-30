@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Apart from rasterUnits.js, which needs the CRS library: the product operations and
 // websfm-core name units without it.
 

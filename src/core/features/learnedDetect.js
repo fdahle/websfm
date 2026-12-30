@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Learned (ONNX) detector runner — SuperPoint, DISK and ALIKED, the learned alternatives
 // to detect_sift. Wraps an ONNX model via core/features/ort.js, mirroring how
 // core/features/bruteforce.js wraps its wasm (lazy, cached, plain-data in / out).

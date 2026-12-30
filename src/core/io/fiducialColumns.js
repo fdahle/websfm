@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Fiducial marks written as columns rather than rows: one x and one y column per
 // mark position, named by that position — `corner_top_left_x_mm` (a camera
 // certificate, mm) or `corner_top_left_x` (one image's marks, scan pixels). Each

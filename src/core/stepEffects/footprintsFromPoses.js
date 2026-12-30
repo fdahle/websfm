@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Footprints from Poses does (FootprintFromPosesModal.vue): the ground
 // the corner rays are cast onto, then which cameras can cast them (stores/
 // useFootprintsStore.js ▸ computeFromPoses, whose skip reasons the modal counts).

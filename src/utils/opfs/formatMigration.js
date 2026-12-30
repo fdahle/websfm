@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Brings a project saved in an older format up to this version's
 // (core/formatMigrations.js) when it is opened, in its own storage: browser storage or
 // the user's folder.

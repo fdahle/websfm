@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // XYZ / delimited-text point clouds: the lowest common denominator every tool
 // reads. Pure text ↔ flat arrays; no per-point objects (dense-scale invariant).
 // Both directions stream: the writer yields bounded string parts, the reader takes

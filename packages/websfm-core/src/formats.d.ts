@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Types of websfm-core/formats.
 import type { Camera, Georeference, Model, Photo } from './index.js'
 import type { Cloud, Dem, Mesh, TexturedMesh } from './products.js'

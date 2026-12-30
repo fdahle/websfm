@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """Metashape's dense cloud of one ETH3D scene from the scene's ground-truth cameras, for the
 dense scoreboard beside WebSfM and COLMAP (scored by scripts/bench/score/eth3d.mjs or ETH3D's
 own evaluator, in the ground-truth frame).

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // "Only the newest call may write its result" for async refreshes that can overlap
 // (a dialog re-reading a report on every edit). Each call takes a token with
 // begin(); after every await it asks isCurrent(token) and drops its result — and

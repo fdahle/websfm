@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The caller's photos as the app's worker operations read theirs: the operations ask for an
 // address and a size (workers/compute.worker.js rasterize), and here the address is a photo's
 // id and the pixels are the caller's own.

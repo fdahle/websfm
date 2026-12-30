@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A cloud's level-of-detail octree as a 3D Tiles 1.1 tileset (plan-lod ▸ L5 exports;
 // core/products/tiles3d.js has the placement and the glTF packing). Pure over a reader
 // (core/lod/reader.js, or memoryLodReader below): nodes are read one at a time and

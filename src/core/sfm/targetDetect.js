@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Checkerboard GCP targets (the black-and-white quadrant mats of drone surveys): find the
 // centre of one near where the model predicts it (Tools ▸ Images ▸ Detect targets,
 // plan-after-0.7 ▸ TGT). Such a centre is a saddle point of the image brightness: along

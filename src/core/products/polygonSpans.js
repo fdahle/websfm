@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The ONE "which raster cells are inside this polygon" rule, shared by the volume
 // measurement (measure.js polygonVolume) and raster clipping (rasterClip.js), so a
 // clip to a measured polygon covers exactly the cells the volume counted.

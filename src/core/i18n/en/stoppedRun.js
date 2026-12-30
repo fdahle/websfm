@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The prompt for a run a closed tab did not finish (composables/useStoppedRuns.js,
 // core/runJournal.js journalSummary).
 export default {

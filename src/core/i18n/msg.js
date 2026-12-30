@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Making a message, without the catalogues: what core and the workers need to return
 // one (core/i18n/index.js renders it). Kept apart so a worker that only names messages
 // does not bundle every language.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Dedicated SQLite worker for COLMAP database.db files. It intentionally does
 // not join the compute pool: the review modal holds one read-only DB session and
 // later fetches only the components the user selected.

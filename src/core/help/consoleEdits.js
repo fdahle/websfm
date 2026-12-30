@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Console commands for the edits a user makes by hand: rename a photo, disable a GCP,
 // set a product as main… (docs/conventions.md ▸ The console ▸ Everything can be typed).
 // Each is `<noun> <action> <arguments>` ("gcp disable GCP 3" with the name quoted when

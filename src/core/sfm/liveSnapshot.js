@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What the 3D view shows while incremental SfM runs: the registered cameras and the
 // points triangulated so far, sent from the worker every few seconds (pure).
 //

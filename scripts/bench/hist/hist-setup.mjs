@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Bench config `hist`: a historical film / satellite frame block in the HistoriX
 // benchmark layout (see README.md here), turned into what the bench page sets up.
 //

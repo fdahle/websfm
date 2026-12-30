@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The AI providers the assistant can ask. Everything else of the assistant (the turn in
 // conversation.js, the tools, the panel, Settings) works through this interface and never
 // names a provider:

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The image viewer's right-click menu (components/viewers/ImageContextMenu.vue).
 export default {
   addPoint: 'Add control/marker here…',

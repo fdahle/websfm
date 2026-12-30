@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { test, expect } from './fixtures.js'
 import { mkdtemp, writeFile, rename, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

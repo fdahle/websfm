@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // ODM reference run on a bench config's images: OpenDroneMap's official Docker image at its
 // defaults, timed per stage with its peak memory, and scored with the SAME camera-position
 // check the bench applies to WebSfM (ref/ref-score.mjs), so ODM sits beside COLMAP and Metashape

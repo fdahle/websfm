@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Sets and Maps past V8's per-collection cap. A Set or Map holds at most 2²⁴
 // (16,777,216) entries and throws "RangeError: Set/Map maximum size exceeded" past it,
 // whatever memory is free. A cloud of 25 M points voxel-downsampled at its own spacing

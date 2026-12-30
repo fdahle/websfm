@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 import { gesture } from '../../core/help/shortcuts.js'
 import { defineAsyncComponent, ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'

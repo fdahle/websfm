@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Tools ▸ Products ops on a built DEM or ortho: contours, terrain, clip, window reads
 // and ASCII grids. Product helpers shared with the DEM and ortho ops are in products.js.
 

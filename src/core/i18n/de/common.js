@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Deutsch: Wörter, die viele Dialoge teilen (en/common.js ist die Referenz).
 export default {
   off: 'aus',

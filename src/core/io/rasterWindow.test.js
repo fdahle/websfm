@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { expect, it } from 'vitest'
 import { rasterWindow, windowToNative, overviewLayout, levelFactor } from './rasterWindow.js'
 it('clips a window and returns the exact pixel back-map for rounded output sizes', () => {

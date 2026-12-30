@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // How long a processing step took the last time in a project, to say before Run how
 // long it will take now (the footer of Sparse Model, Depth Maps, Dense Cloud, DEM,
 // Orthophoto and Mesh; components/modals/ui/RunTimeHint.vue). Timed on this computer,

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 export default {
   title: '{n, plural, one {# Foto importiert} other {# Fotos importiert}}',
   cameras: '{name}{more, plural, =0 {} one { und # weitere Kamera} other { und # weitere Kameras}}',

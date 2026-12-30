@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Tools ▸ Cloud ▾ ▸ Crop and Tools ▸ Mesh ▾ ▸ Crop (components/modals/cloud/CropCloudModal.vue)
 // and their step effects (core/stepEffects/cropCloud.js).
 export default {

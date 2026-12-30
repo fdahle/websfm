@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A search area the user gives by hand (Find GCPs ▸ Sentinel-2 ▸ Mark on a map): a
 // lon/lat box from typed coordinates, a place found by name, or a box drawn on the
 // map, and the polygon it becomes. Pure.

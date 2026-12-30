@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What each step of Sparse Reconstruction does to this project (ReconstructModal.vue):
 // the one-line effects under its numbered steps. Each line is a message (core/i18n); its
 // words are in core/i18n/<lang>/sparse.js.

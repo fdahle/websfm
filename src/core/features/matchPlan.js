@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What a matching run will do, for MatchFeaturesModal's live readout. Pure; mirrors
 // the decisions useMatchesStore.matchAll makes once the pairs are built, so the modal
 // can say *before* the run which settings are going to matter.

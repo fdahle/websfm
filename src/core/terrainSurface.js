@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The global terrain (core/terrainHeights.js: the Terrarium tiles the Terrain basemap
 // shades, ~30 m at best) as a surface in a DEM's CRS, for Measure ▸ Volume with the
 // base "Background terrain" (DEM of difference without an imported reference DEM).

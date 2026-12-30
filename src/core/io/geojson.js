@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // GeoJSON import parsing (and the polygon-layer export, its inverse).
 //
 // A GeoJSON file can carry Point/MultiPoint features (which we import as Ground

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Vegetation and buildings among the points above ground (Tools ▸ Point Cloud ▸ Classify
 // points, steps 3 and 4). Pure, no Vue/Pinia/OPFS/DOM. Runs after the ground filter
 // (groundFilter.js), on the points it left unclassified (class 1), with each point's

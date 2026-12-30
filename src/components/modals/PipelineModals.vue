@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 import { controlReadiness } from '../../core/gcpReadiness.js'
 import { computed, defineAsyncComponent, toRaw } from 'vue'

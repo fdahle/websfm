@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // How each tool runs one job: the command lines, in order, and where its summary lands.
 // The scoreboard and `bench run` both start jobs through here, so an experiment and a
 // cited result of the same job run the same commands.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Post-run verdict (usability track U6) — the cheap 20% of the processing report.
 //
 // Turn a finished reconstruction into a traffic light + a short, ORDERED list of

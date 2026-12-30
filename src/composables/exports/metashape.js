@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { toRaw } from 'vue'
 import { makeFrameModelResolver, makePinholeToMark } from '../../core/sfm/displayFrame.js'
 import { similarityForExport } from '../../core/products/exportFrame.js'

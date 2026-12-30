@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { shallowRef } from 'vue'
 
 // The photos in the order the image list shows them, grouped as it groups them (by

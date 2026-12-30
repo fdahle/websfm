@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A Web Lock held until released, for work that spans many awaits and worker calls
 // (an octree build's temporary files): another tab asks with `ifAvailable` and leaves
 // alone what is held. The browser lets go of every lock of a tab that closes or

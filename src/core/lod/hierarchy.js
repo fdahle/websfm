@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The octree's hierarchy record (plan-lod ▸ L1). Pure.
 //
 // One 32-byte little-endian entry per node, parents before children:

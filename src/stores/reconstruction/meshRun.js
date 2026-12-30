@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Build Mesh (reconstruction/dense.js): Poisson meshing of a cloud on the worker pool,
 // with the depth maps as optional extra input.
 //

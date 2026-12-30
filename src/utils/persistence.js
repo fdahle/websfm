@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { shallowRef } from 'vue'
 import { isStorageFull } from './opfs/base.js'
 import { askToMove, clearStorageFullDecline, isAsking } from './storageFull.js'

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pre-commit plausibility guard for bundle-adjustment self-calibration.
 //
 // BA cost alone is not a sufficient acceptance test for intrinsics: on a thin block,

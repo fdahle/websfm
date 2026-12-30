@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 # Checkpoint/control residual trends against distance from the block centre (SAT-6).
 # usage: residual_trend.py <run.json> <truth.json | gcp.csv> [stage ...]
 # Per recon stage: control / checkpoint RMS, the vertical residual's r² trend (a bowl or

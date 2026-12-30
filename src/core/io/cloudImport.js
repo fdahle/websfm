@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Point-cloud / mesh file import: format sniffing, parser dispatch, and the
 // user-chosen import transform (unit scale, up-axis, subsample). Pure — bytes
 // and flat arrays only; the worker op (workers/ops/io.js) and the import modal

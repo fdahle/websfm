@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Worker-side canvas helpers: RGBA bytes → a PNG Blob (computed DEM/ortho previews,
 // which can be 4096² and must stay off the V8 heap) or a PNG data URL (the ≤1024 px
 // imported reference-raster previews).

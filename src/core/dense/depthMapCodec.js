@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure (de)serialization of dense Stage A depth maps ↔ flat binary sidecars.
 //
 // A depth map is the most expensive artifact the pipeline produces (minutes per

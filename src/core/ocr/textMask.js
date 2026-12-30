@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // From the text lines found on photographs to the regions Masks ▸ Text excludes.
 // Pure: lines in, polygons in native pixels out; the canvas drawing is
 // utils/maskCanvas.js.

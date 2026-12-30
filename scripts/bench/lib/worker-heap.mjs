@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Worker heap sampler for the bench (Chrome DevTools Protocol).
 //
 // The renderer's `performance.memory` says nothing about the SfM worker, which is a

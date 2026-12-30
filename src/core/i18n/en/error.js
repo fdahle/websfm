@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Errors the user can act on (userError, core/i18n/msg.js): what is missing and what to
 // do. Errors that only describe a file or an internal limit stay English, like the logs.
 export default {

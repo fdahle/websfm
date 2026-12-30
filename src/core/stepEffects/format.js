@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Number formatting shared by the step effects (core/stepEffects/*): grouped
 // thousands, the same in every locale, so a line reads the same everywhere.
 

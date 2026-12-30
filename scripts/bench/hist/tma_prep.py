@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """A TMA glacier block from hist_sfm2 as a bench dataset (bench config `hist`).
 
     python tma_prep.py <hist_sfm2 images.csv> <out dir> [--derived-masks <dir>]

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Which self-calibration terms each camera group holds at its value in one bundle
 // adjustment (bundle.rs `bundle_adjust_held` ▸ `hold_of_cam`). Pure.
 //

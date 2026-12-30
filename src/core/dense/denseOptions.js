@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Engine-boundary option sanitizers shared by every dense stage (depthMap.js,
 // geomFilter.js, fusionPlan.js): numOpt / boolOpt and why they exist.
 

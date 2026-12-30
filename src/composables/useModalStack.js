@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 
 // Escape closes the top-most open modal. Each modal registers itself while it is open

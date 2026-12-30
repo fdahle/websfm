@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Import ▸ SfM Project (components/modals/import/InteropSourceModal.vue): which tool the
 // files come from, and where they are. COLMAP and the other tools lead on to the
 // interop import, Metashape to its own.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Deutsch: Abstand zur Referenz (en/cloudDistance.js ist die Referenz).
 export default {
   title: 'Abstand zur Referenz',

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The overlay while a project opens, is created, moved or copied
 // (composables/useProjectLifecycle.js, utils/loadProgress.js).
 export default {

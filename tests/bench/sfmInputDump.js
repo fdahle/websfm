@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // SfM worker-input dump: the exact `reconstruct` payload a bench run sends to the
 // worker, saved so node can replay it (src/core/sfm/sfmGolden.test.js, real-data
 // scenes). Used by the bench page (encode) and the node tests (decode); no app code

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Memory ledger + dense-run pre-flight (Step 5). Safari exposes no memory APIs
 // (performance.memory / navigator.deviceMemory / measureUserAgentSpecificMemory
 // are Chrome-only) and its OOM tab-kill is not interceptable, so the only viable

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Camera positions and ground control points: what the solve is held to, and where the
 // finished model lies in the world. Coordinates are Cartesian metres (localFrame makes
 // them from longitude and latitude) or, with `crs`, those of a map projection.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What a GCP still needs before the georeference can use it, in one place: the sidebar
 // row, the Control & Markers table and the Georeference dialog all say it the same way.
 //

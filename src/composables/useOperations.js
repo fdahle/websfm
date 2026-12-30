@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The operation registry (core/operations.js) bound to the app: list what WebSfM can
 // do, check an operation against the project now, run it and wait for its result. A
 // script or browser agent reaches it through `window.websfm`, the assistant through its

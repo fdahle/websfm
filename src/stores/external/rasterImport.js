@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The external store's import and lazy hydration: decode and classify a GeoTIFF off
 // the main thread, commit it, and load its pixel plane on first use (useExternalStore.js
 // ▸ invariant 1: loading is lazy).

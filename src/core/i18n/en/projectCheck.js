@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Project settings ▸ Project storage ▸ Check files (components/modals/project/
 // ProjectFilesCheck.vue, core/projectCheck.js).
 export default {

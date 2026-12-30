@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Dense accuracy / completeness against an ETH3D laser-scan ground truth.
 //
 //   node scripts/bench/score/eth3d.mjs --scene <ETH3D scene dir> --recon <cloud.dense.bin | fused.ply>

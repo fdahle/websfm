@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // An orthophoto exported without its alpha band (Export Orthophoto, Alpha band off;
 // JPEG always): the uncovered pixels (alpha 0) take the NODATA value in every band.
 // GDAL reads NODATA per band, so a covered pixel whose red, green or blue happens to

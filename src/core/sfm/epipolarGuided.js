@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // ── Epipolar-guided pair matching (pure) ─────────────────────────────────────
 // Global matching decides each keypoint among all of the other photo's keypoints, so a
 // feature with a near-twin elsewhere fails the ratio test and the pair never gets that

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // GPU vs WASM brute-force matching on planted descriptors (scripts/bench/checks/gpu-match-check.mjs).
 // Each case plants `shared` near-duplicate rows in B and compares the WebGPU matcher's
 // matches with the WASM crate's, for float descriptors, stored bytes and a pair of one of

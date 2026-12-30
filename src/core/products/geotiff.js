@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Minimal, dependency-free GeoTIFF writer + the GeoTIFF georeferencing tags.
 // Two writers share the tag machinery:
 //   writeGeoTiff — baseline (little-endian, uncompressed, single strip), the

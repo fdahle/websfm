@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The shared page's viewer (src/shareViewer/), bundled apart from the app: Export ▸ Web Page
 // puts it in the folder it writes (src/composables/exports/webPage.js). The bundle is one
 // file of the app, share-viewer.json: { files: { 'index.html': text, 'viewer/main.js': … } },

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The camera glyphs of the 3D view (Viewer3D.vue): a frustum per registered camera,
 // textured with the image's list thumbnail, sized by how tightly the cameras were
 // shot. `view` reads the viewer's renderer state (scene, unmounted) live.

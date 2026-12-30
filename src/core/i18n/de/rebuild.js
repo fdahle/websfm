@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Rekonstruktion ▸ Veraltete neu erstellen (en/rebuild.js ist die Referenz).
 export default {
   toast: '{n, plural, one {# Produkt ist} other {# Produkte sind}} veraltet',

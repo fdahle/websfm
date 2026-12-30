@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Minimum s-t cut on a 4-connected grid: Boykov & Kolmogorov (2004), "An experimental
 // comparison of min-cut/max-flow algorithms for energy minimization in vision" — two
 // search trees grown from the terminals, augmenting paths found where they touch, and

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Stepping through the photos in the image list's order (Picture ▸ Previous / Next and
 // their keys). Pure: the list hands its order in (composables/useImageOrder.js).
 

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A long run a dead tab did not finish (closed, crashed, killed by the browser for
 // memory) leaves its journal in the project (core/runJournal.js). When the project
 // opens, ask whether to continue it from where it stopped or to discard it.

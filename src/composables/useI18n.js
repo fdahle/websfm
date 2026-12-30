@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { prefGet, prefSet } from '../utils/localPrefs.js'
 import { ref } from 'vue'
 import { formatBytes } from '../core/formatBytes.js'

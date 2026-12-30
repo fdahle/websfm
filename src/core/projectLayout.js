@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Where each file of a project lives in its folder (docs/project-format.md). One home
 // for the paths, so the storage code, the archive and the format migration agree.
 //

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Clean Mesh ▸ small pieces, long edges and hole filling (core/products/meshEdit.js).
 // Pure.
 

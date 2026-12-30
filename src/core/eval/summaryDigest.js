@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Compact, copy-pasteable project digest (PLAN-debug-summary). A second *view* of
 // the same numbers the Quality Report hub shows — it consumes the already-classified
 // `projectHealth` rows plus the raw snapshot, so it can never disagree with the hub

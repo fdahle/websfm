@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Ground Control Point file parsing.
 //
 // GCP files are loosely-structured delimited text. A row carries a point name +

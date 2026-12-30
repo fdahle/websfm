@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Reconstruct ▸ Rebuild Outdated (components/modals/pipeline/RebuildModal.vue), and the
 // offer after a step outdated the products (composables/useRebuildOutdated.js).
 export default {

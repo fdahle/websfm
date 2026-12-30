@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Project Settings (components/modals/project/ProjectSettingsModal.vue).
 export default {
   title: 'Project Settings',

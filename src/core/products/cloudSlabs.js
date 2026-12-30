@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A resident cloud split into slabs for the worker pool: each worker gets the points
 // of one slab plus a margin (`halo`) around it, runs a neighbourhood operation (the
 // outlier filter's neighbour means, normals) on slab + margin, and keeps the results of

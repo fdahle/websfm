@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The layer import (components/modals/import/FootprintImportModal.vue): the polygons
 // and lines of a GeoJSON, GeoPackage or Shapefile, as a polygon layer and a line layer
 // in Reference Data. Polygons named after photos link to them (image footprints).

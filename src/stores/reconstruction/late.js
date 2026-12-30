@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Late binding for the reconstruction store's factories. The store's parts depend on
 // each other in both directions (the region needs the main sparse cloud, which comes
 // later; everything saves), and a factory takes its dependencies when it is called.

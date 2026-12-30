@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Camera pose (exterior orientation / extrinsics) parsing.
 //
 // A pose file is delimited text with one row per image: the image name, the

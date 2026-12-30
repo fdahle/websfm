@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Report a problem (components/modals/app/ReportProblemModal.vue): the bug button and
 // Other ▸ App ▸ Report a problem. The report itself stays in English (core/bugReport.js).
 export default {

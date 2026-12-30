@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Whether websfm.app serves the files a deploy leaves out (the models and ONNX Runtime's
 // large wasm, in the R2 bucket), the same bytes as the build has. deploy-cloudflare.mjs
 // asks before it uploads a model, and before it deploys a site that needs them.

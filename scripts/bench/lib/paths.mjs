@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Where bench runs live, in one place. Every runner (run-bench, the reference tools, the
 // scoreboard, the gate) takes its default output folder from here, so a run never lands
 // somewhere nobody will look.

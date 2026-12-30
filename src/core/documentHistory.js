@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Earlier versions of a project's small documents (data/gcps.json, data/sensors.json …):
 // before a save writes over a document, the version on disk is copied to
 // internal/history/<stem>.<time>.json when the newest copy there is older than

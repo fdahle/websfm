@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // The toolbox of View ▸ Camera ▸ Views, over the 3D view (Viewer3D.vue): save where the
 // camera stands under a name, go back to a saved view, rename or remove one. The list

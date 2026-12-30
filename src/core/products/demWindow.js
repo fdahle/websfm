@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Windows of a block-built DEM's COG (SAT-3) as plain height grids — pure.
 //
 // A DEM past one plane keeps its full grid only in its COG; its level k is exactly

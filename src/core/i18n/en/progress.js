@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The progress dialog of a run (components/modals/app/ProgressModal.vue).
 export default {
   // The card can shrink to a bar in the workspace's corner, out of the way.

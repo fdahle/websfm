@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The window of a reference raster to read when the whole raster is too large for one
 // plane (Chrome caps one buffer at 2 GiB: a Float32 DEM of ~23,000² cells): the
 // project's area, from its images' positions, with a margin. Pure: the caller passes the

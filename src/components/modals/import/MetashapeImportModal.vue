@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // Import ▸ Interoperability ▸ Metashape: the calibration, camera poses and markers of
 // one chunk of a Metashape XML export or project (core/io/metashapeXml.js), placed in

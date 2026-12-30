@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The package's entry websfm-core/products: DEM, orthophoto, mesh, texture and point classes.
 // As dense.js, it runs the app's own worker operations (src/workers/ops/) on the calling
 // thread. A product with a `georeference` is in the coordinates of its survey, one without

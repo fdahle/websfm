@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The Output step of a build dialog (Dense Cloud, Mesh, DEM, Orthophoto): where the
 // new product goes. By default it is added beside the existing ones and becomes the
 // main one; Replace puts it in the main one's place (core/products/productSet.js).

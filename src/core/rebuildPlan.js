@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // What to run again after a step outdated the products (Reconstruct ▸ Rebuild Outdated,
 // its dialog RebuildModal.vue, composables/useRebuildOutdated.js): the workflow blocks that
 // rebuild the main products, in the order they depend on each other.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pairing ▸ Similar images: choose the pairs to match by image retrieval
 // (core/features/retrieval.js). Three passes over the worker pool:
 //   1. a codebook learned from descriptors sampled evenly over the photos (one worker:

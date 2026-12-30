@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { ref, shallowRef, computed, watch } from 'vue'
 import { imageFrame, fitView, zoomAbout, screenToImage } from '../utils/imageViewport.js'
 

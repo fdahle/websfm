@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pair selection for an ordered capture (video frames, a flight strip, or an
 // orbit around an object). Each image is matched to the next `overlap` images in
 // capture order, reducing exhaustive O(N²) matching to O(N·overlap). Optional

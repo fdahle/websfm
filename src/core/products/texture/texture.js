@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Texture a mesh from the registered photos (dev/planning/plan-texture.md). Pure: no
 // Vue, Pinia, OPFS, DOM or WASM; photos and masks come in through hooks.
 //

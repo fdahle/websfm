@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Two-view & PnP pose estimation: P3P (Lambda-Twist), Procrustes alignment,
 // Gauss–Newton pose refinement, and the wasm entry points recover_pose,
 // triangulate_dlt and solve_pnp.

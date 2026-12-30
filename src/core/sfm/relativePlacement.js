@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Placing a photo the model cannot resect, from its relative orientation to two or more
 // registered photos (the step of global SfM, used here only where incremental
 // resection is stuck).

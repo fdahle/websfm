@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Automatic fiducial detection (core/sfm/fiducialAuto.js + fiducialFlight.js) against
 // reference marks, in Node, on the scans themselves.
 //

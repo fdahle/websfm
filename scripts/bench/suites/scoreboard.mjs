@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The benchmark scoreboard: every tool on every block of docs/BENCHMARKS.md, run one after
 // another on one date, scored the same way, written as the page's tables.
 //

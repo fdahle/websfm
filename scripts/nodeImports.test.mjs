@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The scripts run in plain Node (CI's test:wasm and interop, the bench, the release
 // tools), which cannot load what only Vite resolves: an import with a query
 // (`?url`, `?raw`, `?worker`, `?inline`) or a top-level `import.meta.glob` /

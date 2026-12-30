@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The assistant (Other ▸ Panels ▸ Assistant; Settings ▸ Assistant): a chat that answers
 // questions about the open project and WebSfM, with the user's own API key of an AI
 // provider (core/assistant/providers/), or a server they name. Off until the user turns

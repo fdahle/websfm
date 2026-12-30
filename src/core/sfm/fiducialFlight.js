@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The flight stage of automatic fiducial detection: every scan of one camera shows
 // the same marks in the same layout, up to the small shift, rotation and scale of film
 // placement and scanning. So:

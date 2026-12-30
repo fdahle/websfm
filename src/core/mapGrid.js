@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The 2D map's projected grid: which lines to draw for a view, and how to label
 // them. Pure — components/viewers/map/mapGridLayer.js turns the result into
 // OpenLayers features once per rendered frame.

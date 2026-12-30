@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The build's third-party notices (notices.mjs): every module the app and its workers
 // load is mapped to its npm package, and at the end of the build the packages, the Rust
 // crates (src/wasm/third-party.json) and the hand-kept entries (core/help/licenses.js)

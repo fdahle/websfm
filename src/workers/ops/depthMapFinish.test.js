@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { finishDepthMap } from './depthMapFinish.js'
 import { MASKED_DEPTH } from '../../core/dense/denseGeometry.js'

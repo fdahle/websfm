@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Every dialog's fields, cards, tiles and tables, once for the whole app (each dialog's
 // frame is ModalShell's modal.css). First, before any component's own styles, so a
 // dialog's scoped rule of the same weight overrides it, as when each dialog included it.

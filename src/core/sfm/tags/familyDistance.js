@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The smallest Hamming distance of a tag family (tagDetect.js): between any two of its
 // codes in any of the four rotations, and between a code and its own turns (a marker
 // that reads the same turned would have no defined corner order). A detector may correct

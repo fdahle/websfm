@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // In Node, websfm-core/products loads this beside node.js: the solver of the meshes, and its
 // 64-bit build where Node has Memory64 (24 and later).
 import { readFile } from 'node:fs/promises'

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Tools ▸ Point Cloud ▾ ▸ Align by point pairs (components/viewers/AlignPairsToolbox.vue),
 // and why a set of pairs cannot be fitted (core/products/rigidTransform.js).
 export default {

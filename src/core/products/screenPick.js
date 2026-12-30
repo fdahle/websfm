@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Screen-space point PICKING for the 3D viewer: "which drawn point is under the
 // cursor". The primitive behind point-pair alignment and orienting the model on
 // picked ground points. Pure, same contract as screenSelect.js:

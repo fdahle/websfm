@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { matchMaskFiles } from '../../core/io/maskFiles.js'
 import { MASK_IMPORT_DEFAULTS } from '../../core/defaults.user.js'
 import { maskFromFile, POOL_SIZE } from '../../workers/computeClient.js'

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Tools ▸ Mesh ▾ ▸ Smooth (components/modals/mesh/SmoothMeshModal.vue) and its step effect
 // (core/stepEffects/smoothMesh.js).
 export default {

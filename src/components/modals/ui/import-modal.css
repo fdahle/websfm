@@ -1,3 +1,6 @@
+/* Part of WebSfM, https://github.com/fdahle/websfm
+   Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT */
+
 /* Shared styling for the three tabular *import preview* dialogs — CameraImportModal,
    GcpImportModal, FootprintImportModal — and the two pieces they share,
    ColumnMappingTable.vue and ImportKindSwitch.vue. Consumed via

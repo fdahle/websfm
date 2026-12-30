@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Clip a DEM or orthophoto to polygon(s) — pure, no Vue/Pinia/OPFS/DOM.
 //
 // Polygons arrive in WORLD coordinates of the raster's own frame (the caller

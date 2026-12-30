@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Brute-force descriptor nearest neighbours (WebGPU backend of crates/matching
 // `match_descriptors`). Computes ONLY the per-row (A→B) and per-column (B→A) top-2
 // in s-space from one pass over the dot matrix A·Bᵀ; the ratio test and the mutual

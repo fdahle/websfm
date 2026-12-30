@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Text detection with PaddleOCR's PP-OCRv5 mobile detector (DB, Liao et al. 2020):
 // the network gives each pixel the probability that it lies inside a text line, and
 // the regions above a threshold, grown back by DB's unclip, are the text boxes.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // LAS point-cloud interop (ASPRS LAS 1.2/1.4), dependency-free and pure:
 // bytes ↔ plain data, no DOM/Blob/store. The writer emits point format 2
 // (xyz + intensity + RGB), or format 3 when the cloud carries a GPS time, in a LAS 1.2

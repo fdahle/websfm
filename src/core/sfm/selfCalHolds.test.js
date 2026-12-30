@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect } from 'vitest'
 import { selfCalHolds, fixedHoldBits, holdTermNames } from './selfCalHolds.js'
 import { HOLD_BIT, HOLD_LENS } from './reconstruction.js'

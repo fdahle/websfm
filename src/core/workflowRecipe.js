@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The Workflow Builder's recipe text: the block graph as editable lines, and back.
 // Pure (no Vue). The two directions are exact inverses over normalised workflows —
 // recipeText → parseRecipe gives back the same name, defaults, blocks, names,

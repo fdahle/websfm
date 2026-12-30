@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // The toolbox of View ▸ Present ▸ Replay, over the 3D view (Viewer3D.vue): how far the
 // replay has got, and Again / close. `rp` is the replay's state and actions

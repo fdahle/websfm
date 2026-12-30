@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Orthophoto quality figures — pure. They travel with the ortho as its run record
 // (`stats`) and are what the bench compares across ortho changes:
 //   sharpness  mean Sobel gradient magnitude of luma, in grey levels per cell (a ramp

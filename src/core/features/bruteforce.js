@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import init, { match_descriptors } from '../../wasm/matching/matching.js'
 import { descriptorsAsFloat } from './siftDescriptors.js'
 

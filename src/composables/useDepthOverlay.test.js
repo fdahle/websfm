@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { reactive, shallowRef, nextTick } from 'vue'
 import { useDepthOverlay } from './useDepthOverlay.js'

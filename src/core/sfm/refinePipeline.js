@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Post-registration refinement of one single-model run (Phase 2 + 3): the default-FOV
 // focal pre-solve, the pre-BA gross cleanup, the first global BA, retriangulation +
 // split-track merge, the filter → BA loop (track completion, guided extension, the

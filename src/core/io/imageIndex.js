@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // `images/index.csv`: which file under images/ is which photo. The originals are
 // stored by uuid (two photos often share a name, and a name one file system takes
 // another may refuse), so a person browsing a project folder cannot tell them apart.

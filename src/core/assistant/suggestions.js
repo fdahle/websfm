@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The assistant's suggested settings for an open processing dialog (its suggest_settings
 // tool, the dialogs' Suggest…): each change checked against the dialog before the user
 // sees it, then shown with its reason, for the user to apply to the dialog or discard.

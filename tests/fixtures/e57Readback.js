@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 function check(ok, what) {
   if (!ok) throw new Error(`E57 read back: ${what}`)
 }

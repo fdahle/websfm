@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { computed, toRaw } from 'vue'
 
 // A frame spec is posted to the worker, but it is spread from reactive state (the

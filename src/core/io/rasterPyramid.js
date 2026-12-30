@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Tiled image pyramids for compute images past the browser's canvas limit (dev plan
 // SAT-4). Pure: geometry and the container index only — no canvas, no worker.
 //

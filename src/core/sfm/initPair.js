@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { fundamentalToEssential, recoverPose, triangulateDlt, solvePnp } from './reconstruction.js'
 import { twinByAttitude, twinByPositions, flattestTwin } from './planarTwin.js'
 import { ransacEssential } from './essential.js'

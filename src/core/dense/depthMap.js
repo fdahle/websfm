@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Stage A, one reference image at a time: source-view selection, the sparse depth seed,
 // the coarse-to-fine gray pyramid around the PatchMatch kernel (depthMapForImage, with
 // its GPU↔CPU validation), the per-map speckle filter, quality presets and Stage A's

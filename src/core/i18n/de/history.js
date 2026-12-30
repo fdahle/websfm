@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Projekteinstellungen ▸ Automatische Sicherungen (en/history.js ist die Referenz).
 export default {
   title: 'Automatische Sicherungen',

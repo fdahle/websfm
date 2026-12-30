@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Reading the global terrain's Terrarium tiles (core/basemaps.js TERRAIN) from the
 // network into elevations; core/terrainHeights.js samples them.
 import { TERRAIN, decodeTerrarium } from '../core/basemaps.js'

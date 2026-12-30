@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Tools ▸ Mesh ▾ ▸ Texture Mesh (components/modals/mesh/TextureMeshModal.vue) and its step
 // effects (core/stepEffects/texture.js).
 export default {

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pure project-health rollup for the Quality Report hub Overview (PLAN-eval-quality-hub
 // WS1). No Vue/Pinia/DOM — the store assembles a plain `snapshot` (each field
 // nullable, derived from the cloud so it works on an imported COLMAP model with no

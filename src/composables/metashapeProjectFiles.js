@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Import ▸ SfM Project ▸ Metashape ▸ Project file: the files of a Metashape project, read into what
 // MetashapeImportModal shows (core/io/metashapeProject.js does the reading of their
 // contents). A .psz is one zip with doc.xml and every asset at its top; a .psx folder

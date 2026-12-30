@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Tools ▸ Products ▾ ▸ Clip to Polygon (components/modals/products/ClipRasterModal.vue) and
 // its step effects (core/stepEffects/clipRaster.js).
 export default {

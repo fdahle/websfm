@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { upperMedian } from '../stats.js'
 
 // The photos' own ground sample distance in a product's frame: what one photo pixel

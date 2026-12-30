@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 //! Native TIFF decode for the ingest pipeline.
 //!
 //! Replaces the pure-JS geotiff.js `readRGB` decode, which dominates TIFF ingest

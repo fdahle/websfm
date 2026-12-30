@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The undo and redo history of hand edits that keep what they replaced (a point edit
 // in the 3D view keeps the points it removed). Pure: an entry is the caller's own
 // record, with the `bytes` it holds on to; the history only orders and bounds them.

@@ -1,3 +1,6 @@
+/* Part of WebSfM, https://github.com/fdahle/websfm
+   Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT */
+
 /* Shared body controls for FloatingToolbox content. A toolbox component pulls it
    in with <style scoped src="./toolbox.css"> and declares only what differs.
    Rules a component never renders are inert under scoping. */

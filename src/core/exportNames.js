@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // File names of the exports. Each export has a default name (no extension) built from
 // the project's name, or a cloud's, and what it is; the export dialogs show it in their
 // optional File name field, and a name typed there replaces it for every file the

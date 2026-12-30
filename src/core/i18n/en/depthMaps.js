@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Build Depth Maps (components/modals/pipeline/DepthMapsModal.vue) and its step effects
 // (core/stepEffects/depthMaps.js).
 export default {

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Compact worker -> main-thread transport for sparse reconstruction results.
 //
 // A normal SfM result contains one JS array per point, one JS array per view, and

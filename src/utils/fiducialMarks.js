@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Certificate-mark list helpers for the Calibrate Fiducials dialog. The mark id is
 // user-editable text, so it can be neither the row's identity (a key that changes
 // on every keystroke remounts the row) nor assumed unique.

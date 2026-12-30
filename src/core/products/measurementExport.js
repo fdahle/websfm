@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Saved measurements (useMeasurementsStore) as CSV and GeoJSON. Pure: the caller
 // resolves what the project knows (units, the export frame, staleness, a
 // reprojection function with its CRSs already registered) into `ctx`.

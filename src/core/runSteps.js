@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The steps a long run goes through, for the progress dialog's step list: which are
 // done, which runs now, which are still to come. A run names its current step as the
 // `phase` of its progress reports (usePipeline report); the lists here give the

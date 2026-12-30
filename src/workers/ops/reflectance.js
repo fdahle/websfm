@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Reflectance map (plan-after-0.7 ▸ MSP-4; core/products/reflectanceMap.js): the panels'
 // radiance, then the map in blocks over the pool. One worker holds the GeoTIFF writer
 // (reflectanceBegin / Add / Finish); the others each render a run of blocks

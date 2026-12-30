@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { useWorkflowsStore } from '../stores/useWorkflowsStore.js'
 import { useModalsStore } from '../stores/useModalsStore.js'
 import { useImagesStore } from '../stores/useImagesStore.js'

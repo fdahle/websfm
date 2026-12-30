@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // The toolbox of a tie point's rays in the 3D view (Alt+click, useTieRays.js): how many
 // photos see the point, which, and the widest angle between its rays. `tr` is the

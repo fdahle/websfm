@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Bänder darstellen (components/modals/products/RasterStyleModal.vue) und die einzeilige
 // Zusammenfassung der Darstellung eines Rasters (core/io/rasterStyle.js styleMessage).
 export default {

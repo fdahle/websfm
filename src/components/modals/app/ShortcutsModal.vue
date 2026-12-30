@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // Help ▸ Shortcuts (or ?): every keyboard shortcut and modifier gesture, grouped by
 // where it works. The rows come from core/help/shortcuts.js, the same table the key

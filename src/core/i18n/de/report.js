@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Problem melden (components/modals/app/ReportProblemModal.vue). Der Bericht selbst bleibt
 // auf Englisch (core/bugReport.js).
 export default {

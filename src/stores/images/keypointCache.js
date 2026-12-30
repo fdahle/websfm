@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { createByteLru } from '../../utils/byteLru.js'
 import { RESIDENT_TUNING } from '../../core/tuning.js'
 import { markRaw } from 'vue'

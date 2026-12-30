@@ -1,3 +1,6 @@
+# Part of WebSfM, https://github.com/fdahle/websfm
+# Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 """Export ALIKED (aliked-n16) and its LightGlue to ONNX for websfm's learned front end.
 
 fabio-sim/LightGlue-ONNX ships ALIKED only as a fused two-image pipeline, which does

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { expect, it } from 'vitest'
 import { gcpReadiness, controlReadiness } from './gcpReadiness.js'
 import { isGroundControl } from './io/gcp.js'

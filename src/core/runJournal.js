@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A long run's journal: what it was started with and how far it got, saved while it
 // runs (utils/opfs/runs.js, `runs/<stage>.json`) and deleted when it finishes. A
 // project opened with a journal still in it was left by a tab that died (closed,

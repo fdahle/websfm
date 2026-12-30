@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The options each processing dialog's choices offer, by setting: what a saved preset, a
 // last run's settings or a suggestion from the assistant may hand the dialog
 // (dialogSettings.js normalizeSettings, assistant/suggestions.js). A dialog with a

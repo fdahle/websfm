@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Vue directive that makes table columns resizable by dragging the right edge
 // of each header cell. Attach to a <table> element with v-col-resize.
 //

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The orthophoto's source index: which photo coloured each cell, kept at a coarse
 // scale with the ortho, and the photo regions and seamlines drawn from it.
 //

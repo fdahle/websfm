@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A cloud's or mesh's Symbology… (components/modals/cloud/CloudSymbologyModal.vue). The field
 // and class names (field.*, class.*) are what core/products/cloudStyle.js returns, which the
 // 3D legend shares.

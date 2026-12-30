@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Import ▸ Bild- / Kamera-Fiducials (components/modals/import/FiducialImportModal.vue):
 // was eine Fiducial-Datei setzt, bevor sie angewendet wird.
 export default {

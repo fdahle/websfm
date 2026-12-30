@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Rekonstruktion ▸ Vor-Ort-Prüfung (components/modals/pipeline/FieldCheckModal.vue).
 export default {
   title: 'Vor-Ort-Prüfung',

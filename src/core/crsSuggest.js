@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Suggest a projected working CRS from camera positions in degrees.
 //
 // A project whose CRS is geographic (EPSG:4326, the default) cannot be

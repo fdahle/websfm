@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Binds the console executor (core/help/console.js) to the app: the DevConsole prompt
 // calls runLine(); the environment it acts through (dispatch, guard state, the workflow
 // runner, the stores the verbs use) comes from useConsoleEnv in App.vue. Parsing,

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { describe, expect, it } from 'vitest'
 import { chooseLayout, detectScanFiducials, paddedCrop, symmetryAt } from './fiducialAuto.js'
 import { syntheticFilmScan, syntheticReader } from './syntheticFilm.testutil.js'

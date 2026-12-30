@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // A made-up scene with known cameras, drawn as photos: the corner of a room, two walls and
 // a floor with a random pattern, seen by a lens with radial distortion. The package's tests
 // detect, match and solve it from the pixels and compare with the cameras drawn from.

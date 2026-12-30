@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The normal equations of one LM iteration: how the reduced system is stored and solved
 // (`Plan`), its buffers (`Work`), the assembly of the undamped blocks, the Schur
 // elimination of the points at a damping λ, and the points' back-substitution.

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The colour of each camera frustum in the 3D view (View ▸ Scene ▸ Camera Colour):
 // plain, by its reprojection error or by its number of observations, on a ramp a
 // colour-blind eye reads too (viridis). Rows from imageStats.js perImageResiduals in,

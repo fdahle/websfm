@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // PLY point-cloud / mesh reader. Pure bytes → flat arrays; no per-point objects
 // (dense-scale invariant). Handles ascii and binary_little_endian 1.0 (big-endian
 // is rejected with a clear error); reads x/y/z (float or double), colors

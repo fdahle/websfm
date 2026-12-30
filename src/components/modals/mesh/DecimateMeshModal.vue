@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 import { useDialogSettings } from '../../../composables/useDialogSettings.js'
 import SettingsPresetsMenu from '../ui/SettingsPresetsMenu.vue'

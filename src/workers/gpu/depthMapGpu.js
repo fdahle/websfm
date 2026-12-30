@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // WebGPU depth-map backend. Drop-in alternative to core/sfm/reconstruction.js's
 // `computeDepthMap` (same args; returns { depth, cost, width, height, normals }),
 // so the worker can pick GPU vs WASM per run with zero changes elsewhere.

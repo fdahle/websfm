@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The I/O that a few core modules need, handed in by the app instead of reached for:
 // the network (a CRS definition from epsg.io, the CRS catalog, a geoid grid, terrain
 // tiles), the app's small JSON files in OPFS (the CRS definition cache) and the model

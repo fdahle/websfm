@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Pair preselection for matching. Given camera positions, keep only each image's
 // nearest neighbours so an ordered strip / block costs ~O(N·k) matches instead of
 // the exhaustive O(N²). Pure — the store supplies positions (from imported poses)

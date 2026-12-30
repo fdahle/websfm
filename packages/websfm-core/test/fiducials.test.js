@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 import { beforeAll, describe, expect, it } from 'vitest'
 import { filmFromScans, findFiducials, frameMask } from '../src/film.js'
 import { syntheticFilmScan } from '../../../src/core/sfm/syntheticFilm.testutil.js'

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // The Copernicus DEM (GLO-30) as a reference DEM: the TanDEM-X DEM, edited (water
 // flattened, voids filled), global at 1 arc-second, heights above the EGM2008 geoid.
 // TanDEM-X itself needs a DLR login; this copy is keyless. Microsoft's Planetary

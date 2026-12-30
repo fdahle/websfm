@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Masks… (components/modals/images/AutoMaskModal.vue, composables/useAutoMaskRun.js,
 // core/stepEffects/autoMask.js): masks made by rules (the edges of the photos, the text on
 // them, a colour, the flat areas, all but the object) or from mask files.

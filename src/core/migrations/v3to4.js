@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Format migration 3 → 4, frozen (core/formatMigrations.js). The step gives every sparse
 // cloud the frame model the project's run summary and sensor table gave it at version 3.
 // It is a copy of what displayFrame.js makeFrameModelResolver (the summary join),

@@ -1,3 +1,6 @@
+<!-- Part of WebSfM, https://github.com/fdahle/websfm
+     Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT -->
+
 <script setup>
 // The "nothing to act on" notice of the cloud / mesh tool dialogs, worded once.
 //   kind 'mesh'  — no mesh yet (Tools ▸ Mesh ▾)

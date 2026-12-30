@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Read text (components/modals/images/ReadTextModal.vue): the text read on the photos,
 // and the values printed on them.
 export default {

@@ -1,3 +1,6 @@
+// Part of WebSfM, https://github.com/fdahle/websfm
+// Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
+
 // Suggested settings for an open dialog: each change checked against what the dialog
 // takes before the user sees it; the ticked ones become the patch Apply fills in.
 import { describe, it, expect } from 'vitest'
