@@ -539,10 +539,22 @@ export function useExports({
       else if (kind === 'allmaps') await doExportAllmaps(settings)
       else if (kind === 'webPage') {
         const product = (id) => recon.rasterProducts.find((p) => p.id === id) ?? null
+        const anyRaster = (id) => {
+          if (!id) return null
+          const prod = product(id)
+          if (prod) return prod
+          const ext = external.rasterById(id)
+          return ext ? { ...ext, external: true } : null
+        }
         const model = (id) => clouds.value.find((c) => c.id === id) ?? null
+        const vectorSets = footprints.sets.filter(
+          (s) => !(s.source === 'computed' && s.kind !== 'lines') && s.visible !== false,
+        )
         await doExportWebPage(settings, {
           ortho: product(settings.orthoId),
           dem: product(settings.demId),
+          compare: anyRaster(settings.compareId),
+          vectorSets,
           mesh: model(settings.meshId),
           cloud: model(settings.cloudId),
         })
@@ -598,10 +610,23 @@ export function useExports({
     effectiveFrameSpec,
     estimatedPoses,
     exportSimilarity,
+    async externalRaster(meta) {
+      const file = (await external.displayFile(meta.id)) ?? (await external.originalFile(meta.id))
+      if (file) return { file }
+      if (meta.kind === 'dem') {
+        const src = await external.ensureRasterLoaded(meta.id)
+        if (src) {
+          const win = await src.readWindow()
+          if (win?.data?.length) return { plane: Float32Array.from(win.data) }
+        }
+      }
+      return null
+    },
     log,
     meshTiles,
     progress,
     projectBase,
+    projectCrs: () => currentCrs.value,
   })
 
   // COLMAP / interchange projects and undistorted images (exports/sfmProject.js).

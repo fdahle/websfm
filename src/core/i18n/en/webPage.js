@@ -12,6 +12,8 @@ export default {
   field: {
     ortho: 'Orthophoto',
     dem: 'DEM',
+    compare: 'Compare with',
+    dod: 'Include DEM of difference',
     mesh: 'Mesh',
     cloud: 'Point cloud',
     none: 'None',
@@ -28,6 +30,7 @@ export default {
     date: 'Date',
     credit: 'Credit',
     creditPlaceholder: 'Photos, data sources',
+    vectors: 'Show visible vector layers (contours, lines and polygons)',
     downloads: 'Offer the orthophoto and the DEM for download (GeoTIFF)',
     cameras: 'Show where the photos were taken',
     background: 'Street map in the background (OpenStreetMap)',
@@ -35,6 +38,9 @@ export default {
   },
   disabled: {
     none: 'The project has none yet',
+    noCompare: 'Import a reference DEM or orthophoto, or build a second DEM, to compare on the map',
+    noDod: 'Choose both a DEM and a second DEM under Compare with',
+    noVectors: 'No visible contour, line or polygon layers in the project',
     local: 'Has no CRS, so it has no place on a map',
     noTexture: 'Only for a mesh with a texture',
     noMap: 'Needs an orthophoto or a DEM on the page',
@@ -42,9 +48,11 @@ export default {
     nothing: 'Choose something to show first',
   },
   effect: {
-    // {map}: 'both' | 'ortho' | 'dem' | 'none'; {model}: 'both' | 'mesh' | 'cloud' | 'none'.
+    // {map}: 'both' | 'ortho' | 'dem' | 'compareOnly' | 'none';
+    // {compare}: 'swipe' | 'dod' | 'none';
+    // {model}: 'both' | 'mesh' | 'cloud' | 'none'.
     contents:
-      '{map, select, both {A map with the orthophoto and the DEM’s heights} ortho {A map with the orthophoto} dem {A map with the DEM’s heights} other {No map}}{model, select, both {, and a 3D view with the mesh and the point cloud} mesh {, and a 3D view with the mesh} cloud {, and a 3D view with the point cloud} other {, no 3D view}}.',
+      '{map, select, both {A map with the orthophoto and the DEM’s heights} ortho {A map with the orthophoto} dem {A map with the DEM’s heights} compareOnly {A map with the comparison layer} other {No map}}{compare, select, dod { (with swipe comparison and DEM of difference)} swipe { (with swipe comparison)} other {}}{model, select, both {, and a 3D view with the mesh and the point cloud} mesh {, and a 3D view with the mesh} cloud {, and a 3D view with the point cloud} other {, no 3D view}}.',
     empty: 'Nothing chosen yet.',
     detail: 'About {files, number} files, {size}.',
     detailMap: 'The map down to {cell} per pixel. About {files, number} files, {size}.',
@@ -62,6 +70,7 @@ export default {
   error: {
     viewer: 'The page’s viewer could not be loaded (HTTP {status}): check the connection and try again',
     cloud: '“{name}” could not be written as 3D tiles: the log says why',
+    compare: '“{name}” could not be read for comparison: re-import the raster and try again',
     nothing: 'Nothing chosen has a place on the page',
   },
 }

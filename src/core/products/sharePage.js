@@ -128,6 +128,8 @@ const VIEWER_FILES = 8
 /**
  * About how large the page gets.
  * @param p.ortho, p.dem   shareTiles' answer, or null
+ * @param p.compare, p.dod shareTiles' answer for the comparison raster and DEM of difference, or null
+ * @param p.vectorBytes    bytes of vectors.json, when vector layers are included
  * @param p.points         of the point cloud
  * @param p.triangles, p.texturePixels, p.texturePages, p.tileTriangles  of the mesh
  * @param p.downloads      bytes of each file offered for download
@@ -136,6 +138,10 @@ const VIEWER_FILES = 8
 export function estimateSharePage({
   ortho = null,
   dem = null,
+  compare = null,
+  compareIsDem = false,
+  dod = null,
+  vectorBytes = 0,
   points = 0,
   triangles = 0,
   texturePixels = 0,
@@ -147,6 +153,14 @@ export function estimateSharePage({
     { files: VIEWER_FILES, bytes: BYTES.viewer },
     { files: ortho?.tiles ?? 0, bytes: (ortho?.tiles ?? 0) * BYTES.orthoTile },
     { files: dem ? dem.tiles + 1 : 0, bytes: dem ? dem.tiles * BYTES.demTile + BYTES.heights : 0 },
+    {
+      files: compare ? compare.tiles + (compareIsDem ? 1 : 0) : 0,
+      bytes: compare
+        ? compare.tiles * (compareIsDem ? BYTES.demTile : BYTES.orthoTile) + (compareIsDem ? BYTES.heights : 0)
+        : 0,
+    },
+    { files: dod ? dod.tiles + 1 : 0, bytes: dod ? dod.tiles * BYTES.demTile + BYTES.heights : 0 },
+    { files: vectorBytes > 0 ? 1 : 0, bytes: vectorBytes },
     { files: points ? Math.ceil(points / POINTS_PER_FILE) + 1 : 0, bytes: points * BYTES.point },
     // Leaves of up to tileTriangles, and about a third as many joined ones above them.
     {
@@ -160,6 +174,7 @@ export function estimateSharePage({
     bytes: parts.reduce((n, p) => n + p.bytes, 0),
     largest: Math.max(
       BYTES.viewer / 2,
+      vectorBytes,
       texturePages ? (texturePixels / texturePages) * BYTES.texturePixel : 0,
       ...downloads,
     ),

@@ -6,8 +6,9 @@ category: Products and export
 order: 113
 ---
 **Export ▸ Web Page** writes one .zip with a small web page: a map with the orthophoto and
-the DEM, and a 3D view with a mesh or a point cloud. Whoever opens it can turn layers on and
-off, read positions and heights, and measure distances and areas. It works in any current
+the DEM (plus an optional before/after comparison layer and vector overlays), and a 3D view
+with a mesh or a point cloud. Whoever opens it can turn layers on and off, drag a comparison
+divider, read positions and heights, and measure distances and areas. It works in any current
 browser, on a phone too, and shows its text in the visitor's language (English or German).
 
 WebSfM uploads nothing: you put the page online yourself.
@@ -30,6 +31,19 @@ An orthophoto or a [DEM](help:digital-elevation-model) needs a CRS to be on the 
 one is shown in 3D in its own units. The height under the cursor comes from a reduced copy of
 the DEM, so it is marked "about"; offer the DEM for download where exact heights matter.
 
+## Compare with
+<!-- param: compareId  default: None -->
+Adds a second raster to the map — an imported reference orthophoto or reference DEM (for
+example from an earlier flight), or a second DEM of the project such as a bare-earth DTM
+beside the surface DSM — with a draggable vertical swipe bar so visitors can compare before
+and after side by side, or switch to an opacity slider.
+
+## DEM of difference
+<!-- param: dod  default: Off -->
+When both a primary DEM and a comparison DEM are chosen, writes a colour-coded height-change
+layer (primary minus comparison, blue for loss and red for gain around white at zero) and
+shows the height difference under the cursor.
+
 ## Map detail
 <!-- param: zoomsLess  default: Full resolution -->
 How fine the map's tiles are. **Full resolution** shows every pixel of the orthophoto and the
@@ -42,6 +56,11 @@ want to hand out the full detail.
 The longest side of a textured mesh's image pages. Large textures look sharper up close but
 fill a phone's memory, which then shows a blurred model. Keep 2,048 px for a page meant for
 everyone, and choose **As built** when it is only opened on computers.
+
+## Vector layers
+<!-- param: vectors  default: Off -->
+Includes the project's visible contour, line and polygon layers on the shared map, each with
+its own checkbox in the viewer's layer panel.
 
 ## Downloads
 <!-- param: downloads  default: Off -->

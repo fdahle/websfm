@@ -11,8 +11,11 @@ import { tilesBox } from '../../core/products/webTiles.js'
 export async function rasterFootprint(raster, crs) {
   await ensureProjection(crs)
   const toLonLat = transformer(crs, 'EPSG:4326')
-  const W = raster.width * raster.gsd,
-    H = raster.height * raster.gsd
+  const sx = raster.scaleX ?? raster.gsd
+  const sy = raster.scaleY ?? -raster.gsd
+  const cell = Math.min(Math.abs(sx), Math.abs(sy))
+  const W = raster.width * sx,
+    H = raster.height * sy
   // From points along its edges (a projection bends them).
   const outline = []
   for (let k = 0; k <= 16; k++) {
@@ -22,9 +25,9 @@ export async function rasterFootprint(raster, crs) {
       [0, k / 16],
       [1, k / 16],
     ])
-      outline.push(toLonLat(raster.originX + fx * W, raster.originY - fy * H))
+      outline.push(toLonLat(raster.originX + fx * W, raster.originY + fy * H))
   }
-  return { bbox: tilesBox(outline), gsd: raster.gsd * metresPerCell(crs) }
+  return { bbox: tilesBox(outline), gsd: cell * metresPerCell(crs) }
 }
 
 /** Metres on the ground per horizontal unit of `crs`, about. */

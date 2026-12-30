@@ -612,6 +612,8 @@ export const EXPORT_DEFAULTS = {
 export const WEB_PAGE_DEFAULTS = {
   zoomsLess: 0, // leave out this many of the finest zooms: 0 = the raster's own cell size
   textureSide: 2048, // a mesh's texture pages scaled to this long side, px; 0 = as they are
+  dod: false, // DEM of difference tiles when comparing two DEMs
+  vectors: false, // visible vector layers (contours, lines, polygons) overlaid on the map
   downloads: false, // the orthophoto and DEM as GeoTIFF files beside the page
   cameras: false, // where the photos were taken, on the map
   background: false, // a street map from OpenStreetMap behind the products

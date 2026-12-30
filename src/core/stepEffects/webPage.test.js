@@ -14,6 +14,9 @@ describe('webPageEffects', () => {
     expect(webPageEffects({}, all).contents).toBe(
       'A map with the orthophoto and the DEM’s heights, and a 3D view with the mesh and the point cloud.',
     )
+    expect(webPageEffects({}, { ...all, compare: true, dod: true }).contents).toBe(
+      'A map with the orthophoto and the DEM’s heights (with swipe comparison and DEM of difference), and a 3D view with the mesh and the point cloud.',
+    )
     expect(webPageEffects({}, { dem: true }).contents).toBe('A map with the DEM’s heights, no 3D view.')
     expect(webPageEffects({}, { cloud: true }).contents).toBe('No map, and a 3D view with the point cloud.')
     expect(webPageEffects({}, {}).contents).toBe('Nothing chosen yet.')

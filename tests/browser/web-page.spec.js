@@ -200,3 +200,97 @@ test('exports the results as a page that works on a plain web host', async ({ pa
     await host.close()
   }
 })
+
+test('exports swipe comparison, DEM of difference and vector layers on the shared page', async ({ page, context }) => {
+  test.setTimeout(240_000)
+  const { truth } = await openFixture(page)
+
+  // Add a second DEM shifted down by 1.5 m and a contour/line vector layer in EPSG:32617.
+  await page.evaluate(async () => {
+    const { useReconstructionStore } = await import('/src/stores/useReconstructionStore.js')
+    const { useFootprintsStore } = await import('/src/stores/useFootprintsStore.js')
+    const { useProjectsStore } = await import('/src/stores/useProjectsStore.js')
+    useProjectsStore().currentCrs = 'EPSG:32617'
+    const recon = useReconstructionStore()
+    const base = recon.dem
+    const data2 = Float32Array.from(base.data, (v) => (Number.isFinite(v) ? v - 1.5 : v))
+    recon.rasterProducts.push({
+      ...base,
+      id: 'dem-earlier',
+      name: 'Earlier DEM',
+      cog: null,
+      data: data2,
+      zMin: base.zMin - 1.5,
+      zMax: base.zMax - 1.5,
+    })
+    useFootprintsStore().sets.push({
+      id: 'vec-ridge',
+      name: 'Survey lines',
+      kind: 'lines',
+      source: 'imported',
+      visible: true,
+      footprints: [
+        {
+          id: 'l1',
+          name: 'Line 1',
+          lines: [
+            [
+              [base.originX + 5, base.originY - 5],
+              [base.originX + 25, base.originY - 25],
+            ],
+          ],
+        },
+      ],
+    })
+  })
+
+  await page.getByRole('tab', { name: 'Export', exact: true }).click()
+  await page.locator('.ribbon').getByRole('button', { name: 'Web Page', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Export Web Page' })
+  await dialog.getByLabel('Compare with').selectOption({ label: 'Earlier DEM' })
+  await dialog.getByLabel('Include DEM of difference').check()
+  await dialog.getByLabel(/Show visible vector layers/).check()
+  await dialog.getByLabel(/Offer the orthophoto and the DEM for download/).check()
+
+  const download = page.waitForEvent('download', { timeout: 120_000 })
+  await dialog.getByRole('button', { name: 'Export page' }).click()
+  const d = await download
+
+  const root = test.info().outputPath('site-compare')
+  const files = unzipStore(new Uint8Array(readFileSync(await d.path())))
+  for (const { name, data } of files) {
+    mkdirSync(dirname(join(root, name)), { recursive: true })
+    writeFileSync(join(root, name), data)
+  }
+  const share = JSON.parse(readFileSync(join(root, 'share.json'), 'utf8'))
+  expect(share.map.compare).toMatchObject({ name: 'Earlier DEM', kind: 'dem' })
+  expect(share.map.dod).toMatchObject({ ramp: 'rdbu', unit: 'm' })
+  expect(share.map.vectors.layers).toEqual([{ id: 'vec-ridge', name: 'Survey lines', kind: 'lines' }])
+  expect(share.downloads.map((x) => x.kind).sort()).toEqual(['dem', 'ortho'])
+
+  const host = await serve(root)
+  const site = await context.newPage()
+  try {
+    await site.goto(host.url)
+    await site.waitForFunction(() => window.websfmShare?.ready)
+    const slider = site.getByRole('slider', { name: 'Comparison split' })
+    await expect(slider).toBeVisible()
+    await slider.focus()
+    await site.keyboard.press('ArrowRight')
+    expect(await site.evaluate(() => window.websfmShare.views.map.split)).toBeCloseTo(0.55, 2)
+
+    await expect(site.getByRole('checkbox', { name: 'DEM of difference' })).toBeVisible()
+    await expect(site.getByRole('checkbox', { name: 'Survey lines' })).toBeChecked()
+
+    const p = truth[0]
+    await expect
+      .poll(() => site.evaluate((pt) => window.websfmShare.views.map.dodHeight(pt.lon, pt.lat), p))
+      .not.toBeNull()
+    const dz = await site.evaluate((pt) => window.websfmShare.views.map.dodHeight(pt.lon, pt.lat), p)
+    expect(dz).toBeGreaterThan(1.3)
+    expect(dz).toBeLessThan(1.7)
+  } finally {
+    await site.close()
+    await host.close()
+  }
+})

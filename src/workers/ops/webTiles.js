@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
 
 import { msg } from '../../core/i18n/msg.js'
-import { hillshadeRgba } from '../../core/products/colormap.js'
+import { hillshadeRgba, rdBuColor } from '../../core/products/colormap.js'
 import proj4 from 'proj4'
 import { loadDatumGrids } from '../../core/datumGrids.js'
 import { nextTo } from '../../core/longitude.js'
@@ -61,13 +61,33 @@ export function makeWebTilesOps() {
     const bands = image?.getSamplesPerPixel()
     await loadDatumGrids(from.def) // a datum grid the definition keeps
     const toCrs = proj4('WGS84', from.def)
+    const scaleX = geo.scaleX ?? geo.gsd
+    const scaleY = geo.scaleY ?? -geo.gsd
     // An orthophoto in degrees or Web Mercator over the 180° meridian counts x past it.
-    const centreX = geo.originX + (geo.width * geo.gsd) / 2
+    const centreX = geo.originX + (geo.width * scaleX) / 2
     const toSource = (lon, lat) => {
       const [x, Y] = toCrs.forward([lon, lat])
       if (!Number.isFinite(x) || !Number.isFinite(Y)) return null
       const X = turn ? nextTo(x, centreX, turn) : x
-      return [(X - geo.originX) / geo.gsd - 0.5, (geo.originY - Y) / geo.gsd - 0.5]
+      return [(X - geo.originX) / scaleX - 0.5, (Y - geo.originY) / scaleY - 0.5]
+    }
+    const diff = dem?.diff ?? null
+    let imageB = null,
+      toSourceB = null
+    if (diff) {
+      imageB = diff.file ? await openRaster(diff.file) : null
+      await loadDatumGrids(diff.from.def)
+      const toCrsB = proj4('WGS84', diff.from.def)
+      const sxB = diff.geo.scaleX ?? diff.geo.gsd
+      const syB = diff.geo.scaleY ?? -diff.geo.gsd
+      const turnB = diff.from.turn ?? null
+      const centreXB = diff.geo.originX + (diff.geo.width * sxB) / 2
+      toSourceB = (lon, lat) => {
+        const [x, Y] = toCrsB.forward([lon, lat])
+        if (!Number.isFinite(x) || !Number.isFinite(Y)) return null
+        const X = turnB ? nextTo(x, centreXB, turnB) : x
+        return [(X - diff.geo.originX) / sxB - 0.5, (Y - diff.geo.originY) / syB - 0.5]
+      }
     }
     const ranges = []
     let total = 0,
@@ -116,14 +136,56 @@ export function makeWebTilesOps() {
       written++
     }
 
-    // The DEM's heights in a window of cells.
-    const readHeights = async (x0, y0, x1, y1) => {
-      if (image) return image.readRasters({ window: [x0, y0, x1, y1], interleave: true })
-      const out = new Float32Array((x1 - x0) * (y1 - y0))
-      for (let r = y0; r < y1; r++)
-        out.set(dem.plane.subarray(r * geo.width + x0, r * geo.width + x1), (r - y0) * (x1 - x0))
+    // Heights from an open GeoTIFF or in-memory plane, nodata folded to NaN and scaled.
+    const readWindowHeights = async (img, plane, width, opts, x0, y0, x1, y1) => {
+      let raw
+      if (img) raw = await img.readRasters({ window: [x0, y0, x1, y1], interleave: true })
+      else {
+        raw = new Float32Array((x1 - x0) * (y1 - y0))
+        for (let r = y0; r < y1; r++) raw.set(plane.subarray(r * width + x0, r * width + x1), (r - y0) * (x1 - x0))
+      }
+      const nd = opts?.nodata
+      const hasNd = nd != null && Number.isFinite(nd)
+      const vs = opts?.vScale ?? 1
+      const vo = opts?.vOffset ?? 0
+      if (raw instanceof Float32Array && !hasNd && vs === 1 && vo === 0) return raw
+      const out = raw instanceof Float32Array ? raw : new Float32Array(raw.length)
+      for (let i = 0; i < raw.length; i++) {
+        const v = raw[i]
+        out[i] = !Number.isFinite(v) || (hasNd && Math.abs(v - nd) <= 1e-5) ? NaN : v * vs + vo
+      }
       return out
     }
+    const readHeights = (x0, y0, x1, y1) => readWindowHeights(image, dem?.plane, geo.width, dem, x0, y0, x1, y1)
+
+    // Probe a symmetric ±limit for a DEM of difference when none was specified.
+    let diffLimit = diff?.limit ?? (dem?.zMax > 0 ? dem.zMax : null)
+    if (diff && !(diffLimit > 0)) {
+      const samples = []
+      const N = 16
+      for (let j = 0; j < N; j++) {
+        const lat = bbox[1] + ((j + 0.5) / N) * (bbox[3] - bbox[1])
+        for (let i = 0; i < N; i++) {
+          const lon = bbox[0] + ((i + 0.5) / N) * (bbox[2] - bbox[0])
+          const a = toSource(lon, lat),
+            b = toSourceB(lon, lat)
+          if (!a || !b) continue
+          const ax = Math.round(a[0]),
+            ay = Math.round(a[1]),
+            bx = Math.round(b[0]),
+            by = Math.round(b[1])
+          if (ax < 0 || ax >= geo.width || ay < 0 || ay >= geo.height) continue
+          if (bx < 0 || bx >= diff.geo.width || by < 0 || by >= diff.geo.height) continue
+          const va = (await readHeights(ax, ay, ax + 1, ay + 1))[0]
+          const vb = (await readWindowHeights(imageB, diff.plane, diff.geo.width, diff, bx, by, bx + 1, by + 1))[0]
+          if (Number.isFinite(va) && Number.isFinite(vb)) samples.push(Math.abs(va - vb))
+        }
+      }
+      samples.sort((a, b) => a - b)
+      const p98 = samples.length ? samples[Math.min(samples.length - 1, Math.floor(samples.length * 0.98))] : 1
+      diffLimit = Math.max(0.1, Number((p98 || 1).toPrecision(2)))
+    }
+
     // A tile's part of the reduced height grid.
     const keepHeights = (x, y, z) => {
       for (let py = 0; py < TILE; py++) {
@@ -136,9 +198,7 @@ export function makeWebTilesOps() {
       }
     }
 
-    // A finest-zoom tile, resampled from the raster. → { rgba, z? } or null
-    const render = async (z, x, y) => {
-      const grid = tileSourceGrid(z, x, y, toSource)
+    const windowBounds = (grid, width, height, pad) => {
       let c0 = Infinity,
         c1 = -Infinity,
         r0 = Infinity,
@@ -150,15 +210,52 @@ export function makeWebTilesOps() {
         r0 = Math.min(r0, grid[i + 1])
         r1 = Math.max(r1, grid[i + 1])
       }
-      // One cell more for a DEM: its hillshade takes the slope from a cell's neighbours.
-      const pad = dem ? 2 : 1
       const x0 = Math.max(0, Math.floor(c0) - pad),
         y0 = Math.max(0, Math.floor(r0) - pad)
-      const x1 = Math.min(geo.width, Math.ceil(c1) + pad + 1),
-        y1 = Math.min(geo.height, Math.ceil(r1) + pad + 1)
-      if (!(x1 > x0 && y1 > y0)) return null
-      const w = x1 - x0,
-        h = y1 - y0
+      const x1 = Math.min(width, Math.ceil(c1) + pad + 1),
+        y1 = Math.min(height, Math.ceil(r1) + pad + 1)
+      return x1 > x0 && y1 > y0 ? { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 } : null
+    }
+
+    // A finest-zoom tile, resampled from the raster. → { rgba, z? } or null
+    const render = async (z, x, y) => {
+      const grid = tileSourceGrid(z, x, y, toSource)
+      // One cell more for a DEM: its hillshade takes the slope from a cell's neighbours.
+      const win = windowBounds(grid, geo.width, geo.height, dem && !diff ? 2 : 1)
+      if (!win) return null
+      const { x0, y0, x1, y1, w, h } = win
+      if (diff) {
+        const gridB = tileSourceGrid(z, x, y, toSourceB)
+        const winB = windowBounds(gridB, diff.geo.width, diff.geo.height, 1)
+        if (!winB) return null
+        const [dataA, dataB] = await Promise.all([
+          readHeights(x0, y0, x1, y1),
+          readWindowHeights(imageB, diff.plane, diff.geo.width, diff, winB.x0, winB.y0, winB.x1, winB.y1),
+        ])
+        const zA = new Float32Array(TILE * TILE),
+          zB = new Float32Array(TILE * TILE),
+          dz = new Float32Array(TILE * TILE)
+        sampleHeights(grid, dataA, w, h, x0, y0, zA)
+        sampleHeights(gridB, dataB, winB.w, winB.h, winB.x0, winB.y0, zB)
+        const rgba = new Uint8ClampedArray(TILE * TILE * 4)
+        let any = false
+        for (let i = 0; i < dz.length; i++) {
+          const d = zA[i] - zB[i]
+          if (!Number.isFinite(d)) {
+            dz[i] = NaN
+            continue
+          }
+          any = true
+          dz[i] = d
+          const t = Math.max(0, Math.min(1, (d + diffLimit) / (2 * diffLimit)))
+          const [cr, cg, cb] = rdBuColor(t)
+          rgba[4 * i] = cr
+          rgba[4 * i + 1] = cg
+          rgba[4 * i + 2] = cb
+          rgba[4 * i + 3] = 255
+        }
+        return any ? { rgba, z: dz } : null
+      }
       let src,
         heightsAt = null
       if (dem) {
@@ -168,7 +265,9 @@ export function makeWebTilesOps() {
         sampleHeights(grid, data, w, h, x0, y0, heightsAt)
       } else {
         src = await readWindowBytes(image, x0, y0, x1, y1)
-        if (bands === 3) src = rgbToRgba(src)
+        if (bands === 1) src = grayToRgba(src)
+        else if (bands === 3) src = rgbToRgba(src)
+        else if (bands > 4) src = multiToRgba(src, bands)
       }
       const rgba = new Uint8ClampedArray(TILE * TILE * 4)
       return sampleTile(grid, src, w, h, x0, y0, rgba) ? { rgba, z: heightsAt } : null
@@ -232,7 +331,17 @@ export function makeWebTilesOps() {
       'info',
       'Export',
     ])
-    return { result: { blob, tiles: written, minZoom, maxZoom, ext: EXT[tileFormat], heights: packed } }
+    return {
+      result: {
+        blob,
+        tiles: written,
+        minZoom,
+        maxZoom,
+        ext: EXT[tileFormat],
+        heights: packed,
+        ...(diff ? { range: diffLimit } : {}),
+      },
+    }
   }
 
   return { exportWebTiles }
@@ -244,6 +353,31 @@ async function smallFormat() {
   canvas.getContext('2d', { willReadFrequently: true })
   const blob = await canvas.convertToBlob({ type: MIME.webp }).catch(() => null)
   return blob?.type === MIME.webp ? 'webp' : 'png'
+}
+
+function grayToRgba(gray) {
+  const n = gray.length
+  const out = new Uint8Array(n * 4)
+  for (let i = 0; i < n; i++) {
+    const v = gray[i]
+    out[4 * i] = v
+    out[4 * i + 1] = v
+    out[4 * i + 2] = v
+    out[4 * i + 3] = 255
+  }
+  return out
+}
+
+function multiToRgba(src, bands) {
+  const n = Math.floor(src.length / bands)
+  const out = new Uint8Array(n * 4)
+  for (let i = 0; i < n; i++) {
+    out[4 * i] = src[bands * i]
+    out[4 * i + 1] = src[bands * i + 1]
+    out[4 * i + 2] = src[bands * i + 2]
+    out[4 * i + 3] = 255
+  }
+  return out
 }
 
 function rgbToRgba(rgb) {

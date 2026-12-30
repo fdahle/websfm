@@ -416,7 +416,10 @@ const exportSources = computed(() => {
 const footprintsStore = useFootprintsStore()
 // Co-register DEM: the DEMs (the main one first), the reference DEMs, the polygon
 // layers that can mark stable ground.
-const { demRasters: referenceDems } = storeToRefs(useExternalStore())
+const { demRasters: referenceDems, rasters: allReferenceRasters } = storeToRefs(useExternalStore())
+const shareVectorLayers = computed(() =>
+  footprintsStore.sets.filter((s) => !(s.source === 'computed' && s.kind !== 'lines') && s.visible !== false),
+)
 const demProducts = computed(() => {
   const all = reconstructionStore.rasterProducts.filter((p) => p.kind === 'dem')
   return [...all.filter((p) => p.id === dem.value?.id), ...all.filter((p) => p.id !== dem.value?.id)]
@@ -552,6 +555,8 @@ const exportingFootprints = computed(
       v-if="exportKind === 'webPage'"
       :orthos="orthoProducts"
       :dems="demProducts"
+      :reference-rasters="allReferenceRasters"
+      :vector-layers="shareVectorLayers"
       :models="exportChoices"
       :textures="meshTextures"
       :has-georef="!!georef"

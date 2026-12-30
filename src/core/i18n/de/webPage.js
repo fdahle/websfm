@@ -10,6 +10,8 @@ export default {
   field: {
     ortho: 'Orthofoto',
     dem: 'DEM',
+    compare: 'Vergleichen mit',
+    dod: 'Höhendifferenz (DEM of Difference) einschließen',
     mesh: 'Mesh',
     cloud: 'Punktwolke',
     none: 'Keine Auswahl',
@@ -26,6 +28,7 @@ export default {
     date: 'Datum',
     credit: 'Quellen',
     creditPlaceholder: 'Fotos, Datenquellen',
+    vectors: 'Sichtbare Vektorebenen zeigen (Höhenlinien, Linien und Polygone)',
     downloads: 'Orthofoto und DEM zum Herunterladen anbieten (GeoTIFF)',
     cameras: 'Zeigen, wo die Fotos aufgenommen wurden',
     background: 'Straßenkarte im Hintergrund (OpenStreetMap)',
@@ -33,6 +36,10 @@ export default {
   },
   disabled: {
     none: 'Im Projekt noch nicht vorhanden',
+    noCompare:
+      'Ein Referenz-DEM oder -Orthofoto importieren oder ein zweites DEM erstellen, um auf der Karte zu vergleichen',
+    noDod: 'Sowohl ein DEM als auch ein zweites DEM unter Vergleichen mit auswählen',
+    noVectors: 'Keine sichtbaren Höhenlinien-, Linien- oder Polygonebenen im Projekt',
     local: 'Hat kein CRS und damit keinen Platz auf einer Karte',
     noTexture: 'Nur für ein Mesh mit Textur',
     noMap: 'Braucht ein Orthofoto oder ein DEM auf der Seite',
@@ -41,7 +48,7 @@ export default {
   },
   effect: {
     contents:
-      '{map, select, both {Eine Karte mit dem Orthofoto und den Höhen des DEM} ortho {Eine Karte mit dem Orthofoto} dem {Eine Karte mit den Höhen des DEM} other {Keine Karte}}{model, select, both {, dazu eine 3D-Ansicht mit Mesh und Punktwolke} mesh {, dazu eine 3D-Ansicht mit dem Mesh} cloud {, dazu eine 3D-Ansicht mit der Punktwolke} other {, keine 3D-Ansicht}}.',
+      '{map, select, both {Eine Karte mit dem Orthofoto und den Höhen des DEM} ortho {Eine Karte mit dem Orthofoto} dem {Eine Karte mit den Höhen des DEM} compareOnly {Eine Karte mit der Vergleichsebene} other {Keine Karte}}{compare, select, dod { (mit Trennlinien-Vergleich und Höhendifferenz)} swipe { (mit Trennlinien-Vergleich)} other {}}{model, select, both {, dazu eine 3D-Ansicht mit Mesh und Punktwolke} mesh {, dazu eine 3D-Ansicht mit dem Mesh} cloud {, dazu eine 3D-Ansicht mit der Punktwolke} other {, keine 3D-Ansicht}}.',
     empty: 'Noch nichts ausgewählt.',
     detail: 'Etwa {files, number} Dateien, {size}.',
     detailMap: 'Die Karte bis {cell} pro Pixel. Etwa {files, number} Dateien, {size}.',
@@ -57,6 +64,7 @@ export default {
   error: {
     viewer: 'Der Viewer der Seite konnte nicht geladen werden (HTTP {status}): Verbindung prüfen und erneut versuchen',
     cloud: '„{name}“ konnte nicht als 3D-Kacheln geschrieben werden: Das Protokoll nennt den Grund',
+    compare: '„{name}“ konnte für den Vergleich nicht gelesen werden: Raster erneut importieren',
     nothing: 'Nichts von der Auswahl hat einen Platz auf der Seite',
   },
 }

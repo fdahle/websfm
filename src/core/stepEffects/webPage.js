@@ -10,15 +10,21 @@ const E = scoped('webPage.effect')
 const pick = (a, b, one, other) => (a && b ? 'both' : a ? one : b ? other : 'none')
 
 /**
- * s: the dialog's settings; what: { ortho, dem, mesh, cloud } whether each is on the page;
- * cell: the finest map pixel as text ('2 cm'), or ''; estimate: estimateSharePage's answer
- * with `size` as text, or null while it is worked out.
+ * s: the dialog's settings; what: { ortho, dem, compare, dod, mesh, cloud } whether each is on
+ * the page; cell: the finest map pixel as text ('2 cm'), or ''; estimate: estimateSharePage's
+ * answer with `size` as text, or null while it is worked out.
  */
-export function webPageEffects(s, { ortho, dem, mesh, cloud, cell = '', estimate = null }) {
-  const any = ortho || dem || mesh || cloud
+export function webPageEffects(
+  s,
+  { ortho, dem, compare = false, dod = false, mesh, cloud, cell = '', estimate = null },
+) {
+  const hasMap = ortho || dem || compare
+  const any = hasMap || mesh || cloud
+  const mapKind = ortho || dem ? pick(ortho, dem, 'ortho', 'dem') : compare ? 'compareOnly' : 'none'
+  const compareMode = dod ? 'dod' : compare && (ortho || dem) ? 'swipe' : 'none'
   return {
     contents: any
-      ? E('contents', { map: pick(ortho, dem, 'ortho', 'dem'), model: pick(mesh, cloud, 'mesh', 'cloud') })
+      ? E('contents', { map: mapKind, compare: compareMode, model: pick(mesh, cloud, 'mesh', 'cloud') })
       : E('empty'),
     detail: !any
       ? E('empty')
@@ -29,8 +35,8 @@ export function webPageEffects(s, { ortho, dem, mesh, cloud, cell = '', estimate
           : E('detail', { files: estimate.files, size: estimate.size }),
     text: E('text'),
     extras: E('extras', {
-      cameras: String(!!s.cameras && (ortho || dem)),
-      background: String(!!s.background && (ortho || dem)),
+      cameras: String(!!s.cameras && hasMap),
+      background: String(!!s.background && hasMap),
     }),
   }
 }

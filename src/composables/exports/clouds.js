@@ -37,7 +37,7 @@ import { heightShifter } from '../../core/verticalDatum.js'
 import { EXPORT_DEFAULTS } from '../../core/defaults.user.js'
 import { EXPORT_TUNING } from '../../core/tuning.js'
 import { estimateExportBytes } from '../../core/io/exportSize.js'
-import { ensureProjection, transformAsync, metresPerCrsUnit, linearCrsUnit } from '../../core/crs.js'
+import { ensureProjection, isGeographic, transformAsync, metresPerCrsUnit, linearCrsUnit } from '../../core/crs.js'
 import { zipParts } from '../../utils/zip.js'
 import { makeFrameModelResolver } from '../../core/sfm/displayFrame.js'
 import { hasDistortion } from '../../core/sfm/distortion.js'
@@ -690,12 +690,25 @@ export function createCloudExports({
       const epsg = lasEpsg(cloud.lod)
       sim = null
       crs = epsg ? `EPSG:${epsg}` : currentCrs.value && currentCrs.value !== 'local' ? currentCrs.value : null
-      log(
-        `3D Tiles export: "${cloud.name}" is streamed, so it is written in its own coordinates` +
-          `${crs ? `, placed as ${crs}${epsg ? ' (from the file)' : ' (the project CRS)'}` : ''}`,
-        'info',
-        'Export',
-      )
+      const b = cloud.lod?.bounds
+      const outOfDegrees =
+        b &&
+        (Math.abs(b.min[0]) > 360 || Math.abs(b.max[0]) > 360 || Math.abs(b.min[1]) > 90 || Math.abs(b.max[1]) > 90)
+      if (!epsg && crs && isGeographic(crs) && outOfDegrees) {
+        log(
+          `3D Tiles export: "${cloud.name}" carries no CRS and its coordinates are not geographic degrees — writing in its own frame`,
+          'info',
+          'Export',
+        )
+        crs = null
+      } else {
+        log(
+          `3D Tiles export: "${cloud.name}" is streamed, so it is written in its own coordinates` +
+            `${crs ? `, placed as ${crs}${epsg ? ' (from the file)' : ' (the project CRS)'}` : ''}`,
+          'info',
+          'Export',
+        )
+      }
     }
     const plain = (s) => (s ? JSON.parse(JSON.stringify(s)) : null)
     let input

@@ -122,7 +122,29 @@ export function openModel(target, share, { panel, readout, say, w }) {
       tiles.addEventListener(type, redraw)
     tiles.addEventListener('load-model', ({ scene: part }) =>
       part.traverse((o) => {
-        if (o.isPoints) Object.assign(o.material, { size: 2 * renderer.getPixelRatio(), sizeAttenuation: false })
+        if (!o.isPoints) return
+        if (!o.geometry.attributes.color && o.geometry.attributes.position) {
+          const pos = o.geometry.attributes.position
+          let minY = Infinity,
+            maxY = -Infinity
+          for (let i = 0; i < pos.count; i++) {
+            const y = pos.getY(i)
+            if (y < minY) minY = y
+            if (y > maxY) maxY = y
+          }
+          const span = Math.max(1e-3, maxY - minY)
+          const col = new Float32Array(pos.count * 3)
+          for (let i = 0; i < pos.count; i++) {
+            const t = (pos.getY(i) - minY) / span
+            col[3 * i] = 0.18 + 0.72 * t
+            col[3 * i + 1] = 0.45 + 0.42 * Math.sin(Math.PI * t)
+            col[3 * i + 2] = 0.78 - 0.52 * t
+          }
+          o.geometry.setAttribute('color', new Float32BufferAttribute(col, 3))
+          o.material.vertexColors = true
+          o.material.needsUpdate = true
+        }
+        Object.assign(o.material, { size: 2 * renderer.getPixelRatio(), sizeAttenuation: false })
       }),
     )
     tiles.addEventListener('load-error', () => say(w.t('tilesFailed')))
