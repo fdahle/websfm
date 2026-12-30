@@ -14,7 +14,7 @@ import { createReadStream, existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
-import { basename, extname, join, resolve, sep } from 'node:path'
+import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
@@ -144,11 +144,52 @@ function followLog(page) {
   }
 }
 
+/** Check an optional input file on disk; for a .shp file, collect its sibling parts too. */
+async function resolveInputFiles(flag, rawPath) {
+  if (!rawPath) return null
+  const p = resolve(rawPath)
+  const s = await stat(p).catch(() => null)
+  if (!s?.isFile()) throw new Refused(`${flag}: there is no file ${p}`)
+  if (!/\.shp$/i.test(p)) return [p]
+  const dir = dirname(p)
+  const stem = basename(p, extname(p)).toLowerCase()
+  const siblings = (await readdir(dir).catch(() => [])).filter(
+    (n) => /\.(shp|shx|dbf|prj|cpg)$/i.test(n) && basename(n, extname(n)).toLowerCase() === stem,
+  )
+  return siblings.length ? siblings.map((n) => join(dir, n)) : [p]
+}
+
+async function captureDownload(page, label, trigger, destPath = null, outDir = null) {
+  const got = []
+  const keep = (d) => {
+    const target = destPath ?? join(outDir, d.suggestedFilename())
+    got.push(
+      mkdir(dirname(target), { recursive: true })
+        .then(() => d.saveAs(target))
+        .then(() => target),
+    )
+  }
+  page.on('download', keep)
+  try {
+    await trigger()
+    // The link is clicked before the call returns; its download starts just after.
+    for (let i = 0; !got.length && i < 100; i++) await new Promise((r) => setTimeout(r, 100))
+    await new Promise((r) => setTimeout(r, 300))
+  } finally {
+    page.off('download', keep)
+  }
+  const saved = await Promise.all(got)
+  if (!saved.length) throw new Refused(`${label}: no file came`)
+  return saved
+}
+
 async function run(o) {
   const folder = resolve(o.photos)
   const names = (await readdir(folder).catch(() => null))?.filter((n) => PHOTO.test(n)).sort()
   if (!names) throw new Refused(`There is no folder ${folder}`)
   if (!names.length) throw new Refused(`No photos in ${folder} (folders inside it are not read)`)
+  const gcpFiles = await resolveInputFiles('--gcps', o.gcps)
+  const calFiles = await resolveInputFiles('--calibration', o.calibration)
   const out = resolve(o.out ?? `${folder}-websfm`)
   await mkdir(out, { recursive: true })
 
@@ -185,7 +226,7 @@ async function run(o) {
     }
     const stopLog = followLog(page)
     const steps = []
-    const files = []
+    const savedPaths = []
     let failure = null
     let photos = 0
     let crs = o.crs
@@ -205,6 +246,27 @@ async function run(o) {
       photos = added.photos
       crs ??= added.crs
 
+      if (calFiles) {
+        if (!(await page.evaluate(() => !!window.websfm.importCalibration)))
+          throw new Refused(`The WebSfM at ${o.app} is too old for --calibration`)
+        await page.locator('#websfm-cli').setInputFiles(calFiles)
+        const cal = await page.evaluate(() =>
+          window.websfm.importCalibration(document.querySelector('#websfm-cli').files[0]),
+        )
+        if (!cal.ok) throw new Refused(`Calibration: ${cal.reason}`)
+      }
+
+      if (gcpFiles) {
+        if (!(await page.evaluate(() => !!window.websfm.importGcps)))
+          throw new Refused(`The WebSfM at ${o.app} is too old for --gcps`)
+        await page.locator('#websfm-cli').setInputFiles(gcpFiles)
+        const gcp = await page.evaluate(
+          (gcpCrs) => window.websfm.importGcps(document.querySelector('#websfm-cli').files, { crs: gcpCrs }),
+          o.gcpCrs,
+        )
+        if (!gcp.ok) throw new Refused(`GCPs: ${gcp.reason}`)
+      }
+
       for (const step of o.run) {
         const r = await page.evaluate(([id, s]) => window.websfm.run(id, s), [step.id, step.settings])
         steps.push({
@@ -216,17 +278,28 @@ async function run(o) {
         if (!r.ok) throw new Refused(`${r.console ?? step.id}: ${r.reason}`)
       }
       for (const { kind, format } of o.exports) {
-        const got = []
-        const keep = (d) => got.push(d.saveAs(join(out, d.suggestedFilename())).then(() => d.suggestedFilename()))
-        page.on('download', keep)
-        await call(`Export ${kind}`, 'exportResult', kind, { format })
-        // The link is clicked before the call returns; its download starts just after.
-        for (let i = 0; !got.length && i < 100; i++) await new Promise((r) => setTimeout(r, 100))
-        await new Promise((r) => setTimeout(r, 300))
-        page.off('download', keep)
-        const saved = await Promise.all(got)
-        if (!saved.length) throw new Refused(`Export ${kind}: no file came`)
-        files.push(...saved)
+        const paths = await captureDownload(
+          page,
+          `Export ${kind}`,
+          () => call(`Export ${kind}`, 'exportResult', kind, { format }),
+          null,
+          out,
+        )
+        savedPaths.push(...paths)
+      }
+      if (o.save) {
+        if (!(await page.evaluate(() => !!window.websfm.saveProject)))
+          throw new Refused(`The WebSfM at ${o.app} is too old for --save`)
+        const dest =
+          typeof o.save === 'string' ? resolve(/\.websfm$/i.test(o.save) ? o.save : `${o.save}.websfm`) : null
+        const paths = await captureDownload(
+          page,
+          'Save project',
+          () => call('Save project', 'saveProject', {}),
+          dest,
+          out,
+        )
+        savedPaths.push(...paths)
       }
     } catch (err) {
       failure = err
@@ -236,6 +309,10 @@ async function run(o) {
     const summary = await page.evaluate(() => window.websfm.read('project_summary', {})).catch(() => null)
     if (summary?.ok) await writeFile(join(out, 'summary.txt'), `${summary.text}\n`)
     const { version } = JSON.parse(await readFile(join(repo, 'package.json'), 'utf8'))
+    const files = savedPaths.map((p) => {
+      const rel = relative(out, p)
+      return rel && !rel.startsWith('..') ? rel : p
+    })
     const record = {
       websfm: await page.evaluate(() => window.websfm.version).catch(() => version),
       photos,
@@ -248,7 +325,8 @@ async function run(o) {
     await writeFile(join(out, 'run.json'), `${JSON.stringify(record, null, 2)}\n`)
     if (failure) throw failure
     say(`Done in ${record.seconds.toLocaleString('en')} s: ${files.length} files in ${out}`)
-    for (const f of files) say(`  ${f}  ${((await stat(join(out, f))).size / 1e6).toFixed(1)} MB`)
+    for (let i = 0; i < savedPaths.length; i++)
+      say(`  ${files[i]}  ${((await stat(savedPaths[i])).size / 1e6).toFixed(1)} MB`)
   } finally {
     process.off('SIGINT', stopped)
     await browser?.close().catch(() => {})

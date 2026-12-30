@@ -845,13 +845,18 @@ export function useProjectLifecycle({
   // the same overlay as a project open: they rewrite (or create) a project on
   // disk, and a half-unpacked project must not be clickable.
 
+  async function saveProjectFile({ includeDerived = true } = {}) {
+    const id = currentProjectId.value
+    if (!id) throw new Error('No project is open')
+    await flushProjectWork()
+    return exportProject(id, { includeDerived, onLog: (m, l, c) => log(m, l, c ?? 'Export') })
+  }
+
   async function onSaveProject({ includeDerived }) {
     saveProjectOpen.value = false
-    const id = currentProjectId.value
-    if (!id) return
+    if (!currentProjectId.value) return
     try {
-      await flushProjectWork()
-      const res = await exportProject(id, { includeDerived, onLog: (m, l, c) => log(m, l, c ?? 'Export') })
+      const res = await saveProjectFile({ includeDerived })
       if (res?.cancelled) return
       showToast(msg('toast.fileWritten'), { detail: `${res.fileName} · ${fmtBytes(res.archiveBytes)}` })
     } catch (err) {
@@ -1125,6 +1130,7 @@ export function useProjectLifecycle({
     offerFolderBeforeImport,
     duplicateProjectById,
     moveCurrentProjectToBrowser,
+    saveProjectFile,
     onSaveProject,
     importProjectFile,
     onProjectFilePick,

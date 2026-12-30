@@ -92,6 +92,9 @@ const copy = (x) => (x == null ? x : structuredClone(x))
  * and, from `project` (scriptProject.js), what comes before and after the steps:
  *   websfm.newProject({ name, type, crs })   → { ok, id | reason }
  *   websfm.addPhotos(files)                  File objects → { ok, added, skipped, photos, crs }
+ *   websfm.importGcps(files, { crs })        File(s) → { ok, added, gcps, crs | reason }
+ *   websfm.importCalibration(file)           File → { ok, created, updated, assigned, sensors | reason }
+ *   websfm.saveProject({ includeDerived })   downloads the .websfm file → { ok, fileName, bytes | reason }
  *   websfm.exportResult(kind, { format })    downloads the file → { ok, message | reason }
  * A run is logged as the line that does the same ("Script › run dense"), and the
  * progress dialog says a script started it. Set up once by App.vue.

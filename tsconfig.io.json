@@ -54,6 +54,7 @@
     "src/core/io/rasterSource.js",
     "src/core/io/rasterStyle.js",
     "src/core/io/rasterWindow.js",
+    "src/core/io/scriptImports.js",
     "src/core/io/sensor.js",
     "src/core/io/sfmInterop.js",
     "src/core/io/tonalStretch.js",

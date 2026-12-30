@@ -9,11 +9,15 @@ import { createScriptProject } from './scriptProject.js'
 function app({
   createFails = false,
   exportLines = [{ source: 'Export', level: 'success', message: 'Exported' }],
+  saveFails = null,
 } = {}) {
   const calls = []
   const state = {
     currentProjectId: ref(null),
+    currentCrs: ref('EPSG:4326'),
     images: ref([]),
+    sensors: ref([]),
+    gcps: ref([]),
     clouds: ref([]),
     dem: ref(null),
     ortho: ref(null),
@@ -25,14 +29,42 @@ function app({
     busy: () => state.running,
     createProject: async (p) => {
       calls.push(['create', p])
-      if (!createFails) state.currentProjectId.value = `id${calls.length}`
+      if (!createFails) {
+        state.currentProjectId.value = `id${calls.length}`
+        state.currentCrs.value = p.crs ?? null
+      }
     },
     addImages: async (files) => {
       for (const f of files)
-        state.images.value.push({ name: f.name, sourceBytes: f.size, size: f.size, file: f, meta: {} })
+        state.images.value.push({
+          id: `im-${f.name}`,
+          name: f.name,
+          sourceBytes: f.size,
+          size: f.size,
+          file: f,
+          meta: {},
+        })
     },
     suggestCrs: () => state.suggestion,
-    setCrs: async (crs) => calls.push(['crs', crs]),
+    setCrs: async (crs) => {
+      calls.push(['crs', crs])
+      state.currentCrs.value = crs
+    },
+    addGcps: async (raw, sourceCrs) => {
+      calls.push(['gcps', raw.length, sourceCrs])
+      state.gcps.value.push(...raw)
+      return raw.length
+    },
+    importSensors: async (items) => {
+      calls.push(['sensors', items.length])
+      state.sensors.value.push(...items.map((x, i) => ({ id: `s${i}`, ...x.sensor })))
+      return { created: items.length, updated: 0, assigned: 0 }
+    },
+    saveProjectFile: async ({ includeDerived }) => {
+      if (saveFails) throw new Error(saveFails)
+      calls.push(['save', includeDerived])
+      return { fileName: 'Flight.websfm', archiveBytes: 4096 }
+    },
     runExport: async (kind, settings, id) => calls.push(['export', kind, settings.format, id]),
     tapLog: () => () => exportLines,
   })
@@ -58,6 +90,26 @@ describe('window.websfm: a project from photos to files', () => {
     await project.newProject({ type: 'object' })
     expect(calls[0][1].crs).toBeNull()
     expect((await project.addPhotos(photos('a.jpg'))).crs).toBeNull()
+  })
+
+  it('imports GCPs, imports calibration, and saves the .websfm project file', async () => {
+    const { project, calls } = app()
+    await project.newProject({ name: 'Survey', crs: 'EPSG:32632' })
+    await project.addPhotos(photos('A.JPG'))
+
+    const gcpFile = new File(['name,x,y,z,image,px,py\nG1,500100,5400200,110,A.JPG,400,300'], 'gcps.csv')
+    expect(await project.importGcps(gcpFile)).toEqual({ ok: true, added: 1, gcps: 1, crs: 'EPSG:32632' })
+    expect(await project.importGcps(gcpFile, { crs: 'epsg:25832' })).toMatchObject({ ok: true, crs: 'EPSG:25832' })
+
+    const calFile = new File(['label,width,height,focal_px,k1\nCam,4000,3000,2800,-0.03'], 'cal.csv')
+    expect(await project.importCalibration(calFile)).toMatchObject({ ok: true, created: 1, sensors: 1 })
+
+    expect(await project.saveProject()).toEqual({ ok: true, fileName: 'Flight.websfm', bytes: 4096 })
+    expect(await project.saveProject({ includeDerived: false })).toMatchObject({ ok: true })
+    expect(calls.filter((c) => c[0] === 'save')).toEqual([
+      ['save', true],
+      ['save', false],
+    ])
   })
 
   it('exports the newest cloud or mesh, and the main raster', async () => {
@@ -86,18 +138,34 @@ describe('window.websfm: a project from photos to files', () => {
     const silent = app({ exportLines: [{ source: 'Export', level: 'warn', message: 'No registered cameras' }] })
     silent.state.clouds.value = sparse
     expect(await silent.project.exportResult('poses')).toEqual({ ok: false, reason: 'No registered cameras' })
+    const saveFail = app({ saveFails: 'Disk full' })
+    await saveFail.project.newProject()
+    expect(await saveFail.project.saveProject()).toEqual({ ok: false, reason: 'Disk full' })
   })
 
   it('refuses while a run holds the app, without a project, and what is not a file', async () => {
     const { project, state } = app()
     expect((await project.addPhotos(photos('a.jpg'))).reason).toMatch(/No project/)
+    expect((await project.importGcps(photos('a.jpg'))).reason).toMatch(/No project/)
+    expect((await project.importCalibration(photos('a.jpg')[0])).reason).toMatch(/No project/)
+    expect((await project.saveProject()).reason).toMatch(/No project/)
     expect((await app({ createFails: true }).project.newProject()).ok).toBe(false)
     expect((await project.newProject({ type: 'indoor' })).reason).toMatch(/aerial or object/)
     expect((await project.newProject({ crs: 'utm' })).reason).toMatch(/EPSG/)
     await project.newProject()
     expect((await project.addPhotos(['a.jpg'])).reason).toMatch(/File objects/)
+    expect((await project.importGcps('gcps.csv')).reason).toMatch(/File/)
+    expect((await project.importGcps(photos('a.jpg'), { crs: 'utm' })).reason).toMatch(/EPSG/)
+    expect((await project.importCalibration('cal.csv')).reason).toMatch(/File/)
     state.running = true
-    for (const r of [project.newProject(), project.addPhotos(photos('a.jpg')), project.exportResult('dem')])
+    for (const r of [
+      project.newProject(),
+      project.addPhotos(photos('a.jpg')),
+      project.importGcps(photos('a.jpg')),
+      project.importCalibration(photos('a.jpg')[0]),
+      project.saveProject(),
+      project.exportResult('dem'),
+    ])
       expect((await r).reason).toMatch(/Another run/)
   })
 })

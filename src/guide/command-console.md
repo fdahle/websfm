@@ -152,6 +152,10 @@ A script can also start and finish a project. `await websfm.newProject({ name, t
 creates and opens one: `type` is `aerial` or `object`, and without a `crs` an aerial project
 takes the UTM zone of its first photos. `await websfm.addPhotos(files)` adds photos (`File`
 objects, from a file field for instance) and leaves out those the project has already.
+`await websfm.importGcps(file, { crs })` imports ground control points and image marks from a
+CSV, GeoJSON, GeoPackage or Shapefile, and `await websfm.importCalibration(file)` imports a
+camera calibration table or Metashape calibration XML. `await websfm.saveProject()` downloads
+the `.websfm` project file.
 `await websfm.exportResult('cloud', { format: 'laz' })` downloads a result as Export writes it
 at its defaults: `cloud`, `mesh`, `dem`, `ortho`, `poses`, `sensors`, `colmap`, `undistorted` or
 `model`.
