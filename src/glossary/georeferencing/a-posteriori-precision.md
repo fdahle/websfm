@@ -31,4 +31,6 @@ fail a right value.
 
 The precision says how well the photos and the control fit together, not how accurate
 the result is: a shared error (a datum, an antenna offset, the focal length over a flat
-block) moves everything alike and leaves σ0 small. Checkpoints measure accuracy.
+block) moves everything alike and leaves σ0 small. The real error can be several times
+larger than these σ, because a bend of the whole block does not show in them.
+Checkpoints measure accuracy.
