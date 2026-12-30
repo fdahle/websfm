@@ -1,6 +1,6 @@
 {
   "name": "websfm-core",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Photogrammetry in the browser and Node, from WebSfM: Structure-from-Motion, depth maps, dense clouds, DEMs, orthophotos and textured meshes, in WebAssembly",
   "license": "MIT",
   "author": "Felix Dahle",
