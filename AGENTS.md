@@ -90,7 +90,8 @@ Rules that are easy to miss:
   websfm.app/v/<version>/ (CI ▸ `deploy`). Don't push, and never push a tag, unless asked.
 - Write UI text and help for the users: people who know photogrammetry from Metashape,
   COLMAP or ODM, not the maintainers. Say what a setting does and when to change it,
-  briefly, in their terms. Use the names in [docs/terms.md](docs/terms.md).
+  briefly, in their terms. Use the names in [docs/terms.md](docs/terms.md)
+  ([docs/conventions.md](docs/conventions.md) ▸ *Names*).
 - Text the public reads stays generic: the app (guide, glossary, catalogues, tuning help),
   CHANGELOG.md (What's New shows it), README.md outside its results, docs/METHODS.md,
   docs/features.md. It never names a test

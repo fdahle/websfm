@@ -24,9 +24,8 @@ what it costs. An article's introduction says what the operation makes and when 
 it. Leave out the names of test datasets, bench numbers, dates and the history of a
 change: the evidence belongs in the commit message and
 [docs/BENCHMARKS.md](BENCHMARKS.md), the algorithm in [docs/METHODS.md](METHODS.md),
-which leaves them out too (it may point to files and functions; the app does not). Call things by the names in
-[docs/terms.md](terms.md) (*dense cloud*, *checkpoint*, *keypoint* …), so a thing has
-one name wherever a user meets it.
+which leaves them out too (it may point to files and functions; the app does not). Call
+things by their [names](#names), so a thing has one name wherever a user meets it.
 
 Whenever a change alters what a setting or operation does, changes a default, or
 adds, removes or renames a setting, operation or user-visible feature:
@@ -73,6 +72,30 @@ adds, removes or renames a setting, operation or user-visible feature:
    code that reads the value, which stay in the code. A section title (`// ── … ──`) is
    in the user's words too. `tuningHelp.test.js` fails on shown help with a date, a test
    set's name, a before/after number, a plan or note reference or a file name.
+
+## Names
+
+[docs/terms.md](terms.md) lists what WebSfM calls things, for the people who use it. In the
+interface, the help, messages, logs and docs:
+
+- Write the word in the *Term* column. The *Also called* column is there so readers find their
+  own word; don't write those, except to name another program's thing ("Metashape's
+  orthomosaic"). The glossary's `aliases` list them on purpose, so help text still links.
+- The German interface uses the *German* column: *Kameraposition* for a position alone,
+  *Kamerakalibrierung* where the camera must be named, *Passpunkt* for a GCP in the role of
+  control.
+- Spelling: *keypoint* and *checkpoint* are one word; *depth map* is two, hyphenated only before
+  a noun ("depth-map filter"); *georeference* has no hyphen.
+- *Interior orientation*, *exterior orientation*, *correspondences* and *BA* only in the
+  glossary. Not *optimization* alone for bundle adjustment, *model* or *surface* for a mesh,
+  *ortho* in a sentence, *register* for georeferencing, or *edit history* for the automatic
+  backup.
+- Spell *GCP* out once per article. A ribbon label may be shorter where space is tight.
+- The name is **WebSfM**; `websfm` only in identifiers (URLs, file names, keys).
+- The last section of terms.md lists labels that still use another word. Changing one changes
+  text in the app, so that is a decision of its own.
+
+A new term gets a row there, in words for someone who has never seen the code.
 
 ## Keep the documents in step
 
@@ -340,8 +363,8 @@ the progress bar, not the log; a long stage may log a paced heartbeat
 
 ### How a line reads
 
-- English, as the logs stay ([Text in the UI](#text-in-the-ui)), in the words of
-  [docs/terms.md](terms.md). Numbers in English too: `n.toLocaleString('en')`,
+- English, as the logs stay ([Text in the UI](#text-in-the-ui)), with the
+  usual [names](#names). Numbers in English too: `n.toLocaleString('en')`,
   never a bare `toLocaleString()`, which writes "1.234" in a German browser.
 - It starts with a capital letter, or with a name ("${img.name}: …", "transforms.json …").
 - It does not repeat its source ("Dense: …" under Dense): the badge shows it. A sub-step

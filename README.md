@@ -5,10 +5,12 @@
 [![Try it](https://img.shields.io/badge/try_it-websfm.app-2b7de9)](https://websfm.app)
 [![Verify](https://github.com/fdahle/websfm/actions/workflows/verify.yml/badge.svg)](https://github.com/fdahle/websfm/actions/workflows/verify.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![npm](https://img.shields.io/npm/v/websfm-core?label=npm%20websfm-core)](https://www.npmjs.com/package/websfm-core)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24905980.svg)](https://doi.org/10.5281/zenodo.24905980)
 
 [Why WebSfM](#why-websfm) · [A tour](#a-tour) · [First project](#your-first-project) ·
-[What works](#what-works-today) · [Browsers](#browser-requirements) ·
+[What works](#what-works-today) · [In your own project](#use-it-in-your-own-project) ·
+[Browsers](#browser-requirements) ·
 [How it's tested](#how-its-tested) · [Roadmap](#roadmap) · [How it works](#how-it-works) ·
 [From source](#running-from-source) · [Reporting a problem](#reporting-a-problem) ·
 [License](#license)
@@ -46,7 +48,8 @@ and **without uploading your images anywhere**.
   ones included (historical aerial imagery of Antarctica, for one), with ground
   control, RTK priors and reference DEMs throughout.
 - **Open.** MIT licensed, and every method is explained in the app and in
-  [docs/METHODS.md](docs/METHODS.md), with the papers it comes from.
+  [docs/METHODS.md](docs/METHODS.md), with the papers it comes from. The processing is also a
+  [library on npm](#use-it-in-your-own-project) for your own programs.
 
 ## A tour
 
@@ -110,12 +113,57 @@ methods behind each stage.
 | **Historical imagery** | Film scans: fiducial detection and calibration, reseau grids, half-frame scans, panoramic satellite strips |
 | **Quality** | The Quality Report: matching, sparse model, calibration, checkpoint accuracy, the precision of cameras and tie points, coverage, depth coverage, DEM against a reference; Field Check, a quick alignment on site that shows gaps while more photos can still be taken |
 | **Export** | Point clouds as PLY, LAS, LAZ, COPC, E57 or XYZ, leaving out classes or what lies outside the Region; meshes as PLY, glTF, OBJ or STL; Cesium 3D Tiles; DEMs as GeoTIFF, Cloud-Optimized GeoTIFF or ESRI ASCII; orthophotos as GeoTIFF, Cloud-Optimized GeoTIFF, PNG or JPEG with a world file, MBTiles or XYZ tiles; both in another CRS or at another cell size; a web page with a map and a 3D view of the results, to put on any web host; an orthophoto's seamlines, and STAC Items beside a DEM or orthophoto; vector layers and footprints as GeoJSON, KML, GeoPackage, Shapefile or DXF; camera poses and calibration; projects for COLMAP, OpenMVG, VisualSFM, Metashape and NeRF tools (transforms.json); undistorted images with their cameras for Gaussian splatting |
-| **Automation** | The Workflow Builder; a console that types every command, processing step and edit; the same operations from a script in the browser (`window.websfm`), or from the [command line](docs/command-line.md) (first version) |
+| **Automation** | The Workflow Builder; a console that types every command, processing step and edit; the same operations from a script in the browser (`window.websfm`), or from the [command line](docs/command-line.md) (first version); the processing as a JavaScript library, [`websfm-core`](#use-it-in-your-own-project) |
 | **Languages** | The interface in English or German (Settings ▸ General ▸ Language); the guide, the glossary, logs and bug reports in English |
 | **Help** | A guide article for every operation, a glossary of the methods with their references, What's New, and an optional assistant that explains a run and suggests settings: off until you turn it on in Settings ▸ Assistant with your own API key, never changing the project by itself, and needed by nothing else in the app |
 
 Every command, with its place in the ribbon and the guide article that explains it, is
 listed in [docs/features.md](docs/features.md).
+
+## Use it in your own project
+
+The processing is on npm as [`websfm-core`](https://www.npmjs.com/package/websfm-core): photos
+in; camera poses, point clouds, elevation models, orthophotos and textured meshes out. It is
+the code the app runs, without the interface, for the browser and for Node, and it has no
+dependencies.
+
+```bash
+npm install websfm-core
+```
+
+```js
+import { detect, match, reconstruct, selectPairs } from 'websfm-core'
+
+// photos: [{ name, data, width, height }], RGBA pixels as ImageData holds them
+const images = []
+for (const photo of photos) images.push({ id: photo.name, name: photo.name, features: await detect(photo) })
+
+const features = new Map(images.map((image) => [image.id, image.features]))
+const pairs = []
+for (const { a, b } of selectPairs(images))
+  pairs.push({ a, b, ...(await match(features.get(a), features.get(b), { quickReject: true })) })
+
+const model = await reconstruct({ images, pairs })
+model.cameras[0].center // [x, y, z]
+model.points.positions // x, y, z of every point
+```
+
+[Its documentation](packages/websfm-core/README.md) goes on from there to depth maps, products,
+file formats and control points. It is a preview: the interface may still change, so pin the
+version you test with.
+
+| You want to | Use |
+| --- | --- |
+| process your photos | the app, at [websfm.app](https://websfm.app) |
+| process many folders the same way, without opening the app | the [command line](docs/command-line.md) (first version; from source) |
+| steer the open app from a script | `window.websfm` (in the app: Guide ▸ Command console ▸ Scripting) |
+| build photogrammetry into your own program | [`websfm-core`](packages/websfm-core/README.md) |
+
+**Giving credit.** The license asks you to keep the copyright notice. Beyond that, please say
+where your users can see it that your project is built with WebSfM, with a link. If you copy
+code instead of installing the package, say that it comes from WebSfM and from which version.
+In a paper, cite it with **Cite this repository** on GitHub ([CITATION.cff](CITATION.cff)).
+Improvements are welcome back as pull requests.
 
 ## Browser requirements
 
@@ -190,7 +238,8 @@ Not yet verified:
 
 ## Roadmap
 
-Recently shipped: FlexGlue and LightGlue for SIFT features, masks by rule, a precision
+Recently shipped: the processing as a library on npm, a first command line, results as a web
+page, FlexGlue and LightGlue for SIFT features, masks by rule, a precision
 and control check of every camera position and GCP, automatic backups of what you enter
 by hand, datum grids, Field Check, a scripting interface, the whole interface in German,
 an opt-in assistant that explains a run and suggests settings, GeoPackage and Shapefile
@@ -252,6 +301,9 @@ npm run check            # formatting, types, lint and unit tests, as CI runs th
 | For | Read |
 | --- | --- |
 | Using the app | the in-app guide and glossary (source: [`src/guide/`](src/guide/), [`src/glossary/`](src/glossary/)) |
+| Using the processing in your own program | [`websfm-core`](packages/websfm-core/README.md) |
+| Processing folders from the command line | [docs/command-line.md](docs/command-line.md) |
+| What Metashape, COLMAP and ODM call the same things | [docs/terms.md](docs/terms.md) |
 | Running and testing from source | [docs/development.md](docs/development.md) |
 | How the code is organised | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | The algorithms and why they were chosen | [docs/METHODS.md](docs/METHODS.md) |
@@ -267,7 +319,7 @@ npm run check            # formatting, types, lint and unit tests, as CI runs th
 | [`src/`](src/) | the app: Vue components, Pinia stores, the web workers, and [`src/core/`](src/core/), the pure computation that also runs in the tests |
 | [`src/guide/`](src/guide/), [`src/glossary/`](src/glossary/) | the in-app help, as Markdown |
 | [`crates/`](crates/) | the Rust code (SIFT, matching, reconstruction, dense, mesh, codecs), compiled to WebAssembly in [`src/wasm/`](src/wasm/) |
-| [`packages/`](packages/) | [`websfm-core`](packages/websfm-core/), the processing as a library for other projects (a preview, not on npm yet) |
+| [`packages/`](packages/) | [`websfm-core`](packages/websfm-core/), the processing as a library for other projects, [on npm](https://www.npmjs.com/package/websfm-core) (a preview) |
 | [`tests/`](tests/) | browser tests (Playwright) and the headless pipeline bench; unit tests sit beside their code as `*.test.js` |
 | [`scripts/`](scripts/) | the [command line](docs/command-line.md) (`cli/`) and developer tools: the bench, model and example downloads, WASM builds, releases, deploys |
 | [`public/`](public/) | static files served as they are: icons, geoid grids, hosting headers |

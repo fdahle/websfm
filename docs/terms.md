@@ -1,186 +1,88 @@
-# Words we use
+# Terms
 
-The words WebSfM's interface, help, messages and docs use for the same things, so a
-thing has one name wherever a user meets it. Write for people who know photogrammetry
-from Metashape, COLMAP or ODM ([conventions.md](conventions.md) ▸ *Keep the in-app
-help in step*).
+What WebSfM calls things, and what other programs call them. It helps when you come from
+Metashape, COLMAP or OpenDroneMap (ODM), read a tutorial written for one of them, or use the
+app in German.
 
-This is not the glossary: the glossary (`src/glossary/`) explains concepts to users,
-and its `aliases` deliberately list the other names, so that help text using them
-still links. This list says which name *we* write.
-
-Each entry: the word, what it means in WebSfM, the words to avoid, and the word the German
-interface uses (a technical term stays English where people in the field say it in English:
-[conventions.md](conventions.md) ▸ *Text in the UI*). A ribbon label may be a shorter form
-where space is tight (it says so).
+This page is only about names. The methods behind them are explained in the app, under
+**Other ▸ Glossary**, and in [METHODS.md](METHODS.md).
 
 ## Photos and cameras
 
-**Sensor**:
-A camera definition that many photos share: sensor size, focal length, distortion. One
-calibration is solved for all its photos.
-_Avoid_: camera model, calibration group
-_German_: Sensor
-
-**Calibration**:
-A sensor's lens values (focal length, principal point, distortion), as entered or as
-bundle adjustment refined them.
-_Avoid_: interior orientation (in the glossary only)
-_German_: Kalibrierung (Kamerakalibrierung where the camera must be named)
-
-**Camera pose**:
-Where a camera stood and which way it looked, for one photo. "Camera position" when only
-the position is meant.
-_Avoid_: exterior orientation (in the glossary only)
-_German_: Kamerapose; Kameraposition for the position alone
-
-**Film scan**:
-A scanned frame of aerial film. **Fiducials** are the marks in its frame; **reseau
-crosses** the grid exposed onto the film.
-_Avoid_: scanned image, fiducial marker
-_German_: Filmscan; Fiducials; Réseaukreuze
+| Term | What it means | Also called | German |
+| --- | --- | --- | --- |
+| **Sensor** | A camera that many photos share: its sensor size, focal length and lens distortion. One calibration is solved for all its photos. | camera (COLMAP), camera model, calibration group | Sensor |
+| **Calibration** | A sensor's lens values: focal length, principal point and distortion, as you entered them or as the solver refined them. | interior orientation, intrinsics | Kalibrierung |
+| **Camera pose** | Where the camera stood and which way it looked, for one photo. *Camera position* is the place alone. | exterior orientation, extrinsics | Kamerapose |
+| **Film scan** | A scanned frame of aerial film. | scanned image, analogue photo | Filmscan |
+| **Fiducials** | The marks in the frame of a film photo, which place the scan on the film. | fiducial marks | Fiducials |
+| **Reseau crosses** | The grid of crosses some film cameras exposed onto the film. | réseau grid | Réseaukreuze |
 
 ## Features and matching
 
-**Keypoint**:
-A distinctive point found in a photo, one word. **Features** are keypoints with their
-descriptors (Detect Features).
-_Avoid_: key point, feature point, interest point
-_German_: Keypoint, Features
-
-**Image pair**:
-Two photos considered for matching. Its **matches** are keypoint correspondences;
-**verified matches** are those that passed the geometric check.
-_Avoid_: photo pair, correspondences (in the glossary only)
-_German_: Bildpaar; Matches, geprüfte Matches
+| Term | What it means | Also called | German |
+| --- | --- | --- | --- |
+| **Keypoint** | A distinctive point found in a photo. | key point (Metashape), feature point, interest point | Keypoint |
+| **Features** | Keypoints with their descriptors, the numbers they are compared by. | | Features |
+| **Image pair** | Two photos that are compared with each other. | photo pair | Bildpaar |
+| **Matches** | Keypoints of two photos that look alike. | correspondences | Matches |
+| **Verified matches** | The matches that also fit the geometry of two camera views. | inlier matches (COLMAP) | geprüfte Matches |
 
 ## The sparse model
 
-**Sparse model**:
-What Sparse Model builds: the camera poses, the calibration and the tie points.
-_Avoid_: alignment, sparse reconstruction (as a noun for the result)
-_German_: Sparse-Modell
+| Term | What it means | Also called | German |
+| --- | --- | --- | --- |
+| **Sparse model** | The camera poses, the calibration and the tie points, made by Sparse Model. | alignment (Metashape), sparse reconstruction (COLMAP) | Sparse-Modell |
+| **Tie point** | A 3D point of the sparse model, seen in several photos. | 3D point (COLMAP), sparse point | Verknüpfungspunkt |
+| **Sparse cloud** | All the tie points together. | tie points (Metashape 2), sparse point cloud | Sparse-Punktwolke |
+| **Track** | The keypoints in several photos that show the same tie point. | feature track | Track |
+| **Reprojection error** | The distance in pixels between a keypoint and where its tie point falls in the photo. | reprojection residual | Reprojektionsfehler |
+| **Residual** | How far a GCP or a camera position ends up from its reference coordinates. | error (Metashape) | Residuum |
+| **Bundle adjustment** | Refining the poses, the calibration and the tie points together until they fit the photos best. | camera optimization (Metashape) | Bündelausgleichung |
+| **Region** | The box that limits the depth maps, the dense cloud, the mesh and the DEM. | bounding box, region of interest | Region |
 
-**Tie point**:
-A 3D point of the sparse model, seen in several photos. Together they are the **sparse
-cloud**.
-_Avoid_: sparse point, sparse point cloud
-_German_: Verknüpfungspunkt; Sparse-Punktwolke
+## Dense cloud and products
 
-**Track**:
-The keypoints in several photos that belong to one tie point.
-_Avoid_: feature track, chain
-_German_: Track
-
-**Reprojection error**:
-The distance in pixels between a keypoint and where its tie point projects.
-_Avoid_: reprojection residual (a **residual** is a GCP's or camera position's difference
-from its reference coordinates)
-_German_: Reprojektionsfehler; Residuum (Residuen)
-
-**Bundle adjustment**:
-The joint refinement of poses, calibration and tie points.
-_Avoid_: BA (in the glossary only), optimization (alone)
-_German_: Bündelausgleichung
-
-**Region**:
-The box that limits depth maps, fusion, the mesh and the DEM (Tools ▸ Model ▸ Region).
-_Avoid_: bounding box, ROI
-_German_: Region
-
-## Dense and products
-
-**Depth map**:
-One photo's estimated depth per pixel; two words, hyphenated only before a noun
-("depth-map filter").
-_Avoid_: depthmap
-_German_: Tiefenkarte
-
-**Dense cloud**:
-The point cloud fused from the depth maps.
-_Avoid_: dense point cloud, dense model
-_German_: dichte Punktwolke (the ribbon button: Dense-Modell)
-
-**Mesh**:
-A triangulated surface; **textured** once the photos are painted onto it.
-_Avoid_: model, surface (for the mesh itself)
-_German_: Mesh; texturiertes Mesh
-
-**DEM**:
-Any elevation raster. **DSM** when it includes buildings and trees, **DTM** for bare
-earth, when the difference matters.
-_Avoid_: height map, elevation grid
-_German_: DEM, DSM, DTM
-
-**Orthophoto**:
-The photos projected onto a DEM or mesh into one map-accurate image. The ribbon label is
-**Ortho**.
-_Avoid_: orthomosaic (except for Metashape's product), orthoimage, ortho (in sentences)
-_German_: Orthofoto (the ribbon label: Ortho)
+| Term | What it means | Also called | German |
+| --- | --- | --- | --- |
+| **Depth map** | The distance to the surface for each pixel of one photo. | | Tiefenkarte |
+| **Dense cloud** | The point cloud made from the depth maps. | point cloud (Metashape 2, ODM), dense point cloud, fused point cloud (COLMAP) | dichte Punktwolke |
+| **Mesh** | A surface of triangles. It is *textured* once the photos are painted onto it. | model (Metashape), 3D model | Mesh |
+| **DEM** | A raster of heights, of either kind below. | elevation model, height map | DEM |
+| **DSM** | A DEM with the buildings and trees on it. | surface model | DSM |
+| **DTM** | A DEM of the bare ground. | terrain model, bare-earth model | DTM |
+| **Orthophoto** | The photos laid onto a DEM or mesh as one image that is true to the map. | orthomosaic (Metashape), orthoimage | Orthofoto |
 
 ## Georeferencing
 
-**GCP**:
-A ground control point: a point whose coordinates are known from survey, marked in the
-photos. Spell it out once per article. Its role is **control** (it takes part in the fit)
-or **checkpoint** (it is left out, and its error measures the accuracy).
-_Avoid_: control point (for a GCP of either role)
-_German_: GCP; Passpunkt for one in the role of control (Passpunkte & Marker)
-
-**Checkpoint**:
-A GCP left out of the fit to measure accuracy; one word.
-_Avoid_: check point, check-point, validation point
-_German_: Checkpoint
-
-**Scale bar**:
-A known distance between two points marked in the photos.
-_Avoid_: distance constraint, scale reference
-_German_: Maßstab (Maßstäbe)
-
-**Georeference**:
-The verb (georeference the model); the noun is **georeferencing**.
-_Avoid_: geo-reference, geolocate, register (for this step)
-_German_: georeferenzieren; Georeferenzierung
-
-**Coordinate system**:
-Short for coordinate reference system; write **CRS** after the first use.
-_Avoid_: projection, SRS, spatial reference
-_German_: Koordinatensystem; CRS
+| Term | What it means | Also called | German |
+| --- | --- | --- | --- |
+| **GCP** | A ground control point: a surveyed point that you mark in the photos. As *control* it places the model; as a *checkpoint* it only measures. | marker with coordinates (Metashape), control point | GCP, Passpunkt |
+| **Checkpoint** | A GCP left out of the solution, so its error shows how accurate the result is. | check point (Metashape), validation point | Checkpoint |
+| **Scale bar** | A known distance between two points marked in the photos. | scale constraint | Maßstab |
+| **Georeferencing** | Placing the model in a coordinate system. | model alignment (COLMAP), registration | Georeferenzierung |
+| **CRS** | Coordinate reference system, or coordinate system for short: what the coordinates refer to, such as a UTM zone. | SRS, spatial reference, projection | Koordinatensystem |
 
 ## The app
 
-**Project**:
-One reconstruction, saved in the browser or in a folder; a **.websfm file** is a project
-saved as one file.
-_Avoid_: workspace, chunk, document
-_German_: Projekt; .websfm-Datei
+| Term | What it means | Also called | German |
+| --- | --- | --- | --- |
+| **Project** | One reconstruction with its photos, settings and results, kept in the browser or in a folder. A *.websfm file* is a project saved as one file. | document or chunk (Metashape), workspace (COLMAP) | Projekt |
+| **Run** | One go of a processing step, from its Run button, a workflow or the console. | job, task | Lauf |
+| **Automatic backup** | A copy WebSfM makes of what you entered by hand, before it changes. It holds no photos or results. | | automatische Sicherung |
 
-**Automatic backup**:
-A copy WebSfM makes by itself of what the user entered by hand, before it changes
-(Project Settings ▸ Restore a backup…). It holds no photos, models or products.
-_Avoid_: edit history, earlier version, snapshot
-_German_: automatische Sicherung
+## Other names you will meet in the app
 
-**Run**:
-One execution of a processing step, from its dialog's Run button or a workflow.
-_Avoid_: job, task, process
-_German_: Lauf
+A few labels still use another word for the same thing:
 
-**WebSfM**:
-The name, in anything people read; `websfm` only in identifiers (URLs, file names, keys).
-_Avoid_: Websfm, WebSFM, websfm (in text)
-_German_: WebSfM
+- **Dense Model**, the button under Reconstruct, makes the *dense cloud*.
+- **Camera Groups**, an article of the guide, is about *sensors*.
+- **Intrinsics** and **Extrinsics**, two tabs of the Image Table, show the *calibration* and
+  the *camera pose*.
+- **Ortho**, on the ribbon, is the *orthophoto*.
+- **Image** and **photo** mean the same.
+- **Marker** is a point marked in the photos that has no surveyed coordinates, such as the end
+  of a scale bar. In Metashape every marked point is a marker, GCPs included.
 
-## Not settled yet
-
-These are used both ways today; the choice changes text in the app, so it is open:
-
-- **Dense Model** (Reconstruct ribbon button) against **dense cloud** everywhere else.
-- **Key points** (Export ribbon button) against **keypoints** everywhere else.
-- **Camera Groups** (a guide article's title) against **Sensors** (View ▸ Inspect and the
-  glossary).
-- **Intrinsics** and **Extrinsics** (the Image Table's tabs, and some guide articles)
-  against **calibration** and **camera pose**.
-- **Photo** against **image**: both are common, often in one sentence.
-- **Marker**: a GCP in the Control & Markers table and Metashape's word, but also any
-  detected target or tag that no GCP is named after yet.
+Working on WebSfM's texts? [conventions.md](conventions.md#names) says which of these words to
+write.

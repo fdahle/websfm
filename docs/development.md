@@ -156,7 +156,8 @@ they match. [`crates/README.md`](../crates/README.md) describes the crates.
 
 ## The websfm-core package
 
-`packages/websfm-core/` offers the app's processing to other projects
+`packages/websfm-core/` offers the app's processing to other projects, on npm as
+[`websfm-core`](https://www.npmjs.com/package/websfm-core)
 ([its README](../packages/websfm-core/README.md)). It is not a copy: `npm run build:core`
 bundles the modules of `src/core/` and `src/workers/ops/` it needs into
 `packages/websfm-core/dist/` (not committed), with the WebAssembly, the types and the
@@ -182,9 +183,13 @@ third-party notices.
   package with its own mean, and their pixels differ.
 - `npm run test:core` uses it as another project would and checks that Node and the browser,
   with and without threads, give the same model and make every product from it.
-- It has its own version, in its `package.json`. To publish one: a clean tree, the gate
-  passed, then `npm publish` in `packages/websfm-core/` (it builds first). Nothing publishes
-  it by itself.
+- It has its own version, in its `package.json`. Nothing publishes it by itself. To publish one:
+  1. Raise the version. One that was published can never be used again, even after it is removed.
+  2. On a clean tree with the gate passed, run `npm run test:core -- --all`.
+  3. In `packages/websfm-core/`, run `npx npm@11 login`, then `npx npm@11 publish` (it builds
+     first; `--dry-run` shows what would go up). npm asks for a passkey in the browser.
+  4. npm checks the upload for some minutes before the version is listed. A new package shows as
+     `0.0.0-stage` until then.
 
 ## Storage and limits
 

@@ -157,4 +157,5 @@ at its defaults: `cloud`, `mesh`, `dem`, `ortho`, `poses`, `sensors`, `colmap`, 
 `model`.
 
 To process a folder of photos without opening the app, WebSfM's source code has a command
-line: `docs/command-line.md`.
+line: `docs/command-line.md`. To use the processing in a program of your own, in the browser or
+in Node, install the npm package `websfm-core`.

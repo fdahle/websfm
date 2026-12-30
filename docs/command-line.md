@@ -66,6 +66,6 @@ only with a window, so use `--show` there; without it, the run computes on the p
 - keeping the project: each run starts from the photos, and only the exported files stay;
 - photos in folders inside the folder.
 
-For a program of your own, [`websfm-core`](../packages/websfm-core/README.md) has the same
-processing as a JavaScript library, and a script in an open WebSfM tab can call
+For a program of your own, `npm install websfm-core` gives you the same processing as a
+JavaScript library ([its documentation](../packages/websfm-core/README.md)), and a script in an open WebSfM tab can call
 `window.websfm` (the app's help ▸ Command console ▸ Scripting).

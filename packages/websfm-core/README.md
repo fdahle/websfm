@@ -351,3 +351,7 @@ WebKit too). Please report problems in the
 
 MIT. `dist/THIRD_PARTY_NOTICES.txt` lists the Rust crates and the code by others that the
 package contains, with their licenses.
+
+Please say where your users can see it that your project is built with
+[WebSfM](https://github.com/fdahle/websfm), and cite it in papers
+([CITATION.cff](https://github.com/fdahle/websfm/blob/main/CITATION.cff)).
