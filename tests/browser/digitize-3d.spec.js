@@ -94,11 +94,7 @@ const lines = (page) =>
     return JSON.parse(JSON.stringify({ lines: s.lines, solved: s.solved }))
   })
 
-test('a line clicked in two photos gets its 3D position, and exports at the scale of the bar', async ({
-  page,
-  browserName,
-}) => {
-  test.skip(browserName !== 'chromium', 'one browser is enough')
+test('a line clicked in two photos gets its 3D position, and exports at the scale of the bar', async ({ page }) => {
   test.setTimeout(120_000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -206,8 +202,7 @@ test('a line clicked in two photos gets its 3D position, and exports at the scal
   expect(errors).toEqual([])
 })
 
-test('the lines lie on the map of a georeferenced project, and Layers hides them', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'one browser is enough')
+test('the lines lie on the map of a georeferenced project, and Layers hides them', async ({ page }) => {
   test.setTimeout(120_000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))

@@ -27,8 +27,8 @@ import { chromium } from 'playwright'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { existsSync } from 'node:fs'
-import { readFile, writeFile, mkdir } from 'node:fs/promises'
-import { join, extname } from 'node:path'
+import { readFile, writeFile, mkdir, rm } from 'node:fs/promises'
+import { join, extname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SHOTS, PROJECT_NAME } from './shots.mjs'
 
@@ -45,7 +45,7 @@ const GPU_FLAGS = ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist']
 const args = process.argv.slice(2)
 const rebuild = args.includes('--rebuild')
 const outAt = args.indexOf('--out')
-const outDir = outAt >= 0 ? join(process.cwd(), args[outAt + 1]) : join(repo, 'docs/images')
+const outDir = outAt >= 0 ? resolve(args[outAt + 1]) : join(repo, 'docs/images')
 const only = args.filter((a, i) => !a.startsWith('--') && i !== outAt + 1)
 for (const id of only) if (!SHOTS.some((s) => s.id === id)) throw new Error(`no shot "${id}"`)
 
@@ -117,10 +117,13 @@ const server = createServer(async (req, res) => {
 })
 await new Promise((ok) => server.listen(PORT, '127.0.0.1', ok))
 
-// 3. The shots.
+// 3. The shots. The profile outlives the build, so the app's offline cache is off and any
+// copy in the profile goes: with it, the page opened the app of the run before.
+await rm(join(profile, 'Default/Service Worker'), { recursive: true, force: true })
 const browser = await chromium.launchPersistentContext(profile, {
   channel: 'chrome',
   headless: false,
+  serviceWorkers: 'block',
   viewport: VIEWPORT,
   deviceScaleFactor: 1,
   colorScheme: 'light',
@@ -172,11 +175,13 @@ try {
 }
 if (failed) process.exit(1)
 
-// The project picker opens on start when projects exist; open the example, under the
-// name the walkthrough uses.
+// The project picker opens on the first start with this profile; open the example, under
+// the name the walkthrough uses. A later start opens the project that was open last.
 async function openProject(page) {
+  const opened = page.getByRole('button', { name: `${PROJECT_NAME} ▾`, exact: true })
   const picker = page.locator('.project-main').first()
-  await picker.waitFor({ timeout: 60_000 })
+  await picker.or(opened).first().waitFor({ timeout: 60_000 })
+  if (!(await picker.isVisible())) return
   const named = page.locator('.project-main', { hasText: PROJECT_NAME })
   if ((await named.count()) === 0) {
     await page.getByTitle('Project actions').first().click()
@@ -186,7 +191,7 @@ async function openProject(page) {
     await field.press('Enter')
   }
   await page.locator('.project-main', { hasText: PROJECT_NAME }).click()
-  await page.getByRole('button', { name: `${PROJECT_NAME} ▾`, exact: true }).waitFor({ timeout: 120_000 })
+  await opened.waitFor({ timeout: 120_000 })
 }
 
 // PNG to WebP with ffmpeg (libwebp), which the turntable needs anyway.

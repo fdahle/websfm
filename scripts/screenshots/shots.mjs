@@ -102,9 +102,9 @@ export const SHOTS = [
       await ribbonTab(page, 'View')
       await ribbonButton(page, 'Matches')
       const dialog = page.getByRole('dialog').last()
-      await dialog.locator('.view-btn', { hasText: 'List' }).click()
+      await dialog.getByRole('button', { name: 'List', exact: true }).click()
       await dialog.locator('tbody tr').nth(5).click()
-      await dialog.locator('.view-btn', { hasText: 'Graph' }).click()
+      await dialog.getByRole('button', { name: 'Graph', exact: true }).click()
       await page.waitForTimeout(3000)
       return page
     },
