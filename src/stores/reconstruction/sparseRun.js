@@ -51,6 +51,7 @@ import {
 import { pluralize } from '../../core/textFormat.js'
 import { SparsePoints } from '../../core/sfm/sparsePoints.js'
 import { extensionBlocker, resolveExistingCameras } from '../../core/sfm/extendModel.js'
+import { runBasis } from '../../core/sfm/runBasis.js'
 import { render } from '../../core/i18n/index.js'
 import { packSparseCloud } from '../../core/sfm/resultCodec.js'
 import { OPTIMIZE_CAMERAS_DEFAULTS } from '../../core/defaults.user.js'
@@ -1048,7 +1049,12 @@ export function createSparseRun({
         if (summary.value) {
           summaryHistory.value = [...summaryHistory.value, summary.value].slice(-SUMMARY_HISTORY_MAX)
         }
-        summary.value = result.summary ? { ...result.summary, ...(extensions ? { extensions } : {}) } : null
+        // Images added to a model held by a camera rig: the extension solves without
+        // one, but the model keeps it for the adjustments that follow.
+        const baseRig = base ? runBasis({ summary: summary.value, model: base, images: images.value }).rig : null
+        summary.value = result.summary
+          ? { ...result.summary, ...(baseRig ? { rig: baseRig } : {}), ...(extensions ? { extensions } : {}) }
+          : null
         // Named in the accuracy recorded after the next fit (accuracySnapshot.js).
         if (lastModelChange)
           lastModelChange.value = `Sparse Model: ${(result.summary?.nCameras ?? 0).toLocaleString('en')} cameras`

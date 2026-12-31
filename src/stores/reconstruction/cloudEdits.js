@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
 
 import { createRigModel } from '../../core/sfm/rigModel.js'
+import { runBasis, editedSummary } from '../../core/sfm/runBasis.js'
 import { fixedHoldBits } from '../../core/sfm/selfCalHolds.js'
 import { isStreamed, streamedRefusal, anyCloudBounds, STREAMED_ICP_SAMPLE_POINTS } from '../../core/lod/streamed.js'
 import { lodFileNames } from '../../core/lod/cloudSource.js'
@@ -459,7 +460,15 @@ export function createCloudEdits({
           'warn',
           'Sparse',
         )
-      const rig = summary.value?.rig ? rigForCameras(original.cameras) : null
+      const basis = runBasis({ summary: summary.value, model: original, images: imagesStore.images })
+      const rig = basis.rig ? rigForCameras(original.cameras) : null
+      if (basis.recomputed)
+        log(
+          `${label}: the saved model does not record the tie-point weight of its run, so it is taken again from the ` +
+            `detection size of its photos (×${basis.gates.detectScaleFactor.toFixed(2)})`,
+          'info',
+          'Sparse',
+        )
       if (projects.currentProjectId !== projectId || mainSparseCloud.value !== original) {
         if (reconStatus.value === 'running') reconStatus.value = statusBefore
         return null
@@ -474,7 +483,7 @@ export function createCloudEdits({
           ...(demHold ? { demHold } : {}),
           ...(rig ? { rig } : {}),
           // Ties weigh one detection pixel, as in the run (core/sfm/baObservations.js).
-          detectScaleFactor: summary.value?.gates?.detectScaleFactor ?? null,
+          detectScaleFactor: basis.gates?.detectScaleFactor ?? null,
         }),
       )
       if (projects.currentProjectId !== projectId || mainSparseCloud.value !== original) {
@@ -507,13 +516,7 @@ export function createCloudEdits({
       // a re-solve (neither tool frees a radial term). Old run statistics must not
       // masquerade as statistics of the edited cloud.
       // (`keepSummary`: a step of the run that made the model, whose statistics stay.)
-      if (!keepSummary)
-        summary.value = {
-          selfCalDistortion: summary.value?.selfCalDistortion ?? [],
-          fiducialTransforms: summary.value?.fiducialTransforms ?? [],
-          refraction: summary.value?.refraction ?? [],
-          ...(summary.value?.positionsLeftOut ? { positionsLeftOut: summary.value.positionsLeftOut } : {}),
-        }
+      if (!keepSummary) summary.value = editedSummary(summary.value, basis)
       healthDirty.value++
       reconStatus.value = 'done'
       if (!(await save())) {

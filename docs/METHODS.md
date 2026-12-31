@@ -981,8 +981,17 @@ Both re-solves keep the GCP anchors and camera priors of the original solve (§6
 `core/sfm/surveyConstraints.js`), its tie weight (one detection pixel, `tieWeightOf` with the
 run's `detectScaleFactor`) and its acceptance rule: an unconstrained solve may not
 raise the reprojection cost, a constrained one may within the survey allowance. Without
-the constraints a re-solve would pass its own gate while undoing a GCP doming correction. A
-focal change over 20 % is refused as a runaway, which a cost gate cannot see (the cost can
+the constraints a re-solve would pass its own gate while undoing a GCP doming correction.
+
+The tie weight and the camera rig belong to the run, not to the edited model. An edit drops
+the run's statistics from the model's summary but keeps `detectScaleFactor` and the rig
+(`core/sfm/runBasis.js`), so a second edit, and one after the project is reopened, solves
+with the same weights. A saved model that does not record them gets the factor again from
+the detection sizes of its photos, and a rig when they are band photos of one and the
+default settings hold a rig; the log says so. An imported model was not solved by a run
+here and gets neither.
+
+A focal change over 20 % is refused as a runaway, which a cost gate cannot see (the cost can
 fall while f doubles).
 
 **Best lens model** (`chooseLensModel`) runs the whole-lens solve four times from the same

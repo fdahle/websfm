@@ -5,6 +5,14 @@ import { describe, it, expect, vi } from 'vitest'
 import { ref } from 'vue'
 
 const editCalls = []
+// The survey constraints each bundle adjustment got, and a solve that changes nothing.
+const adjustCalls = []
+let adjustFailure = null
+const solve = (packed, constraints) => {
+  if (adjustFailure) throw adjustFailure
+  adjustCalls.push(constraints)
+  return { ...packed.result, removed: 0, costBefore: 1, costAfter: 1, constraints: {} }
+}
 vi.mock('../../workers/computeClient.js', () => ({
   editCloud: async (input) => {
     editCalls.push(input)
@@ -25,10 +33,17 @@ vi.mock('../../workers/computeClient.js', () => ({
       },
     }
   },
-  optimizeSparse: async () => ({}),
+  refineSparse: async (packed, _settings, constraints) => solve({ result: packed }, constraints),
+  optimizeSparse: async (packed, _settings, constraints) => solve({ result: packed }, constraints),
+  anchorSparse: async (packed, constraints) => solve({ result: packed }, constraints),
+  POOL_SIZE: 3,
+  releaseIdleWorkers: () => true,
+  throwIfCancelled: () => {},
+  isAbort: (err) => err?.name === 'AbortError',
 }))
 const { createCloudEdits } = await import('./cloudEdits.js')
 const { render } = await import('../../core/i18n/index.js')
+const { SparsePoints } = await import('../../core/sfm/sparsePoints.js')
 
 describe('replaceDerivedCloud', () => {
   it('keeps the identity but not the octree of the old points', () => {
@@ -307,5 +322,129 @@ describe('undo of a streamed cloud’s point edits', () => {
     expect(edits.heldLodFiles()).toEqual(['e1.lod', 'e1.hier'])
     await edits.redoCloudEdit()
     expect(clouds.value.find((c) => c.id === 'e1').lod).toEqual(lod('e1'))
+  })
+})
+
+describe('what an adjustment of the sparse model takes from its run', () => {
+  const R = [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ]
+  // Two captures of a two-band camera, detected at half the photo's size.
+  const bandPhotos = [0, 1].flatMap((capture) =>
+    [1, 2].map((index) => ({
+      uuid: `c${capture}b${index}`,
+      detectScale: 0.5,
+      meta: {
+        make: 'MicaSense',
+        model: 'RedEdge',
+        band: { captureId: `c${capture}`, index, name: `B${index}`, rigRef: 1 },
+      },
+    })),
+  )
+  const sameRig = {
+    captureOf: { c0b1: 0, c0b2: 0, c1b1: 1, c1b2: 1 },
+    offsets: expect.any(Object),
+  }
+  const setup = ({ summary, imported = false }) => {
+    const model = {
+      id: 'm',
+      kind: 'sparse',
+      name: 'Sparse',
+      createdAt: 1,
+      imported,
+      cameras: new Map(bandPhotos.map((p) => [p.uuid, { R, t: [0, 0, 0], K: { fx: 1, fy: 1, cx: 0, cy: 0 } }])),
+      points: SparsePoints.empty(),
+    }
+    const mainSparseCloud = ref(model)
+    const summaryRef = ref(summary)
+    const logs = []
+    const make = () =>
+      createCloudEdits({
+        clouds: ref([]),
+        selectedCloudId: ref(null),
+        reconStatus: ref('done'),
+        summary: summaryRef,
+        sensors: ref([]),
+        healthDirty: ref(0),
+        imagesStore: { images: bandPhotos },
+        projects: { currentProjectId: 'p' },
+        mainSparseCloud,
+        surveyConstraintInput: async () => ({ gcps: [], cameraPriors: [] }),
+        invalidateSparseDependents: async () => {},
+        upsertSparseCloud: (cameras, points) => (mainSparseCloud.value = { ...model, cameras, points }),
+        save: async () => true,
+        log: (m, l) => logs.push([m, l]),
+      })
+    let edits = make()
+    return {
+      summary: summaryRef,
+      model: mainSparseCloud,
+      logs,
+      // What a save writes of the summary, read back into a new store.
+      reopen: () => {
+        summaryRef.value = JSON.parse(JSON.stringify(summaryRef.value))
+        edits = make()
+      },
+      adjust: async (mode, settings) => {
+        adjustCalls.length = 0
+        await edits.editClouds({ mode, sourceIds: ['m'], settings: { createdAt: 1, ...settings } })
+        return adjustCalls[0]
+      },
+    }
+  }
+  const run = { nCameras: 4, gates: { detectScaleFactor: 2.5 }, rig: { bands: [], placed: 0 } }
+  const adjustments = [
+    ['gradual selection', 'sparse', { metric: 'error', threshold: 2 }],
+    ['Optimize cameras', 'optimize', { refine: 'f' }],
+    ['the solve over merged pieces', 'anchor', {}],
+  ]
+
+  it.each(adjustments)('%s keeps the weight and the rig through edits and a reopen', async (_n, mode, settings) => {
+    const store = setup({ summary: structuredClone(run) })
+    const expected = { detectScaleFactor: 2.5, rig: sameRig }
+    expect(await store.adjust(mode, settings)).toMatchObject(expected)
+    // Optimize cameras after a first edit reads what that edit left of the summary.
+    expect(await store.adjust('optimize', { refine: 'f' })).toMatchObject(expected)
+    expect(await store.adjust(mode, settings)).toMatchObject(expected)
+    store.reopen()
+    expect(await store.adjust(mode, settings)).toMatchObject(expected)
+  })
+
+  it.each(adjustments)(
+    '%s takes them again from the photos of a project saved without them',
+    async (_n, mode, settings) => {
+      // What an edit left of the summary in the versions before.
+      const store = setup({ summary: { selfCalDistortion: [], fiducialTransforms: [], refraction: [] } })
+      const expected = { detectScaleFactor: 2, rig: sameRig }
+      expect(await store.adjust(mode, settings)).toMatchObject(expected)
+      expect(store.logs.some(([m]) => m.includes('×2.00'))).toBe(true)
+      store.reopen()
+      expect(await store.adjust('optimize', { refine: 'f' })).toMatchObject(expected)
+    },
+  )
+
+  it('takes nothing from the photos for an imported model', async () => {
+    const store = setup({ summary: null, imported: true })
+    const got = await store.adjust('optimize', { refine: 'f' })
+    expect(got.detectScaleFactor).toBe(null)
+    expect(got.rig).toBeUndefined()
+  })
+
+  it.each([
+    ['fails', new Error('out of memory')],
+    ['is cancelled', Object.assign(new Error('cancelled'), { name: 'AbortError' })],
+  ])('an adjustment that %s leaves the model and its summary as they were', async (_n, failure) => {
+    const store = setup({ summary: structuredClone(run) })
+    const before = store.model.value
+    adjustFailure = failure
+    try {
+      await store.adjust('sparse', { metric: 'error', threshold: 2 })
+    } finally {
+      adjustFailure = null
+    }
+    expect(store.model.value).toBe(before)
+    expect(store.summary.value).toEqual(run)
   })
 })
