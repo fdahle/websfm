@@ -43,6 +43,41 @@ export default {
     name: 'Wählen Sie die Spalte mit den Punktnamen',
     xy: 'Wählen Sie die Spalten X und Y, oder die Bild- und Pixelspalten für reine Markierungen',
     none: 'In der Datei wurden keine Punkte gefunden',
+    accuracyChoice: 'Geben Sie an, wie genau die Koordinaten sind (Methode / Preset)',
+    crs: 'Wählen Sie das Quell-CRS der Koordinaten',
+  },
+  choose: 'Auswählen…',
+  pending:
+    '{n, plural, one {# Markierung hat noch kein Bild. Auswählen…} other {# Markierungen haben noch kein Bild. Auswählen…}}',
+  list: {
+    askAccuracy:
+      'Eine GCP-Liste enthält keine Genauigkeiten. Geben Sie an, wie die Punkte gemessen wurden: Punkte ohne Genauigkeit haben keinen Einfluss auf die Lösung.',
+    marks: 'Markierungen',
+    control: 'Passpunkt',
+    check: 'Checkpoint',
+    errors: '{n, plural, one {# Zeile wurde nicht gelesen:} other {# Zeilen wurden nicht gelesen:}}',
+    line: 'Zeile {line}: {reason}',
+    error: {
+      projection: 'kein Koordinatensystem (EPSG:Code, ein PROJ-String oder WGS84 UTM Zone)',
+      fields: 'weniger als sechs Spalten (x, y, z, Pixel x, Pixel y, Bildname)',
+      number: 'Koordinaten und Pixel müssen Zahlen sein',
+      quote: 'ein Anführungszeichen ohne Ende',
+      conflict: 'andere Koordinaten als in einer früheren Zeile dieses Punktnamens',
+    },
+    extra: 'Spalten nach dem Punktnamen wurden nicht gelesen (Zeilen {lines}).',
+    crsUnusable: 'Das Koordinatensystem der Datei lässt sich nicht transformieren. Wählen Sie ein anderes.',
+  },
+  marksDialog: {
+    title: 'GCP-Markierungen ohne Bild',
+    intro:
+      'Der Bildname jeder Markierung passt zu mehr als einem Bild, daher wurde sie keinem zugeordnet. Wählen Sie das Bild. Bis dahin wird die Markierung nicht genutzt.',
+    point: 'Punkt',
+    photo: 'Name in der Markierung',
+    pixel: 'Pixel',
+    choose: 'Bild',
+    none: 'Kein Bild dieses Namens ist im Projekt',
+    taken: 'Dieser Punkt hat auf diesem Bild schon eine Markierung',
+    discard: 'Markierung verwerfen',
   },
   summary: {
     name: 'Ordnen Sie eine Spalte <strong>Name / ID</strong> zu.',

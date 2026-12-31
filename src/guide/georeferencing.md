@@ -78,7 +78,18 @@ reads GeoJSON, GeoPackage and Shapefile: points become GCPs, with their heights,
 polygons a polygon layer and lines a line layer in Reference Data (roads, breaklines or
 contours from elsewhere, to compare with the model on the map). Pick a shapefile with its
 .dbf and .prj beside it, or as a .zip. The file's coordinate system is taken when it names
-one; otherwise pick it in the import dialog. To
+one; otherwise pick it in the import dialog.
+
+A GCP list in the OpenDroneMap format (`gcp_list.txt`) is read as such. Its first line
+names the coordinate system (`EPSG:32617`, a PROJ string or `WGS84 UTM 17N`); each further
+line is one mark, `x y z pixelX pixelY photoName [pointName]`, separated by spaces or tabs,
+with pixel 0, 0 at the top left corner of the photo. A point name starting with `CHK-` makes
+a checkpoint, and lines without a name that share their coordinates are one point. The list
+holds no accuracies, so the dialog asks how the points were measured. Lines it cannot read
+are listed with their numbers. A mark whose photo name fits more than one photo is put on
+none: a dialog asks which photo it is on, and until then the mark is not used.
+
+To
 mark points, open an image and choose **Reconstruct ▸ Georeferencing ▸ Edit GCPs** (or **Edit
 GCPs** on the photo's own tab); with the 2D map or a reference raster in front, the same button
 places the surveyed points there. Right-click adds a

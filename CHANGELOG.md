@@ -13,10 +13,12 @@ Notable changes to WebSfM. The format follows
 - **A finer, newer reference DEM to fetch.** Beside the Copernicus DEM, Georeference ▸ Hold to a reference DEM and Co-register DEM can now fetch GEM-15, Google's free 15 m elevation model from recent satellite images, as a surface with roofs and trees or as bare ground. It is experimental and does not cover every country, so the Copernicus DEM stays the first choice in the list; where GEM-15 has no heights, the message says so. Where drone GPS alone places a model, Quality Report ▸ Accuracy now says that its height can be metres off, and offers to hold it to such a DEM.
 - **The processing as a library for your own programs.** `npm install websfm-core` brings WebSfM's processing, from detecting features to the orthophoto and the textured mesh, into any JavaScript program, in the browser or in Node. It is the code the app runs, without the interface, and installs nothing else. It is a preview: its interface may still change.
 - **Scripts can start and finish a project.** A script in the browser can now create a project, add photos, ground control points and camera calibration to it, export results and save the `.websfm` project file, beside running the steps. Command console ▸ Scripting lists the calls.
+- **OpenDroneMap GCP lists.** Import ▸ GCP File reads a `gcp_list.txt` with its coordinate system, its photo marks and its checkpoints, the points whose name starts with `CHK-`. The dialog asks how the points were measured, because the list holds no accuracies, and names the lines it cannot read.
 
 ### Changed
 - **Measurements are under Export ▸ Geometry.** Export ▸ Measurements moved from Products to Geometry, beside the point cloud and the mesh, because measurements can be taken on any layer, not only on a DEM or an orthophoto. What it writes is the same.
 
+- **A GCP mark that fits several photos waits for you.** When the photo name of an imported mark fits more than one photo, as when two flights number their photos alike, WebSfM asks which photo it is on instead of taking the first. Until you choose, the mark is not used and is listed under the GCPs in the sidebar.
 - **A project open in another tab asks you to close it there.** Opening it a second time showed an error; now you can close it in the other tab and choose Try again. If the last project is open elsewhere at the start, the project list comes up.
 
 ### Performance

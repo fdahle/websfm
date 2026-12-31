@@ -20,7 +20,16 @@ import { GCP_ACCURACY_PRESETS, confidenceToSigma, precisionFromGcp } from '../co
 import { reprojectGcpWithAccuracy } from '../core/gcpReproject.js'
 import { hasGcpElevation, normalizeGcpRole } from '../core/io/gcp.js'
 import { isVerticalDatum } from '../core/verticalDatum.js'
-import { makeNameResolver, relinkImageRecord } from '../core/io/nameMatch.js'
+import {
+  addMarks,
+  assignPendingMark,
+  discardPendingMark,
+  listPendingMarks,
+  markFinder,
+  newMark,
+  pinIfShared,
+  relinkMarks,
+} from '../core/io/gcpMarks.js'
 import * as opfs from '../utils/opfs.js'
 import { createDocumentSaver } from '../utils/documentSaver.js'
 import { registerProjectStore } from './projectStores.js'
@@ -109,34 +118,98 @@ export const useGcpsStore = registerProjectStore(
       onError: (err) => log(`GCP save failed: ${err?.message ?? err}`, 'error', 'Georeferencing'),
     })
 
-    // Name → image-id matching is shared with poses / footprints / COLMAP import
-    // (core/io/nameMatch.js). Indexed once per image-list change, so a full
-    // reconcile is O(observations + images) rather than a scan per observation.
-    const resolveImageId = computed(() => makeNameResolver(imagesStore.images))
+    // Which photo a mark's name means (core/io/gcpMarks.js). Indexed once per image-list
+    // change, so a full reconcile is O(observations + images) rather than a scan per mark.
+    const finder = computed(() => markFinder(imagesStore.images))
 
-    // Re-resolve every observation's `imageId` against the current image list.
-    // Observations imported/marked before their image was loaded carry a null
-    // `imageId` (image doesn't exist yet); this backfills them once the image
+    // Re-link every mark against the current image list. Marks imported before their
+    // image was loaded carry a null `imageId`; this backfills them once the image
     // arrives, and drops the id again if that image is later removed. Keeps the
     // stored `imageId` authoritative so the sidebar can gate the jump-to-image
     // link on "image actually exists". Runs on every image-list change.
     function reconcileObservationImageIds() {
       let changed = false
-      const resolve = resolveImageId.value
-      const byId = new Map(imagesStore.images.map((img) => [img.id, img]))
-      for (const g of gcps.value) {
-        for (const o of g.observations || []) {
-          if (relinkImageRecord(o, byId, resolve)) changed = true
-        }
-      }
+      for (const g of gcps.value) if (relinkMarks(g, finder.value)) changed = true
       if (changed) save()
     }
     // The image list changes identity on add/remove (and names on rename); re-run
     // resolution so GCP links track it.
     watch(
-      () => imagesStore.images.map((img) => `${img.id}:${img.name}`).join('|'),
+      () => imagesStore.images.map((img) => `${img.id}:${img.name}:${img.sourceName ?? ''}`).join('|'),
       () => reconcileObservationImageIds(),
     )
+
+    // The marks that wait for the user to say which photo they are on.
+    const pendingMarks = computed(() => listPendingMarks(gcps.value, finder.value))
+
+    function resolvePendingMark(gcpId, markId, imageId) {
+      const g = gcps.value.find((x) => x.id === gcpId)
+      const mark = g?.pendingMarks?.find((m) => m.id === markId)
+      if (!mark || !assignPendingMark(g, markId, imageId, finder.value)) return false
+      const { name } = finder.value.byId.get(imageId)
+      log(`${g.name}: mark put on "${name}"`, 'info', 'Georeferencing', {
+        channel: 'activity',
+        command: editCommand('gcp place', [g.name, name, mark.px, mark.py]),
+      })
+      save()
+      return true
+    }
+
+    // For the console: the waiting mark at a pixel, or the only one that waits.
+    function findPendingMark(gcpId, px = null, py = null) {
+      const marks = pendingMarks.value.filter((m) => m.gcpId === gcpId)
+      if (px == null) return marks.length === 1 ? marks[0] : null
+      return marks.find((m) => Math.abs(m.px - px) <= 0.5 && Math.abs(m.py - (py ?? m.py)) <= 0.5) ?? null
+    }
+
+    // Marks of another project that wait there (Import ▸ Project) wait here too, on the
+    // point of the same name.
+    function addPendingMarks(name, marks) {
+      const g = gcps.value.find((x) => x.name === name)
+      if (!g || !marks?.length) return
+      addMarks(
+        g,
+        marks.map((mark) => ({ mark, waiting: true })),
+        finder.value,
+      )
+      save()
+    }
+
+    function removePendingMark(gcpId, markId) {
+      const g = gcps.value.find((x) => x.id === gcpId)
+      const mark = g?.pendingMarks?.find((m) => m.id === markId)
+      if (!mark || !discardPendingMark(g, markId)) return false
+      log(`${g.name}: a mark without a photo was discarded`, 'info', 'Georeferencing', {
+        channel: 'activity',
+        command: editCommand('gcp discard', [g.name, mark.px, mark.py]),
+      })
+      save()
+      return true
+    }
+
+    // A point a file left unnamed is the one at its place (its generated name may belong
+    // to another point by now).
+    const PLACE_TOLERANCE_M = 1e-3
+    const PLACE_TOLERANCE_DEG = 1e-8
+    function pointAt(x, y, z) {
+      const near = isGeographic(projects.currentCrs) ? PLACE_TOLERANCE_DEG : PLACE_TOLERANCE_M
+      return gcps.value.find(
+        (g) =>
+          g.x != null &&
+          Math.abs(g.x - x) <= near &&
+          Math.abs(g.y - y) <= near &&
+          (g.z == null || z == null ? g.z == z : Math.abs(g.z - z) <= PLACE_TOLERANCE_M),
+      )
+    }
+    // `reserved`: the names the file gives, which a generated name must not take first.
+    function freeName(name, reserved) {
+      const taken = new Set([...gcps.value.map((g) => g.name), ...reserved])
+      const prefix = name.replace(/\d+$/, '')
+      let n = Number(name.slice(prefix.length)) || 1
+      let free = name
+      while (taken.has(free)) free = `${prefix}${++n}`
+      return free
+    }
 
     // Add parsed GCPs (given in `sourceCrs`), transforming positions into the project CRS.
     async function addGcps(
@@ -214,7 +287,17 @@ export const useGcpsStore = registerProjectStore(
 
       let added = 0,
         unconstrained = 0,
-        lost = 0
+        lost = 0,
+        waiting = 0
+      // `fileNames`: the marks name photos as a file does, not as the project labels them.
+      const marksOf = (raw) =>
+        (raw.observations || []).map((o) =>
+          newMark(o, finder.value, {
+            fromFile: !!accuracySettings.fileNames,
+            accuracyX: Number.isFinite(o.accuracyX) && o.accuracyX > 0 ? o.accuracyX : imageDefaults.x,
+            accuracyY: Number.isFinite(o.accuracyY) && o.accuracyY > 0 ? o.accuracyY : imageDefaults.y,
+          }),
+        )
       const convention = accuracySettings.convention ?? '1sigma'
       const unit = accuracySettings.unit ?? 'project'
       const importedAccuracy = (value, fallback = null, axis = 'x') => {
@@ -263,27 +346,17 @@ export const useGcpsStore = registerProjectStore(
         return base
       }
       let markers = 0
+      const reserved = rawGcps.filter((r) => !r.generatedName).map((r) => r.name)
       for (const raw of rawGcps) {
         // No ground position (a file of image observations): the observations join a
         // point of that name, or the point becomes a marker — never a control point.
         if (raw.x == null || raw.y == null) {
-          const observations = (raw.observations || []).map((o) => ({
-            imageId: resolveImageId.value(o.imageName),
-            imageName: o.imageName,
-            px: o.px,
-            py: o.py,
-            accuracyX: Number.isFinite(o.accuracyX) && o.accuracyX > 0 ? o.accuracyX : imageDefaults.x,
-            accuracyY: Number.isFinite(o.accuracyY) && o.accuracyY > 0 ? o.accuracyY : imageDefaults.y,
-          }))
+          const marks = marksOf(raw)
           const existing = gcps.value.find((g) => g.name === raw.name)
           if (existing) {
-            for (const o of observations) {
-              if (!existing.observations.some((e) => e.imageName === o.imageName && e.px === o.px && e.py === o.py)) {
-                existing.observations.push(o)
-              }
-            }
-          } else if (observations.length) {
-            gcps.value.push({
+            waiting += addMarks(existing, marks, finder.value)
+          } else if (marks.length) {
+            const marker = {
               id: crypto.randomUUID(),
               name: raw.name,
               role: 'marker',
@@ -301,9 +374,11 @@ export const useGcpsStore = registerProjectStore(
               verticalDatum: 'unknown',
               accuracyImgX: imageDefaults.x,
               accuracyImgY: imageDefaults.y,
-              observations,
+              observations: [],
               enabled: true,
-            })
+            }
+            waiting += addMarks(marker, marks, finder.value)
+            gcps.value.push(marker)
             added++
             markers++
           }
@@ -329,22 +404,17 @@ export const useGcpsStore = registerProjectStore(
         const hasAccuracy = precisionFromGcp(accuracy) != null
         if (!hasAccuracy) unconstrained++
         const hasExplicitAccuracy = [raw.accuracyX, raw.accuracyY, raw.accuracyZ].some((v) => v != null)
-        const existing = gcps.value.find((g) => g.name === raw.name)
-        const observations = (raw.observations || []).map((o) => ({
-          imageId: resolveImageId.value(o.imageName),
-          imageName: o.imageName,
-          px: o.px,
-          py: o.py,
-          accuracyX: Number.isFinite(o.accuracyX) && o.accuracyX > 0 ? o.accuracyX : imageDefaults.x,
-          accuracyY: Number.isFinite(o.accuracyY) && o.accuracyY > 0 ? o.accuracyY : imageDefaults.y,
-        }))
+        const atPlace = raw.generatedName ? pointAt(x, y, raw.z != null ? z : null) : null
+        const existing = raw.generatedName ? atPlace : gcps.value.find((g) => g.name === raw.name)
+        const marks = marksOf(raw)
         if (existing) {
           // Merge: update position + append observations we don't already have
           // (re-importing the same file must not duplicate observations).
           existing.x = x
           existing.y = y
           existing.z = raw.z != null ? z : existing.z
-          existing.role = normalizeGcpRole(raw.role ?? existing.role)
+          // A nameless row says nothing about the role of the point it lands on.
+          if (!raw.generatedName) existing.role = normalizeGcpRole(raw.role ?? existing.role)
           // Only explicit per-row values replace existing accuracies. Import-wide
           // fallbacks are for new points and must not erase later manual edits.
           if (raw.accuracyX != null) existing.accuracyX = accuracy.accuracyX
@@ -358,14 +428,11 @@ export const useGcpsStore = registerProjectStore(
           }
           const datum = raw.verticalDatum ?? accuracySettings.verticalDatum
           if (datum) existing.verticalDatum = datum
-          for (const o of observations) {
-            const dup = existing.observations.some((e) => e.imageName === o.imageName && e.px === o.px && e.py === o.py)
-            if (!dup) existing.observations.push(o)
-          }
+          waiting += addMarks(existing, marks, finder.value)
         } else {
-          gcps.value.push({
+          const point = {
             id: crypto.randomUUID(),
-            name: raw.name,
+            name: raw.generatedName ? freeName(raw.name, reserved) : raw.name,
             role: normalizeGcpRole(raw.role),
             x,
             y,
@@ -385,12 +452,21 @@ export const useGcpsStore = registerProjectStore(
             verticalDatum: raw.verticalDatum ?? accuracySettings.verticalDatum ?? 'unknown',
             accuracyImgX: imageDefaults.x,
             accuracyImgY: imageDefaults.y,
-            observations,
+            observations: [],
             enabled: true,
-          })
+          }
+          waiting += addMarks(point, marks, finder.value)
+          gcps.value.push(point)
           added++
         }
       }
+      if (waiting)
+        log(
+          `${pluralize(waiting, 'GCP mark')} not assigned: the photo name fits more than one photo. ` +
+            'Choose the photo for each in the list of marks without a photo.',
+          'warn',
+          'Georeferencing',
+        )
       if (lost)
         log(
           `${pluralize(lost, 'GCP')} left out: ${lost === 1 ? 'its position does' : 'their positions do'} not ` +
@@ -884,6 +960,10 @@ export const useGcpsStore = registerProjectStore(
         o = { imageId, imageName, px, py, accuracyX: g.accuracyImgX, accuracyY: g.accuracyImgY }
         g.observations.push(o)
       }
+      // Set on this photo, not found by a file's name.
+      delete o.sourceName
+      delete o.awaited
+      pinIfShared(o, finder.value)
       if (detected) Object.assign(o, { source: 'detected', score: detected.score })
       else if (detected === null) {
         delete o.source
@@ -981,6 +1061,11 @@ export const useGcpsStore = registerProjectStore(
       setObservation,
       setObservationAccuracy,
       removeObservation,
+      pendingMarks,
+      findPendingMark,
+      addPendingMarks,
+      resolvePendingMark,
+      removePendingMark,
       removeGcp,
       fillZFromReferenceDem,
       convertGcpHeights,

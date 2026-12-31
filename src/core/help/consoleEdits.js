@@ -217,6 +217,18 @@ export const EDITS = [
         names: ['gcp', 'note'],
         help: 'Write a note on a GCP, saved with the project (no text removes it)',
       },
+      place: {
+        args: ['item', 'image', 'number?', 'number?'],
+        names: ['gcp', 'image', 'x', 'y'],
+        help:
+          'Put a mark that waits for its photo on that photo; its pixel x and y say which one, ' +
+          'where several marks of the GCP wait',
+      },
+      discard: {
+        args: ['item', 'number?', 'number?'],
+        names: ['gcp', 'x', 'y'],
+        help: 'Drop a mark that waits for its photo (its pixel x and y, where several wait)',
+      },
       enable: { args: ['items'], help: 'Use GCPs again' },
       disable: { args: ['items'], help: 'Leave GCPs out of the solution' },
       remove: { args: ['items'], help: 'Remove GCPs and their marks' },

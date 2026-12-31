@@ -14,6 +14,10 @@ describe('detectFileKind', () => {
     expect(isColmapFile('cameras.csv')).toBe(false)
   })
 
+  it('detects a GCP list by its coordinate-system line and rows', () => {
+    expect(detectFileKind('EPSG:32617\n1 2 3 4 5 a.jpg')).toEqual({ kind: 'gcp', confidence: 'high' })
+  })
+
   it('routes a GeoJSON point file to gcp', () => {
     const text =
       '{"type":"FeatureCollection","features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]},"properties":{}}]}'

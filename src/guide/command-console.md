@@ -89,7 +89,7 @@ too, as `<what> <action> <names>`:
 - `layer rename|remove|show|hide` for vector layers, and `layer box west south east north`
   to add a search area of a box in degrees (a west above the east reaches over the 180°
   meridian: `layer box 179.9 -17 -179.9 -16.9`)
-- `gcp add|set|role|enable|disable|remove`, `scalebar add|enable|disable|remove`
+- `gcp add|set|role|place|discard|enable|disable|remove`, `scalebar add|enable|disable|remove`
 - `line3d add|mark|unmark|remove-point|kind|rename|remove` for the lines of
   [Digitize 3D](guide:digitize-3d): `line3d mark "Ridge" 1 IMG_0012 2040 1310` marks its first
   point at that pixel

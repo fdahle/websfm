@@ -28,6 +28,9 @@ export function stem(n) {
   return basename(n).replace(/\.[^.]+$/, '')
 }
 
+// The ways two names can mean one image, strictest first (see makeNameResolver).
+const TIERS = [(n) => n, basename, (n) => basename(n).toLowerCase(), (n) => stem(n).toLowerCase()]
+
 /**
  * Build a name→id resolver over `entries`.
  *
@@ -50,31 +53,56 @@ export function stem(n) {
  * @returns {(name: string|null|undefined) => any|null}
  */
 export function makeNameResolver(entries, { key = 'id' } = {}) {
-  const exact = new Map(),
-    base = new Map(),
-    baseLower = new Map(),
-    stemLower = new Map()
+  const maps = TIERS.map(() => new Map())
   for (const e of entries ?? []) {
     const id = e?.[key]
     const name = e?.name
     if (name == null || id == null) continue
-    if (!exact.has(name)) exact.set(name, id)
-    const b = basename(name)
-    if (!base.has(b)) base.set(b, id)
-    const bl = b.toLowerCase()
-    if (!baseLower.has(bl)) baseLower.set(bl, id)
-    const sl = stem(name).toLowerCase()
-    if (!stemLower.has(sl)) stemLower.set(sl, id)
+    TIERS.forEach((tier, i) => {
+      const k = tier(name)
+      if (!maps[i].has(k)) maps[i].set(k, id)
+    })
   }
   return (name) => {
     if (name == null || name === '') return null
-    return (
-      exact.get(name) ??
-      base.get(basename(name)) ??
-      baseLower.get(basename(name).toLowerCase()) ??
-      stemLower.get(stem(name).toLowerCase()) ??
-      null
-    )
+    for (let i = 0; i < TIERS.length; i++) {
+      const id = maps[i].get(TIERS[i](name))
+      if (id != null) return id
+    }
+    return null
+  }
+}
+
+/**
+ * Like makeNameResolver, for a caller that must not guess: every image of the strictest
+ * tier that matches, so that two images under one name are both named.
+ *
+ * @param {Array<object>} entries images to match against
+ * @param {{ key?: string, names?: (entry: any) => Array<string|null|undefined> }} [opts]
+ *   `names`: every name an image goes by
+ * @returns {(name: string|null|undefined) => any[]}
+ */
+export function makeCandidateFinder(entries, { key = 'id', names = (e) => [e.name] } = {}) {
+  const maps = TIERS.map(() => new Map())
+  for (const e of entries ?? []) {
+    const id = e?.[key]
+    if (id == null) continue
+    for (const name of names(e)) {
+      if (!name) continue
+      TIERS.forEach((tier, i) => {
+        const k = tier(name)
+        if (!maps[i].has(k)) maps[i].set(k, new Set())
+        maps[i].get(k).add(id)
+      })
+    }
+  }
+  return (name) => {
+    if (name == null || name === '') return []
+    for (let i = 0; i < TIERS.length; i++) {
+      const ids = maps[i].get(TIERS[i](name))
+      if (ids) return [...ids]
+    }
+    return []
   }
 }
 

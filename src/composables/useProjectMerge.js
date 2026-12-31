@@ -203,6 +203,11 @@ export function useProjectMerge() {
     let gcpCount = 0
     if (gcpsHere.length && crs)
       gcpCount = await gcps.addGcps(gcpsHere, crs, {}, { rememberDefaults: false, unit: 'project' })
+    // Marks that wait there for the choice of their photo wait here too.
+    for (const g of (gcpDoc?.gcps ?? []).filter((g) => g.pendingMarks?.length)) {
+      if (!gcps.gcps.some((here) => here.name === g.name)) gcps.addPoint({ role: g.role, name: g.name })
+      gcps.addPendingMarks(g.name, g.pendingMarks)
+    }
     let poseCount = 0
     if (posesHere.length && (poseDoc?.crs ?? data.crs))
       poseCount = await poses.addPoses(posesHere, poseDoc?.crs ?? data.crs)

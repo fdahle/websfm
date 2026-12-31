@@ -84,6 +84,7 @@ export const useModalsStore = defineStore('modals', () => {
   const gcpImportName = ref('')
   const gcpImportGeojson = ref(null) // pre-parsed GCPs from a GeoJSON points file, or null
   const gcpImportCrs = ref(null) // CRS detected from the GeoJSON, or null
+  const gcpMarksOpen = ref(false) // GCP marks that wait for the choice of their photo
   const footprintImportOpen = ref(false)
   const footprintImportData = ref(null) // { features, propertyKeys, detectedCrs, fileName }
   const footprintFromPosesOpen = ref(false)
@@ -215,6 +216,7 @@ export const useModalsStore = defineStore('modals', () => {
     gcpImportName,
     gcpImportGeojson,
     gcpImportCrs,
+    gcpMarksOpen,
     footprintImportOpen,
     footprintImportData,
     footprintFromPosesOpen,

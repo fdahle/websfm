@@ -76,7 +76,7 @@ cannot be recomputed at all.
 | `external/index.json`, `<id>.{bin,cog,src}` | `useExternalStore` | imported reference rasters (DEMs, orthophotos), reflectance maps (`origin: 'reflectance'`, with `bandNames`), and their display planes | user data (the import) |
 | `preview.jpg` | `useProjectPreview` | a small picture of the 3D view, for the project list; absent: none shown | cheap |
 | `internal/dialogs.json` | `useDialogSettings` | each Reconstruct dialog's last-run settings, as differences from its defaults | cheap (the defaults) |
-| `data/gcps.json` | `useGcpsStore` | ground control points, check points and markers with their image marks and `note` (absent: none) | user data |
+| `data/gcps.json` | `useGcpsStore` | ground control points, check points and markers with their image marks, `note` and `pendingMarks`, the marks that wait for the choice of their photo (each absent: none) | user data |
 | `data/poses.json` | `usePosesStore` | imported or EXIF camera positions and orientations | user data |
 | `data/scalebars.json` | `useScaleBarsStore` | scale bars between two markers | user data |
 | `data/measurements.json` | `useMeasurementsStore` | saved measurements | user data |

@@ -18,6 +18,7 @@ import { looksLikeFiducialMarks } from './fiducialMarks.js'
 import { looksLikeGeoJson, parseGeoJson } from './geojson.js'
 import { looksLikeXyzText } from './cloudImport.js'
 import { IMAGE_COLUMN } from './nameMatch.js'
+import { looksLikeOdmGcp } from './odmGcp.js'
 
 // GCP-specific vs. image/photo-specific header tokens (the shared 'label' token
 // is deliberately excluded — it tells us nothing either way).
@@ -50,6 +51,7 @@ export function looksLikeMetashapeXml(text) {
 export function detectFileKind(text, fileName = '') {
   if (isColmapFile(fileName)) return { kind: 'colmap', confidence: 'high' }
   if (looksLikeMetashapeXml(text)) return { kind: 'metashape', confidence: 'high' }
+  if (looksLikeOdmGcp(text, fileName)) return { kind: 'gcp', confidence: 'high' }
   // A pure-numeric 3–7 column table with no header is a point cloud, not a
   // labelled GCP/pose list (those lead with a name/image column). Checked before
   // the delimited-table guessing so xyz files don't land in 'ambiguous'.

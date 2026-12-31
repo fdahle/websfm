@@ -754,12 +754,31 @@ export function useImportRouting({
     }
   }
 
-  async function onGcpImport({ gcps: parsed, sourceCrs, defaultAccuracies, accuracySettings, defaultImageAccuracies }) {
+  // `problems`: lines of a GCP list that were not read (core/io/odmGcp.js).
+  async function onGcpImport({
+    gcps: parsed,
+    sourceCrs,
+    defaultAccuracies,
+    accuracySettings,
+    defaultImageAccuracies,
+    problems = [],
+  }) {
     gcpImportOpen.value = false
     gcpImportGeojson.value = null
-    await addGcps(parsed, sourceCrs, defaultAccuracies, accuracySettings, defaultImageAccuracies)
+    if (problems.length) {
+      log(
+        `GCP list: ${pluralize(problems.length, 'line')} not read (line ${problems.map((p) => p.line).join(', ')})`,
+        'warn',
+        'Georeferencing',
+      )
+      for (const p of problems) log(`Line ${p.line} (${p.code}): ${p.text}`, 'debug', 'Georeferencing')
+    }
+    // These marks name photos as a file does.
+    const settings = { ...accuracySettings, fileNames: true }
+    await addGcps(parsed, sourceCrs, defaultAccuracies, settings, defaultImageAccuracies)
     activateTab('map')
-    showGcps?.()
+    // Marks that wait for their photo ask first, in a dialog the table would cover.
+    if (!useGcpsStore().pendingMarks.length) showGcps?.()
   }
 
   // The layer import (FootprintImportModal): a polygon layer and a line layer, as the

@@ -3,16 +3,17 @@
 
 <script setup>
 import { VERTICAL_DATUMS } from '../../../core/verticalDatum.js'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import CrsPicker from '../../controls/CrsPicker.vue'
 import ModalShell from '../ui/ModalShell.vue'
 import ColumnMappingTable from '../ui/ColumnMappingTable.vue'
 import ImportKindSwitch from '../ui/ImportKindSwitch.vue'
 import { DELIMITER_OPTIONS, guessMapping, buildGcps, guessGcpCrs } from '../../../core/io/gcp.js'
-import { axisLabels } from '../../../core/crs.js'
+import { axisLabels, crsAxisReason, crsTransformProblem, ensureProjection } from '../../../core/crs.js'
+import { looksLikeOdmGcp, parseOdmGcp } from '../../../core/io/odmGcp.js'
 import { GCP_ACCURACY_PRESETS } from '../../../core/gcpAccuracy.js'
 import { useDelimitedImport } from '../../../composables/useDelimitedImport.js'
-import { t } from '../../../composables/useI18n.js'
+import { t, tx, txError } from '../../../composables/useI18n.js'
 import { msg } from '../../../core/i18n/msg.js'
 import I18nText from '../../I18nText.vue'
 
@@ -31,10 +32,39 @@ const props = defineProps({
   // kind chooser), so the "Import as" question shrinks to a correction link —
   // see the same prop on CameraImportModal.
   kindDeclared: { type: Boolean, default: false },
+  // How many marks of the project wait for the choice of their photo.
+  pendingCount: { type: Number, default: 0 },
 })
-const emit = defineEmits(['close', 'import', 'switch-kind'])
+const emit = defineEmits(['close', 'import', 'switch-kind', 'pick-marks'])
 
 const geojsonMode = computed(() => Array.isArray(props.geojsonGcps))
+
+// A GCP list (core/io/odmGcp.js) says what its columns and coordinates are, so it has
+// a preview in place of the column mapping.
+const list = computed(() =>
+  !geojsonMode.value && looksLikeOdmGcp(props.rawText, props.fileName) ? parseOdmGcp(props.rawText) : null,
+)
+const listCrsReady = ref(false)
+const listCrsError = ref('')
+watch(
+  () => list.value?.crs,
+  async (code) => {
+    listCrsReady.value = false
+    listCrsError.value = ''
+    if (!code) return
+    const { def, geographic } = list.value
+    try {
+      await ensureProjection(code, def ? { def, name: def, geographic } : null)
+      const axis = crsAxisReason(code)
+      if (axis) listCrsError.value = tx(axis)
+      else if (crsTransformProblem(code)) listCrsError.value = t('gcpImport.list.crsUnusable')
+      else listCrsReady.value = true
+    } catch (err) {
+      listCrsError.value = txError(err) || String(err)
+    }
+  },
+  { immediate: true },
+)
 
 // Re-interpret this same file as camera data (hands off to App, which opens the
 // camera importer). Not offered in GeoJSON mode — GeoJSON points are never poses.
@@ -47,17 +77,25 @@ function switchKind(kind) {
 // mapped X/Y columns are lon/lat, else the project CRS — until the user picks one.
 const sourceCrsChoice = ref(null)
 const sourceCrs = computed({
-  get: () =>
-    sourceCrsChoice.value ??
-    props.detectedCrs ??
-    (geojsonMode.value ? null : guessGcpCrs(headerCells.value, mapping.value)) ??
-    props.projectCrs,
+  get: () => {
+    if (sourceCrsChoice.value) return sourceCrsChoice.value
+    // A list whose system cannot be used has none until the user picks one.
+    if (list.value) return listCrsError.value ? '' : (list.value.crs ?? '')
+    return (
+      props.detectedCrs ??
+      (geojsonMode.value ? null : guessGcpCrs(headerCells.value, mapping.value)) ??
+      props.projectCrs
+    )
+  },
   set: (v) => {
     sourceCrsChoice.value = v
   },
 })
 const remembered = props.accuracyDefaults || {}
-const accuracyPreset = ref(remembered.settings?.preset ?? 'unknown')
+// A list carries no accuracies, and points without one have no effect, so it asks: '' is
+// not yet answered.
+const unanswered = !remembered.settings?.preset || remembered.settings.preset === 'unknown'
+const accuracyPreset = ref(list.value && unanswered ? '' : (remembered.settings?.preset ?? 'unknown'))
 const defaultAccuracyX = ref(remembered.accuracies?.x ?? '')
 const defaultAccuracyY = ref(remembered.accuracies?.y ?? '')
 const defaultAccuracyZ = ref(remembered.accuracies?.z ?? '')
@@ -130,9 +168,10 @@ const { delimiter, hasHeader, columnRoles, columnCount, headerCells, dataRows, p
 
 // ── Result ──────────────────────────────────────────────────────────────────────
 
-const built = computed(() =>
-  geojsonMode.value ? { gcps: props.geojsonGcps, skipped: 0 } : buildGcps(dataRows.value, mapping.value),
-)
+const built = computed(() => {
+  if (list.value) return { gcps: list.value.gcps, skipped: list.value.errors.length }
+  return geojsonMode.value ? { gcps: props.geojsonGcps, skipped: 0 } : buildGcps(dataRows.value, mapping.value)
+})
 const obsCount = computed(() => built.value.gcps.reduce((n, g) => n + g.observations.length, 0))
 
 const hasName = computed(() => mapping.value.name != null)
@@ -156,17 +195,23 @@ const observationsOnly = computed(
 )
 const existingNames = computed(() => new Set((props.existingGcps ?? []).map((g) => g.name)))
 const joining = computed(() => built.value.gcps.filter((g) => existingNames.value.has(g.name)).length)
-const canImport = computed(
-  () =>
-    validDefaults.value &&
-    (geojsonMode.value
-      ? built.value.gcps.length > 0
-      : hasName.value && (hasXY.value || observationsOnly.value) && built.value.gcps.length > 0),
+const listAnswered = computed(
+  () => accuracyPreset.value !== '' && !!sourceCrs.value && (sourceCrsChoice.value != null || listCrsReady.value),
 )
+const canImport = computed(() => {
+  if (!validDefaults.value || !built.value.gcps.length) return false
+  if (list.value) return listAnswered.value
+  return geojsonMode.value || (hasName.value && (hasXY.value || observationsOnly.value))
+})
 // Why Import is greyed (its tooltip).
 const importReason = computed(() => {
   if (canImport.value) return null
   if (!validDefaults.value) return t('gcpImport.reason.accuracies')
+  if (list.value) {
+    if (!list.value.gcps.length) return t('gcpImport.reason.none')
+    if (accuracyPreset.value === '') return t('gcpImport.reason.accuracyChoice')
+    return t('gcpImport.reason.crs')
+  }
   if (!geojsonMode.value && !hasName.value) return t('gcpImport.reason.name')
   if (!geojsonMode.value && !hasXY.value && !observationsOnly.value) return t('gcpImport.reason.xy')
   return t('gcpImport.reason.none')
@@ -174,6 +219,7 @@ const importReason = computed(() => {
 
 const axX = computed(() => axisLabels(sourceCrs.value)[0])
 const axY = computed(() => axisLabels(sourceCrs.value)[1])
+const axZ = computed(() => axisLabels(sourceCrs.value)[2])
 // Marks only: which points they join and which become markers.
 const marksParts = computed(() => {
   const fresh = built.value.gcps.length - joining.value
@@ -201,6 +247,7 @@ function doImport() {
       heightUnit: heightUnit.value,
     },
     defaultImageAccuracies: { x: Number(defaultImageAccuracyX.value), y: Number(defaultImageAccuracyY.value) },
+    problems: list.value?.errors ?? [],
   })
 }
 </script>
@@ -216,13 +263,20 @@ function doImport() {
     <div class="import-body">
       <div class="filename">{{ fileName }}</div>
 
-      <ImportKindSwitch v-if="!geojsonMode" active="gcp" :declared="kindDeclared" @pick="switchKind" />
+      <ImportKindSwitch v-if="!geojsonMode && !list" active="gcp" :declared="kindDeclared" @pick="switchKind" />
+
+      <p v-if="pendingCount" class="accuracy-help">
+        <button class="link-btn" @click="emit('pick-marks')">{{ t('gcpImport.pending', { n: pendingCount }) }}</button>
+      </p>
 
       <label class="section-label">{{ t('gcpImport.uncertainty') }}</label>
       <div class="accuracy-controls">
         <label class="accuracy-ctrl">
           <span>{{ t('gcpImport.preset') }}</span>
           <select v-model="accuracyPreset" @change="applyAccuracyPreset">
+            <option v-if="list" value="" disabled :title="t('gcpImport.reason.accuracyChoice')">
+              {{ t('gcpImport.choose') }}
+            </option>
             <option v-for="id in Object.keys(GCP_ACCURACY_PRESETS)" :key="id" :value="id">{{ presetLabel(id) }}</option>
           </select>
         </label>
@@ -277,9 +331,10 @@ function doImport() {
         </label>
       </div>
       <p class="accuracy-help">{{ t('gcpImport.help') }}</p>
+      <p v-if="list" class="accuracy-help">{{ t('gcpImport.list.askAccuracy') }}</p>
 
       <div class="controls">
-        <template v-if="!geojsonMode">
+        <template v-if="!geojsonMode && !list">
           <div class="ctrl">
             <label class="ctrl-label">{{ t('importCameras.delimiter') }}</label>
             <select v-model="delimiter" class="ctrl-input">
@@ -296,10 +351,51 @@ function doImport() {
         <div class="ctrl ctrl-crs">
           <label class="ctrl-label">{{ t('gcpImport.sourceCrs') }}</label>
           <CrsPicker v-model="sourceCrs" />
+          <span v-if="list && listCrsError && !sourceCrsChoice" class="warn-box">{{ listCrsError }}</span>
         </div>
       </div>
 
-      <template v-if="geojsonMode">
+      <template v-if="list">
+        <label class="section-label">{{ t('gcpImport.preview') }}</label>
+        <div class="table-wrap">
+          <table class="preview">
+            <thead>
+              <tr>
+                <th>{{ t('gcpImport.name') }}</th>
+                <th>{{ t('gcpImport.role.role') }}</th>
+                <th>{{ axX }}</th>
+                <th>{{ axY }}</th>
+                <th>{{ axZ }}</th>
+                <th>{{ t('gcpImport.list.marks') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(g, i) in list.gcps" :key="i">
+                <td>{{ g.name }}</td>
+                <td>{{ t(`gcpImport.list.${g.role}`) }}</td>
+                <td>{{ g.x }}</td>
+                <td>{{ g.y }}</td>
+                <td>{{ g.z }}</td>
+                <td>{{ g.observations.length }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-if="list.errors.length" class="warn-box problems">
+          <div>{{ t('gcpImport.list.errors', { n: list.errors.length }) }}</div>
+          <ul>
+            <li v-for="(p, i) in list.errors" :key="i">
+              {{ t('gcpImport.list.line', { line: p.line, reason: t(`gcpImport.list.error.${p.code}`) }) }}
+              <code>{{ p.text }}</code>
+            </li>
+          </ul>
+        </div>
+        <p v-if="list.warnings.length" class="accuracy-help">
+          {{ t('gcpImport.list.extra', { lines: list.warnings.map((w) => w.line).join(', ') }) }}
+        </p>
+      </template>
+
+      <template v-else-if="geojsonMode">
         <label class="section-label">{{ t('gcpImport.preview') }}</label>
         <div class="table-wrap">
           <table class="preview">
@@ -335,7 +431,10 @@ function doImport() {
       </template>
 
       <div class="summary">
-        <span v-if="!geojsonMode && !hasName" class="warn"><I18nText k="gcpImport.summary.name" /></span>
+        <span v-if="list" class="ok">
+          {{ t('gcpImport.summary.gcps', { n: built.gcps.length, obs: obsCount, skipped: built.skipped }) }}
+        </span>
+        <span v-else-if="!geojsonMode && !hasName" class="warn"><I18nText k="gcpImport.summary.name" /></span>
         <span v-else-if="!geojsonMode && !hasXY && !observationsOnly" class="warn"
           ><I18nText k="gcpImport.summary.xy" :params="{ x: axX, y: axY }"
         /></span>
@@ -394,6 +493,16 @@ function doImport() {
   margin: 7px 0 0;
   color: var(--text-dim);
   font-size: 12px;
+}
+.problems ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  max-height: 140px;
+  overflow: auto;
+}
+.problems code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .paired-inputs {
   display: flex;

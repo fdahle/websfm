@@ -24,7 +24,7 @@ const emit = defineEmits(['toggle'])
 // [{ gcpId, dTotal, sfm: { x, y, z }, observations: [{ imageId, reprojPx }] }] —
 // empty until refreshed. sidebar.selectedGcpId — the highlighted row.
 const sidebar = useSidebar()
-const { gcps } = storeToRefs(useGcpsStore())
+const { gcps, pendingMarks } = storeToRefs(useGcpsStore())
 
 // Role → badge. A **marker** is a scale-bar endpoint: image marks, no surveyed
 // position. It is listed alongside control/check because it is marked with the
@@ -99,6 +99,11 @@ function reprojFor(gcpId, imageId) {
       <span class="section-name">{{ t('sidebar.gcps.title') }}</span>
       <span v-if="headerWarn" class="ready-warn" :class="{ await: awaiting }" :title="headerWarn">⚠</span>
       <span v-if="gcps.length" class="badge">{{ gcps.length }}</span>
+    </button>
+    <!-- Marks whose photo name fits several photos: the choice can be made later too.
+         Shown with the section closed as well. -->
+    <button v-if="pendingMarks.length" type="button" class="pending-marks" @click="modals.gcpMarksOpen = true">
+      {{ t('gcpImport.pending', { n: pendingMarks.length }) }}
     </button>
     <ul v-if="open" class="item-list">
       <template v-for="gcp in gcps" :key="gcp.id">
@@ -333,5 +338,20 @@ function reprojFor(gcpId, imageId) {
   color: #e0a030;
   font-size: 11px;
   cursor: help;
+}
+.pending-marks {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  background: none;
+  border: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.pending-marks:hover {
+  text-decoration: underline;
 }
 </style>

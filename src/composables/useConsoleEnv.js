@@ -79,6 +79,13 @@ export function useConsoleEnv({
 
   // One edit per noun and action; the store call logs its Activity line. A return value
   // is the console's reply (for an edit the store does not confirm, or a refusal).
+  const noWaitingMark = (g, x) => ({
+    text:
+      x == null
+        ? `${g.name}: none or several of its marks wait for a photo; name one by its pixel, x and y`
+        : `${g.name}: no mark at that pixel waits for a photo`,
+    level: 'error',
+  })
   const EDIT = {
     image: {
       rename: ([img, name]) => imagesStore.renameImage(img.id, name) || `"${img.name}" keeps its name`,
@@ -186,6 +193,17 @@ export function useConsoleEnv({
       },
       role: ([g, role]) => void gcps.setGcpRole(g.id, role),
       note: ([g, text]) => gcps.setGcpNote(g.id, text ?? '') || `${g.name}: the note is unchanged`,
+      place([g, image, x, y]) {
+        const mark = gcps.findPendingMark(g.id, x, y)
+        if (!mark) return noWaitingMark(g, x)
+        if (!gcps.resolvePendingMark(g.id, mark.id, image.id))
+          return { text: `${g.name} already has another mark on "${image.name}"`, level: 'error' }
+      },
+      discard([g, x, y]) {
+        const mark = gcps.findPendingMark(g.id, x, y)
+        if (!mark) return noWaitingMark(g, x)
+        gcps.removePendingMark(g.id, mark.id)
+      },
       enable: ([list]) => list.forEach((g) => gcps.setGcpEnabled(g.id, true)),
       disable: ([list]) => list.forEach((g) => gcps.setGcpEnabled(g.id, false)),
       remove: ([list]) => list.forEach((g) => gcps.removeGcp(g.id)),
