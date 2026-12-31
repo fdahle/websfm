@@ -105,6 +105,23 @@ describe('cancelRun', () => {
     await Promise.resolve()
     expect(bgDone).toBe(false)
   })
+
+  it('leaves alone a job that is called as background work, and lets the next one of it through', async () => {
+    client.terminateAll('reset for this test')
+    client.resetRun()
+    // An octree build runs in the background for a new cloud, and in the foreground for
+    // an import: the call says which.
+    client.buildLod({}, { worker: 0, background: true }).catch(() => {})
+    const w = made.at(-client.POOL_SIZE)
+    expect(client.stopRun('DEM cancelled')).toBe(0)
+    expect(w.dead).toBe(false)
+    client.buildLodChunk({}, { worker: 0, background: true }).catch(() => {})
+    expect(w.sent.map((m) => m.op)).toEqual(['buildLod', 'buildLodChunk'])
+    client.resetRun()
+    client.buildLod({}, { worker: 0 }).catch(() => {})
+    expect(client.cancelRun('import cancelled')).toBe(1)
+    client.terminateAll('reset for this test')
+  })
 })
 
 describe("stopRun (a run's Cancel button)", () => {

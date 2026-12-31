@@ -40,6 +40,7 @@ Notable changes to WebSfM. The format follows
 - **A georeference survives reopening after a change of coordinate system.** In a project whose coordinate system was changed after its photos came in, opening it again could drop the georeference and mark the DEM and orthophoto as outdated.
 - **GCP accuracies count in projects in degrees.** Accurate GCPs in a longitude and latitude project were treated as having no accuracy, so they did not hold the model.
 - **A large mesh finishes, or offers a lower quality.** A surface too large for the first solver could fail although the larger one had room for it. It now goes on there, and where the browser has none, WebSfM offers to build the mesh again at a lower quality.
+- **A DEM right after a large dense cloud.** The DEM could fail while the cloud was still being prepared for display. It now waits for that, and cancelling the DEM leaves the preparation running.
 
 ## [1.2.1] — 2026-12-27
 

@@ -115,7 +115,8 @@ memory budget (Settings ▸ Compute). If a build is refused, raise the budget, s
 region, thin the cloud (Tools ▸ Point Cloud ▸ Filter) or use a coarser cell size. A
 cloud with an octree is read only as finely as the cell size needs; when that needs
 more than three quarters of the budget, the DEM reads an even, thinner sample, and the
-log warns that cells between its points are interpolated or left empty.
+log warns that cells between its points are interpolated or left empty. Right after a
+large dense cloud, the DEM first waits until the cloud's octree is built.
 
 ## Inspect before export
 Look for spikes, pits, extrapolated edges and bridges across gaps, and check the height

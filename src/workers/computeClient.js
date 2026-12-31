@@ -168,6 +168,8 @@ const BACKGROUND_OPS = new Set([
   'segmentDecode',
   'segmentForget',
 ])
+// `background: true` on a call says the same of one job whose operation runs in the
+// foreground too: the octree of a new cloud is built beside whatever the user does.
 
 // Hard-cancel: terminate every worker and reject all in-flight requests. The
 // pool respawns lazily on the next call. For a reset of everything (a project switch);
@@ -332,8 +334,12 @@ function leastLoadedSlot(pool, avoid) {
   return best
 }
 
-function call(op, args, { transfer = [], onEvent, onTiming, worker: pinned, avoid } = {}) {
-  if (pendingCancel !== null && !BACKGROUND_OPS.has(op)) {
+function call(
+  op,
+  args,
+  { transfer = [], onEvent, onTiming, worker: pinned, avoid, background = BACKGROUND_OPS.has(op) } = {},
+) {
+  if (pendingCancel !== null && !background) {
     const reason = pendingCancel
     pendingCancel = null
     return Promise.reject(abortError(reason))
@@ -358,7 +364,7 @@ function call(op, args, { transfer = [], onEvent, onTiming, worker: pinned, avoi
       onEvent,
       onTiming,
       worker,
-      background: BACKGROUND_OPS.has(op),
+      background,
       started: performance.now(),
       postMessageMs: 0,
     }
@@ -734,10 +740,11 @@ export function buildPyramid(blob, { onProgress } = {}) {
 // Any other event goes to `onEvent(ev, args)` (Stage A's per-map 'map' stream).
 // `worker` pins the call to one pool slot (a caller spreading one job over the pool).
 function streamingOp(op) {
-  return (input, { onLog, onProgress, onEvent, transfer = [], worker } = {}) =>
+  return (input, { onLog, onProgress, onEvent, transfer = [], worker, background } = {}) =>
     call(op, [input], {
       transfer,
       worker,
+      background,
       onEvent: (ev, args) => {
         if (ev === 'log') onLog?.(...args)
         else if (ev === 'progress') onProgress?.(...args)

@@ -10,6 +10,8 @@ import {
   DEM_STAGE_BYTES_PER_POINT,
   DEM_BIN_BYTES_PER_POINT,
 } from '../../core/products/dem.js'
+import { MAX_FLOAT64_XYZ_POINTS } from '../../core/bufferLimit.js'
+import { lodWait } from './cloudLod.js'
 import { demGridFor, orthoGridFor, orthoDemSurface } from '../../core/products/rasterSize.js'
 import { gridGeometry } from '../../core/products/surface.js'
 import { frameFromSpec } from '../../core/products/frameSpec.js'
@@ -107,16 +109,22 @@ export function createProductRuns({
   // (89 M points) and half the budget, a 242 M-point cloud gave its 2 m DEM 31 M
   // points and left half its cells empty, a 212 M-point one 47 M (2026-11-29).
   // `classified`: the DEM reads chosen classes (Ground only, Classes…), so an octree
-  // without them cannot serve it.
+  // without them cannot serve it. A cloud too large to stage from memory reads its
+  // octree even while that is still being built: the read waits for it.
   function demStagePlan(src, settings, classified) {
     const budgetBytes = settings.memBudgetBytes > 0 ? settings.memBudgetBytes : DEFAULT_BUDGET_BYTES
-    const octreeHasClasses = src.lod?.layout?.attributes?.some((a) => a.name === 'classification')
+    const stageBytes = src.count * DEM_STAGE_BYTES_PER_POINT
+    const needsOctree = src.count > MAX_FLOAT64_XYZ_POINTS || stageBytes > budgetBytes
+    const octree = !!src.lod || (needsOctree && isPersisting())
+    const octreeHasClasses = src.lod
+      ? src.lod.layout?.attributes?.some((a) => a.name === 'classification')
+      : !!src.attributes?.classification
     const fromOctree =
       isStreamed(src) ||
-      (!!src.lod &&
+      (octree &&
         !!extractCloudPoints &&
         src.kind === 'dense' &&
-        src.count * DEM_STAGE_BYTES_PER_POINT > Math.min(budgetBytes / 4, 2 ** 30) &&
+        stageBytes > Math.min(budgetBytes / 4, 2 ** 30) &&
         (!classified || octreeHasClasses))
     const perPoint = DEM_STAGE_BYTES_PER_POINT + DEM_BIN_BYTES_PER_POINT
     return { budgetBytes, fromOctree, maxPoints: Math.floor((budgetBytes * 3) / 4 / perPoint) }
@@ -230,8 +238,10 @@ export function createProductRuns({
             minSpacing,
             ...(r ? { box: { min: [...r.min], max: [...r.max] } } : {}),
           },
-          (d, t, lbl, f) =>
-            progressShare(onProgress, 0, readShare, 'read')(d, t, msg('progress.label.readingOctree'), f),
+          (d, t, lbl, f) => {
+            const label = lodWait.value ? msg('progress.label.buildingOctree') : msg('progress.label.readingOctree')
+            progressShare(onProgress, 0, readShare, 'read')(d, t, label, f)
+          },
         )
         staged = { pos: flat.pos, count: flat.count, total: src.count }
         const unit = unitName(resolved.unit) ?? 'model units'
