@@ -58,9 +58,9 @@ export function createDetection({
   // useImagesStore's document reads); then the files; then the record names the new ones. A tab
   // that dies on the way leaves a photo to detect again. The same after a failed write, until a
   // Retry has written it.
-  // → { keypoints, files }: when the keypoints (with their colours), and all, are written.
-  // Either rejects when a write fails. `onSaved` is called once all are written,
-  // by a Retry too.
+  // → { keypoints, files, settled }: when the keypoints (with their colours), and all, are
+  // written (either rejects when a write fails), and when each write has ended either way.
+  // `onSaved` is called once all are written, by a Retry too.
   function writeFeatures(pid, img, { kps, descriptors, matchesGone = null, replaces = true, onSaved = null }) {
     const { uuid } = img
     const mine = Symbol(uuid)
@@ -103,8 +103,8 @@ export function createDetection({
     )
     const files = Promise.all([keypoints, described])
     // Leaving the project waits for all of it, the record too.
-    trackWrite(Promise.allSettled([keypoints, described]).then(() => recorded))
-    return { keypoints, files }
+    const settled = trackWrite(Promise.allSettled([keypoints, described]).then(() => recorded))
+    return { keypoints, files, settled }
   }
 
   // The photo gets no features, or is gone: nothing of a save under way or failed is written.
@@ -113,7 +113,9 @@ export function createDetection({
     if (isPersisting()) opfs.discardFeatureFailures(projects.currentProjectId, uuid)
   }
 
-  async function detectOne(id, settings = {}, onDetected, shouldCancel) {
+  // `onSaved(uuid)`: called once the photo's new features are on disk, by a Retry too.
+  // → { settled } once it has them: when their first writes have ended, either way.
+  async function detectOne(id, settings = {}, onDetected, shouldCancel, onSaved = null) {
     settings = withScene(settings)
     const img = images.value.find((i) => i.id === id)
     if (!img || img.kpStatus === 'running') return
@@ -256,7 +258,13 @@ export function createDetection({
           turn: settings.turn || 0,
         }
         const writes = persisting
-          ? writeFeatures(pid, found, { kps: kpsNew, descriptors, matchesGone, replaces })
+          ? writeFeatures(pid, found, {
+              kps: kpsNew,
+              descriptors,
+              matchesGone,
+              replaces,
+              onSaved: () => onSaved?.(found.uuid),
+            })
           : null
         writes?.files.catch(() => {}) // a failed save is in the Unsaved changes card
         holdKeypoints(found, kpsNew, writes?.keypoints ?? null)
@@ -306,6 +314,7 @@ export function createDetection({
           }
         }
         onDetected?.(id)
+        return { settled: writes?.settled ?? null }
       }
     } catch (err) {
       const found = images.value.find((i) => i.id === id)
@@ -322,6 +331,7 @@ export function createDetection({
     }
   }
 
+  let journalRun = null // the last run, whose journal is the one on disk
   // `resume`: the journal a dead tab's run left (core/runJournal.js, the Continue prompt on
   // open). The images it lists keep their features; only the rest are detected.
   async function detectAll(settings = {}, onDetected, onProgress, shouldCancel, { resume = null } = {}) {
@@ -354,8 +364,9 @@ export function createDetection({
       .filter((img) => !kept.has(img.uuid))
     const total = pending.length
     let writer = null
+    const journalProject = projects.currentProjectId
     if (isPersisting()) {
-      const pid = projects.currentProjectId
+      const pid = journalProject
       journal ??= startJournal({ stage: 'detect', key, settings: requested, total: total + kept.size, phase: 'images' })
       journal.done = [...kept]
       writer = journalWriter((j) => opfs.saveRunJournal(pid, j), {
@@ -443,27 +454,56 @@ export function createDetection({
     let cursor = 0
     let cancelled = false
     const stop = () => cancelled || (cancelled = !!shouldCancel?.())
+    // The journal lists a photo once its features are on disk. Listed before, a tab that dies
+    // would leave it with its old ones, or none, and Continue would pass it over.
+    const run = (journalRun = Symbol('detect'))
+    const unsaved = new Set()
+    const saves = []
+    let complete = null // once the run has ended: no photo was left out by a cancel
+    // Of the photos whose save has not succeeded, those that still have their features (not
+    // removed or cleared since).
+    const lost = () => images.value.filter((i) => unsaved.has(i.uuid) && i.kpStatus === 'done').length
+    const endJournal = () => opfs.deleteRunJournal(journalProject, 'detect').catch(() => {})
+    const onSaved = (uuid) => {
+      if (!writer) return
+      unsaved.delete(uuid)
+      journal.done.push(uuid)
+      // The last failed save of a finished run, done again: nothing is left to continue.
+      if (complete === null) writer.touch(journal)
+      else if (complete && !lost() && journalRun === run) endJournal()
+    }
     const drain = async () => {
       while (!stop()) {
         const img = pending[cursor++]
         if (!img) return
-        await detectOne(img.id, settings, onDetected, stop)
+        unsaved.add(img.uuid)
+        const detected = await detectOne(img.id, settings, onDetected, stop, onSaved)
+        if (detected) saves.push(detected.settled)
+        else unsaved.delete(img.uuid)
         if (stop()) return
         if (img.kpStatus !== 'done') failed++ // its own error line says why
-        if (writer && img.kpStatus === 'done') {
-          journal.done.push(img.uuid)
-          writer.touch(journal)
-        }
         done++
         onProgress?.(done, total, img.name)
       }
     }
     await Promise.all(Array.from({ length: concurrency }, drain))
-    // A finished run leaves no journal; a cancelled one keeps it, to continue later.
+    // A finished run leaves no journal; one that was cancelled, or could not save the features
+    // of a photo, keeps it, to continue later.
     if (writer) {
+      const whole = !stop()
+      await Promise.all(saves)
       await writer.settled()
-      if (stop()) await writer.flush(journal)
-      else await opfs.deleteRunJournal(projects.currentProjectId, 'detect').catch(() => {})
+      complete = whole
+      const left = lost()
+      if (!complete || left) await writer.flush(journal)
+      else await endJournal()
+      if (left)
+        log(
+          `The features of ${pluralize(left, 'image')} could not be saved: Retry under Unsaved changes, ` +
+            'or Continue at the next open detects them again',
+          'warn',
+          'Detection',
+        )
     }
     const seconds = (performance.now() - started) / 1000
     // The Quality Report's Runs show the last finished run's wall time.

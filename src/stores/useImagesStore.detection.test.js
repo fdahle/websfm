@@ -128,19 +128,23 @@ it('keeps a fresh detection resident and pinned until both keypoint sidecars are
   vi.spyOn(opfs, 'saveColors').mockResolvedValue()
   vi.spyOn(opfs, 'saveDescriptors').mockResolvedValue()
   vi.spyOn(opfs, 'writeProject').mockResolvedValue()
+  vi.spyOn(opfs, 'saveRunJournal').mockResolvedValue()
+  vi.spyOn(opfs, 'deleteRunJournal').mockResolvedValue()
   const store = setup(1)
   detectKeypoints.mockResolvedValue({
     keypoints: { data: new Float32Array(12), rgb: null },
     descriptors: new Float32Array(256),
     ms: 1,
   })
-  await store.detectAll({ maxDim: 1200 })
+  let run
+  await new Promise((detected) => (run = store.detectAll({ maxDim: 1200 }, null, detected)))
   const img = store.images[0]
   expect(img).toMatchObject({ kpStatus: 'done', kpCount: 2, kpRev: 1 })
   expect(img.keypoints).toBeUndefined()
   expect(store.residentKeypoints(img).length).toBe(2)
   expect(store.keypointCacheStats()).toMatchObject({ pinned: 1, pinnedBytes: 48 })
   release()
+  await run // the run ends once its features are saved
   await vi.waitFor(() => expect(store.keypointCacheStats().pinned).toBe(0))
   expect(store.residentKeypoints(img).length).toBe(2) // still resident, now evictable
 })
@@ -315,6 +319,53 @@ describe('a detection in a tab that dies', () => {
       if (refused) expect(await expectWhole(`${at}, after Retry`)).toEqual(NEW)
       if (!refused) break
     }
+  })
+
+  const AGAIN = { overwrite: true, maxDim: 1200, _journalMs: 0 }
+
+  it('leaves no journal when the photo that could not be saved is cleared', async () => {
+    const store = await matched()
+    root.disk.refuse = (name) => {
+      if (name === 'u1.u8' || name === 'u2.u8') throw new DOMException('The disk is full', 'QuotaExceededError')
+    }
+    await store.detectAll(AGAIN)
+    root.disk.refuse = null
+    await store.clearKeypoints(store.images[1].id)
+    await retryPersistence()
+    await vi.waitFor(async () => expect(await opfs.loadRunJournal(PROJECT, 'detect')).toBeNull())
+  })
+
+  it.each(['saveKeypoints', 'saveDescriptors'])('continues with a photo whose %s had not ended', async (write) => {
+    const store = await matched()
+    const save = opfs[write]
+    vi.spyOn(opfs, write).mockImplementation((p, uuid, ...rest) => (uuid === 'u1' ? never : save(p, uuid, ...rest)))
+    store.detectAll(AGAIN)
+    const listed = async () => (await opfs.loadRunJournal(PROJECT, 'detect'))?.done
+    await vi.waitFor(async () => expect(await listed()).toHaveLength(2))
+    await new Promise((r) => setTimeout(r, 20))
+    expect((await listed()).sort()).toEqual(['u0', 'u2'])
+    vi.mocked(opfs[write]).mockRestore()
+    browser(root.copy())
+    const next = await open()
+    await next.detectAll(AGAIN, null, null, null, { resume: await opfs.loadRunJournal(PROJECT, 'detect') })
+    expect(detectKeypoints).toHaveBeenCalledTimes(1)
+    await landed(next)
+    expect(await expectWhole('continued')).toEqual(NEW)
+    expect(await opfs.loadRunJournal(PROJECT, 'detect')).toBeNull()
+  })
+
+  it('keeps the journal of a run that could not save a photo, until a Retry has saved it', async () => {
+    const store = await matched()
+    root.disk.refuse = (name) => {
+      if (name === 'u1.u8') throw new DOMException('The disk is full', 'QuotaExceededError')
+    }
+    await store.detectAll(AGAIN)
+    expect((await opfs.loadRunJournal(PROJECT, 'detect')).done.sort()).toEqual(['u0', 'u2'])
+    root.disk.refuse = null
+    await retryPersistence()
+    await landed(store)
+    expect(await opfs.loadRunJournal(PROJECT, 'detect')).toBeNull()
+    expect(await expectWhole('after Retry')).toEqual(NEW)
   })
 
   it('a photo whose keypoints are cleared while they are saved has none', async () => {
