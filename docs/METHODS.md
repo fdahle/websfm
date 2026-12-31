@@ -2528,6 +2528,20 @@ nothing feeds back into the solve.
   any planar voxel, never one clearly not green, banded by height at 1 and 3 m. Not yet
   scored on labelled data; on a sparse cloud without colour, cars can come out as
   vegetation.
+- **Classification of large clouds** (`classifyTiled.js`): where the page has shared memory,
+  and the arrays of one worker (about 110 bytes a point) would pass a quarter of the memory
+  budget or 2 GiB, Classify Points runs over the worker pool. Every worker reads the cloud's arrays
+  in shared memory and writes only the class and the height above ground of its points
+  (5 bytes a point). One worker lays the cloth, which is one simulation over the whole
+  cloud, so no edge lies between two cloths; all workers then label shares of the points
+  against it. The points above ground are listed per tile of whole voxel columns on the
+  whole cloud's grid, so a voxel holds the same points in every tile that reads it. Each
+  tile reads a margin as wide as the class rules look. A planar segment can cross any
+  number of tiles, so the tiles first report the segment pieces at their edges, the pieces
+  are joined over the shared voxels, walls near a roof are found, and only then are the
+  points labelled. The result is that of one worker, point for point
+  (`classifyTiled.test.js`). The voxels are indexed by `cellIndex.js`, so their number has
+  no limit of a JavaScript `Set`.
 - **Sections** (`cloudSection.js`): points within ±t/2 of the vertical plane through A→B,
   as (station, height, signed offset).
 - **Contours** (`contours.js`): marching squares on cell centres; a saddle resolved by the

@@ -21,6 +21,7 @@ import { icpAlign, alignmentReport } from '../../core/products/icp.js'
 import { cloudToCloudDistance, cloudToMeshDistance } from '../../core/products/cloudDistance.js'
 import { estimateSpacing, cloudBounds } from '../../core/products/cloudEdit.js'
 import { classifyCloudGround } from '../../core/products/groundFilter.js'
+import { CLASSIFY_STEPS } from '../../core/products/classifyTiled.js'
 import { frameFromSpec } from '../../core/products/frameSpec.js'
 import { pointView } from '../../core/products/pointView.ts'
 import { msg } from '../../core/i18n/msg.js'
@@ -104,7 +105,8 @@ export function makeCloudOps() {
     // 6 building, 3/4/5 vegetation, 1 other above ground, 7 low, 0 outside the extent),
     // replacing any earlier one. One worker: the cloth is one simulation over the whole
     // cloud, and the class rules after it add 4.7 s per 16 M points (UseGeo, 2026-10-30).
-    // A streamed cloud runs tile by tile on every worker (cloudLod.js).
+    // A larger cloud runs on the pool, with the same result (classifyStep below); a
+    // streamed one tile by tile on every worker (cloudLod.js).
     // `frame` is the product frame spec the store resolved (null: the cloud's own
     // z is up, an imported survey cloud); `cameras` lets a local spec derive up.
     'classify-ground': ([c], s, log, progress) => {
@@ -315,6 +317,17 @@ export function makeCloudOps() {
     return { result: { cloud: out, error, home, extra }, transfer: [...new Set(transfer)] }
   }
 
+  // One step of Classify Points over the pool (core/products/classifyTiled.js): the
+  // cloud's arrays are shared, so a step writes into them and returns small results.
+  function classifyStep([{ step, input }], { emit }) {
+    const result = CLASSIFY_STEPS[step](input, {
+      onLog: (m, l = 'info') => emit('log', [m, l, 'Products']),
+      onProgress: (f) => emit('progress', [f, 1, null, f]),
+    })
+    // A tile's shapes (5 bytes a voxel) go to the page and back for its later passes.
+    return { result, transfer: Object.values(result?.shapes ?? {}) }
+  }
+
   // Mesh area & volume (Tools ▸ Mesh ▾): read-only, but the weld and the topology take
   // seconds on a mesh of millions of triangles, so off the main thread. `mesh` is a copy
   // of { pos, idx, count, nVerts } (structured clone; nothing transferred, the store keeps its own).
@@ -322,5 +335,5 @@ export function makeCloudOps() {
     return { result: meshMeasure(mesh), transfer: [] }
   }
 
-  return { editCloud, measureMesh }
+  return { editCloud, classifyStep, measureMesh }
 }

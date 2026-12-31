@@ -961,6 +961,9 @@ export const importCopc = streamingOp('importCopc')
 // `home[]` (keyed by cloud id) so the store can re-attach them. Resolves to
 // { cloud:{ count, pos, col?, nrm? }, home }.
 export const editCloud = streamingOp('editCloud')
+// One step of Classify Points over the pool (core/products/classifyTiled.js):
+// { step, input } with the cloud's arrays in shared memory, read and written in place.
+export const classifyStep = streamingOp('classifyStep')
 // Mesh area & volume (core/products/meshEdit.js meshMeasure) on a worker: { pos, idx } is
 // cloned, not transferred, with the counts in use (the buffers may hold more).
 // → { area, volume, triangles, components, … }.

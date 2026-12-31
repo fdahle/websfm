@@ -16,6 +16,11 @@
 // reused: their heavy data is an array of point objects with Map-backed tracks, whose
 // contents an identity check cannot vouch for (and they are small next to dense).
 //
+// Two clouds can hold the same arrays: Classify Points of a large cloud adds classes to
+// the points it was given, without a copy of them (classifyRun.js). So several clouds are
+// remembered per array of positions, and one that is not among them yet is still offered
+// the files of the arrays it shares (`shared`): it writes only what it has of its own.
+//
 // Entries also carry the project id. The cache only ever says "these files were
 // committed"; the saver re-checks each one exists at the recorded size inside the
 // save lock before relying on it, and falls back to a full write when not.
@@ -42,21 +47,51 @@ function sameIdentity(a, b) {
   return a.length === b.length && a.every((v, i) => v === b[i])
 }
 
+// The arrays of a dense cloud that have a file each.
+const SHARED_KEYS = ['pos', 'col', 'nrm']
+
+/**
+ * The buffers of clouds that name the same files (`raw`: a loaded document's clouds, with
+ * `buffers` and `savedFiles`) made one: each is read from storage per cloud, and the later
+ * copies go. In place.
+ */
+export function shareLoadedBuffers(raw) {
+  const byName = new Map()
+  for (const c of raw)
+    for (const [key, file] of Object.entries(c.savedFiles ?? {})) {
+      if (!c.buffers?.[key] || !file?.name) continue
+      if (byName.has(file.name)) c.buffers[key] = byName.get(file.name)
+      else byName.set(file.name, c.buffers[key])
+    }
+}
+
 export function createSavedCloudFiles() {
-  let byPos = new WeakMap()
+  let byPos = new WeakMap() // pos → [{ projectId, identity, cloud: { count, pos, col, nrm }, files }]
+  const entriesOf = (c, projectId) => (byPos.get(c.pos) ?? []).filter((e) => e.projectId === projectId)
   return {
     // The files to reuse for `c` in project `projectId`, or null to write it in full.
     lookup(c, projectId) {
       const id = heavyIdentity(c)
       if (!id) return null
-      const e = byPos.get(c.pos)
-      return e && e.projectId === projectId && sameIdentity(e.identity, id) ? e.files : null
+      return entriesOf(c, projectId).find((e) => sameIdentity(e.identity, id))?.files ?? null
+    },
+    // For a dense cloud `lookup` does not know: the files of the arrays it has in common
+    // with one it does ({ pos, col?, nrm? }), or null.
+    shared(c, projectId) {
+      if (c?.kind !== 'dense' || !c.pos) return null
+      const e = entriesOf(c, projectId).find((e) => e.cloud.count === c.count)
+      if (!e) return null
+      return Object.fromEntries(
+        SHARED_KEYS.filter((k) => c[k] && c[k] === e.cloud[k] && e.files[k]).map((k) => [k, e.files[k]]),
+      )
     },
     // After a committed save (or a load): `files` is that cloud's { key: { name, bytes } }.
     remember(c, projectId, files) {
       const id = heavyIdentity(c)
       if (!id || !files?.pos) return
-      byPos.set(c.pos, { projectId, identity: id, files: { ...files } })
+      const others = entriesOf(c, projectId).filter((e) => !sameIdentity(e.identity, id))
+      const { count, pos, col, nrm } = c
+      byPos.set(c.pos, [...others, { projectId, identity: id, cloud: { count, pos, col, nrm }, files: { ...files } }])
     },
     clear() {
       byPos = new WeakMap()

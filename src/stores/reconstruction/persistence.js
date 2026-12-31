@@ -24,7 +24,7 @@ import { formatBytes } from '../../core/dense/memBudget.js'
 import { depthMapBytes } from '../../core/dense/depthMapCodec.js'
 import { serializeCloud, deserializeCloud } from './cloudSerde.js'
 import { SparsePoints } from '../../core/sfm/sparsePoints.js'
-import { createSavedCloudFiles } from './savedCloudFiles.js'
+import { createSavedCloudFiles, shareLoadedBuffers } from './savedCloudFiles.js'
 import { currentEvidenceKey } from '../../core/sfm/georefEvidence.js'
 import { showToast } from '../../composables/useToasts.js'
 import { pluralize } from '../../core/textFormat.js'
@@ -90,10 +90,11 @@ export function createPersistence({
     releasedProjectId = null
   }
 
-  // `reuse[i]` (optional) — files to point cloud i at instead of re-serialising it.
-  function serialize(reuse = null) {
+  // `reuse[i]` (optional) — files to point cloud i at instead of re-serialising it;
+  // `shared[i]` — files of the arrays it has in common with another cloud.
+  function serialize(reuse = null, shared = null) {
     return {
-      clouds: clouds.value.map((c, i) => serializeCloud(c, { reuse: reuse?.[i] ?? null })),
+      clouds: clouds.value.map((c, i) => serializeCloud(c, { reuse: reuse?.[i] ?? null, shared: shared?.[i] ?? null })),
       // Which sparse cloud downstream stages consume (MC). Absent in legacy docs ⇒
       // restore falls back to the first sparse cloud.
       mainSparseId: mainSparseId.value,
@@ -137,12 +138,18 @@ export function createPersistence({
       for (const full of [false, true]) {
         const list = clouds.value
         const reuse = full ? null : list.map((c) => savedCloudFiles.lookup(c, projectId))
-        const res = await opfs.saveReconstruction(projectId, serialize(reuse))
+        const shared = full ? null : list.map((c, i) => (reuse[i] ? null : savedCloudFiles.shared(c, projectId)))
+        const res = await opfs.saveReconstruction(projectId, serialize(reuse, shared))
         if (res?.ok === false) {
           savedCloudFiles.clear()
           continue
         }
-        if (res?.files) for (const c of list) savedCloudFiles.remember(c, projectId, res.files[c.id])
+        if (res?.files) {
+          // The files of the document as it is now: what an earlier save wrote and this one
+          // does not name is collected, and a cloud that is gone must not be held here.
+          savedCloudFiles.clear()
+          for (const c of list) savedCloudFiles.remember(c, projectId, res.files[c.id])
+        }
         const reused = reuse?.filter(Boolean).length ?? 0
         if (reused) {
           log(
@@ -319,6 +326,7 @@ export function createPersistence({
     lap('read')
 
     const raw = Array.isArray(data.clouds) ? data.clouds : []
+    shareLoadedBuffers(raw)
 
     // One cloud per task, so the overlay can say which one is decoding. Each cloud's
     // own decode time goes into the timing line, so a slow open names its cloud.

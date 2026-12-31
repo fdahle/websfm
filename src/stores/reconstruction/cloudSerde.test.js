@@ -361,6 +361,16 @@ describe('dense cloud round trip', () => {
     expect('lod' in roundTrip(dense({ lod: unstamped }))).toBe(false)
   })
 
+  it('reads each attribute from its place in a large file, which comes as a view of shared memory', () => {
+    const attributes = { classification: Uint8Array.from([2, 6]), heightAboveGround: Float32Array.from([0.5, 7]) }
+    const saved = serializeCloud(dense({ attributes }))
+    const shared = new Uint8Array(new SharedArrayBuffer(65536), 0, saved.buffers.attributes.byteLength)
+    shared.set(new Uint8Array(saved.buffers.attributes))
+    const out = deserializeCloud({ ...saved, buffers: { ...saved.buffers, attributes: shared } }, makeCloudId)
+    expect({ ...out.attributes }).toEqual(attributes)
+    expect(out.attributes.classification.buffer).toBe(shared.buffer)
+  })
+
   it('ignores buffer tail beyond count', () => {
     const c = dense({ count: 1, pos: Float32Array.from([1, 2, 3, 9, 9, 9]), col: Uint8Array.from([1, 2, 3, 9, 9, 9]) })
     const out = roundTrip(c)
@@ -500,6 +510,14 @@ describe('metadata-only serialisation (buffer reuse)', () => {
     expect(strip(lite)).toEqual(strip(full))
     expect(lite.buffers).toBeNull()
     expect(lite.reuse).toBe(files)
+  })
+
+  it('leaves out only the arrays that are in the files of another cloud, and names those files', () => {
+    const full = serializeCloud(clouds.dense)
+    const out = serializeCloud(clouds.dense, { shared: files })
+    expect(strip(out)).toEqual(strip(full))
+    expect(out.reuse).toBe(files)
+    expect(out.buffers).toEqual({ ...full.buffers, pos: null })
   })
 
   it('never reuses a sparse cloud: it always serialises in full', () => {

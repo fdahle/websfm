@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest'
-import { createSavedCloudFiles, heavyIdentity } from './savedCloudFiles.js'
+import { createSavedCloudFiles, heavyIdentity, shareLoadedBuffers } from './savedCloudFiles.js'
 
 const dense = (extra = {}) => ({
   id: 'd1',
@@ -49,6 +49,35 @@ describe('savedCloudFiles', () => {
     cache.remember(c, 'p1', files)
     c.attributes.b = new Float32Array(2)
     expect(cache.lookup(c, 'p1')).toBeNull()
+  })
+
+  it('keeps clouds that hold the same points apart, and offers a new one the files they share', () => {
+    const cache = createSavedCloudFiles()
+    const source = dense()
+    cache.remember(source, 'p1', files)
+    const classified = { ...source, id: 'd2', attributes: { classification: new Uint8Array(2) } }
+    expect(cache.lookup(classified, 'p1')).toBeNull()
+    expect(cache.shared(classified, 'p1')).toEqual(files)
+    // Only what is the same array, of the same length, of the same project.
+    expect(cache.shared({ ...classified, col: new Uint8Array(6) }, 'p1')).toEqual({ pos: files.pos })
+    expect(cache.shared({ ...classified, count: 1 }, 'p1')).toBeNull()
+    expect(cache.shared(classified, 'p2')).toBeNull()
+    expect(cache.shared(dense(), 'p1')).toBeNull()
+    const own = { ...files, attributes: { name: 'b.attributes.bin', bytes: 2 } }
+    cache.remember(classified, 'p1', own)
+    // Each save finds both: neither is written again.
+    expect(cache.lookup(source, 'p1')).toEqual(files)
+    expect(cache.lookup(classified, 'p1')).toEqual(own)
+  })
+
+  it('holds the buffers of files that two loaded clouds name once', () => {
+    const buffers = () => ({ pos: new ArrayBuffer(48), col: new ArrayBuffer(6), nrm: null, attributes: null })
+    const a = { buffers: buffers(), savedFiles: files }
+    const b = { buffers: buffers(), savedFiles: { ...files, col: { name: 'c.col.bin', bytes: 6 } } }
+    const own = b.buffers.col
+    shareLoadedBuffers([a, b, { buffers: null }])
+    expect(b.buffers.pos).toBe(a.buffers.pos)
+    expect(b.buffers.col).toBe(own)
   })
 
   it('never caches sparse clouds or an incomplete file list', () => {

@@ -9,10 +9,21 @@
 // Keys are the non-negative, float64-exact packed cell numbers of mesh.js `cellKey`
 // (`(dix·ny + diy)·nz + diz`, < 2^53); -1 marks an empty slot. Values are int32. The
 // keys are filled through fillArray: Chrome leaves a 2^28-slot Float64Array unfilled,
-// and with no empty slot the probe loop never ends.
-import { fillArray } from '../bigArray.js'
+// and with no empty slot the probe loop never ends. A large table lives in a WebAssembly
+// memory of its own (bigArray.js localArrays): from 2^28 slots the keys pass the 2 GiB
+// of one ArrayBuffer.
+import { fillArray, localArrays } from '../bigArray.js'
 
 const EMPTY = -1
+
+// The keys and values of `cap` slots, all empty.
+function slots(cap) {
+  const [keys, vals] = localArrays([
+    [Float64Array, cap],
+    [Int32Array, cap],
+  ])
+  return [fillArray(keys, EMPTY), vals]
+}
 
 // A 32-bit hash of a non-negative integer key below 2^53 in which every bit of the key
 // moves the low bits, the ones a power-of-two table keeps (murmur3's finaliser). A plain
@@ -32,8 +43,7 @@ export function mixKey(key) {
 export function createCellIndex(capacityHint = 1024) {
   let cap = 1024
   while (cap < 2 * capacityHint) cap *= 2
-  let keys = fillArray(new Float64Array(cap), EMPTY)
-  let vals = new Int32Array(cap)
+  let [keys, vals] = slots(cap)
   let size = 0
 
   function slotOf(key) {
@@ -49,8 +59,7 @@ export function createCellIndex(capacityHint = 1024) {
     const oldKeys = keys,
       oldVals = vals
     cap *= 2
-    keys = fillArray(new Float64Array(cap), EMPTY)
-    vals = new Int32Array(cap)
+    ;[keys, vals] = slots(cap)
     for (let i = 0; i < oldKeys.length; i++) {
       if (oldKeys[i] === EMPTY) continue
       const s = slotOf(oldKeys[i])

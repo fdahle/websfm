@@ -36,7 +36,8 @@ import { isSharedArray, viewAs } from '../../core/bigArray.js'
 // 20 M points that was 494 MB read and two transient copies per open.
 // `{ buffers: false }` returns the same metadata with `buffers: null` and allocates
 // nothing — the save path for a cloud whose sidecars are reused (savedCloudFiles.js).
-export function serializeDenseCloud(c, { buffers = true } = {}) {
+// `shared`: the arrays that are in another cloud's sidecars already, left out the same way.
+export function serializeDenseCloud(c, { buffers = true, shared = null } = {}) {
   const N = c.count || 0
   // A streamed cloud (core/lod/streamed.js): its points live only in its octree.
   if (!c.pos && c.lod) {
@@ -87,9 +88,9 @@ export function serializeDenseCloud(c, { buffers = true } = {}) {
   return {
     ...meta,
     buffers: {
-      pos: savedBuffer(c.pos, N * 3),
-      col: c.col ? savedBuffer(c.col, N * 3) : null,
-      nrm: c.nrm ? savedBuffer(c.nrm, N * 3) : null,
+      pos: shared?.pos ? null : savedBuffer(c.pos, N * 3),
+      col: c.col && !shared?.col ? savedBuffer(c.col, N * 3) : null,
+      nrm: c.nrm && !shared?.nrm ? savedBuffer(c.nrm, N * 3) : null,
       vcount: null,
       vcam: null,
       vkp: null,
@@ -343,8 +344,10 @@ function deserializeCloudData(c, makeCloudId) {
 // data is unchanged since a save that wrote those files: the metadata is rebuilt (it
 // carries the editable name/visibility/style) but no buffer is allocated or copied,
 // and the saver points this generation at the existing files. Only dense and mesh
-// clouds qualify; a sparse cloud always serialises in full.
-export function serializeCloud(c, { reuse = null } = {}) {
+// clouds qualify; a sparse cloud always serialises in full. `shared` (the same shape):
+// some of a dense cloud's arrays are in files of another cloud, and only the rest is
+// serialised.
+export function serializeCloud(c, { reuse = null, shared = null } = {}) {
   const count = c.kind === 'mesh' ? c.nVerts : (c.count ?? c.points?.length ?? 0)
   const style = c.style ? JSON.parse(JSON.stringify(c.style)) : null
   if (reuse && (c.kind === 'dense' || c.kind === 'mesh')) {
@@ -361,7 +364,7 @@ export function serializeCloud(c, { reuse = null } = {}) {
       reuse,
     }
   }
-  const data = serializeCloudData(c)
+  const data = serializeCloudData(c, { shared })
   const { fields, buffer } = packAttributes(c.attributes, count)
   return {
     ...data,
@@ -371,12 +374,18 @@ export function serializeCloud(c, { reuse = null } = {}) {
     attributeFields: fields,
     ...lodMeta(c),
     buffers: { ...data.buffers, attributes: buffer },
+    ...(shared ? { reuse: shared } : {}),
   }
 }
 
 // A dense cloud's level-of-detail octree (reconstruction/cloudLod.js): metadata only,
 // its files live in lod/. Restored only when it still describes the cloud's points.
 const lodMeta = (c) => (c.kind === 'dense' && c.lod ? { lod: JSON.parse(JSON.stringify(c.lod)) } : {})
+
+// The memory of a saved buffer, which starts at its first byte: opfs readBin gives a
+// large file as a Uint8Array over shared memory, and `new T(view, offset, n)` would copy
+// all of a view from its start, whatever the offset and the length.
+const memoryOf = (b) => (ArrayBuffer.isView(b) ? (b.byteOffset ? b.slice().buffer : b.buffer) : b)
 
 // Attributes (intensity, classification, …) are optional extras: a damaged
 // attribute sidecar drops that cloud's attributes, never the cloud — and never,
@@ -387,7 +396,7 @@ export function deserializeCloud(c, makeCloudId) {
   let attributes = {},
     attributeError = null
   try {
-    attributes = unpackAttributes(c.attributeFields, c.buffers?.attributes, c.pointCount ?? 0)
+    attributes = unpackAttributes(c.attributeFields, memoryOf(c.buffers?.attributes), c.pointCount ?? 0)
   } catch (err) {
     attributeError = err?.message ?? String(err)
   }

@@ -45,26 +45,27 @@ export function transformedBounds(bounds, tf) {
  * tile's count fits: counted from the octree's `nodes` (a decoded hierarchy: every
  * node's points spread over its cube's footprint), so a corridor or a cloud with far
  * outliers gets small tiles where its points are and large ones where it has none.
- * Without `nodes` the points are taken as spread evenly over the extent. `align` (> 0)
+ * Without `nodes` the points are taken as spread evenly over the extent, or over `feet`
+ * ([minX, minY, width, height, count] each), for a cloud counted another way. `align` (> 0)
  * puts every inner edge on a multiple of it (a voxel filter's cell, so no voxel spans
  * two tiles). A tile is never split below max(halo, align, extent / 4096).
  * → [{ core: { min: [x, y], max: [x, y] } (open outer edges: ±Infinity), box, estimate }]
  */
-export function planTiles(lod, { tilePoints = 6_000_000, halo = 0, align = 0, nodes = null } = {}) {
+export function planTiles(lod, { tilePoints = 6_000_000, halo = 0, align = 0, nodes = null, feet = [] } = {}) {
   const [x0, y0] = lod.bounds.min,
     [x1, y1] = lod.bounds.max
   const w = Math.max(x1 - x0, 1e-9),
     h = Math.max(y1 - y0, 1e-9)
   const minSide = Math.max(halo, align, Math.max(w, h) / 4096)
-  // Footprints: [minX, minY, size, count] per non-empty node (or the extent itself).
-  const feet = []
+  // Footprints: one per non-empty node (or the caller's, or the extent itself).
   if (nodes) {
+    feet = []
     for (const n of nodes.values()) {
       if (!n.count) continue
       const c = nodeCube(lod.root, n.key)
       feet.push([c.min[0], c.min[1], c.size, c.size, n.count])
     }
-  } else feet.push([x0, y0, w, h, lod.points])
+  } else if (!feet.length) feet = [[x0, y0, w, h, lod.points]]
   // Points of the footprints `idx` inside [ax, bx] × [ay, by], in proportion to overlap.
   const count = (idx, ax, ay, bx, by) => {
     let sum = 0

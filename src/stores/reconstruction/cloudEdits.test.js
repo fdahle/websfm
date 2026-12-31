@@ -2,9 +2,11 @@
 // Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
 
 import { describe, it, expect, vi } from 'vitest'
-import { ref } from 'vue'
+import { markRaw, ref } from 'vue'
 
 const editCalls = []
+// Classify Points over the pool: each step runs in place; `fail` says what one throws.
+const classify = { steps: [], fail: null }
 // The survey constraints each bundle adjustment got, and a solve that changes nothing.
 const adjustCalls = []
 let adjustFailure = null
@@ -36,6 +38,12 @@ vi.mock('../../workers/computeClient.js', () => ({
   refineSparse: async (packed, _settings, constraints) => solve({ result: packed }, constraints),
   optimizeSparse: async (packed, _settings, constraints) => solve({ result: packed }, constraints),
   anchorSparse: async (packed, constraints) => solve({ result: packed }, constraints),
+  classifyStep: async ({ step, input }, on) => {
+    classify.steps.push({ step, worker: on.worker, input })
+    const err = classify.fail?.(step)
+    if (err) throw err
+    return CLASSIFY_STEPS[step](input, on)
+  },
   POOL_SIZE: 3,
   releaseIdleWorkers: () => true,
   throwIfCancelled: () => {},
@@ -44,6 +52,7 @@ vi.mock('../../workers/computeClient.js', () => ({
 const { createCloudEdits } = await import('./cloudEdits.js')
 const { render } = await import('../../core/i18n/index.js')
 const { SparsePoints } = await import('../../core/sfm/sparsePoints.js')
+const { CLASSIFY_STEPS } = await import('../../core/products/classifyTiled.js')
 
 describe('replaceDerivedCloud', () => {
   it('keeps the identity but not the octree of the old points', () => {
@@ -69,6 +78,92 @@ describe('replaceDerivedCloud', () => {
     expect(next.createdAt).not.toBe(1)
     expect(next.col).toBe(null) // a colourless result (markRaw(null) would throw)
     expect(clouds.value[0]).toStrictEqual(next)
+  })
+})
+
+describe('Classify Points of a cloud too large for one worker', () => {
+  // 40 × 40 m of ground with a roof 6 m up, already classified once.
+  function setup() {
+    const xyz = []
+    for (let x = 0; x <= 40; x += 0.5)
+      for (let y = 0; y <= 40; y += 0.5) xyz.push(x, y, x > 14 && x < 26 && y > 14 && y < 26 ? 6 : 0)
+    const count = xyz.length / 3
+    const source = markRaw({
+      id: 'd',
+      name: 'Dense',
+      kind: 'dense',
+      count,
+      visible: true,
+      pos: Float32Array.from(xyz),
+      nrm: new Float32Array(3 * count),
+      attributes: { classification: new Uint8Array(count).fill(5), intensity: new Uint16Array(count) },
+    })
+    const clouds = ref([source])
+    const reconStatus = ref('idle')
+    const log = vi.fn()
+    const { editClouds } = createCloudEdits({
+      clouds,
+      selectedCloudId: ref(null),
+      reconStatus,
+      log,
+      makeCloudId: () => 'new',
+      save: async () => {},
+    })
+    // A budget so small that one worker's share of it does not hold these points.
+    const settings = { aboveGround: { buildings: true }, extent: 'all', memBudgetBytes: 1_000_000 }
+    const run = (more) =>
+      editClouds({
+        mode: 'classify-ground',
+        sourceIds: ['d'],
+        settings: { ...settings, ...more },
+        style: { field: 'attribute:classification' },
+      })
+    classify.steps = []
+    classify.fail = null
+    editCalls.length = 0
+    return { source, clouds, reconStatus, log, run }
+  }
+
+  it("adds the classes to the source's own points, and leaves the source's classes", async () => {
+    const { source, clouds, reconStatus, run } = setup()
+    const cloud = await run()
+    expect(editCalls).toEqual([])
+    expect(new Set(classify.steps.map((s) => s.worker)).size).toBe(3)
+    // Every worker reads and writes the same memory: nothing is copied to it.
+    for (const { input } of classify.steps) expect(input.cloud.pos.buffer).toBeInstanceOf(SharedArrayBuffer)
+    expect(clouds.value).toHaveLength(2)
+    expect(cloud).toMatchObject({ id: 'new', derived: true, classifiedBy: { ground: true, buildings: true } })
+    expect(cloud.style).toEqual({ field: 'attribute:classification' })
+    expect(cloud.pos).toBe(source.pos)
+    expect(cloud.nrm).toBe(source.nrm)
+    expect(cloud.attributes.intensity).toBe(source.attributes.intensity)
+    const classes = cloud.attributes.classification
+    expect([classes.filter((c) => c === 6).length, classes.filter((c) => c === 2).length]).toEqual([23 * 23, 6032])
+    expect(cloud.attributes.heightAboveGround).toHaveLength(source.count)
+    expect(source.attributes.classification.every((c) => c === 5)).toBe(true)
+    expect(source.visible).toBe(false)
+    expect(reconStatus.value).toBe('done')
+  })
+
+  it.each([
+    ['a failure', new Error('Array buffer allocation failed'), 'error', 'error'],
+    ['a Cancel', Object.assign(new Error('cancelled'), { name: 'AbortError' }), 'idle', 'info'],
+  ])('keeps the cloud and its classes as they were after %s', async (_, err, status, level) => {
+    const { source, clouds, reconStatus, log, run } = setup()
+    classify.fail = (step) => (step === 'classes' ? err : null)
+    expect(await run()).toBeNull()
+    expect(clouds.value).toHaveLength(1)
+    expect(source.attributes.classification.every((c) => c === 5)).toBe(true)
+    expect(source.visible).toBe(true)
+    expect(reconStatus.value).toBe(status)
+    expect(log.mock.calls.at(-1)[1]).toBe(level)
+  })
+
+  it('stays with one worker for a cloud that fits it', async () => {
+    const { run } = setup()
+    await run({ memBudgetBytes: 2 ** 33 })
+    expect(classify.steps).toEqual([])
+    expect(editCalls).toHaveLength(1)
   })
 })
 

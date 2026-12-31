@@ -10,6 +10,7 @@ import { markRaw, ref, toRaw, watch } from 'vue'
 import { DECIMATE_MESH_DEFAULTS } from '../../core/defaults.user.js'
 import { createEditHistory } from '../../core/editHistory.js'
 import { rawTexture } from './meshTexture.js'
+import { classifyOnPool } from './classifyRun.js'
 import { facePages, regroupByPage } from '../../core/products/texture/carry.js'
 import { hasDistortion } from '../../core/sfm/distortion.js'
 import { makeFrameModelResolver, calibrationSnapshot } from '../../core/sfm/displayFrame.js'
@@ -47,6 +48,8 @@ const {
 } = CLOUD_EDIT_TUNING
 // Edits a streamed cloud takes as it is (core/lod/transform.js); the rest need a crop.
 const STREAMED_EDIT_MODES = new Set(['crop', 'mask', 'classify', 'filter', 'classify-ground', 'transform'])
+// Edits that run over the worker pool on a large source; the rest take one worker.
+const SPLIT_EDIT_MODES = new Set(['filter', 'normals', 'classify-ground', 'mesh-decimate'])
 
 // Tools-tab edits (`editClouds` modes, dispatched by workers/ops/cloud.js):
 // Mesh ▾ tools read a mesh (mesh-sample turns it into a dense cloud) …
@@ -962,6 +965,24 @@ export function createCloudEdits({
     return cloud
   }
 
+  // Classify Points of a large resident cloud, over the pool (classifyRun.js). → the new
+  // cloud, or undefined where one worker does it. The source and its classes stay as they
+  // are until the whole result is there.
+  async function splitClassify(source, settings, name, style, onProgress) {
+    const flat = await classifyOnPool(source, settings, { log, onProgress })
+    if (!flat) return undefined
+    const cloud = addDerivedCloud(flat, {
+      name: name || resultName('classify-ground', source, settings),
+      imported: !!source.imported,
+      from: [source],
+    })
+    if (style) cloud.style = style
+    cloud.classifiedBy = classifiedBy(settings)
+    source.visible = false
+    log(`Cloud edit: added "${cloud.name}" — ${cloud.count.toLocaleString('en')} points`, 'success', 'Products')
+    return cloud
+  }
+
   // Decimate of a large untextured mesh over the pool (core/products/meshBlocks.js): the
   // blocks decimated apart with their shared vertices locked, to BLOCK_HEADROOM above
   // the target, then one pass over the joined mesh to the target, across the seams.
@@ -1353,13 +1374,15 @@ export function createCloudEdits({
       log(`Cloud edit: no usable ${meshSource ? 'mesh' : 'dense cloud'} for this tool`, 'warn', 'Products')
       return null
     }
-    if (sources.length === 1 && (mode === 'filter' || mode === 'normals' || mode === 'mesh-decimate')) {
+    if (sources.length === 1 && SPLIT_EDIT_MODES.has(mode)) {
       reconStatus.value = 'running'
       try {
         const cloud =
           mode === 'mesh-decimate'
             ? await splitDecimate(sources[0], settings, name, onProgress)
-            : await splitEdit(sources[0], mode, settings, name, onProgress)
+            : mode === 'classify-ground'
+              ? await splitClassify(sources[0], settings, name, style, onProgress)
+              : await splitEdit(sources[0], mode, settings, name, onProgress)
         if (cloud !== undefined) {
           reconStatus.value = 'done'
           if (cloud) await save()

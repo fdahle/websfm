@@ -1,7 +1,7 @@
 // Part of WebSfM, https://github.com/fdahle/websfm
 // Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { classifyCloudGround } from './groundFilter.js'
 import { excessGreen } from './pointClasses.js'
 import { mulberry32 } from '../sfm/syntheticScene.testutil.js'
@@ -134,6 +134,31 @@ describe('classifyAboveGround (Classify Points ▸ vegetation and buildings)', (
       expect(share('car', 3, 4, 5)).toBeLessThan(0.3)
     })
   }
+
+  // A JS Map or Set holds 2^24 entries, which the voxels of a large cloud pass. Here
+  // both stop at a few, so the test needs no such cloud.
+  it('indexes more voxels than a JS Map or Set holds', () => {
+    const limit = 1000
+    const capped = (Base, add) =>
+      class extends Base {
+        [add](key, ...rest) {
+          if (this.size >= limit && !this.has(key)) throw new RangeError(`${Base.name} maximum size exceeded`)
+          return super[add](key, ...rest)
+        }
+      }
+    const { cloud } = scene()
+    const options = { extent: 'all', aboveGround: { vegetation: true, buildings: true } }
+    const free = classifyCloudGround(cloud, null, options)
+    vi.stubGlobal('Map', capped(Map, 'set'))
+    vi.stubGlobal('Set', capped(Set, 'add'))
+    try {
+      const r = classifyCloudGround(cloud, null, options)
+      expect(r.aboveGround.voxels).toBeGreaterThan(10 * limit)
+      expect(r.classes).toEqual(free.classes)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 
   it('leaves the ground filter result alone when both steps are off', () => {
     const { cloud } = scene()

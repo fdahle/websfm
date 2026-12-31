@@ -45,9 +45,17 @@
 // Dense-scale invariant: typed arrays only, no per-point objects; the input is
 // never mutated. Cost is O(points) for the cell heights and the classification,
 // plus O(particles · iterations) for the cloth (16 springs per particle).
+//
+// The cloth is one simulation over the whole cloud, whatever its size: it needs the
+// points only for the lowest one in each cell (layCloth), and once it lies, each point's
+// class is a matter of that point and the cloth alone (labelAgainstCloth). So a cloud
+// too large to stage is read in chunks, its points are labelled in shares by several
+// workers, and nothing depends on where a share ends (classifyTiled.js).
 
 import { coreExtent } from './dem.js'
-import { classifyAboveGround } from './pointClasses.js'
+import { eachChunk } from './frameChunks.js'
+import { fromSfmPacked } from './projection.js'
+import { classifyAboveGround, aboveGroundLine } from './pointClasses.js'
 import { CLASSIFY_DEFAULTS } from '../defaults.user.js'
 import { CLASSIFY_TUNING } from '../tuning.js'
 import { fillArray } from '../bigArray.js'
@@ -76,21 +84,52 @@ export const GROUND_FILTER_LIMITS = {
   maxParticles: 4_000_000,
 }
 
+// Whether a point takes part: finite, and inside `bounds` where there are any.
+const takesPart = (x, y, z, bounds) =>
+  Number.isFinite(x) &&
+  Number.isFinite(y) &&
+  Number.isFinite(z) &&
+  !(bounds && (x < bounds.minX || x > bounds.maxX || y < bounds.minY || y > bounds.maxY))
+
+// The extent of the points that take part, and their number.
+function usedExtent(pos, count, bounds) {
+  let minX = Infinity,
+    maxX = -Infinity,
+    minY = Infinity,
+    maxY = -Infinity,
+    n = 0
+  eachChunk(pos, count, (c, m) => {
+    for (let i = 0; i < m; i++) {
+      const x = c[i * 3],
+        y = c[i * 3 + 1]
+      if (!takesPart(x, y, c[i * 3 + 2], bounds)) continue
+      n++
+      if (x < minX) minX = x
+      if (x > maxX) maxX = x
+      if (y < minY) minY = y
+      if (y > maxY) maxY = y
+    }
+  })
+  return { minX, maxX, minY, maxY, n }
+}
+
 // Heights of the lowest point per cell, NaN where none fell. Returns Float64Array.
-function lowestPerCell(pos, count, grid, inside) {
+function lowestPerCell(pos, count, grid, bounds) {
   const { width, height, x0, y0, res } = grid
   const H = fillArray(new Float64Array(width * height), NaN)
-  for (let i = 0; i < count; i++) {
-    if (inside && !inside[i]) continue
-    const x = pos[i * 3],
-      y = pos[i * 3 + 1],
-      z = pos[i * 3 + 2]
-    const c = Math.floor((x - x0) / res + 0.5),
-      r = Math.floor((y0 - y) / res + 0.5)
-    if (c < 0 || c >= width || r < 0 || r >= height) continue
-    const k = r * width + c
-    if (!(H[k] <= z)) H[k] = z
-  }
+  eachChunk(pos, count, (chunk, m) => {
+    for (let i = 0; i < m; i++) {
+      const x = chunk[i * 3],
+        y = chunk[i * 3 + 1],
+        z = chunk[i * 3 + 2]
+      if (!takesPart(x, y, z, bounds)) continue
+      const c = Math.floor((x - x0) / res + 0.5),
+        r = Math.floor((y0 - y) / res + 0.5)
+      if (c < 0 || c >= width || r < 0 || r >= height) continue
+      const k = r * width + c
+      if (!(H[k] <= z)) H[k] = z
+    }
+  })
   return H
 }
 
@@ -306,30 +345,12 @@ function snapSlopes(z, pinned, H, measured, width, height, threshold) {
   return snapped
 }
 
-// Classify the points of a cloud as ground / above ground / low noise.
-//   pos   — interleaved xyz in the product frame (z up, metres), Float32/64Array
-//   count — number of points
-//   opts:
-//     clothResolution — particle spacing (m). Coarser spans wider buildings and
-//                       misses smaller ground detail; coarsened to `maxParticles`.
-//     rigidness       — spring stiffness: 1 steep terrain, 2 rolling relief,
-//                       3 flat (stiffest; spans the widest buildings)
-//     classThreshold  — max distance from the cloth (m) for a ground point
-//     slopeSmoothing  — pin free particles onto steep ground (step 4 above)
-//     slopeThreshold  — (m) largest height step between neighbouring cells that
-//                       still counts as continuous ground
-//     maxIterations, convergence — stopping rule (convergence in m per iteration)
-//     metresPerUnit   — metres per frame unit, for the simulation's own constants
-//     unitLabel       — the frame unit's name for the log ('m')
-//     despikeThreshold — (m) raise single-cell dips deeper than this; 0 = off
-//     bounds          — { minX, minY, maxX, maxY }: classify only inside (the
-//                       DEM's dense core); points outside stay class 0
-//     heights         — also return each point's height above the cloth (`hag`)
-// Returns { classes: Uint8Array(count), counts: { ground, unclassified, low,
-//   never }, cloth: { width, height, originX, originY, res, z: Float32Array },
-//   iterations, converged, pinned, snapped, despiked, hag? (Float32Array, NaN outside
-//   the classified extent) }, or null when no point lies in the bounds.
-export function classifyGround(pos, count, opts = {}) {
+// Lay the cloth over a cloud: everything of classifyGround before a point gets a class.
+// `pos` (interleaved xyz, or a list of chunks of it: frameChunks.js) is read in order,
+// twice. `opts` as classifyGround's. → null when no point takes part, else
+//   { grid: { width, height, res, x0, y0 }, z: Float64Array (the particles' heights),
+//     n (points that take part), iterations, converged, pinned, snapped, despiked }
+export function layCloth(pos, count, opts = {}) {
   const {
     clothResolution = 1,
     rigidness = 2,
@@ -340,7 +361,6 @@ export function classifyGround(pos, count, opts = {}) {
     convergence = 0.005,
     despikeThreshold = 1,
     bounds = null,
-    heights = false,
     maxParticles = GROUND_FILTER_LIMITS.maxParticles,
     metresPerUnit = 1,
     unitLabel = 'm',
@@ -351,35 +371,8 @@ export function classifyGround(pos, count, opts = {}) {
   if (!(clothResolution > 0)) throw new Error('clothResolution must be > 0')
   if (!(rigidness >= 1 && rigidness <= 3)) throw new Error('rigidness must be 1, 2 or 3')
 
-  // Extent of the classified points.
-  let inside = null
-  let minX = Infinity,
-    maxX = -Infinity,
-    minY = Infinity,
-    maxY = -Infinity,
-    n = 0
-  if (bounds) inside = new Uint8Array(count)
-  for (let i = 0; i < count; i++) {
-    const x = pos[i * 3],
-      y = pos[i * 3 + 1]
-    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(pos[i * 3 + 2])) continue
-    if (bounds && (x < bounds.minX || x > bounds.maxX || y < bounds.minY || y > bounds.maxY)) continue
-    if (inside) inside[i] = 1
-    n++
-    if (x < minX) minX = x
-    if (x > maxX) maxX = x
-    if (y < minY) minY = y
-    if (y > maxY) maxY = y
-  }
+  const { minX, maxX, minY, maxY, n } = usedExtent(pos, count, bounds)
   if (n === 0) return null
-  if (!inside && n < count) {
-    // Non-finite points are left unclassified (class 0) like out-of-bounds ones.
-    inside = new Uint8Array(count)
-    for (let i = 0; i < count; i++) {
-      inside[i] =
-        Number.isFinite(pos[i * 3]) && Number.isFinite(pos[i * 3 + 1]) && Number.isFinite(pos[i * 3 + 2]) ? 1 : 0
-    }
-  }
 
   const spanX = Math.max(maxX - minX, 0),
     spanY = Math.max(maxY - minY, 0)
@@ -411,7 +404,7 @@ export function classifyGround(pos, count, opts = {}) {
       `class threshold ${+classThreshold.toPrecision(3)} ${unitLabel}`,
   )
 
-  const H = lowestPerCell(pos, count, grid, inside)
+  const H = lowestPerCell(pos, count, grid, bounds)
   const despiked = despikeThreshold > 0 ? despike(H, width, height, despikeThreshold) : 0
   const measured = fillNearest(H, width, height)
 
@@ -425,62 +418,165 @@ export function classifyGround(pos, count, opts = {}) {
   const snapped = slopeSmoothing ? snapSlopes(sim.z, sim.pinned, H, measured, width, height, slopeThreshold) : 0
   let pinned = 0
   for (let k = 0; k < sim.pinned.length; k++) pinned += sim.pinned[k]
+  return { grid, z: sim.z, n, iterations: sim.iterations, converged: sim.converged, pinned, snapped, despiked }
+}
 
-  // Classify against the cloth, bilinear between particle centres.
-  const z = sim.z
-  const classes = new Uint8Array(count)
-  const hag = heights ? new Float32Array(count).fill(NaN) : null
-  let ground = 0,
-    unclassified = 0,
-    low = 0
-  const { x0, y0 } = grid
-  for (let i = 0; i < count; i++) {
-    if (inside && !inside[i]) continue
-    const fx = (pos[i * 3] - x0) / res
-    const fy = (y0 - pos[i * 3 + 1]) / res
-    const c0 = Math.min(width - 1, Math.max(0, Math.floor(fx)))
-    const r0 = Math.min(height - 1, Math.max(0, Math.floor(fy)))
-    const c1 = Math.min(width - 1, c0 + 1),
-      r1 = Math.min(height - 1, r0 + 1)
-    const tx = Math.min(1, Math.max(0, fx - c0)),
-      ty = Math.min(1, Math.max(0, fy - r0))
-    const top = z[r0 * width + c0] * (1 - tx) + z[r0 * width + c1] * tx
-    const bot = z[r1 * width + c0] * (1 - tx) + z[r1 * width + c1] * tx
-    const d = pos[i * 3 + 2] - (top * (1 - ty) + bot * ty)
-    if (hag) hag[i] = d
-    if (d > classThreshold) {
-      classes[i] = CLASS_UNCLASSIFIED
-      unclassified++
-    } else if (d < -classThreshold) {
-      classes[i] = CLASS_LOW_POINT
-      low++
-    } else {
-      classes[i] = CLASS_GROUND
-      ground++
+// Label points against a laid cloth (layCloth), bilinear between particle centres:
+// `classes` (Uint8Array) and, where given, `hag` (Float32Array, the height above the cloth;
+// NaN for a point that takes no part) are written for the `count` points of `pos`. A
+// point's result is its own, so the points of a cloud can be labelled in shares.
+// → { ground, unclassified, low, never }
+export function labelAgainstCloth(pos, count, cloth, { classes, hag = null, classThreshold = 0.5, bounds = null }) {
+  const { z } = cloth
+  const { width, height, res, x0, y0 } = cloth.grid
+  const counts = { ground: 0, unclassified: 0, low: 0, never: 0 }
+  eachChunk(pos, count, (c, n, first) => {
+    for (let j = 0; j < n; j++) {
+      const i = first + j
+      const x = c[j * 3],
+        y = c[j * 3 + 1],
+        h = c[j * 3 + 2]
+      if (!takesPart(x, y, h, bounds)) {
+        classes[i] = CLASS_NEVER
+        if (hag) hag[i] = NaN
+        counts.never++
+        continue
+      }
+      const fx = (x - x0) / res
+      const fy = (y0 - y) / res
+      const c0 = Math.min(width - 1, Math.max(0, Math.floor(fx)))
+      const r0 = Math.min(height - 1, Math.max(0, Math.floor(fy)))
+      const c1 = Math.min(width - 1, c0 + 1),
+        r1 = Math.min(height - 1, r0 + 1)
+      const tx = Math.min(1, Math.max(0, fx - c0)),
+        ty = Math.min(1, Math.max(0, fy - r0))
+      const top = z[r0 * width + c0] * (1 - tx) + z[r0 * width + c1] * tx
+      const bot = z[r1 * width + c0] * (1 - tx) + z[r1 * width + c1] * tx
+      const d = h - (top * (1 - ty) + bot * ty)
+      if (hag) hag[i] = d
+      if (d > classThreshold) {
+        classes[i] = CLASS_UNCLASSIFIED
+        counts.unclassified++
+      } else if (d < -classThreshold) {
+        classes[i] = CLASS_LOW_POINT
+        counts.low++
+      } else {
+        classes[i] = CLASS_GROUND
+        counts.ground++
+      }
     }
-  }
-  onProgress?.(1)
-  onLog?.(
-    `Ground filter: ${sim.converged ? 'converged' : 'stopped'} after ${sim.iterations} iterations; ` +
-      `${pinned.toLocaleString('en')} of ${(width * height).toLocaleString('en')} particles on the cloud` +
+  })
+  return counts
+}
+
+// The log lines of a finished ground filter: how the cloth ended, and the classes.
+export function groundLines({ grid, iterations, converged, pinned, snapped, despiked }, counts) {
+  return [
+    `Ground filter: ${converged ? 'converged' : 'stopped'} after ${iterations} iterations; ` +
+      `${pinned.toLocaleString('en')} of ${(grid.width * grid.height).toLocaleString('en')} particles on the cloud` +
       `${snapped ? ` (${snapped.toLocaleString('en')} snapped on slopes)` : ''}` +
       `${despiked ? `, ${despiked.toLocaleString('en')} isolated low cells raised` : ''}`,
-  )
-  onLog?.(
-    `Ground filter: ${ground.toLocaleString('en')} ground, ${unclassified.toLocaleString('en')} above ground, ` +
-      `${low.toLocaleString('en')} low points${count - n ? `, ${(count - n).toLocaleString('en')} outside the extent` : ''}`,
-  )
+    `Ground filter: ${counts.ground.toLocaleString('en')} ground, ${counts.unclassified.toLocaleString('en')} above ground, ` +
+      `${counts.low.toLocaleString('en')} low points${counts.never ? `, ${counts.never.toLocaleString('en')} outside the extent` : ''}`,
+  ]
+}
 
+// Classify the points of a cloud as ground / above ground / low noise.
+//   pos   — interleaved xyz in the product frame (z up, metres), Float32/64Array
+//   count — number of points
+//   opts:
+//     clothResolution — particle spacing (m). Coarser spans wider buildings and
+//                       misses smaller ground detail; coarsened to `maxParticles`.
+//     rigidness       — spring stiffness: 1 steep terrain, 2 rolling relief,
+//                       3 flat (stiffest; spans the widest buildings)
+//     classThreshold  — max distance from the cloth (m) for a ground point
+//     slopeSmoothing  — pin free particles onto steep ground (step 4 above)
+//     slopeThreshold  — (m) largest height step between neighbouring cells that
+//                       still counts as continuous ground
+//     maxIterations, convergence — stopping rule (convergence in m per iteration)
+//     metresPerUnit   — metres per frame unit, for the simulation's own constants
+//     unitLabel       — the frame unit's name for the log ('m')
+//     despikeThreshold — (m) raise single-cell dips deeper than this; 0 = off
+//     bounds          — { minX, minY, maxX, maxY }: classify only inside (the
+//                       DEM's dense core); points outside stay class 0
+//     heights         — also return each point's height above the cloth (`hag`)
+// Returns { classes: Uint8Array(count), counts: { ground, unclassified, low,
+//   never }, cloth: { width, height, originX, originY, res, z: Float32Array },
+//   iterations, converged, pinned, snapped, despiked, hag? (Float32Array, NaN outside
+//   the classified extent) }, or null when no point lies in the bounds.
+export function classifyGround(pos, count, opts = {}) {
+  const { classThreshold = 0.5, bounds = null, heights = false, onLog = null, onProgress = null } = opts
+  const laid = layCloth(pos, count, opts)
+  if (!laid) return null
+  const classes = new Uint8Array(count)
+  const hag = heights ? new Float32Array(count) : null
+  const counts = labelAgainstCloth(pos, count, laid, { classes, hag, classThreshold, bounds })
+  onProgress?.(1)
+  for (const line of groundLines(laid, counts)) onLog?.(line)
+
+  const { iterations, converged, pinned, snapped, despiked } = laid
+  const { width, height, res, x0, y0 } = laid.grid
   return {
     classes,
-    counts: { ground, unclassified, low, never: count - n },
-    cloth: { width, height, originX: x0 - res / 2, originY: y0 + res / 2, res, z: Float32Array.from(z) },
-    iterations: sim.iterations,
-    converged: sim.converged,
+    counts,
+    cloth: { width, height, originX: x0 - res / 2, originY: y0 + res / 2, res, z: Float32Array.from(laid.z) },
+    iterations,
+    converged,
     pinned,
     snapped,
     despiked,
     ...(hag ? { hag } : {}),
+  }
+}
+
+// The bounds Classify Points covers ('core': the DEM's dense core; 'all': null, no
+// bounds), said in the log when some points lie outside. `pos` in the frame.
+export function classifiedBounds(pos, count, extent, onLog = null) {
+  const bounds = extent === 'core' ? coreExtent(pos, count) : null
+  if (bounds && bounds.inside < count) {
+    onLog?.(
+      `Ground filter: classifying the cloud's dense core; ${(count - bounds.inside).toLocaleString('en')} ` +
+        'points outside it stay never classified (class 0)',
+    )
+  }
+  return bounds
+}
+
+// Classify Points' settings, in metres, as the options of the two filters in frame units:
+//   { metresPerUnit, ground: classifyGround's lengths and labels,
+//     above: classifyAboveGround's, or null for ground only }
+export function filterOptions(opts = {}) {
+  const { metresPerUnit = 1, aboveGround = null } = opts
+  if (!(metresPerUnit > 0)) throw new Error('metresPerUnit must be > 0')
+  // Lengths are set in metres and the simulation runs in frame units.
+  const toUnits = (m) => m / metresPerUnit
+  const ground = {
+    rigidness: opts.rigidness,
+    slopeSmoothing: opts.slopeSmoothing,
+    maxIterations: opts.maxIterations,
+    maxParticles: opts.maxParticles,
+    clothResolution: toUnits(opts.clothResolution ?? 1),
+    classThreshold: toUnits(opts.classThreshold ?? 0.5),
+    slopeThreshold: toUnits(opts.slopeThreshold ?? 0.3),
+    convergence: toUnits(opts.convergence ?? 0.005),
+    despikeThreshold: toUnits(opts.despikeThreshold ?? 1),
+    metresPerUnit,
+    unitLabel: metresPerUnit === 1 ? 'm' : (opts.unitLabel ?? 'units'),
+  }
+  if (!(aboveGround && (aboveGround.vegetation || aboveGround.buildings))) return { metresPerUnit, ground, above: null }
+  const a = { ...CLASSIFY_TUNING, ...CLASSIFY_DEFAULTS, ...aboveGround }
+  return {
+    metresPerUnit,
+    ground,
+    above: {
+      ...a,
+      voxel: toUnits(a.voxel),
+      radius: toUnits(a.radius),
+      lowVegetationMax: toUnits(a.lowVegetationMax),
+      mediumVegetationMax: toUnits(a.mediumVegetationMax),
+      minBuildingHeight: toUnits(a.minBuildingHeight),
+      minBuildingArea: a.minBuildingArea / (metresPerUnit * metresPerUnit),
+    },
   }
 }
 
@@ -499,8 +595,8 @@ export function classifyGround(pos, count, opts = {}) {
 // `heightAboveGround` (Float32Array, metres above the cloth per point, NaN outside the
 // classified extent) and `aboveGround` (classifyAboveGround's result) when it ran.
 export function classifyCloudGround(cloud, frame, opts = {}) {
-  const { metresPerUnit = 1, extent = 'core', budgetBytes = Infinity, onLog = null, aboveGround = null, ...rest } = opts
-  if (!(metresPerUnit > 0)) throw new Error('metresPerUnit must be > 0')
+  const { extent = 'core', budgetBytes = Infinity, onLog = null, onProgress = null } = opts
+  const { metresPerUnit, ground, above: aboveOptions } = filterOptions(opts)
   const { count, pos } = cloud
   // The staged frame positions (24 B a point) and the heights above ground (4 B).
   const bytes = count * 28
@@ -510,47 +606,9 @@ export function classifyCloudGround(cloud, frame, opts = {}) {
         'points, over the memory budget (Settings ▸ Compute); raise the budget or subsample the cloud',
     )
   }
-  let framed = pos
-  if (frame) {
-    framed = new Float64Array(count * 3)
-    const p = [0, 0, 0]
-    for (let i = 0; i < count; i++) {
-      p[0] = pos[i * 3]
-      p[1] = pos[i * 3 + 1]
-      p[2] = pos[i * 3 + 2]
-      const q = frame.fromSfm(p)
-      framed[i * 3] = q[0]
-      framed[i * 3 + 1] = q[1]
-      framed[i * 3 + 2] = q[2]
-    }
-  }
-  let bounds = null
-  if (extent === 'core') {
-    bounds = coreExtent(framed, count)
-    if (bounds && bounds.inside < count) {
-      onLog?.(
-        `Ground filter: classifying the cloud's dense core; ${(count - bounds.inside).toLocaleString('en')} ` +
-          'points outside it stay never classified (class 0)',
-      )
-    }
-  }
-  // Lengths are set in metres and the simulation runs in frame units.
-  const toUnits = (m) => m / metresPerUnit
-  const unitLabel = metresPerUnit === 1 ? 'm' : (rest.unitLabel ?? 'units')
-  const classesAbove = !!(aboveGround && (aboveGround.vegetation || aboveGround.buildings))
-  const result = classifyGround(framed, count, {
-    ...rest,
-    clothResolution: toUnits(rest.clothResolution ?? 1),
-    classThreshold: toUnits(rest.classThreshold ?? 0.5),
-    slopeThreshold: toUnits(rest.slopeThreshold ?? 0.3),
-    convergence: toUnits(rest.convergence ?? 0.005),
-    despikeThreshold: toUnits(rest.despikeThreshold ?? 1),
-    metresPerUnit,
-    unitLabel,
-    bounds,
-    onLog,
-    heights: true,
-  })
+  const framed = frame ? fromSfmPacked(frame, pos, new Float64Array(count * 3), count) : pos
+  const bounds = classifiedBounds(framed, count, extent, onLog)
+  const result = classifyGround(framed, count, { ...ground, bounds, onLog, onProgress, heights: true })
   if (!result) return result
   // Height above ground in metres, whatever the frame's unit: a point attribute. The
   // class rules read it first, in frame units; then the one array is scaled in place.
@@ -559,33 +617,12 @@ export function classifyCloudGround(cloud, frame, opts = {}) {
   const toMetres = () => {
     if (metresPerUnit !== 1) for (let i = 0; i < count; i++) heightAboveGround[i] *= metresPerUnit
   }
-  if (!classesAbove) {
+  if (!aboveOptions) {
     toMetres()
     return { ...result, heightAboveGround }
   }
-  // Lengths in metres; the run converts them to frame units.
-  const a = { ...CLASSIFY_TUNING, ...CLASSIFY_DEFAULTS, ...aboveGround }
-  const above = classifyAboveGround(framed, count, result.classes, heightAboveGround, cloud.col ?? null, {
-    ...a,
-    voxel: toUnits(a.voxel),
-    radius: toUnits(a.radius),
-    lowVegetationMax: toUnits(a.lowVegetationMax),
-    mediumVegetationMax: toUnits(a.mediumVegetationMax),
-    minBuildingHeight: toUnits(a.minBuildingHeight),
-    minBuildingArea: a.minBuildingArea / (metresPerUnit * metresPerUnit),
-    onProgress: null,
-  })
-  const c = above.counts
-  onLog?.(
-    `Classify points: ${above.voxels.toLocaleString('en')} voxels above ground` +
-      (aboveGround.buildings
-        ? `; ${above.buildingSegments.toLocaleString('en')} of ${above.segments.toLocaleString('en')} planar segments are buildings (${c.building.toLocaleString('en')} points)`
-        : '') +
-      (aboveGround.vegetation
-        ? `; vegetation ${c.low.toLocaleString('en')} low, ${c.medium.toLocaleString('en')} medium, ${c.high.toLocaleString('en')} high` +
-          (above.colour ? '' : ' (no colour: geometry only)')
-        : ''),
-  )
+  const above = classifyAboveGround(framed, count, result.classes, heightAboveGround, cloud.col ?? null, aboveOptions)
+  onLog?.(aboveGroundLine(above, aboveOptions))
   toMetres()
   return { ...result, heightAboveGround, aboveGround: above }
 }
