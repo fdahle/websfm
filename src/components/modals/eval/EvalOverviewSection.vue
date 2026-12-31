@@ -158,24 +158,26 @@ function fmtDelta(d) {
   flex-direction: column;
   gap: 2px;
 }
+/* The row's button and its next step share one grid, so the step sits before the arrow
+   and the arrows of all rows line up. The step's column is empty in a row without one.
+   The outer columns hold the row's side padding (10px) too. */
 .hline {
-  display: flex;
+  display: grid;
+  grid-template-columns: 24px 180px 90px minmax(0, 1fr) auto 24px;
   align-items: center;
-  gap: 6px;
+  column-gap: 10px;
 }
 .hact {
-  flex: none;
+  grid-area: 1 / 5;
   white-space: nowrap;
   font-size: 12px;
   padding: 3px 10px;
 }
 .hrow {
-  flex: 1;
-  min-width: 0;
+  grid-area: 1 / 1 / 2 / -1;
   display: grid;
-  grid-template-columns: 14px 180px 90px 1fr 14px;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 10px;
   background: none;
   border: none;
   border-radius: 6px;
@@ -226,6 +228,7 @@ function fmtDelta(d) {
   color: var(--text-dim);
 }
 .harrow {
+  grid-column: 6;
   color: var(--text-dim);
   text-align: center;
 }

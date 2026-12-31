@@ -87,6 +87,10 @@ test('Quality Report ▸ Overview runs a row’s next step', async ({ page }) =>
   // The fixture's GCPs are not yet used: the row offers to georeference the model.
   const georef = report.locator('[data-row="georef"]')
   await expect(georef).toContainText('georeference the model')
+  // A row's button sits before its arrow, so the arrows of all rows line up.
+  const arrows = await report.locator('.harrow').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().x))
+  expect(arrows.length).toBeGreaterThan(2)
+  expect(Math.max(...arrows) - Math.min(...arrows)).toBeLessThan(1)
   await georef.getByRole('button', { name: 'Georeference', exact: true }).click()
   await expect(report).toHaveCount(0)
   await expect(page.getByRole('dialog', { name: 'Georeference', exact: true })).toBeVisible()

@@ -34,6 +34,7 @@ Notable changes to WebSfM. The format follows
 - **No false warning about the principal point of film scans.** Sparse Model compared the principal point of the calibration certificate with the middle of the whole scan, border included, and advised to change a calibration that was right. For scans with fiducial marks that comparison is left out.
 - **No more gaps along the frames of film scans.** Where one of three photos showed only its frame or a masked area, the dense cloud still asked for two photos to confirm the ground, which left bands without points in the cloud, the DEM and the orthophoto. A masked photo is no longer counted there. Compute the depth maps again to fill the gaps; photos without masks give the same result as before.
 - **Project actions work on the start screen.** The items of a project's ⋯ menu (Rename, Duplicate, Delete) did not react to a click while the start screen was open, only in the project list of an open project. They now work in both.
+- **The Quality Report's overview lines up.** A row with a button, such as GCP File, had its arrow further left than the other rows; the button now sits before the arrow.
 
 ## [1.2.1] — 2026-12-27
 
