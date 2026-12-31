@@ -197,11 +197,11 @@ impl Layout {
                 // SAFETY: camera c's list is this task's alone.
                 let list = unsafe { cp.at(c) };
                 let mut touch = |b: usize| if mark[b] != c as u32 { mark[b] = c as u32; list.push(b as u32) };
+                // Its own group and pose couple whatever it observes: a camera that lost
+                // every tie point still has both blocks in the system.
                 if n_groups > 0 { touch(n_free + grp[c]); }
-                if !coupled {
-                    if slot[pb[c]] != FIXED { touch(slot[pb[c]]); }
-                    continue;
-                }
+                if slot[pb[c]] != FIXED { touch(slot[pb[c]]); }
+                if !coupled { continue; }
                 for e in cam_start[c]..cam_start[c + 1] {
                     let pt = obs[cam_obs[e as usize] as usize].1 as usize;
                     for q in pt_start[pt]..pt_start[pt + 1] {

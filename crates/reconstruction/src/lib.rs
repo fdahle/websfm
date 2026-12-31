@@ -432,14 +432,17 @@ mod tests {
                 obs.extend_from_slice(&[ci as f32, pi as f32, u as f32, v as f32]);
             }
         }
+        // A fifth camera of the same sensor whose tie points are all gone (a track filter can
+        // take them): it has no observation, and must stay where it is.
+        let lone: (M3, V3) = (so3_exp(&[0.2, 0.1, 0.0]), [1.5, -0.5, 6.5]);
         // Seed intrinsics 10% low; all cameras share sensor id 0 → one shared focal.
         let mut k_flat: Vec<f32> = Vec::new();
-        for _ in 0..n_cam { k_flat.extend_from_slice(&[f_seed as f32, f_seed as f32, cx as f32, cy as f32]); }
-        let sensor_of_cam: Vec<i32> = vec![0; n_cam];
+        for _ in 0..=n_cam { k_flat.extend_from_slice(&[f_seed as f32, f_seed as f32, cx as f32, cy as f32]); }
+        let sensor_of_cam: Vec<i32> = vec![0; n_cam + 1];
 
         // Seed poses + points at ground truth (only the focal is wrong).
         let mut cam_flat: Vec<f32> = Vec::new();
-        for (r, t) in &gt_cams {
+        for (r, t) in gt_cams.iter().chain([&lone]) {
             for row in r { for &v in row { cam_flat.push(v as f32); } }
             for &v in t { cam_flat.push(v as f32); }
         }
@@ -447,10 +450,13 @@ mod tests {
         for x in &gt_pts { for &v in x { pt_flat.push(v as f32); } }
 
         let out = bundle_adjust(&cam_flat, &k_flat, &pt_flat, &split_obs(&obs).0, &split_obs(&obs).1, &[], &[], &[], &[], 100, &sensor_of_cam, 1, &[], &[], &[]);
-        let intr_base = n_cam * 12 + n_pts * 3;
-        let cost_after = out[intr_base + n_cam * 8 + 1];
+        let intr_base = (n_cam + 1) * 12 + n_pts * 3;
+        let cost_after = out[intr_base + (n_cam + 1) * 8 + 1];
+        for k in n_cam * 12..(n_cam + 1) * 12 {
+            assert!((out[k] - cam_flat[k]).abs() < 1e-6, "the camera without observations moved");
+        }
         // Refined focal is returned per camera; sharing ⇒ all equal, ≈ f_true.
-        for c in 0..n_cam {
+        for c in 0..=n_cam {
             let fx = out[intr_base + c * 8] as f64;
             let fy = out[intr_base + c * 8 + 1] as f64;
             assert!((fx - f_true).abs() / f_true < 0.01, "focal not recovered: cam {c} fx {fx} vs {f_true}");
