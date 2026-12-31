@@ -89,6 +89,12 @@ export default {
       '{why}. Go on and {action} anyway? The changes that failed to save are lost; Cancel keeps this project open, so you can export it first (Other ▸ Export Project).',
     confirm: 'Continue',
   },
+  openElsewhere: {
+    title: 'Project open in another tab',
+    message:
+      '“{name}” is open in another tab of this browser, and only one tab can work on a project. Close it there, then try again. Nothing was changed.',
+    confirm: 'Try again',
+  },
   meshMemory: {
     title: 'The mesh does not fit in memory',
     quality: 'This browser cannot solve a mesh this fine. Build it again as {quality}?',

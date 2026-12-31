@@ -89,8 +89,9 @@ or folder. To back up the whole project, use **Other ▸ Export Project**.
 
 ## Other tabs
 A project can be open in one tab at a time. The project list of another tab marks it
-**open in another tab**, and a project renamed, moved or deleted in one tab shows so in
-the others' lists, with a notice.
+**open in another tab**. To open it there, close it in the first tab, then choose **Try
+again**. A project renamed, moved or deleted in one tab shows so in the others' lists, with
+a notice.
 
 ## Export project file
 **Other ▸ Export Project** writes the whole project (images, features, matches, model,

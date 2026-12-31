@@ -94,6 +94,12 @@ export default {
       '{why}. Trotzdem fortfahren ({action})? Die nicht gespeicherten Änderungen gehen verloren; Abbrechen lässt dieses Projekt offen, sodass Sie es zuerst exportieren können (Weiteres ▸ Projekt exportieren).',
     confirm: 'Fortfahren',
   },
+  openElsewhere: {
+    title: 'Projekt in anderem Tab geöffnet',
+    message:
+      '„{name}“ ist in einem anderen Tab dieses Browsers geöffnet, und nur ein Tab kann an einem Projekt arbeiten. Schließen Sie es dort und versuchen Sie es dann erneut. Es wurde nichts geändert.',
+    confirm: 'Erneut versuchen',
+  },
   meshMemory: {
     title: 'Das Mesh passt nicht in den Speicher',
     quality: 'Dieser Browser kann ein so feines Mesh nicht berechnen. Als {quality} neu erstellen?',

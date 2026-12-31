@@ -33,6 +33,7 @@ import { rememberNewProjectDraft } from './newProjectDraft.js'
 import { pluralize } from '../core/textFormat.js'
 import { EXAMPLES, downloadExample } from '../core/examples.js'
 import { useGuideStore } from '../stores/useGuideStore.js'
+import { closedElsewhere, isOpenElsewhere } from './projectElsewhere.js'
 import { preloadDialogSettings } from './useDialogSettings.js'
 import { releaseIdleWorkers } from '../workers/computeClient.js'
 import { startupChoice } from '../core/startupMemory.js'
@@ -240,6 +241,7 @@ export function useProjectLifecycle({
   // One open at a time: a second click on a project (or a project file dropped while
   // one opens) would interleave two teardowns and restores. It is refused, not queued.
   let opening = false
+  const nameOf = (id) => projects.value.find((p) => p.id === id)?.name ?? id
   async function openProject(id) {
     if (opening) return false
     opening = true
@@ -251,6 +253,7 @@ export function useProjectLifecycle({
   }
   async function openProjectNow(id) {
     if (refuseWhileBusy('open')) return false
+    if (!(await closedElsewhere(id, { name: nameOf(id) }))) return false
     const loadStarted = performance.now()
     if (!(await flushBeforeLeaving('open'))) return false
     // A folder-backed project has to be reachable before anything reads it: the
@@ -1041,8 +1044,10 @@ export function useProjectLifecycle({
       newProjectOpen.value = true
       return
     }
-    if (choice.action === 'open') {
-      const name = projects.value.find((p) => p.id === choice.id)?.name ?? choice.id
+    // Nobody asked for the last project: where another tab has it, this one shows the
+    // list, which marks it.
+    if (choice.action === 'open' && !(await isOpenElsewhere(choice.id))) {
+      const name = nameOf(choice.id)
       log(`Opening the last project, "${name}" (Settings ▸ General ▸ On start)`, 'info', 'Project')
       writeKey(OPENING_KEY, choice.id)
       let opened
@@ -1056,7 +1061,7 @@ export function useProjectLifecycle({
       if (opened || folderPrompt.value) return
     }
     if (choice.reason === 'interrupted') {
-      const name = projects.value.find((p) => p.id === choice.id)?.name ?? choice.id
+      const name = nameOf(choice.id)
       log(
         `"${name}" did not finish opening the last time, so it was not opened again. Open it from the project list.`,
         'warn',

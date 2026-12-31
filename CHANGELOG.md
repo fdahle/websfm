@@ -17,6 +17,7 @@ Notable changes to WebSfM. The format follows
 ### Changed
 - **Measurements are under Export ▸ Geometry.** Export ▸ Measurements moved from Products to Geometry, beside the point cloud and the mesh, because measurements can be taken on any layer, not only on a DEM or an orthophoto. What it writes is the same.
 
+- **A project open in another tab asks you to close it there.** Opening it a second time showed an error; now you can close it in the other tab and choose Try again. If the last project is open elsewhere at the start, the project list comes up.
 
 ### Performance
 - **Faster SIFT matching on the GPU.** Match Features compares SIFT descriptors on the GPU in the compact form they are stored in, which takes clearly less time per pair of photos, with exactly the same matches. It also needs a quarter of the graphics memory for them. Learned descriptors, and SIFT from projects made before the compact form, are matched as before, as is everything in a browser without the instructions for it.
