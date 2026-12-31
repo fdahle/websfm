@@ -6,7 +6,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import * as opfs from '../../utils/opfs.js'
-import { flushPersistence } from '../../utils/persistence.js'
+import { discardAllPersistenceFailures, flushPersistence, retryPersistence } from '../../utils/persistence.js'
 import * as workers from '../../workers/computeClient.js'
 import { keypointsFromObjects } from '../../core/features/keypoints.js'
 import { memoryDir, memoryNavigator } from '../../utils/testing/memoryFs.js'
@@ -72,6 +72,7 @@ beforeEach(() => {
   })
 })
 afterEach(() => {
+  discardAllPersistenceFailures()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -194,4 +195,19 @@ it('excluding a pair of a reopened project writes the marks alone', async () => 
   expect(files.matches).toEqual(before.matches)
   expect(files.flags).not.toEqual(before.flags)
   expect((await contents(await open()))['a--b'].enabled).toBe(false)
+})
+
+it('a Retry of a failed save writes the pairs of now, not those of then', async () => {
+  const store = await open()
+  await run(store, await photos(3))
+  const { disk } = await navigator.storage.getDirectory()
+  disk.refuse = () => {
+    throw new Error('disk full')
+  }
+  store.removeMatchesForImage('a')
+  await expect(flushPersistence()).rejects.toThrow('disk full')
+  store.clear()
+  disk.refuse = null
+  await retryPersistence()
+  expect(await contents(await open())).toEqual({})
 })

@@ -15,6 +15,7 @@ import {
   writeFileIn,
   writeJson,
 } from './base.js'
+import { deleteProducts } from './products.js'
 import { PROJECT_FORMAT_VERSION } from '../../core/projectFormat.js'
 
 // ── Availability ─────────────────────────────────────────────────────────────
@@ -381,9 +382,10 @@ export async function removeProjectFile(projectId, relPath) {
 export async function deleteProjectDerived(projectId) {
   return trackPersistence('deleteProjectDerived:' + String(projectId), async () => {
     const dir = await getProjectDir(projectId)
-    for (const name of ['images-derived', 'depthmaps', 'products']) {
+    for (const name of ['images-derived', 'depthmaps']) {
       await dir.removeEntry(name, { recursive: true }).catch(ignoreMissing)
     }
+    await deleteProducts(projectId)
   })
 }
 

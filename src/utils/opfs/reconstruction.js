@@ -74,30 +74,30 @@ const RECON_BIN_KEYS = [
   'pairCheck',
 ]
 
+// The store tracks the save (utils/persistence.js): only it can do a failed one again, as
+// `reuse` can name files that a later save has collected.
 export async function saveReconstruction(projectId, data) {
-  return trackPersistence('saveReconstruction:' + String(projectId), async () => {
-    return persistenceLock(`reconstruction:${projectId}`, async () => {
-      const root = await getProjectDir(projectId, true)
-      const dir = await reconDir(projectId, true)
-      const { clouds = [], ...rest } = data
-      const meta = { ...rest, version: 3, clouds: [] }
-      const buffers = {}
-      for (const c of clouds) {
-        const { buffers: cloudBuffers, reuse, ...cmeta } = c
-        meta.clouds.push(cmeta)
-        for (const key of RECON_BIN_KEYS) {
-          if (reuse?.[key]) buffers[`${c.id}.${key}`] = { reuse: reuse[key] }
-          else if (cloudBuffers?.[key]) buffers[`${c.id}.${key}`] = cloudBuffers[key]
-        }
+  return persistenceLock(`reconstruction:${projectId}`, async () => {
+    const root = await getProjectDir(projectId, true)
+    const dir = await reconDir(projectId, true)
+    const { clouds = [], ...rest } = data
+    const meta = { ...rest, version: 3, clouds: [] }
+    const buffers = {}
+    for (const c of clouds) {
+      const { buffers: cloudBuffers, reuse, ...cmeta } = c
+      meta.clouds.push(cmeta)
+      for (const key of RECON_BIN_KEYS) {
+        if (reuse?.[key]) buffers[`${c.id}.${key}`] = { reuse: reuse[key] }
+        else if (cloudBuffers?.[key]) buffers[`${c.id}.${key}`] = cloudBuffers[key]
       }
-      const res = await writeBinaryDocument(dir, DOC, meta, buffers, { writeJson, writeBin })
-      if (res.stale) {
-        return { ok: false, stale: [...new Set(res.stale.map((k) => k.slice(0, k.lastIndexOf('.'))))] }
-      }
-      // Every file the committed document names is in reconstruction/ now.
-      await removeLegacyFiles(root).catch(() => {})
-      return { ok: true, files: filesByCloud(res.files) }
-    })
+    }
+    const res = await writeBinaryDocument(dir, DOC, meta, buffers, { writeJson, writeBin })
+    if (res.stale) {
+      return { ok: false, stale: [...new Set(res.stale.map((k) => k.slice(0, k.lastIndexOf('.'))))] }
+    }
+    // Every file the committed document names is in reconstruction/ now.
+    await removeLegacyFiles(root).catch(() => {})
+    return { ok: true, files: filesByCloud(res.files) }
   })
 }
 

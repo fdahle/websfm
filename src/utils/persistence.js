@@ -49,6 +49,10 @@ export function trackPersistence(key, work) {
     .then(
       () => failures.delete(key),
       (error) => {
+        // A write inside this one failed with the same error (a document's file inside the
+        // store's save of it): doing this one again covers it, with what there is to save
+        // then, where the inner one would write what it was given once more, and maybe last.
+        for (const [inner, f] of failures) if (f.error === error) failures.delete(inner)
         failures.set(key, { key, error, retry: work })
       },
     )
@@ -67,11 +71,23 @@ export async function flushPersistence() {
     throw new Error(`Unsaved changes: ${[...failures.values()][0].error?.message ?? 'storage write failed'}`)
 }
 
+// → how many were forgotten.
+function discardFailures(isGone) {
+  const gone = [...failures.keys()].filter(isGone)
+  for (const key of gone) failures.delete(key)
+  if (gone.length) persistenceFailures.value = [...failures.values()]
+  if (!failures.size) clearStorageFullDecline()
+  return gone.length
+}
+
 /** Forget an operation only after its caller explicitly rolled back the edit. */
 export function discardPersistenceFailure(key) {
-  failures.delete(key)
-  persistenceFailures.value = [...failures.values()]
-  if (!failures.size) clearStorageFullDecline()
+  discardFailures((k) => k === key)
+}
+
+/** Forget the failed saves whose key begins with `prefix`: what they would write was deleted. */
+export function discardFailuresUnder(prefix) {
+  discardFailures((k) => k.startsWith(prefix))
 }
 
 /** The "Unsaved changes" card's Dismiss: forget every failed save (what it held stays in this session only). */
@@ -90,19 +106,10 @@ export function discardAllPersistenceFailures() {
  */
 export function discardProjectFailures(projectId) {
   const id = String(projectId)
-  let n = 0
-  for (const key of [...failures.keys()]) {
+  return discardFailures((key) => {
     const at = key.lastIndexOf(':')
-    if (at >= 0 && key.slice(at + 1) === id) {
-      failures.delete(key)
-      n++
-    }
-  }
-  if (n) {
-    persistenceFailures.value = [...failures.values()]
-    if (!failures.size) clearStorageFullDecline()
-  }
-  return n
+    return at >= 0 && key.slice(at + 1) === id
+  })
 }
 
 export async function retryPersistence() {

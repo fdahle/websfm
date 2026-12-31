@@ -8,6 +8,8 @@ import { useProjectsStore } from './useProjectsStore.js'
 import { useReconstructionStore } from './useReconstructionStore.js'
 import * as workers from '../workers/computeClient.js'
 import * as opfs from '../utils/opfs.js'
+import { discardAllPersistenceFailures, flushPersistence, retryPersistence } from '../utils/persistence.js'
+import { memoryDir, memoryNavigator, memoryPath } from '../utils/testing/memoryFs.js'
 import { isSharedArray } from '../core/bigArray.js'
 
 it('stages DEM points as a disposable transferable buffer without detaching the source', async () => {
@@ -354,4 +356,37 @@ it('names a new product in the language the app shows when it is made', async ()
   }
   expect(store.outputPlan('dense').newName).toBe('Dense cloud')
   expect(store.outputPlan('mesh').newName).toBe('Mesh')
+})
+
+it('retries a failed save with the model as it is, also where a file it would reuse is gone', async () => {
+  discardAllPersistenceFailures()
+  const root = memoryDir()
+  vi.stubGlobal('navigator', memoryNavigator(root))
+  const open = () => {
+    setActivePinia(createPinia())
+    const projects = useProjectsStore()
+    projects.persistenceAvailable = true
+    projects.currentProjectId = 'retry'
+    return useReconstructionStore()
+  }
+  const store = open()
+  store.importCloud({ count: 1, pos: new Float64Array([1, 2, 3]) }, 'first.las')
+  await flushPersistence()
+  root.disk.refuse = () => {
+    throw new Error('disk full')
+  }
+  store.importCloud({ count: 1, pos: new Float64Array([4, 5, 6]) }, 'second.las')
+  await expect(flushPersistence()).rejects.toThrow('disk full')
+  root.disk.refuse = null
+  const dir = await memoryPath(root, 'websfm/projects/retry/reconstruction')
+  for (const name of [...dir.files.keys()]) if (name.endsWith('.bin')) dir.files.delete(name)
+  await retryPersistence()
+
+  const reopened = open()
+  await reopened.restore({ projectId: 'retry' })
+  expect(reopened.clouds.map((c) => [...c.pos])).toEqual([
+    [1, 2, 3],
+    [4, 5, 6],
+  ])
+  vi.unstubAllGlobals()
 })

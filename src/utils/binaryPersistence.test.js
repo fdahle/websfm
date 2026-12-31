@@ -106,6 +106,20 @@ it('commits cloud buffers atomically when replacing an existing cloud id', async
   expect(new Float64Array(saved.clouds[0].buffers.pos)).toEqual(new Float64Array([1, 1, 1]))
 })
 
+it.each([
+  ['the product', () => opfs.deleteProduct('binary-test', 'dem')],
+  ['every product', () => opfs.deleteProducts('binary-test')],
+  ['what can be made again', () => opfs.deleteProjectDerived('binary-test')],
+])('does not write a DEM again that failed to save, after %s was deleted', async (_what, remove) => {
+  await opfs.saveProduct('binary-test', 'dem', dem(1))
+  control.fail = /^dem\.json$/
+  await expect(opfs.saveProduct('binary-test', 'dem', dem(2))).rejects.toThrow('disk full')
+  control.fail = null
+  await remove()
+  await retryPersistence()
+  expect(await opfs.loadProducts('binary-test')).toEqual([])
+})
+
 describe('cloud buffer reuse', () => {
   // reconstruction/ (core/projectLayout.js)
   const recon = () => dir.dirs.get('reconstruction')

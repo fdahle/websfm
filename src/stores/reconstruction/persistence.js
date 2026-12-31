@@ -12,6 +12,7 @@
 import { msg } from '../../core/i18n/msg.js'
 import { markRaw, nextTick } from 'vue'
 import * as opfs from '../../utils/opfs.js'
+import { trackPersistence } from '../../utils/persistence.js'
 import { yieldToPaint } from '../../utils/concurrency.js'
 import { normalizeRegion } from '../../core/products/region.js'
 import { normalizeProductLayers } from '../../core/products/productLayers.js'
@@ -129,41 +130,51 @@ export function createPersistence({
   // Writes only the clouds whose heavy data changed since the last committed save; the
   // rest keep their files (savedCloudFiles.js). If a reused file has gone — another tab
   // saved this project in between — the saver writes nothing and this resends in full.
+  // A failed save is done again (Retry, or once the project moved to a folder) from the
+  // model as it is then: the document of the failed one can name files that are gone.
   async function save() {
     if (!isPersisting()) return false
     const projectId = projects.currentProjectId
     if (projectId === unreadableProjectId && clouds.value.length === 0) return false
     if (releasedProjectId) return false
-    try {
-      for (const full of [false, true]) {
-        const list = clouds.value
-        const reuse = full ? null : list.map((c) => savedCloudFiles.lookup(c, projectId))
-        const shared = full ? null : list.map((c, i) => (reuse[i] ? null : savedCloudFiles.shared(c, projectId)))
-        const res = await opfs.saveReconstruction(projectId, serialize(reuse, shared))
-        if (res?.ok === false) {
-          savedCloudFiles.clear()
-          continue
-        }
-        if (res?.files) {
-          // The files of the document as it is now: what an earlier save wrote and this one
-          // does not name is collected, and a cloud that is gone must not be held here.
-          savedCloudFiles.clear()
-          for (const c of list) savedCloudFiles.remember(c, projectId, res.files[c.id])
-        }
-        const reused = reuse?.filter(Boolean).length ?? 0
-        if (reused) {
-          log(
-            `Saved the reconstruction — ${pluralize(list.length - reused, 'cloud')} written, ${reused} unchanged kept`,
-            'debug',
-            'Sparse',
-          )
-        }
-        return true
-      }
-      return false
-    } catch {
-      return false
+    // Begun at once: what the caller changes next is not in this save.
+    let first = writeModel(projectId)
+    const write = () => {
+      const work = first ?? writeModel(projectId)
+      first = null
+      return work
     }
+    return trackPersistence(`reconstruction:${projectId}`, write).catch(() => false)
+  }
+  async function writeModel(projectId) {
+    if (!isPersisting() || projectId !== projects.currentProjectId) return false
+    if (releasedProjectId) throw new Error('Sparse Model is running; save again when it has finished')
+    for (const full of [false, true]) {
+      const list = clouds.value
+      const reuse = full ? null : list.map((c) => savedCloudFiles.lookup(c, projectId))
+      const shared = full ? null : list.map((c, i) => (reuse[i] ? null : savedCloudFiles.shared(c, projectId)))
+      const res = await opfs.saveReconstruction(projectId, serialize(reuse, shared))
+      if (res?.ok === false) {
+        savedCloudFiles.clear()
+        continue
+      }
+      if (res?.files) {
+        // The files of the document as it is now: what an earlier save wrote and this one
+        // does not name is collected, and a cloud that is gone must not be held here.
+        savedCloudFiles.clear()
+        for (const c of list) savedCloudFiles.remember(c, projectId, res.files[c.id])
+      }
+      const reused = reuse?.filter(Boolean).length ?? 0
+      if (reused) {
+        log(
+          `Saved the reconstruction — ${pluralize(list.length - reused, 'cloud')} written, ${reused} unchanged kept`,
+          'debug',
+          'Sparse',
+        )
+      }
+      return true
+    }
+    throw new Error('The files of the saved model are gone')
   }
 
   // A sparse rerun replaces the current main model. Keeping that model's tracks

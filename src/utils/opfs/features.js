@@ -148,15 +148,14 @@ export async function deleteDescriptors(projectId, uuid) {
 // One packed binary document, `matches/matches.json` + its generation buffers
 // (layout: core/features/matchStorage.js). Written whole by the store (coalesced);
 // a buffer passed as `{ reuse }` keeps an earlier generation's file, so excluding a
-// pair rewrites only the flags.
+// pair rewrites only the flags. The store tracks the save, as only it can do a failed one
+// again with the pairs of then.
 
 export async function saveMatchDocument(projectId, meta, buffers) {
-  return trackPersistence('saveMatchDocument:' + String(projectId), async () =>
-    persistenceLock(`matches:${projectId}`, async () => {
-      const dir = await getSubDir(projectId, 'matches')
-      return writeBinaryDocument(dir, 'matches.json', meta, buffers, { writeJson, writeBin })
-    }),
-  )
+  return persistenceLock(`matches:${projectId}`, async () => {
+    const dir = await getSubDir(projectId, 'matches')
+    return writeBinaryDocument(dir, 'matches.json', meta, buffers, { writeJson, writeBin })
+  })
 }
 
 // The document's INDEX — every column except the matches themselves — plus the

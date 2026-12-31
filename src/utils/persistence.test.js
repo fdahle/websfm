@@ -95,3 +95,23 @@ it("a project left behind takes its failed saves with it; another project's and 
   expect(discardProjectFailures('p1')).toBe(0)
   await expect(flushPersistence()).rejects.toThrow(/Unsaved changes/)
 })
+
+it('a Retry does the whole save again with what there is then, not the write inside it that failed', async () => {
+  let full = true
+  let state = 'old'
+  const disk = []
+  const save = () => {
+    // As a store's document and its file: the inner write keeps the text it was given.
+    const text = state
+    return trackPersistence('writeFile:p1', async () => {
+      if (full) throw new Error('disk full')
+      disk.push(text)
+    })
+  }
+  await expect(trackPersistence('document:p1', save)).rejects.toThrow('disk full')
+  expect(persistenceFailures.value.map((f) => f.key)).toEqual(['document:p1'])
+  full = false
+  state = 'new'
+  await retryPersistence()
+  expect(disk).toEqual(['new'])
+})

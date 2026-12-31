@@ -24,6 +24,7 @@ import { useLog } from '../composables/useLog.js'
 import { showToast } from '../composables/useToasts.js'
 import { siblingCanonicalMap } from '../core/features/orientationSiblings.js'
 import { RESIDENT_TUNING } from '../core/tuning.js'
+import { trackPersistence } from '../utils/persistence.js'
 import { registerProjectStore } from './projectStores.js'
 import { useProjectsStore } from './useProjectsStore.js'
 import { usePosesStore } from './usePosesStore.js'
@@ -313,47 +314,7 @@ export const useMatchesStore = registerProjectStore(
         return saving
       }
       const projectId = (savingProjectId = projects.currentProjectId)
-      saving = (async () => {
-        do {
-          saveAgain = false
-          if (projectId !== projects.currentProjectId) return
-          // Never an empty document over one that could not be read (restore).
-          if (projectId === unreadableProjectId && ![...matchStore.value.values()].some(persistable)) return
-          const version = heavyVersion
-          const pairs = [...matchStore.value.values()].filter(persistable)
-          const reuse =
-            committed?.projectId === projectId &&
-            committed.heavyVersion === version &&
-            committed.pairs.length === pairs.length &&
-            committed.pairs.every((e, p) => e === pairs[p])
-          let meta,
-            buffers,
-            layout = null
-          if (reuse) {
-            meta = committed.meta
-            buffers = packMatchMarks(pairs)
-            for (const key of MATCH_HEAVY_KEYS) buffers[key] = { reuse: committed.files[key] }
-          } else {
-            const packed = packMatchDocument(matchStore.value, { matchesOf: documentPart })
-            meta = packed.meta
-            layout = packed.layout
-            // One Blob over resident arrays and slices of the previous generation: the
-            // writer streams it, so a rewrite never holds every pair's matches at once.
-            buffers = { ...packed.buffers, matches: new Blob(packed.matchParts) }
-          }
-          const res = await opfs.saveMatchDocument(projectId, meta, buffers)
-          if (res?.stale) {
-            committed = null
-            saveAgain = true
-            continue
-          } // a reused file went: write in full
-          if (res?.files) {
-            committed = { projectId, heavyVersion: version, meta, files: res.files, pairs }
-            unreadableProjectId = null
-            await adoptCommit(projectId, res.files, layout)
-          }
-        } while (saveAgain)
-      })()
+      saving = trackPersistence(`matches:${projectId}`, () => writeDocument(projectId))
         .catch((err) => {
           log(`Saving the matches failed: ${err?.message ?? err}`, 'warn', 'Matching')
         })
@@ -361,6 +322,57 @@ export const useMatchesStore = registerProjectStore(
           saving = null
         })
       return saving
+    }
+    // The save itself, and a failed one done again (Retry, or once the project has moved to a
+    // folder): always the pairs of now. One at a time; another asked for meanwhile runs after it.
+    let writing = null
+    function writeDocument(projectId) {
+      if (writing) saveAgain = true
+      writing ??= writePairs(projectId).finally(() => {
+        writing = null
+      })
+      return writing
+    }
+    async function writePairs(projectId) {
+      do {
+        saveAgain = false
+        if (projectId !== projects.currentProjectId) return
+        // Never an empty document over one that could not be read (restore).
+        if (projectId === unreadableProjectId && ![...matchStore.value.values()].some(persistable)) return
+        const version = heavyVersion
+        const pairs = [...matchStore.value.values()].filter(persistable)
+        const reuse =
+          committed?.projectId === projectId &&
+          committed.heavyVersion === version &&
+          committed.pairs.length === pairs.length &&
+          committed.pairs.every((e, p) => e === pairs[p])
+        let meta,
+          buffers,
+          layout = null
+        if (reuse) {
+          meta = committed.meta
+          buffers = packMatchMarks(pairs)
+          for (const key of MATCH_HEAVY_KEYS) buffers[key] = { reuse: committed.files[key] }
+        } else {
+          const packed = packMatchDocument(matchStore.value, { matchesOf: documentPart })
+          meta = packed.meta
+          layout = packed.layout
+          // One Blob over resident arrays and slices of the previous generation: the
+          // writer streams it, so a rewrite never holds every pair's matches at once.
+          buffers = { ...packed.buffers, matches: new Blob(packed.matchParts) }
+        }
+        const res = await opfs.saveMatchDocument(projectId, meta, buffers)
+        if (res?.stale) {
+          committed = null
+          saveAgain = true
+          continue
+        } // a reused file went: write in full
+        if (res?.files) {
+          committed = { projectId, heavyVersion: version, meta, files: res.files, pairs }
+          unreadableProjectId = null
+          await adoptCommit(projectId, res.files, layout)
+        }
+      } while (saveAgain)
     }
     // During a run: a save at most every 60 s, so a crash loses at most a minute of
     // matching without rewriting the document per pair.

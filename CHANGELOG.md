@@ -53,6 +53,7 @@ Notable changes to WebSfM. The format follows
 - **All matches are there after reopening a project.** When the last pairs of a matching run ended without a result, the project could open with no matches at all. They are now saved completely, and a project saved that way before opens with its matches again; run Match Features with **Match only new pairs** to try the few pairs that were left out.
 - **Photos are detected again after a closed tab.** When the tab closed or crashed during Detect Features, the photos in progress stayed marked as running, and every later run skipped them. They are now detected by the next run, also in projects saved that way before.
 - **A full disk no longer empties a photo's features.** When saving the features of a photo failed, an empty file stayed behind, and Match Features took the photo for one without features although they were still in memory. Nothing is left behind now, and the features in memory are used.
+- **Retry saves the project as it is now.** After a failed save, Retry under Unsaved changes could write an older state over a newer one, count a point cloud or mesh as saved that was not, or bring back a deleted DEM or orthophoto. It now saves what the project holds when you press it.
 
 ## [1.2.1] — 2026-12-27
 
