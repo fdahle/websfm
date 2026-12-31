@@ -22,7 +22,13 @@ import { makeNameResolver, relinkImageRecord } from '../core/io/nameMatch.js'
 import { pluralize } from '../core/textFormat.js'
 import { useImagesStore } from './useImagesStore.js'
 import { useProjectsStore } from './useProjectsStore.js'
-import { exifPoseFromMetadata, projectExifPose, opkTrueNorthToGrid, takeoffHeights } from '../core/io/exifPose.js'
+import {
+  exifPoseFromMetadata,
+  holdsExifPose,
+  projectExifPose,
+  opkTrueNorthToGrid,
+  takeoffHeights,
+} from '../core/io/exifPose.js'
 import { suggestProjectedCrs, formatLatLon } from '../core/crsSuggest.js'
 import { REFERENCE_ACCURACY_DEFAULTS } from '../core/defaults.user.js'
 
@@ -114,7 +120,9 @@ export const usePosesStore = registerProjectStore(
           },
           toCrs,
         )
-        return normalizePose({ ...p, ...projected })
+        // accXYZ with the axes: left at the old CRS's value, the pose would change when the
+        // photo's metadata is next read.
+        return normalizePose({ ...p, ...(projected && { ...projected, accXYZ: projected.accuracyX }) })
       }
 
       // EXIF Z/accuracy are physical metres, not horizontal-CRS units. Retain
@@ -368,17 +376,26 @@ export const usePosesStore = registerProjectStore(
         const existing = byImageId.get(im.id) ?? byImageName.get(im.name)
         if (existing && existing.source !== 'exif') continue
         if (existing) {
+          // What the pose holds in the project CRS stays as saved while the photo's position
+          // is the one it was made from: the georeference and the products are kept for
+          // exactly these numbers, and another browser may round the projection differently.
+          const held = holdsExifPose(existing, projected, projectCrs)
           changed =
             assignIfChanged(existing, {
               imageId: im.id,
               imageName: im.name,
-              x: projected.x,
-              y: projected.y,
-              z: projected.z,
+              ...(!held && {
+                x: projected.x,
+                y: projected.y,
+                z: projected.z,
+                omega: projected.omega,
+                phi: projected.phi,
+                kappa: projected.kappa,
+                accuracyMetersX: projected.accuracyMetersX,
+                accuracyMetersY: projected.accuracyMetersY,
+                accuracyMetersZ: projected.accuracyMetersZ,
+              }),
               altitudeMeters: projected.altitudeMeters,
-              accuracyMetersX: projected.accuracyMetersX,
-              accuracyMetersY: projected.accuracyMetersY,
-              accuracyMetersZ: projected.accuracyMetersZ,
               accuracyMetersEast: projected.accuracyMetersEast,
               accuracyMetersNorth: projected.accuracyMetersNorth,
               accuracyMetersUp: projected.accuracyMetersUp,
@@ -390,9 +407,6 @@ export const usePosesStore = registerProjectStore(
               direction: raw.direction,
               directionRef: raw.directionRef,
               verticalDatum: existing.verticalDatum ?? raw.verticalDatum,
-              omega: projected.omega,
-              phi: projected.phi,
-              kappa: projected.kappa,
               orientationSource: raw.orientationSource,
             }) || changed
           // No pose-accuracy editor exists today, but preserve a future/manual
@@ -400,10 +414,12 @@ export const usePosesStore = registerProjectStore(
           if (existing.accuracySource !== 'user') {
             changed =
               assignIfChanged(existing, {
-                accuracyX: projected.accuracyX,
-                accuracyY: projected.accuracyY,
-                accuracyZ: projected.accuracyZ,
-                accXYZ: projected.accuracyX,
+                ...(!held && {
+                  accuracyX: projected.accuracyX,
+                  accuracyY: projected.accuracyY,
+                  accuracyZ: projected.accuracyZ,
+                  accXYZ: projected.accuracyX,
+                }),
                 accuracySource: raw.accuracySource,
               }) || changed
           }

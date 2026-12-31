@@ -2,14 +2,16 @@
 // Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
 
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { watch } from 'vue'
+import proj4 from 'proj4'
 import { useImagesStore } from './useImagesStore.js'
 import { usePosesStore } from './usePosesStore.js'
 import { useProjectsStore } from './useProjectsStore.js'
 import { useLog } from '../composables/useLog.js'
 import * as opfs from '../utils/opfs.js'
 import { projectRestoring } from './projectStores.js'
+import { georefEvidenceKey } from '../core/sfm/georefEvidence.js'
 
 describe('EXIF pose synchronization', () => {
   beforeEach(() => setActivePinia(createPinia()))
@@ -325,6 +327,80 @@ describe('EXIF pose synchronization', () => {
       accuracyPhi: 1.5,
       accuracyKappa: 1.5,
     })
+  })
+})
+
+// A georeference is kept for the exact poses it was fitted on, so a project whose photos
+// did not change has to give the same numbers after a reload or in another browser.
+describe('reopening a project with EXIF poses after a CRS change', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.restoreAllMocks()
+  })
+
+  const FEET = 'EPSG:3734'
+  beforeAll(() => {
+    proj4.defs(
+      FEET,
+      '+proj=lcc +lat_1=41.7 +lat_2=40.43333333333333 +lat_0=39.66666666666666 +lon_0=-82.5 ' +
+        '+x_0=600000 +y_0=0 +datum=NAD83 +units=us-ft +no_defs',
+    )
+  })
+
+  const photos = () =>
+    [
+      { gpsLat: 41.30382155555555, gpsLon: -81.75046644444444, gpsAlt: 346.315, gpsHorizontalAccuracy: 1.442 },
+      { gpsLat: 41.30419086111111, gpsLon: -81.75048794444444, gpsAlt: 344.956, gpsHorizontalAccuracy: 1.438 },
+      { gpsLat: 41.304789944444444, gpsLon: -81.75332866666666, gpsAlt: 347.083, gpsHorizontalAccuracy: 1.558 },
+      { gpsLat: 41.305, gpsLon: -81.7541, gpsAlt: 346.2, cameraOmega: 1, cameraPhi: 2, cameraKappa: 30 },
+    ].map((meta, i) => ({ id: `image-${i}`, uuid: `uuid-${i}`, name: `p${i}.jpg`, meta }))
+
+  // The poses of a project that was made in EPSG:4326 and changed to `crs`, as saved.
+  async function savedAfterChange(crs) {
+    const projects = useProjectsStore()
+    projects.persistenceAvailable = true
+    projects.projects = [{ id: 'project-1', name: 'test', sceneType: 'aerial', crs: 'EPSG:4326' }]
+    projects.currentProjectId = 'project-1'
+    let saved = null
+    const save = vi.spyOn(opfs, 'savePoses').mockImplementation(async (_pid, doc) => {
+      saved = JSON.stringify(doc)
+    })
+    useImagesStore().images = photos()
+    const poses = usePosesStore()
+    await vi.waitFor(() => expect(poses.poses).toHaveLength(4))
+    projects.projects[0].crs = crs
+    await poses.reprojectPoses('EPSG:4326', crs)
+    await vi.waitFor(() => expect(JSON.parse(saved).crs).toBe(crs))
+    return { poses, save, saved: JSON.parse(saved) }
+  }
+
+  // `by`: metres the saved easting is off what this browser computes now.
+  it.each([
+    { name: 'in metres', crs: 'EPSG:32617', kept: true },
+    { name: 'in feet', crs: FEET, kept: true },
+    { name: 'by a browser that rounds the projection differently', crs: 'EPSG:32617', by: 2e-9, kept: true },
+    { name: 'before a datum grid moved the position', crs: 'EPSG:32617', by: 0.02, kept: false },
+  ])('saved $name: the poses are kept: $kept', async ({ crs, by = 0, kept }) => {
+    const { poses, save, saved } = await savedAfterChange(crs)
+    for (const p of saved.poses) p.x += by
+    const key = (list) => georefEvidenceKey({ poses: list })
+    const before = key(saved.poses)
+    save.mockClear()
+    vi.spyOn(opfs, 'loadPoses').mockResolvedValue(structuredClone(saved))
+    let changed = false
+    await poses.restore({ projectId: 'project-1', projectData: { crs } })
+    watch(
+      () => key(poses.poses),
+      () => (changed = true),
+      { flush: 'sync' },
+    )
+    // A photo whose metadata is read again gives the same record.
+    useImagesStore().images = photos()
+    await poses.syncExifPoses()
+    expect(key(poses.poses) === before).toBe(kept)
+    expect(changed).toBe(false)
+    // Nothing to write: the project does not count as changed since it was saved.
+    expect(save.mock.calls.length === 0).toBe(kept)
   })
 })
 

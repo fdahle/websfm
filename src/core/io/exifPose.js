@@ -4,7 +4,7 @@
 // Turn normalized EXIF GPS metadata into a conservative camera-position record,
 // then project it on request. Pure: persistence belongs to usePosesStore.
 
-import { isGeographic, metresToCrsUnits, transform } from '../crs.js'
+import { isGeographic, metresPerCrsUnit, metresToCrsUnits, transform } from '../crs.js'
 import { opkMatrix, opkFromMatrix } from '../footprint.js'
 import { REFERENCE_ACCURACY_DEFAULTS } from '../defaults.user.js'
 import { exifLonLat } from './gpsTag.js'
@@ -162,4 +162,36 @@ export function projectExifPose(raw, projectCrs) {
     phiEnu: raw.phi,
     kappaEnu: raw.kappa,
   }
+}
+
+// The values of an EXIF record that do not depend on the project CRS.
+const EXIF_SOURCE_FIELDS = [
+  'lon',
+  'lat',
+  'altitudeMeters',
+  'accuracyMetersEast',
+  'accuracyMetersNorth',
+  'accuracyMetersUp',
+  'omegaEnu',
+  'phiEnu',
+  'kappaEnu',
+]
+
+// Two projections of one longitude and latitude closer than this are the same result.
+// Browsers round sin, cos and pow differently in the last digits, which moves a UTM
+// coordinate by nanometres; a datum grid loaded since moves it by centimetres or more.
+const SAME_PLACE_M = 1e-4
+const METRES_PER_DEGREE = 111320
+
+/**
+ * Whether a stored pose already holds this EXIF record in this CRS, so that its
+ * coordinates, angles and accuracies stand as they were saved.
+ * @param {object} pose a stored pose, in `projectCrs`
+ * @param {object} projected projectExifPose of the photo's metadata now
+ * @param {string} projectCrs
+ */
+export function holdsExifPose(pose, projected, projectCrs) {
+  if (!EXIF_SOURCE_FIELDS.every((field) => Object.is(pose[field], projected[field]))) return false
+  const tolerance = SAME_PLACE_M / (metresPerCrsUnit(projectCrs) ?? METRES_PER_DEGREE)
+  return Math.abs(pose.x - projected.x) <= tolerance && Math.abs(pose.y - projected.y) <= tolerance
 }

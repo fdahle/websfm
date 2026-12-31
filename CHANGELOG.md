@@ -17,6 +17,7 @@ Notable changes to WebSfM. The format follows
 ### Changed
 - **Measurements are under Export ▸ Geometry.** Export ▸ Measurements moved from Products to Geometry, beside the point cloud and the mesh, because measurements can be taken on any layer, not only on a DEM or an orthophoto. What it writes is the same.
 
+
 ### Performance
 - **Faster SIFT matching on the GPU.** Match Features compares SIFT descriptors on the GPU in the compact form they are stored in, which takes clearly less time per pair of photos, with exactly the same matches. It also needs a quarter of the graphics memory for them. Learned descriptors, and SIFT from projects made before the compact form, are matched as before, as is everything in a browser without the instructions for it.
 
@@ -35,6 +36,7 @@ Notable changes to WebSfM. The format follows
 - **No more gaps along the frames of film scans.** Where one of three photos showed only its frame or a masked area, the dense cloud still asked for two photos to confirm the ground, which left bands without points in the cloud, the DEM and the orthophoto. A masked photo is no longer counted there. Compute the depth maps again to fill the gaps; photos without masks give the same result as before.
 - **Project actions work on the start screen.** The items of a project's ⋯ menu (Rename, Duplicate, Delete) did not react to a click while the start screen was open, only in the project list of an open project. They now work in both.
 - **The Quality Report's overview lines up.** A row with a button, such as GCP File, had its arrow further left than the other rows; the button now sits before the arrow.
+- **A georeference survives reopening after a change of coordinate system.** In a project whose coordinate system was changed after its photos came in, opening it again could drop the georeference and mark the DEM and orthophoto as outdated.
 
 ## [1.2.1] — 2026-12-27
 
