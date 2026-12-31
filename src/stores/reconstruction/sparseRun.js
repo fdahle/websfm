@@ -441,7 +441,7 @@ export function createSparseRun({
       if (isPersisting()) {
         for (const img of images.value) {
           const bytes = img.descriptors?.byteLength ?? 0
-          if (!bytes) continue
+          if (!bytes || imagesStore.hasUnsavedFeatures(img)) continue // the only copy
           descriptorBytesReleased += bytes
           descriptorImagesReleased++
           img.descriptors = null

@@ -64,6 +64,7 @@ export {
   clearAllMatches,
   countLegacyPairFiles,
   deleteDescriptors,
+  discardFeatureFailures,
   deleteKeypoints,
   listKeypointFiles,
   loadColors,

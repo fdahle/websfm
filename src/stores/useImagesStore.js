@@ -241,6 +241,10 @@ export const useImagesStore = defineStore('images', () => {
   // ended) says what the photo has, its features of before or none. A 'running' in it would
   // outlive the tab, and no later run would take the photo.
   const restingStatus = ({ kpStatus, kpCount }) => (kpStatus !== 'running' ? kpStatus : kpCount > 0 ? 'done' : 'idle')
+  // Photos whose new features are not all on disk yet (images/detection.js writeFeatures): the
+  // document says that they have none until they are.
+  const unsavedFeatures = new Map()
+  const hasUnsavedFeatures = (img) => unsavedFeatures.has(img.uuid)
 
   function projectDocument(pid) {
     const proj = projects.projects.find((p) => p.id === pid)
@@ -257,13 +261,14 @@ export const useImagesStore = defineStore('images', () => {
       images: images.value.map((img) => {
         // eslint-disable-next-line no-unused-vars
         const { raw: _raw, ...metaToSave } = img.meta ?? {}
+        const unsaved = hasUnsavedFeatures(img)
         return {
           id: img.id,
           uuid: img.uuid,
           name: img.name,
           sourceName: img.sourceName ?? img.name,
-          kpStatus: restingStatus(img),
-          kpCount: img.kpCount,
+          kpStatus: unsaved ? 'idle' : restingStatus(img),
+          kpCount: unsaved ? 0 : img.kpCount,
           kpMs: img.kpMs,
           detector: img.detector ?? null,
           descDim: img.descDim ?? null,
@@ -363,6 +368,7 @@ export const useImagesStore = defineStore('images', () => {
     if (selectedId.value === id) selectedId.value = null
     log(`Removed image: ${img.name}`, 'info', 'Images')
     useMatchesStore().removeMatchesForImage(img.uuid)
+    dropFeatureSaves(img.uuid)
     for (const fn of imageRemovedHooks) fn(img.uuid)
     if (isPersisting()) {
       const pid = projects.currentProjectId
@@ -834,7 +840,7 @@ export const useImagesStore = defineStore('images', () => {
   const { planMaskImport, importMaskFiles } = createMaskImport({ imageById, images, log, updateMask, maskBaseOf })
 
   // Keypoint detection and feature import (images/detection.js).
-  const { detectOne, detectAll, importFeatures, clearKeypoints } = createDetection({
+  const { detectOne, detectAll, importFeatures, clearKeypoints, dropFeatureSaves } = createDetection({
     detectRun,
     holdKeypoints,
     imageById,
@@ -844,6 +850,8 @@ export const useImagesStore = defineStore('images', () => {
     log,
     projects,
     save,
+    trackWrite,
+    unsavedFeatures,
     whenComputeReady,
   })
 
@@ -1277,6 +1285,7 @@ export const useImagesStore = defineStore('images', () => {
     detectOne,
     detectAll,
     importFeatures,
+    hasUnsavedFeatures,
     whenComputeReady,
     flushPendingWork,
     clearKeypoints,

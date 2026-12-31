@@ -299,8 +299,9 @@ export const useMatchesStore = registerProjectStore(
     // The project whose saved matches were there but could not be read when it opened.
     // They stay on disk until new matches replace them: save() declines an empty document.
     let unreadableProjectId = null
+    // → whether the document on disk is what the store holds.
     function save() {
-      if (!isPersisting()) return Promise.resolve()
+      if (!isPersisting()) return Promise.resolve(true)
       if (saveTimer != null) {
         clearTimeout(saveTimer)
         saveTimer = null
@@ -315,9 +316,13 @@ export const useMatchesStore = registerProjectStore(
       }
       const projectId = (savingProjectId = projects.currentProjectId)
       saving = trackPersistence(`matches:${projectId}`, () => writeDocument(projectId))
-        .catch((err) => {
-          log(`Saving the matches failed: ${err?.message ?? err}`, 'warn', 'Matching')
-        })
+        .then(
+          () => true,
+          (err) => {
+            log(`Saving the matches failed: ${err?.message ?? err}`, 'warn', 'Matching')
+            return false
+          },
+        )
         .finally(() => {
           saving = null
         })
@@ -493,18 +498,18 @@ export const useMatchesStore = registerProjectStore(
           removed++
         }
       }
-      if (removed) {
-        markHeavy()
-        save()
-        touch()
-        if (!quiet)
-          log(
-            `Matches invalidated: ${pluralize(removed, 'pair')} — keypoints changed, re-match these`,
-            'warn',
-            'Matching',
-          )
-      }
-      return removed
+      // The other photo of a pair can have taken it already, in a save under way.
+      if (!removed) return saving ?? Promise.resolve(true)
+      markHeavy()
+      const saved = save()
+      touch()
+      if (!quiet)
+        log(
+          `Matches invalidated: ${pluralize(removed, 'pair')} — keypoints changed, re-match these`,
+          'warn',
+          'Matching',
+        )
+      return saved
     }
 
     // Bulk import pairs whose feature indices already refer to the current image
@@ -742,6 +747,7 @@ export const useMatchesStore = registerProjectStore(
       importMatches,
       adoptProjectPairs,
       removeMatchesForImage,
+      saveMatches: save,
       setPairEnabled,
       restore,
       clear,

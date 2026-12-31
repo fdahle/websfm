@@ -40,6 +40,8 @@ export function createDetection({
   log,
   projects,
   save,
+  trackWrite,
+  unsavedFeatures,
   whenComputeReady,
 }) {
   // The project's scene type rides along: auto resolution picks its band by it
@@ -48,6 +50,68 @@ export function createDetection({
   const siftTuning = () => ({ ...SIFT_TUNING, ...tuningOverrides('detect') })
   const withScene = (settings) =>
     settings.sceneType !== undefined ? settings : { ...settings, sceneType: projects.currentSceneType ?? null }
+
+  // Write a photo's new features so that no moment leaves files of two detections, or matches
+  // of the one beside keypoints of the other, as a project that has them. First the matches
+  // that number its old keypoints go off the disk (`matchesGone`, useMatchesStore
+  // removeMatchesForImage) and its record says that it has none (`unsavedFeatures`, which
+  // useImagesStore's document reads); then the files; then the record names the new ones. A tab
+  // that dies on the way leaves a photo to detect again. The same after a failed write, until a
+  // Retry has written it.
+  // → { keypoints, files }: when the keypoints (with their colours), and all, are written.
+  // Either rejects when a write fails. `onSaved` is called once all are written,
+  // by a Retry too.
+  function writeFeatures(pid, img, { kps, descriptors, matchesGone = null, replaces = true, onSaved = null }) {
+    const { uuid } = img
+    const mine = Symbol(uuid)
+    const superseded = () => unsavedFeatures.get(uuid) !== mine
+    unsavedFeatures.set(uuid, mine)
+    opfs.discardFeatureFailures(pid, uuid)
+    const left = new Set(['keypoints', 'colors', 'descriptors'])
+    let recorded = null
+    const written = (part) => () => {
+      left.delete(part)
+      // Tracked, as a Retry does not wait for it; the record's own failed save is listed itself.
+      if (!left.size) recorded = trackWrite(record().catch(() => {}))
+    }
+    async function record() {
+      // Matches that could not be saved without the old pairs get another try.
+      if (!(await (matchesGone ?? true)) && !(await useMatchesStore().saveMatches())) return
+      if (superseded()) return
+      unsavedFeatures.delete(uuid)
+      // A persistent project's matching reads descriptors from OPFS, so the in-memory copy is
+      // dead weight once saved — 1.4 GB at 128 × 25k SIFT descriptors, enough to fail the
+      // sparse memory preflight hours later. Kept if the save fails: matching reads it first.
+      if (img.descriptors === descriptors) img.descriptors = null
+      onSaved?.()
+      await save(pid)
+    }
+    const ready = Promise.all([matchesGone, replaces ? save(pid) : null]).catch(() => {})
+    // Not once the photo has others or none: they would land beside those.
+    const write = (fn) => ready.then(() => (superseded() ? null : fn()))
+    const keypoints = write(() =>
+      Promise.all([
+        opfs.saveKeypoints(pid, uuid, kps, written('keypoints')),
+        // Keypoints without colours must not inherit a previous detection's file.
+        opfs.saveColors(pid, uuid, kps, written('colors')),
+      ]),
+    )
+    const described = write(() =>
+      descriptors
+        ? opfs.saveDescriptors(pid, uuid, descriptors, written('descriptors'))
+        : opfs.deleteDescriptors(pid, uuid, written('descriptors')),
+    )
+    const files = Promise.all([keypoints, described])
+    // Leaving the project waits for all of it, the record too.
+    trackWrite(Promise.allSettled([keypoints, described]).then(() => recorded))
+    return { keypoints, files }
+  }
+
+  // The photo gets no features, or is gone: nothing of a save under way or failed is written.
+  function dropFeatureSaves(uuid) {
+    unsavedFeatures.delete(uuid)
+    if (isPersisting()) opfs.discardFeatureFailures(projects.currentProjectId, uuid)
+  }
 
   async function detectOne(id, settings = {}, onDetected, shouldCancel) {
     settings = withScene(settings)
@@ -139,14 +203,12 @@ export function createDetection({
         const pid = projects.currentProjectId
         const persisting = isPersisting()
         const kpsNew = new Keypoints(res.keypoints.data, res.keypoints.rgb)
-        holdKeypoints(
-          found,
-          kpsNew,
-          persisting
-            ? Promise.all([opfs.saveKeypoints(pid, found.uuid, kpsNew), opfs.saveColors(pid, found.uuid, kpsNew)])
-            : null,
-        )
-        found.descriptors = markRaw(res.descriptors) // keep in-memory for non-persistent matching
+        const replaces = found.kpCount > 0 || hadKeypoints // the record on disk can name features
+        const descriptors = markRaw(res.descriptors)
+        // Its keypoints are renumbered, whatever became of the detection before.
+        // `_matchAgain`: the caller matches this image's pairs again (matchAll's Detect gaps again).
+        const matchesGone = useMatchesStore().removeMatchesForImage(found.uuid, { quiet: !!settings._matchAgain })
+        found.descriptors = descriptors // in memory until saved, or as long as the project is not
         found.kpCount = kpsNew.length
         found.kpMs = Math.round(res.ms)
         found.kpStatus = 'done'
@@ -193,8 +255,11 @@ export function createDetection({
           // LightGlue reads this photo's keypoints turned. Absent ⇒ 0.
           turn: settings.turn || 0,
         }
-        // `_matchAgain`: the caller matches this image's pairs again (matchAll's Detect gaps again).
-        if (hadKeypoints) useMatchesStore().removeMatchesForImage(found.uuid, { quiet: !!settings._matchAgain })
+        const writes = persisting
+          ? writeFeatures(pid, found, { kps: kpsNew, descriptors, matchesGone, replaces })
+          : null
+        writes?.files.catch(() => {}) // a failed save is in the Unsaved changes card
+        holdKeypoints(found, kpsNew, writes?.keypoints ?? null)
         log(`${tag} done: ${found.name} — ${found.kpCount} keypoints in ${found.kpMs} ms`, 'debug', 'Detection')
         // Detailed diagnostics (debug level): the working resolution actually
         // used, how many features the cap discarded, mask drops, and the response
@@ -239,20 +304,6 @@ export function createDetection({
               'Detection',
             )
           }
-        }
-        if (persisting) {
-          // A persistent project's matching reads descriptors from OPFS, so the
-          // in-memory copy is dead weight once saved — 1.4 GB at 128 × 25k SIFT
-          // descriptors, enough to fail the sparse memory preflight hours later.
-          // Kept if the save fails: matching falls back to it.
-          const descriptors = res.descriptors
-          opfs
-            .saveDescriptors(pid, found.uuid, descriptors)
-            .then(() => {
-              if (found.descriptors === descriptors) found.descriptors = null
-            })
-            .catch(() => {})
-          save()
         }
         onDetected?.(id)
       }
@@ -419,7 +470,7 @@ export function createDetection({
     const withFeatures = done - failed
     if (!stop() && withFeatures && detectRun) {
       detectRun.value = { wallMs: Math.round(seconds * 1000), images: withFeatures, workers: concurrency }
-      if (isPersisting()) save()
+      if (isPersisting()) save().catch(() => {}) // listed as unsaved
     }
     if (!stop() && failed && !withFeatures) {
       log(
@@ -453,15 +504,10 @@ export function createDetection({
     for (const entry of entries || []) {
       const img = images.value.find((i) => i.uuid === entry.uuid)
       if (!img || !entry.keypoints || typeof entry.keypoints.length !== 'number') continue
-      if (invalidateMatches) useMatchesStore().removeMatchesForImage(img.uuid)
+      const matchesGone = invalidateMatches ? useMatchesStore().removeMatchesForImage(img.uuid) : null
       // An import hands objects ({ x, y, … }) or typed keypoints; the store keeps typed.
       const kps = fillNormalized(asKeypoints(entry.keypoints), img.meta?.width, img.meta?.height)
-      const persist = isPersisting()
-        ? // Colours too: an import without them must not inherit a previous detection's file.
-          Promise.all([opfs.saveKeypoints(pid, img.uuid, kps), opfs.saveColors(pid, img.uuid, kps)])
-        : null
-      if (persist) writes.push(persist)
-      holdKeypoints(img, kps, persist)
+      const replaces = img.kpCount > 0 || img.kpStatus === 'done'
       img.descriptors = entry.descriptors ? markRaw(entry.descriptors) : null
       img.kpStatus = 'done'
       img.kpCount = kps.length
@@ -475,7 +521,11 @@ export function createDetection({
       if (r?.quality !== undefined) img.quality = r.quality
       if (r?.fiducialDetections?.length) img.fiducialDetections = structuredClone(r.fiducialDetections)
       imported++
-      if (isPersisting() && img.descriptors) writes.push(opfs.saveDescriptors(pid, img.uuid, img.descriptors))
+      const persist = isPersisting()
+        ? writeFeatures(pid, img, { kps, descriptors: img.descriptors, matchesGone, replaces })
+        : null
+      if (persist) writes.push(persist.files)
+      holdKeypoints(img, kps, persist?.keypoints ?? null)
     }
     if (writes.length) await Promise.all(writes)
     if (imported && isPersisting()) await save(pid)
@@ -486,6 +536,7 @@ export function createDetection({
   function clearKeypoints(id) {
     const img = imageById(id)
     if (!img) return
+    dropFeatureSaves(img.uuid)
     keypointCache.delete(img.uuid)
     img.kpRev = (img.kpRev ?? 0) + 1
     img.kpCount = 0
@@ -512,5 +563,6 @@ export function createDetection({
     detectAll,
     importFeatures,
     clearKeypoints,
+    dropFeatureSaves,
   }
 }

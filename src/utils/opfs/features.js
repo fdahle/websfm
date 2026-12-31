@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
 
 // Keypoints, keypoint colours, descriptors and the packed matches document.
-import { trackPersistence, persistenceLock, ignoreMissing } from '../persistence.js'
+import { trackPersistence, persistenceLock, ignoreMissing, discardPersistenceFailure } from '../persistence.js'
 import { writeBinaryDocument, readBinaryDocument } from '../binaryDocument.js'
 import {
   FLOATS_PER_KP,
@@ -22,10 +22,12 @@ import {
 // N×3): core/features/keypoints.js. Saving writes them as they are, loading wraps the
 // bytes — no object per keypoint either way.
 
-export async function saveKeypoints(projectId, uuid, keypoints) {
+// `onSaved` (here and below): called once the file is on disk, by a later Retry too.
+export async function saveKeypoints(projectId, uuid, keypoints, onSaved = null) {
   return trackPersistence('saveKeypoints:' + String(projectId) + ':' + String(uuid), async () => {
     const dir = await getSubDir(projectId, 'keypoints')
     await writeFileIn(dir, uuid + '.bin', keypoints.data)
+    onSaved?.()
   })
 }
 
@@ -71,11 +73,12 @@ export async function deleteKeypoints(projectId, uuid) {
 // Per-keypoint RGB sampled at detection (Uint8Array, N×3), parallel to keypoints;
 // used to colour the sparse cloud. Absent ⇔ the keypoints carry no colour.
 
-export async function saveColors(projectId, uuid, keypoints) {
+export async function saveColors(projectId, uuid, keypoints, onSaved = null) {
   return trackPersistence('saveColors:' + String(projectId) + ':' + String(uuid), async () => {
     const dir = await getSubDir(projectId, 'keypoint_colors')
     if (keypoints.rgb) await writeFileIn(dir, uuid + '.bin', keypoints.rgb)
     else await dir.removeEntry(uuid + '.bin').catch(ignoreMissing)
+    onSaved?.()
   })
 }
 
@@ -98,7 +101,7 @@ export async function loadColors(projectId, uuid) {
 // image object: fetched on demand when matching.
 const DESC_FILES = Object.freeze({ u8: '.u8', f32: '.bin' })
 
-export async function saveDescriptors(projectId, uuid, descriptors) {
+export async function saveDescriptors(projectId, uuid, descriptors, onSaved = null) {
   return trackPersistence('saveDescriptors:' + String(projectId) + ':' + String(uuid), async () => {
     const dir = await getSubDir(projectId, 'descriptors')
     const bytes = descriptors instanceof Uint8Array
@@ -106,6 +109,7 @@ export async function saveDescriptors(projectId, uuid, descriptors) {
     // After the write: a tab that dies between the two keeps the newer file, which
     // loadDescriptors picks by its time.
     await removeFileIn(dir, uuid + (bytes ? DESC_FILES.f32 : DESC_FILES.u8))
+    onSaved?.()
   })
 }
 
@@ -133,7 +137,7 @@ export async function loadDescriptors(projectId, uuid) {
   }
 }
 
-export async function deleteDescriptors(projectId, uuid) {
+export async function deleteDescriptors(projectId, uuid, onSaved = null) {
   return trackPersistence('deleteDescriptors:' + String(projectId) + ':' + String(uuid), async () => {
     try {
       const dir = await getSubDir(projectId, 'descriptors')
@@ -141,7 +145,15 @@ export async function deleteDescriptors(projectId, uuid) {
     } catch (error) {
       ignoreMissing(error)
     }
+    onSaved?.()
   })
+}
+
+/** Forget the failed saves of a photo's features, once it gets others or none: a Retry would
+ *  put them beside the new ones. */
+export function discardFeatureFailures(projectId, uuid) {
+  for (const what of ['saveKeypoints', 'saveColors', 'saveDescriptors', 'deleteDescriptors'])
+    discardPersistenceFailure(`${what}:${projectId}:${uuid}`)
 }
 
 // ── Matches ───────────────────────────────────────────────────────────────────

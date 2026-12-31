@@ -2,11 +2,13 @@
 // Copyright (c) 2026 Felix Dahle. SPDX-License-Identifier: MIT
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createPinia, setActivePinia } from 'pinia'
+import { createPinia, getActivePinia, setActivePinia } from 'pinia'
 import { useImagesStore } from './useImagesStore.js'
 import { useProjectsStore } from './useProjectsStore.js'
 import { useMatchesStore } from './useMatchesStore.js'
 import { useModelsStore } from './useModelsStore.js'
+import { Keypoints } from '../core/features/keypoints.js'
+import { discardAllPersistenceFailures, flushPersistence, retryPersistence } from '../utils/persistence.js'
 import { memoryDir, memoryNavigator } from '../utils/testing/memoryFs.js'
 import { useLog } from '../composables/useLog.js'
 import { detectKeypoints } from '../workers/computeClient.js'
@@ -95,11 +97,13 @@ it('drops the in-memory descriptors once a persistent project has saved them, ke
     settle = resolve
   })
   let calls = 0
-  vi.spyOn(opfs, 'saveKeypoints').mockResolvedValue()
-  vi.spyOn(opfs, 'saveColors').mockResolvedValue()
-  vi.spyOn(opfs, 'saveDescriptors').mockImplementation(async (pid, uuid) => {
+  const save = async (pid, uuid, data, onSaved) => onSaved()
+  vi.spyOn(opfs, 'saveKeypoints').mockImplementation(save)
+  vi.spyOn(opfs, 'saveColors').mockImplementation(save)
+  vi.spyOn(opfs, 'saveDescriptors').mockImplementation(async (pid, uuid, data, onSaved) => {
     if (++calls === 2) settle()
     if (uuid === failFor) throw new Error('quota')
+    onSaved()
   })
   const store = setup(2)
   detectKeypoints.mockImplementation(async () => result())
@@ -192,7 +196,10 @@ describe('a detection in a tab that dies', () => {
     opfs = await import('../utils/opfs.js')
     browser(memoryDir())
   })
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    discardAllPersistenceFailures()
+    vi.unstubAllGlobals()
+  })
 
   async function open() {
     setActivePinia(createPinia())
@@ -206,6 +213,118 @@ describe('a detection in a tab that dies', () => {
     await useMatchesStore().restore({ projectId: PROJECT })
     return store
   }
+
+  // Three photos with one keypoint each, all matched, and saved.
+  async function matched() {
+    const store = await open()
+    store.images = setup(3).images
+    detectKeypoints.mockImplementation(async () => features(1))
+    await store.detectAll({ maxDim: 600 })
+    await landed(store)
+    const pair = (a, b) => ({ uuidA: `u${a}`, uuidB: `u${b}`, matches: new Uint32Array([0, 0]) })
+    await useMatchesStore().importMatches([pair(0, 1), pair(0, 2), pair(1, 2)])
+    await landed(store)
+    detectKeypoints.mockImplementation(async () => features(2))
+    return store
+  }
+  const landed = async (store) => {
+    await store.flushPendingWork()
+    await flushPersistence().catch(() => {})
+  }
+  // What the next tab finds: of each photo with features, how many keypoints its record, its
+  // keypoint file and its descriptors have; and the pairs of photos with features.
+  async function found() {
+    const store = await open()
+    const photos = {}
+    for (const im of store.images) {
+      if (im.kpStatus !== 'done') continue
+      const keypoints = (await opfs.loadKeypoints(PROJECT, im.uuid)).length / 6
+      const descriptors = (await opfs.loadDescriptors(PROJECT, im.uuid)).length / 128
+      photos[im.uuid] = [im.kpCount, keypoints, descriptors]
+    }
+    const pairs = [...useMatchesStore().matchStore.keys()].filter((p) => p.split('--').every((u) => photos[u]))
+    return { photos, pairs }
+  }
+  // Features of one detection each, and matches of the first alone.
+  async function expectWhole(at) {
+    const { photos, pairs } = await found()
+    for (const [uuid, [record, keypoints, descriptors]] of Object.entries(photos))
+      expect([uuid, keypoints, descriptors], at).toEqual([uuid, record, record])
+    for (const uuid of pairs.flatMap((p) => p.split('--'))) expect([uuid, photos[uuid][0]], at).toEqual([uuid, 1])
+    return photos
+  }
+  const NEW = { u0: [2, 2, 2], u1: [2, 2, 2], u2: [2, 2, 2] }
+  const STEPS = [
+    ['detected again', (store) => store.detectAll({ overwrite: true, maxDim: 1200 })],
+    [
+      'imported over them',
+      (store) =>
+        store.importFeatures(
+          store.images.map(({ uuid }) => ({
+            uuid,
+            keypoints: new Keypoints(new Float32Array(12)),
+            descriptors: new Uint8Array(256),
+          })),
+        ),
+    ],
+  ]
+
+  it.each(STEPS)('leaves features and matches that belong together at every moment: %s', async (_name, step) => {
+    const store = await matched()
+    const moments = []
+    root.disk.onChange = (disk) => moments.push(disk.copy())
+    await step(store)
+    await landed(store)
+    root.disk.onChange = null
+    expect(moments.length).toBeGreaterThan(10)
+    for (const [k, disk] of moments.entries()) {
+      browser(disk)
+      await expectWhole(`change ${k + 1} of ${moments.length}`)
+    }
+    expect(await found()).toEqual({ photos: NEW, pairs: [] })
+  })
+
+  it.each(STEPS)('has them all after a Retry, whichever write failed: %s', async (_name, step) => {
+    await matched()
+    const before = root
+    for (let k = 0; ; k++) {
+      discardAllPersistenceFailures()
+      browser(before.copy())
+      const store = await open()
+      const pinia = getActivePinia()
+      await landed(store)
+      let writes = 0
+      let refused = null
+      root.disk.refuse = (name) => {
+        if (writes++ < k) return
+        refused ??= name
+        throw new DOMException('The disk is full', 'QuotaExceededError')
+      }
+      await step(store).catch(() => {})
+      await landed(store)
+      root.disk.refuse = null
+      const at = `write ${k + 1}, ${refused}`
+      const left = root
+      browser(left.copy())
+      await expectWhole(at)
+      // The same tab goes on, with room on the disk again.
+      browser(left)
+      setActivePinia(pinia)
+      await retryPersistence()
+      await landed(store)
+      if (refused) expect(await expectWhole(`${at}, after Retry`)).toEqual(NEW)
+      if (!refused) break
+    }
+  })
+
+  it('a photo whose keypoints are cleared while they are saved has none', async () => {
+    const store = await matched()
+    await store.detectOne('i0', { maxDim: 1200 })
+    store.clearKeypoints('i0')
+    await landed(store)
+    expect(await opfs.loadKeypoints(PROJECT, 'u0')).toBeNull()
+    expect((await found()).photos).toEqual({ u1: [1, 1, 1], u2: [1, 1, 1] })
+  })
 
   it('takes the photos that were being detected in the next run', async () => {
     const store = await open()
