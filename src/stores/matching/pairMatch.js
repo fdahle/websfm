@@ -279,6 +279,7 @@ export function createPairMatcher({
         entry.status = 'done'
         entry.gated = true
         land()
+        markHeavy()
         // No line per gated pair: on PUTI the 96k of them cost 28 s of main thread.
         // The count goes into the run's summary; the score stays on the entry.
         touchSoon()
@@ -502,6 +503,7 @@ export function createPairMatcher({
         entry.status = 'done'
         entry.skipped = true
         land()
+        markHeavy()
         const label = `${imgA.name} ↔ ${imgB.name}`
         log(`Skip: ${label} — only ${raw.length} raw matches (need ${rawSkipFloor})`, 'debug', 'Matching')
         touchSoon()
